@@ -494,7 +494,7 @@ SSOT.rights_results: {
   recreation: null                       // טרם הוגדר
 
   // ═══ השלמת שכר ═══
-  salary_completion: null                // טרם הוגדר
+  salary_completion: SalaryCompletionResult?  // ראה salary-completion/SKILL.md
 
   // ═══ דמי נסיעות ═══
   travel: null                           // טרם הוגדר

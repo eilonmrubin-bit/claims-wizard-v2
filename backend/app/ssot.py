@@ -1054,6 +1054,25 @@ class MealAllowanceData:
 
 
 @dataclass
+class SalaryCompletionMonthDetail:
+    """Minimum-wage gap for one PMR (salary-completion/SKILL.md)."""
+    month: tuple[int, int] = (0, 0)
+    effective_period_id: str = ""
+    minimum_gap: Decimal = Decimal("0")  # In the salary input unit
+    hourly_gap: Decimal = Decimal("0")
+    hours: Decimal = Decimal("0")  # Regular + OT
+    claim_amount: Decimal = Decimal("0")
+
+
+@dataclass
+class SalaryCompletionResult:
+    """Salary completion (השלמת שכר מינימום) result."""
+    entitled: bool = False
+    monthly_breakdown: list[SalaryCompletionMonthDetail] = field(default_factory=list)
+    grand_total: Decimal = Decimal("0")
+
+
+@dataclass
 class RightsResults:
     """Results for all rights (Phase 2)."""
     overtime: OvertimeResult | None = None
@@ -1063,7 +1082,7 @@ class RightsResults:
     pension: PensionResult | None = None
     recreation: RecreationResult | None = None
     training_fund: TrainingFundData | None = None
-    salary_completion: Any | None = None  # Not yet defined
+    salary_completion: 'SalaryCompletionResult | None' = None
     travel: 'TravelData | None' = None
     meal_allowance: 'MealAllowanceData | None' = None
 

@@ -63,6 +63,7 @@ from .modules.vacation import compute_vacation
 from .modules.pension import compute_pension
 from .modules.training_fund import compute_training_fund
 from .modules.travel import compute_travel
+from .modules.salary_completion import compute_salary_completion
 from .modules.meal_allowance import compute_meal_allowance
 from .utils.static_data import get_static_data
 
@@ -619,6 +620,13 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             )
             ssot.rights_results.training_fund = training_fund_result
 
+        # Salary completion (minimum-wage gap) — salary-completion/SKILL.md
+        if ssot.period_month_records:
+            ssot.rights_results.salary_completion = compute_salary_completion(
+                period_month_records=ssot.period_month_records,
+                right_enabled=ssot.input.right_toggles.get("salary_completion", {}).get("enabled", True),
+            )
+
         # Travel
         if ssot.weeks and ssot.shifts:
             static_data = get_static_data()
@@ -1039,6 +1047,26 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                     full_amount=full_amount,
                     claimable_amount=claimable_amount,
                     excluded_amount=excluded_amount,
+                    claimable_duration=claimable_dur,
+                    excluded_duration=excluded_dur,
+                )
+
+            # Salary completion — general limitation, filter monthly
+            if ssot.rights_results.salary_completion and ssot.rights_results.salary_completion.entitled:
+                sc = ssot.rights_results.salary_completion
+                full_amount = sc.grand_total
+                monthly_amounts: dict[tuple[int, int], Decimal] = {}
+                for mb in sc.monthly_breakdown:
+                    monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
+                claimable_amount, _, _ = filter_monthly_results(
+                    monthly_amounts, effective_window_start, filing_date,
+                )
+                claimable_dur, excluded_dur = compute_right_durations("general")
+                per_right_results["salary_completion"] = RightLimitationResult(
+                    limitation_type_id="general",
+                    full_amount=full_amount,
+                    claimable_amount=claimable_amount,
+                    excluded_amount=full_amount - claimable_amount,
                     claimable_duration=claimable_dur,
                     excluded_duration=excluded_dur,
                 )
