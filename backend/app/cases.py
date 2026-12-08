@@ -220,6 +220,16 @@ def load_case(case_id: str) -> LoadResult:
     )
 
 
+def _as_dict(value) -> dict:
+    """Return value if it is a dict, else an empty dict (tolerates null/garbage in case files)."""
+    return value if isinstance(value, dict) else {}
+
+
+def _as_str(value) -> str:
+    """Return value if it is a string, else an empty string."""
+    return value if isinstance(value, str) else ""
+
+
 def list_cases() -> list[CaseMetaInfo]:
     """List all cases with metadata.
 
@@ -238,19 +248,28 @@ def list_cases() -> list[CaseMetaInfo]:
         except (json.JSONDecodeError, IOError):
             continue
 
-        input_data = data.get("input", {})
-        metadata = input_data.get("case_metadata", {})
-        personal = input_data.get("personal", {})
-        defendant = input_data.get("defendant", {})
+        if not isinstance(data, dict):
+            continue
+        input_data = _as_dict(data.get("input"))
+        metadata = _as_dict(input_data.get("case_metadata"))
+        personal = _as_dict(input_data.get("personal_details"))
+        defendant = _as_dict(input_data.get("defendant_details"))
+        cache = _as_dict(data.get("cache"))
+
+        worker_name = " ".join(
+            part.strip()
+            for part in (_as_str(personal.get("first_name")), _as_str(personal.get("last_name")))
+            if part.strip()
+        )
 
         cases.append(CaseMetaInfo(
             case_id=case_id,
-            case_name=metadata.get("case_name", case_id),
-            worker_name=personal.get("name"),
-            defendant_name=defendant.get("name"),
-            last_modified=data.get("last_modified_at", ""),
-            created_at=data.get("created_at", ""),
-            has_results=bool(data.get("cache", {}).get("ssot")),
+            case_name=_as_str(metadata.get("case_name")),
+            worker_name=worker_name or None,
+            defendant_name=_as_str(defendant.get("name")).strip() or None,
+            last_modified=_as_str(data.get("last_modified_at")),
+            created_at=_as_str(data.get("created_at")),
+            has_results=bool(cache.get("ssot")),
         ))
 
     # Sort by last_modified descending
@@ -297,7 +316,7 @@ def search_cases(query: str) -> list[CaseMetaInfo]:
     matches = []
     for case in all_cases:
         if (
-            query_lower in case.case_name.lower()
+            query_lower in (case.case_name or "").lower()
             or (case.worker_name and query_lower in case.worker_name.lower())
             or (case.defendant_name and query_lower in case.defendant_name.lower())
         ):

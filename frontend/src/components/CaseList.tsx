@@ -9,7 +9,7 @@
  * - Load case on click
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Card,
   List,
@@ -66,43 +66,53 @@ const CaseList: React.FC<CaseListProps> = ({
     caseName: '',
   });
 
-  // Load cases on mount
+  const [loadError, setLoadError] = useState(false);
+  const requestSeq = useRef(0);
+  const searchTimer = useRef<number | undefined>(undefined);
+
+  // Load cases on mount; the list always opens at the top of the page
   useEffect(() => {
+    window.scrollTo(0, 0);
     loadCases();
+    return () => window.clearTimeout(searchTimer.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once on mount
   }, []);
 
-  const loadCases = async () => {
+  /** Fetch the list (empty query) or search results; ignores answers to superseded requests */
+  const fetchCases = async (query: string) => {
+    const seq = ++requestSeq.current;
     setLoading(true);
     try {
-      const response = await fetch('/cases/list');
+      const url = query.trim() ? `/cases/search?q=${encodeURIComponent(query.trim())}` : '/cases/list';
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
+      if (seq !== requestSeq.current) return;
       setCases(data.cases || []);
+      setLoadError(false);
     } catch (err) {
-      message.error('שגיאה בטעינת רשימת התיקים');
+      if (seq !== requestSeq.current) return;
+      setCases([]);
+      setLoadError(true);
       console.error('Error loading cases:', err);
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   };
 
-  const handleSearch = async (query: string) => {
-    setSearchQuery(query);
-    if (!query.trim()) {
-      loadCases();
-      return;
-    }
+  const loadCases = () => fetchCases(searchQuery);
 
-    setLoading(true);
-    try {
-      const response = await fetch(`/cases/search?q=${encodeURIComponent(query)}`);
-      const data = await response.json();
-      setCases(data.cases || []);
-    } catch (err) {
-      message.error('שגיאה בחיפוש');
-      console.error('Error searching cases:', err);
-    } finally {
-      setLoading(false);
-    }
+  // Search while typing (debounced); Enter / the search button search at once
+  const handleQueryChange = (query: string) => {
+    setSearchQuery(query);
+    window.clearTimeout(searchTimer.current);
+    searchTimer.current = window.setTimeout(() => fetchCases(query), 300);
+  };
+
+  const handleSearch = (query: string) => {
+    window.clearTimeout(searchTimer.current);
+    setSearchQuery(query);
+    fetchCases(query);
   };
 
   const handleDelete = async () => {
@@ -193,13 +203,10 @@ const CaseList: React.FC<CaseListProps> = ({
         allowClear
         enterButton={<SearchOutlined />}
         size="large"
+        value={searchQuery}
         onSearch={handleSearch}
-        onChange={(e) => {
-          if (!e.target.value) {
-            setSearchQuery('');
-            loadCases();
-          }
-        }}
+        onChange={(e) => handleQueryChange(e.target.value)}
+        aria-label="חיפוש תיקים"
         style={{ marginBottom: 16 }}
       />
 
@@ -207,6 +214,10 @@ const CaseList: React.FC<CaseListProps> = ({
         <div style={{ textAlign: 'center', padding: 40 }}>
           <Spin size="large" tip="טוען תיקים..." />
         </div>
+      ) : loadError ? (
+        <Empty description="שגיאה בטעינת רשימת התיקים" image={Empty.PRESENTED_IMAGE_SIMPLE}>
+          <Button onClick={() => loadCases()}>נסה שוב</Button>
+        </Empty>
       ) : cases.length === 0 ? (
         <Empty
           description={searchQuery ? 'לא נמצאו תוצאות' : 'אין תיקים עדיין'}
@@ -231,19 +242,31 @@ const CaseList: React.FC<CaseListProps> = ({
                 backgroundColor: 'rgba(154, 123, 47, 0.05)',
                 border: '1px solid rgba(154, 123, 47, 0.2)',
               }}
+              className="case-list-item"
+              tabIndex={0}
+              role="button"
+              aria-label={`פתיחת ${item.case_name || 'תיק ללא שם'}`}
               onClick={() => handleSelectCase(item.case_id)}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+                  e.preventDefault();
+                  handleSelectCase(item.case_id);
+                }
+              }}
               actions={[
                 <Button
                   key="delete"
                   type="text"
                   danger
                   icon={<DeleteOutlined />}
+                  aria-label={`מחיקת ${item.case_name || 'תיק ללא שם'}`}
+                  onKeyDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
                     setDeleteModal({
                       visible: true,
                       caseId: item.case_id,
-                      caseName: item.case_name,
+                      caseName: item.case_name || 'תיק ללא שם',
                     });
                   }}
                 />,
@@ -252,7 +275,7 @@ const CaseList: React.FC<CaseListProps> = ({
               <List.Item.Meta
                 title={
                   <Space>
-                    <Text strong style={{ fontSize: 16 }}>
+                    <Text strong style={{ fontSize: 16 }} className="bidi-auto">
                       {item.case_name || 'תיק ללא שם'}
                     </Text>
                     {item.has_results && (
@@ -266,13 +289,13 @@ const CaseList: React.FC<CaseListProps> = ({
                       {item.worker_name && (
                         <span>
                           <UserOutlined style={{ marginLeft: 4 }} />
-                          {item.worker_name}
+                          <bdi>{item.worker_name}</bdi>
                         </span>
                       )}
                       {item.defendant_name && (
                         <span>
                           <TeamOutlined style={{ marginLeft: 4 }} />
-                          {item.defendant_name}
+                          <bdi>{item.defendant_name}</bdi>
                         </span>
                       )}
                     </Space>
@@ -296,9 +319,10 @@ const CaseList: React.FC<CaseListProps> = ({
         okText="מחק"
         cancelText="ביטול"
         okType="danger"
+        okButtonProps={{ autoFocus: true }}
       >
         <p>
-          האם למחוק את התיק "{deleteModal.caseName}"?
+          האם למחוק את התיק "<bdi>{deleteModal.caseName}</bdi>"?
         </p>
         <p style={{ color: 'var(--c-danger)' }}>
           פעולה זו אינה ניתנת לביטול.

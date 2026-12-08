@@ -2447,3 +2447,11 @@ html.motion-off { scroll-behavior: auto !important; }
 .guide-chapter li > ul { margin: 2px 0 4px; }
 .guide-link { color: #9C7424; text-decoration: underline; text-underline-offset: 2px; }
 [data-theme='dark'] .guide-link { color: #E0BE63; }
+
+/* Mixed Hebrew/English names: each line takes its direction from its own text, aligned to the right */
+.bidi-auto,
+.app-content input.bidi-auto,
+.app-content textarea.bidi-auto {
+  unicode-bidi: plaintext;
+  text-align: right;
+}
