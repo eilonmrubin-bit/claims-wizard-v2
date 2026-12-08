@@ -3,6 +3,26 @@ import { message } from 'antd';
 import { breakToTimeRange, convertPerDayForBackend } from './helpers';
 import type { AutoSave } from './types';
 import type { SSOTInput, PatternType } from '../types';
+import { scrollBehavior } from '../guide/anchors';
+
+/** Scroll so the element's top sits just under the sticky toolbar (after React has rendered it) */
+function scrollToWhenRendered(selector: string) {
+  window.setTimeout(() => {
+    const el = document.querySelector(selector);
+    if (!el) return;
+    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    const top = el.getBoundingClientRect().top + window.scrollY - 112 * zoom;
+    window.scrollTo({ top: Math.max(0, top), behavior: scrollBehavior() });
+  }, 60);
+}
+
+/** Show a calculation error: toast with the first message, and bring the error box into view */
+function announceError(messages: string[]) {
+  const first = messages[0] ?? 'שגיאה בחישוב';
+  const more = messages.length > 1 ? ` (ועוד ${messages.length - 1})` : '';
+  message.error({ content: `שגיאה בחישוב: ${first}${more}`, duration: 6 });
+  scrollToWhenRendered('.error-container');
+}
 
 export function useCalculation({ formData, caseId, save, setLoading, setError, setResult }: {
   formData: SSOTInput;
@@ -114,16 +134,18 @@ export function useCalculation({ formData, caseId, save, setLoading, setError, s
         // Handle error response
         const errorDetail = data.detail;
         if (errorDetail && errorDetail.errors) {
-          const errorMessages = errorDetail.errors
-            .map((e: { message: string }) => e.message)
-            .join('\n');
-          setError(errorMessages);
+          const messages: string[] = errorDetail.errors.map((e: { message: string }) => e.message);
+          setError(messages.join('\n'));
+          announceError(messages);
         } else {
           setError('שגיאה בחישוב');
+          announceError([]);
         }
       } else {
         setResult(data.ssot);
         message.success('החישוב הושלם בהצלחה');
+        // A new calculation from the form: take the user to the results (recalculation in place stays put)
+        if (!keepResult) scrollToWhenRendered('.results-view');
 
         // Auto-save with computed results as cache
         if (caseId) {
@@ -135,7 +157,9 @@ export function useCalculation({ formData, caseId, save, setLoading, setError, s
         }
       }
     } catch (err) {
-      setError(`שגיאת תקשורת: ${err instanceof Error ? err.message : 'לא ידוע'}`);
+      setError('אין חיבור לשרת החישוב. נסה שוב.');
+      announceError(['אין חיבור לשרת החישוב']);
+      console.error('Calculation request failed:', err);
     } finally {
       setLoading(false);
     }
