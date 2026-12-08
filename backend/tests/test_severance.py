@@ -923,3 +923,39 @@ def test_pmr_weights_split_month_once():
     assert w[("a", (2024, 3))] + w[("b", (2024, 3))] == Decimal("1")
     assert w[("a", (2024, 3))] == Decimal("60") / Decimal("180")
     assert w[("b", (2024, 4))] == Decimal("1")
+
+
+def test_cleaning_additions_not_doubled_on_split_month():
+    """A month split into two PMRs yields the same OT/recreation additions as one PMR."""
+    hourly = Decimal("35")
+    shift = make_shift_with_ot(date(2023, 3, 15), Decimal("20"), Decimal("5"), hourly)
+    rec = {(2023, 3): Decimal("4320")}
+
+    def run(pmrs, eps):
+        return compute_severance(
+            termination_reason=TerminationReason.FIRED,
+            industry="cleaning",
+            period_month_records=pmrs,
+            month_aggregates=[MonthAggregate(month=(2023, 3), job_scope=Decimal("1"),
+                                             raw_scope=Decimal("1"),
+                                             total_regular_hours=Decimal("180"))],
+            effective_periods=eps,
+            total_employment_months=Decimal("12"),
+            actual_deposits=Decimal("0"),
+            shifts=[shift],
+            recreation_annual_by_month=rec,
+        )
+
+    single = make_pmr((2023, 3), "ep1", Decimal("6000"))
+    single.total_regular_hours = Decimal("180")
+    one = run([single], [make_effective_period("ep1", date(2023, 3, 1), date(2023, 3, 31))])
+
+    a = make_pmr((2023, 3), "ep1", Decimal("6000"))
+    a.total_regular_hours = Decimal("90")
+    b = make_pmr((2023, 3), "ep2", Decimal("6000"))
+    b.total_regular_hours = Decimal("90")
+    two = run([a, b], [make_effective_period("ep1", date(2023, 3, 1), date(2023, 3, 15)),
+                       make_effective_period("ep2", date(2023, 3, 16), date(2023, 3, 31))])
+
+    assert two.ot_addition.total == one.ot_addition.total
+    assert two.full_severance.recreation_total == one.full_severance.recreation_total

@@ -489,7 +489,11 @@ def compute_severance(
             job_scope = ma.job_scope if ma else Decimal("1")
 
             full_ot_pay = _compute_full_ot_monthly_pay(shifts, month)
-            amount = full_ot_pay * config.ot_addition_rate * job_scope
+            # Month-level OT pay: split across the month's PMRs by hours weight
+            amount = (
+                full_ot_pay * config.ot_addition_rate * job_scope
+                * pmr_weights[(pmr.effective_period_id, month)]
+            )
             ot_total += amount
 
             ot_monthly_details.append(OTAdditionMonthlyDetail(
@@ -524,7 +528,10 @@ def compute_severance(
             annual_value = (recreation_annual_by_month or {}).get(month, Decimal("0"))
             monthly_value = annual_value / Decimal("12")
             # Use job_scope instead of partial_fraction (job_scope already reflects partial months)
-            amount = monthly_value * config.recreation_addition_rate * job_scope
+            amount = (
+                monthly_value * config.recreation_addition_rate * job_scope
+                * pmr_weights[(pmr.effective_period_id, month)]
+            )
 
             if not recreation_pending:
                 recreation_total += amount

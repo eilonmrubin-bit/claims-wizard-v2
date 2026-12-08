@@ -228,6 +228,7 @@ month_full_ot = full_ot_monthly_pay × 0.06 × month_job_scope
 
 - `full_ot_monthly_pay` = sum of `hours × rate_multiplier × hourly_wage` for all `pricing_breakdown` parts where `tier > 0`, across all shifts in this month. FULL pay (125%/150%/175%/200%), NOT differential.
 - No `partial_fraction` — OT pay already reflects actual shifts.
+- Counted **once per calendar month**. When the code iterates PMRs (a month split by a mid-month change), multiply by `pmr_weight` so the month's OT pay is not added once per PMR. Same for the recreation addition below.
 
 #### Cleaning Recreation Addition
 

@@ -587,10 +587,8 @@ def compute_vacation(
 
         # Update employer months for next year
         # Count months worked in this year at defendant
-        months_in_year = 0
-        for pmr in period_month_records:
-            if pmr.month[0] == year:
-                months_in_year += 1
+        # Distinct months: a month split into several PMRs counts once
+        months_in_year = len({pmr.month for pmr in period_month_records if pmr.month[0] == year})
         employer_months_before_year += months_in_year
 
     return VacationResult(
