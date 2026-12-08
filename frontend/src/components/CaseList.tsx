@@ -170,6 +170,7 @@ const CaseList: React.FC<CaseListProps> = ({
 
   return (
     <Card
+      className="case-list-card"
       title={
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Title level={4} style={{ margin: 0 }}>

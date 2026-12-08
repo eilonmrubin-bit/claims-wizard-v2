@@ -40,6 +40,7 @@ import {
   UndoOutlined,
   RedoOutlined,
   MoonOutlined,
+  ReadOutlined,
   SunOutlined,
 } from '@ant-design/icons';
 import heIL from 'antd/locale/he_IL';
@@ -112,6 +113,7 @@ import { readUsedDays } from './utils/vacationUsedDays';
 import type { VacationUsedDaysValue } from './utils/vacationUsedDays';
 import AppLogo from './components/AppLogo';
 import FormNavigator, { SectionStatusChip } from './components/FormNavigator';
+import ReferencePanel from './components/ReferencePanel';
 import { computeSectionStatus } from './components/formSections';
 import type { FormSection } from './components/formSections';
 import { useFormProgress } from './hooks/useFormProgress';
@@ -743,6 +745,7 @@ function App() {
   } = useUndoRedo<SSOTInput>(createEmptyInput(), { maxHistory: 50, debounceMs: 500 });
   const progress = useFormProgress(formData);
   const [colorMode, setColorMode] = useState<ColorMode>(initialColorMode);
+  const [referenceOpen, setReferenceOpen] = useState(false);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', colorMode);
     try {
@@ -1851,11 +1854,21 @@ function App() {
             </>
           )}
             <div className="toolbar-group toolbar-group-end">
+            <Tooltip title="המספרים הקבועים שהחישוב משתמש בהם">
+              <button type="button" className="tb-btn" onClick={() => setReferenceOpen(true)}>
+                <ReadOutlined /><span>ערכים קבועים</span>
+              </button>
+            </Tooltip>
             <Tooltip title={colorMode === 'dark' ? 'מצב בהיר' : 'מצב כהה'}>
               <button
                 type="button"
                 className="tb-btn tb-btn-icon"
-                onClick={() => setColorMode(colorMode === 'dark' ? 'light' : 'dark')}
+                onClick={() => {
+                  const root = document.documentElement;
+                  root.classList.add('theme-fading');
+                  window.setTimeout(() => root.classList.remove('theme-fading'), 350);
+                  setColorMode(colorMode === 'dark' ? 'light' : 'dark');
+                }}
                 aria-label={colorMode === 'dark' ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
               >
                 {colorMode === 'dark' ? <SunOutlined /> : <MoonOutlined />}
@@ -1892,6 +1905,8 @@ function App() {
           <span className="status-item">עברית (ישראל)</span>
         </footer>
 
+        <ReferencePanel open={referenceOpen} onClose={() => setReferenceOpen(false)} />
+
         <main className={`app-main${viewMode === 'editor' ? ' with-nav' : ''}`}>
         {viewMode === 'editor' && (
           <aside className="app-side">
@@ -1907,7 +1922,7 @@ function App() {
             />
           </aside>
         )}
-        <div className="app-content">
+        <div className="app-content view-enter" key={viewMode}>
 
         {/* Case list view */}
         {viewMode === 'list' && (
@@ -1979,7 +1994,7 @@ function App() {
                 children: (
                   <Row gutter={16}>
                     <Col span={6}>
-                      <Form.Item label="שנת לידה" required>
+                      <Form.Item label="שנת לידה" required extra="שנה בין 1940 ל-2010">
                         <InputNumber
                           value={formData.personal_details.birth_year || undefined}
                           onChange={(v) => updateNestedField('personal_details', 'birth_year', v || 0)}

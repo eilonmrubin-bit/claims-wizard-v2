@@ -21,6 +21,9 @@ from app.ssot import (
     WeekType,
 )
 DEFAULT_FULL_TIME_HOURS_BASE = Decimal("182")  # Statutory monthly hours (hourly ↔ monthly)
+# Work days in a month for a full day: 182 ÷ 21.67 = 8.4h (5-day week), 182 ÷ 25 = 7.28h (6-day week)
+DAYS_PER_MONTH_5DAY = Decimal("21.67")
+DAYS_PER_MONTH_6DAY = Decimal("25")
 
 
 # Net to gross multiplier
@@ -244,7 +247,7 @@ def convert_salary(
         # Short day/shift: the daily minimum is for a full day (182 ÷ 21.67 or ÷ 25 hours)
         day_hours = (pattern_avg_hours_per_day if input_type == SalaryType.DAILY
                      else (pattern_avg_hours_per_shift or Decimal("0")))
-        days_per_month = Decimal("25") if week_type == WeekType.SIX_DAY else Decimal("21.67")
+        days_per_month = DAYS_PER_MONTH_6DAY if week_type == WeekType.SIX_DAY else DAYS_PER_MONTH_5DAY
         full_day = full_time_hours_base / days_per_month
         if day_hours > 0 and full_day > 0 and day_hours < full_day:
             minimum_wage = minimum_wage * day_hours / full_day
