@@ -2175,6 +2175,35 @@ textarea,
 .home-action-primary { background: linear-gradient(180deg, #3A3F45, #2A2E33); color: #fff; border-color: #2A2E33; border-top-color: #E0BE63; }
 .home-action-primary .anticon { color: #E0BE63; }
 @media (max-width: 760px) { .home-actions { grid-template-columns: 1fr; } }
+
+/* Home screen fills exactly one window: no page scroll; logo, title and spacing shrink with the window height */
+.app-container:has(.app-main.home-view) {
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+.app-main.home-view {
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  padding-top: 0;
+  padding-bottom: var(--statusbar-height);
+}
+.app-main.home-view > .app-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.home-view .home-screen {
+  flex: 1;
+  justify-content: center;
+  padding-block: 2vh;
+  gap: 3.5vh;
+}
+.home-view .home-hero { padding-block: 2vh 1vh; gap: 1vh; }
+.home-view .home-logo .app-logo { width: min(144px, 15vh) !important; height: min(144px, 15vh) !important; }
+.home-view .home-title svg { width: min(640px, 90vw, 62vh); }
+.home-view .home-action { padding-block: min(18px, 1.8vh); }
 @media (prefers-reduced-motion: no-preference) {
   .home-hero { animation: cw-rise 0.5s ease-out both; }
   .home-actions .home-action { animation: cw-rise 0.45s ease-out both; }

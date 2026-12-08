@@ -1940,7 +1940,7 @@ function App() {
         <ReferencePanel open={referenceOpen} onClose={() => setReferenceOpen(false)} />
         <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
-        <main className={`app-main${viewMode === 'editor' ? ' with-nav' : ''}`}>
+        <main className={`app-main${viewMode === 'editor' ? ' with-nav' : ''}${viewMode === 'home' ? ' home-view' : ''}`}>
         {viewMode === 'editor' && (
           <aside className="app-side">
             <FormNavigator
