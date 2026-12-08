@@ -14,7 +14,7 @@ import {
   HourglassOutlined,
 } from '@ant-design/icons';
 import type { LimitationWindow, PartialMonth, LimitationResults } from './types';
-import { formatDate } from './format';
+import { formatCurrency, formatDate, formatDurationDisplay } from './format';
 
 const { Title, Text } = Typography;
 
@@ -22,14 +22,16 @@ const { Title, Text } = Typography;
 // ח. LimitationTimeline - התיישנות
 // ============================================================================
 
-export const LimitationTimeline: React.FC<{ limitation: LimitationResults }> = ({ limitation }) => {
+export const LimitationTimeline: React.FC<{ limitation: LimitationResults; hasGaps?: boolean }> = ({ limitation, hasGaps }) => {
   const { windows, timeline_data, per_right } = limitation;
   const summary = timeline_data?.summary;
 
   // Get claimable_duration display from general limitation (or first available)
-  const claimableDurationDisplay = per_right?.general?.claimable_duration?.display
+  const claimableDurationDisplay = formatDurationDisplay(
+    per_right?.general?.claimable_duration?.display
     || Object.values(per_right || {})[0]?.claimable_duration?.display
-    || '';
+    || '',
+  );
 
   // Per-window claimable percent
   const getWindowPercent = (window: LimitationWindow) => {
@@ -55,18 +57,18 @@ export const LimitationTimeline: React.FC<{ limitation: LimitationResults }> = (
       {summary && (
         <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
           <Col span={6}>
-            <Statistic title="ימי העסקה" value={summary.total_employment_days} />
+            <Statistic title={hasGaps ? 'ימי העסקה בפועל' : 'ימי העסקה'} value={summary.total_employment_days} />
           </Col>
           <Col span={6}>
             <Statistic
-              title="ימים שלא התיישנו"
+              title={hasGaps ? 'ימי העסקה שלא התיישנו' : 'ימים שלא התיישנו'}
               value={summary.claimable_days_general}
               valueStyle={{ color: 'var(--c-accent)' }}
             />
           </Col>
           <Col span={6}>
             <Statistic
-              title="ימים שהתיישנו"
+              title={hasGaps ? 'ימי העסקה שהתיישנו' : 'ימים שהתיישנו'}
               value={summary.excluded_days_general}
               valueStyle={{ color: 'var(--c-danger)' }}
             />
@@ -84,7 +86,7 @@ export const LimitationTimeline: React.FC<{ limitation: LimitationResults }> = (
       {/* Claimable duration display */}
       {claimableDurationDisplay && (
         <div style={{ marginBottom: 16 }}>
-          <Text type="secondary">סך התקופה שלא התיישנה: </Text>
+          <Text type="secondary">{hasGaps ? 'טווח התאריכים שלא התיישן (כולל הפסקות): ' : 'סך התקופה שלא התיישנה: '}</Text>
           <Text strong style={{ color: 'var(--c-accent)' }}>{claimableDurationDisplay}</Text>
         </div>
       )}
@@ -158,8 +160,8 @@ export const LimitationTimeline: React.FC<{ limitation: LimitationResults }> = (
                     key={idx}
                     title={
                       <div>
-                        <div>סה"כ חודשי (לפני התיישנות): <bdi>{pm.full_amount.toLocaleString()}</bdi> ₪</div>
-                        <div>סכום שנכלל בתביעה: <bdi>{pm.claimable_amount.toLocaleString()}</bdi> ₪</div>
+                        <div>סה"כ חודשי (לפני התיישנות): {formatCurrency(pm.full_amount)}</div>
+                        <div>סכום שנכלל בתביעה: {formatCurrency(pm.claimable_amount)}</div>
                         <div>חלק יחסי: {(pm.fraction * 100).toFixed(0)}%</div>
                       </div>
                     }
@@ -169,7 +171,7 @@ export const LimitationTimeline: React.FC<{ limitation: LimitationResults }> = (
                       style={{ marginBottom: 4, cursor: 'help' }}
                       icon={<HourglassOutlined />}
                     >
-                      {pm.month[1]}/{pm.month[0]}: <bdi>{pm.claimable_amount.toLocaleString()}</bdi> ₪ מתוך <bdi>{pm.full_amount.toLocaleString()}</bdi> ₪ ({(pm.fraction * 100).toFixed(0)}%)
+                      {pm.month[1]}/{pm.month[0]}: {formatCurrency(pm.claimable_amount)} מתוך {formatCurrency(pm.full_amount)} ({(pm.fraction * 100).toFixed(0)}%)
                     </Tag>
                   </Tooltip>
                 ))}

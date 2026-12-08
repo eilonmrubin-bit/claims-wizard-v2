@@ -14,6 +14,9 @@ import { formatCurrency, translateSalaryType, translateNetGross } from './format
 
 const { Text } = Typography;
 
+/** Rows per page in the salary table */
+const SALARY_PAGE_SIZE = 24;
+
 // ============================================================================
 // ג. SalaryBreakdown - פירוט שכר (מאוחד)
 // ============================================================================
@@ -265,7 +268,7 @@ export const SalaryBreakdown: React.FC<{
         dataSource={consolidatedRows}
         columns={columns}
         rowKey={(record) => `${record.periodId}-${record.firstMonth[0]}-${record.firstMonth[1]}`}
-        pagination={false}
+        pagination={consolidatedRows.length > SALARY_PAGE_SIZE ? { pageSize: SALARY_PAGE_SIZE, showSizeChanger: false, size: 'small' } : false}
         size="small"
         rowClassName={(record) =>
           record.minimumApplied ? 'minimum-applied-row' : ''

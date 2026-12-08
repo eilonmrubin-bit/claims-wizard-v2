@@ -6,17 +6,16 @@ import {
   Tag,
   Row,
   Col,
-  Tooltip,
   Space,
   Alert,
 } from 'antd';
 import {
-  ClockCircleOutlined,
-  CheckCircleOutlined,
   SafetyOutlined,
 } from '@ant-design/icons';
 import type { PensionMonthData, PensionResult, LimitationWindow, LimitationRightResult } from '../types';
-import { formatCurrency, formatMonth } from '../format';
+import { formatCurrency, formatMonth, moneyFormatter } from '../format';
+import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
+import { claimRowClass, combineClaimStatus, findPartialMonth, monthClaimStatus } from '../limitationStatus';
 
 // ============================================================================
 // ז. PensionBreakdown - פירוט פנסיה
@@ -74,20 +73,10 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
   }
   const years = Object.keys(monthsByYear).map(Number).sort((a, b) => a - b);
 
-  // Helper: check if a month is within the limitation window
-  const isMonthClaimable = (month: [number, number]): boolean => {
-    if (!generalWindow?.effective_window_start) return true;
-    const windowStart = new Date(generalWindow.effective_window_start);
-    const monthDate = new Date(month[0], month[1] - 1, 1);
-    return monthDate >= windowStart;
-  };
-
-  // Helper: check if entire year is excluded (all months before limitation window)
-  const isYearFullyExcluded = (year: number): boolean => {
-    if (!generalWindow?.effective_window_start) return false;
-    const yearMonths = monthsByYear[year] || [];
-    return yearMonths.length > 0 && yearMonths.every(m => !isMonthClaimable(m.month));
-  };
+  const windowStart = generalWindow?.effective_window_start;
+  const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
+  const isMonthClaimable = (month: [number, number]): boolean => monthStatus(month) !== 'excluded';
+  const yearStatus = (year: number) => combineClaimStatus((monthsByYear[year] || []).map(m => monthStatus(m.month)));
 
   // Calculate yearly summaries
   const yearSummaries = years.map(year => {
@@ -110,11 +99,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
       title: '',
       key: 'status',
       width: 32,
-      render: (_: unknown, record: PensionMonthData) => (
-        isMonthClaimable(record.month)
-          ? <Tooltip title="בתוך חלון ההתיישנות"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
-          : <Tooltip title="התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
-      ),
+      render: (_: unknown, record: PensionMonthData) => <ClaimStatusIcon status={monthStatus(record.month)} />,
     },
     {
       title: 'חודש',
@@ -150,20 +135,13 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
       title: 'שווי',
       key: 'value',
       width: 100,
-      render: (_: unknown, record: PensionMonthData) => {
-        const excluded = !isMonthClaimable(record.month);
-        return (
-          <span
-            className="ltr-number"
-            style={{
-              color: excluded ? 'var(--c-text-2)' : 'var(--c-accent)',
-              textDecoration: excluded ? 'line-through' : 'none',
-            }}
-          >
-            {formatCurrency(record.month_value)}
-          </span>
-        );
-      },
+      render: (_: unknown, record: PensionMonthData) => (
+        <ClaimAmount
+          amount={record.month_value}
+          status={monthStatus(record.month)}
+          partial={findPartialMonth(limitation?.partial_months, record.month)}
+        />
+      ),
     },
   ];
 
@@ -173,11 +151,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
       title: '',
       key: 'status',
       width: 32,
-      render: (_: unknown, record: typeof yearSummaries[0]) => (
-        isYearFullyExcluded(record.year)
-          ? <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
-          : <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
-      ),
+      render: (_: unknown, record: typeof yearSummaries[0]) => <ClaimStatusIcon status={yearStatus(record.year)} />,
     },
     { title: 'שנה', dataIndex: 'year', key: 'year', width: 80 },
     { title: 'חודשים', dataIndex: 'monthsCount', key: 'months', width: 80 },
@@ -201,20 +175,9 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
       title: 'שווי',
       key: 'totalValue',
       width: 120,
-      render: (_: unknown, record: typeof yearSummaries[0]) => {
-        const excluded = isYearFullyExcluded(record.year);
-        return (
-          <span
-            className="ltr-number"
-            style={{
-              color: excluded ? 'var(--c-text-2)' : 'var(--c-accent)',
-              textDecoration: excluded ? 'line-through' : 'none',
-            }}
-          >
-            {formatCurrency(record.totalValue)}
-          </span>
-        );
-      },
+      render: (_: unknown, record: typeof yearSummaries[0]) => (
+        <ClaimAmount amount={record.totalValue} status={yearStatus(record.year)} />
+      ),
     },
   ];
 
@@ -228,7 +191,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
         pagination={false}
         size="small"
         style={{ margin: 0 }}
-        rowClassName={(record) => !isMonthClaimable(record.month) ? 'row-excluded' : ''}
+        rowClassName={(record) => claimRowClass(monthStatus(record.month))}
       />
     );
   };
@@ -269,7 +232,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
           <Statistic
             title="שווי לפני התיישנות"
             value={pension.grand_total_value}
-            precision={2}
+            formatter={moneyFormatter}
             suffix="₪"
           />
         </Col>
@@ -277,7 +240,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
           <Statistic
             title="שווי אחרי התיישנות"
             value={limitation?.claimable_amount ?? pension.grand_total_value}
-            precision={2}
+            formatter={moneyFormatter}
             suffix="₪"
             valueStyle={{ color: 'var(--c-ok)' }}
           />
@@ -300,7 +263,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
             );
           },
         }}
-        rowClassName={(record) => isYearFullyExcluded(record.year) ? 'row-excluded' : ''}
+        rowClassName={(record) => claimRowClass(yearStatus(record.year))}
       />
     </Card>
   );

@@ -6,19 +6,18 @@ import {
   Tag,
   Row,
   Col,
-  Tooltip,
   Space,
   Alert,
   Button,
   Modal,
 } from 'antd';
 import {
-  ClockCircleOutlined,
   GiftOutlined,
-  CheckCircleOutlined,
 } from '@ant-design/icons';
 import type { RecreationDayValueSegment, RecreationYearData, RecreationResult, LimitationWindow, LimitationRightResult } from '../types';
-import { formatCurrency, formatDate } from '../format';
+import { formatCurrency, formatDate, formatNumber, moneyFormatter, numberFormatter } from '../format';
+import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
+import { claimRowClass, rangeClaimStatus } from '../limitationStatus';
 
 // ============================================================================
 // ו. RecreationBreakdown - פירוט דמי הבראה
@@ -67,13 +66,8 @@ interface RecreationBreakdownProps {
 export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recreation, limitation, generalWindow, filingDate: _filingDate }) => {
   const [showDaysTable, setShowDaysTable] = useState(false);
 
-  // Helper: check if a year is within the limitation window
-  const isYearClaimable = (yearStart: string): boolean => {
-    if (!generalWindow?.effective_window_start) return true;
-    const windowStart = new Date(generalWindow.effective_window_start);
-    const yearStartDate = new Date(yearStart);
-    return yearStartDate >= windowStart;
-  };
+  const yearStatus = (record: RecreationYearData) =>
+    rangeClaimStatus(record.year_start, record.year_end, generalWindow?.effective_window_start);
 
   const industryLabels: Record<string, string> = {
     general: 'כללי',
@@ -119,11 +113,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
       title: '',
       key: 'status',
       width: 32,
-      render: (_: unknown, record: RecreationYearData) => (
-        isYearClaimable(record.year_start)
-          ? <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
-          : <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
-      ),
+      render: (_: unknown, record: RecreationYearData) => <ClaimStatusIcon status={yearStatus(record)} />,
     },
     { title: 'שנה', dataIndex: 'year_number', key: 'year_number', width: 60 },
     {
@@ -151,27 +141,16 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
       key: 'entitled_days',
       width: 100,
       render: (_: unknown, record: RecreationYearData) => (
-        <span className="ltr-number">{record.entitled_days.toFixed(2)}</span>
+        <span className="ltr-number">{formatNumber(record.entitled_days, 2)}</span>
       ),
     },
     {
       title: 'שווי',
       key: 'entitled_value',
       width: 100,
-      render: (_: unknown, record: RecreationYearData) => {
-        const excluded = !isYearClaimable(record.year_start);
-        return (
-          <span
-            className="ltr-number"
-            style={{
-              color: excluded ? 'var(--c-text-2)' : 'var(--c-accent)',
-              textDecoration: excluded ? 'line-through' : 'none',
-            }}
-          >
-            {formatCurrency(record.entitled_value)}
-          </span>
-        );
-      },
+      render: (_: unknown, record: RecreationYearData) => (
+        <ClaimAmount amount={record.entitled_value} status={yearStatus(record)} />
+      ),
     },
   ];
 
@@ -259,15 +238,15 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
         <Col span={8}>
           <Statistic
             title="סה״כ ימים"
-            value={recreation.grand_total_days.toFixed(2)}
-            precision={2}
+            value={recreation.grand_total_days}
+            formatter={numberFormatter(2)}
           />
         </Col>
         <Col span={8}>
           <Statistic
             title="שווי לפני התיישנות"
             value={recreation.grand_total_value}
-            precision={2}
+            formatter={moneyFormatter}
             suffix="₪"
           />
         </Col>
@@ -275,7 +254,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
           <Statistic
             title="שווי אחרי התיישנות"
             value={limitation?.claimable_amount ?? recreation.grand_total_value}
-            precision={2}
+            formatter={moneyFormatter}
             suffix="₪"
             valueStyle={{ color: 'var(--c-ok)' }}
           />
@@ -300,7 +279,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
           expandedRowRender,
           rowExpandable: (record) => record.segments.length > 1,
         }}
-        rowClassName={(record) => !isYearClaimable(record.year_start) ? 'row-excluded' : ''}
+        rowClassName={(record) => claimRowClass(yearStatus(record))}
       />
     </Card>
 
