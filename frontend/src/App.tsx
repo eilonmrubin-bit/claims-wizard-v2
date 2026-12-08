@@ -65,6 +65,10 @@ import ResultsView from './ResultsView';
 import DateInput from './components/DateInput';
 import WeekPanel from './components/WeekPanel';
 import CaseList from './components/CaseList';
+import { HelpLabel } from './components/Help';
+import AppLogo from './components/AppLogo';
+import PatternTypePicker from './components/PatternTypePicker';
+import { sectionHelp, fieldHelp } from './helpTexts';
 import { useAutoSave } from './hooks/useAutoSave';
 import { useUndoRedo } from './hooks/useUndoRedo';
 import type {
@@ -1688,6 +1692,7 @@ function App() {
         {/* Word-style window chrome: title bar + ribbon */}
         <header className="word-chrome">
           <div className="word-titlebar">
+            <span className="word-titlebar-logo"><AppLogo size={18} /></span>
             <span className="word-titlebar-doc">
               {viewMode === 'editor'
                 ? (formData.case_metadata.case_name || 'תיק ללא שם')
@@ -1815,7 +1820,7 @@ function App() {
             items={[
               {
                 key: 'case',
-                label: 'פרטי תיק',
+                label: <HelpLabel text={'פרטי תיק'} help={sectionHelp.case} />,
                 children: (
                   <Row gutter={16}>
                     <Col span={12}>
@@ -1842,7 +1847,7 @@ function App() {
               },
               {
                 key: 'personal',
-                label: 'פרטי עובד',
+                label: <HelpLabel text={'פרטי עובד'} help={sectionHelp.personal} />,
                 children: (
                   <Row gutter={16}>
                     <Col span={6}>
@@ -1889,7 +1894,7 @@ function App() {
               },
               {
                 key: 'defendant',
-                label: 'פרטי נתבע',
+                label: <HelpLabel text={'פרטי נתבע'} help={sectionHelp.defendant} />,
                 children: (
                   <Row gutter={16}>
                     <Col span={8}>
@@ -1924,7 +1929,7 @@ function App() {
               },
               {
                 key: 'employment',
-                label: `תקופות העסקה (${formData.employment_periods.length})`,
+                label: <HelpLabel text={`תקופות העסקה (${formData.employment_periods.length})`} help={sectionHelp.employment} />,
                 children: (
                   <div>
                     {formData.employment_periods.map((period, index) => (
@@ -1969,7 +1974,7 @@ function App() {
               },
               {
                 key: 'patterns',
-                label: `דפוסי עבודה (${formData.work_patterns.length})`,
+                label: <HelpLabel text={`דפוסי עבודה (${formData.work_patterns.length})`} help={sectionHelp.patterns} />,
                 children: (
                   <div>
                     {formData.work_patterns.map((pattern, pIndex) => (
@@ -2027,21 +2032,17 @@ function App() {
                         </Row>
 
                         <Form.Item label="סוג דפוס">
-                          <Radio.Group
+                          <PatternTypePicker
                             value={pattern.pattern_type || 'weekly_simple'}
-                            onChange={(e) => switchPatternType(pIndex, e.target.value as PatternType)}
-                          >
-                            <Radio value="statistical">סטטיסטי</Radio>
-                            <Radio value="weekly_simple">דפוס שבועי</Radio>
-                            <Radio value="cyclic">מחזורי</Radio>
-                          </Radio.Group>
+                            onChange={(v) => switchPatternType(pIndex, v)}
+                          />
                         </Form.Item>
 
                         {/* Level C (Statistical) Form */}
                         {pattern.pattern_type === 'statistical' && pattern.level_c && (
                           <>
                             {/* Input mode selector */}
-                            <Form.Item label="מצב הזנה" style={{ marginBottom: 8 }}>
+                            <Form.Item label={<HelpLabel text="אופן הזנה" help={fieldHelp.inputMode} />} style={{ marginBottom: 8 }}>
                               <Radio.Group
                                 value={pattern.level_c.input_mode || 'duration'}
                                 onChange={(e) => updateLevelCInputMode(pIndex, e.target.value as ShiftInputMode)}
@@ -2146,7 +2147,7 @@ function App() {
 
                             {/* Night placement - only show if night count > 0 */}
                             {(pattern.level_c?.day_types.find(dt => dt.type_id === 'night')?.count ?? 0) > 0 && (
-                              <Form.Item label="שיבוץ לילות" style={{ marginTop: 16 }}>
+                              <Form.Item label={<HelpLabel text="שיבוץ לילות" help={fieldHelp.nightPlacement} />} style={{ marginTop: 16 }}>
                                 <Radio.Group
                                   value={pattern.level_c.night_placement}
                                   onChange={(e) => updateNightPlacement(pIndex, e.target.value as NightPlacement)}
@@ -2253,7 +2254,7 @@ function App() {
               },
               {
                 key: 'salary',
-                label: `מדרגות שכר (${formData.salary_tiers.length})`,
+                label: <HelpLabel text={`מדרגות שכר (${formData.salary_tiers.length})`} help={sectionHelp.salary} />,
                 children: (
                   <div>
                     {formData.salary_tiers.map((tier, index) => (
@@ -2271,7 +2272,7 @@ function App() {
                             </Form.Item>
                           </Col>
                           <Col span={3}>
-                            <Form.Item label="סוג">
+                            <Form.Item label={<HelpLabel text="סוג שכר" help={fieldHelp.salaryType} />}>
                               <Select
                                 value={tier.type}
                                 onChange={(v) => updateSalaryTier(index, 'type', v)}
@@ -2285,7 +2286,7 @@ function App() {
                             </Form.Item>
                           </Col>
                           <Col span={3}>
-                            <Form.Item label="נטו/ברוטו">
+                            <Form.Item label={<HelpLabel text="ברוטו / נטו" help={fieldHelp.netOrGross} />}>
                               <Select
                                 value={tier.net_or_gross}
                                 onChange={(v) => updateSalaryTier(index, 'net_or_gross', v)}
@@ -2352,12 +2353,12 @@ function App() {
               },
               {
                 key: 'settings',
-                label: 'הגדרות כלליות',
+                label: <HelpLabel text={'הגדרות כלליות'} help={sectionHelp.settings} />,
                 children: (
                   <>
                     <Row gutter={16}>
                       <Col span={6}>
-                        <Form.Item label="יום מנוחה">
+                        <Form.Item label={<HelpLabel text="יום מנוחה" help={fieldHelp.restDay} />}>
                           <Select
                             value={formData.rest_day}
                             onChange={(v: RestDay) => updateField('rest_day', v)}
@@ -2370,7 +2371,7 @@ function App() {
                         </Form.Item>
                       </Col>
                       <Col span={6}>
-                        <Form.Item label="מחוז">
+                        <Form.Item label={<HelpLabel text="מחוז" help={fieldHelp.district} />}>
                           <Select
                             value={formData.district}
                             onChange={(v: District) => updateField('district', v)}
@@ -2385,7 +2386,7 @@ function App() {
                         </Form.Item>
                       </Col>
                       <Col span={6}>
-                        <Form.Item label="ענף">
+                        <Form.Item label={<HelpLabel text="ענף" help={fieldHelp.industry} />}>
                           <Select
                             value={formData.industry}
                             onChange={(v) => {
@@ -2404,7 +2405,7 @@ function App() {
                         </Form.Item>
                       </Col>
                       <Col span={6}>
-                        <Form.Item label="תאריך הגשת תביעה">
+                        <Form.Item label={<HelpLabel text="תאריך הגשת תביעה" help={fieldHelp.filingDate} />}>
                           <DateInput
                             value={formData.filing_date || ''}
                             onChange={(v) => updateField('filing_date', v || undefined)}
@@ -2415,7 +2416,7 @@ function App() {
                     </Row>
                     <Row gutter={16}>
                       <Col span={6}>
-                        <Form.Item label="סיבת סיום העסקה">
+                        <Form.Item label={<HelpLabel text="סיבת סיום העסקה" help={fieldHelp.terminationReason} />}>
                           <Select
                             value={formData.termination_reason}
                             onChange={(v: TerminationReason) => updateField('termination_reason', v)}
@@ -2435,10 +2436,10 @@ function App() {
               },
               {
                 key: 'seniority',
-                label: 'ותק ענפי',
+                label: <HelpLabel text={'ותק ענפי'} help={sectionHelp.seniority} />,
                 children: (
                   <div>
-                    <Form.Item label="שיטת חישוב ותק">
+                    <Form.Item label={<HelpLabel text="שיטת חישוב ותק" help={fieldHelp.seniorityMethod} />}>
                       <Radio.Group
                         value={formData.seniority_input.method}
                         onChange={(e) =>
@@ -2453,7 +2454,7 @@ function App() {
                             ותק קודם + חישוב מדפוס העבודה
                           </Radio>
                           <Radio value="total_plus_pattern">
-                            סה״כ ותק ענפי + חישוב מדפוס
+                            סה״כ ותק ענפי + חישוב מדפוס העבודה
                           </Radio>
                           <Radio value="matash_pdf" disabled>חילוץ מקובץ מת״ש (בקרוב)</Radio>
                         </Space>
@@ -2557,7 +2558,7 @@ function App() {
               },
               {
                 key: 'toggles',
-                label: 'זכויות נתבעות',
+                label: <HelpLabel text={'זכויות נתבעות'} help={sectionHelp.toggles} />,
                 children: (
                   <>
                   {/* Row 1: 4 toggles */}
@@ -3119,7 +3120,7 @@ function App() {
               },
               {
                 key: 'deductions',
-                label: 'הפרשות מעסיק',
+                label: <HelpLabel text={'הפרשות מעסיק'} help={sectionHelp.deductions} />,
                 children: (
                   <Row gutter={16}>
                     {formData.right_toggles.overtime?.enabled !== false && (
@@ -3272,7 +3273,7 @@ function App() {
               key: 'json',
               label: (
                 <span>
-                  <CodeOutlined /> הזנת JSON (דיבאג)
+                  <CodeOutlined /> קובץ נתונים (למפתחים)
                 </span>
               ),
               children: (
@@ -3305,8 +3306,8 @@ function App() {
                           { key: 'general_recreation', label: 'כללי — הבראה + התיישנות' },
                           { key: 'general_vacation', label: 'כללי — חופשה + התיישנות' },
                           { key: 'construction_vacation', label: 'בנייה — חופשה, שבוע מעורב, גיל 55' },
-                          { key: 'construction_lodging_weekly', label: 'בניין — לינה שבועית 4 לילות' },
-                          { key: 'construction_lodging_cyclic', label: 'בניין — מחזור שבועיים עבודה + שבועיים בית' },
+                          { key: 'construction_lodging_weekly', label: 'בנייה — לינה שבועית 4 לילות' },
+                          { key: 'construction_lodging_cyclic', label: 'בנייה — מחזור שבועיים עבודה + שבועיים בית' },
                         ],
                         onClick: ({ key }) => loadExample(key as 'main' | 'rest_window' | 'cleaning_recreation' | 'general_recreation' | 'general_vacation' | 'construction_vacation' | 'construction_lodging_weekly' | 'construction_lodging_cyclic'),
                       }}

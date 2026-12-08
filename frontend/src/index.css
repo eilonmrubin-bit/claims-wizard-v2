@@ -897,3 +897,205 @@ button.word-tab-file.active {
     max-width: none;
   }
 }
+
+/* ============================================================================
+   Help "?" tips
+   ============================================================================ */
+
+.help-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.help-tip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #7F8FA6;
+  font-size: 14px;
+  font-weight: 400;
+  cursor: help;
+  line-height: 1;
+  border-radius: 50%;
+  transition: color 0.15s;
+}
+
+.help-tip:hover,
+.help-tip:focus-visible {
+  color: var(--word-blue);
+  outline: none;
+}
+
+.help-popover {
+  max-width: 340px;
+}
+
+.help-popover .ant-popover-container,
+.help-popover .ant-popover-inner {
+  border-radius: 0 !important;
+  border: 1px solid #C6C6C6;
+  border-top: 3px solid var(--word-blue);
+  padding: 10px 14px !important;
+  font-family: var(--doc-font);
+}
+
+.help-popover .ant-popover-title {
+  font-family: var(--doc-font);
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 4px !important;
+}
+
+.help-body {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #262626;
+}
+
+.help-example {
+  margin-top: 8px;
+  padding: 6px 10px;
+  background: #F7F7F2;
+  border-inline-start: 3px solid #BF9000;
+  font-size: 13.5px;
+}
+
+.help-example-label {
+  font-weight: 700;
+}
+
+/* ============================================================================
+   Pattern type picker (cards with a mini week illustration)
+   ============================================================================ */
+
+.ptp {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.ptp-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  text-align: right;
+  direction: rtl;
+  padding: 12px 14px;
+  background: #FFFFFF;
+  border: 1px solid #BFBFBF;
+  font-family: var(--doc-font);
+  color: #1F1F1F;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.ptp-card:hover {
+  border-color: var(--word-blue);
+  background: var(--word-blue-pale);
+}
+
+.ptp-card.selected {
+  border: 2px solid var(--word-blue);
+  padding: 11px 13px;
+  background: var(--word-blue-pale);
+}
+
+.ptp-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.ptp-radio {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--paper-rule);
+  background: #FFFFFF;
+  position: relative;
+  flex: none;
+}
+
+.ptp-radio.on::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--word-blue);
+}
+
+.ptp-summary {
+  font-size: 14px;
+  line-height: 1.45;
+  min-height: 42px;
+}
+
+.ptp-example {
+  font-size: 13px;
+  color: #404040;
+  line-height: 1.4;
+  border-top: 1px dotted #A6A6A6;
+  padding-top: 6px;
+}
+
+.ptp-illustration {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 0;
+}
+
+.ptp-row {
+  display: grid;
+  grid-template-columns: 44px repeat(7, 1fr);
+  gap: 3px;
+  align-items: center;
+}
+
+.ptp-caption {
+  font-size: 11px;
+  color: #595959;
+  white-space: nowrap;
+}
+
+.ptp-day-letter {
+  font-size: 11px;
+  color: #595959;
+  text-align: center;
+}
+
+.ptp-cell {
+  height: 12px;
+  border: 1px solid #A6A6A6;
+  background: #FFFFFF;
+}
+
+.ptp-cell.on {
+  background: var(--word-blue);
+  border-color: var(--word-blue-dark);
+}
+
+.ptp-cell.partial {
+  background: repeating-linear-gradient(135deg, var(--word-blue) 0 3px, #FFFFFF 3px 6px);
+  border-color: var(--word-blue-dark);
+}
+
+.word-titlebar {
+  position: relative;
+}
+
+.word-titlebar-logo {
+  position: absolute;
+  inset-inline-start: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+}
+
+.doc-heading-title::before {
+  content: '';
+}

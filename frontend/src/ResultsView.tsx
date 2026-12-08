@@ -2322,6 +2322,7 @@ const SeveranceBreakdown: React.FC<{
     avg_12_months: 'ממוצע 12 חודשים אחרונים',
     last_month: 'שכר חודשי אחרון',
     last_pmr: 'שכר חודשי אחרון',
+    last_full_pmr: 'שכר החודש המלא האחרון',
   };
 
   const pathLabel = pathLabels[severance.path] || severance.path;
@@ -2752,7 +2753,7 @@ const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recreation, l
 
   const industryLabels: Record<string, string> = {
     general: 'כללי',
-    construction: 'בניין',
+    construction: 'בנייה',
     agriculture: 'חקלאות',
     cleaning: 'ניקיון',
   };
@@ -3030,7 +3031,7 @@ const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, limitation
 
   const industryLabels: Record<string, string> = {
     general: 'כללי',
-    construction: 'בניין',
+    construction: 'בנייה',
     agriculture: 'חקלאות',
     cleaning: 'ניקיון',
   };
@@ -3307,7 +3308,7 @@ const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, limitation
 
 const TRAINING_FUND_INDUSTRY_LABELS: Record<string, string> = {
   general: 'כללי',
-  construction: 'בניין',
+  construction: 'בנייה',
   cleaning: 'ניקיון',
   agriculture: 'חקלאות',
 };
@@ -3719,7 +3720,7 @@ interface TravelBreakdownProps {
 const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limitation, generalWindow }) => {
   const industryLabels: Record<string, string> = {
     general: 'כללי',
-    construction: 'בניין',
+    construction: 'בנייה',
     agriculture: 'חקלאות',
     cleaning: 'ניקיון',
   };
@@ -4072,7 +4073,9 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
 
   const industryLabels: Record<string, string> = {
     general: 'כללי',
-    construction: 'בניין',
+    construction: 'בנייה',
+    cleaning: 'ניקיון',
+    agriculture: 'חקלאות',
   };
 
   const seniorityBasisLabels: Record<string, string> = {
@@ -4925,7 +4928,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input }) => {
         items={[
           {
             key: 'debug',
-            label: 'JSON גולמי (לדיבאג)',
+            label: 'נתונים גולמיים (למפתחים)',
             children: (
               <div className="json-display">
                 <pre>{JSON.stringify(ssot, null, 2)}</pre>
@@ -4976,7 +4979,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input }) => {
             URL.revokeObjectURL(url);
           }}
         >
-          ייצוא SSOT מלא
+          ייצוא כל נתוני החישוב
         </Button>
       </div>
     </div>
