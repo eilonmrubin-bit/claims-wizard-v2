@@ -2277,8 +2277,29 @@ html.motion-off *, html.motion-off *::before, html.motion-off *::after {
 .ant-modal.ant-modal-confirm .ant-modal-container { padding: 20px 24px !important; }
 .ant-modal.ant-modal-confirm .ant-modal-header { display: none !important; }
 
-/* ---- Guide drawer: index + guide chapters + base data ---- */
-.ref-drawer .ant-drawer-body { padding: 0 !important; }
+/* ---- Guide page: a full window over the app (back button + index + chapters + base data).
+   It has its own scroll and does not lock the page underneath, so nothing shifts when it opens. ---- */
+.guide-page {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-canvas);
+  color: var(--c-text);
+}
+.guide-page-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 20px;
+  background: var(--c-surface);
+  border-bottom: 1px solid var(--c-border);
+}
+.guide-page-title { margin: 0; font-size: 22px; font-family: var(--doc-font); }
+.guide-page .guide-layout { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin-inline: auto; }
+.guide-page .guide-body { overscroll-behavior: contain; }
 .guide-layout { display: flex; height: 100%; }
 .guide-index {
   flex: none;
