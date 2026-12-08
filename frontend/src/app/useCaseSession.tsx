@@ -1,0 +1,188 @@
+/**
+ * Case session: open / new / leave the editor, global shortcuts, window title,
+ * reopening the open case after a page reload.
+ */
+import { useEffect, useRef, useState } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
+import { Button, message, Modal } from 'antd';
+import type { AutoSave, ViewMode } from './types';
+import type { SSOTInput } from '../types';
+import { createEmptyInput, normalizeInput } from './helpers';
+
+const OPEN_CASE_KEY = 'cw.openCase';
+
+type ModalApi = ReturnType<typeof Modal.useModal>[0];
+
+// A text field keeps its own undo/redo (native browser behaviour)
+const isTextField = (el: EventTarget | null) => {
+  if (!(el instanceof HTMLElement)) return false;
+  if (el.isContentEditable || el.tagName === 'TEXTAREA') return true;
+  if (el.tagName !== 'INPUT') return false;
+  const type = (el as HTMLInputElement).type;
+  return !['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'file'].includes(type);
+};
+
+export function useCaseSession({
+  autoSave,
+  formData,
+  replaceState,
+  undo,
+  redo,
+  viewMode,
+  setViewMode,
+  editorTab,
+  autosaveOn,
+  confirmUnsaved,
+  setResult,
+  setError,
+  modal,
+}: {
+  autoSave: AutoSave;
+  formData: SSOTInput;
+  replaceState: (s: SSOTInput) => void;
+  undo: () => boolean;
+  redo: () => boolean;
+  viewMode: ViewMode;
+  setViewMode: Dispatch<SetStateAction<ViewMode>>;
+  editorTab: string;
+  autosaveOn: boolean;
+  confirmUnsaved: boolean;
+  setResult: Dispatch<SetStateAction<Record<string, unknown> | null>>;
+  setError: Dispatch<SetStateAction<string | null>>;
+  modal: ModalApi;
+}) {
+  const { caseId, hasUnsavedChanges, lastSavedAt, save, load, createNewCase, closeCase, markDirty } = autoSave;
+
+  // Undo/redo change the document: autosave treats them as edits
+  const handleUndo = () => { if (undo()) markDirty(); };
+  const handleRedo = () => { if (redo()) markDirty(); };
+
+  const handleLoadCase = async (loadCaseId: string) => {
+    autoSave.cancelPendingSave();
+    const res = await load(loadCaseId);
+    if (res.success && res.input) {
+      // The loaded case is the start of the undo history
+      replaceState(normalizeInput(res.input));
+      setResult((res.cache?.ssot as Record<string, unknown> | undefined) ?? null);
+      setError(null);
+      setViewMode('editor');
+      if (res.version_warning) message.warning(res.version_warning);
+      if (res.needs_recalculation && res.cache) {
+        message.info('התוצאות עשויות להיות לא עדכניות - מומלץ לחשב מחדש');
+      }
+      return true;
+    }
+    message.error(res.error || 'שגיאה בטעינת התיק');
+    return false;
+  };
+
+  // A new case is written to disk only after the first change
+  const handleNewCase = () => {
+    createNewCase();
+    replaceState(createEmptyInput());
+    setResult(null);
+    setError(null);
+    setViewMode('editor');
+  };
+
+  // Replace the form with other data (JSON tab) as a new, unsaved case
+  const loadAsNewCase = (input: SSOTInput) => {
+    createNewCase(true);
+    replaceState(normalizeInput(input));
+    setResult(null);
+    setError(null);
+  };
+
+  const leave = (target: ViewMode) => {
+    closeCase();
+    setViewMode(target);
+  };
+
+  const handleLeaveEditor = async (target: 'list' | 'home') => {
+    if (viewMode !== 'editor') { setViewMode(target); return; }
+    if (!hasUnsavedChanges) { leave(target); return; }
+    // With autosave on, leaving simply saves
+    if (autosaveOn) {
+      const r = await save();
+      if (r.success) leave(target);
+      else message.error({ content: 'שגיאה בשמירה', key: 'save-error' });
+      return;
+    }
+    if (!confirmUnsaved) { leave(target); return; }
+    const m = modal.confirm({
+      title: 'שינויים לא שמורים',
+      content: 'לשמור את השינויים בתיק?',
+      okText: 'שמור',
+      cancelText: 'ביטול',
+      autoFocusButton: 'ok',
+      onOk: async () => {
+        const r = await save();
+        if (r.success) leave(target);
+        else message.error({ content: 'שגיאה בשמירה', key: 'save-error' });
+      },
+      footer: (_, { OkBtn, CancelBtn }) => (
+        <>
+          <CancelBtn />
+          <Button danger onClick={() => { m.destroy(); leave(target); }}>אל תשמור</Button>
+          <OkBtn />
+        </>
+      ),
+    });
+  };
+
+  // Window title (single source): page, case name, unsaved marker
+  const caseTitle = formData.case_metadata?.case_name || 'תיק ללא שם';
+  useEffect(() => {
+    const page =
+      viewMode === 'home' ? null
+      : viewMode === 'list' ? 'רשימת תיקים'
+      : `${hasUnsavedChanges ? '* ' : ''}${caseTitle}${editorTab === 'json' ? ' · קובץ נתונים' : ''}`;
+    document.title = page ? `${page} – אשף התביעות` : 'אשף התביעות';
+  }, [viewMode, editorTab, caseTitle, hasUnsavedChanges]);
+
+  // Global shortcuts, editor only. Matched on the physical key so a Hebrew layout works too.
+  useEffect(() => {
+    if (viewMode !== 'editor') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (e.code === 'KeyS') {
+        e.preventDefault();
+        if (caseId) void save();
+        return;
+      }
+      const isUndo = e.code === 'KeyZ' && !e.shiftKey;
+      const isRedo = (e.code === 'KeyZ' && e.shiftKey) || e.code === 'KeyY';
+      if (!isUndo && !isRedo) return;
+      // Inside a text field the field's own undo applies
+      if (isTextField(e.target)) return;
+      e.preventDefault();
+      if (isUndo) handleUndo(); else handleRedo();
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  });
+
+  // Reopen the case that was open before a page reload
+  const [restoreId] = useState(() => sessionStorage.getItem(OPEN_CASE_KEY));
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || !restoreId) return;
+    restored.current = true;
+    void handleLoadCase(restoreId).then((ok) => { if (!ok) sessionStorage.removeItem(OPEN_CASE_KEY); });
+  });
+  useEffect(() => {
+    // Only a case that exists on disk can be reopened
+    if (viewMode === 'editor' && caseId && lastSavedAt) sessionStorage.setItem(OPEN_CASE_KEY, caseId);
+    else if (viewMode !== 'editor') sessionStorage.removeItem(OPEN_CASE_KEY);
+  }, [viewMode, caseId, lastSavedAt]);
+
+  return {
+    caseTitle,
+    handleUndo,
+    handleRedo,
+    handleLoadCase,
+    handleNewCase,
+    loadAsNewCase,
+    handleLeaveEditor,
+  };
+}

@@ -123,14 +123,17 @@ export function useCalculation({ formData, caseId, save, setLoading, setError, s
         }
       } else {
         setResult(data.ssot);
-        message.success('החישוב הושלם בהצלחה');
+        message.success({ content: 'החישוב הושלם בהצלחה', key: 'calc-done' });
 
-        // Auto-save with computed results as cache
+        // Save the case with the results (kept only while the form still matches this input)
         if (caseId) {
-          await save(formData_, {
-            input_hash: '', // Will be computed by backend
-            computed_at: new Date().toISOString(),
-            ssot: data.ssot,
+          await save({
+            cache: {
+              input_hash: '', // Will be computed by backend
+              computed_at: new Date().toISOString(),
+              ssot: data.ssot,
+            },
+            cacheInput: formData_,
           });
         }
       }

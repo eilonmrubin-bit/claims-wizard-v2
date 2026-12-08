@@ -1,20 +1,16 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { message } from 'antd';
 import { EXAMPLE_JSON_INPUT, EXAMPLE_REST_WINDOW, EXAMPLE_CLEANING_SEVERANCE_RECREATION, EXAMPLE_GENERAL_RECREATION, EXAMPLE_GENERAL_VACATION, EXAMPLE_CONSTRUCTION_VACATION, EXAMPLE_CONSTRUCTION_LODGING_WEEKLY, EXAMPLE_CONSTRUCTION_LODGING_CYCLIC } from './exampleCases';
-import type { SetFormData, AutoSave } from './types';
 import type { SSOTInput } from '../types';
 
-export function useJsonTab({ jsonInput, setJsonInput, setJsonError, setLoading, setError, setResult, setFormData, cancelPendingSave, resetHistory, createNewCase }: {
+export function useJsonTab({ jsonInput, setJsonInput, setJsonError, setLoading, setError, setResult, loadAsNewCase }: {
   jsonInput: string;
   setJsonInput: Dispatch<SetStateAction<string>>;
   setJsonError: Dispatch<SetStateAction<string | null>>;
   setLoading: Dispatch<SetStateAction<boolean>>;
   setError: Dispatch<SetStateAction<string | null>>;
   setResult: Dispatch<SetStateAction<Record<string, unknown> | null>>;
-  setFormData: SetFormData;
-  cancelPendingSave: AutoSave['cancelPendingSave'];
-  resetHistory: () => void;
-  createNewCase: AutoSave['createNewCase'];
+  loadAsNewCase: (input: SSOTInput) => void;
 }) {
   // JSON tab handlers
   const handleJsonCalculate = async () => {
@@ -46,7 +42,7 @@ export function useJsonTab({ jsonInput, setJsonInput, setJsonError, setLoading, 
         }
       } else {
         setResult(data.ssot);
-        message.success('החישוב הושלם בהצלחה');
+        message.success({ content: 'החישוב הושלם בהצלחה', key: 'calc-done' });
       }
     } catch (err) {
       setError(`שגיאת תקשורת: ${err instanceof Error ? err.message : 'לא ידוע'}`);
@@ -85,19 +81,8 @@ export function useJsonTab({ jsonInput, setJsonInput, setJsonError, setLoading, 
       return;
     }
 
-    // 1. Cancel any pending auto-save
-    cancelPendingSave();
-
-    // 2. Reset undo/redo history
-    resetHistory();
-
-    // 3. Create new case ID for this loaded data
-    createNewCase();
-
-    // 4. Load the parsed JSON into the form
-    setFormData(parsed as SSOTInput);
-    setResult(null);
-    setError(null);
+    // Load the parsed JSON into the form as a new case (missing fields get defaults)
+    loadAsNewCase(parsed as SSOTInput);
     setJsonError(null);
 
     // 5. Switch to form tab would be nice but Tabs doesn't expose this easily

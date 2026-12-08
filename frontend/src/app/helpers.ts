@@ -176,3 +176,35 @@ export const formatMonthsDisplay = (totalMonths: number): string => {
   const monthsStr = months === 1 ? 'חודש' : `${months} חודשים`;
   return `${yearsStr} ו-${monthsStr}`;
 };
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+// Fill what a loaded case is missing from the empty case, so an old or partial file still opens
+// (fields inside objects are filled only for the descriptive sections, never for calculation settings)
+const fillDefaults = (value: unknown, fallback: unknown, fillFields: boolean): unknown => {
+  if (value === undefined || value === null) return fallback;
+  if (fallback === null) return value;
+  if (Array.isArray(fallback)) return Array.isArray(value) ? value : fallback;
+  if (isPlainObject(fallback)) {
+    if (!isPlainObject(value)) return fallback;
+    if (!fillFields) return value;
+    const merged: Record<string, unknown> = { ...value };
+    for (const [k, def] of Object.entries(fallback)) {
+      if ((merged[k] === undefined || merged[k] === null) && def !== null) merged[k] = def;
+    }
+    return merged;
+  }
+  return typeof value === typeof fallback ? value : fallback;
+};
+
+export const normalizeInput = (raw: unknown): SSOTInput => {
+  const empty = createEmptyInput() as unknown as Record<string, unknown>;
+  if (!isPlainObject(raw)) return empty as unknown as SSOTInput;
+  const out: Record<string, unknown> = { ...raw };
+  const descriptive = ['case_metadata', 'personal_details', 'defendant_details'];
+  for (const k of Object.keys(empty)) {
+    out[k] = fillDefaults(raw[k], empty[k], descriptive.includes(k));
+  }
+  return out as unknown as SSOTInput;
+};

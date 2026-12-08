@@ -5,13 +5,11 @@ import type { ColorMode } from './theme';
 import type { AutoSave, ViewMode } from './types';
 import type { Calculation } from './useCalculation';
 import AppLogo from '../components/AppLogo';
-import type { SSOTInput } from '../types';
 
 type AppChromeProps = {
   viewMode: ViewMode;
   caseTitle: string;
-  formData: SSOTInput;
-  save: AutoSave['save'];
+  onSave: () => void;
   hasUnsavedChanges: boolean;
   saveStatus: AutoSave['saveStatus'];
   undo: () => void;
@@ -31,8 +29,7 @@ type AppChromeProps = {
 export default function AppChrome({
   viewMode,
   caseTitle,
-  formData,
-  save,
+  onSave,
   hasUnsavedChanges,
   saveStatus,
   undo,
@@ -56,7 +53,7 @@ export default function AppChrome({
           <span>אשף התביעות</span>
         </span>
         {viewMode === 'editor' && (
-          <span className="app-titlebar-doc">{caseTitle}</span>
+          <span className="app-titlebar-doc" title={caseTitle}>{caseTitle}</span>
         )}
         {viewMode === 'list' && (
           <span className="app-titlebar-doc">רשימת תיקים</span>
@@ -72,7 +69,7 @@ export default function AppChrome({
             <button
               type="button"
               className="tb-btn"
-              onClick={() => save(formData)}
+              onClick={onSave}
               disabled={!hasUnsavedChanges || saveStatus === 'saving'}
             >
               <SaveOutlined /><span>שמור</span>
@@ -117,12 +114,7 @@ export default function AppChrome({
           <button
             type="button"
             className="tb-btn tb-btn-icon"
-            onClick={() => {
-              const root = document.documentElement;
-              root.classList.add('theme-fading');
-              window.setTimeout(() => root.classList.remove('theme-fading'), 350);
-              setColorMode(colorMode === 'dark' ? 'light' : 'dark');
-            }}
+            onClick={() => setColorMode(colorMode === 'dark' ? 'light' : 'dark')}
             aria-label={colorMode === 'dark' ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
           >
             {colorMode === 'dark' ? <SunOutlined /> : <MoonOutlined />}

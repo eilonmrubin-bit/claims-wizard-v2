@@ -5,7 +5,6 @@ import {
   Button,
   Collapse,
   Spin,
-  message,
   Tabs,
   Modal,
 } from 'antd';
@@ -34,6 +33,8 @@ import type {
   SSOTInput,
   PerDayShifts,
 } from './types';
+import { useCaseSession } from './app/useCaseSession';
+import ErrorBoundary from './app/ErrorBoundary';
 import { buildTheme } from './app/theme';
 import type { ColorMode } from './app/theme';
 import { FORM_SECTIONS } from './app/constants';
@@ -70,7 +71,7 @@ function App() {
     redo,
     canUndo,
     canRedo,
-    resetHistory,
+    replaceState,
   } = useUndoRedo<SSOTInput>(createEmptyInput(), { maxHistory: 50, debounceMs: 500 });
   const progress = useFormProgress(formData);
   const { prefs, loaded: prefsLoaded, update: updatePrefs } = usePreferences();
@@ -121,134 +122,33 @@ function App() {
   }, [prefsLoaded, prefs.start_screen]);
 
   // Auto-save hook
-  const {
-    caseId,
-    saveStatus,
-    lastSavedAt,
-    hasUnsavedChanges,
-    save,
-    load,
-    createNewCase,
-    markDirty,
-    markClean,
-    cancelPendingSave,
-  } = useAutoSave(formData, {
+  const autoSave = useAutoSave(formData, {
     debounceMs: prefs.autosave_delay * 1000,
     enabled: viewMode === 'editor' && prefs.autosave,
+    warnOnUnload: prefs.confirm_unsaved,
   });
+  const { caseId, saveStatus, lastSavedAt, hasUnsavedChanges, save, markDirty } = autoSave;
 
-  // Handle loading a case
-  const handleLoadCase = async (loadCaseId: string) => {
-    // 1. Cancel any pending auto-save to prevent overwriting
-    cancelPendingSave();
-
-    const result = await load(loadCaseId);
-    if (result.success && result.input) {
-      // 2. Reset undo/redo history
-      resetHistory();
-
-      // 3. Update form state with loaded data
-      setFormData(result.input as unknown as SSOTInput);
-      setResult(result.cache?.ssot as Record<string, unknown> | null);
-
-      // 4. Mark as clean (this is the new baseline)
-      markClean();
-
-      // 5. Switch to editor view
-      setViewMode('editor');
-
-      if (result.version_warning) {
-        message.warning(result.version_warning);
-      }
-      if (result.needs_recalculation && result.cache) {
-        message.info('התוצאות עשויות להיות לא עדכניות - מומלץ לחשב מחדש');
-      }
-    } else {
-      message.error(result.error || 'שגיאה בטעינת התיק');
-    }
-  };
-
-  // Handle creating a new case
-  const handleNewCase = () => {
-    // 1. Cancel any pending auto-save
-    cancelPendingSave();
-
-    // 2. Reset undo/redo history
-    resetHistory();
-
-    // 3. Create new case ID
-    createNewCase();
-
-    // 4. Reset form to empty state
-    setFormData(createEmptyInput());
-    setResult(null);
-    setError(null);
-
-    // 5. Switch to editor view
-    setViewMode('editor');
-  };
-
-  // Handle leaving the editor (to the case list or the home screen)
-  const handleLeaveEditor = (target: 'list' | 'home') => {
-    if (viewMode === 'editor' && hasUnsavedChanges && prefs.confirm_unsaved) {
-      Modal.confirm({
-        title: 'שינויים לא שמורים',
-        content: 'יש שינויים שלא נשמרו. האם להמשיך בכל זאת?',
-        okText: 'המשך',
-        cancelText: 'ביטול',
-        okType: 'danger',
-        onOk: () => setViewMode(target),
-      });
-    } else {
-      setViewMode(target);
-    }
-  };
-  const handleBackToList = () => handleLeaveEditor('list');
-
-  // Window title follows the current page (shown in the desktop window frame)
+  const [modal, modalHolder] = Modal.useModal();
   const [editorTab, setEditorTab] = useState('form');
-  const caseTitle = formData.case_metadata.case_name || 'תיק ללא שם';
-  useEffect(() => {
-    const page =
-      viewMode === 'home' ? null
-      : viewMode === 'list' ? 'רשימת תיקים'
-      : editorTab === 'json' ? `${caseTitle} · קובץ נתונים`
-      : caseTitle;
-    document.title = page ? `${page} – אשף התביעות` : 'אשף התביעות';
-  }, [viewMode, editorTab, caseTitle]);
-
-  // Global keyboard shortcuts - prevent browser defaults
-  useEffect(() => {
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      // Ctrl+S - Save
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        e.stopPropagation();
-        if (caseId) {
-          save(formData);
-        }
-        return false;
-      }
-      // Ctrl+Z - Undo
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        e.stopPropagation();
-        undo();
-        return false;
-      }
-      // Ctrl+Shift+Z or Ctrl+Y - Redo
-      if ((e.ctrlKey || e.metaKey) && ((e.shiftKey && e.key.toLowerCase() === 'z') || e.key.toLowerCase() === 'y')) {
-        e.preventDefault();
-        e.stopPropagation();
-        redo();
-        return false;
-      }
-    };
-
-    // Use capture phase to intercept before browser
-    document.addEventListener('keydown', handleGlobalKeyDown, true);
-    return () => document.removeEventListener('keydown', handleGlobalKeyDown, true);
-  }, [caseId, formData, save, undo, redo]);
+  // Open / new / leave case, shortcuts, window title
+  const session = useCaseSession({
+    autoSave,
+    formData,
+    replaceState,
+    undo,
+    redo,
+    viewMode,
+    setViewMode,
+    editorTab,
+    autosaveOn: prefs.autosave,
+    confirmUnsaved: prefs.confirm_unsaved,
+    setResult,
+    setError,
+    modal,
+  });
+  const { caseTitle, handleLoadCase, handleNewCase } = session;
+  const handleBackToList = () => { void session.handleLeaveEditor('list'); };
 
   // Update nested fields
   const updateField = useCallback(<K extends keyof SSOTInput>(
@@ -289,10 +189,7 @@ function App() {
     setLoading,
     setError,
     setResult,
-    setFormData,
-    cancelPendingSave,
-    resetHistory,
-    createNewCase,
+    loadAsNewCase: session.loadAsNewCase,
   });
 
   // Props shared by the editor form sections (each section picks what it uses)
@@ -331,12 +228,11 @@ function App() {
         <AppChrome
           viewMode={viewMode}
           caseTitle={caseTitle}
-          formData={formData}
-          save={save}
+          onSave={() => { void save(); }}
           hasUnsavedChanges={hasUnsavedChanges}
           saveStatus={saveStatus}
-          undo={undo}
-          redo={redo}
+          undo={session.handleUndo}
+          redo={session.handleRedo}
           canUndo={canUndo}
           canRedo={canRedo}
           loading={loading}
@@ -371,6 +267,10 @@ function App() {
           </aside>
         )}
         <div className="app-content view-enter" key={viewMode}>
+        <ErrorBoundary
+          backText="חזרה לרשימת התיקים"
+          onBack={() => { autoSave.closeCase(); setViewMode('list'); }}
+        >
 
         {/* Case list view */}
         {viewMode === 'home' && (
@@ -384,7 +284,7 @@ function App() {
           <CaseList
             onSelectCase={handleLoadCase}
             onNewCase={handleNewCase}
-            hasUnsavedChanges={hasUnsavedChanges}
+            hasUnsavedChanges={false}
           />
         )}
 
@@ -592,8 +492,10 @@ function App() {
         )}
         </>
         )}
+        </ErrorBoundary>
         </div>
         </main>
+        {modalHolder}
       </div>
     </ConfigProvider>
   );
