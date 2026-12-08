@@ -501,11 +501,13 @@ class MonthAggregate:
     total_ot_hours: Decimal = Decimal("0")
     total_work_days: int = 0
     total_shifts: int = 0
-    holiday_hours: Decimal = Decimal("0")  # Pattern hours of holidays not worked (paid, count for scope)
 
-    # Job scope
-    full_time_hours_base: Decimal = Decimal("182")
-    raw_scope: Decimal = Decimal("0")
+    # Job scope — from the work pattern (job-scope/SKILL.md)
+    full_time_weekly_hours: Decimal = Decimal("42")
+    pattern_weekly_hours: Decimal = Decimal("0")  # Average weekly pattern hours of the employed days
+    employed_days: int = 0  # Calendar days employed in the month
+    days_in_month: int = 0
+    raw_scope: Decimal = Decimal("0")  # Σ day pattern scope ÷ days in month
     job_scope: Decimal = Decimal("0")  # min(raw_scope, 1.0)
 
 

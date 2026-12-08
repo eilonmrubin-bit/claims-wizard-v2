@@ -310,7 +310,7 @@ Input toggle: `right_toggles.holidays.include_monthly` (default `false`). When `
 
 ## Holiday on a Pattern Work Day (החלטת המשתמש, 08.12.2026)
 
-A holiday that falls on a pattern work day is not a work day: pipeline step 1b empties its shift templates (no shift, overtime or travel day). Its net pattern hours count as paid hours for job scope. The holiday entry is flagged `removed_from_pattern`, and the results show an explanation in the holidays table and under the claim summary.
+A holiday that falls on a pattern work day is not a work day: pipeline step 1b empties its shift templates (no shift, overtime or travel day). Its net pattern hours are kept, so job scope (from the pattern) is not reduced. The holiday entry is flagged `removed_from_pattern`, and the results show an explanation in the holidays table and under the claim summary.
 
 ## Week Type Source
 

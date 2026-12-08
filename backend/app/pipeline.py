@@ -38,7 +38,7 @@ from .modules.overtime.stage8_pricing import (
 )
 from .modules.aggregator import run_aggregator
 from .modules.salary_conversion import process_period_month_record
-from .modules.job_scope import run_job_scope
+from .modules.job_scope import run_job_scope, compute_pattern_scopes
 from .modules.seniority import (
     compute_seniority_method_a,
     compute_seniority_method_b,
@@ -441,13 +441,10 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             aggregator_result = run_aggregator(ssot.shifts)
             ssot.period_month_records = aggregator_result.period_month_records
             ssot.month_aggregates = aggregator_result.month_aggregates
-            # Paid holiday hours count toward job scope like worked regular hours
-            holiday_hours_by_month: dict = {}
-            for ph in ssot.pattern_holidays:
-                key = (ph.date.year, ph.date.month)
-                holiday_hours_by_month[key] = holiday_hours_by_month.get(key, Decimal("0")) + ph.pattern_hours
-            for ma in ssot.month_aggregates:
-                ma.holiday_hours = holiday_hours_by_month.get(ma.month, Decimal("0"))
+
+        # Job scope is contractual: from the work pattern (job-scope/SKILL.md)
+        full_week = get_static_data().settings.full_time_weekly_hours
+        pattern_scopes = compute_pattern_scopes(ssot.daily_records, ssot.effective_periods, full_week)
 
         # Step 4: Salary Conversion
         if ssot.period_month_records and ssot.effective_periods:
@@ -466,11 +463,13 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                         input_net_or_gross=ep.salary_net_or_gross,
                         week_type=pmr_week_types.get(
                             (pmr.effective_period_id, pmr.month), WeekType.FIVE_DAY),
+                        monthly_scope=pattern_scopes.get(ep.work_pattern_id, (None, Decimal("1")))[1],
                     )
 
         # Step 5b: Job Scope
         if ssot.month_aggregates:
-            run_job_scope(ssot.month_aggregates)
+            run_job_scope(ssot.month_aggregates, ssot.daily_records, ssot.effective_periods,
+                          pattern_scopes, full_week)
 
         # =====================================================================
         # Phase 2 - Rights Calculation

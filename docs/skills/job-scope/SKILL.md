@@ -11,54 +11,57 @@ description: |
 
 ## CRITICAL WARNINGS
 
-1. **היקף משרה = regular hours in month ÷ full_time_hours_base.** Default: 182. Configurable in system settings (not per-claim UI) to accommodate legislative changes.
-2. **Maximum is 100%.** If the calculation yields more than 1.0, cap at 1.0.
-3. **Regular hours come from the SSOT** (written by the overtime pipeline). Do not recalculate.
-4. **Calculated per calendar month separately.** Each month has its own scope value.
+1. **היקף משרה הוא נתון חוזי ונגזר מדפוס העבודה** (החלטת המשתמש, 08.12.2026): שעות שבועיות לפי הדפוס ÷ 42 (`settings.full_time_weekly_hours`). **לא** שעות בפועל בחודש ÷ 182 — מספר ימי העבודה בחודש קלנדרי משתנה (20–23) ולא משנה את ההיקף.
+2. **Maximum is 100%.**
+3. **חודש חלקי** (תחילה/סיום/פער/שינוי דפוס באמצע): ממוצע לפי ימים קלנדריים בחודש.
+4. **חג ביום עבודה** שומר את שעות הדפוס שלו (`holiday_pattern_hours`) — לא מקטין את ההיקף.
+5. **תצוגה:** בתוצאות כתוב במפורש "X שעות שבועיות לפי דפוס העבודה ÷ 42 שעות שבועיות למשרה מלאה". לא 182.
 
 ---
 
 ## Calculation
 
 ```
-FULL_TIME_HOURS_BASE = settings.full_time_hours_base  // default: 182
+FULL_WEEK = settings.full_time_weekly_hours            // 42
 
-function calculateJobScope(month) → decimal:
-  regular_hours = SSOT.getMonthlyRegularHours(month)  // sum of Tier 0 hours
-                + month_aggregate.holiday_hours          // paid holiday on a pattern work day (החלטת המשתמש, 08.12.2026)
-  scope = regular_hours / FULL_TIME_HOURS_BASE
-  return min(scope, 1.0)
+// per work pattern (constant across its whole span; cyclic/statistical are averaged)
+weekly_hours(pattern) = Σ net pattern hours of the pattern's days ÷ (its calendar days ÷ 7)
+pattern_scope(pattern) = min(1, weekly_hours / FULL_WEEK)
+
+// per calendar month
+raw_scope(month) = Σ over employed days in month of pattern_scope(day's pattern) ÷ days_in_month
+job_scope(month) = min(raw_scope, 1.0)
 ```
+
+Net pattern hours of a day = shift templates − break templates (holiday: `holiday_pattern_hours`).
+
+The same `pattern_scope` is used by salary conversion for a monthly salary (salary-conversion/SKILL.md §Part-time scaling).
 
 ---
 
-## SSOT Data Structure
+## SSOT Data Structure (on month_aggregates)
 
 ```
-JobScopeData {
-  full_time_hours_base: decimal      // default 182, from system settings
-  
-  monthly_records: List<{
-    month: (year, month)
-    regular_hours: decimal       // from SSOT (overtime pipeline output)
-    raw_scope: decimal           // regular_hours / full_time_hours_base
-    effective_scope: decimal     // min(raw_scope, 1.0)
-  }>
-}
+full_time_weekly_hours: decimal   // 42
+pattern_weekly_hours: decimal     // average weekly pattern hours of the employed days
+employed_days: integer            // calendar days employed in the month
+days_in_month: integer
+raw_scope: decimal
+job_scope: decimal                // min(raw_scope, 1.0)
 ```
 
 ---
 
 ## Edge Cases
 
-1. **Over full_time_hours_base regular hours in a month** — raw_scope > 1.0, effective_scope capped at 1.0.
-2. **Zero hours in a month** — scope = 0. Valid (unpaid month, gap in employment).
-3. **Partial month (start/end of employment)** — regular hours reflect only the days worked. Scope will naturally be lower.
+1. **Pattern over 42 weekly hours** — capped at 1.0.
+2. **Month entirely in a gap** — scope = 0.
+3. **Partial month** — scope × employed days ÷ days in month.
 
 ---
 
 ## Anti-Patterns (DO NOT DO)
 
-1. **DO NOT** hardcode 182 inline. Read from system settings so it can be updated when legislation changes.
-2. **DO NOT** recalculate regular hours. Read from SSOT.
+1. **DO NOT** hardcode 42 inline. Read from system settings.
+2. **DO NOT** derive scope from a month's actual hours (÷ 182): short months would lower a full-time worker's scope.
 3. **DO NOT** return scope greater than 1.0.

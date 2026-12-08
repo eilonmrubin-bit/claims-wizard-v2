@@ -563,7 +563,10 @@ interface MonthAggregate {
   total_ot_hours: number;
   total_work_days: number;
   total_shifts: number;
-  full_time_hours_base: number;
+  full_time_weekly_hours: number;
+  pattern_weekly_hours: number;
+  employed_days: number;
+  days_in_month: number;
   raw_scope: number;
   job_scope: number;
 }
@@ -654,7 +657,7 @@ const translateNetGross = (ng: string): string => (ng === 'net' ? 'נטו' : 'ב
 
 const PATTERN_HOLIDAY_NOTE =
   'החג חל ביום שבו העובד עובד לפי דפוס העבודה. בחג לא עובדים, ולכן היום לא נספר כיום עבודה: ' +
-  'לא חושבו עליו שעות נוספות ודמי נסיעות. שעות היום נספרות בהיקף המשרה כשעות בתשלום, ' +
+  'לא חושבו עליו שעות נוספות ודמי נסיעות. החג לא מקטין את היקף המשרה, ' +
   'ועל החג עצמו נתבעים דמי חגים.';
 
 const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) => {
@@ -1121,35 +1124,16 @@ const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[] }> = ({
       ),
     },
     {
-      title: <span style={{ color: 'var(--c-text-2)' }}>ימי עבודה</span>,
-      dataIndex: 'total_work_days',
-      key: 'work_days',
-      render: (v: number) => <span style={{ color: 'var(--c-text)' }}>{v}</span>,
-    },
-    {
-      title: <span style={{ color: 'var(--c-text-2)' }}>שעות רגילות</span>,
-      dataIndex: 'total_regular_hours',
-      key: 'regular_hours',
-      render: (v: number) => (
-        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>{v.toFixed(1)}</span>
-      ),
-    },
-    {
-      title: <span style={{ color: 'var(--c-text-2)' }}>בסיס משרה</span>,
-      dataIndex: 'full_time_hours_base',
-      key: 'base',
-      render: (v: number) => <span style={{ color: 'var(--c-text-2)' }}>{v}</span>,
-    },
-    {
-      title: <span style={{ color: 'var(--c-text-2)' }}>היקף גולמי</span>,
-      dataIndex: 'raw_scope',
-      key: 'raw_scope',
-      render: (v: number) => {
-        const percent = (v * 100).toFixed(1);
-        const color = v > 1.0 ? 'var(--c-accent)' : 'var(--c-text)'; // Green if over 100%
+      title: <span style={{ color: 'var(--c-text-2)' }}>חישוב</span>,
+      key: 'calc',
+      render: (_: unknown, r: MonthAggregate) => {
+        const weekly = r.pattern_weekly_hours.toFixed(1);
+        const full = r.full_time_weekly_hours;
+        const partial = r.employed_days < r.days_in_month;
         return (
-          <span className="ltr-number" style={{ color }}>
-            {percent}%
+          <span style={{ color: 'var(--c-text)' }}>
+            {weekly} שעות שבועיות לפי הדפוס ÷ {full}
+            {partial && ` × ${r.employed_days}/${r.days_in_month} ימים בחודש`}
           </span>
         );
       },
@@ -1188,7 +1172,6 @@ const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[] }> = ({
           pagination={false}
           size="small"
           rowClassName={(record) => {
-            if (record.raw_scope > 1.0) return 'over-scope-row';
             if (record.job_scope < 1.0) return 'under-scope-row';
             return '';
           }}
@@ -1207,6 +1190,11 @@ const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[] }> = ({
       }
       className="results-card"
     >
+      <div style={{ marginBottom: 12, color: 'var(--c-text-2)' }}>
+        היקף המשרה נקבע לפי דפוס העבודה: שעות העבודה השבועיות ÷ 42 שעות שבועיות למשרה מלאה, עד 100%.
+        הוא לא מחושב לפי שעות החודש ÷ 182, ולכן חודש עם פחות ימי עבודה לא מקטין את ההיקף.
+        בחודש שבו העובד הועסק רק בחלקו, ההיקף מוכפל בחלק הימים שבהם הועסק.
+      </div>
       <Collapse items={collapseItems} defaultActiveKey={[]} />
     </Card>
   );

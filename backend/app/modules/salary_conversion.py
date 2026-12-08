@@ -20,7 +20,7 @@ from app.ssot import (
     NetOrGross,
     WeekType,
 )
-from app.modules.job_scope import DEFAULT_FULL_TIME_HOURS_BASE
+DEFAULT_FULL_TIME_HOURS_BASE = Decimal("182")  # Statutory monthly hours (hourly ↔ monthly)
 
 
 # Net to gross multiplier
@@ -75,21 +75,6 @@ def _compute_pattern_avg_hours(ep: EffectivePeriod) -> tuple[Decimal, Decimal]:
     avg_per_shift = total_hours / Decimal(total_shifts) if total_shifts > 0 else Decimal("0")
 
     return avg_per_day, avg_per_shift
-
-
-def _compute_pattern_scope(ep: EffectivePeriod, full_time_hours_base: Decimal) -> Decimal:
-    """Contractual job scope of the EP's weekly pattern: weekly hours ÷ full-time week, max 1.
-
-    Full-time week = full_time_hours_base × 12 / 52 (182 → 42). Used only for monthly
-    salary input: a monthly salary is the pay for the pattern's scope, so the minimum
-    it is compared to is scaled, and the full-time equivalent = salary ÷ scope.
-    """
-    avg_per_day, _ = _compute_pattern_avg_hours(ep)
-    weekly = avg_per_day * Decimal(len(ep.pattern_work_days))
-    full_week = full_time_hours_base * Decimal("12") / Decimal("52")
-    if weekly <= 0 or full_week <= 0:
-        return Decimal("1")
-    return min(weekly / full_week, Decimal("1"))
 
 
 @dataclass
@@ -321,6 +306,7 @@ def process_period_month_record(
     input_net_or_gross: NetOrGross,
     week_type: WeekType = WeekType.FIVE_DAY,
     data_path: Path | None = None,
+    monthly_scope: Decimal = Decimal("1"),
 ) -> PeriodMonthRecord:
     """Process a PeriodMonthRecord and fill in salary fields.
 
@@ -359,8 +345,7 @@ def process_period_month_record(
         week_type=week_type,
         full_time_hours_base=DEFAULT_FULL_TIME_HOURS_BASE,
         data_path=data_path,
-        monthly_scope=(_compute_pattern_scope(ep, DEFAULT_FULL_TIME_HOURS_BASE)
-                       if input_type == SalaryType.MONTHLY else Decimal("1")),
+        monthly_scope=monthly_scope if input_type == SalaryType.MONTHLY else Decimal("1"),
     )
 
     # Update the record

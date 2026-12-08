@@ -2,9 +2,9 @@
 from datetime import date, time
 from decimal import Decimal
 
-from app.modules.job_scope import process_month_aggregate
+
 from app.pipeline import _remove_holidays_from_pattern
-from app.ssot import DailyRecord, MonthAggregate, TimeRange
+from app.ssot import DailyRecord, TimeRange
 
 
 def _day(d, start=time(8, 0), end=time(17, 0), brk=True):
@@ -27,7 +27,3 @@ def test_holiday_on_work_day_has_no_shift():
     assert normal.shift_templates and normal.holiday_name is None
 
 
-def test_holiday_hours_count_for_job_scope():
-    ma = MonthAggregate(month=(2024, 10), total_regular_hours=Decimal("147"), holiday_hours=Decimal("35"))
-    process_month_aggregate(ma)
-    assert ma.job_scope == Decimal("1")

@@ -620,13 +620,6 @@ class TestPartTimeMonthly:
         assert r.minimum_gap == Decimal("440.01")
         assert r.salary_monthly == Decimal("5880.02")
 
-    def test_pattern_scope(self):
-        from app.modules.salary_conversion import _compute_pattern_scope
-        ep = EffectivePeriod(id="ep", start=date(2024, 1, 1), end=date(2024, 12, 31),
-                             pattern_work_days=[0, 1, 2, 3, 4],
-                             pattern_default_shifts=[TimeRange(start_time=time(8, 0), end_time=time(12, 12))],
-                             pattern_default_breaks=[])
-        assert _compute_pattern_scope(ep, Decimal("182")) == Decimal("0.5")
 
 
 def test_short_day_daily_minimum_scaled(test_data_path):

@@ -247,7 +247,7 @@ SSOT.daily_records: List<{
 
   // ═══ חג ביום עבודה (pipeline שלב 1b) ═══
   holiday_name: string?                  // חג שחל ביום עבודה לפי הדפוס: התבניות מתרוקנות, לא נוצרת משמרת
-  holiday_pattern_hours: decimal         // שעות הדפוס נטו של אותו יום — שעות בתשלום, נספרות בהיקף המשרה
+  holiday_pattern_hours: decimal         // שעות הדפוס נטו של אותו יום — נשמרות לחישוב היקף המשרה
 
   // ═══ day_segments (OT stage 3.5 כותב, null עד שרץ) ═══
   day_segments: List<{
@@ -402,11 +402,13 @@ SSOT.month_aggregates: List<{
   total_ot_hours: decimal                // סה"כ OT
   total_work_days: integer               // סה"כ ימי עבודה
   total_shifts: integer                  // סה"כ משמרות
-  holiday_hours: decimal                 // שעות דפוס של חגים שלא עבד בהם (בתשלום) — מתווספות לשעות הרגילות בהיקף המשרה
 
   // ═══ היקף משרה — מודול היקף משרה (⑤) כותב ═══
-  full_time_hours_base: decimal          // מהגדרות (ברירת מחדל 182)
-  raw_scope: decimal                     // total_regular_hours ÷ full_time_hours_base
+  full_time_weekly_hours: decimal        // מהגדרות (42)
+  pattern_weekly_hours: decimal          // שעות שבועיות ממוצעות לפי הדפוס בימי ההעסקה בחודש
+  employed_days: integer                 // ימים קלנדריים בהעסקה בחודש
+  days_in_month: integer
+  raw_scope: decimal                     // Σ היקף הדפוס ליום ÷ ימי החודש (job-scope/SKILL.md)
   job_scope: decimal                     // min(raw_scope, 1.0)
 }>
 ```
@@ -670,7 +672,7 @@ pmr = SSOT.period_month_records[ep="EP3", month=(2024,3)]
   → salary_hourly: 42.00, salary_daily: 336.00, minimum_applied: false
 
 ma = SSOT.month_aggregates[month=(2024,3)]
-  → job_scope: 0.923, total_regular_hours: 168
+  → job_scope: 1.0 (דפוס 42 שעות שבועיות), total_regular_hours: 168
 
 sen = SSOT.seniority_monthly[month=(2024,3)]
   → at_defendant_cumulative: 14, total_industry_years: 3.5

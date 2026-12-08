@@ -93,7 +93,7 @@ Compare the gross amount to the minimum wage of the **same type as input**:
 The minimum wage value is looked up by date from the historical table (see below).
 
 **Part-time scaling (decided by the user, 08.12.2026):** the minimum is compared at the same scope as the salary.
-- Monthly input: `minimum = monthly_minimum × pattern_scope`, where `pattern_scope = min(1, pattern weekly hours ÷ (full_time_hours_base × 12 / 52))` (182 → 42-hour week). Constant per EP.
+- Monthly input: `minimum = monthly_minimum × pattern_scope`, where `pattern_scope` = the work pattern's job scope (weekly pattern hours ÷ 42, max 1 — job-scope/SKILL.md). Constant per work pattern.
 - Daily / per-shift input: if the pattern's average day (or shift) is shorter than a full day, `minimum = daily_minimum × day_hours ÷ full_day`, where `full_day = full_time_hours_base ÷ 21.67` (5-day) or `÷ 25` (6-day).
 
 ```
