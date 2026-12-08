@@ -5,7 +5,7 @@
  * Purely navigational: it reads completion status, it does not calculate anything.
  */
 import { useEffect, useState } from 'react';
-import { CheckOutlined, ExclamationOutlined, CalculatorOutlined, WarningOutlined } from '@ant-design/icons';
+import { CheckOutlined, ExclamationOutlined, CalculatorOutlined, WarningOutlined, CheckCircleFilled, ExclamationCircleFilled } from '@ant-design/icons';
 import type { ProgressItem, ValidationWarning } from '../hooks/useFormProgress';
 import { computeSectionStatus, scrollToSection } from './formSections';
 import type { FormSection, SectionStatus } from './formSections';
@@ -99,14 +99,16 @@ export default function FormNavigator({
         <div className="form-nav-warnings">
           {warnings.map((w) => (
             <button key={w.key} type="button" className="form-nav-warning" onClick={() => go(w.panelKey)}>
-              <WarningOutlined /> {w.message}
+              <WarningOutlined />
+              <span>{w.message}</span>
             </button>
           ))}
         </div>
       )}
 
       <button type="button" className="form-nav-calc" onClick={onCalculate} disabled={isCalculating}>
-        <CalculatorOutlined /> חשב זכויות
+        <CalculatorOutlined />
+        <span>חשב זכויות</span>
       </button>
       {!allRequired && <div className="form-nav-calc-hint">מומלץ להשלים קודם את השלבים המסומנים באדום</div>}
     </nav>
@@ -115,9 +117,14 @@ export default function FormNavigator({
 
 /** Small status chip shown in each section header */
 export function SectionStatusChip({ status }: { status: SectionStatus }) {
-  if (status.state === 'done') return <span className="section-chip chip-done"><CheckOutlined /> הושלם</span>;
+  if (status.state === 'done') return <span className="section-chip chip-done"><CheckCircleFilled /><span>הושלם</span></span>;
   if (status.state === 'missing')
-    return <span className="section-chip chip-missing"><ExclamationOutlined /> חסר: {status.missingRequired.join(', ')}</span>;
+    return (
+      <span className="section-chip chip-missing">
+        <ExclamationCircleFilled />
+        <span>חסר: {status.missingRequired.join(', ')}</span>
+      </span>
+    );
   if (status.state === 'optional') return <span className="section-chip chip-optional">לא חובה</span>;
   return null;
 }

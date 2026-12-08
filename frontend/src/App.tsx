@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import {
   ConfigProvider,
   Form,
@@ -23,6 +23,7 @@ import {
   Tabs,
   Switch,
   Modal,
+  theme,
 } from 'antd';
 import {
   PlusOutlined,
@@ -37,27 +38,60 @@ import {
   UnorderedListOutlined,
   UndoOutlined,
   RedoOutlined,
+  MoonOutlined,
+  SunOutlined,
 } from '@ant-design/icons';
 import heIL from 'antd/locale/he_IL';
 
 // Word-style theme
-const wordTheme = {
-  token: {
-    colorPrimary: '#2B579A',
-    colorLink: '#2B579A',
-    colorBgContainer: '#FFFFFF',
-    colorBgElevated: '#FFFFFF',
-    colorBgLayout: '#E6E6E6',
-    colorText: '#1F1F1F',
-    colorTextSecondary: '#505050',
-    colorBorder: '#ABABAB',
-    colorBorderSecondary: '#D4D4D4',
-    colorError: '#C00000',
-    colorWarning: '#C55A11',
-    colorSuccess: '#538135',
-    borderRadius: 2,
-    fontFamily: "'Segoe UI', 'Frank Ruhl Libre', Arial, sans-serif",
-  },
+type ColorMode = 'light' | 'dark';
+
+const buildTheme = (mode: ColorMode) => ({
+  algorithm: mode === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
+  token: mode === 'dark'
+    ? {
+        colorPrimary: '#4A78C2',
+        colorLink: '#7FA7E3',
+        colorBgContainer: '#1F2228',
+        colorBgElevated: '#262A31',
+        colorBgLayout: '#16181D',
+        colorText: '#E6E8EB',
+        colorTextSecondary: '#A3AAB6',
+        colorBorder: '#555B66',
+        colorBorderSecondary: '#3A3F48',
+        colorError: '#F97066',
+        colorWarning: '#FDB022',
+        colorSuccess: '#32D583',
+        borderRadius: 6,
+        fontFamily: "Arial, 'Liberation Sans', Tahoma, sans-serif",
+      }
+    : {
+        colorPrimary: '#2B579A',
+        colorLink: '#2B579A',
+        colorBgContainer: '#FFFFFF',
+        colorBgElevated: '#FFFFFF',
+        colorBgLayout: '#F3F4F6',
+        colorText: '#1F1F1F',
+        colorTextSecondary: '#5A6170',
+        colorBorder: '#ABABAB',
+        colorBorderSecondary: '#D0D5DD',
+        colorError: '#C4320A',
+        colorWarning: '#B54708',
+        colorSuccess: '#039855',
+        borderRadius: 6,
+        fontFamily: "Arial, 'Liberation Sans', Tahoma, sans-serif",
+      },
+});
+
+const COLOR_MODE_KEY = 'claims-wizard-color-mode';
+const initialColorMode = (): ColorMode => {
+  try {
+    const saved = localStorage.getItem(COLOR_MODE_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'light';
 };
 import dayjs from 'dayjs';
 import 'dayjs/locale/he';
@@ -680,6 +714,16 @@ function App() {
     resetHistory,
   } = useUndoRedo<SSOTInput>(createEmptyInput(), { maxHistory: 50, debounceMs: 500 });
   const progress = useFormProgress(formData);
+  const [colorMode, setColorMode] = useState<ColorMode>(initialColorMode);
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', colorMode);
+    try {
+      localStorage.setItem(COLOR_MODE_KEY, colorMode);
+    } catch {
+      // ignore storage errors
+    }
+  }, [colorMode]);
+  const antdTheme = useMemo(() => buildTheme(colorMode), [colorMode]);
   const [openSections, setOpenSections] = useState<string[]>(FORM_SECTIONS.map((s) => s.key));
   const openSection = (key: string) =>
     setOpenSections((prev) => (prev.includes(key) ? prev : [...prev, key]));
@@ -1324,7 +1368,7 @@ function App() {
   ) => {
     const selected = snapSelections[id] || [];
     if (formData.employment_periods.length === 0) {
-      return <div style={{ padding: 8, color: '#44546A' }}>אין תקופות העסקה</div>;
+      return <div style={{ padding: 8, color: 'var(--c-text-2)' }}>אין תקופות העסקה</div>;
     }
     return (
       <div style={{ minWidth: 260 }}>
@@ -1701,7 +1745,7 @@ function App() {
   };
 
   return (
-    <ConfigProvider direction="rtl" locale={heIL} theme={wordTheme}>
+    <ConfigProvider direction="rtl" locale={heIL} theme={antdTheme}>
       <div className="app-container">
         {/* Loading overlay */}
         {loading && (
@@ -1720,6 +1764,16 @@ function App() {
             {viewMode === 'editor' && (
               <span className="app-titlebar-doc">{formData.case_metadata.case_name || 'תיק ללא שם'}</span>
             )}
+            <span className="app-titlebar-spacer" />
+            <button
+              type="button"
+              className="titlebar-btn"
+              onClick={() => setColorMode(colorMode === 'dark' ? 'light' : 'dark')}
+              aria-label={colorMode === 'dark' ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
+            >
+              {colorMode === 'dark' ? <SunOutlined /> : <MoonOutlined />}
+              <span>{colorMode === 'dark' ? 'מצב בהיר' : 'מצב כהה'}</span>
+            </button>
           </div>
           {viewMode === 'editor' && (
             <div className="app-toolbar" role="toolbar" aria-label="סרגל כלים">
@@ -2103,7 +2157,7 @@ function App() {
                               return (
                                 <Row key={dayType.type_id} gutter={8} align="middle" style={{ marginBottom: 8 }}>
                                   <Col span={3}>
-                                    <span style={{ color: '#44546A' }}>{labels[dayType.type_id]}:</span>
+                                    <span style={{ color: 'var(--c-text-2)' }}>{labels[dayType.type_id]}:</span>
                                   </Col>
                                   <Col span={3}>
                                     <InputNumber
@@ -2557,7 +2611,7 @@ function App() {
                             <Select.Option value="months">חודשים</Select.Option>
                             <Select.Option value="years">שנים</Select.Option>
                           </Select>
-                          <span style={{ color: '#44546A' }}>
+                          <span style={{ color: 'var(--c-text-2)' }}>
                             = {formatMonthsDisplay(formData.seniority_input.prior_months || 0)}
                           </span>
                         </Space>
@@ -2603,7 +2657,7 @@ function App() {
                             <Select.Option value="months">חודשים</Select.Option>
                             <Select.Option value="years">שנים</Select.Option>
                           </Select>
-                          <span style={{ color: '#44546A' }}>
+                          <span style={{ color: 'var(--c-text-2)' }}>
                             = {formatMonthsDisplay(formData.seniority_input.total_industry_months || 0)}
                           </span>
                         </Space>
@@ -2700,7 +2754,7 @@ function App() {
                                 />
                                 <span style={{ fontWeight: 500 }}>קרן השתלמות</span>
                                 {formData.right_toggles.training_fund?.enabled !== false && (
-                                  <span style={{ color: '#44546A', marginRight: 8 }}>
+                                  <span style={{ color: 'var(--c-text-2)', marginRight: 8 }}>
                                     ({(formData.training_fund_tiers || []).length > 0
                                       ? `${(formData.training_fund_tiers || []).length} מדרגות`
                                       : formData.industry === 'general'
@@ -2712,7 +2766,7 @@ function App() {
                             ),
                             children: (
                             <div>
-                                <div style={{ marginBottom: 12, fontSize: 12, color: '#44546A' }}>
+                                <div style={{ marginBottom: 12, fontSize: 12, color: 'var(--c-text-2)' }}>
                                   מדרגות חוזה אישי עוקפות את ברירת המחדל הענפית לפי טווח ותק.
                                   ותק שאינו מכוסה על ידי מדרגה חוזר לברירת מחדל.
                                 </div>
@@ -2823,7 +2877,7 @@ function App() {
                                 />
                                 <span style={{ fontWeight: 500 }}>דמי נסיעות</span>
                                 {formData.right_toggles.travel?.enabled !== false && formData.industry === 'construction' && (
-                                  <span style={{ color: '#44546A', marginRight: 8 }}>
+                                  <span style={{ color: 'var(--c-text-2)', marginRight: 8 }}>
                                     ({formData.travel_distance_km !== null && formData.travel_distance_km !== undefined && formData.travel_distance_km >= 40 ? '39.6' : '26.4'} ₪/יום)
                                   </span>
                                 )}
@@ -2832,7 +2886,7 @@ function App() {
                             children: (
                               <div>
                                 {formData.industry !== 'construction' ? (
-                                  <div style={{ fontSize: 12, color: '#44546A' }}>
+                                  <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
                                     מחושב לפי ימי עבודה × תעריף יומי (22.6 ₪)
                                   </div>
                                 ) : (
@@ -2850,7 +2904,7 @@ function App() {
                                         </Form.Item>
                                       </Col>
                                     </Row>
-                                    <div style={{ fontSize: 11, color: '#44546A', marginTop: 8 }}>
+                                    <div style={{ fontSize: 11, color: 'var(--c-text-2)', marginTop: 8 }}>
                                       נוסחה: ימי נסיעה = ימי עבודה + רצפים − לילות
                                     </div>
                                   </>
@@ -2879,13 +2933,13 @@ function App() {
                             />
                             <span style={{ fontWeight: 500 }}>אש״ל (לינה באתר)</span>
                             {formData.right_toggles.meal_allowance?.enabled !== false && (
-                              <span style={{ color: '#44546A', marginRight: 8 }}>
+                              <span style={{ color: 'var(--c-text-2)', marginRight: 8 }}>
                                 (143.5 ₪/לילה)
                               </span>
                             )}
                           </Space>
                           {formData.right_toggles.meal_allowance?.enabled !== false && (
-                            <div style={{ fontSize: 12, color: '#44546A', marginTop: 8 }}>
+                            <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 8 }}>
                               אש״ל מחושב על פי לילות לינה באתר. הגדר תקופות לינה בסעיף להלן.
                             </div>
                           )}
@@ -2951,7 +3005,7 @@ function App() {
                               >
                                 <Row justify="space-between" align="middle" style={{ marginBottom: 8 }}>
                                   <Col>
-                                    <span style={{ fontWeight: 500, color: '#2B579A' }}>
+                                    <span style={{ fontWeight: 500, color: 'var(--c-accent)' }}>
                                       תקופת לינה {idx + 1}
                                     </span>
                                   </Col>
@@ -3073,7 +3127,7 @@ function App() {
                                         />
                                       </Form.Item>
                                     </Col>
-                                    <Col style={{ paddingTop: 22, color: '#44546A', fontSize: 12 }}>
+                                    <Col style={{ paddingTop: 22, color: 'var(--c-text-2)', fontSize: 12 }}>
                                       {(period.cycle_weeks ?? 1) === 1
                                         ? 'דפוס רגיל — חישוב נסיעות לכל שבוע בנפרד'
                                         : `דפוס ${period.cycle_weeks} שבועות עבודה רצופים — לילות הלינה מתייחסים לכל המחזור`
@@ -3156,11 +3210,11 @@ function App() {
                                         </Button>
                                       </Col>
                                     </Row>
-                                    <div style={{ fontSize: 12, color: isOverLimit ? '#ff4d4f' : '#44546A' }}>
+                                    <div style={{ fontSize: 12, color: isOverLimit ? '#ff4d4f' : 'var(--c-text-2)' }}>
                                       סה״כ: {totalNights} לילות, {totalVisits} רצפים ל{unitLabel}
                                       {isOverLimit && ` (מקסימום ${maxNights} לילות ל${unitLabel})`}
                                     </div>
-                                    <div style={{ fontSize: 11, color: '#44546A', marginTop: 4 }}>
+                                    <div style={{ fontSize: 11, color: 'var(--c-text-2)', marginTop: 4 }}>
                                       ימי נסיעה = ימי עבודה + {totalVisits} − {totalNights}
                                     </div>
                                   </>
@@ -3169,7 +3223,7 @@ function App() {
                             );
                           })}
                           {(formData.lodging_input?.periods || []).length === 0 && (
-                            <div style={{ fontSize: 12, color: '#44546A', textAlign: 'center', padding: 8 }}>
+                            <div style={{ fontSize: 12, color: 'var(--c-text-2)', textAlign: 'center', padding: 8 }}>
                               לא הוגדרו תקופות לינה. לחץ "הוסף תקופת לינה" להוספה.
                             </div>
                           )}
@@ -3356,7 +3410,7 @@ function App() {
                     />
                   </div>
                   {jsonError && (
-                    <div style={{ color: '#C00000', marginTop: 8 }}>{jsonError}</div>
+                    <div style={{ color: 'var(--c-danger)', marginTop: 8 }}>{jsonError}</div>
                   )}
                   <div style={{ marginTop: 16, display: 'flex', gap: 12, justifyContent: 'center' }}>
                     <Button type="primary" onClick={handleJsonCalculate} loading={loading}>

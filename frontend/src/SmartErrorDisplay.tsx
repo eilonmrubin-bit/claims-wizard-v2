@@ -103,7 +103,7 @@ const generateSuggestions = (
     if (existingPattern !== -1 && props.onExtendWorkPattern) {
       const pattern = props.workPatterns[existingPattern];
       suggestions.push({
-        icon: <CalendarOutlined style={{ color: '#2B579A' }} />,
+        icon: <CalendarOutlined style={{ color: 'var(--c-accent)' }} />,
         text: `הרחב את דפוס עבודה ${existingPattern + 1} עד ${formatDate(error.missingEnd)}`,
         action: () => props.onExtendWorkPattern!(existingPattern, pattern.start, error.missingEnd!),
         actionLabel: 'הרחב',
@@ -112,7 +112,7 @@ const generateSuggestions = (
 
     if (props.onAddWorkPattern) {
       suggestions.push({
-        icon: <CalendarOutlined style={{ color: '#44546A' }} />,
+        icon: <CalendarOutlined style={{ color: 'var(--c-text-2)' }} />,
         text: `צור דפוס עבודה חדש לתקופה ${formatDate(error.missingStart)} - ${formatDate(error.missingEnd)}`,
         action: () => props.onAddWorkPattern!(error.missingStart!, error.missingEnd!),
         actionLabel: 'צור',
@@ -134,7 +134,7 @@ const generateSuggestions = (
     if (existingTier !== -1 && props.onExtendSalaryTier) {
       const tier = props.salaryTiers[existingTier];
       suggestions.push({
-        icon: <DollarOutlined style={{ color: '#2B579A' }} />,
+        icon: <DollarOutlined style={{ color: 'var(--c-accent)' }} />,
         text: `הרחב את מדרגת שכר ${existingTier + 1} עד ${formatDate(error.missingEnd)}`,
         action: () => props.onExtendSalaryTier!(existingTier, tier.start, error.missingEnd!),
         actionLabel: 'הרחב',
@@ -143,7 +143,7 @@ const generateSuggestions = (
 
     if (props.onAddSalaryTier) {
       suggestions.push({
-        icon: <DollarOutlined style={{ color: '#44546A' }} />,
+        icon: <DollarOutlined style={{ color: 'var(--c-text-2)' }} />,
         text: `צור מדרגת שכר חדשה לתקופה ${formatDate(error.missingStart)} - ${formatDate(error.missingEnd)}`,
         action: () => props.onAddSalaryTier!(error.missingStart!, error.missingEnd!),
         actionLabel: 'צור',

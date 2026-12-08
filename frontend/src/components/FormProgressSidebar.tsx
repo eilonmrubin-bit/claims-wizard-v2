@@ -56,9 +56,9 @@ export default function FormProgressSidebar({
 
   // Progress bar color based on percentage
   const getProgressColor = (percent: number): string => {
-    if (percent >= 100) return '#2B579A'; // Green
-    if (percent >= 50) return '#9C5700'; // Yellow
-    return '#C00000'; // Red
+    if (percent >= 100) return 'var(--c-accent)'; // Green
+    if (percent >= 50) return 'var(--c-warn)'; // Yellow
+    return 'var(--c-danger)'; // Red
   };
 
   const handleItemClick = (itemKey: string) => {
@@ -75,7 +75,7 @@ export default function FormProgressSidebar({
   return (
     <div
       style={{
-        backgroundColor: '#FFFFFF',
+        backgroundColor: 'var(--c-surface)',
         borderRadius: 8,
         padding: 16,
         border: '1px solid rgba(43, 87, 154, 0.2)',
@@ -88,7 +88,7 @@ export default function FormProgressSidebar({
       }}
     >
       {/* Header */}
-      <div style={{ textAlign: 'center', color: '#1F1F1F', fontWeight: 600 }}>
+      <div style={{ textAlign: 'center', color: 'var(--c-text)', fontWeight: 600 }}>
         התקדמות הטופס
       </div>
 
@@ -109,7 +109,7 @@ export default function FormProgressSidebar({
       {/* Required fields */}
       <div>
         <div style={{
-          color: '#44546A',
+          color: 'var(--c-text-2)',
           fontSize: 12,
           marginBottom: 8,
           fontWeight: 500,
@@ -138,12 +138,12 @@ export default function FormProgressSidebar({
             }}
           >
             {item.fulfilled ? (
-              <CheckCircleOutlined style={{ color: '#2B579A', fontSize: 16 }} />
+              <CheckCircleOutlined style={{ color: 'var(--c-accent)', fontSize: 16 }} />
             ) : (
-              <CloseCircleOutlined style={{ color: '#C00000', fontSize: 16 }} />
+              <CloseCircleOutlined style={{ color: 'var(--c-danger)', fontSize: 16 }} />
             )}
             <span style={{
-              color: item.fulfilled ? '#2B579A' : '#C00000',
+              color: item.fulfilled ? 'var(--c-accent)' : 'var(--c-danger)',
               fontSize: 14,
             }}>
               {item.label}
@@ -155,7 +155,7 @@ export default function FormProgressSidebar({
       {/* Recommended fields */}
       <div>
         <div style={{
-          color: '#44546A',
+          color: 'var(--c-text-2)',
           fontSize: 12,
           marginBottom: 8,
           fontWeight: 500,
@@ -184,12 +184,12 @@ export default function FormProgressSidebar({
             }}
           >
             {item.fulfilled ? (
-              <CheckCircleOutlined style={{ color: '#2B579A', opacity: 0.7, fontSize: 16 }} />
+              <CheckCircleOutlined style={{ color: 'var(--c-accent)', opacity: 0.7, fontSize: 16 }} />
             ) : (
-              <WarningOutlined style={{ color: '#9C5700', fontSize: 16 }} />
+              <WarningOutlined style={{ color: 'var(--c-warn)', fontSize: 16 }} />
             )}
             <span style={{
-              color: item.fulfilled ? 'rgba(43, 87, 154, 0.7)' : '#9C5700',
+              color: item.fulfilled ? 'rgba(43, 87, 154, 0.7)' : 'var(--c-warn)',
               fontSize: 14,
             }}>
               {item.label}
@@ -202,7 +202,7 @@ export default function FormProgressSidebar({
       {warnings.length > 0 && (
         <div>
           <div style={{
-            color: '#9C5700',
+            color: 'var(--c-warn)',
             fontSize: 12,
             marginBottom: 8,
             fontWeight: 500,
@@ -230,8 +230,8 @@ export default function FormProgressSidebar({
                 e.currentTarget.style.backgroundColor = 'transparent';
               }}
             >
-              <WarningOutlined style={{ color: '#9C5700', fontSize: 16 }} />
-              <span style={{ color: '#9C5700', fontSize: 13 }}>
+              <WarningOutlined style={{ color: 'var(--c-warn)', fontSize: 16 }} />
+              <span style={{ color: 'var(--c-warn)', fontSize: 13 }}>
                 {warning.message}
               </span>
             </div>
@@ -258,8 +258,8 @@ export default function FormProgressSidebar({
               fontSize: 16,
               fontWeight: 600,
               ...(canCalculate && !isCalculating ? {
-                backgroundColor: '#2B579A',
-                borderColor: '#2B579A',
+                backgroundColor: 'var(--c-accent)',
+                borderColor: 'var(--c-accent)',
                 boxShadow: '0 0 20px rgba(43, 87, 154, 0.4)',
                 animation: 'pulse 2s infinite',
               } : {}),

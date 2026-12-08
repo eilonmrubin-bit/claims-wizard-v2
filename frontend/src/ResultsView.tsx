@@ -600,8 +600,9 @@ interface ResultsViewProps {
 
 // Helper: format currency
 const formatCurrency = (amount: number | undefined): string => {
-  if (amount === undefined || amount === null) return '₪0';
-  return `₪${amount.toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  // Number is wrapped in a left-to-right isolate so a minus sign stays attached in RTL text
+  if (amount === undefined || amount === null) return '\u20660\u2069 ₪';
+  return `\u2066${amount.toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u2069 ₪`;
 };
 
 // Helper: format date
@@ -697,8 +698,8 @@ const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) => {
             title="סה״כ לפני התיישנות"
             value={summary.total_before_limitation}
             precision={2}
-            prefix="₪"
-            valueStyle={{ color: '#44546A' }}
+            suffix="₪"
+            valueStyle={{ color: 'var(--c-text-2)' }}
           />
         </Col>
         <Col span={8}>
@@ -706,8 +707,8 @@ const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) => {
             title="סה״כ אחרי התיישנות"
             value={summary.total_after_limitation}
             precision={2}
-            prefix="₪"
-            valueStyle={{ color: '#1F1F1F' }}
+            suffix="₪"
+            valueStyle={{ color: 'var(--c-text)' }}
           />
         </Col>
         <Col span={8}>
@@ -715,8 +716,8 @@ const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) => {
             title="סה״כ לתביעה"
             value={summary.total_after_deductions}
             precision={2}
-            prefix="₪"
-            valueStyle={{ color: '#2B579A', fontSize: '2em', fontWeight: 'bold' }}
+            suffix="₪"
+            valueStyle={{ color: 'var(--c-accent)', fontSize: '2em', fontWeight: 'bold' }}
           />
         </Col>
       </Row>
@@ -751,49 +752,49 @@ const RightsTable: React.FC<{
 }> = ({ rights, deductionResults }) => {
   const columns = [
     {
-      title: <span style={{ color: '#44546A' }}>זכות</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>זכות</span>,
       dataIndex: 'name',
       key: 'name',
-      render: (v: string) => <span style={{ color: '#1F1F1F' }}>{translateRightName(v)}</span>,
+      render: (v: string) => <span style={{ color: 'var(--c-text)' }}>{translateRightName(v)}</span>,
     },
     {
-      title: <span style={{ color: '#44546A' }}>סכום מלא</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>סכום מלא</span>,
       dataIndex: 'full_amount',
       key: 'full_amount',
-      render: (v: number) => <span className="ltr-number" style={{ color: '#1F1F1F' }}>{formatCurrency(v)}</span>,
+      render: (v: number) => <span className="ltr-number" style={{ color: 'var(--c-text)' }}>{formatCurrency(v)}</span>,
     },
     {
-      title: <span style={{ color: '#44546A' }}>התיישנות</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>התיישנות</span>,
       dataIndex: 'limitation_excluded',
       key: 'limitation_excluded',
       render: (v: number) => (
-        <span className="ltr-number" style={{ color: v > 0 ? '#C00000' : '#1F1F1F' }}>
+        <span className="ltr-number" style={{ color: v > 0 ? 'var(--c-danger)' : 'var(--c-text)' }}>
           {v > 0 ? `-${formatCurrency(v)}` : '-'}
         </span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>אחרי התיישנות</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>אחרי התיישנות</span>,
       dataIndex: 'after_limitation',
       key: 'after_limitation',
-      render: (v: number) => <span className="ltr-number" style={{ color: '#1F1F1F' }}>{formatCurrency(v)}</span>,
+      render: (v: number) => <span className="ltr-number" style={{ color: 'var(--c-text)' }}>{formatCurrency(v)}</span>,
     },
     {
-      title: <span style={{ color: '#44546A' }}>ניכוי מעסיק</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>ניכוי מעסיק</span>,
       dataIndex: 'deduction_amount',
       key: 'deduction_amount',
       render: (v: number, record: ClaimSummaryRight) => {
         const showDeduction = deductionResults?.[record.right_id]?.show_deduction;
-        if (!showDeduction || v === 0) return <span style={{ color: '#1F1F1F' }}>-</span>;
-        return <span className="ltr-number" style={{ color: '#C00000' }}>-{formatCurrency(v)}</span>;
+        if (!showDeduction || v === 0) return <span style={{ color: 'var(--c-text)' }}>-</span>;
+        return <span className="ltr-number" style={{ color: 'var(--c-danger)' }}>-{formatCurrency(v)}</span>;
       },
     },
     {
-      title: <span style={{ color: '#44546A' }}>לתביעה</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>לתביעה</span>,
       dataIndex: 'after_deductions',
       key: 'after_deductions',
       render: (v: number) => (
-        <span className="ltr-number" style={{ fontWeight: 'bold', color: '#2B579A' }}>
+        <span className="ltr-number" style={{ fontWeight: 'bold', color: 'var(--c-accent)' }}>
           {formatCurrency(v)}
         </span>
       ),
@@ -935,13 +936,13 @@ const SalaryBreakdown: React.FC<{
       >
         <div style={{ padding: '8px 0' }}>
           <div style={{ marginBottom: 12 }}>
-            <Text strong style={{ fontSize: '1.1em', color: '#1F1F1F' }}>
+            <Text strong style={{ fontSize: '1.1em', color: 'var(--c-text)' }}>
               {formatPeriodRange(row.firstMonth, row.lastMonth, row.monthCount)}
             </Text>
           </div>
           <div style={{ marginBottom: 8 }}>
             <Text type="secondary">קלט: </Text>
-            <span className="ltr-number" style={{ color: '#1F1F1F' }}>
+            <span className="ltr-number" style={{ color: 'var(--c-text)' }}>
               {formatCurrency(row.salaryInputAmount)} {translateSalaryType(row.salaryInputType)} {translateNetGross(row.salaryNetOrGross)}
             </span>
           </div>
@@ -953,22 +954,22 @@ const SalaryBreakdown: React.FC<{
               icon={<WarningOutlined />}
               style={{
                 marginBottom: 12,
-                background: '#FBE4E4',
+                background: 'var(--c-danger-bg)',
                 borderColor: 'rgba(255, 107, 107, 0.3)',
               }}
             />
           )}
           <div>
             <Text type="secondary">שכר: </Text>
-            <span style={{ color: '#2B579A' }}>
+            <span style={{ color: 'var(--c-accent)' }}>
               שעתי <span className="ltr-number">{formatCurrency(row.salaryHourly)}</span>
             </span>
-            <span style={{ margin: '0 8px', color: '#44546A' }}>|</span>
-            <span style={{ color: '#1F1F1F' }}>
+            <span style={{ margin: '0 8px', color: 'var(--c-text-2)' }}>|</span>
+            <span style={{ color: 'var(--c-text)' }}>
               יומי <span className="ltr-number">{formatCurrency(row.salaryDaily)}</span>
             </span>
-            <span style={{ margin: '0 8px', color: '#44546A' }}>|</span>
-            <span style={{ color: '#1F1F1F' }}>
+            <span style={{ margin: '0 8px', color: 'var(--c-text-2)' }}>|</span>
+            <span style={{ color: 'var(--c-text)' }}>
               חודשי <span className="ltr-number">{formatCurrency(row.salaryMonthly)}</span>
             </span>
           </div>
@@ -980,66 +981,66 @@ const SalaryBreakdown: React.FC<{
   // Multiple rows - table display
   const columns = [
     {
-      title: <span style={{ color: '#44546A' }}>תקופה</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>תקופה</span>,
       key: 'period',
       render: (_: unknown, record: SalaryPeriodRow) => (
-        <span style={{ color: '#1F1F1F' }}>
+        <span style={{ color: 'var(--c-text)' }}>
           {formatPeriodRange(record.firstMonth, record.lastMonth, record.monthCount)}
         </span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>קלט</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>קלט</span>,
       key: 'input',
       render: (_: unknown, record: SalaryPeriodRow) => (
-        <Space style={{ color: record.minimumApplied ? '#C00000' : '#1F1F1F' }}>
+        <Space style={{ color: record.minimumApplied ? 'var(--c-danger)' : 'var(--c-text)' }}>
           <span className="ltr-number">{formatCurrency(record.salaryInputAmount)}</span>
           <span>{translateSalaryType(record.salaryInputType)}</span>
-          {record.minimumApplied && <WarningOutlined style={{ color: '#C00000' }} />}
+          {record.minimumApplied && <WarningOutlined style={{ color: 'var(--c-danger)' }} />}
         </Space>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>מינימום</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>מינימום</span>,
       key: 'minimum',
       render: (_: unknown, record: SalaryPeriodRow) => (
         record.minimumApplied
-          ? <span className="ltr-number" style={{ color: '#C00000' }}>{formatCurrency(record.minimumWageValue)}</span>
+          ? <span className="ltr-number" style={{ color: 'var(--c-danger)' }}>{formatCurrency(record.minimumWageValue)}</span>
           : <Text type="secondary">—</Text>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>אפקטיבי</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>אפקטיבי</span>,
       key: 'effective',
       render: (_: unknown, record: SalaryPeriodRow) => (
-        <span className="ltr-number" style={{ color: '#2B579A', fontWeight: 'bold' }}>
+        <span className="ltr-number" style={{ color: 'var(--c-accent)', fontWeight: 'bold' }}>
           {formatCurrency(record.effectiveAmount)}
         </span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>שעתי</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>שעתי</span>,
       key: 'hourly',
       render: (_: unknown, record: SalaryPeriodRow) => (
-        <span className="ltr-number" style={{ color: '#1F1F1F' }}>
+        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>
           {formatCurrency(record.salaryHourly)}
         </span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>יומי</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>יומי</span>,
       key: 'daily',
       render: (_: unknown, record: SalaryPeriodRow) => (
-        <span className="ltr-number" style={{ color: '#1F1F1F' }}>
+        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>
           {formatCurrency(record.salaryDaily)}
         </span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>חודשי</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>חודשי</span>,
       key: 'monthly',
       render: (_: unknown, record: SalaryPeriodRow) => (
-        <span className="ltr-number" style={{ color: '#1F1F1F' }}>
+        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>
           {formatCurrency(record.salaryMonthly)}
         </span>
       ),
@@ -1064,7 +1065,7 @@ const SalaryBreakdown: React.FC<{
           icon={<WarningOutlined />}
           style={{
             marginBottom: 16,
-            background: '#FBE4E4',
+            background: 'var(--c-danger-bg)',
             borderColor: 'rgba(255, 107, 107, 0.3)',
           }}
         />
@@ -1106,39 +1107,39 @@ const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[] }> = ({
 
   const columns = [
     {
-      title: <span style={{ color: '#44546A' }}>חודש</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>חודש</span>,
       key: 'month',
       render: (_: unknown, record: MonthAggregate) => (
-        <span style={{ color: '#1F1F1F' }}>{formatMonth(record.month)}</span>
+        <span style={{ color: 'var(--c-text)' }}>{formatMonth(record.month)}</span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>ימי עבודה</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>ימי עבודה</span>,
       dataIndex: 'total_work_days',
       key: 'work_days',
-      render: (v: number) => <span style={{ color: '#1F1F1F' }}>{v}</span>,
+      render: (v: number) => <span style={{ color: 'var(--c-text)' }}>{v}</span>,
     },
     {
-      title: <span style={{ color: '#44546A' }}>שעות רגילות</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>שעות רגילות</span>,
       dataIndex: 'total_regular_hours',
       key: 'regular_hours',
       render: (v: number) => (
-        <span className="ltr-number" style={{ color: '#1F1F1F' }}>{v.toFixed(1)}</span>
+        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>{v.toFixed(1)}</span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>בסיס משרה</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>בסיס משרה</span>,
       dataIndex: 'full_time_hours_base',
       key: 'base',
-      render: (v: number) => <span style={{ color: '#44546A' }}>{v}</span>,
+      render: (v: number) => <span style={{ color: 'var(--c-text-2)' }}>{v}</span>,
     },
     {
-      title: <span style={{ color: '#44546A' }}>היקף גולמי</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>היקף גולמי</span>,
       dataIndex: 'raw_scope',
       key: 'raw_scope',
       render: (v: number) => {
         const percent = (v * 100).toFixed(1);
-        const color = v > 1.0 ? '#2B579A' : '#1F1F1F'; // Green if over 100%
+        const color = v > 1.0 ? 'var(--c-accent)' : 'var(--c-text)'; // Green if over 100%
         return (
           <span className="ltr-number" style={{ color }}>
             {percent}%
@@ -1147,13 +1148,13 @@ const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[] }> = ({
       },
     },
     {
-      title: <span style={{ color: '#44546A' }}>היקף אפקטיבי</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>היקף אפקטיבי</span>,
       dataIndex: 'job_scope',
       key: 'job_scope',
       render: (v: number) => {
         const percent = (v * 100).toFixed(1);
         // Red if under 100%, regular color if 100%
-        const color = v < 1.0 ? '#C00000' : '#1F1F1F';
+        const color = v < 1.0 ? 'var(--c-danger)' : 'var(--c-text)';
         return (
           <span className="ltr-number" style={{ color, fontWeight: 'bold' }}>
             {percent}%
@@ -1240,13 +1241,13 @@ const getClaimLabel = (tier: number, inRest: boolean): string => {
 // Helper: get tier color
 const getTierColor = (tier: number, inRest: boolean): string => {
   if (inRest) {
-    if (tier === 0) return '#C00000'; // Light red - 150% מנוחה רגיל
-    if (tier === 1) return '#C00000'; // Medium red - 175%
+    if (tier === 0) return 'var(--c-danger)'; // Light red - 150% מנוחה רגיל
+    if (tier === 1) return 'var(--c-danger)'; // Medium red - 175%
     return '#E74C3C';                  // Dark red - 200%
   }
-  if (tier === 0) return '#44546A'; // Light cyan for regular 100%
-  if (tier === 1) return '#9C5700'; // Yellow for 125%
-  return '#C55A11'; // Orange for 150%
+  if (tier === 0) return 'var(--c-text-2)'; // Light cyan for regular 100%
+  if (tier === 1) return 'var(--c-warn)'; // Yellow for 125%
+  return 'var(--c-warn)'; // Orange for 150%
 };
 
 // Helper: translate day of week from number
@@ -1462,15 +1463,15 @@ const OvertimeSummaryTab: React.FC<{
             <Statistic title="סה״כ שעות עבודה" value={summary.totalHours.toFixed(1)} />
           </Col>
           <Col span={6}>
-            <Statistic title="שעות רגילות" value={summary.regularHours.toFixed(1)} valueStyle={{ color: '#44546A' }} />
+            <Statistic title="שעות רגילות" value={summary.regularHours.toFixed(1)} valueStyle={{ color: 'var(--c-text-2)' }} />
           </Col>
           <Col span={6}>
-            <Statistic title="שעות נוספות" value={summary.otHours.toFixed(1)} valueStyle={{ color: '#9C5700' }} />
+            <Statistic title="שעות נוספות" value={summary.otHours.toFixed(1)} valueStyle={{ color: 'var(--c-warn)' }} />
           </Col>
         </Row>
 
         {/* Tier breakdown */}
-        <Title level={5} style={{ color: '#44546A', marginBottom: 16 }}>פירוט לפי דרגה</Title>
+        <Title level={5} style={{ color: 'var(--c-text-2)', marginBottom: 16 }}>פירוט לפי דרגה</Title>
         <Table
           dataSource={summary.tierSummary}
           columns={[
@@ -1511,7 +1512,7 @@ const OvertimeSummaryTab: React.FC<{
                   <strong className="ltr-number">{summary.tierSummary.reduce((sum, t) => sum + t.hours, 0).toFixed(1)}</strong>
                 </Table.Summary.Cell>
                 <Table.Summary.Cell index={2}>
-                  <strong className="ltr-number" style={{ color: '#2B579A' }}>{formatCurrency(totalClaim)}</strong>
+                  <strong className="ltr-number" style={{ color: 'var(--c-accent)' }}>{formatCurrency(totalClaim)}</strong>
                 </Table.Summary.Cell>
               </Table.Summary.Row>
             </Table.Summary>
@@ -1527,12 +1528,12 @@ const OvertimeSummaryTab: React.FC<{
       {periodSummaries.map((summary, idx) => (
         <div key={summary.periodId} style={{ marginBottom: 32, paddingBottom: 24, borderBottom: idx < periodSummaries.length - 1 ? '1px solid rgba(43, 87, 154, 0.2)' : 'none' }}>
           {/* Period header */}
-          <Title level={5} style={{ color: '#44546A', marginBottom: 16 }}>
+          <Title level={5} style={{ color: 'var(--c-text-2)', marginBottom: 16 }}>
             תקופה {idx + 1}: {summary.firstMonth} — {summary.lastMonth}
-            <span style={{ marginRight: 16, color: '#1F1F1F', fontWeight: 'normal', fontSize: '0.9em' }}>
+            <span style={{ marginRight: 16, color: 'var(--c-text)', fontWeight: 'normal', fontSize: '0.9em' }}>
               | שכר שעתי: {formatCurrency(summary.hourlyWage)}
               {summary.minimumApplied && (
-                <span style={{ color: '#C00000' }}> (מינימום, קלט {formatCurrency(summary.salaryInputAmount)})</span>
+                <span style={{ color: 'var(--c-danger)' }}> (מינימום, קלט {formatCurrency(summary.salaryInputAmount)})</span>
               )}
             </span>
           </Title>
@@ -1546,10 +1547,10 @@ const OvertimeSummaryTab: React.FC<{
               <Statistic title="שעות עבודה" value={summary.totalHours.toFixed(1)} />
             </Col>
             <Col span={6}>
-              <Statistic title="שעות רגילות" value={summary.regularHours.toFixed(1)} valueStyle={{ color: '#44546A' }} />
+              <Statistic title="שעות רגילות" value={summary.regularHours.toFixed(1)} valueStyle={{ color: 'var(--c-text-2)' }} />
             </Col>
             <Col span={6}>
-              <Statistic title="שעות נוספות" value={summary.otHours.toFixed(1)} valueStyle={{ color: '#9C5700' }} />
+              <Statistic title="שעות נוספות" value={summary.otHours.toFixed(1)} valueStyle={{ color: 'var(--c-warn)' }} />
             </Col>
           </Row>
 
@@ -1606,7 +1607,7 @@ const OvertimeSummaryTab: React.FC<{
                   </Table.Summary.Cell>
                   <Table.Summary.Cell index={2}></Table.Summary.Cell>
                   <Table.Summary.Cell index={3}>
-                    <strong className="ltr-number" style={{ color: '#2B579A' }}>{formatCurrency(summary.totalClaim)}</strong>
+                    <strong className="ltr-number" style={{ color: 'var(--c-accent)' }}>{formatCurrency(summary.totalClaim)}</strong>
                   </Table.Summary.Cell>
                 </Table.Summary.Row>
               </Table.Summary>
@@ -1617,7 +1618,7 @@ const OvertimeSummaryTab: React.FC<{
 
       {/* Grand total */}
       <div style={{ padding: '16px', background: 'rgba(43, 87, 154, 0.1)', borderRadius: 8, textAlign: 'center' }}>
-        <Title level={4} style={{ color: '#2B579A', margin: 0 }}>
+        <Title level={4} style={{ color: 'var(--c-accent)', margin: 0 }}>
           סה״כ כל התקופות: {formatCurrency(totalClaim)}
         </Title>
       </div>
@@ -1647,42 +1648,42 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
           <div>
             {/* Regular hours - split if rest window */}
             {(shift.non_rest_regular_hours || 0) > 0 && (
-              <span style={{ color: '#44546A' }}>{shift.non_rest_regular_hours.toFixed(1)} רגיל</span>
+              <span style={{ color: 'var(--c-text-2)' }}>{shift.non_rest_regular_hours.toFixed(1)} רגיל</span>
             )}
             {(shift.rest_window_regular_hours || 0) > 0 && (
-              <span style={{ color: '#C00000' }}>{(shift.non_rest_regular_hours || 0) > 0 ? ' + ' : ''}{shift.rest_window_regular_hours.toFixed(1)} מנוחה</span>
+              <span style={{ color: 'var(--c-danger)' }}>{(shift.non_rest_regular_hours || 0) > 0 ? ' + ' : ''}{shift.rest_window_regular_hours.toFixed(1)} מנוחה</span>
             )}
             {/* Fallback if no split data */}
             {!(shift.non_rest_regular_hours || 0) && !(shift.rest_window_regular_hours || 0) && shift.regular_hours > 0 && (
-              <span style={{ color: '#44546A' }}>{shift.regular_hours.toFixed(1)} רגיל</span>
+              <span style={{ color: 'var(--c-text-2)' }}>{shift.regular_hours.toFixed(1)} רגיל</span>
             )}
             {/* OT tier 1 - split rest/non-rest */}
             {(shift.non_rest_ot_tier1_hours || 0) > 0 && (
-              <span style={{ color: '#9C5700' }}> + {shift.non_rest_ot_tier1_hours.toFixed(1)} (125%)</span>
+              <span style={{ color: 'var(--c-warn)' }}> + {shift.non_rest_ot_tier1_hours.toFixed(1)} (125%)</span>
             )}
             {(shift.rest_window_ot_tier1_hours || 0) > 0 && (
-              <span style={{ color: '#C00000' }}> + {shift.rest_window_ot_tier1_hours.toFixed(1)} (175%)</span>
+              <span style={{ color: 'var(--c-danger)' }}> + {shift.rest_window_ot_tier1_hours.toFixed(1)} (175%)</span>
             )}
             {/* Fallback tier1 - if no split data */}
             {!(shift.non_rest_ot_tier1_hours || 0) && !(shift.rest_window_ot_tier1_hours || 0) && shift.ot_tier1_hours > 0 && (
-              <span style={{ color: '#9C5700' }}> + {shift.ot_tier1_hours.toFixed(1)} (125%)</span>
+              <span style={{ color: 'var(--c-warn)' }}> + {shift.ot_tier1_hours.toFixed(1)} (125%)</span>
             )}
             {/* OT tier 2 - split rest/non-rest */}
             {(shift.non_rest_ot_tier2_hours || 0) > 0 && (
-              <span style={{ color: '#C55A11' }}> + {shift.non_rest_ot_tier2_hours.toFixed(1)} (150%)</span>
+              <span style={{ color: 'var(--c-warn)' }}> + {shift.non_rest_ot_tier2_hours.toFixed(1)} (150%)</span>
             )}
             {(shift.rest_window_ot_tier2_hours || 0) > 0 && (
               <span style={{ color: '#E74C3C' }}> + {shift.rest_window_ot_tier2_hours.toFixed(1)} (200%)</span>
             )}
             {/* Fallback tier2 - if no split data */}
             {!(shift.non_rest_ot_tier2_hours || 0) && !(shift.rest_window_ot_tier2_hours || 0) && shift.ot_tier2_hours > 0 && (
-              <span style={{ color: '#C55A11' }}> + {shift.ot_tier2_hours.toFixed(1)} (150%)</span>
+              <span style={{ color: 'var(--c-warn)' }}> + {shift.ot_tier2_hours.toFixed(1)} (150%)</span>
             )}
           </div>
         </Col>
         <Col span={5}>
           <Text type="secondary">לתביעה:</Text>
-          <div className="ltr-number" style={{ color: '#2B579A', fontWeight: 'bold' }}>
+          <div className="ltr-number" style={{ color: 'var(--c-accent)', fontWeight: 'bold' }}>
             {formatCurrency(shift.claim_amount || 0)}
           </div>
         </Col>
@@ -1690,7 +1691,7 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
 
       {/* Pricing breakdown */}
       {shift.pricing_breakdown && shift.pricing_breakdown.length > 0 && (
-        <div style={{ marginTop: 8, padding: '8px 12px', background: '#F2F2F2', borderRadius: 4 }}>
+        <div style={{ marginTop: 8, padding: '8px 12px', background: 'var(--c-surface-2)', borderRadius: 4 }}>
           <Text type="secondary" style={{ fontSize: '0.85em' }}>פירוט תמחור:</Text>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
             {shift.pricing_breakdown
@@ -1716,7 +1717,7 @@ const DayCollapseItem: React.FC<{ date: string; shifts: ShiftData[] }> = ({ shif
     <div>
       {shifts.map((shift, idx) => (
         <div key={shift.id} style={{ borderBottom: idx < shifts.length - 1 ? '1px solid rgba(43, 87, 154, 0.1)' : 'none' }}>
-          <Text strong style={{ color: '#44546A' }}>משמרת {idx + 1}</Text>
+          <Text strong style={{ color: 'var(--c-text-2)' }}>משמרת {idx + 1}</Text>
           <ShiftDetail shift={shift} />
         </div>
       ))}
@@ -1823,7 +1824,7 @@ const WeekCollapseContent: React.FC<{
           </Col>
           <Col span={6}>
             <Text type="secondary">ש״נ שבועי:</Text>
-            <div style={{ color: week.weekly_ot_hours > 0 ? '#9C5700' : undefined }}>
+            <div style={{ color: week.weekly_ot_hours > 0 ? 'var(--c-warn)' : undefined }}>
               {week.weekly_ot_hours?.toFixed(1) || 0}
             </div>
           </Col>
@@ -1831,9 +1832,9 @@ const WeekCollapseContent: React.FC<{
 
         {/* Rest window info - only show if there's work in rest window */}
         {week.rest_window_work_hours > 0 && (
-          <Row gutter={16} style={{ marginTop: 12, padding: '8px 12px', background: '#FBE4E4', borderRadius: 8 }}>
+          <Row gutter={16} style={{ marginTop: 12, padding: '8px 12px', background: 'var(--c-danger-bg)', borderRadius: 8 }}>
             <Col span={24} style={{ marginBottom: 8 }}>
-              <Text strong style={{ color: '#C00000' }}>
+              <Text strong style={{ color: 'var(--c-danger)' }}>
                 ⚠ עבודה בחלון מנוחה (36 שעות)
               </Text>
             </Col>
@@ -1847,7 +1848,7 @@ const WeekCollapseContent: React.FC<{
             </Col>
             <Col span={8}>
               <Text type="secondary">שעות עבודה בחלון:</Text>
-              <div style={{ color: '#C00000', fontWeight: 'bold' }}>
+              <div style={{ color: 'var(--c-danger)', fontWeight: 'bold' }}>
                 {week.rest_window_work_hours.toFixed(1)}
               </div>
             </Col>
@@ -1932,7 +1933,7 @@ const OvertimeDetailedTab: React.FC<{ shifts: ShiftData[]; weeks: WeekData[] }> 
                     <span>שבוע {week?.week_number || '?'}</span>
                     {week && (
                       <>
-                        <span className="ltr-number" style={{ fontSize: '0.85em', color: '#44546A' }}>
+                        <span className="ltr-number" style={{ fontSize: '0.85em', color: 'var(--c-text-2)' }}>
                           ({formatDate(week.start_date)} - {formatDate(week.end_date)})
                         </span>
                         <Tag color={week.week_type === 5 ? 'green' : 'blue'}>{week.week_type} ימים</Tag>
@@ -2078,49 +2079,49 @@ const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, limitat
 
   const holidayColumns = [
     {
-      title: <span style={{ color: '#44546A' }}>שם</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>שם</span>,
       dataIndex: 'name',
       key: 'name',
-      render: (v: string) => <span style={{ color: '#1F1F1F' }}>{v}</span>,
+      render: (v: string) => <span style={{ color: 'var(--c-text)' }}>{v}</span>,
     },
     {
-      title: <span style={{ color: '#44546A' }}>תאריך עברי</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>תאריך עברי</span>,
       dataIndex: 'hebrew_date',
       key: 'hebrew_date',
-      render: (v: string) => <span style={{ color: '#1F1F1F' }}>{v}</span>,
+      render: (v: string) => <span style={{ color: 'var(--c-text)' }}>{v}</span>,
     },
     {
-      title: <span style={{ color: '#44546A' }}>תאריך לועזי</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>תאריך לועזי</span>,
       dataIndex: 'gregorian_date',
       key: 'gregorian_date',
       render: (d: string) => (
-        <span className="ltr-number" style={{ color: '#1F1F1F' }}>
+        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>
           {d ? formatDate(d) : '—'}
         </span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>יום</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>יום</span>,
       dataIndex: 'day_of_week',
       key: 'day_of_week',
       render: (d: string) => (
-        <span style={{ color: '#1F1F1F' }}>
+        <span style={{ color: 'var(--c-text)' }}>
           {d === '—' ? '—' : translateDayOfWeek(d)}
         </span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>שבוע</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>שבוע</span>,
       dataIndex: 'week_type',
       key: 'week_type',
       render: (w: number | undefined) => (
-        <span style={{ color: '#1F1F1F' }}>
+        <span style={{ color: 'var(--c-text)' }}>
           {w == null ? '—' : `${w} ימים`}
         </span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>זכאות</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>זכאות</span>,
       key: 'entitlement',
       render: (_: unknown, record: HolidayEntry) => {
         if (record.exclude_reason) {
@@ -2134,10 +2135,10 @@ const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, limitat
       },
     },
     {
-      title: <span style={{ color: '#44546A' }}>ערך יום</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>ערך יום</span>,
       dataIndex: 'day_value',
       key: 'day_value',
-      render: (v: number | undefined) => v ? <span className="ltr-number" style={{ color: '#1F1F1F' }}>{formatCurrency(v)}</span> : <span style={{ color: '#1F1F1F' }}>-</span>,
+      render: (v: number | undefined) => v ? <span className="ltr-number" style={{ color: 'var(--c-text)' }}>{formatCurrency(v)}</span> : <span style={{ color: 'var(--c-text)' }}>-</span>,
     },
   ];
 
@@ -2176,8 +2177,8 @@ const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, limitat
       label: (
         <Space>
           {excluded
-            ? <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: '#C00000' }} /></Tooltip>
-            : <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: '#2B579A' }} /></Tooltip>
+            ? <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
+            : <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
           }
           <span style={{ color: excluded ? '#888' : undefined }}>{year.year}</span>
           <Tag color={hasEntitledDays && !excluded ? 'green' : 'default'}>
@@ -2264,7 +2265,7 @@ const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, limitat
             key: 'excluded-years',
             label: (
               <Space>
-                <ClockCircleOutlined style={{ color: '#C00000' }} />
+                <ClockCircleOutlined style={{ color: 'var(--c-danger)' }} />
                 <span style={{ color: '#888' }}>תקופה שהתיישנה: {excludedYearsRange}</span>
                 <Tag color="default">{excludedYears.reduce((s, y) => s + y.total_entitled_days, 0)} ימים</Tag>
                 <span className="ltr-number" style={{ color: '#888', textDecoration: 'line-through' }}>
@@ -2334,35 +2335,35 @@ const SeveranceBreakdown: React.FC<{
   // Detail columns for monthly breakdown
   const detailColumns = [
     {
-      title: <span style={{ color: '#44546A' }}>חודש</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>חודש</span>,
       key: 'month',
       render: (_: unknown, record: SeveranceMonthlyDetail) => (
-        <span style={{ color: '#1F1F1F' }}>{formatMonth(record.month)}</span>
+        <span style={{ color: 'var(--c-text)' }}>{formatMonth(record.month)}</span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>היקף משרה</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>היקף משרה</span>,
       key: 'scope',
       render: (_: unknown, record: SeveranceMonthlyDetail) => (
-        <span style={{ color: record.job_scope < 1 ? '#C00000' : '#1F1F1F' }}>
+        <span style={{ color: record.job_scope < 1 ? 'var(--c-danger)' : 'var(--c-text)' }}>
           {(record.job_scope * 100).toFixed(1)}%
         </span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>שכר קובע</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>שכר קובע</span>,
       key: 'salary',
       render: (_: unknown, record: SeveranceMonthlyDetail) => (
-        <span className="ltr-number" style={{ color: '#1F1F1F' }}>
+        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>
           {formatCurrency(record.salary_used)}
         </span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>סכום</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>סכום</span>,
       key: 'amount',
       render: (_: unknown, record: SeveranceMonthlyDetail) => (
-        <span className="ltr-number" style={{ color: '#2B579A', fontWeight: 'bold' }}>
+        <span className="ltr-number" style={{ color: 'var(--c-accent)', fontWeight: 'bold' }}>
           {formatCurrency(record.amount)}
         </span>
       ),
@@ -2415,34 +2416,34 @@ const SeveranceBreakdown: React.FC<{
       title: '',
       dataIndex: 'label',
       key: 'label',
-      render: (v: string) => <span style={{ color: '#1F1F1F' }}>{v}</span>,
+      render: (v: string) => <span style={{ color: 'var(--c-text)' }}>{v}</span>,
     },
     {
-      title: <span style={{ color: '#44546A' }}>פיצויים מלאים</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>פיצויים מלאים</span>,
       dataIndex: 'full',
       key: 'full',
       render: (v: number | string) => (
-        <span className="ltr-number" style={{ color: '#1F1F1F' }}>
+        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>
           {typeof v === 'string' ? v : formatCurrency(v)}
         </span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>הפרשות נדרשות</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>הפרשות נדרשות</span>,
       dataIndex: 'required',
       key: 'required',
       render: (v: number | string) => (
-        <span className="ltr-number" style={{ color: '#1F1F1F' }}>
+        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>
           {typeof v === 'string' ? v : formatCurrency(v)}
         </span>
       ),
     },
     ...(isContributionsPath ? [{
-      title: <span style={{ color: '#44546A' }}>תביעה</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>תביעה</span>,
       dataIndex: 'claim',
       key: 'claim',
       render: (v: number | undefined) => v !== undefined ? (
-        <span className="ltr-number" style={{ color: '#2B579A', fontWeight: 'bold' }}>{formatCurrency(v)}</span>
+        <span className="ltr-number" style={{ color: 'var(--c-accent)', fontWeight: 'bold' }}>{formatCurrency(v)}</span>
       ) : <span>—</span>,
     }] : []),
   ];
@@ -2494,8 +2495,8 @@ const SeveranceBreakdown: React.FC<{
         column={5}
         size="small"
         style={{ marginBottom: 16 }}
-        labelStyle={{ color: '#44546A' }}
-        contentStyle={{ color: '#1F1F1F' }}
+        labelStyle={{ color: 'var(--c-text-2)' }}
+        contentStyle={{ color: 'var(--c-text)' }}
       >
         <Descriptions.Item label="סיבת סיום">
           {terminationLabels[severance.termination_reason] || severance.termination_reason}
@@ -2559,33 +2560,33 @@ const SeveranceBreakdown: React.FC<{
                 dataSource={severance.ot_addition.monthly_detail.map((d, i) => ({ ...d, key: i }))}
                 columns={[
                   {
-                    title: <span style={{ color: '#44546A' }}>חודש</span>,
+                    title: <span style={{ color: 'var(--c-text-2)' }}>חודש</span>,
                     key: 'month',
                     render: (_: unknown, record: OtAdditionMonthlyDetail) => (
-                      <span style={{ color: '#1F1F1F' }}>{formatMonth(record.month)}</span>
+                      <span style={{ color: 'var(--c-text)' }}>{formatMonth(record.month)}</span>
                     ),
                   },
                   {
-                    title: <span style={{ color: '#44546A' }}>שע"נ חודשי ברוטו</span>,
+                    title: <span style={{ color: 'var(--c-text-2)' }}>שע"נ חודשי ברוטו</span>,
                     key: 'full_ot',
                     render: (_: unknown, record: OtAdditionMonthlyDetail) => (
-                      <span className="ltr-number" style={{ color: '#1F1F1F' }}>
+                      <span className="ltr-number" style={{ color: 'var(--c-text)' }}>
                         {formatCurrency(record.full_ot_monthly_pay)}
                       </span>
                     ),
                   },
                   {
-                    title: <span style={{ color: '#44546A' }}>היקף משרה</span>,
+                    title: <span style={{ color: 'var(--c-text-2)' }}>היקף משרה</span>,
                     key: 'scope',
                     render: (_: unknown, record: OtAdditionMonthlyDetail) => (
-                      <span style={{ color: '#1F1F1F' }}>{(record.job_scope * 100).toFixed(1)}%</span>
+                      <span style={{ color: 'var(--c-text)' }}>{(record.job_scope * 100).toFixed(1)}%</span>
                     ),
                   },
                   {
-                    title: <span style={{ color: '#44546A' }}>סכום</span>,
+                    title: <span style={{ color: 'var(--c-text-2)' }}>סכום</span>,
                     key: 'amount',
                     render: (_: unknown, record: OtAdditionMonthlyDetail) => (
-                      <span className="ltr-number" style={{ color: '#2B579A', fontWeight: 'bold' }}>
+                      <span className="ltr-number" style={{ color: 'var(--c-accent)', fontWeight: 'bold' }}>
                         {formatCurrency(record.amount)}
                       </span>
                     ),
@@ -2643,41 +2644,41 @@ const SeveranceBreakdown: React.FC<{
                 )}
                 columns={[
                   {
-                    title: <span style={{ color: '#44546A' }}>תקופה</span>,
+                    title: <span style={{ color: 'var(--c-text-2)' }}>תקופה</span>,
                     dataIndex: 'period',
                     key: 'period',
-                    render: (v: string) => <span style={{ color: '#1F1F1F' }}>{v}</span>,
+                    render: (v: string) => <span style={{ color: 'var(--c-text)' }}>{v}</span>,
                   },
                   {
-                    title: <span style={{ color: '#44546A' }}>ימים מזכים</span>,
+                    title: <span style={{ color: 'var(--c-text-2)' }}>ימים מזכים</span>,
                     dataIndex: 'entitled_days',
                     key: 'days',
-                    render: (v: number) => <span style={{ color: '#1F1F1F' }}>{v.toFixed(2)}</span>,
+                    render: (v: number) => <span style={{ color: 'var(--c-text)' }}>{v.toFixed(2)}</span>,
                   },
                   {
-                    title: <span style={{ color: '#44546A' }}>ערך יום</span>,
+                    title: <span style={{ color: 'var(--c-text-2)' }}>ערך יום</span>,
                     dataIndex: 'day_value',
                     key: 'dv',
                     render: (v: number) => (
-                      <span className="ltr-number" style={{ color: '#1F1F1F' }}>
+                      <span className="ltr-number" style={{ color: 'var(--c-text)' }}>
                         {formatCurrency(v)}
                       </span>
                     ),
                   },
                   {
-                    title: <span style={{ color: '#44546A' }}>משקל</span>,
+                    title: <span style={{ color: 'var(--c-text-2)' }}>משקל</span>,
                     dataIndex: 'weight',
                     key: 'wt',
                     render: (v: string | null) => (
-                      <span style={{ color: '#44546A' }}>{v ?? '—'}</span>
+                      <span style={{ color: 'var(--c-text-2)' }}>{v ?? '—'}</span>
                     ),
                   },
                   {
-                    title: <span style={{ color: '#44546A' }}>סכום</span>,
+                    title: <span style={{ color: 'var(--c-text-2)' }}>סכום</span>,
                     dataIndex: 'amount',
                     key: 'amt',
                     render: (v: number) => (
-                      <span className="ltr-number" style={{ color: '#2B579A', fontWeight: 'bold' }}>
+                      <span className="ltr-number" style={{ color: 'var(--c-accent)', fontWeight: 'bold' }}>
                         {formatCurrency(v)}
                       </span>
                     ),
@@ -2777,7 +2778,7 @@ const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recreation, l
         style={{
           borderRadius: 8,
           boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-          background: '#F2F2F2',
+          background: 'var(--c-surface-2)',
         }}
       >
         <Alert
@@ -2797,8 +2798,8 @@ const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recreation, l
       width: 32,
       render: (_: unknown, record: RecreationYearData) => (
         isYearClaimable(record.year_start)
-          ? <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: '#2B579A' }} /></Tooltip>
-          : <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: '#C00000' }} /></Tooltip>
+          ? <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
+          : <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
       ),
     },
     { title: 'שנה', dataIndex: 'year_number', key: 'year_number', width: 60 },
@@ -2840,7 +2841,7 @@ const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recreation, l
           <span
             className="ltr-number"
             style={{
-              color: excluded ? '#888' : '#2B579A',
+              color: excluded ? '#888' : 'var(--c-accent)',
               textDecoration: excluded ? 'line-through' : 'none',
             }}
           >
@@ -2928,7 +2929,7 @@ const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recreation, l
       style={{
         borderRadius: 8,
         boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-        background: '#F2F2F2',
+        background: 'var(--c-surface-2)',
       }}
     >
       <Row gutter={16} style={{ marginBottom: 16 }}>
@@ -2944,7 +2945,7 @@ const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recreation, l
             title="שווי לפני התיישנות"
             value={recreation.grand_total_value}
             precision={2}
-            prefix="₪"
+            suffix="₪"
           />
         </Col>
         <Col span={8}>
@@ -2952,7 +2953,7 @@ const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recreation, l
             title="שווי אחרי התיישנות"
             value={limitation?.claimable_amount ?? recreation.grand_total_value}
             precision={2}
-            prefix="₪"
+            suffix="₪"
             valueStyle={{ color: '#52c41a' }}
           />
         </Col>
@@ -3049,7 +3050,7 @@ const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, limitation
         style={{
           borderRadius: 8,
           boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-          background: '#F2F2F2',
+          background: 'var(--c-surface-2)',
         }}
       >
         <Alert
@@ -3108,8 +3109,8 @@ const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, limitation
       width: 32,
       render: (_: unknown, record: PensionMonthData) => (
         isMonthClaimable(record.month)
-          ? <Tooltip title="בתוך חלון ההתיישנות"><CheckCircleOutlined style={{ color: '#2B579A' }} /></Tooltip>
-          : <Tooltip title="התיישן"><ClockCircleOutlined style={{ color: '#C00000' }} /></Tooltip>
+          ? <Tooltip title="בתוך חלון ההתיישנות"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
+          : <Tooltip title="התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
       ),
     },
     {
@@ -3152,7 +3153,7 @@ const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, limitation
           <span
             className="ltr-number"
             style={{
-              color: excluded ? '#888' : '#2B579A',
+              color: excluded ? '#888' : 'var(--c-accent)',
               textDecoration: excluded ? 'line-through' : 'none',
             }}
           >
@@ -3171,8 +3172,8 @@ const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, limitation
       width: 32,
       render: (_: unknown, record: typeof yearSummaries[0]) => (
         isYearFullyExcluded(record.year)
-          ? <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: '#C00000' }} /></Tooltip>
-          : <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: '#2B579A' }} /></Tooltip>
+          ? <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
+          : <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
       ),
     },
     { title: 'שנה', dataIndex: 'year', key: 'year', width: 80 },
@@ -3203,7 +3204,7 @@ const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, limitation
           <span
             className="ltr-number"
             style={{
-              color: excluded ? '#888' : '#2B579A',
+              color: excluded ? '#888' : 'var(--c-accent)',
               textDecoration: excluded ? 'line-through' : 'none',
             }}
           >
@@ -3251,7 +3252,7 @@ const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, limitation
       style={{
         borderRadius: 8,
         boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-        background: '#F2F2F2',
+        background: 'var(--c-surface-2)',
       }}
     >
       <Row gutter={16} style={{ marginBottom: 16 }}>
@@ -3266,7 +3267,7 @@ const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, limitation
             title="שווי לפני התיישנות"
             value={pension.grand_total_value}
             precision={2}
-            prefix="₪"
+            suffix="₪"
           />
         </Col>
         <Col span={8}>
@@ -3274,7 +3275,7 @@ const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, limitation
             title="שווי אחרי התיישנות"
             value={limitation?.claimable_amount ?? pension.grand_total_value}
             precision={2}
-            prefix="₪"
+            suffix="₪"
             valueStyle={{ color: '#52c41a' }}
           />
         </Col>
@@ -3336,7 +3337,7 @@ const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ trainingF
         style={{
           borderRadius: 8,
           boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-          background: '#F2F2F2',
+          background: 'var(--c-surface-2)',
         }}
       >
         <Alert
@@ -3409,8 +3410,8 @@ const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ trainingF
       width: 32,
       render: (_: unknown, record: TrainingFundMonthDetail) => (
         isMonthClaimable(record.month)
-          ? <Tooltip title="בתוך חלון ההתיישנות"><CheckCircleOutlined style={{ color: '#2B579A' }} /></Tooltip>
-          : <Tooltip title="התיישן"><ClockCircleOutlined style={{ color: '#C00000' }} /></Tooltip>
+          ? <Tooltip title="בתוך חלון ההתיישנות"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
+          : <Tooltip title="התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
       ),
     },
     {
@@ -3491,7 +3492,7 @@ const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ trainingF
           <span
             className="ltr-number"
             style={{
-              color: excluded ? '#888' : '#2B579A',
+              color: excluded ? '#888' : 'var(--c-accent)',
               textDecoration: excluded ? 'line-through' : 'none',
             }}
           >
@@ -3510,8 +3511,8 @@ const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ trainingF
       width: 32,
       render: (_: unknown, record: typeof yearSummaries[0]) => (
         isYearFullyExcluded(record.year)
-          ? <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: '#C00000' }} /></Tooltip>
-          : <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: '#2B579A' }} /></Tooltip>
+          ? <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
+          : <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
       ),
     },
     { title: 'שנה', dataIndex: 'year', key: 'year', width: 70 },
@@ -3543,7 +3544,7 @@ const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ trainingF
           <span
             className="ltr-number"
             style={{
-              color: excluded ? '#888' : '#2B579A',
+              color: excluded ? '#888' : 'var(--c-accent)',
               textDecoration: excluded ? 'line-through' : 'none',
             }}
           >
@@ -3596,7 +3597,7 @@ const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ trainingF
       style={{
         borderRadius: 8,
         boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-        background: '#F2F2F2',
+        background: 'var(--c-surface-2)',
       }}
     >
       {trainingFund.recreation_pending && (
@@ -3620,7 +3621,7 @@ const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ trainingF
             title="סה״כ נדרש"
             value={trainingFund.required_total}
             precision={2}
-            prefix="₪"
+            suffix="₪"
           />
         </Col>
         <Col span={6}>
@@ -3628,7 +3629,7 @@ const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ trainingF
             title="הפרשות בפועל"
             value={trainingFund.actual_deposits}
             precision={2}
-            prefix="₪"
+            suffix="₪"
           />
         </Col>
         <Col span={6}>
@@ -3636,7 +3637,7 @@ const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ trainingF
             title="אחרי התיישנות"
             value={limitation?.claimable_amount ?? trainingFund.claim_before_deductions}
             precision={2}
-            prefix="₪"
+            suffix="₪"
             valueStyle={{ color: '#52c41a' }}
           />
         </Col>
@@ -3745,26 +3746,26 @@ const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limitation, g
       width: 32,
       render: (_: unknown, record: TravelMonthlyBreakdown) => (
         isMonthClaimable(record.month)
-          ? <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: '#2B579A' }} /></Tooltip>
-          : <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: '#C00000' }} /></Tooltip>
+          ? <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
+          : <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>חודש</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>חודש</span>,
       key: 'month',
       render: (_: unknown, record: TravelMonthlyBreakdown) => (
-        <span style={{ color: '#1F1F1F' }}>{formatMonth(record.month)}</span>
+        <span style={{ color: 'var(--c-text)' }}>{formatMonth(record.month)}</span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>ימי נסיעה</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>ימי נסיעה</span>,
       key: 'travel_days',
       render: (_: unknown, record: TravelMonthlyBreakdown) => (
-        <span className="ltr-number" style={{ color: '#1F1F1F' }}>{record.travel_days}</span>
+        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>{record.travel_days}</span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>סכום</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>סכום</span>,
       key: 'amount',
       render: (_: unknown, record: TravelMonthlyBreakdown) => {
         const excluded = !isMonthClaimable(record.month);
@@ -3772,7 +3773,7 @@ const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limitation, g
           <span
             className="ltr-number"
             style={{
-              color: excluded ? '#888' : '#2B579A',
+              color: excluded ? '#888' : 'var(--c-accent)',
               textDecoration: excluded ? 'line-through' : 'none',
             }}
           >
@@ -3797,43 +3798,43 @@ const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limitation, g
       style={{
         borderRadius: 8,
         boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-        background: '#F2F2F2',
+        background: 'var(--c-surface-2)',
       }}
     >
       {/* Summary Statistics */}
       <Row gutter={16} style={{ marginBottom: 16 }}>
         <Col span={8}>
           <Statistic
-            title={<span style={{ color: '#44546A' }}>סה״כ זכאות</span>}
+            title={<span style={{ color: 'var(--c-text-2)' }}>סה״כ זכאות</span>}
             value={travel.grand_total_value}
             precision={2}
             suffix="₪"
-            valueStyle={{ color: '#2B579A', fontWeight: 'bold' }}
+            valueStyle={{ color: 'var(--c-accent)', fontWeight: 'bold' }}
           />
-          <div style={{ fontSize: 12, color: '#44546A', marginTop: 4 }}>
+          <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 4 }}>
             סה״כ ימי נסיעה: <span dir="ltr">{travel.grand_total_travel_days}</span>
           </div>
         </Col>
         <Col span={8}>
           <Statistic
-            title={<span style={{ color: '#44546A' }}>תעריף יומי</span>}
+            title={<span style={{ color: 'var(--c-text-2)' }}>תעריף יומי</span>}
             value={travel.daily_rate}
             precision={2}
             suffix="₪"
-            valueStyle={{ color: '#1F1F1F' }}
+            valueStyle={{ color: 'var(--c-text)' }}
           />
         </Col>
         {limitation && (
           <Col span={8}>
             <Statistic
-              title={<span style={{ color: '#44546A' }}>לאחר התיישנות</span>}
+              title={<span style={{ color: 'var(--c-text-2)' }}>לאחר התיישנות</span>}
               value={limitation.claimable_amount || 0}
               precision={2}
               suffix="₪"
-              valueStyle={{ color: '#9C5700' }}
+              valueStyle={{ color: 'var(--c-warn)' }}
             />
             {limitation.excluded_amount !== undefined && limitation.excluded_amount > 0 && (
-              <div style={{ fontSize: 12, color: '#C00000', marginTop: 4 }}>
+              <div style={{ fontSize: 12, color: 'var(--c-danger)', marginTop: 4 }}>
                 התיישן: <span dir="ltr">{formatCurrency(limitation.excluded_amount)}</span>
               </div>
             )}
@@ -3907,33 +3908,33 @@ const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ mealAll
       width: 32,
       render: (_: unknown, record: MealAllowanceMonthlyBreakdown) => (
         isMonthClaimable(record.month)
-          ? <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: '#2B579A' }} /></Tooltip>
-          : <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: '#C00000' }} /></Tooltip>
+          ? <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
+          : <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>חודש</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>חודש</span>,
       key: 'month',
       render: (_: unknown, record: MealAllowanceMonthlyBreakdown) => (
-        <span style={{ color: '#1F1F1F' }}>{formatMonth(record.month)}</span>
+        <span style={{ color: 'var(--c-text)' }}>{formatMonth(record.month)}</span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>לילות</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>לילות</span>,
       key: 'nights',
       render: (_: unknown, record: MealAllowanceMonthlyBreakdown) => (
-        <span className="ltr-number" style={{ color: '#1F1F1F' }}>{record.nights.toFixed(1)}</span>
+        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>{record.nights.toFixed(1)}</span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>תעריף</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>תעריף</span>,
       key: 'rate',
       render: (_: unknown, record: MealAllowanceMonthlyBreakdown) => (
-        <span className="ltr-number" style={{ color: '#1F1F1F' }}>{formatCurrency(record.nightly_rate)}</span>
+        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>{formatCurrency(record.nightly_rate)}</span>
       ),
     },
     {
-      title: <span style={{ color: '#44546A' }}>סכום</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>סכום</span>,
       key: 'amount',
       render: (_: unknown, record: MealAllowanceMonthlyBreakdown) => {
         const excluded = !isMonthClaimable(record.month);
@@ -3941,7 +3942,7 @@ const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ mealAll
           <span
             className="ltr-number"
             style={{
-              color: excluded ? '#888' : '#2B579A',
+              color: excluded ? '#888' : 'var(--c-accent)',
               textDecoration: excluded ? 'line-through' : 'none',
             }}
           >
@@ -3965,7 +3966,7 @@ const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ mealAll
         style={{
           borderRadius: 8,
           boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-          background: '#F2F2F2',
+          background: 'var(--c-surface-2)',
         }}
       >
         <Alert
@@ -3997,39 +3998,39 @@ const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ mealAll
       style={{
         borderRadius: 8,
         boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-        background: '#F2F2F2',
+        background: 'var(--c-surface-2)',
       }}
     >
       {/* Summary Statistics */}
       <Row gutter={16} style={{ marginBottom: 16 }}>
         <Col span={8}>
           <Statistic
-            title={<span style={{ color: '#44546A' }}>סה״כ לילות</span>}
+            title={<span style={{ color: 'var(--c-text-2)' }}>סה״כ לילות</span>}
             value={mealAllowance.grand_total_nights}
             precision={1}
-            valueStyle={{ color: '#1F1F1F' }}
+            valueStyle={{ color: 'var(--c-text)' }}
           />
         </Col>
         <Col span={8}>
           <Statistic
-            title={<span style={{ color: '#44546A' }}>שווי לפני התיישנות</span>}
+            title={<span style={{ color: 'var(--c-text-2)' }}>שווי לפני התיישנות</span>}
             value={mealAllowance.grand_total_value}
             precision={2}
             suffix="₪"
-            valueStyle={{ color: '#2B579A', fontWeight: 'bold' }}
+            valueStyle={{ color: 'var(--c-accent)', fontWeight: 'bold' }}
           />
         </Col>
         {limitation && (
           <Col span={8}>
             <Statistic
-              title={<span style={{ color: '#44546A' }}>לאחר התיישנות</span>}
+              title={<span style={{ color: 'var(--c-text-2)' }}>לאחר התיישנות</span>}
               value={limitation.claimable_amount || 0}
               precision={2}
               suffix="₪"
-              valueStyle={{ color: '#9C5700' }}
+              valueStyle={{ color: 'var(--c-warn)' }}
             />
             {limitation.excluded_amount !== undefined && limitation.excluded_amount > 0 && (
-              <div style={{ fontSize: 12, color: '#C00000', marginTop: 4 }}>
+              <div style={{ fontSize: 12, color: 'var(--c-danger)', marginTop: 4 }}>
                 התיישן: <span dir="ltr">{formatCurrency(limitation.excluded_amount)}</span>
               </div>
             )}
@@ -4122,7 +4123,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
         style={{
           borderRadius: 8,
           boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-          background: '#F2F2F2',
+          background: 'var(--c-surface-2)',
         }}
       >
         <Alert
@@ -4142,8 +4143,8 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
       width: 32,
       render: (_: unknown, record: VacationYearData) => (
         isYearClaimable(record)
-          ? <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: '#2B579A' }} /></Tooltip>
-          : <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: '#C00000' }} /></Tooltip>
+          ? <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
+          : <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
       ),
     },
     { title: 'שנה', dataIndex: 'year', key: 'year', width: 60 },
@@ -4206,7 +4207,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
           <span>
             {partial && (
               <Tooltip title={`חלק יחסי: ${(record.claimable_fraction! * 100).toFixed(1)}% מהשנה בתוך החלון`}>
-                <span className="ltr-number" style={{ color: '#9C5700' }}>
+                <span className="ltr-number" style={{ color: 'var(--c-warn)' }}>
                   {formatCurrency(claimableValue)}
                 </span>
                 <span className="ltr-number" style={{ color: '#888', textDecoration: 'line-through', marginRight: 4, fontSize: 11 }}>
@@ -4218,7 +4219,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
               <span
                 className="ltr-number"
                 style={{
-                  color: excluded ? '#888' : '#2B579A',
+                  color: excluded ? '#888' : 'var(--c-accent)',
                   textDecoration: excluded ? 'line-through' : 'none',
                 }}
               >
@@ -4320,7 +4321,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
       style={{
         borderRadius: 8,
         boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
-        background: '#F2F2F2',
+        background: 'var(--c-surface-2)',
       }}
     >
       <Row gutter={16} style={{ marginBottom: 16 }}>
@@ -4336,7 +4337,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
             title="שווי לפני התיישנות"
             value={vacation.grand_total_value}
             precision={2}
-            prefix="₪"
+            suffix="₪"
           />
         </Col>
         <Col span={8}>
@@ -4344,7 +4345,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
             title="שווי אחרי התיישנות"
             value={limitation?.claimable_amount ?? vacation.grand_total_value}
             precision={2}
-            prefix="₪"
+            suffix="₪"
             valueStyle={{ color: '#52c41a' }}
           />
         </Col>
@@ -4369,14 +4370,14 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
           background: 'rgba(43, 87, 154,0.06)',
           borderRadius: 8, border: '1px solid rgba(43, 87, 154,0.2)',
         }}>
-          <Text strong style={{ color: '#44546A', display: 'block', marginBottom: 12, fontSize: 15 }}>
+          <Text strong style={{ color: 'var(--c-text-2)', display: 'block', marginBottom: 12, fontSize: 15 }}>
             התיישנות חופשה — 3 שנים + שוטף
           </Text>
 
           {/* שורת מידע ראשית */}
           <Row gutter={[16, 8]} style={{ marginBottom: 12 }}>
             <Col span={12}>
-              <div style={{ padding: '8px 12px', background: '#FBE4E4', borderRadius: 6, border: '1px solid rgba(255,107,107,0.2)' }}>
+              <div style={{ padding: '8px 12px', background: 'var(--c-danger-bg)', borderRadius: 6, border: '1px solid rgba(255,107,107,0.2)' }}>
                 <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>תאריך הגשת תביעה</Text>
                 <Text strong className="ltr-number" style={{ fontSize: 14 }}>
                   {filingDate ? formatDate(filingDate) : '—'}
@@ -4386,7 +4387,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
             <Col span={12}>
               <div style={{ padding: '8px 12px', background: 'rgba(43, 87, 154,0.1)', borderRadius: 6, border: '1px solid rgba(43, 87, 154,0.3)' }}>
                 <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>ניתן לתבוע חופשה החל מתאריך:</Text>
-                <Text strong className="ltr-number" style={{ fontSize: 16, color: '#2B579A' }}>
+                <Text strong className="ltr-number" style={{ fontSize: 16, color: 'var(--c-accent)' }}>
                   {formatDate(vacationWindow.effective_window_start)}
                 </Text>
                 {vacationWindow.base_window_start !== vacationWindow.effective_window_start && (
@@ -4404,7 +4405,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
               <Statistic
                 title="תקופה בת-תביעה"
                 value={limitation.claimable_duration?.display ?? '—'}
-                valueStyle={{ color: '#2B579A', fontSize: 13 }}
+                valueStyle={{ color: 'var(--c-accent)', fontSize: 13 }}
               />
             </Col>
             <Col span={6}>
@@ -4424,8 +4425,8 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
                 title="שווי שהתיישן"
                 value={limitation.excluded_amount ?? 0}
                 precision={2}
-                prefix="₪"
-                valueStyle={{ color: '#C00000', fontSize: 13 }}
+                suffix="₪"
+                valueStyle={{ color: 'var(--c-danger)', fontSize: 13 }}
               />
             </Col>
             <Col span={6}>
@@ -4433,7 +4434,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
                 title="שווי בר-תביעה"
                 value={limitation.claimable_amount ?? vacation.grand_total_value}
                 precision={2}
-                prefix="₪"
+                suffix="₪"
                 valueStyle={{ color: '#52c41a', fontSize: 13 }}
               />
             </Col>
@@ -4549,21 +4550,21 @@ const LimitationTimeline: React.FC<{ limitation: LimitationResults }> = ({ limit
             <Statistic
               title="ימים שלא התיישנו"
               value={summary.claimable_days_general}
-              valueStyle={{ color: '#2B579A' }}
+              valueStyle={{ color: 'var(--c-accent)' }}
             />
           </Col>
           <Col span={6}>
             <Statistic
               title="ימים שהתיישנו"
               value={summary.excluded_days_general}
-              valueStyle={{ color: '#C00000' }}
+              valueStyle={{ color: 'var(--c-danger)' }}
             />
           </Col>
           <Col span={6}>
             <Statistic
               title="ימי הקפאה"
               value={summary.total_freeze_days}
-              valueStyle={{ color: '#9C5700' }}
+              valueStyle={{ color: 'var(--c-warn)' }}
             />
           </Col>
         </Row>
@@ -4573,7 +4574,7 @@ const LimitationTimeline: React.FC<{ limitation: LimitationResults }> = ({ limit
       {claimableDurationDisplay && (
         <div style={{ marginBottom: 16 }}>
           <Text type="secondary">סך התקופה שלא התיישנה: </Text>
-          <Text strong style={{ color: '#2B579A' }}>{claimableDurationDisplay}</Text>
+          <Text strong style={{ color: 'var(--c-accent)' }}>{claimableDurationDisplay}</Text>
         </div>
       )}
 
@@ -4585,7 +4586,7 @@ const LimitationTimeline: React.FC<{ limitation: LimitationResults }> = ({ limit
           <Text strong>{window.type_name}</Text>
           <Progress
             percent={pct}
-            strokeColor="#2B579A"
+            strokeColor="var(--c-accent)"
             trailColor="rgba(255, 107, 107, 0.3)"
             format={() => `${pct}% לא התיישן`}
           />
@@ -4603,7 +4604,7 @@ const LimitationTimeline: React.FC<{ limitation: LimitationResults }> = ({ limit
             {window.base_window_start !== window.effective_window_start && (
               <Col span={12}>
                 <Text type="secondary">חלון אפקטיבי: </Text>
-                <span className="ltr-number" style={{ color: '#2B579A' }}>
+                <span className="ltr-number" style={{ color: 'var(--c-accent)' }}>
                   {formatDate(window.effective_window_start)}
                 </span>
               </Col>
@@ -4627,7 +4628,7 @@ const LimitationTimeline: React.FC<{ limitation: LimitationResults }> = ({ limit
       {/* Partial months - months that are partially affected by limitation */}
       {per_right && Object.entries(per_right).some(([, rightData]) => (rightData.partial_months?.length ?? 0) > 0) && (
         <div style={{ marginTop: 24 }}>
-          <Title level={5} style={{ color: '#9C5700', marginBottom: 12 }}>
+          <Title level={5} style={{ color: 'var(--c-warn)', marginBottom: 12 }}>
             <HourglassOutlined style={{ marginLeft: 8 }} />
             חודשים חלקיים
           </Title>
@@ -4646,8 +4647,8 @@ const LimitationTimeline: React.FC<{ limitation: LimitationResults }> = ({ limit
                     key={idx}
                     title={
                       <div>
-                        <div>סה"כ חודשי (לפני התיישנות): ₪{pm.full_amount.toLocaleString()}</div>
-                        <div>סכום שנכלל בתביעה: ₪{pm.claimable_amount.toLocaleString()}</div>
+                        <div>סה"כ חודשי (לפני התיישנות): <bdi>{pm.full_amount.toLocaleString()}</bdi> ₪</div>
+                        <div>סכום שנכלל בתביעה: <bdi>{pm.claimable_amount.toLocaleString()}</bdi> ₪</div>
                         <div>חלק יחסי: {(pm.fraction * 100).toFixed(0)}%</div>
                       </div>
                     }
@@ -4657,7 +4658,7 @@ const LimitationTimeline: React.FC<{ limitation: LimitationResults }> = ({ limit
                       style={{ marginBottom: 4, cursor: 'help' }}
                       icon={<HourglassOutlined />}
                     >
-                      {pm.month[1]}/{pm.month[0]}: ₪{pm.claimable_amount.toLocaleString()} מתוך ₪{pm.full_amount.toLocaleString()} ({(pm.fraction * 100).toFixed(0)}%)
+                      {pm.month[1]}/{pm.month[0]}: <bdi>{pm.claimable_amount.toLocaleString()}</bdi> ₪ מתוך <bdi>{pm.full_amount.toLocaleString()}</bdi> ₪ ({(pm.fraction * 100).toFixed(0)}%)
                     </Tag>
                   </Tooltip>
                 ))}
@@ -4731,7 +4732,7 @@ const EmploymentDetails: React.FC<{
         {seniority && (
           <>
             <Col span={24}>
-              <Title level={5} style={{ marginTop: 16, color: '#44546A' }}>ותק ענפי</Title>
+              <Title level={5} style={{ marginTop: 16, color: 'var(--c-text-2)' }}>ותק ענפי</Title>
             </Col>
             <Col span={6}>
               <Text type="secondary">ותק אצל הנתבע:</Text>
@@ -4779,7 +4780,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input }) => {
 
   return (
     <div className="results-view">
-      <Title level={2} style={{ color: '#9C5700', textAlign: 'center', marginBottom: 24 }}>
+      <Title level={2} style={{ color: 'var(--c-warn)', textAlign: 'center', marginBottom: 24 }}>
         תוצאות החישוב
       </Title>
 
