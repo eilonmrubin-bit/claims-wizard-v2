@@ -193,3 +193,14 @@ export function HelpLabel({ text, help }: { text: ReactNode; help?: HelpContent 
     </span>
   );
 }
+
+/** Several options in one explanation: each option starts on its own line. */
+export function HelpOptions({ items }: { items: [string, ReactNode][] }) {
+  return (
+    <ul className="help-options">
+      {items.map(([name, text]) => (
+        <li key={name}><b>{name}:</b> {text}</li>
+      ))}
+    </ul>
+  );
+}

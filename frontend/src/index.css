@@ -1252,6 +1252,21 @@ html.theme-switching *::after {
   font-size: 14px;
   line-height: 1.6;
   color: var(--c-text);
+  /* Avoid a lone word on the last line */
+  text-wrap: pretty;
+}
+
+.help-options {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}
+
+.help-options li + li {
+  margin-top: 2px;
+}
+
+.help-example .help-options {
+  margin-top: 2px;
 }
 
 .help-example {
