@@ -686,6 +686,33 @@ body {
   box-shadow: none !important;
 }
 
+/* Error and warning states must stay visible through the ruled-field look */
+.app-content .ant-input-status-error,
+.app-content .ant-input-affix-wrapper-status-error,
+.app-content .ant-input-number-status-error,
+.app-content .ant-picker-status-error,
+.app-content .ant-select-status-error {
+  border-color: var(--c-danger) !important;
+  border-bottom-width: 2px !important;
+  background: var(--c-danger-bg) !important;
+}
+
+.app-content .ant-input-status-warning,
+.app-content .ant-input-affix-wrapper-status-warning,
+.app-content .ant-input-number-status-warning,
+.app-content .ant-picker-status-warning,
+.app-content .ant-select-status-warning {
+  border-color: var(--c-warn) !important;
+  border-bottom-width: 2px !important;
+}
+
+.date-input-error {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--c-danger);
+}
+
 /* antd v6 select root element carries the outline itself */
 .app-content .ant-select.ant-select-outlined {
   border-radius: 0 !important;
