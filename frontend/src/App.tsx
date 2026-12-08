@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import {
   ConfigProvider,
   Form,
@@ -17,13 +17,13 @@ import {
   Col,
   Spin,
   message,
-  theme,
   Tooltip,
   Popover,
   Dropdown,
   Tabs,
   Switch,
   Modal,
+  theme,
 } from 'antd';
 import {
   PlusOutlined,
@@ -39,37 +39,94 @@ import {
   UnorderedListOutlined,
   UndoOutlined,
   RedoOutlined,
+  MoonOutlined,
+  SunOutlined,
 } from '@ant-design/icons';
 import heIL from 'antd/locale/he_IL';
+
+// Word-style theme
+type ColorMode = 'light' | 'dark';
+
+const buildTheme = (mode: ColorMode) => ({
+  algorithm: mode === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
+  token: mode === 'dark'
+    ? {
+        colorPrimary: '#C9A44C',
+        colorLink: '#D4B25E',
+        colorBgContainer: '#1F2228',
+        colorBgElevated: '#262A31',
+        colorBgLayout: '#16181D',
+        colorText: '#E6E8EB',
+        colorTextSecondary: '#A3AAB6',
+        colorBorder: '#555B66',
+        colorBorderSecondary: '#3A3F48',
+        colorError: '#F97066',
+        colorWarning: '#FDB022',
+        colorSuccess: '#32D583',
+        borderRadius: 6,
+        fontFamily: "'Frank Ruhl Libre', 'David', 'Times New Roman', serif",
+      }
+    : {
+        colorPrimary: '#2F3437',
+        colorLink: '#8A6D24',
+        colorBgContainer: '#FFFFFF',
+        colorBgElevated: '#FFFFFF',
+        colorBgLayout: '#F3F4F6',
+        colorText: '#1F1F1F',
+        colorTextSecondary: '#5A6170',
+        colorBorder: '#ABABAB',
+        colorBorderSecondary: '#D0D5DD',
+        colorError: '#C4320A',
+        colorWarning: '#B54708',
+        colorSuccess: '#039855',
+        borderRadius: 6,
+        fontFamily: "'Frank Ruhl Libre', 'David', 'Times New Roman', serif",
+      },
+});
+
+const COLOR_MODE_KEY = 'claims-wizard-color-mode';
+const initialColorMode = (): ColorMode => {
+  try {
+    const saved = localStorage.getItem(COLOR_MODE_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'light';
+};
 
 /** דברי הסבר: הפסקות לפי חוק שעות עבודה ומנוחה (סעיף 20) */
 const BREAK_LAW_NOTE =
   'הזינו את ההפסקה שהעובד קיבל בפועל. לפי חוק שעות עבודה ומנוחה, ביום עבודה של 6 שעות ומעלה מגיעה הפסקה של 45 דקות, מתוכן לפחות 30 ברציפות. ' +
   'ההפסקה אינה חלק משעות העבודה, אלא אם העובד נדרש להישאר במקום העבודה בזמנה. אם העובד לא קיבל הפסקה, או נדרש להישאר זמין – הזינו 0. ' +
   'המערכת לא מוסיפה הפסקה מעצמה.';
-
-// Agartha theme colors
-const agarthaTheme = {
-  algorithm: theme.darkAlgorithm,
-  token: {
-    colorPrimary: '#4ECDC4',
-    colorBgContainer: '#0B1929',
-    colorBgElevated: '#132B4A',
-    colorBgLayout: '#060D19',
-    colorText: '#E8F4F8',
-    colorTextSecondary: '#88D8E0',
-    colorBorder: 'rgba(78, 205, 196, 0.3)',
-    colorBorderSecondary: 'rgba(78, 205, 196, 0.2)',
-    borderRadius: 8,
-    fontFamily: "'Heebo', system-ui, sans-serif",
-  },
-};
 import dayjs from 'dayjs';
 import 'dayjs/locale/he';
 import ResultsView from './ResultsView';
 import DateInput from './components/DateInput';
 import WeekPanel from './components/WeekPanel';
 import CaseList from './components/CaseList';
+import { HelpLabel } from './components/Help';
+import AppLogo from './components/AppLogo';
+import FormNavigator, { SectionStatusChip } from './components/FormNavigator';
+import { computeSectionStatus } from './components/formSections';
+import type { FormSection } from './components/formSections';
+import { useFormProgress } from './hooks/useFormProgress';
+
+const FORM_SECTIONS: FormSection[] = [
+  { key: 'case', title: 'פרטי תיק' },
+  { key: 'personal', title: 'פרטי עובד' },
+  { key: 'defendant', title: 'פרטי נתבע' },
+  { key: 'employment', title: 'תקופות העסקה' },
+  { key: 'patterns', title: 'דפוסי עבודה' },
+  { key: 'salary', title: 'מדרגות שכר' },
+  { key: 'settings', title: 'הגדרות כלליות' },
+  { key: 'seniority', title: 'ותק ענפי' },
+  { key: 'toggles', title: 'זכויות נתבעות' },
+  { key: 'deductions', title: 'הפרשות מעסיק' },
+];
+import PatternTypePicker from './components/PatternTypePicker';
+import { sectionHelp, fieldHelp } from './helpTexts';
 import { useAutoSave } from './hooks/useAutoSave';
 import { useUndoRedo } from './hooks/useUndoRedo';
 import type {
@@ -681,6 +738,20 @@ function App() {
     canRedo,
     resetHistory,
   } = useUndoRedo<SSOTInput>(createEmptyInput(), { maxHistory: 50, debounceMs: 500 });
+  const progress = useFormProgress(formData);
+  const [colorMode, setColorMode] = useState<ColorMode>(initialColorMode);
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', colorMode);
+    try {
+      localStorage.setItem(COLOR_MODE_KEY, colorMode);
+    } catch {
+      // ignore storage errors
+    }
+  }, [colorMode]);
+  const antdTheme = useMemo(() => buildTheme(colorMode), [colorMode]);
+  const [openSections, setOpenSections] = useState<string[]>(FORM_SECTIONS.map((s) => s.key));
+  const openSection = (key: string) =>
+    setOpenSections((prev) => (prev.includes(key) ? prev : [...prev, key]));
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1331,7 +1402,7 @@ function App() {
   ) => {
     const selected = snapSelections[id] || [];
     if (formData.employment_periods.length === 0) {
-      return <div style={{ padding: 8, color: '#88D8E0' }}>אין תקופות העסקה</div>;
+      return <div style={{ padding: 8, color: 'var(--c-text-2)' }}>אין תקופות העסקה</div>;
     }
     return (
       <div style={{ minWidth: 260 }}>
@@ -1707,7 +1778,7 @@ function App() {
   };
 
   return (
-    <ConfigProvider direction="rtl" locale={heIL} theme={agarthaTheme}>
+    <ConfigProvider direction="rtl" locale={heIL} theme={antdTheme}>
       <div className="app-container">
         {/* Loading overlay */}
         {loading && (
@@ -1716,87 +1787,110 @@ function App() {
           </div>
         )}
 
-        {/* Sticky Header Bar */}
-        <div style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 100,
-          backgroundColor: '#060D19',
-          padding: '12px 0',
-          marginBottom: 16,
-          borderBottom: '1px solid rgba(78, 205, 196, 0.2)',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              {viewMode === 'editor' && (
-                <Button
-                  icon={<UnorderedListOutlined />}
-                  onClick={handleBackToList}
-                >
-                  חזרה לרשימה
-                </Button>
-              )}
-              <h1 className="main-title" style={{ margin: 0 }}>אשף התביעות</h1>
-            </div>
+        {/* App chrome: slim title bar + compact toolbar */}
+        <header className="app-chrome">
+          <div className="app-titlebar">
+            <span className="app-titlebar-brand">
+              <AppLogo size={18} />
+              <span>אשף התביעות</span>
+            </span>
             {viewMode === 'editor' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {saveStatus === 'saving' && (
-                  <span style={{ color: '#FFD93D', display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <LoadingOutlined spin />
-                    שומר...
-                  </span>
-                )}
-                {saveStatus === 'saved' && (
-                  <Tooltip title={lastSavedAt ? `נשמר ב-${new Date(lastSavedAt).toLocaleTimeString('he-IL')}` : ''}>
-                    <span style={{ color: '#4ECDC4', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <CheckCircleOutlined />
-                      נשמר
-                    </span>
-                  </Tooltip>
-                )}
-                {saveStatus === 'unsaved' && (
-                  <span style={{ color: '#FF6B6B', display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <ExclamationCircleOutlined />
-                    שינויים לא שמורים
-                  </span>
-                )}
-                {saveStatus === 'error' && (
-                  <Tooltip title="שגיאה בשמירה - לחץ Ctrl+S לנסות שוב">
-                    <span style={{ color: '#FF6B6B', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <ExclamationCircleOutlined />
-                      שגיאה בשמירה
-                    </span>
-                  </Tooltip>
-                )}
-                <Tooltip title="בטל (Ctrl+Z)">
-                  <Button
-                    size="small"
-                    icon={<UndoOutlined />}
-                    onClick={undo}
-                    disabled={!canUndo}
-                  />
-                </Tooltip>
-                <Tooltip title="בצע שוב (Ctrl+Shift+Z)">
-                  <Button
-                    size="small"
-                    icon={<RedoOutlined />}
-                    onClick={redo}
-                    disabled={!canRedo}
-                  />
-                </Tooltip>
-                <Button
-                  size="small"
-                  icon={<SaveOutlined />}
+              <span className="app-titlebar-doc">{formData.case_metadata.case_name || 'תיק ללא שם'}</span>
+            )}
+          </div>
+          <div className="app-toolbar" role="toolbar" aria-label="סרגל כלים">
+          {viewMode === 'editor' && (
+            <>
+              <div className="toolbar-group">
+                <button type="button" className="tb-btn" onClick={handleBackToList}>
+                  <UnorderedListOutlined /><span>רשימת תיקים</span>
+                </button>
+                <button
+                  type="button"
+                  className="tb-btn"
                   onClick={() => save(formData)}
                   disabled={!hasUnsavedChanges || saveStatus === 'saving'}
                 >
-                  שמור
-                </Button>
+                  <SaveOutlined /><span>שמור</span>
+                </button>
               </div>
-            )}
+              <div className="toolbar-group">
+                <Tooltip title="Ctrl+Z">
+                  <button type="button" className="tb-btn" onClick={undo} disabled={!canUndo}>
+                    <UndoOutlined /><span>בטל</span>
+                  </button>
+                </Tooltip>
+                <Tooltip title="Ctrl+Shift+Z">
+                  <button type="button" className="tb-btn" onClick={redo} disabled={!canRedo}>
+                    <RedoOutlined /><span>בצע שוב</span>
+                  </button>
+                </Tooltip>
+              </div>
+              <div className="toolbar-group">
+                <button type="button" className="tb-btn tb-btn-primary" onClick={handleCalculate} disabled={loading}>
+                  <CalculatorOutlined /><span>חשב זכויות</span>
+                </button>
+              </div>
+            </>
+          )}
+            <div className="toolbar-group toolbar-group-end">
+            <Tooltip title={colorMode === 'dark' ? 'מצב בהיר' : 'מצב כהה'}>
+              <button
+                type="button"
+                className="tb-btn tb-btn-icon"
+                onClick={() => setColorMode(colorMode === 'dark' ? 'light' : 'dark')}
+                aria-label={colorMode === 'dark' ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
+              >
+                {colorMode === 'dark' ? <SunOutlined /> : <MoonOutlined />}
+              </button>
+            </Tooltip>
+            </div>
           </div>
-          <p className="main-subtitle" style={{ margin: 0, textAlign: 'right' }}>מחשבון זכויות עובדים בדיני עבודה ישראליים</p>
-        </div>
+        </header>
+
+        {/* Word-style status bar */}
+        <footer className="word-statusbar">
+          {viewMode === 'editor' ? (
+            <>
+              {saveStatus === 'saving' && (
+                <span className="status-item"><LoadingOutlined spin /> שומר...</span>
+              )}
+              {saveStatus === 'saved' && (
+                <span className="status-item">
+                  <CheckCircleOutlined /> נשמר
+                  {lastSavedAt ? ` ב-${new Date(lastSavedAt).toLocaleTimeString('he-IL')}` : ''}
+                </span>
+              )}
+              {saveStatus === 'unsaved' && (
+                <span className="status-item status-warn"><ExclamationCircleOutlined /> שינויים לא שמורים</span>
+              )}
+              {saveStatus === 'error' && (
+                <span className="status-item status-warn"><ExclamationCircleOutlined /> שגיאה בשמירה (Ctrl+S לנסות שוב)</span>
+              )}
+            </>
+          ) : (
+            <span className="status-item">מוכן</span>
+          )}
+          <span className="status-spacer" />
+          <span className="status-item">עברית (ישראל)</span>
+        </footer>
+
+        <main className={`app-main${viewMode === 'editor' ? ' with-nav' : ''}`}>
+        {viewMode === 'editor' && (
+          <aside className="app-side">
+            <FormNavigator
+              sections={FORM_SECTIONS}
+              items={progress.items}
+              warnings={progress.warnings}
+              requiredFilled={progress.requiredFilled}
+              requiredTotal={progress.requiredTotal}
+              onOpenSection={openSection}
+              onCalculate={handleCalculate}
+              isCalculating={loading}
+            />
+          </aside>
+        )}
+        <div className="app-content">
 
         {/* Case list view */}
         {viewMode === 'list' && (
@@ -1811,19 +1905,27 @@ function App() {
         {viewMode === 'editor' && (
         <>
         <Tabs
+          className="doc-tabs"
           defaultActiveKey="form"
           items={[
             {
               key: 'form',
               label: 'טופס קלט',
               children: (
-                <Form layout="vertical">
+                <Form layout="vertical" className="doc-form">
                   <Collapse
-            defaultActiveKey={['case', 'personal', 'defendant', 'employment', 'patterns', 'salary', 'settings', 'seniority', 'toggles', 'deductions']}
+            activeKey={openSections}
+            onChange={(keys) => setOpenSections(Array.isArray(keys) ? keys : [keys])}
             items={[
               {
                 key: 'case',
-                label: 'פרטי תיק',
+                className: 'form-section form-section-case',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'פרטי תיק'} help={sectionHelp.case} />
+                    <SectionStatusChip status={computeSectionStatus('case', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <Row gutter={16}>
                     <Col span={12}>
@@ -1850,7 +1952,13 @@ function App() {
               },
               {
                 key: 'personal',
-                label: 'פרטי עובד',
+                className: 'form-section form-section-personal',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'פרטי עובד'} help={sectionHelp.personal} />
+                    <SectionStatusChip status={computeSectionStatus('personal', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <Row gutter={16}>
                     <Col span={6}>
@@ -1897,7 +2005,13 @@ function App() {
               },
               {
                 key: 'defendant',
-                label: 'פרטי נתבע',
+                className: 'form-section form-section-defendant',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'פרטי נתבע'} help={sectionHelp.defendant} />
+                    <SectionStatusChip status={computeSectionStatus('defendant', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <Row gutter={16}>
                     <Col span={8}>
@@ -1932,7 +2046,13 @@ function App() {
               },
               {
                 key: 'employment',
-                label: `תקופות העסקה (${formData.employment_periods.length})`,
+                className: 'form-section form-section-employment',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={`תקופות העסקה (${formData.employment_periods.length})`} help={sectionHelp.employment} />
+                    <SectionStatusChip status={computeSectionStatus('employment', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <div>
                     {formData.employment_periods.map((period, index) => (
@@ -1977,7 +2097,13 @@ function App() {
               },
               {
                 key: 'patterns',
-                label: `דפוסי עבודה (${formData.work_patterns.length})`,
+                className: 'form-section form-section-patterns',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={`דפוסי עבודה (${formData.work_patterns.length})`} help={sectionHelp.patterns} />
+                    <SectionStatusChip status={computeSectionStatus('patterns', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <div>
                     {formData.work_patterns.map((pattern, pIndex) => (
@@ -2013,7 +2139,7 @@ function App() {
                               />
                             </Form.Item>
                           </Col>
-                          <Col span={2} style={{ display: 'flex', alignItems: 'center', paddingTop: 30 }}>
+                          <Col span={2} className="field-aside">
                             <Popover
                               content={renderSnapContent(
                                 pattern.id,
@@ -2035,21 +2161,17 @@ function App() {
                         </Row>
 
                         <Form.Item label="סוג דפוס">
-                          <Radio.Group
+                          <PatternTypePicker
                             value={pattern.pattern_type || 'weekly_simple'}
-                            onChange={(e) => switchPatternType(pIndex, e.target.value as PatternType)}
-                          >
-                            <Radio value="statistical">סטטיסטי</Radio>
-                            <Radio value="weekly_simple">דפוס שבועי</Radio>
-                            <Radio value="cyclic">מחזורי</Radio>
-                          </Radio.Group>
+                            onChange={(v) => switchPatternType(pIndex, v)}
+                          />
                         </Form.Item>
 
                         {/* Level C (Statistical) Form */}
                         {pattern.pattern_type === 'statistical' && pattern.level_c && (
                           <>
                             {/* Input mode selector */}
-                            <Form.Item label="מצב הזנה" style={{ marginBottom: 8 }}>
+                            <Form.Item label={<HelpLabel text="אופן הזנה" help={fieldHelp.inputMode} />} style={{ marginBottom: 8 }}>
                               <Radio.Group
                                 value={pattern.level_c.input_mode || 'duration'}
                                 onChange={(e) => updateLevelCInputMode(pIndex, e.target.value as ShiftInputMode)}
@@ -2072,7 +2194,7 @@ function App() {
                               return (
                                 <Row key={dayType.type_id} gutter={8} align="middle" style={{ marginBottom: 8 }}>
                                   <Col span={3}>
-                                    <span style={{ color: '#88D8E0' }}>{labels[dayType.type_id]}:</span>
+                                    <span style={{ color: 'var(--c-text-2)' }}>{labels[dayType.type_id]}:</span>
                                   </Col>
                                   <Col span={3}>
                                     <InputNumber
@@ -2156,7 +2278,7 @@ function App() {
 
                             {/* Night placement - only show if night count > 0 */}
                             {(pattern.level_c?.day_types.find(dt => dt.type_id === 'night')?.count ?? 0) > 0 && (
-                              <Form.Item label="שיבוץ לילות" style={{ marginTop: 16 }}>
+                              <Form.Item label={<HelpLabel text="שיבוץ לילות" help={fieldHelp.nightPlacement} />} style={{ marginTop: 16 }}>
                                 <Radio.Group
                                   value={pattern.level_c.night_placement}
                                   onChange={(e) => updateNightPlacement(pIndex, e.target.value as NightPlacement)}
@@ -2189,57 +2311,53 @@ function App() {
                         {/* Level B (Cyclic) Form */}
                         {pattern.pattern_type === 'cyclic' && pattern.level_b && (
                           <>
-                            <Collapse
-                              defaultActiveKey={pattern.level_b.cycle.map((_, i) => String(i))}
-                              items={pattern.level_b.cycle.map((week, wIndex) => ({
-                                key: String(wIndex),
-                                label: (
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%' }}>
-                                    <span>שבוע {wIndex + 1}</span>
-                                    <span style={{ fontSize: 12, color: '#888' }}>
-                                      ×
-                                      <InputNumber
-                                        value={week.repeats || 1}
-                                        onChange={(v) => updateWeekRepeats(pIndex, wIndex, v || 1)}
-                                        min={1}
-                                        max={20}
-                                        size="small"
-                                        style={{ width: 55, marginRight: 4, marginLeft: 4 }}
-                                        onClick={(e) => e.stopPropagation()}
-                                      />
-                                      חזרות
-                                    </span>
-                                    {pattern.level_b!.cycle.length > 2 && (
-                                      <Button
-                                        type="text"
-                                        danger
-                                        size="small"
-                                        icon={<DeleteOutlined />}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          removeCycleWeek(pIndex, wIndex);
-                                        }}
-                                        style={{ marginRight: 'auto' }}
-                                      />
-                                    )}
-                                  </div>
-                                ),
-                                children: (
-                                  <WeekPanel
-                                    workDays={week.work_days}
-                                    perDay={week.per_day}
-                                    restDay={formData.rest_day}
-                                    inputMode={pattern.input_mode || 'time_range'}
-                                    onInputModeChange={(mode) => updateWorkPattern(pIndex, 'input_mode', mode)}
-                                    onChange={(wd, pd) => updateCycleWeek(pIndex, wIndex, wd, pd)}
-                                    weekIndex={wIndex}
-                                    onCopyWeek={() => copyWeek(pIndex, wIndex)}
-                                    onPasteWeek={() => pasteWeek(pIndex, wIndex)}
-                                    hasCopiedWeek={copiedWeek !== null}
-                                  />
-                                ),
-                              }))}
-                            />
+                            <div className="wp-cycle">
+                              {pattern.level_b.cycle.map((week, wIndex) => (
+                                <WeekPanel
+                                  key={wIndex}
+                                  workDays={week.work_days}
+                                  perDay={week.per_day}
+                                  restDay={formData.rest_day}
+                                  inputMode={pattern.input_mode || 'time_range'}
+                                  onInputModeChange={(mode) => updateWorkPattern(pIndex, 'input_mode', mode)}
+                                  onChange={(wd, pd) => updateCycleWeek(pIndex, wIndex, wd, pd)}
+                                  weekIndex={wIndex}
+                                  onCopyWeek={() => copyWeek(pIndex, wIndex)}
+                                  onPasteWeek={() => pasteWeek(pIndex, wIndex)}
+                                  hasCopiedWeek={copiedWeek !== null}
+                                  showDayHeader={wIndex === 0}
+                                  rowLabel={
+                                    <div className="wp-row-title">
+                                      <span className="wp-row-name">שבוע {wIndex + 1}</span>
+                                      <span className="wp-row-repeats">
+                                        <span>חוזר</span>
+                                        <InputNumber
+                                          value={week.repeats || 1}
+                                          onChange={(v) => updateWeekRepeats(pIndex, wIndex, v || 1)}
+                                          min={1}
+                                          max={20}
+                                          size="small"
+                                          style={{ width: 52 }}
+                                        />
+                                        <span>פעמים</span>
+                                      </span>
+                                      {pattern.level_b!.cycle.length > 2 && (
+                                        <Tooltip title="מחק שבוע">
+                                          <Button
+                                            type="text"
+                                            danger
+                                            size="small"
+                                            icon={<DeleteOutlined />}
+                                            onClick={() => removeCycleWeek(pIndex, wIndex)}
+                                            aria-label={`מחק שבוע ${wIndex + 1}`}
+                                          />
+                                        </Tooltip>
+                                      )}
+                                    </div>
+                                  }
+                                />
+                              ))}
+                            </div>
 
                             <Button
                               type="dashed"
@@ -2263,7 +2381,13 @@ function App() {
               },
               {
                 key: 'salary',
-                label: `מדרגות שכר (${formData.salary_tiers.length})`,
+                className: 'form-section form-section-salary',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={`מדרגות שכר (${formData.salary_tiers.length})`} help={sectionHelp.salary} />
+                    <SectionStatusChip status={computeSectionStatus('salary', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <div>
                     {formData.salary_tiers.map((tier, index) => (
@@ -2285,7 +2409,7 @@ function App() {
                             </Form.Item>
                           </Col>
                           <Col span={3}>
-                            <Form.Item label="סוג">
+                            <Form.Item label={<HelpLabel text="סוג שכר" help={fieldHelp.salaryType} />}>
                               <Select
                                 value={tier.type}
                                 onChange={(v) => updateSalaryTier(index, 'type', v)}
@@ -2299,7 +2423,7 @@ function App() {
                             </Form.Item>
                           </Col>
                           <Col span={3}>
-                            <Form.Item label="נטו/ברוטו">
+                            <Form.Item label={<HelpLabel text="ברוטו / נטו" help={fieldHelp.netOrGross} />}>
                               <Select
                                 value={tier.net_or_gross}
                                 onChange={(v) => updateSalaryTier(index, 'net_or_gross', v)}
@@ -2328,7 +2452,7 @@ function App() {
                               />
                             </Form.Item>
                           </Col>
-                          <Col span={3} style={{ display: 'flex', alignItems: 'center', paddingTop: 30, gap: 4 }}>
+                          <Col span={3} className="field-aside">
                             <Popover
                               content={renderSnapContent(
                                 tier.id,
@@ -2366,12 +2490,18 @@ function App() {
               },
               {
                 key: 'settings',
-                label: 'הגדרות כלליות',
+                className: 'form-section form-section-settings',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'הגדרות כלליות'} help={sectionHelp.settings} />
+                    <SectionStatusChip status={computeSectionStatus('settings', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <>
                     <Row gutter={16}>
                       <Col span={6}>
-                        <Form.Item label="יום מנוחה">
+                        <Form.Item label={<HelpLabel text="יום מנוחה" help={fieldHelp.restDay} />}>
                           <Select
                             value={formData.rest_day}
                             onChange={(v: RestDay) => updateField('rest_day', v)}
@@ -2384,7 +2514,7 @@ function App() {
                         </Form.Item>
                       </Col>
                       <Col span={6}>
-                        <Form.Item label="מחוז">
+                        <Form.Item label={<HelpLabel text="מחוז" help={fieldHelp.district} />}>
                           <Select
                             value={formData.district}
                             onChange={(v: District) => updateField('district', v)}
@@ -2399,7 +2529,7 @@ function App() {
                         </Form.Item>
                       </Col>
                       <Col span={6}>
-                        <Form.Item label="ענף">
+                        <Form.Item label={<HelpLabel text="ענף" help={fieldHelp.industry} />}>
                           <Select
                             value={formData.industry}
                             onChange={(v) => {
@@ -2418,7 +2548,7 @@ function App() {
                         </Form.Item>
                       </Col>
                       <Col span={6}>
-                        <Form.Item label="תאריך הגשת תביעה">
+                        <Form.Item label={<HelpLabel text="תאריך הגשת תביעה" help={fieldHelp.filingDate} />}>
                           <DateInput
                             value={formData.filing_date || ''}
                             onChange={(v) => updateField('filing_date', v || undefined)}
@@ -2429,7 +2559,7 @@ function App() {
                     </Row>
                     <Row gutter={16}>
                       <Col span={6}>
-                        <Form.Item label="סיבת סיום העסקה">
+                        <Form.Item label={<HelpLabel text="סיבת סיום העסקה" help={fieldHelp.terminationReason} />}>
                           <Select
                             value={formData.termination_reason}
                             onChange={(v: TerminationReason) => updateField('termination_reason', v)}
@@ -2449,10 +2579,16 @@ function App() {
               },
               {
                 key: 'seniority',
-                label: 'ותק ענפי',
+                className: 'form-section form-section-seniority',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'ותק ענפי'} help={sectionHelp.seniority} />
+                    <SectionStatusChip status={computeSectionStatus('seniority', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <div>
-                    <Form.Item label="שיטת חישוב ותק">
+                    <Form.Item label={<HelpLabel text="שיטת חישוב ותק" help={fieldHelp.seniorityMethod} />}>
                       <Radio.Group
                         value={formData.seniority_input.method}
                         onChange={(e) =>
@@ -2467,7 +2603,7 @@ function App() {
                             ותק קודם + חישוב מדפוס העבודה
                           </Radio>
                           <Radio value="total_plus_pattern">
-                            סה״כ ותק ענפי + חישוב מדפוס
+                            סה״כ ותק ענפי + חישוב מדפוס העבודה
                           </Radio>
                           <Radio value="matash_pdf" disabled>חילוץ מקובץ מת״ש (בקרוב)</Radio>
                         </Space>
@@ -2514,7 +2650,7 @@ function App() {
                             <Select.Option value="months">חודשים</Select.Option>
                             <Select.Option value="years">שנים</Select.Option>
                           </Select>
-                          <span style={{ color: '#88D8E0' }}>
+                          <span style={{ color: 'var(--c-text-2)' }}>
                             = {formatMonthsDisplay(formData.seniority_input.prior_months || 0)}
                           </span>
                         </Space>
@@ -2560,7 +2696,7 @@ function App() {
                             <Select.Option value="months">חודשים</Select.Option>
                             <Select.Option value="years">שנים</Select.Option>
                           </Select>
-                          <span style={{ color: '#88D8E0' }}>
+                          <span style={{ color: 'var(--c-text-2)' }}>
                             = {formatMonthsDisplay(formData.seniority_input.total_industry_months || 0)}
                           </span>
                         </Space>
@@ -2571,7 +2707,13 @@ function App() {
               },
               {
                 key: 'toggles',
-                label: 'זכויות נתבעות',
+                className: 'form-section form-section-toggles',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'זכויות נתבעות'} help={sectionHelp.toggles} />
+                    <SectionStatusChip status={computeSectionStatus('toggles', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <>
                   {/* Row 1: 4 toggles */}
@@ -2651,7 +2793,7 @@ function App() {
                                 />
                                 <span style={{ fontWeight: 500 }}>קרן השתלמות</span>
                                 {formData.right_toggles.training_fund?.enabled !== false && (
-                                  <span style={{ color: '#88D8E0', marginRight: 8 }}>
+                                  <span style={{ color: 'var(--c-text-2)', marginRight: 8 }}>
                                     ({(formData.training_fund_tiers || []).length > 0
                                       ? `${(formData.training_fund_tiers || []).length} מדרגות`
                                       : formData.industry === 'general'
@@ -2663,7 +2805,7 @@ function App() {
                             ),
                             children: (
                             <div>
-                                <div style={{ marginBottom: 12, fontSize: 12, color: '#88D8E0' }}>
+                                <div style={{ marginBottom: 12, fontSize: 12, color: 'var(--c-text-2)' }}>
                                   מדרגות חוזה אישי עוקפות את ברירת המחדל הענפית לפי טווח ותק.
                                   ותק שאינו מכוסה על ידי מדרגה חוזר לברירת מחדל.
                                 </div>
@@ -2730,7 +2872,7 @@ function App() {
                                         />
                                       </Form.Item>
                                     </Col>
-                                    <Col span={2} style={{ paddingTop: 30 }}>
+                                    <Col span={2} className="field-aside">
                                       <Button danger icon={<DeleteOutlined />} onClick={() => removeTrainingFundTier(index)} />
                                     </Col>
                                   </Row>
@@ -2739,9 +2881,9 @@ function App() {
                                   הוסף מדרגה
                                 </Button>
                                 {getTrainingFundTierErrors().length > 0 && (
-                                  <div style={{ marginTop: 12, padding: 8, background: 'rgba(255,77,79,0.1)', borderRadius: 4, border: '1px solid #ff4d4f' }}>
+                                  <div style={{ marginTop: 12, padding: 8, background: 'var(--c-danger-bg)', borderRadius: 4, border: '1px solid #ff4d4f' }}>
                                     {getTrainingFundTierErrors().map((error, i) => (
-                                      <div key={i} style={{ color: '#ff4d4f', fontSize: 12 }}>⚠ {error}</div>
+                                      <div key={i} style={{ color: 'var(--c-danger)', fontSize: 12 }}>⚠ {error}</div>
                                     ))}
                                   </div>
                                 )}
@@ -2754,7 +2896,7 @@ function App() {
                   </Row>
                   {/* Decorative divider before travel section */}
                   <div style={{
-                    borderBottom: '1px solid rgba(78, 205, 196, 0.3)',
+                    borderBottom: '1px solid rgba(154, 123, 47, 0.3)',
                     margin: '24px 0 8px 0',
                   }} />
                   {/* Row 4: Travel Collapse */}
@@ -2774,7 +2916,7 @@ function App() {
                                 />
                                 <span style={{ fontWeight: 500 }}>דמי נסיעות</span>
                                 {formData.right_toggles.travel?.enabled !== false && formData.industry === 'construction' && (
-                                  <span style={{ color: '#88D8E0', marginRight: 8 }}>
+                                  <span style={{ color: 'var(--c-text-2)', marginRight: 8 }}>
                                     ({formData.travel_distance_km !== null && formData.travel_distance_km !== undefined && formData.travel_distance_km >= 40 ? '33.9' : '22.6'} ₪/יום)
                                   </span>
                                 )}
@@ -2783,7 +2925,7 @@ function App() {
                             children: (
                               <div>
                                 {formData.industry !== 'construction' ? (
-                                  <div style={{ fontSize: 12, color: '#88D8E0' }}>
+                                  <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
                                     מחושב לפי ימי עבודה × תעריף יומי (22.6 ₪)
                                   </div>
                                 ) : (
@@ -2801,7 +2943,7 @@ function App() {
                                         </Form.Item>
                                       </Col>
                                     </Row>
-                                    <div style={{ fontSize: 11, color: '#88D8E0', marginTop: 8 }}>
+                                    <div style={{ fontSize: 11, color: 'var(--c-text-2)', marginTop: 8 }}>
                                       נוסחה: ימי נסיעה = ימי עבודה + רצפים − לילות
                                     </div>
                                   </>
@@ -2818,10 +2960,10 @@ function App() {
                     <Row gutter={24} style={{ marginTop: 16 }}>
                       <Col span={24}>
                         <div style={{
-                          background: 'rgba(78, 205, 196, 0.05)',
+                          background: 'rgba(154, 123, 47, 0.05)',
                           padding: '12px 16px',
                           borderRadius: 8,
-                          border: '1px solid rgba(78, 205, 196, 0.2)',
+                          border: '1px solid rgba(154, 123, 47, 0.2)',
                         }}>
                           <Space>
                             <Switch
@@ -2830,13 +2972,13 @@ function App() {
                             />
                             <span style={{ fontWeight: 500 }}>אש״ל (לינה באתר)</span>
                             {formData.right_toggles.meal_allowance?.enabled !== false && (
-                              <span style={{ color: '#88D8E0', marginRight: 8 }}>
+                              <span style={{ color: 'var(--c-text-2)', marginRight: 8 }}>
                                 (143.5 ₪/לילה)
                               </span>
                             )}
                           </Space>
                           {formData.right_toggles.meal_allowance?.enabled !== false && (
-                            <div style={{ fontSize: 12, color: '#88D8E0', marginTop: 8 }}>
+                            <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 8 }}>
                               אש״ל מחושב על פי לילות לינה באתר. הגדר תקופות לינה בסעיף להלן.
                             </div>
                           )}
@@ -2849,10 +2991,10 @@ function App() {
                     <Row gutter={24} style={{ marginTop: 16 }}>
                       <Col span={24}>
                         <div style={{
-                          background: 'rgba(78, 205, 196, 0.1)',
+                          background: 'rgba(154, 123, 47, 0.1)',
                           padding: 12,
                           borderRadius: 8,
-                          border: '1px solid rgba(78, 205, 196, 0.2)',
+                          border: '1px solid rgba(154, 123, 47, 0.2)',
                         }}>
                           <Row justify="space-between" align="middle" style={{ marginBottom: 12 }}>
                             <Col>
@@ -2902,7 +3044,7 @@ function App() {
                               >
                                 <Row justify="space-between" align="middle" style={{ marginBottom: 8 }}>
                                   <Col>
-                                    <span style={{ fontWeight: 500, color: '#4ECDC4' }}>
+                                    <span style={{ fontWeight: 500, color: 'var(--c-accent)' }}>
                                       תקופת לינה {idx + 1}
                                     </span>
                                   </Col>
@@ -3024,7 +3166,7 @@ function App() {
                                         />
                                       </Form.Item>
                                     </Col>
-                                    <Col style={{ paddingTop: 22, color: '#88D8E0', fontSize: 12 }}>
+                                    <Col style={{ paddingTop: 22, color: 'var(--c-text-2)', fontSize: 12 }}>
                                       {(period.cycle_weeks ?? 1) === 1
                                         ? 'דפוס רגיל — חישוב נסיעות לכל שבוע בנפרד'
                                         : `דפוס ${period.cycle_weeks} שבועות עבודה רצופים — לילות הלינה מתייחסים לכל המחזור`
@@ -3107,11 +3249,11 @@ function App() {
                                         </Button>
                                       </Col>
                                     </Row>
-                                    <div style={{ fontSize: 12, color: isOverLimit ? '#ff4d4f' : '#88D8E0' }}>
+                                    <div style={{ fontSize: 12, color: isOverLimit ? 'var(--c-danger)' : 'var(--c-text-2)' }}>
                                       סה״כ: {totalNights} לילות, {totalVisits} רצפים ל{unitLabel}
                                       {isOverLimit && ` (מקסימום ${maxNights} לילות ל${unitLabel})`}
                                     </div>
-                                    <div style={{ fontSize: 11, color: '#88D8E0', marginTop: 4 }}>
+                                    <div style={{ fontSize: 11, color: 'var(--c-text-2)', marginTop: 4 }}>
                                       ימי נסיעה = ימי עבודה + {totalVisits} − {totalNights}
                                     </div>
                                   </>
@@ -3120,7 +3262,7 @@ function App() {
                             );
                           })}
                           {(formData.lodging_input?.periods || []).length === 0 && (
-                            <div style={{ fontSize: 12, color: '#88D8E0', textAlign: 'center', padding: 8 }}>
+                            <div style={{ fontSize: 12, color: 'var(--c-text-2)', textAlign: 'center', padding: 8 }}>
                               לא הוגדרו תקופות לינה. לחץ "הוסף תקופת לינה" להוספה.
                             </div>
                           )}
@@ -3133,7 +3275,13 @@ function App() {
               },
               {
                 key: 'deductions',
-                label: 'הפרשות מעסיק',
+                className: 'form-section form-section-deductions',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'הפרשות מעסיק'} help={sectionHelp.deductions} />
+                    <SectionStatusChip status={computeSectionStatus('deductions', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <Row gutter={16}>
                     {formData.right_toggles.overtime?.enabled !== false && (
@@ -3286,7 +3434,7 @@ function App() {
               key: 'json',
               label: (
                 <span>
-                  <CodeOutlined /> הזנת JSON (דיבאג)
+                  <CodeOutlined /> קובץ נתונים (למפתחים)
                 </span>
               ),
               children: (
@@ -3301,7 +3449,7 @@ function App() {
                     />
                   </div>
                   {jsonError && (
-                    <div style={{ color: '#ff6b6b', marginTop: 8 }}>{jsonError}</div>
+                    <div style={{ color: 'var(--c-danger)', marginTop: 8 }}>{jsonError}</div>
                   )}
                   <div style={{ marginTop: 16, display: 'flex', gap: 12, justifyContent: 'center' }}>
                     <Button type="primary" onClick={handleJsonCalculate} loading={loading}>
@@ -3319,8 +3467,8 @@ function App() {
                           { key: 'general_recreation', label: 'כללי — הבראה + התיישנות' },
                           { key: 'general_vacation', label: 'כללי — חופשה + התיישנות' },
                           { key: 'construction_vacation', label: 'בנייה — חופשה, שבוע מעורב, גיל 55' },
-                          { key: 'construction_lodging_weekly', label: 'בניין — לינה שבועית 4 לילות' },
-                          { key: 'construction_lodging_cyclic', label: 'בניין — מחזור שבועיים עבודה + שבועיים בית' },
+                          { key: 'construction_lodging_weekly', label: 'בנייה — לינה שבועית 4 לילות' },
+                          { key: 'construction_lodging_cyclic', label: 'בנייה — מחזור שבועיים עבודה + שבועיים בית' },
                         ],
                         onClick: ({ key }) => loadExample(key as 'main' | 'rest_window' | 'cleaning_recreation' | 'general_recreation' | 'general_vacation' | 'construction_vacation' | 'construction_lodging_weekly' | 'construction_lodging_cyclic'),
                       }}
@@ -3349,6 +3497,8 @@ function App() {
         {result && <ResultsView ssot={result} input={{ lodging_input: formData.lodging_input, employment_periods: formData.employment_periods, work_patterns: formData.work_patterns }} />}
         </>
         )}
+        </div>
+        </main>
       </div>
     </ConfigProvider>
   );

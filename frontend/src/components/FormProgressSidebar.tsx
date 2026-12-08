@@ -56,9 +56,9 @@ export default function FormProgressSidebar({
 
   // Progress bar color based on percentage
   const getProgressColor = (percent: number): string => {
-    if (percent >= 100) return '#4ECDC4'; // Green
-    if (percent >= 50) return '#FFD93D'; // Yellow
-    return '#FF6B6B'; // Red
+    if (percent >= 100) return 'var(--c-accent)'; // Green
+    if (percent >= 50) return 'var(--c-warn)'; // Yellow
+    return 'var(--c-danger)'; // Red
   };
 
   const handleItemClick = (itemKey: string) => {
@@ -75,10 +75,10 @@ export default function FormProgressSidebar({
   return (
     <div
       style={{
-        backgroundColor: '#0B1929',
+        backgroundColor: 'var(--c-surface)',
         borderRadius: 8,
         padding: 16,
-        border: '1px solid rgba(78, 205, 196, 0.2)',
+        border: '1px solid rgba(154, 123, 47, 0.2)',
         display: 'flex',
         flexDirection: 'column',
         gap: 16,
@@ -88,7 +88,7 @@ export default function FormProgressSidebar({
       }}
     >
       {/* Header */}
-      <div style={{ textAlign: 'center', color: '#E8F4F8', fontWeight: 600 }}>
+      <div style={{ textAlign: 'center', color: 'var(--c-text)', fontWeight: 600 }}>
         התקדמות הטופס
       </div>
 
@@ -97,7 +97,7 @@ export default function FormProgressSidebar({
         <Progress
           percent={requiredProgress}
           strokeColor={getProgressColor(requiredProgress)}
-          trailColor="rgba(78, 205, 196, 0.1)"
+          trailColor="rgba(154, 123, 47, 0.1)"
           format={(percent) => (
             <span style={{ color: getProgressColor(percent || 0) }}>
               {percent}%
@@ -109,7 +109,7 @@ export default function FormProgressSidebar({
       {/* Required fields */}
       <div>
         <div style={{
-          color: '#88D8E0',
+          color: 'var(--c-text-2)',
           fontSize: 12,
           marginBottom: 8,
           fontWeight: 500,
@@ -131,19 +131,19 @@ export default function FormProgressSidebar({
               marginBottom: 4,
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(78, 205, 196, 0.1)';
+              e.currentTarget.style.backgroundColor = 'rgba(154, 123, 47, 0.1)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.backgroundColor = 'transparent';
             }}
           >
             {item.fulfilled ? (
-              <CheckCircleOutlined style={{ color: '#4ECDC4', fontSize: 16 }} />
+              <CheckCircleOutlined style={{ color: 'var(--c-accent)', fontSize: 16 }} />
             ) : (
-              <CloseCircleOutlined style={{ color: '#FF6B6B', fontSize: 16 }} />
+              <CloseCircleOutlined style={{ color: 'var(--c-danger)', fontSize: 16 }} />
             )}
             <span style={{
-              color: item.fulfilled ? '#4ECDC4' : '#FF6B6B',
+              color: item.fulfilled ? 'var(--c-accent)' : 'var(--c-danger)',
               fontSize: 14,
             }}>
               {item.label}
@@ -155,7 +155,7 @@ export default function FormProgressSidebar({
       {/* Recommended fields */}
       <div>
         <div style={{
-          color: '#88D8E0',
+          color: 'var(--c-text-2)',
           fontSize: 12,
           marginBottom: 8,
           fontWeight: 500,
@@ -177,19 +177,19 @@ export default function FormProgressSidebar({
               marginBottom: 4,
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(78, 205, 196, 0.1)';
+              e.currentTarget.style.backgroundColor = 'rgba(154, 123, 47, 0.1)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.backgroundColor = 'transparent';
             }}
           >
             {item.fulfilled ? (
-              <CheckCircleOutlined style={{ color: '#4ECDC4', opacity: 0.7, fontSize: 16 }} />
+              <CheckCircleOutlined style={{ color: 'var(--c-accent)', opacity: 0.7, fontSize: 16 }} />
             ) : (
-              <WarningOutlined style={{ color: '#FFD93D', fontSize: 16 }} />
+              <WarningOutlined style={{ color: 'var(--c-warn)', fontSize: 16 }} />
             )}
             <span style={{
-              color: item.fulfilled ? 'rgba(78, 205, 196, 0.7)' : '#FFD93D',
+              color: item.fulfilled ? 'rgba(154, 123, 47, 0.7)' : 'var(--c-warn)',
               fontSize: 14,
             }}>
               {item.label}
@@ -202,7 +202,7 @@ export default function FormProgressSidebar({
       {warnings.length > 0 && (
         <div>
           <div style={{
-            color: '#FFD93D',
+            color: 'var(--c-warn)',
             fontSize: 12,
             marginBottom: 8,
             fontWeight: 500,
@@ -230,8 +230,8 @@ export default function FormProgressSidebar({
                 e.currentTarget.style.backgroundColor = 'transparent';
               }}
             >
-              <WarningOutlined style={{ color: '#FFD93D', fontSize: 16 }} />
-              <span style={{ color: '#FFD93D', fontSize: 13 }}>
+              <WarningOutlined style={{ color: 'var(--c-warn)', fontSize: 16 }} />
+              <span style={{ color: 'var(--c-warn)', fontSize: 13 }}>
                 {warning.message}
               </span>
             </div>
@@ -258,9 +258,9 @@ export default function FormProgressSidebar({
               fontSize: 16,
               fontWeight: 600,
               ...(canCalculate && !isCalculating ? {
-                backgroundColor: '#4ECDC4',
-                borderColor: '#4ECDC4',
-                boxShadow: '0 0 20px rgba(78, 205, 196, 0.4)',
+                backgroundColor: 'var(--c-accent)',
+                borderColor: 'var(--c-accent)',
+                boxShadow: '0 0 20px rgba(154, 123, 47, 0.4)',
                 animation: 'pulse 2s infinite',
               } : {}),
             }}
@@ -274,13 +274,13 @@ export default function FormProgressSidebar({
       <style>{`
         @keyframes pulse {
           0% {
-            box-shadow: 0 0 10px rgba(78, 205, 196, 0.4);
+            box-shadow: 0 0 10px rgba(154, 123, 47, 0.4);
           }
           50% {
-            box-shadow: 0 0 25px rgba(78, 205, 196, 0.6);
+            box-shadow: 0 0 25px rgba(154, 123, 47, 0.6);
           }
           100% {
-            box-shadow: 0 0 10px rgba(78, 205, 196, 0.4);
+            box-shadow: 0 0 10px rgba(154, 123, 47, 0.4);
           }
         }
       `}</style>
