@@ -17,6 +17,7 @@ from .ssot import SSOT, SSOTInput
 from .pipeline import run_full_pipeline
 from .errors import PipelineError
 from .reference import build_reference
+from .preferences import load_preferences, save_preferences
 from .utils.snapshots import (
     get_day_snapshot,
     get_week_snapshot,
@@ -1029,6 +1030,24 @@ async def snapshot_month(request: MonthSnapshotRequest) -> SnapshotResponse:
                 ],
             },
         )
+
+
+class PreferencesUpdate(BaseModel):
+    window_mode: str | None = None
+
+
+@app.get("/preferences")
+def get_preferences() -> dict:
+    """Desktop-app preferences (window mode)."""
+    return load_preferences()
+
+
+@app.put("/preferences")
+def put_preferences(update: PreferencesUpdate) -> dict:
+    try:
+        return save_preferences(update.model_dump(exclude_none=True))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
 
 @app.get("/reference")

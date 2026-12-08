@@ -37,6 +37,8 @@ import {
   LoadingOutlined,
   ExclamationCircleOutlined,
   UnorderedListOutlined,
+  HomeOutlined,
+  SettingOutlined,
   UndoOutlined,
   RedoOutlined,
   MoonOutlined,
@@ -112,9 +114,10 @@ import VacationUsedDays from './components/VacationUsedDays';
 import { readUsedDays } from './utils/vacationUsedDays';
 import type { VacationUsedDaysValue } from './utils/vacationUsedDays';
 import AppLogo from './components/AppLogo';
-import BrandHeader from './components/BrandHeader';
+import HomeScreen from './components/HomeScreen';
 import FormNavigator, { SectionStatusChip } from './components/FormNavigator';
 import ReferencePanel from './components/ReferencePanel';
+import SettingsDialog from './components/SettingsDialog';
 import { computeSectionStatus } from './components/formSections';
 import type { FormSection } from './components/formSections';
 import { useFormProgress } from './hooks/useFormProgress';
@@ -747,8 +750,12 @@ function App() {
   const progress = useFormProgress(formData);
   const [colorMode, setColorMode] = useState<ColorMode>(initialColorMode);
   const [referenceOpen, setReferenceOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', colorMode);
+    // Window frame colour (Edge/Chrome app window) follows the app's title bar
+    document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', colorMode === 'dark' ? '#0F1113' : '#2F3437');
     try {
       localStorage.setItem(COLOR_MODE_KEY, colorMode);
     } catch {
@@ -775,8 +782,8 @@ function App() {
     perDay: Record<number, PerDayShifts>;
   } | null>(null);
 
-  // View mode: 'list' shows case list, 'editor' shows the form
-  const [viewMode, setViewMode] = useState<'list' | 'editor'>('list');
+  // View mode: 'home' is the start screen, 'list' shows case list, 'editor' shows the form
+  const [viewMode, setViewMode] = useState<'home' | 'list' | 'editor'>('home');
 
   // Auto-save hook
   const {
@@ -843,21 +850,34 @@ function App() {
     setViewMode('editor');
   };
 
-  // Handle going back to list
-  const handleBackToList = () => {
-    if (hasUnsavedChanges) {
+  // Handle leaving the editor (to the case list or the home screen)
+  const handleLeaveEditor = (target: 'list' | 'home') => {
+    if (viewMode === 'editor' && hasUnsavedChanges) {
       Modal.confirm({
         title: 'שינויים לא שמורים',
         content: 'יש שינויים שלא נשמרו. האם להמשיך בכל זאת?',
         okText: 'המשך',
         cancelText: 'ביטול',
         okType: 'danger',
-        onOk: () => setViewMode('list'),
+        onOk: () => setViewMode(target),
       });
     } else {
-      setViewMode('list');
+      setViewMode(target);
     }
   };
+  const handleBackToList = () => handleLeaveEditor('list');
+
+  // Window title follows the current page (shown in the desktop window frame)
+  const [editorTab, setEditorTab] = useState('form');
+  const caseTitle = formData.case_metadata.case_name || 'תיק ללא שם';
+  useEffect(() => {
+    const page =
+      viewMode === 'home' ? null
+      : viewMode === 'list' ? 'רשימת תיקים'
+      : editorTab === 'json' ? `${caseTitle} · קובץ נתונים`
+      : caseTitle;
+    document.title = page ? `${page} – אשף התביעות` : 'אשף התביעות';
+  }, [viewMode, editorTab, caseTitle]);
 
   // Global keyboard shortcuts - prevent browser defaults
   useEffect(() => {
@@ -1816,7 +1836,10 @@ function App() {
               <span>אשף התביעות</span>
             </span>
             {viewMode === 'editor' && (
-              <span className="app-titlebar-doc">{formData.case_metadata.case_name || 'תיק ללא שם'}</span>
+              <span className="app-titlebar-doc">{caseTitle}</span>
+            )}
+            {viewMode === 'list' && (
+              <span className="app-titlebar-doc">רשימת תיקים</span>
             )}
           </div>
           <div className="app-toolbar" role="toolbar" aria-label="סרגל כלים">
@@ -1854,7 +1877,17 @@ function App() {
               </div>
             </>
           )}
+          {viewMode === 'list' && (
+            <div className="toolbar-group">
+              <button type="button" className="tb-btn" onClick={() => setViewMode('home')}>
+                <HomeOutlined /><span>מסך הבית</span>
+              </button>
+            </div>
+          )}
             <div className="toolbar-group toolbar-group-end">
+            <button type="button" className="tb-btn" onClick={() => setSettingsOpen(true)}>
+              <SettingOutlined /><span>הגדרות</span>
+            </button>
             <Tooltip title="המספרים הקבועים שהחישוב משתמש בהם">
               <button type="button" className="tb-btn" onClick={() => setReferenceOpen(true)}>
                 <ReadOutlined /><span>ערכים קבועים</span>
@@ -1907,6 +1940,7 @@ function App() {
         </footer>
 
         <ReferencePanel open={referenceOpen} onClose={() => setReferenceOpen(false)} />
+        <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
         <main className={`app-main${viewMode === 'editor' ? ' with-nav' : ''}`}>
         {viewMode === 'editor' && (
@@ -1926,7 +1960,13 @@ function App() {
         <div className="app-content view-enter" key={viewMode}>
 
         {/* Case list view */}
-        {viewMode === 'list' && <BrandHeader />}
+        {viewMode === 'home' && (
+          <HomeScreen
+            onNewCase={handleNewCase}
+            onOpenCases={() => setViewMode('list')}
+            onOpenReference={() => setReferenceOpen(true)}
+          />
+        )}
         {viewMode === 'list' && (
           <CaseList
             onSelectCase={handleLoadCase}
@@ -1941,6 +1981,7 @@ function App() {
         <Tabs
           className="doc-tabs"
           defaultActiveKey="form"
+          onChange={setEditorTab}
           items={[
             {
               key: 'form',
