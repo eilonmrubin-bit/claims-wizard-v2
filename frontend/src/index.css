@@ -12,9 +12,10 @@
 
 
 :root {
-  --word-blue: #2B579A;
-  --word-blue-dark: #1E3F73;
-  --word-blue-hover: #3C6AB0;
+  /* Main brand colour: graphite, with gold accents */
+  --word-blue: #2F3437;
+  --word-blue-dark: #1F2325;
+  --word-blue-hover: #41474B;
   --word-blue-tint: var(--c-accent-bg);
   --word-blue-pale: var(--c-accent-bg);
   --word-canvas: var(--c-canvas);
@@ -38,15 +39,15 @@
   --c-border: #D0D5DD;
   --c-rule: #262626;
   --c-rule-soft: #8C8C8C;
-  --c-accent: #2B579A;
-  --c-accent-bg: #E8EFF9;
+  --c-accent: #8A6D24;
+  --c-accent-bg: #F5EFE1;
   --c-danger: #C4320A;
   --c-danger-bg: #FEF3F2;
   --c-warn: #B54708;
   --c-warn-bg: #FFFAEB;
   --c-ok: #039855;
   --c-ok-bg: #ECFDF3;
-  --c-titlebar: #2B579A;
+  --c-titlebar: #2F3437;
 
   /* Bundled Hebrew font (works offline) */
   --ui-font: 'Frank Ruhl Libre', 'David', 'Times New Roman', serif;
@@ -79,18 +80,18 @@
   --c-border: #3A3F48;
   --c-rule: #8A919C;
   --c-rule-soft: #555B66;
-  --c-accent: #7FA7E3;
-  --c-accent-bg: #253348;
+  --c-accent: #D4B25E;
+  --c-accent-bg: #3A3322;
   --c-danger: #F97066;
   --c-danger-bg: #3A1F1E;
   --c-warn: #FDB022;
   --c-warn-bg: #3A2E17;
   --c-ok: #32D583;
   --c-ok-bg: #173527;
-  --c-titlebar: #1B3A6B;
-  --word-blue: #4A78C2;
-  --word-blue-hover: #5B88D0;
-  --word-blue-dark: #2B579A;
+  --c-titlebar: #0F1113;
+  --word-blue: #4A5056;
+  --word-blue-hover: #5A6167;
+  --word-blue-dark: #33383C;
 }
 
 * {
@@ -202,7 +203,7 @@ body {
 
 .tb-btn .anticon {
   font-size: 16px;
-  color: var(--word-blue);
+  color: var(--c-accent);
 }
 
 .tb-btn:hover:not(:disabled) {
@@ -377,7 +378,7 @@ body {
 }
 
 .form-nav-step.current .form-nav-title {
-  color: var(--word-blue);
+  color: var(--c-text);
   font-weight: 700;
 }
 
@@ -797,14 +798,14 @@ body {
 .ant-btn-dashed {
   background: transparent !important;
   border: 1px dashed var(--c-border) !important;
-  color: var(--word-blue) !important;
+  color: var(--c-accent) !important;
   font-family: var(--doc-font);
   font-weight: 700;
 }
 
 .ant-btn-dashed:hover:not(:disabled) {
   background: var(--word-blue-pale) !important;
-  border-color: var(--word-blue) !important;
+  border-color: var(--c-accent) !important;
 }
 
 .ant-btn .anticon + span,
@@ -1162,7 +1163,7 @@ body {
 
 .help-tip:hover,
 .help-tip:focus-visible {
-  color: var(--word-blue);
+  color: var(--c-accent);
   outline: none;
 }
 
@@ -1232,7 +1233,7 @@ body {
 }
 
 .ptp-card:hover {
-  border-color: var(--word-blue);
+  border-color: var(--c-accent);
   background: var(--word-blue-pale);
 }
 
@@ -1650,7 +1651,7 @@ body {
 }
 
 .wp-shift.is-night {
-  background: #3B3F8F;
+  background: #5A4A7A;
 }
 
 .wp-shift-time {
@@ -1738,4 +1739,24 @@ body {
   width: 0.45em;
   justify-content: center;
   overflow: visible;
+}
+
+/* Dark mode: primary actions in gold with dark text, so they stand out on graphite */
+[data-theme='dark'] .ant-btn-primary:not(.ant-btn-dangerous),
+[data-theme='dark'] .tb-btn-primary,
+[data-theme='dark'] .form-nav-calc {
+  background: #C9A44C !important;
+  border-color: #B08D3C !important;
+  color: #1A1A1A !important;
+}
+
+[data-theme='dark'] .tb-btn-primary .anticon,
+[data-theme='dark'] .ant-btn-primary:not(.ant-btn-dangerous) .anticon {
+  color: #1A1A1A !important;
+}
+
+[data-theme='dark'] .ant-btn-primary:not(.ant-btn-dangerous):hover:not(:disabled),
+[data-theme='dark'] .tb-btn-primary:hover:not(:disabled),
+[data-theme='dark'] .form-nav-calc:hover:not(:disabled) {
+  background: #D8B65E !important;
 }

@@ -227,8 +227,8 @@ const CaseList: React.FC<CaseListProps> = ({
                 borderRadius: 8,
                 marginBottom: 8,
                 padding: '12px 16px',
-                backgroundColor: 'rgba(43, 87, 154, 0.05)',
-                border: '1px solid rgba(43, 87, 154, 0.2)',
+                backgroundColor: 'rgba(154, 123, 47, 0.05)',
+                border: '1px solid rgba(154, 123, 47, 0.2)',
               }}
               onClick={() => handleSelectCase(item.case_id)}
               actions={[

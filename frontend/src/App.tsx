@@ -51,8 +51,8 @@ const buildTheme = (mode: ColorMode) => ({
   algorithm: mode === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
   token: mode === 'dark'
     ? {
-        colorPrimary: '#4A78C2',
-        colorLink: '#7FA7E3',
+        colorPrimary: '#C9A44C',
+        colorLink: '#D4B25E',
         colorBgContainer: '#1F2228',
         colorBgElevated: '#262A31',
         colorBgLayout: '#16181D',
@@ -67,8 +67,8 @@ const buildTheme = (mode: ColorMode) => ({
         fontFamily: "'Frank Ruhl Libre', 'David', 'Times New Roman', serif",
       }
     : {
-        colorPrimary: '#2B579A',
-        colorLink: '#2B579A',
+        colorPrimary: '#2F3437',
+        colorLink: '#8A6D24',
         colorBgContainer: '#FFFFFF',
         colorBgElevated: '#FFFFFF',
         colorBgLayout: '#F3F4F6',
@@ -2888,7 +2888,7 @@ function App() {
                   </Row>
                   {/* Decorative divider before travel section */}
                   <div style={{
-                    borderBottom: '1px solid rgba(43, 87, 154, 0.3)',
+                    borderBottom: '1px solid rgba(154, 123, 47, 0.3)',
                     margin: '24px 0 8px 0',
                   }} />
                   {/* Row 4: Travel Collapse */}
@@ -2952,10 +2952,10 @@ function App() {
                     <Row gutter={24} style={{ marginTop: 16 }}>
                       <Col span={24}>
                         <div style={{
-                          background: 'rgba(43, 87, 154, 0.05)',
+                          background: 'rgba(154, 123, 47, 0.05)',
                           padding: '12px 16px',
                           borderRadius: 8,
-                          border: '1px solid rgba(43, 87, 154, 0.2)',
+                          border: '1px solid rgba(154, 123, 47, 0.2)',
                         }}>
                           <Space>
                             <Switch
@@ -2983,10 +2983,10 @@ function App() {
                     <Row gutter={24} style={{ marginTop: 16 }}>
                       <Col span={24}>
                         <div style={{
-                          background: 'rgba(43, 87, 154, 0.1)',
+                          background: 'rgba(154, 123, 47, 0.1)',
                           padding: 12,
                           borderRadius: 8,
-                          border: '1px solid rgba(43, 87, 154, 0.2)',
+                          border: '1px solid rgba(154, 123, 47, 0.2)',
                         }}>
                           <Row justify="space-between" align="middle" style={{ marginBottom: 12 }}>
                             <Col>

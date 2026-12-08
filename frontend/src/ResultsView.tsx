@@ -1305,7 +1305,7 @@ const HoursSummaryTags: React.FC<{ summary: ReturnType<typeof calcHoursSummary>;
     <Tag>{summary.regular.toFixed(1)} רגיל</Tag>
     {summary.ot1 > 0 && <Tag color="gold">{summary.ot1.toFixed(1)} ב-125%</Tag>}
     {summary.ot2 > 0 && <Tag color="orange">{summary.ot2.toFixed(1)} ב-150%</Tag>}
-    {!compact && <Tag color="cyan">{formatCurrency(summary.claim)}</Tag>}
+    {!compact && <Tag color="gold">{formatCurrency(summary.claim)}</Tag>}
   </>
 );
 
@@ -1506,7 +1506,7 @@ const OvertimeSummaryTab: React.FC<{
           size="small"
           summary={() => (
             <Table.Summary fixed>
-              <Table.Summary.Row style={{ background: 'rgba(43, 87, 154, 0.1)' }}>
+              <Table.Summary.Row style={{ background: 'rgba(154, 123, 47, 0.1)' }}>
                 <Table.Summary.Cell index={0}><strong>סה״כ</strong></Table.Summary.Cell>
                 <Table.Summary.Cell index={1}>
                   <strong className="ltr-number">{summary.tierSummary.reduce((sum, t) => sum + t.hours, 0).toFixed(1)}</strong>
@@ -1526,7 +1526,7 @@ const OvertimeSummaryTab: React.FC<{
   return (
     <div>
       {periodSummaries.map((summary, idx) => (
-        <div key={summary.periodId} style={{ marginBottom: 32, paddingBottom: 24, borderBottom: idx < periodSummaries.length - 1 ? '1px solid rgba(43, 87, 154, 0.2)' : 'none' }}>
+        <div key={summary.periodId} style={{ marginBottom: 32, paddingBottom: 24, borderBottom: idx < periodSummaries.length - 1 ? '1px solid rgba(154, 123, 47, 0.2)' : 'none' }}>
           {/* Period header */}
           <Title level={5} style={{ color: 'var(--c-text-2)', marginBottom: 16 }}>
             תקופה {idx + 1}: {summary.firstMonth} — {summary.lastMonth}
@@ -1600,7 +1600,7 @@ const OvertimeSummaryTab: React.FC<{
             size="small"
             summary={() => (
               <Table.Summary fixed>
-                <Table.Summary.Row style={{ background: 'rgba(43, 87, 154, 0.1)' }}>
+                <Table.Summary.Row style={{ background: 'rgba(154, 123, 47, 0.1)' }}>
                   <Table.Summary.Cell index={0}><strong>סה״כ תקופה</strong></Table.Summary.Cell>
                   <Table.Summary.Cell index={1}>
                     <strong className="ltr-number">{summary.tierSummary.reduce((sum, t) => sum + t.hours, 0).toFixed(1)}</strong>
@@ -1617,7 +1617,7 @@ const OvertimeSummaryTab: React.FC<{
       ))}
 
       {/* Grand total */}
-      <div style={{ padding: '16px', background: 'rgba(43, 87, 154, 0.1)', borderRadius: 8, textAlign: 'center' }}>
+      <div style={{ padding: '16px', background: 'rgba(154, 123, 47, 0.1)', borderRadius: 8, textAlign: 'center' }}>
         <Title level={4} style={{ color: 'var(--c-accent)', margin: 0 }}>
           סה״כ כל התקופות: {formatCurrency(totalClaim)}
         </Title>
@@ -1716,7 +1716,7 @@ const DayCollapseItem: React.FC<{ date: string; shifts: ShiftData[] }> = ({ shif
   return (
     <div>
       {shifts.map((shift, idx) => (
-        <div key={shift.id} style={{ borderBottom: idx < shifts.length - 1 ? '1px solid rgba(43, 87, 154, 0.1)' : 'none' }}>
+        <div key={shift.id} style={{ borderBottom: idx < shifts.length - 1 ? '1px solid rgba(154, 123, 47, 0.1)' : 'none' }}>
           <Text strong style={{ color: 'var(--c-text-2)' }}>משמרת {idx + 1}</Text>
           <ShiftDetail shift={shift} />
         </div>
@@ -1805,7 +1805,7 @@ const WeekCollapseContent: React.FC<{
   return (
     <div>
       {/* Week info */}
-      <div style={{ marginBottom: 16, padding: '12px 16px', background: 'rgba(43, 87, 154, 0.05)', borderRadius: 8 }}>
+      <div style={{ marginBottom: 16, padding: '12px 16px', background: 'rgba(154, 123, 47, 0.05)', borderRadius: 8 }}>
         <Row gutter={16}>
           <Col span={6}>
             <Text type="secondary">סוג שבוע:</Text>
@@ -2025,7 +2025,7 @@ const OvertimeBreakdown: React.FC<{
         <Space>
           <ClockCircleOutlined />
           <span>שעות נוספות</span>
-          <Tag color="cyan" style={{ fontSize: '1em' }}>{formatCurrency(overtime.total_claim)}</Tag>
+          <Tag color="gold" style={{ fontSize: '1em' }}>{formatCurrency(overtime.total_claim)}</Tag>
         </Space>
       }
       className="results-card"
@@ -2251,7 +2251,7 @@ const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, limitat
         <Space>
           <GiftOutlined />
           <span>דמי חגים — פירוט שנתי</span>
-          <Tag color="cyan">{holidays.grand_total_days} ימים</Tag>
+          <Tag color="gold">{holidays.grand_total_days} ימים</Tag>
           <Tag color="green">{formatCurrency(holidays.grand_total_claim)}</Tag>
         </Space>
       }
@@ -2396,7 +2396,7 @@ const SeveranceBreakdown: React.FC<{
             <span>{year}</span>
             <Tag>{details.length} חודשים</Tag>
             <Tag>היקף ממוצע {(avgScope * 100).toFixed(1)}%</Tag>
-            <Tag color="cyan">{formatCurrency(yearTotal)}</Tag>
+            <Tag color="gold">{formatCurrency(yearTotal)}</Tag>
           </Space>
         ),
         children: (
@@ -2485,7 +2485,7 @@ const SeveranceBreakdown: React.FC<{
         <Space>
           <SafetyOutlined />
           <span>פיצויי פיטורין — {pathLabel}</span>
-          <Tag color="cyan" style={{ fontSize: '1em' }}>{formatCurrency(severance.total_claim)}</Tag>
+          <Tag color="gold" style={{ fontSize: '1em' }}>{formatCurrency(severance.total_claim)}</Tag>
         </Space>
       }
       className="results-card"
@@ -2539,7 +2539,7 @@ const SeveranceBreakdown: React.FC<{
         pagination={false}
         size="small"
         rowClassName={(record) => record.key === 'total' ? 'summary-total-row' : ''}
-        style={{ background: 'rgba(43, 87, 154, 0.05)' }}
+        style={{ background: 'rgba(154, 123, 47, 0.05)' }}
       />
 
       {/* OT Addition Collapse (cleaning industry only) */}
@@ -2552,7 +2552,7 @@ const SeveranceBreakdown: React.FC<{
             label: (
               <Space>
                 <span>תוספת שעות נוספות לפיצויים — 6%</span>
-                <Tag color="cyan">{formatCurrency(severance.ot_addition.total)}</Tag>
+                <Tag color="gold">{formatCurrency(severance.ot_addition.total)}</Tag>
               </Space>
             ),
             children: (
@@ -2611,7 +2611,7 @@ const SeveranceBreakdown: React.FC<{
               <Space>
                 <span>תוספת הבראה לפיצויים — 8.333%</span>
                 {!severance.recreation_addition.recreation_pending && (
-                  <Tag color="cyan">{formatCurrency(severance.recreation_addition.total)}</Tag>
+                  <Tag color="gold">{formatCurrency(severance.recreation_addition.total)}</Tag>
                 )}
               </Space>
             ),
@@ -3846,7 +3846,7 @@ const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limitation, g
       {travel.industry === 'construction' && (
         <div style={{
           padding: '8px 12px',
-          background: 'rgba(43, 87, 154, 0.1)',
+          background: 'rgba(154, 123, 47, 0.1)',
           borderRadius: 6,
           marginBottom: 16,
           fontSize: 13,
@@ -4307,7 +4307,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
             <CalendarOutlined style={{ marginLeft: 8 }} />
             חופשה שנתית — {industryLabels[vacation.industry] || vacation.industry}
             {vacation.seniority_basis && (
-              <Tag color="cyan" style={{ marginRight: 8 }}>
+              <Tag color="gold" style={{ marginRight: 8 }}>
                 ותק {seniorityBasisLabels[vacation.seniority_basis] || vacation.seniority_basis}
               </Tag>
             )}
@@ -4367,8 +4367,8 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
       {limitation && vacationWindow && (
         <div style={{
           marginTop: 16, padding: '16px',
-          background: 'rgba(43, 87, 154,0.06)',
-          borderRadius: 8, border: '1px solid rgba(43, 87, 154,0.2)',
+          background: 'rgba(154, 123, 47,0.06)',
+          borderRadius: 8, border: '1px solid rgba(154, 123, 47,0.2)',
         }}>
           <Text strong style={{ color: 'var(--c-text-2)', display: 'block', marginBottom: 12, fontSize: 15 }}>
             התיישנות חופשה — 3 שנים + שוטף
@@ -4385,7 +4385,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
               </div>
             </Col>
             <Col span={12}>
-              <div style={{ padding: '8px 12px', background: 'rgba(43, 87, 154,0.1)', borderRadius: 6, border: '1px solid rgba(43, 87, 154,0.3)' }}>
+              <div style={{ padding: '8px 12px', background: 'rgba(154, 123, 47,0.1)', borderRadius: 6, border: '1px solid rgba(154, 123, 47,0.3)' }}>
                 <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>ניתן לתבוע חופשה החל מתאריך:</Text>
                 <Text strong className="ltr-number" style={{ fontSize: 16, color: 'var(--c-accent)' }}>
                   {formatDate(vacationWindow.effective_window_start)}

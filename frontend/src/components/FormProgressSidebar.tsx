@@ -78,7 +78,7 @@ export default function FormProgressSidebar({
         backgroundColor: 'var(--c-surface)',
         borderRadius: 8,
         padding: 16,
-        border: '1px solid rgba(43, 87, 154, 0.2)',
+        border: '1px solid rgba(154, 123, 47, 0.2)',
         display: 'flex',
         flexDirection: 'column',
         gap: 16,
@@ -97,7 +97,7 @@ export default function FormProgressSidebar({
         <Progress
           percent={requiredProgress}
           strokeColor={getProgressColor(requiredProgress)}
-          trailColor="rgba(43, 87, 154, 0.1)"
+          trailColor="rgba(154, 123, 47, 0.1)"
           format={(percent) => (
             <span style={{ color: getProgressColor(percent || 0) }}>
               {percent}%
@@ -131,7 +131,7 @@ export default function FormProgressSidebar({
               marginBottom: 4,
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(43, 87, 154, 0.1)';
+              e.currentTarget.style.backgroundColor = 'rgba(154, 123, 47, 0.1)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.backgroundColor = 'transparent';
@@ -177,7 +177,7 @@ export default function FormProgressSidebar({
               marginBottom: 4,
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(43, 87, 154, 0.1)';
+              e.currentTarget.style.backgroundColor = 'rgba(154, 123, 47, 0.1)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.backgroundColor = 'transparent';
@@ -189,7 +189,7 @@ export default function FormProgressSidebar({
               <WarningOutlined style={{ color: 'var(--c-warn)', fontSize: 16 }} />
             )}
             <span style={{
-              color: item.fulfilled ? 'rgba(43, 87, 154, 0.7)' : 'var(--c-warn)',
+              color: item.fulfilled ? 'rgba(154, 123, 47, 0.7)' : 'var(--c-warn)',
               fontSize: 14,
             }}>
               {item.label}
@@ -260,7 +260,7 @@ export default function FormProgressSidebar({
               ...(canCalculate && !isCalculating ? {
                 backgroundColor: 'var(--c-accent)',
                 borderColor: 'var(--c-accent)',
-                boxShadow: '0 0 20px rgba(43, 87, 154, 0.4)',
+                boxShadow: '0 0 20px rgba(154, 123, 47, 0.4)',
                 animation: 'pulse 2s infinite',
               } : {}),
             }}
@@ -274,13 +274,13 @@ export default function FormProgressSidebar({
       <style>{`
         @keyframes pulse {
           0% {
-            box-shadow: 0 0 10px rgba(43, 87, 154, 0.4);
+            box-shadow: 0 0 10px rgba(154, 123, 47, 0.4);
           }
           50% {
-            box-shadow: 0 0 25px rgba(43, 87, 154, 0.6);
+            box-shadow: 0 0 25px rgba(154, 123, 47, 0.6);
           }
           100% {
-            box-shadow: 0 0 10px rgba(43, 87, 154, 0.4);
+            box-shadow: 0 0 10px rgba(154, 123, 47, 0.4);
           }
         }
       `}</style>
