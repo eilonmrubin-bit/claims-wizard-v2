@@ -60,7 +60,7 @@ from .modules.deductions import apply_all_deductions
 from .modules.summary import compute_summary
 from .modules.severance import compute_severance
 from .modules.recreation import compute_recreation
-from .modules.vacation import compute_vacation
+from .modules.vacation import compute_vacation, apply_used_days
 from .modules.pension import compute_pension
 from .modules.training_fund import compute_training_fund
 from .modules.travel import compute_travel
@@ -249,6 +249,28 @@ def _fill_duration_displays(ssot: SSOT) -> None:
 
     for wp in ssot.limitation_results.timeline_data.work_periods:
         wp.duration.display = _format_duration_display(wp.duration.days)
+
+
+def _parse_vacation_used_days(right_specific_inputs: dict | None) -> tuple[Decimal | None, str]:
+    """Read the optional used-vacation-days input (vacation/SKILL.md §Used Days).
+
+    right_specific_inputs["vacation"] = {
+        "deduct_used_days": bool,          # off by default
+        "used_days_total": number,         # total days used during employment
+        "used_days_order": "claim_period_only" (default) | "oldest_first",
+    }
+    Returns (None, order) when the deduction is off.
+    """
+    vac_input = (right_specific_inputs or {}).get("vacation") or {}
+    order = vac_input.get("used_days_order") or "claim_period_only"
+    if not vac_input.get("deduct_used_days"):
+        return None, order
+    raw = vac_input.get("used_days_total")
+    try:
+        total = Decimal(str(raw)) if raw not in (None, "") else Decimal("0")
+    except ArithmeticError:
+        total = Decimal("0")
+    return max(Decimal("0"), total), order
 
 
 def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
@@ -990,7 +1012,6 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             # Vacation limitation (3-year window from Jan 1 of filing_date.year - 3)
             if ssot.rights_results.vacation and ssot.rights_results.vacation.entitled:
                 vac = ssot.rights_results.vacation
-                full_amount = vac.grand_total_value
 
                 # Vacation window: from Jan 1 of (filing_date.year - 3)
                 vac_window_start = date(filing_date.year - 3, 1, 1)
@@ -1005,8 +1026,6 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
 
                 effective_vac_window_start = vac_window_start - timedelta(days=total_freeze_days)
 
-                claimable_amount = Decimal("0")
-                claimable_total_days = Decimal("0")
                 for year_data in vac.years:
                     if not year_data.year_end or not year_data.year_start:
                         year_data.claimable_fraction = None
@@ -1017,23 +1036,23 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                     # Year is completely outside the window (excluded)
                     if year_end_d < effective_vac_window_start:
                         year_data.claimable_fraction = Decimal("0")
-                        continue
                     # Year is completely inside the window
-                    if year_start_d >= effective_vac_window_start:
+                    elif year_start_d >= effective_vac_window_start:
                         year_data.claimable_fraction = Decimal("1")
-                        claimable_amount += year_data.year_value
-                        claimable_total_days += Decimal(str(year_data.entitled_days))
                     # Year is split by the limitation boundary - proportional fraction
                     else:
                         total_days = (year_end_d - year_start_d).days + 1
                         claimable_days = (year_end_d - effective_vac_window_start).days + 1
-                        fraction = Decimal(claimable_days) / Decimal(total_days)
-                        year_data.claimable_fraction = fraction
-                        claimable_amount += year_data.year_value * fraction
-                        claimable_total_days += Decimal(str(year_data.entitled_days)) * fraction
+                        year_data.claimable_fraction = Decimal(claimable_days) / Decimal(total_days)
 
-                # Update vacation result with claimable days
-                vac.claimable_total_days = claimable_total_days
+                # Optional used-days deduction (vacation/SKILL.md §Used Days) — also fills
+                # per-year net/claimable values and claimable_total_days
+                used_total, used_order = _parse_vacation_used_days(ssot.input.right_specific_inputs)
+                apply_used_days(vac, used_total, used_order)
+
+                # Amount claimed before limitation = net of used days (gross when off)
+                full_amount = vac.grand_total_net_value
+                claimable_amount = sum((y.claimable_value for y in vac.years), Decimal("0"))
                 excluded_amount = full_amount - claimable_amount
 
                 # vacation claimable duration: effective_vac_window_start → min(filing_date, employment_end)

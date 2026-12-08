@@ -5,6 +5,8 @@
  */
 
 import { useState } from 'react';
+import VacationUsedDays from './components/VacationUsedDays';
+import type { VacationUsedDaysValue } from './utils/vacationUsedDays';
 import {
   Card,
   Table,
@@ -332,6 +334,13 @@ interface VacationYearData {
   avg_daily_salary: number;
   year_value: number;
   claimable_fraction?: number | null;  // 1.0=full, 0.0=excluded, 0<x<1=partial (split by limitation)
+  // Used-days deduction (backend Phase 3)
+  used_days_applied?: number;
+  used_days_value?: number;
+  net_days?: number;
+  net_value?: number;
+  claimable_days?: number;
+  claimable_value?: number;
 }
 
 interface VacationResult {
@@ -342,6 +351,14 @@ interface VacationResult {
   grand_total_days: number;
   grand_total_value: number;
   claimable_total_days?: number;  // Days after limitation (computed by backend)
+  deduct_used_days?: boolean;
+  used_days_order?: string;
+  used_days_input?: number;
+  grand_total_used_days?: number;
+  grand_total_used_value?: number;
+  used_days_unallocated?: number;
+  grand_total_net_days?: number;
+  grand_total_net_value?: number;
 }
 
 interface PensionMonthData {
@@ -601,6 +618,9 @@ interface ResultsViewProps {
     employment_periods?: EmploymentPeriod[];
     work_patterns?: WorkPattern[];
   };
+  vacationUsedDays?: VacationUsedDaysValue;
+  onApplyVacationUsedDays?: (next: VacationUsedDaysValue) => void;
+  recalculating?: boolean;
 }
 
 // Helper: format currency
@@ -4066,15 +4086,61 @@ const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ mealAll
   );
 };
 
+// Adjustment panel on the results screen: edit the used-days input and recalculate
+const VacationUsedDaysPanel: React.FC<{
+  vacation: VacationResult;
+  usedDays: VacationUsedDaysValue;
+  onApply: (next: VacationUsedDaysValue) => void;
+  recalculating?: boolean;
+}> = ({ vacation, usedDays, onApply, recalculating }) => {
+  const [usedDraft, setUsedDraft] = useState<VacationUsedDaysValue>(usedDays);
+  const usedDraftChanged = JSON.stringify(usedDraft) !== JSON.stringify(usedDays);
+  const deducting = !!vacation.deduct_used_days;
+  const onApplyUsedDays = onApply;
+  return (
+        <div className="used-days-panel">
+          <VacationUsedDays value={usedDraft} onChange={setUsedDraft} disabled={recalculating} />
+          {(usedDraftChanged || deducting) && (
+            <div className="used-days-panel-actions">
+              {usedDraftChanged && (
+                <Button type="primary" size="small" loading={recalculating} onClick={() => onApplyUsedDays(usedDraft)}>
+                  עדכן חישוב
+                </Button>
+              )}
+              {deducting && !usedDraftChanged && (
+                <span style={{ color: 'var(--c-text-2)', fontSize: 13 }}>
+                  נוכו <span className="ltr-number">{(vacation.grand_total_used_days ?? 0).toFixed(2)}</span> ימים
+                  {' '}בשווי <span className="ltr-number">{formatCurrency(vacation.grand_total_used_value)}</span>
+                  {' '}({vacation.used_days_order === 'oldest_first' ? 'מכל השנים, מהישנה' : 'משנות התביעה בלבד'})
+                </span>
+              )}
+            </div>
+          )}
+          {deducting && !usedDraftChanged && (vacation.used_days_unallocated ?? 0) > 0 && (
+            <Alert
+              style={{ marginTop: 10 }}
+              type="warning"
+              showIcon
+              message={`הוזנו יותר ימים ממה שאפשר לנכות. ${(vacation.used_days_unallocated ?? 0).toFixed(2)} ימים לא נוכו.`}
+            />
+          )}
+        </div>
+  );
+};
+
 interface VacationBreakdownProps {
   vacation: VacationResult;
   limitation?: LimitationRightResult;
   vacationWindow?: LimitationWindow;
   filingDate?: string;
+  usedDays?: VacationUsedDaysValue;
+  onApplyUsedDays?: (next: VacationUsedDaysValue) => void;
+  recalculating?: boolean;
 }
 
-const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitation, vacationWindow, filingDate }) => {
+const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitation, vacationWindow, filingDate, usedDays, onApplyUsedDays, recalculating }) => {
   const [showDaysTable, setShowDaysTable] = useState(false);
+  const deducting = !!vacation.deduct_used_days;
 
   const industryLabels: Record<string, string> = {
     general: 'כללי',
@@ -4196,6 +4262,16 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
         <span className="ltr-number">{formatCurrency(record.avg_daily_salary)}</span>
       ),
     },
+    ...(deducting ? [{
+      title: 'נוצלו',
+      key: 'used_days_applied',
+      width: 80,
+      render: (_: unknown, record: VacationYearData) => (
+        record.used_days_applied
+          ? <span className="ltr-number">{record.used_days_applied.toFixed(2)}</span>
+          : <span style={{ color: 'var(--c-text-2)' }}>—</span>
+      ),
+    }] : []),
     {
       title: 'שווי',
       key: 'year_value',
@@ -4203,10 +4279,11 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
       render: (_: unknown, record: VacationYearData) => {
         const excluded = !isYearClaimable(record);
         const partial = isYearPartiallyClaimable(record);
-        const claimableValue = record.claimable_fraction != null
+        // Backend-computed (after limitation and used days); fall back for old cached results
+        const claimableValue = record.claimable_value ?? (record.claimable_fraction != null
           ? record.year_value * record.claimable_fraction
-          : record.year_value;
-
+          : record.year_value);
+        const shownValue = deducting ? (record.net_value ?? record.year_value) : record.year_value;
         return (
           <span>
             {partial && (
@@ -4227,7 +4304,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
                   textDecoration: excluded ? 'line-through' : 'none',
                 }}
               >
-                {formatCurrency(record.year_value)}
+                {formatCurrency(excluded ? shownValue : claimableValue)}
               </span>
             )}
           </span>
@@ -4338,8 +4415,8 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
         </Col>
         <Col span={8}>
           <Statistic
-            title="שווי לפני התיישנות"
-            value={vacation.grand_total_value}
+            title={deducting ? 'שווי לפני התיישנות (אחרי ניכוי ימים)' : 'שווי לפני התיישנות'}
+            value={deducting ? (vacation.grand_total_net_value ?? vacation.grand_total_value) : vacation.grand_total_value}
             precision={2}
             suffix="₪"
           />
@@ -4366,6 +4443,17 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
         }}
         rowClassName={(record) => isYearClaimable(record) ? '' : 'vacation-year-excluded'}
       />
+
+      {/* ניכוי ימי חופשה שנוצלו — אופציונלי. key: reset the draft whenever the saved input changes */}
+      {onApplyUsedDays && (
+        <VacationUsedDaysPanel
+          key={JSON.stringify(usedDays || {})}
+          vacation={vacation}
+          usedDays={usedDays || {}}
+          onApply={onApplyUsedDays}
+          recalculating={recalculating}
+        />
+      )}
 
       {/* פאנל התיישנות חופשה */}
       {limitation && vacationWindow && (
@@ -4763,7 +4851,7 @@ const EmploymentDetails: React.FC<{
 // Main Component
 // ============================================================================
 
-const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input }) => {
+const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacationUsedDays, onApplyVacationUsedDays, recalculating }) => {
   const {
     claim_summary,
     rights_results,
@@ -4925,6 +5013,9 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input }) => {
             limitation={limitation_results?.per_right?.vacation}
             vacationWindow={limitation_results?.windows?.find(w => w.type_id === 'vacation')}
             filingDate={limitation_results?.timeline_data?.filing_date}
+            usedDays={vacationUsedDays}
+            onApplyUsedDays={onApplyVacationUsedDays}
+            recalculating={recalculating}
           />
         </div>
       )}
