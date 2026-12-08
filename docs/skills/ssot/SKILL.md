@@ -214,6 +214,17 @@ SSOT.total_employment: {
 - `shifts` ← OT pipeline (② stages 1–7, שעות בלבד. stage 8 pricing ממלא claim_amount בפאזה 2).
 - `weeks` ← OT pipeline (② stage 3, מועשר ב-stages 6–7).
 
+### pattern_holidays
+
+```
+SSOT.pattern_holidays: List<{            // חגים שחלו ביום עבודה לפי הדפוס ולא נספרו כימי עבודה (החלטת המשתמש, 08.12.2026)
+  date: date
+  name: string
+  effective_period_id: string
+  pattern_hours: decimal
+}>
+```
+
 ### daily_records
 
 ```
@@ -233,6 +244,10 @@ SSOT.daily_records: List<{
     start_time: time
     end_time: time
   }>
+
+  // ═══ חג ביום עבודה (pipeline שלב 1b) ═══
+  holiday_name: string?                  // חג שחל ביום עבודה לפי הדפוס: התבניות מתרוקנות, לא נוצרת משמרת
+  holiday_pattern_hours: decimal         // שעות הדפוס נטו של אותו יום — שעות בתשלום, נספרות בהיקף המשרה
 
   // ═══ day_segments (OT stage 3.5 כותב, null עד שרץ) ═══
   day_segments: List<{
@@ -387,6 +402,7 @@ SSOT.month_aggregates: List<{
   total_ot_hours: decimal                // סה"כ OT
   total_work_days: integer               // סה"כ ימי עבודה
   total_shifts: integer                  // סה"כ משמרות
+  holiday_hours: decimal                 // שעות דפוס של חגים שלא עבד בהם (בתשלום) — מתווספות לשעות הרגילות בהיקף המשרה
 
   // ═══ היקף משרה — מודול היקף משרה (⑤) כותב ═══
   full_time_hours_base: decimal          // מהגדרות (ברירת מחדל 182)
@@ -469,6 +485,7 @@ SSOT.rights_results: {
         is_eve_of_rest: boolean          // output מחושב לתצוגה (day_of_week == eve_of_rest(rest_day))
         excluded: boolean
         exclude_reason: string?
+        removed_from_pattern: boolean    // חל ביום עבודה לפי הדפוס ולא נספר כיום עבודה
         entitled: boolean
         day_value: decimal?              // salary_daily מ-period_month_records ליום החג
         claim_amount: decimal?

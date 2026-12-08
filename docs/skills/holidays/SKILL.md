@@ -338,6 +338,7 @@ HolidayData {
       is_rest_day: boolean
       is_eve_of_rest: boolean
       excluded: boolean
+      removed_from_pattern: boolean      // החג חל ביום עבודה לפי הדפוס ולא נספר כיום עבודה (אין שעות נוספות/נסיעות) (החלטת המשתמש, 08.12.2026)
       exclude_reason: string?           // "חג שחל ביום המנוחה" / "חג שחל בערב מנוחה (שבוע 5 ימים)" / "טרם השלמת 3 חודשי ותק" / "לא הועסק בתאריך החג"
       entitled: boolean                 // final: employed AND after seniority AND not excluded
       day_value: decimal?               // ₪ — salary_daily from period_month_records for this date

@@ -25,6 +25,7 @@ FULL_TIME_HOURS_BASE = settings.full_time_hours_base  // default: 182
 
 function calculateJobScope(month) → decimal:
   regular_hours = SSOT.getMonthlyRegularHours(month)  // sum of Tier 0 hours
+                + month_aggregate.holiday_hours          // paid holiday on a pattern work day (החלטת המשתמש, 08.12.2026)
   scope = regular_hours / FULL_TIME_HOURS_BASE
   return min(scope, 1.0)
 ```

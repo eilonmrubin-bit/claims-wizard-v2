@@ -158,6 +158,7 @@ interface HolidayEntry {
   is_eve_of_rest: boolean;
   excluded: boolean;
   exclude_reason?: string;
+  removed_from_pattern?: boolean;
   entitled: boolean;
   day_value?: number;
   claim_amount?: number;
@@ -588,6 +589,7 @@ interface ResultsViewProps {
     shifts?: ShiftData[];
     weeks?: WeekData[];
     effective_periods?: EffectivePeriodData[];
+    pattern_holidays?: { date: string; name: string; effective_period_id: string; pattern_hours: number }[];
     period_month_records?: PeriodMonthRecord[];
     month_aggregates?: MonthAggregate[];
   };
@@ -649,6 +651,11 @@ const translateNetGross = (ng: string): string => (ng === 'net' ? 'נטו' : 'ב
 // ============================================================================
 // א. SummaryCard - כרטיס סיכום ראשי
 // ============================================================================
+
+const PATTERN_HOLIDAY_NOTE =
+  'החג חל ביום שבו העובד עובד לפי דפוס העבודה. בחג לא עובדים, ולכן היום לא נספר כיום עבודה: ' +
+  'לא חושבו עליו שעות נוספות ודמי נסיעות. שעות היום נספרות בהיקף המשרה כשעות בתשלום, ' +
+  'ועל החג עצמו נתבעים דמי חגים.';
 
 const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) => {
   const { employment_summary } = summary;
@@ -2082,7 +2089,16 @@ const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, limitat
       title: <span style={{ color: 'var(--c-text-2)' }}>שם</span>,
       dataIndex: 'name',
       key: 'name',
-      render: (v: string) => <span style={{ color: 'var(--c-text)' }}>{v}</span>,
+      render: (v: string, record: HolidayEntry) => (
+        <span style={{ color: 'var(--c-text)' }}>
+          {v}
+          {record.removed_from_pattern && (
+            <Tooltip title={PATTERN_HOLIDAY_NOTE}>
+              <Tag color="blue" style={{ marginInlineStart: 6 }}>לא נספר כיום עבודה</Tag>
+            </Tooltip>
+          )}
+        </span>
+      ),
     },
     {
       title: <span style={{ color: 'var(--c-text-2)' }}>תאריך עברי</span>,
@@ -4772,6 +4788,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input }) => {
     effective_periods,
     period_month_records,
     month_aggregates,
+    pattern_holidays,
   } = ssot;
 
   // Extract limitation windows for passing to components
@@ -4786,6 +4803,16 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input }) => {
 
       {/* א. Summary Card */}
       {claim_summary && <div style={{ marginBottom: 24 }}><SummaryCard summary={claim_summary} /></div>}
+
+      {pattern_holidays && pattern_holidays.length > 0 && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 24 }}
+          message={`${pattern_holidays.length} ימי חג חלו בימי עבודה לפי הדפוס ולא נספרו כימי עבודה`}
+          description={PATTERN_HOLIDAY_NOTE + ' הפירוט בכרטיס דמי החגים.'}
+        />
+      )}
 
       {/* ב. Rights Table */}
       {claim_summary?.per_right && claim_summary.per_right.length > 0 && (

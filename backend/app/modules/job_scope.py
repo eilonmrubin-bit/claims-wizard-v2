@@ -62,8 +62,9 @@ def process_month_aggregate(
     Returns:
         Updated MonthAggregate with job scope fields filled
     """
+    # Paid holiday hours (holiday on a pattern work day) count like worked regular hours
     raw_scope, effective_scope = calculate_job_scope(
-        month_aggregate.total_regular_hours,
+        month_aggregate.total_regular_hours + month_aggregate.holiday_hours,
         full_time_hours_base,
     )
 

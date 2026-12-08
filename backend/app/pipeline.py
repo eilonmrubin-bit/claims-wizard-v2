@@ -83,6 +83,43 @@ def _ot_config_from_settings() -> OTConfig:
         tier1_max_hours=cfg.tier1_max_hours,
     )
 
+def _remove_holidays_from_pattern(daily_records) -> list:
+    """Holidays that fall on a pattern work day are not worked.
+
+    The day keeps is_work_day (the weekly pattern, weaver/SKILL.md) but loses its shift
+    templates, so no shift, overtime or travel day is created for it. Its net pattern hours
+    are kept in holiday_pattern_hours (paid; counted in job scope). Returns the list shown
+    to the user.
+    """
+    from .ssot import PatternHoliday
+    from .modules.holidays import HOLIDAY_NAMES
+    from .modules.salary_conversion import _time_diff_hours
+
+    if not daily_records:
+        return []
+    static_data = get_static_data()
+    years = {dr.date.year for dr in daily_records}
+    holiday_by_date = {
+        h.gregorian_date: HOLIDAY_NAMES.get(h.holiday_id, h.holiday_id)
+        for y in years for h in static_data.get_holiday_dates(y)
+    }
+    removed = []
+    for dr in daily_records:
+        name = holiday_by_date.get(dr.date)
+        if not name or not dr.shift_templates:
+            continue
+        hours = sum((_time_diff_hours(t.start_time, t.end_time) for t in dr.shift_templates), Decimal("0"))
+        hours -= sum((_time_diff_hours(t.start_time, t.end_time) for t in dr.break_templates), Decimal("0"))
+        dr.holiday_name = name
+        dr.holiday_pattern_hours = max(hours, Decimal("0"))
+        dr.shift_templates = []
+        dr.break_templates = []
+        removed.append(PatternHoliday(date=dr.date, name=name,
+                                      effective_period_id=dr.effective_period_id,
+                                      pattern_hours=dr.holiday_pattern_hours))
+    return removed
+
+
 def _recreation_annual_by_month(ssot) -> dict | None:
     """Cleaning: full-time annual recreation value for each month (severance + training fund base).
 
@@ -279,6 +316,9 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             ssot.employment_gaps = weaver_result.employment_gaps
             ssot.total_employment = weaver_result.total_employment
 
+            # Step 1b: a holiday on a pattern work day is not worked (user decision 08.12.2026)
+            ssot.pattern_holidays = _remove_holidays_from_pattern(ssot.daily_records)
+
         # Step 2: OT stages 1-7
         if ssot.daily_records:
             ot_result = run_overtime_stages_1_to_7(
@@ -400,6 +440,13 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             aggregator_result = run_aggregator(ssot.shifts)
             ssot.period_month_records = aggregator_result.period_month_records
             ssot.month_aggregates = aggregator_result.month_aggregates
+            # Paid holiday hours count toward job scope like worked regular hours
+            holiday_hours_by_month: dict = {}
+            for ph in ssot.pattern_holidays:
+                key = (ph.date.year, ph.date.month)
+                holiday_hours_by_month[key] = holiday_hours_by_month.get(key, Decimal("0")) + ph.pattern_hours
+            for ma in ssot.month_aggregates:
+                ma.holiday_hours = holiday_hours_by_month.get(ma.month, Decimal("0"))
 
         # Step 4: Salary Conversion
         if ssot.period_month_records and ssot.effective_periods:
@@ -533,6 +580,10 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 election_day_eligible=(ssot.input.industry == "construction"),
             )
 
+            removed_dates = {ph.date for ph in ssot.pattern_holidays}
+            for yr in holidays_result.per_year:
+                for h in yr.holidays:
+                    h.removed_from_pattern = h.gregorian_date in removed_dates
             ssot.rights_results.holidays = holidays_result
 
         # Recreation (must run before severance for cleaning industry recreation addition)
