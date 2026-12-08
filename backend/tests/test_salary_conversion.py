@@ -102,13 +102,12 @@ class TestGrossNormalization:
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
         # 4800 * 1.12 = 5376, still below minimum 5880.02
         assert result.minimum_applied is True
-        assert result.effective_amount == Decimal("5880.02")
+        assert result.effective_amount == Decimal("32.30") * Decimal("182")  # hourly minimum × 182
 
     def test_gross_unchanged(self, test_data_path):
         """Gross input unchanged."""
@@ -119,7 +118,6 @@ class TestGrossNormalization:
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
@@ -140,7 +138,6 @@ class TestMinimumWageCheck:
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
@@ -160,7 +157,6 @@ class TestMinimumWageCheck:
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
@@ -178,13 +174,12 @@ class TestMinimumWageCheck:
             pattern_avg_hours_per_day=Decimal("8.4"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
         assert result.minimum_applied is True
-        assert result.minimum_wage_type == "daily_5day"
-        assert result.effective_amount == Decimal("271.38")
+        assert result.minimum_wage_type == "hourly"
+        assert result.effective_amount == Decimal("32.30") * Decimal("8.4")
 
     def test_daily_6day_minimum(self, test_data_path):
         """Daily input compared to daily_6day minimum for 6-day week."""
@@ -195,13 +190,12 @@ class TestMinimumWageCheck:
             pattern_avg_hours_per_day=Decimal("7.28"),  # full 6-day day = 182 / 25
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
-            week_type=WeekType.SIX_DAY,
             data_path=test_data_path,
         )
 
         assert result.minimum_applied is True
-        assert result.minimum_wage_type == "daily_6day"
-        assert result.effective_amount == Decimal("235.20")
+        assert result.minimum_wage_type == "hourly"
+        assert result.effective_amount == Decimal("32.30") * Decimal("7.28")
 
     def test_per_shift_uses_daily_minimum(self, test_data_path):
         """Per-shift input compared to daily minimum."""
@@ -212,13 +206,12 @@ class TestMinimumWageCheck:
             pattern_avg_hours_per_day=Decimal("9"),
             pattern_avg_hours_per_shift=Decimal("9"),  # ≥ full day: unscaled
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
         assert result.minimum_applied is True
-        assert result.minimum_wage_type == "daily_5day"  # Not hourly!
-        assert result.effective_amount == Decimal("271.38")
+        assert result.minimum_wage_type == "hourly"  # Everything is compared per hour
+        assert result.effective_amount == Decimal("32.30") * Decimal("9")
 
 
 class TestConversions:
@@ -233,7 +226,6 @@ class TestConversions:
             pattern_avg_hours_per_day=Decimal("8.4"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
@@ -250,7 +242,6 @@ class TestConversions:
             pattern_avg_hours_per_day=Decimal("8.4"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
@@ -269,7 +260,6 @@ class TestConversions:
             pattern_avg_hours_per_day=Decimal("8.4"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
@@ -288,7 +278,6 @@ class TestConversions:
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=Decimal("8"),
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
@@ -313,7 +302,6 @@ class TestEdgeCases:
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 3, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
@@ -325,7 +313,6 @@ class TestEdgeCases:
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 4, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
@@ -342,14 +329,13 @@ class TestEdgeCases:
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
         assert result.minimum_applied is True
-        assert result.effective_amount == Decimal("5880.02")
+        assert result.effective_amount == Decimal("32.30") * Decimal("182")  # hourly minimum × 182
         # Gap is from gross (5376) to minimum
-        assert result.minimum_gap == Decimal("5880.02") - (Decimal("4800") * NET_TO_GROSS_MULTIPLIER)
+        assert result.minimum_gap == Decimal("32.30") * Decimal("182") - (Decimal("4800") * NET_TO_GROSS_MULTIPLIER)
 
     def test_zero_salary(self, test_data_path):
         """Zero salary - minimum wage still applies."""
@@ -360,7 +346,6 @@ class TestEdgeCases:
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
@@ -378,7 +363,6 @@ class TestEdgeCases:
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=Decimal("7.5"),
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
@@ -399,7 +383,6 @@ class TestAntiPatterns:
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
@@ -416,7 +399,6 @@ class TestAntiPatterns:
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
@@ -435,7 +417,6 @@ class TestAntiPatterns:
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
@@ -479,7 +460,6 @@ class TestPeriodMonthRecordProcessing:
             input_amount=Decimal("45"),
             input_type=SalaryType.HOURLY,
             input_net_or_gross=NetOrGross.GROSS,
-            week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
         )
 
@@ -558,7 +538,6 @@ class TestPatternAvgHoursComputation:
             pattern_avg_hours_per_day=avg_day,
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 8, 1),
-            week_type=WeekType.SIX_DAY,
             data_path=test_data_path,
         )
 
@@ -583,7 +562,6 @@ class TestPatternHoursConversion:
             pattern_avg_hours_per_day=Decimal("10.3333"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 8, 1),
-            week_type=WeekType.SIX_DAY,
             data_path=test_data_path,
         )
         # gross = 650 × 1.12 = 728
@@ -617,17 +595,28 @@ class TestPartTimeMonthly:
             data_path=test_data_path, monthly_scope=Decimal("0.5"),
         )
         assert r.minimum_applied is True
-        assert r.minimum_gap == Decimal("440.01")
-        assert r.salary_monthly == Decimal("5880.02")
+        assert r.minimum_gap == Decimal("32.30") * Decimal("91") - Decimal("2500")
+        assert r.salary_monthly == Decimal("32.30") * Decimal("182")
 
 
 
-def test_short_day_daily_minimum_scaled(test_data_path):
-    """4.2-hour days (half of 8.4): daily 150 vs 271.38 × 0.5 = 135.69 → no completion."""
+def test_long_shift_compared_per_hour(test_data_path):
+    """12-hour shift paid 300: 25/h is below the hourly minimum even though 300 > daily minimum."""
+    r = convert_salary(
+        input_amount=Decimal("300"), input_type=SalaryType.PER_SHIFT, input_net_or_gross=NetOrGross.GROSS,
+        pattern_avg_hours_per_day=Decimal("12"), pattern_avg_hours_per_shift=Decimal("12"),
+        target_date=date(2024, 6, 1), data_path=test_data_path,
+    )
+    assert r.minimum_applied is True
+    assert r.salary_hourly == Decimal("32.30")
+
+
+def test_short_day_compared_per_hour(test_data_path):
+    """4.2-hour days paid 150: 35.7/h is above the hourly minimum → no completion."""
     r = convert_salary(
         input_amount=Decimal("150"), input_type=SalaryType.DAILY, input_net_or_gross=NetOrGross.GROSS,
         pattern_avg_hours_per_day=Decimal("4.2"), pattern_avg_hours_per_shift=None,
-        target_date=date(2024, 6, 1), week_type=WeekType.FIVE_DAY, data_path=test_data_path,
+        target_date=date(2024, 6, 1), data_path=test_data_path,
     )
     assert r.minimum_applied is False
-    assert r.minimum_wage_value == Decimal("271.38") * Decimal("4.2") / (Decimal("182") / Decimal("21.67"))
+    assert r.minimum_wage_value == Decimal("32.30") * Decimal("4.2")

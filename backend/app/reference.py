@@ -27,8 +27,6 @@ from .modules.pattern_translator import (
 )
 from .modules.pension import PENSION_RATES
 from .modules.salary_conversion import (
-    DAYS_PER_MONTH_5DAY,
-    DAYS_PER_MONTH_6DAY,
     DEFAULT_FULL_TIME_HOURS_BASE,
     NET_TO_GROSS_MULTIPLIER,
 )
@@ -85,12 +83,10 @@ def build_reference() -> dict[str, Any]:
         f"המרה בין שכר חודשי לשכר שעתי: שעתי = חודשי ÷ {_num(monthly_base)}. בשכר חודשי במשרה חלקית מחלקים גם בהיקף המשרה.",
         "הגדרות",
     ))
-    day5 = monthly_base / DAYS_PER_MONTH_5DAY
-    day6 = monthly_base / DAYS_PER_MONTH_6DAY
     hours.append(_row(
-        f"{_num(DAYS_PER_MONTH_5DAY)} / {_num(DAYS_PER_MONTH_6DAY)} ימים בחודש",
-        f"אורך יום מלא לבדיקת שכר מינימום יומי: {_num(monthly_base)} ÷ {_num(DAYS_PER_MONTH_5DAY)} = {_num(round(day5, 2))} שעות (שבוע של 5 ימים), "
-        f"{_num(monthly_base)} ÷ {_num(DAYS_PER_MONTH_6DAY)} = {_num(round(day6, 2))} שעות (שבוע של 6 ימים). ביום קצר יותר המינימום היומי קטן באותו יחס.",
+        "בדיקת שכר מינימום לפי שעה",
+        "כל סוג שכר מושווה לשכר המינימום השעתי: שעתי מול שעתי; יומי מול שעתי × שעות היום לפי הדפוס; "
+        f"למשמרת מול שעתי × שעות המשמרת לפי הדפוס; חודשי מול שעתי × {_num(monthly_base)} × היקף המשרה.",
         "קוד",
     ))
     hours.append(_row(
