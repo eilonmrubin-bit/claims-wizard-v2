@@ -26,3 +26,19 @@ export function RefLink({ to, children }: { to: RefSectionKey; children: ReactNo
     </a>
   );
 }
+
+/** Link from guide text to another guide chapter (by chapter id). */
+export function GuideLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <a
+      href={`#${guideAnchor(to)}`}
+      className="guide-link"
+      onClick={(e) => {
+        e.preventDefault();
+        scrollToAnchor(guideAnchor(to));
+      }}
+    >
+      {children}
+    </a>
+  );
+}
