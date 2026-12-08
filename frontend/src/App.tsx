@@ -1886,9 +1886,9 @@ function App() {
             <button type="button" className="tb-btn" onClick={() => setSettingsOpen(true)}>
               <SettingOutlined /><span>הגדרות</span>
             </button>
-            <Tooltip title="שיעורים, תעריפים וקבועים">
+            <Tooltip title="מדריך ונתוני יסוד">
               <button type="button" className="tb-btn" onClick={() => setReferenceOpen(true)}>
-                <ReadOutlined /><span>נתוני יסוד</span>
+                <ReadOutlined /><span>מדריך</span>
               </button>
             </Tooltip>
             <Tooltip title={colorMode === 'dark' ? 'מצב בהיר' : 'מצב כהה'}>

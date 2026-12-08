@@ -2240,3 +2240,28 @@ html.motion-off *, html.motion-off *::before, html.motion-off *::after {
 /* Confirm dialogs have no header bar: keep their inner spacing */
 .ant-modal.ant-modal-confirm .ant-modal-container { padding: 20px 24px !important; }
 .ant-modal.ant-modal-confirm .ant-modal-header { display: none !important; }
+
+/* ---- Guide drawer: index + guide chapters + base data ---- */
+.ref-drawer .ant-drawer-body { padding: 0 !important; }
+.guide-layout { display: flex; height: 100%; }
+.guide-index {
+  flex: none;
+  width: 190px;
+  padding: 14px 10px;
+  overflow-y: auto;
+  background: var(--c-surface-2);
+  border-inline-end: 1px solid var(--c-border);
+  font-size: 14px;
+}
+.guide-index-head { font-weight: 700; color: #B08D3C; margin: 6px 8px 4px; }
+.guide-index ul { list-style: none; margin: 0 0 10px; padding: 0; }
+.guide-index a { display: block; padding: 5px 8px; border-radius: 4px; color: inherit; }
+.guide-index a:hover { background: var(--c-border); }
+.guide-body { flex: 1; min-width: 0; overflow-y: auto; padding: 8px 24px 28px; }
+.guide-part { font-size: 21px; margin: 18px 0 6px; padding-bottom: 4px; border-bottom: 2px solid #C9A44C; }
+.guide-chapter { scroll-margin-top: 8px; }
+.guide-chapter h3, .ref-section h3 { scroll-margin-top: 8px; }
+.ref-section { scroll-margin-top: 8px; }
+.guide-chapter p { margin: 4px 0 10px; line-height: 1.6; }
+.guide-link { color: #9C7424; text-decoration: underline; text-underline-offset: 2px; }
+[data-theme='dark'] .guide-link { color: #E0BE63; }

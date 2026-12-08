@@ -64,7 +64,7 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: 
         </button>
         <button type="button" className="home-action" onClick={onOpenReference}>
           <ReadOutlined />
-          <span className="home-action-title">נתוני יסוד</span>
+          <span className="home-action-title">מדריך</span>
         </button>
       </div>
     </section>
