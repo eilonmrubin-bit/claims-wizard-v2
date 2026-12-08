@@ -67,15 +67,36 @@ def _lookup_base_days(
     seniority_years: int,
     week_type: str,
     is_55_plus: bool = False,
+    employer_seniority_years: int | None = None,
 ) -> int:
-    """Look up base vacation days from the tables.
+    """Look up base vacation days: the higher of the industry table and the law.
+
+    The annual leave law (general table, seniority at this employer) is a floor:
+    an industry table never gives fewer days than the law (vacation/SKILL.md §Statutory Floor).
 
     Args:
         industry: general | construction | agriculture | cleaning
-        seniority_years: Years of seniority (1-based)
+        seniority_years: Years of seniority for the industry table (1-based)
         week_type: "five_day" | "six_day"
         is_55_plus: For construction, whether worker is 55+ and seniority >= 11
+        employer_seniority_years: Years at this employer (1-based) for the statutory
+            table; defaults to seniority_years
     """
+    industry_days = _lookup_table_days(industry, seniority_years, week_type, is_55_plus)
+    if industry == "general":
+        return industry_days
+    law_years = employer_seniority_years if employer_seniority_years is not None else seniority_years
+    statutory_days = _lookup_table_days("general", law_years, week_type, False)
+    return max(industry_days, statutory_days)
+
+
+def _lookup_table_days(
+    industry: str,
+    seniority_years: int,
+    week_type: str,
+    is_55_plus: bool = False,
+) -> int:
+    """Look up base vacation days from a single industry table."""
     # Determine which table to use
     if industry == "construction" and is_55_plus and seniority_years >= 11:
         table = VACATION_DAYS_TABLES.get("construction_55plus", [])
@@ -144,6 +165,7 @@ def _compute_week_type_segments(
     industry: str,
     seniority_years: int,
     is_55_plus: bool,
+    employer_seniority_years: int | None = None,
 ) -> list[VacationWeekTypeSegment]:
     """Compute week type segments.
 
@@ -211,7 +233,9 @@ def _compute_week_type_segments(
         seg_start = max(sundays[0], year_start)
         seg_end = min(sundays[-1] + timedelta(days=6), year_end)
         weight = Decimal(str(count)) / total_dec
-        base_days = _lookup_base_days(industry, seniority_years, wt, is_55_plus)
+        base_days = _lookup_base_days(
+            industry, seniority_years, wt, is_55_plus, employer_seniority_years,
+        )
         segments.append(VacationWeekTypeSegment(
             segment_start=seg_start,
             segment_end=seg_end,
@@ -452,6 +476,8 @@ def compute_vacation(
             seniority_months = employer_months_before_year
 
         seniority_years = (seniority_months // 12) + 1
+        # Seniority at this employer, for the statutory floor (general table)
+        employer_seniority_years = (employer_months_before_year // 12) + 1
 
         # Construction: check age 55
         age_at_year_start = None
@@ -476,7 +502,7 @@ def compute_vacation(
         # Compute week type segments
         week_type_segments = _compute_week_type_segments(
             year, year_start, year_end, work_patterns,
-            industry, seniority_years, is_55_plus,
+            industry, seniority_years, is_55_plus, employer_seniority_years,
         )
 
         # Compute weighted base days
@@ -496,14 +522,14 @@ def compute_vacation(
                 # Under 55 portion
                 segments_under = _compute_week_type_segments(
                     year, year_start, _add_days(age_55_date, -1), work_patterns,
-                    industry, seniority_years, False,
+                    industry, seniority_years, False, employer_seniority_years,
                 )
                 weighted_under = sum(seg.weighted_days for seg in segments_under)
 
                 # 55+ portion
                 segments_over = _compute_week_type_segments(
                     year, age_55_date, year_end, work_patterns,
-                    industry, seniority_years, True,
+                    industry, seniority_years, True, employer_seniority_years,
                 )
                 weighted_over = sum(seg.weighted_days for seg in segments_over)
 
