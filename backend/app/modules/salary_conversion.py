@@ -171,32 +171,6 @@ def get_minimum_wage(
     raise ValueError(f"No minimum wage data found for {target_date}")
 
 
-def _get_comparison_type(
-    input_type: SalaryType,
-    week_type: WeekType,
-) -> str:
-    """Get the minimum wage type to compare against.
-
-    Args:
-        input_type: The salary input type
-        week_type: 5-day or 6-day work week
-
-    Returns:
-        The minimum wage field name for comparison
-    """
-    if input_type == SalaryType.HOURLY:
-        return "hourly"
-    elif input_type == SalaryType.DAILY:
-        return "daily_5day" if week_type == WeekType.FIVE_DAY else "daily_6day"
-    elif input_type == SalaryType.MONTHLY:
-        return "monthly"
-    elif input_type == SalaryType.PER_SHIFT:
-        # Per-shift compares to daily minimum
-        return "daily_5day" if week_type == WeekType.FIVE_DAY else "daily_6day"
-    else:
-        raise ValueError(f"Unknown salary type: {input_type}")
-
-
 def convert_salary(
     input_amount: Decimal,
     input_type: SalaryType,
@@ -204,7 +178,6 @@ def convert_salary(
     pattern_avg_hours_per_day: Decimal,
     pattern_avg_hours_per_shift: Decimal | None,
     target_date: date,
-    week_type: WeekType = WeekType.FIVE_DAY,
     full_time_hours_base: Decimal = DEFAULT_FULL_TIME_HOURS_BASE,
     data_path: Path | None = None,
     monthly_scope: Decimal = Decimal("1"),
@@ -220,10 +193,9 @@ def convert_salary(
         pattern_avg_hours_per_shift: Average hours per shift from weekly pattern
             (for per_shift only)
         target_date: Date for minimum wage lookup
-        week_type: 5-day or 6-day work week
         data_path: Optional path to minimum wage CSV
-        monthly_scope: Pattern job scope (monthly input only): the monthly minimum is
-            scaled by it, and the full-time monthly = amount ÷ scope
+        monthly_scope: Pattern job scope (monthly input only): the salary pays for
+            182 × scope hours
 
     Returns:
         SalaryConversionResult with all converted values
@@ -234,22 +206,25 @@ def convert_salary(
     else:
         gross_amount = input_amount
 
-    # Step 2: Minimum wage check
-    comparison_type = _get_comparison_type(input_type, week_type)
-    minimum_wage = get_minimum_wage(target_date, comparison_type, data_path)
-    if input_type == SalaryType.MONTHLY and monthly_scope > 0:
-        # Part-time monthly salary: compare to the minimum for the same scope
-        minimum_wage = minimum_wage * monthly_scope
-    elif input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
-        # Short day/shift: the daily minimum is for a full day (182 ÷ 21.67 or ÷ 25 hours)
-        day_hours = (pattern_avg_hours_per_day if input_type == SalaryType.DAILY
-                     else (pattern_avg_hours_per_shift or Decimal("0")))
-        days_per_month = Decimal("25") if week_type == WeekType.SIX_DAY else Decimal("21.67")
-        full_day = full_time_hours_base / days_per_month
-        if day_hours > 0 and full_day > 0 and day_hours < full_day:
-            minimum_wage = minimum_wage * day_hours / full_day
+    # Step 2: Minimum wage check — always per hour (user decision 08.12.2026).
+    # The input is converted to an hourly rate with the pattern's hours and compared to
+    # the hourly minimum; the minimum is then expressed back in the input's unit.
+    if input_type == SalaryType.HOURLY:
+        hours_per_unit = Decimal("1")
+    elif input_type == SalaryType.DAILY:
+        hours_per_unit = pattern_avg_hours_per_day
+    elif input_type == SalaryType.MONTHLY:
+        hours_per_unit = full_time_hours_base * monthly_scope
+    elif input_type == SalaryType.PER_SHIFT:
+        hours_per_unit = pattern_avg_hours_per_shift or Decimal("0")
+    else:
+        raise ValueError(f"Unknown salary type: {input_type}")
 
-    if gross_amount < minimum_wage:
+    comparison_type = "hourly"
+    hourly_minimum = get_minimum_wage(target_date, comparison_type, data_path)
+    minimum_wage = hourly_minimum * hours_per_unit  # in the input's unit
+
+    if hours_per_unit > 0 and gross_amount < minimum_wage:
         effective_amount = minimum_wage
         minimum_applied = True
         minimum_gap = minimum_wage - gross_amount
@@ -304,7 +279,6 @@ def process_period_month_record(
     input_amount: Decimal,
     input_type: SalaryType,
     input_net_or_gross: NetOrGross,
-    week_type: WeekType = WeekType.FIVE_DAY,
     data_path: Path | None = None,
     monthly_scope: Decimal = Decimal("1"),
 ) -> PeriodMonthRecord:
@@ -316,7 +290,6 @@ def process_period_month_record(
         input_amount: Raw salary input amount
         input_type: Type of salary input
         input_net_or_gross: Net or gross
-        week_type: 5-day or 6-day work week
         data_path: Optional path to minimum wage CSV
 
     Returns:
@@ -342,7 +315,6 @@ def process_period_month_record(
         pattern_avg_hours_per_day=avg_per_day,
         pattern_avg_hours_per_shift=avg_per_shift if input_type == SalaryType.PER_SHIFT else None,
         target_date=target_date,
-        week_type=week_type,
         full_time_hours_base=DEFAULT_FULL_TIME_HOURS_BASE,
         data_path=data_path,
         monthly_scope=monthly_scope if input_type == SalaryType.MONTHLY else Decimal("1"),

@@ -79,37 +79,32 @@ else:
 
 ---
 
-## Step 2: Minimum Wage Check
+## Step 2: Minimum Wage Check — per hour (החלטת המשתמש, 08.12.2026)
 
-Compare the gross amount to the minimum wage of the **same type as input**:
+Every salary type is converted to an hourly rate with the hours it pays for, and compared to the **hourly** minimum wage. Then the minimum is expressed back in the input's unit:
 
-| Input Type | Compare To |
-|------------|------------|
-| שעתי (hourly) | שכר מינימום שעתי |
-| יומי (daily) | שכר מינימום יומי — `daily_5day` או `daily_6day` לפי `week_type` מה-SSOT |
-| חודשי (monthly) | שכר מינימום חודשי |
-| לפי משמרת (per-shift) | שכר מינימום יומי — `daily_5day` או `daily_6day` לפי `week_type` מה-SSOT |
-
-The minimum wage value is looked up by date from the historical table (see below).
-
-**Part-time scaling (decided by the user, 08.12.2026):** the minimum is compared at the same scope as the salary.
-- Monthly input: `minimum = monthly_minimum × pattern_scope`, where `pattern_scope` = the work pattern's job scope (weekly pattern hours ÷ 42, max 1 — job-scope/SKILL.md). Constant per work pattern.
-- Daily / per-shift input: if the pattern's average day (or shift) is shorter than a full day, `minimum = daily_minimum × day_hours ÷ full_day`, where `full_day = full_time_hours_base ÷ 21.67` (5-day) or `÷ 25` (6-day).
+| Input Type | Hours per unit |
+|------------|----------------|
+| שעתי (hourly) | 1 |
+| יומי (daily) | `pattern_avg_hours_per_day` |
+| חודשי (monthly) | `182 × pattern_scope` (job-scope/SKILL.md) |
+| לפי משמרת (per-shift) | `pattern_avg_hours_per_shift` |
 
 ```
-minimum = getMinimumWage(date, comparison_type, week_type)
-// comparison_type derived from input_type (per-shift → daily)
-// week_type needed only for daily comparison: selects daily_5day or daily_6day
+hourly_minimum = getMinimumWage(date, "hourly")
+minimum        = hourly_minimum × hours_per_unit        // in the input's unit
 
 if gross < minimum:
   effective = minimum
   minimum_applied = true
-  minimum_gap = minimum - gross    // for salary completion right (השלמת שכר)
+  minimum_gap = minimum - gross    // for salary completion (salary-completion/SKILL.md)
 else:
   effective = gross
   minimum_applied = false
   minimum_gap = 0
 ```
+
+Why per hour: the monthly and daily minimums are full-time / full-day amounts. Per-hour comparison handles part-time, short days and long days (a 12-hour shift paid 300 ₪ is 25 ₪/h — below the minimum, although above the daily minimum) the same way. The published monthly and daily minimums equal the hourly minimum × 182 / 8.4 / 7.28 up to rounding of the hourly figure.
 
 ---
 
@@ -206,7 +201,7 @@ SalaryData {
 
       // Minimum wage check
       minimum_wage_value: decimal        // the minimum for comparison type
-      minimum_wage_type: string          // which minimum was compared (hourly / daily_5day / daily_6day / monthly)
+      minimum_wage_type: string          // always "hourly" (comparison is per hour)
       minimum_applied: boolean
       minimum_gap: decimal               // 0 if not applied
 
@@ -239,7 +234,7 @@ effective_date,hourly,daily_5day,daily_6day,monthly
 2025-04-01,34.32,288.35,249.90,6247.67
 ```
 
-**Lookup:** For a given date, find the row with the latest `effective_date` that is ≤ the target date. For daily comparison, use `daily_5day` or `daily_6day` based on the `week_type` from the SSOT for that month. The month's `week_type` per PMR = the week type (OT stage 3) of the majority of that period's work days in the month; a tie → 5-day.
+**Lookup:** For a given date, find the row with the latest `effective_date` that is ≤ the target date.  Only the `hourly` column is used for the comparison.
 
 **Update:** When minimum wage changes, add a new row. No code changes needed.
 
