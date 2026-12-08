@@ -524,8 +524,12 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 for pmr in ssot.period_month_records
             }
 
-            employer_paid_rest = ssot.input.right_toggles.get("overtime", {}).get(
-                "employer_paid_rest_premium", False
+            # Key name differs between the SSOT skill (employer_paid_rest_premium) and the
+            # overtime skill (employer_paid_rest); accept both.
+            ot_toggles = ssot.input.right_toggles.get("overtime", {})
+            employer_paid_rest = bool(
+                ot_toggles.get("employer_paid_rest_premium", False)
+                or ot_toggles.get("employer_paid_rest", False)
             )
 
             ssot.shifts = run_pricing(
@@ -538,11 +542,26 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             monthly_totals = calculate_monthly_totals(ssot.shifts)
             grand_total = calculate_grand_total(ssot.shifts)
 
+            # Hours and shift counts per month, keyed like the claim totals (assigned day)
+            month_hours: dict[tuple[int, int], list] = {}
+            for sh in ssot.shifts:
+                if sh.assigned_day is None or sh.claim_amount is None:
+                    continue
+                key = (sh.assigned_day.year, sh.assigned_day.month)
+                acc = month_hours.setdefault(key, [Decimal("0"), Decimal("0"), 0])
+                acc[0] += sh.regular_hours or Decimal("0")
+                acc[1] += (sh.ot_tier1_hours or Decimal("0")) + (sh.ot_tier2_hours or Decimal("0"))
+                acc[2] += 1
+
             monthly_breakdown = []
             for month, claim_amount in sorted(monthly_totals.items()):
+                reg, ot, count = month_hours.get(month, [Decimal("0"), Decimal("0"), 0])
                 monthly_breakdown.append(OvertimeMonthlyBreakdown(
                     month=month,
                     claim_amount=claim_amount,
+                    regular_hours=reg,
+                    ot_hours=ot,
+                    shifts_count=count,
                 ))
 
             ssot.rights_results.overtime = OvertimeResult(
