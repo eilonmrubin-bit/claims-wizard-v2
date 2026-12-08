@@ -149,10 +149,10 @@ const DateInput: React.FC<DateInputProps> = ({ value, onChange, placeholder, sty
         value={displayValue}
         onChange={handleInputChange}
         onBlur={handleBlur}
-        placeholder={placeholder || 'DD.MM.YYYY'}
+        placeholder={placeholder || 'יי.חח.שששש'}
         suffix={
           <CalendarOutlined
-            style={{ cursor: 'pointer', color: 'rgba(255, 255, 255, 0.45)' }}
+            style={{ cursor: 'pointer', color: 'var(--c-text-2)' }}
             onClick={handleCalendarClick}
           />
         }

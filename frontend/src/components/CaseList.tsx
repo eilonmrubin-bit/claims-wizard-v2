@@ -185,7 +185,7 @@ const CaseList: React.FC<CaseListProps> = ({
           </Button>
         </div>
       }
-      style={{ maxWidth: 800, margin: '0 auto' }}
+      style={{ maxWidth: 800 }}
     >
       <Search
         placeholder="חיפוש לפי שם תיק, שם עובד או שם נתבע..."
@@ -227,8 +227,8 @@ const CaseList: React.FC<CaseListProps> = ({
                 borderRadius: 8,
                 marginBottom: 8,
                 padding: '12px 16px',
-                backgroundColor: 'rgba(78, 205, 196, 0.05)',
-                border: '1px solid rgba(78, 205, 196, 0.2)',
+                backgroundColor: 'rgba(154, 123, 47, 0.05)',
+                border: '1px solid rgba(154, 123, 47, 0.2)',
               }}
               onClick={() => handleSelectCase(item.case_id)}
               actions={[
@@ -299,7 +299,7 @@ const CaseList: React.FC<CaseListProps> = ({
         <p>
           האם למחוק את התיק "{deleteModal.caseName}"?
         </p>
-        <p style={{ color: '#FF6B6B' }}>
+        <p style={{ color: 'var(--c-danger)' }}>
           פעולה זו אינה ניתנת לביטול.
         </p>
       </Modal>

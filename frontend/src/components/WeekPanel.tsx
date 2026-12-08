@@ -34,6 +34,9 @@ interface WeekPanelProps {
   onCopyWeek?: () => void;                      // callback to copy this week
   onPasteWeek?: () => void;                     // callback to paste clipboard week
   hasCopiedWeek?: boolean;                      // whether clipboard has a week
+  // Calendar layout (for stacked cyclic weeks)
+  showDayHeader?: boolean;                      // show the day-name header row (default true)
+  rowLabel?: React.ReactNode;                   // label shown at the start of the week row
 }
 
 const DEFAULT_SHIFT: ShiftEntry = {
@@ -71,14 +74,14 @@ const isDurationOvernight = (shift: ShiftEntry): boolean => {
 
 const getStatusTag = (day: number, restDay: RestDay): string | null => {
   if (restDay === 'saturday') {
-    if (day === 6) return 'מנוחה';
-    if (day === 5) return 'ע.מנוחה';
+    if (day === 6) return 'יום מנוחה';
+    if (day === 5) return 'ערב מנוחה';
   } else if (restDay === 'friday') {
-    if (day === 5) return 'מנוחה';
-    if (day === 4) return 'ע.מנוחה';
+    if (day === 5) return 'יום מנוחה';
+    if (day === 4) return 'ערב מנוחה';
   } else if (restDay === 'sunday') {
-    if (day === 0) return 'מנוחה';
-    if (day === 6) return 'ע.מנוחה';
+    if (day === 0) return 'יום מנוחה';
+    if (day === 6) return 'ערב מנוחה';
   }
   return null;
 };
@@ -94,6 +97,8 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
   onCopyWeek,
   onPasteWeek,
   hasCopiedWeek,
+  showDayHeader = true,
+  rowLabel,
 }) => {
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
 
@@ -272,8 +277,9 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
 
   return (
     <div className="week-panel" ref={weekPanelRef} style={copiedDay ? { cursor: 'default' } : undefined}>
-      {/* Week-level buttons */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 4, marginBottom: 8 }}>
+      {/* Week-level buttons (above the grid when there is no row label) */}
+      {!rowLabel && (
+        <div className="wp-week-actions">
         {onCopyWeek && (
           <>
             <Button size="small" icon={<CopyOutlined />} onClick={onCopyWeek}>
@@ -291,10 +297,43 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
             נקה הכל
           </Button>
         )}
-      </div>
+              </div>
+      )}
 
-      {/* 7-day cell row */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 16 }}>
+      {/* Calendar strip: day-name header + one row of 7 days */}
+      {showDayHeader && (
+        <div className={`wp-cal-head${rowLabel ? ' has-label' : ''}`} aria-hidden="true">
+          {rowLabel && <div className="wp-cal-corner" />}
+          {[0, 1, 2, 3, 4, 5, 6].map((d) => (
+            <div key={d} className="wp-cal-dayname">{DAY_NAMES[d]}</div>
+          ))}
+        </div>
+      )}
+      <div className={`wp-week${rowLabel ? ' has-label' : ''}${showDayHeader ? '' : ' no-head'}`}>
+        {rowLabel && (
+          <div className="wp-row-label">
+            {rowLabel}
+            <div className="wp-row-actions">
+        {onCopyWeek && (
+          <>
+            <Button size="small" type="text" icon={<CopyOutlined />} onClick={onCopyWeek}>
+              העתק שבוע
+            </Button>
+            {hasCopiedWeek && (
+              <Button size="small" type="text" icon={<SnippetsOutlined />} onClick={onPasteWeek}>
+                הדבק שבוע
+              </Button>
+            )}
+          </>
+        )}
+        {workDays.length > 0 && (
+          <Button size="small" type="text" icon={<ClearOutlined />} danger onClick={clearAllDays}>
+            נקה הכל
+          </Button>
+        )}
+                  </div>
+          </div>
+        )}
         {[0, 1, 2, 3, 4, 5, 6].map(day => {
           const active = isWorkDay(day);
           const statusTag = getStatusTag(day, restDay);
@@ -303,96 +342,90 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
           const isSource = copySourceDay === day;
           const isTarget = copiedDay !== null && day !== copySourceDay;
 
-          // Determine cell styling based on clipboard state
-          let cellBorder = '1px solid #303030';
-          let cellBackground = active ? '#1a3a1a' : '#1f1f1f';
-          let cellCursor = 'pointer';
-
-          if (isSelected) {
-            cellBorder = '2px solid #1890ff';
-          } else if (isSource) {
-            cellBorder = '2px solid #1890ff';
-          } else if (isTarget) {
-            cellBorder = '1px dashed #52c41a';
-            cellBackground = active ? '#1a3a1a' : '#1a2a1a';
-            cellCursor = 'copy';
-          }
+          const cellClass = [
+            'wp-day',
+            active ? 'is-work' : 'is-off',
+            isSelected ? 'is-selected' : '',
+            isSource ? 'is-source' : '',
+            !isSelected && !isSource && isTarget ? 'is-target' : '',
+          ].filter(Boolean).join(' ');
 
           return (
             <Dropdown key={day} menu={dayContextMenu(day)} trigger={['contextMenu']}>
-              <Tooltip title={isTarget ? 'לחץ להדביק (Esc או לחיצה מחוץ ללוח לסיום)' : 'לחץ לעריכה'}>
+              <Tooltip title={isTarget ? 'לחץ להדבקה (Esc או לחיצה מחוץ ללוח לסיום)' : 'לחץ לעריכה'}>
                 <div
+                  className={cellClass}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isSelected}
                   onClick={() => isTarget ? pasteToDay(day) : handleCellClick(day)}
-                  style={{
-                    flex: 1,
-                    padding: '8px 4px',
-                    textAlign: 'center',
-                    cursor: cellCursor,
-                    borderRadius: 6,
-                    border: cellBorder,
-                    background: cellBackground,
-                    opacity: active ? 1 : 0.6,
-                    minHeight: 80,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'flex-start',
-                    position: 'relative',
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      if (isTarget) pasteToDay(day);
+                      else handleCellClick(day);
+                    }
                   }}
                 >
-                  {/* Action menu button for active days */}
-                  {active && (
-                    <Dropdown menu={dayContextMenu(day)} trigger={['click']}>
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={<EllipsisOutlined />}
-                        style={{ position: 'absolute', top: 2, left: 2, fontSize: 10, padding: 2, minWidth: 20, height: 20 }}
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    </Dropdown>
-                  )}
-
-                  {/* Source badge */}
-                  {isSource && (
-                    <div style={{ position: 'absolute', top: 2, right: 2, fontSize: 9, color: '#1890ff' }}>✓ מועתק</div>
-                  )}
-
-                  <div style={{ fontWeight: 600, marginBottom: 4 }}>{DAY_NAMES[day]}</div>
-                  {statusTag && (
-                    <div style={{
-                      fontSize: 10,
-                      color: statusTag === 'מנוחה' ? '#ff7875' : '#faad14',
-                      marginBottom: 4,
-                    }}>
-                      {statusTag}
-                    </div>
+                  <div className="wp-day-head">
+                    <span className="wp-day-name">{active ? 'עבודה' : 'חופש'}</span>
+                    {active && (
+                      <Dropdown menu={dayContextMenu(day)} trigger={['click']}>
+                        <Button
+                          size="small"
+                          type="text"
+                          className="wp-day-menu"
+                          aria-label={`פעולות ליום ${DAY_NAMES[day]}`}
+                          icon={<EllipsisOutlined />}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      </Dropdown>
                     )}
-                  {active ? (
-                    <>
-                      {[...data.shifts]
+                  </div>
+
+                  {/* Tag row is always present so shift times line up across all days */}
+                  <div className="wp-day-tags">
+                    {statusTag && (
+                      <span className={`wp-tag ${statusTag === 'יום מנוחה' ? 'wp-tag-rest' : 'wp-tag-eve'}`}>{statusTag}</span>
+                    )}
+                    {isSource && <span className="wp-tag wp-tag-copied">הועתק</span>}
+                  </div>
+
+                  <div className="wp-day-body">
+                    {active ? (
+                      [...data.shifts]
                         .sort((a, b) => {
                           const aKey = a.anchor === 'ends_here' ? '00:00:00' : a.start_time;
                           const bKey = b.anchor === 'ends_here' ? '00:00:00' : b.start_time;
                           return aKey.localeCompare(bKey);
                         })
                         .map((s, i) => (
-                          <div key={i} style={{ fontSize: 11 }}>
-                            {isOvernightShift(s) && (s.anchor || 'starts_here') === 'starts_here' && (
-                              <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', backgroundColor: '#69c0ff', marginLeft: 4, verticalAlign: 'middle' }} />
-                            )}
-                            {formatShiftSummary(s)}
-                            {isOvernightShift(s) && s.anchor === 'ends_here' && (
-                              <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', backgroundColor: '#69c0ff', marginRight: 4, verticalAlign: 'middle' }} />
-                            )}
+                          <div key={i} className={`wp-shift${isOvernightShift(s) ? ' is-night' : ''}`}>
+                            <bdi className="wp-shift-time">{formatShiftSummary(s)}</bdi>
                             {s.break_minutes > 0 && (
-                              <span style={{ fontSize: 10, color: '#888' }}> הפ{s.break_minutes}'</span>
+                              <span className="wp-shift-break">הפסקה {s.break_minutes} דק׳</span>
                             )}
                           </div>
-                        ))}
-                    </>
-                  ) : (
-                    <div style={{ fontSize: 18, color: '#555' }}>—</div>
-                  )}
+                        ))
+                    ) : (
+                      <>
+                        <span className="wp-off-label">לא עובד</span>
+                        {!isTarget && (
+                          <button
+                            type="button"
+                            className="wp-add-work"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleDay(day, true);
+                              setSelectedDay(day);
+                            }}
+                          >
+                            <PlusOutlined /> הוסף
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
                 </div>
               </Tooltip>
             </Dropdown>
@@ -403,14 +436,27 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
       {/* Accordion edit panel */}
       {selectedDay !== null && (
         <div style={{
-          background: '#262626',
-          border: '1px solid #404040',
+          background: 'var(--c-surface)',
+          border: '1px solid var(--c-border)',
           borderRadius: 8,
           padding: 16,
           marginBottom: 16,
         }}>
-          <div style={{ fontWeight: 600, marginBottom: 12, borderBottom: '1px solid #404040', paddingBottom: 8 }}>
-            {DAY_NAMES[selectedDay]}
+          <div className="wp-edit-head">
+            <span>{DAY_NAMES[selectedDay]}</span>
+            {isWorkDay(selectedDay) && (
+              <Button
+                size="small"
+                icon={<CopyOutlined />}
+                onClick={() => {
+                  setCopiedDay(deepClone(dayData(selectedDay)));
+                  setCopySourceDay(selectedDay);
+                  setSelectedDay(null);
+                }}
+              >
+                העתק יום זה לימים אחרים
+              </Button>
+            )}
           </div>
 
           {/* Work day checkbox */}
@@ -427,7 +473,7 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
             <>
               {/* Input mode selector */}
               <div style={{ marginBottom: 16 }}>
-                <span style={{ marginLeft: 8 }}>מצב הזנה:</span>
+                <span style={{ marginInlineEnd: 8 }}>אופן הזנה:</span>
                 <Radio.Group
                   value={inputMode}
                   onChange={(e) => onInputModeChange(e.target.value)}
