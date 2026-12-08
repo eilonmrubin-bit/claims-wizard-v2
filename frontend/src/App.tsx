@@ -107,6 +107,9 @@ import DateInput from './components/DateInput';
 import WeekPanel from './components/WeekPanel';
 import CaseList from './components/CaseList';
 import { HelpLabel } from './components/Help';
+import VacationUsedDays from './components/VacationUsedDays';
+import { readUsedDays } from './utils/vacationUsedDays';
+import type { VacationUsedDaysValue } from './utils/vacationUsedDays';
 import AppLogo from './components/AppLogo';
 import FormNavigator, { SectionStatusChip } from './components/FormNavigator';
 import { computeSectionStatus } from './components/formSections';
@@ -1539,6 +1542,18 @@ function App() {
     });
   };
 
+  // Used vacation days (optional, right_specific_inputs.vacation)
+  const withVacationUsedDays = (data: SSOTInput, next: VacationUsedDaysValue): SSOTInput => ({
+    ...data,
+    right_specific_inputs: {
+      ...data.right_specific_inputs,
+      vacation: { ...(data.right_specific_inputs?.vacation || {}), ...next },
+    },
+  });
+  const updateVacationUsedDays = (next: VacationUsedDaysValue) => {
+    updateField('right_specific_inputs', withVacationUsedDays(formData, next).right_specific_inputs);
+  };
+
   // Right toggles handlers
   const updateRightToggle = (rightId: string, toggleKey: string, value: boolean) => {
     const currentToggles = formData.right_toggles[rightId] || {};
@@ -1610,16 +1625,18 @@ function App() {
   };
 
   // Submit handler
-  const handleCalculate = async () => {
+  // dataOverride: calculate with this input (used by the results screen); keepResult: don't blank the results while recalculating
+  const handleCalculate = async (dataOverride?: SSOTInput, keepResult = false) => {
+    const formData_ = dataOverride ?? formData;
     setLoading(true);
     setError(null);
-    setResult(null);
+    if (!keepResult) setResult(null);
 
     try {
       const patternSources = buildPatternSources();
 
       // Convert per_day for all work patterns before sending
-      const convertedWorkPatterns = formData.work_patterns.map(wp => {
+      const convertedWorkPatterns = formData_.work_patterns.map(wp => {
         if (wp.per_day) {
           const converted = convertPerDayForBackend(wp.per_day, wp.work_days || []);
           return {
@@ -1632,7 +1649,7 @@ function App() {
       });
 
       const requestBody = {
-        ...formData,
+        ...formData_,
         work_patterns: convertedWorkPatterns,
         pattern_sources: patternSources.length > 0 ? patternSources : undefined,
       };
@@ -1664,7 +1681,7 @@ function App() {
 
         // Auto-save with computed results as cache
         if (caseId) {
-          await save(formData, {
+          await save(formData_, {
             input_hash: '', // Will be computed by backend
             computed_at: new Date().toISOString(),
             ssot: data.ssot,
@@ -1827,7 +1844,7 @@ function App() {
                 </Tooltip>
               </div>
               <div className="toolbar-group">
-                <button type="button" className="tb-btn tb-btn-primary" onClick={handleCalculate} disabled={loading}>
+                <button type="button" className="tb-btn tb-btn-primary" onClick={() => handleCalculate()} disabled={loading}>
                   <CalculatorOutlined /><span>חשב זכויות</span>
                 </button>
               </div>
@@ -1885,7 +1902,7 @@ function App() {
               requiredFilled={progress.requiredFilled}
               requiredTotal={progress.requiredTotal}
               onOpenSection={openSection}
-              onCalculate={handleCalculate}
+              onCalculate={() => handleCalculate()}
               isCalculating={loading}
             />
           </aside>
@@ -3408,6 +3425,14 @@ function App() {
                         </Form.Item>
                       </Col>
                     )}
+                    {formData.right_toggles.vacation?.enabled !== false && (
+                      <Col span={24}>
+                        <VacationUsedDays
+                          value={readUsedDays(formData.right_specific_inputs)}
+                          onChange={updateVacationUsedDays}
+                        />
+                      </Col>
+                    )}
                   </Row>
                 ),
               },
@@ -3420,7 +3445,7 @@ function App() {
                       type="primary"
                       size="large"
                       icon={<CalculatorOutlined />}
-                      onClick={handleCalculate}
+                      onClick={() => handleCalculate()}
                       loading={loading}
                       style={{ minWidth: 200, height: 48, fontSize: 18 }}
                     >
@@ -3494,7 +3519,19 @@ function App() {
         )}
 
         {/* Results display */}
-        {result && <ResultsView ssot={result} input={{ lodging_input: formData.lodging_input, employment_periods: formData.employment_periods, work_patterns: formData.work_patterns }} />}
+        {result && (
+          <ResultsView
+            ssot={result}
+            input={{ lodging_input: formData.lodging_input, employment_periods: formData.employment_periods, work_patterns: formData.work_patterns }}
+            vacationUsedDays={readUsedDays(formData.right_specific_inputs)}
+            recalculating={loading}
+            onApplyVacationUsedDays={(next) => {
+              const nextData = withVacationUsedDays(formData, next);
+              updateField('right_specific_inputs', nextData.right_specific_inputs);
+              handleCalculate(nextData, true);
+            }}
+          />
+        )}
         </>
         )}
         </div>

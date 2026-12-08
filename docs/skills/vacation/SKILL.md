@@ -223,6 +223,60 @@ See: `docs/skills/limitation/SKILL.md` §Vacation.
 
 ---
 
+## §Used Days — ניכוי ימי חופשה שנוצלו (אופציונלי)
+
+**ברירת המחדל: התביעה כוללת את כל ימי החופשה שהעובד זכאי להם** (החלטת המשתמש, 08.12.2026: תובעים הכל, ואם המעסיק מוכיח ניצול — מתפשרים אחר כך). הניכוי כבוי כברירת מחדל ומופעל רק ביוזמת המשתמש.
+
+### קלט
+
+```
+right_specific_inputs["vacation"] = {
+  deduct_used_days: boolean        // ברירת מחדל false
+  used_days_total: decimal         // סה"כ ימים שנוצלו בכל תקופת העבודה (מספר אחד)
+  used_days_order: "claim_period_only" | "oldest_first"   // ברירת מחדל claim_period_only
+}
+```
+
+### אלגוריתם (פאזה 3, אחרי שנקבע claimable_fraction לכל שנה)
+
+כל שנה מחולקת לשני "סלים" לפי סדר הזמן:
+```
+barred_part    = entitled_days × (1 − claimable_fraction)   // החלק שהתיישן
+claimable_part = entitled_days × claimable_fraction         // החלק שבתביעה
+```
+הימים שנוצלו "נצרכים" מהסלים לפי סדר כרונולוגי, מהשנה הישנה לחדשה:
+- **`claim_period_only` (ברירת מחדל) — שנות התביעה בלבד:** רק סלי claimable_part. שנים שהתיישנו לא נוגעים בהן.
+- **`oldest_first` — כל השנים, מהישנה:** כל הסלים, כולל החלק שהתיישן. בשנה מפוצלת — קודם החלק שהתיישן ואחריו החלק שבתביעה.
+
+```
+for year in years (ascending):
+  if order == oldest_first: take min(remaining, barred_part)
+  take min(remaining, claimable_part)
+  used_days_applied = taken from both buckets
+  used_days_value   = used_days_applied × avg_daily_salary
+  net_days          = entitled_days − used_days_applied
+  net_value         = net_days × avg_daily_salary
+  claimable_days    = claimable_part − taken from claimable bucket
+  claimable_value   = claimable_days × avg_daily_salary
+used_days_unallocated = מה שנשאר (מוצג כאזהרה; לעולם לא ערך שלילי)
+```
+
+### השפעה על ההתיישנות והסיכום
+
+```
+per_right["vacation"].full_amount      = grand_total_net_value     // = grand_total_value כשהניכוי כבוי
+per_right["vacation"].claimable_amount = Σ claimable_value
+vacation.claimable_total_days          = Σ claimable_days
+```
+
+### תצוגה
+
+- בטופס: בסעיף "הפרשות מעסיק", מתג "ניכוי ימי חופשה שנוצלו" + "?" ; כשמופעל — שדה ימים ובחירה "לנכות מ:" (שנות התביעה בלבד / כל השנים, מהישנה) עם "?".
+- בדף התוצאות, בכרטיס החופשה: אותו פקד, עם כפתור "עדכן חישוב" שמעדכן את הקלט ומריץ את החישוב מחדש. עמודת "נוצלו" בטבלת השנים כשהניכוי פעיל.
+- הניכוי בימים נפרד מ-`deductions_input["vacation"]` (סכום בש"ח ששולם) — שניהם יכולים לחול.
+
+---
+
 ## §SSOT Schema
 
 Add to `backend/app/ssot.py`:
@@ -257,6 +311,14 @@ class VacationYearData:
     entitled_days: Decimal = Decimal("0")
     avg_daily_salary: Decimal = Decimal("0")
     year_value: Decimal = Decimal("0")
+    claimable_fraction: Decimal | None = None # נקבע בפאזה 3 (התיישנות)
+    # §Used Days — נכתב בפאזה 3 ע"י apply_used_days
+    used_days_applied: Decimal = Decimal("0")
+    used_days_value: Decimal = Decimal("0")
+    net_days: Decimal = Decimal("0")
+    net_value: Decimal = Decimal("0")
+    claimable_days: Decimal = Decimal("0")
+    claimable_value: Decimal = Decimal("0")
 
 
 @dataclass
@@ -271,6 +333,17 @@ class VacationResult:
 
     grand_total_days: Decimal = Decimal("0")
     grand_total_value: Decimal = Decimal("0")
+    claimable_total_days: Decimal = Decimal("0")   # פאזה 3
+
+    # §Used Days
+    deduct_used_days: bool = False
+    used_days_order: str = ""                      # "claim_period_only" | "oldest_first"
+    used_days_input: Decimal = Decimal("0")
+    grand_total_used_days: Decimal = Decimal("0")
+    grand_total_used_value: Decimal = Decimal("0")
+    used_days_unallocated: Decimal = Decimal("0")
+    grand_total_net_days: Decimal = Decimal("0")
+    grand_total_net_value: Decimal = Decimal("0")
 ```
 
 Add to `RightsResults`:
@@ -339,29 +412,23 @@ Vacation has no dependencies on other rights. It can run in any order within Pha
 ### Phase 3 — limitation
 
 ```python
+from .modules.vacation import apply_used_days
+
 if ssot.rights_results.vacation:
     vac = ssot.rights_results.vacation
-    full_amount = vac.grand_total_value
+    # 1. effective vacation window start (3 + current year, extended by freeze periods)
+    # 2. claimable_fraction per year: 0 (before window) / 1 (inside) / proportional (split year)
+    # 3. used-days deduction (§Used Days) — fills net_* / claimable_* and claimable_total_days
+    apply_used_days(vac, used_days_total_or_None, used_days_order)
 
-    # Compute vacation window start (3 + current year)
-    vac_window_start = date(filing_date.year - 3, 1, 1)
-    # Apply freeze adjustments using the existing vacation LimitationWindow
-    # (computed earlier in Phase 3 Step 1 via compute_limitation_window)
-
-    claimable_amount = Decimal("0")
-    for year in vac.years:
-        if year.year_end and vac_window_start <= year.year_end <= filing_date:
-            claimable_amount += year.year_value
-
-    excluded_amount = full_amount - claimable_amount
-    claimable_dur, excluded_dur = compute_right_durations("vacation")
+    full_amount = vac.grand_total_net_value
+    claimable_amount = sum(y.claimable_value for y in vac.years)
     per_right_results["vacation"] = RightLimitationResult(
         limitation_type_id="vacation",
         full_amount=full_amount,
         claimable_amount=claimable_amount,
-        excluded_amount=excluded_amount,
-        claimable_duration=claimable_dur,
-        excluded_duration=excluded_dur,
+        excluded_amount=full_amount - claimable_amount,
+        ...
     )
 ```
 
@@ -426,3 +493,5 @@ Display in ResultsView after RecreationBreakdown:
 4. **DO NOT** apply employer-only seniority for construction/cleaning.
 5. **DO NOT** assume avg_daily_salary = monthly/22 — compute from actual days.
 6. **DO NOT** use months for partial_fraction — use actual work days.
+7. **DO NOT** deduct used days unless the user turned it on. Default = claim every entitled day.
+8. **DO NOT** let used days push any year below zero or move into another year's value at a different salary — each deducted day is valued at the daily salary of the year it was deducted from.

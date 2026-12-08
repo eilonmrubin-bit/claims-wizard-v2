@@ -1,0 +1,20 @@
+/** Optional deduction of vacation days the worker already used.
+ *  Stored in right_specific_inputs.vacation (vacation/SKILL.md §Used Days). */
+export type UsedDaysOrder = 'claim_period_only' | 'oldest_first';
+
+export interface VacationUsedDaysValue {
+  deduct_used_days?: boolean;
+  used_days_total?: number | null;
+  used_days_order?: UsedDaysOrder;
+}
+
+export const DEFAULT_USED_DAYS_ORDER: UsedDaysOrder = 'claim_period_only';
+
+export function readUsedDays(rightSpecificInputs: Record<string, Record<string, unknown>> | undefined): VacationUsedDaysValue {
+  const v = (rightSpecificInputs?.vacation || {}) as VacationUsedDaysValue;
+  return {
+    deduct_used_days: !!v.deduct_used_days,
+    used_days_total: v.used_days_total ?? null,
+    used_days_order: v.used_days_order || DEFAULT_USED_DAYS_ORDER,
+  };
+}

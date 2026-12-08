@@ -671,3 +671,65 @@ def test_industry_table_wins_when_higher():
         seniority_totals=make_seniority_totals(prior_months=96),
     )
     assert result.years[0].weighted_base_days == Decimal("23")
+
+
+# =============================================================================
+# §Used Days — optional deduction of vacation days already used
+# =============================================================================
+
+from app.modules.vacation import apply_used_days
+
+
+def _three_years_split_by_limitation():
+    """2021–2023, 12 days a year at 400₪/day; 2021 barred, 2022 half-claimable, 2023 claimable."""
+    start, end = date(2021, 1, 1), date(2023, 12, 31)
+    result = compute_vacation(
+        employment_periods=[make_employment_period(start, end)],
+        work_patterns=[make_work_pattern(start, end, [0, 1, 2, 3, 4])],
+        period_month_records=make_period_month_records(start, end, Decimal("400")),
+        industry="general",
+        seniority_totals=make_seniority_totals(prior_months=0),
+    )
+    fractions = [Decimal("0"), Decimal("0.5"), Decimal("1")]
+    for y, f in zip(result.years, fractions):
+        y.claimable_fraction = f
+    return result
+
+
+def test_used_days_off_claims_every_entitled_day():
+    vac = apply_used_days(_three_years_split_by_limitation(), None)
+    assert vac.deduct_used_days is False
+    assert vac.grand_total_used_days == 0
+    assert vac.grand_total_net_value == vac.grand_total_value
+    assert vac.claimable_total_days == Decimal("18")  # 0 + 6 + 12
+
+
+def test_used_days_default_order_is_claim_period_only():
+    """Default: barred years untouched; deduct from the oldest claimable bucket onward."""
+    vac = apply_used_days(_three_years_split_by_limitation(), Decimal("10"))
+    y21, y22, y23 = vac.years
+    assert vac.used_days_order == "claim_period_only"
+    assert y21.used_days_applied == 0
+    assert y22.used_days_applied == Decimal("6") and y22.claimable_days == 0
+    assert y23.used_days_applied == Decimal("4") and y23.claimable_days == Decimal("8")
+    assert vac.claimable_total_days == Decimal("8")
+    assert vac.grand_total_used_value == Decimal("4000")
+    assert vac.grand_total_net_value == vac.grand_total_value - Decimal("4000")
+
+
+def test_used_days_oldest_first_consumes_barred_years():
+    vac = apply_used_days(_three_years_split_by_limitation(), Decimal("20"), "oldest_first")
+    y21, y22, y23 = vac.years
+    assert y21.used_days_applied == Decimal("12")
+    assert y22.used_days_applied == Decimal("8")  # 6 barred + 2 claimable
+    assert y22.claimable_days == Decimal("4")
+    assert y23.used_days_applied == 0 and y23.claimable_days == Decimal("12")
+    assert vac.claimable_total_days == Decimal("16")
+
+
+def test_used_days_beyond_capacity_are_reported_not_negative():
+    vac = apply_used_days(_three_years_split_by_limitation(), Decimal("25"))
+    assert vac.claimable_total_days == 0
+    assert vac.grand_total_used_days == Decimal("18")
+    assert vac.used_days_unallocated == Decimal("7")
+    assert all(y.claimable_value >= 0 for y in vac.years)

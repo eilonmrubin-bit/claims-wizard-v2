@@ -153,6 +153,11 @@ SSOT.input {
   // דוגמה:
   // {
   //   "travel": { "distance_over_40km": true },
+  //   "vacation": {                               // ניכוי ימים שנוצלו — ראה vacation/SKILL.md §Used Days
+  //     "deduct_used_days": false,                // כבוי כברירת מחדל
+  //     "used_days_total": 8,
+  //     "used_days_order": "claim_period_only"    // | "oldest_first"
+  //   },
   //   "other_right": { "custom_field": "value" }
   // }
 }
@@ -482,7 +487,7 @@ SSOT.rights_results: {
   }
 
   // ═══ חופשה ═══
-  vacation: null                         // טרם הוגדר
+  vacation: VacationResult               // ראה vacation/SKILL.md §SSOT Schema (כולל §Used Days)
 
   // ═══ פיצויי פיטורין ═══
   severance: null                        // טרם הוגדר
