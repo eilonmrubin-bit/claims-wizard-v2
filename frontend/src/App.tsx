@@ -67,8 +67,9 @@ import WeekPanel from './components/WeekPanel';
 import CaseList from './components/CaseList';
 import { HelpLabel } from './components/Help';
 import AppLogo from './components/AppLogo';
-import FormNavigator, { computeSectionStatus, SectionStatusChip } from './components/FormNavigator';
-import type { FormSection } from './components/FormNavigator';
+import FormNavigator, { SectionStatusChip } from './components/FormNavigator';
+import { computeSectionStatus } from './components/formSections';
+import type { FormSection } from './components/formSections';
 import { useFormProgress } from './hooks/useFormProgress';
 
 const FORM_SECTIONS: FormSection[] = [
