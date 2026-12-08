@@ -17,7 +17,6 @@ import {
   Col,
   Spin,
   message,
-  theme,
   Tooltip,
   Popover,
   Dropdown,
@@ -41,20 +40,23 @@ import {
 } from '@ant-design/icons';
 import heIL from 'antd/locale/he_IL';
 
-// Agartha theme colors
-const agarthaTheme = {
-  algorithm: theme.darkAlgorithm,
+// Word-style theme
+const wordTheme = {
   token: {
-    colorPrimary: '#4ECDC4',
-    colorBgContainer: '#0B1929',
-    colorBgElevated: '#132B4A',
-    colorBgLayout: '#060D19',
-    colorText: '#E8F4F8',
-    colorTextSecondary: '#88D8E0',
-    colorBorder: 'rgba(78, 205, 196, 0.3)',
-    colorBorderSecondary: 'rgba(78, 205, 196, 0.2)',
-    borderRadius: 8,
-    fontFamily: "'Heebo', system-ui, sans-serif",
+    colorPrimary: '#2B579A',
+    colorLink: '#2B579A',
+    colorBgContainer: '#FFFFFF',
+    colorBgElevated: '#FFFFFF',
+    colorBgLayout: '#E6E6E6',
+    colorText: '#1F1F1F',
+    colorTextSecondary: '#505050',
+    colorBorder: '#ABABAB',
+    colorBorderSecondary: '#D4D4D4',
+    colorError: '#C00000',
+    colorWarning: '#C55A11',
+    colorSuccess: '#538135',
+    borderRadius: 2,
+    fontFamily: "'Segoe UI', 'Frank Ruhl Libre', Arial, sans-serif",
   },
 };
 import dayjs from 'dayjs';
@@ -1297,7 +1299,7 @@ function App() {
   ) => {
     const selected = snapSelections[id] || [];
     if (formData.employment_periods.length === 0) {
-      return <div style={{ padding: 8, color: '#88D8E0' }}>אין תקופות העסקה</div>;
+      return <div style={{ padding: 8, color: '#44546A' }}>אין תקופות העסקה</div>;
     }
     return (
       <div style={{ minWidth: 260 }}>
@@ -1674,7 +1676,7 @@ function App() {
   };
 
   return (
-    <ConfigProvider direction="rtl" locale={heIL} theme={agarthaTheme}>
+    <ConfigProvider direction="rtl" locale={heIL} theme={wordTheme}>
       <div className="app-container">
         {/* Loading overlay */}
         {loading && (
@@ -1683,86 +1685,108 @@ function App() {
           </div>
         )}
 
-        {/* Sticky Header Bar */}
-        <div style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 100,
-          backgroundColor: '#060D19',
-          padding: '12px 0',
-          marginBottom: 16,
-          borderBottom: '1px solid rgba(78, 205, 196, 0.2)',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              {viewMode === 'editor' && (
-                <Button
-                  icon={<UnorderedListOutlined />}
-                  onClick={handleBackToList}
-                >
-                  חזרה לרשימה
-                </Button>
-              )}
-              <h1 className="main-title" style={{ margin: 0 }}>אשף התביעות</h1>
-            </div>
-            {viewMode === 'editor' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {saveStatus === 'saving' && (
-                  <span style={{ color: '#FFD93D', display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <LoadingOutlined spin />
-                    שומר...
-                  </span>
-                )}
-                {saveStatus === 'saved' && (
-                  <Tooltip title={lastSavedAt ? `נשמר ב-${new Date(lastSavedAt).toLocaleTimeString('he-IL')}` : ''}>
-                    <span style={{ color: '#4ECDC4', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <CheckCircleOutlined />
-                      נשמר
-                    </span>
-                  </Tooltip>
-                )}
-                {saveStatus === 'unsaved' && (
-                  <span style={{ color: '#FF6B6B', display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <ExclamationCircleOutlined />
-                    שינויים לא שמורים
-                  </span>
-                )}
-                {saveStatus === 'error' && (
-                  <Tooltip title="שגיאה בשמירה - לחץ Ctrl+S לנסות שוב">
-                    <span style={{ color: '#FF6B6B', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <ExclamationCircleOutlined />
-                      שגיאה בשמירה
-                    </span>
-                  </Tooltip>
-                )}
-                <Tooltip title="בטל (Ctrl+Z)">
-                  <Button
-                    size="small"
-                    icon={<UndoOutlined />}
-                    onClick={undo}
-                    disabled={!canUndo}
-                  />
-                </Tooltip>
-                <Tooltip title="בצע שוב (Ctrl+Shift+Z)">
-                  <Button
-                    size="small"
-                    icon={<RedoOutlined />}
-                    onClick={redo}
-                    disabled={!canRedo}
-                  />
-                </Tooltip>
-                <Button
-                  size="small"
-                  icon={<SaveOutlined />}
-                  onClick={() => save(formData)}
-                  disabled={!hasUnsavedChanges || saveStatus === 'saving'}
-                >
-                  שמור
-                </Button>
-              </div>
-            )}
+        {/* Word-style window chrome: title bar + ribbon */}
+        <header className="word-chrome">
+          <div className="word-titlebar">
+            <span className="word-titlebar-doc">
+              {viewMode === 'editor'
+                ? (formData.case_metadata.case_name || 'תיק ללא שם')
+                : 'ניהול תיקים'}
+              {' — '}אשף התביעות
+            </span>
           </div>
-          <p className="main-subtitle" style={{ margin: 0, textAlign: 'right' }}>מחשבון זכויות עובדים בדיני עבודה ישראליים</p>
+          <div className="word-tabbar">
+            <button
+              type="button"
+              className={`word-tab word-tab-file${viewMode === 'list' ? ' active' : ''}`}
+              onClick={viewMode === 'editor' ? handleBackToList : undefined}
+            >
+              קובץ
+            </button>
+            {viewMode === 'editor' && <span className="word-tab active">בית</span>}
+          </div>
+          {viewMode === 'editor' && (
+            <div className="word-ribbon">
+              <div className="ribbon-group">
+                <div className="ribbon-buttons">
+                  <button type="button" className="ribbon-btn ribbon-btn-large" onClick={handleBackToList}>
+                    <UnorderedListOutlined />
+                    <span>רשימת תיקים</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="ribbon-btn ribbon-btn-large"
+                    onClick={() => save(formData)}
+                    disabled={!hasUnsavedChanges || saveStatus === 'saving'}
+                  >
+                    <SaveOutlined />
+                    <span>שמור</span>
+                  </button>
+                </div>
+                <div className="ribbon-group-label">קובץ</div>
+              </div>
+              <div className="ribbon-group">
+                <div className="ribbon-buttons">
+                  <Tooltip title="Ctrl+Z">
+                    <button type="button" className="ribbon-btn ribbon-btn-large" onClick={undo} disabled={!canUndo}>
+                      <UndoOutlined />
+                      <span>בטל</span>
+                    </button>
+                  </Tooltip>
+                  <Tooltip title="Ctrl+Shift+Z">
+                    <button type="button" className="ribbon-btn ribbon-btn-large" onClick={redo} disabled={!canRedo}>
+                      <RedoOutlined />
+                      <span>בצע שוב</span>
+                    </button>
+                  </Tooltip>
+                </div>
+                <div className="ribbon-group-label">עריכה</div>
+              </div>
+              <div className="ribbon-group">
+                <div className="ribbon-buttons">
+                  <button type="button" className="ribbon-btn ribbon-btn-large ribbon-btn-primary" onClick={handleCalculate} disabled={loading}>
+                    <CalculatorOutlined />
+                    <span>חשב זכויות</span>
+                  </button>
+                </div>
+                <div className="ribbon-group-label">חישוב</div>
+              </div>
+            </div>
+          )}
+        </header>
+
+        {/* Word-style status bar */}
+        <footer className="word-statusbar">
+          {viewMode === 'editor' ? (
+            <>
+              {saveStatus === 'saving' && (
+                <span className="status-item"><LoadingOutlined spin /> שומר...</span>
+              )}
+              {saveStatus === 'saved' && (
+                <span className="status-item">
+                  <CheckCircleOutlined /> נשמר
+                  {lastSavedAt ? ` ב-${new Date(lastSavedAt).toLocaleTimeString('he-IL')}` : ''}
+                </span>
+              )}
+              {saveStatus === 'unsaved' && (
+                <span className="status-item status-warn"><ExclamationCircleOutlined /> שינויים לא שמורים</span>
+              )}
+              {saveStatus === 'error' && (
+                <span className="status-item status-warn"><ExclamationCircleOutlined /> שגיאה בשמירה (Ctrl+S לנסות שוב)</span>
+              )}
+            </>
+          ) : (
+            <span className="status-item">מוכן</span>
+          )}
+          <span className="status-spacer" />
+          <span className="status-item">עברית (ישראל)</span>
+        </footer>
+
+        <main className="word-canvas">
+        <div className="doc-page">
+        <div className="doc-heading">
+          <div className="doc-heading-title">אשף התביעות</div>
+          <div className="doc-heading-sub">מחשבון זכויות עובדים בדיני עבודה ישראליים</div>
         </div>
 
         {/* Case list view */}
@@ -1778,13 +1802,14 @@ function App() {
         {viewMode === 'editor' && (
         <>
         <Tabs
+          className="doc-tabs"
           defaultActiveKey="form"
           items={[
             {
               key: 'form',
               label: 'טופס קלט',
               children: (
-                <Form layout="vertical">
+                <Form layout="vertical" className="doc-form">
                   <Collapse
             defaultActiveKey={['case', 'personal', 'defendant', 'employment', 'patterns', 'salary', 'settings', 'seniority', 'toggles', 'deductions']}
             items={[
@@ -2039,7 +2064,7 @@ function App() {
                               return (
                                 <Row key={dayType.type_id} gutter={8} align="middle" style={{ marginBottom: 8 }}>
                                   <Col span={3}>
-                                    <span style={{ color: '#88D8E0' }}>{labels[dayType.type_id]}:</span>
+                                    <span style={{ color: '#44546A' }}>{labels[dayType.type_id]}:</span>
                                   </Col>
                                   <Col span={3}>
                                     <InputNumber
@@ -2475,7 +2500,7 @@ function App() {
                             <Select.Option value="months">חודשים</Select.Option>
                             <Select.Option value="years">שנים</Select.Option>
                           </Select>
-                          <span style={{ color: '#88D8E0' }}>
+                          <span style={{ color: '#44546A' }}>
                             = {formatMonthsDisplay(formData.seniority_input.prior_months || 0)}
                           </span>
                         </Space>
@@ -2521,7 +2546,7 @@ function App() {
                             <Select.Option value="months">חודשים</Select.Option>
                             <Select.Option value="years">שנים</Select.Option>
                           </Select>
-                          <span style={{ color: '#88D8E0' }}>
+                          <span style={{ color: '#44546A' }}>
                             = {formatMonthsDisplay(formData.seniority_input.total_industry_months || 0)}
                           </span>
                         </Space>
@@ -2612,7 +2637,7 @@ function App() {
                                 />
                                 <span style={{ fontWeight: 500 }}>קרן השתלמות</span>
                                 {formData.right_toggles.training_fund?.enabled !== false && (
-                                  <span style={{ color: '#88D8E0', marginRight: 8 }}>
+                                  <span style={{ color: '#44546A', marginRight: 8 }}>
                                     ({(formData.training_fund_tiers || []).length > 0
                                       ? `${(formData.training_fund_tiers || []).length} מדרגות`
                                       : formData.industry === 'general'
@@ -2624,7 +2649,7 @@ function App() {
                             ),
                             children: (
                             <div>
-                                <div style={{ marginBottom: 12, fontSize: 12, color: '#88D8E0' }}>
+                                <div style={{ marginBottom: 12, fontSize: 12, color: '#44546A' }}>
                                   מדרגות חוזה אישי עוקפות את ברירת המחדל הענפית לפי טווח ותק.
                                   ותק שאינו מכוסה על ידי מדרגה חוזר לברירת מחדל.
                                 </div>
@@ -2715,7 +2740,7 @@ function App() {
                   </Row>
                   {/* Decorative divider before travel section */}
                   <div style={{
-                    borderBottom: '1px solid rgba(78, 205, 196, 0.3)',
+                    borderBottom: '1px solid rgba(43, 87, 154, 0.3)',
                     margin: '24px 0 8px 0',
                   }} />
                   {/* Row 4: Travel Collapse */}
@@ -2735,7 +2760,7 @@ function App() {
                                 />
                                 <span style={{ fontWeight: 500 }}>דמי נסיעות</span>
                                 {formData.right_toggles.travel?.enabled !== false && formData.industry === 'construction' && (
-                                  <span style={{ color: '#88D8E0', marginRight: 8 }}>
+                                  <span style={{ color: '#44546A', marginRight: 8 }}>
                                     ({formData.travel_distance_km !== null && formData.travel_distance_km !== undefined && formData.travel_distance_km >= 40 ? '39.6' : '26.4'} ₪/יום)
                                   </span>
                                 )}
@@ -2744,7 +2769,7 @@ function App() {
                             children: (
                               <div>
                                 {formData.industry !== 'construction' ? (
-                                  <div style={{ fontSize: 12, color: '#88D8E0' }}>
+                                  <div style={{ fontSize: 12, color: '#44546A' }}>
                                     מחושב לפי ימי עבודה × תעריף יומי (22.6 ₪)
                                   </div>
                                 ) : (
@@ -2762,7 +2787,7 @@ function App() {
                                         </Form.Item>
                                       </Col>
                                     </Row>
-                                    <div style={{ fontSize: 11, color: '#88D8E0', marginTop: 8 }}>
+                                    <div style={{ fontSize: 11, color: '#44546A', marginTop: 8 }}>
                                       נוסחה: ימי נסיעה = ימי עבודה + רצפים − לילות
                                     </div>
                                   </>
@@ -2779,10 +2804,10 @@ function App() {
                     <Row gutter={24} style={{ marginTop: 16 }}>
                       <Col span={24}>
                         <div style={{
-                          background: 'rgba(78, 205, 196, 0.05)',
+                          background: 'rgba(43, 87, 154, 0.05)',
                           padding: '12px 16px',
                           borderRadius: 8,
-                          border: '1px solid rgba(78, 205, 196, 0.2)',
+                          border: '1px solid rgba(43, 87, 154, 0.2)',
                         }}>
                           <Space>
                             <Switch
@@ -2791,13 +2816,13 @@ function App() {
                             />
                             <span style={{ fontWeight: 500 }}>אש״ל (לינה באתר)</span>
                             {formData.right_toggles.meal_allowance?.enabled !== false && (
-                              <span style={{ color: '#88D8E0', marginRight: 8 }}>
+                              <span style={{ color: '#44546A', marginRight: 8 }}>
                                 (143.5 ₪/לילה)
                               </span>
                             )}
                           </Space>
                           {formData.right_toggles.meal_allowance?.enabled !== false && (
-                            <div style={{ fontSize: 12, color: '#88D8E0', marginTop: 8 }}>
+                            <div style={{ fontSize: 12, color: '#44546A', marginTop: 8 }}>
                               אש״ל מחושב על פי לילות לינה באתר. הגדר תקופות לינה בסעיף להלן.
                             </div>
                           )}
@@ -2810,10 +2835,10 @@ function App() {
                     <Row gutter={24} style={{ marginTop: 16 }}>
                       <Col span={24}>
                         <div style={{
-                          background: 'rgba(78, 205, 196, 0.1)',
+                          background: 'rgba(43, 87, 154, 0.1)',
                           padding: 12,
                           borderRadius: 8,
-                          border: '1px solid rgba(78, 205, 196, 0.2)',
+                          border: '1px solid rgba(43, 87, 154, 0.2)',
                         }}>
                           <Row justify="space-between" align="middle" style={{ marginBottom: 12 }}>
                             <Col>
@@ -2863,7 +2888,7 @@ function App() {
                               >
                                 <Row justify="space-between" align="middle" style={{ marginBottom: 8 }}>
                                   <Col>
-                                    <span style={{ fontWeight: 500, color: '#4ECDC4' }}>
+                                    <span style={{ fontWeight: 500, color: '#2B579A' }}>
                                       תקופת לינה {idx + 1}
                                     </span>
                                   </Col>
@@ -2985,7 +3010,7 @@ function App() {
                                         />
                                       </Form.Item>
                                     </Col>
-                                    <Col style={{ paddingTop: 22, color: '#88D8E0', fontSize: 12 }}>
+                                    <Col style={{ paddingTop: 22, color: '#44546A', fontSize: 12 }}>
                                       {(period.cycle_weeks ?? 1) === 1
                                         ? 'דפוס רגיל — חישוב נסיעות לכל שבוע בנפרד'
                                         : `דפוס ${period.cycle_weeks} שבועות עבודה רצופים — לילות הלינה מתייחסים לכל המחזור`
@@ -3068,11 +3093,11 @@ function App() {
                                         </Button>
                                       </Col>
                                     </Row>
-                                    <div style={{ fontSize: 12, color: isOverLimit ? '#ff4d4f' : '#88D8E0' }}>
+                                    <div style={{ fontSize: 12, color: isOverLimit ? '#ff4d4f' : '#44546A' }}>
                                       סה״כ: {totalNights} לילות, {totalVisits} רצפים ל{unitLabel}
                                       {isOverLimit && ` (מקסימום ${maxNights} לילות ל${unitLabel})`}
                                     </div>
-                                    <div style={{ fontSize: 11, color: '#88D8E0', marginTop: 4 }}>
+                                    <div style={{ fontSize: 11, color: '#44546A', marginTop: 4 }}>
                                       ימי נסיעה = ימי עבודה + {totalVisits} − {totalNights}
                                     </div>
                                   </>
@@ -3081,7 +3106,7 @@ function App() {
                             );
                           })}
                           {(formData.lodging_input?.periods || []).length === 0 && (
-                            <div style={{ fontSize: 12, color: '#88D8E0', textAlign: 'center', padding: 8 }}>
+                            <div style={{ fontSize: 12, color: '#44546A', textAlign: 'center', padding: 8 }}>
                               לא הוגדרו תקופות לינה. לחץ "הוסף תקופת לינה" להוספה.
                             </div>
                           )}
@@ -3262,7 +3287,7 @@ function App() {
                     />
                   </div>
                   {jsonError && (
-                    <div style={{ color: '#ff6b6b', marginTop: 8 }}>{jsonError}</div>
+                    <div style={{ color: '#C00000', marginTop: 8 }}>{jsonError}</div>
                   )}
                   <div style={{ marginTop: 16, display: 'flex', gap: 12, justifyContent: 'center' }}>
                     <Button type="primary" onClick={handleJsonCalculate} loading={loading}>
@@ -3310,6 +3335,8 @@ function App() {
         {result && <ResultsView ssot={result} input={{ lodging_input: formData.lodging_input, employment_periods: formData.employment_periods, work_patterns: formData.work_patterns }} />}
         </>
         )}
+        </div>
+        </main>
       </div>
     </ConfigProvider>
   );

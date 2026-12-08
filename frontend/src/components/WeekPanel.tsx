@@ -290,17 +290,17 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
           const isTarget = copiedDay !== null && day !== copySourceDay;
 
           // Determine cell styling based on clipboard state
-          let cellBorder = '1px solid #303030';
-          let cellBackground = active ? '#1a3a1a' : '#1f1f1f';
+          let cellBorder = '1px solid #BFBFBF';
+          let cellBackground = active ? '#E2EFDA' : '#FFFFFF';
           let cellCursor = 'pointer';
 
           if (isSelected) {
-            cellBorder = '2px solid #1890ff';
+            cellBorder = '2px solid #2B579A';
           } else if (isSource) {
-            cellBorder = '2px solid #1890ff';
+            cellBorder = '2px solid #2B579A';
           } else if (isTarget) {
             cellBorder = '1px dashed #52c41a';
-            cellBackground = active ? '#1a3a1a' : '#1a2a1a';
+            cellBackground = active ? '#E2EFDA' : '#F2F2F2';
             cellCursor = 'copy';
           }
 
@@ -340,7 +340,7 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
 
                   {/* Source badge */}
                   {isSource && (
-                    <div style={{ position: 'absolute', top: 2, right: 2, fontSize: 9, color: '#1890ff' }}>✓ מועתק</div>
+                    <div style={{ position: 'absolute', top: 2, right: 2, fontSize: 9, color: '#2B579A' }}>✓ מועתק</div>
                   )}
 
                   <div style={{ fontWeight: 600, marginBottom: 4 }}>{DAY_NAMES[day]}</div>
@@ -389,13 +389,13 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
       {/* Accordion edit panel */}
       {selectedDay !== null && (
         <div style={{
-          background: '#262626',
-          border: '1px solid #404040',
+          background: '#FFFFFF',
+          border: '1px solid #BFBFBF',
           borderRadius: 8,
           padding: 16,
           marginBottom: 16,
         }}>
-          <div style={{ fontWeight: 600, marginBottom: 12, borderBottom: '1px solid #404040', paddingBottom: 8 }}>
+          <div style={{ fontWeight: 600, marginBottom: 12, borderBottom: '1px solid #BFBFBF', paddingBottom: 8 }}>
             {DAY_NAMES[selectedDay]}
           </div>
 
