@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Drawer, Spin } from 'antd';
 import { GUIDE_CHAPTERS } from '../guide/guideContent';
-import { guideAnchor, refAnchor, scrollToAnchor } from '../guide/RefLink';
+import { guideAnchor, refAnchor, scrollToAnchor } from '../guide/anchors';
 
 interface RefRow {
   value: string;
