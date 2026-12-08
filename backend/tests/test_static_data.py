@@ -56,14 +56,20 @@ def test_lookup_by_date():
     assert result["value"] == 300
 
 
-def test_lookup_by_date_no_match():
-    """Test lookup_by_date raises error when no match."""
+def test_lookup_by_date_before_first_row_uses_earliest():
+    """Dates before the first row fall back to the earliest row."""
     table = [
         {"effective_date": date(2024, 1, 1), "value": 100},
+        {"effective_date": date(2025, 1, 1), "value": 200},
     ]
 
+    assert lookup_by_date(table, date(2023, 1, 1))["value"] == 100
+
+
+def test_lookup_by_date_empty_table():
+    """Empty table raises error."""
     with pytest.raises(ValueError):
-        lookup_by_date(table, date(2023, 1, 1))
+        lookup_by_date([], date(2023, 1, 1))
 
 
 def test_loader_settings(loader):

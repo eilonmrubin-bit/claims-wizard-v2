@@ -153,12 +153,18 @@ def lookup_by_date(
     Returns:
         Matching row
 
+    Dates before the first row use the first (earliest) row. Such dates are
+    long before any limitation window (e.g. minimum wage starts 2006-04), so
+    they never reach a claimed amount; they only need a deterministic value.
+
     Raises:
-        ValueError: If no row found for date
+        ValueError: If the table is empty
     """
+    if not table:
+        raise ValueError(f"No data for date {target_date}")
     candidates = [row for row in table if row[date_field] <= target_date]
     if not candidates:
-        raise ValueError(f"No data for date {target_date}")
+        return min(table, key=lambda r: r[date_field])
     return max(candidates, key=lambda r: r[date_field])
 
 
@@ -581,8 +587,8 @@ class StaticDataLoader:
             Daily travel rate in NIS
 
         Construction workers:
-            - distance_km < 40 or None: construction_base rate (26.4)
-            - distance_km >= 40: construction_far rate (39.6)
+            - distance_km < 40 or None: construction_base rate (= general, 22.6)
+            - distance_km >= 40: construction_far rate (1.5 × general, 33.9)
 
         Other industries: general rate (22.6)
         """

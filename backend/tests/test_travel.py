@@ -98,9 +98,9 @@ def mock_travel_rate(industry: str, distance_km: Decimal | None, target_date: da
     """Mock travel rate lookup for testing."""
     if industry == "construction":
         if distance_km is not None and distance_km >= 40:
-            return Decimal("39.60")
+            return Decimal("33.90")
         else:
-            return Decimal("26.40")
+            return Decimal("22.60")
     else:
         return Decimal("22.60")
 
@@ -252,12 +252,12 @@ class TestCase2ConstructionUnder40km:
         industry: "construction"
         travel_distance_km: 15
         lodging: none
-        daily_rate: 26.4 ₪
+        daily_rate: 22.6 ₪
         employment: 2024-01-01 – 2024-01-31
         work pattern: 5 days/week
 
     Expected:
-        ~4 work weeks × 5 work_days × 26.4 = ~528 ₪
+        ~4 work weeks × 5 work_days × 22.6 = ~452 ₪
     """
 
     def test_construction_under_40km_no_lodging(self):
@@ -293,12 +293,12 @@ class TestCase2ConstructionUnder40km:
         assert result.industry == "construction"
         assert result.distance_km == Decimal("15")
         assert result.distance_tier == "standard"
-        assert result.daily_rate == Decimal("26.40")
+        assert result.daily_rate == Decimal("22.60")
         assert result.has_lodging is False
 
-        # 4 weeks × 5 days × 26.4 = 528
+        # 4 weeks × 5 days × 22.6 = 452
         assert result.grand_total_travel_days == 20
-        assert result.grand_total_value == Decimal("528.00")
+        assert result.grand_total_value == Decimal("452.00")
 
 
 class TestCase3ConstructionOver40km:
@@ -308,12 +308,12 @@ class TestCase3ConstructionOver40km:
         industry: "construction"
         travel_distance_km: 60
         lodging: none
-        daily_rate: 39.6 ₪
+        daily_rate: 33.9 ₪
         employment: 2024-01-01 – 2024-01-31
         work pattern: 5 days/week
 
     Expected:
-        ~4 work weeks × 5 × 39.6 = ~792 ₪
+        ~4 work weeks × 5 × 33.9 = ~678 ₪
     """
 
     def test_construction_over_40km_no_lodging(self):
@@ -348,11 +348,11 @@ class TestCase3ConstructionOver40km:
         assert result.industry == "construction"
         assert result.distance_km == Decimal("60")
         assert result.distance_tier == "far"
-        assert result.daily_rate == Decimal("39.60")
+        assert result.daily_rate == Decimal("33.90")
 
-        # 4 weeks × 5 days × 39.6 = 792
+        # 4 weeks × 5 days × 33.9 = 678
         assert result.grand_total_travel_days == 20
-        assert result.grand_total_value == Decimal("792.00")
+        assert result.grand_total_value == Decimal("678.00")
 
 
 class TestCase4ConstructionWeeklyLodging:
@@ -362,7 +362,7 @@ class TestCase4ConstructionWeeklyLodging:
         industry: "construction"
         travel_distance_km: 30
         lodging: weekly pattern, 4 nights/week, 1 visit/week
-        daily_rate: 26.4 ₪
+        daily_rate: 22.6 ₪
         employment: 2024-01-01 – 2024-03-31
         work pattern: 5 days/week (Mon–Fri)
 
@@ -371,7 +371,7 @@ class TestCase4ConstructionWeeklyLodging:
 
     Expected:
         ~13 weeks × 2 travel_days = 26
-        grand_total_value = 26 × 26.4 = 686.4 ₪
+        grand_total_value = 26 × 22.6 = 587.6 ₪
     """
 
     def test_construction_weekly_lodging(self):
@@ -423,7 +423,7 @@ class TestCase4ConstructionWeeklyLodging:
 
         assert result.industry == "construction"
         assert result.distance_tier == "standard"
-        assert result.daily_rate == Decimal("26.40")
+        assert result.daily_rate == Decimal("22.60")
         assert result.has_lodging is True
         assert result.lodging_periods_count == 1
 
@@ -434,8 +434,8 @@ class TestCase4ConstructionWeeklyLodging:
 
         # 13 weeks × 2 travel days = 26
         assert result.grand_total_travel_days == 26
-        # 26 × 26.4 = 686.4
-        assert result.grand_total_value == Decimal("686.40")
+        # 26 × 22.6 = 587.6
+        assert result.grand_total_value == Decimal("587.60")
 
 
 class TestCase5ConstructionMultiplePeriods:
@@ -448,7 +448,7 @@ class TestCase5ConstructionMultiplePeriods:
             Period 1: Jan 2024, weekly, 4 nights/week, 1 visit
             Period 2: Feb 2024, weekly, 3 nights/week, 2 visits
         work_days/week: 5
-        daily_rate: 26.4
+        daily_rate: 22.6
 
     Expected:
         Jan weeks (4): 5 + 1 - 4 = 2 travel_days each = 8 travel days
@@ -535,8 +535,8 @@ class TestCase5ConstructionMultiplePeriods:
 
         # Total: 4×2 + 4×4 = 8 + 16 = 24 travel days
         assert result.grand_total_travel_days == 24
-        # 24 × 26.4 = 633.6
-        assert result.grand_total_value == Decimal("633.60")
+        # 24 × 22.6 = 542.4
+        assert result.grand_total_value == Decimal("542.40")
 
 
 class TestCase6PartialWeekEmploymentStart:
@@ -787,7 +787,7 @@ class TestDistanceThreshold:
     """Tests for construction distance threshold."""
 
     def test_distance_exactly_40km_uses_far_tier(self):
-        """Distance exactly 40km should use far tier (39.6)."""
+        """Distance exactly 40km should use far tier (33.9)."""
         week = make_week("w1", date(2024, 1, 1), date(2024, 1, 7))
         shifts = [make_shift("s1", "w1", date(2024, 1, 1))]
 
@@ -802,10 +802,10 @@ class TestDistanceThreshold:
         )
 
         assert result.distance_tier == "far"
-        assert result.daily_rate == Decimal("39.60")
+        assert result.daily_rate == Decimal("33.90")
 
     def test_distance_39km_uses_standard_tier(self):
-        """Distance 39km should use standard tier (26.4)."""
+        """Distance 39km should use standard tier (22.6)."""
         week = make_week("w1", date(2024, 1, 1), date(2024, 1, 7))
         shifts = [make_shift("s1", "w1", date(2024, 1, 1))]
 
@@ -820,7 +820,7 @@ class TestDistanceThreshold:
         )
 
         assert result.distance_tier == "standard"
-        assert result.daily_rate == Decimal("26.40")
+        assert result.daily_rate == Decimal("22.60")
 
 
 class TestNonConstructionIgnoresLodging:
