@@ -142,6 +142,7 @@ def calculate_year_entitlement(
     seniority_eligibility_date: date | None,
     is_employed_in_year: Callable[[int], bool],
     data_path: Path | None = None,
+    election_day_eligible: bool = True,
 ) -> HolidayYearResult:
     """Calculate holiday entitlement for a single calendar year.
 
@@ -240,11 +241,13 @@ def calculate_year_entitlement(
         )
         result.holidays.append(entry)
 
-    # Step 4: Election day
-    # Entitled if: (a) seniority gate passed before end of year, AND (b) at least 1 daily_record in this year
+    # Step 4: Election day (construction industry only)
+    # Entitled if: (a) industry grants it, (b) seniority gate passed before end of year,
+    # AND (c) at least 1 daily_record in this year
     year_end = date(year, 12, 31)
     election_day_entitled = (
-        seniority_eligibility_date <= year_end
+        election_day_eligible
+        and seniority_eligibility_date <= year_end
         and is_employed_in_year(year)
     )
 
@@ -272,6 +275,7 @@ def calculate_all_years(
     seniority_eligibility_date: date | None,
     is_employed_in_year: Callable[[int], bool],
     data_path: Path | None = None,
+    election_day_eligible: bool = True,
 ) -> HolidaysResult:
     """Calculate holiday entitlement for all years in employment period.
 
@@ -308,6 +312,7 @@ def calculate_all_years(
             seniority_eligibility_date=seniority_eligibility_date,
             is_employed_in_year=is_employed_in_year,
             data_path=data_path,
+            election_day_eligible=election_day_eligible,
         )
         result.per_year.append(year_result)
         result.grand_total_days += year_result.total_entitled_days

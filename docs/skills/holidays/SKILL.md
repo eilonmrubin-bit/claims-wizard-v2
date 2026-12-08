@@ -83,9 +83,9 @@ The 9 holidays eligible for pay:
 | 8 | יום העצמאות | ה' אייר |
 | 9 | שבועות | ו' סיוון |
 
-Plus: **יום בחירה** — 1 additional entitled day per year (not tied to a specific date).
+Plus, **construction industry only**: **יום בחירה** — 1 additional entitled day per year (not tied to a specific date). Source: צו ההרחבה בענף הבנייה; the general extension order and the cleaning order have no such day (https://www.kolzchut.org.il/he/דמי_חגים).
 
-**Total maximum per year: 10 days** (9 holidays + 1 election day).
+**Total maximum per year: 9 days (general, cleaning, agriculture); 10 days in construction** (9 holidays + 1 election day).
 
 ---
 
@@ -185,6 +185,8 @@ Worker started January 15, 2024. Did NOT work in February:
 
 ### Election Day
 
+**Construction industry only.** For any other industry `election_day_entitled = false` in every year.
+
 The same seniority prerequisite applies to election day. Once the seniority gate is passed, the worker is entitled to 1 election day in **every calendar year** in which they were employed at least 1 day (i.e., at least one `daily_record` exists in that year). No further per-year threshold applies.
 
 **CRITICAL:** The old 1/10-of-year threshold does NOT exist. It has been fully replaced by this one-time seniority gate.
@@ -247,7 +249,7 @@ function calculateHolidayEntitlement(year, rest_day, seniority_eligibility_date)
 
   // Also check: was the seniority gate passed before the end of this year?
   // (If eligibility_date is in 2025, election day for 2024 is NOT entitled)
-  election_day_entitled = employed_in_year AND
+  election_day_entitled = industry == "construction" AND employed_in_year AND
     seniority_eligibility_date <= last_day_of_year(year)
 
   // Step 5: Calculate per-holiday value

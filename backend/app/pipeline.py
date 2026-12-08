@@ -447,6 +447,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 get_max_daily_salary_in_year=get_max_daily_salary_in_year,
                 seniority_eligibility_date=seniority_eligibility_date,
                 is_employed_in_year=is_employed_in_year,
+                election_day_eligible=(ssot.input.industry == "construction"),
             )
 
             ssot.rights_results.holidays = holidays_result
