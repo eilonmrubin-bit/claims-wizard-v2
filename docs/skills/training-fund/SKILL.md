@@ -221,6 +221,7 @@ month_required = salary_base × employer_rate × job_scope
 - `salary_base` = per industry rules above
 - `employer_rate` = from applicable tier for that month
 - `job_scope` = `SSOT.month_aggregates[month].job_scope`
+- `hours_weight` = PMR hours ÷ month total hours. Only splits a month between several PMRs (salary change mid-month); it does not replace `job_scope`. Single PMR in a month → `hours_weight = 1`.
 - If `eligible == false` for this month → `month_required = 0`
 
 Total:
@@ -278,7 +279,7 @@ TrainingFundData {
       employer_rate: decimal
       eligible: boolean
       tier_source: "industry" | "custom"
-      segment_required: decimal          // salary_base × hours_weight × (days/days_total) × employer_rate
+      segment_required: decimal          // salary_base × job_scope × hours_weight × (days/days_total) × employer_rate
     }>
   }>
 
