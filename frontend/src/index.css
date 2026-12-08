@@ -286,6 +286,11 @@ body {
   padding: 24px 24px calc(var(--statusbar-height) + 40px);
 }
 
+/* Screens without the side navigation (home, case list) sit centred, like the title bar */
+.app-main:not(.with-nav) {
+  margin-inline: auto;
+}
+
 .app-main.with-nav {
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
