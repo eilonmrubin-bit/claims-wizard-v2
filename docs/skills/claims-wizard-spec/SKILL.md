@@ -66,9 +66,9 @@ claims-wizard-spec/
 
 ```
 שפה: TypeScript
-מסגרת: React 18+
+מסגרת: React 19
 בנייה: Vite
-רכיבי UI: Ant Design 5 (תמיכת RTL מובנית מלאה)
+רכיבי UI: Ant Design 6 (תמיכת RTL מובנית מלאה)
 ```
 
 ### תמיכת RTL ועברית
@@ -160,11 +160,26 @@ claims-wizard/
 ├── frontend/
 │   ├── package.json
 │   ├── src/
-│   │   ├── App.tsx
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── hooks/
-│   │   ├── types/                       # טיפוסים שמתאימים ל-SSOT
+│   │   ├── main.tsx                     # נקודת כניסה
+│   │   ├── App.tsx                      # מעטפת: state, ניווט מסכים, טאבים, הרכבת הטופס
+│   │   ├── ResultsView.tsx              # מעטפת מסך התוצאות: הרכבת הכרטיסים
+│   │   ├── types.ts                     # טיפוסי הקלט (SSOTInput) — תואמים ל-SSOT
+│   │   ├── app/                         # כל מה שהטופס צריך
+│   │   │   ├── sections/                # סקשן אחד לכל פאנל בטופס (XxxSection.tsx)
+│   │   │   ├── use*Handlers.ts          # קבוצות handlers לפי נושא (דפוסים, לינה, רשימות…)
+│   │   │   ├── useCalculation.ts        # שליחה לחישוב
+│   │   │   ├── AppChrome.tsx, StatusBar.tsx
+│   │   │   ├── helpers.ts, constants.ts, theme.ts, types.ts
+│   │   │   └── exampleCases.ts          # תיקי דוגמה לטאב "קובץ נתונים"
+│   │   ├── results/                     # כל מה שמסך התוצאות צריך
+│   │   │   ├── rights/                  # קובץ אחד לכל זכות (XxxBreakdown.tsx)
+│   │   │   ├── overtime/                # תצוגת שעות נוספות + עזרים
+│   │   │   ├── SummaryCard, RightsTable, SalaryBreakdown, LimitationTimeline…
+│   │   │   ├── types.ts                 # טיפוסי התוצאה כפי שמגיעים מה-SSOT
+│   │   │   └── format.ts                # עיצוב סכומים/תאריכים/תרגומים משותפים
+│   │   ├── components/                  # רכיבים כלליים לשימוש חוזר (DateInput, WeekPanel, Help…)
+│   │   ├── hooks/                       # hooks כלליים (autosave, undo/redo, התקדמות טופס)
+│   │   ├── guide/                       # תוכן המדריך
 │   │   └── utils/
 │   └── ...
 └── docs/
@@ -227,6 +242,28 @@ claims-wizard/
       details: object    // פרטים טכניים
     }]
   }
+```
+
+### פרונטאנד — מבנה וגודל קבצים
+
+```
+גודל: אף קובץ לא עובר ~600 שורות. מתקרבים לגבול → מפצלים לפני שמוסיפים.
+App.tsx ו-ResultsView.tsx הם מעטפות בלבד: state, הרכבה וניווט. לא מוסיפים בהם JSX של סקשן או זכות.
+
+איפה שמים קוד חדש:
+  סקשן/פאנל חדש בטופס      → app/sections/XxxSection.tsx, ומוסיפים פריט ל-Collapse ב-App.tsx
+  handlers חדשים לטופס      → קובץ use*Handlers.ts המתאים בנושא, או חדש ב-app/
+  זכות חדשה במסך התוצאות    → results/rights/XxxBreakdown.tsx, ומרכיבים אותה ב-ResultsView.tsx
+  טיפוס תוצאה חדש           → results/types.ts
+  עזר עיצוב משותף לתוצאות   → results/format.ts (עזר של רכיב אחד נשאר בקובץ שלו)
+  רכיב שמשמש כמה מסכים      → components/
+  hook כללי                 → hooks/
+
+כללים:
+  רכיבים מוגדרים ברמת המודול, לעולם לא בתוך גוף של רכיב אחר (אחרת הם נבנים מחדש בכל רינדור ושדות מאבדים פוקוס).
+  state של הטופס נשאר ב-App. הסקשנים מקבלים props בלבד (Pick<EditorSectionProps, …>) ולא מחזיקים state משלהם.
+  ייבוא טיפוסים: import type.
+  לפני קומיט: npm run build ו-npx eslint src — בלי שגיאות חדשות.
 ```
 
 ---

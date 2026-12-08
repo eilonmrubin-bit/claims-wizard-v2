@@ -1,0 +1,542 @@
+// Types for SSOT data
+export interface ClaimSummaryRight {
+  right_id: string;
+  name: string;
+  full_amount: number;
+  after_limitation: number;
+  after_deductions: number;
+  deduction_amount: number;
+  show: boolean;
+  limitation_type: string;
+  limitation_excluded: number;
+}
+
+interface EmploymentSummary {
+  worker_name?: string;
+  defendant_name?: string;
+  total_duration_display: string;
+  worked_duration_display: string;
+  filing_date?: string;
+  filing_date_display: string;
+}
+
+export interface ClaimSummary {
+  total_before_limitation: number;
+  total_after_limitation: number;
+  total_after_deductions: number;
+  per_right: ClaimSummaryRight[];
+  employment_summary: EmploymentSummary;
+}
+
+interface OvertimeMonthlyBreakdown {
+  month: [number, number];
+  claim_amount: number;
+  regular_hours: number;
+  ot_hours: number;
+  shifts_count: number;
+}
+
+export interface OvertimeResult {
+  total_claim: number;
+  monthly_breakdown: OvertimeMonthlyBreakdown[];
+}
+
+// Shift pricing breakdown item
+interface PricingBreakdownItem {
+  hours: number;
+  tier: 0 | 1 | 2;
+  in_rest: boolean;
+  rate_multiplier: number;
+  claim_multiplier: number;
+  hourly_wage: number;
+  claim_amount: number;
+}
+
+// Full shift data from SSOT
+export interface ShiftData {
+  id: string;
+  date: string;
+  assigned_day: string;
+  shift_index: number;
+  effective_period_id: string;
+  week_id: string;
+  assigned_week: string;
+  start: string;
+  end: string;
+  net_hours: number;
+  threshold: number;
+  threshold_reason: string;
+  regular_hours: number;
+  ot_tier1_hours: number;
+  ot_tier2_hours: number;
+  daily_ot_hours: number;
+  weekly_ot_hours: number;
+  rest_window_regular_hours: number;
+  rest_window_ot_tier1_hours: number;
+  rest_window_ot_tier2_hours: number;
+  non_rest_regular_hours: number;
+  non_rest_ot_tier1_hours: number;
+  non_rest_ot_tier2_hours: number;
+  claim_amount?: number;
+  pricing_breakdown?: PricingBreakdownItem[];
+}
+
+// Week data from SSOT
+export interface WeekData {
+  id: string;
+  year: number;
+  week_number: number;
+  start_date: string;
+  end_date: string;
+  distinct_work_days: number;
+  week_type: 5 | 6;
+  total_regular_hours: number;
+  weekly_ot_hours: number;
+  weekly_threshold: number;
+  rest_window_start?: string;
+  rest_window_end?: string;
+  rest_window_work_hours: number;
+  is_partial: boolean;
+  partial_reason?: string;
+  partial_detail?: string;
+}
+
+export interface HolidayEntry {
+  name: string;
+  hebrew_date: string;
+  gregorian_date: string;
+  employed_on_date: boolean;
+  before_seniority?: boolean;
+  day_of_week: string;
+  week_type?: number;
+  is_rest_day: boolean;
+  is_eve_of_rest: boolean;
+  excluded: boolean;
+  exclude_reason?: string;
+  removed_from_pattern?: boolean;
+  entitled: boolean;
+  day_value?: number;
+  claim_amount?: number;
+}
+
+export interface HolidayYearResult {
+  year: number;
+  holidays: HolidayEntry[];
+  election_day_entitled: boolean;
+  election_day_value?: number;
+  total_entitled_days: number;
+  total_claim: number;
+}
+
+export interface HolidaysResult {
+  seniority_eligibility_date?: string;
+  per_year: HolidayYearResult[];
+  grand_total_days: number;
+  grand_total_claim: number;
+}
+
+interface SeverancePeriodSummary {
+  effective_period_id: string;
+  start: string;
+  end: string;
+  months_count: number;
+  avg_job_scope: number;
+  avg_salary_monthly: number | null;
+  subtotal: number;
+}
+
+export interface SeveranceMonthlyDetail {
+  month: [number, number];
+  effective_period_id: string;
+  calendar_days_employed: number;
+  total_calendar_days: number;
+  partial_fraction: number;
+  job_scope: number;
+  salary_used: number;
+  amount: number;
+}
+
+interface SeveranceSectionData {
+  base_total: number;
+  ot_total: number;
+  recreation_total: number;
+  recreation_pending: boolean;
+  grand_total: number;
+  base_monthly_detail: SeveranceMonthlyDetail[];
+  period_summaries: SeverancePeriodSummary[];
+}
+
+interface Section14Comparison {
+  actual_deposits: number;
+  required_contributions_total: number;
+  difference: number;
+  status: string; // "holds" | "falls"
+}
+
+export interface OtAdditionMonthlyDetail {
+  month: [number, number];
+  effective_period_id: string;
+  full_ot_monthly_pay: number;
+  job_scope: number;
+  amount: number;
+}
+
+interface OtAdditionData {
+  rate: number;
+  total: number;
+  monthly_detail: OtAdditionMonthlyDetail[];
+}
+
+interface RecreationAdditionMonthlyDetail {
+  month: [number, number];
+  annual_recreation_value: number;
+  monthly_value: number;
+  partial_fraction: number;
+  amount: number;
+}
+
+interface RecreationAdditionData {
+  rate: number;
+  total: number;
+  recreation_pending: boolean;
+  monthly_detail: RecreationAdditionMonthlyDetail[];
+}
+
+export interface SeveranceResult {
+  eligible: boolean;
+  ineligible_reason: string | null;
+  termination_reason: string;
+  industry: string;
+  path: string; // "contributions" | "section_14_holds" | "section_14_falls"
+  section_14_status: string | null;
+  limitation_type: string;
+  severance_rate: number;
+  contribution_rate: number;
+  last_salary_info: {
+    last_salary: number;
+    method: string;
+    salary_changed_in_last_year: boolean;
+  };
+  full_severance: SeveranceSectionData;
+  required_contributions: SeveranceSectionData;
+  ot_addition: OtAdditionData | null;
+  recreation_addition: RecreationAdditionData | null;
+  section_14_comparison: Section14Comparison | null;
+  claim_before_deductions: number;
+  deduction_override: number | null;
+  total_claim: number;
+}
+
+export interface RecreationDayValueSegment {
+  segment_start: string;
+  segment_end: string;
+  day_value: number;
+  day_value_effective_date: string;
+  weight: number;
+  segment_value: number;
+}
+
+export interface RecreationYearData {
+  year_number: number;
+  year_start: string;
+  year_end: string;
+  is_partial: boolean;
+  partial_fraction: number | null;
+  seniority_years: number;
+  base_days: number;
+  avg_scope: number;
+  entitled_days: number;
+  segments: RecreationDayValueSegment[];
+  entitled_value: number;
+}
+
+export interface RecreationResult {
+  entitled: boolean;
+  not_entitled_reason: string | null;
+  industry: string;
+  industry_fallback_used: boolean;
+  years: RecreationYearData[];
+  grand_total_days: number;
+  grand_total_value: number;
+}
+
+export interface VacationWeekTypeSegment {
+  segment_start: string;
+  segment_end: string;
+  week_type: string;  // "five_day" | "six_day"
+  weeks_count: number;
+  weight: number;
+  base_days: number;
+  weighted_days: number;
+}
+
+export interface VacationYearData {
+  year: number;
+  year_start: string;
+  year_end: string;
+  is_partial: boolean;
+  partial_fraction: number | null;
+  partial_description: string;
+  seniority_years: number;
+  age_at_year_start: number | null;
+  age_55_split: boolean;
+  is_55_plus?: boolean;
+  week_type_segments: VacationWeekTypeSegment[];
+  weighted_base_days: number;
+  entitled_days: number;
+  avg_daily_salary: number;
+  year_value: number;
+  claimable_fraction?: number | null;  // 1.0=full, 0.0=excluded, 0<x<1=partial (split by limitation)
+  // Used-days deduction (backend Phase 3)
+  used_days_applied?: number;
+  used_days_value?: number;
+  net_days?: number;
+  net_value?: number;
+  claimable_days?: number;
+  claimable_value?: number;
+}
+
+export interface VacationResult {
+  entitled: boolean;
+  industry: string;
+  seniority_basis: string;  // "employer" | "industry"
+  years: VacationYearData[];
+  grand_total_days: number;
+  grand_total_value: number;
+  claimable_total_days?: number;  // Days after limitation (computed by backend)
+  deduct_used_days?: boolean;
+  used_days_order?: string;
+  used_days_input?: number;
+  grand_total_used_days?: number;
+  grand_total_used_value?: number;
+  used_days_unallocated?: number;
+  grand_total_net_days?: number;
+  grand_total_net_value?: number;
+}
+
+export interface PensionMonthData {
+  month: [number, number];
+  month_start: string;
+  salary_monthly: number;
+  job_scope: number;
+  pension_rate: number;
+  month_value: number;
+}
+
+export interface PensionResult {
+  entitled: boolean;
+  industry: string;
+  months: PensionMonthData[];
+  grand_total_value: number;
+}
+
+// Training Fund types
+interface TrainingFundSegment {
+  days: number;
+  days_total: number;
+  employer_rate: number;
+  employee_rate: number;
+  eligible: boolean;
+  tier_source: 'industry' | 'custom';
+  segment_required: number;
+}
+
+export interface TrainingFundMonthDetail {
+  month: [number, number];
+  effective_period_id: string;
+  salary_base: number;
+  recreation_component: number;
+  total_regular_hours: number;        // from PMR
+  month_total_regular_hours: number;  // from MonthAggregate
+  hours_weight: number;               // = total / month_total
+  eligible_this_month: boolean;
+  seniority_years: number | null;
+  is_split_month: boolean;
+  month_required: number;
+  segments: TrainingFundSegment[];
+}
+
+interface TrainingFundMonthlyBreakdown {
+  month: [number, number];
+  claim_amount: number;
+}
+
+export interface TrainingFundResult {
+  eligible: boolean;
+  ineligible_reason: string | null;
+  industry: string;
+  is_construction_foreman: boolean;
+  used_custom_tiers: boolean;
+  recreation_pending: boolean;
+  monthly_detail: TrainingFundMonthDetail[];
+  required_total: number;
+  actual_deposits: number;
+  claim_before_deductions: number;
+  monthly_breakdown: TrainingFundMonthlyBreakdown[];
+}
+
+interface TravelWeekDetail {
+  week_start: string;
+  week_end: string;
+  effective_period_id: string;
+  work_days: number;
+  cycle_position: number | null;
+  week_pattern: string;  // "full_lodging" | "daily_return" | "no_lodging"
+  travel_days: number;
+  daily_rate: number;
+  week_travel_value: number;
+}
+
+export interface TravelMonthlyBreakdown {
+  month: [number, number];
+  travel_days: number;
+  claim_amount: number;
+}
+
+export interface TravelResult {
+  industry: string;
+  daily_rate: number;
+  distance_km: number | null;
+  distance_tier: string | null;  // "standard" | "far" | null
+  has_lodging: boolean;
+  lodging_periods_count: number;
+  weekly_detail: TravelWeekDetail[];
+  monthly_breakdown: TravelMonthlyBreakdown[];
+  grand_total_travel_days: number;
+  grand_total_value: number;
+  claim_before_deductions: number;
+}
+
+// Meal Allowance (אש"ל) types
+export interface MealAllowanceMonthlyBreakdown {
+  month: [number, number];
+  nights: number;
+  nightly_rate: number;
+  claim_amount: number;
+}
+
+export interface MealAllowanceResult {
+  entitled: boolean;
+  not_entitled_reason: string | null;  // "not_construction" | "no_lodging_input" | "disabled"
+  industry: string;
+  monthly_breakdown: MealAllowanceMonthlyBreakdown[];
+  grand_total_nights: number;
+  grand_total_value: number;
+  claim_before_deductions: number;
+}
+
+interface FreezePeriodApplied {
+  name: string;
+  start_date: string;
+  end_date: string;
+  days: number;
+}
+
+export interface LimitationWindow {
+  type_id: string;
+  type_name: string;
+  base_window_start: string;
+  effective_window_start: string;
+  freeze_periods_applied: FreezePeriodApplied[];
+}
+
+interface TimelineSummary {
+  total_employment_days: number;
+  claimable_days_general: number;
+  excluded_days_general: number;
+  claimable_days_vacation?: number;
+  excluded_days_vacation?: number;
+  total_freeze_days: number;
+}
+
+export interface PartialMonth {
+  month: [number, number];  // (year, month)
+  full_amount: number;
+  fraction: number;
+  claimable_amount: number;
+}
+
+export interface LimitationRightResult {
+  limitation_type_id?: string;
+  full_amount?: number;
+  claimable_amount?: number;
+  excluded_amount?: number;
+  claimable_duration?: { display: string; days?: number; years_whole?: number; months_remainder?: number };
+  excluded_duration?: { display: string; days?: number; years_whole?: number; months_remainder?: number } | null;
+  partial_months?: PartialMonth[] | null;
+}
+
+export interface LimitationResults {
+  windows: LimitationWindow[];
+  timeline_data: {
+    filing_date?: string;
+    summary: TimelineSummary;
+  };
+  per_right?: Record<string, LimitationRightResult>;
+}
+
+export interface TotalEmployment {
+  first_day?: string;
+  last_day?: string;
+  total_duration: { display: string };
+  worked_duration: { display: string };
+  gap_duration: { display: string };
+  periods_count: number;
+  gaps_count: number;
+}
+
+export interface SeniorityTotals {
+  at_defendant_months: number;
+  at_defendant_years: number;
+  total_industry_months: number;
+  total_industry_years: number;
+  prior_seniority_months: number;
+}
+
+export interface DeductionResult {
+  show_deduction: boolean;
+}
+
+export interface EffectivePeriodData {
+  id: string;
+  start: string;
+  end: string;
+  salary_amount: number;
+  salary_type: string;
+  salary_net_or_gross: string;
+}
+
+export interface PeriodMonthRecord {
+  effective_period_id: string;
+  month: [number, number];
+  work_days_count: number;
+  shifts_count: number;
+  avg_regular_hours_per_day: number;
+  avg_regular_hours_per_shift: number;
+  salary_input_amount: number;
+  salary_input_type: string;
+  salary_input_net_or_gross: string;
+  salary_gross_amount: number;
+  minimum_wage_value: number;
+  minimum_wage_type: string;
+  minimum_applied: boolean;
+  minimum_gap: number;
+  effective_amount: number;
+  salary_hourly: number;
+  salary_daily: number;
+  salary_monthly: number;
+}
+
+export interface MonthAggregate {
+  month: [number, number];
+  total_regular_hours: number;
+  total_ot_hours: number;
+  total_work_days: number;
+  total_shifts: number;
+  full_time_weekly_hours: number;
+  pattern_weekly_hours: number;
+  employed_days: number;
+  days_in_month: number;
+  raw_scope: number;
+  job_scope: number;
+}

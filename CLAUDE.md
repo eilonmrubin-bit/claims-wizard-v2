@@ -59,6 +59,12 @@
 | השלמת שכר | `docs/skills/salary-completion/SKILL.md` |
 | נתונים סטטיים | `docs/skills/static-data/SKILL.md` |
 
+## פרונטאנד
+
+- **אף קובץ לא עובר ~600 שורות.** `App.tsx` ו-`ResultsView.tsx` הם מעטפות בלבד.
+- סקשן חדש בטופס → `frontend/src/app/sections/`. זכות חדשה בתוצאות → `frontend/src/results/rights/`.
+- הפירוט המלא: "פרונטאנד — מבנה וגודל קבצים" ב-`docs/skills/claims-wizard-spec/SKILL.md`.
+
 ## מדיניות בדיקות
 
 - בדיקות מקרי קצה מהסקיל — חובה
