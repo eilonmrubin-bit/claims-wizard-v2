@@ -82,6 +82,33 @@ def _ot_config_from_settings() -> OTConfig:
         tier1_max_hours=cfg.tier1_max_hours,
     )
 
+def _week_type_by_pmr(daily_records, weeks) -> dict:
+    """Week type for each (effective_period_id, month), for the daily minimum-wage check.
+
+    The week type (OT stage 3) of the majority of the period's work days in that month.
+    A tie goes to the 5-day week. See salary-conversion/SKILL.md §Minimum wage.
+    """
+    from collections import Counter
+    from datetime import timedelta
+    by_date: dict = {}
+    for w in weeks or []:
+        if w.start_date and w.end_date:
+            d = w.start_date
+            while d <= w.end_date:
+                by_date[d] = w.week_type
+                d += timedelta(days=1)
+    counts: dict = {}
+    for dr in daily_records or []:
+        if dr.is_work_day and dr.date in by_date:
+            key = (dr.effective_period_id, (dr.date.year, dr.date.month))
+            counts.setdefault(key, Counter())[by_date[dr.date]] += 1
+    result = {}
+    for key, c in counts.items():
+        five, six = c.get(WeekType.FIVE_DAY, 0), c.get(WeekType.SIX_DAY, 0)
+        result[key] = WeekType.SIX_DAY if six > five else WeekType.FIVE_DAY
+    return result
+
+
 def _format_duration_display(days: int) -> str:
     """Format days into Hebrew display string."""
     if days == 0:
@@ -352,6 +379,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
         if ssot.period_month_records and ssot.effective_periods:
             # Build lookup for effective_period by id
             ep_lookup = {ep.id: ep for ep in ssot.effective_periods}
+            pmr_week_types = _week_type_by_pmr(ssot.daily_records, ssot.weeks)
 
             for pmr in ssot.period_month_records:
                 ep = ep_lookup.get(pmr.effective_period_id)
@@ -362,7 +390,8 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                         input_amount=ep.salary_amount,
                         input_type=ep.salary_type,
                         input_net_or_gross=ep.salary_net_or_gross,
-                        week_type=WeekType.FIVE_DAY,  # Default
+                        week_type=pmr_week_types.get(
+                            (pmr.effective_period_id, pmr.month), WeekType.FIVE_DAY),
                     )
 
         # Step 5b: Job Scope

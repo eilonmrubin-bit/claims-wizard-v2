@@ -233,7 +233,7 @@ effective_date,hourly,daily_5day,daily_6day,monthly
 2025-04-01,34.32,288.35,249.90,6247.67
 ```
 
-**Lookup:** For a given date, find the row with the latest `effective_date` that is ≤ the target date. For daily comparison, use `daily_5day` or `daily_6day` based on the `week_type` from the SSOT for that month.
+**Lookup:** For a given date, find the row with the latest `effective_date` that is ≤ the target date. For daily comparison, use `daily_5day` or `daily_6day` based on the `week_type` from the SSOT for that month. The month's `week_type` per PMR = the week type (OT stage 3) of the majority of that period's work days in the month; a tie → 5-day.
 
 **Update:** When minimum wage changes, add a new row. No code changes needed.
 
