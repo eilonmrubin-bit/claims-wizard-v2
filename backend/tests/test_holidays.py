@@ -626,3 +626,20 @@ class TestSeniorityGate:
             data_path=test_data_path,
         )
         assert result.election_day_entitled is False
+
+
+def test_monthly_salaried_excluded_unless_toggled(test_data_path):
+    """Monthly-salaried worker: holiday pay included in salary (default); toggle includes it."""
+    kwargs = dict(
+        year=2024, rest_day=RestDay.SATURDAY, is_employed_on_date=lambda d: True,
+        get_week_type=lambda d: WeekType.SIX_DAY, get_daily_salary=lambda d: Decimal("250"),
+        get_max_daily_salary_in_year=lambda y: Decimal("250"),
+        seniority_eligibility_date=date(2023, 1, 1), is_employed_in_year=lambda y: True,
+        data_path=test_data_path, election_day_eligible=False,
+    )
+    excluded = calculate_year_entitlement(is_monthly_excluded=lambda d: True, **kwargs)
+    assert excluded.total_claim == Decimal("0")
+    pesach = next(h for h in excluded.holidays if h.name == "פסח")
+    assert pesach.exclude_reason == "עובד בשכר חודשי: דמי החג כלולים בשכר החודשי"
+    included = calculate_year_entitlement(is_monthly_excluded=lambda d: False, **kwargs)
+    assert included.total_claim > Decimal("0")

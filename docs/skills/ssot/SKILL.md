@@ -153,6 +153,11 @@ SSOT.input {
   // דוגמה:
   // {
   //   "travel": { "distance_over_40km": true },
+  //   "vacation": {                               // ניכוי ימים שנוצלו — ראה vacation/SKILL.md §Used Days
+  //     "deduct_used_days": false,                // כבוי כברירת מחדל
+  //     "used_days_total": 8,
+  //     "used_days_order": "claim_period_only"    // | "oldest_first"
+  //   },
   //   "other_right": { "custom_field": "value" }
   // }
 }
@@ -214,6 +219,17 @@ SSOT.total_employment: {
 - `shifts` ← OT pipeline (② stages 1–7, שעות בלבד. stage 8 pricing ממלא claim_amount בפאזה 2).
 - `weeks` ← OT pipeline (② stage 3, מועשר ב-stages 6–7).
 
+### pattern_holidays
+
+```
+SSOT.pattern_holidays: List<{            // חגים שחלו ביום עבודה לפי הדפוס ולא נספרו כימי עבודה (החלטת המשתמש, 08.12.2026)
+  date: date
+  name: string
+  effective_period_id: string
+  pattern_hours: decimal
+}>
+```
+
 ### daily_records
 
 ```
@@ -233,6 +249,10 @@ SSOT.daily_records: List<{
     start_time: time
     end_time: time
   }>
+
+  // ═══ חג ביום עבודה (pipeline שלב 1b) ═══
+  holiday_name: string?                  // חג שחל ביום עבודה לפי הדפוס: התבניות מתרוקנות, לא נוצרת משמרת
+  holiday_pattern_hours: decimal         // שעות הדפוס נטו של אותו יום — נשמרות לחישוב היקף המשרה
 
   // ═══ day_segments (OT stage 3.5 כותב, null עד שרץ) ═══
   day_segments: List<{
@@ -389,8 +409,11 @@ SSOT.month_aggregates: List<{
   total_shifts: integer                  // סה"כ משמרות
 
   // ═══ היקף משרה — מודול היקף משרה (⑤) כותב ═══
-  full_time_hours_base: decimal          // מהגדרות (ברירת מחדל 182)
-  raw_scope: decimal                     // total_regular_hours ÷ full_time_hours_base
+  full_time_weekly_hours: decimal        // מהגדרות (42)
+  pattern_weekly_hours: decimal          // שעות שבועיות ממוצעות לפי הדפוס בימי ההעסקה בחודש
+  employed_days: integer                 // ימים קלנדריים בהעסקה בחודש
+  days_in_month: integer
+  raw_scope: decimal                     // Σ היקף הדפוס ליום ÷ ימי החודש (job-scope/SKILL.md)
   job_scope: decimal                     // min(raw_scope, 1.0)
 }>
 ```
@@ -469,6 +492,7 @@ SSOT.rights_results: {
         is_eve_of_rest: boolean          // output מחושב לתצוגה (day_of_week == eve_of_rest(rest_day))
         excluded: boolean
         exclude_reason: string?
+        removed_from_pattern: boolean    // חל ביום עבודה לפי הדפוס ולא נספר כיום עבודה
         entitled: boolean
         day_value: decimal?              // salary_daily מ-period_month_records ליום החג
         claim_amount: decimal?
@@ -482,7 +506,7 @@ SSOT.rights_results: {
   }
 
   // ═══ חופשה ═══
-  vacation: null                         // טרם הוגדר
+  vacation: VacationResult               // ראה vacation/SKILL.md §SSOT Schema (כולל §Used Days)
 
   // ═══ פיצויי פיטורין ═══
   severance: null                        // טרם הוגדר
@@ -494,7 +518,7 @@ SSOT.rights_results: {
   recreation: null                       // טרם הוגדר
 
   // ═══ השלמת שכר ═══
-  salary_completion: null                // טרם הוגדר
+  salary_completion: SalaryCompletionResult?  // ראה salary-completion/SKILL.md
 
   // ═══ דמי נסיעות ═══
   travel: null                           // טרם הוגדר
@@ -653,7 +677,7 @@ pmr = SSOT.period_month_records[ep="EP3", month=(2024,3)]
   → salary_hourly: 42.00, salary_daily: 336.00, minimum_applied: false
 
 ma = SSOT.month_aggregates[month=(2024,3)]
-  → job_scope: 0.923, total_regular_hours: 168
+  → job_scope: 1.0 (דפוס 42 שעות שבועיות), total_regular_hours: 168
 
 sen = SSOT.seniority_monthly[month=(2024,3)]
   → at_defendant_cumulative: 14, total_industry_years: 3.5

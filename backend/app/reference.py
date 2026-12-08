@@ -14,7 +14,6 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from .modules.job_scope import DEFAULT_FULL_TIME_HOURS_BASE
 from .modules.limitation import DEFAULT_WAR_FREEZE
 from .modules.overtime.config import DEFAULT_CONFIG as OT_DEFAULTS
 from .modules.overtime.stage1_assembly import MAX_GAP_HOURS
@@ -27,7 +26,12 @@ from .modules.pattern_translator import (
     WEEKS_PER_MONTH,
 )
 from .modules.pension import PENSION_RATES
-from .modules.salary_conversion import NET_TO_GROSS_MULTIPLIER
+from .modules.salary_conversion import (
+    DAYS_PER_MONTH_5DAY,
+    DAYS_PER_MONTH_6DAY,
+    DEFAULT_FULL_TIME_HOURS_BASE,
+    NET_TO_GROSS_MULTIPLIER,
+)
 from .utils.static_data import get_static_data
 
 SETTINGS_PATH = Path(__file__).parent.parent / "settings.json"
@@ -70,24 +74,25 @@ def build_reference() -> dict[str, Any]:
 
     # --- Hours and job scope ---------------------------------------------
     hours: list[dict[str, str]] = []
-    weekly_full = raw.get("full_time_weekly_hours")
-    if weekly_full is not None:
-        hours.append(_row(
-            f"{_num(weekly_full)} שעות בשבוע",
-            f"משרה מלאה. היקף המשרה = השעות השבועיות לפי דפוס העבודה ÷ {_num(weekly_full)}, ולכל היותר 100%.",
-            "הגדרות",
-        ))
-        hours.append(_row(
-            f"{_num(monthly_base)} שעות בחודש",
-            f"המרה בין שכר חודשי לשכר שעתי: שעתי = חודשי ÷ {_num(monthly_base)}. בשכר חודשי במשרה חלקית מחלקים גם בהיקף המשרה.",
-            "הגדרות",
-        ))
-    else:
-        hours.append(_row(
-            f"{_num(monthly_base)} שעות בחודש",
-            f"משרה מלאה. היקף המשרה = השעות הרגילות בחודש ÷ {_num(monthly_base)}, ולכל היותר 100%. משמש גם להמרה בין שכר חודשי לשעתי.",
-            "הגדרות",
-        ))
+    weekly_full = settings.full_time_weekly_hours
+    hours.append(_row(
+        f"{_num(weekly_full)} שעות בשבוע",
+        f"משרה מלאה. היקף המשרה = השעות השבועיות לפי דפוס העבודה ÷ {_num(weekly_full)}, ולכל היותר 100%.",
+        "הגדרות",
+    ))
+    hours.append(_row(
+        f"{_num(monthly_base)} שעות בחודש",
+        f"המרה בין שכר חודשי לשכר שעתי: שעתי = חודשי ÷ {_num(monthly_base)}. בשכר חודשי במשרה חלקית מחלקים גם בהיקף המשרה.",
+        "הגדרות",
+    ))
+    day5 = monthly_base / DAYS_PER_MONTH_5DAY
+    day6 = monthly_base / DAYS_PER_MONTH_6DAY
+    hours.append(_row(
+        f"{_num(DAYS_PER_MONTH_5DAY)} / {_num(DAYS_PER_MONTH_6DAY)} ימים בחודש",
+        f"אורך יום מלא לבדיקת שכר מינימום יומי: {_num(monthly_base)} ÷ {_num(DAYS_PER_MONTH_5DAY)} = {_num(round(day5, 2))} שעות (שבוע של 5 ימים), "
+        f"{_num(monthly_base)} ÷ {_num(DAYS_PER_MONTH_6DAY)} = {_num(round(day6, 2))} שעות (שבוע של 6 ימים). ביום קצר יותר המינימום היומי קטן באותו יחס.",
+        "קוד",
+    ))
     hours.append(_row(
         f"{_num(ot.weekly_cap)} שעות בשבוע",
         "תקרת השעות הרגילות בשבוע. שעות מעבר לה הן שעות נוספות שבועיות.",

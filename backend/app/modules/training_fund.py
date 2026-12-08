@@ -301,6 +301,7 @@ def compute_training_fund(
     actual_deposits: Decimal,
     settings_path: Path | None = None,
     right_toggles: dict | None = None,
+    recreation_annual_by_month: dict[tuple[int, int], Decimal] | None = None,
 ) -> TrainingFundData:
     """Compute training fund contribution claims.
 
@@ -356,8 +357,9 @@ def compute_training_fund(
     # Determine if custom tiers were used
     used_custom_tiers = bool(training_fund_tiers)
 
-    # Recreation pending flag (cleaning only, until recreation module exists)
-    recreation_pending = industry == "cleaning"
+    # Cleaning: recreation is part of the base (annual full-time value / 12).
+    # Pending only if the recreation result is not available.
+    recreation_pending = industry == "cleaning" and recreation_annual_by_month is None
 
     monthly_detail: list[TrainingFundMonthDetail] = []
     monthly_breakdown: list[TrainingFundMonthlyBreakdown] = []
@@ -384,8 +386,10 @@ def compute_training_fund(
         job_scope = ma.job_scope if ma else Decimal("1")
 
         # Get salary base
-        salary_base = pmr.salary_monthly
         recreation_component = Decimal("0")
+        if industry == "cleaning" and recreation_annual_by_month is not None:
+            recreation_component = recreation_annual_by_month.get(pmr.month, Decimal("0")) / Decimal("12")
+        salary_base = pmr.salary_monthly + recreation_component
 
         # Get seniority data for this month
         seniority_data = seniority_lookup.get(pmr.month)

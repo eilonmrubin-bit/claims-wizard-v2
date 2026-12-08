@@ -20,7 +20,10 @@ from app.ssot import (
     NetOrGross,
     WeekType,
 )
-from app.modules.job_scope import DEFAULT_FULL_TIME_HOURS_BASE
+DEFAULT_FULL_TIME_HOURS_BASE = Decimal("182")  # Statutory monthly hours (hourly ↔ monthly)
+# Work days in a month for a full day: 182 ÷ 21.67 = 8.4h (5-day week), 182 ÷ 25 = 7.28h (6-day week)
+DAYS_PER_MONTH_5DAY = Decimal("21.67")
+DAYS_PER_MONTH_6DAY = Decimal("25")
 
 
 # Net to gross multiplier
@@ -207,6 +210,7 @@ def convert_salary(
     week_type: WeekType = WeekType.FIVE_DAY,
     full_time_hours_base: Decimal = DEFAULT_FULL_TIME_HOURS_BASE,
     data_path: Path | None = None,
+    monthly_scope: Decimal = Decimal("1"),
 ) -> SalaryConversionResult:
     """Convert salary from input type to all types.
 
@@ -221,6 +225,8 @@ def convert_salary(
         target_date: Date for minimum wage lookup
         week_type: 5-day or 6-day work week
         data_path: Optional path to minimum wage CSV
+        monthly_scope: Pattern job scope (monthly input only): the monthly minimum is
+            scaled by it, and the full-time monthly = amount ÷ scope
 
     Returns:
         SalaryConversionResult with all converted values
@@ -234,6 +240,17 @@ def convert_salary(
     # Step 2: Minimum wage check
     comparison_type = _get_comparison_type(input_type, week_type)
     minimum_wage = get_minimum_wage(target_date, comparison_type, data_path)
+    if input_type == SalaryType.MONTHLY and monthly_scope > 0:
+        # Part-time monthly salary: compare to the minimum for the same scope
+        minimum_wage = minimum_wage * monthly_scope
+    elif input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
+        # Short day/shift: the daily minimum is for a full day (182 ÷ 21.67 or ÷ 25 hours)
+        day_hours = (pattern_avg_hours_per_day if input_type == SalaryType.DAILY
+                     else (pattern_avg_hours_per_shift or Decimal("0")))
+        days_per_month = DAYS_PER_MONTH_6DAY if week_type == WeekType.SIX_DAY else DAYS_PER_MONTH_5DAY
+        full_day = full_time_hours_base / days_per_month
+        if day_hours > 0 and full_day > 0 and day_hours < full_day:
+            minimum_wage = minimum_wage * day_hours / full_day
 
     if gross_amount < minimum_wage:
         effective_amount = minimum_wage
@@ -255,10 +272,11 @@ def convert_salary(
         else:
             hourly = effective_amount / pattern_avg_hours_per_day
     elif input_type == SalaryType.MONTHLY:
-        if full_time_hours_base == 0:
+        if full_time_hours_base == 0 or monthly_scope <= 0:
             hourly = Decimal("0")
         else:
-            hourly = effective_amount / full_time_hours_base
+            # Pay for monthly_scope of a full-time month (182 hours)
+            hourly = effective_amount / (full_time_hours_base * monthly_scope)
     elif input_type == SalaryType.PER_SHIFT:
         if pattern_avg_hours_per_shift is None or pattern_avg_hours_per_shift == 0:
             hourly = Decimal("0")
@@ -291,6 +309,7 @@ def process_period_month_record(
     input_net_or_gross: NetOrGross,
     week_type: WeekType = WeekType.FIVE_DAY,
     data_path: Path | None = None,
+    monthly_scope: Decimal = Decimal("1"),
 ) -> PeriodMonthRecord:
     """Process a PeriodMonthRecord and fill in salary fields.
 
@@ -329,6 +348,7 @@ def process_period_month_record(
         week_type=week_type,
         full_time_hours_base=DEFAULT_FULL_TIME_HOURS_BASE,
         data_path=data_path,
+        monthly_scope=monthly_scope if input_type == SalaryType.MONTHLY else Decimal("1"),
     )
 
     # Update the record

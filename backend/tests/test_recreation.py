@@ -34,7 +34,6 @@ def make_month_aggregates(start: date, end: date, job_scope: Decimal = Decimal("
             month=(current.year, current.month),
             job_scope=job_scope,
             raw_scope=job_scope,
-            full_time_hours_base=Decimal("182"),
         ))
         # Move to next month
         if current.month == 12:

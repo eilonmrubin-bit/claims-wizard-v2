@@ -238,7 +238,7 @@ Per calendar month (cleaning industry only):
 month_full_recreation = (annual_recreation_value / 12) × 0.08333 × month_job_scope
 ```
 
-- `annual_recreation_value` = from recreation right module (future dependency).
+- `annual_recreation_value` = `base_days × day_value` of the recreation employment year that contains the month (full-time, full-year value: NOT `entitled_value`, which is already reduced by scope and partial year; job scope is applied here once). Helper: `pipeline._recreation_annual_by_month`.
 - Until recreation module exists: `recreation_pending = true`, amount = 0.
 - No `partial_fraction` — job_scope already reflects partial months.
 

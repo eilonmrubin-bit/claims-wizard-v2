@@ -2073,3 +2073,17 @@ textarea,
   line-height: 1.6;
   color: var(--c-text-2);
 }
+
+/* Used vacation days (optional deduction) */
+.used-days { display: flex; flex-direction: column; gap: 10px; }
+.used-days-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.used-days-fields { padding-inline-start: 4px; }
+.used-days-order { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.used-days-panel {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--c-border, rgba(0,0,0,0.08));
+  border-radius: 8px;
+  background: var(--c-surface, transparent);
+}
+.used-days-panel-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }

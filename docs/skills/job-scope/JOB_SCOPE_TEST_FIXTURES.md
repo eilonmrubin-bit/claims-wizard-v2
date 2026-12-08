@@ -1,48 +1,43 @@
 # היקף משרה — Test Fixtures
 
+היקף המשרה נגזר מדפוס העבודה: שעות שבועיות ÷ 42 (החלטת המשתמש, 08.12.2026).
+
 ## Test 1: Full-Time
 
-**Input:** 182 regular hours in month
-**Expected:** scope = 182 / 182 = 1.0 (100%)
-
----
+**Input:** pattern Sun–Thu, 8.4 net hours a day (42 weekly), whole month employed.
+**Expected:** scope = 42 / 42 = 1.0
 
 ## Test 2: Part-Time
 
-**Input:** 91 regular hours in month
-**Expected:** scope = 91 / 182 = 0.5 (50%)
+**Input:** pattern Sun–Thu, 4.2 net hours a day (21 weekly).
+**Expected:** scope = 21 / 42 = 0.5
 
----
+## Test 3: Over 42 Weekly Hours — Capped
 
-## Test 3: Over 182 Hours — Capped
+**Input:** pattern Sun–Fri, 9 hours a day (54 weekly).
+**Expected:** raw = 54 / 42 = 1.286, scope = 1.0
 
-**Input:** 200 regular hours in month
-**Expected:** raw = 200 / 182 = 1.099, effective = 1.0 (capped)
+## Test 4: No Pattern Hours
 
----
-
-## Test 4: Zero Hours
-
-**Input:** 0 regular hours in month
+**Input:** employed, but the pattern has no work days.
 **Expected:** scope = 0.0
-
----
 
 ## Test 5: Partial Month (Started Mid-Month)
 
-**Input:** Employment started on the 15th. 80 regular hours in the month.
-**Expected:** scope = 80 / 182 = 0.4396...
+**Input:** full-time pattern, employment starts 16.03.2024 (16 of 31 days).
+**Expected:** scope = 16 / 31
 
----
+## Test 6: Pattern Change Mid-Month
 
-## Test 6: Varying Scope Across Months
+**Input:** April 2024 (30 days): 1–15 full-time pattern, 16–30 half-time pattern.
+**Expected:** scope = (15 × 1.0 + 15 × 0.5) / 30 = 0.75
 
-**Input:**
-- January: 160 regular hours
-- February: 182 regular hours
-- March: 100 regular hours
+## Test 7: Short Month, Full-Time
 
-**Expected:**
-- January: 0.8791...
-- February: 1.0
-- March: 0.5494...
+**Input:** full-time pattern, February 2024 (fewer work days than an average month).
+**Expected:** scope = 1.0 — the number of work days in a calendar month does not change the scope.
+
+## Test 8: Holiday on a Work Day
+
+**Input:** full-time pattern; a holiday falls on a pattern work day (no shift that day).
+**Expected:** scope = 1.0 — the holiday keeps its pattern hours.
