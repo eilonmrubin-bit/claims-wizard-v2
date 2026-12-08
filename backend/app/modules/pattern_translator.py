@@ -561,7 +561,10 @@ def translate_level_b(pattern: PatternLevelB, rest_day: RestDay) -> WorkPattern:
     while current <= pattern.end:
         # Calculate which week in the cycle
         # Count full weeks since start
-        days_from_start = (current - pattern.start).days
+        # Calendar weeks (Sunday–Saturday) since the week containing pattern.start
+        # (skill: weekNumber(pattern.start)). Counting 7-day blocks from the start date made
+        # a cycle "week" run Monday–Sunday when the pattern starts on a Monday.
+        days_from_start = (current - (pattern.start - timedelta(days=days_since_sunday))).days
         week_number = days_from_start // 7
         cycle_index = week_number % pattern.cycle_length
 
@@ -882,8 +885,15 @@ def translate(
             source_lookup[source.id] = source
 
     for pattern in work_patterns:
+        # A cyclic pattern sent with a converted source (pattern_sources[].level_b_data) uses
+        # the source: there each shift's break is already a time range and overnight anchors
+        # are resolved. The raw work_patterns[].level_b keeps break_minutes on the shift
+        # entries, which are not part of DayShifts and were silently dropped (12 h instead of 11.5).
+        src = source_lookup.get(pattern.id)
+        has_converted_source = bool(src and src.type == PatternType.CYCLIC and src.level_b_data)
+
         # Check if WorkPattern itself has cyclic pattern info (from frontend)
-        if pattern.pattern_type == SSOTPatternType.CYCLIC and pattern.level_b:
+        if pattern.pattern_type == SSOTPatternType.CYCLIC and pattern.level_b and not has_converted_source:
             # Convert SSOT level_b to translator PatternLevelB format
             level_b_data = convert_ssot_level_b_to_translator(pattern, pattern.level_b)
 
