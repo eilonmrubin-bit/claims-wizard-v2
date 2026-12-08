@@ -1138,6 +1138,14 @@ body {
 }
 
 /* Printing: only the content */
+/* Light/dark switch: colours change in one frame. Transitions on thousands of
+   elements at once made the switch freeze for half a second. */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
 @media print {
   .app-chrome,
   .app-side,
@@ -1985,11 +1993,6 @@ textarea,
     transform: scale(0.97);
   }
 
-  /* Light/dark switch fades instead of flashing */
-  html.theme-fading,
-  html.theme-fading * {
-    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease !important;
-  }
 }
 
 @media print {
