@@ -22,6 +22,7 @@ from .ssot import (
     TimelineWorkPeriod,
     TimelineSummary,
     WeekType,
+    SalaryType,
     SeveranceLimitationType,
 )
 from .errors import PipelineError, PipelineResult, ValidationError
@@ -548,6 +549,17 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                             return w.week_type
                 return WeekType.FIVE_DAY
 
+            # Monthly-salaried worker: holiday pay is included in the salary unless the
+            # user turns on right_toggles.holidays.include_monthly (default off)
+            include_monthly = ssot.input.right_toggles.get("holidays", {}).get("include_monthly", False)
+            ep_salary_type = {ep.id: ep.salary_type for ep in ssot.effective_periods}
+
+            def is_monthly_excluded(d: date) -> bool:
+                if include_monthly:
+                    return False
+                dr = daily_lookup.get(d)
+                return bool(dr) and ep_salary_type.get(dr.effective_period_id) == SalaryType.MONTHLY
+
             def get_daily_salary(d: date) -> Decimal:
                 dr = daily_lookup.get(d)
                 if dr:
@@ -578,6 +590,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 seniority_eligibility_date=seniority_eligibility_date,
                 is_employed_in_year=is_employed_in_year,
                 election_day_eligible=(ssot.input.industry == "construction"),
+                is_monthly_excluded=is_monthly_excluded,
             )
 
             removed_dates = {ph.date for ph in ssot.pattern_holidays}

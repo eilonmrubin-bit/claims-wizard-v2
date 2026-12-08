@@ -303,6 +303,15 @@ function eve_of_rest(rest_day):
 
 ---
 
+## Monthly-Salaried Worker (החלטת המשתמש, 08.12.2026)
+
+A holiday that falls in a period whose salary tier is **monthly** is excluded by default with reason "עובד בשכר חודשי: דמי החג כלולים בשכר החודשי" (the monthly salary is not reduced in a month with holidays).
+Input toggle: `right_toggles.holidays.include_monthly` (default `false`). When `true`, monthly periods are treated like the others. Election day is not affected.
+
+## Holiday on a Pattern Work Day (החלטת המשתמש, 08.12.2026)
+
+A holiday that falls on a pattern work day is not a work day: pipeline step 1b empties its shift templates (no shift, overtime or travel day). Its net pattern hours count as paid hours for job scope. The holiday entry is flagged `removed_from_pattern`, and the results show an explanation in the holidays table and under the claim summary.
+
 ## Week Type Source
 
 The week type (5 or 6) is determined **per holiday individually** — look up the week_type of the specific calendar week in which the holiday falls. This value is stored in the SSOT `weeks` data (written by the overtime pipeline).

@@ -143,6 +143,7 @@ def calculate_year_entitlement(
     is_employed_in_year: Callable[[int], bool],
     data_path: Path | None = None,
     election_day_eligible: bool = True,
+    is_monthly_excluded: Callable[[date], bool] | None = None,
 ) -> HolidayYearResult:
     """Calculate holiday entitlement for a single calendar year.
 
@@ -211,6 +212,9 @@ def calculate_year_entitlement(
         elif week_type == WeekType.FIVE_DAY and is_eve:
             excluded = True
             exclude_reason = "חג שחל בערב מנוחה (שבוע 5 ימים)"
+        elif is_monthly_excluded is not None and is_monthly_excluded(h.gregorian_date):
+            excluded = True
+            exclude_reason = "עובד בשכר חודשי: דמי החג כלולים בשכר החודשי"
 
         entitled = employed and not before_seniority and not excluded
 
@@ -276,6 +280,7 @@ def calculate_all_years(
     is_employed_in_year: Callable[[int], bool],
     data_path: Path | None = None,
     election_day_eligible: bool = True,
+    is_monthly_excluded: Callable[[date], bool] | None = None,
 ) -> HolidaysResult:
     """Calculate holiday entitlement for all years in employment period.
 
@@ -313,6 +318,7 @@ def calculate_all_years(
             is_employed_in_year=is_employed_in_year,
             data_path=data_path,
             election_day_eligible=election_day_eligible,
+            is_monthly_excluded=is_monthly_excluded,
         )
         result.per_year.append(year_result)
         result.grand_total_days += year_result.total_entitled_days
