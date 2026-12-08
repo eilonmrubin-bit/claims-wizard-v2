@@ -205,9 +205,11 @@ def convert_salary(
     else:
         gross_amount = input_amount
 
-    # Step 2: Minimum wage check — always per hour (user decision 08.12.2026).
-    # The input is converted to an hourly rate with the pattern's hours and compared to
-    # the hourly minimum; the minimum is then expressed back in the input's unit.
+    # Step 2: Minimum wage check (user decision 08.12.2026).
+    # Monthly salary: compared to the monthly minimum × job scope.
+    # Hourly, daily and per-shift: compared per hour — the input is divided by the
+    # pattern's hours per unit and compared to the hourly minimum (so a long day or
+    # shift is checked by its real hours). The minimum is expressed in the input's unit.
     if input_type == SalaryType.HOURLY:
         hours_per_unit = Decimal("1")
     elif input_type == SalaryType.DAILY:
@@ -219,9 +221,13 @@ def convert_salary(
     else:
         raise ValueError(f"Unknown salary type: {input_type}")
 
-    comparison_type = "hourly"
-    hourly_minimum = get_minimum_wage(target_date, comparison_type, data_path)
-    minimum_wage = hourly_minimum * hours_per_unit  # in the input's unit
+    if input_type == SalaryType.MONTHLY:
+        comparison_type = "monthly"
+        minimum_wage = get_minimum_wage(target_date, comparison_type, data_path) * monthly_scope
+    else:
+        comparison_type = "hourly"
+        hourly_minimum = get_minimum_wage(target_date, comparison_type, data_path)
+        minimum_wage = hourly_minimum * hours_per_unit  # in the input's unit
 
     if hours_per_unit > 0 and gross_amount < minimum_wage:
         effective_amount = minimum_wage

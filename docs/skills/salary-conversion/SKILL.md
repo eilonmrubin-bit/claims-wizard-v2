@@ -79,21 +79,20 @@ else:
 
 ---
 
-## Step 2: Minimum Wage Check — per hour (החלטת המשתמש, 08.12.2026)
+## Step 2: Minimum Wage Check (החלטת המשתמש, 08.12.2026)
 
-Every salary type is converted to an hourly rate with the hours it pays for, and compared to the **hourly** minimum wage. Then the minimum is expressed back in the input's unit:
+**Monthly salary** is compared to the **monthly** minimum × job scope (`pattern_scope`, job-scope/SKILL.md).
 
-| Input Type | Hours per unit |
-|------------|----------------|
-| שעתי (hourly) | 1 |
-| יומי (daily) | `pattern_avg_hours_per_day` |
-| חודשי (monthly) | `182 × pattern_scope` (job-scope/SKILL.md) |
-| לפי משמרת (per-shift) | `pattern_avg_hours_per_shift` |
+**Hourly, daily and per-shift salary** is converted to an hourly rate with the hours it pays for, and compared to the **hourly** minimum. The minimum is then expressed back in the input's unit:
+
+| Input Type | Comparison | Minimum in the input's unit |
+|------------|-----------|-----------------------------|
+| שעתי (hourly) | hourly | `hourly_min` |
+| יומי (daily) | hourly | `hourly_min × pattern_avg_hours_per_day` |
+| לפי משמרת (per-shift) | hourly | `hourly_min × pattern_avg_hours_per_shift` |
+| חודשי (monthly) | monthly | `monthly_min × pattern_scope` |
 
 ```
-hourly_minimum = getMinimumWage(date, "hourly")
-minimum        = hourly_minimum × hours_per_unit        // in the input's unit
-
 if gross < minimum:
   effective = minimum
   minimum_applied = true
@@ -104,7 +103,7 @@ else:
   minimum_gap = 0
 ```
 
-Why per hour: the monthly and daily minimums are full-time / full-day amounts. Per-hour comparison handles part-time, short days and long days (a 12-hour shift paid 300 ₪ is 25 ₪/h — below the minimum, although above the daily minimum) the same way. The published monthly and daily minimums equal the hourly minimum × 182 / 8.4 / 7.28 up to rounding of the hourly figure. **Deliberate (user, 08.12.2026):** the comparison uses the published (rounded) hourly minimum, not monthly ÷ 182. The resulting gap (up to ~1.5 ₪ a month for a monthly salary) is negligible and errs in the employer's favor, which suits a claim where the burden of proof is on the worker.
+Why daily and per-shift go per hour: the daily minimum is for a full day. A day or shift longer than that would otherwise pass while the hourly rate is below the minimum (a 12-hour shift paid 300 ₪ is 25 ₪/h — below the minimum, although above the daily minimum). A shorter day is handled the same way. A monthly salary pays for the month at the job scope, so it is compared to the monthly minimum × scope.
 
 ---
 
@@ -201,7 +200,7 @@ SalaryData {
 
       // Minimum wage check
       minimum_wage_value: decimal        // the minimum for comparison type
-      minimum_wage_type: string          // always "hourly" (comparison is per hour)
+      minimum_wage_type: string          // "monthly" for monthly input, otherwise "hourly"
       minimum_applied: boolean
       minimum_gap: decimal               // 0 if not applied
 
