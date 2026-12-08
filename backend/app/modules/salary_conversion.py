@@ -18,7 +18,6 @@ from app.ssot import (
     EffectivePeriod,
     SalaryType,
     NetOrGross,
-    WeekType,
 )
 DEFAULT_FULL_TIME_HOURS_BASE = Decimal("182")  # Statutory monthly hours (hourly ↔ monthly)
 
