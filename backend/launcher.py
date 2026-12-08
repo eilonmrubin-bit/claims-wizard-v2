@@ -62,9 +62,15 @@ def _is_healthy() -> bool:
         return False
 
 
-def _port_free() -> bool:
+def _port_in_use() -> bool:
+    """Check by binding, not connecting: on Windows a connect to a closed local port
+    takes ~2 seconds to be refused, while a bind attempt answers immediately."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        return s.connect_ex(("127.0.0.1", PORT)) != 0
+        try:
+            s.bind(("127.0.0.1", PORT))
+        except OSError:
+            return True
+    return False
 
 
 def _find_app_browser() -> str | None:
@@ -116,12 +122,12 @@ def _open_window() -> bool:
 
 
 def main() -> None:
-    if _is_healthy():
-        # Already running: just show another window
-        _open_window()
-        return
-    if not _port_free():
-        _show_error(f"פורט {PORT} תפוס על ידי תוכנה אחרת. סגור אותה ונסה שוב.")
+    if _port_in_use():
+        if _is_healthy():
+            # Already running: just show another window
+            _open_window()
+        else:
+            _show_error(f"פורט {PORT} תפוס על ידי תוכנה אחרת. סגור אותה ונסה שוב.")
         return
 
     # Saved cases live next to the EXE so they survive restarts and can be copied
