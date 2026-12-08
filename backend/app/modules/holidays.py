@@ -27,7 +27,7 @@ HOLIDAY_NAMES = {
     "rosh_hashana_2": "ראש השנה ב'",
     "yom_kippur": "יום כיפור",
     "sukkot": "סוכות",
-    "hoshana_raba": "הושענא רבה",
+    "shmini_atzeret": "שמיני עצרת",
     "pesach": "פסח",
     "pesach_7": "שביעי של פסח",
     "yom_haatzmaut": "יום העצמאות",

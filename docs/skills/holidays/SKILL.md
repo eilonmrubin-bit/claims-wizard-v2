@@ -77,11 +77,13 @@ The 9 holidays eligible for pay:
 | 2 | ראש השנה ב' | ב' תשרי |
 | 3 | יום כיפור | י' תשרי |
 | 4 | סוכות | ט"ו תשרי |
-| 5 | הושענא רבה | כ"א תשרי |
+| 5 | שמיני עצרת (שמחת תורה) | כ"ב תשרי |
 | 6 | פסח (יום ראשון) | ט"ו ניסן |
 | 7 | שביעי של פסח | כ"א ניסן |
 | 8 | יום העצמאות | ה' אייר |
 | 9 | שבועות | ו' סיוון |
+
+Sukkot = 2 paid days: ט"ו תשרי and כ"ב תשרי (שמיני עצרת). הושענא רבה (כ"א תשרי) is חול המועד, not a paid holiday. Source: https://www.kolzchut.org.il/he/חגים_יהודיים
 
 Plus, **construction industry only**: **יום בחירה** — 1 additional entitled day per year (not tied to a specific date). Source: צו ההרחבה בענף הבנייה; the general extension order and the cleaning order have no such day (https://www.kolzchut.org.il/he/דמי_חגים).
 
@@ -108,7 +110,7 @@ year,holiday_id,hebrew_date,gregorian_date
 2024,rosh_hashana_2,ב' תשרי,2024-10-04
 2024,yom_kippur,י' תשרי,2024-10-12
 2024,sukkot,ט"ו תשרי,2024-10-17
-2024,hoshana_raba,כ"א תשרי,2024-10-23
+2024,shmini_atzeret,כ"ב תשרי,2024-10-24
 2024,pesach,ט"ו ניסן,2024-04-23
 2024,pesach_7,כ"א ניסן,2024-04-29
 2024,yom_haatzmaut,ה' אייר,2024-05-14

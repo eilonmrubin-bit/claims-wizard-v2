@@ -153,7 +153,7 @@ year,holiday_id,hebrew_date,gregorian_date
 | `rosh_hashana_2` | ראש השנה ב' | ב' תשרי |
 | `yom_kippur` | יום כיפור | י' תשרי |
 | `sukkot` | סוכות | ט"ו תשרי |
-| `hoshana_raba` | הושענא רבה | כ"א תשרי |
+| `shmini_atzeret` | שמיני עצרת | כ"ב תשרי |
 | `pesach` | פסח | ט"ו ניסן |
 | `pesach_7` | שביעי של פסח | כ"א ניסן |
 | `yom_haatzmaut` | יום העצמאות | ה' אייר |
