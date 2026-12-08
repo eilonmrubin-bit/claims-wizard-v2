@@ -828,6 +828,14 @@ class VacationYearData:
     avg_daily_salary: Decimal = Decimal("0")
     year_value: Decimal = Decimal("0")
     claimable_fraction: Decimal | None = None  # 1.0=full, 0.0=excluded, 0<x<1=partial (split by limitation)
+    # Used-days deduction (optional, off by default — vacation/SKILL.md §Used Days).
+    # Written in Phase 3 by apply_used_days, after claimable_fraction is known.
+    used_days_applied: Decimal = Decimal("0")   # used days allocated to this year
+    used_days_value: Decimal = Decimal("0")     # used_days_applied × avg_daily_salary
+    net_days: Decimal = Decimal("0")            # entitled_days − used_days_applied
+    net_value: Decimal = Decimal("0")           # net_days × avg_daily_salary
+    claimable_days: Decimal = Decimal("0")      # days of this year left in the claim after limitation and used days
+    claimable_value: Decimal = Decimal("0")     # claimable_days × avg_daily_salary
 
 
 @dataclass
@@ -844,6 +852,15 @@ class VacationResult:
     grand_total_value: Decimal = Decimal("0")
     # Claimable days after limitation (computed by pipeline after limitation)
     claimable_total_days: Decimal = Decimal("0")
+    # Used-days deduction (optional — vacation/SKILL.md §Used Days)
+    deduct_used_days: bool = False
+    used_days_order: str = ""                        # "oldest_first" | "claim_period_only"
+    used_days_input: Decimal = Decimal("0")          # total days the user entered
+    grand_total_used_days: Decimal = Decimal("0")    # Σ used_days_applied
+    grand_total_used_value: Decimal = Decimal("0")   # Σ used_days_value
+    used_days_unallocated: Decimal = Decimal("0")    # days entered beyond what could be deducted
+    grand_total_net_days: Decimal = Decimal("0")     # Σ net_days
+    grand_total_net_value: Decimal = Decimal("0")    # Σ net_value (amount before limitation)
 
 
 @dataclass

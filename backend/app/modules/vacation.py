@@ -599,3 +599,76 @@ def compute_vacation(
         grand_total_days=grand_total_days,
         grand_total_value=grand_total_value,
     )
+
+
+# =============================================================================
+# §Used Days — optional deduction of days already used (Phase 3)
+# =============================================================================
+
+USED_DAYS_ORDERS = ("claim_period_only", "oldest_first")  # first = default
+
+
+def apply_used_days(
+    vacation: VacationResult,
+    used_days_total: Decimal | None,
+    order: str = "claim_period_only",
+) -> VacationResult:
+    """Deduct a total number of used vacation days and fill claimable days/values.
+
+    Runs after the limitation step has set claimable_fraction on every year.
+    Each year is split into two buckets, in time order:
+      barred part    = entitled_days × (1 − claimable_fraction)
+      claimable part = entitled_days × claimable_fraction
+    Used days consume buckets from the oldest:
+      "claim_period_only" — claimable buckets only (default)
+      "oldest_first"      — all buckets (time-barred ones included)
+    used_days_total None = deduction off: every entitled day is claimed.
+    See docs/skills/vacation/SKILL.md §Used Days.
+    """
+    if order not in USED_DAYS_ORDERS:
+        order = "claim_period_only"
+    deduct = used_days_total is not None
+    remaining = max(Decimal("0"), used_days_total) if deduct else Decimal("0")
+
+    vacation.deduct_used_days = deduct
+    vacation.used_days_order = order if deduct else ""
+    vacation.used_days_input = remaining
+
+    total_used = Decimal("0")
+    total_used_value = Decimal("0")
+    total_net_days = Decimal("0")
+    total_net_value = Decimal("0")
+    total_claimable_days = Decimal("0")
+
+    for y in sorted(vacation.years, key=lambda yd: yd.year):
+        fraction = y.claimable_fraction if y.claimable_fraction is not None else Decimal("1")
+        claimable_part = y.entitled_days * fraction
+        barred_part = y.entitled_days - claimable_part
+
+        used_from_barred = Decimal("0")
+        if order == "oldest_first":
+            used_from_barred = min(remaining, barred_part)
+            remaining -= used_from_barred
+        used_from_claimable = min(remaining, claimable_part)
+        remaining -= used_from_claimable
+
+        y.used_days_applied = used_from_barred + used_from_claimable
+        y.used_days_value = y.used_days_applied * y.avg_daily_salary
+        y.net_days = y.entitled_days - y.used_days_applied
+        y.net_value = y.net_days * y.avg_daily_salary
+        y.claimable_days = claimable_part - used_from_claimable
+        y.claimable_value = y.claimable_days * y.avg_daily_salary
+
+        total_used += y.used_days_applied
+        total_used_value += y.used_days_value
+        total_net_days += y.net_days
+        total_net_value += y.net_value
+        total_claimable_days += y.claimable_days
+
+    vacation.grand_total_used_days = total_used
+    vacation.grand_total_used_value = total_used_value
+    vacation.used_days_unallocated = remaining
+    vacation.grand_total_net_days = total_net_days
+    vacation.grand_total_net_value = total_net_value
+    vacation.claimable_total_days = total_claimable_days
+    return vacation
