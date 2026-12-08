@@ -1145,3 +1145,18 @@ class TestOpenEndedTier:
             if month_index >= 49:  # After threshold fully crossed
                 assert d.eligible_this_month is True
                 assert d.month_required == Decimal("750")  # 10,000 × 0.075
+
+
+def test_cleaning_recreation_in_base():
+    """Cleaning: base = salary_monthly + annual recreation / 12 (training-fund/SKILL.md §Cleaning)."""
+    pmrs = [PeriodMonthRecord(effective_period_id="ep1", month=(2023, 1), salary_monthly=Decimal("6000"))]
+    mas = [MonthAggregate(month=(2023, 1), job_scope=Decimal("0.5"))]
+    result = compute_training_fund(
+        period_month_records=pmrs, month_aggregates=mas, seniority_monthly=[],
+        industry="cleaning", is_construction_foreman=False, training_fund_tiers=[],
+        actual_deposits=Decimal("0"),
+        recreation_annual_by_month={(2023, 1): Decimal("3024")},  # 7 days × 432
+    )
+    assert result.recreation_pending is False
+    # (6000 + 252) × 0.5 × 7.5%
+    assert result.required_total == (Decimal("6000") + Decimal("252")) * Decimal("0.5") * Decimal("0.075")

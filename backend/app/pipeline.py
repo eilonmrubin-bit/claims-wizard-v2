@@ -82,6 +82,31 @@ def _ot_config_from_settings() -> OTConfig:
         tier1_max_hours=cfg.tier1_max_hours,
     )
 
+def _recreation_annual_by_month(ssot) -> dict | None:
+    """Cleaning: full-time annual recreation value for each month (severance + training fund base).
+
+    The annual value is base_days × day value (time-weighted over the year's segments),
+    before partial-year and job-scope reductions: consumers apply the month's job_scope.
+    None when not cleaning or recreation was not computed.
+    """
+    rec = ssot.rights_results.recreation
+    if ssot.input.industry != "cleaning" or not rec or not rec.entitled:
+        return None
+    result: dict = {}
+    for year in rec.years:
+        if not (year.year_start and year.year_end):
+            continue
+        total_w = sum((seg.weight for seg in year.segments), Decimal("0"))
+        avg_day_value = (sum((seg.day_value * seg.weight for seg in year.segments), Decimal("0")) / total_w
+                         if total_w else Decimal("0"))
+        annual_full = Decimal(year.base_days) * avg_day_value
+        cur = date(year.year_start.year, year.year_start.month, 1)
+        while cur <= year.year_end:
+            result[(cur.year, cur.month)] = annual_full
+            cur = date(cur.year + (cur.month == 12), cur.month % 12 + 1, 1)
+    return result
+
+
 def _week_type_by_pmr(daily_records, weeks) -> dict:
     """Week type for each (effective_period_id, month), for the daily minimum-wage check.
 
@@ -540,23 +565,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             actual_deposits = ssot.input.deductions_input.get("severance", Decimal("0"))
 
             # Build recreation_annual_by_month for cleaning industry
-            recreation_annual_by_month = None
-            if (ssot.input.industry == "cleaning" and
-                    ssot.rights_results.recreation and
-                    ssot.rights_results.recreation.entitled):
-                recreation_annual_by_month = {}
-                for year in ssot.rights_results.recreation.years:
-                    if year.year_start and year.year_end:
-                        # Map every month that falls within this employment year
-                        cur = date(year.year_start.year, year.year_start.month, 1)
-                        end = year.year_end
-                        while cur <= end:
-                            recreation_annual_by_month[(cur.year, cur.month)] = year.entitled_value
-                            # Advance one month
-                            if cur.month == 12:
-                                cur = date(cur.year + 1, 1, 1)
-                            else:
-                                cur = date(cur.year, cur.month + 1, 1)
+            recreation_annual_by_month = _recreation_annual_by_month(ssot)
 
             severance_result = compute_severance(
                 termination_reason=ssot.input.termination_reason,
@@ -606,6 +615,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 training_fund_tiers=ssot.input.training_fund_tiers,
                 actual_deposits=ssot.input.deductions_input.get("training_fund", Decimal("0")),
                 right_toggles=ssot.input.right_toggles,
+                recreation_annual_by_month=_recreation_annual_by_month(ssot),
             )
             ssot.rights_results.training_fund = training_fund_result
 
