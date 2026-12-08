@@ -111,8 +111,22 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
         setCopySourceDay(null);
       }
     };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setCopiedDay(null);
+        setCopySourceDay(null);
+      }
+    };
+    // Outside the panel the cursor shows "cancel": a click there exits copy mode
+    const previousCursor = document.body.style.cursor;
+    document.body.style.cursor = 'not-allowed';
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.body.style.cursor = previousCursor;
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, [copiedDay]);
 
   const toggleDay = (day: number, checked: boolean) => {
@@ -257,7 +271,7 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
   });
 
   return (
-    <div className="week-panel" ref={weekPanelRef}>
+    <div className="week-panel" ref={weekPanelRef} style={copiedDay ? { cursor: 'default' } : undefined}>
       {/* Week-level buttons */}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 4, marginBottom: 8 }}>
         {onCopyWeek && (
@@ -299,7 +313,7 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
 
           return (
             <Dropdown key={day} menu={dayContextMenu(day)} trigger={['contextMenu']}>
-              <Tooltip title={isTarget ? 'לחץ להדבקה' : 'לחץ לעריכה'}>
+              <Tooltip title={isTarget ? 'לחץ להדבקה (Esc או לחיצה מחוץ ללוח לסיום)' : 'לחץ לעריכה'}>
                 <div
                   className={cellClass}
                   role="button"

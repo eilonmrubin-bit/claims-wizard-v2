@@ -621,3 +621,24 @@ def test_hourly_salary_avg_daily_correct():
     assert result.years[0].avg_daily_salary == Decimal("400")
     # year_value = 12 days × 400 = 4800
     assert result.years[0].year_value == Decimal("4800")
+
+
+# =============================================================================
+# Employment gap inside a calendar year (user decision 2026-12-08)
+# =============================================================================
+
+def test_gap_year_is_partial_by_actual_work_days():
+    """A year with only Jan-Mar employed (gap afterwards) is prorated, not a full year."""
+    from app.modules.vacation import _count_work_days_in_year
+
+    periods = [
+        EmploymentPeriod(id="EP1", start=date(2018, 5, 1), end=date(2020, 3, 31)),
+        EmploymentPeriod(id="EP2", start=date(2021, 1, 1), end=date(2022, 12, 31)),
+    ]
+    patterns = [make_work_pattern(date(2018, 5, 1), date(2022, 12, 31), [0, 1, 2, 3, 4])]
+
+    actual, full = _count_work_days_in_year(2020, date(2020, 1, 1), date(2020, 12, 31), patterns, periods)
+
+    # Sun-Thu days in 2020: 262 in the full year, 65 of them in Jan-Mar
+    assert full == 262
+    assert actual == 65

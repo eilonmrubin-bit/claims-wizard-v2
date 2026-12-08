@@ -14,7 +14,7 @@ call npm run build || goto :error
 cd /d %~dp0backend
 call poetry install --no-root || goto :error
 call poetry run python -m pip install pyinstaller || goto :error
-call poetry run pyinstaller --noconfirm --clean --onefile ^
+call poetry run pyinstaller --noconfirm --clean --onefile --noconsole ^
   --name ClaimsWizard ^
   --icon "%~dp0icon.ico" ^
   --distpath "%~dp0release" ^

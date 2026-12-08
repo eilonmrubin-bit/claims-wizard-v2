@@ -475,3 +475,26 @@ def test_no_intermediate_rounding():
     assert result.years[1].entitled_days == Decimal("2.25")
     # Total: 6.0 (no rounding)
     assert result.grand_total_days == Decimal("6")
+
+
+# =============================================================================
+# Employment gap inside an employment year (user decision 2026-12-08)
+# =============================================================================
+
+def test_year_spanning_gap_counts_only_worked_months():
+    """An employment year with an 8-month gap gets 4/12 of the year (worked months only)."""
+    from app.modules.recreation import _compute_employment_years
+
+    periods = [
+        EmploymentPeriod(id="EP1", start=date(2018, 5, 1), end=date(2020, 3, 31)),
+        EmploymentPeriod(id="EP2", start=date(2021, 1, 1), end=date(2022, 4, 30)),
+    ]
+    years = _compute_employment_years(date(2018, 5, 1), date(2022, 4, 30), periods)
+
+    by_number = {y.year_number: y for y in years}
+    assert by_number[1].whole_months == 12 and not by_number[1].is_partial
+    # Year 2: May 2019 - Apr 2020, employed until Mar 2020 -> 11 months
+    assert by_number[2].is_partial and by_number[2].whole_months == 11
+    # Year 3: May 2020 - Apr 2021, employed Jan-Apr 2021 -> 4 months
+    assert by_number[3].is_partial and by_number[3].whole_months == 4
+    assert by_number[4].whole_months == 12

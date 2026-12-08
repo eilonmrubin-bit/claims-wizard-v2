@@ -137,7 +137,7 @@ class TestCalculateEndpoint:
         assert len(ssot["weeks"]) > 0
 
     def test_calculate_with_missing_employment_periods(self):
-        """Calculate with empty employment_periods should still work (empty SSOT)."""
+        """Calculate with empty axes returns 400 with one Hebrew error per missing axis."""
         input_data = {
             "employment_periods": [],
             "work_patterns": [],
@@ -148,9 +148,10 @@ class TestCalculateEndpoint:
 
         response = client.post("/calculate", json=input_data)
 
-        assert response.status_code == 200
+        assert response.status_code == 400
         data = response.json()
-        assert data["success"] is True
+        assert data["detail"]["phase"] == "weaver"
+        assert len(data["detail"]["errors"]) == 3
 
     def test_calculate_with_invalid_rest_day_returns_400(self):
         """Calculate with invalid rest_day should return 400."""
@@ -421,8 +422,10 @@ class TestErrorHandling:
 
         response = client.post("/calculate", json=input_data)
 
-        # Should succeed but with empty results (no patterns/salary)
-        assert response.status_code == 200
+        assert response.status_code == 400
+        errors = response.json()["detail"]["errors"]
+        assert [e["type"] for e in errors] == ["missing_axis", "missing_axis"]
+        assert "דפוסי עבודה" in errors[0]["message"]
 
     def test_malformed_json_returns_422(self):
         """Malformed JSON should return 422."""
