@@ -107,7 +107,7 @@ class TestGrossNormalization:
 
         # 4800 * 1.12 = 5376, still below minimum 5880.02
         assert result.minimum_applied is True
-        assert result.effective_amount == Decimal("32.30") * Decimal("182")  # hourly minimum × 182
+        assert result.effective_amount == Decimal("5880.02")  # monthly minimum
 
     def test_gross_unchanged(self, test_data_path):
         """Gross input unchanged."""
@@ -333,9 +333,9 @@ class TestEdgeCases:
         )
 
         assert result.minimum_applied is True
-        assert result.effective_amount == Decimal("32.30") * Decimal("182")  # hourly minimum × 182
+        assert result.effective_amount == Decimal("5880.02")  # monthly minimum
         # Gap is from gross (5376) to minimum
-        assert result.minimum_gap == Decimal("32.30") * Decimal("182") - (Decimal("4800") * NET_TO_GROSS_MULTIPLIER)
+        assert result.minimum_gap == Decimal("5880.02") - (Decimal("4800") * NET_TO_GROSS_MULTIPLIER)
 
     def test_zero_salary(self, test_data_path):
         """Zero salary - minimum wage still applies."""
@@ -595,8 +595,8 @@ class TestPartTimeMonthly:
             data_path=test_data_path, monthly_scope=Decimal("0.5"),
         )
         assert r.minimum_applied is True
-        assert r.minimum_gap == Decimal("32.30") * Decimal("91") - Decimal("2500")
-        assert r.salary_monthly == Decimal("32.30") * Decimal("182")
+        assert r.minimum_gap == Decimal("5880.02") * Decimal("0.5") - Decimal("2500")
+        assert r.salary_monthly == Decimal("5880.02")
 
 
 
