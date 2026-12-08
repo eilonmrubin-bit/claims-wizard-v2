@@ -1,0 +1,11 @@
+{
+  "name": "אשף התביעות",
+  "short_name": "אשף התביעות",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#2F3437",
+  "background_color": "#F3F4F6",
+  "icons": [{ "src": "/favicon.ico", "sizes": "16x16 32x32 48x48 64x64", "type": "image/x-icon" }]
+}

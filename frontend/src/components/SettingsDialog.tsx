@@ -1,0 +1,239 @@
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Button, Modal, Segmented, Switch, message } from 'antd';
+import {
+  BgColorsOutlined,
+  FolderOpenOutlined,
+  InfoCircleOutlined,
+  DesktopOutlined,
+  FileTextOutlined,
+  QuestionCircleOutlined,
+  UndoOutlined,
+} from '@ant-design/icons';
+import { usePreferences } from '../preferences';
+import type { Preferences } from '../preferences';
+
+interface Info {
+  app_version: string;
+  cases_dir: string;
+  can_open_folder: boolean;
+}
+
+type SectionKey = 'look' | 'cases' | 'help' | 'window' | 'about';
+
+const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
+  { key: 'look', title: 'מראה', icon: <BgColorsOutlined /> },
+  { key: 'cases', title: 'תיקים', icon: <FileTextOutlined /> },
+  { key: 'help', title: 'עזרה', icon: <QuestionCircleOutlined /> },
+  { key: 'window', title: 'חלון', icon: <DesktopOutlined /> },
+  { key: 'about', title: 'מידע', icon: <InfoCircleOutlined /> },
+];
+
+/** One setting: name and a short explanation on the start side, the control on the end side. */
+function Row({ title, help, children }: { title: string; help?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="set-row">
+      <div className="set-text">
+        <div className="set-title">{title}</div>
+        {help && <div className="set-help">{help}</div>}
+      </div>
+      <div className="set-control">{children}</div>
+    </div>
+  );
+}
+
+/** Program settings. Every change is saved at once; window settings apply from the next start. */
+export default function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { prefs, update, reset } = usePreferences();
+  const [section, setSection] = useState<SectionKey>('look');
+  const [info, setInfo] = useState<Info | null>(null);
+
+  useEffect(() => {
+    if (!open || info) return;
+    fetch('/preferences/info')
+      .then((r) => r.json())
+      .then(setInfo)
+      .catch(() => setInfo(null));
+  }, [open, info]);
+
+  const set = async (changes: Partial<Preferences>, note?: string) => {
+    const ok = await update(changes);
+    if (!ok) message.error('השמירה נכשלה');
+    else if (note) message.info(note);
+  };
+
+  const openFolder = async () => {
+    const r = await fetch('/preferences/open-cases-folder', { method: 'POST' }).catch(() => null);
+    if (!r?.ok) message.error('פתיחת התיקייה נכשלה');
+  };
+
+  const confirmReset = () =>
+    Modal.confirm({
+      title: 'לשחזר את ברירות המחדל?',
+      okText: 'שחזר',
+      cancelText: 'ביטול',
+      onOk: async () => {
+        if (await reset()) message.success('שוחזר');
+        else message.error('השחזור נכשל');
+      },
+    });
+
+  return (
+    <Modal
+      open={open}
+      onCancel={onClose}
+      title="הגדרות"
+      width={780}
+      className="settings-dialog"
+      footer={
+        <div className="set-footer">
+          <Button icon={<UndoOutlined />} onClick={confirmReset}>שחזור ברירות מחדל</Button>
+          <span className="set-footer-note" />
+          <Button type="primary" onClick={onClose}>סגור</Button>
+        </div>
+      }
+    >
+      <div className="set-layout">
+        <nav className="set-nav" aria-label="קטגוריות הגדרות">
+          {SECTIONS.map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              className={`set-nav-item${section === s.key ? ' is-active' : ''}`}
+              aria-current={section === s.key ? 'page' : undefined}
+              onClick={() => setSection(s.key)}
+            >
+              {s.icon}
+              <span>{s.title}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="set-panel" key={section}>
+          {section === 'look' && (
+            <>
+              <h3>מראה</h3>
+              <Row title="ערכת נושא">
+                <Segmented
+                  value={prefs.theme}
+                  onChange={(v) => set({ theme: v as Preferences['theme'] })}
+                  options={[
+                    { value: 'light', label: 'בהיר' },
+                    { value: 'dark', label: 'כהה' },
+                    { value: 'system', label: 'ברירת מחדל של המערכת' },
+                  ]}
+                />
+              </Row>
+              <Row title="גודל תצוגה">
+                <Segmented
+                  value={prefs.ui_scale}
+                  onChange={(v) => set({ ui_scale: v as Preferences['ui_scale'] })}
+                  options={[90, 100, 110, 125, 150].map((n) => ({ value: n, label: `${n}%` }))}
+                />
+              </Row>
+              <Row title="אנימציות">
+                <Switch
+                  checked={prefs.motion === 'on'}
+                  onChange={(on) => set({ motion: on ? 'on' : 'off' })}
+                />
+              </Row>
+            </>
+          )}
+
+          {section === 'cases' && (
+            <>
+              <h3>תיקים</h3>
+              <Row title="מסך פתיחה">
+                <Segmented
+                  value={prefs.start_screen}
+                  onChange={(v) => set({ start_screen: v as Preferences['start_screen'] })}
+                  options={[
+                    { value: 'home', label: 'מסך הבית' },
+                    { value: 'list', label: 'רשימת התיקים' },
+                  ]}
+                />
+              </Row>
+              <Row title="שמירה אוטומטית">
+                <Switch
+                  checked={prefs.autosave}
+                  onChange={(on) => set({ autosave: on })}
+                />
+              </Row>
+              <Row title="השהיית שמירה אוטומטית">
+                <Segmented
+                  disabled={!prefs.autosave}
+                  value={prefs.autosave_delay}
+                  onChange={(v) => set({ autosave_delay: v as Preferences['autosave_delay'] })}
+                  options={[
+                    { value: 3, label: '3 שניות' },
+                    { value: 10, label: '10 שניות' },
+                    { value: 30, label: '30 שניות' },
+                  ]}
+                />
+              </Row>
+              <Row title="אזהרה ביציאה ללא שמירה">
+                <Switch
+                  checked={prefs.confirm_unsaved}
+                  onChange={(on) => set({ confirm_unsaved: on })}
+                />
+              </Row>
+              <Row
+                title="תיקיית התיקים"
+                help={<span className="set-path" dir="ltr">{info?.cases_dir ?? '…'}</span>}
+              >
+                <Button icon={<FolderOpenOutlined />} onClick={openFolder} disabled={!info?.can_open_folder}>
+                  פתח תיקייה
+                </Button>
+              </Row>
+            </>
+          )}
+
+          {section === 'help' && (
+            <>
+              <h3>עזרה</h3>
+              <Row title="פתיחת חלונות עזרה">
+                <Segmented
+                  value={prefs.help_mode}
+                  onChange={(v) => set({ help_mode: v as Preferences['help_mode'] })}
+                  options={[
+                    { value: 'hover', label: 'בריחוף' },
+                    { value: 'click', label: 'בלחיצה' },
+                  ]}
+                />
+              </Row>
+            </>
+          )}
+
+          {section === 'window' && (
+            <>
+              <h3>חלון</h3>
+              <Row title="מצב חלון בהפעלה" help="יחול בהפעלה הבאה">
+                <Segmented
+                  value={prefs.window_mode}
+                  onChange={(v) => set({ window_mode: v as Preferences['window_mode'] }, 'יחול בהפעלה הבאה')}
+                  options={[
+                    { value: 'maximized', label: 'מוגדל' },
+                    { value: 'fullscreen', label: 'מסך מלא' },
+                    { value: 'window', label: 'רגיל' },
+                  ]}
+                />
+              </Row>
+            </>
+          )}
+
+          {section === 'about' && (
+            <>
+              <h3>מידע</h3>
+              <Row title="גרסה">
+                <span className="set-value" dir="ltr">{info?.app_version ?? '…'}</span>
+              </Row>
+              <Row title="קיצורי מקלדת">
+                <span className="set-value">Ctrl+S שמירה · Ctrl+Z בטל · Ctrl+Y בצע שוב · F11 מסך מלא</span>
+              </Row>
+            </>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}

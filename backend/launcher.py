@@ -23,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import cases
 from app.main import app
+from app.preferences import load_preferences, window_args
 
 PORT = 8765
 URL = f"http://127.0.0.1:{PORT}"
@@ -116,7 +117,7 @@ def _open_window() -> bool:
         f"--user-data-dir={_profile_dir()}",
         "--no-first-run",
         "--no-default-browser-check",
-        "--window-size=1400,900",
+        *window_args(load_preferences()),
     ])
     return True
 
