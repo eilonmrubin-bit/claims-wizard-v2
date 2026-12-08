@@ -104,7 +104,7 @@ else:
   minimum_gap = 0
 ```
 
-Why per hour: the monthly and daily minimums are full-time / full-day amounts. Per-hour comparison handles part-time, short days and long days (a 12-hour shift paid 300 ₪ is 25 ₪/h — below the minimum, although above the daily minimum) the same way. The published monthly and daily minimums equal the hourly minimum × 182 / 8.4 / 7.28 up to rounding of the hourly figure.
+Why per hour: the monthly and daily minimums are full-time / full-day amounts. Per-hour comparison handles part-time, short days and long days (a 12-hour shift paid 300 ₪ is 25 ₪/h — below the minimum, although above the daily minimum) the same way. The published monthly and daily minimums equal the hourly minimum × 182 / 8.4 / 7.28 up to rounding of the hourly figure. **Deliberate (user, 08.12.2026):** the comparison uses the published (rounded) hourly minimum, not monthly ÷ 182. The resulting gap (up to ~1.5 ₪ a month for a monthly salary) is negligible and errs in the employer's favor, which suits a claim where the burden of proof is on the worker.
 
 ---
 
