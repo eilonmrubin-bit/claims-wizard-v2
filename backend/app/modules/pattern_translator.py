@@ -49,9 +49,6 @@ WEEKS_PER_MONTH = Decimal("4.33")
 # Default shift times
 DEFAULT_DAY_START = time(7, 0)
 DEFAULT_NIGHT_START = time(22, 0)
-DEFAULT_BREAK_START = time(12, 0)
-DEFAULT_BREAK_DURATION_MINUTES = 30
-MIN_HOURS_FOR_BREAK = 6
 
 
 # =============================================================================

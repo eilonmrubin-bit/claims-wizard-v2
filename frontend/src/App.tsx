@@ -41,6 +41,12 @@ import {
 } from '@ant-design/icons';
 import heIL from 'antd/locale/he_IL';
 
+/** דברי הסבר: הפסקות לפי חוק שעות עבודה ומנוחה (סעיף 20) */
+const BREAK_LAW_NOTE =
+  'הזינו את ההפסקה שהעובד קיבל בפועל. לפי חוק שעות עבודה ומנוחה, ביום עבודה של 6 שעות ומעלה מגיעה הפסקה של 45 דקות, מתוכן לפחות 30 ברציפות. ' +
+  'ההפסקה אינה חלק משעות העבודה, אלא אם העובד נדרש להישאר במקום העבודה בזמנה. אם העובד לא קיבל הפסקה, או נדרש להישאר זמין – הזינו 0. ' +
+  'המערכת לא מוסיפה הפסקה מעצמה.';
+
 // Agartha theme colors
 const agarthaTheme = {
   algorithm: theme.darkAlgorithm,
@@ -2103,6 +2109,7 @@ function App() {
                                     </>
                                   )}
                                   <Col span={5}>
+                                    <Tooltip title={BREAK_LAW_NOTE}>
                                     <InputNumber
                                       value={dayType.break_minutes}
                                       onChange={(v) => updateDayType(pIndex, dtIndex, 'break_minutes', v || 0)}
@@ -2114,6 +2121,7 @@ function App() {
                                       addonBefore="הפ'"
                                       addonAfter="דק'"
                                     />
+                                    </Tooltip>
                                   </Col>
                                 </Row>
                               );

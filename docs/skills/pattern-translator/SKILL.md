@@ -189,38 +189,20 @@ PatternLevel_C {
 המשתמש מזין רק מספר שעות. המערכת גוזרת שעת התחלה, סיום, והפסקות:
 
 ```
-function deriveShiftTemplate(type_id, hours):
-  if type_id == "regular":
-    start = 07:00
-    if hours > 6:
-      break_start = 12:00
-      break_end = 12:30
-      end = start + hours + 0:30     // מוסיף זמן הפסקה
-    else:
-      no break
-      end = start + hours
-    return {shifts: [{start, end}], breaks: [{break_start, break_end}]?}
-
-  if type_id == "eve_of_rest":
-    start = 07:00
-    end = start + hours               // בדרך כלל קצר, ללא הפסקה
-    return {shifts: [{start, end}], breaks: []}
-
-  if type_id == "rest_day":
-    start = 07:00
-    if hours > 6:
-      break like regular
-    else:
-      no break
-    return {shifts: [{start, end}], breaks: ...}
-
-  if type_id == "night":
-    start = 22:00
-    end = 22:00 + hours              // חוצה חצות → למשל 22:00-05:00
-    return {shifts: [{start, end}], breaks: []}
+function deriveShiftTemplate(type_id, hours, break_minutes = 0):
+  // hours = gross (כולל הפסקה). break_minutes = ההפסקה שהמשתמש הזין (0 = ללא הפסקה).
+  start = 22:00 if type_id == "night" else 07:00
+  end = start + hours                 // לילה חוצה חצות → למשל 22:00-05:00
+  if break_minutes > 0:
+    break placed in the middle of the shift, duration = break_minutes
+  else:
+    no break
+  return {shifts: [{start, end}], breaks: [...]}
 ```
 
 **הערה:** הפסקה נכתבת ל-daily record רק אם המשתמש הזין אותה במפורש (break_minutes > 0 ב-per_day, או default_breaks לא ריק). אין הזרקה אוטומטית של הפסקה.
+
+**דברי הסבר (מוצגים למשתמש ליד שדה ההפסקה):** לפי חוק שעות עבודה ומנוחה (סעיף 20), ביום עבודה של 6 שעות ומעלה מגיעה הפסקה של 45 דקות, מתוכן לפחות 30 ברציפות. ההפסקה אינה חלק משעות העבודה, אלא אם העובד נדרש להישאר במקום העבודה בזמנה. החוק קובע זכות להפסקה, לא עובדה שהעובד קיבל אותה, ולכן המערכת לא מוסיפה הפסקה מעצמה: המשתמש מזין את ההפסקה שניתנה בפועל. מקור: https://www.kolzchut.org.il/he/הפסקות_בעבודה
 
 ---
 

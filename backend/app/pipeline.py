@@ -28,6 +28,7 @@ from .errors import PipelineError, PipelineResult, ValidationError
 
 from .modules.pattern_translator import translate as translate_patterns
 from .modules.weaver.orchestrator import run_weaver
+from .modules.overtime.config import OTConfig
 from .modules.overtime.orchestrator import run_overtime_stages_1_to_7
 from .modules.overtime.stage8_pricing import (
     run_pricing,
@@ -67,6 +68,19 @@ from .utils.static_data import get_static_data
 
 logger = logging.getLogger(__name__)
 
+
+
+def _ot_config_from_settings() -> OTConfig:
+    """Build the OT config from settings.json (ot_config section)."""
+    cfg = get_static_data().settings.ot_config
+    return OTConfig(
+        weekly_cap=cfg.weekly_cap,
+        threshold_5day=cfg.threshold_5day,
+        threshold_6day=cfg.threshold_6day,
+        threshold_eve_rest=cfg.threshold_eve_rest,
+        threshold_night=cfg.threshold_night,
+        tier1_max_hours=cfg.tier1_max_hours,
+    )
 
 def _format_duration_display(days: int) -> str:
     """Format days into Hebrew display string."""
@@ -206,6 +220,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 daily_records=ssot.daily_records,
                 rest_day=ssot.input.rest_day,
                 district=ssot.input.district,
+                config=_ot_config_from_settings(),
             )
 
             if not ot_result.success:
