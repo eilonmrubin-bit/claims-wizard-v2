@@ -13,6 +13,7 @@ Each case file contains:
 import hashlib
 import json
 import os
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -24,6 +25,16 @@ CASE_VERSION = "1.0"
 
 # Directory for case files
 CASES_DIR = Path(__file__).parent.parent / "data" / "cases"
+
+
+_CASE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
+
+
+def _case_path(case_id: str) -> Path:
+    """Return the case file path, rejecting ids that could escape CASES_DIR."""
+    if not isinstance(case_id, str) or not _CASE_ID_PATTERN.match(case_id):
+        raise ValueError(f"Invalid case id: {case_id!r}")
+    return CASES_DIR / f"{case_id}.case"
 
 
 def ensure_cases_dir() -> None:
@@ -128,7 +139,10 @@ def save_case(
         }
 
     # Check if file exists to preserve created_at
-    case_file = CASES_DIR / f"{case_id}.case"
+    try:
+        case_file = _case_path(case_id)
+    except ValueError as e:
+        return SaveResult(success=False, saved_at="", error=str(e))
     if case_file.exists():
         try:
             with open(case_file, "r", encoding="utf-8") as f:
@@ -138,8 +152,11 @@ def save_case(
             pass  # Keep new created_at
 
     try:
-        with open(case_file, "w", encoding="utf-8") as f:
+        # Write to a temp file, then replace: a crash mid-save never corrupts the case
+        tmp_file = case_file.with_suffix(".case.tmp")
+        with open(tmp_file, "w", encoding="utf-8") as f:
             json.dump(case_data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_file, case_file)
         return SaveResult(success=True, saved_at=now.isoformat())
     except IOError as e:
         return SaveResult(success=False, saved_at="", error=str(e))
@@ -154,7 +171,10 @@ def load_case(case_id: str) -> LoadResult:
     Returns:
         LoadResult with input, optional cache, and recalculation status
     """
-    case_file = CASES_DIR / f"{case_id}.case"
+    try:
+        case_file = _case_path(case_id)
+    except ValueError as e:
+        return LoadResult(success=False, error=str(e))
 
     if not case_file.exists():
         return LoadResult(success=False, error=f"Case not found: {case_id}")
@@ -245,7 +265,10 @@ def delete_case(case_id: str) -> bool:
     Returns:
         True if deleted, False if not found
     """
-    case_file = CASES_DIR / f"{case_id}.case"
+    try:
+        case_file = _case_path(case_id)
+    except ValueError:
+        return False
 
     if not case_file.exists():
         return False

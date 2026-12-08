@@ -7,7 +7,7 @@ echo.
 
 :: Start backend in new window
 echo מפעיל Backend...
-start "Claims Wizard - Backend" cmd /k "cd /d %~dp0backend && poetry run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000"
+start "Claims Wizard - Backend" cmd /k "cd /d %~dp0backend && poetry run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
 
 :: Wait a moment for backend to start
 timeout /t 2 /nobreak >nul
