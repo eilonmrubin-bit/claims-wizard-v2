@@ -154,9 +154,12 @@ body {
   gap: 8px;
   font-weight: 600;
   font-size: 14px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .app-titlebar-doc {
+  min-width: 0;
   opacity: 0.85;
   padding-inline-start: 14px;
   border-inline-start: 1px solid rgba(255, 255, 255, 0.35);
@@ -816,6 +819,15 @@ body {
 .ant-btn-default:hover:not(:disabled) {
   background: linear-gradient(to bottom, var(--c-accent-bg), var(--c-accent-bg)) !important;
   border-color: var(--c-accent) !important;
+}
+
+/* Destructive buttons look destructive (the default-button rule above would grey them) */
+.ant-btn-default.ant-btn-dangerous {
+  color: var(--c-danger) !important;
+  border-color: var(--c-danger) !important;
+}
+.ant-btn-default.ant-btn-dangerous:hover:not(:disabled) {
+  background: var(--c-danger-bg) !important;
 }
 
 .ant-btn-primary:not(.ant-btn-dangerous) {

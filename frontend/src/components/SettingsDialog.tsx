@@ -82,6 +82,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
     <Modal
       open={open}
       onCancel={onClose}
+      closable={{ 'aria-label': 'סגור' }}
       title="הגדרות"
       width={780}
       className="settings-dialog"
