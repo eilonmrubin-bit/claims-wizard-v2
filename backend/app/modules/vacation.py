@@ -294,18 +294,34 @@ def _get_pattern_for_full_year(
     return earliest
 
 
+def _is_employed(d: date, employment_periods: list[EmploymentPeriod]) -> bool:
+    return any(ep.start and ep.end and ep.start <= d <= ep.end for ep in employment_periods)
+
+
+def _has_gap_in_range(start: date, end: date, employment_periods: list[EmploymentPeriod]) -> bool:
+    """True if some day in [start, end] falls outside every employment period."""
+    current = start
+    while current <= end:
+        if not _is_employed(current, employment_periods):
+            return True
+        current = _add_days(current, 1)
+    return False
+
+
 def _count_work_days_in_year(
     year: int,
     year_start: date,
     year_end: date,
     work_patterns: list[WorkPattern],
+    employment_periods: list[EmploymentPeriod],
 ) -> tuple[int, int]:
     """Count actual work days and theoretical full-year work days.
 
     Returns:
         (actual_work_days, full_year_work_days)
 
-    The numerator (actual_days) counts work days within the employment period.
+    The numerator (actual_days) counts work days within the employment periods
+    (gaps between periods are not counted).
     The denominator (full_year_days) counts work days for the entire calendar year,
     extrapolating patterns to dates outside employment.
     """
@@ -319,10 +335,11 @@ def _count_work_days_in_year(
     while current <= dec31:
         # For full_year_days: extrapolate patterns to cover entire year
         pattern = _get_pattern_for_full_year(current, work_patterns)
-        if pattern and current.weekday() in pattern.work_days:
+        # work_days use 0=Sunday; Python weekday() uses 0=Monday
+        if pattern and (current.weekday() + 1) % 7 in pattern.work_days:
             full_year_days += 1
-            # For actual_days: only count within employment period
-            if year_start <= current <= year_end:
+            # For actual_days: only count within an employment period
+            if year_start <= current <= year_end and _is_employed(current, employment_periods):
                 actual_days += 1
         current = _add_days(current, 1)
 
@@ -420,8 +437,11 @@ def compute_vacation(
         if year_start > year_end:
             continue
 
-        # Check if partial year
-        is_partial = year_start != jan1 or year_end != dec31
+        # Check if partial year (late start, early end, or a gap inside the year)
+        is_partial = (
+            year_start != jan1 or year_end != dec31
+            or _has_gap_in_range(year_start, year_end, employment_periods)
+        )
 
         # Compute seniority at start of year
         if uses_industry_seniority:
@@ -494,7 +514,7 @@ def compute_vacation(
 
         # Compute partial fraction
         actual_days, full_year_days = _count_work_days_in_year(
-            year, year_start, year_end, work_patterns
+            year, year_start, year_end, work_patterns, employment_periods
         )
 
         if full_year_days > 0:

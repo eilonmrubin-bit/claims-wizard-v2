@@ -89,9 +89,51 @@ def _count_whole_months(start: date, end: date, employment_start_day: int) -> in
     return months
 
 
+def _add_months(d: date, months: int) -> date:
+    """Add months to a date, clamping the day to the target month's length."""
+    total = d.month - 1 + months
+    year, month = d.year + total // 12, total % 12 + 1
+    for day in (d.day, 30, 29, 28):
+        try:
+            return date(year, month, min(d.day, day))
+        except ValueError:
+            continue
+    return date(year, month, 28)
+
+
+def _is_fully_employed(start: date, end: date, employment_periods: list[EmploymentPeriod]) -> bool:
+    """True if every day in [start, end] is inside some employment period."""
+    current = start
+    while current <= end:
+        if not any(ep.start <= current <= ep.end for ep in employment_periods):
+            return False
+        current += timedelta(days=1)
+    return True
+
+
+def _count_employed_months(
+    year_start: date,
+    months_in_year: int,
+    employment_periods: list[EmploymentPeriod],
+) -> int:
+    """Count the whole months of an employment year that were actually worked.
+
+    A month of the employment year counts only if the worker was employed for all of it,
+    so months that fall in a gap between employment periods are not counted.
+    """
+    count = 0
+    for i in range(months_in_year):
+        slot_start = _add_months(year_start, i)
+        slot_end = _add_months(year_start, i + 1) - timedelta(days=1)
+        if _is_fully_employed(slot_start, slot_end, employment_periods):
+            count += 1
+    return count
+
+
 def _compute_employment_years(
     employment_start: date,
     employment_end: date,
+    employment_periods: list[EmploymentPeriod] | None = None,
 ) -> list[EmploymentYear]:
     """Compute employment years from start to end date.
 
@@ -100,6 +142,9 @@ def _compute_employment_years(
     - Year 2: [start + 1 year, start + 2 years)
     - ...
     - Year N: [start + (N−1) years, min(end, start + N years))
+
+    A year that spans a gap between employment periods is partial: it counts only
+    the whole months actually worked (e.g. 4 worked months → 4/12).
 
     Note: A partial year with 0 whole months is not included.
     """
@@ -129,13 +174,21 @@ def _compute_employment_years(
             if whole_months == 0:
                 break
 
-        years.append(EmploymentYear(
-            year_number=year_number,
-            start=current_start,
-            end=year_end_actual,
-            is_partial=is_partial,
-            whole_months=whole_months,
-        ))
+        # Exclude months that fall in a gap between employment periods
+        if employment_periods and len(employment_periods) > 1:
+            employed_months = _count_employed_months(current_start, whole_months, employment_periods)
+            if employed_months < whole_months:
+                is_partial = True
+                whole_months = employed_months
+
+        if whole_months > 0:
+            years.append(EmploymentYear(
+                year_number=year_number,
+                start=current_start,
+                end=year_end_actual,
+                is_partial=is_partial,
+                whole_months=whole_months,
+            ))
 
         # Move to next year
         year_number += 1
@@ -301,7 +354,7 @@ def compute_recreation(
     result.entitled = True
 
     # Step 2: Define employment years
-    employment_years = _compute_employment_years(employment_start, employment_end)
+    employment_years = _compute_employment_years(employment_start, employment_end, employment_periods)
 
     # Get all effective dates for segments computation
     all_effective_dates = get_all_effective_dates(industry) if get_all_effective_dates else []
