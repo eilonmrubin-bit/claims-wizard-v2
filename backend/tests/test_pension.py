@@ -163,20 +163,24 @@ class TestComputePension:
         assert result.grand_total_value == Decimal("7860")
 
     def test_multiple_effective_periods_same_month(self):
-        """When multiple EPs overlap a month, sum their salary_monthly."""
+        """Salary change mid-month: weight each full-time salary by its share of hours."""
         pmrs = [
             PeriodMonthRecord(
                 effective_period_id="ep1",
                 month=(2021, 1),
                 salary_monthly=Decimal("5000"),
+                total_regular_hours=Decimal("91"),
             ),
             PeriodMonthRecord(
                 effective_period_id="ep2",
                 month=(2021, 1),
                 salary_monthly=Decimal("3000"),
+                total_regular_hours=Decimal("91"),
             ),
         ]
-        mas = [MonthAggregate(month=(2021, 1), job_scope=Decimal("1.0"))]
+        mas = [MonthAggregate(
+            month=(2021, 1), total_regular_hours=Decimal("182"), job_scope=Decimal("1.0"),
+        )]
 
         result = compute_pension(
             period_month_records=pmrs,
@@ -186,10 +190,10 @@ class TestComputePension:
         )
 
         assert len(result.months) == 1
-        # Combined salary: 5000 + 3000 = 8000
-        # Pension: 8000 × 0.065 × 1.0 = 520
-        assert result.months[0].salary_monthly == Decimal("8000")
-        assert result.months[0].month_value == Decimal("520")
+        # Half the month at 5000, half at 3000 → 4000 (NOT 8000)
+        # Pension: 4000 × 0.065 × 1.0 = 260
+        assert result.months[0].salary_monthly == Decimal("4000")
+        assert result.months[0].month_value == Decimal("260")
 
     def test_no_month_aggregates_defaults_to_full_scope(self):
         """When no matching month_aggregate, default job_scope to 1.0."""

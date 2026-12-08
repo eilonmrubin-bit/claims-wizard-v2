@@ -903,3 +903,23 @@ class TestFixture11AllMonthsPartialFallback:
         assert result.last_salary_info.last_salary == Decimal("10000")
         assert result.last_salary_info.method == LastSalaryMethod.LAST_FULL_PMR
         assert result.last_salary_info.salary_changed_in_last_year is False
+
+
+def test_pmr_weights_split_month_once():
+    """Two PMRs in one month share it by hours; weights sum to 1."""
+    from app.utils.pmr_weights import compute_pmr_weights
+    from app.ssot import PeriodMonthRecord, MonthAggregate
+
+    pmrs = [
+        PeriodMonthRecord(effective_period_id="a", month=(2024, 3), total_regular_hours=Decimal("60")),
+        PeriodMonthRecord(effective_period_id="b", month=(2024, 3), total_regular_hours=Decimal("120")),
+        PeriodMonthRecord(effective_period_id="b", month=(2024, 4), total_regular_hours=Decimal("150")),
+    ]
+    mas = [
+        MonthAggregate(month=(2024, 3), total_regular_hours=Decimal("180")),
+        MonthAggregate(month=(2024, 4), total_regular_hours=Decimal("150")),
+    ]
+    w = compute_pmr_weights(pmrs, mas)
+    assert w[("a", (2024, 3))] + w[("b", (2024, 3))] == Decimal("1")
+    assert w[("a", (2024, 3))] == Decimal("60") / Decimal("180")
+    assert w[("b", (2024, 4))] == Decimal("1")
