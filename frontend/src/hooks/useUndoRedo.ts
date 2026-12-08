@@ -22,7 +22,7 @@ interface UseUndoRedoReturn<T> {
   redo: () => void;
   canUndo: boolean;
   canRedo: boolean;
-  resetHistory: () => void;
+  resetHistory: (newBaseState?: T) => void;
 }
 
 export function useUndoRedo<T>(
@@ -148,11 +148,11 @@ export function useUndoRedo<T>(
     });
   }, [redoStack, state, maxHistory]);
 
-  // Reset history
-  const resetHistory = useCallback(() => {
+  // Reset history (optionally with a new base state to avoid stale closure)
+  const resetHistory = useCallback((newBaseState?: T) => {
     setUndoStack([]);
     setRedoStack([]);
-    lastCommittedStateRef.current = state;
+    lastCommittedStateRef.current = newBaseState ?? state;
     pendingStateRef.current = null;
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
