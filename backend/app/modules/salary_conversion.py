@@ -77,6 +77,21 @@ def _compute_pattern_avg_hours(ep: EffectivePeriod) -> tuple[Decimal, Decimal]:
     return avg_per_day, avg_per_shift
 
 
+def _compute_pattern_scope(ep: EffectivePeriod, full_time_hours_base: Decimal) -> Decimal:
+    """Contractual job scope of the EP's weekly pattern: weekly hours ÷ full-time week, max 1.
+
+    Full-time week = full_time_hours_base × 12 / 52 (182 → 42). Used only for monthly
+    salary input: a monthly salary is the pay for the pattern's scope, so the minimum
+    it is compared to is scaled, and the full-time equivalent = salary ÷ scope.
+    """
+    avg_per_day, _ = _compute_pattern_avg_hours(ep)
+    weekly = avg_per_day * Decimal(len(ep.pattern_work_days))
+    full_week = full_time_hours_base * Decimal("12") / Decimal("52")
+    if weekly <= 0 or full_week <= 0:
+        return Decimal("1")
+    return min(weekly / full_week, Decimal("1"))
+
+
 @dataclass
 class MinimumWageEntry:
     """Minimum wage entry from historical table."""
@@ -207,6 +222,7 @@ def convert_salary(
     week_type: WeekType = WeekType.FIVE_DAY,
     full_time_hours_base: Decimal = DEFAULT_FULL_TIME_HOURS_BASE,
     data_path: Path | None = None,
+    monthly_scope: Decimal = Decimal("1"),
 ) -> SalaryConversionResult:
     """Convert salary from input type to all types.
 
@@ -221,6 +237,8 @@ def convert_salary(
         target_date: Date for minimum wage lookup
         week_type: 5-day or 6-day work week
         data_path: Optional path to minimum wage CSV
+        monthly_scope: Pattern job scope (monthly input only): the monthly minimum is
+            scaled by it, and the full-time monthly = amount ÷ scope
 
     Returns:
         SalaryConversionResult with all converted values
@@ -234,6 +252,17 @@ def convert_salary(
     # Step 2: Minimum wage check
     comparison_type = _get_comparison_type(input_type, week_type)
     minimum_wage = get_minimum_wage(target_date, comparison_type, data_path)
+    if input_type == SalaryType.MONTHLY and monthly_scope > 0:
+        # Part-time monthly salary: compare to the minimum for the same scope
+        minimum_wage = minimum_wage * monthly_scope
+    elif input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
+        # Short day/shift: the daily minimum is for a full day (182 ÷ 21.67 or ÷ 25 hours)
+        day_hours = (pattern_avg_hours_per_day if input_type == SalaryType.DAILY
+                     else (pattern_avg_hours_per_shift or Decimal("0")))
+        days_per_month = Decimal("25") if week_type == WeekType.SIX_DAY else Decimal("21.67")
+        full_day = full_time_hours_base / days_per_month
+        if day_hours > 0 and full_day > 0 and day_hours < full_day:
+            minimum_wage = minimum_wage * day_hours / full_day
 
     if gross_amount < minimum_wage:
         effective_amount = minimum_wage
@@ -255,10 +284,11 @@ def convert_salary(
         else:
             hourly = effective_amount / pattern_avg_hours_per_day
     elif input_type == SalaryType.MONTHLY:
-        if full_time_hours_base == 0:
+        if full_time_hours_base == 0 or monthly_scope <= 0:
             hourly = Decimal("0")
         else:
-            hourly = effective_amount / full_time_hours_base
+            # Pay for monthly_scope of a full-time month (182 hours)
+            hourly = effective_amount / (full_time_hours_base * monthly_scope)
     elif input_type == SalaryType.PER_SHIFT:
         if pattern_avg_hours_per_shift is None or pattern_avg_hours_per_shift == 0:
             hourly = Decimal("0")
@@ -329,6 +359,8 @@ def process_period_month_record(
         week_type=week_type,
         full_time_hours_base=DEFAULT_FULL_TIME_HOURS_BASE,
         data_path=data_path,
+        monthly_scope=(_compute_pattern_scope(ep, DEFAULT_FULL_TIME_HOURS_BASE)
+                       if input_type == SalaryType.MONTHLY else Decimal("1")),
     )
 
     # Update the record

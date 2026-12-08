@@ -92,6 +92,10 @@ Compare the gross amount to the minimum wage of the **same type as input**:
 
 The minimum wage value is looked up by date from the historical table (see below).
 
+**Part-time scaling (decided by the user, 08.12.2026):** the minimum is compared at the same scope as the salary.
+- Monthly input: `minimum = monthly_minimum × pattern_scope`, where `pattern_scope = min(1, pattern weekly hours ÷ (full_time_hours_base × 12 / 52))` (182 → 42-hour week). Constant per EP.
+- Daily / per-shift input: if the pattern's average day (or shift) is shorter than a full day, `minimum = daily_minimum × day_hours ÷ full_day`, where `full_day = full_time_hours_base ÷ 21.67` (5-day) or `÷ 25` (6-day).
+
 ```
 minimum = getMinimumWage(date, comparison_type, week_type)
 // comparison_type derived from input_type (per-shift → daily)
@@ -129,6 +133,8 @@ pattern_avg_hours_per_day = total_weekly / len(pattern_work_days)
 
 **DO NOT** compute avg hours from monthly actuals. Monthly distribution of weekdays varies — the pattern average is constant and legally correct.
 **DO NOT** use only regular (Tier 0) hours. A daily wage covers the entire shift.
+
+**Monthly input is pay for `pattern_scope` of a full-time month:** `hourly = monthly_input ÷ (182 × pattern_scope)`; the full-time equivalent `salary_monthly = hourly × 182`.
 
 **CRITICAL:** Monthly salary is always `hourly × full_time_hours_base (182)`. It does NOT use actual hours worked in a given month. The adjustment for actual hours is done via job_scope (היקף משרה), not via salary_monthly.
 

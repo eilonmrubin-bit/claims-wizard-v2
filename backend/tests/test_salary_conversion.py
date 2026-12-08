@@ -192,7 +192,7 @@ class TestMinimumWageCheck:
             input_amount=Decimal("200"),  # Below 235.20
             input_type=SalaryType.DAILY,
             input_net_or_gross=NetOrGross.GROSS,
-            pattern_avg_hours_per_day=Decimal("7"),
+            pattern_avg_hours_per_day=Decimal("7.28"),  # full 6-day day = 182 / 25
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
             week_type=WeekType.SIX_DAY,
@@ -209,8 +209,8 @@ class TestMinimumWageCheck:
             input_amount=Decimal("200"),  # Below daily minimum
             input_type=SalaryType.PER_SHIFT,
             input_net_or_gross=NetOrGross.GROSS,
-            pattern_avg_hours_per_day=Decimal("8"),
-            pattern_avg_hours_per_shift=Decimal("8"),
+            pattern_avg_hours_per_day=Decimal("9"),
+            pattern_avg_hours_per_shift=Decimal("9"),  # ≥ full day: unscaled
             target_date=date(2024, 6, 1),
             week_type=WeekType.FIVE_DAY,
             data_path=test_data_path,
@@ -592,3 +592,49 @@ class TestPatternHoursConversion:
         assert abs(result.salary_hourly - Decimal("70.45")) < Decimal("1")
         assert abs(result.salary_daily - Decimal("728")) < Decimal("1")
         assert abs(result.salary_monthly - Decimal("12822")) < Decimal("100")
+
+
+class TestPartTimeMonthly:
+    """Monthly salary of a part-time pattern: minimum × scope; full-time equivalent = salary ÷ scope."""
+
+    def test_half_time_above_scaled_minimum(self, test_data_path):
+        r = convert_salary(
+            input_amount=Decimal("3000"), input_type=SalaryType.MONTHLY,
+            input_net_or_gross=NetOrGross.GROSS, pattern_avg_hours_per_day=Decimal("4.2"),
+            pattern_avg_hours_per_shift=None, target_date=date(2024, 6, 1),
+            data_path=test_data_path, monthly_scope=Decimal("0.5"),
+        )
+        # 5880.02 × 0.5 = 2940.01 < 3000 → no completion
+        assert r.minimum_applied is False
+        assert r.salary_hourly == Decimal("3000") / Decimal("91")
+        assert abs(r.salary_monthly - Decimal("6000")) < Decimal("0.0001")
+
+    def test_half_time_below_scaled_minimum(self, test_data_path):
+        r = convert_salary(
+            input_amount=Decimal("2500"), input_type=SalaryType.MONTHLY,
+            input_net_or_gross=NetOrGross.GROSS, pattern_avg_hours_per_day=Decimal("4.2"),
+            pattern_avg_hours_per_shift=None, target_date=date(2024, 6, 1),
+            data_path=test_data_path, monthly_scope=Decimal("0.5"),
+        )
+        assert r.minimum_applied is True
+        assert r.minimum_gap == Decimal("440.01")
+        assert r.salary_monthly == Decimal("5880.02")
+
+    def test_pattern_scope(self):
+        from app.modules.salary_conversion import _compute_pattern_scope
+        ep = EffectivePeriod(id="ep", start=date(2024, 1, 1), end=date(2024, 12, 31),
+                             pattern_work_days=[0, 1, 2, 3, 4],
+                             pattern_default_shifts=[TimeRange(start_time=time(8, 0), end_time=time(12, 12))],
+                             pattern_default_breaks=[])
+        assert _compute_pattern_scope(ep, Decimal("182")) == Decimal("0.5")
+
+
+def test_short_day_daily_minimum_scaled(test_data_path):
+    """4.2-hour days (half of 8.4): daily 150 vs 271.38 × 0.5 = 135.69 → no completion."""
+    r = convert_salary(
+        input_amount=Decimal("150"), input_type=SalaryType.DAILY, input_net_or_gross=NetOrGross.GROSS,
+        pattern_avg_hours_per_day=Decimal("4.2"), pattern_avg_hours_per_shift=None,
+        target_date=date(2024, 6, 1), week_type=WeekType.FIVE_DAY, data_path=test_data_path,
+    )
+    assert r.minimum_applied is False
+    assert r.minimum_wage_value == Decimal("271.38") * Decimal("4.2") / (Decimal("182") / Decimal("21.67"))
