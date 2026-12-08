@@ -144,6 +144,7 @@ class TestCalculateEndpoint:
             "salary_tiers": [],
             "rest_day": "saturday",
             "district": "tel_aviv",
+            "filing_date": "2024-01-15",
         }
 
         response = client.post("/calculate", json=input_data)
@@ -426,6 +427,45 @@ class TestErrorHandling:
         errors = response.json()["detail"]["errors"]
         assert [e["type"] for e in errors] == ["missing_axis", "missing_axis"]
         assert "דפוסי עבודה" in errors[0]["message"]
+
+    def _messages(self, input_data):
+        response = client.post("/calculate", json=input_data)
+        assert response.status_code == 400
+        return [e["message"] for e in response.json()["detail"]["errors"]]
+
+    def test_missing_filing_date_is_a_hebrew_validation_error(self):
+        for value in (None, ""):
+            input_data = create_valid_input()
+            input_data["filing_date"] = value
+            assert self._messages(input_data) == ["חסר תאריך הגשת התביעה"]
+
+    def test_empty_date_names_the_item_by_number(self):
+        input_data = create_valid_input()
+        input_data["employment_periods"].append({"id": "ep2", "start": "", "end": "2023-12-31"})
+        assert self._messages(input_data) == ["תקופת העסקה 2: חסר תאריך התחלה"]
+
+    def test_negative_salary_rejected(self):
+        input_data = create_valid_input()
+        input_data["salary_tiers"][0]["amount"] = "-10"
+        assert self._messages(input_data) == ["מדרגת שכר 1: הסכום לא יכול להיות שלילי"]
+
+    def test_year_before_1948_rejected(self):
+        input_data = create_valid_input()
+        input_data["employment_periods"][0]["start"] = "1940-01-01"
+        assert "01.01.1940" in self._messages(input_data)[0]
+
+    def test_used_days_nan_rejected(self):
+        for raw in ("NaN", "Infinity"):
+            input_data = create_valid_input()
+            input_data["right_specific_inputs"] = {"vacation": {"deduct_used_days": True, "used_days_total": raw}}
+            assert self._messages(input_data) == ["ימי חופשה שנוצלו: מספר לא תקין"]
+
+    def test_overlap_message_uses_numbers_and_display_dates(self):
+        input_data = create_valid_input()
+        input_data["employment_periods"].append({"id": "ep2", "start": "2023-03-01", "end": "2023-12-31"})
+        message = self._messages(input_data)[0]
+        assert "ep1" not in message and "ep2" not in message
+        assert "תקופת העסקה 1" in message and "01.03.2023" in message
 
     def test_malformed_json_returns_422(self):
         """Malformed JSON should return 422."""

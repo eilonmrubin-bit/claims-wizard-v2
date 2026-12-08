@@ -1,0 +1,244 @@
+"""Request validation for POST /calculate (API layer only, no calculation logic).
+
+Checks the raw JSON before it is parsed into SSOTInput, so the user gets a
+clear Hebrew message (with DD.MM.YYYY dates and the item's number in its list)
+instead of a Python parse error or an internal error.
+
+Also rewrites pipeline validation messages that mention internal ids and ISO
+dates (e.g. weaver overlap/coverage errors) into user-facing Hebrew.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+# Earliest date the calculation accepts (earlier years fail in the static-data lookups)
+MIN_SUPPORTED_DATE = date(1948, 1, 1)
+MAX_SUPPORTED_YEAR = 2100
+
+_ISO_DATE_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+
+# axis key -> (singular label, label with "ל" prefix, label with "ב" prefix)
+_AXES: dict[str, tuple[str, str, str]] = {
+    "employment_periods": ("תקופת העסקה", "לתקופת העסקה", "בתקופת העסקה"),
+    "work_patterns": ("דפוס עבודה", "לדפוס עבודה", "בדפוס עבודה"),
+    "salary_tiers": ("מדרגת שכר", "למדרגת שכר", "במדרגת שכר"),
+}
+
+
+def fmt_date(d: date) -> str:
+    return d.strftime("%d.%m.%Y")
+
+
+def _iso_to_display(text: str) -> str:
+    return _ISO_DATE_RE.sub(lambda m: f"{m.group(3)}.{m.group(2)}.{m.group(1)}", text)
+
+
+def _error(type_: str, message: str, **details: Any) -> dict[str, Any]:
+    return {"type": type_, "message": message, "details": details}
+
+
+def _parse_date_field(value: Any, label: str, field_name: str, errors: list[dict]) -> date | None:
+    """Parse an ISO date; append a Hebrew error and return None when missing or invalid."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        errors.append(_error("missing_date", f"{label}: חסר {field_name}"))
+        return None
+    if not isinstance(value, str):
+        errors.append(_error("invalid_date", f"{label}: {field_name} לא תקין"))
+        return None
+    try:
+        parsed = date.fromisoformat(value.strip()[:10])
+    except ValueError:
+        errors.append(_error("invalid_date", f"{label}: {field_name} לא תקין"))
+        return None
+    if parsed < MIN_SUPPORTED_DATE:
+        errors.append(_error(
+            "date_out_of_range",
+            f"{label}: {field_name} ({fmt_date(parsed)}) מוקדם מדי. "
+            f"החישוב נתמך מ-{fmt_date(MIN_SUPPORTED_DATE)}",
+        ))
+        return None
+    if parsed.year > MAX_SUPPORTED_YEAR:
+        errors.append(_error(
+            "date_out_of_range",
+            f"{label}: {field_name} ({fmt_date(parsed)}) מאוחר מדי",
+        ))
+        return None
+    return parsed
+
+
+def _parse_number(value: Any) -> Decimal | None:
+    """Parse a finite number; None for missing, garbage, NaN or Infinity."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    try:
+        number = Decimal(str(value).strip())
+    except (InvalidOperation, ValueError):
+        return None
+    if not number.is_finite():
+        return None
+    return number
+
+
+def _validate_ranges(items: Any, axis: str, errors: list[dict]) -> None:
+    if not isinstance(items, list):
+        return
+    singular = _AXES[axis][0]
+    for index, item in enumerate(items, start=1):
+        if not isinstance(item, dict):
+            continue
+        label = f"{singular} {index}"
+        start = _parse_date_field(item.get("start"), label, "תאריך התחלה", errors)
+        end = _parse_date_field(item.get("end"), label, "תאריך סיום", errors)
+        if start and end and start > end:
+            errors.append(_error(
+                "invalid_range",
+                f"{label}: תאריך הסיום ({fmt_date(end)}) מוקדם מתאריך ההתחלה ({fmt_date(start)})",
+                item_index=index,
+            ))
+
+
+def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return a list of Hebrew validation errors for a /calculate request (empty = OK)."""
+    errors: list[dict[str, Any]] = []
+
+    _parse_date_field(data.get("filing_date"), "תאריך הגשת התביעה", "תאריך", errors)
+    # Re-word the filing-date messages: "תאריך הגשת התביעה: חסר תאריך" -> clearer wording
+    for e in errors:
+        if e["type"] == "missing_date":
+            e["message"] = "חסר תאריך הגשת התביעה"
+
+    for axis in _AXES:
+        _validate_ranges(data.get(axis), axis, errors)
+
+    tiers = data.get("salary_tiers")
+    if isinstance(tiers, list):
+        for index, tier in enumerate(tiers, start=1):
+            if not isinstance(tier, dict):
+                continue
+            amount = _parse_number(tier.get("amount", 0))
+            if amount is None:
+                errors.append(_error("invalid_amount", f"מדרגת שכר {index}: סכום לא תקין"))
+            elif amount < 0:
+                errors.append(_error("negative_amount", f"מדרגת שכר {index}: הסכום לא יכול להיות שלילי"))
+
+    lodging = data.get("lodging_input")
+    if isinstance(lodging, dict) and isinstance(lodging.get("periods"), list):
+        for index, period in enumerate(lodging["periods"], start=1):
+            if not isinstance(period, dict):
+                continue
+            label = f"תקופת לינה {index}"
+            start = _parse_date_field(period.get("start"), label, "תאריך התחלה", errors)
+            end = _parse_date_field(period.get("end"), label, "תאריך סיום", errors)
+            if start and end and start > end:
+                errors.append(_error(
+                    "invalid_range",
+                    f"{label}: תאריך הסיום ({fmt_date(end)}) מוקדם מתאריך ההתחלה ({fmt_date(start)})",
+                ))
+
+    deductions = data.get("deductions_input")
+    if isinstance(deductions, dict):
+        for key, value in deductions.items():
+            number = _parse_number(value)
+            if number is None:
+                errors.append(_error("invalid_amount", "הפרשות מעסיק: סכום לא תקין", field=key))
+            elif number < 0:
+                errors.append(_error("negative_amount", "הפרשות מעסיק: הסכום לא יכול להיות שלילי", field=key))
+
+    rsi = data.get("right_specific_inputs")
+    vacation = rsi.get("vacation") if isinstance(rsi, dict) else None
+    if isinstance(vacation, dict) and vacation.get("deduct_used_days"):
+        raw = vacation.get("used_days_total")
+        if raw not in (None, ""):
+            number = _parse_number(raw)
+            if number is None:
+                errors.append(_error("invalid_number", "ימי חופשה שנוצלו: מספר לא תקין"))
+            elif number < 0:
+                errors.append(_error("invalid_number", "ימי חופשה שנוצלו: המספר לא יכול להיות שלילי"))
+
+    return errors
+
+
+def _item_labels(data: dict[str, Any]) -> dict[str, tuple[str, str]]:
+    """Map item id -> (axis, 'תקופת העסקה 2')."""
+    labels: dict[str, tuple[str, str]] = {}
+    for axis, (singular, _, _) in _AXES.items():
+        items = data.get(axis)
+        if not isinstance(items, list):
+            continue
+        for index, item in enumerate(items, start=1):
+            if isinstance(item, dict) and item.get("id"):
+                labels.setdefault(str(item["id"]), (axis, f"{singular} {index}"))
+    return labels
+
+
+def _display_iso(value: Any) -> str:
+    return _iso_to_display(str(value)) if value else ""
+
+
+def humanize_pipeline_errors(errors: list[dict[str, Any]], data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Rewrite pipeline error messages for the user: item numbers instead of ids, DD.MM.YYYY dates.
+
+    Only the message text changes; type and details stay as the pipeline produced them.
+    """
+    labels = _item_labels(data)
+
+    def label_of(item_id: Any) -> str | None:
+        found = labels.get(str(item_id)) if item_id is not None else None
+        return found[1] if found else None
+
+    def prefixed(item_id: Any, prefix_index: int) -> str | None:
+        found = labels.get(str(item_id)) if item_id is not None else None
+        if not found:
+            return None
+        axis, label = found
+        number = label.rsplit(" ", 1)[1]
+        return f"{_AXES[axis][prefix_index]} {number}"
+
+    out = []
+    for err in errors:
+        message = err.get("message", "")
+        details = err.get("details") or {}
+        etype = err.get("type")
+        new_message: str | None = None
+
+        if etype == "overlap_within_axis":
+            a = label_of(details.get("item_a_id"))
+            b = prefixed(details.get("item_b_id"), 1)
+            if a and b:
+                new_message = (
+                    f"חפיפה בין {a} {b}: "
+                    f"{_display_iso(details.get('overlap_start'))} עד {_display_iso(details.get('overlap_end'))}"
+                )
+        elif etype == "uncovered_range":
+            ep = label_of(details.get("employment_period_id"))
+            axis = err.get("axis") or ("salary_tiers" if "שכר" in message else "work_patterns")
+            if ep and axis in _AXES:
+                new_message = (
+                    f"{ep} לא מכוסה {_AXES[axis][2]} "
+                    f"מ-{_display_iso(details.get('gap_start'))} עד {_display_iso(details.get('gap_end'))}"
+                )
+        elif etype == "invalid_range":
+            item = label_of(details.get("item_id"))
+            if item:
+                new_message = (
+                    f"{item}: תאריך הסיום ({_display_iso(details.get('end'))}) "
+                    f"מוקדם מתאריך ההתחלה ({_display_iso(details.get('start'))})"
+                )
+
+        if new_message is None:
+            # Generic: replace any known id with its label and ISO dates with DD.MM.YYYY
+            new_message = message
+            for item_id, (_, label) in labels.items():
+                if item_id and item_id in new_message:
+                    new_message = new_message.replace(item_id, label)
+            new_message = _iso_to_display(new_message)
+
+        out.append({**err, "message": new_message})
+    return out

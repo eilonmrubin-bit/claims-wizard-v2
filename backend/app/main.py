@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from .ssot import SSOT, SSOTInput
 from .pipeline import run_full_pipeline
 from .errors import PipelineError
+from .request_validation import humanize_pipeline_errors, validate_calculate_request
 from .reference import build_reference
 from .preferences import load_preferences, reset_preferences, save_preferences
 from .utils.snapshots import (
@@ -845,6 +846,18 @@ async def calculate(input_data: dict[str, Any]) -> CalculateResponse:
 
     PipelineError is returned as 400 with Hebrew error messages.
     """
+    # Validate the raw request first: clear Hebrew messages instead of parse/internal errors
+    request_errors = validate_calculate_request(input_data)
+    if request_errors:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "phase": "input_validation",
+                "module": "request_validation.py",
+                "errors": request_errors,
+            },
+        )
+
     try:
         # Reconstruct SSOTInput from dict
         ssot_input = _reconstruct_ssot_input(input_data)
@@ -868,6 +881,7 @@ async def calculate(input_data: dict[str, Any]) -> CalculateResponse:
                 }
                 for ve in error.errors
             ]
+            errors = humanize_pipeline_errors(errors, input_data)
             raise HTTPException(
                 status_code=400,
                 detail={
@@ -887,6 +901,7 @@ async def calculate(input_data: dict[str, Any]) -> CalculateResponse:
             }
             for ve in e.errors
         ]
+        errors = humanize_pipeline_errors(errors, input_data)
         raise HTTPException(
             status_code=400,
             detail={
