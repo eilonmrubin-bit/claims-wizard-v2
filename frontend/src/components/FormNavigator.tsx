@@ -4,8 +4,9 @@
  * highlights the section currently on screen, and scrolls to a section on click.
  * Purely navigational: it reads completion status, it does not calculate anything.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckOutlined, ExclamationOutlined, CalculatorOutlined, WarningOutlined } from '@ant-design/icons';
+import { setTerminationReasonConfirmed } from '../hooks/useFormProgress';
 import type { ProgressItem, ValidationWarning } from '../hooks/useFormProgress';
 import { computeSectionStatus, scrollToSection } from './formSections';
 import type { FormSection, SectionStatus } from './formSections';
@@ -33,24 +34,79 @@ export default function FormNavigator({
 }: Props) {
   const [current, setCurrent] = useState<string>(sections[0]?.key ?? '');
 
-  // Scroll-spy: the current section is the last one whose top passed the sticky header
+  // Entering the editor: start at the top of the form (the previous screen's scroll must not carry over),
+  // and treat the termination reason of an existing case (one with employment periods) as already chosen.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const ep = items.find((i) => i.key === 'employment_period');
+    setTerminationReasonConfirmed(!!ep && (ep.fulfilled || !!ep.issue));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per editor entry
+  }, []);
+
+  // Page zoom (Settings → ui_scale is applied as CSS zoom on <html>): rects come back in zoomed px
+  const zoomFactor = () => parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+
+  // Fit the rail to the window: 100vh is not scaled by CSS zoom, so compute the height in CSS px
+  const [maxHeight, setMaxHeight] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    const fit = () => setMaxHeight(Math.max(240, window.innerHeight / zoomFactor() - 150));
+    fit();
+    window.addEventListener('resize', fit);
+    const mo = new MutationObserver(fit);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
+    return () => {
+      window.removeEventListener('resize', fit);
+      mo.disconnect();
+    };
+  }, []);
+
+  // A step clicked in the rail stays highlighted while the page scrolls to it
+  const clickedRef = useRef<{ key: string; until: number } | null>(null);
+
+  // Scroll-spy: the current section is the last one whose top reached the sticky header line
+  // (the sections' scroll-margin-top, scaled by zoom). At the bottom of the page the last
+  // sections can't reach that line, so the last section whose top is on screen wins.
   useEffect(() => {
     const onScroll = () => {
-      const offset = 140;
+      const clicked = clickedRef.current;
+      if (clicked && Date.now() < clicked.until) {
+        setCurrent(clicked.key);
+        return;
+      }
+      clickedRef.current = null;
+      const zoom = zoomFactor();
+      const first = document.querySelector(`.form-section-${sections[0]?.key}`);
+      const margin = first ? parseFloat(getComputedStyle(first).scrollMarginTop) || 0 : 0;
+      const line = margin * zoom + 12;
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
       let active = sections[0]?.key ?? '';
       for (const s of sections) {
         const el = document.querySelector(`.form-section-${s.key}`);
-        if (el && el.getBoundingClientRect().top - offset <= 0) active = s.key;
+        if (!el) continue;
+        const top = el.getBoundingClientRect().top;
+        if (top <= line || (atBottom && top < window.innerHeight * 0.6)) active = s.key;
       }
       setCurrent(active);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    // Manual scrolling ends the "clicked step" hold
+    const release = () => { clickedRef.current = null; };
+    window.addEventListener('wheel', release, { passive: true });
+    window.addEventListener('keydown', release);
+    window.addEventListener('touchstart', release, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('wheel', release);
+      window.removeEventListener('keydown', release);
+      window.removeEventListener('touchstart', release);
+    };
   }, [sections]);
 
   const go = (key: string) => {
     onOpenSection(key);
+    clickedRef.current = { key, until: Date.now() + 1200 };
+    setCurrent(key);
     // wait a tick so an opened section has its height
     window.setTimeout(() => scrollToSection(key), 30);
   };
@@ -59,7 +115,7 @@ export default function FormNavigator({
   const percent = requiredTotal ? Math.round((requiredFilled / requiredTotal) * 100) : 0;
 
   return (
-    <nav className="form-nav" aria-label="שלבי הטופס">
+    <nav className="form-nav" aria-label="שלבי הטופס" style={maxHeight ? { maxHeight } : undefined}>
       <div className="form-nav-progress">
         <div className="form-nav-progress-text">
           {allRequired ? 'כל שדות החובה מולאו' : `מולאו ${requiredFilled} מתוך ${requiredTotal} שדות חובה`}
@@ -86,7 +142,7 @@ export default function FormNavigator({
                 <span className="form-nav-text">
                   <span className="form-nav-title">{s.title}</span>
                   {st.state === 'missing' && (
-                    <span className="form-nav-sub">חסר: {st.missingRequired.join(', ')}</span>
+                    <span className="form-nav-sub">{st.summary}</span>
                   )}
                 </span>
               </button>
@@ -122,7 +178,7 @@ export function SectionStatusChip({ status }: { status: SectionStatus }) {
     return (
       <span className="section-chip chip-missing">
         <ExclamationOutlined />
-        <span>חסר: {status.missingRequired.join(', ')}</span>
+        <span>{status.summary}</span>
       </span>
     );
   if (status.state === 'optional') return <span className="section-chip chip-optional">לא חובה</span>;
