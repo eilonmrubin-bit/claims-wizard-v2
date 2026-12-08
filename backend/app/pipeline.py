@@ -7,6 +7,7 @@ See docs/skills/claims-wizard-spec/PIPELINE.md for execution order.
 """
 
 import logging
+from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -147,51 +148,66 @@ def _recreation_annual_by_month(ssot) -> dict | None:
     return result
 
 
-def _format_duration_display(days: int) -> str:
-    """Format days into Hebrew display string."""
-    if days == 0:
-        return ""
-
-    years = days // 365
-    remaining = days % 365
-    months = remaining // 30
-    days_left = remaining % 30
-
+def _join_duration_parts(years: int, months: int, days: int) -> str:
+    """Hebrew "X שנים, Y חודשים ו-Z ימים" (hyphen after ו before a numeral)."""
     parts = []
     if years > 0:
         parts.append(f"{years} שנים" if years > 1 else "שנה")
     if months > 0:
         parts.append(f"{months} חודשים" if months > 1 else "חודש")
-    if days_left > 0:
-        parts.append(f"{days_left} ימים" if days_left > 1 else "יום")
-
-    if len(parts) == 0:
+    if days > 0:
+        parts.append(f"{days} ימים" if days > 1 else "יום")
+    if not parts:
         return ""
-    elif len(parts) == 1:
+    if len(parts) == 1:
         return parts[0]
-    elif len(parts) == 2:
-        return f"{parts[0]} ו{parts[1]}"
-    else:
-        return f"{parts[0]}, {parts[1]} ו{parts[2]}"
+    last = parts[-1]
+    conj = f"ו-{last}" if last[0].isdigit() else f"ו{last}"
+    return ", ".join(parts[:-1]) + " " + conj
+
+
+def _format_duration_display(days: int) -> str:
+    """Approximate display from a day count only (365-day years, 30-day months)."""
+    if days <= 0:
+        return ""
+    return _join_duration_parts(days // 365, (days % 365) // 30, (days % 365) % 30)
+
+
+def _calendar_duration_display(start: date | None, end: date | None) -> str:
+    """Calendar display of an inclusive date range: 01.01.2017–31.12.2024 = "8 שנים"."""
+    if not start or not end or end < start:
+        return ""
+    stop = end + timedelta(days=1)  # exclusive end
+    months = (stop.year - start.year) * 12 + (stop.month - start.month)
+    if stop.day < start.day:
+        months -= 1
+    anchor_year = start.year + (start.month - 1 + months) // 12
+    anchor_month = (start.month - 1 + months) % 12 + 1
+    anchor_day = min(start.day, monthrange(anchor_year, anchor_month)[1])
+    days = (stop - date(anchor_year, anchor_month, anchor_day)).days
+    return _join_duration_parts(months // 12, months % 12, days)
 
 
 def _fill_duration_displays(ssot: SSOT) -> None:
     """Fill display field in all Duration objects (Phase 4)."""
     # Effective periods
     for ep in ssot.effective_periods:
-        ep.duration.display = _format_duration_display(ep.duration.days)
+        ep.duration.display = _calendar_duration_display(ep.start, ep.end)
 
     # Employment gaps
     for gap in ssot.employment_gaps:
-        gap.duration.display = _format_duration_display(gap.duration.days)
+        gap.duration.display = _calendar_duration_display(gap.start, gap.end)
 
     # Total employment
-    ssot.total_employment.total_duration.display = _format_duration_display(
-        ssot.total_employment.total_duration.days
+    ssot.total_employment.total_duration.display = _calendar_duration_display(
+        ssot.total_employment.first_day, ssot.total_employment.last_day
     )
-    ssot.total_employment.worked_duration.display = _format_duration_display(
-        ssot.total_employment.worked_duration.days
-    )
+    if ssot.total_employment.gaps_count == 0:
+        ssot.total_employment.worked_duration.display = ssot.total_employment.total_duration.display
+    else:
+        ssot.total_employment.worked_duration.display = _format_duration_display(
+            ssot.total_employment.worked_duration.days
+        )
     ssot.total_employment.gap_duration.display = _format_duration_display(
         ssot.total_employment.gap_duration.days
     )
@@ -222,7 +238,17 @@ def _fill_duration_displays(ssot: SSOT) -> None:
         fp.duration.display = _format_duration_display(fp.duration.days)
 
     for wp in ssot.limitation_results.timeline_data.work_periods:
-        wp.duration.display = _format_duration_display(wp.duration.days)
+        wp.duration.display = _calendar_duration_display(wp.start_date, wp.end_date)
+
+    # Limitation windows (claimable period: window start → filing date)
+    filing = ssot.input.filing_date
+    for window in ssot.limitation_results.windows:
+        if window.effective_window_start and filing:
+            window.claimable_duration.display = _calendar_duration_display(
+                window.effective_window_start, filing - timedelta(days=1)
+            )
+        else:
+            window.claimable_duration.display = _format_duration_display(window.claimable_duration.days)
 
 
 def _parse_vacation_used_days(right_specific_inputs: dict | None) -> tuple[Decimal | None, str]:
@@ -1287,6 +1313,10 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
         )
         ssot.deduction_results = deduction_results
 
+        # Phase 4 display strings are filled before the summary, which copies the
+        # employment durations (otherwise the summary showed empty durations).
+        _fill_duration_displays(ssot)
+
         # Step 3: Claim Summary
         if ssot.limitation_results.per_right or ssot.deduction_results:
             ssot.claim_summary = compute_summary(
@@ -1301,8 +1331,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
         # =====================================================================
         # Phase 4 - Display formatting
         # =====================================================================
-
-        _fill_duration_displays(ssot)
+        # (durations were filled before the claim summary above)
 
         return PipelineResult(success=True, ssot=ssot)
 
