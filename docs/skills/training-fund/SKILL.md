@@ -17,7 +17,7 @@ description: |
 4. **Agriculture (regular workers) — excluded.** Regular agricultural workers have no personal training fund right under the extension order. Do not compute.
 5. **Salary base varies by industry.** Do not hardcode. See salary base rules below.
 6. **Custom contract overrides industry defaults.** If the user provides custom tiers, they take precedence over industry config.
-7. **Cleaning includes recreation pay in the base.** Until recreation module exists, flag as pending and compute on salary_monthly only.
+7. **Cleaning includes recreation pay in the base.** `monthly_recreation_value` = full-time annual recreation value ÷ 12 (see below). Pending only if the recreation result is missing.
 
 ---
 
@@ -74,8 +74,8 @@ The user is responsible for entering the correct salary base in the PMR. Per cas
 salary_base = salary_computed + monthly_recreation_value
 ```
 - `salary_computed` = "השכר המחושב לפי סעיף 2 לצו ההרחבה" — this is the actual computed monthly wage per the extension order, not any higher wage in practice. In the system this corresponds to `salary_monthly` from the PMR, since the user enters the relevant wage base.
-- `monthly_recreation_value` = from recreation module (future dependency)
-- Until recreation module exists: `recreation_pending = true`, base = `salary_monthly` only
+- `monthly_recreation_value` = annual recreation value ÷ 12, where the annual value = `base_days × day_value` of the recreation employment year that contains the month (full-time, full-year; day value time-weighted over the year's segments). Job scope is applied afterwards like the rest of the base. Same value as the severance cleaning recreation addition.
+- If the recreation result is missing: `recreation_pending = true`, base = `salary_monthly` only
 - **Note:** unlike construction, there is no "higher of tariff vs actual" rule in cleaning. The base is the computed wage per the order only.
 
 ### General
@@ -388,7 +388,7 @@ Update `right_limitation_mapping`:
 
 6. **Actual deposits exceed required.** Post-processing deductions module handles this — it will result in net = 0. No negative claim.
 
-7. **Cleaning — recreation pending.** Compute on `salary_monthly` only. Flag `recreation_pending = true`. Module recalculates when recreation module is built.
+7. **Cleaning — recreation in base.** base = `salary_monthly + annual_recreation_value / 12`. Only if recreation was not computed: base = `salary_monthly`, `recreation_pending = true`.
 
 8. **General industry — no custom tiers provided.** `eligible: false`, `ineligible_reason: "אין זכאות לקרן השתלמות"`.
 

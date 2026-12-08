@@ -614,6 +614,8 @@ def _reconstruct_ssot(data: dict[str, Any]) -> SSOT:
             shift_templates=[parse_time_range(s) for s in d.get("shift_templates", [])],
             break_templates=[parse_time_range(b) for b in d.get("break_templates", [])],
             day_segments=day_segments,
+            holiday_name=d.get("holiday_name"),
+            holiday_pattern_hours=Decimal(str(d.get("holiday_pattern_hours", 0))),
         )
 
     def parse_shift(d: dict) -> Shift:
@@ -728,7 +730,10 @@ def _reconstruct_ssot(data: dict[str, Any]) -> SSOT:
             total_ot_hours=Decimal(str(d.get("total_ot_hours", 0))),
             total_work_days=d.get("total_work_days", 0),
             total_shifts=d.get("total_shifts", 0),
-            full_time_hours_base=Decimal(str(d.get("full_time_hours_base", 182))),
+            full_time_weekly_hours=Decimal(str(d.get("full_time_weekly_hours", 42))),
+            pattern_weekly_hours=Decimal(str(d.get("pattern_weekly_hours", 0))),
+            employed_days=d.get("employed_days", 0),
+            days_in_month=d.get("days_in_month", 0),
             raw_scope=Decimal(str(d.get("raw_scope", 0))),
             job_scope=Decimal(str(d.get("job_scope", 0))),
         )

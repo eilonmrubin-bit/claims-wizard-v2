@@ -160,6 +160,7 @@ interface HolidayEntry {
   is_eve_of_rest: boolean;
   excluded: boolean;
   exclude_reason?: string;
+  removed_from_pattern?: boolean;
   entitled: boolean;
   day_value?: number;
   claim_amount?: number;
@@ -579,7 +580,10 @@ interface MonthAggregate {
   total_ot_hours: number;
   total_work_days: number;
   total_shifts: number;
-  full_time_hours_base: number;
+  full_time_weekly_hours: number;
+  pattern_weekly_hours: number;
+  employed_days: number;
+  days_in_month: number;
   raw_scope: number;
   job_scope: number;
 }
@@ -605,6 +609,7 @@ interface ResultsViewProps {
     shifts?: ShiftData[];
     weeks?: WeekData[];
     effective_periods?: EffectivePeriodData[];
+    pattern_holidays?: { date: string; name: string; effective_period_id: string; pattern_hours: number }[];
     period_month_records?: PeriodMonthRecord[];
     month_aggregates?: MonthAggregate[];
   };
@@ -669,6 +674,11 @@ const translateNetGross = (ng: string): string => (ng === 'net' ? 'נטו' : 'ב
 // ============================================================================
 // א. SummaryCard - כרטיס סיכום ראשי
 // ============================================================================
+
+const PATTERN_HOLIDAY_NOTE =
+  'החג חל ביום שבו העובד עובד לפי דפוס העבודה. בחג לא עובדים, ולכן היום לא נספר כיום עבודה: ' +
+  'לא חושבו עליו שעות נוספות ודמי נסיעות. החג לא מקטין את היקף המשרה, ' +
+  'ועל החג עצמו נתבעים דמי חגים.';
 
 const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) => {
   const { employment_summary } = summary;
@@ -1134,35 +1144,16 @@ const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[] }> = ({
       ),
     },
     {
-      title: <span style={{ color: 'var(--c-text-2)' }}>ימי עבודה</span>,
-      dataIndex: 'total_work_days',
-      key: 'work_days',
-      render: (v: number) => <span style={{ color: 'var(--c-text)' }}>{v}</span>,
-    },
-    {
-      title: <span style={{ color: 'var(--c-text-2)' }}>שעות רגילות</span>,
-      dataIndex: 'total_regular_hours',
-      key: 'regular_hours',
-      render: (v: number) => (
-        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>{v.toFixed(1)}</span>
-      ),
-    },
-    {
-      title: <span style={{ color: 'var(--c-text-2)' }}>בסיס משרה</span>,
-      dataIndex: 'full_time_hours_base',
-      key: 'base',
-      render: (v: number) => <span style={{ color: 'var(--c-text-2)' }}>{v}</span>,
-    },
-    {
-      title: <span style={{ color: 'var(--c-text-2)' }}>היקף גולמי</span>,
-      dataIndex: 'raw_scope',
-      key: 'raw_scope',
-      render: (v: number) => {
-        const percent = (v * 100).toFixed(1);
-        const color = v > 1.0 ? 'var(--c-accent)' : 'var(--c-text)'; // Green if over 100%
+      title: <span style={{ color: 'var(--c-text-2)' }}>חישוב</span>,
+      key: 'calc',
+      render: (_: unknown, r: MonthAggregate) => {
+        const weekly = r.pattern_weekly_hours.toFixed(1);
+        const full = r.full_time_weekly_hours;
+        const partial = r.employed_days < r.days_in_month;
         return (
-          <span className="ltr-number" style={{ color }}>
-            {percent}%
+          <span style={{ color: 'var(--c-text)' }}>
+            {weekly} שעות שבועיות לפי הדפוס ÷ {full}
+            {partial && ` × ${r.employed_days}/${r.days_in_month} ימים בחודש`}
           </span>
         );
       },
@@ -1201,7 +1192,6 @@ const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[] }> = ({
           pagination={false}
           size="small"
           rowClassName={(record) => {
-            if (record.raw_scope > 1.0) return 'over-scope-row';
             if (record.job_scope < 1.0) return 'under-scope-row';
             return '';
           }}
@@ -1220,6 +1210,11 @@ const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[] }> = ({
       }
       className="results-card"
     >
+      <div style={{ marginBottom: 12, color: 'var(--c-text-2)' }}>
+        היקף המשרה נקבע לפי דפוס העבודה: שעות העבודה השבועיות ÷ 42 שעות שבועיות למשרה מלאה, עד 100%.
+        הוא לא מחושב לפי שעות החודש ÷ 182, ולכן חודש עם פחות ימי עבודה לא מקטין את ההיקף.
+        בחודש שבו העובד הועסק רק בחלקו, ההיקף מוכפל בחלק הימים שבהם הועסק.
+      </div>
       <Collapse items={collapseItems} defaultActiveKey={[]} />
     </Card>
   );
@@ -2102,7 +2097,16 @@ const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, limitat
       title: <span style={{ color: 'var(--c-text-2)' }}>שם</span>,
       dataIndex: 'name',
       key: 'name',
-      render: (v: string) => <span style={{ color: 'var(--c-text)' }}>{v}</span>,
+      render: (v: string, record: HolidayEntry) => (
+        <span style={{ color: 'var(--c-text)' }}>
+          {v}
+          {record.removed_from_pattern && (
+            <Tooltip title={PATTERN_HOLIDAY_NOTE}>
+              <Tag color="blue" style={{ marginInlineStart: 6 }}>לא נספר כיום עבודה</Tag>
+            </Tooltip>
+          )}
+        </span>
+      ),
     },
     {
       title: <span style={{ color: 'var(--c-text-2)' }}>תאריך עברי</span>,
@@ -4860,6 +4864,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
     effective_periods,
     period_month_records,
     month_aggregates,
+    pattern_holidays,
   } = ssot;
 
   // Extract limitation windows for passing to components
@@ -4874,6 +4879,16 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
 
       {/* א. Summary Card */}
       {claim_summary && <div style={{ marginBottom: 24 }}><SummaryCard summary={claim_summary} /></div>}
+
+      {pattern_holidays && pattern_holidays.length > 0 && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 24 }}
+          message={`${pattern_holidays.length} ימי חג חלו בימי עבודה לפי הדפוס ולא נספרו כימי עבודה`}
+          description={PATTERN_HOLIDAY_NOTE + ' הפירוט בכרטיס דמי החגים.'}
+        />
+      )}
 
       {/* ב. Rights Table */}
       {claim_summary?.per_right && claim_summary.per_right.length > 0 && (

@@ -6,9 +6,10 @@ See docs/skills/ssot/SKILL.md for complete documentation.
 
 from dataclasses import dataclass, field
 from datetime import date, time, datetime
+from datetime import date as _date
 from decimal import Decimal
 from enum import Enum
-from typing import Any, TYPE_CHECKING
+from typing import Any, Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from app.modules.pattern_translator import PatternSource
@@ -328,6 +329,15 @@ class DaySegment:
 
 
 @dataclass
+class PatternHoliday:
+    """A holiday that fell on a pattern work day and was not counted as worked."""
+    date: Optional[_date] = None
+    name: str = ""
+    effective_period_id: str = ""
+    pattern_hours: Decimal = Decimal("0")
+
+
+@dataclass
 class DailyRecord:
     """Single day record with templates and segments."""
     date: date
@@ -339,6 +349,11 @@ class DailyRecord:
     shift_templates: list[TimeRange] = field(default_factory=list)
     break_templates: list[TimeRange] = field(default_factory=list)
     day_segments: list[DaySegment] | None = None  # Filled by OT stage 3.5
+
+    # Holiday on a pattern work day (pipeline step 1b): no shifts are generated,
+    # the pattern's net hours count as paid hours for job scope.
+    holiday_name: str | None = None
+    holiday_pattern_hours: Decimal = Decimal("0")
 
 
 @dataclass
@@ -487,9 +502,12 @@ class MonthAggregate:
     total_work_days: int = 0
     total_shifts: int = 0
 
-    # Job scope
-    full_time_hours_base: Decimal = Decimal("182")
-    raw_scope: Decimal = Decimal("0")
+    # Job scope — from the work pattern (job-scope/SKILL.md)
+    full_time_weekly_hours: Decimal = Decimal("42")
+    pattern_weekly_hours: Decimal = Decimal("0")  # Average weekly pattern hours of the employed days
+    employed_days: int = 0  # Calendar days employed in the month
+    days_in_month: int = 0
+    raw_scope: Decimal = Decimal("0")  # Σ day pattern scope ÷ days in month
     job_scope: Decimal = Decimal("0")  # min(raw_scope, 1.0)
 
 
@@ -734,6 +752,7 @@ class HolidayEntry:
     entitled: bool = False
     day_value: Decimal | None = None
     claim_amount: Decimal | None = None
+    removed_from_pattern: bool = False  # Fell on a pattern work day: not counted as a work day
 
 
 @dataclass
@@ -1071,6 +1090,25 @@ class MealAllowanceData:
 
 
 @dataclass
+class SalaryCompletionMonthDetail:
+    """Minimum-wage gap for one PMR (salary-completion/SKILL.md)."""
+    month: tuple[int, int] = (0, 0)
+    effective_period_id: str = ""
+    minimum_gap: Decimal = Decimal("0")  # In the salary input unit
+    hourly_gap: Decimal = Decimal("0")
+    hours: Decimal = Decimal("0")  # Regular + OT
+    claim_amount: Decimal = Decimal("0")
+
+
+@dataclass
+class SalaryCompletionResult:
+    """Salary completion (השלמת שכר מינימום) result."""
+    entitled: bool = False
+    monthly_breakdown: list[SalaryCompletionMonthDetail] = field(default_factory=list)
+    grand_total: Decimal = Decimal("0")
+
+
+@dataclass
 class RightsResults:
     """Results for all rights (Phase 2)."""
     overtime: OvertimeResult | None = None
@@ -1080,7 +1118,7 @@ class RightsResults:
     pension: PensionResult | None = None
     recreation: RecreationResult | None = None
     training_fund: TrainingFundData | None = None
-    salary_completion: Any | None = None  # Not yet defined
+    salary_completion: 'SalaryCompletionResult | None' = None
     travel: 'TravelData | None' = None
     meal_allowance: 'MealAllowanceData | None' = None
 
@@ -1227,6 +1265,7 @@ class SSOT:
 
     # Layer 2 - Daily records and shifts
     daily_records: list[DailyRecord] = field(default_factory=list)
+    pattern_holidays: list['PatternHoliday'] = field(default_factory=list)  # Holidays removed from the pattern
     shifts: list[Shift] = field(default_factory=list)
     weeks: list[Week] = field(default_factory=list)
 

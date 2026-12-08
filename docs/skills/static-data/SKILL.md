@@ -427,6 +427,7 @@ backend/settings.json
     "tier1_max_hours": 2
   },
   "full_time_hours_base": 182,
+  "full_time_weekly_hours": 42,
   "limitation_config": {
     "limitation_types": [
       {

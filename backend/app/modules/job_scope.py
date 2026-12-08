@@ -1,93 +1,95 @@
 """Job scope (היקף משרה) calculation module.
 
-Calculates job scope percentage per month based on regular hours.
+Job scope is contractual: it comes from the work pattern, not from the hours of a
+particular calendar month (user decision 08.12.2026).
 
-See docs/skills/job-scope/SKILL.md for complete documentation.
+    pattern_scope(work pattern) = min(1, average weekly pattern hours ÷ 42)
+    job_scope(month)            = Σ over employed days of pattern_scope(day's pattern)
+                                  ÷ days in the calendar month
+
+See docs/skills/job-scope/SKILL.md.
 """
 
-from dataclasses import dataclass
+from datetime import date, timedelta
 from decimal import Decimal
 
-from app.ssot import MonthAggregate
+from app.ssot import DailyRecord, EffectivePeriod, MonthAggregate
 
 
-# Default full-time hours base (can be overridden via settings)
-DEFAULT_FULL_TIME_HOURS_BASE = Decimal("182")
+# Full-time week (settings.json → full_time_weekly_hours)
+DEFAULT_FULL_TIME_WEEKLY_HOURS = Decimal("42")
 
 
-@dataclass
-class JobScopeResult:
-    """Result of job scope calculation for a single month."""
-    month: tuple[int, int]
-    regular_hours: Decimal
-    full_time_hours_base: Decimal
-    raw_scope: Decimal
-    job_scope: Decimal  # effective scope, capped at 1.0
+def _hours(start, end) -> Decimal:
+    """Hours between two times; overnight when end <= start."""
+    diff = (end.hour * 60 + end.minute) - (start.hour * 60 + start.minute)
+    if diff <= 0:
+        diff += 24 * 60
+    return Decimal(diff) / Decimal(60)
 
 
-def calculate_job_scope(
-    regular_hours: Decimal,
-    full_time_hours_base: Decimal = DEFAULT_FULL_TIME_HOURS_BASE,
-) -> tuple[Decimal, Decimal]:
-    """Calculate job scope from regular hours.
+def _day_pattern_hours(dr: DailyRecord) -> Decimal:
+    """Net pattern hours of a day (a holiday keeps its pattern hours)."""
+    if dr.holiday_name:
+        return dr.holiday_pattern_hours
+    gross = sum((_hours(t.start_time, t.end_time) for t in dr.shift_templates), Decimal("0"))
+    breaks = sum((_hours(t.start_time, t.end_time) for t in dr.break_templates), Decimal("0"))
+    return max(gross - breaks, Decimal("0"))
 
-    Args:
-        regular_hours: Total regular hours in the month
-        full_time_hours_base: Hours considered full-time (default 182)
 
-    Returns:
-        Tuple of (raw_scope, effective_scope)
-        - raw_scope: regular_hours / full_time_hours_base
-        - effective_scope: min(raw_scope, 1.0)
+def compute_pattern_scopes(
+    daily_records: list[DailyRecord],
+    effective_periods: list[EffectivePeriod],
+    full_time_weekly_hours: Decimal = DEFAULT_FULL_TIME_WEEKLY_HOURS,
+) -> dict[str, tuple[Decimal, Decimal]]:
+    """Per work pattern: (average weekly pattern hours, scope = min(1, weekly ÷ full week)).
+
+    Weekly hours = all pattern hours of the pattern's days ÷ (its calendar days ÷ 7), so cyclic
+    and statistical patterns are averaged over their whole span.
     """
-    if full_time_hours_base == 0:
-        return Decimal("0"), Decimal("0")
-
-    raw_scope = regular_hours / full_time_hours_base
-    effective_scope = min(raw_scope, Decimal("1"))
-
-    return raw_scope, effective_scope
-
-
-def process_month_aggregate(
-    month_aggregate: MonthAggregate,
-    full_time_hours_base: Decimal = DEFAULT_FULL_TIME_HOURS_BASE,
-) -> MonthAggregate:
-    """Process a MonthAggregate and fill in job scope fields.
-
-    Args:
-        month_aggregate: The month aggregate with hours data
-        full_time_hours_base: Hours considered full-time
-
-    Returns:
-        Updated MonthAggregate with job scope fields filled
-    """
-    raw_scope, effective_scope = calculate_job_scope(
-        month_aggregate.total_regular_hours,
-        full_time_hours_base,
-    )
-
-    month_aggregate.full_time_hours_base = full_time_hours_base
-    month_aggregate.raw_scope = raw_scope
-    month_aggregate.job_scope = effective_scope
-
-    return month_aggregate
+    pattern_of_ep = {ep.id: ep.work_pattern_id for ep in effective_periods}
+    hours: dict[str, Decimal] = {}
+    days: dict[str, int] = {}
+    for dr in daily_records:
+        pid = pattern_of_ep.get(dr.effective_period_id, dr.effective_period_id)
+        hours[pid] = hours.get(pid, Decimal("0")) + _day_pattern_hours(dr)
+        days[pid] = days.get(pid, 0) + 1
+    result = {}
+    for pid, n in days.items():
+        weekly = hours[pid] / (Decimal(n) / Decimal("7")) if n else Decimal("0")
+        scope = min(weekly / full_time_weekly_hours, Decimal("1")) if full_time_weekly_hours > 0 else Decimal("0")
+        result[pid] = (weekly, scope)
+    return result
 
 
 def run_job_scope(
     month_aggregates: list[MonthAggregate],
-    full_time_hours_base: Decimal = DEFAULT_FULL_TIME_HOURS_BASE,
+    daily_records: list[DailyRecord],
+    effective_periods: list[EffectivePeriod],
+    pattern_scopes: dict[str, tuple[Decimal, Decimal]],
+    full_time_weekly_hours: Decimal = DEFAULT_FULL_TIME_WEEKLY_HOURS,
 ) -> list[MonthAggregate]:
-    """Process all month aggregates and calculate job scope.
+    """Fill job scope on every month aggregate from the pattern scopes."""
+    pattern_of_ep = {ep.id: ep.work_pattern_id for ep in effective_periods}
+    scope_sum: dict[tuple[int, int], Decimal] = {}
+    weekly_sum: dict[tuple[int, int], Decimal] = {}
+    employed: dict[tuple[int, int], int] = {}
+    for dr in daily_records:
+        key = (dr.date.year, dr.date.month)
+        pid = pattern_of_ep.get(dr.effective_period_id, dr.effective_period_id)
+        weekly, scope = pattern_scopes.get(pid, (Decimal("0"), Decimal("0")))
+        scope_sum[key] = scope_sum.get(key, Decimal("0")) + scope
+        weekly_sum[key] = weekly_sum.get(key, Decimal("0")) + weekly
+        employed[key] = employed.get(key, 0) + 1
 
-    Args:
-        month_aggregates: List of month aggregates from aggregator
-        full_time_hours_base: Hours considered full-time
-
-    Returns:
-        List of MonthAggregate with job scope fields filled
-    """
     for ma in month_aggregates:
-        process_month_aggregate(ma, full_time_hours_base)
-
+        y, m = ma.month
+        days_in_month = ((date(y + (m == 12), m % 12 + 1, 1)) - timedelta(days=1)).day
+        n = employed.get(ma.month, 0)
+        ma.full_time_weekly_hours = full_time_weekly_hours
+        ma.employed_days = n
+        ma.days_in_month = days_in_month
+        ma.pattern_weekly_hours = weekly_sum.get(ma.month, Decimal("0")) / Decimal(n) if n else Decimal("0")
+        ma.raw_scope = scope_sum.get(ma.month, Decimal("0")) / Decimal(days_in_month)
+        ma.job_scope = min(ma.raw_scope, Decimal("1"))
     return month_aggregates

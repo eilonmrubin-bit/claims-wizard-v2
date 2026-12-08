@@ -128,6 +128,7 @@ class Settings:
     ot_config: OTConfig
     full_time_hours_base: Decimal
     limitation_config: LimitationConfig
+    full_time_weekly_hours: Decimal = Decimal("42")
     recreation_config: dict[str, RecreationIndustryConfig] = field(default_factory=dict)
 
     def get_recreation_config(self, industry: str) -> RecreationIndustryConfig:
@@ -285,6 +286,7 @@ class StaticDataLoader:
                 tier1_max_hours=Decimal(str(ot_cfg.get("tier1_max_hours", 2))),
             ),
             full_time_hours_base=Decimal(str(data.get("full_time_hours_base", 182))),
+            full_time_weekly_hours=Decimal(str(data.get("full_time_weekly_hours", 42))),
             limitation_config=LimitationConfig(
                 limitation_types=limitation_types,
                 freeze_periods=freeze_periods,

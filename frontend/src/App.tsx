@@ -2502,6 +2502,17 @@ function App() {
                     <Button type="dashed" onClick={addSalaryTier} icon={<PlusOutlined />} block>
                       הוסף מדרגת שכר
                     </Button>
+                    {formData.salary_tiers.some((t) => t.type === 'monthly') && (
+                      <div style={{ marginTop: 16 }}>
+                        <Space>
+                          <Switch
+                            checked={formData.right_toggles.holidays?.include_monthly === true}
+                            onChange={(checked) => updateRightToggle('holidays', 'include_monthly', checked)}
+                          />
+                          <HelpLabel text="לתבוע דמי חגים גם על תקופות בשכר חודשי" help={fieldHelp.monthlyHolidays} />
+                        </Space>
+                      </div>
+                    )}
                   </div>
                 ),
               },
