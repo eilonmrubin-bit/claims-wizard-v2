@@ -15,8 +15,8 @@ const CLOSE_DELAY = 300;
 
 /** Only one explanation is open at a time: opening one closes the previous. */
 let closeCurrent: (() => void) | null = null;
-/** The open bubble is pinned: hovering another "?" must not replace it. */
-let currentPinned = false;
+/** The pinned bubble (by its popup class): hovering another "?" must not replace it. */
+let pinnedOwner: string | null = null;
 
 /**
  * Small "?" button that opens a short explanation in plain Hebrew.
@@ -35,8 +35,8 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
     window.clearTimeout(timer.current);
     setOpen(false);
     setPinned(false);
-    if (closeCurrent === close) currentPinned = false;
-  }, []);
+    if (pinnedOwner === popupClass) pinnedOwner = null;
+  }, [popupClass]);
 
   const show = useCallback(() => {
     if (closeCurrent && closeCurrent !== close) closeCurrent();
@@ -46,9 +46,9 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
 
   const showOnHover = useCallback(() => {
     // A pinned bubble stays until Esc, a click outside or its ✕
-    if (currentPinned && closeCurrent !== close) return;
+    if (pinnedOwner && pinnedOwner !== popupClass) return;
     show();
-  }, [close, show]);
+  }, [popupClass, show]);
 
   const hoverOpens = usePreferences().prefs.help_mode === 'hover';
   const hoverIn = () => {
@@ -123,14 +123,15 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
 
   useEffect(() => () => {
     window.clearTimeout(timer.current);
-    if (closeCurrent === close) { closeCurrent = null; currentPinned = false; }
-  }, [close]);
+    if (closeCurrent === close) closeCurrent = null;
+    if (pinnedOwner === popupClass) pinnedOwner = null;
+  }, [close, popupClass]);
 
   const pin = () => {
     window.clearTimeout(timer.current);
     show();
     setPinned(true);
-    currentPinned = true;
+    pinnedOwner = popupClass;
   };
 
   return (
@@ -168,7 +169,7 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
         aria-expanded={open}
         onMouseEnter={hoverIn}
         onMouseLeave={hoverOut}
-        onFocus={() => { if (!currentPinned || closeCurrent === close) show(); }}
+        onFocus={() => { if (!pinnedOwner || pinnedOwner === popupClass) show(); }}
         onBlur={() => { if (!pinned) setOpen(false); }}
         onClick={(e) => { e.stopPropagation(); e.preventDefault(); pin(); }}
         onKeyDown={(e) => {
