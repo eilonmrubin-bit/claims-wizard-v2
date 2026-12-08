@@ -486,6 +486,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
 
             # Get prior seniority at employment start (not total which includes defendant period)
             prior_seniority_years = Decimal(ssot.seniority_totals.prior_seniority_months) / Decimal("12")
+            rec_cfg = static_data.settings.get_recreation_config(ssot.input.industry)
 
             recreation_result = compute_recreation(
                 employment_periods=ssot.input.employment_periods,
@@ -495,6 +496,8 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 get_recreation_days=static_data.get_recreation_days,
                 get_recreation_day_value=static_data.get_recreation_day_value,
                 get_all_effective_dates=static_data.get_all_recreation_day_value_dates,
+                waiting_period=rec_cfg.waiting_period,
+                seniority_basis=rec_cfg.seniority_basis,
             )
 
             ssot.rights_results.recreation = recreation_result

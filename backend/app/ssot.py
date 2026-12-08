@@ -789,6 +789,7 @@ class RecreationResult:
 
     industry: str = ""  # general | construction | agriculture | cleaning
     industry_fallback_used: bool = False  # True if industry not found and fell back to general
+    seniority_basis: str = "industry"  # "industry" | "employer" (settings.json recreation_config)
 
     years: list[RecreationYearData] = field(default_factory=list)
 

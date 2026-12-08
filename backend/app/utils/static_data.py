@@ -8,7 +8,7 @@ See docs/skills/static-data/SKILL.md for schemas.
 
 import csv
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, time
 from decimal import Decimal
 from pathlib import Path
@@ -116,11 +116,25 @@ class LimitationConfig:
 
 
 @dataclass
+class RecreationIndustryConfig:
+    """Per-industry recreation toggles (settings.json → recreation_config)."""
+    waiting_period: bool = True  # Must complete a year before any entitlement
+    seniority_basis: str = "employer"  # "industry" (prior industry seniority counts) | "employer"
+
+
+@dataclass
 class Settings:
     """System settings from settings.json."""
     ot_config: OTConfig
     full_time_hours_base: Decimal
     limitation_config: LimitationConfig
+    recreation_config: dict[str, RecreationIndustryConfig] = field(default_factory=dict)
+
+    def get_recreation_config(self, industry: str) -> RecreationIndustryConfig:
+        """Toggles for an industry; unknown industry → general → built-in defaults."""
+        return (self.recreation_config.get(industry)
+                or self.recreation_config.get("general")
+                or RecreationIndustryConfig())
 
 
 # =============================================================================
@@ -276,6 +290,13 @@ class StaticDataLoader:
                 freeze_periods=freeze_periods,
                 right_limitation_mapping=lim_cfg.get("right_limitation_mapping", {}),
             ),
+            recreation_config={
+                ind: RecreationIndustryConfig(
+                    waiting_period=bool(cfg.get("waiting_period", True)),
+                    seniority_basis=cfg.get("seniority_basis", "employer"),
+                )
+                for ind, cfg in data.get("recreation_config", {}).get("industries", {}).items()
+            },
         )
 
     def _load_csv(self, path: Path) -> list[dict[str, str]]:

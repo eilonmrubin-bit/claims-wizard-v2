@@ -257,22 +257,27 @@ data/recreation_day_value.csv
 ### סכמה
 
 ```csv
-effective_date,value
-2018-07-01,378.00
-2023-07-01,418.00
-2026-07-01,451.50
+industry,effective_date,value
+general,1990-01-01,378.00
+general,2023-07-01,418.00
+general,2026-07-01,451.50
+...
+cleaning,2023-07-01,471.40
 ```
 
 | עמודה | סוג | תיאור |
 |-------|------|-------|
+| `industry` | string | general / construction / agriculture / cleaning |
 | `effective_date` | date | תאריך תחילת תוקף |
 | `value` | decimal | ערך יום הבראה (₪) — מגזר פרטי |
+
+תוכן מלא ומקורות: recreation/SKILL.md §Static Data.
 
 ### כללים
 
 - ממויין לפי `effective_date` בסדר עולה.
 - lookup זהה לשאר הטבלאות: `effective_date ≤ תאריך מבוקש`.
-- ערך אחד — מגזר פרטי בלבד.
+- ערך לכל ענף — מגזר פרטי בלבד. lookup לפי `industry` + `effective_date`.
 - שורות חדשות מתווספות ידנית כשהערך משתנה.
 
 ### שימוש בצרכן
@@ -282,8 +287,8 @@ effective_date,value
 ### גישה בקוד
 
 ```python
-def get_recreation_day_value(date: date) -> Decimal:
-    """מחזיר ערך ₪ ליום הבראה לתאריך נתון."""
+def get_recreation_day_value(date: date, industry: str) -> tuple[Decimal, date]:
+    """מחזיר ערך ₪ ליום הבראה ואת effective_date שנשלף, לענף ותאריך נתונים."""
 ```
 
 ---
@@ -505,6 +510,16 @@ Map<right_id, limitation_type_id>
 ```
 
 כל זכות מוגדרת חייבת שיוך. זכויות ללא שיוך = שגיאת ולידציה.
+
+#### recreation_config
+
+טוגלים לדמי הבראה לפי ענף (`industries.{industry}`). ענף לא מוכר → `general`. פירוט: recreation/SKILL.md §Industry Toggles.
+
+| שדה | סוג | תיאור |
+|-----|------|-------|
+| `name` | string | שם הענף בעברית |
+| `waiting_period` | bool | האם יש שנת המתנה (ניקיון: false) |
+| `seniority_basis` | string | `industry` = ותק ענפי קודם נספר (בניין); `employer` = רק ותק אצל המעסיק |
 
 ### כללים
 
