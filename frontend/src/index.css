@@ -1,6 +1,7 @@
 @import '@fontsource/frank-ruhl-libre/hebrew-400.css';
 @import '@fontsource/frank-ruhl-libre/hebrew-500.css';
 @import '@fontsource/frank-ruhl-libre/hebrew-700.css';
+@import '@fontsource/frank-ruhl-libre/hebrew-900.css';
 @import '@fontsource/frank-ruhl-libre/latin-400.css';
 @import '@fontsource/frank-ruhl-libre/latin-700.css';
 
@@ -136,7 +137,7 @@ body {
 }
 
 .app-titlebar {
-  height: 36px;
+  height: 40px;
   background: var(--c-titlebar);
   color: #FFFFFF;
   display: flex;
@@ -2087,3 +2088,21 @@ textarea,
   background: var(--c-surface, transparent);
 }
 .used-days-panel-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+
+/* ---- Brand: pixel logo + two-tier title ---- */
+.app-logo { display: block; flex: none; user-select: none; }
+.app-titlebar-brand .app-logo { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
+.brand-header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  max-width: 800px;
+  margin: 4px 0 18px;
+  padding: 14px 18px;
+  background: radial-gradient(ellipse at 85% 50%, rgba(201, 164, 76, 0.16), transparent 65%);
+}
+.brand-header .app-logo { box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35); }
+.brand-title { width: 270px; height: auto; display: block; overflow: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .brand-header { animation: cw-rise 0.45s ease-out both; }
+}

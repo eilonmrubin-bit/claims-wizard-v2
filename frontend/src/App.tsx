@@ -112,6 +112,7 @@ import VacationUsedDays from './components/VacationUsedDays';
 import { readUsedDays } from './utils/vacationUsedDays';
 import type { VacationUsedDaysValue } from './utils/vacationUsedDays';
 import AppLogo from './components/AppLogo';
+import BrandHeader from './components/BrandHeader';
 import FormNavigator, { SectionStatusChip } from './components/FormNavigator';
 import ReferencePanel from './components/ReferencePanel';
 import { computeSectionStatus } from './components/formSections';
@@ -1811,7 +1812,7 @@ function App() {
         <header className="app-chrome">
           <div className="app-titlebar">
             <span className="app-titlebar-brand">
-              <AppLogo size={18} />
+              <AppLogo size={28} />
               <span>אשף התביעות</span>
             </span>
             {viewMode === 'editor' && (
@@ -1925,6 +1926,7 @@ function App() {
         <div className="app-content view-enter" key={viewMode}>
 
         {/* Case list view */}
+        {viewMode === 'list' && <BrandHeader />}
         {viewMode === 'list' && (
           <CaseList
             onSelectCase={handleLoadCase}
