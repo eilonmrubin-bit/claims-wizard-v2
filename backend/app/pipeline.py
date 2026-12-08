@@ -193,7 +193,19 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
         else:
             work_patterns_resolved = []
 
-        # Step 1: Weaver
+        # Step 1: Weaver — all three input axes are required (PIPELINE.md: weaver validation failure = stop)
+        missing_axes = [
+            ValidationError(type="missing_axis", message=f"חסרות {label} — יש להזין לפחות אחת", details={"axis": axis})
+            for axis, label, present in (
+                ("employment_periods", "תקופות העסקה", bool(ssot.input.employment_periods)),
+                ("work_patterns", "דפוסי עבודה", bool(work_patterns_resolved)),
+                ("salary_tiers", "מדרגות שכר", bool(ssot.input.salary_tiers)),
+            )
+            if not present
+        ]
+        if missing_axes:
+            raise PipelineError(phase="weaver", module="pipeline.py", errors=missing_axes)
+
         if ssot.input.employment_periods and work_patterns_resolved and ssot.input.salary_tiers:
             weaver_result = run_weaver(
                 employment_periods=ssot.input.employment_periods,
@@ -1072,14 +1084,19 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             # Summary
             total_employment_days = ssot.total_employment.worked_duration.days if ssot.total_employment.worked_duration else 0
 
+            def _worked_days_in_window(window_start: date) -> int:
+                """Employment days between window_start and filing_date, skipping gaps."""
+                days = 0
+                for wp in work_periods:
+                    overlap_start = max(window_start, wp.start_date)
+                    overlap_end = min(filing_date, wp.end_date)
+                    if overlap_start <= overlap_end:
+                        days += (overlap_end - overlap_start).days + 1
+                return days
+
             # Claimable days for general limitation
             if employment_start and employment_end and effective_window_start and filing_date:
-                claimable_start = max(effective_window_start, employment_start)
-                claimable_end = min(filing_date, employment_end)
-                if claimable_start <= claimable_end:
-                    claimable_days_general = (claimable_end - claimable_start).days + 1
-                else:
-                    claimable_days_general = 0
+                claimable_days_general = _worked_days_in_window(effective_window_start)
                 excluded_days_general = max(0, total_employment_days - claimable_days_general)
             else:
                 claimable_days_general = 0
@@ -1091,12 +1108,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             # Claimable days for vacation limitation
             vac_eff_start = vacation_window.effective_window_start
             if employment_start and employment_end:
-                vac_claimable_start = max(vac_eff_start, employment_start)
-                vac_claimable_end = min(filing_date, employment_end)
-                if vac_claimable_start <= vac_claimable_end:
-                    claimable_days_vacation = (vac_claimable_end - vac_claimable_start).days + 1
-                else:
-                    claimable_days_vacation = 0
+                claimable_days_vacation = _worked_days_in_window(vac_eff_start)
                 excluded_days_vacation = max(0, total_employment_days - claimable_days_vacation)
             else:
                 claimable_days_vacation = 0

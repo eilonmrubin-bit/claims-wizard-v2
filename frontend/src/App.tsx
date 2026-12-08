@@ -30,6 +30,7 @@ import {
   DeleteOutlined,
   CalculatorOutlined,
   LinkOutlined,
+  PushpinOutlined,
   CodeOutlined,
   SaveOutlined,
   CheckCircleOutlined,
@@ -210,6 +211,24 @@ const convertPerDayForBackend = (
 };
 
 // Get end of current month as default filing date
+// Plausible gross ranges per salary type; outside them the amount was likely entered with the wrong type
+const SALARY_PLAUSIBLE_RANGE: Record<string, { min: number; max: number; label: string }> = {
+  hourly: { min: 15, max: 300, label: 'לשעה' },
+  daily: { min: 100, max: 3000, label: 'ליום' },
+  per_shift: { min: 100, max: 3000, label: 'למשמרת' },
+  monthly: { min: 2000, max: 60000, label: 'לחודש' },
+};
+
+const getSalaryAmountWarning = (tier: SalaryTier): string | undefined => {
+  const amount = parseFloat(tier.amount);
+  const range = SALARY_PLAUSIBLE_RANGE[tier.type];
+  if (!amount || !range) return undefined;
+  if (amount < range.min || amount > range.max) {
+    return `₪${amount.toLocaleString('he-IL')} ${range.label} נראה לא סביר — האם סוג השכר נכון?`;
+  }
+  return undefined;
+};
+
 const getEndOfCurrentMonth = (): string => {
   return dayjs().endOf('month').format('YYYY-MM-DD');
 };
@@ -1071,11 +1090,20 @@ function App() {
   });
 
   // Work patterns handlers
+  // The first pattern/tier defaults to the whole employment span (first start → last end)
+  const getDefaultSpan = (existingCount: number): { start: string; end: string } => {
+    const periods = formData.employment_periods.filter(p => p.start && p.end);
+    if (existingCount > 0 || periods.length === 0) return { start: '', end: '' };
+    return {
+      start: periods.map(p => p.start).sort()[0],
+      end: periods.map(p => p.end).sort().slice(-1)[0],
+    };
+  };
+
   const addWorkPattern = () => {
     const newPattern: WorkPattern = {
       id: generateId(),
-      start: '',
-      end: '',
+      ...getDefaultSpan(formData.work_patterns.length),
       pattern_type: 'statistical', // Default to statistical (Level C)
       work_days: [0, 1, 2, 3, 4], // Default: Sunday-Thursday
       default_shifts: [{ start_time: '08:00:00', end_time: '17:00:00' }],
@@ -1344,8 +1372,7 @@ function App() {
   const addSalaryTier = () => {
     const newTier: SalaryTier = {
       id: generateId(),
-      start: '',
-      end: '',
+      ...getDefaultSpan(formData.salary_tiers.length),
       amount: '0',
       type: 'hourly',
       net_or_gross: 'gross',
@@ -1996,11 +2023,11 @@ function App() {
                               trigger="click"
                               placement="bottomRight"
                             >
-                              <Tooltip title="התאם לתקופות העסקה">
+                              <Tooltip title="הצמדה לתקופות העסקה: לחץ כדי להעתיק את תאריכי תקופה אחת או יותר לכאן">
                                 <Button
                                   type="default"
                                   size="small"
-                                  icon={<LinkOutlined />}
+                                  icon={<PushpinOutlined />}
                                 />
                               </Tooltip>
                             </Popover>
@@ -2243,7 +2270,11 @@ function App() {
                       <div key={tier.id} className="dynamic-list-item">
                         <Row gutter={16} align="middle">
                           <Col span={3}>
-                            <Form.Item label="סכום">
+                            <Form.Item
+                              label="סכום"
+                              validateStatus={getSalaryAmountWarning(tier) ? 'warning' : undefined}
+                              help={getSalaryAmountWarning(tier)}
+                            >
                               <InputNumber
                                 value={parseFloat(tier.amount) || undefined}
                                 onChange={(v) => updateSalaryTier(index, 'amount', String(v || 0))}
@@ -2307,11 +2338,11 @@ function App() {
                               trigger="click"
                               placement="bottomRight"
                             >
-                              <Tooltip title="התאם לתקופות העסקה">
+                              <Tooltip title="הצמדה לתקופות העסקה: לחץ כדי להעתיק את תאריכי תקופה אחת או יותר לכאן">
                                 <Button
                                   type="default"
                                   size="small"
-                                  icon={<LinkOutlined />}
+                                  icon={<PushpinOutlined />}
                                 />
                               </Tooltip>
                             </Popover>

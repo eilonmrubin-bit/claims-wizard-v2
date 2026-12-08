@@ -2320,6 +2320,7 @@ const SeveranceBreakdown: React.FC<{
   // Translate salary method
   const salaryMethodLabels: Record<string, string> = {
     avg_12_months: 'ממוצע 12 חודשים אחרונים',
+    last_full_pmr: 'שכר החודש המלא האחרון',
     last_month: 'שכר חודשי אחרון',
     last_pmr: 'שכר חודשי אחרון',
   };
@@ -4206,9 +4207,9 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
                 <span className="ltr-number" style={{ color: '#FFD93D' }}>
                   {formatCurrency(claimableValue)}
                 </span>
-                <span className="ltr-number" style={{ color: '#888', textDecoration: 'line-through', marginRight: 4, fontSize: 11 }}>
-                  {formatCurrency(record.year_value)}
-                </span>
+                <div style={{ color: '#888', fontSize: 11 }}>
+                  מתוך <span className="ltr-number">{formatCurrency(record.year_value)}</span>
+                </div>
               </Tooltip>
             )}
             {!partial && (
