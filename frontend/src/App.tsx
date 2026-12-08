@@ -750,7 +750,12 @@ function App() {
     document.querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', colorMode === 'dark' ? '#0F1113' : '#2F3437');
   }, [colorMode]);
-  const antdTheme = useMemo(() => buildTheme(colorMode), [colorMode]);
+  const motionOn = prefs.motion === 'on';
+  // token.motion=false turns off Ant Design's own animations at the source
+  const antdTheme = useMemo(() => {
+    const t = buildTheme(colorMode);
+    return { ...t, token: { ...t.token, motion: motionOn } };
+  }, [colorMode, motionOn]);
   const [openSections, setOpenSections] = useState<string[]>(FORM_SECTIONS.map((s) => s.key));
   const openSection = (key: string) =>
     setOpenSections((prev) => (prev.includes(key) ? prev : [...prev, key]));

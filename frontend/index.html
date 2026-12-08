@@ -8,6 +8,21 @@
     <meta name="theme-color" content="#2F3437" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>אשף התביעות</title>
+    <style>
+      /* First paint already has the program's background: no white flash while loading */
+      html { background: #F3F4F6; }
+      html[data-theme='dark'] { background: #16181D; }
+    </style>
+    <script>
+      // Apply cached preferences before anything is drawn (React applies them again later)
+      try {
+        var p = JSON.parse(localStorage.getItem('claims-wizard-preferences') || '{}');
+        var dark = p.theme === 'dark' || (p.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        if (p.motion === 'off') document.documentElement.classList.add('motion-off');
+        if (p.ui_scale && p.ui_scale !== 100) document.documentElement.style.zoom = String(p.ui_scale / 100);
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

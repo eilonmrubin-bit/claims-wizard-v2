@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DEFAULT_PREFERENCES, PreferencesContext, cache, cachedPreferences } from '../preferences';
 import type { Preferences } from '../preferences';
@@ -20,8 +20,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoaded(true));
   }, []);
 
-  // Size and motion apply to the whole page
-  useEffect(() => {
+  // Size and motion apply to the whole page — before paint, so nothing animates and then snaps
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.style.setProperty('zoom', prefs.ui_scale === 100 ? '' : String(prefs.ui_scale / 100));
     root.classList.toggle('motion-off', prefs.motion === 'off');

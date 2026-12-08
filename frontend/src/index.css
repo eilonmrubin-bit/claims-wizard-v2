@@ -2213,15 +2213,11 @@ textarea,
 }
 
 /* ---- Animations switched off in settings ----
-   Near-zero durations, not `none`: Ant Design dialogs and popups wait for
-   animationend/transitionend, and with `none` those events never fire, so a
-   dialog stays stuck invisible over the page and the app looks frozen. */
+   Ant Design's own motion is switched off at the source (theme token motion=false in App.tsx),
+   so its dialogs no longer wait for animation events; this rule stops the program's own CSS motion. */
 html.motion-off *, html.motion-off *::before, html.motion-off *::after {
-  animation-duration: 0.01ms !important;
-  animation-delay: 0s !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-  transition-delay: 0s !important;
+  animation: none !important;
+  transition: none !important;
 }
 
 /* ---- Settings dialog ---- */
