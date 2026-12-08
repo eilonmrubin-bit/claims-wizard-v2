@@ -24,6 +24,7 @@ from .ssot import (
     WeekType,
     SalaryType,
     SeveranceLimitationType,
+    SeniorityMonthly,
 )
 from .errors import PipelineError, PipelineResult, ValidationError
 
@@ -244,6 +245,28 @@ def _parse_vacation_used_days(right_specific_inputs: dict | None) -> tuple[Decim
     except ArithmeticError:
         total = Decimal("0")
     return max(Decimal("0"), total), order
+
+
+def _seniority_at_month_start(seniority_monthly: list[SeniorityMonthly]) -> list[SeniorityMonthly]:
+    """Seniority series as of the FIRST day of each month, for training fund.
+
+    The SSOT series is cumulative including the month itself (seniority/SKILL.md), i.e. the
+    seniority at the END of the month. The training fund reads each entry as the seniority at
+    the start of the month (training-fund/SKILL.md: seniority_years "at start of month";
+    Fixture 1: 30 months on 1.1.2020 → eligible from July 2020, not June).
+    """
+    result = []
+    for sm in seniority_monthly:
+        this_month = 1 if sm.worked else 0
+        result.append(SeniorityMonthly(
+            month=sm.month,
+            worked=sm.worked,
+            at_defendant_cumulative=sm.at_defendant_cumulative - this_month,
+            at_defendant_years_cumulative=Decimal(sm.at_defendant_cumulative - this_month) / Decimal("12"),
+            total_industry_cumulative=sm.total_industry_cumulative - this_month,
+            total_industry_years_cumulative=Decimal(sm.total_industry_cumulative - this_month) / Decimal("12"),
+        ))
+    return result
 
 
 def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
@@ -665,7 +688,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             training_fund_result = compute_training_fund(
                 period_month_records=ssot.period_month_records,
                 month_aggregates=ssot.month_aggregates,
-                seniority_monthly=ssot.seniority_monthly,
+                seniority_monthly=_seniority_at_month_start(ssot.seniority_monthly),
                 industry=ssot.input.industry,
                 is_construction_foreman=ssot.input.is_construction_foreman,
                 training_fund_tiers=ssot.input.training_fund_tiers,
