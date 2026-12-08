@@ -246,6 +246,7 @@ agriculture,10,999,10
 industry,effective_date,value
 general,2018-07-01,378.00
 general,2023-07-01,418.00
+general,2026-07-01,451.50
 construction,...,...
 agriculture,...,...
 cleaning,...,...
@@ -257,15 +258,19 @@ cleaning,...,...
 industry,effective_date,value
 general,2018-07-01,378.00
 general,2023-07-01,418.00
+general,2026-07-01,451.50
 construction,2018-07-01,378.00
 construction,2023-07-01,418.00
+construction,2026-07-01,451.50
 agriculture,2018-07-01,378.00
 agriculture,2023-07-01,418.00
+agriculture,2026-07-01,451.50
 cleaning,2018-07-01,423.00
 ```
 
 הערות:
 - כללי, בניין, חקלאות — ערך זהה בכל תקופה.
+- 451.50₪: הסכם קיבוצי כללי מ-22.6.2026 + צו הרחבה (2026). מקור: https://www.chamber.org.il/serviceslobby/legal/1856/163015/
 - ניקיון — ערך קבוע 423₪ לאורך כל התקופה (שורה אחת).
 - Lookup: לפי `industry` + `effective_date ≤ year_end`.
 
