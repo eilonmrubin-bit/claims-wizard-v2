@@ -25,7 +25,10 @@ description: |
 FULL_WEEK = settings.full_time_weekly_hours            // 42
 
 // per work pattern (constant across its whole span; cyclic/statistical are averaged)
-weekly_hours(pattern) = Σ net pattern hours of the pattern's days ÷ (its calendar days ÷ 7)
+// averaged over the pattern's WHOLE calendar weeks (Sunday–Saturday) only, so a span that
+// does not divide into weeks does not distort it (Test 2: Sun–Thu × 4.2 h = 21 h → exactly 0.5)
+weekly_hours(pattern) = Σ net pattern hours in its whole weeks ÷ number of whole weeks
+// pattern shorter than one whole week: Σ net pattern hours ÷ (its calendar days ÷ 7)
 pattern_scope(pattern) = min(1, weekly_hours / FULL_WEEK)
 
 // per calendar month
