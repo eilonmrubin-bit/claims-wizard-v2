@@ -400,7 +400,7 @@ class TestFixture6GeneralWithoutCustomTiersIneligible:
         )
 
         assert result.eligible is False
-        assert result.ineligible_reason == "אין זכאות לקרן השתלמות"
+        assert result.ineligible_reason == "ענף כללי — אין חובת קרן השתלמות, אלא אם הוזנו מדרגות לפי חוזה אישי"
 
 
 class TestFixture7ConstructionSplitMonthSeniorityThreshold:
