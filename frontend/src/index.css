@@ -2178,10 +2178,16 @@ textarea,
   .home-action:hover { transform: translateY(-2px); }
 }
 
-/* ---- Animations switched off in settings ---- */
+/* ---- Animations switched off in settings ----
+   Near-zero durations, not `none`: Ant Design dialogs and popups wait for
+   animationend/transitionend, and with `none` those events never fire, so a
+   dialog stays stuck invisible over the page and the app looks frozen. */
 html.motion-off *, html.motion-off *::before, html.motion-off *::after {
-  animation: none !important;
-  transition: none !important;
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
 }
 
 /* ---- Settings dialog ---- */
