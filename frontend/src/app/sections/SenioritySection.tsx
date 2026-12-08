@@ -87,9 +87,11 @@ export default function SenioritySection({
               <Select.Option value="months">חודשים</Select.Option>
               <Select.Option value="years">שנים</Select.Option>
             </Select>
-            <span style={{ color: 'var(--c-text-2)' }}>
-              = {formatMonthsDisplay(formData.seniority_input.prior_months || 0)}
-            </span>
+            {priorSeniorityUnit === 'months' && (formData.seniority_input.prior_months || 0) >= 12 && (
+              <span style={{ color: 'var(--c-text-2)' }}>
+                = {formatMonthsDisplay(formData.seniority_input.prior_months || 0)}
+              </span>
+            )}
           </Space>
         </Form.Item>
       )}
@@ -133,9 +135,11 @@ export default function SenioritySection({
               <Select.Option value="months">חודשים</Select.Option>
               <Select.Option value="years">שנים</Select.Option>
             </Select>
-            <span style={{ color: 'var(--c-text-2)' }}>
-              = {formatMonthsDisplay(formData.seniority_input.total_industry_months || 0)}
-            </span>
+            {totalSeniorityUnit === 'months' && (formData.seniority_input.total_industry_months || 0) >= 12 && (
+              <span style={{ color: 'var(--c-text-2)' }}>
+                = {formatMonthsDisplay(formData.seniority_input.total_industry_months || 0)}
+              </span>
+            )}
           </Space>
         </Form.Item>
       )}

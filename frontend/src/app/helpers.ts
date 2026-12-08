@@ -174,5 +174,6 @@ export const formatMonthsDisplay = (totalMonths: number): string => {
   }
 
   const monthsStr = months === 1 ? 'חודש' : `${months} חודשים`;
-  return `${yearsStr} ו-${monthsStr}`;
+  // "ו-" before a digit ("ו-3 חודשים"), "ו" joined to a word ("וחודש")
+  return months === 1 ? `${yearsStr} ו${monthsStr}` : `${yearsStr} ו-${monthsStr}`;
 };

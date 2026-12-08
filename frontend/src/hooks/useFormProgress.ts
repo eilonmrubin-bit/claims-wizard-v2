@@ -5,14 +5,16 @@
  * Does NOT perform any calculations - just checks if fields are empty or not.
  */
 
-import { useMemo } from 'react';
-import type { SSOTInput } from '../types';
+import { useMemo, useSyncExternalStore } from 'react';
+import type { SSOTInput, WorkPattern } from '../types';
+import { birthYearError, dateRangeError, salaryAmountError } from '../app/formValidation';
 
 export interface ProgressItem {
   key: string;           // Collapse panel key
   label: string;         // Hebrew label
   type: 'required' | 'recommended';
   fulfilled: boolean;    // Is filled?
+  issue?: string;        // Filled but invalid / needs confirming: full message shown instead of "חסר: label"
 }
 
 export interface ValidationWarning {
@@ -30,57 +32,81 @@ interface UseFormProgressReturn {
   requiredTotal: number;
 }
 
+// --- Termination reason confirmation ---
+// A new case starts with a default reason; it counts as filled only after the user picks it.
+// Session-only flag (not saved): set by the field, reset when the editor opens.
+let terminationConfirmed = false;
+const listeners = new Set<() => void>();
+export function setTerminationReasonConfirmed(value: boolean) {
+  if (terminationConfirmed === value) return;
+  terminationConfirmed = value;
+  listeners.forEach((l) => l());
+}
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => { listeners.delete(l); };
+};
+const getConfirmed = () => terminationConfirmed;
+
+/** Does the pattern define at least one work day? (per pattern type) */
+function patternHasWorkDays(p: WorkPattern): boolean {
+  if (p.pattern_type === 'cyclic') return (p.level_b?.cycle ?? []).some((w) => (w.work_days?.length ?? 0) > 0);
+  if (p.pattern_type === 'statistical') return (p.level_c?.day_types ?? []).some((dt) => (dt.count ?? 0) > 0);
+  return (p.work_days?.length ?? 0) > 0;
+}
+
+/** Fulfilled when the list is non-empty and every item is valid; the label names the first bad item */
+function listItem<T>(
+  key: string,
+  label: string,
+  itemName: string,
+  list: T[] | undefined,
+  problem: (item: T) => string | undefined,
+): ProgressItem {
+  const items = list ?? [];
+  if (items.length === 0) return { key, label, type: 'required', fulfilled: false };
+  for (let i = 0; i < items.length; i++) {
+    const p = problem(items[i]);
+    if (p) {
+      const issue = items.length > 1 ? `${itemName} ${i + 1}: ${p}` : p;
+      return { key, label, type: 'required', fulfilled: false, issue };
+    }
+  }
+  return { key, label, type: 'required', fulfilled: true };
+}
+
 export function useFormProgress(formData: SSOTInput): UseFormProgressReturn {
+  const confirmed = useSyncExternalStore(subscribe, getConfirmed);
   return useMemo(() => {
     const items: ProgressItem[] = [];
     const warnings: ValidationWarning[] = [];
 
     // === Required fields ===
 
-    // 1. Birth year
-    const hasBirthYear = (formData.personal_details?.birth_year ?? 0) > 0;
+    // 1. Birth year (within the allowed range)
+    const birthYear = formData.personal_details?.birth_year ?? 0;
+    const yearProblem = birthYearError(formData);
     items.push({
       key: 'birth_year',
       label: 'שנת לידה',
       type: 'required',
-      fulfilled: hasBirthYear,
+      fulfilled: birthYear > 0 && !yearProblem,
+      issue: yearProblem ? 'שנת לידה לא תקינה' : undefined,
     });
 
-    // 2. At least one employment period with start and end
-    const hasEmploymentPeriod =
-      (formData.employment_periods?.length ?? 0) > 0 &&
-      !!formData.employment_periods?.[0]?.start &&
-      !!formData.employment_periods?.[0]?.end;
-    items.push({
-      key: 'employment_period',
-      label: 'תקופת העסקה',
-      type: 'required',
-      fulfilled: hasEmploymentPeriod,
-    });
+    // 2. Employment periods: every period has valid dates
+    items.push(listItem('employment_period', 'תקופת העסקה', 'תקופה', formData.employment_periods,
+      (p) => dateRangeError(p.start, p.end)));
 
-    // 3. At least one work pattern with work days
-    const hasWorkPattern =
-      (formData.work_patterns?.length ?? 0) > 0 &&
-      (formData.work_patterns?.[0]?.work_days?.length ?? 0) > 0;
-    items.push({
-      key: 'work_pattern',
-      label: 'דפוס עבודה',
-      type: 'required',
-      fulfilled: hasWorkPattern,
-    });
+    // 3. Work patterns: every pattern has valid dates and at least one work day
+    const patternsItem = listItem('work_pattern', 'דפוס עבודה', 'דפוס', formData.work_patterns,
+      (p) => dateRangeError(p.start, p.end) ?? (patternHasWorkDays(p) ? undefined : 'אין ימי עבודה'));
+    items.push(patternsItem);
+    const hasWorkPattern = patternsItem.fulfilled;
 
-    // 4. At least one salary tier with amount, start, and end
-    const hasSalaryTier =
-      (formData.salary_tiers?.length ?? 0) > 0 &&
-      !!formData.salary_tiers?.[0]?.amount &&
-      !!formData.salary_tiers?.[0]?.start &&
-      !!formData.salary_tiers?.[0]?.end;
-    items.push({
-      key: 'salary_tier',
-      label: 'מדרגת שכר',
-      type: 'required',
-      fulfilled: hasSalaryTier,
-    });
+    // 4. Salary tiers: every tier has an amount above 0 and valid dates
+    items.push(listItem('salary_tier', 'מדרגת שכר', 'מדרגה', formData.salary_tiers,
+      (t) => salaryAmountError(t.amount) ?? dateRangeError(t.start, t.end)));
 
     // 5. Filing date
     const hasFilingDate = !!formData.filing_date;
@@ -91,13 +117,14 @@ export function useFormProgress(formData: SSOTInput): UseFormProgressReturn {
       fulfilled: hasFilingDate,
     });
 
-    // 6. Termination reason
+    // 6. Termination reason: chosen explicitly (the new-case default needs confirming)
     const hasTerminationReason = !!formData.termination_reason;
     items.push({
       key: 'termination_reason',
       label: 'סיבת סיום',
       type: 'required',
-      fulfilled: hasTerminationReason,
+      fulfilled: hasTerminationReason && confirmed,
+      issue: hasTerminationReason && !confirmed ? 'לאשר סיבת סיום' : undefined,
     });
 
     // === Recommended fields ===
@@ -203,5 +230,5 @@ export function useFormProgress(formData: SSOTInput): UseFormProgressReturn {
       requiredFilled,
       requiredTotal,
     };
-  }, [formData]);
+  }, [formData, confirmed]);
 }

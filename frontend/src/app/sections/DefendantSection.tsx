@@ -16,6 +16,7 @@ export default function DefendantSection({ formData, updateNestedField }: Defend
             value={formData.defendant_details.name || ''}
             onChange={(e) => updateNestedField('defendant_details', 'name', e.target.value)}
             placeholder="שם החברה / המעסיק"
+            className="bidi-auto"
           />
         </Form.Item>
       </Col>
@@ -34,6 +35,7 @@ export default function DefendantSection({ formData, updateNestedField }: Defend
             value={formData.defendant_details.address || ''}
             onChange={(e) => updateNestedField('defendant_details', 'address', e.target.value)}
             placeholder="כתובת הנתבע"
+            className="bidi-auto"
           />
         </Form.Item>
       </Col>
