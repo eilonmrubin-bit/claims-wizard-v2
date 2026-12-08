@@ -2218,7 +2218,9 @@ textarea,
 html.motion-off *, html.motion-off *::before, html.motion-off *::after {
   animation: none !important;
   transition: none !important;
+  scroll-behavior: auto !important;
 }
+html.motion-off { scroll-behavior: auto !important; }
 
 /* ---- Settings dialog ---- */
 .settings-dialog .ant-modal-body { padding: 0 !important; }
