@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from .ssot import SSOT, SSOTInput
 from .pipeline import run_full_pipeline
 from .errors import PipelineError
+from .reference import build_reference
 from .utils.snapshots import (
     get_day_snapshot,
     get_week_snapshot,
@@ -1023,6 +1024,12 @@ async def snapshot_month(request: MonthSnapshotRequest) -> SnapshotResponse:
                 ],
             },
         )
+
+
+@app.get("/reference")
+async def reference() -> dict[str, Any]:
+    """Fixed values the calculator uses, for the in-app reference page."""
+    return build_reference()
 
 
 @app.get("/health")

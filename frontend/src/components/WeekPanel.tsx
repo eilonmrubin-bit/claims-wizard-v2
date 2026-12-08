@@ -435,7 +435,7 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
 
       {/* Accordion edit panel */}
       {selectedDay !== null && (
-        <div style={{
+        <div className="wp-edit-panel" key={selectedDay} style={{
           background: 'var(--c-surface)',
           border: '1px solid var(--c-border)',
           borderRadius: 8,

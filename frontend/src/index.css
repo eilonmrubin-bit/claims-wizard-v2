@@ -1806,3 +1806,270 @@ body {
 .field-aside .ant-btn-sm {
   height: 24px;
 }
+
+/* ============================================================================
+   Help bubble: title row with a close button; pinned state
+   ============================================================================ */
+
+.help-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.help-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-inline-end: -6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--c-text-2);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.help-close:hover,
+.help-close:focus-visible {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  outline: none;
+}
+
+.help-tip.is-open {
+  color: var(--c-accent);
+}
+
+.help-popover.is-pinned .ant-popover-container,
+.help-popover.is-pinned .ant-popover-inner {
+  border-top-color: var(--c-accent);
+}
+
+/* ============================================================================
+   No text selection on interface chrome.
+   The desktop window (Edge app mode) pops a "copy / search" mini menu
+   whenever text is selected; labels, buttons and headers are not text the
+   user needs to copy. Inputs and results stay selectable.
+   ============================================================================ */
+
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+[contenteditable='true'],
+.results-view,
+.selectable,
+.ant-table-cell,
+.help-body,
+.ref-page {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ============================================================================
+   Motion: short, quiet entrances. Off for users who ask for reduced motion.
+   ============================================================================ */
+
+@keyframes cw-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes cw-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes cw-slide-in-start {
+  from { opacity: 0; transform: translateX(12px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes cw-drop {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Switching between the case list and a case */
+  .view-enter {
+    animation: cw-fade 0.28s ease-out both;
+  }
+
+  /* Form parts arrive one after another */
+  .view-enter .doc-form > .ant-collapse-item {
+    animation: cw-rise 0.38s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+  .view-enter .doc-form > .ant-collapse-item:nth-child(1)  { animation-delay: 0.03s; }
+  .view-enter .doc-form > .ant-collapse-item:nth-child(2)  { animation-delay: 0.06s; }
+  .view-enter .doc-form > .ant-collapse-item:nth-child(3)  { animation-delay: 0.09s; }
+  .view-enter .doc-form > .ant-collapse-item:nth-child(4)  { animation-delay: 0.12s; }
+  .view-enter .doc-form > .ant-collapse-item:nth-child(5)  { animation-delay: 0.15s; }
+  .view-enter .doc-form > .ant-collapse-item:nth-child(6)  { animation-delay: 0.18s; }
+  .view-enter .doc-form > .ant-collapse-item:nth-child(7)  { animation-delay: 0.21s; }
+  .view-enter .doc-form > .ant-collapse-item:nth-child(8)  { animation-delay: 0.24s; }
+  .view-enter .doc-form > .ant-collapse-item:nth-child(9)  { animation-delay: 0.27s; }
+  .view-enter .doc-form > .ant-collapse-item:nth-child(n+10) { animation-delay: 0.3s; }
+
+  /* Step rail slides in from the right (start side in RTL) */
+  .app-side {
+    animation: cw-slide-in-start 0.36s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+
+  /* Case list */
+  .case-list-card {
+    animation: cw-rise 0.34s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+  .case-list-card .ant-list-item {
+    animation: cw-rise 0.34s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+  .case-list-card .ant-list-item:nth-child(1) { animation-delay: 0.06s; }
+  .case-list-card .ant-list-item:nth-child(2) { animation-delay: 0.1s; }
+  .case-list-card .ant-list-item:nth-child(3) { animation-delay: 0.14s; }
+  .case-list-card .ant-list-item:nth-child(4) { animation-delay: 0.18s; }
+  .case-list-card .ant-list-item:nth-child(5) { animation-delay: 0.22s; }
+  .case-list-card .ant-list-item:nth-child(n+6) { animation-delay: 0.26s; }
+
+  /* Day editor opens under the week strip */
+  .wp-edit-panel {
+    animation: cw-drop 0.22s ease-out both;
+  }
+
+  /* Results */
+  .results-view {
+    animation: cw-rise 0.42s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+
+  /* Reference page */
+  .ref-page {
+    animation: cw-rise 0.32s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+
+  /* Small feedback on things you press */
+  .tb-btn,
+  .form-nav-step,
+  .wp-day,
+  .section-chip,
+  .help-tip {
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease,
+      box-shadow 0.16s ease, transform 0.12s ease;
+  }
+  .tb-btn:active,
+  .wp-day:active {
+    transform: scale(0.97);
+  }
+
+  /* Light/dark switch fades instead of flashing */
+  html.theme-fading,
+  html.theme-fading * {
+    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease !important;
+  }
+}
+
+@media print {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Number arrows: make the limit visible. At the minimum/maximum the arrow
+   greys out and shows a "no" cursor, instead of silently doing nothing. */
+.ant-input-number-action[aria-disabled='true'],
+.ant-input-number-action-disabled {
+  opacity: 0.3;
+  cursor: not-allowed !important;
+}
+.ant-form-item-extra {
+  font-size: 12.5px;
+  color: var(--c-text-2);
+  margin-top: 2px;
+}
+
+/* ============================================================================
+   Reference panel ("ערכים קבועים")
+   ============================================================================ */
+
+.ref-drawer .ant-drawer-title {
+  font-family: var(--doc-font);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.ref-page {
+  font-family: var(--doc-font);
+  color: var(--c-text);
+}
+
+.ref-intro {
+  margin: 0 0 18px;
+  color: var(--c-text-2);
+  line-height: 1.6;
+}
+
+.ref-loading {
+  display: flex;
+  justify-content: center;
+  padding: 40px 0;
+}
+
+.ref-section + .ref-section {
+  margin-top: 22px;
+}
+
+.ref-section h3 {
+  margin: 0 0 6px;
+  padding-bottom: 4px;
+  font-size: 16px;
+  font-weight: 700;
+  border-bottom: 2px solid var(--c-accent);
+}
+
+.ref-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.ref-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--c-border);
+  vertical-align: top;
+  line-height: 1.5;
+}
+
+.ref-value {
+  width: 34%;
+  font-weight: 700;
+  white-space: normal;
+}
+
+.ref-meaning {
+  color: var(--c-text);
+}
+
+.ref-source {
+  width: 56px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--c-text-2);
+  cursor: help;
+}
+
+.ref-note {
+  margin-top: 20px;
+  padding: 10px 12px;
+  background: var(--c-surface-2);
+  border-inline-start: 3px solid var(--c-accent);
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--c-text-2);
+}
