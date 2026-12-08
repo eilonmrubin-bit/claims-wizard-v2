@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DEFAULT_PREFERENCES, PreferencesContext, cache, cachedPreferences } from '../preferences';
 import type { Preferences } from '../preferences';
@@ -20,12 +20,33 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoaded(true));
   }, []);
 
-  // Size and motion apply to the whole page
-  useEffect(() => {
+  // Size and motion apply to the whole page — before paint, so nothing animates and then snaps
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.style.setProperty('zoom', prefs.ui_scale === 100 ? '' : String(prefs.ui_scale / 100));
     root.classList.toggle('motion-off', prefs.motion === 'off');
   }, [prefs.ui_scale, prefs.motion]);
+
+  // Light/dark switch: turn transitions off for the frame in which the colours
+  // change. The observer runs before the browser restyles, whatever changed the theme
+  // (toolbar, settings, or the system theme).
+  useEffect(() => {
+    const root = document.documentElement;
+    let frame = 0;
+    const observer = new MutationObserver(() => {
+      root.classList.add('theme-switching');
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => root.classList.remove('theme-switching'));
+      });
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      root.classList.remove('theme-switching');
+    };
+  }, []);
 
   const update = useCallback(async (changes: Partial<Preferences>) => {
     let before: Preferences = DEFAULT_PREFERENCES;

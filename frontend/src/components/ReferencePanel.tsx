@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Drawer, Spin } from 'antd';
+import { Alert, Spin } from 'antd';
+import { ArrowRightOutlined } from '@ant-design/icons';
 import { GUIDE_CHAPTERS } from '../guide/guideContent';
 import { guideAnchor, refAnchor, scrollToAnchor } from '../guide/anchors';
 
@@ -28,7 +29,7 @@ const SOURCE_HINT: Record<string, string> = {
 };
 
 /**
- * Guide drawer: the user guide (chapters from guide/guideContent.tsx) followed by
+ * Guide page (full window, with a back button): the user guide (chapters from guide/guideContent.tsx) followed by
  * the base data ("נתוני יסוד", from GET /reference: the same settings, tables and
  * constants the calculation reads). A side index jumps to any chapter or data section.
  */
@@ -49,21 +50,30 @@ export default function ReferencePanel({ open, onClose }: { open: boolean; onClo
     return () => { alive = false; };
   }, [open, data]);
 
+  // Esc returns from the guide, like the back button
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   const navItem = (id: string, title: string) => (
     <li key={id}>
       <a href={`#${id}`} onClick={(e) => { e.preventDefault(); scrollToAnchor(id); }}>{title}</a>
     </li>
   );
 
+  if (!open) return null;
+
   return (
-    <Drawer
-      open={open}
-      onClose={onClose}
-      placement="left"
-      size={860}
-      title="מדריך"
-      rootClassName="ref-drawer"
-    >
+    <div className="guide-page" role="dialog" aria-modal="true" aria-label="מדריך">
+      <header className="guide-page-head">
+        <button type="button" className="tb-btn guide-back" onClick={onClose} autoFocus>
+          <ArrowRightOutlined /> חזרה
+        </button>
+        <h1 className="guide-page-title">מדריך</h1>
+      </header>
       <div className="guide-layout">
         <nav className="guide-index" aria-label="תוכן עניינים">
           <div className="guide-index-head">מדריך</div>
@@ -103,6 +113,6 @@ export default function ReferencePanel({ open, onClose }: { open: boolean; onClo
           {data && <p className="ref-note">{data.tables_note}</p>}
         </div>
       </div>
-    </Drawer>
+    </div>
   );
 }

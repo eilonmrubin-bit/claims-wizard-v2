@@ -286,6 +286,11 @@ body {
   padding: 24px 24px calc(var(--statusbar-height) + 40px);
 }
 
+/* Screens without the side navigation (home, case list) sit centred, like the title bar */
+.app-main:not(.with-nav) {
+  margin-inline: auto;
+}
+
 .app-main.with-nav {
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
@@ -679,6 +684,33 @@ body {
   border-color: var(--paper-rule) !important;
   background: var(--field-fill) !important;
   box-shadow: none !important;
+}
+
+/* Error and warning states must stay visible through the ruled-field look */
+.app-content .ant-input-status-error,
+.app-content .ant-input-affix-wrapper-status-error,
+.app-content .ant-input-number-status-error,
+.app-content .ant-picker-status-error,
+.app-content .ant-select-status-error {
+  border-color: var(--c-danger) !important;
+  border-bottom-width: 2px !important;
+  background: var(--c-danger-bg) !important;
+}
+
+.app-content .ant-input-status-warning,
+.app-content .ant-input-affix-wrapper-status-warning,
+.app-content .ant-input-number-status-warning,
+.app-content .ant-picker-status-warning,
+.app-content .ant-select-status-warning {
+  border-color: var(--c-warn) !important;
+  border-bottom-width: 2px !important;
+}
+
+.date-input-error {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--c-danger);
 }
 
 /* antd v6 select root element carries the outline itself */
@@ -1133,6 +1165,14 @@ body {
 }
 
 /* Printing: only the content */
+/* Light/dark switch: colours change in one frame. Transitions on thousands of
+   elements at once made the switch freeze for half a second. */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
 @media print {
   .app-chrome,
   .app-side,
@@ -1184,6 +1224,14 @@ body {
   max-width: 340px;
 }
 
+/* A "?" under a pinned bubble stays visible and clickable */
+.help-tip.help-tip-raised {
+  position: relative;
+  z-index: 1031;
+  background: var(--c-surface);
+  box-shadow: 0 0 0 3px var(--c-surface);
+}
+
 .help-popover .ant-popover-container,
 .help-popover .ant-popover-inner {
   border-radius: 0 !important;
@@ -1204,6 +1252,21 @@ body {
   font-size: 14px;
   line-height: 1.6;
   color: var(--c-text);
+  /* Avoid a lone word on the last line */
+  text-wrap: pretty;
+}
+
+.help-options {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}
+
+.help-options li + li {
+  margin-top: 2px;
+}
+
+.help-example .help-options {
+  margin-top: 2px;
 }
 
 .help-example {
@@ -1676,7 +1739,8 @@ body {
   font-weight: 700;
   color: #FFFFFF;
   direction: ltr;
-  white-space: nowrap;
+  /* A narrow cell breaks after the dash instead of cutting the end time */
+  white-space: normal;
 }
 
 .wp-shift.is-night .wp-shift-time::before {
@@ -1712,6 +1776,60 @@ body {
 .wp-day.is-target {
   box-shadow: inset 0 0 0 2px var(--c-ok);
   cursor: copy;
+}
+
+.wp-tag-warn {
+  background: var(--c-warn-bg);
+  color: var(--c-warn);
+}
+
+/* Copy mode: outside the week tables the cursor shows "cancel" */
+body.wp-copy-mode {
+  cursor: not-allowed;
+}
+
+body.wp-copy-mode .week-panel {
+  cursor: default;
+}
+
+.wp-warn {
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  border-inline-start: 3px solid var(--c-warn);
+  background: var(--c-warn-bg);
+  color: var(--c-text);
+  font-size: 13px;
+}
+
+.wp-duration-range {
+  font-size: 12px;
+  color: var(--c-text-2);
+  direction: ltr;
+}
+
+.wp-multi-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 16px;
+  font-size: 13px;
+}
+
+/* Day menu: action on the right, its shortcut on the left */
+.wp-menu-item {
+  display: inline-flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 24px;
+  min-width: 120px;
+}
+
+.wp-menu-item kbd,
+.wp-multi-bar kbd {
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--c-text-2);
 }
 
 .wp-edit-head {
@@ -1914,12 +2032,12 @@ textarea,
 @media (prefers-reduced-motion: no-preference) {
   /* Switching between the case list and a case */
   .view-enter {
-    animation: cw-fade 0.28s ease-out both;
+    animation: cw-fade 0.28s ease-out backwards;
   }
 
   /* Form parts arrive one after another */
   .view-enter .doc-form > .ant-collapse-item {
-    animation: cw-rise 0.38s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    animation: cw-rise 0.38s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
   }
   .view-enter .doc-form > .ant-collapse-item:nth-child(1)  { animation-delay: 0.03s; }
   .view-enter .doc-form > .ant-collapse-item:nth-child(2)  { animation-delay: 0.06s; }
@@ -1934,15 +2052,15 @@ textarea,
 
   /* Step rail slides in from the right (start side in RTL) */
   .app-side {
-    animation: cw-slide-in-start 0.36s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    animation: cw-slide-in-start 0.36s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
   }
 
   /* Case list */
   .case-list-card {
-    animation: cw-rise 0.34s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    animation: cw-rise 0.34s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
   }
   .case-list-card .ant-list-item {
-    animation: cw-rise 0.34s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    animation: cw-rise 0.34s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
   }
   .case-list-card .ant-list-item:nth-child(1) { animation-delay: 0.06s; }
   .case-list-card .ant-list-item:nth-child(2) { animation-delay: 0.1s; }
@@ -1953,17 +2071,17 @@ textarea,
 
   /* Day editor opens under the week strip */
   .wp-edit-panel {
-    animation: cw-drop 0.22s ease-out both;
+    animation: cw-drop 0.22s ease-out backwards;
   }
 
   /* Results */
   .results-view {
-    animation: cw-rise 0.42s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    animation: cw-rise 0.42s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
   }
 
   /* Reference page */
   .ref-page {
-    animation: cw-rise 0.32s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+    animation: cw-rise 0.32s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
   }
 
   /* Small feedback on things you press */
@@ -1980,11 +2098,6 @@ textarea,
     transform: scale(0.97);
   }
 
-  /* Light/dark switch fades instead of flashing */
-  html.theme-fading,
-  html.theme-fading * {
-    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease !important;
-  }
 }
 
 @media print {
@@ -2170,19 +2283,52 @@ textarea,
 .home-action-primary { background: linear-gradient(180deg, #3A3F45, #2A2E33); color: #fff; border-color: #2A2E33; border-top-color: #E0BE63; }
 .home-action-primary .anticon { color: #E0BE63; }
 @media (max-width: 760px) { .home-actions { grid-template-columns: 1fr; } }
+
+/* Home screen fills exactly one window: no page scroll; logo, title and spacing shrink with the window height */
+.app-container:has(.app-main.home-view) {
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+.app-main.home-view {
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  padding-top: 0;
+  padding-bottom: var(--statusbar-height);
+}
+.app-main.home-view > .app-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.home-view .home-screen {
+  flex: 1;
+  justify-content: center;
+  padding-block: 2vh;
+  gap: 3.5vh;
+}
+.home-view .home-hero { padding-block: 2vh 1vh; gap: 1vh; }
+.home-view .home-logo .app-logo { width: min(144px, 15vh) !important; height: min(144px, 15vh) !important; }
+.home-view .home-title svg { width: min(640px, 90vw, 62vh); }
+.home-view .home-action { padding-block: min(18px, 1.8vh); }
 @media (prefers-reduced-motion: no-preference) {
-  .home-hero { animation: cw-rise 0.5s ease-out both; }
-  .home-actions .home-action { animation: cw-rise 0.45s ease-out both; }
+  .home-hero { animation: cw-rise 0.5s ease-out backwards; }
+  .home-actions .home-action { animation: cw-rise 0.45s ease-out backwards; }
   .home-actions .home-action:nth-child(2) { animation-delay: 0.06s; }
   .home-actions .home-action:nth-child(3) { animation-delay: 0.12s; }
   .home-action:hover { transform: translateY(-2px); }
 }
 
-/* ---- Animations switched off in settings ---- */
+/* ---- Animations switched off in settings ----
+   Ant Design's own motion is switched off at the source (theme token motion=false in App.tsx),
+   so its dialogs no longer wait for animation events; this rule stops the program's own CSS motion. */
 html.motion-off *, html.motion-off *::before, html.motion-off *::after {
   animation: none !important;
   transition: none !important;
+  scroll-behavior: auto !important;
 }
+html.motion-off { scroll-behavior: auto !important; }
 
 /* ---- Settings dialog ---- */
 .settings-dialog .ant-modal-body { padding: 0 !important; }
@@ -2235,14 +2381,35 @@ html.motion-off *, html.motion-off *::before, html.motion-off *::after {
 .set-footer { display: flex; align-items: center; gap: 12px; }
 .set-footer-note { flex: 1; font-size: 13px; color: var(--c-text-2); text-align: center; }
 @media (prefers-reduced-motion: no-preference) {
-  .set-panel { animation: cw-fade 0.2s ease-out both; }
+  .set-panel { animation: cw-fade 0.2s ease-out backwards; }
 }
 /* Confirm dialogs have no header bar: keep their inner spacing */
 .ant-modal.ant-modal-confirm .ant-modal-container { padding: 20px 24px !important; }
 .ant-modal.ant-modal-confirm .ant-modal-header { display: none !important; }
 
-/* ---- Guide drawer: index + guide chapters + base data ---- */
-.ref-drawer .ant-drawer-body { padding: 0 !important; }
+/* ---- Guide page: a full window over the app (back button + index + chapters + base data).
+   It has its own scroll and does not lock the page underneath, so nothing shifts when it opens. ---- */
+.guide-page {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--c-canvas);
+  color: var(--c-text);
+}
+.guide-page-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 20px;
+  background: var(--c-surface);
+  border-bottom: 1px solid var(--c-border);
+}
+.guide-page-title { margin: 0; font-size: 22px; font-family: var(--doc-font); }
+.guide-page .guide-layout { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin-inline: auto; }
+.guide-page .guide-body { overscroll-behavior: contain; }
 .guide-layout { display: flex; height: 100%; }
 .guide-index {
   flex: none;

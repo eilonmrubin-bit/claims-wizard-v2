@@ -84,7 +84,12 @@ function App() {
     document.querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', colorMode === 'dark' ? '#0F1113' : '#2F3437');
   }, [colorMode]);
-  const antdTheme = useMemo(() => buildTheme(colorMode), [colorMode]);
+  const motionOn = prefs.motion === 'on';
+  // token.motion=false turns off Ant Design's own animations at the source
+  const antdTheme = useMemo(() => {
+    const t = buildTheme(colorMode);
+    return { ...t, token: { ...t.token, motion: motionOn } };
+  }, [colorMode, motionOn]);
   const [openSections, setOpenSections] = useState<string[]>(FORM_SECTIONS.map((s) => s.key));
   const openSection = (key: string) =>
     setOpenSections((prev) => (prev.includes(key) ? prev : [...prev, key]));
@@ -350,7 +355,7 @@ function App() {
         <ReferencePanel open={referenceOpen} onClose={() => setReferenceOpen(false)} />
         <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
-        <main className={`app-main${viewMode === 'editor' ? ' with-nav' : ''}`}>
+        <main className={`app-main${viewMode === 'editor' ? ' with-nav' : ''}${viewMode === 'home' ? ' home-view' : ''}`}>
         {viewMode === 'editor' && (
           <aside className="app-side">
             <FormNavigator

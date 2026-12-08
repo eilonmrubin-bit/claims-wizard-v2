@@ -3,11 +3,12 @@
  * Used for Level A (weekly_simple) and Level B (cyclic) patterns.
  */
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { Checkbox, Radio, InputNumber, Select, Button, Row, Col, Tooltip, Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
 import { DeleteOutlined, PlusOutlined, CopyOutlined, SnippetsOutlined, EllipsisOutlined, ClearOutlined } from '@ant-design/icons';
 import TimeInput from './TimeInput';
+import { setDayClip, useDayClip } from './dayClipboard';
 import type { PerDayShifts, ShiftInputMode, ShiftType, RestDay, ShiftEntry } from '../types';
 
 const deepClone = <T,>(obj: T): T => JSON.parse(JSON.stringify(obj));
@@ -47,30 +48,67 @@ const DEFAULT_SHIFT: ShiftEntry = {
   duration_hours: 9,
 };
 
-const formatShiftSummary = (shift: ShiftEntry): string => {
-  const start = shift.start_time.substring(0, 5);
-  const end = shift.end_time.substring(0, 5);
-  return `${start}-${end}`;
-};
-
 const timeToMinutes = (t: string): number => {
   if (!t) return 0;
   const parts = t.split(':');
   return parseInt(parts[0], 10) * 60 + parseInt(parts[1] || '0', 10);
 };
 
+/** Ends on the next calendar day. Equal start and end = a 24-hour shift, also overnight. */
 const isOvernightShift = (shift: ShiftEntry): boolean => {
   if (!shift.start_time || !shift.end_time) return false;
-  const startMins = timeToMinutes(shift.start_time);
-  const endMins = timeToMinutes(shift.end_time);
-  // Overnight = end time is earlier than start time (and not equal)
-  return endMins < startMins;
+  return timeToMinutes(shift.end_time) <= timeToMinutes(shift.start_time);
 };
 
-const isDurationOvernight = (shift: ShiftEntry): boolean => {
-  // Check by calculated times only — not by shift type
-  return isOvernightShift(shift);
+/** Length in minutes as the calculation reads it (end <= start runs into the next day) */
+const shiftLengthMinutes = (shift: ShiftEntry): number => {
+  const d = timeToMinutes(shift.end_time) - timeToMinutes(shift.start_time);
+  return d > 0 ? d : d + 24 * 60;
 };
+
+const minutesToTime = (mins: number): string => {
+  const m = ((Math.round(mins) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00`;
+};
+
+/** Duration-mode view of a shift, read from its real times */
+const durationView = (shift: ShiftEntry): { type: ShiftType; hours: number } => ({
+  type: isOvernightShift(shift) ? 'night' : 'day',
+  hours: shiftLengthMinutes(shift) / 60,
+});
+
+interface DayWarnings {
+  fullDay: number[];             // shift indexes with start == end
+  overlaps: [number, number][];  // pairs of shift indexes that overlap in time
+}
+
+const dayWarnings = (shifts: ShiftEntry[]): DayWarnings => {
+  const fullDay: number[] = [];
+  const spans = shifts.map((s, i) => {
+    if (s.start_time && s.end_time && timeToMinutes(s.start_time) === timeToMinutes(s.end_time)) fullDay.push(i);
+    const start = timeToMinutes(s.start_time) - (isOvernightShift(s) && s.anchor === 'ends_here' ? 24 * 60 : 0);
+    return [start, start + shiftLengthMinutes(s)];
+  });
+  const overlaps: [number, number][] = [];
+  for (let a = 0; a < spans.length; a++) {
+    for (let b = a + 1; b < spans.length; b++) {
+      if (spans[a][0] < spans[b][1] && spans[b][0] < spans[a][1]) overlaps.push([a, b]);
+    }
+  }
+  return { fullDay, overlaps };
+};
+
+const isTyping = (el: EventTarget | null): boolean =>
+  el instanceof HTMLElement &&
+  (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+
+/** Menu label with its keyboard shortcut */
+const menuLabel = (text: string, keys: string) => (
+  <span className="wp-menu-item">
+    <span>{text}</span>
+    <kbd dir="ltr">{keys}</kbd>
+  </span>
+);
 
 const getStatusTag = (day: number, restDay: RestDay): string | null => {
   if (restDay === 'saturday') {
@@ -93,50 +131,52 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
   inputMode,
   onInputModeChange,
   onChange,
-  weekIndex: _weekIndex,
   onCopyWeek,
   onPasteWeek,
   hasCopiedWeek,
   showDayHeader = true,
   rowLabel,
 }) => {
-  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  // Selected days. One selected day opens its edit panel; Ctrl/Shift+click selects more.
+  const [selection, setSelection] = useState<number[]>([]);
+  const anchorDay = useRef<number | null>(null);
+  const selectedDay = selection.length === 1 ? selection[0] : null;
+  const weekRef = useRef<HTMLDivElement>(null);
 
-  // Day-level clipboard state
-  const [copiedDay, setCopiedDay] = useState<PerDayShifts | null>(null);
-  const [copySourceDay, setCopySourceDay] = useState<number | null>(null);
-  const weekPanelRef = useRef<HTMLDivElement>(null);
+  // Day clipboard (shared with the other weeks on the page)
+  const panelId = useId();
+  const clip = useDayClip();
+  const copiedDay = clip?.data ?? null;
+  const copySourceDay = clip && clip.panelId === panelId ? clip.day : null;
 
-  // Clear clipboard on click outside
+  // Copy mode ends on Esc or a click outside the week tables
   useEffect(() => {
-    if (!copiedDay) return;
+    if (!clip) return;
     const handleClickOutside = (e: MouseEvent) => {
-      if (weekPanelRef.current && !weekPanelRef.current.contains(e.target as Node)) {
-        setCopiedDay(null);
-        setCopySourceDay(null);
-      }
+      const t = e.target as Element | null;
+      if (t?.closest?.('.week-panel, .wp-day-dropdown')) return;
+      setDayClip(null);
     };
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setCopiedDay(null);
-        setCopySourceDay(null);
-      }
+      if (e.key === 'Escape') setDayClip(null);
     };
-    // Outside the panel the cursor shows "cancel": a click there exits copy mode
-    const previousCursor = document.body.style.cursor;
-    document.body.style.cursor = 'not-allowed';
+    // Outside the panels the cursor shows "cancel": a click there exits copy mode
+    document.body.classList.add('wp-copy-mode');
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
     return () => {
-      document.body.style.cursor = previousCursor;
+      document.body.classList.remove('wp-copy-mode');
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleEscape);
     };
-  }, [copiedDay]);
+  }, [clip]);
+
+  const isWorkDay = (day: number) => workDays.includes(day);
+  const dayData = (day: number): PerDayShifts => perDay[day] || { shifts: [{ ...DEFAULT_SHIFT }] };
 
   const toggleDay = (day: number, checked: boolean) => {
     let newWorkDays: number[];
-    let newPerDay = { ...perDay };
+    const newPerDay = { ...perDay };
 
     if (checked) {
       newWorkDays = [...workDays, day].sort((a, b) => a - b);
@@ -151,50 +191,48 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
     onChange(newWorkDays, newPerDay);
   };
 
-  const updateDayShift = (day: number, shiftIndex: number, field: 'start_time' | 'end_time', value: string) => {
-    const newPerDay = { ...perDay };
-    const shifts = [...(newPerDay[day]?.shifts || [])];
-    shifts[shiftIndex] = { ...shifts[shiftIndex], [field]: value };
-    newPerDay[day] = { shifts };
-    onChange(workDays, newPerDay);
-  };
-
-  const updateDayBreak = (day: number, shiftIndex: number, value: number) => {
-    const newPerDay = { ...perDay };
-    const shifts = [...(newPerDay[day]?.shifts || [])];
-    shifts[shiftIndex] = { ...shifts[shiftIndex], break_minutes: value };
-    newPerDay[day] = { shifts };
-    onChange(workDays, newPerDay);
-  };
-
-  const updateShiftAnchor = (day: number, shiftIndex: number, anchor: 'starts_here' | 'ends_here') => {
-    const newPerDay = { ...perDay };
-    const shifts = [...(newPerDay[day]?.shifts || [])];
-    shifts[shiftIndex] = { ...shifts[shiftIndex], anchor };
-    newPerDay[day] = { shifts };
-    onChange(workDays, newPerDay);
-  };
-
-  const updateDayDuration = (day: number, shiftIndex: number, field: 'shift_type' | 'duration_hours', value: ShiftType | number) => {
+  const setShift = (day: number, shiftIndex: number, shift: ShiftEntry) => {
     const newPerDay = { ...perDay };
     const shifts = [...(newPerDay[day]?.shifts || [{ ...DEFAULT_SHIFT }])];
-    const shift = { ...shifts[shiftIndex] };
-
-    if (field === 'shift_type') shift.shift_type = value as ShiftType;
-    else shift.duration_hours = value as number;
-
-    // Recalculate time range for this shift only
-    const shiftType = shift.shift_type || 'day';
-    const hours = shift.duration_hours || 9;
-    const startHour = shiftType === 'night' ? 22 : 6;
-    const totalMinutes = Math.round(hours * 60);
-    const endMinutes = (startHour * 60 + totalMinutes) % (24 * 60);
-    shift.start_time = `${String(startHour).padStart(2, '0')}:00:00`;
-    shift.end_time = `${String(Math.floor(endMinutes / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}:00`;
-
     shifts[shiftIndex] = shift;
     newPerDay[day] = { shifts };
     onChange(workDays, newPerDay);
+  };
+
+  const shiftAt = (day: number, shiftIndex: number): ShiftEntry =>
+    dayData(day).shifts[shiftIndex] || { ...DEFAULT_SHIFT };
+
+  const updateDayShift = (day: number, shiftIndex: number, field: 'start_time' | 'end_time', value: string) =>
+    setShift(day, shiftIndex, { ...shiftAt(day, shiftIndex), [field]: value });
+
+  const updateDayBreak = (day: number, shiftIndex: number, value: number) =>
+    setShift(day, shiftIndex, { ...shiftAt(day, shiftIndex), break_minutes: value });
+
+  const updateShiftAnchor = (day: number, shiftIndex: number, anchor: 'starts_here' | 'ends_here') =>
+    setShift(day, shiftIndex, { ...shiftAt(day, shiftIndex), anchor });
+
+  // Duration mode edits the real times: hours move the end, the type moves the start
+  const updateDayDuration = (day: number, shiftIndex: number, field: 'shift_type' | 'duration_hours', value: ShiftType | number) => {
+    const shift = { ...shiftAt(day, shiftIndex) };
+    const view = durationView(shift);
+    let startMins = timeToMinutes(shift.start_time);
+    let hours = view.hours;
+    let type = view.type;
+
+    if (field === 'duration_hours') {
+      hours = value as number;
+    } else {
+      type = value as ShiftType;
+      if (type === view.type) return;
+      startMins = type === 'night' ? 22 * 60 : 6 * 60;
+      if (type === 'day') hours = Math.min(hours, 18);
+    }
+
+    shift.start_time = minutesToTime(startMins);
+    shift.end_time = minutesToTime(startMins + hours * 60);
+    shift.shift_type = type;
+    shift.duration_hours = hours;
+    setShift(day, shiftIndex, shift);
   };
 
   const addShiftToDay = (day: number) => {
@@ -220,63 +258,133 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
     }
   };
 
-  const handleCellClick = (day: number) => {
-    setSelectedDay(selectedDay === day ? null : day);
+  // ---- Day actions (menu, keyboard, multi-selection) ----
+
+  const copyDay = (day: number) => {
+    if (!isWorkDay(day)) return;
+    setDayClip({ data: deepClone(dayData(day)), panelId, day });
   };
 
-  const isWorkDay = (day: number) => workDays.includes(day);
-  const dayData = (day: number): PerDayShifts => perDay[day] || { shifts: [{ ...DEFAULT_SHIFT }] };
-
-  // Paste day from clipboard
-  const pasteToDay = (targetDay: number) => {
+  const pasteToDays = (days: number[]) => {
     if (!copiedDay) return;
+    const targets = days.filter((d) => d !== copySourceDay);
+    if (targets.length === 0) return;
     const newPerDay = { ...perDay };
-    const newWorkDays = workDays.includes(targetDay)
-      ? workDays
-      : [...workDays, targetDay].sort((a, b) => a - b);
-    newPerDay[targetDay] = deepClone(copiedDay);
+    const newWorkDays = [...new Set([...workDays, ...targets])].sort((a, b) => a - b);
+    targets.forEach((d) => { newPerDay[d] = deepClone(copiedDay); });
     onChange(newWorkDays, newPerDay);
-    // Don't clear clipboard — allow pasting to multiple days
+    // The clipboard stays, so the same day can be pasted again
+  };
+
+  const clearDays = (days: number[]) => {
+    const remove = days.filter(isWorkDay);
+    if (remove.length === 0) return;
+    const newPerDay = { ...perDay };
+    remove.forEach((d) => { delete newPerDay[d]; });
+    onChange(workDays.filter((d) => !remove.includes(d)), newPerDay);
   };
 
   // Clear all days
   const clearAllDays = () => {
     onChange([], {});
-    setSelectedDay(null);
-    setCopiedDay(null);
-    setCopySourceDay(null);
+    setSelection([]);
+    if (clip?.panelId === panelId) setDayClip(null);
   };
 
-  // Context menu for day cell
-  const dayContextMenu = (day: number): MenuProps => ({
-    items: [
-      isWorkDay(day) ? {
-        key: 'copy',
-        label: 'העתק יום',
-        icon: <CopyOutlined />,
-        onClick: () => {
-          setCopiedDay(deepClone(dayData(day)));
-          setCopySourceDay(day);
-        },
-      } : null,
-      copiedDay && day !== copySourceDay ? {
-        key: 'paste',
-        label: 'הדבק יום',
-        icon: <SnippetsOutlined />,
-        onClick: () => pasteToDay(day),
-      } : null,
-      isWorkDay(day) ? {
-        key: 'clear',
-        label: 'נקה יום',
-        icon: <DeleteOutlined />,
-        danger: true,
-        onClick: () => toggleDay(day, false),
-      } : null,
-    ].filter(Boolean) as MenuProps['items'],
-  });
+  /** The days an action on `day` applies to: the whole selection if `day` is in it */
+  const actionDays = (day: number) => (selection.length > 1 && selection.includes(day) ? selection : [day]);
+
+  const handleCellClick = (day: number, e: React.MouseEvent | React.KeyboardEvent) => {
+    if (e.shiftKey && anchorDay.current !== null) {
+      const [a, b] = [anchorDay.current, day].sort((x, y) => x - y);
+      setSelection(Array.from({ length: b - a + 1 }, (_, i) => a + i));
+      return;
+    }
+    if (e.ctrlKey || e.metaKey) {
+      anchorDay.current = day;
+      setSelection((sel) => (sel.includes(day) ? sel.filter((d) => d !== day) : [...sel, day].sort((x, y) => x - y)));
+      return;
+    }
+    anchorDay.current = day;
+    if (copiedDay && day !== copySourceDay) {
+      pasteToDays([day]);
+      return;
+    }
+    setSelection((sel) => (sel.length === 1 && sel[0] === day ? [] : [day]));
+  };
+
+  const focusDay = (day: number) => {
+    weekRef.current?.querySelector<HTMLElement>(`[data-day="${day}"]`)?.focus();
+  };
+
+  // Keyboard shortcuts on the day cells. Matched on the physical key (event.code),
+  // so they also work with a Hebrew keyboard layout.
+  const handleWeekKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (isTyping(e.target)) return;
+    const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-day]');
+    const focused = cell ? Number(cell.dataset.day) : null;
+    const days = focused !== null && !selection.includes(focused)
+      ? [focused]
+      : selection.length > 0 ? selection : [];
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
+
+    if (mod && e.code === 'KeyC') {
+      const source = focused !== null && days.includes(focused) ? focused : days[0];
+      if (source === undefined || !isWorkDay(source)) return;
+      e.preventDefault();
+      copyDay(source);
+    } else if (mod && e.code === 'KeyV') {
+      if (!copiedDay || days.length === 0) return;
+      e.preventDefault();
+      pasteToDays(days);
+    } else if (!mod && (e.code === 'Delete' || e.code === 'Backspace')) {
+      if (days.length === 0) return;
+      e.preventDefault();
+      clearDays(days);
+    } else if (e.code === 'Escape') {
+      if (selection.length > 0) setSelection([]);
+    } else if (!mod && focused !== null && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+      // Right to left: the left arrow moves to the next day
+      const next = focused + (e.code === 'ArrowLeft' ? 1 : -1);
+      if (next < 0 || next > 6) return;
+      e.preventDefault();
+      focusDay(next);
+      if (e.shiftKey) {
+        if (anchorDay.current === null) anchorDay.current = focused;
+        const [a, b] = [anchorDay.current, next].sort((x, y) => x - y);
+        setSelection(Array.from({ length: b - a + 1 }, (_, i) => a + i));
+      }
+    }
+  };
+
+  // Menu for a day cell (the "⋯" button and right-click)
+  const dayContextMenu = (day: number): MenuProps => {
+    const days = actionDays(day);
+    const items: MenuProps['items'] = [];
+    if (isWorkDay(day)) items.push({ key: 'copy', label: menuLabel('העתק', 'Ctrl+C'), icon: <CopyOutlined /> });
+    if (copiedDay && day !== copySourceDay) {
+      items.push({ key: 'paste', label: menuLabel(days.length > 1 ? `הדבק (${days.length} ימים)` : 'הדבק', 'Ctrl+V'), icon: <SnippetsOutlined /> });
+    }
+    if (days.some(isWorkDay)) {
+      items.push({ key: 'clear', label: menuLabel(days.length > 1 ? `נקה (${days.length} ימים)` : 'נקה', 'Delete'), icon: <DeleteOutlined />, danger: true });
+    }
+    return {
+      items,
+      onClick: ({ key, domEvent }) => {
+        // The menu is rendered in the page body, but React still bubbles its
+        // click to the day cell: stop it so the cell doesn't react too.
+        domEvent.stopPropagation();
+        if (key === 'copy') copyDay(day);
+        if (key === 'paste') pasteToDays(days);
+        if (key === 'clear') clearDays(days);
+      },
+    };
+  };
+
+  const editWarnings = selectedDay !== null && isWorkDay(selectedDay) ? dayWarnings(dayData(selectedDay).shifts) : null;
 
   return (
-    <div className="week-panel" ref={weekPanelRef} style={copiedDay ? { cursor: 'default' } : undefined}>
+    <div className="week-panel">
       {/* Week-level buttons (above the grid when there is no row label) */}
       {!rowLabel && (
         <div className="wp-week-actions">
@@ -309,7 +417,11 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
           ))}
         </div>
       )}
-      <div className={`wp-week${rowLabel ? ' has-label' : ''}${showDayHeader ? '' : ' no-head'}`}>
+      <div
+        ref={weekRef}
+        className={`wp-week${rowLabel ? ' has-label' : ''}${showDayHeader ? '' : ' no-head'}`}
+        onKeyDown={handleWeekKeyDown}
+      >
         {rowLabel && (
           <div className="wp-row-label">
             {rowLabel}
@@ -338,9 +450,11 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
           const active = isWorkDay(day);
           const statusTag = getStatusTag(day, restDay);
           const data = dayData(day);
-          const isSelected = selectedDay === day;
+          const isSelected = selection.includes(day);
           const isSource = copySourceDay === day;
           const isTarget = copiedDay !== null && day !== copySourceDay;
+          const warn = active ? dayWarnings(data.shifts) : null;
+          const menu = dayContextMenu(day);
 
           const cellClass = [
             'wp-day',
@@ -351,26 +465,28 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
           ].filter(Boolean).join(' ');
 
           return (
-            <Dropdown key={day} menu={dayContextMenu(day)} trigger={['contextMenu']}>
-              <Tooltip title={isTarget ? 'לחץ להדבקה (Esc או לחיצה מחוץ ללוח לסיום)' : 'לחץ לעריכה'}>
+            <Dropdown key={day} menu={menu} trigger={['contextMenu']} rootClassName="wp-day-dropdown">
+              <Tooltip title={isTarget ? 'לחץ להדבקה (Esc או לחיצה מחוץ ללוח לסיום)' : 'לחץ לעריכה'} mouseEnterDelay={0.6}>
                 <div
                   className={cellClass}
                   role="button"
                   tabIndex={0}
+                  data-day={day}
+                  aria-label={DAY_NAMES[day]}
                   aria-pressed={isSelected}
-                  onClick={() => isTarget ? pasteToDay(day) : handleCellClick(day)}
+                  onClick={(e) => handleCellClick(day, e)}
                   onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      if (isTarget) pasteToDay(day);
-                      else handleCellClick(day);
+                      handleCellClick(day, e);
                     }
                   }}
                 >
                   <div className="wp-day-head">
                     <span className="wp-day-name">{active ? 'עבודה' : 'חופש'}</span>
-                    {active && (
-                      <Dropdown menu={dayContextMenu(day)} trigger={['click']}>
+                    {(menu.items?.length ?? 0) > 0 && (
+                      <Dropdown menu={menu} trigger={['click']} rootClassName="wp-day-dropdown">
                         <Button
                           size="small"
                           type="text"
@@ -389,6 +505,10 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
                       <span className={`wp-tag ${statusTag === 'יום מנוחה' ? 'wp-tag-rest' : 'wp-tag-eve'}`}>{statusTag}</span>
                     )}
                     {isSource && <span className="wp-tag wp-tag-copied">הועתק</span>}
+                    {warn && warn.overlaps.length > 0 && <span className="wp-tag wp-tag-warn">חפיפה</span>}
+                    {warn && warn.overlaps.length === 0 && warn.fullDay.length > 0 && (
+                      <span className="wp-tag wp-tag-warn">24 שעות</span>
+                    )}
                   </div>
 
                   <div className="wp-day-body">
@@ -401,7 +521,9 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
                         })
                         .map((s, i) => (
                           <div key={i} className={`wp-shift${isOvernightShift(s) ? ' is-night' : ''}`}>
-                            <bdi className="wp-shift-time">{formatShiftSummary(s)}</bdi>
+                            <bdi className="wp-shift-time">
+                              {s.start_time.substring(0, 5)}-<wbr />{s.end_time.substring(0, 5)}
+                            </bdi>
                             {s.break_minutes > 0 && (
                               <span className="wp-shift-break">הפסקה {s.break_minutes} דק׳</span>
                             )}
@@ -417,7 +539,8 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
                             onClick={(e) => {
                               e.stopPropagation();
                               toggleDay(day, true);
-                              setSelectedDay(day);
+                              anchorDay.current = day;
+                              setSelection([day]);
                             }}
                           >
                             <PlusOutlined /> הוסף
@@ -432,6 +555,24 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
           );
         })}
       </div>
+
+      {/* Several days selected: actions for all of them */}
+      {selection.length > 1 && (
+        <div className="wp-multi-bar">
+          <span>נבחרו {selection.length} ימים</span>
+          {copiedDay && (
+            <Button size="small" icon={<SnippetsOutlined />} onClick={() => pasteToDays(selection)}>
+              הדבק <kbd dir="ltr">Ctrl+V</kbd>
+            </Button>
+          )}
+          {selection.some(isWorkDay) && (
+            <Button size="small" danger icon={<DeleteOutlined />} onClick={() => clearDays(selection)}>
+              נקה <kbd dir="ltr">Delete</kbd>
+            </Button>
+          )}
+          <Button size="small" type="text" onClick={() => setSelection([])}>בטל בחירה</Button>
+        </div>
+      )}
 
       {/* Accordion edit panel */}
       {selectedDay !== null && (
@@ -449,9 +590,8 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
                 size="small"
                 icon={<CopyOutlined />}
                 onClick={() => {
-                  setCopiedDay(deepClone(dayData(selectedDay)));
-                  setCopySourceDay(selectedDay);
-                  setSelectedDay(null);
+                  copyDay(selectedDay);
+                  setSelection([]);
                 }}
               >
                 העתק יום זה לימים אחרים
@@ -484,165 +624,127 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
                 </Radio.Group>
               </div>
 
-              {/* Shifts configuration */}
-              {inputMode === 'time_range' ? (
-                // Time range mode
-                <>
-                  {dayData(selectedDay).shifts.map((shift, sIndex) => (
-                    <React.Fragment key={sIndex}>
-                      <Row gutter={8} align="middle" style={{ marginBottom: 8 }}>
-                        <Col>
-                          <span style={{ fontSize: 12 }}>משמרת {sIndex + 1}:</span>
-                        </Col>
-                        <Col>
-                          <TimeInput
-                            value={shift.start_time}
-                            onChange={(v) => updateDayShift(selectedDay, sIndex, 'start_time', v)}
-                            size="small"
-                          />
-                        </Col>
-                        <Col style={{ textAlign: 'center' }}>-</Col>
-                        <Col>
-                          <TimeInput
-                            value={shift.end_time}
-                            onChange={(v) => updateDayShift(selectedDay, sIndex, 'end_time', v)}
-                            size="small"
-                          />
-                        </Col>
-                        <Col>
-                          <InputNumber
-                            value={shift.break_minutes}
-                            onChange={(v) => updateDayBreak(selectedDay, sIndex, v ?? 0)}
-                            min={0}
-                            max={180}
-                            precision={0}
-                            size="small"
-                            style={{ width: 100 }}
-                            addonBefore="הפ'"
-                            addonAfter="דק'"
-                          />
-                        </Col>
-                        <Col>
-                          {dayData(selectedDay).shifts.length > 1 && (
-                            <Button
-                              type="text"
-                              danger
+              {dayData(selectedDay).shifts.map((shift, sIndex) => {
+                const view = durationView(shift);
+                return (
+                  <React.Fragment key={sIndex}>
+                    <Row gutter={8} align="middle" style={{ marginBottom: 8 }}>
+                      <Col>
+                        <span style={{ fontSize: 12 }}>משמרת {sIndex + 1}:</span>
+                      </Col>
+                      {inputMode === 'time_range' ? (
+                        <>
+                          <Col>
+                            <TimeInput
+                              value={shift.start_time}
+                              onChange={(v) => updateDayShift(selectedDay, sIndex, 'start_time', v)}
                               size="small"
-                              icon={<DeleteOutlined />}
-                              onClick={() => removeShiftFromDay(selectedDay, sIndex)}
                             />
-                          )}
-                        </Col>
-                      </Row>
-                      {isOvernightShift(shift) && (
-                        <Row style={{ marginBottom: 8, marginTop: -4 }}>
-                          <Col offset={1}>
-                            <Radio.Group
-                              value={shift.anchor || 'starts_here'}
-                              onChange={(e) => updateShiftAnchor(selectedDay, sIndex, e.target.value)}
-                              size="small"
-                            >
-                              <Radio value="starts_here">מתחילה ביום הזה</Radio>
-                              <Radio value="ends_here">מסתיימת ביום הזה</Radio>
-                            </Radio.Group>
                           </Col>
-                        </Row>
+                          <Col style={{ textAlign: 'center' }}>-</Col>
+                          <Col>
+                            <TimeInput
+                              value={shift.end_time}
+                              onChange={(v) => updateDayShift(selectedDay, sIndex, 'end_time', v)}
+                              size="small"
+                            />
+                          </Col>
+                        </>
+                      ) : (
+                        <>
+                          <Col>
+                            <Select
+                              value={view.type}
+                              onChange={(v) => updateDayDuration(selectedDay, sIndex, 'shift_type', v)}
+                              size="small"
+                              style={{ width: 80 }}
+                            >
+                              <Select.Option value="day">יום</Select.Option>
+                              <Select.Option value="night">לילה</Select.Option>
+                            </Select>
+                          </Col>
+                          <Col>
+                            <InputNumber
+                              value={view.hours}
+                              onChange={(v) => {
+                                if (typeof v === 'number' && v > 0) updateDayDuration(selectedDay, sIndex, 'duration_hours', v);
+                              }}
+                              min={0.5}
+                              max={view.type === 'night' ? 24 : 18}
+                              step={0.5}
+                              size="small"
+                              style={{ width: 80 }}
+                              addonAfter="שעות"
+                            />
+                          </Col>
+                          <Col>
+                            <bdi className="wp-duration-range">
+                              {shift.start_time.substring(0, 5)}-{shift.end_time.substring(0, 5)}
+                            </bdi>
+                          </Col>
+                        </>
                       )}
-                    </React.Fragment>
-                  ))}
-                  <Button
-                    type="dashed"
-                    size="small"
-                    onClick={() => addShiftToDay(selectedDay)}
-                    icon={<PlusOutlined />}
-                  >
-                    הוסף משמרת
-                  </Button>
-                </>
-              ) : (
-                // Duration mode
-                <>
-                  {dayData(selectedDay).shifts.map((shift, sIndex) => (
-                    <React.Fragment key={sIndex}>
-                      <Row gutter={8} align="middle" style={{ marginBottom: 8 }}>
-                        <Col>
-                          <span style={{ fontSize: 12 }}>משמרת {sIndex + 1}:</span>
-                        </Col>
-                        <Col>
-                          <Select
-                            value={shift.shift_type || 'day'}
-                            onChange={(v) => updateDayDuration(selectedDay, sIndex, 'shift_type', v)}
+                      <Col>
+                        <InputNumber
+                          value={shift.break_minutes}
+                          onChange={(v) => updateDayBreak(selectedDay, sIndex, v ?? 0)}
+                          min={0}
+                          max={180}
+                          precision={0}
+                          size="small"
+                          style={{ width: 100 }}
+                          addonBefore="הפ'"
+                          addonAfter="דק'"
+                        />
+                      </Col>
+                      <Col>
+                        {dayData(selectedDay).shifts.length > 1 && (
+                          <Button
+                            type="text"
+                            danger
                             size="small"
-                            style={{ width: 80 }}
+                            aria-label={`מחק משמרת ${sIndex + 1}`}
+                            icon={<DeleteOutlined />}
+                            onClick={() => removeShiftFromDay(selectedDay, sIndex)}
+                          />
+                        )}
+                      </Col>
+                    </Row>
+                    {isOvernightShift(shift) && (
+                      <Row style={{ marginBottom: 8, marginTop: -4 }}>
+                        <Col offset={1}>
+                          <Radio.Group
+                            value={shift.anchor || 'starts_here'}
+                            onChange={(e) => updateShiftAnchor(selectedDay, sIndex, e.target.value)}
+                            size="small"
                           >
-                            <Select.Option value="day">יום</Select.Option>
-                            <Select.Option value="night">לילה</Select.Option>
-                          </Select>
-                        </Col>
-                        <Col>
-                          <InputNumber
-                            value={shift.duration_hours || 9}
-                            onChange={(v) => updateDayDuration(selectedDay, sIndex, 'duration_hours', v || 9)}
-                            min={0.5}
-                            max={(shift.shift_type || 'day') === 'night' ? 24 : 18}
-                            precision={1}
-                            step={0.5}
-                            size="small"
-                            style={{ width: 80 }}
-                            addonAfter="שעות"
-                          />
-                        </Col>
-                        <Col>
-                          <InputNumber
-                            value={shift.break_minutes}
-                            onChange={(v) => updateDayBreak(selectedDay, sIndex, v ?? 0)}
-                            min={0}
-                            max={180}
-                            precision={0}
-                            size="small"
-                            style={{ width: 100 }}
-                            addonBefore="הפ'"
-                            addonAfter="דק'"
-                          />
-                        </Col>
-                        <Col>
-                          {dayData(selectedDay).shifts.length > 1 && (
-                            <Button
-                              type="text"
-                              danger
-                              size="small"
-                              icon={<DeleteOutlined />}
-                              onClick={() => removeShiftFromDay(selectedDay, sIndex)}
-                            />
-                          )}
+                            <Radio value="starts_here">מתחילה ביום הזה</Radio>
+                            <Radio value="ends_here">מסתיימת ביום הזה</Radio>
+                          </Radio.Group>
                         </Col>
                       </Row>
-                      {isDurationOvernight(shift) && (
-                        <Row style={{ marginBottom: 8, marginTop: -4 }}>
-                          <Col offset={1}>
-                            <Radio.Group
-                              value={shift.anchor || 'starts_here'}
-                              onChange={(e) => updateShiftAnchor(selectedDay, sIndex, e.target.value)}
-                              size="small"
-                            >
-                              <Radio value="starts_here">מתחילה ביום הזה</Radio>
-                              <Radio value="ends_here">מסתיימת ביום הזה</Radio>
-                            </Radio.Group>
-                          </Col>
-                        </Row>
-                      )}
-                    </React.Fragment>
-                  ))}
-                  <Button
-                    type="dashed"
-                    size="small"
-                    onClick={() => addShiftToDay(selectedDay)}
-                    icon={<PlusOutlined />}
-                  >
-                    הוסף משמרת
-                  </Button>
-                </>
-              )}
+                    )}
+                    {editWarnings?.fullDay.includes(sIndex) && (
+                      <div className="wp-warn" role="alert">
+                        שעת ההתחלה זהה לשעת הסיום: המשמרת תיחשב 24 שעות.
+                      </div>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+              {editWarnings?.overlaps.map(([a, b]) => (
+                <div key={`${a}-${b}`} className="wp-warn" role="alert">
+                  משמרות {a + 1} ו-{b + 1} חופפות בזמן.
+                </div>
+              ))}
+              <Button
+                type="dashed"
+                size="small"
+                onClick={() => addShiftToDay(selectedDay)}
+                icon={<PlusOutlined />}
+              >
+                הוסף משמרת
+              </Button>
             </>
           )}
         </div>

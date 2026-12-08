@@ -1,4 +1,5 @@
 import type { ProgressItem } from '../hooks/useFormProgress';
+import { scrollBehavior } from '../guide/anchors';
 
 export interface FormSection {
   key: string;
@@ -41,6 +42,6 @@ export function computeSectionStatus(sectionKey: string, items: ProgressItem[]):
 
 export function scrollToSection(key: string) {
   const el = document.querySelector(`.form-section-${key}`);
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (el) el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
 }
 
