@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { Input, DatePicker } from 'antd';
 import { CalendarOutlined } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
@@ -73,7 +73,7 @@ const formatTyped = (input: string): string => {
         parts.push('');
       }
       parts[parts.length - 1] += ch;
-    } else if (/[./\-]/.test(ch)) {
+    } else if (/[./-]/.test(ch)) {
       if (parts[i] !== '' && parts.length < 3) parts.push('');
     }
   }
@@ -95,18 +95,21 @@ const DateInput: React.FC<DateInputProps> = ({ value, onChange, placeholder, sty
   const [pickerOpen, setPickerOpen] = useState(false);
   // The value this field itself last sent up: when it comes back as a prop, the
   // text the user typed (even an invalid one) stays on screen.
-  const lastSent = useRef<string | undefined>(undefined);
+  const [lastSent, setLastSent] = useState<string | null>(null);
+  const [syncedValue, setSyncedValue] = useState(value || '');
 
-  // Update display when external value changes
-  useEffect(() => {
-    if (lastSent.current !== undefined && (value || '') === lastSent.current) return;
-    lastSent.current = undefined;
-    setDisplayValue(isoToDisplay(value || ''));
-    setError(null);
-  }, [value]);
+  // Update display when the value changes from outside (load, undo, link)
+  if ((value || '') !== syncedValue) {
+    setSyncedValue(value || '');
+    if ((value || '') !== lastSent) {
+      setLastSent(null);
+      setDisplayValue(isoToDisplay(value || ''));
+      setError(null);
+    }
+  }
 
   const send = (iso: string) => {
-    lastSent.current = iso;
+    setLastSent(iso);
     if (iso !== (value || '')) onChange(iso);
   };
 
