@@ -2133,7 +2133,7 @@ function App() {
                               />
                             </Form.Item>
                           </Col>
-                          <Col span={2} style={{ display: 'flex', alignItems: 'center', paddingTop: 30 }}>
+                          <Col span={2} className="field-aside">
                             <Popover
                               content={renderSnapContent(
                                 pattern.id,
@@ -2444,7 +2444,7 @@ function App() {
                               />
                             </Form.Item>
                           </Col>
-                          <Col span={3} style={{ display: 'flex', alignItems: 'center', paddingTop: 30, gap: 4 }}>
+                          <Col span={3} className="field-aside">
                             <Popover
                               content={renderSnapContent(
                                 tier.id,
@@ -2864,7 +2864,7 @@ function App() {
                                         />
                                       </Form.Item>
                                     </Col>
-                                    <Col span={2} style={{ paddingTop: 30 }}>
+                                    <Col span={2} className="field-aside">
                                       <Button danger icon={<DeleteOutlined />} onClick={() => removeTrainingFundTier(index)} />
                                     </Col>
                                   </Row>

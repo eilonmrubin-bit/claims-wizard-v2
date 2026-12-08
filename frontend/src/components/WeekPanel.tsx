@@ -383,14 +383,13 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
                     )}
                   </div>
 
-                  {(statusTag || isSource) && (
-                    <div className="wp-day-tags">
-                      {statusTag && (
-                        <span className={`wp-tag ${statusTag === 'יום מנוחה' ? 'wp-tag-rest' : 'wp-tag-eve'}`}>{statusTag}</span>
-                      )}
-                      {isSource && <span className="wp-tag wp-tag-copied">הועתק</span>}
-                    </div>
-                  )}
+                  {/* Tag row is always present so shift times line up across all days */}
+                  <div className="wp-day-tags">
+                    {statusTag && (
+                      <span className={`wp-tag ${statusTag === 'יום מנוחה' ? 'wp-tag-rest' : 'wp-tag-eve'}`}>{statusTag}</span>
+                    )}
+                    {isSource && <span className="wp-tag wp-tag-copied">הועתק</span>}
+                  </div>
 
                   <div className="wp-day-body">
                     {active ? (
@@ -409,7 +408,22 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
                           </div>
                         ))
                     ) : (
-                      <span className="wp-off-label">לא עובד</span>
+                      <>
+                        <span className="wp-off-label">לא עובד</span>
+                        {!isTarget && (
+                          <button
+                            type="button"
+                            className="wp-add-work"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleDay(day, true);
+                              setSelectedDay(day);
+                            }}
+                          >
+                            <PlusOutlined /> הוסף
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
