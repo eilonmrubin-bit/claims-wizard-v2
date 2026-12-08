@@ -94,6 +94,12 @@ const initialColorMode = (): ColorMode => {
   }
   return 'light';
 };
+
+/** דברי הסבר: הפסקות לפי חוק שעות עבודה ומנוחה (סעיף 20) */
+const BREAK_LAW_NOTE =
+  'הזינו את ההפסקה שהעובד קיבל בפועל. לפי חוק שעות עבודה ומנוחה, ביום עבודה של 6 שעות ומעלה מגיעה הפסקה של 45 דקות, מתוכן לפחות 30 ברציפות. ' +
+  'ההפסקה אינה חלק משעות העבודה, אלא אם העובד נדרש להישאר במקום העבודה בזמנה. אם העובד לא קיבל הפסקה, או נדרש להישאר זמין – הזינו 0. ' +
+  'המערכת לא מוסיפה הפסקה מעצמה.';
 import dayjs from 'dayjs';
 import 'dayjs/locale/he';
 import ResultsView from './ResultsView';
@@ -2252,6 +2258,7 @@ function App() {
                                     </>
                                   )}
                                   <Col span={5}>
+                                    <Tooltip title={BREAK_LAW_NOTE}>
                                     <InputNumber
                                       value={dayType.break_minutes}
                                       onChange={(v) => updateDayType(pIndex, dtIndex, 'break_minutes', v || 0)}
@@ -2263,6 +2270,7 @@ function App() {
                                       addonBefore="הפ'"
                                       addonAfter="דק'"
                                     />
+                                    </Tooltip>
                                   </Col>
                                 </Row>
                               );
@@ -2909,7 +2917,7 @@ function App() {
                                 <span style={{ fontWeight: 500 }}>דמי נסיעות</span>
                                 {formData.right_toggles.travel?.enabled !== false && formData.industry === 'construction' && (
                                   <span style={{ color: 'var(--c-text-2)', marginRight: 8 }}>
-                                    ({formData.travel_distance_km !== null && formData.travel_distance_km !== undefined && formData.travel_distance_km >= 40 ? '39.6' : '26.4'} ₪/יום)
+                                    ({formData.travel_distance_km !== null && formData.travel_distance_km !== undefined && formData.travel_distance_km >= 40 ? '33.9' : '22.6'} ₪/יום)
                                   </span>
                                 )}
                               </Space>
@@ -2929,8 +2937,8 @@ function App() {
                                             value={formData.travel_distance_km !== null && formData.travel_distance_km !== undefined && formData.travel_distance_km >= 40 ? 'above' : 'below'}
                                             onChange={(e) => updateField('travel_distance_km', e.target.value === 'above' ? 40 : 0)}
                                           >
-                                            <Radio.Button value="below">מתחת 40 ק״מ (26.4 ₪/יום)</Radio.Button>
-                                            <Radio.Button value="above">40 ק״מ ומעלה (39.6 ₪/יום)</Radio.Button>
+                                            <Radio.Button value="below">מתחת 40 ק״מ (22.6 ₪/יום)</Radio.Button>
+                                            <Radio.Button value="above">40 ק״מ ומעלה (33.9 ₪/יום)</Radio.Button>
                                           </Radio.Group>
                                         </Form.Item>
                                       </Col>

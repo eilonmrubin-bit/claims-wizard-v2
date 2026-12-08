@@ -400,7 +400,7 @@ class TestFixture6GeneralWithoutCustomTiersIneligible:
         )
 
         assert result.eligible is False
-        assert result.ineligible_reason == "אין זכאות לקרן השתלמות"
+        assert result.ineligible_reason == "ענף כללי — אין חובת קרן השתלמות, אלא אם הוזנו מדרגות לפי חוזה אישי"
 
 
 class TestFixture7ConstructionSplitMonthSeniorityThreshold:
@@ -705,7 +705,7 @@ class TestFixture9MultiplePMRsSameMonth:
         mas = [MonthAggregate(
             month=(2022, 1),
             total_regular_hours=Decimal("169"),  # 78 + 91
-            job_scope=Decimal("0.9266"),  # 169/182.4 - should NOT be used
+            job_scope=Decimal("0.9266"),  # 169/182.4 - applied once per month (not per PMR)
         )]
 
         result = compute_training_fund(
@@ -736,15 +736,15 @@ class TestFixture9MultiplePMRsSameMonth:
         expected_weight_b = Decimal("91") / Decimal("169")
         assert abs(pmr_b.hours_weight - expected_weight_b) < Decimal("0.0001")
 
-        # PMR A required: 6,000 × 0.075 × (78/169) ≈ 207.69
-        expected_a = Decimal("6000") * Decimal("0.075") * (Decimal("78") / Decimal("169"))
+        # PMR A required: 6,000 × 0.075 × 0.9266 × (78/169)
+        expected_a = Decimal("6000") * Decimal("0.075") * Decimal("0.9266") * (Decimal("78") / Decimal("169"))
         assert abs(pmr_a.month_required - expected_a) < Decimal("0.01")
 
-        # PMR B required: 7,000 × 0.075 × (91/169) ≈ 282.71
-        expected_b = Decimal("7000") * Decimal("0.075") * (Decimal("91") / Decimal("169"))
+        # PMR B required: 7,000 × 0.075 × 0.9266 × (91/169)
+        expected_b = Decimal("7000") * Decimal("0.075") * Decimal("0.9266") * (Decimal("91") / Decimal("169"))
         assert abs(pmr_b.month_required - expected_b) < Decimal("0.01")
 
-        # Total should be approximately 490.40 (NOT 903.44 from double-count)
+        # Total: job_scope applied once, split by hours (NOT 903.44 from double-count)
         expected_total = expected_a + expected_b
         assert abs(result.required_total - expected_total) < Decimal("0.01")
 
@@ -754,10 +754,10 @@ class TestFixture9MultiplePMRsSameMonth:
 
 
 class TestPartialHoursWeight:
-    """Tests for partial hours_weight handling (replaces job_scope tests)."""
+    """Job scope (part-time) reduces the requirement; hours_weight splits PMRs."""
 
     def test_partial_hours_weight_reduces_amount(self):
-        """Hours weight < 1.0 should reduce month_required proportionally."""
+        """Half-time worker: requirement × job_scope 0.5."""
         pmrs = [PeriodMonthRecord(
             effective_period_id="ep1",
             month=(2022, 1),
@@ -766,8 +766,8 @@ class TestPartialHoursWeight:
         )]
         mas = [MonthAggregate(
             month=(2022, 1),
-            total_regular_hours=Decimal("182"),  # Full month hours
-            job_scope=Decimal("0.5"),  # Not used anymore
+            total_regular_hours=Decimal("91"),
+            job_scope=Decimal("0.5"),
         )]
 
         result = compute_training_fund(
@@ -781,10 +781,11 @@ class TestPartialHoursWeight:
         )
 
         assert result.eligible is True
-        # hours_weight = 91/182 = 0.5
+        # hours_weight = 1 (single PMR), job_scope = 0.5
         # 10,000 x 0.075 x 0.5 = 375
-        assert result.monthly_detail[0].hours_weight == Decimal("91") / Decimal("182")
-        assert result.monthly_detail[0].month_required == Decimal("10000") * Decimal("0.075") * (Decimal("91") / Decimal("182"))
+        assert result.monthly_detail[0].hours_weight == Decimal("1")
+        assert result.monthly_detail[0].job_scope == Decimal("0.5")
+        assert result.monthly_detail[0].month_required == Decimal("375")
         assert result.required_total == result.monthly_detail[0].month_required
 
 

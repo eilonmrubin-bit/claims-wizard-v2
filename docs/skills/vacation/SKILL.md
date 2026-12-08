@@ -140,6 +140,17 @@ weighted_base_days = (days_A/total_days) × base_days_under55
 
 ---
 
+## §Statutory Floor
+
+**The law is a floor** (decided by the user, 08.12.2026). For every industry other than general, each year's base days per week type =
+`max(industry_table(industry_seniority), general_table(seniority at this employer))`.
+
+Why: the construction, cleaning and agriculture tables were written under the old law (14 calendar days in the first years = 12/10 work days). Amendment in force from 01.01.2017 raised years 1–5 to 16 calendar days = 14/12 work days. The industry orders were not updated, and חוק חופשה שנתית is protective (חוק מגן), so the higher value wins. Sources: https://protocol.co.il/number-vacation-days/ ; https://www.kolzchut.org.il/he/חופשה_שנתית_לעובדי_בניין_ושיפוצים
+
+Examples (5-day week): construction years 1–2 → max(10, 12) = 12; cleaning seniority 3 → max(11, 12) = 12; agriculture years 1–3 in a 6-day week → max(12, 14) = 14. Higher industry values (e.g. cleaning 9+ → 23) stay.
+
+---
+
 ## §Entitlement Tables
 
 ### General (חוק חופשה שנתית תשי"א — ערכי נטו בלבד)
@@ -394,9 +405,9 @@ Display in ResultsView after RecreationBreakdown:
 
 ### Case 2 — Cleaning, partial first/last year, industry seniority 12m
 - Employment: 2021-04-01 – 2023-09-30, prior=12m (1y), 5-day, salary 40₪/h
-- Year 2021 (9 months Apr–Dec): seniority=floor(12/12)+1=2 → 10 days × 9/12 = 7.5 days
-- Year 2022 (12 months): seniority=floor(21/12)+1=2 → 10 days × 1.0 = 10 days
-- Year 2023 (9 months Jan–Sep): seniority=floor(33/12)+1=3 → 11 days × 9/12 = 8.25 days
+- Year 2021 (9 months Apr–Dec): seniority=floor(12/12)+1=2 → max(cleaning 10, law 12) = 12 days × 9/12 = 9 days
+- Year 2022 (12 months): seniority=floor(21/12)+1=2 → max(10, 12) = 12 days × 1.0 = 12 days
+- Year 2023 (9 months Jan–Sep): seniority=floor(33/12)+1=3 → max(11, 12) = 12 days × 9/12 = 9 days
 
 ### Case 3 — Construction, mixed week, age 55 in year 10
 - Employment: 2015-01-01 – 2024-12-31, prior=24m (2y), birth_year=1969

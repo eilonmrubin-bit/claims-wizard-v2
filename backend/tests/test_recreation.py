@@ -498,3 +498,60 @@ def test_year_spanning_gap_counts_only_worked_months():
     # Year 3: May 2020 - Apr 2021, employed Jan-Apr 2021 -> 4 months
     assert by_number[3].is_partial and by_number[3].whole_months == 4
     assert by_number[4].whole_months == 12
+
+
+# =============================================================================
+# Industry toggles (settings.json → recreation_config)
+# =============================================================================
+
+def test_no_waiting_period_toggle_cleaning():
+    """Cleaning has no waiting year: 6 whole months → 7 days × 6/12."""
+    start, end = date(2024, 1, 1), date(2024, 6, 30)
+    result = compute_recreation(
+        employment_periods=[make_employment_period(start, end)],
+        total_seniority_years=Decimal("0"),
+        month_aggregates=make_month_aggregates(start, end),
+        industry="cleaning",
+        get_recreation_days=mock_get_recreation_days,
+        get_recreation_day_value=mock_get_recreation_day_value,
+        get_all_effective_dates=mock_get_all_effective_dates,
+        waiting_period=False,
+        seniority_basis="employer",
+    )
+    assert result.entitled is True
+    assert len(result.years) == 1
+    assert result.years[0].partial_fraction == Decimal("6") / Decimal("12")
+    assert result.grand_total_days == Decimal("7") * Decimal("6") / Decimal("12")
+
+
+def test_employer_seniority_basis_ignores_prior_industry_seniority():
+    """seniority_basis=employer: prior industry seniority does not move the table row."""
+    start, end = date(2021, 1, 1), date(2021, 12, 31)
+    kwargs = dict(
+        employment_periods=[make_employment_period(start, end)],
+        month_aggregates=make_month_aggregates(start, end),
+        industry="general",
+        get_recreation_days=mock_get_recreation_days,
+        get_recreation_day_value=mock_get_recreation_day_value,
+        get_all_effective_dates=mock_get_all_effective_dates,
+    )
+    by_employer = compute_recreation(total_seniority_years=Decimal("10"),
+                                     seniority_basis="employer", **kwargs)
+    by_industry = compute_recreation(total_seniority_years=Decimal("10"),
+                                     seniority_basis="industry", **kwargs)
+    assert by_employer.years[0].seniority_years == 1
+    assert by_employer.years[0].base_days == 5
+    assert by_employer.seniority_basis == "employer"
+    assert by_industry.years[0].seniority_years == 11
+    assert by_industry.years[0].base_days == 8
+
+
+def test_recreation_config_loaded_from_settings():
+    """settings.json toggles: construction by industry seniority, cleaning without waiting year."""
+    from app.utils.static_data import get_static_data
+    settings = get_static_data().settings
+    assert settings.get_recreation_config("construction").seniority_basis == "industry"
+    assert settings.get_recreation_config("general").seniority_basis == "employer"
+    assert settings.get_recreation_config("cleaning").waiting_period is False
+    assert settings.get_recreation_config("general").waiting_period is True
+    assert settings.get_recreation_config("unknown").waiting_period is True

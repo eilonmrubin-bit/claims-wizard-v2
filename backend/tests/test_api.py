@@ -483,3 +483,13 @@ class TestFullFlow:
         assert month_response.status_code == 200
         month_snapshot = month_response.json()["snapshot"]
         assert month_snapshot["month_aggregate"] is not None
+
+
+def test_case_id_path_traversal_rejected():
+    """A case id must not escape the cases folder."""
+    from app.cases import load_case, save_case, delete_case
+
+    bad = "../../evil"
+    assert save_case(bad, {}).success is False
+    assert load_case(bad).success is False
+    assert delete_case(bad) is False

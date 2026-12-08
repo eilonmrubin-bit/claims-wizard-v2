@@ -13,7 +13,7 @@ description: |
 
 1. **Never invent legal rules.** This module computes recreation based only on the rules described here.
 2. **Calculation is per employment year, not per calendar year.** Each 12-month period from employment start is a separate "employment year".
-3. **Waiting period of 1 full year.** If total employment < 1 year → zero entitlement. After completing 1 year, the employee becomes entitled retroactively for year 1 as well.
+3. **Waiting period of 1 full year — per industry toggle.** If the industry has a waiting period and total employment < 1 year → zero entitlement. After completing 1 year, the employee becomes entitled retroactively for year 1 as well. Cleaning has no waiting period (see §Industry Toggles).
 4. **Industry tables differ.** Never mix up tables between industries.
 5. **Partial last year entitles to a partial amount.** Prorated by the fraction of the year completed.
 6. **Job scope is applied per employment year.** Average job scope for that year, not overall average.
@@ -24,10 +24,10 @@ description: |
 
 ```
 For each employment year Y (Y=1, 2, 3, ...):
-  seniority = floor(industry_seniority_at_start_of_year_Y)
+  seniority = floor(industry_seniority_at_employment_start) + Y   // the year being completed: year 1 → row 1
   days      = table_lookup(industry, seniority)
   scope     = average_job_scope_during_year_Y
-  fraction  = 1.0 (full year) or partial_fraction (last year)
+  fraction  = 1.0 (full year) or partial_fraction (last year, or a year that spans an employment gap)
   day_value = table_lookup(recreation_day_value, industry, year_end_Y)
   entitled  = days × scope × fraction × day_value
 
@@ -37,7 +37,25 @@ grand_total_value = Σ entitled
 
 ---
 
-## Step 1 — Waiting Period
+## Industry Toggles — `settings.json → recreation_config`
+
+Decided by the user (08.12.2026). Each industry has two switches, so a future industry is a settings change, not a code change:
+
+| industry | `waiting_period` | `seniority_basis` |
+|---|---|---|
+| general | true | employer |
+| construction | true | industry |
+| agriculture | true | employer |
+| cleaning | **false** | employer |
+
+- `waiting_period=false` → Step 1 is skipped; any whole months worked entitle a partial year.
+- `seniority_basis=industry` → prior industry seniority counts toward the table row (Step 3). `employer` → prior seniority is ignored (`seniority_at_start = 0`): only industries entitled to industry seniority get it.
+- Unknown industry → the `general` entry.
+- Output: `recreation.seniority_basis`.
+
+---
+
+## Step 1 — Waiting Period (only when `waiting_period=true`)
 
 - If total employment duration < 1 complete year → `entitled = False`, result = 0.
 - If total employment duration ≥ 1 year → `entitled = True`.
@@ -58,18 +76,25 @@ The last year may be partial (fraction < 1.0).
 
 `partial_fraction = whole_months_in_partial_year / 12`
 
+The employment end date is the last day worked (inclusive): 01.01–30.06 = 6 whole months.
+
 "Whole months" = same definition as in the seniority module: a month counts only if fully completed from the day-of-month of employment start. See seniority skill for exact month-counting logic.
+
+**Gap between employment periods** (decided by the user, 08.12.2026): an employment year that spans a gap is partial — it counts only the whole months of that year the worker was actually employed. Example: year 05.2020–04.2021 with employment only in 01–04.2021 → `partial_fraction = 4/12`.
 
 ---
 
 ## Step 3 — Seniority per Year
 
 For employment year Y:
-- `seniority_at_start_of_year_Y = floor(industry_seniority_at_employment_start) + (Y − 1)`
+- `seniority_for_year_Y = floor(industry_seniority_at_employment_start) + Y` when `seniority_basis=industry`
+- `seniority_for_year_Y = Y` when `seniority_basis=employer`
+
+The table row is the year being completed (decided by the user, 08.12.2026): with no prior seniority, year 1 → row 1 (5 days, general), years 2–3 → 6 days, year 4 → 7 days.
 
 Industry seniority at employment start = `SSOT.seniority_result.total_seniority_years` (from the seniority module, resolved at employment start date).
 
-**Note:** For full employment years the seniority is an integer. For the partial last year, the seniority used is the integer at the start of that year (same formula, floored).
+**Note:** The seniority is always an integer (floored), including for the partial last year.
 
 ---
 
@@ -184,6 +209,7 @@ recreation: {
   not_entitled_reason: string?           // אם entitled=False, הסיבה
 
   industry: string                       // "general" | "construction" | "agriculture" | "cleaning"
+  seniority_basis: string                // "industry" | "employer" (from recreation_config)
 
   years: List<{
     year_number: integer                 // 1, 2, 3, ...
@@ -246,6 +272,7 @@ agriculture,10,999,10
 industry,effective_date,value
 general,2018-07-01,378.00
 general,2023-07-01,418.00
+general,2026-07-01,451.50
 construction,...,...
 agriculture,...,...
 cleaning,...,...
@@ -257,16 +284,25 @@ cleaning,...,...
 industry,effective_date,value
 general,2018-07-01,378.00
 general,2023-07-01,418.00
+general,2026-07-01,451.50
 construction,2018-07-01,378.00
 construction,2023-07-01,418.00
+construction,2026-07-01,451.50
 agriculture,2018-07-01,378.00
 agriculture,2023-07-01,418.00
-cleaning,2018-07-01,423.00
+agriculture,2026-07-01,451.50
+cleaning,1990-01-01,423.00
+cleaning,2019-07-01,432.00
+cleaning,2020-07-01,429.00
+cleaning,2021-07-01,432.00
+cleaning,2022-07-01,449.00
+cleaning,2023-07-01,471.40
 ```
 
 הערות:
 - כללי, בניין, חקלאות — ערך זהה בכל תקופה.
-- ניקיון — ערך קבוע 423₪ לאורך כל התקופה (שורה אחת).
+- 451.50₪: הסכם קיבוצי כללי מ-22.6.2026 + צו הרחבה (2026). מקור: https://www.chamber.org.il/serviceslobby/legal/1856/163015/
+- ניקיון — ערך יום לפי צו ההרחבה בענף הניקיון, מוצמד למדד אפריל ומתעדכן ב-1.7 בכל שנה. 2019–2023 לפי protocol.co.il/convalescence-pay-cleaning-maintenance. **2024–2026: לבירור** — עד שיימצא מקור רשמי נשאר 471.40₪.
 - Lookup: לפי `industry` + `effective_date ≤ year_end`.
 
 ---
@@ -288,6 +324,12 @@ cleaning,2018-07-01,423.00
 מודול זה חייב לרוץ **לפני** `compute_severance` בפאזה 2.
 ענף ניקיון: פיצויי פיטורין צורכים את `rights_results.recreation.years[].entitled_value`
 לחישוב רכיב ההבראה בפיצויים. ראה: docs/skills/severance/SKILL.md §Cleaning Additions.
+
+---
+
+## הפחתת דמי הבראה 2024–2025 — לא ממודלת (החלטה מכוונת)
+
+בשנים 2024 ו-2025 הופחת בחוק יום הבראה אחד לעובדי המגזר הפרטי, והסכום הועבר למדינה. המשתמש החליט (08.12.2026) שלא לממש את ההפחתה: ההפרש קטן (כ-300₪) ביחס לתביעה. המודול מחשב את מלוא הימים.
 
 ---
 
@@ -313,12 +355,12 @@ seniority at start: 0
 scope: 1.0 כל התקופה
 day_value: 418.00
 
-year 1: seniority=0 → days=5, fraction=1.0, scope=1.0 → 5 ימים
-year 2: seniority=1 → days=5, fraction=1.0, scope=1.0 → 5 ימים
-year 3: seniority=2 → days=6, fraction=1.0, scope=1.0 → 6 ימים
+year 1: seniority=1 → days=5, fraction=1.0, scope=1.0 → 5 ימים
+year 2: seniority=2 → days=6, fraction=1.0, scope=1.0 → 6 ימים
+year 3: seniority=3 → days=6, fraction=1.0, scope=1.0 → 6 ימים
 
-grand_total_days  = 16.0
-grand_total_value = 16.0 × 418 = 6,688.00 ₪
+grand_total_days  = 17.0
+grand_total_value = 17.0 × 418 = 7,106.00 ₪
 ```
 
 ### מקרה 2 — פחות משנה → לא זכאי
@@ -339,11 +381,11 @@ seniority at start: 0
 scope: 1.0
 day_value: 418.00
 
-year 1: seniority=0 → days=5, fraction=1.0, scope=1.0 → 5 ימים
-year 2: seniority=1 → days=5, fraction=6/12=0.5, scope=1.0 → 2.5 ימים
+year 1: seniority=1 → days=5, fraction=1.0, scope=1.0 → 5 ימים
+year 2: seniority=2 → days=6, fraction=6/12=0.5, scope=1.0 → 3 ימים
 
-grand_total_days  = 7.5
-grand_total_value = 7.5 × 418 = 3,135.00 ₪
+grand_total_days  = 8.0
+grand_total_value = 8.0 × 418 = 3,344.00 ₪
 ```
 
 ### מקרה 4 — ותק ענפי קיים, ענף בניין
@@ -354,11 +396,19 @@ industry: construction
 seniority at start: 5 (5 שנות ותק ענפי לפני תחילת עסקה)
 scope: 0.5
 
-year 1: seniority=5 → days=9 (5 נמצא בטווח 5–10), fraction=1.0, scope=0.5 → 4.5 ימים
-year 2: seniority=6 → days=9, fraction=1.0, scope=0.5 → 4.5 ימים
+year 1: seniority=5+1=6 → days=9 (6 נמצא בטווח 5–10), fraction=1.0, scope=0.5 → 4.5 ימים
+year 2: seniority=5+2=7 → days=9, fraction=1.0, scope=0.5 → 4.5 ימים
 
 grand_total_days  = 9.0
 grand_total_value = 9.0 × 418 = 3,762.00 ₪
+```
+
+### מקרה 4א — ניקיון, ללא שנת המתנה
+
+```
+employment: 01.01.2024 – 30.06.2024 (6 חודשים)
+industry: cleaning (waiting_period=false, seniority_basis=employer)
+year 1: seniority=1 → days=7, fraction=6/12 → 3.5 ימים
 ```
 
 ### מקרה 5 — אנטי-פטרן: בדיוק שנה אחת (גבול תקופת המתנה)

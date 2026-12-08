@@ -33,7 +33,7 @@ HOLIDAYS = [
     HolidayDefinition("rosh_hashana_2", "ראש השנה ב'", "ב' תשרי", 7, 2),
     HolidayDefinition("yom_kippur", "יום כיפור", "י' תשרי", 7, 10),
     HolidayDefinition("sukkot", "סוכות", "ט\"ו תשרי", 7, 15),
-    HolidayDefinition("hoshana_raba", "הושענא רבה", "כ\"א תשרי", 7, 21),
+    HolidayDefinition("shmini_atzeret", "שמיני עצרת", "כ\"ב תשרי", 7, 22),
     HolidayDefinition("pesach", "פסח", "ט\"ו ניסן", 1, 15),
     HolidayDefinition("pesach_7", "שביעי של פסח", "כ\"א ניסן", 1, 21),
     HolidayDefinition("yom_haatzmaut", "יום העצמאות", "ה' אייר", 2, 5),

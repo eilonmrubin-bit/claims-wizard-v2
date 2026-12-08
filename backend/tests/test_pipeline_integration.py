@@ -400,3 +400,60 @@ class TestFullPipelineIntegration:
         # Gross should be 40 * 1.12 = 44.8
         for pmr in ssot.period_month_records:
             assert pmr.salary_gross_amount == Decimal("40") * Decimal("1.12")
+
+
+class TestLimitationBoundaryConsistency:
+    """Every monthly right splits the boundary month proportionally (limitation/SKILL.md)."""
+
+    def test_pension_boundary_month_is_proportional(self):
+        ssot_input = SSOTInput(
+            personal_details=PersonalDetails(
+                id_number="123456789", first_name="A", last_name="B", birth_year=1980,
+            ),
+            defendant_details=DefendantDetails(name="C", id_number="987654321"),
+            employment_periods=[
+                EmploymentPeriod(id="ep1", start=date(2018, 1, 1), end=date(2019, 12, 31), duration=Duration()),
+            ],
+            work_patterns=[
+                WorkPattern(
+                    id="wp1", start=date(2018, 1, 1), end=date(2019, 12, 31), duration=Duration(),
+                    work_days=[0, 1, 2, 3, 4],
+                    default_shifts=[TimeRange(start_time=time(8, 0), end_time=time(16, 24))],
+                ),
+            ],
+            salary_tiers=[
+                SalaryTier(
+                    id="st1", start=date(2018, 1, 1), end=date(2019, 12, 31), duration=Duration(),
+                    amount=Decimal("8000"), type=SalaryType.MONTHLY, net_or_gross=NetOrGross.GROSS,
+                ),
+            ],
+            rest_day=RestDay.SATURDAY,
+            district=District.TEL_AVIV,
+            industry="general",
+            filing_date=date(2026, 6, 16),
+            seniority_input=SeniorityInput(method=SeniorityMethod.PRIOR_PLUS_PATTERN, prior_months=0),
+            right_toggles={},
+            deductions_input={},
+        )
+
+        result = run_full_pipeline(ssot_input)
+        assert result.success is True, f"Pipeline failed: {result.error}"
+        ssot = result.ssot
+
+        window_start = ssot.limitation_results.per_right["pension"]
+        general = next(w for w in ssot.limitation_results.windows if w.type_id == "general")
+        start = general.effective_window_start
+        assert start.day != 1, "test needs a window start in the middle of a month"
+
+        pension = ssot.rights_results.pension
+        full_months = sum(
+            (m.month_value for m in pension.months if date(m.month[0], m.month[1], 1) >= start),
+            Decimal("0"),
+        )
+        boundary = sum(
+            (m.month_value for m in pension.months if m.month == (start.year, start.month)),
+            Decimal("0"),
+        )
+        assert boundary > 0
+        claimable = window_start.claimable_amount
+        assert full_months < claimable < full_months + boundary

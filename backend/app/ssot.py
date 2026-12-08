@@ -789,6 +789,7 @@ class RecreationResult:
 
     industry: str = ""  # general | construction | agriculture | cleaning
     industry_fallback_used: bool = False  # True if industry not found and fell back to general
+    seniority_basis: str = "industry"  # "industry" | "employer" (settings.json recreation_config)
 
     years: list[RecreationYearData] = field(default_factory=list)
 
@@ -886,6 +887,7 @@ class TrainingFundMonthDetail:
     total_regular_hours: Decimal = Decimal("0")        # from PMR
     month_total_regular_hours: Decimal = Decimal("0")  # from MonthAggregate
     hours_weight: Decimal = Decimal("1")               # = total / month_total
+    job_scope: Decimal = Decimal("1")                  # from MonthAggregate
     eligible_this_month: bool = True  # False if all segments are ineligible
     seniority_years: Decimal | None = None  # construction — at start of month
     is_split_month: bool = False

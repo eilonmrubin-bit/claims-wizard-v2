@@ -73,9 +73,9 @@ def _count_whole_months(start: date, end: date, employment_start_day: int) -> in
             else:
                 completion_date = date(next_year, next_month + 1, 1) - timedelta(days=1)
 
-        # A month is complete if we reach the completion date (exclusive - need to complete the day before)
-        # Actually, the month is complete when we reach or pass the completion date
-        if completion_date <= end:
+        # `end` is the last day worked (inclusive): the month is complete when the
+        # worker reaches the day before the completion date (1.1–30.6 = 6 months).
+        if completion_date <= end + timedelta(days=1):
             months += 1
             cursor_year = next_year
             cursor_month = next_month
@@ -318,6 +318,8 @@ def compute_recreation(
     get_recreation_days: Callable[[str, int], int],
     get_recreation_day_value: Callable[[date, str], tuple[Decimal, date]],
     get_all_effective_dates: Callable[[str], list[date]] | None = None,
+    waiting_period: bool = True,
+    seniority_basis: str = "industry",
 ) -> RecreationResult:
     """Compute recreation pay entitlement.
 
@@ -329,11 +331,14 @@ def compute_recreation(
         get_recreation_days: Function to look up recreation days by industry + seniority
         get_recreation_day_value: Function to look up day value by date + industry
         get_all_effective_dates: Function to get all effective dates for an industry
+        waiting_period: Industry toggle. False → no 1-year waiting period (e.g. cleaning)
+        seniority_basis: "industry" → prior industry seniority counts toward the table row;
+            "employer" → only seniority at this employer (prior seniority ignored)
 
     Returns:
         RecreationResult with all calculation details
     """
-    result = RecreationResult(industry=industry)
+    result = RecreationResult(industry=industry, seniority_basis=seniority_basis)
 
     if not employment_periods:
         result.entitled = False
@@ -344,9 +349,9 @@ def compute_recreation(
     employment_start = min(ep.start for ep in employment_periods)
     employment_end = max(ep.end for ep in employment_periods)
 
-    # Step 1: Check waiting period (1 full year)
+    # Step 1: Check waiting period (1 full year) — only where the industry has one
     total_days = (employment_end - employment_start).days + 1
-    if total_days < 365:
+    if waiting_period and total_days < 365:
         result.entitled = False
         result.not_entitled_reason = "תקופת העסקה פחות משנה"
         return result
@@ -364,7 +369,7 @@ def compute_recreation(
     grand_total_value = Decimal("0")
 
     # Seniority at employment start (floored to integer)
-    seniority_at_start = int(total_seniority_years)
+    seniority_at_start = int(total_seniority_years) if seniority_basis == "industry" else 0
 
     # Track if we fell back to general industry
     industry_fallback_used = False

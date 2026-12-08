@@ -193,15 +193,15 @@ def test_case_2_cleaning_partial_years_industry_seniority():
     # For Apr-Dec in a 5-day week: ~196 work days out of ~261 full year
     assert result.years[0].partial_fraction is not None
     assert Decimal("0.7") < result.years[0].partial_fraction < Decimal("0.8")
-    # entitled_days = base_days × partial_fraction (10 × ~0.75 = ~7.5)
-    assert Decimal("7") < result.years[0].entitled_days < Decimal("8")
+    # base_days = max(cleaning 10, law 12) = 12 → entitled ≈ 12 × ~0.75 = ~9
+    assert Decimal("8.5") < result.years[0].entitled_days < Decimal("9.5")
 
     # Year 2022: full year, seniority=2 (still in range)
     assert result.years[1].year == 2022
     assert result.years[1].seniority_years == 2  # floor(21/12)+1 = 2
     assert result.years[1].is_partial is False
     assert result.years[1].partial_fraction is None  # None for full years
-    assert result.years[1].entitled_days == Decimal("10")  # base_days × 1.0
+    assert result.years[1].entitled_days == Decimal("12")  # max(cleaning 10, law 12) × 1.0
 
     # Year 2023: partial (Jan-Sep), seniority=3
     assert result.years[2].year == 2023
@@ -210,8 +210,8 @@ def test_case_2_cleaning_partial_years_industry_seniority():
     # partial_fraction for Jan-Sep: ~196 work days out of ~261 full year
     assert result.years[2].partial_fraction is not None
     assert Decimal("0.7") < result.years[2].partial_fraction < Decimal("0.8")
-    # entitled_days = 11 × ~0.75 = ~8.25
-    assert Decimal("8") < result.years[2].entitled_days < Decimal("9")
+    # base_days = max(cleaning 11, law 12) = 12 → ~9
+    assert Decimal("8.5") < result.years[2].entitled_days < Decimal("9.5")
 
 
 # =============================================================================
@@ -520,9 +520,10 @@ def test_agriculture_no_week_type_dependency():
         seniority_totals=seniority_totals,
     )
 
-    # Agriculture: seniority 1 → 12 days for BOTH 5-day and 6-day
+    # Agriculture table: 12 days for both week types; the law floor
+    # (14 in a 6-day week, 12 in a 5-day week) lifts the 6-day week to 14
     assert result_5.years[0].weighted_base_days == Decimal("12")
-    assert result_6.years[0].weighted_base_days == Decimal("12")
+    assert result_6.years[0].weighted_base_days == Decimal("14")
 
 
 def test_mixed_week_pattern_changes_mid_year():
@@ -642,3 +643,31 @@ def test_gap_year_is_partial_by_actual_work_days():
     # Sun-Thu days in 2020: 262 in the full year, 65 of them in Jan-Mar
     assert full == 262
     assert actual == 65
+
+
+def test_statutory_floor_construction_first_years():
+    """Construction table gives 10 days (5-day) in years 1-2; the law gives 12."""
+    start = date(2023, 1, 1)
+    end = date(2023, 12, 31)
+    result = compute_vacation(
+        employment_periods=[make_employment_period(start, end)],
+        work_patterns=[make_work_pattern(start, end, [0, 1, 2, 3, 4])],
+        period_month_records=make_period_month_records(start, end, Decimal("400")),
+        industry="construction",
+        seniority_totals=make_seniority_totals(prior_months=0),
+    )
+    assert result.years[0].weighted_base_days == Decimal("12")
+
+
+def test_industry_table_wins_when_higher():
+    """Cleaning seniority 9+ gives 23 days (5-day) — above the law, kept as is."""
+    start = date(2023, 1, 1)
+    end = date(2023, 12, 31)
+    result = compute_vacation(
+        employment_periods=[make_employment_period(start, end)],
+        work_patterns=[make_work_pattern(start, end, [0, 1, 2, 3, 4])],
+        period_month_records=make_period_month_records(start, end, Decimal("400")),
+        industry="cleaning",
+        seniority_totals=make_seniority_totals(prior_months=96),
+    )
+    assert result.years[0].weighted_base_days == Decimal("23")

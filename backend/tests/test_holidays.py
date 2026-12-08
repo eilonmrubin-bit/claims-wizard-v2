@@ -38,7 +38,7 @@ def test_data_path():
 2024,rosh_hashana_2,ב' תשרי,2024-10-04
 2024,yom_kippur,י' תשרי,2024-10-12
 2024,sukkot,"ט""ו תשרי",2024-10-17
-2024,hoshana_raba,"כ""א תשרי",2024-10-23
+2024,shmini_atzeret,"כ""ב תשרי",2024-10-24
 2024,pesach,"ט""ו ניסן",2024-04-23
 2024,pesach_7,"כ""א ניסן",2024-04-29
 2024,yom_haatzmaut,ה' אייר,2024-05-14
@@ -47,7 +47,7 @@ def test_data_path():
 2023,rosh_hashana_2,ב' תשרי,2023-09-17
 2023,yom_kippur,י' תשרי,2023-09-25
 2023,sukkot,"ט""ו תשרי",2023-09-30
-2023,hoshana_raba,"כ""א תשרי",2023-10-06
+2023,shmini_atzeret,"כ""ב תשרי",2023-10-07
 2023,pesach,"ט""ו ניסן",2023-04-06
 2023,pesach_7,"כ""א ניסן",2023-04-12
 2023,yom_haatzmaut,ה' אייר,2023-04-26
@@ -247,6 +247,24 @@ class TestElectionDay:
         )
 
         assert result.election_day_entitled is True
+
+    def test_no_election_day_outside_construction(self, test_data_path):
+        """Election day exists only in construction (general/cleaning orders have none)."""
+        result = calculate_year_entitlement(
+            year=2024,
+            rest_day=RestDay.SATURDAY,
+            is_employed_on_date=lambda d: True,
+            get_week_type=lambda d: WeekType.FIVE_DAY,
+            get_daily_salary=lambda d: Decimal("250"),
+            get_max_daily_salary_in_year=lambda y: Decimal("300"),
+            seniority_eligibility_date=date(2023, 1, 1),
+            is_employed_in_year=lambda y: True,
+            data_path=test_data_path,
+            election_day_eligible=False,
+        )
+
+        assert result.election_day_entitled is False
+        assert result.election_day_value is None or result.election_day_value == 0
 
     def test_election_day_uses_max_salary(self, test_data_path):
         """Election day uses highest salary_daily in year."""

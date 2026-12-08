@@ -140,5 +140,13 @@
         "rate_csv": "general"
       }
     }
+  },
+  "recreation_config": {
+    "industries": {
+      "general": { "name": "כללי", "waiting_period": true, "seniority_basis": "employer" },
+      "construction": { "name": "בניין", "waiting_period": true, "seniority_basis": "industry" },
+      "agriculture": { "name": "חקלאות", "waiting_period": true, "seniority_basis": "employer" },
+      "cleaning": { "name": "נקיון", "waiting_period": false, "seniority_basis": "employer" }
+    }
   }
 }
