@@ -24,10 +24,10 @@ description: |
 
 ```
 For each employment year Y (Y=1, 2, 3, ...):
-  seniority = floor(industry_seniority_at_start_of_year_Y)
+  seniority = floor(industry_seniority_at_employment_start) + Y   // the year being completed: year 1 → row 1
   days      = table_lookup(industry, seniority)
   scope     = average_job_scope_during_year_Y
-  fraction  = 1.0 (full year) or partial_fraction (last year)
+  fraction  = 1.0 (full year) or partial_fraction (last year, or a year that spans an employment gap)
   day_value = table_lookup(recreation_day_value, industry, year_end_Y)
   entitled  = days × scope × fraction × day_value
 
@@ -60,16 +60,20 @@ The last year may be partial (fraction < 1.0).
 
 "Whole months" = same definition as in the seniority module: a month counts only if fully completed from the day-of-month of employment start. See seniority skill for exact month-counting logic.
 
+**Gap between employment periods** (decided by the user, 08.12.2026): an employment year that spans a gap is partial — it counts only the whole months of that year the worker was actually employed. Example: year 05.2020–04.2021 with employment only in 01–04.2021 → `partial_fraction = 4/12`.
+
 ---
 
 ## Step 3 — Seniority per Year
 
 For employment year Y:
-- `seniority_at_start_of_year_Y = floor(industry_seniority_at_employment_start) + (Y − 1)`
+- `seniority_for_year_Y = floor(industry_seniority_at_employment_start) + Y`
+
+The table row is the year being completed (decided by the user, 08.12.2026): with no prior seniority, year 1 → row 1 (5 days, general), years 2–3 → 6 days, year 4 → 7 days.
 
 Industry seniority at employment start = `SSOT.seniority_result.total_seniority_years` (from the seniority module, resolved at employment start date).
 
-**Note:** For full employment years the seniority is an integer. For the partial last year, the seniority used is the integer at the start of that year (same formula, floored).
+**Note:** The seniority is always an integer (floored), including for the partial last year.
 
 ---
 
@@ -313,12 +317,12 @@ seniority at start: 0
 scope: 1.0 כל התקופה
 day_value: 418.00
 
-year 1: seniority=0 → days=5, fraction=1.0, scope=1.0 → 5 ימים
-year 2: seniority=1 → days=5, fraction=1.0, scope=1.0 → 5 ימים
-year 3: seniority=2 → days=6, fraction=1.0, scope=1.0 → 6 ימים
+year 1: seniority=1 → days=5, fraction=1.0, scope=1.0 → 5 ימים
+year 2: seniority=2 → days=6, fraction=1.0, scope=1.0 → 6 ימים
+year 3: seniority=3 → days=6, fraction=1.0, scope=1.0 → 6 ימים
 
-grand_total_days  = 16.0
-grand_total_value = 16.0 × 418 = 6,688.00 ₪
+grand_total_days  = 17.0
+grand_total_value = 17.0 × 418 = 7,106.00 ₪
 ```
 
 ### מקרה 2 — פחות משנה → לא זכאי
@@ -339,11 +343,11 @@ seniority at start: 0
 scope: 1.0
 day_value: 418.00
 
-year 1: seniority=0 → days=5, fraction=1.0, scope=1.0 → 5 ימים
-year 2: seniority=1 → days=5, fraction=6/12=0.5, scope=1.0 → 2.5 ימים
+year 1: seniority=1 → days=5, fraction=1.0, scope=1.0 → 5 ימים
+year 2: seniority=2 → days=6, fraction=6/12=0.5, scope=1.0 → 3 ימים
 
-grand_total_days  = 7.5
-grand_total_value = 7.5 × 418 = 3,135.00 ₪
+grand_total_days  = 8.0
+grand_total_value = 8.0 × 418 = 3,344.00 ₪
 ```
 
 ### מקרה 4 — ותק ענפי קיים, ענף בניין
@@ -354,8 +358,8 @@ industry: construction
 seniority at start: 5 (5 שנות ותק ענפי לפני תחילת עסקה)
 scope: 0.5
 
-year 1: seniority=5 → days=9 (5 נמצא בטווח 5–10), fraction=1.0, scope=0.5 → 4.5 ימים
-year 2: seniority=6 → days=9, fraction=1.0, scope=0.5 → 4.5 ימים
+year 1: seniority=5+1=6 → days=9 (6 נמצא בטווח 5–10), fraction=1.0, scope=0.5 → 4.5 ימים
+year 2: seniority=5+2=7 → days=9, fraction=1.0, scope=0.5 → 4.5 ימים
 
 grand_total_days  = 9.0
 grand_total_value = 9.0 × 418 = 3,762.00 ₪

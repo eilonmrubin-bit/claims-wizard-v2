@@ -320,7 +320,11 @@ def compute_training_fund(
     """
     # Check if training fund is enabled
     if right_toggles and right_toggles.get("training_fund", {}).get("enabled") is False:
-        return TrainingFundData(eligible=False, industry=industry)
+        return TrainingFundData(
+            eligible=False,
+            ineligible_reason="הזכות כובתה בטופס (זכויות נתבעות)",
+            industry=industry,
+        )
 
     # Load industry configuration
     load_training_fund_config(settings_path)
@@ -338,7 +342,7 @@ def compute_training_fund(
     if industry == "general" and not training_fund_tiers:
         return TrainingFundData(
             eligible=False,
-            ineligible_reason="אין זכאות לקרן השתלמות",
+            ineligible_reason="ענף כללי — אין חובת קרן השתלמות, אלא אם הוזנו מדרגות לפי חוזה אישי",
             industry=industry,
             is_construction_foreman=False,
         )
