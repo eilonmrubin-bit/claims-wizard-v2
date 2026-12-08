@@ -101,6 +101,7 @@ class LoadResult:
     needs_recalculation: bool = True
     error: str | None = None
     version_warning: str | None = None
+    last_modified: str | None = None  # ISO datetime of the last save
 
 
 def save_case(
@@ -215,6 +216,7 @@ def load_case(case_id: str) -> LoadResult:
         cache=cache if not needs_recalculation else None,
         needs_recalculation=needs_recalculation,
         version_warning=version_warning,
+        last_modified=case_data.get("last_modified_at") or None,
     )
 
 

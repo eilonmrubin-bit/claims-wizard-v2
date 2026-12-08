@@ -152,6 +152,7 @@ class CaseLoadResponse(BaseModel):
     needs_recalculation: bool = True
     error: str | None = None
     version_warning: str | None = None
+    last_modified: str | None = None
 
 
 class CaseListItem(BaseModel):
@@ -1128,6 +1129,7 @@ async def load_case_endpoint(request: CaseLoadRequest) -> CaseLoadResponse:
         needs_recalculation=result.needs_recalculation,
         error=result.error,
         version_warning=result.version_warning,
+        last_modified=result.last_modified,
     )
 
 
