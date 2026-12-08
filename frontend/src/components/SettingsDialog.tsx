@@ -23,9 +23,9 @@ type SectionKey = 'look' | 'cases' | 'help' | 'window' | 'about';
 
 const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
   { key: 'look', title: 'מראה', icon: <BgColorsOutlined /> },
-  { key: 'cases', title: 'עבודה עם תיקים', icon: <FileTextOutlined /> },
-  { key: 'help', title: 'הסברים', icon: <QuestionCircleOutlined /> },
-  { key: 'window', title: 'חלון התוכנה', icon: <DesktopOutlined /> },
+  { key: 'cases', title: 'תיקים', icon: <FileTextOutlined /> },
+  { key: 'help', title: 'עזרה', icon: <QuestionCircleOutlined /> },
+  { key: 'window', title: 'חלון', icon: <DesktopOutlined /> },
   { key: 'about', title: 'מידע', icon: <InfoCircleOutlined /> },
 ];
 
@@ -58,24 +58,23 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
 
   const set = async (changes: Partial<Preferences>, note?: string) => {
     const ok = await update(changes);
-    if (!ok) message.error('לא הצלחתי לשמור את ההגדרה');
+    if (!ok) message.error('השמירה נכשלה');
     else if (note) message.info(note);
   };
 
   const openFolder = async () => {
     const r = await fetch('/preferences/open-cases-folder', { method: 'POST' }).catch(() => null);
-    if (!r?.ok) message.error('לא הצלחתי לפתוח את התיקייה');
+    if (!r?.ok) message.error('פתיחת התיקייה נכשלה');
   };
 
   const confirmReset = () =>
     Modal.confirm({
-      title: 'שחזור ברירות המחדל',
-      content: 'כל ההגדרות יחזרו למצב ההתחלתי. התיקים השמורים לא ישתנו.',
+      title: 'לשחזר את ברירות המחדל?',
       okText: 'שחזר',
       cancelText: 'ביטול',
       onOk: async () => {
-        if (await reset()) message.success('ההגדרות שוחזרו');
-        else message.error('לא הצלחתי לשחזר את ההגדרות');
+        if (await reset()) message.success('שוחזר');
+        else message.error('השחזור נכשל');
       },
     });
 
@@ -88,8 +87,8 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
       className="settings-dialog"
       footer={
         <div className="set-footer">
-          <Button icon={<UndoOutlined />} onClick={confirmReset}>שחזור ברירות המחדל</Button>
-          <span className="set-footer-note">כל שינוי נשמר מיד</span>
+          <Button icon={<UndoOutlined />} onClick={confirmReset}>שחזור ברירות מחדל</Button>
+          <span className="set-footer-note" />
           <Button type="primary" onClick={onClose}>סגור</Button>
         </div>
       }
@@ -114,30 +113,28 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
           {section === 'look' && (
             <>
               <h3>מראה</h3>
-              <Row title="ערכת צבעים" help="״לפי Windows״ עובר לבד בין בהיר לכהה לפי הגדרת המחשב.">
+              <Row title="ערכת נושא">
                 <Segmented
                   value={prefs.theme}
                   onChange={(v) => set({ theme: v as Preferences['theme'] })}
                   options={[
                     { value: 'light', label: 'בהיר' },
                     { value: 'dark', label: 'כהה' },
-                    { value: 'system', label: 'לפי Windows' },
+                    { value: 'system', label: 'ברירת מחדל של המערכת' },
                   ]}
                 />
               </Row>
-              <Row title="גודל תצוגה" help="מגדיל או מקטין את כל הטקסט והכפתורים בתוכנה.">
+              <Row title="גודל תצוגה">
                 <Segmented
                   value={prefs.ui_scale}
                   onChange={(v) => set({ ui_scale: v as Preferences['ui_scale'] })}
                   options={[90, 100, 110, 125, 150].map((n) => ({ value: n, label: `${n}%` }))}
                 />
               </Row>
-              <Row title="אנימציות" help="תנועות קטנות במעבר בין מסכים. אפשר לכבות אם הן מפריעות או מאטות.">
+              <Row title="אנימציות">
                 <Switch
                   checked={prefs.motion === 'on'}
                   onChange={(on) => set({ motion: on ? 'on' : 'off' })}
-                  checkedChildren="פעילות"
-                  unCheckedChildren="כבויות"
                 />
               </Row>
             </>
@@ -145,8 +142,8 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
 
           {section === 'cases' && (
             <>
-              <h3>עבודה עם תיקים</h3>
-              <Row title="מסך פתיחה" help="המסך שמופיע כשפותחים את התוכנה.">
+              <h3>תיקים</h3>
+              <Row title="מסך פתיחה">
                 <Segmented
                   value={prefs.start_screen}
                   onChange={(v) => set({ start_screen: v as Preferences['start_screen'] })}
@@ -156,15 +153,13 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                   ]}
                 />
               </Row>
-              <Row title="שמירה אוטומטית" help="התיק נשמר לבד זמן קצר אחרי כל שינוי. כשהיא כבויה שומרים עם Ctrl+S או בכפתור ״שמור״.">
+              <Row title="שמירה אוטומטית">
                 <Switch
                   checked={prefs.autosave}
                   onChange={(on) => set({ autosave: on })}
-                  checkedChildren="פעילה"
-                  unCheckedChildren="כבויה"
                 />
               </Row>
-              <Row title="זמן עד שמירה אוטומטית" help="כמה זמן אחרי השינוי האחרון התיק נשמר.">
+              <Row title="השהיית שמירה אוטומטית">
                 <Segmented
                   disabled={!prefs.autosave}
                   value={prefs.autosave_delay}
@@ -176,12 +171,10 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                   ]}
                 />
               </Row>
-              <Row title="אזהרה על שינויים שלא נשמרו" help="שאלה לפני יציאה מתיק כשיש בו שינויים שעוד לא נשמרו.">
+              <Row title="אזהרה ביציאה ללא שמירה">
                 <Switch
                   checked={prefs.confirm_unsaved}
                   onChange={(on) => set({ confirm_unsaved: on })}
-                  checkedChildren="פעילה"
-                  unCheckedChildren="כבויה"
                 />
               </Row>
               <Row
@@ -197,17 +190,14 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
 
           {section === 'help' && (
             <>
-              <h3>הסברים</h3>
-              <Row
-                title="פתיחת הסברי ״?״"
-                help="בריחוף: ההסבר נפתח כשהעכבר עומד על סימן השאלה, ולחיצה משאירה אותו פתוח. בלחיצה בלבד: נפתח רק כשלוחצים."
-              >
+              <h3>עזרה</h3>
+              <Row title="פתיחת חלונות עזרה">
                 <Segmented
                   value={prefs.help_mode}
                   onChange={(v) => set({ help_mode: v as Preferences['help_mode'] })}
                   options={[
                     { value: 'hover', label: 'בריחוף' },
-                    { value: 'click', label: 'בלחיצה בלבד' },
+                    { value: 'click', label: 'בלחיצה' },
                   ]}
                 />
               </Row>
@@ -216,15 +206,15 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
 
           {section === 'window' && (
             <>
-              <h3>חלון התוכנה</h3>
-              <Row title="פתיחת החלון" help="נכנס לתוקף בפתיחה הבאה של התוכנה. ממסך מלא יוצאים במקש F11.">
+              <h3>חלון</h3>
+              <Row title="מצב חלון בהפעלה" help="יחול בהפעלה הבאה">
                 <Segmented
                   value={prefs.window_mode}
-                  onChange={(v) => set({ window_mode: v as Preferences['window_mode'] }, 'ייכנס לתוקף בפתיחה הבאה של התוכנה')}
+                  onChange={(v) => set({ window_mode: v as Preferences['window_mode'] }, 'יחול בהפעלה הבאה')}
                   options={[
                     { value: 'maximized', label: 'מוגדל' },
                     { value: 'fullscreen', label: 'מסך מלא' },
-                    { value: 'window', label: 'חלון רגיל' },
+                    { value: 'window', label: 'רגיל' },
                   ]}
                 />
               </Row>
@@ -238,7 +228,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                 <span className="set-value" dir="ltr">{info?.app_version ?? '…'}</span>
               </Row>
               <Row title="קיצורי מקלדת">
-                <span className="set-value">Ctrl+S שמירה · Ctrl+Z ביטול · Ctrl+Y ביצוע שוב · F11 מסך מלא</span>
+                <span className="set-value">Ctrl+S שמירה · Ctrl+Z בטל · Ctrl+Y בצע שוב · F11 מסך מלא</span>
               </Row>
             </>
           )}

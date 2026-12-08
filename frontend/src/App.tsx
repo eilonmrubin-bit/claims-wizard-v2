@@ -1886,9 +1886,9 @@ function App() {
             <button type="button" className="tb-btn" onClick={() => setSettingsOpen(true)}>
               <SettingOutlined /><span>הגדרות</span>
             </button>
-            <Tooltip title="המספרים הקבועים שהחישוב משתמש בהם">
+            <Tooltip title="שיעורים, תעריפים וקבועים">
               <button type="button" className="tb-btn" onClick={() => setReferenceOpen(true)}>
-                <ReadOutlined /><span>ערכים קבועים</span>
+                <ReadOutlined /><span>נתוני יסוד</span>
               </button>
             </Tooltip>
             <Tooltip title={colorMode === 'dark' ? 'מצב בהיר' : 'מצב כהה'}>

@@ -53,14 +53,11 @@ export default function ReferencePanel({ open, onClose }: { open: boolean; onClo
       onClose={onClose}
       placement="left"
       size={620}
-      title="הערכים שהתוכנה משתמשת בהם"
+      title="נתוני יסוד"
       rootClassName="ref-drawer"
     >
       <div className="ref-page">
-        <p className="ref-intro">
-          אלה המספרים הקבועים שהחישוב נשען עליהם. הם נקראים ישירות מהתוכנה, כך שהדף תמיד תואם את החישוב בפועל.
-        </p>
-        {error && <Alert type="error" showIcon title="לא הצלחתי לטעון את הערכים. נסה לסגור ולפתוח שוב." />}
+        {error && <Alert type="error" showIcon title="שגיאה בטעינת הנתונים" />}
         {!data && !error && <div className="ref-loading"><Spin /></div>}
         {data?.sections.map((s) => (
           <section key={s.key} className="ref-section">

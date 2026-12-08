@@ -50,24 +50,21 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: 
             </g>
           </svg>
         </h1>
-        <p className="home-tagline">חישוב זכויות עובדים לפי דיני העבודה בישראל, והכנת נתונים לכתב תביעה</p>
+        <p className="home-tagline">מחשבון זכויות עובדים ומחולל כתבי תביעה</p>
       </div>
 
       <div className="home-actions">
         <button type="button" className="home-action home-action-primary" onClick={onNewCase}>
           <PlusOutlined />
           <span className="home-action-title">תיק חדש</span>
-          <span className="home-action-sub">פתיחת תיק ריק והזנת פרטי העובד</span>
         </button>
         <button type="button" className="home-action" onClick={onOpenCases}>
           <FolderOpenOutlined />
-          <span className="home-action-title">התיקים שלי</span>
-          <span className="home-action-sub">פתיחה, חיפוש ומחיקה של תיקים שמורים</span>
+          <span className="home-action-title">פתיחת תיק</span>
         </button>
         <button type="button" className="home-action" onClick={onOpenReference}>
           <ReadOutlined />
-          <span className="home-action-title">ערכים קבועים</span>
-          <span className="home-action-sub">שכר מינימום, תעריפים וקבועים שהתוכנה משתמשת בהם</span>
+          <span className="home-action-title">נתוני יסוד</span>
         </button>
       </div>
     </section>
