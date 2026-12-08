@@ -1432,62 +1432,155 @@ body {
   min-height: 0;
 }
 
-/* ---------- Week editor (7 day cells) ---------- */
+/* ---------- Week editor: calendar strip ---------- */
 
+.wp-week-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.wp-cal-head,
 .wp-week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
+}
+
+.wp-cal-head.has-label,
+.wp-week.has-label {
+  grid-template-columns: 150px repeat(7, minmax(0, 1fr));
+}
+
+.wp-cal-head {
+  background: var(--word-blue);
+  border: 1px solid var(--word-blue);
+  border-radius: 10px 10px 0 0;
+}
+
+.wp-cal-dayname {
+  text-align: center;
+  color: #FFFFFF;
+  font-family: var(--ui-font);
+  font-weight: 700;
+  font-size: 14px;
+  padding: 7px 0;
+}
+
+.wp-cal-dayname + .wp-cal-dayname {
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.wp-cal-corner {
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.wp-week {
+  border: 1px solid var(--c-border);
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  overflow: hidden;
   margin-bottom: 16px;
+  background: var(--c-surface);
+}
+
+/* Stacked weeks (cyclic) read as one month-style calendar */
+.wp-cycle .wp-week {
+  margin-bottom: 0;
+  border-radius: 0;
+}
+
+.wp-cycle .week-panel + .week-panel .wp-week {
+  border-top: 1px solid var(--c-border);
+}
+
+.wp-cycle .week-panel:last-child .wp-week {
+  border-radius: 0 0 10px 10px;
+}
+
+.wp-cycle .week-panel > div:last-child:not(.wp-week) {
+  margin: 8px 0;
+}
+
+.wp-row-label {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--c-surface-2);
+  border-inline-end: 1px solid var(--c-border);
+  font-family: var(--ui-font);
+}
+
+.wp-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.wp-row-name {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--c-text);
+}
+
+.wp-row-repeats {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+.wp-row-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.wp-row-actions .ant-btn {
+  padding: 0 4px !important;
+  height: 22px !important;
+  font-size: 12px;
 }
 
 .wp-day {
+  position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 104px;
-  border: 1px solid var(--c-border);
-  border-radius: 12px;
+  min-height: 96px;
+  padding: 6px;
   background: var(--c-surface);
   cursor: pointer;
-  overflow: hidden;
-  transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
   font-family: var(--ui-font);
   outline: none;
+  transition: background 0.12s, box-shadow 0.12s;
+}
+
+.wp-day + .wp-day,
+.wp-row-label + .wp-day {
+  border-inline-start: 1px solid var(--c-border);
 }
 
 .wp-day:hover {
-  border-color: var(--c-accent);
-  box-shadow: 0 2px 8px rgba(16, 24, 40, 0.1);
+  background: var(--c-accent-bg);
 }
 
 .wp-day:focus-visible {
-  box-shadow: 0 0 0 3px var(--c-accent-bg);
-  border-color: var(--c-accent);
+  box-shadow: inset 0 0 0 2px var(--c-accent);
 }
 
 .wp-day-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 6px 10px;
-  min-height: 34px;
-  border-bottom: 1px solid var(--c-border);
-  background: var(--c-surface-2);
-}
-
-.wp-day.is-work .wp-day-head {
-  background: var(--c-accent);
-  border-bottom-color: var(--c-accent);
-}
-
-.wp-day.is-work .wp-day-name {
-  color: #FFFFFF;
+  justify-content: flex-end;
+  min-height: 22px;
 }
 
 .wp-day-name {
-  font-weight: 700;
-  font-size: 14px;
-  color: var(--c-text-2);
+  display: none;
 }
 
 .wp-day-menu.ant-btn {
@@ -1496,19 +1589,21 @@ body {
   min-width: 22px !important;
   padding: 0 !important;
   border-radius: 50% !important;
-  color: #FFFFFF !important;
+  color: var(--c-text-2) !important;
   background: transparent !important;
 }
 
 .wp-day-menu.ant-btn:hover {
-  background: rgba(255, 255, 255, 0.2) !important;
+  background: var(--c-surface-2) !important;
+  color: var(--c-accent) !important;
 }
 
 .wp-day-tags {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 4px;
-  padding: 6px 8px 0;
+  margin-bottom: 4px;
 }
 
 .wp-tag {
@@ -1538,62 +1633,86 @@ body {
   flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  align-items: stretch;
+  justify-content: flex-start;
   gap: 4px;
-  padding: 8px 6px 10px;
 }
 
+/* A shift looks like a calendar event */
 .wp-shift {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  width: 100%;
+  align-items: stretch;
+  background: var(--word-blue);
+  border-radius: 6px;
+  padding: 3px 6px;
+  text-align: center;
+}
+
+.wp-shift.is-night {
+  background: #3B3F8F;
 }
 
 .wp-shift-time {
-  display: inline-block;
+  display: block;
   font-size: 13px;
-  font-weight: 600;
-  color: var(--c-text);
-  background: var(--c-accent-bg);
-  border-radius: 6px;
-  padding: 2px 8px;
+  font-weight: 700;
+  color: #FFFFFF;
   direction: ltr;
   white-space: nowrap;
 }
 
 .wp-shift.is-night .wp-shift-time::before {
   content: '☾ ';
-  color: var(--c-accent);
 }
 
 .wp-shift-break {
   font-size: 11px;
-  color: var(--c-text-2);
-  margin-top: 2px;
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .wp-off-label {
+  margin-top: 10px;
+  text-align: center;
   font-size: 12px;
   color: var(--c-text-2);
 }
 
 .wp-day.is-off {
-  background: var(--c-surface-2);
-  border-style: dashed;
+  background: repeating-linear-gradient(135deg, var(--c-surface) 0 8px, var(--c-surface-2) 8px 16px);
+}
+
+.wp-day.is-off:hover {
+  background: var(--c-accent-bg);
 }
 
 .wp-day.is-selected,
 .wp-day.is-source {
-  border: 2px solid var(--c-accent);
-  box-shadow: 0 0 0 3px var(--c-accent-bg);
+  box-shadow: inset 0 0 0 2px var(--c-accent);
+  background: var(--c-accent-bg);
 }
 
 .wp-day.is-target {
-  border: 2px dashed var(--c-ok);
+  box-shadow: inset 0 0 0 2px var(--c-ok);
   cursor: copy;
 }
+
+.wp-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.app-toolbar .toolbar-group-end {
+  margin-inline-start: auto;
+  border-inline-start: none;
+}
+
 
 .tb-btn-icon {
   width: 32px;

@@ -1772,7 +1772,7 @@ const WeekCollapseContent: React.FC<{
         key: date,
         label: (
           <Tooltip title={`יום זה שייך לחודש ${ghostInfo.monthName}`}>
-            <Space style={{ opacity: 0.5, color: '#888' }}>
+            <Space style={{ opacity: 0.5, color: 'var(--c-text-2)' }}>
               <CalendarOutlined />
               <span style={{ fontWeight: 500 }}>{dayOfWeek}</span>
               <span className="ltr-number">{formatDate(date)}</span>
@@ -2180,14 +2180,14 @@ const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, limitat
             ? <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
             : <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
           }
-          <span style={{ color: excluded ? '#888' : undefined }}>{year.year}</span>
+          <span style={{ color: excluded ? 'var(--c-text-2)' : undefined }}>{year.year}</span>
           <Tag color={hasEntitledDays && !excluded ? 'green' : 'default'}>
             {year.total_entitled_days} ימים
           </Tag>
           <span
             className="ltr-number"
             style={{
-              color: excluded ? '#888' : undefined,
+              color: excluded ? 'var(--c-text-2)' : undefined,
               textDecoration: excluded ? 'line-through' : 'none',
             }}
           >
@@ -2266,9 +2266,9 @@ const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, limitat
             label: (
               <Space>
                 <ClockCircleOutlined style={{ color: 'var(--c-danger)' }} />
-                <span style={{ color: '#888' }}>תקופה שהתיישנה: {excludedYearsRange}</span>
+                <span style={{ color: 'var(--c-text-2)' }}>תקופה שהתיישנה: {excludedYearsRange}</span>
                 <Tag color="default">{excludedYears.reduce((s, y) => s + y.total_entitled_days, 0)} ימים</Tag>
-                <span className="ltr-number" style={{ color: '#888', textDecoration: 'line-through' }}>
+                <span className="ltr-number" style={{ color: 'var(--c-text-2)', textDecoration: 'line-through' }}>
                   {formatCurrency(totalExcludedAmount)}
                 </span>
               </Space>
@@ -2841,7 +2841,7 @@ const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recreation, l
           <span
             className="ltr-number"
             style={{
-              color: excluded ? '#888' : 'var(--c-accent)',
+              color: excluded ? 'var(--c-text-2)' : 'var(--c-accent)',
               textDecoration: excluded ? 'line-through' : 'none',
             }}
           >
@@ -2954,7 +2954,7 @@ const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recreation, l
             value={limitation?.claimable_amount ?? recreation.grand_total_value}
             precision={2}
             suffix="₪"
-            valueStyle={{ color: '#52c41a' }}
+            valueStyle={{ color: 'var(--c-ok)' }}
           />
         </Col>
       </Row>
@@ -3153,7 +3153,7 @@ const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, limitation
           <span
             className="ltr-number"
             style={{
-              color: excluded ? '#888' : 'var(--c-accent)',
+              color: excluded ? 'var(--c-text-2)' : 'var(--c-accent)',
               textDecoration: excluded ? 'line-through' : 'none',
             }}
           >
@@ -3204,7 +3204,7 @@ const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, limitation
           <span
             className="ltr-number"
             style={{
-              color: excluded ? '#888' : 'var(--c-accent)',
+              color: excluded ? 'var(--c-text-2)' : 'var(--c-accent)',
               textDecoration: excluded ? 'line-through' : 'none',
             }}
           >
@@ -3276,7 +3276,7 @@ const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, limitation
             value={limitation?.claimable_amount ?? pension.grand_total_value}
             precision={2}
             suffix="₪"
-            valueStyle={{ color: '#52c41a' }}
+            valueStyle={{ color: 'var(--c-ok)' }}
           />
         </Col>
       </Row>
@@ -3492,7 +3492,7 @@ const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ trainingF
           <span
             className="ltr-number"
             style={{
-              color: excluded ? '#888' : 'var(--c-accent)',
+              color: excluded ? 'var(--c-text-2)' : 'var(--c-accent)',
               textDecoration: excluded ? 'line-through' : 'none',
             }}
           >
@@ -3544,7 +3544,7 @@ const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ trainingF
           <span
             className="ltr-number"
             style={{
-              color: excluded ? '#888' : 'var(--c-accent)',
+              color: excluded ? 'var(--c-text-2)' : 'var(--c-accent)',
               textDecoration: excluded ? 'line-through' : 'none',
             }}
           >
@@ -3638,7 +3638,7 @@ const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ trainingF
             value={limitation?.claimable_amount ?? trainingFund.claim_before_deductions}
             precision={2}
             suffix="₪"
-            valueStyle={{ color: '#52c41a' }}
+            valueStyle={{ color: 'var(--c-ok)' }}
           />
         </Col>
       </Row>
@@ -3773,7 +3773,7 @@ const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limitation, g
           <span
             className="ltr-number"
             style={{
-              color: excluded ? '#888' : 'var(--c-accent)',
+              color: excluded ? 'var(--c-text-2)' : 'var(--c-accent)',
               textDecoration: excluded ? 'line-through' : 'none',
             }}
           >
@@ -3942,7 +3942,7 @@ const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ mealAll
           <span
             className="ltr-number"
             style={{
-              color: excluded ? '#888' : 'var(--c-accent)',
+              color: excluded ? 'var(--c-text-2)' : 'var(--c-accent)',
               textDecoration: excluded ? 'line-through' : 'none',
             }}
           >
@@ -4210,7 +4210,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
                 <span className="ltr-number" style={{ color: 'var(--c-warn)' }}>
                   {formatCurrency(claimableValue)}
                 </span>
-                <div style={{ color: '#888', fontSize: 11 }}>
+                <div style={{ color: 'var(--c-text-2)', fontSize: 11 }}>
                   מתוך <span className="ltr-number">{formatCurrency(record.year_value)}</span>
                 </div>
               </Tooltip>
@@ -4219,7 +4219,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
               <span
                 className="ltr-number"
                 style={{
-                  color: excluded ? '#888' : 'var(--c-accent)',
+                  color: excluded ? 'var(--c-text-2)' : 'var(--c-accent)',
                   textDecoration: excluded ? 'line-through' : 'none',
                 }}
               >
@@ -4346,7 +4346,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
             value={limitation?.claimable_amount ?? vacation.grand_total_value}
             precision={2}
             suffix="₪"
-            valueStyle={{ color: '#52c41a' }}
+            valueStyle={{ color: 'var(--c-ok)' }}
           />
         </Col>
       </Row>
@@ -4435,7 +4435,7 @@ const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitat
                 value={limitation.claimable_amount ?? vacation.grand_total_value}
                 precision={2}
                 suffix="₪"
-                valueStyle={{ color: '#52c41a', fontSize: 13 }}
+                valueStyle={{ color: 'var(--c-ok)', fontSize: 13 }}
               />
             </Col>
           </Row>

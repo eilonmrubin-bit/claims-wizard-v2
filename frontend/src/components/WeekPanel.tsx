@@ -34,6 +34,9 @@ interface WeekPanelProps {
   onCopyWeek?: () => void;                      // callback to copy this week
   onPasteWeek?: () => void;                     // callback to paste clipboard week
   hasCopiedWeek?: boolean;                      // whether clipboard has a week
+  // Calendar layout (for stacked cyclic weeks)
+  showDayHeader?: boolean;                      // show the day-name header row (default true)
+  rowLabel?: React.ReactNode;                   // label shown at the start of the week row
 }
 
 const DEFAULT_SHIFT: ShiftEntry = {
@@ -94,6 +97,8 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
   onCopyWeek,
   onPasteWeek,
   hasCopiedWeek,
+  showDayHeader = true,
+  rowLabel,
 }) => {
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
 
@@ -272,8 +277,9 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
 
   return (
     <div className="week-panel" ref={weekPanelRef} style={copiedDay ? { cursor: 'default' } : undefined}>
-      {/* Week-level buttons */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 4, marginBottom: 8 }}>
+      {/* Week-level buttons (above the grid when there is no row label) */}
+      {!rowLabel && (
+        <div className="wp-week-actions">
         {onCopyWeek && (
           <>
             <Button size="small" icon={<CopyOutlined />} onClick={onCopyWeek}>
@@ -291,10 +297,43 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
             נקה הכל
           </Button>
         )}
-      </div>
+              </div>
+      )}
 
-      {/* 7-day cell row */}
-      <div className="wp-week">
+      {/* Calendar strip: day-name header + one row of 7 days */}
+      {showDayHeader && (
+        <div className={`wp-cal-head${rowLabel ? ' has-label' : ''}`} aria-hidden="true">
+          {rowLabel && <div className="wp-cal-corner" />}
+          {[0, 1, 2, 3, 4, 5, 6].map((d) => (
+            <div key={d} className="wp-cal-dayname">{DAY_NAMES[d]}</div>
+          ))}
+        </div>
+      )}
+      <div className={`wp-week${rowLabel ? ' has-label' : ''}${showDayHeader ? '' : ' no-head'}`}>
+        {rowLabel && (
+          <div className="wp-row-label">
+            {rowLabel}
+            <div className="wp-row-actions">
+        {onCopyWeek && (
+          <>
+            <Button size="small" type="text" icon={<CopyOutlined />} onClick={onCopyWeek}>
+              העתק שבוע
+            </Button>
+            {hasCopiedWeek && (
+              <Button size="small" type="text" icon={<SnippetsOutlined />} onClick={onPasteWeek}>
+                הדבק שבוע
+              </Button>
+            )}
+          </>
+        )}
+        {workDays.length > 0 && (
+          <Button size="small" type="text" icon={<ClearOutlined />} danger onClick={clearAllDays}>
+            נקה הכל
+          </Button>
+        )}
+                  </div>
+          </div>
+        )}
         {[0, 1, 2, 3, 4, 5, 6].map(day => {
           const active = isWorkDay(day);
           const statusTag = getStatusTag(day, restDay);
@@ -329,7 +368,7 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
                   }}
                 >
                   <div className="wp-day-head">
-                    <span className="wp-day-name">{DAY_NAMES[day]}</span>
+                    <span className="wp-day-name">{active ? 'עבודה' : 'חופש'}</span>
                     {active && (
                       <Dropdown menu={dayContextMenu(day)} trigger={['click']}>
                         <Button
@@ -389,8 +428,21 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
           padding: 16,
           marginBottom: 16,
         }}>
-          <div style={{ fontWeight: 600, marginBottom: 12, borderBottom: '1px solid var(--c-border)', paddingBottom: 8 }}>
-            {DAY_NAMES[selectedDay]}
+          <div className="wp-edit-head">
+            <span>{DAY_NAMES[selectedDay]}</span>
+            {isWorkDay(selectedDay) && (
+              <Button
+                size="small"
+                icon={<CopyOutlined />}
+                onClick={() => {
+                  setCopiedDay(deepClone(dayData(selectedDay)));
+                  setCopySourceDay(selectedDay);
+                  setSelectedDay(null);
+                }}
+              >
+                העתק יום זה לימים אחרים
+              </Button>
+            )}
           </div>
 
           {/* Work day checkbox */}

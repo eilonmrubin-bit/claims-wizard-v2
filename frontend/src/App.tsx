@@ -1827,7 +1827,7 @@ function App() {
               </div>
             </>
           )}
-            <div className="toolbar-group">
+            <div className="toolbar-group toolbar-group-end">
             <Tooltip title={colorMode === 'dark' ? 'מצב בהיר' : 'מצב כהה'}>
               <button
                 type="button"
@@ -2303,57 +2303,53 @@ function App() {
                         {/* Level B (Cyclic) Form */}
                         {pattern.pattern_type === 'cyclic' && pattern.level_b && (
                           <>
-                            <Collapse
-                              defaultActiveKey={pattern.level_b.cycle.map((_, i) => String(i))}
-                              items={pattern.level_b.cycle.map((week, wIndex) => ({
-                                key: String(wIndex),
-                                label: (
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%' }}>
-                                    <span>שבוע {wIndex + 1}</span>
-                                    <span style={{ fontSize: 12, color: '#888' }}>
-                                      ×
-                                      <InputNumber
-                                        value={week.repeats || 1}
-                                        onChange={(v) => updateWeekRepeats(pIndex, wIndex, v || 1)}
-                                        min={1}
-                                        max={20}
-                                        size="small"
-                                        style={{ width: 55, marginRight: 4, marginLeft: 4 }}
-                                        onClick={(e) => e.stopPropagation()}
-                                      />
-                                      חזרות
-                                    </span>
-                                    {pattern.level_b!.cycle.length > 2 && (
-                                      <Button
-                                        type="text"
-                                        danger
-                                        size="small"
-                                        icon={<DeleteOutlined />}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          removeCycleWeek(pIndex, wIndex);
-                                        }}
-                                        style={{ marginRight: 'auto' }}
-                                      />
-                                    )}
-                                  </div>
-                                ),
-                                children: (
-                                  <WeekPanel
-                                    workDays={week.work_days}
-                                    perDay={week.per_day}
-                                    restDay={formData.rest_day}
-                                    inputMode={pattern.input_mode || 'time_range'}
-                                    onInputModeChange={(mode) => updateWorkPattern(pIndex, 'input_mode', mode)}
-                                    onChange={(wd, pd) => updateCycleWeek(pIndex, wIndex, wd, pd)}
-                                    weekIndex={wIndex}
-                                    onCopyWeek={() => copyWeek(pIndex, wIndex)}
-                                    onPasteWeek={() => pasteWeek(pIndex, wIndex)}
-                                    hasCopiedWeek={copiedWeek !== null}
-                                  />
-                                ),
-                              }))}
-                            />
+                            <div className="wp-cycle">
+                              {pattern.level_b.cycle.map((week, wIndex) => (
+                                <WeekPanel
+                                  key={wIndex}
+                                  workDays={week.work_days}
+                                  perDay={week.per_day}
+                                  restDay={formData.rest_day}
+                                  inputMode={pattern.input_mode || 'time_range'}
+                                  onInputModeChange={(mode) => updateWorkPattern(pIndex, 'input_mode', mode)}
+                                  onChange={(wd, pd) => updateCycleWeek(pIndex, wIndex, wd, pd)}
+                                  weekIndex={wIndex}
+                                  onCopyWeek={() => copyWeek(pIndex, wIndex)}
+                                  onPasteWeek={() => pasteWeek(pIndex, wIndex)}
+                                  hasCopiedWeek={copiedWeek !== null}
+                                  showDayHeader={wIndex === 0}
+                                  rowLabel={
+                                    <div className="wp-row-title">
+                                      <span className="wp-row-name">שבוע {wIndex + 1}</span>
+                                      <span className="wp-row-repeats">
+                                        <span>חוזר</span>
+                                        <InputNumber
+                                          value={week.repeats || 1}
+                                          onChange={(v) => updateWeekRepeats(pIndex, wIndex, v || 1)}
+                                          min={1}
+                                          max={20}
+                                          size="small"
+                                          style={{ width: 52 }}
+                                        />
+                                        <span>פעמים</span>
+                                      </span>
+                                      {pattern.level_b!.cycle.length > 2 && (
+                                        <Tooltip title="מחק שבוע">
+                                          <Button
+                                            type="text"
+                                            danger
+                                            size="small"
+                                            icon={<DeleteOutlined />}
+                                            onClick={() => removeCycleWeek(pIndex, wIndex)}
+                                            aria-label={`מחק שבוע ${wIndex + 1}`}
+                                          />
+                                        </Tooltip>
+                                      )}
+                                    </div>
+                                  }
+                                />
+                              ))}
+                            </div>
 
                             <Button
                               type="dashed"
@@ -2877,9 +2873,9 @@ function App() {
                                   הוסף מדרגה
                                 </Button>
                                 {getTrainingFundTierErrors().length > 0 && (
-                                  <div style={{ marginTop: 12, padding: 8, background: 'rgba(255,77,79,0.1)', borderRadius: 4, border: '1px solid #ff4d4f' }}>
+                                  <div style={{ marginTop: 12, padding: 8, background: 'var(--c-danger-bg)', borderRadius: 4, border: '1px solid #ff4d4f' }}>
                                     {getTrainingFundTierErrors().map((error, i) => (
-                                      <div key={i} style={{ color: '#ff4d4f', fontSize: 12 }}>⚠ {error}</div>
+                                      <div key={i} style={{ color: 'var(--c-danger)', fontSize: 12 }}>⚠ {error}</div>
                                     ))}
                                   </div>
                                 )}
@@ -3245,7 +3241,7 @@ function App() {
                                         </Button>
                                       </Col>
                                     </Row>
-                                    <div style={{ fontSize: 12, color: isOverLimit ? '#ff4d4f' : 'var(--c-text-2)' }}>
+                                    <div style={{ fontSize: 12, color: isOverLimit ? 'var(--c-danger)' : 'var(--c-text-2)' }}>
                                       סה״כ: {totalNights} לילות, {totalVisits} רצפים ל{unitLabel}
                                       {isOverLimit && ` (מקסימום ${maxNights} לילות ל${unitLabel})`}
                                     </div>
