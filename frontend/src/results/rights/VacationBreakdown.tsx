@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import VacationUsedDays from '../../components/VacationUsedDays';
+import { sameUsedDays } from '../../utils/vacationUsedDays';
 import type { VacationUsedDaysValue } from '../../utils/vacationUsedDays';
 import {
   Card,
@@ -22,7 +23,7 @@ import {
   CheckCircleOutlined,
 } from '@ant-design/icons';
 import type { VacationWeekTypeSegment, VacationYearData, VacationResult, LimitationWindow, LimitationRightResult } from '../types';
-import { formatCurrency, formatDate } from '../format';
+import { formatCurrency, formatDate, formatDurationDisplay, formatNumber, moneyFormatter, numberFormatter } from '../format';
 
 const { Text } = Typography;
 
@@ -75,11 +76,14 @@ const VACATION_DAYS_TABLES: Record<string, { range: string; five_day: number; si
 const VacationUsedDaysPanel: React.FC<{
   vacation: VacationResult;
   usedDays: VacationUsedDaysValue;
+  /** The used-days input that produced the displayed result */
+  appliedUsedDays?: VacationUsedDaysValue;
   onApply: (next: VacationUsedDaysValue) => void;
   recalculating?: boolean;
-}> = ({ vacation, usedDays, onApply, recalculating }) => {
+}> = ({ vacation, usedDays, appliedUsedDays, onApply, recalculating }) => {
   const [usedDraft, setUsedDraft] = useState<VacationUsedDaysValue>(usedDays);
-  const usedDraftChanged = JSON.stringify(usedDraft) !== JSON.stringify(usedDays);
+  // Compare with what the displayed figures were calculated with, not only with the form
+  const usedDraftChanged = !sameUsedDays(usedDraft, appliedUsedDays ?? usedDays);
   const deducting = !!vacation.deduct_used_days;
   const onApplyUsedDays = onApply;
   return (
@@ -94,7 +98,7 @@ const VacationUsedDaysPanel: React.FC<{
               )}
               {deducting && !usedDraftChanged && (
                 <span style={{ color: 'var(--c-text-2)', fontSize: 13 }}>
-                  נוכו <span className="ltr-number">{(vacation.grand_total_used_days ?? 0).toFixed(2)}</span> ימים
+                  נוכו <span className="ltr-number">{formatNumber(vacation.grand_total_used_days ?? 0, 2)}</span> ימים
                   {' '}בשווי <span className="ltr-number">{formatCurrency(vacation.grand_total_used_value)}</span>
                   {' '}({vacation.used_days_order === 'oldest_first' ? 'מכל השנים, מהישנה' : 'משנות התביעה בלבד'})
                 </span>
@@ -106,7 +110,7 @@ const VacationUsedDaysPanel: React.FC<{
               style={{ marginTop: 10 }}
               type="warning"
               showIcon
-              message={`הוזנו יותר ימים ממה שאפשר לנכות. ${(vacation.used_days_unallocated ?? 0).toFixed(2)} ימים לא נוכו.`}
+              message={`הוזנו יותר ימים ממה שאפשר לנכות. ${formatNumber(vacation.used_days_unallocated ?? 0, 2)} ימים לא נוכו.`}
             />
           )}
         </div>
@@ -119,11 +123,12 @@ interface VacationBreakdownProps {
   vacationWindow?: LimitationWindow;
   filingDate?: string;
   usedDays?: VacationUsedDaysValue;
+  appliedUsedDays?: VacationUsedDaysValue;
   onApplyUsedDays?: (next: VacationUsedDaysValue) => void;
   recalculating?: boolean;
 }
 
-export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitation, vacationWindow, filingDate, usedDays, onApplyUsedDays, recalculating }) => {
+export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitation, vacationWindow, filingDate, usedDays, appliedUsedDays, onApplyUsedDays, recalculating }) => {
   const [showDaysTable, setShowDaysTable] = useState(false);
   const deducting = !!vacation.deduct_used_days;
 
@@ -395,14 +400,14 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
           <Statistic
             title="סה״כ ימים (אחרי התיישנות)"
             value={vacation.claimable_total_days ?? vacation.grand_total_days}
-            precision={2}
+            formatter={numberFormatter(2)}
           />
         </Col>
         <Col span={8}>
           <Statistic
             title={deducting ? 'שווי לפני התיישנות (אחרי ניכוי ימים)' : 'שווי לפני התיישנות'}
             value={deducting ? (vacation.grand_total_net_value ?? vacation.grand_total_value) : vacation.grand_total_value}
-            precision={2}
+            formatter={moneyFormatter}
             suffix="₪"
           />
         </Col>
@@ -410,7 +415,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
           <Statistic
             title="שווי אחרי התיישנות"
             value={limitation?.claimable_amount ?? vacation.grand_total_value}
-            precision={2}
+            formatter={moneyFormatter}
             suffix="₪"
             valueStyle={{ color: 'var(--c-ok)' }}
           />
@@ -435,6 +440,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
           key={JSON.stringify(usedDays || {})}
           vacation={vacation}
           usedDays={usedDays || {}}
+          appliedUsedDays={appliedUsedDays}
           onApply={onApplyUsedDays}
           recalculating={recalculating}
         />
@@ -481,7 +487,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
             <Col span={6}>
               <Statistic
                 title="תקופה בת-תביעה"
-                value={limitation.claimable_duration?.display ?? '—'}
+                value={formatDurationDisplay(limitation.claimable_duration?.display) || '—'}
                 valueStyle={{ color: 'var(--c-accent)', fontSize: 13 }}
               />
             </Col>
@@ -501,7 +507,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
               <Statistic
                 title="שווי שהתיישן"
                 value={limitation.excluded_amount ?? 0}
-                precision={2}
+                formatter={moneyFormatter}
                 suffix="₪"
                 valueStyle={{ color: 'var(--c-danger)', fontSize: 13 }}
               />
@@ -510,7 +516,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
               <Statistic
                 title="שווי בר-תביעה"
                 value={limitation.claimable_amount ?? vacation.grand_total_value}
-                precision={2}
+                formatter={moneyFormatter}
                 suffix="₪"
                 valueStyle={{ color: 'var(--c-ok)', fontSize: 13 }}
               />

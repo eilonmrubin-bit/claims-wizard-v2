@@ -5,17 +5,16 @@ import {
   Statistic,
   Row,
   Col,
-  Tooltip,
   Space,
   Divider,
 } from 'antd';
 import {
-  ClockCircleOutlined,
-  CheckCircleOutlined,
   CarOutlined,
 } from '@ant-design/icons';
 import type { TravelMonthlyBreakdown, TravelResult, LimitationWindow, LimitationRightResult } from '../types';
-import { formatCurrency, formatMonth } from '../format';
+import { formatCurrency, formatMonth, moneyFormatter } from '../format';
+import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
+import { findPartialMonth, monthClaimStatus } from '../limitationStatus';
 
 // ====== Travel Breakdown ======
 
@@ -33,13 +32,8 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
     cleaning: 'ניקיון',
   };
 
-  // Helper: check if a month is within the limitation window
-  const isMonthClaimable = (month: [number, number]): boolean => {
-    if (!generalWindow?.effective_window_start) return true;
-    const windowStart = new Date(generalWindow.effective_window_start);
-    const monthStart = new Date(month[0], month[1] - 1, 1);
-    return monthStart >= windowStart;
-  };
+  const windowStart = generalWindow?.effective_window_start;
+  const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
 
   // Get lodging description
   const getLodgingDescription = (): string => {
@@ -51,11 +45,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
       title: '',
       key: 'status',
       width: 32,
-      render: (_: unknown, record: TravelMonthlyBreakdown) => (
-        isMonthClaimable(record.month)
-          ? <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
-          : <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
-      ),
+      render: (_: unknown, record: TravelMonthlyBreakdown) => <ClaimStatusIcon status={monthStatus(record.month)} />,
     },
     {
       title: <span style={{ color: 'var(--c-text-2)' }}>חודש</span>,
@@ -74,20 +64,9 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
     {
       title: <span style={{ color: 'var(--c-text-2)' }}>סכום</span>,
       key: 'amount',
-      render: (_: unknown, record: TravelMonthlyBreakdown) => {
-        const excluded = !isMonthClaimable(record.month);
-        return (
-          <span
-            className="ltr-number"
-            style={{
-              color: excluded ? 'var(--c-text-2)' : 'var(--c-accent)',
-              textDecoration: excluded ? 'line-through' : 'none',
-            }}
-          >
-            {formatCurrency(record.claim_amount)}
-          </span>
-        );
-      },
+      render: (_: unknown, record: TravelMonthlyBreakdown) => (
+        <ClaimAmount amount={record.claim_amount} status={monthStatus(record.month)} partial={findPartialMonth(limitation?.partial_months, record.month)} />
+      ),
     },
   ];
 
@@ -114,7 +93,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
           <Statistic
             title={<span style={{ color: 'var(--c-text-2)' }}>סה״כ זכאות</span>}
             value={travel.grand_total_value}
-            precision={2}
+            formatter={moneyFormatter}
             suffix="₪"
             valueStyle={{ color: 'var(--c-accent)', fontWeight: 'bold' }}
           />
@@ -126,7 +105,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
           <Statistic
             title={<span style={{ color: 'var(--c-text-2)' }}>תעריף יומי</span>}
             value={travel.daily_rate}
-            precision={2}
+            formatter={moneyFormatter}
             suffix="₪"
             valueStyle={{ color: 'var(--c-text)' }}
           />
@@ -136,7 +115,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
             <Statistic
               title={<span style={{ color: 'var(--c-text-2)' }}>לאחר התיישנות</span>}
               value={limitation.claimable_amount || 0}
-              precision={2}
+              formatter={moneyFormatter}
               suffix="₪"
               valueStyle={{ color: 'var(--c-warn)' }}
             />

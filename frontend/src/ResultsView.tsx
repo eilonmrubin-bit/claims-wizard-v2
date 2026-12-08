@@ -4,9 +4,9 @@
  * מציג את תוצאות החישוב בצורה מעוצבת ומאורגנת.
  */
 
+import { readUsedDays } from './utils/vacationUsedDays';
 import type { VacationUsedDaysValue } from './utils/vacationUsedDays';
 import {
-  Collapse,
   Typography,
   Alert,
   Button,
@@ -59,6 +59,10 @@ interface ResultsViewProps {
     pattern_holidays?: { date: string; name: string; effective_period_id: string; pattern_hours: number }[];
     period_month_records?: PeriodMonthRecord[];
     month_aggregates?: MonthAggregate[];
+    input?: {
+      case_metadata?: { case_name?: string };
+      right_specific_inputs?: Record<string, Record<string, unknown>>;
+    };
   };
   input?: {
     lodging_input?: LodgingInput | null;
@@ -92,6 +96,24 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
 
   // Extract limitation windows for passing to components
   const generalWindow = limitation_results?.windows?.find(w => w.type_id === 'general');
+
+  // Claimed amount per right (after limitation and deductions), as in the rights table
+  const claimFor = (rightId: string): number | undefined =>
+    claim_summary?.per_right?.find(r => r.right_id === rightId)?.after_deductions;
+
+  // Export file names carry the case name (sanitized for file systems)
+  const caseName = ssot.input?.case_metadata?.case_name?.trim() || '';
+  const safeCaseName = [...caseName].filter(c => c >= ' ').join('').replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').slice(0, 80).trim();
+  const exportName = (suffix: string) => (safeCaseName ? `${safeCaseName} - ${suffix}.json` : `${suffix}.json`);
+  const downloadJson = (data: unknown, fileName: string) => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
   const filingDate = limitation_results?.timeline_data?.filing_date;
 
   return (
@@ -144,6 +166,8 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
             weeks={weeks}
             effectivePeriods={effective_periods}
             periodMonthRecords={period_month_records}
+            claimAmount={claimFor('overtime')}
+            afterLimitation={limitation_results?.per_right?.overtime?.claimable_amount}
           />
         </div>
       )}
@@ -156,6 +180,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
             limitation={limitation_results?.per_right?.holidays}
             generalWindow={generalWindow}
             filingDate={filingDate}
+            claimAmount={claimFor('holidays')}
           />
         </div>
       )}
@@ -166,6 +191,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
           <SeveranceBreakdown
             severance={rights_results.severance}
             recreation={rights_results.recreation}
+            claimAmount={claimFor('severance')}
           />
         </div>
       )}
@@ -237,6 +263,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
             vacationWindow={limitation_results?.windows?.find(w => w.type_id === 'vacation')}
             filingDate={limitation_results?.timeline_data?.filing_date}
             usedDays={vacationUsedDays}
+            appliedUsedDays={ssot.input ? readUsedDays(ssot.input.right_specific_inputs) : undefined}
             onApplyUsedDays={onApplyVacationUsedDays}
             recalculating={recalculating}
           />
@@ -245,7 +272,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
 
       {/* ט. Limitation Timeline */}
       {limitation_results && limitation_results.windows?.length > 0 && (
-        <div style={{ marginBottom: 24 }}><LimitationTimeline limitation={limitation_results} /></div>
+        <div style={{ marginBottom: 24 }}><LimitationTimeline limitation={limitation_results} hasGaps={(total_employment?.gaps_count ?? 0) > 0} /></div>
       )}
 
       {/* ח. Employment Details */}
@@ -253,61 +280,27 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
         <div style={{ marginBottom: 24 }}><EmploymentDetails employment={total_employment} seniority={seniority_totals} /></div>
       )}
 
-      {/* ט. Raw JSON for debugging */}
-      <Collapse
-        items={[
-          {
-            key: 'debug',
-            label: 'נתונים גולמיים (למפתחים)',
-            children: (
-              <div className="json-display">
-                <pre>{JSON.stringify(ssot, null, 2)}</pre>
-              </div>
-            ),
-          },
-        ]}
-        defaultActiveKey={[]}
-        style={{ marginTop: 24 }}
-      />
-
       {/* Export buttons */}
       <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
         <Button
           size="small"
           icon={<DownloadOutlined />}
-          onClick={() => {
-            const summary = {
-              claim_summary: ssot.claim_summary,
-              rights_results: ssot.rights_results,
-              limitation_results: ssot.limitation_results,
-              deduction_results: ssot.deduction_results,
-              total_employment: ssot.total_employment,
-              seniority_totals: ssot.seniority_totals,
-              effective_periods: ssot.effective_periods,
-            };
-            const blob = new Blob([JSON.stringify(summary, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'claims-wizard-results.json';
-            a.click();
-            URL.revokeObjectURL(url);
-          }}
+          onClick={() => downloadJson({
+            claim_summary: ssot.claim_summary,
+            rights_results: ssot.rights_results,
+            limitation_results: ssot.limitation_results,
+            deduction_results: ssot.deduction_results,
+            total_employment: ssot.total_employment,
+            seniority_totals: ssot.seniority_totals,
+            effective_periods: ssot.effective_periods,
+          }, exportName('תוצאות'))}
         >
           ייצוא תוצאות
         </Button>
         <Button
           size="small"
           icon={<DownloadOutlined />}
-          onClick={() => {
-            const blob = new Blob([JSON.stringify(ssot, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'claims-wizard-ssot-full.json';
-            a.click();
-            URL.revokeObjectURL(url);
-          }}
+          onClick={() => downloadJson(ssot, exportName('כל נתוני החישוב'))}
         >
           ייצוא כל נתוני החישוב
         </Button>
