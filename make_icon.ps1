@@ -1,21 +1,36 @@
 # Builds icon.ico (EXE) and frontend/public/favicon.ico from the pixel logo.
-# The logo's frame and margins are cropped away so the hat fills the icon square.
+# The logo's frame and margins are cropped away so the hat fills the icon square, and
+# every size is drawn pixel by pixel (nearest neighbour) from the original 48px art,
+# so Windows never has to rescale (blur) it: crisp at any taskbar or desktop scale.
 # Usage: pwsh -File make_icon.ps1
 Add-Type -AssemblyName System.Drawing
 
 $root = $PSScriptRoot
-$src = [System.Drawing.Bitmap]::FromFile("$root\frontend\src\assets\app-logo.png")
-# Crop box in the 192px logo: the hat, feather and book, without the gold frame
-$crop = New-Object System.Drawing.Rectangle 20, 12, 160, 160
+$logo = [System.Drawing.Bitmap]::FromFile("$root\frontend\src\assets\app-logo.png")
+$scale = $logo.Width / 48          # app-logo.png is the 48px art enlarged 4x
+# Crop box in native 48px art: the hat, feather and book, without the gold frame
+$cropX = 5; $cropY = 3; $cropSize = 40
+
+# Read the native pixels once (centre of each enlarged block)
+$native = New-Object 'System.Drawing.Color[,]' $cropSize, $cropSize
+for ($y = 0; $y -lt $cropSize; $y++) {
+    for ($x = 0; $x -lt $cropSize; $x++) {
+        $px = [int](($cropX + $x) * $scale + $scale / 2)
+        $py = [int](($cropY + $y) * $scale + $scale / 2)
+        $native[$x, $y] = $logo.GetPixel($px, $py)
+    }
+}
+$logo.Dispose()
 
 function New-IconPng([int]$size) {
     $bmp = New-Object System.Drawing.Bitmap $size, $size
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    # Enlarging keeps hard pixel edges; shrinking smooths so small icons stay readable
-    $g.InterpolationMode = if ($size -ge $crop.Width) { 'NearestNeighbor' } else { 'HighQualityBicubic' }
-    $g.PixelOffsetMode = 'Half'
-    $g.DrawImage($src, (New-Object System.Drawing.Rectangle 0, 0, $size, $size), $crop, 'Pixel')
-    $g.Dispose()
+    for ($y = 0; $y -lt $size; $y++) {
+        $sy = [Math]::Min($cropSize - 1, [int][Math]::Floor($y * $cropSize / $size))
+        for ($x = 0; $x -lt $size; $x++) {
+            $sx = [Math]::Min($cropSize - 1, [int][Math]::Floor($x * $cropSize / $size))
+            $bmp.SetPixel($x, $y, $native[$sx, $sy])
+        }
+    }
     $ms = New-Object System.IO.MemoryStream
     $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
     $bmp.Dispose()
@@ -40,7 +55,8 @@ function Write-Ico([string]$path, [int[]]$sizes) {
     [System.IO.File]::WriteAllBytes($path, $out.ToArray())
 }
 
-Write-Ico "$root\icon.ico" @(16, 24, 32, 48, 64, 128, 256)
-Write-Ico "$root\frontend\public\favicon.ico" @(16, 32, 48, 64)
-$src.Dispose()
+# Every size Windows asks for at 100%–300% display scale, plus exact multiples of the 40px art
+$sizes = @(16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 120, 128, 160, 200, 240, 256)
+Write-Ico "$root\icon.ico" $sizes
+Write-Ico "$root\frontend\public\favicon.ico" $sizes
 "icon.ico and favicon.ico written"
