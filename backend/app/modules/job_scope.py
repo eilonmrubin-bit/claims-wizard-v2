@@ -44,19 +44,41 @@ def compute_pattern_scopes(
 ) -> dict[str, tuple[Decimal, Decimal]]:
     """Per work pattern: (average weekly pattern hours, scope = min(1, weekly ÷ full week)).
 
-    Weekly hours = all pattern hours of the pattern's days ÷ (its calendar days ÷ 7), so cyclic
-    and statistical patterns are averaged over their whole span.
+    Weekly hours = average pattern hours of the pattern's whole calendar weeks (Sunday–Saturday),
+    so cyclic and statistical patterns are averaged over their whole span. A pattern shorter than
+    one whole week falls back to its hours ÷ (its calendar days ÷ 7).
     """
     pattern_of_ep = {ep.id: ep.work_pattern_id for ep in effective_periods}
     hours: dict[str, Decimal] = {}
     days: dict[str, int] = {}
+    # Per pattern and calendar week (Sunday–Saturday): hours and number of days
+    week_hours: dict[tuple[str, date], Decimal] = {}
+    week_days: dict[tuple[str, date], int] = {}
     for dr in daily_records:
         pid = pattern_of_ep.get(dr.effective_period_id, dr.effective_period_id)
-        hours[pid] = hours.get(pid, Decimal("0")) + _day_pattern_hours(dr)
+        h = _day_pattern_hours(dr)
+        hours[pid] = hours.get(pid, Decimal("0")) + h
         days[pid] = days.get(pid, 0) + 1
+        sunday = dr.date - timedelta(days=(dr.date.weekday() + 1) % 7)
+        key = (pid, sunday)
+        week_hours[key] = week_hours.get(key, Decimal("0")) + h
+        week_days[key] = week_days.get(key, 0) + 1
+
+    # Whole weeks only: a span that does not divide into weeks (e.g. one month) would
+    # otherwise inflate or deflate the weekly hours (fixture: 5 × 4.2 h = 21 h → exactly 0.5).
+    full_hours: dict[str, Decimal] = {}
+    full_weeks: dict[str, int] = {}
+    for (pid, _sunday), n in week_days.items():
+        if n == 7:
+            full_hours[pid] = full_hours.get(pid, Decimal("0")) + week_hours[(pid, _sunday)]
+            full_weeks[pid] = full_weeks.get(pid, 0) + 1
+
     result = {}
     for pid, n in days.items():
-        weekly = hours[pid] / (Decimal(n) / Decimal("7")) if n else Decimal("0")
+        if full_weeks.get(pid):
+            weekly = full_hours[pid] / Decimal(full_weeks[pid])
+        else:
+            weekly = hours[pid] / (Decimal(n) / Decimal("7")) if n else Decimal("0")
         scope = min(weekly / full_time_weekly_hours, Decimal("1")) if full_time_weekly_hours > 0 else Decimal("0")
         result[pid] = (weekly, scope)
     return result
