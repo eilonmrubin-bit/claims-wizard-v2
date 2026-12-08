@@ -9,13 +9,13 @@ export interface HelpContent {
 }
 
 /** Small "?" button that opens a short explanation in plain Hebrew. */
-export function HelpTip({ help }: { help: HelpContent }) {
+export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: boolean }) {
   return (
     <Popover
       trigger={['hover', 'click']}
       placement="bottomRight"
       mouseEnterDelay={0.25}
-      overlayClassName="help-popover"
+      overlayClassName={`help-popover${wide ? ' help-popover-wide' : ''}`}
       title={help.title}
       content={
         <div className="help-body">

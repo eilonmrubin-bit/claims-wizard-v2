@@ -1,3 +1,9 @@
+@import '@fontsource/frank-ruhl-libre/hebrew-400.css';
+@import '@fontsource/frank-ruhl-libre/hebrew-500.css';
+@import '@fontsource/frank-ruhl-libre/hebrew-700.css';
+@import '@fontsource/frank-ruhl-libre/latin-400.css';
+@import '@fontsource/frank-ruhl-libre/latin-700.css';
+
 /* ============================================================================
    Claims Wizard — "Word" theme
    App chrome mimics Microsoft Word (title bar, ribbon, gray canvas, status bar).
@@ -42,9 +48,9 @@
   --c-ok-bg: #ECFDF3;
   --c-titlebar: #2B579A;
 
-  /* Classic Hebrew system fonts (installed on every Windows) */
-  --ui-font: Arial, 'Liberation Sans', Tahoma, sans-serif;
-  --doc-font: Arial, 'Liberation Sans', Tahoma, sans-serif;
+  /* Bundled Hebrew font (works offline) */
+  --ui-font: 'Frank Ruhl Libre', 'David', 'Times New Roman', serif;
+  --doc-font: 'Frank Ruhl Libre', 'David', 'Times New Roman', serif;
 
   --chrome-height: 152px;
   --statusbar-height: 24px;
@@ -1350,4 +1356,267 @@ body {
 /* Section status chip icon: proper filled badge instead of a loose "!" */
 .section-chip .anticon {
   font-size: 12px;
+}
+
+/* ---------- Pattern type: compact segmented choice + "?" guide ---------- */
+
+.ptp-compact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ptp-segmented {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+}
+
+.ptp-seg {
+  font-family: var(--ui-font);
+  font-size: 14px;
+  min-width: 84px;
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--c-text);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, box-shadow 0.12s;
+}
+
+.ptp-seg:hover:not(.selected) {
+  background: var(--c-accent-bg);
+}
+
+.ptp-seg.selected {
+  background: var(--c-surface);
+  color: var(--c-accent);
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.ptp-current-hint {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.help-popover-wide {
+  max-width: 420px;
+}
+
+.ptp-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ptp-guide-item + .ptp-guide-item {
+  border-top: 1px solid var(--c-border);
+  padding-top: 10px;
+}
+
+.ptp-guide-title {
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--c-accent);
+  margin-bottom: 2px;
+}
+
+.ptp-guide .ptp-summary {
+  min-height: 0;
+}
+
+/* ---------- Week editor (7 day cells) ---------- */
+
+.wp-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.wp-day {
+  display: flex;
+  flex-direction: column;
+  min-height: 104px;
+  border: 1px solid var(--c-border);
+  border-radius: 12px;
+  background: var(--c-surface);
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+  font-family: var(--ui-font);
+  outline: none;
+}
+
+.wp-day:hover {
+  border-color: var(--c-accent);
+  box-shadow: 0 2px 8px rgba(16, 24, 40, 0.1);
+}
+
+.wp-day:focus-visible {
+  box-shadow: 0 0 0 3px var(--c-accent-bg);
+  border-color: var(--c-accent);
+}
+
+.wp-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  min-height: 34px;
+  border-bottom: 1px solid var(--c-border);
+  background: var(--c-surface-2);
+}
+
+.wp-day.is-work .wp-day-head {
+  background: var(--c-accent);
+  border-bottom-color: var(--c-accent);
+}
+
+.wp-day.is-work .wp-day-name {
+  color: #FFFFFF;
+}
+
+.wp-day-name {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.wp-day-menu.ant-btn {
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  color: #FFFFFF !important;
+  background: transparent !important;
+}
+
+.wp-day-menu.ant-btn:hover {
+  background: rgba(255, 255, 255, 0.2) !important;
+}
+
+.wp-day-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px 0;
+}
+
+.wp-tag {
+  font-size: 11px;
+  line-height: 1.6;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.wp-tag-rest {
+  background: var(--c-danger-bg);
+  color: var(--c-danger);
+}
+
+.wp-tag-eve {
+  background: var(--c-warn-bg);
+  color: var(--c-warn);
+}
+
+.wp-tag-copied {
+  background: var(--c-accent-bg);
+  color: var(--c-accent);
+}
+
+.wp-day-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 6px 10px;
+}
+
+.wp-shift {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.wp-shift-time {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-text);
+  background: var(--c-accent-bg);
+  border-radius: 6px;
+  padding: 2px 8px;
+  direction: ltr;
+  white-space: nowrap;
+}
+
+.wp-shift.is-night .wp-shift-time::before {
+  content: '☾ ';
+  color: var(--c-accent);
+}
+
+.wp-shift-break {
+  font-size: 11px;
+  color: var(--c-text-2);
+  margin-top: 2px;
+}
+
+.wp-off-label {
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+.wp-day.is-off {
+  background: var(--c-surface-2);
+  border-style: dashed;
+}
+
+.wp-day.is-selected,
+.wp-day.is-source {
+  border: 2px solid var(--c-accent);
+  box-shadow: 0 0 0 3px var(--c-accent-bg);
+}
+
+.wp-day.is-target {
+  border: 2px dashed var(--c-ok);
+  cursor: copy;
+}
+
+.tb-btn-icon {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+
+/* Status chip: icon sits snugly at the start of the text, vertically centred */
+.section-chip {
+  gap: 3px;
+}
+
+.section-chip .anticon {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* The "!" glyph is narrow inside a square icon box; trim the box so it sits right next to the text */
+.chip-missing .anticon {
+  width: 0.45em;
+  justify-content: center;
+  overflow: visible;
 }

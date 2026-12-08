@@ -63,7 +63,7 @@ const buildTheme = (mode: ColorMode) => ({
         colorWarning: '#FDB022',
         colorSuccess: '#32D583',
         borderRadius: 6,
-        fontFamily: "Arial, 'Liberation Sans', Tahoma, sans-serif",
+        fontFamily: "'Frank Ruhl Libre', 'David', 'Times New Roman', serif",
       }
     : {
         colorPrimary: '#2B579A',
@@ -79,7 +79,7 @@ const buildTheme = (mode: ColorMode) => ({
         colorWarning: '#B54708',
         colorSuccess: '#039855',
         borderRadius: 6,
-        fontFamily: "Arial, 'Liberation Sans', Tahoma, sans-serif",
+        fontFamily: "'Frank Ruhl Libre', 'David', 'Times New Roman', serif",
       },
 });
 
@@ -1764,19 +1764,10 @@ function App() {
             {viewMode === 'editor' && (
               <span className="app-titlebar-doc">{formData.case_metadata.case_name || 'תיק ללא שם'}</span>
             )}
-            <span className="app-titlebar-spacer" />
-            <button
-              type="button"
-              className="titlebar-btn"
-              onClick={() => setColorMode(colorMode === 'dark' ? 'light' : 'dark')}
-              aria-label={colorMode === 'dark' ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
-            >
-              {colorMode === 'dark' ? <SunOutlined /> : <MoonOutlined />}
-              <span>{colorMode === 'dark' ? 'מצב בהיר' : 'מצב כהה'}</span>
-            </button>
           </div>
+          <div className="app-toolbar" role="toolbar" aria-label="סרגל כלים">
           {viewMode === 'editor' && (
-            <div className="app-toolbar" role="toolbar" aria-label="סרגל כלים">
+            <>
               <div className="toolbar-group">
                 <button type="button" className="tb-btn" onClick={handleBackToList}>
                   <UnorderedListOutlined /><span>רשימת תיקים</span>
@@ -1807,8 +1798,21 @@ function App() {
                   <CalculatorOutlined /><span>חשב זכויות</span>
                 </button>
               </div>
-            </div>
+            </>
           )}
+            <div className="toolbar-group">
+            <Tooltip title={colorMode === 'dark' ? 'מצב בהיר' : 'מצב כהה'}>
+              <button
+                type="button"
+                className="tb-btn tb-btn-icon"
+                onClick={() => setColorMode(colorMode === 'dark' ? 'light' : 'dark')}
+                aria-label={colorMode === 'dark' ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
+              >
+                {colorMode === 'dark' ? <SunOutlined /> : <MoonOutlined />}
+              </button>
+            </Tooltip>
+            </div>
+          </div>
         </header>
 
         {/* Word-style status bar */}

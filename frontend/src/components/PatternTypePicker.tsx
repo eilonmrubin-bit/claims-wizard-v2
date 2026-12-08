@@ -1,4 +1,5 @@
 import type { PatternType } from '../types';
+import { HelpTip } from './Help';
 
 // Mini week illustration: one row per week, 7 cells from Sunday (right) to Saturday (left).
 // Cell value: 1 = work day, 0 = day off, 0.5 = sometimes.
@@ -72,6 +73,24 @@ const OPTIONS: {
   },
 ];
 
+function PatternTypeGuide() {
+  return (
+    <div className="ptp-guide">
+      {OPTIONS.map((o) => (
+        <div key={o.value} className="ptp-guide-item">
+          <div className="ptp-guide-title">{o.title}</div>
+          <div className="ptp-summary">{o.summary}</div>
+          <WeekIllustration weeks={o.weeks} captions={o.captions} />
+          <div className="ptp-example">
+            <b>לדוגמה: </b>
+            {o.example}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function PatternTypePicker({
   value,
   onChange,
@@ -80,31 +99,29 @@ export default function PatternTypePicker({
   onChange: (v: PatternType) => void;
 }) {
   return (
-    <div className="ptp" role="radiogroup" aria-label="סוג דפוס">
-      {OPTIONS.map((o) => {
-        const selected = value === o.value;
-        return (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            className={`ptp-card${selected ? ' selected' : ''}`}
-            onClick={() => !selected && onChange(o.value)}
-          >
-            <span className="ptp-title">
-              <span className={`ptp-radio${selected ? ' on' : ''}`} />
+    <div className="ptp-compact">
+      <div className="ptp-segmented" role="radiogroup" aria-label="סוג דפוס">
+        {OPTIONS.map((o) => {
+          const selected = value === o.value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              className={`ptp-seg${selected ? ' selected' : ''}`}
+              onClick={() => !selected && onChange(o.value)}
+            >
               {o.title}
-            </span>
-            <span className="ptp-summary">{o.summary}</span>
-            <WeekIllustration weeks={o.weeks} captions={o.captions} />
-            <span className="ptp-example">
-              <b>לדוגמה: </b>
-              {o.example}
-            </span>
-          </button>
-        );
-      })}
+            </button>
+          );
+        })}
+      </div>
+      <span className="ptp-current-hint">{OPTIONS.find((o) => o.value === value)?.summary}</span>
+      <HelpTip
+        wide
+        help={{ title: 'איזה סוג דפוס לבחור?', body: <PatternTypeGuide /> }}
+      />
     </div>
   );
 }

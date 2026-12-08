@@ -5,7 +5,7 @@
  * Purely navigational: it reads completion status, it does not calculate anything.
  */
 import { useEffect, useState } from 'react';
-import { CheckOutlined, ExclamationOutlined, CalculatorOutlined, WarningOutlined, CheckCircleFilled, ExclamationCircleFilled } from '@ant-design/icons';
+import { CheckOutlined, ExclamationOutlined, CalculatorOutlined, WarningOutlined } from '@ant-design/icons';
 import type { ProgressItem, ValidationWarning } from '../hooks/useFormProgress';
 import { computeSectionStatus, scrollToSection } from './formSections';
 import type { FormSection, SectionStatus } from './formSections';
@@ -117,11 +117,11 @@ export default function FormNavigator({
 
 /** Small status chip shown in each section header */
 export function SectionStatusChip({ status }: { status: SectionStatus }) {
-  if (status.state === 'done') return <span className="section-chip chip-done"><CheckCircleFilled /><span>הושלם</span></span>;
+  if (status.state === 'done') return <span className="section-chip chip-done"><CheckOutlined /><span>הושלם</span></span>;
   if (status.state === 'missing')
     return (
       <span className="section-chip chip-missing">
-        <ExclamationCircleFilled />
+        <ExclamationOutlined />
         <span>חסר: {status.missingRequired.join(', ')}</span>
       </span>
     );
