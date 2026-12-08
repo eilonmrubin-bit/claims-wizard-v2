@@ -67,6 +67,22 @@ import WeekPanel from './components/WeekPanel';
 import CaseList from './components/CaseList';
 import { HelpLabel } from './components/Help';
 import AppLogo from './components/AppLogo';
+import FormNavigator, { computeSectionStatus, SectionStatusChip } from './components/FormNavigator';
+import type { FormSection } from './components/FormNavigator';
+import { useFormProgress } from './hooks/useFormProgress';
+
+const FORM_SECTIONS: FormSection[] = [
+  { key: 'case', title: 'פרטי תיק' },
+  { key: 'personal', title: 'פרטי עובד' },
+  { key: 'defendant', title: 'פרטי נתבע' },
+  { key: 'employment', title: 'תקופות העסקה' },
+  { key: 'patterns', title: 'דפוסי עבודה' },
+  { key: 'salary', title: 'מדרגות שכר' },
+  { key: 'settings', title: 'הגדרות כלליות' },
+  { key: 'seniority', title: 'ותק ענפי' },
+  { key: 'toggles', title: 'זכויות נתבעות' },
+  { key: 'deductions', title: 'הפרשות מעסיק' },
+];
 import PatternTypePicker from './components/PatternTypePicker';
 import { sectionHelp, fieldHelp } from './helpTexts';
 import { useAutoSave } from './hooks/useAutoSave';
@@ -662,6 +678,10 @@ function App() {
     canRedo,
     resetHistory,
   } = useUndoRedo<SSOTInput>(createEmptyInput(), { maxHistory: 50, debounceMs: 500 });
+  const progress = useFormProgress(formData);
+  const [openSections, setOpenSections] = useState<string[]>(FORM_SECTIONS.map((s) => s.key));
+  const openSection = (key: string) =>
+    setOpenSections((prev) => (prev.includes(key) ? prev : [...prev, key]));
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1689,72 +1709,48 @@ function App() {
           </div>
         )}
 
-        {/* Word-style window chrome: title bar + ribbon */}
-        <header className="word-chrome">
-          <div className="word-titlebar">
-            <span className="word-titlebar-logo"><AppLogo size={18} /></span>
-            <span className="word-titlebar-doc">
-              {viewMode === 'editor'
-                ? (formData.case_metadata.case_name || 'תיק ללא שם')
-                : 'ניהול תיקים'}
-              {' — '}אשף התביעות
+        {/* App chrome: slim title bar + compact toolbar */}
+        <header className="app-chrome">
+          <div className="app-titlebar">
+            <span className="app-titlebar-brand">
+              <AppLogo size={18} />
+              <span>אשף התביעות</span>
             </span>
-          </div>
-          <div className="word-tabbar">
-            <button
-              type="button"
-              className={`word-tab word-tab-file${viewMode === 'list' ? ' active' : ''}`}
-              onClick={viewMode === 'editor' ? handleBackToList : undefined}
-            >
-              קובץ
-            </button>
-            {viewMode === 'editor' && <span className="word-tab active">בית</span>}
+            {viewMode === 'editor' && (
+              <span className="app-titlebar-doc">{formData.case_metadata.case_name || 'תיק ללא שם'}</span>
+            )}
           </div>
           {viewMode === 'editor' && (
-            <div className="word-ribbon">
-              <div className="ribbon-group">
-                <div className="ribbon-buttons">
-                  <button type="button" className="ribbon-btn ribbon-btn-large" onClick={handleBackToList}>
-                    <UnorderedListOutlined />
-                    <span>רשימת תיקים</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="ribbon-btn ribbon-btn-large"
-                    onClick={() => save(formData)}
-                    disabled={!hasUnsavedChanges || saveStatus === 'saving'}
-                  >
-                    <SaveOutlined />
-                    <span>שמור</span>
-                  </button>
-                </div>
-                <div className="ribbon-group-label">קובץ</div>
+            <div className="app-toolbar" role="toolbar" aria-label="סרגל כלים">
+              <div className="toolbar-group">
+                <button type="button" className="tb-btn" onClick={handleBackToList}>
+                  <UnorderedListOutlined /><span>רשימת תיקים</span>
+                </button>
+                <button
+                  type="button"
+                  className="tb-btn"
+                  onClick={() => save(formData)}
+                  disabled={!hasUnsavedChanges || saveStatus === 'saving'}
+                >
+                  <SaveOutlined /><span>שמור</span>
+                </button>
               </div>
-              <div className="ribbon-group">
-                <div className="ribbon-buttons">
-                  <Tooltip title="Ctrl+Z">
-                    <button type="button" className="ribbon-btn ribbon-btn-large" onClick={undo} disabled={!canUndo}>
-                      <UndoOutlined />
-                      <span>בטל</span>
-                    </button>
-                  </Tooltip>
-                  <Tooltip title="Ctrl+Shift+Z">
-                    <button type="button" className="ribbon-btn ribbon-btn-large" onClick={redo} disabled={!canRedo}>
-                      <RedoOutlined />
-                      <span>בצע שוב</span>
-                    </button>
-                  </Tooltip>
-                </div>
-                <div className="ribbon-group-label">עריכה</div>
-              </div>
-              <div className="ribbon-group">
-                <div className="ribbon-buttons">
-                  <button type="button" className="ribbon-btn ribbon-btn-large ribbon-btn-primary" onClick={handleCalculate} disabled={loading}>
-                    <CalculatorOutlined />
-                    <span>חשב זכויות</span>
+              <div className="toolbar-group">
+                <Tooltip title="Ctrl+Z">
+                  <button type="button" className="tb-btn" onClick={undo} disabled={!canUndo}>
+                    <UndoOutlined /><span>בטל</span>
                   </button>
-                </div>
-                <div className="ribbon-group-label">חישוב</div>
+                </Tooltip>
+                <Tooltip title="Ctrl+Shift+Z">
+                  <button type="button" className="tb-btn" onClick={redo} disabled={!canRedo}>
+                    <RedoOutlined /><span>בצע שוב</span>
+                  </button>
+                </Tooltip>
+              </div>
+              <div className="toolbar-group">
+                <button type="button" className="tb-btn tb-btn-primary" onClick={handleCalculate} disabled={loading}>
+                  <CalculatorOutlined /><span>חשב זכויות</span>
+                </button>
               </div>
             </div>
           )}
@@ -1787,12 +1783,22 @@ function App() {
           <span className="status-item">עברית (ישראל)</span>
         </footer>
 
-        <main className="word-canvas">
-        <div className="doc-page">
-        <div className="doc-heading">
-          <div className="doc-heading-title">אשף התביעות</div>
-          <div className="doc-heading-sub">מחשבון זכויות עובדים בדיני עבודה ישראליים</div>
-        </div>
+        <main className={`app-main${viewMode === 'editor' ? ' with-nav' : ''}`}>
+        {viewMode === 'editor' && (
+          <aside className="app-side">
+            <FormNavigator
+              sections={FORM_SECTIONS}
+              items={progress.items}
+              warnings={progress.warnings}
+              requiredFilled={progress.requiredFilled}
+              requiredTotal={progress.requiredTotal}
+              onOpenSection={openSection}
+              onCalculate={handleCalculate}
+              isCalculating={loading}
+            />
+          </aside>
+        )}
+        <div className="app-content">
 
         {/* Case list view */}
         {viewMode === 'list' && (
@@ -1816,11 +1822,18 @@ function App() {
               children: (
                 <Form layout="vertical" className="doc-form">
                   <Collapse
-            defaultActiveKey={['case', 'personal', 'defendant', 'employment', 'patterns', 'salary', 'settings', 'seniority', 'toggles', 'deductions']}
+            activeKey={openSections}
+            onChange={(keys) => setOpenSections(Array.isArray(keys) ? keys : [keys])}
             items={[
               {
                 key: 'case',
-                label: <HelpLabel text={'פרטי תיק'} help={sectionHelp.case} />,
+                className: 'form-section form-section-case',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'פרטי תיק'} help={sectionHelp.case} />
+                    <SectionStatusChip status={computeSectionStatus('case', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <Row gutter={16}>
                     <Col span={12}>
@@ -1847,7 +1860,13 @@ function App() {
               },
               {
                 key: 'personal',
-                label: <HelpLabel text={'פרטי עובד'} help={sectionHelp.personal} />,
+                className: 'form-section form-section-personal',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'פרטי עובד'} help={sectionHelp.personal} />
+                    <SectionStatusChip status={computeSectionStatus('personal', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <Row gutter={16}>
                     <Col span={6}>
@@ -1894,7 +1913,13 @@ function App() {
               },
               {
                 key: 'defendant',
-                label: <HelpLabel text={'פרטי נתבע'} help={sectionHelp.defendant} />,
+                className: 'form-section form-section-defendant',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'פרטי נתבע'} help={sectionHelp.defendant} />
+                    <SectionStatusChip status={computeSectionStatus('defendant', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <Row gutter={16}>
                     <Col span={8}>
@@ -1929,7 +1954,13 @@ function App() {
               },
               {
                 key: 'employment',
-                label: <HelpLabel text={`תקופות העסקה (${formData.employment_periods.length})`} help={sectionHelp.employment} />,
+                className: 'form-section form-section-employment',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={`תקופות העסקה (${formData.employment_periods.length})`} help={sectionHelp.employment} />
+                    <SectionStatusChip status={computeSectionStatus('employment', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <div>
                     {formData.employment_periods.map((period, index) => (
@@ -1974,7 +2005,13 @@ function App() {
               },
               {
                 key: 'patterns',
-                label: <HelpLabel text={`דפוסי עבודה (${formData.work_patterns.length})`} help={sectionHelp.patterns} />,
+                className: 'form-section form-section-patterns',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={`דפוסי עבודה (${formData.work_patterns.length})`} help={sectionHelp.patterns} />
+                    <SectionStatusChip status={computeSectionStatus('patterns', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <div>
                     {formData.work_patterns.map((pattern, pIndex) => (
@@ -2254,7 +2291,13 @@ function App() {
               },
               {
                 key: 'salary',
-                label: <HelpLabel text={`מדרגות שכר (${formData.salary_tiers.length})`} help={sectionHelp.salary} />,
+                className: 'form-section form-section-salary',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={`מדרגות שכר (${formData.salary_tiers.length})`} help={sectionHelp.salary} />
+                    <SectionStatusChip status={computeSectionStatus('salary', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <div>
                     {formData.salary_tiers.map((tier, index) => (
@@ -2353,7 +2396,13 @@ function App() {
               },
               {
                 key: 'settings',
-                label: <HelpLabel text={'הגדרות כלליות'} help={sectionHelp.settings} />,
+                className: 'form-section form-section-settings',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'הגדרות כלליות'} help={sectionHelp.settings} />
+                    <SectionStatusChip status={computeSectionStatus('settings', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <>
                     <Row gutter={16}>
@@ -2436,7 +2485,13 @@ function App() {
               },
               {
                 key: 'seniority',
-                label: <HelpLabel text={'ותק ענפי'} help={sectionHelp.seniority} />,
+                className: 'form-section form-section-seniority',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'ותק ענפי'} help={sectionHelp.seniority} />
+                    <SectionStatusChip status={computeSectionStatus('seniority', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <div>
                     <Form.Item label={<HelpLabel text="שיטת חישוב ותק" help={fieldHelp.seniorityMethod} />}>
@@ -2558,7 +2613,13 @@ function App() {
               },
               {
                 key: 'toggles',
-                label: <HelpLabel text={'זכויות נתבעות'} help={sectionHelp.toggles} />,
+                className: 'form-section form-section-toggles',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'זכויות נתבעות'} help={sectionHelp.toggles} />
+                    <SectionStatusChip status={computeSectionStatus('toggles', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <>
                   {/* Row 1: 4 toggles */}
@@ -3120,7 +3181,13 @@ function App() {
               },
               {
                 key: 'deductions',
-                label: <HelpLabel text={'הפרשות מעסיק'} help={sectionHelp.deductions} />,
+                className: 'form-section form-section-deductions',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'הפרשות מעסיק'} help={sectionHelp.deductions} />
+                    <SectionStatusChip status={computeSectionStatus('deductions', progress.items)} />
+                  </span>
+                ),
                 children: (
                   <Row gutter={16}>
                     {formData.right_toggles.overtime?.enabled !== false && (
