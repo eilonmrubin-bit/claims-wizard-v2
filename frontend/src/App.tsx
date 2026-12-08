@@ -2736,7 +2736,7 @@ function App() {
                                 <span style={{ fontWeight: 500 }}>דמי נסיעות</span>
                                 {formData.right_toggles.travel?.enabled !== false && formData.industry === 'construction' && (
                                   <span style={{ color: '#88D8E0', marginRight: 8 }}>
-                                    ({formData.travel_distance_km !== null && formData.travel_distance_km !== undefined && formData.travel_distance_km >= 40 ? '39.6' : '26.4'} ₪/יום)
+                                    ({formData.travel_distance_km !== null && formData.travel_distance_km !== undefined && formData.travel_distance_km >= 40 ? '33.9' : '22.6'} ₪/יום)
                                   </span>
                                 )}
                               </Space>
@@ -2756,8 +2756,8 @@ function App() {
                                             value={formData.travel_distance_km !== null && formData.travel_distance_km !== undefined && formData.travel_distance_km >= 40 ? 'above' : 'below'}
                                             onChange={(e) => updateField('travel_distance_km', e.target.value === 'above' ? 40 : 0)}
                                           >
-                                            <Radio.Button value="below">מתחת 40 ק״מ (26.4 ₪/יום)</Radio.Button>
-                                            <Radio.Button value="above">40 ק״מ ומעלה (39.6 ₪/יום)</Radio.Button>
+                                            <Radio.Button value="below">מתחת 40 ק״מ (22.6 ₪/יום)</Radio.Button>
+                                            <Radio.Button value="above">40 ק״מ ומעלה (33.9 ₪/יום)</Radio.Button>
                                           </Radio.Group>
                                         </Form.Item>
                                       </Col>
