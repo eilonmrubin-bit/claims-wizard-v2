@@ -6,6 +6,7 @@ reads from and writes to the SSOT. All other modules are pure functions.
 See docs/skills/claims-wizard-spec/PIPELINE.md for execution order.
 """
 
+import logging
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -27,6 +28,7 @@ from .errors import PipelineError, PipelineResult, ValidationError
 
 from .modules.pattern_translator import translate as translate_patterns
 from .modules.weaver.orchestrator import run_weaver
+from .modules.overtime.config import OTConfig
 from .modules.overtime.orchestrator import run_overtime_stages_1_to_7
 from .modules.overtime.stage8_pricing import (
     run_pricing,
@@ -45,6 +47,7 @@ from .modules.holidays import calculate_all_years
 from .modules.limitation import (
     compute_limitation_window,
     filter_monthly_results,
+    filter_period_by_window,
     compute_duration,
     LimitationConfig,
     LimitationType,
@@ -62,11 +65,22 @@ from .modules.training_fund import compute_training_fund
 from .modules.travel import compute_travel
 from .modules.meal_allowance import compute_meal_allowance
 from .utils.static_data import get_static_data
-from .modules.limitation import (
-    get_limitation_type_for_right,
-    filter_with_none_limitation,
-)
 
+logger = logging.getLogger(__name__)
+
+
+
+def _ot_config_from_settings() -> OTConfig:
+    """Build the OT config from settings.json (ot_config section)."""
+    cfg = get_static_data().settings.ot_config
+    return OTConfig(
+        weekly_cap=cfg.weekly_cap,
+        threshold_5day=cfg.threshold_5day,
+        threshold_6day=cfg.threshold_6day,
+        threshold_eve_rest=cfg.threshold_eve_rest,
+        threshold_night=cfg.threshold_night,
+        tier1_max_hours=cfg.tier1_max_hours,
+    )
 
 def _format_duration_display(days: int) -> str:
     """Format days into Hebrew display string."""
@@ -124,9 +138,10 @@ def _fill_duration_displays(ssot: SSOT) -> None:
 
     # Limitation results - per_right durations
     for right_result in ssot.limitation_results.per_right.values():
-        right_result.claimable_duration.display = _format_duration_display(
-            right_result.claimable_duration.days
-        )
+        if right_result.claimable_duration:
+            right_result.claimable_duration.display = _format_duration_display(
+                right_result.claimable_duration.days
+            )
         if right_result.excluded_duration:
             right_result.excluded_duration.display = _format_duration_display(
                 right_result.excluded_duration.days
@@ -217,6 +232,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 daily_records=ssot.daily_records,
                 rest_day=ssot.input.rest_day,
                 district=ssot.input.district,
+                config=_ot_config_from_settings(),
             )
 
             if not ot_result.success:
@@ -459,6 +475,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 get_max_daily_salary_in_year=get_max_daily_salary_in_year,
                 seniority_eligibility_date=seniority_eligibility_date,
                 is_employed_in_year=is_employed_in_year,
+                election_day_eligible=(ssot.input.industry == "construction"),
             )
 
             ssot.rights_results.holidays = holidays_result
@@ -469,6 +486,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
 
             # Get prior seniority at employment start (not total which includes defendant period)
             prior_seniority_years = Decimal(ssot.seniority_totals.prior_seniority_months) / Decimal("12")
+            rec_cfg = static_data.settings.get_recreation_config(ssot.input.industry)
 
             recreation_result = compute_recreation(
                 employment_periods=ssot.input.employment_periods,
@@ -478,6 +496,8 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 get_recreation_days=static_data.get_recreation_days,
                 get_recreation_day_value=static_data.get_recreation_day_value,
                 get_all_effective_dates=static_data.get_all_recreation_day_value_dates,
+                waiting_period=rec_cfg.waiting_period,
+                seniority_basis=rec_cfg.seniority_basis,
             )
 
             ssot.rights_results.recreation = recreation_result
@@ -832,13 +852,18 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 recreation = ssot.rights_results.recreation
                 full_amount = recreation.grand_total_value
 
-                # Recreation uses general limitation - filter by employment year end dates
-                # Since recreation is calculated per employment year, we check if each year
-                # ends within the claimable window
+                # Recreation uses general limitation, per employment year
+                # A year split by the window boundary is included proportionally
+                # (limitation/SKILL.md §Filtering Results)
                 claimable_amount = Decimal("0")
                 for year_data in recreation.years:
-                    if year_data.year_end and effective_window_start <= year_data.year_end <= filing_date:
-                        claimable_amount += year_data.entitled_value
+                    if not year_data.year_end:
+                        continue
+                    year_start = year_data.year_start or year_data.year_end
+                    claimable_amount += filter_period_by_window(
+                        year_start, year_data.year_end, year_data.entitled_value,
+                        effective_window_start, filing_date,
+                    ).claimable_amount
 
                 excluded_amount = full_amount - claimable_amount
 
@@ -908,7 +933,9 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                     if vac_claimable_start <= vac_claimable_end:
                         claimable_dur = compute_duration(vac_claimable_start, vac_claimable_end)
                     else:
-                        claimable_dur = None
+                        # Employment ended before the vacation window: nothing claimable
+                        claimable_dur = compute_duration(date.today(), date.today())
+                        claimable_dur.days = 0
 
                     if employment_start < effective_vac_window_start:
                         excl_end = min(effective_vac_window_start - timedelta(days=1), employment_end)
@@ -916,7 +943,8 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                     else:
                         excluded_dur = None
                 else:
-                    claimable_dur = None
+                    claimable_dur = compute_duration(date.today(), date.today())
+                    claimable_dur.days = 0
                     excluded_dur = None
 
                 per_right_results["vacation"] = RightLimitationResult(
@@ -933,11 +961,13 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 pension = ssot.rights_results.pension
                 full_amount = pension.grand_total_value
 
-                claimable_amount = Decimal("0")
+                # Boundary month is split proportionally (limitation/SKILL.md §Filtering Results)
+                monthly_amounts: dict[tuple[int, int], Decimal] = {}
                 for m in pension.months:
-                    month_start = date(m.month[0], m.month[1], 1)
-                    if effective_window_start <= month_start <= filing_date:
-                        claimable_amount += m.month_value
+                    monthly_amounts[m.month] = monthly_amounts.get(m.month, Decimal("0")) + m.month_value
+                claimable_amount, _, _ = filter_monthly_results(
+                    monthly_amounts, effective_window_start, filing_date,
+                )
 
                 excluded_amount = full_amount - claimable_amount
                 claimable_dur, excluded_dur = compute_right_durations("general")
@@ -955,11 +985,13 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 tf = ssot.rights_results.training_fund
                 full_amount = tf.claim_before_deductions
 
-                claimable_amount = Decimal("0")
+                # Boundary month is split proportionally (limitation/SKILL.md §Filtering Results)
+                monthly_amounts: dict[tuple[int, int], Decimal] = {}
                 for mb in tf.monthly_breakdown:
-                    month_start = date(mb.month[0], mb.month[1], 1)
-                    if effective_window_start <= month_start <= filing_date:
-                        claimable_amount += mb.claim_amount
+                    monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
+                claimable_amount, _, _ = filter_monthly_results(
+                    monthly_amounts, effective_window_start, filing_date,
+                )
 
                 excluded_amount = full_amount - claimable_amount
                 claimable_dur, excluded_dur = compute_right_durations("general")
@@ -977,11 +1009,13 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 travel = ssot.rights_results.travel
                 full_amount = travel.claim_before_deductions
 
-                claimable_amount = Decimal("0")
+                # Boundary month is split proportionally (limitation/SKILL.md §Filtering Results)
+                monthly_amounts: dict[tuple[int, int], Decimal] = {}
                 for mb in travel.monthly_breakdown:
-                    month_start = date(mb.month[0], mb.month[1], 1)
-                    if effective_window_start <= month_start <= filing_date:
-                        claimable_amount += mb.claim_amount
+                    monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
+                claimable_amount, _, _ = filter_monthly_results(
+                    monthly_amounts, effective_window_start, filing_date,
+                )
 
                 excluded_amount = full_amount - claimable_amount
                 claimable_dur, excluded_dur = compute_right_durations("general")
@@ -999,11 +1033,13 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 meal = ssot.rights_results.meal_allowance
                 full_amount = meal.claim_before_deductions
 
-                claimable_amount = Decimal("0")
+                # Boundary month is split proportionally (limitation/SKILL.md §Filtering Results)
+                monthly_amounts: dict[tuple[int, int], Decimal] = {}
                 for mb in meal.monthly_breakdown:
-                    month_start = date(mb.month[0], mb.month[1], 1)
-                    if effective_window_start <= month_start <= filing_date:
-                        claimable_amount += mb.claim_amount
+                    monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
+                claimable_amount, _, _ = filter_monthly_results(
+                    monthly_amounts, effective_window_start, filing_date,
+                )
 
                 excluded_amount = full_amount - claimable_amount
                 claimable_dur, excluded_dur = compute_right_durations("general")
@@ -1131,7 +1167,8 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
     except PipelineError as e:
         return PipelineResult(success=False, error=e)
     except Exception as e:
-        # Wrap unexpected errors
+        # Wrap unexpected errors (log the traceback: this is a bug, not bad input)
+        logger.exception("Unexpected error in pipeline")
         error = PipelineError(
             phase="unknown",
             module="pipeline",

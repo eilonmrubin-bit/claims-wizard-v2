@@ -15,7 +15,7 @@ description: |
 1. **Never invent legal rules.** All rates, thresholds, and rules come from this skill only.
 2. **The unit of travel entitlement is the work day, not the shift.** Multiple shifts on the same calendar day = 1 travel day.
 3. **Lodging workers get travel only for departure/return days.** Intermediate lodging days are NOT travel days — they are אש"ל days.
-4. **Industry rates override the base rate.** Construction workers never use 22.6 ₪ — they always use at least 26.4 ₪.
+4. **Construction uses the general rate; only the far tier differs.** Construction <40 km = general rate (22.6 ₪). Construction ≥40 km (no employer transport) = up to 1.5 × general (33.9 ₪). Source: https://www.kolzchut.org.il/he/החזר_הוצאות_נסיעה_לעובדי_בניין_ושיפוצים (26.4 ₪ was the general rate 01.2014–01.2016, not a construction rate).
 5. **Do not compute אש"ל here.** אש"ל is a fully separate right.
 6. **Rates are time-varying.** Always look up travel_allowance.csv by effective date, never hardcode.
 7. **LodgingInput uses VisitGroups.** The old cycle/full_lodging/daily_return structure is gone. See meal-allowance/SKILL.md §3.
@@ -51,12 +51,25 @@ Look up travel_allowance/{industry}.csv by effective_date <= period_start_date.
 | Industry     | Distance condition       | Daily rate         |
 |--------------|--------------------------|--------------------|
 | general      | (none)                   | from CSV — 22.6 ₪  |
-| construction | < 40 km home to site     | 26.4 ₪             |
-| construction | ≥ 40 km home to site     | 39.6 ₪             |
+| construction | < 40 km home to site     | same as general — 22.6 ₪ |
+| construction | ≥ 40 km home to site     | 33.9 ₪ (1.5 × 22.6) |
 | cleaning     | (none)                   | same as general    |
 | agriculture  | (none)                   | same as general    |
 
-Construction floor is always 26.4 ₪. Distance only determines if the 39.6 ₪ tier applies.
+Construction base = general rate. Distance only determines if the 33.9 ₪ far tier applies.
+
+General rate history (general.csv; construction_base.csv mirrors it):
+
+| From | ₪/day |
+|------|-------|
+| 2004-07-01 | 21.14 |
+| 2008-01-01 | 21.56 |
+| 2011-01-01 | 24.40 |
+| 2012-01-01 | 25.20 |
+| 2014-01-01 | 26.40 |
+| 2016-02-01 | 22.60 |
+
+Sources: extension orders 2004, 2008 (gov.il), 2016 (malam). 2009–2010 values unverified (file carries 21.56); outside any current limitation window.
 
 Rate source:
 - general/cleaning/agriculture: data/travel_allowance/general.csv
@@ -283,7 +296,7 @@ def compute_travel(
 
 ## Anti-Patterns
 
-1. **DO NOT use 22.6 for construction workers.** Floor is 26.4.
+1. **DO NOT use 26.4 / 39.6 for construction.** Construction base = general rate (22.6); far tier = 33.9.
 2. **DO NOT give travel for lodging days.** Only departure and return days.
 3. **DO NOT use max(0, ...) as the formula floor.** Use max(2 × visits, ...) — except for
    single work day which returns 1.
@@ -328,7 +341,7 @@ travel_days/week = 5, grand_total ≈ 65 × 22.6 = 1,469 ₪
 
 ```
 industry: construction, distance: 15km, 5 days/week, January 2024
-~4 weeks × 5 × 26.4 = 528 ₪
+~4 weeks × 5 × 22.6 = 452 ₪
 ```
 
 ### Case 3 — Construction, monthly lodging, dense pattern

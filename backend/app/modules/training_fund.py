@@ -379,6 +379,10 @@ def compute_training_fund(
         else:
             hours_weight = Decimal("1")
 
+        # Job scope: part-time reduces the requirement (training-fund/SKILL.md).
+        # hours_weight only splits the month between PMRs; job_scope scales it.
+        job_scope = ma.job_scope if ma else Decimal("1")
+
         # Get salary base
         salary_base = pmr.salary_monthly
         recreation_component = Decimal("0")
@@ -418,7 +422,7 @@ def compute_training_fund(
             seg_days = (seg_end - seg_start).days + 1
 
             if eligible:
-                segment_required = salary_base * (Decimal(seg_days) / Decimal(days_total)) * emp_rate * hours_weight
+                segment_required = salary_base * job_scope * (Decimal(seg_days) / Decimal(days_total)) * emp_rate * hours_weight
             else:
                 segment_required = Decimal("0")
 
@@ -448,6 +452,7 @@ def compute_training_fund(
             total_regular_hours=pmr_hours,
             month_total_regular_hours=month_total_hours,
             hours_weight=hours_weight,
+            job_scope=job_scope,
             eligible_this_month=eligible_this_month,
             seniority_years=seniority_at_start,
             is_split_month=is_split_month,

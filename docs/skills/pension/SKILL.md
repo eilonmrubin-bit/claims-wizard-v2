@@ -26,7 +26,8 @@ description: |
 ```
 For each calendar month M covered by employment:
 
-  salary_monthly_M = sum of salary_monthly across all period_month_records for month M
+  salary_monthly_M = Σ (pmr.salary_monthly × pmr_weight) over the period_month_records of month M
+                     // pmr_weight = PMR hours ÷ month hours (1 when the month has a single PMR)
   job_scope_M      = month_aggregates[M].job_scope
   rate_M           = pension_rate(industry, M)
 
@@ -73,7 +74,7 @@ salary_monthly = hourly × full_time_hours_base (182)
 
 This is **NOT** adjusted for actual hours worked — that is handled via `job_scope`.
 
-When multiple effective periods overlap a single calendar month (salary change mid-month), sum their `salary_monthly` values — each PMR already represents only its proportional slice.
+When multiple effective periods overlap a single calendar month (salary change mid-month), weight each PMR's `salary_monthly` by its share of the month's regular hours and add. Each PMR's `salary_monthly` is a FULL-TIME monthly salary (hourly × 182), not a slice — plain summing counts the month twice (decided by the user, 08.12.2026). Shared helper: `app/utils/pmr_weights.py`.
 
 ---
 

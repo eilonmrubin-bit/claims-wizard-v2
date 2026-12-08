@@ -7,6 +7,7 @@ See docs/skills/pension/SKILL.md for complete documentation.
 from datetime import date
 from decimal import Decimal
 
+from ..utils.pmr_weights import compute_pmr_weights
 from ..ssot import (
     PensionResult,
     PensionMonthData,
@@ -73,13 +74,16 @@ def compute_pension(
         ma.month: ma for ma in month_aggregates
     }
 
-    # Aggregate per month (sum across effective periods)
+    # Aggregate per month: each PMR's full-time salary weighted by its share of
+    # the month's hours (a month with a mid-month change holds several PMRs)
+    weights = compute_pmr_weights(period_month_records, month_aggregates)
     months_data: dict[tuple[int, int], Decimal] = {}
     for pmr in period_month_records:
         m = pmr.month
         if m not in months_data:
             months_data[m] = Decimal("0")
-        months_data[m] += pmr.salary_monthly or Decimal("0")
+        weight = weights[(pmr.effective_period_id, m)]
+        months_data[m] += (pmr.salary_monthly or Decimal("0")) * weight
 
     result_months = []
     grand_total = Decimal("0")

@@ -77,15 +77,17 @@ The 9 holidays eligible for pay:
 | 2 | ראש השנה ב' | ב' תשרי |
 | 3 | יום כיפור | י' תשרי |
 | 4 | סוכות | ט"ו תשרי |
-| 5 | הושענא רבה | כ"א תשרי |
+| 5 | שמיני עצרת (שמחת תורה) | כ"ב תשרי |
 | 6 | פסח (יום ראשון) | ט"ו ניסן |
 | 7 | שביעי של פסח | כ"א ניסן |
 | 8 | יום העצמאות | ה' אייר |
 | 9 | שבועות | ו' סיוון |
 
-Plus: **יום בחירה** — 1 additional entitled day per year (not tied to a specific date).
+Sukkot = 2 paid days: ט"ו תשרי and כ"ב תשרי (שמיני עצרת). הושענא רבה (כ"א תשרי) is חול המועד, not a paid holiday. Source: https://www.kolzchut.org.il/he/חגים_יהודיים
 
-**Total maximum per year: 10 days** (9 holidays + 1 election day).
+Plus, **construction industry only**: **יום בחירה** — 1 additional entitled day per year (not tied to a specific date). Source: צו ההרחבה בענף הבנייה; the general extension order and the cleaning order have no such day (https://www.kolzchut.org.il/he/דמי_חגים).
+
+**Total maximum per year: 9 days (general, cleaning, agriculture); 10 days in construction** (9 holidays + 1 election day).
 
 ---
 
@@ -108,7 +110,7 @@ year,holiday_id,hebrew_date,gregorian_date
 2024,rosh_hashana_2,ב' תשרי,2024-10-04
 2024,yom_kippur,י' תשרי,2024-10-12
 2024,sukkot,ט"ו תשרי,2024-10-17
-2024,hoshana_raba,כ"א תשרי,2024-10-23
+2024,shmini_atzeret,כ"ב תשרי,2024-10-24
 2024,pesach,ט"ו ניסן,2024-04-23
 2024,pesach_7,כ"א ניסן,2024-04-29
 2024,yom_haatzmaut,ה' אייר,2024-05-14
@@ -185,6 +187,8 @@ Worker started January 15, 2024. Did NOT work in February:
 
 ### Election Day
 
+**Construction industry only.** For any other industry `election_day_entitled = false` in every year.
+
 The same seniority prerequisite applies to election day. Once the seniority gate is passed, the worker is entitled to 1 election day in **every calendar year** in which they were employed at least 1 day (i.e., at least one `daily_record` exists in that year). No further per-year threshold applies.
 
 **CRITICAL:** The old 1/10-of-year threshold does NOT exist. It has been fully replaced by this one-time seniority gate.
@@ -247,7 +251,7 @@ function calculateHolidayEntitlement(year, rest_day, seniority_eligibility_date)
 
   // Also check: was the seniority gate passed before the end of this year?
   // (If eligibility_date is in 2025, election day for 2024 is NOT entitled)
-  election_day_entitled = employed_in_year AND
+  election_day_entitled = industry == "construction" AND employed_in_year AND
     seniority_eligibility_date <= last_day_of_year(year)
 
   // Step 5: Calculate per-holiday value

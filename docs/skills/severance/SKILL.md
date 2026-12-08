@@ -228,6 +228,7 @@ month_full_ot = full_ot_monthly_pay × 0.06 × month_job_scope
 
 - `full_ot_monthly_pay` = sum of `hours × rate_multiplier × hourly_wage` for all `pricing_breakdown` parts where `tier > 0`, across all shifts in this month. FULL pay (125%/150%/175%/200%), NOT differential.
 - No `partial_fraction` — OT pay already reflects actual shifts.
+- Counted **once per calendar month**. When the code iterates PMRs (a month split by a mid-month change), multiply by `pmr_weight` so the month's OT pay is not added once per PMR. Same for the recreation addition below.
 
 #### Cleaning Recreation Addition
 
@@ -256,7 +257,9 @@ full_severance = sum(month_full_base) + sum(month_full_ot) + sum(month_full_recr
 Per calendar month of employment:
 
 ```
-month_required_base = salary_monthly × contribution_rate × month_job_scope
+month_required_base = salary_monthly × contribution_rate × month_job_scope × pmr_weight
+// pmr_weight = PMR hours ÷ month hours (1 for a single PMR). job_scope is per month; a month with
+// several PMRs (mid-month change) must not be counted once per PMR. Helper: app/utils/pmr_weights.py
 ```
 
 - `salary_monthly` = from `period_month_records[month].salary_monthly` — **actual** salary of that specific month (NOT last salary)
@@ -619,7 +622,7 @@ function compute_severance(ssot, settings):
   full_base_monthly = []
   for wm in work_months:
     job_scope = ssot.month_aggregates[wm.month].job_scope
-    amount = last_salary × config.severance_rate × job_scope
+    amount = last_salary × config.severance_rate × job_scope × pmr_weight
     full_base_monthly.append({ ..., salary_used: last_salary, amount })
   full_base_total = sum(amounts)
 
@@ -628,7 +631,7 @@ function compute_severance(ssot, settings):
   for wm in work_months:
     pmr = ssot.period_month_records[wm.ep_id, wm.month]
     job_scope = ssot.month_aggregates[wm.month].job_scope
-    amount = pmr.salary_monthly × config.contribution_rate × job_scope
+    amount = pmr.salary_monthly × config.contribution_rate × job_scope × pmr_weight
     req_base_monthly.append({ ..., salary_used: pmr.salary_monthly, amount })
   req_base_total = sum(amounts)
 
