@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   ConfigProvider,
   Form,
@@ -87,16 +87,6 @@ const buildTheme = (mode: ColorMode) => ({
       },
 });
 
-const COLOR_MODE_KEY = 'claims-wizard-color-mode';
-const initialColorMode = (): ColorMode => {
-  try {
-    const saved = localStorage.getItem(COLOR_MODE_KEY);
-    if (saved === 'light' || saved === 'dark') return saved;
-  } catch {
-    // ignore storage errors
-  }
-  return 'light';
-};
 
 /** דברי הסבר: הפסקות לפי חוק שעות עבודה ומנוחה (סעיף 20) */
 const BREAK_LAW_NOTE =
@@ -118,6 +108,7 @@ import HomeScreen from './components/HomeScreen';
 import FormNavigator, { SectionStatusChip } from './components/FormNavigator';
 import ReferencePanel from './components/ReferencePanel';
 import SettingsDialog from './components/SettingsDialog';
+import { cachedPreferences, useEffectiveTheme, usePreferences } from './preferences';
 import { computeSectionStatus } from './components/formSections';
 import type { FormSection } from './components/formSections';
 import { useFormProgress } from './hooks/useFormProgress';
@@ -748,7 +739,9 @@ function App() {
     resetHistory,
   } = useUndoRedo<SSOTInput>(createEmptyInput(), { maxHistory: 50, debounceMs: 500 });
   const progress = useFormProgress(formData);
-  const [colorMode, setColorMode] = useState<ColorMode>(initialColorMode);
+  const { prefs, loaded: prefsLoaded, update: updatePrefs } = usePreferences();
+  const colorMode: ColorMode = useEffectiveTheme(prefs.theme);
+  const setColorMode = (m: ColorMode) => { void updatePrefs({ theme: m }); };
   const [referenceOpen, setReferenceOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => {
@@ -756,11 +749,6 @@ function App() {
     // Window frame colour (Edge/Chrome app window) follows the app's title bar
     document.querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', colorMode === 'dark' ? '#0F1113' : '#2F3437');
-    try {
-      localStorage.setItem(COLOR_MODE_KEY, colorMode);
-    } catch {
-      // ignore storage errors
-    }
   }, [colorMode]);
   const antdTheme = useMemo(() => buildTheme(colorMode), [colorMode]);
   const [openSections, setOpenSections] = useState<string[]>(FORM_SECTIONS.map((s) => s.key));
@@ -783,7 +771,14 @@ function App() {
   } | null>(null);
 
   // View mode: 'home' is the start screen, 'list' shows case list, 'editor' shows the form
-  const [viewMode, setViewMode] = useState<'home' | 'list' | 'editor'>('home');
+  const [viewMode, setViewMode] = useState<'home' | 'list' | 'editor'>(() => cachedPreferences().start_screen);
+  // Once the saved preferences arrive, honour the chosen start screen (only before the user moved on)
+  const startApplied = useRef(false);
+  useEffect(() => {
+    if (!prefsLoaded || startApplied.current) return;
+    startApplied.current = true;
+    setViewMode((v) => (v === 'editor' ? v : prefs.start_screen));
+  }, [prefsLoaded, prefs.start_screen]);
 
   // Auto-save hook
   const {
@@ -797,7 +792,10 @@ function App() {
     markDirty,
     markClean,
     cancelPendingSave,
-  } = useAutoSave(formData, { debounceMs: 3000, enabled: viewMode === 'editor' });
+  } = useAutoSave(formData, {
+    debounceMs: prefs.autosave_delay * 1000,
+    enabled: viewMode === 'editor' && prefs.autosave,
+  });
 
   // Handle loading a case
   const handleLoadCase = async (loadCaseId: string) => {
@@ -852,7 +850,7 @@ function App() {
 
   // Handle leaving the editor (to the case list or the home screen)
   const handleLeaveEditor = (target: 'list' | 'home') => {
-    if (viewMode === 'editor' && hasUnsavedChanges) {
+    if (viewMode === 'editor' && hasUnsavedChanges && prefs.confirm_unsaved) {
       Modal.confirm({
         title: 'שינויים לא שמורים',
         content: 'יש שינויים שלא נשמרו. האם להמשיך בכל זאת?',

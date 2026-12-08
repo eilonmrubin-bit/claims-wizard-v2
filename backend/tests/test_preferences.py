@@ -1,4 +1,4 @@
-"""Desktop preferences: defaults, validation, persistence and launcher flags."""
+"""Program preferences: defaults, validation, persistence, reset and launcher flags."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,28 +12,51 @@ def tmp_prefs(tmp_path, monkeypatch):
     monkeypatch.setattr(preferences, "PREFS_FILE", tmp_path / "preferences.json")
 
 
-def test_default_is_maximized():
-    assert preferences.load_preferences() == {"window_mode": "maximized"}
-    assert preferences.window_args(preferences.load_preferences()) == ["--start-maximized"]
+def test_defaults():
+    prefs = preferences.load_preferences()
+    assert prefs == preferences.DEFAULTS
+    assert prefs["window_mode"] == "maximized"
+    assert preferences.window_args(prefs) == ["--start-maximized"]
 
 
-def test_save_and_flags():
-    preferences.save_preferences({"window_mode": "window"})
-    assert preferences.load_preferences()["window_mode"] == "window"
+def test_every_default_is_allowed():
+    for key, value in preferences.DEFAULTS.items():
+        assert value in preferences.SCHEMA[key]
+    assert set(preferences.DEFAULTS) == set(preferences.SCHEMA)
+
+
+def test_save_partial_and_flags():
+    preferences.save_preferences({"window_mode": "window", "ui_scale": 125})
+    prefs = preferences.load_preferences()
+    assert prefs["window_mode"] == "window" and prefs["ui_scale"] == 125
+    assert prefs["theme"] == "light"
     assert preferences.window_args({"window_mode": "window"}) == ["--window-size=1400,900"]
     assert preferences.window_args({"window_mode": "fullscreen"}) == ["--start-fullscreen"]
 
 
-def test_invalid_value_rejected_and_corrupt_file_falls_back(tmp_path):
+def test_invalid_values_rejected():
     with pytest.raises(ValueError):
         preferences.save_preferences({"window_mode": "huge"})
+    with pytest.raises(ValueError):
+        preferences.save_preferences({"no_such_key": 1})
+    with pytest.raises(ValueError):
+        preferences.save_preferences({"autosave": 1})  # bool expected, not int
+
+
+def test_corrupt_or_tampered_file_falls_back():
     preferences.PREFS_FILE.write_text("{not json", encoding="utf-8")
-    assert preferences.load_preferences() == {"window_mode": "maximized"}
+    assert preferences.load_preferences() == preferences.DEFAULTS
+    preferences.PREFS_FILE.write_text('{"ui_scale": 999, "theme": "dark"}', encoding="utf-8")
+    prefs = preferences.load_preferences()
+    assert prefs["ui_scale"] == 100 and prefs["theme"] == "dark"
 
 
-def test_api_roundtrip():
+def test_api_roundtrip_and_reset():
     client = TestClient(app)
-    assert client.get("/preferences").json() == {"window_mode": "maximized"}
+    assert client.get("/preferences").json() == preferences.DEFAULTS
     assert client.put("/preferences", json={"window_mode": "fullscreen"}).json()["window_mode"] == "fullscreen"
     assert client.get("/preferences").json()["window_mode"] == "fullscreen"
     assert client.put("/preferences", json={"window_mode": "x"}).status_code == 422
+    assert client.post("/preferences/reset").json() == preferences.DEFAULTS
+    info = client.get("/preferences/info").json()
+    assert info["app_version"] and info["cases_dir"]

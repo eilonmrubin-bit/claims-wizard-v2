@@ -10,14 +10,18 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+import os
+import sys
+from pathlib import Path
+
+from fastapi import Body, FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .ssot import SSOT, SSOTInput
 from .pipeline import run_full_pipeline
 from .errors import PipelineError
 from .reference import build_reference
-from .preferences import load_preferences, save_preferences
+from .preferences import load_preferences, reset_preferences, save_preferences
 from .utils.snapshots import (
     get_day_snapshot,
     get_week_snapshot,
@@ -1032,22 +1036,45 @@ async def snapshot_month(request: MonthSnapshotRequest) -> SnapshotResponse:
         )
 
 
-class PreferencesUpdate(BaseModel):
-    window_mode: str | None = None
-
-
 @app.get("/preferences")
 def get_preferences() -> dict:
-    """Desktop-app preferences (window mode)."""
+    """Program preferences (look, behaviour, window)."""
     return load_preferences()
 
 
 @app.put("/preferences")
-def put_preferences(update: PreferencesUpdate) -> dict:
+def put_preferences(changes: dict[str, Any] = Body(...)) -> dict:
     try:
-        return save_preferences(update.model_dump(exclude_none=True))
+        return save_preferences(changes)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
+
+
+@app.post("/preferences/reset")
+def post_preferences_reset() -> dict:
+    return reset_preferences()
+
+
+@app.get("/preferences/info")
+def get_preferences_info() -> dict:
+    """Read-only facts shown in the settings dialog."""
+    from . import cases as cases_module
+    return {
+        "app_version": app.version,
+        "cases_dir": str(Path(cases_module.CASES_DIR).resolve()),
+        "can_open_folder": sys.platform == "win32",
+    }
+
+
+@app.post("/preferences/open-cases-folder")
+def post_open_cases_folder() -> dict:
+    """Open the case folder in Windows Explorer (local desktop app only)."""
+    from . import cases as cases_module
+    if sys.platform != "win32":
+        raise HTTPException(status_code=501, detail="זמין רק בתוכנה המותקנת ב-Windows")
+    cases_module.ensure_cases_dir()
+    os.startfile(cases_module.CASES_DIR)  # type: ignore[attr-defined]
+    return {"opened": True}
 
 
 @app.get("/reference")

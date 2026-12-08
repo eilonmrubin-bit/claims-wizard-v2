@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Popover } from 'antd';
 import { CloseOutlined, QuestionCircleOutlined } from '@ant-design/icons';
+import { usePreferences } from '../preferences';
 
 export interface HelpContent {
   title: string;
@@ -40,8 +41,10 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
     setOpen(true);
   }, [close]);
 
+  const hoverOpens = usePreferences().prefs.help_mode === 'hover';
   const hoverIn = () => {
     window.clearTimeout(timer.current);
+    if (!hoverOpens) return;
     if (!open) timer.current = window.setTimeout(show, OPEN_DELAY);
   };
   const hoverOut = () => {
