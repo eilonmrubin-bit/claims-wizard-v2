@@ -178,6 +178,14 @@ export interface LodgingInput {
 }
 
 /** Details used only by the statement-of-claim export (כתב תביעה) */
+/** Another plaintiff in the claim document (not used in calculation) */
+export interface AdditionalPlaintiff {
+  first_name?: string;
+  last_name?: string;
+  id_number?: string;
+  gender?: 'male' | 'female';
+}
+
 export interface ClaimDocumentInput {
   court_city?: string;
   case_number?: string;
@@ -190,8 +198,8 @@ export interface ClaimDocumentInput {
   plaintiff_gender?: 'male' | 'female';
   /** נתבעת / נתבע (default female) */
   defendant_gender?: 'male' | 'female';
-  /** תובעים / תובעות (with plaintiff_gender) */
-  plaintiff_plural?: boolean;
+  /** More plaintiffs (claim document only). One or more = plural wording */
+  additional_plaintiffs?: AdditionalPlaintiff[];
   /** נתבעות / נתבעים (with defendant_gender) */
   defendant_plural?: boolean;
   /** unpaid_wages | prior_notice | unlawful_dismissal | section_26 | notice_law → amount */

@@ -310,7 +310,8 @@ class TestGender:
     def test_general_rules_about_employee_untouched(self):
         """A sentence quoting the extension order about "עובד" keeps the masculine singular."""
         ssot = _computed_ssot(termination_reason="fired", industry="construction")
-        ssot["input"]["claim_document"] = {"plaintiff_gender": "female", "plaintiff_plural": True}
+        ssot["input"]["claim_document"] = {"plaintiff_gender": "female",
+                                             "additional_plaintiffs": [{"gender": "female"}]}
         text = _text(_export(ssot))
         assert "צו ההרחבה קובע כי עובד זכאי ל-9 ימי חג" in text
         assert "בהתאם ל\"ותקו הענפי\"" in text
@@ -318,8 +319,13 @@ class TestGender:
 
     def test_plural_plaintiffs_and_defendants(self):
         """User 09.12.2026: תובעים/תובעות and נתבעות/נתבעים, gender from the same choice."""
-        text = "\n".join(self._paras(plaintiff_plural=True, defendant_plural=True))
-        assert "התובעים, ילידי 1980, תושבי" in text
+        text = "\n".join(self._paras(
+            plaintiff_gender="female", defendant_plural=True,
+            additional_plaintiffs=[{"first_name": "דנה", "last_name": "לוי", "id_number": "111", "gender": "female"},
+                                   {"first_name": "משה", "gender": "male"}]))
+        assert "1. John Doe ת.ז 123456789" in text
+        assert "2. דנה לוי ת.ז 111" in text and "3. משה ת.ז [ת.ז]" in text
+        assert "התובעים, ילידי [שנות לידה], תושבי" in text  # one man → masculine plural
         assert "התובעים עבדו בשרות הנתבעות כ" in text
         assert "אז פיטרו הנתבעות את התובעים" in text
         assert "סך חובותיהן של הנתבעות לתובעים" in text
@@ -329,10 +335,19 @@ class TestGender:
         for word in ("התובע ", "התובע,", "הנתבעת", "שילמה", "עבודתו", "שכרו ", "זכאי התובע"):
             assert word not in text, word
 
+    def test_additional_plaintiffs_parsed(self):
+        ssot = _computed_ssot(claim_document={"additional_plaintiffs": [
+            {"first_name": " דנה ", "gender": "female"}, "junk", {"gender": "x"}]})
+        extra = ssot["input"]["claim_document"]["additional_plaintiffs"]
+        assert extra == [
+            {"first_name": "דנה", "last_name": None, "id_number": None, "gender": "female"},
+            {"first_name": None, "last_name": None, "id_number": None, "gender": "male"}]
+
     def test_plural_female_plaintiffs_male_defendants(self):
-        text = "\n".join(self._paras(plaintiff_gender="female", plaintiff_plural=True,
+        text = "\n".join(self._paras(plaintiff_gender="female", additional_plaintiffs=[{"gender": "female"}],
                                      defendant_gender="male", defendant_plural=True))
-        assert "התובעות, ילידות 1980, תושבות" in text
+        assert "התובעות, ילידות [שנות לידה], תושבות" in text
+        assert "2. [שם] ת.ז [ת.ז]" in text
         assert "אז פיטרו הנתבעים את התובעות" in text
         assert "סך חובותיהם של הנתבעים לתובעות" in text
         assert "התובעות יהיו מיוצגות בהליך זה ע\"י בא כוחן" in text

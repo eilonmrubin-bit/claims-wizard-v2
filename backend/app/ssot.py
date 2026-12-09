@@ -144,6 +144,15 @@ class DefendantDetails:
 
 
 @dataclass
+class AdditionalPlaintiff:
+    """Another plaintiff in the statement of claim. Not used in calculation."""
+    first_name: str | None = None
+    last_name: str | None = None
+    id_number: str | None = None
+    gender: str = "male"                     # "male" = תובע | "female" = תובעת
+
+
+@dataclass
 class ClaimDocumentInput:
     """Details used only by the statement-of-claim export (כתב תביעה). Not used in calculation."""
     court_city: str | None = None            # בית הדין (עיר). ריק = לפי המחוז
@@ -155,7 +164,8 @@ class ClaimDocumentInput:
     termination_details: str | None = None   # נסיבות הפסקת העבודה
     plaintiff_gender: str = "male"           # "male" = תובע | "female" = תובעת
     defendant_gender: str = "female"         # "female" = נתבעת | "male" = נתבע
-    plaintiff_plural: bool = False           # True = תובעים / תובעות
+    # תובעים נוספים (מעבר לעובד שבפרטי העובד). יש לפחות אחד = לשון רבים
+    additional_plaintiffs: list["AdditionalPlaintiff"] = field(default_factory=list)
     defendant_plural: bool = False           # True = נתבעות / נתבעים
     # Components the app does not calculate, amount per id:
     # unpaid_wages, prior_notice, unlawful_dismissal, section_26, notice_law

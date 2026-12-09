@@ -1,6 +1,6 @@
 import { Form, Input, InputNumber, Radio, Row, Col } from 'antd';
 import type { EditorSectionProps } from '../types';
-import { PARTY_FORMS, partyForm, type PartyForm } from './partyForm';
+import AdditionalPlaintiffs from './AdditionalPlaintiffs';
 import { birthYearError, birthYearRange, israeliIdWarning, parseInteger } from '../formValidation';
 
 export type PersonalSectionProps = Pick<
@@ -68,22 +68,18 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
           />
         </Form.Item>
       </Col>
-      <Col span={12}>
+      <Col span={6}>
         <Form.Item label="בכתב התביעה">
           <Radio.Group
-            value={partyForm(formData.claim_document?.plaintiff_gender === 'female', formData.claim_document?.plaintiff_plural === true)}
-            onChange={(e) => {
-              const { female, plural } = PARTY_FORMS[e.target.value as PartyForm];
-              updateNestedField('claim_document', 'plaintiff_gender', female ? 'female' : 'male');
-              updateNestedField('claim_document', 'plaintiff_plural', plural);
-            }}
+            value={formData.claim_document?.plaintiff_gender === 'female' ? 'female' : 'male'}
+            onChange={(e) => updateNestedField('claim_document', 'plaintiff_gender', e.target.value)}
             optionType="button"
-            options={[
-              { value: 'm', label: 'תובע' }, { value: 'f', label: 'תובעת' },
-              { value: 'mp', label: 'תובעים' }, { value: 'fp', label: 'תובעות' },
-            ]}
+            options={[{ value: 'male', label: 'תובע' }, { value: 'female', label: 'תובעת' }]}
           />
         </Form.Item>
+      </Col>
+      <Col span={24}>
+        <AdditionalPlaintiffs formData={formData} updateNestedField={updateNestedField} />
       </Col>
     </Row>
   );
