@@ -665,6 +665,17 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 dr = daily_lookup.get(d)
                 return bool(dr) and ep_salary_type.get(dr.effective_period_id) == SalaryType.MONTHLY
 
+            # Holiday pay on a holiday actually worked: due on top of the work pay by default
+            # (Ilan ruling). Some arrangements (e.g. guarding and security) give a holiday-work
+            # premium instead: right_toggles.holidays.pay_when_worked = false (user, 09.12.2026)
+            pay_when_worked = ssot.input.right_toggles.get("holidays", {}).get("pay_when_worked", True)
+
+            def is_worked_excluded(d: date) -> bool:
+                if pay_when_worked:
+                    return False
+                dr = daily_lookup.get(d)
+                return bool(dr) and bool(dr.shift_templates)
+
             def get_daily_salary(d: date) -> Decimal:
                 dr = daily_lookup.get(d)
                 if dr:
@@ -696,6 +707,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 is_employed_in_year=is_employed_in_year,
                 election_day_eligible=(ssot.input.industry == "construction"),
                 is_monthly_excluded=is_monthly_excluded,
+                is_worked_excluded=is_worked_excluded,
             )
 
             removed_dates = {ph.date for ph in ssot.pattern_holidays}
