@@ -14,7 +14,6 @@ from app.modules.overtime.stage8_pricing import (
     calculate_grand_total,
     RATE_MULTIPLIERS,
     CLAIM_MULTIPLIERS_FULL,
-    CLAIM_MULTIPLIERS_NO_REST,
 )
 from app.ssot import Shift, PeriodMonthRecord
 
@@ -83,11 +82,6 @@ class TestClaimMultipliers:
         assert CLAIM_MULTIPLIERS_FULL[(1, True)] == Decimal("0.75")
         assert CLAIM_MULTIPLIERS_FULL[(2, True)] == Decimal("1.00")
 
-    def test_rest_day_claim_no_rest_premium(self):
-        """Rest day claims when employer paid rest premium: 0%, 25%, 50%."""
-        assert CLAIM_MULTIPLIERS_NO_REST[(0, True)] == Decimal("0.00")
-        assert CLAIM_MULTIPLIERS_NO_REST[(1, True)] == Decimal("0.25")
-        assert CLAIM_MULTIPLIERS_NO_REST[(2, True)] == Decimal("0.50")
 
 
 class TestPriceShift:
@@ -201,25 +195,6 @@ class TestPriceShift:
         # Rest tier1: 1 × 40 × 0.75 = 30
         # Total: 100
         assert result.claim_amount == Decimal("100")
-
-    def test_employer_paid_rest_premium(self):
-        """When employer paid rest premium, rest window = 0% for regular."""
-        shift = create_shift(
-            "s1", "ep1", date(2024, 6, 1),
-            rest_regular=Decimal("7"),
-            rest_tier1=Decimal("2"),
-        )
-
-        result = price_shift(
-            shift,
-            hourly_wage=Decimal("50"),
-            employer_paid_rest_premium=True,
-        )
-
-        # Regular: 7 × 50 × 0.00 = 0 (not 0.50)
-        # Tier1: 2 × 50 × 0.25 = 25 (not 0.75)
-        # Total: 25
-        assert result.claim_amount == Decimal("25")
 
     def test_breakdown_contains_all_segments(self):
         """Breakdown includes all non-zero hour segments."""

@@ -467,11 +467,7 @@ Only for a salary tier marked global (`is_global`, salary-conversion/SKILL.md). 
 - Monthly global (`overtime_base_unpaid`): every tier 1/2 hour is claimed at 100% + the premium.
 - Daily / per-shift global: a daily or per-shift wage on a fixed weekly pattern pays for a legal full day only (8.4 h in a 5-day pattern, 8 h in a 6-day pattern; `period_month_records.daily_pay_covers_hours`, salary-conversion/SKILL.md). In each day, the hours beyond it (day's net hours − full day) were never paid, so their claim is **100% + the premium** (e.g. 125% / 150% / 175% / 200%) instead of the premium only. They are the day's last hours: taken from the latest shift of the day, and within a shift from the highest tier first (rest tier 2, tier 2, rest tier 1, tier 1, rest tier 0, tier 0). The breakdown row is marked `unpaid_base = true`.
 
-**Toggle: "Employer paid rest premium"** — If ON:
-- Rest window Tier 0 claim = 0% (instead of 50%)
-- Rest window Tier 1 claim = 25% (instead of 75%)
-- Rest window Tier 2 claim = 50% (instead of 100%)
-- (Essentially: only the OT bonus, not the rest premium)
+**No "employer paid rest premium" option** (user decision 09.12.2026): an employer who paid the rest premium but not the overtime premium does not occur in practice. The rest premium is always claimed (rest window: 50% / 75% / 100%).
 
 **Toggle: "Employer paid base salary"** — If OFF:
 - Base salary gap goes to "salary completion" (השלמת שכר מולן) section, not here
@@ -517,8 +513,6 @@ mult(row) = row.claim_multiplier − (1 if claim_scope == "premium_only" and row
 
 amount(row) = hourly(row) × mult(row) × counted_hours(row)
 ```
-
-The rest-premium toggle (`employer_paid_rest`) applies exactly as in the legal calculation (it is already in `row.claim_multiplier`).
 
 **Limitation:** each alternative's monthly amounts are filtered by the same general limitation window as the legal overtime (`filter_monthly_results`).
 
@@ -651,7 +645,6 @@ Each pipeline stage must be independently testable with known inputs → expecte
 
 ```
 hourly_wage = SSOT.period_month_records[shift.effective_period_id, shift.month].salary_hourly
-employer_paid_rest_premium = SSOT.right_toggles["overtime"]["employer_paid_rest"]
 
 For each hour in a shift:
   tier = 0 | 1 | 2  (from stages 5-6)
@@ -663,13 +656,10 @@ For each hour in a shift:
     rate_multiplier = {0: 1.50, 1: 1.75, 2: 2.00}[tier]
   
   # What goes in the overtime CLAIM section:
-  if employer_paid_rest_premium:
-    claim_multiplier = {0: 0.00, 1: 0.25, 2: 0.50}[tier]  # same for rest and regular
+  if not in_rest:
+    claim_multiplier = {0: 0.00, 1: 0.25, 2: 0.50}[tier]
   else:
-    if not in_rest:
-      claim_multiplier = {0: 0.00, 1: 0.25, 2: 0.50}[tier]
-    else:
-      claim_multiplier = {0: 0.50, 1: 0.75, 2: 1.00}[tier]
+    claim_multiplier = {0: 0.50, 1: 0.75, 2: 1.00}[tier]
   
   claim_amount = hourly_wage × claim_multiplier × hours_at_this_rate
 ```

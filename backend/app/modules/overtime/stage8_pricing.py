@@ -25,7 +25,7 @@ RATE_MULTIPLIERS = {
 }
 
 # Claim multipliers (difference from base pay)
-# When employer_paid_rest_premium is False
+# (the rest premium is always claimed: user decision 09.12.2026, no "rest premium paid" option)
 CLAIM_MULTIPLIERS_FULL = {
     # (tier, in_rest) -> claim_multiplier
     (0, False): Decimal("0.00"),  # Regular hours - no claim
@@ -36,16 +36,6 @@ CLAIM_MULTIPLIERS_FULL = {
     (2, True): Decimal("1.00"),   # Rest + OT tier 2
 }
 
-# Claim multipliers when employer_paid_rest_premium is True
-# (only OT bonus, not rest premium)
-CLAIM_MULTIPLIERS_NO_REST = {
-    (0, False): Decimal("0.00"),
-    (1, False): Decimal("0.25"),
-    (2, False): Decimal("0.50"),
-    (0, True): Decimal("0.00"),   # No rest premium claim
-    (1, True): Decimal("0.25"),   # Only OT tier 1
-    (2, True): Decimal("0.50"),   # Only OT tier 2
-}
 
 
 @dataclass
@@ -86,7 +76,6 @@ def _get_hourly_wage(
 def price_shift(
     shift: Shift,
     hourly_wage: Decimal,
-    employer_paid_rest_premium: bool = False,
     unpaid_hours: Decimal = Decimal("0"),
 ) -> PricingResult:
     """Calculate claim amount for a single shift.
@@ -96,7 +85,6 @@ def price_shift(
     Args:
         shift: The shift with OT tiers and rest window hours filled
         hourly_wage: The hourly wage for this shift
-        employer_paid_rest_premium: If True, exclude rest premium from claim
         unpaid_hours: Hours of this shift beyond the full day a daily / per-shift wage
             pays for (user decision 09.12.2026). Their base pay (100%) was never paid,
             so they are claimed at 100% + the premium. Taken from the highest tier first.
@@ -104,10 +92,7 @@ def price_shift(
     Returns:
         PricingResult with total claim amount and breakdown
     """
-    claim_multipliers = (
-        CLAIM_MULTIPLIERS_NO_REST if employer_paid_rest_premium
-        else CLAIM_MULTIPLIERS_FULL
-    )
+    claim_multipliers = CLAIM_MULTIPLIERS_FULL
 
     breakdown = []
     total_claim = Decimal("0")
@@ -169,14 +154,12 @@ def price_shift(
 def run_pricing(
     shifts: list[Shift],
     period_month_records: dict[tuple[str, tuple[int, int]], PeriodMonthRecord],
-    employer_paid_rest_premium: bool = False,
 ) -> list[Shift]:
     """Run pricing on all shifts.
 
     Args:
         shifts: List of shifts with OT tiers and rest window hours filled
         period_month_records: Map of (effective_period_id, month) -> record
-        employer_paid_rest_premium: If True, exclude rest premium from claim
 
     Returns:
         List of shifts with claim_amount and pricing_breakdown filled
@@ -214,7 +197,7 @@ def run_pricing(
     for shift in shifts:
         hourly_wage = _get_hourly_wage(shift, period_month_records)
 
-        result = price_shift(shift, hourly_wage, employer_paid_rest_premium,
+        result = price_shift(shift, hourly_wage,
                              unpaid_per_shift.get(id(shift), Decimal("0")))
 
         shift.claim_amount = result.claim_amount

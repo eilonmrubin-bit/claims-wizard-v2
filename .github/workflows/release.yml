@@ -75,6 +75,7 @@ jobs:
             --add-data "$root\backend\settings.json;." `
             --add-data "$root\backend\data\*.csv;data" `
             --add-data "$root\backend\data\shabbat_times;data\shabbat_times" `
+            --add-data "$root\backend\data\holiday_times;data\holiday_times" `
             --add-data "$root\backend\data\travel_allowance;data\travel_allowance" `
             --add-data "$root\backend\data\meal_allowance;data\meal_allowance" `
             --collect-submodules uvicorn `
