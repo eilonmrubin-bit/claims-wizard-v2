@@ -1,6 +1,7 @@
 /**
  * Week-level buttons: copy / paste week (cyclic patterns) and clear all days.
- * "bar" sits above the grid, "row" in the week's row label.
+ * "bar" sits above the grid, "row" in the week's row label. In the row the copy and paste
+ * buttons show their shortcuts, which work while the week header has the focus.
  */
 
 import React from 'react';
@@ -30,12 +31,12 @@ export const WeekActions: React.FC<WeekActionsProps> = ({
       {onCopyWeek && (
         <>
           <Button size="small" type={row ? 'text' : undefined} icon={<CopyOutlined />} onClick={onCopyWeek}>
-            העתק שבוע
+            העתק שבוע{row && <kbd dir="ltr">Ctrl+C</kbd>}
           </Button>
           {hasCopiedWeek && (
             row ? (
               <Button size="small" type="text" icon={<SnippetsOutlined />} onClick={onPasteWeek}>
-                הדבק שבוע
+                הדבק שבוע<kbd dir="ltr">Ctrl+V</kbd>
               </Button>
             ) : (
               <Button size="small" icon={<SnippetsOutlined />} type="primary" ghost onClick={onPasteWeek}>

@@ -44,6 +44,7 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
   inputMode,
   onInputModeChange,
   onChange,
+  weekIndex,
   onCopyWeek,
   onPasteWeek,
   hasCopiedWeek,
@@ -52,6 +53,22 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
 }) => {
   const editor = useWeekEditor({ rawWorkDays, rawPerDay, defaultShifts, defaultBreaks, perDayUsesDefaultBreaks, onChange });
   const { workDays, selection, setSelection, selectedDay, weekRef, copiedDay, isWorkDay, pasteToDays, clearDays, clearAllDays, handleWeekKeyDown } = editor;
+
+  // Week header focused (click on it or Tab): Ctrl+C / Ctrl+V copy and paste the whole week.
+  // Matched on the physical key (event.code), so they also work with a Hebrew keyboard layout.
+  const handleRowLabelKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
+    if (mod && e.code === 'KeyC' && onCopyWeek) {
+      e.preventDefault();
+      e.stopPropagation();
+      onCopyWeek();
+    } else if (mod && e.code === 'KeyV' && onPasteWeek && hasCopiedWeek) {
+      e.preventDefault();
+      e.stopPropagation();
+      onPasteWeek();
+    }
+  };
 
   const weekActions = (variant: 'bar' | 'row') => (
     <WeekActions
@@ -84,7 +101,13 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
         onKeyDown={handleWeekKeyDown}
       >
         {rowLabel && (
-          <div className="wp-row-label">
+          <div
+            className="wp-row-label"
+            tabIndex={onCopyWeek ? 0 : undefined}
+            role={onCopyWeek ? 'group' : undefined}
+            aria-label={weekIndex !== undefined ? `שבוע ${weekIndex + 1}` : undefined}
+            onKeyDown={onCopyWeek ? handleRowLabelKeyDown : undefined}
+          >
             {rowLabel}
             {weekActions('row')}
           </div>

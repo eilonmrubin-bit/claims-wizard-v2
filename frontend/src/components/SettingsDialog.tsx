@@ -235,7 +235,8 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
               <Row title="עורך הדפוסים">
                 <span className="set-value">
                   Ctrl+C העתק יום · Ctrl+V הדבק · Delete נקה · חיצים מעבר בין ימים ·
-                  Ctrl+לחיצה או Shift+לחיצה (או Shift+חיצים) בחירת כמה ימים · Esc סיום העתקה
+                  Ctrl+לחיצה או Shift+לחיצה (או Shift+חיצים) בחירת כמה ימים · Esc סיום העתקה ·
+                  בדפוס מחזורי, על כותרת השבוע: Ctrl+C העתק שבוע · Ctrl+V הדבק שבוע
                 </span>
               </Row>
             </>
