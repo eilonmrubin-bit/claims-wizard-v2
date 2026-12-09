@@ -308,9 +308,14 @@ function eve_of_rest(rest_day):
 A holiday that falls in a period whose salary tier is **monthly** is excluded by default with reason "עובד בשכר חודשי: דמי החג כלולים בשכר החודשי" (the monthly salary is not reduced in a month with holidays).
 Input toggle: `right_toggles.holidays.include_monthly` (default `false`). When `true`, monthly periods are treated like the others. Election day is not affected.
 
-## Holiday on a Pattern Work Day (החלטת המשתמש, 08.12.2026)
+## Holiday on a Pattern Work Day (החלטת המשתמש, 08.12.2026 + 09.12.2026)
 
-A holiday that falls on a pattern work day is not a work day: pipeline step 1b empties its shift templates (no shift, overtime or travel day). Its net pattern hours are kept, so job scope (from the pattern) is not reduced. The holiday entry is flagged `removed_from_pattern`, and the results show an explanation in the holidays table and under the claim summary.
+Input `worked_on_holidays` (default **true**, user decision 09.12.2026):
+
+- **true:** the holiday stays a work day. Its shifts are kept, its hours from the holiday's entry to exit are priced like the rest day in overtime (overtime-calculation/SKILL.md §7.1), a travel day is counted, and **holiday pay is due in addition** (double pay: pay for the work + holiday pay). National Labor Court, Ilan (ע"ע 24481-11-17, 1.6.2020).
+- **false:** as below.
+
+When `worked_on_holidays = false`, a holiday that falls on a pattern work day is not a work day: pipeline step 1b empties its shift templates (no shift, overtime or travel day). Its net pattern hours are kept, so job scope (from the pattern) is not reduced. The holiday entry is flagged `removed_from_pattern`, and the results show an explanation in the holidays table and under the claim summary.
 
 ## Week Type Source
 

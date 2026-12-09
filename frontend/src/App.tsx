@@ -5,7 +5,6 @@ import {
   Button,
   Collapse,
   Spin,
-  message,
   Tabs,
   Modal,
 } from 'antd';
@@ -23,11 +22,10 @@ import { readUsedDays } from './utils/vacationUsedDays';
 import HomeScreen from './components/HomeScreen';
 import UpdateBanner from './components/UpdateBanner';
 import CaseDropZone from './app/CaseDropZone';
-import { useGlobalShortcuts } from './app/useGlobalShortcuts';
 import FormNavigator, { SectionStatusChip } from './components/FormNavigator';
 import ReferencePanel from './components/ReferencePanel';
 import SettingsDialog from './components/SettingsDialog';
-import { cachedPreferences, useEffectiveTheme, usePreferences } from './preferences';
+import { cachedPreferences, usePreferences } from './preferences';
 import { computeSectionStatus } from './components/formSections';
 import { useFormProgress } from './hooks/useFormProgress';
 import { sectionHelp } from './helpTexts';
@@ -37,11 +35,14 @@ import type {
   SSOTInput,
   PerDayShifts,
 } from './types';
+import { useCaseSession } from './app/useCaseSession';
+import ErrorBoundary from './app/ErrorBoundary';
 import { buildTheme } from './app/theme';
-import type { ColorMode } from './app/theme';
+import AntdDarkVars, { APP_CSS_VAR_KEY } from './app/AntdDarkVars';
+import { useStaticPopupTheme } from './app/staticPopupTheme';
 import { FORM_SECTIONS } from './app/constants';
 import { createEmptyInput } from './app/helpers';
-import type { EditorSectionProps, SeniorityUnit } from './app/types';
+import type { EditorSectionProps } from './app/types';
 import { useLodgingHandlers } from './app/useLodgingHandlers';
 import { usePatternHandlers } from './app/usePatternHandlers';
 import { useSnapHandlers } from './app/useSnapHandlers';
@@ -74,34 +75,28 @@ function App() {
     redo,
     canUndo,
     canRedo,
-    resetHistory,
+    replaceState,
   } = useUndoRedo<SSOTInput>(createEmptyInput(), { maxHistory: 50, debounceMs: 500 });
   const progress = useFormProgress(formData);
-  const { prefs, loaded: prefsLoaded, update: updatePrefs } = usePreferences();
-  const colorMode: ColorMode = useEffectiveTheme(prefs.theme);
-  const setColorMode = (m: ColorMode) => { void updatePrefs({ theme: m }); };
+  const { prefs, loaded: prefsLoaded } = usePreferences();
   const [referenceOpen, setReferenceOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', colorMode);
-    // Window frame colour (Edge/Chrome app window) follows the app's title bar
-    document.querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', colorMode === 'dark' ? '#0F1113' : '#2F3437');
-  }, [colorMode]);
   const motionOn = prefs.motion === 'on';
+  // The Ant Design theme is always the light one: dark mode only switches CSS variables
+  // (data-theme, see AntdDarkVars), so a theme switch never re-renders the page.
   // token.motion=false turns off Ant Design's own animations at the source
   const antdTheme = useMemo(() => {
-    const t = buildTheme(colorMode);
-    return { ...t, token: { ...t.token, motion: motionOn } };
-  }, [colorMode, motionOn]);
+    const t = buildTheme('light');
+    return { ...t, token: { ...t.token, motion: motionOn }, cssVar: { key: APP_CSS_VAR_KEY } };
+  }, [motionOn]);
+  // message / notification / Modal.confirm get the same theme (and dark colours)
+  useStaticPopupTheme(antdTheme);
   const [openSections, setOpenSections] = useState<string[]>(FORM_SECTIONS.map((s) => s.key));
   const openSection = (key: string) =>
     setOpenSections((prev) => (prev.includes(key) ? prev : [...prev, key]));
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [priorSeniorityUnit, setPriorSeniorityUnit] = useState<SeniorityUnit>('months');
-  const [totalSeniorityUnit, setTotalSeniorityUnit] = useState<SeniorityUnit>('months');
   const [jsonInput, setJsonInput] = useState('');
   const [jsonError, setJsonError] = useState<string | null>(null);
   // SNAP selection state: keyed by pattern/tier ID
@@ -125,106 +120,39 @@ function App() {
   }, [prefsLoaded, prefs.start_screen]);
 
   // Auto-save hook
-  const {
-    caseId,
-    saveStatus,
-    lastSavedAt,
-    hasUnsavedChanges,
-    save,
-    load,
-    createNewCase,
-    markDirty,
-    markClean,
-    cancelPendingSave,
-  } = useAutoSave(formData, {
+  const autoSave = useAutoSave(formData, {
     debounceMs: prefs.autosave_delay * 1000,
     enabled: viewMode === 'editor' && prefs.autosave,
+    warnOnUnload: prefs.confirm_unsaved,
   });
+  const { caseId, saveStatus, lastSavedAt, hasUnsavedChanges, save, markDirty } = autoSave;
 
-  // Handle loading a case
-  const handleLoadCase = async (loadCaseId: string) => {
-    // 1. Cancel any pending auto-save to prevent overwriting
-    cancelPendingSave();
-
-    const result = await load(loadCaseId);
-    if (result.success && result.input) {
-      // 2. Reset undo/redo history
-      resetHistory();
-
-      // 3. Update form state with loaded data
-      setFormData(result.input as unknown as SSOTInput);
-      setResult(result.cache?.ssot as Record<string, unknown> | null);
-
-      // 4. Mark as clean (this is the new baseline)
-      markClean();
-
-      // 5. Switch to editor view
-      setViewMode('editor');
-
-      if (result.version_warning) {
-        message.warning(result.version_warning);
-      }
-      if (result.version_changed) {
-        message.info('התיק נשמר בגרסה אחרת של התוכנה. לחצו "חשב זכויות" כדי לראות תוצאות');
-      } else if (result.needs_recalculation && result.cache) {
-        message.info('התוצאות עשויות להיות לא עדכניות - מומלץ לחשב מחדש');
-      }
-    } else {
-      message.error(result.error || 'שגיאה בטעינת התיק');
-    }
-  };
-
-  // Handle creating a new case
-  const handleNewCase = () => {
-    // 1. Cancel any pending auto-save
-    cancelPendingSave();
-
-    // 2. Reset undo/redo history
-    resetHistory();
-
-    // 3. Create new case ID
-    createNewCase();
-
-    // 4. Reset form to empty state
-    setFormData(createEmptyInput());
-    setResult(null);
-    setError(null);
-
-    // 5. Switch to editor view
-    setViewMode('editor');
-  };
-
-  // Handle leaving the editor (to the case list or the home screen)
-  const handleLeaveEditor = (target: 'list' | 'home') => {
-    if (viewMode === 'editor' && hasUnsavedChanges && prefs.confirm_unsaved) {
-      Modal.confirm({
-        title: 'שינויים לא שמורים',
-        content: 'יש שינויים שלא נשמרו. האם להמשיך בכל זאת?',
-        okText: 'המשך',
-        cancelText: 'ביטול',
-        okType: 'danger',
-        onOk: () => setViewMode(target),
-      });
-    } else {
-      setViewMode(target);
-    }
-  };
-  const handleBackToList = () => handleLeaveEditor('list');
-
-  // Window title follows the current page (shown in the desktop window frame)
+  const [modal, modalHolder] = Modal.useModal();
   const [editorTab, setEditorTab] = useState('form');
-  const caseTitle = formData.case_metadata.case_name || 'תיק ללא שם';
-  useEffect(() => {
-    const page =
-      viewMode === 'home' ? null
-      : viewMode === 'list' ? 'רשימת תיקים'
-      : editorTab === 'json' ? `${caseTitle} · קובץ נתונים`
-      : caseTitle;
-    document.title = page ? `${page} – אשף התביעות` : 'אשף התביעות';
-  }, [viewMode, editorTab, caseTitle]);
-
-  // Global keyboard shortcuts (Ctrl+S, Ctrl+Z, Ctrl+Y) - prevent browser defaults
-  useGlobalShortcuts({ caseId, formData, save, undo, redo });
+  // Each visit to the editor starts on the form tab
+  const [tabsViewMode, setTabsViewMode] = useState(viewMode);
+  if (tabsViewMode !== viewMode) {
+    setTabsViewMode(viewMode);
+    setEditorTab('form');
+  }
+  // Open / new / leave case, shortcuts, window title
+  const session = useCaseSession({
+    autoSave,
+    formData,
+    replaceState,
+    undo,
+    redo,
+    viewMode,
+    setViewMode,
+    editorTab,
+    autosaveOn: prefs.autosave,
+    confirmUnsaved: prefs.confirm_unsaved,
+    setResult,
+    setError,
+    modal,
+  });
+  const { caseTitle, handleLoadCase, handleNewCase } = session;
+  const handleBackToList = () => { void session.handleLeaveEditor('list'); };
 
   // Update nested fields
   const updateField = useCallback(<K extends keyof SSOTInput>(
@@ -259,16 +187,15 @@ function App() {
   const calculation = useCalculation({ formData, caseId, save, setLoading, setError, setResult });
   const { handleCalculate } = calculation;
   const jsonTabHandlers = useJsonTab({
+    formData,
     jsonInput,
     setJsonInput,
     setJsonError,
     setLoading,
     setError,
     setResult,
-    setFormData,
-    cancelPendingSave,
-    resetHistory,
-    createNewCase,
+    loadAsNewCase: session.loadAsNewCase,
+    showForm: () => setEditorTab('form'),
   });
 
   // Props shared by the editor form sections (each section picks what it uses)
@@ -276,10 +203,6 @@ function App() {
     formData,
     updateField,
     updateNestedField,
-    priorSeniorityUnit,
-    setPriorSeniorityUnit,
-    totalSeniorityUnit,
-    setTotalSeniorityUnit,
     copiedWeek,
     jsonInput,
     setJsonInput,
@@ -295,6 +218,7 @@ function App() {
 
   return (
     <ConfigProvider direction="rtl" locale={heIL} theme={antdTheme}>
+      <AntdDarkVars motion={motionOn} />
       <div className="app-container">
         {/* Loading overlay */}
         {loading && (
@@ -307,17 +231,14 @@ function App() {
         <AppChrome
           viewMode={viewMode}
           caseTitle={caseTitle}
-          formData={formData}
-          save={save}
+          onSave={() => { void save(); }}
           hasUnsavedChanges={hasUnsavedChanges}
           saveStatus={saveStatus}
-          undo={undo}
-          redo={redo}
+          undo={session.handleUndo}
+          redo={session.handleRedo}
           canUndo={canUndo}
           canRedo={canRedo}
           loading={loading}
-          colorMode={colorMode}
-          setColorMode={setColorMode}
           handleBackToList={handleBackToList}
           handleCalculate={handleCalculate}
           setViewMode={setViewMode}
@@ -327,7 +248,7 @@ function App() {
 
         <UpdateBanner />
         {/* A received case file: double-click or drag onto the window. Unsaved edits are saved first */}
-        <CaseDropZone onOpen={async (id) => { if (hasUnsavedChanges && viewMode === 'editor') await save(formData); handleLoadCase(id); }} />
+        <CaseDropZone onOpen={async (id) => { if (hasUnsavedChanges && viewMode === 'editor') await save(); handleLoadCase(id); }} />
 
         {/* Word-style status bar */}
         <StatusBar viewMode={viewMode} saveStatus={saveStatus} lastSavedAt={lastSavedAt} />
@@ -351,20 +272,24 @@ function App() {
           </aside>
         )}
         <div className="app-content view-enter" key={viewMode}>
+        <ErrorBoundary
+          backText="חזרה לרשימת התיקים"
+          onBack={() => { autoSave.closeCase(); setViewMode('list'); }}
+        >
 
         {/* Case list view */}
-        {viewMode === 'home' && (
+        {viewMode === 'home' && !session.restoring && (
           <HomeScreen
             onNewCase={handleNewCase}
             onOpenCases={() => setViewMode('list')}
             onOpenReference={() => setReferenceOpen(true)}
           />
         )}
-        {viewMode === 'list' && (
+        {viewMode === 'list' && !session.restoring && (
           <CaseList
             onSelectCase={handleLoadCase}
             onNewCase={handleNewCase}
-            hasUnsavedChanges={hasUnsavedChanges}
+            hasUnsavedChanges={false}
           />
         )}
 
@@ -373,7 +298,7 @@ function App() {
         <>
         <Tabs
           className="doc-tabs"
-          defaultActiveKey="form"
+          activeKey={editorTab}
           onChange={setEditorTab}
           items={[
             {
@@ -572,7 +497,7 @@ function App() {
         {result && (
           <ResultsView
             ssot={result}
-            input={{ lodging_input: formData.lodging_input, employment_periods: formData.employment_periods, work_patterns: formData.work_patterns }}
+            input={formData}
             vacationUsedDays={readUsedDays(formData.right_specific_inputs)}
             recalculating={loading}
             onApplyVacationUsedDays={(next) => {
@@ -584,8 +509,10 @@ function App() {
         )}
         </>
         )}
+        </ErrorBoundary>
         </div>
         </main>
+        {modalHolder}
       </div>
     </ConfigProvider>
   );

@@ -21,6 +21,7 @@ from . import __version__
 from .ssot import SSOT, SSOTInput
 from .pipeline import run_full_pipeline
 from .errors import PipelineError
+from .request_validation import humanize_pipeline_errors, validate_calculate_request
 from .reference import build_reference
 from .preferences import load_preferences, reset_preferences, save_preferences
 from .utils.snapshots import (
@@ -153,6 +154,7 @@ class CaseLoadResponse(BaseModel):
     needs_recalculation: bool = True
     error: str | None = None
     version_warning: str | None = None
+    last_modified: str | None = None
     version_changed: bool = False
 
 
@@ -464,6 +466,7 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
         district=District(data.get("district", "tel_aviv")),
         industry=data.get("industry", "general"),
         filing_date=parse_date(data.get("filing_date")),
+        worked_on_holidays=bool(data.get("worked_on_holidays", True)),
         termination_reason=TerminationReason(data["termination_reason"]) if data.get("termination_reason") else None,
         seniority_input=SeniorityInput(
             method=SeniorityMethod(seniority.get("method", "prior_plus_pattern")),
@@ -875,6 +878,18 @@ async def calculate(input_data: dict[str, Any]) -> CalculateResponse:
 
     PipelineError is returned as 400 with Hebrew error messages.
     """
+    # Validate the raw request first: clear Hebrew messages instead of parse/internal errors
+    request_errors = validate_calculate_request(input_data)
+    if request_errors:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "phase": "input_validation",
+                "module": "request_validation.py",
+                "errors": request_errors,
+            },
+        )
+
     try:
         # Reconstruct SSOTInput from dict
         ssot_input = _reconstruct_ssot_input(input_data)
@@ -898,6 +913,7 @@ async def calculate(input_data: dict[str, Any]) -> CalculateResponse:
                 }
                 for ve in error.errors
             ]
+            errors = humanize_pipeline_errors(errors, input_data)
             raise HTTPException(
                 status_code=400,
                 detail={
@@ -917,6 +933,7 @@ async def calculate(input_data: dict[str, Any]) -> CalculateResponse:
             }
             for ve in e.errors
         ]
+        errors = humanize_pipeline_errors(errors, input_data)
         raise HTTPException(
             status_code=400,
             detail={
@@ -1158,6 +1175,7 @@ async def load_case_endpoint(request: CaseLoadRequest) -> CaseLoadResponse:
         needs_recalculation=result.needs_recalculation,
         error=result.error,
         version_warning=result.version_warning,
+        last_modified=result.last_modified,
         version_changed=result.version_changed,
     )
 

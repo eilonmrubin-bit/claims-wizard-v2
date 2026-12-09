@@ -15,6 +15,8 @@ import {
 } from '@ant-design/icons';
 import type { HolidayEntry, HolidayYearResult, HolidaysResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatDate, translateDayOfWeek, PATTERN_HOLIDAY_NOTE } from '../format';
+import { ClaimTag } from '../ClaimStatus';
+import { rangeClaimStatus } from '../limitationStatus';
 
 // ============================================================================
 // ד. HolidaysBreakdown - פירוט דמי חגים
@@ -25,16 +27,16 @@ interface HolidaysBreakdownProps {
   limitation?: LimitationRightResult;
   generalWindow?: LimitationWindow;
   filingDate?: string;
+  /** Claimed amount (after limitation and deductions) from claim_summary */
+  claimAmount?: number;
 }
 
-export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, limitation: _limitation, generalWindow, filingDate: _filingDate }) => {
+export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, limitation, generalWindow, filingDate: _filingDate, claimAmount }) => {
   // Helper: check if a year is within the limitation window
   const isYearClaimable = (year: number): boolean => {
     if (!generalWindow?.effective_window_start) return true;
-    const windowStart = new Date(generalWindow.effective_window_start);
-    // Check if Dec 31 of the year is after the window start
-    const yearEnd = new Date(year, 11, 31);
-    return yearEnd >= windowStart;
+    // Dec 31 of the year is on or after the window start
+    return rangeClaimStatus(`${year}-01-01`, `${year}-12-31`, generalWindow.effective_window_start) !== 'excluded';
   };
 
   const renderEntitlement = (entry: HolidayEntry) => {
@@ -238,7 +240,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
           <GiftOutlined />
           <span>דמי חגים — פירוט שנתי</span>
           <Tag color="gold">{holidays.grand_total_days} ימים</Tag>
-          <Tag color="green">{formatCurrency(holidays.grand_total_claim)}</Tag>
+          <ClaimTag amount={claimAmount ?? limitation?.claimable_amount ?? holidays.grand_total_claim} />
         </Space>
       }
       className="results-card"

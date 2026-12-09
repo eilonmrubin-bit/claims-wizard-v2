@@ -1,8 +1,9 @@
-import { Form, Select, Row, Col } from 'antd';
+import { Form, Select, Row, Col, Switch } from 'antd';
 import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
+import { setTerminationReasonConfirmed } from '../../hooks/useFormProgress';
 import type { RestDay, District, TerminationReason } from '../../types';
 
 export type SettingsSectionProps = Pick<
@@ -15,7 +16,7 @@ export type SettingsSectionProps = Pick<
 export default function SettingsSection({ formData, updateField, updateRightToggle }: SettingsSectionProps) {
   return (
     <>
-      <Row gutter={16}>
+      <Row gutter={16} className="wrap-row">
         <Col span={6}>
           <Form.Item label={<HelpLabel text="יום מנוחה" help={fieldHelp.restDay} />}>
             <Select
@@ -49,9 +50,12 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
             <Select
               value={formData.industry}
               onChange={(v) => {
+                if (v === formData.industry) return;
                 updateField('industry', v);
-                // Training fund default: OFF for general, ON for industries with training fund
-                const hasTrainingFund = v !== 'general';
+                // Training fund default per industry (training-fund/SKILL.md): on where the
+                // industry has a training fund (construction, cleaning); off for general
+                // (custom tiers only) and agriculture (regular workers are not eligible)
+                const hasTrainingFund = v === 'construction' || v === 'cleaning';
                 updateRightToggle('training_fund', 'enabled', hasTrainingFund);
               }}
               style={{ width: '100%' }}
@@ -73,12 +77,13 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
           </Form.Item>
         </Col>
       </Row>
-      <Row gutter={16}>
+      <Row gutter={16} className="wrap-row">
         <Col span={6}>
           <Form.Item label={<HelpLabel text="סיבת סיום העסקה" help={fieldHelp.terminationReason} />}>
             <Select
               value={formData.termination_reason}
               onChange={(v: TerminationReason) => updateField('termination_reason', v)}
+              onSelect={() => setTerminationReasonConfirmed(true)}
               style={{ width: '100%' }}
               placeholder="בחר סיבה"
               allowClear
@@ -87,6 +92,14 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               <Select.Option value="resigned_as_fired">התפטר בדין מפוטר</Select.Option>
               <Select.Option value="resigned">התפטר</Select.Option>
             </Select>
+          </Form.Item>
+        </Col>
+        <Col span={6}>
+          <Form.Item label={<HelpLabel text="העובד עבד בחגים" help={fieldHelp.workedOnHolidays} />}>
+            <Switch
+              checked={formData.worked_on_holidays !== false}
+              onChange={(checked) => updateField('worked_on_holidays', checked)}
+            />
           </Form.Item>
         </Col>
       </Row>

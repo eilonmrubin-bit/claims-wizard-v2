@@ -1,12 +1,12 @@
 /**
  * TimeInput - Simple time input component.
  * Format: HH:MM (auto-inserts colon after 2 digits)
- * Auto-clamps to valid hours 00-23, minutes 00-59
+ * Out-of-range times (25:99) are shown as an error, never silently changed
  * Returns HH:mm:ss format
  */
 
-import React, { useState, useEffect } from 'react';
-import { Input } from 'antd';
+import React, { useState } from 'react';
+import { Input, Tooltip } from 'antd';
 
 interface TimeInputProps {
   value?: string;  // HH:mm:ss
@@ -26,20 +26,14 @@ const formatTimeInput = (raw: string): string => {
   return result;
 };
 
-const clampTime = (display: string): string => {
-  const parts = display.split(':');
-  if (parts.length !== 2) return display;
-
-  let h = parseInt(parts[0], 10);
-  let m = parseInt(parts[1], 10);
-
-  if (isNaN(h)) h = 0;
-  if (isNaN(m)) m = 0;
-
-  h = Math.min(Math.max(h, 0), 23);
-  m = Math.min(Math.max(m, 0), 59);
-
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+/** "HH:MM" when the time is real, null when the hour or the minutes are out of range */
+const validTime = (display: string): string | null => {
+  const m = /^(\d{2}):(\d{2})$/.exec(display);
+  if (!m) return null;
+  const h = parseInt(m[1], 10);
+  const min = parseInt(m[2], 10);
+  if (h > 23 || min > 59) return null;
+  return display;
 };
 
 const displayFromValue = (val: string): string => {
@@ -49,10 +43,15 @@ const displayFromValue = (val: string): string => {
 
 const TimeInput: React.FC<TimeInputProps> = ({ value, onChange, placeholder, style, size }) => {
   const [display, setDisplay] = useState(displayFromValue(value || ''));
+  const [invalid, setInvalid] = useState(false);
+  const [syncedValue, setSyncedValue] = useState(value || '');
 
-  useEffect(() => {
+  // A new value from outside replaces what is shown
+  if ((value || '') !== syncedValue) {
+    setSyncedValue(value || '');
     setDisplay(displayFromValue(value || ''));
-  }, [value]);
+    setInvalid(false);
+  }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value.replace(/[^\d:]/g, '');
@@ -60,10 +59,11 @@ const TimeInput: React.FC<TimeInputProps> = ({ value, onChange, placeholder, sty
     const cleaned = colonCount > 1 ? raw.replace(/:(?=.*:)/, '') : raw;
     const formatted = formatTimeInput(cleaned);
     setDisplay(formatted);
+    if (invalid) setInvalid(false);
   };
 
   const handleBlur = () => {
-    if (!display) { onChange(''); return; }
+    if (!display) { setInvalid(false); onChange(''); return; }
 
     let normalized = display;
 
@@ -76,21 +76,31 @@ const TimeInput: React.FC<TimeInputProps> = ({ value, onChange, placeholder, sty
       normalized = `0${digits[0]}:${digits[1]}${digits[2]}`;
     }
 
-    normalized = clampTime(normalized);
+    const time = validTime(normalized);
     setDisplay(normalized);
-    onChange(`${normalized}:00`);
+    if (!time) {
+      // Out of range (e.g. 25:99): show it as an error; the last valid time stays
+      setInvalid(true);
+      return;
+    }
+    setInvalid(false);
+    if (`${time}:00` !== value) onChange(`${time}:00`);
   };
 
   return (
-    <Input
-      value={display}
-      onChange={handleChange}
-      onBlur={handleBlur}
-      placeholder={placeholder || 'HH:MM'}
-      style={{ width: 80, textAlign: 'center', ...style }}
-      size={size}
-      maxLength={5}
-    />
+    <Tooltip open={invalid} title="שעה לא תקינה (00:00–23:59)" color="var(--c-danger)">
+      <Input
+        value={display}
+        onChange={handleChange}
+        onBlur={handleBlur}
+        placeholder={placeholder || 'HH:MM'}
+        status={invalid ? 'error' : undefined}
+        aria-invalid={invalid || undefined}
+        style={{ width: 80, textAlign: 'center', ...style }}
+        size={size}
+        maxLength={5}
+      />
+    </Tooltip>
   );
 };
 

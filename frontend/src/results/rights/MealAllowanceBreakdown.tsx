@@ -5,17 +5,16 @@ import {
   Statistic,
   Row,
   Col,
-  Tooltip,
   Space,
   Alert,
 } from 'antd';
 import {
-  ClockCircleOutlined,
   GiftOutlined,
-  CheckCircleOutlined,
 } from '@ant-design/icons';
 import type { MealAllowanceMonthlyBreakdown, MealAllowanceResult, LimitationWindow, LimitationRightResult } from '../types';
-import { formatCurrency, formatMonth } from '../format';
+import { formatCurrency, formatMonth, moneyFormatter, numberFormatter } from '../format';
+import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
+import { findPartialMonth, monthClaimStatus } from '../limitationStatus';
 
 // ====== Meal Allowance Breakdown ======
 
@@ -26,24 +25,15 @@ interface MealAllowanceBreakdownProps {
 }
 
 export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ mealAllowance, limitation, generalWindow }) => {
-  // Helper: check if a month is within the limitation window
-  const isMonthClaimable = (month: [number, number]): boolean => {
-    if (!generalWindow?.effective_window_start) return true;
-    const windowStart = new Date(generalWindow.effective_window_start);
-    const monthStart = new Date(month[0], month[1] - 1, 1);
-    return monthStart >= windowStart;
-  };
+  const windowStart = generalWindow?.effective_window_start;
+  const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
 
   const monthColumns = [
     {
       title: '',
       key: 'status',
       width: 32,
-      render: (_: unknown, record: MealAllowanceMonthlyBreakdown) => (
-        isMonthClaimable(record.month)
-          ? <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
-          : <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
-      ),
+      render: (_: unknown, record: MealAllowanceMonthlyBreakdown) => <ClaimStatusIcon status={monthStatus(record.month)} />,
     },
     {
       title: <span style={{ color: 'var(--c-text-2)' }}>חודש</span>,
@@ -69,20 +59,9 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
     {
       title: <span style={{ color: 'var(--c-text-2)' }}>סכום</span>,
       key: 'amount',
-      render: (_: unknown, record: MealAllowanceMonthlyBreakdown) => {
-        const excluded = !isMonthClaimable(record.month);
-        return (
-          <span
-            className="ltr-number"
-            style={{
-              color: excluded ? 'var(--c-text-2)' : 'var(--c-accent)',
-              textDecoration: excluded ? 'line-through' : 'none',
-            }}
-          >
-            {formatCurrency(record.claim_amount)}
-          </span>
-        );
-      },
+      render: (_: unknown, record: MealAllowanceMonthlyBreakdown) => (
+        <ClaimAmount amount={record.claim_amount} status={monthStatus(record.month)} partial={findPartialMonth(limitation?.partial_months, record.month)} />
+      ),
     },
   ];
 
@@ -140,7 +119,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
           <Statistic
             title={<span style={{ color: 'var(--c-text-2)' }}>סה״כ לילות</span>}
             value={mealAllowance.grand_total_nights}
-            precision={1}
+            formatter={numberFormatter(1)}
             valueStyle={{ color: 'var(--c-text)' }}
           />
         </Col>
@@ -148,7 +127,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
           <Statistic
             title={<span style={{ color: 'var(--c-text-2)' }}>שווי לפני התיישנות</span>}
             value={mealAllowance.grand_total_value}
-            precision={2}
+            formatter={moneyFormatter}
             suffix="₪"
             valueStyle={{ color: 'var(--c-accent)', fontWeight: 'bold' }}
           />
@@ -158,7 +137,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
             <Statistic
               title={<span style={{ color: 'var(--c-text-2)' }}>לאחר התיישנות</span>}
               value={limitation.claimable_amount || 0}
-              precision={2}
+              formatter={moneyFormatter}
               suffix="₪"
               valueStyle={{ color: 'var(--c-warn)' }}
             />
@@ -185,7 +164,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
                 pagination={false}
                 size="small"
                 style={{ marginTop: 8 }}
-                rowClassName={(record) => !isMonthClaimable(record.month) ? 'row-excluded' : ''}
+                rowClassName={(record) => monthStatus(record.month) === 'excluded' ? 'row-excluded' : ''}
               />
             ),
           },

@@ -1,7 +1,10 @@
 import { Form, Button, Row, Col } from 'antd';
-import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
+import { endBeforeStartError } from '../formValidation';
+import { DeleteItemButton } from './listItemControls';
+import { useClickGuard } from '../useClickGuard';
 
 export type EmploymentSectionProps = Pick<
   EditorSectionProps,
@@ -12,9 +15,12 @@ export type EmploymentSectionProps = Pick<
 >;
 
 export default function EmploymentSection({ formData, addEmploymentPeriod, updateEmploymentPeriod, removeEmploymentPeriod }: EmploymentSectionProps) {
+  const addGuarded = useClickGuard(addEmploymentPeriod);
   return (
     <div>
-      {formData.employment_periods.map((period, index) => (
+      {formData.employment_periods.map((period, index) => {
+        const rangeError = endBeforeStartError(period.start, period.end);
+        return (
         <div key={period.id} className="dynamic-list-item">
           <Row gutter={16} align="middle">
             <Col span={10}>
@@ -27,7 +33,7 @@ export default function EmploymentSection({ formData, addEmploymentPeriod, updat
               </Form.Item>
             </Col>
             <Col span={10}>
-              <Form.Item label="תאריך סיום">
+              <Form.Item label="תאריך סיום" validateStatus={rangeError ? 'error' : undefined} help={rangeError}>
                 <DateInput
                   value={period.end}
                   onChange={(v) => updateEmploymentPeriod(index, 'end', v)}
@@ -36,19 +42,19 @@ export default function EmploymentSection({ formData, addEmploymentPeriod, updat
               </Form.Item>
             </Col>
             <Col span={4}>
-              <Button
-                type="text"
-                danger
-                icon={<DeleteOutlined />}
-                onClick={() => removeEmploymentPeriod(index)}
+              <DeleteItemButton
+                onDelete={() => removeEmploymentPeriod(index)}
+                confirm={!!(period.start || period.end)}
+                ariaLabel={`מחיקת תקופה ${index + 1}`}
               >
                 מחק
-              </Button>
+              </DeleteItemButton>
             </Col>
           </Row>
         </div>
-      ))}
-      <Button type="dashed" onClick={addEmploymentPeriod} icon={<PlusOutlined />} block>
+        );
+      })}
+      <Button type="dashed" onClick={() => addGuarded()} icon={<PlusOutlined />} block>
         הוסף תקופת העסקה
       </Button>
     </div>

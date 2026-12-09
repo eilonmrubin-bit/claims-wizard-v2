@@ -1,0 +1,133 @@
+/**
+ * One day of the week strip: status tags, its shifts as calendar events,
+ * and its menu ("⋯" button and right-click).
+ */
+
+import React from 'react';
+import { Button, Tooltip, Dropdown } from 'antd';
+import { PlusOutlined, EllipsisOutlined } from '@ant-design/icons';
+import type { RestDay } from '../../types';
+import type { WeekEditor } from './useWeekEditor';
+import { DAY_NAMES, dayWarnings, getStatusTag, isOvernightShift } from './weekUtils';
+
+interface DayCellProps {
+  day: number;
+  restDay: RestDay;
+  editor: WeekEditor;
+}
+
+export const DayCell: React.FC<DayCellProps> = ({ day, restDay, editor }) => {
+  const { isWorkDay, dayData, selection, copiedDay, copySourceDay, startWorkDay, handleCellClick } = editor;
+  const active = isWorkDay(day);
+  const statusTag = getStatusTag(day, restDay);
+  const data = dayData(day);
+  const isSelected = selection.includes(day);
+  const isSource = copySourceDay === day;
+  const isTarget = copiedDay !== null && day !== copySourceDay;
+  const warn = active ? dayWarnings(data.shifts) : null;
+  const menu = editor.dayContextMenu(day);
+
+  const cellClass = [
+    'wp-day',
+    active ? 'is-work' : 'is-off',
+    isSelected ? 'is-selected' : '',
+    isSource ? 'is-source' : '',
+    !isSelected && !isSource && isTarget ? 'is-target' : '',
+  ].filter(Boolean).join(' ');
+
+  return (
+    <Dropdown menu={menu} trigger={['contextMenu']} rootClassName="wp-day-dropdown">
+      <Tooltip title={isTarget ? 'לחץ להדבקה (Esc או לחיצה מחוץ ללוח לסיום)' : 'לחץ לעריכה'} mouseEnterDelay={0.6}>
+        <div
+          className={cellClass}
+          role="button"
+          tabIndex={0}
+          data-day={day}
+          aria-label={DAY_NAMES[day]}
+          aria-pressed={isSelected}
+          onClick={(e) => handleCellClick(day, e)}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              handleCellClick(day, e);
+            }
+          }}
+        >
+          <div className="wp-day-head">
+            <span className="wp-day-name">{active ? 'עבודה' : 'חופש'}</span>
+            {(menu.items?.length ?? 0) > 0 && (
+              <Dropdown menu={menu} trigger={['click']} rootClassName="wp-day-dropdown">
+                <Button
+                  size="small"
+                  type="text"
+                  className="wp-day-menu"
+                  aria-label={`פעולות ליום ${DAY_NAMES[day]}`}
+                  icon={<EllipsisOutlined />}
+                  onClick={(e) => e.stopPropagation()}
+                />
+              </Dropdown>
+            )}
+          </div>
+
+          {/* Tag row is always present so shift times line up across all days */}
+          <div className="wp-day-tags">
+            {statusTag && (
+              <span className={`wp-tag ${statusTag === 'יום מנוחה' ? 'wp-tag-rest' : 'wp-tag-eve'}`}>{statusTag}</span>
+            )}
+            {isSource && <span className="wp-tag wp-tag-copied">הועתק</span>}
+            {warn && warn.overlaps.length > 0 && <span className="wp-tag wp-tag-warn">חפיפה</span>}
+            {warn && warn.overlaps.length === 0 && warn.fullDay.length > 0 && (
+              <span className="wp-tag wp-tag-warn">24 שעות</span>
+            )}
+          </div>
+
+          <div className="wp-day-body">
+            {active ? (
+              [...data.shifts]
+                .sort((a, b) => {
+                  const aKey = a.anchor === 'ends_here' ? '00:00:00' : a.start_time;
+                  const bKey = b.anchor === 'ends_here' ? '00:00:00' : b.start_time;
+                  return aKey.localeCompare(bKey);
+                })
+                .map((s, i) => (
+                  <div key={i} className={`wp-shift${isOvernightShift(s) ? ' is-night' : ''}`}>
+                    <bdi className="wp-shift-time">
+                      <span className="wp-t">{s.start_time.substring(0, 5)}</span>
+                      <span className="wp-t-sep">-</span>
+                      <wbr />
+                      <span className="wp-t wp-t-end">{s.end_time.substring(0, 5)}</span>
+                    </bdi>
+                    {s.break_minutes > 0 && (
+                      <span className="wp-shift-break">
+                        <span className="wp-break-long">הפסקה {s.break_minutes} דק׳</span>
+                        <span className="wp-break-short">הפ׳ {s.break_minutes}</span>
+                      </span>
+                    )}
+                  </div>
+                ))
+            ) : (
+              <>
+                <span className="wp-off-label">לא עובד</span>
+                {!isTarget && (
+                  <button
+                    type="button"
+                    className="wp-add-work"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      startWorkDay(day);
+                    }}
+                  >
+                    <PlusOutlined /> הוסף
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </Tooltip>
+    </Dropdown>
+  );
+};
+
+export default DayCell;

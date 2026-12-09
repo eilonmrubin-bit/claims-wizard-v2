@@ -2,6 +2,7 @@ import {
   Card,
   Table,
   Space,
+  Tooltip,
 } from 'antd';
 import {
   CalendarOutlined,
@@ -68,8 +69,16 @@ export const RightsTable: React.FC<{
       dataIndex: 'deduction_amount',
       key: 'deduction_amount',
       render: (v: number, record: ClaimSummaryRight) => {
-        const showDeduction = deductionResults?.[record.right_id]?.show_deduction;
-        if (!showDeduction || v === 0) return <span style={{ color: 'var(--c-text)' }}>-</span>;
+        const deduction = deductionResults?.[record.right_id];
+        if (!deduction?.show_deduction || v === 0) return <span style={{ color: 'var(--c-text)' }}>-</span>;
+        // Deduction ≥ the right: only the right's amount is deducted (net = 0), not the amount entered
+        if (deduction.warning) {
+          return (
+            <Tooltip title={<>סכום שהוזן: <span className="ltr-number">{formatCurrency(v)}</span></>}>
+              <span className="ltr-number" style={{ color: 'var(--c-danger)' }}>-{formatCurrency(record.after_limitation)}</span>
+            </Tooltip>
+          );
+        }
         return <span className="ltr-number" style={{ color: 'var(--c-danger)' }}>-{formatCurrency(v)}</span>;
       },
     },

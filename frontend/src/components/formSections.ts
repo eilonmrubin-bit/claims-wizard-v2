@@ -12,6 +12,8 @@ export interface SectionStatus {
   state: SectionState;
   missingRequired: string[];
   missingRecommended: string[];
+  /** Short text for the chip / navigator: "חסר: x, y" and any invalid-input messages */
+  summary: string;
 }
 
 // Which form section each progress item belongs to
@@ -30,14 +32,18 @@ export const ITEM_SECTION: Record<string, string> = {
 
 export function computeSectionStatus(sectionKey: string, items: ProgressItem[]): SectionStatus {
   const own = items.filter((i) => ITEM_SECTION[i.key] === sectionKey);
-  const missingRequired = own.filter((i) => i.type === 'required' && !i.fulfilled).map((i) => i.label);
+  const unmet = own.filter((i) => i.type === 'required' && !i.fulfilled);
+  const missingRequired = unmet.map((i) => i.label);
   const missingRecommended = own.filter((i) => i.type === 'recommended' && !i.fulfilled).map((i) => i.label);
+  const plainMissing = unmet.filter((i) => !i.issue).map((i) => i.label);
+  const issues = unmet.filter((i) => i.issue).map((i) => i.issue as string);
+  const summary = [...(plainMissing.length ? [`חסר: ${plainMissing.join(', ')}`] : []), ...issues].join(' · ');
   const hasRequired = own.some((i) => i.type === 'required');
-  if (own.length === 0) return { state: 'none', missingRequired, missingRecommended };
+  if (own.length === 0) return { state: 'none', missingRequired, missingRecommended, summary };
   let state: SectionState = 'optional';
   if (missingRequired.length > 0) state = 'missing';
   else if (hasRequired || (own.length > 0 && missingRecommended.length === 0)) state = 'done';
-  return { state, missingRequired, missingRecommended };
+  return { state, missingRequired, missingRecommended, summary };
 }
 
 export function scrollToSection(key: string) {

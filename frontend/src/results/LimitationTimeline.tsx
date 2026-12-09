@@ -5,6 +5,7 @@ import { DualBarTimeline } from './limitation/DualBarTimeline';
 import { LimitationByRight } from './limitation/LimitationByRight';
 import { dayToDisplay, mergeWorkPeriods, toDay, type Span } from './limitation/timeline';
 import './limitation/limitation.css';
+import { formatCurrency } from './format';
 
 const { Title, Text } = Typography;
 
@@ -132,14 +133,14 @@ export const LimitationTimeline: React.FC<{
                     key={idx}
                     title={
                       <div>
-                        <div>סה"כ חודשי (לפני התיישנות): <bdi>{pm.full_amount.toLocaleString()}</bdi> ₪</div>
-                        <div>סכום שנכלל בתביעה: <bdi>{pm.claimable_amount.toLocaleString()}</bdi> ₪</div>
+                        <div>סה"כ חודשי (לפני התיישנות): {formatCurrency(pm.full_amount)}</div>
+                        <div>סכום שנכלל בתביעה: {formatCurrency(pm.claimable_amount)}</div>
                         <div>חלק יחסי: {(pm.fraction * 100).toFixed(0)}%</div>
                       </div>
                     }
                   >
                     <Tag color="orange" style={{ marginBottom: 4, cursor: 'help' }} icon={<HourglassOutlined />}>
-                      {pm.month[1]}/{pm.month[0]}: <bdi>{pm.claimable_amount.toLocaleString()}</bdi> ₪ מתוך <bdi>{pm.full_amount.toLocaleString()}</bdi> ₪ ({(pm.fraction * 100).toFixed(0)}%)
+                      {pm.month[1]}/{pm.month[0]}: {formatCurrency(pm.claimable_amount)} מתוך {formatCurrency(pm.full_amount)} ({(pm.fraction * 100).toFixed(0)}%)
                     </Tag>
                   </Tooltip>
                 ))}

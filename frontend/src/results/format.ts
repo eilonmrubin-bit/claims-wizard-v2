@@ -1,16 +1,80 @@
+/**
+ * Round half away from zero to `digits` decimals, on the decimal value as printed
+ * (so 1.005 -> 1.01). Display only: never feed the result back into calculations.
+ */
+export const roundForDisplay = (value: number, digits = 2): number => {
+  if (!Number.isFinite(value)) return value;
+  const sign = value < 0 ? -1 : 1;
+  const abs = Math.abs(value);
+  const text = String(abs);
+  const shifted = text.includes('e')
+    ? Math.round(abs * 10 ** digits)
+    : Math.round(Number(`${text}e${digits}`));
+  return sign * Number(`${shifted}e-${digits}`);
+};
+
+/** Number with thousands separators and a fixed number of decimals (rounded, never truncated). */
+export const formatNumber = (value: number | undefined | null, digits = 2): string => {
+  if (value === undefined || value === null || Number.isNaN(value)) return '0';
+  return roundForDisplay(value, digits).toLocaleString('he-IL', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+};
+
+/** Hours: thousands separators, one decimal. */
+export const formatHours = (value: number | undefined | null): string => formatNumber(value ?? 0, 1);
+
 // Helper: format currency
 export const formatCurrency = (amount: number | undefined): string => {
   // Number is wrapped in a left-to-right isolate so a minus sign stays attached in RTL text
   if (amount === undefined || amount === null) return '\u20660\u2069 ₪';
-  return `\u2066${amount.toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u2069 ₪`;
+  return `\u2066${formatNumber(amount, 2)}\u2069 ₪`;
+};
+
+/**
+ * Formatter for AntD <Statistic> money values. AntD `precision` truncates
+ * (207900.2098 -> 207,900.20), so money statistics must use this instead.
+ */
+export const moneyFormatter = (value: number | string | undefined): string =>
+  `\u2066${formatNumber(Number(value ?? 0), 2)}\u2069`;
+
+/** Same as moneyFormatter for non-money values with a given number of decimals. */
+export const numberFormatter = (digits: number) => (value: number | string | undefined): string =>
+  `\u2066${formatNumber(Number(value ?? 0), digits)}\u2069`;
+
+/** Parse 'YYYY-MM-DD' (optionally followed by a time) without timezone shifts. */
+export const parseIsoDate = (dateStr: string): { year: number; month: number; day: number } | null => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr);
+  if (!m) return null;
+  return { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) };
+};
+
+/** Comparable day number for an ISO date string (days since epoch, UTC based, no timezone shift). */
+export const isoDayNumber = (dateStr: string): number => {
+  const p = parseIsoDate(dateStr);
+  if (!p) return NaN;
+  return Date.UTC(p.year, p.month - 1, p.day) / 86400000;
+};
+
+/** Day of week 0=Sunday .. 6=Saturday for an ISO date, independent of the browser timezone. */
+export const isoDayOfWeek = (dateStr: string): number => {
+  const p = parseIsoDate(dateStr);
+  if (!p) return NaN;
+  return new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
 };
 
 // Helper: format date
 export const formatDate = (dateStr: string | undefined): string => {
   if (!dateStr) return '-';
-  const d = new Date(dateStr);
-  return `${d.getDate().toString().padStart(2, '0')}.${(d.getMonth() + 1).toString().padStart(2, '0')}.${d.getFullYear()}`;
+  const p = parseIsoDate(dateStr);
+  if (!p) return dateStr;
+  return `${String(p.day).padStart(2, '0')}.${String(p.month).padStart(2, '0')}.${p.year}`;
 };
+
+/** Duration text from the backend ("3 שנים ו6 חודשים") -> "3 שנים ו-6 חודשים". */
+export const formatDurationDisplay = (display: string | undefined | null): string =>
+  display ? display.replace(/(^|\s)ו(\d)/g, '$1ו-$2') : '';
 
 // Helper: format month
 export const formatMonth = (month: [number, number]): string => {

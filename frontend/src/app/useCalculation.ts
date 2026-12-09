@@ -1,8 +1,28 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { message } from 'antd';
-import { breakToTimeRange, convertPerDayForBackend } from './helpers';
+import { breakToTimeRange, convertPerDayForBackend, weekUsesDefaults } from './helpers';
 import type { AutoSave } from './types';
 import type { SSOTInput, PatternType } from '../types';
+import { scrollBehavior } from '../guide/anchors';
+
+/** Scroll so the element's top sits just under the sticky toolbar (after React has rendered it) */
+function scrollToWhenRendered(selector: string) {
+  window.setTimeout(() => {
+    const el = document.querySelector(selector);
+    if (!el) return;
+    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    const top = el.getBoundingClientRect().top + window.scrollY - 112 * zoom;
+    window.scrollTo({ top: Math.max(0, top), behavior: scrollBehavior() });
+  }, 60);
+}
+
+/** Show a calculation error: toast with the first message, and bring the error box into view */
+function announceError(messages: string[]) {
+  const first = messages[0] ?? 'שגיאה בחישוב';
+  const more = messages.length > 1 ? ` (ועוד ${messages.length - 1})` : '';
+  message.error({ content: `שגיאה בחישוב: ${first}${more}`, duration: 6 });
+  scrollToWhenRendered('.error-container');
+}
 
 export function useCalculation({ formData, caseId, save, setLoading, setError, setResult }: {
   formData: SSOTInput;
@@ -45,14 +65,17 @@ export function useCalculation({ formData, caseId, save, setLoading, setError, s
           cycle_length: p.level_b.cycle.reduce((sum, w) => sum + (w.repeats || 1), 0),
           cycle: p.level_b.cycle.flatMap(week => {
             const reps = week.repeats || 1;
-            const convertedPerDay = convertPerDayForBackend(week.per_day, week.work_days);
+            // Work days without per_day use the pattern's default shifts (as shown in the editor)
+            const usesDefaults = weekUsesDefaults(week.work_days || [], week.per_day);
+            const defaultShifts = usesDefaults ? (p.default_shifts || []) : [];
+            const convertedPerDay = convertPerDayForBackend(week.per_day || {}, week.work_days || [], defaultShifts.length > 0);
             const item = {
               id: p.id,
               start: p.start,
               end: p.end,
               work_days: convertedPerDay.work_days,
-              default_shifts: [],
-              default_breaks: [],
+              default_shifts: defaultShifts,
+              default_breaks: usesDefaults ? (p.default_breaks || []) : [],
               per_day: convertedPerDay.per_day,
             };
             return Array(reps).fill(item);
@@ -84,7 +107,7 @@ export function useCalculation({ formData, caseId, save, setLoading, setError, s
       // Convert per_day for all work patterns before sending
       const convertedWorkPatterns = formData_.work_patterns.map(wp => {
         if (wp.per_day) {
-          const converted = convertPerDayForBackend(wp.per_day, wp.work_days || []);
+          const converted = convertPerDayForBackend(wp.per_day, wp.work_days || [], (wp.default_shifts?.length ?? 0) > 0);
           return {
             ...wp,
             per_day: converted.per_day,
@@ -114,28 +137,35 @@ export function useCalculation({ formData, caseId, save, setLoading, setError, s
         // Handle error response
         const errorDetail = data.detail;
         if (errorDetail && errorDetail.errors) {
-          const errorMessages = errorDetail.errors
-            .map((e: { message: string }) => e.message)
-            .join('\n');
-          setError(errorMessages);
+          const messages: string[] = errorDetail.errors.map((e: { message: string }) => e.message);
+          setError(messages.join('\n'));
+          announceError(messages);
         } else {
           setError('שגיאה בחישוב');
+          announceError([]);
         }
       } else {
         setResult(data.ssot);
-        message.success('החישוב הושלם בהצלחה');
+        message.success({ content: 'החישוב הושלם בהצלחה', key: 'calc-done' });
+        // A new calculation from the form: take the user to the results (recalculation in place stays put)
+        if (!keepResult) scrollToWhenRendered('.results-view');
 
-        // Auto-save with computed results as cache
+        // Save the case with the results (kept only while the form still matches this input)
         if (caseId) {
-          await save(formData_, {
-            input_hash: '', // Will be computed by backend
-            computed_at: new Date().toISOString(),
-            ssot: data.ssot,
+          await save({
+            cache: {
+              input_hash: '', // Will be computed by backend
+              computed_at: new Date().toISOString(),
+              ssot: data.ssot,
+            },
+            cacheInput: formData_,
           });
         }
       }
     } catch (err) {
-      setError(`שגיאת תקשורת: ${err instanceof Error ? err.message : 'לא ידוע'}`);
+      setError('אין חיבור לשרת החישוב. נסה שוב.');
+      announceError(['אין חיבור לשרת החישוב']);
+      console.error('Calculation request failed:', err);
     } finally {
       setLoading(false);
     }

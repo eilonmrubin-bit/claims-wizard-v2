@@ -23,6 +23,15 @@ export type RightsTogglesSectionProps = Pick<
   | 'updateRightToggle'
 >;
 
+const SIMPLE_RIGHTS: { right: string; label: string }[] = [
+  { right: 'overtime', label: 'שעות נוספות' },
+  { right: 'holidays', label: 'חגים' },
+  { right: 'severance', label: 'פיצויי פיטורין' },
+  { right: 'recreation', label: 'הבראה' },
+  { right: 'vacation', label: 'חופשה' },
+  { right: 'pension', label: 'פנסיה' },
+];
+
 export default function RightsTogglesSection({
   formData,
   updateField,
@@ -43,66 +52,18 @@ export default function RightsTogglesSection({
 }: RightsTogglesSectionProps) {
   return (
     <>
-    {/* Row 1: 4 toggles */}
-    <Row gutter={24} style={{ marginBottom: 16 }}>
-      <Col span={6}>
-        <Space>
+    {/* Simple rights switches: one even grid (wraps to equal columns at large zoom) */}
+    <div className="rights-toggle-grid">
+      {SIMPLE_RIGHTS.map(({ right, label }) => (
+        <label key={right} className="rights-toggle">
           <Switch
-            checked={formData.right_toggles.overtime?.enabled !== false}
-            onChange={(checked) => updateRightToggle('overtime', 'enabled', checked)}
+            checked={formData.right_toggles[right]?.enabled !== false}
+            onChange={(checked) => updateRightToggle(right, 'enabled', checked)}
           />
-          <span style={{ fontWeight: 500 }}>שעות נוספות</span>
-        </Space>
-      </Col>
-      <Col span={6}>
-        <Space>
-          <Switch
-            checked={formData.right_toggles.holidays?.enabled !== false}
-            onChange={(checked) => updateRightToggle('holidays', 'enabled', checked)}
-          />
-          <span style={{ fontWeight: 500 }}>חגים</span>
-        </Space>
-      </Col>
-      <Col span={6}>
-        <Space>
-          <Switch
-            checked={formData.right_toggles.severance?.enabled !== false}
-            onChange={(checked) => updateRightToggle('severance', 'enabled', checked)}
-          />
-          <span style={{ fontWeight: 500 }}>פיצויי פיטורין</span>
-        </Space>
-      </Col>
-      <Col span={6}>
-        <Space>
-          <Switch
-            checked={formData.right_toggles.recreation?.enabled !== false}
-            onChange={(checked) => updateRightToggle('recreation', 'enabled', checked)}
-          />
-          <span style={{ fontWeight: 500 }}>הבראה</span>
-        </Space>
-      </Col>
-    </Row>
-    {/* Row 2: 2 toggles */}
-    <Row gutter={24} style={{ marginBottom: 16 }}>
-      <Col span={6}>
-        <Space>
-          <Switch
-            checked={formData.right_toggles.vacation?.enabled !== false}
-            onChange={(checked) => updateRightToggle('vacation', 'enabled', checked)}
-          />
-          <span style={{ fontWeight: 500 }}>חופשה</span>
-        </Space>
-      </Col>
-      <Col span={6}>
-        <Space>
-          <Switch
-            checked={formData.right_toggles.pension?.enabled !== false}
-            onChange={(checked) => updateRightToggle('pension', 'enabled', checked)}
-          />
-          <span style={{ fontWeight: 500 }}>פנסיה</span>
-        </Space>
-      </Col>
-    </Row>
+          <span style={{ fontWeight: 500 }}>{label}</span>
+        </label>
+      ))}
+    </div>
     {/* Row 3: Training fund Collapse with toggle in header */}
     <Row gutter={24} style={{ marginTop: 16 }}>
       <Col span={24}>
@@ -113,11 +74,14 @@ export default function RightsTogglesSection({
             {
               key: 'training_fund_tiers',
               label: (
-                <Space onClick={(e) => e.stopPropagation()}>
-                  <Switch
-                    checked={formData.right_toggles.training_fund?.enabled !== false}
-                    onChange={(checked) => updateRightToggle('training_fund', 'enabled', checked)}
-                  />
+                <Space>
+                  {/* The switch turns the right on/off; a click on the title opens/closes the panel */}
+                  <span onClick={(e) => e.stopPropagation()}>
+                    <Switch
+                      checked={formData.right_toggles.training_fund?.enabled !== false}
+                      onChange={(checked) => updateRightToggle('training_fund', 'enabled', checked)}
+                    />
+                  </span>
                   <span style={{ fontWeight: 500 }}>קרן השתלמות</span>
                   {formData.right_toggles.training_fund?.enabled !== false && (
                     <span style={{ color: 'var(--c-text-2)', marginRight: 8 }}>
@@ -137,8 +101,8 @@ export default function RightsTogglesSection({
                     ותק שאינו מכוסה על ידי מדרגה חוזר לברירת מחדל.
                   </div>
                   {(formData.training_fund_tiers || []).map((tier, index) => (
-                    <Row gutter={16} align="middle" key={index} style={{ marginBottom: 8 }}>
-                      <Col span={5}>
+                    <Row gutter={16} align="middle" key={index} style={{ marginBottom: 8 }} className="fields-row fields-row-4">
+                      <Col span={5} className="fc-main">
                         <Form.Item label="סוג ותק" style={{ marginBottom: 0 }}>
                           <Select
                             value={tier.seniority_type}
@@ -150,7 +114,7 @@ export default function RightsTogglesSection({
                           </Select>
                         </Form.Item>
                       </Col>
-                      <Col span={5}>
+                      <Col span={5} className="fc-main">
                         <Form.Item label="מ-ותק (חודשים)" style={{ marginBottom: 0 }}>
                           <InputNumber
                             value={tier.from_months}
@@ -160,7 +124,7 @@ export default function RightsTogglesSection({
                           />
                         </Form.Item>
                       </Col>
-                      <Col span={5}>
+                      <Col span={5} className="fc-main">
                         <Form.Item label="עד ותק (חודשים)" style={{ marginBottom: 0 }}>
                           <Space.Compact style={{ width: '100%' }}>
                             <div
@@ -186,7 +150,7 @@ export default function RightsTogglesSection({
                           </Space.Compact>
                         </Form.Item>
                       </Col>
-                      <Col span={5}>
+                      <Col span={5} className="fc-main">
                         <Form.Item label="אחוז הפרשה" style={{ marginBottom: 0 }}>
                           <InputNumber
                             value={parseFloat(tier.employer_rate) * 100 || undefined}
@@ -199,7 +163,7 @@ export default function RightsTogglesSection({
                           />
                         </Form.Item>
                       </Col>
-                      <Col span={2} className="field-aside">
+                      <Col span={2} className="field-aside fc-tool">
                         <Button danger icon={<DeleteOutlined />} onClick={() => removeTrainingFundTier(index)} />
                       </Col>
                     </Row>
@@ -236,24 +200,22 @@ export default function RightsTogglesSection({
             {
               key: 'travel_settings',
               label: (
-                <Space onClick={(e) => e.stopPropagation()}>
-                  <Switch
-                    checked={formData.right_toggles.travel?.enabled !== false}
-                    onChange={(checked) => updateRightToggle('travel', 'enabled', checked)}
-                  />
+                <Space>
+                  {/* The switch turns the right on/off; a click on the title opens/closes the panel */}
+                  <span onClick={(e) => e.stopPropagation()}>
+                    <Switch
+                      checked={formData.right_toggles.travel?.enabled !== false}
+                      onChange={(checked) => updateRightToggle('travel', 'enabled', checked)}
+                    />
+                  </span>
                   <span style={{ fontWeight: 500 }}>דמי נסיעות</span>
-                  {formData.right_toggles.travel?.enabled !== false && formData.industry === 'construction' && (
-                    <span style={{ color: 'var(--c-text-2)', marginRight: 8 }}>
-                      ({formData.travel_distance_km !== null && formData.travel_distance_km !== undefined && formData.travel_distance_km >= 40 ? '33.9' : '22.6'} ₪/יום)
-                    </span>
-                  )}
                 </Space>
               ),
               children: (
                 <div>
                   {formData.industry !== 'construction' ? (
                     <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
-                      מחושב לפי ימי עבודה × תעריף יומי (22.6 ₪)
+                      מחושב לפי ימי עבודה × תעריף יומי
                     </div>
                   ) : (
                     <>
@@ -264,8 +226,8 @@ export default function RightsTogglesSection({
                               value={formData.travel_distance_km !== null && formData.travel_distance_km !== undefined && formData.travel_distance_km >= 40 ? 'above' : 'below'}
                               onChange={(e) => updateField('travel_distance_km', e.target.value === 'above' ? 40 : 0)}
                             >
-                              <Radio.Button value="below">מתחת 40 ק״מ (22.6 ₪/יום)</Radio.Button>
-                              <Radio.Button value="above">40 ק״מ ומעלה (33.9 ₪/יום)</Radio.Button>
+                              <Radio.Button value="below">מתחת 40 ק״מ</Radio.Button>
+                              <Radio.Button value="above">40 ק״מ ומעלה</Radio.Button>
                             </Radio.Group>
                           </Form.Item>
                         </Col>
@@ -298,11 +260,6 @@ export default function RightsTogglesSection({
                 onChange={(checked) => updateRightToggle('meal_allowance', 'enabled', checked)}
               />
               <span style={{ fontWeight: 500 }}>אש״ל (לינה באתר)</span>
-              {formData.right_toggles.meal_allowance?.enabled !== false && (
-                <span style={{ color: 'var(--c-text-2)', marginRight: 8 }}>
-                  (143.5 ₪/לילה)
-                </span>
-              )}
             </Space>
             {formData.right_toggles.meal_allowance?.enabled !== false && (
               <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 8 }}>

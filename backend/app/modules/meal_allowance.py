@@ -302,7 +302,10 @@ def compute_meal_allowance(
                 # Count actual work weeks (weeks with at least one work day)
                 # This handles cyclic patterns where some weeks have no work
                 weeks_in_clip = count_actual_work_weeks(clipped_start, clipped_end, daily_records)
-                nights_this_month = Decimal(nights_per_unit) * weeks_in_clip
+                # Nights are entered per cycle block of cycle_weeks work weeks (user decision 09.12.2026);
+                # home weeks are not work weeks, so they get no nights
+                cycle_weeks = max(1, int(getattr(period, "cycle_weeks", 1) or 1))
+                nights_this_month = Decimal(nights_per_unit) / Decimal(cycle_weeks) * weeks_in_clip
             else:
                 nights_this_month = Decimal("0")
 

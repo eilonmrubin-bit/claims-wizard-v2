@@ -38,7 +38,7 @@ export default function LodgingSection({
     <Row gutter={24} style={{ marginTop: 16 }}>
       <Col span={24}>
         <div style={{
-          background: 'rgba(154, 123, 47, 0.1)',
+          background: 'rgba(154, 123, 47, 0.05)',  // same tint as the אש״ל box; keeps gold text ≥ 4.5:1
           padding: 12,
           borderRadius: 8,
           border: '1px solid rgba(154, 123, 47, 0.2)',
@@ -79,11 +79,25 @@ export default function LodgingSection({
               : 'חודש';
             const maxNights = period.pattern_type === 'weekly' ? 7 * cw : 28;
             const isOverLimit = totalNights > maxNights;
+            // Lodging periods must not overlap (the calculation rejects it)
+            const overlaps = (formData.lodging_input?.periods || [])
+              .map((other, j) => ({ other, j }))
+              .filter(({ other, j }) => j !== idx && period.start && period.end && other.start && other.end
+                && other.start <= period.end && other.end >= period.start);
+            // Weekly lodging: no more nights per cycle than work days in a simple weekly pattern
+            const patternDays = period.pattern_type === 'weekly' && period.start && period.end
+              ? formData.work_patterns
+                .filter(wp => (wp.pattern_type ?? 'weekly_simple') === 'weekly_simple' && wp.start && wp.end
+                  && wp.start <= period.end! && wp.end >= period.start! && (wp.work_days?.length ?? 0) > 0)
+                .map(wp => new Set(wp.work_days).size * cw)
+              : [];
+            const maxWorkNights = patternDays.length > 0 ? Math.min(...patternDays) : null;
             return (
               <div
                 key={period.id}
                 style={{
-                  background: 'rgba(0,0,0,0.2)',
+                  background: 'var(--c-surface)',
+                  border: '1px solid var(--c-border)',
                   padding: 12,
                   borderRadius: 6,
                   marginBottom: 8,
@@ -138,6 +152,11 @@ export default function LodgingSection({
                     </Form.Item>
                   </Col>
                 </Row>
+                {overlaps.map(({ other, j }) => (
+                  <div key={other.id} role="alert" style={{ color: 'var(--c-danger)', fontSize: 13, marginBottom: 8 }}>
+                    חופפת לתקופת לינה {j + 1} ({formatDate(other.start)}–{formatDate(other.end)})
+                  </div>
+                ))}
                 <Row gutter={16} align="middle" style={{ marginBottom: 8 }}>
                   <Col span={24}>
                     {(() => {
@@ -300,7 +319,12 @@ export default function LodgingSection({
                       סה״כ: {totalNights} לילות, {totalVisits} רצפים ל{unitLabel}
                       {isOverLimit && ` (מקסימום ${maxNights} לילות ל${unitLabel})`}
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--c-text-2)', marginTop: 4 }}>
+                    {maxWorkNights !== null && totalNights > maxWorkNights && (
+                      <div role="alert" style={{ fontSize: 13, color: 'var(--c-danger)', marginTop: 4 }}>
+                        יותר לילות מימי העבודה בדפוס ({maxWorkNights} ל{unitLabel})
+                      </div>
+                    )}
+                    <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 4 }}>
                       ימי נסיעה = ימי עבודה + {totalVisits} − {totalNights}
                     </div>
                   </>
