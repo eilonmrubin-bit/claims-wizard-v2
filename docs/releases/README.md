@@ -10,7 +10,7 @@
 
 1. מעלים את מספר הגרסה בשלושת הקבצים.
 2. כותבים את `docs/releases/vX.Y.Z.md`: מה השתנה, בעברית פשוטה. הטקסט מוצג למשתמשים בפס העדכון.
-3. ממזגים ל-main ודוחפים תג `vX.Y.Z` על main.
+3. ממזגים ל-main ודוחפים תג `vX.Y.Z` על main. בלי גיט: ב-GitHub, Actions ← release ← "Run workflow" (על main). התג נוצר לפי מספר הגרסה.
 4. GitHub Actions (`.github/workflows/release.yml`) מריץ את הבדיקות, בונה את `ClaimsWizard.exe` על Windows ומפרסם אותו בעמוד ה-Releases.
 
 ## מה קורה אצל המשתמשים
