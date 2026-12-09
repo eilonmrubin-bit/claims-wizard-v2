@@ -231,24 +231,29 @@ class TestFactText:
 
 
 class TestSeveralPatterns:
-    def test_one_sentence_per_pattern_period(self):
+    def test_pattern_change_by_date(self):
+        """User 09.12.2026: a change is worded by its exact date, one paragraph, the tail once."""
         base = create_valid_input()
         wp = base["work_patterns"][0]
         p1 = {**wp, "id": "p1", "end": "2023-03-31"}
         p2 = {**wp, "id": "p2", "start": "2023-04-01", "work_days": wp["work_days"][:4]}
         paras = _paragraphs(_export(_computed_ssot(termination_reason="fired", work_patterns=[p1, p2])))
-        lines = [p for p in paras if "ימים בשבוע ושעות העבודה הרגילות" in p]
-        assert len(lines) == 2
-        assert lines[0].startswith("בתקופה 01.01.2023-31.03.2023 עבד התובע חמישה ימים")
-        assert lines[1].startswith("בתקופה 01.04.2023-30.06.2023 עבד התובע ארבעה ימים")
-        assert "כך למעשה" not in lines[0] and "כך למעשה" in lines[1]
+        line = next(p for p in paras if p.startswith("בתחילת עבודתו עבד התובע"))
+        assert line.startswith("בתחילת עבודתו עבד התובע חמישה ימים בשבוע ושעות העבודה הרגילות")
+        assert " מיום 01.04.2023 עבד התובע ארבעה ימים בשבוע" in line
+        assert line.count("כך למעשה") == 1
+        text = "\n".join(paras)
+        assert "התובע עבד 5 ימים בשבוע בתחילת עבודתו, ו-4 ימים בשבוע מיום 01.04.2023." in text
+        assert "בהיקף משרה של 100% בתחילת עבודתו, ומיום 01.04.2023 – 81%." in text
+        assert "ממוצע של" not in text  # job scope is split, never averaged
 
     def test_identical_patterns_fill_single_sentence(self):
         base = create_valid_input()
         wp = base["work_patterns"][0]
         pats = [{**wp, "id": "p1", "end": "2023-03-31"}, {**wp, "id": "p2", "start": "2023-04-01"}]
         text = _text(_export(_computed_ssot(termination_reason="fired", work_patterns=pats)))
-        assert "ככלל, עבד התובע חמישה ימים בשבוע" in text
+        assert "ככלל, עבד התובע חמישה ימים בשבוע ושעות העבודה הרגילות של התובע היו מהשעה 08:00 ועד לשעה 17:00 " \
+               "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (סה\"כ 8.5 שעות נטו)." in text
         assert "[שעת התחלה]" not in text
 
 
@@ -274,20 +279,6 @@ class TestShowInFolder:
         assert client.get("/export/saved", params={"name": "../secret.docx"}).json() == {"exists": False}
         assert client.post("/export/show", json={"file_name": "../secret.docx"}).status_code == 404
         assert client.post("/export/show", json={"file_name": "x.docx"}).status_code == 404
-
-    def test_weekly_simple_with_per_day_hours(self):
-        """Saved cases carry pattern_type "weekly_simple" and per-day shifts (case of 09.12.2026)."""
-        from app.export.claim_docx import Builder
-        same = {"start_time": "15:00:00", "end_time": "23:00:00", "break_minutes": 30}
-        wp = {"pattern_type": "weekly_simple", "work_days": [1, 2, 5, 6],
-              "default_shifts": [{"start_time": "08:00:00", "end_time": "17:00:00"}], "default_breaks": [],
-              "per_day": {str(d): {"shifts": [same]} for d in (1, 2, 5, 6)}}
-        v = Builder.pattern_values(wp)
-        assert v == {"ימי עבודה בשבוע": "ארבעה", "שעת התחלה": "15:00", "שעת סיום": "23:00",
-                     "משך ההפסקה": "חצי שעה", "שעות נטו": "7.5"}
-        wp["per_day"]["6"] = {"shifts": [{**same, "end_time": "22:00:00"}]}
-        assert Builder.pattern_values(wp) == {"ימי עבודה בשבוע": "ארבעה"}  # hours differ: left open
-
 
 class TestGender:
     """User 09.12.2026: תובע/תובעת (default male) and נתבעת/נתבע (default female)."""
@@ -369,3 +360,131 @@ class TestMealAllowance:
         i = paras.index('אש"ל:')
         assert paras[i + 1].startswith("מיום 01.02.2023 ועד יום 30.04.2023 לן התובע [באתר העבודה")
         assert paras[i + 1].endswith(", 3 לילות בשבוע.")
+
+
+class TestPeriodWording:
+    """Period-aware wording approved by the user on 09.12.2026 (approval form v2)."""
+
+    def _paras(self, **kw):
+        cd = kw.pop("claim_document", None)
+        ssot = _computed_ssot(termination_reason="fired", **kw)
+        if cd:
+            ssot["input"]["claim_document"] = cd
+        return _paragraphs(_export(ssot))
+
+    def test_per_day_hours_grouped(self):
+        from app.export.claim_periods import _weekly
+        same = {"start_time": "15:00:00", "end_time": "23:00:00"}
+        brk = [{"start_time": "19:00:00", "end_time": "19:30:00"}]
+        wp = {"pattern_type": "weekly_simple", "work_days": [1, 2, 5, 6],
+              "default_shifts": [{"start_time": "08:00:00", "end_time": "17:00:00"}], "default_breaks": [],
+              "per_day": {str(d): {"shifts": [same], "breaks": brk} for d in (1, 2, 5, 6)}}
+        t = _weekly(wp)
+        assert t.body == ("ארבעה ימים בשבוע ושעות העבודה הרגילות של התובע היו מהשעה 15:00 ועד לשעה 23:00 "
+                          "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (סה\"כ 7.5 שעות נטו)")
+        wp["per_day"]["5"] = wp["per_day"]["6"] = {"shifts": [{**same, "end_time": "22:00:00"}]}
+        t = _weekly(wp)
+        assert t.body == ("ארבעה ימים בשבוע: בימים ב'-ג' מהשעה 15:00 ועד לשעה 23:00 כשבאמצע קיבל הפסקת אוכל "
+                          "בת חצי שעה, ובימים ו'-ש' מהשעה 15:00 ועד לשעה 22:00 (סה\"כ 29 שעות נטו בשבוע)")
+        assert t.hours_short == "ב'-ג' 15:00-23:00; ו'-ש' 15:00-22:00"
+
+    def test_real_gap_names_the_periods(self):
+        base = create_valid_input()
+        st = base["salary_tiers"][0]
+        paras = self._paras(
+            employment_periods=[{"id": "e1", "start": "2023-01-01", "end": "2023-02-28"},
+                                {"id": "e2", "start": "2023-04-01", "end": "2023-06-30"}],
+            salary_tiers=[{**st, "id": "s1", "end": "2023-02-28"}, {**st, "id": "s2", "start": "2023-04-01", "amount": "55"}])
+        text = "\n".join(paras)
+        assert ('בשתי תקופות: מיום 01.01.2023 ועד יום 28.02.2023 (להלן: "התקופה הראשונה"), ומיום 01.04.2023 '
+                'ועד יום 30.06.2023 (להלן: "התקופה השנייה"), אז פיטרה הנתבעת את התובע. בין התקופות [הסבר להפסקה בעבודה].') in text
+        assert "בתקופה הראשונה השתכר התובע שכר שעתי של 50.00 ₪ לשעה, ובתקופה השנייה – 55.00 ₪ לשעה." in text
+        assert "בתקופה הראשונה על 425.00 ₪ ובתקופה השנייה על 467.50 ₪" in text
+        assert "כששכרו השעתי עומד על 50.00 ₪ ו-55.00 ₪ בהתאמה" in text
+        assert "[הסבר להפסקה בעבודה]" in text
+
+    def test_more_than_two_changes_make_a_table(self):
+        base = create_valid_input()
+        st, wp = base["salary_tiers"][0], base["work_patterns"][0]
+        xml = _export(_computed_ssot(
+            termination_reason="fired",
+            salary_tiers=[{**st, "id": "s1", "end": "2023-02-28"}, {**st, "id": "s2", "start": "2023-03-01", "end": "2023-04-30", "amount": "55"},
+                          {**st, "id": "s3", "start": "2023-05-01", "amount": "60"}],
+            work_patterns=[{**wp, "id": "p1", "end": "2023-03-31"}, {**wp, "id": "p2", "start": "2023-04-01", "work_days": wp["work_days"][:4]}]))
+        text = _text(xml)
+        assert "תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו, וכדלהלן:" in text
+        tables = re.findall(r"<w:tbl>.*?</w:tbl>", xml, re.S)
+        rows = [[("".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", tc))) for tc in re.findall(r"<w:tc>.*?</w:tc>", tr, re.S)]
+                for tr in re.findall(r"<w:tr[ >].*?</w:tr>", tables[-1], re.S)]
+        assert rows[0] == ["מס'", "מיום", "עד יום", "שכר", "ימי עבודה בשבוע", "שעות", "היקף משרה"]
+        assert rows[1] == ["1", "01.01.2023", "28.02.2023", "50.00 ₪ לשעה", "5", "08:00-17:00, הפסקה חצי שעה", "100%"]
+        assert rows[4] == ["4", "01.05.2023", "30.06.2023", "60.00 ₪ לשעה", "4", "08:00-17:00, הפסקה חצי שעה", "81%"]
+        assert "ימי העבודה של התובע בשבוע כמפורט בטבלה לעיל." in text
+        assert "בהיקף משרה כמפורט בטבלה לעיל." in text
+        assert "כאמור, עמד שכרו של התובע (בניגוד לנרשם בתלוש השכר) כמפורט בטבלה לעיל" in text
+        assert "בפועל, השתכר" not in text and "ככלל, עבד" not in text
+
+    def test_statistical_pattern_averages(self):
+        wp = {"id": "wp1", "start": "2023-01-01", "end": "2023-06-30", "pattern_type": "statistical",
+              "work_days": [], "default_shifts": [], "default_breaks": []}
+        ps = [{"id": "wp1", "type": "statistical", "start": "2023-01-01", "end": "2023-06-30", "level_c_data": {
+            "day_types": [{"type_id": "regular", "count": 5, "count_period": "weekly", "hours": 9.5, "break_minutes": 30},
+                          {"type_id": "eve_of_rest", "count": 1, "count_period": "weekly", "hours": 6, "break_minutes": 0}],
+            "night_placement": "average"}}]
+        text = "\n".join(self._paras(work_patterns=[wp], pattern_sources=ps))
+        assert ("ככלל, עבד התובע בממוצע כ-5 ימים בשבוע, כ-9 שעות ביום, וכן יום שישי אחד בשבוע, כ-6 שעות "
+                "(סה\"כ כ-51 שעות בשבוע).") in text
+        assert "התובע עבד בממוצע כ-6 ימים בשבוע במהלך כל תקופת עבודתו." in text
+
+    def test_cyclic_pattern(self):
+        wk = {"id": "wp1", "start": "2023-01-01", "end": "2023-06-30", "default_breaks": [], "per_day": None,
+              "default_shifts": [{"start_time": "07:00:00", "end_time": "16:00:00"}]}
+        wp = {**wk, "pattern_type": "cyclic", "work_days": [0, 1, 2, 3, 4]}
+        ps = [{"id": "wp1", "type": "cyclic", "start": "2023-01-01", "end": "2023-06-30", "level_b_data": {
+            "cycle_length": 2, "cycle": [dict(wk, work_days=[0, 1, 2, 3, 4]), dict(wk, work_days=[0, 1, 2, 3, 4, 5])]}}]
+        text = "\n".join(self._paras(work_patterns=[wp], pattern_sources=ps))
+        assert ("ככלל, עבד התובע במחזור של שבועיים: בשבוע הראשון עבד חמישה ימים, בימים א'-ה', מהשעה 07:00 ועד "
+                "לשעה 16:00; ובשבוע השני עבד שישה ימים, בימים א'-ו', מהשעה 07:00 ועד לשעה 16:00 "
+                "(סה\"כ בממוצע כ-49.5 שעות נטו בשבוע).") in text
+        assert "התובע עבד בממוצע כ-5.5 ימים בשבוע" in text
+
+    def test_overtime_averages_say_so(self):
+        text = "\n".join(self._paras())
+        assert re.search(r"\(בממוצע כ-[\d.]+ שעות נוספות בחודש\)", text)
+        assert re.search(r"\(וסה\"כ בממוצע כ-[\d.]+ שעות מדי יום\)", text)
+        assert "כששכרו השעתי עומד על" in text and "כששכרו היומי עומד על" not in text
+
+    def test_pension_rate_by_date(self):
+        base = create_valid_input()
+        st, wp = base["salary_tiers"][0], base["work_patterns"][0]
+        rng = {"start": "2018-01-01", "end": "2018-12-31"}
+        text = "\n".join(self._paras(employment_periods=[{"id": "ep1", **rng}], salary_tiers=[{**st, **rng}],
+                                     work_patterns=[{**wp, **rng}], filing_date="2019-06-01", industry="construction"))
+        assert "בשיעור של 6% כחלק מעביד, ומיום 01.07.2018 – 7.1%." in text
+        assert re.search(r"עד יום 30\.06\.2018: 6% \* [\d,.]+ ₪ = ", text)
+        assert re.search(r"מיום 01\.07\.2018: 7\.1% \* [\d,.]+ ₪ = ", text)
+
+    def test_general_vacation_by_law(self):
+        text = "\n".join(self._paras(industry="general"))
+        assert 'בהתאם לחוק חופשה שנתית, התשי"א-1951, זכאי התובע ל-' in text
+        assert "ולותקו הענפי" not in text
+
+    def test_cleaning_training_fund_source(self):
+        from app.export.claim_docx import TRAINING_FUND_SOURCE_CLEANING
+        base = create_valid_input()
+        st, wp = base["salary_tiers"][0], base["work_patterns"][0]
+        rng = {"start": "2021-01-01", "end": "2023-06-30"}
+        text = "\n".join(self._paras(industry="cleaning", employment_periods=[{"id": "ep1", **rng}],
+                                     salary_tiers=[{**st, **rng}], work_patterns=[{**wp, **rng}]))
+        assert TRAINING_FUND_SOURCE_CLEANING in text
+        assert "[מקור הזכאות לקרן השתלמות]" not in text
+
+    def test_gender_in_new_sentences(self):
+        base = create_valid_input()
+        wp = base["work_patterns"][0]
+        text = "\n".join(self._paras(
+            work_patterns=[{**wp, "id": "p1", "end": "2023-03-31"}, {**wp, "id": "p2", "start": "2023-04-01", "work_days": wp["work_days"][:4]}],
+            claim_document={"plaintiff_gender": "female"}))
+        assert "בתחילת עבודתה עבדה התובעת חמישה ימים" in text
+        assert "התובעת עבדה 5 ימים בשבוע בתחילת עבודתה" in text
+        assert "כאמור, עמד שכרה של התובעת" in text or "שכרה" in text
