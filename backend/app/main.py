@@ -198,7 +198,7 @@ class CaseDeleteResponse(BaseModel):
 
 def _parse_claim_document(raw: Any):
     """Statement-of-claim details (export only). Bad or empty amounts are ignored."""
-    from .ssot import AdditionalPlaintiff, ClaimDocumentInput
+    from .ssot import ClaimDocumentInput
 
     raw = raw if isinstance(raw, dict) else {}
 
@@ -224,16 +224,6 @@ def _parse_claim_document(raw: Any):
         termination_details=text("termination_details"),
         plaintiff_gender="female" if raw.get("plaintiff_gender") == "female" else "male",
         defendant_gender="male" if raw.get("defendant_gender") == "male" else "female",
-        additional_plaintiffs=[
-            AdditionalPlaintiff(
-                first_name=(x.get("first_name") or "").strip() or None,
-                last_name=(x.get("last_name") or "").strip() or None,
-                id_number=(x.get("id_number") or "").strip() or None,
-                gender="female" if x.get("gender") == "female" else "male",
-            )
-            for x in (raw.get("additional_plaintiffs") or []) if isinstance(x, dict)
-        ],
-        defendant_plural=raw.get("defendant_plural") is True,
         manual_items=items,
     )
 

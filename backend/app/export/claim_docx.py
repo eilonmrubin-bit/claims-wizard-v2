@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from app.export.claim_docx_periods import PeriodSections
-from app.export.claim_grammar import apply_parties_form
+from app.export.claim_grammar import apply_gender
 
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "claim_template.docx"
 
@@ -552,7 +552,8 @@ class Builder(PeriodSections):
         court = c.cd.get("court_city") or COURT_BY_DISTRICT.get(c.inp.get("district") or "")
         fill(root, "עיר", court)
         fill(root, "מספר תיק", c.cd.get("case_number"))
-        self.fill_plaintiffs(name, pd.get("id_number"))
+        fill(root, "שם התובע", name)
+        fill(root, "ת.ז התובע", pd.get("id_number"))
         fill(root, "שם הנתבעת", df.get("name"))
         fill(root, "ח.פ הנתבעת", df.get("id_number"))
         fill(root, "כתובת הנתבעת", df.get("address"))
@@ -565,46 +566,6 @@ class Builder(PeriodSections):
             extra.append("הלנת פיצויי פיטורים")
         extra.append("הצמדה וריבית")
         fill(root, "רכיבי התביעה", ", ".join(names + extra) + ".")
-
-    def plaintiffs(self) -> list[dict]:
-        """Additional plaintiffs entered in the form (user 09.12.2026): name, ID, gender."""
-        return [x for x in (self.c.cd.get("additional_plaintiffs") or []) if isinstance(x, dict)]
-
-    def fill_plaintiffs(self, name: str, id_number: str | None) -> None:
-        """One plaintiff: the template line. Several: a numbered line for each, in the
-        format of the template's "בעניין:" line (the word itself only on the first)."""
-        root, extra = self.doc.root, self.plaintiffs()
-        if not extra:
-            fill(root, "שם התובע", name)
-            fill(root, "ת.ז התובע", id_number)
-            return
-        p = self.doc.starts("בעניין:")
-        if p is None:
-            return
-        people = [(name, id_number)] + [
-            (" ".join(x for x in [e.get("first_name"), e.get("last_name")] if x), e.get("id_number"))
-            for e in extra]
-        proto, lines = copy.deepcopy(p), []
-        for i, (nm, idn) in enumerate(people):
-            line = p if i == 0 else copy.deepcopy(proto)
-            if i:
-                _strip_ids(line)
-                replace_text_in_para(line, "בעניין:", " " * 14)
-            for t in line.iter(q("t")):
-                if t.text == "[שם התובע]":
-                    t.text = f"{i + 1}. {nm or '[שם]'}"
-                elif t.text == "[ת.ז התובע]":
-                    t.text = idn or "[ת.ז]"
-            lines.append(line)
-        self.doc.insert_after(p, lines[1:])
-
-    def plaintiff_form(self) -> tuple[bool, bool]:
-        """(female, plural). Several plaintiffs: feminine only when all are women."""
-        main_f = self.c.cd.get("plaintiff_gender") == "female"
-        extra = self.plaintiffs()
-        if not extra:
-            return main_f, False
-        return main_f and all(e.get("gender") == "female" for e in extra), True
 
     def framework(self) -> None:
         """The normative framework paragraphs, by the case industry.
@@ -663,10 +624,7 @@ class Builder(PeriodSections):
         self.framework()
         p = dd.starts("התובע, יליד")
         if p is not None:
-            if self.plaintiffs():  # several plaintiffs: the years are written by the lawyer
-                fill(p, "שנת לידה", "[שנות לידה]")
-            else:
-                fill(p, "שנת לידה", str((c.inp.get("personal_details") or {}).get("birth_year") or "") or None)
+            fill(p, "שנת לידה", str((c.inp.get("personal_details") or {}).get("birth_year") or "") or None)
             fill(p, "מקום מגורים", c.cd.get("plaintiff_residence"))
         p = dd.starts("התובע עבד בשרות הנתבעת")
         if p is not None:
@@ -1252,9 +1210,8 @@ class Builder(PeriodSections):
         self.extra_rights()
         self.manual_sections()
         self.summary()
-        cd = self.c.cd
-        apply_parties_form(self.doc.root, *self.plaintiff_form(),
-                           cd.get("defendant_gender") == "male", bool(cd.get("defendant_plural")))
+        apply_gender(self.doc.root, self.c.cd.get("plaintiff_gender") == "female",
+                     self.c.cd.get("defendant_gender") == "male")
         highlight_placeholders(self.doc.root)
         out = io.BytesIO()
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:

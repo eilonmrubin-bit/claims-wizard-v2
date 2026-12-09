@@ -173,11 +173,6 @@ SSOT.input {
     termination_details: string?         // נסיבות הפסקת העבודה. שורה חדשה = פסקה חדשה
     plaintiff_gender: "male" | "female"  // תובע / תובעת (ברירת מחדל male). לשון כתב התביעה בלבד
     defendant_gender: "female" | "male"  // נתבעת / נתבע (ברירת מחדל female). לשון כתב התביעה בלבד
-    additional_plaintiffs: list<{        // תובעים נוספים, לכתב התביעה בלבד (לא בחישוב). לפחות אחד = לשון רבים;
-      first_name: string?, last_name: string?, id_number: string?,   // "תובעות" רק כשכל התובעים נשים
-      gender: "male" | "female"
-    }>
-    defendant_plural: boolean            // נתבעות / נתבעים (ברירת מחדל false). לשון כתב התביעה בלבד
     manual_items: Map<string, decimal>   // רכיבים שהתוכנה לא מחשבת, סכום לכל רכיב:
                                          // unpaid_wages, prior_notice, unlawful_dismissal,
                                          // section_26, notice_law. נכנסים לכתב התביעה ולסכום שבו בלבד
