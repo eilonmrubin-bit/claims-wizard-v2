@@ -208,7 +208,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
       {/* ב2. Limitation Timeline */}
       {/* Nothing cut: a slim limitation card with the reason only */}
       {!showLimitationCard && limitationNote && (
-        <div style={{ marginBottom: 24 }}><LimitationNoteCard reason={limitationNote} /></div>
+        <div style={{ marginBottom: 24 }}><LimitationNoteCard reason={limitationNote} limitation={limitation_results} rights={claim_summary?.per_right} /></div>
       )}
       {showLimitationCard && limitation_results && limitation_results.windows?.length > 0 && (
         <div style={{ marginBottom: 24 }}>

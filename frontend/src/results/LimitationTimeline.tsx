@@ -1,6 +1,7 @@
-import { Card, Tooltip, Typography, Space, Tag } from 'antd';
+import { useState } from 'react';
+import { Button, Card, Tooltip, Typography, Space, Tag } from 'antd';
 import { usePreferences } from '../preferences';
-import { StopOutlined, HourglassOutlined } from '@ant-design/icons';
+import { StopOutlined, HourglassOutlined, DownOutlined, UpOutlined } from '@ant-design/icons';
 import type { ClaimSummaryRight, LimitationResults, PartialMonth } from './types';
 import { DualBarTimeline } from './limitation/DualBarTimeline';
 import { LimitationByRight } from './limitation/LimitationByRight';
@@ -23,7 +24,9 @@ const WINDOW_RULE: Record<string, string> = {
 export const LimitationTimeline: React.FC<{
   limitation: LimitationResults;
   rights?: ClaimSummaryRight[];
-}> = ({ limitation, rights = [] }) => {
+  /** Header action (the slim card's "הסתר ציר") */
+  extra?: React.ReactNode;
+}> = ({ limitation, rights = [], extra }) => {
   const showBase = usePreferences().prefs.show_base_limitation;
   const { timeline_data: td, per_right } = limitation;
   const windows = (td?.limitation_windows?.length ? td.limitation_windows : limitation.windows) ?? [];
@@ -71,6 +74,7 @@ export const LimitationTimeline: React.FC<{
     <Card
       title={<Space><StopOutlined /><span>התיישנות</span></Space>}
       className="results-card lim"
+      extra={extra}
     >
       <p className="lim-lead">
         ניתן לתבוע מ-<strong><bdi>{dayToDisplay(generalEff)}</bdi></strong> עד יום ההגשה <bdi>{dayToDisplay(filingDay)}</bdi>.
@@ -155,13 +159,27 @@ export const LimitationTimeline: React.FC<{
   );
 };
 
-/** Limitation cut nothing: the card shows only why (the full card: Settings › תוצאות) */
-export const LimitationNoteCard: React.FC<{ reason: string }> = ({ reason }) => (
-  <Card
-    title={<Space><StopOutlined /><span>התיישנות</span></Space>}
-    className="results-card lim"
-    size="small"
-  >
-    <p className="lim-lead" style={{ margin: 0 }}>לא חלה התיישנות: {reason}.</p>
-  </Card>
-);
+/** Limitation cut nothing: the card shows only why, and opens to the full timeline on request
+ *  (always open: Settings › תוצאות) */
+export const LimitationNoteCard: React.FC<{ reason: string; limitation?: LimitationResults; rights?: ClaimSummaryRight[] }> = ({
+  reason, limitation, rights,
+}) => {
+  const [open, setOpen] = useState(false);
+  const canOpen = !!limitation?.windows?.length;
+  const toggle = (label: string, icon: React.ReactNode) => (
+    <Button type="link" size="small" icon={icon} onClick={() => setOpen(!open)}>{label}</Button>
+  );
+  if (open && limitation) {
+    return <LimitationTimeline limitation={limitation} rights={rights} extra={toggle('הסתר ציר', <UpOutlined />)} />;
+  }
+  return (
+    <Card
+      title={<Space><StopOutlined /><span>התיישנות</span></Space>}
+      className="results-card lim"
+      size="small"
+      extra={canOpen ? toggle('הצג ציר', <DownOutlined />) : undefined}
+    >
+      <p className="lim-lead" style={{ margin: 0 }}>לא חלה התיישנות: {reason}.</p>
+    </Card>
+  );
+};
