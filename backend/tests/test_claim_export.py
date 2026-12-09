@@ -287,3 +287,35 @@ class TestShowInFolder:
                      "משך ההפסקה": "חצי שעה", "שעות נטו": "7.5"}
         wp["per_day"]["6"] = {"shifts": [{**same, "end_time": "22:00:00"}]}
         assert Builder.pattern_values(wp) == {"ימי עבודה בשבוע": "ארבעה"}  # hours differ: left open
+
+
+class TestGender:
+    """User 09.12.2026: תובע/תובעת (default male) and נתבעת/נתבע (default female)."""
+
+    def _paras(self, **cd):
+        ssot = _computed_ssot(termination_reason="fired")
+        ssot["input"]["claim_document"] = cd
+        return [p for p in _paragraphs(_export(ssot)) if p.strip()]
+
+    def test_default_is_male_plaintiff_female_defendant(self):
+        text = "\n".join(self._paras())
+        assert "התובע עבד בשרות הנתבעת" in text
+        assert "התובעת" not in text and "הנתבע " not in text
+        assert "סך חובותיה של הנתבעת לתובע " in text  # template typo "לתובעת" normalised
+
+    def test_female_plaintiff_male_defendant(self):
+        text = "\n".join(self._paras(plaintiff_gender="female", defendant_gender="male"))
+        assert "התובעת, ילידת 1980" in text
+        assert "התובעת עבדה בשרות הנתבע כ" in text
+        assert "אז פיטר הנתבע את התובעת" in text
+        assert "סך חובותיו של הנתבע לתובעת" in text
+        assert "ולחייבו לשלם לתובעת" in text
+        assert "עובד שאינו עובד חודשי זכאי," in text  # generic sentence untouched
+        assert "פיצויי הלנה" in text or "הלנת" in text  # the noun stays
+        for word in ("התובע ", "הנתבעת", "שילמה", "עבודתו", "שכרו"):
+            assert word not in text, word
+        assert "החל מ- " in text  # preposition, not a verb
+
+    def test_template_has_no_company_definition(self):
+        text = "\n".join(self._paras())
+        assert "(להלן: \"החברה\"" not in text and "בשרות החברה" not in text

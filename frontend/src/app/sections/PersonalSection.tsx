@@ -1,4 +1,4 @@
-import { Form, Input, InputNumber, Row, Col } from 'antd';
+import { Form, Input, InputNumber, Radio, Row, Col } from 'antd';
 import type { EditorSectionProps } from '../types';
 import { birthYearError, birthYearRange, israeliIdWarning, parseInteger } from '../formValidation';
 
@@ -50,6 +50,16 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
             onChange={(e) => updateNestedField('personal_details', 'last_name', e.target.value)}
             placeholder="שם משפחה"
             className="bidi-auto"
+          />
+        </Form.Item>
+      </Col>
+      <Col span={6}>
+        <Form.Item label="בכתב התביעה">
+          <Radio.Group
+            value={formData.claim_document?.plaintiff_gender === 'female' ? 'female' : 'male'}
+            onChange={(e) => updateNestedField('claim_document', 'plaintiff_gender', e.target.value)}
+            optionType="button"
+            options={[{ value: 'male', label: 'תובע' }, { value: 'female', label: 'תובעת' }]}
           />
         </Form.Item>
       </Col>

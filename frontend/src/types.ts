@@ -186,6 +186,10 @@ export interface ClaimDocumentInput {
   work_conditions?: string;
   additional_facts?: string;
   termination_details?: string;
+  /** Wording of the claim document only: תובע / תובעת (default male) */
+  plaintiff_gender?: 'male' | 'female';
+  /** נתבעת / נתבע (default female) */
+  defendant_gender?: 'male' | 'female';
   /** unpaid_wages | prior_notice | unlawful_dismissal | section_26 | notice_law → amount */
   manual_items?: Record<string, number>;
 }

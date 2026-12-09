@@ -171,6 +171,8 @@ SSOT.input {
     work_conditions: string?             // תנאי עבודה (פירוט עובדתי). שורה חדשה = פסקה חדשה
     additional_facts: string?            // פירוט עובדתי נוסף. שורה חדשה = פסקה חדשה
     termination_details: string?         // נסיבות הפסקת העבודה. שורה חדשה = פסקה חדשה
+    plaintiff_gender: "male" | "female"  // תובע / תובעת (ברירת מחדל male). לשון כתב התביעה בלבד
+    defendant_gender: "female" | "male"  // נתבעת / נתבע (ברירת מחדל female). לשון כתב התביעה בלבד
     manual_items: Map<string, decimal>   // רכיבים שהתוכנה לא מחשבת, סכום לכל רכיב:
                                          // unpaid_wages, prior_notice, unlawful_dismissal,
                                          // section_26, notice_law. נכנסים לכתב התביעה ולסכום שבו בלבד
