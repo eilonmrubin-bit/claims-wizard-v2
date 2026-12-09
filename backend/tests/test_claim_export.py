@@ -4,6 +4,7 @@ import io
 import re
 import zipfile
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.export.claim_docx import TEMPLATE_PATH, money
@@ -135,11 +136,23 @@ class TestOpenInWord:
 class TestFramework:
     """Normative framework: construction text only for construction (user, 09.12.2026)."""
 
-    def test_other_industry_gets_placeholder(self):
-        text = _text(_export(_computed_ssot(termination_reason="fired", industry="general")))
-        assert "[המסגרת הנורמטיבית]" in text
+    @pytest.mark.parametrize("industry, first, absent", [
+        ("general", "על יחסי הצדדים חלים חוקי המגן", "צו ההרחבה בענף"),
+        ("cleaning", "על הצדדים חל צו ההרחבה בענף הניקיון", "צו ההרחבה בענף החקלאות"),
+        ("agriculture", "על הצדדים חל צו ההרחבה בענף החקלאות", "צו ההרחבה בענף הניקיון"),
+    ])
+    def test_other_industries_get_approved_text(self, industry, first, absent):
+        """Approved wording per industry (approval form, 09.12.2026), replacing the placeholder."""
+        from app.export.claim_docx import FRAMEWORK_TEXT
+        paras = _paragraphs(_export(_computed_ssot(termination_reason="fired", industry=industry)))
+        text = "\n".join(paras)
+        assert "[המסגרת הנורמטיבית]" not in text
         assert "צווי ההרחבה בענף הבניה" not in text
         assert "שכר נטו" not in text
+        assert absent not in text
+        i = paras.index("המסגרת הנורמטיבית:")
+        assert paras[i + 1:i + 1 + len(FRAMEWORK_TEXT[industry])] == FRAMEWORK_TEXT[industry]
+        assert paras[i + 1].startswith(first)
 
     def test_construction_keeps_text_without_net_salary_paragraphs(self):
         ssot = _computed_ssot(termination_reason="fired", industry="construction")
@@ -148,6 +161,10 @@ class TestFramework:
         assert "צווי ההרחבה בענף הבניה ועבודות ציבוריות" in text
         assert "משסוכם על דרך תשלום של שכר נטו" not in text
         assert "בשיעור כולל 12% עבור פנסיה" not in text
+        # the user's edits on the approval form (09.12.2026)
+        assert "הלכה למעשה הנהיגה הנתבעת" not in text
+        assert "צו ההרחבה קובע כי זכויות העובד" in text
+        assert "בצו ההרחבה אף נקבעה זכותו" in text
 
     def test_construction_pension_rate_by_period(self):
         def rate_line(first, last):

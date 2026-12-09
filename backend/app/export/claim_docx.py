@@ -75,6 +75,32 @@ SUMMARY_ORDER = ["unpaid_wages", "overtime", "severance", "prior_notice", "unlaw
                  "salary_completion", "meal_allowance", "section_26", "notice_law"]
 MANUAL_IDS = ["unpaid_wages", "prior_notice", "unlawful_dismissal", "section_26", "notice_law"]
 
+# "המסגרת הנורמטיבית" לענפים שאינם בנייה: הנוסח שהמשתמש אישר בטופס האישור (09.12.2026).
+# בנייה: הנוסח שבתבנית עצמה.
+FRAMEWORK_TEXT: dict[str, list[str]] = {
+    "general": [
+        'על יחסי הצדדים חלים חוקי המגן, ובהם חוק שעות עבודה ומנוחה, התשי"א-1951, חוק חופשה שנתית, התשי"א-1951, חוק פיצויי פיטורים, התשכ"ג-1963, חוק שכר מינימום, התשמ"ז-1987 וחוק הגנת השכר, התשי"ח-1958, וכן צווי ההרחבה הכלליים החלים על כלל העובדים במשק לפי חוק הסכמים קיבוציים, התשי"ז-1957.',
+        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
+        'על פי צו ההרחבה בדבר השתתפות בהוצאות הבראה, זכאי התובע לדמי הבראה בהתאם לוותקו אצל הנתבעת, החל מתום שנת העבודה הראשונה.',
+        'על פי צו ההרחבה (הסכם מסגרת), עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג בשנה, ובלבד שאלה לא חלו ביום המנוחה השבועית של העובד.',
+        'על פי צו ההרחבה בדבר השתתפות המעביד בהוצאות נסיעה לעבודה וממנה, זכאי התובע להחזר הוצאות נסיעה בגין כל יום עבודה.',
+    ],
+    "cleaning": [
+        'על הצדדים חל צו ההרחבה בענף הניקיון לפי חוק הסכמים קיבוציים, התשי"ז-1957 (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
+        'צו ההרחבה קובע כי זכויות העובד בחופשה שנתית ובדמי הבראה ייקבעו בהתאם לוותקו בענף, ובכלל זה ותק שצבר אצל מעסיקים אחרים בענף.',
+        'על פי צו ההרחבה, זכאי היה התובע, מיום עבודתו הראשון, להפרשות מעסיק לתגמולים בשיעור 7.5% ולרכיב פיצויים בשיעור 8.33%, וכן להפרשת פיצויים בשיעור 6% מהתשלום בעד שעות נוספות ובשיעור 8.33% מדמי ההבראה.',
+        'על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק ו-2.5% ע"ח העובד, משכרו בתוספת דמי ההבראה.',
+        'על פי צו ההרחבה, זכאי התובע לדמי הבראה מיום עבודתו הראשון, ללא תקופת המתנה.',
+        'עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג בשנה, ובלבד שאלה לא חלו ביום המנוחה השבועית של העובד.',
+    ],
+    "agriculture": [
+        'על הצדדים חל צו ההרחבה בענף החקלאות לפי חוק הסכמים קיבוציים, התשי"ז-1957 (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
+        'על פי צו ההרחבה, זכאי התובע לדמי הבראה ולחופשה שנתית בהתאם לוותקו אצל הנתבעת ולפי הטבלאות הקבועות בצו.',
+        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
+        'עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג בשנה, ובלבד שאלה לא חלו ביום המנוחה השבועית של העובד.',
+    ],
+}
+
 
 def money(x: float) -> str:
     return f"{x:,.2f}"
@@ -536,12 +562,13 @@ class Builder:
         fill(root, "רכיבי התביעה", ", ".join(names + extra) + ".")
 
     def framework(self) -> None:
-        """The normative framework paragraphs are the office's construction text.
+        """The normative framework paragraphs, by the case industry.
 
-        Other industries: one [המסגרת הנורמטיבית] placeholder until the user approves
-        per-industry wording. Construction: the net-salary paragraphs (employee share,
-        12%) are left out because the calculation claims the employer share only, and
-        the pension rate mentions 7.1% from 07.2018 when the period reaches it.
+        Construction: the template's text (the office's own). The net-salary paragraphs
+        (employee share, 12%) are left out because the calculation claims the employer
+        share only, and the pension rate mentions 7.1% from 07.2018 when the period
+        reaches it. Other industries: the wording the user approved on 09.12.2026
+        (FRAMEWORK_TEXT), in the same paragraph and run formatting.
         """
         c, dd = self.c, self.doc
         h = dd.starts("המסגרת הנורמטיבית")
@@ -553,11 +580,30 @@ class Builder:
         if not paras:
             return
         if c.industry != "construction":
-            first = paras[0]
-            for r in runs(first)[1:]:
-                _parent_of(first, r).remove(r)
-            runs(first)[0].find(q("t")).text = "[המסגרת הנורמטיבית]"
-            dd.remove(*paras[1:])
+            texts = FRAMEWORK_TEXT.get(c.industry) or FRAMEWORK_TEXT["general"]
+            proto = paras[0]
+            plain = bold = None
+            for r in runs(proto):
+                rpr = r.find(q("rPr"))
+                if rpr is None:
+                    continue
+                if rpr.find(q("b")) is not None:
+                    bold = bold if bold is not None else rpr
+                else:
+                    plain = plain if plain is not None else rpr
+            bold = bold if bold is not None else plain
+            new = []
+            for text in texts:
+                segs: list[tuple[str, ET.Element | None]] = []
+                term = '"צו ההרחבה"'
+                if term in text:  # the defined term is bold, as in the template
+                    a, b = text.split(term, 1)
+                    segs = [(a + '"', plain), ('צו ההרחבה"', bold), (b, plain)]
+                else:
+                    segs = [(text, plain)]
+                new.append(clone_para(proto, segs))
+            dd.insert_before(paras[0], new)
+            dd.remove(*paras)
             return
         dd.remove(*[p for p in paras if ptext(p).strip().startswith(("התובע יטען כי משסוכם על דרך תשלום של שכר נטו", "משכך, זכאי היה התובע להפרשה בשיעור כולל"))])
         p = next((p for p in paras if "לפנסיה מקיפה בשיעור 6% - חלק מעביד" in ptext(p)), None)
