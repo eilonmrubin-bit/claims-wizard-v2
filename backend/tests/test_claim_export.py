@@ -106,7 +106,9 @@ class TestClaimExport:
 class TestOpenInWord:
     """"open": the Windows program saves the file and opens it in Word; elsewhere the file is answered."""
 
-    def test_open_off_windows_answers_the_file(self):
+    def test_open_off_windows_answers_the_file(self, monkeypatch):
+        from app import winpaths
+        monkeypatch.setattr(winpaths, "save_and_open", lambda content, name: None)  # as off Windows; the release build runs on Windows
         ssot = _computed_ssot(termination_reason="fired")
         response = client.post("/export/claim", json={"ssot": ssot, "open": True, "file_name": "כתב תביעה.docx"})
         assert response.status_code == 200
