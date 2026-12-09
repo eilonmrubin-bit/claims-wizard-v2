@@ -58,12 +58,26 @@
 | ניכויים | `docs/skills/employer-deductions/SKILL.md` |
 | השלמת שכר | `docs/skills/salary-completion/SKILL.md` |
 | נתונים סטטיים | `docs/skills/static-data/SKILL.md` |
+| חופשה שנתית | `docs/skills/vacation/SKILL.md` |
+| פיצויי פיטורים | `docs/skills/severance/SKILL.md` |
+| פנסיה | `docs/skills/pension/SKILL.md` |
+| דמי הבראה | `docs/skills/recreation/SKILL.md` |
+| קרן השתלמות | `docs/skills/training-fund/SKILL.md` |
+| דמי נסיעות | `docs/skills/travel/SKILL.md` |
+| אש"ל (לינה) | `docs/skills/meal-allowance/SKILL.md` |
 
 ## פרונטאנד
 
 - **אף קובץ לא עובר ~600 שורות.** `App.tsx` ו-`ResultsView.tsx` הם מעטפות בלבד.
 - סקשן חדש בטופס → `frontend/src/app/sections/`. זכות חדשה בתוצאות → `frontend/src/results/rights/`.
 - הפירוט המלא: "פרונטאנד — מבנה וגודל קבצים" ב-`docs/skills/claims-wizard-spec/SKILL.md`.
+
+## תיעוד למשתמש — חובה עם כל שינוי בממשק
+
+- שינוי בטופס, בתוצאות או בהתנהגות → לעדכן את המדריך (`frontend/src/guide/guideContent.tsx`) ואת סימני ה-"?" (`frontend/src/helpTexts.tsx`).
+- כל תווית שמצוטטת במדריך חייבת להיות זהה לטקסט על המסך.
+- סגנון: עברית תמציתית, מונחים מקצועיים, בלי הסברים מיותרים. קהל היעד: משתמשים מבוגרים שאינם טכניים.
+- כל שינוי שהמשתמשים ירגישו → שורה ב-`docs/releases/vX.Y.Z.md` של הגרסה הבאה (ראו `docs/releases/README.md`).
 
 ## מדיניות בדיקות
 
@@ -83,6 +97,8 @@
 
 ## גיט
 
-- עבודה על `main` ישירות
+- עבודה בענף נפרד ו-PR ל-`main`. לפני פתיחת PR: למזג את `main` העדכני (כמה שרשורים עובדים במקביל).
+- שינוי מהותי בחישוב — רק אחרי אישור מפורש של המשתמש.
 - קומיט בעברית: `[מודול] מה נעשה`
 - קומיט רק על קוד שעובר
+- הוצאת גרסה: `docs/releases/README.md`. מתפרסמת רק כשהמשתמש מבקש.

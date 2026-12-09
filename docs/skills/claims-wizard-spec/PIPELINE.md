@@ -110,7 +110,7 @@ SSOT.input
   דפוס לא תקין → שגיאה עם ציון הדפוס הבעייתי.
   עצירה: כן — בלי דפוסים תקינים המארג לא יכול לרוץ.
 
-סקיל: /mnt/skills/user/pattern-translator/SKILL.md
+סקיל: docs/skills/pattern-translator/SKILL.md
 ```
 
 #### שלב ①: מארג
@@ -138,7 +138,7 @@ SSOT.input
   ולידציה נכשלה → רשימת שגיאות מפורטת.
   עצירה: כן — בלי תקופות אפקטיביות שום דבר לא יכול לרוץ.
 
-סקיל: /mnt/skills/user/weaver/SKILL.md
+סקיל: docs/skills/weaver/SKILL.md
 ```
 
 #### שלב ②: ספירת שעות (OT stages 1–7)
@@ -168,7 +168,7 @@ SSOT.input
 שגיאות:
   לא צפויות — הקלט כבר עבר ולידציה במארג.
 
-סקיל: /mnt/skills/user/overtime-calculation/SKILL.md
+סקיל: docs/skills/overtime-calculation/SKILL.md
 ```
 
 #### שלב ⑤א: ותק ענפי (מקבילי ל-②)
@@ -192,7 +192,7 @@ SSOT.input
 
 תלויות: רק ① (מארג). לא תלוי ב-② (OT), לא ב-③ (אגרגטור).
 
-סקיל: /mnt/skills/user/seniority/SKILL.md
+סקיל: docs/skills/seniority/SKILL.md
 ```
 
 #### שלב ③: אגרגציה
@@ -224,9 +224,9 @@ SSOT.input
        month_aggregates = ברמת חודש (חוצה תקופות)
 
 טרם הוגדר כסקיל עצמאי. הלוגיקה מפוזרת ב:
-  - /mnt/skills/user/ssot/SKILL.md (מבנה נתונים, שכבות 3-4)
-  - /mnt/skills/user/salary-conversion/SKILL.md (צורך period_month_records)
-  - /mnt/skills/user/job-scope/SKILL.md (צורך month_aggregates)
+  - docs/skills/ssot/SKILL.md (מבנה נתונים, שכבות 3-4)
+  - docs/skills/salary-conversion/SKILL.md (צורך period_month_records)
+  - docs/skills/job-scope/SKILL.md (צורך month_aggregates)
 ```
 
 #### שלב ④: המרת שכר
@@ -248,7 +248,7 @@ SSOT.input
     2. בדיקת מינימום (lookup לפי חודש, השוואה לפי סוג הקלט)
     3. המרה לכל הסוגים דרך שעתי כציר
 
-סקיל: /mnt/skills/user/salary-conversion/SKILL.md
+סקיל: docs/skills/salary-conversion/SKILL.md
 ```
 
 #### שלב ⑤ב: היקף משרה
@@ -265,7 +265,7 @@ SSOT.input
 לוגיקה:
   לכל חודש: job_scope = min(total_regular_hours / base, 1.0)
 
-סקיל: /mnt/skills/user/job-scope/SKILL.md
+סקיל: docs/skills/job-scope/SKILL.md
 ```
 
 ---
@@ -291,7 +291,7 @@ SSOT.input
   סכום התביעה = ההפרש בלבד (25%/50%/75%/100%, לא 125%/150%...)
   טוגל "מעביד שילם פרמיית מנוחה" → מפחית את חלק המנוחה
 
-סקיל: /mnt/skills/user/overtime-calculation/SKILL.md (חלק stage 8)
+סקיל: docs/skills/overtime-calculation/SKILL.md (חלק stage 8)
 ```
 
 #### דמי חגים
@@ -314,7 +314,7 @@ SSOT.input
     לכל חג: week_type של השבוע הספציפי, סינון (מנוחה, ערב מנוחה ב-5 ימים)
     ערך יום = salary_daily מ-period_month_records ליום החג
 
-סקיל: /mnt/skills/user/holidays/SKILL.md
+סקיל: docs/skills/holidays/SKILL.md
 ```
 
 #### זכויות מוגדרות
@@ -368,7 +368,7 @@ SSOT.input
   סינון תוצאות: מה בתוך החלון, מה בחוץ
   חודשים חצויים: שבר עשרוני
 
-סקיל: /mnt/skills/user/limitation/SKILL.md
+סקיל: docs/skills/limitation/SKILL.md
 ```
 
 #### שלב ②: ניכויי הפרשות
@@ -386,7 +386,7 @@ SSOT.input
   ניכוי ≥ חישוב → אזהרה, הזכות לא מוצגת
   ניכוי = 0 → שורת ניכוי לא מוצגת
 
-סקיל: /mnt/skills/user/employer-deductions/SKILL.md
+סקיל: docs/skills/employer-deductions/SKILL.md
 ```
 
 #### שלב ③: סיכום תביעה
@@ -409,7 +409,7 @@ SSOT.input
 לוגיקה:
   אגרגציה בלבד. אפס חישובים חדשים.
 
-סקיל: מוגדר ב-/mnt/skills/user/ssot/SKILL.md (שכבה 7)
+סקיל: מוגדר ב-docs/skills/ssot/SKILL.md (שכבה 7)
 ```
 
 #### שלב ④: תחשיבים חלופיים לשעות נוספות (למשא ומתן)
@@ -454,7 +454,7 @@ SSOT.input
   מספר ימים → "X שנים, Y חודשים ו-Z ימים"
   פונקציית עזר טהורה. אפס לוגיקה עסקית.
 
-סקיל: מוגדר ב-/mnt/skills/user/ssot/SKILL.md (פאזה 4)
+סקיל: מוגדר ב-docs/skills/ssot/SKILL.md (פאזה 4)
 ```
 
 ---
