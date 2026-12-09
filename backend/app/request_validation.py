@@ -104,6 +104,77 @@ def _validate_ranges(items: Any, axis: str, errors: list[dict]) -> None:
             ))
 
 
+def _validate_lodging_overlaps(periods: list[tuple[int, date, date, dict]], errors: list[dict]) -> None:
+    """Lodging periods must not overlap (meal-allowance/SKILL.md §3 LodgingInput)."""
+    for i, (idx_a, start_a, end_a, _) in enumerate(periods):
+        for idx_b, start_b, end_b, _ in periods[i + 1:]:
+            overlap_start = max(start_a, start_b)
+            overlap_end = min(end_a, end_b)
+            if overlap_start <= overlap_end:
+                errors.append(_error(
+                    "lodging_overlap",
+                    f"חפיפה בין תקופת לינה {idx_a} לתקופת לינה {idx_b}: "
+                    f"{fmt_date(overlap_start)} עד {fmt_date(overlap_end)}",
+                    item_a_index=idx_a, item_b_index=idx_b,
+                ))
+
+
+def _lodging_nights_per_unit(period: dict) -> int | None:
+    total = 0
+    for group in period.get("visit_groups") or []:
+        if not isinstance(group, dict):
+            continue
+        nights = _parse_number(group.get("nights_per_visit", 1))
+        count = _parse_number(group.get("count", 1))
+        if nights is None or count is None:
+            return None
+        total += int(nights) * int(count)
+    return total
+
+
+def _validate_lodging_nights(
+    periods: list[tuple[int, date, date, dict]], work_patterns: Any, errors: list[dict],
+) -> None:
+    """Weekly lodging: nights per cycle cannot exceed the work days in that cycle.
+
+    Checked against simple weekly work patterns that overlap the lodging period (their
+    work_days are the actual days); cyclic and statistical patterns are not checked here.
+    """
+    if not isinstance(work_patterns, list):
+        return
+    for index, start, end, period in periods:
+        if period.get("pattern_type") != "weekly":
+            continue
+        nights = _lodging_nights_per_unit(period)
+        if not nights:
+            continue
+        cycle_weeks = _parse_number(period.get("cycle_weeks", 1)) or Decimal(1)
+        cycle_weeks = max(1, int(cycle_weeks))
+        for wp in work_patterns:
+            if not isinstance(wp, dict) or wp.get("pattern_type") not in (None, "weekly_simple"):
+                continue
+            work_days = wp.get("work_days")
+            if not isinstance(work_days, list) or not work_days:
+                continue
+            try:
+                wp_start = date.fromisoformat(str(wp.get("start"))[:10])
+                wp_end = date.fromisoformat(str(wp.get("end"))[:10])
+            except ValueError:
+                continue
+            if wp_start > end or wp_end < start:
+                continue
+            max_nights = len(set(work_days)) * cycle_weeks
+            if nights > max_nights:
+                unit = "לשבוע" if cycle_weeks == 1 else f"ל-{cycle_weeks} שבועות"
+                errors.append(_error(
+                    "lodging_nights_exceed_work_days",
+                    f"תקופת לינה {index}: {nights} לילות {unit} — יותר מימי העבודה "
+                    f"({max_nights}) לפי דפוס העבודה",
+                    item_index=index,
+                ))
+                break
+
+
 def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
     """Return a list of Hebrew validation errors for a /calculate request (empty = OK)."""
     errors: list[dict[str, Any]] = []
@@ -130,6 +201,7 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
 
     lodging = data.get("lodging_input")
     if isinstance(lodging, dict) and isinstance(lodging.get("periods"), list):
+        valid_periods: list[tuple[int, date, date, dict]] = []
         for index, period in enumerate(lodging["periods"], start=1):
             if not isinstance(period, dict):
                 continue
@@ -141,6 +213,10 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
                     "invalid_range",
                     f"{label}: תאריך הסיום ({fmt_date(end)}) מוקדם מתאריך ההתחלה ({fmt_date(start)})",
                 ))
+            elif start and end:
+                valid_periods.append((index, start, end, period))
+        _validate_lodging_overlaps(valid_periods, errors)
+        _validate_lodging_nights(valid_periods, data.get("work_patterns"), errors)
 
     deductions = data.get("deductions_input")
     if isinstance(deductions, dict):
