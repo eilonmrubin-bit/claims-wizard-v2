@@ -2,7 +2,7 @@
  * Case session: open / new / leave the editor, global shortcuts, window title,
  * reopening the open case after a page reload.
  */
-import type { CalcError } from './calcErrors';
+import type { CalcError } from './calcErrorRank';
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { Button, message, Modal } from 'antd';
