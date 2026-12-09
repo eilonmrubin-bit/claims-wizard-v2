@@ -1,0 +1,456 @@
+"""Period-aware wording for the statement of claim (user approvals, 09.12.2026).
+
+Pure text logic: the builder in claim_docx.py puts the texts into the template.
+
+Rules the user approved:
+- "תקופה" only for a real employment gap: periods are defined inline in §2
+  ('מיום X ועד יום Y (להלן: "התקופה הראשונה")') and later referred to by name only.
+- A salary / work-pattern change is worded by its exact date ("ומיום 01.04.2023 –").
+- Up to two changes: sentences. More than two: one table of the work conditions
+  (מס' / מיום / עד יום / שכר / ימי עבודה בשבוע / שעות [/ היקף משרה]), later
+  references say "כמפורט בטבלה לעיל".
+- Every average is written "בממוצע כ-X" (not the job scope, which is split, never averaged).
+- Statistical pattern: "בממוצע כ-5 ימים בשבוע, כ-9 שעות ביום (סה"כ כ-45 שעות בשבוע)";
+  the eve of rest is named by its weekday (rest Saturday → "שישי").
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from typing import Any
+
+ORDINALS = ["הראשונה", "השנייה", "השלישית", "הרביעית", "החמישית", "השישית", "השביעית",
+            "השמינית", "התשיעית", "העשירית"]
+COUNT_F = {2: "שתי", 3: "שלוש", 4: "ארבע", 5: "חמש", 6: "שש", 7: "שבע", 8: "שמונה", 9: "תשע", 10: "עשר"}
+DAY_WORDS = {1: "יום אחד", 2: "יומיים", 3: "שלושה ימים", 4: "ארבעה ימים", 5: "חמישה ימים",
+             6: "שישה ימים", 7: "שבעה ימים"}
+WEEK_WORDS = {1: "שבוע", 2: "שבועיים", 3: "שלושה שבועות", 4: "ארבעה שבועות", 5: "חמישה שבועות",
+              6: "שישה שבועות"}
+WEEK_ORDINALS = ["הראשון", "השני", "השלישי", "הרביעי", "החמישי", "השישי", "השביעי", "השמיני"]
+DAY_LETTERS = ["א'", "ב'", "ג'", "ד'", "ה'", "ו'", "ש'"]
+EVE_NAME = {"saturday": "שישי", "friday": "חמישי", "sunday": "שבת"}
+REST_NAME = {"saturday": "שבת", "friday": "שישי", "sunday": "ראשון"}
+WEEKS_PER_MONTH = 365.25 / 7 / 12
+FULL_TIME_WEEKLY = 42.0
+
+
+# =============================================================================
+# Small formatters
+# =============================================================================
+
+def d(s: Any) -> date | None:
+    if not s:
+        return None
+    if isinstance(s, date):
+        return s
+    return date.fromisoformat(str(s)[:10])
+
+
+def fmt_date(x: date | None) -> str:
+    return f"{x.day:02d}.{x.month:02d}.{x.year}" if x else ""
+
+
+def num(x: float, places: int = 2) -> str:
+    s = f"{x:,.{places}f}"
+    if "." in s:
+        s = s.rstrip("0").rstrip(".")
+    return s
+
+
+def money(x: float) -> str:
+    return f"{x:,.2f}"
+
+
+def approx(x: float, places: int = 1) -> str:
+    """An average: "כ-X" (the caller adds "בממוצע")."""
+    return f"כ-{num(x, places)}"
+
+
+def period_name(k: int) -> str:
+    return f"התקופה {ORDINALS[k]}" if k < len(ORDINALS) else f"התקופה ה-{k + 1}"
+
+
+def in_period(k: int) -> str:
+    """"בתקופה הראשונה" (the definite article drops after ב)."""
+    return f"בתקופה {ORDINALS[k]}" if k < len(ORDINALS) else f"בתקופה ה-{k + 1}"
+
+
+def minutes(t: str) -> int:
+    h, m = str(t)[:5].split(":")
+    return int(h) * 60 + int(m)
+
+
+def tm(t: str | None) -> str:
+    return (t or "")[:5]
+
+
+def span_minutes(a: str, b: str) -> int:
+    return (minutes(b) - minutes(a)) % (24 * 60) or 24 * 60
+
+
+def break_words(m: int) -> str:
+    return "חצי שעה" if m == 30 else ("שעה" if m == 60 else ("רבע שעה" if m == 15 else f"{m} דקות"))
+
+
+def scope_txt(x: float) -> str:
+    return f"{num(round(x * 100, 1), 1)}%"
+
+
+def days_group(days: list[int]) -> str:
+    """Days of the week in Hebrew letters: "ביום ו'", "בימים ב'-ג'", "בימים א', ג' ו-ה'"."""
+    days = sorted(days)
+    if len(days) == 1:
+        return f"ביום {DAY_LETTERS[days[0]]}"
+    if days == list(range(days[0], days[-1] + 1)):
+        return f"בימים {DAY_LETTERS[days[0]]}-{DAY_LETTERS[days[-1]]}"
+    letters = [DAY_LETTERS[x] for x in days]
+    return "בימים " + ", ".join(letters[:-1]) + " ו-" + letters[-1]
+
+
+def days_short(days: list[int]) -> str:
+    return days_group(days).split(" ", 1)[1]
+
+
+# =============================================================================
+# Work-pattern descriptions
+# =============================================================================
+
+@dataclass
+class PatternText:
+    body: str                 # after "עבד התובע " (no final period)
+    days: str                 # days a week, for the holidays sentence and the table ("5", "בממוצע כ-5.5")
+    days_word: str            # days a week as words when exact ("חמישה"), else = days
+    hours_short: str          # the table's hours column
+    weekly_hours: float       # net hours a week (average for cyclic / statistical)
+    averaged: bool = False    # days/hours are averages
+
+
+def _day_shifts(wp: dict, wd: int) -> list[tuple[str, str, int]] | None:
+    """(start, end, break minutes) of the shifts of one work day."""
+    per_day = {str(k): v for k, v in (wp.get("per_day") or {}).items()}
+    own = per_day.get(str(wd))
+    if own is not None:
+        shifts = own.get("shifts") or []
+        brk_list = own.get("breaks") or []
+    else:
+        shifts = wp.get("default_shifts") or []
+        brk_list = wp.get("default_breaks") or []
+    if not shifts:
+        return None
+    out = []
+    for i, sh in enumerate(shifts):
+        if "break_minutes" in sh and sh.get("break_minutes") is not None:
+            brk = int(sh.get("break_minutes") or 0)
+        else:
+            brk = sum(span_minutes(b["start_time"], b["end_time"]) for b in brk_list) if i == 0 else 0
+        out.append((tm(sh["start_time"]), tm(sh["end_time"]), brk))
+    return out
+
+
+def _shift_words(shifts: list[tuple[str, str, int]], with_break: bool = True) -> str:
+    parts = []
+    for st, en, brk in shifts:
+        s = f"מהשעה {st} ועד לשעה {en}"
+        if brk and with_break:
+            s += f" כשבאמצע קיבל הפסקת אוכל בת {break_words(brk)}"
+        parts.append(s)
+    return " ו".join(parts)
+
+
+def _net_hours(shifts: list[tuple[str, str, int]]) -> float:
+    return sum(span_minutes(st, en) - brk for st, en, brk in shifts) / 60
+
+
+def _week_groups(wp: dict) -> list[tuple[list[int], list[tuple[str, str, int]]]] | None:
+    groups: list[tuple[list[int], list[tuple[str, str, int]]]] = []
+    for wd in sorted(wp.get("work_days") or []):
+        sh = _day_shifts(wp, wd)
+        if sh is None:
+            return None
+        if groups and groups[-1][1] == sh and groups[-1][0][-1] == wd - 1:
+            groups[-1][0].append(wd)
+        else:
+            groups.append(([wd], sh))
+    return groups
+
+
+def _weekly(wp: dict) -> PatternText | None:
+    groups = _week_groups(wp)
+    days = sorted(wp.get("work_days") or [])
+    if not groups or not days:
+        return None
+    n = len(days)
+    word = DAY_WORDS.get(n, f"{n} ימים")
+    weekly_hours = sum(_net_hours(sh) * len(ds) for ds, sh in groups)
+    distinct = {tuple(sh) for _, sh in groups}
+    if len(distinct) == 1:
+        sh = groups[0][1]
+        body = (f"{word} בשבוע ושעות העבודה הרגילות של התובע היו {_shift_words(sh)}"
+                f" (סה\"כ {num(_net_hours(sh))} שעות נטו)")
+        short = ", ".join(f"{st}-{en}" for st, en, _ in sh)
+        brk = sum(b for _, _, b in sh)
+        if brk:
+            short += f", הפסקה {break_words(brk)}"
+    else:
+        parts = [f"{days_group(ds)} {_shift_words(sh)}" for ds, sh in groups]
+        body = f"{word} בשבוע: " + ", ו".join(parts) + f" (סה\"כ {num(weekly_hours)} שעות נטו בשבוע)"
+        short = "; ".join(f"{days_short(ds)} " + ", ".join(f"{st}-{en}" for st, en, _ in sh) for ds, sh in groups)
+    w = word.replace(" ימים", "").replace("יום אחד", "אחד")
+    return PatternText(body, str(n), w, short, weekly_hours)
+
+
+def _cyclic(src: dict) -> PatternText | None:
+    weeks = (src.get("level_b_data") or {}).get("cycle") or []
+    if not weeks:
+        return None
+    descs, total_days, total_hours = [], 0, 0.0
+    for k, wk in enumerate(weeks):
+        days = sorted(wk.get("work_days") or [])
+        lead = f"בשבוע {WEEK_ORDINALS[k] if k < len(WEEK_ORDINALS) else f'ה-{k + 1}'}"
+        if not days:
+            descs.append(f"{lead} לא עבד")
+            continue
+        groups = _week_groups(wk)
+        if not groups:
+            return None
+        total_days += len(days)
+        total_hours += sum(_net_hours(sh) * len(ds) for ds, sh in groups)
+        word = DAY_WORDS.get(len(days), f"{len(days)} ימים")
+        if len({tuple(sh) for _, sh in groups}) == 1:
+            descs.append(f"{lead} עבד {word}, {days_group(days)}, {_shift_words(groups[0][1])}")
+        else:
+            descs.append(f"{lead} עבד {word}: " + ", ו".join(f"{days_group(ds)} {_shift_words(sh)}" for ds, sh in groups))
+    n = len(weeks)
+    avg_days, avg_hours = total_days / n, total_hours / n
+    body = (f"במחזור של {WEEK_WORDS.get(n, f'{n} שבועות')}: " + "; ו".join(descs)
+            + f" (סה\"כ בממוצע {approx(avg_hours)} שעות נטו בשבוע)")
+    exact = abs(avg_days - round(avg_days)) < 1e-9
+    days_txt = str(round(avg_days)) if exact else f"בממוצע {approx(avg_days)}"
+    word = DAY_WORDS.get(round(avg_days), "").replace(" ימים", "").replace("יום אחד", "אחד") if exact else days_txt
+    short = f"מחזור של {WEEK_WORDS.get(n, f'{n} שבועות')}, בממוצע {approx(avg_hours)} שעות בשבוע"
+    return PatternText(body, days_txt, word or days_txt, short, avg_hours, averaged=not exact)
+
+
+def _statistical(src: dict, rest_day: str) -> PatternText | None:
+    lc = src.get("level_c_data") or {}
+    types = lc.get("day_types") or []
+    if not types:
+        return None
+    eve = EVE_NAME.get(rest_day, "שישי")
+    rest = REST_NAME.get(rest_day, "שבת")
+    parts, week_days, week_hours = [], 0.0, 0.0
+    for t in types:
+        c = float(t.get("count") or 0)
+        if c <= 0:
+            continue
+        monthly = t.get("count_period") == "monthly"
+        per = "בחודש" if monthly else "בשבוע"
+        if t.get("shifts"):
+            sh = t["shifts"]
+            brk = sum(span_minutes(b["start_time"], b["end_time"]) for b in (t.get("breaks") or []))
+            gross = sum(span_minutes(s["start_time"], s["end_time"]) for s in sh)
+            net = (gross - brk) / 60
+        else:
+            net = float(t.get("hours") or 0) - int(t.get("break_minutes") or 0) / 60
+        weekly_c = c / WEEKS_PER_MONTH if monthly else c
+        week_days += weekly_c
+        week_hours += weekly_c * net
+        kind = t.get("type_id")
+        if kind == "regular":
+            cnt = "יום אחד" if c == 1 else f"{approx(c)} ימים"
+            parts.append(f"{cnt} {per}, {approx(net)} שעות ביום")
+        elif kind == "eve_of_rest":
+            cnt = f"יום {eve} אחד" if c == 1 else f"{approx(c)} ימי {eve}"
+            parts.append(f"{cnt} {per}, {approx(net)} שעות")
+        elif kind == "rest_day":
+            cnt = (f"יום {rest} אחד" if rest != "שבת" else "שבת אחת") if c == 1 else (
+                f"{approx(c)} ימי {rest}" if rest != "שבת" else f"{approx(c)} שבתות")
+            parts.append(f"{cnt} {per}, {approx(net)} שעות")
+        elif kind == "night":
+            cnt = "משמרת לילה אחת" if c == 1 else f"{approx(c)} משמרות לילה"
+            parts.append(f"{cnt} {per}, {approx(net)} שעות כל אחת")
+    if not parts:
+        return None
+    body = "בממוצע " + parts[0]
+    rest_parts = parts[1:]
+    if rest_parts:
+        body += ", וכן " + (rest_parts[0] if len(rest_parts) == 1
+                            else ", ".join(rest_parts[:-1]) + " ו" + rest_parts[-1])
+    body +=f" (סה\"כ {approx(week_hours)} שעות בשבוע)"
+    days_txt = f"בממוצע {approx(week_days)}"
+    short = f"בממוצע {approx(week_hours)} שעות בשבוע"
+    return PatternText(body, days_txt, days_txt, short, week_hours, averaged=True)
+
+
+def describe_pattern(wp: dict, sources: dict[str, dict], rest_day: str) -> PatternText | None:
+    kind = wp.get("pattern_type")
+    src = sources.get(wp.get("id") or "") or {}
+    if kind == "cyclic":
+        return _cyclic(src)
+    if kind == "statistical":
+        return _statistical(src, rest_day)
+    return _weekly(wp)
+
+
+# =============================================================================
+# Salary descriptions
+# =============================================================================
+
+UNIT = {"hourly": "לשעה", "daily": "ליום עבודה", "monthly": "לחודש", "per_shift": "למשמרת"}
+
+
+def salary_full(t: dict, daily_hours: float | None = None, daily_hourly: float | None = None) -> str:
+    amt = money(float(t.get("amount") or 0))
+    net = " נטו" if t.get("net_or_gross") == "net" else ""
+    glob = " גלובלי" if t.get("is_global") else ""
+    typ = t.get("type")
+    if typ == "hourly":
+        return f"שכר שעתי{glob}{net} של {amt} ₪ לשעה"
+    if typ == "daily":
+        s = f"שכר יומי{glob}{net} של {amt} ₪ ליום עבודה"
+        if daily_hours:
+            s += f" בן {num(daily_hours)} שעות"
+            if daily_hourly:
+                s += f" ו- {money(daily_hourly)} ₪ לשעה"
+        return s
+    if typ == "monthly":
+        return f"שכר חודשי{glob}{net} של {amt} ₪"
+    return f"שכר{glob}{net} של {amt} ₪ למשמרת"
+
+
+def salary_short(t: dict) -> str:
+    amt = money(float(t.get("amount") or 0))
+    unit = {"hourly": "לשעה", "daily": "ליום", "monthly": "לחודש"}.get(t.get("type") or "", "למשמרת")
+    extra = (" גלובלי" if t.get("is_global") else "") + (" נטו" if t.get("net_or_gross") == "net" else "")
+    return f"{amt} ₪ {unit}{extra}"
+
+
+def salary_change(prev: dict, t: dict) -> str:
+    """The value after a change: the amount alone when only it changed, else the full wording."""
+    same_kind = all(prev.get(k) == t.get(k) for k in ("type", "net_or_gross")) and bool(prev.get("is_global")) == bool(t.get("is_global"))
+    if same_kind:
+        unit = UNIT.get(t.get("type") or "", "")
+        return f"{money(float(t.get('amount') or 0))} ₪" + (f" {unit}" if unit and t.get("type") != "monthly" else "")
+    return salary_full(t)
+
+
+# =============================================================================
+# The timeline: employment periods, condition blocks
+# =============================================================================
+
+@dataclass
+class Block:
+    start: date
+    end: date
+    tier: dict
+    pattern: dict
+    ep_ids: list[str] = field(default_factory=list)
+    scope: float | None = None
+    text: PatternText | None = None
+
+
+@dataclass
+class Run:
+    """Consecutive blocks with the same value of one axis."""
+    start: date
+    end: date
+    value: Any
+    blocks: list[Block] = field(default_factory=list)
+
+
+class Timeline:
+    def __init__(self, ssot: dict):
+        inp = ssot.get("input") or {}
+        self.rest_day = inp.get("rest_day") or "saturday"
+        self.periods = sorted(((d(p.get("start")), d(p.get("end"))) for p in inp.get("employment_periods") or []
+                               if p.get("start") and p.get("end")), key=lambda x: x[0])
+        self.named = len(self.periods) > 1
+        tiers = {t.get("id"): t for t in inp.get("salary_tiers") or []}
+        pats = {p.get("id"): p for p in inp.get("work_patterns") or []}
+        sources = {s.get("id"): s for s in inp.get("pattern_sources") or []}
+        self.blocks: list[Block] = []
+        for ep in sorted(ssot.get("effective_periods") or [], key=lambda e: str(e.get("start"))):
+            tier = tiers.get(ep.get("salary_tier_id")) or {}
+            pat = pats.get(ep.get("work_pattern_id")) or {}
+            b = self.blocks[-1] if self.blocks else None
+            if b is not None and b.tier.get("id") == tier.get("id") and b.pattern.get("id") == pat.get("id"):
+                b.end = d(ep.get("end"))
+                b.ep_ids.append(ep.get("id"))
+            else:
+                self.blocks.append(Block(d(ep.get("start")), d(ep.get("end")), tier, pat, [ep.get("id")]))
+        cache: dict[str, PatternText | None] = {}
+        for b in self.blocks:
+            pid = b.pattern.get("id") or ""
+            if pid not in cache:
+                cache[pid] = describe_pattern(b.pattern, sources, self.rest_day)
+            b.text = cache[pid]
+        self._scopes(ssot)
+
+    # ---------- job scope per block ----------
+    def _scopes(self, ssot: dict) -> None:
+        ma = {tuple(m["month"]): m for m in ssot.get("month_aggregates") or []}
+        for b in self.blocks:
+            full = []
+            for key, m in ma.items():
+                first = date(key[0], key[1], 1)
+                last = (date(key[0] + (key[1] == 12), key[1] % 12 + 1, 1) - timedelta(days=1))
+                if b.start <= first and last <= b.end and m.get("employed_days") == m.get("days_in_month"):
+                    full.append(float(m.get("job_scope") or 0))
+            if full:
+                b.scope = max(set(full), key=full.count)
+            elif b.text is not None:
+                b.scope = min(1.0, b.text.weekly_hours / FULL_TIME_WEEKLY)
+
+    # ---------- structure ----------
+    @property
+    def changes(self) -> int:
+        return max(0, len(self.blocks) - 1)
+
+    @property
+    def use_table(self) -> bool:
+        return self.changes > 2
+
+    def runs(self, key) -> list[Run]:
+        out: list[Run] = []
+        for b in self.blocks:
+            v = key(b)
+            if out and out[-1].value == v:
+                out[-1].end = b.end
+                out[-1].blocks.append(b)
+            else:
+                out.append(Run(b.start, b.end, v, [b]))
+        return out
+
+    def period_index(self, start: date) -> int | None:
+        """Index of the named employment period that starts on this date."""
+        if not self.named:
+            return None
+        for k, (s, _) in enumerate(self.periods):
+            if s == start:
+                return k
+        return None
+
+    def leads(self, runs: list[Run]) -> list[str]:
+        """How each run is introduced: by period name where a run starts a named period,
+        else by its exact start date; the first run: "בתחילת עבודתו" or the first period's name."""
+        out = []
+        by_name = all(self.period_index(r.start) is not None for r in runs[1:])
+        for k, r in enumerate(runs):
+            if k == 0:
+                out.append(in_period(0) if by_name and len(runs) > 1 else "בתחילת עבודתו")
+                continue
+            i = self.period_index(r.start)
+            out.append(in_period(i) if i is not None else f"מיום {fmt_date(r.start)}")
+        return out
+
+    # ---------- §2 ----------
+    def employment_text(self) -> str | None:
+        """'בשתי תקופות: מיום X ועד יום Y (להלן: "התקופה הראשונה"), ומיום ...' — only with real gaps."""
+        if not self.named:
+            return None
+        n = len(self.periods)
+        parts = [f'מיום {fmt_date(s)} ועד יום {fmt_date(e)} (להלן: "{period_name(k)}")'
+                 for k, (s, e) in enumerate(self.periods)]
+        count = f"ב{COUNT_F.get(n, str(n))} תקופות"
+        return f"{count}: " + ", ".join(parts[:-1]) + ", ו" + parts[-1]
