@@ -1204,10 +1204,55 @@ class Builder:
             new += self.totals("salary_completion", suffix=" בתוספת ריבית והצמדה כדין.")
         if c.claimed("meal_allowance"):
             new.append(self.heading('אש"ל:'))
-            new.append(self.item('בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בגין לילות הלינה, כמפורט בנספח החישובים, וסה"כ:'))
+            ma = c.rr.get("meal_allowance") or {}
+            nights: dict[float, float] = OrderedDict()
+            for m in sorted(ma.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
+                rate = float(m.get("nightly_rate") or 0)
+                nights[rate] = nights.get(rate, 0.0) + float(m.get("nights") or 0)
+            new += self.lodging_lines()
+            rates = ", ".join(f"{money(x)} ₪" for x in nights)
+            new.append(self.item(f'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך {rates} לכל לילה שבו לן, וסה"כ:'))
+            # whole nights from the calc; the claim still says "כ-" (user 09.12.2026)
+            new += [self.calc_line(f"כ-{num(n)} לילות * {money(rate)} ₪ = {money(n * rate)} ₪") for rate, n in nights.items()]
             new += self.totals("meal_allowance", suffix=" בתוספת ריבית והצמדה כדין.")
         if new and anchor is not None:
             self.doc.insert_before(anchor, new)
+
+    def lodging_lines(self) -> list[ET.Element]:
+        """Where, at whose request, when and how many nights (user, 09.12.2026).
+
+        Several lodging periods are listed by dates (dates only where the period has no name).
+        """
+        where = "[באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבעת ו/או מי מטעמה]"
+        spans, lodged = [], []
+        for p in sorted(((self.c.s.get("input") or {}).get("lodging_input") or {}).get("periods") or [],
+                        key=lambda p: p.get("start") or ""):
+            n = sum(int(g.get("nights_per_visit") or 0) * int(g.get("count") or 0) for g in p.get("visit_groups") or [])
+            if p.get("pattern_type") not in ("weekly", "monthly") or n <= 0:
+                continue
+            nights = "לילה אחד" if n == 1 else f"{n} לילות"
+            weeks = int(p.get("cycle_weeks") or 1)
+            if p["pattern_type"] == "monthly":
+                unit = "בחודש"
+            elif weeks > 1:
+                unit = f"בכל {weeks} שבועות עבודה"
+            else:
+                unit = "בשבוע"
+            dates = f"מיום {fmt_date(d(p.get('start')))} ועד יום {fmt_date(d(p.get('end')))}"
+            spans.append((dates, f"{nights} {unit}"))
+            lodged.append(p)
+        if len(spans) == 1:
+            # user 09.12.2026: lodging over the whole employment = "during his employment", no dates;
+            # a lodging period of its own gets its dates
+            eps = (self.c.s.get("input") or {}).get("employment_periods") or []
+            first = min((d(e.get("start")) for e in eps if e.get("start")), default=None)
+            last = max((d(e.get("end")) for e in eps if e.get("end")), default=None)
+            if first and last and d(lodged[0].get("start")) <= first and d(lodged[0].get("end")) >= last:
+                return [self.item(f"במהלך תקופת עבודתו לן התובע {where}, {spans[0][1]}.")]
+            return [self.item(f"{spans[0][0]} לן התובע {where}, {spans[0][1]}.")]
+        lines = [self.item(f"התובע לן {where}, כדלהלן:")]
+        lines += [self.calc_line(f"{d}: {t}.") for d, t in spans]
+        return lines
 
     def manual_sections(self) -> None:
         c = self.c
@@ -1301,7 +1346,7 @@ PLAINTIFF_F: list[tuple[str, str]] = [
     (r"(ו?)עבד", r"\1עבדה"), (r"השתכר", "השתכרה"), (r"(ש?)ביצע", r"\1ביצעה"), (r"קיבל", "קיבלה"),
     (r"יטען", "תטען"), (r"יעתור", "תעתור"), (r"יעמוד", "תעמוד"), (r"יהא מיוצג", "תהא מיוצגת"),
     (r"פוטר", "פוטרה"), (r"התפטר", "התפטרה"), (r"הוצא", "הוצאה"), (r"החל(?= התובעת)", "החלה"),
-    (r"(ש?)הוציא", r"\1הוציאה"),
+    (r"(ש?)הוציא", r"\1הוציאה"), (r"לן", "לנה"),
 ] + [(r"((?:ו|ב|ל|מ|כש|ש|מה|לה|ול|וב)?)" + w + "ו", r"\1" + w + "ה") for w in (
     "עבודת", "שכר", "ותק", "וותק", "זכות", "זכאות", "עבור", "כוח", "לותק")] + [
     (r"((?:ו|ל)?)פיטוריו", r"\1פיטוריה"), (r"המזכות אותו", "המזכות אותה"),
@@ -1309,10 +1354,10 @@ PLAINTIFF_F: list[tuple[str, str]] = [
 # feminine → masculine, for the defendant
 DEFENDANT_M: list[tuple[str, str]] = [
     (r"((?:ו|ש|מ|ל|ב)?ה|ו?ל)נתבעת", r"\1נתבע"),
-    (r"(ש?)שילמה", r"\1שילם"), (r"הלינה", "הלין"), (r"(?<=אשר )הלנה", "הלין"), (r"השיבה", "השיב"),
+    (r"(ש?)שילמה", r"\1שילם"), (r"הלינה(?= הנתבע)", "הלין"), (r"(?<=אשר )הלנה", "הלין"), (r"השיבה", "השיב"),
     (r"הפרישה", "הפריש"), (r"פיטרה", "פיטר"), (r"דיווחה", "דיווח"), (r"רשמה", "רשם"),
     (r"(ש?)שרשמה", r"\1שרשם"), (r"בשירותה", "בשירותו"), (r"חובותיה", "חובותיו"),
-    (r"חיוביה", "חיוביו"), (r"ולחייבה", "ולחייבו"),
+    (r"חיוביה", "חיוביו"), (r"ולחייבה", "ולחייבו"), (r"מטעמה", "מטעמו"),
 ]
 _PLAINTIFF_RE = [(re.compile(_B + a + _E), b) for a, b in PLAINTIFF_F]
 _DEFENDANT_RE = [(re.compile(_B + a + _E), b) for a, b in DEFENDANT_M]
