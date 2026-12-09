@@ -1,12 +1,5 @@
-import {
-  Card,
-  Table,
-  Collapse,
-  Tag,
-  Space,
-  Alert,
-  Descriptions,
-} from 'antd';
+import { Card, Collapse, Tag, Space, Alert, Descriptions } from 'antd';
+import { ResultTable as Table } from '../ResultTable';
 import {
   SafetyOutlined,
 } from '@ant-design/icons';

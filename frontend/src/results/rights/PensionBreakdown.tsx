@@ -1,14 +1,6 @@
 import { useState } from 'react';
-import {
-  Card,
-  Table,
-  Statistic,
-  Tag,
-  Row,
-  Col,
-  Space,
-  Alert,
-} from 'antd';
+import { Card, Statistic, Tag, Row, Col, Space, Alert } from 'antd';
+import { ResultTable as Table } from '../ResultTable';
 import {
   SafetyOutlined,
 } from '@ant-design/icons';

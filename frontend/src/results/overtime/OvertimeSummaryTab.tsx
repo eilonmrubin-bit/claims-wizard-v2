@@ -1,15 +1,6 @@
 import { useMemo, useState } from 'react';
-import {
-  Table,
-  Statistic,
-  Tag,
-  Row,
-  Col,
-  Typography,
-  Collapse,
-  Pagination,
-  Space,
-} from 'antd';
+import { Statistic, Tag, Row, Col, Typography, Collapse, Pagination, Space } from 'antd';
+import { ResultTable as Table } from '../ResultTable';
 import type { ShiftData, EffectivePeriodData, PeriodMonthRecord } from '../types';
 import { formatCurrency, formatHours, formatMonth, numberFormatter } from '../format';
 import { type TierSummary, aggregateByTier, type PeriodOvertimeSummary } from './helpers';

@@ -1,12 +1,5 @@
-import {
-  Card,
-  Table,
-  Collapse,
-  Tag,
-  Tooltip,
-  Space,
-  Alert,
-} from 'antd';
+import { Card, Collapse, Tag, Tooltip, Space, Alert } from 'antd';
+import { ResultTable as Table } from '../ResultTable';
 import {
   ClockCircleOutlined,
   GiftOutlined,

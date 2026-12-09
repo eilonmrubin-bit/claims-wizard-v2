@@ -1,9 +1,5 @@
-import {
-  Card,
-  Table,
-  Collapse,
-  Space,
-} from 'antd';
+import { Card, Collapse, Space } from 'antd';
+import { ResultTable as Table } from './ResultTable';
 import {
   PercentageOutlined,
 } from '@ant-design/icons';

@@ -2,21 +2,8 @@ import { useState } from 'react';
 import VacationUsedDays from '../../components/VacationUsedDays';
 import { sameUsedDays } from '../../utils/vacationUsedDays';
 import type { VacationUsedDaysValue } from '../../utils/vacationUsedDays';
-import {
-  Card,
-  Table,
-  Statistic,
-  Tag,
-  Row,
-  Col,
-  Tooltip,
-  Typography,
-  Space,
-  Alert,
-  Button,
-  Modal,
-  Divider,
-} from 'antd';
+import { Card, Statistic, Tag, Row, Col, Tooltip, Typography, Space, Alert, Button, Modal, Divider } from 'antd';
+import { ResultTable as Table } from '../ResultTable';
 import {
   ClockCircleOutlined,
   CalendarOutlined,

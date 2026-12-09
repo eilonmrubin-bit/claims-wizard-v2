@@ -1,9 +1,5 @@
-import {
-  Card,
-  Table,
-  Space,
-  Tooltip,
-} from 'antd';
+import { Card, Space, Tooltip } from 'antd';
+import { ResultTable as Table } from './ResultTable';
 import {
   CalendarOutlined,
 } from '@ant-design/icons';
