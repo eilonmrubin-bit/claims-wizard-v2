@@ -501,6 +501,19 @@ def _wait_for_free_port(seconds: float) -> bool:
 _restart = threading.Event()
 
 
+def _independent_env() -> dict[str, str]:
+    """Environment for starting the program as a separate instance.
+
+    A one-file EXE started from another one inherits its _PYI_* / _MEIPASS2 variables and
+    reuses the parent's unpacked folder, which the parent deletes when it exits: the new
+    program then answers every page with "Internal Server Error" (0.12.1 → 0.13.0 update).
+    PYINSTALLER_RESET_ENVIRONMENT=1 makes it unpack its own copy.
+    """
+    env = {k: v for k, v in os.environ.items() if not k.startswith("_PYI_") and k != "_MEIPASS2"}
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return env
+
+
 def _restart_into(downloaded: Path) -> None:
     """Called by /update/apply: swap in the new program, start it, and stop this one.
 
@@ -512,7 +525,7 @@ def _restart_into(downloaded: Path) -> None:
         updates.swap_program(downloaded, program)
     except OSError:
         return  # the old program stays; the window shows that nothing happened
-    subprocess.Popen([str(program), "--after-update"], close_fds=True)
+    subprocess.Popen([str(program), "--after-update", "--fresh"], close_fds=True, env=_independent_env())
     _restart.set()
 
 
@@ -522,6 +535,13 @@ def main() -> None:
     content = _read_case_file(case_file) if case_file else None
     if case_file and content is None:
         _show_error("לא הצלחתי לקרוא את קובץ התיק.")
+
+    if after_update and getattr(sys, "frozen", False) and "--fresh" not in sys.argv:
+        # Started by an older version (≤0.13.0) that passed on its own unpacked folder, which it
+        # deletes on exit. Start again as an independent copy, which unpacks its own.
+        subprocess.Popen([str(updates.program_path()), "--after-update", "--fresh"],
+                         close_fds=True, env=_independent_env())
+        return
 
     if after_update:
         # The previous version is shutting down; wait for it to free the port
