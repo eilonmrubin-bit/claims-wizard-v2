@@ -4,11 +4,9 @@ import { CalculatorOutlined, SaveOutlined, UnorderedListOutlined, HomeOutlined, 
 import { useEffectiveTheme, usePreferences } from '../preferences';
 import type { AutoSave, ViewMode } from './types';
 import type { Calculation } from './useCalculation';
-import AppLogo from '../components/AppLogo';
 
 type AppChromeProps = {
   viewMode: ViewMode;
-  caseTitle: string;
   onSave: () => void;
   hasUnsavedChanges: boolean;
   saveStatus: AutoSave['saveStatus'];
@@ -26,7 +24,6 @@ type AppChromeProps = {
 
 export default function AppChrome({
   viewMode,
-  caseTitle,
   onSave,
   hasUnsavedChanges,
   saveStatus,
@@ -47,18 +44,6 @@ export default function AppChrome({
   const setColorMode = (m: 'light' | 'dark') => { void updatePrefs({ theme: m }); };
   return (
     <header className="app-chrome">
-      <div className="app-titlebar">
-        <span className="app-titlebar-brand">
-          <AppLogo size={28} />
-          <span>אשף התביעות</span>
-        </span>
-        {viewMode === 'editor' && (
-          <span className="app-titlebar-doc" title={caseTitle}>{caseTitle}</span>
-        )}
-        {viewMode === 'list' && (
-          <span className="app-titlebar-doc">רשימת תיקים</span>
-        )}
-      </div>
       <div className="app-toolbar" role="toolbar" aria-label="סרגל כלים">
       {viewMode === 'editor' && (
         <>
