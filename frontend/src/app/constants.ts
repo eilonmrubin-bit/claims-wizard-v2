@@ -18,6 +18,7 @@ export const FORM_SECTIONS: FormSection[] = [
   { key: 'toggles', title: 'זכויות נתבעות' },
   { key: 'deductions', title: 'הפרשות מעסיק' },
   { key: 'alternatives', title: 'תחשיבים חלופיים' },
+  { key: 'claim_document', title: 'כתב תביעה' },
 ];
 
 // Plausible gross ranges per salary type; outside them the amount was likely entered with the wrong type

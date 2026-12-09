@@ -177,6 +177,16 @@ export interface LodgingInput {
   periods: LodgingPeriod[];
 }
 
+/** Details used only by the statement-of-claim export (כתב תביעה) */
+export interface ClaimDocumentInput {
+  court_city?: string;
+  case_number?: string;
+  plaintiff_residence?: string;
+  job_title?: string;
+  /** unpaid_wages | prior_notice | unlawful_dismissal | section_26 | notice_law → amount */
+  manual_items?: Record<string, number>;
+}
+
 export interface SSOTInput {
   case_metadata: CaseMetadata;
   personal_details: PersonalDetails;
@@ -195,6 +205,7 @@ export interface SSOTInput {
   right_toggles: Record<string, Record<string, boolean>>;
   deductions_input: Record<string, string>;
   right_specific_inputs: Record<string, Record<string, unknown>>;
+  claim_document?: ClaimDocumentInput;
   pattern_sources?: PatternSource[];
   training_fund_tiers?: TrainingFundTier[];
   // Travel allowance (construction only)

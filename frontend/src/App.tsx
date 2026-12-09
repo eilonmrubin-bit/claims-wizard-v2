@@ -54,6 +54,7 @@ import StatusBar from './app/StatusBar';
 import CaseSection from './app/sections/CaseSection';
 import PersonalSection from './app/sections/PersonalSection';
 import DefendantSection from './app/sections/DefendantSection';
+import ClaimDocumentSection from './app/sections/ClaimDocumentSection';
 import EmploymentSection from './app/sections/EmploymentSection';
 import PatternsSection from './app/sections/PatternsSection';
 import SalarySection from './app/sections/SalarySection';
@@ -449,6 +450,18 @@ function App() {
                 ),
                 children: (
                   <AlternativesSection {...sectionProps} />
+                ),
+              },
+              {
+                key: 'claim_document',
+                className: 'form-section form-section-claim_document',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'כתב תביעה'} help={sectionHelp.claim_document} />
+                  </span>
+                ),
+                children: (
+                  <ClaimDocumentSection {...sectionProps} />
                 ),
               },
             ]}

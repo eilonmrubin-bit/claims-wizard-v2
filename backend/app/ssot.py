@@ -144,6 +144,18 @@ class DefendantDetails:
 
 
 @dataclass
+class ClaimDocumentInput:
+    """Details used only by the statement-of-claim export (כתב תביעה). Not used in calculation."""
+    court_city: str | None = None            # בית הדין (עיר). ריק = לפי המחוז
+    case_number: str | None = None           # מספר תיק (סע"ש)
+    plaintiff_residence: str | None = None   # מקום מגורים של התובע
+    job_title: str | None = None             # תפקיד
+    # Components the app does not calculate, amount per id:
+    # unpaid_wages, prior_notice, unlawful_dismissal, section_26, notice_law
+    manual_items: dict[str, Decimal] = field(default_factory=dict)
+
+
+@dataclass
 class TimeRange:
     start_time: time
     end_time: time
@@ -285,6 +297,9 @@ class SSOTInput:
 
     # Overtime alternative calculations — negotiation only, never in the claim
     overtime_alternatives: list[OvertimeAlternativeInput] = field(default_factory=list)
+
+    # Statement-of-claim export only (כתב תביעה)
+    claim_document: ClaimDocumentInput = field(default_factory=ClaimDocumentInput)
 
 
 # =============================================================================

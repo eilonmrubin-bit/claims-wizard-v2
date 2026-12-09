@@ -185,6 +185,33 @@ class CaseDeleteResponse(BaseModel):
 # =============================================================================
 
 
+def _parse_claim_document(raw: Any):
+    """Statement-of-claim details (export only). Bad or empty amounts are ignored."""
+    from .ssot import ClaimDocumentInput
+
+    raw = raw if isinstance(raw, dict) else {}
+
+    def text(key: str) -> str | None:
+        v = raw.get(key)
+        return str(v).strip() or None if v not in (None, "") else None
+
+    items: dict[str, Decimal] = {}
+    for key, value in (raw.get("manual_items") or {}).items():
+        try:
+            amount = Decimal(str(value))
+        except Exception:
+            continue
+        if amount > 0:
+            items[str(key)] = amount
+    return ClaimDocumentInput(
+        court_city=text("court_city"),
+        case_number=text("case_number"),
+        plaintiff_residence=text("plaintiff_residence"),
+        job_title=text("job_title"),
+        manual_items=items,
+    )
+
+
 def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
     """Reconstruct SSOTInput from dict.
 
@@ -508,6 +535,7 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
             )
             for t in (data.get("training_fund_tiers") or [])
         ],
+        claim_document=_parse_claim_document(data.get("claim_document")),
     )
 
 
@@ -1377,4 +1405,31 @@ def export_alternatives_endpoint(payload: dict[str, Any] = Body(...)):
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"X-Appendix-Mismatch": str(len(problems))},
+    )
+
+
+# =============================================================================
+# Export: statement of claim (כתב תביעה) in Word
+# =============================================================================
+
+
+@app.post("/export/claim")
+def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
+    """Fill the office's statement-of-claim template from a computed SSOT.
+
+    Body: {"ssot": {...}} as returned by /calculate. Answers the docx file.
+    """
+    from fastapi.responses import Response
+    from .export.claim_docx import build_claim_docx
+
+    ssot = payload.get("ssot") if isinstance(payload, dict) else None
+    if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
+        raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
+    try:
+        content = build_claim_docx(ssot)
+    except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
+        raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את כתב התביעה: {e}")
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     )
