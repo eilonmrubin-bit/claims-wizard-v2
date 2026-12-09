@@ -190,6 +190,10 @@ export interface ClaimDocumentInput {
   plaintiff_gender?: 'male' | 'female';
   /** נתבעת / נתבע (default female) */
   defendant_gender?: 'male' | 'female';
+  /** תובעים / תובעות (with plaintiff_gender) */
+  plaintiff_plural?: boolean;
+  /** נתבעות / נתבעים (with defendant_gender) */
+  defendant_plural?: boolean;
   /** unpaid_wages | prior_notice | unlawful_dismissal | section_26 | notice_law → amount */
   manual_items?: Record<string, number>;
 }

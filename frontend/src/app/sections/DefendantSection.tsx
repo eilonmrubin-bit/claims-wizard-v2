@@ -1,5 +1,6 @@
 import { Form, Input, Radio, Row, Col } from 'antd';
 import type { EditorSectionProps } from '../types';
+import { PARTY_FORMS, partyForm, type PartyForm } from './partyForm';
 
 export type DefendantSectionProps = Pick<
   EditorSectionProps,
@@ -39,13 +40,20 @@ export default function DefendantSection({ formData, updateNestedField }: Defend
           />
         </Form.Item>
       </Col>
-      <Col span={6}>
+      <Col span={12}>
         <Form.Item label="בכתב התביעה">
           <Radio.Group
-            value={formData.claim_document?.defendant_gender === 'male' ? 'male' : 'female'}
-            onChange={(e) => updateNestedField('claim_document', 'defendant_gender', e.target.value)}
+            value={partyForm(formData.claim_document?.defendant_gender !== 'male', formData.claim_document?.defendant_plural === true)}
+            onChange={(e) => {
+              const { female, plural } = PARTY_FORMS[e.target.value as PartyForm];
+              updateNestedField('claim_document', 'defendant_gender', female ? 'female' : 'male');
+              updateNestedField('claim_document', 'defendant_plural', plural);
+            }}
             optionType="button"
-            options={[{ value: 'female', label: 'נתבעת' }, { value: 'male', label: 'נתבע' }]}
+            options={[
+              { value: 'f', label: 'נתבעת' }, { value: 'm', label: 'נתבע' },
+              { value: 'fp', label: 'נתבעות' }, { value: 'mp', label: 'נתבעים' },
+            ]}
           />
         </Form.Item>
       </Col>
