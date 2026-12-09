@@ -511,6 +511,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         monthly_scope=pattern_scopes.get(ep.work_pattern_id, (None, Decimal("1")))[1],
                         full_day_5=ot_cfg.threshold_5day,
                         full_day_6=ot_cfg.threshold_6day,
+                        is_global=ep.salary_is_global,
                     )
 
         # Step 5b: Job Scope

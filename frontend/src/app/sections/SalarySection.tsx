@@ -120,6 +120,16 @@ export default function SalarySection({
               />
             </Col>
           </Row>
+          {tier.type !== 'hourly' && (
+            <Space style={{ marginBottom: 8 }}>
+              <Switch
+                size="small"
+                checked={tier.is_global === true}
+                onChange={(checked) => updateSalaryTier(index, 'is_global', checked)}
+              />
+              <HelpLabel text="שכר גלובלי" help={fieldHelp.globalSalary} />
+            </Space>
+          )}
         </div>
       ))}
       <Button type="dashed" onClick={addSalaryTier} icon={<PlusOutlined />} block>

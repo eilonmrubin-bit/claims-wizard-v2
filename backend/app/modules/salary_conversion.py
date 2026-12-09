@@ -366,6 +366,7 @@ def process_period_month_record(
     monthly_scope: Decimal = Decimal("1"),
     full_day_5: Decimal = Decimal("8.4"),
     full_day_6: Decimal = Decimal("8.0"),
+    is_global: bool | None = None,
 ) -> PeriodMonthRecord:
     """Process a PeriodMonthRecord and fill in salary fields.
 
@@ -392,8 +393,11 @@ def process_period_month_record(
 
     # Compute pattern average hours (constant per EP)
     avg_per_day, avg_per_shift = _compute_pattern_avg_hours(ep)
+    # Global pay (user decision 09.12.2026): a fixed amount marked as global, that does
+    # not grow with overtime. Unmarked = paid by a fixed hourly rate → premium only.
+    global_pay = bool(is_global)
     paid = None
-    if input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
+    if global_pay and input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
         paid = compute_pattern_paid_hours(ep, full_day_5, full_day_6)
 
     result = convert_salary(
@@ -411,6 +415,7 @@ def process_period_month_record(
     )
     # Hours beyond this in a day were not paid by the daily wage (overtime pricing)
     pmr.daily_pay_covers_hours = paid[2] if paid else None
+    pmr.overtime_base_unpaid = global_pay and input_type == SalaryType.MONTHLY
 
     # Update the record
     pmr.salary_input_amount = input_amount

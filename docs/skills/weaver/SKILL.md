@@ -331,6 +331,7 @@ function buildEffectivePeriods(merged_atoms, work_patterns, salary_tiers):
       salary_amount: st.amount,
       salary_type: st.type,
       salary_net_or_gross: st.net_or_gross
+      salary_is_global: st.is_global
     })
 
   return result

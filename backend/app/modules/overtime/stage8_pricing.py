@@ -202,6 +202,15 @@ def run_pricing(
             unpaid_per_shift[id(sh)] = take
             excess -= take
 
+    # Monthly salary: every overtime hour (tier 1/2) was unpaid
+    for shift in shifts:
+        if shift.assigned_day is None:
+            continue
+        record = period_month_records.get(
+            (shift.effective_period_id, (shift.assigned_day.year, shift.assigned_day.month)))
+        if record is not None and getattr(record, "overtime_base_unpaid", False):
+            unpaid_per_shift[id(shift)] = (shift.ot_tier1_hours or Decimal("0")) + (shift.ot_tier2_hours or Decimal("0"))
+
     for shift in shifts:
         hourly_wage = _get_hourly_wage(shift, period_month_records)
 
