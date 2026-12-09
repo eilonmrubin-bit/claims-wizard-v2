@@ -182,6 +182,76 @@ class TestFramework:
         assert "(ומיום" not in rate_line("2019-01-01", "2020-12-31")
 
 
+class TestUnfilledPlaceholders:
+    """User 09.12.2026: every placeholder left unfilled gets Word's yellow highlight."""
+
+    def test_every_unfilled_placeholder_is_highlighted(self):
+        xml = _export(_computed_ssot(termination_reason="fired"))
+        runs = re.findall(r"<w:r>(?:(?!</w:r>).)*?</w:r>", xml, re.S)
+        with_ph = [r for r in runs if re.search(r"<w:t[^>]*>[^<]*\[[^\[\]<]+\][^<]*</w:t>", r)]
+        assert with_ph, "the sample case leaves factual placeholders open"
+        for r in with_ph:
+            assert '<w:highlight w:val="yellow" />' in r
+            assert re.fullmatch(r"\[[^\[\]]+\]", re.search(r"<w:t[^>]*>([^<]*)</w:t>", r).group(1))
+        highlighted = [r for r in runs if "<w:highlight" in r]
+        assert len(highlighted) == len(with_ph)  # filled text is not highlighted
+
+    def test_highlight_follows_schema_order(self):
+        xml = _export(_computed_ssot(termination_reason="fired"))
+        for rpr in re.findall(r"<w:rPr>(?:(?!</w:rPr>).)*<w:highlight[^>]*/>(?:(?!</w:rPr>).)*</w:rPr>", xml):
+            assert rpr.index("<w:highlight") < rpr.index("<w:rtl") if "<w:rtl" in rpr else True
+            assert rpr.index("<w:highlight") > rpr.index("<w:szCs") if "<w:szCs" in rpr else True
+
+    def test_party_names_fill(self):
+        ssot = _computed_ssot(termination_reason="fired")
+        ssot["input"]["personal_details"].update(first_name="משה", last_name="כהן")
+        ssot["input"]["defendant_details"].update(name="חברה בע\"מ", address="רחוב הרצל 1, חיפה")
+        text = _text(_export(ssot))
+        assert "משה כהן" in text and "חברה בע\"מ" in text and "רחוב הרצל 1, חיפה" in text
+        assert "[שם התובע]" not in text and "[שם הנתבעת]" not in text and "[כתובת הנתבעת]" not in text
+
+
+class TestFactText:
+    def test_free_text_facts_fill_one_paragraph_per_line(self):
+        ssot = _computed_ssot(termination_reason="fired")
+        ssot["input"]["claim_document"] = {
+            "case_number": "12345-01-26",
+            "work_conditions": "התובע עבד באתר בנייה.\nהשכר שולם במזומן.",
+            "additional_facts": "לא נמסרו תלושי שכר.",
+            "termination_details": "התובע פוטר בעל פה.",
+        }
+        paras = _paragraphs(_export(ssot))
+        text = "\n".join(paras)
+        assert "12345-01-26" in text
+        i = paras.index("התובע עבד באתר בנייה.")
+        assert paras[i + 1] == "השכר שולם במזומן."
+        assert "לא נמסרו תלושי שכר." in paras and "התובע פוטר בעל פה." in paras
+        for label in ("פירוט עובדתי - תנאי העבודה", "פירוט עובדתי נוסף", "נסיבות הפסקת העבודה", "מספר תיק"):
+            assert f"[{label}]" not in text
+
+
+class TestSeveralPatterns:
+    def test_one_sentence_per_pattern_period(self):
+        base = create_valid_input()
+        wp = base["work_patterns"][0]
+        p1 = {**wp, "id": "p1", "end": "2023-03-31"}
+        p2 = {**wp, "id": "p2", "start": "2023-04-01", "work_days": wp["work_days"][:4]}
+        paras = _paragraphs(_export(_computed_ssot(termination_reason="fired", work_patterns=[p1, p2])))
+        lines = [p for p in paras if "ימים בשבוע ושעות העבודה הרגילות" in p]
+        assert len(lines) == 2
+        assert lines[0].startswith("בתקופה 01.01.2023-31.03.2023 עבד התובע חמישה ימים")
+        assert lines[1].startswith("בתקופה 01.04.2023-30.06.2023 עבד התובע ארבעה ימים")
+        assert "כך למעשה" not in lines[0] and "כך למעשה" in lines[1]
+
+    def test_identical_patterns_fill_single_sentence(self):
+        base = create_valid_input()
+        wp = base["work_patterns"][0]
+        pats = [{**wp, "id": "p1", "end": "2023-03-31"}, {**wp, "id": "p2", "start": "2023-04-01"}]
+        text = _text(_export(_computed_ssot(termination_reason="fired", work_patterns=pats)))
+        assert "ככלל, עבד התובע חמישה ימים בשבוע" in text
+        assert "[שעת התחלה]" not in text
+
+
 class TestShowInFolder:
     """"הצג בתיקייה": only a bare file name inside the exports folder, only on Windows."""
 

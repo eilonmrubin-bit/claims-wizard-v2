@@ -168,6 +168,9 @@ SSOT.input {
     case_number: string?                 // מספר תיק (סע"ש)
     plaintiff_residence: string?         // מקום מגורים של התובע
     job_title: string?                   // תפקיד
+    work_conditions: string?             // תנאי עבודה (פירוט עובדתי). שורה חדשה = פסקה חדשה
+    additional_facts: string?            // פירוט עובדתי נוסף. שורה חדשה = פסקה חדשה
+    termination_details: string?         // נסיבות הפסקת העבודה. שורה חדשה = פסקה חדשה
     manual_items: Map<string, decimal>   // רכיבים שהתוכנה לא מחשבת, סכום לכל רכיב:
                                          // unpaid_wages, prior_notice, unlawful_dismissal,
                                          // section_26, notice_law. נכנסים לכתב התביעה ולסכום שבו בלבד
