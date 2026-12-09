@@ -36,6 +36,21 @@ interface OvertimeMonthlyBreakdown {
   shifts_count: number;
 }
 
+export interface OvertimeAlternativeResult {
+  id: string;
+  name: string;
+  hourly_basis: 'legal' | 'actual_hours';
+  claim_scope: 'legal' | 'premium_only';
+  monthly_ot_cap: number | null;
+  total_claim: number;
+  after_limitation: number;
+  after_deductions: number;
+  ot_hours_total: number;
+  ot_hours_counted: number;
+  claim_total_with_alternative: number;
+  monthly_breakdown: { month: [number, number]; claim_amount: number; ot_hours: number; ot_hours_counted: number }[];
+}
+
 export interface OvertimeResult {
   total_claim: number;
   monthly_breakdown: OvertimeMonthlyBreakdown[];

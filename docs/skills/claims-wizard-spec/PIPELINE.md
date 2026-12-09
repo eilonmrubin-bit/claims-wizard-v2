@@ -412,6 +412,24 @@ SSOT.input
 סקיל: מוגדר ב-/mnt/skills/user/ssot/SKILL.md (שכבה 7)
 ```
 
+#### שלב ④: תחשיבים חלופיים לשעות נוספות (למשא ומתן)
+
+```
+קלט:
+  SSOT.input.overtime_alternatives
+  SSOT.shifts (pricing_breakdown של stage 8)
+  חלון ההתיישנות הכללי + filing_date
+  SSOT.claim_summary (סך התביעה ושורת שעות נוספות)
+
+פלט → SSOT:
+  overtime_alternatives — לכל חלופה: פירוט חודשי, סכום לפני/אחרי התיישנות,
+  סך התביעה אם שעות נוספות לפי החלופה
+
+לוגיקה:
+  overtime-calculation/SKILL.md §Alternative Calculations.
+  לא משנה אף שדה אחר ב-SSOT. לא נכנס לסיכום.
+```
+
 ---
 
 ### פאזה 4 — פורמוט תצוגה

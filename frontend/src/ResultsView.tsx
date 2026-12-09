@@ -15,7 +15,7 @@ import {
   DownloadOutlined,
 } from '@ant-design/icons';
 import type { SSOTInput } from './types';
-import type { ClaimSummary, OvertimeResult, ShiftData, WeekData, HolidaysResult, SeveranceResult, RecreationResult, VacationResult, PensionResult, TrainingFundResult, TravelResult, MealAllowanceResult, LimitationResults, TotalEmployment, SeniorityTotals, DeductionResult, EffectivePeriodData, PeriodMonthRecord, MonthAggregate } from './results/types';
+import type { ClaimSummary, OvertimeAlternativeResult, OvertimeResult, ShiftData, WeekData, HolidaysResult, SeveranceResult, RecreationResult, VacationResult, PensionResult, TrainingFundResult, TravelResult, MealAllowanceResult, LimitationResults, TotalEmployment, SeniorityTotals, DeductionResult, EffectivePeriodData, PeriodMonthRecord, MonthAggregate } from './results/types';
 import { PATTERN_HOLIDAY_NOTE } from './results/format';
 import { SummaryCard } from './results/SummaryCard';
 import { RightsTable } from './results/RightsTable';
@@ -60,6 +60,7 @@ interface ResultsViewProps {
     pattern_holidays?: { date: string; name: string; effective_period_id: string; pattern_hours: number }[];
     period_month_records?: PeriodMonthRecord[];
     month_aggregates?: MonthAggregate[];
+    overtime_alternatives?: OvertimeAlternativeResult[];
     input?: {
       case_metadata?: { case_name?: string };
       termination_reason?: string | null;
@@ -92,6 +93,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
     period_month_records,
     month_aggregates,
     pattern_holidays,
+    overtime_alternatives,
   } = ssot;
 
   // Extract limitation windows for passing to components
@@ -200,6 +202,8 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
             periodMonthRecords={period_month_records}
             claimAmount={claimFor('overtime')}
             afterLimitation={limitation_results?.per_right?.overtime?.claimable_amount}
+            alternatives={overtime_alternatives}
+            summary={claim_summary}
           />
         </div>
       )}

@@ -478,6 +478,58 @@ Only for a salary tier marked global (`is_global`, salary-conversion/SKILL.md). 
 
 ---
 
+## Alternative Calculations (תחשיבים חלופיים) — החלטת המשתמש, 09.12.2026
+
+**Purpose:** settlement negotiation only. The legal calculation above stays the claim figure everywhere (results, summary, Word claim, Excel appendix). Alternatives are extra figures shown beside it, **never** added to the claim summary, the Word claim or the court appendix.
+
+**Input:** `SSOT.input.overtime_alternatives` — up to 3 entries (ssot/SKILL.md). Each entry combines three independent choices:
+
+| Choice | Options |
+|---|---|
+| `hourly_basis` — hourly value | `"legal"`: the legal hourly wage (stage 8). `"actual_hours"`: the pay is spread over **all** hours worked, not only the hours it legally pays for. |
+| `claim_scope` — what is claimed | `"legal"`: as stage 8 (base + premium for unpaid hours of global pay). `"premium_only"`: premium only, the base is treated as paid (removes the +100% of `unpaid_base` rows). |
+| `monthly_ot_cap` — hours | `null`: all hours. A number N (0 < N ≤ 60): at most N overtime hours per calendar month — Wage Protection Law amendment 24, sec. 26ב (presumption up to 60 overtime hours a month without an attendance record). The user may enter fewer hours than 60 (e.g. the worker's own version). |
+
+**Algorithm (deterministic, per stage-8 pricing row of every shift):**
+
+```
+month(shift) = (assigned_day.year, assigned_day.month)          // same key as monthly_breakdown
+
+// 1. Hours cap — per calendar month, across all effective periods
+ot_hours(month) = Σ row.hours where row.tier ∈ {1, 2}           // incl. rest-window tier 1/2
+f(month) = 1 if cap is null or ot_hours(month) ≤ cap else cap / ot_hours(month)
+counted_hours(row) = row.hours × (f(month) if row.tier ∈ {1,2} else 1)
+// Proportional: every overtime row of the month shrinks by the same factor (no row is preferred).
+// Rest-window tier 0 hours are not overtime hours and are never capped.
+
+// 2. Hourly value — per (effective_period_id, month)
+paid_hours   = Σ row.hours            where not row.unpaid_base      // hours the pay legally covers (uncapped)
+unpaid_hours = Σ counted_hours(row)   where row.unpaid_base          // after the cap
+ratio = paid_hours / (paid_hours + unpaid_hours)   if hourly_basis == "actual_hours" and paid_hours + unpaid_hours > 0
+      = 1                                          otherwise
+hourly(row) = row.hourly_wage × ratio
+// Monthly global 10,000 ₪, 300 hours in a month, 118 of them overtime: 10,000/182 × 182/300 = 10,000/300.
+// Pay that is not global has no unpaid_base rows → ratio = 1 (its hourly rate is already per hour worked).
+// No minimum-wage floor: this is a negotiation figure, not the law.
+
+// 3. Claim multiplier
+mult(row) = row.claim_multiplier − (1 if claim_scope == "premium_only" and row.unpaid_base else 0)
+
+amount(row) = hourly(row) × mult(row) × counted_hours(row)
+```
+
+The rest-premium toggle (`employer_paid_rest`) applies exactly as in the legal calculation (it is already in `row.claim_multiplier`).
+
+**Limitation:** each alternative's monthly amounts are filtered by the same general limitation window as the legal overtime (`filter_monthly_results`).
+
+**Deductions:** overtime already paid (`deductions_input.overtime`) is offset as in the legal claim: `after_deductions = max(after_limitation − paid, 0)`.
+
+**Output:** `SSOT.overtime_alternatives` (ssot/SKILL.md, layer 7): per alternative the monthly breakdown, total before / after limitation / after deductions, hours counted, and `claim_total_with_alternative` = `claim_summary.total_after_deductions − overtime.after_deductions + alternative.after_deductions` (the whole claim if overtime were settled on this alternative).
+
+**Display:** results → overtime → tab "תחשיבים חלופיים": legal vs. each alternative (amount after limitation, difference, % of the legal amount, whole claim with the alternative), marked "לא לכתב התביעה". Export: a separate Excel file, never inside the calculation appendix.
+
+---
+
 ## Input Data Requirements
 
 The overtime engine requires:
