@@ -1,0 +1,92 @@
+# Builds the Windows program and publishes it as a GitHub Release.
+#
+# How to release (see docs/releases/README.md):
+#   1. Raise __version__ in backend/app/__init__.py (and pyproject.toml, frontend/package.json)
+#   2. Write docs/releases/vX.Y.Z.md (what changed, in Hebrew; shown in the update banner)
+#   3. Push the tag vX.Y.Z on main. This workflow builds, tests and publishes.
+# The installed programs see the new release on their next start and offer "עדכן עכשיו".
+#
+# Keep the PyInstaller options in step with build_exe.bat (the local build).
+
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag must match the program version
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart("v")
+          $line = Select-String -Path backend/app/__init__.py -Pattern '__version__ = "(.+)"'
+          $version = $line.Matches[0].Groups[1].Value
+          if ($tag -ne $version) { throw "Tag v$tag does not match __version__ $version" }
+          if (-not (Test-Path "docs/releases/v$version.md")) { throw "Missing docs/releases/v$version.md" }
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install backend
+        working-directory: backend
+        run: |
+          python -m pip install poetry
+          poetry install --no-root
+          poetry run python -m pip install pyinstaller
+
+      - name: Test backend
+        working-directory: backend
+        run: poetry run pytest -q
+
+      - name: Package the program
+        working-directory: backend
+        run: |
+          $root = "${{ github.workspace }}"
+          poetry run pyinstaller --noconfirm --clean --onefile --noconsole `
+            --name ClaimsWizard `
+            --icon "$root\icon.ico" `
+            --distpath "$root\release" `
+            --workpath "$root\build" `
+            --specpath "$root\build" `
+            --add-data "$root\frontend\dist;dist" `
+            --add-data "$root\backend\settings.json;." `
+            --add-data "$root\backend\data\*.csv;data" `
+            --add-data "$root\backend\data\shabbat_times;data\shabbat_times" `
+            --add-data "$root\backend\data\travel_allowance;data\travel_allowance" `
+            --add-data "$root\backend\data\meal_allowance;data\meal_allowance" `
+            --collect-submodules uvicorn `
+            --collect-data astral `
+            launcher.py
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart("v")
+          gh release create $tag "release/ClaimsWizard.exe" `
+            --title "אשף התביעות $version" `
+            --notes-file "docs/releases/$tag.md"

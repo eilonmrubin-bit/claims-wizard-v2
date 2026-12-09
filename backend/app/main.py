@@ -14,9 +14,10 @@ import os
 import sys
 from pathlib import Path
 
-from fastapi import Body, FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, Body, FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from . import __version__
 from .ssot import SSOT, SSOTInput
 from .pipeline import run_full_pipeline
 from .errors import PipelineError
@@ -42,7 +43,7 @@ from .cases import (
 app = FastAPI(
     title="Claims Wizard API",
     description="Israeli labor law claims calculation API",
-    version="0.1.0",
+    version=__version__,
 )
 
 
@@ -152,6 +153,7 @@ class CaseLoadResponse(BaseModel):
     needs_recalculation: bool = True
     error: str | None = None
     version_warning: str | None = None
+    version_changed: bool = False
 
 
 class CaseListItem(BaseModel):
@@ -1096,8 +1098,8 @@ async def reference() -> dict[str, Any]:
 
 @app.get("/health")
 async def health() -> dict[str, str]:
-    """Health check endpoint."""
-    return {"status": "ok"}
+    """Health check endpoint (the window also reads the version after an update)."""
+    return {"status": "ok", "version": __version__}
 
 
 # =============================================================================
@@ -1139,6 +1141,7 @@ async def load_case_endpoint(request: CaseLoadRequest) -> CaseLoadResponse:
         needs_recalculation=result.needs_recalculation,
         error=result.error,
         version_warning=result.version_warning,
+        version_changed=result.version_changed,
     )
 
 
@@ -1201,3 +1204,91 @@ async def search_cases_endpoint(
             for c in cases
         ]
     )
+
+
+# =============================================================================
+# Sharing and importing cases (see case_transfer.py)
+# =============================================================================
+
+
+class CaseImportRequest(BaseModel):
+    """A received case: its file content, or the token of a file opened by double-click."""
+    content: str | None = None
+    token: str | None = None
+    mode: str = Field(default="ask", pattern="^(ask|replace|copy)$")
+
+
+class CaseStageRequest(BaseModel):
+    content: str
+
+
+@app.post("/cases/{case_id}/share")
+def share_case_endpoint(case_id: str) -> dict:
+    """Save the case as one file on the desktop and show it in Explorer."""
+    from . import case_transfer, winpaths
+    try:
+        path = case_transfer.export_case(case_id, winpaths.desktop_dir())
+    except (FileNotFoundError, ValueError):
+        raise HTTPException(status_code=404, detail="התיק לא נמצא. שמרו אותו ונסו שוב.")
+    except OSError:
+        raise HTTPException(status_code=500, detail="לא הצלחתי לשמור את הקובץ על שולחן העבודה.")
+    shown = winpaths.show_in_explorer(path)
+    return {"success": True, "path": str(path), "file_name": path.name, "shown": shown}
+
+
+@app.post("/cases/import")
+def import_case_endpoint(request: CaseImportRequest) -> dict:
+    """Add a received case. Answers with a status (see case_transfer.ImportResult)."""
+    from . import case_transfer
+    content = request.content
+    if request.token:
+        content = case_transfer.staged_content(request.token)
+    if content is None:
+        return asdict(case_transfer.ImportResult("invalid", message="הקובץ לא נמצא. פתחו אותו שוב."))
+    try:
+        result = case_transfer.import_case(content, request.mode)
+    except OSError:
+        return asdict(case_transfer.ImportResult("invalid", message="לא הצלחתי לשמור את התיק בתיקיית התיקים."))
+    if request.token and result.status != "conflict":
+        case_transfer.drop_staged(request.token)
+    return asdict(result)
+
+
+@app.post("/cases/stage-import")
+def stage_import_endpoint(request: CaseStageRequest) -> dict:
+    """Used by the launcher when a case file is double-clicked while the program runs."""
+    from . import case_transfer
+    return {"token": case_transfer.stage_import(request.content)}
+
+
+# =============================================================================
+# Program updates (see updates.py)
+# =============================================================================
+
+
+@app.get("/update/check")
+def update_check_endpoint() -> dict:
+    from . import updates
+    return asdict(updates.check_for_update())
+
+
+@app.post("/update/apply")
+def update_apply_endpoint(background: BackgroundTasks) -> dict:
+    """Download the new version, then swap and restart once this answer was sent."""
+    from . import updates
+    if updates.restart_hook is None:
+        raise HTTPException(status_code=501, detail="עדכון אוטומטי זמין רק בתוכנה המותקנת")
+    info = updates.check_for_update()
+    if not info.available:
+        raise HTTPException(status_code=409, detail="אין גרסה חדשה להתקנה")
+    try:
+        downloaded = updates.download_update(info)
+    except ValueError as e:
+        raise HTTPException(status_code=502, detail=f"העדכון נכשל: {e}. נסו שוב מאוחר יותר.")
+    except OSError:
+        raise HTTPException(
+            status_code=502,
+            detail="העדכון נכשל: אין חיבור לאינטרנט או שאין הרשאה לכתוב בתיקייה של התוכנה.",
+        )
+    background.add_task(updates.restart_hook, downloaded)
+    return {"started": True, "version": info.latest}
