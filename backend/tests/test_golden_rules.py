@@ -31,7 +31,7 @@ def _t(a: str, b: str) -> TimeRange:
 def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly",
         industry="general", filing=None, term=None, eps=None, patterns=None, salaries=None,
         birth=1980, prior=0, toggles=None, ded=None, rsi=None, net=False, km=None,
-        lodging=None, foreman=False, tf_tiers=None):
+        lodging=None, foreman=False, tf_tiers=None, calc=None):
     """Run the pipeline. patterns: (start, end, work_days, shifts, breaks[, per_day])."""
     eps = eps or [(start, end)]
     patterns = patterns or [(start, end, days, [shift], [])]
@@ -61,7 +61,7 @@ def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly
         right_toggles=toggles or {}, deductions_input={k: D(str(v)) for k, v in (ded or {}).items()},
         right_specific_inputs=rsi or {},
     )
-    result = run_full_pipeline(inp)
+    result = run_full_pipeline(inp, calculation_date=calc)
     assert result.success, result.error
     return result.ssot
 
@@ -612,3 +612,42 @@ def test_choice_day_in_year_cut_by_limitation_is_proportional():
     f, c = amounts(s)["holidays"]
     assert near(f, (53 + 8) * 420)
     assert near(c, (39 + 6 + D(54) / D(365)) * 420)
+
+
+# =============================================================================
+# User comments on the rules document (09.12.2026)
+# =============================================================================
+
+class TestCleaningRecreationFrom2024:
+    """Cleaning, 01.07–31.12.2024, full time, 50 ₪/h. Recreation day value from 07.2024 = 451.50
+    (user, per Nevo, 09.12.2026); recreation stays in the training-fund base (cleaning order §10)."""
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def a(cls):
+        return amounts(run(date(2024, 7, 1), date(2024, 12, 31), filing=date(2025, 6, 1), industry="cleaning"))
+
+    def test_recreation_day_value_451_50(self, a):
+        assert near(a["recreation"][0], D(7) * D("0.5") * D("451.50"))     # 1,580.25
+
+    def test_training_fund_includes_recreation(self, a):
+        # (9,100 + 7 × 451.50 / 12) × 7.5% × 6
+        assert near(a["training_fund"][0], (D(9100) + D(7) * D("451.50") / 12) * D("0.075") * 6)
+
+
+class TestNoFilingDateUsesCalculationDate:
+    """No filing date → limitation counts back from the calculation date (user, 09.12.2026).
+    General, 01.01.2017–31.12.2019, calculated on 01.06.2025: same result as filing on 01.06.2025."""
+
+    def test_same_as_filing_on_calculation_day(self):
+        kw = dict(start=date(2017, 1, 1), end=date(2019, 12, 31))
+        without = run(**kw, calc=date(2025, 6, 1))
+        with_filing = run(**kw, filing=date(2025, 6, 1))
+        assert without.limitation_results.filing_date_is_calculation_date is True
+        assert with_filing.limitation_results.filing_date_is_calculation_date is False
+        assert without.limitation_results.timeline_data.filing_date == date(2025, 6, 1)
+        assert amounts(without) == amounts(with_filing)
+        # part of the period is time-barred, so limitation really applied
+        a = amounts(without)
+        assert a["pension"][1] < a["pension"][0]
+        assert "תאריך החישוב" in without.claim_summary.employment_summary.filing_date_display

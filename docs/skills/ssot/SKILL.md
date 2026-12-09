@@ -121,7 +121,7 @@ SSOT.input {
   rest_day: "saturday" | "friday" | "sunday"
   district: "jerusalem" | "tel_aviv" | "haifa" | "south" | "galil"
   industry: string                       // ענף עבודה
-  filing_date: date                      // תאריך הגשת תביעה
+  filing_date: date?                     // תאריך הגשת תביעה. לא הוזן → תאריך ביצוע החישוב (limitation/SKILL.md)
 
   // ═══ קלט ותק ═══
   seniority_input: {
@@ -575,11 +575,13 @@ SSOT.limitation_results: {
     }>?
   }>
 
+  filing_date_is_calculation_date: boolean  // לא הוזן תאריך הגשה → חושב לפי תאריך החישוב
+
   // ═══ נתוני תצוגה — ציר זמן ═══
   timeline_data: {
     employment_start: date
     employment_end: date
-    filing_date: date
+    filing_date: date                    // תאריך ההגשה שהוזן, או תאריך החישוב
     limitation_windows: List<{
       type_id: string
       type_name: string

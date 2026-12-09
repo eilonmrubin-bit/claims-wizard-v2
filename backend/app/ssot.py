@@ -1198,6 +1198,8 @@ class LimitationResults:
     windows: list[LimitationWindow] = field(default_factory=list)
     per_right: dict[str, RightLimitationResult] = field(default_factory=dict)
     timeline_data: TimelineData = field(default_factory=TimelineData)
+    # True when no filing date was entered and the calculation date was used instead
+    filing_date_is_calculation_date: bool = False
 
 
 # =============================================================================
