@@ -1,5 +1,6 @@
 import { Form, InputNumber, Button, Radio, Space, Row, Col, message, Tooltip, Dropdown } from 'antd';
-import { PlusOutlined, DeleteOutlined, LinkOutlined } from '@ant-design/icons';
+import { PlusOutlined, DeleteOutlined, PushpinOutlined } from '@ant-design/icons';
+import { DeleteItemButton } from './listItemControls';
 import dayjs from 'dayjs';
 import { generateId } from '../helpers';
 import type { EditorSectionProps } from '../types';
@@ -110,13 +111,7 @@ export default function LodgingSection({
                     </span>
                   </Col>
                   <Col>
-                    <Button
-                      type="text"
-                      danger
-                      size="small"
-                      icon={<DeleteOutlined />}
-                      onClick={() => removeLodgingPeriod(idx)}
-                    />
+                    <DeleteItemButton onDelete={() => removeLodgingPeriod(idx)} confirm={!!(period.start || period.end)} ariaLabel={`מחיקת תקופת לינה ${idx + 1}`} />
                   </Col>
                 </Row>
                 <Row gutter={8} align="middle" style={{ marginBottom: 8 }}>
@@ -125,7 +120,6 @@ export default function LodgingSection({
                       <DateInput
                         value={period.start || ''}
                         onChange={(v) => updateLodgingPeriod(idx, 'start', v || null)}
-                        placeholder="DD.MM.YYYY"
                       />
                     </Form.Item>
                   </Col>
@@ -134,7 +128,6 @@ export default function LodgingSection({
                       <DateInput
                         value={period.end || ''}
                         onChange={(v) => updateLodgingPeriod(idx, 'end', v || null)}
-                        placeholder="DD.MM.YYYY"
                       />
                     </Form.Item>
                   </Col>
@@ -146,7 +139,7 @@ export default function LodgingSection({
                           trigger={['click']}
                           disabled={snapMenuItems.length === 0}
                         >
-                          <Button size="small" icon={<LinkOutlined />} />
+                          <Button size="small" icon={<PushpinOutlined />} />
                         </Dropdown>
                       </Tooltip>
                     </Form.Item>

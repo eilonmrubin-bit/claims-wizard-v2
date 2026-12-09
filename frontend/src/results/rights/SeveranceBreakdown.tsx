@@ -4,7 +4,7 @@ import {
   SafetyOutlined,
 } from '@ant-design/icons';
 import type { SeveranceMonthlyDetail, OtAdditionMonthlyDetail, SeveranceResult, RecreationResult } from '../types';
-import { formatCurrency, formatDate, formatMonth } from '../format';
+import { countText, formatCurrency, formatDate, formatMonth } from '../format';
 import { ClaimTag } from '../ClaimStatus';
 
 // ============================================================================
@@ -115,7 +115,7 @@ export const SeveranceBreakdown: React.FC<{
         label: (
           <Space>
             <span>{year}</span>
-            <Tag>{details.length} חודשים</Tag>
+            <Tag>{countText(details.length, 'חודש אחד', 'חודשים')}</Tag>
             <Tag>היקף ממוצע {(avgScope * 100).toFixed(1)}%</Tag>
             <Tag color="gold">{formatCurrency(yearTotal)}</Tag>
           </Space>

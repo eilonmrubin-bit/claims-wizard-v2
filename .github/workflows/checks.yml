@@ -1,5 +1,5 @@
 # Runs on every pull request and every push to main: backend tests, frontend type check,
-# lint and build. Windows, like the release build, so Windows-only problems show up here
+# lint, unit tests and build. Windows, like the release build, so Windows-only problems show up here
 # (for example file names that differ only in upper/lower case).
 name: Checks
 
@@ -44,6 +44,9 @@ jobs:
       - name: Lint
         working-directory: frontend
         run: npm run lint
+      - name: Unit tests
+        working-directory: frontend
+        run: npm test
       - name: Type check and build
         working-directory: frontend
         run: npm run build

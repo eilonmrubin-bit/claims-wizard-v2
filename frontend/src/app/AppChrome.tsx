@@ -59,11 +59,11 @@ export default function AppChrome({
       {/* Navigation: the same buttons in the same place on every screen (home is always first) */}
       {viewMode !== 'home' && (
         <div className="toolbar-group">
-          <button type="button" className="tb-btn" onClick={viewMode === 'editor' ? handleGoHome : () => setViewMode('home')}>
+          <button type="button" className="tb-btn" title="מסך הבית" onClick={viewMode === 'editor' ? handleGoHome : () => setViewMode('home')}>
             <HomeOutlined /><span>מסך הבית</span>
           </button>
           {viewMode === 'editor' && (
-            <button type="button" className="tb-btn" onClick={handleBackToList}>
+            <button type="button" className="tb-btn" title="תיקים שמורים" onClick={handleBackToList}>
               <UnorderedListOutlined /><span>תיקים שמורים</span>
             </button>
           )}
@@ -75,6 +75,7 @@ export default function AppChrome({
             <button
               type="button"
               className="tb-btn"
+              title="שמור (Ctrl+S)"
               onClick={onSave}
               disabled={!hasUnsavedChanges || saveStatus === 'saving'}
             >
@@ -96,6 +97,7 @@ export default function AppChrome({
               type="button"
               className={`tb-btn tb-toggle${editorView === 'form' ? ' is-on' : ''}`}
               aria-pressed={editorView === 'form'}
+              title="טופס"
               onClick={() => setEditorView('form')}
             >
               <FormOutlined /><span>טופס</span>
@@ -122,7 +124,7 @@ export default function AppChrome({
         </>
       )}
         <div className="toolbar-group toolbar-group-end">
-        <button type="button" className="tb-btn" onClick={() => setSettingsOpen(true)}>
+        <button type="button" className="tb-btn" title="הגדרות" onClick={() => setSettingsOpen(true)}>
           <SettingOutlined /><span>הגדרות</span>
         </button>
         <Tooltip title="מדריך ונתוני יסוד">

@@ -7,3 +7,6 @@ dist/
 *.case
 build/
 release/
+
+# Local case store (index and duplicates are written next to the .case files)
+backend/data/cases/

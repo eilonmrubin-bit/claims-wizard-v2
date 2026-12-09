@@ -2830,3 +2830,28 @@ html.motion-off { scroll-behavior: auto !important; }
 .rights-not-due { margin: 12px 0 0; padding-inline-start: 18px; font-size: 13px; color: var(--c-text-2); }
 .rights-not-due b { font-weight: 600; color: var(--c-text); }
 .export-pair { display: inline-flex; gap: 6px; align-items: center; }
+
+/* ---------- Narrow windows (small screen or large zoom, e.g. 1024px at 150%) ---------- */
+.tb-btn { white-space: nowrap; }
+
+@media (max-width: 1000px) {
+  /* Toolbar: icons only (the name stays for screen readers and in the tooltip); the calculate button keeps its text */
+  .tb-btn:not(.tb-btn-primary) > span:not(.anticon) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .tb-btn:not(.tb-btn-primary) { padding: 0 8px; }
+  .app-toolbar { padding: 0 4px; }
+  .toolbar-group { padding: 0 3px; }
+}
+
+@media (max-width: 860px) {
+  /* The step navigator would squeeze the form: hide it, the section headers still show what is missing */
+  .app-main.with-nav { grid-template-columns: minmax(0, 1fr); }
+  .app-side { display: none; }
+  .app-main { padding-inline: 12px; }
+}

@@ -7,7 +7,7 @@ import {
   CheckCircleOutlined,
 } from '@ant-design/icons';
 import type { HolidayEntry, HolidayYearResult, HolidaysResult, LimitationWindow, LimitationRightResult } from '../types';
-import { formatCurrency, formatDate, translateDayOfWeek, PATTERN_HOLIDAY_NOTE } from '../format';
+import { countText, formatCurrency, formatDate, translateDayOfWeek, PATTERN_HOLIDAY_NOTE } from '../format';
 import { ClaimTag } from '../ClaimStatus';
 import { rangeClaimStatus } from '../limitationStatus';
 
@@ -232,7 +232,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
         <Space>
           <GiftOutlined />
           <span>דמי חגים — פירוט שנתי</span>
-          <Tag color="gold">{holidays.grand_total_days} ימים</Tag>
+          <Tag color="gold">{countText(holidays.grand_total_days, 'יום אחד', 'ימים')}</Tag>
           <ClaimTag amount={claimAmount ?? limitation?.claimable_amount ?? holidays.grand_total_claim} />
         </Space>
       }
@@ -248,7 +248,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
               <Space>
                 <ClockCircleOutlined style={{ color: 'var(--c-danger)' }} />
                 <span style={{ color: 'var(--c-text-2)' }}>תקופה שהתיישנה: {excludedYearsRange}</span>
-                <Tag color="default">{excludedYears.reduce((s, y) => s + y.total_entitled_days, 0)} ימים</Tag>
+                <Tag color="default">{countText(excludedYears.reduce((s, y) => s + y.total_entitled_days, 0), 'יום אחד', 'ימים')}</Tag>
                 <span className="ltr-number" style={{ color: 'var(--c-text-2)', textDecoration: 'line-through' }}>
                   {formatCurrency(totalExcludedAmount)}
                 </span>
