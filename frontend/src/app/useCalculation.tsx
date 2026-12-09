@@ -20,6 +20,12 @@ function announceError(errors: CalcError[]) {
   });
 }
 
+/** Resolves once the browser has drawn the pending updates (at most 250 ms: a hidden window draws nothing). */
+const afterPaint = () => new Promise<void>(resolve => {
+  requestAnimationFrame(() => setTimeout(resolve, 0));
+  setTimeout(resolve, 250);
+});
+
 export function useCalculation({ formData, save, setLoading, setError, setResult, showResults, onCalculated }: {
   formData: SSOTInput;
   save: AutoSave['save'];
@@ -149,7 +155,9 @@ export function useCalculation({ formData, save, setLoading, setError, setResult
         if (!keepResult) showResults();
 
         // Save the case with the results (kept only while the form still matches this input).
-        // save() reads the open case itself: right after opening a case, caseId here is still the previous one
+        // save() reads the open case itself: right after opening a case, caseId here is still the previous one.
+        // Only after the results are on screen: encoding and sending a long case's results takes a moment
+        await afterPaint();
         {
           await save({
             cache: {

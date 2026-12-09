@@ -4,6 +4,7 @@ Determines applicable daily threshold for each shift.
 Handles exceptions: eve of rest, night shift.
 """
 
+from bisect import bisect_right
 from datetime import datetime, date, time, timedelta
 from decimal import Decimal
 
@@ -104,6 +105,14 @@ def is_eve_of_holiday(shift: Shift, holiday_windows: list[tuple[datetime, dateti
     return any(entry - timedelta(hours=24) <= shift.start < entry for entry, _ in holiday_windows)
 
 
+def _starts_on_holiday_eve(start: datetime | None, sorted_entries: list[datetime]) -> bool:
+    """Same test as is_eve_of_holiday, by binary search over the sorted holiday entries."""
+    if start is None:
+        return False
+    i = bisect_right(sorted_entries, start)  # first entry strictly after the start
+    return i < len(sorted_entries) and sorted_entries[i] - timedelta(hours=24) <= start
+
+
 def resolve_thresholds(
     shifts: list[Shift],
     weeks: list[Week],
@@ -129,6 +138,7 @@ def resolve_thresholds(
 
     # Build week lookup
     week_lookup = {w.id: w for w in weeks}
+    holiday_entries = sorted(entry for entry, _ in (holiday_windows or []))
 
     # Get date range and load Shabbat times
     if shifts and rest_day == RestDay.SATURDAY:
@@ -156,7 +166,7 @@ def resolve_thresholds(
 
         # Check exceptions (both reduce to 7.0)
         is_eve = (is_eve_of_rest(shift, rest_day, district, shabbat_times)
-                  or is_eve_of_holiday(shift, holiday_windows or []))
+                  or _starts_on_holiday_eve(shift.start, holiday_entries))
         is_night = is_night_shift(shift, config)
 
         if is_eve and is_night:

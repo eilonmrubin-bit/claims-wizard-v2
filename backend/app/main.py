@@ -10,12 +10,15 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+import json
 import logging
 import os
 import sys
 from pathlib import Path
 
 from fastapi import BackgroundTasks, Body, FastAPI, HTTPException, Query
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from . import __version__
@@ -72,7 +75,11 @@ def _serialize_value(val: Any) -> Any:
     elif isinstance(val, tuple):
         return list(val)
     elif isinstance(val, dict):
-        return {k: _serialize_value(v) for k, v in val.items()}
+        # Non-string keys (dates) as FastAPI's encoder writes them, so the result is plain JSON
+        return {
+            (k if isinstance(k, str) else jsonable_encoder(k)): _serialize_value(v)
+            for k, v in val.items()
+        }
     elif isinstance(val, list):
         return [_serialize_value(item) for item in val]
     elif hasattr(val, "__dataclass_fields__"):
@@ -942,9 +949,15 @@ async def calculate(input_data: dict[str, Any]) -> CalculateResponse:
         result = run_full_pipeline(ssot_input)
 
         if result.success:
-            return CalculateResponse(
-                success=True,
-                ssot=_serialize_dataclass(result.ssot),
+            # Encoded directly: the SSOT is already JSON-native, and FastAPI's generic
+            # encoder walked all of it again (~0.4s on a 15-year case)
+            return Response(
+                content=json.dumps(
+                    {"success": True, "ssot": _serialize_dataclass(result.ssot), "errors": None},
+                    ensure_ascii=False, separators=(",", ":"),
+                    default=jsonable_encoder,  # the rare leftovers (time values) as FastAPI encodes them
+                ).encode("utf-8"),
+                media_type="application/json",
             )
         else:
             # Pipeline returned an error
