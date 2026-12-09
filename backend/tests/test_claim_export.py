@@ -319,3 +319,35 @@ class TestGender:
     def test_template_has_no_company_definition(self):
         text = "\n".join(self._paras())
         assert "(להלן: \"החברה\"" not in text and "בשרות החברה" not in text
+
+
+class TestMealAllowance:
+    """User 09.12.2026: lodging sentence (location + who asked, highlighted) and nights × nightly rate."""
+
+    def _paras(self, **cd):
+        ssot = _computed_ssot(
+            termination_reason="fired", industry="construction",
+            right_toggles={"meal_allowance": {"enabled": True}},
+            lodging_input={"periods": [{"id": "lp1", "start": "2023-01-01", "end": "2023-06-30",
+                                        "snap_to": None, "snap_ref_id": None, "pattern_type": "weekly",
+                                        "cycle_weeks": 1,
+                                        "visit_groups": [{"id": "vg1", "nights_per_visit": 4, "count": 1}]}]},
+        )
+        assert float(ssot["rights_results"]["meal_allowance"]["grand_total_value"]) > 0
+        ssot["input"]["claim_document"] = cd
+        return [p for p in _paragraphs(_export(ssot)) if p.strip()], ssot
+
+    def test_lodging_sentence_and_nights(self):
+        paras, ssot = self._paras()
+        i = paras.index('אש"ל:')
+        assert paras[i + 1] == "התובע לן [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבעת ו/או מי מטעמה]."
+        assert paras[i + 2] == 'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך 143.50 ₪ לכל לילה שבו לן, וסה"כ:'
+        nights = float(ssot["rights_results"]["meal_allowance"]["grand_total_nights"])
+        from app.export.claim_docx import num
+        assert paras[i + 3].startswith(f"{num(nights)} לילות * 143.50 ₪ = ")
+
+    def test_gender(self):
+        paras, _ = self._paras(plaintiff_gender="female", defendant_gender="male")
+        text = "\n".join(paras)
+        assert "התובעת לנה [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבע ו/או מי מטעמו]." in text
+        assert "לכל לילה שבו לנה" in text

@@ -1204,7 +1204,15 @@ class Builder:
             new += self.totals("salary_completion", suffix=" בתוספת ריבית והצמדה כדין.")
         if c.claimed("meal_allowance"):
             new.append(self.heading('אש"ל:'))
-            new.append(self.item('בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בגין לילות הלינה, כמפורט בנספח החישובים, וסה"כ:'))
+            ma = c.rr.get("meal_allowance") or {}
+            nights: dict[float, float] = OrderedDict()
+            for m in sorted(ma.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
+                rate = float(m.get("nightly_rate") or 0)
+                nights[rate] = nights.get(rate, 0.0) + float(m.get("nights") or 0)
+            new.append(self.item("התובע לן [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבעת ו/או מי מטעמה]."))
+            rates = ", ".join(f"{money(x)} ₪" for x in nights)
+            new.append(self.item(f'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך {rates} לכל לילה שבו לן, וסה"כ:'))
+            new += [self.calc_line(f"{num(n)} לילות * {money(rate)} ₪ = {money(n * rate)} ₪") for rate, n in nights.items()]
             new += self.totals("meal_allowance", suffix=" בתוספת ריבית והצמדה כדין.")
         if new and anchor is not None:
             self.doc.insert_before(anchor, new)
@@ -1301,7 +1309,7 @@ PLAINTIFF_F: list[tuple[str, str]] = [
     (r"(ו?)עבד", r"\1עבדה"), (r"השתכר", "השתכרה"), (r"(ש?)ביצע", r"\1ביצעה"), (r"קיבל", "קיבלה"),
     (r"יטען", "תטען"), (r"יעתור", "תעתור"), (r"יעמוד", "תעמוד"), (r"יהא מיוצג", "תהא מיוצגת"),
     (r"פוטר", "פוטרה"), (r"התפטר", "התפטרה"), (r"הוצא", "הוצאה"), (r"החל(?= התובעת)", "החלה"),
-    (r"(ש?)הוציא", r"\1הוציאה"),
+    (r"(ש?)הוציא", r"\1הוציאה"), (r"לן", "לנה"),
 ] + [(r"((?:ו|ב|ל|מ|כש|ש|מה|לה|ול|וב)?)" + w + "ו", r"\1" + w + "ה") for w in (
     "עבודת", "שכר", "ותק", "וותק", "זכות", "זכאות", "עבור", "כוח", "לותק")] + [
     (r"((?:ו|ל)?)פיטוריו", r"\1פיטוריה"), (r"המזכות אותו", "המזכות אותה"),
@@ -1309,10 +1317,10 @@ PLAINTIFF_F: list[tuple[str, str]] = [
 # feminine → masculine, for the defendant
 DEFENDANT_M: list[tuple[str, str]] = [
     (r"((?:ו|ש|מ|ל|ב)?ה|ו?ל)נתבעת", r"\1נתבע"),
-    (r"(ש?)שילמה", r"\1שילם"), (r"הלינה", "הלין"), (r"(?<=אשר )הלנה", "הלין"), (r"השיבה", "השיב"),
+    (r"(ש?)שילמה", r"\1שילם"), (r"הלינה(?= הנתבע)", "הלין"), (r"(?<=אשר )הלנה", "הלין"), (r"השיבה", "השיב"),
     (r"הפרישה", "הפריש"), (r"פיטרה", "פיטר"), (r"דיווחה", "דיווח"), (r"רשמה", "רשם"),
     (r"(ש?)שרשמה", r"\1שרשם"), (r"בשירותה", "בשירותו"), (r"חובותיה", "חובותיו"),
-    (r"חיוביה", "חיוביו"), (r"ולחייבה", "ולחייבו"),
+    (r"חיוביה", "חיוביו"), (r"ולחייבה", "ולחייבו"), (r"מטעמה", "מטעמו"),
 ]
 _PLAINTIFF_RE = [(re.compile(_B + a + _E), b) for a, b in PLAINTIFF_F]
 _DEFENDANT_RE = [(re.compile(_B + a + _E), b) for a, b in DEFENDANT_M]
