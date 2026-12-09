@@ -44,7 +44,7 @@ import { FORM_SECTIONS } from './app/constants';
 import { createEmptyInput } from './app/helpers';
 import type { EditorSectionProps, EditorView } from './app/types';
 import CalcErrorsDialog, { CalcErrorList } from './app/CalcErrors';
-import type { CalcError } from './app/calcErrors';
+import type { CalcError } from './app/calcErrorRank';
 import { useLodgingHandlers } from './app/useLodgingHandlers';
 import { usePatternHandlers } from './app/usePatternHandlers';
 import { useSnapHandlers } from './app/useSnapHandlers';

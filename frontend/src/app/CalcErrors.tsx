@@ -6,8 +6,8 @@ import { useEffect, useState } from 'react';
 import { Modal } from 'antd';
 import { ExclamationGlyph } from '../components/StatusGlyph';
 import { FORM_SECTIONS } from './constants';
-import { onCalcErrors, rankErrors, sectionOf } from './calcErrors';
-import type { CalcError } from './calcErrors';
+import { onCalcErrors, rankErrors, sectionOf } from './calcErrorRank';
+import type { CalcError } from './calcErrorRank';
 
 const sectionTitle = (key: string) => FORM_SECTIONS.find((s) => s.key === key)?.title ?? '';
 
