@@ -3,7 +3,9 @@
 # How to release (see docs/releases/README.md):
 #   1. Raise __version__ in backend/app/__init__.py (and pyproject.toml, frontend/package.json)
 #   2. Write docs/releases/vX.Y.Z.md (what changed, in Hebrew; shown in the update banner)
-#   3. Push the tag vX.Y.Z on main. This workflow builds, tests and publishes.
+#   3. Push the tag vX.Y.Z on main, or (no git needed) on GitHub: Actions → release →
+#      "Run workflow" on main. The tag is then taken from __version__ and created on publish.
+#   This workflow builds, tests and publishes.
 # The installed programs see the new release on their next start and offer "עדכן עכשיו".
 #
 # Keep the PyInstaller options in step with build_exe.bat (the local build).
@@ -13,6 +15,7 @@ name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -27,12 +30,23 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Tag must match the program version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "${{ github.ref_name }}".TrimStart("v")
           $line = Select-String -Path backend/app/__init__.py -Pattern '__version__ = "(.+)"'
           $version = $line.Matches[0].Groups[1].Value
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            if ("${{ github.ref_name }}" -ne "main") { throw "Run the release from main" }
+            $tag = $version
+            gh release view "v$version" --repo "${{ github.repository }}" 2>$null
+            if ($LASTEXITCODE -eq 0) { throw "Release v$version already exists. Raise __version__ first." }
+            $global:LASTEXITCODE = 0
+          } else {
+            $tag = "${{ github.ref_name }}".TrimStart("v")
+          }
           if ($tag -ne $version) { throw "Tag v$tag does not match __version__ $version" }
           if (-not (Test-Path "docs/releases/v$version.md")) { throw "Missing docs/releases/v$version.md" }
+          "RELEASE_TAG=v$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - uses: actions/setup-python@v5
         with:
@@ -86,8 +100,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "${{ github.ref_name }}"
+          $tag = $env:RELEASE_TAG
           $version = $tag.TrimStart("v")
           gh release create $tag "release/ClaimsWizard.exe" `
+            --target "${{ github.sha }}" `
             --title "אשף התביעות $version" `
             --notes-file "docs/releases/$tag.md"
