@@ -118,6 +118,13 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
         <div style={{ marginBottom: 24 }}><RightsTable rights={claim_summary.per_right} deductionResults={deduction_results} /></div>
       )}
 
+      {/* ב2. Limitation Timeline */}
+      {limitation_results && limitation_results.windows?.length > 0 && (
+        <div style={{ marginBottom: 24 }}>
+          <LimitationTimeline limitation={limitation_results} rights={claim_summary?.per_right} />
+        </div>
+      )}
+
       {/* ג. Salary Breakdown */}
       {(effective_periods?.length || period_month_records?.length) && (
         <div style={{ marginBottom: 24 }}>
@@ -241,11 +248,6 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
             recalculating={recalculating}
           />
         </div>
-      )}
-
-      {/* ט. Limitation Timeline */}
-      {limitation_results && limitation_results.windows?.length > 0 && (
-        <div style={{ marginBottom: 24 }}><LimitationTimeline limitation={limitation_results} /></div>
       )}
 
       {/* ח. Employment Details */}

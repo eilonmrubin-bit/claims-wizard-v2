@@ -1178,8 +1178,8 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             ssot.limitation_results.timeline_data.employment_end = employment_end
             ssot.limitation_results.timeline_data.filing_date = filing_date
 
-            # Limitation windows for timeline (claimable_duration already computed in ssot_window)
-            ssot.limitation_results.timeline_data.limitation_windows = [ssot_window]
+            # Limitation windows for timeline, one per limitation type (limitation/SKILL.md §Display Data Structure)
+            ssot.limitation_results.timeline_data.limitation_windows = [ssot_window, ssot_vacation_window]
 
             # Freeze periods for timeline
             ssot.limitation_results.timeline_data.freeze_periods = [
