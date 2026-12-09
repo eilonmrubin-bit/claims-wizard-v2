@@ -460,7 +460,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
           {/* שורת מידע ראשית */}
           <Row gutter={[16, 8]} style={{ marginBottom: 12 }}>
             <Col span={12}>
-              <div style={{ padding: '8px 12px', background: 'var(--c-danger-bg)', borderRadius: 6, border: '1px solid rgba(255,107,107,0.2)' }}>
+              <div style={{ padding: '8px 12px', background: 'var(--c-surface)', borderRadius: 6, border: '1px solid var(--c-border)' }}>
                 <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>תאריך הגשת תביעה</Text>
                 <Text strong className="ltr-number" style={{ fontSize: 14 }}>
                   {filingDate ? formatDate(filingDate) : '—'}
@@ -475,7 +475,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
                 </Text>
                 {vacationWindow.base_window_start !== vacationWindow.effective_window_start && (
                   <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>
-                    חלון בסיסי {formatDate(vacationWindow.base_window_start)} | הורחב בשל הקפאות
+                    חלון בסיסי {formatDate(vacationWindow.base_window_start)} · הורחב בשל הקפאות
                   </Text>
                 )}
               </div>
@@ -496,8 +496,8 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
                 title="שנים שהתיישנו"
                 value={vacation.years.filter(y => (y.claimable_fraction ?? 1) === 0).length}
                 formatter={(val) => (
-                  <span>
-                    מתוך {vacation.years.length} שנים התיישנו {val}
+                  <span dir="rtl" style={{ unicodeBidi: 'isolate' }}>
+                    {val} מתוך {vacation.years.length}
                   </span>
                 )}
                 valueStyle={{ fontSize: 13 }}

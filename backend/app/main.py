@@ -156,6 +156,7 @@ class CaseLoadResponse(BaseModel):
     version_warning: str | None = None
     last_modified: str | None = None
     version_changed: bool = False
+    results_outdated: bool = False
 
 
 class CaseListItem(BaseModel):
@@ -1205,6 +1206,7 @@ async def load_case_endpoint(request: CaseLoadRequest) -> CaseLoadResponse:
         version_warning=result.version_warning,
         last_modified=result.last_modified,
         version_changed=result.version_changed,
+        results_outdated=result.results_outdated,
     )
 
 
@@ -1374,6 +1376,29 @@ def update_apply_endpoint(background: BackgroundTasks) -> dict:
 # =============================================================================
 
 
+def _deliver_export(content: bytes, media_type: str, payload: Any, headers: dict[str, str] | None = None):
+    """Answer an exported file.
+
+    With {"open": true, "file_name": ...} on the Windows program: save it in Documents\\אשף התביעות
+    and open it in Word/Excel, answering {"opened": true, "path": ...}. Otherwise (or if that
+    fails) answer the file itself, and the browser downloads it.
+    """
+    from fastapi.responses import JSONResponse, Response
+    from . import winpaths
+
+    if isinstance(payload, dict) and payload.get("open"):
+        raw = str(payload.get("file_name") or "").strip()
+        name = "".join(c for c in raw if c >= " " and c not in '\\/:*?"<>|').strip()[:150]
+        if name and "." in name:
+            try:
+                path = winpaths.save_and_open(content, name)
+            except OSError:
+                path = None
+            if path is not None:
+                return JSONResponse({"opened": True, "path": str(path), "file_name": path.name}, headers=headers)
+    return Response(content=content, media_type=media_type, headers=headers)
+
+
 @app.post("/export/excel")
 def export_excel_endpoint(payload: dict[str, Any] = Body(...)):
     """Build the Excel appendix from a computed SSOT (as returned by /calculate).
@@ -1381,7 +1406,6 @@ def export_excel_endpoint(payload: dict[str, Any] = Body(...)):
     Body: {"ssot": {...}}. Answers the xlsx file; header X-Appendix-Mismatch counts
     sheets whose totals did not match claim_summary (0 = all match).
     """
-    from fastapi.responses import Response
     from .export.excel_appendix import build_appendix
 
     ssot = payload.get("ssot") if isinstance(payload, dict) else None
@@ -1391,17 +1415,17 @@ def export_excel_endpoint(payload: dict[str, Any] = Body(...)):
         content, problems = build_appendix(ssot)
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את הנספח: {e}")
-    return Response(
-        content=content,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"X-Appendix-Mismatch": str(len(problems))},
+    return _deliver_export(
+        content,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        payload,
+        {"X-Appendix-Mismatch": str(len(problems))},
     )
 
 
 @app.post("/export/excel/alternatives")
 def export_alternatives_endpoint(payload: dict[str, Any] = Body(...)):
     """Separate Excel of the overtime alternative calculations (negotiation only)."""
-    from fastapi.responses import Response
     from .export.ot_alternatives import build_alternatives
 
     ssot = payload.get("ssot") if isinstance(payload, dict) else None
@@ -1413,10 +1437,11 @@ def export_alternatives_endpoint(payload: dict[str, Any] = Body(...)):
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את הקובץ: {e}")
-    return Response(
-        content=content,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"X-Appendix-Mismatch": str(len(problems))},
+    return _deliver_export(
+        content,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        payload,
+        {"X-Appendix-Mismatch": str(len(problems))},
     )
 
 
@@ -1431,7 +1456,6 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
 
     Body: {"ssot": {...}} as returned by /calculate. Answers the docx file.
     """
-    from fastapi.responses import Response
     from .export.claim_docx import build_claim_docx
 
     ssot = payload.get("ssot") if isinstance(payload, dict) else None
@@ -1441,7 +1465,8 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
         content = build_claim_docx(ssot)
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את כתב התביעה: {e}")
-    return Response(
-        content=content,
-        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    return _deliver_export(
+        content,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        payload,
     )

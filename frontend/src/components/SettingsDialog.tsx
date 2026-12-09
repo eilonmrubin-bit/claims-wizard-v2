@@ -195,7 +195,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
 
           {section === 'results' && (
             <>
-              <h3>תצוגת תוצאות</h3>
+              <h3>תוצאות</h3>
               <Row title="סכומי ביניים בסיכום" help="בכרטיס סיכום התביעה: הסכום לפני התיישנות, הסכום שהתיישן וקיזוז הפרשות המעסיק, גם כשהם אפס. כבוי: מוצגים רק כשהם מפחיתים מהסכום.">
                 <Switch checked={prefs.show_all_totals} onChange={(on) => set({ show_all_totals: on })} />
               </Row>

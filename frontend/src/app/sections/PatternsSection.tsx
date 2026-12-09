@@ -134,8 +134,8 @@ export default function PatternsSection({
                   onChange={(e) => updateLevelCInputMode(pIndex, e.target.value as ShiftInputMode)}
                   size="small"
                 >
-                  <Radio value="duration">אורך (שעות)</Radio>
                   <Radio value="time_range">טווח (שעה-שעה)</Radio>
+                  <Radio value="duration">אורך (שעות)</Radio>
                 </Radio.Group>
               </Form.Item>
 
@@ -151,7 +151,7 @@ export default function PatternsSection({
                 return (
                   <Row key={dayType.type_id} gutter={8} align="middle" style={{ marginBottom: 8 }}>
                     <Col span={3}>
-                      <span style={{ color: 'var(--c-text-2)' }}>{labels[dayType.type_id]}:</span>
+                      <span style={{ color: 'var(--c-text-2)' }}>{labels[dayType.type_id]}</span>
                     </Col>
                     <Col span={3}>
                       <InputNumber
@@ -224,7 +224,7 @@ export default function PatternsSection({
                         precision={0}
                         size="small"
                         style={{ width: '100%', minWidth: 120 }}
-                        addonBefore="הפ'"
+                        addonBefore="הפסקה"
                         addonAfter="דק'"
                       />
                       </Tooltip>
@@ -311,6 +311,7 @@ export default function PatternsSection({
                                 onDelete={() => removeCycleWeek(pIndex, wIndex)}
                                 confirm={week.work_days.length > 0}
                                 size="small"
+                                iconOnly
                                 ariaLabel={`מחק שבוע ${wIndex + 1}`}
                               />
                             </span>

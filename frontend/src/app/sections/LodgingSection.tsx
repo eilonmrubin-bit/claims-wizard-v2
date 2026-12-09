@@ -121,7 +121,7 @@ export default function LodgingSection({
                 </Row>
                 <Row gutter={8} align="middle" style={{ marginBottom: 8 }}>
                   <Col>
-                    <Form.Item label="מתאריך" style={{ marginBottom: 0 }}>
+                    <Form.Item label="תאריך התחלה" style={{ marginBottom: 0 }}>
                       <DateInput
                         value={period.start || ''}
                         onChange={(v) => updateLodgingPeriod(idx, 'start', v || null)}
@@ -130,7 +130,7 @@ export default function LodgingSection({
                     </Form.Item>
                   </Col>
                   <Col>
-                    <Form.Item label="עד תאריך" style={{ marginBottom: 0 }}>
+                    <Form.Item label="תאריך סיום" style={{ marginBottom: 0 }}>
                       <DateInput
                         value={period.end || ''}
                         onChange={(v) => updateLodgingPeriod(idx, 'end', v || null)}

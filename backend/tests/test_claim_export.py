@@ -103,6 +103,33 @@ class TestClaimExport:
         assert "לחשב" in response.json()["detail"]
 
 
+class TestOpenInWord:
+    """"open": the Windows program saves the file and opens it in Word; elsewhere the file is answered."""
+
+    def test_open_off_windows_answers_the_file(self):
+        ssot = _computed_ssot(termination_reason="fired")
+        response = client.post("/export/claim", json={"ssot": ssot, "open": True, "file_name": "כתב תביעה.docx"})
+        assert response.status_code == 200
+        assert response.content[:2] == b"PK"
+
+    def test_open_on_windows_saves_and_answers_the_path(self, monkeypatch, tmp_path):
+        from app import winpaths
+        opened = []
+
+        def fake_save(content, name):
+            path = tmp_path / name
+            path.write_bytes(content)
+            opened.append(path)
+            return path
+
+        monkeypatch.setattr(winpaths, "save_and_open", fake_save)
+        ssot = _computed_ssot(termination_reason="fired")
+        response = client.post("/export/claim", json={"ssot": ssot, "open": True, "file_name": "כתב/תביעה.docx"})
+        assert response.json()["opened"] is True
+        assert opened and opened[0].name == "כתבתביעה.docx"  # forbidden characters removed
+        assert opened[0].read_bytes()[:2] == b"PK"
+
+
 class TestFramework:
     """Normative framework: construction text only for construction (user, 09.12.2026)."""
 

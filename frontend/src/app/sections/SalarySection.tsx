@@ -84,7 +84,7 @@ export default function SalarySection({
               </Form.Item>
             </Col>
             <Col className="fc-date" span={5}>
-              <Form.Item label="מתאריך">
+              <Form.Item label="תאריך התחלה">
                 <DateInput
                   value={tier.start}
                   onChange={(v) => updateSalaryTier(index, 'start', v)}
@@ -93,7 +93,7 @@ export default function SalarySection({
               </Form.Item>
             </Col>
             <Col className="fc-date" span={5}>
-              <Form.Item label="עד תאריך" validateStatus={rangeError ? 'error' : undefined} help={rangeError}>
+              <Form.Item label="תאריך סיום" validateStatus={rangeError ? 'error' : undefined} help={rangeError}>
                 <DateInput
                   value={tier.end}
                   onChange={(v) => updateSalaryTier(index, 'end', v)}

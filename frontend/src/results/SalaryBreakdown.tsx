@@ -158,11 +158,11 @@ export const SalaryBreakdown: React.FC<{
             <span style={{ color: 'var(--c-accent)' }}>
               שעתי <span className="ltr-number">{formatCurrency(row.salaryHourly)}</span>
             </span>
-            <span style={{ margin: '0 8px', color: 'var(--c-text-2)' }}>|</span>
+            <span style={{ margin: '0 8px', color: 'var(--c-text-2)' }}>·</span>
             <span style={{ color: 'var(--c-text)' }}>
               יומי <span className="ltr-number">{formatCurrency(row.salaryDaily)}</span>
             </span>
-            <span style={{ margin: '0 8px', color: 'var(--c-text-2)' }}>|</span>
+            <span style={{ margin: '0 8px', color: 'var(--c-text-2)' }}>·</span>
             <span style={{ color: 'var(--c-text)' }}>
               חודשי <span className="ltr-number">{formatCurrency(row.salaryMonthly)}</span>
             </span>
