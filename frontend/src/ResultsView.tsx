@@ -14,7 +14,7 @@ import {
 import {
   DownloadOutlined,
 } from '@ant-design/icons';
-import type { LodgingInput, EmploymentPeriod, WorkPattern } from './types';
+import type { SSOTInput } from './types';
 import type { ClaimSummary, OvertimeResult, ShiftData, WeekData, HolidaysResult, SeveranceResult, RecreationResult, VacationResult, PensionResult, TrainingFundResult, TravelResult, MealAllowanceResult, LimitationResults, TotalEmployment, SeniorityTotals, DeductionResult, EffectivePeriodData, PeriodMonthRecord, MonthAggregate } from './results/types';
 import { PATTERN_HOLIDAY_NOTE } from './results/format';
 import { SummaryCard } from './results/SummaryCard';
@@ -61,14 +61,13 @@ interface ResultsViewProps {
     month_aggregates?: MonthAggregate[];
     input?: {
       case_metadata?: { case_name?: string };
+      termination_reason?: string | null;
+      right_toggles?: Record<string, Record<string, boolean>>;
       right_specific_inputs?: Record<string, Record<string, unknown>>;
     };
   };
-  input?: {
-    lodging_input?: LodgingInput | null;
-    employment_periods?: EmploymentPeriod[];
-    work_patterns?: WorkPattern[];
-  };
+  /** The case as it is in the form (saved in the full export, so the file can be loaded back) */
+  input?: SSOTInput;
   vacationUsedDays?: VacationUsedDaysValue;
   onApplyVacationUsedDays?: (next: VacationUsedDaysValue) => void;
   recalculating?: boolean;
@@ -78,7 +77,7 @@ interface ResultsViewProps {
 // Main Component
 // ============================================================================
 
-const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacationUsedDays, onApplyVacationUsedDays, recalculating }) => {
+const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays, onApplyVacationUsedDays, recalculating }) => {
   const {
     claim_summary,
     rights_results,
@@ -115,6 +114,11 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
     URL.revokeObjectURL(url);
   };
   const filingDate = limitation_results?.timeline_data?.filing_date;
+  // A right switched off in the form is not claimed: its card is not shown
+  const isOff = (rightId: string) => ssot.input?.right_toggles?.[rightId]?.enabled === false;
+  // Severance is claimed but not calculated: no termination reason in the case input
+  const severanceMissingReason = !!ssot.input && !ssot.input.termination_reason
+    && !isOff('severance') && !rights_results?.severance;
 
   return (
     <div className="results-view">
@@ -138,6 +142,15 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
       {/* ב. Rights Table */}
       {claim_summary?.per_right && claim_summary.per_right.length > 0 && (
         <div style={{ marginBottom: 24 }}><RightsTable rights={claim_summary.per_right} deductionResults={deduction_results} /></div>
+      )}
+
+      {severanceMissingReason && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 24 }}
+          message="לא נבחרה סיבת סיום העסקה — פיצויי פיטורין לא חושבו"
+        />
       )}
 
       {/* ב2. Limitation Timeline */}
@@ -204,7 +217,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
       )}
 
       {/* ז. Recreation Breakdown */}
-      {rights_results?.recreation && (
+      {rights_results?.recreation && !isOff('recreation') && (
         <div style={{ marginBottom: 24 }}>
           <RecreationBreakdown
             recreation={rights_results.recreation}
@@ -228,7 +241,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
       )}
 
       {/* ז3. Training Fund Breakdown */}
-      {rights_results?.training_fund && (
+      {rights_results?.training_fund && !isOff('training_fund') && (
         <div style={{ marginBottom: 24 }}>
           <TrainingFundBreakdown
             trainingFund={rights_results.training_fund}
@@ -262,7 +275,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
       )}
 
       {/* ח. Vacation Breakdown */}
-      {rights_results?.vacation && (
+      {rights_results?.vacation && !isOff('vacation') && (
         <div style={{ marginBottom: 24 }}>
           <VacationBreakdown
             vacation={rights_results.vacation}
@@ -302,7 +315,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
         <Button
           size="small"
           icon={<DownloadOutlined />}
-          onClick={() => downloadJson(ssot, exportName('כל נתוני החישוב'))}
+          onClick={() => downloadJson(input ? { ...ssot, case_input: input } : ssot, exportName('כל נתוני החישוב'))}
         >
           ייצוא כל נתוני החישוב
         </Button>

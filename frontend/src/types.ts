@@ -130,6 +130,10 @@ export interface SeniorityInput {
   method: SeniorityMethod;
   prior_months?: number;              // Method א - prior seniority before defendant
   total_industry_months?: number;     // Method ב - total industry seniority
+  // UI only (the calculation ignores them): the unit each value is shown and entered in.
+  // The value itself is always stored in months.
+  prior_unit?: 'months' | 'years';
+  total_unit?: 'months' | 'years';
 }
 
 export type RestDay = 'saturday' | 'friday' | 'sunday';

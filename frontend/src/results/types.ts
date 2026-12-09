@@ -505,7 +505,13 @@ export interface SeniorityTotals {
 }
 
 export interface DeductionResult {
+  right_id?: string;
+  calculated_amount?: number;
+  deduction_amount?: number;
+  net_amount?: number;
   show_deduction: boolean;
+  show_right?: boolean;
+  warning?: boolean;  // deduction ≥ calculated: the whole right is deducted
 }
 
 export interface EffectivePeriodData {

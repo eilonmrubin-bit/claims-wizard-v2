@@ -40,7 +40,7 @@ import AntdDarkVars, { APP_CSS_VAR_KEY } from './app/AntdDarkVars';
 import { useStaticPopupTheme } from './app/staticPopupTheme';
 import { FORM_SECTIONS } from './app/constants';
 import { createEmptyInput } from './app/helpers';
-import type { EditorSectionProps, SeniorityUnit } from './app/types';
+import type { EditorSectionProps } from './app/types';
 import { useLodgingHandlers } from './app/useLodgingHandlers';
 import { usePatternHandlers } from './app/usePatternHandlers';
 import { useSnapHandlers } from './app/useSnapHandlers';
@@ -94,8 +94,6 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [priorSeniorityUnit, setPriorSeniorityUnit] = useState<SeniorityUnit>('months');
-  const [totalSeniorityUnit, setTotalSeniorityUnit] = useState<SeniorityUnit>('months');
   const [jsonInput, setJsonInput] = useState('');
   const [jsonError, setJsonError] = useState<string | null>(null);
   // SNAP selection state: keyed by pattern/tier ID
@@ -186,6 +184,7 @@ function App() {
   const calculation = useCalculation({ formData, caseId, save, setLoading, setError, setResult });
   const { handleCalculate } = calculation;
   const jsonTabHandlers = useJsonTab({
+    formData,
     jsonInput,
     setJsonInput,
     setJsonError,
@@ -201,10 +200,6 @@ function App() {
     formData,
     updateField,
     updateNestedField,
-    priorSeniorityUnit,
-    setPriorSeniorityUnit,
-    totalSeniorityUnit,
-    setTotalSeniorityUnit,
     copiedWeek,
     jsonInput,
     setJsonInput,
@@ -483,7 +478,7 @@ function App() {
         {result && (
           <ResultsView
             ssot={result}
-            input={{ lodging_input: formData.lodging_input, employment_periods: formData.employment_periods, work_patterns: formData.work_patterns }}
+            input={formData}
             vacationUsedDays={readUsedDays(formData.right_specific_inputs)}
             recalculating={loading}
             onApplyVacationUsedDays={(next) => {

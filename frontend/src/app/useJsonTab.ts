@@ -17,7 +17,25 @@ const jsonErrorText = (text: string, e: unknown): string => {
   return 'JSON לא תקין';
 };
 
-export function useJsonTab({ jsonInput, setJsonInput, setJsonError, setLoading, setError, setResult, loadAsNewCase, showForm }: {
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * The case input inside pasted JSON: a case input itself, or the `case_input` / `input` of an
+ * exported file ("ייצוא כל נתוני החישוב" / .case file). A string describing the problem otherwise.
+ */
+const extractCaseInput = (parsed: unknown): Record<string, unknown> | string => {
+  if (!isObject(parsed)) return 'הקובץ אינו קובץ נתוני תיק';
+  // The full export carries the form's case as case_input (exact) and the calculation's input
+  const candidate = isObject(parsed.case_input) ? parsed.case_input : isObject(parsed.input) ? parsed.input : parsed;
+  if (['employment_periods', 'work_patterns', 'salary_tiers'].some(k => Array.isArray(candidate[k]))) return candidate;
+  if ('claim_summary' in parsed || 'rights_results' in parsed) return 'זהו קובץ תוצאות בלבד — אין בו נתוני תיק לטעינה';
+  return 'הקובץ אינו קובץ נתוני תיק';
+};
+
+export function useJsonTab({ formData, jsonInput, setJsonInput, setJsonError, setLoading, setError, setResult, loadAsNewCase, showForm }: {
+  /** The case currently in the form (saved by "שמור input לקובץ") */
+  formData: SSOTInput;
   jsonInput: string;
   setJsonInput: Dispatch<SetStateAction<string>>;
   setJsonError: Dispatch<SetStateAction<string | null>>;
@@ -38,6 +56,11 @@ export function useJsonTab({ jsonInput, setJsonInput, setJsonError, setLoading, 
       setJsonError(jsonErrorText(jsonInput, e));
       return;
     }
+    const caseInput = extractCaseInput(parsed);
+    if (typeof caseInput === 'string') {
+      setJsonError(caseInput);
+      return;
+    }
 
     setLoading(true);
     setError(null);
@@ -46,7 +69,7 @@ export function useJsonTab({ jsonInput, setJsonInput, setJsonError, setLoading, 
       const response = await fetch('/calculate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(parsed),
+        body: JSON.stringify(caseInput),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -97,16 +120,23 @@ export function useJsonTab({ jsonInput, setJsonInput, setJsonError, setLoading, 
       return;
     }
 
-    // Load the parsed JSON into the form as a new case (missing fields get defaults)
-    loadAsNewCase(parsed as SSOTInput);
+    // Only a case input (or an export that holds one) opens a new case: nothing is created otherwise
+    const caseInput = extractCaseInput(parsed);
+    if (typeof caseInput === 'string') {
+      setJsonError(caseInput);
+      return;
+    }
+
+    // Load the case input into the form as a new case (missing fields get defaults)
+    loadAsNewCase(caseInput as unknown as SSOTInput);
     setJsonError(null);
     showForm();
     message.success('הנתונים נטענו לטופס בהצלחה');
   };
 
+  // Saves the case as it is now in the form (not the text in the JSON box)
   const saveJsonToFile = () => {
-    if (!jsonInput) return;
-    const blob = new Blob([jsonInput], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(formData, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
