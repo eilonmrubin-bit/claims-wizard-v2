@@ -3,8 +3,8 @@ import { message } from 'antd';
 import { breakToTimeRange, convertPerDayForBackend, weekUsesDefaults } from './helpers';
 import type { AutoSave } from './types';
 import type { SSOTInput, PatternType } from '../types';
-import { openCalcErrors, rankErrors } from './calcErrors';
-import type { CalcError } from './calcErrors';
+import { openCalcErrors, rankErrors } from './calcErrorRank';
+import type { CalcError } from './calcErrorRank';
 
 /** Show a calculation error: a toast with the most critical message; a click on it lists them all.
  *  The page does not move (the full list is also under the form). */

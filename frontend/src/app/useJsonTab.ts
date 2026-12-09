@@ -1,4 +1,4 @@
-import type { CalcError } from './calcErrors';
+import type { CalcError } from './calcErrorRank';
 import type { Dispatch, SetStateAction } from 'react';
 import { message } from 'antd';
 import { EXAMPLE_JSON_INPUT, EXAMPLE_REST_WINDOW, EXAMPLE_CLEANING_SEVERANCE_RECREATION, EXAMPLE_GENERAL_RECREATION, EXAMPLE_GENERAL_VACATION, EXAMPLE_CONSTRUCTION_VACATION, EXAMPLE_CONSTRUCTION_LODGING_WEEKLY, EXAMPLE_CONSTRUCTION_LODGING_CYCLIC } from './exampleCases';
