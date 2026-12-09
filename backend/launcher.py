@@ -378,6 +378,50 @@ def _install_case_icon() -> Path | None:
         return None
 
 
+def _find_app_window() -> int:
+    """The program's window: Edge's window class with a title that ends with the program name."""
+    if sys.platform != "win32":
+        return 0
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    found: list[int] = []
+
+    def visit(hwnd, _lparam):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        buf = ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(hwnd, buf, 256)
+        if buf.value != "Chrome_WidgetWin_1":
+            return True
+        user32.GetWindowTextW(hwnd, buf, 256)
+        if _plain_title(buf.value).endswith(TITLE):
+            found.append(hwnd)
+            return False
+        return True
+
+    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(visit)
+    user32.EnumWindows(proc, 0)
+    return found[0] if found else 0
+
+
+def _bring_window_to_front() -> bool:
+    """Restore the program's window if minimised and put it in front. False if there is none."""
+    try:
+        hwnd = _find_app_window()
+        if not hwnd:
+            return False
+        user32 = ctypes.windll.user32
+        SW_RESTORE = 9
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, SW_RESTORE)
+        # Started from Explorer (the foreground program), this launch may take the foreground
+        user32.SetForegroundWindow(hwnd)
+        return True
+    except Exception:
+        return False
+
+
 def _register_file_type() -> None:
     """Double-click on a shared case (.ashaf) opens it in this program. Per user, no admin."""
     if not getattr(sys, "frozen", False):
@@ -433,8 +477,8 @@ def _url_for_import(token: str | None) -> str:
     return f"{URL}/?import={urllib.parse.quote(token)}" if token else URL
 
 
-def _stage_in_running_program(content: str) -> str | None:
-    body = json.dumps({"content": content}).encode("utf-8")
+def _stage_in_running_program(content: str, open_in_window: bool = False) -> str | None:
+    body = json.dumps({"content": content, "open_in_window": open_in_window}).encode("utf-8")
     req = urllib.request.Request(
         f"{URL}/cases/stage-import", data=body, headers={"Content-Type": "application/json"}
     )
@@ -485,9 +529,14 @@ def main() -> None:
 
     if _port_in_use():
         if _is_healthy():
-            # Already running: show another window (with the opened case, if any)
-            token = _stage_in_running_program(content) if content else None
-            _open_window(_url_for_import(token))
+            # Already running: one program, one window. Bring that window to the front and let it
+            # open the case file, if any. Only when it has no window, open one.
+            if _window_open() and _bring_window_to_front():
+                if content:
+                    _stage_in_running_program(content, open_in_window=True)
+            else:
+                token = _stage_in_running_program(content) if content else None
+                _open_window(_url_for_import(token))
         else:
             _show_error(f"פורט {PORT} תפוס על ידי תוכנה אחרת. סגור אותה ונסה שוב.")
         return
