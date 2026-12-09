@@ -17,7 +17,7 @@ description: |
 4. **Agriculture (regular workers) — excluded.** Regular agricultural workers have no personal training fund right under the extension order. Do not compute.
 5. **Salary base varies by industry.** Do not hardcode. See salary base rules below.
 6. **Custom contract overrides industry defaults.** If the user provides custom tiers, they take precedence over industry config.
-7. **Cleaning includes recreation pay in the base.** `monthly_recreation_value` = full-time annual recreation value ÷ 12 (see below). Pending only if the recreation result is missing.
+7. **Cleaning includes recreation pay in the base.** Confirmed by the user (09.12.2026): section 10 of the cleaning extension order explicitly includes recreation pay in the training-fund contribution base, so it must not be removed. `monthly_recreation_value` = full-time annual recreation value ÷ 12 (see below). Pending only if the recreation result is missing.
 
 ---
 

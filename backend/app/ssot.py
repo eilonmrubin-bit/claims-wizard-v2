@@ -373,6 +373,8 @@ class PricingBreakdown:
     claim_multiplier: Decimal = Decimal("0")  # 0.00/0.25/0.50/0.75/1.00
     hourly_wage: Decimal = Decimal("0")
     claim_amount: Decimal = Decimal("0")
+    # Hours beyond the full day a daily wage pays for: claimed at the full rate
+    unpaid_base: bool = False
 
 
 @dataclass
@@ -485,6 +487,9 @@ class PeriodMonthRecord:
     salary_hourly: Decimal = Decimal("0")
     salary_daily: Decimal = Decimal("0")
     salary_monthly: Decimal = Decimal("0")
+    # Daily / per-shift wage on a fixed weekly pattern: the legal full day it pays for
+    # (8.4 / 8). Hours beyond it in a day were unpaid → claimed in full in overtime.
+    daily_pay_covers_hours: Decimal | None = None
 
 
 # =============================================================================
@@ -1198,6 +1203,8 @@ class LimitationResults:
     windows: list[LimitationWindow] = field(default_factory=list)
     per_right: dict[str, RightLimitationResult] = field(default_factory=dict)
     timeline_data: TimelineData = field(default_factory=TimelineData)
+    # True when no filing date was entered and the calculation date was used instead
+    filing_date_is_calculation_date: bool = False
 
 
 # =============================================================================

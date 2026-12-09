@@ -241,7 +241,7 @@ def _fill_duration_displays(ssot: SSOT) -> None:
         wp.duration.display = _calendar_duration_display(wp.start_date, wp.end_date)
 
     # Limitation windows (claimable period: window start → filing date)
-    filing = ssot.input.filing_date
+    filing = ssot.limitation_results.timeline_data.filing_date
     for window in ssot.limitation_results.windows:
         if window.effective_window_start and filing:
             window.claimable_duration.display = _calendar_duration_display(
@@ -295,11 +295,14 @@ def _seniority_at_month_start(seniority_monthly: list[SeniorityMonthly]) -> list
     return result
 
 
-def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
+def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = None) -> PipelineResult:
     """Run the complete calculation pipeline.
 
     Args:
         ssot_input: User input (Layer 0)
+        calculation_date: Date the calculation is performed (default: today).
+            Used as the filing date when none was entered (limitation/SKILL.md,
+            user decision 09.12.2026).
 
     Returns:
         PipelineResult with success status and full SSOT or error
@@ -494,6 +497,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
         if ssot.period_month_records and ssot.effective_periods:
             # Build lookup for effective_period by id
             ep_lookup = {ep.id: ep for ep in ssot.effective_periods}
+            ot_cfg = _ot_config_from_settings()
 
             for pmr in ssot.period_month_records:
                 ep = ep_lookup.get(pmr.effective_period_id)
@@ -505,6 +509,8 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                         input_type=ep.salary_type,
                         input_net_or_gross=ep.salary_net_or_gross,
                         monthly_scope=pattern_scopes.get(ep.work_pattern_id, (None, Decimal("1")))[1],
+                        full_day_5=ot_cfg.threshold_5day,
+                        full_day_6=ot_cfg.threshold_6day,
                     )
 
         # Step 5b: Job Scope
@@ -793,11 +799,15 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
         # =====================================================================
 
         # Step 1: Limitation
-        if ssot.input.filing_date:
+        # No filing date entered → the calculation date stands in for it
+        # (limitation/SKILL.md, user decision 09.12.2026).
+        filing_date = ssot.input.filing_date or calculation_date or date.today()
+        ssot.limitation_results.filing_date_is_calculation_date = ssot.input.filing_date is None
+        if filing_date:
             # Build limitation config
             freeze_periods = [DEFAULT_WAR_FREEZE]
             limitation_config = LimitationConfig(
-                filing_date=ssot.input.filing_date,
+                filing_date=filing_date,
                 freeze_periods=freeze_periods,
             )
 
@@ -811,7 +821,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             # Compute claimable_duration: effective_window_start → filing_date
             window_claimable_duration = compute_duration(
                 general_window.effective_window_start,
-                ssot.input.filing_date,
+                filing_date,
             )
 
             ssot_window = SSOTLimitationWindow(
@@ -844,7 +854,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             )
             vac_claimable_duration = compute_duration(
                 vacation_window.effective_window_start,
-                ssot.input.filing_date,
+                filing_date,
             )
             ssot_vacation_window = SSOTLimitationWindow(
                 type_id=vacation_window.type_id,
@@ -869,7 +879,6 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             # Get employment dates
             employment_start = ssot.total_employment.first_day
             employment_end = ssot.total_employment.last_day
-            filing_date = ssot.input.filing_date
 
             # Compute claimable period boundaries
             effective_window_start = general_window.effective_window_start
@@ -922,7 +931,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 total_claimable, total_excluded, _ = filter_monthly_results(
                     ot_monthly,
                     general_window.effective_window_start,
-                    ssot.input.filing_date,
+                    filing_date,
                 )
                 claimable_dur, excluded_dur = compute_right_durations("general")
                 per_right_results["overtime"] = RightLimitationResult(
@@ -1019,7 +1028,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                     claimable_amount, excluded_amount, _ = filter_monthly_results(
                         sev_monthly,
                         general_window.effective_window_start,
-                        ssot.input.filing_date,
+                        filing_date,
                     )
                     limitation_type_id = "general"
 
@@ -1360,7 +1369,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 total_employment=ssot.total_employment,
                 personal_details=ssot.input.personal_details,
                 defendant_details=ssot.input.defendant_details,
-                filing_date=ssot.input.filing_date,
+                filing_date=filing_date,
             )
 
         # =====================================================================
