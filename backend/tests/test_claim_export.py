@@ -101,3 +101,36 @@ class TestClaimExport:
         response = client.post("/export/claim", json={"ssot": {}})
         assert response.status_code == 400
         assert "לחשב" in response.json()["detail"]
+
+
+class TestFramework:
+    """Normative framework: construction text only for construction (user, 09.12.2026)."""
+
+    def test_other_industry_gets_placeholder(self):
+        text = _text(_export(_computed_ssot(termination_reason="fired", industry="general")))
+        assert "[המסגרת הנורמטיבית]" in text
+        assert "צווי ההרחבה בענף הבניה" not in text
+        assert "שכר נטו" not in text
+
+    def test_construction_keeps_text_without_net_salary_paragraphs(self):
+        ssot = _computed_ssot(termination_reason="fired", industry="construction")
+        text = _text(_export(ssot))
+        assert "[המסגרת הנורמטיבית]" not in text
+        assert "צווי ההרחבה בענף הבניה ועבודות ציבוריות" in text
+        assert "משסוכם על דרך תשלום של שכר נטו" not in text
+        assert "בשיעור כולל 12% עבור פנסיה" not in text
+
+    def test_construction_pension_rate_by_period(self):
+        def rate_line(first, last):
+            data = {"start": first, "end": last}
+            ssot = _computed_ssot(
+                termination_reason="fired", industry="construction",
+                employment_periods=[{"id": "ep1", **data}],
+                work_patterns=[{**p, **data} for p in create_valid_input()["work_patterns"]],
+                salary_tiers=[{**t, **data} for t in create_valid_input()["salary_tiers"]],
+            )
+            return next(p for p in _paragraphs(_export(ssot)) if "לפנסיה מקיפה בשיעור" in p)
+
+        assert "6% - חלק מעביד (ומיום 01.07.2018 בשיעור 7.1%)" in rate_line("2017-01-01", "2019-12-31")
+        assert "7.1% - חלק מעביד" in rate_line("2019-01-01", "2020-12-31")
+        assert "(ומיום" not in rate_line("2019-01-01", "2020-12-31")

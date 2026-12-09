@@ -281,6 +281,9 @@ def first_rpr(p: ET.Element) -> ET.Element | None:
 # Document model: body blocks and sections
 # =============================================================================
 
+PENSION_CONSTRUCTION_RAISE = date(2018, 7, 1)
+
+
 class Doc:
     def __init__(self, root: ET.Element):
         self.root = root
@@ -532,8 +535,41 @@ class Builder:
         extra.append("הצמדה וריבית")
         fill(root, "רכיבי התביעה", ", ".join(names + extra) + ".")
 
+    def framework(self) -> None:
+        """The normative framework paragraphs are the office's construction text.
+
+        Other industries: one [המסגרת הנורמטיבית] placeholder until the user approves
+        per-industry wording. Construction: the net-salary paragraphs (employee share,
+        12%) are left out because the calculation claims the employer share only, and
+        the pension rate mentions 7.1% from 07.2018 when the period reaches it.
+        """
+        c, dd = self.c, self.doc
+        h = dd.starts("המסגרת הנורמטיבית")
+        end = dd.starts("שכר מינימום")
+        if h is None or end is None:
+            return
+        blocks = dd.blocks
+        paras = [b for b in blocks[blocks.index(h) + 1:blocks.index(end)] if b.tag == q("p") and ptext(b).strip()]
+        if not paras:
+            return
+        if c.industry != "construction":
+            first = paras[0]
+            for r in runs(first)[1:]:
+                _parent_of(first, r).remove(r)
+            runs(first)[0].find(q("t")).text = "[המסגרת הנורמטיבית]"
+            dd.remove(*paras[1:])
+            return
+        dd.remove(*[p for p in paras if ptext(p).strip().startswith(("התובע יטען כי משסוכם על דרך תשלום של שכר נטו", "משכך, זכאי היה התובע להפרשה בשיעור כולל"))])
+        p = next((p for p in paras if "לפנסיה מקיפה בשיעור 6% - חלק מעביד" in ptext(p)), None)
+        if p is not None and c.last_day and c.last_day >= PENSION_CONSTRUCTION_RAISE:
+            if c.first_day and c.first_day >= PENSION_CONSTRUCTION_RAISE:
+                replace_text_in_para(p, "6% - חלק מעביד", "7.1% - חלק מעביד")
+            else:
+                replace_text_in_para(p, "6% - חלק מעביד", "6% - חלק מעביד (ומיום 01.07.2018 בשיעור 7.1%)")
+
     def facts(self) -> None:
         c, dd = self.c, self.doc
+        self.framework()
         p = dd.starts("התובע, יליד")
         if p is not None:
             fill(p, "שנת לידה", str((c.inp.get("personal_details") or {}).get("birth_year") or "") or None)
