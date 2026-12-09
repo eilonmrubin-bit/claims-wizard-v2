@@ -362,6 +362,7 @@ body {
 
 .form-nav-num {
   flex: none;
+  box-sizing: border-box;
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -370,7 +371,9 @@ body {
   justify-content: center;
   font-size: 12px;
   font-weight: 700;
-  border: 1.5px solid var(--c-border);
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+  border: 1px solid var(--c-border);
   color: var(--c-text-2);
   background: var(--c-surface);
 }
@@ -391,19 +394,22 @@ body {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding-top: 2px;
 }
 
+/* One line of title = the circle's height, so every circle is centred on its title */
 .form-nav-title {
   font-size: 14px;
-  line-height: 1.3;
+  line-height: 24px;
+}
+
+.form-nav-num .status-glyph {
+  font-size: 14px;
 }
 
 .form-nav-sub {
   font-size: 12px;
   color: var(--c-danger);
   line-height: 1.35;
-  margin-top: 2px;
 }
 
 .form-nav-warnings {
@@ -1407,10 +1413,6 @@ html.theme-switching *::after {
   background: rgba(255, 255, 255, 0.2);
 }
 
-/* Section status chip icon: proper filled badge instead of a loose "!" */
-.section-chip .anticon {
-  font-size: 12px;
-}
 
 /* ---------- Pattern type: compact segmented choice + "?" guide ---------- */
 
@@ -1856,23 +1858,10 @@ body.wp-copy-mode .week-panel {
 }
 
 
-/* Status chip: icon sits snugly at the start of the text, vertically centred */
-.section-chip {
-  gap: 3px;
-}
-
-.section-chip .anticon {
-  display: inline-flex;
-  align-items: center;
-  font-size: 11px;
-  line-height: 1;
-}
-
-/* The "!" glyph is narrow inside a square icon box; trim the box so it sits right next to the text */
-.chip-missing .anticon {
-  width: 0.45em;
-  justify-content: center;
-  overflow: visible;
+/* Status chip: the "done" check sits snugly before the text, vertically centred */
+.section-chip .status-glyph {
+  flex: none;
+  font-size: 12px;
 }
 
 /* Dark mode: pop-up messages ("החישוב הושלם בהצלחה"). They share the app's theme (see
@@ -2189,14 +2178,6 @@ textarea,
   color: var(--c-text);
 }
 
-.ref-source {
-  width: 56px;
-  text-align: center;
-  font-size: 12px;
-  color: var(--c-text-2);
-  cursor: help;
-}
-
 .ref-note {
   margin-top: 20px;
   padding: 10px 12px;
@@ -2340,7 +2321,8 @@ html.motion-off { scroll-behavior: auto !important; }
 
 /* ---- Settings dialog ---- */
 .settings-dialog .ant-modal-body { padding: 0 !important; }
-.set-layout { display: flex; min-height: 380px; }
+.set-layout { display: flex; min-height: 380px; height: min(560px, calc(100vh / var(--ui-zoom, 1) - 200px)); }
+.set-layout .set-panel { overflow-y: auto; }
 .set-nav {
   flex: none;
   width: 180px;
@@ -2649,3 +2631,129 @@ html.motion-off { scroll-behavior: auto !important; }
   font-size: 48px;
   color: var(--c-accent);
 }
+
+/* ---- Keyboard shortcuts table (Settings › קיצורי מקלדת, guide) ---- */
+.sc-groups { display: flex; flex-direction: column; gap: 18px; }
+.sc-table { width: 100%; border-collapse: collapse; }
+.sc-table caption {
+  caption-side: top;
+  text-align: start;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--c-text);
+  padding-bottom: 6px;
+}
+.sc-table th, .sc-table td {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--c-border);
+  vertical-align: middle;
+}
+.sc-table tr:last-child th, .sc-table tr:last-child td { border-bottom: none; }
+.sc-table th { width: 42%; text-align: start; font-weight: 400; font-size: 14px; color: var(--c-text); padding-inline-end: 16px; }
+.sc-table td { text-align: start; }
+.sc-keys { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.sc-alt { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.sc-combo { display: inline-flex; align-items: center; gap: 4px; }
+.sc-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 7px;
+  font-family: var(--ui-font);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--c-text);
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.sc-plus { font-size: 12px; color: var(--c-text-2); }
+.sc-or { font-size: 13px; color: var(--c-text-2); }
+
+/* Glossary (guide › מונחים) */
+.terms { margin: 0 0 12px; }
+.terms dt { font-weight: 700; margin-top: 12px; scroll-margin-top: 16px; }
+.terms dt:first-child { margin-top: 0; }
+.terms dd { margin: 2px 0 0; }
+
+/* Claim summary totals: muted steps (before limitation, limitation, deductions) → the claim total */
+.sum-totals { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; flex-wrap: wrap; }
+.sum-steps { display: flex; flex-direction: column; gap: 4px; min-width: 240px; font-size: 13px; color: var(--c-text-2); }
+.sum-step { display: flex; justify-content: space-between; gap: 24px; }
+.sum-num { font-variant-numeric: lining-nums tabular-nums; }
+.sum-note { font-size: 13px; color: var(--c-text-2); }
+.sum-final { text-align: end; }
+.sum-final-label { font-size: 14px; color: var(--c-text-2); }
+.sum-final-num { font-size: 32px; font-weight: 700; line-height: 1.2; color: var(--c-text); font-variant-numeric: lining-nums tabular-nums; }
+
+/* Toolbar view switch (טופס / תוצאות): the open view looks pressed */
+.tb-toggle.is-on {
+  background: var(--c-accent-bg);
+  border-color: var(--c-border);
+  font-weight: 600;
+}
+
+/* Calculation errors: most critical first, each with a jump to its form section */
+.calc-errors { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.calc-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  font-family: var(--ui-font);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--c-text);
+}
+.calc-error.is-first { border-color: var(--c-danger); background: var(--c-danger-bg); }
+.calc-error-mark {
+  flex: none;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--c-danger);
+  border: 1px solid var(--c-danger);
+}
+.calc-error.is-first .calc-error-mark { background: var(--c-danger); color: #FFFFFF; }
+.calc-error-text { flex: 1; min-width: 0; }
+.calc-error-badge {
+  display: inline-block;
+  margin-inline-end: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  color: #FFFFFF;
+  background: var(--c-danger);
+}
+.calc-error-go {
+  flex: none;
+  font-family: var(--ui-font);
+  font-size: 13px;
+  color: var(--c-accent);
+  background: none;
+  border: none;
+  padding: 0 2px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  line-height: 1.5;
+}
+.toast-link { cursor: pointer; }
+.ant-message-notice-content:has(.toast-link) { cursor: pointer; }

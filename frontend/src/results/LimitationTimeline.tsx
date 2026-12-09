@@ -1,4 +1,5 @@
 import { Card, Tooltip, Typography, Space, Tag } from 'antd';
+import { usePreferences } from '../preferences';
 import { StopOutlined, HourglassOutlined } from '@ant-design/icons';
 import type { ClaimSummaryRight, LimitationResults, PartialMonth } from './types';
 import { DualBarTimeline } from './limitation/DualBarTimeline';
@@ -63,6 +64,7 @@ export const LimitationTimeline: React.FC<{
   const excludedDurationFor = (typeId: string) =>
     Object.values(per_right ?? {}).find(p => p.limitation_type_id === typeId && p.excluded_duration)?.excluded_duration?.display;
 
+  const showBase = usePreferences().prefs.show_base_limitation;
   const freezeDays = (general.freeze_periods_applied ?? []).reduce((sum, f) => sum + f.days, 0);
 
   return (
@@ -100,7 +102,7 @@ export const LimitationTimeline: React.FC<{
         <span><i className="lim-swatch lim-seg-expired" />התיישן</span>
         {freezes.length > 0 && <span><i className="lim-swatch lim-hatch" />הקפאת התיישנות</span>}
         <span><i className="lim-swatch lim-seg-worked" />עבד בתקופה הנתבעת</span>
-        {freezeDays > 0 && (
+        {freezeDays > 0 && showBase && (
           <span><i className="lim-swatch" style={{ width: 0, borderLeft: '2px dashed var(--c-text-2)', borderRadius: 0 }} />מועד ההתיישנות ללא הקפאה</span>
         )}
       </div>

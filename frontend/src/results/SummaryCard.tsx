@@ -1,6 +1,5 @@
 import {
   Card,
-  Statistic,
   Row,
   Col,
   Typography,
@@ -10,7 +9,8 @@ import {
   BankOutlined,
 } from '@ant-design/icons';
 import type { ClaimSummary } from './types';
-import { formatDurationDisplay, moneyFormatter } from './format';
+import { formatCurrency, formatDurationDisplay } from './format';
+import { usePreferences } from '../preferences';
 
 const { Text } = Typography;
 
@@ -20,6 +20,11 @@ const { Text } = Typography;
 
 export const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) => {
   const { employment_summary } = summary;
+  // Amounts cut off on the way to the claim total (under half an agora = nothing)
+  const cut = (from: number, to: number) => (from - to > 0.005 ? from - to : 0);
+  const limitationCut = cut(summary.total_before_limitation, summary.total_after_limitation);
+  const deductionCut = cut(summary.total_after_limitation, summary.total_after_deductions);
+  const allTotals = usePreferences().prefs.show_all_totals;
 
   return (
     <Card
@@ -59,36 +64,39 @@ export const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) =>
         )}
       </Row>
 
-      {/* Totals */}
-      <Row gutter={[24, 16]}>
-        <Col span={8}>
-          <Statistic
-            title="סה״כ לפני התיישנות"
-            value={summary.total_before_limitation}
-            formatter={moneyFormatter}
-            suffix="₪"
-            valueStyle={{ color: 'var(--c-text-2)' }}
-          />
-        </Col>
-        <Col span={8}>
-          <Statistic
-            title="סה״כ אחרי התיישנות"
-            value={summary.total_after_limitation}
-            formatter={moneyFormatter}
-            suffix="₪"
-            valueStyle={{ color: 'var(--c-text)' }}
-          />
-        </Col>
-        <Col span={8}>
-          <Statistic
-            title="סה״כ לתביעה"
-            value={summary.total_after_deductions}
-            formatter={moneyFormatter}
-            suffix="₪"
-            valueStyle={{ color: 'var(--c-accent)', fontSize: '2em', fontWeight: 'bold' }}
-          />
-        </Col>
-      </Row>
+      {/* Totals: the claim total is the figure; the steps to it are small and muted.
+          Without limitation or deductions there is nothing to show but a short note. */}
+      <div className="sum-totals">
+        <div className="sum-steps">
+          {allTotals || limitationCut || deductionCut ? (
+            <>
+              <div className="sum-step">
+                <span>לפני התיישנות</span>
+                <span className="sum-num">{formatCurrency(summary.total_before_limitation)}</span>
+              </div>
+              {(allTotals || limitationCut > 0) && (
+                <div className="sum-step">
+                  <span>התיישנות</span>
+                  <span className="sum-num">{formatCurrency(limitationCut ? -limitationCut : 0)}</span>
+                </div>
+              )}
+              {(allTotals || deductionCut > 0) && (
+                <div className="sum-step">
+                  <span>הפרשות מעסיק</span>
+                  <span className="sum-num">{formatCurrency(deductionCut ? -deductionCut : 0)}</span>
+                </div>
+              )}
+              {!limitationCut && !allTotals && <div className="sum-note">לא חלה התיישנות</div>}
+            </>
+          ) : (
+            <div className="sum-note">לא חלה התיישנות ואין הפרשות לקיזוז</div>
+          )}
+        </div>
+        <div className="sum-final">
+          <div className="sum-final-label">סה״כ לתביעה</div>
+          <div className="sum-final-num">{formatCurrency(summary.total_after_deductions)}</div>
+        </div>
+      </div>
     </Card>
   );
 };

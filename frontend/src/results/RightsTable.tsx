@@ -9,6 +9,7 @@ import {
 } from '@ant-design/icons';
 import type { ClaimSummaryRight, DeductionResult } from './types';
 import { formatCurrency } from './format';
+import { usePreferences } from '../preferences';
 
 // ============================================================================
 // ב. RightsTable - טבלת פירוט זכויות
@@ -35,7 +36,17 @@ export const RightsTable: React.FC<{
   rights: ClaimSummaryRight[];
   deductionResults?: Record<string, DeductionResult>;
 }> = ({ rights, deductionResults }) => {
-  const columns = [
+  // Columns that would only repeat a number or show "-" are left out (user rule: no irrelevant columns)
+  const hasLimitation = rights.some((r) => r.limitation_excluded > 0.005);
+  const hasDeduction = rights.some((r) => deductionResults?.[r.right_id]?.show_deduction && r.deduction_amount !== 0);
+  const showAll = usePreferences().prefs.show_empty_columns;
+  const hidden = new Set<string>(showAll ? [] : [
+    ...(hasLimitation ? [] : ['limitation_excluded', 'after_limitation']),
+    ...(hasDeduction ? [] : ['deduction_amount']),
+    ...(!hasLimitation && !hasDeduction ? ['full_amount'] : []),
+    ...(hasLimitation && !hasDeduction ? ['after_limitation'] : []),
+  ]);
+  const allColumns = [
     {
       title: <span style={{ color: 'var(--c-text-2)' }}>זכות</span>,
       dataIndex: 'name',
@@ -93,6 +104,7 @@ export const RightsTable: React.FC<{
       ),
     },
   ];
+  const columns = allColumns.filter((c) => !hidden.has(c.key));
 
   return (
     <Card

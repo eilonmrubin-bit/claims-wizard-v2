@@ -14,6 +14,12 @@ export interface Preferences {
   autosave_delay: 3 | 10 | 30;
   confirm_unsaved: boolean;
   window_mode: 'maximized' | 'fullscreen' | 'window';
+  /** Results: subtotals in the claim summary even when limitation and deductions cut nothing */
+  show_all_totals: boolean;
+  /** Results: table columns that are empty or only repeat another column */
+  show_empty_columns: boolean;
+  /** Results: the limitation date without freezes (limitation timeline) */
+  show_base_limitation: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -26,6 +32,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   autosave_delay: 3,
   confirm_unsaved: true,
   window_mode: 'maximized',
+  show_all_totals: false,
+  show_empty_columns: false,
+  show_base_limitation: false,
 };
 
 const CACHE_KEY = 'claims-wizard-preferences';

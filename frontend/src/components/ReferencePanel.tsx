@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { withTermLinks } from '../guide/termLinks';
 import { Alert, Spin } from 'antd';
 import { ArrowRightOutlined } from '@ant-design/icons';
 import { GUIDE_CHAPTERS } from '../guide/guideContent';
@@ -21,12 +22,6 @@ interface RefData {
   sections: RefSection[];
   tables_note: string;
 }
-
-const SOURCE_HINT: Record<string, string> = {
-  'הגדרות': 'קובץ ההגדרות',
-  'קוד': 'קבוע בחישוב',
-  'טבלה': 'טבלת נתונים לפי תאריך',
-};
 
 /**
  * Guide page (full window, with a back button): the user guide (chapters from guide/guideContent.tsx) followed by
@@ -102,8 +97,7 @@ export default function ReferencePanel({ open, onClose }: { open: boolean; onClo
                   {s.rows.map((r, i) => (
                     <tr key={i}>
                       <td className="ref-value"><bdi>{r.value}</bdi></td>
-                      <td className="ref-meaning">{r.meaning}</td>
-                      <td className="ref-source" title={SOURCE_HINT[r.source] ?? ''}>{r.source}</td>
+                      <td className="ref-meaning">{withTermLinks(r.meaning)}</td>
                     </tr>
                   ))}
                 </tbody>

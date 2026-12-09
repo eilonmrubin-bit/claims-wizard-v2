@@ -1,8 +1,8 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { Tooltip } from 'antd';
-import { CalculatorOutlined, SaveOutlined, UnorderedListOutlined, HomeOutlined, SettingOutlined, UndoOutlined, RedoOutlined, MoonOutlined, ReadOutlined, SunOutlined } from '@ant-design/icons';
+import { CalculatorOutlined, SaveOutlined, UnorderedListOutlined, HomeOutlined, SettingOutlined, UndoOutlined, RedoOutlined, MoonOutlined, ReadOutlined, SunOutlined, FormOutlined, BarChartOutlined } from '@ant-design/icons';
 import { useEffectiveTheme, usePreferences } from '../preferences';
-import type { AutoSave, ViewMode } from './types';
+import type { AutoSave, EditorView, ViewMode } from './types';
 import type { Calculation } from './useCalculation';
 
 type AppChromeProps = {
@@ -16,6 +16,10 @@ type AppChromeProps = {
   canRedo: boolean;
   loading: boolean;
   handleBackToList: () => void;
+  handleGoHome: () => void;
+  editorView: EditorView;
+  setEditorView: (v: EditorView) => void;
+  hasResult: boolean;
   handleCalculate: Calculation['handleCalculate'];
   setViewMode: Dispatch<SetStateAction<ViewMode>>;
   setSettingsOpen: Dispatch<SetStateAction<boolean>>;
@@ -33,6 +37,10 @@ export default function AppChrome({
   canRedo,
   loading,
   handleBackToList,
+  handleGoHome,
+  editorView,
+  setEditorView,
+  hasResult,
   handleCalculate,
   setViewMode,
   setSettingsOpen,
@@ -45,12 +53,22 @@ export default function AppChrome({
   return (
     <header className="app-chrome">
       <div className="app-toolbar" role="toolbar" aria-label="סרגל כלים">
-      {viewMode === 'editor' && (
-        <>
-          <div className="toolbar-group">
+      {/* Navigation: the same buttons in the same place on every screen (home is always first) */}
+      {viewMode !== 'home' && (
+        <div className="toolbar-group">
+          <button type="button" className="tb-btn" onClick={viewMode === 'editor' ? handleGoHome : () => setViewMode('home')}>
+            <HomeOutlined /><span>מסך הבית</span>
+          </button>
+          {viewMode === 'editor' && (
             <button type="button" className="tb-btn" onClick={handleBackToList}>
               <UnorderedListOutlined /><span>רשימת תיקים</span>
             </button>
+          )}
+        </div>
+      )}
+      {viewMode === 'editor' && (
+        <>
+          <div className="toolbar-group">
             <button
               type="button"
               className="tb-btn"
@@ -59,8 +77,6 @@ export default function AppChrome({
             >
               <SaveOutlined /><span>שמור</span>
             </button>
-          </div>
-          <div className="toolbar-group">
             <Tooltip title="Ctrl+Z">
               <button type="button" className="tb-btn" onClick={undo} disabled={!canUndo}>
                 <UndoOutlined /><span>בטל</span>
@@ -72,19 +88,33 @@ export default function AppChrome({
               </button>
             </Tooltip>
           </div>
+          <div className="toolbar-group" role="group" aria-label="תצוגה">
+            <button
+              type="button"
+              className={`tb-btn tb-toggle${editorView === 'form' ? ' is-on' : ''}`}
+              aria-pressed={editorView === 'form'}
+              onClick={() => setEditorView('form')}
+            >
+              <FormOutlined /><span>טופס</span>
+            </button>
+            <Tooltip title={hasResult ? '' : 'אין עדיין תוצאות. לחצו "חשב זכויות"'}>
+              <button
+                type="button"
+                className={`tb-btn tb-toggle${editorView === 'results' ? ' is-on' : ''}`}
+                aria-pressed={editorView === 'results'}
+                onClick={() => setEditorView('results')}
+                disabled={!hasResult}
+              >
+                <BarChartOutlined /><span>תוצאות</span>
+              </button>
+            </Tooltip>
+          </div>
           <div className="toolbar-group">
             <button type="button" className="tb-btn tb-btn-primary" onClick={() => handleCalculate()} disabled={loading}>
               <CalculatorOutlined /><span>חשב זכויות</span>
             </button>
           </div>
         </>
-      )}
-      {viewMode === 'list' && (
-        <div className="toolbar-group">
-          <button type="button" className="tb-btn" onClick={() => setViewMode('home')}>
-            <HomeOutlined /><span>מסך הבית</span>
-          </button>
-        </div>
       )}
         <div className="toolbar-group toolbar-group-end">
         <button type="button" className="tb-btn" onClick={() => setSettingsOpen(true)}>

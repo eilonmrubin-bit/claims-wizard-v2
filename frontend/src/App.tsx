@@ -26,7 +26,7 @@ import FormNavigator, { SectionStatusChip } from './components/FormNavigator';
 import ReferencePanel from './components/ReferencePanel';
 import SettingsDialog from './components/SettingsDialog';
 import { cachedPreferences, usePreferences } from './preferences';
-import { computeSectionStatus } from './components/formSections';
+import { computeSectionStatus, scrollToSection } from './components/formSections';
 import { useFormProgress } from './hooks/useFormProgress';
 import { sectionHelp } from './helpTexts';
 import { useAutoSave } from './hooks/useAutoSave';
@@ -42,7 +42,9 @@ import AntdDarkVars, { APP_CSS_VAR_KEY } from './app/AntdDarkVars';
 import { useStaticPopupTheme } from './app/staticPopupTheme';
 import { FORM_SECTIONS } from './app/constants';
 import { createEmptyInput } from './app/helpers';
-import type { EditorSectionProps } from './app/types';
+import type { EditorSectionProps, EditorView } from './app/types';
+import CalcErrorsDialog, { CalcErrorList } from './app/CalcErrors';
+import type { CalcError } from './app/calcErrors';
 import { useLodgingHandlers } from './app/useLodgingHandlers';
 import { usePatternHandlers } from './app/usePatternHandlers';
 import { useSnapHandlers } from './app/useSnapHandlers';
@@ -97,7 +99,8 @@ function App() {
     setOpenSections((prev) => (prev.includes(key) ? prev : [...prev, key]));
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CalcError[] | null>(null);
+
   const [jsonInput, setJsonInput] = useState('');
   const [jsonError, setJsonError] = useState<string | null>(null);
   // SNAP selection state: keyed by pattern/tier ID
@@ -110,14 +113,17 @@ function App() {
   } | null>(null);
 
   // View mode: 'home' is the start screen, 'list' shows case list, 'editor' shows the form
-  const [viewMode, setViewMode] = useState<'home' | 'list' | 'editor'>(() => cachedPreferences().start_screen);
+  const [viewMode, setViewModeRaw] = useState<'home' | 'list' | 'editor'>(() => cachedPreferences().start_screen);
+  // Inside the editor: form or results screen. Every screen change (and every case opened) starts on the form.
+  const [resultsOpen, setResultsOpen] = useState(false);
+  const setViewMode: typeof setViewModeRaw = (v) => { setResultsOpen(false); setViewModeRaw(v); };
   // Once the saved preferences arrive, honour the chosen start screen (only before the user moved on)
   const startApplied = useRef(false);
   useEffect(() => {
     if (!prefsLoaded || startApplied.current) return;
     startApplied.current = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing; reported since App no longer contains try/finally (which made the React Compiler skip it)
-    setViewMode((v) => (v === 'editor' ? v : prefs.start_screen));
+    setViewModeRaw((v) => (v === 'editor' ? v : prefs.start_screen));
   }, [prefsLoaded, prefs.start_screen]);
 
   // Auto-save hook
@@ -154,6 +160,17 @@ function App() {
   });
   const { handleLoadCase, handleNewCase } = session;
   const handleBackToList = () => { void session.handleLeaveEditor('list'); };
+  const handleGoHome = () => { void session.handleLeaveEditor('home'); };
+  // A failed recalculation leaves no results: the form comes back
+  const editorView: EditorView = viewMode === 'editor' && resultsOpen && (result || loading) ? 'results' : 'form';
+  const showEditorView = (v: EditorView) => { setResultsOpen(v === 'results'); window.scrollTo(0, 0); };
+  // From an error to its form section
+  const goToSection = (key: string) => {
+    setResultsOpen(false);
+    setEditorTab('form');
+    openSection(key);
+    window.setTimeout(() => scrollToSection(key), 60);
+  };
 
   // Update nested fields
   const updateField = useCallback(<K extends keyof SSOTInput>(
@@ -185,7 +202,7 @@ function App() {
   const snapHandlers = useSnapHandlers({ formData, updateField, snapSelections, setSnapSelections });
   const listHandlers = useListHandlers({ formData, updateField, getDefaultSpan: patternHandlers.getDefaultSpan });
   const { withVacationUsedDays } = listHandlers;
-  const calculation = useCalculation({ formData, caseId, save, setLoading, setError, setResult });
+  const calculation = useCalculation({ formData, caseId, save, setLoading, setError, setResult, showResults: () => showEditorView('results') });
   const { handleCalculate } = calculation;
   const jsonTabHandlers = useJsonTab({
     formData,
@@ -240,6 +257,10 @@ function App() {
           canRedo={canRedo}
           loading={loading}
           handleBackToList={handleBackToList}
+          handleGoHome={handleGoHome}
+          editorView={editorView}
+          setEditorView={showEditorView}
+          hasResult={!!result}
           handleCalculate={handleCalculate}
           setViewMode={setViewMode}
           setSettingsOpen={setSettingsOpen}
@@ -255,9 +276,10 @@ function App() {
 
         <ReferencePanel open={referenceOpen} onClose={() => setReferenceOpen(false)} />
         <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        <CalcErrorsDialog onGo={goToSection} />
 
-        <main className={`app-main${viewMode === 'editor' ? ' with-nav' : ''}${viewMode === 'home' ? ' home-view' : ''}`}>
-        {viewMode === 'editor' && (
+        <main className={`app-main${viewMode === 'editor' && editorView === 'form' ? ' with-nav' : ''}${viewMode === 'home' ? ' home-view' : ''}`}>
+        {viewMode === 'editor' && editorView === 'form' && (
           <aside className="app-side">
             <FormNavigator
               sections={FORM_SECTIONS}
@@ -271,7 +293,7 @@ function App() {
             />
           </aside>
         )}
-        <div className="app-content view-enter" key={viewMode}>
+        <div className="app-content view-enter" key={viewMode === 'editor' ? `editor-${editorView}` : viewMode}>
         <ErrorBoundary
           backText="חזרה לרשימת התיקים"
           onBack={() => { autoSave.closeCase(); setViewMode('list'); }}
@@ -293,8 +315,8 @@ function App() {
           />
         )}
 
-        {/* Editor view */}
-        {viewMode === 'editor' && (
+        {/* Editor: the form, or the results screen (toolbar: טופס / תוצאות) */}
+        {viewMode === 'editor' && editorView === 'form' && (
         <>
         <Tabs
           className="doc-tabs"
@@ -477,7 +499,7 @@ function App() {
                       loading={loading}
                       style={{ minWidth: 200, height: 48, fontSize: 18 }}
                     >
-                      חשב
+                      חשב זכויות
                     </Button>
                   </div>
                 </Form>
@@ -497,14 +519,18 @@ function App() {
           ]}
         />
 
-        {/* Error display */}
+        {/* Calculation errors: the full list, most critical first */}
         {error && (
           <div className="error-container" style={{ marginTop: 24 }}>
-            <div className="error-title">שגיאה בחישוב</div>
-            <div className="error-message" style={{ whiteSpace: 'pre-wrap' }}>{error}</div>
+            <div className="error-title">החישוב לא בוצע</div>
+            <CalcErrorList errors={error} onGo={goToSection} />
           </div>
         )}
+        </>
+        )}
 
+        {viewMode === 'editor' && editorView === 'results' && (
+        <>
         {/* Results display */}
         {result && (
           <ResultsView

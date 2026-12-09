@@ -3,34 +3,32 @@ import { message } from 'antd';
 import { breakToTimeRange, convertPerDayForBackend, weekUsesDefaults } from './helpers';
 import type { AutoSave } from './types';
 import type { SSOTInput, PatternType } from '../types';
-import { scrollBehavior } from '../guide/anchors';
+import { openCalcErrors, rankErrors } from './calcErrors';
+import type { CalcError } from './calcErrors';
 
-/** Scroll so the element's top sits just under the sticky toolbar (after React has rendered it) */
-function scrollToWhenRendered(selector: string) {
-  window.setTimeout(() => {
-    const el = document.querySelector(selector);
-    if (!el) return;
-    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
-    const top = el.getBoundingClientRect().top + window.scrollY - 112 * zoom;
-    window.scrollTo({ top: Math.max(0, top), behavior: scrollBehavior() });
-  }, 60);
+/** Show a calculation error: a toast with the most critical message; a click on it lists them all.
+ *  The page does not move (the full list is also under the form). */
+function announceError(errors: CalcError[]) {
+  const ranked = rankErrors(errors);
+  const first = ranked[0]?.message ?? 'שגיאה בחישוב';
+  const more = ranked.length > 1 ? ` · ועוד ${ranked.length - 1}, לחצו לפירוט` : '';
+  message.error({
+    content: <span className="toast-link">{`החישוב לא בוצע: ${first}${more}`}</span>,
+    key: 'calc-error',
+    duration: 8,
+    onClick: () => { message.destroy('calc-error'); openCalcErrors(ranked); },
+  });
 }
 
-/** Show a calculation error: toast with the first message, and bring the error box into view */
-function announceError(messages: string[]) {
-  const first = messages[0] ?? 'שגיאה בחישוב';
-  const more = messages.length > 1 ? ` (ועוד ${messages.length - 1})` : '';
-  message.error({ content: `שגיאה בחישוב: ${first}${more}`, duration: 6 });
-  scrollToWhenRendered('.error-container');
-}
-
-export function useCalculation({ formData, caseId, save, setLoading, setError, setResult }: {
+export function useCalculation({ formData, caseId, save, setLoading, setError, setResult, showResults }: {
   formData: SSOTInput;
   caseId: AutoSave['caseId'];
   save: AutoSave['save'];
   setLoading: Dispatch<SetStateAction<boolean>>;
-  setError: Dispatch<SetStateAction<string | null>>;
+  setError: Dispatch<SetStateAction<CalcError[] | null>>;
   setResult: Dispatch<SetStateAction<Record<string, unknown> | null>>;
+  /** Switch to the results screen (after a calculation from the form) */
+  showResults: () => void;
 }) {
   // Build pattern_sources for patterns that need translation
   // Returns backend-compatible format (may differ from frontend types)
@@ -136,19 +134,16 @@ export function useCalculation({ formData, caseId, save, setLoading, setError, s
       if (!response.ok) {
         // Handle error response
         const errorDetail = data.detail;
-        if (errorDetail && errorDetail.errors) {
-          const messages: string[] = errorDetail.errors.map((e: { message: string }) => e.message);
-          setError(messages.join('\n'));
-          announceError(messages);
-        } else {
-          setError('שגיאה בחישוב');
-          announceError([]);
-        }
+        const errors: CalcError[] = errorDetail?.errors?.length
+          ? errorDetail.errors
+          : [{ type: 'internal_error', message: 'שגיאה בחישוב' }];
+        setError(errors);
+        announceError(errors);
       } else {
         setResult(data.ssot);
         message.success({ content: 'החישוב הושלם בהצלחה', key: 'calc-done' });
-        // A new calculation from the form: take the user to the results (recalculation in place stays put)
-        if (!keepResult) scrollToWhenRendered('.results-view');
+        // A new calculation from the form opens the results screen (recalculation in place stays put)
+        if (!keepResult) showResults();
 
         // Save the case with the results (kept only while the form still matches this input)
         if (caseId) {
@@ -163,8 +158,9 @@ export function useCalculation({ formData, caseId, save, setLoading, setError, s
         }
       }
     } catch (err) {
-      setError('אין חיבור לשרת החישוב. נסה שוב.');
-      announceError(['אין חיבור לשרת החישוב']);
+      const errors = [{ type: 'connection', message: 'אין חיבור לשרת החישוב. נסו שוב.' }];
+      setError(errors);
+      announceError(errors);
       console.error('Calculation request failed:', err);
     } finally {
       setLoading(false);

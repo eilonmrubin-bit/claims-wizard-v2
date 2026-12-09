@@ -1,3 +1,4 @@
+import type { CalcError } from './calcErrors';
 import type { Dispatch, SetStateAction } from 'react';
 import { message } from 'antd';
 import { EXAMPLE_JSON_INPUT, EXAMPLE_REST_WINDOW, EXAMPLE_CLEANING_SEVERANCE_RECREATION, EXAMPLE_GENERAL_RECREATION, EXAMPLE_GENERAL_VACATION, EXAMPLE_CONSTRUCTION_VACATION, EXAMPLE_CONSTRUCTION_LODGING_WEEKLY, EXAMPLE_CONSTRUCTION_LODGING_CYCLIC } from './exampleCases';
@@ -40,7 +41,7 @@ export function useJsonTab({ formData, jsonInput, setJsonInput, setJsonError, se
   setJsonInput: Dispatch<SetStateAction<string>>;
   setJsonError: Dispatch<SetStateAction<string | null>>;
   setLoading: Dispatch<SetStateAction<boolean>>;
-  setError: Dispatch<SetStateAction<string | null>>;
+  setError: Dispatch<SetStateAction<CalcError[] | null>>;
   setResult: Dispatch<SetStateAction<Record<string, unknown> | null>>;
   loadAsNewCase: (input: SSOTInput) => void;
   /** Switch the editor to the form tab */
@@ -74,17 +75,13 @@ export function useJsonTab({ formData, jsonInput, setJsonInput, setJsonError, se
       const data = await response.json();
       if (!response.ok) {
         const errorDetail = data.detail;
-        if (errorDetail?.errors) {
-          setError(errorDetail.errors.map((e: { message: string }) => e.message).join('\n'));
-        } else {
-          setError('שגיאה בחישוב');
-        }
+        setError(errorDetail?.errors?.length ? errorDetail.errors : [{ type: 'internal_error', message: 'שגיאה בחישוב' }]);
       } else {
         setResult(data.ssot);
         message.success({ content: 'החישוב הושלם בהצלחה', key: 'calc-done' });
       }
     } catch (err) {
-      setError(`שגיאת תקשורת: ${err instanceof Error ? err.message : 'לא ידוע'}`);
+      setError([{ type: 'connection', message: `שגיאת תקשורת: ${err instanceof Error ? err.message : 'לא ידוע'}` }]);
     } finally {
       setLoading(false);
     }

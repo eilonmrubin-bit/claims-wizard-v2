@@ -34,6 +34,14 @@ from app.preferences import load_preferences, window_args
 PORT = 8765
 URL = f"http://127.0.0.1:{PORT}"
 TITLE = "אשף התביעות"
+APP_ID = "ClaimsWizard.App"  # the taskbar groups and pins the program's window under this ID
+# Invisible direction marks (LRM, RLM, embeddings, overrides, isolates)
+_BIDI_MARKS = dict.fromkeys(map(ord, "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"))
+
+
+def _plain_title(title: str) -> str:
+    """A window title without the direction marks Edge wraps around a right-to-left title."""
+    return title.translate(_BIDI_MARKS).strip()
 
 
 def _bundle_dir() -> Path:
@@ -223,11 +231,12 @@ class _WindowIcons:
         self.IID_IPropertyStore = _guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")
         self.APP_USER_MODEL = _guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3")
         self.marked: set[int] = set()
-        # PKEY_AppUserModel_RelaunchIconResource (3), RelaunchCommand (2),
+        # PKEY_AppUserModel_ID (5) first: a new ID makes the taskbar rebuild the button and
+        # read the relaunch properties, RelaunchIconResource (3), RelaunchCommand (2) and
         # RelaunchDisplayNameResource (4). Only for the EXE: its path outlives this run.
         exe = sys.executable
         self.relaunch = (
-            [(3, f"{exe},0"), (2, f'"{exe}"'), (4, TITLE)] if getattr(sys, "frozen", False) else []
+            [(5, APP_ID), (3, f"{exe},0"), (2, f'"{exe}"'), (4, TITLE)] if getattr(sys, "frozen", False) else []
         )
         self.enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(self._visit)
 
@@ -256,7 +265,7 @@ class _WindowIcons:
         if not store:
             return False
         try:
-            return self._get_string(store, self.relaunch[0][0]) != self.relaunch[0][1]
+            return any(self._get_string(store, pid) != value for pid, value in self.relaunch[:2])
         finally:
             self._release(store)
 
@@ -328,8 +337,9 @@ class _WindowIcons:
                 return True
             self.user32.GetWindowTextW(hwnd, buf, 256)
             # Every page title ends with the program's name (useCaseSession.tsx); Edge's
-            # own browser windows end with "Microsoft Edge"
-            if not buf.value.endswith(TITLE):
+            # own browser windows end with "Microsoft Edge". Edge wraps a right-to-left
+            # title in invisible direction marks, so those are removed before comparing.
+            if not _plain_title(buf.value).endswith(TITLE):
                 return True
             self._taskbar_properties(hwnd)
             for kind, metric in ((self.ICON_SMALL, self.SM_CXSMICON), (self.ICON_BIG, self.SM_CXICON)):
