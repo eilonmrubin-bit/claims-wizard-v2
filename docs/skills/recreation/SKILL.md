@@ -28,7 +28,7 @@ For each employment year Y (Y=1, 2, 3, ...):
   days      = table_lookup(industry, seniority)
   scope     = average_job_scope_during_year_Y
   fraction  = 1.0 (full year) or partial_fraction (last year, or a year that spans an employment gap)
-  day_value = table_lookup(recreation_day_value, industry, year_end_Y)
+  day_value = days-weighted average of the day values in effect during year Y
   entitled  = days × scope × fraction × day_value
 
 grand_total_days  = Σ (days × scope × fraction)
@@ -121,8 +121,9 @@ Source: `SSOT.aggregated_results.period_month_records[].job_scope_pct`
 ## Step 6 — Day Value
 
 For each employment year Y:
-- `day_value_Y` = lookup `recreation_day_value.csv` by `industry` + `year_end` of year Y.
-- Each year gets its own day value — the one in effect at the end of that employment year.
+- **החלטת המשתמש (09.12.2026): ערך יום שמשתנה באמצע שנת העבודה נותן לשנה ערך יחסי.** השנה מתחלקת לפי ימים בין הערכים שבתוקף בה: חצי שנה בערך הראשון וחצי בערך השני, באופן יחסי.
+- הפסקה בעבודה (חל"ת) לא נספרת בחלוקה: המשקל של כל קטע הוא ימי ההעסקה בו ÷ ימי ההעסקה בשנה (החלטת המשתמש 09.12.2026).
+- `day_value_Y` = Σ over the value segments of year Y of (employed days in segment ÷ employed days in year) × `recreation_day_value.csv[industry, segment start]`. A year with a single value in effect uses that value.
 
 The CSV must be restructured to include `industry` as a dimension (see Static Data section).
 
@@ -135,7 +136,7 @@ for year Y:
   base_days   = get_recreation_days(industry, seniority_at_start_of_Y)
   fraction    = 1.0 if full year else partial_fraction
   scope       = avg_scope_year_Y
-  day_value   = get_recreation_day_value(industry, year_end_of_Y)
+  day_value   = Σ segment_days / year_days × get_recreation_day_value(industry, segment_start)
   year_days   = base_days * fraction * scope       # decimal, no rounding
   year_value  = year_days * day_value              # decimal, no rounding
 ```
@@ -220,10 +221,9 @@ recreation: {
     seniority_years: integer             // הותק בתחילת שנה זו
     base_days: decimal                   // ימי הבראה לפי טבלה (מספר שלם)
     avg_scope: decimal                   // אחוז משרה ממוצע
-    day_value: decimal                   // ערך יום הבראה לשנה זו (₪), לפי industry + year_end
-    day_value_effective_date: date       // תאריך effective_date שנשלף
+    segments: List<{segment_start, segment_end, day_value, weight, segment_value}>  // ערכי יום בשנה, משוקללים לפי ימים
     entitled_days: decimal               // base_days × partial_fraction × avg_scope
-    entitled_value: decimal              // entitled_days × day_value
+    entitled_value: decimal              // Σ entitled_days × segment weight × segment day_value
   }>
 
   grand_total_days: decimal              // סה"כ ימים (לא מעוגל)
@@ -303,7 +303,7 @@ cleaning,2023-07-01,471.40
 - כללי, בניין, חקלאות — ערך זהה בכל תקופה.
 - 451.50₪: הסכם קיבוצי כללי מ-22.6.2026 + צו הרחבה (2026). מקור: https://www.chamber.org.il/serviceslobby/legal/1856/163015/
 - ניקיון — ערך יום לפי צו ההרחבה בענף הניקיון, מוצמד למדד אפריל ומתעדכן ב-1.7 בכל שנה. 2019–2023 לפי protocol.co.il/convalescence-pay-cleaning-maintenance. **2024–2026: לבירור** — עד שיימצא מקור רשמי נשאר 471.40₪.
-- Lookup: לפי `industry` + `effective_date ≤ year_end`.
+- Lookup: לפי `industry` + `effective_date ≤` תחילת כל קטע בשנה; שנה שערך היום השתנה בה מתחלקת יחסית לפי ימים.
 
 ---
 
@@ -338,7 +338,7 @@ cleaning,2023-07-01,471.40
 1. **לא מחשבים לפי שנה קלנדרית.** תמיד לפי שנת עסקה (12 חודשים מתאריך תחילת העסקה).
 2. **לא מחשבים ותק בשנים עשרוניות לצורך lookup.** הותק לטבלה הוא תמיד מספר שלם (floor).
 3. **לא מחשבים שנה חלקית בימים.** שנה חלקית = חודשים שלמים / 12 (ברזולוציה חודשית, כמו ותק).
-4. **לא משתמשים בערך יום אחד לכל החישוב.** כל שנת עסקה מקבלת day_value משלה לפי industry + year_end.
+4. **לא משתמשים בערך יום אחד לכל החישוב.** כל שנת עסקה מקבלת ערך משלה, ושנה שערך היום השתנה בה מתחלקת באופן יחסי לפי ימים.
 5. **לא מניחים ענף ברירת מחדל בשקט.** אם הענף לא בטבלה — נופלים ל-general ומתעדים זאת.
 6. **לא מעגלים בשלבי ביניים.** עיגול רק בתצוגה הסופית.
 

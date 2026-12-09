@@ -324,10 +324,12 @@ def compute_travel(
 
             # Track lodging period for this month (for monthly pattern)
             if active_period is not None and active_period.pattern_type == "monthly":
-                # For monthly pattern, use week.start_date month for tracking
-                month_key = (blk_week.start_date.year, blk_week.start_date.month)
-                monthly_aggregates[month_key]["work_days"] += blk_work_days
-                monthly_lodging_periods[month_key] = active_period
+                # Monthly pattern: months are registered by calendar dates (pre-populated above).
+                # Registering by week.start_date would create a month with no work days when a
+                # week starts in the previous month (e.g. Sun 30.6 → shifts only in July), and
+                # that empty month would still get the 2 × visits floor (travel/SKILL.md
+                # anti-pattern 6: do not count monthly work days by week attribution).
+                pass
             else:
                 # For weekly pattern: split week proportionally across months
                 # Group this week's shifts by calendar month

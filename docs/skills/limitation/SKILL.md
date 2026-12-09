@@ -351,7 +351,7 @@ TimelineData {
 
 9. **No limitation types configured** — should not happen (general is always present). If it does, treat all rights as using general.
 
-10. **Election day (יום בחירה) in a year split by limitation** — The holidays module computes `election_day_value` as `max(salary_daily)` across ALL period_month_records in a year. When limitation splits a year, the post-processing filter in pipeline.py must recalculate election_day_value using only the salary_daily values from months that fall WITHIN the claimable window. This ensures the worker doesn't receive a day value based on a salary from the expired portion of the year. Note: years where the worker didn't work some months are already handled — period_month_records exist only for months with actual shifts.
+10. **Election day (יום בחירה) in a year split by limitation** — **החלטת המשתמש (09.12.2026): נתבע באופן יחסי** — `claimable = day_value × employed days of the year inside the window ÷ employed days of the year`. The holidays module computes `election_day_value` as `max(salary_daily)` across ALL period_month_records in a year. When limitation splits a year, the post-processing filter in pipeline.py uses as day_value only the salary_daily values from months that fall WITHIN the claimable window (including the month in which the window starts). This ensures the worker doesn't receive a day value based on a salary from the expired portion of the year. Note: years where the worker didn't work some months are already handled — period_month_records exist only for months with actual shifts.
 
 ---
 
