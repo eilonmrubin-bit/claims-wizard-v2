@@ -33,6 +33,7 @@ import { MealAllowanceBreakdown } from './results/rights/MealAllowanceBreakdown'
 import { LimitationTimeline } from './results/LimitationTimeline';
 import { EmploymentDetails } from './results/EmploymentDetails';
 import { ExcelExportButton } from './results/ExcelExportButton';
+import { ClaimExportButton } from './results/ClaimExportButton';
 
 const { Title } = Typography;
 
@@ -156,9 +157,15 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
         />
       )}
 
-      {/* ב1. Excel appendix export */}
+      {/* ב1. Exports: statement of claim (Word) + calculation appendix (Excel) */}
       {claim_summary && (
-        <div style={{ marginBottom: 24 }}>
+        <div style={{ marginBottom: 24, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <ClaimExportButton
+            ssot={ssot}
+            input={input}
+            workerName={claim_summary.employment_summary?.worker_name}
+            defendantName={claim_summary.employment_summary?.defendant_name}
+          />
           <ExcelExportButton
             ssot={ssot}
             workerName={claim_summary.employment_summary?.worker_name}

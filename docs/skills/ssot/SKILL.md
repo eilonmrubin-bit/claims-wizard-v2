@@ -163,6 +163,17 @@ SSOT.input {
   //   "other_right": { "custom_field": "value" }
   // }
 
+  // ═══ פרטים לכתב התביעה (ייצוא בלבד, לא משפיעים על החישוב) ═══
+  claim_document: {
+    court_city: string?                  // בית הדין (עיר). ריק = לפי district
+    case_number: string?                 // מספר תיק (סע"ש)
+    plaintiff_residence: string?         // מקום מגורים של התובע
+    job_title: string?                   // תפקיד
+    manual_items: Map<string, decimal>   // רכיבים שהתוכנה לא מחשבת, סכום לכל רכיב:
+                                         // unpaid_wages, prior_notice, unlawful_dismissal,
+                                         // section_26, notice_law. נכנסים לכתב התביעה ולסכום שבו בלבד
+  }
+
   // ═══ תחשיבים חלופיים לשעות נוספות (למשא ומתן בלבד, overtime-calculation/SKILL.md) ═══
   overtime_alternatives: List<{          // עד 3. ריק = אין חלופות
     id: string
