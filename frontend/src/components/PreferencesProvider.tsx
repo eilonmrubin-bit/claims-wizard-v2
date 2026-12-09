@@ -1,24 +1,47 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { DEFAULT_PREFERENCES, PreferencesContext, cache, cachedPreferences } from '../preferences';
+import { PreferencesContext, cache, cachedPreferences, themeStore, useEffectiveTheme } from '../preferences';
 import type { Preferences } from '../preferences';
+
+/** Same values apart from the theme (the theme lives in themeStore) */
+const sameExceptTheme = (a: Preferences, b: Preferences) =>
+  Object.keys({ ...a, ...b }).every((k) => k === 'theme' || a[k as keyof Preferences] === b[k as keyof Preferences]);
+
+/** Light/dark on <html>: every colour is a CSS variable keyed on data-theme */
+function ThemeSync() {
+  const mode = useEffectiveTheme();
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute('data-theme', mode);
+    // Window frame colour (Edge/Chrome app window) follows the app's title bar
+    document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', mode === 'dark' ? '#0F1113' : '#2F3437');
+  }, [mode]);
+  return null;
+}
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefs] = useState<Preferences>(cachedPreferences);
   const [loaded, setLoaded] = useState(false);
+  const current = useRef<Preferences>(prefs);
+
+  // Show new preferences. A theme-only change doesn't touch React state, so nothing renders again.
+  const apply = useCallback((next: Preferences) => {
+    const prev = current.current;
+    current.current = next;
+    cache(next);
+    themeStore.set(next.theme);
+    if (!sameExceptTheme(prev, next)) setPrefs(next);
+  }, []);
 
   useEffect(() => {
     fetch('/preferences')
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((p: Preferences) => {
-        setPrefs(p);
-        cache(p);
-      })
+      .then((p: Preferences) => apply(p))
       .catch(() => {
         // keep the cached copy
       })
       .finally(() => setLoaded(true));
-  }, []);
+  }, [apply]);
 
   // Size and motion apply to the whole page — before paint, so nothing animates and then snaps
   useLayoutEffect(() => {
@@ -49,13 +72,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const update = useCallback(async (changes: Partial<Preferences>) => {
-    let before: Preferences = DEFAULT_PREFERENCES;
-    setPrefs((p) => {
-      before = p;
-      const next = { ...p, ...changes };
-      cache(next);
-      return next;
-    });
+    const before = current.current;
+    apply({ ...before, ...changes });
     try {
       const r = await fetch('/preferences', {
         method: 'PUT',
@@ -64,29 +82,31 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       });
       if (!r.ok) throw new Error();
       const saved: Preferences = await r.json();
-      setPrefs(saved);
-      cache(saved);
+      apply(saved);
       return true;
     } catch {
-      setPrefs(before);
-      cache(before);
+      apply(before);
       return false;
     }
-  }, []);
+  }, [apply]);
 
   const reset = useCallback(async () => {
     try {
       const r = await fetch('/preferences/reset', { method: 'POST' });
       if (!r.ok) throw new Error();
       const saved: Preferences = await r.json();
-      setPrefs(saved);
-      cache(saved);
+      apply(saved);
       return true;
     } catch {
       return false;
     }
-  }, []);
+  }, [apply]);
 
-  return <PreferencesContext.Provider value={{ prefs, loaded, update, reset }}>{children}</PreferencesContext.Provider>;
+  return (
+    <PreferencesContext.Provider value={{ prefs, loaded, update, reset }}>
+      <ThemeSync />
+      {children}
+    </PreferencesContext.Provider>
+  );
 }
 

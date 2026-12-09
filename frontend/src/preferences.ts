@@ -2,7 +2,7 @@
  * Program preferences (look, behaviour, window), saved by the backend in preferences.json.
  * A copy is kept in localStorage so the first paint already has the right theme and size.
  */
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 
 export interface Preferences {
   theme: 'light' | 'dark' | 'system';
@@ -69,8 +69,30 @@ export const PreferencesContext = createContext<PreferencesApi>({
 
 export const usePreferences = () => useContext(PreferencesContext);
 
+// The theme choice lives outside the preferences state: switching it only changes the page's
+// data-theme attribute (all colours are CSS variables), so the app doesn't render again.
+// prefs.theme in PreferencesContext may lag behind; read the theme with useThemePreference().
+let themeChoice: Preferences['theme'] = cachedPreferences().theme;
+const themeListeners = new Set<() => void>();
+export const themeStore = {
+  get: () => themeChoice,
+  set: (t: Preferences['theme']) => {
+    if (t === themeChoice) return;
+    themeChoice = t;
+    themeListeners.forEach((l) => l());
+  },
+  subscribe: (l: () => void) => {
+    themeListeners.add(l);
+    return () => { themeListeners.delete(l); };
+  },
+};
+
+/** The chosen theme (light / dark / system) */
+export const useThemePreference = () => useSyncExternalStore(themeStore.subscribe, themeStore.get);
+
 /** The theme actually shown: "system" follows the Windows light/dark setting. */
-export function useEffectiveTheme(theme: Preferences['theme']): 'light' | 'dark' {
+export function useEffectiveTheme(): 'light' | 'dark' {
+  const theme = useThemePreference();
   const query = '(prefers-color-scheme: dark)';
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.(query).matches ?? false);
   useEffect(() => {

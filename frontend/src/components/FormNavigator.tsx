@@ -43,8 +43,9 @@ export default function FormNavigator({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per editor entry
   }, []);
 
-  // Page zoom (Settings → ui_scale is applied as CSS zoom on <html>): rects come back in zoomed px
-  const zoomFactor = () => parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+  // Page zoom (Settings → ui_scale is applied as CSS zoom on <html>'s inline style): rects come back in zoomed px.
+  // Read the inline style, not the computed one, so this never forces a style recalculation (theme switch).
+  const zoomFactor = () => parseFloat(document.documentElement.style.zoom) || 1;
 
   // Fit the rail to the window: 100vh is not scaled by CSS zoom, so compute the height in CSS px
   const [maxHeight, setMaxHeight] = useState<number | undefined>(undefined);
@@ -53,7 +54,7 @@ export default function FormNavigator({
     fit();
     window.addEventListener('resize', fit);
     const mo = new MutationObserver(fit);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
     return () => {
       window.removeEventListener('resize', fit);
       mo.disconnect();

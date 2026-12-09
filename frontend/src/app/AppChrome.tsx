@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { Tooltip } from 'antd';
 import { CalculatorOutlined, SaveOutlined, UnorderedListOutlined, HomeOutlined, SettingOutlined, UndoOutlined, RedoOutlined, MoonOutlined, ReadOutlined, SunOutlined } from '@ant-design/icons';
-import type { ColorMode } from './theme';
+import { useEffectiveTheme, usePreferences } from '../preferences';
 import type { AutoSave, ViewMode } from './types';
 import type { Calculation } from './useCalculation';
 import AppLogo from '../components/AppLogo';
@@ -17,8 +17,6 @@ type AppChromeProps = {
   canUndo: boolean;
   canRedo: boolean;
   loading: boolean;
-  colorMode: ColorMode;
-  setColorMode: (m: ColorMode) => void;
   handleBackToList: () => void;
   handleCalculate: Calculation['handleCalculate'];
   setViewMode: Dispatch<SetStateAction<ViewMode>>;
@@ -37,14 +35,16 @@ export default function AppChrome({
   canUndo,
   canRedo,
   loading,
-  colorMode,
-  setColorMode,
   handleBackToList,
   handleCalculate,
   setViewMode,
   setSettingsOpen,
   setReferenceOpen,
 }: AppChromeProps) {
+  // Read here, not in App: a theme switch re-renders only the toolbar
+  const colorMode = useEffectiveTheme();
+  const { update: updatePrefs } = usePreferences();
+  const setColorMode = (m: 'light' | 'dark') => { void updatePrefs({ theme: m }); };
   return (
     <header className="app-chrome">
       <div className="app-titlebar">

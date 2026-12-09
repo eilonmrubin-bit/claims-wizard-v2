@@ -10,7 +10,7 @@ import {
   QuestionCircleOutlined,
   UndoOutlined,
 } from '@ant-design/icons';
-import { usePreferences } from '../preferences';
+import { usePreferences, useThemePreference } from '../preferences';
 import type { Preferences } from '../preferences';
 
 interface Info {
@@ -45,6 +45,7 @@ function Row({ title, help, children }: { title: string; help?: ReactNode; child
 /** Program settings. Every change is saved at once; window settings apply from the next start. */
 export default function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { prefs, update, reset } = usePreferences();
+  const themeChoice = useThemePreference();
   const [section, setSection] = useState<SectionKey>('look');
   const [info, setInfo] = useState<Info | null>(null);
 
@@ -116,7 +117,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
               <h3>מראה</h3>
               <Row title="ערכת נושא">
                 <Segmented
-                  value={prefs.theme}
+                  value={themeChoice}
                   onChange={(v) => set({ theme: v as Preferences['theme'] })}
                   options={[
                     { value: 'light', label: 'בהיר' },

@@ -23,7 +23,7 @@ import HomeScreen from './components/HomeScreen';
 import FormNavigator, { SectionStatusChip } from './components/FormNavigator';
 import ReferencePanel from './components/ReferencePanel';
 import SettingsDialog from './components/SettingsDialog';
-import { cachedPreferences, useEffectiveTheme, usePreferences } from './preferences';
+import { cachedPreferences, usePreferences } from './preferences';
 import { computeSectionStatus } from './components/formSections';
 import { useFormProgress } from './hooks/useFormProgress';
 import { sectionHelp } from './helpTexts';
@@ -36,7 +36,7 @@ import type {
 import { useCaseSession } from './app/useCaseSession';
 import ErrorBoundary from './app/ErrorBoundary';
 import { buildTheme } from './app/theme';
-import type { ColorMode } from './app/theme';
+import AntdDarkVars, { APP_CSS_VAR_KEY } from './app/AntdDarkVars';
 import { FORM_SECTIONS } from './app/constants';
 import { createEmptyInput } from './app/helpers';
 import type { EditorSectionProps, SeniorityUnit } from './app/types';
@@ -74,23 +74,17 @@ function App() {
     replaceState,
   } = useUndoRedo<SSOTInput>(createEmptyInput(), { maxHistory: 50, debounceMs: 500 });
   const progress = useFormProgress(formData);
-  const { prefs, loaded: prefsLoaded, update: updatePrefs } = usePreferences();
-  const colorMode: ColorMode = useEffectiveTheme(prefs.theme);
-  const setColorMode = (m: ColorMode) => { void updatePrefs({ theme: m }); };
+  const { prefs, loaded: prefsLoaded } = usePreferences();
   const [referenceOpen, setReferenceOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', colorMode);
-    // Window frame colour (Edge/Chrome app window) follows the app's title bar
-    document.querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', colorMode === 'dark' ? '#0F1113' : '#2F3437');
-  }, [colorMode]);
   const motionOn = prefs.motion === 'on';
+  // The Ant Design theme is always the light one: dark mode only switches CSS variables
+  // (data-theme, see AntdDarkVars), so a theme switch never re-renders the page.
   // token.motion=false turns off Ant Design's own animations at the source
   const antdTheme = useMemo(() => {
-    const t = buildTheme(colorMode);
-    return { ...t, token: { ...t.token, motion: motionOn } };
-  }, [colorMode, motionOn]);
+    const t = buildTheme('light');
+    return { ...t, token: { ...t.token, motion: motionOn }, cssVar: { key: APP_CSS_VAR_KEY } };
+  }, [motionOn]);
   const [openSections, setOpenSections] = useState<string[]>(FORM_SECTIONS.map((s) => s.key));
   const openSection = (key: string) =>
     setOpenSections((prev) => (prev.includes(key) ? prev : [...prev, key]));
@@ -216,6 +210,7 @@ function App() {
 
   return (
     <ConfigProvider direction="rtl" locale={heIL} theme={antdTheme}>
+      <AntdDarkVars motion={motionOn} />
       <div className="app-container">
         {/* Loading overlay */}
         {loading && (
@@ -236,8 +231,6 @@ function App() {
           canUndo={canUndo}
           canRedo={canRedo}
           loading={loading}
-          colorMode={colorMode}
-          setColorMode={setColorMode}
           handleBackToList={handleBackToList}
           handleCalculate={handleCalculate}
           setViewMode={setViewMode}
