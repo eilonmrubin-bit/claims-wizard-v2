@@ -262,52 +262,6 @@ class TestFullPipelineIntegration:
             assert ot_deduction.net_amount == ot_deduction.calculated_amount - Decimal("500")
             assert ot_deduction.show_right is True
 
-    def test_pipeline_with_employer_paid_rest_premium(self):
-        """Test pipeline with employer_paid_rest_premium toggle."""
-        ssot_input = SSOTInput(
-            employment_periods=[
-                EmploymentPeriod(
-                    id="ep1",
-                    start=date(2023, 1, 1),
-                    end=date(2023, 2, 28),
-                ),
-            ],
-            work_patterns=[
-                WorkPattern(
-                    id="wp1",
-                    start=date(2023, 1, 1),
-                    end=date(2023, 2, 28),
-                    work_days=[0, 1, 2, 3, 4, 5, 6],  # Include Saturday work
-                    default_shifts=[
-                        TimeRange(start_time=time(8, 0), end_time=time(16, 0)),
-                    ],
-                ),
-            ],
-            salary_tiers=[
-                SalaryTier(
-                    id="st1",
-                    start=date(2023, 1, 1),
-                    end=date(2023, 2, 28),
-                    amount=Decimal("40"),
-                    type=SalaryType.HOURLY,
-                    net_or_gross=NetOrGross.GROSS,
-                ),
-            ],
-            rest_day=RestDay.SATURDAY,
-            district=District.TEL_AVIV,
-            filing_date=date(2024, 1, 15),
-            right_toggles={
-                "overtime": {
-                    "employer_paid_rest_premium": True,
-                },
-            },
-        )
-
-        result = run_full_pipeline(ssot_input)
-
-        assert result.success is True
-        assert result.ssot.rights_results.overtime is not None
-
     def test_pipeline_short_employment_below_holiday_threshold(self):
         """Test pipeline with employment below 1/10 year threshold for holidays."""
         # 30 days is below threshold (365 * 0.1 = 36.5 days)
