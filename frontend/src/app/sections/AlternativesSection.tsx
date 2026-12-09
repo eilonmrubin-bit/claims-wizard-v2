@@ -1,5 +1,6 @@
-import { Form, Input, InputNumber, Button, Select, Row, Col, Tooltip, Typography } from 'antd';
-import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
+import { Form, Input, InputNumber, Button, Select, Row, Col, Typography } from 'antd';
+import { PlusOutlined } from '@ant-design/icons';
+import { DeleteItemButton } from './listItemControls';
 import type { EditorSectionProps } from '../types';
 import type { OvertimeAlternative } from '../../types';
 import { generateId } from '../helpers';
@@ -38,7 +39,7 @@ export default function AlternativesSection({ formData, updateField }: Alternati
       {alternatives.map((alt) => (
         <div key={alt.id} className="dynamic-list-item">
           <Row gutter={16} align="middle">
-            <Col span={4}>
+            <Col span={3}>
               <Form.Item label="שם">
                 <Input value={alt.name} onChange={(e) => update(alt.id, { name: e.target.value })} />
               </Form.Item>
@@ -93,10 +94,8 @@ export default function AlternativesSection({ formData, updateField }: Alternati
                 </Form.Item>
               )}
             </Col>
-            <Col span={1}>
-              <Tooltip title="מחיקת החלופה">
-                <Button danger type="text" icon={<DeleteOutlined />} onClick={() => remove(alt.id)} aria-label="מחיקת החלופה" />
-              </Tooltip>
+            <Col span={2}>
+              <DeleteItemButton onDelete={() => remove(alt.id)} confirm={false} ariaLabel={`מחק ${alt.name || 'חלופה'}`} />
             </Col>
           </Row>
         </div>
