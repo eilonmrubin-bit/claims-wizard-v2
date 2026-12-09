@@ -1,4 +1,4 @@
-import { Form, Input, Row, Col } from 'antd';
+import { Form, Input, Radio, Row, Col } from 'antd';
 import type { EditorSectionProps } from '../types';
 
 export type DefendantSectionProps = Pick<
@@ -10,7 +10,7 @@ export type DefendantSectionProps = Pick<
 export default function DefendantSection({ formData, updateNestedField }: DefendantSectionProps) {
   return (
     <Row gutter={16} className="wrap-row">
-      <Col span={8}>
+      <Col span={6}>
         <Form.Item label="שם הנתבע">
           <Input
             value={formData.defendant_details.name || ''}
@@ -20,7 +20,7 @@ export default function DefendantSection({ formData, updateNestedField }: Defend
           />
         </Form.Item>
       </Col>
-      <Col span={8}>
+      <Col span={6}>
         <Form.Item label="ח.פ. / ע.מ.">
           <Input
             value={formData.defendant_details.id_number || ''}
@@ -29,13 +29,23 @@ export default function DefendantSection({ formData, updateNestedField }: Defend
           />
         </Form.Item>
       </Col>
-      <Col span={8}>
+      <Col span={6}>
         <Form.Item label="כתובת">
           <Input
             value={formData.defendant_details.address || ''}
             onChange={(e) => updateNestedField('defendant_details', 'address', e.target.value)}
             placeholder="כתובת הנתבע"
             className="bidi-auto"
+          />
+        </Form.Item>
+      </Col>
+      <Col span={6}>
+        <Form.Item label="בכתב התביעה">
+          <Radio.Group
+            value={formData.claim_document?.defendant_gender === 'male' ? 'male' : 'female'}
+            onChange={(e) => updateNestedField('claim_document', 'defendant_gender', e.target.value)}
+            optionType="button"
+            options={[{ value: 'female', label: 'נתבעת' }, { value: 'male', label: 'נתבע' }]}
           />
         </Form.Item>
       </Col>

@@ -222,6 +222,8 @@ def _parse_claim_document(raw: Any):
         work_conditions=text("work_conditions"),
         additional_facts=text("additional_facts"),
         termination_details=text("termination_details"),
+        plaintiff_gender="female" if raw.get("plaintiff_gender") == "female" else "male",
+        defendant_gender="male" if raw.get("defendant_gender") == "male" else "female",
         manual_items=items,
     )
 

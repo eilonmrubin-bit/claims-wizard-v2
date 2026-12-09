@@ -153,6 +153,8 @@ class ClaimDocumentInput:
     work_conditions: str | None = None       # תנאי עבודה (פירוט עובדתי)
     additional_facts: str | None = None      # פירוט עובדתי נוסף
     termination_details: str | None = None   # נסיבות הפסקת העבודה
+    plaintiff_gender: str = "male"           # "male" = תובע | "female" = תובעת
+    defendant_gender: str = "female"         # "female" = נתבעת | "male" = נתבע
     # Components the app does not calculate, amount per id:
     # unpaid_wages, prior_notice, unlawful_dismissal, section_26, notice_law
     manual_items: dict[str, Decimal] = field(default_factory=dict)
