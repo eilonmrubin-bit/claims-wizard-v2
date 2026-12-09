@@ -146,6 +146,30 @@ def _add_days(d: date, days: int) -> date:
     return d + timedelta(days=days)
 
 
+def _is_override_pattern(wp: WorkPattern) -> bool:
+    """A cyclic/statistical pattern after translation: per-date overrides, no weekly definition."""
+    return bool(wp.daily_overrides) and not wp.default_shifts and not any(
+        d.shifts for d in (wp.per_day or {}).values()
+    )
+
+
+def _is_pattern_work_date(wp: WorkPattern, d: date) -> bool:
+    """Is d a work day of the pattern? Override patterns: by date; weekly: by day of week."""
+    if _is_override_pattern(wp):
+        day = wp.daily_overrides.get(d)
+        return bool(day and day.shifts)
+    return (d.weekday() + 1) % 7 in wp.work_days
+
+
+def _override_work_day_density(wp: WorkPattern) -> Decimal:
+    """Share of the pattern's calendar days that are work days (to extrapolate outside its span)."""
+    span = (wp.end - wp.start).days + 1 if wp.start and wp.end else 0
+    if span <= 0:
+        return Decimal("0")
+    n = sum(1 for day in wp.daily_overrides.values() if day.shifts)
+    return Decimal(n) / Decimal(span)
+
+
 def _get_pattern_for_date(
     d: date,
     work_patterns: list[WorkPattern],
@@ -193,7 +217,11 @@ def _compute_week_type_segments(
             for day_offset in range(7):
                 day = current + timedelta(days=day_offset)
                 pattern = _get_pattern_for_date(day, work_patterns)
-                if pattern:
+                if pattern and _is_override_pattern(pattern):
+                    # cyclic/statistical: the days actually worked in this week
+                    if _is_pattern_work_date(pattern, day):
+                        work_day_indices.add((day.weekday() + 1) % 7)
+                elif pattern:
                     for wd in pattern.work_days:
                         work_day_indices.add(wd)
 
@@ -218,7 +246,11 @@ def _compute_week_type_segments(
             for day_offset in range(7):
                 day = current + timedelta(days=day_offset)
                 pattern = _get_pattern_for_date(day, work_patterns)
-                if pattern:
+                if pattern and _is_override_pattern(pattern):
+                    # cyclic/statistical: the days actually worked in this week
+                    if _is_pattern_work_date(pattern, day):
+                        work_day_indices.add((day.weekday() + 1) % 7)
+                elif pattern:
                     for wd in pattern.work_days:
                         work_day_indices.add(wd)
             wt = "six_day" if len(work_day_indices) > 5 else "five_day"
@@ -359,8 +391,12 @@ def _count_work_days_in_year(
     while current <= dec31:
         # For full_year_days: extrapolate patterns to cover entire year
         pattern = _get_pattern_for_full_year(current, work_patterns)
+        if (pattern and _is_override_pattern(pattern)
+                and not (pattern.start <= current <= pattern.end)):
+            # outside a cyclic/statistical pattern's span: its average share of work days
+            full_year_days += _override_work_day_density(pattern)
         # work_days use 0=Sunday; Python weekday() uses 0=Monday
-        if pattern and (current.weekday() + 1) % 7 in pattern.work_days:
+        elif pattern and _is_pattern_work_date(pattern, current):
             full_year_days += 1
             # For actual_days: only count within an employment period
             if year_start <= current <= year_end and _is_employed(current, employment_periods):

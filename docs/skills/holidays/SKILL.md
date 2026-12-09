@@ -314,14 +314,19 @@ A holiday that falls on a pattern work day is not a work day: pipeline step 1b e
 
 ## Week Type Source
 
-The week type (5 or 6) is determined **per holiday individually** — look up the week_type of the specific calendar week in which the holiday falls. This value is stored in the SSOT `weeks` data (written by the overtime pipeline).
+**החלטת המשתמש (09.12.2026): סוג השבוע לדמי חגים נקבע לפי דפוס העבודה, ולא לפי המשמרות שבוצעו בפועל.** שעות נוספות, לעומת זאת, מחושבות רק לפי מה שבוצע בפועל (`SSOT.weeks`), ולכן אין להשתמש כאן ב-`SSOT.weeks`: חג מוחק את המשמרת שלו (שלב 1b), ועובד 6 ימים היה נספר בשבוע החג כעובד 5 ימים ומאבד חג ביום שישי.
+
+The week type (5 or 6) is determined **per holiday individually**, from the calendar week (Sunday–Saturday) in which the holiday falls: count the days of that week that are work days by the pattern, including days whose shift was removed because of a holiday. More than 5 → 6-day week.
 
 ```
 function getWeekTypeForHoliday(holiday_date):
-  week_id = getCalendarWeek(holiday_date)   // e.g., 2024-W15
-  week = SSOT.weeks[week_id]
-  return week.week_type                      // 5 or 6
+  sunday = Sunday on or before holiday_date
+  days = count of d in sunday..sunday+6 where
+         daily_record(d) has shift templates OR daily_record(d).holiday_name   // pattern work day
+  return 6 if days > 5 else 5
 ```
+
+The pipeline builds this function from the daily records and passes it to the module.
 
 **CRITICAL:** Do NOT use a "dominant" or "average" week type for the year. Each holiday's eve-of-rest exclusion depends on the week type of **its own week**. A holiday in a 5-day week is excluded if it falls on eve-of-rest; the same holiday in a 6-day week would NOT be excluded.
 
@@ -422,7 +427,7 @@ Years where seniority was never reached show: "לא השלים 3 חודשי ות
 ## Anti-Patterns (DO NOT DO)
 
 1. **DO NOT** hardcode Gregorian dates for holidays. They change every year. Use the static data file.
-2. **DO NOT** calculate week type inside this module. Read it from SSOT.
+2. **DO NOT** calculate week type inside this module. The pipeline passes `get_week_type`, built from the pattern (daily records), not from `SSOT.weeks`.
 3. **DO NOT** treat election day like a calendar holiday. It has no date — it's always 1 entitled day per eligible year. Its monetary value = the highest salary_daily from any period_month_record in that calendar year.
 4. **DO NOT** skip years where entitlement is 0. Store and display them for transparency.
 5. **DO NOT** confuse Hebrew day start (sunset) with legal day. The legal holiday = the Gregorian calendar day.

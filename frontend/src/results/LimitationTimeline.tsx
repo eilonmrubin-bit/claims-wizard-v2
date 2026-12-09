@@ -1,145 +1,119 @@
-import {
-  Card,
-  Statistic,
-  Tag,
-  Progress,
-  Row,
-  Col,
-  Tooltip,
-  Typography,
-  Space,
-} from 'antd';
-import {
-  StopOutlined,
-  HourglassOutlined,
-} from '@ant-design/icons';
-import type { LimitationWindow, PartialMonth, LimitationResults } from './types';
-import { formatCurrency, formatDate, formatDurationDisplay } from './format';
+import { Card, Tooltip, Typography, Space, Tag } from 'antd';
+import { StopOutlined, HourglassOutlined } from '@ant-design/icons';
+import type { ClaimSummaryRight, LimitationResults, PartialMonth } from './types';
+import { DualBarTimeline } from './limitation/DualBarTimeline';
+import { LimitationByRight } from './limitation/LimitationByRight';
+import { dayToDisplay, mergeWorkPeriods, toDay, type Span } from './limitation/timeline';
+import './limitation/limitation.css';
+import { formatCurrency } from './format';
 
 const { Title, Text } = Typography;
 
 // ============================================================================
-// ח. LimitationTimeline - התיישנות
+// התיישנות: ציר זמן כפול לכל סוג התיישנות + השפעה לפי זכות
 // ============================================================================
 
-export const LimitationTimeline: React.FC<{ limitation: LimitationResults; hasGaps?: boolean }> = ({ limitation, hasGaps }) => {
-  const { windows, timeline_data, per_right } = limitation;
-  const summary = timeline_data?.summary;
+/** איך מחושב החלון, לסוגים המובנים (limitation/SKILL.md). סוג חדש מוצג בלי שורת הסבר זו. */
+const WINDOW_RULE: Record<string, string> = {
+  general: '7 שנים אחורה מיום ההגשה',
+  vacation: '3 שנים + השנה השוטפת',
+};
 
-  // Get claimable_duration display from general limitation (or first available)
-  const claimableDurationDisplay = formatDurationDisplay(
-    per_right?.general?.claimable_duration?.display
-    || Object.values(per_right || {})[0]?.claimable_duration?.display
-    || '',
-  );
+export const LimitationTimeline: React.FC<{
+  limitation: LimitationResults;
+  rights?: ClaimSummaryRight[];
+}> = ({ limitation, rights = [] }) => {
+  const { timeline_data: td, per_right } = limitation;
+  const windows = (td?.limitation_windows?.length ? td.limitation_windows : limitation.windows) ?? [];
+  if (!td?.filing_date || windows.length === 0) return null;
 
-  // Per-window claimable percent
-  const getWindowPercent = (window: LimitationWindow) => {
-    if (!summary?.total_employment_days) return 0;
-    const isVacation = window.type_id === 'vacation';
-    const claimableDays = isVacation
-      ? (summary.claimable_days_vacation ?? summary.claimable_days_general)
-      : summary.claimable_days_general;
-    return Math.round((claimableDays / summary.total_employment_days) * 100);
+  const filingDay = toDay(td.filing_date);
+  const work = mergeWorkPeriods(td.work_periods ?? []);
+  const freezes = td.freeze_periods?.length ? td.freeze_periods : windows[0].freeze_periods_applied ?? [];
+
+  // Show a window only if some right uses it (or when rights are unknown)
+  const shown = windows.filter(w => rights.length === 0 || rights.some(r => r.show && r.limitation_type === w.type_id));
+  if (shown.length === 0) return null;
+
+  const firstWork = work.length ? work[0][0] : filingDay;
+  const span: Span = {
+    start: Math.min(firstWork, ...shown.map(w => toDay(w.effective_window_start))),
+    end: filingDay,
   };
+
+  const general = shown.find(w => w.type_id === 'general') ?? shown[0];
+  const otherTypes = shown.filter(w => w !== general);
+  const generalEff = toDay(general.effective_window_start);
+  const expiredWork = work.some(([s]) => s < generalEff);
+
+  const subtitle = (typeId: string) => {
+    const rule = WINDOW_RULE[typeId];
+    let appliesTo: string;
+    if (typeId === general.type_id) {
+      appliesTo = otherTypes.length ? 'חל על שאר הזכויות' : 'חל על כל הזכויות';
+    } else {
+      const names = rights.filter(r => r.show && r.limitation_type === typeId).map(r => r.name);
+      appliesTo = names.length ? `חל על: ${names.join(', ')}` : '';
+    }
+    return [rule, appliesTo].filter(Boolean).join(' · ');
+  };
+
+  const excludedFor = (typeId: string) =>
+    rights.filter(r => r.limitation_type === typeId).reduce((sum, r) => sum + r.limitation_excluded, 0);
+  const excludedDurationFor = (typeId: string) =>
+    Object.values(per_right ?? {}).find(p => p.limitation_type_id === typeId && p.excluded_duration)?.excluded_duration?.display;
+
+  const freezeDays = (general.freeze_periods_applied ?? []).reduce((sum, f) => sum + f.days, 0);
 
   return (
     <Card
-      title={
-        <Space>
-          <StopOutlined />
-          <span>התיישנות</span>
-        </Space>
-      }
-      className="results-card"
+      title={<Space><StopOutlined /><span>התיישנות</span></Space>}
+      className="results-card lim"
     >
-      {/* Summary stats */}
-      {summary && (
-        <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-          <Col span={6}>
-            <Statistic title={hasGaps ? 'ימי העסקה בפועל' : 'ימי העסקה'} value={summary.total_employment_days} />
-          </Col>
-          <Col span={6}>
-            <Statistic
-              title={hasGaps ? 'ימי העסקה שלא התיישנו' : 'ימים שלא התיישנו'}
-              value={summary.claimable_days_general}
-              valueStyle={{ color: 'var(--c-accent)' }}
-            />
-          </Col>
-          <Col span={6}>
-            <Statistic
-              title={hasGaps ? 'ימי העסקה שהתיישנו' : 'ימים שהתיישנו'}
-              value={summary.excluded_days_general}
-              valueStyle={{ color: 'var(--c-danger)' }}
-            />
-          </Col>
-          <Col span={6}>
-            <Statistic
-              title="ימי הקפאה"
-              value={summary.total_freeze_days}
-              valueStyle={{ color: 'var(--c-warn)' }}
-            />
-          </Col>
-        </Row>
-      )}
+      <p className="lim-lead">
+        ניתן לתבוע מ-<strong><bdi>{dayToDisplay(generalEff)}</bdi></strong> עד יום ההגשה <bdi>{dayToDisplay(filingDay)}</bdi>.
+        {expiredWork && <> העבודה שלפני כן התיישנה.</>}
+        {freezeDays > 0 && <> ההקפאה הוסיפה <strong>{freezeDays} ימים</strong>.</>}
+        {otherTypes.map(w => (
+          <span key={w.type_id}> {w.type_name}: מ-<strong><bdi>{dayToDisplay(toDay(w.effective_window_start))}</bdi></strong>.</span>
+        ))}
+      </p>
 
-      {/* Claimable duration display */}
-      {claimableDurationDisplay && (
-        <div style={{ marginBottom: 16 }}>
-          <Text type="secondary">{hasGaps ? 'טווח התאריכים שלא התיישן (כולל הפסקות): ' : 'סך התקופה שלא התיישנה: '}</Text>
-          <Text strong style={{ color: 'var(--c-accent)' }}>{claimableDurationDisplay}</Text>
-        </div>
-      )}
-
-      {/* Windows - only general, vacation is displayed in VacationBreakdown */}
-      {windows.filter(w => w.type_id !== 'vacation').map((window, idx) => {
-        const pct = getWindowPercent(window);
-        return (
-        <div key={idx} style={{ marginBottom: 16 }}>
-          <Text strong>{window.type_name}</Text>
-          <Progress
-            percent={pct}
-            strokeColor="var(--c-accent)"
-            trailColor="rgba(255, 107, 107, 0.3)"
-            format={() => `${pct}% לא התיישן`}
+      {shown.map((w, i) => (
+        <div key={w.type_id}>
+          {i > 0 && <div className="lim-divider" />}
+          <DualBarTimeline
+            span={span}
+            window={w}
+            subtitle={subtitle(w.type_id)}
+            filingDay={filingDay}
+            work={work}
+            freezes={freezes}
+            excludedAmount={excludedFor(w.type_id)}
+            excludedDurationDisplay={excludedDurationFor(w.type_id)}
           />
-          <Row gutter={16} style={{ marginTop: 8 }}>
-            <Col span={24}>
-              <Text type="secondary">תאריך הגשת תביעה: </Text>
-              <span className="ltr-number">{formatDate(timeline_data?.filing_date)}</span>
-            </Col>
-          </Row>
-          <Row gutter={16} style={{ marginTop: 8 }}>
-            <Col span={12}>
-              <Text type="secondary">חלון בסיסי: </Text>
-              <span className="ltr-number">{formatDate(window.base_window_start)}</span>
-            </Col>
-            {window.base_window_start !== window.effective_window_start && (
-              <Col span={12}>
-                <Text type="secondary">חלון אפקטיבי: </Text>
-                <span className="ltr-number" style={{ color: 'var(--c-accent)' }}>
-                  {formatDate(window.effective_window_start)}
-                </span>
-              </Col>
-            )}
-          </Row>
-
-          {/* Freeze periods */}
-          {window.freeze_periods_applied?.length > 0 && (
-            <div style={{ marginTop: 12 }}>
-              <Text type="secondary">תקופות הקפאה: </Text>
-              {window.freeze_periods_applied.map((freeze, fidx) => (
-                <Tag key={fidx} color="gold" style={{ marginTop: 4 }}>
-                  {freeze.name}: {formatDate(freeze.start_date)} - {formatDate(freeze.end_date)} ({freeze.days} ימים)
-                </Tag>
-              ))}
-            </div>
-          )}
         </div>
-      ); })}
+      ))}
 
-      {/* Partial months - months that are partially affected by limitation */}
-      {per_right && Object.entries(per_right).some(([, rightData]) => (rightData.partial_months?.length ?? 0) > 0) && (
+      <div className="lim-legend">
+        <span><i className="lim-swatch lim-seg-claim" />ניתן לתבוע</span>
+        <span><i className="lim-swatch lim-seg-expired" />התיישן</span>
+        {freezes.length > 0 && <span><i className="lim-swatch lim-hatch" />הקפאת התיישנות</span>}
+        <span><i className="lim-swatch lim-seg-worked" />עבד בתקופה הנתבעת</span>
+        {freezeDays > 0 && (
+          <span><i className="lim-swatch" style={{ width: 0, borderLeft: '2px dashed var(--c-text-2)', borderRadius: 0 }} />מועד ההתיישנות ללא הקפאה</span>
+        )}
+      </div>
+
+      {rights.length > 0 && (
+        <>
+          <div className="lim-divider" />
+          <LimitationByRight rights={rights} windows={windows} />
+        </>
+      )}
+
+      {/* חודשים שחלקם נכלל בתקופה שהתיישנה */}
+      {per_right && Object.values(per_right).some(r => (r.partial_months?.length ?? 0) > 0) && (
         <div style={{ marginTop: 24 }}>
           <Title level={5} style={{ color: 'var(--c-warn)', marginBottom: 12 }}>
             <HourglassOutlined style={{ marginLeft: 8 }} />
@@ -150,11 +124,10 @@ export const LimitationTimeline: React.FC<{ limitation: LimitationResults; hasGa
           </Text>
           {Object.entries(per_right).map(([rightId, rightData]) => {
             if (!rightData.partial_months?.length) return null;
+            const name = rights.find(r => r.right_id === rightId)?.name ?? (rightId === 'general' ? 'כללי' : rightId);
             return (
               <div key={rightId} style={{ marginBottom: 16 }}>
-                {Object.keys(per_right).length > 1 && (
-                  <Text strong style={{ display: 'block', marginBottom: 8 }}>{rightId === 'general' ? 'כללי' : rightId}</Text>
-                )}
+                {Object.keys(per_right).length > 1 && <Text strong style={{ display: 'block', marginBottom: 8 }}>{name}</Text>}
                 {rightData.partial_months.map((pm: PartialMonth, idx: number) => (
                   <Tooltip
                     key={idx}
@@ -166,11 +139,7 @@ export const LimitationTimeline: React.FC<{ limitation: LimitationResults; hasGa
                       </div>
                     }
                   >
-                    <Tag
-                      color="orange"
-                      style={{ marginBottom: 4, cursor: 'help' }}
-                      icon={<HourglassOutlined />}
-                    >
+                    <Tag color="orange" style={{ marginBottom: 4, cursor: 'help' }} icon={<HourglassOutlined />}>
                       {pm.month[1]}/{pm.month[0]}: {formatCurrency(pm.claimable_amount)} מתוך {formatCurrency(pm.full_amount)} ({(pm.fraction * 100).toFixed(0)}%)
                     </Tag>
                   </Tooltip>

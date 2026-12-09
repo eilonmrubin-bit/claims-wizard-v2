@@ -45,6 +45,27 @@ def _compute_pattern_avg_hours(ep: EffectivePeriod) -> tuple[Decimal, Decimal]:
     total_hours = Decimal("0")
     total_shifts = 0
 
+    # Cyclic and statistical patterns are translated into per-date overrides with no weekly
+    # definition (pattern-translator). Their average is over all pattern days that have shifts;
+    # otherwise the daily salary came out 0 (and with it vacation and holiday pay).
+    has_weekly_definition = bool(ep.pattern_default_shifts) or any(
+        d.shifts for d in (ep.pattern_per_day or {}).values()
+    )
+    if not has_weekly_definition and ep.pattern_daily_overrides:
+        work_days_count = 0
+        for day_data in ep.pattern_daily_overrides.values():
+            if not day_data.shifts:
+                continue
+            work_days_count += 1
+            for shift in day_data.shifts:
+                total_hours += _time_diff_hours(shift.start_time, shift.end_time)
+                total_shifts += 1
+            for brk in day_data.breaks or []:
+                total_hours -= _time_diff_hours(brk.start_time, brk.end_time)
+        avg_per_day = total_hours / Decimal(work_days_count) if work_days_count > 0 else Decimal("0")
+        avg_per_shift = total_hours / Decimal(total_shifts) if total_shifts > 0 else Decimal("0")
+        return avg_per_day, avg_per_shift
+
     for day in ep.pattern_work_days:
         # Priority: per_day > default
         if ep.pattern_per_day and day in ep.pattern_per_day:
