@@ -4,6 +4,7 @@ import DateInput from '../../components/DateInput';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import { setTerminationReasonConfirmed } from '../../hooks/useFormProgress';
+import { filingBeforeEndWarning } from '../formValidation';
 import type { RestDay, District, TerminationReason } from '../../types';
 
 export type SettingsSectionProps = Pick<
@@ -14,6 +15,7 @@ export type SettingsSectionProps = Pick<
 >;
 
 export default function SettingsSection({ formData, updateField, updateRightToggle }: SettingsSectionProps) {
+  const filingWarning = filingBeforeEndWarning(formData);
   return (
     <>
       <Row gutter={16} className="wrap-row">
@@ -68,7 +70,11 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
           </Form.Item>
         </Col>
         <Col span={6}>
-          <Form.Item label={<HelpLabel text="תאריך הגשת תביעה" help={fieldHelp.filingDate} />}>
+          <Form.Item
+            label={<HelpLabel text="תאריך הגשת תביעה" help={fieldHelp.filingDate} />}
+            validateStatus={filingWarning ? 'warning' : undefined}
+            help={filingWarning}
+          >
             <DateInput
               value={formData.filing_date || ''}
               onChange={(v) => updateField('filing_date', v || undefined)}
