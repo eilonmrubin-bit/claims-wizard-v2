@@ -20,6 +20,12 @@ description: |
 
 ---
 
+## מינוח (החלטת המשתמש, 09.12.2026)
+
+לשפה משותפת מבחינים בין שני מקורות:
+- **פיצויים על פי חוק** (Full Severance) — לפי חוק פיצויי פיטורים: שכר אחרון × 8.333% × היקף משרה, לכל חודש. רק מי שפוטר או התפטר בדין מפוטר זכאי להם.
+- **הפרשות לפי צו ההרחבה** (Required Contributions) — לפי צו ההרחבה (או ההסכם) הספציפי שחל על העובד בענף שלו, בשיעור שלו (למשל 6% או 8.333%). עובד שהתפטר אינו זכאי לפיצויים על פי חוק, אלא רק להפרשות לפי הצו, בכפוף להתיישנות הכללית.
+
 ## New SSOT Input Fields
 
 Add to `SSOT.input`:
@@ -50,11 +56,11 @@ Global field (one value per case).
 ┌─────────────────────────────────────────────────────┐
 │ Step 2: Compute TWO values (always, all paths):     │
 │                                                     │
-│  A. Full Severance (פיצויים מלאים)                  │
+│  A. Full Severance (פיצויים על פי חוק)                  │
 │     8.333% × last_salary × job_scope × months       │
 │     + cleaning additions (OT + recreation)          │
 │                                                     │
-│  B. Required Contributions (הפרשות נדרשות)          │
+│  B. Required Contributions (הפרשות לפי צו ההרחבה)          │
 │     contribution_rate% × actual_monthly_salary      │
 │     × job_scope, per month                          │
 │     + cleaning additions (OT + recreation)          │
@@ -168,7 +174,7 @@ When `min_months = 0`, the gate is always passed.
 
 These two values are always computed, regardless of path. The path determines how they are used.
 
-### A. Full Severance (פיצויים מלאים)
+### A. Full Severance (פיצויים על פי חוק)
 
 #### Last Salary Determination
 
@@ -250,7 +256,7 @@ full_severance = sum(month_full_base) + sum(month_full_ot) + sum(month_full_recr
 
 ---
 
-### B. Required Contributions (הפרשות נדרשות)
+### B. Required Contributions (הפרשות לפי צו ההרחבה)
 
 #### Base Component
 

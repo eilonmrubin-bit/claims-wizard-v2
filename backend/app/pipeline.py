@@ -7,6 +7,7 @@ See docs/skills/claims-wizard-spec/PIPELINE.md for execution order.
 """
 
 import logging
+from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -24,6 +25,7 @@ from .ssot import (
     WeekType,
     SalaryType,
     SeveranceLimitationType,
+    SeniorityMonthly,
 )
 from .errors import PipelineError, PipelineResult, ValidationError
 
@@ -31,6 +33,7 @@ from .modules.pattern_translator import translate as translate_patterns
 from .modules.weaver.orchestrator import run_weaver
 from .modules.overtime.config import OTConfig
 from .modules.overtime.orchestrator import run_overtime_stages_1_to_7
+from .modules.overtime.holiday_times import get_holiday_windows
 from .modules.overtime.stage8_pricing import (
     run_pricing,
     calculate_monthly_totals,
@@ -146,51 +149,66 @@ def _recreation_annual_by_month(ssot) -> dict | None:
     return result
 
 
-def _format_duration_display(days: int) -> str:
-    """Format days into Hebrew display string."""
-    if days == 0:
-        return ""
-
-    years = days // 365
-    remaining = days % 365
-    months = remaining // 30
-    days_left = remaining % 30
-
+def _join_duration_parts(years: int, months: int, days: int) -> str:
+    """Hebrew "X שנים, Y חודשים ו-Z ימים" (hyphen after ו before a numeral)."""
     parts = []
     if years > 0:
         parts.append(f"{years} שנים" if years > 1 else "שנה")
     if months > 0:
         parts.append(f"{months} חודשים" if months > 1 else "חודש")
-    if days_left > 0:
-        parts.append(f"{days_left} ימים" if days_left > 1 else "יום")
-
-    if len(parts) == 0:
+    if days > 0:
+        parts.append(f"{days} ימים" if days > 1 else "יום")
+    if not parts:
         return ""
-    elif len(parts) == 1:
+    if len(parts) == 1:
         return parts[0]
-    elif len(parts) == 2:
-        return f"{parts[0]} ו{parts[1]}"
-    else:
-        return f"{parts[0]}, {parts[1]} ו{parts[2]}"
+    last = parts[-1]
+    conj = f"ו-{last}" if last[0].isdigit() else f"ו{last}"
+    return ", ".join(parts[:-1]) + " " + conj
+
+
+def _format_duration_display(days: int) -> str:
+    """Approximate display from a day count only (365-day years, 30-day months)."""
+    if days <= 0:
+        return ""
+    return _join_duration_parts(days // 365, (days % 365) // 30, (days % 365) % 30)
+
+
+def _calendar_duration_display(start: date | None, end: date | None) -> str:
+    """Calendar display of an inclusive date range: 01.01.2017–31.12.2024 = "8 שנים"."""
+    if not start or not end or end < start:
+        return ""
+    stop = end + timedelta(days=1)  # exclusive end
+    months = (stop.year - start.year) * 12 + (stop.month - start.month)
+    if stop.day < start.day:
+        months -= 1
+    anchor_year = start.year + (start.month - 1 + months) // 12
+    anchor_month = (start.month - 1 + months) % 12 + 1
+    anchor_day = min(start.day, monthrange(anchor_year, anchor_month)[1])
+    days = (stop - date(anchor_year, anchor_month, anchor_day)).days
+    return _join_duration_parts(months // 12, months % 12, days)
 
 
 def _fill_duration_displays(ssot: SSOT) -> None:
     """Fill display field in all Duration objects (Phase 4)."""
     # Effective periods
     for ep in ssot.effective_periods:
-        ep.duration.display = _format_duration_display(ep.duration.days)
+        ep.duration.display = _calendar_duration_display(ep.start, ep.end)
 
     # Employment gaps
     for gap in ssot.employment_gaps:
-        gap.duration.display = _format_duration_display(gap.duration.days)
+        gap.duration.display = _calendar_duration_display(gap.start, gap.end)
 
     # Total employment
-    ssot.total_employment.total_duration.display = _format_duration_display(
-        ssot.total_employment.total_duration.days
+    ssot.total_employment.total_duration.display = _calendar_duration_display(
+        ssot.total_employment.first_day, ssot.total_employment.last_day
     )
-    ssot.total_employment.worked_duration.display = _format_duration_display(
-        ssot.total_employment.worked_duration.days
-    )
+    if ssot.total_employment.gaps_count == 0:
+        ssot.total_employment.worked_duration.display = ssot.total_employment.total_duration.display
+    else:
+        ssot.total_employment.worked_duration.display = _format_duration_display(
+            ssot.total_employment.worked_duration.days
+        )
     ssot.total_employment.gap_duration.display = _format_duration_display(
         ssot.total_employment.gap_duration.days
     )
@@ -221,7 +239,17 @@ def _fill_duration_displays(ssot: SSOT) -> None:
         fp.duration.display = _format_duration_display(fp.duration.days)
 
     for wp in ssot.limitation_results.timeline_data.work_periods:
-        wp.duration.display = _format_duration_display(wp.duration.days)
+        wp.duration.display = _calendar_duration_display(wp.start_date, wp.end_date)
+
+    # Limitation windows (claimable period: window start → filing date)
+    filing = ssot.limitation_results.timeline_data.filing_date
+    for window in ssot.limitation_results.windows:
+        if window.effective_window_start and filing:
+            window.claimable_duration.display = _calendar_duration_display(
+                window.effective_window_start, filing - timedelta(days=1)
+            )
+        else:
+            window.claimable_duration.display = _format_duration_display(window.claimable_duration.days)
 
 
 def _parse_vacation_used_days(right_specific_inputs: dict | None) -> tuple[Decimal | None, str]:
@@ -246,11 +274,36 @@ def _parse_vacation_used_days(right_specific_inputs: dict | None) -> tuple[Decim
     return max(Decimal("0"), total), order
 
 
-def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
+def _seniority_at_month_start(seniority_monthly: list[SeniorityMonthly]) -> list[SeniorityMonthly]:
+    """Seniority series as of the FIRST day of each month, for training fund.
+
+    The SSOT series is cumulative including the month itself (seniority/SKILL.md), i.e. the
+    seniority at the END of the month. The training fund reads each entry as the seniority at
+    the start of the month (training-fund/SKILL.md: seniority_years "at start of month";
+    Fixture 1: 30 months on 1.1.2020 → eligible from July 2020, not June).
+    """
+    result = []
+    for sm in seniority_monthly:
+        this_month = 1 if sm.worked else 0
+        result.append(SeniorityMonthly(
+            month=sm.month,
+            worked=sm.worked,
+            at_defendant_cumulative=sm.at_defendant_cumulative - this_month,
+            at_defendant_years_cumulative=Decimal(sm.at_defendant_cumulative - this_month) / Decimal("12"),
+            total_industry_cumulative=sm.total_industry_cumulative - this_month,
+            total_industry_years_cumulative=Decimal(sm.total_industry_cumulative - this_month) / Decimal("12"),
+        ))
+    return result
+
+
+def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = None) -> PipelineResult:
     """Run the complete calculation pipeline.
 
     Args:
         ssot_input: User input (Layer 0)
+        calculation_date: Date the calculation is performed (default: today).
+            Used as the filing date when none was entered (limitation/SKILL.md,
+            user decision 09.12.2026).
 
     Returns:
         PipelineResult with success status and full SSOT or error
@@ -312,8 +365,10 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             ssot.employment_gaps = weaver_result.employment_gaps
             ssot.total_employment = weaver_result.total_employment
 
-            # Step 1b: a holiday on a pattern work day is not worked (user decision 08.12.2026)
-            ssot.pattern_holidays = _remove_holidays_from_pattern(ssot.daily_records)
+            # Step 1b: a holiday on a pattern work day is not worked, unless the worker worked
+            # on holidays (default yes, user decision 09.12.2026)
+            if not ssot.input.worked_on_holidays:
+                ssot.pattern_holidays = _remove_holidays_from_pattern(ssot.daily_records)
 
         # Step 2: OT stages 1-7
         if ssot.daily_records:
@@ -322,6 +377,12 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 rest_day=ssot.input.rest_day,
                 district=ssot.input.district,
                 config=_ot_config_from_settings(),
+                holiday_windows=get_holiday_windows(
+                    min(dr.date for dr in ssot.daily_records),
+                    max(dr.date for dr in ssot.daily_records),
+                    ssot.input.district,
+                    ssot.input.rest_day,
+                ),
             )
 
             if not ot_result.success:
@@ -445,6 +506,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
         if ssot.period_month_records and ssot.effective_periods:
             # Build lookup for effective_period by id
             ep_lookup = {ep.id: ep for ep in ssot.effective_periods}
+            ot_cfg = _ot_config_from_settings()
 
             for pmr in ssot.period_month_records:
                 ep = ep_lookup.get(pmr.effective_period_id)
@@ -456,6 +518,9 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                         input_type=ep.salary_type,
                         input_net_or_gross=ep.salary_net_or_gross,
                         monthly_scope=pattern_scopes.get(ep.work_pattern_id, (None, Decimal("1")))[1],
+                        full_day_5=ot_cfg.threshold_5day,
+                        full_day_6=ot_cfg.threshold_6day,
+                        is_global=ep.salary_is_global,
                     )
 
         # Step 5b: Job Scope
@@ -475,8 +540,12 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 for pmr in ssot.period_month_records
             }
 
-            employer_paid_rest = ssot.input.right_toggles.get("overtime", {}).get(
-                "employer_paid_rest_premium", False
+            # Key name differs between the SSOT skill (employer_paid_rest_premium) and the
+            # overtime skill (employer_paid_rest); accept both.
+            ot_toggles = ssot.input.right_toggles.get("overtime", {})
+            employer_paid_rest = bool(
+                ot_toggles.get("employer_paid_rest_premium", False)
+                or ot_toggles.get("employer_paid_rest", False)
             )
 
             ssot.shifts = run_pricing(
@@ -489,11 +558,26 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             monthly_totals = calculate_monthly_totals(ssot.shifts)
             grand_total = calculate_grand_total(ssot.shifts)
 
+            # Hours and shift counts per month, keyed like the claim totals (assigned day)
+            month_hours: dict[tuple[int, int], list] = {}
+            for sh in ssot.shifts:
+                if sh.assigned_day is None or sh.claim_amount is None:
+                    continue
+                key = (sh.assigned_day.year, sh.assigned_day.month)
+                acc = month_hours.setdefault(key, [Decimal("0"), Decimal("0"), 0])
+                acc[0] += sh.regular_hours or Decimal("0")
+                acc[1] += (sh.ot_tier1_hours or Decimal("0")) + (sh.ot_tier2_hours or Decimal("0"))
+                acc[2] += 1
+
             monthly_breakdown = []
             for month, claim_amount in sorted(monthly_totals.items()):
+                reg, ot, count = month_hours.get(month, [Decimal("0"), Decimal("0"), 0])
                 monthly_breakdown.append(OvertimeMonthlyBreakdown(
                     month=month,
                     claim_amount=claim_amount,
+                    regular_hours=reg,
+                    ot_hours=ot,
+                    shifts_count=count,
                 ))
 
             ssot.rights_results.overtime = OvertimeResult(
@@ -532,13 +616,20 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             def is_employed_on_date(d: date) -> bool:
                 return d in daily_lookup
 
+            # Holidays: the week type comes from the work PATTERN, not from the shifts actually
+            # worked (user decision 09.12.2026). A holiday removes its shift, but a 6-day worker
+            # stays in a 6-day week, so a Friday holiday is not "eve of rest". Overtime keeps the
+            # week type of the shifts actually worked (ssot.weeks).
+            def is_pattern_work_day(dr) -> bool:
+                return bool(dr.shift_templates) or bool(dr.holiday_name)
+
             def get_week_type(d: date) -> WeekType:
-                # Find week for this date
-                for w in ssot.weeks:
-                    if w.start_date and w.end_date:
-                        if w.start_date <= d <= w.end_date:
-                            return w.week_type
-                return WeekType.FIVE_DAY
+                sunday = d - timedelta(days=(d.weekday() + 1) % 7)
+                days = sum(
+                    1 for i in range(7)
+                    if (dr := daily_lookup.get(sunday + timedelta(days=i))) and is_pattern_work_day(dr)
+                )
+                return WeekType.SIX_DAY if days > 5 else WeekType.FIVE_DAY
 
             # Monthly-salaried worker: holiday pay is included in the salary unless the
             # user turns on right_toggles.holidays.include_monthly (default off)
@@ -665,7 +756,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             training_fund_result = compute_training_fund(
                 period_month_records=ssot.period_month_records,
                 month_aggregates=ssot.month_aggregates,
-                seniority_monthly=ssot.seniority_monthly,
+                seniority_monthly=_seniority_at_month_start(ssot.seniority_monthly),
                 industry=ssot.input.industry,
                 is_construction_foreman=ssot.input.is_construction_foreman,
                 training_fund_tiers=ssot.input.training_fund_tiers,
@@ -718,11 +809,15 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
         # =====================================================================
 
         # Step 1: Limitation
-        if ssot.input.filing_date:
+        # No filing date entered → the calculation date stands in for it
+        # (limitation/SKILL.md, user decision 09.12.2026).
+        filing_date = ssot.input.filing_date or calculation_date or date.today()
+        ssot.limitation_results.filing_date_is_calculation_date = ssot.input.filing_date is None
+        if filing_date:
             # Build limitation config
             freeze_periods = [DEFAULT_WAR_FREEZE]
             limitation_config = LimitationConfig(
-                filing_date=ssot.input.filing_date,
+                filing_date=filing_date,
                 freeze_periods=freeze_periods,
             )
 
@@ -736,7 +831,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             # Compute claimable_duration: effective_window_start → filing_date
             window_claimable_duration = compute_duration(
                 general_window.effective_window_start,
-                ssot.input.filing_date,
+                filing_date,
             )
 
             ssot_window = SSOTLimitationWindow(
@@ -769,7 +864,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             )
             vac_claimable_duration = compute_duration(
                 vacation_window.effective_window_start,
-                ssot.input.filing_date,
+                filing_date,
             )
             ssot_vacation_window = SSOTLimitationWindow(
                 type_id=vacation_window.type_id,
@@ -794,7 +889,6 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             # Get employment dates
             employment_start = ssot.total_employment.first_day
             employment_end = ssot.total_employment.last_day
-            filing_date = ssot.input.filing_date
 
             # Compute claimable period boundaries
             effective_window_start = general_window.effective_window_start
@@ -846,7 +940,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 total_claimable, total_excluded, _ = filter_monthly_results(
                     ot_monthly,
                     general_window.effective_window_start,
-                    ssot.input.filing_date,
+                    filing_date,
                 )
                 claimable_dur, excluded_dur = compute_right_durations("general")
                 per_right_results["overtime"] = RightLimitationResult(
@@ -883,26 +977,35 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                         year_start = date(year_result.year, 1, 1)
                         year_end = date(year_result.year, 12, 31)
                         if year_start <= filing_date and year_end >= effective_window_start:
-                            # Edge Case 10: If year is split by limitation, recalculate
-                            # election_day_value using only salary_daily from claimable months
-                            if (effective_window_start.year == year_result.year and
-                                    effective_window_start.month > 1):
-                                # Year is split - find max salary_daily from claimable months only
-                                adjusted_value = Decimal("0")
-                                for pmr in ssot.period_month_records:
-                                    pmr_year, pmr_month = pmr.month
-                                    if pmr_year == year_result.year:
-                                        # Month is claimable if it starts on or after effective_window_start
-                                        month_start = date(pmr_year, pmr_month, 1)
-                                        if month_start >= effective_window_start:
-                                            if pmr.salary_daily > adjusted_value:
-                                                adjusted_value = pmr.salary_daily
-                                # Use adjusted value (may be 0 if no claimable months have records)
-                                if adjusted_value > Decimal("0"):
-                                    claimable_amount += adjusted_value
-                            else:
-                                # Year is fully within window - use original value
-                                claimable_amount += year_result.election_day_value
+                            # A year cut by limitation: the choice day is claimed in proportion to
+                            # the employed days of that year inside the window (user decision
+                            # 09.12.2026), at its full value (highest daily salary of the year).
+                            employed_in_year = 0
+                            employed_in_window = 0
+                            for ep in ssot.input.employment_periods:
+                                a_ = max(year_start, ep.start)
+                                b_ = min(year_end, ep.end)
+                                if b_ < a_:
+                                    continue
+                                employed_in_year += (b_ - a_).days + 1
+                                w_a = max(a_, effective_window_start)
+                                w_b = min(b_, filing_date)
+                                if w_b >= w_a:
+                                    employed_in_window += (w_b - w_a).days + 1
+                            # Value: the highest daily salary among the months of the year that
+                            # are inside the window (limitation/SKILL.md edge case 10).
+                            day_value = year_result.election_day_value
+                            if employed_in_window < employed_in_year:
+                                in_window = [
+                                    pmr.salary_daily for pmr in ssot.period_month_records
+                                    if pmr.month[0] == year_result.year
+                                    and date(pmr.month[0], pmr.month[1], monthrange(*pmr.month)[1]) >= effective_window_start
+                                ]
+                                if in_window:
+                                    day_value = max(in_window)
+                            if employed_in_year > 0:
+                                claimable_amount += (day_value
+                                                     * Decimal(employed_in_window) / Decimal(employed_in_year))
 
                 excluded_amount = full_amount - claimable_amount
 
@@ -934,7 +1037,7 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                     claimable_amount, excluded_amount, _ = filter_monthly_results(
                         sev_monthly,
                         general_window.effective_window_start,
-                        ssot.input.filing_date,
+                        filing_date,
                     )
                     limitation_type_id = "general"
 
@@ -1177,8 +1280,8 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             ssot.limitation_results.timeline_data.employment_end = employment_end
             ssot.limitation_results.timeline_data.filing_date = filing_date
 
-            # Limitation windows for timeline (claimable_duration already computed in ssot_window)
-            ssot.limitation_results.timeline_data.limitation_windows = [ssot_window]
+            # Limitation windows for timeline, one per limitation type (limitation/SKILL.md §Display Data Structure)
+            ssot.limitation_results.timeline_data.limitation_windows = [ssot_window, ssot_vacation_window]
 
             # Freeze periods for timeline
             ssot.limitation_results.timeline_data.freeze_periods = [
@@ -1263,6 +1366,10 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
         )
         ssot.deduction_results = deduction_results
 
+        # Phase 4 display strings are filled before the summary, which copies the
+        # employment durations (otherwise the summary showed empty durations).
+        _fill_duration_displays(ssot)
+
         # Step 3: Claim Summary
         if ssot.limitation_results.per_right or ssot.deduction_results:
             ssot.claim_summary = compute_summary(
@@ -1271,14 +1378,13 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                 total_employment=ssot.total_employment,
                 personal_details=ssot.input.personal_details,
                 defendant_details=ssot.input.defendant_details,
-                filing_date=ssot.input.filing_date,
+                filing_date=filing_date,
             )
 
         # =====================================================================
         # Phase 4 - Display formatting
         # =====================================================================
-
-        _fill_duration_displays(ssot)
+        # (durations were filled before the claim summary above)
 
         return PipelineResult(success=True, ssot=ssot)
 

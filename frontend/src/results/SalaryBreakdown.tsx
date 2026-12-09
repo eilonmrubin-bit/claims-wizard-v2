@@ -1,0 +1,276 @@
+import {
+  Card,
+  Table,
+  Typography,
+  Space,
+  Alert,
+} from 'antd';
+import {
+  WarningOutlined,
+  DollarOutlined,
+} from '@ant-design/icons';
+import type { EffectivePeriodData, PeriodMonthRecord } from './types';
+import { formatCurrency, translateSalaryType, translateNetGross } from './format';
+
+const { Text } = Typography;
+
+// ============================================================================
+// ג. SalaryBreakdown - פירוט שכר (מאוחד)
+// ============================================================================
+
+// Helper: short month name
+const shortMonthName = (month: number): string => {
+  const names = ['', 'ינו', 'פבר', 'מרץ', 'אפר', 'מאי', 'יוני', 'יולי', 'אוג', 'ספט', 'אוק', 'נוב', 'דצמ'];
+  return names[month] || '';
+};
+
+// Helper: format period range
+const formatPeriodRange = (first: [number, number], last: [number, number], count: number): string => {
+  const f = `${shortMonthName(first[1])} ${first[0]}`;
+  if (first[0] === last[0] && first[1] === last[1]) return f;
+  const l = `${shortMonthName(last[1])} ${last[0]}`;
+  return `${f} — ${l} (${count} ח׳)`;
+};
+
+// Consolidated salary row
+interface SalaryPeriodRow {
+  periodId: string;
+  firstMonth: [number, number];
+  lastMonth: [number, number];
+  monthCount: number;
+  salaryInputAmount: number;
+  salaryInputType: string;
+  salaryNetOrGross: string;
+  salaryGrossAmount: number;
+  minimumWageValue: number;
+  minimumApplied: boolean;
+  minimumGap: number;
+  effectiveAmount: number;
+  salaryHourly: number;
+  salaryDaily: number;
+  salaryMonthly: number;
+}
+
+// Consolidate records - merge months with identical salary data
+const consolidateRecords = (records: PeriodMonthRecord[]): SalaryPeriodRow[] => {
+  if (records.length === 0) return [];
+
+  // Sort records by month
+  const sorted = [...records].sort((a, b) => {
+    if (a.month[0] !== b.month[0]) return a.month[0] - b.month[0];
+    return a.month[1] - b.month[1];
+  });
+
+  const rows: SalaryPeriodRow[] = [];
+  let current: SalaryPeriodRow | null = null;
+
+  for (const rec of sorted) {
+    const shouldSplit = !current
+      || rec.effective_period_id !== current.periodId
+      || rec.salary_input_amount !== current.salaryInputAmount
+      || rec.minimum_applied !== current.minimumApplied
+      || (rec.minimum_applied && rec.minimum_wage_value !== current.minimumWageValue)
+      || rec.effective_amount !== current.effectiveAmount;
+
+    if (shouldSplit) {
+      if (current) rows.push(current);
+      current = {
+        periodId: rec.effective_period_id,
+        firstMonth: rec.month as [number, number],
+        lastMonth: rec.month as [number, number],
+        monthCount: 1,
+        salaryInputAmount: rec.salary_input_amount,
+        salaryInputType: rec.salary_input_type,
+        salaryNetOrGross: rec.salary_input_net_or_gross,
+        salaryGrossAmount: rec.salary_gross_amount,
+        minimumWageValue: rec.minimum_wage_value,
+        minimumApplied: rec.minimum_applied,
+        minimumGap: rec.minimum_gap,
+        effectiveAmount: rec.effective_amount,
+        salaryHourly: rec.salary_hourly,
+        salaryDaily: rec.salary_daily,
+        salaryMonthly: rec.salary_monthly,
+      };
+    } else {
+      current!.lastMonth = rec.month as [number, number];
+      current!.monthCount++;
+    }
+  }
+  if (current) rows.push(current);
+  return rows;
+};
+
+export const SalaryBreakdown: React.FC<{
+  effectivePeriods?: EffectivePeriodData[];
+  periodMonthRecords?: PeriodMonthRecord[];
+}> = ({ effectivePeriods: _effectivePeriods = [], periodMonthRecords = [] }) => {
+  if (!periodMonthRecords.length) {
+    return null;
+  }
+
+  // Consolidate all records across all periods
+  const consolidatedRows = consolidateRecords(periodMonthRecords);
+  const hasAnyMinimumApplied = consolidatedRows.some((r) => r.minimumApplied);
+
+  // Single row - simple card display
+  if (consolidatedRows.length === 1) {
+    const row = consolidatedRows[0];
+    return (
+      <Card
+        title={
+          <Space>
+            <DollarOutlined />
+            <span>פירוט שכר</span>
+          </Space>
+        }
+        className="results-card"
+      >
+        <div style={{ padding: '8px 0' }}>
+          <div style={{ marginBottom: 12 }}>
+            <Text strong style={{ fontSize: '1.1em', color: 'var(--c-text)' }}>
+              {formatPeriodRange(row.firstMonth, row.lastMonth, row.monthCount)}
+            </Text>
+          </div>
+          <div style={{ marginBottom: 8 }}>
+            <Text type="secondary">קלט: </Text>
+            <span className="ltr-number" style={{ color: 'var(--c-text)' }}>
+              {formatCurrency(row.salaryInputAmount)} {translateSalaryType(row.salaryInputType)} {translateNetGross(row.salaryNetOrGross)}
+            </span>
+          </div>
+          {row.minimumApplied && (
+            <Alert
+              message={`השכר הושלם לשכר מינימום (${formatCurrency(row.minimumWageValue)})`}
+              type="warning"
+              showIcon
+              icon={<WarningOutlined />}
+              style={{
+                marginBottom: 12,
+                background: 'var(--c-danger-bg)',
+                borderColor: 'rgba(255, 107, 107, 0.3)',
+              }}
+            />
+          )}
+          <div>
+            <Text type="secondary">שכר: </Text>
+            <span style={{ color: 'var(--c-accent)' }}>
+              שעתי <span className="ltr-number">{formatCurrency(row.salaryHourly)}</span>
+            </span>
+            <span style={{ margin: '0 8px', color: 'var(--c-text-2)' }}>|</span>
+            <span style={{ color: 'var(--c-text)' }}>
+              יומי <span className="ltr-number">{formatCurrency(row.salaryDaily)}</span>
+            </span>
+            <span style={{ margin: '0 8px', color: 'var(--c-text-2)' }}>|</span>
+            <span style={{ color: 'var(--c-text)' }}>
+              חודשי <span className="ltr-number">{formatCurrency(row.salaryMonthly)}</span>
+            </span>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
+  // Multiple rows - table display
+  const columns = [
+    {
+      title: <span style={{ color: 'var(--c-text-2)' }}>תקופה</span>,
+      key: 'period',
+      render: (_: unknown, record: SalaryPeriodRow) => (
+        <span style={{ color: 'var(--c-text)' }}>
+          {formatPeriodRange(record.firstMonth, record.lastMonth, record.monthCount)}
+        </span>
+      ),
+    },
+    {
+      title: <span style={{ color: 'var(--c-text-2)' }}>קלט</span>,
+      key: 'input',
+      render: (_: unknown, record: SalaryPeriodRow) => (
+        <Space style={{ color: record.minimumApplied ? 'var(--c-danger)' : 'var(--c-text)' }}>
+          <span className="ltr-number">{formatCurrency(record.salaryInputAmount)}</span>
+          <span>{translateSalaryType(record.salaryInputType)}</span>
+          {record.minimumApplied && <WarningOutlined style={{ color: 'var(--c-danger)' }} />}
+        </Space>
+      ),
+    },
+    {
+      title: <span style={{ color: 'var(--c-text-2)' }}>מינימום</span>,
+      key: 'minimum',
+      render: (_: unknown, record: SalaryPeriodRow) => (
+        record.minimumApplied
+          ? <span className="ltr-number" style={{ color: 'var(--c-danger)' }}>{formatCurrency(record.minimumWageValue)}</span>
+          : <Text type="secondary">—</Text>
+      ),
+    },
+    {
+      title: <span style={{ color: 'var(--c-text-2)' }}>אפקטיבי</span>,
+      key: 'effective',
+      render: (_: unknown, record: SalaryPeriodRow) => (
+        <span className="ltr-number" style={{ color: 'var(--c-accent)', fontWeight: 'bold' }}>
+          {formatCurrency(record.effectiveAmount)}
+        </span>
+      ),
+    },
+    {
+      title: <span style={{ color: 'var(--c-text-2)' }}>שעתי</span>,
+      key: 'hourly',
+      render: (_: unknown, record: SalaryPeriodRow) => (
+        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>
+          {formatCurrency(record.salaryHourly)}
+        </span>
+      ),
+    },
+    {
+      title: <span style={{ color: 'var(--c-text-2)' }}>יומי</span>,
+      key: 'daily',
+      render: (_: unknown, record: SalaryPeriodRow) => (
+        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>
+          {formatCurrency(record.salaryDaily)}
+        </span>
+      ),
+    },
+    {
+      title: <span style={{ color: 'var(--c-text-2)' }}>חודשי</span>,
+      key: 'monthly',
+      render: (_: unknown, record: SalaryPeriodRow) => (
+        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>
+          {formatCurrency(record.salaryMonthly)}
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <Card
+      title={
+        <Space>
+          <DollarOutlined />
+          <span>פירוט שכר</span>
+        </Space>
+      }
+      className="results-card"
+    >
+      {hasAnyMinimumApplied && (
+        <Alert
+          message="בחלק מהתקופה השכר היה נמוך משכר מינימום — הושלם אוטומטית"
+          type="warning"
+          showIcon
+          icon={<WarningOutlined />}
+          style={{
+            marginBottom: 16,
+            background: 'var(--c-danger-bg)',
+            borderColor: 'rgba(255, 107, 107, 0.3)',
+          }}
+        />
+      )}
+      <Table
+        dataSource={consolidatedRows}
+        columns={columns}
+        rowKey={(record) => `${record.periodId}-${record.firstMonth[0]}-${record.firstMonth[1]}`}
+        pagination={false}
+        size="small"
+        rowClassName={(record) =>
+          record.minimumApplied ? 'minimum-applied-row' : ''
+        }
+      />
+    </Card>
+  );
+};

@@ -308,20 +308,30 @@ function eve_of_rest(rest_day):
 A holiday that falls in a period whose salary tier is **monthly** is excluded by default with reason "עובד בשכר חודשי: דמי החג כלולים בשכר החודשי" (the monthly salary is not reduced in a month with holidays).
 Input toggle: `right_toggles.holidays.include_monthly` (default `false`). When `true`, monthly periods are treated like the others. Election day is not affected.
 
-## Holiday on a Pattern Work Day (החלטת המשתמש, 08.12.2026)
+## Holiday on a Pattern Work Day (החלטת המשתמש, 08.12.2026 + 09.12.2026)
 
-A holiday that falls on a pattern work day is not a work day: pipeline step 1b empties its shift templates (no shift, overtime or travel day). Its net pattern hours are kept, so job scope (from the pattern) is not reduced. The holiday entry is flagged `removed_from_pattern`, and the results show an explanation in the holidays table and under the claim summary.
+Input `worked_on_holidays` (default **true**, user decision 09.12.2026):
+
+- **true:** the holiday stays a work day. Its shifts are kept, its hours from the holiday's entry to exit are priced like the rest day in overtime (overtime-calculation/SKILL.md §7.1), a travel day is counted, and **holiday pay is due in addition** (double pay: pay for the work + holiday pay). National Labor Court, Ilan (ע"ע 24481-11-17, 1.6.2020).
+- **false:** as below.
+
+When `worked_on_holidays = false`, a holiday that falls on a pattern work day is not a work day: pipeline step 1b empties its shift templates (no shift, overtime or travel day). Its net pattern hours are kept, so job scope (from the pattern) is not reduced. The holiday entry is flagged `removed_from_pattern`, and the results show an explanation in the holidays table and under the claim summary.
 
 ## Week Type Source
 
-The week type (5 or 6) is determined **per holiday individually** — look up the week_type of the specific calendar week in which the holiday falls. This value is stored in the SSOT `weeks` data (written by the overtime pipeline).
+**החלטת המשתמש (09.12.2026): סוג השבוע לדמי חגים נקבע לפי דפוס העבודה, ולא לפי המשמרות שבוצעו בפועל.** שעות נוספות, לעומת זאת, מחושבות רק לפי מה שבוצע בפועל (`SSOT.weeks`), ולכן אין להשתמש כאן ב-`SSOT.weeks`: חג מוחק את המשמרת שלו (שלב 1b), ועובד 6 ימים היה נספר בשבוע החג כעובד 5 ימים ומאבד חג ביום שישי.
+
+The week type (5 or 6) is determined **per holiday individually**, from the calendar week (Sunday–Saturday) in which the holiday falls: count the days of that week that are work days by the pattern, including days whose shift was removed because of a holiday. More than 5 → 6-day week.
 
 ```
 function getWeekTypeForHoliday(holiday_date):
-  week_id = getCalendarWeek(holiday_date)   // e.g., 2024-W15
-  week = SSOT.weeks[week_id]
-  return week.week_type                      // 5 or 6
+  sunday = Sunday on or before holiday_date
+  days = count of d in sunday..sunday+6 where
+         daily_record(d) has shift templates OR daily_record(d).holiday_name   // pattern work day
+  return 6 if days > 5 else 5
 ```
+
+The pipeline builds this function from the daily records and passes it to the module.
 
 **CRITICAL:** Do NOT use a "dominant" or "average" week type for the year. Each holiday's eve-of-rest exclusion depends on the week type of **its own week**. A holiday in a 5-day week is excluded if it falls on eve-of-rest; the same holiday in a 6-day week would NOT be excluded.
 
@@ -422,7 +432,7 @@ Years where seniority was never reached show: "לא השלים 3 חודשי ות
 ## Anti-Patterns (DO NOT DO)
 
 1. **DO NOT** hardcode Gregorian dates for holidays. They change every year. Use the static data file.
-2. **DO NOT** calculate week type inside this module. Read it from SSOT.
+2. **DO NOT** calculate week type inside this module. The pipeline passes `get_week_type`, built from the pattern (daily records), not from `SSOT.weeks`.
 3. **DO NOT** treat election day like a calendar holiday. It has no date — it's always 1 entitled day per eligible year. Its monetary value = the highest salary_daily from any period_month_record in that calendar year.
 4. **DO NOT** skip years where entitlement is 0. Store and display them for transparency.
 5. **DO NOT** confuse Hebrew day start (sunset) with legal day. The legal holiday = the Gregorian calendar day.

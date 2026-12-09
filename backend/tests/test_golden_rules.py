@@ -1,0 +1,786 @@
+"""Golden tests: realistic cases computed by hand from "הכללים המשפטיים" (the user-approved
+rules document), then run through the full pipeline.
+
+Every expected value below was derived from the rules document only, with the arithmetic
+written next to it. Holiday dates come from the Hebrew calendar (9 holidays a year, rules §7).
+A failing test here means the calculation no longer matches the approved rules.
+"""
+
+from datetime import date, time
+from decimal import Decimal as D
+
+import pytest
+
+from app.pipeline import run_full_pipeline
+from app.ssot import (
+    SSOTInput, PersonalDetails, EmploymentPeriod, WorkPattern, SalaryTier, TimeRange,
+    DayShifts, SalaryType, NetOrGross, RestDay, District, SeniorityInput, SeniorityMethod,
+    TerminationReason, TrainingFundTier, LodgingInput, LodgingPeriod, VisitGroup,
+)
+
+FULL = ("08:00", "16:24")      # 8.4 h × 5 = 42 h → job scope 1.0
+SUN_THU = [0, 1, 2, 3, 4]
+
+
+def _t(a: str, b: str) -> TimeRange:
+    h1, m1 = map(int, a.split(":"))
+    h2, m2 = map(int, b.split(":"))
+    return TimeRange(start_time=time(h1, m1), end_time=time(h2, m2))
+
+
+def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly",
+        industry="general", filing=None, term=None, eps=None, patterns=None, salaries=None,
+        birth=1980, prior=0, toggles=None, ded=None, rsi=None, net=False, km=None,
+        lodging=None, foreman=False, tf_tiers=None, calc=None, glob=None, holiday_work=False):
+    """Run the pipeline. patterns: (start, end, work_days, shifts, breaks[, per_day]).
+
+    holiday_work defaults to False: these cases were computed by hand with holidays not
+    worked. The app's default is True (user decision 09.12.2026), tested separately below."""
+    eps = eps or [(start, end)]
+    patterns = patterns or [(start, end, days, [shift], [])]
+    salaries = salaries or [(start, end, amount, stype)]
+    inp = SSOTInput(
+        personal_details=PersonalDetails(first_name="א", last_name="ב", birth_year=birth),
+        employment_periods=[EmploymentPeriod(id=f"ep{i}", start=s, end=e) for i, (s, e) in enumerate(eps)],
+        work_patterns=[
+            WorkPattern(
+                id=f"wp{i}", start=p[0], end=p[1], work_days=p[2],
+                default_shifts=[_t(*x) for x in p[3]], default_breaks=[_t(*x) for x in p[4]],
+                per_day=({k: DayShifts(shifts=[_t(*x) for x in v], breaks=[]) for k, v in p[5].items()}
+                         if len(p) > 5 else None),
+            )
+            for i, p in enumerate(patterns)
+        ],
+        salary_tiers=[
+            SalaryTier(id=f"st{i}", start=s, end=e, amount=D(str(a)), type=SalaryType(t),
+                       net_or_gross=NetOrGross.NET if net else NetOrGross.GROSS, is_global=glob)
+            for i, (s, e, a, t) in enumerate(salaries)
+        ],
+        rest_day=RestDay.SATURDAY, district=District.TEL_AVIV, industry=industry,
+        filing_date=filing, worked_on_holidays=holiday_work, termination_reason=TerminationReason(term) if term else None,
+        is_construction_foreman=foreman, training_fund_tiers=tf_tiers or [],
+        travel_distance_km=D(str(km)) if km is not None else None, lodging_input=lodging,
+        seniority_input=SeniorityInput(method=SeniorityMethod.PRIOR_PLUS_PATTERN, prior_months=prior),
+        right_toggles=toggles or {}, deductions_input={k: D(str(v)) for k, v in (ded or {}).items()},
+        right_specific_inputs=rsi or {},
+    )
+    result = run_full_pipeline(inp, calculation_date=calc)
+    assert result.success, result.error
+    return result.ssot
+
+
+def amounts(ssot) -> dict[str, tuple[D, D]]:
+    """right_id → (full amount, after limitation)."""
+    return {r.right_id: (r.full_amount, r.after_limitation) for r in ssot.claim_summary.per_right}
+
+
+def near(value, expected, tol="0.01"):
+    return abs(D(str(value)) - D(str(expected))) <= D(tol)
+
+
+# =============================================================================
+# 1. Job scope, holidays, recreation, vacation, pension, travel — one ordinary year
+# =============================================================================
+
+class TestOrdinaryYearPartTime:
+    """General, 01.01–31.12.2024, Sun–Thu 08:00–16:00 (40 h/week), 50 ₪/h, filed 01.06.2025."""
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def ssot(cls):
+        return run(date(2024, 1, 1), date(2024, 12, 31), shift=("08:00", "16:00"), filing=date(2025, 6, 1))
+
+    def test_job_scope_is_weekly_hours_over_42(self, ssot):
+        # §2: 40 / 42, the same every month (short months do not change it)
+        for ma in ssot.month_aggregates:
+            assert near(ma.job_scope, D(40) / D(42), "0.0000001")
+
+    def test_holidays(self, ssot):
+        # §7: eligible from 01.04.2024. 2024 holidays: 23.4, 29.4, 14.5, 12.6, 3.10, 17.10, 24.10
+        # (4.10 is Friday = eve of rest in a 5-day week, 12.10 is Saturday) → 7 × (8 h × 50) = 2,800
+        assert near(amounts(ssot)["holidays"][0], 2800)
+
+    def test_recreation(self, ssot):
+        # §8: one full year (waiting year passed) → 5 days × 418 × 40/42 = 1,990.48
+        assert near(amounts(ssot)["recreation"][0], D(5) * D(418) * D(40) / D(42))
+
+    def test_vacation(self, ssot):
+        # §9: seniority 1, 5-day week → 12 days × 400 = 4,800
+        assert near(amounts(ssot)["vacation"][0], 4800)
+
+    def test_pension(self, ssot):
+        # §11: 50 × 182 = 9,100 × 6.5% × 40/42 × 12 = 6,760
+        assert near(amounts(ssot)["pension"][0], 6760)
+
+    def test_travel(self, ssot):
+        # §13: 262 Sun–Thu days − 7 holidays on work days = 255 × 22.60 = 5,763
+        assert near(amounts(ssot)["travel"][0], 5763)
+
+    def test_overtime_only_on_holiday_eves(self, ssot):
+        # A holiday eve is an eve of rest (user 09.12.2026): threshold 7, so each 8-hour eve shift
+        # has 1 h at 25%. Eves on work days: 22.4, 28.4, 13.5, 11.6, 2.10, 16.10, 23.10
+        # (3.10, the eve of 4.10, is itself a holiday) → 7 × 1 × 12.5 = 87.50
+        assert near(amounts(ssot)["overtime"][0], "87.50")
+
+
+class TestJobScopeFixtures:
+    def test_half_time_in_a_single_month(self):
+        # JOB_SCOPE fixture 2: Sun–Thu 4.2 h = 21 h → exactly 0.5, even for one month
+        s = run(date(2024, 3, 1), date(2024, 3, 31), shift=("08:00", "12:12"), filing=date(2025, 1, 1))
+        assert s.month_aggregates[0].job_scope == D("0.5")
+
+    def test_full_time_in_a_single_month(self):
+        # 8.4 h × 5 = 42 → 1.0 (May 2025, 21 work days and a holiday)
+        s = run(date(2025, 5, 1), date(2025, 5, 31), amount=5000, stype="monthly", filing=date(2026, 1, 1))
+        assert s.month_aggregates[0].job_scope == D("1")
+
+
+# =============================================================================
+# 2. Minimum wage and salary completion (§1, §5)
+# =============================================================================
+
+class TestMinimumWage:
+    def test_hourly_below_minimum(self):
+        # 30 ₪/h, May–Jun 2024 (min 32.30): gap 2.30 × (21 + 20 days × 8 h = 328 h) = 754.40
+        s = run(date(2024, 5, 1), date(2024, 6, 30), shift=("08:00", "16:00"), amount=30, filing=date(2025, 1, 1))
+        a = amounts(s)
+        assert near(a["salary_completion"][0], "754.40")
+        # pension on the minimum: 32.30 × 182 × 6.5% × 40/42 × 2 = 727.83
+        assert near(a["pension"][0], D("32.30") * 182 * D("0.065") * D(40) / D(42) * 2)
+        # travel: 43 Sun–Thu days − 14.5 − 12.6 = 41 × 22.60 = 926.60
+        assert near(a["travel"][0], "926.60")
+        # vacation: 12 × 43/262 × (32.30 × 8) = 508.91
+        assert near(a["vacation"][0], D(12) * D(43) / D(262) * D("258.40"))
+        # holidays: under 3 months → 0
+        assert near(a["holidays"][0], 0)
+
+    @pytest.mark.parametrize("label,kw,expected", [
+        # net 28 × 1.12 = 31.36 < 34.32 → 2.96 × 168 h (20 days × 8.4) = 497.28
+        ("net", dict(amount=28, net=True), "497.28"),
+        # daily 250 ÷ 8.4 = 29.762 → (34.32 − 29.762) × 168 = 765.76
+        ("daily", dict(amount=250, stype="daily"), "765.76"),
+        # monthly 5,000 vs 6,247.67 × 1.0 → hourly gap 6,247.67/182 − 5,000/182 = 6.8553 × 168 = 1,151.70
+        ("monthly", dict(amount=5000, stype="monthly"), "1151.70"),
+    ])
+    def test_salary_completion_may_2025(self, label, kw, expected):
+        s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1), **kw)
+        assert near(amounts(s)["salary_completion"][0], expected), label
+
+    def test_per_shift_12h_by_hourly_rate(self):
+        # Default (pay by a fixed hourly rate): 300 per 12-hour shift = 25/h → 9.32 × 240 h incl. OT
+        s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1),
+                amount=300, stype="per_shift", shift=("07:00", "19:00"))
+        assert near(amounts(s)["salary_completion"][0], "2236.80")
+
+    def test_per_shift_12h_global_pays_for_a_full_day_only(self):
+        # Global pay (user 09.12.2026): 300 per 12-hour shift pays for 8.4 h → 35.71/h ≥ 34.32
+        s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1),
+                amount=300, stype="per_shift", shift=("07:00", "19:00"), glob=True)
+        assert near(s.period_month_records[0].salary_hourly, D(300) / D("8.4"), "0.0001")
+        assert near(amounts(s).get("salary_completion", (0, 0))[0], 0)
+
+
+# =============================================================================
+# 3. Overtime (§6) — one week, 7–13.01.2024, 50 ₪/h
+# =============================================================================
+
+A, B = date(2024, 1, 7), date(2024, 1, 13)
+
+
+class TestOvertimeWeek:
+    def test_five_day_daily_threshold(self):
+        # 4 × 10 h: 1.6 h over 8.4 at 25% → 4 × 1.6 × 0.25 × 50 = 80
+        s = run(A, B, patterns=[(A, B, SUN_THU, [("08:00", "18:00")], [], {4: [("08:00", "16:00")]})])
+        assert near(s.rights_results.overtime.total_claim, 80)
+
+    def test_six_day_weekly_cap_on_friday(self):
+        # 5 × 8 h + Friday 6 h = 46 → 4 weekly OT hours on Friday: 2 × 25% + 2 × 50% = 1.5 × 50 = 75
+        s = run(A, B, patterns=[(A, B, [0, 1, 2, 3, 4, 5], [("08:00", "16:00")], [], {5: [("08:00", "14:00")]})])
+        assert near(s.rights_results.overtime.total_claim, 75)
+
+    def test_six_day_daily_and_weekly(self):
+        # 5 × 9 h (1 h over 8.0 → 5 × 0.25) + Friday 5 h: regular 45 → 3 weekly OT on Friday
+        # (2 × 0.25 + 1 × 0.5) → (1.25 + 1.0) × 50 = 112.5
+        s = run(A, B, patterns=[(A, B, [0, 1, 2, 3, 4, 5], [("08:00", "17:00")], [], {5: [("08:00", "13:00")]})])
+        assert near(s.rights_results.overtime.total_claim, "112.5")
+
+    def test_saturday_in_rest_window(self):
+        # Sat 10–16: 2 regular in window (50%) + 4 weekly OT in window (2 × 75% + 2 × 100%)
+        # = (1.0 + 1.5 + 2.0) × 50 = 225
+        s = run(A, B, patterns=[(A, B, [0, 1, 2, 3, 4, 6], [("08:00", "16:00")], [], {6: [("10:00", "16:00")]})])
+        assert near(s.rights_results.overtime.total_claim, 225)
+
+    def test_night_shift_threshold_7(self):
+        # 4 × 22:00–06:00 (8 h, night threshold 7) → 4 × 1 × 0.25 × 50 = 50
+        s = run(A, B, patterns=[(A, B, [0, 1, 2, 3], [("22:00", "06:00")], [])])
+        assert near(s.rights_results.overtime.total_claim, 50)
+
+    def test_monthly_breakdown_has_hours(self):
+        s = run(A, B, patterns=[(A, B, SUN_THU, [("08:00", "18:00")], [], {4: [("08:00", "16:00")]})])
+        m = s.rights_results.overtime.monthly_breakdown[0]
+        assert m.shifts_count == 5 and near(m.ot_hours, "6.4") and near(m.regular_hours, "41.6")
+
+
+# =============================================================================
+# 4. Long case: 01.01.2017–31.12.2024, Sun–Fri 07:00–14:00 (6-day, 42 h), 50 ₪/h, fired,
+#    filed 10.05.2026 → general window from 08.11.2018, vacation from 02.07.2022
+# =============================================================================
+
+class TestEightYearsSixDayWeek:
+    @pytest.fixture(scope="class")
+    @classmethod
+    def ssot(cls):
+        return run(date(2017, 1, 1), date(2024, 12, 31), days=[0, 1, 2, 3, 4, 5], shift=("07:00", "14:00"),
+                   filing=date(2026, 5, 10), term="fired")
+
+    def test_limitation_windows(self, ssot):
+        w = {x.type_id: x.effective_window_start for x in ssot.limitation_results.windows}
+        # §4: 10.05.2019 − 183 freeze days; 01.01.2023 − 183
+        assert w["general"] == date(2018, 11, 8)
+        assert w["vacation"] == date(2022, 7, 2)
+
+    def test_vacation(self, ssot):
+        # §9: daily 7 × 50 = 350. Seniority 1–5 → 14, 6 → 16 (2022), 7 → 18, 8 → 19 (6-day law table)
+        # full = 5 × 4,900 + 5,600 + 6,300 + 6,650 = 43,050
+        # claim = 5,600 × 183/365 + 6,300 + 6,650 = 15,757.67
+        full, lim = amounts(ssot)["vacation"]
+        assert near(full, 43050)
+        assert near(lim, "15757.67")
+
+    def test_recreation(self, ssot):
+        # §8 rows 5,6,6,7,7,7,7,7; 378 until 06.2023, 418 from 07.2023 (2023 split 181/184 days)
+        y2023 = D(7) * (D(181) * 378 + D(184) * 418) / D(365)
+        full = D(5 * 378 + 6 * 378 * 2 + 7 * 378 * 3) + y2023 + D(7 * 418)
+        claim = D(6 * 378) * D(54) / D(365) + D(6 * 378 + 7 * 378 * 3) + y2023 + D(7 * 418)
+        f, c = amounts(ssot)["recreation"]
+        assert near(f, full) and near(c, claim)
+
+    def test_pension(self, ssot):
+        # §11: 9,100 × 6.5% = 591.50 × 96 months = 56,784; claim: Nov 2018 23/30 + 73 months
+        f, c = amounts(ssot)["pension"]
+        assert near(f, 56784)
+        assert near(c, D("591.5") * (73 + D(23) / D(30)))
+
+    def test_severance_fired_no_limitation(self, ssot):
+        # §10: 9,100 × 8.333% × 96 = 72,797.09, no limitation when fired
+        f, c = amounts(ssot)["severance"]
+        assert near(f, "72797.09") and near(c, "72797.09")
+
+    def test_holidays_six_day_week_friday_counts(self, ssot):
+        # §7: 6-day week → only Saturday excluded. 60 holidays from 01.04.2017 (7 of them on
+        # Friday), 44 from 08.11.2018. × 350
+        f, c = amounts(ssot)["holidays"]
+        assert near(f, 60 * 350) and near(c, 44 * 350)
+
+
+def test_six_day_worker_rosh_hashana_friday_2024():
+    """§7: Friday 04.10.2024 (Rosh Hashana II) counts for a 6-day worker even though the
+    holiday removed that Friday's shift from the week. 8 holidays × 375 = 3,000."""
+    s = run(date(2024, 1, 1), date(2024, 12, 31), filing=date(2025, 6, 1),
+            patterns=[(date(2024, 1, 1), date(2024, 12, 31), [0, 1, 2, 3, 4, 5], [("08:00", "16:00")], [],
+                       {5: [("08:00", "13:00")]})])
+    assert near(amounts(s)["holidays"][0], 3000)
+
+
+# =============================================================================
+# 5. Severance (§10) — monthly 10,000 full time, 01.01.2022–31.12.2024
+# =============================================================================
+
+SEV = dict(start=date(2022, 1, 1), end=date(2024, 12, 31), amount=10000, stype="monthly", filing=date(2029, 6, 1))
+
+
+class TestSeverance:
+    def test_fired_no_deposits(self):
+        assert near(amounts(run(term="fired", **SEV))["severance"][0], "29998.80")   # 833.30 × 36
+
+    def test_fired_section_14_holds(self):
+        # deposits 21,600 ≥ required 10,000 × 6% × 36 → full − required = 8,398.80
+        assert near(amounts(run(term="fired", ded={"severance": 21600}, **SEV))["severance"][0], "8398.80")
+
+    def test_fired_section_14_falls_deposits_deducted(self):
+        r = {x.right_id: x for x in run(term="fired", ded={"severance": 10000}, **SEV).claim_summary.per_right}
+        assert near(r["severance"].after_deductions, "19998.80")
+
+    def test_resigned_required_minus_deposits(self):
+        r = {x.right_id: x for x in run(term="resigned", ded={"severance": 5000}, **SEV).claim_summary.per_right}
+        assert near(r["severance"].full_amount, 21600) and near(r["severance"].after_deductions, 16600)
+
+    def test_resigned_limitation(self):
+        # filed 01.01.2030 → window from 02.07.2022: 600 × (29 + 30/31) = 17,980.65
+        s = run(term="resigned", **dict(SEV, filing=date(2030, 1, 1)))
+        assert near(amounts(s)["severance"][1], "17980.65")
+
+    def test_variable_salary_average_last_12_months(self):
+        sal = [(date(2023, 1, 1), date(2023, 12, 31), 8000, "monthly"),
+               (date(2024, 1, 1), date(2024, 6, 30), 9000, "monthly"),
+               (date(2024, 7, 1), date(2024, 12, 31), 12000, "monthly")]
+        s = run(date(2023, 1, 1), date(2024, 12, 31), salaries=sal, filing=date(2025, 1, 1), term="fired")
+        # last salary = (6 × 9,000 + 6 × 12,000) / 12 = 10,500 × 8.333% × 24 = 20,999.16
+        assert near(amounts(s)["severance"][0], "20999.16")
+
+    def test_end_mid_month(self):
+        # ends 15.12.2024: 23 months + 15/31 × 833.30 = 19,569.11
+        s = run(date(2023, 1, 1), date(2024, 12, 15), amount=10000, stype="monthly", filing=date(2025, 1, 1), term="fired")
+        assert near(amounts(s)["severance"][0], "19569.11")
+
+    @pytest.mark.parametrize("industry,months,eligible", [
+        ("general", 11, False), ("general", 12, True), ("agriculture", 5, False),
+        ("agriculture", 6, True), ("construction", 1, True),
+    ])
+    def test_minimum_seniority(self, industry, months, eligible):
+        from calendar import monthrange
+        s = run(date(2024, 1, 1), date(2024, months, monthrange(2024, months)[1]), amount=10000,
+                stype="monthly", filing=date(2025, 1, 1), term="fired", industry=industry)
+        assert s.rights_results.severance.eligible is eligible
+
+
+# =============================================================================
+# 6. Pension and training fund (§11, §12)
+# =============================================================================
+
+def test_construction_pension_rate_change_2018():
+    # May–Jun 2018 at 6%, Jul–Aug at 7.1% → 600 × 2 + 710 × 2 = 2,620
+    s = run(date(2018, 5, 1), date(2018, 8, 31), amount=10000, stype="monthly", filing=date(2019, 1, 1),
+            industry="construction")
+    assert near(amounts(s)["pension"][0], 2620)
+
+
+class TestTrainingFund:
+    def test_construction_fixture_1(self):
+        # training-fund fixture 1: 30 months on 01.01.2020 → 2.5% from July 2020: 36 × 250 = 9,000
+        s = run(date(2020, 1, 1), date(2023, 6, 30), amount=10000, stype="monthly", filing=date(2024, 1, 1),
+                industry="construction", prior=30)
+        assert near(amounts(s)["training_fund"][0], 9000)
+
+    @pytest.mark.parametrize("prior,expected", [
+        (34, 500),    # 36 months at the start of March → Mar, Apr × 250
+        (35, 750),    # from February
+        (70, 1500),   # Jan, Feb 2.5%; 72 months at the start of March → 5%: 250 + 250 + 500 + 500
+        (71, 1750),
+    ])
+    def test_construction_tier_from_month_after_threshold(self, prior, expected):
+        s = run(date(2024, 1, 1), date(2024, 4, 30), amount=10000, stype="monthly", filing=date(2025, 1, 1),
+                industry="construction", prior=prior)
+        assert near(amounts(s)["training_fund"][0], expected)
+
+    def test_foreman(self):
+        s = run(date(2024, 1, 1), date(2024, 3, 31), amount=10000, stype="monthly", filing=date(2025, 1, 1),
+                industry="construction", foreman=True)
+        assert near(amounts(s)["training_fund"][0], 2250)   # 7.5% × 3
+
+    def test_general_personal_contract(self):
+        tiers = [TrainingFundTier(seniority_type="employer", from_months=0, to_months=None, employer_rate=D("0.075"))]
+        s = run(date(2024, 1, 1), date(2024, 3, 31), amount=10000, stype="monthly", filing=date(2025, 1, 1), tf_tiers=tiers)
+        assert near(amounts(s)["training_fund"][0], 2250)
+
+
+class TestCleaningHalfYear:
+    """Cleaning, 01.01–30.06.2024, full time, 50 ₪/h (monthly 9,100, daily 420)."""
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def a(cls):
+        return amounts(run(date(2024, 1, 1), date(2024, 6, 30), filing=date(2025, 6, 1), industry="cleaning"))
+
+    def test_recreation_no_waiting_year(self, a):
+        assert near(a["recreation"][0], D(7) * D("0.5") * D("451.50"))     # 1,580.25
+
+    def test_vacation_partial_year(self, a):
+        # law floor 12 (cleaning 10) × 130/262 Sun–Thu days × 420
+        assert near(a["vacation"][0], D(12) * D(130) / D(262) * 420)
+
+    def test_pension(self, a):
+        assert near(a["pension"][0], D(9100) * D("0.075") * 6)               # 4,095
+
+    def test_training_fund_includes_recreation(self, a):
+        # (9,100 + 7 × 451.50 / 12) × 7.5% × 6  (451.50 from 07.2023, user 09.12.2026)
+        assert near(a["training_fund"][0], (D(9100) + D(7) * D("451.50") / 12) * D("0.075") * 6)
+
+    def test_holidays(self, a):
+        assert near(a["holidays"][0], 4 * 420)   # 23.4, 29.4, 14.5, 12.6
+
+
+# =============================================================================
+# 7. Recreation and vacation by industry (§8, §9)
+# =============================================================================
+
+def _rec(s):
+    return [y.entitled_value for y in s.rights_results.recreation.years]
+
+
+def _vac(s):
+    return [y.year_value for y in s.rights_results.vacation.years]
+
+
+YEAR_2024 = dict(start=date(2024, 1, 1), end=date(2024, 12, 31), filing=date(2025, 6, 1))
+
+
+class TestIndustryTables:
+    def test_construction_prior_seniority(self):
+        s = run(industry="construction", prior=120, **YEAR_2024)
+        assert near(_rec(s)[0], 4180)        # row 11 → 10 days × 418
+        assert near(_vac(s)[0], 23 * 420)    # industry seniority 11 → 23 days (5-day)
+
+    def test_construction_55_plus(self):
+        s = run(industry="construction", prior=120, birth=1965, **YEAR_2024)
+        assert near(_vac(s)[0], 24 * 420)    # age 55+, seniority 11+ → 24 (5-day)
+
+    def test_construction_law_floor(self):
+        s = run(industry="construction", **YEAR_2024)
+        assert near(_vac(s)[0], 12 * 420)    # industry 10 < law 12
+        assert near(_rec(s)[0], 6 * 418)
+
+    def test_general_waiting_year(self):
+        s = run(date(2024, 1, 1), date(2024, 11, 30), filing=date(2025, 6, 1))
+        assert "recreation" not in amounts(s) or near(amounts(s)["recreation"][0], 0)
+
+    def test_general_partial_last_year(self):
+        s = run(date(2023, 1, 1), date(2025, 6, 30), filing=date(2026, 6, 1))
+        y1 = D(5) * (D(181) * 378 + D(184) * 418) / D(365)
+        assert [round(v, 2) for v in _rec(s)] == [round(y1, 2), D("2508.00"), D("1254.00")]
+
+
+# =============================================================================
+# 8. Holidays: choice day and monthly salary (§7)
+# =============================================================================
+
+def test_construction_choice_day_highest_daily():
+    sal = [(date(2024, 1, 1), date(2024, 6, 30), 40, "hourly"), (date(2024, 7, 1), date(2024, 12, 31), 60, "hourly")]
+    s = run(date(2024, 1, 1), date(2024, 12, 31), salaries=sal, filing=date(2025, 6, 1), industry="construction")
+    # 4 holidays × 336 + 3 × 504 + choice day 504 = 3,360
+    assert near(amounts(s)["holidays"][0], 3360)
+
+
+def test_monthly_salary_holidays_off_by_default_and_on_by_toggle():
+    kw = dict(start=date(2024, 1, 1), end=date(2024, 12, 31), amount=10000, stype="monthly", filing=date(2025, 6, 1))
+    assert near(amounts(run(**kw)).get("holidays", (0, 0))[0], 0)
+    # 7 × 10,000 / 182 × 8.4
+    on = run(toggles={"holidays": {"include_monthly": True}}, **kw)
+    assert near(amounts(on)["holidays"][0], D(7) * D(10000) / D(182) * D("8.4"))
+
+
+# =============================================================================
+# 9. Used vacation days (§9) — same 8-year case
+# =============================================================================
+
+@pytest.mark.parametrize("order,used,full,claim", [
+    ("claim_period_only", 20, 36050, "8757.67"),      # 8.02 days of 2022 + 11.98 of 2023, × 350
+    ("oldest_first", 20, 36050, "15757.67"),          # taken from 2017–2018, claim unchanged
+    ("oldest_first", 100, 8050, 8050),                # 2017–2023 consumed except 4 days of 2023
+])
+def test_used_vacation_days(order, used, full, claim):
+    s = run(date(2017, 1, 1), date(2024, 12, 31), days=[0, 1, 2, 3, 4, 5], shift=("07:00", "14:00"),
+            filing=date(2026, 5, 10),
+            rsi={"vacation": {"deduct_used_days": True, "used_days_total": used, "used_days_order": order}})
+    f, c = amounts(s)["vacation"]
+    assert near(f, full) and near(c, claim)
+
+
+# =============================================================================
+# 10. Travel and lodging (§13, §14) — construction, 02.06–29.06.2024 (4 whole weeks), 60 ₪/h
+# =============================================================================
+
+JUNE = dict(start=date(2024, 6, 2), end=date(2024, 6, 29), amount=60, filing=date(2025, 1, 1), industry="construction")
+
+
+class TestTravelAndLodging:
+    def test_weekly_lodging(self):
+        lod = LodgingInput(periods=[LodgingPeriod(id="l", start=JUNE["start"], end=JUNE["end"], pattern_type="weekly",
+                                                  visit_groups=[VisitGroup(id="g", nights_per_visit=4, count=1)])])
+        s = run(km=50, lodging=lod, **JUNE)
+        # max(2 × 1, 5 + 1 − 4) = 2 per week × 4 × 33.90; nights 4 × 4 × 143.50
+        assert near(s.rights_results.travel.grand_total_value, "271.20")
+        assert near(s.rights_results.meal_allowance.grand_total_value, 2296)
+
+    @pytest.mark.parametrize("km,rate", [(50, "33.90"), (30, "22.60")])
+    def test_no_lodging_distance(self, km, rate):
+        s = run(km=km, **JUNE)
+        assert near(s.rights_results.travel.grand_total_value, D(19) * D(rate))   # 20 days − Shavuot
+
+    def test_monthly_lodging(self):
+        lod = LodgingInput(periods=[LodgingPeriod(id="l", start=date(2024, 6, 1), end=date(2024, 7, 31),
+                                                  pattern_type="monthly",
+                                                  visit_groups=[VisitGroup(id="g", nights_per_visit=4, count=2)])])
+        s = run(date(2024, 6, 1), date(2024, 7, 31), amount=60, filing=date(2025, 1, 1), industry="construction",
+                km=10, lodging=lod)
+        months = {m.month: m.travel_days for m in s.rights_results.travel.monthly_breakdown}
+        # June: max(4, 20 + 2 − 8) = 14; July: max(4, 23 + 2 − 8) = 17
+        assert months == {(2024, 6): 14, (2024, 7): 17}
+        assert near(s.rights_results.meal_allowance.grand_total_value, D(16) * D("143.50"))
+
+    def test_monthly_lodging_no_empty_month(self):
+        # July only; the week of Sun 30.06 must not create a June travel month
+        lod = LodgingInput(periods=[LodgingPeriod(id="l", start=date(2024, 7, 1), end=date(2024, 7, 31),
+                                                  pattern_type="monthly",
+                                                  visit_groups=[VisitGroup(id="g", nights_per_visit=4, count=2)])])
+        s = run(date(2024, 7, 1), date(2024, 7, 31), amount=60, filing=date(2025, 1, 1), industry="construction",
+                km=10, lodging=lod)
+        assert near(s.rights_results.travel.grand_total_value, D(17) * D("22.60"))
+
+
+# =============================================================================
+# 11. Limitation edge: freeze partly before the base window start (§4)
+# =============================================================================
+
+def test_freeze_partly_before_window():
+    # filed 01.01.2031: base 01.01.2024, the whole freeze (183 days) ends up inside → 02.07.2023
+    s = run(date(2015, 1, 1), date(2023, 9, 30), filing=date(2031, 1, 1))
+    w = {x.type_id: x.effective_window_start for x in s.limitation_results.windows}
+    assert w["general"] == date(2023, 7, 2)
+    assert w["vacation"] == date(2028, 1, 1)
+
+
+# =============================================================================
+# 12. Display: employment duration in the summary
+# =============================================================================
+
+def test_employment_duration_display():
+    s = run(date(2017, 1, 1), date(2024, 12, 31), filing=date(2026, 5, 10))
+    assert s.claim_summary.employment_summary.total_duration_display == "8 שנים"
+    s = run(date(2023, 3, 15), date(2024, 6, 20), filing=date(2026, 5, 10))
+    assert s.total_employment.total_duration.display == "שנה, 3 חודשים ו-6 ימים"
+
+
+# =============================================================================
+# 13. Through the API, in the shape the form sends
+# =============================================================================
+
+def _api_case(**kw):
+    d = dict(
+        case_metadata={"case_name": "golden"}, personal_details={"birth_year": 1980, "first_name": "א", "last_name": "ב"},
+        defendant_details={}, employment_periods=[{"id": "ep1", "start": "2024-01-01", "end": "2024-12-31"}],
+        salary_tiers=[{"id": "st1", "start": "2024-01-01", "end": "2024-12-31", "amount": "50", "type": "hourly",
+                       "net_or_gross": "gross"}],
+        rest_day="saturday", district="tel_aviv", industry="general", filing_date="2025-06-01",
+        termination_reason="fired", seniority_input={"method": "prior_plus_pattern", "prior_months": 0},
+        right_toggles={}, deductions_input={}, right_specific_inputs={}, worked_on_holidays=False,
+    )
+    d.update(kw)
+    from fastapi.testclient import TestClient
+    from app.main import app
+    r = TestClient(app).post("/calculate", json=d)
+    assert r.status_code == 200, r.text[:500]
+    return r.json()["ssot"]
+
+
+def test_api_cyclic_pattern_with_breaks():
+    """Cycle of 2 weeks (Sun–Thu, then Sun–Tue), 08:00–17:00 with a 60-minute break = 8 h.
+    Daily salary 8 × 50 = 400 → holidays 7 × 400 = 2,800 and vacation 12 × 400 = 4,800."""
+    raw_day = {"shifts": [{"start_time": "08:00:00", "end_time": "17:00:00", "break_minutes": 60}]}
+    day = {"shifts": [{"start_time": "08:00:00", "end_time": "17:00:00"}],
+           "breaks": [{"start_time": "12:00:00", "end_time": "13:00:00"}]}
+    wk = {"id": "wp1", "start": "2024-01-01", "end": "2024-12-31", "default_shifts": [], "default_breaks": []}
+    wp = {"id": "wp1", "start": "2024-01-01", "end": "2024-12-31", "pattern_type": "cyclic", "work_days": SUN_THU,
+          "default_shifts": [], "default_breaks": [],
+          "level_b": {"cycle_length": 2, "cycle": [
+              {"work_days": SUN_THU, "per_day": {str(i): raw_day for i in range(5)}, "repeats": 1},
+              {"work_days": [0, 1, 2], "per_day": {str(i): raw_day for i in range(3)}, "repeats": 1}]}}
+    ps = [{"id": "wp1", "type": "cyclic", "start": "2024-01-01", "end": "2024-12-31", "level_b_data": {
+        "cycle_length": 2, "cycle": [
+            dict(wk, work_days=SUN_THU, per_day={str(i): day for i in range(5)}),
+            dict(wk, work_days=[0, 1, 2], per_day={str(i): day for i in range(3)})]}}]
+    s = _api_case(work_patterns=[wp], pattern_sources=ps)
+    assert all(sh["net_hours"] == 8 for sh in s["shifts"])
+    assert s["period_month_records"][0]["salary_daily"] == 400
+    a = {r["right_id"]: r["full_amount"] for r in s["claim_summary"]["per_right"]}
+    assert near(a["holidays"], 2800) and near(a["vacation"], 4800)
+    # overtime only on holiday eves (threshold 7, user 09.12.2026): 1 h × 25% × 50 per eve shift
+    eves = {"2024-04-22", "2024-04-28", "2024-05-13", "2024-06-11", "2024-10-02", "2024-10-16", "2024-10-23"}
+    eve_shifts = sum(1 for sh in s["shifts"] if sh["date"] in eves)
+    assert eve_shifts == 5 and near(a["overtime"], eve_shifts * 12.5)
+    # first cycle week is the calendar week of 01.01.2024 (Sun 31.12.2023): Mon 01.01 is week A
+    assert s["shifts"][0]["date"] == "2024-01-01"
+    assert {sh["date"] for sh in s["shifts"]} >= {"2024-01-03", "2024-01-04"}   # Wed, Thu of week A
+
+
+def test_api_training_fund_personal_contract():
+    """A personal-contract tier (7.5% from day one) reaches the calculation: 9,100 × 7.5% × 12."""
+    wp = {"id": "wp1", "start": "2024-01-01", "end": "2024-12-31", "work_days": SUN_THU,
+          "default_shifts": [{"start_time": "08:00:00", "end_time": "16:24:00"}], "default_breaks": []}
+    s = _api_case(work_patterns=[wp], training_fund_tiers=[
+        {"seniority_type": "employer", "from_months": 0, "to_months": None, "employer_rate": "0.075"}])
+    a = {r["right_id"]: r["full_amount"] for r in s["claim_summary"]["per_right"]}
+    assert near(a["training_fund"], D(9100) * D("0.075") * 12)
+
+
+def test_overtime_week_type_by_shifts_actually_worked():
+    """User decision 09.12.2026: overtime uses only the shifts actually worked. A 6-day worker
+    (Sun–Fri 8.2 h) in the Rosh Hashana week of 2024 (Thu 3.10 + Fri 4.10 are holidays) works
+    4 days → 5-day week, threshold 8.4 → no overtime (by the pattern it would be 8.0), except on
+    Wed 2.10, the eve of Rosh Hashana = eve of rest (user 09.12.2026): threshold 7 → 1.2 h × 12.5 = 15."""
+    s = run(date(2024, 9, 29), date(2024, 10, 5), days=[0, 1, 2, 3, 4, 5], shift=("08:00", "16:12"),
+            filing=date(2025, 6, 1))
+    assert len(s.shifts) == 4
+    assert near(s.rights_results.overtime.total_claim, 15)
+
+
+def test_break_in_employment_is_unpaid_leave():
+    """Worked 01–06.2023, break, worked all 2024. The break counts nowhere (user 09.12.2026):
+    seniority 18 months, severance 18 months, recreation 2023 = half a year, and the day-value
+    split uses work days only: 2023 worked only at 378 → 5 × 0.5 × 378 = 945."""
+    s = run(eps=[(date(2023, 1, 1), date(2023, 6, 30)), (date(2024, 1, 1), date(2024, 12, 31))],
+            patterns=[(date(2023, 1, 1), date(2024, 12, 31), SUN_THU, [FULL], [])],
+            salaries=[(date(2023, 1, 1), date(2024, 12, 31), 50, "hourly")], filing=date(2025, 6, 1), term="fired")
+    assert s.seniority_totals.at_defendant_months == 18
+    assert near(amounts(s)["severance"][0], D(9100) * D("0.08333") * 18)
+    assert [round(v, 2) for v in _rec(s)] == [D("945.00"), D("2508.00")]
+
+
+def test_choice_day_in_year_cut_by_limitation_is_proportional():
+    """Construction, 2017–2024, Sun–Thu 8.4 h × 50 (daily 420), filed 10.05.2026 → window from
+    08.11.2018. 53 holidays + 8 choice days in full; claimable: 39 holidays + choice days of
+    2019–2024 + 2018's choice day × 54/365 (user decision 09.12.2026)."""
+    s = run(date(2017, 1, 1), date(2024, 12, 31), filing=date(2026, 5, 10), industry="construction")
+    f, c = amounts(s)["holidays"]
+    assert near(f, (53 + 8) * 420)
+    assert near(c, (39 + 6 + D(54) / D(365)) * 420)
+
+
+# =============================================================================
+# User comments on the rules document (09.12.2026)
+# =============================================================================
+
+class TestCleaningRecreationFrom2024:
+    """Cleaning, 01.07–31.12.2024, full time, 50 ₪/h. Recreation day value from 07.2024 = 451.50
+    (user, per Nevo, 09.12.2026); recreation stays in the training-fund base (cleaning order §10)."""
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def a(cls):
+        return amounts(run(date(2024, 7, 1), date(2024, 12, 31), filing=date(2025, 6, 1), industry="cleaning"))
+
+    def test_recreation_day_value_451_50(self, a):
+        assert near(a["recreation"][0], D(7) * D("0.5") * D("451.50"))     # 1,580.25
+
+    def test_training_fund_includes_recreation(self, a):
+        # (9,100 + 7 × 451.50 / 12) × 7.5% × 6
+        assert near(a["training_fund"][0], (D(9100) + D(7) * D("451.50") / 12) * D("0.075") * 6)
+
+
+class TestNoFilingDateUsesCalculationDate:
+    """No filing date → limitation counts back from the calculation date (user, 09.12.2026).
+    General, 01.01.2017–31.12.2019, calculated on 01.06.2025: same result as filing on 01.06.2025."""
+
+    def test_same_as_filing_on_calculation_day(self):
+        kw = dict(start=date(2017, 1, 1), end=date(2019, 12, 31))
+        without = run(**kw, calc=date(2025, 6, 1))
+        with_filing = run(**kw, filing=date(2025, 6, 1))
+        assert without.limitation_results.filing_date_is_calculation_date is True
+        assert with_filing.limitation_results.filing_date_is_calculation_date is False
+        assert without.limitation_results.timeline_data.filing_date == date(2025, 6, 1)
+        assert amounts(without) == amounts(with_filing)
+        # part of the period is time-barred, so limitation really applied
+        a = amounts(without)
+        assert a["pension"][1] < a["pension"][0]
+        assert "תאריך החישוב" in without.claim_summary.employment_summary.filing_date_display
+
+
+class TestDailyWagePaysFullDayOnly:
+    """User decision 09.12.2026: a GLOBAL daily / per-shift wage (marked is_global) pays for a legal full day at most
+    (8.4 h in a 5-day week, 8 h in a 6-day week). Hourly = day pay ÷ those hours, and the
+    hours beyond them were never paid, so they are claimed at the full rate (125%/150%).
+    May 2025, Sun–Thu: 21 days − 01.05 (Independence Day) = 20 work days."""
+
+    def test_daily_12h(self):
+        # 420 ÷ 8.4 = 50/h. Each day 3.6 h over: 2 × 125% + 1.6 × 150% = 245 → 20 × 245 = 4,900
+        s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1),
+                amount=420, stype="daily", shift=("07:00", "19:00"), glob=True)
+        pmr = s.period_month_records[0]
+        assert near(pmr.salary_hourly, 50, "0.0001")
+        assert near(pmr.salary_daily, 420, "0.0001")       # day value = the daily wage
+        assert pmr.daily_pay_covers_hours == D("8.4")
+        assert near(amounts(s)["overtime"][0], 20 * 245)
+
+    def test_hourly_12h_claims_premium_only(self):
+        # Same day at 50/h hourly: the hours were paid, only 25%/50%: 2 × 12.5 + 1.6 × 25 = 65 × 20
+        s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1),
+                amount=50, shift=("07:00", "19:00"))
+        assert near(amounts(s)["overtime"][0], 20 * 65)
+
+    def test_two_shifts_of_200_a_day(self):
+        # 07–12 + 13–18 = 10 h, 2 × 200 = 400 a day → 400 ÷ 8.4 = 47.619/h.
+        # 1.6 h over (in the second shift), unpaid → 1.6 × 125% × 47.619 = 95.238 → × 20 = 1,904.76
+        s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1), amount=200, stype="per_shift", glob=True,
+                patterns=[(date(2025, 5, 1), date(2025, 5, 31), SUN_THU,
+                           [("07:00", "12:00"), ("13:00", "18:00")], [])])
+        assert near(s.period_month_records[0].salary_hourly, D(400) / D("8.4"), "0.0001")
+        # the hour between the shifts is a break of one shift, not work (overtime skill, stage 1)
+        assert all(sh.net_hours == 10 for sh in s.shifts)
+        assert near(amounts(s)["overtime"][0], D("1.6") * D("1.25") * D(400) / D("8.4") * 20)
+
+    def test_six_day_week_full_day_is_8(self):
+        # Sun–Fri 08:00–18:00, 400 a day → 400 ÷ 8 = 50/h
+        s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1), amount=400, stype="daily", glob=True,
+                days=[0, 1, 2, 3, 4, 5], shift=("08:00", "18:00"))
+        assert near(s.period_month_records[0].salary_hourly, 50, "0.0001")
+        assert s.period_month_records[0].daily_pay_covers_hours == D("8.0")
+
+    def test_short_day_paid_for_its_own_hours(self):
+        # Sun–Thu 08:00–14:00 (6 h), 240 a day → 40/h, nothing unpaid
+        s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1), amount=240, stype="daily", glob=True,
+                shift=("08:00", "14:00"))
+        assert near(s.period_month_records[0].salary_hourly, 40, "0.0001")
+        assert near(amounts(s).get("overtime", (0, 0))[0], 0)
+
+
+def test_daily_by_hourly_rate_claims_premium_only():
+    """Default daily pay (a fixed hourly rate, user 09.12.2026): 600 for a 12-hour day = 50/h,
+    every hour was paid → premium only: 2 × 12.5 + 1.6 × 25 = 65 a day × 20 days."""
+    s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1),
+            amount=600, stype="daily", shift=("07:00", "19:00"))
+    assert near(s.period_month_records[0].salary_hourly, 50, "0.0001")
+    assert s.period_month_records[0].daily_pay_covers_hours is None
+    assert near(amounts(s)["overtime"][0], 20 * 65)
+
+
+def test_monthly_not_global_claims_premium_only():
+    """Monthly not marked global (default): 9,100 → 50/h, 8 OT hours at 25% = 100."""
+    s = run(date(2024, 1, 7), date(2024, 1, 13), shift=("08:00", "18:00"), amount=9100, stype="monthly",
+            filing=date(2025, 1, 1))
+    assert near(amounts(s)["overtime"][0], 100)
+
+
+def test_monthly_salary_overtime_claimed_in_full():
+    """User decision 09.12.2026: a monthly salary marked global pays for 182 regular hours only.
+    7–11.01.2024, Sun–Thu 08:00–18:00 (10 h), 9,100 ₪/month → 50/h (scope 1).
+    Each day 1.6 h over 8.4 → 8 h at 125% (base + premium) × 50 = 500 (premium only would be 100)."""
+    s = run(date(2024, 1, 7), date(2024, 1, 13), shift=("08:00", "18:00"), amount=9100, stype="monthly",
+            filing=date(2025, 1, 1), glob=True)
+    assert near(s.period_month_records[0].salary_hourly, 50, "0.0001")
+    assert near(amounts(s)["overtime"][0], 500)
+
+
+class TestWorkOnHolidays:
+    """User decision 09.12.2026: the worker worked on holidays by default. A holiday shift is
+    priced like the rest day from the holiday's entry to its exit (Tel Aviv: Pesach 2024 from
+    22.04 18:57 to 23.04 19:56), the holiday eve is an eve of rest (threshold 7), and holiday
+    pay is due on top of the pay for the work.
+    Week 21–27.04.2024, Sun–Thu 08:00–18:00 (10 h), 50 ₪/h."""
+
+    WEEK = dict(start=date(2024, 4, 21), end=date(2024, 4, 27), shift=("08:00", "18:00"), filing=date(2025, 6, 1))
+
+    def test_worked_holiday_priced_as_rest_day(self):
+        # Sun 21, Wed 24, Thu 25: 1.6 h over 8.4 × 25% × 50 = 20 each → 60
+        # Mon 22 (eve, threshold 7): 3 h over: 2 × 12.5 + 1 × 25 = 50
+        # Tue 23 (holiday, all inside the window): 8.4 × 50% × 50 + 1.6 × 75% × 50 = 210 + 60 = 270
+        s = run(**self.WEEK, holiday_work=True)
+        assert len(s.shifts) == 5
+        assert near(amounts(s)["overtime"][0], 380)
+
+    def test_holiday_not_worked(self):
+        # Same week, holidays not worked: Tue 23 has no shift → 60 + 50 = 110
+        s = run(**self.WEEK, holiday_work=False)
+        assert len(s.shifts) == 4
+        assert near(amounts(s)["overtime"][0], 110)
+
+    def test_holiday_pay_on_top_and_travel(self):
+        # 01.01–30.04.2024, 8.4 h days: eligible from 01.04 → Pesach 23.4 (Tue) + 29.4 (Mon)
+        # = 2 × 420 = 840 whether or not the holidays were worked; worked → 2 more travel days
+        kw = dict(start=date(2024, 1, 1), end=date(2024, 4, 30), filing=date(2025, 6, 1))
+        worked, off = run(**kw, holiday_work=True), run(**kw, holiday_work=False)
+        assert near(amounts(worked)["holidays"][0], 840) and near(amounts(off)["holidays"][0], 840)
+        assert near(amounts(worked)["travel"][0] - amounts(off)["travel"][0], 2 * D("22.60"))
+
+    def test_app_default_is_worked(self):
+        from app.ssot import SSOTInput as I
+        assert I().worked_on_holidays is True

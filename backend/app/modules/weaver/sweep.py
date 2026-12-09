@@ -235,6 +235,7 @@ def build_effective_periods(
             salary_amount=st.amount if hasattr(st, 'amount') else Decimal("0"),
             salary_type=st.type if hasattr(st, 'type') else None,
             salary_net_or_gross=st.net_or_gross if hasattr(st, 'net_or_gross') else None,
+            salary_is_global=getattr(st, 'is_global', None),
         ))
 
     return result

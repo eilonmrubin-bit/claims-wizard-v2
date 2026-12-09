@@ -202,6 +202,9 @@ class SalaryTier:
     amount: Decimal = Decimal("0")
     type: SalaryType = SalaryType.HOURLY
     net_or_gross: NetOrGross = NetOrGross.GROSS
+    # Global pay (a fixed amount that does not grow with overtime), marked by the user:
+    # the base of overtime hours was never paid. Unmarked (None/False) = fixed hourly rate.
+    is_global: bool | None = None
 
 
 @dataclass
@@ -246,6 +249,9 @@ class SSOTInput:
     district: District = District.TEL_AVIV
     industry: str = "general"
     filing_date: date | None = None
+    # The worker worked on holidays that fell on pattern work days (default yes, user
+    # decision 09.12.2026): the shifts stay and their hours are priced like the rest day.
+    worked_on_holidays: bool = True
     termination_reason: TerminationReason | None = None  # Required for severance
 
     # Training fund
@@ -292,6 +298,7 @@ class EffectivePeriod:
     salary_amount: Decimal = Decimal("0")
     salary_type: SalaryType = SalaryType.HOURLY
     salary_net_or_gross: NetOrGross = NetOrGross.GROSS
+    salary_is_global: bool | None = None
 
 
 @dataclass
@@ -373,6 +380,8 @@ class PricingBreakdown:
     claim_multiplier: Decimal = Decimal("0")  # 0.00/0.25/0.50/0.75/1.00
     hourly_wage: Decimal = Decimal("0")
     claim_amount: Decimal = Decimal("0")
+    # Hours beyond the full day a daily wage pays for: claimed at the full rate
+    unpaid_base: bool = False
 
 
 @dataclass
@@ -485,6 +494,12 @@ class PeriodMonthRecord:
     salary_hourly: Decimal = Decimal("0")
     salary_daily: Decimal = Decimal("0")
     salary_monthly: Decimal = Decimal("0")
+    # Daily / per-shift wage on a fixed weekly pattern: the legal full day it pays for
+    # (8.4 / 8). Hours beyond it in a day were unpaid → claimed in full in overtime.
+    daily_pay_covers_hours: Decimal | None = None
+    # Monthly (global) salary pays for 182 × scope regular hours only: every overtime
+    # hour was unpaid → claimed in full (user decision 09.12.2026)
+    overtime_base_unpaid: bool = False
 
 
 # =============================================================================
@@ -1198,6 +1213,8 @@ class LimitationResults:
     windows: list[LimitationWindow] = field(default_factory=list)
     per_right: dict[str, RightLimitationResult] = field(default_factory=dict)
     timeline_data: TimelineData = field(default_factory=TimelineData)
+    # True when no filing date was entered and the calculation date was used instead
+    filing_date_is_calculation_date: bool = False
 
 
 # =============================================================================

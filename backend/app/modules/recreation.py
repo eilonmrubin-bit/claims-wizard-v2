@@ -249,10 +249,13 @@ def _compute_segments(
     industry: str,
     all_effective_dates: list[date],
     get_recreation_day_value: Callable[[date, str], tuple[Decimal, date]],
+    employment_periods: list[EmploymentPeriod] | None = None,
 ) -> list[RecreationDayValueSegment]:
     """Compute day value segments for an employment year.
 
-    Segments split the year at each effective_date change point.
+    Segments split the year at each effective_date change point. Each segment is weighted
+    by the days the worker was EMPLOYED in it: a break in employment (unpaid leave) does not
+    count toward the value split (user decision 09.12.2026).
     """
     # Find effective_dates that fall within (year_start, year_end]
     # We use > year_start because the year_start value is already covered
@@ -266,6 +269,16 @@ def _compute_segments(
     if total_days_in_year <= 0:
         return []
 
+    def employed_days(a: date, b: date) -> int:
+        if not employment_periods:
+            return (b - a).days + 1
+        return sum(
+            max(0, (min(b, ep.end) - max(a, ep.start)).days + 1)
+            for ep in employment_periods
+        )
+
+    total_employed = employed_days(year_start, year_end)
+
     segments = []
     for i in range(len(boundaries) - 1):
         seg_start = boundaries[i]
@@ -277,8 +290,10 @@ def _compute_segments(
         day_value, effective_date = get_recreation_day_value(seg_start, industry)
 
         # Calculate weight
-        days_in_segment = (seg_end - seg_start).days + 1
-        weight = Decimal(days_in_segment) / Decimal(total_days_in_year)
+        if total_employed > 0:
+            weight = Decimal(employed_days(seg_start, seg_end)) / Decimal(total_employed)
+        else:
+            weight = Decimal((seg_end - seg_start).days + 1) / Decimal(total_days_in_year)
 
         # Calculate segment value
         segment_value = weight * entitled_days * day_value
@@ -410,6 +425,7 @@ def compute_recreation(
             industry,
             all_effective_dates,
             get_recreation_day_value,
+            employment_periods,
         )
 
         # Calculate entitled_value as sum of segment values

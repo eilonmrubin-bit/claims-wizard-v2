@@ -121,6 +121,18 @@ scripts/generate_shabbat_times.py
 
 ---
 
+## 1א. holiday_times — כניסת חג ויציאתו
+
+```
+data/holiday_times/{district}.csv        # אותם שמות קבצים כמו shabbat_times
+date,holiday_id,entry,exit
+2024-04-23,pesach,18:57,19:56
+```
+
+- שורה לכל חג ב-`holiday_dates.csv`. `date` = יום החג. `entry` = הדלקת נרות בערב החג (date − 1), `exit` = הבדלה ביום החג.
+- אותה שיטה ואותם מנהגי עיר כמו shabbat_times. סקריפט: `scripts/generate_holiday_times.py` (רץ אחרי generate_holiday_dates).
+- שימוש: חלון מנוחה של חג וערב חג בשעות נוספות (overtime-calculation §7.1, החלטת המשתמש 09.12.2026).
+
 ## 2. holiday_dates — תאריכי חגים
 
 ### מיקום
@@ -262,7 +274,7 @@ general,1990-01-01,378.00
 general,2023-07-01,418.00
 general,2026-07-01,451.50
 ...
-cleaning,2023-07-01,471.40
+cleaning,2023-07-01,451.50
 ```
 
 | עמודה | סוג | תיאור |

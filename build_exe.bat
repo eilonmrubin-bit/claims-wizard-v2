@@ -11,6 +11,7 @@ call npm install || goto :error
 call npm run build || goto :error
 
 :: Package backend + frontend into one EXE (saved cases are NOT bundled)
+:: Keep these options in step with .github/workflows/release.yml (the published build)
 cd /d %~dp0backend
 call poetry install --no-root || goto :error
 call poetry run python -m pip install pyinstaller || goto :error
@@ -24,6 +25,7 @@ call poetry run pyinstaller --noconfirm --clean --onefile --noconsole ^
   --add-data "%~dp0backend\settings.json;." ^
   --add-data "%~dp0backend\data\*.csv;data" ^
   --add-data "%~dp0backend\data\shabbat_times;data\shabbat_times" ^
+  --add-data "%~dp0backend\data\holiday_times;data\holiday_times" ^
   --add-data "%~dp0backend\data\travel_allowance;data\travel_allowance" ^
   --add-data "%~dp0backend\data\meal_allowance;data\meal_allowance" ^
   --collect-submodules uvicorn ^

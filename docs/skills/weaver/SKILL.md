@@ -331,6 +331,7 @@ function buildEffectivePeriods(merged_atoms, work_patterns, salary_tiers):
       salary_amount: st.amount,
       salary_type: st.type,
       salary_net_or_gross: st.net_or_gross
+      salary_is_global: st.is_global
     })
 
   return result
@@ -752,7 +753,7 @@ WP1: shifts = [{06:00-14:00}, {16:00-22:00}]
 1. **DO NOT** ממלאים ברירות מחדל ליום לא מכוסה. אם salary_tier חסר ליום — שגיאת ולידציה.
 2. **DO NOT** ממזגים effective_periods מ-employment_periods שונות. תקופת העסקה שונה = תקופה אפקטיבית נפרדת תמיד.
 3. **DO NOT** מחשבים effective_periods יום-יום. ה-sweep line עובד על גבולות בלבד — O(n) תקופות, לא O(n) ימים. רק שלב 3 סורק יום-יום.
-4. **DO NOT** שמים לוגיקת חגים במארג. `is_work_day` = דפוס שבועי בלבד. חג שחל ביום עבודה מטופל אחרי המארג ב-pipeline שלב 1b (החלטת המשתמש, 08.12.2026): התבניות מתרוקנות ו-`holiday_name` נכתב — אין משמרת, שעות נוספות או נסיעות ביום החג.
+4. **DO NOT** שמים לוגיקת חגים במארג. `is_work_day` = דפוס שבועי בלבד. חג שחל ביום עבודה מטופל אחרי המארג ב-pipeline שלב 1b (החלטת המשתמש, 08.12.2026): כש-`worked_on_holidays = false` התבניות מתרוקנות ו-`holiday_name` נכתב — אין משמרת, שעות נוספות או נסיעות ביום החג. כש-`true` (ברירת מחדל, 09.12.2026) המשמרות נשארות.
 5. **DO NOT** משמיטים daily_records לימים שלא עבד בהם (בתוך employment_period). שבתות, ימי חופש בדפוס, וכו' — כולם צריכים רשומה.
 6. **DO NOT** מייצרים daily_records לימי פער (בין employment_periods). פער = לא מועסק = אין רשומה.
 7. **DO NOT** מניחים שצירים ממויינים. תמיד למיין לפני עיבוד.

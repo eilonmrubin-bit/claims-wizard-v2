@@ -114,6 +114,10 @@ def get_breaks_for_day(
         per_day_config = ep.pattern_per_day[dow]
         if hasattr(per_day_config, 'breaks') and per_day_config.breaks:
             return list(per_day_config.breaks)
+        # A day defined with its own shifts and no breaks has no break; it must not
+        # inherit the default break (salary conversion reads it the same way).
+        if getattr(per_day_config, 'shifts', None):
+            return []
 
     # Fall back to default
     if ep.pattern_default_breaks:
