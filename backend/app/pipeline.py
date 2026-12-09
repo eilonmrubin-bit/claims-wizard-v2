@@ -560,18 +560,9 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 for pmr in ssot.period_month_records
             }
 
-            # Key name differs between the SSOT skill (employer_paid_rest_premium) and the
-            # overtime skill (employer_paid_rest); accept both.
-            ot_toggles = ssot.input.right_toggles.get("overtime", {})
-            employer_paid_rest = bool(
-                ot_toggles.get("employer_paid_rest_premium", False)
-                or ot_toggles.get("employer_paid_rest", False)
-            )
-
             ssot.shifts = run_pricing(
                 shifts=ssot.shifts,
                 period_month_records=pmr_lookup,
-                employer_paid_rest_premium=employer_paid_rest,
             )
 
             # Build overtime result

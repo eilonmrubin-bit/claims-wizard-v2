@@ -138,7 +138,6 @@ SSOT.input {
   // דוגמה:
   // {
   //   "overtime": {
-  //     "employer_paid_rest_premium": false,    // השבתה
   //     "employer_paid_base_salary": false       // השבתה
   //   },
   //   "salary_completion": {
