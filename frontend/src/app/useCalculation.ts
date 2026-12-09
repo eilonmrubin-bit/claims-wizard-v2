@@ -1,0 +1,150 @@
+import type { Dispatch, SetStateAction } from 'react';
+import { message } from 'antd';
+import { breakToTimeRange, convertPerDayForBackend } from './helpers';
+import type { AutoSave } from './types';
+import type { SSOTInput, PatternType } from '../types';
+
+export function useCalculation({ formData, caseId, save, setLoading, setError, setResult }: {
+  formData: SSOTInput;
+  caseId: AutoSave['caseId'];
+  save: AutoSave['save'];
+  setLoading: Dispatch<SetStateAction<boolean>>;
+  setError: Dispatch<SetStateAction<string | null>>;
+  setResult: Dispatch<SetStateAction<Record<string, unknown> | null>>;
+}) {
+  // Build pattern_sources for patterns that need translation
+  // Returns backend-compatible format (may differ from frontend types)
+  const buildPatternSources = () => {
+    return formData.work_patterns
+      .filter(p => p.pattern_type && p.pattern_type !== 'weekly_simple')
+      .map(p => {
+        let level_c_data = p.pattern_type === 'statistical' ? p.level_c : undefined;
+
+        // Convert time_range mode to shifts/breaks format for Level C
+        if (level_c_data && level_c_data.input_mode === 'time_range') {
+          level_c_data = {
+            ...level_c_data,
+            day_types: level_c_data.day_types.map(dt => {
+              if (dt.shift_start && dt.shift_end) {
+                const shifts = [{ start_time: dt.shift_start, end_time: dt.shift_end }];
+                const breakRange = breakToTimeRange(dt.break_minutes, dt.shift_start, dt.shift_end);
+                return {
+                  ...dt,
+                  hours: 0, // Backend will calculate from shifts
+                  shifts,
+                  breaks: breakRange ? [breakRange] : undefined,
+                };
+              }
+              return dt;
+            }),
+          };
+        }
+
+        // Convert cyclic pattern to backend format
+        const level_b_data = p.pattern_type === 'cyclic' && p.level_b ? {
+          cycle_length: p.level_b.cycle.reduce((sum, w) => sum + (w.repeats || 1), 0),
+          cycle: p.level_b.cycle.flatMap(week => {
+            const reps = week.repeats || 1;
+            const convertedPerDay = convertPerDayForBackend(week.per_day, week.work_days);
+            const item = {
+              id: p.id,
+              start: p.start,
+              end: p.end,
+              work_days: convertedPerDay.work_days,
+              default_shifts: [],
+              default_breaks: [],
+              per_day: convertedPerDay.per_day,
+            };
+            return Array(reps).fill(item);
+          }),
+        } : undefined;
+
+        return {
+          id: p.id,
+          type: p.pattern_type as PatternType,
+          start: p.start,
+          end: p.end,
+          level_c_data,
+          level_b_data,
+        };
+      });
+  };
+
+  // Submit handler
+  // dataOverride: calculate with this input (used by the results screen); keepResult: don't blank the results while recalculating
+  const handleCalculate = async (dataOverride?: SSOTInput, keepResult = false) => {
+    const formData_ = dataOverride ?? formData;
+    setLoading(true);
+    setError(null);
+    if (!keepResult) setResult(null);
+
+    try {
+      const patternSources = buildPatternSources();
+
+      // Convert per_day for all work patterns before sending
+      const convertedWorkPatterns = formData_.work_patterns.map(wp => {
+        if (wp.per_day) {
+          const converted = convertPerDayForBackend(wp.per_day, wp.work_days || []);
+          return {
+            ...wp,
+            per_day: converted.per_day,
+            work_days: converted.work_days,
+          };
+        }
+        return wp;
+      });
+
+      const requestBody = {
+        ...formData_,
+        work_patterns: convertedWorkPatterns,
+        pattern_sources: patternSources.length > 0 ? patternSources : undefined,
+      };
+
+      const response = await fetch('/calculate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(requestBody),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        // Handle error response
+        const errorDetail = data.detail;
+        if (errorDetail && errorDetail.errors) {
+          const errorMessages = errorDetail.errors
+            .map((e: { message: string }) => e.message)
+            .join('\n');
+          setError(errorMessages);
+        } else {
+          setError('שגיאה בחישוב');
+        }
+      } else {
+        setResult(data.ssot);
+        message.success('החישוב הושלם בהצלחה');
+
+        // Auto-save with computed results as cache
+        if (caseId) {
+          await save(formData_, {
+            input_hash: '', // Will be computed by backend
+            computed_at: new Date().toISOString(),
+            ssot: data.ssot,
+          });
+        }
+      }
+    } catch (err) {
+      setError(`שגיאת תקשורת: ${err instanceof Error ? err.message : 'לא ידוע'}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return {
+    buildPatternSources,
+    handleCalculate,
+  };
+}
+
+export type Calculation = ReturnType<typeof useCalculation>;

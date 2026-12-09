@@ -1,0 +1,331 @@
+import { Form, InputNumber, Button, Select, TimePicker, Radio, Card, Divider, Row, Col, Tooltip, Popover } from 'antd';
+import { PlusOutlined, DeleteOutlined, PushpinOutlined } from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { BREAK_LAW_NOTE } from '../constants';
+import type { EditorSectionProps } from '../types';
+import DateInput from '../../components/DateInput';
+import { HelpLabel } from '../../components/Help';
+import PatternTypePicker from '../../components/PatternTypePicker';
+import WeekPanel from '../../components/WeekPanel';
+import { fieldHelp } from '../../helpTexts';
+import type { CountPeriod, NightPlacement, ShiftInputMode } from '../../types';
+
+export type PatternsSectionProps = Pick<
+  EditorSectionProps,
+  | 'formData'
+  | 'updateField'
+  | 'copiedWeek'
+  | 'addWorkPattern'
+  | 'updateWorkPattern'
+  | 'removeWorkPattern'
+  | 'updateDayType'
+  | 'updateNightPlacement'
+  | 'updateLevelCInputMode'
+  | 'switchPatternType'
+  | 'updateCycleWeek'
+  | 'updateWeekRepeats'
+  | 'removeCycleWeek'
+  | 'copyWeek'
+  | 'pasteWeek'
+  | 'addCycleWeek'
+  | 'snapWorkPatternToMultiple'
+  | 'snapWorkPatternToAll'
+  | 'renderSnapContent'
+>;
+
+export default function PatternsSection({
+  formData,
+  updateField,
+  copiedWeek,
+  addWorkPattern,
+  updateWorkPattern,
+  removeWorkPattern,
+  updateDayType,
+  updateNightPlacement,
+  updateLevelCInputMode,
+  switchPatternType,
+  updateCycleWeek,
+  updateWeekRepeats,
+  removeCycleWeek,
+  copyWeek,
+  pasteWeek,
+  addCycleWeek,
+  snapWorkPatternToMultiple,
+  snapWorkPatternToAll,
+  renderSnapContent,
+}: PatternsSectionProps) {
+  return (
+    <div>
+      {formData.work_patterns.map((pattern, pIndex) => (
+        <Card
+          key={pattern.id}
+          title={`דפוס עבודה ${pIndex + 1}`}
+          extra={
+            <Button
+              type="text"
+              danger
+              icon={<DeleteOutlined />}
+              onClick={() => removeWorkPattern(pIndex)}
+            />
+          }
+          style={{ marginBottom: 16 }}
+        >
+          <Row gutter={16}>
+            <Col span={11}>
+              <Form.Item label="תאריך התחלה">
+                <DateInput
+                  value={pattern.start}
+                  onChange={(v) => updateWorkPattern(pIndex, 'start', v)}
+                  style={{ width: '100%' }}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={11}>
+              <Form.Item label="תאריך סיום">
+                <DateInput
+                  value={pattern.end}
+                  onChange={(v) => updateWorkPattern(pIndex, 'end', v)}
+                  style={{ width: '100%' }}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={2} className="field-aside">
+              <Popover
+                content={renderSnapContent(
+                  pattern.id,
+                  (indices) => snapWorkPatternToMultiple(pIndex, indices),
+                  () => snapWorkPatternToAll(pIndex)
+                )}
+                trigger="click"
+                placement="bottomRight"
+              >
+                <Tooltip title="הצמדה לתקופות העסקה: לחץ כדי להעתיק את תאריכי תקופה אחת או יותר לכאן">
+                  <Button
+                    type="default"
+                    size="small"
+                    icon={<PushpinOutlined />}
+                  />
+                </Tooltip>
+              </Popover>
+            </Col>
+          </Row>
+
+          <Form.Item label="סוג דפוס">
+            <PatternTypePicker
+              value={pattern.pattern_type || 'weekly_simple'}
+              onChange={(v) => switchPatternType(pIndex, v)}
+            />
+          </Form.Item>
+
+          {/* Level C (Statistical) Form */}
+          {pattern.pattern_type === 'statistical' && pattern.level_c && (
+            <>
+              {/* Input mode selector */}
+              <Form.Item label={<HelpLabel text="אופן הזנה" help={fieldHelp.inputMode} />} style={{ marginBottom: 8 }}>
+                <Radio.Group
+                  value={pattern.level_c.input_mode || 'duration'}
+                  onChange={(e) => updateLevelCInputMode(pIndex, e.target.value as ShiftInputMode)}
+                  size="small"
+                >
+                  <Radio value="duration">אורך (שעות)</Radio>
+                  <Radio value="time_range">טווח (שעה-שעה)</Radio>
+                </Radio.Group>
+              </Form.Item>
+
+              <Divider>סוגי משמרות</Divider>
+              {pattern.level_c.day_types.map((dayType, dtIndex) => {
+                const labels: Record<string, string> = {
+                  regular: 'יום רגיל',
+                  eve_of_rest: 'ערב מנוחה',
+                  rest_day: 'יום מנוחה',
+                  night: 'לילה',
+                };
+                const levelCMode = pattern.level_c?.input_mode || 'duration';
+                return (
+                  <Row key={dayType.type_id} gutter={8} align="middle" style={{ marginBottom: 8 }}>
+                    <Col span={3}>
+                      <span style={{ color: 'var(--c-text-2)' }}>{labels[dayType.type_id]}:</span>
+                    </Col>
+                    <Col span={3}>
+                      <InputNumber
+                        value={dayType.count}
+                        onChange={(v) => updateDayType(pIndex, dtIndex, 'count', v || 0)}
+                        min={0}
+                        max={dayType.count_period === 'weekly' ? 7 : 31}
+                        precision={1}
+                        step={0.5}
+                        style={{ width: '100%' }}
+                        addonAfter="ימים"
+                      />
+                    </Col>
+                    <Col span={3}>
+                      <Select
+                        value={dayType.count_period}
+                        onChange={(v) => updateDayType(pIndex, dtIndex, 'count_period', v as CountPeriod)}
+                        style={{ width: '100%' }}
+                        size="small"
+                      >
+                        <Select.Option value="weekly">לשבוע</Select.Option>
+                        <Select.Option value="monthly">לחודש</Select.Option>
+                      </Select>
+                    </Col>
+                    {levelCMode === 'duration' ? (
+                      <Col span={4}>
+                        <InputNumber
+                          value={dayType.hours}
+                          onChange={(v) => updateDayType(pIndex, dtIndex, 'hours', v || 0)}
+                          min={0}
+                          max={dayType.type_id === 'night' ? 12 : 14}
+                          precision={1}
+                          step={0.5}
+                          style={{ width: '100%' }}
+                          addonAfter="שעות"
+                        />
+                      </Col>
+                    ) : (
+                      <>
+                        <Col span={3}>
+                          <TimePicker
+                            value={dayType.shift_start ? dayjs(dayType.shift_start, 'HH:mm:ss') : null}
+                            onChange={(d) => updateDayType(pIndex, dtIndex, 'shift_start', d ? d.format('HH:mm:ss') : '')}
+                            format="HH:mm"
+                            size="small"
+                            style={{ width: '100%' }}
+                            placeholder="התחלה"
+                          />
+                        </Col>
+                        <Col span={1} style={{ textAlign: 'center' }}>-</Col>
+                        <Col span={3}>
+                          <TimePicker
+                            value={dayType.shift_end ? dayjs(dayType.shift_end, 'HH:mm:ss') : null}
+                            onChange={(d) => updateDayType(pIndex, dtIndex, 'shift_end', d ? d.format('HH:mm:ss') : '')}
+                            format="HH:mm"
+                            size="small"
+                            style={{ width: '100%' }}
+                            placeholder="סיום"
+                          />
+                        </Col>
+                      </>
+                    )}
+                    <Col span={5}>
+                      <Tooltip title={BREAK_LAW_NOTE}>
+                      <InputNumber
+                        value={dayType.break_minutes}
+                        onChange={(v) => updateDayType(pIndex, dtIndex, 'break_minutes', v || 0)}
+                        min={0}
+                        max={180}
+                        precision={0}
+                        size="small"
+                        style={{ width: '100%', minWidth: 120 }}
+                        addonBefore="הפ'"
+                        addonAfter="דק'"
+                      />
+                      </Tooltip>
+                    </Col>
+                  </Row>
+                );
+              })}
+
+              {/* Night placement - only show if night count > 0 */}
+              {(pattern.level_c?.day_types.find(dt => dt.type_id === 'night')?.count ?? 0) > 0 && (
+                <Form.Item label={<HelpLabel text="שיבוץ לילות" help={fieldHelp.nightPlacement} />} style={{ marginTop: 16 }}>
+                  <Radio.Group
+                    value={pattern.level_c.night_placement}
+                    onChange={(e) => updateNightPlacement(pIndex, e.target.value as NightPlacement)}
+                  >
+                    <Radio value="employer_favor">לטובת מעביד</Radio>
+                    <Radio value="employee_favor">לטובת עובד</Radio>
+                    <Radio value="average">ממוצע</Radio>
+                  </Radio.Group>
+                </Form.Item>
+              )}
+            </>
+          )}
+
+          {/* Level A (Weekly Simple) Form - WeekPanel */}
+          {(pattern.pattern_type === 'weekly_simple' || !pattern.pattern_type) && (
+            <WeekPanel
+              workDays={pattern.work_days}
+              perDay={pattern.per_day || {}}
+              restDay={formData.rest_day}
+              inputMode={pattern.input_mode || 'time_range'}
+              onInputModeChange={(mode) => updateWorkPattern(pIndex, 'input_mode', mode)}
+              onChange={(workDays, perDay) => {
+                const updated = [...formData.work_patterns];
+                updated[pIndex] = { ...updated[pIndex], work_days: workDays, per_day: perDay };
+                updateField('work_patterns', updated);
+              }}
+            />
+          )}
+
+          {/* Level B (Cyclic) Form */}
+          {pattern.pattern_type === 'cyclic' && pattern.level_b && (
+            <>
+              <div className="wp-cycle">
+                {pattern.level_b.cycle.map((week, wIndex) => (
+                  <WeekPanel
+                    key={wIndex}
+                    workDays={week.work_days}
+                    perDay={week.per_day}
+                    restDay={formData.rest_day}
+                    inputMode={pattern.input_mode || 'time_range'}
+                    onInputModeChange={(mode) => updateWorkPattern(pIndex, 'input_mode', mode)}
+                    onChange={(wd, pd) => updateCycleWeek(pIndex, wIndex, wd, pd)}
+                    weekIndex={wIndex}
+                    onCopyWeek={() => copyWeek(pIndex, wIndex)}
+                    onPasteWeek={() => pasteWeek(pIndex, wIndex)}
+                    hasCopiedWeek={copiedWeek !== null}
+                    showDayHeader={wIndex === 0}
+                    rowLabel={
+                      <div className="wp-row-title">
+                        <span className="wp-row-name">שבוע {wIndex + 1}</span>
+                        <span className="wp-row-repeats">
+                          <span>חוזר</span>
+                          <InputNumber
+                            value={week.repeats || 1}
+                            onChange={(v) => updateWeekRepeats(pIndex, wIndex, v || 1)}
+                            min={1}
+                            max={20}
+                            size="small"
+                            style={{ width: 52 }}
+                          />
+                          <span>פעמים</span>
+                        </span>
+                        {pattern.level_b!.cycle.length > 2 && (
+                          <Tooltip title="מחק שבוע">
+                            <Button
+                              type="text"
+                              danger
+                              size="small"
+                              icon={<DeleteOutlined />}
+                              onClick={() => removeCycleWeek(pIndex, wIndex)}
+                              aria-label={`מחק שבוע ${wIndex + 1}`}
+                            />
+                          </Tooltip>
+                        )}
+                      </div>
+                    }
+                  />
+                ))}
+              </div>
+
+              <Button
+                type="dashed"
+                size="small"
+                onClick={() => addCycleWeek(pIndex)}
+                disabled={pattern.level_b.cycle.length >= 52}
+                icon={<PlusOutlined />}
+                style={{ marginTop: 12 }}
+              >
+                הוסף שבוע
+              </Button>
+            </>
+          )}
+        </Card>
+      ))}
+      <Button type="dashed" onClick={addWorkPattern} icon={<PlusOutlined />} block>
+        הוסף דפוס עבודה
+      </Button>
+    </div>
+  );
+}

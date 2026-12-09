@@ -1,0 +1,34 @@
+import { Form, Input, Row, Col } from 'antd';
+import type { EditorSectionProps } from '../types';
+
+export type CaseSectionProps = Pick<
+  EditorSectionProps,
+  | 'formData'
+  | 'updateNestedField'
+>;
+
+export default function CaseSection({ formData, updateNestedField }: CaseSectionProps) {
+  return (
+    <Row gutter={16}>
+      <Col span={12}>
+        <Form.Item label="שם התיק">
+          <Input
+            value={formData.case_metadata.case_name}
+            onChange={(e) => updateNestedField('case_metadata', 'case_name', e.target.value)}
+            placeholder="לדוגמה: תיק אחמד נגד חברה בע״מ"
+          />
+        </Form.Item>
+      </Col>
+      <Col span={12}>
+        <Form.Item label="הערות">
+          <Input.TextArea
+            value={formData.case_metadata.notes}
+            onChange={(e) => updateNestedField('case_metadata', 'notes', e.target.value)}
+            placeholder="הערות נוספות..."
+            rows={2}
+          />
+        </Form.Item>
+      </Col>
+    </Row>
+  );
+}
