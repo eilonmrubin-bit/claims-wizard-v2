@@ -20,7 +20,7 @@ export const buildTheme = (mode: ColorMode) => ({
         colorWarning: '#FDB022',
         colorSuccess: '#32D583',
         borderRadius: 6,
-        fontFamily: "'Frank Ruhl Libre', 'David', 'Times New Roman', serif",
+        fontFamily: "'Shekel Sign', 'Frank Ruhl Libre', 'David', 'Times New Roman', serif",
       }
     : {
         colorPrimary: '#2F3437',
@@ -36,6 +36,6 @@ export const buildTheme = (mode: ColorMode) => ({
         colorWarning: '#B54708',
         colorSuccess: '#039855',
         borderRadius: 6,
-        fontFamily: "'Frank Ruhl Libre', 'David', 'Times New Roman', serif",
+        fontFamily: "'Shekel Sign', 'Frank Ruhl Libre', 'David', 'Times New Roman', serif",
       },
 });

@@ -100,6 +100,17 @@
 .lim-seg-expired { background: var(--lim-expired); color: var(--lim-expired-ink); }
 .lim-seg-worked { background: var(--lim-worked); color: var(--lim-worked-ink); }
 
+.lim-seg-text {
+  /* Above the freeze hatching drawn over the bar, on the segment's own colour */
+  position: relative;
+  z-index: 2;
+  background: inherit;
+  padding: 0 6px;
+  border-radius: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .lim-hatch {
   background-color: transparent;
   background-image: repeating-linear-gradient(135deg, var(--lim-freeze) 0 2px, transparent 2px 6px);

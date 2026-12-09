@@ -328,7 +328,7 @@ TimelineData {
 
 - Hovering over the excluded zone shows: "תקופה זו התיישנה — X חודשים, ₪Y הוחרגו מהתביעה"
 - Hovering over a freeze period shows: "הקפאת [name] — [start] עד [end] ([days] ימים)"
-- Hovering over the claimable zone shows: "תקופה תבעית — X חודשים"
+- Hovering over the claimable zone shows: "תקופת התביעה: X חודשים" and, on the next line, the date range
 - Hovering over the gap between base and effective markers shows: "הארכה בשל הקפאות — [days] ימים"
 
 ---

@@ -10,9 +10,11 @@ import {
   Typography,
   Alert,
   Button,
+  FloatButton,
 } from 'antd';
 import {
   DownloadOutlined,
+  ArrowUpOutlined,
 } from '@ant-design/icons';
 import type { SSOTInput } from './types';
 import type { ClaimSummary, OvertimeAlternativeResult, OvertimeResult, ShiftData, WeekData, HolidaysResult, SeveranceResult, RecreationResult, VacationResult, PensionResult, TrainingFundResult, TravelResult, MealAllowanceResult, LimitationResults, TotalEmployment, SeniorityTotals, DeductionResult, EffectivePeriodData, PeriodMonthRecord, MonthAggregate } from './results/types';
@@ -31,6 +33,8 @@ import { VacationBreakdown } from './results/rights/VacationBreakdown';
 import { TravelBreakdown } from './results/rights/TravelBreakdown';
 import { MealAllowanceBreakdown } from './results/rights/MealAllowanceBreakdown';
 import { LimitationTimeline } from './results/LimitationTimeline';
+import { limitationReason, plainReason } from './results/whyNot';
+import { usePreferences } from './preferences';
 import { EmploymentDetails } from './results/EmploymentDetails';
 import { ExcelExportButton } from './results/ExcelExportButton';
 import { ClaimExportButton } from './results/ClaimExportButton';
@@ -119,19 +123,45 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
   };
   const filingDate = limitation_results?.timeline_data?.filing_date;
   // A right switched off in the form is not claimed: its card is not shown
+  const { prefs } = usePreferences();
   const isOff = (rightId: string) => ssot.input?.right_toggles?.[rightId]?.enabled === false;
   // Severance is claimed but not calculated: no termination reason in the case input
   const severanceMissingReason = !!ssot.input && !ssot.input.termination_reason
     && !isOff('severance') && !rights_results?.severance;
 
+  // Nothing cut by limitation: the limitation card is left out (unless switched on), the summary says why
+  const limitationExcluded = (claim_summary?.per_right ?? []).reduce((sum, r) => sum + (r.limitation_excluded || 0), 0);
+  const limitationNote = limitationReason(limitation_results, limitationExcluded);
+  const showLimitationCard = !limitationNote || prefs.show_unaffected_limitation;
+  // Rights claimed in the form but not due: no section, a reason under the rights table
+  const notDue: { name: string; reason: string }[] = [];
+  const sev = rights_results?.severance;
+  if (sev && !sev.eligible && sev.ineligible_reason && !isOff('severance') && !severanceMissingReason) {
+    notDue.push({ name: 'פיצויי פיטורים', reason: plainReason(sev.ineligible_reason) });
+  }
+  const rec = rights_results?.recreation;
+  if (rec && !rec.entitled && rec.not_entitled_reason && rec.not_entitled_reason !== 'disabled' && !isOff('recreation')) {
+    notDue.push({ name: 'דמי הבראה', reason: plainReason(rec.not_entitled_reason) });
+  }
+  const tf = rights_results?.training_fund;
+  if (tf && !tf.eligible && tf.ineligible_reason && !isOff('training_fund')) {
+    notDue.push({ name: 'קרן השתלמות', reason: plainReason(tf.ineligible_reason) });
+  }
+
   return (
     <div className="results-view">
+      <FloatButton.BackTop
+        className="back-top"
+        icon={<ArrowUpOutlined />}
+        tooltip={{ title: 'חזרה למעלה', placement: 'right' }}
+        visibilityHeight={400}
+      />
       <Title level={2} style={{ color: 'var(--c-text)', textAlign: 'center', marginBottom: 24 }}>
         תוצאות החישוב
       </Title>
 
       {/* א. Summary Card */}
-      {claim_summary && <div style={{ marginBottom: 24 }}><SummaryCard summary={claim_summary} /></div>}
+      {claim_summary && <div style={{ marginBottom: 24 }}><SummaryCard summary={claim_summary} limitationNote={limitationNote} /></div>}
 
       {pattern_holidays && pattern_holidays.length > 0 && (
         <Alert
@@ -145,7 +175,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
 
       {/* ב. Rights Table */}
       {claim_summary?.per_right && claim_summary.per_right.length > 0 && (
-        <div style={{ marginBottom: 24 }}><RightsTable rights={claim_summary.per_right} deductionResults={deduction_results} /></div>
+        <div style={{ marginBottom: 24 }}><RightsTable rights={claim_summary.per_right} deductionResults={deduction_results} notDue={notDue} /></div>
       )}
 
       {severanceMissingReason && (
@@ -175,7 +205,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
       )}
 
       {/* ב2. Limitation Timeline */}
-      {limitation_results && limitation_results.windows?.length > 0 && (
+      {showLimitationCard && limitation_results && limitation_results.windows?.length > 0 && (
         <div style={{ marginBottom: 24 }}>
           <LimitationTimeline limitation={limitation_results} rights={claim_summary?.per_right} />
         </div>
@@ -200,7 +230,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
 
       {/* ד. Overtime Breakdown */}
       {rights_results?.overtime && (
-        <div style={{ marginBottom: 24 }}>
+        <div id="right-overtime" className="right-section" style={{ marginBottom: 24 }}>
           <OvertimeBreakdown
             overtime={rights_results.overtime}
             shifts={shifts}
@@ -218,7 +248,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
 
       {/* ה. Holidays Breakdown */}
       {rights_results?.holidays && (
-        <div style={{ marginBottom: 24 }}>
+        <div id="right-holidays" className="right-section" style={{ marginBottom: 24 }}>
           <HolidaysBreakdown
             holidays={rights_results.holidays}
             limitation={limitation_results?.per_right?.holidays}
@@ -231,7 +261,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
 
       {/* ו. Severance Breakdown */}
       {rights_results?.severance?.eligible && (
-        <div style={{ marginBottom: 24 }}>
+        <div id="right-severance" className="right-section" style={{ marginBottom: 24 }}>
           <SeveranceBreakdown
             severance={rights_results.severance}
             recreation={rights_results.recreation}
@@ -242,7 +272,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
 
       {/* ז. Recreation Breakdown */}
       {rights_results?.recreation && !isOff('recreation') && (
-        <div style={{ marginBottom: 24 }}>
+        <div id="right-recreation" className="right-section" style={{ marginBottom: 24 }}>
           <RecreationBreakdown
             recreation={rights_results.recreation}
             limitation={limitation_results?.per_right?.recreation}
@@ -254,7 +284,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
 
       {/* ז2. Pension Breakdown */}
       {rights_results?.pension && rights_results.pension.entitled && (
-        <div style={{ marginBottom: 24 }}>
+        <div id="right-pension" className="right-section" style={{ marginBottom: 24 }}>
           <PensionBreakdown
             pension={rights_results.pension}
             limitation={limitation_results?.per_right?.pension}
@@ -266,7 +296,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
 
       {/* ז3. Training Fund Breakdown */}
       {rights_results?.training_fund && !isOff('training_fund') && (
-        <div style={{ marginBottom: 24 }}>
+        <div id="right-training_fund" className="right-section" style={{ marginBottom: 24 }}>
           <TrainingFundBreakdown
             trainingFund={rights_results.training_fund}
             limitation={limitation_results?.per_right?.training_fund}
@@ -278,7 +308,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
 
       {/* ז4. Travel Breakdown */}
       {rights_results?.travel && rights_results.travel.grand_total_value > 0 && (
-        <div style={{ marginBottom: 24 }}>
+        <div id="right-travel" className="right-section" style={{ marginBottom: 24 }}>
           <TravelBreakdown
             travel={rights_results.travel}
             limitation={limitation_results?.per_right?.travel}
@@ -289,7 +319,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
 
       {/* ז5. Meal Allowance Breakdown */}
       {rights_results?.meal_allowance?.entitled && (
-        <div style={{ marginBottom: 24 }}>
+        <div id="right-meal_allowance" className="right-section" style={{ marginBottom: 24 }}>
           <MealAllowanceBreakdown
             mealAllowance={rights_results.meal_allowance}
             limitation={limitation_results?.per_right?.meal_allowance}
@@ -300,7 +330,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
 
       {/* ח. Vacation Breakdown */}
       {rights_results?.vacation && !isOff('vacation') && (
-        <div style={{ marginBottom: 24 }}>
+        <div id="right-vacation" className="right-section" style={{ marginBottom: 24 }}>
           <VacationBreakdown
             vacation={rights_results.vacation}
             limitation={limitation_results?.per_right?.vacation}

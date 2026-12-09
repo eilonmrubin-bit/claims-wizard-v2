@@ -20,6 +20,8 @@ export interface Preferences {
   show_empty_columns: boolean;
   /** Results: the limitation date without freezes (limitation timeline) */
   show_base_limitation: boolean;
+  /** Results: the limitation card even when limitation cuts nothing */
+  show_unaffected_limitation: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -35,6 +37,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   show_all_totals: false,
   show_empty_columns: false,
   show_base_limitation: false,
+  show_unaffected_limitation: false,
 };
 
 const CACHE_KEY = 'claims-wizard-preferences';

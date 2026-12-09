@@ -205,6 +205,9 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
               <Row title="מועד ההתיישנות ללא הקפאה" help="בכרטיס ההתיישנות, כשיש הקפאה: קו מקווקו במועד שבו הייתה מתחילה התקופה הנתבעת אילו לא היו הקפאות.">
                 <Switch checked={prefs.show_base_limitation} onChange={(on) => set({ show_base_limitation: on })} />
               </Row>
+              <Row title="כרטיס התיישנות כשלא חלה התיישנות" help="ציר ההתיישנות והשפעתה על כל זכות, גם כשלא התיישן דבר. כבוי: מוצגת רק השורה &quot;לא חלה התיישנות&quot; בסיכום התביעה.">
+                <Switch checked={prefs.show_unaffected_limitation} onChange={(on) => set({ show_unaffected_limitation: on })} />
+              </Row>
             </>
           )}
 

@@ -36,7 +36,11 @@ const Seg: React.FC<{
 }> = ({ span, s, e, className, tip, children }) => {
   const pos = placeRange(span, s, e);
   if (!pos) return null;
-  const el = <div className={`lim-seg ${className}`} style={pos}>{children}</div>;
+  const el = (
+    <div className={`lim-seg ${className}`} style={pos}>
+      {children && <span className="lim-seg-text">{children}</span>}
+    </div>
+  );
   return tip ? <Tooltip title={tip}>{el}</Tooltip> : el;
 };
 
@@ -100,13 +104,13 @@ export const DualBarTimeline: React.FC<Props> = ({
         <div className="lim-track">
           <Seg
             span={span} s={span.start} e={eff - DAY_MS} className="lim-seg-expired"
-            tip={<>תקופה זו התיישנה{excludedDurationDisplay ? ` — ${excludedDurationDisplay}` : ''}, {formatCurrency(excludedAmount)} הוחרגו מהתביעה</>}
+            tip={<>{excludedDurationDisplay ? `תקופה שהתיישנה: ${excludedDurationDisplay}` : 'תקופה שהתיישנה'}<br />{formatCurrency(excludedAmount)} הוחרגו מהתביעה</>}
           >
             התיישן
           </Seg>
           <Seg
             span={span} s={eff} e={filingDay} className="lim-seg-claim"
-            tip={<>תקופה תבעית{claimDisplay ? ` — ${claimDisplay}` : ''}: {range(eff, filingDay)}</>}
+            tip={<>{claimDisplay ? `תקופת התביעה: ${claimDisplay}` : 'תקופת התביעה'}<br />{range(eff, filingDay)}</>}
           >
             ניתן לתבוע
           </Seg>
