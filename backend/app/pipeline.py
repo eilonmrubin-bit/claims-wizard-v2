@@ -959,26 +959,35 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
                         year_start = date(year_result.year, 1, 1)
                         year_end = date(year_result.year, 12, 31)
                         if year_start <= filing_date and year_end >= effective_window_start:
-                            # Edge Case 10: If year is split by limitation, recalculate
-                            # election_day_value using only salary_daily from claimable months
-                            if (effective_window_start.year == year_result.year and
-                                    effective_window_start.month > 1):
-                                # Year is split - find max salary_daily from claimable months only
-                                adjusted_value = Decimal("0")
-                                for pmr in ssot.period_month_records:
-                                    pmr_year, pmr_month = pmr.month
-                                    if pmr_year == year_result.year:
-                                        # Month is claimable if it starts on or after effective_window_start
-                                        month_start = date(pmr_year, pmr_month, 1)
-                                        if month_start >= effective_window_start:
-                                            if pmr.salary_daily > adjusted_value:
-                                                adjusted_value = pmr.salary_daily
-                                # Use adjusted value (may be 0 if no claimable months have records)
-                                if adjusted_value > Decimal("0"):
-                                    claimable_amount += adjusted_value
-                            else:
-                                # Year is fully within window - use original value
-                                claimable_amount += year_result.election_day_value
+                            # A year cut by limitation: the choice day is claimed in proportion to
+                            # the employed days of that year inside the window (user decision
+                            # 09.12.2026), at its full value (highest daily salary of the year).
+                            employed_in_year = 0
+                            employed_in_window = 0
+                            for ep in ssot.input.employment_periods:
+                                a_ = max(year_start, ep.start)
+                                b_ = min(year_end, ep.end)
+                                if b_ < a_:
+                                    continue
+                                employed_in_year += (b_ - a_).days + 1
+                                w_a = max(a_, effective_window_start)
+                                w_b = min(b_, filing_date)
+                                if w_b >= w_a:
+                                    employed_in_window += (w_b - w_a).days + 1
+                            # Value: the highest daily salary among the months of the year that
+                            # are inside the window (limitation/SKILL.md edge case 10).
+                            day_value = year_result.election_day_value
+                            if employed_in_window < employed_in_year:
+                                in_window = [
+                                    pmr.salary_daily for pmr in ssot.period_month_records
+                                    if pmr.month[0] == year_result.year
+                                    and date(pmr.month[0], pmr.month[1], monthrange(*pmr.month)[1]) >= effective_window_start
+                                ]
+                                if in_window:
+                                    day_value = max(in_window)
+                            if employed_in_year > 0:
+                                claimable_amount += (day_value
+                                                     * Decimal(employed_in_window) / Decimal(employed_in_year))
 
                 excluded_amount = full_amount - claimable_amount
 

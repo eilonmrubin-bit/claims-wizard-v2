@@ -602,3 +602,13 @@ def test_break_in_employment_is_unpaid_leave():
     assert s.seniority_totals.at_defendant_months == 18
     assert near(amounts(s)["severance"][0], D(9100) * D("0.08333") * 18)
     assert [round(v, 2) for v in _rec(s)] == [D("945.00"), D("2508.00")]
+
+
+def test_choice_day_in_year_cut_by_limitation_is_proportional():
+    """Construction, 2017–2024, Sun–Thu 8.4 h × 50 (daily 420), filed 10.05.2026 → window from
+    08.11.2018. 53 holidays + 8 choice days in full; claimable: 39 holidays + choice days of
+    2019–2024 + 2018's choice day × 54/365 (user decision 09.12.2026)."""
+    s = run(date(2017, 1, 1), date(2024, 12, 31), filing=date(2026, 5, 10), industry="construction")
+    f, c = amounts(s)["holidays"]
+    assert near(f, (53 + 8) * 420)
+    assert near(c, (39 + 6 + D(54) / D(365)) * 420)
