@@ -494,13 +494,19 @@ class Builder(PeriodSections):
         if h is None:
             return None, []
         keys = list(HEADINGS)
+        # The summary list at the end has lines that start like section headings
+        # ("קרן השתלמות: [קרן השתלמות] ₪;"). A heading found there is not a section: when the
+        # sections in between were already dropped, it would delete everything up to the summary.
+        end = dd.find(lambda s: s.startswith("סך חובותיה של הנתבעת"))
+        end_i = dd.blocks.index(end) if end is not None else len(dd.blocks)
         nxt = None
         for k in keys[keys.index(key) + 1:]:
-            nxt = dd.starts(HEADINGS[k])
-            if nxt is not None:
+            cand = dd.starts(HEADINGS[k])
+            if cand is not None and dd.blocks.index(cand) < end_i:
+                nxt = cand
                 break
         if nxt is None:
-            nxt = dd.find(lambda s: s.startswith("סך חובותיה של הנתבעת"))
+            nxt = end
         return h, dd.section(h, nxt)
 
     def drop_section(self, key: str) -> None:
