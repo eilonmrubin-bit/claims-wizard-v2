@@ -193,6 +193,20 @@ def stage_import(content: str) -> str:
     return token
 
 
+# Files opened while the program's window is already open: that window picks them up
+_pending_open: list[str] = []
+
+
+def request_open(token: str) -> None:
+    _pending_open.append(token)
+
+
+def take_pending_open() -> list[str]:
+    tokens = list(_pending_open)
+    _pending_open.clear()
+    return tokens
+
+
 def staged_content(token: str) -> str | None:
     return _staged.get(token)
 

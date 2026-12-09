@@ -1283,6 +1283,8 @@ class CaseImportRequest(BaseModel):
 
 class CaseStageRequest(BaseModel):
     content: str
+    # True: the open window should open it (second launch of the program on a case file)
+    open_in_window: bool = False
 
 
 @app.post("/cases/{case_id}/share")
@@ -1321,7 +1323,17 @@ def import_case_endpoint(request: CaseImportRequest) -> dict:
 def stage_import_endpoint(request: CaseStageRequest) -> dict:
     """Used by the launcher when a case file is double-clicked while the program runs."""
     from . import case_transfer
-    return {"token": case_transfer.stage_import(request.content)}
+    token = case_transfer.stage_import(request.content)
+    if request.open_in_window:
+        case_transfer.request_open(token)
+    return {"token": token}
+
+
+@app.get("/cases/pending-open")
+def pending_open_endpoint() -> dict:
+    """Case files the launcher handed to the open window (each token is returned once)."""
+    from . import case_transfer
+    return {"tokens": case_transfer.take_pending_open()}
 
 
 # =============================================================================

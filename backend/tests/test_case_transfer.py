@@ -199,3 +199,16 @@ def test_api_share_and_import(cases_dir, tmp_path, monkeypatch):
 
 def test_health_reports_version():
     assert TestClient(app).get("/health").json() == {"status": "ok", "version": __version__}
+
+
+def test_file_opened_while_window_open_is_handed_to_it_once():
+    """Second launch on a case file: the open window gets the token once (single window)."""
+    client = TestClient(app)
+    case_transfer.take_pending_open()
+    plain = client.post("/cases/stage-import", json={"content": "{}"}).json()["token"]
+    assert client.get("/cases/pending-open").json() == {"tokens": []}
+    token = client.post("/cases/stage-import", json={"content": "{}", "open_in_window": True}).json()["token"]
+    assert token != plain
+    assert client.get("/cases/pending-open").json() == {"tokens": [token]}
+    assert client.get("/cases/pending-open").json() == {"tokens": []}
+    assert case_transfer.staged_content(token) == "{}"
