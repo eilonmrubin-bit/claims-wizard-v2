@@ -13,7 +13,7 @@ import {
   CalendarOutlined,
 } from '@ant-design/icons';
 import type { ShiftData, WeekData } from '../types';
-import { formatCurrency, formatDate, formatHours, formatMonth, formatNumber } from '../format';
+import { countText, formatCurrency, formatDate, formatHours, formatMonth, formatNumber } from '../format';
 import { formatTime, formatDateTime, getClaimLabel, getTierColor, dayOfWeekFromDate, translateThresholdReason, calcHoursSummary } from './helpers';
 
 const { Text } = Typography;
@@ -178,7 +178,7 @@ const WeekCollapseContent: React.FC<{
               <CalendarOutlined />
               <span style={{ fontWeight: 500 }}>{dayOfWeek}</span>
               <span className="ltr-number">{formatDate(date)}</span>
-              <Tag color="default">{ghostInfo.shifts.length} משמרות</Tag>
+              <Tag color="default">{countText(ghostInfo.shifts.length, 'משמרת אחת', 'משמרות')}</Tag>
               <Tag color="default">{ghostInfo.monthName}</Tag>
             </Space>
           </Tooltip>
@@ -196,7 +196,7 @@ const WeekCollapseContent: React.FC<{
           <CalendarOutlined />
           <span style={{ fontWeight: 500 }}>{dayOfWeek}</span>
           <span className="ltr-number">{formatDate(date)}</span>
-          <Tag>{dayShifts.length} משמרות</Tag>
+          <Tag>{countText(dayShifts.length, 'משמרת אחת', 'משמרות')}</Tag>
           <HoursSummaryTags summary={calcHoursSummary(dayShifts)} />
         </Space>
       ),
@@ -308,7 +308,7 @@ const MonthContent: React.FC<{
               </>
             )}
             {week?.is_partial && <Tag color="purple">שבוע חלקי</Tag>}
-            <Tag>{weekShifts.length} משמרות</Tag>
+            <Tag>{countText(weekShifts.length, 'משמרת אחת', 'משמרות')}</Tag>
             <HoursSummaryTags summary={calcHoursSummary(weekShifts)} />
           </Space>
         ),
@@ -339,7 +339,7 @@ const YearContent: React.FC<{
         label: (
           <Space>
             <span>{monthName}</span>
-            <Tag>{monthShifts.length} משמרות</Tag>
+            <Tag>{countText(monthShifts.length, 'משמרת אחת', 'משמרות')}</Tag>
             <HoursSummaryTags summary={calcHoursSummary(monthShifts)} />
           </Space>
         ),
@@ -384,7 +384,7 @@ export const OvertimeDetailedTab: React.FC<{ shifts: ShiftData[]; weeks: WeekDat
       label: (
         <Space>
           <span style={{ fontWeight: 'bold', fontSize: '1.1em' }}>{year}</span>
-          <Tag>{yearShifts[year].length} משמרות</Tag>
+          <Tag>{countText(yearShifts[year].length, 'משמרת אחת', 'משמרות')}</Tag>
           <HoursSummaryTags summary={calcHoursSummary(yearShifts[year])} />
         </Space>
       ),

@@ -7,7 +7,7 @@ import { DualBarTimeline } from './limitation/DualBarTimeline';
 import { LimitationByRight } from './limitation/LimitationByRight';
 import { dayToDisplay, mergeWorkPeriods, toDay, type Span } from './limitation/timeline';
 import './limitation/limitation.css';
-import { formatCurrency } from './format';
+import { countText, formatCurrency } from './format';
 
 const { Title, Text } = Typography;
 
@@ -79,7 +79,7 @@ export const LimitationTimeline: React.FC<{
       <p className="lim-lead">
         ניתן לתבוע מ-<strong><bdi>{dayToDisplay(generalEff)}</bdi></strong> עד יום ההגשה <bdi>{dayToDisplay(filingDay)}</bdi>.
         {expiredWork && <> העבודה שלפני כן התיישנה.</>}
-        {freezeDays > 0 && <> ההקפאה הוסיפה <strong>{freezeDays} ימים</strong>.</>}
+        {freezeDays > 0 && <> ההקפאה הוסיפה <strong>{countText(freezeDays, 'יום אחד', 'ימים')}</strong>.</>}
         {otherTypes.map(w => (
           <span key={w.type_id}> {w.type_name}: מ-<strong><bdi>{dayToDisplay(toDay(w.effective_window_start))}</bdi></strong>.</span>
         ))}

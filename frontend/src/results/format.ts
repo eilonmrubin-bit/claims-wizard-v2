@@ -116,3 +116,6 @@ export const PATTERN_HOLIDAY_NOTE =
   'החג חל ביום שבו העובד עובד לפי דפוס העבודה. בחג לא עובדים, ולכן היום לא נספר כיום עבודה: ' +
   'לא חושבו עליו שעות נוספות ודמי נסיעות. החג לא מקטין את היקף המשרה, ' +
   'ועל החג עצמו נתבעים דמי חגים.';
+
+/** "3 משמרות" / "משמרת אחת": Hebrew count with the singular form for 1. */
+export const countText = (n: number, one: string, many: string): string => (n === 1 ? one : `${n} ${many}`);

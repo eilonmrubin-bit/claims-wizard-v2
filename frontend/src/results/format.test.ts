@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDurationDisplay, formatNumber, isoDayOfWeek, roundForDisplay } from './format';
+import { countText, formatDate, formatDurationDisplay, formatNumber, isoDayOfWeek, roundForDisplay } from './format';
 
 describe('roundForDisplay', () => {
   it('rounds half away from zero on the printed value (no float drift)', () => {
@@ -26,5 +26,12 @@ describe('dates', () => {
   });
   it('duration text gets a hyphen after ו before a number', () => {
     expect(formatDurationDisplay('3 שנים ו6 חודשים')).toBe('3 שנים ו-6 חודשים');
+  });
+});
+
+describe('countText', () => {
+  it('singular form for one', () => {
+    expect(countText(1, 'משמרת אחת', 'משמרות')).toBe('משמרת אחת');
+    expect(countText(4, 'משמרת אחת', 'משמרות')).toBe('4 משמרות');
   });
 });
