@@ -274,3 +274,16 @@ class TestShowInFolder:
         assert client.get("/export/saved", params={"name": "../secret.docx"}).json() == {"exists": False}
         assert client.post("/export/show", json={"file_name": "../secret.docx"}).status_code == 404
         assert client.post("/export/show", json={"file_name": "x.docx"}).status_code == 404
+
+    def test_weekly_simple_with_per_day_hours(self):
+        """Saved cases carry pattern_type "weekly_simple" and per-day shifts (case of 09.12.2026)."""
+        from app.export.claim_docx import Builder
+        same = {"start_time": "15:00:00", "end_time": "23:00:00", "break_minutes": 30}
+        wp = {"pattern_type": "weekly_simple", "work_days": [1, 2, 5, 6],
+              "default_shifts": [{"start_time": "08:00:00", "end_time": "17:00:00"}], "default_breaks": [],
+              "per_day": {str(d): {"shifts": [same]} for d in (1, 2, 5, 6)}}
+        v = Builder.pattern_values(wp)
+        assert v == {"ימי עבודה בשבוע": "ארבעה", "שעת התחלה": "15:00", "שעת סיום": "23:00",
+                     "משך ההפסקה": "חצי שעה", "שעות נטו": "7.5"}
+        wp["per_day"]["6"] = {"shifts": [{**same, "end_time": "22:00:00"}]}
+        assert Builder.pattern_values(wp) == {"ימי עבודה בשבוע": "ארבעה"}  # hours differ: left open
