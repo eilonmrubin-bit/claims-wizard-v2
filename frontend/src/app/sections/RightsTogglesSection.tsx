@@ -2,6 +2,8 @@ import { Form, InputNumber, Button, Select, Radio, Collapse, Space, Row, Col, Sw
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import LodgingSection from './LodgingSection';
 import type { EditorSectionProps } from '../types';
+import { HelpLabel } from '../../components/Help';
+import { fieldHelp } from '../../helpTexts';
 
 export type RightsTogglesSectionProps = Pick<
   EditorSectionProps,
@@ -96,6 +98,15 @@ export default function RightsTogglesSection({
               ),
               children: (
               <div>
+                  {formData.industry === 'construction' && (
+                    <label className="rights-toggle" style={{ marginBottom: 12 }}>
+                      <Switch
+                        checked={!!formData.is_construction_foreman}
+                        onChange={(checked) => updateField('is_construction_foreman', checked)}
+                      />
+                      <HelpLabel text="מנהל עבודה מוסמך" help={fieldHelp.constructionForeman} />
+                    </label>
+                  )}
                   <div style={{ marginBottom: 12, fontSize: 12, color: 'var(--c-text-2)' }}>
                     מדרגות חוזה אישי עוקפות את ברירת המחדל הענפית לפי טווח ותק.
                     ותק שאינו מכוסה על ידי מדרגה חוזר לברירת מחדל.
