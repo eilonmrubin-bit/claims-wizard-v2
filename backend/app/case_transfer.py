@@ -69,6 +69,11 @@ def export_case(case_id: str, dest_dir: Path) -> Path:
         raise FileNotFoundError(case_id)
     with open(case_file, "r", encoding="utf-8") as f:
         data = json.load(f)
+    # Results stay behind: they can weigh many MB. A case that had results carries only
+    # the "outdated" marker, so the receiver's program recalculates it on opening.
+    cache = data.pop("cache", None)
+    if isinstance(cache, dict) and cache.get("ssot"):
+        data["cache"] = {"input_hash": cases.STALE_HASH, "computed_at": cache.get("computed_at")}
     data["case_id"] = case_id
     data["exported_at"] = datetime.now().isoformat()
     dest_dir.mkdir(parents=True, exist_ok=True)
@@ -103,18 +108,8 @@ def _parse(content: str) -> dict[str, Any] | None:
 
 
 def _existing_cases() -> list[tuple[str, dict[str, Any]]]:
-    """(case_id, file data) for every readable case in the folder."""
-    cases.ensure_cases_dir()
-    found = []
-    for case_file in sorted(cases.CASES_DIR.glob("*.case")):
-        try:
-            with open(case_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-        except (json.JSONDecodeError, OSError):
-            continue
-        if isinstance(data, dict) and isinstance(data.get("input"), dict):
-            found.append((case_file.stem, data))
-    return found
+    """(case_id, summary) for every readable case in the folder (see cases.case_summaries)."""
+    return cases.case_summaries()
 
 
 def _write_case(case_id: str, data: dict[str, Any]) -> None:
@@ -122,8 +117,9 @@ def _write_case(case_id: str, data: dict[str, Any]) -> None:
     case_file = cases._case_path(case_id)
     tmp_file = case_file.with_suffix(".case.tmp")
     with open(tmp_file, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+        cases.write_case_json(data, f)
     tmp_file.replace(case_file)
+    cases.remember_summary(case_file, data)
 
 
 def import_case(content: str, mode: str = "ask") -> ImportResult:
@@ -149,11 +145,8 @@ def import_case(content: str, mode: str = "ask") -> ImportResult:
 
     # Exactly the same case already exists: open it, don't copy it again
     for case_id, existing_data in existing:
-        if cases.compute_input_hash(existing_data["input"]) == incoming_hash:
-            return ImportResult(
-                "exists", case_id=case_id,
-                case_name=cases.case_display_names(existing_data["input"])[0],
-            )
+        if existing_data["input_hash"] == incoming_hash:
+            return ImportResult("exists", case_id=case_id, case_name=existing_data["case_name"])
 
     incoming_id = data.get("case_id")
     try:
@@ -175,7 +168,7 @@ def import_case(content: str, mode: str = "ask") -> ImportResult:
             return ImportResult("copied", case_id=new_id, case_name=metadata["case_name"])
         return ImportResult(
             "conflict", case_id=incoming_id,
-            case_name=cases.case_display_names(existing_ids[incoming_id]["input"])[0],
+            case_name=existing_ids[incoming_id]["case_name"],
         )
 
     new_id = incoming_id or str(uuid.uuid4())
@@ -226,9 +219,8 @@ def merge_duplicates() -> int:
     The others are moved to the DUPLICATES_DIRNAME sub-folder. Returns how many moved.
     """
     groups: dict[str, list[tuple[str, str]]] = {}
-    for case_id, data in _existing_cases():
-        key = cases.compute_input_hash(data["input"])
-        groups.setdefault(key, []).append((str(data.get("last_modified_at", "")), case_id))
+    for case_id, summary in _existing_cases():
+        groups.setdefault(summary["input_hash"], []).append((summary["last_modified"], case_id))
 
     moved = 0
     for members in groups.values():

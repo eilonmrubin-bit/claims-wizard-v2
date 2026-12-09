@@ -18,7 +18,8 @@ export type SaveStatus = 'saved' | 'saving' | 'unsaved' | 'error';
 export interface CaseCache {
   input_hash: string;
   computed_at: string;
-  ssot: Record<string, unknown>;
+  /** null: results of an earlier input, not stored again (the case says they are outdated) */
+  ssot: Record<string, unknown> | null;
 }
 
 interface SaveResult {
@@ -134,7 +135,8 @@ export function useAutoSave(
       const { cache: c, forInput } = cacheRef.current;
       cache = forInput === null || sameInput(forInput, input)
         ? c
-        : { ...c, input_hash: STALE_HASH };
+        // Results of an earlier input: only the marker is sent, not the (large) results
+        : { input_hash: STALE_HASH, computed_at: c.computed_at, ssot: null };
     }
 
     setSaveStatus('saving');
