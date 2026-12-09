@@ -60,6 +60,7 @@ from .modules.limitation import (
 )
 from .modules.deductions import apply_all_deductions
 from .modules.summary import compute_summary
+from .modules.overtime.alternatives import compute_overtime_alternatives
 from .modules.severance import compute_severance
 from .modules.recreation import compute_recreation
 from .modules.vacation import compute_vacation, apply_used_days
@@ -1371,6 +1372,19 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 personal_details=ssot.input.personal_details,
                 defendant_details=ssot.input.defendant_details,
                 filing_date=filing_date,
+            )
+
+        # Step 4: Overtime alternative calculations (negotiation only, not in the summary)
+        if ssot.input.overtime_alternatives and ssot.rights_results.overtime:
+            ot_row = next((r for r in ssot.claim_summary.per_right if r.right_id == "overtime"), None)
+            ssot.overtime_alternatives = compute_overtime_alternatives(
+                alternatives=ssot.input.overtime_alternatives,
+                shifts=ssot.shifts,
+                effective_window_start=general_window.effective_window_start if filing_date else None,
+                filing_date=filing_date,
+                claim_total_after_deductions=ssot.claim_summary.total_after_deductions,
+                overtime_after_deductions=ot_row.after_deductions if ot_row else Decimal("0"),
+                overtime_deduction=ssot.input.deductions_input.get("overtime", Decimal("0")),
             )
 
         # =====================================================================

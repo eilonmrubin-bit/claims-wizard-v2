@@ -192,6 +192,19 @@ export interface SSOTInput {
   // Travel allowance (construction only)
   travel_distance_km?: number | null;
   lodging_input?: LodgingInput | null;
+  // Overtime alternative calculations (negotiation only, never in the claim)
+  overtime_alternatives?: OvertimeAlternative[];
+}
+
+export type HourlyBasis = 'legal' | 'actual_hours';
+export type ClaimScope = 'legal' | 'premium_only';
+
+export interface OvertimeAlternative {
+  id: string;
+  name: string;
+  hourly_basis: HourlyBasis;
+  claim_scope: ClaimScope;
+  monthly_ot_cap: number | null; // null = all hours; up to 60 (amendment 24)
 }
 
 export interface ApiError {

@@ -31,7 +31,7 @@ def _t(a: str, b: str) -> TimeRange:
 def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly",
         industry="general", filing=None, term=None, eps=None, patterns=None, salaries=None,
         birth=1980, prior=0, toggles=None, ded=None, rsi=None, net=False, km=None,
-        lodging=None, foreman=False, tf_tiers=None, calc=None, glob=None):
+        lodging=None, foreman=False, tf_tiers=None, calc=None, glob=None, alts=None):
     """Run the pipeline. patterns: (start, end, work_days, shifts, breaks[, per_day])."""
     eps = eps or [(start, end)]
     patterns = patterns or [(start, end, days, [shift], [])]
@@ -60,6 +60,7 @@ def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly
         seniority_input=SeniorityInput(method=SeniorityMethod.PRIOR_PLUS_PATTERN, prior_months=prior),
         right_toggles=toggles or {}, deductions_input={k: D(str(v)) for k, v in (ded or {}).items()},
         right_specific_inputs=rsi or {},
+        overtime_alternatives=alts or [],
     )
     result = run_full_pipeline(inp, calculation_date=calc)
     assert result.success, result.error

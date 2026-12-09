@@ -161,6 +161,15 @@ SSOT.input {
   //   },
   //   "other_right": { "custom_field": "value" }
   // }
+
+  // ═══ תחשיבים חלופיים לשעות נוספות (למשא ומתן בלבד, overtime-calculation/SKILL.md) ═══
+  overtime_alternatives: List<{          // עד 3. ריק = אין חלופות
+    id: string
+    name: string                         // "חלופה 1"
+    hourly_basis: "legal" | "actual_hours"
+    claim_scope: "legal" | "premium_only"
+    monthly_ot_cap: decimal?             // null = כל השעות. 0 < N ≤ 60 (תיקון 24)
+  }>
 }
 ```
 
@@ -658,6 +667,34 @@ SSOT.claim_summary: {
   }
 }
 ```
+
+---
+
+### תחשיבים חלופיים לשעות נוספות (לא חלק מהסיכום)
+
+```
+SSOT.overtime_alternatives: List<{
+  id: string
+  name: string
+  hourly_basis: string                   // מהקלט
+  claim_scope: string
+  monthly_ot_cap: decimal?
+  total_claim: decimal                   // לפני התיישנות
+  after_limitation: decimal              // אחרי התיישנות (אותו חלון כמו שעות נוספות)
+  after_deductions: decimal              // פחות שעות נוספות ששולמו (deductions_input.overtime), לא פחות מ-0
+  ot_hours_total: decimal                // שעות נוספות (דרגה 1/2) לפני תקרה
+  ot_hours_counted: decimal              // אחרי תקרה
+  claim_total_with_alternative: decimal  // סך התביעה אם שעות נוספות לפי החלופה
+  monthly_breakdown: List<{
+    month: (int, int)
+    claim_amount: decimal
+    ot_hours: decimal                    // לפני תקרה
+    ot_hours_counted: decimal            // אחרי תקרה
+  }>
+}>
+```
+
+**לעולם לא** נכנס ל-claim_summary, לכתב התביעה או לנספח החישובים.
 
 ---
 

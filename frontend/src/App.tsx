@@ -60,6 +60,7 @@ import SettingsSection from './app/sections/SettingsSection';
 import SenioritySection from './app/sections/SenioritySection';
 import RightsTogglesSection from './app/sections/RightsTogglesSection';
 import DeductionsSection from './app/sections/DeductionsSection';
+import AlternativesSection from './app/sections/AlternativesSection';
 import JsonTab from './app/sections/JsonTab';
 
 dayjs.locale('he');
@@ -512,6 +513,18 @@ function App() {
                 ),
                 children: (
                   <DeductionsSection {...sectionProps} />
+                ),
+              },
+              {
+                key: 'alternatives',
+                className: 'form-section form-section-alternatives',
+                label: (
+                  <span className="section-label">
+                    <HelpLabel text={'תחשיבים חלופיים'} help={sectionHelp.alternatives} />
+                  </span>
+                ),
+                children: (
+                  <AlternativesSection {...sectionProps} />
                 ),
               },
             ]}

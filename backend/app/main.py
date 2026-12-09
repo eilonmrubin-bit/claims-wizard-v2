@@ -211,6 +211,7 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
         PatternLevelB,
         WeekPatternB,
         TrainingFundTier,
+        OvertimeAlternativeInput,
     )
 
     def parse_date(val: Any) -> date | None:
@@ -481,6 +482,20 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
         travel_distance_km=Decimal(str(data["travel_distance_km"])) if data.get("travel_distance_km") is not None else None,
         lodging_input=parse_lodging_input(data.get("lodging_input")),
         is_construction_foreman=bool(data.get("is_construction_foreman", False)),
+        overtime_alternatives=[
+            OvertimeAlternativeInput(
+                id=str(a.get("id") or ""),
+                name=str(a.get("name") or ""),
+                hourly_basis="actual_hours" if a.get("hourly_basis") == "actual_hours" else "legal",
+                claim_scope="premium_only" if a.get("claim_scope") == "premium_only" else "legal",
+                monthly_ot_cap=(
+                    Decimal(str(a["monthly_ot_cap"]))
+                    if a.get("monthly_ot_cap") not in (None, "") else None
+                ),
+            )
+            for a in (data.get("overtime_alternatives") or [])
+            if isinstance(a, dict)
+        ],
         training_fund_tiers=[
             TrainingFundTier(
                 seniority_type=t.get("seniority_type", "employer"),
