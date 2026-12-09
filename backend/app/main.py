@@ -1295,3 +1295,32 @@ def update_apply_endpoint(background: BackgroundTasks) -> dict:
         )
     background.add_task(updates.restart_hook, downloaded)
     return {"started": True, "version": info.latest}
+
+
+# =============================================================================
+# Export: Excel calculation appendix (נספח חישובים)
+# =============================================================================
+
+
+@app.post("/export/excel")
+def export_excel_endpoint(payload: dict[str, Any] = Body(...)):
+    """Build the Excel appendix from a computed SSOT (as returned by /calculate).
+
+    Body: {"ssot": {...}}. Answers the xlsx file; header X-Appendix-Mismatch counts
+    sheets whose totals did not match claim_summary (0 = all match).
+    """
+    from fastapi.responses import Response
+    from .export.excel_appendix import build_appendix
+
+    ssot = payload.get("ssot") if isinstance(payload, dict) else None
+    if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
+        raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
+    try:
+        content, problems = build_appendix(ssot)
+    except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
+        raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את הנספח: {e}")
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"X-Appendix-Mismatch": str(len(problems))},
+    )

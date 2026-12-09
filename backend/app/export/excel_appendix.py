@@ -1,0 +1,174 @@
+"""Excel calculation appendix (נספח חישובים) built from a computed SSOT.
+
+Input is the serialized SSOT as returned by POST /calculate. Output: xlsx bytes.
+  * Summary sheet ("ריכוז") + one sheet per right with an amount.
+  * Every amount is an Excel formula over its row, so a reader can audit it.
+  * Full-precision values; rounding is display-only (2 decimals).
+  * Limitation per row ("חלק בתקופת התביעה") uses the limitation module's own
+    filter_period_by_window; each sheet is checked against claim_summary.
+  * RTL, David 12, A4 fit-to-width, repeated header rows, page numbers.
+No legal rule is computed here: everything comes from the SSOT.
+"""
+
+from __future__ import annotations
+import io
+from datetime import date
+
+from openpyxl import Workbook
+from openpyxl.styles import Border
+from openpyxl.utils import get_column_letter
+
+from ..modules.limitation import filter_period_by_window
+from .layout import (
+    A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BOLD, F_BODY, F_HEAD, F_LINK, F_NOTE,
+    F_SUB, F_TITLE, FILL_FINAL, FILL_HEAD, FMT_MONEY, HAIR, INDUSTRY, TERMINATION, Ctx, RightSheet,
+    SheetResult, d, fmt_d, setup_print,
+)
+from .rights import BUILDERS
+
+
+def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: date):
+    ws.sheet_view.rightToLeft = True
+    ws.sheet_view.showGridLines = False
+    inp = ctx.inp
+    te = ctx.s.get("total_employment") or {}
+    pd = inp.get("personal_details") or {}
+    dd = inp.get("defendant_details") or {}
+    widths = [6, 30, 17, 17, 17, 17]
+    for i, w in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+    ws.merge_cells("A1:F1")
+    ws["A1"] = "נספח חישובים – ריכוז רכיבי התביעה"
+    ws["A1"].font = F_TITLE
+    ws["A1"].alignment = A_RIGHT
+    ws.row_dimensions[1].height = 27
+    ws.merge_cells("A2:F2")
+    ws["A2"] = ctx.case_line
+    ws["A2"].font = F_SUB
+    ws["A2"].alignment = A_RIGHT
+
+    worked = (te.get("worked_duration") or {}).get("display") or ""
+    period = f"{fmt_d(d(te.get('first_day')))} – {fmt_d(d(te.get('last_day')))}"
+    if worked:
+        period += f" ({worked})"
+    details = [
+        ("התובע", ctx.worker + (f", ת\"ז {pd['id_number']}" if pd.get("id_number") else "")),
+        ("הנתבע", ctx.defendant + (f", ח\"פ {dd['id_number']}" if dd.get("id_number") else "")),
+        ("תקופת העסקה", period),
+        ("ענף", INDUSTRY.get(inp.get("industry"), inp.get("industry") or "")),
+        ("סיום ההעסקה", TERMINATION.get(inp.get("termination_reason") or "", "")),
+        ("מועד הגשת התביעה", fmt_d(ctx.filing)),
+    ]
+    for tid in ("general", "vacation"):
+        w = ctx.windows.get(tid)
+        if w:
+            details.append((w["type_name"], f"זכויות מיום {fmt_d(d(w['effective_window_start']))}"))
+    r = 4
+    for label, val in details:
+        ws.merge_cells(f"A{r}:B{r}")
+        ws.merge_cells(f"C{r}:F{r}")
+        a = ws.cell(r, 1, label)
+        a.font = F_BOLD
+        a.alignment = A_RIGHT
+        b = ws.cell(r, 3, val)
+        b.font = F_BODY
+        b.alignment = A_RIGHT
+        for c in range(1, 7):
+            ws.cell(r, c).border = Border(bottom=HAIR)
+        r += 1
+    r += 1
+    head_row = r
+    heads = ["#", "רכיב", "סכום מחושב (₪)", "התיישנות (₪)", "ניכוי (₪)", "סכום לתביעה (₪)"]
+    for i, h in enumerate(heads, start=1):
+        c = ws.cell(r, i, h)
+        c.font = F_HEAD
+        c.fill = FILL_HEAD
+        c.border = B_HEAD
+        c.alignment = A_CENTER
+    ws.row_dimensions[r].height = 33
+    r += 1
+    first = r
+    for n, (pr, rs) in enumerate(sheets, start=1):
+        res: SheetResult = rs.result
+        vals = [n, pr["name"], f"={res.full_cell}", f"=-({res.full_cell}-({res.claimable_cell}))",
+                f"={res.deduction_cell}", f"={res.final_cell}"]
+        for i, v in enumerate(vals, start=1):
+            c = ws.cell(r, i, v)
+            c.font = F_BODY
+            c.border = B_CELL
+            c.alignment = A_NUM if i != 2 else A_RIGHT
+            if i >= 3:
+                c.number_format = FMT_MONEY
+        link = ws.cell(r, 2)
+        link.hyperlink = f"#'{rs.name}'!A1"
+        link.font = F_LINK
+        r += 1
+    last = r - 1
+    ws.cell(r, 2, "סה\"כ")
+    for i in range(1, 7):
+        c = ws.cell(r, i)
+        c.font = F_BOLD
+        c.fill = FILL_FINAL
+        c.border = B_TOTAL
+        c.alignment = A_NUM if i != 2 else A_RIGHT
+        if i >= 3:
+            col = get_column_letter(i)
+            c.value = f"=SUM({col}{first}:{col}{last})"
+            c.number_format = FMT_MONEY
+    total_row = r
+    r += 2
+    notes = [
+        "כל סכום בטבלה זו מקושר לגיליון החישוב של הרכיב (לחיצה על שם הרכיב פותחת אותו).",
+        "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.",
+        "\"התיישנות\" – החלק של הרכיב שמחוץ לתקופת התביעה. \"ניכוי\" – סכומים ששולמו או הופקדו ע\"י המעסיק ונוכו מהרכיב.",
+        f"הופק באמצעות אשף התביעות ביום {fmt_d(today)}.",
+    ]
+    for t in notes:
+        ws.merge_cells(f"A{r}:F{r}")
+        c = ws.cell(r, 1, t)
+        c.font = F_NOTE
+        c.alignment = A_RIGHT
+        ws.row_dimensions[r].height = 30 if len(t) > 70 else 18
+        r += 1
+    ws.print_area = f"A1:F{r}"
+    setup_print(ws, False, ctx, "ריכוז")
+    return total_row, head_row
+
+
+# ---------------------------------------------------------------------------
+# Entry
+# ---------------------------------------------------------------------------
+
+def build_appendix(ssot: dict, today: date | None = None) -> tuple[bytes, list[str]]:
+    """Return (xlsx bytes, problems). problems lists sheets that do not match claim_summary."""
+    today = today or date.today()
+    ctx = Ctx(ssot, filter_period_by_window)
+    wb = Workbook()
+    summary_ws = wb.active
+    summary_ws.title = "ריכוז"
+    built: list[tuple[dict, RightSheet]] = []
+    problems: list[str] = []
+    for pr in ssot["claim_summary"]["per_right"]:
+        fn = BUILDERS.get(pr["right_id"])
+        if not fn:
+            problems.append(f"אין תבנית גיליון לרכיב {pr['right_id']}")
+            continue
+        if not pr.get("full_amount"):
+            continue
+        rs = fn(wb, ctx)
+        if rs is None:
+            problems.append(f"{pr['name']}: לא נמצא פירוט")
+            continue
+        rid, full, claim = rs.check
+        exp_full = pr["full_amount"]
+        exp_claim = pr["after_limitation"]
+        if abs(full - exp_full) > 0.005 or abs(claim - exp_claim) > 0.005:
+            problems.append(f"{pr['name']}: פירוט {full:.4f}/{claim:.4f} מול סיכום {exp_full:.4f}/{exp_claim:.4f}")
+        built.append((pr, rs))
+    build_summary(summary_ws, ctx, built, today)
+    wb.properties.title = f"נספח חישובים – {ctx.case_line}"
+    wb.properties.creator = "אשף התביעות"
+    wb.calculation.fullCalcOnLoad = True
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue(), problems

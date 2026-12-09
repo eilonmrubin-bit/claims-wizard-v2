@@ -32,6 +32,7 @@ import { TravelBreakdown } from './results/rights/TravelBreakdown';
 import { MealAllowanceBreakdown } from './results/rights/MealAllowanceBreakdown';
 import { LimitationTimeline } from './results/LimitationTimeline';
 import { EmploymentDetails } from './results/EmploymentDetails';
+import { ExcelExportButton } from './results/ExcelExportButton';
 
 const { Title } = Typography;
 
@@ -116,6 +117,17 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input: _input, vacation
       {/* ב. Rights Table */}
       {claim_summary?.per_right && claim_summary.per_right.length > 0 && (
         <div style={{ marginBottom: 24 }}><RightsTable rights={claim_summary.per_right} deductionResults={deduction_results} /></div>
+      )}
+
+      {/* ב1. Excel appendix export */}
+      {claim_summary && (
+        <div style={{ marginBottom: 24 }}>
+          <ExcelExportButton
+            ssot={ssot}
+            workerName={claim_summary.employment_summary?.worker_name}
+            defendantName={claim_summary.employment_summary?.defendant_name}
+          />
+        </div>
       )}
 
       {/* ב2. Limitation Timeline */}

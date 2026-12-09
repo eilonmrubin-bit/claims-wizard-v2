@@ -1,0 +1,421 @@
+"""Layout building blocks for the Excel appendix: styles, table sheet, context."""
+
+import calendar
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+from typing import Any, Callable
+
+
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.properties import PageSetupProperties
+
+# ---------------------------------------------------------------------------
+# Style
+# ---------------------------------------------------------------------------
+
+FONT_NAME = "David"
+F_BODY = Font(name=FONT_NAME, size=12)
+F_BOLD = Font(name=FONT_NAME, size=12, bold=True)
+F_TITLE = Font(name=FONT_NAME, size=16, bold=True)
+F_SUB = Font(name=FONT_NAME, size=13, bold=True)
+F_NOTE = Font(name=FONT_NAME, size=11, italic=True, color="555555")
+F_HEAD = Font(name=FONT_NAME, size=12, bold=True)
+F_LINK = Font(name=FONT_NAME, size=12, color="1F3864", underline="single")
+
+FILL_HEAD = PatternFill("solid", fgColor="E7E6E6")   # light graphite
+FILL_TOTAL = PatternFill("solid", fgColor="F2EBD9")  # pale gold
+FILL_FINAL = PatternFill("solid", fgColor="E6D7AE")  # gold
+FILL_OUT = PatternFill("solid", fgColor="F5F5F5")    # row outside limitation window
+
+THIN = Side(style="thin", color="7F7F7F")
+HAIR = Side(style="hair", color="A6A6A6")
+MED = Side(style="medium", color="404040")
+B_CELL = Border(left=HAIR, right=HAIR, top=HAIR, bottom=HAIR)
+B_HEAD = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
+B_TOTAL = Border(left=THIN, right=THIN, top=MED, bottom=MED)
+
+A_RIGHT = Alignment(horizontal="right", vertical="center", wrap_text=True, readingOrder=2)
+A_CENTER = Alignment(horizontal="center", vertical="center", wrap_text=True, readingOrder=2)
+A_NUM = Alignment(horizontal="center", vertical="center")
+
+FMT_MONEY = '#,##0.00'
+FMT_NUM2 = '#,##0.00'
+FMT_INT = '#,##0'
+FMT_PCT = '0.00%'
+FMT_PCT0 = '0%'
+FMT_DATE = 'dd.mm.yyyy'
+FMT_MONTH = '[$-40D]mmmm yyyy'
+
+TERMINATION = {"fired": "פוטר", "resigned_as_fired": "התפטר בדין מפוטר", "resigned": "התפטר"}
+INDUSTRY = {"general": "כללי", "construction": "בניין", "cleaning": "ניקיון", "agriculture": "חקלאות"}
+WEEKDAY_HE = {"Sunday": "ראשון", "Monday": "שני", "Tuesday": "שלישי", "Wednesday": "רביעי",
+              "Thursday": "חמישי", "Friday": "שישי", "Saturday": "שבת"}
+
+
+def d(s: Any) -> date | None:
+    if s is None or s == "":
+        return None
+    if isinstance(s, date):
+        return s
+    return date.fromisoformat(str(s)[:10])
+
+
+def fmt_d(x: date | None) -> str:
+    return x.strftime("%d.%m.%Y") if x else ""
+
+
+def month_bounds(ym) -> tuple[date, date]:
+    y, m = int(ym[0]), int(ym[1])
+    return date(y, m, 1), date(y, m, calendar.monthrange(y, m)[1])
+
+
+# ---------------------------------------------------------------------------
+# Generic table sheet
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Col:
+    key: str
+    label: str
+    width: float
+    fmt: str | None = None
+    total: bool = False          # SUM in totals row
+    param: Any = None            # value in the parameter row (e.g. a multiplier)
+    param_fmt: str | None = None
+
+
+@dataclass
+class SheetResult:
+    name: str
+    title: str
+    full_cell: str               # total before limitation
+    claimable_cell: str          # total after limitation
+    deduction_cell: str
+    final_cell: str
+    checks: list[str] = field(default_factory=list)
+
+
+class RightSheet:
+    TABLE_TOP = 7
+
+    def __init__(self, wb: Workbook, name: str, title: str, ctx: "Ctx"):
+        self.ws = wb.create_sheet(name)
+        self.name = name
+        self.title = title
+        self.ctx = ctx
+        self.ws.sheet_view.rightToLeft = True
+        self.ws.sheet_view.showGridLines = False
+        self.notes: list[str] = []
+        self.cols: list[Col] = []
+        self.L: dict[str, str] = {}
+        self.row = 1
+        self.first_data = None
+        self.last_data = None
+
+    # -- header block ---------------------------------------------------------
+    def header(self, method: list[str], limitation: str | None):
+        ws = self.ws
+        ws.cell(1, 1, f"נספח חישובים – {self.title}").font = F_TITLE
+        ws.cell(2, 1, self.ctx.case_line).font = F_SUB
+        r = 3
+        for line in method:
+            c = ws.cell(r, 1, line)
+            c.font = F_BODY
+            r += 1
+        if limitation:
+            ws.cell(r, 1, limitation).font = F_BODY
+            r += 1
+        self.row = r + 1
+
+    def table(self, cols: list[Col]):
+        ws = self.ws
+        self.cols = cols
+        self.L = {c.key: get_column_letter(i + 1) for i, c in enumerate(cols)}
+        last_col = get_column_letter(len(cols))
+        # merge header text lines across table width
+        for r in range(1, self.row - 1):
+            ws.merge_cells(f"A{r}:{last_col}{r}")
+            ws.cell(r, 1).alignment = A_RIGHT
+            ws.row_dimensions[r].height = 21 if r > 1 else 27
+        hr = self.row
+        has_params = any(c.param is not None for c in cols)
+        for i, c in enumerate(cols, start=1):
+            cell = ws.cell(hr, i, c.label)
+            cell.font = F_HEAD
+            cell.fill = FILL_HEAD
+            cell.border = B_HEAD
+            cell.alignment = A_CENTER
+            ws.column_dimensions[get_column_letter(i)].width = c.width
+            if has_params:
+                p = ws.cell(hr + 1, i, c.param)
+                p.font = F_HEAD
+                p.fill = FILL_HEAD
+                p.border = B_HEAD
+                p.alignment = A_CENTER
+                if c.param_fmt:
+                    p.number_format = c.param_fmt
+        ws.row_dimensions[hr].height = 45
+        self.header_rows = (hr, hr + (1 if has_params else 0))
+        self.param_row = hr + 1 if has_params else None
+        self.row = self.header_rows[1] + 1
+        self.first_data = self.row
+        ws.freeze_panes = f"A{self.row}"
+
+    def P(self, key: str) -> str:
+        """Absolute reference to a column's parameter cell."""
+        return f"{self.L[key]}${self.param_row}"
+
+    def add(self, values: dict[str, Any], shade: bool = False):
+        """values: key -> value, or callable(row, L) -> formula string."""
+        ws = self.ws
+        r = self.row
+        for i, c in enumerate(self.cols, start=1):
+            v = values.get(c.key)
+            if callable(v):
+                v = v(r, self.L)
+            cell = ws.cell(r, i, v)
+            cell.font = F_BODY
+            cell.border = B_CELL
+            if isinstance(v, str) and not v.startswith("="):
+                cell.alignment = A_RIGHT
+            else:
+                cell.alignment = A_NUM
+            if c.fmt:
+                cell.number_format = c.fmt
+            if shade:
+                cell.fill = FILL_OUT
+        ws.row_dimensions[r].height = 18.5
+        self.last_data = r
+        self.row += 1
+
+    def totals(self, label_key: str, label: str = "סה\"כ"):
+        ws = self.ws
+        r = self.row
+        for i, c in enumerate(self.cols, start=1):
+            cell = ws.cell(r, i)
+            cell.font = F_BOLD
+            cell.fill = FILL_TOTAL
+            cell.border = B_TOTAL
+            cell.alignment = A_NUM
+            if c.key == label_key:
+                cell.value = label
+                cell.alignment = A_RIGHT
+            elif c.total and self.first_data and self.last_data:
+                cell.value = f"=SUM({self.L[c.key]}{self.first_data}:{self.L[c.key]}{self.last_data})"
+                if c.fmt:
+                    cell.number_format = c.fmt
+        self.total_row = r
+        self.row += 2
+
+    def tcell(self, key: str) -> str:
+        return f"{self.L[key]}{self.total_row}"
+
+    def summary_block(self, full_ref: str, claimable_ref: str, deduction: float,
+                      deduction_label: str = "בניכוי הפרשות/תשלומי המעסיק") -> SheetResult:
+        """Bottom block: full → limitation → deduction → claim. Placed in the last two columns."""
+        ws = self.ws
+        n = len(self.cols)
+        lab_col, val_col = max(1, n - 3), n
+        lab_l = get_column_letter(lab_col)
+        val_l = get_column_letter(val_col)
+        rows = [
+            ("סכום מחושב (לפני התיישנות)", f"={full_ref}", F_BODY, None),
+            ("בניכוי סכום שהתיישן", f"=-({full_ref}-{claimable_ref})", F_BODY, None),
+            (deduction_label, -float(deduction) if deduction else 0, F_BODY, None),
+            ("סכום לתביעה", None, F_BOLD, FILL_FINAL),
+        ]
+        start = self.row
+        for i, (label, val, font, fill) in enumerate(rows):
+            r = start + i
+            ws.merge_cells(f"{lab_l}{r}:{get_column_letter(val_col - 1)}{r}")
+            lc = ws.cell(r, lab_col, label)
+            lc.font = font
+            lc.alignment = A_RIGHT
+            if val is None:
+                val = f"=SUM({val_l}{start}:{val_l}{r - 1})"
+            vc = ws.cell(r, val_col, val)
+            vc.font = font
+            vc.number_format = FMT_MONEY
+            vc.alignment = A_NUM
+            for cc in range(lab_col, val_col + 1):
+                ws.cell(r, cc).border = B_HEAD if fill is None else B_TOTAL
+                if fill:
+                    ws.cell(r, cc).fill = fill
+        self.row = start + len(rows) + 1
+        q = f"'{self.name}'!"
+        return SheetResult(
+            name=self.name, title=self.title,
+            full_cell=f"{q}${val_l}${start}",
+            claimable_cell=f"{q}${val_l}${start}+{q}${val_l}${start + 1}",
+            deduction_cell=f"{q}${val_l}${start + 2}",
+            final_cell=f"{q}${val_l}${start + 3}",
+        )
+
+    def note(self, text: str):
+        n = len(self.cols)
+        r = self.row
+        self.ws.merge_cells(f"A{r}:{get_column_letter(n)}{r}")
+        c = self.ws.cell(r, 1, text)
+        c.font = F_NOTE
+        c.alignment = A_RIGHT
+        self.ws.row_dimensions[r].height = 30
+        self.row += 1
+
+    def finish(self, landscape: bool | None = None):
+        ws = self.ws
+        n = len(self.cols)
+        ws.print_title_rows = f"{self.header_rows[0]}:{self.header_rows[1]}"
+        ws.print_area = f"A1:{get_column_letter(n)}{self.row}"
+        setup_print(ws, landscape if landscape is not None else n > 8, self.ctx, self.title)
+
+
+def setup_print(ws, landscape: bool, ctx: "Ctx", title: str):
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4
+    ws.page_setup.orientation = "landscape" if landscape else "portrait"
+    ws.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+    ws.print_options.horizontalCentered = True
+    ws.page_margins.left = ws.page_margins.right = 0.4
+    ws.page_margins.top = 0.6
+    ws.page_margins.bottom = 0.6
+    ws.page_margins.header = ws.page_margins.footer = 0.25
+    for hf in (ws.oddHeader, ws.evenHeader):
+        hf.right.text = ctx.case_line
+        hf.right.font = FONT_NAME
+        hf.right.size = 9
+        hf.left.text = f"נספח חישובים – {title}"
+        hf.left.font = FONT_NAME
+        hf.left.size = 9
+    for hf in (ws.oddFooter, ws.evenFooter):
+        hf.center.text = "&P / &N"
+        hf.center.font = FONT_NAME
+        hf.center.size = 9
+
+
+# ---------------------------------------------------------------------------
+# Context
+# ---------------------------------------------------------------------------
+
+class Ctx:
+    def __init__(self, ssot: dict, filter_period: Callable):
+        self.s = ssot
+        self.inp = ssot["input"]
+        self.filter_period = filter_period
+        pd = self.inp.get("personal_details") or {}
+        dd = self.inp.get("defendant_details") or {}
+        self.worker = " ".join(x for x in [pd.get("first_name"), pd.get("last_name")] if x) or "התובע"
+        self.defendant = dd.get("name") or "הנתבע"
+        self.case_line = f"{self.worker} נ' {self.defendant}"
+        self.filing = d(self.inp["filing_date"])
+        lim = ssot.get("limitation_results") or {}
+        self.windows = {w["type_id"]: w for w in lim.get("windows", [])}
+        self.per_right_lim = lim.get("per_right", {})
+        self.summary = {p["right_id"]: p for p in ssot["claim_summary"]["per_right"]}
+        self.pmr_w = self._pmr_weights()
+
+    def _pmr_weights(self) -> dict:
+        """Share of each PMR in its month (same rule as app/utils/pmr_weights.py)."""
+        pmrs = self.s.get("period_month_records") or []
+        month_hours = {tuple(m["month"]): m["total_regular_hours"] for m in self.s.get("month_aggregates") or []}
+        by_month: dict = {}
+        for p in pmrs:
+            by_month.setdefault(tuple(p["month"]), []).append(p)
+        w = {}
+        for ym, ps in by_month.items():
+            if len(ps) == 1:
+                w[(ps[0]["effective_period_id"], ym)] = 1.0
+                continue
+            total = month_hours.get(ym) or sum(p["total_regular_hours"] or 0 for p in ps)
+            for p in ps:
+                w[(p["effective_period_id"], ym)] = ((p["total_regular_hours"] or 0) / total) if total else 1 / len(ps)
+        return w
+
+    def win_start(self, type_id: str) -> date | None:
+        w = self.windows.get(type_id)
+        return d(w["effective_window_start"]) if w else None
+
+    def frac(self, start: date, end: date, type_id: str = "general") -> float:
+        if type_id == "none":
+            return 1.0
+        ws = self.win_start(type_id)
+        r = self.filter_period(start, end, Decimal("1"), ws, self.filing)
+        return float(r.fraction)
+
+    def lim_line(self, type_id: str) -> str | None:
+        if type_id == "none":
+            return "התיישנות: לא חלה על רכיב זה."
+        w = self.windows.get(type_id)
+        if not w:
+            return None
+        base = d(w["base_window_start"])
+        eff = d(w["effective_window_start"])
+        txt = f"תקופת התביעה ({w['type_name']}): מיום {fmt_d(eff)} ועד יום הגשת התביעה {fmt_d(self.filing)}"
+        fr = w.get("freeze_periods_applied") or []
+        if fr and eff != base:
+            names = ", ".join(f"{f['name']} ({f['days']} ימים)" for f in fr)
+            txt += f" (מיום {fmt_d(base)}, בתוספת {names})"
+        return txt + "."
+
+    def deduction(self, right_id: str) -> float:
+        return float(self.summary.get(right_id, {}).get("deduction_amount") or 0)
+
+
+def lim_col(type_id: str) -> list[Col]:
+    if type_id == "none":
+        return []
+    return [Col("frac", "חלק בתקופת התביעה", 11, FMT_PCT0),
+            Col("claim", "לתביעה (₪)", 14, FMT_MONEY, total=True)]
+
+
+def claim_formula(amount_key: str):
+    return lambda r, L: f"={L[amount_key]}{r}*{L['frac']}{r}"
+
+
+def group_consecutive(items: list[dict], key: Callable[[dict], tuple]) -> list[list[dict]]:
+    """Group consecutive months (sorted) that share the same key."""
+    groups: list[list[dict]] = []
+    prev_ym = None
+    for it in items:
+        ym = tuple(it["month"])
+        k = key(it)
+        contiguous = prev_ym is not None and (
+            (ym[0] == prev_ym[0] and ym[1] == prev_ym[1] + 1)
+            or (ym[0] == prev_ym[0] + 1 and ym[1] == 1 and prev_ym[1] == 12))
+        if groups and contiguous and key(groups[-1][-1]) == k:
+            groups[-1].append(it)
+        else:
+            groups.append([it])
+        prev_ym = ym
+    return groups
+
+
+
+def _monthly_grouped_sheet(wb, ctx, *, right_id, name, title, method, items, lim_type,
+                           value_cols: list[Col], key, amount_formula, row_values, full_of,
+                           extra_rows: Callable | None = None, landscape=None):
+    rs = RightSheet(wb, name, title, ctx)
+    rs.header(method, ctx.lim_line(lim_type))
+    cols = [Col("from", "מחודש", 13, FMT_MONTH), Col("to", "עד חודש", 13, FMT_MONTH),
+            Col("n", "חודשים", 8, FMT_INT, total=True)] + value_cols + \
+           [Col("amount", "סכום (₪)", 14, FMT_MONEY, total=True)] + lim_col(lim_type)
+    rs.table(cols)
+    full = claim = 0.0
+    items = sorted(items, key=lambda x: tuple(x["month"]))
+    fr_of = lambda it: ctx.frac(*month_bounds(it["month"]), lim_type)
+    for grp in group_consecutive(items, lambda it: key(it) + (fr_of(it),)):
+        fr = fr_of(grp[0])
+        row = {"from": month_bounds(grp[0]["month"])[0], "to": month_bounds(grp[-1]["month"])[0],
+               "n": len(grp), "amount": amount_formula, "frac": fr, "claim": claim_formula("amount")}
+        row.update(row_values(grp[0]))
+        rs.add(row, shade=fr == 0)
+        g_full = sum(full_of(it) for it in grp)
+        full += g_full
+        claim += g_full * fr
+    rs.totals("from")
+    return rs, full, claim
+
+
