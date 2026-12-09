@@ -7,7 +7,7 @@
 
 import { useMemo, useSyncExternalStore } from 'react';
 import type { SSOTInput, WorkPattern } from '../types';
-import { birthYearError, dateRangeError, salaryAmountError } from '../app/formValidation';
+import { birthYearError, dateRangeError, firstOverlap, firstUncovered, salaryAmountError } from '../app/formValidation';
 
 export interface ProgressItem {
   key: string;           // Collapse panel key
@@ -75,6 +75,14 @@ function listItem<T>(
   return { key, label, type: 'required', fulfilled: true };
 }
 
+/** Marks a valid list item as not fulfilled with `issue` (overlap / coverage problems across items) */
+function withIssue(item: ProgressItem, issue: string | undefined): ProgressItem {
+  return item.fulfilled && issue ? { ...item, fulfilled: false, issue } : item;
+}
+
+const overlapIssue = (pair: [number, number] | undefined, plural: string, verb: string) =>
+  pair ? `${plural} ${pair[0]} ו-${pair[1]} ${verb}` : undefined;
+
 /** Lists without empty (null) items, so a damaged case file can't break the progress check */
 const withoutEmptyItems = (formData: SSOTInput): SSOTInput => ({
   ...formData,
@@ -104,18 +112,39 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
     });
 
     // 2. Employment periods: every period has valid dates
-    items.push(listItem('employment_period', 'תקופת העסקה', 'תקופה', formData.employment_periods,
-      (p) => dateRangeError(p.start, p.end)));
+    const employmentItem = withIssue(
+      listItem('employment_period', 'תקופת העסקה', 'תקופה', formData.employment_periods,
+        (p) => dateRangeError(p.start, p.end)),
+      overlapIssue(firstOverlap(formData.employment_periods), 'תקופות', 'חופפות'),
+    );
+    items.push(employmentItem);
+    const coverageIssue = (list: { start?: string; end?: string }[] | undefined, what: string) => {
+      if (!employmentItem.fulfilled) return undefined;
+      const gap = firstUncovered(formData.employment_periods, list);
+      return gap ? `חסר ${what} ${gap}` : undefined;
+    };
 
     // 3. Work patterns: every pattern has valid dates and at least one work day
-    const patternsItem = listItem('work_pattern', 'דפוס עבודה', 'דפוס', formData.work_patterns,
-      (p) => dateRangeError(p.start, p.end) ?? (patternHasWorkDays(p) ? undefined : 'אין ימי עבודה'));
+    const patternsItem = withIssue(
+      withIssue(
+        listItem('work_pattern', 'דפוס עבודה', 'דפוס', formData.work_patterns,
+          (p) => dateRangeError(p.start, p.end) ?? (patternHasWorkDays(p) ? undefined : 'אין ימי עבודה')),
+        overlapIssue(firstOverlap(formData.work_patterns), 'דפוסים', 'חופפים'),
+      ),
+      coverageIssue(formData.work_patterns, 'דפוס'),
+    );
     items.push(patternsItem);
     const hasWorkPattern = patternsItem.fulfilled;
 
     // 4. Salary tiers: every tier has an amount above 0 and valid dates
-    items.push(listItem('salary_tier', 'מדרגת שכר', 'מדרגה', formData.salary_tiers,
-      (t) => salaryAmountError(t.amount) ?? dateRangeError(t.start, t.end)));
+    items.push(withIssue(
+      withIssue(
+        listItem('salary_tier', 'מדרגת שכר', 'מדרגה', formData.salary_tiers,
+          (t) => salaryAmountError(t.amount) ?? dateRangeError(t.start, t.end)),
+        overlapIssue(firstOverlap(formData.salary_tiers), 'מדרגות', 'חופפות'),
+      ),
+      coverageIssue(formData.salary_tiers, 'שכר'),
+    ));
 
     // 5. Filing date
     const hasFilingDate = !!formData.filing_date;
@@ -177,29 +206,6 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
     });
 
     // === Validation warnings ===
-
-    // Check if employment periods overlap
-    if ((formData.employment_periods?.length ?? 0) > 1) {
-      const periods = formData.employment_periods || [];
-      for (let i = 0; i < periods.length; i++) {
-        for (let j = i + 1; j < periods.length; j++) {
-          const p1 = periods[i];
-          const p2 = periods[j];
-          if (p1.start && p1.end && p2.start && p2.end) {
-            // Simple overlap check
-            if (p1.start <= p2.end && p2.start <= p1.end) {
-              warnings.push({
-                key: 'employment_overlap',
-                message: 'תקופות העסקה חופפות',
-                panelKey: 'employment',
-              });
-              break;
-            }
-          }
-        }
-        if (warnings.some(w => w.key === 'employment_overlap')) break;
-      }
-    }
 
     // Check if work patterns have shifts with hours
     if (hasWorkPattern) {

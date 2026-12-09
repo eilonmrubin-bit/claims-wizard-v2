@@ -4,7 +4,7 @@ import {
   GiftOutlined,
 } from '@ant-design/icons';
 import type { MealAllowanceMonthlyBreakdown, MealAllowanceResult, LimitationWindow, LimitationRightResult } from '../types';
-import { formatCurrency, formatMonth, moneyFormatter, numberFormatter } from '../format';
+import { formatCurrency, formatMonth, formatNumber, moneyFormatter, numberFormatter } from '../format';
 import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
 import { findPartialMonth, monthClaimStatus } from '../limitationStatus';
 
@@ -38,7 +38,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
       title: <span style={{ color: 'var(--c-text-2)' }}>לילות</span>,
       key: 'nights',
       render: (_: unknown, record: MealAllowanceMonthlyBreakdown) => (
-        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>{record.nights.toFixed(1)}</span>
+        <span className="ltr-number" style={{ color: 'var(--c-text)' }}>{formatNumber(record.nights, 0)}</span>
       ),
     },
     {
@@ -111,7 +111,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
           <Statistic
             title={<span style={{ color: 'var(--c-text-2)' }}>סה״כ לילות</span>}
             value={mealAllowance.grand_total_nights}
-            formatter={numberFormatter(1)}
+            formatter={numberFormatter(0)}
             valueStyle={{ color: 'var(--c-text)' }}
           />
         </Col>

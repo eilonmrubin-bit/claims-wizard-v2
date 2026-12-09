@@ -91,3 +91,56 @@ export const parseDecimal = (text: string | undefined): number => {
   const match = text?.replace(/,/g, '').match(/-?\d+(\.\d*)?(e[+-]?\d+)?/i);
   return match ? Number(match[0]) : NaN;
 };
+
+interface DateRange { start?: string; end?: string }
+
+const displayIso = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+
+const addDays = (iso: string, days: number): string => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+/**
+ * First pair of items on one axis whose dates overlap (1-based numbers, as shown in the form).
+ * Same rule as the server (weaver validator: overlap within an axis), so the section turns red
+ * before the calculation instead of failing after it. Items with invalid dates are skipped.
+ */
+export function firstOverlap(items: DateRange[] | undefined): [number, number] | undefined {
+  const ranged = (items ?? [])
+    .map((it, i) => ({ start: it?.start, end: it?.end, n: i + 1 }))
+    .filter((it): it is { start: string; end: string; n: number } => isIsoDate(it.start) && isIsoDate(it.end) && it.start <= it.end)
+    .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : a.n - b.n));
+  for (let i = 1; i < ranged.length; i++) {
+    for (let j = 0; j < i; j++) {
+      if (ranged[i].start <= ranged[j].end) {
+        const [a, b] = [ranged[j].n, ranged[i].n].sort((x, y) => x - y);
+        return [a, b];
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * First stretch of an employment period not covered by any of `covering` (patterns or salary tiers),
+ * as "מ-DD.MM.YYYY עד DD.MM.YYYY". Same rule as the server's coverage check.
+ */
+export function firstUncovered(periods: DateRange[] | undefined, covering: DateRange[] | undefined): string | undefined {
+  const cover = (covering ?? [])
+    .filter((c): c is { start: string; end: string } => isIsoDate(c?.start) && isIsoDate(c?.end) && c.start <= c.end)
+    .sort((a, b) => (a.start < b.start ? -1 : 1));
+  for (const p of periods ?? []) {
+    if (!isIsoDate(p?.start) || !isIsoDate(p?.end) || p.end < p.start) continue;
+    let pos = p.start;
+    for (const c of cover) {
+      if (c.end < pos || c.start > p.end) continue;
+      if (c.start > pos) return `מ-${displayIso(pos)} עד ${displayIso(addDays(c.start, -1))}`;
+      pos = addDays(c.end, 1);
+      if (pos > p.end) break;
+    }
+    if (pos <= p.end) return `מ-${displayIso(pos)} עד ${displayIso(p.end)}`;
+  }
+  return undefined;
+}

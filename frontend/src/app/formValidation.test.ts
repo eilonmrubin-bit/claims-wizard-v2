@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import {
+  dateRangeError, endBeforeStartError, firstOverlap, firstUncovered, israeliIdWarning,
+  parseDecimal, parseInteger, salaryAmountError,
+} from './formValidation';
+
+describe('dateRangeError', () => {
+  it('names what is missing', () => {
+    expect(dateRangeError(undefined, undefined)).toBe('חסרים תאריכים');
+    expect(dateRangeError(undefined, '2020-01-01')).toBe('חסר תאריך התחלה');
+    expect(dateRangeError('2020-01-01', '')).toBe('חסר תאריך סיום');
+  });
+  it('flags end before start, accepts a one-day range', () => {
+    expect(dateRangeError('2020-02-01', '2020-01-31')).toBe('תאריך הסיום לפני תאריך ההתחלה');
+    expect(dateRangeError('2020-01-01', '2020-01-01')).toBeUndefined();
+    expect(endBeforeStartError('2020-02-01', '2020-01-31')).toBe('לפני תאריך ההתחלה');
+  });
+});
+
+describe('firstOverlap', () => {
+  it('finds overlapping items in any order, numbered as in the form', () => {
+    expect(firstOverlap([
+      { start: '2023-06-01', end: '2024-12-31' },
+      { start: '2020-01-01', end: '2023-12-31' },
+    ])).toEqual([1, 2]);
+  });
+  it('a shared single day is an overlap, back-to-back ranges are not', () => {
+    expect(firstOverlap([{ start: '2020-01-01', end: '2020-06-30' }, { start: '2020-06-30', end: '2020-12-31' }])).toEqual([1, 2]);
+    expect(firstOverlap([{ start: '2020-01-01', end: '2020-06-30' }, { start: '2020-07-01', end: '2020-12-31' }])).toBeUndefined();
+  });
+  it('finds an item contained in an earlier long one', () => {
+    expect(firstOverlap([
+      { start: '2010-01-01', end: '2020-12-31' },
+      { start: '2021-01-01', end: '2021-12-31' },
+      { start: '2015-01-01', end: '2015-02-01' },
+    ])).toEqual([1, 3]);
+  });
+  it('skips items with missing or reversed dates', () => {
+    expect(firstOverlap([{ start: '2020-01-01' }, { start: '2020-01-01', end: '2020-12-31' }])).toBeUndefined();
+    expect(firstOverlap([{ start: '2021-01-01', end: '2020-01-01' }, { start: '2020-06-01', end: '2020-12-31' }])).toBeUndefined();
+  });
+});
+
+describe('firstUncovered', () => {
+  const period = [{ start: '2020-01-01', end: '2020-12-31' }];
+  it('covered by back-to-back items', () => {
+    expect(firstUncovered(period, [{ start: '2019-01-01', end: '2020-06-30' }, { start: '2020-07-01', end: '2021-01-31' }])).toBeUndefined();
+  });
+  it('reports a gap in the middle, at the start and at the end', () => {
+    expect(firstUncovered(period, [{ start: '2020-01-01', end: '2020-03-31' }, { start: '2020-05-01', end: '2020-12-31' }]))
+      .toBe('מ-01.04.2020 עד 30.04.2020');
+    expect(firstUncovered(period, [{ start: '2020-03-01', end: '2020-12-31' }])).toBe('מ-01.01.2020 עד 29.02.2020');
+    expect(firstUncovered(period, [{ start: '2020-01-01', end: '2020-11-30' }])).toBe('מ-01.12.2020 עד 31.12.2020');
+  });
+  it('nothing covering at all', () => {
+    expect(firstUncovered(period, [])).toBe('מ-01.01.2020 עד 31.12.2020');
+  });
+  it('ignores periods without valid dates', () => {
+    expect(firstUncovered([{ start: '2020-01-01' }], [])).toBeUndefined();
+  });
+});
+
+describe('field parsers and checks', () => {
+  it('parses numbers out of pasted text', () => {
+    expect(parseInteger('שנת 1985')).toBe(1985);
+    expect(parseDecimal('₪ 5,000.50')).toBe(5000.5);
+    expect(parseDecimal('-3')).toBe(-3);
+    expect(Number.isNaN(parseInteger(''))).toBe(true);
+  });
+  it('salary amount', () => {
+    expect(salaryAmountError('')).toBe('חסר סכום');
+    expect(salaryAmountError('0')).toBe('חסר סכום');
+    expect(salaryAmountError('-5')).toBe('סכום שלילי');
+    expect(salaryAmountError('35.5')).toBeUndefined();
+  });
+  it('Israeli ID check digit', () => {
+    expect(israeliIdWarning('000000018')).toBeUndefined();
+    expect(israeliIdWarning('123456789')).toBe('ספרת ביקורת שגויה');
+    expect(israeliIdWarning('12a')).toBe('מספר ת״ז לא תקין');
+  });
+});
