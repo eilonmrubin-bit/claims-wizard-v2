@@ -22,10 +22,17 @@ const MANUAL_ITEMS: { key: string; label: string }[] = [
   { key: 'notice_law', label: 'פיצויים לפי חוק הודעה לעובד' },
 ];
 
+// Free-text facts: each fills a [..] placeholder in the claim document
+const FACTS: { key: 'work_conditions' | 'additional_facts' | 'termination_details'; label: string }[] = [
+  { key: 'work_conditions', label: 'תנאי העבודה' },
+  { key: 'additional_facts', label: 'פירוט עובדתי נוסף' },
+  { key: 'termination_details', label: 'נסיבות הפסקת העבודה' },
+];
+
 export default function ClaimDocumentSection({ formData, updateNestedField }: ClaimDocumentSectionProps) {
   const doc: ClaimDocumentInput = formData.claim_document || {};
   const items = doc.manual_items || {};
-  const setText = (key: keyof ClaimDocumentInput) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const setText = (key: keyof ClaimDocumentInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     updateNestedField('claim_document', key, e.target.value);
   const setItem = (key: string, value: number | null) => {
     const next = { ...items };
@@ -37,7 +44,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
   return (
     <>
       <Row gutter={16} className="wrap-row">
-        <Col span={8}>
+        <Col span={6}>
           <Form.Item label="בית הדין (עיר)">
             <Input
               value={doc.court_city || ''}
@@ -47,16 +54,37 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
             />
           </Form.Item>
         </Col>
-        <Col span={8}>
+        <Col span={6}>
+          <Form.Item label="מספר תיק">
+            <Input value={doc.case_number || ''} onChange={setText('case_number')} placeholder="ריק עד הגשה" className="bidi-auto" />
+          </Form.Item>
+        </Col>
+        <Col span={6}>
           <Form.Item label="תפקיד העובד">
             <Input value={doc.job_title || ''} onChange={setText('job_title')} placeholder="למשל: מאבטח" className="bidi-auto" />
           </Form.Item>
         </Col>
-        <Col span={8}>
+        <Col span={6}>
           <Form.Item label="מקום מגורים של העובד">
             <Input value={doc.plaintiff_residence || ''} onChange={setText('plaintiff_residence')} placeholder="יישוב" className="bidi-auto" />
           </Form.Item>
         </Col>
+      </Row>
+      <Typography.Text strong>עובדות</Typography.Text>
+      <Typography.Text type="secondary"> · נכנסות לכתב התביעה כפי שנכתבו. כל שורה היא פסקה.</Typography.Text>
+      <Row gutter={16} className="wrap-row" style={{ marginTop: 8 }}>
+        {FACTS.map((f) => (
+          <Col span={8} key={f.key}>
+            <Form.Item label={f.label}>
+              <Input.TextArea
+                value={(doc[f.key] as string | undefined) || ''}
+                onChange={setText(f.key)}
+                autoSize={{ minRows: 3, maxRows: 10 }}
+                className="bidi-auto"
+              />
+            </Form.Item>
+          </Col>
+        ))}
       </Row>
       <Typography.Text strong>רכיבים נוספים</Typography.Text>
       <Typography.Text type="secondary"> · לא מחושבים בתוכנה. סכום שמוזן נכנס לכתב התביעה ולסכום התביעה.</Typography.Text>

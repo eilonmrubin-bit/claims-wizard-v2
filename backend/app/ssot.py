@@ -150,6 +150,9 @@ class ClaimDocumentInput:
     case_number: str | None = None           # מספר תיק (סע"ש)
     plaintiff_residence: str | None = None   # מקום מגורים של התובע
     job_title: str | None = None             # תפקיד
+    work_conditions: str | None = None       # תנאי עבודה (פירוט עובדתי)
+    additional_facts: str | None = None      # פירוט עובדתי נוסף
+    termination_details: str | None = None   # נסיבות הפסקת העבודה
     # Components the app does not calculate, amount per id:
     # unpaid_wages, prior_notice, unlawful_dismissal, section_26, notice_law
     manual_items: dict[str, Decimal] = field(default_factory=dict)

@@ -637,6 +637,9 @@ class Builder:
         self.min_wage_table()
         self.salary_sentence()
         self.pattern_sentence()
+        self.fact_text("פירוט עובדתי - תנאי העבודה", c.cd.get("work_conditions"))
+        self.fact_text("פירוט עובדתי נוסף", c.cd.get("additional_facts"))
+        self.fact_text("נסיבות הפסקת העבודה", c.cd.get("termination_details"))
 
     def min_wage_table(self) -> None:
         c, dd = self.c, self.doc
@@ -728,28 +731,79 @@ class Builder:
         dd.insert_after(p, new)
         dd.remove(p)
 
-    def pattern_sentence(self) -> None:
-        dd, c = self.doc, self.c
-        p = dd.starts("ככלל, עבד התובע")
-        pats = c.inp.get("work_patterns") or []
-        if len(pats) != 1:
-            return
-        wp = pats[0]
-        shifts = wp.get("default_shifts") or []
+    @staticmethod
+    def pattern_values(wp: dict) -> dict[str, str]:
+        """Values for the work-pattern sentence; only what this pattern defines."""
+        out: dict[str, str] = {}
         days = len(wp.get("work_days") or [])
-        if days:
-            for el in (dd.root,):
-                fill(el, "ימי עבודה בשבוע", DAY_WORDS.get(days, str(days)).replace(" ימים", "").replace("יום אחד", "אחד"))
-        if p is None or len(shifts) != 1 or wp.get("per_day") or wp.get("pattern_type") not in (None, "weekly"):
-            return
+        if days and wp.get("pattern_type") in (None, "weekly"):
+            out["ימי עבודה בשבוע"] = DAY_WORDS.get(days, str(days)).replace(" ימים", "").replace("יום אחד", "אחד")
+        shifts = wp.get("default_shifts") or []
+        if len(shifts) != 1 or wp.get("per_day") or wp.get("pattern_type") not in (None, "weekly"):
+            return out
         st, en = tm(shifts[0]["start_time"]), tm(shifts[0]["end_time"])
         brk = sum(minutes(b["end_time"]) - minutes(b["start_time"]) for b in (wp.get("default_breaks") or []))
         span = (minutes(en) - minutes(st)) % (24 * 60)
-        fill(p, "שעת התחלה", st)
-        fill(p, "שעת סיום", en)
+        out["שעת התחלה"] = st
+        out["שעת סיום"] = en
         if brk:
-            fill(p, "משך ההפסקה", "חצי שעה" if brk == 30 else ("שעה" if brk == 60 else f"{brk} דקות"))
-        fill(p, "שעות נטו", num((span - brk) / 60))
+            out["משך ההפסקה"] = "חצי שעה" if brk == 30 else ("שעה" if brk == 60 else f"{brk} דקות")
+        out["שעות נטו"] = num((span - brk) / 60)
+        return out
+
+    def pattern_sentence(self) -> None:
+        """Fill the work-pattern sentence. Several patterns with different hours: one
+        sentence per pattern period ("בתקופה ... עבד התובע ..."), the closing sentence once."""
+        dd, c = self.doc, self.c
+        p = dd.starts("ככלל, עבד התובע")
+        pats = c.inp.get("work_patterns") or []
+        if not pats:
+            return
+        vals = [self.pattern_values(wp) for wp in pats]
+        days = {v.get("ימי עבודה בשבוע") for v in vals}
+        if len(days) == 1 and None not in days:
+            fill(dd.root, "ימי עבודה בשבוע", days.pop())
+        if p is None:
+            return
+        if all(v == vals[0] for v in vals):
+            for label, value in vals[0].items():
+                fill(p, label, value)
+            return
+        full = {"ימי עבודה בשבוע", "שעת התחלה", "שעת סיום", "שעות נטו"}
+        if not all(full <= set(v) for v in vals):
+            return  # a pattern without fixed hours: left for the lawyer
+        text = ptext(p)
+        k = text.find("כך למעשה")
+        tail = text[k:] if k > 0 else ""
+        order = sorted(range(len(pats)), key=lambda i: str(pats[i].get("start") or ""))
+        new = []
+        for n, i in enumerate(order):
+            q_ = copy.deepcopy(p)
+            _strip_ids(q_)
+            wp = pats[i]
+            replace_text_in_para(q_, "ככלל, ", f"בתקופה {fmt_date(d(wp.get('start')))}-{fmt_date(d(wp.get('end')))} ")
+            for label, value in vals[i].items():
+                fill(q_, label, value)
+            if tail and n < len(order) - 1:
+                replace_text_in_para(q_, " " + tail if (" " + tail) in ptext(q_) else tail, "")
+            new.append(q_)
+        dd.insert_after(p, new)
+        dd.remove(p)
+
+    def fact_text(self, label: str, value: str | None) -> None:
+        """A whole-paragraph placeholder ([label]) filled with free text; each line = paragraph."""
+        lines = [ln.strip() for ln in (value or "").splitlines() if ln.strip()]
+        p = self.doc.find(lambda s: s.strip() == f"[{label}]")
+        if p is None or not lines:
+            return
+        new = []
+        for ln in lines:
+            q_ = copy.deepcopy(p)
+            _strip_ids(q_)
+            fill(q_, label, ln)
+            new.append(q_)
+        self.doc.insert_after(p, new)
+        self.doc.remove(p)
 
     # =========================================================================
     # Rights sections
@@ -773,8 +827,10 @@ class Builder:
                 fill(p, "שעות נוספות ליום", num(ot_hours / shifts))
         tiers = self.tiers()
         p = self.para_in(body, "כאמור, עמד שכרו")
-        if p is not None and len(tiers) == 1:
-            pm = (c.s.get("period_month_records") or [{}])[0]
+        pmrs = c.s.get("period_month_records") or []
+        same_salary = len({(r.get("salary_daily"), r.get("salary_hourly")) for r in pmrs}) == 1
+        if p is not None and (len(tiers) == 1 or same_salary):
+            pm = (pmrs or [{}])[0]
             hourly = float(pm.get("salary_hourly") or 0)
             fill(p, "שכר יומי", money(float(pm.get("salary_daily") or 0)) if pm.get("salary_daily") else None)
             fill(p, "שכר שעתי", money(hourly) if hourly else None)
@@ -1193,6 +1249,7 @@ class Builder:
         self.extra_rights()
         self.manual_sections()
         self.summary()
+        highlight_placeholders(self.doc.root)
         out = io.BytesIO()
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
             for item in self.zin.infolist():
@@ -1203,6 +1260,69 @@ class Builder:
                     data = _dump(self.doc.root, self.root_tag)
                 zout.writestr(item, data)
         return out.getvalue()
+
+
+
+# =============================================================================
+# Unfilled placeholders: Word's yellow highlight, so they are not missed in review
+# =============================================================================
+
+PLACEHOLDER_RE = re.compile(r"\[[^\[\]]{1,80}\]")
+# elements that come after <w:highlight> inside <w:rPr> (schema order)
+_AFTER_HIGHLIGHT = {q(t) for t in ("u", "effect", "bdr", "shd", "fitText", "vertAlign", "rtl", "cs", "em",
+                                   "lang", "eastAsianLayout", "specVanish", "oMath")}
+
+
+def _add_highlight(r: ET.Element) -> None:
+    rpr = r.find(q("rPr"))
+    if rpr is None:
+        rpr = ET.Element(q("rPr"))
+        r.insert(0, rpr)
+    old = rpr.find(q("highlight"))
+    if old is not None:
+        rpr.remove(old)
+    hl = ET.Element(q("highlight"), {q("val"): "yellow"})
+    for i, child in enumerate(list(rpr)):
+        if child.tag in _AFTER_HIGHLIGHT:
+            rpr.insert(i, hl)
+            return
+    rpr.append(hl)
+
+
+def highlight_placeholders(root: ET.Element) -> int:
+    """Every [placeholder] left in the document gets a yellow highlight. A run holding a
+    placeholder and other text is split so that only the placeholder is highlighted."""
+    count = 0
+    parents = {c: p for p in root.iter() for c in p}
+    for r in list(root.iter(q("r"))):
+        kids = [k for k in r if k.tag != q("rPr")]
+        if len(kids) != 1 or kids[0].tag != q("t"):
+            continue  # runs with breaks/tabs: placeholders in the template are plain runs
+        text = kids[0].text or ""
+        parts = PLACEHOLDER_RE.split(text)
+        found = PLACEHOLDER_RE.findall(text)
+        if not found:
+            continue
+        count += len(found)
+        if len(found) == 1 and text == found[0]:
+            _add_highlight(r)
+            continue
+        parent = parents[r]
+        idx = list(parent).index(r)
+        rpr = r.find(q("rPr"))
+        pieces: list[tuple[str, bool]] = []
+        for i, part in enumerate(parts):
+            if part:
+                pieces.append((part, False))
+            if i < len(found):
+                pieces.append((found[i], True))
+        parent.remove(r)
+        for k, (txt, hl) in enumerate(pieces):
+            nr = make_run(rpr, txt)
+            if hl:
+                _add_highlight(nr)
+            parent.insert(idx + k, nr)
+    return count
 
 
 def build_claim_docx(ssot: dict) -> bytes:

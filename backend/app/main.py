@@ -209,6 +209,9 @@ def _parse_claim_document(raw: Any):
         case_number=text("case_number"),
         plaintiff_residence=text("plaintiff_residence"),
         job_title=text("job_title"),
+        work_conditions=text("work_conditions"),
+        additional_facts=text("additional_facts"),
+        termination_details=text("termination_details"),
         manual_items=items,
     )
 

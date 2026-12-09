@@ -183,6 +183,9 @@ export interface ClaimDocumentInput {
   case_number?: string;
   plaintiff_residence?: string;
   job_title?: string;
+  work_conditions?: string;
+  additional_facts?: string;
+  termination_details?: string;
   /** unpaid_wages | prior_notice | unlawful_dismissal | section_26 | notice_law → amount */
   manual_items?: Record<string, number>;
 }
