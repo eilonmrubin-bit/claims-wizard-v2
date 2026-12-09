@@ -1,6 +1,6 @@
 /**
  * "There is a new version" bar. Checks once on start (backend/app/updates.py);
- * offline or up to date shows nothing.
+ * offline or up to date shows nothing. No dismiss: updating is the only choice (user, 9.12).
  */
 import { useEffect, useState } from 'react';
 import { Button, Spin } from 'antd';
@@ -14,7 +14,7 @@ interface UpdateInfo {
   can_install: boolean;
 }
 
-type Phase = 'offer' | 'downloading' | 'restarting' | 'failed' | 'hidden';
+type Phase = 'offer' | 'downloading' | 'restarting' | 'failed';
 
 const RELEASES_PAGE = 'https://github.com/eilonmrubin-bit/claims-wizard-v2/releases/latest';
 
@@ -46,7 +46,7 @@ export default function UpdateBanner() {
       .catch(() => {});
   }, []);
 
-  if (!info || phase === 'hidden') return null;
+  if (!info) return null;
 
   const install = async () => {
     setPhase('downloading');
@@ -67,28 +67,24 @@ export default function UpdateBanner() {
       <CloudDownloadOutlined className="update-banner-icon" />
       {phase === 'offer' && (
         <>
-          <span className="update-banner-text">
-            יש גרסה חדשה של התוכנה: <b><bdi>{info.latest}</bdi></b> (אצלך <bdi>{info.current}</bdi>).
-            {info.notes && <span className="update-banner-notes"> {info.notes.split('\n')[0]}</span>}
-          </span>
+          <span className="update-banner-text">גרסה <b><bdi>{info.latest}</bdi></b> זמינה</span>
           {info.can_install ? (
-            <Button type="primary" size="small" onClick={install}>עדכן עכשיו</Button>
+            <Button type="primary" size="small" onClick={install}>עדכן</Button>
           ) : (
-            <Button size="small" href={RELEASES_PAGE} target="_blank">להורדה</Button>
+            <Button type="primary" size="small" href={RELEASES_PAGE} target="_blank">הורדה</Button>
           )}
-          <Button type="text" size="small" onClick={() => setPhase('hidden')}>לא עכשיו</Button>
         </>
       )}
       {phase === 'downloading' && (
-        <span className="update-banner-text"><Spin size="small" /> מוריד את הגרסה החדשה… אפשר להמשיך לעבוד.</span>
+        <span className="update-banner-text"><Spin size="small" /> מוריד את גרסה <bdi>{info.latest}</bdi>…</span>
       )}
       {phase === 'restarting' && (
-        <span className="update-banner-text"><Spin size="small" /> מפעיל מחדש את התוכנה בגרסה החדשה…</span>
+        <span className="update-banner-text"><Spin size="small" /> מפעיל מחדש…</span>
       )}
       {phase === 'failed' && (
         <>
           <span className="update-banner-text">{error}</span>
-          <Button type="text" size="small" onClick={() => setPhase('hidden')}>סגור</Button>
+          <Button type="primary" size="small" onClick={install}>נסה שוב</Button>
         </>
       )}
     </div>
