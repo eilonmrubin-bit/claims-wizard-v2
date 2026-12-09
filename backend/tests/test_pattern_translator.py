@@ -898,3 +898,23 @@ class TestSSOTLevelB:
         assert date(2024, 1, 30) not in translated.daily_overrides  # Tuesday
         assert date(2024, 1, 31) in translated.daily_overrides  # Wednesday
         assert date(2024, 2, 1) in translated.daily_overrides  # Thursday
+
+
+class TestStatisticalRestDayNotSaturday:
+    """User decision 09.12.2026: regular days are the five days that are neither the rest day
+    nor its eve, filled from the day after the rest day (case "אחמד כחלה": rest Friday,
+    5 regular days were placed on 4 days only)."""
+
+    @pytest.mark.parametrize("rest, expected", [
+        (RestDay.SATURDAY, {0, 1, 2, 3, 4}),   # Sun–Thu (unchanged)
+        (RestDay.FRIDAY, {6, 0, 1, 2, 3}),     # Sat, Sun–Wed (eve = Thu)
+        (RestDay.SUNDAY, {1, 2, 3, 4, 5}),     # Mon–Fri (eve = Sat)
+    ])
+    def test_five_regular_days_placed(self, rest, expected):
+        pattern = PatternLevelC(
+            id="C1", start=date(2024, 1, 7), end=date(2024, 2, 3),
+            day_types=[DayTypeInput(DayType.REGULAR, Decimal("5"), CountPeriod.WEEKLY, Decimal(9))],
+        )
+        translated = translate_level_c(pattern, rest)
+        days = {(d.weekday() + 1) % 7 for d in translated.daily_overrides} if translated.daily_overrides else set(translated.work_days)
+        assert days == expected
