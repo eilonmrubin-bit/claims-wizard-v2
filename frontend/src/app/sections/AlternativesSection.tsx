@@ -1,0 +1,112 @@
+import { Form, Input, InputNumber, Button, Select, Row, Col, Tooltip, Typography } from 'antd';
+import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
+import type { EditorSectionProps } from '../types';
+import type { OvertimeAlternative } from '../../types';
+import { generateId } from '../helpers';
+import { HelpLabel } from '../../components/Help';
+import { fieldHelp } from '../../helpTexts';
+
+export const MAX_ALTERNATIVES = 3;
+export const AMENDMENT_24_CAP = 60;
+
+export type AlternativesSectionProps = Pick<EditorSectionProps, 'formData' | 'updateField'>;
+
+export default function AlternativesSection({ formData, updateField }: AlternativesSectionProps) {
+  const alternatives = formData.overtime_alternatives ?? [];
+  const otOff = formData.right_toggles.overtime?.enabled === false;
+
+  const setAll = (next: OvertimeAlternative[]) => updateField('overtime_alternatives', next);
+  const update = (id: string, patch: Partial<OvertimeAlternative>) =>
+    setAll(alternatives.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+  const remove = (id: string) => setAll(alternatives.filter((a) => a.id !== id));
+  const add = () => {
+    const used = new Set(alternatives.map((a) => a.name));
+    let n = 1;
+    while (used.has(`חלופה ${n}`)) n += 1;
+    setAll([
+      ...alternatives,
+      { id: generateId(), name: `חלופה ${n}`, hourly_basis: 'legal', claim_scope: 'legal', monthly_ot_cap: null },
+    ]);
+  };
+
+  return (
+    <div>
+      <Typography.Paragraph type="secondary">
+        חישובים נוספים של שעות נוספות לצורך משא ומתן. החישוב לפי החוק נשאר הסכום הנתבע. החלופות מוצגות בתוצאות
+        לצידו, ואינן נכנסות לסיכום התביעה, לכתב התביעה או לנספח החישובים.
+      </Typography.Paragraph>
+      {otOff && <Typography.Paragraph type="secondary">שעות נוספות אינן מסומנות בזכויות הנתבעות, ולכן לא יחושבו חלופות.</Typography.Paragraph>}
+      {alternatives.map((alt) => (
+        <div key={alt.id} className="dynamic-list-item">
+          <Row gutter={16} align="middle">
+            <Col span={4}>
+              <Form.Item label="שם">
+                <Input value={alt.name} onChange={(e) => update(alt.id, { name: e.target.value })} />
+              </Form.Item>
+            </Col>
+            <Col span={5}>
+              <Form.Item label={<HelpLabel text="ערך שעתי" help={fieldHelp.altHourlyBasis} />}>
+                <Select
+                  value={alt.hourly_basis}
+                  onChange={(v) => update(alt.id, { hourly_basis: v })}
+                  options={[
+                    { value: 'legal', label: 'לפי החוק' },
+                    { value: 'actual_hours', label: 'לפי השעות בפועל' },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={5}>
+              <Form.Item label={<HelpLabel text="מה נתבע" help={fieldHelp.altClaimScope} />}>
+                <Select
+                  value={alt.claim_scope}
+                  onChange={(v) => update(alt.id, { claim_scope: v })}
+                  options={[
+                    { value: 'legal', label: 'לפי החוק' },
+                    { value: 'premium_only', label: 'תוספות בלבד' },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={5}>
+              <Form.Item label={<HelpLabel text="שעות נוספות" help={fieldHelp.altCap} />}>
+                <Select
+                  value={alt.monthly_ot_cap == null ? 'all' : 'cap'}
+                  onChange={(v) => update(alt.id, { monthly_ot_cap: v === 'all' ? null : AMENDMENT_24_CAP })}
+                  options={[
+                    { value: 'all', label: 'כל השעות' },
+                    { value: 'cap', label: 'תקרה (תיקון 24)' },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={4}>
+              {alt.monthly_ot_cap != null && (
+                <Form.Item label="תקרה בחודש">
+                  <InputNumber
+                    value={alt.monthly_ot_cap}
+                    min={0}
+                    max={AMENDMENT_24_CAP}
+                    onChange={(v) => update(alt.id, { monthly_ot_cap: v ?? AMENDMENT_24_CAP })}
+                    style={{ width: '100%' }}
+                    addonAfter="שעות"
+                  />
+                </Form.Item>
+              )}
+            </Col>
+            <Col span={1}>
+              <Tooltip title="מחיקת החלופה">
+                <Button danger type="text" icon={<DeleteOutlined />} onClick={() => remove(alt.id)} aria-label="מחיקת החלופה" />
+              </Tooltip>
+            </Col>
+          </Row>
+        </div>
+      ))}
+      {alternatives.length < MAX_ALTERNATIVES && (
+        <Button type="dashed" onClick={add} icon={<PlusOutlined />} block>
+          הוספת חלופה
+        </Button>
+      )}
+    </div>
+  );
+}

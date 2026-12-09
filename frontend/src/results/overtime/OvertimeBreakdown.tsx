@@ -1,16 +1,19 @@
 import {
   Card,
   Collapse,
+  Tag,
   Space,
 } from 'antd';
 import {
   ClockCircleOutlined,
   CalendarOutlined,
+  SwapOutlined,
 } from '@ant-design/icons';
-import type { OvertimeResult, ShiftData, WeekData, EffectivePeriodData, PeriodMonthRecord } from '../types';
+import type { ClaimSummary, OvertimeAlternativeResult, OvertimeResult, ShiftData, WeekData, EffectivePeriodData, PeriodMonthRecord } from '../types';
 import { ClaimTag } from '../ClaimStatus';
 import { OvertimeSummaryTab } from './OvertimeSummaryTab';
 import { OvertimeDetailedTab } from './OvertimeDetailedTab';
+import { OvertimeAlternativesTab } from './OvertimeAlternativesTab';
 
 // ============================================================================
 // ד. OvertimeBreakdown - פירוט שעות נוספות (משופר)
@@ -27,7 +30,9 @@ export const OvertimeBreakdown: React.FC<{
   claimAmount?: number;
   /** Amount after limitation from limitation_results */
   afterLimitation?: number;
-}> = ({ overtime, shifts = [], weeks = [], effectivePeriods = [], periodMonthRecords = [], claimAmount, afterLimitation }) => {
+  alternatives?: OvertimeAlternativeResult[];
+  summary?: ClaimSummary;
+}> = ({ overtime, shifts = [], weeks = [], effectivePeriods = [], periodMonthRecords = [], claimAmount, afterLimitation, alternatives = [], summary }) => {
   const tabItems = [
     {
       key: 'summary',
@@ -57,6 +62,17 @@ export const OvertimeBreakdown: React.FC<{
       ),
       children: <OvertimeDetailedTab shifts={shifts} weeks={weeks} />,
     },
+    ...(alternatives.length > 0 ? [{
+      key: 'alternatives',
+      label: (
+        <Space>
+          <SwapOutlined />
+          <span>תחשיבים חלופיים</span>
+          <Tag>לא לכתב התביעה</Tag>
+        </Space>
+      ),
+      children: <OvertimeAlternativesTab alternatives={alternatives} summary={summary} />,
+    }] : []),
   ];
 
   return (

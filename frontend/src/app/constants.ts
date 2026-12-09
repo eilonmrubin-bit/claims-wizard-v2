@@ -17,6 +17,7 @@ export const FORM_SECTIONS: FormSection[] = [
   { key: 'seniority', title: 'ותק ענפי' },
   { key: 'toggles', title: 'זכויות נתבעות' },
   { key: 'deductions', title: 'הפרשות מעסיק' },
+  { key: 'alternatives', title: 'תחשיבים חלופיים' },
 ];
 
 // Plausible gross ranges per salary type; outside them the amount was likely entered with the wrong type
