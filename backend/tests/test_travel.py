@@ -11,7 +11,10 @@ import pytest
 from datetime import date
 from decimal import Decimal
 
-from app.modules.travel import compute_travel, compute_weekly_travel_days, compute_block_travel_days, get_work_days_in_week
+from app.modules.travel import (
+    compute_travel, compute_weekly_travel_days, compute_block_travel_days, get_work_days_in_week,
+    assign_block_travel_days,
+)
 from app.ssot import Week, Shift, LodgingInput, LodgingPeriod, VisitGroup
 
 
@@ -1172,14 +1175,11 @@ class TestDenseLodgingMonthlyPattern:
 
 
 class TestCrossMonthWeekSplit:
-    """Tests for proportional splitting of weeks that cross month boundaries.
+    """Weeks that cross month boundaries.
 
-    For weekly lodging patterns, weeks crossing month boundaries must be split
-    proportionally based on work days in each month.
-
-    Anti-pattern from SKILL §7: DO NOT attribute the entire week to the month
-    of its start_date. A week starting Jan 29 with 3 work days in Jan and 2 in Feb
-    must contribute 3/5 of its travel days to January and 2/5 to February.
+    Travel days are whole days placed on actual dates (SKILL Step 5b, user decision
+    09.12.2026); each travel day belongs to the calendar month of its date. Never split
+    a travel day fractionally between weeks or months.
     """
 
     def test_week_crossing_jan_feb_weekly_lodging(self):
@@ -1191,9 +1191,8 @@ class TestCrossMonthWeekSplit:
 
         With weekly lodging (4 nights, 1 visit): travel_days = 2
 
-        Expected split:
-        - January: 3/5 × 2 = 1.2 → rounds to 1
-        - February: 2/5 × 2 = 0.8 → rounds to 1
+        Placement: departure Sun 29.01 (January), return Thu 02.02 (February)
+        → January 1, February 1.
         """
         from datetime import timedelta
 
@@ -1246,16 +1245,16 @@ class TestCrossMonthWeekSplit:
             None
         )
 
-        # January: 3/5 × 2 = 1.2 → rounds to 1
+        # January: departure Sun 29.01
         assert jan_breakdown is not None
         assert jan_breakdown.travel_days == 1
 
-        # February: 2/5 × 2 = 0.8 → rounds to 1
+        # February: return Thu 02.02
         assert feb_breakdown is not None
         assert feb_breakdown.travel_days == 1
 
-        # Total should still be 2 (rounding may distribute differently)
         assert result.grand_total_travel_days == 2
+        assert result.grand_total_value == Decimal("45.20")
 
     def test_week_crossing_month_no_lodging(self):
         """Week crossing month boundary without lodging (all work days are travel days).
@@ -1266,9 +1265,7 @@ class TestCrossMonthWeekSplit:
 
         No lodging: travel_days = work_days = 5
 
-        Expected split:
-        - January: 3/5 × 5 = 3 travel days
-        - February: 2/5 × 5 = 2 travel days
+        Each work date is a travel day in its own month: January 3, February 2.
         """
         week = make_week("w1", date(2023, 1, 29), date(2023, 2, 4))
 
@@ -1301,11 +1298,11 @@ class TestCrossMonthWeekSplit:
             None
         )
 
-        # January: 3/5 × 5 = 3 travel days
+        # January: 29, 30, 31
         assert jan_breakdown is not None
         assert jan_breakdown.travel_days == 3
 
-        # February: 2/5 × 5 = 2 travel days
+        # February: 1, 2
         assert feb_breakdown is not None
         assert feb_breakdown.travel_days == 2
 
@@ -1669,3 +1666,60 @@ class TestCycleWeeksWithDifferentPeriods:
 
         # Total: 2+2 + 1+1 = 6
         assert result.grand_total_travel_days == 6
+
+
+# =============================================================================
+# Whole travel days on actual dates (SKILL Step 5b, user decision 09.12.2026)
+# =============================================================================
+
+class TestAssignBlockTravelDays:
+    """Anti-pattern 11: do not split travel days fractionally between weeks or months."""
+
+    DAYS = [date(2023, 1, 29), date(2023, 1, 30), date(2023, 1, 31), date(2023, 2, 1), date(2023, 2, 2)]
+
+    def _period(self, groups, cycle_weeks=1):
+        return make_lodging_period("LP", date(2023, 1, 1), date(2023, 12, 31), visit_groups=groups,
+                                   cycle_weeks=cycle_weeks)
+
+    def test_no_lodging_every_day(self):
+        assert assign_block_travel_days(self.DAYS, None) == {d: 1 for d in self.DAYS}
+
+    def test_one_visit_departure_and_return(self):
+        # 1 visit × 4 nights spans 5 work days: Sun departure, Thu return
+        r = assign_block_travel_days(self.DAYS, self._period([VisitGroup(id="g", nights_per_visit=4, count=1)]))
+        assert r == {date(2023, 1, 29): 1, date(2023, 2, 2): 1}
+
+    def test_short_visit_then_daily_travel(self):
+        # 1 visit × 1 night: Sun departure, Mon return, Tue–Thu daily → max(2, 5 + 1 − 1) = 5
+        r = assign_block_travel_days(self.DAYS, self._period([VisitGroup(id="g", nights_per_visit=1, count=1)]))
+        assert sum(r.values()) == 5 and all(v == 1 for v in r.values())
+
+    def test_two_visits(self):
+        # 2 visits × 2 nights: Sun–Tue, Wed–(Fri → last work day Thu) → max(4, 5 + 2 − 4) = 4
+        r = assign_block_travel_days(self.DAYS, self._period([VisitGroup(id="g", nights_per_visit=2, count=2)]))
+        assert r == {date(2023, 1, 29): 1, date(2023, 1, 31): 1, date(2023, 2, 1): 1, date(2023, 2, 2): 1}
+
+    def test_single_day(self):
+        r = assign_block_travel_days(self.DAYS[:1], self._period([VisitGroup(id="g", nights_per_visit=4, count=1)]))
+        assert r == {date(2023, 1, 29): 1}
+
+    def test_dense_input_keeps_formula_total(self):
+        # 2 visits × 4 nights do not fit in 5 work days; formula max(4, 5 + 2 − 8) = 4.
+        # Fallback order: first, last, second, second-to-last.
+        r = assign_block_travel_days(self.DAYS, self._period([VisitGroup(id="g", nights_per_visit=4, count=2)]))
+        assert r == {date(2023, 1, 29): 1, date(2023, 2, 2): 1, date(2023, 1, 30): 1, date(2023, 2, 1): 1}
+
+    def test_formula_above_work_days_repeats_order(self):
+        # 2 work days, 2 visits × 2 nights: formula max(4, 2 + 2 − 4) = 4 → 2 per date
+        r = assign_block_travel_days(self.DAYS[:2], self._period([VisitGroup(id="g", nights_per_visit=2, count=2)]))
+        assert r == {date(2023, 1, 29): 2, date(2023, 1, 30): 2}
+
+    @pytest.mark.parametrize("work_days", range(1, 15))
+    @pytest.mark.parametrize("groups", [[(4, 1)], [(1, 2)], [(2, 2)], [(10, 1)], [(14, 1), (1, 6)], [(3, 1), (1, 1)]])
+    def test_total_always_matches_formula(self, work_days, groups):
+        from datetime import timedelta
+        days = [date(2024, 1, 1) + timedelta(days=i) for i in range(work_days)]
+        period = self._period([VisitGroup(id=f"g{i}", nights_per_visit=n, count=c) for i, (n, c) in enumerate(groups)])
+        r = assign_block_travel_days(days, period)
+        assert sum(r.values()) == compute_block_travel_days(work_days, period)
+        assert all(type(v) is int for v in r.values())

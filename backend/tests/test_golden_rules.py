@@ -519,6 +519,69 @@ class TestTravelAndLodging:
 
 
 # =============================================================================
+# 10b. Travel days are whole days on actual dates (user decision 09.12.2026 — pending approval)
+#      travel/SKILL.md §Step 5b: never split a travel day between weeks or months
+# =============================================================================
+
+def _weekly(start, end, nights=4, count=1, cycle_weeks=1):
+    return LodgingInput(periods=[LodgingPeriod(id="l", start=start, end=end, pattern_type="weekly",
+                                               cycle_weeks=cycle_weeks,
+                                               visit_groups=[VisitGroup(id="g", nights_per_visit=nights, count=count)])])
+
+
+class TestTravelWholeDays:
+    def test_month_straddling_week(self):
+        # Sun 29.01.2023 – Thu 02.02.2023, 1 visit × 4 nights: departure Sun 29.01 (Jan),
+        # return Thu 02.02 (Feb) → 1 day in January + 1 day in February (was 1.2 / 0.8)
+        a, b = date(2023, 1, 29), date(2023, 2, 2)
+        s = run(a, b, amount=60, filing=date(2025, 1, 1), industry="construction", km=10, lodging=_weekly(a, b))
+        t = s.rights_results.travel
+        months = {m.month: m.travel_days for m in t.monthly_breakdown}
+        assert months == {(2023, 1): 1, (2023, 2): 1}
+        assert all(type(m.travel_days) is int for m in t.monthly_breakdown)
+        assert t.grand_total_travel_days == 2 and type(t.grand_total_travel_days) is int
+        assert near(t.grand_total_value, 2 * D("22.60"))
+
+    def test_grand_total_unchanged_across_months(self):
+        # Sun 07.01.2024 – Thu 28.03.2024: 12 whole weeks, no holidays, no rate change.
+        # max(2, 5 + 1 − 4) = 2 per week → 24 days × 22.60 = 542.40, same as before the change.
+        # Each week: Sun = departure, Thu = return; the week 28.01–01.02 gives Jan and Feb one day each.
+        a, b = date(2024, 1, 7), date(2024, 3, 28)
+        s = run(a, b, amount=60, filing=date(2025, 1, 1), industry="construction", km=10, lodging=_weekly(a, b))
+        t = s.rights_results.travel
+        assert t.grand_total_travel_days == 24
+        assert near(t.grand_total_value, "542.40")
+        months = {m.month: m.travel_days for m in t.monthly_breakdown}
+        # Sundays + Thursdays by month: Jan 7,14,21,28 + 11,18,25 = 7; Feb 4,11,18,25 + 1,8,15,22,29 = 9;
+        # Mar 3,10,17,24 + 7,14,21,28 = 8
+        assert months == {(2024, 1): 7, (2024, 2): 9, (2024, 3): 8}
+        assert sum(months.values()) == t.grand_total_travel_days
+
+    def test_cycle_block_across_months(self):
+        # cycle_weeks=2, 10 nights per block, Sun 21.01.2024 – Thu 01.02.2024 (10 work days):
+        # max(2, 10 + 1 − 10) = 2 → departure Sun 21.01, return = last work day Thu 01.02
+        a, b = date(2024, 1, 21), date(2024, 2, 1)
+        s = run(a, b, amount=60, filing=date(2025, 1, 1), industry="construction", km=10,
+                lodging=_weekly(a, b, nights=10, cycle_weeks=2))
+        t = s.rights_results.travel
+        assert {m.month: m.travel_days for m in t.monthly_breakdown} == {(2024, 1): 1, (2024, 2): 1}
+        assert [w.travel_days for w in t.weekly_detail] == [1, 1]
+        assert near(t.grand_total_value, 2 * D("22.60"))
+
+    def test_rate_by_travel_date(self):
+        # Rate change Mon 01.02.2016 (26.40 → 22.60), week Sun 31.01 – Thu 04.02.2016.
+        # No lodging: 26.40 + 4 × 22.60 = 116.80. Weekly lodging 1 × 4: Sun 26.40 + Thu 22.60 = 49.00
+        a, b = date(2016, 1, 31), date(2016, 2, 4)
+        s = run(a, b, amount=60, filing=date(2017, 1, 1), industry="construction", km=10)
+        assert near(s.rights_results.travel.grand_total_value, "116.80")
+        s = run(a, b, amount=60, filing=date(2017, 1, 1), industry="construction", km=10, lodging=_weekly(a, b))
+        t = s.rights_results.travel
+        assert near(t.grand_total_value, "49.00")
+        assert {m.month: (m.travel_days, m.claim_amount) for m in t.monthly_breakdown} == {
+            (2016, 1): (1, D("26.40")), (2016, 2): (1, D("22.60"))}
+
+
+# =============================================================================
 # 11. Limitation edge: freeze partly before the base window start (§4)
 # =============================================================================
 
