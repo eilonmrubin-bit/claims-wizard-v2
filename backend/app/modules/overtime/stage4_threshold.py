@@ -96,12 +96,21 @@ def is_eve_of_rest(
     return False
 
 
+def is_eve_of_holiday(shift: Shift, holiday_windows: list[tuple[datetime, datetime]]) -> bool:
+    """A holiday eve is an eve of rest (user decision 09.12.2026): the shift starts within
+    the 24 hours before the holiday's entry."""
+    if shift.start is None:
+        return False
+    return any(entry - timedelta(hours=24) <= shift.start < entry for entry, _ in holiday_windows)
+
+
 def resolve_thresholds(
     shifts: list[Shift],
     weeks: list[Week],
     rest_day: RestDay,
     district: District,
     config: OTConfig | None = None,
+    holiday_windows: list[tuple[datetime, datetime]] | None = None,
 ) -> list[Shift]:
     """Resolve threshold for each shift.
 
@@ -146,7 +155,8 @@ def resolve_thresholds(
             reason = "6-day week"
 
         # Check exceptions (both reduce to 7.0)
-        is_eve = is_eve_of_rest(shift, rest_day, district, shabbat_times)
+        is_eve = (is_eve_of_rest(shift, rest_day, district, shabbat_times)
+                  or is_eve_of_holiday(shift, holiday_windows or []))
         is_night = is_night_shift(shift, config)
 
         if is_eve and is_night:

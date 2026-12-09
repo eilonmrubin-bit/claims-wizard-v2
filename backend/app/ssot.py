@@ -249,6 +249,9 @@ class SSOTInput:
     district: District = District.TEL_AVIV
     industry: str = "general"
     filing_date: date | None = None
+    # The worker worked on holidays that fell on pattern work days (default yes, user
+    # decision 09.12.2026): the shifts stay and their hours are priced like the rest day.
+    worked_on_holidays: bool = True
     termination_reason: TerminationReason | None = None  # Required for severance
 
     # Training fund

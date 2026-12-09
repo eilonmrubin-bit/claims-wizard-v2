@@ -178,6 +178,7 @@ Stage 8 needs `salary_hourly` which only exists after salary conversion runs. Th
   - Eve of rest starts 24 hours before candle lighting
 - For Friday/Sunday rest: the calendar day before (simple 00:00–24:00)
 - A shift is classified as "eve of rest" if its `assigned_day` falls within the eve-of-rest window
+- **Holiday eve = eve of rest** (user decision 09.12.2026): a shift that starts within the 24 hours before a holiday's entry also gets threshold 7.0. Applies whether or not the holiday itself was worked.
 
 **Exception 2 — Night Shift (משמרת לילה):**
 - Threshold = **7.0 hours** (always)
@@ -272,8 +273,9 @@ Tier assignment happens **ONCE per shift** on the combined total:
 חוק שעות עבודה ומנוחה, תשי"א-1951, סעיף 7:
 המנוחה השבועית חייבת להיות לפחות 36 שעות רצופות, ולעובד יהודי חייבת לכלול את השבת.
 
-**חשוב:** חישוב זה חל **רק על שבתות**. חגים לא נכנסים לחישוב חלון המנוחה
-ולא לשעות נוספות. חגים מטופלים בזכות נפרדת ("דמי חגים").
+**חלון 36 השעות** מחושב לכל שבוע סביב יום המנוחה בלבד.
+
+**חגים (החלטת המשתמש, 09.12.2026):** בנוסף לחלון השבועי, כל חג הוא חלון מנוחה משלו — מכניסת החג (הדלקת נרות בערב החג) ועד צאתו (הבדלה), לפי המחוז, מ-`data/holiday_times/{district}.csv` (static-data/SKILL.md). ביום מנוחה שישי/ראשון: היום הקלנדרי של החג. שעות שבתוך חלון של חג מתומחרות כעבודה במנוחה (150% / 175% / 200%); משמרת שנוגעת בחג מסווגת מול האיחוד של חלונות החגים והחלונות השבועיים סביבה (שלב 7, מעבר 3). דמי חגים משולמים בנוסף, בזכות "דמי חגים" (כפל). משמרות בחג קיימות רק כש-`worked_on_holidays = true` (ברירת מחדל); אחרת שלב 1b מוחק אותן (holidays/SKILL.md).
 
 #### 7.2 Four Rules (סדר עדיפויות)
 
@@ -499,7 +501,7 @@ The overtime engine requires:
 7. **Multiple shifts in one calendar day** → each is independent for daily OT, all count toward weekly total
 8. **Eve of rest AND night shift** → threshold = 7, no stacking
 9. **Week with mixed 5/6 threshold** → NOT POSSIBLE. Week type is determined once per week. All shifts in that week use the same base threshold (though exceptions may override for specific shifts).
-10. **Holiday (חג)** → **לא מטופל בשעות נוספות.** חגים מטופלים בזכות נפרדת ("דמי חגים"). אין להם חלון מנוחה ואין להם תעריפי יום מנוחה בחישוב שעות נוספות. רק שבתות.
+10. **Holiday (חג)** (החלטת המשתמש, 09.12.2026) → חג שעבדו בו מתומחר כיום מנוחה מכניסתו ועד צאתו (ראו 7.1), ערב חג = ערב מנוחה (סף 7), ודמי חגים משולמים בנוסף.
 11. **Partial week (שבוע חלקי)** → Employment starts, ends, or has a gap mid-week. The weekly OT threshold (42) still applies as-is — fewer shifts simply means less chance of reaching it. No special rules. The week must be annotated with partial status for display:
 
 ```
