@@ -498,3 +498,20 @@ class TestPeriodWording:
         assert "בתחילת עבודתה עבדה התובעת חמישה ימים" in text
         assert "התובעת עבדה 5 ימים בשבוע בתחילת עבודתה" in text
         assert "כאמור, עמד שכרה של התובעת" in text or "שכרה" in text
+
+
+class TestDroppedSectionsKeepTheRest:
+    """Regression (QA 10.12.2026): with pension not claimed and no training fund, dropping a later
+    manual section found its end at the summary line "קרן השתלמות: [...]" and deleted every
+    section after overtime, leaving placeholders in the summary list."""
+
+    def test_no_pension_keeps_later_sections_and_summary(self):
+        ssot = _computed_ssot(termination_reason="fired", right_toggles={"pension": {"enabled": False}})
+        paras = _paragraphs(_export(ssot))
+        text = "\n".join(paras)
+        claimed = [r for r in ssot["claim_summary"]["per_right"] if r["show"] and r["after_deductions"] > 0]
+        assert claimed
+        for r in claimed:
+            assert f"{money(r['after_deductions'])} ₪" in text
+        assert not [p for p in paras if re.search(r"\[[^\]]+\] ₪;$", p)]
+        assert "דמי חגים:" in paras
