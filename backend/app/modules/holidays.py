@@ -58,6 +58,11 @@ class HolidayDate:
 _holiday_cache: dict[int, list[HolidayDate]] | None = None
 
 
+# Holiday worked when the arrangement gives a holiday-work premium instead of holiday pay
+# (e.g. guarding and security), right_toggles.holidays.pay_when_worked = false
+WORKED_HOLIDAY_REASON = "עבד בחג: לפי ההסדר החל משולמת תוספת עבודה בחג במקום דמי חגים"
+
+
 def _load_holiday_data(data_path: Path | None = None) -> dict[int, list[HolidayDate]]:
     """Load holiday dates from CSV file, grouped by year."""
     global _holiday_cache
@@ -144,6 +149,7 @@ def calculate_year_entitlement(
     data_path: Path | None = None,
     election_day_eligible: bool = True,
     is_monthly_excluded: Callable[[date], bool] | None = None,
+    is_worked_excluded: Callable[[date], bool] | None = None,
 ) -> HolidayYearResult:
     """Calculate holiday entitlement for a single calendar year.
 
@@ -215,6 +221,9 @@ def calculate_year_entitlement(
         elif is_monthly_excluded is not None and is_monthly_excluded(h.gregorian_date):
             excluded = True
             exclude_reason = "עובד בשכר חודשי: דמי החג כלולים בשכר החודשי"
+        elif is_worked_excluded is not None and is_worked_excluded(h.gregorian_date):
+            excluded = True
+            exclude_reason = WORKED_HOLIDAY_REASON
 
         entitled = employed and not before_seniority and not excluded
 
@@ -281,6 +290,7 @@ def calculate_all_years(
     data_path: Path | None = None,
     election_day_eligible: bool = True,
     is_monthly_excluded: Callable[[date], bool] | None = None,
+    is_worked_excluded: Callable[[date], bool] | None = None,
 ) -> HolidaysResult:
     """Calculate holiday entitlement for all years in employment period.
 
@@ -319,6 +329,7 @@ def calculate_all_years(
             data_path=data_path,
             election_day_eligible=election_day_eligible,
             is_monthly_excluded=is_monthly_excluded,
+            is_worked_excluded=is_worked_excluded,
         )
         result.per_year.append(year_result)
         result.grand_total_days += year_result.total_entitled_days

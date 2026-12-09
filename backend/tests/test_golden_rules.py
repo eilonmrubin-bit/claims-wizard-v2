@@ -845,6 +845,20 @@ class TestWorkOnHolidays:
         assert near(amounts(worked)["holidays"][0], 840) and near(amounts(off)["holidays"][0], 840)
         assert near(amounts(worked)["travel"][0] - amounts(off)["travel"][0], 2 * D("22.60"))
 
+    def test_no_holiday_pay_on_worked_holiday_when_turned_off(self):
+        # User decision 09.12.2026 (e.g. guarding and security): holiday-work premium instead of
+        # holiday pay. Same period: both Pesach days were worked → no holiday pay; overtime and
+        # travel are unchanged.
+        kw = dict(start=date(2024, 1, 1), end=date(2024, 4, 30), filing=date(2025, 6, 1), holiday_work=True)
+        on = run(**kw)
+        off = run(**kw, toggles={"holidays": {"pay_when_worked": False}})
+        assert near(amounts(off)["holidays"][0], 0)
+        assert near(amounts(off)["travel"][0], amounts(on)["travel"][0])
+        assert near(amounts(off)["overtime"][0], amounts(on)["overtime"][0])
+        # Tuesday not a work day (Sun, Mon, Wed, Thu): 23.4 was not worked → 420; 29.4 worked → 0
+        part = run(**kw, days=[0, 1, 3, 4], toggles={"holidays": {"pay_when_worked": False}})
+        assert near(amounts(part)["holidays"][0], 420)
+
     def test_app_default_is_worked(self):
         from app.ssot import SSOTInput as I
         assert I().worked_on_holidays is True
