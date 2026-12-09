@@ -1218,9 +1218,12 @@ class Builder:
             self.doc.insert_before(anchor, new)
 
     def lodging_lines(self) -> list[ET.Element]:
-        """Where, at whose request, when and how many nights (user, 09.12.2026)."""
+        """Where, at whose request, when and how many nights (user, 09.12.2026).
+
+        Several lodging periods are listed by dates (dates only where the period has no name).
+        """
         where = "[באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבעת ו/או מי מטעמה]"
-        spans = []
+        spans, lodged = [], []
         for p in sorted(((self.c.s.get("input") or {}).get("lodging_input") or {}).get("periods") or [],
                         key=lambda p: p.get("start") or ""):
             n = sum(int(g.get("nights_per_visit") or 0) * int(g.get("count") or 0) for g in p.get("visit_groups") or [])
@@ -1236,7 +1239,15 @@ class Builder:
                 unit = "בשבוע"
             dates = f"מיום {fmt_date(d(p.get('start')))} ועד יום {fmt_date(d(p.get('end')))}"
             spans.append((dates, f"{nights} {unit}"))
+            lodged.append(p)
         if len(spans) == 1:
+            # user 09.12.2026: lodging over the whole employment = "during his employment", no dates;
+            # a lodging period of its own gets its dates
+            eps = (self.c.s.get("input") or {}).get("employment_periods") or []
+            first = min((d(e.get("start")) for e in eps if e.get("start")), default=None)
+            last = max((d(e.get("end")) for e in eps if e.get("end")), default=None)
+            if first and last and d(lodged[0].get("start")) <= first and d(lodged[0].get("end")) >= last:
+                return [self.item(f"במהלך תקופת עבודתו לן התובע {where}, {spans[0][1]}.")]
             return [self.item(f"{spans[0][0]} לן התובע {where}, {spans[0][1]}.")]
         lines = [self.item(f"התובע לן {where}, כדלהלן:")]
         lines += [self.calc_line(f"{d}: {t}.") for d, t in spans]

@@ -343,7 +343,7 @@ class TestMealAllowance:
     def test_lodging_sentence_and_nights(self):
         paras, ssot = self._paras()
         i = paras.index('אש"ל:')
-        assert paras[i + 1] == ("מיום 01.01.2023 ועד יום 30.06.2023 לן התובע [באתר העבודה / בסמוך לאתר העבודה] "
+        assert paras[i + 1] == ("במהלך תקופת עבודתו לן התובע [באתר העבודה / בסמוך לאתר העבודה] "
                                 "לבקשת [הנתבעת ו/או מי מטעמה], 4 לילות בשבוע.")
         assert paras[i + 2] == 'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך 143.50 ₪ לכל לילה שבו לן, וסה"כ:'
         nights = float(ssot["rights_results"]["meal_allowance"]["grand_total_nights"])
@@ -353,7 +353,7 @@ class TestMealAllowance:
     def test_gender(self):
         paras, _ = self._paras(plaintiff_gender="female", defendant_gender="male")
         text = "\n".join(paras)
-        assert "לנה התובעת [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבע ו/או מי מטעמו], 4 לילות" in text
+        assert "במהלך תקופת עבודתה לנה התובעת [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבע ו/או מי מטעמו], 4 לילות" in text
         assert "לכל לילה שבו לנה" in text
 
     def test_several_periods_listed_by_date(self):
@@ -363,3 +363,9 @@ class TestMealAllowance:
         assert paras[i + 1] == "התובע לן [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבעת ו/או מי מטעמה], כדלהלן:"
         assert paras[i + 2] == "מיום 01.01.2023 ועד יום 28.02.2023: 4 לילות בשבוע."
         assert paras[i + 3] == "מיום 01.03.2023 ועד יום 30.06.2023: לילה אחד בחודש."
+
+    def test_one_partial_period_gets_dates(self):
+        paras, _ = self._paras([self._period("lp1", "2023-02-01", "2023-04-30", "weekly", 3)])
+        i = paras.index('אש"ל:')
+        assert paras[i + 1].startswith("מיום 01.02.2023 ועד יום 30.04.2023 לן התובע [באתר העבודה")
+        assert paras[i + 1].endswith(", 3 לילות בשבוע.")
