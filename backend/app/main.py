@@ -10,6 +10,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+import logging
 import os
 import sys
 from pathlib import Path
@@ -40,6 +41,15 @@ from .cases import (
     LoadResult,
 )
 
+
+logger = logging.getLogger(__name__)
+
+# A value in the request that cannot be read although it passed validation. The technical
+# reason goes to the log and to the error details, not into the sentence the user reads.
+INPUT_READ_ERROR_MESSAGE = (
+    "לא ניתן לקרוא חלק מנתוני התיק, ולכן החישוב לא בוצע. "
+    "פרטי השגיאה נרשמו ביומן התוכנה; יש לפנות לתמיכה."
+)
 
 app = FastAPI(
     title="Claims Wizard API",
@@ -975,6 +985,9 @@ async def calculate(input_data: dict[str, Any]) -> CalculateResponse:
             },
         )
     except Exception as e:
+        # The pipeline catches its own errors, so this is reading the input: a value the
+        # request validation does not know (a damaged case file, or a form/server mismatch)
+        logger.exception("Could not read the /calculate input")
         raise HTTPException(
             status_code=400,
             detail={
@@ -983,8 +996,8 @@ async def calculate(input_data: dict[str, Any]) -> CalculateResponse:
                 "errors": [
                     {
                         "type": "parse_error",
-                        "message": f"שגיאה בפענוח הקלט: {str(e)}",
-                        "details": {},
+                        "message": INPUT_READ_ERROR_MESSAGE,
+                        "details": {"exception": f"{type(e).__name__}: {e}"},
                     }
                 ],
             },
