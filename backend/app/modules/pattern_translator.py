@@ -688,9 +688,10 @@ def translate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> WorkPattern:
             work_days.append(eve_day_int)
             per_day[eve_day_int] = get_day_shifts(DayType.EVE_OF_REST)
 
-        # Step 4c: Regular shifts (Sunday to Thursday, fill from start)
-        regular_days = [SUNDAY, MONDAY, TUESDAY, WEDNESDAY, THURSDAY]
-        # Remove rest day and eve if they're in this range
+        # Step 4c: Regular shifts — the five days that are neither the rest day nor its eve,
+        # filled from the day after the rest day (Saturday rest: Sunday–Thursday). User decision
+        # 09.12.2026: with a Friday/Sunday rest day, Saturday/Friday is a regular day too.
+        regular_days = [(rest_day_int + 1 + i) % 7 for i in range(7)]
         regular_days = [d for d in regular_days if d != rest_day_int and d != eve_day_int]
 
         placed_regular = 0
