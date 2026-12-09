@@ -9,7 +9,7 @@ export type DefendantSectionProps = Pick<
 
 export default function DefendantSection({ formData, updateNestedField }: DefendantSectionProps) {
   return (
-    <Row gutter={16}>
+    <Row gutter={16} className="wrap-row">
       <Col span={8}>
         <Form.Item label="שם הנתבע">
           <Input

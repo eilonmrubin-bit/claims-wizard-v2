@@ -44,7 +44,7 @@ export default function RightsTogglesSection({
   return (
     <>
     {/* Row 1: 4 toggles */}
-    <Row gutter={24} style={{ marginBottom: 16 }}>
+    <Row gutter={24} style={{ marginBottom: 16 }} className="wrap-row">
       <Col span={6}>
         <Space>
           <Switch
@@ -83,7 +83,7 @@ export default function RightsTogglesSection({
       </Col>
     </Row>
     {/* Row 2: 2 toggles */}
-    <Row gutter={24} style={{ marginBottom: 16 }}>
+    <Row gutter={24} style={{ marginBottom: 16 }} className="wrap-row">
       <Col span={6}>
         <Space>
           <Switch
@@ -137,8 +137,8 @@ export default function RightsTogglesSection({
                     ותק שאינו מכוסה על ידי מדרגה חוזר לברירת מחדל.
                   </div>
                   {(formData.training_fund_tiers || []).map((tier, index) => (
-                    <Row gutter={16} align="middle" key={index} style={{ marginBottom: 8 }}>
-                      <Col span={5}>
+                    <Row gutter={16} align="middle" key={index} style={{ marginBottom: 8 }} className="fields-row fields-row-4">
+                      <Col span={5} className="fc-main">
                         <Form.Item label="סוג ותק" style={{ marginBottom: 0 }}>
                           <Select
                             value={tier.seniority_type}
@@ -150,7 +150,7 @@ export default function RightsTogglesSection({
                           </Select>
                         </Form.Item>
                       </Col>
-                      <Col span={5}>
+                      <Col span={5} className="fc-main">
                         <Form.Item label="מ-ותק (חודשים)" style={{ marginBottom: 0 }}>
                           <InputNumber
                             value={tier.from_months}
@@ -160,7 +160,7 @@ export default function RightsTogglesSection({
                           />
                         </Form.Item>
                       </Col>
-                      <Col span={5}>
+                      <Col span={5} className="fc-main">
                         <Form.Item label="עד ותק (חודשים)" style={{ marginBottom: 0 }}>
                           <Space.Compact style={{ width: '100%' }}>
                             <div
@@ -186,7 +186,7 @@ export default function RightsTogglesSection({
                           </Space.Compact>
                         </Form.Item>
                       </Col>
-                      <Col span={5}>
+                      <Col span={5} className="fc-main">
                         <Form.Item label="אחוז הפרשה" style={{ marginBottom: 0 }}>
                           <InputNumber
                             value={parseFloat(tier.employer_rate) * 100 || undefined}
@@ -199,7 +199,7 @@ export default function RightsTogglesSection({
                           />
                         </Form.Item>
                       </Col>
-                      <Col span={2} className="field-aside">
+                      <Col span={2} className="field-aside fc-tool">
                         <Button danger icon={<DeleteOutlined />} onClick={() => removeTrainingFundTier(index)} />
                       </Col>
                     </Row>

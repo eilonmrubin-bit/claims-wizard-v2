@@ -9,7 +9,7 @@ export type CaseSectionProps = Pick<
 
 export default function CaseSection({ formData, updateNestedField }: CaseSectionProps) {
   return (
-    <Row gutter={16}>
+    <Row gutter={16} className="wrap-row">
       <Col span={12}>
         <Form.Item label="שם התיק">
           <Input

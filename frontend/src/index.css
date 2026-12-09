@@ -2455,3 +2455,35 @@ html.motion-off { scroll-behavior: auto !important; }
   unicode-bidi: plaintext;
   text-align: right;
 }
+
+/* ============================================================================
+   Rows of fields on a narrow form (small window or large zoom): wrap to more
+   lines instead of cutting the text in selects and labels. Container queries
+   measure the section in CSS px, so they follow the zoom setting too.
+   ============================================================================ */
+.form-section,
+.dynamic-list-item {
+  container-type: inline-size;
+}
+
+/* Salary tier / training-fund tier: main fields on one line, dates and buttons on the next */
+@container (max-width: 860px) {
+  .fields-row > .fc-main { flex: 0 0 33.3333%; max-width: 33.3333%; }
+  .fields-row > .fc-date { flex: 0 0 37.5%; max-width: 37.5%; }
+  .fields-row > .fc-tool { flex: 0 0 12.5%; max-width: 12.5%; }
+  .fields-row-4 > .fc-main { flex: 0 0 50%; max-width: 50%; }
+  .fields-row-4 > .fc-tool { flex: 0 0 100%; max-width: 100%; }
+}
+@container (max-width: 480px) {
+  .fields-row > .fc-main,
+  .fields-row > .fc-date { flex: 0 0 50%; max-width: 50%; }
+  .fields-row > .fc-tool { flex: 0 0 25%; max-width: 25%; }
+}
+
+/* Plain rows of 3-4 fields: two per line, then one */
+@container (max-width: 640px) {
+  .wrap-row > .ant-col:not(.ant-col-24) { flex: 0 0 50%; max-width: 50%; }
+}
+@container (max-width: 340px) {
+  .wrap-row > .ant-col:not(.ant-col-24) { flex: 0 0 100%; max-width: 100%; }
+}

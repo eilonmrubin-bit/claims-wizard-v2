@@ -16,7 +16,7 @@ export type SettingsSectionProps = Pick<
 export default function SettingsSection({ formData, updateField, updateRightToggle }: SettingsSectionProps) {
   return (
     <>
-      <Row gutter={16}>
+      <Row gutter={16} className="wrap-row">
         <Col span={6}>
           <Form.Item label={<HelpLabel text="יום מנוחה" help={fieldHelp.restDay} />}>
             <Select
@@ -74,7 +74,7 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
           </Form.Item>
         </Col>
       </Row>
-      <Row gutter={16}>
+      <Row gutter={16} className="wrap-row">
         <Col span={6}>
           <Form.Item label={<HelpLabel text="סיבת סיום העסקה" help={fieldHelp.terminationReason} />}>
             <Select

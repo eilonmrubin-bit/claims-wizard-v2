@@ -39,8 +39,8 @@ export default function SalarySection({
         const rangeError = endBeforeStartError(tier.start, tier.end);
         return (
         <div key={tier.id} className="dynamic-list-item">
-          <Row gutter={16} align="middle">
-            <Col span={3}>
+          <Row gutter={16} align="middle" className="fields-row">
+            <Col className="fc-main" span={3}>
               <Form.Item
                 label="סכום"
                 required
@@ -57,7 +57,7 @@ export default function SalarySection({
                 />
               </Form.Item>
             </Col>
-            <Col span={3}>
+            <Col className="fc-main" span={3}>
               <Form.Item label={<HelpLabel text="סוג שכר" help={fieldHelp.salaryType} />}>
                 <Select
                   value={tier.type}
@@ -71,7 +71,7 @@ export default function SalarySection({
                 </Select>
               </Form.Item>
             </Col>
-            <Col span={3}>
+            <Col className="fc-main" span={3}>
               <Form.Item label={<HelpLabel text="ברוטו / נטו" help={fieldHelp.netOrGross} />}>
                 <Select
                   value={tier.net_or_gross}
@@ -83,7 +83,7 @@ export default function SalarySection({
                 </Select>
               </Form.Item>
             </Col>
-            <Col span={5}>
+            <Col className="fc-date" span={5}>
               <Form.Item label="מתאריך">
                 <DateInput
                   value={tier.start}
@@ -92,7 +92,7 @@ export default function SalarySection({
                 />
               </Form.Item>
             </Col>
-            <Col span={5}>
+            <Col className="fc-date" span={5}>
               <Form.Item label="עד תאריך" validateStatus={rangeError ? 'error' : undefined} help={rangeError}>
                 <DateInput
                   value={tier.end}
@@ -101,7 +101,7 @@ export default function SalarySection({
                 />
               </Form.Item>
             </Col>
-            <Col span={3} className="field-aside">
+            <Col span={3} className="field-aside fc-tool">
               <Popover
                 content={renderSnapContent(
                   tier.id,
@@ -120,7 +120,7 @@ export default function SalarySection({
                 </Tooltip>
               </Popover>
             </Col>
-            <Col span={2}>
+            <Col span={2} className="fc-tool">
               <DeleteItemButton
                 onDelete={() => removeSalaryTier(index)}
                 confirm={!!(tier.start || tier.end || Number(tier.amount))}

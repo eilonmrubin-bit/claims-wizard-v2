@@ -12,7 +12,7 @@ export type DeductionsSectionProps = Pick<
 
 export default function DeductionsSection({ formData, updateDeduction, updateVacationUsedDays }: DeductionsSectionProps) {
   return (
-    <Row gutter={16}>
+    <Row gutter={16} className="wrap-row">
       {formData.right_toggles.overtime?.enabled !== false && (
         <Col span={8}>
           <Form.Item label="שעות נוספות ששולמו">

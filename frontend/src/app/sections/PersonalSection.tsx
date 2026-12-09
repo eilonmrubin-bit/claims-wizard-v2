@@ -13,7 +13,7 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
   const yearError = birthYearError(formData);
   const idWarning = israeliIdWarning(formData.personal_details.id_number);
   return (
-    <Row gutter={16}>
+    <Row gutter={16} className="wrap-row">
       <Col span={6}>
         <Form.Item
           label="שנת לידה"
