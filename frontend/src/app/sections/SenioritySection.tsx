@@ -60,7 +60,6 @@ export default function SenioritySection({ formData, updateField }: SenioritySec
             <Radio value="total_plus_pattern">
               סה״כ ותק ענפי + חישוב מדפוס העבודה
             </Radio>
-            <Radio value="matash_pdf" disabled>חילוץ מקובץ מת״ש (בקרוב)</Radio>
           </Space>
         </Radio.Group>
       </Form.Item>

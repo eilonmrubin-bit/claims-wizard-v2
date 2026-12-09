@@ -29,7 +29,7 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
             controls={false}
             parser={parseInteger}
             style={{ width: '100%' }}
-            placeholder="1980"
+            placeholder="לדוגמה: 1980"
           />
         </Form.Item>
       </Col>
