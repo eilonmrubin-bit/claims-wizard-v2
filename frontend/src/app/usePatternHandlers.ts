@@ -138,7 +138,7 @@ export function usePatternHandlers({ formData, updateField, copiedWeek, setCopie
     const updated = [...formData.work_patterns];
     const levelB = { ...updated[patternIndex].level_b! };
     const cycle = [...levelB.cycle];
-    cycle[weekIndex] = { work_days: workDays, per_day: perDay };
+    cycle[weekIndex] = { ...cycle[weekIndex], work_days: workDays, per_day: perDay };
     levelB.cycle = cycle;
     updated[patternIndex] = { ...updated[patternIndex], level_b: levelB };
     updateField('work_patterns', updated);

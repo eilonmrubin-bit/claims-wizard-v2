@@ -5,6 +5,7 @@ import { BREAK_LAW_NOTE } from '../constants';
 import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
 import { endBeforeStartError } from '../formValidation';
+import { weekUsesDefaults } from '../helpers';
 import { DeleteItemButton } from './listItemControls';
 import { useClickGuard } from '../useClickGuard';
 import { HelpLabel } from '../../components/Help';
@@ -253,12 +254,15 @@ export default function PatternsSection({
             <WeekPanel
               workDays={pattern.work_days}
               perDay={pattern.per_day || {}}
+              defaultShifts={pattern.default_shifts}
+              defaultBreaks={pattern.default_breaks}
               restDay={formData.rest_day}
               inputMode={pattern.input_mode || 'time_range'}
               onInputModeChange={(mode) => updateWorkPattern(pIndex, 'input_mode', mode)}
               onChange={(workDays, perDay) => {
                 const updated = [...formData.work_patterns];
-                updated[pIndex] = { ...updated[pIndex], work_days: workDays, per_day: perDay };
+                // Every work day now has its own entry with its breaks, so the default breaks are no longer used
+                updated[pIndex] = { ...updated[pIndex], work_days: workDays, per_day: perDay, default_breaks: [] };
                 updateField('work_patterns', updated);
               }}
             />
@@ -272,7 +276,10 @@ export default function PatternsSection({
                   <WeekPanel
                     key={wIndex}
                     workDays={week.work_days}
-                    perDay={week.per_day}
+                    perDay={week.per_day || {}}
+                    defaultShifts={weekUsesDefaults(week.work_days, week.per_day) ? pattern.default_shifts : undefined}
+                    defaultBreaks={weekUsesDefaults(week.work_days, week.per_day) ? pattern.default_breaks : undefined}
+                    perDayUsesDefaultBreaks={false}
                     restDay={formData.rest_day}
                     inputMode={pattern.input_mode || 'time_range'}
                     onInputModeChange={(mode) => updateWorkPattern(pIndex, 'input_mode', mode)}

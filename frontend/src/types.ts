@@ -61,11 +61,13 @@ export interface ShiftEntry {
   shift_type?: ShiftType;       // 'day' | 'night'
   duration_hours?: number;      // gross hours
   anchor?: 'starts_here' | 'ends_here';  // for overnight shifts — default 'starts_here'
+  break_start?: string;         // exact break start kept from an imported break (else the break is centred)
 }
 
 // Level A per-day structure
 export interface PerDayShifts {
   shifts: ShiftEntry[];
+  breaks?: TimeRange[];         // imported (backend-format) days: breaks as time ranges, shifts without break_minutes
 }
 
 // Level B (Cyclic) structures

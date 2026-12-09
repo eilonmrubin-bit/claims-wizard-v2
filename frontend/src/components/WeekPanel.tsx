@@ -3,13 +3,14 @@
  * Used for Level A (weekly_simple) and Level B (cyclic) patterns.
  */
 
-import React, { useState, useRef, useEffect, useId } from 'react';
+import React, { useState, useRef, useEffect, useId, useMemo } from 'react';
 import { Checkbox, Radio, InputNumber, Select, Button, Row, Col, Tooltip, Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
 import { DeleteOutlined, PlusOutlined, CopyOutlined, SnippetsOutlined, EllipsisOutlined, ClearOutlined } from '@ant-design/icons';
 import TimeInput from './TimeInput';
 import { setDayClip, useDayClip } from './dayClipboard';
-import type { PerDayShifts, ShiftInputMode, ShiftType, RestDay, ShiftEntry } from '../types';
+import { materializeWeek } from '../app/helpers';
+import type { PerDayShifts, ShiftInputMode, ShiftType, RestDay, ShiftEntry, TimeRange } from '../types';
 
 const deepClone = <T,>(obj: T): T => JSON.parse(JSON.stringify(obj));
 
@@ -26,6 +27,9 @@ const DAY_NAMES: Record<number, string> = {
 interface WeekPanelProps {
   workDays: number[];                           // active days (0=Sunday..6=Saturday)
   perDay: Record<number, PerDayShifts>;         // shift config per day
+  defaultShifts?: TimeRange[];                  // used by work days without per_day
+  defaultBreaks?: TimeRange[];                  // used by days without their own breaks
+  perDayUsesDefaultBreaks?: boolean;            // per_day days without breaks get the default breaks (weekly)
   restDay: RestDay;                             // from formData — for status tags
   inputMode: ShiftInputMode;                    // 'time_range' | 'duration'
   onInputModeChange: (mode: ShiftInputMode) => void;
@@ -39,6 +43,8 @@ interface WeekPanelProps {
   showDayHeader?: boolean;                      // show the day-name header row (default true)
   rowLabel?: React.ReactNode;                   // label shown at the start of the week row
 }
+
+const NO_RANGES: TimeRange[] = [];
 
 const DEFAULT_SHIFT: ShiftEntry = {
   start_time: '07:00:00',
@@ -125,8 +131,11 @@ const getStatusTag = (day: number, restDay: RestDay): string | null => {
 };
 
 export const WeekPanel: React.FC<WeekPanelProps> = ({
-  workDays,
-  perDay,
+  workDays: rawWorkDays,
+  perDay: rawPerDay,
+  defaultShifts = NO_RANGES,
+  defaultBreaks = NO_RANGES,
+  perDayUsesDefaultBreaks = true,
   restDay,
   inputMode,
   onInputModeChange,
@@ -137,6 +146,13 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
   showDayHeader = true,
   rowLabel,
 }) => {
+  // Show and edit the week as the calculation reads it: work days without per_day get the
+  // pattern's default shifts/breaks, so an edit never leaves other days with hidden hours
+  const { workDays, perDay } = useMemo(
+    () => materializeWeek(rawWorkDays, rawPerDay, defaultShifts, defaultBreaks, perDayUsesDefaultBreaks),
+    [rawWorkDays, rawPerDay, defaultShifts, defaultBreaks, perDayUsesDefaultBreaks],
+  );
+
   // Selected days. One selected day opens its edit panel; Ctrl/Shift+click selects more.
   const [selection, setSelection] = useState<number[]>([]);
   const anchorDay = useRef<number | null>(null);
@@ -191,7 +207,14 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
     onChange(newWorkDays, newPerDay);
   };
 
-  const setShift = (day: number, shiftIndex: number, shift: ShiftEntry) => {
+  const setShift = (day: number, shiftIndex: number, next: ShiftEntry) => {
+    // A changed shift or break length drops the imported break position (the break is centred again)
+    const prev = shiftAt(day, shiftIndex);
+    let shift = next;
+    if (shift.break_start && (prev.start_time !== shift.start_time || prev.end_time !== shift.end_time || prev.break_minutes !== shift.break_minutes)) {
+      shift = { ...shift };
+      delete shift.break_start;
+    }
     const newPerDay = { ...perDay };
     const shifts = [...(newPerDay[day]?.shifts || [{ ...DEFAULT_SHIFT }])];
     shifts[shiftIndex] = shift;

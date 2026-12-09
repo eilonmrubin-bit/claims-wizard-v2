@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { message } from 'antd';
-import { breakToTimeRange, convertPerDayForBackend } from './helpers';
+import { breakToTimeRange, convertPerDayForBackend, weekUsesDefaults } from './helpers';
 import type { AutoSave } from './types';
 import type { SSOTInput, PatternType } from '../types';
 import { scrollBehavior } from '../guide/anchors';
@@ -65,14 +65,17 @@ export function useCalculation({ formData, caseId, save, setLoading, setError, s
           cycle_length: p.level_b.cycle.reduce((sum, w) => sum + (w.repeats || 1), 0),
           cycle: p.level_b.cycle.flatMap(week => {
             const reps = week.repeats || 1;
-            const convertedPerDay = convertPerDayForBackend(week.per_day, week.work_days);
+            // Work days without per_day use the pattern's default shifts (as shown in the editor)
+            const usesDefaults = weekUsesDefaults(week.work_days || [], week.per_day);
+            const defaultShifts = usesDefaults ? (p.default_shifts || []) : [];
+            const convertedPerDay = convertPerDayForBackend(week.per_day || {}, week.work_days || [], defaultShifts.length > 0);
             const item = {
               id: p.id,
               start: p.start,
               end: p.end,
               work_days: convertedPerDay.work_days,
-              default_shifts: [],
-              default_breaks: [],
+              default_shifts: defaultShifts,
+              default_breaks: usesDefaults ? (p.default_breaks || []) : [],
               per_day: convertedPerDay.per_day,
             };
             return Array(reps).fill(item);
@@ -104,7 +107,7 @@ export function useCalculation({ formData, caseId, save, setLoading, setError, s
       // Convert per_day for all work patterns before sending
       const convertedWorkPatterns = formData_.work_patterns.map(wp => {
         if (wp.per_day) {
-          const converted = convertPerDayForBackend(wp.per_day, wp.work_days || []);
+          const converted = convertPerDayForBackend(wp.per_day, wp.work_days || [], (wp.default_shifts?.length ?? 0) > 0);
           return {
             ...wp,
             per_day: converted.per_day,
