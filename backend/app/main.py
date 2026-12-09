@@ -335,6 +335,7 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
             amount=Decimal(str(d.get("amount", 0))),
             type=SalaryType(d.get("type", "hourly")),
             net_or_gross=NetOrGross(d.get("net_or_gross", "gross")),
+            is_global=d.get("is_global"),
         )
 
     def parse_pattern_source(d: dict):
@@ -610,6 +611,7 @@ def _reconstruct_ssot(data: dict[str, Any]) -> SSOT:
             salary_amount=Decimal(str(d.get("salary_amount", 0))),
             salary_type=SalaryType(d.get("salary_type", "hourly")),
             salary_net_or_gross=NetOrGross(d.get("salary_net_or_gross", "gross")),
+            salary_is_global=d.get("salary_is_global"),
         )
 
     def parse_daily_record(d: dict) -> DailyRecord:

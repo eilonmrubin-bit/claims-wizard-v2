@@ -31,7 +31,7 @@ def _t(a: str, b: str) -> TimeRange:
 def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly",
         industry="general", filing=None, term=None, eps=None, patterns=None, salaries=None,
         birth=1980, prior=0, toggles=None, ded=None, rsi=None, net=False, km=None,
-        lodging=None, foreman=False, tf_tiers=None, calc=None):
+        lodging=None, foreman=False, tf_tiers=None, calc=None, glob=None):
     """Run the pipeline. patterns: (start, end, work_days, shifts, breaks[, per_day])."""
     eps = eps or [(start, end)]
     patterns = patterns or [(start, end, days, [shift], [])]
@@ -50,7 +50,7 @@ def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly
         ],
         salary_tiers=[
             SalaryTier(id=f"st{i}", start=s, end=e, amount=D(str(a)), type=SalaryType(t),
-                       net_or_gross=NetOrGross.NET if net else NetOrGross.GROSS)
+                       net_or_gross=NetOrGross.NET if net else NetOrGross.GROSS, is_global=glob)
             for i, (s, e, a, t) in enumerate(salaries)
         ],
         rest_day=RestDay.SATURDAY, district=District.TEL_AVIV, industry=industry,
@@ -160,10 +160,16 @@ class TestMinimumWage:
         s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1), **kw)
         assert near(amounts(s)["salary_completion"][0], expected), label
 
-    def test_per_shift_12h_pays_for_a_full_day_only(self):
-        # User 09.12.2026: 300 per 12-hour shift pays for 8.4 h → 35.71/h ≥ 34.32: no completion
+    def test_per_shift_12h_by_hourly_rate(self):
+        # Default (pay by a fixed hourly rate): 300 per 12-hour shift = 25/h → 9.32 × 240 h incl. OT
         s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1),
                 amount=300, stype="per_shift", shift=("07:00", "19:00"))
+        assert near(amounts(s)["salary_completion"][0], "2236.80")
+
+    def test_per_shift_12h_global_pays_for_a_full_day_only(self):
+        # Global pay (user 09.12.2026): 300 per 12-hour shift pays for 8.4 h → 35.71/h ≥ 34.32
+        s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1),
+                amount=300, stype="per_shift", shift=("07:00", "19:00"), glob=True)
         assert near(s.period_month_records[0].salary_hourly, D(300) / D("8.4"), "0.0001")
         assert near(amounts(s).get("salary_completion", (0, 0))[0], 0)
 
@@ -659,7 +665,7 @@ class TestNoFilingDateUsesCalculationDate:
 
 
 class TestDailyWagePaysFullDayOnly:
-    """User decision 09.12.2026: a daily / per-shift wage pays for a legal full day at most
+    """User decision 09.12.2026: a GLOBAL daily / per-shift wage (marked is_global) pays for a legal full day at most
     (8.4 h in a 5-day week, 8 h in a 6-day week). Hourly = day pay ÷ those hours, and the
     hours beyond them were never paid, so they are claimed at the full rate (125%/150%).
     May 2025, Sun–Thu: 21 days − 01.05 (Independence Day) = 20 work days."""
@@ -667,7 +673,7 @@ class TestDailyWagePaysFullDayOnly:
     def test_daily_12h(self):
         # 420 ÷ 8.4 = 50/h. Each day 3.6 h over: 2 × 125% + 1.6 × 150% = 245 → 20 × 245 = 4,900
         s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1),
-                amount=420, stype="daily", shift=("07:00", "19:00"))
+                amount=420, stype="daily", shift=("07:00", "19:00"), glob=True)
         pmr = s.period_month_records[0]
         assert near(pmr.salary_hourly, 50, "0.0001")
         assert near(pmr.salary_daily, 420, "0.0001")       # day value = the daily wage
@@ -683,7 +689,7 @@ class TestDailyWagePaysFullDayOnly:
     def test_two_shifts_of_200_a_day(self):
         # 07–12 + 13–18 = 10 h, 2 × 200 = 400 a day → 400 ÷ 8.4 = 47.619/h.
         # 1.6 h over (in the second shift), unpaid → 1.6 × 125% × 47.619 = 95.238 → × 20 = 1,904.76
-        s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1), amount=200, stype="per_shift",
+        s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1), amount=200, stype="per_shift", glob=True,
                 patterns=[(date(2025, 5, 1), date(2025, 5, 31), SUN_THU,
                            [("07:00", "12:00"), ("13:00", "18:00")], [])])
         assert near(s.period_month_records[0].salary_hourly, D(400) / D("8.4"), "0.0001")
@@ -693,14 +699,41 @@ class TestDailyWagePaysFullDayOnly:
 
     def test_six_day_week_full_day_is_8(self):
         # Sun–Fri 08:00–18:00, 400 a day → 400 ÷ 8 = 50/h
-        s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1), amount=400, stype="daily",
+        s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1), amount=400, stype="daily", glob=True,
                 days=[0, 1, 2, 3, 4, 5], shift=("08:00", "18:00"))
         assert near(s.period_month_records[0].salary_hourly, 50, "0.0001")
         assert s.period_month_records[0].daily_pay_covers_hours == D("8.0")
 
     def test_short_day_paid_for_its_own_hours(self):
         # Sun–Thu 08:00–14:00 (6 h), 240 a day → 40/h, nothing unpaid
-        s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1), amount=240, stype="daily",
+        s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1), amount=240, stype="daily", glob=True,
                 shift=("08:00", "14:00"))
         assert near(s.period_month_records[0].salary_hourly, 40, "0.0001")
         assert near(amounts(s).get("overtime", (0, 0))[0], 0)
+
+
+def test_daily_by_hourly_rate_claims_premium_only():
+    """Default daily pay (a fixed hourly rate, user 09.12.2026): 600 for a 12-hour day = 50/h,
+    every hour was paid → premium only: 2 × 12.5 + 1.6 × 25 = 65 a day × 20 days."""
+    s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1),
+            amount=600, stype="daily", shift=("07:00", "19:00"))
+    assert near(s.period_month_records[0].salary_hourly, 50, "0.0001")
+    assert s.period_month_records[0].daily_pay_covers_hours is None
+    assert near(amounts(s)["overtime"][0], 20 * 65)
+
+
+def test_monthly_not_global_claims_premium_only():
+    """Monthly not marked global (default): 9,100 → 50/h, 8 OT hours at 25% = 100."""
+    s = run(date(2024, 1, 7), date(2024, 1, 13), shift=("08:00", "18:00"), amount=9100, stype="monthly",
+            filing=date(2025, 1, 1))
+    assert near(amounts(s)["overtime"][0], 100)
+
+
+def test_monthly_salary_overtime_claimed_in_full():
+    """User decision 09.12.2026: a monthly salary marked global pays for 182 regular hours only.
+    7–11.01.2024, Sun–Thu 08:00–18:00 (10 h), 9,100 ₪/month → 50/h (scope 1).
+    Each day 1.6 h over 8.4 → 8 h at 125% (base + premium) × 50 = 500 (premium only would be 100)."""
+    s = run(date(2024, 1, 7), date(2024, 1, 13), shift=("08:00", "18:00"), amount=9100, stype="monthly",
+            filing=date(2025, 1, 1), glob=True)
+    assert near(s.period_month_records[0].salary_hourly, 50, "0.0001")
+    assert near(amounts(s)["overtime"][0], 500)

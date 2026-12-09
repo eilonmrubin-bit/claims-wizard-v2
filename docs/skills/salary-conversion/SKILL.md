@@ -12,7 +12,7 @@ description: |
 ## CRITICAL WARNINGS
 
 1. **All conversions go through hourly.** Hourly is the pivot. Convert input → hourly first, then hourly → other types.
-2. **"Pattern average hours" for daily↔hourly.** Computed from the EffectivePeriod's weekly pattern definition (constant per EP), not from monthly actuals. **A daily or per-shift wage pays for a legal full day at most** (8.4 h in a 5-day pattern, 8 h in a 6-day pattern — user decision 09.12.2026, see "Daily / per-shift wage: paid hours" below).
+2. **"Pattern average hours" for daily↔hourly.** Computed from the EffectivePeriod's weekly pattern definition (constant per EP), not from monthly actuals. **A daily or per-shift wage marked global pays for a legal full day at most** (8.4 h in a 5-day pattern, 8 h in a 6-day pattern — user decision 09.12.2026, see "Global pay" below).
 3. **Minimum wage comparison (user decision 08.12.2026, Step 2):** monthly input → monthly minimum × job scope. Hourly, daily and per-shift input → per hour, against the hourly minimum.
 4. **Net → Gross is always ×1.12.** No tax brackets, no exceptions.
 5. **Never invent minimum wage values.** Use the historical table. If a date is not covered, ASK.
@@ -88,8 +88,8 @@ else:
 | Input Type | Comparison | Minimum in the input's unit |
 |------------|-----------|-----------------------------|
 | שעתי (hourly) | hourly | `hourly_min` |
-| יומי (daily) | hourly | `hourly_min × paid_hours_per_day` (fixed weekly pattern; otherwise `pattern_avg_hours_per_day`) |
-| לפי משמרת (per-shift) | hourly | `hourly_min × paid_hours_per_shift` (fixed weekly pattern; otherwise `pattern_avg_hours_per_shift`) |
+| יומי (daily) | hourly | `hourly_min × paid_hours_per_day` (global, fixed weekly pattern); otherwise `hourly_min × pattern_avg_hours_per_day` |
+| לפי משמרת (per-shift) | hourly | `hourly_min × paid_hours_per_shift` (global, fixed weekly pattern); otherwise `hourly_min × pattern_avg_hours_per_shift` |
 | חודשי (monthly) | monthly | `monthly_min × pattern_scope` |
 
 ```
@@ -103,7 +103,7 @@ else:
   minimum_gap = 0
 ```
 
-Why daily and per-shift go per hour: the daily minimum is for a full day, and a shorter day must also be checked by its own hours. The hours of a long day beyond the full day are not part of the daily wage: they are claimed in full in overtime (a 12-hour shift paid 300 ₪ in a 5-day pattern pays for 8.4 h = 35.71 ₪/h; the other 3.6 h are claimed at 125%/150%). A monthly salary pays for the month at the job scope, so it is compared to the monthly minimum × scope.
+Why daily and per-shift go per hour: the daily minimum is for a full day, and a shorter day must also be checked by its own hours. Not global: a 12-hour shift paid 300 ₪ is 25 ₪/h (below the minimum). Global: the same shift pays for 8.4 h = 35.71 ₪/h, and the other 3.6 h are claimed in full at 125%/150%. A monthly salary pays for the month at the job scope, so it is compared to the monthly minimum × scope.
 
 ---
 
@@ -127,9 +127,18 @@ pattern_avg_hours_per_day = total_weekly / len(pattern_work_days)
 
 **DO NOT** compute avg hours from monthly actuals. Monthly distribution of weekdays varies — the pattern average is constant and legally correct.
 
-### Daily / per-shift wage: paid hours (החלטת המשתמש, 09.12.2026)
+### Global pay (שכר גלובלי) (החלטת המשתמש, 09.12.2026)
 
-A daily wage pays for a legal full day, not for every hour of a long day. For a **fixed weekly pattern**:
+Whether the base (100%) of overtime hours is claimed depends on how the worker was paid, so each salary tier has a user checkbox `is_global` (default **off**):
+
+- **Not global (default):** the pay was computed from a fixed hourly rate, so every hour was paid at base. Conversion as above (daily ÷ pattern average hours, per-shift ÷ average shift hours, monthly ÷ 182 × scope); overtime claims the premium only.
+- **Global:** a fixed amount per day / shift / month that did not grow with overtime. It pays only for the regular hours of the actual work pattern; the overtime hours were never paid and are claimed in full (100% + premium):
+  - Monthly: `hourly = monthly ÷ (182 × scope)` (unchanged), `overtime_base_unpaid = true` → every tier 1/2 hour is claimed at 125%/150%/175%/200%.
+  - Daily / per-shift on a fixed weekly pattern: the paid-hours rule below.
+
+### Daily / per-shift global wage: paid hours
+
+A global daily wage pays for a legal full day, not for every hour of a long day. For a **fixed weekly pattern**:
 
 ```
 full_day = 8.0 if len(pattern_work_days) > 5 else 8.4       // settings ot_config threshold_6day / threshold_5day
@@ -143,6 +152,7 @@ paid_hours_per_shift = Σ paid_day / number of shifts in the week
 - `salary_daily = hourly × paid_hours_per_day` (the day's pay itself, not the pay for its overtime hours).
 - `daily_pay_covers_hours = full_day` is written to the period×month record. Overtime pricing claims the day's hours beyond it at the full rate (overtime-calculation/SKILL.md, stage 8).
 - Cyclic and statistical patterns: unchanged (day pay ÷ pattern average hours, `daily_pay_covers_hours = null`).
+- Weekly global pay (שבועי) is mentioned by the user but there is no weekly salary type yet: open question.
 
 **Monthly input is pay for `pattern_scope` of a full-time month:** `hourly = monthly_input ÷ (182 × pattern_scope)`; the full-time equivalent `salary_monthly = hourly × 182`.
 
@@ -159,7 +169,7 @@ monthly = hourly × full_time_hours_base            // 182, NOT actual monthly h
 ### From Daily (יומי):
 
 ```
-hourly = effective / paid_hours_per_day            // pattern_avg_hours_per_day if not a fixed weekly pattern
+hourly = effective / paid_hours_per_day            // global + fixed weekly pattern; otherwise pattern_avg_hours_per_day
 daily = effective
 monthly = hourly × full_time_hours_base            // 182
 ```
@@ -175,8 +185,8 @@ daily = hourly × pattern_avg_hours_per_day
 ### From Per-Shift (לפי משמרת):
 
 ```
-hourly = effective / paid_hours_per_shift          // pattern_avg_hours_per_shift if not a fixed weekly pattern
-daily = hourly × paid_hours_per_day
+hourly = effective / paid_hours_per_shift          // global + fixed weekly pattern; otherwise pattern_avg_hours_per_shift
+daily = hourly × paid_hours_per_day                // otherwise pattern_avg_hours_per_day
 monthly = hourly × full_time_hours_base            // 182
 ```
 

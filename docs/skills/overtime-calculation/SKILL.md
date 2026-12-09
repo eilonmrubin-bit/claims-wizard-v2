@@ -460,8 +460,10 @@ shabbat_cache = loadShabbatTimes(district, start_date, end_date)
 | Tier 1  | 25%               | 75%               |
 | Tier 2  | 50%               | 100%              |
 
-**Daily / per-shift wage — unpaid hours (החלטת המשתמש, 09.12.2026):**
-A daily or per-shift wage on a fixed weekly pattern pays for a legal full day only (8.4 h in a 5-day pattern, 8 h in a 6-day pattern; `period_month_records.daily_pay_covers_hours`, salary-conversion/SKILL.md). In each day, the hours beyond it (day's net hours − full day) were never paid, so their claim is **100% + the premium** (e.g. 125% / 150% / 175% / 200%) instead of the premium only. They are the day's last hours: taken from the latest shift of the day, and within a shift from the highest tier first (rest tier 2, tier 2, rest tier 1, tier 1, rest tier 0, tier 0). The breakdown row is marked `unpaid_base = true`.
+**Global pay — unpaid hours (החלטת המשתמש, 09.12.2026):**
+Only for a salary tier marked global (`is_global`, salary-conversion/SKILL.md). Unmarked pay = a fixed hourly rate → premium only.
+- Monthly global (`overtime_base_unpaid`): every tier 1/2 hour is claimed at 100% + the premium.
+- Daily / per-shift global: a daily or per-shift wage on a fixed weekly pattern pays for a legal full day only (8.4 h in a 5-day pattern, 8 h in a 6-day pattern; `period_month_records.daily_pay_covers_hours`, salary-conversion/SKILL.md). In each day, the hours beyond it (day's net hours − full day) were never paid, so their claim is **100% + the premium** (e.g. 125% / 150% / 175% / 200%) instead of the premium only. They are the day's last hours: taken from the latest shift of the day, and within a shift from the highest tier first (rest tier 2, tier 2, rest tier 1, tier 1, rest tier 0, tier 0). The breakdown row is marked `unpaid_base = true`.
 
 **Toggle: "Employer paid rest premium"** — If ON:
 - Rest window Tier 0 claim = 0% (instead of 50%)
