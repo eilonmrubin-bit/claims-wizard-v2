@@ -2656,10 +2656,6 @@ html.motion-off { scroll-behavior: auto !important; }
   flex-wrap: wrap;
 }
 
-.update-banner-notes {
-  color: var(--c-text-2);
-}
-
 .case-drop-overlay {
   position: fixed;
   inset: 0;
