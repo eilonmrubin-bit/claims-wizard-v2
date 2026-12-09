@@ -155,6 +155,24 @@ def classify_shift_rest_window(
     window_start: datetime,
     window_end: datetime,
 ) -> None:
+    """Classify shift hours against a single rest window."""
+    classify_shift_rest_windows(shift, [(window_start, window_end)])
+
+
+def _merge_windows(windows: list[tuple[datetime, datetime]]) -> list[tuple[datetime, datetime]]:
+    merged: list[tuple[datetime, datetime]] = []
+    for s, e in sorted(w for w in windows if w[0] is not None and w[1] is not None and w[1] > w[0]):
+        if merged and s <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+        else:
+            merged.append((s, e))
+    return merged
+
+
+def classify_shift_rest_windows(
+    shift: Shift,
+    windows: list[tuple[datetime, datetime]],
+) -> None:
     """Classify shift hours as rest window or non-rest.
 
     Hours are classified by their actual position in the shift:
@@ -179,20 +197,19 @@ def classify_shift_rest_window(
     tier1_end = _advance_time(regular_end, shift.ot_tier1_hours, break_intervals)
     # tier2 goes to shift.end
 
-    # Calculate net overlap of each tier with rest window (subtracting breaks)
-    shift.rest_window_regular_hours = _net_overlap_hours(
-        shift.start, regular_end, window_start, window_end, break_intervals
-    )
+    # Net overlap of each tier with the (union of the) rest windows, breaks subtracted
+    merged = _merge_windows(windows)
+
+    def overlap(z0: datetime, z1: datetime) -> Decimal:
+        return sum((_net_overlap_hours(z0, z1, w0, w1, break_intervals) for w0, w1 in merged), Decimal("0"))
+
+    shift.rest_window_regular_hours = overlap(shift.start, regular_end)
     shift.non_rest_regular_hours = shift.regular_hours - shift.rest_window_regular_hours
 
-    shift.rest_window_ot_tier1_hours = _net_overlap_hours(
-        regular_end, tier1_end, window_start, window_end, break_intervals
-    )
+    shift.rest_window_ot_tier1_hours = overlap(regular_end, tier1_end)
     shift.non_rest_ot_tier1_hours = shift.ot_tier1_hours - shift.rest_window_ot_tier1_hours
 
-    shift.rest_window_ot_tier2_hours = _net_overlap_hours(
-        tier1_end, shift.end, window_start, window_end, break_intervals
-    )
+    shift.rest_window_ot_tier2_hours = overlap(tier1_end, shift.end)
     shift.non_rest_ot_tier2_hours = shift.ot_tier2_hours - shift.rest_window_ot_tier2_hours
 
 
@@ -289,6 +306,7 @@ def place_rest_windows(
     weeks: list[Week],
     rest_day: RestDay,
     district: District,
+    holiday_windows: list[tuple[datetime, datetime]] | None = None,
 ) -> tuple[list[Shift], list[Week]]:
     """Place rest windows for all weeks.
 
@@ -432,5 +450,21 @@ def place_rest_windows(
                             week.rest_window_start,
                             week.rest_window_end,
                         )
+
+    # === PASS 3: Holidays (user decision 09.12.2026) ===
+    # Hours inside a holiday's rest window (entry to exit) are priced like the rest day.
+    # A shift touching a holiday is re-classified against the union of the holiday
+    # windows and the weekly rest windows around it.
+    if holiday_windows:
+        weekly_windows = [(w.rest_window_start, w.rest_window_end) for w in sorted_weeks]
+        for shift in shifts:
+            if shift.start is None or shift.end is None:
+                continue
+            touching = [(a, b) for a, b in holiday_windows if a < shift.end and b > shift.start]
+            if not touching:
+                continue
+            around = [(a, b) for a, b in weekly_windows
+                      if a is not None and b is not None and a < shift.end and b > shift.start]
+            classify_shift_rest_windows(shift, touching + around)
 
     return shifts, weeks

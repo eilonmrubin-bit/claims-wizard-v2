@@ -34,6 +34,7 @@ from .modules.pattern_translator import translate as translate_patterns
 from .modules.weaver.orchestrator import run_weaver
 from .modules.overtime.config import OTConfig
 from .modules.overtime.orchestrator import run_overtime_stages_1_to_7
+from .modules.overtime.holiday_times import get_holiday_windows
 from .modules.overtime.stage8_pricing import (
     run_pricing,
     calculate_monthly_totals,
@@ -370,8 +371,10 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             ssot.employment_gaps = weaver_result.employment_gaps
             ssot.total_employment = weaver_result.total_employment
 
-            # Step 1b: a holiday on a pattern work day is not worked (user decision 08.12.2026)
-            ssot.pattern_holidays = _remove_holidays_from_pattern(ssot.daily_records)
+            # Step 1b: a holiday on a pattern work day is not worked, unless the worker worked
+            # on holidays (default yes, user decision 09.12.2026)
+            if not ssot.input.worked_on_holidays:
+                ssot.pattern_holidays = _remove_holidays_from_pattern(ssot.daily_records)
 
         # Step 2: OT stages 1-7
         if ssot.daily_records:
@@ -380,6 +383,12 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 rest_day=ssot.input.rest_day,
                 district=ssot.input.district,
                 config=_ot_config_from_settings(),
+                holiday_windows=get_holiday_windows(
+                    min(dr.date for dr in ssot.daily_records),
+                    max(dr.date for dr in ssot.daily_records),
+                    ssot.input.district,
+                    ssot.input.rest_day,
+                ),
             )
 
             if not ot_result.success:

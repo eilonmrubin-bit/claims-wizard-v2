@@ -188,6 +188,8 @@ export interface SSOTInput {
   district: District;
   industry: string;
   filing_date?: string;
+  /** Worked on holidays that fell on pattern work days (default true) */
+  worked_on_holidays?: boolean;
   termination_reason?: TerminationReason;
   seniority_input: SeniorityInput;
   right_toggles: Record<string, Record<string, boolean>>;
