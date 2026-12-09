@@ -969,10 +969,9 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
 
             # Overtime
             if ssot.rights_results.overtime:
-                ot_monthly = {
-                    mb.month: mb.claim_amount
-                    for mb in ssot.rights_results.overtime.monthly_breakdown
-                }
+                ot_monthly: dict[tuple[int, int], Decimal] = {}
+                for mb in ssot.rights_results.overtime.monthly_breakdown:
+                    ot_monthly[mb.month] = ot_monthly.get(mb.month, Decimal("0")) + mb.claim_amount
                 total_claimable, total_excluded, _ = filter_monthly_results(
                     ot_monthly,
                     general_window.effective_window_start,
@@ -1066,10 +1065,10 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     limitation_type_id = "none"
                 else:
                     # PATH C (resigned): General limitation
-                    sev_monthly = {
-                        mb.month: mb.claim_amount
-                        for mb in severance.monthly_breakdown
-                    }
+                    # A month split into several PMRs has several entries: sum them
+                    sev_monthly: dict[tuple[int, int], Decimal] = {}
+                    for mb in severance.monthly_breakdown:
+                        sev_monthly[mb.month] = sev_monthly.get(mb.month, Decimal("0")) + mb.claim_amount
                     claimable_amount, excluded_amount, _ = filter_monthly_results(
                         sev_monthly,
                         general_window.effective_window_start,
