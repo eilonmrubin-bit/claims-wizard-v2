@@ -14,7 +14,7 @@
 
 ## מבנה נתונים
 
-מבנה ה-SSOT (מקור אמת יחיד) מתועד בסקיל: `/mnt/skills/user/ssot/SKILL.md`
+מבנה ה-SSOT (מקור אמת יחיד) מתועד בסקיל: `docs/skills/ssot/SKILL.md`
 
 ---
 
@@ -96,22 +96,26 @@
 
 כל הזכויות מקביליות. אין תלות בין זכות לזכות. כל זכות קוראת מ-SSOT וכותבת ל-rights_results.
 
-**מוגדרות:**
+כל הזכויות מוגדרות בסקיל משלהן. זכות שכבויה ב-right_toggles לא מחושבת ולא נכנסת לסיכום.
 
 ```
-שעות נוספות (stage 8 — תמחור)
-   קלט: shifts, period_month_records.salary_hourly, right_toggles
-   לוגיקה: tier × rest × salary_hourly → claim_amount (הפרש בלבד)
+שעות נוספות (stage 8 — תמחור)        overtime-calculation
+   קלט: shifts, period_month_records.salary_hourly, is_global, right_toggles
+   לוגיקה: tier × rest × salary_hourly → claim_amount (תוספת בלבד; בשכר גלובלי — במלואה)
+   עבודה בחג: שעות החג מתומחרות כיום מנוחה (holiday_times לפי מחוז)
 
-דמי חגים
-   קלט: weeks, daily_records, effective_periods, salary_daily, holiday_dates, rest_day
-   לוגיקה: סף 1/10 → week_type לכל חג → סינון → ערך יום
-```
+דמי חגים                              holidays
+   קלט: daily_records, effective_periods, salary_daily, holiday_dates, rest_day
+   לוגיקה: זכאות 3 חודשים → week_type לכל חג לפי הדפוס → סינון → ערך יום; יום בחירה בבנייה
 
-**טרם הוגדרו (דרוש סקיל לכל אחת):**
-
-```
-חופשה, פיצויי פיטורין, פנסיה, הבראה, דמי נסיעות, השלמת שכר
+חופשה                                 vacation
+הבראה                                 recreation
+פיצויי פיטורין                        severance
+פנסיה                                 pension
+קרן השתלמות                           training-fund
+דמי נסיעות                            travel
+אש"ל                                  meal-allowance
+השלמת שכר מינימום                     salary-completion
 ```
 
 ---
@@ -135,7 +139,12 @@
    קלט: limitation_results, deduction_results, total_employment, פרטים אישיים
    פלט: claim_summary
    לוגיקה: אגרגציה סופית בלבד, אפס חישובים חדשים
+
+④ תחשיבים חלופיים לשעות נוספות (למשא ומתן)
+   פלט: overtime_alternatives — לא נכנס לסיכום, לכתב התביעה או לנספח
 ```
+
+בלי filing_date — ההתיישנות רצה לפי תאריך החישוב (תמיד רצה).
 
 ---
 

@@ -10,7 +10,7 @@ description: |
   1. SKILL.md (this file) — conventions, policies, skill list
   2. PIPELINE.md — full execution order
   3. ARCHITECTURE.md — system architecture description (see also architecture_v10.jsx for interactive diagram)
-  For SSOT data structures, see /mnt/skills/user/ssot/SKILL.md
+  For SSOT data structures, see docs/skills/ssot/SKILL.md
 ---
 
 # אשף התביעות — מפרט פיתוח
@@ -27,6 +27,8 @@ description: |
 
 מערכת לחישוב זכויות עובדים לפי דיני עבודה ישראליים. מקבלת פרטי העסקה, מחשבת זכויות (שעות נוספות, חגים, חופשה, פיצויים ועוד), מחילה התיישנות וניכויים, ומציגה סיכום תביעה.
 
+מופצת כקובץ הפעלה יחיד ל-Windows (בלי התקנה, בלי אתר), עם עדכון אוטומטי מ-GitHub Releases. קהל היעד: משתמשים מבוגרים שאינם טכניים.
+
 ## מסמכי המפרט
 
 ```
@@ -36,7 +38,7 @@ claims-wizard-spec/
 └── ARCHITECTURE.md   ← תיאור ארכיטקטורה — 5 פאזות, זרימת נתונים
 ```
 
-**מבנה נתונים (SSOT):** מתועד בסקיל נפרד — `/mnt/skills/user/ssot/SKILL.md`. זהו מסמך הייחוס המרכזי לכל מבני הנתונים במערכת. **חובה** לקרוא אותו לפני כל עבודה שנוגעת במבנה נתונים.
+**מבנה נתונים (SSOT):** מתועד בסקיל נפרד — `docs/skills/ssot/SKILL.md`. זהו מסמך הייחוס המרכזי לכל מבני הנתונים במערכת. **חובה** לקרוא אותו לפני כל עבודה שנוגעת במבנה נתונים.
 
 ---
 
@@ -97,7 +99,7 @@ import heIL from 'antd/locale/he_IL';
 ## מבנה הפרויקט
 
 ```
-claims-wizard/
+claims-wizard-v2/
 ├── backend/
 │   ├── pyproject.toml
 │   ├── settings.json                    # הגדרות (OT, התיישנות, היקף משרה)
@@ -105,13 +107,23 @@ claims-wizard/
 │   │   ├── shabbat_times/               # CSV למחוז (jerusalem.csv, tel_aviv.csv...)
 │   │   ├── holiday_dates.csv            # חגים עברי → לועזי
 │   │   ├── minimum_wage.csv             # שכר מינימום היסטורי
+│   │   ├── holiday_times/               # כניסת חג ויציאתו לפי מחוז
 │   │   ├── recreation_day_value.csv     # ערך יום הבראה
-│   │   └── travel_allowance.csv         # דמי נסיעות
+│   │   ├── recreation_days.csv          # ימי הבראה לפי ותק וענף
+│   │   ├── meal_allowance/              # תעריף אש"ל ללילה
+│   │   └── travel_allowance/            # דמי נסיעות
 │   ├── app/
 │   │   ├── main.py                      # FastAPI app + endpoints
 │   │   ├── pipeline.py                  # המתזמר — run_full_pipeline
 │   │   ├── ssot.py                      # מבנה נתונים SSOT
 │   │   ├── errors.py                    # PipelineError, מבנה שגיאות
+│   │   ├── request_validation.py        # בדיקת קלט לפני החישוב (שגיאות בעברית)
+│   │   ├── cases.py                     # שמירה/טעינה/חיפוש של קבצי .case, מיזוג כפולים
+│   │   ├── case_transfer.py             # שליחה וקליטה של תיקים (.ashaf)
+│   │   ├── updates.py                   # בדיקת גרסה חדשה והחלפת קובץ ההפעלה
+│   │   ├── preferences.py               # הגדרות התוכנה (preferences.json)
+│   │   ├── reference.py                 # נתוני יסוד לתצוגה (GET /reference)
+│   │   ├── winpaths.py                  # נתיבי Windows (שולחן עבודה, תיקיית התיקים)
 │   │   ├── modules/
 │   │   │   ├── pattern_translator.py    # ⓪ מתרגם הדפוסים
 │   │   │   ├── weaver/                  # ① מארג
@@ -135,15 +147,15 @@ claims-wizard/
 │   │   │   ├── job_scope.py             # ⑤ב היקף משרה
 │   │   │   ├── seniority.py             # ⑤א ותק ענפי
 │   │   │   ├── holidays.py              # דמי חגים
+│   │   │   ├── vacation.py, recreation.py, severance.py, pension.py,
+│   │   │   ├── training_fund.py, travel.py, meal_allowance.py, salary_completion.py
 │   │   │   ├── limitation.py            # ① התיישנות
 │   │   │   ├── deductions.py            # ② ניכויים
 │   │   │   └── summary.py              # ③ סיכום תביעה
 │   │   └── utils/
-│   │       ├── duration.py              # Duration חישוב + פורמטר
-│   │       ├── shabbat_times.py         # שירות זמני שבת
-│   │       ├── rest_window.py           # שירות חלון מנוחה
 │   │       ├── static_data.py           # טעינת CSV סטטיים
-│   │       └── dates.py                 # עזרי תאריכים
+│   │       ├── pmr_weights.py           # משקל חלק-חודש (חודש מפוצל)
+│   │       └── snapshots.py             # תצוגת יום/שבוע/חודש בעורך הדפוסים
 │   └── tests/
 │       ├── test_pattern_translator.py
 │       ├── test_weaver/
@@ -156,6 +168,8 @@ claims-wizard/
 │       ├── test_limitation.py
 │       ├── test_deductions.py
 │       ├── test_summary.py
+│       ├── test_golden_rules.py         # בדיקות זהב מול "הכללים המשפטיים"
+│       ├── test_<זכות>.py               # בדיקה לכל זכות
 │       └── test_pipeline.py             # אינטגרציה — קלט → SSOT מלא
 ├── frontend/
 │   ├── package.json
@@ -179,11 +193,15 @@ claims-wizard/
 │   │   │   └── format.ts                # עיצוב סכומים/תאריכים/תרגומים משותפים
 │   │   ├── components/                  # רכיבים כלליים לשימוש חוזר (DateInput, WeekPanel, Help…)
 │   │   ├── hooks/                       # hooks כלליים (autosave, undo/redo, התקדמות טופס)
-│   │   ├── guide/                       # תוכן המדריך
+│   │   ├── guide/                       # תוכן המדריך (guideContent.tsx); הסברי "?" ב-helpTexts.tsx
 │   │   └── utils/
 │   └── ...
-└── docs/
-    └── skills/                          # עותק מקומי של הסקילים לעיון
+├── docs/
+│   ├── skills/                          # המפרט — מקור האמת
+│   └── releases/                        # הערות גרסה (vX.Y.Z.md) והוראות הוצאת גרסה
+├── .github/workflows/release.yml        # בניית ClaimsWizard.exe ופרסום ב-Releases עם תג vX.Y.Z
+├── build_exe.bat                        # בנייה מקומית של קובץ ההפעלה
+└── run_dev.bat                          # הרצה בפיתוח
 ```
 
 ---
@@ -313,9 +331,10 @@ App.tsx ו-ResultsView.tsx הם מעטפות בלבד: state, הרכבה וני�
 https://github.com/eilonmrubin-bit/claims-wizard-v2
 ```
 
-### עבודה על main
+### ענפים ו-PR
 
-עובדים ישירות על main. בלי ענפים, בלי pull requests. פרויקט עם מפתח אחד — אין צורך בתהליך.
+כל עבודה בענף נפרד ו-PR ל-main. כמה שרשורים עובדים במקביל: ממזגים את main העדכני לפני פתיחת PR ולפני מיזוג.
+שינוי מהותי בחישוב — רק אחרי אישור מפורש של המשתמש.
 
 ### הודעות קומיט
 
@@ -428,12 +447,18 @@ POST /calculate
   שגיאה: PipelineError עם רשימת שגיאות בעברית
 ```
 
-### נקודות קצה עתידיות
+### נקודות קצה נוספות
 
 ```
-POST /save     — שמירת קובץ .case
-POST /load     — טעינת קובץ .case
-GET  /static   — רשימת מאגרי מידע סטטיים (לתצוגה/עדכון)
+POST /snapshot/day|week|month   — תצוגה מקדימה של דפוס בעורך
+GET  /reference                 — נתוני יסוד לעמוד "מדריך"
+GET|PUT /preferences, POST /preferences/reset, GET /preferences/info,
+POST /preferences/open-cases-folder — הגדרות התוכנה
+POST /cases/save, /cases/load; GET /cases/list, /cases/search; DELETE /cases/{id}
+POST /cases/{id}/share          — שמירת .ashaf על שולחן העבודה
+POST /cases/import, /cases/stage-import — קליטת תיק (כולל לחיצה כפולה וגרירה)
+GET  /update/check, POST /update/apply — עדכון התוכנה
+GET  /health
 ```
 
 ---
@@ -562,7 +587,7 @@ GET  /static   — רשימת מאגרי מידע סטטיים (לתצוגה/ע�
 
 ## רשימת סקילים
 
-כל סקיל נמצא ב-/mnt/skills/user/{name}/SKILL.md
+כל סקיל נמצא ב-`docs/skills/{name}/SKILL.md`
 
 | מודול | סקיל | סטטוס |
 |-------|-------|--------|
@@ -577,11 +602,14 @@ GET  /static   — רשימת מאגרי מידע סטטיים (לתצוגה/ע�
 | דמי חגים | holidays | מוגדר |
 | התיישנות | limitation | מוגדר |
 | ניכויים | employer-deductions | מוגדר |
-| חופשה | — | **טרם הוגדר — דרוש סקיל** |
-| פיצויי פיטורין | — | **טרם הוגדר — דרוש סקיל** |
-| פנסיה | — | **טרם הוגדר — דרוש סקיל** |
-| הבראה | — | **טרם הוגדר — דרוש סקיל** |
-| דמי נסיעות | — | **טרם הוגדר — דרוש סקיל** |
-| השלמת שכר | `docs/skills/salary-completion/SKILL.md` | מוגדר (08.12.2026) |
+| חופשה | vacation | מוגדר |
+| פיצויי פיטורין | severance | מוגדר |
+| פנסיה | pension | מוגדר |
+| הבראה | recreation | מוגדר |
+| קרן השתלמות | training-fund | מוגדר |
+| דמי נסיעות | travel | מוגדר |
+| אש"ל | meal-allowance | מוגדר |
+| השלמת שכר | salary-completion | מוגדר (08.12.2026) |
+| נתונים סטטיים | static-data | מוגדר |
 
 **זכות שמסומנת "טרם הוגדר" — אסור לפתח אותה. יש לבקש מהמשתמש להכין סקיל.**
