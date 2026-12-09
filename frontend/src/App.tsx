@@ -151,7 +151,7 @@ function App() {
     setError,
     modal,
   });
-  const { caseTitle, handleLoadCase, handleNewCase } = session;
+  const { handleLoadCase, handleNewCase } = session;
   const handleBackToList = () => { void session.handleLeaveEditor('list'); };
 
   // Update nested fields
@@ -230,7 +230,6 @@ function App() {
         {/* App chrome: slim title bar + compact toolbar */}
         <AppChrome
           viewMode={viewMode}
-          caseTitle={caseTitle}
           onSave={() => { void save(); }}
           hasUnsavedChanges={hasUnsavedChanges}
           saveStatus={saveStatus}

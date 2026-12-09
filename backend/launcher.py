@@ -6,8 +6,8 @@ window stops the server. Used as the entry point for the packaged EXE (see
 build_exe.bat and .github/workflows/release.yml), built without a console window.
 
 Also: opens a case file given on the command line (double-click on a .ashaf file),
-registers that file type for the current user, merges duplicate cases on start, and
-restarts into a downloaded update ("--after-update").
+registers that file type for the current user, merges duplicate cases on start,
+restarts into a downloaded update ("--after-update"), and gives the window a sharp icon.
 """
 
 import ctypes
@@ -167,6 +167,188 @@ def _open_window(url: str = URL) -> bool:
     return True
 
 
+class _Guid(ctypes.Structure):
+    _fields_ = [("d1", ctypes.c_uint32), ("d2", ctypes.c_uint16), ("d3", ctypes.c_uint16), ("d4", ctypes.c_ubyte * 8)]
+
+
+def _guid(text: str) -> _Guid:
+    h = text.replace("-", "")
+    return _Guid(int(h[0:8], 16), int(h[8:12], 16), int(h[12:16], 16), (ctypes.c_ubyte * 8)(*bytes.fromhex(h[16:])))
+
+
+class _PropertyKey(ctypes.Structure):
+    _fields_ = [("fmtid", _Guid), ("pid", ctypes.c_uint32)]
+
+
+class _PropVariant(ctypes.Structure):
+    # vt, 3 reserved words, then the value (a pointer for strings), padded to 16/24 bytes
+    _fields_ = [("vt", ctypes.c_ushort), ("r1", ctypes.c_ushort), ("r2", ctypes.c_ushort), ("r3", ctypes.c_ushort),
+                ("pointer", ctypes.c_void_p), ("pad", ctypes.c_void_p)]
+
+
+class _WindowIcons:
+    """Give the program's windows their icon at the exact size Windows draws it.
+
+    Edge draws an app window's title-bar icon by resizing the page icon (favicon) itself,
+    which blurs the pixel logo at 125%/150% display scale. Here each window gets the
+    icon file's own image for its display scale, loaded by Windows, and the taskbar button
+    takes the EXE's icon (see _taskbar_properties).
+    Re-applied while the program runs, in case Edge sets its own icon again.
+    """
+
+    WM_GETICON, WM_SETICON = 0x007F, 0x0080
+    ICON_SMALL, ICON_BIG = 0, 1
+    SM_CXICON, SM_CXSMICON = 11, 49
+    IMAGE_ICON, LR_LOADFROMFILE = 1, 0x0010
+
+    def __init__(self, icon_file: Path) -> None:
+        self.icon_file = str(icon_file)
+        self.cache: dict[int, int] = {}
+        self.disabled = sys.platform != "win32" or not icon_file.is_file()
+        if self.disabled:
+            return
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+        user32.LoadImageW.restype = wintypes.HANDLE
+        user32.LoadImageW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        user32.SendMessageW.restype = wintypes.LPARAM
+        user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user32.IsWindowVisible.argtypes = [wintypes.HWND]
+        self.user32 = user32
+        self.shell32 = ctypes.windll.shell32
+        self.shell32.SHGetPropertyStoreForWindow.argtypes = [wintypes.HWND, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+        self.IID_IPropertyStore = _guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")
+        self.APP_USER_MODEL = _guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3")
+        self.marked: set[int] = set()
+        # PKEY_AppUserModel_RelaunchIconResource (3), RelaunchCommand (2),
+        # RelaunchDisplayNameResource (4). Only for the EXE: its path outlives this run.
+        exe = sys.executable
+        self.relaunch = (
+            [(3, f"{exe},0"), (2, f'"{exe}"'), (4, TITLE)] if getattr(sys, "frozen", False) else []
+        )
+        self.enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(self._visit)
+
+    def _taskbar_properties(self, hwnd: int) -> None:
+        """Taskbar button: Edge marks the window with a small icon file of its own and with
+        itself as the command a pinned button runs. Point both at this program instead, so
+        the taskbar draws the EXE's own icon at its size and a pinned button opens the program.
+        """
+        if not self.relaunch:
+            return
+        if hwnd in self.marked and not self._edge_changed(hwnd):
+            return
+        store = self._property_store(hwnd)
+        if not store:
+            return
+        try:
+            for pid, value in self.relaunch:
+                self._set_string(store, pid, value)
+            self._commit(store)
+            self.marked.add(hwnd)
+        finally:
+            self._release(store)
+
+    def _edge_changed(self, hwnd: int) -> bool:
+        store = self._property_store(hwnd)
+        if not store:
+            return False
+        try:
+            return self._get_string(store, self.relaunch[0][0]) != self.relaunch[0][1]
+        finally:
+            self._release(store)
+
+    # --- IPropertyStore through its vtable (no COM package in the EXE) ---
+    # IUnknown: 0 QueryInterface, 1 AddRef, 2 Release; then 3 GetCount, 4 GetAt,
+    # 5 GetValue, 6 SetValue, 7 Commit
+    def _method(self, store: int, index: int, *argtypes):
+        vtable = ctypes.cast(ctypes.c_void_p(store), ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+        return ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *argtypes)(vtable[index])
+
+    def _property_store(self, hwnd: int) -> int:
+        store = ctypes.c_void_p()
+        hr = self.shell32.SHGetPropertyStoreForWindow(hwnd, ctypes.byref(self.IID_IPropertyStore), ctypes.byref(store))
+        return store.value if hr == 0 and store.value else 0
+
+    def _release(self, store: int) -> None:
+        self._method(store, 2)(store)
+
+    def _commit(self, store: int) -> None:
+        self._method(store, 7)(store)
+
+    def _key(self, pid: int):
+        return _PropertyKey(self.APP_USER_MODEL, pid)
+
+    def _set_string(self, store: int, pid: int, value: str) -> None:
+        var = _PropVariant()
+        var.vt = 31  # VT_LPWSTR; SetValue copies the string
+        text = ctypes.create_unicode_buffer(value)
+        var.pointer = ctypes.cast(text, ctypes.c_void_p)
+        key = self._key(pid)
+        self._method(store, 6, ctypes.POINTER(_PropertyKey), ctypes.POINTER(_PropVariant))(
+            store, ctypes.byref(key), ctypes.byref(var)
+        )
+
+    def _get_string(self, store: int, pid: int) -> str | None:
+        var = _PropVariant()
+        key = self._key(pid)
+        hr = self._method(store, 5, ctypes.POINTER(_PropertyKey), ctypes.POINTER(_PropVariant))(
+            store, ctypes.byref(key), ctypes.byref(var)
+        )
+        if hr != 0:
+            return None
+        try:
+            return ctypes.wstring_at(var.pointer) if var.vt == 31 and var.pointer else None
+        finally:
+            ctypes.windll.ole32.PropVariantClear(ctypes.byref(var))
+
+    def _icon(self, size: int) -> int:
+        if size not in self.cache:
+            self.cache[size] = self.user32.LoadImageW(
+                None, self.icon_file, self.IMAGE_ICON, size, size, self.LR_LOADFROMFILE
+            ) or 0
+        return self.cache[size]
+
+    def _size(self, metric: int, hwnd: int) -> int:
+        try:
+            dpi = self.user32.GetDpiForWindow(hwnd) or 96
+            return self.user32.GetSystemMetricsForDpi(metric, dpi)
+        except AttributeError:  # Windows older than 10 (1607)
+            return self.user32.GetSystemMetrics(metric)
+
+    def _visit(self, hwnd: int, _lparam: int) -> bool:
+        try:
+            if not self.user32.IsWindowVisible(hwnd):
+                return True
+            buf = ctypes.create_unicode_buffer(256)
+            self.user32.GetClassNameW(hwnd, buf, 256)
+            if buf.value != "Chrome_WidgetWin_1":
+                return True
+            self.user32.GetWindowTextW(hwnd, buf, 256)
+            # Every page title ends with the program's name (useCaseSession.tsx); Edge's
+            # own browser windows end with "Microsoft Edge"
+            if not buf.value.endswith(TITLE):
+                return True
+            self._taskbar_properties(hwnd)
+            for kind, metric in ((self.ICON_SMALL, self.SM_CXSMICON), (self.ICON_BIG, self.SM_CXICON)):
+                icon = self._icon(self._size(metric, hwnd))
+                if icon and self.user32.SendMessageW(hwnd, self.WM_GETICON, kind, 0) != icon:
+                    self.user32.SendMessageW(hwnd, self.WM_SETICON, kind, icon)
+        except Exception:
+            pass  # the window keeps Edge's icon
+        return True
+
+    def apply(self) -> None:
+        if self.disabled:
+            return
+        try:
+            self.user32.EnumWindows(self.enum_proc, 0)
+        except Exception:
+            self.disabled = True
+
+
 def _register_file_type() -> None:
     """Double-click on a shared case (.ashaf) opens it in this program. Per user, no admin."""
     if not getattr(sys, "frozen", False):
@@ -319,11 +501,13 @@ def main() -> None:
         return
 
     # Wait for the window to appear, then for the user to close it (or for an update)
+    icons = _WindowIcons(_bundle_dir() / "dist" / "favicon.ico")
     for _ in range(300):
         if _window_open() or _restart.is_set():
             break
         time.sleep(0.1)
     while _window_open() and not _restart.is_set():
+        icons.apply()
         time.sleep(0.5)
 
     server.should_exit = True
