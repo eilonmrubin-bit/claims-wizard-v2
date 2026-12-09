@@ -20,20 +20,21 @@ function announceError(errors: CalcError[]) {
   });
 }
 
-export function useCalculation({ formData, caseId, save, setLoading, setError, setResult, showResults }: {
+export function useCalculation({ formData, save, setLoading, setError, setResult, showResults, onCalculated }: {
   formData: SSOTInput;
-  caseId: AutoSave['caseId'];
   save: AutoSave['save'];
   setLoading: Dispatch<SetStateAction<boolean>>;
   setError: Dispatch<SetStateAction<CalcError[] | null>>;
   setResult: Dispatch<SetStateAction<Record<string, unknown> | null>>;
   /** Switch to the results screen (after a calculation from the form) */
   showResults: () => void;
+  /** The input the shown results were calculated from */
+  onCalculated: (input: SSOTInput) => void;
 }) {
   // Build pattern_sources for patterns that need translation
   // Returns backend-compatible format (may differ from frontend types)
-  const buildPatternSources = () => {
-    return formData.work_patterns
+  const buildPatternSources = (data: SSOTInput = formData) => {
+    return data.work_patterns
       .filter(p => p.pattern_type && p.pattern_type !== 'weekly_simple')
       .map(p => {
         let level_c_data = p.pattern_type === 'statistical' ? p.level_c : undefined;
@@ -92,15 +93,16 @@ export function useCalculation({ formData, caseId, save, setLoading, setError, s
   };
 
   // Submit handler
-  // dataOverride: calculate with this input (used by the results screen); keepResult: don't blank the results while recalculating
-  const handleCalculate = async (dataOverride?: SSOTInput, keepResult = false) => {
+  // dataOverride: calculate with this input (used by the results screen); keepResult: don't blank the results while recalculating;
+  // silent: no messages (results of a saved case, recalculated on opening after a program update)
+  const handleCalculate = async (dataOverride?: SSOTInput, keepResult = false, silent = false) => {
     const formData_ = dataOverride ?? formData;
     setLoading(true);
     setError(null);
     if (!keepResult) setResult(null);
 
     try {
-      const patternSources = buildPatternSources();
+      const patternSources = buildPatternSources(formData_);
 
       // Convert per_day for all work patterns before sending
       const convertedWorkPatterns = formData_.work_patterns.map(wp => {
@@ -138,15 +140,17 @@ export function useCalculation({ formData, caseId, save, setLoading, setError, s
           ? errorDetail.errors
           : [{ type: 'internal_error', message: 'שגיאה בחישוב' }];
         setError(errors);
-        announceError(errors);
+        if (!silent) announceError(errors);
       } else {
         setResult(data.ssot);
-        message.success({ content: 'החישוב הושלם בהצלחה', key: 'calc-done' });
+        onCalculated(formData_);
+        if (!silent) message.success({ content: 'החישוב הושלם בהצלחה', key: 'calc-done' });
         // A new calculation from the form opens the results screen (recalculation in place stays put)
         if (!keepResult) showResults();
 
-        // Save the case with the results (kept only while the form still matches this input)
-        if (caseId) {
+        // Save the case with the results (kept only while the form still matches this input).
+        // save() reads the open case itself: right after opening a case, caseId here is still the previous one
+        {
           await save({
             cache: {
               input_hash: '', // Will be computed by backend
@@ -160,7 +164,7 @@ export function useCalculation({ formData, caseId, save, setLoading, setError, s
     } catch (err) {
       const errors = [{ type: 'connection', message: 'אין חיבור לשרת החישוב. נסו שוב.' }];
       setError(errors);
-      announceError(errors);
+      if (!silent) announceError(errors);
       console.error('Calculation request failed:', err);
     } finally {
       setLoading(false);
