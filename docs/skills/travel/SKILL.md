@@ -22,7 +22,7 @@ description: |
 8. **The travel formula floor is 2 × visits, NOT 0.** Every visit has departure + return = minimum 2 travel days.
 9. **A travel day is a whole day on an actual date.** Never split travel days fractionally between
    weeks or months. Each travel day belongs to the calendar month of its date and is priced at
-   the rate on that date (Step 5b). (User decision 09.12.2026 — pending approval.)
+   the rate on that date (Step 5b). (User decision 09.12.2026.)
 
 ---
 
@@ -183,7 +183,7 @@ for each lodging period:
 
 ### Step 5b — Placing travel days on dates (no fractions)
 
-User decision 09.12.2026 (pending approval): a travel day is always a whole day on an actual
+User decision 09.12.2026: a travel day is always a whole day on an actual
 date. It is never split between weeks or between calendar months.
 
 ```python
@@ -353,7 +353,7 @@ def compute_travel(
 11. **DO NOT split travel days fractionally between weeks or months.** A travel day is a
     whole day on an actual date; it belongs to the week and calendar month of that date and
     is priced at the rate on that date. No "work-day fraction" / "shift fraction"
-    distribution (user decision 09.12.2026 — pending approval).
+    distribution (user decision 09.12.2026).
 
 ---
 

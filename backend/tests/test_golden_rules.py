@@ -519,7 +519,7 @@ class TestTravelAndLodging:
 
 
 # =============================================================================
-# 10b. Travel days are whole days on actual dates (user decision 09.12.2026 — pending approval)
+# 10b. Travel days are whole days on actual dates (user decision 09.12.2026)
 #      travel/SKILL.md §Step 5b: never split a travel day between weeks or months
 # =============================================================================
 
