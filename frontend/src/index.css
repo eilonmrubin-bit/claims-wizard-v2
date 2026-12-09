@@ -1783,6 +1783,10 @@ html.theme-switching *::after {
   color: rgba(255, 255, 255, 0.85);
 }
 
+.wp-break-short {
+  display: none;
+}
+
 .wp-off-label {
   margin-top: 4px;
   text-align: center;
@@ -2473,6 +2477,93 @@ html.motion-off { scroll-behavior: auto !important; }
 .app-content textarea.bidi-auto {
   unicode-bidi: plaintext;
   text-align: right;
+}
+
+/* ============================================================================
+   Week strip on a narrow form (small window or large zoom). The week panel is
+   measured in CSS px, so this follows the zoom setting too. Normal sizes keep
+   the regular look.
+   ============================================================================ */
+.week-panel {
+  container: wp / inline-size;
+}
+
+/* Cyclic weeks: the week's title and buttons move above its days, so the days get the full width */
+@container wp (max-width: 560px) {
+  .wp-cal-head.has-label,
+  .wp-week.has-label {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .wp-cal-corner {
+    display: none;
+  }
+  .wp-row-label {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 6px 10px;
+    border-inline-end: none;
+    border-bottom: 1px solid var(--c-border);
+  }
+  .wp-row-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .wp-row-label + .wp-day {
+    border-inline-start: none;
+  }
+}
+
+/* Narrow days: start and end time stacked, shorter break, tighter padding */
+@container wp (max-width: 480px) {
+  .wp-day {
+    padding: 4px 3px;
+  }
+  .wp-shift {
+    padding: 3px 2px;
+  }
+  .wp-shift-time {
+    font-size: 11px;
+  }
+  .wp-t-sep {
+    display: none;
+  }
+  .wp-t-end {
+    display: block;
+  }
+  .wp-shift-break {
+    font-size: 10px;
+  }
+  .wp-break-long {
+    display: none;
+  }
+  .wp-break-short {
+    display: inline;
+  }
+  /* A long tag ("ערב מנוחה") takes two lines; the row keeps one height so times line up */
+  .wp-day-tags {
+    gap: 2px;
+    height: 28px;
+  }
+  .wp-tag {
+    font-size: 10px;
+    line-height: 1.15;
+    padding: 1px 4px;
+    border-radius: 6px;
+    text-align: center;
+  }
+  .wp-off-label {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .wp-add-work {
+    padding: 2px 6px;
+    font-size: 11px;
+  }
+  .wp-add-work .anticon {
+    display: none;
+  }
 }
 
 /* ============================================================================

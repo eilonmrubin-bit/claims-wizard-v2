@@ -93,10 +93,16 @@ export const DayCell: React.FC<DayCellProps> = ({ day, restDay, editor }) => {
                 .map((s, i) => (
                   <div key={i} className={`wp-shift${isOvernightShift(s) ? ' is-night' : ''}`}>
                     <bdi className="wp-shift-time">
-                      {s.start_time.substring(0, 5)}-<wbr />{s.end_time.substring(0, 5)}
+                      <span className="wp-t">{s.start_time.substring(0, 5)}</span>
+                      <span className="wp-t-sep">-</span>
+                      <wbr />
+                      <span className="wp-t wp-t-end">{s.end_time.substring(0, 5)}</span>
                     </bdi>
                     {s.break_minutes > 0 && (
-                      <span className="wp-shift-break">הפסקה {s.break_minutes} דק׳</span>
+                      <span className="wp-shift-break">
+                        <span className="wp-break-long">הפסקה {s.break_minutes} דק׳</span>
+                        <span className="wp-break-short">הפ׳ {s.break_minutes}</span>
+                      </span>
                     )}
                   </div>
                 ))
