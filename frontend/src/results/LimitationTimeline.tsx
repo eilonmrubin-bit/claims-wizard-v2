@@ -154,3 +154,14 @@ export const LimitationTimeline: React.FC<{
     </Card>
   );
 };
+
+/** Limitation cut nothing: the card shows only why (the full card: Settings › תוצאות) */
+export const LimitationNoteCard: React.FC<{ reason: string }> = ({ reason }) => (
+  <Card
+    title={<Space><StopOutlined /><span>התיישנות</span></Space>}
+    className="results-card lim"
+    size="small"
+  >
+    <p className="lim-lead" style={{ margin: 0 }}>לא חלה התיישנות: {reason}.</p>
+  </Card>
+);

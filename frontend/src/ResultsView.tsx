@@ -32,7 +32,7 @@ import { TrainingFundBreakdown } from './results/rights/TrainingFundBreakdown';
 import { VacationBreakdown } from './results/rights/VacationBreakdown';
 import { TravelBreakdown } from './results/rights/TravelBreakdown';
 import { MealAllowanceBreakdown } from './results/rights/MealAllowanceBreakdown';
-import { LimitationTimeline } from './results/LimitationTimeline';
+import { LimitationTimeline, LimitationNoteCard } from './results/LimitationTimeline';
 import { limitationReason, plainReason } from './results/whyNot';
 import { usePreferences } from './preferences';
 import { EmploymentDetails } from './results/EmploymentDetails';
@@ -153,7 +153,8 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
       <FloatButton.BackTop
         className="back-top"
         icon={<ArrowUpOutlined />}
-        tooltip={{ title: 'חזרה למעלה', placement: 'right' }}
+        tooltip={{ title: 'חזרה למעלה', placement: 'left' }}
+        style={{ right: 24, left: 'auto', insetInlineEnd: 'auto' }}
         visibilityHeight={400}
       />
       <Title level={2} style={{ color: 'var(--c-text)', textAlign: 'center', marginBottom: 24 }}>
@@ -161,7 +162,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
       </Title>
 
       {/* א. Summary Card */}
-      {claim_summary && <div style={{ marginBottom: 24 }}><SummaryCard summary={claim_summary} limitationNote={limitationNote} /></div>}
+      {claim_summary && <div style={{ marginBottom: 24 }}><SummaryCard summary={claim_summary} /></div>}
 
       {pattern_holidays && pattern_holidays.length > 0 && (
         <Alert
@@ -205,6 +206,10 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
       )}
 
       {/* ב2. Limitation Timeline */}
+      {/* Nothing cut: a slim limitation card with the reason only */}
+      {!showLimitationCard && limitationNote && (
+        <div style={{ marginBottom: 24 }}><LimitationNoteCard reason={limitationNote} /></div>
+      )}
       {showLimitationCard && limitation_results && limitation_results.windows?.length > 0 && (
         <div style={{ marginBottom: 24 }}>
           <LimitationTimeline limitation={limitation_results} rights={claim_summary?.per_right} />

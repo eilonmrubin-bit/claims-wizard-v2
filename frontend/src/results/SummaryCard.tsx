@@ -18,7 +18,7 @@ const { Text } = Typography;
 // א. SummaryCard - כרטיס סיכום ראשי
 // ============================================================================
 
-export const SummaryCard: React.FC<{ summary: ClaimSummary; limitationNote?: string | null }> = ({ summary, limitationNote }) => {
+export const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) => {
   const { employment_summary } = summary;
   // Amounts cut off on the way to the claim total (under half an agora = nothing)
   const cut = (from: number, to: number) => (from - to > 0.005 ? from - to : 0);
@@ -90,7 +90,7 @@ export const SummaryCard: React.FC<{ summary: ClaimSummary; limitationNote?: str
           )}
           {!allTotals && (!limitationCut || !deductionCut) && (
             <ul className="sum-notes">
-              {!limitationCut && <li>לא חלה התיישנות{limitationNote ? `: ${limitationNote}` : ''}</li>}
+              {!limitationCut && <li>לא חלה התיישנות</li>}
               {!deductionCut && <li>אין הפרשות לקיזוז</li>}
             </ul>
           )}

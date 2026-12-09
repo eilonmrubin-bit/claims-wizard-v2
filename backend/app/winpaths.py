@@ -2,6 +2,8 @@
 
 import ctypes
 import subprocess
+import threading
+import time
 import sys
 from pathlib import Path
 
@@ -77,4 +79,64 @@ def show_in_explorer(path: Path) -> bool:
     if sys.platform != "win32":
         return False
     subprocess.Popen(["explorer", f"/select,{path}"])
+    # Explorer opens behind the program's window (this background process may not give it the
+    # foreground): find its window and bring it to the front
+    threading.Thread(target=_raise_explorer, args=(path.parent.name,), daemon=True).start()
     return True
+
+
+def _raise_explorer(folder_title: str) -> None:
+    """Put the frontmost Explorer window titled folder_title in front (waits up to 5 s for it)."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+        enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+        def find() -> int | None:
+            found: list[int] = []
+
+            def visit(hwnd, _):
+                cls = ctypes.create_unicode_buffer(64)
+                user32.GetClassNameW(hwnd, cls, 64)
+                if cls.value == "CabinetWClass" and user32.IsWindowVisible(hwnd):
+                    title = ctypes.create_unicode_buffer(512)
+                    user32.GetWindowTextW(hwnd, title, 512)
+                    if title.value.strip() == folder_title:
+                        found.append(hwnd)
+                        return False  # windows are listed front to back: the first is the newest
+                return True
+
+            user32.EnumWindows(enum_proc(visit), 0)
+            return found[0] if found else None
+
+        for _ in range(25):
+            hwnd = find()
+            if hwnd:
+                break
+            time.sleep(0.2)
+        else:
+            return
+        time.sleep(0.2)  # let Explorer finish activating
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        # A background process may not take the foreground; sharing the input queue of the
+        # foreground window's thread (the program's window) lets it
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        fg_thread = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
+        own_thread = kernel32.GetCurrentThreadId()
+        attached = bool(fg_thread) and fg_thread != own_thread and user32.AttachThreadInput(own_thread, fg_thread, True)
+        try:
+            user32.BringWindowToTop(hwnd)
+            ok = user32.SetForegroundWindow(hwnd)
+        finally:
+            if attached:
+                user32.AttachThreadInput(own_thread, fg_thread, False)
+        if not ok:
+            # Last resort: a key event also allows it (a bare Alt press and release)
+            user32.keybd_event(0x12, 0, 0, 0)
+            user32.keybd_event(0x12, 0, 0x0002, 0)
+            user32.SetForegroundWindow(hwnd)
+    except Exception:
+        pass  # the folder is open anyway, only not in front
