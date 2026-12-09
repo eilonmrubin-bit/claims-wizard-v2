@@ -1,9 +1,13 @@
 import { Form, InputNumber, Button, Select, TimePicker, Radio, Card, Divider, Row, Col, Tooltip, Popover } from 'antd';
-import { PlusOutlined, DeleteOutlined, PushpinOutlined } from '@ant-design/icons';
+import { PlusOutlined, PushpinOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { BREAK_LAW_NOTE } from '../constants';
 import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
+import { endBeforeStartError } from '../formValidation';
+import { weekUsesDefaults } from '../helpers';
+import { DeleteItemButton } from './listItemControls';
+import { useClickGuard } from '../useClickGuard';
 import { HelpLabel } from '../../components/Help';
 import PatternTypePicker from '../../components/PatternTypePicker';
 import WeekPanel from '../../components/WeekPanel';
@@ -54,18 +58,21 @@ export default function PatternsSection({
   snapWorkPatternToAll,
   renderSnapContent,
 }: PatternsSectionProps) {
+  const addGuarded = useClickGuard(addWorkPattern);
+  const addWeekGuarded = useClickGuard(addCycleWeek);
   return (
     <div>
-      {formData.work_patterns.map((pattern, pIndex) => (
+      {formData.work_patterns.map((pattern, pIndex) => {
+        const rangeError = endBeforeStartError(pattern.start, pattern.end);
+        return (
         <Card
           key={pattern.id}
           title={`דפוס עבודה ${pIndex + 1}`}
           extra={
-            <Button
-              type="text"
-              danger
-              icon={<DeleteOutlined />}
-              onClick={() => removeWorkPattern(pIndex)}
+            <DeleteItemButton
+              onDelete={() => removeWorkPattern(pIndex)}
+              confirm={!!(pattern.start || pattern.end || pattern.work_days?.length || pattern.level_b || pattern.level_c)}
+              ariaLabel={`מחיקת דפוס ${pIndex + 1}`}
             />
           }
           style={{ marginBottom: 16 }}
@@ -81,7 +88,7 @@ export default function PatternsSection({
               </Form.Item>
             </Col>
             <Col span={11}>
-              <Form.Item label="תאריך סיום">
+              <Form.Item label="תאריך סיום" validateStatus={rangeError ? 'error' : undefined} help={rangeError}>
                 <DateInput
                   value={pattern.end}
                   onChange={(v) => updateWorkPattern(pIndex, 'end', v)}
@@ -247,12 +254,15 @@ export default function PatternsSection({
             <WeekPanel
               workDays={pattern.work_days}
               perDay={pattern.per_day || {}}
+              defaultShifts={pattern.default_shifts}
+              defaultBreaks={pattern.default_breaks}
               restDay={formData.rest_day}
               inputMode={pattern.input_mode || 'time_range'}
               onInputModeChange={(mode) => updateWorkPattern(pIndex, 'input_mode', mode)}
               onChange={(workDays, perDay) => {
                 const updated = [...formData.work_patterns];
-                updated[pIndex] = { ...updated[pIndex], work_days: workDays, per_day: perDay };
+                // Every work day now has its own entry with its breaks, so the default breaks are no longer used
+                updated[pIndex] = { ...updated[pIndex], work_days: workDays, per_day: perDay, default_breaks: [] };
                 updateField('work_patterns', updated);
               }}
             />
@@ -266,7 +276,10 @@ export default function PatternsSection({
                   <WeekPanel
                     key={wIndex}
                     workDays={week.work_days}
-                    perDay={week.per_day}
+                    perDay={week.per_day || {}}
+                    defaultShifts={weekUsesDefaults(week.work_days, week.per_day) ? pattern.default_shifts : undefined}
+                    defaultBreaks={weekUsesDefaults(week.work_days, week.per_day) ? pattern.default_breaks : undefined}
+                    perDayUsesDefaultBreaks={false}
                     restDay={formData.rest_day}
                     inputMode={pattern.input_mode || 'time_range'}
                     onInputModeChange={(mode) => updateWorkPattern(pIndex, 'input_mode', mode)}
@@ -293,14 +306,14 @@ export default function PatternsSection({
                         </span>
                         {pattern.level_b!.cycle.length > 2 && (
                           <Tooltip title="מחק שבוע">
-                            <Button
-                              type="text"
-                              danger
-                              size="small"
-                              icon={<DeleteOutlined />}
-                              onClick={() => removeCycleWeek(pIndex, wIndex)}
-                              aria-label={`מחק שבוע ${wIndex + 1}`}
-                            />
+                            <span>
+                              <DeleteItemButton
+                                onDelete={() => removeCycleWeek(pIndex, wIndex)}
+                                confirm={week.work_days.length > 0}
+                                size="small"
+                                ariaLabel={`מחק שבוע ${wIndex + 1}`}
+                              />
+                            </span>
                           </Tooltip>
                         )}
                       </div>
@@ -312,7 +325,7 @@ export default function PatternsSection({
               <Button
                 type="dashed"
                 size="small"
-                onClick={() => addCycleWeek(pIndex)}
+                onClick={() => addWeekGuarded(pIndex)}
                 disabled={pattern.level_b.cycle.length >= 52}
                 icon={<PlusOutlined />}
                 style={{ marginTop: 12 }}
@@ -322,8 +335,9 @@ export default function PatternsSection({
             </>
           )}
         </Card>
-      ))}
-      <Button type="dashed" onClick={addWorkPattern} icon={<PlusOutlined />} block>
+        );
+      })}
+      <Button type="dashed" onClick={() => addGuarded()} icon={<PlusOutlined />} block>
         הוסף דפוס עבודה
       </Button>
     </div>

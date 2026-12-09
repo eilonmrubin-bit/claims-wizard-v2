@@ -61,7 +61,7 @@ export default function JsonTab({
         >
           <Button>טען דוגמה ▾</Button>
         </Dropdown>
-        <Button onClick={saveJsonToFile} disabled={!jsonInput}>
+        <Button onClick={saveJsonToFile}>
           שמור input לקובץ
         </Button>
       </div>

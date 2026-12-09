@@ -109,10 +109,13 @@ class LodgingPeriod:
     # Constraint: total_nights_per_unit >= total_visits_per_unit >= 1
 ```
 
-**Note on cycle_weeks:** When `cycle_weeks > 1`, the travel formula is applied to the
-entire block of `cycle_weeks` work weeks at once. The meal allowance (אש"ל) logic is
-**not affected** — nights are still counted directly from `visit_groups` and pro-rated
-to calendar months. Only the travel module uses `cycle_weeks`.
+**Note on cycle_weeks:** When `cycle_weeks > 1`, the nights in `visit_groups` are per
+block of `cycle_weeks` **work** weeks (not per calendar week). The travel formula is applied
+to the entire block at once (see travel skill). For אש"ל, nights per work week =
+`total_nights / cycle_weeks`, multiplied by the number of actual work weeks in the clip.
+Home (off) weeks in the work pattern are not work weeks and get no nights.
+Example: 2-on/2-off, nights=10 per block → 5 nights per work week → 10 nights per 4
+calendar weeks, never 20. (User decision, 09.12.2026.)
 
 ### LodgingInput
 
@@ -222,9 +225,11 @@ for each calendar month M that overlaps with P:
         nights_this_month = nights_per_unit * (days_in_clip / days_in_full_month)
 
     elif P.pattern_type == "weekly":
-        # weeks_in_clip is decimal: each Mon-Sun week weighted by fraction of 7 days in clip
-        weeks_in_clip = count_fractional_weeks(month_start, month_end)
-        nights_this_month = nights_per_unit * weeks_in_clip
+        # weeks_in_clip = actual work weeks (weeks with at least one work day) in the clip;
+        # home weeks of a cyclic work pattern are not counted
+        weeks_in_clip = count_actual_work_weeks(month_start, month_end, daily_records)
+        # nights_per_unit is per block of cycle_weeks work weeks
+        nights_this_month = nights_per_unit / P.cycle_weeks * weeks_in_clip
 ```
 
 ### Step 2 — Rate lookup
@@ -385,6 +390,8 @@ No changes needed — module signature and pipeline wiring are unchanged from or
    Monthly lodging assumes visits are contained within calendar months.
    For cyclic work patterns, always use weekly lodging — visits align
    naturally with work weeks in the cycle.
+11. **DO NOT multiply per-block nights by every week.** With `cycle_weeks = N`, the
+   entered nights cover N work weeks: divide by N before multiplying by work weeks.
 
 ---
 

@@ -1,17 +1,15 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { Tooltip } from 'antd';
 import { CalculatorOutlined, SaveOutlined, UnorderedListOutlined, HomeOutlined, SettingOutlined, UndoOutlined, RedoOutlined, MoonOutlined, ReadOutlined, SunOutlined } from '@ant-design/icons';
-import type { ColorMode } from './theme';
+import { useEffectiveTheme, usePreferences } from '../preferences';
 import type { AutoSave, ViewMode } from './types';
 import type { Calculation } from './useCalculation';
 import AppLogo from '../components/AppLogo';
-import type { SSOTInput } from '../types';
 
 type AppChromeProps = {
   viewMode: ViewMode;
   caseTitle: string;
-  formData: SSOTInput;
-  save: AutoSave['save'];
+  onSave: () => void;
   hasUnsavedChanges: boolean;
   saveStatus: AutoSave['saveStatus'];
   undo: () => void;
@@ -19,8 +17,6 @@ type AppChromeProps = {
   canUndo: boolean;
   canRedo: boolean;
   loading: boolean;
-  colorMode: ColorMode;
-  setColorMode: (m: ColorMode) => void;
   handleBackToList: () => void;
   handleCalculate: Calculation['handleCalculate'];
   setViewMode: Dispatch<SetStateAction<ViewMode>>;
@@ -31,8 +27,7 @@ type AppChromeProps = {
 export default function AppChrome({
   viewMode,
   caseTitle,
-  formData,
-  save,
+  onSave,
   hasUnsavedChanges,
   saveStatus,
   undo,
@@ -40,14 +35,16 @@ export default function AppChrome({
   canUndo,
   canRedo,
   loading,
-  colorMode,
-  setColorMode,
   handleBackToList,
   handleCalculate,
   setViewMode,
   setSettingsOpen,
   setReferenceOpen,
 }: AppChromeProps) {
+  // Read here, not in App: a theme switch re-renders only the toolbar
+  const colorMode = useEffectiveTheme();
+  const { update: updatePrefs } = usePreferences();
+  const setColorMode = (m: 'light' | 'dark') => { void updatePrefs({ theme: m }); };
   return (
     <header className="app-chrome">
       <div className="app-titlebar">
@@ -56,7 +53,7 @@ export default function AppChrome({
           <span>אשף התביעות</span>
         </span>
         {viewMode === 'editor' && (
-          <span className="app-titlebar-doc">{caseTitle}</span>
+          <span className="app-titlebar-doc" title={caseTitle}>{caseTitle}</span>
         )}
         {viewMode === 'list' && (
           <span className="app-titlebar-doc">רשימת תיקים</span>
@@ -72,7 +69,7 @@ export default function AppChrome({
             <button
               type="button"
               className="tb-btn"
-              onClick={() => save(formData)}
+              onClick={onSave}
               disabled={!hasUnsavedChanges || saveStatus === 'saving'}
             >
               <SaveOutlined /><span>שמור</span>
@@ -84,7 +81,7 @@ export default function AppChrome({
                 <UndoOutlined /><span>בטל</span>
               </button>
             </Tooltip>
-            <Tooltip title="Ctrl+Shift+Z">
+            <Tooltip title="Ctrl+Y / Ctrl+Shift+Z">
               <button type="button" className="tb-btn" onClick={redo} disabled={!canRedo}>
                 <RedoOutlined /><span>בצע שוב</span>
               </button>
@@ -117,12 +114,7 @@ export default function AppChrome({
           <button
             type="button"
             className="tb-btn tb-btn-icon"
-            onClick={() => {
-              const root = document.documentElement;
-              root.classList.add('theme-fading');
-              window.setTimeout(() => root.classList.remove('theme-fading'), 350);
-              setColorMode(colorMode === 'dark' ? 'light' : 'dark');
-            }}
+            onClick={() => setColorMode(colorMode === 'dark' ? 'light' : 'dark')}
             aria-label={colorMode === 'dark' ? 'מעבר למצב בהיר' : 'מעבר למצב כהה'}
           >
             {colorMode === 'dark' ? <SunOutlined /> : <MoonOutlined />}

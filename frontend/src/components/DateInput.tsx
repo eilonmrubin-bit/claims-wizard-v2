@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { Input, DatePicker } from 'antd';
 import { CalendarOutlined } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
@@ -10,6 +10,12 @@ interface DateInputProps {
   style?: React.CSSProperties;
 }
 
+// Holiday and calendar data start in 1948, so earlier dates can't be calculated
+const MIN_YEAR = 1948;
+const MAX_YEAR = 2100;
+const MIN_DATE = dayjs(`${MIN_YEAR}-01-01`);
+const MAX_DATE = dayjs(`${MAX_YEAR}-12-31`);
+
 // Convert ISO (YYYY-MM-DD) to display format (DD.MM.YYYY)
 const isoToDisplay = (iso: string): string => {
   if (!iso) return '';
@@ -18,111 +24,128 @@ const isoToDisplay = (iso: string): string => {
   return `${parts[2]}.${parts[1]}.${parts[0]}`;
 };
 
-// Convert display format (DD.MM.YYYY) to ISO (YYYY-MM-DD)
-const displayToIso = (display: string): string | null => {
+const expandYearPart = (year: string): string => {
+  if (year.length !== 2) return year;
+  const yy = parseInt(year, 10);
+  return yy <= 40 ? `20${year}` : `19${year}`;
+};
+
+type ParseResult = { iso: string } | { error: string };
+
+// Parse display format (D.M.YYYY or DD.MM.YY etc.) to ISO (YYYY-MM-DD)
+const parseDisplay = (display: string): ParseResult => {
   const parts = display.split('.');
-  if (parts.length !== 3) return null;
+  if (parts.length !== 3 || parts.some((p) => p === '')) return { error: 'תאריך לא תקין' };
 
-  let [day, month, year] = parts;
-
-  // If year is only 2 digits, expand it
-  if (year.length === 2) {
-    const yy = parseInt(year, 10);
-    year = yy <= 40 ? `20${year}` : `19${year}`;
-  }
-
-  if (year.length !== 4) return null;
+  const [day, month] = parts;
+  const year = expandYearPart(parts[2]);
+  if (year.length !== 4) return { error: 'תאריך לא תקין' };
 
   const d = parseInt(day, 10);
   const m = parseInt(month, 10);
   const y = parseInt(year, 10);
 
-  // Validate ranges
-  if (m < 1 || m > 12 || d < 1 || d > 31 || y < 1900 || y > 2100) {
-    return null;
-  }
+  if (m < 1 || m > 12 || d < 1 || d > 31) return { error: 'תאריך לא תקין' };
 
   // Check if valid date (handles Feb 30, etc.)
   const date = new Date(y, m - 1, d);
   if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) {
-    return null;
+    return { error: 'תאריך לא תקין' };
   }
+  if (y < MIN_YEAR || y > MAX_YEAR) return { error: `שנה בין ${MIN_YEAR} ל-${MAX_YEAR}` };
 
-  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  return { iso: `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` };
 };
 
-// Format input with auto-dots
-const formatWithDots = (input: string): string => {
-  const digits = input.replace(/\D/g, '');
-  let result = '';
-
-  for (let i = 0; i < digits.length && i < 8; i++) {
-    result += digits[i];
-    if ((i === 1 || i === 3) && i < digits.length - 1) {
-      result += '.';
+/**
+ * Format typed text as D.M.YYYY. Dots are added automatically after two digits
+ * of day or month, and a typed dot (or / or -) ends the part early, so both
+ * "01012020" and "1.1.2020" work.
+ */
+const formatTyped = (input: string): string => {
+  const parts: string[] = [''];
+  const maxLen = [2, 2, 4];
+  for (const ch of input) {
+    const i = parts.length - 1;
+    if (/\d/.test(ch)) {
+      if (parts[i].length >= maxLen[i]) {
+        if (parts.length === 3) continue;
+        parts.push('');
+      }
+      parts[parts.length - 1] += ch;
+    } else if (/[./-]/.test(ch)) {
+      if (parts[i] !== '' && parts.length < 3) parts.push('');
     }
   }
-
-  return result;
+  return parts.join('.');
 };
 
 // Expand 2-digit year to 4-digit
 const expandYear = (display: string): string => {
   const parts = display.split('.');
   if (parts.length === 3 && parts[2].length === 2) {
-    const yy = parseInt(parts[2], 10);
-    const fullYear = yy <= 40 ? `20${parts[2]}` : `19${parts[2]}`;
-    return `${parts[0]}.${parts[1]}.${fullYear}`;
+    return `${parts[0]}.${parts[1]}.${expandYearPart(parts[2])}`;
   }
   return display;
 };
 
 const DateInput: React.FC<DateInputProps> = ({ value, onChange, placeholder, style }) => {
   const [displayValue, setDisplayValue] = useState(isoToDisplay(value || ''));
-  const [isValid, setIsValid] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  // The value this field itself last sent up: when it comes back as a prop, the
+  // text the user typed (even an invalid one) stays on screen.
+  const [lastSent, setLastSent] = useState<string | null>(null);
+  const [syncedValue, setSyncedValue] = useState(value || '');
 
-  // Update display when external value changes
-  useEffect(() => {
-    const newDisplay = isoToDisplay(value || '');
-    setDisplayValue(newDisplay);
-    setIsValid(true);
-  }, [value]);
+  // Update display when the value changes from outside (load, undo, link)
+  if ((value || '') !== syncedValue) {
+    setSyncedValue(value || '');
+    if ((value || '') !== lastSent) {
+      setLastSent(null);
+      setDisplayValue(isoToDisplay(value || ''));
+      setError(null);
+    }
+  }
+
+  const send = (iso: string) => {
+    setLastSent(iso);
+    if (iso !== (value || '')) onChange(iso);
+  };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const formatted = formatWithDots(e.target.value);
+    const formatted = formatTyped(e.target.value);
     setDisplayValue(formatted);
 
-    // Validate as user types (only when complete)
-    if (formatted.replace(/\./g, '').length === 8) {
-      const expanded = expandYear(formatted);
-      const iso = displayToIso(expanded);
-      setIsValid(iso !== null);
+    // Validate as user types (only when the year is complete)
+    const parts = formatted.split('.');
+    if (parts.length === 3 && parts[2].length === 4) {
+      const r = parseDisplay(formatted);
+      setError('error' in r ? r.error : null);
     } else {
-      setIsValid(true); // Don't show error while typing
+      setError(null); // Don't show error while typing
     }
   };
 
   const handleBlur = () => {
     if (!displayValue) {
-      setIsValid(true);
-      onChange('');
+      setError(null);
+      send('');
       return;
     }
 
-    // Expand short year on blur
+    // Expand short year and pad single digits on blur
     const expanded = expandYear(displayValue);
-    if (expanded !== displayValue) {
-      setDisplayValue(expanded);
-    }
-
-    const iso = displayToIso(expanded);
-    if (iso) {
-      setIsValid(true);
-      onChange(iso);
+    const r = parseDisplay(expanded);
+    if ('iso' in r) {
+      setDisplayValue(isoToDisplay(r.iso));
+      setError(null);
+      send(r.iso);
     } else {
-      setIsValid(false);
+      // An invalid date must not leave the previous date in the case data
+      setDisplayValue(expanded);
+      setError(r.error);
+      send('');
     }
   };
 
@@ -130,10 +153,9 @@ const DateInput: React.FC<DateInputProps> = ({ value, onChange, placeholder, sty
     setPickerOpen(false);
     if (date) {
       const iso = date.format('YYYY-MM-DD');
-      const display = date.format('DD.MM.YYYY');
-      setDisplayValue(display);
-      setIsValid(true);
-      onChange(iso);
+      setDisplayValue(date.format('DD.MM.YYYY'));
+      setError(null);
+      send(iso);
     }
   };
 
@@ -144,7 +166,7 @@ const DateInput: React.FC<DateInputProps> = ({ value, onChange, placeholder, sty
   };
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', display: 'inline-block', ...style }}>
+    <div className="date-input" style={{ position: 'relative', display: 'inline-block', ...style }}>
       <Input
         value={displayValue}
         onChange={handleInputChange}
@@ -156,26 +178,33 @@ const DateInput: React.FC<DateInputProps> = ({ value, onChange, placeholder, sty
             onClick={handleCalendarClick}
           />
         }
-        status={isValid ? undefined : 'error'}
+        status={error ? 'error' : undefined}
+        aria-invalid={error ? true : undefined}
         style={{ width: '100%' }}
         maxLength={10}
       />
+      {error && <div className="date-input-error" role="alert">{error}</div>}
+      {/* Hidden picker over the field; its calendar opens in the page body so
+          no card or section clips it. */}
       <DatePicker
         open={pickerOpen}
         onOpenChange={setPickerOpen}
         value={value ? dayjs(value) : null}
         onChange={handlePickerChange}
         format="DD.MM.YYYY"
+        minDate={MIN_DATE}
+        maxDate={MAX_DATE}
+        tabIndex={-1}
+        aria-hidden
         style={{
           position: 'absolute',
           top: 0,
           left: 0,
           width: '100%',
-          height: '100%',
+          height: 32,
           opacity: 0,
           pointerEvents: 'none',
         }}
-        getPopupContainer={() => containerRef.current || document.body}
       />
     </div>
   );

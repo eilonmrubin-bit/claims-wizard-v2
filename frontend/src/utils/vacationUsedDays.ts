@@ -18,3 +18,11 @@ export function readUsedDays(rightSpecificInputs: Record<string, Record<string, 
     used_days_order: v.used_days_order || DEFAULT_USED_DAYS_ORDER,
   };
 }
+
+/** True when two used-days settings lead to the same calculation input. */
+export function sameUsedDays(a: VacationUsedDaysValue, b: VacationUsedDaysValue): boolean {
+  if (!!a.deduct_used_days !== !!b.deduct_used_days) return false;
+  if (!a.deduct_used_days) return true;
+  return (a.used_days_total ?? null) === (b.used_days_total ?? null)
+    && (a.used_days_order || DEFAULT_USED_DAYS_ORDER) === (b.used_days_order || DEFAULT_USED_DAYS_ORDER);
+}

@@ -9,13 +9,14 @@ export type DefendantSectionProps = Pick<
 
 export default function DefendantSection({ formData, updateNestedField }: DefendantSectionProps) {
   return (
-    <Row gutter={16}>
+    <Row gutter={16} className="wrap-row">
       <Col span={8}>
         <Form.Item label="שם הנתבע">
           <Input
             value={formData.defendant_details.name || ''}
             onChange={(e) => updateNestedField('defendant_details', 'name', e.target.value)}
             placeholder="שם החברה / המעסיק"
+            className="bidi-auto"
           />
         </Form.Item>
       </Col>
@@ -34,6 +35,7 @@ export default function DefendantSection({ formData, updateNestedField }: Defend
             value={formData.defendant_details.address || ''}
             onChange={(e) => updateNestedField('defendant_details', 'address', e.target.value)}
             placeholder="כתובת הנתבע"
+            className="bidi-auto"
           />
         </Form.Item>
       </Col>

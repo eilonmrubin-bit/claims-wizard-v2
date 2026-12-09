@@ -60,3 +60,21 @@ def test_api_roundtrip_and_reset():
     assert client.post("/preferences/reset").json() == preferences.DEFAULTS
     info = client.get("/preferences/info").json()
     assert info["app_version"] and info["cases_dir"]
+
+
+def test_parallel_saves_do_not_fail_or_lose_changes():
+    """Parallel PUTs used to share one temp file name and fail with FileNotFoundError."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    changes = [{"theme": "dark"}, {"ui_scale": 125}, {"motion": "off"}, {"autosave_delay": 10}] * 15
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        results = list(pool.map(preferences.save_preferences, changes))
+    assert len(results) == len(changes)
+    final = preferences.load_preferences()
+    assert final["theme"] == "dark"
+    assert final["ui_scale"] == 125
+    assert final["motion"] == "off"
+    assert final["autosave_delay"] == 10
+    # no temp files left behind
+    leftovers = [p.name for p in preferences.PREFS_FILE.parent.iterdir() if p.suffix == ".tmp"]
+    assert leftovers == []

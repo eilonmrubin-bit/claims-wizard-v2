@@ -61,11 +61,13 @@ export interface ShiftEntry {
   shift_type?: ShiftType;       // 'day' | 'night'
   duration_hours?: number;      // gross hours
   anchor?: 'starts_here' | 'ends_here';  // for overnight shifts — default 'starts_here'
+  break_start?: string;         // exact break start kept from an imported break (else the break is centred)
 }
 
 // Level A per-day structure
 export interface PerDayShifts {
   shifts: ShiftEntry[];
+  breaks?: TimeRange[];         // imported (backend-format) days: breaks as time ranges, shifts without break_minutes
 }
 
 // Level B (Cyclic) structures
@@ -130,6 +132,10 @@ export interface SeniorityInput {
   method: SeniorityMethod;
   prior_months?: number;              // Method א - prior seniority before defendant
   total_industry_months?: number;     // Method ב - total industry seniority
+  // UI only (the calculation ignores them): the unit each value is shown and entered in.
+  // The value itself is always stored in months.
+  prior_unit?: 'months' | 'years';
+  total_unit?: 'months' | 'years';
 }
 
 export type RestDay = 'saturday' | 'friday' | 'sunday';

@@ -1,0 +1,93 @@
+/**
+ * Field-level input checks shared by the form sections and the progress indicator.
+ * Pure UI validation: says whether an entered value is usable, never calculates anything.
+ */
+import type { SSOTInput } from '../types';
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export const isIsoDate = (value: string | null | undefined): value is string =>
+  !!value && ISO_DATE.test(value);
+
+/** Earliest employment-period start (ISO), or undefined when none is filled */
+export function earliestEmploymentStart(formData: SSOTInput): string | undefined {
+  const starts = (formData.employment_periods ?? []).map((p) => p?.start).filter(isIsoDate).sort();
+  return starts[0];
+}
+
+export const MIN_WORKER_AGE = 18;
+export const MAX_WORKER_AGE = 100;
+
+/** Allowed birth years: at least 18 and at most 100 at employment start (or today when no period yet) */
+export function birthYearRange(formData: SSOTInput): { min: number; max: number } {
+  const start = earliestEmploymentStart(formData);
+  const refYear = start ? Number(start.slice(0, 4)) : new Date().getFullYear();
+  return { min: refYear - MAX_WORKER_AGE, max: refYear - MIN_WORKER_AGE };
+}
+
+export function birthYearError(formData: SSOTInput): string | undefined {
+  const year = formData.personal_details?.birth_year;
+  if (!year) return undefined;
+  if (!Number.isInteger(year)) return 'שנה לא תקינה';
+  const { min, max } = birthYearRange(formData);
+  if (year > max) return `גיל פחות מ-${MIN_WORKER_AGE} ${earliestEmploymentStart(formData) ? 'בתחילת העבודה' : ''}`.trim();
+  if (year < min) return 'שנה מוקדמת מדי';
+  return undefined;
+}
+
+/** Israeli ID number check digit (warning only) */
+export function israeliIdWarning(id: string | undefined): string | undefined {
+  const trimmed = (id ?? '').trim();
+  if (!trimmed) return undefined;
+  if (!/^\d{5,9}$/.test(trimmed)) return 'מספר ת״ז לא תקין';
+  const digits = trimmed.padStart(9, '0');
+  let sum = 0;
+  for (let i = 0; i < 9; i++) {
+    let d = Number(digits[i]) * ((i % 2) + 1);
+    if (d > 9) d -= 9;
+    sum += d;
+  }
+  return sum % 10 === 0 ? undefined : 'ספרת ביקורת שגויה';
+}
+
+export const MAX_SALARY_AMOUNT = 1_000_000;
+
+/** Entered amount that can't be right (shown at the field); an empty/zero amount is "missing", not invalid */
+export function salaryAmountInvalid(amount: string | undefined): string | undefined {
+  const value = Number(amount);
+  if (!Number.isFinite(value)) return 'סכום לא תקין';
+  if (value < 0) return 'סכום שלילי';
+  if (value > MAX_SALARY_AMOUNT) return `סכום מרבי ${MAX_SALARY_AMOUNT.toLocaleString('he-IL')}`;
+  return undefined;
+}
+
+export function salaryAmountError(amount: string | undefined): string | undefined {
+  if (amount === undefined || amount === '' || Number(amount) === 0) return 'חסר סכום';
+  return salaryAmountInvalid(amount);
+}
+
+/** End-before-start message for the end-date field (empty dates are left to the progress indicator) */
+export function endBeforeStartError(start: string | undefined, end: string | undefined): string | undefined {
+  return isIsoDate(start) && isIsoDate(end) && end < start ? 'לפני תאריך ההתחלה' : undefined;
+}
+
+/** Date range problem of one item (empty dates, end before start), or undefined */
+export function dateRangeError(start: string | undefined, end: string | undefined): string | undefined {
+  if (!isIsoDate(start) && !isIsoDate(end)) return 'חסרים תאריכים';
+  if (!isIsoDate(start)) return 'חסר תאריך התחלה';
+  if (!isIsoDate(end)) return 'חסר תאריך סיום';
+  if (end < start) return 'תאריך הסיום לפני תאריך ההתחלה';
+  return undefined;
+}
+
+/** Keep the first number found in pasted/typed text ("שנת 1985" -> "1985", "1985.7" -> "1985") */
+export const parseInteger = (text: string | undefined): number => {
+  const match = text?.match(/\d+/)?.[0];
+  return match ? Number(match) : NaN;
+};
+
+/** Keep a decimal number from text ("₪ 5,000.50" -> "5000.50"); a leading minus is kept so it can be flagged */
+export const parseDecimal = (text: string | undefined): number => {
+  const match = text?.replace(/,/g, '').match(/-?\d+(\.\d*)?(e[+-]?\d+)?/i);
+  return match ? Number(match[0]) : NaN;
+};

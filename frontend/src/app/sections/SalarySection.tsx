@@ -1,7 +1,10 @@
 import { Form, InputNumber, Button, Select, Space, Row, Col, Tooltip, Popover, Switch } from 'antd';
-import { PlusOutlined, DeleteOutlined, PushpinOutlined } from '@ant-design/icons';
+import { PlusOutlined, PushpinOutlined } from '@ant-design/icons';
 import { getSalaryAmountWarning } from '../helpers';
 import type { EditorSectionProps } from '../types';
+import { DeleteItemButton } from './listItemControls';
+import { useClickGuard } from '../useClickGuard';
+import { endBeforeStartError, parseDecimal, salaryAmountInvalid } from '../formValidation';
 import DateInput from '../../components/DateInput';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
@@ -28,27 +31,33 @@ export default function SalarySection({
   removeSalaryTier,
   updateRightToggle,
 }: SalarySectionProps) {
+  const addGuarded = useClickGuard(addSalaryTier);
   return (
     <div>
-      {formData.salary_tiers.map((tier, index) => (
+      {formData.salary_tiers.map((tier, index) => {
+        const amountError = salaryAmountInvalid(tier.amount);
+        const rangeError = endBeforeStartError(tier.start, tier.end);
+        return (
         <div key={tier.id} className="dynamic-list-item">
-          <Row gutter={16} align="middle">
-            <Col span={3}>
+          <Row gutter={16} align="middle" className="fields-row">
+            <Col className="fc-main" span={3}>
               <Form.Item
                 label="סכום"
-                validateStatus={getSalaryAmountWarning(tier) ? 'warning' : undefined}
-                help={getSalaryAmountWarning(tier)}
+                required
+                validateStatus={amountError ? 'error' : getSalaryAmountWarning(tier) ? 'warning' : undefined}
+                help={amountError ?? getSalaryAmountWarning(tier)}
               >
                 <InputNumber
                   value={parseFloat(tier.amount) || undefined}
-                  onChange={(v) => updateSalaryTier(index, 'amount', String(v || 0))}
-                  min={0}
+                  onChange={(v) => updateSalaryTier(index, 'amount', typeof v === 'number' ? String(v) : '0')}
+                  parser={parseDecimal}
+                  controls={false}
                   style={{ width: '100%' }}
                   placeholder="0"
                 />
               </Form.Item>
             </Col>
-            <Col span={3}>
+            <Col className="fc-main" span={3}>
               <Form.Item label={<HelpLabel text="סוג שכר" help={fieldHelp.salaryType} />}>
                 <Select
                   value={tier.type}
@@ -62,7 +71,7 @@ export default function SalarySection({
                 </Select>
               </Form.Item>
             </Col>
-            <Col span={3}>
+            <Col className="fc-main" span={3}>
               <Form.Item label={<HelpLabel text="ברוטו / נטו" help={fieldHelp.netOrGross} />}>
                 <Select
                   value={tier.net_or_gross}
@@ -74,7 +83,7 @@ export default function SalarySection({
                 </Select>
               </Form.Item>
             </Col>
-            <Col span={5}>
+            <Col className="fc-date" span={5}>
               <Form.Item label="מתאריך">
                 <DateInput
                   value={tier.start}
@@ -83,8 +92,8 @@ export default function SalarySection({
                 />
               </Form.Item>
             </Col>
-            <Col span={5}>
-              <Form.Item label="עד תאריך">
+            <Col className="fc-date" span={5}>
+              <Form.Item label="עד תאריך" validateStatus={rangeError ? 'error' : undefined} help={rangeError}>
                 <DateInput
                   value={tier.end}
                   onChange={(v) => updateSalaryTier(index, 'end', v)}
@@ -92,7 +101,7 @@ export default function SalarySection({
                 />
               </Form.Item>
             </Col>
-            <Col span={3} className="field-aside">
+            <Col span={3} className="field-aside fc-tool">
               <Popover
                 content={renderSnapContent(
                   tier.id,
@@ -111,12 +120,11 @@ export default function SalarySection({
                 </Tooltip>
               </Popover>
             </Col>
-            <Col span={2}>
-              <Button
-                type="text"
-                danger
-                icon={<DeleteOutlined />}
-                onClick={() => removeSalaryTier(index)}
+            <Col span={2} className="fc-tool">
+              <DeleteItemButton
+                onDelete={() => removeSalaryTier(index)}
+                confirm={!!(tier.start || tier.end || Number(tier.amount))}
+                ariaLabel={`מחיקת מדרגה ${index + 1}`}
               />
             </Col>
           </Row>
@@ -131,8 +139,9 @@ export default function SalarySection({
             </Space>
           )}
         </div>
-      ))}
-      <Button type="dashed" onClick={addSalaryTier} icon={<PlusOutlined />} block>
+        );
+      })}
+      <Button type="dashed" onClick={() => addGuarded()} icon={<PlusOutlined />} block>
         הוסף מדרגת שכר
       </Button>
       {formData.salary_tiers.some((t) => t.type === 'monthly') && (

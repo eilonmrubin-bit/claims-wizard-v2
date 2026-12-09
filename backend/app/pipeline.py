@@ -7,6 +7,7 @@ See docs/skills/claims-wizard-spec/PIPELINE.md for execution order.
 """
 
 import logging
+from dataclasses import replace as dataclass_replace
 from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal
@@ -124,14 +125,19 @@ def _remove_holidays_from_pattern(daily_records) -> list:
     return removed
 
 
-def _recreation_annual_by_month(ssot) -> dict | None:
+def _right_enabled(ssot, right_id: str) -> bool:
+    """Whether the user claims this right (right_toggles.<right>.enabled, default on)."""
+    return (ssot.input.right_toggles or {}).get(right_id, {}).get("enabled", True) is not False
+
+
+def _recreation_annual_by_month(ssot, rec=None) -> dict | None:
     """Cleaning: full-time annual recreation value for each month (severance + training fund base).
 
     The annual value is base_days × day value (time-weighted over the year's segments),
     before partial-year and job-scope reductions: consumers apply the month's job_scope.
     None when not cleaning or recreation was not computed.
     """
-    rec = ssot.rights_results.recreation
+    rec = rec if rec is not None else ssot.rights_results.recreation
     if ssot.input.industry != "cleaning" or not rec or not rec.entitled:
         return None
     result: dict = {}
@@ -474,12 +480,25 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     did_work_in_month=did_work_in_month,
                 )
             elif seniority_method == SeniorityMethod.TOTAL_PLUS_PATTERN:
-                seniority_result = compute_seniority_method_b(
-                    total_industry_months=ssot.input.seniority_input.total_industry_months or 0,
-                    employment_start=first_day,
-                    employment_end=last_day,
-                    did_work_in_month=did_work_in_month,
-                )
+                # total < at-defendant months is a validation error (seniority/SKILL.md),
+                # reported to the user like any other input error
+                try:
+                    seniority_result = compute_seniority_method_b(
+                        total_industry_months=ssot.input.seniority_input.total_industry_months or 0,
+                        employment_start=first_day,
+                        employment_end=last_day,
+                        did_work_in_month=did_work_in_month,
+                    )
+                except ValueError as e:
+                    raise PipelineError(
+                        phase="seniority",
+                        module="seniority.py",
+                        errors=[ValidationError(
+                            type="invalid_seniority",
+                            message=f"{e} (בחודשים)",
+                            details={"field": "total_industry_months"},
+                        )],
+                    ) from e
             else:
                 # Default to method A with 0 prior
                 seniority_result = compute_seniority_method_a(
@@ -580,13 +599,16 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     shifts_count=count,
                 ))
 
-            ssot.rights_results.overtime = OvertimeResult(
-                total_claim=grand_total,
-                monthly_breakdown=monthly_breakdown,
-            )
+            # Claim switched off: the shifts stay priced (cleaning severance reads the
+            # pricing), but the right itself is not claimed (like travel / meal allowance).
+            if _right_enabled(ssot, "overtime"):
+                ssot.rights_results.overtime = OvertimeResult(
+                    total_claim=grand_total,
+                    monthly_breakdown=monthly_breakdown,
+                )
 
-        # Holidays
-        if ssot.daily_records and ssot.period_month_records:
+        # Holidays (nothing else reads them: skipped when the claim is switched off)
+        if ssot.daily_records and ssot.period_month_records and _right_enabled(ssot, "holidays"):
             first_day = min(dr.date for dr in ssot.daily_records)
             last_day = max(dr.date for dr in ssot.daily_records)
 
@@ -682,6 +704,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             ssot.rights_results.holidays = holidays_result
 
         # Recreation (must run before severance for cleaning industry recreation addition)
+        recreation_for_other_rights = None  # set only when the recreation claim is switched off
         if ssot.input.employment_periods and ssot.month_aggregates:
             static_data = get_static_data()
 
@@ -701,10 +724,21 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 seniority_basis=rec_cfg.seniority_basis,
             )
 
-            ssot.rights_results.recreation = recreation_result
+            # Claim switched off: still computed, because cleaning severance and training
+            # fund include the annual recreation value; the right itself is not claimed.
+            if _right_enabled(ssot, "recreation"):
+                ssot.rights_results.recreation = recreation_result
+            else:
+                recreation_for_other_rights = recreation_result
+                # Keep the computed years for display/audit; entitled=False keeps the
+                # right out of limitation, deductions and the claim summary.
+                ssot.rights_results.recreation = dataclass_replace(
+                    recreation_result, entitled=False, not_entitled_reason="disabled",
+                )
 
-        # Severance
-        if ssot.input.termination_reason and ssot.period_month_records and ssot.effective_periods:
+        # Severance (nothing else reads it: skipped when the claim is switched off)
+        if (ssot.input.termination_reason and ssot.period_month_records and ssot.effective_periods
+                and _right_enabled(ssot, "severance")):
             # Compute total employment months
             total_employment_months = ssot.total_employment.worked_duration.months_decimal
 
@@ -712,7 +746,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             actual_deposits = ssot.input.deductions_input.get("severance", Decimal("0"))
 
             # Build recreation_annual_by_month for cleaning industry
-            recreation_annual_by_month = _recreation_annual_by_month(ssot)
+            recreation_annual_by_month = _recreation_annual_by_month(ssot, recreation_for_other_rights)
 
             severance_result = compute_severance(
                 termination_reason=ssot.input.termination_reason,
@@ -762,7 +796,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 training_fund_tiers=ssot.input.training_fund_tiers,
                 actual_deposits=ssot.input.deductions_input.get("training_fund", Decimal("0")),
                 right_toggles=ssot.input.right_toggles,
-                recreation_annual_by_month=_recreation_annual_by_month(ssot),
+                recreation_annual_by_month=_recreation_annual_by_month(ssot, recreation_for_other_rights),
             )
             ssot.rights_results.training_fund = training_fund_result
 

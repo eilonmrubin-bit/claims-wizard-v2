@@ -15,6 +15,8 @@ const CLOSE_DELAY = 300;
 
 /** Only one explanation is open at a time: opening one closes the previous. */
 let closeCurrent: (() => void) | null = null;
+/** The pinned bubble (by its popup class): hovering another "?" must not replace it. */
+let pinnedOwner: string | null = null;
 
 /**
  * Small "?" button that opens a short explanation in plain Hebrew.
@@ -33,7 +35,8 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
     window.clearTimeout(timer.current);
     setOpen(false);
     setPinned(false);
-  }, []);
+    if (pinnedOwner === popupClass) pinnedOwner = null;
+  }, [popupClass]);
 
   const show = useCallback(() => {
     if (closeCurrent && closeCurrent !== close) closeCurrent();
@@ -41,11 +44,17 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
     setOpen(true);
   }, [close]);
 
+  const showOnHover = useCallback(() => {
+    // A pinned bubble stays until Esc, a click outside or its ✕
+    if (pinnedOwner && pinnedOwner !== popupClass) return;
+    show();
+  }, [popupClass, show]);
+
   const hoverOpens = usePreferences().prefs.help_mode === 'hover';
   const hoverIn = () => {
     window.clearTimeout(timer.current);
     if (!hoverOpens) return;
-    if (!open) timer.current = window.setTimeout(show, OPEN_DELAY);
+    if (!open) timer.current = window.setTimeout(showOnHover, OPEN_DELAY);
   };
   const hoverOut = () => {
     window.clearTimeout(timer.current);
@@ -85,15 +94,44 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
     };
   }, [open, close, popupClass]);
 
+  // A pinned bubble must not hide other "?" buttons: lift the ones under it above it.
+  useEffect(() => {
+    if (!open || !pinned) return;
+    const raised: HTMLElement[] = [];
+    const lift = () => {
+      const popup = document.querySelector<HTMLElement>(`.${popupClass} .ant-popover-container, .${popupClass} .ant-popover-inner`);
+      if (!popup) return;
+      const p = popup.getBoundingClientRect();
+      document.querySelectorAll<HTMLElement>('.help-tip').forEach((tip) => {
+        if (tip === triggerRef.current) return;
+        const r = tip.getBoundingClientRect();
+        if (r.right > p.left && r.left < p.right && r.bottom > p.top && r.top < p.bottom) {
+          tip.classList.add('help-tip-raised');
+          raised.push(tip);
+        }
+      });
+    };
+    // Once placed, and again after the opening animation
+    const t1 = window.setTimeout(lift, 0);
+    const t2 = window.setTimeout(lift, 350);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      raised.forEach((tip) => tip.classList.remove('help-tip-raised'));
+    };
+  }, [open, pinned, popupClass]);
+
   useEffect(() => () => {
     window.clearTimeout(timer.current);
     if (closeCurrent === close) closeCurrent = null;
-  }, [close]);
+    if (pinnedOwner === popupClass) pinnedOwner = null;
+  }, [close, popupClass]);
 
   const pin = () => {
     window.clearTimeout(timer.current);
     show();
     setPinned(true);
+    pinnedOwner = popupClass;
   };
 
   return (
@@ -131,13 +169,13 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
         aria-expanded={open}
         onMouseEnter={hoverIn}
         onMouseLeave={hoverOut}
-        onFocus={show}
+        onFocus={() => { if (!pinnedOwner || pinnedOwner === popupClass) show(); }}
         onBlur={() => { if (!pinned) setOpen(false); }}
         onClick={(e) => { e.stopPropagation(); e.preventDefault(); pin(); }}
         onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pin(); }
-          if (e.key === 'Escape') close();
+          if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); e.preventDefault(); pin(); }
+          // Esc closes whichever bubble is open, also one opened from another "?"
+          if (e.key === 'Escape') { closeCurrent?.(); close(); }
         }}
       >
         <QuestionCircleOutlined />
@@ -153,5 +191,16 @@ export function HelpLabel({ text, help }: { text: ReactNode; help?: HelpContent 
       <span>{text}</span>
       {help && <HelpTip help={help} />}
     </span>
+  );
+}
+
+/** Several options in one explanation: each option starts on its own line. */
+export function HelpOptions({ items }: { items: [string, ReactNode][] }) {
+  return (
+    <ul className="help-options">
+      {items.map(([name, text]) => (
+        <li key={name}><b>{name}:</b> {text}</li>
+      ))}
+    </ul>
   );
 }

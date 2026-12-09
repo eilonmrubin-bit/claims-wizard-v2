@@ -6,17 +6,16 @@ import {
   Tag,
   Row,
   Col,
-  Tooltip,
   Space,
   Alert,
 } from 'antd';
 import {
-  ClockCircleOutlined,
   BankOutlined,
-  CheckCircleOutlined,
 } from '@ant-design/icons';
 import type { TrainingFundMonthDetail, TrainingFundResult, LimitationWindow, LimitationRightResult } from '../types';
-import { formatCurrency, formatMonth } from '../format';
+import { formatCurrency, formatMonth, moneyFormatter } from '../format';
+import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
+import { claimRowClass, combineClaimStatus, findPartialMonth, monthClaimStatus } from '../limitationStatus';
 
 // ============================================================================
 // ז2. TrainingFundBreakdown - פירוט קרן השתלמות
@@ -73,20 +72,10 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
   }
   const years = Object.keys(monthsByYear).map(Number).sort((a, b) => a - b);
 
-  // Helper: check if a month is within the limitation window
-  const isMonthClaimable = (month: [number, number]): boolean => {
-    if (!generalWindow?.effective_window_start) return true;
-    const windowStart = new Date(generalWindow.effective_window_start);
-    const monthDate = new Date(month[0], month[1] - 1, 1);
-    return monthDate >= windowStart;
-  };
+  const windowStart = generalWindow?.effective_window_start;
+  const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
 
-  // Helper: check if entire year is excluded
-  const isYearFullyExcluded = (year: number): boolean => {
-    if (!generalWindow?.effective_window_start) return false;
-    const yearMonths = monthsByYear[year] || [];
-    return yearMonths.length > 0 && yearMonths.every(m => !isMonthClaimable(m.month));
-  };
+  const yearStatus = (year: number) => combineClaimStatus((monthsByYear[year] || []).map(m => monthStatus(m.month)));
 
   // Helper to get effective rate from segments (weighted average)
   const getEffectiveRate = (m: TrainingFundMonthDetail): number => {
@@ -123,11 +112,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
       title: '',
       key: 'status',
       width: 32,
-      render: (_: unknown, record: TrainingFundMonthDetail) => (
-        isMonthClaimable(record.month)
-          ? <Tooltip title="בתוך חלון ההתיישנות"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
-          : <Tooltip title="התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
-      ),
+      render: (_: unknown, record: TrainingFundMonthDetail) => <ClaimStatusIcon status={monthStatus(record.month)} />,
     },
     {
       title: 'חודש',
@@ -201,20 +186,9 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
       title: 'נדרש',
       key: 'required',
       width: 100,
-      render: (_: unknown, record: TrainingFundMonthDetail) => {
-        const excluded = !isMonthClaimable(record.month);
-        return (
-          <span
-            className="ltr-number"
-            style={{
-              color: excluded ? 'var(--c-text-2)' : 'var(--c-accent)',
-              textDecoration: excluded ? 'line-through' : 'none',
-            }}
-          >
-            {formatCurrency(record.month_required)}
-          </span>
-        );
-      },
+      render: (_: unknown, record: TrainingFundMonthDetail) => (
+        <ClaimAmount amount={record.month_required} status={monthStatus(record.month)} partial={findPartialMonth(limitation?.partial_months, record.month)} />
+      ),
     },
   ];
 
@@ -224,11 +198,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
       title: '',
       key: 'status',
       width: 32,
-      render: (_: unknown, record: typeof yearSummaries[0]) => (
-        isYearFullyExcluded(record.year)
-          ? <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
-          : <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
-      ),
+      render: (_: unknown, record: typeof yearSummaries[0]) => <ClaimStatusIcon status={yearStatus(record.year)} />,
     },
     { title: 'שנה', dataIndex: 'year', key: 'year', width: 70 },
     { title: 'חודשים', dataIndex: 'monthsCount', key: 'months', width: 70 },
@@ -253,20 +223,9 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
       title: 'שווי',
       key: 'totalValue',
       width: 110,
-      render: (_: unknown, record: typeof yearSummaries[0]) => {
-        const excluded = isYearFullyExcluded(record.year);
-        return (
-          <span
-            className="ltr-number"
-            style={{
-              color: excluded ? 'var(--c-text-2)' : 'var(--c-accent)',
-              textDecoration: excluded ? 'line-through' : 'none',
-            }}
-          >
-            {formatCurrency(record.totalValue)}
-          </span>
-        );
-      },
+      render: (_: unknown, record: typeof yearSummaries[0]) => (
+        <ClaimAmount amount={record.totalValue} status={yearStatus(record.year)} />
+      ),
     },
   ];
 
@@ -280,7 +239,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
         pagination={false}
         size="small"
         style={{ margin: 0 }}
-        rowClassName={(record) => !isMonthClaimable(record.month) ? 'row-excluded' : (!record.eligible_this_month ? 'row-disabled' : '')}
+        rowClassName={(record) => monthStatus(record.month) === 'excluded' ? 'row-excluded' : (!record.eligible_this_month ? 'row-disabled' : '')}
       />
     );
   };
@@ -335,7 +294,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
           <Statistic
             title="סה״כ נדרש"
             value={trainingFund.required_total}
-            precision={2}
+            formatter={moneyFormatter}
             suffix="₪"
           />
         </Col>
@@ -343,7 +302,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
           <Statistic
             title="הפרשות בפועל"
             value={trainingFund.actual_deposits}
-            precision={2}
+            formatter={moneyFormatter}
             suffix="₪"
           />
         </Col>
@@ -351,7 +310,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
           <Statistic
             title="אחרי התיישנות"
             value={limitation?.claimable_amount ?? trainingFund.claim_before_deductions}
-            precision={2}
+            formatter={moneyFormatter}
             suffix="₪"
             valueStyle={{ color: 'var(--c-ok)' }}
           />
@@ -374,7 +333,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
             );
           },
         }}
-        rowClassName={(record) => isYearFullyExcluded(record.year) ? 'row-excluded' : ''}
+        rowClassName={(record) => claimRowClass(yearStatus(record.year))}
       />
     </Card>
   );
