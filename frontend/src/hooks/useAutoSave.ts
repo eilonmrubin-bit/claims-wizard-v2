@@ -42,7 +42,12 @@ interface SaveOptions {
   cache?: CaseCache;
   /** The input the results were calculated from */
   cacheInput?: SSOTInput;
+  /** The page is closing: the request must outlive it (fetch keepalive, body under 64 KB) */
+  keepalive?: boolean;
 }
+
+// Browsers refuse keepalive requests over 64 KB
+const KEEPALIVE_MAX_BYTES = 60_000;
 
 interface UseAutoSaveOptions {
   debounceMs?: number;
@@ -82,6 +87,7 @@ export function useAutoSave(
   // Results stored with the case. forInput: the input fresh results were calculated from (null = loaded from disk)
   const cacheRef = useRef<{ cache: CaseCache; forInput: SSOTInput | null } | null>(null);
   const saveChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const flushedRevRef = useRef(-1);
 
   // Keep formDataRef (and its revision) updated
   useEffect(() => {
@@ -130,10 +136,14 @@ export function useAutoSave(
 
     setSaveStatus('saving');
     try {
+      let body = JSON.stringify({ case_id: id, input, cache });
+      // Closing: stored results that don't fit a keepalive request are left out (they are recalculated)
+      if (opts?.keepalive && body.length > KEEPALIVE_MAX_BYTES) body = JSON.stringify({ case_id: id, input, cache: null });
       const response = await fetch('/cases/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ case_id: id, input, cache }),
+        body,
+        keepalive: !!opts?.keepalive && body.length <= KEEPALIVE_MAX_BYTES,
       });
       const result = await response.json();
       // The user moved to another case meanwhile: leave its state alone
@@ -235,9 +245,31 @@ export function useAutoSave(
     return cancelPendingSave;
   }, [enabled, caseId, hasUnsavedChanges, debounceMs, save, revision, cancelPendingSave]);
 
-  // beforeunload warning
+  // Closing / reloading / hiding the window with autosave on: save now instead of waiting for the delay
   useEffect(() => {
-    if (!warnOnUnload || !hasUnsavedChanges) return;
+    if (!enabled || !caseId) return;
+    const flush = () => {
+      const rev = revisionRef.current;
+      if (rev === savedRevRef.current || rev === flushedRevRef.current) return;
+      flushedRevRef.current = rev;
+      cancelPendingSave();
+      // Not queued behind a save in flight: the request has to start before the page goes
+      void doSave({ keepalive: true });
+    };
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [enabled, caseId, doSave, cancelPendingSave]);
+
+  // beforeunload warning (with autosave on, the changes are saved on the way out instead)
+  useEffect(() => {
+    if (!warnOnUnload || !hasUnsavedChanges || enabled) return;
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = '';
@@ -245,7 +277,7 @@ export function useAutoSave(
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [hasUnsavedChanges, warnOnUnload]);
+  }, [hasUnsavedChanges, warnOnUnload, enabled]);
 
   return {
     caseId,
