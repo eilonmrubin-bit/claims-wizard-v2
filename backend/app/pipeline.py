@@ -600,13 +600,20 @@ def run_full_pipeline(ssot_input: SSOTInput) -> PipelineResult:
             def is_employed_on_date(d: date) -> bool:
                 return d in daily_lookup
 
+            # Holidays: the week type comes from the work PATTERN, not from the shifts actually
+            # worked (user decision 09.12.2026). A holiday removes its shift, but a 6-day worker
+            # stays in a 6-day week, so a Friday holiday is not "eve of rest". Overtime keeps the
+            # week type of the shifts actually worked (ssot.weeks).
+            def is_pattern_work_day(dr) -> bool:
+                return bool(dr.shift_templates) or bool(dr.holiday_name)
+
             def get_week_type(d: date) -> WeekType:
-                # Find week for this date
-                for w in ssot.weeks:
-                    if w.start_date and w.end_date:
-                        if w.start_date <= d <= w.end_date:
-                            return w.week_type
-                return WeekType.FIVE_DAY
+                sunday = d - timedelta(days=(d.weekday() + 1) % 7)
+                days = sum(
+                    1 for i in range(7)
+                    if (dr := daily_lookup.get(sunday + timedelta(days=i))) and is_pattern_work_day(dr)
+                )
+                return WeekType.SIX_DAY if days > 5 else WeekType.FIVE_DAY
 
             # Monthly-salaried worker: holiday pay is included in the salary unless the
             # user turns on right_toggles.holidays.include_monthly (default off)

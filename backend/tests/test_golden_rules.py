@@ -580,3 +580,13 @@ def test_api_training_fund_personal_contract():
         {"seniority_type": "employer", "from_months": 0, "to_months": None, "employer_rate": "0.075"}])
     a = {r["right_id"]: r["full_amount"] for r in s["claim_summary"]["per_right"]}
     assert near(a["training_fund"], D(9100) * D("0.075") * 12)
+
+
+def test_overtime_week_type_by_shifts_actually_worked():
+    """User decision 09.12.2026: overtime uses only the shifts actually worked. A 6-day worker
+    (Sun–Fri 8.2 h) in the Rosh Hashana week of 2024 (Thu 3.10 + Fri 4.10 are holidays) works
+    4 days → 5-day week, threshold 8.4 → no overtime (by the pattern it would be 8.0)."""
+    s = run(date(2024, 9, 29), date(2024, 10, 5), days=[0, 1, 2, 3, 4, 5], shift=("08:00", "16:12"),
+            filing=date(2025, 6, 1))
+    assert len(s.shifts) == 4
+    assert near(s.rights_results.overtime.total_claim, 0)
