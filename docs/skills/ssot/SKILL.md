@@ -320,6 +320,7 @@ SSOT.shifts: List<{
     claim_multiplier: decimal            // 0.00 / 0.25 / 0.50 / 0.75 / 1.00
     hourly_wage: decimal                 // מ-period_month_records
     claim_amount: decimal                // hours × claim_multiplier × hourly_wage
+    unpaid_base: boolean                 // שעות מעבר ליום המלא ששכר יומי/למשמרת משלם: claim_multiplier = 1 + התוספת
   }>?
 }>
 ```
@@ -389,6 +390,7 @@ SSOT.period_month_records: List<{
   salary_hourly: decimal                 // שעתי (pivot)
   salary_daily: decimal                  // יומי
   salary_monthly: decimal                // חודשי
+  daily_pay_covers_hours: decimal?       // שכר יומי/למשמרת בדפוס שבועי קבוע: היום המלא שהשכר משלם (8.4 / 8). אחרת null
 }>
 ```
 

@@ -148,26 +148,27 @@ def _create_shift(
     end: datetime,
 ) -> Shift:
     """Create a Shift object from segments."""
-    # Calculate gross hours (total time from start to end)
-    gross_hours = datetime_diff_hours(start, end)
+    # Net hours = worked segments minus breaks inside them. A gap of up to 3 hours
+    # between segments is a break of the same shift, not worked time (skill, stage 1).
+    net_hours = Decimal("0")
+    for seg in segments:
+        net_hours += datetime_diff_hours(seg.start, seg.end) - calculate_break_hours(
+            record.break_templates, seg.start, seg.end, record.date,
+        )
 
-    # Calculate break hours
-    break_hours = calculate_break_hours(
-        record.break_templates,
-        start,
-        end,
-        record.date,
-    )
-
-    # Net hours = gross - breaks
-    net_hours = gross_hours - break_hours
-
-    # Build break segments
+    # Build break segments: pattern breaks (the part inside worked segments) + gaps
+    ordered = sorted(segments, key=lambda x: x.start)
     break_segments = []
     for brk in record.break_templates:
         brk_start, brk_end = handle_overnight_shift(record.date, brk.start_time, brk.end_time)
-        if brk_start >= start and brk_end <= end:
-            break_segments.append(ShiftSegment(start=brk_start, end=brk_end))
+        for seg in ordered:
+            b0, b1 = max(brk_start, seg.start), min(brk_end, seg.end)
+            if b1 > b0:
+                break_segments.append(ShiftSegment(start=b0, end=b1))
+    for prev, nxt in zip(ordered, ordered[1:]):
+        if nxt.start > prev.end:
+            break_segments.append(ShiftSegment(start=prev.end, end=nxt.start))
+    break_segments.sort(key=lambda b: b.start)
 
     return Shift(
         id=f"SHIFT_{shift_counter:04d}",

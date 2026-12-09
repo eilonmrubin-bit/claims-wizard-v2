@@ -497,6 +497,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         if ssot.period_month_records and ssot.effective_periods:
             # Build lookup for effective_period by id
             ep_lookup = {ep.id: ep for ep in ssot.effective_periods}
+            ot_cfg = _ot_config_from_settings()
 
             for pmr in ssot.period_month_records:
                 ep = ep_lookup.get(pmr.effective_period_id)
@@ -508,6 +509,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         input_type=ep.salary_type,
                         input_net_or_gross=ep.salary_net_or_gross,
                         monthly_scope=pattern_scopes.get(ep.work_pattern_id, (None, Decimal("1")))[1],
+                        full_day_5=ot_cfg.threshold_5day,
+                        full_day_6=ot_cfg.threshold_6day,
                     )
 
         # Step 5b: Job Scope
