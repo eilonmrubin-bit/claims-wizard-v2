@@ -101,7 +101,8 @@ class SheetResult:
 class RightSheet:
     TABLE_TOP = 7
 
-    def __init__(self, wb: Workbook, name: str, title: str, ctx: "Ctx"):
+    def __init__(self, wb: Workbook, name: str, title: str, ctx: "Ctx", prefix: str = "נספח חישובים"):
+        self.prefix = prefix
         self.ws = wb.create_sheet(name)
         self.name = name
         self.title = title
@@ -118,7 +119,7 @@ class RightSheet:
     # -- header block ---------------------------------------------------------
     def header(self, method: list[str], limitation: str | None):
         ws = self.ws
-        ws.cell(1, 1, f"נספח חישובים – {self.title}").font = F_TITLE
+        ws.cell(1, 1, f"{self.prefix} – {self.title}").font = F_TITLE
         ws.cell(2, 1, self.ctx.case_line).font = F_SUB
         r = 3
         for line in method:
@@ -269,10 +270,10 @@ class RightSheet:
         n = len(self.cols)
         ws.print_title_rows = f"{self.header_rows[0]}:{self.header_rows[1]}"
         ws.print_area = f"A1:{get_column_letter(n)}{self.row}"
-        setup_print(ws, landscape if landscape is not None else n > 8, self.ctx, self.title)
+        setup_print(ws, landscape if landscape is not None else n > 8, self.ctx, self.title, self.prefix)
 
 
-def setup_print(ws, landscape: bool, ctx: "Ctx", title: str):
+def setup_print(ws, landscape: bool, ctx: "Ctx", title: str, prefix: str = "נספח חישובים"):
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
     ws.page_setup.orientation = "landscape" if landscape else "portrait"
     ws.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
@@ -287,7 +288,7 @@ def setup_print(ws, landscape: bool, ctx: "Ctx", title: str):
         hf.right.text = ctx.case_line
         hf.right.font = FONT_NAME
         hf.right.size = 9
-        hf.left.text = f"נספח חישובים – {title}"
+        hf.left.text = f"{prefix} – {title}"
         hf.left.font = FONT_NAME
         hf.left.size = 9
     for hf in (ws.oddFooter, ws.evenFooter):
