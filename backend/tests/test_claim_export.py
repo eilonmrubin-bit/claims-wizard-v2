@@ -307,6 +307,16 @@ class TestGender:
             assert word not in text, word
         assert "החל מ- " in text  # preposition, not a verb
 
+    def test_general_rules_about_employee_untouched(self):
+        """A sentence quoting the extension order about "עובד" stays masculine for a female plaintiff."""
+        ssot = _computed_ssot(termination_reason="fired", industry="construction")
+        ssot["input"]["claim_document"] = {"plaintiff_gender": "female"}
+        text = _text(_export(ssot))
+        assert "צו ההרחבה קובע כי עובד זכאי ל-9 ימי חג" in text
+        assert "בהתאם ל\"ותקו הענפי\"" in text
+        assert "נקבעה זכותו של עובד בעל ותק" in text and "יהיה זכאי לקרן השתלמות" in text
+        assert "זכאית התובעת" in text
+
     def test_template_has_no_company_definition(self):
         text = "\n".join(self._paras())
         assert "(להלן: \"החברה\"" not in text and "בשרות החברה" not in text

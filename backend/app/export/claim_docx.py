@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from app.export.claim_docx_periods import PeriodSections
+from app.export.claim_grammar import apply_gender
 
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "claim_template.docx"
 
@@ -1225,76 +1226,6 @@ class Builder(PeriodSections):
 
 
 
-
-# =============================================================================
-# Gender of the parties: the template is written for a male plaintiff ("התובע")
-# and a female defendant ("הנתבעת", a company). Each paragraph is rewritten word by
-# word for a female plaintiff and/or a male defendant.
-# =============================================================================
-
-_HE = "א-ת"
-_B, _E = f"(?<![{_HE}])", f"(?![{_HE}])"
-
-# masculine → feminine, for the plaintiff
-PLAINTIFF_F: list[tuple[str, str]] = [
-    (r"((?:ו|ש|מ)?ה|ו?ל)תובע", r"\1תובעת"),
-    (r"יליד", "ילידת"), (r"תושב", "תושבת"),
-    (r"זכאי היה", "זכאית הייתה"), (r"היה זכאי", "הייתה זכאית"), (r"היה התובעת", "הייתה התובעת"),
-    (r"זכאי הוא", "זכאית היא"), (r"(?<!חודשי )זכאי", "זכאית"),
-    (r"(ו?)עבד", r"\1עבדה"), (r"השתכר", "השתכרה"), (r"(ש?)ביצע", r"\1ביצעה"), (r"קיבל", "קיבלה"),
-    (r"יטען", "תטען"), (r"יעתור", "תעתור"), (r"יעמוד", "תעמוד"), (r"יהא מיוצג", "תהא מיוצגת"),
-    (r"פוטר", "פוטרה"), (r"התפטר", "התפטרה"), (r"הוצא", "הוצאה"), (r"החל(?= התובעת)", "החלה"),
-    (r"(ש?)הוציא", r"\1הוציאה"), (r"לן", "לנה"),
-] + [(r"((?:ו|ב|ל|מ|כש|ש|מה|לה|ול|וב)?)" + w + "ו", r"\1" + w + "ה") for w in (
-    "עבודת", "שכר", "ותק", "וותק", "זכות", "זכאות", "עבור", "כוח", "לותק")] + [
-    (r"((?:ו|ל)?)פיטוריו", r"\1פיטוריה"), (r"המזכות אותו", "המזכות אותה"),
-]
-# feminine → masculine, for the defendant
-DEFENDANT_M: list[tuple[str, str]] = [
-    (r"((?:ו|ש|מ|ל|ב)?ה|ו?ל)נתבעת", r"\1נתבע"),
-    (r"(ש?)שילמה", r"\1שילם"), (r"הלינה(?= הנתבע)", "הלין"), (r"(?<=אשר )הלנה", "הלין"), (r"השיבה", "השיב"),
-    (r"הפרישה", "הפריש"), (r"פיטרה", "פיטר"), (r"דיווחה", "דיווח"), (r"רשמה", "רשם"),
-    (r"(ש?)שרשמה", r"\1שרשם"), (r"בשירותה", "בשירותו"), (r"חובותיה", "חובותיו"),
-    (r"חיוביה", "חיוביו"), (r"ולחייבה", "ולחייבו"), (r"מטעמה", "מטעמו"),
-]
-_PLAINTIFF_RE = [(re.compile(_B + a + _E), b) for a, b in PLAINTIFF_F]
-_DEFENDANT_RE = [(re.compile(_B + a + _E), b) for a, b in DEFENDANT_M]
-# The template once says "לתובעת" for the (male) plaintiff: normalised first.
-_BASE_FIXES = [(re.compile(_B + "לתובעת" + _E), "לתובע")]
-
-
-def _replace_span(p: ET.Element, a: int, b: int, new: str) -> None:
-    """Replace the characters [a, b) of the paragraph text, even across runs; the new
-    text takes the formatting of the run where the span starts."""
-    pos, done = 0, False
-    for t in p.iter(q("t")):
-        txt = t.text or ""
-        st, en = pos, pos + len(txt)
-        pos = en
-        if en <= a or st >= b or (a == b and not (st <= a <= en)):
-            continue
-        lo, hi = max(a, st) - st, min(b, en) - st
-        t.text = txt[:lo] + ("" if done else new) + txt[hi:]
-        t.set(f"{{{XML_NS}}}space", "preserve")
-        done = True
-
-
-def _rewrite_para(p: ET.Element, rules: list[tuple[re.Pattern, str]]) -> None:
-    for rx, rep in rules:
-        full = "".join(t.text or "" for t in p.iter(q("t")))
-        hits = list(rx.finditer(full))
-        for m in reversed(hits):
-            _replace_span(p, m.start(), m.end(), m.expand(rep))
-
-
-def apply_gender(root: ET.Element, plaintiff_female: bool, defendant_male: bool) -> None:
-    rules = list(_BASE_FIXES)
-    if plaintiff_female:
-        rules += _PLAINTIFF_RE
-    if defendant_male:
-        rules += _DEFENDANT_RE
-    for p in root.iter(q("p")):
-        _rewrite_para(p, rules)
 
 # =============================================================================
 # Unfilled placeholders: Word's yellow highlight, so they are not missed in review
