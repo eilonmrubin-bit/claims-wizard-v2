@@ -26,7 +26,7 @@ export const SeveranceBreakdown: React.FC<{
 }> = ({ severance, recreation, claimAmount }) => {
   // Translate path to Hebrew
   const pathLabels: Record<string, string> = {
-    contributions: 'הפרשות נדרשות (התפטרות)',
+    contributions: 'הפרשות לפי צו ההרחבה (התפטרות)',
     section_14_holds: 'סעיף 14 עומד',
     section_14_falls: 'סעיף 14 נופל',
   };
@@ -147,7 +147,7 @@ export const SeveranceBreakdown: React.FC<{
       render: (v: string) => <span style={{ color: 'var(--c-text)' }}>{v}</span>,
     },
     {
-      title: <span style={{ color: 'var(--c-text-2)' }}>פיצויים מלאים</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>פיצויים על פי חוק</span>,
       dataIndex: 'full',
       key: 'full',
       render: (v: number | string) => (
@@ -157,7 +157,7 @@ export const SeveranceBreakdown: React.FC<{
       ),
     },
     {
-      title: <span style={{ color: 'var(--c-text-2)' }}>הפרשות נדרשות</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>הפרשות לפי צו ההרחבה</span>,
       dataIndex: 'required',
       key: 'required',
       render: (v: number | string) => (
@@ -251,8 +251,8 @@ export const SeveranceBreakdown: React.FC<{
           style={{ marginBottom: 16 }}
           message={
             severance.section_14_comparison.status === 'holds'
-              ? `סעיף 14 עומד — הפרשות בפועל (${formatCurrency(severance.section_14_comparison.actual_deposits)}) ≥ הפרשות נדרשות (${formatCurrency(severance.section_14_comparison.required_contributions_total)})`
-              : `סעיף 14 נופל — הפרשות בפועל (${formatCurrency(severance.section_14_comparison.actual_deposits)}) < הפרשות נדרשות (${formatCurrency(severance.section_14_comparison.required_contributions_total)}). חסר: ${formatCurrency(Math.abs(severance.section_14_comparison.difference))}`
+              ? `סעיף 14 עומד — הפרשות בפועל (${formatCurrency(severance.section_14_comparison.actual_deposits)}) ≥ הפרשות לפי צו ההרחבה (${formatCurrency(severance.section_14_comparison.required_contributions_total)})`
+              : `סעיף 14 נופל — הפרשות בפועל (${formatCurrency(severance.section_14_comparison.actual_deposits)}) < הפרשות לפי צו ההרחבה (${formatCurrency(severance.section_14_comparison.required_contributions_total)}). חסר: ${formatCurrency(Math.abs(severance.section_14_comparison.difference))}`
           }
         />
       )}

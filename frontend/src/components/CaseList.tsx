@@ -7,6 +7,7 @@
  * - Create new case
  * - Delete case with confirmation
  * - Load case on click
+ * - Send a case as a file, and open a received case file (app/caseTransfer.tsx)
  */
 
 import { useState, useEffect, useRef } from 'react';
@@ -31,7 +32,10 @@ import {
   UserOutlined,
   TeamOutlined,
   ClockCircleOutlined,
+  SendOutlined,
+  FolderOpenOutlined,
 } from '@ant-design/icons';
+import { pickAndImportCase, shareCase } from '../app/caseTransfer';
 
 const { Text, Title } = Typography;
 const { Search } = Input;
@@ -187,13 +191,21 @@ const CaseList: React.FC<CaseListProps> = ({
             <FileOutlined style={{ marginLeft: 8 }} />
             ניהול תיקים
           </Title>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={handleNewCase}
-          >
-            תיק חדש
-          </Button>
+          <Space>
+            <Button
+              icon={<FolderOpenOutlined />}
+              onClick={() => pickAndImportCase(handleSelectCase)}
+            >
+              פתיחת תיק מקובץ
+            </Button>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={handleNewCase}
+            >
+              תיק חדש
+            </Button>
+          </Space>
         </div>
       }
       style={{ maxWidth: 800 }}
@@ -254,6 +266,17 @@ const CaseList: React.FC<CaseListProps> = ({
                 }
               }}
               actions={[
+                <Button
+                  key="share"
+                  type="text"
+                  icon={<SendOutlined />}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    shareCase(item.case_id);
+                  }}
+                >
+                  שליחה
+                </Button>,
                 <Button
                   key="delete"
                   type="text"

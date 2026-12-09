@@ -2489,7 +2489,8 @@ html.motion-off { scroll-behavior: auto !important; }
   text-align: right;
 }
 
-/* ============================================================================
+/* =====================================================================}
+
    Week strip on a narrow form (small window or large zoom). The week panel is
    measured in CSS px, so this follows the zoom setting too. Normal sizes keep
    the regular look.
@@ -2620,4 +2621,68 @@ html.motion-off { scroll-behavior: auto !important; }
   align-items: center;
   gap: 8px;
   cursor: pointer;
+}
+
+/* ============================================================================
+   Update bar + dropping a case file onto the window
+   ============================================================================ */
+
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  background: var(--c-accent-bg);
+  border-bottom: 1px solid var(--c-border);
+  color: var(--c-text);
+  font-family: var(--ui-font);
+  font-size: 14px;
+}
+
+.update-banner-icon {
+  color: var(--c-accent);
+  font-size: 18px;
+}
+
+.update-banner-text {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.update-banner-notes {
+  color: var(--c-text-2);
+}
+
+.case-drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.case-drop-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 36px 56px;
+  border: 2px dashed var(--c-accent);
+  border-radius: 12px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-family: var(--ui-font);
+  font-size: 20px;
+}
+
+.case-drop-box .anticon {
+  font-size: 48px;
+  color: var(--c-accent);
 }

@@ -115,13 +115,14 @@ SSOT.input {
     amount: decimal                      // סכום
     type: "hourly" | "daily" | "monthly" | "per_shift"
     net_or_gross: "net" | "gross"
+    is_global: boolean?                  // שכר גלובלי: סכום קבוע שלא גדל עם שעות נוספות (סימון המשתמש, ברירת מחדל: לא)
   }>
 
   // ═══ קלט פשוט (לא ציר) ═══
   rest_day: "saturday" | "friday" | "sunday"
   district: "jerusalem" | "tel_aviv" | "haifa" | "south" | "galil"
   industry: string                       // ענף עבודה
-  filing_date: date                      // תאריך הגשת תביעה
+  filing_date: date?                     // תאריך הגשת תביעה. לא הוזן → תאריך ביצוע החישוב (limitation/SKILL.md)
 
   // ═══ קלט ותק ═══
   seniority_input: {
@@ -187,6 +188,7 @@ SSOT.effective_periods: List<{
   salary_amount: decimal
   salary_type: "hourly" | "daily" | "monthly" | "per_shift"
   salary_net_or_gross: "net" | "gross"
+  salary_is_global: boolean?             // מהמדרגה
 }>
 
 // ═══ פערים בהעסקה (המארג יוצר, כולל Duration מספרי) ═══
@@ -320,6 +322,7 @@ SSOT.shifts: List<{
     claim_multiplier: decimal            // 0.00 / 0.25 / 0.50 / 0.75 / 1.00
     hourly_wage: decimal                 // מ-period_month_records
     claim_amount: decimal                // hours × claim_multiplier × hourly_wage
+    unpaid_base: boolean                 // שעות מעבר ליום המלא ששכר יומי/למשמרת משלם: claim_multiplier = 1 + התוספת
   }>?
 }>
 ```
@@ -389,6 +392,8 @@ SSOT.period_month_records: List<{
   salary_hourly: decimal                 // שעתי (pivot)
   salary_daily: decimal                  // יומי
   salary_monthly: decimal                // חודשי
+  daily_pay_covers_hours: decimal?       // שכר גלובלי יומי/למשמרת בדפוס שבועי קבוע: היום המלא שהשכר משלם (8.4 / 8). אחרת null
+  overtime_base_unpaid: boolean          // שכר גלובלי חודשי: כל שעה נוספת נתבעת במלואה (בסיס + תוספת)
 }>
 ```
 
@@ -575,11 +580,13 @@ SSOT.limitation_results: {
     }>?
   }>
 
+  filing_date_is_calculation_date: boolean  // לא הוזן תאריך הגשה → חושב לפי תאריך החישוב
+
   // ═══ נתוני תצוגה — ציר זמן ═══
   timeline_data: {
     employment_start: date
     employment_end: date
-    filing_date: date
+    filing_date: date                    // תאריך ההגשה שהוזן, או תאריך החישוב
     limitation_windows: List<{
       type_id: string
       type_name: string

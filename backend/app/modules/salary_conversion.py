@@ -97,6 +97,48 @@ def _compute_pattern_avg_hours(ep: EffectivePeriod) -> tuple[Decimal, Decimal]:
     return avg_per_day, avg_per_shift
 
 
+def compute_pattern_paid_hours(
+    ep: EffectivePeriod,
+    full_day_5: Decimal,
+    full_day_6: Decimal,
+) -> tuple[Decimal, Decimal, Decimal] | None:
+    """Hours a daily or per-shift wage pays for (user decision 09.12.2026).
+
+    A daily (or per-shift) wage pays for a legal full day at most: 8.4 hours in a
+    5-day week, 8 hours in a 6-day week. A shorter day is paid for its own hours.
+    Applies to a fixed weekly pattern only; cyclic/statistical patterns return None
+    (their hourly rate stays day pay ÷ average hours).
+
+    Returns (paid_hours_per_day, paid_hours_per_shift, full_day_hours) or None.
+    """
+    has_weekly_definition = bool(ep.pattern_default_shifts) or any(
+        d.shifts for d in (ep.pattern_per_day or {}).values()
+    )
+    if not has_weekly_definition or not ep.pattern_work_days:
+        return None
+    full_day = full_day_6 if len(ep.pattern_work_days) > 5 else full_day_5
+    paid_total = Decimal("0")
+    total_shifts = 0
+    for day in ep.pattern_work_days:
+        if ep.pattern_per_day and day in ep.pattern_per_day:
+            shifts = ep.pattern_per_day[day].shifts
+            breaks = ep.pattern_per_day[day].breaks or []
+        else:
+            shifts = ep.pattern_default_shifts
+            breaks = ep.pattern_default_breaks
+        day_net = sum((_time_diff_hours(sh.start_time, sh.end_time) for sh in shifts), Decimal("0"))
+        day_net -= sum((_time_diff_hours(b.start_time, b.end_time) for b in breaks), Decimal("0"))
+        paid_total += min(day_net, full_day)
+        total_shifts += len(shifts)
+    if total_shifts == 0:
+        return None
+    return (
+        paid_total / Decimal(len(ep.pattern_work_days)),
+        paid_total / Decimal(total_shifts),
+        full_day,
+    )
+
+
 @dataclass
 class MinimumWageEntry:
     """Minimum wage entry from historical table."""
@@ -201,6 +243,8 @@ def convert_salary(
     full_time_hours_base: Decimal = DEFAULT_FULL_TIME_HOURS_BASE,
     data_path: Path | None = None,
     monthly_scope: Decimal = Decimal("1"),
+    paid_hours_per_day: Decimal | None = None,
+    paid_hours_per_shift: Decimal | None = None,
 ) -> SalaryConversionResult:
     """Convert salary from input type to all types.
 
@@ -216,6 +260,10 @@ def convert_salary(
         data_path: Optional path to minimum wage CSV
         monthly_scope: Pattern job scope (monthly input only): the salary pays for
             182 × scope hours
+        paid_hours_per_day / paid_hours_per_shift: Hours a daily / per-shift wage
+            pays for (capped at a legal full day, compute_pattern_paid_hours). When
+            given, they replace the pattern averages as the divisor, and the daily
+            salary is the pay for those hours.
 
     Returns:
         SalaryConversionResult with all converted values
@@ -225,6 +273,15 @@ def convert_salary(
         gross_amount = input_amount * NET_TO_GROSS_MULTIPLIER
     else:
         gross_amount = input_amount
+
+    # A daily / per-shift wage pays for at most a legal full day (user decision 09.12.2026)
+    day_hours_for_daily = pattern_avg_hours_per_day
+    if input_type == SalaryType.DAILY and paid_hours_per_day is not None:
+        pattern_avg_hours_per_day = paid_hours_per_day
+    if input_type == SalaryType.PER_SHIFT and paid_hours_per_shift is not None:
+        pattern_avg_hours_per_shift = paid_hours_per_shift
+    if input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT) and paid_hours_per_day is not None:
+        day_hours_for_daily = paid_hours_per_day
 
     # Step 2: Minimum wage check (user decision 08.12.2026).
     # Monthly salary: compared to the monthly minimum × job scope.
@@ -284,7 +341,7 @@ def convert_salary(
         raise ValueError(f"Unknown salary type: {input_type}")
 
     # Convert hourly to other types
-    daily = hourly * pattern_avg_hours_per_day
+    daily = hourly * day_hours_for_daily
     monthly = hourly * full_time_hours_base
 
     return SalaryConversionResult(
@@ -307,6 +364,9 @@ def process_period_month_record(
     input_net_or_gross: NetOrGross,
     data_path: Path | None = None,
     monthly_scope: Decimal = Decimal("1"),
+    full_day_5: Decimal = Decimal("8.4"),
+    full_day_6: Decimal = Decimal("8.0"),
+    is_global: bool | None = None,
 ) -> PeriodMonthRecord:
     """Process a PeriodMonthRecord and fill in salary fields.
 
@@ -333,6 +393,12 @@ def process_period_month_record(
 
     # Compute pattern average hours (constant per EP)
     avg_per_day, avg_per_shift = _compute_pattern_avg_hours(ep)
+    # Global pay (user decision 09.12.2026): a fixed amount marked as global, that does
+    # not grow with overtime. Unmarked = paid by a fixed hourly rate → premium only.
+    global_pay = bool(is_global)
+    paid = None
+    if global_pay and input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
+        paid = compute_pattern_paid_hours(ep, full_day_5, full_day_6)
 
     result = convert_salary(
         input_amount=input_amount,
@@ -344,7 +410,12 @@ def process_period_month_record(
         full_time_hours_base=DEFAULT_FULL_TIME_HOURS_BASE,
         data_path=data_path,
         monthly_scope=monthly_scope if input_type == SalaryType.MONTHLY else Decimal("1"),
+        paid_hours_per_day=paid[0] if paid else None,
+        paid_hours_per_shift=paid[1] if paid else None,
     )
+    # Hours beyond this in a day were not paid by the daily wage (overtime pricing)
+    pmr.daily_pay_covers_hours = paid[2] if paid else None
+    pmr.overtime_base_unpaid = global_pay and input_type == SalaryType.MONTHLY
 
     # Update the record
     pmr.salary_input_amount = input_amount

@@ -50,6 +50,7 @@ interface PricingBreakdownItem {
   claim_multiplier: number;
   hourly_wage: number;
   claim_amount: number;
+  unpaid_base?: boolean;
 }
 
 // Full shift data from SSOT

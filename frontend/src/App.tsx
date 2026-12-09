@@ -20,6 +20,8 @@ import CaseList from './components/CaseList';
 import { HelpLabel } from './components/Help';
 import { readUsedDays } from './utils/vacationUsedDays';
 import HomeScreen from './components/HomeScreen';
+import UpdateBanner from './components/UpdateBanner';
+import CaseDropZone from './app/CaseDropZone';
 import FormNavigator, { SectionStatusChip } from './components/FormNavigator';
 import ReferencePanel from './components/ReferencePanel';
 import SettingsDialog from './components/SettingsDialog';
@@ -242,6 +244,10 @@ function App() {
           setSettingsOpen={setSettingsOpen}
           setReferenceOpen={setReferenceOpen}
         />
+
+        <UpdateBanner />
+        {/* A received case file: double-click or drag onto the window. Unsaved edits are saved first */}
+        <CaseDropZone onOpen={async (id) => { if (hasUnsavedChanges && viewMode === 'editor') await save(); handleLoadCase(id); }} />
 
         {/* Word-style status bar */}
         <StatusBar viewMode={viewMode} saveStatus={saveStatus} lastSavedAt={lastSavedAt} />

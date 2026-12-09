@@ -52,9 +52,11 @@ The limitation engine is NOT part of the calculation pipeline — it sits AFTER 
 
 ## Configuration
 
+**תאריך הגשה חסר (החלטת המשתמש, 09.12.2026):** התיישנות חלה תמיד. אם לא הוזן תאריך הגשת התביעה, תאריך ביצוע החישוב משמש כתאריך ההגשה, ו-`limitation_results.filing_date_is_calculation_date = true`. בתצוגה התאריך מסומן "(לא הוזן תאריך הגשה, לפי תאריך החישוב)". המתזמר מקבל `calculation_date` (ברירת מחדל: היום) כדי שהחישוב יהיה ניתן לשחזור בבדיקות.
+
 ```
 LimitationConfig {
-  filing_date: date                    // מועד הגשת התביעה — required input
+  filing_date: date                    // מועד הגשת התביעה. לא הוזן → תאריך ביצוע החישוב (ראו למטה)
 
   limitation_types: List<LimitationType> {
     id: string                         // e.g., "general", "vacation"

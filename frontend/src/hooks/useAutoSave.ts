@@ -35,6 +35,7 @@ interface LoadResult {
   error?: string;
   version_warning?: string;
   last_modified?: string | null;
+  version_changed?: boolean;
 }
 
 interface SaveOptions {

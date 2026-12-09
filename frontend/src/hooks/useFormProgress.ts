@@ -122,7 +122,7 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
     items.push({
       key: 'filing_date',
       label: 'תאריך הגשה',
-      type: 'required',
+      type: 'recommended',
       fulfilled: hasFilingDate,
     });
 

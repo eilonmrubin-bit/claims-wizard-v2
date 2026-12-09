@@ -11,6 +11,7 @@ call npm install || goto :error
 call npm run build || goto :error
 
 :: Package backend + frontend into one EXE (saved cases are NOT bundled)
+:: Keep these options in step with .github/workflows/release.yml (the published build)
 cd /d %~dp0backend
 call poetry install --no-root || goto :error
 call poetry run python -m pip install pyinstaller || goto :error

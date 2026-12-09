@@ -122,6 +122,8 @@ export interface SalaryTier {
   amount: string;
   type: 'hourly' | 'daily' | 'monthly' | 'per_shift';
   net_or_gross: 'net' | 'gross';
+  /** Global pay: a fixed amount that does not grow with overtime (base of OT hours claimed too) */
+  is_global?: boolean;
 }
 
 export type SeniorityMethod = 'prior_plus_pattern' | 'total_plus_pattern' | 'matash_pdf';

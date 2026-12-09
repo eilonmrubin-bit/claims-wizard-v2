@@ -227,7 +227,10 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
             <>
               <h3>מידע</h3>
               <Row title="גרסה">
-                <span className="set-value" dir="ltr">{info?.app_version ?? '…'}</span>
+                <span className="set-value">
+                  <span dir="ltr">{info?.app_version ?? '…'}</span>
+                  {info?.app_version?.startsWith('0.') && ' (בטא)'}
+                </span>
               </Row>
               <Row title="קיצורי מקלדת">
                 <span className="set-value">Ctrl+S שמירה · Ctrl+Z בטל · Ctrl+Y או Ctrl+Shift+Z בצע שוב · F11 מסך מלא</span>

@@ -3,7 +3,7 @@
 Handles saving, loading, listing, and deleting case files (.case).
 
 Each case file contains:
-- version: Schema version
+- version: Version of the program that saved the file (see app.__version__)
 - last_modified_by: Who last modified (user/system)
 - last_modified_at: When last modified (ISO 8601)
 - input: SSOT.input (source of truth)
@@ -20,8 +20,12 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-# Version for case file format
-CASE_VERSION = "1.0"
+from . import __version__
+
+# Files saved before versions were unified carry this fixed format marker instead of a
+# program version. They come from the 0.8 line and open normally (recalculated).
+LEGACY_CASE_VERSION = "1.0"
+LEGACY_AS_APP_VERSION = (0, 8, 0)
 
 # Directory for case files
 CASES_DIR = Path(__file__).parent.parent / "data" / "cases"
@@ -35,6 +39,52 @@ def _case_path(case_id: str) -> Path:
     if not isinstance(case_id, str) or not _CASE_ID_PATTERN.match(case_id):
         raise ValueError(f"Invalid case id: {case_id!r}")
     return CASES_DIR / f"{case_id}.case"
+
+
+def parse_version(text: str) -> tuple[int, ...]:
+    """'0.9.1' -> (0, 9, 1). Anything unreadable counts as (0,)."""
+    parts = []
+    for piece in str(text).strip().lstrip("vV").split("."):
+        digits = "".join(ch for ch in piece if ch.isdigit())
+        if not digits:
+            break
+        parts.append(int(digits))
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts) if parts else (0,)
+
+
+def file_app_version(case_data: dict[str, Any]) -> tuple[int, ...]:
+    """The program version that saved a case file."""
+    raw = case_data.get("version", "0.0")
+    if raw == LEGACY_CASE_VERSION:
+        return LEGACY_AS_APP_VERSION
+    return parse_version(raw)
+
+
+def version_text(version: tuple[int, ...]) -> str:
+    return ".".join(str(n) for n in version)
+
+
+def too_new_message(version: tuple[int, ...]) -> str:
+    return (
+        f"התיק נשמר בגרסה חדשה יותר של התוכנה ({version_text(version)}). "
+        f"הגרסה שלך היא {__version__}. עדכנו את התוכנה כדי לפתוח את התיק."
+    )
+
+
+def case_display_names(input_data: dict[str, Any]) -> tuple[str, str | None, str | None]:
+    """(case name, worker name, defendant name) as shown to the user. Tolerates null/garbage values."""
+    input_data = _as_dict(input_data)
+    metadata = _as_dict(input_data.get("case_metadata"))
+    personal = _as_dict(input_data.get("personal_details"))
+    defendant = _as_dict(input_data.get("defendant_details"))
+    worker = " ".join(
+        part.strip() for part in (_as_str(personal.get("first_name")), _as_str(personal.get("last_name"))) if part.strip()
+    ) or None
+    defendant_name = _as_str(defendant.get("name")).strip() or None
+    case_name = _as_str(metadata.get("case_name")).strip()
+    return case_name, worker, defendant_name
 
 
 def ensure_cases_dir() -> None:
@@ -102,6 +152,8 @@ class LoadResult:
     error: str | None = None
     version_warning: str | None = None
     last_modified: str | None = None  # ISO datetime of the last save
+    # True when the file held results from another program version (they are dropped)
+    version_changed: bool = False
 
 
 def save_case(
@@ -124,7 +176,7 @@ def save_case(
     now = datetime.now()
 
     case_data = {
-        "version": CASE_VERSION,
+        "version": __version__,
         "last_modified_by": "user",
         "last_modified_at": now.isoformat(),
         "created_at": now.isoformat(),  # Will be preserved on update
@@ -186,14 +238,20 @@ def load_case(case_id: str) -> LoadResult:
     except (json.JSONDecodeError, IOError) as e:
         return LoadResult(success=False, error=f"Error reading case: {e}")
 
-    # Version check
-    file_version = case_data.get("version", "0.0")
-    major_version = file_version.split(".")[0]
-    current_major = CASE_VERSION.split(".")[0]
+    # Version check (claims-wizard-spec "קובץ תיק"): a newer program's file is refused,
+    # another major version warns, and any other version difference recalculates.
+    saved_with = file_app_version(case_data)
+    current = parse_version(__version__)
+    if saved_with > current:
+        return LoadResult(success=False, error=too_new_message(saved_with))
 
     version_warning = None
-    if major_version != current_major:
-        version_warning = f"Case file version {file_version} may not be compatible with current version {CASE_VERSION}"
+    if saved_with[0] != current[0]:
+        version_warning = (
+            f"התיק נשמר בגרסה {version_text(saved_with)} של התוכנה, שאינה תואמת במלואה לגרסה הנוכחית. "
+            "בדקו את הנתונים לפני החישוב."
+        )
+    version_changed = saved_with != current
 
     input_data = case_data.get("input")
     if not input_data:
@@ -202,7 +260,7 @@ def load_case(case_id: str) -> LoadResult:
     cache = case_data.get("cache")
     needs_recalculation = True
 
-    if cache:
+    if cache and not version_changed:
         # Check if cache is still valid
         stored_hash = cache.get("input_hash")
         current_hash = compute_input_hash(input_data)
@@ -217,6 +275,7 @@ def load_case(case_id: str) -> LoadResult:
         needs_recalculation=needs_recalculation,
         version_warning=version_warning,
         last_modified=case_data.get("last_modified_at") or None,
+        version_changed=version_changed and bool(cache),
     )
 
 
@@ -251,25 +310,16 @@ def list_cases() -> list[CaseMetaInfo]:
         if not isinstance(data, dict):
             continue
         input_data = _as_dict(data.get("input"))
-        metadata = _as_dict(input_data.get("case_metadata"))
-        personal = _as_dict(input_data.get("personal_details"))
-        defendant = _as_dict(input_data.get("defendant_details"))
-        cache = _as_dict(data.get("cache"))
-
-        worker_name = " ".join(
-            part.strip()
-            for part in (_as_str(personal.get("first_name")), _as_str(personal.get("last_name")))
-            if part.strip()
-        )
+        case_name, worker_name, defendant_name = case_display_names(input_data)
 
         cases.append(CaseMetaInfo(
             case_id=case_id,
-            case_name=_as_str(metadata.get("case_name")),
-            worker_name=worker_name or None,
-            defendant_name=_as_str(defendant.get("name")).strip() or None,
+            case_name=case_name,
+            worker_name=worker_name,
+            defendant_name=defendant_name,
             last_modified=_as_str(data.get("last_modified_at")),
             created_at=_as_str(data.get("created_at")),
-            has_results=bool(cache.get("ssot")),
+            has_results=bool(_as_dict(data.get("cache")).get("ssot")),
         ))
 
     # Sort by last_modified descending

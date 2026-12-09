@@ -67,7 +67,9 @@ export function useCaseSession({
       setError(null);
       setViewMode('editor');
       if (res.version_warning) message.warning(res.version_warning);
-      if (res.needs_recalculation && res.cache) {
+      if (res.version_changed) {
+        message.info('התיק נשמר בגרסה אחרת של התוכנה. לחצו "חשב זכויות" כדי לראות תוצאות');
+      } else if (res.needs_recalculation && res.cache) {
         message.info('התוצאות עשויות להיות לא עדכניות - מומלץ לחשב מחדש');
       }
       return true;
