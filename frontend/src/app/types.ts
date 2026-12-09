@@ -31,10 +31,6 @@ export type EditorSectionProps = {
   formData: SSOTInput;
   updateField: UpdateField;
   updateNestedField: UpdateNestedField;
-  priorSeniorityUnit: SeniorityUnit;
-  setPriorSeniorityUnit: Dispatch<SetStateAction<SeniorityUnit>>;
-  totalSeniorityUnit: SeniorityUnit;
-  setTotalSeniorityUnit: Dispatch<SetStateAction<SeniorityUnit>>;
   copiedWeek: CopiedWeek;
   jsonInput: string;
   setJsonInput: Dispatch<SetStateAction<string>>;

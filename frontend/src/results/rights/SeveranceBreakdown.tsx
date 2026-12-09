@@ -12,6 +12,7 @@ import {
 } from '@ant-design/icons';
 import type { SeveranceMonthlyDetail, OtAdditionMonthlyDetail, SeveranceResult, RecreationResult } from '../types';
 import { formatCurrency, formatDate, formatMonth } from '../format';
+import { ClaimTag } from '../ClaimStatus';
 
 // ============================================================================
 // ה. SeveranceBreakdown - פירוט פיצויי פיטורין
@@ -20,7 +21,9 @@ import { formatCurrency, formatDate, formatMonth } from '../format';
 export const SeveranceBreakdown: React.FC<{
   severance: SeveranceResult;
   recreation?: RecreationResult;
-}> = ({ severance, recreation }) => {
+  /** Claimed amount (after limitation and deductions) from claim_summary */
+  claimAmount?: number;
+}> = ({ severance, recreation, claimAmount }) => {
   // Translate path to Hebrew
   const pathLabels: Record<string, string> = {
     contributions: 'הפרשות לפי צו ההרחבה (התפטרות)',
@@ -210,7 +213,7 @@ export const SeveranceBreakdown: React.FC<{
         <Space>
           <SafetyOutlined />
           <span>פיצויי פיטורין — {pathLabel}</span>
-          <Tag color="gold" style={{ fontSize: '1em' }}>{formatCurrency(severance.total_claim)}</Tag>
+          <ClaimTag amount={claimAmount ?? severance.total_claim} />
         </Space>
       }
       className="results-card"
@@ -249,7 +252,7 @@ export const SeveranceBreakdown: React.FC<{
           message={
             severance.section_14_comparison.status === 'holds'
               ? `סעיף 14 עומד — הפרשות בפועל (${formatCurrency(severance.section_14_comparison.actual_deposits)}) ≥ הפרשות לפי צו ההרחבה (${formatCurrency(severance.section_14_comparison.required_contributions_total)})`
-              : `סעיף 14 נופל — הפרשות בפועל (${formatCurrency(severance.section_14_comparison.actual_deposits)}) < הפרשות לפי צו ההרחבה (${formatCurrency(severance.section_14_comparison.required_contributions_total)}). הפרש: ${formatCurrency(severance.section_14_comparison.difference)}`
+              : `סעיף 14 נופל — הפרשות בפועל (${formatCurrency(severance.section_14_comparison.actual_deposits)}) < הפרשות לפי צו ההרחבה (${formatCurrency(severance.section_14_comparison.required_contributions_total)}). חסר: ${formatCurrency(Math.abs(severance.section_14_comparison.difference))}`
           }
         />
       )}

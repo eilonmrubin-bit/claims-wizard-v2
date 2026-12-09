@@ -1,7 +1,6 @@
 import {
   Card,
   Collapse,
-  Tag,
   Space,
 } from 'antd';
 import {
@@ -9,7 +8,7 @@ import {
   CalendarOutlined,
 } from '@ant-design/icons';
 import type { OvertimeResult, ShiftData, WeekData, EffectivePeriodData, PeriodMonthRecord } from '../types';
-import { formatCurrency } from '../format';
+import { ClaimTag } from '../ClaimStatus';
 import { OvertimeSummaryTab } from './OvertimeSummaryTab';
 import { OvertimeDetailedTab } from './OvertimeDetailedTab';
 
@@ -24,7 +23,11 @@ export const OvertimeBreakdown: React.FC<{
   weeks?: WeekData[];
   effectivePeriods?: EffectivePeriodData[];
   periodMonthRecords?: PeriodMonthRecord[];
-}> = ({ overtime, shifts = [], weeks = [], effectivePeriods = [], periodMonthRecords = [] }) => {
+  /** Claimed amount (after limitation and deductions) from claim_summary */
+  claimAmount?: number;
+  /** Amount after limitation from limitation_results */
+  afterLimitation?: number;
+}> = ({ overtime, shifts = [], weeks = [], effectivePeriods = [], periodMonthRecords = [], claimAmount, afterLimitation }) => {
   const tabItems = [
     {
       key: 'summary',
@@ -38,6 +41,7 @@ export const OvertimeBreakdown: React.FC<{
         <OvertimeSummaryTab
           shifts={shifts}
           totalClaim={overtime.total_claim}
+          afterLimitation={afterLimitation}
           effectivePeriods={effectivePeriods}
           periodMonthRecords={periodMonthRecords}
         />
@@ -61,7 +65,7 @@ export const OvertimeBreakdown: React.FC<{
         <Space>
           <ClockCircleOutlined />
           <span>שעות נוספות</span>
-          <Tag color="gold" style={{ fontSize: '1em' }}>{formatCurrency(overtime.total_claim)}</Tag>
+          <ClaimTag amount={claimAmount ?? afterLimitation ?? overtime.total_claim} />
         </Space>
       }
       className="results-card"

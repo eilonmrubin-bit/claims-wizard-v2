@@ -10,7 +10,7 @@ import {
   QuestionCircleOutlined,
   UndoOutlined,
 } from '@ant-design/icons';
-import { usePreferences } from '../preferences';
+import { usePreferences, useThemePreference } from '../preferences';
 import type { Preferences } from '../preferences';
 
 interface Info {
@@ -45,6 +45,7 @@ function Row({ title, help, children }: { title: string; help?: ReactNode; child
 /** Program settings. Every change is saved at once; window settings apply from the next start. */
 export default function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { prefs, update, reset } = usePreferences();
+  const themeChoice = useThemePreference();
   const [section, setSection] = useState<SectionKey>('look');
   const [info, setInfo] = useState<Info | null>(null);
 
@@ -82,6 +83,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
     <Modal
       open={open}
       onCancel={onClose}
+      closable={{ 'aria-label': 'סגור' }}
       title="הגדרות"
       width={780}
       className="settings-dialog"
@@ -115,7 +117,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
               <h3>מראה</h3>
               <Row title="ערכת נושא">
                 <Segmented
-                  value={prefs.theme}
+                  value={themeChoice}
                   onChange={(v) => set({ theme: v as Preferences['theme'] })}
                   options={[
                     { value: 'light', label: 'בהיר' },
@@ -231,7 +233,14 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                 </span>
               </Row>
               <Row title="קיצורי מקלדת">
-                <span className="set-value">Ctrl+S שמירה · Ctrl+Z בטל · Ctrl+Y בצע שוב · F11 מסך מלא</span>
+                <span className="set-value">Ctrl+S שמירה · Ctrl+Z בטל · Ctrl+Y או Ctrl+Shift+Z בצע שוב · F11 מסך מלא</span>
+              </Row>
+              <Row title="עורך הדפוסים">
+                <span className="set-value">
+                  Ctrl+C העתק יום · Ctrl+V הדבק · Delete נקה · חיצים מעבר בין ימים ·
+                  Ctrl+לחיצה או Shift+לחיצה (או Shift+חיצים) בחירת כמה ימים · Esc סיום העתקה ·
+                  בדפוס מחזורי, על כותרת השבוע: Ctrl+C העתק שבוע · Ctrl+V הדבק שבוע
+                </span>
               </Row>
             </>
           )}

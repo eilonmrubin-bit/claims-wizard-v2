@@ -10,6 +10,7 @@ import {
   BankOutlined,
 } from '@ant-design/icons';
 import type { ClaimSummary } from './types';
+import { formatDurationDisplay, moneyFormatter } from './format';
 
 const { Text } = Typography;
 
@@ -47,7 +48,7 @@ export const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) =>
         {employment_summary.total_duration_display && (
           <Col span={6}>
             <Text type="secondary">משך העסקה:</Text>
-            <div><Text strong>{employment_summary.total_duration_display}</Text></div>
+            <div><Text strong>{formatDurationDisplay(employment_summary.total_duration_display)}</Text></div>
           </Col>
         )}
         {employment_summary.filing_date_display && (
@@ -64,7 +65,7 @@ export const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) =>
           <Statistic
             title="סה״כ לפני התיישנות"
             value={summary.total_before_limitation}
-            precision={2}
+            formatter={moneyFormatter}
             suffix="₪"
             valueStyle={{ color: 'var(--c-text-2)' }}
           />
@@ -73,7 +74,7 @@ export const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) =>
           <Statistic
             title="סה״כ אחרי התיישנות"
             value={summary.total_after_limitation}
-            precision={2}
+            formatter={moneyFormatter}
             suffix="₪"
             valueStyle={{ color: 'var(--c-text)' }}
           />
@@ -82,7 +83,7 @@ export const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) =>
           <Statistic
             title="סה״כ לתביעה"
             value={summary.total_after_deductions}
-            precision={2}
+            formatter={moneyFormatter}
             suffix="₪"
             valueStyle={{ color: 'var(--c-accent)', fontSize: '2em', fontWeight: 'bold' }}
           />

@@ -2,10 +2,13 @@
  * useUndoRedo - Undo/Redo hook for form state management.
  *
  * Features:
- * - Ctrl+Z = Undo, Ctrl+Shift+Z = Redo
- * - Debounced history entries (500ms)
+ * - Debounced history entries (500ms): a burst of edits is one undo step
  * - Maximum 50 entries in history
  * - Session-only (not persisted)
+ * - replaceState(): load a new document (opened case, new case) as the
+ *   history base, so undo can never go back past it
+ *
+ * Keyboard shortcuts are handled in App.tsx.
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -18,12 +21,17 @@ interface UseUndoRedoOptions {
 interface UseUndoRedoReturn<T> {
   state: T;
   setState: (newState: T | ((prev: T) => T)) => void;
-  undo: () => void;
-  redo: () => void;
+  /** Returns true when a step was undone */
+  undo: () => boolean;
+  /** Returns true when a step was redone */
+  redo: () => boolean;
   canUndo: boolean;
   canRedo: boolean;
-  resetHistory: (newBaseState?: T) => void;
+  /** Replace the state and start a fresh history from it (not undoable) */
+  replaceState: (newState: T) => void;
 }
+
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 export function useUndoRedo<T>(
   initialState: T,
@@ -31,153 +39,110 @@ export function useUndoRedo<T>(
 ): UseUndoRedoReturn<T> {
   const { maxHistory = 50, debounceMs = 500 } = options;
 
-  // Current state
   const [state, setStateInternal] = useState<T>(initialState);
+  // History lives in refs (read synchronously by undo/redo); the counters only trigger re-renders
+  const [stackSizes, setStackSizes] = useState({ undo: 0, redo: 0 });
+  // An edit burst is waiting for its debounce (it can already be undone)
+  const [burstPending, setBurstPending] = useState(false);
 
-  // History stacks
-  const [undoStack, setUndoStack] = useState<T[]>([]);
-  const [redoStack, setRedoStack] = useState<T[]>([]);
-
-  // Refs for debouncing
+  const stateRef = useRef<T>(initialState);
+  const undoStackRef = useRef<T[]>([]);
+  const redoStackRef = useRef<T[]>([]);
+  // State at the last history boundary, and the base of the edit burst in progress
+  const committedRef = useRef<T>(initialState);
+  const burstPendingRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingStateRef = useRef<T | null>(null);
-  const lastCommittedStateRef = useRef<T>(initialState);
 
-  // Commit the current state to history
-  const commitToHistory = useCallback((prevState: T, newState: T) => {
-    // Don't add if state hasn't actually changed
-    if (JSON.stringify(prevState) === JSON.stringify(newState)) {
-      return;
+  const syncSizes = useCallback(() => {
+    setStackSizes({ undo: undoStackRef.current.length, redo: redoStackRef.current.length });
+  }, []);
+
+  const clearTimer = () => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
     }
+  };
 
-    setUndoStack((prev) => {
-      const newStack = [...prev, prevState];
-      // Keep only the last maxHistory entries
-      if (newStack.length > maxHistory) {
-        return newStack.slice(-maxHistory);
-      }
-      return newStack;
-    });
+  // Close the edit burst in progress: record its starting state as one undo step
+  const flush = useCallback(() => {
+    clearTimer();
+    if (!burstPendingRef.current) return;
+    burstPendingRef.current = false;
+    setBurstPending(false);
+    const base = committedRef.current;
+    const current = stateRef.current;
+    if (same(base, current)) return;
+    undoStackRef.current = [...undoStackRef.current, base].slice(-maxHistory);
+    redoStackRef.current = [];
+    committedRef.current = current;
+    syncSizes();
+  }, [maxHistory, syncSizes]);
 
-    // Clear redo stack on new change
-    setRedoStack([]);
-
-    lastCommittedStateRef.current = newState;
-  }, [maxHistory]);
-
-  // Set state with debounced history
   const setState = useCallback((newStateOrUpdater: T | ((prev: T) => T)) => {
-    setStateInternal((prevState) => {
-      const newState = typeof newStateOrUpdater === 'function'
-        ? (newStateOrUpdater as (prev: T) => T)(prevState)
-        : newStateOrUpdater;
+    const prev = stateRef.current;
+    const next = typeof newStateOrUpdater === 'function'
+      ? (newStateOrUpdater as (p: T) => T)(prev)
+      : newStateOrUpdater;
+    stateRef.current = next;
+    setStateInternal(next);
+    burstPendingRef.current = true;
+    setBurstPending(true);
+    clearTimer();
+    debounceRef.current = setTimeout(flush, debounceMs);
+  }, [debounceMs, flush]);
 
-      // Clear existing debounce timer
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
-      }
-
-      // Store the state before this batch of changes
-      if (pendingStateRef.current === null) {
-        pendingStateRef.current = lastCommittedStateRef.current;
-      }
-
-      // Set up debounced commit
-      debounceRef.current = setTimeout(() => {
-        if (pendingStateRef.current !== null) {
-          commitToHistory(pendingStateRef.current, newState);
-          pendingStateRef.current = null;
-        }
-      }, debounceMs);
-
-      return newState;
-    });
-  }, [commitToHistory, debounceMs]);
-
-  // Undo
   const undo = useCallback(() => {
-    if (undoStack.length === 0) return;
+    // An edit burst still waiting for its debounce is its own step
+    flush();
+    const stack = undoStackRef.current;
+    if (stack.length === 0) return false;
+    const prevState = stack[stack.length - 1];
+    undoStackRef.current = stack.slice(0, -1);
+    redoStackRef.current = [...redoStackRef.current, stateRef.current];
+    stateRef.current = prevState;
+    committedRef.current = prevState;
+    setStateInternal(prevState);
+    syncSizes();
+    return true;
+  }, [flush, syncSizes]);
 
-    // Commit any pending changes first
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-    }
-
-    setUndoStack((prev) => {
-      const newStack = [...prev];
-      const prevState = newStack.pop();
-      if (prevState === undefined) return prev;
-
-      // Push current state to redo stack
-      setRedoStack((redo) => [...redo, state]);
-
-      // Restore previous state
-      setStateInternal(prevState);
-      lastCommittedStateRef.current = prevState;
-      pendingStateRef.current = null;
-
-      return newStack;
-    });
-  }, [undoStack, state]);
-
-  // Redo
   const redo = useCallback(() => {
-    if (redoStack.length === 0) return;
+    flush();
+    const stack = redoStackRef.current;
+    if (stack.length === 0) return false;
+    const nextState = stack[stack.length - 1];
+    redoStackRef.current = stack.slice(0, -1);
+    undoStackRef.current = [...undoStackRef.current, stateRef.current].slice(-maxHistory);
+    stateRef.current = nextState;
+    committedRef.current = nextState;
+    setStateInternal(nextState);
+    syncSizes();
+    return true;
+  }, [flush, maxHistory, syncSizes]);
 
-    setRedoStack((prev) => {
-      const newStack = [...prev];
-      const nextState = newStack.pop();
-      if (nextState === undefined) return prev;
-
-      // Push current state to undo stack
-      setUndoStack((undo) => {
-        const newUndo = [...undo, state];
-        if (newUndo.length > maxHistory) {
-          return newUndo.slice(-maxHistory);
-        }
-        return newUndo;
-      });
-
-      // Restore next state
-      setStateInternal(nextState);
-      lastCommittedStateRef.current = nextState;
-      pendingStateRef.current = null;
-
-      return newStack;
-    });
-  }, [redoStack, state, maxHistory]);
-
-  // Reset history (optionally with a new base state to avoid stale closure)
-  const resetHistory = useCallback((newBaseState?: T) => {
-    setUndoStack([]);
-    setRedoStack([]);
-    lastCommittedStateRef.current = newBaseState ?? state;
-    pendingStateRef.current = null;
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-    }
-  }, [state]);
-
-  // Note: Ctrl+Z/Ctrl+Y keyboard shortcuts are handled in App.tsx
+  const replaceState = useCallback((newState: T) => {
+    clearTimer();
+    burstPendingRef.current = false;
+    setBurstPending(false);
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+    stateRef.current = newState;
+    committedRef.current = newState;
+    setStateInternal(newState);
+    syncSizes();
+  }, [syncSizes]);
 
   // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
-      }
-    };
-  }, []);
+  useEffect(() => clearTimer, []);
 
   return {
     state,
     setState,
     undo,
     redo,
-    canUndo: undoStack.length > 0,
-    canRedo: redoStack.length > 0,
-    resetHistory,
+    canUndo: stackSizes.undo > 0 || burstPending,
+    canRedo: stackSizes.redo > 0,
+    replaceState,
   };
 }

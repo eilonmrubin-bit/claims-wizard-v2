@@ -7,6 +7,8 @@ Every key has a fixed list of allowed values; anything else falls back to the de
 
 import json
 import os
+import tempfile
+import threading
 from pathlib import Path
 
 SCHEMA: dict[str, tuple] = {
@@ -59,30 +61,45 @@ def load_preferences() -> dict:
     return prefs
 
 
+# Serialises read-modify-write so parallel requests don't lose each other's changes
+_LOCK = threading.Lock()
+
+
 def _write(prefs: dict) -> None:
+    """Write atomically: a unique temp file in the same folder, then replace."""
     PREFS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = PREFS_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(prefs, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, PREFS_FILE)
+    fd, tmp_name = tempfile.mkstemp(prefix="preferences.", suffix=".tmp", dir=PREFS_FILE.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(prefs, ensure_ascii=False, indent=2))
+        os.replace(tmp_name, PREFS_FILE)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def save_preferences(changes: dict) -> dict:
     """Validate and save a partial update. Raises ValueError on an unknown key or value."""
-    prefs = load_preferences()
     for key, value in changes.items():
         if key not in SCHEMA:
             raise ValueError(f"unknown preference: {key}")
         if not _valid(key, value):
             raise ValueError(f"{key} must be one of {SCHEMA[key]}")
-        prefs[key] = value
-    _write(prefs)
+    with _LOCK:
+        prefs = load_preferences()
+        prefs.update(changes)
+        _write(prefs)
     return prefs
 
 
 def reset_preferences() -> dict:
     """Restore every preference to its default."""
     prefs = dict(DEFAULTS)
-    _write(prefs)
+    with _LOCK:
+        _write(prefs)
     return prefs
 
 

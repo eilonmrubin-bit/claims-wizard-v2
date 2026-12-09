@@ -1,4 +1,5 @@
 import { PlusOutlined, FolderOpenOutlined, ReadOutlined } from '@ant-design/icons';
+import { useEffect } from 'react';
 import AppLogo from './AppLogo';
 
 interface HomeScreenProps {
@@ -12,6 +13,8 @@ interface HomeScreenProps {
  * a one-line description and the three main actions.
  */
 export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: HomeScreenProps) {
+  // The home screen always opens at the top (scroll from the previous screen must not carry over)
+  useEffect(() => { window.scrollTo(0, 0); }, []);
   return (
     <section className="home-screen" aria-label="מסך הבית">
       <div className="home-hero">

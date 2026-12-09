@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   Collapse,
   Tag,
@@ -12,7 +13,7 @@ import {
   CalendarOutlined,
 } from '@ant-design/icons';
 import type { ShiftData, WeekData } from '../types';
-import { formatCurrency, formatDate, formatMonth } from '../format';
+import { formatCurrency, formatDate, formatHours, formatMonth, formatNumber } from '../format';
 import { formatTime, formatDateTime, getClaimLabel, getTierColor, dayOfWeekFromDate, translateThresholdReason, calcHoursSummary } from './helpers';
 
 const { Text } = Typography;
@@ -20,9 +21,9 @@ const { Text } = Typography;
 /** Display Tags for hours summary */
 const HoursSummaryTags: React.FC<{ summary: ReturnType<typeof calcHoursSummary>; compact?: boolean }> = ({ summary, compact }) => (
   <>
-    <Tag>{summary.regular.toFixed(1)} רגיל</Tag>
-    {summary.ot1 > 0 && <Tag color="gold">{summary.ot1.toFixed(1)} ב-125%</Tag>}
-    {summary.ot2 > 0 && <Tag color="orange">{summary.ot2.toFixed(1)} ב-150%</Tag>}
+    <Tag>{formatHours(summary.regular)} רגיל</Tag>
+    {summary.ot1 > 0 && <Tag color="gold">{formatHours(summary.ot1)} ב-125%</Tag>}
+    {summary.ot2 > 0 && <Tag color="orange">{formatHours(summary.ot2)} ב-150%</Tag>}
     {!compact && <Tag color="gold">{formatCurrency(summary.claim)}</Tag>}
   </>
 );
@@ -38,7 +39,7 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
         </Col>
         <Col span={4}>
           <Text type="secondary">נטו:</Text>
-          <div>{shift.net_hours.toFixed(2)} שעות</div>
+          <div>{formatNumber(shift.net_hours, 2)} שעות</div>
         </Col>
         <Col span={4}>
           <Text type="secondary">סף:</Text>
@@ -49,36 +50,36 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
           <div>
             {/* Regular hours - split if rest window */}
             {(shift.non_rest_regular_hours || 0) > 0 && (
-              <span style={{ color: 'var(--c-text-2)' }}>{shift.non_rest_regular_hours.toFixed(1)} רגיל</span>
+              <span style={{ color: 'var(--c-text-2)' }}>{formatHours(shift.non_rest_regular_hours)} רגיל</span>
             )}
             {(shift.rest_window_regular_hours || 0) > 0 && (
-              <span style={{ color: 'var(--c-danger)' }}>{(shift.non_rest_regular_hours || 0) > 0 ? ' + ' : ''}{shift.rest_window_regular_hours.toFixed(1)} מנוחה</span>
+              <span style={{ color: 'var(--c-danger)' }}>{(shift.non_rest_regular_hours || 0) > 0 ? ' + ' : ''}{formatHours(shift.rest_window_regular_hours)} מנוחה</span>
             )}
             {/* Fallback if no split data */}
             {!(shift.non_rest_regular_hours || 0) && !(shift.rest_window_regular_hours || 0) && shift.regular_hours > 0 && (
-              <span style={{ color: 'var(--c-text-2)' }}>{shift.regular_hours.toFixed(1)} רגיל</span>
+              <span style={{ color: 'var(--c-text-2)' }}>{formatHours(shift.regular_hours)} רגיל</span>
             )}
             {/* OT tier 1 - split rest/non-rest */}
             {(shift.non_rest_ot_tier1_hours || 0) > 0 && (
-              <span style={{ color: 'var(--c-warn)' }}> + {shift.non_rest_ot_tier1_hours.toFixed(1)} (125%)</span>
+              <span style={{ color: 'var(--c-accent)' }}> + {formatHours(shift.non_rest_ot_tier1_hours)} (125%)</span>
             )}
             {(shift.rest_window_ot_tier1_hours || 0) > 0 && (
-              <span style={{ color: 'var(--c-danger)' }}> + {shift.rest_window_ot_tier1_hours.toFixed(1)} (175%)</span>
+              <span style={{ color: 'var(--c-danger)' }}> + {formatHours(shift.rest_window_ot_tier1_hours)} (175%)</span>
             )}
             {/* Fallback tier1 - if no split data */}
             {!(shift.non_rest_ot_tier1_hours || 0) && !(shift.rest_window_ot_tier1_hours || 0) && shift.ot_tier1_hours > 0 && (
-              <span style={{ color: 'var(--c-warn)' }}> + {shift.ot_tier1_hours.toFixed(1)} (125%)</span>
+              <span style={{ color: 'var(--c-accent)' }}> + {formatHours(shift.ot_tier1_hours)} (125%)</span>
             )}
             {/* OT tier 2 - split rest/non-rest */}
             {(shift.non_rest_ot_tier2_hours || 0) > 0 && (
-              <span style={{ color: 'var(--c-warn)' }}> + {shift.non_rest_ot_tier2_hours.toFixed(1)} (150%)</span>
+              <span style={{ color: 'var(--c-warn)' }}> + {formatHours(shift.non_rest_ot_tier2_hours)} (150%)</span>
             )}
             {(shift.rest_window_ot_tier2_hours || 0) > 0 && (
-              <span style={{ color: '#E74C3C' }}> + {shift.rest_window_ot_tier2_hours.toFixed(1)} (200%)</span>
+              <span style={{ color: 'var(--c-danger)', fontWeight: 600 }}> + {formatHours(shift.rest_window_ot_tier2_hours)} (200%)</span>
             )}
             {/* Fallback tier2 - if no split data */}
             {!(shift.non_rest_ot_tier2_hours || 0) && !(shift.rest_window_ot_tier2_hours || 0) && shift.ot_tier2_hours > 0 && (
-              <span style={{ color: 'var(--c-warn)' }}> + {shift.ot_tier2_hours.toFixed(1)} (150%)</span>
+              <span style={{ color: 'var(--c-warn)' }}> + {formatHours(shift.ot_tier2_hours)} (150%)</span>
             )}
           </div>
         </Col>
@@ -99,7 +100,7 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
               .filter((item) => item.claim_amount !== 0)
               .map((item, idx) => (
                 <Tag key={idx} color={getTierColor(item.tier, item.in_rest)} style={{ marginBottom: 4 }}>
-                  {item.hours.toFixed(2)}ש׳ × {formatCurrency(item.hourly_wage)} × {item.unpaid_base ? `${Math.round(item.claim_multiplier * 100)}%` : getClaimLabel(item.tier, item.in_rest)}
+                  {formatNumber(item.hours, 2)}ש׳ × {formatCurrency(item.hourly_wage)} × {item.unpaid_base ? `${Math.round(item.claim_multiplier * 100)}%` : getClaimLabel(item.tier, item.in_rest)}
                   {item.in_rest && ' (מנוחה)'}
                   {item.unpaid_base && ' (לא שולם בשכר היומי)'}
                   {' = '}
@@ -145,13 +146,12 @@ const WeekCollapseContent: React.FC<{
   const ghostDays: Record<string, { shifts: ShiftData[]; monthName: string }> = {};
   if (allWeekShifts && currentMonth) {
     allWeekShifts.forEach((shift) => {
-      const assignedDate = new Date(shift.assigned_day);
-      const shiftMonth = `${assignedDate.getFullYear()}-${(assignedDate.getMonth() + 1).toString().padStart(2, '0')}`;
+      const shiftMonth = shift.assigned_day.slice(0, 7);
       if (shiftMonth !== currentMonth) {
         if (!ghostDays[shift.assigned_day]) {
           ghostDays[shift.assigned_day] = {
             shifts: [],
-            monthName: formatMonth([assignedDate.getFullYear(), assignedDate.getMonth() + 1]),
+            monthName: formatMonth([Number(shiftMonth.slice(0, 4)), Number(shiftMonth.slice(5, 7))]),
           };
         }
         ghostDays[shift.assigned_day].shifts.push(shift);
@@ -222,12 +222,12 @@ const WeekCollapseContent: React.FC<{
           </Col>
           <Col span={6}>
             <Text type="secondary">שעות רגילות:</Text>
-            <div>{week.total_regular_hours?.toFixed(1) || 0}</div>
+            <div>{formatHours(week.total_regular_hours)}</div>
           </Col>
           <Col span={6}>
             <Text type="secondary">ש״נ שבועי:</Text>
             <div style={{ color: week.weekly_ot_hours > 0 ? 'var(--c-warn)' : undefined }}>
-              {week.weekly_ot_hours?.toFixed(1) || 0}
+              {formatHours(week.weekly_ot_hours)}
             </div>
           </Col>
         </Row>
@@ -251,7 +251,7 @@ const WeekCollapseContent: React.FC<{
             <Col span={8}>
               <Text type="secondary">שעות עבודה בחלון:</Text>
               <div style={{ color: 'var(--c-danger)', fontWeight: 'bold' }}>
-                {week.rest_window_work_hours.toFixed(1)}
+                {formatHours(week.rest_window_work_hours)}
               </div>
             </Col>
           </Row>
@@ -274,111 +274,122 @@ const WeekCollapseContent: React.FC<{
   );
 };
 
+type MonthWeeks = Record<string, ShiftData[]>;           // weekId -> shifts
+type YearMonths = Record<string, MonthWeeks>;            // 'YYYY-MM' -> weeks
+
+/** Weeks of one month (rendered only when the month panel is opened) */
+const MonthContent: React.FC<{
+  month: string;
+  monthData: MonthWeeks;
+  weekMap: Map<string, WeekData>;
+  shiftsByWeek: Map<string, ShiftData[]>;
+}> = ({ month, monthData, weekMap, shiftsByWeek }) => {
+  const weekItems = Object.keys(monthData)
+    .sort((a, b) => {
+      const weekA = weekMap.get(a);
+      const weekB = weekMap.get(b);
+      if (!weekA || !weekB) return 0;
+      return weekA.start_date.localeCompare(weekB.start_date);
+    })
+    .map((weekId) => {
+      const weekShifts = monthData[weekId];
+      const week = weekMap.get(weekId);
+      return {
+        key: weekId,
+        label: (
+          <Space>
+            <span>שבוע {week?.week_number || '?'}</span>
+            {week && (
+              <>
+                <span className="ltr-number" style={{ fontSize: '0.85em', color: 'var(--c-text-2)' }}>
+                  ({formatDate(week.start_date)} - {formatDate(week.end_date)})
+                </span>
+                <Tag color={week.week_type === 5 ? 'green' : 'blue'}>{week.week_type} ימים</Tag>
+              </>
+            )}
+            {week?.is_partial && <Tag color="purple">שבוע חלקי</Tag>}
+            <Tag>{weekShifts.length} משמרות</Tag>
+            <HoursSummaryTags summary={calcHoursSummary(weekShifts)} />
+          </Space>
+        ),
+        children: week ? (
+          <WeekCollapseContent week={week} shifts={weekShifts} allWeekShifts={shiftsByWeek.get(weekId)} currentMonth={month} />
+        ) : (
+          <div>{weekShifts.map((s) => <ShiftDetail key={s.id} shift={s} />)}</div>
+        ),
+      };
+    });
+  return <Collapse items={weekItems} />;
+};
+
+/** Months of one year (rendered only when the year panel is opened) */
+const YearContent: React.FC<{
+  yearData: YearMonths;
+  weekMap: Map<string, WeekData>;
+  shiftsByWeek: Map<string, ShiftData[]>;
+}> = ({ yearData, weekMap, shiftsByWeek }) => {
+  const monthItems = Object.keys(yearData)
+    .sort((a, b) => a.localeCompare(b))
+    .map((month) => {
+      const monthData = yearData[month];
+      const monthShifts = Object.values(monthData).flat();
+      const monthName = formatMonth([Number(month.slice(0, 4)), Number(month.slice(5, 7))]);
+      return {
+        key: month,
+        label: (
+          <Space>
+            <span>{monthName}</span>
+            <Tag>{monthShifts.length} משמרות</Tag>
+            <HoursSummaryTags summary={calcHoursSummary(monthShifts)} />
+          </Space>
+        ),
+        children: <MonthContent month={month} monthData={monthData} weekMap={weekMap} shiftsByWeek={shiftsByWeek} />,
+      };
+    });
+  return <Collapse items={monthItems} />;
+};
+
 // OvertimeDetailedTab - פירוט מלא
 export const OvertimeDetailedTab: React.FC<{ shifts: ShiftData[]; weeks: WeekData[] }> = ({
   shifts,
   weeks,
 }) => {
-  // Create week lookup
-  const weekMap: Record<string, WeekData> = {};
-  weeks.forEach((w) => { weekMap[w.id] = w; });
-
-  // Group shifts by year → month → week
-  const hierarchy: Record<number, Record<string, Record<string, ShiftData[]>>> = {};
-
-  shifts.forEach((shift) => {
-    const assignedDate = new Date(shift.assigned_day);
-    const year = assignedDate.getFullYear();
-    const month = `${year}-${(assignedDate.getMonth() + 1).toString().padStart(2, '0')}`;
-    const weekId = shift.assigned_week || shift.week_id;
-
-    if (!hierarchy[year]) hierarchy[year] = {};
-    if (!hierarchy[year][month]) hierarchy[year][month] = {};
-    if (!hierarchy[year][month][weekId]) hierarchy[year][month][weekId] = [];
-    hierarchy[year][month][weekId].push(shift);
-  });
-
-  // Build year items (ascending chronological order)
-  const yearItems = Object.keys(hierarchy)
-    .sort((a, b) => parseInt(a) - parseInt(b))
-    .map((year) => {
-      const yearData = hierarchy[parseInt(year)];
-      const yearShifts = Object.values(yearData).flatMap((m) => Object.values(m).flat());
-
-      // Build month items (ascending chronological order)
-      const monthItems = Object.keys(yearData)
-        .sort((a, b) => a.localeCompare(b))
-        .map((month) => {
-          const monthData = yearData[month];
-          const monthShifts = Object.values(monthData).flat();
-          const monthName = formatMonth([parseInt(month.split('-')[0]), parseInt(month.split('-')[1])]);
-
-          // Build week items (ascending chronological order by start_date)
-          const weekItems = Object.keys(monthData)
-            .sort((a, b) => {
-              const weekA = weekMap[a];
-              const weekB = weekMap[b];
-              if (!weekA || !weekB) return 0;
-              return new Date(weekA.start_date).getTime() - new Date(weekB.start_date).getTime();
-            })
-            .map((weekId) => {
-              const weekShifts = monthData[weekId];
-              const week = weekMap[weekId];
-
-              // Get ALL shifts in this week (from all months) for ghost days
-              const allWeekShifts = shifts.filter((s) => (s.assigned_week || s.week_id) === weekId);
-
-              return {
-                key: weekId,
-                label: (
-                  <Space>
-                    <span>שבוע {week?.week_number || '?'}</span>
-                    {week && (
-                      <>
-                        <span className="ltr-number" style={{ fontSize: '0.85em', color: 'var(--c-text-2)' }}>
-                          ({formatDate(week.start_date)} - {formatDate(week.end_date)})
-                        </span>
-                        <Tag color={week.week_type === 5 ? 'green' : 'blue'}>{week.week_type} ימים</Tag>
-                      </>
-                    )}
-                    {week?.is_partial && <Tag color="purple">שבוע חלקי</Tag>}
-                    <Tag>{weekShifts.length} משמרות</Tag>
-                    <HoursSummaryTags summary={calcHoursSummary(weekShifts)} />
-                  </Space>
-                ),
-                children: week ? (
-                  <WeekCollapseContent week={week} shifts={weekShifts} allWeekShifts={allWeekShifts} currentMonth={month} />
-                ) : (
-                  <div>{weekShifts.map((s) => <ShiftDetail key={s.id} shift={s} />)}</div>
-                ),
-              };
-            });
-
-          return {
-            key: month,
-            label: (
-              <Space>
-                <span>{monthName}</span>
-                <Tag>{monthShifts.length} משמרות</Tag>
-                <HoursSummaryTags summary={calcHoursSummary(monthShifts)} />
-              </Space>
-            ),
-            children: <Collapse items={weekItems} />,
-          };
-        });
-
-      return {
-        key: year,
-        label: (
-          <Space>
-            <span style={{ fontWeight: 'bold', fontSize: '1.1em' }}>{year}</span>
-            <Tag>{yearShifts.length} משמרות</Tag>
-            <HoursSummaryTags summary={calcHoursSummary(yearShifts)} />
-          </Space>
-        ),
-        children: <Collapse items={monthItems} />,
-      };
+  // Index everything once: year -> month -> week, all shifts per week, week lookup
+  const { hierarchy, yearShifts, weekMap, shiftsByWeek } = useMemo(() => {
+    const wm = new Map<string, WeekData>();
+    weeks.forEach((w) => { wm.set(w.id, w); });
+    const h: Record<string, YearMonths> = {};
+    const ys: Record<string, ShiftData[]> = {};
+    const sbw = new Map<string, ShiftData[]>();
+    shifts.forEach((shift) => {
+      const year = shift.assigned_day.slice(0, 4);
+      const month = shift.assigned_day.slice(0, 7);
+      const weekId = shift.assigned_week || shift.week_id;
+      if (!h[year]) h[year] = {};
+      if (!h[year][month]) h[year][month] = {};
+      if (!h[year][month][weekId]) h[year][month][weekId] = [];
+      h[year][month][weekId].push(shift);
+      (ys[year] ??= []).push(shift);
+      const list = sbw.get(weekId);
+      if (list) list.push(shift);
+      else sbw.set(weekId, [shift]);
     });
+    return { hierarchy: h, yearShifts: ys, weekMap: wm, shiftsByWeek: sbw };
+  }, [shifts, weeks]);
+
+  const yearItems = Object.keys(hierarchy)
+    .sort((a, b) => Number(a) - Number(b))
+    .map((year) => ({
+      key: year,
+      label: (
+        <Space>
+          <span style={{ fontWeight: 'bold', fontSize: '1.1em' }}>{year}</span>
+          <Tag>{yearShifts[year].length} משמרות</Tag>
+          <HoursSummaryTags summary={calcHoursSummary(yearShifts[year])} />
+        </Space>
+      ),
+      children: <YearContent yearData={hierarchy[year]} weekMap={weekMap} shiftsByWeek={shiftsByWeek} />,
+    }));
 
   return <Collapse items={yearItems} />;
 };

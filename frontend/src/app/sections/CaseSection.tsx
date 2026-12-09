@@ -9,13 +9,14 @@ export type CaseSectionProps = Pick<
 
 export default function CaseSection({ formData, updateNestedField }: CaseSectionProps) {
   return (
-    <Row gutter={16}>
+    <Row gutter={16} className="wrap-row">
       <Col span={12}>
         <Form.Item label="שם התיק">
           <Input
             value={formData.case_metadata.case_name}
             onChange={(e) => updateNestedField('case_metadata', 'case_name', e.target.value)}
             placeholder="לדוגמה: תיק אחמד נגד חברה בע״מ"
+            className="bidi-auto"
           />
         </Form.Item>
       </Col>
@@ -25,6 +26,7 @@ export default function CaseSection({ formData, updateNestedField }: CaseSection
             value={formData.case_metadata.notes}
             onChange={(e) => updateNestedField('case_metadata', 'notes', e.target.value)}
             placeholder="הערות נוספות..."
+            className="bidi-auto"
             rows={2}
           />
         </Form.Item>

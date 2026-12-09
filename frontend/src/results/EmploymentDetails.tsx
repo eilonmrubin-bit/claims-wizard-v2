@@ -9,7 +9,7 @@ import {
   UserOutlined,
 } from '@ant-design/icons';
 import type { TotalEmployment, SeniorityTotals } from './types';
-import { formatDate } from './format';
+import { formatDate, formatDurationDisplay } from './format';
 
 const { Title, Text } = Typography;
 
@@ -36,20 +36,20 @@ export const EmploymentDetails: React.FC<{
         {employment && (
           <>
             <Col span={6}>
-              <Text type="secondary">יום ראשון:</Text>
+              <Text type="secondary">יום עבודה ראשון:</Text>
               <div className="ltr-number">{formatDate(employment.first_day)}</div>
             </Col>
             <Col span={6}>
-              <Text type="secondary">יום אחרון:</Text>
+              <Text type="secondary">יום עבודה אחרון:</Text>
               <div className="ltr-number">{formatDate(employment.last_day)}</div>
             </Col>
             <Col span={6}>
               <Text type="secondary">משך כולל:</Text>
-              <div>{employment.total_duration?.display || '-'}</div>
+              <div>{formatDurationDisplay(employment.total_duration?.display) || '-'}</div>
             </Col>
             <Col span={6}>
               <Text type="secondary">משך עבודה בפועל:</Text>
-              <div>{employment.worked_duration?.display || '-'}</div>
+              <div>{formatDurationDisplay(employment.worked_duration?.display) || '-'}</div>
             </Col>
             {employment.gaps_count > 0 && (
               <>
@@ -63,7 +63,7 @@ export const EmploymentDetails: React.FC<{
                 </Col>
                 <Col span={6}>
                   <Text type="secondary">משך פערים:</Text>
-                  <div>{employment.gap_duration?.display || '-'}</div>
+                  <div>{formatDurationDisplay(employment.gap_duration?.display) || '-'}</div>
                 </Col>
               </>
             )}

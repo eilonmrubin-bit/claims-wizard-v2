@@ -74,15 +74,16 @@ def too_new_message(version: tuple[int, ...]) -> str:
 
 
 def case_display_names(input_data: dict[str, Any]) -> tuple[str, str | None, str | None]:
-    """(case name, worker name, defendant name) as shown to the user."""
-    metadata = input_data.get("case_metadata") or {}
-    personal = input_data.get("personal_details") or {}
-    defendant = input_data.get("defendant_details") or {}
+    """(case name, worker name, defendant name) as shown to the user. Tolerates null/garbage values."""
+    input_data = _as_dict(input_data)
+    metadata = _as_dict(input_data.get("case_metadata"))
+    personal = _as_dict(input_data.get("personal_details"))
+    defendant = _as_dict(input_data.get("defendant_details"))
     worker = " ".join(
-        part.strip() for part in (personal.get("first_name") or "", personal.get("last_name") or "") if part.strip()
+        part.strip() for part in (_as_str(personal.get("first_name")), _as_str(personal.get("last_name"))) if part.strip()
     ) or None
-    defendant_name = (defendant.get("name") or "").strip() or None
-    case_name = (metadata.get("case_name") or "").strip()
+    defendant_name = _as_str(defendant.get("name")).strip() or None
+    case_name = _as_str(metadata.get("case_name")).strip()
     return case_name, worker, defendant_name
 
 
@@ -150,6 +151,7 @@ class LoadResult:
     needs_recalculation: bool = True
     error: str | None = None
     version_warning: str | None = None
+    last_modified: str | None = None  # ISO datetime of the last save
     # True when the file held results from another program version (they are dropped)
     version_changed: bool = False
 
@@ -272,8 +274,19 @@ def load_case(case_id: str) -> LoadResult:
         cache=cache if not needs_recalculation else None,
         needs_recalculation=needs_recalculation,
         version_warning=version_warning,
+        last_modified=case_data.get("last_modified_at") or None,
         version_changed=version_changed and bool(cache),
     )
+
+
+def _as_dict(value) -> dict:
+    """Return value if it is a dict, else an empty dict (tolerates null/garbage in case files)."""
+    return value if isinstance(value, dict) else {}
+
+
+def _as_str(value) -> str:
+    """Return value if it is a string, else an empty string."""
+    return value if isinstance(value, str) else ""
 
 
 def list_cases() -> list[CaseMetaInfo]:
@@ -294,7 +307,9 @@ def list_cases() -> list[CaseMetaInfo]:
         except (json.JSONDecodeError, IOError):
             continue
 
-        input_data = data.get("input") or {}
+        if not isinstance(data, dict):
+            continue
+        input_data = _as_dict(data.get("input"))
         case_name, worker_name, defendant_name = case_display_names(input_data)
 
         cases.append(CaseMetaInfo(
@@ -302,9 +317,9 @@ def list_cases() -> list[CaseMetaInfo]:
             case_name=case_name,
             worker_name=worker_name,
             defendant_name=defendant_name,
-            last_modified=data.get("last_modified_at", ""),
-            created_at=data.get("created_at", ""),
-            has_results=bool(data.get("cache", {}).get("ssot")),
+            last_modified=_as_str(data.get("last_modified_at")),
+            created_at=_as_str(data.get("created_at")),
+            has_results=bool(_as_dict(data.get("cache")).get("ssot")),
         ))
 
     # Sort by last_modified descending
@@ -351,7 +366,7 @@ def search_cases(query: str) -> list[CaseMetaInfo]:
     matches = []
     for case in all_cases:
         if (
-            query_lower in case.case_name.lower()
+            query_lower in (case.case_name or "").lower()
             or (case.worker_name and query_lower in case.worker_name.lower())
             or (case.defendant_name and query_lower in case.defendant_name.lower())
         ):

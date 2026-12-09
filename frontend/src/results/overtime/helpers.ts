@@ -1,11 +1,11 @@
 import type { ShiftData } from '../types';
-import { formatDate } from '../format';
+import { formatDate, isoDayOfWeek } from '../format';
 
-// Helper: format datetime to time only
+// Helper: format datetime to time only ('YYYY-MM-DDTHH:MM[:SS]', no timezone conversion)
 export const formatTime = (datetime: string | undefined): string => {
   if (!datetime) return '-';
-  const d = new Date(datetime);
-  return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+  const m = /T(\d{2}):(\d{2})/.exec(datetime);
+  return m ? `${m[1]}:${m[2]}` : '-';
 };
 
 // Helper: format datetime to date and time
@@ -30,23 +30,22 @@ export const getClaimLabel = (tier: number, inRest: boolean): string => {
   return `${claimPct[`${tier}-${inRest}`]}%`;
 };
 
-// Helper: get tier color
+// Helper: get tier tag colour (AntD preset names, adapted to light/dark by the theme algorithm)
 export const getTierColor = (tier: number, inRest: boolean): string => {
   if (inRest) {
-    if (tier === 0) return 'var(--c-danger)'; // Light red - 150% מנוחה רגיל
-    if (tier === 1) return 'var(--c-danger)'; // Medium red - 175%
-    return '#E74C3C';                  // Dark red - 200%
+    if (tier === 0) return 'volcano'; // 150% (rest)
+    if (tier === 1) return 'red';     // 175% (rest)
+    return 'magenta';                 // 200% (rest)
   }
-  if (tier === 0) return 'var(--c-text-2)'; // Light cyan for regular 100%
-  if (tier === 1) return 'var(--c-warn)'; // Yellow for 125%
-  return 'var(--c-warn)'; // Orange for 150%
+  if (tier === 0) return 'default';   // 100%
+  if (tier === 1) return 'gold';      // 125%
+  return 'orange';                    // 150%
 };
 
 // Helper: translate day of week from number
 export const dayOfWeekFromDate = (dateStr: string): string => {
-  const d = new Date(dateStr);
   const days = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
-  return days[d.getDay()];
+  return days[isoDayOfWeek(dateStr)] ?? '';
 };
 
 // Helper: translate threshold reason to Hebrew
