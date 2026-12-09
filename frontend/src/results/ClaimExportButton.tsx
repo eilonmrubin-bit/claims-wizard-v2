@@ -11,6 +11,7 @@ import { Button, message } from 'antd';
 import { FileWordOutlined } from '@ant-design/icons';
 import type { SSOTInput } from '../types';
 import { exportAndOpen, partiesTitle, safeFileName } from './exportDelivery';
+import { ShowInFolderButton } from './ShowInFolderButton';
 
 interface Props {
   ssot: { input?: object } & object;
@@ -21,6 +22,8 @@ interface Props {
 
 export const ClaimExportButton: React.FC<Props> = ({ ssot, input, workerName, defendantName }) => {
   const [busy, setBusy] = useState(false);
+
+  const fileName = safeFileName(partiesTitle('כתב תביעה', workerName, defendantName), '.docx');
 
   const exportClaim = async () => {
     setBusy(true);
@@ -39,7 +42,7 @@ export const ClaimExportButton: React.FC<Props> = ({ ssot, input, workerName, de
       await exportAndOpen(
         '/export/claim',
         { ssot: merged },
-        safeFileName(partiesTitle('כתב תביעה', workerName, defendantName), '.docx'),
+        fileName,
         'Word',
         'הפקת כתב התביעה נכשלה',
       );
@@ -51,8 +54,11 @@ export const ClaimExportButton: React.FC<Props> = ({ ssot, input, workerName, de
   };
 
   return (
-    <Button type="primary" icon={<FileWordOutlined />} loading={busy} onClick={exportClaim}>
-      הפק כתב תביעה
-    </Button>
+    <span className="export-pair">
+      <Button type="primary" icon={<FileWordOutlined />} loading={busy} onClick={exportClaim}>
+        הפק כתב תביעה
+      </Button>
+      <ShowInFolderButton fileName={fileName} />
+    </span>
   );
 };

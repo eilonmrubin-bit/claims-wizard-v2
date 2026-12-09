@@ -7,6 +7,9 @@
  */
 import { message } from 'antd';
 
+/** Window event after an export was saved in the exports folder: { requested, saved } file names */
+export const EXPORT_SAVED = 'claims-wizard:export-saved';
+
 /** File name without characters Windows forbids, at most 120 characters plus the extension. */
 export function safeFileName(base: string, ext: string): string {
   const safe = [...base].filter(c => c >= ' ').join('').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
@@ -44,6 +47,7 @@ export async function exportAndOpen(
     const info = await r.clone().json().catch(() => null);
     if (info?.opened) {
       message.success(`נפתח ב-${program}. נשמר בתיקייה מסמכים › אשף התביעות`);
+      window.dispatchEvent(new CustomEvent(EXPORT_SAVED, { detail: { requested: fileName, saved: info.file_name } }));
       return r;
     }
   }

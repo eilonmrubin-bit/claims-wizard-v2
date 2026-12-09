@@ -180,3 +180,27 @@ class TestFramework:
         assert "6% - חלק מעביד (ומיום 01.07.2018 בשיעור 7.1%)" in rate_line("2017-01-01", "2019-12-31")
         assert "7.1% - חלק מעביד" in rate_line("2019-01-01", "2020-12-31")
         assert "(ומיום" not in rate_line("2019-01-01", "2020-12-31")
+
+
+class TestShowInFolder:
+    """"הצג בתיקייה": only a bare file name inside the exports folder, only on Windows."""
+
+    def test_saved_file_found_and_shown(self, monkeypatch, tmp_path):
+        from app import main, winpaths
+        monkeypatch.setattr(main.sys, "platform", "win32")
+        monkeypatch.setattr(winpaths, "exports_dir", lambda: tmp_path)
+        shown = []
+        monkeypatch.setattr(winpaths, "show_in_explorer", lambda p: shown.append(p) or True)
+        (tmp_path / "כתב תביעה.docx").write_bytes(b"PK")
+        assert client.get("/export/saved", params={"name": "כתב תביעה.docx"}).json() == {"exists": True}
+        assert client.post("/export/show", json={"file_name": "כתב תביעה.docx"}).json() == {"shown": True}
+        assert shown == [tmp_path / "כתב תביעה.docx"]
+
+    def test_paths_and_missing_files_refused(self, monkeypatch, tmp_path):
+        from app import main, winpaths
+        monkeypatch.setattr(main.sys, "platform", "win32")
+        monkeypatch.setattr(winpaths, "exports_dir", lambda: tmp_path / "exports")
+        (tmp_path / "secret.docx").write_bytes(b"PK")
+        assert client.get("/export/saved", params={"name": "../secret.docx"}).json() == {"exists": False}
+        assert client.post("/export/show", json={"file_name": "../secret.docx"}).status_code == 404
+        assert client.post("/export/show", json={"file_name": "x.docx"}).status_code == 404
