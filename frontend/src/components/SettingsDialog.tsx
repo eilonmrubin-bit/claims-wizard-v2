@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, Modal, Segmented, Switch, message } from 'antd';
 import {
+  BarChartOutlined,
   BgColorsOutlined,
   FolderOpenOutlined,
   InfoCircleOutlined,
@@ -10,6 +11,8 @@ import {
   QuestionCircleOutlined,
   UndoOutlined,
 } from '@ant-design/icons';
+import ShortcutTable from './ShortcutTable';
+import { KeyboardGlyph } from './StatusGlyph';
 import { usePreferences, useThemePreference } from '../preferences';
 import type { Preferences } from '../preferences';
 
@@ -19,13 +22,15 @@ interface Info {
   can_open_folder: boolean;
 }
 
-type SectionKey = 'look' | 'cases' | 'help' | 'window' | 'about';
+type SectionKey = 'look' | 'cases' | 'results' | 'help' | 'window' | 'keys' | 'about';
 
 const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
   { key: 'look', title: 'מראה', icon: <BgColorsOutlined /> },
   { key: 'cases', title: 'תיקים', icon: <FileTextOutlined /> },
+  { key: 'results', title: 'תוצאות', icon: <BarChartOutlined /> },
   { key: 'help', title: 'עזרה', icon: <QuestionCircleOutlined /> },
   { key: 'window', title: 'חלון', icon: <DesktopOutlined /> },
+  { key: 'keys', title: 'קיצורי מקלדת', icon: <KeyboardGlyph /> },
   { key: 'about', title: 'מידע', icon: <InfoCircleOutlined /> },
 ];
 
@@ -57,10 +62,8 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
       .catch(() => setInfo(null));
   }, [open, info]);
 
-  const set = async (changes: Partial<Preferences>, note?: string) => {
-    const ok = await update(changes);
-    if (!ok) message.error('השמירה נכשלה');
-    else if (note) message.info(note);
+  const set = async (changes: Partial<Preferences>) => {
+    if (!(await update(changes))) message.error('השמירה נכשלה');
   };
 
   const openFolder = async () => {
@@ -190,6 +193,21 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
             </>
           )}
 
+          {section === 'results' && (
+            <>
+              <h3>תצוגת תוצאות</h3>
+              <Row title="סכומי ביניים בסיכום" help="בכרטיס סיכום התביעה: הסכום לפני התיישנות, הסכום שהתיישן וקיזוז הפרשות המעסיק, גם כשהם אפס. כבוי: מוצגים רק כשהם מפחיתים מהסכום.">
+                <Switch checked={prefs.show_all_totals} onChange={(on) => set({ show_all_totals: on })} />
+              </Row>
+              <Row title="עמודות ללא סכומים" help="בטבלת פירוט הזכויות: עמודות ההתיישנות וניכוי המעסיק, גם כשאין בהן סכומים. כבוי: מוצגות רק כשיש בהן סכום.">
+                <Switch checked={prefs.show_empty_columns} onChange={(on) => set({ show_empty_columns: on })} />
+              </Row>
+              <Row title="מועד ההתיישנות ללא הקפאה" help="בכרטיס ההתיישנות, כשיש הקפאה: קו מקווקו במועד שבו הייתה מתחילה התקופה הנתבעת אילו לא היו הקפאות.">
+                <Switch checked={prefs.show_base_limitation} onChange={(on) => set({ show_base_limitation: on })} />
+              </Row>
+            </>
+          )}
+
           {section === 'help' && (
             <>
               <h3>עזרה</h3>
@@ -212,7 +230,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
               <Row title="מצב חלון בהפעלה" help="יחול בהפעלה הבאה">
                 <Segmented
                   value={prefs.window_mode}
-                  onChange={(v) => set({ window_mode: v as Preferences['window_mode'] }, 'יחול בהפעלה הבאה')}
+                  onChange={(v) => set({ window_mode: v as Preferences['window_mode'] })}
                   options={[
                     { value: 'maximized', label: 'מוגדל' },
                     { value: 'fullscreen', label: 'מסך מלא' },
@@ -223,6 +241,13 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
             </>
           )}
 
+          {section === 'keys' && (
+            <>
+              <h3>קיצורי מקלדת</h3>
+              <ShortcutTable />
+            </>
+          )}
+
           {section === 'about' && (
             <>
               <h3>מידע</h3>
@@ -230,16 +255,6 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                 <span className="set-value">
                   <span dir="ltr">{info?.app_version ?? '…'}</span>
                   {info?.app_version?.startsWith('0.') && ' (בטא)'}
-                </span>
-              </Row>
-              <Row title="קיצורי מקלדת">
-                <span className="set-value">Ctrl+S שמירה · Ctrl+Z בטל · Ctrl+Y או Ctrl+Shift+Z בצע שוב · F11 מסך מלא</span>
-              </Row>
-              <Row title="עורך הדפוסים">
-                <span className="set-value">
-                  Ctrl+C העתק יום · Ctrl+V הדבק · Delete נקה · חיצים מעבר בין ימים ·
-                  Ctrl+לחיצה או Shift+לחיצה (או Shift+חיצים) בחירת כמה ימים · Esc סיום העתקה ·
-                  בדפוס מחזורי, על כותרת השבוע: Ctrl+C העתק שבוע · Ctrl+V הדבק שבוע
                 </span>
               </Row>
             </>

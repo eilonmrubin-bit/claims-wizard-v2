@@ -5,7 +5,8 @@
  * Purely navigational: it reads completion status, it does not calculate anything.
  */
 import { useEffect, useRef, useState } from 'react';
-import { CheckOutlined, ExclamationOutlined, CalculatorOutlined, WarningOutlined } from '@ant-design/icons';
+import { CalculatorOutlined, WarningOutlined } from '@ant-design/icons';
+import { CheckGlyph, ExclamationGlyph } from './StatusGlyph';
 import { setTerminationReasonConfirmed } from '../hooks/useFormProgress';
 import type { ProgressItem, ValidationWarning } from '../hooks/useFormProgress';
 import { computeSectionStatus, scrollToSection } from './formSections';
@@ -138,12 +139,12 @@ export default function FormNavigator({
                 aria-current={current === s.key ? 'step' : undefined}
               >
                 <span className="form-nav-num">
-                  {st.state === 'done' ? <CheckOutlined /> : st.state === 'missing' ? <ExclamationOutlined /> : i + 1}
+                  {st.state === 'done' ? <CheckGlyph /> : st.state === 'missing' ? <ExclamationGlyph /> : i + 1}
                 </span>
                 <span className="form-nav-text">
                   <span className="form-nav-title">{s.title}</span>
                   {st.state === 'missing' && (
-                    <span className="form-nav-sub">{st.summary}</span>
+                    <span className="form-nav-sub" title={st.summary}>{st.summary}</span>
                   )}
                 </span>
               </button>
@@ -174,14 +175,8 @@ export default function FormNavigator({
 
 /** Small status chip shown in each section header */
 export function SectionStatusChip({ status }: { status: SectionStatus }) {
-  if (status.state === 'done') return <span className="section-chip chip-done"><CheckOutlined /><span>הושלם</span></span>;
-  if (status.state === 'missing')
-    return (
-      <span className="section-chip chip-missing">
-        <ExclamationOutlined />
-        <span>{status.summary}</span>
-      </span>
-    );
+  if (status.state === 'done') return <span className="section-chip chip-done"><CheckGlyph /><span>הושלם</span></span>;
+  if (status.state === 'missing') return <span className="section-chip chip-missing">{status.summary}</span>;
   if (status.state === 'optional') return <span className="section-chip chip-optional">לא חובה</span>;
   return null;
 }

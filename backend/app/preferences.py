@@ -21,6 +21,10 @@ SCHEMA: dict[str, tuple] = {
     "autosave_delay": (3, 10, 30),
     "confirm_unsaved": (True, False),
     "window_mode": ("maximized", "fullscreen", "window"),
+    # Results display: details that usually add nothing, hidden unless switched on
+    "show_all_totals": (True, False),
+    "show_empty_columns": (True, False),
+    "show_base_limitation": (True, False),
 }
 
 DEFAULTS: dict = {
@@ -33,6 +37,9 @@ DEFAULTS: dict = {
     "autosave_delay": 3,
     "confirm_unsaved": True,
     "window_mode": "maximized",
+    "show_all_totals": False,
+    "show_empty_columns": False,
+    "show_base_limitation": False,
 }
 
 # Kept for callers that only need the window modes

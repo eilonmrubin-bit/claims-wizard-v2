@@ -2,6 +2,7 @@
  * Case session: open / new / leave the editor, global shortcuts, window title,
  * reopening the open case after a page reload.
  */
+import type { CalcError } from './calcErrors';
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { Button, message, Modal } from 'antd';
@@ -48,7 +49,7 @@ export function useCaseSession({
   autosaveOn: boolean;
   confirmUnsaved: boolean;
   setResult: Dispatch<SetStateAction<Record<string, unknown> | null>>;
-  setError: Dispatch<SetStateAction<string | null>>;
+  setError: Dispatch<SetStateAction<CalcError[] | null>>;
   modal: ModalApi;
 }) {
   const { caseId, hasUnsavedChanges, lastSavedAt, save, load, createNewCase, closeCase, markDirty } = autoSave;

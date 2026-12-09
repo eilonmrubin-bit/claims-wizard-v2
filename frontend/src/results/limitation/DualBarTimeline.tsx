@@ -1,3 +1,4 @@
+import { usePreferences } from '../../preferences';
 import { Tooltip } from 'antd';
 import type { FreezePeriodApplied, LimitationWindow } from '../types';
 import { formatCurrency } from '../format';
@@ -65,6 +66,7 @@ export const DualBarTimeline: React.FC<Props> = ({
 }) => {
   const eff = toDay(w.effective_window_start);
   const base = toDay(w.base_window_start);
+  const showBase = usePreferences().prefs.show_base_limitation;
   const extensionDays = Math.round((base - eff) / DAY_MS);
   const claimDisplay = w.claimable_duration?.display;
 
@@ -124,7 +126,7 @@ export const DualBarTimeline: React.FC<Props> = ({
               </Tooltip>
             );
           })}
-          {extensionDays > 0 && (
+          {extensionDays > 0 && showBase && (
             <Marker
               span={span} day={base} kind="dashed" place="below"
               label={<><bdi>{dayToDisplay(base)}</bdi><br />ללא הקפאה</>}
