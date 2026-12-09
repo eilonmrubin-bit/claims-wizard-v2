@@ -214,7 +214,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
           {section === 'help' && (
             <>
               <h3>עזרה</h3>
-              <Row title="פתיחת חלונות עזרה">
+              <Row title="פתיחת כלי העזרה">
                 <Segmented
                   value={prefs.help_mode}
                   onChange={(v) => set({ help_mode: v as Preferences['help_mode'] })}
