@@ -1,4 +1,5 @@
-import { Alert, Table, Typography } from 'antd';
+import { Alert, Typography } from 'antd';
+import { ResultTable as Table } from '../ResultTable';
 import type { ClaimSummary, OvertimeAlternativeResult } from '../types';
 import { formatCurrency } from '../format';
 import { ExcelExportButton } from '../ExcelExportButton';

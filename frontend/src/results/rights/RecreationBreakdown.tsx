@@ -1,16 +1,6 @@
 import { useState } from 'react';
-import {
-  Card,
-  Table,
-  Statistic,
-  Tag,
-  Row,
-  Col,
-  Space,
-  Alert,
-  Button,
-  Modal,
-} from 'antd';
+import { Card, Statistic, Tag, Row, Col, Space, Alert, Button, Modal } from 'antd';
+import { ResultTable as Table } from '../ResultTable';
 import {
   GiftOutlined,
 } from '@ant-design/icons';

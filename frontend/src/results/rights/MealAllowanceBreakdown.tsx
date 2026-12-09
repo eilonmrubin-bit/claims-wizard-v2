@@ -1,13 +1,5 @@
-import {
-  Card,
-  Table,
-  Collapse,
-  Statistic,
-  Row,
-  Col,
-  Space,
-  Alert,
-} from 'antd';
+import { Card, Collapse, Statistic, Row, Col, Space, Alert } from 'antd';
+import { ResultTable as Table } from '../ResultTable';
 import {
   GiftOutlined,
 } from '@ant-design/icons';

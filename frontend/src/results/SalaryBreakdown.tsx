@@ -1,10 +1,5 @@
-import {
-  Card,
-  Table,
-  Typography,
-  Space,
-  Alert,
-} from 'antd';
+import { Card, Typography, Space, Alert } from 'antd';
+import { ResultTable as Table } from './ResultTable';
 import {
   WarningOutlined,
   DollarOutlined,

@@ -1,13 +1,5 @@
-import {
-  Card,
-  Table,
-  Collapse,
-  Statistic,
-  Row,
-  Col,
-  Space,
-  Divider,
-} from 'antd';
+import { Card, Collapse, Statistic, Row, Col, Space, Divider } from 'antd';
+import { ResultTable as Table } from '../ResultTable';
 import {
   CarOutlined,
 } from '@ant-design/icons';
