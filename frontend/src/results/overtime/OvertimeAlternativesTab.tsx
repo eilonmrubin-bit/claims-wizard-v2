@@ -1,6 +1,7 @@
 import { Alert, Table, Typography } from 'antd';
 import type { ClaimSummary, OvertimeAlternativeResult } from '../types';
 import { formatCurrency } from '../format';
+import { ExcelExportButton } from '../ExcelExportButton';
 
 // תחשיבים חלופיים לשעות נוספות — למשא ומתן בלבד (overtime-calculation/SKILL.md)
 
@@ -32,7 +33,8 @@ const ltr = (text: string) => <span dir="ltr" style={{ display: 'inline-block', 
 export const OvertimeAlternativesTab: React.FC<{
   alternatives: OvertimeAlternativeResult[];
   summary?: ClaimSummary;
-}> = ({ alternatives, summary }) => {
+  ssot?: unknown;
+}> = ({ alternatives, summary, ssot }) => {
   const otRow = summary?.per_right.find((r) => r.right_id === 'overtime');
   const legalAmount = Number(otRow?.after_deductions ?? 0);
   const claimTotal = Number(summary?.total_after_deductions ?? 0);
@@ -111,6 +113,16 @@ export const OvertimeAlternativesTab: React.FC<{
         הסכומים אחרי התיישנות ואחרי קיזוז שעות נוספות ששולמו, כמו בחישוב לפי החוק. "סך התביעה" הוא סך כל הזכויות אם שעות
         נוספות מחושבות לפי אותה שורה.
       </Typography.Paragraph>
+      {ssot != null && (
+        <ExcelExportButton
+          ssot={ssot}
+          workerName={summary?.employment_summary?.worker_name}
+          defendantName={summary?.employment_summary?.defendant_name}
+          endpoint="/export/excel/alternatives"
+          label="תחשיב חלופי לאקסל"
+          filePrefix="תחשיב חלופי"
+        />
+      )}
     </div>
   );
 };
