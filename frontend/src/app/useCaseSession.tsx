@@ -37,6 +37,7 @@ export function useCaseSession({
   setResult,
   setError,
   modal,
+  onCaseLoaded,
 }: {
   autoSave: AutoSave;
   formData: SSOTInput;
@@ -51,6 +52,8 @@ export function useCaseSession({
   setResult: Dispatch<SetStateAction<Record<string, unknown> | null>>;
   setError: Dispatch<SetStateAction<CalcError[] | null>>;
   modal: ModalApi;
+  /** A case was opened: its saved results are valid (fresh), or it had results that must be recalculated */
+  onCaseLoaded: (input: SSOTInput, results: 'fresh' | 'recalculate' | 'none') => void;
 }) {
   const { caseId, hasUnsavedChanges, lastSavedAt, save, load, createNewCase, closeCase, markDirty } = autoSave;
 
@@ -63,16 +66,14 @@ export function useCaseSession({
     const res = await load(loadCaseId);
     if (res.success && res.input) {
       // The loaded case is the start of the undo history
-      replaceState(normalizeInput(res.input));
+      const input = normalizeInput(res.input);
+      replaceState(input);
       setResult((res.cache?.ssot as Record<string, unknown> | undefined) ?? null);
       setError(null);
       setViewMode('editor');
       if (res.version_warning) message.warning(res.version_warning);
-      if (res.version_changed) {
-        message.info('התיק נשמר בגרסה אחרת של התוכנה. לחצו "חשב זכויות" כדי לראות תוצאות');
-      } else if (res.results_outdated) {
-        message.info('התיק השתנה מאז החישוב האחרון. לחצו "חשב זכויות" כדי לראות תוצאות');
-      }
+      // Results saved by another version, or before the last change, are recalculated at once
+      onCaseLoaded(input, res.cache?.ssot ? 'fresh' : res.version_changed || res.results_outdated ? 'recalculate' : 'none');
       return true;
     }
     message.error(res.error || 'שגיאה בטעינת התיק');

@@ -21,6 +21,8 @@ interface Props {
   onOpenSection: (key: string) => void;
   onCalculate: () => void;
   isCalculating: boolean;
+  /** Results match the form: nothing to recalculate */
+  resultsCurrent?: boolean;
 }
 
 export default function FormNavigator({
@@ -32,6 +34,7 @@ export default function FormNavigator({
   onOpenSection,
   onCalculate,
   isCalculating,
+  resultsCurrent = false,
 }: Props) {
   const [current, setCurrent] = useState<string>(sections[0]?.key ?? '');
 
@@ -164,7 +167,7 @@ export default function FormNavigator({
         </div>
       )}
 
-      <button type="button" className="form-nav-calc" onClick={onCalculate} disabled={isCalculating}>
+      <button type="button" className="form-nav-calc" onClick={onCalculate} disabled={isCalculating || resultsCurrent} title={resultsCurrent ? 'התוצאות מעודכנות' : undefined}>
         <CalculatorOutlined />
         <span>חשב זכויות</span>
       </button>

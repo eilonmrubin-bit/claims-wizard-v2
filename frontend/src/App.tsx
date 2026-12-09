@@ -116,6 +116,8 @@ function App() {
   const [viewMode, setViewModeRaw] = useState<'home' | 'list' | 'editor'>(() => cachedPreferences().start_screen);
   // Inside the editor: form or results screen. Every screen change (and every case opened) starts on the form.
   const [resultsOpen, setResultsOpen] = useState(false);
+  // The input the shown results were calculated from: unchanged form = results are current, no recalculation
+  const [calcKey, setCalcKey] = useState<string | null>(null);
   const setViewMode: typeof setViewModeRaw = (v) => { setResultsOpen(false); setViewModeRaw(v); };
   // Once the saved preferences arrive, honour the chosen start screen (only before the user moved on)
   const startApplied = useRef(false);
@@ -132,7 +134,7 @@ function App() {
     enabled: viewMode === 'editor' && prefs.autosave,
     warnOnUnload: prefs.confirm_unsaved,
   });
-  const { caseId, saveStatus, lastSavedAt, hasUnsavedChanges, save, markDirty } = autoSave;
+  const { saveStatus, lastSavedAt, hasUnsavedChanges, save, markDirty } = autoSave;
 
   const [modal, modalHolder] = Modal.useModal();
   const [editorTab, setEditorTab] = useState('form');
@@ -157,6 +159,10 @@ function App() {
     setResult,
     setError,
     modal,
+    onCaseLoaded: (input, results) => {
+      setCalcKey(results === 'fresh' ? JSON.stringify(input) : null);
+      if (results === 'recalculate') void calculation.handleCalculate(input, true, true);
+    },
   });
   const { handleLoadCase, handleNewCase } = session;
   const handleBackToList = () => { void session.handleLeaveEditor('list'); };
@@ -202,7 +208,12 @@ function App() {
   const snapHandlers = useSnapHandlers({ formData, updateField, snapSelections, setSnapSelections });
   const listHandlers = useListHandlers({ formData, updateField, getDefaultSpan: patternHandlers.getDefaultSpan });
   const { withVacationUsedDays } = listHandlers;
-  const calculation = useCalculation({ formData, caseId, save, setLoading, setError, setResult, showResults: () => showEditorView('results') });
+  const calculation = useCalculation({
+    formData, save, setLoading, setError, setResult,
+    showResults: () => showEditorView('results'),
+    onCalculated: (input) => setCalcKey(JSON.stringify(input)),
+  });
+  const resultsCurrent = useMemo(() => !!result && calcKey === JSON.stringify(formData), [result, calcKey, formData]);
   const { handleCalculate } = calculation;
   const jsonTabHandlers = useJsonTab({
     formData,
@@ -261,6 +272,7 @@ function App() {
           editorView={editorView}
           setEditorView={showEditorView}
           hasResult={!!result}
+          resultsCurrent={resultsCurrent}
           handleCalculate={handleCalculate}
           setViewMode={setViewMode}
           setSettingsOpen={setSettingsOpen}
@@ -294,6 +306,7 @@ function App() {
               onOpenSection={openSection}
               onCalculate={() => handleCalculate()}
               isCalculating={loading}
+              resultsCurrent={resultsCurrent}
             />
           </aside>
         )}
@@ -501,6 +514,8 @@ function App() {
                       icon={<CalculatorOutlined />}
                       onClick={() => handleCalculate()}
                       loading={loading}
+                      disabled={resultsCurrent}
+                      title={resultsCurrent ? 'התוצאות מעודכנות' : undefined}
                       style={{ minWidth: 200, height: 48, fontSize: 18 }}
                     >
                       חשב זכויות

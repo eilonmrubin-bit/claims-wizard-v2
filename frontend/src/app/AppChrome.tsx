@@ -20,6 +20,8 @@ type AppChromeProps = {
   editorView: EditorView;
   setEditorView: (v: EditorView) => void;
   hasResult: boolean;
+  /** Results match the form: nothing to recalculate */
+  resultsCurrent: boolean;
   handleCalculate: Calculation['handleCalculate'];
   setViewMode: Dispatch<SetStateAction<ViewMode>>;
   setSettingsOpen: Dispatch<SetStateAction<boolean>>;
@@ -41,6 +43,7 @@ export default function AppChrome({
   editorView,
   setEditorView,
   hasResult,
+  resultsCurrent,
   handleCalculate,
   setViewMode,
   setSettingsOpen,
@@ -110,9 +113,11 @@ export default function AppChrome({
             </Tooltip>
           </div>
           <div className="toolbar-group">
-            <button type="button" className="tb-btn tb-btn-primary" onClick={() => handleCalculate()} disabled={loading}>
-              <CalculatorOutlined /><span>חשב זכויות</span>
-            </button>
+            <Tooltip title={resultsCurrent ? 'התוצאות מעודכנות' : ''}>
+              <button type="button" className="tb-btn tb-btn-primary" onClick={() => handleCalculate()} disabled={loading || resultsCurrent}>
+                <CalculatorOutlined /><span>חשב זכויות</span>
+              </button>
+            </Tooltip>
           </div>
         </>
       )}
