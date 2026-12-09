@@ -1910,6 +1910,13 @@ body.wp-copy-mode .week-panel {
   overflow: visible;
 }
 
+/* Dark mode: pop-up messages ("החישוב הושלם בהצלחה"). They share the app's theme (see
+   app/staticPopupTheme.tsx), but their own background variable comes only from the light
+   theme, so point it at the dark elevated background */
+html[data-theme='dark'] .ant-message {
+  --ant-message-content-bg: var(--ant-color-bg-elevated);
+}
+
 /* Dark mode: primary actions in gold with dark text, so they stand out on graphite */
 [data-theme='dark'] .ant-btn-primary:not(.ant-btn-dangerous),
 [data-theme='dark'] .tb-btn-primary,

@@ -37,6 +37,7 @@ import { useCaseSession } from './app/useCaseSession';
 import ErrorBoundary from './app/ErrorBoundary';
 import { buildTheme } from './app/theme';
 import AntdDarkVars, { APP_CSS_VAR_KEY } from './app/AntdDarkVars';
+import { useStaticPopupTheme } from './app/staticPopupTheme';
 import { FORM_SECTIONS } from './app/constants';
 import { createEmptyInput } from './app/helpers';
 import type { EditorSectionProps, SeniorityUnit } from './app/types';
@@ -85,6 +86,8 @@ function App() {
     const t = buildTheme('light');
     return { ...t, token: { ...t.token, motion: motionOn }, cssVar: { key: APP_CSS_VAR_KEY } };
   }, [motionOn]);
+  // message / notification / Modal.confirm get the same theme (and dark colours)
+  useStaticPopupTheme(antdTheme);
   const [openSections, setOpenSections] = useState<string[]>(FORM_SECTIONS.map((s) => s.key));
   const openSection = (key: string) =>
     setOpenSections((prev) => (prev.includes(key) ? prev : [...prev, key]));
