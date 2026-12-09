@@ -7,7 +7,7 @@
   --lim-expired-ink: #5A6170;
   --lim-worked: #2F3437;
   --lim-worked-ink: #FFFFFF;
-  --lim-freeze: #5B6B8C;
+  --lim-freeze: #2F3437;
 }
 
 [data-theme='dark'] .lim {
@@ -17,7 +17,7 @@
   --lim-expired-ink: #A3AAB6;
   --lim-worked: #E6E8EB;
   --lim-worked-ink: #1F2228;
-  --lim-freeze: #8FA3C9;
+  --lim-freeze: #E6E8EB;
 }
 
 .lim-lead {

@@ -890,8 +890,59 @@ body {
   border-radius: 0 !important;
 }
 
+/* Tags stay in the palette: antd's rainbow presets map to three tones.
+   Neutral (graphite) for information, gold for amounts and highlights, red only for loss/negative. */
+.ant-tag.ant-tag-blue,
+.ant-tag.ant-tag-geekblue,
+.ant-tag.ant-tag-cyan,
+.ant-tag.ant-tag-purple,
+.ant-tag.ant-tag-magenta,
+.ant-tag.ant-tag-green,
+.ant-tag.ant-tag-lime,
+.ant-tag.ant-tag-success,
+.ant-tag.ant-tag-processing {
+  color: var(--c-text) !important;
+  background: var(--c-surface-2) !important;
+  border-color: var(--c-border) !important;
+}
+
+.ant-tag.ant-tag-gold,
+.ant-tag.ant-tag-orange,
+.ant-tag.ant-tag-yellow,
+.ant-tag.ant-tag-volcano,
+.ant-tag.ant-tag-warning {
+  color: var(--c-accent) !important;
+  background: var(--c-accent-bg) !important;
+  border-color: transparent !important;
+}
+
+.ant-tag.ant-tag-red,
+.ant-tag.ant-tag-error {
+  color: var(--c-danger) !important;
+  background: var(--c-danger-bg) !important;
+  border-color: transparent !important;
+}
+
 .ant-alert {
   border-radius: 0 !important;
+}
+
+/* Alerts in the palette: information and success neutral, warning gold. Only errors are red. */
+.ant-alert.ant-alert-info,
+.ant-alert.ant-alert-success {
+  background: var(--c-surface-2) !important;
+  border-color: var(--c-border) !important;
+}
+
+.ant-alert.ant-alert-warning {
+  background: var(--c-accent-bg) !important;
+  border-color: transparent !important;
+}
+
+.ant-alert.ant-alert-info .ant-alert-icon,
+.ant-alert.ant-alert-success .ant-alert-icon,
+.ant-alert.ant-alert-warning .ant-alert-icon {
+  color: var(--c-accent) !important;
 }
 
 /* Dropdowns / pickers keep the clean Office look */
@@ -2394,15 +2445,17 @@ html.motion-off { scroll-behavior: auto !important; }
   color: var(--c-text);
 }
 .guide-page-head {
+  /* Same height, padding and background as the main toolbar, so "מסך הבית" stays in place */
   flex: none;
+  height: 44px;
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 10px 20px;
-  background: var(--c-surface);
+  gap: 4px;
+  padding: 0 10px;
+  background: var(--c-surface-2);
   border-bottom: 1px solid var(--c-border);
 }
-.guide-page-title { margin: 0; font-size: 22px; font-family: var(--doc-font); }
+.guide-page-title { margin: 0 12px; font-size: 20px; font-family: var(--doc-font); }
 .guide-page .guide-layout { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin-inline: auto; }
 .guide-page .guide-body { overscroll-behavior: contain; }
 .guide-layout { display: flex; height: 100%; }

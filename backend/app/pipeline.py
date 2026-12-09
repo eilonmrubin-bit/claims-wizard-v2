@@ -341,11 +341,11 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
 
         # Step 1: Weaver — all three input axes are required (PIPELINE.md: weaver validation failure = stop)
         missing_axes = [
-            ValidationError(type="missing_axis", message=f"חסרות {label} — יש להזין לפחות אחת", details={"axis": axis})
-            for axis, label, present in (
-                ("employment_periods", "תקופות העסקה", bool(ssot.input.employment_periods)),
-                ("work_patterns", "דפוסי עבודה", bool(work_patterns_resolved)),
-                ("salary_tiers", "מדרגות שכר", bool(ssot.input.salary_tiers)),
+            ValidationError(type="missing_axis", message=message, details={"axis": axis})
+            for axis, message, present in (
+                ("employment_periods", "לא הוזנה תקופת העסקה", bool(ssot.input.employment_periods)),
+                ("work_patterns", "לא הוזן דפוס עבודה", bool(work_patterns_resolved)),
+                ("salary_tiers", "לא הוזנה מדרגת שכר", bool(ssot.input.salary_tiers)),
             )
             if not present
         ]

@@ -58,9 +58,8 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
           </Form.Item>
         </Col>
       </Row>
-      <Typography.Text type="secondary">
-        רכיבים שהתוכנה לא מחשבת. רכיב עם סכום נכנס לכתב התביעה ולסכום התביעה.
-      </Typography.Text>
+      <Typography.Text strong>רכיבים נוספים</Typography.Text>
+      <Typography.Text type="secondary"> · לא מחושבים בתוכנה. סכום שמוזן נכנס לכתב התביעה ולסכום התביעה.</Typography.Text>
       <Row gutter={16} className="wrap-row" style={{ marginTop: 8 }}>
         {MANUAL_ITEMS.map((m) => (
           <Col span={8} key={m.key}>
@@ -71,6 +70,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
                 min={0}
                 style={{ width: '100%' }}
                 placeholder="סכום בש״ח"
+                addonAfter="₪"
               />
             </Form.Item>
           </Col>

@@ -12,11 +12,14 @@ interface DeleteItemButtonProps {
   confirm: boolean;
   /** Accessible name, e.g. "מחיקת תקופה 2" */
   ariaLabel: string;
+  /** Button text; "מחק" by default, the same on every list item */
   children?: ReactNode;
   size?: 'small' | 'middle';
+  /** Icon only, for tight spots (a week row in the cyclic editor) */
+  iconOnly?: boolean;
 }
 
-export function DeleteItemButton({ onDelete, confirm, ariaLabel, children, size }: DeleteItemButtonProps) {
+export function DeleteItemButton({ onDelete, confirm, ariaLabel, children, size, iconOnly }: DeleteItemButtonProps) {
   const button = (
     <Button
       type="text"
@@ -26,7 +29,7 @@ export function DeleteItemButton({ onDelete, confirm, ariaLabel, children, size 
       aria-label={ariaLabel}
       onClick={confirm ? undefined : onDelete}
     >
-      {children}
+      {iconOnly ? null : (children ?? 'מחק')}
     </Button>
   );
   if (!confirm) return button;

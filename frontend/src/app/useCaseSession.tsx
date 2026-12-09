@@ -70,8 +70,8 @@ export function useCaseSession({
       if (res.version_warning) message.warning(res.version_warning);
       if (res.version_changed) {
         message.info('התיק נשמר בגרסה אחרת של התוכנה. לחצו "חשב זכויות" כדי לראות תוצאות');
-      } else if (res.needs_recalculation && res.cache) {
-        message.info('התוצאות עשויות להיות לא עדכניות - מומלץ לחשב מחדש');
+      } else if (res.results_outdated) {
+        message.info('התיק השתנה מאז החישוב האחרון. לחצו "חשב זכויות" כדי לראות תוצאות');
       }
       return true;
     }

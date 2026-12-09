@@ -126,7 +126,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
 
   return (
     <div className="results-view">
-      <Title level={2} style={{ color: 'var(--c-warn)', textAlign: 'center', marginBottom: 24 }}>
+      <Title level={2} style={{ color: 'var(--c-text)', textAlign: 'center', marginBottom: 24 }}>
         תוצאות החישוב
       </Title>
 
@@ -334,14 +334,14 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
             effective_periods: ssot.effective_periods,
           }, exportName('תוצאות'))}
         >
-          ייצוא תוצאות
+          ייצוא תוצאות (למפתחים)
         </Button>
         <Button
           size="small"
           icon={<DownloadOutlined />}
           onClick={() => downloadJson(input ? { ...ssot, case_input: input } : ssot, exportName('כל נתוני החישוב'))}
         >
-          ייצוא כל נתוני החישוב
+          ייצוא כל נתוני החישוב (למפתחים)
         </Button>
       </div>
     </div>

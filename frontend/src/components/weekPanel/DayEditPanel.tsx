@@ -61,14 +61,14 @@ export const DayEditPanel: React.FC<DayEditPanelProps> = ({ day: selectedDay, in
         <>
           {/* Input mode selector */}
           <div style={{ marginBottom: 16 }}>
-            <span style={{ marginInlineEnd: 8 }}>אופן הזנה:</span>
+            <span style={{ marginInlineEnd: 8 }}>אופן הזנה</span>
             <Radio.Group
               value={inputMode}
               onChange={(e) => onInputModeChange(e.target.value)}
               size="small"
             >
-              <Radio value="time_range">טווח</Radio>
-              <Radio value="duration">אורך</Radio>
+              <Radio value="time_range">טווח (שעה-שעה)</Radio>
+              <Radio value="duration">אורך (שעות)</Radio>
             </Radio.Group>
           </div>
 

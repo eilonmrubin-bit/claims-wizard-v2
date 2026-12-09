@@ -11,6 +11,9 @@ import {
 import type { TotalEmployment, SeniorityTotals } from './types';
 import { formatDate, formatDurationDisplay } from './format';
 
+/** 6 → "6", 6.25 → "6.3" (one decimal only when needed) */
+const yearsText = (y?: number | null) => (y == null ? '-' : Number.isInteger(Number(y.toFixed(1))) ? y.toFixed(0) : y.toFixed(1));
+
 const { Title, Text } = Typography;
 
 // ============================================================================
@@ -37,11 +40,11 @@ export const EmploymentDetails: React.FC<{
           <>
             <Col span={6}>
               <Text type="secondary">יום עבודה ראשון:</Text>
-              <div className="ltr-number">{formatDate(employment.first_day)}</div>
+              <div><span className="ltr-number">{formatDate(employment.first_day)}</span></div>
             </Col>
             <Col span={6}>
               <Text type="secondary">יום עבודה אחרון:</Text>
-              <div className="ltr-number">{formatDate(employment.last_day)}</div>
+              <div><span className="ltr-number">{formatDate(employment.last_day)}</span></div>
             </Col>
             <Col span={6}>
               <Text type="secondary">משך כולל:</Text>
@@ -78,11 +81,11 @@ export const EmploymentDetails: React.FC<{
             </Col>
             <Col span={6}>
               <Text type="secondary">ותק אצל הנתבע:</Text>
-              <div>{seniority.at_defendant_months} חודשים ({seniority.at_defendant_years?.toFixed(1)} שנים)</div>
+              <div>{seniority.at_defendant_months} חודשים ({yearsText(seniority.at_defendant_years)} שנים)</div>
             </Col>
             <Col span={6}>
               <Text type="secondary">ותק ענפי כולל:</Text>
-              <div>{seniority.total_industry_months} חודשים ({seniority.total_industry_years?.toFixed(1)} שנים)</div>
+              <div>{seniority.total_industry_months} חודשים ({yearsText(seniority.total_industry_years)} שנים)</div>
             </Col>
             {seniority.prior_seniority_months > 0 && (
               <Col span={6}>

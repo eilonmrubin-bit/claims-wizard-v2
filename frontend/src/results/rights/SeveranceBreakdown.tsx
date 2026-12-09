@@ -246,13 +246,13 @@ export const SeveranceBreakdown: React.FC<{
       {/* Section 14 comparison alert */}
       {severance.section_14_comparison && (
         <Alert
-          type={severance.section_14_comparison.status === 'holds' ? 'success' : 'error'}
+          type={severance.section_14_comparison.status === 'holds' ? 'success' : 'warning'}
           showIcon
           style={{ marginBottom: 16 }}
           message={
             severance.section_14_comparison.status === 'holds'
-              ? `סעיף 14 עומד — הפרשות בפועל (${formatCurrency(severance.section_14_comparison.actual_deposits)}) ≥ הפרשות לפי צו ההרחבה (${formatCurrency(severance.section_14_comparison.required_contributions_total)})`
-              : `סעיף 14 נופל — הפרשות בפועל (${formatCurrency(severance.section_14_comparison.actual_deposits)}) < הפרשות לפי צו ההרחבה (${formatCurrency(severance.section_14_comparison.required_contributions_total)}). חסר: ${formatCurrency(Math.abs(severance.section_14_comparison.difference))}`
+              ? `סעיף 14 עומד: הפרשות בפועל ${formatCurrency(severance.section_14_comparison.actual_deposits)}, הפרשות לפי צו ההרחבה ${formatCurrency(severance.section_14_comparison.required_contributions_total)}`
+              : `סעיף 14 נופל: הפרשות בפועל ${formatCurrency(severance.section_14_comparison.actual_deposits)}, הפרשות לפי צו ההרחבה ${formatCurrency(severance.section_14_comparison.required_contributions_total)}. חסר ${formatCurrency(Math.abs(severance.section_14_comparison.difference))}`
           }
         />
       )}

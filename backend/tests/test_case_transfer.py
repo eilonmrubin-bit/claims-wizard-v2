@@ -73,6 +73,19 @@ def test_same_version_uses_cache(cases_dir):
     assert not result.version_changed
 
 
+def test_results_outdated_after_edit(cases_dir):
+    """A case edited after its calculation opens without results, and says so (results_outdated)."""
+    inp = _input()
+    _write_raw(cases_dir, "a1", {
+        "version": __version__, "input": {**inp, "case_metadata": {"case_name": "אחר", "notes": ""}},
+        "cache": {"input_hash": cases.compute_input_hash(inp), "ssot": {"x": 1}},
+    })
+    result = cases.load_case("a1")
+    assert result.success and result.cache is None and result.results_outdated
+    cases.save_case("a2", inp)
+    assert not cases.load_case("a2").results_outdated  # never calculated: nothing to report
+
+
 def test_newer_version_is_refused(cases_dir):
     _write_raw(cases_dir, "new", {"version": "99.0.0", "input": _input()})
     result = cases.load_case("new")

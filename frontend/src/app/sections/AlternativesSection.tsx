@@ -32,8 +32,7 @@ export default function AlternativesSection({ formData, updateField }: Alternati
   return (
     <div>
       <Typography.Paragraph type="secondary">
-        חישובים נוספים של שעות נוספות לצורך משא ומתן. החישוב לפי החוק נשאר הסכום הנתבע. החלופות מוצגות בתוצאות
-        לצידו, ואינן נכנסות לסיכום התביעה, לכתב התביעה או לנספח החישובים.
+        למשא ומתן בלבד. אינם נכנסים לסכום התביעה.
       </Typography.Paragraph>
       {otOff && <Typography.Paragraph type="secondary">שעות נוספות אינן מסומנות בזכויות הנתבעות, ולכן לא יחושבו חלופות.</Typography.Paragraph>}
       {alternatives.map((alt) => (
@@ -104,7 +103,7 @@ export default function AlternativesSection({ formData, updateField }: Alternati
       ))}
       {alternatives.length < MAX_ALTERNATIVES && (
         <Button type="dashed" onClick={add} icon={<PlusOutlined />} block>
-          הוספת חלופה
+          הוסף חלופה
         </Button>
       )}
     </div>

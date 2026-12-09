@@ -31,15 +31,9 @@ export const getClaimLabel = (tier: number, inRest: boolean): string => {
 };
 
 // Helper: get tier tag colour (AntD preset names, adapted to light/dark by the theme algorithm)
-export const getTierColor = (tier: number, inRest: boolean): string => {
-  if (inRest) {
-    if (tier === 0) return 'volcano'; // 150% (rest)
-    if (tier === 1) return 'red';     // 175% (rest)
-    return 'magenta';                 // 200% (rest)
-  }
-  if (tier === 0) return 'default';   // 100%
-  if (tier === 1) return 'gold';      // 125%
-  return 'orange';                    // 150%
+export const getTierColor = (tier: number, _inRest: boolean): string => {
+  // Palette: unpaid base hours neutral, every premium tier gold. The label says which tier.
+  return tier === 0 && !_inRest ? 'default' : 'gold';
 };
 
 // Helper: translate day of week from number
