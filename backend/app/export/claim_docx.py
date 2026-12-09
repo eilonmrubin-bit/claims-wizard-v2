@@ -1209,13 +1209,38 @@ class Builder:
             for m in sorted(ma.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
                 rate = float(m.get("nightly_rate") or 0)
                 nights[rate] = nights.get(rate, 0.0) + float(m.get("nights") or 0)
-            new.append(self.item("התובע לן [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבעת ו/או מי מטעמה]."))
+            new += self.lodging_lines()
             rates = ", ".join(f"{money(x)} ₪" for x in nights)
             new.append(self.item(f'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך {rates} לכל לילה שבו לן, וסה"כ:'))
             new += [self.calc_line(f"{num(n)} לילות * {money(rate)} ₪ = {money(n * rate)} ₪") for rate, n in nights.items()]
             new += self.totals("meal_allowance", suffix=" בתוספת ריבית והצמדה כדין.")
         if new and anchor is not None:
             self.doc.insert_before(anchor, new)
+
+    def lodging_lines(self) -> list[ET.Element]:
+        """Where, at whose request, when and how many nights (user, 09.12.2026)."""
+        where = "[באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבעת ו/או מי מטעמה]"
+        spans = []
+        for p in sorted(((self.c.s.get("input") or {}).get("lodging_input") or {}).get("periods") or [],
+                        key=lambda p: p.get("start") or ""):
+            n = sum(int(g.get("nights_per_visit") or 0) * int(g.get("count") or 0) for g in p.get("visit_groups") or [])
+            if p.get("pattern_type") not in ("weekly", "monthly") or n <= 0:
+                continue
+            nights = "לילה אחד" if n == 1 else f"{n} לילות"
+            weeks = int(p.get("cycle_weeks") or 1)
+            if p["pattern_type"] == "monthly":
+                unit = "בחודש"
+            elif weeks > 1:
+                unit = f"בכל {weeks} שבועות עבודה"
+            else:
+                unit = "בשבוע"
+            dates = f"מיום {fmt_date(d(p.get('start')))} ועד יום {fmt_date(d(p.get('end')))}"
+            spans.append((dates, f"{nights} {unit}"))
+        if len(spans) == 1:
+            return [self.item(f"{spans[0][0]} לן התובע {where}, {spans[0][1]}.")]
+        lines = [self.item(f"התובע לן {where}, כדלהלן:")]
+        lines += [self.calc_line(f"{d}: {t}.") for d, t in spans]
+        return lines
 
     def manual_sections(self) -> None:
         c = self.c

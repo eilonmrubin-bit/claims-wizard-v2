@@ -324,14 +324,17 @@ class TestGender:
 class TestMealAllowance:
     """User 09.12.2026: lodging sentence (location + who asked, highlighted) and nights × nightly rate."""
 
-    def _paras(self, **cd):
+    @staticmethod
+    def _period(pid, start, end, kind, nights, weeks=1):
+        return {"id": pid, "start": start, "end": end, "snap_to": None, "snap_ref_id": None,
+                "pattern_type": kind, "cycle_weeks": weeks,
+                "visit_groups": [{"id": "vg1", "nights_per_visit": nights, "count": 1}]}
+
+    def _paras(self, periods=None, **cd):
         ssot = _computed_ssot(
             termination_reason="fired", industry="construction",
             right_toggles={"meal_allowance": {"enabled": True}},
-            lodging_input={"periods": [{"id": "lp1", "start": "2023-01-01", "end": "2023-06-30",
-                                        "snap_to": None, "snap_ref_id": None, "pattern_type": "weekly",
-                                        "cycle_weeks": 1,
-                                        "visit_groups": [{"id": "vg1", "nights_per_visit": 4, "count": 1}]}]},
+            lodging_input={"periods": periods or [self._period("lp1", "2023-01-01", "2023-06-30", "weekly", 4)]},
         )
         assert float(ssot["rights_results"]["meal_allowance"]["grand_total_value"]) > 0
         ssot["input"]["claim_document"] = cd
@@ -340,7 +343,8 @@ class TestMealAllowance:
     def test_lodging_sentence_and_nights(self):
         paras, ssot = self._paras()
         i = paras.index('אש"ל:')
-        assert paras[i + 1] == "התובע לן [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבעת ו/או מי מטעמה]."
+        assert paras[i + 1] == ("מיום 01.01.2023 ועד יום 30.06.2023 לן התובע [באתר העבודה / בסמוך לאתר העבודה] "
+                                "לבקשת [הנתבעת ו/או מי מטעמה], 4 לילות בשבוע.")
         assert paras[i + 2] == 'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך 143.50 ₪ לכל לילה שבו לן, וסה"כ:'
         nights = float(ssot["rights_results"]["meal_allowance"]["grand_total_nights"])
         from app.export.claim_docx import num
@@ -349,5 +353,13 @@ class TestMealAllowance:
     def test_gender(self):
         paras, _ = self._paras(plaintiff_gender="female", defendant_gender="male")
         text = "\n".join(paras)
-        assert "התובעת לנה [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבע ו/או מי מטעמו]." in text
+        assert "לנה התובעת [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבע ו/או מי מטעמו], 4 לילות" in text
         assert "לכל לילה שבו לנה" in text
+
+    def test_several_periods_listed_by_date(self):
+        paras, _ = self._paras([self._period("lp1", "2023-01-01", "2023-02-28", "weekly", 4),
+                                self._period("lp2", "2023-03-01", "2023-06-30", "monthly", 1)])
+        i = paras.index('אש"ל:')
+        assert paras[i + 1] == "התובע לן [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבעת ו/או מי מטעמה], כדלהלן:"
+        assert paras[i + 2] == "מיום 01.01.2023 ועד יום 28.02.2023: 4 לילות בשבוע."
+        assert paras[i + 3] == "מיום 01.03.2023 ועד יום 30.06.2023: לילה אחד בחודש."
