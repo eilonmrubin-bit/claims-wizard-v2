@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  dateRangeError, endBeforeStartError, firstOverlap, firstUncovered, israeliIdWarning,
+  dateRangeError, endBeforeStartError, filingBeforeEndWarning, firstOverlap, firstUncovered, israeliIdWarning,
   parseDecimal, parseInteger, salaryAmountError,
 } from './formValidation';
 
@@ -77,5 +77,17 @@ describe('field parsers and checks', () => {
     expect(israeliIdWarning('000000018')).toBeUndefined();
     expect(israeliIdWarning('123456789')).toBe('ספרת ביקורת שגויה');
     expect(israeliIdWarning('12a')).toBe('מספר ת״ז לא תקין');
+  });
+});
+
+describe('filingBeforeEndWarning', () => {
+  const base = { employment_periods: [{ start: '2017-01-01', end: '2024-12-31' }] } as unknown as Parameters<typeof filingBeforeEndWarning>[0];
+  it('warns when the claim is filed before work ended', () => {
+    expect(filingBeforeEndWarning({ ...base, filing_date: '2020-06-01' })).toBe('לפני סיום העבודה (31.12.2024)');
+  });
+  it('silent on or after the last day, or without a filing date', () => {
+    expect(filingBeforeEndWarning({ ...base, filing_date: '2024-12-31' })).toBeUndefined();
+    expect(filingBeforeEndWarning({ ...base, filing_date: '2025-03-01' })).toBeUndefined();
+    expect(filingBeforeEndWarning(base)).toBeUndefined();
   });
 });
