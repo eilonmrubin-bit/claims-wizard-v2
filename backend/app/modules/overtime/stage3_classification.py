@@ -10,14 +10,11 @@ from ...ssot import Shift, Week, WeekType
 from .stage2_assignment import get_week_start_end
 
 
-def classify_weeks(shifts: list[Shift], holiday_dates: set[date] | None = None) -> list[Week]:
+def classify_weeks(shifts: list[Shift]) -> list[Week]:
     """Classify weeks based on distinct work days.
 
     Args:
         shifts: List of assigned shifts (with assigned_week populated)
-        holiday_dates: Pattern work days that fell on a holiday and got no shift
-            (pipeline step 1b). They still count as work days of the week: the holiday
-            does not turn a 6-day week into a 5-day one (holidays/SKILL.md edge case 3).
 
     Returns:
         List of Week objects with week_type classification
@@ -35,11 +32,6 @@ def classify_weeks(shifts: list[Shift], holiday_dates: set[date] | None = None) 
         for shift in week_shifts:
             if shift.assigned_day:
                 distinct_days.add(shift.assigned_day)
-
-        # Pattern work days removed for a holiday, in this week's Sunday–Saturday range
-        if holiday_dates and week_shifts:
-            week_start, week_end = get_week_start_end(week_id)
-            distinct_days.update(d for d in holiday_dates if week_start <= d <= week_end)
 
         distinct_work_days = len(distinct_days)
 

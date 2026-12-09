@@ -73,8 +73,7 @@ def run_overtime_stages_1_to_7(
         shifts = assign_shifts(shifts)
 
         # Stage 3: Week Classification
-        holiday_dates = {dr.date for dr in daily_records if dr.holiday_name}
-        weeks = classify_weeks(shifts, holiday_dates)
+        weeks = classify_weeks(shifts)
 
         # Stage 3.5: Day Segments (fills day_segments in daily_records)
         daily_records = compute_day_segments(daily_records, rest_day, district)
