@@ -124,8 +124,10 @@ def _serialize_for_json(obj: Any) -> Any:
 
 
 def write_case_json(case_data: dict[str, Any], f) -> None:
-    """Write a case as compact JSON (no indentation: results make up most of the file)."""
-    json.dump(case_data, f, ensure_ascii=False, separators=(",", ":"))
+    """Write a case as compact JSON (no indentation: results make up most of the file).
+
+    json.dumps, not json.dump: only the one-shot call uses the fast C encoder (~5x faster)."""
+    f.write(json.dumps(case_data, ensure_ascii=False, separators=(",", ":")))
 
 
 def compute_input_hash(input_data: dict[str, Any]) -> str:

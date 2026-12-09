@@ -239,10 +239,15 @@ def compute_travel(
     result.has_lodging = has_lodging
     result.lodging_periods_count = lodging_periods_count
 
+    # Shifts of each week, in their original order (one pass instead of one per week)
+    shifts_by_week: dict[str | None, list[Shift]] = defaultdict(list)
+    for s in shifts:
+        shifts_by_week[s.assigned_week].append(s)
+
     # Filter to weeks with actual work
     work_weeks = []
     for week in weeks:
-        work_days = get_work_days_in_week(week, shifts)
+        work_days = len({s.assigned_day for s in shifts_by_week.get(week.id, ()) if s.assigned_day is not None})
         if work_days > 0:
             work_weeks.append((week, work_days))
 
@@ -266,8 +271,7 @@ def compute_travel(
     for week, _ in work_weeks:
         if week.start_date is None:
             continue
-        week_shifts = [s for s in shifts if s.assigned_week == week.id]
-        for shift in week_shifts:
+        for shift in shifts_by_week.get(week.id, ()):
             if shift.assigned_day is not None:
                 day = shift.assigned_day
                 month_key = (day.year, day.month)
@@ -296,8 +300,8 @@ def compute_travel(
     week_dates: dict[str, list[date]] = {}
     for week, _ in work_weeks:
         week_dates[week.id] = sorted({
-            s.assigned_day for s in shifts
-            if s.assigned_week == week.id and s.assigned_day is not None
+            s.assigned_day for s in shifts_by_week.get(week.id, ())
+            if s.assigned_day is not None
         })
 
     rate_cache: dict[date, Decimal] = {}
@@ -398,7 +402,7 @@ def compute_travel(
                     monthly_aggregates[month_key]["value"] += value
 
             # Get effective period from first shift of this week
-            week_shifts = [s for s in shifts if s.assigned_week == blk_week.id]
+            week_shifts = shifts_by_week.get(blk_week.id, [])
             effective_period_id = week_shifts[0].effective_period_id if week_shifts else ""
 
             weekly_details.append(TravelWeekDetail(
