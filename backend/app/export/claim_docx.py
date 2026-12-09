@@ -735,14 +735,31 @@ class Builder:
     def pattern_values(wp: dict) -> dict[str, str]:
         """Values for the work-pattern sentence; only what this pattern defines."""
         out: dict[str, str] = {}
-        days = len(wp.get("work_days") or [])
-        if days and wp.get("pattern_type") in (None, "weekly"):
-            out["ימי עבודה בשבוע"] = DAY_WORDS.get(days, str(days)).replace(" ימים", "").replace("יום אחד", "אחד")
-        shifts = wp.get("default_shifts") or []
-        if len(shifts) != 1 or wp.get("per_day") or wp.get("pattern_type") not in (None, "weekly"):
+        weekly = wp.get("pattern_type") in (None, "weekly", "weekly_simple")
+        work_days = wp.get("work_days") or []
+        if work_days and weekly:
+            out["ימי עבודה בשבוע"] = DAY_WORDS.get(len(work_days), str(len(work_days))).replace(" ימים", "").replace("יום אחד", "אחד")
+        if not weekly or not work_days:
             return out
-        st, en = tm(shifts[0]["start_time"]), tm(shifts[0]["end_time"])
-        brk = sum(minutes(b["end_time"]) - minutes(b["start_time"]) for b in (wp.get("default_breaks") or []))
+        # the shift of each work day: its own (per_day) or the default one
+        default_brk = sum(minutes(b["end_time"]) - minutes(b["start_time"]) for b in (wp.get("default_breaks") or []))
+        per_day = {str(k): v for k, v in (wp.get("per_day") or {}).items()}
+        day_shifts = set()
+        for wd in work_days:
+            own = per_day.get(str(wd))
+            if own is not None:
+                sh = own.get("shifts") or []
+                if len(sh) != 1:
+                    return out
+                day_shifts.add((tm(sh[0]["start_time"]), tm(sh[0]["end_time"]), int(sh[0].get("break_minutes") or 0)))
+            else:
+                sh = wp.get("default_shifts") or []
+                if len(sh) != 1:
+                    return out
+                day_shifts.add((tm(sh[0]["start_time"]), tm(sh[0]["end_time"]), default_brk))
+        if len(day_shifts) != 1:
+            return out  # hours differ between days: left for the lawyer
+        st, en, brk = day_shifts.pop()
         span = (minutes(en) - minutes(st)) % (24 * 60)
         out["שעת התחלה"] = st
         out["שעת סיום"] = en
