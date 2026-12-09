@@ -50,9 +50,12 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
             <Select
               value={formData.industry}
               onChange={(v) => {
+                if (v === formData.industry) return;
                 updateField('industry', v);
-                // Training fund default: OFF for general, ON for industries with training fund
-                const hasTrainingFund = v !== 'general';
+                // Training fund default per industry (training-fund/SKILL.md): on where the
+                // industry has a training fund (construction, cleaning); off for general
+                // (custom tiers only) and agriculture (regular workers are not eligible)
+                const hasTrainingFund = v === 'construction' || v === 'cleaning';
                 updateRightToggle('training_fund', 'enabled', hasTrainingFund);
               }}
               style={{ width: '100%' }}

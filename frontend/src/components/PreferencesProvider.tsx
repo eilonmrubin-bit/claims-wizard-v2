@@ -47,6 +47,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.style.setProperty('zoom', prefs.ui_scale === 100 ? '' : String(prefs.ui_scale / 100));
+    // vh inside a zoomed page is scaled by the zoom: --ui-zoom lets CSS size things to the window
+    root.style.setProperty('--ui-zoom', String(prefs.ui_scale / 100));
     root.classList.toggle('motion-off', prefs.motion === 'off');
   }, [prefs.ui_scale, prefs.motion]);
 
