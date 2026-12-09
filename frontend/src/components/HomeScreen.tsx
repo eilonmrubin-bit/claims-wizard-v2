@@ -63,7 +63,7 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: 
         </button>
         <button type="button" className="home-action" onClick={onOpenCases}>
           <FolderOpenOutlined />
-          <span className="home-action-title">פתיחת תיק</span>
+          <span className="home-action-title">תיקים שמורים</span>
         </button>
         <button type="button" className="home-action" onClick={onOpenReference}>
           <ReadOutlined />

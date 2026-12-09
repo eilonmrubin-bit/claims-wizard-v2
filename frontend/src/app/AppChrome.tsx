@@ -61,7 +61,7 @@ export default function AppChrome({
           </button>
           {viewMode === 'editor' && (
             <button type="button" className="tb-btn" onClick={handleBackToList}>
-              <UnorderedListOutlined /><span>רשימת תיקים</span>
+              <UnorderedListOutlined /><span>תיקים שמורים</span>
             </button>
           )}
         </div>

@@ -189,7 +189,7 @@ const CaseList: React.FC<CaseListProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Title level={4} style={{ margin: 0 }}>
             <FileOutlined style={{ marginLeft: 8 }} />
-            רשימת תיקים
+            תיקים שמורים
           </Title>
           <Space>
             <Button
@@ -227,7 +227,7 @@ const CaseList: React.FC<CaseListProps> = ({
           <Spin size="large" tip="טוען תיקים..." />
         </div>
       ) : loadError ? (
-        <Empty description="שגיאה בטעינת רשימת התיקים" image={Empty.PRESENTED_IMAGE_SIMPLE}>
+        <Empty description="שגיאה בטעינת התיקים השמורים" image={Empty.PRESENTED_IMAGE_SIMPLE}>
           <Button onClick={() => loadCases()}>נסה שוב</Button>
         </Empty>
       ) : cases.length === 0 ? (

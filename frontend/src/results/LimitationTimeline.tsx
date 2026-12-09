@@ -24,6 +24,7 @@ export const LimitationTimeline: React.FC<{
   limitation: LimitationResults;
   rights?: ClaimSummaryRight[];
 }> = ({ limitation, rights = [] }) => {
+  const showBase = usePreferences().prefs.show_base_limitation;
   const { timeline_data: td, per_right } = limitation;
   const windows = (td?.limitation_windows?.length ? td.limitation_windows : limitation.windows) ?? [];
   if (!td?.filing_date || windows.length === 0) return null;
@@ -64,7 +65,6 @@ export const LimitationTimeline: React.FC<{
   const excludedDurationFor = (typeId: string) =>
     Object.values(per_right ?? {}).find(p => p.limitation_type_id === typeId && p.excluded_duration)?.excluded_duration?.display;
 
-  const showBase = usePreferences().prefs.show_base_limitation;
   const freezeDays = (general.freeze_periods_applied ?? []).reduce((sum, f) => sum + f.days, 0);
 
   return (

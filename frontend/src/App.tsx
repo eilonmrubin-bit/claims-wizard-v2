@@ -299,7 +299,7 @@ function App() {
         )}
         <div className="app-content view-enter" key={viewMode === 'editor' ? `editor-${editorView}` : viewMode}>
         <ErrorBoundary
-          backText="חזרה לרשימת התיקים"
+          backText="חזרה לתיקים השמורים"
           onBack={() => { autoSave.closeCase(); setViewMode('list'); }}
         >
 
