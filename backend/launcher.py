@@ -615,9 +615,33 @@ def main() -> None:
     thread.join(timeout=5)
 
 
+def _log_file():
+    """The windowed EXE has no console: errors go to %LOCALAPPDATA%\\ClaimsWizard\\log.txt
+    (started afresh on each run, so it never grows). devnull if that folder can't be written."""
+    try:
+        folder = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ClaimsWizard"
+        folder.mkdir(parents=True, exist_ok=True)
+        name = "log-update.txt" if "--after-update" in sys.argv else "log.txt"
+        return open(folder / name, "w", encoding="utf-8", buffering=1)
+    except OSError:
+        return open(os.devnull, "w")
+
+
 if __name__ == "__main__":
-    if sys.stdout is None:
-        sys.stdout = open(os.devnull, "w")
-    if sys.stderr is None:
-        sys.stderr = open(os.devnull, "w")
-    main()
+    if sys.stdout is None or sys.stderr is None:
+        log = _log_file()
+        if sys.stdout is None:
+            sys.stdout = log
+        if sys.stderr is None:
+            sys.stderr = log
+    try:
+        main()
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        raise
+    finally:
+        sys.stderr.flush()
+    # Leave at once: a thread still waiting on the network must not keep the old
+    # program alive after an update (it held the old version's unpacked folder)
+    os._exit(0)
