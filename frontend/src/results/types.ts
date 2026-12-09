@@ -425,7 +425,7 @@ export interface MealAllowanceResult {
   claim_before_deductions: number;
 }
 
-interface FreezePeriodApplied {
+export interface FreezePeriodApplied {
   name: string;
   start_date: string;
   end_date: string;
@@ -438,6 +438,12 @@ export interface LimitationWindow {
   base_window_start: string;
   effective_window_start: string;
   freeze_periods_applied: FreezePeriodApplied[];
+  claimable_duration?: { display: string; days?: number };
+}
+
+export interface TimelineWorkPeriod {
+  start_date: string;
+  end_date: string;
 }
 
 interface TimelineSummary {
@@ -470,6 +476,11 @@ export interface LimitationResults {
   windows: LimitationWindow[];
   timeline_data: {
     filing_date?: string;
+    employment_start?: string;
+    employment_end?: string;
+    limitation_windows?: LimitationWindow[];
+    freeze_periods?: FreezePeriodApplied[];
+    work_periods?: TimelineWorkPeriod[];
     summary: TimelineSummary;
   };
   per_right?: Record<string, LimitationRightResult>;

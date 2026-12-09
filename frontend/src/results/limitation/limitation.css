@@ -1,0 +1,202 @@
+/* התיישנות: ציר זמן כפול + השפעה לפי זכות */
+
+.lim {
+  --lim-claim: #B8913A;
+  --lim-claim-ink: #FFFFFF;
+  --lim-expired: #C9CDD4;
+  --lim-expired-ink: #5A6170;
+  --lim-worked: #2F3437;
+  --lim-worked-ink: #FFFFFF;
+  --lim-freeze: #5B6B8C;
+}
+
+[data-theme='dark'] .lim {
+  --lim-claim: #C9A54E;
+  --lim-claim-ink: #1F2228;
+  --lim-expired: #3F444D;
+  --lim-expired-ink: #A3AAB6;
+  --lim-worked: #E6E8EB;
+  --lim-worked-ink: #1F2228;
+  --lim-freeze: #8FA3C9;
+}
+
+.lim-lead {
+  font-size: 17px;
+  line-height: 1.7;
+  margin: 0 0 8px;
+}
+
+.lim-lead strong {
+  color: var(--c-accent);
+}
+
+.lim-section-title {
+  font-weight: 700;
+  font-size: 16px;
+  margin: 22px 0 0;
+}
+
+.lim-section-sub {
+  font-size: 13px;
+  color: var(--c-text-2);
+}
+
+.lim-row {
+  display: flex;
+  align-items: center;
+  height: 28px;
+}
+
+.lim-row-label {
+  width: 110px;
+  flex: none;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+
+.lim-track {
+  position: relative;
+  flex: 1;
+  height: 26px;
+}
+
+.lim-axis {
+  position: relative;
+  flex: 1;
+  height: 22px;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.lim-tick {
+  position: absolute;
+  bottom: 0;
+  height: 6px;
+  border-left: 1px solid var(--c-border);
+}
+
+.lim-tick-label {
+  position: absolute;
+  bottom: 6px;
+  font-size: 12px;
+  color: var(--c-text-2);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.lim-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+
+.lim-seg-claim { background: var(--lim-claim); color: var(--lim-claim-ink); font-weight: 700; }
+.lim-seg-expired { background: var(--lim-expired); color: var(--lim-expired-ink); }
+.lim-seg-worked { background: var(--lim-worked); color: var(--lim-worked-ink); }
+
+.lim-hatch {
+  background-color: transparent;
+  background-image: repeating-linear-gradient(135deg, var(--lim-freeze) 0 2px, transparent 2px 6px);
+  outline: 1.5px solid var(--lim-freeze);
+  outline-offset: -1.5px;
+}
+
+.lim-extension {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.lim-marker {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 0;
+  pointer-events: none;
+}
+
+.lim-marker-solid { border-left: 2px solid var(--c-text); }
+.lim-marker-dashed { border-left: 2px dashed var(--c-text-2); }
+.lim-marker-filing { border-left: 2px solid var(--c-danger); }
+
+.lim-mlabel {
+  position: absolute;
+  font-size: 12.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.lim-mlabel-above { bottom: 32px; }
+.lim-mlabel-below { top: 32px; color: var(--c-text-2); }
+.lim-mlabel-filing { color: var(--c-danger); }
+
+.lim-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  font-size: 13px;
+  color: var(--c-text-2);
+  margin-top: 16px;
+}
+
+.lim-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 12px;
+  border-radius: 2px;
+  vertical-align: -1px;
+  margin-left: 6px;
+}
+
+.lim-divider {
+  border-top: 1px solid var(--c-border);
+  margin: 22px 0 0;
+}
+
+/* השפעה לפי זכות */
+.lim-right-row {
+  display: grid;
+  grid-template-columns: 150px 1fr 290px;
+  gap: 14px;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.lim-right-row:last-child { border-bottom: 0; }
+
+.lim-right-name small {
+  display: block;
+  font-size: 12px;
+  color: var(--c-text-2);
+}
+
+.lim-money-bar {
+  display: flex;
+  height: 18px;
+}
+
+.lim-money-claim { background: var(--lim-claim); border-radius: 0 3px 3px 0; }
+.lim-money-expired { background: var(--lim-expired); border-radius: 3px 0 0 3px; }
+
+.lim-right-nums {
+  font-size: 13.5px;
+  color: var(--c-text-2);
+  text-align: left;
+}
+
+.lim-right-nums strong {
+  color: var(--c-text);
+  font-size: 15px;
+}
+
+.lim-right-total {
+  font-weight: 700;
+}
