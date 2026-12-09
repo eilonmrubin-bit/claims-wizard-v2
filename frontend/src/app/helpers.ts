@@ -294,7 +294,8 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> =>
 const fillDefaults = (value: unknown, fallback: unknown, fillFields: boolean): unknown => {
   if (value === undefined || value === null) return fallback;
   if (fallback === null) return value;
-  if (Array.isArray(fallback)) return Array.isArray(value) ? value : fallback;
+  // Empty (null) list items from a damaged file are dropped
+  if (Array.isArray(fallback)) return Array.isArray(value) ? value.filter((v) => v !== null && v !== undefined) : fallback;
   if (isPlainObject(fallback)) {
     if (!isPlainObject(value)) return fallback;
     if (!fillFields) return value;

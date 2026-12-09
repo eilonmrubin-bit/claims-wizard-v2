@@ -50,8 +50,8 @@ const getConfirmed = () => terminationConfirmed;
 
 /** Does the pattern define at least one work day? (per pattern type) */
 function patternHasWorkDays(p: WorkPattern): boolean {
-  if (p.pattern_type === 'cyclic') return (p.level_b?.cycle ?? []).some((w) => (w.work_days?.length ?? 0) > 0);
-  if (p.pattern_type === 'statistical') return (p.level_c?.day_types ?? []).some((dt) => (dt.count ?? 0) > 0);
+  if (p.pattern_type === 'cyclic') return (p.level_b?.cycle ?? []).some((w) => (w?.work_days?.length ?? 0) > 0);
+  if (p.pattern_type === 'statistical') return (p.level_c?.day_types ?? []).some((dt) => (dt?.count ?? 0) > 0);
   return (p.work_days?.length ?? 0) > 0;
 }
 
@@ -75,9 +75,18 @@ function listItem<T>(
   return { key, label, type: 'required', fulfilled: true };
 }
 
-export function useFormProgress(formData: SSOTInput): UseFormProgressReturn {
+/** Lists without empty (null) items, so a damaged case file can't break the progress check */
+const withoutEmptyItems = (formData: SSOTInput): SSOTInput => ({
+  ...formData,
+  employment_periods: (formData.employment_periods ?? []).filter(Boolean),
+  work_patterns: (formData.work_patterns ?? []).filter(Boolean),
+  salary_tiers: (formData.salary_tiers ?? []).filter(Boolean),
+});
+
+export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
   const confirmed = useSyncExternalStore(subscribe, getConfirmed);
   return useMemo(() => {
+    const formData = withoutEmptyItems(rawFormData);
     const items: ProgressItem[] = [];
     const warnings: ValidationWarning[] = [];
 
@@ -230,5 +239,5 @@ export function useFormProgress(formData: SSOTInput): UseFormProgressReturn {
       requiredFilled,
       requiredTotal,
     };
-  }, [formData, confirmed]);
+  }, [rawFormData, confirmed]);
 }

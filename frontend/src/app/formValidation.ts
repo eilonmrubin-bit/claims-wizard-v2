@@ -11,7 +11,7 @@ export const isIsoDate = (value: string | null | undefined): value is string =>
 
 /** Earliest employment-period start (ISO), or undefined when none is filled */
 export function earliestEmploymentStart(formData: SSOTInput): string | undefined {
-  const starts = (formData.employment_periods ?? []).map((p) => p.start).filter(isIsoDate).sort();
+  const starts = (formData.employment_periods ?? []).map((p) => p?.start).filter(isIsoDate).sort();
   return starts[0];
 }
 
