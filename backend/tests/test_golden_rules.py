@@ -377,7 +377,7 @@ class TestCleaningHalfYear:
         return amounts(run(date(2024, 1, 1), date(2024, 6, 30), filing=date(2025, 6, 1), industry="cleaning"))
 
     def test_recreation_no_waiting_year(self, a):
-        assert near(a["recreation"][0], D(7) * D("0.5") * D("471.40"))     # 1,649.90
+        assert near(a["recreation"][0], D(7) * D("0.5") * D("451.50"))     # 1,580.25
 
     def test_vacation_partial_year(self, a):
         # law floor 12 (cleaning 10) × 130/262 Sun–Thu days × 420
@@ -387,8 +387,8 @@ class TestCleaningHalfYear:
         assert near(a["pension"][0], D(9100) * D("0.075") * 6)               # 4,095
 
     def test_training_fund_includes_recreation(self, a):
-        # (9,100 + 7 × 471.40 / 12) × 7.5% × 6
-        assert near(a["training_fund"][0], (D(9100) + D(7) * D("471.40") / 12) * D("0.075") * 6)
+        # (9,100 + 7 × 451.50 / 12) × 7.5% × 6  (451.50 from 07.2023, user 09.12.2026)
+        assert near(a["training_fund"][0], (D(9100) + D(7) * D("451.50") / 12) * D("0.075") * 6)
 
     def test_holidays(self, a):
         assert near(a["holidays"][0], 4 * 420)   # 23.4, 29.4, 14.5, 12.6
