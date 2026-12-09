@@ -189,7 +189,7 @@ const CaseList: React.FC<CaseListProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Title level={4} style={{ margin: 0 }}>
             <FileOutlined style={{ marginLeft: 8 }} />
-            ניהול תיקים
+            תיקים שמורים
           </Title>
           <Space>
             <Button
@@ -257,7 +257,7 @@ const CaseList: React.FC<CaseListProps> = ({
               className="case-list-item"
               tabIndex={0}
               role="button"
-              aria-label={`פתיחת ${item.case_name || 'תיק ללא שם'}`}
+              aria-label={`פתיחת ${caseTitle(item)}`}
               onClick={() => handleSelectCase(item.case_id)}
               onKeyDown={(e) => {
                 if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
@@ -275,31 +275,33 @@ const CaseList: React.FC<CaseListProps> = ({
                     shareCase(item.case_id);
                   }}
                 >
-                  שליחה
+                  שלח
                 </Button>,
                 <Button
                   key="delete"
                   type="text"
                   danger
                   icon={<DeleteOutlined />}
-                  aria-label={`מחיקת ${item.case_name || 'תיק ללא שם'}`}
+                  aria-label={`מחיקת ${caseTitle(item)}`}
                   onKeyDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
                     setDeleteModal({
                       visible: true,
                       caseId: item.case_id,
-                      caseName: item.case_name || 'תיק ללא שם',
+                      caseName: caseTitle(item),
                     });
                   }}
-                />,
+                >
+                  מחק
+                </Button>,
               ]}
             >
               <List.Item.Meta
                 title={
                   <Space>
                     <Text strong style={{ fontSize: 16 }} className="bidi-auto">
-                      {item.case_name || 'תיק ללא שם'}
+                      {caseTitle(item)}
                     </Text>
                     {item.has_results && (
                       <Tag color="success">מחושב</Tag>
@@ -354,5 +356,12 @@ const CaseList: React.FC<CaseListProps> = ({
     </Card>
   );
 };
+
+/** Title of a case in the list: its name, or the parties when it has none */
+function caseTitle(item: { case_name?: string | null; worker_name?: string | null; defendant_name?: string | null }): string {
+  if (item.case_name) return item.case_name;
+  if (item.worker_name) return item.defendant_name ? `${item.worker_name} נ' ${item.defendant_name}` : item.worker_name;
+  return 'תיק ללא שם';
+}
 
 export default CaseList;

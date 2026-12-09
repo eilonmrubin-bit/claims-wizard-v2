@@ -28,4 +28,4 @@ def test_pipeline_missing_salary_only():
 
     assert result.success is False
     assert all(e.type == "missing_axis" for e in result.error.errors)
-    assert "מדרגות שכר" in result.error.errors[-1].message
+    assert "מדרגת שכר" in result.error.errors[-1].message

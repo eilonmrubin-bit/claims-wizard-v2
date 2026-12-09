@@ -426,7 +426,7 @@ class TestErrorHandling:
         assert response.status_code == 400
         errors = response.json()["detail"]["errors"]
         assert [e["type"] for e in errors] == ["missing_axis", "missing_axis"]
-        assert "דפוסי עבודה" in errors[0]["message"]
+        assert "דפוס עבודה" in errors[0]["message"]
 
     def _messages(self, input_data):
         response = client.post("/calculate", json=input_data)

@@ -274,7 +274,11 @@ function App() {
         {/* Word-style status bar */}
         <StatusBar viewMode={viewMode} saveStatus={saveStatus} lastSavedAt={lastSavedAt} />
 
-        <ReferencePanel open={referenceOpen} onClose={() => setReferenceOpen(false)} />
+        <ReferencePanel
+          open={referenceOpen}
+          onClose={() => setReferenceOpen(false)}
+          onGoHome={() => { setReferenceOpen(false); if (viewMode === 'editor') handleGoHome(); else setViewMode('home'); }}
+        />
         <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
         <CalcErrorsDialog onGo={goToSection} />
 

@@ -1,6 +1,7 @@
 """Layout building blocks for the Excel appendix: styles, table sheet, context."""
 
 import calendar
+import math
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -137,10 +138,14 @@ class RightSheet:
         self.L = {c.key: get_column_letter(i + 1) for i, c in enumerate(cols)}
         last_col = get_column_letter(len(cols))
         # merge header text lines across table width
+        width = sum(c.width or 10 for c in cols)
         for r in range(1, self.row - 1):
             ws.merge_cells(f"A{r}:{last_col}{r}")
             ws.cell(r, 1).alignment = A_RIGHT
-            ws.row_dimensions[r].height = 21 if r > 1 else 27
+            # A long explanation line wraps: grow the row so it is not cut off
+            text = str(ws.cell(r, 1).value or "")
+            lines = max(1, math.ceil(len(text) * 1.15 / max(width, 1)))
+            ws.row_dimensions[r].height = 27 if r == 1 else max(21, 16 * lines + 4)
         hr = self.row
         has_params = any(c.param is not None for c in cols)
         for i, c in enumerate(cols, start=1):
@@ -262,7 +267,10 @@ class RightSheet:
         c = self.ws.cell(r, 1, text)
         c.font = F_NOTE
         c.alignment = A_RIGHT
-        self.ws.row_dimensions[r].height = 30
+        # Height by the wrapped line count, so a long note is never cut off (Excel does not auto-fit merged cells)
+        width = sum((self.ws.column_dimensions[get_column_letter(i)].width or 10) for i in range(1, n + 1))
+        lines = max(1, math.ceil(len(text) * 1.15 / max(width, 1)))
+        self.ws.row_dimensions[r].height = max(18, 15 * lines + 4)
         self.row += 1
 
     def finish(self, landscape: bool | None = None):

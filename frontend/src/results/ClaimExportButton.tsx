@@ -10,20 +10,13 @@ import { useState } from 'react';
 import { Button, message } from 'antd';
 import { FileWordOutlined } from '@ant-design/icons';
 import type { SSOTInput } from '../types';
+import { exportAndOpen, partiesTitle, safeFileName } from './exportDelivery';
 
 interface Props {
   ssot: { input?: object } & object;
   input?: SSOTInput;
   workerName?: string | null;
   defendantName?: string | null;
-}
-
-/** File name: "כתב תביעה - X נ' Y.docx", without characters Windows forbids. */
-function fileName(worker?: string | null, defendant?: string | null): string {
-  const parts = [worker?.trim(), defendant?.trim()].filter(Boolean);
-  const base = parts.length === 2 ? `כתב תביעה - ${parts[0]} נ' ${parts[1]}` : 'כתב תביעה';
-  const safe = [...base].filter(c => c >= ' ').join('').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
-  return `${safe.slice(0, 120)}.docx`;
 }
 
 export const ClaimExportButton: React.FC<Props> = ({ ssot, input, workerName, defendantName }) => {
@@ -43,25 +36,13 @@ export const ClaimExportButton: React.FC<Props> = ({ ssot, input, workerName, de
           },
         }
         : ssot;
-      const r = await fetch('/export/claim', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ssot: merged }),
-      });
-      if (!r.ok) {
-        const err = await r.json().catch(() => null);
-        message.error(typeof err?.detail === 'string' ? err.detail : 'הפקת כתב התביעה נכשלה');
-        return;
-      }
-      const blob = await r.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName(workerName, defendantName);
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      await exportAndOpen(
+        '/export/claim',
+        { ssot: merged },
+        safeFileName(partiesTitle('כתב תביעה', workerName, defendantName), '.docx'),
+        'Word',
+        'הפקת כתב התביעה נכשלה',
+      );
     } catch {
       message.error('הפקת כתב התביעה נכשלה');
     } finally {

@@ -28,7 +28,7 @@ export const ShiftRow: React.FC<ShiftRowProps> = ({ day: selectedDay, shift, sIn
     <>
       <Row gutter={8} align="middle" style={{ marginBottom: 8 }}>
         <Col>
-          <span style={{ fontSize: 12 }}>משמרת {sIndex + 1}:</span>
+          <span style={{ fontSize: 12 }}>משמרת {sIndex + 1}</span>
         </Col>
         {inputMode === 'time_range' ? (
           <>
@@ -90,8 +90,8 @@ export const ShiftRow: React.FC<ShiftRowProps> = ({ day: selectedDay, shift, sIn
             max={180}
             precision={0}
             size="small"
-            style={{ width: 100 }}
-            addonBefore="הפ'"
+            style={{ width: 140 }}
+            addonBefore="הפסקה"
             addonAfter="דק'"
           />
         </Col>

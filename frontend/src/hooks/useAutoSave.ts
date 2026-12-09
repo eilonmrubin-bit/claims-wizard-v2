@@ -36,6 +36,8 @@ interface LoadResult {
   version_warning?: string;
   last_modified?: string | null;
   version_changed?: boolean;
+  /** The case was edited after its last calculation: the saved results were dropped */
+  results_outdated?: boolean;
 }
 
 interface SaveOptions {

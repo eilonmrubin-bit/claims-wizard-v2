@@ -46,9 +46,7 @@ export default function EmploymentSection({ formData, addEmploymentPeriod, updat
                 onDelete={() => removeEmploymentPeriod(index)}
                 confirm={!!(period.start || period.end)}
                 ariaLabel={`מחיקת תקופה ${index + 1}`}
-              >
-                מחק
-              </DeleteItemButton>
+              />
             </Col>
           </Row>
         </div>

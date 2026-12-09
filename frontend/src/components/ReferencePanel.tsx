@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { withTermLinks } from '../guide/termLinks';
 import { Alert, Spin } from 'antd';
-import { ArrowRightOutlined } from '@ant-design/icons';
+import { ArrowRightOutlined, HomeOutlined } from '@ant-design/icons';
 import { GUIDE_CHAPTERS } from '../guide/guideContent';
 import { guideAnchor, refAnchor, scrollToAnchor } from '../guide/anchors';
 
@@ -28,7 +28,7 @@ interface RefData {
  * the base data ("נתוני יסוד", from GET /reference: the same settings, tables and
  * constants the calculation reads). A side index jumps to any chapter or data section.
  */
-export default function ReferencePanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function ReferencePanel({ open, onClose, onGoHome }: { open: boolean; onClose: () => void; onGoHome: () => void }) {
   const [data, setData] = useState<RefData | null>(null);
   const [error, setError] = useState(false);
 
@@ -64,9 +64,15 @@ export default function ReferencePanel({ open, onClose }: { open: boolean; onClo
   return (
     <div className="guide-page" role="dialog" aria-modal="true" aria-label="מדריך">
       <header className="guide-page-head">
-        <button type="button" className="tb-btn guide-back" onClick={onClose} autoFocus>
-          <ArrowRightOutlined /> חזרה
-        </button>
+        {/* Same place and look as the main toolbar: home first (far right), then back */}
+        <div className="toolbar-group">
+          <button type="button" className="tb-btn" onClick={onGoHome}>
+            <HomeOutlined /><span>מסך הבית</span>
+          </button>
+          <button type="button" className="tb-btn guide-back" onClick={onClose} autoFocus>
+            <ArrowRightOutlined /><span>חזרה</span>
+          </button>
+        </div>
         <h1 className="guide-page-title">מדריך</h1>
       </header>
       <div className="guide-layout">

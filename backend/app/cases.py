@@ -154,6 +154,8 @@ class LoadResult:
     last_modified: str | None = None  # ISO datetime of the last save
     # True when the file held results from another program version (they are dropped)
     version_changed: bool = False
+    # True when the file held results of an earlier input (edited after the calculation; they are dropped)
+    results_outdated: bool = False
 
 
 def save_case(
@@ -276,6 +278,7 @@ def load_case(case_id: str) -> LoadResult:
         version_warning=version_warning,
         last_modified=case_data.get("last_modified_at") or None,
         version_changed=version_changed and bool(cache),
+        results_outdated=bool(cache) and not version_changed and needs_recalculation,
     )
 
 

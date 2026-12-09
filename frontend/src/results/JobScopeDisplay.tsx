@@ -107,9 +107,7 @@ export const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[] }> =
       className="results-card"
     >
       <div style={{ marginBottom: 12, color: 'var(--c-text-2)' }}>
-        היקף המשרה נקבע לפי דפוס העבודה: שעות העבודה השבועיות ÷ 42 שעות שבועיות למשרה מלאה, עד 100%.
-        הוא לא מחושב לפי שעות החודש ÷ 182, ולכן חודש עם פחות ימי עבודה לא מקטין את ההיקף.
-        בחודש שבו העובד הועסק רק בחלקו, ההיקף מוכפל בחלק הימים שבהם הועסק.
+        שעות שבועיות לפי דפוס העבודה ÷ 42, עד 100%. חודש חלקי: לפי חלק הימים שבהם הועסק.
       </div>
       <Collapse items={collapseItems} defaultActiveKey={[]} />
     </Card>
