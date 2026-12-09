@@ -113,11 +113,14 @@ export default function RightsTogglesSection({
             {
               key: 'training_fund_tiers',
               label: (
-                <Space onClick={(e) => e.stopPropagation()}>
-                  <Switch
-                    checked={formData.right_toggles.training_fund?.enabled !== false}
-                    onChange={(checked) => updateRightToggle('training_fund', 'enabled', checked)}
-                  />
+                <Space>
+                  {/* The switch turns the right on/off; a click on the title opens/closes the panel */}
+                  <span onClick={(e) => e.stopPropagation()}>
+                    <Switch
+                      checked={formData.right_toggles.training_fund?.enabled !== false}
+                      onChange={(checked) => updateRightToggle('training_fund', 'enabled', checked)}
+                    />
+                  </span>
                   <span style={{ fontWeight: 500 }}>קרן השתלמות</span>
                   {formData.right_toggles.training_fund?.enabled !== false && (
                     <span style={{ color: 'var(--c-text-2)', marginRight: 8 }}>
@@ -236,11 +239,14 @@ export default function RightsTogglesSection({
             {
               key: 'travel_settings',
               label: (
-                <Space onClick={(e) => e.stopPropagation()}>
-                  <Switch
-                    checked={formData.right_toggles.travel?.enabled !== false}
-                    onChange={(checked) => updateRightToggle('travel', 'enabled', checked)}
-                  />
+                <Space>
+                  {/* The switch turns the right on/off; a click on the title opens/closes the panel */}
+                  <span onClick={(e) => e.stopPropagation()}>
+                    <Switch
+                      checked={formData.right_toggles.travel?.enabled !== false}
+                      onChange={(checked) => updateRightToggle('travel', 'enabled', checked)}
+                    />
+                  </span>
                   <span style={{ fontWeight: 500 }}>דמי נסיעות</span>
                   {formData.right_toggles.travel?.enabled !== false && formData.industry === 'construction' && (
                     <span style={{ color: 'var(--c-text-2)', marginRight: 8 }}>

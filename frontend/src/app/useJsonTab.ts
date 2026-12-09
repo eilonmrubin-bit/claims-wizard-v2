@@ -3,7 +3,21 @@ import { message } from 'antd';
 import { EXAMPLE_JSON_INPUT, EXAMPLE_REST_WINDOW, EXAMPLE_CLEANING_SEVERANCE_RECREATION, EXAMPLE_GENERAL_RECREATION, EXAMPLE_GENERAL_VACATION, EXAMPLE_CONSTRUCTION_VACATION, EXAMPLE_CONSTRUCTION_LODGING_WEEKLY, EXAMPLE_CONSTRUCTION_LODGING_CYCLIC } from './exampleCases';
 import type { SSOTInput } from '../types';
 
-export function useJsonTab({ jsonInput, setJsonInput, setJsonError, setLoading, setError, setResult, loadAsNewCase }: {
+/** Hebrew message for a JSON syntax error, with the line and column when the parser gives a position */
+const jsonErrorText = (text: string, e: unknown): string => {
+  const msg = e instanceof Error ? e.message : '';
+  const lc = /line (\d+) column (\d+)/.exec(msg);
+  if (lc) return `JSON לא תקין — שורה ${lc[1]}, עמודה ${lc[2]}`;
+  const pos = /position (\d+)/.exec(msg);
+  if (pos) {
+    const before = text.slice(0, Number(pos[1])).split('\n');
+    return `JSON לא תקין — שורה ${before.length}, עמודה ${before[before.length - 1].length + 1}`;
+  }
+  if (/end of JSON/i.test(msg)) return 'JSON לא תקין — הטקסט נגמר באמצע';
+  return 'JSON לא תקין';
+};
+
+export function useJsonTab({ jsonInput, setJsonInput, setJsonError, setLoading, setError, setResult, loadAsNewCase, showForm }: {
   jsonInput: string;
   setJsonInput: Dispatch<SetStateAction<string>>;
   setJsonError: Dispatch<SetStateAction<string | null>>;
@@ -11,6 +25,8 @@ export function useJsonTab({ jsonInput, setJsonInput, setJsonError, setLoading, 
   setError: Dispatch<SetStateAction<string | null>>;
   setResult: Dispatch<SetStateAction<Record<string, unknown> | null>>;
   loadAsNewCase: (input: SSOTInput) => void;
+  /** Switch the editor to the form tab */
+  showForm: () => void;
 }) {
   // JSON tab handlers
   const handleJsonCalculate = async () => {
@@ -19,7 +35,7 @@ export function useJsonTab({ jsonInput, setJsonInput, setJsonError, setLoading, 
     try {
       parsed = JSON.parse(jsonInput);
     } catch (e) {
-      setJsonError(`שגיאת פרסור JSON: ${e instanceof Error ? e.message : 'לא ידוע'}`);
+      setJsonError(jsonErrorText(jsonInput, e));
       return;
     }
 
@@ -77,15 +93,14 @@ export function useJsonTab({ jsonInput, setJsonInput, setJsonError, setLoading, 
     try {
       parsed = JSON.parse(jsonInput);
     } catch (e) {
-      setJsonError(`שגיאת פרסור JSON: ${e instanceof Error ? e.message : 'לא ידוע'}`);
+      setJsonError(jsonErrorText(jsonInput, e));
       return;
     }
 
     // Load the parsed JSON into the form as a new case (missing fields get defaults)
     loadAsNewCase(parsed as SSOTInput);
     setJsonError(null);
-
-    // 5. Switch to form tab would be nice but Tabs doesn't expose this easily
+    showForm();
     message.success('הנתונים נטענו לטופס בהצלחה');
   };
 

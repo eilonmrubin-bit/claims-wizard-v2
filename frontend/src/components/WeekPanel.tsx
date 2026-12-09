@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef, useEffect, useId, useMemo } from 'react';
-import { Checkbox, Radio, InputNumber, Select, Button, Row, Col, Tooltip, Dropdown } from 'antd';
+import { Checkbox, Radio, InputNumber, Select, Button, Row, Col, Tooltip, Dropdown, Popconfirm } from 'antd';
 import type { MenuProps } from 'antd';
 import { DeleteOutlined, PlusOutlined, CopyOutlined, SnippetsOutlined, EllipsisOutlined, ClearOutlined } from '@ant-design/icons';
 import TimeInput from './TimeInput';
@@ -424,9 +424,17 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
           </>
         )}
         {workDays.length > 0 && (
-          <Button size="small" icon={<ClearOutlined />} danger onClick={clearAllDays}>
-            נקה הכל
-          </Button>
+          <Popconfirm
+            title="לנקות את כל ימי השבוע?"
+            okText="נקה"
+            cancelText="ביטול"
+            okButtonProps={{ danger: true }}
+            onConfirm={clearAllDays}
+          >
+            <Button size="small" icon={<ClearOutlined />} danger>
+              נקה הכל
+            </Button>
+          </Popconfirm>
         )}
               </div>
       )}
@@ -462,9 +470,17 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
           </>
         )}
         {workDays.length > 0 && (
-          <Button size="small" type="text" icon={<ClearOutlined />} danger onClick={clearAllDays}>
-            נקה הכל
-          </Button>
+          <Popconfirm
+            title="לנקות את כל ימי השבוע?"
+            okText="נקה"
+            cancelText="ביטול"
+            okButtonProps={{ danger: true }}
+            onConfirm={clearAllDays}
+          >
+            <Button size="small" type="text" icon={<ClearOutlined />} danger>
+              נקה הכל
+            </Button>
+          </Popconfirm>
         )}
                   </div>
           </div>

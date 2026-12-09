@@ -125,6 +125,12 @@ function App() {
 
   const [modal, modalHolder] = Modal.useModal();
   const [editorTab, setEditorTab] = useState('form');
+  // Each visit to the editor starts on the form tab
+  const [tabsViewMode, setTabsViewMode] = useState(viewMode);
+  if (tabsViewMode !== viewMode) {
+    setTabsViewMode(viewMode);
+    setEditorTab('form');
+  }
   // Open / new / leave case, shortcuts, window title
   const session = useCaseSession({
     autoSave,
@@ -184,6 +190,7 @@ function App() {
     setError,
     setResult,
     loadAsNewCase: session.loadAsNewCase,
+    showForm: () => setEditorTab('form'),
   });
 
   // Props shared by the editor form sections (each section picks what it uses)
@@ -266,14 +273,14 @@ function App() {
         >
 
         {/* Case list view */}
-        {viewMode === 'home' && (
+        {viewMode === 'home' && !session.restoring && (
           <HomeScreen
             onNewCase={handleNewCase}
             onOpenCases={() => setViewMode('list')}
             onOpenReference={() => setReferenceOpen(true)}
           />
         )}
-        {viewMode === 'list' && (
+        {viewMode === 'list' && !session.restoring && (
           <CaseList
             onSelectCase={handleLoadCase}
             onNewCase={handleNewCase}
@@ -286,7 +293,7 @@ function App() {
         <>
         <Tabs
           className="doc-tabs"
-          defaultActiveKey="form"
+          activeKey={editorTab}
           onChange={setEditorTab}
           items={[
             {

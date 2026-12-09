@@ -81,7 +81,7 @@ export default function AppChrome({
                 <UndoOutlined /><span>בטל</span>
               </button>
             </Tooltip>
-            <Tooltip title="Ctrl+Shift+Z">
+            <Tooltip title="Ctrl+Y / Ctrl+Shift+Z">
               <button type="button" className="tb-btn" onClick={redo} disabled={!canRedo}>
                 <RedoOutlined /><span>בצע שוב</span>
               </button>

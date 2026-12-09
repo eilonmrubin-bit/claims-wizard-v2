@@ -141,15 +141,16 @@ export function useCaseSession({
   }, [viewMode, editorTab, caseTitle, hasUnsavedChanges]);
 
   // Global shortcuts, editor only. Matched on the physical key so a Hebrew layout works too.
+  // Ctrl+S never opens the browser's "Save page as" (outside the editor it does nothing).
   useEffect(() => {
-    if (viewMode !== 'editor') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       if (e.code === 'KeyS') {
         e.preventDefault();
-        if (caseId) void save();
+        if (viewMode === 'editor' && caseId) void save();
         return;
       }
+      if (viewMode !== 'editor') return;
       const isUndo = e.code === 'KeyZ' && !e.shiftKey;
       const isRedo = (e.code === 'KeyZ' && e.shiftKey) || e.code === 'KeyY';
       if (!isUndo && !isRedo) return;
@@ -164,11 +165,15 @@ export function useCaseSession({
 
   // Reopen the case that was open before a page reload
   const [restoreId] = useState(() => sessionStorage.getItem(OPEN_CASE_KEY));
+  // While the case is being reopened the start screen is not shown (no flash of it)
+  const [restoring, setRestoring] = useState(() => !!restoreId);
   const restored = useRef(false);
   useEffect(() => {
     if (restored.current || !restoreId) return;
     restored.current = true;
-    void handleLoadCase(restoreId).then((ok) => { if (!ok) sessionStorage.removeItem(OPEN_CASE_KEY); });
+    void handleLoadCase(restoreId)
+      .then((ok) => { if (!ok) sessionStorage.removeItem(OPEN_CASE_KEY); })
+      .finally(() => setRestoring(false));
   });
   useEffect(() => {
     // Only a case that exists on disk can be reopened
@@ -177,6 +182,7 @@ export function useCaseSession({
   }, [viewMode, caseId, lastSavedAt]);
 
   return {
+    restoring,
     caseTitle,
     handleUndo,
     handleRedo,

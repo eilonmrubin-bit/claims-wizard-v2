@@ -230,7 +230,13 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                 <span className="set-value" dir="ltr">{info?.app_version ?? '…'}</span>
               </Row>
               <Row title="קיצורי מקלדת">
-                <span className="set-value">Ctrl+S שמירה · Ctrl+Z בטל · Ctrl+Y בצע שוב · F11 מסך מלא</span>
+                <span className="set-value">Ctrl+S שמירה · Ctrl+Z בטל · Ctrl+Y או Ctrl+Shift+Z בצע שוב · F11 מסך מלא</span>
+              </Row>
+              <Row title="עורך הדפוסים">
+                <span className="set-value">
+                  Ctrl+C העתק יום · Ctrl+V הדבק · Delete נקה · חיצים מעבר בין ימים ·
+                  Ctrl+לחיצה או Shift+לחיצה (או Shift+חיצים) בחירת כמה ימים · Esc סיום העתקה
+                </span>
               </Row>
             </>
           )}
