@@ -35,11 +35,12 @@ export function usePatternHandlers({ formData, updateField, copiedWeek, setCopie
     const newPattern: WorkPattern = {
       id: generateId(),
       ...getDefaultSpan(formData.work_patterns.length),
-      pattern_type: 'statistical', // Default to statistical (Level C)
+      pattern_type: 'weekly_simple', // Default: weekly (user decision 09.12.2026)
       work_days: [0, 1, 2, 3, 4], // Default: Sunday-Thursday
       default_shifts: [{ start_time: '08:00:00', end_time: '17:00:00' }],
       default_breaks: [],  // No phantom breaks - user configures via per_day/level_c
-      level_c: createDefaultLevelC(),
+      per_day: createDefaultPerDay(),
+      input_mode: 'time_range',
     };
     updateField('work_patterns', [...formData.work_patterns, newPattern]);
   };
