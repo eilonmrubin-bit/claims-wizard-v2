@@ -25,6 +25,7 @@ SCHEMA: dict[str, tuple] = {
     "show_all_totals": (True, False),
     "show_empty_columns": (True, False),
     "show_base_limitation": (True, False),
+    "show_unaffected_limitation": (True, False),
 }
 
 DEFAULTS: dict = {
@@ -40,6 +41,7 @@ DEFAULTS: dict = {
     "show_all_totals": False,
     "show_empty_columns": False,
     "show_base_limitation": False,
+    "show_unaffected_limitation": False,
 }
 
 # Kept for callers that only need the window modes

@@ -138,7 +138,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
           fontSize: 13,
         }}>
           <Space split={<Divider type="vertical" />}>
-            <span>תעריף: <strong dir="ltr">{travel.daily_rate} ₪</strong>/יום</span>
+            <span>תעריף: <strong>{formatCurrency(travel.daily_rate)}</strong>/יום</span>
             {travel.distance_km !== null && (
               <span>מרחק: <strong>{travel.distance_km >= 40 ? '40 ק״מ ומעלה' : 'מתחת ל-40 ק״מ'}</strong></span>
             )}

@@ -18,7 +18,7 @@ const { Text } = Typography;
 // א. SummaryCard - כרטיס סיכום ראשי
 // ============================================================================
 
-export const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) => {
+export const SummaryCard: React.FC<{ summary: ClaimSummary; limitationNote?: string | null }> = ({ summary, limitationNote }) => {
   const { employment_summary } = summary;
   // Amounts cut off on the way to the claim total (under half an agora = nothing)
   const cut = (from: number, to: number) => (from - to > 0.005 ? from - to : 0);
@@ -68,7 +68,7 @@ export const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) =>
           Without limitation or deductions there is nothing to show but a short note. */}
       <div className="sum-totals">
         <div className="sum-steps">
-          {allTotals || limitationCut || deductionCut ? (
+          {(allTotals || limitationCut > 0 || deductionCut > 0) && (
             <>
               <div className="sum-step">
                 <span>לפני התיישנות</span>
@@ -86,10 +86,13 @@ export const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) =>
                   <span className="sum-num">{formatCurrency(deductionCut ? -deductionCut : 0)}</span>
                 </div>
               )}
-              {!limitationCut && !allTotals && <div className="sum-note">לא חלה התיישנות</div>}
             </>
-          ) : (
-            <div className="sum-note">לא חלה התיישנות ואין הפרשות לקיזוז</div>
+          )}
+          {!allTotals && (!limitationCut || !deductionCut) && (
+            <ul className="sum-notes">
+              {!limitationCut && <li>לא חלה התיישנות{limitationNote ? `: ${limitationNote}` : ''}</li>}
+              {!deductionCut && <li>אין הפרשות לקיזוז</li>}
+            </ul>
           )}
         </div>
         <div className="sum-final">

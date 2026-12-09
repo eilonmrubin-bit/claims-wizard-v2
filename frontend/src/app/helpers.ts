@@ -226,7 +226,7 @@ export const getSalaryAmountWarning = (tier: SalaryTier): string | undefined => 
   const range = SALARY_PLAUSIBLE_RANGE[tier.type];
   if (!amount || !range) return undefined;
   if (amount < range.min || amount > range.max) {
-    return `₪${amount.toLocaleString('he-IL')} ${range.label} נראה לא סביר — האם סוג השכר נכון?`;
+    return `\u2066${amount.toLocaleString('he-IL')}\u2069 ₪ ${range.label} הוא סכום חריג. האם סוג השכר נכון?`;
   }
   return undefined;
 };

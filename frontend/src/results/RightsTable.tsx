@@ -28,6 +28,10 @@ const rightNameTranslations: Record<string, string> = {
   'convalescence': 'דמי הבראה',
 };
 
+/** The right's detailed section on the results screen (ResultsView: id="right-<right_id>"), if shown */
+const SECTION_RIGHTS = new Set(['overtime', 'holidays', 'severance', 'recreation', 'pension', 'training_fund', 'travel', 'meal_allowance', 'vacation']);
+const sectionOf = (rightId: string) => document.getElementById(`right-${rightId}`);
+
 const translateRightName = (name: string): string => {
   return rightNameTranslations[name] || name;
 };
@@ -35,7 +39,9 @@ const translateRightName = (name: string): string => {
 export const RightsTable: React.FC<{
   rights: ClaimSummaryRight[];
   deductionResults?: Record<string, DeductionResult>;
-}> = ({ rights, deductionResults }) => {
+  /** Rights that are not due, with the calculation's reason */
+  notDue?: { name: string; reason: string }[];
+}> = ({ rights, deductionResults, notDue = [] }) => {
   // Columns that would only repeat a number or show "-" are left out (user rule: no irrelevant columns)
   const hasLimitation = rights.some((r) => r.limitation_excluded > 0.005);
   const hasDeduction = rights.some((r) => deductionResults?.[r.right_id]?.show_deduction && r.deduction_amount !== 0);
@@ -64,8 +70,8 @@ export const RightsTable: React.FC<{
       dataIndex: 'limitation_excluded',
       key: 'limitation_excluded',
       render: (v: number) => (
-        <span className="ltr-number" style={{ color: v > 0 ? 'var(--c-danger)' : 'var(--c-text)' }}>
-          {v > 0 ? `-${formatCurrency(v)}` : '-'}
+        <span className="ltr-number" style={{ color: v >= 0.005 ? 'var(--c-danger)' : 'var(--c-text)' }}>
+          {v >= 0.005 ? formatCurrency(-v) : '-'}
         </span>
       ),
     },
@@ -86,11 +92,11 @@ export const RightsTable: React.FC<{
         if (deduction.warning) {
           return (
             <Tooltip title={<>סכום שהוזן: <span className="ltr-number">{formatCurrency(v)}</span></>}>
-              <span className="ltr-number" style={{ color: 'var(--c-danger)' }}>-{formatCurrency(record.after_limitation)}</span>
+              <span className="ltr-number" style={{ color: 'var(--c-danger)' }}>{formatCurrency(-record.after_limitation)}</span>
             </Tooltip>
           );
         }
-        return <span className="ltr-number" style={{ color: 'var(--c-danger)' }}>-{formatCurrency(v)}</span>;
+        return <span className="ltr-number" style={{ color: 'var(--c-danger)' }}>{formatCurrency(-v)}</span>;
       },
     },
     {
@@ -122,8 +128,16 @@ export const RightsTable: React.FC<{
         rowKey="right_id"
         pagination={false}
         size="small"
-        rowClassName={(record) => (!record.show ? 'dimmed-row' : '')}
+        rowClassName={(record) => [!record.show && 'dimmed-row', SECTION_RIGHTS.has(record.right_id) && 'rights-row-link'].filter(Boolean).join(' ')}
+        onRow={(record) => ({
+          onClick: () => sectionOf(record.right_id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+        })}
       />
+      {notDue.length > 0 && (
+        <ul className="rights-not-due">
+          {notDue.map((r) => <li key={r.name}><b>{r.name}</b>: {r.reason}</li>)}
+        </ul>
+      )}
     </Card>
   );
 };

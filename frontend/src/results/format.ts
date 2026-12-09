@@ -27,9 +27,11 @@ export const formatHours = (value: number | undefined | null): string => formatN
 
 // Helper: format currency
 export const formatCurrency = (amount: number | undefined): string => {
-  // Number is wrapped in a left-to-right isolate so a minus sign stays attached in RTL text
-  if (amount === undefined || amount === null) return '\u20660\u2069 ₪';
-  return `\u2066${formatNumber(amount, 2)}\u2069 ₪`;
+  // "14,092.40 ₪": the sign is to the LEFT of the number on screen, also inside left-to-right
+  // containers (.ltr-number cells). The whole amount is a right-to-left isolate, the number
+  // (with its minus) a left-to-right isolate inside it.
+  const n = amount === undefined || amount === null ? '0' : formatNumber(amount, 2);
+  return `\u2067\u2066${n}\u2069 ₪\u2069`;
 };
 
 /**
