@@ -590,3 +590,15 @@ def test_overtime_week_type_by_shifts_actually_worked():
             filing=date(2025, 6, 1))
     assert len(s.shifts) == 4
     assert near(s.rights_results.overtime.total_claim, 0)
+
+
+def test_break_in_employment_is_unpaid_leave():
+    """Worked 01–06.2023, break, worked all 2024. The break counts nowhere (user 09.12.2026):
+    seniority 18 months, severance 18 months, recreation 2023 = half a year, and the day-value
+    split uses work days only: 2023 worked only at 378 → 5 × 0.5 × 378 = 945."""
+    s = run(eps=[(date(2023, 1, 1), date(2023, 6, 30)), (date(2024, 1, 1), date(2024, 12, 31))],
+            patterns=[(date(2023, 1, 1), date(2024, 12, 31), SUN_THU, [FULL], [])],
+            salaries=[(date(2023, 1, 1), date(2024, 12, 31), 50, "hourly")], filing=date(2025, 6, 1), term="fired")
+    assert s.seniority_totals.at_defendant_months == 18
+    assert near(amounts(s)["severance"][0], D(9100) * D("0.08333") * 18)
+    assert [round(v, 2) for v in _rec(s)] == [D("945.00"), D("2508.00")]

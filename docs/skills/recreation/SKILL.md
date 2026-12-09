@@ -122,7 +122,8 @@ Source: `SSOT.aggregated_results.period_month_records[].job_scope_pct`
 
 For each employment year Y:
 - **החלטת המשתמש (09.12.2026): ערך יום שמשתנה באמצע שנת העבודה נותן לשנה ערך יחסי.** השנה מתחלקת לפי ימים בין הערכים שבתוקף בה: חצי שנה בערך הראשון וחצי בערך השני, באופן יחסי.
-- `day_value_Y` = Σ over the value segments of year Y of (segment days ÷ year days) × `recreation_day_value.csv[industry, segment start]`. A year with a single value in effect uses that value.
+- הפסקה בעבודה (חל"ת) לא נספרת בחלוקה: המשקל של כל קטע הוא ימי ההעסקה בו ÷ ימי ההעסקה בשנה (החלטת המשתמש 09.12.2026).
+- `day_value_Y` = Σ over the value segments of year Y of (employed days in segment ÷ employed days in year) × `recreation_day_value.csv[industry, segment start]`. A year with a single value in effect uses that value.
 
 The CSV must be restructured to include `industry` as a dimension (see Static Data section).
 
