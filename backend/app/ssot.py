@@ -957,7 +957,9 @@ class PensionMonthData:
     month_start: date | None = None
     salary_monthly: Decimal = Decimal("0")
     job_scope: Decimal = Decimal("0")
-    pension_rate: Decimal = Decimal("0")
+    pension_rate: Decimal = Decimal("0")    # claimed rate = employer_rate + employee_rate
+    employer_rate: Decimal = Decimal("0")
+    employee_rate: Decimal = Decimal("0")   # 6% only with an agreed net salary, else 0
     month_value: Decimal = Decimal("0")  # salary_monthly × rate × job_scope
 
 
@@ -966,6 +968,7 @@ class PensionResult:
     """Pension calculation result."""
     entitled: bool = True
     industry: str = ""
+    net_salary: bool = False   # agreed net salary: employee share claimed too
     months: list[PensionMonthData] = field(default_factory=list)
     grand_total_value: Decimal = Decimal("0")
 

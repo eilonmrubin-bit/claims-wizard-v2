@@ -64,6 +64,22 @@ PENSION_RATES: dict[str, list[tuple[date, Decimal]]] = {
 
 ---
 
+## §Agreed Net Salary (שכר נטו מוסכם)
+
+Decided by the user, 09.12.2026. Toggle `right_toggles.pension.net_salary` (default `false`).
+
+When the parties agreed on a net salary, every mandatory payment is on the employer, including the employee's pension share. With the toggle on, each month's claimed rate is:
+
+```
+pension_rate_M = employer_rate(industry, M) + 0.06     // employee share per law, all industries
+```
+
+`employer_rate` and `employee_rate` are kept per month for display; `pension_rate` is the claimed (combined) rate, so every consumer (limitation, Excel appendix, claim docx) uses it unchanged. Toggle off → `employee_rate = 0`, nothing changes.
+
+Not in production yet (user, 09.12.2026): the form field is hidden in release builds until the user approves.
+
+---
+
 ## §Salary Basis
 
 Use `salary_monthly` from `period_month_records`:
@@ -107,13 +123,16 @@ class PensionMonthData:
     month_start: date | None = None
     salary_monthly: Decimal = Decimal("0")
     job_scope: Decimal = Decimal("0")
-    pension_rate: Decimal = Decimal("0")
+    pension_rate: Decimal = Decimal("0")     # claimed = employer_rate + employee_rate
+    employer_rate: Decimal = Decimal("0")
+    employee_rate: Decimal = Decimal("0")    # 0.06 with net_salary, else 0
     month_value: Decimal = Decimal("0")      # salary_monthly × rate × job_scope
 
 @dataclass
 class PensionResult:
     entitled: bool = True
     industry: str = ""
+    net_salary: bool = False
     months: list[PensionMonthData] = field(default_factory=list)
     grand_total_value: Decimal = Decimal("0")
 ```

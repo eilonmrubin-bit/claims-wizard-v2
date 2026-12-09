@@ -336,12 +336,15 @@ export interface PensionMonthData {
   salary_monthly: number;
   job_scope: number;
   pension_rate: number;
+  employer_rate?: number;
+  employee_rate?: number;
   month_value: number;
 }
 
 export interface PensionResult {
   entitled: boolean;
   industry: string;
+  net_salary?: boolean;
   months: PensionMonthData[];
   grand_total_value: number;
 }

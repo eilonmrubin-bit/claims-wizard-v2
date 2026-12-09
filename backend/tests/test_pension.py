@@ -213,3 +213,32 @@ class TestComputePension:
 
         assert result.months[0].job_scope == Decimal("1")
         assert result.months[0].month_value == Decimal("650")
+
+
+class TestNetSalary:
+    """Agreed net salary: employee share 6% claimed too (user decision 09.12.2026)."""
+
+    @staticmethod
+    def _run(industry, toggles, months):
+        pmrs = [PeriodMonthRecord(effective_period_id="ep1", month=m, salary_monthly=Decimal("10000")) for m in months]
+        mas = [MonthAggregate(month=m, job_scope=Decimal("1.0")) for m in months]
+        return compute_pension(period_month_records=pmrs, month_aggregates=mas, industry=industry, right_toggles=toggles)
+
+    def test_off_by_default(self):
+        r = self._run("general", {}, [(2024, 1)])
+        assert r.net_salary is False
+        assert r.months[0].employee_rate == Decimal("0")
+        assert r.months[0].pension_rate == Decimal("0.065")
+        assert r.grand_total_value == Decimal("650")
+
+    def test_general_adds_employee_share(self):
+        r = self._run("general", {"pension": {"net_salary": True}}, [(2024, 1)])
+        m = r.months[0]
+        assert r.net_salary is True
+        assert (m.employer_rate, m.employee_rate, m.pension_rate) == (Decimal("0.065"), Decimal("0.06"), Decimal("0.125"))
+        assert r.grand_total_value == Decimal("1250")
+
+    def test_construction_across_rate_change(self):
+        r = self._run("construction", {"pension": {"net_salary": True}}, [(2018, 6), (2018, 7)])
+        assert [m.pension_rate for m in r.months] == [Decimal("0.120"), Decimal("0.131")]
+        assert r.grand_total_value == Decimal("2510")

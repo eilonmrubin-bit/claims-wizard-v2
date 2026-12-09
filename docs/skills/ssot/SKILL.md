@@ -142,6 +142,9 @@ SSOT.input {
   //   },
   //   "salary_completion": {
   //     "molon_enabled": true                    // הפעלה
+  //   },
+  //   "pension": {
+  //     "net_salary": true                       // שכר נטו מוסכם: גם חלק העובד (6%) נתבע
   //   }
   // }
 

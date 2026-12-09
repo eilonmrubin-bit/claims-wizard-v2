@@ -134,3 +134,26 @@ class TestFramework:
         assert "6% - חלק מעביד (ומיום 01.07.2018 בשיעור 7.1%)" in rate_line("2017-01-01", "2019-12-31")
         assert "7.1% - חלק מעביד" in rate_line("2019-01-01", "2020-12-31")
         assert "(ומיום" not in rate_line("2019-01-01", "2020-12-31")
+
+
+class TestNetSalaryParagraphs:
+    """Net-salary paragraphs only when the case claims the employee share (user, 09.12.2026)."""
+
+    def _framework(self, industry):
+        data = create_valid_input()
+        toggles = dict(data.get("right_toggles") or {})
+        toggles["pension"] = {**toggles.get("pension", {}), "net_salary": True}
+        ssot = _computed_ssot(termination_reason="fired", industry=industry, right_toggles=toggles)
+        return _paragraphs(_export(ssot))
+
+    def test_construction_net_salary_rate(self):
+        paras = self._framework("construction")
+        assert any(p.startswith("התובע יטען כי משסוכם על דרך תשלום של שכר נטו") for p in paras)
+        line = next(p for p in paras if p.startswith("משכך, זכאי היה התובע להפרשה בשיעור כולל"))
+        assert "13.1% עבור פנסיה ו-2.5% עבור קרן השתלמות" in line
+
+    def test_other_industry_net_salary_without_training_fund(self):
+        paras = self._framework("general")
+        assert "[המסגרת הנורמטיבית]" in paras
+        line = next(p for p in paras if p.startswith("משכך, זכאי היה התובע להפרשה בשיעור כולל"))
+        assert line.strip() == "משכך, זכאי היה התובע להפרשה בשיעור כולל 12.5% עבור פנסיה."

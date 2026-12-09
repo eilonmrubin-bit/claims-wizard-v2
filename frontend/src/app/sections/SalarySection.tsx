@@ -9,6 +9,8 @@ import DateInput from '../../components/DateInput';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 
+const SHOW_NET_SALARY = import.meta.env.DEV;
+
 export type SalarySectionProps = Pick<
   EditorSectionProps,
   | 'formData'
@@ -144,6 +146,18 @@ export default function SalarySection({
       <Button type="dashed" onClick={() => addGuarded()} icon={<PlusOutlined />} block>
         הוסף מדרגת שכר
       </Button>
+      {/* Not in release builds yet (user, 09.12.2026): shown only in development. */}
+      {SHOW_NET_SALARY && (
+        <div style={{ marginTop: 16 }}>
+          <Space>
+            <Switch
+              checked={formData.right_toggles.pension?.net_salary === true}
+              onChange={(checked) => updateRightToggle('pension', 'net_salary', checked)}
+            />
+            <HelpLabel text="שכר נטו מוסכם" help={fieldHelp.netSalary} />
+          </Space>
+        </div>
+      )}
       {formData.salary_tiers.some((t) => t.type === 'monthly') && (
         <div style={{ marginTop: 16 }}>
           <Space>

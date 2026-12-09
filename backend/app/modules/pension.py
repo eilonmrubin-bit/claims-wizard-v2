@@ -31,6 +31,11 @@ PENSION_RATES: dict[str, list[tuple[date, Decimal]]] = {
 }
 
 
+# Agreed net salary (user decision 09.12.2026): the employer carries the employee's
+# share too. Employee share per law = 6%, all industries.
+EMPLOYEE_SHARE_NET_SALARY = Decimal("0.06")
+
+
 def _get_pension_rate(industry: str, month_year: int, month_month: int) -> Decimal:
     """Get pension rate for a specific month and industry.
 
@@ -55,6 +60,7 @@ def compute_pension(
 
     For each calendar month:
         pension_month = salary_monthly × pension_rate × job_scope
+        pension_rate = employer rate (+ employee 6% when right_toggles.pension.net_salary)
 
     Args:
         period_month_records: Monthly records with salary_monthly
@@ -68,6 +74,9 @@ def compute_pension(
     # Check if pension is enabled
     if right_toggles and right_toggles.get("pension", {}).get("enabled") is False:
         return PensionResult(entitled=False, industry=industry)
+
+    net_salary = bool(right_toggles and right_toggles.get("pension", {}).get("net_salary"))
+    employee_rate = EMPLOYEE_SHARE_NET_SALARY if net_salary else Decimal("0")
 
     # Build lookup for month_aggregates
     ma_by_month: dict[tuple[int, int], MonthAggregate] = {
@@ -93,7 +102,8 @@ def compute_pension(
         salary = months_data[m]
         ma = ma_by_month.get(m)
         job_scope = ma.job_scope if ma else Decimal("1")
-        rate = _get_pension_rate(industry, year, month)
+        employer_rate = _get_pension_rate(industry, year, month)
+        rate = employer_rate + employee_rate
         month_value = salary * rate * job_scope
         grand_total += month_value
 
@@ -103,12 +113,15 @@ def compute_pension(
             salary_monthly=salary,
             job_scope=job_scope,
             pension_rate=rate,
+            employer_rate=employer_rate,
+            employee_rate=employee_rate,
             month_value=month_value,
         ))
 
     return PensionResult(
         entitled=True,
         industry=industry,
+        net_salary=net_salary,
         months=result_months,
         grand_total_value=grand_total,
     )

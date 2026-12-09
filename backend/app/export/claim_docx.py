@@ -282,6 +282,7 @@ def first_rpr(p: ET.Element) -> ET.Element | None:
 # =============================================================================
 
 PENSION_CONSTRUCTION_RAISE = date(2018, 7, 1)
+NET_SALARY_PREFIXES = ("התובע יטען כי משסוכם על דרך תשלום של שכר נטו", "משכך, זכאי היה התובע להפרשה בשיעור כולל")
 
 
 class Doc:
@@ -539,9 +540,9 @@ class Builder:
         """The normative framework paragraphs are the office's construction text.
 
         Other industries: one [המסגרת הנורמטיבית] placeholder until the user approves
-        per-industry wording. Construction: the net-salary paragraphs (employee share,
-        12%) are left out because the calculation claims the employer share only, and
-        the pension rate mentions 7.1% from 07.2018 when the period reaches it.
+        per-industry wording. Construction: the pension rate mentions 7.1% from 07.2018
+        when the period reaches it. The net-salary paragraphs (employee share) stay only
+        when the case claims it (right_toggles.pension.net_salary), with the claimed rate.
         """
         c, dd = self.c, self.doc
         h = dd.starts("המסגרת הנורמטיבית")
@@ -552,14 +553,26 @@ class Builder:
         paras = [b for b in blocks[blocks.index(h) + 1:blocks.index(end)] if b.tag == q("p") and ptext(b).strip()]
         if not paras:
             return
+        pension = c.rr.get("pension") or {}
+        net = bool(pension.get("net_salary")) and c.claimed("pension")
+        net_paras = [p for p in paras if ptext(p).strip().startswith(NET_SALARY_PREFIXES)]
+        if net:
+            rates = sorted({float(m.get("pension_rate") or 0) for m in pension.get("months") or []})
+            total_txt = " ובהמשך ".join(pct(r) for r in rates) if rates else None
+            for p in net_paras:
+                if total_txt and ptext(p).strip().startswith(NET_SALARY_PREFIXES[1]):
+                    replace_text_in_para(p, "12%", total_txt)
+                    if c.industry != "construction":
+                        replace_text_in_para(p, " ו-2.5% עבור קרן השתלמות", "")
+        else:
+            dd.remove(*net_paras)
         if c.industry != "construction":
             first = paras[0]
             for r in runs(first)[1:]:
                 _parent_of(first, r).remove(r)
             runs(first)[0].find(q("t")).text = "[המסגרת הנורמטיבית]"
-            dd.remove(*paras[1:])
+            dd.remove(*[p for p in paras[1:] if not (net and p in net_paras)])
             return
-        dd.remove(*[p for p in paras if ptext(p).strip().startswith(("התובע יטען כי משסוכם על דרך תשלום של שכר נטו", "משכך, זכאי היה התובע להפרשה בשיעור כולל"))])
         p = next((p for p in paras if "לפנסיה מקיפה בשיעור 6% - חלק מעביד" in ptext(p)), None)
         if p is not None and c.last_day and c.last_day >= PENSION_CONSTRUCTION_RAISE:
             if c.first_day and c.first_day >= PENSION_CONSTRUCTION_RAISE:

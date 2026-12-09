@@ -212,6 +212,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
             פנסיה — {industryLabels[pension.industry] || pension.industry}
           </span>
           {ratesLabel && <Tag color="blue">{ratesLabel}</Tag>}
+          {pension.net_salary && <Tag>כולל חלק העובד 6% (שכר נטו מוסכם)</Tag>}
         </Space>
       }
       size="small"
