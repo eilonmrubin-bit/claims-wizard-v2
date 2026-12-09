@@ -2327,3 +2327,67 @@ html.motion-off { scroll-behavior: auto !important; }
 .guide-chapter li > ul { margin: 2px 0 4px; }
 .guide-link { color: #9C7424; text-decoration: underline; text-underline-offset: 2px; }
 [data-theme='dark'] .guide-link { color: #E0BE63; }
+
+/* ============================================================================
+   Update bar + dropping a case file onto the window
+   ============================================================================ */
+
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  background: var(--c-accent-bg);
+  border-bottom: 1px solid var(--c-border);
+  color: var(--c-text);
+  font-family: var(--ui-font);
+  font-size: 14px;
+}
+
+.update-banner-icon {
+  color: var(--c-accent);
+  font-size: 18px;
+}
+
+.update-banner-text {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.update-banner-notes {
+  color: var(--c-text-2);
+}
+
+.case-drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.case-drop-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 36px 56px;
+  border: 2px dashed var(--c-accent);
+  border-radius: 12px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-family: var(--ui-font);
+  font-size: 20px;
+}
+
+.case-drop-box .anticon {
+  font-size: 48px;
+  color: var(--c-accent);
+}

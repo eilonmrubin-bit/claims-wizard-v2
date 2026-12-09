@@ -21,6 +21,9 @@ import CaseList from './components/CaseList';
 import { HelpLabel } from './components/Help';
 import { readUsedDays } from './utils/vacationUsedDays';
 import HomeScreen from './components/HomeScreen';
+import UpdateBanner from './components/UpdateBanner';
+import CaseDropZone from './app/CaseDropZone';
+import { useGlobalShortcuts } from './app/useGlobalShortcuts';
 import FormNavigator, { SectionStatusChip } from './components/FormNavigator';
 import ReferencePanel from './components/ReferencePanel';
 import SettingsDialog from './components/SettingsDialog';
@@ -160,7 +163,9 @@ function App() {
       if (result.version_warning) {
         message.warning(result.version_warning);
       }
-      if (result.needs_recalculation && result.cache) {
+      if (result.version_changed) {
+        message.info('התיק נשמר בגרסה אחרת של התוכנה. לחצו "חשב זכויות" כדי לראות תוצאות');
+      } else if (result.needs_recalculation && result.cache) {
         message.info('התוצאות עשויות להיות לא עדכניות - מומלץ לחשב מחדש');
       }
     } else {
@@ -217,38 +222,8 @@ function App() {
     document.title = page ? `${page} – אשף התביעות` : 'אשף התביעות';
   }, [viewMode, editorTab, caseTitle]);
 
-  // Global keyboard shortcuts - prevent browser defaults
-  useEffect(() => {
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      // Ctrl+S - Save
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        e.stopPropagation();
-        if (caseId) {
-          save(formData);
-        }
-        return false;
-      }
-      // Ctrl+Z - Undo
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        e.stopPropagation();
-        undo();
-        return false;
-      }
-      // Ctrl+Shift+Z or Ctrl+Y - Redo
-      if ((e.ctrlKey || e.metaKey) && ((e.shiftKey && e.key.toLowerCase() === 'z') || e.key.toLowerCase() === 'y')) {
-        e.preventDefault();
-        e.stopPropagation();
-        redo();
-        return false;
-      }
-    };
-
-    // Use capture phase to intercept before browser
-    document.addEventListener('keydown', handleGlobalKeyDown, true);
-    return () => document.removeEventListener('keydown', handleGlobalKeyDown, true);
-  }, [caseId, formData, save, undo, redo]);
+  // Global keyboard shortcuts (Ctrl+S, Ctrl+Z, Ctrl+Y) - prevent browser defaults
+  useGlobalShortcuts({ caseId, formData, save, undo, redo });
 
   // Update nested fields
   const updateField = useCallback(<K extends keyof SSOTInput>(
@@ -348,6 +323,10 @@ function App() {
           setSettingsOpen={setSettingsOpen}
           setReferenceOpen={setReferenceOpen}
         />
+
+        <UpdateBanner />
+        {/* A received case file: double-click or drag onto the window. Unsaved edits are saved first */}
+        <CaseDropZone onOpen={async (id) => { if (hasUnsavedChanges && viewMode === 'editor') await save(formData); handleLoadCase(id); }} />
 
         {/* Word-style status bar */}
         <StatusBar viewMode={viewMode} saveStatus={saveStatus} lastSavedAt={lastSavedAt} />

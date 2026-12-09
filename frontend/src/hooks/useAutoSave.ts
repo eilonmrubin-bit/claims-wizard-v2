@@ -30,6 +30,7 @@ interface LoadResult {
   needs_recalculation: boolean;
   error?: string;
   version_warning?: string;
+  version_changed?: boolean;
 }
 
 interface UseAutoSaveOptions {
