@@ -1402,6 +1402,31 @@ def _deliver_export(content: bytes, media_type: str, payload: Any, headers: dict
     return Response(content=content, media_type=media_type, headers=headers)
 
 
+def _saved_export(name: str) -> Path | None:
+    """A file in Documents\\אשף התביעות saved by an export, by its bare name."""
+    from . import winpaths
+    if sys.platform != "win32" or not name or Path(name).name != name:
+        return None
+    path = winpaths.exports_dir() / name
+    return path if path.is_file() else None
+
+
+@app.get("/export/saved")
+def export_saved_endpoint(name: str) -> dict:
+    """Whether an exported file of this name is in the exports folder (the "הצג בתיקייה" button)."""
+    return {"exists": _saved_export(name) is not None}
+
+
+@app.post("/export/show")
+def export_show_endpoint(payload: dict[str, Any] = Body(...)) -> dict:
+    """Open the exports folder in Explorer with the file selected."""
+    from . import winpaths
+    path = _saved_export(str(payload.get("file_name") or ""))
+    if path is None:
+        raise HTTPException(status_code=404, detail="הקובץ לא נמצא בתיקייה.")
+    return {"shown": winpaths.show_in_explorer(path)}
+
+
 @app.post("/export/excel")
 def export_excel_endpoint(payload: dict[str, Any] = Body(...)):
     """Build the Excel appendix from a computed SSOT (as returned by /calculate).

@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { Button, message } from 'antd';
 import { FileExcelOutlined } from '@ant-design/icons';
 import { exportAndOpen, partiesTitle, safeFileName } from './exportDelivery';
+import { ShowInFolderButton } from './ShowInFolderButton';
 
 interface Props {
   ssot: unknown;
@@ -26,13 +27,15 @@ export const ExcelExportButton: React.FC<Props> = ({
 }) => {
   const [busy, setBusy] = useState(false);
 
+  const fileName = safeFileName(partiesTitle(filePrefix, workerName, defendantName), '.xlsx');
+
   const exportExcel = async () => {
     setBusy(true);
     try {
       const r = await exportAndOpen(
         endpoint,
         { ssot },
-        safeFileName(partiesTitle(filePrefix, workerName, defendantName), '.xlsx'),
+        fileName,
         'Excel',
         'הייצוא נכשל',
       );
@@ -47,8 +50,11 @@ export const ExcelExportButton: React.FC<Props> = ({
   };
 
   return (
-    <Button type="primary" icon={<FileExcelOutlined />} loading={busy} onClick={exportExcel}>
-      {label}
-    </Button>
+    <span className="export-pair">
+      <Button type="primary" icon={<FileExcelOutlined />} loading={busy} onClick={exportExcel}>
+        {label}
+      </Button>
+      <ShowInFolderButton fileName={fileName} />
+    </span>
   );
 };

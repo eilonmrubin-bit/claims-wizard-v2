@@ -2829,3 +2829,4 @@ html.motion-off { scroll-behavior: auto !important; }
 .right-section { scroll-margin-top: 64px; }
 .rights-not-due { margin: 12px 0 0; padding-inline-start: 18px; font-size: 13px; color: var(--c-text-2); }
 .rights-not-due b { font-weight: 600; color: var(--c-text); }
+.export-pair { display: inline-flex; gap: 6px; align-items: center; }
