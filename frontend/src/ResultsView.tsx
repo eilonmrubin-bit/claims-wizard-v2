@@ -204,6 +204,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
             afterLimitation={limitation_results?.per_right?.overtime?.claimable_amount}
             alternatives={overtime_alternatives}
             summary={claim_summary}
+            ssot={ssot}
           />
         </div>
       )}

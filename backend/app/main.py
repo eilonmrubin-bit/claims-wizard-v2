@@ -1356,3 +1356,25 @@ def export_excel_endpoint(payload: dict[str, Any] = Body(...)):
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"X-Appendix-Mismatch": str(len(problems))},
     )
+
+
+@app.post("/export/excel/alternatives")
+def export_alternatives_endpoint(payload: dict[str, Any] = Body(...)):
+    """Separate Excel of the overtime alternative calculations (negotiation only)."""
+    from fastapi.responses import Response
+    from .export.ot_alternatives import build_alternatives
+
+    ssot = payload.get("ssot") if isinstance(payload, dict) else None
+    if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
+        raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
+    try:
+        content, problems = build_alternatives(ssot)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את הקובץ: {e}")
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"X-Appendix-Mismatch": str(len(problems))},
+    )

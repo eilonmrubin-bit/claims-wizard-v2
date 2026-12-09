@@ -32,7 +32,9 @@ export const OvertimeBreakdown: React.FC<{
   afterLimitation?: number;
   alternatives?: OvertimeAlternativeResult[];
   summary?: ClaimSummary;
-}> = ({ overtime, shifts = [], weeks = [], effectivePeriods = [], periodMonthRecords = [], claimAmount, afterLimitation, alternatives = [], summary }) => {
+  /** Full computed SSOT, for the alternatives Excel export */
+  ssot?: unknown;
+}> = ({ overtime, shifts = [], weeks = [], effectivePeriods = [], periodMonthRecords = [], claimAmount, afterLimitation, alternatives = [], summary, ssot }) => {
   const tabItems = [
     {
       key: 'summary',
@@ -71,7 +73,7 @@ export const OvertimeBreakdown: React.FC<{
           <Tag>לא לכתב התביעה</Tag>
         </Space>
       ),
-      children: <OvertimeAlternativesTab alternatives={alternatives} summary={summary} />,
+      children: <OvertimeAlternativesTab alternatives={alternatives} summary={summary} ssot={ssot} />,
     }] : []),
   ];
 

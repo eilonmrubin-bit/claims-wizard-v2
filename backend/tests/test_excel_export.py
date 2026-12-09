@@ -65,3 +65,37 @@ class TestExcelExport:
         response = client.post("/export/excel", json={"ssot": {}})
         assert response.status_code == 400
         assert "לחשב" in response.json()["detail"]
+
+
+ALTERNATIVES = [
+    {"id": "a1", "name": "חלופה 1", "hourly_basis": "legal", "claim_scope": "legal", "monthly_ot_cap": "30"},
+    {"id": "a2", "name": "חלופה 2", "hourly_basis": "actual_hours", "claim_scope": "premium_only",
+     "monthly_ot_cap": None},
+]
+
+
+class TestAlternativesExport:
+    """Separate negotiation file (overtime-calculation/SKILL.md §Alternative Calculations)."""
+
+    def test_builds_comparison_and_sheet_per_alternative(self):
+        ssot = _computed_ssot(termination_reason="fired", overtime_alternatives=ALTERNATIVES)
+        response = client.post("/export/excel/alternatives", json={"ssot": ssot})
+        assert response.status_code == 200
+        assert response.headers["X-Appendix-Mismatch"] == "0"
+        wb = load_workbook(io.BytesIO(response.content))
+        assert wb.sheetnames == ["השוואה", "חלופה 1", "חלופה 2"]
+        texts = [c.value for row in wb["השוואה"].iter_rows() for c in row if isinstance(c.value, str)]
+        assert any("לא לכתב התביעה" in t for t in texts)
+
+    def test_court_appendix_never_contains_alternatives(self):
+        ssot = _computed_ssot(termination_reason="fired", overtime_alternatives=ALTERNATIVES)
+        _, wb = _export(ssot)
+        texts = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row
+                 if isinstance(c.value, str)]
+        assert not any("חלופ" in t for t in texts)
+
+    def test_no_alternatives_returns_hebrew_400(self):
+        ssot = _computed_ssot(termination_reason="fired")
+        response = client.post("/export/excel/alternatives", json={"ssot": ssot})
+        assert response.status_code == 400
+        assert "חלופיים" in response.json()["detail"]
