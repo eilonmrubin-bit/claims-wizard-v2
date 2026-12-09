@@ -75,6 +75,9 @@ from .utils.static_data import get_static_data
 
 logger = logging.getLogger(__name__)
 
+# Shown for a bug (not bad input); PIPELINE.md "תגובת ה-UI". The traceback goes to the log.
+INTERNAL_ERROR_MESSAGE = "שגיאה בחישוב. פרטי השגיאה נרשמו ביומן התוכנה; יש לפנות לתמיכה."
+
 
 
 def _ot_config_from_settings() -> OTConfig:
@@ -1450,7 +1453,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             errors=[
                 ValidationError(
                     type="internal_error",
-                    message="שגיאה פנימית בחישוב",
+                    message=INTERNAL_ERROR_MESSAGE,
                     details={"exception": str(e)},
                 )
             ],

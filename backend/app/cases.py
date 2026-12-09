@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import threading
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -29,6 +30,17 @@ LEGACY_AS_APP_VERSION = (0, 8, 0)
 
 # Directory for case files
 CASES_DIR = Path(__file__).parent.parent / "data" / "cases"
+
+# Summary of every case file (names, dates, input hash), so the case list and the
+# duplicate check do not read whole files: with results stored, one file can weigh
+# several MB. Each entry is trusted only while its file's size and modification time
+# are unchanged; anything else is read again. Deleting the index is always safe.
+INDEX_FILENAME = ".index.json"
+_INDEX_FORMAT = 1
+_index_lock = threading.Lock()
+
+# Marker for stored results that no longer match the input (edited after calculating)
+STALE_HASH = "stale"
 
 
 _CASE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
@@ -111,6 +123,11 @@ def _serialize_for_json(obj: Any) -> Any:
     return obj
 
 
+def write_case_json(case_data: dict[str, Any], f) -> None:
+    """Write a case as compact JSON (no indentation: results make up most of the file)."""
+    json.dump(case_data, f, ensure_ascii=False, separators=(",", ":"))
+
+
 def compute_input_hash(input_data: dict[str, Any]) -> str:
     """Compute SHA256 hash of input data for cache validation."""
     # Serialize to canonical JSON
@@ -185,13 +202,21 @@ def save_case(
         "input": _serialize_for_json(input_data),
     }
 
-    # If cache is provided, include it
+    # If cache is provided, include it. Results of an earlier input are not stored again:
+    # only a marker that they existed, so opening the case says they are outdated.
     if cache:
-        case_data["cache"] = {
-            "input_hash": cache.get("input_hash") or compute_input_hash(input_data),
-            "computed_at": cache.get("computed_at", now.isoformat()),
-            "ssot": _serialize_for_json(cache.get("ssot", {})),
-        }
+        input_hash = cache.get("input_hash") or compute_input_hash(input_data)
+        if input_hash == STALE_HASH or not cache.get("ssot"):
+            case_data["cache"] = {
+                "input_hash": STALE_HASH,
+                "computed_at": cache.get("computed_at", now.isoformat()),
+            }
+        else:
+            case_data["cache"] = {
+                "input_hash": input_hash,
+                "computed_at": cache.get("computed_at", now.isoformat()),
+                "ssot": _serialize_for_json(cache["ssot"]),
+            }
 
     # Check if file exists to preserve created_at
     try:
@@ -199,19 +224,17 @@ def save_case(
     except ValueError as e:
         return SaveResult(success=False, saved_at="", error=str(e))
     if case_file.exists():
-        try:
-            with open(case_file, "r", encoding="utf-8") as f:
-                existing = json.load(f)
-                case_data["created_at"] = existing.get("created_at", now.isoformat())
-        except (json.JSONDecodeError, IOError):
-            pass  # Keep new created_at
+        existing = case_summary(case_file)
+        if existing and existing.get("created_at"):
+            case_data["created_at"] = existing["created_at"]
 
     try:
         # Write to a temp file, then replace: a crash mid-save never corrupts the case
         tmp_file = case_file.with_suffix(".case.tmp")
         with open(tmp_file, "w", encoding="utf-8") as f:
-            json.dump(case_data, f, ensure_ascii=False, indent=2)
+            write_case_json(case_data, f)
         os.replace(tmp_file, case_file)
+        remember_summary(case_file, case_data)
         return SaveResult(success=True, saved_at=now.isoformat())
     except IOError as e:
         return SaveResult(success=False, saved_at="", error=str(e))
@@ -298,32 +321,18 @@ def list_cases() -> list[CaseMetaInfo]:
     Returns:
         List of CaseMetaInfo objects sorted by last_modified (newest first)
     """
-    ensure_cases_dir()
-    cases = []
-
-    for case_file in CASES_DIR.glob("*.case"):
-        case_id = case_file.stem
-
-        try:
-            with open(case_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-        except (json.JSONDecodeError, IOError):
-            continue
-
-        if not isinstance(data, dict):
-            continue
-        input_data = _as_dict(data.get("input"))
-        case_name, worker_name, defendant_name = case_display_names(input_data)
-
-        cases.append(CaseMetaInfo(
+    cases = [
+        CaseMetaInfo(
             case_id=case_id,
-            case_name=case_name,
-            worker_name=worker_name,
-            defendant_name=defendant_name,
-            last_modified=_as_str(data.get("last_modified_at")),
-            created_at=_as_str(data.get("created_at")),
-            has_results=bool(_as_dict(data.get("cache")).get("ssot")),
-        ))
+            case_name=summary["case_name"],
+            worker_name=summary["worker_name"],
+            defendant_name=summary["defendant_name"],
+            last_modified=summary["last_modified"],
+            created_at=summary["created_at"],
+            has_results=summary["has_results"],
+        )
+        for case_id, summary in case_summaries()
+    ]
 
     # Sort by last_modified descending
     cases.sort(key=lambda c: c.last_modified, reverse=True)
@@ -376,3 +385,116 @@ def search_cases(query: str) -> list[CaseMetaInfo]:
             matches.append(case)
 
     return matches
+
+
+# =============================================================================
+# Case summaries (index)
+# =============================================================================
+
+
+def _summarize(data: dict[str, Any]) -> dict[str, Any]:
+    input_data = _as_dict(data.get("input"))
+    case_name, worker_name, defendant_name = case_display_names(input_data)
+    return {
+        "case_name": case_name,
+        "worker_name": worker_name,
+        "defendant_name": defendant_name,
+        "last_modified": _as_str(data.get("last_modified_at")),
+        "created_at": _as_str(data.get("created_at")),
+        "has_results": bool(_as_dict(data.get("cache")).get("ssot")),
+        "input_hash": compute_input_hash(input_data),
+    }
+
+
+def _read_summary(case_file: Path) -> dict[str, Any] | None:
+    """Summary of one case file, read in full. None if it is unreadable or not a case."""
+    try:
+        with open(case_file, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("input"), dict):
+        return None
+    return _summarize(data)
+
+
+def _file_key(case_file: Path) -> list[int] | None:
+    try:
+        st = case_file.stat()
+    except OSError:
+        return None
+    return [st.st_size, st.st_mtime_ns]
+
+
+def _load_index() -> dict[str, Any]:
+    try:
+        index = json.loads((CASES_DIR / INDEX_FILENAME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(index, dict) or index.get("format") != _INDEX_FORMAT:
+        return {}
+    entries = index.get("cases")
+    return entries if isinstance(entries, dict) else {}
+
+
+def _save_index(entries: dict[str, Any]) -> None:
+    path = CASES_DIR / INDEX_FILENAME
+    tmp = path.with_name(INDEX_FILENAME + ".tmp")
+    try:
+        tmp.write_text(
+            json.dumps({"format": _INDEX_FORMAT, "cases": entries}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        os.replace(tmp, path)
+    except OSError:
+        pass  # the index is only a shortcut; next time the files are read again
+
+
+def remember_summary(case_file: Path, data: dict[str, Any]) -> None:
+    """Record the summary of a case file just written, so listing need not read it."""
+    key = _file_key(case_file)
+    if key is None:
+        return
+    with _index_lock:
+        entries = _load_index()
+        entries[case_file.stem] = {"key": key, "summary": _summarize(data)}
+        _save_index(entries)
+
+
+def case_summary(case_file: Path) -> dict[str, Any] | None:
+    """Summary of one case file (from the index when it is up to date)."""
+    with _index_lock:
+        entry = _load_index().get(case_file.stem)
+    key = _file_key(case_file)
+    if key and isinstance(entry, dict) and entry.get("key") == key:
+        return entry.get("summary")
+    return _read_summary(case_file)
+
+
+def case_summaries() -> list[tuple[str, dict[str, Any]]]:
+    """(case_id, summary) for every readable case in the folder, sorted by id.
+
+    A summary holds case_name, worker_name, defendant_name, last_modified, created_at,
+    has_results and input_hash. Only files that changed since the last call are read.
+    """
+    ensure_cases_dir()
+    with _index_lock:
+        old = _load_index()
+        entries: dict[str, Any] = {}
+        found = []
+        for case_file in sorted(CASES_DIR.glob("*.case")):
+            key = _file_key(case_file)
+            if key is None:
+                continue
+            entry = old.get(case_file.stem)
+            if isinstance(entry, dict) and entry.get("key") == key and isinstance(entry.get("summary"), dict):
+                summary = entry["summary"]
+            else:
+                summary = _read_summary(case_file)
+                if summary is None:
+                    continue
+            entries[case_file.stem] = {"key": key, "summary": summary}
+            found.append((case_file.stem, summary))
+        if entries != old:
+            _save_index(entries)
+    return found
