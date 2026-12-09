@@ -32,6 +32,7 @@ import { TravelBreakdown } from './results/rights/TravelBreakdown';
 import { MealAllowanceBreakdown } from './results/rights/MealAllowanceBreakdown';
 import { LimitationTimeline } from './results/LimitationTimeline';
 import { EmploymentDetails } from './results/EmploymentDetails';
+import { ExcelExportButton } from './results/ExcelExportButton';
 
 const { Title } = Typography;
 
@@ -153,6 +154,17 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
           style={{ marginBottom: 24 }}
           message="לא נבחרה סיבת סיום העסקה — פיצויי פיטורין לא חושבו"
         />
+      )}
+
+      {/* ב1. Excel appendix export */}
+      {claim_summary && (
+        <div style={{ marginBottom: 24 }}>
+          <ExcelExportButton
+            ssot={ssot}
+            workerName={claim_summary.employment_summary?.worker_name}
+            defendantName={claim_summary.employment_summary?.defendant_name}
+          />
+        </div>
       )}
 
       {/* ב2. Limitation Timeline */}

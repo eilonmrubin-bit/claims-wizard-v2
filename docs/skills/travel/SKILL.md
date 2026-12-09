@@ -20,23 +20,27 @@ description: |
 6. **Rates are time-varying.** Always look up travel_allowance.csv by effective date, never hardcode.
 7. **LodgingInput uses VisitGroups.** The old cycle/full_lodging/daily_return structure is gone. See meal-allowance/SKILL.md §3.
 8. **The travel formula floor is 2 × visits, NOT 0.** Every visit has departure + return = minimum 2 travel days.
+9. **A travel day is a whole day on an actual date.** Never split travel days fractionally between
+   weeks or months. Each travel day belongs to the calendar month of its date and is priced at
+   the rate on that date (Step 5b). (User decision 09.12.2026.)
 
 ---
 
 ## Conceptual Model
 
 ```
-For each work week W (weekly lodging pattern):
-  work_days(W) = distinct calendar dates with ≥1 shift in week W
-  travel_days(W) = max(2 × visits, work_days(W) + visits - nights)
-  travel_value(W) = travel_days(W) × daily_rate(week.start_date)
+For each block B of cycle_weeks work weeks (weekly lodging pattern; cycle_weeks=1 → a week):
+  work_days(B) = distinct calendar dates with ≥1 shift in B
+  travel_days(B) = max(2 × visits, work_days(B) + visits - nights)   ← whole number
+  the travel_days(B) are placed on actual dates of B (Step 5b)
+  travel_value(B) = Σ over travel dates d: daily_rate(d)
 
 For each calendar month M (monthly lodging pattern):
   work_days(M) = distinct calendar dates in M with ≥1 shift  ← by date, not week attribution
   travel_days(M) = max(2 × visits, work_days(M) + visits - nights)
   travel_value(M) = travel_days(M) × daily_rate(M.start)
 
-grand_total_travel_days = Σ travel_days
+grand_total_travel_days = Σ travel_days   (int)
 grand_total_value       = Σ travel_value
 ```
 
@@ -92,7 +96,7 @@ LodgingPeriod.cycle_weeks: int = 1
   // Relevant only when pattern_type == "weekly".
   // cycle_weeks = 1 (default): formula applied per week (standard behavior).
   // cycle_weeks = N (N > 1): formula applied once per block of N consecutive work weeks.
-  //   Travel days are then distributed proportionally among weeks in the block.
+  //   Travel days are then placed on actual dates of the block (Step 5b) — never split fractionally.
   // Example: 2-weeks-on/2-weeks-off → cycle_weeks=2, nights_per_visit=10.
 ```
 
@@ -173,11 +177,43 @@ for each lodging period:
         block_work_days = sum(work_days(w) for w in block)
         block_travel_days = compute_block_travel_days(block_work_days, period)
 
-        # Distribute proportionally among weeks in block
-        for week in block:
-            week_fraction = week.work_days / block_work_days
-            week.travel_days = block_travel_days * week_fraction
+        # Place whole travel days on actual dates (Step 5b)
+        day_travel = assign_block_travel_days(block_dates, period)
 ```
+
+### Step 5b — Placing travel days on dates (no fractions)
+
+User decision 09.12.2026: a travel day is always a whole day on an actual
+date. It is never split between weeks or between calendar months.
+
+```python
+def assign_block_travel_days(block_dates, period) -> dict[date, int]:
+    # block_dates: the block's distinct work dates, chronological
+    # No lodging / pattern "none": every work date = 1 travel day.
+    # Weekly lodging:
+    #   Expand visit_groups in their listed order (each group `count` times).
+    #   Place visits consecutively from the block's first work date:
+    #     a visit of n nights spans n + 1 work dates; its first date (departure) and its
+    #     last date (return) are travel days. If the block ends before the return, the
+    #     block's last work date is the return date.
+    #   Every work date after the last visit = 1 travel day.
+    # The block total MUST equal compute_block_travel_days(len(block_dates), period).
+    #   When all visits fit, the layout gives exactly the formula
+    #   (2v + work_days − nights − v). When they do not fit (dense input), the layout gives
+    #   fewer: then the formula's total is placed on the dates in the order
+    #   first, last, second, second-to-last, …; if the total exceeds the number of work
+    #   dates, the order repeats (a date may carry 2 travel days).
+```
+
+Then for each travel date d (weekly lodging and no lodging):
+- the week of d gets the day (weekly_detail.travel_days = Σ days on its dates);
+- the calendar month of d gets the day (monthly_breakdown.travel_days, int);
+- value = Σ daily_rate(d) over travel dates (rate by the travel date itself).
+
+Monthly lodging is unchanged: counted per calendar month by calendar date (Step 3).
+
+Example: Sun 29.01–Thu 02.02, 1 visit × 4 nights → departure Sun 29.01 (January),
+return Thu 02.02 (February) → 1 day January + 1 day February (not 1.2 / 0.8).
 
 ### Formula derivation
 
@@ -205,19 +241,22 @@ OR return, not both → returns 1, not the floor of 2×visits.
 
 ---
 
-## Step 6 — Weekly Travel Value
+## Step 6 — Travel Value
 
 ```python
-daily_rate = get_travel_rate(industry, travel_distance_km, period_start_date)
-travel_value = travel_days × daily_rate
+# weekly lodging / no lodging: rate by each travel date
+travel_value = Σ get_travel_rate(industry, travel_distance_km, d) for each travel date d
+# monthly lodging: travel_days(M) × rate on the 1st of M
 ```
+weekly_detail.daily_rate is for display: the rate on the week's start date.
 
 ---
 
 ## Step 7 — Monthly Aggregation
 
-For weekly pattern: aggregate week values to month by week.start_date.month.
+For weekly pattern / no lodging: each travel day goes to the calendar month of its date (Step 5b).
 For monthly pattern: compute directly at month level (Step 5 runs per month).
+Travel days per month are always an int.
 
 ```python
 for each calendar month M:
@@ -267,7 +306,7 @@ travel: {
     claim_amount: decimal
   }>
 
-  grand_total_travel_days: decimal
+  grand_total_travel_days: int        // whole days (Step 5b)
   grand_total_value: decimal
   claim_before_deductions: decimal
 }
@@ -310,7 +349,11 @@ def compute_travel(
    use weekly lodging only — enforced by frontend validation.
 10. **DO NOT apply the lodging formula per week when `cycle_weeks > 1`.**
     Group work weeks into blocks of `cycle_weeks` first, then apply the formula
-    to the entire block. Distribute travel days proportionally among weeks in the block.
+    to the entire block. Place the block's travel days on actual dates (Step 5b).
+11. **DO NOT split travel days fractionally between weeks or months.** A travel day is a
+    whole day on an actual date; it belongs to the week and calendar month of that date and
+    is priced at the rate on that date. No "work-day fraction" / "shift fraction"
+    distribution (user decision 09.12.2026).
 
 ---
 
@@ -320,7 +363,9 @@ def compute_travel(
 2. **Dense lodging (visits × nights > work_days):** formula gives negative intermediate value — floor kicks in: travel_days = 2 × visits.
 3. **Single work day in a lodging week/block:** work_days=1 → travel_days=1.
    (BUG FIX: Single day = departure OR return only, not both.)
-4. **Rate change mid-employment:** each week/month uses rate at its start_date.
+4. **Rate change mid-employment:** weekly lodging / no lodging — each travel day uses the rate
+   on its own date (a rate change inside a week splits the week's value by date);
+   monthly lodging — rate on the 1st of the month.
 5. **Non-construction with lodging_input set:** ignore lodging_input, treat as no lodging. Log warning.
 6. **right_toggles["travel"] = false:** return empty result, grand_total_value = 0.
 7. **Partial block at end of period:** When employment ends mid-cycle (cycle_weeks=2 but only
@@ -384,7 +429,8 @@ A single work day at employment start/end = departure only OR return only.
 weekly, visit_groups: [{nights:10, count:1}], cycle_weeks=2
 Block: week1 work_days=5, week2 work_days=5 → block_work_days=10
 travel_days = max(2, 10+1-10) = 2
-Distribution: each week gets 5/10 × 2 = 1 travel day
+Placement: departure = first work day of week 1, return = last work day of week 2
+(block ends before the 11th work day) → each week gets 1 travel day
 ```
 
 ### Case 8 — cycle_weeks=2, partial block at end
@@ -402,4 +448,22 @@ travel_days = max(2, 5+1-10) = max(2, -4) = 2
 weekly, visit_groups: [{nights:10, count:1}], cycle_weeks=2
 Block contains 1 week with work_days=1
 travel_days = 1 (BUG FIX applies to blocks too)
+```
+
+### Case 10 — Week straddling a month (whole days, Step 5b)
+
+```
+weekly, visit_groups: [{nights:4, count:1}], cycle_weeks=1
+Week Sun 29.01.2023 – Thu 02.02.2023, 5 work days
+travel_days = max(2, 5+1-4) = 2
+departure Sun 29.01 → January 1 day; return Thu 02.02 → February 1 day
+(NOT 3/5 × 2 = 1.2 January and 0.8 February)
+```
+
+### Case 11 — Rate change inside a week
+
+```
+No lodging, construction <40km, Sun 31.01.2016 – Thu 04.02.2016 (rate change Mon 01.02.2016)
+Sun at 26.40 + 4 × 22.60 = 116.80
+Weekly lodging 1 × 4 nights: Sun 26.40 (January) + Thu 22.60 (February) = 49.00
 ```

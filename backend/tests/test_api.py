@@ -533,3 +533,28 @@ def test_case_id_path_traversal_rejected():
     assert save_case(bad, {}).success is False
     assert load_case(bad).success is False
     assert delete_case(bad) is False
+
+
+class TestSeveranceLimitationSplitMonth:
+    """A month split into two PMRs (mid-month salary change) must be counted fully
+    when severance is filtered by limitation (path C, resigned)."""
+
+    def test_split_month_not_dropped(self):
+        input_data = create_valid_input()
+        input_data["employment_periods"][0].update(start="2024-01-01", end="2025-06-30")
+        input_data["work_patterns"][0].update(start="2024-01-01", end="2025-06-30")
+        input_data["salary_tiers"] = [
+            {"id": "st1", "start": "2024-01-01", "end": "2024-06-14", "amount": "40",
+             "type": "hourly", "net_or_gross": "gross"},
+            {"id": "st2", "start": "2024-06-15", "end": "2025-06-30", "amount": "45",
+             "type": "hourly", "net_or_gross": "gross"},
+        ]
+        input_data["termination_reason"] = "resigned"
+        input_data["filing_date"] = "2025-12-01"
+        response = client.post("/calculate", json=input_data)
+        assert response.status_code == 200
+        ssot = response.json()["ssot"]
+        sev = ssot["limitation_results"]["per_right"]["severance"]
+        assert sev["limitation_type_id"] == "general"
+        assert sev["excluded_amount"] == pytest.approx(0, abs=1e-6)
+        assert sev["claimable_amount"] == pytest.approx(sev["full_amount"], abs=1e-6)

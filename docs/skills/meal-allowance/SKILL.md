@@ -98,7 +98,8 @@ class LodgingPeriod:
     cycle_weeks: int = 1               # relevant only when pattern_type == "weekly"
     # cycle_weeks = 1 (default): standard weekly pattern — formula applied per week.
     # cycle_weeks = N (N > 1): multi-week cycle — formula applied once per block of
-    #   N consecutive work weeks, then distributed proportionally.
+    #   N consecutive work weeks; the travel days are then placed on actual dates
+    #   (whole days, travel/SKILL.md Step 5b — never split fractionally).
     # Ignored when pattern_type == "monthly".
     # Example: 2-weeks-on/2-weeks-off pattern → cycle_weeks=2, nights=10 per block.
 
