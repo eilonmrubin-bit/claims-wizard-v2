@@ -12,7 +12,7 @@ Key rules:
 from calendar import monthrange
 from collections import defaultdict
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 from typing import Callable
 
 from app.ssot import (
@@ -277,6 +277,10 @@ def compute_meal_allowance(
 
         # Get all months that overlap with this period
         months = get_months_in_range(period_start, period_end)
+        # Whole nights (user decision 09.12.2026): fractions are carried in chronological order
+        # and a night is counted in the month where it completes; the period total is rounded down.
+        cumulative = Decimal("0")
+        counted = 0
 
         for year, month in months:
             clipped_start, clipped_end, days_in_clip = clip_period_to_month(
@@ -309,7 +313,10 @@ def compute_meal_allowance(
             else:
                 nights_this_month = Decimal("0")
 
-            monthly_nights[month_key] += nights_this_month
+            cumulative += nights_this_month
+            whole = int((cumulative + Decimal("1e-9")).to_integral_value(rounding=ROUND_FLOOR))
+            monthly_nights[month_key] += Decimal(whole - counted)
+            counted = whole
 
             # Get rate for this month (use first day of lodging in this month)
             if month_key not in monthly_rates:

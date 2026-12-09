@@ -233,6 +233,14 @@ for each calendar month M that overlaps with P:
         nights_this_month = nights_per_unit / P.cycle_weeks * weeks_in_clip
 ```
 
+### Step 1b — Whole nights (user decision, 09.12.2026)
+
+Nights are counted whole. Within each LodgingPeriod, go through its months in order and
+carry the fractions: `counted(M) = floor(sum of nights_this_month up to and including M)`;
+the month gets `counted(M) - counted(previous month)`. A night is counted in the month where
+it completes, and the period total is rounded down to whole nights.
+Example: 4 nights/week, Jan–Jun 2023 → 102.86 fractional → 102 nights (Jan 17, Feb 16, ...).
+
 ### Step 2 — Rate lookup
 
 Look up nightly_amount from data/meal_allowance/construction.csv by effective_date <= month_start.
@@ -399,7 +407,7 @@ No changes needed — module signature and pipeline wiring are unchanged from or
 ## 12. Edge Cases
 
 1. **Lodging period spans rate change (2017-06-01):** Split June 2017 into two segments.
-2. **Partial month at employment boundary:** Pro-rate using fractional weeks / days.
+2. **Partial month at employment boundary:** Pro-rate using fractional weeks / days, then whole nights per Step 1b.
 3. **VisitGroup with count = 0:** Invalid — reject in validation; skip in module.
 4. **Lodging period extends beyond employment end:** Clip to employment end.
 5. **pattern_type = "none" with non-empty visit_groups:** Ignore visit_groups.

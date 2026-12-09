@@ -1212,7 +1212,8 @@ class Builder:
             new += self.lodging_lines()
             rates = ", ".join(f"{money(x)} ₪" for x in nights)
             new.append(self.item(f'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך {rates} לכל לילה שבו לן, וסה"כ:'))
-            new += [self.calc_line(f"{num(n)} לילות * {money(rate)} ₪ = {money(n * rate)} ₪") for rate, n in nights.items()]
+            # whole nights from the calc; the claim still says "כ-" (user 09.12.2026)
+            new += [self.calc_line(f"כ-{num(n)} לילות * {money(rate)} ₪ = {money(n * rate)} ₪") for rate, n in nights.items()]
             new += self.totals("meal_allowance", suffix=" בתוספת ריבית והצמדה כדין.")
         if new and anchor is not None:
             self.doc.insert_before(anchor, new)

@@ -347,8 +347,8 @@ class TestMealAllowance:
                                 "לבקשת [הנתבעת ו/או מי מטעמה], 4 לילות בשבוע.")
         assert paras[i + 2] == 'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך 143.50 ₪ לכל לילה שבו לן, וסה"כ:'
         nights = float(ssot["rights_results"]["meal_allowance"]["grand_total_nights"])
-        from app.export.claim_docx import num
-        assert paras[i + 3].startswith(f"{num(nights)} לילות * 143.50 ₪ = ")
+        assert nights == int(nights)  # whole nights (user 09.12.2026)
+        assert paras[i + 3].startswith(f"כ-{int(nights)} לילות * 143.50 ₪ = ")
 
     def test_gender(self):
         paras, _ = self._paras(plaintiff_gender="female", defendant_gender="male")

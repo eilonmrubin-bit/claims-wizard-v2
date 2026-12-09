@@ -892,4 +892,4 @@ def test_api_lodging_nights_are_per_cycle_block():
     per_block, work_days = nights(2, 10)
     per_week, _ = nights(1, 5)
     assert near(per_block, per_week)
-    assert work_days == 128 and near(per_block, D("129.2857142857"))
+    assert work_days == 128 and per_block == D("129")  # whole nights, rounded down (user 09.12.2026)
