@@ -44,6 +44,45 @@ def _user_dir() -> Path:
     return Path(__file__).parent
 
 
+def _documents_dir() -> Path:
+    """The user's real Documents folder (follows OneDrive redirection)."""
+    try:
+        from ctypes import wintypes
+
+        class GUID(ctypes.Structure):
+            _fields_ = [("d1", wintypes.DWORD), ("d2", wintypes.WORD), ("d3", wintypes.WORD), ("d4", ctypes.c_ubyte * 8)]
+
+        # FOLDERID_Documents {FDD39AD0-238F-46AF-ADB4-6C85480369C7}
+        fid = GUID(0xFDD39AD0, 0x238F, 0x46AF, (ctypes.c_ubyte * 8)(0xAD, 0xB4, 0x6C, 0x85, 0x48, 0x03, 0x69, 0xC7))
+        out = ctypes.c_wchar_p()
+        if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(fid), 0, None, ctypes.byref(out)) == 0:
+            path = Path(out.value)
+            ctypes.windll.ole32.CoTaskMemFree(out)
+            return path
+    except Exception:
+        pass
+    return Path.home() / "Documents"
+
+
+def _cases_dir() -> Path:
+    """One fixed folder for every copy of the program, wherever the EXE sits."""
+    return _documents_dir() / "אשף התביעות" / "תיקים"
+
+
+def _migrate_old_cases(target: Path) -> None:
+    """Copy cases from the old per-EXE folder ("תיקים" next to the EXE) into the fixed folder.
+
+    Copy only: nothing is deleted or overwritten, so running this on every start is safe.
+    """
+    old = _user_dir() / "תיקים"
+    if not old.is_dir() or old.resolve() == target.resolve():
+        return
+    for case_file in old.glob("*.case"):
+        dest = target / case_file.name
+        if not dest.exists():
+            shutil.copy2(case_file, dest)
+
+
 def _profile_dir() -> Path:
     """Private browser profile, so the app window is its own process."""
     base = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ClaimsWizard" / "window"
@@ -131,9 +170,14 @@ def main() -> None:
             _show_error(f"פורט {PORT} תפוס על ידי תוכנה אחרת. סגור אותה ונסה שוב.")
         return
 
-    # Saved cases live next to the EXE so they survive restarts and can be copied
-    cases.CASES_DIR = _user_dir() / "תיקים"
+    # Saved cases live in one fixed folder (Documents\אשף התביעות\תיקים), so moving or
+    # copying the EXE never "loses" them; cases from the old folder next to the EXE are copied in
+    cases.CASES_DIR = _cases_dir()
     cases.ensure_cases_dir()
+    try:
+        _migrate_old_cases(cases.CASES_DIR)
+    except OSError:
+        pass  # the old cases stay where they were; the program still opens
 
     app.mount("/", StaticFiles(directory=_bundle_dir() / "dist", html=True), name="frontend")
 

@@ -1,0 +1,320 @@
+import { Form, InputNumber, Button, Radio, Space, Row, Col, message, Tooltip, Dropdown } from 'antd';
+import { PlusOutlined, DeleteOutlined, LinkOutlined } from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { generateId } from '../helpers';
+import type { EditorSectionProps } from '../types';
+import DateInput from '../../components/DateInput';
+import type { LodgingPatternType, VisitGroup } from '../../types';
+
+export type LodgingSectionProps = Pick<
+  EditorSectionProps,
+  | 'formData'
+  | 'updateField'
+  | 'addLodgingPeriod'
+  | 'updateLodgingPeriod'
+  | 'removeLodgingPeriod'
+  | 'snapLodgingPeriod'
+  | 'addVisitGroup'
+  | 'updateVisitGroup'
+  | 'removeVisitGroup'
+  | 'computeLodgingTotals'
+  | 'lodgingOverlapsCyclicPattern'
+>;
+
+export default function LodgingSection({
+  formData,
+  updateField,
+  addLodgingPeriod,
+  updateLodgingPeriod,
+  removeLodgingPeriod,
+  snapLodgingPeriod,
+  addVisitGroup,
+  updateVisitGroup,
+  removeVisitGroup,
+  computeLodgingTotals,
+  lodgingOverlapsCyclicPattern,
+}: LodgingSectionProps) {
+  return (
+    <Row gutter={24} style={{ marginTop: 16 }}>
+      <Col span={24}>
+        <div style={{
+          background: 'rgba(154, 123, 47, 0.1)',
+          padding: 12,
+          borderRadius: 8,
+          border: '1px solid rgba(154, 123, 47, 0.2)',
+        }}>
+          <Row justify="space-between" align="middle" style={{ marginBottom: 12 }}>
+            <Col>
+              <span style={{ fontWeight: 500 }}>לינה באתר</span>
+            </Col>
+            <Col>
+              <Button
+                type="dashed"
+                size="small"
+                icon={<PlusOutlined />}
+                onClick={addLodgingPeriod}
+              >
+                הוסף תקופת לינה
+              </Button>
+            </Col>
+          </Row>
+          {(formData.lodging_input?.periods || []).map((period, idx) => {
+            const formatDate = (d: string | null) => d ? dayjs(d).format('DD.MM.YYYY') : '';
+            const snapMenuItems = [
+              ...formData.employment_periods.filter(ep => ep.start && ep.end).map(ep => ({
+                key: `ep_${ep.id}`,
+                label: `תקופת העסקה (${formatDate(ep.start)}–${formatDate(ep.end)})`,
+                onClick: () => snapLodgingPeriod(idx, 'employment_period', ep.id, ep.start, ep.end),
+              })),
+              ...formData.work_patterns.filter(wp => wp.start && wp.end).map(wp => ({
+                key: `wp_${wp.id}`,
+                label: `דפוס עבודה (${formatDate(wp.start)}–${formatDate(wp.end)})`,
+                onClick: () => snapLodgingPeriod(idx, 'work_pattern', wp.id, wp.start, wp.end),
+              })),
+            ];
+            const { totalNights, totalVisits } = computeLodgingTotals(period.visit_groups);
+            const cw = period.pattern_type === 'weekly' ? (period.cycle_weeks ?? 1) : 1;
+            const unitLabel = period.pattern_type === 'weekly'
+              ? (cw > 1 ? `${cw} שבועות` : 'שבוע')
+              : 'חודש';
+            const maxNights = period.pattern_type === 'weekly' ? 7 * cw : 28;
+            const isOverLimit = totalNights > maxNights;
+            return (
+              <div
+                key={period.id}
+                style={{
+                  background: 'rgba(0,0,0,0.2)',
+                  padding: 12,
+                  borderRadius: 6,
+                  marginBottom: 8,
+                }}
+              >
+                <Row justify="space-between" align="middle" style={{ marginBottom: 8 }}>
+                  <Col>
+                    <span style={{ fontWeight: 500, color: 'var(--c-accent)' }}>
+                      תקופת לינה {idx + 1}
+                    </span>
+                  </Col>
+                  <Col>
+                    <Button
+                      type="text"
+                      danger
+                      size="small"
+                      icon={<DeleteOutlined />}
+                      onClick={() => removeLodgingPeriod(idx)}
+                    />
+                  </Col>
+                </Row>
+                <Row gutter={8} align="middle" style={{ marginBottom: 8 }}>
+                  <Col>
+                    <Form.Item label="מתאריך" style={{ marginBottom: 0 }}>
+                      <DateInput
+                        value={period.start || ''}
+                        onChange={(v) => updateLodgingPeriod(idx, 'start', v || null)}
+                        placeholder="DD.MM.YYYY"
+                      />
+                    </Form.Item>
+                  </Col>
+                  <Col>
+                    <Form.Item label="עד תאריך" style={{ marginBottom: 0 }}>
+                      <DateInput
+                        value={period.end || ''}
+                        onChange={(v) => updateLodgingPeriod(idx, 'end', v || null)}
+                        placeholder="DD.MM.YYYY"
+                      />
+                    </Form.Item>
+                  </Col>
+                  <Col>
+                    <Form.Item label=" " style={{ marginBottom: 0 }}>
+                      <Tooltip title="התאם לתקופת העסקה או דפוס עבודה">
+                        <Dropdown
+                          menu={{ items: snapMenuItems }}
+                          trigger={['click']}
+                          disabled={snapMenuItems.length === 0}
+                        >
+                          <Button size="small" icon={<LinkOutlined />} />
+                        </Dropdown>
+                      </Tooltip>
+                    </Form.Item>
+                  </Col>
+                </Row>
+                <Row gutter={16} align="middle" style={{ marginBottom: 8 }}>
+                  <Col span={24}>
+                    {(() => {
+                      const isCyclicOverlap = lodgingOverlapsCyclicPattern(period);
+                      return (
+                        <Radio.Group
+                          value={period.pattern_type}
+                          onChange={(e) => {
+                            const newType = e.target.value as LodgingPatternType;
+                            // Block monthly selection for cyclic patterns
+                            if (newType === 'monthly' && isCyclicOverlap) {
+                              message.warning('לדפוס עבודה מחזורי ניתן להגדיר לינה שבועית בלבד', 4);
+                              return;
+                            }
+                            const currentPeriods = formData.lodging_input?.periods || [];
+                            const updated = [...currentPeriods];
+                            if (newType === 'none') {
+                              updated[idx] = { ...updated[idx], pattern_type: newType, cycle_weeks: 1, visit_groups: [] };
+                            } else if (period.visit_groups.length === 0) {
+                              // Add default visit group when switching from none
+                              const defaultGroup: VisitGroup = {
+                                id: generateId(),
+                                nights_per_visit: newType === 'weekly' ? 4 : 15,
+                                count: 1,
+                              };
+                              updated[idx] = { ...updated[idx], pattern_type: newType, cycle_weeks: newType === 'weekly' ? (period.cycle_weeks ?? 1) : 1, visit_groups: [defaultGroup] };
+                            } else {
+                              // Reset cycle_weeks to 1 when switching to non-weekly
+                              const newCycleWeeks = newType === 'weekly' ? (period.cycle_weeks ?? 1) : 1;
+                              updated[idx] = { ...updated[idx], pattern_type: newType, cycle_weeks: newCycleWeeks };
+                            }
+                            updateField('lodging_input', { periods: updated });
+                          }}
+                        >
+                          <Radio.Button value="weekly">שבועי</Radio.Button>
+                          {!isCyclicOverlap && <Radio.Button value="monthly">חודשי</Radio.Button>}
+                          <Radio.Button value="none">ללא לינה</Radio.Button>
+                        </Radio.Group>
+                      );
+                    })()}
+                  </Col>
+                </Row>
+                {period.pattern_type === 'weekly' && (
+                  <Row gutter={8} align="middle" style={{ marginBottom: 8 }}>
+                    <Col>
+                      <Form.Item label="שבועות במחזור" style={{ marginBottom: 0 }}>
+                        <InputNumber
+                          min={1}
+                          max={8}
+                          value={period.cycle_weeks ?? 1}
+                          onChange={(v) => {
+                            const newCycleWeeks = v ?? 1;
+                            const oldCycleWeeks = period.cycle_weeks ?? 1;
+                            if (newCycleWeeks === oldCycleWeeks) return;
+
+                            // Scale nights_per_visit proportionally for all visit groups
+                            const scale = newCycleWeeks / oldCycleWeeks;
+                            const scaledVisitGroups = period.visit_groups.map(vg => ({
+                              ...vg,
+                              nights_per_visit: Math.max(1, Math.round(vg.nights_per_visit * scale)),
+                            }));
+
+                            const currentPeriods = formData.lodging_input?.periods || [];
+                            const updated = [...currentPeriods];
+                            updated[idx] = {
+                              ...updated[idx],
+                              cycle_weeks: newCycleWeeks,
+                              visit_groups: scaledVisitGroups,
+                            };
+                            updateField('lodging_input', { periods: updated });
+                          }}
+                          style={{ width: 80 }}
+                        />
+                      </Form.Item>
+                    </Col>
+                    <Col style={{ paddingTop: 22, color: 'var(--c-text-2)', fontSize: 12 }}>
+                      {(period.cycle_weeks ?? 1) === 1
+                        ? 'דפוס רגיל — חישוב נסיעות לכל שבוע בנפרד'
+                        : `דפוס ${period.cycle_weeks} שבועות עבודה רצופים — לילות הלינה מתייחסים לכל המחזור`
+                      }
+                    </Col>
+                  </Row>
+                )}
+                {period.pattern_type !== 'none' && (
+                  <>
+                    {/* Visit Groups */}
+                    {period.visit_groups.map((vg, vgIdx) => {
+                      // Calculate nights from other groups (excluding current)
+                      const otherGroupsNights = period.visit_groups
+                        .filter((_, i) => i !== vgIdx)
+                        .reduce((sum, g) => sum + g.nights_per_visit * g.count, 0);
+                      const availableNights = maxNights - otherGroupsNights;
+
+                      return (
+                        <Row key={vg.id} gutter={8} align="middle" style={{ marginBottom: 8 }}>
+                          <Col>
+                            <Space size={4}>
+                              <InputNumber
+                                value={vg.nights_per_visit}
+                                onChange={(v) => {
+                                  const newNights = v ?? 1;
+                                  // Limit so total doesn't exceed max
+                                  const maxAllowed = Math.floor(availableNights / vg.count);
+                                  const limitedNights = Math.min(Math.max(1, newNights), Math.max(1, maxAllowed));
+                                  updateVisitGroup(idx, vgIdx, 'nights_per_visit', limitedNights);
+                                }}
+                                min={1}
+                                max={Math.max(1, Math.floor(availableNights / vg.count))}
+                                style={{ width: 50 }}
+                              />
+                              <span style={{ fontSize: 12 }}>לילות לרצף</span>
+                            </Space>
+                          </Col>
+                          <Col style={{ padding: '0 4px' }}>×</Col>
+                          <Col>
+                            <Space size={4}>
+                              <InputNumber
+                                value={vg.count}
+                                onChange={(v) => {
+                                  const newCount = v ?? 1;
+                                  // Limit so total doesn't exceed max
+                                  const maxAllowed = Math.floor(availableNights / vg.nights_per_visit);
+                                  const limitedCount = Math.min(Math.max(1, newCount), Math.max(1, maxAllowed));
+                                  updateVisitGroup(idx, vgIdx, 'count', limitedCount);
+                                }}
+                                min={1}
+                                max={Math.max(1, Math.floor(availableNights / vg.nights_per_visit))}
+                                style={{ width: 50 }}
+                              />
+                              <span style={{ fontSize: 12 }}>רצפים ל{unitLabel}</span>
+                            </Space>
+                          </Col>
+                          <Col>
+                            <Button
+                              type="text"
+                              danger
+                              size="small"
+                              icon={<DeleteOutlined />}
+                              onClick={() => removeVisitGroup(idx, vgIdx)}
+                              disabled={period.visit_groups.length <= 1}
+                            />
+                          </Col>
+                        </Row>
+                      );
+                    })}
+                    <Row style={{ marginBottom: 8 }}>
+                      <Col>
+                        <Button
+                          type="dashed"
+                          size="small"
+                          icon={<PlusOutlined />}
+                          onClick={() => addVisitGroup(idx)}
+                          disabled={totalNights >= maxNights}
+                        >
+                          הוסף רצף לינות
+                        </Button>
+                      </Col>
+                    </Row>
+                    <div style={{ fontSize: 12, color: isOverLimit ? 'var(--c-danger)' : 'var(--c-text-2)' }}>
+                      סה״כ: {totalNights} לילות, {totalVisits} רצפים ל{unitLabel}
+                      {isOverLimit && ` (מקסימום ${maxNights} לילות ל${unitLabel})`}
+                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--c-text-2)', marginTop: 4 }}>
+                      ימי נסיעה = ימי עבודה + {totalVisits} − {totalNights}
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })}
+          {(formData.lodging_input?.periods || []).length === 0 && (
+            <div style={{ fontSize: 12, color: 'var(--c-text-2)', textAlign: 'center', padding: 8 }}>
+              לא הוגדרו תקופות לינה. לחץ "הוסף תקופת לינה" להוספה.
+            </div>
+          )}
+        </div>
+      </Col>
+    </Row>
+  );
+}
