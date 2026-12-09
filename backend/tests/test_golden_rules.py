@@ -6,7 +6,7 @@ written next to it. Holiday dates come from the Hebrew calendar (9 holidays a ye
 A failing test here means the calculation no longer matches the approved rules.
 """
 
-from datetime import date, time
+from datetime import date, time, timedelta
 from decimal import Decimal as D
 
 import pytest
@@ -784,3 +784,34 @@ class TestWorkOnHolidays:
     def test_app_default_is_worked(self):
         from app.ssot import SSOTInput as I
         assert I().worked_on_holidays is True
+
+
+def test_api_lodging_nights_are_per_cycle_block():
+    """User decision 09.12.2026: lodging nights are entered per cycle block, and home weeks are
+    not counted. Construction 2023, cycle of 4 weeks: 2 work weeks (Sun–Thu) + 2 home weeks.
+    10 nights per block of 2 work weeks must equal 5 nights per work week (example "בנייה — מחזור"),
+    i.e. half of what per-week counting gave (258.57 → 129.29 nights)."""
+    week = {"work_days": SUN_THU, "per_day": {}, "repeats": 1}
+    home = {"work_days": [], "per_day": {}, "repeats": 1}
+    wp = {"id": "wp1", "start": "2023-01-01", "end": "2023-12-31", "pattern_type": "cyclic",
+          "work_days": SUN_THU, "default_shifts": [{"start_time": "07:00:00", "end_time": "15:00:00"}],
+          "default_breaks": [], "level_b": {"cycle_length": 4, "cycle": [week, week, home, home]}}
+
+    def nights(cycle_weeks, n):
+        s = _api_case(
+            employment_periods=[{"id": "ep1", "start": "2023-01-01", "end": "2023-12-31"}],
+            salary_tiers=[{"id": "st1", "start": "2023-01-01", "end": "2023-12-31", "amount": "55",
+                           "type": "hourly", "net_or_gross": "gross"}],
+            work_patterns=[wp], industry="construction", filing_date="2025-01-01", travel_distance_km=0,
+            right_toggles={"meal_allowance": {"enabled": True}, "travel": {"enabled": True}},
+            lodging_input={"periods": [{"id": "lp1", "start": "2023-01-01", "end": "2023-12-31",
+                                        "snap_to": None, "snap_ref_id": None, "pattern_type": "weekly",
+                                        "cycle_weeks": cycle_weeks,
+                                        "visit_groups": [{"id": "vg1", "nights_per_visit": n, "count": 1}]}]},
+        )
+        return D(str(s["rights_results"]["meal_allowance"]["grand_total_nights"])), len({sh["date"] for sh in s["shifts"]})
+
+    per_block, work_days = nights(2, 10)
+    per_week, _ = nights(1, 5)
+    assert near(per_block, per_week)
+    assert work_days == 128 and near(per_block, D("129.2857142857"))
