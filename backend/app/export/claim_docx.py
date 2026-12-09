@@ -29,6 +29,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
+from app.export.claim_docx_periods import PeriodSections
+
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "claim_template.docx"
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -48,6 +50,9 @@ MONTHS_HE = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "י
              "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
 DAY_WORDS = {1: "יום אחד", 2: "יומיים", 3: "שלושה ימים", 4: "ארבעה ימים", 5: "חמישה ימים",
              6: "שישה ימים", 7: "שבעה ימים"}
+TRAINING_FUND_SOURCE_CLEANING = ('על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק '
+                                 'ו-2.5% ע"ח העובד, משכרו בתוספת דמי ההבראה.')
+VACATION_SOURCE = {"general": 'בהתאם לחוק חופשה שנתית, התשי"א-1951'}
 COURT_BY_DISTRICT = {"jerusalem": "ירושלים", "tel_aviv": "תל אביב", "haifa": "חיפה",
                      "south": "באר שבע", "galil": "נצרת"}
 
@@ -417,7 +422,7 @@ class Ctx:
 # Builders
 # =============================================================================
 
-class Builder:
+class Builder(PeriodSections):
     def __init__(self, ssot: dict):
         data = TEMPLATE_PATH.read_bytes()
         self.zin = zipfile.ZipFile(io.BytesIO(data))
@@ -440,6 +445,7 @@ class Builder:
         self.rpr_sum = copy.deepcopy(first_rpr(self.proto_sum))
         self.rpr_sum_em = copy.deepcopy(rpr_of_placeholder(self.proto_sum, "השלמת שכר"))
         self.proto_sub = copy.deepcopy(dd.starts("[שנה]- [חג]"))
+        self.proto_table = copy.deepcopy(next(b for b in dd.blocks if b.tag == q("tbl") and placeholder_runs(b, "תקופה")))
 
     # ---------- paragraph factories ----------
     def item(self, text: str, em: str | None = None, tail: str = "") -> ET.Element:
@@ -520,9 +526,8 @@ class Builder:
         return None
 
     def scope_text(self) -> str | None:
-        if self.c.avg_scope >= 0.995:
-            return None
-        return f"התובע עבד בשירות הנתבעת בהיקף משרה ממוצע של {num(self.c.avg_scope * 100, 1)}%."
+        # split by period, never averaged (user 09.12.2026)
+        return self.scope_sentence()
 
     def fix_scope_paras(self, body: list[ET.Element]) -> None:
         txt = self.scope_text()
@@ -623,7 +628,7 @@ class Builder:
         p = dd.starts("התובע עבד בשרות הנתבעת")
         if p is not None:
             fill(p, "תפקיד", c.cd.get("job_title"))
-            if c.first_day:
+            if not self.employment_sentence(p) and c.first_day:
                 fill(p, "תחילת העבודה", month_name(c.first_day))
             if c.last_day:
                 fill(p, "סיום העבודה", month_name(c.last_day))
@@ -635,8 +640,7 @@ class Builder:
             fill(p, "מס' חודשים", str(c.months) if c.months else None)
             fill(p, "מס' שנים", num(c.years))
         self.min_wage_table()
-        self.salary_sentence()
-        self.pattern_sentence()
+        self.conditions()
         self.fact_text("פירוט עובדתי - תנאי העבודה", c.cd.get("work_conditions"))
         self.fact_text("פירוט עובדתי נוסף", c.cd.get("additional_facts"))
         self.fact_text("נסיבות הפסקת העבודה", c.cd.get("termination_details"))
@@ -692,121 +696,6 @@ class Builder:
             table.insert(idx + k, tr)
         table.remove(proto)
 
-    def tiers(self) -> list[dict]:
-        return [t for t in (self.c.inp.get("salary_tiers") or [])]
-
-    def salary_sentence(self) -> None:
-        dd = self.doc
-        p = dd.starts("בפועל, השתכר התובע")
-        if p is None:
-            return
-        tiers = self.tiers()
-        if not tiers:
-            return
-        pmrs = self.c.s.get("period_month_records") or []
-
-        def sentence(t: dict, with_period: bool) -> str:
-            amt = float(t.get("amount") or 0)
-            net = " נטו" if t.get("net_or_gross") == "net" else ""
-            typ = t.get("type")
-            lead = f"בתקופה {fmt_date(d(t.get('start')))}-{fmt_date(d(t.get('end')))} " if with_period else "בפועל, "
-            if typ == "daily":
-                rel = [r for r in pmrs if r.get("salary_input_type") == "daily"
-                       and abs(float(r.get("salary_input_amount") or 0) - amt) < 0.001]
-                hours = rel[0].get("avg_regular_hours_per_day") if rel else None
-                hourly = rel[0].get("salary_hourly") if rel else None
-                s = f"{lead}השתכר התובע שכר יומי{net} של {money(amt)} ₪ ליום עבודה"
-                if hours:
-                    s += f" בן {num(float(hours))} שעות ו- {money(float(hourly))} ₪ לשעה"
-                return s + "."
-            if typ == "hourly":
-                return f"{lead}השתכר התובע שכר שעתי{net} של {money(amt)} ₪ לשעה."
-            if typ == "monthly":
-                return f"{lead}השתכר התובע שכר חודשי{net} של {money(amt)} ₪."
-            return f"{lead}השתכר התובע שכר{net} של {money(amt)} ₪ למשמרת."
-
-        texts = [sentence(t, len(tiers) > 1) for t in tiers]
-        rpr = first_rpr(p)
-        new = [clone_para(p, [(tx, rpr)]) for tx in texts]
-        dd.insert_after(p, new)
-        dd.remove(p)
-
-    @staticmethod
-    def pattern_values(wp: dict) -> dict[str, str]:
-        """Values for the work-pattern sentence; only what this pattern defines."""
-        out: dict[str, str] = {}
-        weekly = wp.get("pattern_type") in (None, "weekly", "weekly_simple")
-        work_days = wp.get("work_days") or []
-        if work_days and weekly:
-            out["ימי עבודה בשבוע"] = DAY_WORDS.get(len(work_days), str(len(work_days))).replace(" ימים", "").replace("יום אחד", "אחד")
-        if not weekly or not work_days:
-            return out
-        # the shift of each work day: its own (per_day) or the default one
-        default_brk = sum(minutes(b["end_time"]) - minutes(b["start_time"]) for b in (wp.get("default_breaks") or []))
-        per_day = {str(k): v for k, v in (wp.get("per_day") or {}).items()}
-        day_shifts = set()
-        for wd in work_days:
-            own = per_day.get(str(wd))
-            if own is not None:
-                sh = own.get("shifts") or []
-                if len(sh) != 1:
-                    return out
-                day_shifts.add((tm(sh[0]["start_time"]), tm(sh[0]["end_time"]), int(sh[0].get("break_minutes") or 0)))
-            else:
-                sh = wp.get("default_shifts") or []
-                if len(sh) != 1:
-                    return out
-                day_shifts.add((tm(sh[0]["start_time"]), tm(sh[0]["end_time"]), default_brk))
-        if len(day_shifts) != 1:
-            return out  # hours differ between days: left for the lawyer
-        st, en, brk = day_shifts.pop()
-        span = (minutes(en) - minutes(st)) % (24 * 60)
-        out["שעת התחלה"] = st
-        out["שעת סיום"] = en
-        if brk:
-            out["משך ההפסקה"] = "חצי שעה" if brk == 30 else ("שעה" if brk == 60 else f"{brk} דקות")
-        out["שעות נטו"] = num((span - brk) / 60)
-        return out
-
-    def pattern_sentence(self) -> None:
-        """Fill the work-pattern sentence. Several patterns with different hours: one
-        sentence per pattern period ("בתקופה ... עבד התובע ..."), the closing sentence once."""
-        dd, c = self.doc, self.c
-        p = dd.starts("ככלל, עבד התובע")
-        pats = c.inp.get("work_patterns") or []
-        if not pats:
-            return
-        vals = [self.pattern_values(wp) for wp in pats]
-        days = {v.get("ימי עבודה בשבוע") for v in vals}
-        if len(days) == 1 and None not in days:
-            fill(dd.root, "ימי עבודה בשבוע", days.pop())
-        if p is None:
-            return
-        if all(v == vals[0] for v in vals):
-            for label, value in vals[0].items():
-                fill(p, label, value)
-            return
-        full = {"ימי עבודה בשבוע", "שעת התחלה", "שעת סיום", "שעות נטו"}
-        if not all(full <= set(v) for v in vals):
-            return  # a pattern without fixed hours: left for the lawyer
-        text = ptext(p)
-        k = text.find("כך למעשה")
-        tail = text[k:] if k > 0 else ""
-        order = sorted(range(len(pats)), key=lambda i: str(pats[i].get("start") or ""))
-        new = []
-        for n, i in enumerate(order):
-            q_ = copy.deepcopy(p)
-            _strip_ids(q_)
-            wp = pats[i]
-            replace_text_in_para(q_, "ככלל, ", f"בתקופה {fmt_date(d(wp.get('start')))}-{fmt_date(d(wp.get('end')))} ")
-            for label, value in vals[i].items():
-                fill(q_, label, value)
-            if tail and n < len(order) - 1:
-                replace_text_in_para(q_, " " + tail if (" " + tail) in ptext(q_) else tail, "")
-            new.append(q_)
-        dd.insert_after(p, new)
-        dd.remove(p)
-
     def fact_text(self, label: str, value: str | None) -> None:
         """A whole-paragraph placeholder ([label]) filled with free text; each line = paragraph."""
         lines = [ln.strip() for ln in (value or "").splitlines() if ln.strip()]
@@ -838,20 +727,11 @@ class Builder:
         shifts = sum(int(m.get("shifts_count") or 0) for m in mb)
         months_with = len([m for m in mb if float(m.get("ot_hours") or 0) > 0]) or 1
         for p in body:
-            fill(p, "היקף השעות הנוספות", f"כ-{num(ot_hours / months_with, 1)} שעות נוספות בחודש בממוצע")
+            fill(p, "היקף השעות הנוספות", f"בממוצע כ-{num(ot_hours / months_with, 1)} שעות נוספות בחודש")
             fill(p, "ימי עבודה", f"{shifts:,}" if shifts else None)
-            if shifts:
-                fill(p, "שעות נוספות ליום", num(ot_hours / shifts))
-        tiers = self.tiers()
         p = self.para_in(body, "כאמור, עמד שכרו")
-        pmrs = c.s.get("period_month_records") or []
-        same_salary = len({(r.get("salary_daily"), r.get("salary_hourly")) for r in pmrs}) == 1
-        if p is not None and (len(tiers) == 1 or same_salary):
-            pm = (pmrs or [{}])[0]
-            hourly = float(pm.get("salary_hourly") or 0)
-            fill(p, "שכר יומי", money(float(pm.get("salary_daily") or 0)) if pm.get("salary_daily") else None)
-            fill(p, "שכר שעתי", money(hourly) if hourly else None)
-            fill(p, "תוספת לשעה", money(hourly * 0.25) if hourly else None)
+        if p is not None:
+            self.ot_salary_sentence(p, ot_hours / shifts if shifts else None)
         p = self.para_in(body, "משכך, זכאי התובע לתוספת שכר")
         if p is None:
             return
@@ -938,23 +818,22 @@ class Builder:
         pn = c.rr.get("pension") or {}
         r = c.per_right["pension"]
         months = pn.get("months") or []
-        groups: dict[float, float] = OrderedDict()
-        for m in months:
-            rate = float(m.get("pension_rate") or 0)
-            groups[rate] = groups.get(rate, 0.0) + float(m.get("salary_monthly") or 0) * float(m.get("job_scope") or 0)
-        base_total = sum(groups.values())
-        rates = list(groups)
+        # rates by date (user 09.12.2026): "6% כחלק מעביד, ומיום 01.01.2017 – 6.5%"
+        rr_ = self.rate_runs([(date(int(m["month"][0]), int(m["month"][1]), 1), float(m.get("pension_rate") or 0),
+                               float(m.get("salary_monthly") or 0) * float(m.get("job_scope") or 0)) for m in months])
+        base_total = sum(x[2] for x in rr_)
         p = self.para_in(body, "בהתאם לצו ההרחבה וכאמור לעיל")
-        if p is not None and rates:
-            rate_txt = pct(rates[0]) if len(rates) == 1 else "הקבוע בצו לכל תקופה (" + ", ".join(pct(x) for x in rates) + ")"
-            replace_text_in_para(p, "6%", rate_txt)
+        if p is not None and rr_:
+            rate_txt = f"{pct(rr_[0][1])} כחלק מעביד" + "".join(f", ומיום {fmt_date(x[0])} – {pct(x[1])}" for x in rr_[1:])
+            replace_text_in_para(p, "6% כחלק מעביד", rate_txt)
         p = self.para_in(body, "כעולה מהטבלה")
         if p is not None:
             fill(p, "שכר כולל", money(base_total))
             truncate_from(p, "(לפי")
         p = self.para_in(body, "6% *")
         if p is not None:
-            lines = [self.calc_line(f"{pct(rate)} * {money(b)} ₪ = {money(rate * b)} ₪") for rate, b in groups.items()]
+            lines = [self.calc_line((f"{self.run_label(rr_, k)}: " if len(rr_) > 1 else "")
+                                    + f"{pct(rate)} * {money(b)} ₪ = {money(rate * b)} ₪") for k, (_, rate, b) in enumerate(rr_)]
             lines += self.totals("pension", deductions_here=False)
             self.doc.insert_after(p, lines)
             self.doc.remove(p)
@@ -994,7 +873,10 @@ class Builder:
             if p is not None:
                 for rr in runs(p)[1:]:
                     _parent_of(p, rr).remove(rr)
-                runs(p)[0].find(q("t")).text = "[מקור הזכאות לקרן השתלמות]"
+                # cleaning: the source of the right as approved for the normative framework (09.12.2026);
+                # other industries (a personal agreement) stay for the lawyer
+                cleaning = c.industry == "cleaning" and not c.inp.get("training_fund_tiers")
+                runs(p)[0].find(q("t")).text = TRAINING_FUND_SOURCE_CLEANING if cleaning else "[מקור הזכאות לקרן השתלמות]"
         months_sorted = sorted({tuple(m["month"]) for m in md})
         for p in body:
             if months_sorted:
@@ -1078,6 +960,9 @@ class Builder:
         self.fix_scope_paras(body)
         vals = {round(float(y.get("avg_daily_salary") or 0), 2) for y in years}
         p = self.para_in(body, "בהתאם לצווי ההרחבה ולותקו הענפי")
+        if p is not None and c.industry != "construction":
+            # industry seniority is a construction notion (user 09.12.2026: general = the Annual Leave Law)
+            replace_text_in_para(p, "בהתאם לצווי ההרחבה ולותקו הענפי של התובע", VACATION_SOURCE[c.industry] + "," if c.industry in VACATION_SOURCE else "בהתאם לצו ההרחבה")
         if p is not None:
             if len(vals) == 1:
                 fill(p, "שכר יומי", money(vals.pop()))
@@ -1085,6 +970,8 @@ class Builder:
                 self.doc.remove(p)
         p = self.para_in(body, "בהתאם להוראות צו ההרחבה זכאי התובע ל-")
         if p is not None:
+            if c.industry == "general":
+                replace_text_in_para(p, "בהתאם להוראות צו ההרחבה זכאי", VACATION_SOURCE["general"] + ", זכאי")
             claim_days = sum(float(y.get("claimable_days") or 0) for y in years)
             fill(p, "ימי חופשה", num(claim_days))
             truncate_from(p, "\n")
@@ -1141,6 +1028,15 @@ class Builder:
             fill(p, "ימי חג בתקופה", num(considered + sum(1 for y in per_year if y.get("election_day_entitled"))))
             fill(p, "ימי חג שנפלו", str(fell_count))
         self.fix_scope_paras(body)
+        p = self.para_in(body, "התובע עבד [ימי עבודה בשבוע]")
+        if p is not None:
+            value, sentence = self.days_text()
+            if sentence:
+                for rr in runs(p)[1:]:
+                    _parent_of(p, rr).remove(rr)
+                runs(p)[0].find(q("t")).text = sentence
+            else:
+                fill(p, "ימי עבודה בשבוע", value)
         p104 = self.para_in(body, "מעיון בלוח השנה העברי")
         p105 = self.para_in(body, "[שנה]- [חג]")
         if fell and p105 is not None:
@@ -1184,15 +1080,17 @@ class Builder:
         new: list[ET.Element] = []
         if c.claimed("travel"):
             tr = c.rr.get("travel") or {}
-            groups: dict[float, float] = OrderedDict()
-            for w in tr.get("weekly_detail") or []:
-                rate = float(w.get("daily_rate") or 0)
-                groups[rate] = groups.get(rate, 0.0) + float(w.get("travel_days") or 0)
+            # rates by date (user 09.12.2026)
+            tr_runs = self.rate_runs([(d(w.get("week_start")), float(w.get("daily_rate") or 0), float(w.get("travel_days") or 0))
+                                      for w in tr.get("weekly_detail") or [] if w.get("week_start") and float(w.get("travel_days") or 0) > 0])
             new.append(self.heading("דמי נסיעות:"))
             new.append(self.item("הנתבעת לא שילמה לתובע דמי נסיעות כדין."))
-            rates = ", ".join(f"{money(x)} ₪" for x in groups)
-            new.append(self.item(f"בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך {rates} ליום עבודה, וסה\"כ:"))
-            new += [self.calc_line(f"{num(days)} ימים * {money(rate)} ₪ = {money(days * rate)} ₪") for rate, days in groups.items()]
+            rates = (f"{money(tr_runs[0][1])} ₪ ליום עבודה" if tr_runs else "[דמי נסיעה ליום] ₪ ליום עבודה") + "".join(
+                f", ומיום {fmt_date(x[0])} – {money(x[1])} ₪" for x in tr_runs[1:])
+            new.append(self.item(f"בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך {rates}, וסה\"כ:"))
+            new += [self.calc_line((f"{self.run_label(tr_runs, k)}: " if len(tr_runs) > 1 else "")
+                                   + f"{num(days)} ימים * {money(rate)} ₪ = {money(days * rate)} ₪")
+                    for k, (_, rate, days) in enumerate(tr_runs)]
             new += self.totals("travel", suffix=" בתוספת ריבית והצמדה כדין.")
         if c.claimed("salary_completion"):
             sc = c.rr.get("salary_completion") or {}
