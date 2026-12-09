@@ -36,6 +36,7 @@ import {
   FolderOpenOutlined,
 } from '@ant-design/icons';
 import { pickAndImportCase, shareCase } from '../app/caseTransfer';
+import AppLogo from './AppLogo';
 
 const { Text, Title } = Typography;
 const { Search } = Input;
@@ -183,177 +184,180 @@ const CaseList: React.FC<CaseListProps> = ({
   };
 
   return (
-    <Card
-      className="case-list-card"
-      title={
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Title level={4} style={{ margin: 0 }}>
-            <FileOutlined style={{ marginLeft: 8 }} />
-            תיקים שמורים
-          </Title>
-          <Space>
-            <Button
-              icon={<FolderOpenOutlined />}
-              onClick={() => pickAndImportCase(handleSelectCase)}
-            >
-              פתיחת תיק מקובץ
-            </Button>
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={handleNewCase}
-            >
-              תיק חדש
-            </Button>
-          </Space>
-        </div>
-      }
-      style={{ maxWidth: 800 }}
-    >
-      <Search
-        placeholder="חיפוש לפי שם תיק, שם עובד או שם נתבע..."
-        allowClear
-        enterButton={<SearchOutlined />}
-        size="large"
-        value={searchQuery}
-        onSearch={handleSearch}
-        onChange={(e) => handleQueryChange(e.target.value)}
-        aria-label="חיפוש תיקים"
-        style={{ marginBottom: 16 }}
-      />
-
-      {loading ? (
-        <div style={{ textAlign: 'center', padding: 40 }}>
-          <Spin size="large" tip="טוען תיקים..." />
-        </div>
-      ) : loadError ? (
-        <Empty description="שגיאה בטעינת התיקים השמורים" image={Empty.PRESENTED_IMAGE_SIMPLE}>
-          <Button onClick={() => loadCases()}>נסה שוב</Button>
-        </Empty>
-      ) : cases.length === 0 ? (
-        <Empty
-          description={searchQuery ? 'לא נמצאו תוצאות' : 'אין תיקים עדיין'}
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-        >
-          {!searchQuery && (
-            <Button type="primary" icon={<PlusOutlined />} onClick={handleNewCase}>
-              צור תיק חדש
-            </Button>
-          )}
-        </Empty>
-      ) : (
-        <List
-          dataSource={cases}
-          renderItem={(item) => (
-            <List.Item
-              style={{
-                cursor: 'pointer',
-                borderRadius: 8,
-                marginBottom: 8,
-                padding: '12px 16px',
-                backgroundColor: 'rgba(154, 123, 47, 0.05)',
-                border: '1px solid rgba(154, 123, 47, 0.2)',
-              }}
-              className="case-list-item"
-              tabIndex={0}
-              role="button"
-              aria-label={`פתיחת ${caseTitle(item)}`}
-              onClick={() => handleSelectCase(item.case_id)}
-              onKeyDown={(e) => {
-                if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
-                  e.preventDefault();
-                  handleSelectCase(item.case_id);
-                }
-              }}
-              actions={[
-                <Button
-                  key="share"
-                  type="text"
-                  icon={<SendOutlined />}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    shareCase(item.case_id);
-                  }}
-                >
-                  שלח
-                </Button>,
-                <Button
-                  key="delete"
-                  type="text"
-                  danger
-                  icon={<DeleteOutlined />}
-                  aria-label={`מחיקת ${caseTitle(item)}`}
-                  onKeyDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setDeleteModal({
-                      visible: true,
-                      caseId: item.case_id,
-                      caseName: caseTitle(item),
-                    });
-                  }}
-                >
-                  מחק
-                </Button>,
-              ]}
-            >
-              <List.Item.Meta
-                title={
-                  <Space>
-                    <Text strong style={{ fontSize: 16 }} className="bidi-auto">
-                      {caseTitle(item)}
-                    </Text>
-                    {item.has_results && (
-                      <Tag color="success">מחושב</Tag>
-                    )}
-                  </Space>
-                }
-                description={
-                  <Space direction="vertical" size={4} style={{ width: '100%' }}>
-                    <Space wrap>
-                      {item.worker_name && (
-                        <span>
-                          <UserOutlined style={{ marginLeft: 4 }} />
-                          <bdi>{item.worker_name}</bdi>
-                        </span>
-                      )}
-                      {item.defendant_name && (
-                        <span>
-                          <TeamOutlined style={{ marginLeft: 4 }} />
-                          <bdi>{item.defendant_name}</bdi>
-                        </span>
+    <div className="case-list-layout">
+      <Card
+        className="case-list-card"
+        title={
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Title level={4} style={{ margin: 0 }}>
+              <FileOutlined style={{ marginLeft: 8 }} />
+              תיקים שמורים
+            </Title>
+            <Space>
+              <Button
+                icon={<FolderOpenOutlined />}
+                onClick={() => pickAndImportCase(handleSelectCase)}
+              >
+                פתיחת תיק מקובץ
+              </Button>
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={handleNewCase}
+              >
+                תיק חדש
+              </Button>
+            </Space>
+          </div>
+        }
+        style={{ maxWidth: 800 }}
+      >
+        <Search
+          placeholder="חיפוש לפי שם תיק, שם עובד או שם נתבע..."
+          allowClear
+          enterButton={<SearchOutlined />}
+          size="large"
+          value={searchQuery}
+          onSearch={handleSearch}
+          onChange={(e) => handleQueryChange(e.target.value)}
+          aria-label="חיפוש תיקים"
+          style={{ marginBottom: 16 }}
+        />
+  
+        {loading ? (
+          <div style={{ textAlign: 'center', padding: 40 }}>
+            <Spin size="large" tip="טוען תיקים..." />
+          </div>
+        ) : loadError ? (
+          <Empty description="שגיאה בטעינת התיקים השמורים" image={Empty.PRESENTED_IMAGE_SIMPLE}>
+            <Button onClick={() => loadCases()}>נסה שוב</Button>
+          </Empty>
+        ) : cases.length === 0 ? (
+          <Empty
+            description={searchQuery ? 'לא נמצאו תוצאות' : 'אין תיקים עדיין'}
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+          >
+            {!searchQuery && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={handleNewCase}>
+                צור תיק חדש
+              </Button>
+            )}
+          </Empty>
+        ) : (
+          <List
+            dataSource={cases}
+            renderItem={(item) => (
+              <List.Item
+                style={{
+                  cursor: 'pointer',
+                  borderRadius: 8,
+                  marginBottom: 8,
+                  padding: '12px 16px',
+                  backgroundColor: 'rgba(154, 123, 47, 0.05)',
+                  border: '1px solid rgba(154, 123, 47, 0.2)',
+                }}
+                className="case-list-item"
+                tabIndex={0}
+                role="button"
+                aria-label={`פתיחת ${caseTitle(item)}`}
+                onClick={() => handleSelectCase(item.case_id)}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+                    e.preventDefault();
+                    handleSelectCase(item.case_id);
+                  }
+                }}
+                actions={[
+                  <Button
+                    key="share"
+                    type="text"
+                    icon={<SendOutlined />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      shareCase(item.case_id);
+                    }}
+                  >
+                    שלח
+                  </Button>,
+                  <Button
+                    key="delete"
+                    type="text"
+                    danger
+                    icon={<DeleteOutlined />}
+                    aria-label={`מחיקת ${caseTitle(item)}`}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDeleteModal({
+                        visible: true,
+                        caseId: item.case_id,
+                        caseName: caseTitle(item),
+                      });
+                    }}
+                  >
+                    מחק
+                  </Button>,
+                ]}
+              >
+                <List.Item.Meta
+                  title={
+                    <Space>
+                      <Text strong style={{ fontSize: 16 }} className="bidi-auto">
+                        {caseTitle(item)}
+                      </Text>
+                      {item.has_results && (
+                        <Tag color="success">מחושב</Tag>
                       )}
                     </Space>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      <ClockCircleOutlined style={{ marginLeft: 4 }} />
-                      עודכן: {formatDate(item.last_modified)}
-                    </Text>
-                  </Space>
-                }
-              />
-            </List.Item>
-          )}
-        />
-      )}
-
-      <Modal
-        title="מחיקת תיק"
-        open={deleteModal.visible}
-        onOk={handleDelete}
-        onCancel={() => setDeleteModal({ visible: false, caseId: '', caseName: '' })}
-        okText="מחק"
-        cancelText="ביטול"
-        okType="danger"
-        okButtonProps={{ autoFocus: true }}
-      >
-        <p>
-          האם למחוק את התיק "<bdi>{deleteModal.caseName}</bdi>"?
-        </p>
-        <p style={{ color: 'var(--c-danger)' }}>
-          פעולה זו אינה ניתנת לביטול.
-        </p>
-      </Modal>
-    </Card>
+                  }
+                  description={
+                    <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                      <Space wrap>
+                        {item.worker_name && (
+                          <span>
+                            <UserOutlined style={{ marginLeft: 4 }} />
+                            <bdi>{item.worker_name}</bdi>
+                          </span>
+                        )}
+                        {item.defendant_name && (
+                          <span>
+                            <TeamOutlined style={{ marginLeft: 4 }} />
+                            <bdi>{item.defendant_name}</bdi>
+                          </span>
+                        )}
+                      </Space>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        <ClockCircleOutlined style={{ marginLeft: 4 }} />
+                        עודכן: {formatDate(item.last_modified)}
+                      </Text>
+                    </Space>
+                  }
+                />
+              </List.Item>
+            )}
+          />
+        )}
+  
+        <Modal
+          title="מחיקת תיק"
+          open={deleteModal.visible}
+          onOk={handleDelete}
+          onCancel={() => setDeleteModal({ visible: false, caseId: '', caseName: '' })}
+          okText="מחק"
+          cancelText="ביטול"
+          okType="danger"
+          okButtonProps={{ autoFocus: true }}
+        >
+          <p>
+            האם למחוק את התיק "<bdi>{deleteModal.caseName}</bdi>"?
+          </p>
+          <p style={{ color: 'var(--c-danger)' }}>
+            פעולה זו אינה ניתנת לביטול.
+          </p>
+        </Modal>
+      </Card>
+      <div className="case-list-logo" aria-hidden="true"><AppLogo size={144} /></div>
+    </div>
   );
 };
 

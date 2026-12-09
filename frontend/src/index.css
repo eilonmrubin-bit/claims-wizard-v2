@@ -2855,3 +2855,20 @@ html.motion-off { scroll-behavior: auto !important; }
   .app-side { display: none; }
   .app-main { padding-inline: 12px; }
 }
+
+/* Saved cases: the list on the right, the logo fills the empty space on the left (user, 10.12) */
+.case-list-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+}
+.case-list-layout > .case-list-card { flex: 1 1 800px; }
+.case-list-logo {
+  flex: 1 1 0;
+  display: flex;
+  justify-content: center;
+  position: sticky;
+  top: 160px;
+  padding-top: 80px;
+}
+@media (max-width: 1100px) { .case-list-logo { display: none; } }
