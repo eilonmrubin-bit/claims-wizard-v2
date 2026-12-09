@@ -8,7 +8,7 @@ import { HelpOptions as Options } from './components/Help';
 export const sectionHelp: Record<string, HelpContent> = {
   case: {
     title: 'פרטי תיק',
-    body: 'שם שיעזור לך לזהות את התיק ברשימת התיקים, והערות לשימושך. פרטים אלה אינם משפיעים על החישוב.',
+    body: 'שם שיעזור לך לזהות את התיק בתיקים השמורים, והערות לשימושך. פרטים אלה אינם משפיעים על החישוב.',
   },
   personal: {
     title: 'פרטי עובד',

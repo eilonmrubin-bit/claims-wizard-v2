@@ -138,7 +138,7 @@ export function useCaseSession({
   useEffect(() => {
     const page =
       viewMode === 'home' ? null
-      : viewMode === 'list' ? 'רשימת תיקים'
+      : viewMode === 'list' ? 'תיקים שמורים'
       : `${hasUnsavedChanges ? '* ' : ''}${caseTitle}${editorTab === 'json' ? ' · קובץ נתונים' : ''}`;
     document.title = page ? `${page} – אשף התביעות` : 'אשף התביעות';
   }, [viewMode, editorTab, caseTitle, hasUnsavedChanges]);

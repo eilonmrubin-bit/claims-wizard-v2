@@ -49,7 +49,7 @@ export async function importCase(source: ImportSource, onOpen: (caseId: string) 
     case 'imported':
     case 'replaced':
     case 'copied':
-      message.success(`${shownName(result.case_name)} נקלט ונשמר ברשימת התיקים`);
+      message.success(`${shownName(result.case_name)} נקלט ונשמר בתיקים השמורים`);
       onOpen(result.case_id!);
       return;
     case 'exists':
@@ -59,7 +59,7 @@ export async function importCase(source: ImportSource, onOpen: (caseId: string) 
     case 'conflict': {
       const modal = Modal.confirm({
         title: 'התיק כבר קיים אצלך, עם נתונים אחרים',
-        content: `${shownName(result.case_name)} נמצא כבר ברשימת התיקים, והקובץ שהתקבל שונה ממנו. מה לעשות?`,
+        content: `${shownName(result.case_name)} נמצא כבר בתיקים השמורים, והקובץ שהתקבל שונה ממנו. מה לעשות?`,
         okText: 'לשמור את שניהם',
         cancelText: 'ביטול',
         onOk: () => importCase(source, onOpen, 'copy'),
