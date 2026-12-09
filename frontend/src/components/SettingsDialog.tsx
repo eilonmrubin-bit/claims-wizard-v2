@@ -196,13 +196,13 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
           {section === 'results' && (
             <>
               <h3>תצוגת תוצאות</h3>
-              <Row title="סכומי ביניים בסיכום" help="גם כשלא חלה התיישנות ואין הפרשות לקיזוז">
+              <Row title="סכומי ביניים בסיכום" help="בכרטיס סיכום התביעה: הסכום לפני התיישנות, הסכום שהתיישן וקיזוז הפרשות המעסיק, גם כשהם אפס. כבוי: מוצגים רק כשהם מפחיתים מהסכום.">
                 <Switch checked={prefs.show_all_totals} onChange={(on) => set({ show_all_totals: on })} />
               </Row>
-              <Row title="עמודות ללא נתונים" help="בטבלת פירוט הזכויות">
+              <Row title="עמודות ללא סכומים" help="בטבלת פירוט הזכויות: עמודות ההתיישנות וניכוי המעסיק, גם כשאין בהן סכומים. כבוי: מוצגות רק כשיש בהן סכום.">
                 <Switch checked={prefs.show_empty_columns} onChange={(on) => set({ show_empty_columns: on })} />
               </Row>
-              <Row title="מועד ההתיישנות ללא הקפאה" help="בציר ההתיישנות">
+              <Row title="מועד ההתיישנות ללא הקפאה" help="בכרטיס ההתיישנות, כשיש הקפאה: קו מקווקו במועד שבו הייתה מתחילה התקופה הנתבעת אילו לא היו הקפאות.">
                 <Switch checked={prefs.show_base_limitation} onChange={(on) => set({ show_base_limitation: on })} />
               </Row>
             </>

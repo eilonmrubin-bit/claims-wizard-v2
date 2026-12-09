@@ -1,7 +1,7 @@
 /** Keyboard shortcuts shown in Settings › קיצורי מקלדת and in the guide (ShortcutTable). */
 export type Combo = string[]; // keys pressed together
 export interface Shortcut { action: string; combos: Combo[] } // combos are alternatives
-export interface ShortcutGroup { key: string; title: string; items: Shortcut[] }
+export interface ShortcutGroup { key: string; title: string; items: Shortcut[]; help?: boolean }
 
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
@@ -28,7 +28,8 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   },
   {
     key: 'cycle',
-    title: 'דפוס מחזורי: על כותרת השבוע',
+    title: 'דפוס מחזורי: שבוע שלם',
+    help: true,
     items: [
       { action: 'העתק שבוע', combos: [['Ctrl', 'C']] },
       { action: 'הדבק שבוע', combos: [['Ctrl', 'V']] },

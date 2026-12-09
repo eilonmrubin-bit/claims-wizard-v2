@@ -144,7 +144,7 @@ export default function FormNavigator({
                 <span className="form-nav-text">
                   <span className="form-nav-title">{s.title}</span>
                   {st.state === 'missing' && (
-                    <span className="form-nav-sub">{st.summary}</span>
+                    <span className="form-nav-sub" title={st.summary}>{st.summary}</span>
                   )}
                 </span>
               </button>

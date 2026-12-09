@@ -11,7 +11,7 @@ import type { CalcError } from './calcErrors';
 function announceError(errors: CalcError[]) {
   const ranked = rankErrors(errors);
   const first = ranked[0]?.message ?? 'שגיאה בחישוב';
-  const more = ranked.length > 1 ? ` · ועוד ${ranked.length - 1}, לחצו לפירוט` : '';
+  const more = ranked.length > 1 ? ` (ועוד ${ranked.length - 1}, לחצו לפירוט)` : '';
   message.error({
     content: <span className="toast-link">{`החישוב לא בוצע: ${first}${more}`}</span>,
     key: 'calc-error',

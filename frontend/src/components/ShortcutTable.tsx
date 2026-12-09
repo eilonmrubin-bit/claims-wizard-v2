@@ -5,7 +5,20 @@
 import { Fragment } from 'react';
 
 import { SHORTCUT_GROUPS } from './shortcuts';
+import { HelpTip } from './Help';
+import weekHeaderImg from '../assets/help-week-header.png';
 import type { Combo, ShortcutGroup } from './shortcuts';
+
+const WEEK_HEADER_HELP = {
+  title: 'העתקת שבוע שלם',
+  body: (
+    <>
+      <img className="help-shot" src={weekHeaderImg} alt="כותרת שבוע מסומנת בלוח של דפוס מחזורי" />
+      <p>בדפוס מחזורי, בעמודה הימנית של כל שבוע: לוחצים על השם <b>שבוע 1</b> (המסגרת נצבעת בזהב), ואז Ctrl+C מעתיק את כל השבוע.</p>
+      <p>לוחצים על שם שבוע אחר ו-Ctrl+V מדביק אליו. אותו דבר בכפתורים <b>העתק שבוע</b> ו<b>הדבק שבוע</b>.</p>
+    </>
+  ),
+};
 
 function Keys({ combos }: { combos: Combo[] }) {
   return (
@@ -32,7 +45,10 @@ export default function ShortcutTable({ groups = SHORTCUT_GROUPS }: { groups?: S
     <div className="sc-groups">
       {groups.map((g) => (
         <table key={g.key} className="sc-table">
-          <caption>{g.title}</caption>
+          <caption>
+            {g.title}
+            {g.help && <HelpTip wide help={WEEK_HEADER_HELP} />}
+          </caption>
           <tbody>
             {g.items.map((s) => (
               <tr key={s.action}>

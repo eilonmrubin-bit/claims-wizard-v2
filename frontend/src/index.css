@@ -332,13 +332,16 @@ body {
   position: relative;
 }
 
+/* Every step is the same height, the circle and the text centred in it: an even vertical rhythm */
 .form-nav-step {
   width: 100%;
+  box-sizing: border-box;
+  height: 46px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
   text-align: right;
-  padding: 7px 8px;
+  padding: 0 8px;
   border: none;
   border-radius: 6px;
   background: transparent;
@@ -396,20 +399,22 @@ body {
   min-width: 0;
 }
 
-/* One line of title = the circle's height, so every circle is centred on its title */
 .form-nav-title {
   font-size: 14px;
-  line-height: 24px;
+  line-height: 20px;
 }
 
 .form-nav-num .status-glyph {
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .form-nav-sub {
   font-size: 12px;
   color: var(--c-danger);
-  line-height: 1.35;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .form-nav-warnings {
@@ -2714,7 +2719,6 @@ html.motion-off { scroll-behavior: auto !important; }
   line-height: 1.5;
   color: var(--c-text);
 }
-.calc-error.is-first { border-color: var(--c-danger); background: var(--c-danger-bg); }
 .calc-error-mark {
   flex: none;
   box-sizing: border-box;
@@ -2729,19 +2733,7 @@ html.motion-off { scroll-behavior: auto !important; }
   color: var(--c-danger);
   border: 1px solid var(--c-danger);
 }
-.calc-error.is-first .calc-error-mark { background: var(--c-danger); color: #FFFFFF; }
 .calc-error-text { flex: 1; min-width: 0; }
-.calc-error-badge {
-  display: inline-block;
-  margin-inline-end: 8px;
-  padding: 0 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 20px;
-  color: #FFFFFF;
-  background: var(--c-danger);
-}
 .calc-error-go {
   flex: none;
   font-family: var(--ui-font);
@@ -2757,3 +2749,12 @@ html.motion-off { scroll-behavior: auto !important; }
 }
 .toast-link { cursor: pointer; }
 .ant-message-notice-content:has(.toast-link) { cursor: pointer; }
+.help-shot { display: block; width: 100%; max-width: 370px; height: auto; border: 1px solid var(--c-border); border-radius: 4px; margin-bottom: 8px; }
+.sc-table caption .help-tip { margin-inline-start: 6px; vertical-align: middle; }
+
+/* Pop-up messages: gold coin icons (user chose 9.12) instead of Ant Design's blue/green/orange. */
+.ant-message .ant-message-notice-content .ant-message-info > .anticon { width: 18px; height: 18px; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2212%22%20fill%3D%22%23D9B85F%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%226.9%22%20r%3D%221.95%22%20fill%3D%22%232A2E31%22/%3E%3Cpath%20d%3D%22M9.5%2010.05h5v1.45h-1.1v5.45h1.6v1.45h-6v-1.45h1.6v-5.45h-1.1z%22%20fill%3D%22%232A2E31%22/%3E%3C/svg%3E") center / contain no-repeat; }
+.ant-message .ant-message-notice-content .ant-message-success > .anticon { width: 18px; height: 18px; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2212%22%20fill%3D%22%23D9B85F%22/%3E%3Cpath%20d%3D%22M6.6%2012.4l3.6%203.6%207.2-7.6%22%20fill%3D%22none%22%20stroke%3D%22%232A2E31%22%20stroke-width%3D%222.8%22%20stroke-linecap%3D%22square%22/%3E%3C/svg%3E") center / contain no-repeat; }
+.ant-message .ant-message-notice-content .ant-message-warning > .anticon { width: 18px; height: 18px; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2212%22%20fill%3D%22%23D9B85F%22/%3E%3Crect%20x%3D%2210.5%22%20y%3D%224.9%22%20width%3D%223%22%20height%3D%229.2%22%20fill%3D%22%232A2E31%22/%3E%3Crect%20x%3D%2210.5%22%20y%3D%2215.6%22%20width%3D%223%22%20height%3D%223.2%22%20fill%3D%22%232A2E31%22/%3E%3C/svg%3E") center / contain no-repeat; }
+.ant-message .ant-message-notice-content .ant-message-error > .anticon { width: 18px; height: 18px; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2212%22%20fill%3D%22%23C4320A%22/%3E%3Cpath%20d%3D%22M8%208l8%208M16%208l-8%208%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%222.8%22%20stroke-linecap%3D%22square%22/%3E%3C/svg%3E") center / contain no-repeat; }
+.ant-message .ant-message-notice-content .ant-message-custom-content:not(.ant-message-loading) > .anticon > svg { display: none; }

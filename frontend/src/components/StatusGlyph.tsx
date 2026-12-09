@@ -3,10 +3,11 @@
  * blurs at 125%/150% display scale. Sized by font-size, coloured by currentColor.
  */
 export function ExclamationGlyph() {
+  // Square, bold, symmetric about x = 8 and centred on y = 8; edges snapped to device pixels
   return (
-    <svg className="status-glyph" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
-      <rect x="6.6" y="2" width="2.8" height="8" rx="1.4" fill="currentColor" />
-      <circle cx="8" cy="13.1" r="1.6" fill="currentColor" />
+    <svg className="status-glyph" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false" shapeRendering="crispEdges">
+      <rect x="6.5" y="1.75" width="3" height="8.5" fill="currentColor" />
+      <rect x="6.5" y="11.25" width="3" height="3" fill="currentColor" />
     </svg>
   );
 }

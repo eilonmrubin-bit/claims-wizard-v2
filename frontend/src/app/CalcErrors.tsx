@@ -1,5 +1,5 @@
 /**
- * Calculation errors: the full list, most critical first and marked, each with a jump to the
+ * Calculation errors: the full list, most critical first, each with a jump to the
  * form section where it is fixed. Shown in a dialog (from the error toast) and under the form.
  */
 import { useEffect, useState } from 'react';
@@ -18,11 +18,10 @@ export function CalcErrorList({ errors, onGo }: { errors: CalcError[]; onGo: (se
       {ranked.map((e, i) => {
         const section = sectionOf(e);
         return (
-          <li key={i} className={i === 0 ? 'calc-error is-first' : 'calc-error'}>
+          <li key={i} className="calc-error">
             <span className="calc-error-mark"><ExclamationGlyph /></span>
             <span className="calc-error-text">
-              {i === 0 && ranked.length > 1 && <span className="calc-error-badge">לתיקון ראשון</span>}
-              <span>{e.message}</span>
+              {e.message}
             </span>
             {section && (
               <button type="button" className="calc-error-go" onClick={() => onGo(section)}>

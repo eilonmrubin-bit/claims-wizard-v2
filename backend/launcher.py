@@ -359,6 +359,25 @@ class _WindowIcons:
             self.disabled = True
 
 
+_case_icon_updated = False
+
+
+def _install_case_icon() -> Path | None:
+    """Copy the case-file icon to %LOCALAPPDATA%\\ClaimsWizard (updated when a new version brings a new one)."""
+    global _case_icon_updated
+    source = _bundle_dir() / "dist" / "case.ico"
+    target = _profile_dir().parent / "case.ico"
+    try:
+        data = source.read_bytes()
+        if not target.is_file() or target.read_bytes() != data:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            _case_icon_updated = True
+        return target
+    except OSError:
+        return None
+
+
 def _register_file_type() -> None:
     """Double-click on a shared case (.ashaf) opens it in this program. Per user, no admin."""
     if not getattr(sys, "frozen", False):
@@ -368,10 +387,13 @@ def _register_file_type() -> None:
 
         exe = sys.executable
         prog_id = "ClaimsWizard.Case"
+        # The case file's own icon (a document with the hat). The EXE's bundled files vanish when it
+        # exits, so the icon is copied next to the preferences; without it, the program's icon.
+        case_icon = _install_case_icon()
         entries = {
             rf"Software\Classes\{case_transfer.SHARE_EXTENSION}": prog_id,
             rf"Software\Classes\{prog_id}": "תיק של אשף התביעות",
-            rf"Software\Classes\{prog_id}\DefaultIcon": f'"{exe}",0',
+            rf"Software\Classes\{prog_id}\DefaultIcon": f'"{case_icon}",0' if case_icon else f'"{exe}",0',
             rf"Software\Classes\{prog_id}\shell\open\command": f'"{exe}" "%1"',
         }
         changed = False
@@ -384,7 +406,7 @@ def _register_file_type() -> None:
                 if current != value:
                     winreg.SetValueEx(key, "", 0, winreg.REG_SZ, value)
                     changed = True
-        if changed:
+        if changed or _case_icon_updated:
             # SHCNE_ASSOCCHANGED: let Explorer pick up the new icon and command
             ctypes.windll.shell32.SHChangeNotify(0x08000000, 0, None, None)
     except Exception:
