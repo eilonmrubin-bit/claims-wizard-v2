@@ -33,6 +33,7 @@ def run_overtime_stages_1_to_7(
     rest_day: RestDay,
     district: District,
     config: OTConfig | None = None,
+    holiday_windows: list | None = None,
 ) -> OvertimeResult:
     """Run overtime calculation stages 1-7.
 
@@ -79,7 +80,7 @@ def run_overtime_stages_1_to_7(
         daily_records = compute_day_segments(daily_records, rest_day, district)
 
         # Stage 4: Threshold Resolution
-        shifts = resolve_thresholds(shifts, weeks, rest_day, district, config)
+        shifts = resolve_thresholds(shifts, weeks, rest_day, district, config, holiday_windows)
 
         # Stage 5: Daily OT Detection
         shifts = detect_daily_ot(shifts, config)
@@ -88,7 +89,7 @@ def run_overtime_stages_1_to_7(
         shifts, weeks = detect_weekly_ot(shifts, weeks, config)
 
         # Stage 7: Rest Window Placement
-        shifts, weeks = place_rest_windows(shifts, weeks, rest_day, district)
+        shifts, weeks = place_rest_windows(shifts, weeks, rest_day, district, holiday_windows)
 
         return OvertimeResult(shifts=shifts, weeks=weeks, daily_records=daily_records, success=True)
 

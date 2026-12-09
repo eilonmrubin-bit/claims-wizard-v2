@@ -25,6 +25,7 @@ call poetry run pyinstaller --noconfirm --clean --onefile --noconsole ^
   --add-data "%~dp0backend\settings.json;." ^
   --add-data "%~dp0backend\data\*.csv;data" ^
   --add-data "%~dp0backend\data\shabbat_times;data\shabbat_times" ^
+  --add-data "%~dp0backend\data\holiday_times;data\holiday_times" ^
   --add-data "%~dp0backend\data\travel_allowance;data\travel_allowance" ^
   --add-data "%~dp0backend\data\meal_allowance;data\meal_allowance" ^
   --collect-submodules uvicorn ^

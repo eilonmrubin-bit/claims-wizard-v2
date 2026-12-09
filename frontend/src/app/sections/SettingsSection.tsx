@@ -1,4 +1,4 @@
-import { Form, Select, Row, Col } from 'antd';
+import { Form, Select, Row, Col, Switch } from 'antd';
 import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
 import { HelpLabel } from '../../components/Help';
@@ -87,6 +87,14 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               <Select.Option value="resigned_as_fired">התפטר בדין מפוטר</Select.Option>
               <Select.Option value="resigned">התפטר</Select.Option>
             </Select>
+          </Form.Item>
+        </Col>
+        <Col span={6}>
+          <Form.Item label={<HelpLabel text="העובד עבד בחגים" help={fieldHelp.workedOnHolidays} />}>
+            <Switch
+              checked={formData.worked_on_holidays !== false}
+              onChange={(checked) => updateField('worked_on_holidays', checked)}
+            />
           </Form.Item>
         </Col>
       </Row>
