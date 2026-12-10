@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from app.export.claim_salary import SalarySection, salary_section
 from app.export.claim_periods import (
-    Run, Timeline, approx, fmt_date, money, salary_change, salary_full, salary_short, scope_txt,
+    Run, Timeline, approx, fmt_date, hours_inline, in_period, money, num, period_name, salary_change, salary_full, salary_short, scope_txt,
 )
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -115,6 +115,81 @@ class PeriodSections:
             parts.append(f"{lead} עבד התובע {body}.")
         return " ".join(parts) + " " + TAIL
 
+    # ------------------------------------------------------------------ two periods
+    def _block_wage(self, b) -> tuple[float, float, bool]:
+        """(gross hourly, the hours of a day / shift the input is divided by, averaged)."""
+        rel = [r for r in self.c.s.get("period_month_records") or []
+               if r.get("effective_period_id") in b.ep_ids and float(r.get("salary_hourly") or 0) > 0]
+        if not rel:
+            return 0.0, 0.0, False
+        hr = {round(float(r["salary_hourly"]), 6) for r in rel}
+        w = sum(int(r.get("work_days_count") or 0) for r in rel) or 1
+        hourly = hr.pop() if len(hr) == 1 else sum(
+            float(r["salary_hourly"]) * int(r.get("work_days_count") or 0) for r in rel) / w
+        r0 = rel[0]
+        if b.tier.get("type") == "per_shift":
+            unit_h = float(r0.get("effective_amount") or 0) / float(r0["salary_hourly"])
+        else:
+            unit_h = float(r0["salary_daily"]) / float(r0["salary_hourly"])
+        return hourly, unit_h, len(hr) > 0
+
+    def salary_list(self) -> tuple[str, list[str], list[str]] | None:
+        """Two periods with different salaries (user, 10.12.2026): "שכרו של התובע נקבע על
+        בסיס יומי והשתנה במהלך תקופת עבודתו, וכדלהלן:", one item a period, then the hourly
+        wage of each period (net → gross by adding 12%)."""
+        tl = self.tl
+        if len(tl.blocks) != 2 or len(tl.runs(self._salary_key)) != 2:
+            return None
+        types = {b.tier.get("type") for b in tl.blocks}
+        word = {"daily": "יומי", "hourly": "שעתי", "monthly": "חודשי", "per_shift": "משמרת"}
+        unit = {"daily": "ליום", "hourly": "לשעה", "monthly": "לחודש", "per_shift": "למשמרת"}
+        if len(types) == 1:
+            typ = types.pop()
+            glob = " גלובלי" if typ in ("daily", "per_shift") and all(b.tier.get("is_global") for b in tl.blocks) else ""
+            lead = f"שכרו של התובע נקבע על בסיס {word.get(typ, '')}{glob} והשתנה במהלך תקופת עבודתו, וכדלהלן:"
+        else:
+            lead = "שכרו של התובע השתנה במהלך תקופת עבודתו, וכדלהלן:"
+        items, hourlies = [], []
+        for k, b in enumerate(tl.blocks):
+            t = b.tier
+            typ = t.get("type")
+            net = " נטו" if t.get("net_or_gross") == "net" else ""
+            hourly, unit_h, avg = self._block_wage(b)
+            hourlies.append((hourly, avg))
+            basis = ""
+            if typ == "daily" and unit_h:
+                basis = f" (לפי {num(unit_h)} שעות עבודה ביום)"
+            elif typ == "per_shift" and unit_h:
+                basis = f" (לפי {num(unit_h)} שעות למשמרת)"
+            elif typ == "monthly":
+                basis = " (לפי 182 שעות)"
+            items.append(f"{tl.lead(k)} – {money(float(t.get('amount') or 0))} ₪{net} {unit.get(typ, '')}{basis}"
+                         + (";" if k == 0 else "."))
+        def h(x: tuple[float, bool]) -> str:
+            return ("בממוצע כ-" if x[1] else "") + f"{x[0]:,.3f} ₪"
+        per = f"{in_period(0)} על {h(hourlies[0])} ו{in_period(1)} על {h(hourlies[1])}"
+        if any(b.tier.get("net_or_gross") == "net" for b in tl.blocks):
+            after = ["התובע יבסס תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% משכר זה, "
+                     f"ומשכך עמד שכרו השעתי ברוטו של התובע {per}."]
+        elif all(b.tier.get("type") == "hourly" for b in tl.blocks):
+            after = []
+        else:
+            after = [f"משכך עמד שכרו השעתי של התובע {per}."]
+        return lead, items, after
+
+    def hours_list(self) -> tuple[str, list[str]] | None:
+        """Two periods with different work patterns: one item a period."""
+        tl = self.tl
+        if len(tl.blocks) != 2 or len(tl.runs(lambda b: b.pattern.get("id"))) != 2:
+            return None
+        items = []
+        for k, b in enumerate(tl.blocks):
+            line = hours_inline(b.pattern)
+            if line is None:
+                line = f"עבד התובע {b.text.body}" if b.text else "[שעות העבודה]"
+            items.append(f"{tl.lead(k)} – {line}" + (";" if k == 0 else "."))
+        return "שעות עבודתו של התובע השתנו במהלך תקופת עבודתו, וכדלהלן:", items
+
     def conditions(self) -> None:
         """The salary and work-hours sentences, or one table when there are more than two changes."""
         from app.export.claim_docx import clone_para, first_rpr, q
@@ -125,7 +200,8 @@ class PeriodSections:
             return
         rpr = first_rpr(sal)
         if tl.use_table:
-            intro = clone_para(sal, [("תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו, וכדלהלן:", rpr)])
+            intro = clone_para(sal, [("תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו, וכדלהלן (כל תקופה תכונה "
+                                      "להלן לפי שמה בטבלה, למשל: \"התקופה הראשונה\"):", rpr)])
             tail = clone_para(pat, [(TAIL, first_rpr(pat))])
             dd.insert_after(sal, [intro, self.conditions_table(), tail])
             dd.remove(sal, pat)
@@ -151,11 +227,36 @@ class PeriodSections:
             dd.insert_after(pat, new)
             dd.remove(pat)
             return
-        st = [self.salary_text()] if self.salary_text() else []
+        def sub_items(proto, lines):
+            out = []
+            for x in lines:
+                item = clone_para(proto, [(x, first_rpr(proto))])
+                lvl = item.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
+                if lvl is not None:
+                    lvl.set(q("val"), "1")  # א., ב. under the lead-in
+                out.append(item)
+            return out
+
+        sl = self.salary_list()
+        if sl:
+            lead, items, after = sl
+            dd.insert_after(sal, [clone_para(sal, [(lead, rpr)])] + sub_items(sal, items)
+                            + [clone_para(sal, [(x, rpr)]) for x in after])
+            dd.remove(sal)
+            sal = None
+        hl = self.hours_list()
+        if hl:
+            lead, items = hl
+            prpr = first_rpr(pat)
+            dd.insert_after(pat, [clone_para(pat, [(lead, prpr)])] + sub_items(pat, items)
+                            + [clone_para(pat, [(TAIL, prpr)])])
+            dd.remove(pat)
+            pat = None
+        st = [self.salary_text()] if sal is not None and self.salary_text() else []
         if st:
             dd.insert_after(sal, [clone_para(sal, [(x, rpr)]) for x in st])
             dd.remove(sal)
-        ht = self.hours_text()
+        ht = self.hours_text() if pat is not None else None
         if ht:
             dd.insert_after(pat, [clone_para(pat, [(ht, first_rpr(pat))])])
             dd.remove(pat)
@@ -169,13 +270,13 @@ class PeriodSections:
         from app.export.claim_docx import q, _strip_ids, make_run, runs as runs_of
         tl = self.tl
         with_scope = len(self._scope_runs()) > 1
-        head = ["מס'", "מיום", "עד יום", "שכר", "ימי עבודה בשבוע", "שעות"] + (["היקף משרה"] if with_scope else [])
-        widths = [560, 1380, 1380, 1300, 700, 1716] + ([800] if with_scope else [])
+        head = ["התקופה", "מיום", "עד יום", "שכר", "ימי עבודה בשבוע", "שעות"] + (["היקף משרה"] if with_scope else [])
+        widths = [900, 1380, 1380, 1250, 650, 1716] + ([800] if with_scope else [])
         widths[5] += 7836 - sum(widths)
         rows = []
         for k, b in enumerate(tl.blocks, 1):
             t = b.text
-            rows.append([str(k), fmt_date(b.start), fmt_date(b.end), salary_short(b.tier),
+            rows.append([period_name(k - 1).removeprefix("התקופה "), fmt_date(b.start), fmt_date(b.end), salary_short(b.tier),
                          t.days if t else "[ימים]", t.hours_short if t else "[שעות]"]
                         + ([scope_txt(b.scope) if b.scope is not None else ""] if with_scope else []))
         tbl = copy.deepcopy(self.proto_table)
