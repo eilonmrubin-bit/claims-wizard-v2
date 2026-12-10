@@ -771,3 +771,45 @@ class TestSalaryWordingAllTypes:
                    ["limitation_results"]["windows"] if w["type_id"] == "general")
         start = win["effective_window_start"]
         assert first == int(start[:4]) * 100 + int(start[5:7])
+
+
+class TestClaimPeriodOnly:
+    """User, 10.12.2026: the claim lists only what is not time-barred: no "בניכוי החלק
+    שהתיישן" line, the per-year lines are the claim period's part and add up to the total."""
+
+    def _paras(self):
+        base = create_valid_input()
+        ep = [{"id": "ep1", "start": "2015-03-01", "end": "2023-06-30"}]
+        wp = {**base["work_patterns"][0], "start": "2015-03-01", "end": "2023-06-30",
+              "default_shifts": [{"start_time": "07:00:00", "end_time": "18:00:00"}]}
+        st = {**base["salary_tiers"][0], "start": "2015-03-01", "end": "2023-06-30", "amount": "30", "type": "hourly"}
+        ssot = _computed_ssot(termination_reason="fired", employment_periods=ep, work_patterns=[wp],
+                              salary_tiers=[st], filing_date="2024-01-01", industry="construction")
+        return [p for p in _paragraphs(_export(ssot)) if p.strip()], ssot
+
+    @staticmethod
+    def _amount(line: str) -> float:
+        return float(re.findall(r"([\d,]+\.\d\d) ₪", line)[-1].replace(",", ""))
+
+    def test_no_time_barred_lines_and_years_add_up(self):
+        paras, ssot = self._paras()
+        assert not any("שהתיישן" in p for p in paras)
+        per = {r["right_id"]: r for r in ssot["claim_summary"]["per_right"]}
+        k = paras.index("משכך, זכאי התובע לתוספת שכר כדלהלן:")
+        years = []
+        for p in paras[k + 1:]:
+            if p.startswith('סה"כ'):
+                total = self._amount(p)
+                break
+            years.append(p)
+        assert years[0].startswith("2016:")  # the window opens on 06.10.2016
+        assert abs(sum(self._amount(y) for y in years) - total) < 0.05
+        assert abs(total - float(per["overtime"]["after_limitation"])) < 0.01
+
+    def test_travel_and_recreation_claim_period(self):
+        paras, ssot = self._paras()
+        per = {r["right_id"]: r for r in ssot["claim_summary"]["per_right"]}
+        k = paras.index("דמי נסיעות:")
+        line = next(p for p in paras[k:] if " ימים * " in p)
+        assert abs(self._amount(line) - float(per["travel"]["after_limitation"])) < 0.01
+        assert any(p.startswith("שנת עבודה 2 (06.10.2016-") for p in paras)
