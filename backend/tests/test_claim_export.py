@@ -625,6 +625,21 @@ class TestDailySalaryWording:
         below = "\n".join(self._paras(amount="100"))
         assert "שכר המינימום השתנה במהלך תקופת עבודת התובע, וכדלהלן:" in below
 
+    def test_values_bold_and_underlined(self):
+        """Net hourly and gross hourly, daily, monthly: bold + underlined (user, 10.12.2026)."""
+        base = create_valid_input()
+        wp = {**base["work_patterns"][0], "default_shifts": [{"start_time": "07:00:00", "end_time": "14:45:00"}],
+              "default_breaks": []}
+        st = {**base["salary_tiers"][0], "amount": "500", "type": "daily", "net_or_gross": "net"}
+        xml = _export(_computed_ssot(termination_reason="fired", work_patterns=[wp], salary_tiers=[st]))
+        marked = []
+        for run in re.findall(r"<w:r>(.*?)</w:r>", xml, re.S):
+            if re.search(r"<w:b\s*/>", run) and re.search(r'<w:u w:val="single"\s*/>', run):
+                marked.append("".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", run)))
+        for v in ("64.516 ₪ נטו לשעה", "72.258 ₪", "560.00 ₪ ברוטו", "13,150.97 ₪ ברוטו"):
+            assert v in marked
+        assert "⟦" not in xml and "⟧" not in xml
+
     def test_short_friday_regular_day(self):
         base = create_valid_input()
         wp = {**base["work_patterns"][0], "work_days": [0, 1, 2, 3, 4, 5],
