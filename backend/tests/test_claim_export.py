@@ -813,3 +813,12 @@ class TestClaimPeriodOnly:
         line = next(p for p in paras[k:] if " ימים * " in p)
         assert abs(self._amount(line) - float(per["travel"]["after_limitation"])) < 0.01
         assert any(p.startswith("שנת עבודה 2 (06.10.2016-") for p in paras)
+
+
+def test_cut_month_travel_days_rounded_down():
+    """User decision 10.12.2026: a month cut by limitation claims whole travel days only."""
+    paras, ssot = TestClaimPeriodOnly()._paras()
+    pm = ssot["limitation_results"]["per_right"]["travel"]["partial_months"]
+    assert pm and all(float(x["claimable_units"]) == int(float(x["claimable_units"])) for x in pm)
+    line = next(p for p in paras if " ימים * " in p and "₪" in p and "22.60" in p)
+    assert re.match(r"^[\d,]+ ימים", line)

@@ -1256,6 +1256,9 @@ class PartialMonth:
     full_amount: Decimal = Decimal("0")
     fraction: Decimal = Decimal("0")
     claimable_amount: Decimal = Decimal("0")
+    # Travel days / lodging nights claimed in the month: the month's days × fraction,
+    # rounded down to whole days (user decision 10.12.2026). None for other rights.
+    claimable_units: Decimal | None = None
 
 
 @dataclass

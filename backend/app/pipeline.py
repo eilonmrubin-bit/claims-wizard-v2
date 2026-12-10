@@ -82,7 +82,7 @@ logger = logging.getLogger(__name__)
 INTERNAL_ERROR_MESSAGE = "שגיאה בחישוב. פרטי השגיאה נרשמו ביומן התוכנה; יש לפנות לתמיכה."
 
 
-def _partial_months(details) -> list[PartialMonth] | None:
+def _partial_months(details, units: dict | None = None) -> list[PartialMonth] | None:
     """Months cut by the limitation window (0 < fraction < 1), for display (SSOT per_right.partial_months)."""
     months = [
         PartialMonth(
@@ -90,11 +90,31 @@ def _partial_months(details) -> list[PartialMonth] | None:
             full_amount=f.full_amount,
             fraction=f.fraction,
             claimable_amount=f.claimable_amount,
+            claimable_units=(units or {}).get(month),
         )
         for month, f in details
         if Decimal("0") < f.fraction < Decimal("1")
     ]
     return months or None
+
+
+def _whole_units(details, units_by_month: dict) -> tuple[Decimal, dict]:
+    """Travel days / lodging nights in a month cut by the limitation window: the month's
+    count × the fraction inside the window, rounded DOWN to whole days, × the month's rate
+    (user decision 10.12.2026: no fractional days in the claim). Updates the details in
+    place; returns the new claimable total and the claimed units of each cut month."""
+    import math
+    total = Decimal("0")
+    claimed: dict = {}
+    for month, f in details:
+        n = Decimal(str(units_by_month.get(month) or 0))
+        if Decimal("0") < f.fraction < Decimal("1") and n > 0:
+            whole = Decimal(math.floor(n * f.fraction))
+            f.claimable_amount = f.full_amount / n * whole
+            f.excluded_amount = f.full_amount - f.claimable_amount
+            claimed[month] = whole
+        total += f.claimable_amount
+    return total, claimed
 
 
 
@@ -1318,12 +1338,15 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
 
                 # Boundary month is split proportionally (limitation/SKILL.md §Filtering Results)
                 monthly_amounts: dict[tuple[int, int], Decimal] = {}
+                travel_days: dict[tuple[int, int], Decimal] = {}
                 for mb in travel.monthly_breakdown:
                     monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
+                    travel_days[mb.month] = travel_days.get(mb.month, Decimal("0")) + Decimal(mb.travel_days)
                 claimable_amount, _, month_details = filter_monthly_results(
                     monthly_amounts, effective_window_start, filing_date,
                     employed_ranges=employed_ranges,
                 )
+                claimable_amount, travel_units = _whole_units(month_details, travel_days)
 
                 excluded_amount = full_amount - claimable_amount
                 claimable_dur, excluded_dur = compute_right_durations("general")
@@ -1334,7 +1357,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     excluded_amount=excluded_amount,
                     claimable_duration=claimable_dur,
                     excluded_duration=excluded_dur,
-                    partial_months=_partial_months(month_details),
+                    partial_months=_partial_months(month_details, travel_units),
                 )
 
             # Meal Allowance (אש"ל) — general limitation, filter monthly
@@ -1344,12 +1367,15 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
 
                 # Boundary month is split proportionally (limitation/SKILL.md §Filtering Results)
                 monthly_amounts: dict[tuple[int, int], Decimal] = {}
+                meal_nights: dict[tuple[int, int], Decimal] = {}
                 for mb in meal.monthly_breakdown:
                     monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
+                    meal_nights[mb.month] = meal_nights.get(mb.month, Decimal("0")) + mb.nights
                 claimable_amount, _, month_details = filter_monthly_results(
                     monthly_amounts, effective_window_start, filing_date,
                     employed_ranges=employed_ranges,
                 )
+                claimable_amount, meal_units = _whole_units(month_details, meal_nights)
 
                 excluded_amount = full_amount - claimable_amount
                 claimable_dur, excluded_dur = compute_right_durations("general")
@@ -1360,7 +1386,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     excluded_amount=excluded_amount,
                     claimable_duration=claimable_dur,
                     excluded_duration=excluded_dur,
-                    partial_months=_partial_months(month_details),
+                    partial_months=_partial_months(month_details, meal_units),
                 )
 
             ssot.limitation_results.per_right = per_right_results

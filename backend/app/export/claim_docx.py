@@ -426,6 +426,15 @@ class Ctx:
                 return d(w.get("effective_window_start"))
         return None
 
+    def month_units(self, rid: str, month, units: float) -> float:
+        """Travel days / lodging nights of a month inside the claim period: whole days in a
+        month cut by the window (limitation phase, user decision 10.12.2026)."""
+        lim = ((self.s.get("limitation_results") or {}).get("per_right") or {}).get(rid) or {}
+        for pm in lim.get("partial_months") or []:
+            if tuple(pm.get("month") or ()) == tuple(month) and pm.get("claimable_units") is not None:
+                return float(pm["claimable_units"])
+        return units * self.mfrac(month)
+
     def mfrac(self, month, type_id: str = "general") -> float:
         from app.export.layout import month_bounds
         return self.frac(*month_bounds(month), type_id)
@@ -1159,9 +1168,9 @@ class Builder(PeriodSections):
             # by month, as the limitation phase splits it (user, 10.12.2026: the claim period only)
             tr_runs = self.rate_runs([(date(int(m["month"][0]), int(m["month"][1]), 1),
                                        round(float(m.get("claim_amount") or 0) / float(m["travel_days"]), 4),
-                                       float(m["travel_days"]) * f)
+                                       n)
                                       for m in tr.get("monthly_breakdown") or [] if float(m.get("travel_days") or 0) > 0
-                                      and (f := c.mfrac(m["month"])) > 0])
+                                      and (n := c.month_units("travel", m["month"], float(m["travel_days"]))) > 0])
             new.append(self.heading("דמי נסיעות:"))
             new.append(self.item("הנתבעת לא שילמה לתובע דמי נסיעות כדין."))
             rates = (f"{money(tr_runs[0][1])} ₪ ליום עבודה" if tr_runs else "[דמי נסיעה ליום] ₪ ליום עבודה") + "".join(
@@ -1188,9 +1197,9 @@ class Builder(PeriodSections):
             nights: dict[float, float] = OrderedDict()
             for m in sorted(ma.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
                 rate = float(m.get("nightly_rate") or 0)
-                f = c.mfrac(m["month"])
-                if f > 0:
-                    nights[rate] = nights.get(rate, 0.0) + float(m.get("nights") or 0) * f
+                n = c.month_units("meal_allowance", m["month"], float(m.get("nights") or 0))
+                if n > 0:
+                    nights[rate] = nights.get(rate, 0.0) + n
             new += self.lodging_lines()
             rates = ", ".join(f"{money(x)} ₪" for x in nights)
             new.append(self.item(f'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך {rates} לכל לילה שבו לן, וסה"כ:'))
