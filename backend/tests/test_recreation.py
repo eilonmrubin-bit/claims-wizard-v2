@@ -477,26 +477,22 @@ def test_no_intermediate_rounding():
 
 
 # =============================================================================
-# Employment gap inside an employment year (user decision 2026-12-08)
+# Employment gap (user decisions 2026-12-10: a break counts for nothing; > 6 months resets)
 # =============================================================================
 
-def test_year_spanning_gap_counts_only_worked_months():
-    """An employment year with an 8-month gap gets 4/12 of the year (worked months only)."""
-    from app.modules.recreation import _compute_employment_years
+def test_gap_longer_than_six_months_starts_a_new_employment():
+    """A 9-month gap (04–12.2020) resets: years restart from the return date."""
+    from app.modules.recreation import _years_by_continuous_employment
 
     periods = [
         EmploymentPeriod(id="EP1", start=date(2018, 5, 1), end=date(2020, 3, 31)),
         EmploymentPeriod(id="EP2", start=date(2021, 1, 1), end=date(2022, 4, 30)),
     ]
-    years = _compute_employment_years(date(2018, 5, 1), date(2022, 4, 30), periods)
+    years, rows, _ = _years_by_continuous_employment(periods, True, "employer", Decimal("0"))
 
-    by_number = {y.year_number: y for y in years}
-    assert by_number[1].whole_months == 12 and not by_number[1].is_partial
-    # Year 2: May 2019 - Apr 2020, employed until Mar 2020 -> 11 months
-    assert by_number[2].is_partial and by_number[2].whole_months == 11
-    # Year 3: May 2020 - Apr 2021, employed Jan-Apr 2021 -> 4 months
-    assert by_number[3].is_partial and by_number[3].whole_months == 4
-    assert by_number[4].whole_months == 12
+    assert rows == [1, 2, 1, 2]
+    assert [(y.whole_months, y.is_partial) for y in years] == [(12, False), (11, True), (12, False), (4, True)]
+    assert years[2].start == date(2021, 1, 1)
 
 
 # =============================================================================
@@ -554,3 +550,44 @@ def test_recreation_config_loaded_from_settings():
     assert settings.get_recreation_config("cleaning").waiting_period is False
     assert settings.get_recreation_config("general").waiting_period is True
     assert settings.get_recreation_config("unknown").waiting_period is True
+
+
+class TestBreakLongerThanSixMonths:
+    """User decisions 10.12.2026: a break longer than 6 months resets seniority at this employer
+    (new waiting year, table row from 1); industry seniority is never reset."""
+
+    def _run(self, periods, industry="general", basis="employer", waiting=True, prior=Decimal("0")):
+        eps = [make_employment_period(a, b) for a, b in periods]
+        mas = []
+        for a, b in periods:
+            mas += make_month_aggregates(a, b)
+        return compute_recreation(
+            employment_periods=eps, total_seniority_years=prior, month_aggregates=mas,
+            industry=industry, get_recreation_days=mock_get_recreation_days,
+            get_recreation_day_value=mock_get_recreation_day_value,
+            get_all_effective_dates=mock_get_all_effective_dates,
+            waiting_period=waiting, seniority_basis=basis,
+        )
+
+    def test_reset_starts_a_new_waiting_year(self):
+        # 2 years, break 01.01.2023–01.08.2023 (7 months), then 10 months: the second
+        # employment did not complete a year → only the first two years are paid.
+        r = self._run([(date(2021, 1, 1), date(2022, 12, 31)), (date(2023, 8, 2), date(2024, 6, 1))])
+        assert r.entitled is True
+        assert [y.seniority_years for y in r.years] == [1, 2]
+
+    def test_reset_restarts_the_table_row(self):
+        r = self._run([(date(2019, 1, 1), date(2022, 12, 31)), (date(2023, 9, 1), date(2024, 8, 31))])
+        assert [y.seniority_years for y in r.years] == [1, 2, 3, 4, 1]
+
+    def test_six_month_break_continues(self):
+        # break 01.07–31.12.2021 = exactly 6 months → no reset
+        r = self._run([(date(2021, 1, 1), date(2021, 6, 30)), (date(2022, 1, 1), date(2022, 12, 31))])
+        assert [y.seniority_years for y in r.years] == [1, 2]
+        assert r.years[1].partial_fraction == Decimal("0.5")
+
+    def test_industry_seniority_is_not_reset(self):
+        # construction, industry basis: row continues from the earlier employment
+        r = self._run([(date(2019, 1, 1), date(2020, 12, 31)), (date(2021, 9, 1), date(2022, 8, 31))],
+                      industry="construction", basis="industry")
+        assert [y.seniority_years for y in r.years] == [1, 2, 3]

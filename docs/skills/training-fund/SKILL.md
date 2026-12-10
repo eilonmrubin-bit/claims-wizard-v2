@@ -49,7 +49,7 @@ This field is **optional**. If provided, it overrides the industry default rates
 
 **Seniority types:**
 - `"industry"` — uses total industry seniority (`SSOT.seniority.total_industry_years_cumulative`)
-- `"employer"` — uses seniority at the specific employer (`SSOT.seniority.at_defendant_years_cumulative`)
+- `"employer"` — uses seniority at the specific employer since the last reset (`SSOT.seniority.employer_seniority_years_cumulative`; a break longer than 6 months restarts it, seniority/SKILL.md)
 
 **Open-ended tiers:** Set `to_months: null` to create a tier that applies from `from_months` onwards indefinitely.
 
@@ -179,6 +179,8 @@ function get_rate_for_month(month, seniority_years, custom_tiers, industry_defau
 ```
 
 ### Split months
+
+**In practice (user decision 10.12.2026):** seniority is counted in whole work months (seniority/SKILL.md), so a threshold is always crossed at a month boundary: the new rate applies from the first month that starts with 36 / 72 months of seniority (seniority at the START of the month, PR 12). The split logic below applies only to seniority that grows inside a month; the pipeline never produces it today, and Fixture 7 and 8 test the module with such input.
 
 A **split month** occurs when a rate transition falls mid-month. Two cases:
 

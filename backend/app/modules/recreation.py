@@ -9,6 +9,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Callable
 
+from app.utils.employment_breaks import split_continuous
 from app.ssot import (
     RecreationResult,
     RecreationYearData,
@@ -111,90 +112,74 @@ def _is_fully_employed(start: date, end: date, employment_periods: list[Employme
     return True
 
 
-def _count_employed_months(
-    year_start: date,
-    months_in_year: int,
+def _employed_day_map(periods: list[EmploymentPeriod]) -> list[date]:
+    """All employed dates of the periods, in order (each date once)."""
+    days: set[date] = set()
+    for ep in periods:
+        d = ep.start
+        while d <= ep.end:
+            days.add(d)
+            d += timedelta(days=1)
+    return sorted(days)
+
+
+def _years_by_continuous_employment(
     employment_periods: list[EmploymentPeriod],
-) -> int:
-    """Count the whole months of an employment year that were actually worked.
+    waiting_period: bool,
+    seniority_basis: str,
+    prior_industry_years: Decimal,
+) -> tuple[list[EmploymentYear], list[int], list[str]]:
+    """Employment years of every continuous employment, with their table rows.
 
-    A month of the employment year counts only if the worker was employed for all of it,
-    so months that fall in a gap between employment periods are not counted.
+    Inside a continuous employment the break days are removed (a break counts for
+    nothing): the years run on a "virtual" calendar that has only employed days, and
+    each year is mapped back to its real first and last employed date. A partial last
+    year = whole months of the virtual calendar ÷ 12.
     """
-    count = 0
-    for i in range(months_in_year):
-        slot_start = _add_months(year_start, i)
-        slot_end = _add_months(year_start, i + 1) - timedelta(days=1)
-        if _is_fully_employed(slot_start, slot_end, employment_periods):
-            count += 1
-    return count
+    years: list[EmploymentYear] = []
+    rows: list[int] = []
+    reasons: list[str] = []
+    industry_months_before = 0  # whole months of earlier continuous employments
+    number = 0
+    for group in split_continuous(employment_periods):
+        employed = _employed_day_map(group)
+        v_start = employed[0]
+        v_end = v_start + timedelta(days=len(employed) - 1)
 
+        def real(v: date) -> date:
+            return employed[(v - v_start).days]
 
-def _compute_employment_years(
-    employment_start: date,
-    employment_end: date,
-    employment_periods: list[EmploymentPeriod] | None = None,
-) -> list[EmploymentYear]:
-    """Compute employment years from start to end date.
-
-    Employment years are defined from the employment start date:
-    - Year 1: [start, start + 1 year)
-    - Year 2: [start + 1 year, start + 2 years)
-    - ...
-    - Year N: [start + (N−1) years, min(end, start + N years))
-
-    A year that spans a gap between employment periods is partial: it counts only
-    the whole months actually worked (e.g. 4 worked months → 4/12).
-
-    Note: A partial year with 0 whole months is not included.
-    """
-    years = []
-    year_number = 1
-    current_start = employment_start
-
-    while current_start <= employment_end:
-        # Calculate the ideal end of this employment year
-        year_end_ideal = _add_years(current_start, 1) - timedelta(days=1)
-
-        # Actual end is the minimum of ideal end and employment end
-        year_end_actual = min(year_end_ideal, employment_end)
-
-        # Check if this is a partial year
-        is_partial = year_end_actual < year_end_ideal
-
-        # Count whole months for partial year
-        whole_months = 12  # Full year
-        if is_partial:
-            whole_months = _count_whole_months(
-                current_start,
-                year_end_actual,
-                employment_start.day
-            )
-            # Skip years with 0 whole months (e.g., employment ends on anniversary)
-            if whole_months == 0:
-                break
-
-        # Exclude months that fall in a gap between employment periods
-        if employment_periods and len(employment_periods) > 1:
-            employed_months = _count_employed_months(current_start, whole_months, employment_periods)
-            if employed_months < whole_months:
-                is_partial = True
-                whole_months = employed_months
-
-        if whole_months > 0:
-            years.append(EmploymentYear(
-                year_number=year_number,
-                start=current_start,
-                end=year_end_actual,
-                is_partial=is_partial,
-                whole_months=whole_months,
-            ))
-
-        # Move to next year
-        year_number += 1
-        current_start = _add_years(current_start, 1)
-
-    return years
+        completed_year = v_end >= _add_years(v_start, 1) - timedelta(days=1)
+        if waiting_period and not completed_year:
+            reasons.append("תקופת העסקה פחות משנה")
+        else:
+            if seniority_basis == "industry":
+                base_row = int(prior_industry_years + Decimal(industry_months_before) / Decimal("12"))
+            else:
+                base_row = 0
+            y = 1
+            cur = v_start
+            while cur <= v_end:
+                ideal_end = _add_years(cur, 1) - timedelta(days=1)
+                actual_end = min(ideal_end, v_end)
+                is_partial = actual_end < ideal_end
+                whole = _count_whole_months(cur, actual_end, v_start.day) if is_partial else 12
+                if whole == 0:
+                    break
+                number += 1
+                years.append(EmploymentYear(
+                    year_number=number,
+                    start=real(cur),
+                    end=real(actual_end),
+                    is_partial=is_partial,
+                    whole_months=whole,
+                ))
+                rows.append(base_row + y)
+                y += 1
+                cur = _add_years(cur, 1)
+        # Industry seniority keeps the earlier employment (never reset), not the break
+        industry_months_before += _count_whole_months(v_start, v_end, v_start.day)
+    return years, rows, reasons
 
 
 def _compute_avg_scope_for_year(
@@ -379,31 +364,19 @@ def compute_recreation(
         result.not_entitled_reason = "אין תקופות העסקה"
         return result
 
-    # Get employment boundaries
-    employment_start = min(ep.start for ep in employment_periods)
-    employment_end = max(ep.end for ep in employment_periods)
-
-    # Step 1: Check waiting period (1 full year) — only where the industry has one
-    # A full year = 12 whole months fully employed, counted from the start date; a break
-    # between periods counts nowhere (user decision 10.12.2026). Not a fixed 365 days:
-    # 01.01–30.12 of a leap year is 365 days but not a full year.
-    whole_months = 0
-    slot = 0
-    while _add_months(employment_start, slot) <= employment_end and whole_months < 12:
-        slot_start = _add_months(employment_start, slot)
-        slot_end = _add_months(employment_start, slot + 1) - timedelta(days=1)
-        if slot_end <= employment_end and _is_fully_employed(slot_start, slot_end, employment_periods):
-            whole_months += 1
-        slot += 1
-    if waiting_period and whole_months < 12:
+    # Steps 1–3 per continuous employment (recreation/SKILL.md §Breaks, user decisions
+    # 10.12.2026): a break counts for nothing, so years are measured in employed time;
+    # a break longer than 6 months resets seniority at this employer (new waiting year,
+    # table row from 1). Industry seniority is never reset.
+    employment_years, seniority_rows, reasons = _years_by_continuous_employment(
+        employment_periods, waiting_period, seniority_basis, total_seniority_years,
+    )
+    if not employment_years:
         result.entitled = False
-        result.not_entitled_reason = "תקופת העסקה פחות משנה"
+        result.not_entitled_reason = reasons[0] if reasons else "תקופת העסקה פחות משנה"
         return result
 
     result.entitled = True
-
-    # Step 2: Define employment years
-    employment_years = _compute_employment_years(employment_start, employment_end, employment_periods)
 
     # Get all effective dates for segments computation
     all_effective_dates = get_all_effective_dates(industry) if get_all_effective_dates else []
@@ -412,17 +385,10 @@ def compute_recreation(
     grand_total_days = Decimal("0")
     grand_total_value = Decimal("0")
 
-    # Seniority at employment start (floored to integer)
-    seniority_at_start = int(total_seniority_years) if seniority_basis == "industry" else 0
-
     # Track if we fell back to general industry
     industry_fallback_used = False
 
-    for emp_year in employment_years:
-        # Step 3: Seniority for this year
-        # Worker completing year Y has seniority Y (not Y-1)
-        seniority_for_year = seniority_at_start + emp_year.year_number
-
+    for emp_year, seniority_for_year in zip(employment_years, seniority_rows):
         # Step 4: Table lookup for recreation days
         try:
             base_days = get_recreation_days(industry, seniority_for_year)

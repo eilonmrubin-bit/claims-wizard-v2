@@ -63,15 +63,19 @@ For each subsequent year: add the months worked in all prior calendar years at t
 
 Gaps in employment: months not worked do not count toward seniority.
 
+**Break longer than 6 months** (user decision 10.12.2026, seniority/SKILL.md §Break Between Employment Periods): seniority at this employer resets to 0 at the start of the next period, so the two periods can have different seniority. General and agriculture (and the statutory floor in every industry) count `employer_seniority_cumulative`; in a calendar year that contains a reset, the part before the reset keeps the seniority at Jan 1 and the part from the reset on starts at employer seniority 1; the two parts are weighted by their actual work days. With no work in that year before the reset, the whole year starts at 1. The next year counts only the months from the reset on. Construction and cleaning industry seniority is not reset.
+
 ---
 
 ## §Week Type
 
-Work days per week determine week type:
-- **6-day week:** work_days includes day index 5 (Friday/שישי)
-- **5-day week:** work_days does NOT include Friday
+Work days per week determine week type (user decision 10.12.2026, same rule as holiday pay):
+- **6-day week:** more than 5 work days in the calendar week (Sunday–Saturday).
+- **5-day week:** 5 work days or fewer.
 
-When patterns change mid-year, count ISO weeks:
+Not "includes Friday": the rest day can be Friday or Sunday (a Sat–Thu worker works 6 days without Friday; a Mon–Fri worker works 5 days with Friday). Weekly patterns: the pattern's work days; cyclic/statistical patterns: the days actually worked that week. A week belongs to year Y when its Sunday falls in Y.
+
+When patterns change mid-year, count weeks:
 ```
 weeks_6day = count of weeks in year Y where the active pattern is 6-day
 weeks_5day = count of weeks in year Y where the active pattern is 5-day

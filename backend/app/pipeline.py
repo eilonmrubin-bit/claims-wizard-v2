@@ -45,7 +45,9 @@ from .modules.overtime.stage8_pricing import (
 from .modules.aggregator import run_aggregator
 from .modules.salary_conversion import process_period_month_record
 from .modules.job_scope import run_job_scope, compute_pattern_scopes
+from .utils.employment_breaks import reset_dates
 from .modules.seniority import (
+    apply_employer_seniority_resets,
     compute_seniority_method_a,
     compute_seniority_method_b,
     SeniorityMethod,
@@ -180,7 +182,7 @@ def _recreation_annual_by_month(ssot, rec=None) -> dict | None:
     None when not cleaning or recreation was not computed.
     """
     rec = rec if rec is not None else ssot.rights_results.recreation
-    if ssot.input.industry != "cleaning" or not rec or not rec.entitled:
+    if ssot.input.industry != "cleaning" or not rec:
         return None
     result: dict = {}
     for year in rec.years:
@@ -194,6 +196,19 @@ def _recreation_annual_by_month(ssot, rec=None) -> dict | None:
         while cur <= year.year_end:
             result[(cur.year, cur.month)] = annual_full
             cur = date(cur.year + (cur.month == 12), cur.month % 12 + 1, 1)
+    # Months after the last whole month of recreation (a final part of a year with no whole
+    # month, or a very short employment) still have the annual value of the year they fall in:
+    # the latest earlier value, or else year 1 at that month's day value (gap 3, 10.12.2026).
+    static = get_static_data()
+    for ma in sorted(getattr(ssot, "month_aggregates", None) or [], key=lambda m: m.month):
+        if ma.month in result:
+            continue
+        earlier = [k for k in result if k < ma.month]
+        if earlier:
+            result[ma.month] = result[max(earlier)]
+        else:
+            day_value, _ = static.get_recreation_day_value(date(*ma.month, 1), "cleaning")
+            result[ma.month] = Decimal(static.get_recreation_days("cleaning", 1)) * day_value
     return result
 
 
@@ -338,6 +353,8 @@ def _seniority_at_month_start(seniority_monthly: list[SeniorityMonthly]) -> list
             worked=sm.worked,
             at_defendant_cumulative=sm.at_defendant_cumulative - this_month,
             at_defendant_years_cumulative=Decimal(sm.at_defendant_cumulative - this_month) / Decimal("12"),
+            employer_seniority_cumulative=max(0, sm.employer_seniority_cumulative - this_month),
+            employer_seniority_years_cumulative=Decimal(max(0, sm.employer_seniority_cumulative - this_month)) / Decimal("12"),
             total_industry_cumulative=sm.total_industry_cumulative - this_month,
             total_industry_years_cumulative=Decimal(sm.total_industry_cumulative - this_month) / Decimal("12"),
         ))
@@ -551,12 +568,21 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     did_work_in_month=did_work_in_month,
                 )
 
+            # Seniority at this employer restarts after a break longer than 6 months
+            # (user decision 10.12.2026, seniority/SKILL.md)
+            apply_employer_seniority_resets(
+                seniority_result.monthly, seniority_result.totals,
+                reset_dates(ssot.input.employment_periods),
+            )
             ssot.seniority_monthly = seniority_result.monthly
             ssot.seniority_totals = seniority_result.totals
 
         # Step 3: Aggregator
         if ssot.shifts:
-            aggregator_result = run_aggregator(ssot.shifts)
+            aggregator_result = run_aggregator(
+                ssot.shifts,
+                {(dr.effective_period_id, (dr.date.year, dr.date.month)) for dr in ssot.daily_records},
+            )
             ssot.period_month_records = aggregator_result.period_month_records
             ssot.month_aggregates = aggregator_result.month_aggregates
 
@@ -657,18 +683,27 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             # Week type lookup from weeks
             week_type_by_week_id = {w.id: w.week_type for w in ssot.weeks}
 
-            # Compute seniority eligibility date for holidays
-            seniority_eligibility_date = None
-            if ssot.seniority_monthly:
-                for entry in ssot.seniority_monthly:
-                    if entry.at_defendant_cumulative >= 3:
-                        y, m = entry.month
-                        # Eligibility = first day of NEXT month
-                        if m == 12:
-                            seniority_eligibility_date = date(y + 1, 1, 1)
-                        else:
-                            seniority_eligibility_date = date(y, m + 1, 1)
-                        break
+            # Seniority gate (3 months at this employer). A break longer than 6 months resets
+            # employer seniority, so each continuous employment passes the gate on its own
+            # (user decision 10.12.2026, holidays/SKILL.md). [(employment start, eligibility)]
+            gates: list[tuple[date, date | None]] = []
+            reset_months = {(d.year, d.month) for d in ssot.seniority_totals.employer_seniority_resets}
+            for entry in ssot.seniority_monthly or []:
+                y, m = entry.month
+                if not gates or entry.month in reset_months:
+                    gates.append((date(y, m, 1), None))
+                if gates[-1][1] is None and entry.employer_seniority_cumulative >= 3:
+                    # Eligibility = first day of NEXT month
+                    gates[-1] = (gates[-1][0], date(y + (m == 12), m % 12 + 1, 1))
+            passed = [g for _, g in gates if g is not None]
+            seniority_eligibility_date = min(passed) if passed else None
+
+            def is_before_seniority(d: date) -> bool:
+                gate = None
+                for start, eligibility in gates:
+                    if start <= d:
+                        gate = eligibility
+                return gate is None or d < gate
 
             def is_employed_on_date(d: date) -> bool:
                 return d in daily_lookup
@@ -716,7 +751,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             def previous_pmr(ep_id: str, month: tuple[int, int]):
                 """The holiday's month has no work day (so no PMR): use the latest earlier
                 month, same period first (user decision 10.12.2026: the previous salary)."""
-                earlier = [r for r in pmrs_by_month if r.month < month]
+                earlier = [r for r in pmrs_by_month if r.month < month and r.salary_daily]
                 same = [r for r in earlier if r.effective_period_id == ep_id]
                 return (same or earlier or [None])[-1]
 
@@ -724,7 +759,11 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 dr = daily_lookup.get(d)
                 if dr:
                     key = (dr.effective_period_id, (d.year, d.month))
-                    pmr = pmr_lookup.get(key) or previous_pmr(dr.effective_period_id, key[1])
+                    pmr = pmr_lookup.get(key)
+                    # No daily salary in the holiday's month (no work day in it, or a pattern
+                    # without work days): the previous salary (user decision 10.12.2026)
+                    if not pmr or (not pmr.salary_daily and pmr.effective_period_id not in absence_divisor):
+                        pmr = previous_pmr(dr.effective_period_id, key[1]) or pmr
                     if pmr:
                         n = absence_divisor.get(pmr.effective_period_id)
                         if n:
@@ -740,7 +779,9 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 return max_salary
 
             def is_employed_in_year(year: int) -> bool:
-                return any(dr.date.year == year for dr in ssot.daily_records)
+                # Election day: employed in the year after passing the seniority gate
+                return any(dr.date.year == year and not is_before_seniority(dr.date)
+                           for dr in ssot.daily_records)
 
             holidays_result = calculate_all_years(
                 start_year=first_day.year,
@@ -754,6 +795,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 is_employed_in_year=is_employed_in_year,
                 election_day_eligible=(ssot.input.industry == "construction"),
                 is_monthly_excluded=is_monthly_excluded,
+                is_before_seniority=is_before_seniority,
             )
 
             removed_dates = {ph.date for ph in ssot.pattern_holidays}
@@ -817,6 +859,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 actual_deposits=actual_deposits,
                 shifts=ssot.shifts,
                 recreation_annual_by_month=recreation_annual_by_month,
+                employer_resets=ssot.seniority_totals.employer_seniority_resets if ssot.seniority_totals else None,
             )
 
             ssot.rights_results.severance = severance_result
@@ -831,6 +874,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 seniority_totals=ssot.seniority_totals,
                 birth_year=ssot.input.personal_details.birth_year if ssot.input.personal_details else None,
                 right_toggles=ssot.input.right_toggles,
+                employer_resets=ssot.seniority_totals.employer_seniority_resets if ssot.seniority_totals else None,
             )
             ssot.rights_results.vacation = vacation_result
 
