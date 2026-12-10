@@ -1,6 +1,6 @@
 [project]
 name = "claims-wizard-backend"
-version = "0.18.0"
+version = "0.18.1"
 description = ""
 authors = [
     {name = "Your Name",email = "you@example.com"}
