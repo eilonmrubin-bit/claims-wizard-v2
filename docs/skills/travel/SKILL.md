@@ -62,6 +62,8 @@ Look up travel_allowance/{industry}.csv by effective_date <= period_start_date.
 
 Construction base = general rate. Distance only determines if the 33.9 ₪ far tier applies.
 
+The far tier exists only from 01.02.2016 (first row of construction_far.csv). Before that date a construction worker gets the general rate whatever the distance (user decision 10.12.2026).
+
 General rate history (general.csv; construction_base.csv mirrors it):
 
 | From | ₪/day |

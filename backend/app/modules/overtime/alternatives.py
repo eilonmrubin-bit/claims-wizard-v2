@@ -81,6 +81,7 @@ def compute_alternative(
     claim_total_after_deductions: Decimal,
     overtime_after_deductions: Decimal,
     overtime_deduction: Decimal = Decimal("0"),
+    employed_ranges: list[tuple[date, date]] | None = None,
 ) -> OvertimeAlternativeResult:
     """Price one alternative from the stage-8 pricing rows."""
     cap = alternative.monthly_ot_cap
@@ -119,6 +120,7 @@ def compute_alternative(
     if effective_window_start is not None and filing_date is not None:
         after_limitation, _, _ = filter_monthly_results(
             {mb.month: mb.claim_amount for mb in monthly}, effective_window_start, filing_date,
+            employed_ranges,
         )
     else:
         after_limitation = total
@@ -152,12 +154,14 @@ def compute_overtime_alternatives(
     claim_total_after_deductions: Decimal,
     overtime_after_deductions: Decimal,
     overtime_deduction: Decimal = Decimal("0"),
+    employed_ranges: list[tuple[date, date]] | None = None,
 ) -> list[OvertimeAlternativeResult]:
     """Main function: price every alternative (at most 3)."""
     return [
         compute_alternative(
             alt, shifts, effective_window_start, filing_date,
             claim_total_after_deductions, overtime_after_deductions, overtime_deduction,
+            employed_ranges,
         )
         for alt in alternatives[:MAX_ALTERNATIVES]
     ]

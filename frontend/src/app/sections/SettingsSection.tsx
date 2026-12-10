@@ -108,16 +108,6 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
             />
           </Form.Item>
         </Col>
-        {formData.worked_on_holidays !== false && (
-          <Col span={6}>
-            <Form.Item label={<HelpLabel text="דמי חגים גם על חג שעבד בו" help={fieldHelp.holidayPayWhenWorked} />}>
-              <Switch
-                checked={formData.right_toggles.holidays?.pay_when_worked !== false}
-                onChange={(checked) => updateRightToggle('holidays', 'pay_when_worked', checked)}
-              />
-            </Form.Item>
-          </Col>
-        )}
       </Row>
     </>
   );
