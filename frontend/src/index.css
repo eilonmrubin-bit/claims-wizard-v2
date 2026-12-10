@@ -2892,10 +2892,11 @@ html.motion-off { scroll-behavior: auto !important; }
   gap: 32px;
 }
 .case-list-layout > .case-list-card { flex: 1 1 800px; }
-/* Logo on the right of the list (first in RTL), held in the middle of the visible area while scrolling */
+/* Logo + two-tier title in the empty area beside the list (left in RTL; the list stays anchored right),
+   held in the middle of the visible area while scrolling */
 .case-list-logo {
-  order: -1;
   flex: 1 1 0;
+  min-width: 0;
   align-self: stretch;
 }
 .case-list-logo-inner {
@@ -2903,9 +2904,17 @@ html.motion-off { scroll-behavior: auto !important; }
   top: 44px; /* below the toolbar */
   height: calc(100vh - 92px); /* toolbar 44 + status bar 24 + page padding 24 */
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 14px;
+  background: radial-gradient(ellipse 60% 45% at 50% 50%, rgba(201, 164, 76, 0.16), transparent 70%);
 }
+.case-list-logo-inner .app-logo {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.case-list-title { width: min(380px, 100%); line-height: 0; }
+.case-list-title svg { width: 100%; height: auto; display: block; overflow: visible; }
 @media (max-width: 1100px) { .case-list-logo { display: none; } }
 
 /* Results: floating label with the section being read (in the right margin; top centre when narrow) */
