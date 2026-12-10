@@ -680,14 +680,18 @@ def test_overtime_week_type_by_shifts_actually_worked():
 
 def test_break_in_employment_is_unpaid_leave():
     """Worked 01–06.2023, break, worked all 2024. The break counts nowhere (user 09.12.2026):
-    seniority 18 months, severance 18 months, recreation 2023 = half a year, and the day-value
-    split uses work days only: 2023 worked only at 378 → 5 × 0.5 × 378 = 945."""
+    seniority 18 months, severance 18 months. Recreation (user 10.12.2026: the break counts for
+    nothing in recreation years either; a 6-month break does not reset): year 1 = 181 employed days
+    of 2023 + 184 of 2024 (to 02.07.2024), value by employed days 5 × (181×378 + 184×418) ÷ 365;
+    year 2 = 03.07–31.12.2024 = 6 whole months → 6 × 0.5 × 418 = 1,254."""
     s = run(eps=[(date(2023, 1, 1), date(2023, 6, 30)), (date(2024, 1, 1), date(2024, 12, 31))],
             patterns=[(date(2023, 1, 1), date(2024, 12, 31), SUN_THU, [FULL], [])],
             salaries=[(date(2023, 1, 1), date(2024, 12, 31), 50, "hourly")], filing=date(2025, 6, 1), term="fired")
     assert s.seniority_totals.at_defendant_months == 18
     assert near(amounts(s)["severance"][0], D(9100) * D("0.08333") * 18)
-    assert [round(v, 2) for v in _rec(s)] == [D("945.00"), D("2508.00")]
+    year1 = D(5) * (D(181) * D(378) + D(184) * D(418)) / D(365)
+    rec = _rec(s)
+    assert len(rec) == 2 and near(rec[0], year1) and near(rec[1], D("1254"))
 
 
 def test_choice_day_in_year_cut_by_limitation_is_proportional():

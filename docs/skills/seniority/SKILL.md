@@ -314,12 +314,13 @@ Seniority **at this employer** depends on the length of a break between two empl
 ```
 break_start = previous_period.end + 1 day
 break_end   = next_period.start − 1 day
-reset       = next_period.start > add_months(previous_period.end, 6) + 1 day
+reset       = next_period.start > add_months(break_start, 6)
 // end 31.01, return 01.08 → break 01.02–31.07 = 6 months → continues
 // end 31.01, return 02.08 → break 01.02–01.08 = 6 months and a day → reset
+// end 30.06, return 01.01 → break 01.07–31.12 = 6 months → continues
 ```
 
-`add_months` clamps the day to the target month's length (31.08 + 6 months = 28/29.02).
+`add_months` clamps the day to the target month's length.
 
 SSOT series fields (per month):
 ```

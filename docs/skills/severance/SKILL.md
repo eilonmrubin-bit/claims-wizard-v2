@@ -181,15 +181,17 @@ These two values are always computed, regardless of path. The path determines ho
 "Last salary" (`last_salary`) = monthly salary used as base for the **entire** full severance calculation.
 
 **Rule:**
+0. **One data point per calendar month** (user decision 10.12.2026): a month split by a mid-month change of salary or pattern holds several PMRs, but each part counts proportionally: the month's salary = Σ `salary_monthly × pmr_weight` (`app/utils/pmr_weights.py`). It is a full month if employment covers all of it.
 1. From the last 12 months, filter to **full months only** (`partial_fraction == 1.0`).
 2. If no full months exist → fall back to all months in the last 12 months (full and partial alike).
 3. Salary did NOT change across the filtered set → `salary_monthly` from the **last full month** in the filtered set.
 4. Salary DID change across the filtered set → simple average of `salary_monthly` across the filtered set.
 
 **"Last 12 months"** = 12 calendar months ending with last month of employment.
-**"Full month"** = `partial_fraction == 1.0` (worker was employed for the entire calendar month). A month is partial if employment started or ended mid-month.
-**"Salary changed"** = any difference in `salary_monthly` across PMRs in the filtered set.
-**Multiple PMRs in same month** = each is a separate data point.
+**"Full month"** = `partial_fraction == 1.0` (worker was employed for the entire calendar month). A month is partial only if employment started or ended mid-month (or a break falls in it); a mid-month change of salary or pattern does NOT make it partial.
+**"Salary changed"** = any difference (to the agora) in the monthly salaries of the filtered set.
+
+**Multiple PMRs in same month** = one data point, weighted by the PMRs' share of the month (user decision 10.12.2026).
 
 ```
 function determine_last_salary(period_month_records):
@@ -202,13 +204,13 @@ function determine_last_salary(period_month_records):
   full_pmrs = filter(pmr.partial_fraction == 1.0 for pmr in recent_pmrs)
   working_pmrs = full_pmrs if len(full_pmrs) > 0 else recent_pmrs
 
-  salary_values = unique(pmr.salary_monthly for pmr in working_pmrs)
+  salary_values = unique(month_salary(m) for m in working_months)   // change detection only
   last_full_pmr = working_pmrs sorted by month descending [0]
 
   if len(salary_values) == 1:
     return { last_salary: last_full_pmr.salary_monthly, method: "last_full_pmr", salary_changed: false }
   else:
-    return { last_salary: avg(salary_values), method: "avg_12_months", salary_changed: true }
+    return { last_salary: avg(month_salary(m) for m in working_months), method: "avg_12_months", salary_changed: true }   // average of the MONTHS, not of the distinct values
 ```
 
 #### Base Component
@@ -739,7 +741,7 @@ function compute_ot_addition(ssot, work_months, rate):
 
 2. **Salary changed in last year.** Simple average of salary_monthly across **full months** in last 12 months. Not weighted by days. Partial months (partial_fraction < 1.0) excluded from the average. If all months are partial → fall back to using all months.
 
-3. **Multiple PMRs in same month.** Each is a separate data point for salary comparison and averaging.
+3. **Multiple PMRs in same month.** One data point: the PMRs' salaries weighted by their share of the month (user decision 10.12.2026). The month is not partial because of the split.
 
 4. **Gap in employment.** Gap months excluded. `get_work_months` only includes months with effective_period coverage.
 

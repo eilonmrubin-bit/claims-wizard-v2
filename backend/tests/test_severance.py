@@ -959,3 +959,49 @@ def test_cleaning_additions_not_doubled_on_split_month():
 
     assert two.ot_addition.total == one.ot_addition.total
     assert two.full_severance.recreation_total == one.full_severance.recreation_total
+
+
+class TestSplitMonthCountsInLastSalary:
+    """S2 (user decision 10.12.2026): a month split by a mid-month raise is a full month.
+
+    Each part counts proportionally: the month's salary = the PMRs weighted by their hours.
+    """
+
+    def test_mid_month_raise_is_not_dropped(self):
+        pmrs, mas = [], []
+        for month in range(1, 13):  # 2023: 8,000
+            m = (2023, month)
+            pmrs.append(make_pmr(m, "ep1", Decimal("8000")))
+            mas.append(make_month_aggregate(m))
+        # 2024-01: raise on 16.01 → two PMRs, half the hours each
+        split_a = make_pmr((2024, 1), "ep1", Decimal("8000"))
+        split_b = make_pmr((2024, 1), "ep2", Decimal("10000"))
+        split_a.total_regular_hours = Decimal("90")
+        split_b.total_regular_hours = Decimal("90")
+        pmrs += [split_a, split_b]
+        ma_jan = make_month_aggregate((2024, 1))
+        ma_jan.total_regular_hours = Decimal("180")
+        mas.append(ma_jan)
+        eps = [
+            make_effective_period("ep1", date(2023, 1, 1), date(2024, 1, 15)),
+            make_effective_period("ep2", date(2024, 1, 16), date(2024, 1, 31)),
+        ]
+
+        result = compute_severance(
+            termination_reason=TerminationReason.FIRED,
+            industry="general",
+            period_month_records=pmrs,
+            month_aggregates=mas,
+            effective_periods=eps,
+            total_employment_months=Decimal("13"),
+            actual_deposits=Decimal("0"),
+        )
+
+        info = result.last_salary_info
+        # Last 12 months = 02.2023–01.2024; January counts once, at 9,000
+        months = [p.month for p in info.pmrs_used]
+        assert months.count((2024, 1)) == 1
+        jan = next(p for p in info.pmrs_used if p.month == (2024, 1))
+        assert jan.salary_monthly == Decimal("9000")
+        assert info.salary_changed_in_last_year is True
+        assert info.last_salary == (Decimal("8000") * 11 + Decimal("9000")) / 12
