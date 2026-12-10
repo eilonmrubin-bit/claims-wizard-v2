@@ -12,7 +12,9 @@ import { exportAndOpen, partiesTitle, safeFileName } from './exportDelivery';
 import { ShowInFolderButton } from './ShowInFolderButton';
 
 interface Props {
-  ssot: unknown;
+  /** The results; or `load`, which fetches them on click (the saved-cases list) */
+  ssot?: unknown;
+  load?: () => Promise<{ ssot: unknown } | null>;
   workerName?: string | null;
   defendantName?: string | null;
   /** Default: the court appendix. The alternatives file uses /export/excel/alternatives. */
@@ -22,7 +24,7 @@ interface Props {
 }
 
 export const ExcelExportButton: React.FC<Props> = ({
-  ssot, workerName, defendantName,
+  ssot, load, workerName, defendantName,
   endpoint = '/export/excel', label = 'נספח חישובים לאקסל', filePrefix = 'נספח חישובים',
 }) => {
   const [busy, setBusy] = useState(false);
@@ -32,9 +34,11 @@ export const ExcelExportButton: React.FC<Props> = ({
   const exportExcel = async () => {
     setBusy(true);
     try {
+      const data = ssot ?? (await load?.())?.ssot;
+      if (!data) return;
       const r = await exportAndOpen(
         endpoint,
-        { ssot },
+        { ssot: data },
         fileName,
         'Excel',
         'הייצוא נכשל',

@@ -13,14 +13,18 @@ import type { SSOTInput } from '../types';
 import { exportAndOpen, partiesTitle, safeFileName } from './exportDelivery';
 import { ShowInFolderButton } from './ShowInFolderButton';
 
+type ClaimSource = { ssot: { input?: object } & object; input?: SSOTInput };
+
 interface Props {
-  ssot: { input?: object } & object;
+  /** The results and the form; or `load`, which fetches both on click (the saved-cases list) */
+  ssot?: ClaimSource['ssot'];
   input?: SSOTInput;
+  load?: () => Promise<ClaimSource | null>;
   workerName?: string | null;
   defendantName?: string | null;
 }
 
-export const ClaimExportButton: React.FC<Props> = ({ ssot, input, workerName, defendantName }) => {
+export const ClaimExportButton: React.FC<Props> = ({ ssot: givenSsot, input: givenInput, load, workerName, defendantName }) => {
   const [busy, setBusy] = useState(false);
 
   const fileName = safeFileName(partiesTitle('כתב תביעה', workerName, defendantName), '.docx');
@@ -28,6 +32,9 @@ export const ClaimExportButton: React.FC<Props> = ({ ssot, input, workerName, de
   const exportClaim = async () => {
     setBusy(true);
     try {
+      const source = givenSsot ? { ssot: givenSsot, input: givenInput } : await load?.();
+      if (!source) return;
+      const { ssot, input } = source;
       const merged = input && ssot.input
         ? {
           ...ssot,
