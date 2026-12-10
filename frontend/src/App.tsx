@@ -23,7 +23,9 @@ import HomeScreen from './components/HomeScreen';
 import UpdateBanner from './components/UpdateBanner';
 import CaseDropZone from './app/CaseDropZone';
 import FormNavigator, { SectionStatusChip } from './components/FormNavigator';
-import ReferencePanel from './components/ReferencePanel';
+import GuidePage from './components/GuidePage';
+import { onGuideRequest } from './guide/navigation';
+import type { GuideRequest } from './guide/navigation';
 import SettingsDialog from './components/SettingsDialog';
 import { cachedPreferences, usePreferences } from './preferences';
 import { computeSectionStatus, scrollToSection } from './components/formSections';
@@ -83,6 +85,23 @@ function App() {
   const progress = useFormProgress(formData);
   const { prefs, loaded: prefsLoaded } = usePreferences();
   const [referenceOpen, setReferenceOpen] = useState(false);
+  // Set when a "?" help tip opened the guide at a topic: back returns to that "?"
+  const [guideReq, setGuideReq] = useState<(GuideRequest & { n: number }) | null>(null);
+  useEffect(() => onGuideRequest((req) => {
+    setGuideReq((prev) => ({ ...req, n: (prev?.n ?? 0) + 1 }));
+    setReferenceOpen(true);
+  }), []);
+  const closeGuide = useCallback(() => {
+    const tip = guideReq?.returnTo;
+    setReferenceOpen(false);
+    setGuideReq(null);
+    // Back on the same spot (the form stayed in place under the guide): mark the "?" for a moment
+    if (tip?.isConnected) {
+      tip.scrollIntoView({ block: 'nearest' });
+      tip.classList.add('help-tip-return');
+      window.setTimeout(() => tip.classList.remove('help-tip-return'), 1800);
+    }
+  }, [guideReq]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const motionOn = prefs.motion === 'on';
   // The Ant Design theme is always the light one: dark mode only switches CSS variables
@@ -286,10 +305,15 @@ function App() {
         {/* Word-style status bar */}
         <StatusBar viewMode={viewMode} saveStatus={saveStatus} lastSavedAt={lastSavedAt} />
 
-        <ReferencePanel
+        <GuidePage
           open={referenceOpen}
-          onClose={() => setReferenceOpen(false)}
-          onGoHome={() => { setReferenceOpen(false); if (viewMode === 'editor') handleGoHome(); else setViewMode('home'); }}
+          target={guideReq?.target}
+          request={guideReq?.n ?? 0}
+          backLabel={guideReq?.returnTo
+            ? guideReq.returnTo.closest('.ant-modal') ? 'חזרה' : editorView === 'results' ? 'חזרה לתוצאות' : 'חזרה לטופס'
+            : undefined}
+          onClose={closeGuide}
+          onGoHome={() => { setReferenceOpen(false); setGuideReq(null); if (viewMode === 'editor') handleGoHome(); else setViewMode('home'); }}
         />
         <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
         <CalcErrorsDialog onGo={goToSection} />

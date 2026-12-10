@@ -11,6 +11,7 @@ import type { Combo, ShortcutGroup } from './shortcuts';
 
 const WEEK_HEADER_HELP = {
   title: 'העתקת שבוע שלם',
+  guide: 'copy-paste',
   body: (
     <>
       <img className="help-shot" src={weekHeaderImg} alt="כותרת שבוע מסומנת בלוח של דפוס מחזורי" />
