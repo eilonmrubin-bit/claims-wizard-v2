@@ -430,7 +430,6 @@ def process_period_month_record(
     full_day_6: Decimal = Decimal("8.0"),
     is_global: bool | None = None,
     day_hours_basis: str | None = None,
-    day_hours_custom: Decimal | None = None,
 ) -> PeriodMonthRecord:
     """Process a PeriodMonthRecord and fill in salary fields.
 
@@ -463,26 +462,18 @@ def process_period_month_record(
     paid = None
     if global_pay and input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
         paid = compute_pattern_paid_hours(ep, full_day_5, full_day_6)
-    # Hours a daily / per-shift wage is divided by (user decision 10.12.2026):
-    # "regular" (default) = the pattern's regular work day, "average" = the pattern
-    # average, "custom" = the hours the user entered.
+    # Hours a daily / per-shift wage is divided by (user decisions 10.12.2026): the
+    # pattern's regular work day (default), or the pattern average when the tier chose it
+    # or when no day length holds a majority of the pattern's days (no_regular_day).
     divisor: tuple[Decimal, Decimal] | None = None
     no_regular_day = False
-    if input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
-        basis = day_hours_basis or "regular"
-        if basis == "custom" and day_hours_custom is not None and day_hours_custom > 0:
-            # The hours of one unit of the input: a day (daily) or a shift (per-shift)
-            if input_type == SalaryType.PER_SHIFT:
-                regular = compute_regular_day_hours(ep)
-                shifts_a_day = regular[0] / regular[1] if regular and regular[1] > 0 else Decimal("1")
-                divisor = (day_hours_custom * shifts_a_day, day_hours_custom)
+    if input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT) and day_hours_basis != "average":
+        regular = compute_regular_day_hours(ep)
+        if regular is not None:
+            day_h, shift_h, has_majority = regular
+            if not has_majority:
+                no_regular_day = True
             else:
-                divisor = (day_hours_custom, day_hours_custom)
-        elif basis == "regular":
-            regular = compute_regular_day_hours(ep)
-            if regular is not None:
-                day_h, shift_h, has_majority = regular
-                no_regular_day = not has_majority
                 if paid is not None:
                     # a global wage pays for a legal full day at most
                     full_day = paid[2]

@@ -545,7 +545,6 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         full_day_6=ot_cfg.threshold_6day,
                         is_global=ep.salary_is_global,
                         day_hours_basis=ep.salary_day_hours_basis,
-                        day_hours_custom=ep.salary_day_hours_custom,
                     )
 
         # Step 5b: Job Scope

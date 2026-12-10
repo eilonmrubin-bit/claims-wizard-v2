@@ -125,9 +125,7 @@ export interface SalaryTier {
   /** Global pay: a fixed amount that does not grow with overtime (base of OT hours claimed too) */
   is_global?: boolean;
   /** Daily / per-shift wage: the hours it is divided by. Missing = 'regular' (the regular work day) */
-  day_hours_basis?: 'regular' | 'average' | 'custom';
-  /** Custom hours of a day (daily) or of a shift (per-shift), for 'custom' */
-  day_hours_custom?: string;
+  day_hours_basis?: 'regular' | 'average';
 }
 
 export type SeniorityMethod = 'prior_plus_pattern' | 'total_plus_pattern' | 'matash_pdf';

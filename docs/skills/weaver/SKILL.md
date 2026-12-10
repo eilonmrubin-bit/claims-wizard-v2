@@ -333,7 +333,6 @@ function buildEffectivePeriods(merged_atoms, work_patterns, salary_tiers):
       salary_net_or_gross: st.net_or_gross
       salary_is_global: st.is_global
       salary_day_hours_basis: st.day_hours_basis
-      salary_day_hours_custom: st.day_hours_custom
     })
 
   return result

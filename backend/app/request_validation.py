@@ -217,11 +217,6 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
                 errors.append(_error("invalid_amount", f"מדרגת שכר {index}: סכום לא תקין"))
             elif amount < 0:
                 errors.append(_error("negative_amount", f"מדרגת שכר {index}: הסכום לא יכול להיות שלילי"))
-            if tier.get("day_hours_basis") == "custom" and tier.get("type") in ("daily", "per_shift"):
-                hours = _parse_number(tier.get("day_hours_custom"))
-                if hours is None or hours <= 0 or hours > 24:
-                    errors.append(_error("invalid_day_hours",
-                                         f"מדרגת שכר {index}: חסר מספר השעות לחישוב השכר השעתי (בין 0 ל-24)"))
 
     lodging = data.get("lodging_input")
     if isinstance(lodging, dict) and isinstance(lodging.get("periods"), list):

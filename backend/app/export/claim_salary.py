@@ -1,0 +1,155 @@
+"""The salary paragraphs of the statement of claim (user wording, 10.12.2026).
+
+One salary tier and one work pattern for the whole claim, above the minimum wage:
+the wage as paid, how it converts to an hourly wage (net → gross by adding 12%), and the
+gross hourly, daily and monthly values the claim is built on. Every salary type
+(daily, per shift, hourly, monthly), net or gross, global or not ("גלובלי" is written only
+for a daily / per-shift wage marked global; a monthly wage is always global and says
+nothing).
+
+- All days of the pattern alike: the salary paragraph states the day's hours, then a
+  paragraph with the gross values; the work-hours paragraph stays as it is.
+- Days of different lengths (weekly or cyclic pattern, one shift a day): the salary
+  sentence, the pattern by kind of day (א', ב'), then the basis of the claim (the main
+  work pattern = the regular day, or the pattern average with how it was reached) and the
+  gross values.
+
+Anything else (several tiers or patterns, below the minimum, a global wage capped at a
+full day, a statistical pattern) returns None and the general sentences stay.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from app.export.claim_periods import average_explained, day_lengths, day_type_list, money, num, scope_txt
+
+NET_TO_GROSS = (
+    "התובע יבסס תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% משכר זה"
+)
+
+
+def money3(x: float) -> str:
+    """An hourly wage derived from a daily one: three decimals, as in the office's claims."""
+    return f"{x:,.3f}"
+
+
+def _join(parts: list[str]) -> str:
+    if len(parts) == 1:
+        return parts[0]
+    return ", ".join(parts[:-1]) + " ו" + parts[-1]
+
+
+@dataclass
+class SalarySection:
+    before: list[str]                         # replace "בפועל, השתכר התובע ..."
+    pattern: tuple[str, list[str]] | None     # lead-in + items, replaces "ככלל, עבד התובע ..."
+    after: list[str]                          # after the pattern paragraph(s)
+
+
+def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict) -> SalarySection | None:
+    typ = tier.get("type")
+    if typ not in ("daily", "per_shift", "hourly", "monthly"):
+        return None
+    rel = [r for r in records if float(r.get("salary_hourly") or 0) > 0]
+    if not rel or any(r.get("minimum_applied") for r in rel):
+        return None
+    hourly_set = {round(float(r["salary_hourly"]), 6) for r in rel}
+    day_set = {round(float(r["salary_daily"]) / float(r["salary_hourly"]), 6) for r in rel}
+    if len(hourly_set) != 1 or len(day_set) != 1:
+        return None
+    lengths = day_lengths(pattern, sources)
+    if not lengths:
+        return None
+    r0 = rel[0]
+    hourly = float(r0["salary_hourly"])
+    daily = float(r0["salary_daily"])
+    monthly = float(r0["salary_monthly"])
+    effective = float(r0.get("effective_amount") or 0)
+    base_hours = monthly / hourly
+    day_h = daily / hourly
+    covers = r0.get("daily_pay_covers_hours")
+    if typ in ("daily", "per_shift") and covers is not None and day_h >= float(covers) - 0.005 \
+            and max(lengths) > float(covers) + 0.005:
+        return None  # a global wage capped at a full day: the day was longer
+    varying = len({round(h, 4) for h in lengths}) > 1
+    by_average = varying and (typ in ("hourly", "monthly") or (tier.get("day_hours_basis") == "average"
+                                                               or bool(r0.get("no_regular_day"))))
+    net = tier.get("net_or_gross") == "net"
+    n = " נטו" if net else ""
+    glob = " גלובלי" if tier.get("is_global") and typ in ("daily", "per_shift") else ""
+    amt = float(tier.get("amount") or 0)
+    scope = effective / monthly if typ == "monthly" and monthly else 1.0
+    shift_h = effective / hourly if typ == "per_shift" else None
+    h = f"כ-{num(day_h)}" if by_average else num(day_h)
+
+    # The gross values: hourly, daily, monthly
+    if typ == "monthly" and scope < 0.9995:
+        v_hourly = f"שכרו השעתי ברוטו של התובע (לפי {num(base_hours * scope)} שעות בחודש) על {money3(hourly)} ₪"
+        v_monthly = f"שכר יסוד חודשי ברוטו למשרה מלאה (לפי {num(base_hours)} שעות) על {money(monthly)} ₪ ברוטו"
+    else:
+        v_hourly = f"שכרו השעתי ברוטו של התובע על {money3(hourly)} ₪"
+        v_monthly = f"שכר יסוד חודשי ברוטו (לפי {num(base_hours)} שעות) על {money(monthly)} ₪ ברוטו"
+    day_basis = f"לפי ממוצע של {h} שעות עבודה" if by_average else f"לפי {h} שעות עבודה"
+    v_daily = f"שכרו היומי ({day_basis}) על {money(daily)} ₪ ברוטו"
+    values = {"hourly": v_hourly, "daily": v_daily, "monthly": v_monthly}
+    # Gross input: its own value and the hourly wage already stated are not repeated
+    if net:
+        listed = ["hourly", "daily", "monthly"]
+    else:
+        listed = [k for k in ("hourly", "daily", "monthly") if k != typ and not (
+            k == "hourly" and typ in ("daily", "per_shift")) and not (k == "monthly" and typ == "monthly" and scope >= 0.9995)]
+
+    if not varying:
+        if typ == "daily":
+            first = f"בפועל, השתכר התובע שכר יומי{glob}{n} של {money(amt)} ₪{n} ליום עבודה בן {h} שעות עבודה."
+            first += (f" משכך, עמד שכרו השעתי (נטו) של התובע על {money3(amt / day_h)} ₪ נטו לשעה." if net
+                      else f" משכך, עמד שכרו השעתי של התובע על {money3(hourly)} ₪ לשעה.")
+        elif typ == "per_shift":
+            first = (f"בפועל, השתכר התובע שכר{glob}{n} של {money(amt)} ₪{n} למשמרת בת {num(shift_h)} שעות עבודה."
+                     + (f" משכך, עמד שכרו השעתי (נטו) של התובע על {money3(amt / shift_h)} ₪ נטו לשעה." if net
+                        else f" משכך, עמד שכרו השעתי של התובע על {money3(hourly)} ₪ לשעה."))
+        elif typ == "hourly":
+            first = f"בפועל, השתכר התובע שכר שעתי{n} של {money(amt)} ₪{n} לשעה."
+        else:
+            sc = f" בהיקף משרה של {scope_txt(scope)}" if scope < 0.9995 else ""
+            first = f"בפועל, השתכר התובע שכר חודשי{n} של {money(amt)} ₪{n}{sc}."
+        before = [first]
+        if listed:
+            lead = f"{NET_TO_GROSS} ומשכך עמד " if net else "משכך עמד "
+            before.append(lead + _join([values[k] for k in listed]) + ".")
+        return SalarySection(before, None, [])
+
+    listing = day_type_list(pattern, sources)
+    if listing is None:
+        return None
+    if typ == "daily":
+        first = f"בפועל, השתכר התובע שכר יומי{glob}{n} של {money(amt)} ₪{n} ליום עבודה."
+    elif typ == "per_shift":
+        first = f"בפועל, השתכר התובע שכר{glob}{n} של {money(amt)} ₪{n} למשמרת."
+    elif typ == "hourly":
+        first = f"בפועל, השתכר התובע שכר שעתי{n} של {money(amt)} ₪{n} לשעה."
+    else:
+        sc = f" בהיקף משרה של {scope_txt(scope)}" if scope < 0.9995 else ""
+        first = f"בפועל, השתכר התובע שכר חודשי{n} של {money(amt)} ₪{n}{sc}."
+    if by_average:
+        clause = (f"על בסיס ממוצע שעות העבודה בדפוס עבודתו (קרי, עבודה בהיקף ממוצע של {h} שעות ביום: "
+                  f"{average_explained(lengths)})")
+    elif typ == "per_shift":
+        clause = f"על בסיס דפוס העבודה העיקרי בו עבד (קרי, משמרת בהיקף של {num(shift_h)} שעות)"
+    else:
+        clause = f"על בסיס דפוס העבודה העיקרי בו עבד (קרי, עבודה בהיקף של {h} שעות ביום)"
+    unit_h = shift_h if typ == "per_shift" else day_h
+    if net:
+        basis = ("לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך "
+                 f"הוספת 12% משכר זה וכן {clause}.")
+        if typ in ("daily", "per_shift"):
+            basis += f" משכך, עמד שכרו השעתי (נטו) של התובע על {money3(amt / unit_h)} ₪ נטו לשעה."
+    else:
+        basis = f"לצרכי התביעה יבסס התובע תביעתו {clause}."
+        if typ in ("daily", "per_shift"):
+            basis += f" משכך, עמד שכרו השעתי של התובע על {money3(hourly)} ₪ לשעה."
+    after = [basis]
+    if listed:
+        after.append("משכך עמד " + _join([values[k] for k in listed]) + ".")
+    return SalarySection([first], listing, after)
