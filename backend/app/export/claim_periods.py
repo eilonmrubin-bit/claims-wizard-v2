@@ -283,6 +283,78 @@ def _statistical(src: dict, rest_day: str) -> PatternText | None:
     return PatternText(body, days_txt, days_txt, short, week_hours, averaged=True)
 
 
+def _work_days_words(n: int) -> str:
+    """"חמישה ימי עבודה", "יום עבודה אחד"."""
+    if n == 1:
+        return "יום עבודה אחד"
+    return DAY_WORDS.get(n, f"{n} ימים").replace("ימים", "ימי עבודה").replace("יומיים", "יומיים של עבודה")
+
+
+def _cycle_lead(counts: list[int], n_weeks: int) -> str:
+    """A cycle's weeks by how often each size comes, not by order (the user, 10.12.2026:
+    the longer weeks came about twice a month, not strictly every other week).
+    Two week sizes: the rarer one (on a tie, the longer) by times a month, the other as
+    "the remaining weeks". More sizes: each week of the cycle in order."""
+    sizes = sorted(set(counts))
+    if len(sizes) == 2:
+        freq = {c: counts.count(c) for c in sizes}
+        rare = min(sizes, key=lambda c: (freq[c], -c))
+        common = sizes[0] if rare == sizes[1] else sizes[1]
+        per_month = round(freq[rare] / n_weeks * 52 / 12)
+        times = {1: "כפעם בחודש", 2: "כפעמיים בחודש"}.get(per_month, f"כ-{per_month} פעמים בחודש")
+        return (f"ככלל, עבד התובע עפ\"י דפוס קבוע במסגרתו עבד {times} שבוע של {_work_days_words(rare)}, "
+                f"ובשאר השבועות {_work_days_words(common)} בשבוע, וכדלהלן:")
+    parts = [f"בשבוע {WEEK_ORDINALS[k] if k < len(WEEK_ORDINALS) else f'ה-{k + 1}'} {_work_days_words(c)}"
+             for k, c in enumerate(counts)]
+    return (f"ככלל, עבד התובע עפ\"י דפוס קבוע במחזור של {WEEK_WORDS.get(n_weeks, f'{n_weeks} שבועות')}: "
+            + ", ".join(parts[:-1]) + " ו" + parts[-1] + ", וכדלהלן:")
+
+
+def day_type_list(wp: dict, sources: dict[str, dict]) -> tuple[str, list[str]] | None:
+    """A pattern with days of different lengths, as a lead-in and one item per kind of day
+    (user wording, 10.12.2026): "ככלל, עבד התובע עפ"י דפוס קבוע ... וכדלהלן:" and
+    "בימים א'-ה': מהשעה 08:30 ועד לשעה 17:00 (וסה"כ: 7.75 שעות עבודה ביום לאחר ניכוי
+    הפסקות של 45 דקות);". Weekly and cyclic patterns with one shift a day; else None."""
+    kind = wp.get("pattern_type")
+    if kind == "cyclic":
+        weeks = ((sources.get(wp.get("id") or "") or {}).get("level_b_data") or {}).get("cycle") or []
+    elif kind in (None, "", "weekly_simple"):
+        weeks = [wp]
+    else:
+        return None
+    if not weeks:
+        return None
+    shapes: list[tuple[str, str, int]] = []
+    days_of: dict[tuple[str, str, int], set[int]] = {}
+    counts = []
+    for wk in weeks:
+        days = sorted(wk.get("work_days") or [])
+        counts.append(len(days))
+        for wd in days:
+            sh = _day_shifts(wk, wd)
+            if sh is None or len(sh) != 1:
+                return None
+            if sh[0] not in days_of:
+                shapes.append(sh[0])
+                days_of[sh[0]] = set()
+            days_of[sh[0]].add(wd)
+    if len({_net_hours([x]) for x in shapes}) < 2:
+        return None
+    if len(weeks) == 1:
+        lead = f"ככלל, עבד התובע עפ\"י דפוס קבוע של {_work_days_words(counts[0])} בשבוע, וכדלהלן:"
+    else:
+        lead = _cycle_lead(counts, len(weeks))
+    items = []
+    for k, shape in enumerate(sorted(shapes, key=lambda x: min(days_of[x]))):
+        days = sorted(days_of[shape])
+        label = days_group(days) if len(days) > 1 else f"בימי {DAY_LETTERS[days[0]]}"
+        st, en, brk = shape
+        tail = f" לאחר ניכוי הפסקות של {brk} דקות" if brk else ""
+        items.append(f"{label}: מהשעה {st} ועד לשעה {en} (וסה\"כ: {num(_net_hours([shape]))} שעות עבודה ביום{tail})")
+    items = [x + (";" if k < len(items) - 1 else ".") for k, x in enumerate(items)]
+    return lead, items
+
+
 def describe_pattern(wp: dict, sources: dict[str, dict], rest_day: str) -> PatternText | None:
     kind = wp.get("pattern_type")
     src = sources.get(wp.get("id") or "") or {}
@@ -369,6 +441,7 @@ class Timeline:
         tiers = {t.get("id"): t for t in inp.get("salary_tiers") or []}
         pats = {p.get("id"): p for p in inp.get("work_patterns") or []}
         sources = {s.get("id"): s for s in inp.get("pattern_sources") or []}
+        self.sources = sources
         self.blocks: list[Block] = []
         for ep in sorted(ssot.get("effective_periods") or [], key=lambda e: str(e.get("start"))):
             tier = tiers.get(ep.get("salary_tier_id")) or {}
