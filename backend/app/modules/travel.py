@@ -256,11 +256,14 @@ def compute_travel(
         lambda: {"travel_days": 0, "value": Decimal("0"), "work_days": 0}
     )
 
-    # Get first rate to use as the "effective rate" for display
+    # Rate shown on the card (display only): the rate of the first actual work day. The first
+    # week can start before employment did, on a date with an older rate.
     if work_weeks:
         first_week = work_weeks[0][0]
-        if first_week.start_date:
-            result.daily_rate = get_travel_rate(industry, travel_distance_km, first_week.start_date)
+        first_days = [s.assigned_day for s in shifts_by_week.get(first_week.id, ()) if s.assigned_day is not None]
+        first_day = min(first_days) if first_days else first_week.start_date
+        if first_day:
+            result.daily_rate = get_travel_rate(industry, travel_distance_km, first_day)
 
     # Track monthly lodging periods for monthly pattern handling
     monthly_lodging_periods: dict[tuple[int, int], LodgingPeriod | None] = {}

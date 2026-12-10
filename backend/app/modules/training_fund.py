@@ -343,7 +343,7 @@ def compute_training_fund(
     if industry == "general" and not training_fund_tiers:
         return TrainingFundData(
             eligible=False,
-            ineligible_reason="ענף כללי — אין חובת קרן השתלמות, אלא אם הוזנו מדרגות לפי חוזה אישי",
+            ineligible_reason="בענף הכללי אין חובה להפריש לקרן השתלמות, אלא אם נקבעה הפרשה בחוזה אישי (מדרגות קרן השתלמות בטופס)",
             industry=industry,
             is_construction_foreman=False,
         )

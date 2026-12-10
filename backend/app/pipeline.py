@@ -1032,6 +1032,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 claimable_amount = Decimal("0")
 
                 for year_result in ssot.rights_results.holidays.per_year:
+                    year_claimable_before = claimable_amount
                     # Check individual holidays
                     for holiday in year_result.holidays:
                         if holiday.claim_amount and holiday.gregorian_date:
@@ -1075,6 +1076,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                             if employed_in_year > 0:
                                 claimable_amount += (day_value
                                                      * Decimal(employed_in_window) / Decimal(employed_in_year))
+                    # Display only: the year's claimed part (the same sum, per year)
+                    year_result.claimable_claim = claimable_amount - year_claimable_before
 
                 excluded_amount = full_amount - claimable_amount
 
@@ -1134,10 +1137,14 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     if not year_data.year_end:
                         continue
                     year_start = year_data.year_start or year_data.year_end
-                    claimable_amount += filter_period_by_window(
+                    filtered = filter_period_by_window(
                         year_start, year_data.year_end, year_data.entitled_value,
                         effective_window_start, filing_date, employed_ranges,
-                    ).claimable_amount
+                    )
+                    claimable_amount += filtered.claimable_amount
+                    # Display only: the year's claimed part
+                    year_data.claimable_fraction = filtered.fraction
+                    year_data.claimable_value = filtered.claimable_amount
 
                 excluded_amount = full_amount - claimable_amount
 

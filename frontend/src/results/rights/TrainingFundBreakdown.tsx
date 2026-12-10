@@ -49,11 +49,10 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
           background: 'var(--c-surface-2)',
         }}
       >
-        <Alert
-          type="warning"
-          showIcon
-          message={trainingFund.ineligible_reason ? plainReason(trainingFund.ineligible_reason) : 'העובד אינו זכאי לקרן השתלמות.'}
-        />
+        {/* Not a warning: a plain grey note that says why there is nothing to claim */}
+        <div className="partial-notes" style={{ marginTop: 0 }}>
+          {trainingFund.ineligible_reason ? `${plainReason(trainingFund.ineligible_reason)}.` : 'העובד אינו זכאי לקרן השתלמות.'}
+        </div>
       </Card>
     );
   }

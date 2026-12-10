@@ -543,6 +543,8 @@ SSOT.rights_results: {
       election_day_entitled: boolean
       total_entitled_days: integer
       total_claim: decimal
+      claimable_claim: decimal?          // תצוגה בלבד, נכתב בשלב ההתיישנות: חגים שתאריכם בחלון
+                                         // + חלקו של יום הבחירה. סכום השנים = per_right.holidays.claimable_amount
     }>
     grand_total_days: integer
     grand_total_claim: decimal
@@ -559,6 +561,9 @@ SSOT.rights_results: {
 
   // ═══ הבראה ═══
   recreation: null                       // טרם הוגדר
+  // הערה: לכל שנת עבודה (years[]) נכתבים בשלב ההתיישנות, לתצוגה בלבד:
+  // claimable_fraction (1 = כל השנה בחלון, 0 = התיישנה, ביניהם = שנה חצויה, לפי ימי העסקה)
+  // ו-claimable_value = entitled_value × claimable_fraction. סכום השנים = per_right.recreation.claimable_amount.
 
   // ═══ השלמת שכר ═══
   salary_completion: SalaryCompletionResult?  // ראה salary-completion/SKILL.md

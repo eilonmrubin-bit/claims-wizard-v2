@@ -7,8 +7,9 @@ import {
 } from '@ant-design/icons';
 import type { RecreationDayValueSegment, RecreationYearData, RecreationResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatDate, formatNumber, moneyFormatter, numberFormatter } from '../format';
-import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
+import { ClaimAmount, ClaimStatusIcon, PartialNotes } from '../ClaimStatus';
 import { claimRowClass, rangeClaimStatus } from '../limitationStatus';
+import type { ClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
 
@@ -59,8 +60,12 @@ interface RecreationBreakdownProps {
 export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recreation, limitation, generalWindow, filingDate: _filingDate }) => {
   const [showDaysTable, setShowDaysTable] = useState(false);
 
-  const yearStatus = (record: RecreationYearData) =>
-    rangeClaimStatus(record.year_start, record.year_end, generalWindow?.effective_window_start);
+  // The SSOT fraction (by employed days) decides; dates are only a fallback for old results
+  const yearStatus = (record: RecreationYearData): ClaimStatus => {
+    const f = record.claimable_fraction;
+    if (f != null) return f <= 0 ? 'excluded' : f >= 1 ? 'claimable' : 'partial';
+    return rangeClaimStatus(record.year_start, record.year_end, generalWindow?.effective_window_start);
+  };
 
   const industryLabels: Record<string, string> = {
     general: 'כללי',
@@ -120,7 +125,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
       ),
     },
     { title: 'ותק', dataIndex: 'seniority_years', key: 'seniority', width: 60 },
-    { title: 'ימי בסיס', dataIndex: 'base_days', key: 'base_days', width: 80 },
+    { title: 'ימים לפי ותק', dataIndex: 'base_days', key: 'base_days', width: 90 },
     {
       title: 'היקף',
       key: 'scope',
@@ -142,7 +147,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
       key: 'entitled_value',
       width: 100,
       render: (_: unknown, record: RecreationYearData) => (
-        <ClaimAmount amount={record.entitled_value} status={yearStatus(record)} />
+        <ClaimAmount amount={record.entitled_value} status={yearStatus(record)} claimed={record.claimable_value} />
       ),
     },
   ];
@@ -289,6 +294,15 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
         </ExpiredDrawer>
       )}
       {yearTable(activeYears)}
+      <PartialNotes
+        windowStart={generalWindow?.effective_window_start}
+        rows={activeYears.filter(y => yearStatus(y) === 'partial' && y.claimable_value != null).map(y => ({
+          label: `שנת העבודה ה-${y.year_number} (${formatDate(y.year_start)} – ${formatDate(y.year_end)})`,
+          claimed: y.claimable_value as number,
+          full: y.entitled_value,
+          fraction: y.claimable_fraction,
+        }))}
+      />
     </Card>
 
     <Modal
@@ -305,6 +319,8 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
             title: 'ותק (שנים שלמות)',
             dataIndex: 'range',
             key: 'range',
+            // "1–5", "13+": numbers read left to right
+            render: (v: string) => <span dir="ltr" style={{ unicodeBidi: 'isolate' }}>{v}</span>,
           },
           {
             title: 'ימי הבראה לשנה',

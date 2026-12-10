@@ -1,15 +1,14 @@
-import { Card, Collapse, Tag, Tooltip, Space, Alert } from 'antd';
+import { Card, Collapse, Tag, Tooltip, Space, Alert, Row, Col, Statistic } from 'antd';
 import { ResultTable as Table } from '../ResultTable';
 import {
-  ClockCircleOutlined,
   GiftOutlined,
-  WarningOutlined,
   CheckCircleOutlined,
 } from '@ant-design/icons';
 import type { HolidayEntry, HolidayYearResult, HolidaysResult, LimitationWindow, LimitationRightResult } from '../types';
-import { countText, formatCurrency, formatDate, translateDayOfWeek, PATTERN_HOLIDAY_NOTE } from '../format';
-import { ClaimTag } from '../ClaimStatus';
+import { countText, formatCurrency, formatDate, moneyFormatter, translateDayOfWeek, PATTERN_HOLIDAY_NOTE } from '../format';
+import { ClaimAmount, ClaimStatusIcon, ClaimTag, PartialNotes } from '../ClaimStatus';
 import { rangeClaimStatus } from '../limitationStatus';
+import type { ClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
 
@@ -27,28 +26,18 @@ interface HolidaysBreakdownProps {
 }
 
 export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, limitation, generalWindow, filingDate: _filingDate, claimAmount }) => {
-  // Helper: check if a year is within the limitation window
-  const isYearClaimable = (year: number): boolean => {
-    if (!generalWindow?.effective_window_start) return true;
-    // Dec 31 of the year is on or after the window start
-    return rangeClaimStatus(`${year}-01-01`, `${year}-12-31`, generalWindow.effective_window_start) !== 'excluded';
-  };
-
+  // Not entitled: the reason is written out, not hidden in a tooltip
   const renderEntitlement = (entry: HolidayEntry) => {
-    if (!entry.employed_on_date) {
-      return <Tag color="default">לא הועסק</Tag>;
+    if (entry.entitled && !entry.excluded) {
+      return <Tag color="gold" icon={<CheckCircleOutlined />}>זכאי</Tag>;
     }
-    if (entry.excluded) {
-      return (
-        <Tooltip title={entry.exclude_reason}>
-          <Tag color="orange" icon={<WarningOutlined />}>מוחרג</Tag>
-        </Tooltip>
-      );
-    }
-    if (entry.entitled) {
-      return <Tag color="green" icon={<CheckCircleOutlined />}>זכאי</Tag>;
-    }
-    return <Tag color="default">לא זכאי</Tag>;
+    const reason = !entry.employed_on_date ? 'לא הועסק בתאריך החג' : entry.exclude_reason;
+    return (
+      <span>
+        <Tag color="default">לא זכאי</Tag>
+        {reason && <span style={{ color: 'var(--c-text-2)', fontSize: '0.92em' }}>{reason}</span>}
+      </span>
+    );
   };
 
   const holidayColumns = [
@@ -106,16 +95,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
     {
       title: <span style={{ color: 'var(--c-text-2)' }}>זכאות</span>,
       key: 'entitlement',
-      render: (_: unknown, record: HolidayEntry) => {
-        if (record.exclude_reason) {
-          return (
-            <Tooltip title={record.exclude_reason}>
-              {renderEntitlement(record)}
-            </Tooltip>
-          );
-        }
-        return renderEntitlement(record);
-      },
+      render: (_: unknown, record: HolidayEntry) => renderEntitlement(record),
     },
     {
       title: <span style={{ color: 'var(--c-text-2)' }}>ערך יום</span>,
@@ -125,14 +105,40 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
     },
   ];
 
+  const windowStart = generalWindow?.effective_window_start;
+  const yearStatus = (year: HolidayYearResult): ClaimStatus => {
+    const byDate = windowStart ? rangeClaimStatus(`${year.year}-01-01`, `${year.year}-12-31`, windowStart) : 'claimable';
+    if (byDate !== 'partial') return byDate;
+    // A year cut by the window: the SSOT claimed part decides (no holiday after the window = excluded)
+    const claimed = year.claimable_claim;
+    if (claimed == null) return 'partial';
+    if (claimed <= 0.005 && year.total_claim > 0) return 'excluded';
+    if (Math.abs(claimed - year.total_claim) < 0.005) return 'claimable';
+    return 'partial';
+  };
+  const isHolidayExpired = (h: HolidayEntry) => !!windowStart && !!h.gregorian_date && h.gregorian_date < windowStart;
+
   // Separate years into excluded (expired) and claimable
-  const excludedYears = holidays.per_year.filter((year) => !isYearClaimable(year.year));
-  const claimableYears = holidays.per_year.filter((year) => isYearClaimable(year.year));
+  const excludedYears = holidays.per_year.filter((year) => yearStatus(year) === 'excluded');
+  const claimableYears = holidays.per_year.filter((year) => yearStatus(year) !== 'excluded');
 
   // Calculate total excluded amount for the drawer header
   const totalExcludedAmount = excludedYears.reduce((sum, y) => sum + y.total_claim, 0);
 
   const excludedYearsRange = yearsRange(excludedYears.map((y) => y.year));
+
+  const holidayTable = (rows: HolidayEntry[]) => (
+    <Table
+      dataSource={rows}
+      columns={holidayColumns}
+      rowKey="name"
+      pagination={false}
+      size="small"
+      rowClassName={(record) =>
+        record.name === 'יום בחירה' ? 'election-day-row' : ''
+      }
+    />
+  );
 
   const createYearItem = (year: HolidayYearResult, excluded: boolean) => {
     // Check if all employed holidays in this year are before_seniority
@@ -140,28 +146,43 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
     const allBeforeSeniority = employedHolidays.length > 0 &&
       employedHolidays.every((h) => h.before_seniority);
     const hasEntitledDays = year.total_entitled_days > 0;
+    const status = excluded ? 'excluded' : yearStatus(year);
+    const partial = status === 'partial';
+
+    const rows: HolidayEntry[] = [
+      ...year.holidays,
+      // Add election day as the last row (only if entitled)
+      ...(year.election_day_entitled ? [{
+        name: 'יום בחירה',
+        hebrew_date: '—',
+        gregorian_date: '',
+        employed_on_date: true,
+        before_seniority: false,
+        day_of_week: '—',
+        week_type: undefined,  // Mark as election day, not a regular week_type
+        is_rest_day: false,
+        is_eve_of_rest: false,
+        excluded: false,
+        exclude_reason: undefined,
+        entitled: true,
+        day_value: year.election_day_value ?? undefined,
+        claim_amount: year.election_day_value ?? undefined,
+      } as HolidayEntry] : []),
+    ];
+    // Holidays of a partly time-barred year that fell before the window: closed, greyed drawer
+    const expiredRows = partial ? rows.filter(isHolidayExpired) : [];
+    const activeRows = partial ? rows.filter(h => !isHolidayExpired(h)) : rows;
 
     return {
       key: String(year.year),
       label: (
         <Space>
-          {excluded
-            ? <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
-            : <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
-          }
+          <ClaimStatusIcon status={status} />
           <span style={{ color: excluded ? 'var(--c-text-2)' : undefined }}>{year.year}</span>
-          <Tag color={hasEntitledDays && !excluded ? 'green' : 'default'}>
-            {year.total_entitled_days} ימים
+          <Tag color={hasEntitledDays && !excluded ? 'gold' : 'default'}>
+            {countText(year.total_entitled_days, 'יום זכאות אחד', 'ימי זכאות')}
           </Tag>
-          <span
-            className="ltr-number"
-            style={{
-              color: excluded ? 'var(--c-text-2)' : undefined,
-              textDecoration: excluded ? 'line-through' : 'none',
-            }}
-          >
-            {formatCurrency(year.total_claim)}
-          </span>
+          <ClaimAmount amount={year.total_claim} status={status} claimed={year.claimable_claim} />
         </Space>
       ),
       className: excluded ? 'row-excluded' : '',
@@ -176,35 +197,13 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
               style={{ marginBottom: 16 }}
             />
           )}
-          <Table
-            dataSource={[
-              ...year.holidays,
-              // Add election day as the last row (only if entitled)
-              ...(year.election_day_entitled ? [{
-                name: 'יום בחירה',
-                hebrew_date: '—',
-                gregorian_date: '',
-                employed_on_date: true,
-                before_seniority: false,
-                day_of_week: '—',
-                week_type: undefined,  // Mark as election day, not a regular week_type
-                is_rest_day: false,
-                is_eve_of_rest: false,
-                excluded: false,
-                exclude_reason: undefined,
-                entitled: true,
-                day_value: year.election_day_value ?? undefined,
-                claim_amount: year.election_day_value ?? undefined,
-              }] : []),
-            ]}
-            columns={holidayColumns}
-            rowKey="name"
-            pagination={false}
-            size="small"
-            rowClassName={(record) =>
-              record.name === 'יום בחירה' ? 'election-day-row' : ''
-            }
-          />
+          {expiredRows.length > 0 && (
+            <ExpiredDrawer range={`לפני ${formatDate(windowStart)}`}
+              amount={expiredRows.reduce((sum, h) => sum + (h.claim_amount ?? 0), 0)}>
+              {holidayTable(expiredRows)}
+            </ExpiredDrawer>
+          )}
+          {holidayTable(activeRows)}
         </div>
       ),
     };
@@ -213,6 +212,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
   // Create items for excluded and claimable years
   const excludedYearItems = excludedYears.map((y) => createYearItem(y, true));
   const claimableYearItems = claimableYears.map((y) => createYearItem(y, false));
+  const partialYears = claimableYears.filter(y => yearStatus(y) === 'partial' && y.claimable_claim != null);
 
   return (
     <Card
@@ -220,18 +220,30 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
         <Space>
           <GiftOutlined />
           <span>דמי חגים — פירוט שנתי</span>
-          <Tag color="gold">{countText(holidays.grand_total_days, 'יום אחד', 'ימים')}</Tag>
           <ClaimTag amount={claimAmount ?? limitation?.claimable_amount ?? holidays.grand_total_claim} />
         </Space>
       }
       className="results-card"
     >
+      <Row gutter={16} style={{ marginBottom: 16 }}>
+        <Col span={8}>
+          <Statistic title="ימי זכאות (לפני התיישנות)" value={holidays.grand_total_days} />
+        </Col>
+        <Col span={8}>
+          <Statistic title="שווי לפני התיישנות" value={holidays.grand_total_claim} formatter={moneyFormatter} suffix="₪" />
+        </Col>
+        <Col span={8}>
+          <Statistic title="שווי אחרי התיישנות" value={limitation?.claimable_amount ?? holidays.grand_total_claim}
+            formatter={moneyFormatter} suffix="₪" valueStyle={{ color: 'var(--c-ok)' }} />
+        </Col>
+      </Row>
+
       {/* Time-barred years: closed, greyed drawer */}
       {excludedYearItems.length > 0 && (
         <ExpiredDrawer
           range={excludedYearsRange}
           amount={totalExcludedAmount}
-          extra={<Tag color="default">{countText(excludedYears.reduce((s, y) => s + y.total_entitled_days, 0), 'יום אחד', 'ימים')}</Tag>}
+          extra={<Tag color="default">{countText(excludedYears.reduce((s, y) => s + y.total_entitled_days, 0), 'יום זכאות אחד', 'ימי זכאות')}</Tag>}
         >
           <Collapse items={excludedYearItems} />
         </ExpiredDrawer>
@@ -239,6 +251,15 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
 
       {/* Claimable years section */}
       <Collapse items={claimableYearItems} />
+      <PartialNotes
+        windowStart={windowStart}
+        rows={partialYears.map(y => ({
+          label: `שנת ${y.year}`,
+          claimed: y.claimable_claim as number,
+          full: y.total_claim,
+          claimedWhat: `נתבעים רק החגים שחלו מתאריך זה ואילך${y.election_day_entitled ? ', ויום הבחירה באופן יחסי' : ''}`,
+        }))}
+      />
     </Card>
   );
 };

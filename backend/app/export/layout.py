@@ -377,7 +377,7 @@ class Ctx:
         fr = w.get("freeze_periods_applied") or []
         if fr and eff != base:
             names = ", ".join(f"{f['name']} ({f['days']} ימים)" for f in fr)
-            txt += f" (מיום {fmt_d(base)}, בתוספת {names})"
+            return txt + f". בלי הקפאת ההתיישנות, התקופה הייתה מתחילה ביום {fmt_d(base)}; ההקפאה הוסיפה: {names}."
         return txt + "."
 
     def deduction(self, right_id: str) -> float:

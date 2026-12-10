@@ -23,7 +23,7 @@ export const ExpiredDrawer: React.FC<{
       key: 'expired',
       label: (
         <Space wrap>
-          <ClockCircleOutlined style={{ color: 'var(--c-danger)' }} />
+          <ClockCircleOutlined style={{ color: 'var(--c-text-2)' }} />
           <span style={{ color: 'var(--c-text-2)' }}>תקופה שהתיישנה: {range}</span>
           {extra}
           {amount !== undefined && Math.abs(amount) >= 0.005 && (
