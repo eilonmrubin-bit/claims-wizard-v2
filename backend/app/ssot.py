@@ -155,8 +155,15 @@ class ClaimDocumentInput:
     termination_details: str | None = None   # נסיבות הפסקת העבודה
     plaintiff_gender: str = "male"           # "male" = תובע | "female" = תובעת
     defendant_gender: str = "female"         # "female" = נתבעת | "male" = נתבע
+    # Facts that decide which claim components are included (user's wording, 10.12.2026):
+    work_permit: str | None = None           # None = לא צוין | "with" (באישור עבודה, דו"חות המת"ש) | "without"
+    payslips: str | None = None              # None = לא צוין | "received" | "none" | "fictitious"
+    managers: list[dict[str, str]] = field(default_factory=list)  # [{role, name}] מי ניהל את התובע בשוטף
+    no_employment_notice: bool = False       # לא נחתם הסכם עבודה ולא נמסרה הודעה לעובד
     # Components the app does not calculate, amount per id:
     # unpaid_wages, prior_notice, unlawful_dismissal, section_26, notice_law
+    # (section_26 / notice_law: included only by payslips / no_employment_notice;
+    # no amount = the default, 5,000 / 15,000)
     manual_items: dict[str, Decimal] = field(default_factory=dict)
 
 

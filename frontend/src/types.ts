@@ -184,6 +184,11 @@ export interface LodgingInput {
 }
 
 /** Details used only by the statement-of-claim export (כתב תביעה) */
+export interface ClaimManager {
+  role: string;
+  name: string;
+}
+
 export interface ClaimDocumentInput {
   court_city?: string;
   case_number?: string;
@@ -196,7 +201,16 @@ export interface ClaimDocumentInput {
   plaintiff_gender?: 'male' | 'female';
   /** נתבעת / נתבע (default female) */
   defendant_gender?: 'male' | 'female';
-  /** unpaid_wages | prior_notice | unlawful_dismissal | section_26 | notice_law → amount */
+  /** with = a work permit from the defendant (the מת"ש reports paragraph) | without. Unset = not stated */
+  work_permit?: 'with' | 'without';
+  /** Who managed the plaintiff day to day */
+  managers?: ClaimManager[];
+  /** none / fictitious → §26 exemplary damages in the claim. Unset = not stated */
+  payslips?: 'received' | 'none' | 'fictitious';
+  /** No notice to the employee and no contract → notice-law damages in the claim */
+  no_employment_notice?: boolean;
+  /** unpaid_wages | prior_notice | unlawful_dismissal | section_26 | notice_law → amount.
+   *  section_26 / notice_law: only when the facts above include them; no amount = 5,000 / 15,000 */
   manual_items?: Record<string, number>;
 }
 

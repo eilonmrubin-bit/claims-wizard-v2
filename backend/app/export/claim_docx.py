@@ -84,6 +84,8 @@ SUMMARY_ORDER = ["unpaid_wages", "overtime", "severance", "prior_notice", "unlaw
                  "pension", "training_fund", "recreation", "vacation", "holidays", "travel",
                  "salary_completion", "meal_allowance", "section_26", "notice_law"]
 MANUAL_IDS = ["unpaid_wages", "prior_notice", "unlawful_dismissal", "section_26", "notice_law"]
+# Default amounts when the component is included and no amount was typed (user, 10.12.2026)
+MANUAL_DEFAULTS = {"section_26": 5000.0, "notice_law": 15000.0}
 
 # "המסגרת הנורמטיבית" לענפים שאינם בנייה: הנוסח שהמשתמש אישר בטופס האישור (09.12.2026).
 # בנייה: הנוסח שבתבנית עצמה.
@@ -174,7 +176,13 @@ def _load(xml: str) -> tuple[ET.Element, str]:
 
 def _dump(root: ET.Element, root_tag: str) -> bytes:
     s = ET.tostring(root, encoding="unicode")
-    s = re.sub(r"^<w:document\b[^>]*>", lambda _m: root_tag, s, count=1)
+    # Keep the original root tag (its mc:Ignorable list needs every prefix), but add the
+    # declarations ElementTree made for namespaces the template declares deeper inside, such as
+    # DrawingML's "a" in the text box of the notice-law section. Without them Word cannot open the file.
+    ours = re.match(r"<w:document\b[^>]*>", s).group(0)
+    extra = [m for m in re.findall(r'\sxmlns:\w+="[^"]+"', ours) if m.split("=")[0].strip() + "=" not in root_tag]
+    tag = root_tag[:-1] + "".join(extra) + ">" if extra else root_tag
+    s = s.replace(ours, tag, 1)
     return ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + s).encode("utf-8")
 
 
@@ -309,6 +317,17 @@ def rpr_of_placeholder(el: ET.Element, label: str) -> ET.Element | None:
     return None
 
 
+def level0_number(p: ET.Element) -> str | None:
+    """The list id of a main-level numbered paragraph ("1.", "2." ...), or None."""
+    num = p.find(f"{q('pPr')}/{q('numPr')}")
+    if num is None:
+        return None
+    lvl, nid = num.find(q("ilvl")), num.find(q("numId"))
+    if nid is None or nid.get(q("val")) in (None, "0") or (lvl is not None and lvl.get(q("val")) != "0"):
+        return None
+    return nid.get(q("val"))
+
+
 def first_rpr(p: ET.Element) -> ET.Element | None:
     for r in runs(p):
         t = r.find(q("t"))
@@ -399,6 +418,17 @@ class Ctx:
         self.cd = self.inp.get("claim_document") or {}
         manual = self.cd.get("manual_items") or {}
         self.manual = {k: float(v) for k, v in manual.items() if k in MANUAL_IDS and v and float(v) > 0}
+        # §26 and the notice law follow the facts on the form, not a typed amount (user, 10.12.2026):
+        # §26 when there were no payslips or fictitious ones, the notice law when there was no
+        # notice to the employee. The amount is the typed one, else the default.
+        self.payslips = self.cd.get("payslips")
+        self.work_permit = self.cd.get("work_permit") == "with"
+        self.no_notice = self.cd.get("no_employment_notice") is True
+        for key, on in (("section_26", self.payslips in ("none", "fictitious")), ("notice_law", self.no_notice)):
+            if on:
+                self.manual.setdefault(key, MANUAL_DEFAULTS[key])
+            else:
+                self.manual.pop(key, None)
         self.industry = self.inp.get("industry") or "general"
         self.termination = self.inp.get("termination_reason")
         te = ssot.get("total_employment") or {}
@@ -706,9 +736,42 @@ class Builder(PeriodSections):
             fill(p, "מס' שנים", num(c.years))
         self.min_wage_table()
         self.conditions()
+        self.case_facts()
         self.fact_text("פירוט עובדתי - תנאי העבודה", c.cd.get("work_conditions"))
         self.fact_text("פירוט עובדתי נוסף", c.cd.get("additional_facts"))
         self.fact_text("נסיבות הפסקת העבודה", c.cd.get("termination_details"))
+
+    def case_facts(self) -> None:
+        """Fact sections right after the employment sentence (user's wording, 10.12.2026): work
+        permit, payslips, who managed the plaintiff, and no contract / notice. A fact not stated on
+        the form stays a [placeholder] for the lawyer; the contract/notice section only when marked."""
+        c, dd = self.c, self.doc
+        # after the employment sentence and the employment-gap list, if any
+        anchor = dd.starts("המסגרת הנורמטיבית")
+        proto = dd.starts("התובע, יליד")
+        if anchor is None or proto is None:
+            return
+        permit = c.cd.get("work_permit")
+        lines = [("במהלך כל תקופת העבודה הועסק התובע "
+                  + {"with": "באישור עבודה מטעם הנתבעת", "without": "ללא אישור עבודה"}.get(
+                      permit or "", "[באישור עבודה מטעם הנתבעת / ללא אישור עבודה]") + ".")]
+        if c.payslips == "none":
+            lines.append("במהלך כל תקופת העבודה העסיקה הנתבעת את התובע מבלי שהונפקו לתובע תלושי שכר.")
+        elif c.payslips == "fictitious":
+            lines.append("במהלך כל תקופת העבודה הנפיקה הנתבעת לתובע תלושי שכר פיקטיביים, שלא נכללו בהם פרטי "
+                         "השכר ששולם בפועל.")
+        elif c.payslips != "received":
+            lines.append("במהלך כל תקופת העבודה העסיקה הנתבעת את התובע [מבלי שהונפקו לתובע תלושי שכר / "
+                         "תוך הנפקת תלושי שכר פיקטיביים].")
+        managers = [" ".join(x for x in (m.get("role"), m.get("name")) if x) for m in c.cd.get("managers") or []]
+        managers = [m for m in managers if m] or ["[מנהל העבודה]"]
+        by = ["באמצעות " + m for m in managers]
+        lines.append("התובע נוהל בשוטף " + (", ".join(by[:-1]) + " ו" + by[-1] if len(by) > 1 else by[0]) + ".")
+        if c.no_notice:
+            lines.append("התובע לא הוחתם (ומכל מקום לא קיבל לידיו) כל הסכם עבודה ואף ו/או הודעה על תנאי העבודה "
+                         "כנדרש בחוק הודעה על זכויותיו.")
+        rpr = first_rpr(proto)
+        dd.insert_before(anchor, [clone_para(proto, [(x, rpr)]) for x in lines])
 
     def min_wage_table(self) -> None:
         c, dd = self.c, self.doc
@@ -823,8 +886,11 @@ class Builder(PeriodSections):
                 replace_text_in_para(p, " ([היקף השעות הנוספות])", "")
             fill(p, "היקף השעות הנוספות", f"בממוצע כ-{num(ot_hours / months_with, 1)} שעות נוספות בחודש")
             fill(p, "ימי עבודה", f"{shifts:,}" if shifts else None)
-        p = self.para_in(body, "מעיון בדו")
-        if p is not None and c.barred():
+        # The מת"ש reports exist only for a worker with a permit who got payslips (user, 10.12.2026)
+        p = self.para_in(body, 'מעיון בדו"חות אגף המת"ש')
+        if p is not None and not (c.work_permit and c.payslips != "none"):
+            self.doc.remove(p)
+        elif p is not None and c.barred():
             # the claim speaks of the part that is not time-barred only (user, 10.12.2026)
             replace_text_in_para(p, "במהלך כל תקופת עבודתו", PERIOD)
         p = self.para_in(body, "כאמור, עמד שכרו")
@@ -1562,6 +1628,67 @@ class Builder(PeriodSections):
                 continue
             for p in body:
                 fill(p, fields[key], money(c.manual[key]))
+            if key == "section_26":
+                self.section_26_reason(body)
+            if key == "notice_law" and c.manual[key] < MANUAL_DEFAULTS["notice_law"]:
+                # below the ceiling it is not "the court's full power" (user, 10.12.2026)
+                p = self.para_in(body, "נוכח נסיבות התיק")
+                if p is not None:
+                    replace_text_in_para(p, "בשיעור מלוא סמכות ביה\"ד הנכבד ברכיב זה, קרי,", "ברכיב זה בסך")
+
+    def section_26_reason(self, body: list[ET.Element]) -> None:
+        """The reason the §26 damages are claimed, repeated in the section (user, 10.12.2026):
+        no payslips or fictitious ones. The partial report to the ministry only with a permit."""
+        c = self.c
+        p = self.para_in(body, "כפי שמוכח בנספחי התביעה")
+        if p is None:
+            return
+        rpr = first_rpr(p)
+        lines = []
+        if c.payslips == "none":
+            lines.append("כאמור לעיל, הנתבעת לא מסרה לתובע תלושי שכר, בניגוד להוראות סעיף 24(א) לחוק.")
+        elif c.payslips == "fictitious":
+            lines.append("כאמור לעיל, הנתבעת מסרה לתובע תלושי שכר פיקטיביים, שלא נכללו בהם פרטי השכר ששולם "
+                         "בפועל, בניגוד להוראות סעיף 24(א) לחוק.")
+        if c.work_permit:
+            lines.append('הנתבעת דיווחה למשרד התמ"ת דיווח חלקי וזאת הן באשר לשכר היסוד האמיתי שקיבל התובע '
+                         "והן בקשר למספר הימים שביצע בפועל בשירותה.")
+        self.doc.insert_before(p, [clone_para(p, [(x, rpr)]) for x in lines])
+        self.doc.remove(p)
+
+    def cross_refs(self) -> None:
+        """The overtime section opens with a reference to the salary paragraph (user, 10.12.2026):
+        "כמפורט בסעיף 8 לעיל, שילמה הנתבעת...". A Word REF field to a bookmark, so the number
+        follows later edits in Word (F9); its shown value is the number now."""
+        dd = self.doc
+        p = dd.starts("כאמור שילמה הנתבעת")
+        start = dd.starts("תנאי עבודה")
+        end = dd.starts("הפסקת העבודה")
+        if p is None or start is None or end is None:
+            return
+        blocks = dd.blocks
+        heads = ("בפועל, השתכר", "תנאי עבודתו של התובע השתנו", "שכרו של התובע", "שכרו היומי של התובע",
+                 "שכרו השעתי של התובע", "שכרו החודשי של התובע")
+        target = next((b for b in blocks[blocks.index(start) + 1: blocks.index(end)]
+                       if b.tag == q("p") and ptext(b).strip().startswith(heads)), None)
+        if target is None or level0_number(target) is None:
+            return
+        n = sum(1 for b in blocks[: blocks.index(target) + 1] if b.tag == q("p") and level0_number(b) is not None)
+        name = "_RefSalaryParagraph"
+        ppr = target.find(q("pPr"))
+        at = list(target).index(ppr) + 1 if ppr is not None else 0
+        target.insert(at, ET.Element(q("bookmarkStart"), {q("id"): "9101", q("name"): name}))
+        target.append(ET.Element(q("bookmarkEnd"), {q("id"): "9101"}))
+        r0 = next(r for r in runs(p) if (r.findtext(q("t")) or "").startswith("כאמור שילמה הנתבעת"))
+        t0 = r0.find(q("t"))
+        t0.text = "," + t0.text[len("כאמור"):]
+        rpr = r0.find(q("rPr"))
+        fld = ET.Element(q("fldSimple"), {q("instr"): f" REF {name} \\r \\h "})
+        fld.append(make_run(rpr, str(n)))
+        parent = _parent_of(p, r0)
+        i = list(parent).index(r0)
+        for k, el in enumerate([make_run(rpr, "כמפורט בסעיף "), fld, make_run(rpr, " לעיל")]):
+            parent.insert(i + k, el)
 
     def summary(self) -> None:
         dd, c = self.doc, self.c
@@ -1610,6 +1737,7 @@ class Builder(PeriodSections):
         self.pension_xref()
         self.interest_lines()
         self.summary()
+        self.cross_refs()
         tidy_punctuation(self.doc.root)
         apply_gender(self.doc.root, self.c.cd.get("plaintiff_gender") == "female",
                      self.c.cd.get("defendant_gender") == "male")
