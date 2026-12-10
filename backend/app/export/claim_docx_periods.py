@@ -12,8 +12,9 @@ import xml.etree.ElementTree as ET
 from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
+from app.export.claim_salary import SalarySection, salary_section
 from app.export.claim_periods import (
-    Run, Timeline, approx, day_type_list, fmt_date, money, num, salary_change, salary_full, salary_short, scope_txt,
+    Run, Timeline, approx, fmt_date, money, salary_change, salary_full, salary_short, scope_txt,
 )
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -21,11 +22,6 @@ if TYPE_CHECKING:  # pragma: no cover
 
 TAIL = "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות רבות במהלך חודשי עבודתו."
 BY_TABLE = "כמפורט בטבלה לעיל"
-
-
-def money3(x: float) -> str:
-    """An hourly wage derived from a daily one: three decimals, as in the office's claims."""
-    return f"{x:,.3f}"
 
 
 def _and(lead: str) -> str:
@@ -78,94 +74,16 @@ class PeriodSections:
             return hours.pop() or None, hourly.pop() or None
         return None, None
 
-    def varying_daily_paragraphs(self) -> tuple[list[str], str, list[str], list[str]] | None:
-        """A global net daily wage above the minimum, on a pattern with days of different
-        lengths, divided by the regular day (user wording, 10.12.2026):
-        (salary paragraphs, the pattern's lead-in, its items א', ב'..., the paragraphs after
-        them). None when the case is not exactly that, or the pattern can't be listed."""
+    def salary_section(self) -> SalarySection | None:
+        """The detailed salary paragraphs (claim_salary.py): one salary tier and one
+        work pattern throughout, above the minimum."""
         tl = self.tl
         runs = tl.runs(self._salary_key)
         pats = tl.runs(lambda b: b.pattern.get("id"))
         if len(runs) != 1 or len(pats) != 1:
             return None
         b = runs[0].blocks[0]
-        t = b.tier
-        if (t.get("type") != "daily" or not t.get("is_global") or t.get("net_or_gross") != "net"
-                or (t.get("day_hours_basis") or "regular") != "regular"):
-            return None
-        rel = [r for r in self._tier_records(t) if float(r.get("salary_hourly") or 0) > 0]
-        if not rel or any(r.get("minimum_applied") or r.get("no_regular_day") for r in rel):
-            return None
-        hours, hourly = self._daily_detail(t)
-        if not hours or not hourly:
-            return None
-        listed = day_type_list(b.pattern, tl.sources)
-        if listed is None:
-            return None
-        lead, items = listed
-        r0 = rel[0]
-        daily, monthly = float(r0["salary_daily"]), float(r0["salary_monthly"])
-        base_hours = monthly / float(r0["salary_hourly"])
-        amt = float(t.get("amount") or 0)
-        h = num(hours)
-        salary = [f"בפועל, השתכר התובע שכר יומי גלובלי נטו של {money(amt)} ₪ נטו ליום עבודה."]
-        after = [
-            "לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% "
-            f"משכר זה וכן על בסיס דפוס העבודה העיקרי בו עבד (קרי, עבודה בהיקף של {h} שעות ביום). "
-            f"משכך, עמד שכרו השעתי (נטו) של התובע על {money3(amt / hours)} ₪ נטו לשעה.",
-            f"משכך עמד שכרו השעתי ברוטו של התובע על {money3(hourly)} ₪, שכרו היומי (לפי {h} שעות עבודה) "
-            f"על {money(daily)} ₪ ברוטו ושכר יסוד חודשי ברוטו (לפי {num(base_hours)} שעות) על {money(monthly)} ₪ ברוטו.",
-        ]
-        return salary, lead, items, after
-
-    def daily_salary_paragraphs(self) -> list[str] | None:
-        """One daily wage above the minimum throughout: the wage, the hours it is divided
-        by (the regular day, or the hours the user chose), the hourly wage it makes, and for
-        net pay the gross values (wording by the user, 10.12.2026).
-
-        None (the general sentence stays) when the salary changes, the minimum was applied
-        in any month, there is no regular day, the day's pay is capped at a full day
-        (a global wage on a longer day), or the pattern average of unequal days was chosen."""
-        runs = self.tl.runs(self._salary_key)
-        if len(runs) != 1:
-            return None
-        b = runs[0].blocks[0]
-        t = b.tier
-        if t.get("type") != "daily" or b.text is None:
-            return None
-        rel = [r for r in self._tier_records(t) if float(r.get("salary_hourly") or 0) > 0]
-        if not rel or any(r.get("minimum_applied") or r.get("no_regular_day") for r in rel):
-            return None
-        hours, hourly = self._daily_detail(t)
-        if not hours or not hourly:
-            return None
-        covers = rel[0].get("daily_pay_covers_hours")
-        if covers is not None and hours >= float(covers) - 0.005:
-            return None  # a global wage capped at a full day: the day was longer
-        if (t.get("day_hours_basis") or "regular") == "average":
-            # the pattern average is a day's length only when all days are alike
-            try:
-                day_hours = b.text.weekly_hours / float(b.text.days)
-            except (TypeError, ValueError, ZeroDivisionError):
-                return None
-            if b.text.averaged or abs(day_hours - hours) > 0.005:
-                return None
-        r0 = rel[0]
-        daily, monthly = float(r0["salary_daily"]), float(r0["salary_monthly"])
-        base_hours = monthly / float(r0["salary_hourly"])
-        amt = float(t.get("amount") or 0)
-        glob = " גלובלי" if t.get("is_global") else ""
-        h = num(hours)
-        if t.get("net_or_gross") != "net":
-            return [f"בפועל, השתכר התובע שכר יומי{glob} של {money(amt)} ₪ ליום עבודה בן {h} שעות עבודה. "
-                    f"משכך, עמד שכרו השעתי של התובע על {money3(hourly)} ₪ לשעה."]
-        return [
-            f"בפועל, השתכר התובע שכר יומי{glob} נטו של {money(amt)} ₪ נטו ליום עבודה בן {h} שעות עבודה. "
-            f"משכך, עמד שכרו השעתי (נטו) של התובע על {money3(amt / hours)} ₪ נטו לשעה.",
-            "התובע יבסס תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% משכר זה "
-            f"ומשכך עמד שכרו השעתי ברוטו של התובע על {money3(hourly)} ₪, שכרו היומי (לפי {h} שעות עבודה) "
-            f"על {money(daily)} ₪ ברוטו ושכר יסוד חודשי ברוטו (לפי {num(base_hours)} שעות) על {money(monthly)} ₪ ברוטו.",
-        ]
+        return salary_section(b.tier, self._tier_records(b.tier), b.pattern, tl.sources)
 
     def salary_text(self) -> str | None:
         tl = self.tl
@@ -212,23 +130,28 @@ class PeriodSections:
             dd.insert_after(sal, [intro, self.conditions_table(), tail])
             dd.remove(sal, pat)
             return
-        varying = self.varying_daily_paragraphs()
-        if varying:
-            salary, lead, items, after = varying
-            dd.insert_after(sal, [clone_para(sal, [(x, rpr)]) for x in salary])
+        sec = self.salary_section()
+        if sec:
+            dd.insert_after(sal, [clone_para(sal, [(x, rpr)]) for x in sec.before])
+            dd.remove(sal)
             prpr = first_rpr(pat)
-            new = [clone_para(pat, [(lead, prpr)])]
-            for x in items:
-                item = clone_para(pat, [(x, prpr)])
-                lvl = item.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
-                if lvl is not None:
-                    lvl.set(q("val"), "1")  # א., ב. under the lead-in
-                new.append(item)
-            new += [clone_para(pat, [(x, prpr)]) for x in after]
+            if sec.pattern:
+                lead, items = sec.pattern
+                new = [clone_para(pat, [(lead, prpr)])]
+                for x in items:
+                    item = clone_para(pat, [(x, prpr)])
+                    lvl = item.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
+                    if lvl is not None:
+                        lvl.set(q("val"), "1")  # א., ב. under the lead-in
+                    new.append(item)
+            else:
+                ht = self.hours_text()
+                new = [clone_para(pat, [(ht, prpr)])] if ht else [copy.deepcopy(pat)]
+            new += [clone_para(pat, [(x, prpr)]) for x in sec.after]
             dd.insert_after(pat, new)
-            dd.remove(sal, pat)
+            dd.remove(pat)
             return
-        st = self.daily_salary_paragraphs() or ([self.salary_text()] if self.salary_text() else [])
+        st = [self.salary_text()] if self.salary_text() else []
         if st:
             dd.insert_after(sal, [clone_para(sal, [(x, rpr)]) for x in st])
             dd.remove(sal)

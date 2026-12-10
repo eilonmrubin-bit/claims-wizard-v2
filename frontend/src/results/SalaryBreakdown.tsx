@@ -98,14 +98,13 @@ const consolidateRecords = (records: PeriodMonthRecord[]): SalaryPeriodRow[] => 
   return rows;
 };
 
-/** The daily wage was divided by the regular work day, but no day length holds a majority */
+/** No day length holds a majority of the pattern days: the daily wage was divided by the pattern average */
 const NoRegularDayAlert: React.FC<{ records: PeriodMonthRecord[] }> = ({ records }) =>
   records.some((r) => r.no_regular_day) ? (
     <Alert
-      message="אין יום עבודה רגיל: אף אורך יום לא חל ברוב ימי הדפוס. מומלץ לבחור במדרגת השכר &quot;ממוצע הדפוס&quot; בשדה &quot;שעות ליום לחישוב שכר שעתי&quot;."
-      type="warning"
+      message="אין יום עבודה רגיל (אף אורך יום לא חל ברוב ימי הדפוס), ולכן השכר השעתי חושב לפי ממוצע הדפוס."
+      type="info"
       showIcon
-      icon={<WarningOutlined />}
       style={{ marginBottom: 12 }}
     />
   ) : null;

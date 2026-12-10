@@ -222,11 +222,10 @@ class SalaryTier:
     # Global pay (a fixed amount that does not grow with overtime), marked by the user:
     # the base of overtime hours was never paid. Unmarked (None/False) = fixed hourly rate.
     is_global: bool | None = None
-    # Daily / per-shift wage: the hours it is divided by (user decision 10.12.2026):
+    # Daily / per-shift wage: the hours it is divided by (user decisions 10.12.2026):
     # "regular" (default, None) = the pattern's regular work day, "average" = the pattern
-    # average, "custom" = day_hours_custom (hours of a day, or of a shift for per-shift).
+    # average. Without a majority day length the average is used anyway (no_regular_day).
     day_hours_basis: str | None = None
-    day_hours_custom: Decimal | None = None
 
 
 @dataclass
@@ -338,7 +337,6 @@ class EffectivePeriod:
     salary_net_or_gross: NetOrGross = NetOrGross.GROSS
     salary_is_global: bool | None = None
     salary_day_hours_basis: str | None = None
-    salary_day_hours_custom: Decimal | None = None
 
 
 @dataclass
@@ -537,8 +535,8 @@ class PeriodMonthRecord:
     # Daily / per-shift wage on a fixed weekly pattern: the legal full day it pays for
     # (8.4 / 8). Hours beyond it in a day were unpaid → claimed in full in overtime.
     daily_pay_covers_hours: Decimal | None = None
-    # Daily / per-shift wage by the regular day, but no day length holds a strict majority
-    # of the pattern's days: the results warn and recommend the pattern average (10.12.2026)
+    # Daily / per-shift wage: no day length holds a strict majority of the pattern's days,
+    # so the pattern average was used instead of the regular day (user, 10.12.2026)
     no_regular_day: bool = False
     # Monthly (global) salary pays for 182 × scope regular hours only: every overtime
     # hour was unpaid → claimed in full (user decision 09.12.2026)

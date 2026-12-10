@@ -655,8 +655,14 @@ class Builder(PeriodSections):
     def min_wage_table(self) -> None:
         c, dd = self.c, self.doc
         pmrs = sorted(c.s.get("period_month_records") or [], key=lambda r: tuple(r["month"]))
+        # Only the months not barred by limitation (user, 10.12.2026)
+        win = next((w for w in (c.s.get("limitation_results") or {}).get("windows", [])
+                    if w.get("type_id") == "general"), None)
+        start = d(win.get("effective_window_start")) if win else None
+        if start:
+            pmrs = [r for r in pmrs if tuple(r["month"]) >= (start.year, start.month)]
         if pmrs and not any(r.get("minimum_applied") for r in pmrs):
-            # The salary was above the minimum throughout: no minimum-wage section (user, 10.12.2026)
+            # The salary was above the minimum in the claim period: no minimum-wage section (user, 10.12.2026)
             h, end = dd.starts("שכר מינימום ענפי"), dd.starts("תנאי עבודה")
             if h is not None and end is not None:
                 blocks = dd.blocks

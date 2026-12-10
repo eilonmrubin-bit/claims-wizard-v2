@@ -575,7 +575,10 @@ class TestDailySalaryWording:
               "per_day": {"5": {"shifts": [{"start_time": "07:00:00", "end_time": "12:00:00"}]}}}
         st = {**base["salary_tiers"][0], "amount": "500", "type": "daily", "net_or_gross": "net"}
         text = _text(_export(_computed_ssot(termination_reason="fired", work_patterns=[wp], salary_tiers=[st])))
-        assert "ליום עבודה בן 7.75 שעות עבודה. משכך, עמד שכרו השעתי (נטו) של התובע על 64.516 ₪ נטו לשעה." in text
+        # not global: the same detailed wording without "גלובלי" (user, 10.12.2026)
+        assert "בפועל, השתכר התובע שכר יומי נטו של 500.00 ₪ נטו ליום עבודה." in text
+        assert "בימי ו': מהשעה 07:00 ועד לשעה 12:00 (וסה\"כ: 5 שעות עבודה ביום)." in text
+        assert "(קרי, עבודה בהיקף של 7.75 שעות ביום). משכך, עמד שכרו השעתי (נטו) של התובע על 64.516 ₪ נטו לשעה." in text
         assert "שכרו השעתי ברוטו של התובע על 72.258 ₪" in text
 
     def test_global_varying_hours_lists_day_kinds(self):
@@ -608,3 +611,76 @@ class TestDailySalaryWording:
                                           "שישה ימי עבודה, ובשאר השבועות חמישה ימי עבודה בשבוע, וכדלהלן:")
         assert "כפעם בחודש שבוע של שישה ימי עבודה" in _cycle_lead([5, 5, 5, 6], 4)
         assert "במחזור של שלושה שבועות: בשבוע הראשון" in _cycle_lead([4, 5, 6], 3)
+
+
+class TestSalaryWordingAllTypes:
+    """Detailed salary paragraphs for every salary type (user answers, 10.12.2026)."""
+
+    FRIDAY = {"5": {"shifts": [{"start_time": "08:00:00", "end_time": "13:00:00"}]}}
+
+    def _paras(self, tier, days=(0, 1, 2, 3, 4), per_day=None):
+        base = create_valid_input()
+        wp = {**base["work_patterns"][0], "work_days": list(days),
+              "default_shifts": [{"start_time": "08:00:00", "end_time": "16:30:00"}],
+              "default_breaks": [{"start_time": "12:00:00", "end_time": "12:30:00"}],
+              **({"per_day": per_day} if per_day else {})}
+        st = {**base["salary_tiers"][0], **tier}
+        return [p for p in _paragraphs(_export(_computed_ssot(
+            termination_reason="fired", work_patterns=[wp], salary_tiers=[st]))) if p.strip()]
+
+    def test_hourly_net(self):
+        text = "\n".join(self._paras(dict(amount="40", type="hourly", net_or_gross="net")))
+        assert "בפועל, השתכר התובע שכר שעתי נטו של 40.00 ₪ נטו לשעה." in text
+        assert ("ומשכך עמד שכרו השעתי ברוטו של התובע על 44.800 ₪, שכרו היומי (לפי 8 שעות עבודה) על 358.40 ₪ "
+                "ברוטו ושכר יסוד חודשי ברוטו (לפי 182 שעות) על 8,153.60 ₪ ברוטו.") in text
+
+    def test_hourly_varying_explains_average(self):
+        text = "\n".join(self._paras(dict(amount="45", type="hourly", net_or_gross="gross"),
+                                     days=(0, 1, 2, 3, 4, 5), per_day=self.FRIDAY))
+        assert ("לצרכי התביעה יבסס התובע תביעתו על בסיס ממוצע שעות העבודה בדפוס עבודתו (קרי, עבודה בהיקף ממוצע "
+                "של כ-7.5 שעות ביום: (5 ימים × 8 שעות + יום אחד × 5 שעות) ÷ 6 ימים).") in text
+        assert "משכך עמד שכרו היומי (לפי ממוצע של כ-7.5 שעות עבודה) על 337.50 ₪ ברוטו" in text
+
+    def test_monthly_part_time_says_no_global(self):
+        text = "\n".join(self._paras(dict(amount="6000", type="monthly", net_or_gross="gross", is_global=True),
+                                     days=(0, 1, 2, 3)))
+        assert "בפועל, השתכר התובע שכר חודשי של 6,000.00 ₪ בהיקף משרה של 76.2%." in text
+        assert "שכרו השעתי ברוטו של התובע (לפי 138.67 שעות בחודש) על 43.269 ₪" in text
+        assert "גלובלי" not in text
+
+    def test_per_shift_gross(self):
+        text = "\n".join(self._paras(dict(amount="400", type="per_shift", net_or_gross="gross")))
+        assert ("בפועל, השתכר התובע שכר של 400.00 ₪ למשמרת בת 8 שעות עבודה. "
+                "משכך, עמד שכרו השעתי של התובע על 50.000 ₪ לשעה.") in text
+        assert "12%" not in text.split("המסגרת הנורמטיבית")[-1].split("העילות")[0]
+
+    def test_no_regular_day_uses_average(self):
+        per_day = {"2": {"shifts": [{"start_time": "08:00:00", "end_time": "13:00:00"}]},
+                   "3": {"shifts": [{"start_time": "08:00:00", "end_time": "14:00:00"}]}}
+        text = "\n".join(self._paras(dict(amount="500", type="daily", net_or_gross="net"), days=(0, 1, 2, 3),
+                                     per_day=per_day))
+        assert ("(קרי, עבודה בהיקף ממוצע של כ-6.75 שעות ביום: (2 ימים × 8 שעות + יום אחד × 5 שעות + יום אחד × "
+                "6 שעות) ÷ 4 ימים). משכך, עמד שכרו השעתי (נטו) של התובע על 74.074 ₪ נטו לשעה.") in text
+
+    def test_minimum_wage_table_only_in_claim_period(self):
+        base = create_valid_input()
+        ep = [{"id": "ep1", "start": "2014-01-01", "end": "2023-06-30"}]
+        wp = [{**base["work_patterns"][0], "start": "2014-01-01", "end": "2023-06-30"}]
+        st = base["salary_tiers"][0]
+        low_early = [{**st, "id": "s1", "start": "2014-01-01", "end": "2015-12-31", "amount": "15"},
+                     {**st, "id": "s2", "start": "2016-01-01", "end": "2023-06-30", "amount": "50"}]
+        text = _text(_export(_computed_ssot(termination_reason="fired", employment_periods=ep, work_patterns=wp,
+                                            salary_tiers=low_early, filing_date="2024-01-15")))
+        assert "שכר המינימום השתנה" not in text  # below the minimum only in time-barred months
+        low_late = [{**st, "id": "s1", "start": "2014-01-01", "end": "2022-12-31", "amount": "15"},
+                    {**st, "id": "s2", "start": "2023-01-01", "end": "2023-06-30", "amount": "50"}]
+        xml = _export(_computed_ssot(termination_reason="fired", employment_periods=ep, work_patterns=wp,
+                                     salary_tiers=low_late, filing_date="2024-01-15"))
+        assert "שכר המינימום השתנה" in _text(xml)
+        cells = [p.strip() for p in _paragraphs(xml) if re.fullmatch(r"\d\d/\d{4}(-\d\d/\d{4})?", p.strip())]
+        first = min(int(c[3:7]) * 100 + int(c[:2]) for c in cells)
+        win = next(w for w in _computed_ssot(termination_reason="fired", employment_periods=ep, work_patterns=wp,
+                                             salary_tiers=low_late, filing_date="2024-01-15")
+                   ["limitation_results"]["windows"] if w["type_id"] == "general")
+        start = win["effective_window_start"]
+        assert first == int(start[:4]) * 100 + int(start[5:7])
