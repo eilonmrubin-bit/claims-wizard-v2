@@ -125,7 +125,9 @@ def show_in_explorer(path: Path) -> bool:
         app_hwnd = ctypes.windll.user32.GetForegroundWindow()  # the program's window (the click was there)
     except Exception:
         before, app_hwnd = set(), 0
-    subprocess.Popen(["explorer", f"/select,{path}"])
+    # One command line, the path in its own quotes: a list argument would be quoted whole
+    # ("/select,C:\\...") when the path has spaces, and Explorer then opens Documents with an error
+    subprocess.Popen(f'explorer /select,"{path}"')
     threading.Thread(target=_place_explorer, args=(before, path.parent.name, app_hwnd), daemon=True).start()
     return True
 
@@ -170,7 +172,8 @@ def _find_explorer(before: set[int], folder_title: str) -> int | None:
 
 
 def _target_rect(app_hwnd: int, hwnd: int) -> tuple[int, int, int, int]:
-    """60% of the work area of the program's screen, centred (physical pixels)."""
+    """A moderate window (about 1000 x 640 at 100% scaling, at most 70% of the screen), centred on
+    the program's screen, in physical pixels: the program stays visible around it."""
     from ctypes import wintypes
     user32 = ctypes.windll.user32  # type: ignore[attr-defined]
 
@@ -184,13 +187,19 @@ def _target_rect(app_hwnd: int, hwnd: int) -> tuple[int, int, int, int]:
     user32.GetMonitorInfoW(monitor, ctypes.byref(info))
     work = info.rcWork
     ww, wh = work.right - work.left, work.bottom - work.top
-    w, h = int(ww * 0.6), int(wh * 0.6)
+    try:
+        scale = (user32.GetDpiForWindow(hwnd) or 96) / 96
+    except Exception:
+        scale = 1.0
+    w = min(int(1000 * scale), int(ww * 0.7))
+    h = min(int(640 * scale), int(wh * 0.7))
     return work.left + (ww - w) // 2, work.top + (wh - h) // 2, w, h
 
 
 def _place_explorer(before: set[int], folder_title: str, app_hwnd: int) -> None:
     """Wait for the Explorer window (up to 6 s), size it, centre it and put it in front."""
     try:
+        from ctypes import wintypes
         user32 = ctypes.windll.user32  # type: ignore[attr-defined]
         kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
         # Physical pixels on every screen (the program's process may run DPI-unaware at 125%)
@@ -206,6 +215,7 @@ def _place_explorer(before: set[int], folder_title: str, app_hwnd: int) -> None:
             if hwnd:
                 break
         if not hwnd:
+            print("explorer: window not found", file=sys.stderr)
             return
 
         SW_RESTORE, HWND_TOPMOST, HWND_NOTOPMOST = 9, -1, -2
@@ -240,15 +250,19 @@ def _place_explorer(before: set[int], folder_title: str, app_hwnd: int) -> None:
         place()
         activate()
         # Explorer can still restore its remembered (maximized) size a moment later: check again
-        for _ in range(4):
+        for _ in range(10):
             time.sleep(0.25)
             x, y, w, h = _target_rect(app_hwnd, hwnd)
-            from ctypes import wintypes
             r = wintypes.RECT()
             user32.GetWindowRect(hwnd, ctypes.byref(r))
             if user32.IsZoomed(hwnd) or abs(r.right - r.left - w) > 8 or abs(r.bottom - r.top - h) > 8:
                 place()
             if user32.GetForegroundWindow() != hwnd:
                 activate()
-    except Exception:
-        pass  # the folder is open anyway, only not placed
+        r = wintypes.RECT()
+        user32.GetWindowRect(hwnd, ctypes.byref(r))
+        print(f"explorer: {_window_title(hwnd)!r} at {r.left},{r.top} {r.right - r.left}x{r.bottom - r.top}"
+              f" target {_target_rect(app_hwnd, hwnd)} front={user32.GetForegroundWindow() == hwnd}",
+              file=sys.stderr)
+    except Exception as e:
+        print(f"explorer: {e!r}", file=sys.stderr)  # the folder is open anyway, only not placed
