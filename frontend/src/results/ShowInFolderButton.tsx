@@ -8,7 +8,6 @@ import { FolderOpenOutlined } from '@ant-design/icons';
 import { EXPORT_SAVED } from './exportDelivery';
 
 export const ShowInFolderButton: React.FC<{ fileName: string }> = ({ fileName }) => {
-  // The saved name can differ (" (2)") when the file was open in Word/Excel
   const [saved, setSaved] = useState<string | null>(null);
 
   useEffect(() => {

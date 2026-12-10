@@ -36,6 +36,7 @@ from .modules.weaver.orchestrator import run_weaver
 from .modules.overtime.config import OTConfig
 from .modules.overtime.orchestrator import run_overtime_stages_1_to_7
 from .modules.overtime.holiday_times import get_holiday_windows
+from .modules.overtime.day_names import name_rest_days
 from .modules.overtime.stage8_pricing import (
     run_pricing,
     calculate_monthly_totals,
@@ -428,6 +429,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
 
             ssot.shifts = ot_result.shifts
             ssot.weeks = ot_result.weeks
+            name_rest_days(ssot.shifts, ssot.input.rest_day, ssot.input.district)
             # Update daily_records with day_segments from stage 3.5
             if ot_result.daily_records:
                 ssot.daily_records = ot_result.daily_records

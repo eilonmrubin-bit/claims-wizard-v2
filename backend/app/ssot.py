@@ -451,6 +451,7 @@ class Shift:
     # Stage 4 - Threshold
     threshold: Decimal = Decimal("0")
     threshold_reason: str = ""
+    eve_name: str = ""  # display: which eve of rest, e.g. "ערב יום כיפור" / "ערב שבת"
 
     # Stage 5 - Daily OT
     regular_hours: Decimal = Decimal("0")
@@ -466,6 +467,7 @@ class Shift:
     non_rest_regular_hours: Decimal = Decimal("0")
     non_rest_ot_tier1_hours: Decimal = Decimal("0")
     non_rest_ot_tier2_hours: Decimal = Decimal("0")
+    rest_name: str = ""  # display: which rest the rest-window hours fall in, e.g. "שבת" / "שמחת תורה"
 
     # Stage 8 - Pricing (filled in Phase 2)
     claim_amount: Decimal | None = None

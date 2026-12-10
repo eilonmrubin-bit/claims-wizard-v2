@@ -327,6 +327,7 @@ SSOT.shifts: List<{
   // ═══ Stage 4 — סף ═══
   threshold: decimal                     // 7.0 | 8.0 | 8.4
   threshold_reason: string               // "5day" | "6day" | "eve_rest" | "night" | "eve_rest+night"
+  eve_name: string                       // תצוגה בלבד: איזה ערב מנוחה ("ערב שבת", "ערב יום כיפור"); ריק אם אינו ערב מנוחה
 
   // ═══ Stage 5 — OT יומי ═══
   regular_hours: decimal                 // שעות רגילות (Tier 0) — אחרי stages 5+6
@@ -342,6 +343,7 @@ SSOT.shifts: List<{
   non_rest_regular_hours: decimal        // שעות רגילות מחוץ לחלון
   non_rest_ot_tier1_hours: decimal       // שעות tier1 מחוץ לחלון
   non_rest_ot_tier2_hours: decimal       // שעות tier2 מחוץ לחלון
+  rest_name: string                      // תצוגה בלבד: באיזו מנוחה חלות שעות החלון ("שבת", "שמחת תורה"); ריק אם אין
 
   // ═══ Stage 8 — pricing (ממולא בשלב זכויות, לא בעיבוד) ═══
   claim_amount: decimal?                 // סה"כ ₪ לתביעה — null עד שרץ pricing

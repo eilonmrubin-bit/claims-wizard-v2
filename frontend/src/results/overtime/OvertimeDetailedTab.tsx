@@ -14,7 +14,7 @@ import {
 } from '@ant-design/icons';
 import type { ShiftData, WeekData } from '../types';
 import { countText, formatCurrency, formatDate, formatHours, formatMonth, formatNumber } from '../format';
-import { formatTime, formatDateTime, getClaimLabel, getTierColor, dayOfWeekFromDate, translateThresholdReason, calcHoursSummary } from './helpers';
+import { formatTime, formatDateTime, getClaimLabel, getTierColor, dayOfWeekFromDate, thresholdReasonText, restText, calcHoursSummary } from './helpers';
 
 import { monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
@@ -24,12 +24,12 @@ const { Text } = Typography;
 
 /** Display Tags for hours summary */
 const HoursSummaryTags: React.FC<{ summary: ReturnType<typeof calcHoursSummary>; compact?: boolean }> = ({ summary, compact }) => (
-  <>
-    <Tag>{formatHours(summary.regular)} רגיל</Tag>
+  <Space size={6} wrap>
+    <Tag>{formatHours(summary.regular)} שעות רגילות</Tag>
     {summary.ot1 > 0 && <Tag color="gold">{formatHours(summary.ot1)} ב-125%</Tag>}
     {summary.ot2 > 0 && <Tag color="orange">{formatHours(summary.ot2)} ב-150%</Tag>}
     {!compact && <Tag color="gold">{formatCurrency(summary.claim)}</Tag>}
-  </>
+  </Space>
 );
 
 // Single shift detail component
@@ -38,26 +38,26 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
     <div style={{ padding: '8px 0' }}>
       <Row gutter={16}>
         <Col span={6}>
-          <Text type="secondary">זמן:</Text>
+          <Text type="secondary">שעות המשמרת: </Text>
           <div className="ltr-number">{formatTime(shift.start)} - {formatTime(shift.end)}</div>
         </Col>
         <Col span={4}>
-          <Text type="secondary">נטו:</Text>
+          <Text type="secondary">שעות נטו: </Text>
           <div>{formatNumber(shift.net_hours, 2)} שעות</div>
         </Col>
         <Col span={4}>
-          <Text type="secondary">סף:</Text>
-          <div>{shift.threshold} ({translateThresholdReason(shift.threshold_reason)})</div>
+          <Text type="secondary">סף שעות רגילות: </Text>
+          <div>{shift.threshold} ({thresholdReasonText(shift)})</div>
         </Col>
         <Col span={5}>
-          <Text type="secondary">שעות:</Text>
+          <Text type="secondary">פירוט שעות: </Text>
           <div>
             {/* Regular hours - split if rest window */}
             {(shift.non_rest_regular_hours || 0) > 0 && (
               <span style={{ color: 'var(--c-text-2)' }}>{formatHours(shift.non_rest_regular_hours)} רגיל</span>
             )}
             {(shift.rest_window_regular_hours || 0) > 0 && (
-              <span style={{ color: 'var(--c-danger)' }}>{(shift.non_rest_regular_hours || 0) > 0 ? ' + ' : ''}{formatHours(shift.rest_window_regular_hours)} מנוחה</span>
+              <span style={{ color: 'var(--c-warn)' }}>{(shift.non_rest_regular_hours || 0) > 0 ? ' + ' : ''}{formatHours(shift.rest_window_regular_hours)} {restText(shift)}</span>
             )}
             {/* Fallback if no split data */}
             {!(shift.non_rest_regular_hours || 0) && !(shift.rest_window_regular_hours || 0) && shift.regular_hours > 0 && (
@@ -68,7 +68,7 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
               <span style={{ color: 'var(--c-accent)' }}> + {formatHours(shift.non_rest_ot_tier1_hours)} (125%)</span>
             )}
             {(shift.rest_window_ot_tier1_hours || 0) > 0 && (
-              <span style={{ color: 'var(--c-danger)' }}> + {formatHours(shift.rest_window_ot_tier1_hours)} (175%)</span>
+              <span style={{ color: 'var(--c-warn)' }}> + {formatHours(shift.rest_window_ot_tier1_hours)} (175%, {restText(shift)})</span>
             )}
             {/* Fallback tier1 - if no split data */}
             {!(shift.non_rest_ot_tier1_hours || 0) && !(shift.rest_window_ot_tier1_hours || 0) && shift.ot_tier1_hours > 0 && (
@@ -79,7 +79,7 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
               <span style={{ color: 'var(--c-warn)' }}> + {formatHours(shift.non_rest_ot_tier2_hours)} (150%)</span>
             )}
             {(shift.rest_window_ot_tier2_hours || 0) > 0 && (
-              <span style={{ color: 'var(--c-danger)', fontWeight: 600 }}> + {formatHours(shift.rest_window_ot_tier2_hours)} (200%)</span>
+              <span style={{ color: 'var(--c-warn)', fontWeight: 600 }}> + {formatHours(shift.rest_window_ot_tier2_hours)} (200%, {restText(shift)})</span>
             )}
             {/* Fallback tier2 - if no split data */}
             {!(shift.non_rest_ot_tier2_hours || 0) && !(shift.rest_window_ot_tier2_hours || 0) && shift.ot_tier2_hours > 0 && (
@@ -88,15 +88,28 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
           </div>
         </Col>
         <Col span={5}>
-          <Text type="secondary">לתביעה:</Text>
+          <Text type="secondary">לתביעה: </Text>
           <div className="ltr-number" style={{ color: 'var(--c-accent)', fontWeight: 'bold' }}>
             {formatCurrency(shift.claim_amount || 0)}
           </div>
         </Col>
       </Row>
 
-      {/* Pricing breakdown */}
-      {shift.pricing_breakdown && shift.pricing_breakdown.length > 0 && (
+      {/* Why: a named eve of rest lowers the threshold; a holiday is priced as the rest day */}
+      {(shift.eve_name || shift.rest_name) && (
+        <div style={{ marginTop: 6, color: 'var(--c-text-2)' }}>
+          {shift.eve_name && <div>{shift.eve_name}: ערב מנוחה, ולכן הסף הוא {shift.threshold} שעות.</div>}
+          {shift.rest_name && (
+            <div>
+              {shift.rest_name}: השעות בתוך זמן המנוחה מתומחרות כעבודה במנוחה (150% ומעלה)
+              {shift.rest_name !== 'שבת' && shift.rest_name !== 'יום שישי' && shift.rest_name !== 'יום ראשון' ? ', כי עבודה בחג משולמת כעבודה ביום המנוחה.' : '.'}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Pricing breakdown (only rows with an amount) */}
+      {shift.pricing_breakdown && shift.pricing_breakdown.some((item) => item.claim_amount !== 0) && (
         <div style={{ marginTop: 8, padding: '8px 12px', background: 'var(--c-surface-2)', borderRadius: 4 }}>
           <Text type="secondary" style={{ fontSize: '0.85em' }}>פירוט תמחור:</Text>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
@@ -105,7 +118,7 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
               .map((item, idx) => (
                 <Tag key={idx} color={getTierColor(item.tier, item.in_rest)} style={{ marginBottom: 4 }}>
                   {formatNumber(item.hours, 2)}ש׳ × {formatCurrency(item.hourly_wage)} × {item.unpaid_base ? `${Math.round(item.claim_multiplier * 100)}%` : getClaimLabel(item.tier, item.in_rest)}
-                  {item.in_rest && ' (מנוחה)'}
+                  {item.in_rest && ` (${restText(shift)})`}
                   {item.unpaid_base && ' (לא שולם בשכר היומי)'}
                   {' = '}
                   {formatCurrency(item.claim_amount)}
@@ -200,6 +213,9 @@ const WeekCollapseContent: React.FC<{
           <CalendarOutlined />
           <span style={{ fontWeight: 500 }}>{dayOfWeek}</span>
           <span className="ltr-number">{formatDate(date)}</span>
+          {[...new Set(dayShifts.flatMap((sh) => [sh.rest_name, sh.eve_name]).filter(Boolean))].map((name) => (
+            <Tag key={name} color="gold">{name}</Tag>
+          ))}
           <Tag>{countText(dayShifts.length, 'משמרת אחת', 'משמרות')}</Tag>
           <HoursSummaryTags summary={calcHoursSummary(dayShifts)} />
         </Space>
@@ -229,7 +245,7 @@ const WeekCollapseContent: React.FC<{
             <div>{formatHours(week.total_regular_hours)}</div>
           </Col>
           <Col span={6}>
-            <Text type="secondary">ש״נ שבועי:</Text>
+            <Text type="secondary">שעות נוספות שבועיות: </Text>
             <div style={{ color: week.weekly_ot_hours > 0 ? 'var(--c-warn)' : undefined }}>
               {formatHours(week.weekly_ot_hours)}
             </div>
