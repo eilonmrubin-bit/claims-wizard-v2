@@ -2567,6 +2567,11 @@ html.motion-off { scroll-behavior: auto !important; }
 .guide-topic.is-target, .terms dt.is-target { background: var(--c-accent-bg); box-shadow: inset 3px 0 0 #C9A44C; }
 .motion-off .guide-topic { transition: none; }
 
+/* A term with an illustration on hover (guide) */
+.guide-image-term { border-bottom: 1px dashed currentColor; cursor: help; font-weight: 600; }
+.guide-image-pop .ant-popover-inner { padding: 6px; }
+.guide-image { display: block; width: 640px; max-width: 80vw; height: auto; border-radius: 4px; }
+
 /* Previous / next chapter */
 .guide-pager {
   display: flex;
