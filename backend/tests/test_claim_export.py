@@ -515,3 +515,55 @@ class TestDroppedSectionsKeepTheRest:
             assert f"{money(r['after_deductions'])} ₪" in text
         assert not [p for p in paras if re.search(r"\[[^\]]+\] ₪;$", p)]
         assert "דמי חגים:" in paras
+
+
+class TestDailySalaryWording:
+    """Daily wage above the minimum: net → hourly → +12% gross (user wording, 10.12.2026).
+    The values are the case's own; the hours are the salary conversion's divisor."""
+
+    def _paras(self, amount="500", net_or_gross="net", end="14:45:00", breaks=None, **cd):
+        base = create_valid_input()
+        wp = {**base["work_patterns"][0], "default_shifts": [{"start_time": "07:00:00", "end_time": end}],
+              "default_breaks": breaks or []}
+        st = {**base["salary_tiers"][0], "amount": amount, "type": "daily", "net_or_gross": net_or_gross}
+        ssot = _computed_ssot(termination_reason="fired", work_patterns=[wp], salary_tiers=[st])
+        if cd:
+            ssot["input"]["claim_document"] = cd
+        return _paragraphs(_export(ssot))
+
+    def test_net_daily_wage(self):
+        text = "\n".join(self._paras())
+        assert ("בפועל, השתכר התובע שכר יומי נטו של 500.00 ₪ נטו ליום עבודה בן 7.75 שעות עבודה. "
+                "משכך, עמד שכרו השעתי (נטו) של התובע על 64.516 ₪ נטו לשעה.") in text
+        assert ("התובע יבסס תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% משכר זה "
+                "ומשכך עמד שכרו השעתי ברוטו של התובע על 72.258 ₪, שכרו היומי (לפי 7.75 שעות עבודה) על 560.00 ₪ "
+                "ברוטו ושכר יסוד חודשי ברוטו (לפי 182 שעות) על 13,150.97 ₪ ברוטו.") in text
+
+    def test_hours_after_break(self):
+        text = "\n".join(self._paras(amount="400", end="15:30:00",
+                                     breaks=[{"start_time": "12:00:00", "end_time": "12:30:00"}]))
+        assert "ליום עבודה בן 8 שעות עבודה. משכך, עמד שכרו השעתי (נטו) של התובע על 50.000 ₪ נטו לשעה." in text
+        assert "שכרו השעתי ברוטו של התובע על 56.000 ₪, שכרו היומי (לפי 8 שעות עבודה) על 448.00 ₪" in text
+
+    def test_gross_daily_wage_one_paragraph(self):
+        text = "\n".join(self._paras(net_or_gross="gross"))
+        assert ("בפועל, השתכר התובע שכר יומי של 500.00 ₪ ליום עבודה בן 7.75 שעות עבודה. "
+                "משכך, עמד שכרו השעתי של התובע על 64.516 ₪ לשעה.") in text
+        assert "יבסס" not in text
+
+    def test_below_minimum_keeps_general_sentence(self):
+        text = "\n".join(self._paras(amount="100"))
+        assert "בפועל, השתכר התובע שכר יומי נטו של 100.00 ₪ ליום עבודה" in text
+        assert "יבסס" not in text
+
+    def test_female_plaintiff(self):
+        text = "\n".join(self._paras(plaintiff_gender="female"))
+        assert "התובעת תבסס תביעתה על ערכי ברוטו ותמיר שכר הנטו שקיבלה" in text
+        assert "עמד שכרה השעתי ברוטו של התובעת" in text
+
+    def test_no_minimum_wage_section_above_minimum(self):
+        above = "\n".join(self._paras())
+        assert "שכר המינימום השתנה" not in above and "שכר מינימום:" not in above
+        assert "תנאי עבודה:" in above
+        below = "\n".join(self._paras(amount="100"))
+        assert "שכר המינימום השתנה במהלך תקופת עבודת התובע, וכדלהלן:" in below

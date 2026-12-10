@@ -13,7 +13,7 @@ from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
 from app.export.claim_periods import (
-    Run, Timeline, approx, fmt_date, money, salary_change, salary_full, salary_short, scope_txt,
+    Run, Timeline, approx, fmt_date, money, num, salary_change, salary_full, salary_short, scope_txt,
 )
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -21,6 +21,11 @@ if TYPE_CHECKING:  # pragma: no cover
 
 TAIL = "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות רבות במהלך חודשי עבודתו."
 BY_TABLE = "כמפורט בטבלה לעיל"
+
+
+def money3(x: float) -> str:
+    """An hourly wage derived from a daily one: three decimals, as in the office's claims."""
+    return f"{x:,.3f}"
 
 
 def _and(lead: str) -> str:
@@ -53,18 +58,68 @@ class PeriodSections:
         t = b.tier
         return (t.get("type"), float(t.get("amount") or 0), t.get("net_or_gross"), bool(t.get("is_global")))
 
+    def _tier_records(self, tier: dict) -> list[dict]:
+        amt = float(tier.get("amount") or 0)
+        return [r for r in self.c.s.get("period_month_records") or []
+                if r.get("salary_input_type") == tier.get("type")
+                and abs(float(r.get("salary_input_amount") or 0) - amt) < 0.001]
+
     def _daily_detail(self, tier: dict) -> tuple[float | None, float | None]:
-        """Daily wage: the hours of the day and the hourly wage, when the same in all its months."""
+        """Daily wage: the hours the day's pay is divided by and the gross hourly wage,
+        when the same in all its months. The hours are the salary conversion's own divisor
+        (gross daily ÷ gross hourly, from the weekly pattern), not the month's actual
+        regular hours, so the sentence agrees with the hourly wage it states."""
         if tier.get("type") != "daily":
             return None, None
-        amt = float(tier.get("amount") or 0)
-        rel = [r for r in self.c.s.get("period_month_records") or []
-               if r.get("salary_input_type") == "daily" and abs(float(r.get("salary_input_amount") or 0) - amt) < 0.001]
-        hours = {round(float(r.get("avg_regular_hours_per_day") or 0), 4) for r in rel}
+        rel = [r for r in self._tier_records(tier) if float(r.get("salary_hourly") or 0) > 0]
+        hours = {round(float(r["salary_daily"]) / float(r["salary_hourly"]), 4) for r in rel}
         hourly = {round(float(r.get("salary_hourly") or 0), 4) for r in rel}
         if len(hours) == 1 and len(hourly) == 1:
             return hours.pop() or None, hourly.pop() or None
         return None, None
+
+    def daily_salary_paragraphs(self) -> list[str] | None:
+        """One daily wage above the minimum throughout: the wage, the hourly wage it
+        makes, and for net pay the gross values (wording by the user, 10.12.2026).
+
+        None (the general sentence stays) when the salary changes, the minimum was applied
+        in any month, the pattern is averaged, or the day's pay covers fewer hours than the
+        day (a global wage capped at a full day)."""
+        runs = self.tl.runs(self._salary_key)
+        if len(runs) != 1:
+            return None
+        b = runs[0].blocks[0]
+        t = b.tier
+        if t.get("type") != "daily" or b.text is None or b.text.averaged:
+            return None
+        rel = [r for r in self._tier_records(t) if float(r.get("salary_hourly") or 0) > 0]
+        if not rel or any(r.get("minimum_applied") for r in rel):
+            return None
+        hours, hourly = self._daily_detail(t)
+        if not hours or not hourly:
+            return None
+        try:
+            day_hours = b.text.weekly_hours / float(b.text.days)
+        except (TypeError, ValueError, ZeroDivisionError):
+            return None
+        if abs(day_hours - hours) > 0.005:
+            return None
+        r0 = rel[0]
+        daily, monthly = float(r0["salary_daily"]), float(r0["salary_monthly"])
+        base_hours = monthly / float(r0["salary_hourly"])
+        amt = float(t.get("amount") or 0)
+        glob = " גלובלי" if t.get("is_global") else ""
+        h = num(hours)
+        if t.get("net_or_gross") != "net":
+            return [f"בפועל, השתכר התובע שכר יומי{glob} של {money(amt)} ₪ ליום עבודה בן {h} שעות עבודה. "
+                    f"משכך, עמד שכרו השעתי של התובע על {money3(hourly)} ₪ לשעה."]
+        return [
+            f"בפועל, השתכר התובע שכר יומי{glob} נטו של {money(amt)} ₪ נטו ליום עבודה בן {h} שעות עבודה. "
+            f"משכך, עמד שכרו השעתי (נטו) של התובע על {money3(amt / hours)} ₪ נטו לשעה.",
+            "התובע יבסס תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% משכר זה "
+            f"ומשכך עמד שכרו השעתי ברוטו של התובע על {money3(hourly)} ₪, שכרו היומי (לפי {h} שעות עבודה) "
+            f"על {money(daily)} ₪ ברוטו ושכר יסוד חודשי ברוטו (לפי {num(base_hours)} שעות) על {money(monthly)} ₪ ברוטו.",
+        ]
 
     def salary_text(self) -> str | None:
         tl = self.tl
@@ -111,9 +166,9 @@ class PeriodSections:
             dd.insert_after(sal, [intro, self.conditions_table(), tail])
             dd.remove(sal, pat)
             return
-        st = self.salary_text()
+        st = self.daily_salary_paragraphs() or ([self.salary_text()] if self.salary_text() else [])
         if st:
-            dd.insert_after(sal, [clone_para(sal, [(st, rpr)])])
+            dd.insert_after(sal, [clone_para(sal, [(x, rpr)]) for x in st])
             dd.remove(sal)
         ht = self.hours_text()
         if ht:
