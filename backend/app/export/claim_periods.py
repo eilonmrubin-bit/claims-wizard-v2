@@ -71,6 +71,13 @@ def period_name(k: int) -> str:
     return f"התקופה {ORDINALS[k]}" if k < len(ORDINALS) else f"התקופה ה-{k + 1}"
 
 
+def _short_shift(sh) -> str:
+    """The table's hours: "08:00-17:00, 30 דקות הפסקה" (user, 10.12.2026: minutes)."""
+    out = ", ".join(f"{st}-{en}" for st, en, _ in sh)
+    brk = sum(b for _, _, b in sh)
+    return out + (f", {round(brk)} דקות הפסקה" if brk else "")
+
+
 def in_period(k: int) -> str:
     """"בתקופה הראשונה" (the definite article drops after ב)."""
     return f"בתקופה {ORDINALS[k]}" if k < len(ORDINALS) else f"בתקופה ה-{k + 1}"
@@ -188,14 +195,11 @@ def _weekly(wp: dict) -> PatternText | None:
         sh = groups[0][1]
         body = (f"{word} בשבוע ושעות העבודה הרגילות של התובע היו {_shift_words(sh)}"
                 f" (סה\"כ {num(_net_hours(sh))} שעות נטו)")
-        short = ", ".join(f"{st}-{en}" for st, en, _ in sh)
-        brk = sum(b for _, _, b in sh)
-        if brk:
-            short += f", הפסקה {break_words(brk)}"
+        short = _short_shift(sh)
     else:
         parts = [f"{days_group(ds)} {_shift_words(sh)}" for ds, sh in groups]
         body = f"{word} בשבוע: " + ", ו".join(parts) + f" (סה\"כ {num(weekly_hours)} שעות נטו בשבוע)"
-        short = "; ".join(f"{days_short(ds)} " + ", ".join(f"{st}-{en}" for st, en, _ in sh) for ds, sh in groups)
+        short = "; ".join(f"{days_short(ds)} " + _short_shift(sh) for ds, sh in groups)
     w = word.replace(" ימים", "").replace("יום אחד", "אחד")
     return PatternText(body, str(n), w, short, weekly_hours)
 

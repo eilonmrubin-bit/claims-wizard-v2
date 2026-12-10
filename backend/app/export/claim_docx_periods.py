@@ -21,7 +21,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from app.export.claim_docx import Builder  # noqa: F401
 
 TEXT_WIDTH = 8306  # A4 (11906) less the template's margins (1800 + 1800), twips
-TABLE_INDENT = 720  # the min-wage table's indent: in line with the numbered paragraphs' text
+TABLE_INDENT = 0  # margin to margin: room for the hours column
 TAIL = "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות רבות במהלך חודשי עבודתו."
 BY_TABLE = "כמפורט בטבלה לעיל"
 
@@ -286,13 +286,13 @@ class PeriodSections:
         return self.tl.runs(lambda b: None if b.scope is None else round(b.scope, 3))
 
     def conditions_table(self) -> ET.Element:
-        """התקופה / מיום / עד יום / שכר / ימי עבודה / שעות [/ היקף משרה], in the min-wage
+        """תקופה / מיום / עד יום / שכר / ימי עבודה / שעות [/ היקף משרה], in the min-wage
         table's design, across the full text width (user, 10.12.2026: period names without
         the article, "ראשונה"; short cells centred)."""
         from app.export.claim_docx import q, _strip_ids, make_run, runs as runs_of
         tl = self.tl
         with_scope = len(self._scope_runs()) > 1
-        head = ["התקופה", "מיום", "עד יום", "שכר", "ימי עבודה", "שעות"] + (["היקף משרה"] if with_scope else [])
+        head = ["תקופה", "מיום", "עד יום", "שכר", "ימי עבודה", "שעות עבודה"] + (["היקף משרה"] if with_scope else [])
         widths = [800, 1000, 1000, 1650, 600, 0] + ([800] if with_scope else [])
         widths[5] = TEXT_WIDTH - TABLE_INDENT - sum(widths)
         rows = []
