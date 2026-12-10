@@ -181,6 +181,9 @@ SSOT.input {
     managers: List<{ role: string, name: string }>  // מי ניהל את התובע בשוטף. ריק = מקום למילוי
     payslips: "received" | "none" | "fictitious" | null  // תלושי שכר. none / fictitious = נכלל
                                          // רכיב פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר. null = לא צוין
+    lodging_place: "sites" | "employer_apartment" | "own_apartment" | null  // היכן לן התובע (סעיף
+                                         // עובדות לפני דפוס העבודה; תדירות החזרה הביתה נגזרת מ-lodging_input)
+    home_travel_cost: decimal?           // עלות נסיעה הביתה הלוך ושוב. סעיף הנסיעות מפנה לסעיף הזה
     no_employment_notice: bool           // לא נחתם הסכם עבודה ולא נמסרה הודעה לעובד = סעיף עובדתי ורכיב
                                          // פיצויים לפי חוק הודעה לעובד
     manual_items: Map<string, decimal>   // רכיבים שהתוכנה לא מחשבת, סכום לכל רכיב:
