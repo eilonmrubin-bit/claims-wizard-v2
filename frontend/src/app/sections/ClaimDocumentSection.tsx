@@ -1,6 +1,9 @@
-import { Form, Input, InputNumber, Row, Col, Typography } from 'antd';
+import { Form, Input, InputNumber, Row, Col, Typography, Radio, Checkbox, Button } from 'antd';
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { HelpLabel } from '../../components/Help';
+import { fieldHelp } from '../../helpTexts';
 import type { EditorSectionProps } from '../types';
-import type { ClaimDocumentInput } from '../../types';
+import type { ClaimDocumentInput, ClaimManager } from '../../types';
 
 export type ClaimDocumentSectionProps = Pick<EditorSectionProps, 'formData' | 'updateNestedField'>;
 
@@ -18,9 +21,10 @@ const MANUAL_ITEMS: { key: string; label: string }[] = [
   { key: 'unpaid_wages', label: 'שכר שלא שולם' },
   { key: 'prior_notice', label: 'הודעה מוקדמת' },
   { key: 'unlawful_dismissal', label: 'פיטורים שלא כדין' },
-  { key: 'section_26', label: 'פיצויים לפי סעיף 26 לחוק הגנת השכר' },
-  { key: 'notice_law', label: 'פיצויים לפי חוק הודעה לעובד' },
 ];
+
+// Included by the facts below, with a default amount that can be changed (as in the backend)
+const DEFAULT_AMOUNT: Record<'section_26' | 'notice_law', number> = { section_26: 5000, notice_law: 15000 };
 
 // Free-text facts: each fills a [..] placeholder in the claim document
 const FACTS: { key: 'work_conditions' | 'additional_facts' | 'termination_details'; label: string }[] = [
@@ -40,6 +44,27 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
     else delete next[key];
     updateNestedField('claim_document', 'manual_items', next);
   };
+
+  // At least one row, so there is a place to fill even before "הוסף מנהל"
+  const managers: ClaimManager[] = doc.managers?.length ? doc.managers : [{ role: '', name: '' }];
+  const setManagers = (next: ClaimManager[]) => updateNestedField('claim_document', 'managers', next);
+  const setManager = (i: number, key: keyof ClaimManager, value: string) =>
+    setManagers(managers.map((m, k) => (k === i ? { ...m, [key]: value } : m)));
+  const addManager = () => setManagers([...managers, { role: '', name: '' }]);
+  const removeManager = (i: number) => setManagers(managers.filter((_, k) => k !== i));
+
+  const damagesOn = (key: 'section_26' | 'notice_law') =>
+    key === 'section_26' ? doc.payslips === 'none' || doc.payslips === 'fictitious' : doc.no_employment_notice === true;
+  // An empty field means the default amount
+  const amountInput = (key: 'section_26' | 'notice_law') => (
+    <InputNumber
+      value={items[key] || DEFAULT_AMOUNT[key]}
+      onChange={(v) => setItem(key, typeof v === 'number' ? v : null)}
+      min={0}
+      style={{ width: '100%' }}
+      addonAfter="₪"
+    />
+  );
 
   return (
     <>
@@ -71,8 +96,94 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         </Col>
       </Row>
       <Typography.Text strong>עובדות</Typography.Text>
-      <Typography.Text type="secondary"> · העובדות נכנסות לכתב התביעה כפי שנכתבו. כל שורה היא פסקה.</Typography.Text>
+      <Typography.Text type="secondary">
+        {' '}· העובדות נכנסות לכתב התביעה לפי הסדר שכאן. עובדה שלא מולאה מסומנת בכתב התביעה בצהוב.
+      </Typography.Text>
       <Row gutter={16} className="wrap-row" style={{ marginTop: 8 }}>
+        <Col span={8}>
+          <Form.Item label={<HelpLabel text="אישור עבודה" help={fieldHelp.claimWorkPermit} />}>
+            <Radio.Group
+              value={doc.work_permit}
+              onChange={(e) => updateNestedField('claim_document', 'work_permit', e.target.value)}
+              optionType="button"
+              options={[
+                { value: 'with', label: 'עבד באישור הנתבעת' },
+                { value: 'without', label: 'עבד ללא אישור' },
+              ]}
+            />
+          </Form.Item>
+        </Col>
+        <Col span={8}>
+          <Form.Item label={<HelpLabel text="תלושי שכר" help={fieldHelp.claimPayslips} />}>
+            <Radio.Group
+              value={doc.payslips}
+              onChange={(e) => updateNestedField('claim_document', 'payslips', e.target.value)}
+              optionType="button"
+              options={[
+                { value: 'received', label: 'נמסרו' },
+                { value: 'none', label: 'לא נמסרו' },
+                { value: 'fictitious', label: 'פיקטיביים' },
+              ]}
+            />
+          </Form.Item>
+        </Col>
+        {damagesOn('section_26') && (
+          <Col span={8}>
+            <Form.Item label="פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר">{amountInput('section_26')}</Form.Item>
+          </Col>
+        )}
+      </Row>
+      <Form.Item label={<HelpLabel text="מי ניהל את העובד בשוטף" help={fieldHelp.claimManagers} />} style={{ marginBottom: 8 }}>
+        {managers.map((m, i) => (
+          <Row gutter={16} className="wrap-row" key={i} style={{ marginBottom: 8 }}>
+            <Col span={8}>
+              <Input
+                value={m.role}
+                onChange={(e) => setManager(i, 'role', e.target.value)}
+                placeholder="תפקיד, למשל: מנהל המחסן"
+                className="bidi-auto"
+              />
+            </Col>
+            <Col span={8}>
+              <Input
+                value={m.name}
+                onChange={(e) => setManager(i, 'name', e.target.value)}
+                placeholder="שם, למשל: מר ישראל ישראלי"
+                className="bidi-auto"
+              />
+            </Col>
+            {managers.length > 1 && (
+              <Col>
+                <Button type="text" icon={<DeleteOutlined />} onClick={() => removeManager(i)} aria-label="הסר מנהל" />
+              </Col>
+            )}
+          </Row>
+        ))}
+        <Button icon={<PlusOutlined />} onClick={addManager}>
+          הוסף מנהל
+        </Button>
+      </Form.Item>
+      <Row gutter={16} className="wrap-row">
+        <Col span={16}>
+          <Form.Item>
+            <Checkbox
+              checked={doc.no_employment_notice === true}
+              onChange={(e) => updateNestedField('claim_document', 'no_employment_notice', e.target.checked)}
+            >
+              <HelpLabel
+                text="העובד לא חתם על הסכם עבודה, ולא קיבל הודעה על תנאי העבודה"
+                help={fieldHelp.claimNotice}
+              />
+            </Checkbox>
+          </Form.Item>
+        </Col>
+        {damagesOn('notice_law') && (
+          <Col span={8}>
+            <Form.Item label="פיצויים לפי חוק הודעה לעובד">{amountInput('notice_law')}</Form.Item>
+          </Col>
+        )}
+      </Row>
+      <Row gutter={16} className="wrap-row">
         {FACTS.map((f) => (
           <Col span={8} key={f.key}>
             <Form.Item label={f.label}>

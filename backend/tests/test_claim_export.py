@@ -72,7 +72,8 @@ class TestClaimExport:
     def test_manual_items_are_added_to_total_and_keep_their_section(self):
         ssot = _computed_ssot(
             termination_reason="fired",
-            claim_document={"manual_items": {"prior_notice": 5600, "section_26": 20000}, "job_title": "מאבטח"},
+            claim_document={"manual_items": {"prior_notice": 5600, "section_26": 20000}, "job_title": "מאבטח",
+                            "payslips": "none"},
         )
         text = _text(_export(ssot))
         total = ssot["claim_summary"]["total_after_deductions"] + 25600
@@ -85,6 +86,77 @@ class TestClaimExport:
         assert "השלמת שכר - שכר החודשים" not in text
         assert "פיצויים בגין אי מסירת הודעה לעובד" not in text
         assert "סעדים כספיים" in text
+
+    def test_exemplary_damages_follow_the_facts(self):
+        # §26 only with no / fictitious payslips, the notice law only when marked; default amounts
+        base = _computed_ssot(termination_reason="fired")
+        total = base["claim_summary"]["total_after_deductions"]
+        text = _text(_export(_computed_ssot(termination_reason="fired",
+                                            claim_document={"manual_items": {"section_26": 7000, "notice_law": 9000}})))
+        assert "פיצויים לדוגמא לפי סעיף 26" not in text
+        assert "פיצויים בגין אי מסירת הודעה לעובד" not in text
+        assert f'ובסה"כ: {money(total)} ₪' in text
+        text = _text(_export(_computed_ssot(termination_reason="fired",
+                                            claim_document={"payslips": "fictitious", "no_employment_notice": True})))
+        assert "בשיעור של 5,000.00 ₪ (בצירוף הצמדה וריבית כחוק)" in text
+        assert "קרי, 15,000.00 ₪" in text
+        assert f'ובסה"כ: {money(total + 20000)} ₪' in text
+        # the reason is repeated in the section; the partial report only with a work permit
+        assert "כאמור לעיל, הנתבעת מסרה לתובע תלושי שכר פיקטיביים" in text
+        assert "דיווח חלקי" not in text
+        assert "כפי שמוכח בנספחי התביעה" not in text
+
+    def test_notice_amount_below_the_ceiling_is_not_full_power(self):
+        text = _text(_export(_computed_ssot(termination_reason="fired", claim_document={
+            "no_employment_notice": True, "manual_items": {"notice_law": 7500}})))
+        assert "יטען התובע לזכאותו לקבלת פיצוי ברכיב זה בסך 7,500.00 ₪" in text
+        assert "מלוא סמכות" not in text
+
+    def test_case_facts_after_the_employment_sentence(self):
+        paras = _paragraphs(_export(_computed_ssot(termination_reason="fired", claim_document={
+            "work_permit": "without", "payslips": "none", "no_employment_notice": True,
+            "managers": [{"role": "מנהל המחסן", "name": "ג׳בר"}, {"role": "מנהל הנתבעת", "name": "מר אסמעיל"}]})))
+        i = next(k for k, p in enumerate(paras) if p.startswith("התובע עבד בשרות הנתבעת"))
+        assert paras[i + 1:i + 5] == [
+            "במהלך כל תקופת העבודה הועסק התובע ללא אישור עבודה.",
+            "במהלך כל תקופת העבודה העסיקה הנתבעת את התובע מבלי שהונפקו לתובע תלושי שכר.",
+            "התובע נוהל בשוטף באמצעות מנהל המחסן ג׳בר ובאמצעות מנהל הנתבעת מר אסמעיל.",
+            "התובע לא הוחתם (ומכל מקום לא קיבל לידיו) כל הסכם עבודה ואף ו/או הודעה על תנאי העבודה כנדרש בחוק "
+            "הודעה על זכויותיו.",
+        ]
+        # no permit: no מת"ש reports paragraph
+        assert not any(p.startswith('מעיון בדו"חות אגף המת"ש') for p in paras)
+
+    def test_case_facts_not_stated_stay_as_placeholders(self):
+        text = _text(_export(_computed_ssot(termination_reason="fired")))
+        assert "הועסק התובע [באישור עבודה מטעם הנתבעת / ללא אישור עבודה]." in text
+        assert "התובע נוהל בשוטף באמצעות [מנהל העבודה]." in text
+        assert "הוחתם" not in text
+
+    def test_case_facts_gender(self):
+        text = _text(_export(_computed_ssot(termination_reason="fired", claim_document={
+            "work_permit": "without", "payslips": "none", "no_employment_notice": True,
+            "plaintiff_gender": "female", "defendant_gender": "male"})))
+        assert "הועסקה התובעת ללא אישור עבודה" in text
+        assert "העסיק הנתבע את התובעת מבלי שהונפקו לתובעת תלושי שכר" in text
+        assert "התובעת לא הוחתמה (ומכל מקום לא קיבלה לידיה)" in text
+
+    def test_overtime_refers_to_the_salary_paragraph_and_mats_needs_a_permit(self):
+        xml = _export(_computed_ssot(termination_reason="fired",
+                                     claim_document={"work_permit": "with", "payslips": "received"}))
+        paras = _paragraphs(xml)
+        assert any(p.startswith('מעיון בדו"חות אגף המת"ש') for p in paras)
+        # the shown number is the salary paragraph's place among the numbered paragraphs
+        numbered = [_paragraphs(p)[0] for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)
+                    if re.search(r'<w:ilvl w:val="0" ?/>\s*<w:numId w:val="1" ?/>', p)]
+        n = next(k for k, p in enumerate(numbered, 1) if p.startswith("בפועל, השתכר"))
+        assert f"כמפורט בסעיף {n} לעיל, שילמה הנתבעת לתובע שכר כולל" in _text(xml)
+        assert "REF _RefSalaryParagraph" in xml
+
+    def test_document_is_well_formed_with_the_notice_text_box(self):
+        import xml.dom.minidom
+        xml_text = _export(_computed_ssot(termination_reason="fired", claim_document={"no_employment_notice": True}))
+        xml.dom.minidom.parseString(xml_text.encode("utf-8"))
 
     def test_right_switched_off_drops_its_section(self):
         ssot = _computed_ssot(termination_reason="fired", right_toggles={"recreation": {"enabled": False}})
