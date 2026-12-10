@@ -225,6 +225,10 @@ class SalaryConversionResult:
     salary_hourly: Decimal
     salary_daily: Decimal
     salary_monthly: Decimal
+    # The hours the input was divided by (daily / shift hours, 182 × scope, 1 for hourly)
+    # and the hours a day's pay is built from (hourly × these = salary_daily)
+    unit_hours: Decimal = Decimal("0")
+    day_hours: Decimal = Decimal("0")
 
 
 # Module-level cache for minimum wage data
@@ -415,6 +419,8 @@ def convert_salary(
         salary_hourly=hourly,
         salary_daily=daily,
         salary_monthly=monthly,
+        unit_hours=hours_per_unit,
+        day_hours=day_hours_for_daily,
     )
 
 
@@ -468,6 +474,7 @@ def process_period_month_record(
     # or when no day length holds a majority of the pattern's days (no_regular_day).
     divisor: tuple[Decimal, Decimal] | None = None
     no_regular_day = False
+    capped = False
     if input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT) and day_hours_basis != "average":
         regular = compute_regular_day_hours(ep)
         if regular is not None:
@@ -481,6 +488,7 @@ def process_period_month_record(
                     if day_h > full_day:
                         shift_h = shift_h * full_day / day_h
                         day_h = full_day
+                        capped = True
                 divisor = (day_h, shift_h)
     if divisor is not None:
         paid = (divisor[0], divisor[1], paid[2] if paid else None)
@@ -501,6 +509,22 @@ def process_period_month_record(
     # Hours beyond this in a day were not paid by the daily wage (overtime pricing)
     pmr.daily_pay_covers_hours = paid[2] if paid else None
     pmr.no_regular_day = no_regular_day
+    # How the hourly wage was reached, for the results' calculation drawer (display only)
+    pmr.salary_unit_hours = result.unit_hours
+    pmr.salary_day_hours = result.day_hours
+    if input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
+        if divisor is not None:
+            pmr.salary_hours_basis = "full_day" if capped else "regular"
+        elif paid is not None:
+            pmr.salary_hours_basis = "full_day"
+        else:
+            pmr.salary_hours_basis = "no_regular_day" if no_regular_day else "average"
+        lengths: dict[Decimal, int] = {}
+        for net, _ in _pattern_days(ep):
+            lengths[net] = lengths.get(net, 0) + 1
+        pmr.pattern_day_lengths = sorted(([h, c] for h, c in lengths.items()), key=lambda x: (-x[1], -x[0]))
+    else:
+        pmr.salary_hours_basis = input_type.value
     pmr.overtime_base_unpaid = global_pay and input_type == SalaryType.MONTHLY
 
     # Update the record
