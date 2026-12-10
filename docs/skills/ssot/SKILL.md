@@ -176,9 +176,18 @@ SSOT.input {
     termination_details: string?         // נסיבות הפסקת העבודה. שורה חדשה = פסקה חדשה
     plaintiff_gender: "male" | "female"  // תובע / תובעת (ברירת מחדל male). לשון כתב התביעה בלבד
     defendant_gender: "female" | "male"  // נתבעת / נתבע (ברירת מחדל female). לשון כתב התביעה בלבד
+    work_permit: "with" | "without" | null  // אישור עבודה. רק "with" (ועם תלושים) מביא לכתב התביעה את
+                                         // הסעיף על דו"חות אגף המת"ש ואת הדיווח החלקי למשרד התמ"ת
+    managers: List<{ role: string, name: string }>  // מי ניהל את התובע בשוטף. ריק = מקום למילוי
+    payslips: "received" | "none" | "fictitious" | null  // תלושי שכר. none / fictitious = נכלל
+                                         // רכיב פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר. null = לא צוין
+    no_employment_notice: bool           // לא נחתם הסכם עבודה ולא נמסרה הודעה לעובד = סעיף עובדתי ורכיב
+                                         // פיצויים לפי חוק הודעה לעובד
     manual_items: Map<string, decimal>   // רכיבים שהתוכנה לא מחשבת, סכום לכל רכיב:
                                          // unpaid_wages, prior_notice, unlawful_dismissal,
-                                         // section_26, notice_law. נכנסים לכתב התביעה ולסכום שבו בלבד
+                                         // section_26, notice_law. נכנסים לכתב התביעה ולסכום שבו בלבד.
+                                         // section_26 / notice_law נכללים רק לפי payslips /
+                                         // no_employment_notice; בלי סכום = 5,000 / 15,000
   }
 
   // ═══ תחשיבים חלופיים לשעות נוספות (למשא ומתן בלבד, overtime-calculation/SKILL.md) ═══
