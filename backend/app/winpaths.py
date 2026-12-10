@@ -183,7 +183,7 @@ def _target_rect(app_hwnd: int, hwnd: int) -> tuple[int, int, int, int]:
 
     user32.MonitorFromWindow.restype = wintypes.HMONITOR  # a 64-bit handle, not an int
     user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
-    user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.c_void_p]
+    user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(MONITORINFO)]
     monitor = user32.MonitorFromWindow(app_hwnd or hwnd, 2)  # MONITOR_DEFAULTTONEAREST
     info = MONITORINFO()
     info.cbSize = ctypes.sizeof(MONITORINFO)
