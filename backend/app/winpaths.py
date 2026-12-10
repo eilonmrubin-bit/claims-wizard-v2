@@ -1,6 +1,8 @@
 """Windows folders and Explorer, for the local desktop program."""
 
 import ctypes
+import json
+import os
 import subprocess
 import threading
 import time
@@ -48,95 +50,205 @@ def exports_dir() -> Path:
     return documents_dir() / EXPORTS_FOLDER_NAME
 
 
-def save_and_open(content: bytes, file_name: str) -> Path | None:
-    """Save an exported file in the exports folder and open it in its program (Word/Excel).
+class FileInUse(Exception):
+    """The file must be replaced but Word/Excel holds it open."""
+
+
+def _exports_index_file() -> Path:
+    return Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ClaimsWizard" / "exports.json"
+
+
+def _read_index() -> dict:
+    try:
+        data = json.loads(_exports_index_file().read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_index(index: dict) -> None:
+    try:
+        f = _exports_index_file()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass  # next time the file is made again, nothing worse
+
+
+def save_export(content: bytes, file_name: str, fingerprint: str, folder: Path) -> tuple[Path, str]:
+    """Put an export in folder, reusing the file already there when nothing changed.
+
+    fingerprint identifies what the file was made from (case data + program version). Answers
+    (path, status): "existing" when the file of this name was made from the same data (kept as is,
+    with any edits the user made in it), "replaced" when it was made from other data, "created"
+    when there was none. Raises FileInUse when it must be replaced but is open in Word/Excel.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / file_name
+    index = _read_index()
+    key = str(path).lower()
+    if path.is_file() and index.get(key) == fingerprint:
+        return path, "existing"
+    status = "replaced" if path.exists() else "created"
+    tmp = folder / f"~{os.getpid()}-{file_name}.tmp"
+    tmp.write_bytes(content)
+    try:
+        os.replace(tmp, path)
+    except PermissionError:
+        tmp.unlink(missing_ok=True)
+        raise FileInUse(file_name)
+    index[key] = fingerprint
+    _write_index(index)
+    return path, status
+
+
+def save_and_open(content: bytes, file_name: str, fingerprint: str) -> tuple[Path, str] | None:
+    """Save an exported file in the exports folder (see save_export) and open it in Word/Excel.
 
     Written by this process, the file carries no "downloaded from the internet" mark, so Office
-    opens it for editing (no Protected View). A same-named file is replaced; when it is open in
-    Word/Excel (locked), the new one gets " (2)", " (3)"... None when not on Windows.
+    opens it for editing (no Protected View). None when not on Windows.
     """
     if sys.platform != "win32":
         return None
-    folder = exports_dir()
-    folder.mkdir(parents=True, exist_ok=True)
-    stem, suffix = Path(file_name).stem, Path(file_name).suffix
-    path = folder / file_name
-    for n in range(2, 100):
-        try:
-            path.write_bytes(content)
-            break
-        except PermissionError:
-            path = folder / f"{stem} ({n}){suffix}"
-    else:
-        raise PermissionError(str(folder))
-    import os
+    path, status = save_export(content, file_name, fingerprint, exports_dir())
     os.startfile(path)  # type: ignore[attr-defined]
-    return path
+    return path, status
 
 
 def show_in_explorer(path: Path) -> bool:
-    """Open the file's folder with the file selected. False when not on Windows."""
+    """Open the file's folder with the file selected, in front of the program, at a moderate size
+    in the middle of the screen. False when not on Windows."""
     if sys.platform != "win32":
         return False
+    try:
+        before = set(_explorer_windows())
+        app_hwnd = ctypes.windll.user32.GetForegroundWindow()  # the program's window (the click was there)
+    except Exception:
+        before, app_hwnd = set(), 0
     subprocess.Popen(["explorer", f"/select,{path}"])
-    # Explorer opens behind the program's window (this background process may not give it the
-    # foreground): find its window and bring it to the front
-    threading.Thread(target=_raise_explorer, args=(path.parent.name,), daemon=True).start()
+    threading.Thread(target=_place_explorer, args=(before, path.parent.name, app_hwnd), daemon=True).start()
     return True
 
 
-def _raise_explorer(folder_title: str) -> None:
-    """Put the frontmost Explorer window titled folder_title in front (waits up to 5 s for it)."""
+def _explorer_windows() -> list[int]:
+    """Visible Explorer folder windows, front to back."""
+    from ctypes import wintypes
+    user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+    found: list[int] = []
+
+    def visit(hwnd, _):
+        cls = ctypes.create_unicode_buffer(64)
+        user32.GetClassNameW(hwnd, cls, 64)
+        if cls.value == "CabinetWClass" and user32.IsWindowVisible(hwnd):
+            found.append(hwnd)
+        return True
+
+    user32.EnumWindows(ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(visit), 0)
+    return found
+
+
+def _window_title(hwnd: int) -> str:
+    buf = ctypes.create_unicode_buffer(512)
+    ctypes.windll.user32.GetWindowTextW(hwnd, buf, 512)  # type: ignore[attr-defined]
+    return buf.value
+
+
+def _find_explorer(before: set[int], folder_title: str) -> int | None:
+    """The Explorer window that opened: a new one, else one already showing the folder.
+
+    The title is not compared exactly: Windows 11 adds " - File Explorer" (in the Windows language)
+    and with tabs it can name another tab.
+    """
+    windows = _explorer_windows()
+    new = [h for h in windows if h not in before]
+    if new:
+        return new[0]
+    for h in windows:
+        if folder_title in _window_title(h):
+            return h
+    return None
+
+
+def _target_rect(app_hwnd: int, hwnd: int) -> tuple[int, int, int, int]:
+    """60% of the work area of the program's screen, centred (physical pixels)."""
+    from ctypes import wintypes
+    user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+
+    class MONITORINFO(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
+                    ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+
+    monitor = user32.MonitorFromWindow(app_hwnd or hwnd, 2)  # MONITOR_DEFAULTTONEAREST
+    info = MONITORINFO()
+    info.cbSize = ctypes.sizeof(MONITORINFO)
+    user32.GetMonitorInfoW(monitor, ctypes.byref(info))
+    work = info.rcWork
+    ww, wh = work.right - work.left, work.bottom - work.top
+    w, h = int(ww * 0.6), int(wh * 0.6)
+    return work.left + (ww - w) // 2, work.top + (wh - h) // 2, w, h
+
+
+def _place_explorer(before: set[int], folder_title: str, app_hwnd: int) -> None:
+    """Wait for the Explorer window (up to 6 s), size it, centre it and put it in front."""
     try:
-        import ctypes
-        from ctypes import wintypes
-
         user32 = ctypes.windll.user32  # type: ignore[attr-defined]
-        enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-
-        def find() -> int | None:
-            found: list[int] = []
-
-            def visit(hwnd, _):
-                cls = ctypes.create_unicode_buffer(64)
-                user32.GetClassNameW(hwnd, cls, 64)
-                if cls.value == "CabinetWClass" and user32.IsWindowVisible(hwnd):
-                    title = ctypes.create_unicode_buffer(512)
-                    user32.GetWindowTextW(hwnd, title, 512)
-                    if title.value.strip() == folder_title:
-                        found.append(hwnd)
-                        return False  # windows are listed front to back: the first is the newest
-                return True
-
-            user32.EnumWindows(enum_proc(visit), 0)
-            return found[0] if found else None
-
-        for _ in range(25):
-            hwnd = find()
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        # Physical pixels on every screen (the program's process may run DPI-unaware at 125%)
+        try:
+            user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))  # PER_MONITOR_AWARE_V2
+        except Exception:
+            pass
+        hwnd = None
+        for i in range(30):
+            time.sleep(0.2)
+            new = [h for h in _explorer_windows() if h not in before]
+            hwnd = new[0] if new else (_find_explorer(before, folder_title) if i >= 8 else None)
             if hwnd:
                 break
-            time.sleep(0.2)
-        else:
+        if not hwnd:
             return
-        time.sleep(0.2)  # let Explorer finish activating
-        if user32.IsIconic(hwnd):
-            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-        # A background process may not take the foreground; sharing the input queue of the
-        # foreground window's thread (the program's window) lets it
-        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
-        fg_thread = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
-        own_thread = kernel32.GetCurrentThreadId()
-        attached = bool(fg_thread) and fg_thread != own_thread and user32.AttachThreadInput(own_thread, fg_thread, True)
-        try:
-            user32.BringWindowToTop(hwnd)
-            ok = user32.SetForegroundWindow(hwnd)
-        finally:
-            if attached:
-                user32.AttachThreadInput(own_thread, fg_thread, False)
-        if not ok:
-            # Last resort: a key event also allows it (a bare Alt press and release)
-            user32.keybd_event(0x12, 0, 0, 0)
-            user32.keybd_event(0x12, 0, 0x0002, 0)
-            user32.SetForegroundWindow(hwnd)
+
+        SW_RESTORE, HWND_TOPMOST, HWND_NOTOPMOST = 9, -1, -2
+        SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SWP_NOACTIVATE = 0x2, 0x1, 0x40, 0x10
+
+        def place() -> None:
+            if user32.IsIconic(hwnd) or user32.IsZoomed(hwnd):
+                user32.ShowWindow(hwnd, SW_RESTORE)
+            x, y, w, h = _target_rect(app_hwnd, hwnd)
+            # Topmost and back: always allowed, and puts it above the program even when Windows
+            # refuses to hand it the keyboard focus
+            user32.SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_SHOWWINDOW | SWP_NOACTIVATE)
+            user32.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
+
+        def activate() -> bool:
+            if user32.GetForegroundWindow() == hwnd:
+                return True
+            fg_thread = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
+            own_thread = kernel32.GetCurrentThreadId()
+            attached = bool(fg_thread) and fg_thread != own_thread and user32.AttachThreadInput(own_thread, fg_thread, True)
+            try:
+                user32.BringWindowToTop(hwnd)
+                user32.SetForegroundWindow(hwnd)
+            finally:
+                if attached:
+                    user32.AttachThreadInput(own_thread, fg_thread, False)
+            if user32.GetForegroundWindow() != hwnd:
+                user32.SwitchToThisWindow(hwnd, True)
+            return user32.GetForegroundWindow() == hwnd
+
+        time.sleep(0.15)  # Explorer applies its remembered size as the window opens
+        place()
+        activate()
+        # Explorer can still restore its remembered (maximized) size a moment later: check again
+        for _ in range(4):
+            time.sleep(0.25)
+            x, y, w, h = _target_rect(app_hwnd, hwnd)
+            from ctypes import wintypes
+            r = wintypes.RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(r))
+            if user32.IsZoomed(hwnd) or abs(r.right - r.left - w) > 8 or abs(r.bottom - r.top - h) > 8:
+                place()
+            if user32.GetForegroundWindow() != hwnd:
+                activate()
     except Exception:
-        pass  # the folder is open anyway, only not in front
+        pass  # the folder is open anyway, only not placed

@@ -109,7 +109,7 @@ class TestOpenInWord:
 
     def test_open_off_windows_answers_the_file(self, monkeypatch):
         from app import winpaths
-        monkeypatch.setattr(winpaths, "save_and_open", lambda content, name: None)  # as off Windows; the release build runs on Windows
+        monkeypatch.setattr(winpaths, "save_and_open", lambda content, name, fp: None)  # as off Windows; the release build runs on Windows
         ssot = _computed_ssot(termination_reason="fired")
         response = client.post("/export/claim", json={"ssot": ssot, "open": True, "file_name": "כתב תביעה.docx"})
         assert response.status_code == 200
@@ -119,11 +119,11 @@ class TestOpenInWord:
         from app import winpaths
         opened = []
 
-        def fake_save(content, name):
+        def fake_save(content, name, fp):
             path = tmp_path / name
             path.write_bytes(content)
             opened.append(path)
-            return path
+            return path, "created"
 
         monkeypatch.setattr(winpaths, "save_and_open", fake_save)
         ssot = _computed_ssot(termination_reason="fired")
@@ -258,6 +258,59 @@ class TestSeveralPatterns:
         assert "ככלל, עבד התובע חמישה ימים בשבוע ושעות העבודה הרגילות של התובע היו מהשעה 08:00 ועד לשעה 17:00 " \
                "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (סה\"כ 8.5 שעות נטו)." in text
         assert "[שעת התחלה]" not in text
+
+
+class TestReuseExport:
+    """User 10.12.2026: the button opens the file made earlier; when the data changed, it is replaced."""
+
+    def _setup(self, monkeypatch, tmp_path):
+        from app import winpaths
+        monkeypatch.setattr(winpaths.sys, "platform", "win32")
+        monkeypatch.setattr(winpaths, "exports_dir", lambda: tmp_path / "exports")
+        monkeypatch.setattr(winpaths, "_exports_index_file", lambda: tmp_path / "exports.json")
+        opened = []
+        monkeypatch.setattr(winpaths.os, "startfile", lambda p: opened.append(p), raising=False)
+        return opened
+
+    def _post(self, ssot):
+        return client.post("/export/claim", json={"ssot": ssot, "open": True, "file_name": "כתב תביעה.docx"})
+
+    def test_same_data_reopens_the_file_with_its_edits(self, monkeypatch, tmp_path):
+        opened = self._setup(monkeypatch, tmp_path)
+        ssot = _computed_ssot(termination_reason="fired")
+        assert self._post(ssot).json()["status"] == "created"
+        path = tmp_path / "exports" / "כתב תביעה.docx"
+        path.write_bytes(b"edited in Word")
+        assert self._post(ssot).json()["status"] == "existing"
+        assert path.read_bytes() == b"edited in Word"
+        assert opened == [path, path]
+
+    def test_changed_data_replaces_the_file(self, monkeypatch, tmp_path):
+        self._setup(monkeypatch, tmp_path)
+        ssot = _computed_ssot(termination_reason="fired")
+        self._post(ssot)
+        path = tmp_path / "exports" / "כתב תביעה.docx"
+        path.write_bytes(b"old")
+        ssot["input"]["claim_document"] = {"case_number": "123-45"}
+        assert self._post(ssot).json()["status"] == "replaced"
+        assert path.read_bytes()[:2] == b"PK"
+
+    def test_file_open_in_word_asks_to_close_it(self, monkeypatch, tmp_path):
+        from app import winpaths
+        self._setup(monkeypatch, tmp_path)
+        ssot = _computed_ssot(termination_reason="fired")
+        self._post(ssot)
+        ssot["input"]["claim_document"] = {"case_number": "123-45"}
+
+        def locked(src, dst):
+            raise PermissionError(dst)
+
+        monkeypatch.setattr(winpaths.os, "replace", locked)
+        response = self._post(ssot)
+        assert response.status_code == 409
+        assert "יש לסגור אותו ב-Word" in response.json()["detail"]
+        assert not list((tmp_path / "exports").glob("*.tmp"))
+        assert not list((tmp_path / "exports").glob("*(2)*"))
 
 
 class TestShowInFolder:

@@ -3,6 +3,8 @@
  *
  * In the Windows program the server saves the file in Documents\אשף התביעות and opens it
  * in Word/Excel itself: no download bar, no "Protected View", no searching in Downloads.
+ * When a file of the same name was made from the same data, that file is opened as is; when the
+ * data changed, it is replaced (if it is open in Word/Excel, the server asks to close it).
  * Elsewhere (development in a browser) the server answers the file and the browser downloads it.
  */
 import { message } from 'antd';
@@ -46,7 +48,13 @@ export async function exportAndOpen(
   if ((r.headers.get('Content-Type') || '').includes('application/json')) {
     const info = await r.clone().json().catch(() => null);
     if (info?.opened) {
-      message.success(`נפתח ב-${program}. נשמר בתיקייה מסמכים › אשף התביעות`);
+      message.success(
+        info.status === 'existing'
+          ? `הקובץ הקיים נפתח ב-${program}, כי הנתונים לא השתנו מאז שנוצר.`
+          : info.status === 'replaced'
+            ? `הנתונים השתנו, ולכן הקובץ הישן הוחלף בחדש. הוא נפתח ב-${program}.`
+            : `הקובץ נפתח ב-${program}. הוא נשמר בתיקייה מסמכים › אשף התביעות.`,
+      );
       window.dispatchEvent(new CustomEvent(EXPORT_SAVED, { detail: { requested: fileName, saved: info.file_name } }));
       return r;
     }
