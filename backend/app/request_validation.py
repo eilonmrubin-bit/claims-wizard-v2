@@ -175,15 +175,34 @@ def _validate_lodging_nights(
                 break
 
 
+def _latest_employment_end(periods: Any) -> date | None:
+    """Latest valid employment-period end, or None."""
+    ends = []
+    for period in periods if isinstance(periods, list) else []:
+        if isinstance(period, dict) and isinstance(period.get("end"), str):
+            try:
+                ends.append(date.fromisoformat(period["end"].strip()[:10]))
+            except ValueError:
+                pass
+    return max(ends) if ends else None
+
+
 def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
     """Return a list of Hebrew validation errors for a /calculate request (empty = OK)."""
     errors: list[dict[str, Any]] = []
 
-    _parse_date_field(data.get("filing_date"), "תאריך הגשת התביעה", "תאריך", errors)
+    filing = _parse_date_field(data.get("filing_date"), "תאריך הגשת התביעה", "תאריך", errors)
     # Re-word the filing-date messages: "תאריך הגשת התביעה: חסר תאריך" -> clearer wording
     for e in errors:
         if e["type"] == "missing_date":
             e["message"] = "חסר תאריך הגשת התביעה"
+    # The claim is filed after the work ended, never before (user decision 10.12.2026)
+    work_end = _latest_employment_end(data.get("employment_periods"))
+    if filing and work_end and filing < work_end:
+        errors.append(_error(
+            "filing_before_end",
+            f"תאריך הגשת התביעה ({fmt_date(filing)}) לפני סיום העבודה ({fmt_date(work_end)})",
+        ))
 
     for axis in _AXES:
         _validate_ranges(data.get(axis), axis, errors)

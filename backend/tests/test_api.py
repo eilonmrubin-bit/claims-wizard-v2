@@ -433,6 +433,18 @@ class TestErrorHandling:
         assert response.status_code == 400
         return [e["message"] for e in response.json()["detail"]["errors"]]
 
+    def test_filing_date_before_end_of_work_is_rejected(self):
+        input_data = create_valid_input()
+        end = max(p["end"] for p in input_data["employment_periods"])
+        input_data["filing_date"] = "2000-01-01" if end > "2000-01-01" else end
+        messages = self._messages(input_data)
+        assert len(messages) == 1 and "לפני סיום העבודה" in messages[0]
+
+    def test_filing_date_on_end_of_work_is_accepted(self):
+        input_data = create_valid_input()
+        input_data["filing_date"] = max(p["end"] for p in input_data["employment_periods"])
+        assert client.post("/calculate", json=input_data).status_code == 200
+
     def test_missing_filing_date_is_a_hebrew_validation_error(self):
         for value in (None, ""):
             input_data = create_valid_input()
