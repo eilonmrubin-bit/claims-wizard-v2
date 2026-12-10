@@ -1246,6 +1246,35 @@ class Builder(PeriodSections):
         lines += [self.calc_line(f"{d}: {t}.") for d, t in spans]
         return lines
 
+    def interest_lines(self) -> None:
+        """The bottom line of every cause of action ends with "בתוספת ריבית והצמדה כדין"
+        (user, 10.12.2026). The line is the section's last paragraph with an amount in ₪."""
+        dd = self.doc
+        end = dd.find(lambda s: s.startswith("סך חובותיה של הנתבעת"))
+        blocks = dd.blocks
+        end_i = blocks.index(end) if end is not None else len(blocks)
+        extra = ("דמי נסיעות:", "השלמה לשכר מינימום:", 'אש"ל:')
+        heads = sorted(i for i, b in enumerate(blocks[:end_i]) if b.tag == q("p") and (
+            any(ptext(b).startswith(h) for h in HEADINGS.values()) or ptext(b).strip() in extra))
+        for a, b in zip(heads, heads[1:] + [end_i]):
+            last = next((x for x in reversed(blocks[a + 1:b]) if x.tag == q("p") and "₪" in ptext(x)), None)
+            if last is None:
+                continue
+            text = ptext(last)
+            if "ריבית" in text:
+                if "₪. בתוספת ריבית" in text:  # template typo (severance)
+                    replace_text_in_para(last, "₪. בתוספת ריבית", "₪ בתוספת ריבית")
+                continue
+            ts = [t for t in last.iter(q("t")) if t.text]
+            if not ts:
+                continue
+            t = ts[-1]
+            body = t.text.rstrip()
+            if body.endswith("."):
+                t.text = body[:-1] + " בתוספת ריבית והצמדה כדין."
+            else:
+                t.text = body + " בתוספת ריבית והצמדה כדין."
+
     def manual_sections(self) -> None:
         c = self.c
         fields = {"unpaid_wages": 'סה"כ השלמת שכר', "prior_notice": "סכום הודעה מוקדמת",
@@ -1302,6 +1331,7 @@ class Builder(PeriodSections):
         self.holidays()
         self.extra_rights()
         self.manual_sections()
+        self.interest_lines()
         self.summary()
         apply_gender(self.doc.root, self.c.cd.get("plaintiff_gender") == "female",
                      self.c.cd.get("defendant_gender") == "male")

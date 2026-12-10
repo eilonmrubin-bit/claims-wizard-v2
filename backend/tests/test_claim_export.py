@@ -839,3 +839,23 @@ def test_cut_month_travel_days_rounded_down():
     assert pm and all(float(x["claimable_units"]) == int(float(x["claimable_units"])) for x in pm)
     line = next(p for p in paras if " ימים * " in p and "₪" in p and "22.60" in p)
     assert re.match(r"^[\d,]+ ימים", line)
+
+
+def test_every_cause_bottom_line_adds_interest():
+    """Each cause of action's last amount line ends with "בתוספת ריבית והצמדה כדין" (user, 10.12.2026)."""
+    from app.export.claim_docx import HEADINGS
+    ssot = _computed_ssot(termination_reason="fired")
+    ssot["input"]["claim_document"] = {"manual_items": {"prior_notice": 5000, "unpaid_wages": 1000}}
+    ps = [p for p in _paragraphs(_export(ssot)) if p.strip()]
+    end = next(i for i, p in enumerate(ps) if p.startswith("סך חובותיה"))
+    extra = ("דמי נסיעות:", "השלמה לשכר מינימום:", 'אש"ל:')
+    last, cur = {}, None
+    for p in ps[:end]:
+        if any(p.startswith(h) for h in HEADINGS.values()) or p.strip() in extra:
+            cur = p
+        elif cur and "₪" in p:
+            last[cur] = p
+    assert len(last) >= 4
+    for head, line in last.items():
+        assert "ריבית" in line, (head, line)
+    assert "₪. בתוספת" not in "\n".join(ps)
