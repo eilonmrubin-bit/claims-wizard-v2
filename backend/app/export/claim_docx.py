@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from app.export.claim_docx_periods import PeriodSections
+from app.modules.salary_conversion import get_minimum_wage
 from app.export.claim_grammar import apply_gender
 
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "claim_template.docx"
@@ -635,7 +636,13 @@ class Builder(PeriodSections):
         p = dd.starts("התובע עבד בשרות הנתבעת")
         if p is not None:
             fill(p, "תפקיד", c.cd.get("job_title"))
-            if not self.employment_sentence(p) and c.first_day:
+            single = not self.employment_sentence(p)
+            if (single and c.first_day and c.last_day
+                    and (c.first_day.year, c.first_day.month) == (c.last_day.year, c.last_day.month)):
+                # Started and ended in the same month: "בחודש X" instead of "from X to X"
+                replace_text_in_para(p, "החל מ- [תחילת העבודה] ועד לחודש [סיום העבודה]",
+                                     f"בחודש {month_name(c.first_day)}")
+            if single and c.first_day:
                 fill(p, "תחילת העבודה", month_name(c.first_day))
             if c.last_day:
                 fill(p, "סיום העבודה", month_name(c.last_day))
@@ -644,6 +651,10 @@ class Builder(PeriodSections):
                 "resigned_as_fired": "התפטר התובע בנסיבות המזכות אותו בפיצויי פיטורים",
                 "resigned": "התפטר התובע",
             }.get(c.termination or ""))
+            if c.months == 0:
+                replace_text_in_para(p, "כ-[מס' חודשים] חודשים", "פחות מחודש")
+            elif c.months == 1:
+                replace_text_in_para(p, "כ-[מס' חודשים] חודשים", "כחודש")
             fill(p, "מס' חודשים", str(c.months) if c.months else None)
             fill(p, "מס' שנים", num(c.years))
         self.min_wage_table()
@@ -661,20 +672,31 @@ class Builder(PeriodSections):
         start = d(win.get("effective_window_start")) if win else None
         if start:
             pmrs = [r for r in pmrs if tuple(r["month"]) >= (start.year, start.month)]
-        if pmrs and not any(r.get("minimum_applied") for r in pmrs):
+        if not any(r.get("minimum_applied") for r in pmrs):
             # The salary was above the minimum in the claim period: no minimum-wage section (user, 10.12.2026)
             h, end = dd.starts("שכר מינימום ענפי"), dd.starts("תנאי עבודה")
             if h is not None and end is not None:
                 blocks = dd.blocks
                 dd.remove(*blocks[blocks.index(h):blocks.index(end)])
             return
+        # One row per run of consecutive months with the same legal minimum. The value is
+        # the law's full-time minimum for the month (the PMR value is scaled by job scope
+        # or by the hours of a day), each month once even when it has several PMRs, and a
+        # break in employment starts a new row.
         groups: list[dict] = []
+        seen: set = set()
         for r in pmrs:
-            key = (r.get("minimum_wage_type"), r.get("minimum_wage_value"))
             m = tuple(r["month"])
-            if groups and groups[-1]["key"] == key:
-                if groups[-1]["months"][-1] != m:
-                    groups[-1]["months"].append(m)
+            if m in seen:
+                continue
+            seen.add(m)
+            typ = "monthly" if r.get("minimum_wage_type") == "monthly" else "hourly"
+            key = (typ, get_minimum_wage(date(m[0], m[1], 1), typ))
+            prev = groups[-1] if groups else None
+            consecutive = prev is not None and (
+                (prev["months"][-1][0] * 12 + prev["months"][-1][1]) + 1 == m[0] * 12 + m[1])
+            if prev and prev["key"] == key and consecutive:
+                prev["months"].append(m)
             else:
                 groups.append({"key": key, "months": [m]})
         table = None
@@ -747,6 +769,9 @@ class Builder(PeriodSections):
         shifts = sum(int(m.get("shifts_count") or 0) for m in mb)
         months_with = len([m for m in mb if float(m.get("ot_hours") or 0) > 0]) or 1
         for p in body:
+            if ot_hours / months_with < 0.05:
+                # Only rest-day / holiday premiums, no overtime hours: no "about 0 hours" phrase
+                replace_text_in_para(p, " ([היקף השעות הנוספות])", "")
             fill(p, "היקף השעות הנוספות", f"בממוצע כ-{num(ot_hours / months_with, 1)} שעות נוספות בחודש")
             fill(p, "ימי עבודה", f"{shifts:,}" if shifts else None)
         p = self.para_in(body, "כאמור, עמד שכרו")

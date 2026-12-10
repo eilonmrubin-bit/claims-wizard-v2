@@ -113,6 +113,8 @@ A calendar year is **partial** if:
 partial_fraction = actual_work_days_in_year_Y / full_year_work_days_in_year_Y
 ```
 
+**Year part shorter than a week** (user decision 10.12.2026): when the part of year Y inside employment contains no Sunday (e.g. employment ends Wed 03.01), the week it falls in sets the week type, so the worked days still get their share. The results show for every partial year "X ימי עבודה מתוך Y בשנה מלאה".
+
 `full_year_work_days_in_year_Y` = total work days that would be worked if employed all year under the applicable pattern(s).
 
 If multiple employment periods fall in one calendar year, sum their actual work days for the numerator. The denominator is always the full year's work days.

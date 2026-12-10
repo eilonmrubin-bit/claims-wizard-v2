@@ -187,7 +187,8 @@ class PeriodSections:
             items.append(f"{tl.lead(k)} – {money(float(t.get('amount') or 0))} ₪{net} {unit.get(typ, '')}{basis}"
                          + (";" if k == 0 else "."))
         def h(x: tuple[float, bool]) -> str:
-            return ("בממוצע כ-" if x[1] else "") + f"{x[0]:,.3f} ₪"
+            # "על כ-X ₪ בממוצע" (not "על בממוצע כ-X")
+            return f"כ-{x[0]:,.3f} ₪ בממוצע" if x[1] else f"{x[0]:,.3f} ₪"
         per = f"{in_period(0)} על {h(hourlies[0])} ו{in_period(1)} על {h(hourlies[1])}"
         if any(b.tier.get("net_or_gross") == "net" for b in tl.blocks):
             after = ["התובע יבסס תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% משכר זה, "
@@ -425,8 +426,11 @@ class PeriodSections:
         from app.export.claim_docx import fill, replace_text_in_para, runs as runs_of, q, _parent_of
         tl = self.tl
         replace_text_in_para(p, "כששכרו היומי עומד על [שכר שעתי]", "כששכרו השעתי עומד על [שכר שעתי]")
-        if per_day:
+        if per_day and round(per_day, 2) > 0:
             replace_text_in_para(p, "(וסה\"כ [שעות נוספות ליום] שעות", f"(וסה\"כ בממוצע {approx(per_day, 2)} שעות")
+        else:
+            # No overtime hours (only rest-day / holiday premiums): drop the hours-per-day remark
+            replace_text_in_para(p, " (וסה\"כ [שעות נוספות ליום] שעות מדי יום)", "")
         pmrs = self.c.s.get("period_month_records") or []
 
         def wage(b) -> tuple[float, float, bool]:
@@ -443,7 +447,7 @@ class PeriodSections:
             return
         if len(runs) == 1:
             dly, hrl, avg = wage(runs[0].blocks[0])
-            pre = "בממוצע כ-" if avg else ""
+            pre = "כ-" if avg else ""   # "על כ-X ₪" (not "על בממוצע כ-X ₪")
             fill(p, "שכר יומי", pre + money(dly) if dly else None)
             fill(p, "שכר שעתי", pre + money(hrl) if hrl else None)
             fill(p, "תוספת לשעה", pre + money(hrl * 0.25) if hrl else None)

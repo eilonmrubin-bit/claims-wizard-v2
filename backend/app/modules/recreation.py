@@ -201,19 +201,38 @@ def _compute_avg_scope_for_year(
     year_start: date,
     year_end: date,
     month_aggregates: list[MonthAggregate],
+    employment_periods: list[EmploymentPeriod] | None = None,
 ) -> Decimal:
     """Compute weighted average job scope for an employment year.
 
     Uses month_aggregates to get job_scope per month, weighted by the
     fraction of each month that falls within the employment year.
+
+    Only months in which the worker was employed every day count (user decision
+    10.12.2026, recreation/SKILL.md §Step 5): a first or last partial month, or a
+    month cut by a break, has a diluted job scope and is left out. If no month is
+    whole, all months with employment are used.
     """
     if not month_aggregates:
         return Decimal("1")  # Default to full scope if no data
 
+    def month_bounds(ym: tuple[int, int]) -> tuple[date, date]:
+        y, m = ym
+        end = date(y + 1, 1, 1) if m == 12 else date(y, m + 1, 1)
+        return date(y, m, 1), end - timedelta(days=1)
+
+    candidates = month_aggregates
+    if employment_periods:
+        employed = [ma for ma in month_aggregates
+                    if any(ep.start <= month_bounds(ma.month)[1] and ep.end >= month_bounds(ma.month)[0]
+                           for ep in employment_periods)]
+        whole = [ma for ma in employed if _is_fully_employed(*month_bounds(ma.month), employment_periods)]
+        candidates = whole or employed or month_aggregates
+
     total_weight = Decimal("0")
     weighted_sum = Decimal("0")
 
-    for ma in month_aggregates:
+    for ma in candidates:
         year, month = ma.month
 
         # Calculate month boundaries
@@ -365,8 +384,18 @@ def compute_recreation(
     employment_end = max(ep.end for ep in employment_periods)
 
     # Step 1: Check waiting period (1 full year) — only where the industry has one
-    total_days = (employment_end - employment_start).days + 1
-    if waiting_period and total_days < 365:
+    # A full year = 12 whole months fully employed, counted from the start date; a break
+    # between periods counts nowhere (user decision 10.12.2026). Not a fixed 365 days:
+    # 01.01–30.12 of a leap year is 365 days but not a full year.
+    whole_months = 0
+    slot = 0
+    while _add_months(employment_start, slot) <= employment_end and whole_months < 12:
+        slot_start = _add_months(employment_start, slot)
+        slot_end = _add_months(employment_start, slot + 1) - timedelta(days=1)
+        if slot_end <= employment_end and _is_fully_employed(slot_start, slot_end, employment_periods):
+            whole_months += 1
+        slot += 1
+    if waiting_period and whole_months < 12:
         result.entitled = False
         result.not_entitled_reason = "תקופת העסקה פחות משנה"
         return result
@@ -407,6 +436,7 @@ def compute_recreation(
             emp_year.start,
             emp_year.end,
             month_aggregates,
+            employment_periods,
         )
 
         # Step 7: Calculate entitled days

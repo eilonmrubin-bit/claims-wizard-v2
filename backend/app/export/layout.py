@@ -328,7 +328,9 @@ class Ctx:
         self.worker = " ".join(x for x in [pd.get("first_name"), pd.get("last_name")] if x) or "התובע"
         self.defendant = dd.get("name") or "הנתבע"
         self.case_line = f"{self.worker} נ' {self.defendant}"
-        self.filing = d(self.inp["filing_date"])
+        # No filing date entered: limitation used the calculation date (timeline_data)
+        tl = (ssot.get("limitation_results") or {}).get("timeline_data") or {}
+        self.filing = d(self.inp.get("filing_date") or tl.get("filing_date"))
         lim = ssot.get("limitation_results") or {}
         self.windows = {w["type_id"]: w for w in lim.get("windows", [])}
         self.per_right_lim = lim.get("per_right", {})
