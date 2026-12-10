@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, Modal, Segmented, Switch, message } from 'antd';
+import { Button, Modal, Segmented, Slider, Switch, message } from 'antd';
 import {
   BarChartOutlined,
   BgColorsOutlined,
@@ -14,7 +14,7 @@ import {
 import ShortcutTable from './ShortcutTable';
 import UpdatesSettings from './UpdatesSettings';
 import { KeyboardGlyph } from './StatusGlyph';
-import { usePreferences, useThemePreference } from '../preferences';
+import { UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_STEP, usePreferences, useThemePreference } from '../preferences';
 import type { Preferences } from '../preferences';
 
 interface Info {
@@ -50,7 +50,7 @@ function Row({ title, help, children }: { title: string; help?: ReactNode; child
 
 /** Program settings. Every change is saved at once; window settings apply from the next start. */
 export default function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { prefs, update, reset } = usePreferences();
+  const { prefs, update, reset, preview } = usePreferences();
   const themeChoice = useThemePreference();
   const [section, setSection] = useState<SectionKey>('look');
   const [info, setInfo] = useState<Info | null>(null);
@@ -130,12 +130,23 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                   ]}
                 />
               </Row>
-              <Row title="גודל תצוגה">
-                <Segmented
-                  value={prefs.ui_scale}
-                  onChange={(v) => set({ ui_scale: v as Preferences['ui_scale'] })}
-                  options={[90, 100, 110, 125, 150].map((n) => ({ value: n, label: `${n}%` }))}
-                />
+              <Row title="גודל תצוגה" help="גם Ctrl + גלגלת העכבר.">
+                <div className="scale-control">
+                  <Slider
+                    min={UI_SCALE_MIN}
+                    max={UI_SCALE_MAX}
+                    step={UI_SCALE_STEP}
+                    value={prefs.ui_scale}
+                    marks={{ [UI_SCALE_MIN]: `${UI_SCALE_MIN}%`, 100: '100%', [UI_SCALE_MAX]: `${UI_SCALE_MAX}%` }}
+                    tooltip={{ formatter: (v) => `${v}%` }}
+                    onChange={(v) => preview({ ui_scale: v })}
+                    onChangeComplete={(v) => set({ ui_scale: v })}
+                  />
+                  <span className="scale-value" dir="ltr">{prefs.ui_scale}%</span>
+                  <Button size="small" disabled={prefs.ui_scale === 100} onClick={() => set({ ui_scale: 100 })}>
+                    ברירת מחדל
+                  </Button>
+                </div>
               </Row>
               <Row title="אנימציות">
                 <Switch

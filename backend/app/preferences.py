@@ -13,7 +13,7 @@ from pathlib import Path
 
 SCHEMA: dict[str, tuple] = {
     "theme": ("light", "dark", "system"),
-    "ui_scale": (90, 100, 110, 125, 150),
+    "ui_scale": tuple(range(80, 155, 5)),   # 80%–150% in steps of 5 (slider, Ctrl + wheel)
     "motion": ("on", "off"),
     "start_screen": ("home", "list"),
     "help_mode": ("hover", "click"),
