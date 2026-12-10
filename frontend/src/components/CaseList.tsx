@@ -37,6 +37,7 @@ import {
 } from '@ant-design/icons';
 import { pickAndImportCase, shareCase } from '../app/caseTransfer';
 import AppLogo from './AppLogo';
+import AppTitle from './AppTitle';
 
 const { Text, Title } = Typography;
 const { Search } = Input;
@@ -356,7 +357,7 @@ const CaseList: React.FC<CaseListProps> = ({
           </p>
         </Modal>
       </Card>
-      <div className="case-list-logo" aria-hidden="true"><div className="case-list-logo-inner"><AppLogo size={144} /></div></div>
+      <div className="case-list-logo" aria-hidden="true"><div className="case-list-logo-inner"><AppLogo size={112} /><div className="case-list-title"><AppTitle idPrefix="cw-list" /></div></div></div>
     </div>
   );
 };

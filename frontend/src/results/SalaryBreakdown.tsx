@@ -6,6 +6,7 @@ import {
 } from '@ant-design/icons';
 import type { EffectivePeriodData, PeriodMonthRecord } from './types';
 import { formatCurrency, translateSalaryType, translateNetGross } from './format';
+import { SalaryCalcList, SalaryCalcSteps } from './SalaryCalcSteps';
 
 const { Text } = Typography;
 
@@ -47,6 +48,8 @@ interface SalaryPeriodRow {
   salaryHourly: number;
   salaryDaily: number;
   salaryMonthly: number;
+  /** The first month's record: the calculation steps */
+  record: PeriodMonthRecord;
 }
 
 // Consolidate records - merge months with identical salary data
@@ -88,6 +91,7 @@ const consolidateRecords = (records: PeriodMonthRecord[]): SalaryPeriodRow[] => 
         salaryHourly: rec.salary_hourly,
         salaryDaily: rec.salary_daily,
         salaryMonthly: rec.salary_monthly,
+        record: rec,
       };
     } else {
       current!.lastMonth = rec.month as [number, number];
@@ -174,6 +178,7 @@ export const SalaryBreakdown: React.FC<{
               חודשי <span className="ltr-number">{formatCurrency(row.salaryMonthly)}</span>
             </span>
           </div>
+          <SalaryCalcSteps record={row.record} />
         </div>
       </Card>
     );
@@ -278,6 +283,10 @@ export const SalaryBreakdown: React.FC<{
         rowKey={(record) => `${record.periodId}-${record.firstMonth[0]}-${record.firstMonth[1]}`}
         pagination={consolidatedRows.length > SALARY_PAGE_SIZE ? { pageSize: SALARY_PAGE_SIZE, showSizeChanger: false, size: 'small' } : false}
         size="small"
+        expandable={{
+          expandedRowRender: (record) => <SalaryCalcList record={record.record} />,
+          columnTitle: <span style={{ color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>חישוב</span>,
+        }}
         rowClassName={(record) =>
           record.minimumApplied ? 'minimum-applied-row' : ''
         }
