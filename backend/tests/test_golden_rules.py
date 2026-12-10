@@ -1057,3 +1057,28 @@ def test_cleaning_recreation_addition_covers_last_days():
     s = run(date(2024, 1, 1), date(2025, 1, 20), filing=date(2025, 6, 1), term="fired", industry="cleaning")
     jan = [x for x in s.rights_results.severance.recreation_addition.monthly_detail if x.month == (2025, 1)]
     assert jan and near(jan[0].annual_recreation_value, D("3160.50")) and jan[0].amount > 0
+
+
+def test_severance_after_reset_each_period_own_last_salary_and_minimum():
+    """User 10.12.2026: after a break longer than 6 months each period is computed by ITS OWN
+    last salary and its own 12-month minimum, and both are claimed together.
+    Period 1: 2020–2021 at 40/h (7,280); break 01.2022–08.2022; period 2: 09.2022–08.2024 at
+    60/h (10,920). Full severance = 24 × 7,280 × 8.333% + 24 × 10,920 × 8.333%."""
+    s = run(eps=[(date(2020, 1, 1), date(2021, 12, 31)), (date(2022, 9, 1), date(2024, 8, 31))],
+            patterns=[(date(2020, 1, 1), date(2024, 8, 31), SUN_THU, [FULL], [])],
+            salaries=[(date(2020, 1, 1), date(2021, 12, 31), 40, "hourly"),
+                      (date(2022, 9, 1), date(2024, 8, 31), 60, "hourly")],
+            filing=date(2025, 6, 1), term="fired")
+    sv = s.rights_results.severance
+    assert near(sv.full_severance.base_total, (24 * D(7280) + 24 * D(10920)) * D("0.08333"))
+
+
+def test_severance_after_reset_short_period_not_entitled():
+    """Period 1 of 8 months, break of 7 months, period 2 of 24 months: general industry needs
+    12 months per period, so only period 2 is claimed."""
+    s = run(eps=[(date(2021, 1, 1), date(2021, 8, 31)), (date(2022, 4, 1), date(2024, 3, 31))],
+            patterns=[(date(2021, 1, 1), date(2024, 3, 31), SUN_THU, [FULL], [])],
+            salaries=[(date(2021, 1, 1), date(2024, 3, 31), 50, "hourly")],
+            filing=date(2025, 6, 1), term="fired")
+    sv = s.rights_results.severance
+    assert sv.eligible and near(sv.full_severance.base_total, 24 * D(9100) * D("0.08333"))

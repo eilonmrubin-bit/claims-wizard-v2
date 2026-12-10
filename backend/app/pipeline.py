@@ -859,6 +859,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 actual_deposits=actual_deposits,
                 shifts=ssot.shifts,
                 recreation_annual_by_month=recreation_annual_by_month,
+                employer_resets=ssot.seniority_totals.employer_seniority_resets if ssot.seniority_totals else None,
             )
 
             ssot.rights_results.severance = severance_result

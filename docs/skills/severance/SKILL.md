@@ -170,6 +170,13 @@ When `min_months = 0`, the gate is always passed.
 
 ---
 
+## Break Longer Than 6 Months (החלטת המשתמש, 10.12.2026)
+A break of more than 6 months between employment periods resets seniority at this employer (seniority/SKILL.md §Break Between Employment Periods). Each continuous employment is then a severance period of its own, and all of them are claimed together in the same claim:
+- **Minimum period** (`min_months`) is checked per continuous employment (its employed days ÷ 30). A period that does not reach it is left out entirely (full and required).
+- **Last salary** is determined per continuous employment, from its own last 12 months. Each month's `salary_used` is the last salary of its period; `last_salary_info` shows the latest period.
+- Required contributions, cleaning additions, Section 14 comparison and the path are computed over all the periods that are claimed, as before.
+- A break of up to 6 months does not split: one period, one last salary.
+
 ## Sub-Computations (Always Computed)
 
 These two values are always computed, regardless of path. The path determines how they are used.

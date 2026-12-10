@@ -261,6 +261,7 @@ def compute_severance(
     shifts: list[Shift] | None = None,
     recreation_annual_by_month: dict[tuple[int, int], Decimal] | None = None,
     settings_path: Path | None = None,
+    employer_resets: list[date] | None = None,
 ) -> SeveranceData:
     """Compute severance pay.
 
@@ -303,20 +304,57 @@ def compute_severance(
         result.ineligible_reason = "לא צוינה סיבת סיום העסקה"
         return result
 
-    if total_employment_months < Decimal(config.min_months):
+    # A break longer than 6 months resets seniority at this employer (user decision
+    # 10.12.2026): each continuous employment is a severance period of its own, with its own
+    # minimum period and its own last salary; all periods are claimed together.
+    resets = sorted(employer_resets or [])
+
+    def group_of(ep_start: date) -> int:
+        return sum(1 for r in resets if r <= ep_start)
+
+    ep_group = {ep.id: group_of(ep.start) for ep in effective_periods}
+    if resets:
+        group_days: dict[int, int] = {}
+        for ep in effective_periods:
+            g = ep_group[ep.id]
+            group_days[g] = group_days.get(g, 0) + (ep.end - ep.start).days + 1
+        eligible_groups = {g for g, days in group_days.items()
+                           if Decimal(days) / Decimal("30") >= Decimal(config.min_months)}
+    else:
+        eligible_groups = {0} if total_employment_months >= Decimal(config.min_months) else set()
+
+    if not eligible_groups:
         result.eligible = False
         result.ineligible_reason = "לא השלים את תקופת העבודה המינימלית"
         return result
 
     result.eligible = True
+    if len(eligible_groups) < len(set(ep_group.values())):
+        # Drop the continuous employments that did not reach the minimum period
+        effective_periods = [ep for ep in effective_periods if ep_group[ep.id] in eligible_groups]
+        kept = {ep.id for ep in effective_periods}
+        period_month_records = [p for p in period_month_records if p.effective_period_id in kept]
+        if shifts:
+            shifts = [sh for sh in shifts if sh.effective_period_id in kept]
 
     # Share of each PMR in its month (several PMRs when something changes mid-month)
     pmr_weights = compute_pmr_weights(period_month_records, month_aggregates)
 
-    # Determine last salary
-    last_salary_info = _determine_last_salary(period_month_records, effective_periods, pmr_weights)
+    # Determine last salary, per continuous employment
+    last_salary_by_group: dict[int, LastSalaryInfo] = {}
+    for g in sorted(eligible_groups):
+        g_eps = [ep for ep in effective_periods if ep_group[ep.id] == g]
+        g_ids = {ep.id for ep in g_eps}
+        g_pmrs = [p for p in period_month_records if p.effective_period_id in g_ids]
+        if g_pmrs:
+            last_salary_by_group[g] = _determine_last_salary(g_pmrs, g_eps, pmr_weights)
+    # The result shows the last salary of the latest period; each month's salary_used shows its own
+    last_salary_info = last_salary_by_group[max(last_salary_by_group)] if last_salary_by_group else LastSalaryInfo()
     result.last_salary_info = last_salary_info
-    last_salary = last_salary_info.last_salary
+
+    def last_salary_of(pmr: PeriodMonthRecord) -> Decimal:
+        info = last_salary_by_group.get(ep_group.get(pmr.effective_period_id, 0))
+        return info.last_salary if info else last_salary_info.last_salary
 
     # Build month_aggregate lookup
     ma_lookup = {ma.month: ma for ma in month_aggregates}
@@ -342,7 +380,7 @@ def compute_severance(
         # month_full_base = last_salary × severance_rate × job_scope
         # (job_scope already reflects partial months naturally)
         amount = (
-            last_salary * config.severance_rate * job_scope
+            last_salary_of(pmr) * config.severance_rate * job_scope
             * pmr_weights[(pmr.effective_period_id, month)]
         )
         full_base_total += amount
@@ -354,7 +392,7 @@ def compute_severance(
             total_calendar_days=total_days,
             partial_fraction=partial_fraction,
             job_scope=job_scope,
-            salary_used=last_salary,
+            salary_used=last_salary_of(pmr),
             amount=amount,
         )
         full_monthly_details.append(detail)
