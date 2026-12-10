@@ -37,7 +37,7 @@ export const DayCell: React.FC<DayCellProps> = ({ day, restDay, editor }) => {
 
   return (
     <Dropdown menu={menu} trigger={['contextMenu']} rootClassName="wp-day-dropdown">
-      <Tooltip title={isTarget ? 'לחץ להדבקה (Esc או לחיצה מחוץ ללוח לסיום)' : 'לחץ לעריכה'} mouseEnterDelay={0.6}>
+      <Tooltip title={isTarget ? 'לחיצה מדביקה את המשמרות. Esc או לחיצה מחוץ ללוח מסיימים.' : 'לחיצה פותחת את עריכת היום.'} mouseEnterDelay={0.6}>
         <div
           className={cellClass}
           role="button"

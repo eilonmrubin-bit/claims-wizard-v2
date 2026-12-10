@@ -102,7 +102,7 @@ export default function AppChrome({
             >
               <FormOutlined /><span>טופס</span>
             </button>
-            <Tooltip title={hasResult ? '' : 'אין עדיין תוצאות. לחצו "חשב זכויות"'}>
+            <Tooltip title={hasResult ? '' : 'עדיין אין תוצאות. כדי לחשב, לוחצים "חשב זכויות".'}>
               <button
                 type="button"
                 className={`tb-btn tb-toggle${editorView === 'results' ? ' is-on' : ''}`}

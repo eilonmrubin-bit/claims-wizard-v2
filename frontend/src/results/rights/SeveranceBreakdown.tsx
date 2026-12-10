@@ -384,7 +384,7 @@ export const SeveranceBreakdown: React.FC<{
               <Alert
                 type="warning"
                 showIcon
-                message="הבראה טרם חושבה — הסכום יתעדכן אוטומטית"
+                message="ההבראה עוד לא חושבה. הסכום יתעדכן מעצמו."
               />
             ) : recreation ? (
               <Table
@@ -453,7 +453,7 @@ export const SeveranceBreakdown: React.FC<{
                 size="small"
               />
             ) : (
-              <Alert type="info" showIcon message="נתוני הבראה לא זמינים" />
+              <Alert type="info" showIcon message="נתוני ההבראה אינם זמינים." />
             ),
           }]}
         />

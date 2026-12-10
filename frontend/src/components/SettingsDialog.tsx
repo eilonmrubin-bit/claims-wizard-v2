@@ -214,10 +214,10 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
               <Row title="עמודות ללא סכומים" help="בכל טבלאות התוצאות: עמודות שאין בהן נתונים או שכל ערכיהן אפס, למשל התיישנות, ניכוי מעסיק ומינימום. כבוי: מוצגות רק כשיש בהן נתון.">
                 <Switch checked={prefs.show_empty_columns} onChange={(on) => set({ show_empty_columns: on })} />
               </Row>
-              <Row title="מועד ההתיישנות ללא הקפאה" help="בכרטיס ההתיישנות, כשיש הקפאה: קו מקווקו במועד שבו הייתה מתחילה התקופה הנתבעת אילו לא היו הקפאות.">
+              <Row title="מועד ההתיישנות ללא הקפאה" help="בגרף ההתיישנות, כשיש הקפאה: קו מקווקו במועד שבו הייתה מתחילה התקופה הנתבעת אילו לא היו הקפאות.">
                 <Switch checked={prefs.show_base_limitation} onChange={(on) => set({ show_base_limitation: on })} />
               </Row>
-              <Row title="כרטיס התיישנות כשלא חלה התיישנות" help="ציר ההתיישנות והשפעתה על כל זכות, גם כשלא התיישן דבר. כבוי: בכרטיס מוצגת רק הסיבה.">
+              <Row title="גרף התיישנות כשלא חלה התיישנות" help="גרף ההתיישנות והשפעתה על כל זכות, גם כשלא התיישן דבר. כבוי: מוצגת רק הסיבה.">
                 <Switch checked={prefs.show_unaffected_limitation} onChange={(on) => set({ show_unaffected_limitation: on })} />
               </Row>
             </>

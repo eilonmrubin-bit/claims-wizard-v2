@@ -449,17 +449,17 @@ class TestErrorHandling:
         for value in (None, ""):
             input_data = create_valid_input()
             input_data["filing_date"] = value
-            assert self._messages(input_data) == ["חסר תאריך הגשת התביעה"]
+            assert self._messages(input_data) == ["חסר תאריך הגשת התביעה."]
 
     def test_empty_date_names_the_item_by_number(self):
         input_data = create_valid_input()
         input_data["employment_periods"].append({"id": "ep2", "start": "", "end": "2023-12-31"})
-        assert self._messages(input_data) == ["תקופת העסקה 2: חסר תאריך התחלה"]
+        assert self._messages(input_data) == ["בתקופת העסקה 2 חסר תאריך התחלה."]
 
     def test_negative_salary_rejected(self):
         input_data = create_valid_input()
         input_data["salary_tiers"][0]["amount"] = "-10"
-        assert self._messages(input_data) == ["מדרגת שכר 1: הסכום לא יכול להיות שלילי"]
+        assert self._messages(input_data) == ["במדרגת שכר 1 הסכום שלילי."]
 
     def test_year_before_1948_rejected(self):
         input_data = create_valid_input()
@@ -470,7 +470,7 @@ class TestErrorHandling:
         for raw in ("NaN", "Infinity"):
             input_data = create_valid_input()
             input_data["right_specific_inputs"] = {"vacation": {"deduct_used_days": True, "used_days_total": raw}}
-            assert self._messages(input_data) == ["ימי חופשה שנוצלו: מספר לא תקין"]
+            assert self._messages(input_data) == ["מספר ימי החופשה שנוצלו אינו תקין."]
 
     def test_overlap_message_uses_numbers_and_display_dates(self):
         input_data = create_valid_input()

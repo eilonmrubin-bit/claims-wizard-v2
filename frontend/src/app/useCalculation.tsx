@@ -170,7 +170,7 @@ export function useCalculation({ formData, save, setLoading, setError, setResult
         }
       }
     } catch (err) {
-      const errors = [{ type: 'connection', message: 'אין חיבור לשרת החישוב. נסו שוב.' }];
+      const errors = [{ type: 'connection', message: 'אין חיבור לשרת החישוב. יש לנסות שוב.' }];
       setError(errors);
       if (!silent) announceError(errors);
       console.error('Calculation request failed:', err);

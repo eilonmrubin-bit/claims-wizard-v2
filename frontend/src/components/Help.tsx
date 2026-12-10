@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Popover } from 'antd';
-import { CloseOutlined, QuestionCircleOutlined } from '@ant-design/icons';
+import { CloseOutlined, QuestionCircleOutlined, ReadOutlined } from '@ant-design/icons';
 import { usePreferences } from '../preferences';
+import { guideAnchor } from '../guide/anchors';
+import { InGuideContext, openGuide } from '../guide/navigation';
 
 export interface HelpContent {
   title: string;
   body: ReactNode;
   example?: ReactNode;
+  /** Guide topic or chapter id (guide/chapters/*.tsx): adds "הסבר מלא במדריך" at the bottom. */
+  guide?: string;
 }
 
 const OPEN_DELAY = 250;
@@ -27,6 +31,7 @@ let pinnedOwner: string | null = null;
 export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: boolean }) {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const inGuide = useContext(InGuideContext);
   const timer = useRef<number | undefined>(undefined);
   const triggerRef = useRef<HTMLSpanElement>(null);
   const popupClass = `help-pop-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -94,33 +99,6 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
     };
   }, [open, close, popupClass]);
 
-  // A pinned bubble must not hide other "?" buttons: lift the ones under it above it.
-  useEffect(() => {
-    if (!open || !pinned) return;
-    const raised: HTMLElement[] = [];
-    const lift = () => {
-      const popup = document.querySelector<HTMLElement>(`.${popupClass} .ant-popover-container, .${popupClass} .ant-popover-inner`);
-      if (!popup) return;
-      const p = popup.getBoundingClientRect();
-      document.querySelectorAll<HTMLElement>('.help-tip').forEach((tip) => {
-        if (tip === triggerRef.current) return;
-        const r = tip.getBoundingClientRect();
-        if (r.right > p.left && r.left < p.right && r.bottom > p.top && r.top < p.bottom) {
-          tip.classList.add('help-tip-raised');
-          raised.push(tip);
-        }
-      });
-    };
-    // Once placed, and again after the opening animation
-    const t1 = window.setTimeout(lift, 0);
-    const t2 = window.setTimeout(lift, 350);
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      raised.forEach((tip) => tip.classList.remove('help-tip-raised'));
-    };
-  }, [open, pinned, popupClass]);
-
   useEffect(() => () => {
     window.clearTimeout(timer.current);
     if (closeCurrent === close) closeCurrent = null;
@@ -139,6 +117,7 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
       open={open}
       trigger={[]}
       placement="bottomRight"
+      arrow={{ pointAtCenter: true }}
       rootClassName={`help-popover${wide ? ' help-popover-wide' : ''}${pinned ? ' is-pinned' : ''} ${popupClass}`}
       title={
         <div className="help-title">
@@ -156,6 +135,19 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
               <span className="help-example-label">לדוגמה: </span>
               {help.example}
             </div>
+          )}
+          {help.guide && !inGuide && (
+            <button
+              type="button"
+              className="help-guide-link"
+              onClick={() => {
+                const tip = triggerRef.current;
+                close();
+                openGuide({ target: guideAnchor(help.guide!), returnTo: tip });
+              }}
+            >
+              <ReadOutlined /><span>הסבר מלא במדריך</span>
+            </button>
           )}
         </div>
       }

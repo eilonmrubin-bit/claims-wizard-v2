@@ -109,7 +109,7 @@ const consolidateRecords = (records: PeriodMonthRecord[]): SalaryPeriodRow[] => 
 const NoRegularDayAlert: React.FC<{ records: PeriodMonthRecord[] }> = ({ records }) =>
   records.some((r) => r.no_regular_day) ? (
     <Alert
-      message="אין יום עבודה רגיל (אף אורך יום לא חל ברוב ימי הדפוס), ולכן השכר השעתי חושב לפי ממוצע הדפוס."
+      message="אף אורך יום לא חל ברוב ימי הדפוס, ולכן אין יום עבודה רגיל, והשכר השעתי חושב לפי ממוצע הדפוס."
       type="info"
       showIcon
       style={{ marginBottom: 12 }}
@@ -161,7 +161,7 @@ export const SalaryBreakdown: React.FC<{
           </div>
           {row.minimumApplied && (
             <Alert
-              message={`השכר הושלם לשכר מינימום (${formatCurrency(row.minimumWageValue)})`}
+              message={`השכר היה נמוך משכר המינימום, ולכן החישוב נעשה לפי שכר המינימום (${formatCurrency(row.minimumWageValue)}).`}
               type="warning"
               showIcon
               icon={<WarningOutlined />}
@@ -291,7 +291,7 @@ export const SalaryBreakdown: React.FC<{
       <NoRegularDayAlert records={periodMonthRecords} />
       {hasAnyMinimumApplied && (
         <Alert
-          message="בחלק מהתקופה השכר היה נמוך משכר מינימום — הושלם אוטומטית"
+          message="בחלק מהתקופה השכר היה נמוך משכר המינימום, ולכן החישוב נעשה לפי שכר המינימום."
           type="warning"
           showIcon
           icon={<WarningOutlined />}

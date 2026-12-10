@@ -243,7 +243,7 @@ export default function FormProgressSidebar({
       {/* Calculate button */}
       <div style={{ marginTop: 'auto', paddingTop: 16 }}>
         <Tooltip
-          title={!canCalculate ? 'יש למלא את כל שדות החובה' : ''}
+          title={!canCalculate ? 'כדי לחשב יש למלא את כל שדות החובה.' : ''}
           placement="top"
         >
           <Button

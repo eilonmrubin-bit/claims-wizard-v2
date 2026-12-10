@@ -1200,7 +1200,7 @@ def post_open_cases_folder() -> dict:
     """Open the case folder in Windows Explorer (local desktop app only)."""
     from . import cases as cases_module
     if sys.platform != "win32":
-        raise HTTPException(status_code=501, detail="זמין רק בתוכנה המותקנת ב-Windows")
+        raise HTTPException(status_code=501, detail="האפשרות זמינה רק בתוכנה המותקנת ב-Windows.")
     cases_module.ensure_cases_dir()
     os.startfile(cases_module.CASES_DIR)  # type: ignore[attr-defined]
     return {"opened": True}
@@ -1349,9 +1349,9 @@ def share_case_endpoint(case_id: str) -> dict:
     try:
         path = case_transfer.export_case(case_id, winpaths.desktop_dir())
     except (FileNotFoundError, ValueError):
-        raise HTTPException(status_code=404, detail="התיק לא נמצא. שמרו אותו ונסו שוב.")
+        raise HTTPException(status_code=404, detail="התיק לא נמצא. יש לשמור אותו ולנסות שוב.")
     except OSError:
-        raise HTTPException(status_code=500, detail="לא הצלחתי לשמור את הקובץ על שולחן העבודה.")
+        raise HTTPException(status_code=500, detail="לא ניתן היה לשמור את הקובץ על שולחן העבודה.")
     shown = winpaths.show_in_explorer(path)
     return {"success": True, "path": str(path), "file_name": path.name, "shown": shown}
 
@@ -1364,11 +1364,11 @@ def import_case_endpoint(request: CaseImportRequest) -> dict:
     if request.token:
         content = case_transfer.staged_content(request.token)
     if content is None:
-        return asdict(case_transfer.ImportResult("invalid", message="הקובץ לא נמצא. פתחו אותו שוב."))
+        return asdict(case_transfer.ImportResult("invalid", message="הקובץ לא נמצא. יש לפתוח אותו שוב."))
     try:
         result = case_transfer.import_case(content, request.mode)
     except OSError:
-        return asdict(case_transfer.ImportResult("invalid", message="לא הצלחתי לשמור את התיק בתיקיית התיקים."))
+        return asdict(case_transfer.ImportResult("invalid", message="לא ניתן היה לשמור את התיק בתיקיית התיקים."))
     if request.token and result.status != "conflict":
         case_transfer.drop_staged(request.token)
     return asdict(result)
@@ -1407,18 +1407,18 @@ def update_apply_endpoint(background: BackgroundTasks) -> dict:
     """Download the new version, then swap and restart once this answer was sent."""
     from . import updates
     if updates.restart_hook is None:
-        raise HTTPException(status_code=501, detail="עדכון אוטומטי זמין רק בתוכנה המותקנת")
+        raise HTTPException(status_code=501, detail="העדכון האוטומטי זמין רק בתוכנה המותקנת.")
     info = updates.check_for_update()
     if not info.available:
-        raise HTTPException(status_code=409, detail="אין גרסה חדשה להתקנה")
+        raise HTTPException(status_code=409, detail="אין גרסה חדשה להתקנה.")
     try:
         downloaded = updates.download_update(info)
     except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"העדכון נכשל: {e}. נסו שוב מאוחר יותר.")
+        raise HTTPException(status_code=502, detail=f"העדכון נכשל ({e}). אפשר לנסות שוב מאוחר יותר.")
     except OSError:
         raise HTTPException(
             status_code=502,
-            detail="העדכון נכשל: אין חיבור לאינטרנט או שאין הרשאה לכתוב בתיקייה של התוכנה.",
+            detail="העדכון נכשל, כי אין חיבור לאינטרנט או שאין הרשאה לכתוב בתיקייה של התוכנה.",
         )
     background.add_task(updates.restart_hook, downloaded)
     return {"started": True, "version": info.latest}

@@ -119,8 +119,8 @@ export default function RightsTogglesSection({
                     </label>
                   )}
                   <div style={{ marginBottom: 12, fontSize: 12, color: 'var(--c-text-2)' }}>
-                    מדרגות חוזה אישי עוקפות את ברירת המחדל הענפית לפי טווח ותק.
-                    ותק שאינו מכוסה על ידי מדרגה חוזר לברירת מחדל.
+                    מדרגות של חוזה אישי גוברות על השיעור הענפי בטווח הוותק שלהן.
+                    ותק שאין לו מדרגה חוזר לשיעור הענפי.
                   </div>
                   {(formData.training_fund_tiers || []).map((tier, index) => (
                     <Row gutter={16} align="middle" key={index} style={{ marginBottom: 8 }} className="fields-row fields-row-4">
@@ -237,7 +237,7 @@ export default function RightsTogglesSection({
                 <div>
                   {formData.industry !== 'construction' ? (
                     <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
-                      מחושב לפי ימי עבודה × תעריף יומי
+                      דמי הנסיעות מחושבים לפי ימי העבודה כפול התעריף היומי.
                     </div>
                   ) : (
                     <>
@@ -285,7 +285,7 @@ export default function RightsTogglesSection({
             </Space>
             {formData.right_toggles.meal_allowance?.enabled !== false && (
               <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 8 }}>
-                אש״ל מחושב על פי לילות לינה באתר. הגדר תקופות לינה בסעיף להלן.
+                אש״ל מחושב לפי הלילות שהעובד לן באתר. את תקופות הלינה מגדירים כאן למטה.
               </div>
             )}
           </div>

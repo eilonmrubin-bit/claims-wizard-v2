@@ -90,7 +90,7 @@ def test_newer_version_is_refused(cases_dir):
     _write_raw(cases_dir, "new", {"version": "99.0.0", "input": _input()})
     result = cases.load_case("new")
     assert not result.success
-    assert "עדכנו את התוכנה" in result.error
+    assert "יש לעדכן את התוכנה" in result.error
 
 
 def test_list_shows_worker_and_defendant(cases_dir):
@@ -153,7 +153,7 @@ def test_import_rejects_bad_and_newer_files(cases_dir):
     assert case_transfer.import_case("not json").status == "invalid"
     assert case_transfer.import_case(json.dumps({"version": "0.9.0"})).status == "invalid"
     too_new = case_transfer.import_case(_shared("x", _input(), version="99.0.0"))
-    assert too_new.status == "too_new" and "עדכנו את התוכנה" in too_new.message
+    assert too_new.status == "too_new" and "יש לעדכן את התוכנה" in too_new.message
     assert not cases_dir.exists() or not list(cases_dir.glob("*.case"))
 
 
