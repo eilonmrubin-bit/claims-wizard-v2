@@ -918,3 +918,28 @@ def test_no_stray_full_stops(industry, term):
     bad = re.compile(r"\.\s*\.|\.\s*,|₪\s*\.\s*בתוספת|\s+\.(?!\d)|,\s*,")
     for p in _paragraphs(_export(ssot)):
         assert not bad.search(p), p
+
+
+class TestClaimStructure:
+    """User, 10.12.2026: framework before the causes of action; pension refers to the items
+    on salary / job scope by number; only the part that is not time-barred is spoken of."""
+
+    def test_framework_after_termination_before_causes(self):
+        ps = [p for p in _paragraphs(_export(_long_ssot("fired", "construction"))) if p.strip()]
+        i_end = next(k for k, p in enumerate(ps) if p.startswith("הפסקת העבודה"))
+        i_fw = next(k for k, p in enumerate(ps) if p.startswith("המסגרת הנורמטיבית"))
+        i_causes = ps.index("העילות:")
+        assert i_end < i_fw < i_causes
+        assert next(k for k, p in enumerate(ps) if p.startswith("תנאי עבודה")) < i_end
+
+    def test_pension_refers_to_items(self):
+        ps = [p for p in _paragraphs(_export(_long_ssot("fired", "construction"))) if p.strip()]
+        line = next(p for p in ps if "ועל בסיס צווי ההרחבה, היה על הנתבעת להפקיד לקרן פנסיה" in p)
+        assert re.match(r"בהתאם לאמור (בסעיף \d+|בסעיפים \d+ ו- \d+) דלעיל", line), line
+
+    def test_time_barred_part_not_spoken_of(self):
+        ps = [p for p in _paragraphs(_export(_long_ssot("fired", "construction"))) if p.strip()]
+        causes = "\n".join(ps[ps.index("העילות:"):])
+        assert "שהתיישן" not in causes.replace("שלא התיישנה", "")
+        assert "צריך היה שכרו המלא של התובע במהלך התקופה שלא התיישנה" in causes
+        assert "במהלך כל תקופת עבודתו" not in causes
