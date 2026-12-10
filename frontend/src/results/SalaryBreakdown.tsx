@@ -6,6 +6,9 @@ import {
 } from '@ant-design/icons';
 import type { EffectivePeriodData, PeriodMonthRecord } from './types';
 import { formatCurrency, translateSalaryType, translateNetGross } from './format';
+import { monthClaimStatus } from './limitationStatus';
+import { ExpiredDrawer } from './limitation/ExpiredDrawer';
+import { monthsRange } from './limitation/expiredRange';
 
 const { Text } = Typography;
 
@@ -112,17 +115,22 @@ const NoRegularDayAlert: React.FC<{ records: PeriodMonthRecord[] }> = ({ records
 export const SalaryBreakdown: React.FC<{
   effectivePeriods?: EffectivePeriodData[];
   periodMonthRecords?: PeriodMonthRecord[];
-}> = ({ effectivePeriods: _effectivePeriods = [], periodMonthRecords = [] }) => {
+  windowStart?: string;
+}> = ({ effectivePeriods: _effectivePeriods = [], periodMonthRecords = [], windowStart }) => {
   if (!periodMonthRecords.length) {
     return null;
   }
 
-  // Consolidate all records across all periods
-  const consolidatedRows = consolidateRecords(periodMonthRecords);
+  // Time-barred months are consolidated separately and shown in the closed grey drawer
+  const isExpired = (r: PeriodMonthRecord) => monthClaimStatus(r.month, windowStart) === 'excluded';
+  const expiredRecords = periodMonthRecords.filter(isExpired);
+  const activeRecords = periodMonthRecords.filter(r => !isExpired(r));
+  const expiredRows = consolidateRecords(expiredRecords);
+  const consolidatedRows = consolidateRecords(activeRecords.length ? activeRecords : periodMonthRecords);
   const hasAnyMinimumApplied = consolidatedRows.some((r) => r.minimumApplied);
 
   // Single row - simple card display
-  if (consolidatedRows.length === 1) {
+  if (consolidatedRows.length === 1 && expiredRows.length === 0) {
     const row = consolidatedRows[0];
     return (
       <Card
@@ -248,6 +256,19 @@ export const SalaryBreakdown: React.FC<{
     },
   ];
 
+  const salaryTable = (rows: SalaryPeriodRow[]) => (
+    <Table
+      dataSource={rows}
+      columns={columns}
+      rowKey={(record) => `${record.periodId}-${record.firstMonth[0]}-${record.firstMonth[1]}`}
+      pagination={rows.length > SALARY_PAGE_SIZE ? { pageSize: SALARY_PAGE_SIZE, showSizeChanger: false, size: 'small' } : false}
+      size="small"
+      rowClassName={(record) =>
+        record.minimumApplied ? 'minimum-applied-row' : ''
+      }
+    />
+  );
+
   return (
     <Card
       title={
@@ -272,16 +293,12 @@ export const SalaryBreakdown: React.FC<{
           }}
         />
       )}
-      <Table
-        dataSource={consolidatedRows}
-        columns={columns}
-        rowKey={(record) => `${record.periodId}-${record.firstMonth[0]}-${record.firstMonth[1]}`}
-        pagination={consolidatedRows.length > SALARY_PAGE_SIZE ? { pageSize: SALARY_PAGE_SIZE, showSizeChanger: false, size: 'small' } : false}
-        size="small"
-        rowClassName={(record) =>
-          record.minimumApplied ? 'minimum-applied-row' : ''
-        }
-      />
+      {expiredRows.length > 0 && activeRecords.length > 0 && (
+        <ExpiredDrawer range={monthsRange([...expiredRecords].map(r => r.month).sort((a, b) => a[0] - b[0] || a[1] - b[1]))}>
+          {salaryTable(expiredRows)}
+        </ExpiredDrawer>
+      )}
+      {salaryTable(consolidatedRows)}
     </Card>
   );
 };

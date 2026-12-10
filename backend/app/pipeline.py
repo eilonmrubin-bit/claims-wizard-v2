@@ -18,6 +18,7 @@ from .ssot import (
     OvertimeResult,
     OvertimeMonthlyBreakdown,
     RightLimitationResult,
+    PartialMonth,
     LimitationResults,
     LimitationWindow as SSOTLimitationWindow,
     FreezePeriodApplied,
@@ -78,6 +79,21 @@ logger = logging.getLogger(__name__)
 
 # Shown for a bug (not bad input); PIPELINE.md "תגובת ה-UI". The traceback goes to the log.
 INTERNAL_ERROR_MESSAGE = "שגיאה בחישוב. פרטי השגיאה נרשמו ביומן התוכנה; יש לפנות לתמיכה."
+
+
+def _partial_months(details) -> list[PartialMonth] | None:
+    """Months cut by the limitation window (0 < fraction < 1), for display (SSOT per_right.partial_months)."""
+    months = [
+        PartialMonth(
+            month=month,
+            full_amount=f.full_amount,
+            fraction=f.fraction,
+            claimable_amount=f.claimable_amount,
+        )
+        for month, f in details
+        if Decimal("0") < f.fraction < Decimal("1")
+    ]
+    return months or None
 
 
 
@@ -986,7 +1002,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 ot_monthly: dict[tuple[int, int], Decimal] = {}
                 for mb in ssot.rights_results.overtime.monthly_breakdown:
                     ot_monthly[mb.month] = ot_monthly.get(mb.month, Decimal("0")) + mb.claim_amount
-                total_claimable, total_excluded, _ = filter_monthly_results(
+                total_claimable, total_excluded, month_details = filter_monthly_results(
                     ot_monthly,
                     general_window.effective_window_start,
                     filing_date,
@@ -1000,6 +1016,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     excluded_amount=total_excluded,
                     claimable_duration=claimable_dur,
                     excluded_duration=excluded_dur,
+                    partial_months=_partial_months(month_details),
                 )
 
             # Holidays - filter by checking each holiday's gregorian_date
@@ -1220,7 +1237,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 monthly_amounts: dict[tuple[int, int], Decimal] = {}
                 for m in pension.months:
                     monthly_amounts[m.month] = monthly_amounts.get(m.month, Decimal("0")) + m.month_value
-                claimable_amount, _, _ = filter_monthly_results(
+                claimable_amount, _, month_details = filter_monthly_results(
                     monthly_amounts, effective_window_start, filing_date,
                     employed_ranges=employed_ranges,
                 )
@@ -1234,6 +1251,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     excluded_amount=excluded_amount,
                     claimable_duration=claimable_dur,
                     excluded_duration=excluded_dur,
+                    partial_months=_partial_months(month_details),
                 )
 
             # Training Fund — general limitation, filter monthly
@@ -1245,7 +1263,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 monthly_amounts: dict[tuple[int, int], Decimal] = {}
                 for mb in tf.monthly_breakdown:
                     monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
-                claimable_amount, _, _ = filter_monthly_results(
+                claimable_amount, _, month_details = filter_monthly_results(
                     monthly_amounts, effective_window_start, filing_date,
                     employed_ranges=employed_ranges,
                 )
@@ -1259,6 +1277,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     excluded_amount=excluded_amount,
                     claimable_duration=claimable_dur,
                     excluded_duration=excluded_dur,
+                    partial_months=_partial_months(month_details),
                 )
 
             # Salary completion — general limitation, filter monthly
@@ -1268,7 +1287,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 monthly_amounts: dict[tuple[int, int], Decimal] = {}
                 for mb in sc.monthly_breakdown:
                     monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
-                claimable_amount, _, _ = filter_monthly_results(
+                claimable_amount, _, month_details = filter_monthly_results(
                     monthly_amounts, effective_window_start, filing_date,
                     employed_ranges=employed_ranges,
                 )
@@ -1280,6 +1299,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     excluded_amount=full_amount - claimable_amount,
                     claimable_duration=claimable_dur,
                     excluded_duration=excluded_dur,
+                    partial_months=_partial_months(month_details),
                 )
 
             # Travel — general limitation, filter monthly
@@ -1291,7 +1311,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 monthly_amounts: dict[tuple[int, int], Decimal] = {}
                 for mb in travel.monthly_breakdown:
                     monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
-                claimable_amount, _, _ = filter_monthly_results(
+                claimable_amount, _, month_details = filter_monthly_results(
                     monthly_amounts, effective_window_start, filing_date,
                     employed_ranges=employed_ranges,
                 )
@@ -1305,6 +1325,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     excluded_amount=excluded_amount,
                     claimable_duration=claimable_dur,
                     excluded_duration=excluded_dur,
+                    partial_months=_partial_months(month_details),
                 )
 
             # Meal Allowance (אש"ל) — general limitation, filter monthly
@@ -1316,7 +1337,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 monthly_amounts: dict[tuple[int, int], Decimal] = {}
                 for mb in meal.monthly_breakdown:
                     monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
-                claimable_amount, _, _ = filter_monthly_results(
+                claimable_amount, _, month_details = filter_monthly_results(
                     monthly_amounts, effective_window_start, filing_date,
                     employed_ranges=employed_ranges,
                 )
@@ -1330,6 +1351,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     excluded_amount=excluded_amount,
                     claimable_duration=claimable_dur,
                     excluded_duration=excluded_dur,
+                    partial_months=_partial_months(month_details),
                 )
 
             ssot.limitation_results.per_right = per_right_results

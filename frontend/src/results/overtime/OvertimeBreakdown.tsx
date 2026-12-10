@@ -9,7 +9,7 @@ import {
   CalendarOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
-import type { ClaimSummary, OvertimeAlternativeResult, OvertimeResult, ShiftData, WeekData, EffectivePeriodData, PeriodMonthRecord } from '../types';
+import type { ClaimSummary, OvertimeAlternativeResult, OvertimeResult, ShiftData, WeekData, EffectivePeriodData, PeriodMonthRecord, PartialMonth } from '../types';
 import { ClaimTag } from '../ClaimStatus';
 import { OvertimeSummaryTab } from './OvertimeSummaryTab';
 import { OvertimeDetailedTab } from './OvertimeDetailedTab';
@@ -36,7 +36,8 @@ export const OvertimeBreakdown: React.FC<{
   ssot?: unknown;
   /** Start of the general limitation window: earlier periods go into a greyed drawer */
   windowStart?: string;
-}> = ({ overtime, shifts = [], weeks = [], effectivePeriods = [], periodMonthRecords = [], claimAmount, afterLimitation, alternatives = [], summary, ssot, windowStart }) => {
+  partialMonths?: PartialMonth[] | null;
+}> = ({ overtime, shifts = [], weeks = [], effectivePeriods = [], periodMonthRecords = [], claimAmount, afterLimitation, alternatives = [], summary, ssot, windowStart, partialMonths }) => {
   const tabItems = [
     {
       key: 'summary',
@@ -54,6 +55,7 @@ export const OvertimeBreakdown: React.FC<{
           effectivePeriods={effectivePeriods}
           periodMonthRecords={periodMonthRecords}
           windowStart={windowStart}
+          partialMonths={partialMonths}
         />
       ),
     },

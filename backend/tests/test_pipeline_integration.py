@@ -411,3 +411,14 @@ class TestLimitationBoundaryConsistency:
         assert boundary > 0
         claimable = window_start.claimable_amount
         assert full_months < claimable < full_months + boundary
+
+        # The cut month is recorded for display (SSOT per_right.partial_months)
+        pm = window_start.partial_months
+        assert pm is not None and len(pm) == 1
+        assert pm[0].month == (start.year, start.month)
+        assert Decimal("0") < pm[0].fraction < Decimal("1")
+        assert pm[0].claimable_amount == pm[0].full_amount * pm[0].fraction
+        assert claimable == full_months + pm[0].claimable_amount
+        ot = ssot.limitation_results.per_right.get("overtime")
+        if ot is not None and ot.full_amount > 0:
+            assert ot.partial_months is not None
