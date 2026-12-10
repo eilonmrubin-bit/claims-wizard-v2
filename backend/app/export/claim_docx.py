@@ -841,6 +841,8 @@ class Builder(PeriodSections):
         sv = c.rr.get("severance") or {}
         r = c.per_right["severance"]
         path = sv.get("path")
+        if self.severance_general(body, sv, r):
+            return
         last_salary = float((sv.get("last_salary_info") or {}).get("last_salary") or 0)
         for p in body:
             fill(p, "ותק בשנים", num(c.years))
@@ -893,6 +895,88 @@ class Builder(PeriodSections):
         if c.termination == "resigned":
             p = self.para_in(body, "נוכח נסיבות הפיטורין")
             self.doc.remove(p)
+
+    def severance_general(self, body: list[ET.Element], sv: dict, r: dict) -> bool:
+        """General industry, fired or resigned as fired (user wording, 10.12.2026): full
+        severance = last salary × years, and in the alternative the general pension order's
+        contributions, months × salary per salary level. Other cases keep the template text."""
+        c = self.c
+        full, req = sv.get("full_severance") or {}, sv.get("required_contributions") or {}
+        if (c.industry != "general" or sv.get("path") != "section_14_falls"
+                or float(full.get("ot_total") or 0) or float(full.get("recreation_total") or 0)):
+            return False
+        last = float((sv.get("last_salary_info") or {}).get("last_salary") or 0)
+        full_total = float(full.get("base_total") or 0)
+        if last <= 0 or full_total <= 0:
+            return False
+        p_years = self.para_in(body, "התובע עבד בשירות הנתבעת במשך")
+        p_base = self.para_in(body, "שכר היסוד של התובע")
+        p_full = self.para_in(body, "משכך, זכאי התובע לפיצויי פיטורין")
+        if p_years is None or p_full is None:
+            return False
+        rpr = first_rpr(p_years)
+        ded = float(r.get("deduction_amount") or 0)
+        how = ("התפטר התובע בדין מפוטר" if c.termination == "resigned_as_fired" else "פוטר התובע")
+        years = full_total / last  # = Σ months × job scope ÷ 12 (severance_rate × months)
+        new = [clone_para(p_years, [(f"כמפורט לעיל, {how} בנסיבות המזכות אותו על פי דין בפיצויי פיטורים מלאים.", rpr)]),
+               clone_para(p_years, [(f"שכרו החודשי האחרון של התובע עמד על {money(last)} ₪ ברוטו ומשכך, זכאי הוא "
+                                     "בהתאם לחוק פיצויי פיטורים לקבלת פיצויים בשיעור:", rpr)]),
+               self.calc_line(f"{money(last)} ₪ * {num(years, 3)} = {money(full_total)} ₪"
+                              + ("." if ded > 0.005 else " בתוספת ריבית והצמדה כדין."))]
+        self.doc.insert_after(p_full, new)
+        for p in (p_years, p_base, p_full):
+            if p is not None:
+                self.doc.remove(p)
+        p_ded = self.para_in(body, "עיון בטבלת ריכוז הנתונים")
+        p_top = self.para_in(body, "משכך, זכאי התובע להשלמת פיצויי פיטורים")
+        if ded > 0.005:
+            if p_ded is not None:
+                fill(p_ded, "הפרשות לפיצויים", money(ded))
+            if p_top is not None:
+                fill(p_top, "השלמת פיצויים", money(float(r.get("after_deductions") or 0)))
+            anchor = p_top if p_top is not None else new[-1]
+        else:
+            for p in (p_ded, p_top):
+                if p is not None:
+                    self.doc.remove(p)
+            anchor = new[-1]
+        # In the alternative: the order's contributions, by salary level, claim period only
+        rate = float(sv.get("contribution_rate") or 0)
+        rows: list[list[float]] = []  # [months, monthly base]
+        cut = False
+        for m in req.get("base_monthly_detail") or []:
+            f = c.mfrac(m["month"], "general")
+            cut = cut or f < 0.9999
+            w = float(m.get("partial_fraction") or 1) * f
+            b = float(m.get("salary_used") or 0) * float(m.get("job_scope") or 0)
+            if w <= 0 or b <= 0:
+                continue
+            if rows and abs(rows[-1][1] - b) < 0.005:
+                rows[-1][0] += w
+            else:
+                rows.append([w, b])
+        if rate <= 0 or not rows:
+            return True
+        alt = [clone_para(p_years, [(f"לחילופין יתבע התובע את זכויותיו בהתאם לצו הפנסיה הכללי במסגרתו חוייבה הנתבעת "
+                                     f"להפריש סך השווה ל- {pct(rate)} משכר היסוד של התובע אל קופת פיצויים מתאימה.", rpr)]),
+               clone_para(p_years, [("שכרו של התובע ברוטו במהלך תקופת עבודתו היה כדלהלן:", rpr)])]
+
+        def roman(text: str) -> ET.Element:
+            el = clone_para(p_years, [(text, rpr)])
+            lvl = el.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
+            if lvl is not None:
+                lvl.set(q("val"), "2")  # i., ii., iii.
+            return el
+
+        total = 0.0
+        for k, (w, b) in enumerate(rows):
+            note = " (לאחר ניכוי תקופת ההתיישנות)" if k == 0 and cut else ""
+            total += w * b
+            alt.append(roman(f"{num(w)} חוד'{note} * {money(b)} ₪ = {money(w * b)} ₪."))
+        alt.append(roman("משכך, זכאי התובע להשלמת הפרשות לפיצויי פיטורים כדלהלן:"))
+        alt.append(self.calc_line(f"{money(total)} ₪ * {pct(rate)} = {money(total * rate)} ₪, בתוספת ריבית והצמדה כדין."))
+        self.doc.insert_after(anchor, alt)
+        return True
 
     def pension(self) -> None:
         c = self.c
@@ -1359,6 +1443,7 @@ class Builder(PeriodSections):
         self.manual_sections()
         self.interest_lines()
         self.summary()
+        tidy_punctuation(self.doc.root)
         apply_gender(self.doc.root, self.c.cd.get("plaintiff_gender") == "female",
                      self.c.cd.get("defendant_gender") == "male")
         highlight_placeholders(self.doc.root)
@@ -1377,6 +1462,21 @@ class Builder(PeriodSections):
 
 
 # =============================================================================
+# No stray full stops (user, 10.12.2026): "₪. בתוספת", "..", ".,"
+_PUNCT_FIXES = (("₪. בתוספת", "₪ בתוספת"), (". ,", ","), (".,", ","), ("..", "."))
+
+
+def tidy_punctuation(root: ET.Element) -> None:
+    for p in root.iter(q("p")):
+        text = ptext(p)
+        for old, new in _PUNCT_FIXES:
+            n = 0
+            while old in text and n < 20:
+                if not replace_text_in_para(p, old, new):
+                    break
+                text, n = ptext(p), n + 1
+
+
 # Unfilled placeholders: Word's yellow highlight, so they are not missed in review
 # =============================================================================
 

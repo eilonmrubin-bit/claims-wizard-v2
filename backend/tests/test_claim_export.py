@@ -872,3 +872,49 @@ def test_months_or_days():
     assert months_or_days(date(2024, 5, 1), date(2025, 7, 11)) == "14 חודשים"
     assert months_or_days(date(2024, 5, 15), date(2024, 6, 14)) == "חודש אחד"
     assert months_or_days(date(2024, 5, 15), date(2024, 5, 20)) == "6 ימים"
+
+
+def _long_ssot(term: str, industry: str, two_salaries: bool = False) -> dict:
+    base = create_valid_input()
+    ep = [{"id": "ep1", "start": "2015-03-01", "end": "2023-06-30"}]
+    wp = {**base["work_patterns"][0], "start": "2015-03-01", "end": "2023-06-30"}
+    st = {**base["salary_tiers"][0], "start": "2015-03-01", "end": "2023-06-30"}
+    tiers = [st]
+    if two_salaries:
+        tiers = [{**st, "end": "2021-12-31", "amount": "5135", "type": "monthly"},
+                 {**st, "id": "s2", "start": "2022-01-01", "amount": "5300", "type": "monthly"}]
+    return _computed_ssot(termination_reason=term, industry=industry, employment_periods=ep, work_patterns=[wp],
+                          salary_tiers=tiers, filing_date="2024-01-01")
+
+
+class TestSeveranceGeneral:
+    """General industry, fired / resigned as fired (user wording, 10.12.2026)."""
+
+    def _section(self, term):
+        ps = [p for p in _paragraphs(_export(_long_ssot(term, "general", two_salaries=True))) if p.strip()]
+        return ps[ps.index("פיצויי פיטורים:"):ps.index("הפרשה לקרן פנסיה:")]
+
+    def test_full_severance_and_alternative(self):
+        sec = self._section("resigned_as_fired")
+        assert sec[1] == "כמפורט לעיל, התפטר התובע בדין מפוטר בנסיבות המזכות אותו על פי דין בפיצויי פיטורים מלאים."
+        assert sec[2].startswith("שכרו החודשי האחרון של התובע עמד על 5,367.94 ₪ ברוטו ומשכך, זכאי הוא")
+        assert sec[3] == "5,367.94 ₪ * 8.333 = 44,731.02 ₪ בתוספת ריבית והצמדה כדין."
+        assert sec[4].startswith("לחילופין יתבע התובע את זכויותיו בהתאם לצו הפנסיה הכללי") and "6%" in sec[4]
+        assert sec[6].startswith("13.84 חוד' (לאחר ניכוי תקופת ההתיישנות) * 5,135.00 ₪ = ")
+        assert sec[7] == "64 חוד' * 5,300.00 ₪ = 339,200.00 ₪."
+        assert sec[-2] == "426,977.02 ₪ * 6% = 25,618.62 ₪, בתוספת ריבית והצמדה כדין."
+
+    def test_fired(self):
+        assert self._section("fired")[1] == "כמפורט לעיל, פוטר התובע בנסיבות המזכות אותו על פי דין בפיצויי פיטורים מלאים."
+
+
+@pytest.mark.parametrize("industry", ["general", "construction", "cleaning", "agriculture"])
+@pytest.mark.parametrize("term", ["fired", "resigned", "resigned_as_fired"])
+def test_no_stray_full_stops(industry, term):
+    """No "₪. בתוספת", "..", ".," or " ." anywhere in the claim (user, 10.12.2026)."""
+    ssot = _long_ssot(term, industry)
+    ssot["input"]["claim_document"] = {"manual_items": {
+        "prior_notice": 5000, "unpaid_wages": 1000, "section_26": 3000, "notice_law": 2000, "unlawful_dismissal": 4000}}
+    bad = re.compile(r"\.\s*\.|\.\s*,|₪\s*\.\s*בתוספת|\s+\.(?!\d)|,\s*,")
+    for p in _paragraphs(_export(ssot)):
+        assert not bad.search(p), p
