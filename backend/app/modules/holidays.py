@@ -144,6 +144,7 @@ def calculate_year_entitlement(
     data_path: Path | None = None,
     election_day_eligible: bool = True,
     is_monthly_excluded: Callable[[date], bool] | None = None,
+    is_before_seniority: Callable[[date], bool] | None = None,
 ) -> HolidayYearResult:
     """Calculate holiday entitlement for a single calendar year.
 
@@ -188,7 +189,11 @@ def calculate_year_entitlement(
         employed = is_employed_on_date(h.gregorian_date)
 
         # Check if holiday is before seniority eligibility date
-        before_seniority = h.gregorian_date < seniority_eligibility_date
+        # After a break longer than 6 months the gate applies again (holidays/SKILL.md)
+        before_seniority = (
+            is_before_seniority(h.gregorian_date) if is_before_seniority is not None
+            else h.gregorian_date < seniority_eligibility_date
+        )
 
         # Get week type for this specific holiday (None if not employed)
         week_type = get_week_type(h.gregorian_date) if employed else None
@@ -281,6 +286,7 @@ def calculate_all_years(
     data_path: Path | None = None,
     election_day_eligible: bool = True,
     is_monthly_excluded: Callable[[date], bool] | None = None,
+    is_before_seniority: Callable[[date], bool] | None = None,
 ) -> HolidaysResult:
     """Calculate holiday entitlement for all years in employment period.
 
@@ -319,6 +325,7 @@ def calculate_all_years(
             data_path=data_path,
             election_day_eligible=election_day_eligible,
             is_monthly_excluded=is_monthly_excluded,
+            is_before_seniority=is_before_seniority,
         )
         result.per_year.append(year_result)
         result.grand_total_days += year_result.total_entitled_days

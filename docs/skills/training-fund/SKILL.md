@@ -49,7 +49,7 @@ This field is **optional**. If provided, it overrides the industry default rates
 
 **Seniority types:**
 - `"industry"` — uses total industry seniority (`SSOT.seniority.total_industry_years_cumulative`)
-- `"employer"` — uses seniority at the specific employer (`SSOT.seniority.at_defendant_years_cumulative`)
+- `"employer"` — uses seniority at the specific employer since the last reset (`SSOT.seniority.employer_seniority_years_cumulative`; a break longer than 6 months restarts it, seniority/SKILL.md)
 
 **Open-ended tiers:** Set `to_months: null` to create a tier that applies from `from_months` onwards indefinitely.
 

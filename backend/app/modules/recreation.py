@@ -9,6 +9,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Callable
 
+from app.utils.employment_breaks import split_continuous
 from app.ssot import (
     RecreationResult,
     RecreationYearData,
@@ -111,21 +112,6 @@ def _is_fully_employed(start: date, end: date, employment_periods: list[Employme
     return True
 
 
-def _split_continuous(employment_periods: list[EmploymentPeriod]) -> list[list[EmploymentPeriod]]:
-    """Group periods into continuous employments: a break longer than 6 months starts a new one.
-
-    seniority/SKILL.md §Break Between Employment Periods: reset when
-    next.start > add_months(previous.end + 1 day, 6)  (a break of 6 whole months continues).
-    """
-    groups: list[list[EmploymentPeriod]] = []
-    for ep in sorted(employment_periods, key=lambda e: e.start):
-        if groups and ep.start <= _add_months(groups[-1][-1].end + timedelta(days=1), 6):
-            groups[-1].append(ep)
-        else:
-            groups.append([ep])
-    return groups
-
-
 def _employed_day_map(periods: list[EmploymentPeriod]) -> list[date]:
     """All employed dates of the periods, in order (each date once)."""
     days: set[date] = set()
@@ -155,7 +141,7 @@ def _years_by_continuous_employment(
     reasons: list[str] = []
     industry_months_before = 0  # whole months of earlier continuous employments
     number = 0
-    for group in _split_continuous(employment_periods):
+    for group in split_continuous(employment_periods):
         employed = _employed_day_map(group)
         v_start = employed[0]
         v_end = v_start + timedelta(days=len(employed) - 1)

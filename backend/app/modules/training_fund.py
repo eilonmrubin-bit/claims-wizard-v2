@@ -394,14 +394,14 @@ def compute_training_fund(
         # Get seniority data for this month
         seniority_data = seniority_lookup.get(pmr.month)
         seniority_at_start = seniority_data.total_industry_years_cumulative if seniority_data else None
-        employer_seniority_at_start = seniority_data.at_defendant_years_cumulative if seniority_data else None
+        employer_seniority_at_start = seniority_data.employer_seniority_years_cumulative if seniority_data else None
 
         # Get next month's seniority for interpolation
         next_month = (year, month + 1) if month < 12 else (year + 1, 1)
         next_seniority_data = seniority_lookup.get(next_month)
         if next_seniority_data:
             seniority_at_end = next_seniority_data.total_industry_years_cumulative
-            employer_seniority_at_end = next_seniority_data.at_defendant_years_cumulative
+            employer_seniority_at_end = next_seniority_data.employer_seniority_years_cumulative
         elif seniority_at_start is not None:
             # Approximate: add 1/12 year
             seniority_at_end = seniority_at_start + Decimal("1") / Decimal("12")

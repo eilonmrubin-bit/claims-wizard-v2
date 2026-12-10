@@ -63,7 +63,7 @@ For each subsequent year: add the months worked in all prior calendar years at t
 
 Gaps in employment: months not worked do not count toward seniority.
 
-**Break longer than 6 months** (user decision 10.12.2026, seniority/SKILL.md §Break Between Employment Periods): seniority at this employer resets to 0 at the start of the next period, so the two periods can have different seniority. General and agriculture (and the statutory floor in every industry) count `employer_seniority_cumulative`; a calendar year that contains a reset uses the employer seniority in force at Jan 1, or 0 for the part of the year after the reset (split by work days, like a mixed week type). Construction and cleaning industry seniority is not reset.
+**Break longer than 6 months** (user decision 10.12.2026, seniority/SKILL.md §Break Between Employment Periods): seniority at this employer resets to 0 at the start of the next period, so the two periods can have different seniority. General and agriculture (and the statutory floor in every industry) count `employer_seniority_cumulative`; in a calendar year that contains a reset, the part before the reset keeps the seniority at Jan 1 and the part from the reset on starts at employer seniority 1; the two parts are weighted by their actual work days. With no work in that year before the reset, the whole year starts at 1. The next year counts only the months from the reset on. Construction and cleaning industry seniority is not reset.
 
 ---
 
