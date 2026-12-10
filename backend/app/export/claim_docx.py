@@ -54,6 +54,9 @@ DAY_WORDS = {1: "יום אחד", 2: "יומיים", 3: "שלושה ימים", 4:
              6: "שישה ימים", 7: "שבעה ימים"}
 TRAINING_FUND_SOURCE_CLEANING = ('על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק '
                                  'ו-2.5% ע"ח העובד, משכרו בתוספת דמי ההבראה.')
+# The claim speaks only of the part that is not time-barred (user, 10.12.2026)
+PERIOD = "במהלך התקופה שלא התיישנה"
+
 VACATION_SOURCE = {"general": 'בהתאם לחוק חופשה שנתית, התשי"א-1951'}
 COURT_BY_DISTRICT = {"jerusalem": "ירושלים", "tel_aviv": "תל אביב", "haifa": "חיפה",
                      "south": "באר שבע", "galil": "נצרת"}
@@ -185,6 +188,10 @@ def ptext(p: ET.Element) -> str:
         elif el.tag in (q("br"), q("cr")):
             out.append("\n")
     return "".join(out)
+
+
+def ptext_all(el: ET.Element) -> str:
+    return "".join(t.text or "" for t in el.iter(q("t")))
 
 
 def runs(p: ET.Element) -> list[ET.Element]:
@@ -426,6 +433,11 @@ class Ctx:
             if w.get("type_id") == type_id:
                 return d(w.get("effective_window_start"))
         return None
+
+    def barred(self, type_id: str = "general") -> bool:
+        """Part of the employment is time-barred for this limitation type."""
+        ws = self.win_start(type_id)
+        return bool(ws and self.first_day and ws > self.first_day)
 
     def month_units(self, rid: str, month, units: float) -> float:
         """Travel days / lodging nights of a month inside the claim period: whole days in a
@@ -803,7 +815,7 @@ class Builder(PeriodSections):
         mb = [{**m, "_f": c.mfrac(m["month"])} for m in (c.rr.get("overtime") or {}).get("monthly_breakdown") or []]
         mb = [m for m in mb if m["_f"] > 0]
         ot_hours = sum(float(m.get("ot_hours") or 0) for m in mb)
-        shifts = sum(int(m.get("shifts_count") or 0) for m in mb)
+        shifts = round(sum(int(m.get("shifts_count") or 0) * m["_f"] for m in mb))
         months_with = len([m for m in mb if float(m.get("ot_hours") or 0) > 0]) or 1
         for p in body:
             if ot_hours / months_with < 0.05:
@@ -811,7 +823,13 @@ class Builder(PeriodSections):
                 replace_text_in_para(p, " ([היקף השעות הנוספות])", "")
             fill(p, "היקף השעות הנוספות", f"בממוצע כ-{num(ot_hours / months_with, 1)} שעות נוספות בחודש")
             fill(p, "ימי עבודה", f"{shifts:,}" if shifts else None)
+        p = self.para_in(body, "מעיון בדו")
+        if p is not None and c.barred():
+            # the claim speaks of the part that is not time-barred only (user, 10.12.2026)
+            replace_text_in_para(p, "במהלך כל תקופת עבודתו", PERIOD)
         p = self.para_in(body, "כאמור, עמד שכרו")
+        if p is not None and c.barred():
+            replace_text_in_para(p, "במהלך כל תקופת עבודתו", PERIOD)
         if p is not None:
             self.ot_salary_sentence(p, ot_hours / shifts if shifts else None)
         p = self.para_in(body, "משכך, זכאי התובע לתוספת שכר")
@@ -877,8 +895,6 @@ class Builder(PeriodSections):
                     req_rate = float(sv.get('contribution_rate') or 0)
                     lines.append(self.calc_line(f"בניכוי ההפרשות הנדרשות לפיצויים (סעיף 14): {money(req_rate * base(req) if req_rate else float(req.get('grand_total') or 0))} ₪"))
             lines.append(self.calc_line("(השכר בכל חודש כפול היקף המשרה באותו חודש, כמפורט בנספח החישובים)"))
-            if float(r.get("limitation_excluded") or 0) > 0.005:
-                lines += self.totals("severance", deductions_here=False)
             self.doc.insert_after(p, lines)
         ded = float(r.get("deduction_amount") or 0)
         p = self.para_in(body, "עיון בטבלת ריכוז הנתונים")
@@ -959,7 +975,7 @@ class Builder(PeriodSections):
             return True
         alt = [clone_para(p_years, [(f"לחילופין יתבע התובע את זכויותיו בהתאם לצו הפנסיה הכללי במסגרתו חוייבה הנתבעת "
                                      f"להפריש סך השווה ל- {pct(rate)} משכר היסוד של התובע אל קופת פיצויים מתאימה.", rpr)]),
-               clone_para(p_years, [("שכרו של התובע ברוטו במהלך תקופת עבודתו היה כדלהלן:", rpr)])]
+               clone_para(p_years, [(f"שכרו של התובע ברוטו {PERIOD if cut else 'במהלך תקופת עבודתו'} היה כדלהלן:", rpr)])]
 
         def roman(text: str) -> ET.Element:
             el = clone_para(p_years, [(text, rpr)])
@@ -1002,11 +1018,14 @@ class Builder(PeriodSections):
         if p is not None:
             fill(p, "שכר כולל", money(base_total))
             truncate_from(p, "(לפי")
+            if c.barred():
+                replace_text_in_para(p, "במהלך תקופת עבודתו", PERIOD)
         p = self.para_in(body, "6% *")
         if p is not None:
             lines = [self.calc_line((f"{self.run_label(rr_, k)}: " if len(rr_) > 1 else "")
                                     + f"{pct(rate)} * {money(b)} ₪ = {money(rate * b)} ₪") for k, (_, rate, b) in enumerate(rr_)]
-            lines += self.totals("pension", deductions_here=False)
+            if len(rr_) > 1:
+                lines += self.totals("pension", deductions_here=False)
             self.doc.insert_after(p, lines)
             self.doc.remove(p)
         ded = float(r.get("deduction_amount") or 0)
@@ -1091,7 +1110,8 @@ class Builder(PeriodSections):
         p = self.para_in(body, "משכך, ובהתאם להוראות צו ההרחבה")
         if p is not None:
             fill(p, "ימי הבראה", num(sum(float(y.get("entitled_days") or 0) * y["_f"] for y in years)))
-            replace_text_in_para(p, " בשנתיים האחרונות לעבודתו", " במהלך תקופת עבודתו")
+            replace_text_in_para(p, " בשנתיים האחרונות לעבודתו",
+                                 " " + PERIOD if c.barred() else " במהלך תקופת עבודתו")
             replace_text_in_para(p, "לשנת 2015 ", "")
         self.fix_scope_paras(body)
         p = self.para_in(body, "[ימי הבראה] יום *")
@@ -1163,7 +1183,8 @@ class Builder(PeriodSections):
                 used_days = sum(float(y.get("used_days_applied") or 0) for y in years)
                 if used_days > 0.005:
                     lines.append(self.calc_line(f"(לאחר ניכוי {num(used_days)} ימי חופשה שנוצלו)"))
-            lines.append(self.calc_line('סה"כ: ', f"{money(float(r.get('after_limitation') or 0))} ₪"))
+            if len(lines) > 1 and float(r.get("deduction_amount") or 0) > 0.005:
+                lines.append(self.calc_line('סה"כ: ', f"{money(float(r.get('after_limitation') or 0))} ₪"))
             self.doc.insert_after(p, lines)
         ded = float(r.get("deduction_amount") or 0)
         p = self.para_in(body, "מסכום זה יש לנכות")
@@ -1219,6 +1240,8 @@ class Builder(PeriodSections):
         total_days = sum(float(y["total_entitled_days"]) for y in per_year)
         for p in body:
             fill(p, "ימי חג בשנה", "10" if any_election else "9")
+            if c.barred():
+                replace_text_in_para(p, "במהלך [שנות עבודה] שנות עבודתו", PERIOD)
             fill(p, "שנות עבודה", num(c.years))
             fill(p, "ימי חג בתקופה", num(considered + sum(1 for y in per_year if y.get("election_day_entitled"))))
             fill(p, "ימי חג שנפלו", str(fell_count))
@@ -1232,6 +1255,8 @@ class Builder(PeriodSections):
                 runs(p)[0].find(q("t")).text = sentence
             else:
                 fill(p, "ימי עבודה בשבוע", value)
+            if c.barred():
+                replace_text_in_para(p, "במהלך כל תקופת עבודתו", PERIOD)
         p104 = self.para_in(body, "מעיון בלוח השנה העברי")
         p105 = self.para_in(body, "[שנה]- [חג]")
         if fell and p105 is not None:
@@ -1249,7 +1274,8 @@ class Builder(PeriodSections):
             values |= {round(float(y.get("election_day_value") or 0), 2) for y in per_year if y.get("election_day_entitled")}
             full = float(c.per_right["holidays"].get("after_limitation") or 0)
             lines: list[ET.Element] = []
-            if len(values) == 1:
+            single = len(values) == 1
+            if single:
                 fill(p, "ימי חג זכאים", num(total_days))
                 fill(p, "שכר יומי", money(values.pop()))
                 fill(p, "סכום דמי חגים", money(full))
@@ -1262,7 +1288,14 @@ class Builder(PeriodSections):
                     if amt > 0.005:
                         lines.append(self.calc_line(f"{y['year']}: {days_txt(float(y.get('total_entitled_days') or 0))} = {money(amt)} ₪"))
             r = c.per_right["holidays"]
-            if len(values) != 1 or float(r.get("deduction_amount") or 0) > 0.005:
+            # The template's own "בתוספת ריבית" line after the amount: the bottom line carries it
+            # (interest_lines), so one paragraph ends the section
+            tail = self.para_in(body, "בתוספת ריבית והצמדה כדין")
+            if tail is not None:
+                self.doc.remove(tail)
+            if single:
+                replace_text_in_para(p, " ₪,", " ₪.")
+            if not single or float(r.get("deduction_amount") or 0) > 0.005:
                 lines += self.totals("holidays")
             if lines:
                 self.doc.insert_after(p, lines)
@@ -1356,6 +1389,71 @@ class Builder(PeriodSections):
         lines += [self.calc_line(f"{d}: {t}.") for d, t in spans]
         return lines
 
+    def move_framework(self) -> None:
+        """"המסגרת הנורמטיבית" after the end-of-employment chapter, right before the causes
+        of action, in every claim (user, 10.12.2026)."""
+        dd = self.doc
+        h, end, causes = dd.starts("המסגרת הנורמטיבית"), dd.starts("תנאי עבודה:"), dd.starts("העילות:")
+        if h is None or end is None or causes is None:
+            return
+        blocks = dd.blocks
+        i, j, k = blocks.index(h), blocks.index(end), blocks.index(causes)
+        if not i < j < k:
+            return
+        part = blocks[i:j]
+        dd.remove(*part)
+        dd.insert_before(causes, part)
+
+    def _item_numbers(self) -> dict[int, int]:
+        """id(paragraph) → the number of the main list item it belongs to ("5." for item 5
+        and its sub-items), as Word numbers them: counting level-0 items of the main list."""
+        dd = self.doc
+        ref = dd.starts(HEADINGS["pension"])
+        npr = ref.find(f"{q('pPr')}/{q('numPr')}/{q('numId')}") if ref is not None else None
+        if npr is None:
+            return {}
+        main = npr.get(q("val"))
+        out, n = {}, 0
+        for b in dd.blocks:
+            if b.tag != q("p"):
+                out[id(b)] = n  # a table belongs to the item above it
+                continue
+            num = b.find(f"{q('pPr')}/{q('numPr')}")
+            if num is not None and num.find(q("numId")) is not None and num.find(q("numId")).get(q("val")) == main:
+                lvl = num.find(q("ilvl"))
+                if lvl is None or lvl.get(q("val")) == "0":
+                    n += 1
+            out[id(b)] = n
+        return out
+
+    def pension_xref(self) -> None:
+        """Pension: "בהתאם לאמור בסעיפים 6 ו- 9 דלעיל ועל בסיס צווי ההרחבה" – the claim's
+        items on job scope and on the monthly base salary, by their real numbers (user, 10.12.2026)."""
+        dd = self.doc
+        p = dd.starts("בהתאם לצו ההרחבה וכאמור לעיל")
+        causes = dd.starts("העילות:")
+        if p is None or causes is None:
+            return
+        nums = self._item_numbers()
+        before = dd.blocks[:dd.blocks.index(causes)]
+
+        def item_of(pred) -> int | None:
+            for b in before:
+                if b.tag == q("p") and pred(ptext(b)):
+                    return nums.get(id(b)) or None
+                if b.tag == q("tbl") and pred(ptext_all(b)):
+                    return nums.get(id(b)) or None
+            return None
+
+        scope = item_of(lambda t: "היקף משרה" in t)
+        salary = (item_of(lambda t: "שכר יסוד חודשי" in t)
+                  or item_of(lambda t: t.startswith(("בפועל, השתכר", "שכרו של התובע נקבע", "תנאי עבודתו של התובע השתנו"))))
+        refs = sorted({x for x in (scope, salary) if x})
+        if not refs:
+            return
+        where = f"בסעיף {refs[0]}" if len(refs) == 1 else f"בסעיפים {refs[0]} ו- {refs[1]}"
+        replace_text_in_para(p, "בהתאם לצו ההרחבה וכאמור לעיל,", f"בהתאם לאמור {where} דלעיל ועל בסיס צווי ההרחבה,")
+
     def interest_lines(self) -> None:
         """The bottom line of every cause of action ends with "בתוספת ריבית והצמדה כדין"
         (user, 10.12.2026). The line is the section's last paragraph with an amount in ₪."""
@@ -1441,6 +1539,8 @@ class Builder(PeriodSections):
         self.holidays()
         self.extra_rights()
         self.manual_sections()
+        self.move_framework()
+        self.pension_xref()
         self.interest_lines()
         self.summary()
         tidy_punctuation(self.doc.root)
