@@ -655,6 +655,13 @@ class Builder(PeriodSections):
     def min_wage_table(self) -> None:
         c, dd = self.c, self.doc
         pmrs = sorted(c.s.get("period_month_records") or [], key=lambda r: tuple(r["month"]))
+        if pmrs and not any(r.get("minimum_applied") for r in pmrs):
+            # The salary was above the minimum throughout: no minimum-wage section (user, 10.12.2026)
+            h, end = dd.starts("שכר מינימום ענפי"), dd.starts("תנאי עבודה")
+            if h is not None and end is not None:
+                blocks = dd.blocks
+                dd.remove(*blocks[blocks.index(h):blocks.index(end)])
+            return
         groups: list[dict] = []
         for r in pmrs:
             key = (r.get("minimum_wage_type"), r.get("minimum_wage_value"))
