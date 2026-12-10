@@ -310,18 +310,47 @@ def _cycle_lead(counts: list[int], n_weeks: int) -> str:
             + ", ".join(parts[:-1]) + " ו" + parts[-1] + ", וכדלהלן:")
 
 
+def _pattern_weeks(wp: dict, sources: dict[str, dict]) -> list[dict] | None:
+    kind = wp.get("pattern_type")
+    if kind == "cyclic":
+        return ((sources.get(wp.get("id") or "") or {}).get("level_b_data") or {}).get("cycle") or None
+    if kind in (None, "", "weekly_simple"):
+        return [wp]
+    return None
+
+
+def day_lengths(wp: dict, sources: dict[str, dict]) -> list[float] | None:
+    """Net hours of every work day of a weekly or cyclic pattern (all the weeks of a
+    cycle), for the claim's explanation of an average day. None for other patterns."""
+    weeks = _pattern_weeks(wp, sources)
+    if not weeks:
+        return None
+    out = []
+    for wk in weeks:
+        for wd in sorted(wk.get("work_days") or []):
+            sh = _day_shifts(wk, wd)
+            if sh is None:
+                return None
+            out.append(_net_hours(sh))
+    return out or None
+
+
+def average_explained(lengths: list[float]) -> str:
+    """"(10 ימים × 7.75 שעות + יום אחד × 4.75 שעות) ÷ 11 ימים"."""
+    counts: dict[float, int] = {}
+    for h in lengths:
+        counts[round(h, 4)] = counts.get(round(h, 4), 0) + 1
+    parts = [f"{'יום אחד' if c == 1 else f'{c} ימים'} × {num(h)} שעות"
+             for h, c in sorted(counts.items(), key=lambda x: -x[1])]
+    return f"({' + '.join(parts)}) ÷ {len(lengths)} ימים"
+
+
 def day_type_list(wp: dict, sources: dict[str, dict]) -> tuple[str, list[str]] | None:
     """A pattern with days of different lengths, as a lead-in and one item per kind of day
     (user wording, 10.12.2026): "ככלל, עבד התובע עפ"י דפוס קבוע ... וכדלהלן:" and
     "בימים א'-ה': מהשעה 08:30 ועד לשעה 17:00 (וסה"כ: 7.75 שעות עבודה ביום לאחר ניכוי
     הפסקות של 45 דקות);". Weekly and cyclic patterns with one shift a day; else None."""
-    kind = wp.get("pattern_type")
-    if kind == "cyclic":
-        weeks = ((sources.get(wp.get("id") or "") or {}).get("level_b_data") or {}).get("cycle") or []
-    elif kind in (None, "", "weekly_simple"):
-        weeks = [wp]
-    else:
-        return None
+    weeks = _pattern_weeks(wp, sources)
     if not weeks:
         return None
     shapes: list[tuple[str, str, int]] = []

@@ -624,7 +624,7 @@ def test_short_day_compared_per_hour(test_data_path):
 
 class TestDayHoursBasis:
     """Daily / per-shift wage: divided by the regular work day by default, or by the pattern
-    average / custom hours (user decision 10.12.2026)."""
+    the pattern average (user decision 10.12.2026)."""
 
     @staticmethod
     def _ep(per_day_hours: dict[int, list[tuple[int, int]]]) -> EffectivePeriod:
@@ -660,21 +660,14 @@ class TestDayHoursBasis:
         r = self._run(ep, "600", data_path=test_data_path, day_hours_basis="average")
         assert r.salary_hourly == Decimal("600") / (Decimal("45") / 6)
 
-    def test_custom_basis(self, test_data_path):
-        ep = self._ep({d: [(8, 16)] for d in range(5)})
-        r = self._run(ep, "600", data_path=test_data_path, day_hours_basis="custom",
-                      day_hours_custom=Decimal("7.5"))
-        assert r.salary_hourly == Decimal("80")
-        assert r.salary_daily == Decimal("600")
-
-    def test_no_strict_majority_warns(self, test_data_path):
-        # 2 days of 9h, 2 of 8h, 1 of 6h: no length holds more than half → most common,
-        # the longest on a tie (9h), with the warning
+    def test_no_strict_majority_uses_average(self, test_data_path):
+        # 2 days of 9h, 2 of 8h, 1 of 6h: no length holds more than half → pattern average 8h
         ep = self._ep({0: [(8, 17)], 1: [(8, 17)], 2: [(8, 16)], 3: [(8, 16)], 4: [(8, 14)]})
-        r = self._run(ep, "900", data_path=test_data_path)
+        r = self._run(ep, "800", data_path=test_data_path)
         assert r.salary_hourly == Decimal("100")
         assert r.no_regular_day is True
-        r = self._run(ep, "900", data_path=test_data_path, day_hours_basis="average")
+        r = self._run(ep, "800", data_path=test_data_path, day_hours_basis="average")
+        assert r.salary_hourly == Decimal("100")
         assert r.no_regular_day is False
 
     def test_exactly_half_is_not_a_majority(self, test_data_path):
@@ -697,7 +690,6 @@ class TestDayHoursBasis:
 
     def test_hourly_and_monthly_ignore_basis(self, test_data_path):
         ep = self._ep({**{d: [(8, 16)] for d in range(5)}, 5: [(8, 13)]})
-        r = self._run(ep, "50", typ=SalaryType.HOURLY, data_path=test_data_path, day_hours_basis="custom",
-                      day_hours_custom=Decimal("5"))
+        r = self._run(ep, "50", typ=SalaryType.HOURLY, data_path=test_data_path, day_hours_basis="average")
         assert r.salary_hourly == Decimal("50")
         assert r.salary_daily == Decimal("50") * Decimal("45") / 6

@@ -573,20 +573,21 @@ class TestSeveranceLimitationSplitMonth:
 
 
 class TestDayHoursBasisApi:
-    """Salary tier day_hours_basis / day_hours_custom reach the conversion (10.12.2026)."""
+    """Salary tier day_hours_basis reaches the conversion (10.12.2026)."""
 
     def _tier(self, **kw):
         data = create_valid_input()
         data["salary_tiers"][0].update(amount="600", type="daily", **kw)
         return data
 
-    def test_custom_hours(self):
-        r = client.post("/calculate", json=self._tier(day_hours_basis="custom", day_hours_custom="7.5"))
+    def test_average_basis(self):
+        data = self._tier(day_hours_basis="average")
+        data["work_patterns"][0]["work_days"] = [0, 1, 2, 3, 4, 5]
+        data["work_patterns"][0]["per_day"] = {"5": {"shifts": [{"start_time": "08:00:00", "end_time": "11:30:00"}]}}
+        regular = client.post("/calculate", json=self._tier()).json()["ssot"]["period_month_records"][0]
+        r = client.post("/calculate", json=data)
         assert r.status_code == 200
         pmr = r.json()["ssot"]["period_month_records"][0]
-        assert float(pmr["salary_hourly"]) == 80.0
-
-    def test_custom_without_hours_is_rejected(self):
-        r = client.post("/calculate", json=self._tier(day_hours_basis="custom"))
-        assert r.status_code == 400
-        assert "חסר מספר השעות לחישוב השכר השעתי" in str(r.json())
+        # 5 days of 8.5 net + Friday 3.5 → average 7.666…, regular 8.5
+        assert abs(float(pmr["salary_hourly"]) - 600 / (46 / 6)) < 1e-6
+        assert abs(float(regular["salary_hourly"]) - 600 / 8.5) < 1e-6
