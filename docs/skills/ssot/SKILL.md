@@ -624,6 +624,7 @@ SSOT.limitation_results: {
       full_amount: decimal
       fraction: decimal                  // e.g., 18/30
       claimable_amount: decimal
+      claimable_units: decimal?          // נסיעות/אש"ל: ימים/לילות שלמים (עיגול כלפי מטה, 10.12.2026)
     }>?
   }>
 

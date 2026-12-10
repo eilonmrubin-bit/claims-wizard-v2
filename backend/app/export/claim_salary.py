@@ -26,6 +26,15 @@ from app.export.claim_periods import (
     DAY_WORDS, absence_divisor, average_explained, day_lengths, day_type_list, money, num, scope_txt,
 )
 
+# The computed values (net hourly; gross hourly, daily, monthly) are bold and underlined
+# in the claim (user, 10.12.2026). E() marks them; the docx writer splits on the marks.
+EMPH_OPEN, EMPH_CLOSE = "\u27e6", "\u27e7"
+
+
+def E(text: str) -> str:
+    return f"{EMPH_OPEN}{text}{EMPH_CLOSE}"
+
+
 NET_TO_GROSS = (
     "התובע יבסס תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% משכר זה"
 )
@@ -103,13 +112,13 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
 
     # The gross values: hourly, daily, monthly
     if typ == "monthly" and scope < 0.9995:
-        v_hourly = f"שכרו השעתי ברוטו של התובע (לפי {num(base_hours * scope)} שעות בחודש) על {money3(hourly)} ₪"
-        v_monthly = f"שכר יסוד חודשי ברוטו למשרה מלאה (לפי {num(base_hours)} שעות) על {money(monthly)} ₪ ברוטו"
+        v_hourly = f"שכרו השעתי ברוטו של התובע (לפי {num(base_hours * scope)} שעות בחודש) על {E(money3(hourly) + ' ₪')}"
+        v_monthly = f"שכר יסוד חודשי ברוטו למשרה מלאה (לפי {num(base_hours)} שעות) על {E(money(monthly) + ' ₪ ברוטו')}"
     else:
-        v_hourly = f"שכרו השעתי ברוטו של התובע על {money3(hourly)} ₪"
-        v_monthly = f"שכר יסוד חודשי ברוטו (לפי {num(base_hours)} שעות) על {money(monthly)} ₪ ברוטו"
+        v_hourly = f"שכרו השעתי ברוטו של התובע על {E(money3(hourly) + ' ₪')}"
+        v_monthly = f"שכר יסוד חודשי ברוטו (לפי {num(base_hours)} שעות) על {E(money(monthly) + ' ₪ ברוטו')}"
     day_basis = f"לפי ממוצע של {h} שעות עבודה" if by_average else f"לפי {h} שעות עבודה"
-    v_daily = f"שכרו היומי ({day_basis}) על {money(daily)} ₪ ברוטו"
+    v_daily = f"שכרו היומי ({day_basis}) על {E(money(daily) + ' ₪ ברוטו')}"
     values = {"hourly": v_hourly, "daily": v_daily, "monthly": v_monthly}
     # Gross input: its own value and the hourly wage already stated are not repeated
     if net:
@@ -121,12 +130,12 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
     if not varying:
         if typ == "daily":
             first = f"בפועל, השתכר התובע שכר יומי{glob}{n} של {money(amt)} ₪{n} ליום עבודה בן {h} שעות עבודה."
-            first += (f" משכך, עמד שכרו השעתי (נטו) של התובע על {money3(amt / day_h)} ₪ נטו לשעה." if net
-                      else f" משכך, עמד שכרו השעתי של התובע על {money3(hourly)} ₪ לשעה.")
+            first += (f" משכך, עמד שכרו השעתי (נטו) של התובע על {E(money3(amt / day_h) + ' ₪ נטו לשעה')}." if net
+                      else f" משכך, עמד שכרו השעתי של התובע על {E(money3(hourly) + ' ₪ לשעה')}.")
         elif typ == "per_shift":
             first = (f"בפועל, השתכר התובע שכר{glob}{n} של {money(amt)} ₪{n} למשמרת בת {num(shift_h)} שעות עבודה."
-                     + (f" משכך, עמד שכרו השעתי (נטו) של התובע על {money3(amt / shift_h)} ₪ נטו לשעה." if net
-                        else f" משכך, עמד שכרו השעתי של התובע על {money3(hourly)} ₪ לשעה."))
+                     + (f" משכך, עמד שכרו השעתי (נטו) של התובע על {E(money3(amt / shift_h) + ' ₪ נטו לשעה')}." if net
+                        else f" משכך, עמד שכרו השעתי של התובע על {E(money3(hourly) + ' ₪ לשעה')}."))
         elif typ == "hourly":
             first = f"בפועל, השתכר התובע, בשירות הנתבעת, שכר שעתי{n} של {money(amt)} ₪{n} לשעה."
         else:
@@ -160,11 +169,11 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         basis = ("לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך "
                  f"הוספת 12% משכר זה וכן {clause}.")
         if typ in ("daily", "per_shift"):
-            basis += f" משכך, עמד שכרו השעתי (נטו) של התובע על {money3(amt / unit_h)} ₪ נטו לשעה."
+            basis += f" משכך, עמד שכרו השעתי (נטו) של התובע על {E(money3(amt / unit_h) + ' ₪ נטו לשעה')}."
     else:
         basis = f"לצרכי התביעה יבסס התובע תביעתו {clause}."
         if typ in ("daily", "per_shift"):
-            basis += f" משכך, עמד שכרו השעתי של התובע על {money3(hourly)} ₪ לשעה."
+            basis += f" משכך, עמד שכרו השעתי של התובע על {E(money3(hourly) + ' ₪ לשעה')}."
     after = [basis]
     if listed:
         after.append("משכך עמד " + _join([values[k] for k in listed]) + ".")
