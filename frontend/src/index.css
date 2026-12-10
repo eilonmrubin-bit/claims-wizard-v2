@@ -1082,15 +1082,44 @@ body {
   font-size: 0.95rem;
 }
 
+/* Calculation in progress: dark scrim + solid graphite panel with a gold ring (clear in light and dark) */
 .loading-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(255, 255, 255, 0.7);
+  background: rgba(15, 17, 19, 0.55);
+  backdrop-filter: blur(2px);
   display: flex;
   justify-content: center;
   align-items: center;
   z-index: 1000;
 }
+.loading-panel {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 22px 34px;
+  background: #23272A;
+  border: 1px solid #C9A44C;
+  border-top-width: 4px;
+  border-radius: 10px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+}
+.loading-ring {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 4px solid rgba(201, 164, 76, 0.25);
+  border-top-color: #E3C373;
+  animation: cw-spin 0.9s linear infinite;
+}
+.loading-text {
+  color: #FFFFFF;
+  font-size: 22px;
+  font-weight: 700;
+  font-family: var(--doc-font);
+}
+@keyframes cw-spin { to { transform: rotate(360deg); } }
+html.motion-off .loading-ring { animation-duration: 2.4s; }
 
 /* Scrollbars: Office-like gray */
 ::-webkit-scrollbar {
@@ -2960,3 +2989,7 @@ html.motion-off { scroll-behavior: auto !important; }
 .upd-status { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .upd-ok .anticon { color: var(--c-ok, var(--c-accent)); }
 .upd-warn .anticon { color: var(--c-warn); }
+/* Settings › מראה › גודל תצוגה: slider, value, reset */
+.scale-control { display: flex; align-items: center; gap: 14px; width: 360px; max-width: 100%; }
+.scale-control .ant-slider { flex: 1; margin-bottom: 22px; }
+.scale-value { min-width: 44px; font-weight: 700; text-align: center; }
