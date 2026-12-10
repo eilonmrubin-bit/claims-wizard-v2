@@ -15,7 +15,7 @@ description: |
 2. **Hebrew calendar static data is required.** The system must have a pre-computed file mapping Hebrew-date holidays to Gregorian calendar dates for every year from 1948 to 2148.
 3. **Legally, the holiday is the Gregorian calendar day, not the eve.** Hebrew holidays start at sunset the day before, but for labor law purposes the holiday is the calendar day itself.
 4. **Holiday pay is a monetary claim, not attendance tracking.** We calculate how many holiday days the worker was entitled to but did not receive pay for. The value of each day = one work day's pay (from SSOT).
-5. **Seniority prerequisite is a ONE-TIME gate, not per-year.** The 3-month seniority requirement is checked once. After it is met, it never needs to be checked again. There is NO retroactive entitlement for holidays that fell before the eligibility date.
+5. **Seniority prerequisite is a ONE-TIME gate, not per-year.** The 3-month seniority requirement is checked once. After it is met, it never needs to be checked again. Only exception: a break of more than 6 months resets seniority at this employer, and the gate applies again to the new period (§Break longer than 6 months). There is NO retroactive entitlement for holidays that fell before the eligibility date.
 
 ---
 
@@ -184,6 +184,9 @@ Worker started January 15, 2024. Did NOT work in February:
 - Feb 2024: cumulative = 1 (didn't work)
 - Mar 2024: cumulative = 2
 - Apr 2024: cumulative = 3 → **eligibility date = May 1, 2024**
+
+### Break longer than 6 months (החלטת המשתמש, 10.12.2026)
+A break of more than 6 months between employment periods resets seniority at this employer (seniority/SKILL.md §Break Between Employment Periods). The gate is then passed again for the new period: a second `seniority_eligibility_date` is computed from `employer_seniority_cumulative` after the reset, and holidays of the new period before it are excluded with "טרם השלמת 3 חודשי ותק". A break of up to 6 months does not re-open the gate.
 
 ### Election Day
 
@@ -450,4 +453,4 @@ Years where seniority was never reached show: "לא השלים 3 חודשי ות
 6. **DO NOT** assume rest day is always Saturday. It's a per-worker input.
 7. **DO NOT** apply a 1/10-of-year threshold. This rule has been removed. The only prerequisite is 3 months seniority at defendant (one-time).
 8. **DO NOT** grant retroactive holiday entitlement. Holidays that fell before the seniority eligibility date are never entitled, even after the gate is crossed.
-9. **DO NOT** re-check the seniority gate per year. It is computed once and applies globally. Once the eligibility date is set, it is permanent.
+9. **DO NOT** re-check the seniority gate per year. It is computed once and applies globally. Once the eligibility date is set, it is permanent (except after a break of more than 6 months, which resets employer seniority).

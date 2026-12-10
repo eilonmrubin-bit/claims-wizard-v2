@@ -303,6 +303,33 @@ function generateMonthlySeries(employment_start, employment_end, work_month_set,
 - For method ב (total seniority entry): the series covers every month, `worked` is derived from the work pattern (same as method א). at_defendant is counted from daily_records, prior is derived as total - defendant.
 - For method ג (מת"ש): `prior_months` is derived from the total industry count minus the defendant count, and the series covers only the defendant employment range.
 
+### Break Between Employment Periods at the Defendant (החלטת המשתמש, 10.12.2026)
+
+Seniority **at this employer** depends on the length of a break between two employment periods at the defendant:
+
+- **Break of up to 6 months** — employer seniority continues. The break months themselves are not counted (a break counts for nothing), but the months before it are kept.
+- **Break longer than 6 months** (6 months and one day or more) — employer seniority **resets to 0** from the first day of the next employment period. Months before the break no longer count toward employer seniority.
+- **Industry seniority is never reset.** It keeps accumulating work months as before.
+
+```
+break_start = previous_period.end + 1 day
+break_end   = next_period.start − 1 day
+reset       = next_period.start > add_months(previous_period.end, 6) + 1 day
+// end 31.01, return 01.08 → break 01.02–31.07 = 6 months → continues
+// end 31.01, return 02.08 → break 01.02–01.08 = 6 months and a day → reset
+```
+
+`add_months` clamps the day to the target month's length (31.08 + 6 months = 28/29.02).
+
+SSOT series fields (per month):
+```
+employer_seniority_cumulative: integer        // work months at this employer since the last reset
+employer_seniority_years_cumulative: decimal  // employer_seniority_cumulative / 12
+```
+`at_defendant_cumulative` stays the total work months at the defendant (display, audit). Rights that use seniority **at this employer** read `employer_seniority_cumulative`. Totals add `employer_seniority_months` (= the last entry) and `employer_seniority_resets: List<date>` (the first day of each period that started from 0).
+
+Rights that use employer seniority: vacation (general and agriculture table, and the statutory floor in every industry), recreation (`seniority_basis = employer`), holiday pay (3-month gate), training fund custom tiers of type `employer`. Industry seniority (construction/cleaning vacation, construction recreation, construction training fund) is not affected.
+
 ---
 
 ## Display
@@ -319,7 +346,7 @@ Seniority should be displayed in the claim summary as:
 
 1. **Worker employed at two industry employers simultaneously** — each overlapping calendar month counts once (deduplication via month-set).
 
-2. **Employment gap of several months** — gap months are simply not in the month-set. Seniority does not accumulate during gaps.
+2. **Employment gap of several months** — gap months are simply not in the month-set. Seniority does not accumulate during gaps. A gap longer than 6 months also resets seniority at this employer (not industry seniority) — see §Break Between Employment Periods.
 
 3. **Worker started mid-month** — that month still counts as 1 (binary: any work = 1).
 
