@@ -192,7 +192,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
 
       {/* ב1. Exports: statement of claim (Word) + calculation appendix (Excel) */}
       {claim_summary && (
-        <div style={{ marginBottom: 24, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        <div className="export-buttons" style={{ marginBottom: 24 }}>
           <ClaimExportButton
             ssot={ssot}
             input={input}

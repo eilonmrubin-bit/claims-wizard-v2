@@ -3016,6 +3016,11 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .rights-not-due { margin: 12px 0 0; padding-inline-start: 18px; font-size: 13px; color: var(--c-text-2); }
 .rights-not-due b { font-weight: 600; color: var(--c-text); }
 .export-pair { display: inline-flex; gap: 6px; align-items: center; }
+/* Word + Excel export buttons: the same pair, in the same order, on the results screen and in the saved-cases list */
+.export-buttons { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.case-list-exports { margin-top: 6px; cursor: default; }
+/* Saved-cases list: a calculated case is marked with a check (in place of a "מחושב" tag) */
+.case-calculated { color: var(--c-accent); font-size: 16px; }
 
 /* ---------- Narrow windows (small screen or large zoom, e.g. 1024px at 150%) ---------- */
 .tb-btn { white-space: nowrap; }
