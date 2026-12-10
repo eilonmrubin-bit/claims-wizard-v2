@@ -182,7 +182,7 @@ def _recreation_annual_by_month(ssot, rec=None) -> dict | None:
     None when not cleaning or recreation was not computed.
     """
     rec = rec if rec is not None else ssot.rights_results.recreation
-    if ssot.input.industry != "cleaning" or not rec or not rec.entitled:
+    if ssot.input.industry != "cleaning" or not rec:
         return None
     result: dict = {}
     for year in rec.years:
@@ -196,6 +196,19 @@ def _recreation_annual_by_month(ssot, rec=None) -> dict | None:
         while cur <= year.year_end:
             result[(cur.year, cur.month)] = annual_full
             cur = date(cur.year + (cur.month == 12), cur.month % 12 + 1, 1)
+    # Months after the last whole month of recreation (a final part of a year with no whole
+    # month, or a very short employment) still have the annual value of the year they fall in:
+    # the latest earlier value, or else year 1 at that month's day value (gap 3, 10.12.2026).
+    static = get_static_data()
+    for ma in sorted(getattr(ssot, "month_aggregates", None) or [], key=lambda m: m.month):
+        if ma.month in result:
+            continue
+        earlier = [k for k in result if k < ma.month]
+        if earlier:
+            result[ma.month] = result[max(earlier)]
+        else:
+            day_value, _ = static.get_recreation_day_value(date(*ma.month, 1), "cleaning")
+            result[ma.month] = Decimal(static.get_recreation_days("cleaning", 1)) * day_value
     return result
 
 

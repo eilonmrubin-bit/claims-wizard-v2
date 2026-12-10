@@ -1049,3 +1049,11 @@ def test_employed_month_without_work_day_still_counts():
     july = [m for m in s.rights_results.pension.months if m.month == (2023, 7)]
     assert july and near(july[0].job_scope, D(1) / D(31))
     assert near(july[0].month_value, D(9100) * D("0.065") / D(31))
+
+
+def test_cleaning_recreation_addition_covers_last_days():
+    """Gap 3 (user 10.12.2026): cleaning, 01.01.2024–20.01.2025. January 2025 is after the last
+    whole recreation month but still carries the annual value (7 days × 451.50 = 3,160.50)."""
+    s = run(date(2024, 1, 1), date(2025, 1, 20), filing=date(2025, 6, 1), term="fired", industry="cleaning")
+    jan = [x for x in s.rights_results.severance.recreation_addition.monthly_detail if x.month == (2025, 1)]
+    assert jan and near(jan[0].annual_recreation_value, D("3160.50")) and jan[0].amount > 0
