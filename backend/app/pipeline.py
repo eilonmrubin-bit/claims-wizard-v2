@@ -53,6 +53,7 @@ from .modules.limitation import (
     compute_limitation_window,
     filter_monthly_results,
     filter_period_by_window,
+    employed_days_between,
     compute_duration,
     LimitationConfig,
     LimitationType,
@@ -661,16 +662,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 dr = daily_lookup.get(d)
                 return bool(dr) and ep_salary_type.get(dr.effective_period_id) == SalaryType.MONTHLY
 
-            # Holiday pay on a holiday actually worked: due on top of the work pay by default
-            # (Ilan ruling). Some arrangements (e.g. guarding and security) give a holiday-work
-            # premium instead: right_toggles.holidays.pay_when_worked = false (user, 09.12.2026)
-            pay_when_worked = ssot.input.right_toggles.get("holidays", {}).get("pay_when_worked", True)
-
-            def is_worked_excluded(d: date) -> bool:
-                if pay_when_worked:
-                    return False
-                dr = daily_lookup.get(d)
-                return bool(dr) and bool(dr.shift_templates)
+            # Holiday pay on a holiday actually worked is always due on top of the work pay
+            # (Ilan ruling). The former option to drop it was removed (user, 10.12.2026).
 
             def get_daily_salary(d: date) -> Decimal:
                 dr = daily_lookup.get(d)
@@ -703,7 +696,6 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 is_employed_in_year=is_employed_in_year,
                 election_day_eligible=(ssot.input.industry == "construction"),
                 is_monthly_excluded=is_monthly_excluded,
-                is_worked_excluded=is_worked_excluded,
             )
 
             removed_dates = {ph.date for ph in ssot.pattern_holidays}
@@ -932,6 +924,9 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             # Get employment dates
             employment_start = ssot.total_employment.first_day
             employment_end = ssot.total_employment.last_day
+            # A year/month split by the window is divided by employed days only
+            # (user decision 10.12.2026: a break between periods counts nowhere)
+            employed_ranges = [(ep.start, ep.end) for ep in ssot.input.employment_periods]
 
             # Compute claimable period boundaries
             effective_window_start = general_window.effective_window_start
@@ -984,6 +979,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     ot_monthly,
                     general_window.effective_window_start,
                     filing_date,
+                    employed_ranges=employed_ranges,
                 )
                 claimable_dur, excluded_dur = compute_right_durations("general")
                 per_right_results["overtime"] = RightLimitationResult(
@@ -1081,6 +1077,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         sev_monthly,
                         general_window.effective_window_start,
                         filing_date,
+                        employed_ranges=employed_ranges,
                     )
                     limitation_type_id = "general"
 
@@ -1109,7 +1106,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     year_start = year_data.year_start or year_data.year_end
                     claimable_amount += filter_period_by_window(
                         year_start, year_data.year_end, year_data.entitled_value,
-                        effective_window_start, filing_date,
+                        effective_window_start, filing_date, employed_ranges,
                     ).claimable_amount
 
                 excluded_amount = full_amount - claimable_amount
@@ -1156,8 +1153,11 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         year_data.claimable_fraction = Decimal("1")
                     # Year is split by the limitation boundary - proportional fraction
                     else:
-                        total_days = (year_end_d - year_start_d).days + 1
-                        claimable_days = (year_end_d - effective_vac_window_start).days + 1
+                        total_days = employed_days_between(year_start_d, year_end_d, employed_ranges)
+                        claimable_days = employed_days_between(effective_vac_window_start, year_end_d, employed_ranges)
+                        if total_days == 0:
+                            total_days = (year_end_d - year_start_d).days + 1
+                            claimable_days = (year_end_d - effective_vac_window_start).days + 1
                         year_data.claimable_fraction = Decimal(claimable_days) / Decimal(total_days)
 
                 # Optional used-days deduction (vacation/SKILL.md §Used Days) — also fills
@@ -1211,6 +1211,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     monthly_amounts[m.month] = monthly_amounts.get(m.month, Decimal("0")) + m.month_value
                 claimable_amount, _, _ = filter_monthly_results(
                     monthly_amounts, effective_window_start, filing_date,
+                    employed_ranges=employed_ranges,
                 )
 
                 excluded_amount = full_amount - claimable_amount
@@ -1235,6 +1236,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
                 claimable_amount, _, _ = filter_monthly_results(
                     monthly_amounts, effective_window_start, filing_date,
+                    employed_ranges=employed_ranges,
                 )
 
                 excluded_amount = full_amount - claimable_amount
@@ -1257,6 +1259,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
                 claimable_amount, _, _ = filter_monthly_results(
                     monthly_amounts, effective_window_start, filing_date,
+                    employed_ranges=employed_ranges,
                 )
                 claimable_dur, excluded_dur = compute_right_durations("general")
                 per_right_results["salary_completion"] = RightLimitationResult(
@@ -1279,6 +1282,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
                 claimable_amount, _, _ = filter_monthly_results(
                     monthly_amounts, effective_window_start, filing_date,
+                    employed_ranges=employed_ranges,
                 )
 
                 excluded_amount = full_amount - claimable_amount
@@ -1303,6 +1307,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
                 claimable_amount, _, _ = filter_monthly_results(
                     monthly_amounts, effective_window_start, filing_date,
+                    employed_ranges=employed_ranges,
                 )
 
                 excluded_amount = full_amount - claimable_amount
@@ -1429,6 +1434,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             ot_row = next((r for r in ssot.claim_summary.per_right if r.right_id == "overtime"), None)
             ssot.overtime_alternatives = compute_overtime_alternatives(
                 alternatives=ssot.input.overtime_alternatives,
+                employed_ranges=[(ep.start, ep.end) for ep in ssot.input.employment_periods],
                 shifts=ssot.shifts,
                 effective_window_start=general_window.effective_window_start if filing_date else None,
                 filing_date=filing_date,

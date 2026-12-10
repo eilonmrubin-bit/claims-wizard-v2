@@ -324,7 +324,7 @@ function determine_path_and_claim(termination_reason, full_severance, required_c
     return {
       path: "section_14_holds",
       section_14_status: "holds",
-      claim_amount: full_severance - required_contributions,
+      claim_amount: max(0, full_severance - required_contributions),  // never negative (user 10.12.2026)
       limitation_type: "none"
       // actual_deposits belong to worker separately — NOT deducted
     }
@@ -669,7 +669,7 @@ function compute_severance(ssot, settings):
   elif actual_deposits >= required_contributions_total:
     path = "section_14_holds"
     section_14_status = "holds"
-    claim = full_severance_total - required_contributions_total
+    claim = max(0, full_severance_total - required_contributions_total)  // last salary lower than past salaries → 0, never negative
     limitation_type = "none"
     deduction_override = 0
     // breakdown = difference per month (for display; limitation irrelevant)
@@ -684,6 +684,9 @@ function compute_severance(ssot, settings):
     breakdown_source = full_base_monthly
 
   monthly_breakdown = build_monthly_breakdown(breakdown_source, ot_addition, recreation_addition)
+  // Paths B/C: each month's claim_amount = base + that month's OT addition + recreation addition,
+  // so general limitation (path C) keeps the additions of months inside the window.
+  // Path A: the additions cancel out (same in full and required).
 
   return SeveranceData(...)
 ```

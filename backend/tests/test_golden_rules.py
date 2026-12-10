@@ -845,19 +845,14 @@ class TestWorkOnHolidays:
         assert near(amounts(worked)["holidays"][0], 840) and near(amounts(off)["holidays"][0], 840)
         assert near(amounts(worked)["travel"][0] - amounts(off)["travel"][0], 2 * D("22.60"))
 
-    def test_no_holiday_pay_on_worked_holiday_when_turned_off(self):
-        # User decision 09.12.2026 (e.g. guarding and security): holiday-work premium instead of
-        # holiday pay. Same period: both Pesach days were worked → no holiday pay; overtime and
-        # travel are unchanged.
+    def test_worked_holiday_always_gets_holiday_pay(self):
+        # User decision 10.12.2026: the option to drop holiday pay on a worked holiday was removed.
+        # An old case file that still carries pay_when_worked=False gets the same result.
         kw = dict(start=date(2024, 1, 1), end=date(2024, 4, 30), filing=date(2025, 6, 1), holiday_work=True)
         on = run(**kw)
-        off = run(**kw, toggles={"holidays": {"pay_when_worked": False}})
-        assert near(amounts(off)["holidays"][0], 0)
-        assert near(amounts(off)["travel"][0], amounts(on)["travel"][0])
-        assert near(amounts(off)["overtime"][0], amounts(on)["overtime"][0])
-        # Tuesday not a work day (Sun, Mon, Wed, Thu): 23.4 was not worked → 420; 29.4 worked → 0
-        part = run(**kw, days=[0, 1, 3, 4], toggles={"holidays": {"pay_when_worked": False}})
-        assert near(amounts(part)["holidays"][0], 420)
+        old = run(**kw, toggles={"holidays": {"pay_when_worked": False}})
+        assert near(amounts(on)["holidays"][0], 840)
+        assert amounts(old) == amounts(on)
 
     def test_app_default_is_worked(self):
         from app.ssot import SSOTInput as I
@@ -893,3 +888,62 @@ def test_api_lodging_nights_are_per_cycle_block():
     per_week, _ = nights(1, 5)
     assert near(per_block, per_week)
     assert work_days == 128 and per_block == D("129")  # whole nights, rounded down (user 09.12.2026)
+
+
+# =============================================================================
+# Fixes approved by the user 10.12.2026 (1,000-case verification, findings S1, S3, T1)
+# =============================================================================
+
+def test_section_14_holds_never_negative():
+    # Last salary (6,000) lower than the salaries contributions were based on:
+    # full 6,000 × 8.333% × 24 = 11,999.52 < required (12,000 + 6,000) × 12 × 6% = 12,960 → claim 0
+    sal = [(date(2023, 1, 1), date(2023, 12, 31), 12000, "monthly"),
+           (date(2024, 1, 1), date(2024, 12, 31), 6000, "monthly")]
+    s = run(date(2023, 1, 1), date(2024, 12, 31), salaries=sal, filing=date(2025, 1, 1), term="fired",
+            ded={"severance": 20000})
+    assert s.rights_results.severance.path.value == "section_14_holds"
+    assert amounts(s)["severance"] == (D(0), D(0))
+
+
+def test_cleaning_resigned_limitation_keeps_additions():
+    # Whole employment inside the window: limitation must not drop the OT / recreation additions
+    s = run(date(2024, 1, 1), date(2024, 6, 30), shift=("08:00", "18:00"), filing=date(2025, 6, 1),
+            industry="cleaning", term="resigned")
+    sev = s.rights_results.severance
+    assert sev.ot_addition.total > 0 and sev.recreation_addition.total > 0
+    full, after = amounts(s)["severance"]
+    assert near(after, full)
+    assert near(sum(m.claim_amount for m in sev.monthly_breakdown), full)
+
+
+def test_construction_far_rate_only_from_feb_2016():
+    # ≥40 km: January 2016 at the general 26.40, February at 33.90
+    s = run(date(2016, 1, 1), date(2016, 2, 29), amount=60, filing=date(2017, 1, 1), industry="construction", km=50)
+    rates = {m.month: m.claim_amount / m.travel_days for m in s.rights_results.travel.monthly_breakdown}
+    assert near(rates[(2016, 1)], "26.40") and near(rates[(2016, 2)], "33.90")
+
+
+def test_limitation_split_by_employed_days_only():
+    # User decision 10.12.2026: a month/year cut by the window is split by employed days only.
+    # January 2026: worked 1–10 and 25–31 (17 days); the window starts mid-January,
+    # so only the 7 days from the 25th are inside it → 7/17 of January (not a calendar share).
+    eps = [(date(2026, 1, 1), date(2026, 1, 10)), (date(2026, 1, 25), date(2026, 3, 31))]
+    pats = [(s, e, SUN_THU, [FULL], []) for s, e in eps]
+    sal = [(s, e, 10000, "monthly") for s, e in eps]
+    s = run(eps=eps, patterns=pats, salaries=sal, filing=date(2033, 1, 15), industry="general")
+    ws = next(w.effective_window_start for w in s.limitation_results.windows if w.type_id == "general")
+    assert date(2026, 1, 11) <= ws <= date(2026, 1, 24)
+    jan = sum(m.month_value for m in s.rights_results.pension.months if m.month == (2026, 1))
+    rest = sum(m.month_value for m in s.rights_results.pension.months if m.month != (2026, 1))
+    assert near(amounts(s)["pension"][1], rest + jan * D(7) / D(17))
+
+
+def test_filter_period_by_window_employed_days():
+    from app.modules.limitation import filter_period_by_window
+    ranges = [(date(2022, 1, 1), date(2022, 3, 31)), (date(2022, 10, 1), date(2022, 12, 31))]
+    r = filter_period_by_window(date(2022, 1, 1), date(2022, 12, 31), D(1000), date(2022, 7, 1),
+                                date(2029, 7, 1), ranges)
+    assert near(r.fraction, D(92) / D(182))           # Oct–Dec 92 of 90 + 92 employed days
+    r = filter_period_by_window(date(2022, 1, 1), date(2022, 12, 31), D(1000), date(2022, 7, 1),
+                                date(2029, 7, 1))
+    assert near(r.fraction, D(184) / D(365))          # without ranges: calendar share (unchanged API)

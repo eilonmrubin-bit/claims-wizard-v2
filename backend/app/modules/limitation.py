@@ -290,12 +290,28 @@ class FilteredAmount:
     fraction: Decimal  # Fraction of period within window
 
 
+def employed_days_between(
+    start: date,
+    end: date,
+    employed_ranges: list[tuple[date, date]],
+) -> int:
+    """Days in [start, end] (inclusive) that fall inside an employment period."""
+    total = 0
+    for r_start, r_end in employed_ranges:
+        s = max(start, r_start)
+        e = min(end, r_end)
+        if s <= e:
+            total += (e - s).days + 1
+    return total
+
+
 def filter_period_by_window(
     period_start: date,
     period_end: date,
     full_amount: Decimal,
     effective_window_start: date,
     filing_date: date,
+    employed_ranges: list[tuple[date, date]] | None = None,
 ) -> FilteredAmount:
     """Filter a period's amount by the limitation window.
 
@@ -305,6 +321,9 @@ def filter_period_by_window(
         full_amount: Full amount for this period
         effective_window_start: Start of claimable window
         filing_date: End of claimable window
+        employed_ranges: Employment periods. When given, a period split by the
+            window is divided by employed days only: a break between employment
+            periods counts nowhere (user decision 10.12.2026).
 
     Returns:
         FilteredAmount with claimable and excluded portions
@@ -334,6 +353,15 @@ def filter_period_by_window(
     claimable_start = max(period_start, effective_window_start)
     claimable_end = min(period_end, filing_date)
     claimable_days = days_between(claimable_start, claimable_end)
+
+    if employed_ranges:
+        employed_period_days = employed_days_between(period_start, period_end, employed_ranges)
+        if employed_period_days > 0:
+            period_days = employed_period_days
+            claimable_days = (
+                employed_days_between(claimable_start, claimable_end, employed_ranges)
+                if claimable_start <= claimable_end else 0
+            )
 
     fraction = Decimal(claimable_days) / Decimal(period_days)
     claimable_amount = full_amount * fraction
@@ -403,6 +431,7 @@ def filter_monthly_results(
     monthly_amounts: dict[tuple[int, int], Decimal],
     effective_window_start: date,
     filing_date: date,
+    employed_ranges: list[tuple[date, date]] | None = None,
 ) -> tuple[Decimal, Decimal, list[tuple[tuple[int, int], FilteredAmount]]]:
     """Filter monthly results by limitation window.
 
@@ -428,7 +457,7 @@ def filter_monthly_results(
 
         filtered = filter_period_by_window(
             period_start, period_end, amount,
-            effective_window_start, filing_date,
+            effective_window_start, filing_date, employed_ranges,
         )
 
         total_claimable += filtered.claimable_amount

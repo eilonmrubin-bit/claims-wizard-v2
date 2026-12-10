@@ -68,7 +68,7 @@ def _alternative_sheet(wb, ctx: Ctx, alt: dict, legal_by_month: dict, paid: floa
     full = claim = 0.0
     for mb in sorted(alt.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
         s, e = month_bounds(mb["month"])
-        fr = float(filter_period_by_window(s, e, 1, ctx.win_start("general"), ctx.filing).fraction)
+        fr = ctx.frac(s, e)
         rs.add({"month": s, "hours": mb["ot_hours"], "counted": mb["ot_hours_counted"],
                 "legal": legal_by_month.get(tuple(mb["month"]), 0.0), "amount": mb["claim_amount"],
                 "diff": lambda r, L: f"={L['amount']}{r}-{L['legal']}{r}",
