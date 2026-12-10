@@ -443,14 +443,16 @@ v1.0.0 — גרסה ראשונה שלמה עם כל הזכויות המוגדר�
 ```
 POST /calculate
   גוף הבקשה: SSOT.input (כל הקלט)
-  תשובה: SSOT מלא (קלט + תוצאות)
+  תשובה: SSOT מלא (קלט + תוצאות), בלי daily_records — שדה פנימי של החישוב
+         (ממנו נבנות המשמרות; התוצאות, הייצוא והתיק השמור לא קוראים אותו).
+         החלטת המשתמש 10.12.2026: מקטין את התשובה ואת קובץ התיק בכרבע.
   שגיאה: PipelineError עם רשימת שגיאות בעברית
 ```
 
 ### נקודות קצה נוספות
 
 ```
-POST /snapshot/day|week|month   — תצוגה מקדימה של דפוס בעורך
+POST /snapshot/day|week|month   — כלי מפתחים (הממשק לא משתמש בו); מתוצאות /calculate אין רשומה יומית
 GET  /reference                 — נתוני יסוד לעמוד "מדריך"
 GET|PUT /preferences, POST /preferences/reset, GET /preferences/info,
 POST /preferences/open-cases-folder — הגדרות התוכנה
