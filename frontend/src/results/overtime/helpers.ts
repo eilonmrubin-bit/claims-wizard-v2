@@ -136,3 +136,14 @@ export interface PeriodOvertimeSummary {
   totalClaim: number;
   completionAmount: number; // (hourly_wage - salary_input) * regular_hours if minimum_applied
 }
+
+/** Threshold reason with the eve's name: "ערב מנוחה – ערב יום כיפור" */
+export const thresholdReasonText = (shift: ShiftData): string => {
+  const base = translateThresholdReason(shift.threshold_reason);
+  if (!shift.eve_name) return base;
+  return base.replace('ערב מנוחה', `ערב מנוחה – ${shift.eve_name}`);
+};
+
+/** Rest label with the rest's name: "מנוחה – שבת" */
+export const restText = (shift: ShiftData): string =>
+  shift.rest_name ? `מנוחה – ${shift.rest_name}` : 'מנוחה';
