@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { plainReason } from '../whyNot';
 import { Card, Statistic, Tag, Row, Col, Space, Alert } from 'antd';
 import { ResultTable as Table } from '../ResultTable';
 import {
@@ -48,11 +49,10 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
           background: 'var(--c-surface-2)',
         }}
       >
-        <Alert
-          type="warning"
-          showIcon
-          message={trainingFund.ineligible_reason || 'לא זכאי לקרן השתלמות'}
-        />
+        {/* Not a warning: a plain grey note that says why there is nothing to claim */}
+        <div className="partial-notes" style={{ marginTop: 0 }}>
+          {plainReason(trainingFund.ineligible_reason || 'אין זכאות לקרן השתלמות')}.
+        </div>
       </Card>
     );
   }

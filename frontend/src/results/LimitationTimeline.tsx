@@ -7,7 +7,7 @@ import { DualBarTimeline } from './limitation/DualBarTimeline';
 import { LimitationByRight } from './limitation/LimitationByRight';
 import { dayToDisplay, mergeWorkPeriods, toDay, type Span } from './limitation/timeline';
 import './limitation/limitation.css';
-import { countText, formatCurrency } from './format';
+import { countText, formatCurrency, formatMonth } from './format';
 
 const { Title, Text } = Typography;
 
@@ -17,8 +17,8 @@ const { Title, Text } = Typography;
 
 /** איך מחושב החלון, לסוגים המובנים (limitation/SKILL.md). סוג חדש מוצג בלי שורת הסבר זו. */
 const WINDOW_RULE: Record<string, string> = {
-  general: '7 שנים אחורה מיום ההגשה',
-  vacation: '3 שנים + השנה השוטפת',
+  general: 'נתבעות שבע השנים שלפני יום ההגשה',
+  vacation: 'נתבעות שלוש השנים הקלנדריות שלפני שנת ההגשה, ושנת ההגשה עצמה',
 };
 
 export const LimitationTimeline: React.FC<{
@@ -55,12 +55,12 @@ export const LimitationTimeline: React.FC<{
     const rule = WINDOW_RULE[typeId];
     let appliesTo: string;
     if (typeId === general.type_id) {
-      appliesTo = otherTypes.length ? 'חל על שאר הזכויות' : 'חל על כל הזכויות';
+      appliesTo = otherTypes.length ? 'כך לגבי כל הזכויות האחרות' : 'כך לגבי כל הזכויות';
     } else {
       const names = rights.filter(r => r.show && r.limitation_type === typeId).map(r => r.name);
-      appliesTo = names.length ? `חל על: ${names.join(', ')}` : '';
+      appliesTo = names.length ? `כך לגבי ${names.join(', ')}` : '';
     }
-    return [rule, appliesTo].filter(Boolean).join(' · ');
+    return [rule, appliesTo].filter(Boolean).map(t => `${t}.`).join(' ');
   };
 
   const excludedFor = (typeId: string) =>
@@ -121,12 +121,12 @@ export const LimitationTimeline: React.FC<{
       {/* חודשים שחלקם נכלל בתקופה שהתיישנה */}
       {per_right && Object.values(per_right).some(r => (r.partial_months?.length ?? 0) > 0) && (
         <div style={{ marginTop: 24 }}>
-          <Title level={5} style={{ color: 'var(--c-warn)', marginBottom: 12 }}>
-            <HourglassOutlined style={{ marginLeft: 8 }} />
-            חודשים חלקיים
+          <Title level={5} style={{ marginBottom: 12 }}>
+            <HourglassOutlined style={{ marginLeft: 8, color: 'var(--c-warn)' }} />
+            חודשים שהתיישנו בחלקם
           </Title>
           <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
-            חודשים שחלקם נכלל בתקופה שהתיישנה
+            חודש שחלקו קודם לתחילת תקופת התביעה נתבע רק בחלק שבתוך התקופה, לפי ימי ההעסקה.
           </Text>
           {Object.entries(per_right).map(([rightId, rightData]) => {
             if (!rightData.partial_months?.length) return null;
@@ -139,14 +139,14 @@ export const LimitationTimeline: React.FC<{
                     key={idx}
                     title={
                       <div>
-                        <div>סה"כ חודשי (לפני התיישנות): {formatCurrency(pm.full_amount)}</div>
-                        <div>סכום שנכלל בתביעה: {formatCurrency(pm.claimable_amount)}</div>
-                        <div>חלק יחסי: {(pm.fraction * 100).toFixed(0)}%</div>
+                        <div>הסכום לכל החודש: {formatCurrency(pm.full_amount)}</div>
+                        <div>הסכום שנתבע: {formatCurrency(pm.claimable_amount)}</div>
+                        <div>{(pm.fraction * 100).toFixed(0)}% מימי ההעסקה בחודש נמצאים בתקופת התביעה</div>
                       </div>
                     }
                   >
-                    <Tag color="orange" style={{ marginBottom: 4, cursor: 'help' }} icon={<HourglassOutlined />}>
-                      {pm.month[1]}/{pm.month[0]}: {formatCurrency(pm.claimable_amount)} מתוך {formatCurrency(pm.full_amount)} ({(pm.fraction * 100).toFixed(0)}%)
+                    <Tag color="default" style={{ marginBottom: 4, cursor: 'help' }} icon={<HourglassOutlined />}>
+                      {formatMonth(pm.month)}: {formatCurrency(pm.claimable_amount)} מתוך {formatCurrency(pm.full_amount)} ({(pm.fraction * 100).toFixed(0)}%)
                     </Tag>
                   </Tooltip>
                 ))}

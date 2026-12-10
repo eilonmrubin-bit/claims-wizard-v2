@@ -5,14 +5,13 @@ import type { VacationUsedDaysValue } from '../../utils/vacationUsedDays';
 import { Card, Statistic, Tag, Row, Col, Tooltip, Typography, Space, Alert, Button, Modal, Divider } from 'antd';
 import { ResultTable as Table } from '../ResultTable';
 import {
-  ClockCircleOutlined,
   CalendarOutlined,
-  CheckCircleOutlined,
 } from '@ant-design/icons';
 import type { VacationWeekTypeSegment, VacationYearData, VacationResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatDate, formatDurationDisplay, formatNumber, moneyFormatter, numberFormatter } from '../format';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
+import { ClaimAmount, ClaimStatusIcon, PartialNotes } from '../ClaimStatus';
 
 const { Text } = Typography;
 
@@ -191,9 +190,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
       key: 'status',
       width: 32,
       render: (_: unknown, record: VacationYearData) => (
-        isYearClaimable(record)
-          ? <Tooltip title="בתוך חלון ההתיישנות — ניתן לתבוע"><CheckCircleOutlined style={{ color: 'var(--c-accent)' }} /></Tooltip>
-          : <Tooltip title="מחוץ לחלון ההתיישנות — התיישן"><ClockCircleOutlined style={{ color: 'var(--c-danger)' }} /></Tooltip>
+        <ClaimStatusIcon status={!isYearClaimable(record) ? 'excluded' : isYearPartiallyClaimable(record) ? 'partial' : 'claimable'} />
       ),
     },
     { title: 'שנה', dataIndex: 'year', key: 'year', width: 60 },
@@ -218,7 +215,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
     },
     { title: 'ותק', dataIndex: 'seniority_years', key: 'seniority', width: 60 },
     {
-      title: 'בסיס ימים',
+      title: 'ימים לפי ותק',
       key: 'weighted_base_days',
       width: 90,
       render: (_: unknown, record: VacationYearData) => (
@@ -265,16 +262,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
         const shownValue = deducting ? (record.net_value ?? record.year_value) : record.year_value;
         return (
           <span>
-            {partial && (
-              <Tooltip title={`חלק יחסי: ${(record.claimable_fraction! * 100).toFixed(1)}% מהשנה בתוך החלון`}>
-                <span className="ltr-number" style={{ color: 'var(--c-warn)' }}>
-                  {formatCurrency(claimableValue)}
-                </span>
-                <div style={{ color: 'var(--c-text-2)', fontSize: 11 }}>
-                  מתוך <span className="ltr-number">{formatCurrency(record.year_value)}</span>
-                </div>
-              </Tooltip>
-            )}
+            {partial && <ClaimAmount amount={shownValue} status="partial" claimed={claimableValue} />}
             {!partial && (
               <span
                 className="ltr-number"
@@ -437,6 +425,15 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
         </ExpiredDrawer>
       )}
       {yearTable(activeYears)}
+      <PartialNotes
+        windowStart={vacationWindow?.effective_window_start}
+        rows={activeYears.filter(isYearPartiallyClaimable).map(y => ({
+          label: `שנת ${y.year}`,
+          claimed: y.claimable_value ?? (deducting ? (y.net_value ?? y.year_value) : y.year_value) * (y.claimable_fraction ?? 1),
+          full: deducting ? (y.net_value ?? y.year_value) : y.year_value,
+          fraction: y.claimable_fraction,
+        }))}
+      />
 
       {/* ניכוי ימי חופשה שנוצלו — אופציונלי. key: reset the draft whenever the saved input changes */}
       {onApplyUsedDays && (
@@ -458,7 +455,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
           borderRadius: 8, border: '1px solid rgba(154, 123, 47,0.2)',
         }}>
           <Text strong style={{ color: 'var(--c-text-2)', display: 'block', marginBottom: 12, fontSize: 15 }}>
-            התיישנות חופשה — 3 שנים + שוטף
+            התיישנות חופשה: שלוש שנים אחורה מיום ההגשה, והשנה השוטפת
           </Text>
 
           {/* שורת מידע ראשית */}
@@ -479,7 +476,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
                 </Text>
                 {vacationWindow.base_window_start !== vacationWindow.effective_window_start && (
                   <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>
-                    חלון בסיסי {formatDate(vacationWindow.base_window_start)} · הורחב בשל הקפאות
+                    בלי הקפאת ההתיישנות היה התאריך {formatDate(vacationWindow.base_window_start)}. ההקפאה הקדימה אותו.
                   </Text>
                 )}
               </div>
@@ -490,7 +487,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
           <Row gutter={16}>
             <Col span={6}>
               <Statistic
-                title="תקופה בת-תביעה"
+                title="תקופת התביעה"
                 value={formatDurationDisplay(limitation.claimable_duration?.display) || '—'}
                 valueStyle={{ color: 'var(--c-accent)', fontSize: 13 }}
               />
@@ -518,7 +515,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
             </Col>
             <Col span={6}>
               <Statistic
-                title="שווי בר-תביעה"
+                title="שווי לתביעה"
                 value={limitation.claimable_amount ?? vacation.grand_total_value}
                 formatter={moneyFormatter}
                 suffix="₪"
@@ -544,6 +541,8 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
             title: 'ותק (שנים שלמות)',
             dataIndex: 'range',
             key: 'range',
+            // "1–5", "13+": numbers read left to right
+            render: (v: string) => <span dir="ltr" style={{ unicodeBidi: 'isolate' }}>{v}</span>,
           },
           {
             title: 'שבוע 5 ימים',
@@ -573,7 +572,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
           <Table
             dataSource={VACATION_DAYS_TABLES.construction_55plus.map((row, i) => ({ ...row, key: i }))}
             columns={[
-              { title: 'ותק (שנים שלמות)', dataIndex: 'range', key: 'range' },
+              { title: 'ותק (שנים שלמות)', dataIndex: 'range', key: 'range', render: (v: string) => <span dir="ltr" style={{ unicodeBidi: 'isolate' }}>{v}</span> },
               { title: 'שבוע 5 ימים', dataIndex: 'five_day', key: 'five_day' },
               { title: 'שבוע 6 ימים', dataIndex: 'six_day', key: 'six_day' },
             ]}

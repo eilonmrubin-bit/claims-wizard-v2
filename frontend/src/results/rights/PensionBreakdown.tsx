@@ -6,7 +6,7 @@ import {
 } from '@ant-design/icons';
 import type { PensionMonthData, PensionResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatMonth, moneyFormatter } from '../format';
-import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
+import { ClaimAmount, ClaimStatusIcon, PartialNotes } from '../ClaimStatus';
 import { claimRowClass, combineClaimStatus, findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange, yearsRange } from '../limitation/expiredRange';
@@ -72,6 +72,14 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
   const isMonthClaimable = (month: [number, number]): boolean => monthStatus(month) !== 'excluded';
   const yearStatus = (year: number) => combineClaimStatus((monthsByYear[year] || []).map(m => monthStatus(m.month)));
 
+  // Claimed part of a month (SSOT partial_months for a month cut by the window)
+  const monthClaimed = (m: PensionMonthData): number => {
+    const st = monthStatus(m.month);
+    if (st === 'excluded') return 0;
+    if (st === 'partial') return findPartialMonth(limitation?.partial_months, m.month)?.claimable_amount ?? m.month_value;
+    return m.month_value;
+  };
+
   // Calculate yearly summaries
   const yearSummaries = years.map(year => {
     const yearMonths = monthsByYear[year];
@@ -82,6 +90,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
       year,
       monthsCount: yearMonths.length,
       totalValue,
+      claimedValue: yearMonths.reduce((sum, m) => sum + monthClaimed(m), 0),
       avgSalary,
       avgRate,
     };
@@ -170,7 +179,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
       key: 'totalValue',
       width: 120,
       render: (_: unknown, record: typeof yearSummaries[0]) => (
-        <ClaimAmount amount={record.totalValue} status={yearStatus(record.year)} />
+        <ClaimAmount amount={record.totalValue} status={yearStatus(record.year)} claimed={record.claimedValue} />
       ),
     },
   ];
@@ -239,7 +248,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
             <SafetyOutlined style={{ marginLeft: 8 }} />
             פנסיה — {industryLabels[pension.industry] || pension.industry}
           </span>
-          {ratesLabel && <Tag color="blue">{ratesLabel}</Tag>}
+          {ratesLabel && <Tag color="gold">{ratesLabel}</Tag>}
         </Space>
       }
       size="small"
@@ -284,6 +293,12 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
         </ExpiredDrawer>
       )}
       {yearTable(activeYears)}
+      <PartialNotes
+        windowStart={windowStart}
+        rows={activeYears.filter(y => yearStatus(y.year) === 'partial').map(y => ({
+          label: `שנת ${y.year}`, claimed: y.claimedValue, full: y.totalValue,
+        }))}
+      />
     </Card>
   );
 };

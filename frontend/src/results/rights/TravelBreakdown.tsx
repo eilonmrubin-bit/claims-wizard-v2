@@ -4,11 +4,12 @@ import {
   CarOutlined,
 } from '@ant-design/icons';
 import type { TravelMonthlyBreakdown, TravelResult, LimitationWindow, LimitationRightResult } from '../types';
-import { formatCurrency, formatMonth, moneyFormatter } from '../format';
-import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
-import { findPartialMonth, monthClaimStatus } from '../limitationStatus';
+import { formatCurrency, formatMonth, formatNumber, moneyFormatter } from '../format';
+import { ClaimAmount, ClaimStatusIcon, PartialNotes } from '../ClaimStatus';
+import { claimRowClass, combineClaimStatus, findPartialMonth, monthClaimStatus } from '../limitationStatus';
+import type { ClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
-import { monthsRange } from '../limitation/expiredRange';
+import { monthsRange, yearsRange } from '../limitation/expiredRange';
 
 // ====== Travel Breakdown ======
 
@@ -64,18 +65,66 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
     },
   ];
 
-  // Months wholly outside the limitation window go into a closed, greyed drawer
-  const expiredMonths = travel.monthly_breakdown.filter(m => monthStatus(m.month) === 'excluded');
-  const activeMonths = travel.monthly_breakdown.filter(m => monthStatus(m.month) !== 'excluded');
-  const monthTable = (rows: typeof expiredMonths) => (
+  const monthClaimed = (m: TravelMonthlyBreakdown): number => {
+    const st = monthStatus(m.month);
+    if (st === 'excluded') return 0;
+    if (st === 'partial') return findPartialMonth(limitation?.partial_months, m.month)?.claimable_amount ?? m.claim_amount;
+    return m.claim_amount;
+  };
+  const monthTable = (rows: TravelMonthlyBreakdown[]) => (
       <Table
         dataSource={rows.map((m, i) => ({ ...m, key: i }))}
         columns={monthColumns}
         pagination={false}
         size="small"
-        style={{ marginTop: 8 }}
+        rowClassName={(r) => claimRowClass(monthStatus(r.month))}
       />
   );
+
+  // Months grouped by calendar year, like the other rights
+  type TravelYear = { year: number; months: TravelMonthlyBreakdown[]; days: number; total: number; claimed: number; status: ClaimStatus };
+  const travelYears: TravelYear[] = [];
+  for (const m of travel.monthly_breakdown) {
+    let y = travelYears.find(t => t.year === m.month[0]);
+    if (!y) { y = { year: m.month[0], months: [], days: 0, total: 0, claimed: 0, status: 'claimable' }; travelYears.push(y); }
+    y.months.push(m); y.days += m.travel_days; y.total += m.claim_amount; y.claimed += monthClaimed(m);
+  }
+  travelYears.sort((x, y) => x.year - y.year);
+  for (const y of travelYears) y.status = combineClaimStatus(y.months.map(m => monthStatus(m.month)));
+
+  const yearColumns = [
+    { title: '', key: 'status', width: 32, render: (_: unknown, r: TravelYear) => <ClaimStatusIcon status={r.status} /> },
+    { title: 'שנה', dataIndex: 'year', key: 'year', width: 80 },
+    { title: 'חודשים', key: 'months', width: 80, render: (_: unknown, r: TravelYear) => r.months.length },
+    { title: 'ימי נסיעה', key: 'days', width: 100, render: (_: unknown, r: TravelYear) => <span className="ltr-number">{formatNumber(r.days, 0)}</span> },
+    { title: 'סכום', key: 'amount', render: (_: unknown, r: TravelYear) => <ClaimAmount amount={r.total} status={r.status} claimed={r.claimed} /> },
+  ];
+  const yearExpanded = (r: TravelYear) => {
+    const expired = r.months.filter(m => monthStatus(m.month) === 'excluded');
+    const active = r.months.filter(m => monthStatus(m.month) !== 'excluded');
+    if (expired.length === 0 || active.length === 0) return monthTable(r.months);
+    return (
+      <>
+        <ExpiredDrawer range={monthsRange(expired.map(m => m.month))}>{monthTable(expired)}</ExpiredDrawer>
+        {monthTable(active)}
+      </>
+    );
+  };
+  const yearTable = (rows: TravelYear[]) => (
+    <Table
+      dataSource={rows.map(r => ({ ...r, key: r.year }))}
+      columns={yearColumns}
+      pagination={false}
+      size="small"
+      expandable={{ expandedRowRender: yearExpanded }}
+      rowClassName={(r) => claimRowClass(r.status)}
+    />
+  );
+  // The rate table changed during the employment: the card's single rate is the first one
+  const rateChanged = new Set(travel.monthly_breakdown.filter(m => m.travel_days > 0)
+    .map(m => (m.claim_amount / m.travel_days).toFixed(2))).size > 1;
+  const expiredYears = travelYears.filter(y => y.status === 'excluded');
+  const activeYears = travelYears.filter(y => y.status !== 'excluded');
 
   return (
     <Card
@@ -98,19 +147,19 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
       <Row gutter={16} style={{ marginBottom: 16 }}>
         <Col span={8}>
           <Statistic
-            title={<span style={{ color: 'var(--c-text-2)' }}>סה״כ זכאות</span>}
+            title={<span style={{ color: 'var(--c-text-2)' }}>שווי לפני התיישנות</span>}
             value={travel.grand_total_value}
             formatter={moneyFormatter}
             suffix="₪"
-            valueStyle={{ color: 'var(--c-accent)', fontWeight: 'bold' }}
+            valueStyle={{ color: 'var(--c-text)' }}
           />
           <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 4 }}>
-            סה״כ ימי נסיעה: <span dir="ltr">{travel.grand_total_travel_days}</span>
+            {formatNumber(travel.grand_total_travel_days, 0)} ימי נסיעה
           </div>
         </Col>
         <Col span={8}>
           <Statistic
-            title={<span style={{ color: 'var(--c-text-2)' }}>תעריף יומי</span>}
+            title={<span style={{ color: 'var(--c-text-2)' }}>{rateChanged ? 'תעריף יומי בתחילת העבודה' : 'תעריף יומי'}</span>}
             value={travel.daily_rate}
             formatter={moneyFormatter}
             suffix="₪"
@@ -120,11 +169,11 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
         {limitation && (
           <Col span={8}>
             <Statistic
-              title={<span style={{ color: 'var(--c-text-2)' }}>לאחר התיישנות</span>}
+              title={<span style={{ color: 'var(--c-text-2)' }}>שווי אחרי התיישנות</span>}
               value={limitation.claimable_amount || 0}
               formatter={moneyFormatter}
               suffix="₪"
-              valueStyle={{ color: 'var(--c-warn)' }}
+              valueStyle={{ color: 'var(--c-ok)' }}
             />
             {limitation.excluded_amount !== undefined && limitation.excluded_amount > 0 && (
               <div style={{ fontSize: 12, color: 'var(--c-danger)', marginTop: 4 }}>
@@ -160,18 +209,22 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
         items={[
           {
             key: 'monthly',
-            label: <span style={{ fontWeight: 500 }}>פירוט חודשי</span>,
+            label: <span style={{ fontWeight: 500 }}>פירוט לפי שנים וחודשים</span>,
             children: (
               <>
-                {expiredMonths.length > 0 && (
+                {expiredYears.length > 0 && (
                   <ExpiredDrawer
-                    range={monthsRange(expiredMonths.map(m => m.month))}
-                    amount={expiredMonths.reduce((sum, m) => sum + m.claim_amount, 0)}
+                    range={yearsRange(expiredYears.map(y => y.year))}
+                    amount={expiredYears.reduce((sum, y) => sum + y.total, 0)}
                   >
-                    {monthTable(expiredMonths)}
+                    {yearTable(expiredYears)}
                   </ExpiredDrawer>
                 )}
-                {monthTable(activeMonths)}
+                {yearTable(activeYears)}
+                <PartialNotes
+                  windowStart={windowStart}
+                  rows={activeYears.filter(y => y.status === 'partial').map(y => ({ label: `שנת ${y.year}`, claimed: y.claimed, full: y.total }))}
+                />
               </>
             ),
           },

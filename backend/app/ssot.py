@@ -859,6 +859,9 @@ class HolidayYearResult:
     election_day_value: Decimal | None = None
     total_entitled_days: int = 0
     total_claim: Decimal = Decimal("0")
+    # Written by the limitation phase (display only): holidays dated inside the window
+    # + the election day's share. Summed over the years = per_right["holidays"].claimable_amount
+    claimable_claim: Decimal | None = None
 
 
 @dataclass
@@ -894,6 +897,9 @@ class RecreationYearData:
     entitled_days: Decimal = Decimal("0")  # base_days × partial_fraction × avg_scope
     segments: list[RecreationDayValueSegment] = field(default_factory=list)
     entitled_value: Decimal = Decimal("0")  # Σ segment_value
+    # Written by the limitation phase (display only): the part of the year inside the window
+    claimable_fraction: Decimal | None = None  # 1 = whole year, 0 = time-barred, 0<x<1 = split
+    claimable_value: Decimal | None = None     # entitled_value × claimable_fraction
 
 
 @dataclass

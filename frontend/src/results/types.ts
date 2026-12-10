@@ -142,6 +142,8 @@ export interface HolidayYearResult {
   election_day_value?: number;
   total_entitled_days: number;
   total_claim: number;
+  /** Claimed part after limitation (holidays inside the window + election day share) */
+  claimable_claim?: number | null;
 }
 
 export interface HolidaysResult {
@@ -264,6 +266,10 @@ export interface RecreationYearData {
   entitled_days: number;
   segments: RecreationDayValueSegment[];
   entitled_value: number;
+  /** Part of the year inside the limitation window (1 = whole, 0 = time-barred) */
+  claimable_fraction?: number | null;
+  /** entitled_value × claimable_fraction */
+  claimable_value?: number | null;
 }
 
 export interface RecreationResult {

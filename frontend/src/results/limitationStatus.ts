@@ -52,6 +52,6 @@ export const claimRowClass = (status: ClaimStatus): string =>
   status === 'excluded' ? 'row-excluded' : '';
 
 export const claimValueStyle = (status: ClaimStatus): CSSProperties => ({
-  color: status === 'excluded' ? 'var(--c-text-2)' : status === 'partial' ? 'var(--c-warn)' : 'var(--c-accent)',
+  color: status === 'excluded' ? 'var(--c-text-2)' : 'var(--c-accent)',
   textDecoration: status === 'excluded' ? 'line-through' : 'none',
 });
