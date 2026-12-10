@@ -1455,6 +1455,72 @@ class Builder(PeriodSections):
         lines += [self.calc_line(f"{d}: {t}.") for d, t in spans]
         return lines
 
+    # what was not paid at all: (right, words after "עבור", section heading) in the user's order
+    NOT_PAID = [("recreation", "הבראה", HEADINGS["recreation"]), ("vacation", "ימי חופשה", HEADINGS["vacation"]),
+                ("holidays", "ימי חג", HEADINGS["holidays"]), ("pension", "פנסיה", HEADINGS["pension"]),
+                ("severance", "פיצויי פיטורים", HEADINGS["severance"]),
+                ("training_fund", "קרן השתלמות", HEADINGS["training_fund"]),
+                ("travel", "דמי נסיעות", "דמי נסיעות:"), ("meal_allowance", 'אש"ל', 'אש"ל:'),
+                ("overtime", "שעות נוספות", None)]
+
+    def payslip_component(self) -> bool:
+        """"(למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" only when payslips were issued
+        (user, 10.12.2026: by the form's payslips answer). Unknown: as the template."""
+        v = self.c.cd.get("payslips")
+        if isinstance(v, str):
+            return v not in ("none", "no", "not_issued")
+        if isinstance(v, bool):
+            return v
+        if self.c.cd.get("no_payslips") is True:
+            return False
+        return True
+
+    def no_payment_lines(self) -> None:
+        """User wording, 10.12.2026: after the salary section 'מעבר לשכר הנ"ל לא קיבל התובע כל
+        תוספת...', and each right that was not paid at all opens with 'כאמור לעיל, לא שילמה
+        הנתבעת לתובע כל תשלום עבור X'. A right the defendant paid part of (a deduction) is left
+        out: the sentence would not be true."""
+        c, dd = self.c, self.doc
+        unpaid = [(rid, what, head) for rid, what, head in self.NOT_PAID
+                  if c.claimed(rid) and float(c.per_right.get(rid, {}).get("deduction_amount") or 0) <= 0.005]
+        if not unpaid:
+            return
+        paren = " (למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" if self.payslip_component() else ""
+        for rid, what, head in unpaid:
+            h = dd.starts(head) if head else None
+            if h is None:
+                continue
+            line = f"כאמור לעיל, לא שילמה הנתבעת לתובע כל תשלום עבור {what}{paren}."
+            nxt = dd.blocks[dd.blocks.index(h) + 1]
+            t = ptext(nxt)
+            if t.startswith("כאמור לעיל, לא שילמה הנתבעת") or t.startswith("הנתבעת לא שילמה לתובע"):
+                proto = nxt
+                dd.insert_after(h, [clone_para(proto, [(line, first_rpr(proto))])])
+                dd.remove(nxt)
+            else:
+                dd.insert_after(h, [clone_para(nxt, [(line, first_rpr(nxt))])])
+        # after the salary paragraph (or the conditions table)
+        causes = dd.starts("העילות:")
+        stop = dd.blocks.index(causes) if causes is not None else len(dd.blocks)
+        anchor = None
+        for b in dd.blocks[:stop]:
+            t = ptext_all(b)
+            if b.tag == q("tbl") and anchor is not None and ptext(anchor).startswith("תנאי עבודתו של התובע השתנו"):
+                anchor = b
+                break
+            if b.tag == q("p") and t.startswith(("בפועל, השתכר", "שכרו של התובע נקבע", "תנאי עבודתו של התובע השתנו")):
+                anchor = b
+                if not t.startswith("תנאי עבודתו"):
+                    break
+        if anchor is None:
+            return
+        proto = anchor if anchor.tag == q("p") else dd.starts("תנאי עבודתו של התובע השתנו")
+        words = [w for _, w, _ in unpaid]
+        lst = words[0] if len(words) == 1 else ", ".join(words[:-1]) + " ו" + words[-1]
+        text = ('מעבר לשכר הנ"ל לא קיבל התובע כל תוספת ו/או זכות סוציאלית כנדרש בצווי ההרחבה ובחוק. '
+                f"כך למעשה לא קיבל התובע כל תשלום עבור {lst}.")
+        dd.insert_after(anchor, [clone_para(proto, [(text, first_rpr(proto))])])
+
     def move_framework(self) -> None:
         """"המסגרת הנורמטיבית" after the end-of-employment chapter, right before the causes
         of action, in every claim (user, 10.12.2026)."""
@@ -1666,6 +1732,7 @@ class Builder(PeriodSections):
         self.holidays()
         self.extra_rights()
         self.manual_sections()
+        self.no_payment_lines()
         self.move_framework()
         self.pension_xref()
         self.interest_lines()

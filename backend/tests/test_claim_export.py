@@ -37,6 +37,11 @@ def _paragraphs(xml: str) -> list[str]:
     return out
 
 
+def _np(ps: list[str]) -> list[str]:
+    """Without the 'not paid at all' lines (TestNotPaid), for tests that look at neighbours."""
+    return [p for p in ps if not p.startswith(("כאמור לעיל, לא שילמה הנתבעת", 'מעבר לשכר הנ"ל לא קיבל'))]
+
+
 def _text(xml: str) -> str:
     return "\n".join(_paragraphs(xml))
 
@@ -317,7 +322,7 @@ class TestSeveralPatterns:
                 '08:00 לשעה 17:00 (וסה"כ 8.5 שעות עבודה בפועל לאחר ניכוי זמן הפסקות);') in paras
         assert ('בתקופה שמיום 01.04.2023 ועד ליום 30.06.2023 (להלן: "התקופה השנייה") – ימים א\'-ד\': בין השעה '
                 '08:00 לשעה 17:00 (וסה"כ 8.5 שעות עבודה בפועל לאחר ניכוי זמן הפסקות).') in paras
-        assert text.count("כך למעשה") == 1
+        assert text.count("כך למעשה ביצע") == 1
         assert "התובע עבד 5 ימים בשבוע בתקופה הראשונה, ו-4 ימים בשבוע בתקופה השנייה." in text
         assert "בהיקף משרה של 100% בתקופה הראשונה, ובתקופה השנייה – 81%." in text
         assert "ממוצע של" not in text  # job scope is split, never averaged
@@ -467,7 +472,7 @@ class TestMealAllowance:
         )
         assert float(ssot["rights_results"]["meal_allowance"]["grand_total_value"]) > 0
         ssot["input"]["claim_document"] = cd
-        return [p for p in _paragraphs(_export(ssot)) if p.strip()], ssot
+        return _np([p for p in _paragraphs(_export(ssot)) if p.strip()]), ssot
 
     def test_lodging_sentence_and_nights(self):
         paras, ssot = self._paras()
@@ -739,7 +744,7 @@ class TestDailySalaryWording:
                                 "breaks": [{"start_time": "11:00:00", "end_time": "11:45:00"}]}}}
         st = {**base["salary_tiers"][0], "amount": "500", "type": "daily", "net_or_gross": "net", "is_global": True}
         xml = _export(_computed_ssot(termination_reason="fired", work_patterns=[wp], salary_tiers=[st]))
-        paras = [p for p in _paragraphs(xml) if p.strip()]
+        paras = _np([p for p in _paragraphs(xml) if p.strip()])
         k = paras.index("בפועל, השתכר התובע שכר יומי גלובלי נטו של 500.00 ₪ נטו ליום עבודה.")
         assert paras[k + 1:k + 7] == [
             "ככלל, עבד התובע עפ\"י דפוס קבוע של שישה ימי עבודה בשבוע, וכדלהלן:",
@@ -963,7 +968,7 @@ class TestSeveranceGeneral:
     """General industry, fired / resigned as fired (user wording, 10.12.2026)."""
 
     def _section(self, term):
-        ps = [p for p in _paragraphs(_export(_long_ssot(term, "general", two_salaries=True))) if p.strip()]
+        ps = _np([p for p in _paragraphs(_export(_long_ssot(term, "general", two_salaries=True))) if p.strip()])
         return ps[ps.index("פיצויי פיטורים:"):ps.index("הפרשה לקרן פנסיה:")]
 
     def test_full_severance_and_alternative(self):
@@ -1015,3 +1020,27 @@ class TestClaimStructure:
         assert "שהתיישן" not in causes.replace("שלא התיישנה", "")
         assert "צריך היה שכרו המלא של התובע במהלך התקופה שלא התיישנה" in causes
         assert "במהלך כל תקופת עבודתו" not in causes
+
+
+class TestNotPaid:
+    """User, 10.12.2026: after the salary 'מעבר לשכר הנ"ל לא קיבל התובע כל תוספת...', and
+    every right not paid at all opens with 'כאמור לעיל, לא שילמה הנתבעת לתובע כל תשלום עבור X'."""
+
+    def _ps(self, **cd):
+        ssot = _long_ssot("fired", "construction")
+        if cd:
+            ssot["input"]["claim_document"] = cd
+        return [p for p in _paragraphs(_export(ssot)) if p.strip()]
+
+    def test_after_salary_and_in_each_right(self):
+        ps = self._ps()
+        k = next(i for i, p in enumerate(ps) if p.startswith("מעבר לשכר הנ\"ל לא קיבל התובע כל תוספת"))
+        assert ps[k - 1].startswith(("בפועל, השתכר", "שכרו של התובע נקבע"))
+        assert "כך למעשה לא קיבל התובע כל תשלום עבור הבראה" in ps[k]
+        for head in ("הבראה:", "הפרשה לקרן פנסיה"):
+            i = next(i for i, p in enumerate(ps) if p.startswith(head))
+            assert ps[i + 1].startswith("כאמור לעיל, לא שילמה הנתבעת לתובע כל תשלום עבור")
+            assert "(למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" in ps[i + 1]
+
+    def test_no_payslips_no_fictitious_component(self):
+        assert not any("רכיב פיקטיבי" in p for p in self._ps(payslips="none"))
