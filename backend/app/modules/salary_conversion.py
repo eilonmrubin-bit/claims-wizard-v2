@@ -139,6 +139,68 @@ def compute_pattern_paid_hours(
     )
 
 
+def _pattern_days(ep: EffectivePeriod) -> list[tuple[Decimal, int]]:
+    """(net hours, number of shifts) of every work day of the EP's pattern, the same days
+    _compute_pattern_avg_hours averages: the weekly definition, or for cyclic / statistical
+    patterns the dates they were translated into."""
+    out: list[tuple[Decimal, int]] = []
+    has_weekly_definition = bool(ep.pattern_default_shifts) or any(
+        d.shifts for d in (ep.pattern_per_day or {}).values()
+    )
+    if not has_weekly_definition and ep.pattern_daily_overrides:
+        for day_data in ep.pattern_daily_overrides.values():
+            if not day_data.shifts:
+                continue
+            net = sum((_time_diff_hours(sh.start_time, sh.end_time) for sh in day_data.shifts), Decimal("0"))
+            net -= sum((_time_diff_hours(b.start_time, b.end_time) for b in day_data.breaks or []), Decimal("0"))
+            out.append((net, len(day_data.shifts)))
+        return out
+    for day in ep.pattern_work_days:
+        if ep.pattern_per_day and day in ep.pattern_per_day:
+            shifts = ep.pattern_per_day[day].shifts
+            breaks = ep.pattern_per_day[day].breaks or []
+        else:
+            shifts = ep.pattern_default_shifts
+            breaks = ep.pattern_default_breaks
+        if not shifts:
+            continue
+        net = sum((_time_diff_hours(sh.start_time, sh.end_time) for sh in shifts), Decimal("0"))
+        net -= sum((_time_diff_hours(b.start_time, b.end_time) for b in breaks), Decimal("0"))
+        out.append((net, len(shifts)))
+    return out
+
+
+def compute_regular_day_hours(ep: EffectivePeriod) -> tuple[Decimal, Decimal, bool] | None:
+    """The regular work day of the pattern (user decision 10.12.2026): the net length held
+    by a strict majority (more than half) of the pattern's work days. A short day (an eve,
+    a short Friday) does not lower it.
+
+    Without a strict majority there is no regular day: the most common length is used
+    (on a tie, the longest of the tied lengths) and the third value is False, so the
+    results warn and recommend the pattern average.
+
+    Returns (regular_day_hours, regular_shift_hours, has_majority) or None when the
+    pattern has no work day. The shift hours are the regular day ÷ its number of shifts
+    (the most common number among the days of that length, on a tie the smallest).
+    """
+    days = _pattern_days(ep)
+    if not days:
+        return None
+    counts: dict[Decimal, int] = {}
+    for net, _ in days:
+        counts[net] = counts.get(net, 0) + 1
+    top = max(counts.values())
+    regular = max(h for h, c in counts.items() if c == top)
+    has_majority = top * 2 > len(days)
+    n_counts: dict[int, int] = {}
+    for net, n in days:
+        if net == regular:
+            n_counts[n] = n_counts.get(n, 0) + 1
+    n_top = max(n_counts.values())
+    n_shifts = min(n for n, c in n_counts.items() if c == n_top)
+    return regular, (regular / Decimal(n_shifts) if n_shifts else regular), has_majority
+
+
 @dataclass
 class MinimumWageEntry:
     """Minimum wage entry from historical table."""
@@ -367,6 +429,8 @@ def process_period_month_record(
     full_day_5: Decimal = Decimal("8.4"),
     full_day_6: Decimal = Decimal("8.0"),
     is_global: bool | None = None,
+    day_hours_basis: str | None = None,
+    day_hours_custom: Decimal | None = None,
 ) -> PeriodMonthRecord:
     """Process a PeriodMonthRecord and fill in salary fields.
 
@@ -399,6 +463,35 @@ def process_period_month_record(
     paid = None
     if global_pay and input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
         paid = compute_pattern_paid_hours(ep, full_day_5, full_day_6)
+    # Hours a daily / per-shift wage is divided by (user decision 10.12.2026):
+    # "regular" (default) = the pattern's regular work day, "average" = the pattern
+    # average, "custom" = the hours the user entered.
+    divisor: tuple[Decimal, Decimal] | None = None
+    no_regular_day = False
+    if input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
+        basis = day_hours_basis or "regular"
+        if basis == "custom" and day_hours_custom is not None and day_hours_custom > 0:
+            # The hours of one unit of the input: a day (daily) or a shift (per-shift)
+            if input_type == SalaryType.PER_SHIFT:
+                regular = compute_regular_day_hours(ep)
+                shifts_a_day = regular[0] / regular[1] if regular and regular[1] > 0 else Decimal("1")
+                divisor = (day_hours_custom * shifts_a_day, day_hours_custom)
+            else:
+                divisor = (day_hours_custom, day_hours_custom)
+        elif basis == "regular":
+            regular = compute_regular_day_hours(ep)
+            if regular is not None:
+                day_h, shift_h, has_majority = regular
+                no_regular_day = not has_majority
+                if paid is not None:
+                    # a global wage pays for a legal full day at most
+                    full_day = paid[2]
+                    if day_h > full_day:
+                        shift_h = shift_h * full_day / day_h
+                        day_h = full_day
+                divisor = (day_h, shift_h)
+    if divisor is not None:
+        paid = (divisor[0], divisor[1], paid[2] if paid else None)
 
     result = convert_salary(
         input_amount=input_amount,
@@ -415,6 +508,7 @@ def process_period_month_record(
     )
     # Hours beyond this in a day were not paid by the daily wage (overtime pricing)
     pmr.daily_pay_covers_hours = paid[2] if paid else None
+    pmr.no_regular_day = no_regular_day
     pmr.overtime_base_unpaid = global_pay and input_type == SalaryType.MONTHLY
 
     # Update the record

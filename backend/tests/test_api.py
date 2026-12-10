@@ -558,3 +558,23 @@ class TestSeveranceLimitationSplitMonth:
         assert sev["limitation_type_id"] == "general"
         assert sev["excluded_amount"] == pytest.approx(0, abs=1e-6)
         assert sev["claimable_amount"] == pytest.approx(sev["full_amount"], abs=1e-6)
+
+
+class TestDayHoursBasisApi:
+    """Salary tier day_hours_basis / day_hours_custom reach the conversion (10.12.2026)."""
+
+    def _tier(self, **kw):
+        data = create_valid_input()
+        data["salary_tiers"][0].update(amount="600", type="daily", **kw)
+        return data
+
+    def test_custom_hours(self):
+        r = client.post("/calculate", json=self._tier(day_hours_basis="custom", day_hours_custom="7.5"))
+        assert r.status_code == 200
+        pmr = r.json()["ssot"]["period_month_records"][0]
+        assert float(pmr["salary_hourly"]) == 80.0
+
+    def test_custom_without_hours_is_rejected(self):
+        r = client.post("/calculate", json=self._tier(day_hours_basis="custom"))
+        assert r.status_code == 400
+        assert "חסר מספר השעות לחישוב השכר השעתי" in str(r.json())

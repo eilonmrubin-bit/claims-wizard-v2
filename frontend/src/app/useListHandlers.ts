@@ -41,7 +41,7 @@ export function useListHandlers({ formData, updateField, getDefaultSpan }: {
     updateField('salary_tiers', [...formData.salary_tiers, newTier]);
   };
 
-  const updateSalaryTier = (index: number, field: keyof SalaryTier, value: string | boolean) => {
+  const updateSalaryTier = (index: number, field: keyof SalaryTier, value: string | boolean | undefined) => {
     const updated = [...formData.salary_tiers];
     updated[index] = { ...updated[index], [field]: value };
     updateField('salary_tiers', updated);

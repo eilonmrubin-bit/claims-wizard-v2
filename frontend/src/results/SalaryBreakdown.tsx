@@ -98,6 +98,18 @@ const consolidateRecords = (records: PeriodMonthRecord[]): SalaryPeriodRow[] => 
   return rows;
 };
 
+/** The daily wage was divided by the regular work day, but no day length holds a majority */
+const NoRegularDayAlert: React.FC<{ records: PeriodMonthRecord[] }> = ({ records }) =>
+  records.some((r) => r.no_regular_day) ? (
+    <Alert
+      message="אין יום עבודה רגיל: אף אורך יום לא חל ברוב ימי הדפוס. מומלץ לבחור במדרגת השכר &quot;ממוצע הדפוס&quot; בשדה &quot;שעות ליום לחישוב שכר שעתי&quot;."
+      type="warning"
+      showIcon
+      icon={<WarningOutlined />}
+      style={{ marginBottom: 12 }}
+    />
+  ) : null;
+
 export const SalaryBreakdown: React.FC<{
   effectivePeriods?: EffectivePeriodData[];
   periodMonthRecords?: PeriodMonthRecord[];
@@ -124,6 +136,7 @@ export const SalaryBreakdown: React.FC<{
         className="results-card"
       >
         <div style={{ padding: '8px 0' }}>
+          <NoRegularDayAlert records={periodMonthRecords} />
           <div style={{ marginBottom: 12 }}>
             <Text strong style={{ fontSize: '1.1em', color: 'var(--c-text)' }}>
               {formatPeriodRange(row.firstMonth, row.lastMonth, row.monthCount)}
@@ -246,6 +259,7 @@ export const SalaryBreakdown: React.FC<{
       }
       className="results-card"
     >
+      <NoRegularDayAlert records={periodMonthRecords} />
       {hasAnyMinimumApplied && (
         <Alert
           message="בחלק מהתקופה השכר היה נמוך משכר מינימום — הושלם אוטומטית"
