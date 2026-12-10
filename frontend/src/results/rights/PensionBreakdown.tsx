@@ -52,7 +52,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
         <Alert
           type="warning"
           showIcon
-          message="לא זכאי לפנסיה (הופעל ביטול)"
+          message="העובד אינו זכאי לפנסיה, כי הזכות בוטלה."
         />
       </Card>
     );

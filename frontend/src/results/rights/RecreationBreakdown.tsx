@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { plainReason } from '../whyNot';
 import { Card, Statistic, Tag, Row, Col, Space, Alert, Button, Modal } from 'antd';
 import { ResultTable as Table } from '../ResultTable';
 import {
@@ -98,7 +99,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
         <Alert
           type="warning"
           showIcon
-          message={recreation.not_entitled_reason || 'לא זכאי לדמי הבראה'}
+          message={recreation.not_entitled_reason ? plainReason(recreation.not_entitled_reason) : 'העובד אינו זכאי לדמי הבראה.'}
         />
       </Card>
     );
@@ -280,7 +281,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          message="הענף לא נמצא בטבלה — שימוש בטבלה כללית"
+          message="הענף לא נמצא בטבלה, ולכן החישוב נעשה לפי הטבלה הכללית."
         />
       )}
 

@@ -99,7 +99,7 @@ export function useLodgingHandlers({ formData, updateField }: {
 
       if (finalValue > clampedMax) {
         finalValue = clampedMax;
-        message.warning(`מספר הלילות צומצם ל-${clampedMax} — לא ניתן ללון יותר ממספר ימי העבודה בניכוי יום נסיעה לכל ביקור`, 4);
+        message.warning(`מספר הלילות הוקטן ל-${clampedMax}, כי אי אפשר ללון יותר ממספר ימי העבודה פחות יום נסיעה לכל ביקור.`, 4);
       }
     } else if (field === 'count') {
       // Validation: total_nights + total_visits <= work_days_per_unit
@@ -112,7 +112,7 @@ export function useLodgingHandlers({ formData, updateField }: {
 
       if (finalValue > clampedMax) {
         finalValue = clampedMax;
-        message.warning(`מספר הביקורים צומצם ל-${clampedMax} — לא ניתן ללון יותר ממספר ימי העבודה בניכוי יום נסיעה לכל ביקור`, 4);
+        message.warning(`מספר הביקורים הוקטן ל-${clampedMax}, כי אי אפשר ללון יותר ממספר ימי העבודה פחות יום נסיעה לכל ביקור.`, 4);
       }
     }
 

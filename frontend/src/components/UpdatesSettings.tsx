@@ -38,7 +38,7 @@ export default function UpdatesSettings({ version, Row }: {
   else if (phase === 'failed') status = <span className="upd-status upd-warn"><WarningOutlined /> {error}</span>;
   else if (phase === 'done') {
     if (!result || result.reachable === false) {
-      status = <span className="upd-status upd-warn"><WarningOutlined /> אין חיבור לאינטרנט. לא ניתן לבדוק.</span>;
+      status = <span className="upd-status upd-warn"><WarningOutlined /> אין חיבור לאינטרנט, ולכן לא ניתן לבדוק אם יש עדכון.</span>;
     } else if (result.available) {
       status = (
         <span className="upd-status">
@@ -63,7 +63,7 @@ export default function UpdatesSettings({ version, Row }: {
           {version?.startsWith('0.') && ' (בטא)'}
         </span>
       </Row>
-      <Row title="בדיקת עדכונים" help="התוכנה בודקת גם בכל הפעלה.">
+      <Row title="בדיקת עדכונים" help="התוכנה בודקת אם יש עדכון גם בכל הפעלה.">
         <Button icon={<SyncOutlined />} onClick={check} disabled={busy}>בדוק עדכונים</Button>
       </Row>
       {status && <div className="upd-result" role="status">{status}</div>}

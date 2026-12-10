@@ -9,7 +9,3 @@ export function scrollBehavior(): ScrollBehavior {
   return document.documentElement.classList.contains('motion-off') ? 'auto' : 'smooth';
 }
 
-/** Scroll the guide page to an element by id. */
-export function scrollToAnchor(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
-}

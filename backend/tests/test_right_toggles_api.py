@@ -135,7 +135,7 @@ def test_overlapping_lodging_periods_are_rejected():
     response = client.post("/calculate", json=data)
     assert response.status_code == 400
     messages = [e["message"] for e in response.json()["detail"]["errors"]]
-    assert "חפיפה בין תקופת לינה 1 לתקופת לינה 2: 01.06.2023 עד 31.12.2023" in messages
+    assert "יש חפיפה בין תקופת לינה 1 לתקופת לינה 2, מ-01.06.2023 עד 31.12.2023." in messages
 
 
 def test_adjacent_lodging_periods_are_accepted():
@@ -152,7 +152,7 @@ def test_lodging_nights_above_work_days_are_rejected():
     assert response.status_code == 400
     errors = response.json()["detail"]["errors"]
     assert errors[0]["type"] == "lodging_nights_exceed_work_days"
-    assert errors[0]["message"].startswith("תקופת לינה 1: 7 לילות לשבוע")
+    assert errors[0]["message"].startswith("בתקופת לינה 1 יש 7 לילות לשבוע")
 
 
 def test_lodging_nights_per_cycle_compare_to_cycle_work_days():

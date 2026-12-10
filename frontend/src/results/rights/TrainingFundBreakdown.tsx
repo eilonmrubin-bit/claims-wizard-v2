@@ -51,7 +51,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
       >
         {/* Not a warning: a plain grey note that says why there is nothing to claim */}
         <div className="partial-notes" style={{ marginTop: 0 }}>
-          {plainReason(trainingFund.ineligible_reason || 'אין זכאות לקרן השתלמות')}.
+          {trainingFund.ineligible_reason ? `${plainReason(trainingFund.ineligible_reason)}.` : 'העובד אינו זכאי לקרן השתלמות.'}
         </div>
       </Card>
     );
@@ -306,7 +306,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
         <Alert
           type="info"
           showIcon
-          message="הסכום יעודכן לאחר חישוב הבראה"
+          message="הסכום יתעדכן אחרי חישוב ההבראה."
           style={{ marginBottom: 16 }}
         />
       )}

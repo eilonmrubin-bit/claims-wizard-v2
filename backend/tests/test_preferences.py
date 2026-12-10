@@ -78,3 +78,14 @@ def test_parallel_saves_do_not_fail_or_lose_changes():
     # no temp files left behind
     leftovers = [p.name for p in preferences.PREFS_FILE.parent.iterdir() if p.suffix == ".tmp"]
     assert leftovers == []
+
+
+def test_ui_scale_slider_range(tmp_path, monkeypatch):
+    """Slider / Ctrl+wheel: 80–150 in steps of 5; anything else falls back to 100."""
+    monkeypatch.setattr(preferences, "PREFS_FILE", tmp_path / "preferences.json")
+    for ok in (80, 95, 135, 150):
+        preferences.save_preferences({"ui_scale": ok})
+        assert preferences.load_preferences()["ui_scale"] == ok
+    for bad in (75, 155, 97):
+        preferences.PREFS_FILE.write_text(f'{{"ui_scale": {bad}}}', encoding="utf-8")
+        assert preferences.load_preferences()["ui_scale"] == 100

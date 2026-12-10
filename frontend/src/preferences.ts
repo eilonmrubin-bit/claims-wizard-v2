@@ -6,7 +6,8 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore } 
 
 export interface Preferences {
   theme: 'light' | 'dark' | 'system';
-  ui_scale: 90 | 100 | 110 | 125 | 150;
+  /** Page size in percent: 80–150 in steps of 5 */
+  ui_scale: number;
   motion: 'on' | 'off';
   start_screen: 'home' | 'list';
   help_mode: 'hover' | 'click';
@@ -70,6 +71,8 @@ export interface PreferencesApi {
   loaded: boolean;
   update: (changes: Partial<Preferences>) => Promise<boolean>;
   reset: () => Promise<boolean>;
+  /** Show a change at once without saving it (slider drag); save with update() */
+  preview: (changes: Partial<Preferences>) => void;
 }
 
 export const PreferencesContext = createContext<PreferencesApi>({
@@ -77,9 +80,16 @@ export const PreferencesContext = createContext<PreferencesApi>({
   loaded: false,
   update: async () => false,
   reset: async () => false,
+  preview: () => {},
 });
 
 export const usePreferences = () => useContext(PreferencesContext);
+
+export const UI_SCALE_MIN = 80;
+export const UI_SCALE_MAX = 150;
+export const UI_SCALE_STEP = 5;
+export const clampScale = (n: number) =>
+  Math.min(UI_SCALE_MAX, Math.max(UI_SCALE_MIN, Math.round(n / UI_SCALE_STEP) * UI_SCALE_STEP));
 
 // The theme choice lives outside the preferences state: switching it only changes the page's
 // data-theme attribute (all colours are CSS variables), so the app doesn't render again.

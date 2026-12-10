@@ -115,7 +115,7 @@ export const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[]; win
       className="results-card"
     >
       <div style={{ marginBottom: 12, color: 'var(--c-text-2)' }}>
-        שעות שבועיות לפי דפוס העבודה ÷ 42, עד 100%. חודש חלקי: לפי חלק הימים שבהם הועסק.
+        היקף המשרה הוא השעות השבועיות לפי דפוס העבודה חלקי 42, עד 100%. בחודש חלקי הוא מחושב לפי חלק הימים שבהם העובד הועסק.
       </div>
       <Collapse items={collapseItems} defaultActiveKey={[]} />
     </Card>

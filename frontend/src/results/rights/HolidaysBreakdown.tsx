@@ -191,7 +191,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
           {allBeforeSeniority && (
             <Alert
               message="טרם השלמת 3 חודשי ותק"
-              description="כל החגים בשנה זו היו לפני השלמת 3 חודשי ותק אצל הנתבע"
+              description="כל החגים בשנה זו חלו לפני שהעובד השלים 3 חודשי ותק אצל הנתבע."
               type="info"
               showIcon
               style={{ marginBottom: 16 }}

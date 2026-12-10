@@ -24,7 +24,7 @@ const WINDOW_RULE: Record<string, string> = {
 export const LimitationTimeline: React.FC<{
   limitation: LimitationResults;
   rights?: ClaimSummaryRight[];
-  /** Header action (the slim card's "הסתר ציר") */
+  /** Header action (the slim card's "הסתר גרף") */
   extra?: React.ReactNode;
 }> = ({ limitation, rights = [], extra }) => {
   const showBase = usePreferences().prefs.show_base_limitation;
@@ -170,14 +170,14 @@ export const LimitationNoteCard: React.FC<{ reason: string; limitation?: Limitat
     <Button type="link" size="small" icon={icon} onClick={() => setOpen(!open)}>{label}</Button>
   );
   if (open && limitation) {
-    return <LimitationTimeline limitation={limitation} rights={rights} extra={toggle('הסתר ציר', <UpOutlined />)} />;
+    return <LimitationTimeline limitation={limitation} rights={rights} extra={toggle('הסתר גרף', <UpOutlined />)} />;
   }
   return (
     <Card
       title={<Space><StopOutlined /><span>התיישנות</span></Space>}
       className="results-card lim"
       size="small"
-      extra={canOpen ? toggle('הצג ציר', <DownOutlined />) : undefined}
+      extra={canOpen ? toggle('הצג גרף', <DownOutlined />) : undefined}
     >
       <p className="lim-lead" style={{ margin: 0 }}>לא חלה התיישנות: {reason}.</p>
     </Card>

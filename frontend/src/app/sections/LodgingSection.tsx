@@ -161,7 +161,7 @@ export default function LodgingSection({
                             const newType = e.target.value as LodgingPatternType;
                             // Block monthly selection for cyclic patterns
                             if (newType === 'monthly' && isCyclicOverlap) {
-                              message.warning('לדפוס עבודה מחזורי ניתן להגדיר לינה שבועית בלבד', 4);
+                              message.warning('בדפוס עבודה מחזורי אפשר להגדיר רק לינה שבועית.', 4);
                               return;
                             }
                             const currentPeriods = formData.lodging_input?.periods || [];
@@ -227,8 +227,8 @@ export default function LodgingSection({
                     </Col>
                     <Col style={{ paddingTop: 22, color: 'var(--c-text-2)', fontSize: 12 }}>
                       {(period.cycle_weeks ?? 1) === 1
-                        ? 'דפוס רגיל — חישוב נסיעות לכל שבוע בנפרד'
-                        : `דפוס ${period.cycle_weeks} שבועות עבודה רצופים — לילות הלינה מתייחסים לכל המחזור`
+                        ? 'דפוס רגיל: הנסיעות מחושבות לכל שבוע בנפרד.'
+                        : `דפוס ${period.cycle_weeks} שבועות עבודה רצופים: לילות הלינה נספרים למחזור כולו.`
                       }
                     </Col>
                   </Row>
@@ -314,7 +314,7 @@ export default function LodgingSection({
                     </div>
                     {maxWorkNights !== null && totalNights > maxWorkNights && (
                       <div role="alert" style={{ fontSize: 13, color: 'var(--c-danger)', marginTop: 4 }}>
-                        יותר לילות מימי העבודה בדפוס ({maxWorkNights} ל{unitLabel})
+                        יש יותר לילות מימי העבודה בדפוס ({maxWorkNights} ל{unitLabel}).
                       </div>
                     )}
                     <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 4 }}>
@@ -327,7 +327,7 @@ export default function LodgingSection({
           })}
           {(formData.lodging_input?.periods || []).length === 0 && (
             <div style={{ fontSize: 12, color: 'var(--c-text-2)', textAlign: 'center', padding: 8 }}>
-              לא הוגדרו תקופות לינה. לחץ "הוסף תקופת לינה" להוספה.
+              עדיין לא הוגדרו תקופות לינה. כדי להוסיף, לוחצים "הוסף תקופת לינה".
             </div>
           )}
         </div>

@@ -171,8 +171,8 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
           type="info"
           showIcon
           style={{ marginBottom: 24 }}
-          message={`${pattern_holidays.length} ימי חג חלו בימי עבודה לפי הדפוס ולא נספרו כימי עבודה`}
-          description={PATTERN_HOLIDAY_NOTE + ' הפירוט בכרטיס דמי החגים.'}
+          message={`${pattern_holidays.length} ימי חג חלו בימי עבודה לפי הדפוס, ולכן לא נספרו כימי עבודה.`}
+          description={PATTERN_HOLIDAY_NOTE + ' הפירוט מופיע בדמי החגים.'}
         />
       )}
 
@@ -186,7 +186,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
           type="warning"
           showIcon
           style={{ marginBottom: 24 }}
-          message="לא נבחרה סיבת סיום העסקה — פיצויי פיטורין לא חושבו"
+          message="לא נבחרה סיבת סיום העסקה, ולכן פיצויי הפיטורין לא חושבו."
         />
       )}
 

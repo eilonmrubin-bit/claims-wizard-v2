@@ -81,7 +81,7 @@ def version_text(version: tuple[int, ...]) -> str:
 def too_new_message(version: tuple[int, ...]) -> str:
     return (
         f"התיק נשמר בגרסה חדשה יותר של התוכנה ({version_text(version)}). "
-        f"הגרסה שלך היא {__version__}. עדכנו את התוכנה כדי לפתוח את התיק."
+        f"הגרסה שלך היא {__version__}. כדי לפתוח את התיק יש לעדכן את התוכנה."
     )
 
 
@@ -280,7 +280,7 @@ def load_case(case_id: str) -> LoadResult:
     if saved_with[0] != current[0]:
         version_warning = (
             f"התיק נשמר בגרסה {version_text(saved_with)} של התוכנה, שאינה תואמת במלואה לגרסה הנוכחית. "
-            "בדקו את הנתונים לפני החישוב."
+            "מומלץ לבדוק את הנתונים לפני החישוב."
         )
     version_changed = saved_with != current
 

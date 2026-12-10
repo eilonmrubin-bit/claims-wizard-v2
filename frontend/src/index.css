@@ -1380,14 +1380,6 @@ html.theme-switching *::after {
   max-width: 340px;
 }
 
-/* A "?" under a pinned bubble stays visible and clickable */
-.help-tip.help-tip-raised {
-  position: relative;
-  z-index: 1031;
-  background: var(--c-surface);
-  box-shadow: 0 0 0 3px var(--c-surface);
-}
-
 .help-popover .ant-popover-container,
 .help-popover .ant-popover-inner {
   border-radius: 0 !important;
@@ -1436,6 +1428,26 @@ html.theme-switching *::after {
 .help-example-label {
   font-weight: 700;
 }
+
+/* "הסבר מלא במדריך" at the bottom of a help bubble */
+.help-guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #9C7424;
+  font: inherit;
+  font-size: 13.5px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+[data-theme='dark'] .help-guide-link { color: #E0BE63; }
+/* Back from the guide: the "?" it was opened from is marked for a moment */
+.help-tip.help-tip-return { outline: 2px solid #C9A44C; outline-offset: 2px; border-radius: 50%; }
 
 /* ============================================================================
    Pattern type picker (cards with a mini week illustration)
@@ -2569,31 +2581,106 @@ html.motion-off { scroll-behavior: auto !important; }
   border-bottom: 1px solid var(--c-border);
 }
 .guide-page-title { margin: 0 12px; font-size: 20px; font-family: var(--doc-font); }
-.guide-page .guide-layout { flex: 1; min-height: 0; width: 100%; max-width: 1200px; margin-inline: auto; }
+.guide-page .guide-layout { flex: 1; min-height: 0; width: 100%; max-width: 1180px; margin-inline: auto; }
 .guide-page .guide-body { overscroll-behavior: contain; }
 .guide-layout { display: flex; height: 100%; }
+
+/* Index: groups, chapters, and the topics of the chapter in view */
 .guide-index {
   flex: none;
-  width: 190px;
-  padding: 14px 10px;
+  width: 240px;
+  padding: 16px 10px 24px;
   overflow-y: auto;
   background: var(--c-surface-2);
   border-inline-end: 1px solid var(--c-border);
-  font-size: 14px;
+  font-size: 15px;
 }
-.guide-index-head { font-weight: 700; color: #B08D3C; margin: 6px 8px 4px; }
-.guide-index ul { list-style: none; margin: 0 0 10px; padding: 0; }
-.guide-index a { display: block; padding: 5px 8px; border-radius: 4px; color: inherit; }
-.guide-index a:hover { background: var(--c-border); }
-.guide-body { flex: 1; min-width: 0; overflow-y: auto; padding: 8px 24px 28px; }
-.guide-part { font-size: 21px; margin: 18px 0 6px; padding-bottom: 4px; border-bottom: 2px solid #C9A44C; }
-.guide-chapter { scroll-margin-top: 8px; }
-.guide-chapter h3, .ref-section h3 { scroll-margin-top: 8px; }
-.ref-section { scroll-margin-top: 8px; }
-.guide-chapter p { margin: 4px 0 10px; line-height: 1.6; }
-.guide-chapter ul, .guide-chapter ol { margin: 4px 0 10px; padding-inline-start: 22px; line-height: 1.6; }
-.guide-chapter li { margin: 2px 0; }
+.guide-index-group + .guide-index-group { margin-top: 14px; }
+.guide-index-head { font-size: 13px; font-weight: 700; color: var(--c-accent); margin: 0 10px 4px; }
+.guide-index ul { list-style: none; margin: 0; padding: 0; }
+.guide-index a { display: block; color: inherit; border-radius: 4px; text-decoration: none; }
+.guide-index-link { padding: 5px 10px; border-inline-start: 3px solid transparent; }
+.guide-index-link:hover { background: var(--c-border); }
+.guide-index-link[aria-current='page'] {
+  background: var(--c-accent-bg);
+  border-inline-start-color: #C9A44C;
+  font-weight: 700;
+}
+.guide-index-topics { margin: 2px 0 6px !important; padding-inline-start: 13px !important; }
+.guide-index-topic { padding: 3px 10px; font-size: 14px; color: var(--c-text-2) !important; }
+.guide-index-topic:hover { background: var(--c-border); color: var(--c-text) !important; }
+
+/* One chapter at a time, on a readable column */
+.guide-body { flex: 1; min-width: 0; overflow-y: auto; padding: 20px 32px 40px; }
+.guide-sheet { max-width: 680px; }
+.guide-crumb { font-size: 13px; color: var(--c-text-2); margin-bottom: 2px; }
+.guide-chapter h2 {
+  font-size: 24px;
+  margin: 0 0 14px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid #C9A44C;
+}
+.guide-chapter { font-size: 16px; }
+.guide-chapter p { margin: 0 0 12px; line-height: 1.7; }
+.guide-chapter ul, .guide-chapter ol { margin: 0 0 12px; padding-inline-start: 22px; line-height: 1.7; }
+.guide-chapter li { margin: 3px 0; }
 .guide-chapter li > ul { margin: 2px 0 4px; }
+.guide-topic {
+  margin: 0 -14px 8px;
+  padding: 10px 14px 2px;
+  border-radius: 6px;
+  scroll-margin-top: 12px;
+  transition: background-color 0.6s ease;
+}
+.guide-topic h3 { font-size: 18px; margin: 0 0 6px; }
+/* The topic a "?" or a link opened: marked for a moment */
+.guide-topic.is-target, .terms dt.is-target { background: var(--c-accent-bg); box-shadow: inset 3px 0 0 #C9A44C; }
+.motion-off .guide-topic { transition: none; }
+
+/* A term with an illustration on hover (guide) */
+.guide-image-term { border-bottom: 1px dashed currentColor; cursor: help; font-weight: 600; }
+.guide-image-pop .ant-popover-inner { padding: 6px; }
+.guide-image { display: block; width: 640px; max-width: 80vw; height: auto; border-radius: 4px; }
+
+/* Previous / next chapter */
+.guide-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 28px;
+  padding-top: 14px;
+  border-top: 1px solid var(--c-border);
+}
+.guide-pager-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: 6px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  text-align: start;
+}
+.guide-pager-btn:hover { border-color: #C9A44C; }
+.guide-pager-btn.is-next { text-align: end; }
+.guide-pager-btn small { display: block; font-size: 12px; color: var(--c-text-2); }
+
+/* Narrow window or large zoom: a slimmer index */
+@media (max-width: 860px) {
+  .guide-index { width: 180px; font-size: 14px; }
+  .guide-body { padding: 16px 18px 32px; }
+}
+
+/* Back button when a "?" opened the guide: it names the screen it returns to, also in a narrow window */
+.guide-back.is-return { font-weight: 700; color: var(--c-accent); }
+.guide-page-head .tb-btn.is-return > span:not(.anticon) { position: static; width: auto; height: auto; clip-path: none; }
+/* Floating buttons of the screen underneath (back to top) stay under the guide */
+body:has(.guide-page) .ant-float-btn { display: none; }
+
 .guide-link { color: #9C7424; text-decoration: underline; text-underline-offset: 2px; }
 [data-theme='dark'] .guide-link { color: #E0BE63; }
 
@@ -3030,3 +3117,7 @@ html.motion-off { scroll-behavior: auto !important; }
 .upd-status { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .upd-ok .anticon { color: var(--c-ok, var(--c-accent)); }
 .upd-warn .anticon { color: var(--c-warn); }
+/* Settings › מראה › גודל תצוגה: slider, value, reset */
+.scale-control { display: flex; align-items: center; gap: 14px; width: 360px; max-width: 100%; }
+.scale-control .ant-slider { flex: 1; margin-bottom: 22px; }
+.scale-value { min-width: 44px; font-weight: 700; text-align: center; }

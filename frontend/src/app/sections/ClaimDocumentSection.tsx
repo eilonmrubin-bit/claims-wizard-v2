@@ -71,7 +71,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         </Col>
       </Row>
       <Typography.Text strong>עובדות</Typography.Text>
-      <Typography.Text type="secondary"> · נכנסות לכתב התביעה כפי שנכתבו. כל שורה היא פסקה.</Typography.Text>
+      <Typography.Text type="secondary"> · העובדות נכנסות לכתב התביעה כפי שנכתבו. כל שורה היא פסקה.</Typography.Text>
       <Row gutter={16} className="wrap-row" style={{ marginTop: 8 }}>
         {FACTS.map((f) => (
           <Col span={8} key={f.key}>
@@ -87,7 +87,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         ))}
       </Row>
       <Typography.Text strong>רכיבים נוספים</Typography.Text>
-      <Typography.Text type="secondary"> · לא מחושבים בתוכנה. סכום שמוזן נכנס לכתב התביעה ולסכום התביעה.</Typography.Text>
+      <Typography.Text type="secondary"> · התוכנה אינה מחשבת רכיבים אלה. סכום שמוזן נכנס לכתב התביעה ולסכום התביעה.</Typography.Text>
       <Row gutter={16} className="wrap-row" style={{ marginTop: 8 }}>
         {MANUAL_ITEMS.map((m) => (
           <Col span={8} key={m.key}>
