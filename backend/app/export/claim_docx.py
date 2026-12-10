@@ -80,12 +80,25 @@ RIGHT_LABELS = {
     "notice_law": ("פיצויים לפי חוק הודעה לעובד", "פיצויים לפי חוק הודעה לעובד"),
 }
 # סדר הרכיבים בסיכום ובמהות התביעה (כמו בתבנית)
-SUMMARY_ORDER = ["unpaid_wages", "overtime", "severance", "prior_notice", "unlawful_dismissal",
+SUMMARY_ORDER = ["unpaid_wages", "overtime", "severance",
                  "pension", "training_fund", "recreation", "vacation", "holidays", "travel",
-                 "salary_completion", "meal_allowance", "section_26", "notice_law"]
+                 "salary_completion", "meal_allowance", "section_26", "notice_law",
+                 "prior_notice", "unlawful_dismissal"]  # last, as in the causes (user, 10.12.2026)
 MANUAL_IDS = ["unpaid_wages", "prior_notice", "unlawful_dismissal", "section_26", "notice_law"]
 # Default amounts when the component is included and no amount was typed (user, 10.12.2026)
-MANUAL_DEFAULTS = {"section_26": 5000.0, "notice_law": 15000.0}
+MANUAL_DEFAULTS = {"section_26": 5000.0, "notice_law": 15000.0, "unlawful_dismissal": 5000.0}
+
+
+def approx_duration(months: int) -> str:
+    """Before the word "עבודה": "כשנה וחצי", "כשנתיים", "כ-3 שנות", "כ-3 שנים וחצי", "כ-8 חודשי"
+    (father's wording "לאחר כשנה וחצי עבודה", 10.12.2026)."""
+    if months < 12:
+        return "כחודש" if months <= 1 else f"כ-{months} חודשי"
+    halves = round(months / 6)  # to the nearest half year
+    y, half = divmod(halves, 2)
+    if y > 2 and not half:
+        return f"כ-{y} שנות"
+    return {1: "כשנה", 2: "כשנתיים"}.get(y, f"כ-{y} שנים") + (" וחצי" if half else "")
 
 # "המסגרת הנורמטיבית" לענפים שאינם בנייה: הנוסח שהמשתמש אישר בטופס האישור (09.12.2026).
 # בנייה: הנוסח שבתבנית עצמה.
@@ -431,6 +444,21 @@ class Ctx:
                 self.manual.pop(key, None)
         self.industry = self.inp.get("industry") or "general"
         self.termination = self.inp.get("termination_reason")
+        # Dismissal (user's father, 10.12.2026): notice = the monthly salary, unless typed;
+        # unlawful dismissal when there was no hearing, 5,000 ₪ unless typed. Only when fired.
+        self.no_prior_notice = self.cd.get("no_prior_notice") is not False
+        self.no_hearing = self.cd.get("no_hearing") is not False
+        self.notice_typed = "prior_notice" in self.manual
+        fired = self.termination == "fired"
+        if fired and self.no_prior_notice:
+            if not self.notice_typed and self.monthly_salary() > 0:
+                self.manual["prior_notice"] = self.monthly_salary()
+        else:
+            self.manual.pop("prior_notice", None)
+        if fired and self.no_hearing:
+            self.manual.setdefault("unlawful_dismissal", MANUAL_DEFAULTS["unlawful_dismissal"])
+        else:
+            self.manual.pop("unlawful_dismissal", None)
         te = ssot.get("total_employment") or {}
         self.first_day = d(te.get("first_day"))
         self.last_day = d(te.get("last_day"))
@@ -490,6 +518,15 @@ class Ctx:
         if rid in self.manual:
             return self.manual[rid]
         return float(self.per_right.get(rid, {}).get("after_deductions") or 0)
+
+    def monthly_salary(self) -> float:
+        """The last monthly salary (gross): the severance module's, else the last month's."""
+        sv = (self.rr.get("severance") or {}).get("last_salary_info") or {}
+        v = float(sv.get("last_salary") or 0)
+        if v > 0:
+            return v
+        pm = sorted(self.s.get("period_month_records") or [], key=lambda r: tuple(r["month"]))
+        return float(pm[-1].get("salary_monthly") or 0) if pm else 0.0
 
     def included(self) -> list[str]:
         return [rid for rid in SUMMARY_ORDER if (rid in self.manual) or (rid not in MANUAL_IDS and self.claimed(rid))]
@@ -576,12 +613,16 @@ class Builder(PeriodSections):
         # sections in between were already dropped, it would delete everything up to the summary.
         end = dd.find(lambda s: s.startswith("סך חובותיה של הנתבעת"))
         end_i = dd.blocks.index(end) if end is not None else len(dd.blocks)
+        h_i = dd.blocks.index(h)
+        if h_i >= end_i:
+            return None, []
+        # the nearest heading below this one (sections may have been moved out of template order)
         nxt = None
-        for k in keys[keys.index(key) + 1:]:
+        best = end_i
+        for k in keys:
             cand = dd.starts(HEADINGS[k])
-            if cand is not None and dd.blocks.index(cand) < end_i:
-                nxt = cand
-                break
+            if cand is not None and h_i < dd.blocks.index(cand) < best:
+                nxt, best = cand, dd.blocks.index(cand)
         if nxt is None:
             nxt = end
         return h, dd.section(h, nxt)
@@ -1683,6 +1724,48 @@ class Builder(PeriodSections):
                 new.append(item)
         dd.insert_after(anchor, new)
 
+    def move_dismissal_last(self) -> None:
+        """Notice and unlawful dismissal at the very end of the causes of action, after the
+        notice-to-employee component (user, 10.12.2026)."""
+        dd = self.doc
+        parts = []
+        for key in ("prior_notice", "unlawful_dismissal"):
+            h, body = self.section_of(key)
+            if h is not None:
+                parts.append([h] + [b for b in body if "סעדים כספיים" not in ptext_all(b)])
+        if not parts:
+            return
+        carrier = dd.find(lambda t: "סעדים כספיים" in t)
+        if carrier is None:
+            return
+        for part in parts:
+            dd.remove(*part)
+        if not ptext(carrier).strip().startswith("סעדים כספיים"):
+            # the heading shares the last paragraph of the section before it, after line breaks:
+            # split it off so the moved sections come between the two
+            rs = [r for r in list(carrier) if r.tag == q("r")]
+            k = next(i for i, r in enumerate(rs) if "סעדים" in "".join(t.text or "" for t in r.iter(q("t"))))
+            j = k
+            while j > 0 and rs[j - 1].find(q("br")) is not None and not "".join(t.text or "" for t in rs[j - 1].iter(q("t"))).strip():
+                j -= 1
+            head = ET.Element(q("p"), dict(carrier.attrib))
+            ppr = carrier.find(q("pPr"))
+            if ppr is not None:
+                ppr = copy.deepcopy(ppr)
+                for el in ppr.findall(q("numPr")) + ppr.findall(q("ind")):
+                    ppr.remove(el)
+                head.append(ppr)
+            for r in rs[k:]:
+                carrier.remove(r)
+                for br in r.findall(q("br")):
+                    r.remove(br)
+                head.append(r)
+            for r in rs[j:k]:
+                carrier.remove(r)
+            dd.insert_after(carrier, [head])
+            carrier = head
+        dd.insert_before(carrier, [b for part in parts for b in part])
+
     def move_framework(self) -> None:
         """"המסגרת הנורמטיבית" after the end-of-employment chapter, right before the causes
         of action, in every claim (user, 10.12.2026)."""
@@ -1790,6 +1873,10 @@ class Builder(PeriodSections):
                 continue
             for p in body:
                 fill(p, fields[key], money(c.manual[key]))
+            if key == "prior_notice":
+                self.prior_notice_text(body)
+            if key == "unlawful_dismissal":
+                self.unlawful_dismissal_text(body)
             if key == "section_26":
                 self.section_26_reason(body)
             if key == "notice_law" and c.manual[key] < MANUAL_DEFAULTS["notice_law"]:
@@ -1797,6 +1884,41 @@ class Builder(PeriodSections):
                 p = self.para_in(body, "נוכח נסיבות התיק")
                 if p is not None:
                     replace_text_in_para(p, "בשיעור מלוא סמכות ביה\"ד הנכבד ברכיב זה, קרי,", "ברכיב זה בסך")
+
+    @staticmethod
+    def _set_text(p: ET.Element, text: str) -> None:
+        for rr in runs(p)[1:]:
+            _parent_of(p, rr).remove(rr)
+        t = runs(p)[0].find(q("t"))
+        t.text = text
+        t.set(f"{{{XML_NS}}}space", "preserve")
+
+    def prior_notice_text(self, body: list[ET.Element]) -> None:
+        """User's father, 10.12.2026: 'כאמור לעיל פוטר התובע ללא הודעה מוקדמת.' / 'משכך זכאי
+        התובע לתשלום בערך שכרו החודשי וסה"כ: X ₪ ברוטו, בתוספת ריבית והצמדה כדין.'"""
+        c = self.c
+        p = self.para_in(body, "כאמור לעיל פוטר התובע")
+        if p is not None:
+            self._set_text(p, "כאמור לעיל פוטר התובע ללא הודעה מוקדמת.")
+        p = self.para_in(body, "משכך זכאי התובע לדמי הודעה מוקדמת")
+        if p is not None:
+            what = "לדמי הודעה מוקדמת" if c.notice_typed else "לתשלום בערך שכרו החודשי"
+            self._set_text(p, f'משכך זכאי התובע {what} וסה"כ: {money(c.manual["prior_notice"])} ₪ ברוטו, '
+                              "בתוספת ריבית והצמדה כדין.")
+
+    def unlawful_dismissal_text(self, body: list[ET.Element]) -> None:
+        """User's father, 10.12.2026: 'כאמור לעיל פוטר התובע ללא הודעה מוקדמת ובהיעדר שימוע כנדרש
+        בחוק וזאת לאחר כשנה וחצי עבודה בשירות הנתבעת.' / 'משכך, יעתור התובע לקבלת פיצויים
+        עונשיים בשיעור של X ₪.'"""
+        c = self.c
+        p = self.para_in(body, "[נסיבות הפיטורים]")
+        if p is not None:
+            how = "ללא הודעה מוקדמת ובהיעדר שימוע" if c.no_prior_notice else "בהיעדר שימוע"
+            self._set_text(p, f"כאמור לעיל פוטר התובע {how} כנדרש בחוק וזאת לאחר {approx_duration(c.months)} "
+                              "עבודה בשירות הנתבעת.")
+        p = self.para_in(body, "בנסיבות אלה, יטען התובע")
+        if p is not None:
+            self._set_text(p, f"משכך, יעתור התובע לקבלת פיצויים עונשיים בשיעור של {money(c.manual['unlawful_dismissal'])} ₪.")
 
     def section_26_reason(self, body: list[ET.Element]) -> None:
         """The reason the §26 damages are claimed, repeated in the section (user, 10.12.2026):
@@ -1917,6 +2039,7 @@ class Builder(PeriodSections):
         self.manual_sections()
         self.no_payment_lines()
         self.scope_section()
+        self.move_dismissal_last()
         self.move_framework()
         self.pension_xref()
         self.interest_lines()

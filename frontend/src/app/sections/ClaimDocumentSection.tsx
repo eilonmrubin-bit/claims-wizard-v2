@@ -19,12 +19,14 @@ const COURT_BY_DISTRICT: Record<string, string> = {
 // Components the app does not calculate: the amount goes into the claim document as is
 const MANUAL_ITEMS: { key: string; label: string }[] = [
   { key: 'unpaid_wages', label: 'שכר שלא שולם' },
-  { key: 'prior_notice', label: 'הודעה מוקדמת' },
-  { key: 'unlawful_dismissal', label: 'פיטורים שלא כדין' },
 ];
 
 // Included by the facts below, with a default amount that can be changed (as in the backend)
-const DEFAULT_AMOUNT: Record<'section_26' | 'notice_law', number> = { section_26: 5000, notice_law: 15000 };
+const DEFAULT_AMOUNT: Record<'section_26' | 'notice_law' | 'unlawful_dismissal', number> = {
+  section_26: 5000,
+  notice_law: 15000,
+  unlawful_dismissal: 5000,
+};
 
 // Free-text facts: each fills a [..] placeholder in the claim document
 const FACTS: { key: 'work_conditions' | 'additional_facts' | 'termination_details'; label: string }[] = [
@@ -56,7 +58,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
   const damagesOn = (key: 'section_26' | 'notice_law') =>
     key === 'section_26' ? doc.payslips === 'none' || doc.payslips === 'fictitious' : doc.no_employment_notice === true;
   // An empty field means the default amount
-  const amountInput = (key: 'section_26' | 'notice_law') => (
+  const amountInput = (key: 'section_26' | 'notice_law' | 'unlawful_dismissal') => (
     <InputNumber
       value={items[key] || DEFAULT_AMOUNT[key]}
       onChange={(v) => setItem(key, typeof v === 'number' ? v : null)}
@@ -183,6 +185,53 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
           </Col>
         )}
       </Row>
+      {formData.termination_reason === 'fired' && (
+        <>
+          <Row gutter={16} className="wrap-row">
+            <Col span={16}>
+              <Form.Item>
+                <Checkbox
+                  checked={doc.no_prior_notice !== false}
+                  onChange={(e) => updateNestedField('claim_document', 'no_prior_notice', e.target.checked)}
+                >
+                  <HelpLabel text="העובד פוטר ללא הודעה מוקדמת" help={fieldHelp.claimPriorNotice} />
+                </Checkbox>
+              </Form.Item>
+            </Col>
+            {doc.no_prior_notice !== false && (
+              <Col span={8}>
+                <Form.Item label="דמי הודעה מוקדמת">
+                  <InputNumber
+                    value={items.prior_notice || undefined}
+                    onChange={(v) => setItem('prior_notice', typeof v === 'number' ? v : null)}
+                    min={0}
+                    style={{ width: '100%' }}
+                    placeholder="השכר החודשי"
+                    addonAfter="₪"
+                  />
+                </Form.Item>
+              </Col>
+            )}
+          </Row>
+          <Row gutter={16} className="wrap-row">
+            <Col span={16}>
+              <Form.Item>
+                <Checkbox
+                  checked={doc.no_hearing !== false}
+                  onChange={(e) => updateNestedField('claim_document', 'no_hearing', e.target.checked)}
+                >
+                  <HelpLabel text="העובד פוטר בלי שימוע" help={fieldHelp.claimHearing} />
+                </Checkbox>
+              </Form.Item>
+            </Col>
+            {doc.no_hearing !== false && (
+              <Col span={8}>
+                <Form.Item label="פיצויים בגין פיטורים שלא כדין">{amountInput('unlawful_dismissal')}</Form.Item>
+              </Col>
+            )}
+          </Row>
+        </>
+      )}
       <Row gutter={16} className="wrap-row">
         <Col span={12}>
           <Form.Item label={<HelpLabel text="היכן לן העובד" help={fieldHelp.claimLodging} />}>
