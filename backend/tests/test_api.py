@@ -119,7 +119,8 @@ class TestCalculateEndpoint:
         # Verify SSOT structure
         assert "input" in ssot
         assert "effective_periods" in ssot
-        assert "daily_records" in ssot
+        # Internal to the calculation, not returned (user decision 10.12.2026)
+        assert "daily_records" not in ssot
         assert "shifts" in ssot
         assert "weeks" in ssot
         assert "period_month_records" in ssot
@@ -132,7 +133,6 @@ class TestCalculateEndpoint:
 
         # Verify data was calculated
         assert len(ssot["effective_periods"]) > 0
-        assert len(ssot["daily_records"]) > 0
         assert len(ssot["shifts"]) > 0
         assert len(ssot["weeks"]) > 0
 
@@ -514,7 +514,9 @@ class TestFullFlow:
         })
         assert day_response.status_code == 200
         day_snapshot = day_response.json()["snapshot"]
-        assert day_snapshot["daily_record"] is not None
+        # /calculate no longer returns the internal daily records: the day's shifts remain
+        assert day_snapshot["daily_record"] is None
+        assert day_snapshot["shifts"]
 
         # Step 3: Get week snapshot
         week_id = ssot["weeks"][5]["id"]  # Get 6th week

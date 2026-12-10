@@ -334,6 +334,8 @@ class Ctx:
         self.per_right_lim = lim.get("per_right", {})
         self.summary = {p["right_id"]: p for p in ssot["claim_summary"]["per_right"]}
         self.pmr_w = self._pmr_weights()
+        # Split periods are divided by employed days only, as in the pipeline
+        self.employed = [(d(ep["start"]), d(ep["end"])) for ep in self.inp.get("employment_periods") or []]
 
     def _pmr_weights(self) -> dict:
         """Share of each PMR in its month (same rule as app/utils/pmr_weights.py)."""
@@ -360,7 +362,7 @@ class Ctx:
         if type_id == "none":
             return 1.0
         ws = self.win_start(type_id)
-        r = self.filter_period(start, end, Decimal("1"), ws, self.filing)
+        r = self.filter_period(start, end, Decimal("1"), ws, self.filing, self.employed)
         return float(r.fraction)
 
     def lim_line(self, type_id: str) -> str | None:

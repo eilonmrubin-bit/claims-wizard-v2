@@ -629,6 +629,13 @@ class StaticDataLoader:
         if csv_key not in self._travel_allowance:
             csv_key = "general"
 
+        # The far tier exists only from its first row (02.2016). Before that the
+        # construction rate is the general one, whatever the distance.
+        if csv_key == "construction_far":
+            first_far = min(ta.effective_date for ta in self._travel_allowance[csv_key])
+            if target_date < first_far:
+                csv_key = "construction_base" if "construction_base" in self._travel_allowance else "general"
+
         if csv_key not in self._travel_allowance:
             raise ValueError(f"No travel allowance data for: {csv_key}")
 

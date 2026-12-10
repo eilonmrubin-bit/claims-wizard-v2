@@ -217,7 +217,11 @@ def save_case(
             case_data["cache"] = {
                 "input_hash": input_hash,
                 "computed_at": cache.get("computed_at", now.isoformat()),
-                "ssot": _serialize_for_json(cache["ssot"]),
+                # Results from before 0.17 still carry the internal daily records: not stored again
+                "ssot": _serialize_for_json(
+                    {k: v for k, v in cache["ssot"].items() if k != "daily_records"}
+                    if isinstance(cache["ssot"], dict) else cache["ssot"]
+                ),
             }
 
     # Check if file exists to preserve created_at

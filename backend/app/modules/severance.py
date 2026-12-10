@@ -606,7 +606,12 @@ def compute_severance(
             result.path = SeverancePath.SECTION_14_HOLDS
             result.section_14_status = Section14Status.HOLDS
             result.limitation_type = SeveranceLimitationType.NONE
-            result.claim_before_deductions = full_severance.grand_total - required_contributions.grand_total
+            # Never negative: when the last salary is lower than the salaries the
+            # contributions were based on, the top-up is 0 (user decision 10.12.2026)
+            result.claim_before_deductions = max(
+                Decimal("0"),
+                full_severance.grand_total - required_contributions.grand_total,
+            )
             result.deduction_override = Decimal("0")  # Fund belongs to worker
         else:
             # PATH B - Section 14 falls
@@ -623,8 +628,19 @@ def compute_severance(
     # =========================================================================
 
     # For PATH A, keep monthly breakdown even if claim is 0
+    # Cleaning additions belong to the month's claim (paths B and C), so that
+    # limitation keeps them for months inside the window. Both addition loops
+    # above iterate period_month_records in order, so index i matches.
+    ot_by_index = (
+        [d.amount for d in ot_addition_data.monthly_detail] if ot_addition_data else None
+    )
+    rec_by_index = (
+        [d.amount for d in recreation_addition_data.monthly_detail]
+        if recreation_addition_data else None
+    )
+
     monthly_breakdown = []
-    for pmr in period_month_records:
+    for i, pmr in enumerate(period_month_records):
         month = pmr.month
 
         # Find the corresponding detail
@@ -648,6 +664,13 @@ def compute_severance(
         else:
             # PATH C: claim = required per month
             claim_amount = req_detail.amount if req_detail else Decimal("0")
+
+        if result.path != SeverancePath.SECTION_14_HOLDS:
+            # In path A the additions appear in both full and required and cancel out
+            if ot_by_index is not None:
+                claim_amount += ot_by_index[i]
+            if rec_by_index is not None:
+                claim_amount += rec_by_index[i]
 
         monthly_breakdown.append(SeveranceMonthlyBreakdown(
             month=month,
