@@ -8,6 +8,8 @@ import type { PensionMonthData, PensionResult, LimitationWindow, LimitationRight
 import { formatCurrency, formatMonth, moneyFormatter } from '../format';
 import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
 import { claimRowClass, combineClaimStatus, findPartialMonth, monthClaimStatus } from '../limitationStatus';
+import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
+import { yearsRange } from '../limitation/expiredRange';
 
 // ============================================================================
 // ז. PensionBreakdown - פירוט פנסיה
@@ -195,6 +197,30 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
     ? uniqueRates.map(r => `${(r * 100).toFixed(1)}%`).join(' / ')
     : '';
 
+  // Years wholly outside the limitation window go into a closed, greyed drawer
+  const expiredYears = yearSummaries.filter(y => yearStatus(y.year) === 'excluded');
+  const activeYears = yearSummaries.filter(y => yearStatus(y.year) !== 'excluded');
+  const yearTable = (rows: typeof yearSummaries) => (
+    <Table
+      dataSource={rows.map(s => ({ ...s, key: s.year }))}
+      columns={yearColumns}
+      pagination={false}
+      size="small"
+      expandable={{
+        expandedRowRender,
+        rowExpandable: () => true,
+        expandedRowKeys: expandedYears,
+        onExpand: (expanded, record) => {
+          setExpandedYears(expanded
+            ? [...expandedYears, record.year]
+            : expandedYears.filter(y => y !== record.year)
+          );
+        },
+      }}
+      rowClassName={(record) => claimRowClass(yearStatus(record.year))}
+    />
+  );
+
   return (
     <Card
       title={
@@ -239,24 +265,15 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
         </Col>
       </Row>
 
-      <Table
-        dataSource={yearSummaries.map(s => ({ ...s, key: s.year }))}
-        columns={yearColumns}
-        pagination={false}
-        size="small"
-        expandable={{
-          expandedRowRender,
-          rowExpandable: () => true,
-          expandedRowKeys: expandedYears,
-          onExpand: (expanded, record) => {
-            setExpandedYears(expanded
-              ? [...expandedYears, record.year]
-              : expandedYears.filter(y => y !== record.year)
-            );
-          },
-        }}
-        rowClassName={(record) => claimRowClass(yearStatus(record.year))}
-      />
+      {expiredYears.length > 0 && (
+        <ExpiredDrawer
+          range={yearsRange(expiredYears.map(y => y.year))}
+          amount={expiredYears.reduce((sum, y) => sum + y.totalValue, 0)}
+        >
+          {yearTable(expiredYears)}
+        </ExpiredDrawer>
+      )}
+      {yearTable(activeYears)}
     </Card>
   );
 };

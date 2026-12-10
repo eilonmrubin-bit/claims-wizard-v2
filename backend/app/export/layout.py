@@ -116,6 +116,8 @@ class RightSheet:
         self.row = 1
         self.first_data = None
         self.last_data = None
+        self.skipped = 0
+        self.drop_expired = True   # the negotiation file (ot_alternatives) keeps and shades them
 
     # -- header block ---------------------------------------------------------
     def header(self, method: list[str], limitation: str | None):
@@ -175,7 +177,14 @@ class RightSheet:
         return f"{self.L[key]}${self.param_row}"
 
     def add(self, values: dict[str, Any], shade: bool = False):
-        """values: key -> value, or callable(row, L) -> formula string."""
+        """values: key -> value, or callable(row, L) -> formula string.
+
+        shade=True marks a row wholly outside the limitation window: it is left out of
+        the appendix (user decision 10.12: time-barred periods are not shown at all).
+        """
+        if shade and self.drop_expired:
+            self.skipped += 1
+            return
         ws = self.ws
         r = self.row
         for i, c in enumerate(self.cols, start=1):

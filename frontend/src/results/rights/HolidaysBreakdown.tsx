@@ -10,6 +10,8 @@ import type { HolidayEntry, HolidayYearResult, HolidaysResult, LimitationWindow,
 import { countText, formatCurrency, formatDate, translateDayOfWeek, PATTERN_HOLIDAY_NOTE } from '../format';
 import { ClaimTag } from '../ClaimStatus';
 import { rangeClaimStatus } from '../limitationStatus';
+import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
+import { yearsRange } from '../limitation/expiredRange';
 
 // ============================================================================
 // ד. HolidaysBreakdown - פירוט דמי חגים
@@ -130,21 +132,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
   // Calculate total excluded amount for the drawer header
   const totalExcludedAmount = excludedYears.reduce((sum, y) => sum + y.total_claim, 0);
 
-  // Format the excluded years range nicely
-  const formatExcludedYearsRange = (): string => {
-    if (excludedYears.length === 0) return '';
-    if (excludedYears.length === 1) {
-      // Just one year - show only the year number
-      return `${excludedYears[0].year}`;
-    }
-    const firstYear = excludedYears[0].year;
-    const lastYear = excludedYears[excludedYears.length - 1].year;
-    if (firstYear === lastYear) {
-      return `${firstYear}`;
-    }
-    return `${firstYear}–${lastYear}`;
-  };
-  const excludedYearsRange = formatExcludedYearsRange();
+  const excludedYearsRange = yearsRange(excludedYears.map((y) => y.year));
 
   const createYearItem = (year: HolidayYearResult, excluded: boolean) => {
     // Check if all employed holidays in this year are before_seniority
@@ -238,29 +226,15 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
       }
       className="results-card"
     >
-      {/* Expired years section - collapsed by default */}
+      {/* Time-barred years: closed, greyed drawer */}
       {excludedYearItems.length > 0 && (
-        <Collapse
-          style={{ marginBottom: 16 }}
-          items={[{
-            key: 'excluded-years',
-            label: (
-              <Space>
-                <ClockCircleOutlined style={{ color: 'var(--c-danger)' }} />
-                <span style={{ color: 'var(--c-text-2)' }}>תקופה שהתיישנה: {excludedYearsRange}</span>
-                <Tag color="default">{countText(excludedYears.reduce((s, y) => s + y.total_entitled_days, 0), 'יום אחד', 'ימים')}</Tag>
-                <span className="ltr-number" style={{ color: 'var(--c-text-2)', textDecoration: 'line-through' }}>
-                  {formatCurrency(totalExcludedAmount)}
-                </span>
-              </Space>
-            ),
-            children: (
-              <div style={{ opacity: 0.7 }}>
-                <Collapse items={excludedYearItems} />
-              </div>
-            ),
-          }]}
-        />
+        <ExpiredDrawer
+          range={excludedYearsRange}
+          amount={totalExcludedAmount}
+          extra={<Tag color="default">{countText(excludedYears.reduce((s, y) => s + y.total_entitled_days, 0), 'יום אחד', 'ימים')}</Tag>}
+        >
+          <Collapse items={excludedYearItems} />
+        </ExpiredDrawer>
       )}
 
       {/* Claimable years section */}

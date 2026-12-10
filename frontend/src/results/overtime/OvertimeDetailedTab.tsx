@@ -16,6 +16,10 @@ import type { ShiftData, WeekData } from '../types';
 import { countText, formatCurrency, formatDate, formatHours, formatMonth, formatNumber } from '../format';
 import { formatTime, formatDateTime, getClaimLabel, getTierColor, dayOfWeekFromDate, translateThresholdReason, calcHoursSummary } from './helpers';
 
+import { monthClaimStatus } from '../limitationStatus';
+import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
+import { yearsRange } from '../limitation/expiredRange';
+
 const { Text } = Typography;
 
 /** Display Tags for hours summary */
@@ -349,8 +353,39 @@ const YearContent: React.FC<{
   return <Collapse items={monthItems} />;
 };
 
-// OvertimeDetailedTab - פירוט מלא
-export const OvertimeDetailedTab: React.FC<{ shifts: ShiftData[]; weeks: WeekData[] }> = ({
+// OvertimeDetailedTab - פירוט מלא: months wholly outside the limitation window in a closed, greyed drawer
+export const OvertimeDetailedTab: React.FC<{ shifts: ShiftData[]; weeks: WeekData[]; windowStart?: string }> = ({
+  shifts,
+  weeks,
+  windowStart,
+}) => {
+  const { expired, active } = useMemo(() => {
+    const ex: ShiftData[] = [];
+    const ac: ShiftData[] = [];
+    shifts.forEach((sh) => {
+      const month: [number, number] = [Number(sh.assigned_day.slice(0, 4)), Number(sh.assigned_day.slice(5, 7))];
+      (monthClaimStatus(month, windowStart) === 'excluded' ? ex : ac).push(sh);
+    });
+    return { expired: ex, active: ac };
+  }, [shifts, windowStart]);
+  const expiredYears = [...new Set(expired.map((sh) => Number(sh.assigned_day.slice(0, 4))))];
+  return (
+    <>
+      {expired.length > 0 && (
+        <ExpiredDrawer
+          range={yearsRange(expiredYears)}
+          amount={expired.reduce((sum, sh) => sum + (sh.claim_amount || 0), 0)}
+        >
+          <ShiftsByYear shifts={expired} weeks={weeks} />
+        </ExpiredDrawer>
+      )}
+      <ShiftsByYear shifts={active} weeks={weeks} />
+    </>
+  );
+};
+
+/** Year → month → week → day panels of a list of shifts */
+const ShiftsByYear: React.FC<{ shifts: ShiftData[]; weeks: WeekData[] }> = ({
   shifts,
   weeks,
 }) => {

@@ -64,6 +64,7 @@ def _alternative_sheet(wb, ctx: Ctx, alt: dict, legal_by_month: dict, paid: floa
               Col("amount", "לפי החלופה (₪)", 13, FMT_MONEY, total=True),
               Col("diff", "הפרש (₪)", 12, FMT_MONEY, total=True)] + lim_col("general"))
     rs.ws.cell(3, 1).font = F_WARN
+    rs.drop_expired = False   # compared month by month with the legal claim: keep every month
     full = claim = 0.0
     for mb in sorted(alt.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
         s, e = month_bounds(mb["month"])

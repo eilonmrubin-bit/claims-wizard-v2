@@ -4,6 +4,9 @@ import { ResultTable as Table } from '../ResultTable';
 import type { ShiftData, EffectivePeriodData, PeriodMonthRecord } from '../types';
 import { formatCurrency, formatHours, formatMonth, numberFormatter } from '../format';
 import { type TierSummary, aggregateByTier, type PeriodOvertimeSummary } from './helpers';
+import { monthClaimStatus } from '../limitationStatus';
+import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
+import { yearsRange } from '../limitation/expiredRange';
 
 const { Title } = Typography;
 
@@ -108,12 +111,15 @@ export const OvertimeSummaryTab: React.FC<{
   afterLimitation?: number;
   effectivePeriods?: EffectivePeriodData[];
   periodMonthRecords?: PeriodMonthRecord[];
+  /** Start of the general limitation window: periods wholly before it go into a greyed drawer */
+  windowStart?: string;
 }> = ({
   shifts,
   totalClaim,
   afterLimitation,
   effectivePeriods = [],
   periodMonthRecords = [],
+  windowStart,
 }) => {
   const [page, setPage] = useState(1);
 
@@ -225,9 +231,35 @@ export const OvertimeSummaryTab: React.FC<{
     );
   }
 
-  // Multiple periods - one collapsed panel per period; content is rendered only when opened
+  // Multiple periods - one collapsed panel per period; content is rendered only when opened.
+  // Periods whose last month is wholly before the limitation window go into a greyed drawer.
+  const lastMonthOf = (periodId: string): [number, number] => {
+    const last = shiftsByPeriod[periodId].reduce((m, sh) => (sh.assigned_day > m ? sh.assigned_day : m), '');
+    return [Number(last.slice(0, 4)), Number(last.slice(5, 7))];
+  };
+  const isExpired = (summary: PeriodOvertimeSummary) => monthClaimStatus(lastMonthOf(summary.periodId), windowStart) === 'excluded';
+  const expiredSummaries = periodSummaries.filter(isExpired);
+  const activeSummaries = periodSummaries.filter((p) => !isExpired(p));
+  const periodItems = (list: PeriodOvertimeSummary[]) => list.map((summary) => {
+    const idx = periodSummaries.indexOf(summary);
+    return {
+      key: summary.periodId,
+      label: (
+        <Space wrap size={[12, 4]}>
+          <strong>תקופה {idx + 1}: {summary.firstMonth} — {summary.lastMonth}</strong>
+          <span>שכר שעתי: {formatCurrency(summary.hourlyWage)}</span>
+          {summary.minimumApplied && (
+            <span style={{ color: 'var(--c-danger)' }}>(מינימום, קלט {formatCurrency(summary.salaryInputAmount)})</span>
+          )}
+          <span>שעות נוספות: <span className="ltr-number">{formatHours(summary.otHours)}</span></span>
+          <strong className="ltr-number" style={{ color: 'var(--c-accent)' }}>{formatCurrency(summary.totalClaim)}</strong>
+        </Space>
+      ),
+      children: <PeriodContent summary={summary} shiftsCount={shiftsByPeriod[summary.periodId].length} />,
+    };
+  });
   const pageStart = (page - 1) * PERIODS_PAGE_SIZE;
-  const pageSummaries = periodSummaries.slice(pageStart, pageStart + PERIODS_PAGE_SIZE);
+  const pageSummaries = activeSummaries.slice(pageStart, pageStart + PERIODS_PAGE_SIZE);
   const totalShown = (
     <Space size="large" wrap style={{ justifyContent: 'center', width: '100%' }}>
       <Title level={4} style={{ color: limitationCut ? 'var(--c-text)' : 'var(--c-accent)', margin: 0 }}>
@@ -240,37 +272,28 @@ export const OvertimeSummaryTab: React.FC<{
       )}
     </Space>
   );
-
+  const expiredYears = expiredSummaries.flatMap((p) => [Number(p.firstMonth.slice(-4)), lastMonthOf(p.periodId)[0]]);
   return (
     <div>
+      {expiredSummaries.length > 0 && (
+        <ExpiredDrawer
+          range={yearsRange(expiredYears)}
+          amount={expiredSummaries.reduce((sum, p) => sum + p.totalClaim, 0)}
+        >
+          <Collapse items={periodItems(expiredSummaries)} />
+        </ExpiredDrawer>
+      )}
       <Collapse
         key={page}
-        items={pageSummaries.map((summary, i) => {
-          const idx = pageStart + i;
-          return {
-            key: summary.periodId,
-            label: (
-              <Space wrap size={[12, 4]}>
-                <strong>תקופה {idx + 1}: {summary.firstMonth} — {summary.lastMonth}</strong>
-                <span>שכר שעתי: {formatCurrency(summary.hourlyWage)}</span>
-                {summary.minimumApplied && (
-                  <span style={{ color: 'var(--c-danger)' }}>(מינימום, קלט {formatCurrency(summary.salaryInputAmount)})</span>
-                )}
-                <span>שעות נוספות: <span className="ltr-number">{formatHours(summary.otHours)}</span></span>
-                <strong className="ltr-number" style={{ color: 'var(--c-accent)' }}>{formatCurrency(summary.totalClaim)}</strong>
-              </Space>
-            ),
-            children: <PeriodContent summary={summary} shiftsCount={shiftsByPeriod[summary.periodId].length} />,
-          };
-        })}
+        items={periodItems(pageSummaries)}
         style={{ marginBottom: 16 }}
       />
 
-      {periodSummaries.length > PERIODS_PAGE_SIZE && (
+      {activeSummaries.length > PERIODS_PAGE_SIZE && (
         <Pagination
           current={page}
           pageSize={PERIODS_PAGE_SIZE}
-          total={periodSummaries.length}
+          total={activeSummaries.length}
           onChange={setPage}
           showSizeChanger={false}
           size="small"

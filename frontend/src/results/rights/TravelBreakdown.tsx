@@ -7,6 +7,8 @@ import type { TravelMonthlyBreakdown, TravelResult, LimitationWindow, Limitation
 import { formatCurrency, formatMonth, moneyFormatter } from '../format';
 import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
 import { findPartialMonth, monthClaimStatus } from '../limitationStatus';
+import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
+import { monthsRange } from '../limitation/expiredRange';
 
 // ====== Travel Breakdown ======
 
@@ -61,6 +63,19 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
       ),
     },
   ];
+
+  // Months wholly outside the limitation window go into a closed, greyed drawer
+  const expiredMonths = travel.monthly_breakdown.filter(m => monthStatus(m.month) === 'excluded');
+  const activeMonths = travel.monthly_breakdown.filter(m => monthStatus(m.month) !== 'excluded');
+  const monthTable = (rows: typeof expiredMonths) => (
+      <Table
+        dataSource={rows.map((m, i) => ({ ...m, key: i }))}
+        columns={monthColumns}
+        pagination={false}
+        size="small"
+        style={{ marginTop: 8 }}
+      />
+  );
 
   return (
     <Card
@@ -147,13 +162,17 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
             key: 'monthly',
             label: <span style={{ fontWeight: 500 }}>פירוט חודשי</span>,
             children: (
-              <Table
-                dataSource={travel.monthly_breakdown.map((m, i) => ({ ...m, key: i }))}
-                columns={monthColumns}
-                pagination={false}
-                size="small"
-                style={{ marginTop: 8 }}
-              />
+              <>
+                {expiredMonths.length > 0 && (
+                  <ExpiredDrawer
+                    range={monthsRange(expiredMonths.map(m => m.month))}
+                    amount={expiredMonths.reduce((sum, m) => sum + m.claim_amount, 0)}
+                  >
+                    {monthTable(expiredMonths)}
+                  </ExpiredDrawer>
+                )}
+                {monthTable(activeMonths)}
+              </>
             ),
           },
         ]}

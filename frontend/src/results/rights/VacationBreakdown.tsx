@@ -11,6 +11,8 @@ import {
 } from '@ant-design/icons';
 import type { VacationWeekTypeSegment, VacationYearData, VacationResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatDate, formatDurationDisplay, formatNumber, moneyFormatter, numberFormatter } from '../format';
+import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
+import { yearsRange } from '../limitation/expiredRange';
 
 const { Text } = Typography;
 
@@ -356,6 +358,23 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
     return seniority === parseInt(range);
   };
 
+  // Years wholly outside the limitation window go into a closed, greyed drawer
+  const expiredYears = vacation.years.filter(y => !isYearClaimable(y));
+  const activeYears = vacation.years.filter(y => isYearClaimable(y));
+  const yearTable = (rows: VacationYearData[]) => (
+    <Table
+      dataSource={rows.map(y => ({ ...y, key: y.year }))}
+      columns={yearColumns}
+      pagination={false}
+      size="small"
+      expandable={{
+        expandedRowRender,
+        rowExpandable: (record) => record.week_type_segments.length > 1,
+      }}
+      rowClassName={(record) => isYearClaimable(record) ? '' : 'vacation-year-excluded'}
+    />
+  );
+
   return (
     <>
     <Card
@@ -409,17 +428,15 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
         </Col>
       </Row>
 
-      <Table
-        dataSource={vacation.years.map(y => ({ ...y, key: y.year }))}
-        columns={yearColumns}
-        pagination={false}
-        size="small"
-        expandable={{
-          expandedRowRender,
-          rowExpandable: (record) => record.week_type_segments.length > 1,
-        }}
-        rowClassName={(record) => isYearClaimable(record) ? '' : 'vacation-year-excluded'}
-      />
+      {expiredYears.length > 0 && (
+        <ExpiredDrawer
+          range={yearsRange(expiredYears.map(y => y.year))}
+          amount={expiredYears.reduce((sum, y) => sum + (deducting ? (y.net_value ?? y.year_value) : y.year_value), 0)}
+        >
+          {yearTable(expiredYears)}
+        </ExpiredDrawer>
+      )}
+      {yearTable(activeYears)}
 
       {/* ניכוי ימי חופשה שנוצלו — אופציונלי. key: reset the draft whenever the saved input changes */}
       {onApplyUsedDays && (

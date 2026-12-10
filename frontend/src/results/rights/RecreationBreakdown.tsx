@@ -8,6 +8,8 @@ import type { RecreationDayValueSegment, RecreationYearData, RecreationResult, L
 import { formatCurrency, formatDate, formatNumber, moneyFormatter, numberFormatter } from '../format';
 import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
 import { claimRowClass, rangeClaimStatus } from '../limitationStatus';
+import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
+import { yearsRange } from '../limitation/expiredRange';
 
 // ============================================================================
 // ו. RecreationBreakdown - פירוט דמי הבראה
@@ -203,6 +205,23 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
     return seniority === parseInt(range);
   };
 
+  // Years wholly outside the limitation window go into a closed, greyed drawer
+  const expiredYears = recreation.years.filter(y => yearStatus(y) === 'excluded');
+  const activeYears = recreation.years.filter(y => yearStatus(y) !== 'excluded');
+  const yearTable = (rows: RecreationYearData[]) => (
+    <Table
+      dataSource={rows.map(y => ({ ...y, key: y.year_number }))}
+      columns={yearColumns}
+      pagination={false}
+      size="small"
+      expandable={{
+        expandedRowRender,
+        rowExpandable: (record) => record.segments.length > 1,
+      }}
+      rowClassName={(record) => claimRowClass(yearStatus(record))}
+    />
+  );
+
   return (
     <>
     <Card
@@ -260,17 +279,15 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
         />
       )}
 
-      <Table
-        dataSource={recreation.years.map(y => ({ ...y, key: y.year_number }))}
-        columns={yearColumns}
-        pagination={false}
-        size="small"
-        expandable={{
-          expandedRowRender,
-          rowExpandable: (record) => record.segments.length > 1,
-        }}
-        rowClassName={(record) => claimRowClass(yearStatus(record))}
-      />
+      {expiredYears.length > 0 && (
+        <ExpiredDrawer
+          range={yearsRange(expiredYears.flatMap(y => [Number(y.year_start.slice(0, 4)), Number(y.year_end.slice(0, 4))]))}
+          amount={expiredYears.reduce((sum, y) => sum + y.entitled_value, 0)}
+        >
+          {yearTable(expiredYears)}
+        </ExpiredDrawer>
+      )}
+      {yearTable(activeYears)}
     </Card>
 
     <Modal
