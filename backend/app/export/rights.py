@@ -1,3 +1,4 @@
+import math
 """One sheet builder per right. Each returns a RightSheet (or None when the right has no amount)."""
 
 from openpyxl.utils import get_column_letter
@@ -385,6 +386,8 @@ def sheet_travel(wb, ctx: Ctx) -> RightSheet | None:
                  and w.get("travel_days")}
         fr = ctx.frac(s, e)
         row = {"month": s, "days": mb["travel_days"], "frac": fr, "claim": claim_formula("amount")}
+        if 0 < fr < 1:  # a cut month: whole days only (user decision 10.12.2026)
+            row["claim"] = lambda r, L: f"=ROUNDDOWN({L['days']}{r}*{L['frac']}{r},0)*{L['amount']}{r}/{L['days']}{r}"
         if len(rates) == 1 and abs(mb["travel_days"] * next(iter(rates)) - mb["claim_amount"]) < 1e-6:
             row["rate"] = next(iter(rates))
             row["amount"] = lambda r, L: f"={L['days']}{r}*{L['rate']}{r}"
@@ -393,7 +396,8 @@ def sheet_travel(wb, ctx: Ctx) -> RightSheet | None:
             row["amount"] = mb["claim_amount"]
         rs.add(row, shade=fr == 0)
         full += mb["claim_amount"]
-        claim += mb["claim_amount"] * fr
+        claim += (mb["claim_amount"] * math.floor(mb["travel_days"] * fr) / mb["travel_days"]
+                  if 0 < fr < 1 and mb["travel_days"] else mb["claim_amount"] * fr)
     rs.totals("month")
     rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction("travel"))
     rs.check = ("travel", full, claim)
@@ -415,11 +419,13 @@ def sheet_meal(wb, ctx: Ctx) -> RightSheet | None:
     for mb in sorted(mbs, key=lambda x: tuple(x["month"])):
         s, e = month_bounds(mb["month"])
         fr = ctx.frac(s, e)
+        cut = 0 < fr < 1 and mb["nights"]
         rs.add({"month": s, "nights": mb["nights"], "rate": mb["nightly_rate"],
                 "amount": lambda r, L: f"={L['nights']}{r}*{L['rate']}{r}",
-                "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
+                "frac": fr, "claim": (lambda r, L: f"=ROUNDDOWN({L['nights']}{r}*{L['frac']}{r},0)*{L['rate']}{r}")
+                if cut else claim_formula("amount")}, shade=fr == 0)
         full += mb["claim_amount"]
-        claim += mb["claim_amount"] * fr
+        claim += (mb["claim_amount"] * math.floor(mb["nights"] * fr) / mb["nights"]) if cut else mb["claim_amount"] * fr
     rs.totals("month")
     rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction("meal_allowance"))
     rs.check = ("meal_allowance", full, claim)

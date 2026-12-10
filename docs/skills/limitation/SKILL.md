@@ -195,6 +195,8 @@ For a result attributed to period P:
 
 **Partial periods at the boundary:** If a period straddles the `effective_window_start`, the claimable amount is calculated as a **decimal fraction** of the full period amount. For example, if 18 days out of a 30-day month fall within the window, the claimable amount = full month amount × (18/30). The same applies to annual calculations — if a year is split by the limitation boundary, the claimable amount is the annual amount × the decimal fraction of the year within the window.
 
+**Counted days in a cut month — whole days only (החלטת המשתמש, 10.12.2026):** for rights counted in days or nights — travel (ימי נסיעה) and meal allowance (לילות אש"ל) — the cut month's count × fraction is rounded **down** to a whole number, and the claimable amount = whole days × the month's rate (month amount ÷ month count). Example: 22 travel days, fraction 0.8387 → 18.45 → 18 days. Stored in `per_right.partial_months[].claimable_units`. Not applied (open question to the user): vacation and recreation days (an entitlement that is fractional by law in partial years) and the election day's share in a cut year (user decision 09.12.2026: proportional).
+
 **Employed days only (user decision 10.12.2026):** the fraction counts only days inside an employment period. A break between employment periods (unpaid leave) counts nowhere: `fraction = employed days of the period inside the window ÷ employed days of the period`. Applies to every right and to months and years alike. If the period has no employed day, the calendar fraction is used.
 
 ---

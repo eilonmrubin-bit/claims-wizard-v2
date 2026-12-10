@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
-from app.export.claim_salary import SalarySection, salary_section
+from app.export.claim_salary import EMPH_CLOSE, EMPH_OPEN, SalarySection, salary_section
 from app.export.claim_periods import (
     ORDINALS, Run, Timeline, absence_divisor, approx, fmt_date, hours_inline, in_period, money, num, period_name, salary_change, salary_full, salary_short, scope_txt,
 )
@@ -29,6 +29,46 @@ BY_TABLE = "כמפורט בטבלה לעיל"
 def _and(lead: str) -> str:
     return "ו" + lead
 
+
+
+# rPr children that come after <w:u> in the schema order
+_AFTER_U = ("effect", "bdr", "shd", "fitText", "vertAlign", "rtl", "cs", "em", "lang", "eastAsianLayout",
+            "specVanish", "oMath")
+
+
+def emph_rpr(rpr: ET.Element | None) -> ET.Element:
+    """rpr plus bold and single underline (both scripts), children kept in schema order."""
+    from app.export.claim_docx import q
+    r = copy.deepcopy(rpr) if rpr is not None else ET.Element(q("rPr"))
+    for tag in ("b", "bCs", "u"):
+        for el in r.findall(q(tag)):
+            r.remove(el)
+    kids = list(r)
+    pos = sum(1 for k in kids[:2] if k.tag in (q("rStyle"), q("rFonts")))
+    r.insert(pos, ET.Element(q("bCs")))
+    r.insert(pos, ET.Element(q("b")))
+    u = ET.Element(q("u"), {q("val"): "single"})
+    kids = list(r)
+    at = next((i for i, k in enumerate(kids) if k.tag in tuple(q(t) for t in _AFTER_U)), len(kids))
+    r.insert(at, u)
+    return r
+
+
+def emph_segments(text: str, rpr: ET.Element | None) -> list[tuple[str, ET.Element | None]]:
+    """Split text marked by claim_salary.E() into plain and bold+underlined runs."""
+    out: list[tuple[str, ET.Element | None]] = []
+    bold = None
+    while text:
+        a = text.find(EMPH_OPEN)
+        if a < 0:
+            out.append((text, rpr))
+            break
+        b = text.find(EMPH_CLOSE, a)
+        out.append((text[:a], rpr))
+        bold = bold if bold is not None else emph_rpr(rpr)
+        out.append((text[a + 1:b], bold))
+        text = text[b + 1:]
+    return out
 
 class PeriodSections:
     """Mixin: needs self.doc, self.c and the claim_docx helpers (imported lazily)."""
@@ -229,7 +269,7 @@ class PeriodSections:
             return
         sec = self.salary_section()
         if sec:
-            dd.insert_after(sal, [clone_para(sal, [(x, rpr)]) for x in sec.before])
+            dd.insert_after(sal, [clone_para(sal, emph_segments(x, rpr)) for x in sec.before])
             dd.remove(sal)
             prpr = first_rpr(pat)
             if sec.pattern:
@@ -246,7 +286,7 @@ class PeriodSections:
             else:
                 ht = self.hours_text()
                 new = [clone_para(pat, [(ht, prpr)])] if ht else [copy.deepcopy(pat)]
-            new += [clone_para(pat, [(x, prpr)]) for x in sec.after]
+            new += [clone_para(pat, emph_segments(x, prpr)) for x in sec.after]
             dd.insert_after(pat, new)
             dd.remove(pat)
             return
