@@ -1310,14 +1310,6 @@ html.theme-switching *::after {
   max-width: 340px;
 }
 
-/* A "?" under a pinned bubble stays visible and clickable */
-.help-tip.help-tip-raised {
-  position: relative;
-  z-index: 1031;
-  background: var(--c-surface);
-  box-shadow: 0 0 0 3px var(--c-surface);
-}
-
 .help-popover .ant-popover-container,
 .help-popover .ant-popover-inner {
   border-radius: 0 !important;

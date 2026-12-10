@@ -99,33 +99,6 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
     };
   }, [open, close, popupClass]);
 
-  // A pinned bubble must not hide other "?" buttons: lift the ones under it above it.
-  useEffect(() => {
-    if (!open || !pinned) return;
-    const raised: HTMLElement[] = [];
-    const lift = () => {
-      const popup = document.querySelector<HTMLElement>(`.${popupClass} .ant-popover-container, .${popupClass} .ant-popover-inner`);
-      if (!popup) return;
-      const p = popup.getBoundingClientRect();
-      document.querySelectorAll<HTMLElement>('.help-tip').forEach((tip) => {
-        if (tip === triggerRef.current) return;
-        const r = tip.getBoundingClientRect();
-        if (r.right > p.left && r.left < p.right && r.bottom > p.top && r.top < p.bottom) {
-          tip.classList.add('help-tip-raised');
-          raised.push(tip);
-        }
-      });
-    };
-    // Once placed, and again after the opening animation
-    const t1 = window.setTimeout(lift, 0);
-    const t2 = window.setTimeout(lift, 350);
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      raised.forEach((tip) => tip.classList.remove('help-tip-raised'));
-    };
-  }, [open, pinned, popupClass]);
-
   useEffect(() => () => {
     window.clearTimeout(timer.current);
     if (closeCurrent === close) closeCurrent = null;
