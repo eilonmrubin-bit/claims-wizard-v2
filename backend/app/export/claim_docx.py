@@ -1564,6 +1564,11 @@ class Builder(PeriodSections):
                 fill(p, fields[key], money(c.manual[key]))
             if key == "section_26":
                 self.section_26_reason(body)
+            if key == "notice_law" and c.manual[key] < MANUAL_DEFAULTS["notice_law"]:
+                # below the ceiling it is not "the court's full power" (user, 10.12.2026)
+                p = self.para_in(body, "נוכח נסיבות התיק")
+                if p is not None:
+                    replace_text_in_para(p, "בשיעור מלוא סמכות ביה\"ד הנכבד ברכיב זה, קרי,", "ברכיב זה בסך")
 
     def section_26_reason(self, body: list[ET.Element]) -> None:
         """The reason the §26 damages are claimed, repeated in the section (user, 10.12.2026):

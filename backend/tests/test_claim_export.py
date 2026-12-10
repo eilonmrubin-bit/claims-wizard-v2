@@ -106,6 +106,12 @@ class TestClaimExport:
         assert "דיווח חלקי" not in text
         assert "כפי שמוכח בנספחי התביעה" not in text
 
+    def test_notice_amount_below_the_ceiling_is_not_full_power(self):
+        text = _text(_export(_computed_ssot(termination_reason="fired", claim_document={
+            "no_employment_notice": True, "manual_items": {"notice_law": 7500}})))
+        assert "יטען התובע לזכאותו לקבלת פיצוי ברכיב זה בסך 7,500.00 ₪" in text
+        assert "מלוא סמכות" not in text
+
     def test_case_facts_after_the_employment_sentence(self):
         paras = _paragraphs(_export(_computed_ssot(termination_reason="fired", claim_document={
             "work_permit": "without", "payslips": "none", "no_employment_notice": True,
