@@ -176,7 +176,7 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
       label: 'סיבת סיום',
       type: 'required',
       fulfilled: hasTerminationReason && confirmed,
-      issue: hasTerminationReason && !confirmed ? 'לאשר סיבת סיום' : undefined,
+      issue: hasTerminationReason && !confirmed ? 'יש לאשר סיבת סיום' : undefined,
     });
 
     // === Recommended fields ===
