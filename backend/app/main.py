@@ -101,6 +101,20 @@ def _serialize_dataclass(obj: Any) -> dict[str, Any]:
     return result
 
 
+# Internal to the calculation: the shifts are built from them, and nothing reads them
+# afterwards (results, exports, saved cases). About a quarter of a long case's results.
+INTERNAL_SSOT_FIELDS = frozenset({"daily_records"})
+
+
+def _serialize_calculation_result(ssot: SSOT) -> dict[str, Any]:
+    """The SSOT as /calculate answers it: everything except the internal fields."""
+    return {
+        name: _serialize_value(getattr(ssot, name))
+        for name in ssot.__dataclass_fields__
+        if name not in INTERNAL_SSOT_FIELDS
+    }
+
+
 # =============================================================================
 # Request/Response models
 # =============================================================================
@@ -955,7 +969,7 @@ async def calculate(input_data: dict[str, Any]) -> CalculateResponse:
             # encoder walked all of it again (~0.4s on a 15-year case)
             return Response(
                 content=json.dumps(
-                    {"success": True, "ssot": _serialize_dataclass(result.ssot), "errors": None},
+                    {"success": True, "ssot": _serialize_calculation_result(result.ssot), "errors": None},
                     ensure_ascii=False, separators=(",", ":"),
                     default=jsonable_encoder,  # the rare leftovers (time values) as FastAPI encodes them
                 ).encode("utf-8"),
