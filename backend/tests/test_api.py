@@ -593,3 +593,54 @@ class TestDayHoursBasisApi:
         # 5 days of 8.5 net + Friday 3.5 → average 7.666…, regular 8.5
         assert abs(float(pmr["salary_hourly"]) - 600 / (46 / 6)) < 1e-6
         assert abs(float(regular["salary_hourly"]) - 600 / 8.5) < 1e-6
+
+
+class TestMonthlyAbsenceDeduction:
+    """Monthly wage cut by monthly ÷ N for every day not worked (user decision 10.12.2026)."""
+
+    def _data(self, **kw):
+        data = create_valid_input()
+        data["employment_periods"][0].update(start="2023-01-01", end="2023-12-31")
+        data["work_patterns"][0].update(start="2023-01-01", end="2023-12-31", work_days=[0, 1, 2, 3, 4, 5])
+        data["salary_tiers"][0].update(start="2023-01-01", end="2023-12-31", amount="10000",
+                                       type="monthly", net_or_gross="gross", **kw)
+        return data
+
+    def _holidays(self, data):
+        r = client.post("/calculate", json=data)
+        assert r.status_code == 200, r.json()
+        return r.json()["ssot"]["rights_results"]["holidays"]
+
+    def test_without_deduction_monthly_holidays_excluded(self):
+        res = self._holidays(self._data())
+        assert float(res["grand_total_claim"]) == 0
+
+    def test_deduction_makes_holidays_due_at_monthly_over_n(self):
+        res = self._holidays(self._data(absence_deduction=True, absence_divisor_days=24))
+        days = [h for y in res["per_year"] for h in y["holidays"] if h.get("entitled")]
+        assert days
+        assert all(abs(float(h["day_value"]) - 10000 / 24) < 1e-6 for h in days)
+        assert abs(float(res["grand_total_claim"]) - len(days) * 10000 / 24) < 1e-4
+
+    def test_deduction_needs_days(self):
+        r = client.post("/calculate", json=self._data(absence_deduction=True))
+        assert r.status_code == 400
+        assert "ניכוי על ימי היעדרות" in str(r.json())
+
+    def test_monthly_is_global_by_default(self):
+        r = client.post("/calculate", json=self._data())
+        assert r.json()["ssot"]["period_month_records"][0]["overtime_base_unpaid"] is True
+        r = client.post("/calculate", json=self._data(is_global=False))
+        assert r.json()["ssot"]["period_month_records"][0]["overtime_base_unpaid"] is False
+
+
+def test_monthly_absence_deduction_excel_method_line():
+    import io
+    import openpyxl
+    data = TestMonthlyAbsenceDeduction()._data(absence_deduction=True, absence_divisor_days=24)
+    ssot = client.post("/calculate", json=data).json()["ssot"]
+    r = client.post("/export/excel", json={"ssot": ssot})
+    assert r.status_code == 200
+    ws = openpyxl.load_workbook(io.BytesIO(r.content))["דמי חגים"]
+    text = " ".join(str(c.value) for row in ws.iter_rows() for c in row if c.value)
+    assert "שווי יום = השכר החודשי ÷ 24 ימים" in text

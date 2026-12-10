@@ -798,9 +798,10 @@ def test_daily_by_hourly_rate_claims_premium_only():
 
 
 def test_monthly_not_global_claims_premium_only():
-    """Monthly not marked global (default): 9,100 → 50/h, 8 OT hours at 25% = 100."""
+    """Monthly with global turned off (global is the monthly default since 10.12.2026):
+    9,100 → 50/h, 8 OT hours at 25% = 100."""
     s = run(date(2024, 1, 7), date(2024, 1, 13), shift=("08:00", "18:00"), amount=9100, stype="monthly",
-            filing=date(2025, 1, 1))
+            filing=date(2025, 1, 1), glob=False)
     assert near(amounts(s)["overtime"][0], 100)
 
 

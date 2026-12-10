@@ -656,6 +656,18 @@ class TestSalaryWordingAllTypes:
         assert paras[k - 1].startswith("בימי ו'")
         assert paras[k + 1].startswith("לצרכי התביעה")
 
+    def test_monthly_absence_deduction(self):
+        """User decision 10.12.2026: a monthly wage cut by monthly ÷ N for every absence."""
+        paras = self._paras(dict(amount="10000", type="monthly", net_or_gross="gross",
+                                 absence_deduction=True, absence_divisor_days=24), days=(0, 1, 2, 3, 4, 5))
+        assert ("שכרו של התובע נקבע על בסיס גלובלי חודשי של 10,000.00 ₪ לחודש עבודה מלא בשבוע עבודה בן "
+                "שישה ימים, כאשר בגין כל יום היעדרות הפחיתה הנתבעת משכרו 1/24 מהשכר החודשי "
+                "(קרי, 416.67 ₪ ליום).") in paras
+
+    def test_monthly_never_says_global(self):
+        paras = self._paras(dict(amount="10000", type="monthly", net_or_gross="gross", is_global=True))
+        assert not any("חודשי גלובלי" in p or "גלובלי חודשי" in p for p in paras)
+
     def test_hourly_varying_explains_average(self):
         text = "\n".join(self._paras(dict(amount="45", type="hourly", net_or_gross="gross"),
                                      days=(0, 1, 2, 3, 4, 5), per_day=self.FRIDAY))

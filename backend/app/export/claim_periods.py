@@ -431,8 +431,9 @@ UNIT = {"hourly": "לשעה", "daily": "ליום עבודה", "monthly": "לחו
 def salary_full(t: dict, daily_hours: float | None = None, daily_hourly: float | None = None) -> str:
     amt = money(float(t.get("amount") or 0))
     net = " נטו" if t.get("net_or_gross") == "net" else ""
-    glob = " גלובלי" if t.get("is_global") else ""
     typ = t.get("type")
+    # "גלובלי" only for a daily / per-shift wage marked so; a monthly wage never says it (user, 10.12.2026)
+    glob = " גלובלי" if t.get("is_global") and typ in ("daily", "per_shift") else ""
     if typ == "hourly":
         return f"שכר שעתי{glob}{net} של {amt} ₪ לשעה"
     if typ == "daily":
@@ -443,20 +444,46 @@ def salary_full(t: dict, daily_hours: float | None = None, daily_hourly: float |
                 s += f" ו- {money(daily_hourly)} ₪ לשעה"
         return s
     if typ == "monthly":
-        return f"שכר חודשי{glob}{net} של {amt} ₪"
+        return f"שכר חודשי{net} של {amt} ₪" + absence_clause(t)
     return f"שכר{glob}{net} של {amt} ₪ למשמרת"
+
+
+def absence_divisor(t: dict) -> float | None:
+    """The days a monthly wage was divided by for each absence (None = no deduction)."""
+    if t.get("type") != "monthly" or not t.get("absence_deduction"):
+        return None
+    try:
+        n = float(t.get("absence_divisor_days") or 0)
+    except (TypeError, ValueError):
+        return None
+    return n if n > 0 else None
+
+
+def absence_clause(t: dict) -> str:
+    """", כאשר בגין כל יום היעדרות הפחיתה הנתבעת משכרו 1/24 מהשכר החודשי (קרי, 416.67 ₪ ליום)"
+    (user decision 10.12.2026), or "" without a deduction."""
+    n = absence_divisor(t)
+    if n is None:
+        return ""
+    net = " נטו" if t.get("net_or_gross") == "net" else ""
+    amt = float(t.get("amount") or 0)
+    return (f", כאשר בגין כל יום היעדרות הפחיתה הנתבעת משכרו 1/{num(n)} מהשכר החודשי "
+            f"(קרי, {money(amt / n)} ₪{net} ליום)")
 
 
 def salary_short(t: dict) -> str:
     amt = money(float(t.get("amount") or 0))
     unit = {"hourly": "לשעה", "daily": "ליום", "monthly": "לחודש"}.get(t.get("type") or "", "למשמרת")
-    extra = (" גלובלי" if t.get("is_global") else "") + (" נטו" if t.get("net_or_gross") == "net" else "")
+    extra = ((" גלובלי" if t.get("is_global") and t.get("type") in ("daily", "per_shift") else "")
+             + (" נטו" if t.get("net_or_gross") == "net" else ""))
     return f"{amt} ₪ {unit}{extra}"
 
 
 def salary_change(prev: dict, t: dict) -> str:
     """The value after a change: the amount alone when only it changed, else the full wording."""
-    same_kind = all(prev.get(k) == t.get(k) for k in ("type", "net_or_gross")) and bool(prev.get("is_global")) == bool(t.get("is_global"))
+    same_kind = (all(prev.get(k) == t.get(k) for k in ("type", "net_or_gross"))
+                 and bool(prev.get("is_global")) == bool(t.get("is_global"))
+                 and absence_divisor(prev) == absence_divisor(t))
     if same_kind:
         unit = UNIT.get(t.get("type") or "", "")
         return f"{money(float(t.get('amount') or 0))} ₪" + (f" {unit}" if unit and t.get("type") != "monthly" else "")

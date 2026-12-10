@@ -308,6 +308,15 @@ function eve_of_rest(rest_day):
 A holiday that falls in a period whose salary tier is **monthly** is excluded by default with reason "עובד בשכר חודשי: דמי החג כלולים בשכר החודשי" (the monthly salary is not reduced in a month with holidays).
 Input toggle: `right_toggles.holidays.include_monthly` (default `false`). When `true`, monthly periods are treated like the others. Election day is not affected.
 
+### Monthly wage cut for absences (החלטת המשתמש, 10.12.2026)
+
+Salary tier `absence_deduction` + `absence_divisor_days` = N (monthly tiers only): the employer deducted `monthly ÷ N` for every day not worked (e.g. 10,000 ÷ 24 in a six-day week). Such an employer deducted holidays too, so:
+
+- Holidays in that tier's periods are **not** excluded as "monthly" (as if `include_monthly` were on for that tier only).
+- Day value = `effective_amount ÷ N` of the month (the gross monthly pay after the minimum-wage floor; net input × 1.12), not `salary_daily`. 10,000 ÷ 24 = 416.67.
+- The hourly wage is unchanged (`monthly ÷ (182 × scope)`). Election day keeps `max salary_daily of the year`.
+- N missing or ≤ 0 with the toggle on = input error.
+
 ## Holiday on a Pattern Work Day (החלטת המשתמש, 08.12.2026 + 09.12.2026)
 
 Input `worked_on_holidays` (default **true**, user decision 09.12.2026):

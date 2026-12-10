@@ -130,7 +130,7 @@ pattern_avg_hours_per_day = total_weekly / len(pattern_work_days)
 
 ### Global pay (שכר גלובלי) (החלטת המשתמש, 09.12.2026)
 
-Whether the base (100%) of overtime hours is claimed depends on how the worker was paid, so each salary tier has a user checkbox `is_global` (default **off**):
+Whether the base (100%) of overtime hours is claimed depends on how the worker was paid, so each salary tier has a user checkbox `is_global` (default **off** for daily / per-shift; default **on** for monthly — `null` counts as global, only an explicit `false` turns it off, user decision 10.12.2026: "חודשי זה תמיד גלובלי", kept switchable for the rare case where overtime was paid separately on the payslip):
 
 - **Not global (default):** the pay was computed from a fixed hourly rate, so every hour was paid at base. Conversion as above (daily ÷ pattern average hours, per-shift ÷ average shift hours, monthly ÷ 182 × scope); overtime claims the premium only.
 - **Global:** a fixed amount per day / shift / month that did not grow with overtime. It pays only for the regular hours of the actual work pattern; the overtime hours were never paid and are claimed in full (100% + premium):

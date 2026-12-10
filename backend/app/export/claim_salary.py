@@ -22,7 +22,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.export.claim_periods import average_explained, day_lengths, day_type_list, money, num, scope_txt
+from app.export.claim_periods import (
+    DAY_WORDS, absence_divisor, average_explained, day_lengths, day_type_list, money, num, scope_txt,
+)
 
 NET_TO_GROSS = (
     "התובע יבסס תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% משכר זה"
@@ -38,6 +40,22 @@ def _join(parts: list[str]) -> str:
     if len(parts) == 1:
         return parts[0]
     return ", ".join(parts[:-1]) + " ו" + parts[-1]
+
+
+def _monthly_first(tier: dict, pattern: dict, amt: float, n: str, scope: float) -> str:
+    """A monthly wage. Cut for every absence (user decision 10.12.2026): "שכרו של התובע נקבע
+    על בסיס גלובלי חודשי של 10,000 ₪ לחודש עבודה מלא בשבוע עבודה בן שישה ימים, כאשר בגין
+    כל יום היעדרות הפחיתה הנתבעת משכרו 1/24 מהשכר החודשי (קרי, 416.67 ₪ ליום)"."""
+    div = absence_divisor(tier)
+    if div is None:
+        sc = f" בהיקף משרה של {scope_txt(scope)}" if scope < 0.9995 else ""
+        return f"בפועל, השתכר התובע שכר חודשי{n} של {money(amt)} ₪{n}{sc}."
+    days = len(pattern.get("work_days") or [])
+    week = (f" בשבוע עבודה בן {DAY_WORDS[days]}" if pattern.get("pattern_type") in (None, "", "weekly", "weekly_simple")
+            and days in DAY_WORDS else "")
+    return (f"שכרו של התובע נקבע על בסיס גלובלי חודשי של {money(amt)} ₪{n} לחודש עבודה מלא{week}, "
+            f"כאשר בגין כל יום היעדרות הפחיתה הנתבעת משכרו 1/{num(div)} מהשכר החודשי "
+            f"(קרי, {money(amt / div)} ₪{n} ליום).")
 
 
 @dataclass
@@ -112,8 +130,7 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         elif typ == "hourly":
             first = f"בפועל, השתכר התובע, בשירות הנתבעת, שכר שעתי{n} של {money(amt)} ₪{n} לשעה."
         else:
-            sc = f" בהיקף משרה של {scope_txt(scope)}" if scope < 0.9995 else ""
-            first = f"בפועל, השתכר התובע שכר חודשי{n} של {money(amt)} ₪{n}{sc}."
+            first = _monthly_first(tier, pattern, amt, n, scope)
         before = [first]
         if listed:
             lead = f"{NET_TO_GROSS} ומשכך עמד " if net else "משכך עמד "
@@ -130,8 +147,7 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
     elif typ == "hourly":
         first = f"בפועל, השתכר התובע, בשירות הנתבעת, שכר שעתי{n} של {money(amt)} ₪{n} לשעה."
     else:
-        sc = f" בהיקף משרה של {scope_txt(scope)}" if scope < 0.9995 else ""
-        first = f"בפועל, השתכר התובע שכר חודשי{n} של {money(amt)} ₪{n}{sc}."
+        first = _monthly_first(tier, pattern, amt, n, scope)
     if by_average:
         clause = (f"על בסיס ממוצע שעות העבודה בדפוס עבודתו (קרי, עבודה בהיקף ממוצע של {h} שעות ביום: "
                   f"{average_explained(lengths)})")

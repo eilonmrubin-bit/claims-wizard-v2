@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from app.export.claim_salary import SalarySection, salary_section
 from app.export.claim_periods import (
-    ORDINALS, Run, Timeline, approx, fmt_date, hours_inline, in_period, money, num, period_name, salary_change, salary_full, salary_short, scope_txt,
+    ORDINALS, Run, Timeline, absence_divisor, approx, fmt_date, hours_inline, in_period, money, num, period_name, salary_change, salary_full, salary_short, scope_txt,
 )
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -54,7 +54,8 @@ class PeriodSections:
     # ------------------------------------------------------------------ salary + hours
     def _salary_key(self, b) -> tuple:
         t = b.tier
-        return (t.get("type"), float(t.get("amount") or 0), t.get("net_or_gross"), bool(t.get("is_global")))
+        return (t.get("type"), float(t.get("amount") or 0), t.get("net_or_gross"), bool(t.get("is_global")),
+                absence_divisor(t))
 
     def _tier_records(self, tier: dict) -> list[dict]:
         amt = float(tier.get("amount") or 0)
