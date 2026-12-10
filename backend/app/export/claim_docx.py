@@ -703,7 +703,8 @@ class Builder(PeriodSections):
                 dd.remove(*blocks[blocks.index(h):blocks.index(end)])
             return
         groups: list[dict] = []
-        for r in pmrs:
+        # rows: only the months the salary was below the minimum (user, 10.12.2026)
+        for r in (x for x in pmrs if x.get("minimum_applied")):
             key = (r.get("minimum_wage_type"), r.get("minimum_wage_value"))
             m = tuple(r["month"])
             if groups and groups[-1]["key"] == key:

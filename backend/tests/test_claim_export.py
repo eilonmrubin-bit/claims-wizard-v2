@@ -771,6 +771,8 @@ class TestSalaryWordingAllTypes:
                    ["limitation_results"]["windows"] if w["type_id"] == "general")
         start = win["effective_window_start"]
         assert first == int(start[:4]) * 100 + int(start[5:7])
+        last = max(int(c[-4:]) * 100 + int(c[-7:-5]) for c in cells)
+        assert last <= 202212  # from 01.2023 the salary was above the minimum: no rows
 
 
 class TestClaimPeriodOnly:
