@@ -567,3 +567,13 @@ class TestDailySalaryWording:
         assert "תנאי עבודה:" in above
         below = "\n".join(self._paras(amount="100"))
         assert "שכר המינימום השתנה במהלך תקופת עבודת התובע, וכדלהלן:" in below
+
+    def test_short_friday_regular_day(self):
+        base = create_valid_input()
+        wp = {**base["work_patterns"][0], "work_days": [0, 1, 2, 3, 4, 5],
+              "default_shifts": [{"start_time": "07:00:00", "end_time": "14:45:00"}], "default_breaks": [],
+              "per_day": {"5": {"shifts": [{"start_time": "07:00:00", "end_time": "12:00:00"}]}}}
+        st = {**base["salary_tiers"][0], "amount": "500", "type": "daily", "net_or_gross": "net"}
+        text = _text(_export(_computed_ssot(termination_reason="fired", work_patterns=[wp], salary_tiers=[st])))
+        assert "ליום עבודה בן 7.75 שעות עבודה. משכך, עמד שכרו השעתי (נטו) של התובע על 64.516 ₪ נטו לשעה." in text
+        assert "שכרו השעתי ברוטו של התובע על 72.258 ₪" in text

@@ -79,31 +79,37 @@ class PeriodSections:
         return None, None
 
     def daily_salary_paragraphs(self) -> list[str] | None:
-        """One daily wage above the minimum throughout: the wage, the hourly wage it
-        makes, and for net pay the gross values (wording by the user, 10.12.2026).
+        """One daily wage above the minimum throughout: the wage, the hours it is divided
+        by (the regular day, or the hours the user chose), the hourly wage it makes, and for
+        net pay the gross values (wording by the user, 10.12.2026).
 
         None (the general sentence stays) when the salary changes, the minimum was applied
-        in any month, the pattern is averaged, or the day's pay covers fewer hours than the
-        day (a global wage capped at a full day)."""
+        in any month, there is no regular day, the day's pay is capped at a full day
+        (a global wage on a longer day), or the pattern average of unequal days was chosen."""
         runs = self.tl.runs(self._salary_key)
         if len(runs) != 1:
             return None
         b = runs[0].blocks[0]
         t = b.tier
-        if t.get("type") != "daily" or b.text is None or b.text.averaged:
+        if t.get("type") != "daily" or b.text is None:
             return None
         rel = [r for r in self._tier_records(t) if float(r.get("salary_hourly") or 0) > 0]
-        if not rel or any(r.get("minimum_applied") for r in rel):
+        if not rel or any(r.get("minimum_applied") or r.get("no_regular_day") for r in rel):
             return None
         hours, hourly = self._daily_detail(t)
         if not hours or not hourly:
             return None
-        try:
-            day_hours = b.text.weekly_hours / float(b.text.days)
-        except (TypeError, ValueError, ZeroDivisionError):
-            return None
-        if abs(day_hours - hours) > 0.005:
-            return None
+        covers = rel[0].get("daily_pay_covers_hours")
+        if covers is not None and hours >= float(covers) - 0.005:
+            return None  # a global wage capped at a full day: the day was longer
+        if (t.get("day_hours_basis") or "regular") == "average":
+            # the pattern average is a day's length only when all days are alike
+            try:
+                day_hours = b.text.weekly_hours / float(b.text.days)
+            except (TypeError, ValueError, ZeroDivisionError):
+                return None
+            if b.text.averaged or abs(day_hours - hours) > 0.005:
+                return None
         r0 = rel[0]
         daily, monthly = float(r0["salary_daily"]), float(r0["salary_monthly"])
         base_hours = monthly / float(r0["salary_hourly"])

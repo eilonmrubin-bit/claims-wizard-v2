@@ -9,6 +9,12 @@ import DateInput from '../../components/DateInput';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 
+/** Custom hours: a number above 0 and at most 24 */
+const customHoursError = (value: string | undefined): string | undefined => {
+  const n = parseFloat(value ?? '');
+  return n > 0 && n <= 24 ? undefined : 'יש להזין מספר שעות (עד 24)';
+};
+
 export type SalarySectionProps = Pick<
   EditorSectionProps,
   | 'formData'
@@ -129,13 +135,49 @@ export default function SalarySection({
             </Col>
           </Row>
           {tier.type !== 'hourly' && (
-            <Space style={{ marginBottom: 8 }}>
-              <Switch
-                size="small"
-                checked={tier.is_global === true}
-                onChange={(checked) => updateSalaryTier(index, 'is_global', checked)}
-              />
-              <HelpLabel text="שכר גלובלי" help={fieldHelp.globalSalary} />
+            <Space style={{ marginBottom: 8 }} wrap size={24}>
+              <Space>
+                <Switch
+                  size="small"
+                  checked={tier.is_global === true}
+                  onChange={(checked) => updateSalaryTier(index, 'is_global', checked)}
+                />
+                <HelpLabel text="שכר גלובלי" help={fieldHelp.globalSalary} />
+              </Space>
+              {(tier.type === 'daily' || tier.type === 'per_shift') && (
+                <Space>
+                  <HelpLabel text="שעות ליום לחישוב שכר שעתי" help={fieldHelp.dayHoursBasis} />
+                  <Select
+                    size="small"
+                    value={tier.day_hours_basis ?? 'regular'}
+                    onChange={(v) => updateSalaryTier(index, 'day_hours_basis', v)}
+                    style={{ minWidth: 150 }}
+                    aria-label="שעות ליום לחישוב שכר שעתי"
+                  >
+                    <Select.Option value="regular">יום עבודה רגיל</Select.Option>
+                    <Select.Option value="average">ממוצע הדפוס</Select.Option>
+                    <Select.Option value="custom">מספר שעות</Select.Option>
+                  </Select>
+                  {tier.day_hours_basis === 'custom' && (
+                    <Form.Item
+                      style={{ margin: 0 }}
+                      validateStatus={customHoursError(tier.day_hours_custom) ? 'error' : undefined}
+                      help={customHoursError(tier.day_hours_custom)}
+                    >
+                      <InputNumber
+                        size="small"
+                        value={parseFloat(tier.day_hours_custom ?? '') || undefined}
+                        onChange={(v) => updateSalaryTier(index, 'day_hours_custom', typeof v === 'number' ? String(v) : undefined)}
+                        parser={parseDecimal}
+                        controls={false}
+                        style={{ width: 70 }}
+                        placeholder={tier.type === 'per_shift' ? 'שעות למשמרת' : 'שעות'}
+                        aria-label={tier.type === 'per_shift' ? 'שעות למשמרת' : 'שעות ליום'}
+                      />
+                    </Form.Item>
+                  )}
+                </Space>
+              )}
             </Space>
           )}
         </div>

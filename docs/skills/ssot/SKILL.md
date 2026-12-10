@@ -116,6 +116,8 @@ SSOT.input {
     type: "hourly" | "daily" | "monthly" | "per_shift"
     net_or_gross: "net" | "gross"
     is_global: boolean?                  // שכר גלובלי: סכום קבוע שלא גדל עם שעות נוספות (סימון המשתמש, ברירת מחדל: לא)
+    day_hours_basis: "regular" | "average" | "custom"?  // שכר יומי/למשמרת: לפי כמה שעות לחלק. ברירת מחדל (null) = יום עבודה רגיל (salary-conversion)
+    day_hours_custom: decimal?           // custom: שעות ליום (יומי) או למשמרת (למשמרת), 0–24
   }>
 
   // ═══ קלט פשוט (לא ציר) ═══
@@ -214,6 +216,8 @@ SSOT.effective_periods: List<{
   salary_type: "hourly" | "daily" | "monthly" | "per_shift"
   salary_net_or_gross: "net" | "gross"
   salary_is_global: boolean?             // מהמדרגה
+  salary_day_hours_basis: string?        // מהמדרגה
+  salary_day_hours_custom: decimal?      // מהמדרגה
 }>
 
 // ═══ פערים בהעסקה (המארג יוצר, כולל Duration מספרי) ═══
@@ -418,6 +422,7 @@ SSOT.period_month_records: List<{
   salary_daily: decimal                  // יומי
   salary_monthly: decimal                // חודשי
   daily_pay_covers_hours: decimal?       // שכר גלובלי יומי/למשמרת בדפוס שבועי קבוע: היום המלא שהשכר משלם (8.4 / 8). אחרת null
+  no_regular_day: boolean                // שכר יומי/למשמרת לפי יום רגיל, ואין אורך יום שחל ברוב ימי הדפוס (אזהרה בתוצאות)
   overtime_base_unpaid: boolean          // שכר גלובלי חודשי: כל שעה נוספת נתבעת במלואה (בסיס + תוספת)
 }>
 ```

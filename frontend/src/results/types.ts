@@ -553,6 +553,8 @@ export interface PeriodMonthRecord {
   minimum_wage_value: number;
   minimum_wage_type: string;
   minimum_applied: boolean;
+  /** Daily / per-shift wage by the regular day, but no day length holds a majority of the pattern's days */
+  no_regular_day?: boolean;
   minimum_gap: number;
   effective_amount: number;
   salary_hourly: number;

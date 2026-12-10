@@ -12,7 +12,8 @@ description: |
 ## CRITICAL WARNINGS
 
 1. **All conversions go through hourly.** Hourly is the pivot. Convert input → hourly first, then hourly → other types.
-2. **"Pattern average hours" for daily↔hourly.** Computed from the EffectivePeriod's weekly pattern definition (constant per EP), not from monthly actuals. **A daily or per-shift wage marked global pays for a legal full day at most** (8.4 h in a 5-day pattern, 8 h in a 6-day pattern — user decision 09.12.2026, see "Global pay" below).
+2. **A daily or per-shift wage is divided by the REGULAR work day by default** (user decision 10.12.2026, "Daily / per-shift wage: hours basis" below): the day length held by a strict majority of the pattern's days, so a short Friday or eve does not raise the hourly wage. The user can switch a tier to the pattern average or to a custom number of hours. Other conversions keep **"pattern average hours"**.
+2a. **"Pattern average hours" for hourly→daily and monthly→daily.** Computed from the EffectivePeriod's weekly pattern definition (constant per EP), not from monthly actuals. **A daily or per-shift wage marked global pays for a legal full day at most** (8.4 h in a 5-day pattern, 8 h in a 6-day pattern — user decision 09.12.2026, see "Global pay" below).
 3. **Minimum wage comparison (user decision 08.12.2026, Step 2):** monthly input → monthly minimum × job scope. Hourly, daily and per-shift input → per hour, against the hourly minimum.
 4. **Net → Gross is always ×1.12.** No tax brackets, no exceptions.
 5. **Never invent minimum wage values.** Use the historical table. If a date is not covered, ASK.
@@ -136,7 +137,26 @@ Whether the base (100%) of overtime hours is claimed depends on how the worker w
   - Monthly: `hourly = monthly ÷ (182 × scope)` (unchanged), `overtime_base_unpaid = true` → every tier 1/2 hour is claimed at 125%/150%/175%/200%.
   - Daily / per-shift on a fixed weekly pattern: the paid-hours rule below.
 
-### Daily / per-shift global wage: paid hours
+### Daily / per-shift wage: hours basis (החלטת המשתמש, 10.12.2026)
+
+Each salary tier of type daily or per-shift has a user choice `day_hours_basis` (form label "שעות ליום לחישוב שכר שעתי"):
+
+| `day_hours_basis` | Daily wage divided by | Per-shift wage divided by |
+|---|---|---|
+| `regular` (default; missing = regular) | the regular work day | the regular shift |
+| `average` | `pattern_avg_hours_per_day` (or the global paid hours below) | `pattern_avg_hours_per_shift` (or the global paid hours) |
+| `custom` | `day_hours_custom` | `day_hours_custom` (hours of a shift); the day = custom × shifts of a regular day |
+
+**Regular work day** (user's definition): over the same days the pattern average uses (the weekly definition's work days; for cyclic / statistical patterns, every translated date with shifts), the net length (shifts minus breaks) that **more than half** of the days have.
+- No strict majority (a tie, or only a plurality): the most common length is used (on a tie, the longest of the tied lengths), `no_regular_day = true` is written to the period×month record, and the results show a warning recommending "ממוצע הדפוס". The claim's salary paragraph then keeps the general sentence.
+- Regular shift = the regular day ÷ its number of shifts (the most common number among the days of that length; on a tie the smallest).
+- Global + fixed weekly pattern: the regular day is capped at the full day (8.4 / 8), as below; `daily_pay_covers_hours` unchanged.
+- `salary_daily = hourly × the day hours used` (= the daily input itself for daily input). The minimum-wage check divides by the same hours.
+- Hourly and monthly tiers ignore the choice.
+
+Example (Yasser, 10.12.2026): cyclic pattern, week A 5 × 7.75 h, week B 5 × 7.75 h + Friday 4.75 h; 500 ₪ net = 560 gross. Regular day 7.75 (10 of 11 days) → 72.258 ₪/h, monthly 13,150.97. The pattern average (7.48 h) would give 74.89 ₪/h.
+
+### Daily / per-shift global wage: paid hours (with `day_hours_basis = average`)
 
 A global daily wage pays for a legal full day, not for every hour of a long day. For a **fixed weekly pattern**:
 
@@ -169,7 +189,7 @@ monthly = hourly × full_time_hours_base            // 182, NOT actual monthly h
 ### From Daily (יומי):
 
 ```
-hourly = effective / paid_hours_per_day            // global + fixed weekly pattern; otherwise pattern_avg_hours_per_day
+hourly = effective / day hours                     // by day_hours_basis: regular day (default) / pattern average (global: paid hours) / custom
 daily = effective
 monthly = hourly × full_time_hours_base            // 182
 ```
@@ -185,7 +205,7 @@ daily = hourly × pattern_avg_hours_per_day
 ### From Per-Shift (לפי משמרת):
 
 ```
-hourly = effective / paid_hours_per_shift          // global + fixed weekly pattern; otherwise pattern_avg_hours_per_shift
+hourly = effective / shift hours                   // by day_hours_basis: regular shift (default) / pattern average (global: paid hours) / custom
 daily = hourly × paid_hours_per_day                // otherwise pattern_avg_hours_per_day
 monthly = hourly × full_time_hours_base            // 182
 ```
@@ -224,6 +244,7 @@ SalaryData {
       pattern_avg_hours_per_day: decimal       // from weekly pattern definition
       pattern_avg_hours_per_shift: decimal?    // only if input is per-shift
       daily_pay_covers_hours: decimal?         // daily / per-shift on a fixed weekly pattern: 8.4 or 8
+      no_regular_day: boolean                  // basis "regular" without a strict-majority day length (warning)
 
       // Minimum wage check
       minimum_wage_value: decimal        // the minimum for comparison type
@@ -323,4 +344,5 @@ effective_date,hourly,daily_5day,daily_6day,monthly
 5. **DO NOT** hardcode minimum wage values. Use the historical table.
 6. **DO NOT** use a single conversion for an entire tier. Calculate per month separately.
 7. **DO NOT** hardcode 182 inline. Read full_time_hours_base from system settings (DEFAULT_FULL_TIME_HOURS_BASE).
+9. **DO NOT** divide a daily wage by the pattern average unless the tier chose `average`. The default is the regular work day (a short Friday must not raise the hourly wage).
 8. **DO NOT** compute avg hours from monthly actuals. A daily wage's hourly rate is derived from the **weekly pattern definition**, not from how weekdays happened to distribute in a specific month. The pattern average is constant per EP.
