@@ -7,7 +7,7 @@
 
 import { useMemo, useSyncExternalStore } from 'react';
 import type { SSOTInput, WorkPattern } from '../types';
-import { birthYearError, dateRangeError, firstOverlap, firstUncovered, salaryAmountError } from '../app/formValidation';
+import { birthYearError, dateRangeError, filingBeforeEndError, firstOverlap, firstUncovered, salaryAmountError } from '../app/formValidation';
 
 export interface ProgressItem {
   key: string;           // Collapse panel key
@@ -159,11 +159,14 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
 
     // 5. Filing date
     const hasFilingDate = !!formData.filing_date;
+    const filingError = filingBeforeEndError(formData);
     items.push({
       key: 'filing_date',
       label: 'תאריך הגשה',
-      type: 'recommended',
-      fulfilled: hasFilingDate,
+      // A filing date before the end of work blocks the calculation
+      type: filingError ? 'required' : 'recommended',
+      fulfilled: hasFilingDate && !filingError,
+      issue: filingError ? `תאריך הגשה ${filingError}` : undefined,
     });
 
     // 6. Termination reason: chosen explicitly (the new-case default needs confirming)

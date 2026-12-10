@@ -151,8 +151,8 @@ export function latestEmploymentEnd(formData: SSOTInput): string | undefined {
   return ends[ends.length - 1];
 }
 
-/** Filing date earlier than the end of work: almost always a typing mistake (warning only, never blocks) */
-export function filingBeforeEndWarning(formData: SSOTInput): string | undefined {
+/** Filing date earlier than the end of work: not allowed (user decision 10.12.2026), blocks the calculation */
+export function filingBeforeEndError(formData: SSOTInput): string | undefined {
   const filing = formData.filing_date;
   const end = latestEmploymentEnd(formData);
   return isIsoDate(filing) && end && filing < end ? `לפני סיום העבודה (${displayIso(end)})` : undefined;
