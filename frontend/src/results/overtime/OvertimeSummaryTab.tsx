@@ -7,6 +7,8 @@ import { type TierSummary, aggregateByTier, type PeriodOvertimeSummary } from '.
 import { monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
+import { TierLimitationTable } from './TierLimitationTable';
+import type { PartialMonth } from '../types';
 
 const { Title } = Typography;
 
@@ -113,6 +115,8 @@ export const OvertimeSummaryTab: React.FC<{
   periodMonthRecords?: PeriodMonthRecord[];
   /** Start of the general limitation window: periods wholly before it go into a greyed drawer */
   windowStart?: string;
+  /** SSOT fractions of the month cut by the window start */
+  partialMonths?: PartialMonth[] | null;
 }> = ({
   shifts,
   totalClaim,
@@ -120,6 +124,7 @@ export const OvertimeSummaryTab: React.FC<{
   effectivePeriods = [],
   periodMonthRecords = [],
   windowStart,
+  partialMonths,
 }) => {
   const [page, setPage] = useState(1);
 
@@ -183,6 +188,16 @@ export const OvertimeSummaryTab: React.FC<{
   }, [shifts, effectivePeriods, periodMonthRecords]);
 
   const limitationCut = afterLimitation !== undefined && Math.abs(afterLimitation - totalClaim) >= 0.005;
+  /** Limitation cut something: per tier, hours and amounts before and after it, side by side */
+  const tierLimitation = limitationCut ? (
+    <TierLimitationTable
+      shifts={shifts}
+      windowStart={windowStart}
+      partialMonths={partialMonths}
+      totalClaim={totalClaim}
+      afterLimitation={afterLimitation}
+    />
+  ) : null;
 
   // Single period - simple display
   if (periodSummaries.length <= 1) {
@@ -198,35 +213,28 @@ export const OvertimeSummaryTab: React.FC<{
         <HoursStats shiftsCount={shifts.length} summary={summary} prefix />
 
         <Title level={5} style={{ color: 'var(--c-text-2)', marginBottom: 16 }}>פירוט לפי דרגה</Title>
-        <Table
-          dataSource={summary.tierSummary}
-          columns={[tierColumn, hoursColumn, amountColumn]}
-          rowKey="tier"
-          pagination={false}
-          size="small"
-          summary={() => (
-            <Table.Summary>
-              <Table.Summary.Row style={{ background: 'rgba(154, 123, 47, 0.1)' }}>
-                <Table.Summary.Cell index={0}><strong>{limitationCut ? 'סה״כ לפני התיישנות' : 'סה״כ'}</strong></Table.Summary.Cell>
-                <Table.Summary.Cell index={1}>
-                  <strong className="ltr-number">{formatHours(summary.tierSummary.reduce((sum, t) => sum + t.hours, 0))}</strong>
-                </Table.Summary.Cell>
-                <Table.Summary.Cell index={2}>
-                  <strong className="ltr-number" style={{ color: limitationCut ? 'var(--c-text)' : 'var(--c-accent)' }}>{formatCurrency(totalClaim)}</strong>
-                </Table.Summary.Cell>
-              </Table.Summary.Row>
-              {limitationCut && (
+        {tierLimitation ?? (
+          <Table
+            dataSource={summary.tierSummary}
+            columns={[tierColumn, hoursColumn, amountColumn]}
+            rowKey="tier"
+            pagination={false}
+            size="small"
+            summary={() => (
+              <Table.Summary>
                 <Table.Summary.Row style={{ background: 'rgba(154, 123, 47, 0.1)' }}>
-                  <Table.Summary.Cell index={0}><strong>אחרי התיישנות</strong></Table.Summary.Cell>
-                  <Table.Summary.Cell index={1}></Table.Summary.Cell>
+                  <Table.Summary.Cell index={0}><strong>סה״כ</strong></Table.Summary.Cell>
+                  <Table.Summary.Cell index={1}>
+                    <strong className="ltr-number">{formatHours(summary.tierSummary.reduce((sum, t) => sum + t.hours, 0))}</strong>
+                  </Table.Summary.Cell>
                   <Table.Summary.Cell index={2}>
-                    <strong className="ltr-number" style={{ color: 'var(--c-accent)' }}>{formatCurrency(afterLimitation)}</strong>
+                    <strong className="ltr-number" style={{ color: 'var(--c-accent)' }}>{formatCurrency(totalClaim)}</strong>
                   </Table.Summary.Cell>
                 </Table.Summary.Row>
-              )}
-            </Table.Summary>
-          )}
-        />
+              </Table.Summary>
+            )}
+          />
+        )}
       </div>
     );
   }
@@ -275,6 +283,12 @@ export const OvertimeSummaryTab: React.FC<{
   const expiredYears = expiredSummaries.flatMap((p) => [Number(p.firstMonth.slice(-4)), lastMonthOf(p.periodId)[0]]);
   return (
     <div>
+      {tierLimitation && (
+        <>
+          <Title level={5} style={{ color: 'var(--c-text-2)', marginBottom: 16 }}>פירוט לפי דרגה, כל התקופות</Title>
+          <div style={{ marginBottom: 24 }}>{tierLimitation}</div>
+        </>
+      )}
       {expiredSummaries.length > 0 && (
         <ExpiredDrawer
           range={yearsRange(expiredYears)}

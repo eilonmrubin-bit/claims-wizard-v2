@@ -6,6 +6,9 @@ import {
 import type { SeveranceMonthlyDetail, OtAdditionMonthlyDetail, SeveranceResult, RecreationResult } from '../types';
 import { countText, formatCurrency, formatDate, formatMonth } from '../format';
 import { ClaimTag } from '../ClaimStatus';
+import { monthClaimStatus } from '../limitationStatus';
+import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
+import { yearsRange } from '../limitation/expiredRange';
 
 // ============================================================================
 // ה. SeveranceBreakdown - פירוט פיצויי פיטורין
@@ -16,7 +19,11 @@ export const SeveranceBreakdown: React.FC<{
   recreation?: RecreationResult;
   /** Claimed amount (after limitation and deductions) from claim_summary */
   claimAmount?: number;
-}> = ({ severance, recreation, claimAmount }) => {
+  /** Start of the general limitation window (contributions path only: resignation) */
+  windowStart?: string;
+  /** Amount after limitation (SSOT limitation_results.per_right.severance) */
+  afterLimitation?: number;
+}> = ({ severance, recreation, claimAmount, windowStart, afterLimitation }) => {
   // Translate path to Hebrew
   const pathLabels: Record<string, string> = {
     contributions: 'הפרשות לפי צו ההרחבה (התפטרות)',
@@ -66,7 +73,7 @@ export const SeveranceBreakdown: React.FC<{
       title: <span style={{ color: 'var(--c-text-2)' }}>היקף משרה</span>,
       key: 'scope',
       render: (_: unknown, record: SeveranceMonthlyDetail) => (
-        <span style={{ color: record.job_scope < 1 ? 'var(--c-danger)' : 'var(--c-text)' }}>
+        <span style={{ color: 'var(--c-text)' }}>
           {(record.job_scope * 100).toFixed(1)}%
         </span>
       ),
@@ -91,45 +98,56 @@ export const SeveranceBreakdown: React.FC<{
     },
   ];
 
-  // Group monthly details by calendar year
-  const allMonthlyDetails = severance.full_severance.base_monthly_detail
+  // Monthly rows: on resignation the claim is the required contributions (each month's actual
+  // salary × contribution rate); otherwise the full severance (last salary × 8.333%).
+  const shownSection = isContributionsPath ? severance.required_contributions : severance.full_severance;
+  const allMonthlyDetails = shownSection.base_monthly_detail
     .slice()
     .sort((a, b) => a.month[0] !== b.month[0] ? a.month[0] - b.month[0] : a.month[1] - b.month[1]);
 
-  const byYear: Record<number, SeveranceMonthlyDetail[]> = {};
-  for (const detail of allMonthlyDetails) {
-    const yr = detail.month[0];
-    if (!byYear[yr]) byYear[yr] = [];
-    byYear[yr].push(detail);
-  }
+  // Only the contributions path is subject to limitation (general); time-barred months go into the drawer
+  const limited = isContributionsPath && severance.limitation_type === 'general';
+  const isExpired = (d: SeveranceMonthlyDetail) => limited && monthClaimStatus(d.month, windowStart) === 'excluded';
+  const expiredDetails = allMonthlyDetails.filter(isExpired);
+  const activeDetails = allMonthlyDetails.filter(d => !isExpired(d));
 
-  const yearItems = Object.entries(byYear)
-    .sort(([a], [b]) => Number(a) - Number(b))
-    .map(([yearStr, details]) => {
-      const year = Number(yearStr);
-      const yearTotal = details.reduce((sum, d) => sum + d.amount, 0);
-      const avgScope = details.reduce((sum, d) => sum + d.job_scope, 0) / details.length;
+  const yearItems = (details: SeveranceMonthlyDetail[]) => {
+    const byYear: Record<number, SeveranceMonthlyDetail[]> = {};
+    for (const detail of details) {
+      const yr = detail.month[0];
+      if (!byYear[yr]) byYear[yr] = [];
+      byYear[yr].push(detail);
+    }
+    return Object.entries(byYear)
+      .sort(([a], [b]) => Number(a) - Number(b))
+      .map(([yearStr, yearDetails]) => {
+        const year = Number(yearStr);
+        const yearTotal = yearDetails.reduce((sum, d) => sum + d.amount, 0);
+        const avgScope = yearDetails.reduce((sum, d) => sum + d.job_scope, 0) / yearDetails.length;
 
-      return {
-        key: String(year),
-        label: (
-          <Space>
-            <span>{year}</span>
-            <Tag>{countText(details.length, 'חודש אחד', 'חודשים')}</Tag>
-            <Tag>היקף ממוצע {(avgScope * 100).toFixed(1)}%</Tag>
-            <Tag color="gold">{formatCurrency(yearTotal)}</Tag>
-          </Space>
-        ),
-        children: (
-          <Table
-            dataSource={details.map((d, i) => ({ ...d, key: i }))}
-            columns={detailColumns}
-            pagination={false}
-            size="small"
-          />
-        ),
-      };
-    });
+        return {
+          key: String(year),
+          label: (
+            <Space>
+              <span>{year}</span>
+              <Tag>{countText(yearDetails.length, 'חודש אחד', 'חודשים')}</Tag>
+              <Tag>היקף ממוצע {(avgScope * 100).toFixed(1)}%</Tag>
+              <Tag color="gold">{formatCurrency(yearTotal)}</Tag>
+            </Space>
+          ),
+          children: (
+            <Table
+              dataSource={yearDetails.map((d, i) => ({ ...d, key: i }))}
+              columns={detailColumns}
+              pagination={false}
+              size="small"
+            />
+          ),
+        };
+      });
+  };
+  const limitationCut = limited && afterLimitation !== undefined
+    && Math.abs(afterLimitation - severance.claim_before_deductions) >= 0.005;
 
   // Summary table columns
   const summaryColumns = [
@@ -193,11 +211,18 @@ export const SeveranceBreakdown: React.FC<{
     }] : []),
     {
       key: 'total',
-      label: 'סה"כ',
+      label: limitationCut ? 'סה"כ לפני התיישנות' : 'סה"כ',
       full: severance.full_severance.grand_total,
       required: severance.required_contributions.grand_total,
-      claim: isContributionsPath ? severance.total_claim : undefined,
+      claim: isContributionsPath ? (limitationCut ? severance.claim_before_deductions : severance.total_claim) : undefined,
     },
+    ...(limitationCut ? [{
+      key: 'after',
+      label: 'אחרי התיישנות',
+      full: '',
+      required: '',
+      claim: afterLimitation,
+    }] : []),
   ];
 
   return (
@@ -225,15 +250,26 @@ export const SeveranceBreakdown: React.FC<{
         <Descriptions.Item label="ענף">
           {industryLabels[severance.industry] || severance.industry}
         </Descriptions.Item>
-        <Descriptions.Item label="שיעור פיצויים">
-          {(severance.severance_rate * 100).toFixed(1)}%
-        </Descriptions.Item>
-        <Descriptions.Item label="שכר קובע">
-          <span className="ltr-number">{formatCurrency(severance.last_salary_info.last_salary)}</span>
-        </Descriptions.Item>
-        <Descriptions.Item label="שיטת חישוב שכר">
-          {salaryMethodLabels[severance.last_salary_info.method] || severance.last_salary_info.method}
-        </Descriptions.Item>
+        {isContributionsPath ? (
+          <>
+            <Descriptions.Item label="שיעור הפרשה">
+              {(severance.contribution_rate * 100).toFixed(2)}%
+            </Descriptions.Item>
+            <Descriptions.Item label="שכר קובע">השכר בפועל של כל חודש</Descriptions.Item>
+          </>
+        ) : (
+          <>
+            <Descriptions.Item label="שיעור פיצויים">
+              {(severance.severance_rate * 100).toFixed(1)}%
+            </Descriptions.Item>
+            <Descriptions.Item label="שכר קובע">
+              <span className="ltr-number">{formatCurrency(severance.last_salary_info.last_salary)}</span>
+            </Descriptions.Item>
+            <Descriptions.Item label="שיטת חישוב שכר">
+              {salaryMethodLabels[severance.last_salary_info.method] || severance.last_salary_info.method}
+            </Descriptions.Item>
+          </>
+        )}
       </Descriptions>
 
       {/* Section 14 comparison alert */}
@@ -250,8 +286,16 @@ export const SeveranceBreakdown: React.FC<{
         />
       )}
 
-      {/* Yearly details (collapsed by default) */}
-      <Collapse defaultActiveKey={[]} items={yearItems} style={{ marginBottom: 16 }} />
+      {/* Yearly details (collapsed by default); time-barred months in the grey drawer */}
+      {expiredDetails.length > 0 && (
+        <ExpiredDrawer
+          range={yearsRange(expiredDetails.map(d => d.month[0]))}
+          amount={expiredDetails.reduce((sum, d) => sum + d.amount, 0)}
+        >
+          <Collapse defaultActiveKey={[]} items={yearItems(expiredDetails)} />
+        </ExpiredDrawer>
+      )}
+      <Collapse defaultActiveKey={[]} items={yearItems(activeDetails)} style={{ marginBottom: 16 }} />
 
       {/* Summary table */}
       <Table
@@ -259,7 +303,7 @@ export const SeveranceBreakdown: React.FC<{
         columns={summaryColumns}
         pagination={false}
         size="small"
-        rowClassName={(record) => record.key === 'total' ? 'summary-total-row' : ''}
+        rowClassName={(record) => record.key === 'total' || record.key === 'after' ? 'summary-total-row' : ''}
         style={{ background: 'rgba(154, 123, 47, 0.05)' }}
       />
 

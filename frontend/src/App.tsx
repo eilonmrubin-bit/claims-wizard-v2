@@ -4,7 +4,6 @@ import {
   Form,
   Button,
   Collapse,
-  Spin,
   Tabs,
   Modal,
 } from 'antd';
@@ -270,8 +269,11 @@ function App() {
       <div className="app-container">
         {/* Loading overlay */}
         {loading && (
-          <div className="loading-overlay">
-            <Spin size="large" tip="מחשב..." />
+          <div className="loading-overlay" role="status" aria-live="polite">
+            <div className="loading-panel">
+              <span className="loading-ring" aria-hidden="true" />
+              <span className="loading-text">מחשב זכויות…</span>
+            </div>
           </div>
         )}
 

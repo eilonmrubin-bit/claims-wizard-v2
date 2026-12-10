@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { PreferencesContext, cache, cachedPreferences, themeStore, useEffectiveTheme } from '../preferences';
+import { PreferencesContext, UI_SCALE_STEP, cache, cachedPreferences, clampScale, themeStore, useEffectiveTheme } from '../preferences';
 import type { Preferences } from '../preferences';
 
 /** Same values apart from the theme (the theme lives in themeStore) */
@@ -104,8 +104,31 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     }
   }, [apply]);
 
+  const preview = useCallback((changes: Partial<Preferences>) => apply({ ...current.current, ...changes }), [apply]);
+
+  // Ctrl + mouse wheel changes the page size setting itself (not the browser zoom), so the
+  // slider in Settings always shows the real size. Saved once the wheel stops.
+  useEffect(() => {
+    let timer = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.deltaY === 0) return;
+      e.preventDefault();
+      const now = current.current.ui_scale;
+      const next = clampScale(now + (e.deltaY < 0 ? UI_SCALE_STEP : -UI_SCALE_STEP));
+      if (next === now) return;
+      preview({ ui_scale: next });
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => { void update({ ui_scale: current.current.ui_scale }); }, 500);
+    };
+    window.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      window.removeEventListener('wheel', onWheel);
+      window.clearTimeout(timer);
+    };
+  }, [preview, update]);
+
   return (
-    <PreferencesContext.Provider value={{ prefs, loaded, update, reset }}>
+    <PreferencesContext.Provider value={{ prefs, loaded, update, reset, preview }}>
       <ThemeSync />
       {children}
     </PreferencesContext.Provider>

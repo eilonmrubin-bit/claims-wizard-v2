@@ -5,13 +5,17 @@ import {
 } from '@ant-design/icons';
 import type { MonthAggregate } from './types';
 import { formatMonth } from './format';
+import { monthClaimStatus } from './limitationStatus';
+import { ExpiredDrawer } from './limitation/ExpiredDrawer';
+import { monthsRange } from './limitation/expiredRange';
 
 // ============================================================================
 // ג2. JobScopeDisplay - היקף משרה — פירוט חודשי
 // ============================================================================
 
-export const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[] }> = ({
+export const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[]; windowStart?: string }> = ({
   monthAggregates = [],
+  windowStart,
 }) => {
   if (!monthAggregates.length) {
     return null;
@@ -26,6 +30,10 @@ export const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[] }> =
     if (a.month[0] !== b.month[0]) return a.month[0] - b.month[0];
     return a.month[1] - b.month[1];
   });
+
+  // Time-barred months go into the closed grey drawer
+  const expired = sorted.filter(m => monthClaimStatus(m.month, windowStart) === 'excluded');
+  const active = sorted.filter(m => monthClaimStatus(m.month, windowStart) !== 'excluded');
 
   const columns = [
     {
@@ -56,16 +64,25 @@ export const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[] }> =
       key: 'job_scope',
       render: (v: number) => {
         const percent = (v * 100).toFixed(1);
-        // Red if under 100%, regular color if 100%
-        const color = v < 1.0 ? 'var(--c-danger)' : 'var(--c-text)';
+        // Partial scope is not a loss: plain text colour (red is for loss only)
         return (
-          <span className="ltr-number" style={{ color, fontWeight: 'bold' }}>
+          <span className="ltr-number" style={{ color: 'var(--c-text)', fontWeight: 'bold' }}>
             {percent}%
           </span>
         );
       },
     },
   ];
+
+  const monthTable = (rows: MonthAggregate[]) => (
+    <Table
+      dataSource={rows}
+      columns={columns}
+      rowKey={(record) => `${record.month[0]}-${record.month[1]}`}
+      pagination={false}
+      size="small"
+    />
+  );
 
   const collapseItems = [
     {
@@ -77,17 +94,12 @@ export const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[] }> =
         </Space>
       ),
       children: (
-        <Table
-          dataSource={sorted}
-          columns={columns}
-          rowKey={(record) => `${record.month[0]}-${record.month[1]}`}
-          pagination={false}
-          size="small"
-          rowClassName={(record) => {
-            if (record.job_scope < 1.0) return 'under-scope-row';
-            return '';
-          }}
-        />
+        <>
+          {expired.length > 0 && (
+            <ExpiredDrawer range={monthsRange(expired.map(m => m.month))}>{monthTable(expired)}</ExpiredDrawer>
+          )}
+          {monthTable(active)}
+        </>
       ),
     },
   ];
