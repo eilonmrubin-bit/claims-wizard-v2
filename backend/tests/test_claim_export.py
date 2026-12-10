@@ -577,3 +577,34 @@ class TestDailySalaryWording:
         text = _text(_export(_computed_ssot(termination_reason="fired", work_patterns=[wp], salary_tiers=[st])))
         assert "ליום עבודה בן 7.75 שעות עבודה. משכך, עמד שכרו השעתי (נטו) של התובע על 64.516 ₪ נטו לשעה." in text
         assert "שכרו השעתי ברוטו של התובע על 72.258 ₪" in text
+
+    def test_global_varying_hours_lists_day_kinds(self):
+        """Global net daily wage, short Friday: the pattern is listed by kind of day (10.12.2026)."""
+        base = create_valid_input()
+        wp = {**base["work_patterns"][0], "work_days": [0, 1, 2, 3, 4, 5],
+              "default_shifts": [{"start_time": "08:30:00", "end_time": "17:00:00"}],
+              "default_breaks": [{"start_time": "12:00:00", "end_time": "12:45:00"}],
+              "per_day": {"5": {"shifts": [{"start_time": "08:30:00", "end_time": "14:00:00"}],
+                                "breaks": [{"start_time": "11:00:00", "end_time": "11:45:00"}]}}}
+        st = {**base["salary_tiers"][0], "amount": "500", "type": "daily", "net_or_gross": "net", "is_global": True}
+        xml = _export(_computed_ssot(termination_reason="fired", work_patterns=[wp], salary_tiers=[st]))
+        paras = [p for p in _paragraphs(xml) if p.strip()]
+        k = paras.index("בפועל, השתכר התובע שכר יומי גלובלי נטו של 500.00 ₪ נטו ליום עבודה.")
+        assert paras[k + 1:k + 6] == [
+            "ככלל, עבד התובע עפ\"י דפוס קבוע של שישה ימי עבודה בשבוע, וכדלהלן:",
+            "בימים א'-ה': מהשעה 08:30 ועד לשעה 17:00 (וסה\"כ: 7.75 שעות עבודה ביום לאחר ניכוי הפסקות של 45 דקות);",
+            "בימי ו': מהשעה 08:30 ועד לשעה 14:00 (וסה\"כ: 4.75 שעות עבודה ביום לאחר ניכוי הפסקות של 45 דקות).",
+            "לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% משכר זה "
+            "וכן על בסיס דפוס העבודה העיקרי בו עבד (קרי, עבודה בהיקף של 7.75 שעות ביום). "
+            "משכך, עמד שכרו השעתי (נטו) של התובע על 64.516 ₪ נטו לשעה.",
+            "משכך עמד שכרו השעתי ברוטו של התובע על 72.258 ₪, שכרו היומי (לפי 7.75 שעות עבודה) על 560.00 ₪ ברוטו "
+            "ושכר יסוד חודשי ברוטו (לפי 182 שעות) על 13,150.97 ₪ ברוטו.",
+        ]
+        assert re.search(r'<w:ilvl w:val="1"\s*/>', xml)
+
+    def test_cycle_lead_by_frequency(self):
+        from app.export.claim_periods import _cycle_lead
+        assert _cycle_lead([5, 6], 2) == ("ככלל, עבד התובע עפ\"י דפוס קבוע במסגרתו עבד כפעמיים בחודש שבוע של "
+                                          "שישה ימי עבודה, ובשאר השבועות חמישה ימי עבודה בשבוע, וכדלהלן:")
+        assert "כפעם בחודש שבוע של שישה ימי עבודה" in _cycle_lead([5, 5, 5, 6], 4)
+        assert "במחזור של שלושה שבועות: בשבוע הראשון" in _cycle_lead([4, 5, 6], 3)

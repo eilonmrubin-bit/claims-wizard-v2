@@ -13,7 +13,7 @@ from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
 from app.export.claim_periods import (
-    Run, Timeline, approx, fmt_date, money, num, salary_change, salary_full, salary_short, scope_txt,
+    Run, Timeline, approx, day_type_list, fmt_date, money, num, salary_change, salary_full, salary_short, scope_txt,
 )
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -77,6 +77,46 @@ class PeriodSections:
         if len(hours) == 1 and len(hourly) == 1:
             return hours.pop() or None, hourly.pop() or None
         return None, None
+
+    def varying_daily_paragraphs(self) -> tuple[list[str], str, list[str], list[str]] | None:
+        """A global net daily wage above the minimum, on a pattern with days of different
+        lengths, divided by the regular day (user wording, 10.12.2026):
+        (salary paragraphs, the pattern's lead-in, its items א', ב'..., the paragraphs after
+        them). None when the case is not exactly that, or the pattern can't be listed."""
+        tl = self.tl
+        runs = tl.runs(self._salary_key)
+        pats = tl.runs(lambda b: b.pattern.get("id"))
+        if len(runs) != 1 or len(pats) != 1:
+            return None
+        b = runs[0].blocks[0]
+        t = b.tier
+        if (t.get("type") != "daily" or not t.get("is_global") or t.get("net_or_gross") != "net"
+                or (t.get("day_hours_basis") or "regular") != "regular"):
+            return None
+        rel = [r for r in self._tier_records(t) if float(r.get("salary_hourly") or 0) > 0]
+        if not rel or any(r.get("minimum_applied") or r.get("no_regular_day") for r in rel):
+            return None
+        hours, hourly = self._daily_detail(t)
+        if not hours or not hourly:
+            return None
+        listed = day_type_list(b.pattern, tl.sources)
+        if listed is None:
+            return None
+        lead, items = listed
+        r0 = rel[0]
+        daily, monthly = float(r0["salary_daily"]), float(r0["salary_monthly"])
+        base_hours = monthly / float(r0["salary_hourly"])
+        amt = float(t.get("amount") or 0)
+        h = num(hours)
+        salary = [f"בפועל, השתכר התובע שכר יומי גלובלי נטו של {money(amt)} ₪ נטו ליום עבודה."]
+        after = [
+            "לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% "
+            f"משכר זה וכן על בסיס דפוס העבודה העיקרי בו עבד (קרי, עבודה בהיקף של {h} שעות ביום). "
+            f"משכך, עמד שכרו השעתי (נטו) של התובע על {money3(amt / hours)} ₪ נטו לשעה.",
+            f"משכך עמד שכרו השעתי ברוטו של התובע על {money3(hourly)} ₪, שכרו היומי (לפי {h} שעות עבודה) "
+            f"על {money(daily)} ₪ ברוטו ושכר יסוד חודשי ברוטו (לפי {num(base_hours)} שעות) על {money(monthly)} ₪ ברוטו.",
+        ]
+        return salary, lead, items, after
 
     def daily_salary_paragraphs(self) -> list[str] | None:
         """One daily wage above the minimum throughout: the wage, the hours it is divided
@@ -159,7 +199,7 @@ class PeriodSections:
 
     def conditions(self) -> None:
         """The salary and work-hours sentences, or one table when there are more than two changes."""
-        from app.export.claim_docx import clone_para, first_rpr
+        from app.export.claim_docx import clone_para, first_rpr, q
         dd, tl = self.doc, self.tl
         sal = dd.starts("בפועל, השתכר התובע")
         pat = dd.starts("ככלל, עבד התובע")
@@ -170,6 +210,22 @@ class PeriodSections:
             intro = clone_para(sal, [("תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו, וכדלהלן:", rpr)])
             tail = clone_para(pat, [(TAIL, first_rpr(pat))])
             dd.insert_after(sal, [intro, self.conditions_table(), tail])
+            dd.remove(sal, pat)
+            return
+        varying = self.varying_daily_paragraphs()
+        if varying:
+            salary, lead, items, after = varying
+            dd.insert_after(sal, [clone_para(sal, [(x, rpr)]) for x in salary])
+            prpr = first_rpr(pat)
+            new = [clone_para(pat, [(lead, prpr)])]
+            for x in items:
+                item = clone_para(pat, [(x, prpr)])
+                lvl = item.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
+                if lvl is not None:
+                    lvl.set(q("val"), "1")  # א., ב. under the lead-in
+                new.append(item)
+            new += [clone_para(pat, [(x, prpr)]) for x in after]
+            dd.insert_after(pat, new)
             dd.remove(sal, pat)
             return
         st = self.daily_salary_paragraphs() or ([self.salary_text()] if self.salary_text() else [])
