@@ -4,7 +4,6 @@ import {
   Tag,
   Row,
   Col,
-  Tooltip,
   Typography,
   Space,
   Alert,
@@ -25,9 +24,12 @@ const { Text } = Typography;
 /** Display Tags for hours summary */
 const HoursSummaryTags: React.FC<{ summary: ReturnType<typeof calcHoursSummary>; compact?: boolean }> = ({ summary, compact }) => (
   <Space size={6} wrap>
-    <Tag>{formatHours(summary.regular)} שעות רגילות</Tag>
-    {summary.ot1 > 0 && <Tag color="gold">{formatHours(summary.ot1)} ב-125%</Tag>}
-    {summary.ot2 > 0 && <Tag color="orange">{formatHours(summary.ot2)} ב-150%</Tag>}
+    {summary.regular - summary.restRegular > 0.005 && <Tag>{formatHours(summary.regular - summary.restRegular)} שעות רגילות</Tag>}
+    {summary.restRegular > 0.005 && <Tag color="gold">{formatHours(summary.restRegular)} שעות מנוחה רגילות (150%)</Tag>}
+    {summary.ot1 - summary.restOt1 > 0.005 && <Tag color="gold">{formatHours(summary.ot1 - summary.restOt1)} ב-125%</Tag>}
+    {summary.restOt1 > 0.005 && <Tag color="gold">{formatHours(summary.restOt1)} שעות מנוחה נוספות (175%)</Tag>}
+    {summary.ot2 - summary.restOt2 > 0.005 && <Tag color="gold">{formatHours(summary.ot2 - summary.restOt2)} ב-150%</Tag>}
+    {summary.restOt2 > 0.005 && <Tag color="gold">{formatHours(summary.restOt2)} שעות מנוחה נוספות (200%)</Tag>}
     {!compact && <Tag color="gold">{formatCurrency(summary.claim)}</Tag>}
   </Space>
 );
@@ -57,7 +59,7 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
               <span style={{ color: 'var(--c-text-2)' }}>{formatHours(shift.non_rest_regular_hours)} רגיל</span>
             )}
             {(shift.rest_window_regular_hours || 0) > 0 && (
-              <span style={{ color: 'var(--c-warn)' }}>{(shift.non_rest_regular_hours || 0) > 0 ? ' + ' : ''}{formatHours(shift.rest_window_regular_hours)} {restText(shift)}</span>
+              <span style={{ color: 'var(--c-accent)' }}>{(shift.non_rest_regular_hours || 0) > 0 ? ' + ' : ''}{formatHours(shift.rest_window_regular_hours)} {restText(shift)}</span>
             )}
             {/* Fallback if no split data */}
             {!(shift.non_rest_regular_hours || 0) && !(shift.rest_window_regular_hours || 0) && shift.regular_hours > 0 && (
@@ -68,7 +70,7 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
               <span style={{ color: 'var(--c-accent)' }}> + {formatHours(shift.non_rest_ot_tier1_hours)} (125%)</span>
             )}
             {(shift.rest_window_ot_tier1_hours || 0) > 0 && (
-              <span style={{ color: 'var(--c-warn)' }}> + {formatHours(shift.rest_window_ot_tier1_hours)} (175%, {restText(shift)})</span>
+              <span style={{ color: 'var(--c-accent)' }}> + {formatHours(shift.rest_window_ot_tier1_hours)} (175%, {restText(shift)})</span>
             )}
             {/* Fallback tier1 - if no split data */}
             {!(shift.non_rest_ot_tier1_hours || 0) && !(shift.rest_window_ot_tier1_hours || 0) && shift.ot_tier1_hours > 0 && (
@@ -76,14 +78,14 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
             )}
             {/* OT tier 2 - split rest/non-rest */}
             {(shift.non_rest_ot_tier2_hours || 0) > 0 && (
-              <span style={{ color: 'var(--c-warn)' }}> + {formatHours(shift.non_rest_ot_tier2_hours)} (150%)</span>
+              <span style={{ color: 'var(--c-accent)' }}> + {formatHours(shift.non_rest_ot_tier2_hours)} (150%)</span>
             )}
             {(shift.rest_window_ot_tier2_hours || 0) > 0 && (
-              <span style={{ color: 'var(--c-warn)', fontWeight: 600 }}> + {formatHours(shift.rest_window_ot_tier2_hours)} (200%, {restText(shift)})</span>
+              <span style={{ color: 'var(--c-accent)', fontWeight: 600 }}> + {formatHours(shift.rest_window_ot_tier2_hours)} (200%, {restText(shift)})</span>
             )}
             {/* Fallback tier2 - if no split data */}
             {!(shift.non_rest_ot_tier2_hours || 0) && !(shift.rest_window_ot_tier2_hours || 0) && shift.ot_tier2_hours > 0 && (
-              <span style={{ color: 'var(--c-warn)' }}> + {formatHours(shift.ot_tier2_hours)} (150%)</span>
+              <span style={{ color: 'var(--c-accent)' }}> + {formatHours(shift.ot_tier2_hours)} (150%)</span>
             )}
           </div>
         </Col>
@@ -176,36 +178,23 @@ const WeekCollapseContent: React.FC<{
     });
   }
 
-  // Combine and sort all dates (current + ghost)
-  const allDates = [...new Set([...Object.keys(shiftsByDate), ...Object.keys(ghostDays)])].sort();
+  // Days of this week that belong to another month: one plain line per month instead of empty rows
+  const otherMonths: { monthName: string; first: string; last: string; count: number }[] = [];
+  Object.keys(ghostDays).sort().forEach((date) => {
+    const g = ghostDays[date];
+    const cur = otherMonths.find(m => m.monthName === g.monthName);
+    if (cur) { cur.last = date; cur.count += g.shifts.length; }
+    else otherMonths.push({ monthName: g.monthName, first: date, last: date, count: g.shifts.length });
+  });
+  const crossesMonths = otherMonths.length > 0;
+  const thisMonthName = currentMonth ? formatMonth([Number(currentMonth.slice(0, 4)), Number(currentMonth.slice(5, 7))]) : '';
+
+  const allDates = Object.keys(shiftsByDate).sort();
 
   const dayItems = allDates.map((date) => {
-    const isGhost = !shiftsByDate[date];
     const dayShifts = shiftsByDate[date] || [];
-    const ghostInfo = ghostDays[date];
     const dayOfWeek = dayOfWeekFromDate(date);
 
-    if (isGhost && ghostInfo) {
-      // Ghost day - show grayed out
-      return {
-        key: date,
-        label: (
-          <Tooltip title={`יום זה שייך לחודש ${ghostInfo.monthName}`}>
-            <Space style={{ opacity: 0.5, color: 'var(--c-text-2)' }}>
-              <CalendarOutlined />
-              <span style={{ fontWeight: 500 }}>{dayOfWeek}</span>
-              <span className="ltr-number">{formatDate(date)}</span>
-              <Tag color="default">{countText(ghostInfo.shifts.length, 'משמרת אחת', 'משמרות')}</Tag>
-              <Tag color="default">{ghostInfo.monthName}</Tag>
-            </Space>
-          </Tooltip>
-        ),
-        children: null,
-        collapsible: 'disabled' as const,
-      };
-    }
-
-    // Normal day
     return {
       key: date,
       label: (
@@ -228,11 +217,33 @@ const WeekCollapseContent: React.FC<{
     <div>
       {/* Week info */}
       <div style={{ marginBottom: 16, padding: '12px 16px', background: 'rgba(154, 123, 47, 0.05)', borderRadius: 8 }}>
+        {crossesMonths && (
+          <div style={{ lineHeight: 1.7 }}>
+            <div>
+              השבוע <span className="ltr-number">{formatDate(week.start_date)}</span> עד <span className="ltr-number">{formatDate(week.end_date)}</span> מתחלק בין שני חודשים.
+              כאן מוצגים רק הימים של {thisMonthName}.
+              {otherMonths.map((m) => (
+                <span key={m.monthName}>
+                  {' '}{m.count === 1 ? 'המשמרת של' : 'המשמרות של'}{' '}
+                  {m.first === m.last
+                    ? <span className="ltr-number">{formatDate(m.first)}</span>
+                    : <><span className="ltr-number">{formatDate(m.first)}</span> עד <span className="ltr-number">{formatDate(m.last)}</span></>}
+                  {m.count === 1 ? ' מוצגת' : ' מוצגות'} ב{m.monthName}.
+                </span>
+              ))}
+            </div>
+            <div>
+              השעות הנוספות השבועיות נספרות על השבוע כולו: {week.distinct_work_days} ימי עבודה (שבוע של {week.week_type} ימים),
+              {' '}{formatHours(week.total_regular_hours)} שעות רגילות ו-{formatHours(week.weekly_ot_hours)} שעות נוספות שבועיות.
+            </div>
+          </div>
+        )}
+        {!crossesMonths && (
         <Row gutter={16}>
           <Col span={6}>
             <Text type="secondary">סוג שבוע:</Text>
             <div>
-              <Tag color={week.week_type === 5 ? 'green' : 'blue'}>{week.week_type} ימים</Tag>
+              <Tag color={week.week_type === 5 ? 'green' : 'blue'}>שבוע של {week.week_type} ימי עבודה</Tag>
               {week.is_partial && <Tag color="purple">שבוע חלקי</Tag>}
             </div>
           </Col>
@@ -246,18 +257,19 @@ const WeekCollapseContent: React.FC<{
           </Col>
           <Col span={6}>
             <Text type="secondary">שעות נוספות שבועיות: </Text>
-            <div style={{ color: week.weekly_ot_hours > 0 ? 'var(--c-warn)' : undefined }}>
+            <div style={{ color: week.weekly_ot_hours > 0 ? 'var(--c-accent)' : undefined }}>
               {formatHours(week.weekly_ot_hours)}
             </div>
           </Col>
         </Row>
+        )}
 
         {/* Rest window info - only show if there's work in rest window */}
         {week.rest_window_work_hours > 0 && (
-          <Row gutter={16} style={{ marginTop: 12, padding: '8px 12px', background: 'var(--c-danger-bg)', borderRadius: 8 }}>
+          <Row gutter={16} style={{ marginTop: 12, padding: '8px 12px', background: 'var(--c-accent-bg)', borderRadius: 8 }}>
             <Col span={24} style={{ marginBottom: 8 }}>
-              <Text strong style={{ color: 'var(--c-danger)' }}>
-                ⚠ עבודה בחלון מנוחה (36 שעות)
+              <Text strong>
+                עבודה בחלון המנוחה השבועי (36 שעות)
               </Text>
             </Col>
             <Col span={8}>
@@ -270,7 +282,7 @@ const WeekCollapseContent: React.FC<{
             </Col>
             <Col span={8}>
               <Text type="secondary">שעות עבודה בחלון:</Text>
-              <div style={{ color: 'var(--c-danger)', fontWeight: 'bold' }}>
+              <div style={{ fontWeight: 'bold' }}>
                 {formatHours(week.rest_window_work_hours)}
               </div>
             </Col>
@@ -324,11 +336,14 @@ const MonthContent: React.FC<{
                 <span className="ltr-number" style={{ fontSize: '0.85em', color: 'var(--c-text-2)' }}>
                   ({formatDate(week.start_date)} - {formatDate(week.end_date)})
                 </span>
-                <Tag color={week.week_type === 5 ? 'green' : 'blue'}>{week.week_type} ימים</Tag>
+                <Tag color={week.week_type === 5 ? 'green' : 'blue'}>שבוע של {week.week_type} ימי עבודה</Tag>
               </>
             )}
             {week?.is_partial && <Tag color="purple">שבוע חלקי</Tag>}
-            <Tag>{countText(weekShifts.length, 'משמרת אחת', 'משמרות')}</Tag>
+            <Tag>
+              {(shiftsByWeek.get(weekId)?.length ?? weekShifts.length) > weekShifts.length ? 'בחודש זה: ' : ''}
+              {countText(weekShifts.length, 'משמרת אחת', 'משמרות')}
+            </Tag>
             <HoursSummaryTags summary={calcHoursSummary(weekShifts)} />
           </Space>
         ),
