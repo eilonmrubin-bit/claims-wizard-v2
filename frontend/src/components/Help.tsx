@@ -117,6 +117,7 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
       open={open}
       trigger={[]}
       placement="bottomRight"
+      arrow={{ pointAtCenter: true }}
       rootClassName={`help-popover${wide ? ' help-popover-wide' : ''}${pinned ? ' is-pinned' : ''} ${popupClass}`}
       title={
         <div className="help-title">
