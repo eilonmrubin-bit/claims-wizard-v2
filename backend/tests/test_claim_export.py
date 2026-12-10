@@ -39,7 +39,8 @@ def _paragraphs(xml: str) -> list[str]:
 
 def _np(ps: list[str]) -> list[str]:
     """Without the 'not paid at all' lines (TestNotPaid), for tests that look at neighbours."""
-    return [p for p in ps if not p.startswith(("כאמור לעיל, לא שילמה הנתבעת", 'מעבר לשכר הנ"ל לא קיבל'))]
+    return [p for p in ps if not p.startswith(("כאמור לעיל, לא שילמה הנתבעת", 'מעבר לשכר הנ"ל לא קיבל',
+                                                "על בסיס היקף עבודתו זה"))]
 
 
 def _text(xml: str) -> str:
@@ -325,7 +326,8 @@ class TestSeveralPatterns:
         assert text.count("כך למעשה ביצע") == 1
         assert "התובע עבד 5 ימים בשבוע בתקופה הראשונה, ו-4 ימים בשבוע בתקופה השנייה." in text
         assert "בהיקף משרה של 100% בתקופה הראשונה, ובתקופה השנייה – 81%." in text
-        assert "ממוצע של" not in text  # job scope is split, never averaged
+        # job scope is split, never averaged (the hours sentence of the scope section aside)
+        assert "ממוצע של" not in "\n".join(p for p in paras if not p.startswith("על בסיס היקף עבודתו"))
 
     def test_identical_patterns_fill_single_sentence(self):
         base = create_valid_input()
@@ -803,7 +805,7 @@ class TestSalaryWordingAllTypes:
                             days=(0, 1, 2, 3, 4, 5), per_day=self.FRIDAY)
         k = paras.index(self.OT_SENTENCE)
         assert paras[k - 1].startswith("בימי ו'")
-        assert paras[k + 1].startswith("לצרכי התביעה")
+        assert _np(paras)[_np(paras).index(self.OT_SENTENCE) + 1].startswith("לצרכי התביעה")
 
     def test_monthly_absence_deduction(self):
         """User decision 10.12.2026: a monthly wage cut by monthly ÷ N for every absence."""
@@ -899,6 +901,8 @@ class TestClaimPeriodOnly:
             if p.startswith('סה"כ'):
                 total = self._amount(p)
                 break
+            if p.startswith("ולפי שיעור") or "שעות בשיעור" in p:  # the same total again, by rate
+                continue
             years.append(p)
         assert years[0].startswith("2016:")  # the window opens on 06.10.2016
         assert abs(sum(self._amount(y) for y in years) - total) < 0.05
@@ -1044,3 +1048,32 @@ class TestNotPaid:
 
     def test_no_payslips_no_fictitious_component(self):
         assert not any("רכיב פיקטיבי" in p for p in self._ps(payslips="none"))
+
+
+class TestScopeTiersHolidays:
+    """User, 10.12.2026: job-scope section after the work pattern; OT by rate; holidays list."""
+
+    def _ps(self):
+        return [p for p in _paragraphs(_export(_long_ssot("fired", "construction"))) if p.strip()]
+
+    def test_scope_section_after_pattern(self):
+        ps = self._ps()
+        k = next(i for i, p in enumerate(ps) if p.startswith("על בסיס היקף עבודתו זה ועל בסיס חוק שעות עבודה ומנוחה"))
+        assert "שעות חודשיות, מתוכם כ-" in ps[k] and "÷ 42 שעות שבועיות למשרה מלאה = " in ps[k]
+        assert next(i for i, p in enumerate(ps) if p.startswith("ככלל, עבד")) < k
+        pension = next(p for p in ps if "ועל בסיס צווי ההרחבה, היה על הנתבעת להפקיד" in p)
+        assert pension.startswith("בהתאם לאמור בסעיפים ")
+
+    def test_overtime_by_rate_adds_up(self):
+        ps = self._ps()
+        k = ps.index("ולפי שיעור הגמול:")
+        tiers = []
+        for p in ps[k + 1:]:
+            if p.startswith('סה"כ'):
+                total = float(re.findall(r"([\d,]+\.\d\d) ₪", p)[0].replace(",", ""))
+                break
+            tiers.append(float(re.findall(r"= ([\d,]+\.\d\d) ₪", p)[0].replace(",", "")))
+        assert abs(sum(tiers) - total) < 0.05 and all("שעות בשיעור" in p for p in ps[k + 1:k + 1 + len(tiers)])
+
+    def test_vacation_daily_salary_sentence(self):
+        assert any(p.startswith("שכרו היומי של התובע בשלוש השנים האחרונות לעבודתו עמד על ") for p in self._ps())

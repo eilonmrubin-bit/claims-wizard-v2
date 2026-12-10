@@ -911,6 +911,26 @@ class Builder(PeriodSections):
             a[1] += float(m.get("claim_amount") or 0) * m["_f"]
         lines = [self.calc_line(f"{y}: {num(hrs)} שעות נוספות = {money(amt)} ₪")
                  for y, (hrs, amt) in by_year.items() if amt > 0.005]
+        # By rate (user, 10.12.2026): 125% / 150% / 175% / 200%, the claim period only
+        tiers: dict[float, list[float]] = {}
+        for sh in c.s.get("shifts") or []:
+            day = d(sh.get("assigned_day") or sh.get("date"))
+            if day is None:
+                continue
+            f = c.mfrac((day.year, day.month))
+            if f <= 0:
+                continue
+            for pb in sh.get("pricing_breakdown") or []:
+                amt = float(pb.get("claim_amount") or 0)
+                if amt <= 0:
+                    continue
+                t = tiers.setdefault(round(float(pb.get("rate_multiplier") or 0), 4), [0.0, 0.0])
+                t[0] += float(pb.get("hours") or 0) * f
+                t[1] += amt * f
+        if len(tiers) > 1 or (tiers and len(lines) > 1):
+            lines.append(self.calc_line("ולפי שיעור הגמול:"))
+            lines += [self.calc_line(f"{num(hrs)} שעות בשיעור {pct(rate)} = {money(amt)} ₪")
+                      for rate, (hrs, amt) in sorted(tiers.items()) if amt > 0.005]
         lines += self.totals("overtime")
         self.doc.insert_after(p, lines)
 
@@ -1231,7 +1251,11 @@ class Builder(PeriodSections):
             replace_text_in_para(p, "בהתאם לצווי ההרחבה ולותקו הענפי של התובע", VACATION_SOURCE[c.industry] + "," if c.industry in VACATION_SOURCE else "בהתאם לצו ההרחבה")
         if p is not None:
             if len(vals) == 1:
-                fill(p, "שכר יומי", money(vals.pop()))
+                # user, 10.12.2026: no "בהתאם לחוק חופשה שנתית..." opening here
+                for rr in runs(p)[1:]:
+                    _parent_of(p, rr).remove(rr)
+                runs(p)[0].find(q("t")).text = (f"שכרו היומי של התובע בשלוש השנים האחרונות לעבודתו עמד על "
+                                                f"{money(vals.pop())} ₪.")
             else:
                 self.doc.remove(p)
         p = self.para_in(body, "בהתאם להוראות צו ההרחבה זכאי התובע ל-")
@@ -1329,7 +1353,17 @@ class Builder(PeriodSections):
             rpr = first_rpr(p105)
             if rpr is None:
                 rpr = rpr_of_placeholder(p105, "שנה")
-            new = [clone_para(p105, [(f"{yy}- {', '.join(names)}", rpr)]) for yy, names in fell.items()]
+            # not bold, ";" after each line and "." after the last (user, 10.12.2026)
+            rpr = copy.deepcopy(rpr) if rpr is not None else None
+            if rpr is not None:
+                for tag in ("b", "bCs"):
+                    for el in rpr.findall(q(tag)):
+                        rpr.remove(el)
+            items = list(fell.items())
+            new = [clone_para(p105, [(f"{yy}- {', '.join(names)}" + (";" if k < len(items) - 1 else "."), rpr)])
+                   for k, (yy, names) in enumerate(items)]
+            if p104 is not None:
+                replace_text_in_para(p104, "'נפלו'", "חלו")
             self.doc.insert_after(p105, new)
             self.doc.remove(p105)
         else:
@@ -1521,6 +1555,75 @@ class Builder(PeriodSections):
                 f"כך למעשה לא קיבל התובע כל תשלום עבור {lst}.")
         dd.insert_after(anchor, [clone_para(proto, [(text, first_rpr(proto))])])
 
+    def scope_section(self) -> None:
+        """After the work pattern (user wording, 10.12.2026): 'על בסיס היקף עבודתו זה ועל בסיס חוק
+        שעות עבודה ומנוחה ביצע התובע ממוצע של כ-X שעות חודשיות, מתוכם כ-Y שעות המזכות בשכר
+        רגיל,' and the job scope as the app computes it: weekly pattern hours ÷ 42 (job-scope
+        SKILL). Whole months of the claim period only."""
+        from app.export.claim_docx_periods import TAIL, emph_segments
+        from app.export.claim_salary import E
+        c, dd = self.c, self.doc
+        start, causes = dd.starts("תנאי עבודה"), dd.starts("העילות:")
+        if start is None or causes is None:
+            return
+        blocks = dd.blocks
+        area = blocks[blocks.index(start) + 1: blocks.index(causes)]
+        heads = ("ככלל, עבד", "שעות עבודתו של התובע השתנו", "תנאי עבודתו של התובע השתנו")
+        anchor = next((b for b in area if b.tag == q("p") and ptext(b).strip().startswith(heads)), None)
+        if anchor is None:
+            return
+        k = area.index(anchor)
+        for b in area[k + 1:]:
+            lvl = b.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}") if b.tag == q("p") else None
+            if b.tag == q("tbl") or (lvl is not None and lvl.get(q("val")) != "0") or ptext(b).strip() == TAIL:
+                anchor = b
+                continue
+            break
+        full = [m for m in sorted(c.s.get("month_aggregates") or [], key=lambda m: tuple(m["month"]))
+                if int(m.get("employed_days") or 0) == int(m.get("days_in_month") or -1)
+                and c.mfrac(m["month"]) >= 0.9999 and float(m.get("job_scope") or 0) > 0]
+        if not full:
+            return
+        total = sum(float(m.get("total_regular_hours") or 0) + float(m.get("total_ot_hours") or 0) for m in full) / len(full)
+        regular = sum(float(m.get("total_regular_hours") or 0) for m in full) / len(full)
+        week = float(full[0].get("full_time_weekly_hours") or 42)
+        runs_: list[list] = []  # [first month, last month, weekly hours]
+        for m in full:
+            h = round(float(m.get("pattern_weekly_hours") or 0), 2)
+            if runs_ and runs_[-1][2] == h:
+                runs_[-1][1] = m["month"]
+            else:
+                runs_.append([m["month"], m["month"], h])
+
+        def calc(h: float) -> str:
+            return (f"{num(h)} שעות שבועיות לפי דפוס העבודה ÷ {num(week)} שעות שבועיות למשרה מלאה = "
+                    f"{E(num(min(1.0, h / week) * 100, 1) + '%')}")
+
+        lead = (f"על בסיס היקף עבודתו זה ועל בסיס חוק שעות עבודה ומנוחה ביצע התובע ממוצע של "
+                f"{E('כ-' + num(total) + ' שעות חודשיות')}, מתוכם {E('כ-' + num(regular) + ' שעות')} המזכות בשכר רגיל, ")
+        proto = next((b for b in area if b.tag == q("p") and ptext(b).strip().startswith(heads)))
+        rpr = first_rpr(proto)
+        if len(runs_) == 1:
+            new = [clone_para(proto, emph_segments(lead + "ומשכך עמד היקף המשרה של התובע על: " + calc(runs_[0][2]) + ".", rpr))]
+        else:
+            new = [clone_para(proto, emph_segments(lead + "ומשכך עמד היקף המשרה של התובע על:", rpr))]
+            for i, (a, b, h) in enumerate(runs_):
+                from app.export.layout import month_bounds
+                s0, _ = month_bounds(a)
+                _, e1 = month_bounds(b)
+                # a period already named in the claim is referred to by its name
+                from app.export.claim_periods import in_period
+                named = next((k for k, bl in enumerate(self.tl.blocks) if k in self.tl.defined
+                              and bl.start and (bl.start.year, bl.start.month) == (s0.year, s0.month)), None)
+                label = in_period(named) if named is not None else f"מיום {fmt_date(s0)} ועד יום {fmt_date(e1)}"
+                item = clone_para(proto, emph_segments(
+                    f"{label}: {calc(h)}" + (";" if i < len(runs_) - 1 else "."), rpr))
+                lvl = item.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
+                if lvl is not None:
+                    lvl.set(q("val"), "1")
+                new.append(item)
+        dd.insert_after(anchor, new)
+
     def move_framework(self) -> None:
         """"המסגרת הנורמטיבית" after the end-of-employment chapter, right before the causes
         of action, in every claim (user, 10.12.2026)."""
@@ -1577,7 +1680,7 @@ class Builder(PeriodSections):
                     return nums.get(id(b)) or None
             return None
 
-        scope = item_of(lambda t: "היקף משרה" in t)
+        scope = item_of(lambda t: "היקף משרה" in t or "היקף המשרה" in t)
         salary = (item_of(lambda t: "שכר יסוד חודשי" in t)
                   or item_of(lambda t: t.startswith(("בפועל, השתכר", "שכרו של התובע נקבע", "תנאי עבודתו של התובע השתנו"))))
         refs = sorted({x for x in (scope, salary) if x})
@@ -1733,6 +1836,7 @@ class Builder(PeriodSections):
         self.extra_rights()
         self.manual_sections()
         self.no_payment_lines()
+        self.scope_section()
         self.move_framework()
         self.pension_xref()
         self.interest_lines()
