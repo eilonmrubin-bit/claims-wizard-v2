@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { PartialMonth } from './types';
-import { isoDayNumber } from './format';
+import { formatCurrency, formatDate, formatNumber, isoDayNumber } from './format';
 
 /**
  * Where a date range sits relative to the limitation window start.
@@ -55,3 +55,26 @@ export const claimValueStyle = (status: ClaimStatus): CSSProperties => ({
   color: status === 'excluded' ? 'var(--c-text-2)' : 'var(--c-accent)',
   textDecoration: status === 'excluded' ? 'line-through' : 'none',
 });
+/** A row of a breakdown table that the limitation window cuts in the middle */
+export interface PartialRow {
+  /** e.g. "שנת 2019", "שנת העבודה ה-4 (01.02.2019 – 31.01.2020)" */
+  label: string;
+  claimed: number;
+  full: number;
+  /** Share of the employed days inside the window, when the claim is divided by days */
+  fraction?: number | null;
+  /** What was claimed, when it is not "the part from the window start on" (e.g. dated holidays) */
+  claimedWhat?: string;
+}
+
+/** One plain sentence per partly time-barred row, under the table. */
+export const partialSentence = (row: PartialRow, windowStart: string | undefined, unit: 'year' | 'month' = 'year'): string => {
+  const part = unit === 'year' ? 'השנה' : 'החודש';
+  const from = windowStart ? `תקופת התביעה מתחילה ב-${formatDate(windowStart)}, ולכן` : 'לכן';
+  const pct = row.fraction != null && row.fraction > 0 && row.fraction < 1
+    ? ` (${formatNumber(row.fraction * 100, 1)}% מימי ההעסקה ב${part})`
+    : '';
+  const what = row.claimedWhat ?? `נתבע רק החלק שמתאריך זה ואילך${pct}`;
+  return `${row.label}: חלק מ${part} התיישן. ${from} ${what}: ${formatCurrency(row.claimed)} מתוך ${formatCurrency(row.full)}.`;
+};
+
