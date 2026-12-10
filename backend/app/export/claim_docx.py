@@ -670,7 +670,8 @@ class Builder(PeriodSections):
         p = dd.starts("התובע עבד בשרות הנתבעת")
         if p is not None:
             fill(p, "תפקיד", c.cd.get("job_title"))
-            single = not self.employment_sentence(p)
+            self.employment_gaps(p)
+            single = True
             if (single and c.first_day and c.last_day
                     and (c.first_day.year, c.first_day.month) == (c.last_day.year, c.last_day.month)):
                 # Started and ended in the same month: "בחודש X" instead of "from X to X"

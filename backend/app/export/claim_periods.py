@@ -67,6 +67,16 @@ def approx(x: float, places: int = 1) -> str:
     return f"כ-{num(x, places)}"
 
 
+def months_or_days(s: date, e: date) -> str:
+    """Whole months from s to e inclusive ("9 חודשים", "חודש אחד"); under a month, days."""
+    nxt = e + timedelta(days=1)
+    m = (nxt.year - s.year) * 12 + nxt.month - s.month - (1 if nxt.day < s.day else 0)
+    if m >= 1:
+        return "חודש אחד" if m == 1 else f"{m} חודשים"
+    days = (e - s).days + 1
+    return "יום אחד" if days == 1 else f"{days} ימים"
+
+
 def period_name(k: int) -> str:
     return f"התקופה {ORDINALS[k]}" if k < len(ORDINALS) else f"התקופה ה-{k + 1}"
 
@@ -623,19 +633,20 @@ class Timeline:
         return out
 
     # ---------- §2 ----------
-    def employment_text(self) -> str | None:
-        """'בשתי תקופות: מיום X ועד יום Y (להלן: "התקופה הראשונה"), ומיום ...' — only with real
-        gaps. The names are given here only when every employment period is one period of the
-        claim (nothing else changed); otherwise the dates alone, and the periods are named where
-        the salary / hours first mention them."""
+    def gap_items(self) -> list[str] | None:
+        """Employment with real gaps (user, 10.12.2026), one item per period:
+        'מחודש 01/2023 ועד ליום 07/10/2023 (סה"כ: 9 חודשים, להלן: "התקופה הראשונה")'.
+        The names are given here only when every employment period is one period of the
+        claim (nothing else changed); otherwise they are named where the salary / hours
+        first mention them."""
         if not self.named:
             return None
-        n = len(self.periods)
+        out = []
+        for k, (s, e) in enumerate(self.periods):
+            start = f"מחודש {s:%m/%Y}" if s.day == 1 else f"מיום {s:%d/%m/%Y}"
+            total = f"סה\"כ: {months_or_days(s, e)}"
+            name = f', להלן: "{period_name(k)}"' if self.aligned else ""
+            out.append(f"{start} ועד ליום {e:%d/%m/%Y} ({total}{name})")
         if self.aligned:
-            parts = [f'מיום {fmt_date(s)} ועד יום {fmt_date(e)} (להלן: "{period_name(k)}")'
-                     for k, (s, e) in enumerate(self.periods)]
-            self.defined.update(range(n))
-        else:
-            parts = [f"מיום {fmt_date(s)} ועד יום {fmt_date(e)}" for s, e in self.periods]
-        count = f"ב{COUNT_F.get(n, str(n))} תקופות"
-        return f"{count}: " + ", ".join(parts[:-1]) + ", ו" + parts[-1]
+            self.defined.update(range(len(self.periods)))
+        return out
