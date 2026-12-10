@@ -2939,3 +2939,15 @@ html.motion-off { scroll-behavior: auto !important; }
 @media print {
   .results-section-label { display: none; }
 }
+
+/* Settings › עדכונים: result line of the update check */
+.upd-result {
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: 6px;
+  background: var(--c-surface-2);
+}
+.upd-status { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.upd-ok .anticon { color: var(--c-ok, var(--c-accent)); }
+.upd-warn .anticon { color: var(--c-warn); }

@@ -36,7 +36,9 @@ def test_offline_means_no_update(monkeypatch):
     def fail(url):
         raise OSError("offline")
     monkeypatch.setattr(updates, "_fetch_json", fail)
-    assert not updates.check_for_update().available
+    info = updates.check_for_update()
+    assert not info.available
+    assert not info.reachable
 
 
 def test_swap_program(tmp_path):
