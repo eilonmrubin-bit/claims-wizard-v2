@@ -82,6 +82,10 @@ export interface ShiftData {
   net_hours: number;
   threshold: number;
   threshold_reason: string;
+  /** Display: which eve of rest ("ערב שבת", "ערב יום כיפור"); empty if none */
+  eve_name?: string;
+  /** Display: which rest the rest-window hours fall in ("שבת", "שמחת תורה"); empty if none */
+  rest_name?: string;
   regular_hours: number;
   ot_tier1_hours: number;
   ot_tier2_hours: number;
