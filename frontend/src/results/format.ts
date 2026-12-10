@@ -23,7 +23,8 @@ export const formatNumber = (value: number | undefined | null, digits = 2): stri
 };
 
 /** Hours: thousands separators, one decimal. */
-export const formatHours = (value: number | undefined | null): string => formatNumber(value ?? 0, 1);
+// Two decimals, as entered (7.75 hours, not 7.8)
+export const formatHours = (value: number | undefined | null): string => formatNumber(value ?? 0, 2);
 
 // Helper: format currency
 export const formatCurrency = (amount: number | undefined): string => {

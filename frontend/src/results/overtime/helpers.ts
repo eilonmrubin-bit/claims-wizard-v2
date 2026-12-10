@@ -81,7 +81,11 @@ export const calcHoursSummary = (shifts: ShiftData[]) => {
   const ot2 = shifts.reduce((s, sh) => s + sh.ot_tier2_hours, 0);
   const total = shifts.reduce((s, sh) => s + sh.net_hours, 0);
   const claim = shifts.reduce((s, sh) => s + (sh.claim_amount || 0), 0);
-  return { regular, ot1, ot2, total, claim };
+  // Hours inside a rest window (weekly rest or holiday): priced 150%/175%/200%, not "regular"
+  const restRegular = shifts.reduce((s, sh) => s + (sh.rest_window_regular_hours || 0), 0);
+  const restOt1 = shifts.reduce((s, sh) => s + (sh.rest_window_ot_tier1_hours || 0), 0);
+  const restOt2 = shifts.reduce((s, sh) => s + (sh.rest_window_ot_tier2_hours || 0), 0);
+  return { regular, ot1, ot2, total, claim, restRegular, restOt1, restOt2 };
 };
 
 // Aggregate hours by tier across all shifts
