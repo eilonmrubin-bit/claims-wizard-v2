@@ -4,7 +4,6 @@ import {
   Tag,
   Row,
   Col,
-  Tooltip,
   Typography,
   Space,
   Alert,
@@ -176,36 +175,22 @@ const WeekCollapseContent: React.FC<{
     });
   }
 
-  // Combine and sort all dates (current + ghost)
-  const allDates = [...new Set([...Object.keys(shiftsByDate), ...Object.keys(ghostDays)])].sort();
+  // Days of this week that belong to another month: one plain line per month instead of empty rows
+  const otherMonths: { monthName: string; first: string; last: string; count: number }[] = [];
+  Object.keys(ghostDays).sort().forEach((date) => {
+    const g = ghostDays[date];
+    const cur = otherMonths.find(m => m.monthName === g.monthName);
+    if (cur) { cur.last = date; cur.count += g.shifts.length; }
+    else otherMonths.push({ monthName: g.monthName, first: date, last: date, count: g.shifts.length });
+  });
+  const crossesMonths = otherMonths.length > 0;
+
+  const allDates = Object.keys(shiftsByDate).sort();
 
   const dayItems = allDates.map((date) => {
-    const isGhost = !shiftsByDate[date];
     const dayShifts = shiftsByDate[date] || [];
-    const ghostInfo = ghostDays[date];
     const dayOfWeek = dayOfWeekFromDate(date);
 
-    if (isGhost && ghostInfo) {
-      // Ghost day - show grayed out
-      return {
-        key: date,
-        label: (
-          <Tooltip title={`יום זה שייך לחודש ${ghostInfo.monthName}`}>
-            <Space style={{ opacity: 0.5, color: 'var(--c-text-2)' }}>
-              <CalendarOutlined />
-              <span style={{ fontWeight: 500 }}>{dayOfWeek}</span>
-              <span className="ltr-number">{formatDate(date)}</span>
-              <Tag color="default">{countText(ghostInfo.shifts.length, 'משמרת אחת', 'משמרות')}</Tag>
-              <Tag color="default">{ghostInfo.monthName}</Tag>
-            </Space>
-          </Tooltip>
-        ),
-        children: null,
-        collapsible: 'disabled' as const,
-      };
-    }
-
-    // Normal day
     return {
       key: date,
       label: (
@@ -228,11 +213,16 @@ const WeekCollapseContent: React.FC<{
     <div>
       {/* Week info */}
       <div style={{ marginBottom: 16, padding: '12px 16px', background: 'rgba(154, 123, 47, 0.05)', borderRadius: 8 }}>
+        {crossesMonths && (
+          <Text strong style={{ display: 'block', marginBottom: 8 }}>
+            סיכום השבוע כולו, <span className="ltr-number">{formatDate(week.start_date)}</span> עד <span className="ltr-number">{formatDate(week.end_date)}</span>:
+          </Text>
+        )}
         <Row gutter={16}>
           <Col span={6}>
             <Text type="secondary">סוג שבוע:</Text>
             <div>
-              <Tag color={week.week_type === 5 ? 'green' : 'blue'}>{week.week_type} ימים</Tag>
+              <Tag color={week.week_type === 5 ? 'green' : 'blue'}>שבוע של {week.week_type} ימי עבודה</Tag>
               {week.is_partial && <Tag color="purple">שבוע חלקי</Tag>}
             </div>
           </Col>
@@ -290,6 +280,15 @@ const WeekCollapseContent: React.FC<{
 
       {/* Days collapse */}
       <Collapse items={dayItems} />
+      {otherMonths.map((m) => (
+        <div key={m.monthName} className="partial-notes">
+          {'בשבוע זה עוד '}{m.count === 1 ? 'משמרת אחת' : `${m.count} משמרות`}{' '}
+          {m.first === m.last
+            ? <>ב-<span className="ltr-number">{formatDate(m.first)}</span></>
+            : <>בימים <span className="ltr-number">{formatDate(m.first)}</span> עד <span className="ltr-number">{formatDate(m.last)}</span></>}
+          {m.count === 1 ? ', והיא מוצגת' : ', והן מוצגות'} בחודש {m.monthName}.
+        </div>
+      ))}
     </div>
   );
 };
@@ -324,11 +323,14 @@ const MonthContent: React.FC<{
                 <span className="ltr-number" style={{ fontSize: '0.85em', color: 'var(--c-text-2)' }}>
                   ({formatDate(week.start_date)} - {formatDate(week.end_date)})
                 </span>
-                <Tag color={week.week_type === 5 ? 'green' : 'blue'}>{week.week_type} ימים</Tag>
+                <Tag color={week.week_type === 5 ? 'green' : 'blue'}>שבוע של {week.week_type} ימי עבודה</Tag>
               </>
             )}
             {week?.is_partial && <Tag color="purple">שבוע חלקי</Tag>}
-            <Tag>{countText(weekShifts.length, 'משמרת אחת', 'משמרות')}</Tag>
+            <Tag>
+              {(shiftsByWeek.get(weekId)?.length ?? weekShifts.length) > weekShifts.length ? 'בחודש זה: ' : ''}
+              {countText(weekShifts.length, 'משמרת אחת', 'משמרות')}
+            </Tag>
             <HoursSummaryTags summary={calcHoursSummary(weekShifts)} />
           </Space>
         ),
