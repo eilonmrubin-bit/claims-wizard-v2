@@ -459,7 +459,8 @@ def _compute_avg_daily_salary(
             continue
 
         # Use work_days_count as the weight
-        work_days = Decimal(str(pmr.work_days_count)) if pmr.work_days_count else Decimal("1")
+        # Weighted by work days: a month without a work day adds nothing to the average
+        work_days = Decimal(str(pmr.work_days_count or 0))
         daily_salary = pmr.salary_daily if pmr.salary_daily else Decimal("0")
 
         total_weighted += daily_salary * work_days
@@ -478,6 +479,7 @@ def compute_vacation(
     seniority_totals: SeniorityTotals,
     birth_year: int | None = None,
     right_toggles: dict | None = None,
+    employer_resets: list[date] | None = None,
 ) -> VacationResult:
     """Compute annual vacation entitlement.
 
@@ -509,8 +511,12 @@ def compute_vacation(
     grand_total_days = Decimal("0")
     grand_total_value = Decimal("0")
 
-    # Track months worked at this employer (for employer-based seniority)
+    # Track months worked at the defendant: in total (industry seniority, never reset) and
+    # since the last reset (employer seniority: a break longer than 6 months restarts it,
+    # user decision 10.12.2026, seniority/SKILL.md)
+    defendant_months_before_year = 0
     employer_months_before_year = 0
+    resets = sorted(employer_resets or [])
 
     for year in range(emp_start.year, emp_end.year + 1):
         jan1 = date(year, 1, 1)
@@ -529,10 +535,22 @@ def compute_vacation(
             or _has_gap_in_range(year_start, year_end, employment_periods)
         )
 
+        # Break longer than 6 months: employer seniority restarts at the reset date. With no
+        # work earlier in the year, the whole year starts from employer seniority 1.
+        reset_in_year = max((r for r in resets if year_start <= r <= year_end), default=None)
+        split_at_reset = False
+        if reset_in_year is not None:
+            if reset_in_year > year_start and _count_work_days_in_year(
+                year, year_start, _add_days(reset_in_year, -1), work_patterns, employment_periods,
+            )[0] > 0:
+                split_at_reset = True
+            else:
+                employer_months_before_year = 0
+
         # Compute seniority at start of year
         if uses_industry_seniority:
             # Industry seniority: prior + months worked at defendant before this year
-            seniority_months = prior_months + employer_months_before_year
+            seniority_months = prior_months + defendant_months_before_year
         else:
             # Employer seniority: just months worked at defendant before this year
             seniority_months = employer_months_before_year
@@ -600,6 +618,27 @@ def compute_vacation(
 
                 weighted_base_days = weight_before * weighted_under + weight_after * weighted_over
 
+        # A reset inside the year after work earlier in the same year: the part from the
+        # reset on starts again from employer seniority 1; the year is split by work days.
+        if split_at_reset and not age_55_split:
+            before_end = _add_days(reset_in_year, -1)
+            days_a, _ = _count_work_days_in_year(year, year_start, before_end, work_patterns, employment_periods)
+            days_b, _ = _count_work_days_in_year(year, reset_in_year, year_end, work_patterns, employment_periods)
+            if days_a and days_b:
+                seg_a = _compute_week_type_segments(
+                    year, year_start, before_end, work_patterns,
+                    industry, seniority_years, is_55_plus, employer_seniority_years,
+                )
+                seg_b = _compute_week_type_segments(
+                    year, reset_in_year, year_end, work_patterns, industry,
+                    seniority_years if uses_industry_seniority else 1, is_55_plus, 1,
+                )
+                total = Decimal(days_a + days_b)
+                weighted_base_days = (
+                    Decimal(days_a) / total * sum((g.weighted_days for g in seg_a), Decimal("0"))
+                    + Decimal(days_b) / total * sum((g.weighted_days for g in seg_b), Decimal("0"))
+                )
+
         # Compute partial fraction
         actual_days, full_year_days = _count_work_days_in_year(
             year, year_start, year_end, work_patterns, employment_periods
@@ -654,8 +693,14 @@ def compute_vacation(
         # Update employer months for next year
         # Count months worked in this year at defendant
         # Distinct months: a month split into several PMRs counts once
-        months_in_year = len({pmr.month for pmr in period_month_records if pmr.month[0] == year})
-        employer_months_before_year += months_in_year
+        year_months = {pmr.month for pmr in period_month_records if pmr.month[0] == year}
+        defendant_months_before_year += len(year_months)
+        if reset_in_year is not None:
+            # Employer seniority restarts at the reset: only the months from it on count
+            r = reset_in_year
+            employer_months_before_year = len({m for m in year_months if m >= (r.year, r.month)})
+        else:
+            employer_months_before_year += len(year_months)
 
     return VacationResult(
         entitled=True,

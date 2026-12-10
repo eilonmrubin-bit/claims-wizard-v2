@@ -480,6 +480,8 @@ SSOT.seniority_monthly: List<{
   at_defendant_years_cumulative: decimal // at_defendant_cumulative ÷ 12
   total_industry_cumulative: integer     // prior + at_defendant_cumulative
   total_industry_years_cumulative: decimal // total_industry_cumulative ÷ 12
+  employer_seniority_cumulative: integer  // ותק אצל המעסיק מאז האיפוס האחרון (הפסקה של יותר מ-6 חודשים מאפסת, seniority/SKILL.md)
+  employer_seniority_years_cumulative: decimal // employer_seniority_cumulative ÷ 12
 }>
 
 SSOT.seniority_totals: {
@@ -489,6 +491,8 @@ SSOT.seniority_totals: {
   at_defendant_years: decimal
   total_industry_months: integer         // סה"כ ותק ענפי
   total_industry_years: decimal
+  employer_seniority_months: integer     // ותק אצל המעסיק מאז האיפוס האחרון
+  employer_seniority_resets: List<date>  // תחילת כל תקופה שהתחילה מאפס (הפסקה של יותר מ-6 חודשים)
 
   // שיטה ג — רשומות מת"ש (לתצוגה וביקורת)
   matash_records: List<{

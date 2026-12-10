@@ -58,7 +58,7 @@ Decided by the user (08.12.2026). Each industry has two switches, so a future in
 ## Step 1 — Waiting Period (only when `waiting_period=true`)
 
 - If total employment duration < 1 complete year → `entitled = False`, result = 0.
-  Duration = **12 whole months fully employed**, counted from the start date (not a fixed 365 days: 01.01–30.12 of a leap year is not a full year). A break between periods counts nowhere (user decision 10.12.2026). 6 + 3 months over a 15-month span → not entitled.
+  Duration = **one full year of employed time** within a continuous employment (not a fixed 365 days: 01.01–30.12 of a leap year is not a full year). A break counts for nothing (user decision 10.12.2026): 6 + 3 months over a 15-month span → not entitled. After a break longer than 6 months the waiting year starts again (§Step 2, Breaks); a continuous employment that does not complete it gets nothing, while earlier employments keep their years.
 - If total employment duration ≥ 1 year → `entitled = True`.
   - All employment years (including year 1) are included in the calculation.
   - Year 1 entitlement is NOT forfeited — it accrues retroactively from day 1 of employment.
@@ -81,7 +81,13 @@ The employment end date is the last day worked (inclusive): 01.01–30.06 = 6 wh
 
 "Whole months" = same definition as in the seniority module: a month counts only if fully completed from the day-of-month of employment start. See seniority skill for exact month-counting logic.
 
-**Gap between employment periods** (decided by the user, 08.12.2026): an employment year that spans a gap is partial — it counts only the whole months of that year the worker was actually employed. Example: year 05.2020–04.2021 with employment only in 01–04.2021 → `partial_fraction = 4/12`.
+**Breaks between employment periods** (user decisions 10.12.2026, replace the 08.12.2026 rule of a partial year that spans a gap):
+
+1. **A break counts for nothing.** Years are measured in employed time: the break days are removed, so the anniversary moves forward by the length of the break. Year 1 of 01–06.2023 + 2024 = 181 employed days of 2023 + 184 of 2024 (to 02.07.2024); year 2 = 03.07–31.12.2024 = 6 whole months. Whole months of a partial year are counted on the employed-time calendar.
+2. **A break longer than 6 months** (seniority/SKILL.md §Break Between Employment Periods) starts a **new continuous employment**: seniority at this employer resets, so the waiting year (Step 1) must be completed again and the table row restarts at 1 (`seniority_basis = employer`). The earlier employment keeps the years it earned. With `seniority_basis = industry`, the row continues: industry seniority is never reset (prior + whole months of the earlier employments, not the break).
+3. A break of up to 6 months does not reset: the years simply continue after it (rule 1).
+
+Each year's `year_start` / `year_end` are its real first and last employed dates. Job scope (Step 5) and the day-value split (Step 6) use the employed days of that range.
 
 ---
 

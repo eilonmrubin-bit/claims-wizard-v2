@@ -350,3 +350,27 @@ def check_no_industry_records(
         if record.industry.lower() == target_industry.lower():
             return False
     return True
+
+
+def apply_employer_seniority_resets(
+    monthly: list[SeniorityMonthly],
+    totals: SeniorityTotals,
+    resets: list[date],
+) -> None:
+    """Fill seniority at this employer, which restarts at 0 after a break longer than 6 months.
+
+    `resets` = first day of each continuous employment after such a break
+    (app.utils.employment_breaks.reset_dates). Industry seniority is untouched.
+    See seniority/SKILL.md §Break Between Employment Periods.
+    """
+    reset_months = {(d.year, d.month) for d in resets}
+    cumulative = 0
+    for sm in monthly:
+        if sm.month in reset_months:
+            cumulative = 0
+        if sm.worked:
+            cumulative += 1
+        sm.employer_seniority_cumulative = cumulative
+        sm.employer_seniority_years_cumulative = _months_to_years(cumulative)
+    totals.employer_seniority_months = cumulative if monthly else totals.at_defendant_months
+    totals.employer_seniority_resets = list(resets)

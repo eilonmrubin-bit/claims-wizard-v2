@@ -600,6 +600,9 @@ class SeniorityMonthly:
     at_defendant_years_cumulative: Decimal = Decimal("0")
     total_industry_cumulative: int = 0
     total_industry_years_cumulative: Decimal = Decimal("0")
+    # Seniority at this employer since the last reset (break > 6 months, seniority/SKILL.md)
+    employer_seniority_cumulative: int = 0
+    employer_seniority_years_cumulative: Decimal = Decimal("0")
 
 
 @dataclass
@@ -624,6 +627,8 @@ class SeniorityTotals:
     at_defendant_years: Decimal = Decimal("0")
     total_industry_months: int = 0
     total_industry_years: Decimal = Decimal("0")
+    employer_seniority_months: int = 0           # since the last reset
+    employer_seniority_resets: list[date] = field(default_factory=list)
     matash_records: list[MatashRecord] | None = None
 
 
