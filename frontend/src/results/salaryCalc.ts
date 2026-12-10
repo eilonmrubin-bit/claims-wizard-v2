@@ -1,0 +1,90 @@
+import type { PeriodMonthRecord } from './types';
+import { formatCurrency, formatNumber } from './format';
+
+/**
+ * The salary calculation steps in full sentences (user, 10.12.2026), for the results'
+ * "איך חושב השכר" drawer. Display only: every number comes from the SSOT record.
+ */
+
+const NET_TO_GROSS = 1.12;
+const MONTHLY_HOURS = 182;
+
+/** Hours: up to two decimals, no trailing zeros ("7.75", "8", "8.4"). */
+const hrs = (h: number): string => formatNumber(h, 2).replace(/\.?0+$/, '');
+
+const daysWord = (n: number): string => (n === 1 ? 'יום אחד' : `${n} ימים`);
+
+const UNIT: Record<string, string> = { daily: 'ליום', hourly: 'לשעה', monthly: 'לחודש', per_shift: 'למשמרת' };
+
+/** "(10 ימים × 7.75 שעות + יום אחד × 4.75 שעות) ÷ 11 ימים" */
+const averageExplained = (lengths: [number, number][]): string => {
+  const total = lengths.reduce((s, [, c]) => s + c, 0);
+  const parts = lengths.map(([h, c]) => `${daysWord(c)} × ${hrs(h)} שעות`);
+  return `(${parts.join(' + ')}) ÷ ${daysWord(total)}`;
+};
+
+export function salaryCalcSteps(r: PeriodMonthRecord): string[] {
+  const type = r.salary_input_type;
+  const net = r.salary_input_net_or_gross === 'net';
+  const unit = UNIT[type] ?? '';
+  const steps: string[] = [];
+  const unitHours = r.salary_unit_hours ?? 0;
+  const dayHours = r.salary_day_hours ?? 0;
+  const lengths = r.pattern_day_lengths ?? [];
+  const daysTotal = lengths.reduce((s, [, c]) => s + c, 0);
+
+  steps.push(`השכר שהוזן: ${formatCurrency(r.salary_input_amount)} ${net ? 'נטו ' : ''}${unit}.`);
+  if (net) {
+    steps.push(`שכר נטו מומר לברוטו בתוספת 12%: ${formatCurrency(r.salary_input_amount)} × ${NET_TO_GROSS} = ${formatCurrency(r.salary_gross_amount)} ${unit}.`);
+  } else {
+    steps.push('השכר הוזן בברוטו, ולכן אין המרה.');
+  }
+
+  // The hours the wage is divided by
+  if (type === 'daily' || type === 'per_shift') {
+    const what = type === 'daily' ? 'ביום' : 'במשמרת';
+    const basis = r.salary_hours_basis;
+    if (basis === 'regular') {
+      const regular = lengths.find(([h]) => Math.abs(h - dayHours) < 1e-6);
+      // A weekly pattern counts its days; a cyclic / statistical one counts every date it was
+      // translated into, so it gets a percentage
+      const share = !regular || !daysTotal ? ''
+        : daysTotal <= 14 ? ` (${regular[1]} מתוך ${daysWord(daysTotal)} בדפוס)`
+          : ` (${Math.round((regular[1] / daysTotal) * 100)}% מימי הדפוס)`;
+      steps.push(`השכר מחולק בשעות יום העבודה הרגיל, כלומר אורך היום שחל ברוב ימי הדפוס${share}: ${hrs(unitHours)} שעות ${what}.`);
+    } else if (basis === 'full_day') {
+      steps.push(`שכר גלובלי משלם לכל היותר על יום עבודה מלא לפי החוק (8.4 שעות, ובשבוע של שישה ימים 8 שעות), ולכן השכר מחולק ב-${hrs(unitHours)} שעות ${what}.`);
+    } else {
+      const why = basis === 'no_regular_day'
+        ? 'אין יום עבודה רגיל (אף אורך יום לא חל ברוב ימי הדפוס), ולכן השכר מחולק בממוצע השעות של הדפוס'
+        : 'נבחר "ממוצע הדפוס", ולכן השכר מחולק בממוצע השעות של הדפוס';
+      const how = lengths.length > 1 && type === 'daily' ? `: ${averageExplained(lengths)} = ${hrs(unitHours)} שעות ביום` : `: ${hrs(unitHours)} שעות ${what}`;
+      steps.push(`${why}${how}.`);
+    }
+  } else if (type === 'monthly') {
+    const scope = unitHours / MONTHLY_HOURS;
+    steps.push(scope < 0.9995
+      ? `שכר חודשי משלם על ${MONTHLY_HOURS} שעות במשרה מלאה. היקף המשרה לפי הדפוס הוא ${formatNumber(scope * 100, 1)}%, ולכן השכר מחולק ב-${hrs(unitHours)} שעות.`
+      : `שכר חודשי משלם על ${MONTHLY_HOURS} שעות במשרה מלאה, ולכן השכר מחולק ב-${MONTHLY_HOURS} שעות.`);
+  }
+
+  // Minimum wage
+  if (r.minimum_applied) {
+    steps.push(`השכר נמוך משכר המינימום (${formatCurrency(r.minimum_wage_value)} ${unit}), ולכן החישוב נעשה לפי שכר המינימום.`);
+  } else {
+    steps.push('השכר גבוה משכר המינימום, ולכן אין השלמה.');
+  }
+
+  // The results
+  const base = r.effective_amount;
+  if (type === 'hourly') {
+    steps.push(`שכר שעתי: ${formatCurrency(r.salary_hourly)}.`);
+  } else if (unitHours > 0) {
+    steps.push(`שכר שעתי: ${formatCurrency(base)} ÷ ${hrs(unitHours)} שעות = ${formatCurrency(r.salary_hourly)}.`);
+  }
+  if (dayHours > 0) {
+    steps.push(`שכר יומי: ${formatCurrency(r.salary_hourly)} × ${hrs(dayHours)} שעות = ${formatCurrency(r.salary_daily)}.`);
+  }
+  steps.push(`שכר חודשי למשרה מלאה: ${formatCurrency(r.salary_hourly)} × ${MONTHLY_HOURS} שעות = ${formatCurrency(r.salary_monthly)}.`);
+  return steps;
+}

@@ -545,6 +545,14 @@ class PeriodMonthRecord:
     # Daily / per-shift wage: no day length holds a strict majority of the pattern's days,
     # so the pattern average was used instead of the regular day (user, 10.12.2026)
     no_regular_day: bool = False
+    # Display only (the results' calculation drawer): the hours the input was divided by,
+    # the hours of a day's pay, how they were chosen ("regular" | "average" |
+    # "no_regular_day" | "full_day" for daily / per-shift, else the salary type) and the
+    # pattern's day lengths [[net hours, number of days], ...] (daily / per-shift).
+    salary_unit_hours: Decimal = Decimal("0")
+    salary_day_hours: Decimal = Decimal("0")
+    salary_hours_basis: str = ""
+    pattern_day_lengths: list = field(default_factory=list)
     # Monthly (global) salary pays for 182 × scope regular hours only: every overtime
     # hour was unpaid → claimed in full (user decision 09.12.2026)
     overtime_base_unpaid: bool = False

@@ -425,6 +425,10 @@ SSOT.period_month_records: List<{
   salary_monthly: decimal                // חודשי
   daily_pay_covers_hours: decimal?       // שכר גלובלי יומי/למשמרת בדפוס שבועי קבוע: היום המלא שהשכר משלם (8.4 / 8). אחרת null
   no_regular_day: boolean                // שכר יומי/למשמרת: אין אורך יום שחל ברוב ימי הדפוס, ולכן חושב לפי ממוצע הדפוס
+  salary_unit_hours: decimal             // לתצוגה: השעות שבהן חולק הקלט (שעות יום/משמרת, 182 × היקף, 1 לשעתי)
+  salary_day_hours: decimal              // לתצוגה: שעות היום שמהן נבנה השכר היומי
+  salary_hours_basis: string             // לתצוגה: regular | average | no_regular_day | full_day (יומי/למשמרת), אחרת סוג השכר
+  pattern_day_lengths: List<[decimal, int]>  // לתצוגה: אורכי ימי הדפוס וכמה ימים מכל אורך (יומי/למשמרת)
   overtime_base_unpaid: boolean          // שכר גלובלי חודשי: כל שעה נוספת נתבעת במלואה (בסיס + תוספת)
 }>
 ```

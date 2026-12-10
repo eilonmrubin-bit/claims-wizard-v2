@@ -560,6 +560,14 @@ export interface PeriodMonthRecord {
   salary_hourly: number;
   salary_daily: number;
   salary_monthly: number;
+  /** The hours the input was divided by (day / shift hours, 182 × scope, 1 for hourly) */
+  salary_unit_hours?: number;
+  /** The hours of a day's pay (hourly × these = salary_daily) */
+  salary_day_hours?: number;
+  /** How the hours were chosen: regular | average | no_regular_day | full_day (daily / per shift), else the salary type */
+  salary_hours_basis?: string;
+  /** The pattern's day lengths: [net hours, number of days] (daily / per shift) */
+  pattern_day_lengths?: [number, number][];
 }
 
 export interface MonthAggregate {
