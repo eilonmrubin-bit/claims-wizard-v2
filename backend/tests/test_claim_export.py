@@ -238,13 +238,16 @@ class TestSeveralPatterns:
         p1 = {**wp, "id": "p1", "end": "2023-03-31"}
         p2 = {**wp, "id": "p2", "start": "2023-04-01", "work_days": wp["work_days"][:4]}
         paras = _paragraphs(_export(_computed_ssot(termination_reason="fired", work_patterns=[p1, p2])))
-        line = next(p for p in paras if p.startswith("בתחילת עבודתו עבד התובע"))
-        assert line.startswith("בתחילת עבודתו עבד התובע חמישה ימים בשבוע ושעות העבודה הרגילות")
-        assert " מיום 01.04.2023 עבד התובע ארבעה ימים בשבוע" in line
-        assert line.count("כך למעשה") == 1
+        # User 10.12.2026: a new period at every change, dated and named at its first mention
         text = "\n".join(paras)
-        assert "התובע עבד 5 ימים בשבוע בתחילת עבודתו, ו-4 ימים בשבוע מיום 01.04.2023." in text
-        assert "בהיקף משרה של 100% בתחילת עבודתו, ומיום 01.04.2023 – 81%." in text
+        assert "שעות עבודתו של התובע השתנו במהלך תקופת עבודתו, וכדלהלן:" in paras
+        assert ('בתקופה שמיום 01.01.2023 ועד ליום 31.03.2023 (להלן: "התקופה הראשונה") – ימים א\'-ה\': בין השעה '
+                '08:00 לשעה 17:00 (וסה"כ 8.5 שעות עבודה בפועל לאחר ניכוי זמן הפסקות);') in paras
+        assert ('בתקופה שמיום 01.04.2023 ועד ליום 30.06.2023 (להלן: "התקופה השנייה") – ימים א\'-ד\': בין השעה '
+                '08:00 לשעה 17:00 (וסה"כ 8.5 שעות עבודה בפועל לאחר ניכוי זמן הפסקות).') in paras
+        assert text.count("כך למעשה") == 1
+        assert "התובע עבד 5 ימים בשבוע בתקופה הראשונה, ו-4 ימים בשבוע בתקופה השנייה." in text
+        assert "בהיקף משרה של 100% בתקופה הראשונה, ובתקופה השנייה – 81%." in text
         assert "ממוצע של" not in text  # job scope is split, never averaged
 
     def test_identical_patterns_fill_single_sentence(self):
@@ -396,7 +399,7 @@ class TestPeriodWording:
         t = _weekly(wp)
         assert t.body == ("ארבעה ימים בשבוע: בימים ב'-ג' מהשעה 15:00 ועד לשעה 23:00 כשבאמצע קיבל הפסקת אוכל "
                           "בת חצי שעה, ובימים ו'-ש' מהשעה 15:00 ועד לשעה 22:00 (סה\"כ 29 שעות נטו בשבוע)")
-        assert t.hours_short == "ב'-ג' 15:00-23:00; ו'-ש' 15:00-22:00"
+        assert t.hours_short == "ב'-ג' 15:00-23:00, 30 דקות הפסקה; ו'-ש' 15:00-22:00"
 
     def test_real_gap_names_the_periods(self):
         base = create_valid_input()
@@ -408,7 +411,8 @@ class TestPeriodWording:
         text = "\n".join(paras)
         assert ('בשתי תקופות: מיום 01.01.2023 ועד יום 28.02.2023 (להלן: "התקופה הראשונה"), ומיום 01.04.2023 '
                 'ועד יום 30.06.2023 (להלן: "התקופה השנייה"), אז פיטרה הנתבעת את התובע. בין התקופות [הסבר להפסקה בעבודה].') in text
-        assert "בתקופה הראשונה השתכר התובע שכר שעתי של 50.00 ₪ לשעה, ובתקופה השנייה – 55.00 ₪ לשעה." in text
+        assert "שכרו של התובע נקבע על בסיס שעתי והשתנה במהלך תקופת עבודתו, וכדלהלן:" in text
+        assert "בתקופה הראשונה – 50.00 ₪ לשעה;" in text and "בתקופה השנייה – 55.00 ₪ לשעה." in text
         assert "בתקופה הראשונה על 425.00 ₪ ובתקופה השנייה על 467.50 ₪" in text
         assert "כששכרו השעתי עומד על 50.00 ₪ ו-55.00 ₪ בהתאמה" in text
         assert "[הסבר להפסקה בעבודה]" in text
@@ -422,13 +426,13 @@ class TestPeriodWording:
                           {**st, "id": "s3", "start": "2023-05-01", "amount": "60"}],
             work_patterns=[{**wp, "id": "p1", "end": "2023-03-31"}, {**wp, "id": "p2", "start": "2023-04-01", "work_days": wp["work_days"][:4]}]))
         text = _text(xml)
-        assert "תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו, וכדלהלן:" in text
+        assert "תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו והיו כדלהלן:" in text
         tables = re.findall(r"<w:tbl>.*?</w:tbl>", xml, re.S)
         rows = [[("".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", tc))) for tc in re.findall(r"<w:tc>.*?</w:tc>", tr, re.S)]
                 for tr in re.findall(r"<w:tr[ >].*?</w:tr>", tables[-1], re.S)]
-        assert rows[0] == ["מס'", "מיום", "עד יום", "שכר", "ימי עבודה בשבוע", "שעות", "היקף משרה"]
-        assert rows[1] == ["1", "01.01.2023", "28.02.2023", "50.00 ₪ לשעה", "5", "08:00-17:00, הפסקה חצי שעה", "100%"]
-        assert rows[4] == ["4", "01.05.2023", "30.06.2023", "60.00 ₪ לשעה", "4", "08:00-17:00, הפסקה חצי שעה", "81%"]
+        assert rows[0] == ["תקופה", "מיום", "עד יום", "שכר", "ימי עבודה", "שעות עבודה", "היקף משרה"]
+        assert rows[1] == ["ראשונה", "01.01.2023", "28.02.2023", "50.00 ₪ לשעה", "5", "08:00-17:00, 30 דקות הפסקה", "100%"]
+        assert rows[4] == ["רביעית", "01.05.2023", "30.06.2023", "60.00 ₪ לשעה", "4", "08:00-17:00, 30 דקות הפסקה", "81%"]
         assert "ימי העבודה של התובע בשבוע כמפורט בטבלה לעיל." in text
         assert "בהיקף משרה כמפורט בטבלה לעיל." in text
         assert "כאמור, עמד שכרו של התובע (בניגוד לנרשם בתלוש השכר) כמפורט בטבלה לעיל" in text
@@ -495,8 +499,8 @@ class TestPeriodWording:
         text = "\n".join(self._paras(
             work_patterns=[{**wp, "id": "p1", "end": "2023-03-31"}, {**wp, "id": "p2", "start": "2023-04-01", "work_days": wp["work_days"][:4]}],
             claim_document={"plaintiff_gender": "female"}))
-        assert "בתחילת עבודתה עבדה התובעת חמישה ימים" in text
-        assert "התובעת עבדה 5 ימים בשבוע בתחילת עבודתה" in text
+        assert "שעות עבודתה של התובעת השתנו במהלך תקופת עבודתה" in text
+        assert "התובעת עבדה 5 ימים בשבוע בתקופה הראשונה" in text
         assert "כאמור, עמד שכרה של התובעת" in text or "שכרה" in text
 
 
@@ -593,10 +597,11 @@ class TestDailySalaryWording:
         xml = _export(_computed_ssot(termination_reason="fired", work_patterns=[wp], salary_tiers=[st]))
         paras = [p for p in _paragraphs(xml) if p.strip()]
         k = paras.index("בפועל, השתכר התובע שכר יומי גלובלי נטו של 500.00 ₪ נטו ליום עבודה.")
-        assert paras[k + 1:k + 6] == [
+        assert paras[k + 1:k + 7] == [
             "ככלל, עבד התובע עפ\"י דפוס קבוע של שישה ימי עבודה בשבוע, וכדלהלן:",
             "בימים א'-ה': מהשעה 08:30 ועד לשעה 17:00 (וסה\"כ: 7.75 שעות עבודה ביום לאחר ניכוי הפסקות של 45 דקות);",
             "בימי ו': מהשעה 08:30 ועד לשעה 14:00 (וסה\"כ: 4.75 שעות עבודה ביום לאחר ניכוי הפסקות של 45 דקות).",
+            "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות רבות במהלך חודשי עבודתו.",
             "לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% משכר זה "
             "וכן על בסיס דפוס העבודה העיקרי בו עבד (קרי, עבודה בהיקף של 7.75 שעות ביום). "
             "משכך, עמד שכרו השעתי (נטו) של התובע על 64.516 ₪ נטו לשעה.",
@@ -630,9 +635,26 @@ class TestSalaryWordingAllTypes:
 
     def test_hourly_net(self):
         text = "\n".join(self._paras(dict(amount="40", type="hourly", net_or_gross="net")))
-        assert "בפועל, השתכר התובע שכר שעתי נטו של 40.00 ₪ נטו לשעה." in text
+        assert "בפועל, השתכר התובע, בשירות הנתבעת, שכר שעתי נטו של 40.00 ₪ נטו לשעה." in text
         assert ("ומשכך עמד שכרו השעתי ברוטו של התובע על 44.800 ₪, שכרו היומי (לפי 8 שעות עבודה) על 358.40 ₪ "
                 "ברוטו ושכר יסוד חודשי ברוטו (לפי 182 שעות) על 8,153.60 ₪ ברוטו.") in text
+
+    OT_SENTENCE = "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות רבות במהלך חודשי עבודתו."
+
+    def test_no_overtime_no_overtime_sentence(self):
+        """5 days × 8 hours: no overtime, so no overtime sentence (user, 10.12.2026)."""
+        paras = self._paras(dict(amount="40", type="hourly", net_or_gross="net"))
+        assert "ככלל, עבד התובע חמישה ימים בשבוע ושעות העבודה הרגילות של התובע היו מהשעה 08:00 ועד לשעה 16:30 " \
+               "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (סה\"כ 8 שעות נטו)." in paras
+        assert not any(self.OT_SENTENCE in p for p in paras)
+
+    def test_overtime_sentence_after_day_kinds(self):
+        """6 days, 45 hours a week: overtime, so the sentence follows the list of day kinds."""
+        paras = self._paras(dict(amount="45", type="hourly", net_or_gross="gross"),
+                            days=(0, 1, 2, 3, 4, 5), per_day=self.FRIDAY)
+        k = paras.index(self.OT_SENTENCE)
+        assert paras[k - 1].startswith("בימי ו'")
+        assert paras[k + 1].startswith("לצרכי התביעה")
 
     def test_hourly_varying_explains_average(self):
         text = "\n".join(self._paras(dict(amount="45", type="hourly", net_or_gross="gross"),

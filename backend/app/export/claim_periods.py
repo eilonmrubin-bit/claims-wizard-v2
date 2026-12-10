@@ -71,6 +71,13 @@ def period_name(k: int) -> str:
     return f"התקופה {ORDINALS[k]}" if k < len(ORDINALS) else f"התקופה ה-{k + 1}"
 
 
+def _short_shift(sh) -> str:
+    """The table's hours: "08:00-17:00, 30 דקות הפסקה" (user, 10.12.2026: minutes)."""
+    out = ", ".join(f"{st}-{en}" for st, en, _ in sh)
+    brk = sum(b for _, _, b in sh)
+    return out + (f", {round(brk)} דקות הפסקה" if brk else "")
+
+
 def in_period(k: int) -> str:
     """"בתקופה הראשונה" (the definite article drops after ב)."""
     return f"בתקופה {ORDINALS[k]}" if k < len(ORDINALS) else f"בתקופה ה-{k + 1}"
@@ -188,14 +195,11 @@ def _weekly(wp: dict) -> PatternText | None:
         sh = groups[0][1]
         body = (f"{word} בשבוע ושעות העבודה הרגילות של התובע היו {_shift_words(sh)}"
                 f" (סה\"כ {num(_net_hours(sh))} שעות נטו)")
-        short = ", ".join(f"{st}-{en}" for st, en, _ in sh)
-        brk = sum(b for _, _, b in sh)
-        if brk:
-            short += f", הפסקה {break_words(brk)}"
+        short = _short_shift(sh)
     else:
         parts = [f"{days_group(ds)} {_shift_words(sh)}" for ds, sh in groups]
         body = f"{word} בשבוע: " + ", ו".join(parts) + f" (סה\"כ {num(weekly_hours)} שעות נטו בשבוע)"
-        short = "; ".join(f"{days_short(ds)} " + ", ".join(f"{st}-{en}" for st, en, _ in sh) for ds, sh in groups)
+        short = "; ".join(f"{days_short(ds)} " + _short_shift(sh) for ds, sh in groups)
     w = word.replace(" ימים", "").replace("יום אחד", "אחד")
     return PatternText(body, str(n), w, short, weekly_hours)
 
@@ -345,6 +349,29 @@ def average_explained(lengths: list[float]) -> str:
     return f"({' + '.join(parts)}) ÷ {len(lengths)} ימים"
 
 
+def hours_inline(wp: dict) -> str | None:
+    """A weekly pattern in one line, by kind of day (user's example, 10.12.2026):
+    "ימים א'-ה': בין השעה 08:00 לשעה 17:00 (וסה"כ 8.5 שעות עבודה בפועל לאחר ניכוי זמן
+    הפסקות)". One shift a day; else None."""
+    if wp.get("pattern_type") not in (None, "", "weekly_simple"):
+        return None
+    kinds: dict[tuple[str, str, int], list[int]] = {}
+    for wd in sorted(wp.get("work_days") or []):
+        sh = _day_shifts(wp, wd)
+        if sh is None or len(sh) != 1:
+            return None
+        kinds.setdefault(sh[0], []).append(wd)
+    if not kinds:
+        return None
+    parts = []
+    for (st, en, brk), days in kinds.items():
+        label = days_group(days).replace("בימים ", "ימים ").replace("ביום ", "יום ")
+        tail = " לאחר ניכוי זמן הפסקות" if brk else ""
+        parts.append(f"{label}: בין השעה {st} לשעה {en} (וסה\"כ {num(_net_hours([(st, en, brk)]))} "
+                     f"שעות עבודה בפועל{tail})")
+    return ", ".join(parts)
+
+
 def day_type_list(wp: dict, sources: dict[str, dict]) -> tuple[str, list[str]] | None:
     """A pattern with days of different lengths, as a lead-in and one item per kind of day
     (user wording, 10.12.2026): "ככלל, עבד התובע עפ"י דפוס קבוע ... וכדלהלן:" and
@@ -460,6 +487,15 @@ class Run:
     blocks: list[Block] = field(default_factory=list)
 
 
+def _same(a: dict, b: dict) -> bool:
+    """The same salary tier / work pattern, or one with the same content (a new row with
+    nothing changed is not a new period)."""
+    if a.get("id") == b.get("id"):
+        return True
+    skip = ("id", "start", "end", "duration")
+    return {k: v for k, v in a.items() if k not in skip} == {k: v for k, v in b.items() if k not in skip}
+
+
 class Timeline:
     def __init__(self, ssot: dict):
         inp = ssot.get("input") or {}
@@ -476,7 +512,9 @@ class Timeline:
             tier = tiers.get(ep.get("salary_tier_id")) or {}
             pat = pats.get(ep.get("work_pattern_id")) or {}
             b = self.blocks[-1] if self.blocks else None
-            if b is not None and b.tier.get("id") == tier.get("id") and b.pattern.get("id") == pat.get("id"):
+            start = d(ep.get("start"))
+            if (b is not None and _same(b.tier, tier) and _same(b.pattern, pat)
+                    and start is not None and b.end is not None and start == b.end + timedelta(days=1)):
                 b.end = d(ep.get("end"))
                 b.ep_ids.append(ep.get("id"))
             else:
@@ -488,6 +526,11 @@ class Timeline:
                 cache[pid] = describe_pattern(b.pattern, sources, self.rest_day)
             b.text = cache[pid]
         self._scopes(ssot)
+        # Periods (user, 10.12.2026): a new period at every change of salary, work pattern or
+        # employment (a gap). A period is dated and named at its first mention, then by name.
+        self.defined: set[int] = set()
+        self.aligned = self.named and len(self.blocks) == len(self.periods) and all(
+            (b.start, b.end) == p for b, p in zip(self.blocks, self.periods))
 
     # ---------- job scope per block ----------
     def _scopes(self, ssot: dict) -> None:
@@ -511,7 +554,20 @@ class Timeline:
 
     @property
     def use_table(self) -> bool:
-        return self.changes > 2
+        """More than two periods: one "תנאי עבודה" table (user, 10.12.2026)."""
+        return len(self.blocks) > 2
+
+    def lead(self, k: int) -> str:
+        """"בתקופה הראשונה", or at the period's first mention
+        'בתקופה שמיום X ועד ליום Y (להלן: "התקופה הראשונה")'."""
+        if k in self.defined:
+            return in_period(k)
+        self.defined.add(k)
+        b = self.blocks[k]
+        return f'בתקופה שמיום {fmt_date(b.start)} ועד ליום {fmt_date(b.end)} (להלן: "{period_name(k)}")'
+
+    def block_index(self, b: "Block") -> int:
+        return next(k for k, x in enumerate(self.blocks) if x is b)
 
     def runs(self, key) -> list[Run]:
         out: list[Run] = []
@@ -524,35 +580,35 @@ class Timeline:
                 out.append(Run(b.start, b.end, v, [b]))
         return out
 
-    def period_index(self, start: date) -> int | None:
-        """Index of the named employment period that starts on this date."""
-        if not self.named:
-            return None
-        for k, (s, _) in enumerate(self.periods):
-            if s == start:
-                return k
-        return None
-
     def leads(self, runs: list[Run]) -> list[str]:
-        """How each run is introduced: by period name where a run starts a named period,
-        else by its exact start date; the first run: "בתחילת עבודתו" or the first period's name."""
+        """How each run is introduced: by the name of its period (dated at the first mention);
+        a run of several periods: "בתקופות הראשונה והשנייה"."""
         out = []
-        by_name = all(self.period_index(r.start) is not None for r in runs[1:])
-        for k, r in enumerate(runs):
-            if k == 0:
-                out.append(in_period(0) if by_name and len(runs) > 1 else "בתחילת עבודתו")
+        for r in runs:
+            ks = [self.block_index(b) for b in r.blocks]
+            if len(ks) == 1:
+                out.append(self.lead(ks[0]))
                 continue
-            i = self.period_index(r.start)
-            out.append(in_period(i) if i is not None else f"מיום {fmt_date(r.start)}")
+            for k in ks:
+                self.lead(k)  # defined first, if not yet
+            names = [ORDINALS[k] if k < len(ORDINALS) else f"ה-{k + 1}" for k in ks]
+            out.append("בתקופות " + ", ".join(names[:-1]) + " ו" + names[-1])
         return out
 
     # ---------- §2 ----------
     def employment_text(self) -> str | None:
-        """'בשתי תקופות: מיום X ועד יום Y (להלן: "התקופה הראשונה"), ומיום ...' — only with real gaps."""
+        """'בשתי תקופות: מיום X ועד יום Y (להלן: "התקופה הראשונה"), ומיום ...' — only with real
+        gaps. The names are given here only when every employment period is one period of the
+        claim (nothing else changed); otherwise the dates alone, and the periods are named where
+        the salary / hours first mention them."""
         if not self.named:
             return None
         n = len(self.periods)
-        parts = [f'מיום {fmt_date(s)} ועד יום {fmt_date(e)} (להלן: "{period_name(k)}")'
-                 for k, (s, e) in enumerate(self.periods)]
+        if self.aligned:
+            parts = [f'מיום {fmt_date(s)} ועד יום {fmt_date(e)} (להלן: "{period_name(k)}")'
+                     for k, (s, e) in enumerate(self.periods)]
+            self.defined.update(range(n))
+        else:
+            parts = [f"מיום {fmt_date(s)} ועד יום {fmt_date(e)}" for s, e in self.periods]
         count = f"ב{COUNT_F.get(n, str(n))} תקופות"
         return f"{count}: " + ", ".join(parts[:-1]) + ", ו" + parts[-1]
