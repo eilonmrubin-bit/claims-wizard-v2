@@ -1429,12 +1429,26 @@ def update_apply_endpoint(background: BackgroundTasks) -> dict:
 # =============================================================================
 
 
+def _export_fingerprint(payload: dict, file_name: str) -> str:
+    """What an export is made from: the request data, the file type and the program version.
+
+    The same case data gives the same fingerprint, so the file made earlier can be reopened as is.
+    """
+    import hashlib
+    data = {k: v for k, v in payload.items() if k not in ("open", "file_name")}
+    text = json.dumps(data, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(f"{__version__}|{Path(file_name).suffix.lower()}|{text}".encode("utf-8")).hexdigest()
+
+
 def _deliver_export(content: bytes, media_type: str, payload: Any, headers: dict[str, str] | None = None):
     """Answer an exported file.
 
-    With {"open": true, "file_name": ...} on the Windows program: save it in Documents\\אשף התביעות
-    and open it in Word/Excel, answering {"opened": true, "path": ...}. Otherwise (or if that
-    fails) answer the file itself, and the browser downloads it.
+    With {"open": true, "file_name": ...} on the Windows program: the file goes to
+    Documents\\אשף התביעות and opens in Word/Excel, answering {"opened": true, "path", "file_name",
+    "status"}. status "existing": the file made earlier from the same data is opened as is (edits
+    made in it stay); "replaced": the data changed and the old file was
+    replaced; "created": a new file. When it must be replaced but is open in Word/Excel: 409.
+    Otherwise (or off Windows) the file itself is answered, and the browser downloads it.
     """
     from fastapi.responses import JSONResponse, Response
     from . import winpaths
@@ -1443,12 +1457,24 @@ def _deliver_export(content: bytes, media_type: str, payload: Any, headers: dict
         raw = str(payload.get("file_name") or "").strip()
         name = "".join(c for c in raw if c >= " " and c not in '\\/:*?"<>|').strip()[:150]
         if name and "." in name:
+            fingerprint = _export_fingerprint(payload, name)
+            program = "Excel" if name.lower().endswith(".xlsx") else "Word"
             try:
-                path = winpaths.save_and_open(content, name)
+                saved = winpaths.save_and_open(content, name, fingerprint)
+            except winpaths.FileInUse:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"הנתונים השתנו מאז שהקובץ נוצר, אבל הוא פתוח ב-{program} ולכן אי אפשר להחליף אותו. "
+                    f"יש לסגור אותו ב-{program} וללחוץ שוב על הכפתור.",
+                )
             except OSError:
-                path = None
-            if path is not None:
-                return JSONResponse({"opened": True, "path": str(path), "file_name": path.name}, headers=headers)
+                saved = None
+            if saved is not None:
+                path, status = saved
+                return JSONResponse(
+                    {"opened": True, "path": str(path), "file_name": path.name, "status": status},
+                    headers=headers,
+                )
     return Response(content=content, media_type=media_type, headers=headers)
 
 
