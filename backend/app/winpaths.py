@@ -181,6 +181,9 @@ def _target_rect(app_hwnd: int, hwnd: int) -> tuple[int, int, int, int]:
         _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
                     ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
 
+    user32.MonitorFromWindow.restype = wintypes.HMONITOR  # a 64-bit handle, not an int
+    user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+    user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.c_void_p]
     monitor = user32.MonitorFromWindow(app_hwnd or hwnd, 2)  # MONITOR_DEFAULTTONEAREST
     info = MONITORINFO()
     info.cbSize = ctypes.sizeof(MONITORINFO)
@@ -218,7 +221,11 @@ def _place_explorer(before: set[int], folder_title: str, app_hwnd: int) -> None:
             print("explorer: window not found", file=sys.stderr)
             return
 
-        SW_RESTORE, HWND_TOPMOST, HWND_NOTOPMOST = 9, -1, -2
+        # Handles as HWND: a plain -1 goes as a 32-bit int, which 64-bit Windows refuses as an
+        # invalid handle (error 1400), and the window then keeps its size (seen on the user's PC)
+        SW_RESTORE, HWND_TOPMOST, HWND_NOTOPMOST = 9, wintypes.HWND(-1), wintypes.HWND(-2)
+        user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                                        ctypes.c_int, ctypes.c_int, ctypes.c_uint]
         SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SWP_NOACTIVATE = 0x2, 0x1, 0x40, 0x10
 
         def place() -> None:
@@ -227,7 +234,8 @@ def _place_explorer(before: set[int], folder_title: str, app_hwnd: int) -> None:
             x, y, w, h = _target_rect(app_hwnd, hwnd)
             # Topmost and back: always allowed, and puts it above the program even when Windows
             # refuses to hand it the keyboard focus
-            user32.SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_SHOWWINDOW | SWP_NOACTIVATE)
+            if not user32.SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_SHOWWINDOW | SWP_NOACTIVATE):
+                print(f"explorer: SetWindowPos failed ({kernel32.GetLastError()})", file=sys.stderr)
             user32.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
 
         def activate() -> bool:
