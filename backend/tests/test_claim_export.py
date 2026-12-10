@@ -462,13 +462,17 @@ class TestPeriodWording:
                                 {"id": "e2", "start": "2023-04-01", "end": "2023-06-30"}],
             salary_tiers=[{**st, "id": "s1", "end": "2023-02-28"}, {**st, "id": "s2", "start": "2023-04-01", "amount": "55"}])
         text = "\n".join(paras)
-        assert ('בשתי תקופות: מיום 01.01.2023 ועד יום 28.02.2023 (להלן: "התקופה הראשונה"), ומיום 01.04.2023 '
-                'ועד יום 30.06.2023 (להלן: "התקופה השנייה"), אז פיטרה הנתבעת את התובע. בין התקופות [הסבר להפסקה בעבודה].') in text
+        # user wording, 10.12.2026; the reason is a placeholder
+        assert "החל מ- ינואר 2023 ועד לחודש יוני 2023 אז פיטרה הנתבעת את התובע." in text
+        assert ('עקב [סיבת ההפסקה] הוצא התובע לחל"ת.\nבפועל, עבד התובע בשירות הנתבעת לסירוגין '
+                '(בעקבות [סיבת ההפסקה]) וזאת בתקופות שלהלן:') in text
+        assert 'מחודש 01/2023 ועד ליום 28/02/2023 (סה"כ: 2 חודשים, להלן: "התקופה הראשונה");' in paras
+        assert 'מחודש 04/2023 ועד ליום 30/06/2023 (סה"כ: 3 חודשים, להלן: "התקופה השנייה").' in paras
         assert "שכרו של התובע נקבע על בסיס שעתי והשתנה במהלך תקופת עבודתו, וכדלהלן:" in text
         assert "בתקופה הראשונה – 50.00 ₪ לשעה;" in text and "בתקופה השנייה – 55.00 ₪ לשעה." in text
         assert "בתקופה הראשונה על 425.00 ₪ ובתקופה השנייה על 467.50 ₪" in text
         assert "כששכרו השעתי עומד על 50.00 ₪ ו-55.00 ₪ בהתאמה" in text
-        assert "[הסבר להפסקה בעבודה]" in text
+        assert "[סיבת ההפסקה]" in text and "[הסבר להפסקה בעבודה]" not in text
 
     def test_more_than_two_changes_make_a_table(self):
         base = create_valid_input()
@@ -859,3 +863,12 @@ def test_every_cause_bottom_line_adds_interest():
     for head, line in last.items():
         assert "ריבית" in line, (head, line)
     assert "₪. בתוספת" not in "\n".join(ps)
+
+
+def test_months_or_days():
+    from datetime import date
+    from app.export.claim_periods import months_or_days
+    assert months_or_days(date(2023, 1, 1), date(2023, 10, 7)) == "9 חודשים"
+    assert months_or_days(date(2024, 5, 1), date(2025, 7, 11)) == "14 חודשים"
+    assert months_or_days(date(2024, 5, 15), date(2024, 6, 14)) == "חודש אחד"
+    assert months_or_days(date(2024, 5, 15), date(2024, 5, 20)) == "6 ימים"

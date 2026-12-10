@@ -80,16 +80,32 @@ class PeriodSections:
         return self._tl
 
     # ------------------------------------------------------------------ §2
-    def employment_sentence(self, p: ET.Element) -> bool:
-        """Several employment periods: defined inline by name, gap explanation placeholder."""
-        from app.export.claim_docx import replace_text_in_para
-        txt = self.tl.employment_text()
-        if not txt:
-            return False
-        replace_text_in_para(p, "החל מ- [תחילת העבודה] ועד לחודש [סיום העבודה] אז", f"{txt}, אז")
-        replace_text_in_para(p, "[נסיבות סיום העבודה].",
-                             "[נסיבות סיום העבודה]. בין התקופות [הסבר להפסקה בעבודה].")
-        return True
+    def employment_gaps(self, p: ET.Element) -> None:
+        """Employment with real gaps (user wording, 10.12.2026), after the employment paragraph:
+        'עקב [סיבת ההפסקה] הוצא התובע לחל"ת.' / 'בפועל, עבד התובע בשירות הנתבעת לסירוגין
+        (בעקבות [סיבת ההפסקה]) וזאת בתקופות שלהלן:' and the periods as items א., ב.
+        The reason is a placeholder (user)."""
+        from app.export.claim_docx import clone_para, first_rpr, q
+        items = self.tl.gap_items()
+        if not items:
+            return
+        rpr = first_rpr(p)
+        # The employment paragraph continues item 2 (no number of its own); the lead-in is a
+        # numbered item like the user's sample ("5."), its periods א., ב. under it
+        num = self.doc.starts("התובע, יליד")
+        proto = num if num is not None and num.find(f"{q('pPr')}/{q('numPr')}") is not None else p
+        lead = clone_para(proto, [('עקב ', rpr), ("[סיבת ההפסקה]", rpr), (' הוצא התובע לחל"ת.', rpr)])
+        # a separate paragraph, not a line break: a justified line before a break is stretched
+        then = clone_para(p, [("בפועל, עבד התובע בשירות הנתבעת לסירוגין (בעקבות ", rpr), ("[סיבת ההפסקה]", rpr),
+                              (") וזאת בתקופות שלהלן:", rpr)])
+        new = [lead, then]
+        for k, x in enumerate(items):
+            item = clone_para(proto, [(x + (";" if k < len(items) - 1 else "."), rpr)])
+            lvl = item.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
+            if lvl is not None:
+                lvl.set(q("val"), "1")  # א., ב. under the lead-in
+            new.append(item)
+        self.doc.insert_after(p, new)
 
     # ------------------------------------------------------------------ salary + hours
     def _salary_key(self, b) -> tuple:
