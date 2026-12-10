@@ -207,6 +207,10 @@ export interface ClaimDocumentInput {
   managers?: ClaimManager[];
   /** none / fictitious → §26 exemplary damages in the claim. Unset = not stated */
   payslips?: 'received' | 'none' | 'fictitious';
+  /** Where the plaintiff slept (lodging fact paragraph; how often he went home comes from lodging_input) */
+  lodging_place?: 'sites' | 'employer_apartment' | 'own_apartment';
+  /** Round-trip cost of a trip home, ₪ */
+  home_travel_cost?: number;
   /** No notice to the employee and no contract → notice-law damages in the claim */
   no_employment_notice?: boolean;
   /** unpaid_wages | prior_notice | unlawful_dismissal | section_26 | notice_law → amount.

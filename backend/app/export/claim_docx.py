@@ -736,10 +736,69 @@ class Builder(PeriodSections):
             fill(p, "מס' שנים", num(c.years))
         self.min_wage_table()
         self.conditions()
+        self.lodging_fact()
         self.case_facts()
         self.fact_text("פירוט עובדתי - תנאי העבודה", c.cd.get("work_conditions"))
         self.fact_text("פירוט עובדתי נוסף", c.cd.get("additional_facts"))
         self.fact_text("נסיבות הפסקת העבודה", c.cd.get("termination_details"))
+
+    LODGING_PLACE = {
+        "sites": "הולן באתרי הנתבעת",
+        "employer_apartment": "לן בדירה שסופקה לו על ידי הנתבעת",
+        "own_apartment": "לן בדירה ששכר על חשבונו",
+    }
+
+    def home_frequency(self) -> str | None:
+        """How often the plaintiff went home, from the lodging periods (the longest one):
+        one trip home per lodging visit."""
+        periods = [p for p in ((self.c.inp.get("lodging_input") or {}).get("periods") or [])
+                   if p.get("pattern_type") in ("weekly", "monthly")
+                   and sum(int(g.get("count") or 0) for g in p.get("visit_groups") or []) > 0]
+        if not periods:
+            return None
+        p = max(periods, key=lambda p: ((d(p.get("end")) or date.min) - (d(p.get("start")) or date.min)).days)
+        visits = sum(int(g.get("count") or 0) for g in p.get("visit_groups") or [])
+        if p["pattern_type"] == "monthly":
+            return {1: "מדי חודש", 2: "פעמיים בחודש"}.get(visits, f"כ-{visits} פעמים בחודש")
+        weeks = max(1, int(p.get("cycle_weeks") or 1)) / visits
+        if weeks < 1:
+            n = round(1 / weeks)
+            return "פעמיים בשבוע" if n == 2 else f"כ-{n} פעמים בשבוע"
+        if weeks < 4:
+            if weeks == int(weeks):
+                return {1: "מדי שבוע", 2: "מדי שבועיים"}.get(int(weeks), f"מדי {int(weeks)} שבועות")
+            return f"מדי כ-{num(weeks, 1)} שבועות"
+        months = max(1, round(weeks / 4.33))
+        return {1: "מדי כחודש", 2: "מדי כחודשיים"}.get(months, f"מדי כ-{months} חודשים")
+
+    def lodging_fact(self) -> None:
+        """Where the plaintiff slept, how often he went home and what the trip home cost (user's
+        wording, 10.12.2026), before the work pattern. Only for a case with lodging, or when the
+        place is marked on the form; what the form does not say stays a [placeholder]."""
+        c, dd = self.c, self.doc
+        self.lodging_para = None
+        place = self.LODGING_PLACE.get(c.cd.get("lodging_place") or "")
+        freq = self.home_frequency()
+        if place is None and freq is None:
+            return
+        start, end = dd.starts("תנאי עבודה"), dd.starts("הפסקת העבודה")
+        if start is None or end is None:
+            return
+        blocks = dd.blocks
+        body = [b for b in blocks[blocks.index(start) + 1: blocks.index(end)] if b.tag == q("p")]
+        anchor = next((b for b in body if ptext(b).startswith(("ככלל, עבד התובע", "תנאי עבודתו של התובע השתנו"))),
+                      None) or next((b for b in body if ptext(b).strip() == "[פירוט עובדתי נוסף]"), None)
+        if anchor is None:
+            return
+        place = place or ("[הולן באתרי הנתבעת / לן בדירה שסופקה לו על ידי הנתבעת / "
+                          "לן בדירה ששכר על חשבונו]")
+        cost = c.cd.get("home_travel_cost")
+        cost = f"{float(cost):,.0f}" if cost and float(cost) > 0 else "[עלות נסיעה]"
+        text = (f"התובע {place} והיה שב לביתו {freq or '[מדי כחודשיים / מדי יום]'}. "
+                f"עלות נסיעות התובע לביתו עמדה על כ-{cost} ש\"ח (הלוך ושוב) והוא נדרש לממנם על חשבונו.")
+        proto = dd.starts("התובע, יליד") or anchor
+        self.lodging_para = clone_para(proto, [(text, first_rpr(proto))])
+        dd.insert_before(anchor, [self.lodging_para])
 
     def case_facts(self) -> None:
         """Fact sections right after the employment sentence (user's wording, 10.12.2026): work
@@ -1759,39 +1818,60 @@ class Builder(PeriodSections):
         self.doc.insert_before(p, [clone_para(p, [(x, rpr)]) for x in lines])
         self.doc.remove(p)
 
-    def cross_refs(self) -> None:
-        """The overtime section opens with a reference to the salary paragraph (user, 10.12.2026):
-        "כמפורט בסעיף 8 לעיל, שילמה הנתבעת...". A Word REF field to a bookmark, so the number
+    def ref_runs(self, target: ET.Element, name: str, bid: str, rpr: ET.Element | None) -> list[ET.Element] | None:
+        """"כמפורט בסעיף N לעיל" as runs: a Word REF field to a bookmark on target, so the number
         follows later edits in Word (F9); its shown value is the number now."""
+        if target is None or level0_number(target) is None or target not in self.doc.blocks:
+            return None
+        blocks = self.doc.blocks
+        n = sum(1 for b in blocks[: blocks.index(target) + 1] if b.tag == q("p") and level0_number(b) is not None)
+        ppr = target.find(q("pPr"))
+        at = list(target).index(ppr) + 1 if ppr is not None else 0
+        target.insert(at, ET.Element(q("bookmarkStart"), {q("id"): bid, q("name"): name}))
+        target.append(ET.Element(q("bookmarkEnd"), {q("id"): bid}))
+        fld = ET.Element(q("fldSimple"), {q("instr"): f" REF {name} \\r \\h "})
+        fld.append(make_run(rpr, str(n)))
+        return [make_run(rpr, "כמפורט בסעיף "), fld, make_run(rpr, " לעיל")]
+
+    def cross_refs(self) -> None:
+        """References back to the facts (user, 10.12.2026): the salary completion section opens
+        "כמפורט בסעיף 8 לעיל, שילמה הנתבעת..." (the salary paragraph), and the travel section
+        refers to the lodging paragraph."""
         dd = self.doc
         p = dd.starts("כאמור שילמה הנתבעת")
         start = dd.starts("תנאי עבודה")
         end = dd.starts("הפסקת העבודה")
-        if p is None or start is None or end is None:
-            return
-        blocks = dd.blocks
-        heads = ("בפועל, השתכר", "תנאי עבודתו של התובע השתנו", "שכרו של התובע", "שכרו היומי של התובע",
-                 "שכרו השעתי של התובע", "שכרו החודשי של התובע")
-        target = next((b for b in blocks[blocks.index(start) + 1: blocks.index(end)]
-                       if b.tag == q("p") and ptext(b).strip().startswith(heads)), None)
-        if target is None or level0_number(target) is None:
-            return
-        n = sum(1 for b in blocks[: blocks.index(target) + 1] if b.tag == q("p") and level0_number(b) is not None)
-        name = "_RefSalaryParagraph"
-        ppr = target.find(q("pPr"))
-        at = list(target).index(ppr) + 1 if ppr is not None else 0
-        target.insert(at, ET.Element(q("bookmarkStart"), {q("id"): "9101", q("name"): name}))
-        target.append(ET.Element(q("bookmarkEnd"), {q("id"): "9101"}))
-        r0 = next(r for r in runs(p) if (r.findtext(q("t")) or "").startswith("כאמור שילמה הנתבעת"))
-        t0 = r0.find(q("t"))
-        t0.text = "," + t0.text[len("כאמור"):]
-        rpr = r0.find(q("rPr"))
-        fld = ET.Element(q("fldSimple"), {q("instr"): f" REF {name} \\r \\h "})
-        fld.append(make_run(rpr, str(n)))
-        parent = _parent_of(p, r0)
-        i = list(parent).index(r0)
-        for k, el in enumerate([make_run(rpr, "כמפורט בסעיף "), fld, make_run(rpr, " לעיל")]):
-            parent.insert(i + k, el)
+        if p is not None and start is not None and end is not None:
+            blocks = dd.blocks
+            heads = ("בפועל, השתכר", "תנאי עבודתו של התובע השתנו", "שכרו של התובע", "שכרו היומי של התובע",
+                     "שכרו השעתי של התובע", "שכרו החודשי של התובע")
+            target = next((b for b in blocks[blocks.index(start) + 1: blocks.index(end)]
+                           if b.tag == q("p") and ptext(b).strip().startswith(heads)), None)
+            r0 = next(r for r in runs(p) if (r.findtext(q("t")) or "").startswith("כאמור שילמה הנתבעת"))
+            new = self.ref_runs(target, "_RefSalaryParagraph", "9101", r0.find(q("rPr")))
+            if new:
+                t0 = r0.find(q("t"))
+                t0.text = "," + t0.text[len("כאמור"):]
+                parent = _parent_of(p, r0)
+                i = list(parent).index(r0)
+                for k, el in enumerate(new):
+                    parent.insert(i + k, el)
+        h = dd.find(lambda t: t.strip() == "דמי נסיעות:")
+        if h is not None and getattr(self, "lodging_para", None) is not None:
+            p = dd.blocks[dd.blocks.index(h) + 1]
+            rs = [r for r in runs(p) if (r.findtext(q("t")) or "").strip()]
+            if p.tag != q("p") or not rs:
+                return
+            r0 = rs[0]
+            new = self.ref_runs(self.lodging_para, "_RefLodgingParagraph", "9102", r0.find(q("rPr")))
+            if not new:
+                return
+            t0 = r0.find(q("t"))
+            t0.text = t0.text[len("כאמור לעיל"):] if t0.text.startswith("כאמור לעיל") else ", " + t0.text
+            parent = _parent_of(p, r0)
+            i = list(parent).index(r0)
+            for k, el in enumerate(new):
+                parent.insert(i + k, el)
 
     def summary(self) -> None:
         dd, c = self.doc, self.c

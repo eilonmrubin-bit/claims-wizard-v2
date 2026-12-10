@@ -159,6 +159,8 @@ class ClaimDocumentInput:
     work_permit: str | None = None           # None = לא צוין | "with" (באישור עבודה, דו"חות המת"ש) | "without"
     payslips: str | None = None              # None = לא צוין | "received" | "none" | "fictitious"
     managers: list[dict[str, str]] = field(default_factory=list)  # [{role, name}] מי ניהל את התובע בשוטף
+    lodging_place: str | None = None         # "sites" | "employer_apartment" | "own_apartment" (לינה)
+    home_travel_cost: Decimal | None = None  # עלות נסיעה הביתה הלוך ושוב, ש"ח
     no_employment_notice: bool = False       # לא נחתם הסכם עבודה ולא נמסרה הודעה לעובד
     # Components the app does not calculate, amount per id:
     # unpaid_wages, prior_notice, unlawful_dismissal, section_26, notice_law

@@ -184,6 +184,34 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         )}
       </Row>
       <Row gutter={16} className="wrap-row">
+        <Col span={12}>
+          <Form.Item label={<HelpLabel text="היכן לן העובד" help={fieldHelp.claimLodging} />}>
+            <Radio.Group
+              value={doc.lodging_place}
+              onChange={(e) => updateNestedField('claim_document', 'lodging_place', e.target.value)}
+              optionType="button"
+              options={[
+                { value: 'sites', label: 'באתרי הנתבעת' },
+                { value: 'employer_apartment', label: 'בדירה שסיפקה הנתבעת' },
+                { value: 'own_apartment', label: 'בדירה ששכר' },
+              ]}
+            />
+          </Form.Item>
+        </Col>
+        <Col span={8}>
+          <Form.Item label="עלות נסיעה הביתה, הלוך ושוב">
+            <InputNumber
+              value={doc.home_travel_cost || undefined}
+              onChange={(v) => updateNestedField('claim_document', 'home_travel_cost', typeof v === 'number' && v > 0 ? v : undefined)}
+              min={0}
+              style={{ width: '100%' }}
+              placeholder="סכום בש״ח"
+              addonAfter="₪"
+            />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row gutter={16} className="wrap-row">
         {FACTS.map((f) => (
           <Col span={8} key={f.key}>
             <Form.Item label={f.label}>

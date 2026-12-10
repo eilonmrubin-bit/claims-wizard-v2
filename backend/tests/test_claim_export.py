@@ -133,6 +133,30 @@ class TestClaimExport:
         # no permit: no מת"ש reports paragraph
         assert not any(p.startswith('מעיון בדו"חות אגף המת"ש') for p in paras)
 
+    def test_lodging_fact_before_the_pattern_and_travel_refers_to_it(self):
+        data = {"termination_reason": "fired", "industry": "construction",
+                "claim_document": {"lodging_place": "sites", "home_travel_cost": 1700}}
+        base = _computed_ssot(**data)
+        ep = base["input"]["employment_periods"][0]
+        data["lodging_input"] = {"periods": [{"id": "l1", "start": ep["start"], "end": ep["end"], "pattern_type": "weekly",
+                                              "cycle_weeks": 8, "visit_groups": [{"id": "g", "nights_per_visit": 4, "count": 1}]}]}
+        xml = _export(_computed_ssot(**data))
+        paras = _paragraphs(xml)
+        line = ("התובע הולן באתרי הנתבעת והיה שב לביתו מדי כחודשיים. עלות נסיעות התובע לביתו עמדה על כ-1,700 ש\"ח "
+                "(הלוך ושוב) והוא נדרש לממנם על חשבונו.")
+        i = paras.index(line)
+        assert paras[i + 1].startswith("ככלל, עבד התובע")
+        numbered = [_paragraphs(p)[0] for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)
+                    if re.search(r'<w:ilvl w:val="0" ?/>\s*<w:numId w:val="1" ?/>', p)]
+        n = numbered.index(line) + 1
+        travel = paras[paras.index("דמי נסיעות:") + 1]
+        assert travel.startswith(f"כמפורט בסעיף {n} לעיל, ")
+        assert "REF _RefLodgingParagraph" in xml
+
+    def test_no_lodging_no_lodging_fact(self):
+        text = _text(_export(_computed_ssot(termination_reason="fired")))
+        assert "שב לביתו" not in text
+
     def test_case_facts_not_stated_stay_as_placeholders(self):
         text = _text(_export(_computed_ssot(termination_reason="fired")))
         assert "הועסק התובע [באישור עבודה מטעם הנתבעת / ללא אישור עבודה]." in text

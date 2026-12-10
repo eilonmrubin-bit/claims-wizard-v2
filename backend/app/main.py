@@ -217,6 +217,14 @@ class CaseDeleteResponse(BaseModel):
 # =============================================================================
 
 
+def _positive_decimal(v: Any) -> Decimal | None:
+    try:
+        x = Decimal(str(v))
+    except Exception:
+        return None
+    return x if x > 0 else None
+
+
 def _parse_claim_document(raw: Any):
     """Statement-of-claim details (export only). Bad or empty amounts are ignored."""
     from .ssot import ClaimDocumentInput
@@ -251,6 +259,9 @@ def _parse_claim_document(raw: Any):
                   and (str(m.get("role") or "").strip() or str(m.get("name") or "").strip())],
         payslips=raw.get("payslips") if raw.get("payslips") in ("received", "none", "fictitious") else None,
         no_employment_notice=raw.get("no_employment_notice") is True,
+        lodging_place=raw.get("lodging_place") if raw.get("lodging_place") in (
+            "sites", "employer_apartment", "own_apartment") else None,
+        home_travel_cost=_positive_decimal(raw.get("home_travel_cost")),
         manual_items=items,
     )
 
