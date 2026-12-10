@@ -680,14 +680,18 @@ def test_overtime_week_type_by_shifts_actually_worked():
 
 def test_break_in_employment_is_unpaid_leave():
     """Worked 01–06.2023, break, worked all 2024. The break counts nowhere (user 09.12.2026):
-    seniority 18 months, severance 18 months, recreation 2023 = half a year, and the day-value
-    split uses work days only: 2023 worked only at 378 → 5 × 0.5 × 378 = 945."""
+    seniority 18 months, severance 18 months. Recreation (user 10.12.2026: the break counts for
+    nothing in recreation years either; a 6-month break does not reset): year 1 = 181 employed days
+    of 2023 + 184 of 2024 (to 02.07.2024), value by employed days 5 × (181×378 + 184×418) ÷ 365;
+    year 2 = 03.07–31.12.2024 = 6 whole months → 6 × 0.5 × 418 = 1,254."""
     s = run(eps=[(date(2023, 1, 1), date(2023, 6, 30)), (date(2024, 1, 1), date(2024, 12, 31))],
             patterns=[(date(2023, 1, 1), date(2024, 12, 31), SUN_THU, [FULL], [])],
             salaries=[(date(2023, 1, 1), date(2024, 12, 31), 50, "hourly")], filing=date(2025, 6, 1), term="fired")
     assert s.seniority_totals.at_defendant_months == 18
     assert near(amounts(s)["severance"][0], D(9100) * D("0.08333") * 18)
-    assert [round(v, 2) for v in _rec(s)] == [D("945.00"), D("2508.00")]
+    year1 = D(5) * (D(181) * D(378) + D(184) * D(418)) / D(365)
+    rec = _rec(s)
+    assert len(rec) == 2 and near(rec[0], year1) and near(rec[1], D("1254"))
 
 
 def test_choice_day_in_year_cut_by_limitation_is_proportional():
@@ -995,3 +999,86 @@ def test_recreation_waiting_year_is_twelve_whole_months(end, entitled):
     # 2024 is a leap year: 01.01–30.12 is 365 days but not a full year
     s = run(date(2024, 1, 1), end, filing=date(2025, 6, 1))
     assert s.rights_results.recreation.entitled is entitled
+
+
+def test_break_longer_than_six_months_resets_employer_seniority():
+    """User decisions 10.12.2026: a break longer than 6 months (01.2023–08.2023) resets seniority
+    at this employer, not industry seniority. Vacation row restarts (2022 = 6th year → 14 days;
+    2023 and 2024 → row 1, 12 days); the 3-month holiday gate applies again (Sep–Nov 2023 →
+    eligible from 01.12.2023); recreation restarts at year 1 on 01.09.2023."""
+    s = run(eps=[(date(2017, 1, 1), date(2022, 12, 31)), (date(2023, 9, 1), date(2024, 12, 31))],
+            patterns=[(date(2017, 1, 1), date(2024, 12, 31), SUN_THU, [FULL], [])],
+            salaries=[(date(2017, 1, 1), date(2024, 12, 31), 50, "hourly")], filing=date(2025, 6, 1), term="fired")
+    t = s.seniority_totals
+    assert t.employer_seniority_resets == [date(2023, 9, 1)]
+    assert t.at_defendant_months == 88 and t.employer_seniority_months == 16
+    vac = {y.year: (y.seniority_years, y.weighted_base_days) for y in s.rights_results.vacation.years}
+    assert vac[2022] == (6, 14) and vac[2023] == (1, 12) and vac[2024] == (1, 12)
+    h2023 = next(y for y in s.rights_results.holidays.per_year if y.year == 2023)
+    assert all(h.before_seniority for h in h2023.holidays if h.employed_on_date and h.gregorian_date >= date(2023, 9, 1))
+    rec = s.rights_results.recreation.years
+    assert [(y.year_start, y.seniority_years) for y in rec[-2:]] == [(date(2023, 9, 1), 1), (date(2024, 9, 1), 2)]
+
+
+def test_six_month_break_keeps_employer_seniority():
+    """A break of exactly 6 months (07–12.2022) does not reset."""
+    s = run(eps=[(date(2020, 1, 1), date(2022, 6, 30)), (date(2023, 1, 1), date(2023, 12, 31))],
+            patterns=[(date(2020, 1, 1), date(2023, 12, 31), SUN_THU, [FULL], [])],
+            salaries=[(date(2020, 1, 1), date(2023, 12, 31), 50, "hourly")], filing=date(2025, 6, 1), term="fired")
+    assert s.seniority_totals.employer_seniority_resets == []
+    assert s.seniority_totals.employer_seniority_months == 42
+
+
+def test_vacation_year_split_at_reset():
+    """Worked to 28.02.2022, back 02.10.2022 (break > 6 months): 2022 is split by work days —
+    Jan–Feb at the 6th year (14 days), Oct–Dec from employer seniority 1 (12 days)."""
+    s = run(eps=[(date(2017, 1, 1), date(2022, 2, 28)), (date(2022, 10, 2), date(2023, 12, 31))],
+            patterns=[(date(2017, 1, 1), date(2023, 12, 31), SUN_THU, [FULL], [])],
+            salaries=[(date(2017, 1, 1), date(2023, 12, 31), 50, "hourly")], filing=date(2025, 6, 1), term="fired")
+    vac = {y.year: y for y in s.rights_results.vacation.years}
+    a = 42  # Sun–Thu work days 01.01–28.02.2022
+    b = 65  # Sun–Thu work days 02.10–31.12.2022
+    assert near(vac[2022].weighted_base_days, (D(a) * 14 + D(b) * 12) / D(a + b))
+    assert vac[2023].seniority_years == 1
+
+
+def test_employed_month_without_work_day_still_counts():
+    """Gap 2 (user 10.12.2026): employment ends Sat 01.07.2023, a day with no work. July still
+    counts for pension and severance, at its job scope (1 employed day of 31)."""
+    s = run(date(2022, 7, 1), date(2023, 7, 1), filing=date(2024, 6, 1), term="fired")
+    july = [m for m in s.rights_results.pension.months if m.month == (2023, 7)]
+    assert july and near(july[0].job_scope, D(1) / D(31))
+    assert near(july[0].month_value, D(9100) * D("0.065") / D(31))
+
+
+def test_cleaning_recreation_addition_covers_last_days():
+    """Gap 3 (user 10.12.2026): cleaning, 01.01.2024–20.01.2025. January 2025 is after the last
+    whole recreation month but still carries the annual value (7 days × 451.50 = 3,160.50)."""
+    s = run(date(2024, 1, 1), date(2025, 1, 20), filing=date(2025, 6, 1), term="fired", industry="cleaning")
+    jan = [x for x in s.rights_results.severance.recreation_addition.monthly_detail if x.month == (2025, 1)]
+    assert jan and near(jan[0].annual_recreation_value, D("3160.50")) and jan[0].amount > 0
+
+
+def test_severance_after_reset_each_period_own_last_salary_and_minimum():
+    """User 10.12.2026: after a break longer than 6 months each period is computed by ITS OWN
+    last salary and its own 12-month minimum, and both are claimed together.
+    Period 1: 2020–2021 at 40/h (7,280); break 01.2022–08.2022; period 2: 09.2022–08.2024 at
+    60/h (10,920). Full severance = 24 × 7,280 × 8.333% + 24 × 10,920 × 8.333%."""
+    s = run(eps=[(date(2020, 1, 1), date(2021, 12, 31)), (date(2022, 9, 1), date(2024, 8, 31))],
+            patterns=[(date(2020, 1, 1), date(2024, 8, 31), SUN_THU, [FULL], [])],
+            salaries=[(date(2020, 1, 1), date(2021, 12, 31), 40, "hourly"),
+                      (date(2022, 9, 1), date(2024, 8, 31), 60, "hourly")],
+            filing=date(2025, 6, 1), term="fired")
+    sv = s.rights_results.severance
+    assert near(sv.full_severance.base_total, (24 * D(7280) + 24 * D(10920)) * D("0.08333"))
+
+
+def test_severance_after_reset_short_period_not_entitled():
+    """Period 1 of 8 months, break of 7 months, period 2 of 24 months: general industry needs
+    12 months per period, so only period 2 is claimed."""
+    s = run(eps=[(date(2021, 1, 1), date(2021, 8, 31)), (date(2022, 4, 1), date(2024, 3, 31))],
+            patterns=[(date(2021, 1, 1), date(2024, 3, 31), SUN_THU, [FULL], [])],
+            salaries=[(date(2021, 1, 1), date(2024, 3, 31), 50, "hourly")],
+            filing=date(2025, 6, 1), term="fired")
+    sv = s.rights_results.severance
+    assert sv.eligible and near(sv.full_severance.base_total, 24 * D(9100) * D("0.08333"))
