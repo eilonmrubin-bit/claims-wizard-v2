@@ -116,10 +116,6 @@ export const FORM_CHAPTERS: GuideChapter[] = [
     group: G,
     body: (
       <>
-        <p>
-          השכר ששולם בפועל. כל שינוי בשכר הוא מדרגה נפרדת (<b>הוסף מדרגת שכר</b>).
-          שכר נמוך משכר המינימום מחושב לפי שכר המינימום.
-        </p>
         <Topic id="salary-type" title="סוג שכר">
           <p><b>שעתי</b>, <b>יומי</b>, <b>חודשי</b> או <b>למשמרת</b>.</p>
         </Topic>
@@ -158,7 +154,7 @@ export const FORM_CHAPTERS: GuideChapter[] = [
           </p>
         </Topic>
         <p>
-          שכר המינימום העדכני: <RefLink to="current">ערכים בתוקף היום</RefLink>.
+          שכר נמוך משכר המינימום מחושב לפי שכר המינימום. שכר המינימום העדכני: <RefLink to="current">ערכים בתוקף היום</RefLink>.
         </p>
       </>
     ),
