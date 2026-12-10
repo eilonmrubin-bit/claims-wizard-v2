@@ -404,6 +404,9 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
             net_or_gross=NetOrGross(d.get("net_or_gross", "gross")),
             is_global=d.get("is_global"),
             day_hours_basis=d.get("day_hours_basis") or None,
+            absence_deduction=bool(d.get("absence_deduction")) and d.get("type") == "monthly",
+            absence_divisor_days=(Decimal(str(d["absence_divisor_days"]))
+                                  if d.get("absence_divisor_days") not in (None, "") else None),
         )
 
     def parse_pattern_source(d: dict):
@@ -697,6 +700,9 @@ def _reconstruct_ssot(data: dict[str, Any]) -> SSOT:
             salary_net_or_gross=NetOrGross(d.get("salary_net_or_gross", "gross")),
             salary_is_global=d.get("salary_is_global"),
             salary_day_hours_basis=d.get("salary_day_hours_basis"),
+            salary_absence_deduction=bool(d.get("salary_absence_deduction")),
+            salary_absence_divisor_days=(Decimal(str(d["salary_absence_divisor_days"]))
+                                         if d.get("salary_absence_divisor_days") not in (None, "") else None),
         )
 
     def parse_daily_record(d: dict) -> DailyRecord:

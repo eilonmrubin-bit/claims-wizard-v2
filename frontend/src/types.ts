@@ -126,6 +126,10 @@ export interface SalaryTier {
   is_global?: boolean;
   /** Daily / per-shift wage: the hours it is divided by. Missing = 'regular' (the regular work day) */
   day_hours_basis?: 'regular' | 'average';
+  /** Monthly wage cut for every day not worked: monthly ÷ absence_divisor_days a day */
+  absence_deduction?: boolean;
+  /** The days the monthly wage was divided by for each absence (e.g. 24) */
+  absence_divisor_days?: string;
 }
 
 export type SeniorityMethod = 'prior_plus_pattern' | 'total_plus_pattern' | 'matash_pdf';

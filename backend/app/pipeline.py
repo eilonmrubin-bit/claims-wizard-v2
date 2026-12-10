@@ -655,11 +655,20 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             include_monthly = ssot.input.right_toggles.get("holidays", {}).get("include_monthly", False)
             ep_salary_type = {ep.id: ep.salary_type for ep in ssot.effective_periods}
 
+            # A monthly wage cut for every day not worked (user decision 10.12.2026): a holiday
+            # was cut too, so holiday pay is due, valued at what the employer cut a day.
+            absence_divisor = {
+                ep.id: ep.salary_absence_divisor_days for ep in ssot.effective_periods
+                if ep.salary_type == SalaryType.MONTHLY and ep.salary_absence_deduction
+                and ep.salary_absence_divisor_days and ep.salary_absence_divisor_days > 0
+            }
+
             def is_monthly_excluded(d: date) -> bool:
                 if include_monthly:
                     return False
                 dr = daily_lookup.get(d)
-                return bool(dr) and ep_salary_type.get(dr.effective_period_id) == SalaryType.MONTHLY
+                return (bool(dr) and ep_salary_type.get(dr.effective_period_id) == SalaryType.MONTHLY
+                        and dr.effective_period_id not in absence_divisor)
 
             # Holiday pay on a holiday actually worked is always due on top of the work pay
             # (Ilan ruling). The former option to drop it was removed (user, 10.12.2026).
@@ -670,6 +679,9 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     key = (dr.effective_period_id, (d.year, d.month))
                     pmr = pmr_lookup.get(key)
                     if pmr:
+                        n = absence_divisor.get(dr.effective_period_id)
+                        if n:
+                            return pmr.effective_amount / n
                         return pmr.salary_daily
                 return Decimal("0")
 

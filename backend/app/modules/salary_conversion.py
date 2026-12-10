@@ -458,7 +458,8 @@ def process_period_month_record(
     avg_per_day, avg_per_shift = _compute_pattern_avg_hours(ep)
     # Global pay (user decision 09.12.2026): a fixed amount marked as global, that does
     # not grow with overtime. Unmarked = paid by a fixed hourly rate → premium only.
-    global_pay = bool(is_global)
+    # A monthly wage is global unless the user turned it off (user, 10.12.2026).
+    global_pay = (is_global is not False) if input_type == SalaryType.MONTHLY else bool(is_global)
     paid = None
     if global_pay and input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
         paid = compute_pattern_paid_hours(ep, full_day_5, full_day_6)

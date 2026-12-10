@@ -133,7 +133,7 @@ export default function SalarySection({
               <Space>
                 <Switch
                   size="small"
-                  checked={tier.is_global === true}
+                  checked={tier.type === 'monthly' ? tier.is_global !== false : tier.is_global === true}
                   onChange={(checked) => updateSalaryTier(index, 'is_global', checked)}
                 />
                 <HelpLabel text="שכר גלובלי" help={fieldHelp.globalSalary} />
@@ -151,6 +151,33 @@ export default function SalarySection({
                     <Select.Option value="regular">יום עבודה רגיל</Select.Option>
                     <Select.Option value="average">ממוצע הדפוס</Select.Option>
                   </Select>
+                </Space>
+              )}
+              {tier.type === 'monthly' && (
+                <Space>
+                  <Switch
+                    size="small"
+                    checked={tier.absence_deduction === true}
+                    onChange={(checked) => updateSalaryTier(index, 'absence_deduction', checked)}
+                  />
+                  <HelpLabel text="ניכוי על ימי היעדרות" help={fieldHelp.absenceDeduction} />
+                </Space>
+              )}
+              {tier.type === 'monthly' && tier.absence_deduction === true && (
+                <Space>
+                  <HelpLabel text="השכר החודשי מחולק ב-" help={fieldHelp.absenceDivisorDays} />
+                  <InputNumber
+                    size="small"
+                    min={1}
+                    max={31}
+                    controls={false}
+                    value={parseFloat(tier.absence_divisor_days ?? '') || undefined}
+                    onChange={(v) => updateSalaryTier(index, 'absence_divisor_days', typeof v === 'number' ? String(v) : undefined)}
+                    status={parseFloat(tier.absence_divisor_days ?? '') > 0 ? undefined : 'error'}
+                    style={{ width: 64 }}
+                    aria-label="השכר החודשי מחולק ב- ימים"
+                  />
+                  <span>ימים</span>
                 </Space>
               )}
             </Space>

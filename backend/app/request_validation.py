@@ -217,6 +217,13 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
                 errors.append(_error("invalid_amount", f"מדרגת שכר {index}: סכום לא תקין"))
             elif amount < 0:
                 errors.append(_error("negative_amount", f"מדרגת שכר {index}: הסכום לא יכול להיות שלילי"))
+            if tier.get("type") == "monthly" and tier.get("absence_deduction"):
+                days = _parse_number(tier.get("absence_divisor_days"))
+                if days is None or days <= 0:
+                    errors.append(_error(
+                        "missing_absence_divisor",
+                        f"מדרגת שכר {index}: ניכוי על ימי היעדרות דורש את מספר הימים שהשכר החודשי מחולק בהם",
+                    ))
 
     lodging = data.get("lodging_input")
     if isinstance(lodging, dict) and isinstance(lodging.get("periods"), list):

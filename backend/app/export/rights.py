@@ -82,6 +82,11 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
               "חג שחל ביום המנוחה השבועי, או לפני השלמת תקופת הזכאות, אינו נכלל."]
     if elig:
         method[1] += f" תחילת הזכאות: {fmt_d(elig)}."
+    for t in (ctx.s.get("input") or {}).get("salary_tiers") or []:
+        if t.get("type") == "monthly" and t.get("absence_deduction") and t.get("absence_divisor_days"):
+            n = float(t["absence_divisor_days"])
+            method.append(f"שכר חודשי שקוצץ על כל יום היעדרות ({fmt_d(d(t.get('start')))}–{fmt_d(d(t.get('end')))}): "
+                          f"שווי יום = השכר החודשי ÷ {n:g} ימים.")
     rs.header(method, ctx.lim_line("general"))
     rs.table([Col("year", "שנה", 8), Col("name", "חג", 18), Col("date", "תאריך", 12, FMT_DATE),
               Col("dow", "יום", 9), Col("value", "שווי יום (₪)", 12, FMT_MONEY),
