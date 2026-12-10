@@ -9,7 +9,7 @@ import { formatCurrency, formatMonth, moneyFormatter } from '../format';
 import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
 import { claimRowClass, combineClaimStatus, findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
-import { yearsRange } from '../limitation/expiredRange';
+import { monthsRange, yearsRange } from '../limitation/expiredRange';
 
 // ============================================================================
 // ז. PensionBreakdown - פירוט פנסיה
@@ -176,17 +176,27 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
   ];
 
   // Expandable row to show monthly breakdown
+  // Months of a partly time-barred year: the expired ones go into a closed, greyed drawer
   const expandedRowRender = (record: typeof yearSummaries[0]) => {
     const yearMonths = monthsByYear[record.year];
-    return (
+    const expired = yearMonths.filter(m => monthStatus(m.month) === 'excluded');
+    const active = yearMonths.filter(m => monthStatus(m.month) !== 'excluded');
+    const monthTable = (rows: typeof yearMonths) => (
       <Table
-        dataSource={yearMonths.map((m, i) => ({ ...m, key: i }))}
+        dataSource={rows.map((m, i) => ({ ...m, key: i }))}
         columns={monthColumns}
         pagination={false}
         size="small"
         style={{ margin: 0 }}
         rowClassName={(record) => claimRowClass(monthStatus(record.month))}
       />
+    );
+    if (expired.length === 0 || active.length === 0) return monthTable(yearMonths);
+    return (
+      <>
+        <ExpiredDrawer range={monthsRange(expired.map(m => m.month))}>{monthTable(expired)}</ExpiredDrawer>
+        {monthTable(active)}
+      </>
     );
   };
 

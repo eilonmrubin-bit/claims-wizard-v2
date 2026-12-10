@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-/** Toolbar height plus a small margin: a section counts as "current" once its top passes this line */
-const READ_LINE = 120;
+/** Toolbar height plus a margin: a section counts as "current" once its top passes this line */
+const READ_LINE = 200;
 
 /**
  * Floating label at the side of the results page: the name of the section being read.
