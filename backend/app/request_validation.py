@@ -191,7 +191,13 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
     """Return a list of Hebrew validation errors for a /calculate request (empty = OK)."""
     errors: list[dict[str, Any]] = []
 
-    filing = _parse_date_field(data.get("filing_date"), "תאריך הגשת התביעה", "תאריך", errors)
+    # No filing date: limitation is measured from the calculation date (limitation/SKILL.md,
+    # user decision 09.12.2026), so a missing date is not an error
+    raw_filing = data.get("filing_date")
+    if raw_filing is None or (isinstance(raw_filing, str) and not raw_filing.strip()):
+        filing = None
+    else:
+        filing = _parse_date_field(raw_filing, "תאריך הגשת התביעה", "תאריך", errors)
     # Re-word the filing-date messages: "תאריך הגשת התביעה: חסר תאריך" -> clearer wording
     for e in errors:
         if e["type"] == "missing_date":

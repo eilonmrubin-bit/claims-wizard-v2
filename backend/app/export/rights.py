@@ -31,7 +31,10 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
     groups: dict[tuple, dict] = {}
     combos: set[tuple] = set()
     for sh in shifts:
-        ym = (int(sh["date"][:4]), int(sh["date"][5:7]))
+        # Month of the day the shift is assigned to (majority of its hours), as in the
+        # pipeline's monthly breakdown, so a night shift crossing a month end matches
+        day = sh.get("assigned_day") or sh["date"]
+        ym = (int(day[:4]), int(day[5:7]))
         seen = set()
         for pb in sh.get("pricing_breakdown") or []:
             if not pb["claim_multiplier"]:
@@ -314,34 +317,51 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
         row_values=lambda it: {"salary": it[salary_key], "scope": it["job_scope"], "w": it["_w"], "rate": rate},
         full_of=lambda it: it["amount"])
     # additions (OT / recreation components in some industries); Section 14 holds → minus required
+    # each addition: (label, full value, value inside the claim period). The additions are
+    # monthly, so limitation keeps the months inside the window (like the base rows)
+    def limited(detail_key: str, full_val: float) -> float:
+        if lim_type == "none":
+            return full_val
+        rows = (sv.get(detail_key) or {}).get("monthly_detail") or []
+        return sum(it["amount"] * ctx.frac(*month_bounds(it["month"]), lim_type) for it in rows)
+
     extra = []
-    for k, label in (("ot_total", "תוספת בגין שעות נוספות"), ("recreation_total", "תוספת בגין דמי הבראה")):
+    for k, label, dk in (("ot_total", "תוספת בגין שעות נוספות", "ot_addition"),
+                         ("recreation_total", "תוספת בגין דמי הבראה", "recreation_addition")):
         if block.get(k):
-            extra.append((label, block[k]))
+            extra.append((label, block[k], limited(dk, block[k])))
     if path == "section_14_holds":
-        extra.append(("בניכוי ההפרשות שהמעסיק היה חייב להפקיד (סעיף 14)", -req_b["grand_total"]))
+        extra.append(("בניכוי ההפרשות שהמעסיק היה חייב להפקיד (סעיף 14)", -req_b["grand_total"],
+                      -req_b["grand_total"]))
     base_full = rs.tcell("amount")
     base_claim = rs.tcell("claim") if lim_type != "none" else base_full
     full_ref, claim_ref = base_full, base_claim
     if extra:
         n = len(rs.cols)
-        cells = []
-        for label, val in extra:
+        keys = [c.key for c in rs.cols]
+        amount_col = keys.index("amount") + 1
+        claim_col = keys.index("claim") + 1 if "claim" in keys else None
+        full_cells, claim_cells = [], []
+        for label, val, val_claim in extra:
             r = rs.row
-            rs.ws.merge_cells(f"A{r}:{get_column_letter(n - 1)}{r}")
+            rs.ws.merge_cells(f"A{r}:{get_column_letter(amount_col - 1)}{r}")
             rs.ws.cell(r, 1, label).font = F_BODY
             rs.ws.cell(r, 1).alignment = A_RIGHT
-            c = rs.ws.cell(r, n, val)
-            c.number_format = FMT_MONEY
-            c.font = F_BODY
-            c.alignment = A_NUM
-            cells.append(f"{get_column_letter(n)}{r}")
+            for col, v in ((amount_col, val), (claim_col, val_claim)):
+                if col is None:
+                    continue
+                c = rs.ws.cell(r, col, v)
+                c.number_format = FMT_MONEY
+                c.font = F_BODY
+                c.alignment = A_NUM
+            full_cells.append(f"{get_column_letter(amount_col)}{r}")
+            claim_cells.append(f"{get_column_letter(claim_col or amount_col)}{r}")
             full += val
-            claim += val
+            claim += val_claim
             rs.row += 1
         rs.row += 1
-        full_ref = f"({base_full}+{'+'.join(cells)})"
-        claim_ref = f"({base_claim}+{'+'.join(cells)})"
+        full_ref = f"({base_full}+{'+'.join(full_cells)})"
+        claim_ref = f"({base_claim}+{'+'.join(claim_cells)})"
     rs.result = rs.summary_block(full_ref, claim_ref, ctx.deduction("severance"))
     rs.check = ("severance", full, claim)
     rs.finish(landscape=True)

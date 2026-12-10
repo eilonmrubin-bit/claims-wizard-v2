@@ -58,6 +58,7 @@ Decided by the user (08.12.2026). Each industry has two switches, so a future in
 ## Step 1 — Waiting Period (only when `waiting_period=true`)
 
 - If total employment duration < 1 complete year → `entitled = False`, result = 0.
+  Duration = **12 whole months fully employed**, counted from the start date (not a fixed 365 days: 01.01–30.12 of a leap year is not a full year). A break between periods counts nowhere (user decision 10.12.2026). 6 + 3 months over a 15-month span → not entitled.
 - If total employment duration ≥ 1 year → `entitled = True`.
   - All employment years (including year 1) are included in the calculation.
   - Year 1 entitlement is NOT forfeited — it accrues retroactively from day 1 of employment.
@@ -113,6 +114,7 @@ If `industry` not found in the table → fall back to `general`.
 For each employment year Y:
 - Compute `avg_scope_year_Y` = weighted average of `job_scope_pct` across all `period_month_records` that fall within year Y.
 - If year Y spans multiple employment periods (gap case) → compute scope only over days where actually employed.
+- **Only whole months count** (user decision 10.12.2026): a month in which the worker was not employed every day (first/last partial month, a month cut by a break) has a diluted month scope and is left out of the average. If the year has no whole month, all months with employment are used.
 
 Source: `SSOT.aggregated_results.period_month_records[].job_scope_pct`
 

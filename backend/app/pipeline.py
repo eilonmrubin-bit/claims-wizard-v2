@@ -711,13 +711,22 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             # Holiday pay on a holiday actually worked is always due on top of the work pay
             # (Ilan ruling). The former option to drop it was removed (user, 10.12.2026).
 
+            pmrs_by_month = sorted(ssot.period_month_records, key=lambda r: r.month)
+
+            def previous_pmr(ep_id: str, month: tuple[int, int]):
+                """The holiday's month has no work day (so no PMR): use the latest earlier
+                month, same period first (user decision 10.12.2026: the previous salary)."""
+                earlier = [r for r in pmrs_by_month if r.month < month]
+                same = [r for r in earlier if r.effective_period_id == ep_id]
+                return (same or earlier or [None])[-1]
+
             def get_daily_salary(d: date) -> Decimal:
                 dr = daily_lookup.get(d)
                 if dr:
                     key = (dr.effective_period_id, (d.year, d.month))
-                    pmr = pmr_lookup.get(key)
+                    pmr = pmr_lookup.get(key) or previous_pmr(dr.effective_period_id, key[1])
                     if pmr:
-                        n = absence_divisor.get(dr.effective_period_id)
+                        n = absence_divisor.get(pmr.effective_period_id)
                         if n:
                             return pmr.effective_amount / n
                         return pmr.salary_daily

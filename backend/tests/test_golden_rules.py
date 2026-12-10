@@ -948,3 +948,50 @@ def test_filter_period_by_window_employed_days():
     r = filter_period_by_window(date(2022, 1, 1), date(2022, 12, 31), D(1000), date(2022, 7, 1),
                                 date(2029, 7, 1))
     assert near(r.fraction, D(184) / D(365))          # without ranges: calendar share (unchanged API)
+
+
+# =============================================================================
+# User decisions 10.12.2026 (second batch): recreation scope and waiting year,
+# vacation year part shorter than a week, holiday in a month with no work day
+# =============================================================================
+
+def test_recreation_scope_ignores_partial_first_and_last_month():
+    # Full time throughout; Jan 2023 and Jan 2025 are partial months with a diluted month scope
+    s = run(date(2023, 1, 15), date(2025, 1, 14), filing=date(2025, 6, 1))
+    assert all(y.avg_scope == 1 for y in s.rights_results.recreation.years)
+
+
+def test_recreation_waiting_year_counts_employed_days_only():
+    # 6 + 3 months of work over a 15-month span: less than a year of employment → no recreation
+    eps = [(date(2023, 1, 1), date(2023, 6, 30)), (date(2024, 1, 1), date(2024, 3, 31))]
+    pats = [(a, b, SUN_THU, [FULL], []) for a, b in eps]
+    sal = [(a, b, 50, "hourly") for a, b in eps]
+    s = run(eps=eps, patterns=pats, salaries=sal, filing=date(2025, 1, 1))
+    assert s.rights_results.recreation.entitled is False
+
+
+def test_vacation_year_part_shorter_than_a_week():
+    # Employment ends Wed 03.01.2024: 2024 has no Sunday inside it, but 3 work days were worked
+    s = run(date(2023, 1, 1), date(2024, 1, 3), filing=date(2024, 6, 1))
+    y2024 = next(y for y in s.rights_results.vacation.years if y.year == 2024)
+    assert y2024.entitled_days > 0
+    assert "3 ימי עבודה" in y2024.partial_description
+
+
+def test_holiday_in_month_without_work_day_takes_previous_month_salary():
+    # September 2023 has no work day (pattern with no work days); Yom Kippur Mon 25.09.2023
+    # is valued at the previous month's daily salary (50 × 8.4 = 420)
+    pats = [(date(2023, 1, 1), date(2023, 8, 31), SUN_THU, [FULL], []),
+            (date(2023, 9, 1), date(2023, 9, 30), [], [], []),
+            (date(2023, 10, 1), date(2023, 12, 31), SUN_THU, [FULL], [])]
+    s = run(date(2023, 1, 1), date(2023, 12, 31), patterns=pats, filing=date(2024, 6, 1))
+    yk = [h for y in s.rights_results.holidays.per_year for h in y.holidays
+          if h.gregorian_date == date(2023, 9, 25)]
+    assert yk and yk[0].entitled and near(yk[0].day_value, 420)
+
+
+@pytest.mark.parametrize("end,entitled", [(date(2024, 12, 30), False), (date(2024, 12, 31), True)])
+def test_recreation_waiting_year_is_twelve_whole_months(end, entitled):
+    # 2024 is a leap year: 01.01–30.12 is 365 days but not a full year
+    s = run(date(2024, 1, 1), end, filing=date(2025, 6, 1))
+    assert s.rights_results.recreation.entitled is entitled
