@@ -162,6 +162,8 @@ class ClaimDocumentInput:
     lodging_place: str | None = None         # "sites" | "employer_apartment" | "own_apartment" (לינה)
     home_travel_cost: Decimal | None = None  # עלות נסיעה הביתה הלוך ושוב, ש"ח
     no_employment_notice: bool = False       # לא נחתם הסכם עבודה ולא נמסרה הודעה לעובד
+    no_prior_notice: bool = True             # פוטר ללא הודעה מוקדמת (רק כשפוטר) = רכיב הודעה מוקדמת
+    no_hearing: bool = True                  # פוטר בלי שימוע (רק כשפוטר) = רכיב פיטורים שלא כדין
     # Components the app does not calculate, amount per id:
     # unpaid_wages, prior_notice, unlawful_dismissal, section_26, notice_law
     # (section_26 / notice_law: included only by payslips / no_employment_notice;

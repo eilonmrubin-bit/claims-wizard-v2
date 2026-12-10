@@ -259,6 +259,8 @@ def _parse_claim_document(raw: Any):
                   and (str(m.get("role") or "").strip() or str(m.get("name") or "").strip())],
         payslips=raw.get("payslips") if raw.get("payslips") in ("received", "none", "fictitious") else None,
         no_employment_notice=raw.get("no_employment_notice") is True,
+        no_prior_notice=raw.get("no_prior_notice") is not False,
+        no_hearing=raw.get("no_hearing") is not False,
         lodging_place=raw.get("lodging_place") if raw.get("lodging_place") in (
             "sites", "employer_apartment", "own_apartment") else None,
         home_travel_cost=_positive_decimal(raw.get("home_travel_cost")),

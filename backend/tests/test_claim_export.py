@@ -7,7 +7,7 @@ import zipfile
 import pytest
 from fastapi.testclient import TestClient
 
-from app.export.claim_docx import TEMPLATE_PATH, money
+from app.export.claim_docx import TEMPLATE_PATH, Ctx, approx_duration, money
 from app.main import app
 from tests.test_api import create_valid_input
 
@@ -43,6 +43,11 @@ def _np(ps: list[str]) -> list[str]:
                                                 "על בסיס היקף עבודתו זה"))]
 
 
+def _dismissal(ssot: dict) -> float:
+    """Prior notice (monthly salary) + unlawful dismissal (5,000) added by default to a fired plaintiff."""
+    return Ctx(ssot).monthly_salary() + 5000
+
+
 def _text(xml: str) -> str:
     return "\n".join(_paragraphs(xml))
 
@@ -62,7 +67,7 @@ class TestClaimExport:
         pd = ssot["input"]["personal_details"]
         if pd.get("first_name"):
             assert pd["first_name"] in text
-        total = ssot["claim_summary"]["total_after_deductions"]
+        total = ssot["claim_summary"]["total_after_deductions"] + _dismissal(ssot)
         assert f"סכום התביעה: {money(total)} ₪" in text
         assert f'ובסה"כ: {money(total)} ₪' in text
 
@@ -71,8 +76,8 @@ class TestClaimExport:
         paras = _paragraphs(_export(ssot))
         summary_lines = [p for p in paras if p.endswith("₪;")]
         claimed = [r for r in ssot["claim_summary"]["per_right"] if r["show"] and r["after_deductions"] > 0]
-        assert len(summary_lines) == len(claimed)
-        amounts = {money(r["after_deductions"]) for r in claimed}
+        assert len(summary_lines) == len(claimed) + 2  # + prior notice + unlawful dismissal
+        amounts = {money(r["after_deductions"]) for r in claimed} | {money(Ctx(ssot).monthly_salary()), "5,000.00"}
         assert {re.search(r"([\d,]+\.\d\d) ₪;$", line).group(1) for line in summary_lines} == amounts
 
     def test_manual_items_are_added_to_total_and_keep_their_section(self):
@@ -82,13 +87,12 @@ class TestClaimExport:
                             "payslips": "none"},
         )
         text = _text(_export(ssot))
-        total = ssot["claim_summary"]["total_after_deductions"] + 25600
+        total = ssot["claim_summary"]["total_after_deductions"] + 25600 + 5000
         assert f"סכום התביעה: {money(total)} ₪" in text
         assert "הודעה מוקדמת:" in text
         assert "פיצויים לדוגמא לפי סעיף 26" in text
         assert "כמאבטח" in text
         # sections without an amount are removed
-        assert "פיצויי פיטורים שלא כדין" not in text
         assert "השלמת שכר - שכר החודשים" not in text
         assert "פיצויים בגין אי מסירת הודעה לעובד" not in text
         assert "סעדים כספיים" in text
@@ -96,7 +100,7 @@ class TestClaimExport:
     def test_exemplary_damages_follow_the_facts(self):
         # §26 only with no / fictitious payslips, the notice law only when marked; default amounts
         base = _computed_ssot(termination_reason="fired")
-        total = base["claim_summary"]["total_after_deductions"]
+        total = base["claim_summary"]["total_after_deductions"] + _dismissal(base)
         text = _text(_export(_computed_ssot(termination_reason="fired",
                                             claim_document={"manual_items": {"section_26": 7000, "notice_law": 9000}})))
         assert "פיצויים לדוגמא לפי סעיף 26" not in text
@@ -1101,3 +1105,47 @@ class TestScopeTiersHolidays:
 
     def test_vacation_daily_salary_sentence(self):
         assert any(p.startswith("שכרו היומי של התובע בשלוש השנים האחרונות לעבודתו עמד על ") for p in self._ps())
+
+
+class TestDismissalComponents:
+    """Prior notice + unlawful dismissal (father's wording, 10.12.2026): only for a fired plaintiff, last in the causes."""
+
+    def test_fired_gets_both_at_the_end_with_computed_amounts(self):
+        ssot = _computed_ssot(termination_reason="fired", claim_document={"no_employment_notice": True})
+        paras = _paragraphs(_export(ssot))
+        salary = money(Ctx(ssot).monthly_salary())
+        i = paras.index("הודעה מוקדמת:")
+        assert paras[i + 1] == "כאמור לעיל פוטר התובע ללא הודעה מוקדמת."
+        assert paras[i + 2] == f'משכך זכאי התובע לתשלום בערך שכרו החודשי וסה"כ: {salary} ₪ ברוטו, בתוספת ריבית והצמדה כדין.'
+        j = paras.index("פיצויי פיטורים שלא כדין:")
+        assert j > i
+        assert paras[j + 1].startswith("כאמור לעיל פוטר התובע ללא הודעה מוקדמת ובהיעדר שימוע כנדרש בחוק וזאת לאחר כ")
+        assert paras[j + 1].endswith("עבודה בשירות הנתבעת.")
+        assert paras[j + 2] == "משכך, יעתור התובע לקבלת פיצויים עונשיים בשיעור של 5,000.00 ₪ בתוספת ריבית והצמדה כדין."
+        # after the notice-to-employee section, right before the reliefs
+        assert next(k for k, p in enumerate(paras) if p.startswith("פיצויים בגין אי מסירת הודעה לעובד")) < i
+        assert paras[j + 3] == "סעדים כספיים:"
+
+    def test_resigned_gets_neither(self):
+        text = _text(_export(_computed_ssot(termination_reason="resigned")))
+        assert "הודעה מוקדמת:" not in text
+        assert "פיצויים בגין פיטורים שלא כדין" not in text
+
+    def test_unchecked_boxes_drop_them(self):
+        ssot = _computed_ssot(termination_reason="fired", claim_document={"no_prior_notice": False, "no_hearing": True})
+        paras = _paragraphs(_export(ssot))
+        assert "הודעה מוקדמת:" not in paras
+        j = paras.index("פיצויי פיטורים שלא כדין:")
+        assert paras[j + 1].startswith("כאמור לעיל פוטר התובע בהיעדר שימוע כנדרש בחוק")
+        text = _text(_export(_computed_ssot(termination_reason="fired", claim_document={"no_hearing": False})))
+        assert "פיצויים בגין פיטורים שלא כדין" not in text
+        assert "הודעה מוקדמת:" in text
+
+    def test_approx_duration(self):
+        assert approx_duration(1) == "כחודש"
+        assert approx_duration(8) == "כ-8 חודשי"
+        assert approx_duration(36) == "כ-3 שנות"
+        assert approx_duration(12) == "כשנה"
+        assert approx_duration(18) == "כשנה וחצי"
+        assert approx_duration(24) == "כשנתיים"
+        assert approx_duration(42) == "כ-3 שנים וחצי"
