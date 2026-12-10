@@ -124,6 +124,12 @@ function aggregateByPeriodMonth(shifts):
       avg_regular_hours_per_shift: total_regular / shifts_count,
     })
 
+  // חודש העסקה בלי משמרת (החלטת המשתמש, 10.12.2026): לכל (תקופה אפקטיבית × חודש) שיש בו
+  // ימי העסקה (daily_records) נוצרת רשומה, גם בלי אף משמרת: שעות 0, ימי עבודה 0.
+  // כל חודש העסקה נספר בפנסיה, בפיצויים ובקרן ההשתלמות לפי היקף המשרה שלו, ולחג יש שכר יומי.
+  for (ep_id, month) in employed (period, month) pairs without a record:
+    result.append({ effective_period_id: ep_id, month: month, all hours and counts = 0 })
+
   return result
 ```
 

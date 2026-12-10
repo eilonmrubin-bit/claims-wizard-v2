@@ -1040,3 +1040,12 @@ def test_vacation_year_split_at_reset():
     b = 65  # Sun–Thu work days 02.10–31.12.2022
     assert near(vac[2022].weighted_base_days, (D(a) * 14 + D(b) * 12) / D(a + b))
     assert vac[2023].seniority_years == 1
+
+
+def test_employed_month_without_work_day_still_counts():
+    """Gap 2 (user 10.12.2026): employment ends Sat 01.07.2023, a day with no work. July still
+    counts for pension and severance, at its job scope (1 employed day of 31)."""
+    s = run(date(2022, 7, 1), date(2023, 7, 1), filing=date(2024, 6, 1), term="fired")
+    july = [m for m in s.rights_results.pension.months if m.month == (2023, 7)]
+    assert july and near(july[0].job_scope, D(1) / D(31))
+    assert near(july[0].month_value, D(9100) * D("0.065") / D(31))

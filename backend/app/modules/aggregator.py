@@ -126,7 +126,28 @@ def _aggregate_by_month(
     return result
 
 
-def run_aggregator(shifts: list[Shift]) -> AggregatorResult:
+def _add_employed_months_without_shifts(
+    period_month_records: list[PeriodMonthRecord],
+    employed_period_months: set[tuple[str, tuple[int, int]]],
+) -> list[PeriodMonthRecord]:
+    """An (effective period × month) with employed days but no shift still gets a record.
+
+    Every month of employment counts for the monthly rights (pension, severance, training
+    fund) and for the day value of a holiday, with the month's job scope; its hours are 0.
+    User decision 10.12.2026 (aggregator/SKILL.md).
+    """
+    present = {(r.effective_period_id, r.month) for r in period_month_records}
+    for ep_id, month in employed_period_months:
+        if (ep_id, month) not in present:
+            period_month_records.append(PeriodMonthRecord(effective_period_id=ep_id, month=month))
+    period_month_records.sort(key=lambda r: (r.effective_period_id, r.month))
+    return period_month_records
+
+
+def run_aggregator(
+    shifts: list[Shift],
+    employed_period_months: set[tuple[str, tuple[int, int]]] | None = None,
+) -> AggregatorResult:
     """Main entry point for aggregator module.
 
     Args:
@@ -136,6 +157,8 @@ def run_aggregator(shifts: list[Shift]) -> AggregatorResult:
         AggregatorResult with period_month_records and month_aggregates
     """
     period_month_records = _aggregate_by_period_month(shifts)
+    if employed_period_months:
+        period_month_records = _add_employed_months_without_shifts(period_month_records, employed_period_months)
     month_aggregates = _aggregate_by_month(period_month_records)
 
     return AggregatorResult(

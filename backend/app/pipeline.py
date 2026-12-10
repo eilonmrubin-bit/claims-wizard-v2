@@ -566,7 +566,10 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
 
         # Step 3: Aggregator
         if ssot.shifts:
-            aggregator_result = run_aggregator(ssot.shifts)
+            aggregator_result = run_aggregator(
+                ssot.shifts,
+                {(dr.effective_period_id, (dr.date.year, dr.date.month)) for dr in ssot.daily_records},
+            )
             ssot.period_month_records = aggregator_result.period_month_records
             ssot.month_aggregates = aggregator_result.month_aggregates
 
@@ -735,7 +738,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             def previous_pmr(ep_id: str, month: tuple[int, int]):
                 """The holiday's month has no work day (so no PMR): use the latest earlier
                 month, same period first (user decision 10.12.2026: the previous salary)."""
-                earlier = [r for r in pmrs_by_month if r.month < month]
+                earlier = [r for r in pmrs_by_month if r.month < month and r.salary_daily]
                 same = [r for r in earlier if r.effective_period_id == ep_id]
                 return (same or earlier or [None])[-1]
 
@@ -743,7 +746,11 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 dr = daily_lookup.get(d)
                 if dr:
                     key = (dr.effective_period_id, (d.year, d.month))
-                    pmr = pmr_lookup.get(key) or previous_pmr(dr.effective_period_id, key[1])
+                    pmr = pmr_lookup.get(key)
+                    # No daily salary in the holiday's month (no work day in it, or a pattern
+                    # without work days): the previous salary (user decision 10.12.2026)
+                    if not pmr or (not pmr.salary_daily and pmr.effective_period_id not in absence_divisor):
+                        pmr = previous_pmr(dr.effective_period_id, key[1]) or pmr
                     if pmr:
                         n = absence_divisor.get(pmr.effective_period_id)
                         if n:

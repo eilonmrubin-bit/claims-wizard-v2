@@ -459,7 +459,8 @@ def _compute_avg_daily_salary(
             continue
 
         # Use work_days_count as the weight
-        work_days = Decimal(str(pmr.work_days_count)) if pmr.work_days_count else Decimal("1")
+        # Weighted by work days: a month without a work day adds nothing to the average
+        work_days = Decimal(str(pmr.work_days_count or 0))
         daily_salary = pmr.salary_daily if pmr.salary_daily else Decimal("0")
 
         total_weighted += daily_salary * work_days
