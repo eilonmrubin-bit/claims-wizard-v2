@@ -695,7 +695,7 @@ class Builder(PeriodSections):
         start = d(win.get("effective_window_start")) if win else None
         if start:
             pmrs = [r for r in pmrs if tuple(r["month"]) >= (start.year, start.month)]
-        if pmrs and not any(r.get("minimum_applied") for r in pmrs):
+        if not any(r.get("minimum_applied") for r in pmrs):
             # The salary was above the minimum in the claim period: no minimum-wage section (user, 10.12.2026)
             h, end = dd.starts("שכר מינימום ענפי"), dd.starts("תנאי עבודה")
             if h is not None and end is not None:
