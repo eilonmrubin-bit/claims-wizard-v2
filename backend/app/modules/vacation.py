@@ -231,9 +231,35 @@ def _compute_week_type_segments(
 
         current += timedelta(days=7)
 
+    if not week_counts:
+        # The year part has no Sunday (less than a week, e.g. employment ended on a
+        # Wednesday of the first week of January): classify the week it falls in, so the
+        # worked days still get their share (user decision 10.12.2026).
+        work_day_indices = set()
+        for day_offset in range(7):
+            day = first_sunday + timedelta(days=day_offset)
+            pattern = _get_pattern_for_date(day, work_patterns)
+            if pattern and _is_override_pattern(pattern):
+                if _is_pattern_work_date(pattern, day):
+                    work_day_indices.add((day.weekday() + 1) % 7)
+            elif pattern:
+                for wd in pattern.work_days:
+                    work_day_indices.add(wd)
+        wt = "six_day" if len(work_day_indices) > 5 else "five_day"
+        base_days = _lookup_base_days(
+            industry, seniority_years, wt, is_55_plus, employer_seniority_years,
+        )
+        return [VacationWeekTypeSegment(
+            segment_start=year_start,
+            segment_end=year_end,
+            week_type=wt,
+            weeks_count=Decimal("1"),
+            weight=Decimal("1"),
+            base_days=base_days,
+            weighted_days=Decimal(str(base_days)),
+        )]
+
     total_weeks = sum(week_counts.values())
-    if total_weeks == 0:
-        return []
 
     total_dec = Decimal(str(total_weeks))
 
@@ -605,7 +631,11 @@ def compute_vacation(
             year_end=year_end,
             is_partial=is_partial,
             partial_fraction=partial_fraction,
-            partial_description=_compute_partial_description(year, year_start, year_end) if is_partial else "",
+            partial_description=(
+                f"{_compute_partial_description(year, year_start, year_end)}: "
+                f"{actual_days} ימי עבודה מתוך {round(full_year_days, 1):g} בשנה מלאה"
+                if is_partial else ""
+            ),
             seniority_years=seniority_years,
             age_at_year_start=age_at_year_start,
             age_55_split=age_55_split,

@@ -265,6 +265,9 @@ function calculateHolidayEntitlement(year, rest_day, seniority_eligibility_date)
     pmr = SSOT.period_month_records[ep.id, holiday.date.month]
     holiday.day_value = pmr.salary_daily
     holiday.claim_amount = pmr.salary_daily
+    // No PMR for that month (no work day in it, e.g. a cyclic off-month): use the latest
+    // EARLIER month's PMR, same period first (user decision 10.12.2026: the previous salary,
+    // in the employer's favour). Never the next month.
 
   // Step 5b: Election day value
   // Election day has no specific calendar date, so its value =

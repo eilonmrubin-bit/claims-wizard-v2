@@ -20,7 +20,7 @@ import {
   Modal,
   Empty,
   Spin,
-  Tag,
+  Tooltip,
   Typography,
   message,
 } from 'antd';
@@ -34,8 +34,12 @@ import {
   ClockCircleOutlined,
   SendOutlined,
   FolderOpenOutlined,
+  CheckCircleFilled,
 } from '@ant-design/icons';
 import { pickAndImportCase, shareCase } from '../app/caseTransfer';
+import { ClaimExportButton } from '../results/ClaimExportButton';
+import { ExcelExportButton } from '../results/ExcelExportButton';
+import { loadCaseForExport, type CaseExportSource } from './caseExportSource';
 import AppLogo from './AppLogo';
 import AppTitle from './AppTitle';
 
@@ -75,6 +79,17 @@ const CaseList: React.FC<CaseListProps> = ({
   const [loadError, setLoadError] = useState(false);
   const requestSeq = useRef(0);
   const searchTimer = useRef<number | undefined>(undefined);
+  // Results fetched for the export buttons: Word and Excel of the same case share one load
+  const exportSources = useRef(new Map<string, Promise<CaseExportSource | null>>());
+  const exportSource = (caseId: string) => {
+    let p = exportSources.current.get(caseId);
+    if (!p) {
+      p = loadCaseForExport(caseId);
+      exportSources.current.set(caseId, p);
+      p.then(r => { if (!r) exportSources.current.delete(caseId); });
+    }
+    return p;
+  };
 
   // Load cases on mount; the list always opens at the top of the page
   useEffect(() => {
@@ -87,6 +102,7 @@ const CaseList: React.FC<CaseListProps> = ({
   /** Fetch the list (empty query) or search results; ignores answers to superseded requests */
   const fetchCases = async (query: string) => {
     const seq = ++requestSeq.current;
+    exportSources.current.clear();
     setLoading(true);
     try {
       const url = query.trim() ? `/cases/search?q=${encodeURIComponent(query.trim())}` : '/cases/list';
@@ -307,7 +323,9 @@ const CaseList: React.FC<CaseListProps> = ({
                         {caseTitle(item)}
                       </Text>
                       {item.has_results && (
-                        <Tag color="success">מחושב</Tag>
+                        <Tooltip title="התיק חושב.">
+                          <CheckCircleFilled className="case-calculated" aria-label="התיק חושב" />
+                        </Tooltip>
                       )}
                     </Space>
                   }
@@ -331,6 +349,25 @@ const CaseList: React.FC<CaseListProps> = ({
                         <ClockCircleOutlined style={{ marginLeft: 4 }} />
                         עודכן: {formatDate(item.last_modified)}
                       </Text>
+                      {item.has_results && (
+                        // The buttons act on their own: a click or a key on them does not open the case
+                        <div
+                          className="export-buttons case-list-exports"
+                          onClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => e.stopPropagation()}
+                        >
+                          <ClaimExportButton
+                            load={() => exportSource(item.case_id)}
+                            workerName={item.worker_name}
+                            defendantName={item.defendant_name}
+                          />
+                          <ExcelExportButton
+                            load={() => exportSource(item.case_id)}
+                            workerName={item.worker_name}
+                            defendantName={item.defendant_name}
+                          />
+                        </div>
+                      )}
                     </Space>
                   }
                 />

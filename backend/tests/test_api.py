@@ -445,11 +445,14 @@ class TestErrorHandling:
         input_data["filing_date"] = max(p["end"] for p in input_data["employment_periods"])
         assert client.post("/calculate", json=input_data).status_code == 200
 
-    def test_missing_filing_date_is_a_hebrew_validation_error(self):
+    def test_missing_filing_date_uses_calculation_date(self):
+        # limitation/SKILL.md: no filing date -> limitation by the calculation date
         for value in (None, ""):
             input_data = create_valid_input()
             input_data["filing_date"] = value
-            assert self._messages(input_data) == ["חסר תאריך הגשת התביעה."]
+            r = client.post("/calculate", json=input_data)
+            assert r.status_code == 200
+            assert r.json()["ssot"]["limitation_results"]["filing_date_is_calculation_date"] is True
 
     def test_empty_date_names_the_item_by_number(self):
         input_data = create_valid_input()
