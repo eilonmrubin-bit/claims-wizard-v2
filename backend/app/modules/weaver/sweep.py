@@ -237,6 +237,8 @@ def build_effective_periods(
             salary_net_or_gross=st.net_or_gross if hasattr(st, 'net_or_gross') else None,
             salary_is_global=getattr(st, 'is_global', None),
             salary_day_hours_basis=getattr(st, 'day_hours_basis', None),
+            salary_absence_deduction=bool(getattr(st, 'absence_deduction', False)),
+            salary_absence_divisor_days=getattr(st, 'absence_divisor_days', None),
         ))
 
     return result

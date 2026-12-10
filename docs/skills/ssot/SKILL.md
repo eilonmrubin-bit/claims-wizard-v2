@@ -115,8 +115,10 @@ SSOT.input {
     amount: decimal                      // סכום
     type: "hourly" | "daily" | "monthly" | "per_shift"
     net_or_gross: "net" | "gross"
-    is_global: boolean?                  // שכר גלובלי: סכום קבוע שלא גדל עם שעות נוספות (סימון המשתמש, ברירת מחדל: לא)
+    is_global: boolean?                  // שכר גלובלי: סכום קבוע שלא גדל עם שעות נוספות (סימון המשתמש). ברירת מחדל: יומי/למשמרת לא, חודשי כן (null = כן, 10.12.2026)
     day_hours_basis: "regular" | "average"?  // שכר יומי/למשמרת: לפי כמה שעות לחלק. ברירת מחדל (null) = יום עבודה רגיל (salary-conversion)
+    absence_deduction: boolean           // שכר חודשי בלבד: המעסיק ניכה חודשי ÷ absence_divisor_days על כל יום היעדרות (holidays)
+    absence_divisor_days: decimal?       // חובה כש-absence_deduction (למשל 24)
   }>
 
   // ═══ קלט פשוט (לא ציר) ═══
@@ -216,6 +218,8 @@ SSOT.effective_periods: List<{
   salary_net_or_gross: "net" | "gross"
   salary_is_global: boolean?             // מהמדרגה
   salary_day_hours_basis: string?        // מהמדרגה
+  salary_absence_deduction: boolean      // מהמדרגה
+  salary_absence_divisor_days: decimal?  // מהמדרגה
 }>
 
 // ═══ פערים בהעסקה (המארג יוצר, כולל Duration מספרי) ═══

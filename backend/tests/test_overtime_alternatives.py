@@ -62,7 +62,7 @@ def test_legal_claim_and_summary_untouched():
 
 def test_actual_hours_without_global_pay_is_the_legal_rate():
     """Pay not marked global has no unpaid hours: its hourly rate already is per hour worked."""
-    s = _case([_alt(basis="actual_hours")], glob=None)
+    s = _case([_alt(basis="actual_hours")], glob=False)
     assert near(s.overtime_alternatives[0].total_claim, 100)
 
 

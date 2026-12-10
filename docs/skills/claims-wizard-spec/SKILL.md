@@ -193,7 +193,7 @@ claims-wizard-v2/
 │   │   │   └── format.ts                # עיצוב סכומים/תאריכים/תרגומים משותפים
 │   │   ├── components/                  # רכיבים כלליים לשימוש חוזר (DateInput, WeekPanel, Help…)
 │   │   ├── hooks/                       # hooks כלליים (autosave, undo/redo, התקדמות טופס)
-│   │   ├── guide/                       # תוכן המדריך (guideContent.tsx); הסברי "?" ב-helpTexts.tsx
+│   │   ├── guide/                       # המדריך: פרקים ב-chapters/, כל "?" ב-helpTexts.tsx מקושר לנושא (guide)
 │   │   └── utils/
 │   └── ...
 ├── docs/

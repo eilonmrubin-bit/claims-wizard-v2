@@ -226,6 +226,11 @@ class SalaryTier:
     # "regular" (default, None) = the pattern's regular work day, "average" = the pattern
     # average. Without a majority day length the average is used anyway (no_regular_day).
     day_hours_basis: str | None = None
+    # Monthly wage cut for every day not worked (user decision 10.12.2026): the employer
+    # deducted monthly ÷ absence_divisor_days for each absence. Holiday pay is then due
+    # (a holiday is also deducted), valued at monthly ÷ absence_divisor_days a day.
+    absence_deduction: bool = False
+    absence_divisor_days: Decimal | None = None
 
 
 @dataclass
@@ -337,6 +342,8 @@ class EffectivePeriod:
     salary_net_or_gross: NetOrGross = NetOrGross.GROSS
     salary_is_global: bool | None = None
     salary_day_hours_basis: str | None = None
+    salary_absence_deduction: bool = False
+    salary_absence_divisor_days: Decimal | None = None
 
 
 @dataclass
