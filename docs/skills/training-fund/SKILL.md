@@ -180,6 +180,8 @@ function get_rate_for_month(month, seniority_years, custom_tiers, industry_defau
 
 ### Split months
 
+**In practice (user decision 10.12.2026):** seniority is counted in whole work months (seniority/SKILL.md), so a threshold is always crossed at a month boundary: the new rate applies from the first month that starts with 36 / 72 months of seniority (seniority at the START of the month, PR 12). The split logic below applies only to seniority that grows inside a month; the pipeline never produces it today, and Fixture 7 and 8 test the module with such input.
+
 A **split month** occurs when a rate transition falls mid-month. Two cases:
 
 1. **Seniority threshold crossing (construction)** — the day the worker crosses 3 or 6 years of industry seniority falls inside a calendar month.

@@ -69,11 +69,13 @@ Gaps in employment: months not worked do not count toward seniority.
 
 ## §Week Type
 
-Work days per week determine week type:
-- **6-day week:** work_days includes day index 5 (Friday/שישי)
-- **5-day week:** work_days does NOT include Friday
+Work days per week determine week type (user decision 10.12.2026, same rule as holiday pay):
+- **6-day week:** more than 5 work days in the calendar week (Sunday–Saturday).
+- **5-day week:** 5 work days or fewer.
 
-When patterns change mid-year, count ISO weeks:
+Not "includes Friday": the rest day can be Friday or Sunday (a Sat–Thu worker works 6 days without Friday; a Mon–Fri worker works 5 days with Friday). Weekly patterns: the pattern's work days; cyclic/statistical patterns: the days actually worked that week. A week belongs to year Y when its Sunday falls in Y.
+
+When patterns change mid-year, count weeks:
 ```
 weeks_6day = count of weeks in year Y where the active pattern is 6-day
 weeks_5day = count of weeks in year Y where the active pattern is 5-day
