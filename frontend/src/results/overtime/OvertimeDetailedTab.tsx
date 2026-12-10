@@ -25,11 +25,11 @@ const { Text } = Typography;
 const HoursSummaryTags: React.FC<{ summary: ReturnType<typeof calcHoursSummary>; compact?: boolean }> = ({ summary, compact }) => (
   <Space size={6} wrap>
     {summary.regular - summary.restRegular > 0.005 && <Tag>{formatHours(summary.regular - summary.restRegular)} שעות רגילות</Tag>}
-    {summary.restRegular > 0.005 && <Tag color="gold">{formatHours(summary.restRegular)} שעות במנוחה (150%)</Tag>}
+    {summary.restRegular > 0.005 && <Tag color="gold">{formatHours(summary.restRegular)} שעות מנוחה רגילות (150%)</Tag>}
     {summary.ot1 - summary.restOt1 > 0.005 && <Tag color="gold">{formatHours(summary.ot1 - summary.restOt1)} ב-125%</Tag>}
-    {summary.restOt1 > 0.005 && <Tag color="gold">{formatHours(summary.restOt1)} במנוחה (175%)</Tag>}
+    {summary.restOt1 > 0.005 && <Tag color="gold">{formatHours(summary.restOt1)} שעות מנוחה נוספות (175%)</Tag>}
     {summary.ot2 - summary.restOt2 > 0.005 && <Tag color="gold">{formatHours(summary.ot2 - summary.restOt2)} ב-150%</Tag>}
-    {summary.restOt2 > 0.005 && <Tag color="gold">{formatHours(summary.restOt2)} במנוחה (200%)</Tag>}
+    {summary.restOt2 > 0.005 && <Tag color="gold">{formatHours(summary.restOt2)} שעות מנוחה נוספות (200%)</Tag>}
     {!compact && <Tag color="gold">{formatCurrency(summary.claim)}</Tag>}
   </Space>
 );
