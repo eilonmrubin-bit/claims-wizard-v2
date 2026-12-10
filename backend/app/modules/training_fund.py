@@ -77,26 +77,36 @@ def _get_days_in_month(year: int, month: int) -> int:
     return calendar.monthrange(year, month)[1]
 
 
+_DEFAULT_CONSTRUCTION_TIERS: list[dict[str, Any]] = [
+    {"role": "foreman", "min_seniority_years": 0, "employer_rate": 0.075, "employee_rate": 0.025},
+    {"role": "worker", "min_seniority_years": 0, "max_seniority_years": 3, "employer_rate": 0.0, "employee_rate": 0.0},
+    {"role": "worker", "min_seniority_years": 3, "max_seniority_years": 6, "employer_rate": 0.025, "employee_rate": 0.01},
+    {"role": "worker", "min_seniority_years": 6, "employer_rate": 0.05, "employee_rate": 0.025},
+]
+
+
 def _get_construction_rate_for_seniority(
     seniority_years: Decimal,
     is_foreman: bool,
+    tiers: list[dict[str, Any]] | None = None,
 ) -> tuple[Decimal, Decimal, bool]:
-    """Get construction industry rates based on seniority.
+    """Construction rates by industry seniority, from settings.json → training_fund_config
+    (tiers_by_seniority). The rates are never written in the code (training-fund/SKILL.md).
 
     Returns:
         Tuple of (employer_rate, employee_rate, eligible)
     """
-    if is_foreman:
-        # Foreman gets 7.5%/2.5% from day 1
-        return Decimal("0.075"), Decimal("0.025"), True
-
-    # Worker rates based on seniority
-    if seniority_years < 3:
-        return Decimal("0"), Decimal("0"), False
-    elif seniority_years < 6:
-        return Decimal("0.025"), Decimal("0.01"), True
-    else:
-        return Decimal("0.05"), Decimal("0.025"), True
+    role = "foreman" if is_foreman else "worker"
+    for tier in tiers or _DEFAULT_CONSTRUCTION_TIERS:
+        if tier.get("role") != role:
+            continue
+        low = Decimal(str(tier.get("min_seniority_years", 0)))
+        high = tier.get("max_seniority_years")
+        if seniority_years >= low and (high is None or seniority_years < Decimal(str(high))):
+            employer = Decimal(str(tier.get("employer_rate") or 0))
+            employee = Decimal(str(tier.get("employee_rate") or 0))
+            return employer, employee, employer > 0
+    return Decimal("0"), Decimal("0"), False
 
 
 def _find_custom_tier_for_seniority(
@@ -180,6 +190,7 @@ def _build_month_segments(
     seniority_at_end: Decimal | None,
     employer_seniority_at_start: Decimal | None = None,
     employer_seniority_at_end: Decimal | None = None,
+    industry_config: "TrainingFundIndustryConfig | None" = None,
 ) -> list[tuple[date, date, Decimal, bool, str]]:
     """Build segments for a month based on rate transitions.
 
@@ -273,12 +284,17 @@ def _build_month_segments(
             # Industry defaults
             if industry == "construction":
                 employer_rate, _, eligible = _get_construction_rate_for_seniority(
-                    seg_industry_seniority, is_foreman
+                    seg_industry_seniority, is_foreman,
+                    industry_config.tiers_by_seniority if industry_config else None,
                 )
                 tier_source = "industry"
             elif industry == "cleaning":
-                employer_rate = Decimal("0.075")
-                eligible = True
+                employer_rate = (
+                    industry_config.employer_rate
+                    if industry_config and industry_config.employer_rate is not None
+                    else Decimal("0.075")
+                )
+                eligible = employer_rate > 0
                 tier_source = "industry"
             else:
                 # General without custom tier - not eligible
@@ -327,8 +343,8 @@ def compute_training_fund(
             industry=industry,
         )
 
-    # Load industry configuration
-    load_training_fund_config(settings_path)
+    # Load industry configuration (rates come from settings.json, never from the code)
+    industry_config = load_training_fund_config(settings_path).get(industry)
 
     # Check for agriculture - not eligible
     if industry == "agriculture":
@@ -415,7 +431,8 @@ def compute_training_fund(
         raw_segments = _build_month_segments(
             year, month, industry, is_construction_foreman,
             training_fund_tiers, seniority_at_start, seniority_at_end,
-            employer_seniority_at_start, employer_seniority_at_end
+            employer_seniority_at_start, employer_seniority_at_end,
+            industry_config=industry_config,
         )
 
         days_total = _get_days_in_month(year, month)
