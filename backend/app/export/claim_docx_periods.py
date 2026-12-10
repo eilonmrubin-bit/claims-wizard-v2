@@ -14,12 +14,14 @@ from typing import TYPE_CHECKING
 
 from app.export.claim_salary import SalarySection, salary_section
 from app.export.claim_periods import (
-    Run, Timeline, approx, fmt_date, hours_inline, in_period, money, num, period_name, salary_change, salary_full, salary_short, scope_txt,
+    ORDINALS, Run, Timeline, approx, fmt_date, hours_inline, in_period, money, num, period_name, salary_change, salary_full, salary_short, scope_txt,
 )
 
 if TYPE_CHECKING:  # pragma: no cover
     from app.export.claim_docx import Builder  # noqa: F401
 
+TEXT_WIDTH = 8306  # A4 (11906) less the template's margins (1800 + 1800), twips
+TABLE_INDENT = 720  # the min-wage table's indent: in line with the numbered paragraphs' text
 TAIL = "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות רבות במהלך חודשי עבודתו."
 BY_TABLE = "כמפורט בטבלה לעיל"
 
@@ -107,13 +109,31 @@ class PeriodSections:
         if len(runs) == 1:
             if runs[0].blocks[0].text is None:
                 return None
-            return f"ככלל, עבד התובע {runs[0].blocks[0].text.body}. {TAIL}"
+            return f"ככלל, עבד התובע {runs[0].blocks[0].text.body}." + self._tail()
         leads = tl.leads(runs)
         parts = []
         for lead, r in zip(leads, runs):
             body = r.blocks[0].text.body if r.blocks[0].text else "[שעות העבודה]"
             parts.append(f"{lead} עבד התובע {body}.")
-        return " ".join(parts) + " " + TAIL
+        return " ".join(parts) + self._tail()
+
+    def has_overtime(self) -> bool:
+        """Overtime "as a matter of routine" (user, 10.12.2026: the overtime sentence only when
+        the work pattern has overtime): at least half of the weeks worked have overtime hours.
+        A holiday eve's shorter day alone does not make it routine."""
+        if hasattr(self, "_has_ot"):
+            return self._has_ot
+        worked, ot = set(), set()
+        for sh in self.c.s.get("shifts") or []:
+            wk = sh.get("assigned_week")
+            worked.add(wk)
+            if float(sh.get("ot_tier1_hours") or 0) + float(sh.get("ot_tier2_hours") or 0) > 0:
+                ot.add(wk)
+        self._has_ot = bool(worked) and 2 * len(ot) >= len(worked)
+        return self._has_ot
+
+    def _tail(self) -> str:
+        return " " + TAIL if self.has_overtime() else ""
 
     # ------------------------------------------------------------------ two periods
     def _block_wage(self, b) -> tuple[float, float, bool]:
@@ -200,10 +220,9 @@ class PeriodSections:
             return
         rpr = first_rpr(sal)
         if tl.use_table:
-            intro = clone_para(sal, [("תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו, וכדלהלן (כל תקופה תכונה "
-                                      "להלן לפי שמה בטבלה, למשל: \"התקופה הראשונה\"):", rpr)])
-            tail = clone_para(pat, [(TAIL, first_rpr(pat))])
-            dd.insert_after(sal, [intro, self.conditions_table(), tail])
+            intro = clone_para(sal, [("תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו והיו כדלהלן:", rpr)])
+            tail = [clone_para(pat, [(TAIL, first_rpr(pat))])] if self.has_overtime() else []
+            dd.insert_after(sal, [intro, self.conditions_table()] + tail)
             dd.remove(sal, pat)
             return
         sec = self.salary_section()
@@ -220,6 +239,8 @@ class PeriodSections:
                     if lvl is not None:
                         lvl.set(q("val"), "1")  # א., ב. under the lead-in
                     new.append(item)
+                if self.has_overtime():
+                    new.append(clone_para(pat, [(TAIL, prpr)]))
             else:
                 ht = self.hours_text()
                 new = [clone_para(pat, [(ht, prpr)])] if ht else [copy.deepcopy(pat)]
@@ -249,7 +270,7 @@ class PeriodSections:
             lead, items = hl
             prpr = first_rpr(pat)
             dd.insert_after(pat, [clone_para(pat, [(lead, prpr)])] + sub_items(pat, items)
-                            + [clone_para(pat, [(TAIL, prpr)])])
+                            + ([clone_para(pat, [(TAIL, prpr)])] if self.has_overtime() else []))
             dd.remove(pat)
             pat = None
         st = [self.salary_text()] if sal is not None and self.salary_text() else []
@@ -265,23 +286,32 @@ class PeriodSections:
         return self.tl.runs(lambda b: None if b.scope is None else round(b.scope, 3))
 
     def conditions_table(self) -> ET.Element:
-        """מס' / מיום / עד יום / שכר / ימי עבודה בשבוע / שעות [/ היקף משרה], in the
-        min-wage table's design."""
+        """התקופה / מיום / עד יום / שכר / ימי עבודה / שעות [/ היקף משרה], in the min-wage
+        table's design, across the full text width (user, 10.12.2026: period names without
+        the article, "ראשונה"; short cells centred)."""
         from app.export.claim_docx import q, _strip_ids, make_run, runs as runs_of
         tl = self.tl
         with_scope = len(self._scope_runs()) > 1
-        head = ["התקופה", "מיום", "עד יום", "שכר", "ימי עבודה בשבוע", "שעות"] + (["היקף משרה"] if with_scope else [])
-        widths = [900, 1380, 1380, 1250, 650, 1716] + ([800] if with_scope else [])
-        widths[5] += 7836 - sum(widths)
+        head = ["התקופה", "מיום", "עד יום", "שכר", "ימי עבודה", "שעות"] + (["היקף משרה"] if with_scope else [])
+        widths = [800, 1000, 1000, 1650, 600, 0] + ([800] if with_scope else [])
+        widths[5] = TEXT_WIDTH - TABLE_INDENT - sum(widths)
         rows = []
         for k, b in enumerate(tl.blocks, 1):
             t = b.text
-            rows.append([period_name(k - 1).removeprefix("התקופה "), fmt_date(b.start), fmt_date(b.end), salary_short(b.tier),
+            rows.append([ORDINALS[k - 1][1:] if k <= len(ORDINALS) else str(k), fmt_date(b.start), fmt_date(b.end), salary_short(b.tier),
                          t.days if t else "[ימים]", t.hours_short if t else "[שעות]"]
                         + ([scope_txt(b.scope) if b.scope is not None else ""] if with_scope else []))
         tbl = copy.deepcopy(self.proto_table)
         _strip_ids(tbl)
         tpr = tbl.find(q("tblPr"))
+        if tpr is not None:  # the table ends at the left margin
+            tw = tpr.find(q("tblW"))
+            if tw is not None:
+                tw.set(q("w"), str(sum(widths)))
+                tw.set(q("type"), "dxa")
+            ti = tpr.find(q("tblInd"))
+            if ti is not None:
+                ti.set(q("w"), str(TABLE_INDENT))
         if tpr is not None and tpr.find(q("tblCellMar")) is None:  # narrow cell margins: 7 columns
             mar = ET.Element(q("tblCellMar"))
             for side in ("left", "right"):
@@ -304,7 +334,7 @@ class PeriodSections:
             cell = tcs[0]
             for tc in tcs:
                 tr.remove(tc)
-            for w, text in zip(widths, cells):
+            for col, (w, text) in enumerate(zip(widths, cells)):
                 tc = copy.deepcopy(cell)
                 tc.find(q("tcPr")).find(q("tcW")).set(q("w"), str(w))
                 p = tc.find(q("p"))
@@ -324,13 +354,29 @@ class PeriodSections:
                         sp.set(q("after"), "40")
                         sp.set(q("line"), "240")
                         sp.set(q("lineRule"), "auto")
+                    jc = ppr.find(q("jc"))
+                    if col == 5:  # the hours: from the right, as the text
+                        if jc is not None:
+                            ppr.remove(jc)
+                    else:
+                        if jc is None:  # before pPr's rPr, which must stay last
+                            jc = ET.Element(q("jc"))
+                            prp = ppr.find(q("rPr"))
+                            ppr.insert(list(ppr).index(prp) if prp is not None else len(ppr), jc)
+                        jc.set(q("val"), "center")
                 rpr = copy.deepcopy(rpr) if rpr is not None else ET.Element(q("rPr"))
                 for tag in ("sz", "szCs"):
                     el = rpr.find(q(tag))
                     if el is None:
                         el = ET.SubElement(rpr, q(tag))
                     el.set(q("val"), "20")
-                p.append(make_run(rpr, text))
+                for i, line in enumerate(text.split("; ")):  # a day kind a line
+                    if i:
+                        br = ET.Element(q("r"))
+                        br.append(copy.deepcopy(rpr))
+                        ET.SubElement(br, q("br"))
+                        p.append(br)
+                    p.append(make_run(rpr, line))
                 tr.append(tc)
             return tr
 

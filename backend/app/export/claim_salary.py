@@ -110,7 +110,7 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
                      + (f" משכך, עמד שכרו השעתי (נטו) של התובע על {money3(amt / shift_h)} ₪ נטו לשעה." if net
                         else f" משכך, עמד שכרו השעתי של התובע על {money3(hourly)} ₪ לשעה."))
         elif typ == "hourly":
-            first = f"בפועל, השתכר התובע שכר שעתי{n} של {money(amt)} ₪{n} לשעה."
+            first = f"בפועל, השתכר התובע, בשירות הנתבעת, שכר שעתי{n} של {money(amt)} ₪{n} לשעה."
         else:
             sc = f" בהיקף משרה של {scope_txt(scope)}" if scope < 0.9995 else ""
             first = f"בפועל, השתכר התובע שכר חודשי{n} של {money(amt)} ₪{n}{sc}."
@@ -128,7 +128,7 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
     elif typ == "per_shift":
         first = f"בפועל, השתכר התובע שכר{glob}{n} של {money(amt)} ₪{n} למשמרת."
     elif typ == "hourly":
-        first = f"בפועל, השתכר התובע שכר שעתי{n} של {money(amt)} ₪{n} לשעה."
+        first = f"בפועל, השתכר התובע, בשירות הנתבעת, שכר שעתי{n} של {money(amt)} ₪{n} לשעה."
     else:
         sc = f" בהיקף משרה של {scope_txt(scope)}" if scope < 0.9995 else ""
         first = f"בפועל, השתכר התובע שכר חודשי{n} של {money(amt)} ₪{n}{sc}."
