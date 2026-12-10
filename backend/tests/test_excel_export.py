@@ -61,6 +61,27 @@ class TestExcelExport:
         assert any("*" in f for f in formulas)
         assert any(f.startswith("=SUM(") for f in formulas)
 
+    def test_time_barred_periods_are_left_out(self):
+        """User decision 10.12: months wholly outside the claim period are not in the appendix,
+        and a right that is wholly time-barred has no sheet and no summary row."""
+        ssot = _computed_ssot(termination_reason="fired", filing_date="2030-10-15")
+        windows = {w["type_id"]: w for w in ssot["limitation_results"]["windows"]}
+        start = windows["general"]["effective_window_start"]
+        assert "2023-01-01" < start < "2023-06-30"   # the window cuts the employment in the middle
+        response, wb = _export(ssot)
+        assert response.headers["X-Appendix-Mismatch"] == "0"
+        ws = wb["שעות נוספות"]
+        months = [r[0] for r in ws.iter_rows(min_row=8, values_only=True) if hasattr(r[0], "year")]
+        assert months, "the claim period months are shown"
+        cut_month = start[:7]
+        assert all(m.strftime("%Y-%m") >= cut_month for m in months)
+        barred = [p["name"] for p in ssot["claim_summary"]["per_right"]
+                  if p["full_amount"] and abs(p["after_limitation"]) < 0.005]
+        assert barred, "this case has a wholly time-barred right"
+        summary_names = [r[1] for r in wb["ריכוז"].iter_rows(values_only=True) if isinstance(r[0], int)]
+        for name in barred:
+            assert name not in summary_names
+
     def test_missing_results_returns_hebrew_400(self):
         response = client.post("/export/excel", json={"ssot": {}})
         assert response.status_code == 400

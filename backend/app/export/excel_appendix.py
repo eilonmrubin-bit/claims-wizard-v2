@@ -120,7 +120,8 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     notes = [
         "כל סכום בטבלה זו מקושר לגיליון החישוב של הרכיב (לחיצה על שם הרכיב פותחת אותו).",
         "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.",
-        "\"התיישנות\" – החלק של הרכיב שמחוץ לתקופת התביעה. \"ניכוי\" – סכומים ששולמו או הופקדו ע\"י המעסיק ונוכו מהרכיב.",
+        "מוצגת תקופת התביעה בלבד: תקופה שהתיישנה במלואה אינה מופיעה בנספח.",
+        "\"התיישנות\" – החלק שמחוץ לתקופת התביעה בחודש או בשנה שרק חלקם בתוכה. \"ניכוי\" – סכומים ששולמו או הופקדו ע\"י המעסיק ונוכו מהרכיב.",
         f"הופק באמצעות אשף התביעות ביום {fmt_d(today)}.",
     ]
     for t in notes:
@@ -154,6 +155,9 @@ def build_appendix(ssot: dict, today: date | None = None) -> tuple[bytes, list[s
             problems.append(f"אין תבנית גיליון לרכיב {pr['right_id']}")
             continue
         if not pr.get("full_amount"):
+            continue
+        # A right wholly time-barred is not part of the appendix (user decision 10.12)
+        if abs(pr.get("after_limitation") or 0) < 0.005:
             continue
         rs = fn(wb, ctx)
         if rs is None:

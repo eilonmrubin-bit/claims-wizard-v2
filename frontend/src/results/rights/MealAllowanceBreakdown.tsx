@@ -7,6 +7,8 @@ import type { MealAllowanceMonthlyBreakdown, MealAllowanceResult, LimitationWind
 import { formatCurrency, formatMonth, formatNumber, moneyFormatter, numberFormatter } from '../format';
 import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
 import { findPartialMonth, monthClaimStatus } from '../limitationStatus';
+import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
+import { monthsRange } from '../limitation/expiredRange';
 
 // ====== Meal Allowance Breakdown ======
 
@@ -88,6 +90,20 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
     );
   }
 
+  // Months wholly outside the limitation window go into a closed, greyed drawer
+  const expiredMonths = mealAllowance.monthly_breakdown.filter(m => monthStatus(m.month) === 'excluded');
+  const activeMonths = mealAllowance.monthly_breakdown.filter(m => monthStatus(m.month) !== 'excluded');
+  const monthTable = (rows: typeof expiredMonths) => (
+      <Table
+        dataSource={rows.map((m, i) => ({ ...m, key: i }))}
+        columns={monthColumns}
+        pagination={false}
+        size="small"
+        style={{ marginTop: 8 }}
+        rowClassName={(record) => monthStatus(record.month) === 'excluded' ? 'row-excluded' : ''}
+      />
+  );
+
   return (
     <Card
       title={
@@ -150,14 +166,17 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
             key: 'monthly',
             label: <span style={{ fontWeight: 500 }}>פירוט חודשי</span>,
             children: (
-              <Table
-                dataSource={mealAllowance.monthly_breakdown.map((m, i) => ({ ...m, key: i }))}
-                columns={monthColumns}
-                pagination={false}
-                size="small"
-                style={{ marginTop: 8 }}
-                rowClassName={(record) => monthStatus(record.month) === 'excluded' ? 'row-excluded' : ''}
-              />
+              <>
+                {expiredMonths.length > 0 && (
+                  <ExpiredDrawer
+                    range={monthsRange(expiredMonths.map(m => m.month))}
+                    amount={expiredMonths.reduce((sum, m) => sum + m.claim_amount, 0)}
+                  >
+                    {monthTable(expiredMonths)}
+                  </ExpiredDrawer>
+                )}
+                {monthTable(activeMonths)}
+              </>
             ),
           },
         ]}

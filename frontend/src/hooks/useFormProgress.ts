@@ -146,6 +146,17 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
       coverageIssue(formData.salary_tiers, 'שכר'),
     ));
 
+    // 4b. Training fund in the general industry: no industry default, so a switched-on
+    // right needs personal-contract tiers (training-fund SKILL edge case 8)
+    if (formData.industry === 'general' && formData.right_toggles?.training_fund?.enabled) {
+      items.push({
+        key: 'training_fund_tiers',
+        label: 'מדרגות קרן השתלמות',
+        type: 'required',
+        fulfilled: (formData.training_fund_tiers ?? []).length > 0,
+      });
+    }
+
     // 5. Filing date
     const hasFilingDate = !!formData.filing_date;
     items.push({

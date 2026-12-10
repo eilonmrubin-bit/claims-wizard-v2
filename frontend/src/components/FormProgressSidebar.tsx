@@ -34,6 +34,7 @@ const itemToPanelKey: Record<string, string> = {
   employment_period: 'employment',
   work_pattern: 'patterns',
   salary_tier: 'salary',
+  training_fund_tiers: 'toggles',
   filing_date: 'settings',
   termination_reason: 'settings',
   case_name: 'case',

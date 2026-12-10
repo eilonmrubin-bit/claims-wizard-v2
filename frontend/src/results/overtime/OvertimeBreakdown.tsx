@@ -34,7 +34,9 @@ export const OvertimeBreakdown: React.FC<{
   summary?: ClaimSummary;
   /** Full computed SSOT, for the alternatives Excel export */
   ssot?: unknown;
-}> = ({ overtime, shifts = [], weeks = [], effectivePeriods = [], periodMonthRecords = [], claimAmount, afterLimitation, alternatives = [], summary, ssot }) => {
+  /** Start of the general limitation window: earlier periods go into a greyed drawer */
+  windowStart?: string;
+}> = ({ overtime, shifts = [], weeks = [], effectivePeriods = [], periodMonthRecords = [], claimAmount, afterLimitation, alternatives = [], summary, ssot, windowStart }) => {
   const tabItems = [
     {
       key: 'summary',
@@ -51,6 +53,7 @@ export const OvertimeBreakdown: React.FC<{
           afterLimitation={afterLimitation}
           effectivePeriods={effectivePeriods}
           periodMonthRecords={periodMonthRecords}
+          windowStart={windowStart}
         />
       ),
     },
@@ -62,7 +65,7 @@ export const OvertimeBreakdown: React.FC<{
           <span>פירוט מלא</span>
         </Space>
       ),
-      children: <OvertimeDetailedTab shifts={shifts} weeks={weeks} />,
+      children: <OvertimeDetailedTab shifts={shifts} weeks={weeks} windowStart={windowStart} />,
     },
     ...(alternatives.length > 0 ? [{
       key: 'alternatives',

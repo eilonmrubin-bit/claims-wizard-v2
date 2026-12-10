@@ -356,7 +356,7 @@ const CaseList: React.FC<CaseListProps> = ({
           </p>
         </Modal>
       </Card>
-      <div className="case-list-logo" aria-hidden="true"><AppLogo size={144} /></div>
+      <div className="case-list-logo" aria-hidden="true"><div className="case-list-logo-inner"><AppLogo size={144} /></div></div>
     </div>
   );
 };

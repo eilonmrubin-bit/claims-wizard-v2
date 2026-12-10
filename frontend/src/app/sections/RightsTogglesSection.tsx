@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Form, InputNumber, Button, Select, Radio, Collapse, Space, Row, Col, Switch } from 'antd';
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import LodgingSection from './LodgingSection';
@@ -52,6 +53,12 @@ export default function RightsTogglesSection({
   getTrainingFundTierErrors,
   updateRightToggle,
 }: RightsTogglesSectionProps) {
+  const tfEnabled = formData.right_toggles.training_fund?.enabled !== false;
+  // Drawer state is ours so that switching the right on opens it at once
+  // (also open from the start while the general industry still lacks the required tiers)
+  const [tfOpen, setTfOpen] = useState(
+    () => tfEnabled && formData.industry === 'general' && (formData.training_fund_tiers ?? []).length === 0,
+  );
   return (
     <>
     {/* Simple rights switches: one even grid (wraps to equal columns at large zoom) */}
@@ -70,8 +77,9 @@ export default function RightsTogglesSection({
     <Row gutter={24} style={{ marginTop: 16 }}>
       <Col span={24}>
         <Collapse
-          collapsible={formData.right_toggles.training_fund?.enabled !== false ? 'header' : 'disabled'}
-          activeKey={formData.right_toggles.training_fund?.enabled !== false ? undefined : []}
+          collapsible={tfEnabled ? 'header' : 'disabled'}
+          activeKey={tfEnabled && tfOpen ? ['training_fund_tiers'] : []}
+          onChange={(keys) => setTfOpen((Array.isArray(keys) ? keys : [keys]).includes('training_fund_tiers'))}
           items={[
             {
               key: 'training_fund_tiers',
@@ -80,8 +88,11 @@ export default function RightsTogglesSection({
                   {/* The switch turns the right on/off; a click on the title opens/closes the panel */}
                   <span onClick={(e) => e.stopPropagation()}>
                     <Switch
-                      checked={formData.right_toggles.training_fund?.enabled !== false}
-                      onChange={(checked) => updateRightToggle('training_fund', 'enabled', checked)}
+                      checked={tfEnabled}
+                      onChange={(checked) => {
+                        updateRightToggle('training_fund', 'enabled', checked);
+                        setTfOpen(checked);
+                      }}
                     />
                   </span>
                   <span style={{ fontWeight: 500 }}>קרן השתלמות</span>

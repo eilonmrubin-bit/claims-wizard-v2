@@ -8,6 +8,8 @@ import type { TrainingFundMonthDetail, TrainingFundResult, LimitationWindow, Lim
 import { formatCurrency, formatMonth, moneyFormatter } from '../format';
 import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
 import { claimRowClass, combineClaimStatus, findPartialMonth, monthClaimStatus } from '../limitationStatus';
+import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
+import { monthsRange, yearsRange } from '../limitation/expiredRange';
 
 // ============================================================================
 // ז2. TrainingFundBreakdown - פירוט קרן השתלמות
@@ -222,17 +224,27 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
   ];
 
   // Expandable row to show monthly breakdown
+  // Months of a partly time-barred year: the expired ones go into a closed, greyed drawer
   const expandedRowRender = (record: typeof yearSummaries[0]) => {
     const yearMonths = monthsByYear[record.year];
-    return (
+    const expired = yearMonths.filter(m => monthStatus(m.month) === 'excluded');
+    const active = yearMonths.filter(m => monthStatus(m.month) !== 'excluded');
+    const monthTable = (rows: typeof yearMonths) => (
       <Table
-        dataSource={yearMonths.map((m, i) => ({ ...m, key: i }))}
+        dataSource={rows.map((m, i) => ({ ...m, key: i }))}
         columns={monthColumns}
         pagination={false}
         size="small"
         style={{ margin: 0 }}
         rowClassName={(record) => monthStatus(record.month) === 'excluded' ? 'row-excluded' : (!record.eligible_this_month ? 'row-disabled' : '')}
       />
+    );
+    if (expired.length === 0 || active.length === 0) return monthTable(yearMonths);
+    return (
+      <>
+        <ExpiredDrawer range={monthsRange(expired.map(m => m.month))}>{monthTable(expired)}</ExpiredDrawer>
+        {monthTable(active)}
+      </>
     );
   };
 
@@ -247,6 +259,30 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
   if (trainingFund.recreation_pending) {
     titleTags.push(<Tag key="pending" color="gold">ממתין להבראה</Tag>);
   }
+
+  // Years wholly outside the limitation window go into a closed, greyed drawer
+  const expiredYears = yearSummaries.filter(y => yearStatus(y.year) === 'excluded');
+  const activeYears = yearSummaries.filter(y => yearStatus(y.year) !== 'excluded');
+  const yearTable = (rows: typeof yearSummaries) => (
+    <Table
+      dataSource={rows.map(s => ({ ...s, key: s.year }))}
+      columns={yearColumns}
+      pagination={false}
+      size="small"
+      expandable={{
+        expandedRowRender,
+        rowExpandable: () => true,
+        expandedRowKeys: expandedYears,
+        onExpand: (expanded, record) => {
+          setExpandedYears(expanded
+            ? [...expandedYears, record.year]
+            : expandedYears.filter(y => y !== record.year)
+          );
+        },
+      }}
+      rowClassName={(record) => claimRowClass(yearStatus(record.year))}
+    />
+  );
 
   return (
     <Card
@@ -309,24 +345,15 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
         </Col>
       </Row>
 
-      <Table
-        dataSource={yearSummaries.map(s => ({ ...s, key: s.year }))}
-        columns={yearColumns}
-        pagination={false}
-        size="small"
-        expandable={{
-          expandedRowRender,
-          rowExpandable: () => true,
-          expandedRowKeys: expandedYears,
-          onExpand: (expanded, record) => {
-            setExpandedYears(expanded
-              ? [...expandedYears, record.year]
-              : expandedYears.filter(y => y !== record.year)
-            );
-          },
-        }}
-        rowClassName={(record) => claimRowClass(yearStatus(record.year))}
-      />
+      {expiredYears.length > 0 && (
+        <ExpiredDrawer
+          range={yearsRange(expiredYears.map(y => y.year))}
+          amount={expiredYears.reduce((sum, y) => sum + y.totalValue, 0)}
+        >
+          {yearTable(expiredYears)}
+        </ExpiredDrawer>
+      )}
+      {yearTable(activeYears)}
     </Card>
   );
 };
