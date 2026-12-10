@@ -36,6 +36,7 @@ class UpdateInfo:
     download_url: str | None = None
     size: int | None = None
     can_install: bool = False
+    reachable: bool = True   # False: GitHub could not be asked (offline), so "up to date" is unknown
 
 
 def _fetch_json(url: str) -> dict:
@@ -71,7 +72,7 @@ def check_for_update() -> UpdateInfo:
     try:
         return evaluate_release(_fetch_json(LATEST_RELEASE_URL))
     except Exception:
-        return UpdateInfo(available=False, current=__version__)
+        return UpdateInfo(available=False, current=__version__, reachable=False)
 
 
 def program_path() -> Path:

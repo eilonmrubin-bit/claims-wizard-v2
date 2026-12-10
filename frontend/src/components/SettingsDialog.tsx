@@ -5,13 +5,14 @@ import {
   BarChartOutlined,
   BgColorsOutlined,
   FolderOpenOutlined,
-  InfoCircleOutlined,
+  CloudSyncOutlined,
   DesktopOutlined,
   FileTextOutlined,
   QuestionCircleOutlined,
   UndoOutlined,
 } from '@ant-design/icons';
 import ShortcutTable from './ShortcutTable';
+import UpdatesSettings from './UpdatesSettings';
 import { KeyboardGlyph } from './StatusGlyph';
 import { usePreferences, useThemePreference } from '../preferences';
 import type { Preferences } from '../preferences';
@@ -22,7 +23,7 @@ interface Info {
   can_open_folder: boolean;
 }
 
-type SectionKey = 'look' | 'cases' | 'results' | 'help' | 'window' | 'keys' | 'about';
+type SectionKey = 'look' | 'cases' | 'results' | 'help' | 'window' | 'keys' | 'updates';
 
 const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
   { key: 'look', title: 'מראה', icon: <BgColorsOutlined /> },
@@ -31,7 +32,7 @@ const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
   { key: 'help', title: 'עזרה', icon: <QuestionCircleOutlined /> },
   { key: 'window', title: 'חלון', icon: <DesktopOutlined /> },
   { key: 'keys', title: 'קיצורי מקלדת', icon: <KeyboardGlyph /> },
-  { key: 'about', title: 'מידע', icon: <InfoCircleOutlined /> },
+  { key: 'updates', title: 'עדכונים', icon: <CloudSyncOutlined /> },
 ];
 
 /** One setting: name and a short explanation on the start side, the control on the end side. */
@@ -251,17 +252,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
             </>
           )}
 
-          {section === 'about' && (
-            <>
-              <h3>מידע</h3>
-              <Row title="גרסה">
-                <span className="set-value">
-                  <span dir="ltr">{info?.app_version ?? '…'}</span>
-                  {info?.app_version?.startsWith('0.') && ' (בטא)'}
-                </span>
-              </Row>
-            </>
-          )}
+          {section === 'updates' && <UpdatesSettings version={info?.app_version} Row={Row} />}
         </div>
       </div>
     </Modal>

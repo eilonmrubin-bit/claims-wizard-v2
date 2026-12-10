@@ -5,34 +5,10 @@
 import { useEffect, useState } from 'react';
 import { Button, Spin } from 'antd';
 import { CloudDownloadOutlined } from '@ant-design/icons';
-
-interface UpdateInfo {
-  available: boolean;
-  current: string;
-  latest: string | null;
-  notes: string | null;
-  can_install: boolean;
-}
+import { RELEASES_PAGE, checkForUpdate, installUpdate } from './updateInstall';
+import type { UpdateInfo } from './updateInstall';
 
 type Phase = 'offer' | 'downloading' | 'restarting' | 'failed';
-
-const RELEASES_PAGE = 'https://github.com/eilonmrubin-bit/claims-wizard-v2/releases/latest';
-
-/** After the swap the new program serves the same address; reload once it answers with the new version. */
-async function waitForVersion(version: string) {
-  for (let i = 0; i < 120; i++) {
-    await new Promise((r) => setTimeout(r, 1000));
-    try {
-      const r = await fetch('/health', { cache: 'no-store' });
-      if (r.ok && (await r.json()).version === version) {
-        window.location.reload();
-        return;
-      }
-    } catch {
-      /* the old program has stopped and the new one is starting */
-    }
-  }
-}
 
 export default function UpdateBanner() {
   const [info, setInfo] = useState<UpdateInfo | null>(null);
@@ -40,10 +16,7 @@ export default function UpdateBanner() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    fetch('/update/check')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: UpdateInfo | null) => d?.available && setInfo(d))
-      .catch(() => {});
+    checkForUpdate().then((d) => { if (d?.available) setInfo(d); });
   }, []);
 
   if (!info) return null;
@@ -51,11 +24,7 @@ export default function UpdateBanner() {
   const install = async () => {
     setPhase('downloading');
     try {
-      const r = await fetch('/update/apply', { method: 'POST' });
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.detail || 'העדכון נכשל');
-      setPhase('restarting');
-      await waitForVersion(data.version);
+      await installUpdate(() => setPhase('restarting'));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'העדכון נכשל');
       setPhase('failed');
