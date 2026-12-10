@@ -29,7 +29,7 @@ export default function StatusBar({
             <span className="status-item status-warn"><ExclamationCircleOutlined /> שינויים לא שמורים</span>
           )}
           {saveStatus === 'error' && (
-            <span className="status-item status-warn"><ExclamationCircleOutlined /> שגיאה בשמירה (Ctrl+S לנסות שוב)</span>
+            <span className="status-item status-warn"><ExclamationCircleOutlined /> השמירה נכשלה. אפשר לנסות שוב ב-Ctrl+S.</span>
           )}
         </>
       ) : (

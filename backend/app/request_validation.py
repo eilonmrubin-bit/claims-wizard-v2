@@ -45,27 +45,27 @@ def _error(type_: str, message: str, **details: Any) -> dict[str, Any]:
 def _parse_date_field(value: Any, label: str, field_name: str, errors: list[dict]) -> date | None:
     """Parse an ISO date; append a Hebrew error and return None when missing or invalid."""
     if value is None or (isinstance(value, str) and not value.strip()):
-        errors.append(_error("missing_date", f"{label}: חסר {field_name}"))
+        errors.append(_error("missing_date", f"ב{label} חסר {field_name}."))
         return None
     if not isinstance(value, str):
-        errors.append(_error("invalid_date", f"{label}: {field_name} לא תקין"))
+        errors.append(_error("invalid_date", f"ב{label} {field_name} אינו תקין."))
         return None
     try:
         parsed = date.fromisoformat(value.strip()[:10])
     except ValueError:
-        errors.append(_error("invalid_date", f"{label}: {field_name} לא תקין"))
+        errors.append(_error("invalid_date", f"ב{label} {field_name} אינו תקין."))
         return None
     if parsed < MIN_SUPPORTED_DATE:
         errors.append(_error(
             "date_out_of_range",
-            f"{label}: {field_name} ({fmt_date(parsed)}) מוקדם מדי. "
-            f"החישוב נתמך מ-{fmt_date(MIN_SUPPORTED_DATE)}",
+            f"ב{label} {field_name} ({fmt_date(parsed)}) מוקדם מדי. "
+            f"התוכנה מחשבת רק מ-{fmt_date(MIN_SUPPORTED_DATE)}.",
         ))
         return None
     if parsed.year > MAX_SUPPORTED_YEAR:
         errors.append(_error(
             "date_out_of_range",
-            f"{label}: {field_name} ({fmt_date(parsed)}) מאוחר מדי",
+            f"ב{label} {field_name} ({fmt_date(parsed)}) מאוחר מדי.",
         ))
         return None
     return parsed
@@ -99,7 +99,7 @@ def _validate_ranges(items: Any, axis: str, errors: list[dict]) -> None:
         if start and end and start > end:
             errors.append(_error(
                 "invalid_range",
-                f"{label}: תאריך הסיום ({fmt_date(end)}) מוקדם מתאריך ההתחלה ({fmt_date(start)})",
+                f"ב{label} תאריך הסיום ({fmt_date(end)}) מוקדם מתאריך ההתחלה ({fmt_date(start)}).",
                 item_index=index,
             ))
 
@@ -113,8 +113,8 @@ def _validate_lodging_overlaps(periods: list[tuple[int, date, date, dict]], erro
             if overlap_start <= overlap_end:
                 errors.append(_error(
                     "lodging_overlap",
-                    f"חפיפה בין תקופת לינה {idx_a} לתקופת לינה {idx_b}: "
-                    f"{fmt_date(overlap_start)} עד {fmt_date(overlap_end)}",
+                    f"יש חפיפה בין תקופת לינה {idx_a} לתקופת לינה {idx_b}, "
+                    f"מ-{fmt_date(overlap_start)} עד {fmt_date(overlap_end)}.",
                     item_a_index=idx_a, item_b_index=idx_b,
                 ))
 
@@ -168,8 +168,8 @@ def _validate_lodging_nights(
                 unit = "לשבוע" if cycle_weeks == 1 else f"ל-{cycle_weeks} שבועות"
                 errors.append(_error(
                     "lodging_nights_exceed_work_days",
-                    f"תקופת לינה {index}: {nights} לילות {unit} — יותר מימי העבודה "
-                    f"({max_nights}) לפי דפוס העבודה",
+                    f"בתקופת לינה {index} יש {nights} לילות {unit}, יותר מימי העבודה "
+                    f"לפי דפוס העבודה ({max_nights}).",
                     item_index=index,
                 ))
                 break
@@ -195,13 +195,15 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
     # Re-word the filing-date messages: "תאריך הגשת התביעה: חסר תאריך" -> clearer wording
     for e in errors:
         if e["type"] == "missing_date":
-            e["message"] = "חסר תאריך הגשת התביעה"
+            e["message"] = "חסר תאריך הגשת התביעה."
+        else:
+            e["message"] = e["message"].replace("בתאריך הגשת התביעה תאריך", "תאריך הגשת התביעה")
     # The claim is filed after the work ended, never before (user decision 10.12.2026)
     work_end = _latest_employment_end(data.get("employment_periods"))
     if filing and work_end and filing < work_end:
         errors.append(_error(
             "filing_before_end",
-            f"תאריך הגשת התביעה ({fmt_date(filing)}) לפני סיום העבודה ({fmt_date(work_end)})",
+            f"תאריך הגשת התביעה ({fmt_date(filing)}) הוא לפני סיום העבודה ({fmt_date(work_end)}).",
         ))
 
     for axis in _AXES:
@@ -214,15 +216,15 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
                 continue
             amount = _parse_number(tier.get("amount", 0))
             if amount is None:
-                errors.append(_error("invalid_amount", f"מדרגת שכר {index}: סכום לא תקין"))
+                errors.append(_error("invalid_amount", f"במדרגת שכר {index} הסכום אינו תקין."))
             elif amount < 0:
-                errors.append(_error("negative_amount", f"מדרגת שכר {index}: הסכום לא יכול להיות שלילי"))
+                errors.append(_error("negative_amount", f"במדרגת שכר {index} הסכום שלילי."))
             if tier.get("type") == "monthly" and tier.get("absence_deduction"):
                 days = _parse_number(tier.get("absence_divisor_days"))
                 if days is None or days <= 0:
                     errors.append(_error(
                         "missing_absence_divisor",
-                        f"מדרגת שכר {index}: ניכוי על ימי היעדרות דורש את מספר הימים שהשכר החודשי מחולק בהם",
+                        f"במדרגת שכר {index} סומן ניכוי על ימי היעדרות, אבל חסר מספר הימים שהשכר החודשי מחולק בהם.",
                     ))
 
     lodging = data.get("lodging_input")
@@ -237,7 +239,7 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
             if start and end and start > end:
                 errors.append(_error(
                     "invalid_range",
-                    f"{label}: תאריך הסיום ({fmt_date(end)}) מוקדם מתאריך ההתחלה ({fmt_date(start)})",
+                    f"ב{label} תאריך הסיום ({fmt_date(end)}) מוקדם מתאריך ההתחלה ({fmt_date(start)}).",
                 ))
             elif start and end:
                 valid_periods.append((index, start, end, period))
@@ -249,9 +251,9 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
         for key, value in deductions.items():
             number = _parse_number(value)
             if number is None:
-                errors.append(_error("invalid_amount", "הפרשות מעסיק: סכום לא תקין", field=key))
+                errors.append(_error("invalid_amount", "באחת מהפרשות המעסיק הסכום אינו תקין.", field=key))
             elif number < 0:
-                errors.append(_error("negative_amount", "הפרשות מעסיק: הסכום לא יכול להיות שלילי", field=key))
+                errors.append(_error("negative_amount", "באחת מהפרשות המעסיק הסכום שלילי.", field=key))
 
     rsi = data.get("right_specific_inputs")
     vacation = rsi.get("vacation") if isinstance(rsi, dict) else None
@@ -260,9 +262,9 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
         if raw not in (None, ""):
             number = _parse_number(raw)
             if number is None:
-                errors.append(_error("invalid_number", "ימי חופשה שנוצלו: מספר לא תקין"))
+                errors.append(_error("invalid_number", "מספר ימי החופשה שנוצלו אינו תקין."))
             elif number < 0:
-                errors.append(_error("invalid_number", "ימי חופשה שנוצלו: המספר לא יכול להיות שלילי"))
+                errors.append(_error("invalid_number", "מספר ימי החופשה שנוצלו שלילי."))
 
     return errors
 
@@ -315,8 +317,8 @@ def humanize_pipeline_errors(errors: list[dict[str, Any]], data: dict[str, Any])
             b = prefixed(details.get("item_b_id"), 1)
             if a and b:
                 new_message = (
-                    f"חפיפה בין {a} {b}: "
-                    f"{_display_iso(details.get('overlap_start'))} עד {_display_iso(details.get('overlap_end'))}"
+                    f"יש חפיפה בין {a} {b}, "
+                    f"מ-{_display_iso(details.get('overlap_start'))} עד {_display_iso(details.get('overlap_end'))}."
                 )
         elif etype == "uncovered_range":
             ep = label_of(details.get("employment_period_id"))
@@ -324,14 +326,14 @@ def humanize_pipeline_errors(errors: list[dict[str, Any]], data: dict[str, Any])
             if ep and axis in _AXES:
                 new_message = (
                     f"{ep} לא מכוסה {_AXES[axis][2]} "
-                    f"מ-{_display_iso(details.get('gap_start'))} עד {_display_iso(details.get('gap_end'))}"
+                    f"מ-{_display_iso(details.get('gap_start'))} עד {_display_iso(details.get('gap_end'))}."
                 )
         elif etype == "invalid_range":
             item = label_of(details.get("item_id"))
             if item:
                 new_message = (
-                    f"{item}: תאריך הסיום ({_display_iso(details.get('end'))}) "
-                    f"מוקדם מתאריך ההתחלה ({_display_iso(details.get('start'))})"
+                    f"ב{item} תאריך הסיום ({_display_iso(details.get('end'))}) "
+                    f"מוקדם מתאריך ההתחלה ({_display_iso(details.get('start'))})."
                 )
 
         if new_message is None:

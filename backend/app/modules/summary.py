@@ -160,7 +160,7 @@ def compute_summary(
         worked_duration_display=total_employment.worked_duration.display,
         filing_date=filing_date,
         filing_date_display=(
-            f"{format_date(filing_date)} (לא הוזן תאריך הגשה, לפי תאריך החישוב)"
+            f"{format_date(filing_date)} (לא הוזן תאריך הגשה, ולכן לפי תאריך החישוב)"
             if filing_date and limitation_results.filing_date_is_calculation_date
             else format_date(filing_date)
         ),

@@ -49,11 +49,11 @@ export async function importCase(source: ImportSource, onOpen: (caseId: string) 
     case 'imported':
     case 'replaced':
     case 'copied':
-      message.success(`${shownName(result.case_name)} נקלט ונשמר בתיקים השמורים`);
+      message.success(`${shownName(result.case_name)} נקלט ונשמר בתיקים השמורים.`);
       onOpen(result.case_id!);
       return;
     case 'exists':
-      message.info(`${shownName(result.case_name)} כבר נמצא אצלך בדיוק כפי שהוא. פותח אותו.`);
+      message.info(`${shownName(result.case_name)} כבר נמצא אצלך בדיוק כפי שהוא, ולכן נפתח התיק הקיים.`);
       onOpen(result.case_id!);
       return;
     case 'conflict': {
@@ -115,7 +115,7 @@ export async function shareCase(caseId: string): Promise<void> {
             הקובץ <b>{data.file_name}</b> נשמר על שולחן העבודה.
           </p>
           <p>
-            כדי לשלוח: גררו אותו לשיחה בווטסאפ (במחשב) או צרפו אותו למייל. מי שמקבל אותו פותח אותו בלחיצה כפולה.
+            כדי לשלוח אותו, גוררים אותו לשיחת ווטסאפ במחשב או מצרפים אותו למייל. מי שמקבל את הקובץ פותח אותו בלחיצה כפולה.
           </p>
         </>
       ),

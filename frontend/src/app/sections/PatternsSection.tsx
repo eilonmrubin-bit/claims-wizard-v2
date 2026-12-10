@@ -106,7 +106,7 @@ export default function PatternsSection({
                 trigger="click"
                 placement="bottomRight"
               >
-                <Tooltip title="הצמדה לתקופות העסקה: לחץ כדי להעתיק את תאריכי תקופה אחת או יותר לכאן">
+                <Tooltip title="לחיצה מעתיקה לכאן את התאריכים של תקופת העסקה אחת או יותר.">
                   <Button
                     type="default"
                     size="small"

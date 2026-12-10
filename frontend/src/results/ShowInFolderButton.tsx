@@ -35,7 +35,7 @@ export const ShowInFolderButton: React.FC<{ fileName: string }> = ({ fileName })
     }).catch(() => null);
     if (!r?.ok) {
       const err = await r?.json().catch(() => null);
-      message.error(typeof err?.detail === 'string' ? err.detail : 'לא הצלחתי לפתוח את התיקייה');
+      message.error(typeof err?.detail === 'string' ? err.detail : 'לא ניתן היה לפתוח את התיקייה.');
       if (r?.status === 404) setSaved(null);
     }
   };

@@ -80,7 +80,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
           showIcon
           message={
             mealAllowance.not_entitled_reason === 'not_construction'
-              ? 'אש״ל מגיע רק לעובדי בניין'
+              ? 'אש״ל מגיע רק לעובדי בנייה.'
               : mealAllowance.not_entitled_reason === 'no_lodging_input'
                 ? 'לא הוזנו תקופות לינה'
                 : 'הזכות מושבתת'

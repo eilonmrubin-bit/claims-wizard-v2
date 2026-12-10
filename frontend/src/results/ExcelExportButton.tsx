@@ -40,7 +40,7 @@ export const ExcelExportButton: React.FC<Props> = ({
         'הייצוא נכשל',
       );
       if (r && r.headers.get('X-Appendix-Mismatch') !== '0') {
-        message.warning('בקובץ יש סכום שונה מהתוצאות. יש לבדוק לפני שימוש.');
+        message.warning('בקובץ יש סכום שונה מהתוצאות במסך. יש לבדוק אותו לפני השימוש.');
       }
     } catch {
       message.error('הייצוא נכשל');

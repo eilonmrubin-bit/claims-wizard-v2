@@ -585,7 +585,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
             }}
           />
           <Text type="secondary" style={{ fontSize: 11, marginTop: 4, display: 'block' }}>
-            * חל על עובדי בנייה שהגיעו לגיל 55 עם ותק ענפי 11 שנים ומעלה
+            * הטבלה חלה על עובדי בנייה שהגיעו לגיל 55 ויש להם ותק ענפי של 11 שנים ומעלה.
           </Text>
         </>
       )}

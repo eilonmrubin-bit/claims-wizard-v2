@@ -33,7 +33,7 @@ export default function AlternativesSection({ formData, updateField }: Alternati
   return (
     <div>
       <Typography.Paragraph type="secondary">
-        למשא ומתן בלבד. אינם נכנסים לסכום התביעה.
+        התחשיבים החלופיים נועדו למשא ומתן בלבד, ואינם נכנסים לסכום התביעה.
       </Typography.Paragraph>
       {otOff && <Typography.Paragraph type="secondary">שעות נוספות אינן מסומנות בזכויות הנתבעות, ולכן לא יחושבו חלופות.</Typography.Paragraph>}
       {alternatives.map((alt) => (
