@@ -12,7 +12,7 @@ description: |
 ## CRITICAL WARNINGS
 
 1. **Never invent legal rules.** This module computes vacation based only on the rules described here.
-2. **Calendar year, not employment year.** Each calendar year (Jan 1 – Dec 31) is a separate vacation year. A year in which the seniority rises is split at that date (§Seniority Change Within a Year, user 11.12.2026).
+2. **Calendar year, not employment year.** Each calendar year (Jan 1 – Dec 31) is a separate vacation year. Seniority is counted in calendar years and never changes inside a year (§Seniority by Calendar Years, user 11.12.2026).
 3. **Net days only for general industry.** The law tables show gross days — use the net (בפועל) column only.
 4. **Week type is per week, not per year.** Within a mixed year (patterns change mid-year), split proportionally by number of weeks of each type.
 5. **No waiting period.** Entitlement begins from day one of employment.
@@ -29,7 +29,7 @@ description: |
 For each calendar year Y covered by employment:
 
   1. Determine seniority_years_at_year_start (see §Seniority Basis); a year in which the
-     seniority rises is split at that date (§Seniority Change Within a Year)
+     seniority is counted in calendar years, no split (§Seniority by Calendar Years)
   2. Determine week_type distribution for year Y (see §Week Type)
   3. Look up base_days per week type using seniority_years_at_year_start
      Construction only: if worker turns 55 during year Y → split year at birthday
@@ -70,18 +70,17 @@ Gaps in employment: months not worked do not count toward seniority.
 
 **Break longer than 6 months** (user decision 10.12.2026, seniority/SKILL.md §Break Between Employment Periods): seniority at this employer resets to 0 at the start of the next period, so the two periods can have different seniority. General and agriculture (and the statutory floor in every industry) count `employer_seniority_cumulative`; in a calendar year that contains a reset, the part before the reset keeps the seniority at Jan 1 and the part from the reset on starts at employer seniority 1; the two parts are weighted by their actual work days. With no work in that year before the reset, the whole year starts at 1. The next year counts only the months from the reset on. Construction industry seniority is not reset.
 
-### §Seniority Change Within a Year
+### §Seniority by Calendar Years
 
-**החלטת המשתמש (11.12.2026):** שנה קלנדרית שבה הוותק עולה מתחלקת ביום עליית הוותק, וכל חלק מקבל את מספר הימים של הוותק שלו.
+**החלטת המשתמש (11.12.2026, לפי נבו; מחליפה את הפיצול ביום עליית הוותק מגרסה 0.19.1):** סעיף 1 לחוק חופשה שנתית מגדיר "שנת עבודה" כשנה שמתחילה ב-1 בינואר, וסעיף 3(א) מונה "השנה הראשונה", "השנה השישית". לכן:
 
-- שנת ותק = 12 חודשי עבודה (אותה ספירה כמו ב-1 בינואר: חודש שעבדו בו נספר פעם אחת, חודש הפסקה לא נספר). הוותק עולה ביום הראשון של החודש שאחרי כל חודש עבודה 12, 24, 36… (למשל תחילת עבודה 01.09.2023 → ותק 2 מ-01.09.2024).
-- נקודות פיצול: עליית ותק ענפי (בניין, ניקיון), עליית ותק אצל המעסיק (כולל רצפת החוק), ואיפוס אחרי הפסקה של יותר מ-6 חודשים (§Seniority Basis). רק תאריך שבו אחד מהערכים משתנה.
-- כל חלק: `weighted_base_days_i` לפי הוותק שלו (סוגי השבוע של אותו חלק משוקללים כרגיל).
-- שקלול החלקים לפי ימי העבודה בפועל בכל חלק:
+- שנת הלוח שבה התחילה העבודה, גם אם חלקית, היא השנה הראשונה, וכל שנת לוח נוספת עם עבודה מוסיפה שנה. דוגמה (נבו): התחיל 1.6.2020 → 2025 היא השנה השישית, כולה.
+- אין פיצול של שנה בגלל עליית ותק. כל השנה מקבלת את מספר הימים של מדרגה אחת.
+- חישוב: `seniority_years = ceil(months_before_year / 12) + 1`, כשחודשי העבודה לפני השנה נספרים כרגיל (חודש שעבדו בו נספר פעם אחת, הפסקה לא נספרת). כך כל שנת לוח עם עבודה מוסיפה בדיוק שנה אחת. אותו כלל לוותק אצל המעסיק ולוותק בענף (בנייה, כולל ותק קודם).
+- פיצול נשאר רק באיפוס אחרי הפסקה של יותר מ-6 חודשים (§Seniority Basis): החלק שמהאיפוס מתחיל בשנה 1, ושנת הלוח הבאה היא שנה 2. החלקים משוקללים לפי ימי העבודה בפועל:
   `weighted_base_days = Σ (work_days_i / Σ work_days) × weighted_base_days_i`
-  `entitled_days = weighted_base_days × partial_fraction` (כרגיל).
-- בניין: שנה שיש בה גם גיל 55 וגם עליית ותק מתחלקת גם ביום גיל 55, וכל החלקים משוקללים לפי ימי עבודה. שנה עם גיל 55 בלבד — כמו קודם (§Construction: Age 55 Split).
-- SSOT: `VacationYearData.seniority_parts` (ריק כשאין שינוי ותק בשנה), לכל חלק: `part_start`, `part_end`, `seniority_years`, `work_days`, `fraction` (= work_days_i / Σ work_days × partial_fraction), `weighted_base_days`, `entitled_days`. `seniority_years` של השנה = הוותק ב-1 בינואר.
+- בניין: שנה עם איפוס וגם גיל 55 מתחלקת גם ביום גיל 55 (§Construction: Age 55 Split).
+- SSOT: `VacationYearData.seniority_parts` (ריק כשאין איפוס בשנה), לכל חלק: `part_start`, `part_end`, `seniority_years`, `work_days`, `fraction` (= work_days_i / Σ work_days × partial_fraction), `weighted_base_days`, `entitled_days`. `seniority_years` של השנה = מספר שנת הלוח (לפני איפוס).
 - נספח האקסל: שורה לכל חלק שמספר הימים שלו שונה; חלקים סמוכים עם אותו מספר ימים בשורה אחת ("1–2").
 
 ---

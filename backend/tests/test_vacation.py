@@ -155,8 +155,9 @@ def test_case_2_cleaning_partial_years_employer_seniority():
 
     Expected:
     - Year 2021 (Apr-Dec): seniority 1 → 12 days (law) × partial_fraction
-    - Year 2022 (full year): seniority floor(9/12)+1=1 → 12 days × 1.0
-    - Year 2023 (Jan-Sep): seniority floor(21/12)+1=2 → 12 days × partial_fraction
+    - Year 2022 (full year): second calendar year → seniority 2 → 12 days × 1.0
+    - Year 2023 (Jan-Sep): third calendar year → seniority 3 → 12 days × partial_fraction
+    (seniority by calendar years, law §1 + §3(a), user decision 11.12.2026)
 
     partial_fraction = actual_work_days / full_year_work_days (not simply months!)
     """
@@ -198,14 +199,14 @@ def test_case_2_cleaning_partial_years_employer_seniority():
 
     # Year 2022: full year, seniority=2 (still in range)
     assert result.years[1].year == 2022
-    assert result.years[1].seniority_years == 1  # floor(9/12)+1 = 1
+    assert result.years[1].seniority_years == 2  # second calendar year
     assert result.years[1].is_partial is False
     assert result.years[1].partial_fraction is None  # None for full years
     assert result.years[1].entitled_days == Decimal("12")  # max(cleaning 10, law 12) × 1.0
 
     # Year 2023: partial (Jan-Sep), seniority 2
     assert result.years[2].year == 2023
-    assert result.years[2].seniority_years == 2  # floor(21/12)+1 = 2
+    assert result.years[2].seniority_years == 3  # third calendar year
     assert result.years[2].is_partial is True
     # partial_fraction for Jan-Sep: ~196 work days out of ~261 full year
     assert result.years[2].partial_fraction is not None
