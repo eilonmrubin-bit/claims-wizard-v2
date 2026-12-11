@@ -232,7 +232,7 @@ def build_reference() -> dict[str, Any]:
         if "window_years" in t:
             limitation.append(_row(f"{t['window_years']} שנים", f"{t['name']}: אחורה מיום הגשת התביעה.", "הגדרות"))
         elif t.get("window_calc") == "3_plus_current":
-            limitation.append(_row("3 שנים + השנה השוטפת", f"{t['name']}.", "הגדרות"))
+            limitation.append(_row("3 שנים + השנה השוטפת", f"{t['name']}: שלוש השנים הקלנדריות שלפני שנת סיום העבודה, ושנת הסיום.", "הגדרות"))
     for fp in lim.get("freeze_periods", []):
         start = date.fromisoformat(fp["start_date"])
         end = date.fromisoformat(fp["end_date"])

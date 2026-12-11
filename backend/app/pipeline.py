@@ -56,14 +56,15 @@ from .modules.holidays import calculate_all_years, get_industry_rules, add_temp_
 from .utils.pmr_weights import compute_pmr_weights
 from .modules.limitation import (
     compute_limitation_window,
+    compute_effective_window,
     filter_monthly_results,
     filter_period_by_window,
     employed_days_between,
     compute_duration,
     LimitationConfig,
-    LimitationType,
     FreezePeriod,
     GENERAL_LIMITATION,
+    VACATION_LIMITATION,
     DEFAULT_WAR_FREEZE,
 )
 from .modules.deductions import apply_all_deductions
@@ -1132,19 +1133,26 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 claimable_duration=window_claimable_duration,
             )
 
-            # Build vacation limitation window (3 + current year)
-            VACATION_LIMITATION = LimitationType(
-                id="vacation",
-                name="התיישנות חופשה",
-                compute_base_window_start=lambda fd: date(fd.year - 3, 1, 1),
-            )
+            # Vacation window: the three calendar years before the year employment ended,
+            # plus that year (Annual Leave Law §§7, 31; ע"ע 547/06; user decision 11.12.2026).
+            # Anchored at the end of employment, not the filing date. Freezes apply as before.
+            vacation_anchor = min(filter(None, [ssot.total_employment.last_day, filing_date]))
             vacation_window = compute_limitation_window(
                 VACATION_LIMITATION,
-                limitation_config,
+                LimitationConfig(filing_date=vacation_anchor, freeze_periods=freeze_periods),
             )
+            # Annual Leave Law §31: a vacation claim lapses 3 years after its cause (the end of
+            # employment), freezes not counted. Filed later → nothing is claimable.
+            try:
+                three_years_back = filing_date.replace(year=filing_date.year - 3)
+            except ValueError:  # 29.02
+                three_years_back = date(filing_date.year - 3, 2, 28)
+            vacation_cutoff, _ = compute_effective_window(filing_date, three_years_back, freeze_periods)
+            if vacation_anchor < vacation_cutoff:
+                vacation_window.effective_window_start = vacation_anchor + timedelta(days=1)
             vac_claimable_duration = compute_duration(
                 vacation_window.effective_window_start,
-                filing_date,
+                vacation_anchor,
             )
             ssot_vacation_window = SSOTLimitationWindow(
                 type_id=vacation_window.type_id,
@@ -1383,22 +1391,10 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     excluded_duration=excluded_dur,
                 )
 
-            # Vacation limitation (3-year window from Jan 1 of filing_date.year - 3)
+            # Vacation limitation: the window computed above (3 years + the year employment ended)
             if ssot.rights_results.vacation and ssot.rights_results.vacation.entitled:
                 vac = ssot.rights_results.vacation
-
-                # Vacation window: from Jan 1 of (filing_date.year - 3)
-                vac_window_start = date(filing_date.year - 3, 1, 1)
-
-                # Apply freeze days (same mechanism as general window)
-                total_freeze_days = 0
-                for fp in freeze_periods:
-                    if fp.start_date <= filing_date and fp.end_date >= vac_window_start:
-                        overlap_start = max(fp.start_date, vac_window_start)
-                        overlap_end = min(fp.end_date, filing_date)
-                        total_freeze_days += (overlap_end - overlap_start).days + 1
-
-                effective_vac_window_start = vac_window_start - timedelta(days=total_freeze_days)
+                effective_vac_window_start = vacation_window.effective_window_start
 
                 for year_data in vac.years:
                     if not year_data.year_end or not year_data.year_start:

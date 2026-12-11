@@ -93,12 +93,14 @@ When a right is calculated, it looks up its limitation type from the registry. I
 
 #### Built-in Type: Vacation (התיישנות חופשה)
 - **ID:** `vacation`
-- **Rule:** 3 + שוטף (3 שנים קלנדריות + השנה השוטפת בה הוגשה התביעה)
-- **Base window start:** January 1st of (`filing_year - 3`)
+- **Rule:** 3 + שוטף — שלוש השנים הקלנדריות שלפני שנת **סיום העבודה**, ושנת הסיום עצמה (החלטת המשתמש 11.12.2026; סעיפים 7 ו-31 לחוק חופשה שנתית, ע"ע 547/06). העוגן הוא יום העבודה האחרון, לא תאריך ההגשה (אם תאריך ההגשה מוקדם ממנו — תאריך ההגשה).
+- **Base window start:** January 1st of (`employment_end_year - 3`)
+- **Freezes:** applied exactly as before, walking back from the anchor (only freezes that start on or before the anchor count).
+- **Late filing (§31):** if the claim was filed more than 3 years after the end of employment (freezes not counted: the cutoff = 3 years back from filing, walked back like the general window), nothing is claimable: the window starts the day after the last day of employment.
 - **Examples:**
-  - Filing date: January 15, 2025 → window starts January 1, 2022 (3 שנים + ~15 ימים שוטפים)
-  - Filing date: June 10, 2025 → window starts January 1, 2022 (3 שנים + ~161 ימים שוטפים)
-  - Filing date: December 20, 2025 → window starts January 1, 2022 (3 שנים + ~355 ימים שוטפים)
+  - Employment ended January 15, 2025 → window starts January 1, 2022
+  - Employment ended December 20, 2025 → window starts January 1, 2022
+  - Employment ended 31.12.2024, filed 10.05.2026 → base 01.01.2021, the war freeze (183 days, during employment) → 02.07.2020
 - **Used by:** חופשה
 
 #### Right-to-Limitation Mapping

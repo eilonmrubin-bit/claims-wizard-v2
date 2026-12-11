@@ -19,7 +19,7 @@ const { Title, Text } = Typography;
 /** איך מחושב החלון, לסוגים המובנים (limitation/SKILL.md). סוג חדש מוצג בלי שורת הסבר זו. */
 const WINDOW_RULE: Record<string, string> = {
   general: 'נתבעות שבע השנים שלפני יום ההגשה',
-  vacation: 'נתבעות שלוש השנים הקלנדריות שלפני שנת ההגשה, ושנת ההגשה עצמה',
+  vacation: 'נתבעות שלוש השנים הקלנדריות שלפני שנת סיום העבודה, ושנת הסיום עצמה',
 };
 
 export const LimitationTimeline: React.FC<{

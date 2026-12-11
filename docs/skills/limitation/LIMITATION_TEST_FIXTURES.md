@@ -59,6 +59,8 @@
 
 ## Test 4: Vacation Limitation (3+שוטף), No Freezes
 
+> **מ-11.12.2026 (החלטת המשתמש):** בחופשה, "Filing date" בבדיקות 4–6 הוא **העוגן** של החלון: יום העבודה האחרון (או תאריך ההגשה, אם הוא מוקדם ממנו). החשבון עצמו זהה. בדיקה מקצה לקצה: `tests/test_golden_rules.py::TestEightYearsSixDayWeek` (עבודה עד 31.12.2024, הגשה 10.05.2026 → 02.07.2020).
+
 **Input:**
 - Filing date: 2025-03-15
 - Limitation type: vacation (3+שוטף)
