@@ -91,6 +91,7 @@ class Col:
 
 FRAC = "frac"        # a row's share of the claim period (not a column: see RightSheet.table)
 _FRAC_MARK = "\x00FRAC\x00"
+_AMOUNT_MARK = "\x00AMOUNT\x00"
 
 
 @dataclass
@@ -124,6 +125,8 @@ class RightSheet:
         self.skipped = 0
         self.drop_expired = True   # the negotiation file (ot_alternatives) keeps and shades them
         self._values: dict[int, dict[str, Any]] = {}
+        self.virtual_amount = False  # see table()
+        self.extra_cols = 0        # columns of a table to the left of the main one (left_table)
 
     # -- header block ---------------------------------------------------------
     def header(self, method: list[str], limitation: str | None):
@@ -145,6 +148,16 @@ class RightSheet:
         # No "share of the claim period" column (user 11.12: not relevant). A row's share is still
         # in its claim formula, as a number (see add); a row wholly in the period shows the amount.
         cols = [c for c in cols if c.key != FRAC]
+        # Court appendix: nothing time-barred is shown, not even in totals (user, 11.12.2026). The
+        # full amount is not a column: the "claim" column (amount × share of the claim period)
+        # takes its place and label, and its formula holds the amount's own formula.
+        keys = [c.key for c in cols]
+        self.virtual_amount = self.drop_expired and "amount" in keys and "claim" in keys
+        if self.virtual_amount:
+            label = next(c.label for c in cols if c.key == "amount")
+            cols = [c for c in cols if c.key != "amount"]
+            cols = [Col(c.key, label, c.width, c.fmt, c.total, c.param, c.param_fmt) if c.key == "claim" else c
+                    for c in cols]
         self.cols = cols
         self.L = {c.key: get_column_letter(i + 1) for i, c in enumerate(cols)}
         last_col = get_column_letter(len(cols))
@@ -219,14 +232,30 @@ class RightSheet:
         """Write a row's values; formulas get the row's share of the claim period as a number."""
         fr = values.get(FRAC)
         L = {**self.L, FRAC: _FRAC_MARK}
-        for i, c in enumerate(self.cols, start=1):
-            v = values.get(c.key)
+        if self.virtual_amount:
+            L["amount"] = _AMOUNT_MARK
+
+        def render(v):
             if callable(v):
                 v = v(r, L)
                 if isinstance(v, str) and _FRAC_MARK in v:
                     share = "" if fr is None or float(fr) == 1.0 else f"*{float(fr)!r}"
                     v = v.replace(f"*{_FRAC_MARK}{r}", share)
                     assert _FRAC_MARK not in v, v
+            return v
+
+        amount = None
+        if self.virtual_amount:
+            a = render(values.get("amount"))
+            amount = a[1:] if isinstance(a, str) and a.startswith("=") else repr(float(a or 0))
+        for i, c in enumerate(self.cols, start=1):
+            v = render(values.get(c.key))
+            if amount is not None and isinstance(v, str) and _AMOUNT_MARK in v:
+                v = v.replace(f"{_AMOUNT_MARK}{r}", f"({amount})")
+                # "=(x)" reads better as "=x"
+                if v == f"=({amount})":
+                    v = f"={amount}"
+                assert _AMOUNT_MARK not in v, v
             self.ws.cell(r, i).value = v
 
     def set_frac(self, r: int, fr: float):
@@ -256,6 +285,8 @@ class RightSheet:
         self.row += 2
 
     def tcell(self, key: str) -> str:
+        if key == "amount" and self.virtual_amount:
+            key = "claim"
         return f"{self.L[key]}{self.total_row}"
 
     def summary_block(self, full_ref: str, claimable_ref: str, deduction: float,
@@ -266,12 +297,19 @@ class RightSheet:
         lab_col, val_col = max(1, n - 3), n
         lab_l = get_column_letter(lab_col)
         val_l = get_column_letter(val_col)
-        rows = [
-            ("סכום מחושב (לפני התיישנות)", f"={full_ref}", F_BODY, None),
-            ("בניכוי סכום שהתיישן", f"=-({full_ref}-{claimable_ref})", F_BODY, None),
-            (deduction_label, -float(deduction) if deduction else 0, F_BODY, None),
-            ("סכום לתביעה", None, F_BOLD, FILL_FINAL),
-        ]
+        if self.drop_expired:  # court appendix: the claim period only (user, 11.12.2026)
+            rows = [
+                ("סכום לפני ניכויים", f"={claimable_ref}", F_BODY, None),
+                (deduction_label, -float(deduction) if deduction else 0, F_BODY, None),
+                ("סכום לתביעה", None, F_BOLD, FILL_FINAL),
+            ]
+        else:
+            rows = [
+                ("סכום מחושב (לפני התיישנות)", f"={full_ref}", F_BODY, None),
+                ("בניכוי סכום שהתיישן", f"=-({full_ref}-{claimable_ref})", F_BODY, None),
+                (deduction_label, -float(deduction) if deduction else 0, F_BODY, None),
+                ("סכום לתביעה", None, F_BOLD, FILL_FINAL),
+            ]
         start = self.row
         for i, (label, val, font, fill) in enumerate(rows):
             r = start + i
@@ -291,6 +329,14 @@ class RightSheet:
                     ws.cell(r, cc).fill = fill
         self.row = start + len(rows) + 1
         q = f"'{self.name}'!"
+        if self.drop_expired:
+            return SheetResult(
+                name=self.name, title=self.title,
+                full_cell=f"{q}${val_l}${start}",
+                claimable_cell=f"{q}${val_l}${start}",
+                deduction_cell=f"{q}${val_l}${start + 1}",
+                final_cell=f"{q}${val_l}${start + 2}",
+            )
         return SheetResult(
             name=self.name, title=self.title,
             full_cell=f"{q}${val_l}${start}",
@@ -298,6 +344,36 @@ class RightSheet:
             deduction_cell=f"{q}${val_l}${start + 2}",
             final_cell=f"{q}${val_l}${start + 3}",
         )
+
+    def left_table(self, title: str, heads: tuple[str, ...], rows: list[tuple]) -> list[list[str]]:
+        """A small table to the left of the main table (RTL: the next columns after a gap), from
+        the main table's header row, e.g. the days by seniority (user, 11.12.2026). Answers the
+        absolute reference of every value cell: refs[row][k] for rows[row][k + 1]."""
+        ws = self.ws
+        c0 = len(self.cols) + 2
+        r = self.header_rows[0]
+        ws.cell(r - 1, c0, title).font = F_BOLD
+        refs: list[list[str]] = []
+        for i, row in enumerate([heads] + rows):
+            head = i == 0
+            line = []
+            for k, val in enumerate(row):
+                c = ws.cell(r, c0 + k, val)
+                c.font = F_HEAD if head else F_BODY
+                c.border = B_HEAD if head else B_CELL
+                c.alignment = A_CENTER
+                if head:
+                    c.fill = FILL_HEAD
+                elif k:
+                    line.append(f"${get_column_letter(c0 + k)}${r}")
+            if not head:
+                refs.append(line)
+            r += 1
+        for k in range(len(heads)):
+            ws.column_dimensions[get_column_letter(c0 + k)].width = 11 if k else 12
+        ws.column_dimensions[get_column_letter(c0 - 1)].width = 3
+        self.extra_cols = len(heads) + 1
+        return refs
 
     def side_table(self, title: str, heads: tuple[str, ...], rows: list[tuple]):
         """A small table under the sheet (e.g. the entitlement table by seniority): the first
@@ -342,8 +418,9 @@ class RightSheet:
         ws = self.ws
         n = len(self.cols)
         ws.print_title_rows = f"{self.header_rows[0]}:{self.header_rows[1]}"
-        ws.print_area = f"A1:{get_column_letter(n)}{self.row}"
-        setup_print(ws, landscape if landscape is not None else n > 8, self.ctx, self.title, self.prefix)
+        ws.print_area = f"A1:{get_column_letter(n + self.extra_cols)}{self.row}"
+        setup_print(ws, landscape if landscape is not None else n + self.extra_cols > 8, self.ctx, self.title,
+                    self.prefix)
 
 
 def setup_print(ws, landscape: bool, ctx: "Ctx", title: str, prefix: str = "נספח חישובים"):

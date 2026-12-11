@@ -980,6 +980,22 @@ class VacationWeekTypeSegment:
 
 
 @dataclass
+class VacationSeniorityPart:
+    """Part of a calendar year with one seniority (vacation/SKILL.md §Seniority Change Within a Year).
+
+    A year in which the seniority rises (anniversary of the months worked) or restarts (break
+    longer than 6 months) is split at that date; each part takes the days of its own seniority.
+    """
+    part_start: date | None = None
+    part_end: date | None = None
+    seniority_years: int = 0
+    work_days: int = 0                          # actual work days in the part
+    fraction: Decimal = Decimal("0")            # share of a full year: work_days / Σ work_days × partial_fraction
+    weighted_base_days: Decimal = Decimal("0")  # days for a full year at this seniority (week types weighted)
+    entitled_days: Decimal = Decimal("0")       # weighted_base_days × fraction
+
+
+@dataclass
 class VacationYearData:
     """Vacation data for a single calendar year."""
     year: int = 0
@@ -993,6 +1009,8 @@ class VacationYearData:
     age_55_split: bool = False  # construction: turned 55 this year
     is_55_plus: bool = False  # construction: entire year computed with 55+ table
     week_type_segments: list[VacationWeekTypeSegment] = field(default_factory=list)
+    # Seniority changes inside the year: one part per seniority (empty = one seniority all year)
+    seniority_parts: list[VacationSeniorityPart] = field(default_factory=list)
     weighted_base_days: Decimal = Decimal("0")
     entitled_days: Decimal = Decimal("0")
     avg_daily_salary: Decimal = Decimal("0")

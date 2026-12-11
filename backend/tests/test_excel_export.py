@@ -39,7 +39,7 @@ class TestExcelExport:
         assert names == shown
         for row in ws.iter_rows():
             if isinstance(row[0].value, int):
-                assert str(row[5].value).startswith("='")
+                assert str(row[4].value).startswith("='")
 
     def test_print_and_style_settings(self):
         _, wb = _export(_computed_ssot(termination_reason="fired"))

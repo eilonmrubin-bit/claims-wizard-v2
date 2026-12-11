@@ -12,7 +12,7 @@ description: |
 ## CRITICAL WARNINGS
 
 1. **Never invent legal rules.** This module computes vacation based only on the rules described here.
-2. **Calendar year, not employment year.** Each calendar year (Jan 1 – Dec 31) is a separate vacation year.
+2. **Calendar year, not employment year.** Each calendar year (Jan 1 – Dec 31) is a separate vacation year. A year in which the seniority rises is split at that date (§Seniority Change Within a Year, user 11.12.2026).
 3. **Net days only for general industry.** The law tables show gross days — use the net (בפועל) column only.
 4. **Week type is per week, not per year.** Within a mixed year (patterns change mid-year), split proportionally by number of weeks of each type.
 5. **No waiting period.** Entitlement begins from day one of employment.
@@ -28,7 +28,8 @@ description: |
 ```
 For each calendar year Y covered by employment:
 
-  1. Determine seniority_years_at_year_start (see §Seniority Basis)
+  1. Determine seniority_years_at_year_start (see §Seniority Basis); a year in which the
+     seniority rises is split at that date (§Seniority Change Within a Year)
   2. Determine week_type distribution for year Y (see §Week Type)
   3. Look up base_days per week type using seniority_years_at_year_start
      Construction only: if worker turns 55 during year Y → split year at birthday
@@ -67,6 +68,20 @@ For each subsequent year: add the months worked in all prior calendar years at t
 Gaps in employment: months not worked do not count toward seniority.
 
 **Break longer than 6 months** (user decision 10.12.2026, seniority/SKILL.md §Break Between Employment Periods): seniority at this employer resets to 0 at the start of the next period, so the two periods can have different seniority. General and agriculture (and the statutory floor in every industry) count `employer_seniority_cumulative`; in a calendar year that contains a reset, the part before the reset keeps the seniority at Jan 1 and the part from the reset on starts at employer seniority 1; the two parts are weighted by their actual work days. With no work in that year before the reset, the whole year starts at 1. The next year counts only the months from the reset on. Construction and cleaning industry seniority is not reset.
+
+### §Seniority Change Within a Year
+
+**החלטת המשתמש (11.12.2026):** שנה קלנדרית שבה הוותק עולה מתחלקת ביום עליית הוותק, וכל חלק מקבל את מספר הימים של הוותק שלו.
+
+- שנת ותק = 12 חודשי עבודה (אותה ספירה כמו ב-1 בינואר: חודש שעבדו בו נספר פעם אחת, חודש הפסקה לא נספר). הוותק עולה ביום הראשון של החודש שאחרי כל חודש עבודה 12, 24, 36… (למשל תחילת עבודה 01.09.2023 → ותק 2 מ-01.09.2024).
+- נקודות פיצול: עליית ותק ענפי (בניין, ניקיון), עליית ותק אצל המעסיק (כולל רצפת החוק), ואיפוס אחרי הפסקה של יותר מ-6 חודשים (§Seniority Basis). רק תאריך שבו אחד מהערכים משתנה.
+- כל חלק: `weighted_base_days_i` לפי הוותק שלו (סוגי השבוע של אותו חלק משוקללים כרגיל).
+- שקלול החלקים לפי ימי העבודה בפועל בכל חלק:
+  `weighted_base_days = Σ (work_days_i / Σ work_days) × weighted_base_days_i`
+  `entitled_days = weighted_base_days × partial_fraction` (כרגיל).
+- בניין: שנה שיש בה גם גיל 55 וגם עליית ותק מתחלקת גם ביום גיל 55, וכל החלקים משוקללים לפי ימי עבודה. שנה עם גיל 55 בלבד — כמו קודם (§Construction: Age 55 Split).
+- SSOT: `VacationYearData.seniority_parts` (ריק כשאין שינוי ותק בשנה), לכל חלק: `part_start`, `part_end`, `seniority_years`, `work_days`, `fraction` (= work_days_i / Σ work_days × partial_fraction), `weighted_base_days`, `entitled_days`. `seniority_years` של השנה = הוותק ב-1 בינואר.
+- נספח האקסל: שורה לכל חלק שמספר הימים שלו שונה; חלקים סמוכים עם אותו מספר ימים בשורה אחת ("1–2").
 
 ---
 
@@ -338,6 +353,18 @@ class VacationWeekTypeSegment:
 
 
 @dataclass
+class VacationSeniorityPart:
+    """Part of a calendar year with one seniority (§Seniority Change Within a Year)."""
+    part_start: date | None = None
+    part_end: date | None = None
+    seniority_years: int = 0
+    work_days: int = 0
+    fraction: Decimal = Decimal("0")            # work_days / Σ work_days × partial_fraction
+    weighted_base_days: Decimal = Decimal("0")  # full-year days at this seniority
+    entitled_days: Decimal = Decimal("0")       # weighted_base_days × fraction
+
+
+@dataclass
 class VacationYearData:
     """Vacation data for a single calendar year."""
     year: int = 0
@@ -350,6 +377,7 @@ class VacationYearData:
     age_at_year_start: int | None = None      # construction only
     age_55_split: bool = False                # construction: turned 55 this year
     week_type_segments: list[VacationWeekTypeSegment] = field(default_factory=list)
+    seniority_parts: list[VacationSeniorityPart] = field(default_factory=list)  # §Seniority Change Within a Year
     weighted_base_days: Decimal = Decimal("0")
     entitled_days: Decimal = Decimal("0")
     avg_daily_salary: Decimal = Decimal("0")

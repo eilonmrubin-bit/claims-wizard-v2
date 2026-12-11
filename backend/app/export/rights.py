@@ -40,8 +40,8 @@ def _years_txt(a: int, b: int) -> str:
     return str(a) if a == b else f"{a}–{b}"
 
 
-def seniority_rows(table: list[tuple], lo: int, hi: int) -> list[tuple]:
-    """table rows (min, max, days...) → [(years text, days...)] for seniority lo..hi."""
+def seniority_tiers(table: list[tuple], lo: int, hi: int) -> list[tuple]:
+    """table rows (min, max, days...) → the rows for seniority lo..hi, neighbours with the same days merged."""
     rows = [r for r in table if r[1] >= lo and r[0] <= hi]
     merged: list[list] = []
     for a, b, *days in rows:
@@ -49,7 +49,27 @@ def seniority_rows(table: list[tuple], lo: int, hi: int) -> list[tuple]:
             merged[-1][1] = b
         else:
             merged.append([a, b, *days])
-    return [(_years_txt(a, b), *days) for a, b, *days in merged]
+    return [tuple(m) for m in merged]
+
+
+def seniority_rows(table: list[tuple], lo: int, hi: int) -> list[tuple]:
+    """table rows (min, max, days...) → [(years text, days...)] for seniority lo..hi."""
+    return [(_years_txt(a, b), *days) for a, b, *days in seniority_tiers(table, lo, hi)]
+
+
+class SeniorityTable:
+    """The days-by-seniority table left of a sheet's main table; formulas refer to its cells."""
+
+    def __init__(self, rs: RightSheet, title: str, heads: tuple[str, ...], tiers: list[tuple]):
+        self.tiers = tiers
+        self.refs = rs.left_table(title, heads, [(_years_txt(a, b), *days) for a, b, *days in tiers])
+
+    def ref(self, seniority: int, col: int, value: float) -> str | None:
+        """The cell of this seniority in column col, when it holds value (else None)."""
+        for (a, b, *days), refs in zip(self.tiers, self.refs):
+            if a <= seniority <= b and col < len(days) and abs(float(days[col]) - float(value)) < 1e-9:
+                return refs[col]
+        return None
 
 
 def _claimed_seniority(ctx: Ctx, years: list[dict], lim_type: str) -> list[int]:
@@ -198,63 +218,112 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
         return None
     used = bool(v.get("deduct_used_days"))
     rs = RightSheet(wb, "חופשה", "פדיון חופשה", ctx)
-    method = ["לכל שנה: ימי החופשה לשנה מלאה × החלק היחסי של השנה = ימי זכאות; ימי זכאות × השכר היומי הממוצע של השנה.",
-              "ימי החופשה לשנה מלאה נקבעים לפי הוותק וסוג שבוע העבודה (5/6 ימים), בשקלול לפי חלקי השנה."]
+    method = ["לכל שנה: ימי החופשה לשנה מלאה (בטבלה משמאל) × אחוז העבודה בפועל = ימי זכאות; "
+              "ימי זכאות × השכר היומי הממוצע של השנה.",
+              "ימי החופשה לשנה מלאה נקבעים לפי הוותק וסוג שבוע העבודה (5/6 ימים). שנה שבה הוותק עלה "
+              "מחולקת ביום עליית הוותק, וכל חלק לפי ימי העבודה שבו."]
     if used:
         order = "מהשנה הישנה לחדשה, מתוך תקופת התביעה בלבד" if v.get("used_days_order") != "oldest_first" \
             else "מהשנה הישנה לחדשה, כולל שנים שהתיישנו"
         method.append(f"נוכו {v.get('used_days_input', 0):g} ימי חופשה שנוצלו ({order}).")
     rs.header(method, ctx.lim_line("vacation"))
-    cols = [Col("year", "שנה", 8), Col("from", "מיום", 12, FMT_DATE), Col("to", "עד יום", 12, FMT_DATE),
+    cols = [Col("year", "שנה", 8), Col("from", "מיום", 13, FMT_DATE), Col("to", "עד יום", 13, FMT_DATE),
             Col("sen", "שנת ותק", 7, FMT_INT),
-            Col("base", "ימים לשנה מלאה", 10, FMT_NUM2),
             Col("part", "אחוז עבודה בפועל", 11, FMT_PCT),
             Col("days", "ימי זכאות", 10, FMT_NUM2, total=True),
             Col("daily", "שכר יומי ממוצע (₪)", 12, FMT_MONEY)]
     if used:
-        cols += [Col("used", "ימים שנוצלו", 10, FMT_NUM2, total=True),
-                 Col("amount", "שווי בניכוי ימים שנוצלו (₪)", 13, FMT_MONEY, total=True),
-                 Col("frac", "חלק בתקופת התביעה", 11, FMT_PCT0),
-                 Col("usedc", "מתוכם נוצלו בתקופת התביעה", 11, FMT_NUM2, total=True),
+        # only the claim period (user, 11.12.2026): days of the claim period, the used days
+        # charged to it, the rest
+        cols += [Col("usedc", "ימים שנוצלו", 10, FMT_NUM2, total=True),
                  Col("cdays", "ימים לתביעה", 10, FMT_NUM2, total=True),
-                 Col("claim", "לתביעה (₪)", 14, FMT_MONEY, total=True)]
+                 Col("claim", "שווי (₪)", 14, FMT_MONEY, total=True)]
     else:
         cols += [Col("amount", "שווי (₪)", 13, FMT_MONEY, total=True)] + lim_col("vacation")
     rs.table(cols)
+
+    # Days by seniority: a table left of the main one, only the rows of the worker's seniority in
+    # the claim period and only his week types (user, 11.12.2026); each row's days refer to its cells
+    from ..modules.vacation import VACATION_DAYS_TABLES
+    single = (ctx.inp.get("industry") or "general") in ("agriculture", "gardening", "wood", "wood_large")
+    kinds = {sg.get("week_type") for y in v["years"] for sg in (y.get("week_type_segments") or [])}
+    five = not single and ("five_day" in kinds or not kinds)
+    six = single or "six_day" in kinds
+    wcols = (["five_day"] if five else []) + (["six_day"] if six else [])
+    yrs = _claimed_seniority(ctx, v["years"], "vacation") + [
+        int(p["seniority_years"]) for y in v["years"] for p in (y.get("seniority_parts") or [])
+        if ctx.frac(d(y.get("year_start")) or d(y.get("year_end")), d(y.get("year_end")), "vacation") > 0]
+    st = None
+    if yrs:
+        table = VACATION_DAYS_TABLES.get(ctx.inp.get("industry") or "general", VACATION_DAYS_TABLES["general"])
+        heads = ("ותק (שנים)",) + tuple("ימים בשנה" if single else ("שבוע 5 ימים" if w == "five_day" else "שבוע 6 ימים")
+                                       for w in wcols)
+        st = SeniorityTable(rs, "ימי חופשה לשנה מלאה לפי ותק", heads, seniority_tiers(
+            [(a, b) + tuple(d5 if w == "five_day" else d6 for w in wcols) for a, b, d6, d5 in table],
+            min(yrs), max(yrs)))
+
+    def base_expr(y: dict, seniority: int, expected: float) -> str:
+        """Days for a full year as a formula over the table's cells (week types weighted); the
+        number itself when the app's days are not the table's (e.g. the statutory floor)."""
+        terms = []
+        for sg in y.get("week_type_segments") or []:
+            kind = "six_day" if single else sg.get("week_type")
+            cell = None
+            if st and kind in wcols:
+                col = wcols.index(kind)
+                for (a, b, *days), refs in zip(st.tiers, st.refs):
+                    if a <= seniority <= b:
+                        cell = (refs[col], float(days[col]))
+            if cell is None:
+                return repr(float(expected))
+            terms.append((float(sg.get("weight") or 0), *cell))
+        if not terms or abs(sum(w * val for w, _, val in terms) - float(expected)) > 1e-9:
+            return repr(float(expected))
+        if len(terms) == 1 and abs(terms[0][0] - 1) < 1e-12:
+            return terms[0][1]
+        return "(" + "+".join(f"{w!r}*{ref}" for w, ref, _ in terms) + ")"
+
     full = claim = 0.0
     for y in v["years"]:
         part = y["partial_fraction"] if y.get("is_partial") and y.get("partial_fraction") is not None else 1.0
         fr = y.get("claimable_fraction")
         fr = 0.0 if fr is None else fr
-        row = {"year": y["year"], "from": d(y["year_start"]), "to": d(y["year_end"]),
-               "sen": y.get("seniority_years"), "base": y["weighted_base_days"], "part": part,
-               "days": lambda r, L: f"={L['base']}{r}*{L['part']}{r}",
-               "daily": y["avg_daily_salary"], "frac": fr}
-        if used:
-            used_c = y["entitled_days"] * fr - y["claimable_days"]
-            row["used"] = y.get("used_days_applied") or None
-            row["amount"] = lambda r, L: f"=({L['days']}{r}-{L['used']}{r})*{L['daily']}{r}"
-            row["usedc"] = used_c if abs(used_c) > 1e-12 else None
-            row["cdays"] = lambda r, L: f"={L['days']}{r}*{L['frac']}{r}-{L['usedc']}{r}"
-            row["claim"] = lambda r, L: f"={L['cdays']}{r}*{L['daily']}{r}"
-        else:
-            row["amount"] = lambda r, L: f"={L['days']}{r}*{L['daily']}{r}"
-            row["claim"] = claim_formula("amount")
-        rs.add(row, shade=fr == 0)
+        parts = y.get("seniority_parts") or [{
+            "part_start": y["year_start"], "part_end": y["year_end"], "seniority_years": y.get("seniority_years"),
+            "fraction": part, "weighted_base_days": y["weighted_base_days"]}]
+        # One row per number of days: neighbouring parts with the same days are one row ("1–2")
+        rows_ = []
+        for p in parts:
+            if rows_ and abs(float(rows_[-1]["weighted_base_days"]) - float(p["weighted_base_days"])) < 1e-9:
+                rows_[-1] = {**rows_[-1], "part_end": p["part_end"], "sen_to": p["seniority_years"],
+                             "fraction": rows_[-1]["fraction"] + p["fraction"]}
+            else:
+                rows_.append(dict(p))
+        for i, p in enumerate(rows_):
+            last = i == len(rows_) - 1
+            base = base_expr(y, int(p["seniority_years"] or 0), p["weighted_base_days"])
+            sen = p.get("seniority_years")
+            if p.get("sen_to") and p["sen_to"] != sen:
+                sen = f"{sen}–{p['sen_to']}"
+            # only the claim period: the share of the year inside it (user, 11.12.2026)
+            row = {"year": y["year"], "from": d(p["part_start"]), "to": d(p["part_end"]),
+                   "sen": sen, "part": p["fraction"] * fr,
+                   "days": lambda r, L, b=base: f"={b}*{L['part']}{r}",
+                   "daily": y["avg_daily_salary"], "frac": 1.0}
+            if used:
+                # the used days charged to the claim period, on the year's last row
+                used_c = y["entitled_days"] * fr - y["claimable_days"]
+                row["usedc"] = used_c if last and abs(used_c) > 1e-12 else None
+                row["cdays"] = lambda r, L: f"={L['days']}{r}-{L['usedc']}{r}"
+                row["claim"] = lambda r, L: f"={L['cdays']}{r}*{L['daily']}{r}"
+            else:
+                row["amount"] = lambda r, L: f"={L['days']}{r}*{L['daily']}{r}"
+                row["claim"] = claim_formula("amount")
+            rs.add(row, shade=fr == 0)
         full += y["net_value"]
         claim += y["claimable_value"]
     rs.totals("year")
-    rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction("vacation"))
-    yrs = _claimed_seniority(ctx, v["years"], "vacation")
-    if yrs:
-        from ..modules.vacation import VACATION_DAYS_TABLES
-        table = VACATION_DAYS_TABLES.get(ctx.inp.get("industry") or "general", VACATION_DAYS_TABLES["general"])
-        kinds = {sg.get("week_type") for y in v["years"] for sg in (y.get("week_type_segments") or [])}
-        five, six = "five_day" in kinds or not kinds, "six_day" in kinds
-        heads = ("ותק (שנים)",) + (("שבוע 5 ימים",) if five else ()) + (("שבוע 6 ימים",) if six else ())
-        rows = seniority_rows([(a, b) + ((d5,) if five else ()) + ((d6,) if six else ()) for a, b, d6, d5 in table],
-                              min(yrs), max(yrs))
-        rs.side_table("ימי חופשה לשנה מלאה לפי ותק", heads, rows)
+    rs.result = rs.summary_block(rs.tcell("claim"), rs.tcell("claim"), ctx.deduction("vacation"))
     rs.check = ("vacation", full, claim)
     rs.finish(landscape=True)
     return rs
@@ -269,37 +338,45 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
         "לכל שנת עבודה: ימי הבראה לפי הוותק × החלק היחסי של השנה × היקף המשרה הממוצע × ערך יום הבראה.",
         "כאשר ערך יום ההבראה השתנה במהלך השנה, השנה מחולקת לשורות, וכל שורה מציגה את חלקה בשנה.",
     ], ctx.lim_line("general"))
-    rs.table([Col("yn", "שנת עבודה", 8, FMT_INT), Col("from", "מיום", 12, FMT_DATE),
-              Col("to", "עד יום", 12, FMT_DATE), Col("base", "ימים לפי ותק", 9, FMT_NUM2),
+    # "שנת ותק" only when it differs from the work year (industry seniority, a reset)
+    sen_cols = [Col("sen", "שנת ותק", 7, FMT_INT)] if any(
+        y.get("seniority_years") != y.get("year_number") for y in rc["years"]) else []
+    rs.table([Col("yn", "שנת עבודה", 8, FMT_INT), Col("from", "מיום", 13, FMT_DATE),
+              Col("to", "עד יום", 13, FMT_DATE)] + sen_cols + [
               Col("part", "אחוז עבודה בפועל", 11, FMT_PCT), Col("scope", "היקף משרה ממוצע", 10, FMT_PCT),
               Col("days", "ימי הבראה", 10, FMT_NUM2, total=True),
               Col("value", "ערך יום (₪)", 10, FMT_MONEY),
               Col("amount", "סכום (₪)", 13, FMT_MONEY, total=True)] + lim_col("general"))
-    full = claim = 0.0
-    for y in rc["years"]:
-        ys, ye = d(y["year_start"]), d(y["year_end"])
-        fr = ctx.frac(ys or ye, ye)
-        part = y["partial_fraction"] if y.get("is_partial") and y.get("partial_fraction") is not None else 1.0
-        for sg in y["segments"]:
-            rs.add({"yn": y["year_number"], "from": d(sg["segment_start"]), "to": d(sg["segment_end"]),
-                    # a year split by a change in the day value: each row is its own share of the year
-                    "base": y["base_days"], "part": part * sg["weight"], "scope": y["avg_scope"],
-                    "days": lambda r, L: f"={L['base']}{r}*{L['part']}{r}*{L['scope']}{r}",
-                    "value": sg["day_value"], "amount": lambda r, L: f"={L['days']}{r}*{L['value']}{r}",
-                    "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
-        full += y["entitled_value"]
-        claim += y["entitled_value"] * fr
-    rs.totals("yn")
-    rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction("recreation"))
+    # Days by seniority: a table left of the main one, only the rows of the worker's seniority
+    # in the claim period (user, 11.12.2026); each row's days refer to its cell
     yrs = _claimed_seniority(ctx, rc["years"], "general")
+    st = None
     if yrs:
         from ..utils.static_data import get_static_data
         table = get_static_data()._recreation_days
         industry = ctx.inp.get("industry") or "general"
         ind = industry if any(r.industry == industry for r in table) else "general"
-        rows = seniority_rows([(r.min_years, r.max_years, r.days_per_year) for r in table if r.industry == ind],
-                              min(yrs), max(yrs))
-        rs.side_table("ימי הבראה לפי ותק", ("ותק (שנים)", "ימי הבראה בשנה"), rows)
+        st = SeniorityTable(rs, "ימי הבראה לפי ותק", ("ותק (שנים)", "ימים בשנה"), seniority_tiers(
+            [(r.min_years, r.max_years, r.days_per_year) for r in table if r.industry == ind], min(yrs), max(yrs)))
+    full = claim = 0.0
+    for y in rc["years"]:
+        ys, ye = d(y["year_start"]), d(y["year_end"])
+        fr = ctx.frac(ys or ye, ye)
+        part = y["partial_fraction"] if y.get("is_partial") and y.get("partial_fraction") is not None else 1.0
+        base = (st and st.ref(int(y.get("seniority_years") or 0), 0, y["base_days"])) or repr(float(y["base_days"]))
+        for sg in y["segments"]:
+            rs.add({"yn": y["year_number"], "from": d(sg["segment_start"]), "to": d(sg["segment_end"]),
+                    "sen": y.get("seniority_years"),
+                    # a year split by a change in the day value: each row is its own share of the year
+                    # only the claim period: the share of the year inside it (user, 11.12.2026)
+                    "part": part * sg["weight"] * fr, "scope": y["avg_scope"],
+                    "days": lambda r, L, b=base: f"={b}*{L['part']}{r}*{L['scope']}{r}",
+                    "value": sg["day_value"], "amount": lambda r, L: f"={L['days']}{r}*{L['value']}{r}",
+                    "frac": 1.0, "claim": claim_formula("amount")}, shade=fr == 0)
+        full += y["entitled_value"]
+        claim += y["entitled_value"] * fr
+    rs.totals("yn")
+    rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction("recreation"))
     rs.check = ("recreation", full, claim)
     rs.finish(landscape=True)
     return rs
@@ -404,12 +481,14 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
     if extra:
         n = len(rs.cols)
         keys = [c.key for c in rs.cols]
-        amount_col = keys.index("amount") + 1
+        # the court appendix shows the claim period only: one money column, "claim" (layout.table)
+        amount_col = keys.index("amount") + 1 if "amount" in keys else None
         claim_col = keys.index("claim") + 1 if "claim" in keys else None
+        first_money = min(c for c in (amount_col, claim_col) if c)
         full_cells, claim_cells = [], []
         for label, val, val_claim in extra:
             r = rs.row
-            rs.ws.merge_cells(f"A{r}:{get_column_letter(amount_col - 1)}{r}")
+            rs.ws.merge_cells(f"A{r}:{get_column_letter(first_money - 1)}{r}")
             rs.ws.cell(r, 1, label).font = F_BODY
             rs.ws.cell(r, 1).alignment = A_RIGHT
             for col, v in ((amount_col, val), (claim_col, val_claim)):
@@ -419,7 +498,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
                 c.number_format = FMT_MONEY
                 c.font = F_BODY
                 c.alignment = A_NUM
-            full_cells.append(f"{get_column_letter(amount_col)}{r}")
+            full_cells.append(f"{get_column_letter(amount_col or claim_col)}{r}")
             claim_cells.append(f"{get_column_letter(claim_col or amount_col)}{r}")
             full += val
             claim += val_claim
