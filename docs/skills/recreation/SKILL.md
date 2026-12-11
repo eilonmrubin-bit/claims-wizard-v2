@@ -46,6 +46,7 @@ Decided by the user (08.12.2026). Each industry has two switches, so a future in
 | general | true | employer |
 | construction | true | industry |
 | agriculture | true | employer |
+| metal, wood, wood_large, garages, gardening | true | employer |
 | cleaning | **false** | employer |
 
 - `waiting_period=false` → Step 1 is skipped; any whole months worked entitle a partial year.
@@ -186,6 +187,22 @@ Round to 2 decimal places only in final display.
 | 16–19             | 11        |
 | 20+               | 12        |
 
+### ענפים חדשים (11.12.2026) — `metal`, `garages`, `wood`, `wood_large`, `gardening`
+
+Sources (user decisions 11.12.2026, official Yalkut HaPirsumim scans in project files new-industries/sources): metal 2004 Y.P. 5332 p.86 (CA 7032/2003); wood 1985 Y.P. 3292 p.1201 (≤20 workers CA 7137/85 = `wood`, default; >20 workers CA 7153/85 = `wood_large`); garages 1995 Y.P. 4364 p.1005 (CA 7064/93); agriculture 2001 Y.P. 4965 p.1759 (CA 7018/99, 7012/2000), whose scope includes "גננות נוי ומשתלות" = `gardening`.
+
+**רצפה:** צו ההרחבה הכללי בדבר השתתפות בהוצאות הבראה חל על כל העובדים במשק, ולכן מספר הימים בכל שנה = הגבוה מבין טבלת הענף לטבלה הכללית (ותק אצל המעסיק). הטבלאות ב-CSV כבר כוללות את הרצפה:
+
+| ענף | טבלת הצו | ב-CSV (אחרי רצפה) |
+|---|---|---|
+| metal (פרק ו' ה') | 1: 5, 2–3: 6, 4–8: 7, 9–10: 8, 11: 9, 12+: 10 | זהה |
+| garages (פרק 12) | 1–2: 5, 3: 6, 4–8: 7, 9–10: 8, 11: 9, 12+: 10 | 1: 5, 2–3: 6, ואילך זהה |
+| wood ≤20 (סעיף 15) | 1–5: 7, 6: 8, 7+: 9 | 1–5: 7, 6: 8, 7–19: 9, 20+: 10 |
+| wood_large | 1–3: 5, 4–10: 7, 11–15: 8, 16–19: 9, 20+: 10 | = general |
+| gardening | = agriculture | = agriculture |
+
+ערך יום ההבראה: ערך המגזר הפרטי (כמו general).
+
 ### ענף חקלאות — `agriculture`
 
 | ותק (שנים שלמות) | ימים לשנה |
@@ -217,7 +234,7 @@ recreation: {
   entitled: boolean                      // האם עמד בתקופת המתנה (שנה)
   not_entitled_reason: string?           // אם entitled=False, הסיבה
 
-  industry: string                       // "general" | "construction" | "agriculture" | "cleaning"
+  industry: string                       // "general" | "construction" | "agriculture" | "cleaning" | "metal" | "wood" | "wood_large" | "garages" | "gardening"
   seniority_basis: string                // "industry" | "employer" (from recreation_config)
 
   years: List<{

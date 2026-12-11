@@ -58,7 +58,9 @@ Look up travel_allowance/{industry}.csv by effective_date <= period_start_date.
 | construction | < 40 km home to site     | same as general — 22.6 ₪ |
 | construction | ≥ 40 km home to site     | 33.9 ₪ (1.5 × 22.6) |
 | cleaning     | (none)                   | same as general    |
-| agriculture  | (none)                   | same as general    |
+| agriculture  | (none)                   | actual fare if entered, else general (§Actual Fare) |
+| gardening, wood | (none)                | actual fare if entered, else general (§Actual Fare) |
+| metal, garages, wood_large | (none)     | same as general    |
 
 Construction base = general rate. Distance only determines if the 33.9 ₪ far tier applies.
 
@@ -79,6 +81,10 @@ Sources: extension orders 2004, 2008 (gov.il), 2016 (malam). 2009–2010 values 
 
 Rate source:
 - general/cleaning/agriculture: data/travel_allowance/general.csv
+
+### §Actual Fare (user decision 11.12.2026)
+
+Wood ≤20 workers (§16: up to 4 trips a day at public-transport prices) and agriculture / gardening (agriculture order §39: full refund at public-transport tariffs) refund the actual fare, not a daily cap. Input `travel_daily_fare` (₪ per work day, all trips of the day), shown in the form ONLY for these industries. When entered (> 0) it replaces the daily rate for every travel day; when empty, the general rate. `TravelData.actual_fare = true` when used. Sources (user decisions 11.12.2026, official Yalkut HaPirsumim scans in project files new-industries/sources): metal 2004 Y.P. 5332 p.86 (CA 7032/2003); wood 1985 Y.P. 3292 p.1201 (≤20 workers CA 7137/85 = `wood`, default; >20 workers CA 7153/85 = `wood_large`); garages 1995 Y.P. 4364 p.1005 (CA 7064/93); agriculture 2001 Y.P. 4965 p.1759 (CA 7018/99, 7012/2000), whose scope includes "גננות נוי ומשתלות" = `gardening`.
 - construction <40km: data/travel_allowance/construction_base.csv
 - construction ≥40km: data/travel_allowance/construction_far.csv
 
