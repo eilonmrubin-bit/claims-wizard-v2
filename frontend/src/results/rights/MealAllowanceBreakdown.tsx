@@ -106,7 +106,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
 
   // Construction order 2025: אש"ל against actual expenses, receipts and a written demand
   // within 6 months (user decision 11.12.2026: keep the rate, show a note)
-  const hasNightsFrom2025 = mealAllowance.monthly_breakdown.some(m => m.month[0] >= 2025 && m.nights > 0);
+  const hasNightsFrom2025 = mealAllowance.monthly_breakdown.some(m => (m.month[0] > 2025 || (m.month[0] === 2025 && m.month[1] >= 4)) && m.nights > 0);
 
   return (
     <Card
@@ -167,7 +167,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
           type="info"
           showIcon
           style={{ marginBottom: 12 }}
-          message={'צו ההרחבה בענף הבנייה משנת 2025 מתנה את תשלום האש״ל בהוצאה בפועל, בקבלות ובדרישה בכתב בתוך 6 חודשים. כדאי לבדוק זאת לגבי הלילות משנת 2025 ואילך.'}
+          message={'צו ההרחבה בענף הבנייה משנת 2025 (סעיף 16) מתנה את תשלום האש״ל, מיום 1.4.2025, בהוצאה בפועל, בקבלות ובדרישה בכתב בתוך 6 חודשים. כדאי לבדוק זאת לגבי הלילות מיום זה ואילך.'}
         />
       )}
 

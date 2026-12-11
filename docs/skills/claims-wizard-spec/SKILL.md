@@ -646,6 +646,7 @@ API: GET/POST /matters, PUT/DELETE /matters/{id}, POST /matters/{id}/clients/{ca
 | אש"ל | meal-allowance | מוגדר |
 | השלמת שכר | salary-completion | מוגדר (08.12.2026) |
 | תוספת ותק לפי צו ענפי | seniority-bonus | מוגדר (11.12.2026, ניקיון) |
+| שכר תעריפי בבנייה | construction-tariff | מוגדר (11.12.2026) |
 | נתונים סטטיים | static-data | מוגדר |
 
 **זכות שמסומנת "טרם הוגדר" — אסור לפתח אותה. יש לבקש מהמשתמש להכין סקיל.**

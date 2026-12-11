@@ -599,6 +599,10 @@ export interface PeriodMonthRecord {
   minimum_wage_value: number;
   minimum_wage_type: string;
   minimum_applied: boolean;
+  /** Construction: "tariff" when the order's tariff wage (industry minimum) was higher */
+  minimum_source?: string;
+  tariff_grade?: number | null;
+  tariff_monthly?: number | null;
   /** Daily / per-shift wage by the regular day, but no day length holds a majority of the pattern's days */
   no_regular_day?: boolean;
   minimum_gap: number;

@@ -551,7 +551,7 @@ class TestMealAllowance:
             lodging_input={"periods": [self._period("lp1", "2024-07-01", "2025-06-30", "weekly", 4)]},
         )
         text = "\n".join(_paragraphs(_export(ssot)))
-        assert "[לבדוק: צו ההרחבה בענף הבנייה משנת 2025 מתנה את תשלום האש\"ל" in text
+        assert "[לבדוק: צו ההרחבה בענף הבנייה משנת 2025 (סעיף 16) מתנה את תשלום האש\"ל, מיום 1.4.2025" in text
 
     def test_several_periods_listed_by_date(self):
         paras, _ = self._paras([self._period("lp1", "2023-01-01", "2023-02-28", "weekly", 4),

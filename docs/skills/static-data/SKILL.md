@@ -258,6 +258,12 @@ def get_minimum_wage(month: tuple[int, int]) -> MinimumWage:
 
 ---
 
+## 3א. construction_tariff — שכר תעריפי בבנייה
+
+`backend/data/construction_tariff.csv`: `effective_date,scheme,role,grade,monthly`. סכמה, ערכים ומקורות: סקיל construction-tariff.
+
+---
+
 ## 4. recreation_day_value — ערך יום הבראה
 
 ### מיקום

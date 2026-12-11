@@ -559,6 +559,11 @@ class PeriodMonthRecord:
     minimum_wage_type: str = ""
     minimum_applied: bool = False
     minimum_gap: Decimal = Decimal("0")
+    # Construction: the order's tariff wage is the industry minimum (construction-tariff
+    # SKILL, user decision 11.12.2026). "tariff" when it is higher than the national minimum.
+    minimum_source: str = "national"  # "national" | "tariff"
+    tariff_grade: int | None = None
+    tariff_monthly: Decimal | None = None  # full-time monthly tariff of the month
     effective_amount: Decimal = Decimal("0")
 
     # Processed salary

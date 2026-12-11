@@ -1150,7 +1150,12 @@ class Builder(PeriodSections):
                 continue
             seen.add(m)
             typ = "monthly" if r.get("minimum_wage_type") == "monthly" else "hourly"
-            key = (typ, get_minimum_wage(date(m[0], m[1], 1), typ))
+            if r.get("minimum_source") == "tariff" and r.get("tariff_monthly"):
+                # construction tariff (industry minimum, §18; an hour = 1/182, §19(b))
+                tm = float(r["tariff_monthly"])
+                key = (typ, tm if typ == "monthly" else tm / 182, int(r.get("tariff_grade") or 1))
+            else:
+                key = (typ, get_minimum_wage(date(m[0], m[1], 1), typ), None)
             prev = groups[-1] if groups else None
             consecutive = prev is not None and (
                 (prev["months"][-1][0] * 12 + prev["months"][-1][1]) + 1 == m[0] * 12 + m[1])
@@ -1184,16 +1189,16 @@ class Builder(PeriodSections):
         proto = rows[0]
         idx = list(table).index(proto)
         unit = {"hourly": "לשעה", "daily": "ליום", "monthly": "לחודש"}
-        source = "צו ההרחבה בענף הבנייה" if c.industry == "construction" else "חוק שכר מינימום, התשמ\"ז-1987"
         for k, g in enumerate(groups):
             tr = copy.deepcopy(proto)
             _strip_ids(tr)
             ms = g["months"]
             fill(tr, "תקופה", f"{ym(ms[0])}-{ym(ms[-1])}" if len(ms) > 1 else ym(ms[0]))
             fill(tr, "מס' חודשים", str(len(ms)))
-            typ, val = g["key"]
+            typ, val, grade = g["key"]
             fill(tr, "שכר מינימום יומי/שעתי", f"{money(float(val or 0))} ₪ {unit.get(typ or '', '')}".strip())
-            fill(tr, "מקור נורמטיבי", source)
+            fill(tr, "מקור נורמטיבי", f"צו ההרחבה בענף הבנייה (שכר תעריפי, דרגה {grade})" if grade
+                 else "חוק שכר מינימום, התשמ\"ז-1987")
             table.insert(idx + k, tr)
         table.remove(proto)
 
@@ -1836,7 +1841,9 @@ class Builder(PeriodSections):
         if c.claimed("salary_completion"):
             sc = c.rr.get("salary_completion") or {}
             new.append(self.heading("השלמה לשכר מינימום:"))
-            new.append(self.item("שכרו של התובע נפל משכר המינימום בחודשים המפורטים להלן, ולכן זכאי הוא להשלמת שכרו, כדלהלן:"))
+            tariff = any(r.get("minimum_source") == "tariff" for r in c.s.get("period_month_records") or [])
+            below = "משכר המינימום או מהשכר התעריפי לפי צו ההרחבה בענף הבנייה" if tariff else "משכר המינימום"
+            new.append(self.item(f"שכרו של התובע נפל {below} בחודשים המפורטים להלן, ולכן זכאי הוא להשלמת שכרו, כדלהלן:"))
             for m in sorted(sc.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
                 f = c.mfrac(m["month"])
                 if f <= 0 or float(m.get("claim_amount") or 0) * f < 0.005:
@@ -1860,10 +1867,10 @@ class Builder(PeriodSections):
             new += [self.calc_line(f"כ-{num(n)} לילות * {money(rate)} ₪ = {money(n * rate)} ₪") for rate, n in nights.items()]
             # Construction order 2025: actual expense, receipts, written demand within 6 months
             # (user decision 11.12.2026: the rate stays, a yellow note for the lawyer)
-            if any(tuple(m["month"])[0] >= 2025 and float(m.get("nights") or 0) > 0
+            if any(tuple(m["month"]) >= (2025, 4) and float(m.get("nights") or 0) > 0
                    for m in ma.get("monthly_breakdown") or []):
-                new.append(self.item("[לבדוק: צו ההרחבה בענף הבנייה משנת 2025 מתנה את תשלום האש\"ל בהוצאה "
-                                     "בפועל, בקבלות ובדרישה בכתב בתוך 6 חודשים, לגבי הלילות משנת 2025 ואילך]"))
+                new.append(self.item("[לבדוק: צו ההרחבה בענף הבנייה משנת 2025 (סעיף 16) מתנה את תשלום האש\"ל, "
+                                     "מיום 1.4.2025, בהוצאה בפועל, בקבלות ובדרישה בכתב בתוך 6 חודשים]"))
             new += self.totals("meal_allowance", suffix=" בתוספת ריבית והצמדה כדין.")
         if c.claimed("seniority_bonus"):
             new += self.seniority_bonus_lines()

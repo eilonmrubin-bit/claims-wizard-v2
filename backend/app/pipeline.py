@@ -193,6 +193,31 @@ def _remove_holidays_from_pattern(daily_records) -> list:
     return removed
 
 
+def _construction_tariff_getter(ssot):
+    """Month → construction tariff (construction-tariff/SKILL.md), None outside construction.
+
+    Industry seniority at the START of the month. The 2025 order places the worker by his
+    grade on 1.4.2025 and counts promotion time (months worked at the defendant) from then.
+    """
+    if ssot.input.industry != "construction" or not ssot.seniority_monthly:
+        return None
+    from .modules.construction_tariff import ORDER_2025_START, construction_tariff
+    start_of = {s.month: s for s in _seniority_at_month_start(ssot.seniority_monthly)}
+    first_2025 = next((s for m, s in sorted(start_of.items())
+                       if m >= (ORDER_2025_START.year, ORDER_2025_START.month)), None)
+    foreman = bool(ssot.input.is_construction_foreman)
+
+    def get(month):
+        s = start_of.get(month)
+        if s is None:
+            return None
+        since = (s.at_defendant_cumulative - first_2025.at_defendant_cumulative) if first_2025 else 0
+        at_2025 = first_2025.total_industry_cumulative if first_2025 else None
+        return construction_tariff(date(month[0], month[1], 1), s.total_industry_cumulative,
+                                   at_2025, max(0, since), foreman)
+    return get
+
+
 def _seniority_bonus_by_month(sb) -> dict | None:
     """Seniority bonus due per month (cleaning pension base, pension/SKILL.md)."""
     if not sb or not sb.entitled:
@@ -630,9 +655,13 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             ep_lookup = {ep.id: ep for ep in ssot.effective_periods}
             ot_cfg = _ot_config_from_settings(ssot.input.industry)
 
+            tariff_of = _construction_tariff_getter(ssot)
             for pmr in ssot.period_month_records:
                 ep = ep_lookup.get(pmr.effective_period_id)
                 if ep:
+                    tariff = tariff_of(pmr.month) if tariff_of else None
+                    pmr.tariff_grade = tariff.grade if tariff else None
+                    pmr.tariff_monthly = tariff.monthly if tariff else None
                     process_period_month_record(
                         pmr=pmr,
                         ep=ep,
@@ -644,6 +673,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         full_day_6=ot_cfg.threshold_6day,
                         is_global=ep.salary_is_global,
                         day_hours_basis=ep.salary_day_hours_basis,
+                        industry_min_monthly=tariff.monthly if tariff else None,
                     )
 
         # Step 5b: Job Scope
