@@ -44,7 +44,23 @@
       "training_fund": "general",
       "salary_completion": "general",
       "travel": "general",
-      "meal_allowance": "general"
+      "meal_allowance": "general",
+      "seniority_bonus": "general"
+    }
+  },
+  "seniority_bonus_config": {
+    "industries": {
+      "cleaning": {
+        "name": "ניקיון",
+        "source": "צו ההרחבה בענף הניקיון 2014, סעיף 7",
+        "claim_source": "סעיף 7 לצו ההרחבה",
+        "unit": "hour",
+        "seniority_basis": "employer",
+        "tiers": [
+          {"from_year": 2, "amount": 0.35},
+          {"from_year": 6, "amount": 0.46}
+        ]
+      }
     }
   },
   "meal_allowance_config": {

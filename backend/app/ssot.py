@@ -1271,6 +1271,28 @@ class SalaryCompletionResult:
 
 
 @dataclass
+class SeniorityBonusMonthDetail:
+    """Seniority bonus of one PMR (seniority-bonus/SKILL.md)."""
+    month: tuple[int, int] = (0, 0)
+    effective_period_id: str = ""
+    completed_years: int = 0  # whole years at the start of the month
+    counted_years: int = 0  # years multiplied (per-year units); 1 for tiers
+    rate: Decimal = Decimal("0")  # ₪ per hour / ₪ per month per year / share per year
+    base: Decimal = Decimal("0")  # hours / job scope / wage × scope
+    claim_amount: Decimal = Decimal("0")
+
+
+@dataclass
+class SeniorityBonusResult:
+    """Seniority bonus (תוספת ותק) by the industry's extension order."""
+    entitled: bool = False
+    industry: str = ""
+    unit: str = ""  # "hour" | "month_fixed" | "percent"
+    monthly_breakdown: list[SeniorityBonusMonthDetail] = field(default_factory=list)
+    grand_total: Decimal = Decimal("0")
+
+
+@dataclass
 class RightsResults:
     """Results for all rights (Phase 2)."""
     overtime: OvertimeResult | None = None
@@ -1281,6 +1303,7 @@ class RightsResults:
     recreation: RecreationResult | None = None
     training_fund: TrainingFundData | None = None
     salary_completion: 'SalaryCompletionResult | None' = None
+    seniority_bonus: 'SeniorityBonusResult | None' = None
     travel: 'TravelData | None' = None
     meal_allowance: 'MealAllowanceData | None' = None
 

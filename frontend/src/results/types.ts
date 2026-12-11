@@ -467,6 +467,25 @@ export interface MealAllowanceResult {
   claim_before_deductions: number;
 }
 
+// Seniority bonus (תוספת ותק) by the industry order
+export interface SeniorityBonusMonthDetail {
+  month: [number, number];
+  effective_period_id: string;
+  completed_years: number;
+  counted_years: number;
+  rate: number;
+  base: number;
+  claim_amount: number;
+}
+
+export interface SeniorityBonusResult {
+  entitled: boolean;
+  industry: string;
+  unit: string;  // "hour" | "month_fixed" | "percent"
+  monthly_breakdown: SeniorityBonusMonthDetail[];
+  grand_total: number;
+}
+
 export interface FreezePeriodApplied {
   name: string;
   start_date: string;

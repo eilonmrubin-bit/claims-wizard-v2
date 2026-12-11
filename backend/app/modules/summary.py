@@ -35,6 +35,7 @@ RIGHT_NAMES = {
     "travel": "דמי נסיעות",
     "training_fund": "קרן השתלמות",
     "meal_allowance": "אש\"ל",
+    "seniority_bonus": "תוספת ותק",
 }
 
 

@@ -669,6 +669,22 @@ class TestPeriodWording:
         assert re.search(r"קצובת נסיעה: 5% \* [\d,.]+ ₪ = ", text)
         assert "ולהפרשת מעסיק לתגמולים בשיעור 5% מקצובת הנסיעה" in text
 
+    def test_cleaning_seniority_bonus_section(self):
+        """Cleaning order §7 (user decision 11.12.2026): hours × 0.35 from the 2nd year."""
+        data = {"start": "2022-01-01", "end": "2023-12-31"}
+        ssot = _computed_ssot(
+            termination_reason="fired", industry="cleaning", filing_date="2024-06-01",
+            employment_periods=[{"id": "ep1", **data}],
+            work_patterns=[{**p, **data} for p in create_valid_input()["work_patterns"]],
+            salary_tiers=[{**t, **data} for t in create_valid_input()["salary_tiers"]],
+        )
+        assert float(ssot["rights_results"]["seniority_bonus"]["grand_total"]) > 0
+        paras = _np([p for p in _paragraphs(_export(ssot)) if p.strip()])
+        i = paras.index("תוספת ותק:")
+        assert paras[i + 1].startswith("בהתאם לסעיף 7 לצו ההרחבה זכאי התובע לתוספת ותק בסך 0.35 ₪ לכל שעת עבודה "
+                                       "החל מהשנה השנייה לעבודתו, ובסך 0.46 ₪")
+        assert re.match(r"כ-[\d,.]+ שעות \* 0\.35 ₪ = [\d,.]+ ₪", paras[i + 2])
+
     def test_overtime_averages_say_so(self):
         text = "\n".join(self._paras())
         assert re.search(r"\(בממוצע כ-[\d.]+ שעות נוספות בחודש\)", text)

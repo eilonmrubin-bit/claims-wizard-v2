@@ -76,6 +76,7 @@ from .modules.pension import compute_pension
 from .modules.training_fund import compute_training_fund
 from .modules.travel import compute_travel
 from .modules.salary_completion import compute_salary_completion
+from .modules.seniority_bonus import compute_seniority_bonus
 from .modules.meal_allowance import compute_meal_allowance
 from .utils.static_data import get_static_data
 
@@ -982,6 +983,17 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 right_enabled=ssot.input.right_toggles.get("salary_completion", {}).get("enabled", True),
             )
 
+        # Seniority bonus by the industry order (seniority-bonus/SKILL.md)
+        if ssot.period_month_records and ssot.month_aggregates:
+            ssot.rights_results.seniority_bonus = compute_seniority_bonus(
+                industry=ssot.input.industry,
+                config=get_static_data().settings.seniority_bonus_config.get(ssot.input.industry),
+                period_month_records=ssot.period_month_records,
+                month_aggregates=ssot.month_aggregates,
+                seniority_at_month_start=_seniority_at_month_start(ssot.seniority_monthly or []),
+                right_enabled=_right_enabled(ssot, "seniority_bonus"),
+            )
+
         # Travel
         if ssot.weeks and ssot.shifts:
             static_data = get_static_data()
@@ -1478,6 +1490,27 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     full_amount=full_amount,
                     claimable_amount=claimable_amount,
                     excluded_amount=full_amount - claimable_amount,
+                    claimable_duration=claimable_dur,
+                    excluded_duration=excluded_dur,
+                    partial_months=_partial_months(month_details),
+                )
+
+            # Seniority bonus — general limitation, filter monthly
+            if ssot.rights_results.seniority_bonus and ssot.rights_results.seniority_bonus.entitled:
+                sb = ssot.rights_results.seniority_bonus
+                monthly_amounts = {}
+                for mb in sb.monthly_breakdown:
+                    monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
+                claimable_amount, _, month_details = filter_monthly_results(
+                    monthly_amounts, effective_window_start, filing_date,
+                    employed_ranges=employed_ranges,
+                )
+                claimable_dur, excluded_dur = compute_right_durations("general")
+                per_right_results["seniority_bonus"] = RightLimitationResult(
+                    limitation_type_id="general",
+                    full_amount=sb.grand_total,
+                    claimable_amount=claimable_amount,
+                    excluded_amount=sb.grand_total - claimable_amount,
                     claimable_duration=claimable_dur,
                     excluded_duration=excluded_dur,
                     partial_months=_partial_months(month_details),

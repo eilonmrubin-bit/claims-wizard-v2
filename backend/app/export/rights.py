@@ -259,16 +259,38 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
     p = ctx.s["rights_results"].get("pension")
     if not p or not p.get("entitled") or not p.get("grand_total_value"):
         return None
+    # Cleaning order §9(b): contributions also on recreation, OT / rest-day pay and travel
+    adds = ("recreation_addition", "ot_addition", "travel_addition")
+    has_adds = any(float(it.get(k) or 0) > 0 for it in p["months"] for k in adds)
+    method = ["לכל חודש: שכר חודשי × היקף המשרה × שיעור הפרשת המעסיק. חודשים רצופים זהים מוצגים בשורה אחת.",
+              "בחודש חלקי היקף המשרה משקף את ימי ההעסקה בחודש."]
+    value_cols = [Col("salary", "שכר חודשי (₪)", 12, FMT_MONEY), Col("scope", "היקף משרה", 10, FMT_PCT),
+                  Col("rate", "שיעור הפרשה", 9, FMT_PCT)]
+    if has_adds:
+        method.append("ניקיון (סעיף 9 לצו ההרחבה): בנוסף, לכל חודש 7.5% מדמי ההבראה, 7.5% מהתשלום בעד שעות "
+                      "נוספות ועבודה ביום המנוחה ו-5% מדמי הנסיעה (הסכומים החודשיים בעמודות).")
+        value_cols += [Col("rec", "על הבראה (₪)", 11, FMT_MONEY), Col("ot", "על ש\"נ ומנוחה (₪)", 11, FMT_MONEY),
+                       Col("travel", "על נסיעות (₪)", 11, FMT_MONEY)]
+
+    def amount_formula(r, L):
+        f = f"={L['n']}{r}*{L['salary']}{r}*{L['scope']}{r}*{L['rate']}{r}"
+        if has_adds:
+            f += f"+{L['n']}{r}*({L['rec']}{r}+{L['ot']}{r}+{L['travel']}{r})"
+        return f
+
+    def row_values(it):
+        v = {"salary": it["salary_monthly"], "scope": it["job_scope"], "rate": it["pension_rate"]}
+        if has_adds:
+            v.update(rec=it.get("recreation_addition") or 0, ot=it.get("ot_addition") or 0,
+                     travel=it.get("travel_addition") or 0)
+        return v
+
     rs, full, claim = _monthly_grouped_sheet(
         wb, ctx, right_id="pension", name="פנסיה", title="הפרשות לפנסיה",
-        method=["לכל חודש: שכר חודשי × היקף המשרה × שיעור הפרשת המעסיק. חודשים רצופים זהים מוצגים בשורה אחת.",
-                "בחודש חלקי היקף המשרה משקף את ימי ההעסקה בחודש."],
-        items=p["months"], lim_type="general",
-        value_cols=[Col("salary", "שכר חודשי (₪)", 12, FMT_MONEY), Col("scope", "היקף משרה", 10, FMT_PCT),
-                    Col("rate", "שיעור הפרשה", 9, FMT_PCT)],
-        key=lambda it: (it["salary_monthly"], it["job_scope"], it["pension_rate"]),
-        amount_formula=lambda r, L: f"={L['n']}{r}*{L['salary']}{r}*{L['scope']}{r}*{L['rate']}{r}",
-        row_values=lambda it: {"salary": it["salary_monthly"], "scope": it["job_scope"], "rate": it["pension_rate"]},
+        method=method, items=p["months"], lim_type="general", value_cols=value_cols,
+        key=lambda it: (it["salary_monthly"], it["job_scope"], it["pension_rate"])
+        + tuple(it.get(k) or 0 for k in adds),
+        amount_formula=amount_formula, row_values=row_values,
         full_of=lambda it: it["month_value"])
     rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction("pension"))
     rs.check = ("pension", full, claim)
@@ -460,6 +482,39 @@ def sheet_salary_completion(wb, ctx: Ctx) -> RightSheet | None:
     return rs
 
 
+def sheet_seniority_bonus(wb, ctx: Ctx) -> RightSheet | None:
+    sb = ctx.s["rights_results"].get("seniority_bonus")
+    if not sb or not sb.get("entitled") or not sb.get("grand_total"):
+        return None
+    unit = sb.get("unit")
+    rs = RightSheet(wb, "תוספת ותק", "תוספת ותק לפי צו ההרחבה", ctx)
+    method = {"hour": "לכל חודש: שעות העבודה (כולל שעות נוספות) × תוספת הוותק לשעה לפי שנות הוותק.",
+              "month_fixed": "לכל חודש: סכום לשנת ותק × שנות הוותק × היקף המשרה.",
+              "percent": "לכל חודש: שכר × היקף משרה × שיעור לשנת ותק × שנות הוותק."}.get(unit, "")
+    rs.header([method, "הסכומים לפי צו ההרחבה, ללא הצמדה."], ctx.lim_line("general"))
+    base_label = {"hour": "שעות", "month_fixed": "היקף משרה", "percent": "שכר × היקף (₪)"}.get(unit, "בסיס")
+    rs.table([Col("month", "חודש", 14, FMT_MONTH), Col("years", "שנות ותק", 9, FMT_INT),
+              Col("counted", "שנים שנספרו", 9, FMT_INT),
+              Col("rate", "תעריף", 10, FMT_NUM2), Col("base", base_label, 12, FMT_NUM2),
+              Col("amount", "סכום (₪)", 14, FMT_MONEY, total=True)] + lim_col("general"))
+    full = claim = 0.0
+    for mb in sorted(sb["monthly_breakdown"], key=lambda x: tuple(x["month"])):
+        s, e = month_bounds(mb["month"])
+        fr = ctx.frac(s, e)
+        ok = abs(mb["rate"] * mb["counted_years"] * mb["base"] - mb["claim_amount"]) < 1e-6
+        rs.add({"month": s, "years": mb["completed_years"], "counted": mb["counted_years"], "rate": mb["rate"],
+                "base": mb["base"],
+                "amount": (lambda r, L: f"={L['rate']}{r}*{L['counted']}{r}*{L['base']}{r}") if ok else mb["claim_amount"],
+                "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
+        full += mb["claim_amount"]
+        claim += mb["claim_amount"] * fr
+    rs.totals("month")
+    rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction("seniority_bonus"))
+    rs.check = ("seniority_bonus", full, claim)
+    rs.finish()
+    return rs
+
+
 def sheet_training_fund(wb, ctx: Ctx) -> RightSheet | None:
     tf = ctx.s["rights_results"].get("training_fund")
     if not tf or not tf.get("eligible") or not tf.get("claim_before_deductions"):
@@ -496,6 +551,7 @@ BUILDERS = {
     "recreation": sheet_recreation, "severance": sheet_severance, "pension": sheet_pension,
     "travel": sheet_travel, "training_fund": sheet_training_fund,
     "salary_completion": sheet_salary_completion, "meal_allowance": sheet_meal,
+    "seniority_bonus": sheet_seniority_bonus,
 }
 
 

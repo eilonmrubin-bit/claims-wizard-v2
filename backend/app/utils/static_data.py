@@ -133,6 +133,8 @@ class Settings:
     # Industry orders that change an OT threshold (overtime/SKILL.md §Industry Overrides):
     # {industry: {field of OTConfig: value}}, e.g. halls night shift 6 hours
     ot_industry_overrides: dict[str, dict[str, Decimal]] = field(default_factory=dict)
+    # Seniority bonus by industry order (seniority-bonus/SKILL.md): {industry: raw config}
+    seniority_bonus_config: dict[str, dict] = field(default_factory=dict)
 
     def get_recreation_config(self, industry: str) -> RecreationIndustryConfig:
         """Toggles for an industry; unknown industry → general → built-in defaults."""
@@ -292,6 +294,7 @@ class StaticDataLoader:
                 ind: {k: Decimal(str(v)) for k, v in fields.items()}
                 for ind, fields in ot_cfg.get("industry_overrides", {}).items()
             },
+            seniority_bonus_config=data.get("seniority_bonus_config", {}).get("industries", {}),
             full_time_hours_base=Decimal(str(data.get("full_time_hours_base", 182))),
             full_time_weekly_hours=Decimal(str(data.get("full_time_weekly_hours", 42))),
             limitation_config=LimitationConfig(
