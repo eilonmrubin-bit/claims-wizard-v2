@@ -5,7 +5,7 @@ import LodgingSection from './LodgingSection';
 import type { EditorSectionProps } from '../types';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
-import { SENIORITY_BONUS_INDUSTRIES } from '../seniorityBonus';
+import { SENIORITY_BONUS_INDUSTRIES, industryAllowances } from '../seniorityBonus';
 
 export type RightsTogglesSectionProps = Pick<
   EditorSectionProps,
@@ -66,6 +66,7 @@ export default function RightsTogglesSection({
     <div className="rights-toggle-grid">
       {[...SIMPLE_RIGHTS,
         ...(SENIORITY_BONUS_INDUSTRIES.includes(formData.industry) ? [{ right: 'seniority_bonus', label: 'תוספת ותק' }] : []),
+        ...industryAllowances(formData.industry),
       ].map(({ right, label }) => (
         <label key={right} className="rights-toggle">
           <Switch
@@ -76,6 +77,25 @@ export default function RightsTogglesSection({
         </label>
       ))}
     </div>
+    {industryAllowances(formData.industry).some(a => a.right === 'family_allowance')
+      && formData.right_toggles.family_allowance?.enabled !== false && (
+      <Form.Item
+        label={<HelpLabel text="בן/בת זוג" help={fieldHelp.familySpouse} />}
+        style={{ marginTop: 12, marginBottom: 0 }}
+      >
+        <Radio.Group
+          value={(formData.right_specific_inputs?.family_allowance?.spouse_status as string | undefined) ?? 'none'}
+          onChange={(e) => updateField('right_specific_inputs', {
+            ...formData.right_specific_inputs,
+            family_allowance: { spouse_status: e.target.value === 'none' ? null : e.target.value },
+          })}
+        >
+          <Radio.Button value="none">אין</Radio.Button>
+          <Radio.Button value="not_working">לא עובד/ת</Radio.Button>
+          <Radio.Button value="working">עובד/ת</Radio.Button>
+        </Radio.Group>
+      </Form.Item>
+    )}
     {/* Row 3: Training fund Collapse with toggle in header */}
     <Row gutter={24} style={{ marginTop: 16 }}>
       <Col span={24}>

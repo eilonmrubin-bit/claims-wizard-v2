@@ -195,3 +195,66 @@ class TestSeveranceAndTables:
         assert seniority_rows([(a, b, d5) for a, b, d6, d5 in table], 6, 7) == [("6", 14), ("7", 15)]
         assert seniority_rows([(1, 1, 5), (2, 3, 6), (4, 10, 7), (11, 15, 8)], 2, 12) == [("2–3", 6), ("4–10", 7), ("11–15", 8)]
         assert seniority_rows([(1, 1, 5), (2, 2, 5), (3, 999, 6)], 1, 4) == [("1–2", 5), ("3 ומעלה", 6)]
+
+
+def _export_detailed(ssot: dict):
+    response = client.post("/export/excel/detailed", json={"ssot": ssot})
+    assert response.status_code == 200
+    return response, load_workbook(io.BytesIO(response.content))
+
+
+class TestDetailedExport:
+    """The detailed file for the affidavits stage (user, 11.12.2026): overtime shift by shift."""
+
+    def test_same_summary_as_the_appendix(self):
+        ssot = _computed_ssot(termination_reason="fired")
+        response, wb = _export_detailed(ssot)
+        assert response.headers["X-Appendix-Mismatch"] == "0"
+        _, appendix = _export(ssot)
+        assert wb.sheetnames == appendix.sheetnames
+        assert wb["ריכוז"]["A1"].value.startswith("פירוט חישובים")
+        rows = lambda w: [r for r in w["ריכוז"].iter_rows(values_only=True) if isinstance(r[0], int)]
+        assert [r[1] for r in rows(wb)] == [r[1] for r in rows(appendix)]
+
+    def test_one_row_per_shift_with_month_subtotals(self):
+        ssot = _computed_ssot(termination_reason="fired")
+        _, wb = _export_detailed(ssot)
+        ws = wb["שעות נוספות"]
+        dates = [r[0] for r in ws.iter_rows(values_only=True) if hasattr(r[0], "year")]
+        assert len(dates) == len(ssot["shifts"])
+        subtotals = [r[0] for r in ws.iter_rows(values_only=True) if str(r[0]).startswith("סה\"כ ")]
+        assert len(subtotals) == 6  # January to June 2023
+        heads = [c.value for c in next(r for r in ws.iter_rows() if r[0].value == "תאריך")]
+        for h in ("כניסה", "יציאה", "שעות נטו", "סף יומי", "שעות רגילות", "שכר שעתי (₪)", "לתביעה (₪)"):
+            assert h in heads
+
+    def test_time_barred_months_are_left_out(self):
+        ssot = _computed_ssot(termination_reason="fired", filing_date="2030-10-15")
+        start = {w["type_id"]: w for w in ssot["limitation_results"]["windows"]}["general"]["effective_window_start"]
+        response, wb = _export_detailed(ssot)
+        assert response.headers["X-Appendix-Mismatch"] == "0"
+        ws = wb["שעות נוספות"]
+        dates = [r[0] for r in ws.iter_rows(values_only=True) if hasattr(r[0], "year")]
+        assert dates and all(x.strftime("%Y-%m") >= start[:7] for x in dates)
+
+    def test_detailed_file_is_its_own_kind(self, monkeypatch):
+        """A client keeps one file of each kind: the detailed file never replaces the appendix."""
+        import app.main as main
+        seen = []
+        monkeypatch.setattr(main, "_deliver_export", lambda *a, **k: seen.append(k.get("kind")) or {})
+        ssot = _computed_ssot(termination_reason="fired")
+        main.export_detailed_endpoint({"ssot": ssot})
+        main.export_excel_endpoint({"ssot": ssot})
+        assert seen == ["detailed", "appendix"]
+
+
+def test_holidays_sheet_includes_temporary_worker_pay():
+    """Agriculture: 2% of the wage instead of holidays before the 6-month gate (holidays SKILL)
+    was missing from the sheet, so its total differed from the app."""
+    ssot = _computed_ssot(termination_reason="fired", industry="agriculture")
+    years = ssot["rights_results"]["holidays"]["per_year"]
+    assert any(y.get("temp_pay_months") for y in years)
+    response, wb = _export(ssot)
+    assert response.headers["X-Appendix-Mismatch"] == "0"
+    names = [r[1] for r in wb["דמי חגים"].iter_rows(values_only=True)]
+    assert any(str(n).startswith("עובד זמני") for n in names)

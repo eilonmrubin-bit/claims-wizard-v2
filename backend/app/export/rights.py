@@ -170,9 +170,14 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
             n = float(t["absence_divisor_days"])
             method.append(f"שכר חודשי שקוצץ על כל יום היעדרות ({fmt_d(d(t.get('start')))}–{fmt_d(d(t.get('end')))}): "
                           f"שווי יום = השכר החודשי ÷ {n:g} ימים.")
+    temp = [(y, t) for y in h["per_year"] for t in y.get("temp_pay_months") or []]
+    if temp:
+        rate = float(temp[0][1]["rate"])
+        method.append(f"עובד זמני (ששת החודשים הראשונים): {rate * 100:g}% מהשכר החודשי הרגיל לכל חודש, "
+                      "במקום דמי חגים. בעמודת השווי מופיע השכר החודשי.")
     rs.header(method, ctx.lim_line("general"))
     rs.table([Col("year", "שנה", 8), Col("name", "חג", 18), Col("date", "תאריך", 12, FMT_DATE),
-              Col("dow", "יום", 9), Col("value", "שווי יום (₪)", 12, FMT_MONEY),
+              Col("dow", "יום", 9), Col("value", "שווי יום / שכר (₪)", 12, FMT_MONEY),
               Col("amount", "סכום (₪)", 13, FMT_MONEY, total=True)] + lim_col("general"))
     full = 0.0
     claim = 0.0
@@ -180,6 +185,17 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
     lim_claim = ctx.per_right_lim.get("holidays", {}).get("claimable_amount")
     pending_election = []
     for y in h["per_year"]:
+        # Temporary worker's monthly pay instead of holidays (agriculture / gardening, holidays SKILL):
+        # monthly, a month cut by the limitation is split like pension
+        for t in y.get("temp_pay_months") or []:
+            s, e = month_bounds(t["month"])
+            fr = ctx.frac(s, e)
+            rs.add({"year": y["year"], "name": f"עובד זמני – {float(t['rate']) * 100:g}% מהשכר",
+                    "date": f"{s.month:02d}.{s.year}", "dow": "", "value": t["monthly_wage"],
+                    "amount": (lambda q: lambda r, L: f"={L['value']}{r}*{q!r}")(float(t["rate"])),
+                    "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
+            full += t["amount"]
+            claim += t["amount"] * fr
         for hd in y["holidays"]:
             if not hd.get("entitled") or not hd.get("claim_amount"):
                 continue
@@ -635,22 +651,33 @@ def sheet_seniority_bonus(wb, ctx: Ctx) -> RightSheet | None:
     rs = RightSheet(wb, "תוספת ותק", "תוספת ותק לפי צו ההרחבה", ctx)
     method = {"hour": "לכל חודש: שעות העבודה (כולל שעות נוספות) × תוספת הוותק לשעה לפי שנות הוותק.",
               "month_fixed": "לכל חודש: סכום לשנת ותק × שנות הוותק × היקף המשרה.",
-              "percent": "לכל חודש: שכר × היקף משרה × שיעור לשנת ותק × שנות הוותק."}.get(unit, "")
+              "percent": "לכל חודש: שכר × היקף משרה × שיעור לשנת ותק × שנות הוותק.",
+              "tariff_gap": "לכל חודש: שכר התעריף × היקף משרה × שיעור לשנת ותק × שנות הוותק, "
+                            "פחות החלק של השכר ששולם שמעל שכר המינימום."}.get(unit, "")
     rs.header([method, "הסכומים לפי צו ההרחבה, ללא הצמדה."], ctx.lim_line("general"))
-    base_label = {"hour": "שעות", "month_fixed": "היקף משרה", "percent": "שכר × היקף (₪)"}.get(unit, "בסיס")
+    base_label = {"hour": "שעות", "month_fixed": "היקף משרה", "percent": "שכר × היקף (₪)",
+                  "tariff_gap": "תעריף × היקף (₪)"}.get(unit, "בסיס")
+    gap = unit == "tariff_gap"
     rs.table([Col("month", "חודש", 14, FMT_MONTH), Col("years", "שנות ותק", 9, FMT_INT),
               Col("counted", "שנים שנספרו", 9, FMT_INT),
-              Col("rate", "תעריף", 10, FMT_NUM2), Col("base", base_label, 12, FMT_NUM2),
-              Col("amount", "סכום (₪)", 14, FMT_MONEY, total=True)] + lim_col("general"))
+              Col("rate", "תעריף", 10, FMT_NUM2), Col("base", base_label, 12, FMT_NUM2)]
+             + ([Col("offset", "שכר מעל המינימום (₪)", 12, FMT_MONEY)] if gap else [])
+             + [Col("amount", "סכום (₪)", 14, FMT_MONEY, total=True)] + lim_col("general"))
     full = claim = 0.0
     for mb in sorted(sb["monthly_breakdown"], key=lambda x: tuple(x["month"])):
         s, e = month_bounds(mb["month"])
         fr = ctx.frac(s, e)
-        ok = abs(mb["rate"] * mb["counted_years"] * mb["base"] - mb["claim_amount"]) < 1e-6
-        rs.add({"month": s, "years": mb["completed_years"], "counted": mb["counted_years"], "rate": mb["rate"],
-                "base": mb["base"],
-                "amount": (lambda r, L: f"={L['rate']}{r}*{L['counted']}{r}*{L['base']}{r}") if ok else mb["claim_amount"],
-                "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
+        off = mb.get("offset") or 0
+        ok = abs(mb["rate"] * mb["counted_years"] * mb["base"] - off - mb["claim_amount"]) < 1e-6
+        row = {"month": s, "years": mb["completed_years"], "counted": mb["counted_years"], "rate": mb["rate"],
+               "base": mb["base"],
+               "amount": ((lambda r, L: f"={L['rate']}{r}*{L['counted']}{r}*{L['base']}{r}-{L['offset']}{r}") if gap
+                          else (lambda r, L: f"={L['rate']}{r}*{L['counted']}{r}*{L['base']}{r}"))
+               if ok else mb["claim_amount"],
+               "frac": fr, "claim": claim_formula("amount")}
+        if gap:
+            row["offset"] = off
+        rs.add(row, shade=fr == 0)
         full += mb["claim_amount"]
         claim += mb["claim_amount"] * fr
     rs.totals("month")
@@ -658,6 +685,54 @@ def sheet_seniority_bonus(wb, ctx: Ctx) -> RightSheet | None:
     rs.check = ("seniority_bonus", full, claim)
     rs.finish()
     return rs
+
+
+ALLOWANCE_SHEETS = {"annual_grant": "מענק שנתי", "meal_money": "דמי כלכלה", "family_allowance": "תוספת משפחה"}
+
+
+def _sheet_allowance(wb, ctx: Ctx, rid: str) -> RightSheet | None:
+    """Annual grant / meal money / family allowance (industry-bonuses/SKILL.md)."""
+    ar = ctx.s["rights_results"].get(rid)
+    if not ar or not ar.get("entitled") or not ar.get("grand_total"):
+        return None
+    name = ALLOWANCE_SHEETS[rid]
+    rs = RightSheet(wb, name, f"{name} לפי צו ההרחבה", ctx)
+    method = {"annual_grant": ["לכל חודש: ימי העבודה × הסכום ליום עבודה.",
+                               "עובד בשכר חודשי: מחצית השכר החודשי לשנה = השכר × היקף המשרה ÷ 24 לכל חודש."],
+              "meal_money": ["לכל חודש: ימי העבודה × הסכום ליום עבודה."],
+              "family_allowance": ["לכל חודש: ימי העבודה × הסכום ליום, או בשכר חודשי: הסכום לחודש × היקף המשרה."]}[rid]
+    rs.header(method + ["הסכומים לפי צו ההרחבה, ללא הצמדה."], ctx.lim_line("general"))
+    basis_he = {"work_days": "ימי עבודה", "monthly_wage": "שכר × היקף (₪)", "job_scope": "היקף משרה"}
+    rs.table([Col("month", "חודש", 14, FMT_MONTH), Col("basis", "בסיס", 14), Col("base", "כמות", 12, FMT_NUM2),
+              Col("rate", "תעריף", 10, FMT_NUM2),
+              Col("amount", "סכום (₪)", 14, FMT_MONEY, total=True)] + lim_col("general"))
+    full = claim = 0.0
+    for mb in sorted(ar["monthly_breakdown"], key=lambda x: tuple(x["month"])):
+        s, e = month_bounds(mb["month"])
+        fr = ctx.frac(s, e)
+        ok = abs(mb["rate"] * mb["base"] - mb["claim_amount"]) < 1e-6
+        rs.add({"month": s, "basis": basis_he.get(mb.get("basis"), ""), "base": mb["base"], "rate": mb["rate"],
+                "amount": (lambda r, L: f"={L['rate']}{r}*{L['base']}{r}") if ok else mb["claim_amount"],
+                "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
+        full += mb["claim_amount"]
+        claim += mb["claim_amount"] * fr
+    rs.totals("month")
+    rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction(rid))
+    rs.check = (rid, full, claim)
+    rs.finish()
+    return rs
+
+
+def sheet_annual_grant(wb, ctx: Ctx) -> RightSheet | None:
+    return _sheet_allowance(wb, ctx, "annual_grant")
+
+
+def sheet_meal_money(wb, ctx: Ctx) -> RightSheet | None:
+    return _sheet_allowance(wb, ctx, "meal_money")
+
+
+def sheet_family_allowance(wb, ctx: Ctx) -> RightSheet | None:
+    return _sheet_allowance(wb, ctx, "family_allowance")
 
 
 def sheet_training_fund(wb, ctx: Ctx) -> RightSheet | None:
@@ -697,6 +772,9 @@ BUILDERS = {
     "travel": sheet_travel, "training_fund": sheet_training_fund,
     "salary_completion": sheet_salary_completion, "meal_allowance": sheet_meal,
     "seniority_bonus": sheet_seniority_bonus,
+    "annual_grant": sheet_annual_grant,
+    "meal_money": sheet_meal_money,
+    "family_allowance": sheet_family_allowance,
 }
 
 

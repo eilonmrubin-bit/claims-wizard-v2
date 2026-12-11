@@ -84,3 +84,50 @@ def test_toggle_off():
     s = run(date(2022, 1, 1), date(2024, 12, 31), filing=date(2025, 6, 1), industry="cleaning",
             toggles={"seniority_bonus": {"enabled": False}})
     assert not s.rights_results.seniority_bonus.entitled
+
+
+class TestTariffGap:
+    """Garages (ע"ע 11521-02-22 עיסה סדר): 1% × years × grade-1 tariff 1,485; only the part
+    of the bonus not covered by the personal wage's excess over the minimum wage."""
+    CFG = {"unit": "tariff_gap", "per_year": True, "amount": 0.01, "max_years": 30, "tariff": 1485}
+
+    def _run(self, months, salary, scope=D("1")):
+        pmrs, mas, sen = _inputs(months, salary=salary, scope=scope)
+        return compute_seniority_bonus("garages", self.CFG, pmrs, mas, sen,
+                                       minimum_wage_monthly=lambda m: D("5880"))
+
+    def test_wage_at_minimum_full_bonus(self):
+        r = self._run([12 * 10], D("5880"))
+        assert near(r.grand_total, D("1485") * D("0.10"))
+
+    def test_wage_above_minimum_offsets(self):
+        r = self._run([12 * 10], D("5900"))
+        m = r.monthly_breakdown[0]
+        assert near(m.offset, D("20")) and near(m.claim_amount, D("148.5") - D("20"))
+
+    def test_wage_covers_bonus_nothing_claimed(self):
+        assert not self._run([12 * 10], D("6100")).entitled
+
+    def test_cap_30_years_and_scope(self):
+        r = self._run([12 * 45], D("5880"), scope=D("0.5"))
+        assert r.monthly_breakdown[0].counted_years == 30
+        assert near(r.grand_total, D("1485") * D("0.30") * D("0.5"))
+
+    def test_first_year_nothing(self):
+        assert not self._run([11], D("5880")).entitled
+
+
+def test_new_industries_pipeline():
+    """Settings entries: metal 0.5%/yr on wage paid, garages tariff gap, agri/gardening 17.50/yr."""
+    for ind in ("metal", "garages", "agriculture", "gardening"):
+        # garages: hourly wage at the minimum, so the tariff bonus is not covered by the wage
+        amount = 20 if ind == "garages" else 50
+        s = run(date(2020, 1, 1), date(2024, 12, 31), filing=date(2025, 6, 1), industry=ind, amount=amount)
+        sb = s.rights_results.seniority_bonus
+        assert sb.entitled, ind
+        assert sb.monthly_breakdown[0].month == (2021, 1), ind
+    garages = run(date(2020, 1, 1), date(2024, 12, 31), filing=date(2025, 6, 1), industry="garages")
+    assert not garages.rights_results.seniority_bonus.entitled  # 50/h covers 1% × 1,485 × years
+    agri = run(date(2020, 1, 1), date(2024, 12, 31), filing=date(2025, 6, 1), industry="agriculture")
+    first = agri.rights_results.seniority_bonus.monthly_breakdown[0]
+    assert first.counted_years == 1 and near(first.claim_amount, D("17.5") * first.base)

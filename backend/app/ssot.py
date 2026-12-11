@@ -1303,7 +1303,8 @@ class SeniorityBonusMonthDetail:
     completed_years: int = 0  # whole years at the start of the month
     counted_years: int = 0  # years multiplied (per-year units); 1 for tiers
     rate: Decimal = Decimal("0")  # ₪ per hour / ₪ per month per year / share per year
-    base: Decimal = Decimal("0")  # hours / job scope / wage × scope
+    base: Decimal = Decimal("0")  # hours / job scope / wage × scope / tariff × scope
+    offset: Decimal = Decimal("0")  # tariff_gap: personal wage above the minimum (× scope)
     claim_amount: Decimal = Decimal("0")
 
 
@@ -1312,8 +1313,32 @@ class SeniorityBonusResult:
     """Seniority bonus (תוספת ותק) by the industry's extension order."""
     entitled: bool = False
     industry: str = ""
-    unit: str = ""  # "hour" | "month_fixed" | "percent"
+    unit: str = ""  # "hour" | "month_fixed" | "percent" | "tariff_gap"
+    source: str = ""  # legal source (order + ruling), shown as a tooltip in the results
     monthly_breakdown: list[SeniorityBonusMonthDetail] = field(default_factory=list)
+    grand_total: Decimal = Decimal("0")
+
+
+@dataclass
+class IndustryAllowanceMonthDetail:
+    """One PMR of an industry allowance (industry-bonuses/SKILL.md)."""
+    month: tuple[int, int] = (0, 0)
+    effective_period_id: str = ""
+    basis: str = ""  # "work_days" | "monthly_wage" | "job_scope"
+    base: Decimal = Decimal("0")  # work days / monthly wage × scope / job scope
+    rate: Decimal = Decimal("0")  # ₪ per day / share of the wage / ₪ per month
+    claim_amount: Decimal = Decimal("0")
+
+
+@dataclass
+class IndustryAllowanceResult:
+    """Annual grant / meal money / family allowance by the industry's extension order."""
+    entitled: bool = False
+    right_id: str = ""  # "annual_grant" | "meal_money" | "family_allowance"
+    industry: str = ""
+    source: str = ""  # legal source, shown as a tooltip in the results
+    spouse_status: str = ""  # family allowance only: "not_working" | "working"
+    monthly_breakdown: list[IndustryAllowanceMonthDetail] = field(default_factory=list)
     grand_total: Decimal = Decimal("0")
 
 
@@ -1331,6 +1356,9 @@ class RightsResults:
     seniority_bonus: 'SeniorityBonusResult | None' = None
     travel: 'TravelData | None' = None
     meal_allowance: 'MealAllowanceData | None' = None
+    annual_grant: 'IndustryAllowanceResult | None' = None
+    meal_money: 'IndustryAllowanceResult | None' = None
+    family_allowance: 'IndustryAllowanceResult | None' = None
 
 
 # =============================================================================

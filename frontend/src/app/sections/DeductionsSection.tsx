@@ -2,7 +2,7 @@ import { Form, InputNumber, Row, Col } from 'antd';
 import type { EditorSectionProps } from '../types';
 import VacationUsedDays from '../../components/VacationUsedDays';
 import { readUsedDays } from '../../utils/vacationUsedDays';
-import { SENIORITY_BONUS_INDUSTRIES } from '../seniorityBonus';
+import { SENIORITY_BONUS_INDUSTRIES, industryAllowances } from '../seniorityBonus';
 
 export type DeductionsSectionProps = Pick<
   EditorSectionProps,
@@ -23,7 +23,11 @@ const DEDUCTION_FIELDS: { right: string; label: string }[] = [
   { right: 'travel', label: 'נסיעות ששולמו' },
   { right: 'meal_allowance', label: 'אש״ל ששולם' },
   { right: 'seniority_bonus', label: 'תוספת ותק ששולמה' },
+  { right: 'annual_grant', label: 'מענק שנתי ששולם' },
+  { right: 'meal_money', label: 'דמי כלכלה ששולמו' },
+  { right: 'family_allowance', label: 'תוספת משפחה ששולמה' },
 ];
+const ALLOWANCE_RIGHTS = ['annual_grant', 'meal_money', 'family_allowance'];
 
 export default function DeductionsSection({ formData, updateDeduction, updateVacationUsedDays }: DeductionsSectionProps) {
   return (
@@ -32,6 +36,8 @@ export default function DeductionsSection({ formData, updateDeduction, updateVac
         .filter(f => formData.right_toggles[f.right]?.enabled !== false)
         .filter(f => f.right !== 'meal_allowance' || formData.industry === 'construction')
         .filter(f => f.right !== 'seniority_bonus' || SENIORITY_BONUS_INDUSTRIES.includes(formData.industry))
+        .filter(f => !ALLOWANCE_RIGHTS.includes(f.right)
+          || industryAllowances(formData.industry).some(a => a.right === f.right))
         .map(f => (
           <Col span={8} key={f.right}>
             <Form.Item label={f.label}>

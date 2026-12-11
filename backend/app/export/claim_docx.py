@@ -81,13 +81,17 @@ RIGHT_LABELS = {
     "salary_completion": ("השלמה לשכר מינימום", "השלמה לשכר מינימום"),
     "meal_allowance": ('אש"ל', 'אש"ל'),
     "seniority_bonus": ("תוספת ותק", "תוספת ותק"),
+    "annual_grant": ("מענק שנתי", "מענק שנתי"),
+    "meal_money": ("דמי כלכלה", "דמי כלכלה"),
+    "family_allowance": ("תוספת משפחה", "תוספת משפחה"),
     "section_26": ("פיצויים לדוגמה לפי חוק הגנת השכר", "פיצויים לפי סעיף 26"),
     "notice_law": ("פיצויים לפי חוק הודעה לעובד", "פיצויים לפי חוק הודעה לעובד"),
 }
 # סדר הרכיבים בסיכום ובמהות התביעה (כמו בתבנית)
 SUMMARY_ORDER = ["unpaid_wages", "overtime", "severance",
                  "pension", "training_fund", "recreation", "vacation", "holidays", "travel",
-                 "salary_completion", "meal_allowance", "seniority_bonus", "section_26", "notice_law",
+                 "salary_completion", "meal_allowance", "seniority_bonus", "annual_grant", "meal_money",
+                 "family_allowance", "section_26", "notice_law",
                  "prior_notice", "unlawful_dismissal"]  # last, as in the causes (user, 10.12.2026)
 MANUAL_IDS = ["unpaid_wages", "prior_notice", "unlawful_dismissal", "section_26", "notice_law"]
 # Default amounts when the component is included and no amount was typed (user, 10.12.2026)
@@ -1874,6 +1878,9 @@ class Builder(PeriodSections):
             new += self.totals("meal_allowance", suffix=" בתוספת ריבית והצמדה כדין.")
         if c.claimed("seniority_bonus"):
             new += self.seniority_bonus_lines()
+        for rid in ("annual_grant", "meal_money", "family_allowance"):
+            if c.claimed(rid):
+                new += self.allowance_lines(rid)
         if new and anchor is not None:
             self.doc.insert_before(anchor, new)
 
@@ -1901,8 +1908,85 @@ class Builder(PeriodSections):
                     hours[rate] = hours.get(rate, 0.0) + float(m.get("base") or 0) * f
             lines += [self.calc_line(f"כ-{num(h)} שעות * {money(rate)} ₪ = {money(h * rate)} ₪") for rate, h in hours.items()]
         else:
-            lines.append(self.item("בהתאם לצו ההרחבה זכאי התובע לתוספת ותק. הנתבעת לא שילמה לתובע תוספת ותק, וסה\"כ:"))
+            # Per-year units (new industries, user 11.12.2026): the order's rule, then a line per year
+            src = cfg.get("claim_source", "צו ההרחבה")
+            unit = sb.get("unit")
+            amount = float(cfg.get("amount") or 0)
+            cap = int(cfg.get("max_years") or 0)
+            if unit == "percent":
+                rule = (f"בשיעור של {num(amount * 100)}% משכרו בגין כל שנת ותק אצל הנתבעת"
+                        + (f", עד {cap} שנות ותק" if cap else ""))
+            elif unit == "month_fixed":
+                rule = (f"בסך {money(amount)} ₪ לחודש בגין כל שנת ותק אצל הנתבעת, החל מהשנה השנייה לעבודתו"
+                        + (f" ועד לסך של {money(amount * cap)} ₪ לחודש" if cap else "")
+                        + ", בהתאם להיקף משרתו")
+            elif unit == "tariff_gap":
+                rule = (f"בשיעור של {num(amount * 100)}% מהשכר התעריפי בגין כל שנת ותק, החל מהשנה השנייה לעבודתו"
+                        + (f" ועד {num(amount * cap * 100)}%" if cap else "")
+                        + ", וזאת מעבר לשכר המינימום")
+            else:
+                rule = ""
+            lines.append(self.item(f"בהתאם ל{src} זכאי התובע לתוספת ותק{' ' + rule if rule else ''}. "
+                                   "הנתבעת לא שילמה לתובע תוספת ותק, וסה\"כ:"))
+            per_year: dict[int, float] = OrderedDict()
+            for m in sorted(sb.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
+                f = c.mfrac(m["month"])
+                if f > 0:
+                    yy = int(m["month"][0])
+                    per_year[yy] = per_year.get(yy, 0.0) + float(m.get("claim_amount") or 0) * f
+            lines += [self.calc_line(f"{yy}: {money(v)} ₪") for yy, v in per_year.items() if v > 0.005]
         lines += self.totals("seniority_bonus", suffix=" בתוספת ריבית והצמדה כדין.")
+        return lines
+
+    ALLOWANCE_NAMES = {"annual_grant": "מענק שנתי", "meal_money": "דמי כלכלה", "family_allowance": "תוספת משפחה"}
+
+    def allowance_lines(self, rid: str) -> list[ET.Element]:
+        """Annual grant / meal money / family allowance by the industry order
+        (industry-bonuses/SKILL.md, user 11.12.2026): the rule, a line per year, the total."""
+        from app.utils.static_data import get_static_data
+        c = self.c
+        ar = c.rr.get(rid) or {}
+        cfg = (get_static_data().settings.industry_allowances_config.get(rid) or {}).get(c.industry) or {}
+        name = self.ALLOWANCE_NAMES[rid]
+        src = cfg.get("claim_source", "צו ההרחבה")
+        rows = sorted(ar.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"]))
+        bases = {m.get("basis") for m in rows}
+        lines = [self.heading(f"{name}:")]
+        rule = []
+        if rid == "family_allowance":
+            status = ar.get("spouse_status")
+            amounts = cfg.get(status) or {}
+            lines.append(self.item("התובע נשוי ובת זוגו " + ("אינה עובדת." if status == "not_working" else "עובדת.")))
+            if "work_days" in bases:
+                rule.append(f"בסך {money(float(amounts.get('daily') or 0))} ₪ לכל יום עבודה")
+            if "job_scope" in bases:
+                rule.append(f"בסך {money(float(amounts.get('monthly') or 0))} ₪ לחודש, בהתאם להיקף משרתו")
+        else:
+            if "work_days" in bases:
+                rule.append(f"בסך {money(float(cfg.get('per_work_day') or 0))} ₪ לכל יום עבודה")
+            if "monthly_wage" in bases:
+                rule.append("בגובה מחצית משכרו החודשי בכל שנה")
+        noun = {"annual_grant": "למענק שנתי", "meal_money": "לדמי כלכלה", "family_allowance": "לתוספת משפחה"}[rid]
+        lines.append(self.item(f"בהתאם ל{src} זכאי התובע {noun} {' ובתקופת השכר החודשי '.join(rule)}. "
+                               f"הנתבעת לא שילמה לתובע {name}, וסה\"כ:"))
+        per_year: dict[tuple[int, str], list[float]] = OrderedDict()
+        for m in rows:
+            f = c.mfrac(m["month"])
+            if f <= 0:
+                continue
+            key = (int(m["month"][0]), m.get("basis") or "")
+            acc = per_year.setdefault(key, [0.0, 0.0, float(m.get("rate") or 0)])
+            acc[0] += float(m.get("base") or 0) * f
+            acc[1] += float(m.get("claim_amount") or 0) * f
+        for (yy, basis), (base, amount, rate) in per_year.items():
+            if amount < 0.005:
+                continue
+            if basis == "work_days":
+                about = "" if abs(base - round(base)) < 1e-9 else "כ-"
+                lines.append(self.calc_line(f"{yy}: {about}{num(base)} ימי עבודה * {money(rate)} ₪ = {money(amount)} ₪"))
+            else:
+                lines.append(self.calc_line(f"{yy}: {money(amount)} ₪"))
+        lines += self.totals(rid, suffix=" בתוספת ריבית והצמדה כדין.")
         return lines
 
     def lodging_lines(self) -> list[ET.Element]:
@@ -1948,6 +2032,8 @@ class Builder(PeriodSections):
                 ("training_fund", "קרן השתלמות", HEADINGS["training_fund"]),
                 ("travel", "דמי נסיעות", "דמי נסיעות:"), ("meal_allowance", 'אש"ל', 'אש"ל:'),
                 ("seniority_bonus", "תוספת ותק", "תוספת ותק:"),
+                ("annual_grant", "מענק שנתי", "מענק שנתי:"), ("meal_money", "דמי כלכלה", "דמי כלכלה:"),
+                ("family_allowance", "תוספת משפחה", "תוספת משפחה:"),
                 ("overtime", "שעות נוספות", None)]
 
     def payslip_component(self) -> bool:
