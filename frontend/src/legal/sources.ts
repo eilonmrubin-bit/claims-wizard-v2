@@ -65,6 +65,7 @@ export const ORDERS = {
   wood: 'צו ההרחבה בענף העץ, נגרות בנין ורהיטים עד 20 עובדים, 1985 (י"פ 3292, עמ\' 1201)',
   wood_large: 'צו ההרחבה בענף העץ, מעל 20 עובדים, 1985 (י"פ 3292, עמ\' 1201)',
   garages: 'צו ההרחבה בענף המוסכים 1995 (י"פ 4364, עמ\' 1005)',
+  halls: 'צו ההרחבה בענף האולמות וגני האירועים 2008 (להסכם הקיבוצי הכללי 7014/2006)',
 } as const;
 
 
@@ -80,6 +81,12 @@ const TOPICS = {
     general: [
       { key: 'min_wage', rule: 'השכר לא יפחת משכר המינימום, והפער נתבע כהשלמת שכר.', source: LAWS.minWage },
     ],
+    byIndustry: {
+      construction: [
+        { key: 'tariff', rule: 'השכר לא יפחת מהשכר התעריפי לפי הדרגה, והפער נתבע כהשלמת שכר. העובד מקודם בדרגה כל 3 שנות ותק בענף, עד דרגה 3.', source: `סעיף 16 ל${ORDERS.construction2015}` },
+        { key: 'tariff_2025', rule: 'מ-1.4.2025 הדרגות מוזגו לארבע, וחלות טבלאות השכר והקידום של הצו החדש.', source: `סעיפים 8–10 ו-16 ל${ORDERS.construction2025}` },
+      ],
+    },
   },
   job_scope: {
     title: 'היקף משרה',
@@ -95,6 +102,11 @@ const TOPICS = {
       { key: 'rest', rule: 'בעד עבודה במנוחה השבועית משולם 150%.', source: `סעיף 17 ל${LAWS.hours}` },
       { key: 'rest_window', rule: 'המנוחה השבועית היא 36 שעות רצופות לפחות, ולעובד יהודי היא כוללת את השבת.', source: `סעיף 7 ל${LAWS.hours}` },
     ],
+    byIndustry: {
+      halls: [
+        { key: 'night', rule: 'במשמרת לילה השעות הנוספות מתחילות אחרי 6 שעות.', source: `סעיף 16 ל${ORDERS.halls}` },
+      ],
+    },
   },
   holidays: {
     title: 'דמי חגים',
@@ -104,6 +116,7 @@ const TOPICS = {
     byIndustry: {
       construction: [
         { key: 'days', rule: 'עובד זכאי ל-9 ימי חג בשנה, ובלבד שלא חלו ביום המנוחה השבועית שלו, וליום בחירה נוסף בשנה.', source: ORDERS.construction },
+        { key: 'gate', rule: 'שלושת חודשי הוותק הנדרשים נמנים בענף הבנייה כולו, גם אצל מעסיקים קודמים.', source: `סעיף 41(ב) ל${ORDERS.construction2015}` },
       ],
       metal: [
         { key: 'days', rule: 'עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג ויום בחירה אחד בשנה, ובלבד שלא חלו ביום המנוחה השבועית שלו.', source: `פרק ו' ג' ל${ORDERS.metal}` },
@@ -116,6 +129,9 @@ const TOPICS = {
       ],
       wood_large: [
         { key: 'days', rule: 'עובד זכאי מיום עבודתו הראשון לתשלום עבור 10 ימי חג בשנה (9 ימי חג ויום בחירה), גם כשהם חלים בשבת.', source: ORDERS.wood_large },
+      ],
+      halls: [
+        { key: 'days', rule: 'עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג בשנה, ובלבד שלא חלו ביום המנוחה השבועית שלו.', source: `סעיפים 30–33 ל${ORDERS.halls}` },
       ],
       agriculture: [
         { key: 'days', rule: 'עובד קבוע זכאי לשכר בעד 10 ימי חג בשנה, גם כשהם חלים בשבת.', source: `סעיף 28(א) ל${ORDERS.agriculture}` },
@@ -172,6 +188,9 @@ const TOPICS = {
       wood: [
         { key: 'days', rule: 'מספר ימי ההבראה נקבע לפי הטבלה שבצו, ולא פחות מהצו הכללי.', source: `סעיף 15 ל${ORDERS.wood}; ${GENERAL_ORDERS.recreation}` },
       ],
+      halls: [
+        { key: 'days', rule: 'מספר ימי ההבראה נקבע לפי הטבלה שבצו. ערך היום לפי הצו הכללי.', source: `סעיפים 42–43 ל${ORDERS.halls}` },
+      ],
     },
   },
   vacation: {
@@ -184,7 +203,7 @@ const TOPICS = {
         { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הוותק הענפי, ולא פחות מהקבוע בחוק.', source: `${ORDERS.construction}; ${LAWS.vacation}` },
       ],
       cleaning: [
-        { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הטבלה שבצו, ולא פחות מהקבוע בחוק.', source: `${ORDERS.cleaning}; ${LAWS.vacation}` },
+        { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הוותק אצל המעסיק או במקום העבודה ולפי הטבלה שבצו, ולא פחות מהקבוע בחוק.', source: `סעיף 15 ל${ORDERS.cleaning}; ${LAWS.vacation}` },
       ],
       agriculture: [
         { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הטבלה שבצו, ולא פחות מהקבוע בחוק.', source: `סעיפים 24–25 ל${ORDERS.agriculture}; ${LAWS.vacation}` },
@@ -201,6 +220,9 @@ const TOPICS = {
       wood: [
         { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הטבלה שבצו, ולא פחות מהקבוע בחוק.', source: `סעיף 14 ל${ORDERS.wood}; ${LAWS.vacation}` },
       ],
+      halls: [
+        { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הוותק אצל המעסיק ולפי הטבלה שבצו, ולא פחות מהקבוע בחוק.', source: `סעיף 36 ל${ORDERS.halls}; ${LAWS.vacation}` },
+      ],
       wood_large: [
         { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הטבלה שבצו, ולא פחות מהקבוע בחוק.', source: `${ORDERS.wood_large}; ${LAWS.vacation}` },
       ],
@@ -213,10 +235,11 @@ const TOPICS = {
     ],
     byIndustry: {
       construction: [
-        { key: 'rate', rule: 'מתחולת צו 2018 המעסיק חייב להפריש לתגמולים 7.1% מהשכר. קודם לכן חל שיעור הצו הכללי.', source: `${ORDERS.construction2018}; ${GENERAL_ORDERS.pension}` },
+        { key: 'rate', rule: 'מ-1.7.2018 המעסיק חייב להפריש לתגמולים 7.1% מהשכר. קודם לכן חל שיעור הצו הכללי.', source: `${ORDERS.construction2018}; ${GENERAL_ORDERS.pension}` },
       ],
       cleaning: [
         { key: 'rate', rule: 'המעסיק חייב להפריש לתגמולים 7.5% מהשכר מיום העבודה הראשון.', source: ORDERS.cleaning },
+        { key: 'additions', rule: 'בנוסף לשכר, המעסיק מפריש לפנסיה גם מדמי ההבראה, מהתשלום בעד שעות נוספות ועבודה במנוחה, מדמי הנסיעות ומתוספת הוותק, בשיעורים שבצו.', source: `סעיף 9(ב) ל${ORDERS.cleaning}` },
       ],
     },
   },
@@ -249,6 +272,9 @@ const TOPICS = {
       construction: [
         { key: 'far', rule: 'עובד שמקום עבודתו מרוחק יותר מ-40 ק"מ ממקום מגוריו זכאי לתעריף מוגדל.', source: ORDERS.construction },
       ],
+      halls: [
+        { key: 'split', rule: 'ביום עבודה מפוצל (שתי משמרות) דמי הנסיעות משולמים פעמיים.', source: `סעיף 60 ל${ORDERS.halls}` },
+      ],
       wood: [
         { key: 'rate', rule: 'העובד זכאי להחזר הוצאות נסיעה במחירי התחבורה הציבורית, עד ארבע נסיעות ביום.', source: `סעיף 16 ל${ORDERS.wood}` },
       ],
@@ -260,13 +286,22 @@ const TOPICS = {
       ],
     },
   },
+  seniority_bonus: {
+    title: 'תוספת ותק',
+    general: [],
+    byIndustry: {
+      cleaning: [
+        { key: 'rate', rule: 'העובד זכאי ל-0.35 ₪ לכל שעת עבודה מהשנה השנייה, ול-0.46 ₪ מהשנה השישית, לפי הוותק אצל המעסיק או אצל מקבל השירות.', source: `סעיף 7 ל${ORDERS.cleaning}` },
+      ],
+    },
+  },
   meal_allowance: {
     title: 'אש"ל',
     general: [],
     byIndustry: {
       construction: [
         { key: 'rate', rule: 'עובד שנדרש ללון מחוץ לביתו זכאי לארוחות או לתמורתן, לפי שיעורי קצובת הכלכלה שבתקשי"ר.', source: ORDERS.construction },
-        { key: 'receipts', rule: 'מ-1.4.2025 התשלום מותנה בקבלות ובדרישה בכתב בתוך 6 חודשים.', source: ORDERS.construction2025 },
+        { key: 'receipts', rule: 'מ-1.4.2025 התשלום מותנה בקבלות ובדרישה בכתב בתוך 6 חודשים.', source: `סעיף 16 ל${ORDERS.construction2025}` },
       ],
     },
   },

@@ -39,7 +39,9 @@ describe('legal sources', () => {
   }
 
   it('an industry entry replaces the general rule with the same key', () => {
-    expect(sourcesFor('pension', 'cleaning').map((s) => s.source)).toEqual([expect.stringContaining('הניקיון')]);
+    const cleaning = sourcesFor('pension', 'cleaning');
+    expect(cleaning.every((s) => s.source.includes('הניקיון'))).toBe(true);
+    expect(cleaning.filter((s) => s.key === 'rate')).toHaveLength(1);
     expect(sourcesFor('pension', 'general')[0].source).toContain('ביטוח פנסיוני');
   });
 
