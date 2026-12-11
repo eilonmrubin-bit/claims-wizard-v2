@@ -21,10 +21,18 @@ from openpyxl.utils import get_column_letter
 from ..modules.limitation import filter_period_by_window
 from .layout import (
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BOLD, F_BODY, F_HEAD, F_LINK, F_NOTE,
-    F_SUB, F_TITLE, FILL_FINAL, FILL_HEAD, FMT_MONEY, HAIR, INDUSTRY, TERMINATION, Ctx, RightSheet,
+    F_SUB, F_TITLE, FILL_FINAL, FILL_HEAD, FILL_MISSING, FMT_MONEY, HAIR, INDUSTRY, TERMINATION, Ctx, RightSheet,
     SheetResult, d, fmt_d, setup_print,
 )
+from .claim_defendants import defendants
 from .rights import BUILDERS
+
+
+def _party(name: str | None, placeholder: str, id_label: str, id_number: str | None) -> str:
+    """"name, ת"ז 123" - a missing name is the claim's yellow placeholder "[שם התובע]"."""
+    name = (name or "").strip() or f"[{placeholder}]"
+    id_number = (id_number or "").strip()
+    return name + (f", {id_label} {id_number}" if id_number else "")
 
 
 def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: date):
@@ -34,15 +42,15 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     te = ctx.s.get("total_employment") or {}
     pd = inp.get("personal_details") or {}
     dd = inp.get("defendant_details") or {}
-    widths = [6, 30, 17, 17, 17, 17]
+    widths = [6, 34, 19, 17, 19]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
-    ws.merge_cells("A1:F1")
+    ws.merge_cells("A1:E1")
     ws["A1"] = "נספח חישובים – ריכוז רכיבי התביעה"
     ws["A1"].font = F_TITLE
     ws["A1"].alignment = A_RIGHT
     ws.row_dimensions[1].height = 27
-    ws.merge_cells("A2:F2")
+    ws.merge_cells("A2:E2")
     ws["A2"] = ctx.case_line
     ws["A2"].font = F_SUB
     ws["A2"].alignment = A_RIGHT
@@ -51,9 +59,15 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     period = f"{fmt_d(d(te.get('first_day')))} – {fmt_d(d(te.get('last_day')))}"
     if worked:
         period += f" ({worked})"
-    details = [
-        ("התובע", ctx.worker + (f", ת\"ז {pd['id_number']}" if pd.get("id_number") else "")),
-        ("הנתבע", ctx.defendant + (f", ח\"פ {dd['id_number']}" if dd.get("id_number") else "")),
+    # Names come from the form (the export merges the current form into the results).
+    # A detail not filled stays a yellow placeholder, as in the statement of claim.
+    worker = " ".join(x.strip() for x in [pd.get("first_name"), pd.get("last_name")] if x and x.strip())
+    details = [("התובע", _party(worker, "שם התובע", "ת\"ז", pd.get("id_number")))]
+    parties = defendants(inp)
+    for p in parties:
+        label = "הנתבע" if len(parties) == 1 else f"נתבע {p.n}"
+        details.append((label, _party(p.name, "שם הנתבע", "ת\"ז" if p.role == "owner" else "ח\"פ", p.id_number)))
+    details += [
         ("תקופת העסקה", period),
         ("ענף", INDUSTRY.get(inp.get("industry"), inp.get("industry") or "")),
         ("סיום ההעסקה", TERMINATION.get(inp.get("termination_reason") or "", "")),
@@ -66,19 +80,22 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     r = 4
     for label, val in details:
         ws.merge_cells(f"A{r}:B{r}")
-        ws.merge_cells(f"C{r}:F{r}")
+        ws.merge_cells(f"C{r}:E{r}")
         a = ws.cell(r, 1, label)
         a.font = F_BOLD
         a.alignment = A_RIGHT
         b = ws.cell(r, 3, val)
         b.font = F_BODY
         b.alignment = A_RIGHT
-        for c in range(1, 7):
+        if "[" in val:
+            b.fill = FILL_MISSING
+        for c in range(1, 6):
             ws.cell(r, c).border = Border(bottom=HAIR)
         r += 1
     r += 1
     head_row = r
-    heads = ["#", "רכיב", "סכום מחושב (₪)", "התיישנות (₪)", "ניכוי (₪)", "סכום לתביעה (₪)"]
+    # Only the claim period, nothing time-barred (user, 11.12.2026)
+    heads = ["#", "רכיב", "סכום (₪)", "ניכוי (₪)", "סכום לתביעה (₪)"]
     for i, h in enumerate(heads, start=1):
         c = ws.cell(r, i, h)
         c.font = F_HEAD
@@ -90,8 +107,7 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     first = r
     for n, (pr, rs) in enumerate(sheets, start=1):
         res: SheetResult = rs.result
-        vals = [n, pr["name"], f"={res.full_cell}", f"=-({res.full_cell}-({res.claimable_cell}))",
-                f"={res.deduction_cell}", f"={res.final_cell}"]
+        vals = [n, pr["name"], f"={res.claimable_cell}", f"={res.deduction_cell}", f"={res.final_cell}"]
         for i, v in enumerate(vals, start=1):
             c = ws.cell(r, i, v)
             c.font = F_BODY
@@ -105,7 +121,7 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
         r += 1
     last = r - 1
     ws.cell(r, 2, "סה\"כ")
-    for i in range(1, 7):
+    for i in range(1, 6):
         c = ws.cell(r, i)
         c.font = F_BOLD
         c.fill = FILL_FINAL
@@ -113,25 +129,25 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
         c.alignment = A_NUM if i != 2 else A_RIGHT
         if i >= 3:
             col = get_column_letter(i)
-            c.value = f"=SUM({col}{first}:{col}{last})"
+            c.value = f"=SUM({col}{first}:{col}{last})" if last >= first else 0
             c.number_format = FMT_MONEY
     total_row = r
     r += 2
     notes = [
         "כל סכום בטבלה זו מקושר לגיליון החישוב של הרכיב (לחיצה על שם הרכיב פותחת אותו).",
         "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.",
-        "מוצגת תקופת התביעה בלבד: תקופה שהתיישנה במלואה אינה מופיעה בנספח.",
-        "\"התיישנות\" – החלק שמחוץ לתקופת התביעה בחודש או בשנה שרק חלקם בתוכה. \"ניכוי\" – סכומים ששולמו או הופקדו ע\"י המעסיק ונוכו מהרכיב.",
+        "מוצגת תקופת התביעה בלבד. בחודש או בשנה שרק חלקם בתקופת התביעה, מוצג רק החלק שבתוכה.",
+        "\"ניכוי\" – סכומים ששולמו או הופקדו ע\"י המעסיק ונוכו מהרכיב.",
         f"הופק באמצעות אשף התביעות ביום {fmt_d(today)}.",
     ]
     for t in notes:
-        ws.merge_cells(f"A{r}:F{r}")
+        ws.merge_cells(f"A{r}:E{r}")
         c = ws.cell(r, 1, t)
         c.font = F_NOTE
         c.alignment = A_RIGHT
         ws.row_dimensions[r].height = 30 if len(t) > 70 else 18
         r += 1
-    ws.print_area = f"A1:F{r}"
+    ws.print_area = f"A1:E{r}"
     setup_print(ws, False, ctx, "ריכוז")
     return total_row, head_row
 

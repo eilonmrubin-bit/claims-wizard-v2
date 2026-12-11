@@ -41,6 +41,7 @@ import { usePreferences } from './preferences';
 import { EmploymentDetails } from './results/EmploymentDetails';
 import { ExcelExportButton } from './results/ExcelExportButton';
 import { ClaimExportButton } from './results/ClaimExportButton';
+import { withCurrentDetails } from './results/exportDelivery';
 import { SectionLabel } from './results/SectionLabel';
 
 const { Title } = Typography;
@@ -83,6 +84,8 @@ interface ResultsViewProps {
   };
   /** The case as it is in the form (saved in the full export, so the file can be loaded back) */
   input?: SSOTInput;
+  /** The open client: its earlier export files are replaced by new ones */
+  caseId?: string | null;
   vacationUsedDays?: VacationUsedDaysValue;
   onApplyVacationUsedDays?: (next: VacationUsedDaysValue) => void;
   recalculating?: boolean;
@@ -92,7 +95,7 @@ interface ResultsViewProps {
 // Main Component
 // ============================================================================
 
-const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays, onApplyVacationUsedDays, recalculating }) => {
+const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacationUsedDays, onApplyVacationUsedDays, recalculating }) => {
   const {
     claim_summary,
     rights_results,
@@ -203,11 +206,14 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
           <ClaimExportButton
             ssot={ssot}
             input={input}
+            caseId={caseId}
             workerName={claim_summary.employment_summary?.worker_name}
             defendantName={claim_summary.employment_summary?.defendant_name}
           />
           <ExcelExportButton
             ssot={ssot}
+            input={input}
+            caseId={caseId}
             workerName={claim_summary.employment_summary?.worker_name}
             defendantName={claim_summary.employment_summary?.defendant_name}
           />
@@ -256,7 +262,8 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
             afterLimitation={limitation_results?.per_right?.overtime?.claimable_amount}
             alternatives={overtime_alternatives}
             summary={claim_summary}
-            ssot={ssot}
+            ssot={input ? withCurrentDetails(ssot, input) : ssot}
+            caseId={caseId}
             windowStart={generalWindow?.effective_window_start}
             partialMonths={limitation_results?.per_right?.overtime?.partial_months}
           />

@@ -224,7 +224,7 @@ class TestOpenInWord:
 
     def test_open_off_windows_answers_the_file(self, monkeypatch):
         from app import winpaths
-        monkeypatch.setattr(winpaths, "save_and_open", lambda content, name, fp: None)  # as off Windows; the release build runs on Windows
+        monkeypatch.setattr(winpaths, "save_and_open", lambda content, name, fp, owner=None: None)  # as off Windows; the release build runs on Windows
         ssot = _computed_ssot(termination_reason="fired")
         response = client.post("/export/claim", json={"ssot": ssot, "open": True, "file_name": "כתב תביעה.docx"})
         assert response.status_code == 200
@@ -234,7 +234,7 @@ class TestOpenInWord:
         from app import winpaths
         opened = []
 
-        def fake_save(content, name, fp):
+        def fake_save(content, name, fp, owner=None):
             path = tmp_path / name
             path.write_bytes(content)
             opened.append(path)

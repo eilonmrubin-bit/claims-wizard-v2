@@ -1544,12 +1544,14 @@ def _export_fingerprint(payload: dict, file_name: str) -> str:
     The same case data gives the same fingerprint, so the file made earlier can be reopened as is.
     """
     import hashlib
+    # case_id is part of it: a file made for one client is never reused for another
     data = {k: v for k, v in payload.items() if k not in ("open", "file_name")}
     text = json.dumps(data, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(f"{__version__}|{Path(file_name).suffix.lower()}|{text}".encode("utf-8")).hexdigest()
 
 
-def _deliver_export(content: bytes, media_type: str, payload: Any, headers: dict[str, str] | None = None):
+def _deliver_export(content: bytes, media_type: str, payload: Any, headers: dict[str, str] | None = None,
+                    kind: str = "file"):
     """Answer an exported file.
 
     With {"open": true, "file_name": ...} on the Windows program: the file goes to
@@ -1568,8 +1570,11 @@ def _deliver_export(content: bytes, media_type: str, payload: Any, headers: dict
         if name and "." in name:
             fingerprint = _export_fingerprint(payload, name)
             program = "Excel" if name.lower().endswith(".xlsx") else "Word"
+            # One file of each kind per client: a new one deletes the previous (winpaths.save_export)
+            case_id = str(payload.get("case_id") or "").strip()
+            owner = f"{case_id}|{kind}" if case_id else None
             try:
-                saved = winpaths.save_and_open(content, name, fingerprint)
+                saved = winpaths.save_and_open(content, name, fingerprint, owner)
             except winpaths.FileInUse:
                 raise HTTPException(
                     status_code=409,
@@ -1633,6 +1638,7 @@ def export_excel_endpoint(payload: dict[str, Any] = Body(...)):
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         payload,
         {"X-Appendix-Mismatch": str(len(problems))},
+        kind="appendix",
     )
 
 
@@ -1655,6 +1661,7 @@ def export_alternatives_endpoint(payload: dict[str, Any] = Body(...)):
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         payload,
         {"X-Appendix-Mismatch": str(len(problems))},
+        kind="alternatives",
     )
 
 
@@ -1682,4 +1689,5 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
         content,
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         payload,
+        kind="claim",
     )
