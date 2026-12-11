@@ -207,18 +207,6 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
                     "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
             full += hd["claim_amount"]
             claim += hd["claim_amount"] * fr
-        # Agriculture / gardening: a temporary worker's months before the gate, 2% of the wage
-        for tp in y.get("temp_pay_months") or []:
-            if not tp.get("amount"):
-                continue
-            ms, me = month_bounds(tp["month"])
-            fr = ctx.frac(ms, me)
-            rs.add({"year": y["year"], "name": f"עובד זמני ({float(tp['rate']) * 100:g}% מהשכר)", "date": ms,
-                    "dow": "", "value": tp["monthly_wage"],
-                    "amount": (lambda rate: lambda r, L: f"={L['value']}{r}*{rate}")(float(tp["rate"])),
-                    "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
-            full += tp["amount"]
-            claim += tp["amount"] * fr
         if y.get("election_day_entitled") and y.get("election_day_value"):
             pending_election.append((rs.row, y))
             rs.add({"year": y["year"], "name": "יום בחירה", "date": None, "dow": "",
