@@ -44,10 +44,10 @@ def share_file_stem(input_data: dict[str, Any]) -> str:
     elif worker and defendant:
         stem = f"{worker} נגד {defendant}"
     else:
-        stem = worker or defendant or "תיק"
+        stem = worker or defendant or "לקוח"
     stem = INVALID_FILE_CHARS.sub("", stem)
     stem = " ".join(stem.split()).strip(" .")
-    return stem[:80].strip(" .") or "תיק"
+    return stem[:80].strip(" .") or "לקוח"
 
 
 def _free_path(folder: Path, stem: str, suffix: str) -> Path:
@@ -129,10 +129,10 @@ def import_case(content: str, mode: str = "ask") -> ImportResult:
     same id) or "copy" (keep both; the new one is saved as a copy).
     """
     if len(content.encode("utf-8")) > MAX_IMPORT_BYTES:
-        return ImportResult("invalid", message="הקובץ גדול מדי ואינו תיק של אשף התביעות.")
+        return ImportResult("invalid", message="הקובץ גדול מדי ואינו לקוח של אשף התביעות.")
     data = _parse(content)
     if data is None:
-        return ImportResult("invalid", message="הקובץ אינו תיק של אשף התביעות, או שהוא פגום.")
+        return ImportResult("invalid", message="הקובץ אינו לקוח של אשף התביעות, או שהוא פגום.")
 
     saved_with = cases.file_app_version(data)
     if saved_with > cases.parse_version(__version__):
@@ -163,7 +163,7 @@ def import_case(content: str, mode: str = "ask") -> ImportResult:
             new_id = str(uuid.uuid4())
             copy = json.loads(json.dumps(data))
             metadata = copy["input"].setdefault("case_metadata", {})
-            metadata["case_name"] = (incoming_name or "תיק") + COPY_SUFFIX
+            metadata["case_name"] = (incoming_name or "לקוח") + COPY_SUFFIX
             _write_case(new_id, copy)
             return ImportResult("copied", case_id=new_id, case_name=metadata["case_name"])
         return ImportResult(

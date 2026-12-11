@@ -32,8 +32,8 @@ export default class ErrorBoundary extends Component<Props, { failed: boolean }>
     return (
       <Result
         status="warning"
-        title="לא ניתן להציג את התיק"
-        subTitle="ייתכן שקובץ התיק פגום, או שחסרים בו נתונים."
+        title="לא ניתן להציג את הלקוח"
+        subTitle="ייתכן שקובץ הלקוח פגום, או שחסרים בו נתונים."
         extra={
           <Button type="primary" onClick={this.back}>
             {this.props.backText ?? 'טען מחדש'}

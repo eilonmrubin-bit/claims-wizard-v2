@@ -22,7 +22,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from . import __version__
-from .ssot import SSOT, SSOTInput
+from .ssot import SSOT, SSOTInput, DefendantDetails
 from .pipeline import run_full_pipeline
 from .errors import PipelineError
 from .request_validation import humanize_pipeline_errors, validate_calculate_request
@@ -50,7 +50,7 @@ logger = logging.getLogger(__name__)
 # A value in the request that cannot be read although it passed validation. The technical
 # reason goes to the log and to the error details, not into the sentence the user reads.
 INPUT_READ_ERROR_MESSAGE = (
-    "לא ניתן לקרוא חלק מנתוני התיק, ולכן החישוב לא בוצע. "
+    "לא ניתן לקרוא חלק מנתוני הלקוח, ולכן החישוב לא בוצע. "
     "פרטי השגיאה נרשמו ביומן התוכנה; יש לפנות לתמיכה."
 )
 
@@ -265,6 +265,28 @@ def _parse_claim_document(raw: Any):
             "sites", "employer_apartment", "own_apartment") else None,
         home_travel_cost=_positive_decimal(raw.get("home_travel_cost")),
         manual_items=items,
+    )
+
+
+DEFENDANT_ROLES = ("employer", "owner", "manpower", "user_company")
+
+
+def _parse_defendant(raw: Any, first: bool = False) -> DefendantDetails:
+    """One defendant. The first one's gender is claim_document.defendant_gender (None here);
+    a further defendant defaults to נתבע for a shareholder/manager, else נתבעת."""
+    raw = raw if isinstance(raw, dict) else {}
+    role = raw.get("role") if raw.get("role") in DEFENDANT_ROLES else "employer"
+    gender = raw.get("gender") if raw.get("gender") in ("male", "female") else None
+    if not first and gender is None:
+        gender = "male" if role == "owner" else "female"
+
+    def text(key: str) -> str | None:
+        v = raw.get(key)
+        return v if isinstance(v, str) else None
+
+    return DefendantDetails(
+        name=text("name"), id_number=text("id_number"), address=text("address"), notes=text("notes"),
+        role=role, gender=None if first else gender,
     )
 
 
@@ -531,12 +553,10 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
             last_name=personal.get("last_name"),
             birth_year=personal.get("birth_year", 0),
         ),
-        defendant_details=DefendantDetails(
-            name=defendant.get("name"),
-            id_number=defendant.get("id_number"),
-            address=defendant.get("address"),
-            notes=defendant.get("notes"),
-        ),
+        defendant_details=_parse_defendant(defendant, first=True),
+        additional_defendants=[
+            _parse_defendant(x) for x in (data.get("additional_defendants") or []) if isinstance(x, dict)
+        ],
         employment_periods=[
             parse_employment_period(ep)
             for ep in data.get("employment_periods", [])
@@ -1368,7 +1388,7 @@ def share_case_endpoint(case_id: str) -> dict:
     try:
         path = case_transfer.export_case(case_id, winpaths.desktop_dir())
     except (FileNotFoundError, ValueError):
-        raise HTTPException(status_code=404, detail="התיק לא נמצא. יש לשמור אותו ולנסות שוב.")
+        raise HTTPException(status_code=404, detail="הלקוח לא נמצא. יש לשמור אותו ולנסות שוב.")
     except OSError:
         raise HTTPException(status_code=500, detail="לא ניתן היה לשמור את הקובץ על שולחן העבודה.")
     shown = winpaths.show_in_explorer(path)

@@ -31,6 +31,7 @@ from typing import Any, Callable, Iterable
 
 from app.export.claim_docx_periods import PeriodSections
 from app.modules.salary_conversion import get_minimum_wage
+from app.export import claim_defendants
 from app.export.claim_grammar import apply_gender
 
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "claim_template.docx"
@@ -2054,8 +2055,16 @@ class Builder(PeriodSections):
         if h is not None:  # the father's heading (user chose it, 11.12.2026)
             replace_text_in_para(h, "פיצויי פיטורים שלא כדין", "פיצויים בגין פיטורים שלא כדין")
         tidy_punctuation(self.doc.root)
+        parties = claim_defendants.defendants(self.c.inp)
+        several = len(parties) > 1
+        if several:
+            claim_defendants.joint_requests(self, parties)
         apply_gender(self.doc.root, self.c.cd.get("plaintiff_gender") == "female",
-                     self.c.cd.get("defendant_gender") == "male")
+                     self.c.cd.get("defendant_gender") == "male",
+                     defendants_plural=several, defendants_female=all(x.female for x in parties))
+        if several:
+            claim_defendants.header(self, parties)
+            claim_defendants.insert_roles(self, parties, self.c.cd.get("plaintiff_gender") == "female")
         highlight_placeholders(self.doc.root)
         out = io.BytesIO()
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:

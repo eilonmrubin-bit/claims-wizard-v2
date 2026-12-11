@@ -145,13 +145,13 @@ const CaseList: React.FC<CaseListProps> = ({
       const data = await response.json();
 
       if (data.success) {
-        message.success('התיק נמחק בהצלחה');
+        message.success('הלקוח נמחק');
         loadCases();
       } else {
-        message.error(data.error || 'שגיאה במחיקת התיק');
+        message.error(data.error || 'שגיאה במחיקת הלקוח');
       }
     } catch (err) {
-      message.error('שגיאה במחיקת התיק');
+      message.error('שגיאה במחיקת הלקוח');
       console.error('Error deleting case:', err);
     } finally {
       setDeleteModal({ visible: false, caseId: '', caseName: '' });
@@ -208,21 +208,21 @@ const CaseList: React.FC<CaseListProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <Title level={4} style={{ margin: 0 }}>
               <FileOutlined style={{ marginLeft: 8 }} />
-              תיקים שמורים
+              לקוחות ותיקים
             </Title>
             <Space>
               <Button
                 icon={<FolderOpenOutlined />}
                 onClick={() => pickAndImportCase(handleSelectCase)}
               >
-                פתיחת תיק מקובץ
+                פתיחת לקוח מקובץ
               </Button>
               <Button
                 type="primary"
                 icon={<PlusOutlined />}
                 onClick={handleNewCase}
               >
-                תיק חדש
+                לקוח חדש
               </Button>
             </Space>
           </div>
@@ -230,33 +230,33 @@ const CaseList: React.FC<CaseListProps> = ({
         style={{ maxWidth: 800 }}
       >
         <Search
-          placeholder="חיפוש לפי שם תיק, שם עובד או שם נתבע..."
+          placeholder="חיפוש לפי שם לקוח, שם עובד או שם נתבע..."
           allowClear
           enterButton={<SearchOutlined />}
           size="large"
           value={searchQuery}
           onSearch={handleSearch}
           onChange={(e) => handleQueryChange(e.target.value)}
-          aria-label="חיפוש תיקים"
+          aria-label="חיפוש לקוחות"
           style={{ marginBottom: 16 }}
         />
   
         {loading ? (
           <div style={{ textAlign: 'center', padding: 40 }}>
-            <Spin size="large" tip="טוען תיקים..." />
+            <Spin size="large" tip="טוען לקוחות..." />
           </div>
         ) : loadError ? (
-          <Empty description="שגיאה בטעינת התיקים השמורים" image={Empty.PRESENTED_IMAGE_SIMPLE}>
+          <Empty description="שגיאה בטעינת רשימת הלקוחות" image={Empty.PRESENTED_IMAGE_SIMPLE}>
             <Button onClick={() => loadCases()}>נסה שוב</Button>
           </Empty>
         ) : cases.length === 0 ? (
           <Empty
-            description={searchQuery ? 'לא נמצאו תוצאות' : 'אין תיקים עדיין'}
+            description={searchQuery ? 'לא נמצאו תוצאות' : 'אין לקוחות עדיין'}
             image={Empty.PRESENTED_IMAGE_SIMPLE}
           >
             {!searchQuery && (
               <Button type="primary" icon={<PlusOutlined />} onClick={handleNewCase}>
-                צור תיק חדש
+                לקוח חדש
               </Button>
             )}
           </Empty>
@@ -323,8 +323,8 @@ const CaseList: React.FC<CaseListProps> = ({
                         {caseTitle(item)}
                       </Text>
                       {item.has_results && (
-                        <Tooltip title="התיק חושב.">
-                          <CheckCircleFilled className="case-calculated" aria-label="התיק חושב" />
+                        <Tooltip title="הלקוח חושב.">
+                          <CheckCircleFilled className="case-calculated" aria-label="הלקוח חושב" />
                         </Tooltip>
                       )}
                     </Space>
@@ -377,7 +377,7 @@ const CaseList: React.FC<CaseListProps> = ({
         )}
   
         <Modal
-          title="מחיקת תיק"
+          title="מחיקת לקוח"
           open={deleteModal.visible}
           onOk={handleDelete}
           onCancel={() => setDeleteModal({ visible: false, caseId: '', caseName: '' })}
@@ -387,7 +387,7 @@ const CaseList: React.FC<CaseListProps> = ({
           okButtonProps={{ autoFocus: true }}
         >
           <p>
-            האם למחוק את התיק "<bdi>{deleteModal.caseName}</bdi>"?
+            האם למחוק את הלקוח "<bdi>{deleteModal.caseName}</bdi>"?
           </p>
           <p style={{ color: 'var(--c-danger)' }}>
             פעולה זו אינה ניתנת לביטול.
@@ -403,7 +403,7 @@ const CaseList: React.FC<CaseListProps> = ({
 function caseTitle(item: { case_name?: string | null; worker_name?: string | null; defendant_name?: string | null }): string {
   if (item.case_name) return item.case_name;
   if (item.worker_name) return item.defendant_name ? `${item.worker_name} נ' ${item.defendant_name}` : item.worker_name;
-  return 'תיק ללא שם';
+  return 'לקוח ללא שם';
 }
 
 export default CaseList;

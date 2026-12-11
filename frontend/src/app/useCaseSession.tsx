@@ -76,7 +76,7 @@ export function useCaseSession({
       onCaseLoaded(input, res.cache?.ssot ? 'fresh' : res.version_changed || res.results_outdated ? 'recalculate' : 'none');
       return true;
     }
-    message.error(res.error || 'שגיאה בטעינת התיק');
+    message.error(res.error || 'שגיאה בטעינת הלקוח');
     return false;
   };
 
@@ -115,7 +115,7 @@ export function useCaseSession({
     if (!confirmUnsaved) { leave(target); return; }
     const m = modal.confirm({
       title: 'שינויים לא שמורים',
-      content: 'לשמור את השינויים בתיק?',
+      content: 'לשמור את השינויים בלקוח?',
       okText: 'שמור',
       cancelText: 'ביטול',
       autoFocusButton: 'ok',
@@ -135,11 +135,11 @@ export function useCaseSession({
   };
 
   // Window title (single source): page, case name, unsaved marker
-  const caseTitle = formData.case_metadata?.case_name || 'תיק ללא שם';
+  const caseTitle = formData.case_metadata?.case_name || 'לקוח ללא שם';
   useEffect(() => {
     const page =
       viewMode === 'home' ? null
-      : viewMode === 'list' ? 'תיקים שמורים'
+      : viewMode === 'list' ? 'לקוחות ותיקים'
       : `${hasUnsavedChanges ? '* ' : ''}${caseTitle}${editorTab === 'json' ? ' · קובץ נתונים' : ''}`;
     document.title = page ? `${page} – אשף התביעות` : 'אשף התביעות';
   }, [viewMode, editorTab, caseTitle, hasUnsavedChanges]);

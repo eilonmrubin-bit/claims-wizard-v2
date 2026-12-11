@@ -7,9 +7,9 @@ export const BREAK_LAW_NOTE =
   'התוכנה אינה מוסיפה הפסקה מעצמה.';
 
 export const FORM_SECTIONS: FormSection[] = [
-  { key: 'case', title: 'פרטי תיק' },
+  { key: 'case', title: 'פרטי לקוח' },
   { key: 'personal', title: 'פרטי עובד' },
-  { key: 'defendant', title: 'פרטי נתבע' },
+  { key: 'defendant', title: 'נתבעים' },
   { key: 'employment', title: 'תקופות העסקה' },
   { key: 'patterns', title: 'דפוסי עבודה' },
   { key: 'salary', title: 'מדרגות שכר' },

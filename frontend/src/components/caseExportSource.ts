@@ -14,7 +14,7 @@ export interface CaseExportSource {
   input: SSOTInput;
 }
 
-const FAIL = 'לא ניתן היה להכין את הקובץ. יש לפתוח את התיק ולחשב אותו מחדש.';
+const FAIL = 'לא ניתן היה להכין את הקובץ. יש לפתוח את הלקוח ולחשב אותו מחדש.';
 
 export async function loadCaseForExport(caseId: string): Promise<CaseExportSource | null> {
   try {

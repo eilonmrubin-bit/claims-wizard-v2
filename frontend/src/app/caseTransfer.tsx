@@ -20,7 +20,7 @@ interface ImportResult {
 
 type ImportSource = { content: string } | { token: string };
 
-const shownName = (name: string | null) => (name ? `"${name}"` : 'התיק');
+const shownName = (name: string | null) => (name ? `"${name}"` : 'הלקוח');
 
 async function postImport(source: ImportSource, mode: 'ask' | 'replace' | 'copy'): Promise<ImportResult | null> {
   try {
@@ -42,24 +42,24 @@ async function postImport(source: ImportSource, mode: 'ask' | 'replace' | 'copy'
 export async function importCase(source: ImportSource, onOpen: (caseId: string) => void, mode: 'ask' | 'replace' | 'copy' = 'ask'): Promise<void> {
   const result = await postImport(source, mode);
   if (!result) {
-    message.error('קליטת התיק נכשלה');
+    message.error('קליטת הלקוח נכשלה');
     return;
   }
   switch (result.status) {
     case 'imported':
     case 'replaced':
     case 'copied':
-      message.success(`${shownName(result.case_name)} נקלט ונשמר בתיקים השמורים.`);
+      message.success(`${shownName(result.case_name)} נקלט ונשמר ברשימת הלקוחות.`);
       onOpen(result.case_id!);
       return;
     case 'exists':
-      message.info(`${shownName(result.case_name)} כבר נמצא אצלך בדיוק כפי שהוא, ולכן נפתח התיק הקיים.`);
+      message.info(`${shownName(result.case_name)} כבר נמצא אצלך בדיוק כפי שהוא, ולכן הוא נפתח.`);
       onOpen(result.case_id!);
       return;
     case 'conflict': {
       const modal = Modal.confirm({
-        title: 'התיק כבר קיים אצלך, עם נתונים אחרים',
-        content: `${shownName(result.case_name)} נמצא כבר בתיקים השמורים, והקובץ שהתקבל שונה ממנו. מה לעשות?`,
+        title: 'הלקוח כבר קיים אצלך, עם נתונים אחרים',
+        content: `${shownName(result.case_name)} נמצא כבר ברשימת הלקוחות, והקובץ שהתקבל שונה ממנו. מה לעשות?`,
         okText: 'לשמור את שניהם',
         cancelText: 'ביטול',
         onOk: () => importCase(source, onOpen, 'copy'),
