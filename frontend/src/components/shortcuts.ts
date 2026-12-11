@@ -12,6 +12,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { action: 'בטל', combos: [['Ctrl', 'Z']] },
       { action: 'בצע שוב', combos: [['Ctrl', 'Y'], ['Ctrl', 'Shift', 'Z']] },
       { action: 'מסך מלא', combos: [['F11']] },
+      { action: 'גודל תצוגה', combos: [['Ctrl', 'גלגלת העכבר']] },
     ],
   },
   {

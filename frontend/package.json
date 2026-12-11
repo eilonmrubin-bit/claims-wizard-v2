@@ -12,8 +12,12 @@
   },
   "dependencies": {
     "@ant-design/icons": "^6.1.0",
+    "@fontsource/alef": "^5.3.1",
+    "@fontsource/assistant": "^5.3.1",
     "@fontsource/frank-ruhl-libre": "^5.3.1",
     "@fontsource/heebo": "^5.3.1",
+    "@fontsource/noto-serif-hebrew": "^5.3.1",
+    "@fontsource/rubik": "^5.3.1",
     "antd": "^6.3.0",
     "dayjs": "^1.11.19",
     "react": "^19.2.0",
