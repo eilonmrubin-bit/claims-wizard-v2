@@ -48,11 +48,11 @@ def test_used_days_reduce_claimable_amount_end_to_end():
     assert vac0.deduct_used_days is False
     assert lim0.full_amount == vac0.grand_total_value
 
-    # Filing 2025-01-01: the freeze periods stretch the window into 2021, so 2021 is
-    # partly claimable. Default order deducts from that claimable part first.
+    # Employment ended 31.12.2023: the window starts 01.01.2020 (minus the freeze), so the
+    # whole employment is claimable. Default order deducts from the oldest claimable year.
     vac, lim = _run({"vacation": {"deduct_used_days": True, "used_days_total": "5"}})
     y2021 = next(y for y in vac.years if y.year == 2021)
-    assert 0 < y2021.claimable_fraction < 1
+    assert y2021.claimable_fraction == 1
     assert vac.used_days_order == "claim_period_only"
     assert y2021.used_days_applied == Decimal("5")
     assert vac.grand_total_used_days == Decimal("5")

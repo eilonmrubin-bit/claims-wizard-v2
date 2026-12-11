@@ -67,12 +67,15 @@ def compute_general_base_window(filing_date: date) -> date:
         return date(filing_date.year - 7, filing_date.month, filing_date.day - 1)
 
 
-def compute_vacation_base_window(filing_date: date) -> date:
+def compute_vacation_base_window(anchor: date) -> date:
     """Compute base window start for vacation limitation (3+שוטף).
 
-    Rule: January 1st of (filing_year - 3)
+    Rule: January 1st of (anchor_year - 3), where the anchor is the last day of
+    employment (Annual Leave Law §§7, 31; ע"ע 547/06; user decision 11.12.2026).
+    The pipeline passes the end of employment (or the filing date, if earlier) as the
+    config's filing_date for this type.
     """
-    return date(filing_date.year - 3, 1, 1)
+    return date(anchor.year - 3, 1, 1)
 
 
 # Default limitation types

@@ -145,14 +145,15 @@ interface VacationBreakdownProps {
   vacation: VacationResult;
   limitation?: LimitationRightResult;
   vacationWindow?: LimitationWindow;
-  filingDate?: string;
+  /** Last day of employment: the vacation window counts back from it */
+  employmentEnd?: string;
   usedDays?: VacationUsedDaysValue;
   appliedUsedDays?: VacationUsedDaysValue;
   onApplyUsedDays?: (next: VacationUsedDaysValue) => void;
   recalculating?: boolean;
 }
 
-export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitation, vacationWindow, filingDate, usedDays, appliedUsedDays, onApplyUsedDays, recalculating }) => {
+export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitation, vacationWindow, employmentEnd, usedDays, appliedUsedDays, onApplyUsedDays, recalculating }) => {
   const [showDaysTable, setShowDaysTable] = useState(false);
   const deducting = !!vacation.deduct_used_days;
 
@@ -499,16 +500,16 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
           borderRadius: 8, border: '1px solid rgba(154, 123, 47,0.2)',
         }}>
           <Text strong style={{ color: 'var(--c-text-2)', display: 'block', marginBottom: 12, fontSize: 15 }}>
-            התיישנות חופשה: שלוש שנים אחורה מיום ההגשה, והשנה השוטפת
+            התיישנות חופשה: שלוש השנים הקלנדריות שלפני שנת סיום העבודה, ושנת הסיום עצמה
           </Text>
 
           {/* שורת מידע ראשית */}
           <Row gutter={[16, 8]} style={{ marginBottom: 12 }}>
             <Col span={12}>
               <div style={{ padding: '8px 12px', background: 'var(--c-surface)', borderRadius: 6, border: '1px solid var(--c-border)' }}>
-                <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>תאריך הגשת תביעה</Text>
+                <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>סיום העבודה</Text>
                 <Text strong className="ltr-number" style={{ fontSize: 14 }}>
-                  {filingDate ? formatDate(filingDate) : '—'}
+                  {employmentEnd ? formatDate(employmentEnd) : '—'}
                 </Text>
               </div>
             </Col>

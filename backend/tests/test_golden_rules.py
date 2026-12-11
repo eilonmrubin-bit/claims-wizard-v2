@@ -224,7 +224,8 @@ class TestOvertimeWeek:
 
 # =============================================================================
 # 4. Long case: 01.01.2017–31.12.2024, Sun–Fri 07:00–14:00 (6-day, 42 h), 50 ₪/h, fired,
-#    filed 10.05.2026 → general window from 08.11.2018, vacation from 02.07.2022
+#    filed 10.05.2026 → general window from 08.11.2018; vacation from 02.07.2020 (01.01.2021, the
+#    3 years before the year employment ended, − 183 freeze days; user decision 11.12.2026)
 # =============================================================================
 
 class TestEightYearsSixDayWeek:
@@ -236,17 +237,17 @@ class TestEightYearsSixDayWeek:
 
     def test_limitation_windows(self, ssot):
         w = {x.type_id: x.effective_window_start for x in ssot.limitation_results.windows}
-        # §4: 10.05.2019 − 183 freeze days; 01.01.2023 − 183
+        # §4: 10.05.2019 − 183 freeze days; vacation: 01.01.2021 (employment ended 2024) − 183
         assert w["general"] == date(2018, 11, 8)
-        assert w["vacation"] == date(2022, 7, 2)
+        assert w["vacation"] == date(2020, 7, 2)
 
     def test_vacation(self, ssot):
         # §9: daily 7 × 50 = 350. Seniority 1–5 → 14, 6 → 16 (2022), 7 → 18, 8 → 19 (6-day law table)
         # full = 5 × 4,900 + 5,600 + 6,300 + 6,650 = 43,050
-        # claim = 5,600 × 183/365 + 6,300 + 6,650 = 15,757.67
+        # claim = 4,900 × 183/366 (2020 from 02.07) + 4,900 (2021) + 5,600 + 6,300 + 6,650 = 25,900
         full, lim = amounts(ssot)["vacation"]
         assert near(full, 43050)
-        assert near(lim, "15757.67")
+        assert near(lim, 25900)
 
     def test_recreation(self, ssot):
         # §8 rows 5,6,6,7,7,7,7,7; 378 until 06.2023, 418 from 07.2023 (2023 split 181/184 days)
@@ -488,8 +489,8 @@ def test_monthly_salary_holidays_off_by_default_and_on_by_toggle():
 # =============================================================================
 
 @pytest.mark.parametrize("order,used,full,claim", [
-    ("claim_period_only", 20, 36050, "8757.67"),      # 8.02 days of 2022 + 11.98 of 2023, × 350
-    ("oldest_first", 20, 36050, "15757.67"),          # taken from 2017–2018, claim unchanged
+    ("claim_period_only", 20, 36050, 18900),          # 7 claimable days of 2020 + 13 of 2021, × 350
+    ("oldest_first", 20, 36050, 25900),               # taken from 2017–2018, claim unchanged
     ("oldest_first", 100, 8050, 8050),                # 2017–2023 consumed except 4 days of 2023
 ])
 def test_used_vacation_days(order, used, full, claim):
@@ -614,7 +615,19 @@ def test_freeze_partly_before_window():
     s = run(date(2015, 1, 1), date(2023, 9, 30), filing=date(2031, 1, 1))
     w = {x.type_id: x.effective_window_start for x in s.limitation_results.windows}
     assert w["general"] == date(2023, 7, 2)
-    assert w["vacation"] == date(2028, 1, 1)
+    # vacation: employment ended 30.09.2023 and the claim was filed more than 3 years later
+    # (Annual Leave Law §31) → nothing claimable: the window starts after the last day
+    assert w["vacation"] == date(2023, 10, 1)
+    assert amounts(s)["vacation"][1] == 0
+
+
+def test_vacation_filed_within_three_years_of_termination():
+    # ended 30.09.2023, filed 01.03.2027: 3 years back = 01.03.2024, minus the freeze (183 days)
+    # → 01.09.2023 ≤ 30.09.2023 → claimable from 01.01.2020
+    s = run(date(2015, 1, 1), date(2023, 9, 30), filing=date(2027, 3, 1))
+    w = {x.type_id: x.effective_window_start for x in s.limitation_results.windows}
+    assert w["vacation"] == date(2020, 1, 1)
+    assert amounts(s)["vacation"][1] > 0
 
 
 # =============================================================================

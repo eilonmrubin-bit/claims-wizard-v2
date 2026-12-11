@@ -262,9 +262,10 @@ Same table as agriculture (agriculture order 2001 §24–25).
 ## §Limitation
 
 Vacation uses **`limitation_type_id = "vacation"`**:
-- Window start: `date(filing_date.year - 3, 1, 1)`
-- Freeze periods apply (same mechanism as general limitation)
-- A calendar year is claimable if: `vacation_window_start <= year_end <= filing_date`
+- Window start: `date(employment_end.year - 3, 1, 1)` — the three calendar years before the year employment ended, plus that year (user decision 11.12.2026; Annual Leave Law §§7, 31; ע"ע 547/06). Not the filing date.
+- Freeze periods apply (same mechanism as general limitation), walking back from the end of employment
+- **Late filing (§31):** if the claim was filed more than 3 years after the end of employment (freezes not counted: the cutoff = 3 years back from filing, walked back like the general window), nothing is claimable: the window starts the day after the last day of employment.
+- A calendar year is claimable if: `vacation_window_start <= year_end`
 
 See: `docs/skills/limitation/SKILL.md` §Vacation.
 

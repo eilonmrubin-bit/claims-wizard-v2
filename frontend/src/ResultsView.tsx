@@ -397,7 +397,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
             vacation={rights_results.vacation}
             limitation={limitation_results?.per_right?.vacation}
             vacationWindow={limitation_results?.windows?.find(w => w.type_id === 'vacation')}
-            filingDate={limitation_results?.timeline_data?.filing_date}
+            employmentEnd={total_employment?.last_day}
             usedDays={vacationUsedDays}
             appliedUsedDays={ssot.input ? readUsedDays(ssot.input.right_specific_inputs) : undefined}
             onApplyUsedDays={onApplyVacationUsedDays}
