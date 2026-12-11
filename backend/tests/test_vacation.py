@@ -146,17 +146,17 @@ def test_case_1_general_5day_3_full_years():
 # Test Case 2: Cleaning, partial first/last year, industry seniority
 # =============================================================================
 
-def test_case_2_cleaning_partial_years_industry_seniority():
+def test_case_2_cleaning_partial_years_employer_seniority():
     """
-    Case 2 from SKILL.md: Cleaning, partial first/last year, industry seniority 12m
+    Case 2 from SKILL.md: Cleaning, partial first/last year, employer seniority
+    (order 2014 §15, user decision 11.12.2026: prior industry seniority not counted)
 
     Employment: 2021-04-01 – 2023-09-30, prior=12m (1y), 5-day
-    Cleaning uses industry seniority
 
     Expected:
-    - Year 2021 (Apr-Dec): seniority=floor(12/12)+1=2 → 10 days × partial_fraction
-    - Year 2022 (full year): seniority=floor(21/12)+1=2 → 10 days × 1.0
-    - Year 2023 (Jan-Sep): seniority=floor(33/12)+1=3 → 11 days × partial_fraction
+    - Year 2021 (Apr-Dec): seniority 1 → 12 days (law) × partial_fraction
+    - Year 2022 (full year): seniority floor(9/12)+1=1 → 12 days × 1.0
+    - Year 2023 (Jan-Sep): seniority floor(21/12)+1=2 → 12 days × partial_fraction
 
     partial_fraction = actual_work_days / full_year_work_days (not simply months!)
     """
@@ -182,12 +182,12 @@ def test_case_2_cleaning_partial_years_industry_seniority():
 
     assert result.entitled is True
     assert result.industry == "cleaning"
-    assert result.seniority_basis == "industry"
+    assert result.seniority_basis == "employer"
     assert len(result.years) == 3
 
-    # Year 2021: partial (Apr-Dec), seniority=2 (12m prior / 12 + 1)
+    # Year 2021: partial (Apr-Dec), seniority 1 (prior industry seniority not counted)
     assert result.years[0].year == 2021
-    assert result.years[0].seniority_years == 2  # floor(12/12)+1 = 2
+    assert result.years[0].seniority_years == 1
     assert result.years[0].is_partial is True
     # partial_fraction should be actual_work_days / full_year_work_days
     # For Apr-Dec in a 5-day week: ~196 work days out of ~261 full year
@@ -198,14 +198,14 @@ def test_case_2_cleaning_partial_years_industry_seniority():
 
     # Year 2022: full year, seniority=2 (still in range)
     assert result.years[1].year == 2022
-    assert result.years[1].seniority_years == 2  # floor(21/12)+1 = 2
+    assert result.years[1].seniority_years == 1  # floor(9/12)+1 = 1
     assert result.years[1].is_partial is False
     assert result.years[1].partial_fraction is None  # None for full years
     assert result.years[1].entitled_days == Decimal("12")  # max(cleaning 10, law 12) × 1.0
 
-    # Year 2023: partial (Jan-Sep), seniority=3
+    # Year 2023: partial (Jan-Sep), seniority 2
     assert result.years[2].year == 2023
-    assert result.years[2].seniority_years == 3  # floor(33/12)+1 = 3
+    assert result.years[2].seniority_years == 2  # floor(21/12)+1 = 2
     assert result.years[2].is_partial is True
     # partial_fraction for Jan-Sep: ~196 work days out of ~261 full year
     assert result.years[2].partial_fraction is not None
@@ -660,17 +660,18 @@ def test_statutory_floor_construction_first_years():
 
 
 def test_industry_table_wins_when_higher():
-    """Cleaning seniority 9+ gives 23 days (5-day) — above the law, kept as is."""
-    start = date(2023, 1, 1)
+    """Cleaning seniority 9+ at the employer gives 23 days (5-day) — above the law, kept as is."""
+    start = date(2015, 1, 1)
     end = date(2023, 12, 31)
     result = compute_vacation(
         employment_periods=[make_employment_period(start, end)],
         work_patterns=[make_work_pattern(start, end, [0, 1, 2, 3, 4])],
         period_month_records=make_period_month_records(start, end, Decimal("400")),
         industry="cleaning",
-        seniority_totals=make_seniority_totals(prior_months=96),
+        seniority_totals=make_seniority_totals(prior_months=0),
     )
-    assert result.years[0].weighted_base_days == Decimal("23")
+    assert result.years[-1].seniority_years == 9
+    assert result.years[-1].weighted_base_days == Decimal("23")
 
 
 # =============================================================================

@@ -71,6 +71,11 @@ VACATION_DAYS_TABLES: dict[str, list[tuple[int, int, int, int]]] = {
         (1, 2, 12, 12), (3, 4, 13, 13), (5, 5, 14, 14),
         (6, 8, 19, 19), (9, 999, 26, 26),
     ],
+    # Halls 2008 (order to CA 7014/2006, §36): the metal table, by seniority at the employer
+    "halls": [
+        (1, 2, 12, 10), (3, 4, 13, 11), (5, 5, 14, 12),
+        (6, 8, 19, 17), (9, 999, 26, 23),
+    ],
     # Gardening: the agriculture order 2001 covers "גננות נוי ומשתלות"
     "gardening": [
         (1, 3, 12, 12), (4, 6, 16, 16), (7, 9, 20, 20),
@@ -98,7 +103,7 @@ def _lookup_base_days(
     an industry table never gives fewer days than the law (vacation/SKILL.md §Statutory Floor).
 
     Args:
-        industry: general | construction | agriculture | cleaning | metal | wood | wood_large | garages | gardening
+        industry: general | construction | agriculture | cleaning | metal | wood | wood_large | garages | gardening | halls
         seniority_years: Years of seniority for the industry table (1-based)
         week_type: "five_day" | "six_day"
         is_55_plus: For construction, whether worker is 55+ and seniority >= 11
@@ -513,7 +518,9 @@ def compute_vacation(
         return VacationResult(entitled=False)
 
     # Determine seniority basis
-    uses_industry_seniority = industry in ("construction", "cleaning")
+    # Cleaning: seniority "at the employer or at the workplace" (order 2014 §15, user
+    # decision 11.12.2026) → employer; construction only by industry seniority
+    uses_industry_seniority = industry == "construction"
     seniority_basis = "industry" if uses_industry_seniority else "employer"
 
     # Find employment date range

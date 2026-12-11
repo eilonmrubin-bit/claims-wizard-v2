@@ -80,13 +80,14 @@ RIGHT_LABELS = {
     "travel": ("החזר הוצאות נסיעה", "דמי נסיעות"),
     "salary_completion": ("השלמה לשכר מינימום", "השלמה לשכר מינימום"),
     "meal_allowance": ('אש"ל', 'אש"ל'),
+    "seniority_bonus": ("תוספת ותק", "תוספת ותק"),
     "section_26": ("פיצויים לדוגמה לפי חוק הגנת השכר", "פיצויים לפי סעיף 26"),
     "notice_law": ("פיצויים לפי חוק הודעה לעובד", "פיצויים לפי חוק הודעה לעובד"),
 }
 # סדר הרכיבים בסיכום ובמהות התביעה (כמו בתבנית)
 SUMMARY_ORDER = ["unpaid_wages", "overtime", "severance",
                  "pension", "training_fund", "recreation", "vacation", "holidays", "travel",
-                 "salary_completion", "meal_allowance", "section_26", "notice_law",
+                 "salary_completion", "meal_allowance", "seniority_bonus", "section_26", "notice_law",
                  "prior_notice", "unlawful_dismissal"]  # last, as in the causes (user, 10.12.2026)
 MANUAL_IDS = ["unpaid_wages", "prior_notice", "unlawful_dismissal", "section_26", "notice_law"]
 # Default amounts when the component is included and no amount was typed (user, 10.12.2026)
@@ -124,10 +125,11 @@ FRAMEWORK_TEXT: dict[str, list[str]] = {
     ],
     "cleaning": [
         'על הצדדים חל צו ההרחבה בענף הניקיון לפי חוק הסכמים קיבוציים, התשי"ז-1957 (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'צו ההרחבה קובע כי זכויות העובד בחופשה שנתית ובדמי הבראה ייקבעו בהתאם לוותקו בענף, ובכלל זה ותק שצבר אצל מעסיקים אחרים בענף.',
-        'על פי צו ההרחבה, זכאי היה התובע, מיום עבודתו הראשון, להפרשות מעסיק לתגמולים בשיעור 7.5% ולרכיב פיצויים בשיעור 8.33%, וכן להפרשת פיצויים בשיעור 6% מהתשלום בעד שעות נוספות ובשיעור 8.33% מדמי ההבראה.',
+        'צו ההרחבה קובע כי זכויות העובד בחופשה שנתית ובדמי הבראה ייקבעו בהתאם לוותקו אצל המעסיק או במקום העבודה.',
+        'על פי סעיף 9 לצו ההרחבה, זכאי היה התובע, מיום עבודתו הראשון, להפרשות מעסיק לתגמולים בשיעור 7.5% ולרכיב פיצויים בשיעור 8.33% משכרו (לרבות תוספת ותק) ומדמי ההבראה, להפרשות מעסיק לתגמולים בשיעור 7.5% ולפיצויים בשיעור 6% מהתשלום בעד עבודה בשעות נוספות וביום המנוחה, ולהפרשת מעסיק לתגמולים בשיעור 5% מקצובת הנסיעה.',
         'על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק, משכרו בתוספת דמי ההבראה.',
         'על פי צו ההרחבה, זכאי התובע לדמי הבראה מיום עבודתו הראשון, ללא תקופת המתנה.',
+        'על פי סעיף 7 לצו ההרחבה, זכאי התובע לתוספת ותק בסך 0.35 ₪ לכל שעת עבודה החל מהשנה השנייה לעבודתו אצל המעסיק, ובסך 0.46 ₪ לכל שעת עבודה החל מהשנה השישית.',
         'עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג בשנה, ובלבד שאלה לא חלו ביום המנוחה השבועית של העובד.',
     ],
     "agriculture": [
@@ -171,6 +173,16 @@ FRAMEWORK_TEXT: dict[str, list[str]] = {
         'על פי צו ההרחבה, זכאי התובע לחופשה שנתית ולדמי הבראה בהתאם לוותקו אצל הנתבעת ולפי הטבלאות הקבועות בצו.',
         'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
         'על פי צו ההרחבה, זכאי התובע לתשלום עבור 10 ימי חג בשנה (9 ימי חג ויום בחירה אחד) מיום עבודתו הראשון, לרבות חגים החלים בשבת.',
+    ],
+    # Halls 2008: the order extending the general collective agreement 7014/2006 (19.2.2006),
+    # signed 16.3.2008; wording drafted 11.12.2026, pending the user's approval of the rules
+    "halls": [
+        'על הצדדים חל צו ההרחבה בענף אולמות וגני אירועים בישראל לפי חוק הסכמים קיבוציים, התשי"ז-1957, המרחיב את ההסכם הקיבוצי הכללי מיום 19.2.2006 (מס\' 7014/2006) (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
+        'על פי סעיפים 36 ו-42 לצו ההרחבה, זכאי התובע לחופשה שנתית ולדמי הבראה בהתאם לוותקו אצל הנתבעת ולפי הטבלאות הקבועות בצו.',
+        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
+        'על פי סעיף 30 לצו ההרחבה, עובד שעבד שלושה חודשים זכאי לתשלום מלא עבור 9 ימי חג בשנה, ובלבד שלא נעדר ביום שלפני החג וביום שאחריו, ועובד בשכר יומי או שעתי אינו זכאי לתשלום עבור חג החל בשבת.',
+        'על פי סעיפים 16 ו-22 לצו ההרחבה, משמרת לילה בת 6 שעות נחשבת ליום עבודה מלא, והגמול בעד שעות נוספות במשמרת לילה משתלם לאחר 6 שעות עבודה.',
+        'על פי סעיפים 59 ו-60 לצו ההרחבה, זכאי התובע להחזר הוצאות נסיעה לפי צו ההרחבה הכללי, ובעד יום עבודה מפוצל זכאי הוא לדמי נסיעה בסכום כפול.',
     ],
 }
 
@@ -836,7 +848,7 @@ class Builder(PeriodSections):
 
     # Seniority tables in the framework: only the rows the plaintiff's seniority reaches
     # (user, 11.12.2026: "a worker of 7 years: seniority tables only up to the relevant seniority")
-    SENIORITY_WORD = {"construction": "ותק ענפי", "cleaning": "ותק ענפי"}
+    SENIORITY_WORD = {"construction": "ותק ענפי"}
 
     def training_6y_clause(self) -> bool:
         st = self.c.s.get("seniority_totals") or {}
@@ -1138,7 +1150,12 @@ class Builder(PeriodSections):
                 continue
             seen.add(m)
             typ = "monthly" if r.get("minimum_wage_type") == "monthly" else "hourly"
-            key = (typ, get_minimum_wage(date(m[0], m[1], 1), typ))
+            if r.get("minimum_source") == "tariff" and r.get("tariff_monthly"):
+                # construction tariff (industry minimum, §18; an hour = 1/182, §19(b))
+                tm = float(r["tariff_monthly"])
+                key = (typ, tm if typ == "monthly" else tm / 182, int(r.get("tariff_grade") or 1))
+            else:
+                key = (typ, get_minimum_wage(date(m[0], m[1], 1), typ), None)
             prev = groups[-1] if groups else None
             consecutive = prev is not None and (
                 (prev["months"][-1][0] * 12 + prev["months"][-1][1]) + 1 == m[0] * 12 + m[1])
@@ -1172,16 +1189,16 @@ class Builder(PeriodSections):
         proto = rows[0]
         idx = list(table).index(proto)
         unit = {"hourly": "לשעה", "daily": "ליום", "monthly": "לחודש"}
-        source = "צו ההרחבה בענף הבנייה" if c.industry == "construction" else "חוק שכר מינימום, התשמ\"ז-1987"
         for k, g in enumerate(groups):
             tr = copy.deepcopy(proto)
             _strip_ids(tr)
             ms = g["months"]
             fill(tr, "תקופה", f"{ym(ms[0])}-{ym(ms[-1])}" if len(ms) > 1 else ym(ms[0]))
             fill(tr, "מס' חודשים", str(len(ms)))
-            typ, val = g["key"]
+            typ, val, grade = g["key"]
             fill(tr, "שכר מינימום יומי/שעתי", f"{money(float(val or 0))} ₪ {unit.get(typ or '', '')}".strip())
-            fill(tr, "מקור נורמטיבי", source)
+            fill(tr, "מקור נורמטיבי", f"צו ההרחבה בענף הבנייה (שכר תעריפי, דרגה {grade})" if grade
+                 else "חוק שכר מינימום, התשמ\"ז-1987")
             table.insert(idx + k, tr)
         table.remove(proto)
 
@@ -1446,7 +1463,19 @@ class Builder(PeriodSections):
         if p is not None:
             lines = [self.calc_line((f"{self.run_label(rr_, k)}: " if len(rr_) > 1 else "")
                                     + f"{pct(rate)} * {money(b)} ₪ = {money(rate * b)} ₪") for k, (_, rate, b) in enumerate(rr_)]
-            if len(rr_) > 1:
+            # Cleaning order §9(b) (user decision 11.12.2026): recreation, OT / rest-day pay, travel
+            extra = [(label, rate, sum(float(m.get(base) or 0) * f for m in months
+                                       if (f := c.mfrac(m["month"])) > 0))
+                     for label, base, rate in (("דמי הבראה", "recreation_base", 0.075),
+                                               ("תשלום בעד שעות נוספות ועבודה ביום המנוחה", "ot_base", 0.075),
+                                               ("קצובת נסיעה", "travel_base", 0.05),
+                                               ("תוספת ותק", "seniority_bonus_base", 0.075))]
+            extra = [x for x in extra if x[2] > 0.005]
+            if extra:
+                lines.append(self.item("בנוסף, בהתאם לסעיף 9 לצו ההרחבה זכאי התובע להפרשות לתגמולים גם בגין:"))
+                lines += [self.calc_line(f"{label}: {pct(rate)} * {money(b)} ₪ = {money(rate * b)} ₪")
+                          for label, rate, b in extra]
+            if len(rr_) > 1 or extra:
                 lines += self.totals("pension", deductions_here=False)
             self.doc.insert_after(p, lines)
             self.doc.remove(p)
@@ -1812,7 +1841,9 @@ class Builder(PeriodSections):
         if c.claimed("salary_completion"):
             sc = c.rr.get("salary_completion") or {}
             new.append(self.heading("השלמה לשכר מינימום:"))
-            new.append(self.item("שכרו של התובע נפל משכר המינימום בחודשים המפורטים להלן, ולכן זכאי הוא להשלמת שכרו, כדלהלן:"))
+            tariff = any(r.get("minimum_source") == "tariff" for r in c.s.get("period_month_records") or [])
+            below = "משכר המינימום או מהשכר התעריפי לפי צו ההרחבה בענף הבנייה" if tariff else "משכר המינימום"
+            new.append(self.item(f"שכרו של התובע נפל {below} בחודשים המפורטים להלן, ולכן זכאי הוא להשלמת שכרו, כדלהלן:"))
             for m in sorted(sc.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
                 f = c.mfrac(m["month"])
                 if f <= 0 or float(m.get("claim_amount") or 0) * f < 0.005:
@@ -1834,9 +1865,45 @@ class Builder(PeriodSections):
             new.append(self.item(f'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך {rates} לכל לילה שבו לן, וסה"כ:'))
             # whole nights from the calc; the claim still says "כ-" (user 09.12.2026)
             new += [self.calc_line(f"כ-{num(n)} לילות * {money(rate)} ₪ = {money(n * rate)} ₪") for rate, n in nights.items()]
+            # Construction order 2025: actual expense, receipts, written demand within 6 months
+            # (user decision 11.12.2026: the rate stays, a yellow note for the lawyer)
+            if any(tuple(m["month"]) >= (2025, 4) and float(m.get("nights") or 0) > 0
+                   for m in ma.get("monthly_breakdown") or []):
+                new.append(self.item("[לבדוק: צו ההרחבה בענף הבנייה משנת 2025 (סעיף 16) מתנה את תשלום האש\"ל, "
+                                     "מיום 1.4.2025, בהוצאה בפועל, בקבלות ובדרישה בכתב בתוך 6 חודשים]"))
             new += self.totals("meal_allowance", suffix=" בתוספת ריבית והצמדה כדין.")
+        if c.claimed("seniority_bonus"):
+            new += self.seniority_bonus_lines()
         if new and anchor is not None:
             self.doc.insert_before(anchor, new)
+
+    def seniority_bonus_lines(self) -> list[ET.Element]:
+        """Seniority bonus by the industry order (seniority-bonus/SKILL.md, cleaning §7:
+        user decision 11.12.2026). Per-hour bonus: hours × rate, grouped by rate."""
+        from app.utils.static_data import get_static_data
+        c = self.c
+        sb = c.rr.get("seniority_bonus") or {}
+        cfg = get_static_data().settings.seniority_bonus_config.get(c.industry) or {}
+        lines = [self.heading("תוספת ותק:")]
+        if sb.get("unit") == "hour":
+            tiers = cfg.get("tiers") or []
+            ordinal = {2: "השנייה", 3: "השלישית", 4: "הרביעית", 5: "החמישית", 6: "השישית"}
+            rates = ", ו".join(f"בסך {money(float(t['amount']))} ₪ לכל שעת עבודה החל מהשנה "
+                               f"{ordinal.get(int(t['from_year']), str(t['from_year']))} לעבודתו" for t in tiers)
+            src = cfg.get("claim_source", "צו ההרחבה")
+            lines.append(self.item(f"בהתאם ל{src} זכאי התובע לתוספת ותק {rates}. "
+                                   "הנתבעת לא שילמה לתובע תוספת ותק, וסה\"כ:"))
+            hours: dict[float, float] = OrderedDict()
+            for m in sorted(sb.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
+                f = c.mfrac(m["month"])
+                if f > 0:
+                    rate = float(m.get("rate") or 0)
+                    hours[rate] = hours.get(rate, 0.0) + float(m.get("base") or 0) * f
+            lines += [self.calc_line(f"כ-{num(h)} שעות * {money(rate)} ₪ = {money(h * rate)} ₪") for rate, h in hours.items()]
+        else:
+            lines.append(self.item("בהתאם לצו ההרחבה זכאי התובע לתוספת ותק. הנתבעת לא שילמה לתובע תוספת ותק, וסה\"כ:"))
+        lines += self.totals("seniority_bonus", suffix=" בתוספת ריבית והצמדה כדין.")
+        return lines
 
     def lodging_lines(self) -> list[ET.Element]:
         """Where, at whose request, when and how many nights (user, 09.12.2026).
@@ -1880,6 +1947,7 @@ class Builder(PeriodSections):
                 ("severance", "פיצויי פיטורים", HEADINGS["severance"]),
                 ("training_fund", "קרן השתלמות", HEADINGS["training_fund"]),
                 ("travel", "דמי נסיעות", "דמי נסיעות:"), ("meal_allowance", 'אש"ל', 'אש"ל:'),
+                ("seniority_bonus", "תוספת ותק", "תוספת ותק:"),
                 ("overtime", "שעות נוספות", None)]
 
     def payslip_component(self) -> bool:
@@ -2123,7 +2191,7 @@ class Builder(PeriodSections):
         end = dd.find(lambda s: s.startswith("סך חובותיה של הנתבעת"))
         blocks = dd.blocks
         end_i = blocks.index(end) if end is not None else len(blocks)
-        extra = ("דמי נסיעות:", "השלמה לשכר מינימום:", 'אש"ל:')
+        extra = ("דמי נסיעות:", "השלמה לשכר מינימום:", 'אש"ל:', "תוספת ותק:")
         heads = sorted(i for i, b in enumerate(blocks[:end_i]) if b.tag == q("p") and (
             any(ptext(b).startswith(h) for h in HEADINGS.values()) or ptext(b).strip() in extra))
         for a, b in zip(heads, heads[1:] + [end_i]):

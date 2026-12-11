@@ -60,6 +60,9 @@ class HolidayIndustryRules:
     may_day: 1 May is a paid holiday (wood, up to 20 workers).
     temp_pay_rate: share of the monthly wage paid instead of holidays before the gate
         (agriculture/gardening temporary worker: 2%).
+    seniority_basis: what the "months" gate counts: "employer" (seniority at this employer,
+        reset by a break > 6 months) or "industry" (seniority in the industry, never resets:
+        construction order 2015 §41(b), user decision 11.12.2026).
     """
     extra_day: bool = False
     gate: str = "months"
@@ -67,12 +70,14 @@ class HolidayIndustryRules:
     pay_on_rest_day: bool = False
     may_day: bool = False
     temp_pay_rate: Decimal | None = None
+    seniority_basis: str = "employer"
 
 
 HOLIDAY_INDUSTRY_RULES: dict[str, HolidayIndustryRules] = {
     "general": HolidayIndustryRules(),
     "cleaning": HolidayIndustryRules(),
-    "construction": HolidayIndustryRules(extra_day=True),
+    # Construction 2015 §41(b): 3 months of seniority "in the industry in Israel"
+    "construction": HolidayIndustryRules(extra_day=True, seniority_basis="industry"),
     # Metal 2004 (Y.P. 5332, ch. 6 C): 9 + a day of choice, after 3 months, not on the rest day
     "metal": HolidayIndustryRules(extra_day=True),
     # Garages 1995 (Y.P. 4364, ch. 10): 9 + the worker's choice, after 3 months, also on Shabbat
@@ -88,6 +93,8 @@ HOLIDAY_INDUSTRY_RULES: dict[str, HolidayIndustryRules] = {
                                         temp_pay_rate=Decimal("0.02")),
     "gardening": HolidayIndustryRules(extra_day=True, gate_count=6, pay_on_rest_day=True,
                                       temp_pay_rate=Decimal("0.02")),
+    # Halls 2008 §30-§33: 9 days after 3 months, not on Shabbat = the general rules
+    "halls": HolidayIndustryRules(),
 }
 
 

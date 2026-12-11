@@ -51,7 +51,7 @@ FMT_DATE = 'dd.mm.yyyy'
 FMT_MONTH = '[$-40D]mmmm yyyy'
 
 TERMINATION = {"fired": "פוטר", "resigned_as_fired": "התפטר בדין מפוטר", "resigned": "התפטר"}
-INDUSTRY = {"general": "כללי", "construction": "בניין", "cleaning": "ניקיון", "agriculture": "חקלאות", "metal": "מתכת, חשמל ואלקטרוניקה", "wood": "עץ (עד 20 עובדים)", "wood_large": "עץ (מעל 20 עובדים)", "garages": "מוסכים", "gardening": "גננות ונוי"}
+INDUSTRY = {"general": "כללי", "construction": "בניין", "cleaning": "ניקיון", "agriculture": "חקלאות", "metal": "מתכת, חשמל ואלקטרוניקה", "wood": "עץ (עד 20 עובדים)", "wood_large": "עץ (מעל 20 עובדים)", "garages": "מוסכים", "gardening": "גננות ונוי", "halls": "אולמות וגני אירועים"}
 WEEKDAY_HE = {"Sunday": "ראשון", "Monday": "שני", "Tuesday": "שלישי", "Wednesday": "רביעי",
               "Thursday": "חמישי", "Friday": "שישי", "Saturday": "שבת"}
 

@@ -17,7 +17,7 @@ import {
   ArrowUpOutlined,
 } from '@ant-design/icons';
 import type { SSOTInput } from './types';
-import type { ClaimSummary, OvertimeAlternativeResult, OvertimeResult, ShiftData, WeekData, HolidaysResult, SeveranceResult, RecreationResult, VacationResult, PensionResult, TrainingFundResult, TravelResult, MealAllowanceResult, LimitationResults, TotalEmployment, SeniorityTotals, DeductionResult, EffectivePeriodData, PeriodMonthRecord, MonthAggregate } from './results/types';
+import type { ClaimSummary, OvertimeAlternativeResult, OvertimeResult, ShiftData, WeekData, HolidaysResult, SeveranceResult, RecreationResult, VacationResult, PensionResult, TrainingFundResult, TravelResult, MealAllowanceResult, SeniorityBonusResult, LimitationResults, TotalEmployment, SeniorityTotals, DeductionResult, EffectivePeriodData, PeriodMonthRecord, MonthAggregate } from './results/types';
 import { PATTERN_HOLIDAY_NOTE } from './results/format';
 import { SummaryCard } from './results/SummaryCard';
 import { RightsTable } from './results/RightsTable';
@@ -32,6 +32,7 @@ import { TrainingFundBreakdown } from './results/rights/TrainingFundBreakdown';
 import { VacationBreakdown } from './results/rights/VacationBreakdown';
 import { TravelBreakdown } from './results/rights/TravelBreakdown';
 import { MealAllowanceBreakdown } from './results/rights/MealAllowanceBreakdown';
+import { SeniorityBonusBreakdown } from './results/rights/SeniorityBonusBreakdown';
 import { LimitationTimeline, LimitationNoteCard } from './results/LimitationTimeline';
 import { limitationReason, plainReason } from './results/whyNot';
 import { usePreferences } from './preferences';
@@ -55,6 +56,7 @@ interface ResultsViewProps {
       training_fund?: TrainingFundResult;
       travel?: TravelResult;
       meal_allowance?: MealAllowanceResult;
+      seniority_bonus?: SeniorityBonusResult;
     };
     limitation_results?: LimitationResults;
     total_employment?: TotalEmployment;
@@ -335,6 +337,17 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, vacationUsedDays
           <MealAllowanceBreakdown
             mealAllowance={rights_results.meal_allowance}
             limitation={limitation_results?.per_right?.meal_allowance}
+            generalWindow={generalWindow}
+          />
+        </div>
+      )}
+
+      {/* ז6. Seniority bonus by the industry order */}
+      {rights_results?.seniority_bonus?.entitled && (
+        <div id="right-seniority_bonus" data-nav-label="תוספת ותק" className="right-section" style={{ marginBottom: 24 }}>
+          <SeniorityBonusBreakdown
+            seniorityBonus={rights_results.seniority_bonus}
+            limitation={limitation_results?.per_right?.seniority_bonus}
             generalWindow={generalWindow}
           />
         </div>

@@ -33,14 +33,13 @@ class TestGetPensionRate:
         assert _get_pension_rate("construction", 2017, 12) == Decimal("0.060")
         assert _get_pension_rate("construction", 2015, 1) == Decimal("0.060")
 
-    def test_construction_rate_january_to_may_2018(self):
-        """Construction January-May 2018 uses the general minimum, 6.5% (user decision 11.12.2026)."""
+    def test_construction_rate_january_to_june_2018(self):
+        """Construction January-June 2018 uses the general minimum, 6.5% (order Y.P. 7834 starts 1.7.2018, user decision 11.12.2026)."""
         assert _get_pension_rate("construction", 2018, 1) == Decimal("0.065")
-        assert _get_pension_rate("construction", 2018, 5) == Decimal("0.065")
+        assert _get_pension_rate("construction", 2018, 6) == Decimal("0.065")
 
-    def test_construction_rate_from_june_2018(self):
-        """Construction from June 2018 uses 7.1%."""
-        assert _get_pension_rate("construction", 2018, 6) == Decimal("0.071")
+    def test_construction_rate_from_july_2018(self):
+        """Construction from July 2018 uses 7.1%."""
         assert _get_pension_rate("construction", 2018, 7) == Decimal("0.071")
         assert _get_pension_rate("construction", 2024, 12) == Decimal("0.071")
 
@@ -154,18 +153,18 @@ class TestComputePension:
         assert result.entitled is True
         assert len(result.months) == 12
 
-        # January-May: 6.5%
-        for i in range(5):
+        # January-June: 6.5%
+        for i in range(6):
             assert result.months[i].pension_rate == Decimal("0.065")
             assert result.months[i].month_value == Decimal("650")
 
-        # June-December: 7.1%
-        for i in range(5, 12):
+        # July-December: 7.1%
+        for i in range(6, 12):
             assert result.months[i].pension_rate == Decimal("0.071")
             assert result.months[i].month_value == Decimal("710")
 
-        # Total: 5 × 650 + 7 × 710 = 3250 + 4970 = 8220
-        assert result.grand_total_value == Decimal("8220")
+        # Total: 6 × 650 + 6 × 710 = 3900 + 4260 = 8160
+        assert result.grand_total_value == Decimal("8160")
 
     def test_multiple_effective_periods_same_month(self):
         """Salary change mid-month: weight each full-time salary by its share of hours."""

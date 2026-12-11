@@ -29,6 +29,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
     wood_large: 'עץ (מעל 20 עובדים)',
     garages: 'מוסכים',
     gardening: 'גננות ונוי',
+    halls: 'אולמות וגני אירועים',
     cleaning: 'ניקיון',
   };
 
@@ -188,6 +189,13 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
           </Col>
         )}
       </Row>
+
+      {/* Halls: split work days paid twice (order §60) */}
+      {(travel.split_days ?? 0) > 0 && (
+        <div style={{ padding: '8px 12px', background: 'rgba(154, 123, 47, 0.1)', borderRadius: 6, marginBottom: 16, fontSize: 13 }}>
+          {formatNumber(travel.split_days ?? 0, 0)} ימי עבודה מפוצלים (שתי משמרות באותו יום) חושבו בדמי נסיעה כפולים, לפי סעיף 60 לצו ההרחבה.
+        </div>
+      )}
 
       {/* Construction info row */}
       {travel.industry === 'construction' && (

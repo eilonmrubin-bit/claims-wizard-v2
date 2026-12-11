@@ -258,6 +258,12 @@ def get_minimum_wage(month: tuple[int, int]) -> MinimumWage:
 
 ---
 
+## 3א. construction_tariff — שכר תעריפי בבנייה
+
+`backend/data/construction_tariff.csv`: `effective_date,scheme,role,grade,monthly`. סכמה, ערכים ומקורות: סקיל construction-tariff.
+
+---
+
 ## 4. recreation_day_value — ערך יום הבראה
 
 ### מיקום
@@ -279,7 +285,7 @@ cleaning,2023-07-01,451.50
 
 | עמודה | סוג | תיאור |
 |-------|------|-------|
-| `industry` | string | general / construction / agriculture / cleaning / metal / wood / wood_large / garages / gardening |
+| `industry` | string | general / construction / agriculture / cleaning / metal / wood / wood_large / garages / gardening / halls |
 | `effective_date` | date | תאריך תחילת תוקף |
 | `value` | decimal | ערך יום הבראה (₪) — מגזר פרטי |
 

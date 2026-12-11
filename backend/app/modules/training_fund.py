@@ -348,7 +348,7 @@ def compute_training_fund(
     # Load industry configuration (rates come from settings.json, never from the code)
     industry_config = load_training_fund_config(settings_path).get(industry)
 
-    # An industry with no rate of its own (general, metal, wood, garages): only a personal
+    # An industry with no rate of its own (general, metal, wood, garages, halls): only a personal
     # contract (custom tiers) creates the right
     has_industry_rate = industry in ("construction", "cleaning") or (
         industry_config is not None and industry_config.employer_rate is not None

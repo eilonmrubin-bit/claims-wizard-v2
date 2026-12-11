@@ -15,6 +15,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from app.utils.ot_pay import full_ot_and_rest_monthly_pay
 from app.utils.pmr_weights import compute_pmr_weights
 from app.ssot import (
     TerminationReason,
@@ -225,29 +226,8 @@ def _compute_full_ot_monthly_pay(
     shifts: list[Shift],
     month: tuple[int, int],
 ) -> Decimal:
-    """Compute full OT monthly pay for cleaning industry.
-
-    This is the sum of hours × rate_multiplier × hourly_wage for all
-    pricing_breakdown parts where tier > 0.
-    """
-    total = Decimal("0")
-    year, mon = month
-
-    for shift in shifts:
-        if shift.assigned_day is None:
-            continue
-        if shift.assigned_day.year != year or shift.assigned_day.month != mon:
-            continue
-        if shift.pricing_breakdown is None:
-            continue
-
-        for pb in shift.pricing_breakdown:
-            if pb.tier > 0:
-                # Full pay = hours × rate_multiplier × hourly_wage
-                full_pay = pb.hours * pb.rate_multiplier * pb.hourly_wage
-                total += full_pay
-
-    return total
+    """Full OT and rest-day pay of the month for the cleaning industry (utils/ot_pay.py)."""
+    return full_ot_and_rest_monthly_pay(shifts, month)
 
 
 def compute_severance(

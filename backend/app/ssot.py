@@ -559,6 +559,11 @@ class PeriodMonthRecord:
     minimum_wage_type: str = ""
     minimum_applied: bool = False
     minimum_gap: Decimal = Decimal("0")
+    # Construction: the order's tariff wage is the industry minimum (construction-tariff
+    # SKILL, user decision 11.12.2026). "tariff" when it is higher than the national minimum.
+    minimum_source: str = "national"  # "national" | "tariff"
+    tariff_grade: int | None = None
+    tariff_monthly: Decimal | None = None  # full-time monthly tariff of the month
     effective_amount: Decimal = Decimal("0")
 
     # Processed salary
@@ -957,7 +962,7 @@ class RecreationResult:
     entitled: bool = False  # Whether employee met waiting period (1 year)
     not_entitled_reason: str | None = None  # Reason if entitled=False
 
-    industry: str = ""  # general | construction | agriculture | cleaning | metal | wood | wood_large | garages | gardening
+    industry: str = ""  # general | construction | agriculture | cleaning | metal | wood | wood_large | garages | gardening | halls
     industry_fallback_used: bool = False  # True if industry not found and fell back to general
     seniority_basis: str = "industry"  # "industry" | "employer" (settings.json recreation_config)
 
@@ -1041,7 +1046,18 @@ class PensionMonthData:
     salary_monthly: Decimal = Decimal("0")
     job_scope: Decimal = Decimal("0")
     pension_rate: Decimal = Decimal("0")
-    month_value: Decimal = Decimal("0")  # salary_monthly × rate × job_scope
+    base_value: Decimal = Decimal("0")  # salary_monthly × rate × job_scope
+    # Cleaning order 2014 §9(b) (user decision 11.12.2026): pension on recreation pay,
+    # on the full pay for overtime / rest-day work and on travel allowance. 0 elsewhere.
+    recreation_base: Decimal = Decimal("0")  # annual full-time recreation ÷ 12 × job_scope
+    recreation_addition: Decimal = Decimal("0")  # recreation_base × 7.5%
+    ot_base: Decimal = Decimal("0")  # full OT + rest-day pay × job_scope
+    ot_addition: Decimal = Decimal("0")  # ot_base × 7.5%
+    travel_base: Decimal = Decimal("0")  # travel allowance due for the month
+    travel_addition: Decimal = Decimal("0")  # travel_base × 5%
+    seniority_bonus_base: Decimal = Decimal("0")  # seniority bonus due for the month
+    seniority_bonus_addition: Decimal = Decimal("0")  # × 7.5% (§9(b)(1), user 11.12.2026)
+    month_value: Decimal = Decimal("0")  # base_value + the additions
 
 
 @dataclass
@@ -1193,6 +1209,7 @@ class TravelData:
     distance_km: Decimal | None = None  # from input, construction only
     distance_tier: str | None = None  # "standard" | "far" | null
     actual_fare: bool = False  # wood / agriculture / gardening: the daily fare entered in the form
+    split_days: int = 0  # halls: split work days (two shifts on one date) paid twice
 
     # Lodging Summary
     has_lodging: bool = False
@@ -1261,6 +1278,28 @@ class SalaryCompletionResult:
 
 
 @dataclass
+class SeniorityBonusMonthDetail:
+    """Seniority bonus of one PMR (seniority-bonus/SKILL.md)."""
+    month: tuple[int, int] = (0, 0)
+    effective_period_id: str = ""
+    completed_years: int = 0  # whole years at the start of the month
+    counted_years: int = 0  # years multiplied (per-year units); 1 for tiers
+    rate: Decimal = Decimal("0")  # ₪ per hour / ₪ per month per year / share per year
+    base: Decimal = Decimal("0")  # hours / job scope / wage × scope
+    claim_amount: Decimal = Decimal("0")
+
+
+@dataclass
+class SeniorityBonusResult:
+    """Seniority bonus (תוספת ותק) by the industry's extension order."""
+    entitled: bool = False
+    industry: str = ""
+    unit: str = ""  # "hour" | "month_fixed" | "percent"
+    monthly_breakdown: list[SeniorityBonusMonthDetail] = field(default_factory=list)
+    grand_total: Decimal = Decimal("0")
+
+
+@dataclass
 class RightsResults:
     """Results for all rights (Phase 2)."""
     overtime: OvertimeResult | None = None
@@ -1271,6 +1310,7 @@ class RightsResults:
     recreation: RecreationResult | None = None
     training_fund: TrainingFundData | None = None
     salary_completion: 'SalaryCompletionResult | None' = None
+    seniority_bonus: 'SeniorityBonusResult | None' = None
     travel: 'TravelData | None' = None
     meal_allowance: 'MealAllowanceData | None' = None
 

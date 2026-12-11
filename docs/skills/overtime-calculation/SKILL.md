@@ -31,6 +31,8 @@ OTConfig {
 ```
 All calculation logic reads from this config object, never from inline constants.
 
+**§Industry Overrides.** An industry order can change a threshold: `settings.json → ot_config.industry_overrides = {industry: {field: value}}`, applied on top of the config when the case's industry matches. Today: `halls` → `threshold_night: 6` (halls order §16: a night shift of 6 hours counts as a full work day; §22: the OT premiums are paid after 6 hours; user decision 11.12.2026). Everything else (weekly cap 42, tiers) stays by law.
+
 ---
 
 ## Conceptual Model
@@ -181,11 +183,11 @@ Stage 8 needs `salary_hourly` which only exists after salary conversion runs. Th
 - **Holiday eve = eve of rest** (user decision 09.12.2026): a shift that starts within the 24 hours before a holiday's entry also gets threshold 7.0. Applies whether or not the holiday itself was worked.
 
 **Exception 2 — Night Shift (משמרת לילה):**
-- Threshold = **7.0 hours** (always)
+- Threshold = **7.0 hours** (`threshold_night`; halls: 6.0, §Industry Overrides)
 - Definition: A shift where ≥ 2 hours fall within the 22:00–06:00 window
 - Count actual hours of the shift (including across midnight) that overlap with any 22:00–06:00 band
 
-**Combined exceptions:** If a shift qualifies as BOTH eve-of-rest AND night shift → threshold is still 7.0 (no further reduction, no stacking)
+**Combined exceptions:** If a shift qualifies as BOTH eve-of-rest AND night shift → threshold = min(threshold_eve_rest, threshold_night) = 7.0 by default (no stacking); halls 6.0
 
 **Output:** Each shift now has `threshold: decimal` (7.0, 8.0, or 8.4)
 

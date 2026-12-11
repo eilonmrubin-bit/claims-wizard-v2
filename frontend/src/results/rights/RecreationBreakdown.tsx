@@ -62,6 +62,11 @@ const RECREATION_DAYS_TABLES: Record<string, { range: string; days: number }[]> 
     { range: '7–19', days: 9 },
     { range: '20+', days: 10 },
   ],
+  halls: [
+    { range: '1', days: 5 },
+    { range: '2–5', days: 7 },
+    { range: '6+', days: 10 },
+  ],
   gardening: [
     { range: '1–7', days: 7 },
     { range: '8', days: 8 },
@@ -104,6 +109,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
     wood_large: 'עץ (מעל 20 עובדים)',
     garages: 'מוסכים',
     gardening: 'גננות ונוי',
+    halls: 'אולמות וגני אירועים',
     cleaning: 'ניקיון',
   };
 
