@@ -50,6 +50,34 @@ const VACATION_DAYS_TABLES: Record<string, { range: string; five_day: number; si
     { range: '10',   five_day: 24, six_day: 24 },
     { range: '11+',  five_day: 26, six_day: 26 },
   ],
+  metal: [
+    { range: '1–2',  five_day: 10, six_day: 12 },
+    { range: '3–4',  five_day: 11, six_day: 13 },
+    { range: '5',  five_day: 12, six_day: 14 },
+    { range: '6–8',  five_day: 17, six_day: 19 },
+    { range: '9+',  five_day: 23, six_day: 26 },
+  ],
+  garages: [
+    { range: '1–2',  five_day: 10, six_day: 12 },
+    { range: '3–4',  five_day: 11, six_day: 13 },
+    { range: '5',  five_day: 12, six_day: 14 },
+    { range: '6–8',  five_day: 17, six_day: 19 },
+    { range: '9+',  five_day: 23, six_day: 26 },
+  ],
+  wood: [
+    { range: '1–2',  five_day: 12, six_day: 12 },
+    { range: '3–4',  five_day: 13, six_day: 13 },
+    { range: '5',  five_day: 14, six_day: 14 },
+    { range: '6–8',  five_day: 19, six_day: 19 },
+    { range: '9+',  five_day: 26, six_day: 26 },
+  ],
+  wood_large: [
+    { range: '1–2',  five_day: 12, six_day: 12 },
+    { range: '3–4',  five_day: 13, six_day: 13 },
+    { range: '5',  five_day: 14, six_day: 14 },
+    { range: '6–8',  five_day: 19, six_day: 19 },
+    { range: '9+',  five_day: 26, six_day: 26 },
+  ],
   cleaning: [
     { range: '1–2',  five_day: 10, six_day: 12 },
     { range: '3–4',  five_day: 11, six_day: 13 },
@@ -125,6 +153,11 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
     construction: 'בנייה',
     cleaning: 'ניקיון',
     agriculture: 'חקלאות',
+    metal: 'מתכת, חשמל ואלקטרוניקה',
+    wood: 'עץ (עד 20 עובדים)',
+    wood_large: 'עץ (מעל 20 עובדים)',
+    garages: 'מוסכים',
+    gardening: 'גננות ונוי',
   };
 
   const seniorityBasisLabels: Record<string, string> = {
@@ -138,7 +171,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
   };
 
   // Get the vacation days table for the current industry
-  const daysTable = VACATION_DAYS_TABLES[vacation.industry] || VACATION_DAYS_TABLES.general;
+  const daysTable = VACATION_DAYS_TABLES[vacation.industry === 'gardening' ? 'agriculture' : vacation.industry] || VACATION_DAYS_TABLES.general;
 
   // Get seniority values used in this case for highlighting
   const usedSeniorities = vacation.years.map(y => y.seniority_years);

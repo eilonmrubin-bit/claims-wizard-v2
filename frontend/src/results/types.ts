@@ -148,6 +148,9 @@ export interface HolidayYearResult {
   total_claim: number;
   /** Claimed part after limitation (holidays inside the window + election day share) */
   claimable_claim?: number | null;
+  /** Agriculture / gardening temporary worker: 2% of the monthly wage instead of holidays */
+  temp_pay_months?: { month: [number, number]; monthly_wage: number; rate: number; amount: number }[];
+  temp_pay_total?: number;
 }
 
 export interface HolidaysResult {
@@ -155,6 +158,12 @@ export interface HolidaysResult {
   per_year: HolidayYearResult[];
   grand_total_days: number;
   grand_total_claim: number;
+  industry?: string;
+  /** "" | "election" (construction) | "choice" (industry orders with a day of choice) */
+  extra_day_kind?: string;
+  pay_on_rest_day?: boolean;
+  gate_kind?: string;
+  gate_count?: number;
 }
 
 interface SeverancePeriodSummary {
