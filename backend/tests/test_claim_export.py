@@ -1182,3 +1182,55 @@ class TestDismissalComponents:
         assert approx_duration(18) == "כשנה וחצי"
         assert approx_duration(24) == "כשנתיים"
         assert approx_duration(42) == "כ-3 שנים וחצי"
+
+
+class TestOfficeWording:
+    """Wording from the office's own claims (user decisions 11.12.2026)."""
+
+    @staticmethod
+    def _ssot(industry="construction", rng=("2019-01-01", "2023-06-30"), **kw):
+        base = create_valid_input()
+        r = {"start": rng[0], "end": rng[1]}
+        return _computed_ssot(industry=industry, employment_periods=[{"id": "ep1", **r}],
+                              work_patterns=[{**p, **r} for p in base["work_patterns"]],
+                              salary_tiers=[{**t, **r} for t in base["salary_tiers"]], **kw)
+
+    def test_construction_framework_extras(self):
+        ssot = self._ssot(termination_reason="fired",
+                          seniority_input={"method": "prior_plus_pattern", "prior_months": 30})
+        text = _text(_export(ssot))
+        assert "על פי הוראות צו ההרחבה יהא שבוע עבודה בענף בן 42 שעות." in text
+        assert "להפרשה בשיעור 8.33% לקרן פיצויים" in text
+        # recreation tiers: seniority 3-7 in the claim → 3-4 and 5-10 only
+        rec = next(p for p in _paragraphs(_export(ssot)) if "ימי הבראה בשנה" in p)
+        assert "3-4 שנים" in rec and "5-10 שנים" in rec and "1-2 שנים" not in rec and "11-15" not in rec
+        # 7 years of industry seniority: the 5% training-fund tier is stated
+        assert "ולאחר צבירת ותק ענפי של 6 שנים להפרשה בשיעור 5%" in text
+        assert "במועד תחילת עבודתו בשירות הנתבעת החזיק התובע בותק ענפי של 2.5 שנים." in text
+        assert "[חודש תחילה בענף]" not in text and "[ותק ענפי]" not in text
+
+    def test_burden_of_proof_follows_the_payslips(self):
+        assert "להעברת נטל הראיה" not in _text(_export(self._ssot(termination_reason="fired")))
+        text = _text(_export(self._ssot(termination_reason="fired", claim_document={"payslips": "fictitious"})))
+        assert "שכן הנתבעת הנפיקה עבורו תלושי שכר פיקטיביים." in text
+
+    def test_holidays_basis_by_industry(self):
+        con = _text(_export(self._ssot(termination_reason="fired")))
+        gen = _text(_export(self._ssot(industry="general", termination_reason="fired")))
+        assert "הוצא התובע לחופשה כפויה" in con and "על בסיס לוח השנה העברי." not in con
+        assert "הוצא התובע לחופשה כפויה" not in gen and "על בסיס לוח השנה העברי." in gen
+        for t in (con, gen):
+            assert "לפני ו/או אחרי החגים" in t
+
+    def test_war_termination_only_in_october_2023(self):
+        war = _text(_export(self._ssot(rng=("2021-01-01", "2023-10-07"), termination_reason="fired")))
+        assert "עבודת התובע הופסקה בשל מלחמת חרבות ברזל." in war
+        assert "ובכך פיטרה את התובע ללא הודעה מוקדמת ומבלי שנערך שימוע כדין." in war
+        assert "[נסיבות הפסקת העבודה]" in war
+        other = _text(_export(self._ssot(rng=("2021-01-01", "2023-09-30"), termination_reason="fired")))
+        assert "חרבות ברזל" not in other
+
+    def test_more_circumstances_placeholder_stays(self):
+        text = _text(_export(self._ssot(termination_reason="fired",
+                                        claim_document={"termination_details": "פוטר בטלפון."})))
+        assert "פוטר בטלפון." in text and "[נסיבות נוספות]" in text
