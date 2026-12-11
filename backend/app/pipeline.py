@@ -52,7 +52,8 @@ from .modules.seniority import (
     compute_seniority_method_b,
     SeniorityMethod,
 )
-from .modules.holidays import calculate_all_years
+from .modules.holidays import calculate_all_years, get_industry_rules, add_temp_worker_pay
+from .utils.pmr_weights import compute_pmr_weights
 from .modules.limitation import (
     compute_limitation_window,
     filter_monthly_results,
@@ -131,6 +132,18 @@ def _ot_config_from_settings() -> OTConfig:
         threshold_night=cfg.threshold_night,
         tier1_max_hours=cfg.tier1_max_hours,
     )
+
+FARE_INDUSTRIES = ("wood", "agriculture", "gardening")
+
+
+def _travel_rate_getter(ssot, static_data):
+    """Daily travel rate: wood (up to 20 workers) and agriculture/gardening refund the actual
+    public-transport fare (travel/SKILL.md §Actual Fare); with no fare entered, the general rate."""
+    fare = ssot.input.travel_daily_fare
+    if ssot.input.industry in FARE_INDUSTRIES and fare is not None and fare > 0:
+        return lambda industry, distance_km, d: fare
+    return static_data.get_travel_rate
+
 
 def _remove_holidays_from_pattern(daily_records) -> list:
     """Holidays that fall on a pattern work day are not worked.
@@ -686,15 +699,35 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             # Seniority gate (3 months at this employer). A break longer than 6 months resets
             # employer seniority, so each continuous employment passes the gate on its own
             # (user decision 10.12.2026, holidays/SKILL.md). [(employment start, eligibility)]
+            # The gate depends on the industry's order (holidays/SKILL.md §Industry Rules):
+            # N months (default 3, agriculture/gardening 6), N actual work days then
+            # retroactive (wood up to 20 workers: 75), or none (wood over 20 workers).
+            hol_rules = get_industry_rules(ssot.input.industry)
             gates: list[tuple[date, date | None]] = []
             reset_months = {(d.year, d.month) for d in ssot.seniority_totals.employer_seniority_resets}
             for entry in ssot.seniority_monthly or []:
                 y, m = entry.month
                 if not gates or entry.month in reset_months:
                     gates.append((date(y, m, 1), None))
-                if gates[-1][1] is None and entry.employer_seniority_cumulative >= 3:
+                if (hol_rules.gate == "months" and gates[-1][1] is None
+                        and entry.employer_seniority_cumulative >= hol_rules.gate_count):
                     # Eligibility = first day of NEXT month
                     gates[-1] = (gates[-1][0], date(y + (m == 12), m % 12 + 1, 1))
+            if hol_rules.gate == "none":
+                gates = [(start, start) for start, _ in gates]
+            elif hol_rules.gate == "work_days":
+                # Retroactive: once the continuous employment reaches N actual work days,
+                # its holidays count from its first day
+                worked = sorted(dr.date for dr in ssot.daily_records if dr.shift_templates or dr.holiday_name)
+                for i, (start, _) in enumerate(gates):
+                    end = gates[i + 1][0] if i + 1 < len(gates) else date.max
+                    if sum(1 for d in worked if start <= d < end) >= hol_rules.gate_count:
+                        gates[i] = (start, start)
+            gate_reason = {
+                "months": f"טרם השלמת {hol_rules.gate_count} חודשי ותק",
+                "work_days": f"לא השלים {hol_rules.gate_count} ימי עבודה בפועל",
+                "none": "",
+            }[hol_rules.gate]
             passed = [g for _, g in gates if g is not None]
             seniority_eligibility_date = min(passed) if passed else None
 
@@ -793,10 +826,37 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 get_max_daily_salary_in_year=get_max_daily_salary_in_year,
                 seniority_eligibility_date=seniority_eligibility_date,
                 is_employed_in_year=is_employed_in_year,
-                election_day_eligible=(ssot.input.industry == "construction"),
+                election_day_eligible=hol_rules.extra_day,
                 is_monthly_excluded=is_monthly_excluded,
                 is_before_seniority=is_before_seniority,
+                pay_on_rest_day=hol_rules.pay_on_rest_day,
+                may_day=hol_rules.may_day,
+                gate_reason=gate_reason,
             )
+            holidays_result.industry = ssot.input.industry
+            holidays_result.extra_day_kind = (
+                "" if not hol_rules.extra_day
+                else "election" if ssot.input.industry == "construction" else "choice"
+            )
+            holidays_result.pay_on_rest_day = hol_rules.pay_on_rest_day
+            holidays_result.gate_kind = hol_rules.gate
+            holidays_result.gate_count = hol_rules.gate_count
+
+            # Agriculture / gardening: a temporary worker (before the gate) gets a share of
+            # the regular monthly wage instead of holidays (agriculture order 2001 §28(c))
+            if hol_rules.temp_pay_rate:
+                weights = compute_pmr_weights(ssot.period_month_records, ssot.month_aggregates)
+                ma_by_month = {ma.month: ma for ma in ssot.month_aggregates}
+                wage: dict[tuple[int, int], Decimal] = {}
+                for pmr in ssot.period_month_records:
+                    wage[pmr.month] = wage.get(pmr.month, Decimal("0")) + (
+                        (pmr.salary_monthly or Decimal("0")) * weights[(pmr.effective_period_id, pmr.month)])
+                monthly_wages = {
+                    m: w * (ma_by_month[m].job_scope if m in ma_by_month else Decimal("1"))
+                    for m, w in wage.items()
+                }
+                add_temp_worker_pay(holidays_result, monthly_wages, is_before_seniority,
+                                    hol_rules.temp_pay_rate)
 
             removed_dates = {ph.date for ph in ssot.pattern_holidays}
             for yr in holidays_result.per_year:
@@ -921,9 +981,11 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 lodging_input=ssot.input.lodging_input,
                 weeks=ssot.weeks,
                 shifts=ssot.shifts,
-                get_travel_rate=static_data.get_travel_rate,
+                get_travel_rate=_travel_rate_getter(ssot, static_data),
                 right_enabled=travel_enabled,
             )
+            travel_result.actual_fare = (ssot.input.industry in FARE_INDUSTRIES
+                                         and bool(ssot.input.travel_daily_fare and ssot.input.travel_daily_fare > 0))
             ssot.rights_results.travel = travel_result
 
         # Meal Allowance (אש"ל)
@@ -1149,6 +1211,15 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                             if employed_in_year > 0:
                                 claimable_amount += (day_value
                                                      * Decimal(employed_in_window) / Decimal(employed_in_year))
+                    # Temporary worker's monthly pay instead of holidays (agriculture /
+                    # gardening): monthly, boundary month split like pension
+                    if year_result.temp_pay_months:
+                        temp_claimable, _, _ = filter_monthly_results(
+                            {t.month: t.amount for t in year_result.temp_pay_months},
+                            effective_window_start, filing_date,
+                            employed_ranges=employed_ranges,
+                        )
+                        claimable_amount += temp_claimable
                     # Display only: the year's claimed part (the same sum, per year)
                     year_result.claimable_claim = claimable_amount - year_claimable_before
 

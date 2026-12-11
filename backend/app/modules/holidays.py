@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Callable
 
 from app.ssot import (
+    HolidayTempPayMonth,
     RestDay,
     WeekType,
     HolidayEntry,
@@ -44,6 +45,59 @@ DAY_NAMES = {
     5: "Friday",
     6: "Saturday",
 }
+
+@dataclass(frozen=True)
+class HolidayIndustryRules:
+    """Holiday rules of an industry's extension order (holidays/SKILL.md §Industry Rules).
+
+    extra_day: 1 extra day a year with no date ("יום בחירה"): construction (election day)
+        and the orders that give "9 + a day of the worker's choice".
+    gate: "months" = N months of seniority at this employer, no retroactivity (default 3);
+        "work_days" = N actual work days, then retroactive from the start of employment;
+        "none" = from the first day.
+    pay_on_rest_day: the order pays a holiday that falls on the rest day (and on the eve
+        of rest in a 5-day week) too.
+    may_day: 1 May is a paid holiday (wood, up to 20 workers).
+    temp_pay_rate: share of the monthly wage paid instead of holidays before the gate
+        (agriculture/gardening temporary worker: 2%).
+    """
+    extra_day: bool = False
+    gate: str = "months"
+    gate_count: int = 3
+    pay_on_rest_day: bool = False
+    may_day: bool = False
+    temp_pay_rate: Decimal | None = None
+
+
+HOLIDAY_INDUSTRY_RULES: dict[str, HolidayIndustryRules] = {
+    "general": HolidayIndustryRules(),
+    "cleaning": HolidayIndustryRules(),
+    "construction": HolidayIndustryRules(extra_day=True),
+    # Metal 2004 (Y.P. 5332, ch. 6 C): 9 + a day of choice, after 3 months, not on the rest day
+    "metal": HolidayIndustryRules(extra_day=True),
+    # Garages 1995 (Y.P. 4364, ch. 10): 9 + the worker's choice, after 3 months, also on Shabbat
+    "garages": HolidayIndustryRules(extra_day=True, pay_on_rest_day=True),
+    # Wood 1985, >20 workers (CA 7153/85): 10 days from the first day, also on Shabbat
+    "wood_large": HolidayIndustryRules(extra_day=True, gate="none", gate_count=0, pay_on_rest_day=True),
+    # Wood 1985, up to 20 workers (CA 7137/85 §13): 9 + 1 May (not on Shabbat), after 75
+    # actual work days, retroactive
+    "wood": HolidayIndustryRules(gate="work_days", gate_count=75, may_day=True),
+    # Agriculture 2001 §28 (gardening is in its scope): permanent annual worker 10 days a
+    # year, also on Shabbat; the first 6 months (temporary worker) 2% of the regular wage
+    "agriculture": HolidayIndustryRules(extra_day=True, gate_count=6, pay_on_rest_day=True,
+                                        temp_pay_rate=Decimal("0.02")),
+    "gardening": HolidayIndustryRules(extra_day=True, gate_count=6, pay_on_rest_day=True,
+                                      temp_pay_rate=Decimal("0.02")),
+}
+
+
+def get_industry_rules(industry: str) -> HolidayIndustryRules:
+    """Holiday rules of an industry; unknown → general."""
+    return HOLIDAY_INDUSTRY_RULES.get(industry, HOLIDAY_INDUSTRY_RULES["general"])
+
+
+MAY_DAY_NAME = "1 במאי"
+
 
 @dataclass
 class HolidayDate:
@@ -145,6 +199,9 @@ def calculate_year_entitlement(
     election_day_eligible: bool = True,
     is_monthly_excluded: Callable[[date], bool] | None = None,
     is_before_seniority: Callable[[date], bool] | None = None,
+    pay_on_rest_day: bool = False,
+    may_day: bool = False,
+    gate_reason: str = "טרם השלמת 3 חודשי ותק",
 ) -> HolidayYearResult:
     """Calculate holiday entitlement for a single calendar year.
 
@@ -175,7 +232,10 @@ def calculate_year_entitlement(
         return result
 
     # Step 1: Get holiday dates for this year
-    holidays = get_holiday_dates(year, data_path)
+    holidays = list(get_holiday_dates(year, data_path))
+    if may_day:
+        holidays.append(HolidayDate("may_day", MAY_DAY_NAME, "", date(year, 5, 1)))
+        holidays.sort(key=lambda h: h.gregorian_date)
 
     rest_dow = _rest_day_to_dow(rest_day)
     eve_of_rest_dow = _get_eve_of_rest(rest_day)
@@ -210,11 +270,12 @@ def calculate_year_entitlement(
             exclude_reason = "לא הועסק בתאריך החג"
         elif before_seniority:
             excluded = True
-            exclude_reason = "טרם השלמת 3 חודשי ותק"
-        elif is_rest:
+            exclude_reason = gate_reason
+        elif is_rest and not pay_on_rest_day:
             excluded = True
             exclude_reason = "חג שחל ביום המנוחה"
-        elif week_type == WeekType.FIVE_DAY and is_eve:
+        elif week_type == WeekType.FIVE_DAY and is_eve and not pay_on_rest_day:
+            # pay_on_rest_day: the order pays a holiday on the rest day / eve of rest too
             excluded = True
             exclude_reason = "חג שחל בערב מנוחה (שבוע 5 ימים)"
         elif is_monthly_excluded is not None and is_monthly_excluded(h.gregorian_date):
@@ -250,7 +311,7 @@ def calculate_year_entitlement(
         )
         result.holidays.append(entry)
 
-    # Step 4: Election day (construction industry only)
+    # Step 4: Election / choice day (construction and the orders with "9 + a day of choice")
     # Entitled if: (a) industry grants it, (b) seniority gate passed before end of year,
     # AND (c) at least 1 daily_record in this year
     year_end = date(year, 12, 31)
@@ -287,6 +348,9 @@ def calculate_all_years(
     election_day_eligible: bool = True,
     is_monthly_excluded: Callable[[date], bool] | None = None,
     is_before_seniority: Callable[[date], bool] | None = None,
+    pay_on_rest_day: bool = False,
+    may_day: bool = False,
+    gate_reason: str = "טרם השלמת 3 חודשי ותק",
 ) -> HolidaysResult:
     """Calculate holiday entitlement for all years in employment period.
 
@@ -326,9 +390,37 @@ def calculate_all_years(
             election_day_eligible=election_day_eligible,
             is_monthly_excluded=is_monthly_excluded,
             is_before_seniority=is_before_seniority,
+            pay_on_rest_day=pay_on_rest_day,
+            may_day=may_day,
+            gate_reason=gate_reason,
         )
         result.per_year.append(year_result)
         result.grand_total_days += year_result.total_entitled_days
         result.grand_total_claim += year_result.total_claim
 
     return result
+
+
+def add_temp_worker_pay(
+    result: HolidaysResult,
+    monthly_wages: dict[tuple[int, int], Decimal],
+    is_before_gate: Callable[[date], bool],
+    rate: Decimal,
+) -> None:
+    """Temporary worker's pay instead of holidays (agriculture order 2001 §28(c)).
+
+    Every month that starts before the holiday gate (the first 6 months) adds
+    rate × the month's regular wage (full-time monthly salary × job scope) to its year.
+    """
+    by_year = {yr.year: yr for yr in result.per_year}
+    for (y, m), wage in sorted(monthly_wages.items()):
+        if y not in by_year or not is_before_gate(date(y, m, 1)):
+            continue
+        amount = wage * rate
+        yr = by_year[y]
+        yr.temp_pay_months.append(HolidayTempPayMonth(
+            month=(y, m), monthly_wage=wage, rate=rate, amount=amount,
+        ))
+        yr.temp_pay_total += amount
+        yr.total_claim += amount
+        result.grand_total_claim += amount

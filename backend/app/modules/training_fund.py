@@ -288,7 +288,9 @@ def _build_month_segments(
                     industry_config.tiers_by_seniority if industry_config else None,
                 )
                 tier_source = "industry"
-            elif industry == "cleaning":
+            elif industry == "cleaning" or (industry_config and industry_config.employer_rate is not None):
+                # Flat employer rate from settings.json: cleaning 7.5%, agriculture and
+                # gardening 1% (agriculture order 2001 §38, user decision 11.12.2026)
                 employer_rate = (
                     industry_config.employer_rate
                     if industry_config and industry_config.employer_rate is not None
@@ -346,20 +348,20 @@ def compute_training_fund(
     # Load industry configuration (rates come from settings.json, never from the code)
     industry_config = load_training_fund_config(settings_path).get(industry)
 
-    # Check for agriculture - not eligible
-    if industry == "agriculture":
-        return TrainingFundData(
-            eligible=False,
-            ineligible_reason="ענף חקלאות — אין זכות אישית לעובד רגיל",
-            industry=industry,
-            is_construction_foreman=False,
+    # An industry with no rate of its own (general, metal, wood, garages): only a personal
+    # contract (custom tiers) creates the right
+    has_industry_rate = industry in ("construction", "cleaning") or (
+        industry_config is not None and industry_config.employer_rate is not None
+    )
+    if not has_industry_rate and not training_fund_tiers:
+        reason = (
+            "בענף הכללי אין חובה להפריש לקרן השתלמות, אלא אם נקבעה הפרשה בחוזה אישי (מדרגות קרן השתלמות בטופס)"
+            if industry == "general" else
+            "צו ההרחבה בענף אינו מחייב הפרשה אישית לקרן השתלמות, אלא אם נקבעה הפרשה בחוזה אישי (מדרגות קרן השתלמות בטופס)"
         )
-
-    # Check for general industry without custom tiers
-    if industry == "general" and not training_fund_tiers:
         return TrainingFundData(
             eligible=False,
-            ineligible_reason="בענף הכללי אין חובה להפריש לקרן השתלמות, אלא אם נקבעה הפרשה בחוזה אישי (מדרגות קרן השתלמות בטופס)",
+            ineligible_reason=reason,
             industry=industry,
             is_construction_foreman=False,
         )

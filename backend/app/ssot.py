@@ -313,6 +313,9 @@ class SSOTInput:
 
     # Travel allowance (construction)
     travel_distance_km: Decimal | None = None  # One-way distance from home to site
+    # Wood (up to 20 workers) and agriculture/gardening: the orders refund the actual
+    # public-transport fare. Daily fare (all trips of a work day); None → the general rate
+    travel_daily_fare: Decimal | None = None
     lodging_input: 'LodgingInput | None' = None  # Lodging pattern for construction
 
     # Seniority
@@ -876,6 +879,15 @@ class HolidayEntry:
 
 
 @dataclass
+class HolidayTempPayMonth:
+    """Temporary worker's monthly pay instead of holidays (agriculture/gardening)."""
+    month: tuple[int, int] = (0, 0)
+    monthly_wage: Decimal = Decimal("0")  # full-time monthly salary × job scope
+    rate: Decimal = Decimal("0")          # 0.02
+    amount: Decimal = Decimal("0")
+
+
+@dataclass
 class HolidayYearResult:
     year: int = 0
     holidays: list[HolidayEntry] = field(default_factory=list)
@@ -886,6 +898,9 @@ class HolidayYearResult:
     # Written by the limitation phase (display only): holidays dated inside the window
     # + the election day's share. Summed over the years = per_right["holidays"].claimable_amount
     claimable_claim: Decimal | None = None
+    # Agriculture / gardening: months before the gate, paid a share of the wage instead
+    temp_pay_months: list[HolidayTempPayMonth] = field(default_factory=list)
+    temp_pay_total: Decimal = Decimal("0")
 
 
 @dataclass
@@ -894,6 +909,12 @@ class HolidaysResult:
     per_year: list[HolidayYearResult] = field(default_factory=list)
     grand_total_days: int = 0
     grand_total_claim: Decimal = Decimal("0")
+    # The industry's order (holidays/SKILL.md §Industry Rules), for display and the claim
+    industry: str = ""
+    extra_day_kind: str = ""        # "" | "election" (construction) | "choice"
+    pay_on_rest_day: bool = False
+    gate_kind: str = "months"       # "months" | "work_days" | "none"
+    gate_count: int = 3
 
 
 @dataclass
@@ -932,7 +953,7 @@ class RecreationResult:
     entitled: bool = False  # Whether employee met waiting period (1 year)
     not_entitled_reason: str | None = None  # Reason if entitled=False
 
-    industry: str = ""  # general | construction | agriculture | cleaning
+    industry: str = ""  # general | construction | agriculture | cleaning | metal | wood | wood_large | garages | gardening
     industry_fallback_used: bool = False  # True if industry not found and fell back to general
     seniority_basis: str = "industry"  # "industry" | "employer" (settings.json recreation_config)
 
@@ -1167,6 +1188,7 @@ class TravelData:
     daily_rate: Decimal = Decimal("0")  # effective rate used (22.6 / 26.4 / 39.6)
     distance_km: Decimal | None = None  # from input, construction only
     distance_tier: str | None = None  # "standard" | "far" | null
+    actual_fare: bool = False  # wood / agriculture / gardening: the daily fare entered in the form
 
     # Lodging Summary
     has_lodging: bool = False
