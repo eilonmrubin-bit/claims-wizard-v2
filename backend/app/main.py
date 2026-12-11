@@ -1544,7 +1544,8 @@ def _export_fingerprint(payload: dict, file_name: str) -> str:
     The same case data gives the same fingerprint, so the file made earlier can be reopened as is.
     """
     import hashlib
-    data = {k: v for k, v in payload.items() if k not in ("open", "file_name", "case_id")}
+    # case_id is part of it: a file made for one client is never reused for another
+    data = {k: v for k, v in payload.items() if k not in ("open", "file_name")}
     text = json.dumps(data, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(f"{__version__}|{Path(file_name).suffix.lower()}|{text}".encode("utf-8")).hexdigest()
 

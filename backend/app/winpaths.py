@@ -89,23 +89,30 @@ def save_export(content: bytes, file_name: str, fingerprint: str, folder: Path,
     changed), the previous one is deleted. A previous file that is open stays.
     """
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / file_name
     index = _read_index()
+    owners = index.get(_OWNERS) if isinstance(index.get(_OWNERS), dict) else {}
+    path = folder / file_name
+    if owner:
+        # Safeguard (user, 11.12.2026): a file that belongs to another client is never opened or
+        # overwritten for this one. Two clients with the same names get the client's internal
+        # number in the file name instead.
+        case_id = owner.split("|", 1)[0]
+        if any(o != owner and str(p).lower() == str(path).lower() for o, p in owners.items()):
+            path = folder / f"{Path(file_name).stem} ({case_id[:8]}){Path(file_name).suffix}"
     key = str(path).lower()
     if path.is_file() and index.get(key) == fingerprint:
         status = "existing"
     else:
         status = "replaced" if path.exists() else "created"
-        tmp = folder / f"~{os.getpid()}-{file_name}.tmp"
+        tmp = folder / f"~{os.getpid()}-{path.name}.tmp"
         tmp.write_bytes(content)
         try:
             os.replace(tmp, path)
         except PermissionError:
             tmp.unlink(missing_ok=True)
-            raise FileInUse(file_name)
+            raise FileInUse(path.name)
         index[key] = fingerprint
     if owner:
-        owners = index.get(_OWNERS) if isinstance(index.get(_OWNERS), dict) else {}
         prev = owners.get(owner)
         if prev and str(prev).lower() != key:
             try:

@@ -299,6 +299,32 @@ class RightSheet:
             final_cell=f"{q}${val_l}${start + 3}",
         )
 
+    def side_table(self, title: str, heads: tuple[str, ...], rows: list[tuple]):
+        """A small table under the sheet (e.g. the entitlement table by seniority): the first
+        column spans the sheet's first three columns, each further column takes one."""
+        ws = self.ws
+        r = self.row
+        ws.cell(r, 1, title).font = F_BOLD
+        r += 1
+        n = len(heads)
+        for i, row in enumerate([heads] + rows):
+            head = i == 0
+            ws.merge_cells(f"A{r}:C{r}")
+            ws.cell(r, 1, row[0])
+            for k, val in enumerate(row[1:]):
+                ws.cell(r, 4 + k, val)
+            for cc in range(1, 3 + n):
+                c = ws.cell(r, cc)
+                c.font = F_HEAD if head else F_BODY
+                c.border = B_HEAD if head else B_CELL
+                if head:
+                    c.fill = FILL_HEAD
+                c.alignment = A_CENTER if head or cc >= 4 else A_RIGHT
+            if head:
+                ws.row_dimensions[r].height = 33
+            r += 1
+        self.row = r + 1
+
     def note(self, text: str):
         n = len(self.cols)
         r = self.row

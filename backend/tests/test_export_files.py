@@ -33,3 +33,21 @@ def test_other_client_and_other_kind_are_kept(tmp_path, monkeypatch):
     b, _ = _save(tmp_path, monkeypatch, "כתב תביעה - ב.docx", "f2", "c2|claim")
     x, _ = _save(tmp_path, monkeypatch, "נספח חישובים - א.xlsx", "f3", "c1|appendix")
     assert a.exists() and b.exists() and x.exists()
+
+
+def test_two_clients_with_same_names_never_share_a_file(tmp_path, monkeypatch):
+    """Safeguard (user, 11.12.2026): another client's file is never opened instead of this one's."""
+    a, _ = _save(tmp_path, monkeypatch, "נספח חישובים - יאסר.xlsx", "f1", "aaaaaaaa-1|appendix", b"A")
+    b, status = _save(tmp_path, monkeypatch, "נספח חישובים - יאסר.xlsx", "f1", "bbbbbbbb-2|appendix", b"B")
+    assert status == "created" and a != b
+    assert b.name == "נספח חישובים - יאסר (bbbbbbbb).xlsx"
+    assert a.read_bytes() == b"A" and b.read_bytes() == b"B"
+    # each client reopens its own file
+    assert _save(tmp_path, monkeypatch, "נספח חישובים - יאסר.xlsx", "f1", "aaaaaaaa-1|appendix")[0] == a
+    assert _save(tmp_path, monkeypatch, "נספח חישובים - יאסר.xlsx", "f1", "bbbbbbbb-2|appendix")[0] == b
+
+
+def test_fingerprint_includes_the_client():
+    from app.main import _export_fingerprint
+    body = {"ssot": {"x": 1}, "open": True, "file_name": "a.xlsx"}
+    assert _export_fingerprint({**body, "case_id": "1"}, "a.xlsx") != _export_fingerprint({**body, "case_id": "2"}, "a.xlsx")

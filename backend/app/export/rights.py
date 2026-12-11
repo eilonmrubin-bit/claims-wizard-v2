@@ -5,6 +5,7 @@ from openpyxl.utils import get_column_letter
 
 from .claim_periods import REST_NAME as REST_DAY_NAME
 from .layout import (
+    INDUSTRY,
     A_NUM, A_RIGHT, F_BODY, FMT_DATE, FMT_INT, FMT_MONEY, FMT_MONTH, FMT_NUM2, FMT_PCT, FMT_PCT0,
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
     month_bounds,
@@ -25,6 +26,35 @@ def _holiday_note(sh: dict) -> str | None:
     if rest and rest not in _WEEKLY:
         parts.append(f"{rest} (תעריף מנוחה)")
     return f"{day} " + ", ".join(parts) if parts else None
+
+
+# ---------------------------------------------------------------------------
+# Entitlement tables by seniority (user, 11.12.2026): only the rows the worker's seniority
+# reaches in the claim period, neighbouring rows with the same days merged. Same rule as the
+# normative framework in the statement of claim.
+# ---------------------------------------------------------------------------
+
+def _years_txt(a: int, b: int) -> str:
+    if b >= 999:
+        return f"{a} ומעלה"
+    return str(a) if a == b else f"{a}–{b}"
+
+
+def seniority_rows(table: list[tuple], lo: int, hi: int) -> list[tuple]:
+    """table rows (min, max, days...) → [(years text, days...)] for seniority lo..hi."""
+    rows = [r for r in table if r[1] >= lo and r[0] <= hi]
+    merged: list[list] = []
+    for a, b, *days in rows:
+        if merged and merged[-1][2:] == days and merged[-1][1] + 1 == a:
+            merged[-1][1] = b
+        else:
+            merged.append([a, b, *days])
+    return [(_years_txt(a, b), *days) for a, b, *days in merged]
+
+
+def _claimed_seniority(ctx: Ctx, years: list[dict], lim_type: str) -> list[int]:
+    return [int(y["seniority_years"]) for y in years if y.get("seniority_years")
+            and ctx.frac(d(y.get("year_start")) or d(y.get("year_end")), d(y.get("year_end")), lim_type) > 0]
 
 
 def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
@@ -175,10 +205,10 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
             else "מהשנה הישנה לחדשה, כולל שנים שהתיישנו"
         method.append(f"נוכו {v.get('used_days_input', 0):g} ימי חופשה שנוצלו ({order}).")
     rs.header(method, ctx.lim_line("vacation"))
-    cols = [Col("year", "שנה", 8), Col("from", "מיום", 11, FMT_DATE), Col("to", "עד יום", 11, FMT_DATE),
+    cols = [Col("year", "שנה", 8), Col("from", "מיום", 12, FMT_DATE), Col("to", "עד יום", 12, FMT_DATE),
             Col("sen", "שנת ותק", 7, FMT_INT),
             Col("base", "ימים לשנה מלאה", 10, FMT_NUM2),
-            Col("part", "חלק השנה", 9, FMT_PCT),
+            Col("part", "אחוז עבודה בפועל", 11, FMT_PCT),
             Col("days", "ימי זכאות", 10, FMT_NUM2, total=True),
             Col("daily", "שכר יומי ממוצע (₪)", 12, FMT_MONEY)]
     if used:
@@ -215,6 +245,16 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
         claim += y["claimable_value"]
     rs.totals("year")
     rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction("vacation"))
+    yrs = _claimed_seniority(ctx, v["years"], "vacation")
+    if yrs:
+        from ..modules.vacation import VACATION_DAYS_TABLES
+        table = VACATION_DAYS_TABLES.get(ctx.inp.get("industry") or "general", VACATION_DAYS_TABLES["general"])
+        kinds = {sg.get("week_type") for y in v["years"] for sg in (y.get("week_type_segments") or [])}
+        five, six = "five_day" in kinds or not kinds, "six_day" in kinds
+        heads = ("ותק (שנים)",) + (("שבוע 5 ימים",) if five else ()) + (("שבוע 6 ימים",) if six else ())
+        rows = seniority_rows([(a, b) + ((d5,) if five else ()) + ((d6,) if six else ()) for a, b, d6, d5 in table],
+                              min(yrs), max(yrs))
+        rs.side_table("ימי חופשה לשנה מלאה לפי ותק", heads, rows)
     rs.check = ("vacation", full, claim)
     rs.finish(landscape=True)
     return rs
@@ -227,12 +267,11 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
     rs = RightSheet(wb, "הבראה", "דמי הבראה", ctx)
     rs.header([
         "לכל שנת עבודה: ימי הבראה לפי הוותק × החלק היחסי של השנה × היקף המשרה הממוצע × ערך יום הבראה.",
-        "כאשר ערך יום ההבראה השתנה במהלך השנה, השנה מחולקת לפי החלק שבו חל כל ערך.",
+        "כאשר ערך יום ההבראה השתנה במהלך השנה, השנה מחולקת לשורות, וכל שורה מציגה את חלקה בשנה.",
     ], ctx.lim_line("general"))
-    rs.table([Col("yn", "שנת עבודה", 8, FMT_INT), Col("from", "מיום", 11, FMT_DATE),
-              Col("to", "עד יום", 11, FMT_DATE), Col("base", "ימים לפי ותק", 9, FMT_NUM2),
-              Col("part", "חלק השנה", 9, FMT_PCT), Col("scope", "היקף משרה ממוצע", 10, FMT_PCT),
-              Col("weight", "חלק בערך זה", 9, FMT_PCT),
+    rs.table([Col("yn", "שנת עבודה", 8, FMT_INT), Col("from", "מיום", 12, FMT_DATE),
+              Col("to", "עד יום", 12, FMT_DATE), Col("base", "ימים לפי ותק", 9, FMT_NUM2),
+              Col("part", "אחוז עבודה בפועל", 11, FMT_PCT), Col("scope", "היקף משרה ממוצע", 10, FMT_PCT),
               Col("days", "ימי הבראה", 10, FMT_NUM2, total=True),
               Col("value", "ערך יום (₪)", 10, FMT_MONEY),
               Col("amount", "סכום (₪)", 13, FMT_MONEY, total=True)] + lim_col("general"))
@@ -243,14 +282,24 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
         part = y["partial_fraction"] if y.get("is_partial") and y.get("partial_fraction") is not None else 1.0
         for sg in y["segments"]:
             rs.add({"yn": y["year_number"], "from": d(sg["segment_start"]), "to": d(sg["segment_end"]),
-                    "base": y["base_days"], "part": part, "scope": y["avg_scope"], "weight": sg["weight"],
-                    "days": lambda r, L: f"={L['base']}{r}*{L['part']}{r}*{L['scope']}{r}*{L['weight']}{r}",
+                    # a year split by a change in the day value: each row is its own share of the year
+                    "base": y["base_days"], "part": part * sg["weight"], "scope": y["avg_scope"],
+                    "days": lambda r, L: f"={L['base']}{r}*{L['part']}{r}*{L['scope']}{r}",
                     "value": sg["day_value"], "amount": lambda r, L: f"={L['days']}{r}*{L['value']}{r}",
                     "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
         full += y["entitled_value"]
         claim += y["entitled_value"] * fr
     rs.totals("yn")
     rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction("recreation"))
+    yrs = _claimed_seniority(ctx, rc["years"], "general")
+    if yrs:
+        from ..utils.static_data import get_static_data
+        table = get_static_data()._recreation_days
+        industry = ctx.inp.get("industry") or "general"
+        ind = industry if any(r.industry == industry for r in table) else "general"
+        rows = seniority_rows([(r.min_years, r.max_years, r.days_per_year) for r in table if r.industry == ind],
+                              min(yrs), max(yrs))
+        rs.side_table("ימי הבראה לפי ותק", ("ותק (שנים)", "ימי הבראה בשנה"), rows)
     rs.check = ("recreation", full, claim)
     rs.finish(landscape=True)
     return rs
@@ -285,16 +334,31 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
     path = sv.get("path")
     ls = sv.get("last_salary_info") or {}
     full_b, req_b = sv["full_severance"], sv["required_contributions"]
+    # The legal basis and the termination status, with the limitation that follows (user, 11.12.2026)
+    female = (ctx.inp.get("claim_document") or {}).get("plaintiff_gender") == "female"
+    who = "התובעת" if female else "התובע"
+    status = {"fired": "פוטרה" if female else "פוטר",
+              "resigned": "התפטרה" if female else "התפטר",
+              "resigned_as_fired": "התפטרה בדין מפוטרת" if female else "התפטר בדין מפוטר",
+              }.get(sv.get("termination_reason") or ctx.inp.get("termination_reason") or "", "")
+    industry = ctx.inp.get("industry") or "general"
+    order = "צו ההרחבה הכללי" if industry == "general" else f"צו ההרחבה בענף {INDUSTRY.get(industry, industry)}"
+    if path == "contributions":
+        basis = (f"{who} {status}, ולכן נתבעות הפרשות לפיצויים לפי {order} (שהמעסיק היה חייב להפקיד), "
+                 "ולא פיצויים על פי חוק. ההפרשות כפופות להתיישנות הכללית של 7 שנים.")
+    else:
+        basis = (f"{who} {status}, ולכן נתבעים פיצויים על פי חוק (חוק פיצויי פיטורים). "
+                 "הזכות נולדה בסיום העבודה, ולכן אינה מתיישנת.")
     if path == "contributions":
         block, rate = req_b, sv["contribution_rate"]
         salary_label, salary_key = "שכר חודשי (₪)", "salary_used"
-        method = ["סיום בהתפטרות: נתבעות ההפרשות לפיצויים שהמעסיק היה חייב להפקיד.",
+        method = [basis,
                   f"לכל חודש: שכר החודש × היקף המשרה × {rate:.3%}. חודשים רצופים זהים מוצגים בשורה אחת; "
                   "בחודש חלקי היקף המשרה משקף את ימי ההעסקה."]
     else:
         block, rate = full_b, sv["severance_rate"]
         salary_label, salary_key = "שכר קובע (₪)", "salary_used"
-        method = [f"לכל חודש העסקה: שכר קובע × היקף המשרה × {rate:.3%} (1/12). השכר הקובע: "
+        method = [basis, f"לכל חודש העסקה: שכר קובע × היקף המשרה × {rate:.3%} (1/12). השכר הקובע: "
                   f"{ls.get('last_salary', 0):,.2f} ₪ (השכר האחרון).",
                   "חודשים רצופים זהים מוצגים בשורה אחת; בחודש חלקי היקף המשרה משקף את ימי ההעסקה."]
         if path == "section_14_falls":
