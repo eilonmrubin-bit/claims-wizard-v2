@@ -12,6 +12,7 @@ import { formatCurrency, formatDate, formatDurationDisplay, formatNumber, moneyF
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
 import { ClaimAmount, ClaimStatusIcon, PartialNotes } from '../ClaimStatus';
+import { LegalSourceTip } from '../../legal/LegalSourceTip';
 
 const { Text } = Typography;
 
@@ -206,6 +207,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
           <span>
             <CalendarOutlined style={{ marginLeft: 8 }} />
             חופשה שנתית
+            <LegalSourceTip topic="vacation" />
           </span>
         }
         size="small"
@@ -418,6 +420,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
               </Tag>
             )}
           </span>
+          <LegalSourceTip topic="vacation" />
           <Button size="small" onClick={() => setShowDaysTable(true)}>
             טבלת ימי חופשה ▾
           </Button>

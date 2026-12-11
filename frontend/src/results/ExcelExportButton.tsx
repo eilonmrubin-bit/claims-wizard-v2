@@ -39,7 +39,13 @@ export const ExcelExportButton: React.FC<Props> = ({
 
   // Names as in the form now (the results keep the names of the last calculation)
   const names = formNames(input);
-  const fileName = safeFileName(partiesTitle(filePrefix, names.worker || workerName, names.defendant || defendantName, names.caseName || caseName), '.xlsx');
+  // The client's name, as in the saved-clients list (user, 11.12.2026); the parties when it has none
+  const ssotCaseName = (ssot?.input as { case_metadata?: { case_name?: string } } | undefined)?.case_metadata?.case_name?.trim();
+  const clientName = names.caseName || caseName?.trim() || ssotCaseName;
+  const fileName = safeFileName(
+    clientName ? `${filePrefix} - ${clientName}` : partiesTitle(filePrefix, names.worker || workerName, names.defendant || defendantName),
+    '.xlsx',
+  );
 
   const exportExcel = async () => {
     setBusy(true);

@@ -14,6 +14,7 @@ import { ClaimTag } from '../ClaimStatus';
 import { OvertimeSummaryTab } from './OvertimeSummaryTab';
 import { OvertimeDetailedTab } from './OvertimeDetailedTab';
 import { OvertimeAlternativesTab } from './OvertimeAlternativesTab';
+import { LegalSourceTip } from '../../legal/LegalSourceTip';
 
 // ============================================================================
 // ד. OvertimeBreakdown - פירוט שעות נוספות (משופר)
@@ -89,6 +90,7 @@ export const OvertimeBreakdown: React.FC<{
         <Space>
           <ClockCircleOutlined />
           <span>שעות נוספות</span>
+          <LegalSourceTip topic="overtime" />
           <ClaimTag amount={claimAmount ?? afterLimitation ?? overtime.total_claim} />
         </Space>
       }

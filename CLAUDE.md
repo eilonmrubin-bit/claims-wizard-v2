@@ -67,6 +67,7 @@
 | קרן השתלמות | `docs/skills/training-fund/SKILL.md` |
 | דמי נסיעות | `docs/skills/travel/SKILL.md` |
 | אש"ל (לינה) | `docs/skills/meal-allowance/SKILL.md` |
+| מקורות משפטיים בתוצאות | `docs/skills/legal-sources/SKILL.md` |
 
 ## פרונטאנד
 
