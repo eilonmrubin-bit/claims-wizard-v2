@@ -75,34 +75,58 @@ def _write_index(index: dict) -> None:
         pass  # next time the file is made again, nothing worse
 
 
-def save_export(content: bytes, file_name: str, fingerprint: str, folder: Path) -> tuple[Path, str]:
+def save_export(content: bytes, file_name: str, fingerprint: str, folder: Path,
+                owner: str | None = None) -> tuple[Path, str]:
     """Put an export in folder, reusing the file already there when nothing changed.
 
     fingerprint identifies what the file was made from (case data + program version). Answers
     (path, status): "existing" when the file of this name was made from the same data (kept as is,
     with any edits the user made in it), "replaced" when it was made from other data, "created"
     when there was none. Raises FileInUse when it must be replaced but is open in Word/Excel.
+
+    owner names the client and the kind of file ("<case id>|claim"). A client keeps one file of
+    each kind (user, 11.12.2026): when its new file has another name (a name was filled or
+    changed), the previous one is deleted. A previous file that is open stays.
     """
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / file_name
     index = _read_index()
     key = str(path).lower()
     if path.is_file() and index.get(key) == fingerprint:
-        return path, "existing"
-    status = "replaced" if path.exists() else "created"
-    tmp = folder / f"~{os.getpid()}-{file_name}.tmp"
-    tmp.write_bytes(content)
-    try:
-        os.replace(tmp, path)
-    except PermissionError:
-        tmp.unlink(missing_ok=True)
-        raise FileInUse(file_name)
-    index[key] = fingerprint
+        status = "existing"
+    else:
+        status = "replaced" if path.exists() else "created"
+        tmp = folder / f"~{os.getpid()}-{file_name}.tmp"
+        tmp.write_bytes(content)
+        try:
+            os.replace(tmp, path)
+        except PermissionError:
+            tmp.unlink(missing_ok=True)
+            raise FileInUse(file_name)
+        index[key] = fingerprint
+    if owner:
+        owners = index.get(_OWNERS) if isinstance(index.get(_OWNERS), dict) else {}
+        prev = owners.get(owner)
+        if prev and str(prev).lower() != key:
+            try:
+                Path(prev).unlink(missing_ok=True)
+                index.pop(str(prev).lower(), None)
+            except OSError:
+                pass  # open in Word/Excel: it stays
+        # The new name now belongs to this client only
+        for o, p in list(owners.items()):
+            if o != owner and str(p).lower() == key:
+                del owners[o]
+        owners[owner] = str(path)
+        index[_OWNERS] = owners
     _write_index(index)
     return path, status
 
 
-def save_and_open(content: bytes, file_name: str, fingerprint: str) -> tuple[Path, str] | None:
+_OWNERS = "__owners__"   # exports index: owner ("<case id>|<kind>") -> path of its file
+
+
+def save_and_open(content: bytes, file_name: str, fingerprint: str, owner: str | None = None) -> tuple[Path, str] | None:
     """Save an exported file in the exports folder (see save_export) and open it in Word/Excel.
 
     Written by this process, the file carries no "downloaded from the internet" mark, so Office
@@ -110,7 +134,7 @@ def save_and_open(content: bytes, file_name: str, fingerprint: str) -> tuple[Pat
     """
     if sys.platform != "win32":
         return None
-    path, status = save_export(content, file_name, fingerprint, exports_dir())
+    path, status = save_export(content, file_name, fingerprint, exports_dir(), owner)
     os.startfile(path)  # type: ignore[attr-defined]
     return path, status
 

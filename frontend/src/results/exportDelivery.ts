@@ -8,6 +8,7 @@
  * Elsewhere (development in a browser) the server answers the file and the browser downloads it.
  */
 import { message } from 'antd';
+import type { SSOTInput } from '../types';
 
 /** Window event after an export was saved in the exports folder: { requested, saved } file names */
 export const EXPORT_SAVED = 'claims-wizard:export-saved';
@@ -18,10 +19,49 @@ export function safeFileName(base: string, ext: string): string {
   return `${safe.slice(0, 120)}${ext}`;
 }
 
-/** "<prefix> - X נ' Y" when both names exist, otherwise the prefix alone. */
-export function partiesTitle(prefix: string, worker?: string | null, defendant?: string | null): string {
+/**
+ * The results with the descriptive details (names, ids, addresses, further defendants, claim
+ * wording) taken from the form as it is now: they do not affect the calculation, so they can be
+ * changed after it without recalculating. Every export must use them, not the copy saved in the
+ * results (that copy is from the last calculation and may still be empty).
+ */
+export function withCurrentDetails<T extends { input?: object }>(ssot: T, input?: SSOTInput | null): T {
+  if (!input || !ssot.input) return ssot;
+  return {
+    ...ssot,
+    input: {
+      ...ssot.input,
+      case_metadata: input.case_metadata,
+      personal_details: input.personal_details,
+      defendant_details: input.defendant_details,
+      additional_defendants: input.additional_defendants,
+      claim_document: input.claim_document,
+    },
+  };
+}
+
+/** Plaintiff and defendant names from the form ("" when not filled). */
+export function formNames(input?: SSOTInput | null): { worker: string; defendant: string; caseName: string } {
+  const pd = input?.personal_details;
+  const worker = [pd?.first_name, pd?.last_name].map(x => x?.trim()).filter(Boolean).join(' ');
+  return {
+    worker,
+    defendant: input?.defendant_details?.name?.trim() || '',
+    caseName: input?.case_metadata?.case_name?.trim() || '',
+  };
+}
+
+/**
+ * "<prefix> - X נ' Y" when both names exist, "<prefix> - X" with one of them, otherwise
+ * "<prefix> - <case name>". Every client gets its own file name: with one shared name ("נספח
+ * חישובים.xlsx" for every client without a defendant) a file of another client that was still
+ * open in Excel/Word was shown instead of the new one.
+ */
+export function partiesTitle(prefix: string, worker?: string | null, defendant?: string | null, caseName?: string | null): string {
   const parts = [worker?.trim(), defendant?.trim()].filter(Boolean);
-  return parts.length === 2 ? `${prefix} - ${parts[0]} נ' ${parts[1]}` : prefix;
+  if (parts.length === 2) return `${prefix} - ${parts[0]} נ' ${parts[1]}`;
+  const one = parts[0] || caseName?.trim();
+  return one ? `${prefix} - ${one}` : prefix;
 }
 
 /**

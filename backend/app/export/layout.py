@@ -30,6 +30,7 @@ FILL_HEAD = PatternFill("solid", fgColor="E7E6E6")   # light graphite
 FILL_TOTAL = PatternFill("solid", fgColor="F2EBD9")  # pale gold
 FILL_FINAL = PatternFill("solid", fgColor="E6D7AE")  # gold
 FILL_OUT = PatternFill("solid", fgColor="F5F5F5")    # row outside limitation window
+FILL_MISSING = PatternFill("solid", fgColor="FFFF00")  # detail not filled in the form (as in the claim)
 
 THIN = Side(style="thin", color="7F7F7F")
 HAIR = Side(style="hair", color="A6A6A6")
@@ -88,6 +89,10 @@ class Col:
     param_fmt: str | None = None
 
 
+FRAC = "frac"        # a row's share of the claim period (not a column: see RightSheet.table)
+_FRAC_MARK = "\x00FRAC\x00"
+
+
 @dataclass
 class SheetResult:
     name: str
@@ -118,6 +123,7 @@ class RightSheet:
         self.last_data = None
         self.skipped = 0
         self.drop_expired = True   # the negotiation file (ot_alternatives) keeps and shades them
+        self._values: dict[int, dict[str, Any]] = {}
 
     # -- header block ---------------------------------------------------------
     def header(self, method: list[str], limitation: str | None):
@@ -136,6 +142,9 @@ class RightSheet:
 
     def table(self, cols: list[Col]):
         ws = self.ws
+        # No "share of the claim period" column (user 11.12: not relevant). A row's share is still
+        # in its claim formula, as a number (see add); a row wholly in the period shows the amount.
+        cols = [c for c in cols if c.key != FRAC]
         self.cols = cols
         self.L = {c.key: get_column_letter(i + 1) for i, c in enumerate(cols)}
         last_col = get_column_letter(len(cols))
@@ -185,13 +194,13 @@ class RightSheet:
         if shade and self.drop_expired:
             self.skipped += 1
             return
-        ws = self.ws
         r = self.row
+        self._values[r] = values
+        self._write_row(r, values)
+        ws = self.ws
         for i, c in enumerate(self.cols, start=1):
-            v = values.get(c.key)
-            if callable(v):
-                v = v(r, self.L)
-            cell = ws.cell(r, i, v)
+            cell = ws.cell(r, i)
+            v = cell.value
             cell.font = F_BODY
             cell.border = B_CELL
             if isinstance(v, str) and not v.startswith("="):
@@ -205,6 +214,27 @@ class RightSheet:
         ws.row_dimensions[r].height = 18.5
         self.last_data = r
         self.row += 1
+
+    def _write_row(self, r: int, values: dict[str, Any]):
+        """Write a row's values; formulas get the row's share of the claim period as a number."""
+        fr = values.get(FRAC)
+        L = {**self.L, FRAC: _FRAC_MARK}
+        for i, c in enumerate(self.cols, start=1):
+            v = values.get(c.key)
+            if callable(v):
+                v = v(r, L)
+                if isinstance(v, str) and _FRAC_MARK in v:
+                    share = "" if fr is None or float(fr) == 1.0 else f"*{float(fr)!r}"
+                    v = v.replace(f"*{_FRAC_MARK}{r}", share)
+                    assert _FRAC_MARK not in v, v
+            self.ws.cell(r, i).value = v
+
+    def set_frac(self, r: int, fr: float):
+        """Change a written row's share of the claim period."""
+        values = dict(self._values[r])
+        values[FRAC] = fr
+        self._values[r] = values
+        self._write_row(r, values)
 
     def totals(self, label_key: str, label: str = "סה\"כ"):
         ws = self.ws
@@ -249,8 +279,8 @@ class RightSheet:
             lc = ws.cell(r, lab_col, label)
             lc.font = font
             lc.alignment = A_RIGHT
-            if val is None:
-                val = f"=SUM({val_l}{start}:{val_l}{r - 1})"
+            if val is None:  # as in the app: a deduction larger than the right leaves 0, not a debt
+                val = f"=MAX(0,SUM({val_l}{start}:{val_l}{r - 1}))"
             vc = ws.cell(r, val_col, val)
             vc.font = font
             vc.number_format = FMT_MONEY
@@ -325,9 +355,14 @@ class Ctx:
         self.filter_period = filter_period
         pd = self.inp.get("personal_details") or {}
         dd = self.inp.get("defendant_details") or {}
-        self.worker = " ".join(x for x in [pd.get("first_name"), pd.get("last_name")] if x) or "התובע"
-        self.defendant = dd.get("name") or "הנתבע"
-        self.case_line = f"{self.worker} נ' {self.defendant}"
+        # A name not filled is the claim's placeholder (yellow in the summary sheet)
+        self.worker = " ".join(x.strip() for x in [pd.get("first_name"), pd.get("last_name")]
+                               if x and x.strip()) or "[שם התובע]"
+        self.defendant = (dd.get("name") or "").strip() or "[שם הנתבע]"
+        # Further defendants (sued jointly and severally): "X נ' Y ואח'"
+        more = any(isinstance(x, dict) and ((x.get("name") or "").strip() or (x.get("id_number") or "").strip())
+                   for x in self.inp.get("additional_defendants") or [])
+        self.case_line = f"{self.worker} נ' {self.defendant}" + (" ואח'" if more else "")
         # No filing date entered: limitation used the calculation date (timeline_data)
         tl = (ssot.get("limitation_results") or {}).get("timeline_data") or {}
         self.filing = d(self.inp.get("filing_date") or tl.get("filing_date"))
@@ -389,8 +424,7 @@ class Ctx:
 def lim_col(type_id: str) -> list[Col]:
     if type_id == "none":
         return []
-    return [Col("frac", "חלק בתקופת התביעה", 11, FMT_PCT0),
-            Col("claim", "לתביעה (₪)", 14, FMT_MONEY, total=True)]
+    return [Col("claim", "לתביעה (₪)", 14, FMT_MONEY, total=True)]
 
 
 def claim_formula(amount_key: str):

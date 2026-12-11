@@ -120,3 +120,54 @@ class TestAlternativesExport:
         response = client.post("/export/excel/alternatives", json={"ssot": ssot})
         assert response.status_code == 400
         assert "חלופיים" in response.json()["detail"]
+
+
+class TestSummaryParties:
+    """Summary sheet "ריכוז": parties as entered in the form."""
+
+    @staticmethod
+    def _details(ws) -> dict:
+        out = {}
+        for row in ws.iter_rows(min_row=4, max_row=14):
+            if row[0].value and row[2].value:
+                out[row[0].value] = row[2]
+        return out
+
+    def test_names_and_further_defendants(self):
+        ssot = _computed_ssot(
+            termination_reason="fired",
+            personal_details={"first_name": "מוחמד", "last_name": "אבו-סלאמה", "id_number": "987654321", "birth_year": 1980},
+            defendant_details={"name": "א.ב. בניין בע\"מ", "id_number": "514567890"},
+            additional_defendants=[{"name": "יוסף כהן", "id_number": "012345678", "role": "owner"}],
+        )
+        _, wb = _export(ssot)
+        ws = wb["ריכוז"]
+        det = self._details(ws)
+        assert det["התובע"].value == "מוחמד אבו-סלאמה, ת\"ז 987654321"
+        assert det["נתבע 1"].value == "א.ב. בניין בע\"מ, ח\"פ 514567890"
+        assert det["נתבע 2"].value == "יוסף כהן, ת\"ז 012345678"
+        assert ws["A2"].value == "מוחמד אבו-סלאמה נ' א.ב. בניין בע\"מ ואח'"
+
+    def test_missing_name_is_yellow_placeholder_not_generic_word(self):
+        ssot = _computed_ssot(termination_reason="fired")
+        ssot["input"]["personal_details"] = {"birth_year": 1980}
+        ssot["input"]["defendant_details"] = {}
+        _, wb = _export(ssot)
+        det = self._details(wb["ריכוז"])
+        assert det["התובע"].value == "[שם התובע]"
+        assert det["הנתבע"].value == "[שם הנתבע]"
+        assert det["התובע"].fill.fgColor.rgb.endswith("FFFF00")
+
+    def test_every_sheet_header_has_the_names(self):
+        ssot = _computed_ssot(termination_reason="fired",
+                              personal_details={"first_name": "יאסר", "last_name": "חמאיל", "birth_year": 1985},
+                              defendant_details={})
+        _, wb = _export(ssot)
+        for ws in wb.worksheets:
+            assert ws["A2"].value == "יאסר חמאיל נ' [שם הנתבע]"
+
+    def test_holidays_sheet_names_the_rest_day(self):
+        _, wb = _export(_computed_ssot(termination_reason="fired", rest_day="friday"))
+        if "דמי חגים" in wb.sheetnames:
+            text = " ".join(str(c.value) for row in wb["דמי חגים"].iter_rows(max_row=6) for c in row if c.value)
+            assert "ביום המנוחה השבועי (שישי)" in text

@@ -3,6 +3,7 @@ import math
 
 from openpyxl.utils import get_column_letter
 
+from .claim_periods import REST_NAME as REST_DAY_NAME
 from .layout import (
     A_NUM, A_RIGHT, F_BODY, FMT_DATE, FMT_INT, FMT_MONEY, FMT_MONTH, FMT_NUM2, FMT_PCT, FMT_PCT0,
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
@@ -61,8 +62,7 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
           if any(g["notes"] for g in groups.values()) else []),
     ], ctx.lim_line("general"))
     cols = [Col("month", "חודש", 14, FMT_MONTH, param="הפרש נתבע:"),
-            Col("wage", "שכר שעתי (₪)", 11, FMT_MONEY),
-            Col("shifts", "משמרות עם ש\"נ", 10, FMT_INT, total=True)]
+            Col("wage", "שכר שעתי (₪)", 11, FMT_MONEY)]
     hkeys = []
     for i, (in_rest, rate, claim) in enumerate(combos_sorted):
         k = f"h{i}"
@@ -85,7 +85,7 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
     for (ym, wage), g in sorted(groups.items()):
         s, e = month_bounds(ym)
         fr = ctx.frac(s, e)
-        row = {"month": s, "wage": wage, "shifts": g["shifts"], "amount": amount_f,
+        row = {"month": s, "wage": wage, "amount": amount_f,
                "frac": fr, "claim": claim_formula("amount")}
         for k, combo in hkeys:
             row[k] = g["hours"].get(combo, 0) or None
@@ -111,7 +111,8 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
     rs = RightSheet(wb, "דמי חגים", "דמי חגים", ctx)
     elig = d(h.get("seniority_eligibility_date"))
     method = ["לכל חג שבגינו קמה זכאות: שווי יום עבודה (השכר היומי בחודש החג).",
-              "חג שחל ביום המנוחה השבועי, או לפני השלמת תקופת הזכאות, אינו נכלל."]
+              f"חג שחל ביום המנוחה השבועי ({REST_DAY_NAME.get(ctx.inp.get('rest_day') or 'saturday', 'שבת')}),"
+              " או לפני השלמת תקופת הזכאות, אינו נכלל."]
     if elig:
         method[1] += f" תחילת הזכאות: {fmt_d(elig)}."
     for t in (ctx.s.get("input") or {}).get("salary_tiers") or []:
@@ -152,7 +153,7 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
         diff = claim - lim_claim
         r, y = pending_election[0]
         fr = (y["election_day_value"] - diff) / y["election_day_value"]
-        rs.ws.cell(r, list(rs.L).index("frac") + 1).value = fr
+        rs.set_frac(r, fr)
         claim -= diff
     rs.totals("name")
     rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction("holidays"))

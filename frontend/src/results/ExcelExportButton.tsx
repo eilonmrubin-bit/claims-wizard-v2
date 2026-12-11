@@ -3,19 +3,27 @@
  *
  * שולח את תוצאות החישוב לשרת (POST /export/excel), שמפיק קובץ xlsx:
  * גיליון ריכוז + גיליון לכל זכות, עם נוסחאות. אין חישוב בפרונט.
+ * שמות ופרטים תיאוריים נלקחים מהטופס כפי שהוא עכשיו (כמו בכתב התביעה).
  */
 
 import { useState } from 'react';
 import { Button, message } from 'antd';
 import { FileExcelOutlined } from '@ant-design/icons';
-import { exportAndOpen, partiesTitle, safeFileName } from './exportDelivery';
+import type { SSOTInput } from '../types';
+import { exportAndOpen, partiesTitle, safeFileName, withCurrentDetails, formNames } from './exportDelivery';
 import { ShowInFolderButton } from './ShowInFolderButton';
 
 interface Props {
   /** The results; or `load`, which fetches them on click (the saved-cases list) */
-  ssot?: unknown;
-  load?: () => Promise<{ ssot: unknown } | null>;
+  ssot?: { input?: object } & object;
+  /** The form as it is now: names and details may have changed after the calculation */
+  input?: SSOTInput;
+  load?: () => Promise<{ ssot: { input?: object } & object; input?: SSOTInput } | null>;
   workerName?: string | null;
+  /** For the file name when no party name was entered */
+  caseName?: string | null;
+  /** The client: its earlier file of this kind is replaced by the new one */
+  caseId?: string | null;
   defendantName?: string | null;
   /** Default: the court appendix. The alternatives file uses /export/excel/alternatives. */
   endpoint?: string;
@@ -24,21 +32,24 @@ interface Props {
 }
 
 export const ExcelExportButton: React.FC<Props> = ({
-  ssot, load, workerName, defendantName,
+  ssot, input, load, workerName, defendantName, caseName, caseId,
   endpoint = '/export/excel', label = 'נספח חישובים לאקסל', filePrefix = 'נספח חישובים',
 }) => {
   const [busy, setBusy] = useState(false);
 
-  const fileName = safeFileName(partiesTitle(filePrefix, workerName, defendantName), '.xlsx');
+  // Names as in the form now (the results keep the names of the last calculation)
+  const names = formNames(input);
+  const fileName = safeFileName(partiesTitle(filePrefix, names.worker || workerName, names.defendant || defendantName, names.caseName || caseName), '.xlsx');
 
   const exportExcel = async () => {
     setBusy(true);
     try {
-      const data = ssot ?? (await load?.())?.ssot;
-      if (!data) return;
+      const source = ssot ? { ssot, input } : await load?.();
+      if (!source) return;
+      const data = withCurrentDetails(source.ssot, source.input);
       const r = await exportAndOpen(
         endpoint,
-        { ssot: data },
+        { ssot: data, case_id: caseId ?? undefined },
         fileName,
         'Excel',
         'הייצוא נכשל',

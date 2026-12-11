@@ -21,10 +21,18 @@ from openpyxl.utils import get_column_letter
 from ..modules.limitation import filter_period_by_window
 from .layout import (
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BOLD, F_BODY, F_HEAD, F_LINK, F_NOTE,
-    F_SUB, F_TITLE, FILL_FINAL, FILL_HEAD, FMT_MONEY, HAIR, INDUSTRY, TERMINATION, Ctx, RightSheet,
+    F_SUB, F_TITLE, FILL_FINAL, FILL_HEAD, FILL_MISSING, FMT_MONEY, HAIR, INDUSTRY, TERMINATION, Ctx, RightSheet,
     SheetResult, d, fmt_d, setup_print,
 )
+from .claim_defendants import defendants
 from .rights import BUILDERS
+
+
+def _party(name: str | None, placeholder: str, id_label: str, id_number: str | None) -> str:
+    """"name, ת"ז 123" - a missing name is the claim's yellow placeholder "[שם התובע]"."""
+    name = (name or "").strip() or f"[{placeholder}]"
+    id_number = (id_number or "").strip()
+    return name + (f", {id_label} {id_number}" if id_number else "")
 
 
 def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: date):
@@ -51,9 +59,15 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     period = f"{fmt_d(d(te.get('first_day')))} – {fmt_d(d(te.get('last_day')))}"
     if worked:
         period += f" ({worked})"
-    details = [
-        ("התובע", ctx.worker + (f", ת\"ז {pd['id_number']}" if pd.get("id_number") else "")),
-        ("הנתבע", ctx.defendant + (f", ח\"פ {dd['id_number']}" if dd.get("id_number") else "")),
+    # Names come from the form (the export merges the current form into the results).
+    # A detail not filled stays a yellow placeholder, as in the statement of claim.
+    worker = " ".join(x.strip() for x in [pd.get("first_name"), pd.get("last_name")] if x and x.strip())
+    details = [("התובע", _party(worker, "שם התובע", "ת\"ז", pd.get("id_number")))]
+    parties = defendants(inp)
+    for p in parties:
+        label = "הנתבע" if len(parties) == 1 else f"נתבע {p.n}"
+        details.append((label, _party(p.name, "שם הנתבע", "ת\"ז" if p.role == "owner" else "ח\"פ", p.id_number)))
+    details += [
         ("תקופת העסקה", period),
         ("ענף", INDUSTRY.get(inp.get("industry"), inp.get("industry") or "")),
         ("סיום ההעסקה", TERMINATION.get(inp.get("termination_reason") or "", "")),
@@ -73,6 +87,8 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
         b = ws.cell(r, 3, val)
         b.font = F_BODY
         b.alignment = A_RIGHT
+        if "[" in val:
+            b.fill = FILL_MISSING
         for c in range(1, 7):
             ws.cell(r, c).border = Border(bottom=HAIR)
         r += 1
@@ -113,7 +129,7 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
         c.alignment = A_NUM if i != 2 else A_RIGHT
         if i >= 3:
             col = get_column_letter(i)
-            c.value = f"=SUM({col}{first}:{col}{last})"
+            c.value = f"=SUM({col}{first}:{col}{last})" if last >= first else 0
             c.number_format = FMT_MONEY
     total_row = r
     r += 2
