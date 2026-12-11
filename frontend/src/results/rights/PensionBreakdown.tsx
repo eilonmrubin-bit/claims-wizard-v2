@@ -10,6 +10,7 @@ import { ClaimAmount, ClaimStatusIcon, PartialNotes } from '../ClaimStatus';
 import { claimRowClass, combineClaimStatus, findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange, yearsRange } from '../limitation/expiredRange';
+import { LegalSourceTip } from '../../legal/LegalSourceTip';
 
 // ============================================================================
 // ז. PensionBreakdown - פירוט פנסיה
@@ -46,6 +47,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
           <span>
             <SafetyOutlined style={{ marginLeft: 8 }} />
             פנסיה
+            <LegalSourceTip topic="pension" />
           </span>
         }
         size="small"
@@ -300,6 +302,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
             <SafetyOutlined style={{ marginLeft: 8 }} />
             פנסיה — {industryLabels[pension.industry] || pension.industry}
           </span>
+          <LegalSourceTip topic="pension" />
           {ratesLabel && <Tag color="gold">{ratesLabel}</Tag>}
         </Space>
       }

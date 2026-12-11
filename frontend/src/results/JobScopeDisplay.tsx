@@ -8,6 +8,7 @@ import { formatMonth } from './format';
 import { monthClaimStatus } from './limitationStatus';
 import { ExpiredDrawer } from './limitation/ExpiredDrawer';
 import { monthsRange } from './limitation/expiredRange';
+import { LegalSourceTip } from '../legal/LegalSourceTip';
 
 // ============================================================================
 // ג2. JobScopeDisplay - היקף משרה — פירוט חודשי
@@ -110,6 +111,7 @@ export const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[]; win
         <Space>
           <PercentageOutlined />
           <span>היקף משרה — פירוט חודשי</span>
+          <LegalSourceTip topic="job_scope" />
         </Space>
       }
       className="results-card"

@@ -10,6 +10,7 @@ import { monthClaimStatus } from './limitationStatus';
 import { ExpiredDrawer } from './limitation/ExpiredDrawer';
 import { monthsRange } from './limitation/expiredRange';
 import { SalaryCalcList, SalaryCalcSteps } from './SalaryCalcSteps';
+import { LegalSourceTip } from '../legal/LegalSourceTip';
 
 const { Text } = Typography;
 
@@ -147,6 +148,7 @@ export const SalaryBreakdown: React.FC<{
           <Space>
             <DollarOutlined />
             <span>פירוט שכר</span>
+            <LegalSourceTip topic="salary" />
           </Space>
         }
         className="results-card"
@@ -291,6 +293,7 @@ export const SalaryBreakdown: React.FC<{
         <Space>
           <DollarOutlined />
           <span>פירוט שכר</span>
+          <LegalSourceTip topic="salary" />
         </Space>
       }
       className="results-card"

@@ -8,6 +8,7 @@ import { LimitationByRight } from './limitation/LimitationByRight';
 import { dayToDisplay, mergeWorkPeriods, toDay, type Span } from './limitation/timeline';
 import './limitation/limitation.css';
 import { countText, formatCurrency, formatMonth } from './format';
+import { LegalSourceTip } from '../legal/LegalSourceTip';
 
 const { Title, Text } = Typography;
 
@@ -72,7 +73,7 @@ export const LimitationTimeline: React.FC<{
 
   return (
     <Card
-      title={<Space><StopOutlined /><span>התיישנות</span></Space>}
+      title={<Space><StopOutlined /><span>התיישנות</span><LegalSourceTip topic="limitation" /></Space>}
       className="results-card lim"
       extra={extra}
     >
@@ -174,7 +175,7 @@ export const LimitationNoteCard: React.FC<{ reason: string; limitation?: Limitat
   }
   return (
     <Card
-      title={<Space><StopOutlined /><span>התיישנות</span></Space>}
+      title={<Space><StopOutlined /><span>התיישנות</span><LegalSourceTip topic="limitation" /></Space>}
       className="results-card lim"
       size="small"
       extra={canOpen ? toggle('הצג גרף', <DownOutlined />) : undefined}
