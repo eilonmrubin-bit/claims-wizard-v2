@@ -12,5 +12,6 @@ const AGRI_ALLOWANCES = [
 export const INDUSTRY_ALLOWANCES: Record<string, { right: string; label: string }[]> = {
   agriculture: AGRI_ALLOWANCES,
   gardening: AGRI_ALLOWANCES,
+  halls: [{ right: 'family_allowance', label: 'תוספת משפחה' }],
 };
 export const industryAllowances = (industry: string) => INDUSTRY_ALLOWANCES[industry] ?? [];

@@ -79,3 +79,11 @@ def test_pipeline_agriculture():
     assert lim["annual_grant"].claimable_amount == rr.annual_grant.grand_total
     gen = run(date(2023, 1, 1), date(2023, 12, 31), filing=date(2024, 6, 1), industry="general")
     assert not gen.rights_results.annual_grant.entitled and not gen.rights_results.family_allowance.entitled
+
+
+def test_pipeline_halls_family_allowance():
+    """Halls (user 11.12.2026): 30 ₪ a month for a married worker whose spouse does not work."""
+    s = run(date(2023, 1, 1), date(2023, 12, 31), filing=date(2024, 6, 1), industry="halls",
+            rsi={"family_allowance": {"spouse_status": "not_working"}})
+    assert s.rights_results.family_allowance.grand_total == D("360")
+    assert not s.rights_results.annual_grant.entitled
