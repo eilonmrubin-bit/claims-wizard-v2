@@ -25,6 +25,7 @@ from .layout import (
     SheetResult, d, fmt_d, setup_print,
 )
 from .claim_defendants import defendants
+from .daily_overtime import sheet_overtime_daily
 from .rights import BUILDERS
 
 
@@ -46,7 +47,7 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
     ws.merge_cells("A1:E1")
-    ws["A1"] = "נספח חישובים – ריכוז רכיבי התביעה"
+    ws["A1"] = f"{ctx.prefix} – ריכוז רכיבי התביעה"
     ws["A1"].font = F_TITLE
     ws["A1"].alignment = A_RIGHT
     ws.row_dimensions[1].height = 27
@@ -156,17 +157,27 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
 # Entry
 # ---------------------------------------------------------------------------
 
-def build_appendix(ssot: dict, today: date | None = None) -> tuple[bytes, list[str]]:
+# The two Excel files (user, 11.12.2026): the appendix of the statement of claim, and the detailed
+# file for the affidavits stage, with overtime shift by shift. Same summary, same totals.
+KINDS = {
+    "appendix": {"prefix": "נספח חישובים", "builders": {}},
+    "detailed": {"prefix": "פירוט חישובים", "builders": {"overtime": sheet_overtime_daily}},
+}
+
+
+def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix") -> tuple[bytes, list[str]]:
     """Return (xlsx bytes, problems). problems lists sheets that do not match claim_summary."""
     today = today or date.today()
-    ctx = Ctx(ssot, filter_period_by_window)
+    spec = KINDS[kind]
+    ctx = Ctx(ssot, filter_period_by_window, prefix=spec["prefix"])
+    builders = {**BUILDERS, **spec["builders"]}
     wb = Workbook()
     summary_ws = wb.active
     summary_ws.title = "ריכוז"
     built: list[tuple[dict, RightSheet]] = []
     problems: list[str] = []
     for pr in ssot["claim_summary"]["per_right"]:
-        fn = BUILDERS.get(pr["right_id"])
+        fn = builders.get(pr["right_id"])
         if not fn:
             problems.append(f"אין תבנית גיליון לרכיב {pr['right_id']}")
             continue
@@ -186,7 +197,7 @@ def build_appendix(ssot: dict, today: date | None = None) -> tuple[bytes, list[s
             problems.append(f"{pr['name']}: פירוט {full:.4f}/{claim:.4f} מול סיכום {exp_full:.4f}/{exp_claim:.4f}")
         built.append((pr, rs))
     build_summary(summary_ws, ctx, built, today)
-    wb.properties.title = f"נספח חישובים – {ctx.case_line}"
+    wb.properties.title = f"{ctx.prefix} – {ctx.case_line}"
     wb.properties.creator = "אשף התביעות"
     wb.calculation.fullCalcOnLoad = True
     buf = io.BytesIO()

@@ -15,7 +15,7 @@ import {
 } from '@ant-design/icons';
 import { shareCase } from '../app/caseTransfer';
 import { ClaimExportButton } from '../results/ClaimExportButton';
-import { ExcelExportButton } from '../results/ExcelExportButton';
+import { DETAILED_EXCEL, ExcelExportButton } from '../results/ExcelExportButton';
 import type { CaseExportSource } from './caseExportSource';
 import { caseTitle, type CaseListItem } from './clientList';
 
@@ -106,6 +106,7 @@ export default function ClientListItem({
               <div className="export-buttons case-list-exports" onClick={stop} onKeyDown={stop}>
                 <ClaimExportButton load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} caseName={item.case_name} caseId={item.case_id} />
                 <ExcelExportButton load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} caseName={item.case_name} caseId={item.case_id} />
+                <ExcelExportButton {...DETAILED_EXCEL} load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} caseName={item.case_name} caseId={item.case_id} />
               </div>
             )}
           </Space>

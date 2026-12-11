@@ -108,8 +108,8 @@ class SheetResult:
 class RightSheet:
     TABLE_TOP = 7
 
-    def __init__(self, wb: Workbook, name: str, title: str, ctx: "Ctx", prefix: str = "נספח חישובים"):
-        self.prefix = prefix
+    def __init__(self, wb: Workbook, name: str, title: str, ctx: "Ctx", prefix: str | None = None):
+        self.prefix = prefix or ctx.prefix
         self.ws = wb.create_sheet(name)
         self.name = name
         self.title = title
@@ -123,7 +123,8 @@ class RightSheet:
         self.first_data = None
         self.last_data = None
         self.skipped = 0
-        self.drop_expired = True   # the negotiation file (ot_alternatives) keeps and shades them
+        # the negotiation file (ot_alternatives) keeps and shades them
+        self.drop_expired = not ctx.keep_expired
         self._values: dict[int, dict[str, Any]] = {}
         self.virtual_amount = False  # see table()
         self.extra_cols = 0        # columns of a table to the left of the main one (left_table)
@@ -452,8 +453,11 @@ def setup_print(ws, landscape: bool, ctx: "Ctx", title: str, prefix: str = "נס
 # ---------------------------------------------------------------------------
 
 class Ctx:
-    def __init__(self, ssot: dict, filter_period: Callable):
+    def __init__(self, ssot: dict, filter_period: Callable, prefix: str = "נספח חישובים",
+                 keep_expired: bool = False):
         self.s = ssot
+        self.prefix = prefix              # title of every sheet: "נספח חישובים – שעות נוספות"
+        self.keep_expired = keep_expired  # show time-barred rows (shaded) instead of leaving them out
         self.inp = ssot["input"]
         self.filter_period = filter_period
         pd = self.inp.get("personal_details") or {}

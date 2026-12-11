@@ -37,7 +37,7 @@ import { LimitationTimeline, LimitationNoteCard } from './results/LimitationTime
 import { limitationReason, plainReason } from './results/whyNot';
 import { usePreferences } from './preferences';
 import { EmploymentDetails } from './results/EmploymentDetails';
-import { ExcelExportButton } from './results/ExcelExportButton';
+import { DETAILED_EXCEL, ExcelExportButton } from './results/ExcelExportButton';
 import { ClaimExportButton } from './results/ClaimExportButton';
 import { withCurrentDetails } from './results/exportDelivery';
 import { SectionLabel } from './results/SectionLabel';
@@ -198,7 +198,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
         />
       )}
 
-      {/* ב1. Exports: statement of claim (Word) + calculation appendix (Excel) */}
+      {/* ב1. Exports: statement of claim (Word) + calculation appendix (Excel) + detailed file for affidavits */}
       {claim_summary && (
         <div className="export-buttons" style={{ marginBottom: 24 }}>
           <ClaimExportButton
@@ -209,6 +209,14 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
             defendantName={claim_summary.employment_summary?.defendant_name}
           />
           <ExcelExportButton
+            ssot={ssot}
+            input={input}
+            caseId={caseId}
+            workerName={claim_summary.employment_summary?.worker_name}
+            defendantName={claim_summary.employment_summary?.defendant_name}
+          />
+          <ExcelExportButton
+            {...DETAILED_EXCEL}
             ssot={ssot}
             input={input}
             caseId={caseId}
