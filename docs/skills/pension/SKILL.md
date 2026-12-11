@@ -45,7 +45,7 @@ grand_total = Σ pension_M
 |--------------|-------------------|-------|
 | general      | always            | 6.5%  |
 | agriculture  | always            | 6.5%  |
-| metal, wood, wood_large, garages, gardening | always | 6.5% — the general pension order is higher than these orders' employer rate (metal, garages 6%; wood no clause) (user decision 11.12.2026) |
+| metal, wood, wood_large, garages, gardening, halls | always | 6.5% — the general pension order is higher than these orders' employer rate (metal, garages 6%; wood no clause) (user decision 11.12.2026) | Halls §55: 6% employer + 6% severance after 12 months (immediately for a worker already insured) → the general order is higher.
 | cleaning     | always            | 7.5%  |
 | construction | before 2018-01-01 | 6.0%  |
 | construction | 2018-01-01 – 2018-05-31 | 6.5%  |

@@ -30,6 +30,8 @@ PENSION_RATES: dict[str, list[tuple[date, Decimal]]] = {
     "wood_large": [(date(1900, 1, 1), Decimal("0.065"))],
     "garages": [(date(1900, 1, 1), Decimal("0.065"))],
     "gardening": [(date(1900, 1, 1), Decimal("0.065"))],
+    # Halls 2008 §55: 6% employer → the general order's 6.5% is higher
+    "halls": [(date(1900, 1, 1), Decimal("0.065"))],
     "cleaning": [(date(1900, 1, 1), Decimal("0.075"))],
     "construction": [
         (date(1900, 1, 1), Decimal("0.060")),

@@ -176,7 +176,7 @@ def build_reference() -> dict[str, Any]:
                     parts.append(f"על הבראה {_pct(v['recreation_addition_rate'])}")
                 rights.append(_row(" / ".join(parts), f"{v['name']}: תוספת לפיצויים.", "הגדרות"))
 
-    industry_names = {"general": "כללי", "agriculture": "חקלאות", "cleaning": "ניקיון", "construction": "בנייה", "metal": "מתכת, חשמל ואלקטרוניקה", "wood": "עץ (עד 20 עובדים)", "wood_large": "עץ (מעל 20 עובדים)", "garages": "מוסכים", "gardening": "גננות ונוי"}
+    industry_names = {"general": "כללי", "agriculture": "חקלאות", "cleaning": "ניקיון", "construction": "בנייה", "metal": "מתכת, חשמל ואלקטרוניקה", "wood": "עץ (עד 20 עובדים)", "wood_large": "עץ (מעל 20 עובדים)", "garages": "מוסכים", "gardening": "גננות ונוי", "halls": "אולמות וגני אירועים"}
     pension_parts = []
     for key, steps in PENSION_RATES.items():
         text = " → ".join(

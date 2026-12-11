@@ -88,6 +88,8 @@ HOLIDAY_INDUSTRY_RULES: dict[str, HolidayIndustryRules] = {
                                         temp_pay_rate=Decimal("0.02")),
     "gardening": HolidayIndustryRules(extra_day=True, gate_count=6, pay_on_rest_day=True,
                                       temp_pay_rate=Decimal("0.02")),
+    # Halls 2008 §30-§33: 9 days after 3 months, not on Shabbat = the general rules
+    "halls": HolidayIndustryRules(),
 }
 
 

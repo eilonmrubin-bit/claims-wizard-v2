@@ -433,6 +433,8 @@ export interface TravelResult {
   daily_rate: number;
   distance_km: number | null;
   distance_tier: string | null;  // "standard" | "far" | null
+  /** Halls: split work days (two shifts on one date), paid twice (order §60) */
+  split_days?: number;
   has_lodging: boolean;
   lodging_periods_count: number;
   weekly_detail: TravelWeekDetail[];

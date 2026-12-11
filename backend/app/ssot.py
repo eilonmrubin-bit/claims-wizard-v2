@@ -957,7 +957,7 @@ class RecreationResult:
     entitled: bool = False  # Whether employee met waiting period (1 year)
     not_entitled_reason: str | None = None  # Reason if entitled=False
 
-    industry: str = ""  # general | construction | agriculture | cleaning | metal | wood | wood_large | garages | gardening
+    industry: str = ""  # general | construction | agriculture | cleaning | metal | wood | wood_large | garages | gardening | halls
     industry_fallback_used: bool = False  # True if industry not found and fell back to general
     seniority_basis: str = "industry"  # "industry" | "employer" (settings.json recreation_config)
 
@@ -1193,6 +1193,7 @@ class TravelData:
     distance_km: Decimal | None = None  # from input, construction only
     distance_tier: str | None = None  # "standard" | "far" | null
     actual_fare: bool = False  # wood / agriculture / gardening: the daily fare entered in the form
+    split_days: int = 0  # halls: split work days (two shifts on one date) paid twice
 
     # Lodging Summary
     has_lodging: bool = False

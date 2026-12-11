@@ -121,10 +121,15 @@ def _whole_units(details, units_by_month: dict) -> tuple[Decimal, dict]:
 
 
 
-def _ot_config_from_settings() -> OTConfig:
-    """Build the OT config from settings.json (ot_config section)."""
-    cfg = get_static_data().settings.ot_config
-    return OTConfig(
+def _ot_config_from_settings(industry: str | None = None) -> OTConfig:
+    """Build the OT config from settings.json (ot_config section).
+
+    An industry order can change a threshold (ot_config.industry_overrides,
+    overtime/SKILL.md §Industry Overrides): halls night shift = 6 hours (halls order §16, §22).
+    """
+    settings = get_static_data().settings
+    cfg = settings.ot_config
+    values = dict(
         weekly_cap=cfg.weekly_cap,
         threshold_5day=cfg.threshold_5day,
         threshold_6day=cfg.threshold_6day,
@@ -132,8 +137,13 @@ def _ot_config_from_settings() -> OTConfig:
         threshold_night=cfg.threshold_night,
         tier1_max_hours=cfg.tier1_max_hours,
     )
+    if industry:
+        values.update(settings.ot_industry_overrides.get(industry, {}))
+    return OTConfig(**values)
 
 FARE_INDUSTRIES = ("wood", "agriculture", "gardening")
+# A split work day (two separate shifts on one date) gets travel twice (halls order §60)
+SPLIT_DAY_TRAVEL_INDUSTRIES = ("halls",)
 
 
 def _travel_rate_getter(ssot, static_data):
@@ -454,7 +464,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 daily_records=ssot.daily_records,
                 rest_day=ssot.input.rest_day,
                 district=ssot.input.district,
-                config=_ot_config_from_settings(),
+                config=_ot_config_from_settings(ssot.input.industry),
                 holiday_windows=get_holiday_windows(
                     min(dr.date for dr in ssot.daily_records),
                     max(dr.date for dr in ssot.daily_records),
@@ -607,7 +617,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         if ssot.period_month_records and ssot.effective_periods:
             # Build lookup for effective_period by id
             ep_lookup = {ep.id: ep for ep in ssot.effective_periods}
-            ot_cfg = _ot_config_from_settings()
+            ot_cfg = _ot_config_from_settings(ssot.input.industry)
 
             for pmr in ssot.period_month_records:
                 ep = ep_lookup.get(pmr.effective_period_id)
@@ -983,6 +993,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 shifts=ssot.shifts,
                 get_travel_rate=_travel_rate_getter(ssot, static_data),
                 right_enabled=travel_enabled,
+                split_day_double=ssot.input.industry in SPLIT_DAY_TRAVEL_INDUSTRIES,
             )
             travel_result.actual_fare = (ssot.input.industry in FARE_INDUSTRIES
                                          and bool(ssot.input.travel_daily_fare and ssot.input.travel_daily_fare > 0))

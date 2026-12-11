@@ -130,6 +130,9 @@ class Settings:
     limitation_config: LimitationConfig
     full_time_weekly_hours: Decimal = Decimal("42")
     recreation_config: dict[str, RecreationIndustryConfig] = field(default_factory=dict)
+    # Industry orders that change an OT threshold (overtime/SKILL.md §Industry Overrides):
+    # {industry: {field of OTConfig: value}}, e.g. halls night shift 6 hours
+    ot_industry_overrides: dict[str, dict[str, Decimal]] = field(default_factory=dict)
 
     def get_recreation_config(self, industry: str) -> RecreationIndustryConfig:
         """Toggles for an industry; unknown industry → general → built-in defaults."""
@@ -285,6 +288,10 @@ class StaticDataLoader:
                 threshold_night=Decimal(str(ot_cfg.get("threshold_night", 7))),
                 tier1_max_hours=Decimal(str(ot_cfg.get("tier1_max_hours", 2))),
             ),
+            ot_industry_overrides={
+                ind: {k: Decimal(str(v)) for k, v in fields.items()}
+                for ind, fields in ot_cfg.get("industry_overrides", {}).items()
+            },
             full_time_hours_base=Decimal(str(data.get("full_time_hours_base", 182))),
             full_time_weekly_hours=Decimal(str(data.get("full_time_weekly_hours", 42))),
             limitation_config=LimitationConfig(

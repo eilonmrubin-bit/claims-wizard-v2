@@ -261,6 +261,7 @@ class TestFramework:
         ("wood", "על הצדדים חל צו ההרחבה בענף העץ (נגרות בנין ורהיטים)", "צו ההרחבה בענף הניקיון"),
         ("wood_large", "על הצדדים חל צו ההרחבה בענף העץ", "נגרות בנין"),
         ("gardening", "על הצדדים חל צו ההרחבה בענף החקלאות, החל גם על גננות נוי", "צו ההרחבה בענף הניקיון"),
+        ("halls", "על הצדדים חל צו ההרחבה בענף אולמות וגני אירועים", "צו ההרחבה בענף הניקיון"),
     ])
     def test_other_industries_get_approved_text(self, industry, first, absent):
         """Approved wording per industry (approval form, 09.12.2026), replacing the placeholder."""
