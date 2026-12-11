@@ -63,8 +63,8 @@ export default function AppChrome({
             <HomeOutlined /><span>מסך הבית</span>
           </button>
           {viewMode === 'editor' && (
-            <button type="button" className="tb-btn" title="לקוחות ותיקים" onClick={handleBackToList}>
-              <UnorderedListOutlined /><span>לקוחות ותיקים</span>
+            <button type="button" className="tb-btn" title="מנהל התיקים" onClick={handleBackToList}>
+              <UnorderedListOutlined /><span>מנהל התיקים</span>
             </button>
           )}
         </div>

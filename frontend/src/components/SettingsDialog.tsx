@@ -173,7 +173,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                   onChange={(v) => set({ start_screen: v as Preferences['start_screen'] })}
                   options={[
                     { value: 'home', label: 'מסך הבית' },
-                    { value: 'list', label: 'לקוחות ותיקים' },
+                    { value: 'list', label: 'מנהל התיקים' },
                   ]}
                 />
               </Row>

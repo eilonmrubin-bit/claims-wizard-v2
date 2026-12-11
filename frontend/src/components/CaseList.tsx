@@ -240,7 +240,7 @@ const CaseList: React.FC<CaseListProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
             <Title level={4} style={{ margin: 0 }}>
               <FileOutlined style={{ marginLeft: 8 }} />
-              לקוחות ותיקים
+              מנהל התיקים
             </Title>
             <Space wrap>
               <Button icon={<FolderOpenOutlined />} onClick={() => pickAndImportCase(handleSelectCase)}>
