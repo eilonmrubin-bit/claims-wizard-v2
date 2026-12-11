@@ -3,12 +3,16 @@
  * A copy is kept in localStorage so the first paint already has the right theme and size.
  */
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { DEFAULT_FONT } from './fonts';
+import type { UiFont } from './fonts';
 
 export interface Preferences {
   theme: 'light' | 'dark' | 'system';
   /** Page size in percent: 80–150 in steps of 5 */
   ui_scale: number;
   motion: 'on' | 'off';
+  /** Font of the program's screens (not of the exported claim) */
+  ui_font: UiFont;
   start_screen: 'home' | 'list';
   help_mode: 'hover' | 'click';
   autosave: boolean;
@@ -31,6 +35,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   theme: 'light',
   ui_scale: 100,
   motion: 'on',
+  ui_font: DEFAULT_FONT,
   start_screen: 'home',
   help_mode: 'hover',
   autosave: true,

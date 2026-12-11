@@ -13,7 +13,8 @@ import {
   QuestionCircleOutlined,
   UndoOutlined,
 } from '@ant-design/icons';
-import ShortcutTable from './ShortcutTable';
+import ShortcutTable, { Keys } from './ShortcutTable';
+import FontPicker from './FontPicker';
 import UpdatesSettings from './UpdatesSettings';
 import { KeyboardGlyph } from './StatusGlyph';
 import { UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_STEP, usePreferences, useThemePreference } from '../preferences';
@@ -39,9 +40,9 @@ const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
 ];
 
 /** One setting: name and a short explanation on the start side, the control on the end side. */
-function Row({ title, help, children }: { title: string; help?: ReactNode; children: ReactNode }) {
+function Row({ title, help, stacked, children }: { title: string; help?: ReactNode; stacked?: boolean; children: ReactNode }) {
   return (
-    <div className="set-row">
+    <div className={`set-row${stacked ? ' is-stacked' : ''}`}>
       <div className="set-text">
         <div className="set-title">{title}</div>
         {help && <div className="set-help">{help}</div>}
@@ -133,7 +134,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                   ]}
                 />
               </Row>
-              <Row title="גודל תצוגה" help="גם Ctrl + גלגלת העכבר.">
+              <Row title="גודל תצוגה" help={<>גם <Keys combos={[['Ctrl', 'גלגלת העכבר']]} /></>}>
                 <div className="scale-control">
                   <Slider
                     min={UI_SCALE_MIN}
@@ -150,6 +151,9 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                     ברירת מחדל
                   </Button>
                 </div>
+              </Row>
+              <Row title="גופן" help="הגופן משתנה בכל מסכי התוכנה. כתב התביעה המופק נשאר בגופן דוד." stacked>
+                <FontPicker value={prefs.ui_font} onChange={(f) => set({ ui_font: f })} />
               </Row>
               <Row title="אנימציות">
                 <Switch
