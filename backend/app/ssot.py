@@ -1285,7 +1285,8 @@ class SeniorityBonusMonthDetail:
     completed_years: int = 0  # whole years at the start of the month
     counted_years: int = 0  # years multiplied (per-year units); 1 for tiers
     rate: Decimal = Decimal("0")  # ₪ per hour / ₪ per month per year / share per year
-    base: Decimal = Decimal("0")  # hours / job scope / wage × scope
+    base: Decimal = Decimal("0")  # hours / job scope / wage × scope / tariff × scope
+    offset: Decimal = Decimal("0")  # tariff_gap: personal wage above the minimum (× scope)
     claim_amount: Decimal = Decimal("0")
 
 
@@ -1294,7 +1295,8 @@ class SeniorityBonusResult:
     """Seniority bonus (תוספת ותק) by the industry's extension order."""
     entitled: bool = False
     industry: str = ""
-    unit: str = ""  # "hour" | "month_fixed" | "percent"
+    unit: str = ""  # "hour" | "month_fixed" | "percent" | "tariff_gap"
+    source: str = ""  # legal source (order + ruling), shown as a tooltip in the results
     monthly_breakdown: list[SeniorityBonusMonthDetail] = field(default_factory=list)
     grand_total: Decimal = Decimal("0")
 

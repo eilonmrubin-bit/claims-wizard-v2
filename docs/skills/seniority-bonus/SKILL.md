@@ -7,13 +7,16 @@ description: Seniority bonus (תוספת ותק) by an industry's extension orde
 
 ## Source and decisions
 - **Cleaning** (user decision 11.12.2026): order 2014 (Y.P. 6759 p.3942) §7: 0.35 ₪ for every work hour from the 2nd year of work, 0.46 ₪ from the 6th year. §7(b): seniority at the employer or at the service recipient → **employer seniority**. Amounts **nominal** (no indexation, like the agriculture appendix-B decision).
-- Other industries (metal 0.5% × years cap 30, garages 1% × years cap 30, agriculture/gardening 17.50 ₪ × years cap 13) are drafted in the new-industries thread and need the user's approval before an entry is added.
+- **Metal** (order 2004, Y.P. 5332, ch. ה' ג'; user decision 11.12.2026 by case law): 0.5% × completed years at the employer (cap 30) of the wage **actually paid** (`percent`). No national ruling; regional סע"ש (חי') 10590-10-18 דיאב (30.4.2022) applied it this way.
+- **Garages** (order 1995, Y.P. 4364; user decision 11.12.2026): per ע"ע 11521-02-22 עיסה סדר (national, 27.8.2023): the bonus is 1% per completed year (from the 2nd year, cap 30) of the order's **tariff** wage (ch. 8, 1.9.1993 table; grade 1 = 1,485 ₪, no indexation mechanism), and the worker is owed it only where the personal wage does not cover (minimum wage + bonus). Unit `tariff_gap`.
+- **Agriculture / gardening** (order 2001, Y.P. 4965, appendix B; user decision 11.12.2026): 17.50 ₪ per month for every completed year from the 2nd year, years 2–14 (cap 13 years), nominal, × job scope (סע"ש (נצ') 33820-09-18 סאמר חליל; סע"ש (ב"ש) 42974-09-20).
 - The bonus is a separate claimed right. Cleaning: 7.5% pension on it (§9(b)(1), user decision 11.12.2026, pension/SKILL.md). It is not added to the base of any other right.
 
 ## Configuration — settings.json `seniority_bonus_config.industries.<industry>`
 | key | meaning |
 |---|---|
-| `unit` | `"hour"` (₪ per work hour) · `"month_fixed"` (₪ per month) · `"percent"` (share of the monthly wage) |
+| `unit` | `"hour"` (₪ per work hour) · `"month_fixed"` (₪ per month) · `"percent"` (share of the monthly wage) · `"tariff_gap"` (share of a fixed tariff, less the wage's excess over the minimum) |
+| `tariff` | tariff_gap only: the full-time monthly tariff the percentage applies to (garages: 1485) |
 | `seniority_basis` | `"employer"` (default; since the last reset after a break > 6 months) or `"industry"` |
 | `tiers` | `[{"from_year": N, "amount": X}]` — the highest tier whose year of work (1-based) is reached. Counted years = 1. |
 | `per_year`, `amount`, `min_completed_years` (default 1), `max_years` | per-year multiplier: amount × min(completed years, max_years), 0 before min_completed_years |
@@ -27,10 +30,11 @@ The frontend lists the industries with a bonus in `frontend/src/app/seniorityBon
 - `hour`: base = total_regular_hours + total_ot_hours of the PMR (all hours worked, no OT multiplier); claim = base × rate.
 - `month_fixed`: base = job_scope (if by_job_scope) × PMR weight; claim = amount × counted × base.
 - `percent`: base = salary_monthly × job_scope × PMR weight; claim = base × amount × counted.
+- `tariff_gap`: base = tariff × job_scope × PMR weight; bonus = base × amount × counted; offset = max(0, salary_monthly − national minimum monthly wage of the month) × job_scope × PMR weight; claim = max(0, bonus − offset). The gap below the minimum itself is claimed by salary completion, so it is not added here.
 - No rounding until display.
 
 ## SSOT
-`rights_results.seniority_bonus: SeniorityBonusResult {entitled, industry, unit, monthly_breakdown[SeniorityBonusMonthDetail{month, effective_period_id, completed_years, counted_years, rate, base, claim_amount}], grand_total}`.
+`rights_results.seniority_bonus: SeniorityBonusResult {entitled, industry, unit, monthly_breakdown[SeniorityBonusMonthDetail{month, effective_period_id, completed_years, counted_years, rate, base, offset (tariff_gap only), claim_amount}], grand_total}`.
 
 ## Limitation, deductions, toggle
 - General limitation, filtered by month (`right_limitation_mapping.seniority_bonus = "general"`).
@@ -38,7 +42,8 @@ The frontend lists the industries with a bonus in `frontend/src/app/seniorityBon
 - Toggle `right_toggles.seniority_bonus.enabled` (default on), shown only for industries with a bonus.
 
 ## Outputs
-- Results card "תוספת ותק" (monthly table), Excel sheet "תוספת ותק", claim section "תוספת ותק:" (per-hour: hours grouped by rate × rate) and a framework sentence (cleaning §7).
+- Results card "תוספת ותק" (monthly table), Excel sheet "תוספת ותק", claim section "תוספת ותק:" (per-hour: hours grouped by rate × rate; per-year units: one rule sentence by unit + a line per year "YYYY: X ₪") and a framework sentence per industry.
+- Results show the legal `source` in a tooltip (user rule 11.12.2026: every legal decision in the results carries its source).
 
 ## Edge cases
-1. First year (completed 0) → nothing. 2. Break > 6 months → employer seniority restarts (basis employer). 3. Month with no hours (hour unit) → 0. 4. Industry without config → not entitled.
+1. First year (completed 0) → nothing. 2. Break > 6 months → employer seniority restarts (basis employer). 3. Month with no hours (hour unit) → 0. 4. Industry without config → not entitled. 5. tariff_gap: personal wage ≥ minimum + bonus → nothing claimed; wage at or below the minimum → full bonus.

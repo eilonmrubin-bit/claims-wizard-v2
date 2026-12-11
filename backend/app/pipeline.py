@@ -1032,6 +1032,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 month_aggregates=ssot.month_aggregates,
                 seniority_at_month_start=_seniority_at_month_start(ssot.seniority_monthly or []),
                 right_enabled=_right_enabled(ssot, "seniority_bonus"),
+                minimum_wage_monthly=lambda m: get_static_data().get_minimum_wage(m).monthly,
             )
 
         # Travel

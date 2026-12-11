@@ -1901,7 +1901,33 @@ class Builder(PeriodSections):
                     hours[rate] = hours.get(rate, 0.0) + float(m.get("base") or 0) * f
             lines += [self.calc_line(f"כ-{num(h)} שעות * {money(rate)} ₪ = {money(h * rate)} ₪") for rate, h in hours.items()]
         else:
-            lines.append(self.item("בהתאם לצו ההרחבה זכאי התובע לתוספת ותק. הנתבעת לא שילמה לתובע תוספת ותק, וסה\"כ:"))
+            # Per-year units (new industries, user 11.12.2026): the order's rule, then a line per year
+            src = cfg.get("claim_source", "צו ההרחבה")
+            unit = sb.get("unit")
+            amount = float(cfg.get("amount") or 0)
+            cap = int(cfg.get("max_years") or 0)
+            if unit == "percent":
+                rule = (f"בשיעור של {num(amount * 100)}% משכרו בגין כל שנת ותק אצל הנתבעת"
+                        + (f", עד {cap} שנות ותק" if cap else ""))
+            elif unit == "month_fixed":
+                rule = (f"בסך {money(amount)} ₪ לחודש בגין כל שנת ותק אצל הנתבעת, החל מהשנה השנייה לעבודתו"
+                        + (f" ועד לסך של {money(amount * cap)} ₪ לחודש" if cap else "")
+                        + ", בהתאם להיקף משרתו")
+            elif unit == "tariff_gap":
+                rule = (f"בשיעור של {num(amount * 100)}% מהשכר התעריפי בגין כל שנת ותק, החל מהשנה השנייה לעבודתו"
+                        + (f" ועד {num(amount * cap * 100)}%" if cap else "")
+                        + ", וזאת מעבר לשכר המינימום")
+            else:
+                rule = ""
+            lines.append(self.item(f"בהתאם ל{src} זכאי התובע לתוספת ותק{' ' + rule if rule else ''}. "
+                                   "הנתבעת לא שילמה לתובע תוספת ותק, וסה\"כ:"))
+            per_year: dict[int, float] = OrderedDict()
+            for m in sorted(sb.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
+                f = c.mfrac(m["month"])
+                if f > 0:
+                    yy = int(m["month"][0])
+                    per_year[yy] = per_year.get(yy, 0.0) + float(m.get("claim_amount") or 0) * f
+            lines += [self.calc_line(f"{yy}: {money(v)} ₪") for yy, v in per_year.items() if v > 0.005]
         lines += self.totals("seniority_bonus", suffix=" בתוספת ריבית והצמדה כדין.")
         return lines
 

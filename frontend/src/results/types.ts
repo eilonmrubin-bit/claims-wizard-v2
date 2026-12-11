@@ -476,13 +476,15 @@ export interface SeniorityBonusMonthDetail {
   counted_years: number;
   rate: number;
   base: number;
+  offset?: number;  // tariff_gap: the wage's excess over the minimum (× scope)
   claim_amount: number;
 }
 
 export interface SeniorityBonusResult {
   entitled: boolean;
   industry: string;
-  unit: string;  // "hour" | "month_fixed" | "percent"
+  unit: string;  // "hour" | "month_fixed" | "percent" | "tariff_gap"
+  source?: string;
   monthly_breakdown: SeniorityBonusMonthDetail[];
   grand_total: number;
 }

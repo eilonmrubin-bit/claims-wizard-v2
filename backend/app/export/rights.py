@@ -121,7 +121,7 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
                           f"שווי יום = השכר החודשי ÷ {n:g} ימים.")
     rs.header(method, ctx.lim_line("general"))
     rs.table([Col("year", "שנה", 8), Col("name", "חג", 18), Col("date", "תאריך", 12, FMT_DATE),
-              Col("dow", "יום", 9), Col("value", "שווי יום (₪)", 12, FMT_MONEY),
+              Col("dow", "יום", 9), Col("value", "שווי יום / שכר (₪)", 12, FMT_MONEY),
               Col("amount", "סכום (₪)", 13, FMT_MONEY, total=True)] + lim_col("general"))
     full = 0.0
     claim = 0.0
@@ -140,6 +140,18 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
                     "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
             full += hd["claim_amount"]
             claim += hd["claim_amount"] * fr
+        # Agriculture / gardening: a temporary worker's months before the gate, 2% of the wage
+        for tp in y.get("temp_pay_months") or []:
+            if not tp.get("amount"):
+                continue
+            ms, me = month_bounds(tp["month"])
+            fr = ctx.frac(ms, me)
+            rs.add({"year": y["year"], "name": f"עובד זמני ({float(tp['rate']) * 100:g}% מהשכר)", "date": ms,
+                    "dow": "", "value": tp["monthly_wage"],
+                    "amount": (lambda rate: lambda r, L: f"={L['value']}{r}*{rate}")(float(tp["rate"])),
+                    "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
+            full += tp["amount"]
+            claim += tp["amount"] * fr
         if y.get("election_day_entitled") and y.get("election_day_value"):
             pending_election.append((rs.row, y))
             rs.add({"year": y["year"], "name": "יום בחירה", "date": None, "dow": "",
@@ -491,22 +503,33 @@ def sheet_seniority_bonus(wb, ctx: Ctx) -> RightSheet | None:
     rs = RightSheet(wb, "תוספת ותק", "תוספת ותק לפי צו ההרחבה", ctx)
     method = {"hour": "לכל חודש: שעות העבודה (כולל שעות נוספות) × תוספת הוותק לשעה לפי שנות הוותק.",
               "month_fixed": "לכל חודש: סכום לשנת ותק × שנות הוותק × היקף המשרה.",
-              "percent": "לכל חודש: שכר × היקף משרה × שיעור לשנת ותק × שנות הוותק."}.get(unit, "")
+              "percent": "לכל חודש: שכר × היקף משרה × שיעור לשנת ותק × שנות הוותק.",
+              "tariff_gap": "לכל חודש: שכר התעריף × היקף משרה × שיעור לשנת ותק × שנות הוותק, "
+                            "פחות החלק של השכר ששולם שמעל שכר המינימום."}.get(unit, "")
     rs.header([method, "הסכומים לפי צו ההרחבה, ללא הצמדה."], ctx.lim_line("general"))
-    base_label = {"hour": "שעות", "month_fixed": "היקף משרה", "percent": "שכר × היקף (₪)"}.get(unit, "בסיס")
+    base_label = {"hour": "שעות", "month_fixed": "היקף משרה", "percent": "שכר × היקף (₪)",
+                  "tariff_gap": "תעריף × היקף (₪)"}.get(unit, "בסיס")
+    gap = unit == "tariff_gap"
     rs.table([Col("month", "חודש", 14, FMT_MONTH), Col("years", "שנות ותק", 9, FMT_INT),
               Col("counted", "שנים שנספרו", 9, FMT_INT),
-              Col("rate", "תעריף", 10, FMT_NUM2), Col("base", base_label, 12, FMT_NUM2),
-              Col("amount", "סכום (₪)", 14, FMT_MONEY, total=True)] + lim_col("general"))
+              Col("rate", "תעריף", 10, FMT_NUM2), Col("base", base_label, 12, FMT_NUM2)]
+             + ([Col("offset", "שכר מעל המינימום (₪)", 12, FMT_MONEY)] if gap else [])
+             + [Col("amount", "סכום (₪)", 14, FMT_MONEY, total=True)] + lim_col("general"))
     full = claim = 0.0
     for mb in sorted(sb["monthly_breakdown"], key=lambda x: tuple(x["month"])):
         s, e = month_bounds(mb["month"])
         fr = ctx.frac(s, e)
-        ok = abs(mb["rate"] * mb["counted_years"] * mb["base"] - mb["claim_amount"]) < 1e-6
-        rs.add({"month": s, "years": mb["completed_years"], "counted": mb["counted_years"], "rate": mb["rate"],
-                "base": mb["base"],
-                "amount": (lambda r, L: f"={L['rate']}{r}*{L['counted']}{r}*{L['base']}{r}") if ok else mb["claim_amount"],
-                "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
+        off = mb.get("offset") or 0
+        ok = abs(mb["rate"] * mb["counted_years"] * mb["base"] - off - mb["claim_amount"]) < 1e-6
+        row = {"month": s, "years": mb["completed_years"], "counted": mb["counted_years"], "rate": mb["rate"],
+               "base": mb["base"],
+               "amount": ((lambda r, L: f"={L['rate']}{r}*{L['counted']}{r}*{L['base']}{r}-{L['offset']}{r}") if gap
+                          else (lambda r, L: f"={L['rate']}{r}*{L['counted']}{r}*{L['base']}{r}"))
+               if ok else mb["claim_amount"],
+               "frac": fr, "claim": claim_formula("amount")}
+        if gap:
+            row["offset"] = off
+        rs.add(row, shade=fr == 0)
         full += mb["claim_amount"]
         claim += mb["claim_amount"] * fr
     rs.totals("month")

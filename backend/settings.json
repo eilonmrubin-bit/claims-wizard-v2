@@ -60,6 +60,49 @@
           {"from_year": 2, "amount": 0.35},
           {"from_year": 6, "amount": 0.46}
         ]
+      },
+      "metal": {
+        "name": "מתכת, חשמל ואלקטרוניקה",
+        "source": "צו ההרחבה בענף המתכת, החשמל והאלקטרוניקה 2004 (י\"פ 5332), פרק ה' ג'; סע\"ש (חי') 10590-10-18 דיאב",
+        "claim_source": "פרק ה' ג' לצו ההרחבה",
+        "unit": "percent",
+        "seniority_basis": "employer",
+        "per_year": true,
+        "amount": 0.005,
+        "max_years": 30
+      },
+      "garages": {
+        "name": "מוסכים",
+        "source": "צו ההרחבה בענף המוסכים 1995 (י\"פ 4364), פרק 8 ג'; ע\"ע 11521-02-22 עיסה סדר",
+        "claim_source": "פרק 8 ג' לצו ההרחבה, כפי שפורש בע\"ע 11521-02-22 עיסה סדר (27.8.2023),",
+        "unit": "tariff_gap",
+        "seniority_basis": "employer",
+        "per_year": true,
+        "amount": 0.01,
+        "max_years": 30,
+        "tariff": 1485
+      },
+      "agriculture": {
+        "name": "חקלאות",
+        "source": "צו ההרחבה בחקלאות 2001 (י\"פ 4965), סעיף 21 ונספח ב'; סע\"ש (נצ') 33820-09-18 סאמר חליל",
+        "claim_source": "סעיף 21 לצו ההרחבה ולנספח ב' לו",
+        "unit": "month_fixed",
+        "seniority_basis": "employer",
+        "per_year": true,
+        "amount": 17.5,
+        "max_years": 13,
+        "by_job_scope": true
+      },
+      "gardening": {
+        "name": "גננות ונוי",
+        "source": "צו ההרחבה בחקלאות 2001 (י\"פ 4965), סעיף 21 ונספח ב'; סע\"ש (נצ') 33820-09-18 סאמר חליל",
+        "claim_source": "סעיף 21 לצו ההרחבה ולנספח ב' לו",
+        "unit": "month_fixed",
+        "seniority_basis": "employer",
+        "per_year": true,
+        "amount": 17.5,
+        "max_years": 13,
+        "by_job_scope": true
       }
     }
   },
