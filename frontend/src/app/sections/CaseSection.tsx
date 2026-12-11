@@ -11,11 +11,11 @@ export default function CaseSection({ formData, updateNestedField }: CaseSection
   return (
     <Row gutter={16} className="wrap-row">
       <Col span={12}>
-        <Form.Item label="שם התיק">
+        <Form.Item label="שם הלקוח">
           <Input
             value={formData.case_metadata.case_name}
             onChange={(e) => updateNestedField('case_metadata', 'case_name', e.target.value)}
-            placeholder="לדוגמה: תיק אחמד נגד חברה בע״מ"
+            placeholder="לדוגמה: אחמד נגד חברה בע״מ"
             className="bidi-auto"
           />
         </Form.Item>

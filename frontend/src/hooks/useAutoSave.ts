@@ -91,6 +91,8 @@ export function useAutoSave(
   // Results stored with the case. forInput: the input fresh results were calculated from (null = loaded from disk)
   const cacheRef = useRef<{ cache: CaseCache; forInput: SSOTInput | null } | null>(null);
   const saveChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  // A new client created inside a matter (תיק): joins it on its first save
+  const pendingMatterRef = useRef<string | null>(null);
   const flushedRevRef = useRef(-1);
 
   // Keep formDataRef (and its revision) updated
@@ -141,9 +143,10 @@ export function useAutoSave(
 
     setSaveStatus('saving');
     try {
-      let body = JSON.stringify({ case_id: id, input, cache });
+      const matter_id = pendingMatterRef.current ?? undefined;
+      let body = JSON.stringify({ case_id: id, input, cache, matter_id });
       // Closing: stored results that don't fit a keepalive request are left out (they are recalculated)
-      if (opts?.keepalive && body.length > KEEPALIVE_MAX_BYTES) body = JSON.stringify({ case_id: id, input, cache: null });
+      if (opts?.keepalive && body.length > KEEPALIVE_MAX_BYTES) body = JSON.stringify({ case_id: id, input, cache: null, matter_id });
       const response = await fetch('/cases/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -156,6 +159,7 @@ export function useAutoSave(
         return result.success ? { success: true, saved_at: result.saved_at } : { success: false, error: result.error };
       }
       if (result.success) {
+        if (matter_id && pendingMatterRef.current === matter_id) pendingMatterRef.current = null;
         setLastSavedAt(result.saved_at);
         if (rev > savedRevRef.current) savedRevRef.current = rev;
         if (revisionRef.current === savedRevRef.current) {
@@ -193,6 +197,7 @@ export function useAutoSave(
       const result = await response.json();
       if (result.success) {
         setCaseId(loadCaseId);
+        pendingMatterRef.current = null;
         resetTracking();
         setLastSavedAt(result.last_modified || null);
         cacheRef.current = result.cache ? { cache: result.cache, forInput: null } : null;
@@ -204,8 +209,9 @@ export function useAutoSave(
   }, [resetTracking, setCaseId]);
 
   // Create new case. It is not written to disk until the first change (or dirty=true)
-  const createNewCase = useCallback((dirty = false): string => {
+  const createNewCase = useCallback((dirty = false, matterId: string | null = null): string => {
     const newId = generateCaseId();
+    pendingMatterRef.current = matterId;
     setCaseId(newId);
     resetTracking();
     setLastSavedAt(null);

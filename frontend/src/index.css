@@ -3126,3 +3126,29 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .scale-control { display: flex; align-items: center; gap: 14px; width: 360px; max-width: 100%; }
 .scale-control .ant-slider { flex: 1; margin-bottom: 22px; }
 .scale-value { min-width: 44px; font-weight: 700; text-align: center; }
+
+/* Clients and matters list (user, 11.12): a client is a bordered row; a matter (תיק) is a
+   folder card holding its clients, a little indented */
+.case-list-item {
+  cursor: pointer;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  padding: 12px 16px !important;
+  background-color: rgba(154, 123, 47, 0.05);
+  border: 1px solid rgba(154, 123, 47, 0.2) !important;
+}
+.matter-card {
+  border: 1px solid rgba(154, 123, 47, 0.45);
+  border-radius: 10px;
+  padding: 10px 14px 4px;
+  margin-bottom: 12px;
+  background-color: rgba(154, 123, 47, 0.08);
+}
+.matter-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.matter-title { font-size: 17px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
+.matter-title .anticon { color: var(--c-accent); }
+.matter-count { font-size: 13px; color: var(--c-text-2); font-weight: 400; }
+.matter-clients { padding-inline-start: 18px; }
+.matter-empty { color: var(--c-text-2); font-size: 13px; margin: 0 18px 10px 0; }
+/* Several defendants: a thin line between them */
+.defendant-row + .defendant-row { border-top: 1px dashed var(--c-border, rgba(0, 0, 0, 0.12)); padding-top: 12px; }

@@ -106,7 +106,7 @@ def test_list_shows_worker_and_defendant(cases_dir):
 def test_share_file_name_is_readable_and_safe():
     assert case_transfer.share_file_stem(_input(name='כהן נ\' "אלפא" / בע"מ')) == "כהן נ' אלפא בעמ"
     assert case_transfer.share_file_stem(_input(name="")) == "ישראל ישראלי נגד חברה בעמ"
-    assert case_transfer.share_file_stem({}) == "תיק"
+    assert case_transfer.share_file_stem({}) == "לקוח"
 
 
 def test_export_then_import_on_another_computer(cases_dir, tmp_path, monkeypatch):

@@ -27,7 +27,7 @@ type SectionKey = 'look' | 'cases' | 'results' | 'help' | 'window' | 'keys' | 'u
 
 const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
   { key: 'look', title: 'מראה', icon: <BgColorsOutlined /> },
-  { key: 'cases', title: 'תיקים', icon: <FileTextOutlined /> },
+  { key: 'cases', title: 'לקוחות', icon: <FileTextOutlined /> },
   { key: 'results', title: 'תוצאות', icon: <BarChartOutlined /> },
   { key: 'help', title: 'עזרה', icon: <QuestionCircleOutlined /> },
   { key: 'window', title: 'חלון', icon: <DesktopOutlined /> },
@@ -159,14 +159,14 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
 
           {section === 'cases' && (
             <>
-              <h3>תיקים</h3>
+              <h3>לקוחות</h3>
               <Row title="מסך פתיחה">
                 <Segmented
                   value={prefs.start_screen}
                   onChange={(v) => set({ start_screen: v as Preferences['start_screen'] })}
                   options={[
                     { value: 'home', label: 'מסך הבית' },
-                    { value: 'list', label: 'תיקים שמורים' },
+                    { value: 'list', label: 'לקוחות ותיקים' },
                   ]}
                 />
               </Row>
@@ -195,7 +195,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                 />
               </Row>
               <Row
-                title="תיקיית התיקים"
+                title="תיקיית הלקוחות"
                 help={<span className="set-path" dir="ltr">{info?.cases_dir ?? '…'}</span>}
               >
                 <Button icon={<FolderOpenOutlined />} onClick={openFolder} disabled={!info?.can_open_folder}>

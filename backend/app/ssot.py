@@ -141,6 +141,10 @@ class DefendantDetails:
     id_number: str | None = None
     address: str | None = None
     notes: str | None = None
+    # Statement of claim only (several defendants, "ביחד ולחוד"):
+    role: str = "employer"       # "employer" | "owner" | "manpower" | "user_company"
+    gender: str | None = None    # "female" = נתבעת | "male" = נתבע. For defendant_details:
+                                 # None = claim_document.defendant_gender
 
 
 @dataclass
@@ -285,6 +289,8 @@ class SSOTInput:
     case_metadata: CaseMetadata = field(default_factory=CaseMetadata)
     personal_details: PersonalDetails = field(default_factory=PersonalDetails)
     defendant_details: DefendantDetails = field(default_factory=DefendantDetails)
+    # Further defendants (2, 3, ...), sued jointly and severally. Statement of claim only.
+    additional_defendants: list[DefendantDetails] = field(default_factory=list)
 
     # Three input axes
     employment_periods: list[EmploymentPeriod] = field(default_factory=list)

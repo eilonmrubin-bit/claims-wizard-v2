@@ -69,7 +69,20 @@ SSOT.input {
     id_number: string?                   // ח.פ. / ע.מ.
     address: string?                     // כתובת
     notes: string?                       // הערות
+    role: "employer" | "owner" | "manpower" | "user_company"  // ברירת מחדל employer. כתב התביעה בלבד
+    gender: "male" | "female" | null     // לנתבע הראשון null (המין ב-claim_document.defendant_gender)
   }
+
+  // ═══ נתבעים נוספים (2, 3, ...), נתבעים ביחד ולחוד. כתב התביעה בלבד ═══
+  additional_defendants: List<{          // אותו מבנה כמו defendant_details
+    name, id_number, address, notes
+    role: "employer" | "owner" | "manpower" | "user_company"
+                                         // owner = בעל מניות או מנהל, נתבע אישית; משויך לחברה
+                                         // הקרובה שלפניו ברשימה (הרמת מסך)
+    gender: "male" | "female"            // ברירת מחדל: male ל-owner, אחרת female
+  }>
+  // יש נתבע נוסף אחד לפחות → כתב התביעה ברבים ("הנתבעים", כולן נקבה: "הנתבעות"), כותרת ממוספרת,
+  // סעיפי תפקיד אחרי "התובע, יליד", פרק עילות אישיות לפני "העילות", ו"ביחד ולחוד" בסעדים ובבקשה
 
   // ═══ ציר 1: תקופות העסקה ═══
   employment_periods: List<{

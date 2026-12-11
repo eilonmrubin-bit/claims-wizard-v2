@@ -76,7 +76,7 @@ export function useCaseSession({
       onCaseLoaded(input, res.cache?.ssot ? 'fresh' : res.version_changed || res.results_outdated ? 'recalculate' : 'none');
       return true;
     }
-    message.error(res.error || 'שגיאה בטעינת התיק');
+    message.error(res.error || 'שגיאה בטעינת הלקוח');
     return false;
   };
 
@@ -84,6 +84,23 @@ export function useCaseSession({
   const handleNewCase = () => {
     createNewCase();
     replaceState(createEmptyInput());
+    setResult(null);
+    setError(null);
+    setViewMode('editor');
+  };
+
+  // A new client inside a matter (תיק): starts with the matter's defendants, industry and
+  // district, and joins the matter when first saved
+  const handleNewClientInMatter = async (matterId: string) => {
+    let shared: Record<string, unknown> = {};
+    try {
+      const r = await fetch(`/matters/${encodeURIComponent(matterId)}/new-client`);
+      if (r.ok) shared = (await r.json()).input ?? {};
+    } catch { /* start empty */ }
+    const empty = createEmptyInput() as unknown as Record<string, unknown>;
+    const claimDoc = { ...(empty.claim_document as object), ...(shared.claim_document as object) };
+    createNewCase(Object.keys(shared).length > 0, matterId);
+    replaceState(normalizeInput({ ...empty, ...shared, claim_document: claimDoc }));
     setResult(null);
     setError(null);
     setViewMode('editor');
@@ -115,7 +132,7 @@ export function useCaseSession({
     if (!confirmUnsaved) { leave(target); return; }
     const m = modal.confirm({
       title: 'שינויים לא שמורים',
-      content: 'לשמור את השינויים בתיק?',
+      content: 'לשמור את השינויים בלקוח?',
       okText: 'שמור',
       cancelText: 'ביטול',
       autoFocusButton: 'ok',
@@ -135,11 +152,11 @@ export function useCaseSession({
   };
 
   // Window title (single source): page, case name, unsaved marker
-  const caseTitle = formData.case_metadata?.case_name || 'תיק ללא שם';
+  const caseTitle = formData.case_metadata?.case_name || 'לקוח ללא שם';
   useEffect(() => {
     const page =
       viewMode === 'home' ? null
-      : viewMode === 'list' ? 'תיקים שמורים'
+      : viewMode === 'list' ? 'לקוחות ותיקים'
       : `${hasUnsavedChanges ? '* ' : ''}${caseTitle}${editorTab === 'json' ? ' · קובץ נתונים' : ''}`;
     document.title = page ? `${page} – אשף התביעות` : 'אשף התביעות';
   }, [viewMode, editorTab, caseTitle, hasUnsavedChanges]);
@@ -192,6 +209,7 @@ export function useCaseSession({
     handleRedo,
     handleLoadCase,
     handleNewCase,
+    handleNewClientInMatter,
     loadAsNewCase,
     handleLeaveEditor,
   };

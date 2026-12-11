@@ -22,7 +22,8 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from . import __version__
-from .ssot import SSOT, SSOTInput
+from .ssot import SSOT, SSOTInput, DefendantDetails
+from . import matters
 from .pipeline import run_full_pipeline
 from .errors import PipelineError
 from .request_validation import humanize_pipeline_errors, validate_calculate_request
@@ -50,7 +51,7 @@ logger = logging.getLogger(__name__)
 # A value in the request that cannot be read although it passed validation. The technical
 # reason goes to the log and to the error details, not into the sentence the user reads.
 INPUT_READ_ERROR_MESSAGE = (
-    "לא ניתן לקרוא חלק מנתוני התיק, ולכן החישוב לא בוצע. "
+    "לא ניתן לקרוא חלק מנתוני הלקוח, ולכן החישוב לא בוצע. "
     "פרטי השגיאה נרשמו ביומן התוכנה; יש לפנות לתמיכה."
 )
 
@@ -163,6 +164,13 @@ class CaseSaveRequest(BaseModel):
     case_id: str = Field(..., description="Unique case identifier (UUID)")
     input: dict[str, Any] = Field(..., description="SSOT input data")
     cache: dict[str, Any] | None = Field(None, description="Optional cached computation results")
+    matter_id: str | None = Field(None, description="New client created inside a matter: put it there")
+
+
+class MatterRequest(BaseModel):
+    """Create / rename a matter (תיק)."""
+    name: str = ""
+    client_ids: list[str] = Field(default_factory=list)
 
 
 class CaseSaveResponse(BaseModel):
@@ -265,6 +273,28 @@ def _parse_claim_document(raw: Any):
             "sites", "employer_apartment", "own_apartment") else None,
         home_travel_cost=_positive_decimal(raw.get("home_travel_cost")),
         manual_items=items,
+    )
+
+
+DEFENDANT_ROLES = ("employer", "owner", "manpower", "user_company")
+
+
+def _parse_defendant(raw: Any, first: bool = False) -> DefendantDetails:
+    """One defendant. The first one's gender is claim_document.defendant_gender (None here);
+    a further defendant defaults to נתבע for a shareholder/manager, else נתבעת."""
+    raw = raw if isinstance(raw, dict) else {}
+    role = raw.get("role") if raw.get("role") in DEFENDANT_ROLES else "employer"
+    gender = raw.get("gender") if raw.get("gender") in ("male", "female") else None
+    if not first and gender is None:
+        gender = "male" if role == "owner" else "female"
+
+    def text(key: str) -> str | None:
+        v = raw.get(key)
+        return v if isinstance(v, str) else None
+
+    return DefendantDetails(
+        name=text("name"), id_number=text("id_number"), address=text("address"), notes=text("notes"),
+        role=role, gender=None if first else gender,
     )
 
 
@@ -531,12 +561,10 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
             last_name=personal.get("last_name"),
             birth_year=personal.get("birth_year", 0),
         ),
-        defendant_details=DefendantDetails(
-            name=defendant.get("name"),
-            id_number=defendant.get("id_number"),
-            address=defendant.get("address"),
-            notes=defendant.get("notes"),
-        ),
+        defendant_details=_parse_defendant(defendant, first=True),
+        additional_defendants=[
+            _parse_defendant(x) for x in (data.get("additional_defendants") or []) if isinstance(x, dict)
+        ],
         employment_periods=[
             parse_employment_period(ep)
             for ep in data.get("employment_periods", [])
@@ -1254,6 +1282,11 @@ async def save_case_endpoint(request: CaseSaveRequest) -> CaseSaveResponse:
         input_data=request.input,
         cache=request.cache,
     )
+    if result.success and request.matter_id:
+        try:
+            matters.add_client(request.matter_id, request.case_id)
+        except KeyError:
+            pass  # the matter was removed meanwhile: the client stays on its own
     return CaseSaveResponse(
         success=result.success,
         saved_at=result.saved_at if result.success else None,
@@ -1313,9 +1346,62 @@ async def delete_case_endpoint(case_id: str) -> CaseDeleteResponse:
     """
     success = delete_case(case_id)
     if success:
+        matters.remove_client(case_id)
         return CaseDeleteResponse(success=True)
     else:
         return CaseDeleteResponse(success=False, error=f"Case not found: {case_id}")
+
+
+# =============================================================================
+# Matters (תיקים): groups of clients
+# =============================================================================
+
+
+def _matter_or_404(fn, *args):
+    try:
+        return fn(*args)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="התיק לא נמצא.")
+
+
+@app.get("/matters")
+async def list_matters_endpoint() -> dict[str, Any]:
+    return {"matters": matters.list_matters()}
+
+
+@app.post("/matters")
+async def create_matter_endpoint(request: MatterRequest) -> dict[str, Any]:
+    return matters.create_matter(request.name, request.client_ids)
+
+
+@app.put("/matters/{matter_id}")
+async def rename_matter_endpoint(matter_id: str, request: MatterRequest) -> dict[str, Any]:
+    _matter_or_404(matters.rename_matter, matter_id, request.name)
+    return {"success": True}
+
+
+@app.delete("/matters/{matter_id}")
+async def delete_matter_endpoint(matter_id: str) -> dict[str, Any]:
+    _matter_or_404(matters.delete_matter, matter_id)
+    return {"success": True}
+
+
+@app.post("/matters/{matter_id}/clients/{case_id}")
+async def add_matter_client_endpoint(matter_id: str, case_id: str) -> dict[str, Any]:
+    _matter_or_404(matters.add_client, matter_id, case_id)
+    return {"success": True}
+
+
+@app.delete("/matters/clients/{case_id}")
+async def remove_matter_client_endpoint(case_id: str) -> dict[str, Any]:
+    matters.remove_client(case_id)
+    return {"success": True}
+
+
+@app.get("/matters/{matter_id}/new-client")
+async def new_client_endpoint(matter_id: str) -> dict[str, Any]:
+    """Starting data for a new client in the matter (its defendants, industry, district)."""
+    return {"input": _matter_or_404(matters.new_client_input, matter_id)}
 
 
 @app.get("/cases/search", response_model=CaseListResponse)
@@ -1368,7 +1454,7 @@ def share_case_endpoint(case_id: str) -> dict:
     try:
         path = case_transfer.export_case(case_id, winpaths.desktop_dir())
     except (FileNotFoundError, ValueError):
-        raise HTTPException(status_code=404, detail="התיק לא נמצא. יש לשמור אותו ולנסות שוב.")
+        raise HTTPException(status_code=404, detail="הלקוח לא נמצא. יש לשמור אותו ולנסות שוב.")
     except OSError:
         raise HTTPException(status_code=500, detail="לא ניתן היה לשמור את הקובץ על שולחן העבודה.")
     shown = winpaths.show_in_explorer(path)

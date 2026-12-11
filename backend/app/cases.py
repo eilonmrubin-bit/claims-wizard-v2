@@ -80,8 +80,8 @@ def version_text(version: tuple[int, ...]) -> str:
 
 def too_new_message(version: tuple[int, ...]) -> str:
     return (
-        f"התיק נשמר בגרסה חדשה יותר של התוכנה ({version_text(version)}). "
-        f"הגרסה שלך היא {__version__}. כדי לפתוח את התיק יש לעדכן את התוכנה."
+        f"הלקוח נשמר בגרסה חדשה יותר של התוכנה ({version_text(version)}). "
+        f"הגרסה שלך היא {__version__}. כדי לפתוח את הלקוח יש לעדכן את התוכנה."
     )
 
 
@@ -94,7 +94,12 @@ def case_display_names(input_data: dict[str, Any]) -> tuple[str, str | None, str
     worker = " ".join(
         part.strip() for part in (_as_str(personal.get("first_name")), _as_str(personal.get("last_name"))) if part.strip()
     ) or None
-    defendant_name = _as_str(defendant.get("name")).strip() or None
+    # Every defendant's name, in order (several defendants are sued jointly)
+    names = [_as_str(defendant.get("name")).strip()] + [
+        _as_str(_as_dict(x).get("name")).strip() for x in (input_data.get("additional_defendants") or [])
+        if isinstance(x, dict)
+    ]
+    defendant_name = ", ".join(n for n in names if n) or None
     case_name = _as_str(metadata.get("case_name")).strip()
     return case_name, worker, defendant_name
 
@@ -279,7 +284,7 @@ def load_case(case_id: str) -> LoadResult:
     version_warning = None
     if saved_with[0] != current[0]:
         version_warning = (
-            f"התיק נשמר בגרסה {version_text(saved_with)} של התוכנה, שאינה תואמת במלואה לגרסה הנוכחית. "
+            f"הלקוח נשמר בגרסה {version_text(saved_with)} של התוכנה, שאינה תואמת במלואה לגרסה הנוכחית. "
             "מומלץ לבדוק את הנתונים לפני החישוב."
         )
     version_changed = saved_with != current
