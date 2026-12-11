@@ -1302,6 +1302,29 @@ class SeniorityBonusResult:
 
 
 @dataclass
+class IndustryAllowanceMonthDetail:
+    """One PMR of an industry allowance (industry-bonuses/SKILL.md)."""
+    month: tuple[int, int] = (0, 0)
+    effective_period_id: str = ""
+    basis: str = ""  # "work_days" | "monthly_wage" | "job_scope"
+    base: Decimal = Decimal("0")  # work days / monthly wage × scope / job scope
+    rate: Decimal = Decimal("0")  # ₪ per day / share of the wage / ₪ per month
+    claim_amount: Decimal = Decimal("0")
+
+
+@dataclass
+class IndustryAllowanceResult:
+    """Annual grant / meal money / family allowance by the industry's extension order."""
+    entitled: bool = False
+    right_id: str = ""  # "annual_grant" | "meal_money" | "family_allowance"
+    industry: str = ""
+    source: str = ""  # legal source, shown as a tooltip in the results
+    spouse_status: str = ""  # family allowance only: "not_working" | "working"
+    monthly_breakdown: list[IndustryAllowanceMonthDetail] = field(default_factory=list)
+    grand_total: Decimal = Decimal("0")
+
+
+@dataclass
 class RightsResults:
     """Results for all rights (Phase 2)."""
     overtime: OvertimeResult | None = None
@@ -1315,6 +1338,9 @@ class RightsResults:
     seniority_bonus: 'SeniorityBonusResult | None' = None
     travel: 'TravelData | None' = None
     meal_allowance: 'MealAllowanceData | None' = None
+    annual_grant: 'IndustryAllowanceResult | None' = None
+    meal_money: 'IndustryAllowanceResult | None' = None
+    family_allowance: 'IndustryAllowanceResult | None' = None
 
 
 # =============================================================================

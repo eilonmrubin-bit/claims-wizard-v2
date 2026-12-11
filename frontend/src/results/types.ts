@@ -489,6 +489,25 @@ export interface SeniorityBonusResult {
   grand_total: number;
 }
 
+export interface IndustryAllowanceMonthDetail {
+  month: [number, number];
+  effective_period_id: string;
+  basis: string;  // "work_days" | "monthly_wage" | "job_scope"
+  base: number;
+  rate: number;
+  claim_amount: number;
+}
+
+export interface IndustryAllowanceResult {
+  entitled: boolean;
+  right_id: string;  // "annual_grant" | "meal_money" | "family_allowance"
+  industry: string;
+  source?: string;
+  spouse_status?: string;
+  monthly_breakdown: IndustryAllowanceMonthDetail[];
+  grand_total: number;
+}
+
 export interface FreezePeriodApplied {
   name: string;
   start_date: string;

@@ -539,6 +539,54 @@ def sheet_seniority_bonus(wb, ctx: Ctx) -> RightSheet | None:
     return rs
 
 
+ALLOWANCE_SHEETS = {"annual_grant": "מענק שנתי", "meal_money": "דמי כלכלה", "family_allowance": "תוספת משפחה"}
+
+
+def _sheet_allowance(wb, ctx: Ctx, rid: str) -> RightSheet | None:
+    """Annual grant / meal money / family allowance (industry-bonuses/SKILL.md)."""
+    ar = ctx.s["rights_results"].get(rid)
+    if not ar or not ar.get("entitled") or not ar.get("grand_total"):
+        return None
+    name = ALLOWANCE_SHEETS[rid]
+    rs = RightSheet(wb, name, f"{name} לפי צו ההרחבה", ctx)
+    method = {"annual_grant": ["לכל חודש: ימי העבודה × הסכום ליום עבודה.",
+                               "עובד בשכר חודשי: מחצית השכר החודשי לשנה = השכר × היקף המשרה ÷ 24 לכל חודש."],
+              "meal_money": ["לכל חודש: ימי העבודה × הסכום ליום עבודה."],
+              "family_allowance": ["לכל חודש: ימי העבודה × הסכום ליום, או בשכר חודשי: הסכום לחודש × היקף המשרה."]}[rid]
+    rs.header(method + ["הסכומים לפי צו ההרחבה, ללא הצמדה."], ctx.lim_line("general"))
+    basis_he = {"work_days": "ימי עבודה", "monthly_wage": "שכר × היקף (₪)", "job_scope": "היקף משרה"}
+    rs.table([Col("month", "חודש", 14, FMT_MONTH), Col("basis", "בסיס", 14), Col("base", "כמות", 12, FMT_NUM2),
+              Col("rate", "תעריף", 10, FMT_NUM2),
+              Col("amount", "סכום (₪)", 14, FMT_MONEY, total=True)] + lim_col("general"))
+    full = claim = 0.0
+    for mb in sorted(ar["monthly_breakdown"], key=lambda x: tuple(x["month"])):
+        s, e = month_bounds(mb["month"])
+        fr = ctx.frac(s, e)
+        ok = abs(mb["rate"] * mb["base"] - mb["claim_amount"]) < 1e-6
+        rs.add({"month": s, "basis": basis_he.get(mb.get("basis"), ""), "base": mb["base"], "rate": mb["rate"],
+                "amount": (lambda r, L: f"={L['rate']}{r}*{L['base']}{r}") if ok else mb["claim_amount"],
+                "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
+        full += mb["claim_amount"]
+        claim += mb["claim_amount"] * fr
+    rs.totals("month")
+    rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction(rid))
+    rs.check = (rid, full, claim)
+    rs.finish()
+    return rs
+
+
+def sheet_annual_grant(wb, ctx: Ctx) -> RightSheet | None:
+    return _sheet_allowance(wb, ctx, "annual_grant")
+
+
+def sheet_meal_money(wb, ctx: Ctx) -> RightSheet | None:
+    return _sheet_allowance(wb, ctx, "meal_money")
+
+
+def sheet_family_allowance(wb, ctx: Ctx) -> RightSheet | None:
+    return _sheet_allowance(wb, ctx, "family_allowance")
+
+
 def sheet_training_fund(wb, ctx: Ctx) -> RightSheet | None:
     tf = ctx.s["rights_results"].get("training_fund")
     if not tf or not tf.get("eligible") or not tf.get("claim_before_deductions"):
@@ -576,6 +624,9 @@ BUILDERS = {
     "travel": sheet_travel, "training_fund": sheet_training_fund,
     "salary_completion": sheet_salary_completion, "meal_allowance": sheet_meal,
     "seniority_bonus": sheet_seniority_bonus,
+    "annual_grant": sheet_annual_grant,
+    "meal_money": sheet_meal_money,
+    "family_allowance": sheet_family_allowance,
 }
 
 

@@ -45,7 +45,56 @@
       "salary_completion": "general",
       "travel": "general",
       "meal_allowance": "general",
-      "seniority_bonus": "general"
+      "seniority_bonus": "general",
+      "annual_grant": "general",
+      "meal_money": "general",
+      "family_allowance": "general"
+    }
+  },
+  "annual_grant_config": {
+    "industries": {
+      "agriculture": {
+        "source": "צו ההרחבה בחקלאות 2001 (י\"פ 4965), סעיף 36 ונספח ב'",
+        "claim_source": "סעיף 36 לצו ההרחבה ולנספח ב' לו",
+        "per_work_day": 4.0,
+        "monthly_divisor": 24
+      },
+      "gardening": {
+        "source": "צו ההרחבה בחקלאות 2001 (י\"פ 4965), סעיף 36 ונספח ב'",
+        "claim_source": "סעיף 36 לצו ההרחבה ולנספח ב' לו",
+        "per_work_day": 4.0,
+        "monthly_divisor": 24
+      }
+    }
+  },
+  "meal_money_config": {
+    "industries": {
+      "agriculture": {
+        "source": "צו ההרחבה בחקלאות 2001 (י\"פ 4965), סעיף 37 ונספח ב'",
+        "claim_source": "סעיף 37 לצו ההרחבה ולנספח ב' לו",
+        "per_work_day": 4.0
+      },
+      "gardening": {
+        "source": "צו ההרחבה בחקלאות 2001 (י\"פ 4965), סעיף 37 ונספח ב'",
+        "claim_source": "סעיף 37 לצו ההרחבה ולנספח ב' לו",
+        "per_work_day": 4.0
+      }
+    }
+  },
+  "family_allowance_config": {
+    "industries": {
+      "agriculture": {
+        "source": "צו ההרחבה בחקלאות 2001 (י\"פ 4965), סעיף 29 ונספח ב'",
+        "claim_source": "סעיף 29 לצו ההרחבה ולנספח ב' לו",
+        "not_working": {"monthly": 29.0, "daily": 1.16},
+        "working": {"monthly": 14.5, "daily": 0.58}
+      },
+      "gardening": {
+        "source": "צו ההרחבה בחקלאות 2001 (י\"פ 4965), סעיף 29 ונספח ב'",
+        "claim_source": "סעיף 29 לצו ההרחבה ולנספח ב' לו",
+        "not_working": {"monthly": 29.0, "daily": 1.16},
+        "working": {"monthly": 14.5, "daily": 0.58}
+      }
     }
   },
   "seniority_bonus_config": {

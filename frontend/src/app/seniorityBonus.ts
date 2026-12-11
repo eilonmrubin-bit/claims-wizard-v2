@@ -1,3 +1,16 @@
 // Industries whose extension order gives a seniority bonus (backend settings.json
 // "seniority_bonus_config"; keep in sync)
 export const SENIORITY_BONUS_INDUSTRIES = ['cleaning', 'metal', 'garages', 'agriculture', 'gardening'];
+
+// Industry allowances by the order (backend settings.json "annual_grant_config",
+// "meal_money_config", "family_allowance_config"; keep in sync)
+const AGRI_ALLOWANCES = [
+  { right: 'annual_grant', label: 'מענק שנתי' },
+  { right: 'meal_money', label: 'דמי כלכלה' },
+  { right: 'family_allowance', label: 'תוספת משפחה' },
+];
+export const INDUSTRY_ALLOWANCES: Record<string, { right: string; label: string }[]> = {
+  agriculture: AGRI_ALLOWANCES,
+  gardening: AGRI_ALLOWANCES,
+};
+export const industryAllowances = (industry: string) => INDUSTRY_ALLOWANCES[industry] ?? [];

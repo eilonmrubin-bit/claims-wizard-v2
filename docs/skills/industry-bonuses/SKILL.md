@@ -35,7 +35,7 @@ is_monthly(M)    = the month's salary tier is monthly
 | industry | rule | source |
 |---|---|---|
 | metal | `monthly_wage × 0.5% × min(years, 30)` on the wage actually paid (no national ruling; regional סע"ש חי' 10590-10-18 דיאב, 30.4.2022; user decision 11.12.2026) | Y.P. 5332, ch. 5 C ("שכר משולב", from the start of work at the employer) |
-| garages | per the national ruling ע"ע 11521-02-22 עיסה סדר (27.8.2023): bonus = `1,485 ₪ (grade-1 tariff of ch. 8, 1.9.1993) × 1% × min(years, 30) × job_scope`; claim = `max(0, minimum_wage_monthly × job_scope + bonus − regular monthly wage paid)` (the personal wage is compared with min wage + bonus; only the gap is claimed). The tariff's later COLA additions are not computed (no indexation mechanism). User decision 11.12.2026 | Y.P. 4364, ch. 8 C |
+| garages | per the national ruling ע"ע 11521-02-22 עיסה סדר (27.8.2023): bonus = `1,485 ₪ (grade-1 tariff of ch. 8, 1.9.1993) × 1% × min(years, 30) × job_scope`; claim = `max(0, minimum_wage_monthly × job_scope + bonus − regular monthly wage paid)` (the personal wage is compared with min wage + bonus; only the gap is claimed). Built as `max(0, bonus − max(0, wage − minimum) × job_scope)`: the part below the minimum is already claimed by salary completion, so it is not counted twice (seniority-bonus unit `tariff_gap`). The tariff's later COLA additions are not computed (no indexation mechanism). User decision 11.12.2026 | Y.P. 4364, ch. 8 C |
 | agriculture, gardening | `17.50 ₪ × min(years, 13) × job_scope` (year 2 → 17.50 … year 14+ → 227.50), nominal (סע"ש נצ' 33820-09-18 סאמר חליל; סע"ש ב"ש 42974-09-20) | Y.P. 4965, §21 + appendix B |
 | wood | not computed; claim gets `[תוספת ותק לפי סעיף 12 לצו]` | user 11.12.2026 |
 
@@ -67,12 +67,22 @@ Amounts per industry in settings.json:
 - Other workers: `daily × work_days(M)`.
 - Children / supported-parent additions of the order are not claimed (user approved "for a married worker").
 
+## Implementation
+
+- Seniority bonus: settings `seniority_bonus_config` entries (seniority-bonus/SKILL.md).
+- The other three: one module `app/modules/industry_allowances.py` (`compute_industry_allowance`), settings
+  `annual_grant_config` / `meal_money_config` / `family_allowance_config` → `{"industries": {<industry>: {...}}}`
+  with `per_work_day`, `monthly_divisor` (grant), `not_working`/`working` amounts (family), and `source` /
+  `claim_source` for the results tooltip and the claim.
+- Halls (later): `family_allowance_config.industries.halls = {"not_working": {"monthly": 30.0}, ...}`; with no `daily`
+  figure the monthly amount × job scope is used for every worker.
+
 ## Output — `rights_results.<id>`
 
 ```
-{ entitled: bool, industry: str,
-  monthly_breakdown: [{month, base (wage or work days), rate_or_amount, seniority_years?, claim_amount}],
-  grand_total: decimal }
+IndustryAllowanceResult { entitled, right_id, industry, source, spouse_status,
+  monthly_breakdown: [{month, effective_period_id, basis ("work_days"|"monthly_wage"|"job_scope"), base, rate, claim_amount}],
+  grand_total }
 ```
 
 ## Claim (כתב תביעה)

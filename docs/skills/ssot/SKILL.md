@@ -175,6 +175,7 @@ SSOT.input {
   //     "used_days_total": 8,
   //     "used_days_order": "claim_period_only"    // | "oldest_first"
   //   },
+  //   "family_allowance": { "spouse_status": "not_working" },  // | "working" | null (industry-bonuses/SKILL.md)
   //   "other_right": { "custom_field": "value" }
   // }
 
@@ -623,6 +624,17 @@ SSOT.rights_results: {
   // monthly_breakdown.travel_days ו-grand_total_travel_days הם int; כל יום נסיעה שייך לחודש
   // הקלנדרי של התאריך שלו ומתומחר לפי התעריף בתאריך זה (travel/SKILL.md Step 5b,
   // החלטת המשתמש 09.12.2026).
+
+  // ═══ תוספת ותק לפי צו ענפי ═══
+  seniority_bonus: SeniorityBonusResult?  // ראה seniority-bonus/SKILL.md (כולל source, offset ל-tariff_gap)
+
+  // ═══ מענק שנתי / דמי כלכלה / תוספת משפחה (חקלאות, גננות) ═══
+  annual_grant: IndustryAllowanceResult?      // ראה industry-bonuses/SKILL.md
+  meal_money: IndustryAllowanceResult?
+  family_allowance: IndustryAllowanceResult?
+  // IndustryAllowanceResult: {entitled, right_id, industry, source, spouse_status,
+  //   monthly_breakdown: List<{month, effective_period_id, basis ("work_days"|"monthly_wage"|"job_scope"),
+  //   base, rate, claim_amount}>, grand_total}
 
   // ═══ זכויות נוספות ═══
   // הוספת זכות חדשה:
