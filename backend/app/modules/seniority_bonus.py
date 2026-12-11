@@ -5,12 +5,15 @@ See docs/skills/seniority-bonus/SKILL.md. Configured per industry in settings.js
 - "hour": amount per work hour (regular + overtime) of the month, by tiers of years.
 - "month_fixed": a fixed monthly amount × counted years (optionally × job scope).
 - "percent": a share of the monthly wage (salary_monthly × job scope) × counted years.
+- "tariff_gap": garages (ע"ע 11521-02-22 עיסה סדר): share of the order's tariff wage × counted
+  years × job scope, less what the personal wage pays above the minimum wage (claim ≥ 0).
 
 Seniority = whole years completed at the start of the month (employer seniority since
 the last reset, or industry seniority). Amounts are nominal (no indexation).
 """
 
 from decimal import Decimal
+from typing import Callable
 
 from app.ssot import (
     MonthAggregate,
@@ -52,6 +55,7 @@ def compute_seniority_bonus(
     month_aggregates: list[MonthAggregate],
     seniority_at_month_start: list[SeniorityMonthly],
     right_enabled: bool = True,
+    minimum_wage_monthly: Callable[[tuple[int, int]], Decimal] | None = None,
 ) -> SeniorityBonusResult:
     """Monthly seniority bonus due by the industry's order (0 when the industry has none)."""
     result = SeniorityBonusResult(industry=industry)
@@ -60,6 +64,7 @@ def compute_seniority_bonus(
     unit = config["unit"]
     basis = config.get("seniority_basis", "employer")
     result.unit = unit
+    result.source = config.get("source", "")
     seniority = {s.month: s for s in seniority_at_month_start}
     scope = {ma.month: ma.job_scope for ma in month_aggregates}
     weights = compute_pmr_weights(period_month_records, month_aggregates)
@@ -70,6 +75,7 @@ def compute_seniority_bonus(
         if amount <= 0:
             continue
         job_scope = scope.get(pmr.month, Decimal("1"))
+        offset = Decimal("0")
         if unit == "hour":
             base = pmr.total_regular_hours + pmr.total_ot_hours
             claim = base * amount
@@ -80,6 +86,16 @@ def compute_seniority_bonus(
         elif unit == "percent":
             base = (pmr.salary_monthly or Decimal("0")) * job_scope * weights[(pmr.effective_period_id, pmr.month)]
             claim = base * amount * counted
+        elif unit == "tariff_gap":
+            # The personal wage is compared with (minimum wage + bonus on the tariff); the
+            # minimum-wage gap itself is claimed by salary completion, so only the bonus
+            # less the personal wage's excess over the minimum is claimed.
+            weight = weights[(pmr.effective_period_id, pmr.month)]
+            base = Decimal(str(config["tariff"])) * job_scope * weight
+            bonus = base * amount * counted
+            minimum = minimum_wage_monthly(pmr.month) if minimum_wage_monthly else Decimal("0")
+            offset = max(Decimal("0"), (pmr.salary_monthly or Decimal("0")) - minimum) * job_scope * weight
+            claim = max(Decimal("0"), bonus - offset)
         else:
             raise ValueError(f"unknown seniority bonus unit: {unit}")
         if claim <= 0:
@@ -91,6 +107,7 @@ def compute_seniority_bonus(
             counted_years=counted,
             rate=amount,
             base=base,
+            offset=offset,
             claim_amount=claim,
         ))
         result.grand_total += claim

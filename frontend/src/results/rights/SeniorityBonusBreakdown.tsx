@@ -17,8 +17,17 @@ interface SeniorityBonusBreakdownProps {
   generalWindow?: LimitationWindow;
 }
 
-const BASE_TITLE: Record<string, string> = { hour: 'שעות עבודה', month_fixed: 'היקף משרה', percent: 'שכר × היקף משרה' };
-const RATE_TITLE: Record<string, string> = { hour: 'לשעה', month_fixed: 'לשנת ותק', percent: 'לשנת ותק' };
+const BASE_TITLE: Record<string, string> = {
+  hour: 'שעות עבודה', month_fixed: 'היקף משרה', percent: 'שכר × היקף משרה', tariff_gap: 'שכר תעריף × היקף משרה',
+};
+const RATE_TITLE: Record<string, string> = { hour: 'לשעה', month_fixed: 'לשנת ותק', percent: 'לשנת ותק', tariff_gap: 'לשנת ותק' };
+const NOTE: Record<string, string> = {
+  hour: 'לפי צו ההרחבה בענף, בסכומים שנקבעו בצו וללא הצמדה.',
+  month_fixed: 'לפי צו ההרחבה בענף, בסכומים שנקבעו בצו וללא הצמדה, לפי היקף המשרה.',
+  percent: 'לפי צו ההרחבה בענף, מהשכר ששולם בפועל.',
+  tariff_gap: 'לפי צו ההרחבה בענף, משכר התעריף של דרגה 1. נתבע רק החלק שהשכר ששולם מעל שכר המינימום לא כיסה.',
+};
+const MONEY_BASE = new Set(['percent', 'tariff_gap']);
 
 export const SeniorityBonusBreakdown: React.FC<SeniorityBonusBreakdownProps> = ({ seniorityBonus, limitation, generalWindow }) => {
   const windowStart = generalWindow?.effective_window_start;
@@ -38,16 +47,21 @@ export const SeniorityBonusBreakdown: React.FC<SeniorityBonusBreakdownProps> = (
       title: BASE_TITLE[unit] ?? 'בסיס',
       key: 'base',
       render: (_: unknown, r: SeniorityBonusMonthDetail) => (
-        <span className="ltr-number">{unit === 'percent' ? formatCurrency(r.base) : formatNumber(r.base, 2)}</span>
+        <span className="ltr-number">{MONEY_BASE.has(unit) ? formatCurrency(r.base) : formatNumber(r.base, 2)}</span>
       ),
     },
     {
       title: `תעריף ${RATE_TITLE[unit] ?? ''}`,
       key: 'rate',
       render: (_: unknown, r: SeniorityBonusMonthDetail) => (
-        <span className="ltr-number">{unit === 'percent' ? `${formatNumber(r.rate * 100, 2)}%` : formatCurrency(r.rate)}</span>
+        <span className="ltr-number">{MONEY_BASE.has(unit) ? `${formatNumber(r.rate * 100, 2)}%` : formatCurrency(r.rate)}</span>
       ),
     },
+    ...(unit === 'tariff_gap' ? [{
+      title: 'שכר מעל המינימום',
+      key: 'offset',
+      render: (_: unknown, r: SeniorityBonusMonthDetail) => <span className="ltr-number">{formatCurrency(r.offset ?? 0)}</span>,
+    }] : []),
     {
       title: 'סכום',
       key: 'amount',
@@ -91,7 +105,7 @@ export const SeniorityBonusBreakdown: React.FC<SeniorityBonusBreakdownProps> = (
         </Col>
       </Row>
       <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginBottom: 8 }}>
-        לפי צו ההרחבה בענף, בסכומים שנקבעו בצו וללא הצמדה.
+        {NOTE[unit] ?? NOTE.hour}
       </div>
       <Collapse
         size="small"

@@ -476,14 +476,35 @@ export interface SeniorityBonusMonthDetail {
   counted_years: number;
   rate: number;
   base: number;
+  offset?: number;  // tariff_gap: the wage's excess over the minimum (× scope)
   claim_amount: number;
 }
 
 export interface SeniorityBonusResult {
   entitled: boolean;
   industry: string;
-  unit: string;  // "hour" | "month_fixed" | "percent"
+  unit: string;  // "hour" | "month_fixed" | "percent" | "tariff_gap"
+  source?: string;
   monthly_breakdown: SeniorityBonusMonthDetail[];
+  grand_total: number;
+}
+
+export interface IndustryAllowanceMonthDetail {
+  month: [number, number];
+  effective_period_id: string;
+  basis: string;  // "work_days" | "monthly_wage" | "job_scope"
+  base: number;
+  rate: number;
+  claim_amount: number;
+}
+
+export interface IndustryAllowanceResult {
+  entitled: boolean;
+  right_id: string;  // "annual_grant" | "meal_money" | "family_allowance"
+  industry: string;
+  source?: string;
+  spouse_status?: string;
+  monthly_breakdown: IndustryAllowanceMonthDetail[];
   grand_total: number;
 }
 

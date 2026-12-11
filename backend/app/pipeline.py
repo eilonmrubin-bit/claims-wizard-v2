@@ -77,6 +77,7 @@ from .modules.training_fund import compute_training_fund
 from .modules.travel import compute_travel
 from .modules.salary_completion import compute_salary_completion
 from .modules.seniority_bonus import compute_seniority_bonus
+from .modules.industry_allowances import compute_industry_allowance
 from .modules.meal_allowance import compute_meal_allowance
 from .utils.static_data import get_static_data
 
@@ -1032,7 +1033,21 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 month_aggregates=ssot.month_aggregates,
                 seniority_at_month_start=_seniority_at_month_start(ssot.seniority_monthly or []),
                 right_enabled=_right_enabled(ssot, "seniority_bonus"),
+                minimum_wage_monthly=lambda m: get_static_data().get_minimum_wage(m).monthly,
             )
+            # Industry allowances: annual grant, meal money, family allowance (industry-bonuses/SKILL.md)
+            allow_cfg = get_static_data().settings.industry_allowances_config
+            spouse = ((ssot.input.right_specific_inputs or {}).get("family_allowance") or {}).get("spouse_status")
+            for right_id in ("annual_grant", "meal_money", "family_allowance"):
+                setattr(ssot.rights_results, right_id, compute_industry_allowance(
+                    right_id=right_id,
+                    industry=ssot.input.industry,
+                    config=(allow_cfg.get(right_id) or {}).get(ssot.input.industry),
+                    period_month_records=ssot.period_month_records,
+                    month_aggregates=ssot.month_aggregates,
+                    spouse_status=spouse,
+                    right_enabled=_right_enabled(ssot, right_id),
+                ))
 
         # Travel
         if ssot.weeks and ssot.shifts:
@@ -1552,6 +1567,29 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     full_amount=sb.grand_total,
                     claimable_amount=claimable_amount,
                     excluded_amount=sb.grand_total - claimable_amount,
+                    claimable_duration=claimable_dur,
+                    excluded_duration=excluded_dur,
+                    partial_months=_partial_months(month_details),
+                )
+
+            # Industry allowances — general limitation, filter monthly
+            for right_id in ("annual_grant", "meal_money", "family_allowance"):
+                ar = getattr(ssot.rights_results, right_id)
+                if not ar or not ar.entitled:
+                    continue
+                monthly_amounts = {}
+                for mb in ar.monthly_breakdown:
+                    monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
+                claimable_amount, _, month_details = filter_monthly_results(
+                    monthly_amounts, effective_window_start, filing_date,
+                    employed_ranges=employed_ranges,
+                )
+                claimable_dur, excluded_dur = compute_right_durations("general")
+                per_right_results[right_id] = RightLimitationResult(
+                    limitation_type_id="general",
+                    full_amount=ar.grand_total,
+                    claimable_amount=claimable_amount,
+                    excluded_amount=ar.grand_total - claimable_amount,
                     claimable_duration=claimable_dur,
                     excluded_duration=excluded_dur,
                     partial_months=_partial_months(month_details),

@@ -36,6 +36,9 @@ RIGHT_NAMES = {
     "training_fund": "קרן השתלמות",
     "meal_allowance": "אש\"ל",
     "seniority_bonus": "תוספת ותק",
+    "annual_grant": "מענק שנתי",
+    "meal_money": "דמי כלכלה",
+    "family_allowance": "תוספת משפחה",
 }
 
 

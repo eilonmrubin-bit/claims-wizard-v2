@@ -293,6 +293,45 @@ const TOPICS = {
       cleaning: [
         { key: 'rate', rule: 'העובד זכאי ל-0.35 ₪ לכל שעת עבודה מהשנה השנייה, ול-0.46 ₪ מהשנה השישית, לפי הוותק אצל המעסיק או אצל מקבל השירות.', source: `סעיף 7 ל${ORDERS.cleaning}` },
       ],
+      metal: [
+        { key: 'rate', rule: '0.5% מהשכר לכל שנת ותק אצל המעסיק, עד 30 שנה.', source: `פרק ה' ג' ל${ORDERS.metal}` },
+        { key: 'base', rule: 'התוספת מחושבת מהשכר ששולם בפועל.', source: 'סע"ש (חי\') 10590-10-18 דיאב (30.4.2022)' },
+      ],
+      garages: [
+        { key: 'rate', rule: '1% משכר התעריף של דרגה 1 (1,485 ₪) לכל שנת ותק מהשנה השנייה, עד 30%.', source: `פרק 8 ג' ל${ORDERS.garages}` },
+        { key: 'base', rule: 'משווים את השכר ששולם לשכר המינימום בתוספת התוספת, ותובעים רק את ההפרש.', source: 'ע"ע 11521-02-22 עיסה סדר (27.8.2023)' },
+      ],
+      agriculture: [
+        { key: 'rate', rule: '17.50 ₪ לחודש לכל שנת ותק מהשנה השנייה ועד השנה ה-14, לפי היקף המשרה, בסכום הנומינלי.', source: `סעיף 21 ונספח ב' ל${ORDERS.agriculture}; סע"ש (נצ') 33820-09-18 סאמר חליל` },
+      ],
+      gardening: [
+        { key: 'rate', rule: '17.50 ₪ לחודש לכל שנת ותק מהשנה השנייה ועד השנה ה-14, לפי היקף המשרה, בסכום הנומינלי.', source: `סעיף 21 ונספח ב' ל${ORDERS.agriculture}; סע"ש (נצ') 33820-09-18 סאמר חליל` },
+      ],
+    },
+  },
+  annual_grant: {
+    title: 'מענק שנתי',
+    general: [],
+    byIndustry: {
+      agriculture: [{ key: 'rate', rule: '4 ₪ לכל יום עבודה; עובד בשכר חודשי: מחצית השכר בשנה.', source: `סעיף 36 ונספח ב' ל${ORDERS.agriculture}` }],
+      gardening: [{ key: 'rate', rule: '4 ₪ לכל יום עבודה; עובד בשכר חודשי: מחצית השכר בשנה.', source: `סעיף 36 ונספח ב' ל${ORDERS.agriculture}` }],
+    },
+  },
+  meal_money: {
+    title: 'דמי כלכלה',
+    general: [],
+    byIndustry: {
+      agriculture: [{ key: 'rate', rule: '4 ₪ לכל יום עבודה.', source: `סעיף 37 ונספח ב' ל${ORDERS.agriculture}` }],
+      gardening: [{ key: 'rate', rule: '4 ₪ לכל יום עבודה.', source: `סעיף 37 ונספח ב' ל${ORDERS.agriculture}` }],
+    },
+  },
+  family_allowance: {
+    title: 'תוספת משפחה',
+    general: [],
+    byIndustry: {
+      agriculture: [{ key: 'rate', rule: 'עובד נשוי שבן/בת הזוג לא עובד/ת: 29 ₪ לחודש או 1.16 ₪ ליום עבודה; בן/בת הזוג עובד/ת: מחצית מזה.', source: `סעיף 29 ונספח ב' ל${ORDERS.agriculture}` }],
+      gardening: [{ key: 'rate', rule: 'עובד נשוי שבן/בת הזוג לא עובד/ת: 29 ₪ לחודש או 1.16 ₪ ליום עבודה; בן/בת הזוג עובד/ת: מחצית מזה.', source: `סעיף 29 ונספח ב' ל${ORDERS.agriculture}` }],
+      halls: [{ key: 'rate', rule: 'עובד נשוי שבן/בת הזוג לא עובד/ת: 30 ₪ לחודש, לפי היקף המשרה.', source: ORDERS.halls }],
     },
   },
   meal_allowance: {

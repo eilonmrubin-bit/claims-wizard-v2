@@ -17,7 +17,7 @@ import {
   ArrowUpOutlined,
 } from '@ant-design/icons';
 import type { SSOTInput } from './types';
-import type { ClaimSummary, OvertimeAlternativeResult, OvertimeResult, ShiftData, WeekData, HolidaysResult, SeveranceResult, RecreationResult, VacationResult, PensionResult, TrainingFundResult, TravelResult, MealAllowanceResult, SeniorityBonusResult, LimitationResults, TotalEmployment, SeniorityTotals, DeductionResult, EffectivePeriodData, PeriodMonthRecord, MonthAggregate } from './results/types';
+import type { ClaimSummary, OvertimeAlternativeResult, OvertimeResult, ShiftData, WeekData, HolidaysResult, SeveranceResult, RecreationResult, VacationResult, PensionResult, TrainingFundResult, TravelResult, MealAllowanceResult, SeniorityBonusResult, IndustryAllowanceResult, LimitationResults, TotalEmployment, SeniorityTotals, DeductionResult, EffectivePeriodData, PeriodMonthRecord, MonthAggregate } from './results/types';
 import { PATTERN_HOLIDAY_NOTE } from './results/format';
 import { SummaryCard } from './results/SummaryCard';
 import { RightsTable } from './results/RightsTable';
@@ -33,6 +33,8 @@ import { VacationBreakdown } from './results/rights/VacationBreakdown';
 import { TravelBreakdown } from './results/rights/TravelBreakdown';
 import { MealAllowanceBreakdown } from './results/rights/MealAllowanceBreakdown';
 import { SeniorityBonusBreakdown } from './results/rights/SeniorityBonusBreakdown';
+import { IndustryAllowanceBreakdown } from './results/rights/IndustryAllowanceBreakdown';
+import { ALLOWANCE_TITLES } from './results/allowanceTitles';
 import { LimitationTimeline, LimitationNoteCard } from './results/LimitationTimeline';
 import { limitationReason, plainReason } from './results/whyNot';
 import { usePreferences } from './preferences';
@@ -59,6 +61,9 @@ interface ResultsViewProps {
       travel?: TravelResult;
       meal_allowance?: MealAllowanceResult;
       seniority_bonus?: SeniorityBonusResult;
+      annual_grant?: IndustryAllowanceResult;
+      meal_money?: IndustryAllowanceResult;
+      family_allowance?: IndustryAllowanceResult;
     };
     limitation_results?: LimitationResults;
     total_employment?: TotalEmployment;
@@ -370,6 +375,20 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
           />
         </div>
       )}
+
+      {/* ז7. Annual grant / meal money / family allowance by the industry order */}
+      {(['annual_grant', 'meal_money', 'family_allowance'] as const).map(rid => {
+        const a = rights_results?.[rid];
+        return a?.entitled ? (
+          <div key={rid} id={`right-${rid}`} data-nav-label={ALLOWANCE_TITLES[rid]} className="right-section" style={{ marginBottom: 24 }}>
+            <IndustryAllowanceBreakdown
+              allowance={a}
+              limitation={limitation_results?.per_right?.[rid]}
+              generalWindow={generalWindow}
+            />
+          </div>
+        ) : null;
+      })}
 
       {/* ח. Vacation Breakdown */}
       {rights_results?.vacation && !isOff('vacation') && (
