@@ -7,7 +7,8 @@ import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
 import { findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange } from '../limitation/expiredRange';
-import { LegalSource } from '../LegalSource';
+import { LegalSourceTip } from '../../legal/LegalSourceTip';
+import type { LegalTopicId } from '../../legal/sources';
 import { ALLOWANCE_TITLES } from '../allowanceTitles';
 
 // ====== Annual grant / meal money / family allowance by the industry order ======
@@ -73,7 +74,7 @@ export const IndustryAllowanceBreakdown: React.FC<Props> = ({ allowance, limitat
 
   return (
     <Card
-      title={<span><GiftOutlined style={{ marginLeft: 8 }} />{title}<LegalSource source={allowance.source} /></span>}
+      title={<span><GiftOutlined style={{ marginLeft: 8 }} />{title}<LegalSourceTip topic={allowance.right_id as LegalTopicId} /></span>}
       size="small"
       style={{ borderRadius: 8, boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)', background: 'var(--c-surface-2)' }}
     >

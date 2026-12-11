@@ -7,7 +7,7 @@ import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
 import { findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange } from '../limitation/expiredRange';
-import { LegalSource } from '../LegalSource';
+import { LegalSourceTip } from '../../legal/LegalSourceTip';
 
 // ====== Seniority bonus (תוספת ותק) by the industry order ======
 
@@ -86,7 +86,7 @@ export const SeniorityBonusBreakdown: React.FC<SeniorityBonusBreakdownProps> = (
 
   return (
     <Card
-      title={<span><RiseOutlined style={{ marginLeft: 8 }} />תוספת ותק<LegalSource source={seniorityBonus.source} /></span>}
+      title={<span><RiseOutlined style={{ marginLeft: 8 }} />תוספת ותק<LegalSourceTip topic="seniority_bonus" /></span>}
       size="small"
       style={{ borderRadius: 8, boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)', background: 'var(--c-surface-2)' }}
     >

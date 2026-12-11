@@ -9,6 +9,7 @@ import { ClaimTag } from '../ClaimStatus';
 import { monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
+import { LegalSourceTip } from '../../legal/LegalSourceTip';
 
 // ============================================================================
 // ה. SeveranceBreakdown - פירוט פיצויי פיטורין
@@ -237,6 +238,7 @@ export const SeveranceBreakdown: React.FC<{
         <Space>
           <SafetyOutlined />
           <span>פיצויי פיטורין — {pathLabel}</span>
+          <LegalSourceTip topic="severance" />
           <ClaimTag amount={claimAmount ?? severance.total_claim} />
         </Space>
       }

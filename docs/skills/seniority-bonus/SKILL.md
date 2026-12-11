@@ -43,7 +43,7 @@ The frontend lists the industries with a bonus in `frontend/src/app/seniorityBon
 
 ## Outputs
 - Results card "תוספת ותק" (monthly table), Excel sheet "תוספת ותק", claim section "תוספת ותק:" (per-hour: hours grouped by rate × rate; per-year units: one rule sentence by unit + a line per year "YYYY: X ₪") and a framework sentence per industry.
-- Results show the legal `source` in a tooltip (user rule 11.12.2026: every legal decision in the results carries its source).
+- Results: legal sources come from the central map frontend/src/legal/sources.ts (legal-sources/SKILL.md), topic `seniority_bonus`.
 
 ## Edge cases
 1. First year (completed 0) → nothing. 2. Break > 6 months → employer seniority restarts (basis employer). 3. Month with no hours (hour unit) → 0. 4. Industry without config → not entitled. 5. tariff_gap: personal wage ≥ minimum + bonus → nothing claimed; wage at or below the minimum → full bonus.

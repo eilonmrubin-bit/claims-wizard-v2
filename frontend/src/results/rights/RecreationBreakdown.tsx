@@ -12,6 +12,7 @@ import { claimRowClass, rangeClaimStatus } from '../limitationStatus';
 import type { ClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
+import { LegalSourceTip } from '../../legal/LegalSourceTip';
 
 // ============================================================================
 // ו. RecreationBreakdown - פירוט דמי הבראה
@@ -126,6 +127,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
           <span>
             <GiftOutlined style={{ marginLeft: 8 }} />
             דמי הבראה
+            <LegalSourceTip topic="recreation" />
           </span>
         }
         size="small"
@@ -276,6 +278,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
             <GiftOutlined style={{ marginLeft: 8 }} />
             דמי הבראה — {industryLabels[recreation.industry] || recreation.industry}
           </span>
+          <LegalSourceTip topic="recreation" />
           <Button size="small" onClick={() => setShowDaysTable(true)}>
             טבלת ימי הבראה ▾
           </Button>

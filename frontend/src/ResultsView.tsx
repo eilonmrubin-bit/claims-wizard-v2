@@ -43,6 +43,7 @@ import { ExcelExportButton } from './results/ExcelExportButton';
 import { ClaimExportButton } from './results/ClaimExportButton';
 import { withCurrentDetails } from './results/exportDelivery';
 import { SectionLabel } from './results/SectionLabel';
+import { LegalIndustryContext } from './legal/legalHelp';
 
 const { Title } = Typography;
 
@@ -77,6 +78,7 @@ interface ResultsViewProps {
     overtime_alternatives?: OvertimeAlternativeResult[];
     input?: {
       case_metadata?: { case_name?: string };
+      industry?: string;
       termination_reason?: string | null;
       right_toggles?: Record<string, Record<string, boolean>>;
       right_specific_inputs?: Record<string, Record<string, unknown>>;
@@ -160,6 +162,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
   }
 
   return (
+    <LegalIndustryContext.Provider value={input?.industry ?? ssot.input?.industry}>
     <div className="results-view">
       <SectionLabel />
       <FloatButton.BackTop
@@ -426,6 +429,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
         </Button>
       </div>
     </div>
+    </LegalIndustryContext.Provider>
   );
 };
 

@@ -11,6 +11,7 @@ import { rangeClaimStatus } from '../limitationStatus';
 import type { ClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
+import { LegalSourceTip } from '../../legal/LegalSourceTip';
 
 // ============================================================================
 // ד. HolidaysBreakdown - פירוט דמי חגים
@@ -234,6 +235,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
         <Space>
           <GiftOutlined />
           <span>דמי חגים — פירוט שנתי</span>
+          <LegalSourceTip topic="holidays" />
           <ClaimTag amount={claimAmount ?? limitation?.claimable_amount ?? holidays.grand_total_claim} />
         </Space>
       }
