@@ -8,7 +8,7 @@ description: |
 
 # תוספות לפי צו ענפי
 
-**DRAFT — awaiting the user's approval (11.12.2026). No code before approval.**
+**Approved by the user 11.12.2026** (fixed monthly amounts × job scope; seniority bonus per case law, checked in Nevo AI 11.12.2026). The seniority bonus is built on the generic component docs/skills/seniority-bonus (settings `seniority_bonus_config`).
 
 Decided by the user (11.12.2026): metal and garages per their orders; agriculture/gardening all four
 appendix-B components, nominal amounts (no indexation); wood seniority bonus NOT computed (1985
@@ -34,9 +34,9 @@ is_monthly(M)    = the month's salary tier is monthly
 
 | industry | rule | source |
 |---|---|---|
-| metal | `monthly_wage × 0.5% × min(years, 30)` | Y.P. 5332, ch. 5 C ("שכר משולב", from the start of work at the employer) |
-| garages | `monthly_wage × 1% × min(years, 30)` (only from year 2: years ≥ 1) | Y.P. 4364, ch. 8 C |
-| agriculture, gardening | `17.50 ₪ × min(years, 13) × job_scope` (year 2 → 17.50 … year 14+ → 227.50) | Y.P. 4965, §21 + appendix B |
+| metal | `monthly_wage × 0.5% × min(years, 30)` on the wage actually paid (no national ruling; regional סע"ש חי' 10590-10-18 דיאב, 30.4.2022; user decision 11.12.2026) | Y.P. 5332, ch. 5 C ("שכר משולב", from the start of work at the employer) |
+| garages | per the national ruling ע"ע 11521-02-22 עיסה סדר (27.8.2023): bonus = `1,485 ₪ (grade-1 tariff of ch. 8, 1.9.1993) × 1% × min(years, 30) × job_scope`; claim = `max(0, minimum_wage_monthly × job_scope + bonus − regular monthly wage paid)` (the personal wage is compared with min wage + bonus; only the gap is claimed). The tariff's later COLA additions are not computed (no indexation mechanism). User decision 11.12.2026 | Y.P. 4364, ch. 8 C |
+| agriculture, gardening | `17.50 ₪ × min(years, 13) × job_scope` (year 2 → 17.50 … year 14+ → 227.50), nominal (סע"ש נצ' 33820-09-18 סאמר חליל; סע"ש ב"ש 42974-09-20) | Y.P. 4965, §21 + appendix B |
 | wood | not computed; claim gets `[תוספת ותק לפי סעיף 12 לצו]` | user 11.12.2026 |
 
 `years = seniority_years_completed(M)`. Year 1 (years = 0) → 0 everywhere.
