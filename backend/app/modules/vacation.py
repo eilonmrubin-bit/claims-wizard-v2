@@ -18,6 +18,7 @@ from ..ssot import (
     VacationResult,
     VacationYearData,
     VacationWeekTypeSegment,
+    VacationSeniorityPart,
     EmploymentPeriod,
     WorkPattern,
     PeriodMonthRecord,
@@ -335,6 +336,48 @@ def _compute_week_type_segments(
     return segments
 
 
+def _seniority_starts(
+    year_start: date,
+    year_end: date,
+    months: list[tuple[int, int]],
+    industry_months: int,
+    employer_months: int,
+    reset: date | None,
+    uses_industry_seniority: bool,
+) -> list[tuple[date, int, int]]:
+    """Where the seniority changes inside a calendar year.
+
+    months: the months worked in the year (sorted). industry_months / employer_months: months
+    worked before the year (industry incl. prior seniority; employer since the last reset).
+    A seniority year is 12 months worked, so it rises on the first day of the month after every
+    12th month. reset: a break longer than 6 months restarts employer seniority on that date.
+    Answers [(part start, seniority years, employer seniority years)], the first at year_start;
+    only dates where one of the two values changes.
+    """
+    def years(ind: int, emp: int) -> tuple[int, int]:
+        return ((ind if uses_industry_seniority else emp) // 12 + 1, emp // 12 + 1)
+
+    out = [(year_start, *years(industry_months, employer_months))]
+    ind, emp = industry_months, employer_months
+    for y, m in months:
+        if reset is not None and (y, m) == (reset.year, reset.month):
+            emp = 0
+            if reset > year_start:
+                out.append((reset, *years(ind, 0)))
+        ind += 1
+        emp += 1
+        nxt = date(y + 1, 1, 1) if m == 12 else date(y, m + 1, 1)
+        if nxt <= year_end and (ind % 12 == 0 or emp % 12 == 0):
+            out.append((nxt, *years(ind, emp)))
+    merged: list[tuple[date, int, int]] = []
+    for st in out:  # same date: the later state wins; no change: no new part
+        if merged and merged[-1][0] == st[0]:
+            merged[-1] = st
+        elif not merged or merged[-1][1:] != st[1:]:
+            merged.append(st)
+    return merged
+
+
 def _compute_partial_description(year: int, year_start: date, year_end: date) -> str:
     """Generate Hebrew description for partial year."""
     jan1 = date(year, 1, 1)
@@ -648,27 +691,6 @@ def compute_vacation(
 
                 weighted_base_days = weight_before * weighted_under + weight_after * weighted_over
 
-        # A reset inside the year after work earlier in the same year: the part from the
-        # reset on starts again from employer seniority 1; the year is split by work days.
-        if split_at_reset and not age_55_split:
-            before_end = _add_days(reset_in_year, -1)
-            days_a, _ = _count_work_days_in_year(year, year_start, before_end, work_patterns, employment_periods)
-            days_b, _ = _count_work_days_in_year(year, reset_in_year, year_end, work_patterns, employment_periods)
-            if days_a and days_b:
-                seg_a = _compute_week_type_segments(
-                    year, year_start, before_end, work_patterns,
-                    industry, seniority_years, is_55_plus, employer_seniority_years,
-                )
-                seg_b = _compute_week_type_segments(
-                    year, reset_in_year, year_end, work_patterns, industry,
-                    seniority_years if uses_industry_seniority else 1, is_55_plus, 1,
-                )
-                total = Decimal(days_a + days_b)
-                weighted_base_days = (
-                    Decimal(days_a) / total * sum((g.weighted_days for g in seg_a), Decimal("0"))
-                    + Decimal(days_b) / total * sum((g.weighted_days for g in seg_b), Decimal("0"))
-                )
-
         # Compute partial fraction
         actual_days, full_year_days = _count_work_days_in_year(
             year, year_start, year_end, work_patterns, employment_periods
@@ -681,6 +703,41 @@ def compute_vacation(
 
         if not is_partial:
             partial_fraction = None  # None means full year
+
+        # Seniority change inside the year (user decision 11.12.2026, §Seniority Change Within a
+        # Year): the year is split where the seniority rises (12 more months worked) or restarts
+        # (break longer than 6 months, after work earlier in the year); each part takes the days
+        # of its own seniority, the parts weighted by their actual work days.
+        year_months = sorted({pmr.month for pmr in period_month_records if pmr.month[0] == year})
+        starts = _seniority_starts(
+            year_start, year_end, year_months, prior_months + defendant_months_before_year,
+            employer_months_before_year, reset_in_year if split_at_reset else None, uses_industry_seniority,
+        )
+        seniority_parts: list[VacationSeniorityPart] = []
+        if len(starts) > 1:
+            age_55_date = date(birth_year + 55, 1, 1) if age_55_split and birth_year else None
+            if age_55_date and all(st[0] != age_55_date for st in starts):
+                active = max((st for st in starts if st[0] <= age_55_date), key=lambda st: st[0])
+                starts = sorted(starts + [(age_55_date, active[1], active[2])], key=lambda st: st[0])
+            share = partial_fraction if partial_fraction else Decimal("1")
+            rows = []
+            for i, (p_start, sen, emp_sen) in enumerate(starts):
+                p_end = _add_days(starts[i + 1][0], -1) if i + 1 < len(starts) else year_end
+                wd = _count_work_days_in_year(year, p_start, p_end, work_patterns, employment_periods)[0]
+                p55 = is_55_plus or bool(age_55_date and p_start >= age_55_date)
+                base = sum((g.weighted_days for g in _compute_week_type_segments(
+                    year, p_start, p_end, work_patterns, industry, sen, p55, emp_sen)), Decimal("0"))
+                rows.append((p_start, p_end, sen, wd, base))
+            total_wd = sum(r[3] for r in rows)
+            if total_wd > 0:
+                weighted_base_days = Decimal("0")
+                for p_start, p_end, sen, wd, base in rows:
+                    w = Decimal(wd) / Decimal(total_wd)
+                    weighted_base_days += w * base
+                    seniority_parts.append(VacationSeniorityPart(
+                        part_start=p_start, part_end=p_end, seniority_years=sen, work_days=wd,
+                        fraction=w * share, weighted_base_days=base, entitled_days=base * w * share,
+                    ))
 
         # Compute entitled days
         entitled_days = weighted_base_days * (partial_fraction if partial_fraction else Decimal("1"))
@@ -710,6 +767,7 @@ def compute_vacation(
             age_55_split=age_55_split,
             is_55_plus=is_55_plus,
             week_type_segments=week_type_segments,
+            seniority_parts=seniority_parts,
             weighted_base_days=weighted_base_days,
             entitled_days=entitled_days,
             avg_daily_salary=avg_daily_salary,
