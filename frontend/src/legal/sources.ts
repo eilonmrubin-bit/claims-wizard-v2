@@ -1,0 +1,284 @@
+/**
+ * Legal sources for every legal rule the results screen applies: one central map.
+ *
+ * The results screen shows them in the "?" next to each section's title (legal/LegalSourceTip.tsx).
+ * Rule: a source goes in only after it was checked against the order or statute itself
+ * (official Yalkut HaPirsumim scan, statute text) or approved by the user. No source → leave the
+ * rule out and list it in docs/skills/legal-sources/SKILL.md §Open.
+ *
+ * Adding an industry or a rule: add the order to ORDERS, then an entry under the topic's
+ * `byIndustry`. An industry entry with the same `key` as a general entry replaces it; a new key
+ * is added after the general ones.
+ */
+
+export interface LegalSource {
+  /** Stable id inside the topic: an industry entry with the same key replaces the general one */
+  key: string;
+  /** The rule, as a short full sentence */
+  rule: string;
+  /** Statute / extension order / ruling, with section and Yalkut HaPirsumim number when known */
+  source: string;
+}
+
+/** An industry entry that hides a general rule which does not hold in that industry (its source is still open) */
+export interface OmittedSource {
+  key: string;
+  omit: true;
+}
+
+export interface LegalTopic {
+  title: string;
+  general: LegalSource[];
+  byIndustry?: Record<string, (LegalSource | OmittedSource)[]>;
+}
+
+// ---------------------------------------------------------------- statutes
+export const LAWS = {
+  hours: 'חוק שעות עבודה ומנוחה, התשי"א-1951',
+  vacation: 'חוק חופשה שנתית, התשי"א-1951',
+  severance: 'חוק פיצויי פיטורים, התשכ"ג-1963',
+  severanceRegs: 'תקנות פיצויי פיטורים (חישוב הפיצויים והתפטרות שרואים אותה כפיטורים), התשכ"ד-1964',
+  minWage: 'חוק שכר מינימום, התשמ"ז-1987',
+  limitation: 'חוק ההתיישנות, התשי"ח-1958',
+} as const;
+
+// ---------------------------------------------------------------- general extension orders
+export const GENERAL_ORDERS = {
+  pension: 'צו ההרחבה לביטוח פנסיוני מקיף במשק',
+  recreation: 'צו ההרחבה בדבר השתתפות בהוצאות הבראה',
+  recreation2026: 'הסכם קיבוצי כללי מיום 22.6.2026 וצו ההרחבה לפיו',
+  travel: 'צו ההרחבה בדבר השתתפות המעביד בהוצאות נסיעה לעבודה וממנה',
+  holidays: 'צו ההרחבה הכללי במשק (הסכם מסגרת)',
+  shortWeek: 'צו ההרחבה בדבר קיצור שבוע העבודה במשק (2017)',
+} as const;
+
+// ---------------------------------------------------------------- industry extension orders
+export const ORDERS = {
+  construction: 'צווי ההרחבה בענף הבנייה ועבודות ציבוריות',
+  construction2010: 'צו ההרחבה בענף הבנייה 2010',
+  construction2015: 'צו ההרחבה בענף הבנייה 2015 (י"פ 7134, עמ\' 730)',
+  construction2018: 'צו ההרחבה בענף הבנייה 2018 (י"פ 7834, עמ\' 8681)',
+  construction2025: 'צו ההרחבה בענף הבנייה 2025 (י"פ 13286, עמ\' 5260), בתוקף מ-1.4.2025',
+  cleaning: 'צו ההרחבה בענף הניקיון 2014 (י"פ 6759, עמ\' 3942)',
+  agriculture: 'צו ההרחבה בענף החקלאות 2001 (י"פ 4965, עמ\' 1759)',
+  metal: 'צו ההרחבה בענף תעשיית המתכת, החשמל והאלקטרוניקה 2004 (י"פ 5332, עמ\' 86)',
+  wood: 'צו ההרחבה בענף העץ, נגרות בנין ורהיטים עד 20 עובדים, 1985 (י"פ 3292, עמ\' 1201)',
+  wood_large: 'צו ההרחבה בענף העץ, מעל 20 עובדים, 1985 (י"פ 3292, עמ\' 1201)',
+  garages: 'צו ההרחבה בענף המוסכים 1995 (י"פ 4364, עמ\' 1005)',
+} as const;
+
+
+const TOPICS = {
+  limitation: {
+    title: 'התיישנות',
+    general: [
+      { key: 'general', rule: 'תביעה כספית מתיישנת בתוך 7 שנים.', source: `סעיף 5(1) ל${LAWS.limitation}` },
+    ],
+  },
+  salary: {
+    title: 'שכר',
+    general: [
+      { key: 'min_wage', rule: 'השכר לא יפחת משכר המינימום, והפער נתבע כהשלמת שכר.', source: LAWS.minWage },
+    ],
+  },
+  job_scope: {
+    title: 'היקף משרה',
+    general: [
+      { key: 'full_time', rule: 'משרה מלאה היא 42 שעות בשבוע.', source: GENERAL_ORDERS.shortWeek },
+    ],
+  },
+  overtime: {
+    title: 'שעות נוספות',
+    general: [
+      { key: 'week', rule: 'שבוע העבודה הוא 42 שעות.', source: GENERAL_ORDERS.shortWeek },
+      { key: 'rates', rule: 'בעד שעתיים נוספות ראשונות ביום משולם 125%, ובעד כל שעה נוספת מעבר להן 150%.', source: `סעיף 16 ל${LAWS.hours}` },
+      { key: 'rest', rule: 'בעד עבודה במנוחה השבועית משולם 150%.', source: `סעיף 17 ל${LAWS.hours}` },
+      { key: 'rest_window', rule: 'המנוחה השבועית היא 36 שעות רצופות לפחות, ולעובד יהודי היא כוללת את השבת.', source: `סעיף 7 ל${LAWS.hours}` },
+    ],
+  },
+  holidays: {
+    title: 'דמי חגים',
+    general: [
+      { key: 'days', rule: 'עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג בשנה, ובלבד שלא חלו ביום המנוחה השבועית שלו.', source: GENERAL_ORDERS.holidays },
+    ],
+    byIndustry: {
+      construction: [
+        { key: 'days', rule: 'עובד זכאי ל-9 ימי חג בשנה, ובלבד שלא חלו ביום המנוחה השבועית שלו, וליום בחירה נוסף בשנה.', source: ORDERS.construction },
+      ],
+      metal: [
+        { key: 'days', rule: 'עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג ויום בחירה אחד בשנה, ובלבד שלא חלו ביום המנוחה השבועית שלו.', source: `פרק ו' ג' ל${ORDERS.metal}` },
+      ],
+      garages: [
+        { key: 'days', rule: 'עובד שעבד שלושה חודשים לפחות זכאי לתשלום עבור 10 ימי חג בשנה (9 ימי חג ויום לבחירת העובד), גם כשהם חלים בשבת.', source: `פרק 10 ל${ORDERS.garages}` },
+      ],
+      wood: [
+        { key: 'days', rule: 'עובד שעבד 75 ימי עבודה בפועל זכאי, למפרע מתחילת עבודתו, לתשלום עבור 9 ימי חג ועבור 1 במאי, ובלבד שלא חלו בשבת.', source: `סעיף 13 ל${ORDERS.wood}` },
+      ],
+      wood_large: [
+        { key: 'days', rule: 'עובד זכאי מיום עבודתו הראשון לתשלום עבור 10 ימי חג בשנה (9 ימי חג ויום בחירה), גם כשהם חלים בשבת.', source: ORDERS.wood_large },
+      ],
+      agriculture: [
+        { key: 'days', rule: 'עובד קבוע זכאי לשכר בעד 10 ימי חג בשנה, גם כשהם חלים בשבת.', source: `סעיף 28(א) ל${ORDERS.agriculture}` },
+        { key: 'temp', rule: 'בששת החודשים הראשונים (עובד זמני) משולמים 2% מהשכר הרגיל במקום ימי החג.', source: `סעיף 28(ג) ל${ORDERS.agriculture}` },
+      ],
+      gardening: [
+        { key: 'days', rule: 'עובד קבוע זכאי לשכר בעד 10 ימי חג בשנה, גם כשהם חלים בשבת.', source: `סעיף 28(א) ל${ORDERS.agriculture}` },
+        { key: 'temp', rule: 'בששת החודשים הראשונים (עובד זמני) משולמים 2% מהשכר הרגיל במקום ימי החג.', source: `סעיף 28(ג) ל${ORDERS.agriculture}` },
+      ],
+    },
+  },
+  severance: {
+    title: 'פיצויי פיטורין',
+    general: [
+      { key: 'law', rule: 'עובד שפוטר זכאי לפיצויים לפי שכרו האחרון, משכורת חודש לכל שנת עבודה.', source: `${LAWS.severance}; ${LAWS.severanceRegs}` },
+      { key: 'as_fired', rule: 'התפטרות בנסיבות שבהן אין לדרוש מהעובד להמשיך בעבודתו רואים אותה כפיטורים.', source: `סעיף 11(א) ל${LAWS.severance}` },
+      { key: 's14', rule: 'כשהמעסיק הפקיד את כל ההפרשות הנדרשות, ההפרשות באות במקום הפיצויים, ונתבע רק מה שלא הופקד.', source: `סעיף 14 ל${LAWS.severance}` },
+      { key: 'required', rule: 'המעסיק חייב להפריש לרכיב הפיצויים 6% מהשכר.', source: GENERAL_ORDERS.pension },
+    ],
+    byIndustry: {
+      // 8.33% from day one (settings.json severance_config): source still open
+      construction: [{ key: 'required', omit: true }],
+      cleaning: [
+        { key: 'required', rule: 'המעסיק חייב להפריש לרכיב הפיצויים 8.33% מהשכר מיום העבודה הראשון, וכן 6% מהתשלום בעד שעות נוספות ו-8.33% מדמי ההבראה.', source: ORDERS.cleaning },
+      ],
+    },
+  },
+  recreation: {
+    title: 'דמי הבראה',
+    general: [
+      { key: 'days', rule: 'מספר ימי ההבראה נקבע לפי הוותק אצל המעסיק, החל מתום שנת העבודה הראשונה.', source: GENERAL_ORDERS.recreation },
+      { key: 'value', rule: 'ערך יום הבראה מ-1.7.2026 הוא 451.50 ₪.', source: GENERAL_ORDERS.recreation2026 },
+    ],
+    byIndustry: {
+      construction: [
+        { key: 'days', rule: 'מספר ימי ההבראה נקבע לפי הוותק הענפי.', source: ORDERS.construction2015 },
+      ],
+      cleaning: [
+        { key: 'days', rule: 'העובד זכאי לדמי הבראה מיום עבודתו הראשון, ללא תקופת המתנה.', source: ORDERS.cleaning },
+        { key: 'value', rule: 'ערך יום הבראה בענף צמוד למדד ומתעדכן ב-1.7 בכל שנה.', source: ORDERS.cleaning },
+      ],
+      agriculture: [
+        { key: 'days', rule: 'מספר ימי ההבראה נקבע לפי הטבלה שבצו.', source: `סעיף 32 ל${ORDERS.agriculture}` },
+      ],
+      gardening: [
+        { key: 'days', rule: 'מספר ימי ההבראה נקבע לפי הטבלה שבצו.', source: `סעיף 32 ל${ORDERS.agriculture}` },
+      ],
+      metal: [
+        { key: 'days', rule: 'מספר ימי ההבראה נקבע לפי הטבלה שבצו, ולא פחות מהצו הכללי.', source: `פרק ו' ה' ל${ORDERS.metal}; ${GENERAL_ORDERS.recreation}` },
+      ],
+      garages: [
+        { key: 'days', rule: 'מספר ימי ההבראה נקבע לפי הטבלה שבצו, ולא פחות מהצו הכללי.', source: `פרק 12 ל${ORDERS.garages}; ${GENERAL_ORDERS.recreation}` },
+      ],
+      wood: [
+        { key: 'days', rule: 'מספר ימי ההבראה נקבע לפי הטבלה שבצו, ולא פחות מהצו הכללי.', source: `סעיף 15 ל${ORDERS.wood}; ${GENERAL_ORDERS.recreation}` },
+      ],
+    },
+  },
+  vacation: {
+    title: 'חופשה שנתית',
+    general: [
+      { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הוותק אצל המעסיק ולפי מספר ימי העבודה בשבוע.', source: `סעיף 3 ל${LAWS.vacation}` },
+    ],
+    byIndustry: {
+      construction: [
+        { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הוותק הענפי, ולא פחות מהקבוע בחוק.', source: `${ORDERS.construction}; ${LAWS.vacation}` },
+      ],
+      cleaning: [
+        { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הטבלה שבצו, ולא פחות מהקבוע בחוק.', source: `${ORDERS.cleaning}; ${LAWS.vacation}` },
+      ],
+      agriculture: [
+        { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הטבלה שבצו, ולא פחות מהקבוע בחוק.', source: `סעיפים 24–25 ל${ORDERS.agriculture}; ${LAWS.vacation}` },
+      ],
+      gardening: [
+        { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הטבלה שבצו, ולא פחות מהקבוע בחוק.', source: `סעיפים 24–25 ל${ORDERS.agriculture}; ${LAWS.vacation}` },
+      ],
+      metal: [
+        { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הוותק במפעל, ולא פחות מהקבוע בחוק.', source: `פרק ו' ד' ל${ORDERS.metal}; ${LAWS.vacation}` },
+      ],
+      garages: [
+        { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הוותק במוסך, ולא פחות מהקבוע בחוק.', source: `פרק 11 ל${ORDERS.garages}; ${LAWS.vacation}` },
+      ],
+      wood: [
+        { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הטבלה שבצו, ולא פחות מהקבוע בחוק.', source: `סעיף 14 ל${ORDERS.wood}; ${LAWS.vacation}` },
+      ],
+      wood_large: [
+        { key: 'days', rule: 'מספר ימי החופשה נקבע לפי הטבלה שבצו, ולא פחות מהקבוע בחוק.', source: `${ORDERS.wood_large}; ${LAWS.vacation}` },
+      ],
+    },
+  },
+  pension: {
+    title: 'פנסיה',
+    general: [
+      { key: 'rate', rule: 'המעסיק חייב להפריש לתגמולים 6.5% מהשכר.', source: GENERAL_ORDERS.pension },
+    ],
+    byIndustry: {
+      construction: [
+        { key: 'rate', rule: 'מתחולת צו 2018 המעסיק חייב להפריש לתגמולים 7.1% מהשכר. קודם לכן חל שיעור הצו הכללי.', source: `${ORDERS.construction2018}; ${GENERAL_ORDERS.pension}` },
+      ],
+      cleaning: [
+        { key: 'rate', rule: 'המעסיק חייב להפריש לתגמולים 7.5% מהשכר מיום העבודה הראשון.', source: ORDERS.cleaning },
+      ],
+    },
+  },
+  training_fund: {
+    title: 'קרן השתלמות',
+    general: [
+      { key: 'contract', rule: 'אין חובה בחוק או בצו הכללי. הזכות נתבעת רק לפי הסכם אישי.', source: 'הסכם העבודה האישי' },
+    ],
+    byIndustry: {
+      construction: [
+        { key: 'contract', rule: 'עובד בעל ותק של 3 שנים בענף זכאי להפרשה של 2.5% על חשבון המעסיק.', source: ORDERS.construction2010 },
+      ],
+      cleaning: [
+        { key: 'contract', rule: 'העובד זכאי להפרשה של 7.5% על חשבון המעסיק, משכרו בתוספת דמי ההבראה.', source: `סעיף 10 ל${ORDERS.cleaning}` },
+      ],
+      agriculture: [
+        { key: 'contract', rule: 'המעסיק חייב להפריש 1% מהשכר לקרן השתלמות.', source: `סעיף 38 ל${ORDERS.agriculture}` },
+      ],
+      gardening: [
+        { key: 'contract', rule: 'המעסיק חייב להפריש 1% מהשכר לקרן השתלמות.', source: `סעיף 38 ל${ORDERS.agriculture}` },
+      ],
+    },
+  },
+  travel: {
+    title: 'דמי נסיעות',
+    general: [
+      { key: 'rate', rule: 'העובד זכאי להחזר הוצאות נסיעה לכל יום עבודה, עד התקרה היומית שבצו.', source: GENERAL_ORDERS.travel },
+    ],
+    byIndustry: {
+      construction: [
+        { key: 'far', rule: 'עובד שמקום עבודתו מרוחק יותר מ-40 ק"מ ממקום מגוריו זכאי לתעריף מוגדל.', source: ORDERS.construction },
+      ],
+      wood: [
+        { key: 'rate', rule: 'העובד זכאי להחזר הוצאות נסיעה במחירי התחבורה הציבורית, עד ארבע נסיעות ביום.', source: `סעיף 16 ל${ORDERS.wood}` },
+      ],
+      agriculture: [
+        { key: 'rate', rule: 'העובד זכאי להחזר הוצאות נסיעה מלאות לפי תעריף התחבורה הציבורית.', source: `סעיף 39 ל${ORDERS.agriculture}` },
+      ],
+      gardening: [
+        { key: 'rate', rule: 'העובד זכאי להחזר הוצאות נסיעה מלאות לפי תעריף התחבורה הציבורית.', source: `סעיף 39 ל${ORDERS.agriculture}` },
+      ],
+    },
+  },
+  meal_allowance: {
+    title: 'אש"ל',
+    general: [],
+    byIndustry: {
+      construction: [
+        { key: 'rate', rule: 'עובד שנדרש ללון מחוץ לביתו זכאי לארוחות או לתמורתן, לפי שיעורי קצובת הכלכלה שבתקשי"ר.', source: ORDERS.construction },
+        { key: 'receipts', rule: 'מ-1.4.2025 התשלום מותנה בקבלות ובדרישה בכתב בתוך 6 חודשים.', source: ORDERS.construction2025 },
+      ],
+    },
+  },
+} satisfies Record<string, LegalTopic>;
+
+export type LegalTopicId = keyof typeof TOPICS;
+export const LEGAL_TOPICS: Record<LegalTopicId, LegalTopic> = TOPICS;
+
+/** The topic's sources for an industry: industry entries replace general entries with the same key. */
+export function sourcesFor(topic: LegalTopicId, industry?: string): LegalSource[] {
+  const t: LegalTopic = LEGAL_TOPICS[topic];
+  const extra = (industry && t.byIndustry?.[industry]) || [];
+  const replaced = new Set(extra.map((s) => s.key));
+  return [...t.general.filter((s) => !replaced.has(s.key)), ...extra.filter((s): s is LegalSource => !('omit' in s))];
+}

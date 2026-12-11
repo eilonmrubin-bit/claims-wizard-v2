@@ -11,6 +11,7 @@ import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
 import { claimRowClass, combineClaimStatus, findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange, yearsRange } from '../limitation/expiredRange';
+import { LegalSourceTip } from '../../legal/LegalSourceTip';
 
 // ============================================================================
 // ז2. TrainingFundBreakdown - פירוט קרן השתלמות
@@ -45,6 +46,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
           <span>
             <BankOutlined style={{ marginLeft: 8 }} />
             קרן השתלמות
+            <LegalSourceTip topic="training_fund" />
           </span>
         }
         size="small"
@@ -297,6 +299,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
             <BankOutlined style={{ marginLeft: 8 }} />
             קרן השתלמות — {TRAINING_FUND_INDUSTRY_LABELS[trainingFund.industry] || trainingFund.industry}
           </span>
+          <LegalSourceTip topic="training_fund" />
           {titleTags}
         </Space>
       }

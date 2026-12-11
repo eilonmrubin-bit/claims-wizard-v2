@@ -10,6 +10,7 @@ import { claimRowClass, combineClaimStatus, findPartialMonth, monthClaimStatus }
 import type { ClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange, yearsRange } from '../limitation/expiredRange';
+import { LegalSourceTip } from '../../legal/LegalSourceTip';
 
 // ====== Travel Breakdown ======
 
@@ -139,6 +140,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
             <CarOutlined style={{ marginLeft: 8 }} />
             דמי נסיעות — {industryLabels[travel.industry] || travel.industry}
           </span>
+          <LegalSourceTip topic="travel" />
         </Space>
       }
       size="small"

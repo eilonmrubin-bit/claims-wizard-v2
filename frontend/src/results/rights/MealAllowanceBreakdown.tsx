@@ -9,6 +9,7 @@ import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
 import { findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange } from '../limitation/expiredRange';
+import { LegalSourceTip } from '../../legal/LegalSourceTip';
 
 // ====== Meal Allowance Breakdown ======
 
@@ -66,6 +67,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
           <span>
             <GiftOutlined style={{ marginLeft: 8 }} />
             אש״ל (לינה באתר)
+            <LegalSourceTip topic="meal_allowance" />
           </span>
         }
         size="small"
@@ -112,6 +114,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
             <GiftOutlined style={{ marginLeft: 8 }} />
             אש״ל (לינה באתר)
           </span>
+          <LegalSourceTip topic="meal_allowance" />
         </Space>
       }
       size="small"
