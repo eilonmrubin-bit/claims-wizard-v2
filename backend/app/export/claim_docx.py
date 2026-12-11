@@ -457,9 +457,15 @@ class Ctx:
         self.no_hearing = self.cd.get("no_hearing") is not False
         self.notice_typed = "prior_notice" in self.manual
         fired = self.termination == "fired"
+        te = ssot.get("total_employment") or {}
+        self.months_exact = float((te.get("worked_duration") or {}).get("months_decimal") or 0)
+        self.notice_days: float | None = None
         if fired and self.no_prior_notice:
             if not self.notice_typed and self.monthly_salary() > 0:
-                self.manual["prior_notice"] = self.monthly_salary()
+                # Short employment: notice days by the law (user, 11.12.2026); else a month's salary
+                self.notice_days = self.prior_notice_days()
+                self.manual["prior_notice"] = (self.monthly_salary() if self.notice_days is None
+                                               else self.notice_days * self.daily_salary())
         else:
             self.manual.pop("prior_notice", None)
         if fired and self.no_hearing:
@@ -525,6 +531,29 @@ class Ctx:
         if rid in self.manual:
             return self.manual[rid]
         return float(self.per_right.get(rid, {}).get("after_deductions") or 0)
+
+    def is_monthly_worker(self) -> bool:
+        """Paid a monthly salary (the last salary tier), as the notice law distinguishes."""
+        tiers = sorted((self.inp.get("salary_tiers") or []), key=lambda t: str(t.get("start") or ""))
+        return bool(tiers) and tiers[-1].get("type") == "monthly"
+
+    def prior_notice_days(self) -> float | None:
+        """Notice days by the Prior Notice Law 2001, sections 3-4, by completed months of work;
+        None when the law gives a whole month (a monthly worker after a year, any other after three)."""
+        m = int(self.months_exact + 1e-9)
+        if self.is_monthly_worker():
+            if m >= 12:
+                return None
+            return float(m) if m <= 6 else 6 + 2.5 * (m - 6)
+        if m >= 36:
+            return None
+        if m < 12:
+            return float(m)
+        return float((14 if m < 24 else 21) + (m - (12 if m < 24 else 24)) // 2)
+
+    def daily_salary(self) -> float:
+        """A day's wage: the monthly salary ÷ 182 hours × 8.4 hours (the office's usual day)."""
+        return self.monthly_salary() / 182 * 8.4
 
     def monthly_salary(self) -> float:
         """The last monthly salary (gross): the severance module's, else the last month's."""
@@ -1915,6 +1944,13 @@ class Builder(PeriodSections):
             self._set_text(p, "כאמור לעיל פוטר התובע ללא הודעה מוקדמת.")
         p = self.para_in(body, "משכך זכאי התובע לדמי הודעה מוקדמת")
         if p is not None:
+            if c.notice_days is not None:
+                days = "יום אחד" if c.notice_days == 1 else f"{num(c.notice_days)} ימים"
+                self._set_text(p, "משכך, ובהתאם לוותקו ולחוק הודעה מוקדמת לפיטורים ולהתפטרות, התשס\"א-2001, "
+                                  f"זכאי התובע לדמי הודעה מוקדמת השווים לשכר עבודה של {days} וסה\"כ: "
+                                  f"{num(c.notice_days)} * {money(c.daily_salary())} ₪ = {money(c.manual['prior_notice'])} ₪ "
+                                  "ברוטו, בתוספת ריבית והצמדה כדין.")
+                return
             what = "לדמי הודעה מוקדמת" if c.notice_typed else "לתשלום בערך שכרו החודשי"
             self._set_text(p, f'משכך זכאי התובע {what} וסה"כ: {money(c.manual["prior_notice"])} ₪ ברוטו, '
                               "בתוספת ריבית והצמדה כדין.")

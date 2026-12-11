@@ -44,8 +44,8 @@ def _np(ps: list[str]) -> list[str]:
 
 
 def _dismissal(ssot: dict) -> float:
-    """Prior notice (monthly salary) + unlawful dismissal (5,000) added by default to a fired plaintiff."""
-    return Ctx(ssot).monthly_salary() + 5000
+    """Prior notice (by the notice law) + unlawful dismissal (5,000) added by default to a fired plaintiff."""
+    return Ctx(ssot).manual["prior_notice"] + 5000
 
 
 def _text(xml: str) -> str:
@@ -77,7 +77,7 @@ class TestClaimExport:
         summary_lines = [p for p in paras if p.endswith("₪;")]
         claimed = [r for r in ssot["claim_summary"]["per_right"] if r["show"] and r["after_deductions"] > 0]
         assert len(summary_lines) == len(claimed) + 2  # + prior notice + unlawful dismissal
-        amounts = {money(r["after_deductions"]) for r in claimed} | {money(Ctx(ssot).monthly_salary()), "5,000.00"}
+        amounts = {money(r["after_deductions"]) for r in claimed} | {money(Ctx(ssot).manual["prior_notice"]), "5,000.00"}
         assert {re.search(r"([\d,]+\.\d\d) ₪;$", line).group(1) for line in summary_lines} == amounts
 
     def test_manual_items_are_added_to_total_and_keep_their_section(self):
@@ -1121,10 +1121,14 @@ class TestDismissalComponents:
     def test_fired_gets_both_at_the_end_with_computed_amounts(self):
         ssot = _computed_ssot(termination_reason="fired", claim_document={"no_employment_notice": True})
         paras = _paragraphs(_export(ssot))
-        salary = money(Ctx(ssot).monthly_salary())
+        c = Ctx(ssot)
         i = paras.index("הודעה מוקדמת:")
         assert paras[i + 1] == "כאמור לעיל פוטר התובע ללא הודעה מוקדמת."
-        assert paras[i + 2] == f'משכך זכאי התובע לתשלום בערך שכרו החודשי וסה"כ: {salary} ₪ ברוטו, בתוספת ריבית והצמדה כדין.'
+        # six months of hourly work: six days by the notice law (user, 11.12.2026)
+        assert c.notice_days == 6
+        assert paras[i + 2] == ("משכך, ובהתאם לוותקו ולחוק הודעה מוקדמת לפיטורים ולהתפטרות, התשס\"א-2001, זכאי התובע "
+                                f"לדמי הודעה מוקדמת השווים לשכר עבודה של 6 ימים וסה\"כ: 6 * {money(c.daily_salary())} ₪ = "
+                                f"{money(6 * c.daily_salary())} ₪ ברוטו, בתוספת ריבית והצמדה כדין.")
         j = paras.index("פיצויי פיטורים שלא כדין:")
         assert j > i
         assert paras[j + 1].startswith("כאמור לעיל פוטר התובע ללא הודעה מוקדמת ובהיעדר שימוע כנדרש בחוק וזאת לאחר כ")
@@ -1133,6 +1137,27 @@ class TestDismissalComponents:
         # after the notice-to-employee section, right before the reliefs
         assert next(k for k, p in enumerate(paras) if p.startswith("פיצויים בגין אי מסירת הודעה לעובד")) < i
         assert paras[j + 3] == "סעדים כספיים:"
+
+    @pytest.mark.parametrize("months,monthly,days", [
+        (3, False, 3), (11, False, 11), (12, False, 14), (17, False, 16), (24, False, 21), (35, False, 26),
+        (36, False, None), (3, True, 3), (6, True, 6), (8, True, 11), (11, True, 18.5), (12, True, None)])
+    def test_notice_days_by_law(self, months, monthly, days):
+        c = Ctx.__new__(Ctx)
+        c.months_exact = months + 0.4
+        c.inp = {"salary_tiers": [{"start": "2020-01-01", "type": "monthly" if monthly else "hourly"}]}
+        assert c.prior_notice_days() == days
+
+    def test_long_employment_gets_a_month(self):
+        base = create_valid_input()
+        rng = {"start": "2019-01-01", "end": "2023-06-30"}
+        ssot = _computed_ssot(termination_reason="fired",
+                              employment_periods=[{"id": "ep1", **rng}],
+                              work_patterns=[{**p, **rng} for p in base["work_patterns"]],
+                              salary_tiers=[{**t, **rng} for t in base["salary_tiers"]])
+        paras = _paragraphs(_export(ssot))
+        i = paras.index("הודעה מוקדמת:")
+        salary = money(Ctx(ssot).monthly_salary())
+        assert paras[i + 2] == f'משכך זכאי התובע לתשלום בערך שכרו החודשי וסה"כ: {salary} ₪ ברוטו, בתוספת ריבית והצמדה כדין.'
 
     def test_resigned_gets_neither(self):
         text = _text(_export(_computed_ssot(termination_reason="resigned")))

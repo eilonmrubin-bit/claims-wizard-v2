@@ -211,7 +211,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
                     onChange={(v) => setItem('prior_notice', typeof v === 'number' ? v : null)}
                     min={0}
                     style={{ width: '100%' }}
-                    placeholder="השכר החודשי"
+                    placeholder="לפי החוק"
                     addonAfter="₪"
                   />
                 </Form.Item>
