@@ -23,6 +23,8 @@ export interface Preferences {
   show_base_limitation: boolean;
   /** Results: the limitation card even when limitation cuts nothing */
   show_unaffected_limitation: boolean;
+  /** Statement of claim: amount claimed under the employee-notice law when none is typed (500–15,000 ₪) */
+  notice_law_default: number;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -39,6 +41,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   show_empty_columns: false,
   show_base_limitation: false,
   show_unaffected_limitation: false,
+  notice_law_default: 15000,
 };
 
 const CACHE_KEY = 'claims-wizard-preferences';

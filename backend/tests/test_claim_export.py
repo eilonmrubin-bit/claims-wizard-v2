@@ -122,6 +122,14 @@ class TestClaimExport:
         assert "יטען התובע לזכאותו לקבלת פיצוי ברכיב זה בסך 7,500.00 ₪" in text
         assert "מלוא סמכות" not in text
 
+    def test_notice_amount_default_comes_from_the_settings(self):
+        from app import preferences
+        preferences.save_preferences({"notice_law_default": 7500})
+        text = _text(_export(_computed_ssot(termination_reason="fired", claim_document={
+            "no_employment_notice": True})))
+        assert "בסך 7,500.00 ₪" in text
+        assert "מלוא סמכות" not in text
+
     def test_case_facts_after_the_employment_sentence(self):
         paras = _paragraphs(_export(_computed_ssot(termination_reason="fired", claim_document={
             "work_permit": "without", "payslips": "none", "no_employment_notice": True,

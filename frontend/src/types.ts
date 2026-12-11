@@ -218,7 +218,7 @@ export interface ClaimDocumentInput {
   /** Fired without a hearing (default true): unlawful dismissal component, 5,000 ₪ unless typed */
   no_hearing?: boolean;
   /** unpaid_wages | prior_notice | unlawful_dismissal | section_26 | notice_law → amount.
-   *  section_26 / notice_law: only when the facts above include them; no amount = 5,000 / 15,000 */
+   *  section_26 / notice_law: only when the facts above include them; no amount = 5,000 / the notice-law default in the settings (15,000) */
   manual_items?: Record<string, number>;
 }
 

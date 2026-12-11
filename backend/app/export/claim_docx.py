@@ -87,6 +87,14 @@ SUMMARY_ORDER = ["unpaid_wages", "overtime", "severance",
 MANUAL_IDS = ["unpaid_wages", "prior_notice", "unlawful_dismissal", "section_26", "notice_law"]
 # Default amounts when the component is included and no amount was typed (user, 10.12.2026)
 MANUAL_DEFAULTS = {"section_26": 5000.0, "notice_law": 15000.0, "unlawful_dismissal": 5000.0}
+# The ceiling of exemplary damages under the employee-notice law, section 5(b)(2): "full power"
+NOTICE_LAW_CEILING = 15000.0
+
+
+def notice_law_default() -> float:
+    """The notice-law amount when none was typed: the program setting (user, 11.12.2026)."""
+    from app.preferences import load_preferences
+    return float(load_preferences().get("notice_law_default") or MANUAL_DEFAULTS["notice_law"])
 
 
 def approx_duration(months: int) -> str:
@@ -438,7 +446,7 @@ class Ctx:
         self.no_notice = self.cd.get("no_employment_notice") is True
         for key, on in (("section_26", self.payslips in ("none", "fictitious")), ("notice_law", self.no_notice)):
             if on:
-                self.manual.setdefault(key, MANUAL_DEFAULTS[key])
+                self.manual.setdefault(key, notice_law_default() if key == "notice_law" else MANUAL_DEFAULTS[key])
             else:
                 self.manual.pop(key, None)
         self.industry = self.inp.get("industry") or "general"
@@ -1884,7 +1892,7 @@ class Builder(PeriodSections):
                 self.unlawful_dismissal_text(body)
             if key == "section_26":
                 self.section_26_reason(body)
-            if key == "notice_law" and c.manual[key] < MANUAL_DEFAULTS["notice_law"]:
+            if key == "notice_law" and c.manual[key] < NOTICE_LAW_CEILING:
                 # below the ceiling it is not "the court's full power" (user, 10.12.2026)
                 p = self.para_in(body, "נוכח נסיבות התיק")
                 if p is not None:

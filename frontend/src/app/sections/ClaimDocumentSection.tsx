@@ -4,6 +4,7 @@ import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import type { EditorSectionProps } from '../types';
 import type { ClaimDocumentInput, ClaimManager } from '../../types';
+import { usePreferences } from '../../preferences';
 
 export type ClaimDocumentSectionProps = Pick<EditorSectionProps, 'formData' | 'updateNestedField'>;
 
@@ -21,7 +22,8 @@ const MANUAL_ITEMS: { key: string; label: string }[] = [
   { key: 'unpaid_wages', label: 'שכר שלא שולם' },
 ];
 
-// Included by the facts below, with a default amount that can be changed (as in the backend)
+// Included by the facts below, with a default amount that can be changed (as in the backend);
+// the notice-law default comes from the settings
 const DEFAULT_AMOUNT: Record<'section_26' | 'notice_law' | 'unlawful_dismissal', number> = {
   section_26: 5000,
   notice_law: 15000,
@@ -36,6 +38,9 @@ const FACTS: { key: 'work_conditions' | 'additional_facts' | 'termination_detail
 ];
 
 export default function ClaimDocumentSection({ formData, updateNestedField }: ClaimDocumentSectionProps) {
+  const { prefs } = usePreferences();
+  const defaultAmount = (key: keyof typeof DEFAULT_AMOUNT) =>
+    key === 'notice_law' ? prefs.notice_law_default : DEFAULT_AMOUNT[key];
   const doc: ClaimDocumentInput = formData.claim_document || {};
   const items = doc.manual_items || {};
   const setText = (key: keyof ClaimDocumentInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -60,7 +65,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
   // An empty field means the default amount
   const amountInput = (key: 'section_26' | 'notice_law' | 'unlawful_dismissal') => (
     <InputNumber
-      value={items[key] || DEFAULT_AMOUNT[key]}
+      value={items[key] || defaultAmount(key)}
       onChange={(v) => setItem(key, typeof v === 'number' ? v : null)}
       min={0}
       style={{ width: '100%' }}
