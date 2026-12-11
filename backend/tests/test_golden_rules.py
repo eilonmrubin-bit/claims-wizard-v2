@@ -1040,7 +1040,7 @@ def test_recreation_waiting_year_is_twelve_whole_months(end, entitled):
 def test_break_longer_than_six_months_resets_employer_seniority():
     """User decisions 10.12.2026: a break longer than 6 months (01.2023–08.2023) resets seniority
     at this employer, not industry seniority. Vacation row restarts (2022 = 6th year → 14 days;
-    2023 and 2024 → row 1, 12 days); the 3-month holiday gate applies again (Sep–Nov 2023 →
+    2023 → row 1, 2024 → row 2 by calendar years, 12 days); the 3-month holiday gate applies again (Sep–Nov 2023 →
     eligible from 01.12.2023); recreation restarts at year 1 on 01.09.2023."""
     s = run(eps=[(date(2017, 1, 1), date(2022, 12, 31)), (date(2023, 9, 1), date(2024, 12, 31))],
             patterns=[(date(2017, 1, 1), date(2024, 12, 31), SUN_THU, [FULL], [])],
@@ -1049,7 +1049,7 @@ def test_break_longer_than_six_months_resets_employer_seniority():
     assert t.employer_seniority_resets == [date(2023, 9, 1)]
     assert t.at_defendant_months == 88 and t.employer_seniority_months == 16
     vac = {y.year: (y.seniority_years, y.weighted_base_days) for y in s.rights_results.vacation.years}
-    assert vac[2022] == (6, 14) and vac[2023] == (1, 12) and vac[2024] == (1, 12)
+    assert vac[2022] == (6, 14) and vac[2023] == (1, 12) and vac[2024] == (2, 12)  # calendar years (11.12.2026)
     h2023 = next(y for y in s.rights_results.holidays.per_year if y.year == 2023)
     assert all(h.before_seniority for h in h2023.holidays if h.employed_on_date and h.gregorian_date >= date(2023, 9, 1))
     rec = s.rights_results.recreation.years
@@ -1067,7 +1067,8 @@ def test_six_month_break_keeps_employer_seniority():
 
 def test_vacation_year_split_at_reset():
     """Worked to 28.02.2022, back 02.10.2022 (break > 6 months): 2022 is split by work days —
-    Jan–Feb at the 6th year (14 days), Oct–Dec from employer seniority 1 (12 days)."""
+    Jan–Feb at the 6th year (14 days), Oct–Dec from employer seniority 1 (12 days); 2023 is the
+    second calendar year after the reset (calendar years, 11.12.2026)."""
     s = run(eps=[(date(2017, 1, 1), date(2022, 2, 28)), (date(2022, 10, 2), date(2023, 12, 31))],
             patterns=[(date(2017, 1, 1), date(2023, 12, 31), SUN_THU, [FULL], [])],
             salaries=[(date(2017, 1, 1), date(2023, 12, 31), 50, "hourly")], filing=date(2025, 6, 1), term="fired")
@@ -1075,7 +1076,7 @@ def test_vacation_year_split_at_reset():
     a = 42  # Sun–Thu work days 01.01–28.02.2022
     b = 65  # Sun–Thu work days 02.10–31.12.2022
     assert near(vac[2022].weighted_base_days, (D(a) * 14 + D(b) * 12) / D(a + b))
-    assert vac[2023].seniority_years == 1
+    assert vac[2023].seniority_years == 2
 
 
 def test_employed_month_without_work_day_still_counts():

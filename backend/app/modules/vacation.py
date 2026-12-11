@@ -336,6 +336,16 @@ def _compute_week_type_segments(
     return segments
 
 
+def _calendar_year_index(months_before_year: int) -> int:
+    """Which work year this calendar year is (law §1: a work year starts on 1 January; §3(a)
+    counts "the first year", "the sixth year"…). The calendar year in which work began, even
+    partly, is year 1, and every later calendar year with work adds one (user decision
+    11.12.2026, Nevo: started 1.6.2020 → 2025 is the sixth year, all of it). With months
+    worked before the year counted once each: any part of a year before → one more year.
+    """
+    return -(-months_before_year // 12) + 1
+
+
 def _seniority_starts(
     year_start: date,
     year_end: date,
@@ -349,13 +359,14 @@ def _seniority_starts(
 
     months: the months worked in the year (sorted). industry_months / employer_months: months
     worked before the year (industry incl. prior seniority; employer since the last reset).
-    A seniority year is 12 months worked, so it rises on the first day of the month after every
-    12th month. reset: a break longer than 6 months restarts employer seniority on that date.
+    The seniority is counted in calendar years (law §1, §3(a); user decision 11.12.2026), so it
+    never rises inside a year. reset: a break longer than 6 months restarts employer seniority
+    on that date (the only split).
     Answers [(part start, seniority years, employer seniority years)], the first at year_start;
     only dates where one of the two values changes.
     """
     def years(ind: int, emp: int) -> tuple[int, int]:
-        return ((ind if uses_industry_seniority else emp) // 12 + 1, emp // 12 + 1)
+        return (_calendar_year_index(ind if uses_industry_seniority else emp), _calendar_year_index(emp))
 
     out = [(year_start, *years(industry_months, employer_months))]
     ind, emp = industry_months, employer_months
@@ -366,9 +377,6 @@ def _seniority_starts(
                 out.append((reset, *years(ind, 0)))
         ind += 1
         emp += 1
-        nxt = date(y + 1, 1, 1) if m == 12 else date(y, m + 1, 1)
-        if nxt <= year_end and (ind % 12 == 0 or emp % 12 == 0):
-            out.append((nxt, *years(ind, emp)))
     merged: list[tuple[date, int, int]] = []
     for st in out:  # same date: the later state wins; no change: no new part
         if merged and merged[-1][0] == st[0]:
@@ -628,9 +636,9 @@ def compute_vacation(
             # Employer seniority: just months worked at defendant before this year
             seniority_months = employer_months_before_year
 
-        seniority_years = (seniority_months // 12) + 1
+        seniority_years = _calendar_year_index(seniority_months)
         # Seniority at this employer, for the statutory floor (general table)
-        employer_seniority_years = (employer_months_before_year // 12) + 1
+        employer_seniority_years = _calendar_year_index(employer_months_before_year)
 
         # Construction: check age 55
         age_at_year_start = None
