@@ -258,3 +258,14 @@ def test_holidays_sheet_includes_temporary_worker_pay():
     assert response.headers["X-Appendix-Mismatch"] == "0"
     names = [r[1] for r in wb["דמי חגים"].iter_rows(values_only=True)]
     assert any(str(n).startswith("עובד זמני") for n in names)
+
+
+def test_missing_name_line_is_yellow_and_nothing_inapplicable():
+    """User 11.12.2026: placeholders yellow on every sheet; what does not apply is not written."""
+    ssot = _computed_ssot(termination_reason="fired")
+    ssot["input"]["defendant_details"] = {}
+    _, wb = _export(ssot)
+    for ws in wb.worksheets:
+        assert ws["A2"].fill.fgColor.rgb.endswith("FFFF00")
+        text = " ".join(str(c.value) for row in ws.iter_rows(max_row=8) for c in row if c.value)
+        assert "לא חלה על רכיב זה" not in text and "בלי הקפאת" not in text

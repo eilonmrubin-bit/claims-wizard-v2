@@ -133,7 +133,7 @@ class RightSheet:
     def header(self, method: list[str], limitation: str | None):
         ws = self.ws
         ws.cell(1, 1, f"{self.prefix} – {self.title}").font = F_TITLE
-        ws.cell(2, 1, self.ctx.case_line).font = F_SUB
+        parties_cell(ws.cell(2, 1), self.ctx.case_line)
         r = 3
         for line in method:
             c = ws.cell(r, 1, line)
@@ -424,6 +424,14 @@ class RightSheet:
                     self.prefix)
 
 
+def parties_cell(cell, text: str) -> None:
+    """The "X נ' Y" line: yellow while a name is still a placeholder ("[שם הנתבע]"), as in the claim."""
+    cell.value = text
+    cell.font = F_SUB
+    if "[" in text:
+        cell.fill = FILL_MISSING
+
+
 def setup_print(ws, landscape: bool, ctx: "Ctx", title: str, prefix: str = "נספח חישובים"):
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
     ws.page_setup.orientation = "landscape" if landscape else "portrait"
@@ -511,7 +519,7 @@ class Ctx:
 
     def lim_line(self, type_id: str) -> str | None:
         if type_id == "none":
-            return "התיישנות: לא חלה על רכיב זה."
+            return None  # what does not apply is not written (user, 11.12.2026)
         w = self.windows.get(type_id)
         if not w:
             return None
@@ -520,8 +528,9 @@ class Ctx:
         txt = f"תקופת התביעה ({w['type_name']}): מיום {fmt_d(eff)} ועד יום הגשת התביעה {fmt_d(self.filing)}"
         fr = w.get("freeze_periods_applied") or []
         if fr and eff != base:
+            # the freeze that applied, without the period there would have been without it
             names = ", ".join(f"{f['name']} ({f['days']} ימים)" for f in fr)
-            return txt + f". בלי הקפאת ההתיישנות, התקופה הייתה מתחילה ביום {fmt_d(base)}; ההקפאה הוסיפה: {names}."
+            return txt + f", כולל {names}."
         return txt + "."
 
     def deduction(self, right_id: str) -> float:
