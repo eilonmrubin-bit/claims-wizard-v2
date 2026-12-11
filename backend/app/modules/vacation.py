@@ -518,7 +518,9 @@ def compute_vacation(
         return VacationResult(entitled=False)
 
     # Determine seniority basis
-    uses_industry_seniority = industry in ("construction", "cleaning")
+    # Cleaning: seniority "at the employer or at the workplace" (order 2014 §15, user
+    # decision 11.12.2026) → employer; construction only by industry seniority
+    uses_industry_seniority = industry == "construction"
     seniority_basis = "industry" if uses_industry_seniority else "employer"
 
     # Find employment date range

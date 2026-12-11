@@ -715,12 +715,24 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             hol_rules = get_industry_rules(ssot.input.industry)
             gates: list[tuple[date, date | None]] = []
             reset_months = {(d.year, d.month) for d in ssot.seniority_totals.employer_seniority_resets}
+            by_industry = hol_rules.seniority_basis == "industry"
             for entry in ssot.seniority_monthly or []:
                 y, m = entry.month
-                if not gates or entry.month in reset_months:
+                # Industry seniority never resets (construction §41(b)): one gate only
+                if not gates or (entry.month in reset_months and not by_industry):
                     gates.append((date(y, m, 1), None))
-                if (hol_rules.gate == "months" and gates[-1][1] is None
-                        and entry.employer_seniority_cumulative >= hol_rules.gate_count):
+                if hol_rules.gate != "months" or gates[-1][1] is not None:
+                    continue
+                if by_industry:
+                    before = entry.total_industry_cumulative - (1 if entry.worked else 0)
+                    if before >= hol_rules.gate_count:
+                        # Seniority already completed before this month (prior industry work)
+                        gates[-1] = (gates[-1][0], date(y, m, 1))
+                        continue
+                    cumulative = entry.total_industry_cumulative
+                else:
+                    cumulative = entry.employer_seniority_cumulative
+                if cumulative >= hol_rules.gate_count:
                     # Eligibility = first day of NEXT month
                     gates[-1] = (gates[-1][0], date(y + (m == 12), m % 12 + 1, 1))
             if hol_rules.gate == "none":

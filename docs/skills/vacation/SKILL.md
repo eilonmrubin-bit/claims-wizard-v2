@@ -17,7 +17,7 @@ description: |
 4. **Week type is per week, not per year.** Within a mixed year (patterns change mid-year), split proportionally by number of weeks of each type.
 5. **No waiting period.** Entitlement begins from day one of employment.
 6. **Partial year → partial days.** Proportional to actual working days in the year divided by full-year working days.
-7. **Seniority basis differs by industry.** General + agriculture: employer only. Construction + cleaning: industry (ותק ענפי).
+7. **Seniority basis differs by industry.** Construction: industry (ותק ענפי). All others, including cleaning, employer only. Cleaning: order 2014 §15 (Y.P. 6759) counts seniority "אצל המעסיק או במקום העבודה" (user decision 11.12.2026, replacing industry seniority).
 8. **Construction age 55:** Split the year at the birthday — days before and after are computed with different tables.
 9. **Daily salary = annual average.** For each calendar year, average the daily salary over all days worked in that year.
 
@@ -49,7 +49,7 @@ For each calendar year Y covered by employment:
 | general      | months at this employer only           |
 | agriculture  | months at this employer only           |
 | construction | total industry months (ותק ענפי)       |
-| cleaning     | total industry months (ותק ענפי)       |
+| cleaning     | employer months (order 2014 §15, user decision 11.12.2026) |
 | metal, garages | months at this employer (ותק במפעל / במוסך) |
 | wood, wood_large | months at this employer only         |
 | gardening    | months at this employer only           |
@@ -61,13 +61,13 @@ seniority_months_at_jan1 = relevant_months_worked_before_this_calendar_year
 seniority_years = floor(seniority_months_at_jan1 / 12) + 1
 ```
 
-For the first calendar year of employment: seniority_months_at_jan1 = prior_seniority_months (for construction/cleaning) or 0 (for general/agriculture). So seniority_years = floor(prior/12) + 1.
+For the first calendar year of employment: seniority_months_at_jan1 = prior_seniority_months (for construction) or 0 (for all other industries). So seniority_years = floor(prior/12) + 1.
 
 For each subsequent year: add the months worked in all prior calendar years at this employer (general/agriculture) or total industry (construction/cleaning).
 
 Gaps in employment: months not worked do not count toward seniority.
 
-**Break longer than 6 months** (user decision 10.12.2026, seniority/SKILL.md §Break Between Employment Periods): seniority at this employer resets to 0 at the start of the next period, so the two periods can have different seniority. General and agriculture (and the statutory floor in every industry) count `employer_seniority_cumulative`; in a calendar year that contains a reset, the part before the reset keeps the seniority at Jan 1 and the part from the reset on starts at employer seniority 1; the two parts are weighted by their actual work days. With no work in that year before the reset, the whole year starts at 1. The next year counts only the months from the reset on. Construction and cleaning industry seniority is not reset.
+**Break longer than 6 months** (user decision 10.12.2026, seniority/SKILL.md §Break Between Employment Periods): seniority at this employer resets to 0 at the start of the next period, so the two periods can have different seniority. General and agriculture (and the statutory floor in every industry) count `employer_seniority_cumulative`; in a calendar year that contains a reset, the part before the reset keeps the seniority at Jan 1 and the part from the reset on starts at employer seniority 1; the two parts are weighted by their actual work days. With no work in that year before the reset, the whole year starts at 1. The next year counts only the months from the reset on. Construction industry seniority is not reset.
 
 ---
 
@@ -231,9 +231,9 @@ Metal ch. 6 D, garages ch. 11, halls §36 (same table; garages' first year by da
 
 Same table as agriculture (agriculture order 2001 §24–25).
 
-### Cleaning (נקיון — ותק ענפי)
+### Cleaning (נקיון — ותק אצל המעסיק, §15)
 
-| ותק ענפי (שנים) | 6 ימים | 5 ימים |
+| ותק אצל המעסיק (שנים) | 6 ימים | 5 ימים |
 |----------------|--------|--------|
 | 1–2            | 12     | 10     |
 | 3–4            | 13     | 11     |
@@ -520,11 +520,11 @@ Display in ResultsView after RecreationBreakdown:
   - Year 2022: seniority=2, base=12 days → claimable
   - Year 2023: seniority=3, base=12 days → claimable
 
-### Case 2 — Cleaning, partial first/last year, industry seniority 12m
-- Employment: 2021-04-01 – 2023-09-30, prior=12m (1y), 5-day, salary 40₪/h
-- Year 2021 (9 months Apr–Dec): seniority=floor(12/12)+1=2 → max(cleaning 10, law 12) = 12 days × 9/12 = 9 days
-- Year 2022 (12 months): seniority=floor(21/12)+1=2 → max(10, 12) = 12 days × 1.0 = 12 days
-- Year 2023 (9 months Jan–Sep): seniority=floor(33/12)+1=3 → max(11, 12) = 12 days × 9/12 = 9 days
+### Case 2 — Cleaning, partial first/last year, employer seniority (prior industry seniority ignored)
+- Employment: 2021-04-01 – 2023-09-30, prior=12m (1y, not counted), 5-day, salary 40₪/h
+- Year 2021 (9 months Apr–Dec): seniority 1 → max(cleaning 10, law 12) = 12 days × 9/12 = 9 days
+- Year 2022 (12 months): seniority floor(9/12)+1=1 → max(10, 12) = 12 days × 1.0 = 12 days
+- Year 2023 (9 months Jan–Sep): seniority floor(21/12)+1=2 → max(10, 12) = 12 days × 9/12 = 9 days
 
 ### Case 3 — Construction, mixed week, age 55 in year 10
 - Employment: 2015-01-01 – 2024-12-31, prior=24m (2y), birth_year=1969
@@ -540,7 +540,7 @@ Display in ResultsView after RecreationBreakdown:
 1. **DO NOT** use gross days for general industry. Net only.
 2. **DO NOT** use employment anniversary year — always calendar year.
 3. **DO NOT** apply industry seniority for general/agriculture.
-4. **DO NOT** apply employer-only seniority for construction/cleaning.
+4. **DO NOT** apply employer-only seniority for construction, nor industry seniority for cleaning.
 5. **DO NOT** assume avg_daily_salary = monthly/22 — compute from actual days.
 6. **DO NOT** use months for partial_fraction — use actual work days.
 7. **DO NOT** deduct used days unless the user turned it on. Default = claim every entitled day.

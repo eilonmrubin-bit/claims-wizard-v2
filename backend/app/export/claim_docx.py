@@ -124,7 +124,7 @@ FRAMEWORK_TEXT: dict[str, list[str]] = {
     ],
     "cleaning": [
         'על הצדדים חל צו ההרחבה בענף הניקיון לפי חוק הסכמים קיבוציים, התשי"ז-1957 (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'צו ההרחבה קובע כי זכויות העובד בחופשה שנתית ובדמי הבראה ייקבעו בהתאם לוותקו בענף, ובכלל זה ותק שצבר אצל מעסיקים אחרים בענף.',
+        'צו ההרחבה קובע כי זכויות העובד בחופשה שנתית ובדמי הבראה ייקבעו בהתאם לוותקו אצל המעסיק או במקום העבודה.',
         'על פי צו ההרחבה, זכאי היה התובע, מיום עבודתו הראשון, להפרשות מעסיק לתגמולים בשיעור 7.5% ולרכיב פיצויים בשיעור 8.33%, וכן להפרשת פיצויים בשיעור 6% מהתשלום בעד שעות נוספות ובשיעור 8.33% מדמי ההבראה.',
         'על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק, משכרו בתוספת דמי ההבראה.',
         'על פי צו ההרחבה, זכאי התובע לדמי הבראה מיום עבודתו הראשון, ללא תקופת המתנה.',
@@ -846,7 +846,7 @@ class Builder(PeriodSections):
 
     # Seniority tables in the framework: only the rows the plaintiff's seniority reaches
     # (user, 11.12.2026: "a worker of 7 years: seniority tables only up to the relevant seniority")
-    SENIORITY_WORD = {"construction": "ותק ענפי", "cleaning": "ותק ענפי"}
+    SENIORITY_WORD = {"construction": "ותק ענפי"}
 
     def training_6y_clause(self) -> bool:
         st = self.c.s.get("seniority_totals") or {}
@@ -1844,6 +1844,12 @@ class Builder(PeriodSections):
             new.append(self.item(f'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך {rates} לכל לילה שבו לן, וסה"כ:'))
             # whole nights from the calc; the claim still says "כ-" (user 09.12.2026)
             new += [self.calc_line(f"כ-{num(n)} לילות * {money(rate)} ₪ = {money(n * rate)} ₪") for rate, n in nights.items()]
+            # Construction order 2025: actual expense, receipts, written demand within 6 months
+            # (user decision 11.12.2026: the rate stays, a yellow note for the lawyer)
+            if any(tuple(m["month"])[0] >= 2025 and float(m.get("nights") or 0) > 0
+                   for m in ma.get("monthly_breakdown") or []):
+                new.append(self.item("[לבדוק: צו ההרחבה בענף הבנייה משנת 2025 מתנה את תשלום האש\"ל בהוצאה "
+                                     "בפועל, בקבלות ובדרישה בכתב בתוך 6 חודשים, לגבי הלילות משנת 2025 ואילך]"))
             new += self.totals("meal_allowance", suffix=" בתוספת ריבית והצמדה כדין.")
         if new and anchor is not None:
             self.doc.insert_before(anchor, new)

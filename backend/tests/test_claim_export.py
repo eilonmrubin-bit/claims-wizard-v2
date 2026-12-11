@@ -299,7 +299,7 @@ class TestFramework:
             )
             return next(p for p in _paragraphs(_export(ssot)) if "לפנסיה מקיפה בשיעור" in p)
 
-        assert "6% - חלק מעביד (ומיום 01.01.2018 בשיעור 6.5%, ומיום 01.06.2018 בשיעור 7.1%)" in rate_line("2017-01-01", "2019-12-31")
+        assert "6% - חלק מעביד (ומיום 01.01.2018 בשיעור 6.5%, ומיום 01.07.2018 בשיעור 7.1%)" in rate_line("2017-01-01", "2019-12-31")
         assert "7.1% - חלק מעביד" in rate_line("2019-01-01", "2020-12-31")
         assert "(ומיום" not in rate_line("2019-01-01", "2020-12-31")
 
@@ -536,6 +536,23 @@ class TestMealAllowance:
         assert "במהלך תקופת עבודתה לנה התובעת [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבע ו/או מי מטעמו], 4 לילות" in text
         assert "לכל לילה שבו לנה" in text
 
+    def test_receipts_note_only_from_2025(self):
+        """User decision 11.12.2026: construction order 2025 (receipts, written demand within
+        6 months) = a yellow note for nights from 2025; none before."""
+        paras, _ = self._paras()
+        assert not any("משנת 2025" in p for p in paras)
+        data = {"start": "2024-07-01", "end": "2025-06-30"}
+        ssot = _computed_ssot(
+            termination_reason="fired", industry="construction", filing_date="2025-09-01",
+            employment_periods=[{"id": "ep1", **data}],
+            work_patterns=[{**p, **data} for p in create_valid_input()["work_patterns"]],
+            salary_tiers=[{**t, **data} for t in create_valid_input()["salary_tiers"]],
+            right_toggles={"meal_allowance": {"enabled": True}},
+            lodging_input={"periods": [self._period("lp1", "2024-07-01", "2025-06-30", "weekly", 4)]},
+        )
+        text = "\n".join(_paragraphs(_export(ssot)))
+        assert "[לבדוק: צו ההרחבה בענף הבנייה משנת 2025 מתנה את תשלום האש\"ל" in text
+
     def test_several_periods_listed_by_date(self):
         paras, _ = self._paras([self._period("lp1", "2023-01-01", "2023-02-28", "weekly", 4),
                                 self._period("lp2", "2023-03-01", "2023-06-30", "monthly", 1)])
@@ -654,9 +671,9 @@ class TestPeriodWording:
         rng = {"start": "2018-01-01", "end": "2018-12-31"}
         text = "\n".join(self._paras(employment_periods=[{"id": "ep1", **rng}], salary_tiers=[{**st, **rng}],
                                      work_patterns=[{**wp, **rng}], filing_date="2019-06-01", industry="construction"))
-        assert "בשיעור של 6.5% כחלק מעביד, ומיום 01.06.2018 – 7.1%." in text
-        assert re.search(r"עד יום 31\.05\.2018: 6\.5% \* [\d,.]+ ₪ = ", text)
-        assert re.search(r"מיום 01\.06\.2018: 7\.1% \* [\d,.]+ ₪ = ", text)
+        assert "בשיעור של 6.5% כחלק מעביד, ומיום 01.07.2018 – 7.1%." in text
+        assert re.search(r"עד יום 30\.06\.2018: 6\.5% \* [\d,.]+ ₪ = ", text)
+        assert re.search(r"מיום 01\.07\.2018: 7\.1% \* [\d,.]+ ₪ = ", text)
 
     def test_general_vacation_by_law(self):
         text = "\n".join(self._paras(industry="general"))

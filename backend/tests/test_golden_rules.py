@@ -340,10 +340,11 @@ class TestSeverance:
 # =============================================================================
 
 def test_construction_pension_rate_change_2018():
-    # May 2018 at 6.5%, Jun–Aug at 7.1% (user decision 11.12.2026) → 650 + 710 × 3 = 2,780
+    # May–Jun 2018 at 6.5%, Jul–Aug at 7.1% (order Y.P. 7834 from 1.7.2018, user decision
+    # 11.12.2026) → 650 × 2 + 710 × 2 = 2,720
     s = run(date(2018, 5, 1), date(2018, 8, 31), amount=10000, stype="monthly", filing=date(2019, 1, 1),
             industry="construction")
-    assert near(amounts(s)["pension"][0], 2780)
+    assert near(amounts(s)["pension"][0], 2720)
 
 
 class TestTrainingFund:

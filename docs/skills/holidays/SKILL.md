@@ -96,7 +96,7 @@ Sources: official Yalkut HaPirsumim scans (project files new-industries/sources)
 | Industry | Days | Gate | Rest day / eve of rest | Source |
 |---|---|---|---|---|
 | general, cleaning | 9 | 3 months, no retroactivity | excluded | general order |
-| construction | 9 + election day | 3 months | excluded | construction order |
+| construction | 9 + election day | 3 months **in the industry** (§41(b)) | excluded | construction order 2015 |
 | metal | 9 + a day of choice | 3 months | excluded | Y.P. 5332, ch. 6 C |
 | garages | 9 + the worker's choice day | 3 months | **paid** (also on Shabbat) | Y.P. 4364, ch. 10 |
 | wood_large (>20 workers) | 9 + a day of choice | **none** (from day one) | **paid** | Y.P. 3292, CA 7153/85 |
@@ -170,6 +170,8 @@ function getHolidayDates(gregorian_year) → List<{holiday_id, name, hebrew_date
 ### Rule
 
 A worker is entitled to holiday pay only after completing **3 months of seniority at the defendant** (`at_defendant_months >= 3` from SSOT seniority data). This is a **one-time gate**:
+
+**Construction exception (user decision 11.12.2026):** the construction order 2015 §41(b) (Y.P. 7134) counts 3 months of seniority **in the industry in Israel**. For construction the gate counts `total_industry_cumulative` (prior industry seniority + months at the defendant) and never resets after a break. If the industry seniority was already ≥ 3 before a month, eligibility starts on the first day of that month (a worker with prior industry seniority is entitled from his first day). Rule field: `HolidayIndustryRules.seniority_basis = "industry"`.
 
 1. Find the first month in `SSOT.seniority.monthly` where `at_defendant_cumulative >= 3`.
 2. The **seniority eligibility date** = the first day of the **following** calendar month.
