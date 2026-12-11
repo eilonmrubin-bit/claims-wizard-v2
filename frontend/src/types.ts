@@ -3,6 +3,8 @@
  * Maps to backend SSOT structures.
  */
 
+import type { IntakeData } from './app/intake/intake';
+
 export interface CaseMetadata {
   case_name: string;
   notes: string;
@@ -258,6 +260,8 @@ export interface SSOTInput {
   lodging_input?: LodgingInput | null;
   // Overtime alternative calculations (negotiation only, never in the claim)
   overtime_alternatives?: OvertimeAlternative[];
+  /** Intake data from an external intake tool (e.g. WhatsApp bot): saved and shown, never calculated */
+  intake?: IntakeData;
 }
 
 export type HourlyBasis = 'legal' | 'actual_hours';
