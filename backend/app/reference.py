@@ -193,14 +193,14 @@ def build_reference() -> dict[str, Any]:
                 lo, hi = t.get("min_seniority_years", 0), t.get("max_seniority_years")
                 span = "כל ותק" if role == "מנהל עבודה" else (f"ותק {lo}–{hi} שנים" if hi is not None else f"ותק {lo}+ שנים")
                 rights.append(_row(
-                    f"{_pct(t['employer_rate'])} + {_pct(t['employee_rate'])}",
-                    f"קרן השתלמות ({v['name']}, {role}, {span}): מעסיק + עובד.",
+                    _pct(t['employer_rate']),
+                    f"קרן השתלמות ({v['name']}, {role}, {span}): הפרשת המעסיק.",
                     "הגדרות",
                 ))
         elif v.get("employer_rate") is not None:
             rights.append(_row(
-                f"{_pct(v['employer_rate'])} + {_pct(v['employee_rate'])}",
-                f"קרן השתלמות ({v['name']}): מעסיק + עובד.",
+                _pct(v['employer_rate']),
+                f"קרן השתלמות ({v['name']}): הפרשת המעסיק.",
                 "הגדרות",
             ))
 

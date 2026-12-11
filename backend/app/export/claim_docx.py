@@ -52,8 +52,8 @@ MONTHS_HE = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "י
              "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
 DAY_WORDS = {1: "יום אחד", 2: "יומיים", 3: "שלושה ימים", 4: "ארבעה ימים", 5: "חמישה ימים",
              6: "שישה ימים", 7: "שבעה ימים"}
-TRAINING_FUND_SOURCE_CLEANING = ('על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק '
-                                 'ו-2.5% ע"ח העובד, משכרו בתוספת דמי ההבראה.')
+TRAINING_FUND_SOURCE_CLEANING = ('על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק, '
+                                 'משכרו בתוספת דמי ההבראה.')
 # The claim speaks only of the part that is not time-barred (user, 10.12.2026)
 PERIOD = "במהלך התקופה שלא התיישנה"
 
@@ -114,7 +114,7 @@ FRAMEWORK_TEXT: dict[str, list[str]] = {
         'על הצדדים חל צו ההרחבה בענף הניקיון לפי חוק הסכמים קיבוציים, התשי"ז-1957 (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
         'צו ההרחבה קובע כי זכויות העובד בחופשה שנתית ובדמי הבראה ייקבעו בהתאם לוותקו בענף, ובכלל זה ותק שצבר אצל מעסיקים אחרים בענף.',
         'על פי צו ההרחבה, זכאי היה התובע, מיום עבודתו הראשון, להפרשות מעסיק לתגמולים בשיעור 7.5% ולרכיב פיצויים בשיעור 8.33%, וכן להפרשת פיצויים בשיעור 6% מהתשלום בעד שעות נוספות ובשיעור 8.33% מדמי ההבראה.',
-        'על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק ו-2.5% ע"ח העובד, משכרו בתוספת דמי ההבראה.',
+        'על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק, משכרו בתוספת דמי ההבראה.',
         'על פי צו ההרחבה, זכאי התובע לדמי הבראה מיום עבודתו הראשון, ללא תקופת המתנה.',
         'עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג בשנה, ובלבד שאלה לא חלו ביום המנוחה השבועית של העובד.',
     ],
@@ -736,6 +736,11 @@ class Builder(PeriodSections):
             dd.remove(*paras)
             return
         dd.remove(*[p for p in paras if ptext(p).strip().startswith(("התובע יטען כי משסוכם על דרך תשלום של שכר נטו", "משכך, זכאי היה התובע להפרשה בשיעור כולל"))])
+        # The employee's share is not claimed and not mentioned anywhere (user, 11.12.2026)
+        for q_ in paras:
+            for share in (" ו-5.5% חלק עובד", ' ו-1% ע"ח העובד'):
+                if share in ptext(q_):
+                    replace_text_in_para(q_, share, "")
         p = next((p for p in paras if "לפנסיה מקיפה בשיעור 6% - חלק מעביד" in ptext(p)), None)
         if p is not None and c.last_day and c.last_day >= PENSION_CONSTRUCTION_RAISE:
             if c.first_day and c.first_day >= PENSION_CONSTRUCTION_RAISE:
@@ -2045,6 +2050,9 @@ class Builder(PeriodSections):
         self.interest_lines()
         self.summary()
         self.cross_refs()
+        h = self.doc.starts(HEADINGS["unlawful_dismissal"])
+        if h is not None:  # the father's heading (user chose it, 11.12.2026)
+            replace_text_in_para(h, "פיצויי פיטורים שלא כדין", "פיצויים בגין פיטורים שלא כדין")
         tidy_punctuation(self.doc.root)
         apply_gender(self.doc.root, self.c.cd.get("plaintiff_gender") == "female",
                      self.c.cd.get("defendant_gender") == "male")
