@@ -135,9 +135,10 @@ class TestClaimExport:
             "work_permit": "without", "payslips": "none", "no_employment_notice": True,
             "managers": [{"role": "מנהל המחסן", "name": "ג׳בר"}, {"role": "מנהל הנתבעת", "name": "מר אסמעיל"}]})))
         i = next(k for k, p in enumerate(paras) if p.startswith("התובע עבד בשרות הנתבעת"))
-        assert paras[i + 1:i + 5] == [
+        assert paras[i + 1:i + 6] == [
             "במהלך כל תקופת העבודה הועסק התובע ללא אישור עבודה.",
             "במהלך כל תקופת העבודה העסיקה הנתבעת את התובע מבלי שהונפקו לתובע תלושי שכר.",
+            "בהיעדר תלושי שכר, יבסס התובע את תביעתו על דעת כי לא קיבל כל תשלום מעבר לשכר היסוד.",
             "התובע נוהל בשוטף באמצעות מנהל המחסן ג׳בר ובאמצעות מנהל הנתבעת מר אסמעיל.",
             "התובע לא הוחתם (ומכל מקום לא קיבל לידיו) כל הסכם עבודה ואף ו/או הודעה על תנאי העבודה כנדרש בחוק "
             "הודעה על זכויותיו.",
@@ -1009,7 +1010,7 @@ class TestSeveranceGeneral:
 
     def _section(self, term):
         ps = _np([p for p in _paragraphs(_export(_long_ssot(term, "general", two_salaries=True))) if p.strip()])
-        return ps[ps.index("פיצויי פיטורים:"):ps.index("הפרשה לקרן פנסיה:")]
+        return ps[ps.index("פיצויי פיטורים:"):ps.index("חלף הפרשות לפנסיה:")]
 
     def test_full_severance_and_alternative(self):
         sec = self._section("resigned_as_fired")
