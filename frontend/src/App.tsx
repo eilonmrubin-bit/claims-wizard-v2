@@ -67,6 +67,7 @@ import RightsTogglesSection from './app/sections/RightsTogglesSection';
 import DeductionsSection from './app/sections/DeductionsSection';
 import AlternativesSection from './app/sections/AlternativesSection';
 import JsonTab from './app/sections/JsonTab';
+import { intakeTabItem } from './app/intake/intakeTabItem';
 
 dayjs.locale('he');
 
@@ -364,7 +365,7 @@ function App() {
         <>
         <Tabs
           className="doc-tabs"
-          activeKey={editorTab}
+          activeKey={editorTab === 'intake' && !formData.intake ? 'form' : editorTab}
           onChange={setEditorTab}
           items={[
             {
@@ -562,6 +563,7 @@ function App() {
                 <JsonTab {...sectionProps} />
               ),
             },
+            ...intakeTabItem(formData.intake),
           ]}
         />
 

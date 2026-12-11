@@ -218,6 +218,20 @@ SSOT.input {
     claim_scope: "legal" | "premium_only"
     monthly_ot_cap: decimal?             // null = כל השעות. 0 < N ≤ 60 (תיקון 24)
   }>
+
+  // ═══ קליטה מכלי חיצוני (למשל בוט ווטסאפ). אופציונלי. נשמר ומוצג בלבד ═══
+  // לא נכנס ל-SSOTInput בצד השרת ולא משפיע על החישוב. נשמר כפי שהוא בקובץ הלקוח
+  // (ובקובץ .ashaf), ומוצג בלשונית "קליטה" רק כשיש בו תוכן.
+  intake: {
+    source: string?                      // "whatsapp_bot"
+    collected_at: string?                // ISO 8601
+    evidence: List<{ topic, description, file_name, covers_from: date?, covers_to: date? }>
+    unproven_claims: List<{ topic, claim, reason }>
+    flags: List<{ severity: "red" | "yellow", type: string, text: string }>
+                                         // red = חוסם תביעה, yellow = לברר עם הלקוח
+    transcript_he_url: string?
+  }?                                     // topic: employer | employment_period | work_hours |
+                                         //        salary | salary_change | termination
 }
 ```
 
