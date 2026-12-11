@@ -33,7 +33,9 @@ PENSION_RATES: dict[str, list[tuple[date, Decimal]]] = {
     "cleaning": [(date(1900, 1, 1), Decimal("0.075"))],
     "construction": [
         (date(1900, 1, 1), Decimal("0.060")),
-        (date(2018, 7, 1), Decimal("0.071")),
+        # the general minimum, which also binds construction (user decision 11.12.2026, kolzchut)
+        (date(2018, 1, 1), Decimal("0.065")),
+        (date(2018, 6, 1), Decimal("0.071")),
     ],
 }
 

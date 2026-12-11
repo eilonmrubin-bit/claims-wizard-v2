@@ -89,3 +89,15 @@ def test_ui_scale_slider_range(tmp_path, monkeypatch):
     for bad in (75, 155, 97):
         preferences.PREFS_FILE.write_text(f'{{"ui_scale": {bad}}}', encoding="utf-8")
         assert preferences.load_preferences()["ui_scale"] == 100
+
+
+def test_notice_law_default_range(tmp_path, monkeypatch):
+    monkeypatch.setattr(preferences, "PREFS_FILE", tmp_path / "preferences.json")
+    assert preferences.load_preferences()["notice_law_default"] == 15000
+    preferences.save_preferences({"notice_law_default": 7500})
+    assert preferences.load_preferences()["notice_law_default"] == 7500
+    # above the legal ceiling or off the 500 ₪ steps: refused, the saved value stays
+    for bad in (20000, 7400):
+        with pytest.raises(ValueError):
+            preferences.save_preferences({"notice_law_default": bad})
+    assert preferences.load_preferences()["notice_law_default"] == 7500

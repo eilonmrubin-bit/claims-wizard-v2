@@ -44,8 +44,8 @@ def _np(ps: list[str]) -> list[str]:
 
 
 def _dismissal(ssot: dict) -> float:
-    """Prior notice (monthly salary) + unlawful dismissal (5,000) added by default to a fired plaintiff."""
-    return Ctx(ssot).monthly_salary() + 5000
+    """Prior notice (by the notice law) + unlawful dismissal (5,000) added by default to a fired plaintiff."""
+    return Ctx(ssot).manual["prior_notice"] + 5000
 
 
 def _text(xml: str) -> str:
@@ -77,7 +77,7 @@ class TestClaimExport:
         summary_lines = [p for p in paras if p.endswith("₪;")]
         claimed = [r for r in ssot["claim_summary"]["per_right"] if r["show"] and r["after_deductions"] > 0]
         assert len(summary_lines) == len(claimed) + 2  # + prior notice + unlawful dismissal
-        amounts = {money(r["after_deductions"]) for r in claimed} | {money(Ctx(ssot).monthly_salary()), "5,000.00"}
+        amounts = {money(r["after_deductions"]) for r in claimed} | {money(Ctx(ssot).manual["prior_notice"]), "5,000.00"}
         assert {re.search(r"([\d,]+\.\d\d) ₪;$", line).group(1) for line in summary_lines} == amounts
 
     def test_manual_items_are_added_to_total_and_keep_their_section(self):
@@ -122,14 +122,23 @@ class TestClaimExport:
         assert "יטען התובע לזכאותו לקבלת פיצוי ברכיב זה בסך 7,500.00 ₪" in text
         assert "מלוא סמכות" not in text
 
+    def test_notice_amount_default_comes_from_the_settings(self):
+        from app import preferences
+        preferences.save_preferences({"notice_law_default": 7500})
+        text = _text(_export(_computed_ssot(termination_reason="fired", claim_document={
+            "no_employment_notice": True})))
+        assert "בסך 7,500.00 ₪" in text
+        assert "מלוא סמכות" not in text
+
     def test_case_facts_after_the_employment_sentence(self):
         paras = _paragraphs(_export(_computed_ssot(termination_reason="fired", claim_document={
             "work_permit": "without", "payslips": "none", "no_employment_notice": True,
             "managers": [{"role": "מנהל המחסן", "name": "ג׳בר"}, {"role": "מנהל הנתבעת", "name": "מר אסמעיל"}]})))
         i = next(k for k, p in enumerate(paras) if p.startswith("התובע עבד בשרות הנתבעת"))
-        assert paras[i + 1:i + 5] == [
+        assert paras[i + 1:i + 6] == [
             "במהלך כל תקופת העבודה הועסק התובע ללא אישור עבודה.",
             "במהלך כל תקופת העבודה העסיקה הנתבעת את התובע מבלי שהונפקו לתובע תלושי שכר.",
+            "בהיעדר תלושי שכר, יבסס התובע את תביעתו על דעת כי לא קיבל כל תשלום מעבר לשכר היסוד.",
             "התובע נוהל בשוטף באמצעות מנהל המחסן ג׳בר ובאמצעות מנהל הנתבעת מר אסמעיל.",
             "התובע לא הוחתם (ומכל מקום לא קיבל לידיו) כל הסכם עבודה ואף ו/או הודעה על תנאי העבודה כנדרש בחוק "
             "הודעה על זכויותיו.",
@@ -283,7 +292,7 @@ class TestFramework:
             )
             return next(p for p in _paragraphs(_export(ssot)) if "לפנסיה מקיפה בשיעור" in p)
 
-        assert "6% - חלק מעביד (ומיום 01.07.2018 בשיעור 7.1%)" in rate_line("2017-01-01", "2019-12-31")
+        assert "6% - חלק מעביד (ומיום 01.01.2018 בשיעור 6.5%, ומיום 01.06.2018 בשיעור 7.1%)" in rate_line("2017-01-01", "2019-12-31")
         assert "7.1% - חלק מעביד" in rate_line("2019-01-01", "2020-12-31")
         assert "(ומיום" not in rate_line("2019-01-01", "2020-12-31")
 
@@ -638,9 +647,9 @@ class TestPeriodWording:
         rng = {"start": "2018-01-01", "end": "2018-12-31"}
         text = "\n".join(self._paras(employment_periods=[{"id": "ep1", **rng}], salary_tiers=[{**st, **rng}],
                                      work_patterns=[{**wp, **rng}], filing_date="2019-06-01", industry="construction"))
-        assert "בשיעור של 6% כחלק מעביד, ומיום 01.07.2018 – 7.1%." in text
-        assert re.search(r"עד יום 30\.06\.2018: 6% \* [\d,.]+ ₪ = ", text)
-        assert re.search(r"מיום 01\.07\.2018: 7\.1% \* [\d,.]+ ₪ = ", text)
+        assert "בשיעור של 6.5% כחלק מעביד, ומיום 01.06.2018 – 7.1%." in text
+        assert re.search(r"עד יום 31\.05\.2018: 6\.5% \* [\d,.]+ ₪ = ", text)
+        assert re.search(r"מיום 01\.06\.2018: 7\.1% \* [\d,.]+ ₪ = ", text)
 
     def test_general_vacation_by_law(self):
         text = "\n".join(self._paras(industry="general"))
@@ -1001,7 +1010,7 @@ class TestSeveranceGeneral:
 
     def _section(self, term):
         ps = _np([p for p in _paragraphs(_export(_long_ssot(term, "general", two_salaries=True))) if p.strip()])
-        return ps[ps.index("פיצויי פיטורים:"):ps.index("הפרשה לקרן פנסיה:")]
+        return ps[ps.index("פיצויי פיטורים:"):ps.index("חלף הפרשות לפנסיה:")]
 
     def test_full_severance_and_alternative(self):
         sec = self._section("resigned_as_fired")
@@ -1113,10 +1122,14 @@ class TestDismissalComponents:
     def test_fired_gets_both_at_the_end_with_computed_amounts(self):
         ssot = _computed_ssot(termination_reason="fired", claim_document={"no_employment_notice": True})
         paras = _paragraphs(_export(ssot))
-        salary = money(Ctx(ssot).monthly_salary())
+        c = Ctx(ssot)
         i = paras.index("הודעה מוקדמת:")
         assert paras[i + 1] == "כאמור לעיל פוטר התובע ללא הודעה מוקדמת."
-        assert paras[i + 2] == f'משכך זכאי התובע לתשלום בערך שכרו החודשי וסה"כ: {salary} ₪ ברוטו, בתוספת ריבית והצמדה כדין.'
+        # six months of hourly work: six days by the notice law (user, 11.12.2026)
+        assert c.notice_days == 6
+        assert paras[i + 2] == ("משכך, ובהתאם לוותקו ולחוק הודעה מוקדמת לפיטורים ולהתפטרות, התשס\"א-2001, זכאי התובע "
+                                f"לדמי הודעה מוקדמת השווים לשכר עבודה של 6 ימים וסה\"כ: 6 * {money(c.daily_salary())} ₪ = "
+                                f"{money(6 * c.daily_salary())} ₪ ברוטו, בתוספת ריבית והצמדה כדין.")
         j = paras.index("פיצויים בגין פיטורים שלא כדין:")
         assert j > i
         assert paras[j + 1].startswith("כאמור לעיל פוטר התובע ללא הודעה מוקדמת ובהיעדר שימוע כנדרש בחוק וזאת לאחר כ")
@@ -1125,6 +1138,28 @@ class TestDismissalComponents:
         # after the notice-to-employee section, right before the reliefs
         assert next(k for k, p in enumerate(paras) if p.startswith("פיצויים בגין אי מסירת הודעה לעובד")) < i
         assert paras[j + 3] == "סעדים כספיים:"
+
+    # every worker by the monthly-worker schedule; a month after a year (user, 11.12.2026)
+    @pytest.mark.parametrize("months,monthly,days", [
+        (3, False, 3), (6, False, 6), (8, False, 11), (11, False, 18.5), (12, False, None), (30, False, None),
+        (3, True, 3), (11, True, 18.5), (12, True, None)])
+    def test_notice_days_by_law(self, months, monthly, days):
+        c = Ctx.__new__(Ctx)
+        c.months_exact = months + 0.4
+        c.inp = {"salary_tiers": [{"start": "2020-01-01", "type": "monthly" if monthly else "hourly"}]}
+        assert c.prior_notice_days() == days
+
+    def test_long_employment_gets_a_month(self):
+        base = create_valid_input()
+        rng = {"start": "2019-01-01", "end": "2023-06-30"}
+        ssot = _computed_ssot(termination_reason="fired",
+                              employment_periods=[{"id": "ep1", **rng}],
+                              work_patterns=[{**p, **rng} for p in base["work_patterns"]],
+                              salary_tiers=[{**t, **rng} for t in base["salary_tiers"]])
+        paras = _paragraphs(_export(ssot))
+        i = paras.index("הודעה מוקדמת:")
+        salary = money(Ctx(ssot).monthly_salary())
+        assert paras[i + 2] == f'משכך זכאי התובע לתשלום בערך שכרו החודשי וסה"כ: {salary} ₪ ברוטו, בתוספת ריבית והצמדה כדין.'
 
     def test_resigned_gets_neither(self):
         text = _text(_export(_computed_ssot(termination_reason="resigned")))
@@ -1149,6 +1184,90 @@ class TestDismissalComponents:
         assert approx_duration(18) == "כשנה וחצי"
         assert approx_duration(24) == "כשנתיים"
         assert approx_duration(42) == "כ-3 שנים וחצי"
+
+
+class TestOfficeWording:
+    """Wording from the office's own claims (user decisions 11.12.2026)."""
+
+    @staticmethod
+    def _ssot(industry="construction", rng=("2019-01-01", "2023-06-30"), **kw):
+        base = create_valid_input()
+        r = {"start": rng[0], "end": rng[1]}
+        return _computed_ssot(industry=industry, employment_periods=[{"id": "ep1", **r}],
+                              work_patterns=[{**p, **r} for p in base["work_patterns"]],
+                              salary_tiers=[{**t, **r} for t in base["salary_tiers"]], **kw)
+
+    def test_construction_framework_extras(self):
+        ssot = self._ssot(termination_reason="fired",
+                          seniority_input={"method": "prior_plus_pattern", "prior_months": 30})
+        text = _text(_export(ssot))
+        assert "על פי הוראות צו ההרחבה יהא שבוע עבודה בענף בן 42 שעות." in text
+        assert "להפרשה בשיעור 8.33% לקרן פיצויים" in text
+        # recreation tiers: seniority 3-7 in the claim → 3-4 and 5-10 only
+        rec = next(p for p in _paragraphs(_export(ssot)) if "ימי הבראה בשנה" in p)
+        assert "3-4 שנים" in rec and "5-10 שנים" in rec and "1-2 שנים" not in rec and "11-15" not in rec
+        # 7 years of industry seniority: the 5% training-fund tier is stated
+        assert "ולאחר צבירת ותק ענפי של 6 שנים להפרשה בשיעור 5%" in text
+        assert "במועד תחילת עבודתו בשירות הנתבעת החזיק התובע בותק ענפי של 2.5 שנים." in text
+        assert "[חודש תחילה בענף]" not in text and "[ותק ענפי]" not in text
+
+    def test_burden_of_proof_follows_the_payslips(self):
+        assert "להעברת נטל הראיה" not in _text(_export(self._ssot(termination_reason="fired")))
+        text = _text(_export(self._ssot(termination_reason="fired", claim_document={"payslips": "fictitious"})))
+        assert "שכן הנתבעת הנפיקה עבורו תלושי שכר פיקטיביים." in text
+        text = _text(_export(self._ssot(termination_reason="fired", claim_document={"no_employment_notice": True})))
+        assert "שכן הנתבעת לא מסרה לידיו טופס הודעה לעובד כנדרש בחוק." in text
+        text = _text(_export(self._ssot(termination_reason="fired", claim_document={
+            "payslips": "none", "no_employment_notice": True})))
+        assert "שכן הנתבעת לא הנפיקה עבורו תלושי שכר ולא מסרה לידיו טופס הודעה לעובד כנדרש בחוק." in text
+
+    def test_holidays_basis_by_industry(self):
+        con = _text(_export(self._ssot(termination_reason="fired")))
+        gen = _text(_export(self._ssot(industry="general", termination_reason="fired")))
+        assert "הוצא התובע לחופשה כפויה" in con and "על בסיס לוח השנה העברי." not in con
+        assert "הוצא התובע לחופשה כפויה" not in gen and "על בסיס לוח השנה העברי." in gen
+        for t in (con, gen):
+            assert "לפני ו/או אחרי החגים" in t
+
+    def test_war_termination_only_in_october_2023(self):
+        war = _text(_export(self._ssot(rng=("2021-01-01", "2023-10-07"), termination_reason="fired")))
+        assert "עבודת התובע הופסקה בשל מלחמת חרבות ברזל." in war
+        assert "ובכך פיטרה את התובע ללא הודעה מוקדמת ומבלי שנערך שימוע כדין." in war
+        assert "[נסיבות הפסקת העבודה]" in war
+        other = _text(_export(self._ssot(rng=("2021-01-01", "2023-09-30"), termination_reason="fired")))
+        assert "חרבות ברזל" not in other
+
+    def test_more_circumstances_placeholder_stays(self):
+        text = _text(_export(self._ssot(termination_reason="fired",
+                                        claim_document={"termination_details": "פוטר בטלפון."})))
+        assert "פוטר בטלפון." in text and "[נסיבות נוספות]" in text
+
+
+class TestFormFacts1112:
+    """Form facts added on 11.12.2026."""
+
+    def test_no_payslips_basis(self):
+        text = _text(_export(_computed_ssot(termination_reason="fired", claim_document={"payslips": "none"})))
+        assert "בהיעדר תלושי שכר, יבסס התובע את תביעתו על דעת כי לא קיבל כל תשלום מעבר לשכר היסוד." in text
+
+    def test_hebrew_contract_counts_as_no_notice(self):
+        text = _text(_export(_computed_ssot(termination_reason="fired", claim_document={"contract_hebrew_only": True})))
+        assert "הוחתם על הסכם עבודה הכתוב בעברית" in text
+        assert "פיצויים בגין אי מסירת הודעה לעובד" in text
+        assert "התובע לא הוחתם" not in text
+        fem = _text(_export(_computed_ssot(termination_reason="fired", claim_document={
+            "contract_hebrew_only": True, "plaintiff_gender": "female"})))
+        assert "שגורה בפיה ואותה אינה קוראת" in fem
+
+    def test_resignation_reason(self):
+        text = _text(_export(_computed_ssot(termination_reason="resigned_as_fired",
+                                            claim_document={"resignation_reason": "wage_withholding"})))
+        assert "על רקע הלנת שכרו השיטתית" in text
+        assert "סעיף 11(א) לחוק פיצויי פיטורים" in text
+        assert "סעיף 11(א)" not in _text(_export(_computed_ssot(termination_reason="resigned_as_fired")))
+
+    def test_pension_heading_outside_construction(self):
+        assert "חלף הפרשות לפנסיה" in _text(_export(_computed_ssot(termination_reason="fired", industry="general")))
 
 
 class TestNoEmployeeShare:

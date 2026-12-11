@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, Modal, Segmented, Slider, Switch, message } from 'antd';
+import { Button, InputNumber, Modal, Segmented, Slider, Switch, Tooltip, message } from 'antd';
 import {
   BarChartOutlined,
   BgColorsOutlined,
   FolderOpenOutlined,
   CloudSyncOutlined,
   DesktopOutlined,
+  FileProtectOutlined,
   FileTextOutlined,
+  InfoCircleOutlined,
   QuestionCircleOutlined,
   UndoOutlined,
 } from '@ant-design/icons';
@@ -23,12 +25,13 @@ interface Info {
   can_open_folder: boolean;
 }
 
-type SectionKey = 'look' | 'cases' | 'results' | 'help' | 'window' | 'keys' | 'updates';
+type SectionKey = 'look' | 'cases' | 'results' | 'claim' | 'help' | 'window' | 'keys' | 'updates';
 
 const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
   { key: 'look', title: 'מראה', icon: <BgColorsOutlined /> },
   { key: 'cases', title: 'לקוחות', icon: <FileTextOutlined /> },
   { key: 'results', title: 'תוצאות', icon: <BarChartOutlined /> },
+  { key: 'claim', title: 'כתב תביעה', icon: <FileProtectOutlined /> },
   { key: 'help', title: 'עזרה', icon: <QuestionCircleOutlined /> },
   { key: 'window', title: 'חלון', icon: <DesktopOutlined /> },
   { key: 'keys', title: 'קיצורי מקלדת', icon: <KeyboardGlyph /> },
@@ -219,6 +222,35 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
               </Row>
               <Row title="גרף התיישנות כשלא חלה התיישנות" help="גרף ההתיישנות והשפעתה על כל זכות, גם כשלא התיישן דבר. כבוי: מוצגת רק הסיבה.">
                 <Switch checked={prefs.show_unaffected_limitation} onChange={(on) => set({ show_unaffected_limitation: on })} />
+              </Row>
+            </>
+          )}
+
+          {section === 'claim' && (
+            <>
+              <h3>כתב תביעה</h3>
+              <Row
+                title="פיצויים לפי חוק הודעה לעובד"
+                help="הסכום שנכתב בכתב התביעה כשלא הוקלד סכום אחר בתיק. עד 15,000 ₪, תקרת החוק."
+              >
+                <Tooltip title="ככל שהסכום גבוה יותר, סכום התביעה גבוה יותר, וכך גם האגרה שמשלמים בהגשה.">
+                  <span className="set-control-with-info">
+                    <InputNumber
+                      value={prefs.notice_law_default}
+                      min={500}
+                      max={15000}
+                      step={500}
+                      addonAfter="₪"
+                      formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                      parser={(v) => Number((v ?? '').replace(/,/g, ''))}
+                      onChange={(v) => {
+                        if (typeof v === 'number' && v >= 500 && v <= 15000 && v % 500 === 0) set({ notice_law_default: v });
+                      }}
+                      style={{ width: 150 }}
+                    />{' '}
+                    <InfoCircleOutlined aria-label="משפיע על האגרה" />
+                  </span>
+                </Tooltip>
               </Row>
             </>
           )}
