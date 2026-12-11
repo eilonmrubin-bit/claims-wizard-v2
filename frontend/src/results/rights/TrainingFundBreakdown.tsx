@@ -27,6 +27,7 @@ const TRAINING_FUND_INDUSTRY_LABELS: Record<string, string> = {
   wood_large: 'עץ (מעל 20 עובדים)',
   garages: 'מוסכים',
   gardening: 'גננות ונוי',
+  halls: 'אולמות וגני אירועים',
 };
 
 interface TrainingFundBreakdownProps {

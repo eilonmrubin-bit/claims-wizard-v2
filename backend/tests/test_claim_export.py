@@ -224,7 +224,7 @@ class TestOpenInWord:
 
     def test_open_off_windows_answers_the_file(self, monkeypatch):
         from app import winpaths
-        monkeypatch.setattr(winpaths, "save_and_open", lambda content, name, fp: None)  # as off Windows; the release build runs on Windows
+        monkeypatch.setattr(winpaths, "save_and_open", lambda content, name, fp, owner=None: None)  # as off Windows; the release build runs on Windows
         ssot = _computed_ssot(termination_reason="fired")
         response = client.post("/export/claim", json={"ssot": ssot, "open": True, "file_name": "כתב תביעה.docx"})
         assert response.status_code == 200
@@ -234,7 +234,7 @@ class TestOpenInWord:
         from app import winpaths
         opened = []
 
-        def fake_save(content, name, fp):
+        def fake_save(content, name, fp, owner=None):
             path = tmp_path / name
             path.write_bytes(content)
             opened.append(path)
@@ -261,6 +261,7 @@ class TestFramework:
         ("wood", "על הצדדים חל צו ההרחבה בענף העץ (נגרות בנין ורהיטים)", "צו ההרחבה בענף הניקיון"),
         ("wood_large", "על הצדדים חל צו ההרחבה בענף העץ", "נגרות בנין"),
         ("gardening", "על הצדדים חל צו ההרחבה בענף החקלאות, החל גם על גננות נוי", "צו ההרחבה בענף הניקיון"),
+        ("halls", "על הצדדים חל צו ההרחבה בענף אולמות וגני אירועים", "צו ההרחבה בענף הניקיון"),
     ])
     def test_other_industries_get_approved_text(self, industry, first, absent):
         """Approved wording per industry (approval form, 09.12.2026), replacing the placeholder."""
@@ -298,7 +299,7 @@ class TestFramework:
             )
             return next(p for p in _paragraphs(_export(ssot)) if "לפנסיה מקיפה בשיעור" in p)
 
-        assert "6% - חלק מעביד (ומיום 01.01.2018 בשיעור 6.5%, ומיום 01.06.2018 בשיעור 7.1%)" in rate_line("2017-01-01", "2019-12-31")
+        assert "6% - חלק מעביד (ומיום 01.01.2018 בשיעור 6.5%, ומיום 01.07.2018 בשיעור 7.1%)" in rate_line("2017-01-01", "2019-12-31")
         assert "7.1% - חלק מעביד" in rate_line("2019-01-01", "2020-12-31")
         assert "(ומיום" not in rate_line("2019-01-01", "2020-12-31")
 
@@ -535,6 +536,23 @@ class TestMealAllowance:
         assert "במהלך תקופת עבודתה לנה התובעת [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבע ו/או מי מטעמו], 4 לילות" in text
         assert "לכל לילה שבו לנה" in text
 
+    def test_receipts_note_only_from_2025(self):
+        """User decision 11.12.2026: construction order 2025 (receipts, written demand within
+        6 months) = a yellow note for nights from 2025; none before."""
+        paras, _ = self._paras()
+        assert not any("משנת 2025" in p for p in paras)
+        data = {"start": "2024-07-01", "end": "2025-06-30"}
+        ssot = _computed_ssot(
+            termination_reason="fired", industry="construction", filing_date="2025-09-01",
+            employment_periods=[{"id": "ep1", **data}],
+            work_patterns=[{**p, **data} for p in create_valid_input()["work_patterns"]],
+            salary_tiers=[{**t, **data} for t in create_valid_input()["salary_tiers"]],
+            right_toggles={"meal_allowance": {"enabled": True}},
+            lodging_input={"periods": [self._period("lp1", "2024-07-01", "2025-06-30", "weekly", 4)]},
+        )
+        text = "\n".join(_paragraphs(_export(ssot)))
+        assert "[לבדוק: צו ההרחבה בענף הבנייה משנת 2025 (סעיף 16) מתנה את תשלום האש\"ל, מיום 1.4.2025" in text
+
     def test_several_periods_listed_by_date(self):
         paras, _ = self._paras([self._period("lp1", "2023-01-01", "2023-02-28", "weekly", 4),
                                 self._period("lp2", "2023-03-01", "2023-06-30", "monthly", 1)])
@@ -641,6 +659,32 @@ class TestPeriodWording:
                 "(סה\"כ בממוצע כ-49.5 שעות נטו בשבוע).") in text
         assert "התובע עבד בממוצע כ-5.5 ימים בשבוע" in text
 
+    def test_cleaning_pension_additions(self):
+        """Cleaning order §9(b) (user decision 11.12.2026): recreation 7.5%, OT/rest 7.5%, travel 5%."""
+        ssot = _computed_ssot(termination_reason="fired", industry="cleaning")
+        paras = _paragraphs(_export(ssot))
+        text = "\n".join(paras)
+        assert "בהתאם לסעיף 9 לצו ההרחבה זכאי התובע להפרשות לתגמולים גם בגין:" in text
+        assert re.search(r"דמי הבראה: 7\.5% \* [\d,.]+ ₪ = ", text)
+        assert re.search(r"קצובת נסיעה: 5% \* [\d,.]+ ₪ = ", text)
+        assert "ולהפרשת מעסיק לתגמולים בשיעור 5% מקצובת הנסיעה" in text
+
+    def test_cleaning_seniority_bonus_section(self):
+        """Cleaning order §7 (user decision 11.12.2026): hours × 0.35 from the 2nd year."""
+        data = {"start": "2022-01-01", "end": "2023-12-31"}
+        ssot = _computed_ssot(
+            termination_reason="fired", industry="cleaning", filing_date="2024-06-01",
+            employment_periods=[{"id": "ep1", **data}],
+            work_patterns=[{**p, **data} for p in create_valid_input()["work_patterns"]],
+            salary_tiers=[{**t, **data} for t in create_valid_input()["salary_tiers"]],
+        )
+        assert float(ssot["rights_results"]["seniority_bonus"]["grand_total"]) > 0
+        paras = _np([p for p in _paragraphs(_export(ssot)) if p.strip()])
+        i = paras.index("תוספת ותק:")
+        assert paras[i + 1].startswith("בהתאם לסעיף 7 לצו ההרחבה זכאי התובע לתוספת ותק בסך 0.35 ₪ לכל שעת עבודה "
+                                       "החל מהשנה השנייה לעבודתו, ובסך 0.46 ₪")
+        assert re.match(r"כ-[\d,.]+ שעות \* 0\.35 ₪ = [\d,.]+ ₪", paras[i + 2])
+
     def test_overtime_averages_say_so(self):
         text = "\n".join(self._paras())
         assert re.search(r"\(בממוצע כ-[\d.]+ שעות נוספות בחודש\)", text)
@@ -653,9 +697,9 @@ class TestPeriodWording:
         rng = {"start": "2018-01-01", "end": "2018-12-31"}
         text = "\n".join(self._paras(employment_periods=[{"id": "ep1", **rng}], salary_tiers=[{**st, **rng}],
                                      work_patterns=[{**wp, **rng}], filing_date="2019-06-01", industry="construction"))
-        assert "בשיעור של 6.5% כחלק מעביד, ומיום 01.06.2018 – 7.1%." in text
-        assert re.search(r"עד יום 31\.05\.2018: 6\.5% \* [\d,.]+ ₪ = ", text)
-        assert re.search(r"מיום 01\.06\.2018: 7\.1% \* [\d,.]+ ₪ = ", text)
+        assert "בשיעור של 6.5% כחלק מעביד, ומיום 01.07.2018 – 7.1%." in text
+        assert re.search(r"עד יום 30\.06\.2018: 6\.5% \* [\d,.]+ ₪ = ", text)
+        assert re.search(r"מיום 01\.07\.2018: 7\.1% \* [\d,.]+ ₪ = ", text)
 
     def test_general_vacation_by_law(self):
         text = "\n".join(self._paras(industry="general"))

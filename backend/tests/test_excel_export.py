@@ -39,7 +39,7 @@ class TestExcelExport:
         assert names == shown
         for row in ws.iter_rows():
             if isinstance(row[0].value, int):
-                assert str(row[5].value).startswith("='")
+                assert str(row[4].value).startswith("='")
 
     def test_print_and_style_settings(self):
         _, wb = _export(_computed_ssot(termination_reason="fired"))
@@ -120,3 +120,78 @@ class TestAlternativesExport:
         response = client.post("/export/excel/alternatives", json={"ssot": ssot})
         assert response.status_code == 400
         assert "חלופיים" in response.json()["detail"]
+
+
+class TestSummaryParties:
+    """Summary sheet "ריכוז": parties as entered in the form."""
+
+    @staticmethod
+    def _details(ws) -> dict:
+        out = {}
+        for row in ws.iter_rows(min_row=4, max_row=14):
+            if row[0].value and row[2].value:
+                out[row[0].value] = row[2]
+        return out
+
+    def test_names_and_further_defendants(self):
+        ssot = _computed_ssot(
+            termination_reason="fired",
+            personal_details={"first_name": "מוחמד", "last_name": "אבו-סלאמה", "id_number": "987654321", "birth_year": 1980},
+            defendant_details={"name": "א.ב. בניין בע\"מ", "id_number": "514567890"},
+            additional_defendants=[{"name": "יוסף כהן", "id_number": "012345678", "role": "owner"}],
+        )
+        _, wb = _export(ssot)
+        ws = wb["ריכוז"]
+        det = self._details(ws)
+        assert det["התובע"].value == "מוחמד אבו-סלאמה, ת\"ז 987654321"
+        assert det["נתבע 1"].value == "א.ב. בניין בע\"מ, ח\"פ 514567890"
+        assert det["נתבע 2"].value == "יוסף כהן, ת\"ז 012345678"
+        assert ws["A2"].value == "מוחמד אבו-סלאמה נ' א.ב. בניין בע\"מ ואח'"
+
+    def test_missing_name_is_yellow_placeholder_not_generic_word(self):
+        ssot = _computed_ssot(termination_reason="fired")
+        ssot["input"]["personal_details"] = {"birth_year": 1980}
+        ssot["input"]["defendant_details"] = {}
+        _, wb = _export(ssot)
+        det = self._details(wb["ריכוז"])
+        assert det["התובע"].value == "[שם התובע]"
+        assert det["הנתבע"].value == "[שם הנתבע]"
+        assert det["התובע"].fill.fgColor.rgb.endswith("FFFF00")
+
+    def test_every_sheet_header_has_the_names(self):
+        ssot = _computed_ssot(termination_reason="fired",
+                              personal_details={"first_name": "יאסר", "last_name": "חמאיל", "birth_year": 1985},
+                              defendant_details={})
+        _, wb = _export(ssot)
+        for ws in wb.worksheets:
+            assert ws["A2"].value == "יאסר חמאיל נ' [שם הנתבע]"
+
+    def test_holidays_sheet_names_the_rest_day(self):
+        _, wb = _export(_computed_ssot(termination_reason="fired", rest_day="friday"))
+        if "דמי חגים" in wb.sheetnames:
+            text = " ".join(str(c.value) for row in wb["דמי חגים"].iter_rows(max_row=6) for c in row if c.value)
+            assert "ביום המנוחה השבועי (שישי)" in text
+
+
+class TestSeveranceAndTables:
+    """User, 11.12.2026: severance states its legal basis + limitation; entitlement tables by seniority."""
+
+    def _sheet(self, ssot, name):
+        _, wb = _export(ssot)
+        return wb[name] if name in wb.sheetnames else None
+
+    def test_severance_states_basis_and_limitation(self):
+        for reason, words in (("fired", "פיצויים על פי חוק"), ("resigned", "הפרשות לפיצויים לפי צו ההרחבה")):
+            ssot = _computed_ssot(termination_reason=reason)
+            if not ssot["rights_results"].get("severance", {}).get("total_claim"):
+                continue
+            ws = self._sheet(ssot, "פיצויי פיטורין")
+            assert words in str(ws["A3"].value)
+            assert ("אינה מתיישנת" if reason == "fired" else "7 שנים") in str(ws["A3"].value)
+
+    def test_entitlement_tables_only_relevant_rows(self):
+        from app.export.rights import seniority_rows
+        table = [(1, 5, 14, 12), (6, 6, 16, 14), (7, 7, 18, 15), (8, 8, 19, 16), (13, 999, 24, 20)]
+        assert seniority_rows([(a, b, d5) for a, b, d6, d5 in table], 6, 7) == [("6", 14), ("7", 15)]
+        assert seniority_rows([(1, 1, 5), (2, 3, 6), (4, 10, 7), (11, 15, 8)], 2, 12) == [("2–3", 6), ("4–10", 7), ("11–15", 8)]
+        assert seniority_rows([(1, 1, 5), (2, 2, 5), (3, 999, 6)], 1, 4) == [("1–2", 5), ("3 ומעלה", 6)]

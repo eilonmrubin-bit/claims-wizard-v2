@@ -65,6 +65,13 @@ const VACATION_DAYS_TABLES: Record<string, { range: string; five_day: number; si
     { range: '6–8',  five_day: 17, six_day: 19 },
     { range: '9+',  five_day: 23, six_day: 26 },
   ],
+  halls: [
+    { range: '1–2',  five_day: 10, six_day: 12 },
+    { range: '3–4',  five_day: 11, six_day: 13 },
+    { range: '5',  five_day: 12, six_day: 14 },
+    { range: '6–8',  five_day: 17, six_day: 19 },
+    { range: '9+',  five_day: 23, six_day: 26 },
+  ],
   wood: [
     { range: '1–2',  five_day: 12, six_day: 12 },
     { range: '3–4',  five_day: 13, six_day: 13 },
@@ -159,6 +166,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
     wood_large: 'עץ (מעל 20 עובדים)',
     garages: 'מוסכים',
     gardening: 'גננות ונוי',
+    halls: 'אולמות וגני אירועים',
   };
 
   const seniorityBasisLabels: Record<string, string> = {

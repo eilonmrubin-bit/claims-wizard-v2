@@ -15,7 +15,7 @@ description: |
 2. **Calculation is per calendar month.** Each month is computed independently.
 3. **Salary basis is `salary_monthly` from `period_month_records`.** NOT from salary tiers directly. The salary_monthly already reflects gross effective salary after minimum wage enforcement.
 4. **Job scope from `month_aggregates`.** Apply per-month job scope exactly as stored.
-5. **Construction rate changes on 2018-01-01 and 2018-06-01.** Before 2018: 6.0%. January–May 2018: 6.5% (the general minimum, which binds construction too). From June 2018 (inclusive): 7.1%. Source: [Kol Zchut, ביטוח פנסיוני לעובדי בניין ושיפוצים](https://www.kolzchut.org.il/he/%D7%91%D7%99%D7%98%D7%95%D7%97_%D7%A4%D7%A0%D7%A1%D7%99%D7%95%D7%A0%D7%99_%D7%9C%D7%A2%D7%95%D7%91%D7%93%D7%99_%D7%91%D7%A0%D7%99%D7%99%D7%9F_%D7%95%D7%A9%D7%99%D7%A4%D7%95%D7%A6%D7%99%D7%9D) (7.1% from 01.06.2018, 6.5% 01.01–31.05.2018), confirmed by the office's own claims; user decision 11.12.2026. Earlier general-minimum steps (6.25% from 07.2016) are not modelled: no open case reaches back before 2018.
+5. **Construction rate changes on 2018-01-01 and 2018-07-01.** Before 2018: 6.0%. January–June 2018: 6.5% (the general minimum, which binds construction too). From July 2018 (inclusive): 7.1%. Source of the start date: the 2018 construction extension order (CA 7019/2018), Y.P. 7834 p.8681, published 11.6.2018, "תחילתו ב-1 בחודש שלאחר מועד פרסומו" = 1.7.2018 (user decision 11.12.2026, replacing the earlier 01.06.2018 taken from Kol Zchut). Source: [Kol Zchut, ביטוח פנסיוני לעובדי בניין ושיפוצים](https://www.kolzchut.org.il/he/%D7%91%D7%99%D7%98%D7%95%D7%97_%D7%A4%D7%A0%D7%A1%D7%99%D7%95%D7%A0%D7%99_%D7%9C%D7%A2%D7%95%D7%91%D7%93%D7%99_%D7%91%D7%A0%D7%99%D7%99%D7%9F_%D7%95%D7%A9%D7%99%D7%A4%D7%95%D7%A6%D7%99%D7%9D) (7.1% from 01.06.2018, 6.5% 01.01–31.05.2018), cited the office's claims for 01.06.2018; superseded by the order text above. Earlier general-minimum steps (6.25% from 07.2016) are not modelled: no open case reaches back before 2018.
 6. **Partial months are handled automatically.** `salary_monthly` and `job_scope` already reflect partial months. No extra proration needed.
 7. **Deduction is a single total amount.** No per-month breakdown.
 8. **Only the employer share is claimed, also when a net salary was agreed** (user decision 11.12.2026). A net salary only becomes gross by ×1.12 (salary-conversion); the employee share (pension or training fund) is never added, and the claim's net-salary paragraphs stay out.
@@ -45,11 +45,11 @@ grand_total = Σ pension_M
 |--------------|-------------------|-------|
 | general      | always            | 6.5%  |
 | agriculture  | always            | 6.5%  |
-| metal, wood, wood_large, garages, gardening | always | 6.5% — the general pension order is higher than these orders' employer rate (metal, garages 6%; wood no clause) (user decision 11.12.2026) |
+| metal, wood, wood_large, garages, gardening, halls | always | 6.5% — the general pension order is higher than these orders' employer rate (metal, garages 6%; wood no clause) (user decision 11.12.2026) | Halls §55: 6% employer + 6% severance after 12 months (immediately for a worker already insured) → the general order is higher.
 | cleaning     | always            | 7.5%  |
 | construction | before 2018-01-01 | 6.0%  |
-| construction | 2018-01-01 – 2018-05-31 | 6.5%  |
-| construction | from 2018-06-01   | 7.1%  |
+| construction | 2018-01-01 – 2018-06-30 | 6.5%  |
+| construction | from 2018-07-01   | 7.1%  |
 
 **Lookup rule:** For month M, use the rate with the latest `effective_date ≤ month_start`.
 
@@ -61,7 +61,7 @@ PENSION_RATES: dict[str, list[tuple[date, Decimal]]] = {
     "construction": [
         (date(1900,1,1), Decimal("0.060")),
         (date(2018,1,1), Decimal("0.065")),
-        (date(2018,6,1), Decimal("0.071")),
+        (date(2018,7,1), Decimal("0.071")),
     ],
 }
 ```
@@ -79,6 +79,19 @@ salary_monthly = hourly × full_time_hours_base (182)
 This is **NOT** adjusted for actual hours worked — that is handled via `job_scope`.
 
 When multiple effective periods overlap a single calendar month (salary change mid-month), weight each PMR's `salary_monthly` by its share of the month's regular hours and add. Each PMR's `salary_monthly` is a FULL-TIME monthly salary (hourly × 182), not a slice — plain summing counts the month twice (decided by the user, 08.12.2026). Shared helper: `app/utils/pmr_weights.py`.
+
+### Cleaning additions — order 2014 §9(b) (user decision, 11.12.2026)
+
+Source: cleaning extension order 2014 (Y.P. 6759 p.3942) §9(b), periods from 1.7.2015. Besides the salary, the employer contributes to the pension fund:
+
+| Base (per calendar month) | Rate (תגמולים) | SSOT field |
+|---|---|---|
+| Recreation: full-time annual recreation value ÷ 12 × job_scope (same base as the severance and training-fund recreation additions, `_recreation_annual_by_month`) | 7.5% | `recreation_base` → `recreation_addition` |
+| Full pay for overtime AND rest-day work: Σ hours × rate_multiplier × hourly_wage over pricing parts with `tier > 0` or `in_rest`, × job_scope (same formula as the severance OT addition, helper `app/utils/ot_pay.py`) | 7.5% | `ot_base` → `ot_addition` |
+| Travel allowance due for the month (`travel.monthly_breakdown[].claim_amount`) | 5% | `travel_base` → `travel_addition` |
+| Seniority bonus due for the month (`seniority_bonus.monthly_breakdown[].claim_amount`, §9(b)(1) lists תוספת ותק; user decision 11.12.2026) | 7.5% | `seniority_bonus_base` → `seniority_bonus_addition` |
+
+`month_value = base_value + recreation_addition + ot_addition + travel_addition + seniority_bonus_addition` (limitation and deductions work on month_value as before). Pension therefore runs AFTER travel in the pipeline. The 7% rate for periods up to 30.6.2015 is not modelled (no open case reaches back before 2018). Employee shares are never claimed. Other industries: the additions are 0.
 
 ---
 
@@ -112,7 +125,11 @@ class PensionMonthData:
     salary_monthly: Decimal = Decimal("0")
     job_scope: Decimal = Decimal("0")
     pension_rate: Decimal = Decimal("0")
-    month_value: Decimal = Decimal("0")      # salary_monthly × rate × job_scope
+    base_value: Decimal = Decimal("0")       # salary_monthly × rate × job_scope
+    recreation_base / recreation_addition    # cleaning only (§Cleaning additions)
+    ot_base / ot_addition
+    travel_base / travel_addition
+    month_value: Decimal = Decimal("0")      # base_value + the additions
 
 @dataclass
 class PensionResult:
@@ -126,7 +143,7 @@ class PensionResult:
 
 ## §Pipeline Integration
 
-- **Phase 2** — after `compute_vacation()`
+- **Phase 2** — after `compute_travel()` (cleaning travel addition)
 - **Phase 3** — limitation: filter months by `effective_window_start ≤ month_start ≤ filing_date`
 - **Phase 3** — deduction: `deductions_input.get("pension", 0)`
 - **settings.json** — `right_limitation_mapping["pension"] = "general"` (already present)
@@ -152,9 +169,9 @@ class PensionResult:
 
 ### Case 2 — Construction, 2015-01-01 to 2024-12-31, 45₪/h
 - Jan 2015 – Dec 2017 (36 months): 8,190 × 0.060 × 1.0 = 491.40₪ × 36 = **17,690.40₪**
-- Jan 2018 – May 2018 (5 months): 8,190 × 0.065 × 1.0 = 532.35₪ × 5 = **2,661.75₪**
-- Jun 2018 – Dec 2024 (79 months): 8,190 × 0.071 × 1.0 = 581.49₪ × 79 = **45,937.71₪**
-- Grand total = **66,289.86₪**
+- Jan 2018 – Jun 2018 (6 months): 8,190 × 0.065 × 1.0 = 532.35₪ × 6 = **3,194.10₪**
+- Jul 2018 – Dec 2024 (78 months): 8,190 × 0.071 × 1.0 = 581.49₪ × 78 = **45,356.22₪**
+- Grand total = **66,240.72₪**
 
 ### Case 3 — Toggle disabled → entitled=False, grand_total=0
 

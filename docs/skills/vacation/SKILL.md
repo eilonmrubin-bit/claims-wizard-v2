@@ -12,12 +12,12 @@ description: |
 ## CRITICAL WARNINGS
 
 1. **Never invent legal rules.** This module computes vacation based only on the rules described here.
-2. **Calendar year, not employment year.** Each calendar year (Jan 1 – Dec 31) is a separate vacation year.
+2. **Calendar year, not employment year.** Each calendar year (Jan 1 – Dec 31) is a separate vacation year. A year in which the seniority rises is split at that date (§Seniority Change Within a Year, user 11.12.2026).
 3. **Net days only for general industry.** The law tables show gross days — use the net (בפועל) column only.
 4. **Week type is per week, not per year.** Within a mixed year (patterns change mid-year), split proportionally by number of weeks of each type.
 5. **No waiting period.** Entitlement begins from day one of employment.
 6. **Partial year → partial days.** Proportional to actual working days in the year divided by full-year working days.
-7. **Seniority basis differs by industry.** General + agriculture: employer only. Construction + cleaning: industry (ותק ענפי).
+7. **Seniority basis differs by industry.** Construction: industry (ותק ענפי). All others, including cleaning, employer only. Cleaning: order 2014 §15 (Y.P. 6759) counts seniority "אצל המעסיק או במקום העבודה" (user decision 11.12.2026, replacing industry seniority).
 8. **Construction age 55:** Split the year at the birthday — days before and after are computed with different tables.
 9. **Daily salary = annual average.** For each calendar year, average the daily salary over all days worked in that year.
 
@@ -28,7 +28,8 @@ description: |
 ```
 For each calendar year Y covered by employment:
 
-  1. Determine seniority_years_at_year_start (see §Seniority Basis)
+  1. Determine seniority_years_at_year_start (see §Seniority Basis); a year in which the
+     seniority rises is split at that date (§Seniority Change Within a Year)
   2. Determine week_type distribution for year Y (see §Week Type)
   3. Look up base_days per week type using seniority_years_at_year_start
      Construction only: if worker turns 55 during year Y → split year at birthday
@@ -49,10 +50,11 @@ For each calendar year Y covered by employment:
 | general      | months at this employer only           |
 | agriculture  | months at this employer only           |
 | construction | total industry months (ותק ענפי)       |
-| cleaning     | total industry months (ותק ענפי)       |
+| cleaning     | employer months (order 2014 §15, user decision 11.12.2026) |
 | metal, garages | months at this employer (ותק במפעל / במוסך) |
 | wood, wood_large | months at this employer only         |
 | gardening    | months at this employer only           |
+| halls        | months at this employer only           |
 
 **Year rank calculation:**
 ```
@@ -60,13 +62,27 @@ seniority_months_at_jan1 = relevant_months_worked_before_this_calendar_year
 seniority_years = floor(seniority_months_at_jan1 / 12) + 1
 ```
 
-For the first calendar year of employment: seniority_months_at_jan1 = prior_seniority_months (for construction/cleaning) or 0 (for general/agriculture). So seniority_years = floor(prior/12) + 1.
+For the first calendar year of employment: seniority_months_at_jan1 = prior_seniority_months (for construction) or 0 (for all other industries). So seniority_years = floor(prior/12) + 1.
 
 For each subsequent year: add the months worked in all prior calendar years at this employer (general/agriculture) or total industry (construction/cleaning).
 
 Gaps in employment: months not worked do not count toward seniority.
 
-**Break longer than 6 months** (user decision 10.12.2026, seniority/SKILL.md §Break Between Employment Periods): seniority at this employer resets to 0 at the start of the next period, so the two periods can have different seniority. General and agriculture (and the statutory floor in every industry) count `employer_seniority_cumulative`; in a calendar year that contains a reset, the part before the reset keeps the seniority at Jan 1 and the part from the reset on starts at employer seniority 1; the two parts are weighted by their actual work days. With no work in that year before the reset, the whole year starts at 1. The next year counts only the months from the reset on. Construction and cleaning industry seniority is not reset.
+**Break longer than 6 months** (user decision 10.12.2026, seniority/SKILL.md §Break Between Employment Periods): seniority at this employer resets to 0 at the start of the next period, so the two periods can have different seniority. General and agriculture (and the statutory floor in every industry) count `employer_seniority_cumulative`; in a calendar year that contains a reset, the part before the reset keeps the seniority at Jan 1 and the part from the reset on starts at employer seniority 1; the two parts are weighted by their actual work days. With no work in that year before the reset, the whole year starts at 1. The next year counts only the months from the reset on. Construction industry seniority is not reset.
+
+### §Seniority Change Within a Year
+
+**החלטת המשתמש (11.12.2026):** שנה קלנדרית שבה הוותק עולה מתחלקת ביום עליית הוותק, וכל חלק מקבל את מספר הימים של הוותק שלו.
+
+- שנת ותק = 12 חודשי עבודה (אותה ספירה כמו ב-1 בינואר: חודש שעבדו בו נספר פעם אחת, חודש הפסקה לא נספר). הוותק עולה ביום הראשון של החודש שאחרי כל חודש עבודה 12, 24, 36… (למשל תחילת עבודה 01.09.2023 → ותק 2 מ-01.09.2024).
+- נקודות פיצול: עליית ותק ענפי (בניין, ניקיון), עליית ותק אצל המעסיק (כולל רצפת החוק), ואיפוס אחרי הפסקה של יותר מ-6 חודשים (§Seniority Basis). רק תאריך שבו אחד מהערכים משתנה.
+- כל חלק: `weighted_base_days_i` לפי הוותק שלו (סוגי השבוע של אותו חלק משוקללים כרגיל).
+- שקלול החלקים לפי ימי העבודה בפועל בכל חלק:
+  `weighted_base_days = Σ (work_days_i / Σ work_days) × weighted_base_days_i`
+  `entitled_days = weighted_base_days × partial_fraction` (כרגיל).
+- בניין: שנה שיש בה גם גיל 55 וגם עליית ותק מתחלקת גם ביום גיל 55, וכל החלקים משוקללים לפי ימי עבודה. שנה עם גיל 55 בלבד — כמו קודם (§Construction: Age 55 Split).
+- SSOT: `VacationYearData.seniority_parts` (ריק כשאין שינוי ותק בשנה), לכל חלק: `part_start`, `part_end`, `seniority_years`, `work_days`, `fraction` (= work_days_i / Σ work_days × partial_fraction), `weighted_base_days`, `entitled_days`. `seniority_years` של השנה = הוותק ב-1 בינואר.
+- נספח האקסל: שורה לכל חלק שמספר הימים שלו שונה; חלקים סמוכים עם אותו מספר ימים בשורה אחת ("1–2").
 
 ---
 
@@ -212,7 +228,7 @@ Seniority = years at this employer.
 
 Sources (user decisions 11.12.2026, official Yalkut HaPirsumim scans in project files new-industries/sources): metal 2004 Y.P. 5332 p.86 (CA 7032/2003); wood 1985 Y.P. 3292 p.1201 (≤20 workers CA 7137/85 = `wood`, default; >20 workers CA 7153/85 = `wood_large`); garages 1995 Y.P. 4364 p.1005 (CA 7064/93); agriculture 2001 Y.P. 4965 p.1759 (CA 7018/99, 7012/2000), whose scope includes "גננות נוי ומשתלות" = `gardening`.
 
-Metal ch. 6 D, garages ch. 11 (same table; garages' first year by days worked is covered by the statutory floor):
+Metal ch. 6 D, garages ch. 11, halls §36 (same table; garages' first year by days worked is covered by the statutory floor). Halls: halls 2008: the extension order (signed 16.3.2008) to the general collective agreement 7014/2006 of 19.2.2006, gov.il BlobFolder extension-order-halls-2008. Not implemented: halls §37–§38 (a year with fewer than 200 / 240 work days gives a proportional share); the statutory floor covers most such years.
 
 | ותק (שנים) | 6 ימים | 5 ימים |
 |------------|--------|--------|
@@ -230,9 +246,9 @@ Metal ch. 6 D, garages ch. 11 (same table; garages' first year by days worked is
 
 Same table as agriculture (agriculture order 2001 §24–25).
 
-### Cleaning (נקיון — ותק ענפי)
+### Cleaning (נקיון — ותק אצל המעסיק, §15)
 
-| ותק ענפי (שנים) | 6 ימים | 5 ימים |
+| ותק אצל המעסיק (שנים) | 6 ימים | 5 ימים |
 |----------------|--------|--------|
 | 1–2            | 12     | 10     |
 | 3–4            | 13     | 11     |
@@ -338,6 +354,18 @@ class VacationWeekTypeSegment:
 
 
 @dataclass
+class VacationSeniorityPart:
+    """Part of a calendar year with one seniority (§Seniority Change Within a Year)."""
+    part_start: date | None = None
+    part_end: date | None = None
+    seniority_years: int = 0
+    work_days: int = 0
+    fraction: Decimal = Decimal("0")            # work_days / Σ work_days × partial_fraction
+    weighted_base_days: Decimal = Decimal("0")  # full-year days at this seniority
+    entitled_days: Decimal = Decimal("0")       # weighted_base_days × fraction
+
+
+@dataclass
 class VacationYearData:
     """Vacation data for a single calendar year."""
     year: int = 0
@@ -350,6 +378,7 @@ class VacationYearData:
     age_at_year_start: int | None = None      # construction only
     age_55_split: bool = False                # construction: turned 55 this year
     week_type_segments: list[VacationWeekTypeSegment] = field(default_factory=list)
+    seniority_parts: list[VacationSeniorityPart] = field(default_factory=list)  # §Seniority Change Within a Year
     weighted_base_days: Decimal = Decimal("0")
     entitled_days: Decimal = Decimal("0")
     avg_daily_salary: Decimal = Decimal("0")
@@ -430,6 +459,7 @@ VACATION_DAYS_TABLES: dict[str, list[tuple[int, int, int, int]]] = {
     "wood":       [(1, 2, 12, 12), (3, 4, 13, 13), (5, 5, 14, 14), (6, 8, 19, 19), (9, 999, 26, 26)],
     "wood_large": [(1, 2, 12, 12), (3, 4, 13, 13), (5, 5, 14, 14), (6, 8, 19, 19), (9, 999, 26, 26)],
     "gardening":  [(1, 3, 12, 12), (4, 6, 16, 16), (7, 9, 20, 20), (10, 10, 24, 24), (11, 999, 26, 26)],
+    "halls":      [(1, 2, 12, 10), (3, 4, 13, 11), (5, 5, 14, 12), (6, 8, 19, 17), (9, 999, 26, 23)],
 }
 ```
 
@@ -518,11 +548,11 @@ Display in ResultsView after RecreationBreakdown:
   - Year 2022: seniority=2, base=12 days → claimable
   - Year 2023: seniority=3, base=12 days → claimable
 
-### Case 2 — Cleaning, partial first/last year, industry seniority 12m
-- Employment: 2021-04-01 – 2023-09-30, prior=12m (1y), 5-day, salary 40₪/h
-- Year 2021 (9 months Apr–Dec): seniority=floor(12/12)+1=2 → max(cleaning 10, law 12) = 12 days × 9/12 = 9 days
-- Year 2022 (12 months): seniority=floor(21/12)+1=2 → max(10, 12) = 12 days × 1.0 = 12 days
-- Year 2023 (9 months Jan–Sep): seniority=floor(33/12)+1=3 → max(11, 12) = 12 days × 9/12 = 9 days
+### Case 2 — Cleaning, partial first/last year, employer seniority (prior industry seniority ignored)
+- Employment: 2021-04-01 – 2023-09-30, prior=12m (1y, not counted), 5-day, salary 40₪/h
+- Year 2021 (9 months Apr–Dec): seniority 1 → max(cleaning 10, law 12) = 12 days × 9/12 = 9 days
+- Year 2022 (12 months): seniority floor(9/12)+1=1 → max(10, 12) = 12 days × 1.0 = 12 days
+- Year 2023 (9 months Jan–Sep): seniority floor(21/12)+1=2 → max(10, 12) = 12 days × 9/12 = 9 days
 
 ### Case 3 — Construction, mixed week, age 55 in year 10
 - Employment: 2015-01-01 – 2024-12-31, prior=24m (2y), birth_year=1969
@@ -538,7 +568,7 @@ Display in ResultsView after RecreationBreakdown:
 1. **DO NOT** use gross days for general industry. Net only.
 2. **DO NOT** use employment anniversary year — always calendar year.
 3. **DO NOT** apply industry seniority for general/agriculture.
-4. **DO NOT** apply employer-only seniority for construction/cleaning.
+4. **DO NOT** apply employer-only seniority for construction, nor industry seniority for cleaning.
 5. **DO NOT** assume avg_daily_salary = monthly/22 — compute from actual days.
 6. **DO NOT** use months for partial_fraction — use actual work days.
 7. **DO NOT** deduct used days unless the user turned it on. Default = claim every entitled day.

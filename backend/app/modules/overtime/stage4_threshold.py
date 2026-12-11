@@ -164,13 +164,14 @@ def resolve_thresholds(
             threshold = config.threshold_6day
             reason = "6-day week"
 
-        # Check exceptions (both reduce to 7.0)
+        # Check exceptions (both reduce to 7.0; an industry order can lower the night one)
         is_eve = (is_eve_of_rest(shift, rest_day, district, shabbat_times)
                   or _starts_on_holiday_eve(shift.start, holiday_entries))
         is_night = is_night_shift(shift, config)
 
         if is_eve and is_night:
-            threshold = config.threshold_eve_rest
+            # Both reduce the day; an industry night threshold below 7 (halls: 6) wins
+            threshold = min(config.threshold_eve_rest, config.threshold_night)
             reason = "eve of rest + night shift"
         elif is_eve:
             threshold = config.threshold_eve_rest

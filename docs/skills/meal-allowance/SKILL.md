@@ -58,6 +58,11 @@ Rate lookup: `get_meal_allowance_rate(date) → Decimal`
 Use the rate effective at the **first day of the lodging period** within each month.
 If rate changes mid-month, split that month into two segments.
 
+### Construction order 2025 — receipts note (user decision, 11.12.2026)
+The 2017 Treasury meal rates (143.50) are the latest found (Nevo AI, 11.12.2026). The 2025 construction extension order (Y.P. 13286, 18.3.2025, in force 1.4.2025) §16 makes אש"ל depend on an actual expense, receipts and a written demand within 6 months. The calculation does NOT change. When any month from 04.2025 has nights:
+- Results: an info note under the אש"ל card.
+- Claim: a yellow placeholder line after the calculation: "[לבדוק: צו ההרחבה בענף הבנייה משנת 2025 (סעיף 16) מתנה את תשלום האש"ל, מיום 1.4.2025, בהוצאה בפועל, בקבלות ובדרישה בכתב בתוך 6 חודשים]".
+
 ---
 
 ## 3. LodgingInput Structure

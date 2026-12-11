@@ -2,6 +2,7 @@ import { Form, InputNumber, Row, Col } from 'antd';
 import type { EditorSectionProps } from '../types';
 import VacationUsedDays from '../../components/VacationUsedDays';
 import { readUsedDays } from '../../utils/vacationUsedDays';
+import { SENIORITY_BONUS_INDUSTRIES } from '../seniorityBonus';
 
 export type DeductionsSectionProps = Pick<
   EditorSectionProps,
@@ -21,6 +22,7 @@ const DEDUCTION_FIELDS: { right: string; label: string }[] = [
   { right: 'recreation', label: 'הבראה ששולמה' },
   { right: 'travel', label: 'נסיעות ששולמו' },
   { right: 'meal_allowance', label: 'אש״ל ששולם' },
+  { right: 'seniority_bonus', label: 'תוספת ותק ששולמה' },
 ];
 
 export default function DeductionsSection({ formData, updateDeduction, updateVacationUsedDays }: DeductionsSectionProps) {
@@ -29,6 +31,7 @@ export default function DeductionsSection({ formData, updateDeduction, updateVac
       {DEDUCTION_FIELDS
         .filter(f => formData.right_toggles[f.right]?.enabled !== false)
         .filter(f => f.right !== 'meal_allowance' || formData.industry === 'construction')
+        .filter(f => f.right !== 'seniority_bonus' || SENIORITY_BONUS_INDUSTRIES.includes(formData.industry))
         .map(f => (
           <Col span={8} key={f.right}>
             <Form.Item label={f.label}>

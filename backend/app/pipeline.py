@@ -76,6 +76,7 @@ from .modules.pension import compute_pension
 from .modules.training_fund import compute_training_fund
 from .modules.travel import compute_travel
 from .modules.salary_completion import compute_salary_completion
+from .modules.seniority_bonus import compute_seniority_bonus
 from .modules.meal_allowance import compute_meal_allowance
 from .utils.static_data import get_static_data
 
@@ -121,10 +122,15 @@ def _whole_units(details, units_by_month: dict) -> tuple[Decimal, dict]:
 
 
 
-def _ot_config_from_settings() -> OTConfig:
-    """Build the OT config from settings.json (ot_config section)."""
-    cfg = get_static_data().settings.ot_config
-    return OTConfig(
+def _ot_config_from_settings(industry: str | None = None) -> OTConfig:
+    """Build the OT config from settings.json (ot_config section).
+
+    An industry order can change a threshold (ot_config.industry_overrides,
+    overtime/SKILL.md §Industry Overrides): halls night shift = 6 hours (halls order §16, §22).
+    """
+    settings = get_static_data().settings
+    cfg = settings.ot_config
+    values = dict(
         weekly_cap=cfg.weekly_cap,
         threshold_5day=cfg.threshold_5day,
         threshold_6day=cfg.threshold_6day,
@@ -132,8 +138,13 @@ def _ot_config_from_settings() -> OTConfig:
         threshold_night=cfg.threshold_night,
         tier1_max_hours=cfg.tier1_max_hours,
     )
+    if industry:
+        values.update(settings.ot_industry_overrides.get(industry, {}))
+    return OTConfig(**values)
 
 FARE_INDUSTRIES = ("wood", "agriculture", "gardening")
+# A split work day (two separate shifts on one date) gets travel twice (halls order §60)
+SPLIT_DAY_TRAVEL_INDUSTRIES = ("halls",)
 
 
 def _travel_rate_getter(ssot, static_data):
@@ -180,6 +191,41 @@ def _remove_holidays_from_pattern(daily_records) -> list:
                                       effective_period_id=dr.effective_period_id,
                                       pattern_hours=dr.holiday_pattern_hours))
     return removed
+
+
+def _construction_tariff_getter(ssot):
+    """Month → construction tariff (construction-tariff/SKILL.md), None outside construction.
+
+    Industry seniority at the START of the month. The 2025 order places the worker by his
+    grade on 1.4.2025 and counts promotion time (months worked at the defendant) from then.
+    """
+    if ssot.input.industry != "construction" or not ssot.seniority_monthly:
+        return None
+    from .modules.construction_tariff import ORDER_2025_START, construction_tariff
+    start_of = {s.month: s for s in _seniority_at_month_start(ssot.seniority_monthly)}
+    first_2025 = next((s for m, s in sorted(start_of.items())
+                       if m >= (ORDER_2025_START.year, ORDER_2025_START.month)), None)
+    foreman = bool(ssot.input.is_construction_foreman)
+
+    def get(month):
+        s = start_of.get(month)
+        if s is None:
+            return None
+        since = (s.at_defendant_cumulative - first_2025.at_defendant_cumulative) if first_2025 else 0
+        at_2025 = first_2025.total_industry_cumulative if first_2025 else None
+        return construction_tariff(date(month[0], month[1], 1), s.total_industry_cumulative,
+                                   at_2025, max(0, since), foreman)
+    return get
+
+
+def _seniority_bonus_by_month(sb) -> dict | None:
+    """Seniority bonus due per month (cleaning pension base, pension/SKILL.md)."""
+    if not sb or not sb.entitled:
+        return None
+    out: dict = {}
+    for mb in sb.monthly_breakdown:
+        out[mb.month] = out.get(mb.month, Decimal("0")) + mb.claim_amount
+    return out
 
 
 def _right_enabled(ssot, right_id: str) -> bool:
@@ -454,7 +500,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 daily_records=ssot.daily_records,
                 rest_day=ssot.input.rest_day,
                 district=ssot.input.district,
-                config=_ot_config_from_settings(),
+                config=_ot_config_from_settings(ssot.input.industry),
                 holiday_windows=get_holiday_windows(
                     min(dr.date for dr in ssot.daily_records),
                     max(dr.date for dr in ssot.daily_records),
@@ -607,11 +653,15 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         if ssot.period_month_records and ssot.effective_periods:
             # Build lookup for effective_period by id
             ep_lookup = {ep.id: ep for ep in ssot.effective_periods}
-            ot_cfg = _ot_config_from_settings()
+            ot_cfg = _ot_config_from_settings(ssot.input.industry)
 
+            tariff_of = _construction_tariff_getter(ssot)
             for pmr in ssot.period_month_records:
                 ep = ep_lookup.get(pmr.effective_period_id)
                 if ep:
+                    tariff = tariff_of(pmr.month) if tariff_of else None
+                    pmr.tariff_grade = tariff.grade if tariff else None
+                    pmr.tariff_monthly = tariff.monthly if tariff else None
                     process_period_month_record(
                         pmr=pmr,
                         ep=ep,
@@ -623,6 +673,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         full_day_6=ot_cfg.threshold_6day,
                         is_global=ep.salary_is_global,
                         day_hours_basis=ep.salary_day_hours_basis,
+                        industry_min_monthly=tariff.monthly if tariff else None,
                     )
 
         # Step 5b: Job Scope
@@ -705,12 +756,24 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             hol_rules = get_industry_rules(ssot.input.industry)
             gates: list[tuple[date, date | None]] = []
             reset_months = {(d.year, d.month) for d in ssot.seniority_totals.employer_seniority_resets}
+            by_industry = hol_rules.seniority_basis == "industry"
             for entry in ssot.seniority_monthly or []:
                 y, m = entry.month
-                if not gates or entry.month in reset_months:
+                # Industry seniority never resets (construction §41(b)): one gate only
+                if not gates or (entry.month in reset_months and not by_industry):
                     gates.append((date(y, m, 1), None))
-                if (hol_rules.gate == "months" and gates[-1][1] is None
-                        and entry.employer_seniority_cumulative >= hol_rules.gate_count):
+                if hol_rules.gate != "months" or gates[-1][1] is not None:
+                    continue
+                if by_industry:
+                    before = entry.total_industry_cumulative - (1 if entry.worked else 0)
+                    if before >= hol_rules.gate_count:
+                        # Seniority already completed before this month (prior industry work)
+                        gates[-1] = (gates[-1][0], date(y, m, 1))
+                        continue
+                    cumulative = entry.total_industry_cumulative
+                else:
+                    cumulative = entry.employer_seniority_cumulative
+                if cumulative >= hol_rules.gate_count:
                     # Eligibility = first day of NEXT month
                     gates[-1] = (gates[-1][0], date(y + (m == 12), m % 12 + 1, 1))
             if hol_rules.gate == "none":
@@ -938,16 +1001,6 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             )
             ssot.rights_results.vacation = vacation_result
 
-        # Pension
-        if ssot.period_month_records and ssot.month_aggregates:
-            pension_result = compute_pension(
-                period_month_records=ssot.period_month_records,
-                month_aggregates=ssot.month_aggregates,
-                industry=ssot.input.industry,
-                right_toggles=ssot.input.right_toggles or {},
-            )
-            ssot.rights_results.pension = pension_result
-
         # Training Fund
         if ssot.period_month_records and ssot.month_aggregates:
             training_fund_result = compute_training_fund(
@@ -970,6 +1023,17 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 right_enabled=ssot.input.right_toggles.get("salary_completion", {}).get("enabled", True),
             )
 
+        # Seniority bonus by the industry order (seniority-bonus/SKILL.md)
+        if ssot.period_month_records and ssot.month_aggregates:
+            ssot.rights_results.seniority_bonus = compute_seniority_bonus(
+                industry=ssot.input.industry,
+                config=get_static_data().settings.seniority_bonus_config.get(ssot.input.industry),
+                period_month_records=ssot.period_month_records,
+                month_aggregates=ssot.month_aggregates,
+                seniority_at_month_start=_seniority_at_month_start(ssot.seniority_monthly or []),
+                right_enabled=_right_enabled(ssot, "seniority_bonus"),
+            )
+
         # Travel
         if ssot.weeks and ssot.shifts:
             static_data = get_static_data()
@@ -983,10 +1047,27 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 shifts=ssot.shifts,
                 get_travel_rate=_travel_rate_getter(ssot, static_data),
                 right_enabled=travel_enabled,
+                split_day_double=ssot.input.industry in SPLIT_DAY_TRAVEL_INDUSTRIES,
             )
             travel_result.actual_fare = (ssot.input.industry in FARE_INDUSTRIES
                                          and bool(ssot.input.travel_daily_fare and ssot.input.travel_daily_fare > 0))
             ssot.rights_results.travel = travel_result
+
+        # Pension (after travel: cleaning §9(b) adds 5% on the travel allowance)
+        if ssot.period_month_records and ssot.month_aggregates:
+            travel_res = ssot.rights_results.travel
+            pension_result = compute_pension(
+                period_month_records=ssot.period_month_records,
+                month_aggregates=ssot.month_aggregates,
+                industry=ssot.input.industry,
+                right_toggles=ssot.input.right_toggles or {},
+                shifts=ssot.shifts,
+                recreation_annual_by_month=_recreation_annual_by_month(ssot, recreation_for_other_rights),
+                travel_by_month=({mb.month: mb.claim_amount for mb in travel_res.monthly_breakdown}
+                                 if travel_res else None),
+                seniority_bonus_by_month=_seniority_bonus_by_month(ssot.rights_results.seniority_bonus),
+            )
+            ssot.rights_results.pension = pension_result
 
         # Meal Allowance (אש"ל)
         if ssot.input.industry == "construction" and ssot.input.lodging_input:
@@ -1450,6 +1531,27 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     full_amount=full_amount,
                     claimable_amount=claimable_amount,
                     excluded_amount=full_amount - claimable_amount,
+                    claimable_duration=claimable_dur,
+                    excluded_duration=excluded_dur,
+                    partial_months=_partial_months(month_details),
+                )
+
+            # Seniority bonus — general limitation, filter monthly
+            if ssot.rights_results.seniority_bonus and ssot.rights_results.seniority_bonus.entitled:
+                sb = ssot.rights_results.seniority_bonus
+                monthly_amounts = {}
+                for mb in sb.monthly_breakdown:
+                    monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
+                claimable_amount, _, month_details = filter_monthly_results(
+                    monthly_amounts, effective_window_start, filing_date,
+                    employed_ranges=employed_ranges,
+                )
+                claimable_dur, excluded_dur = compute_right_durations("general")
+                per_right_results["seniority_bonus"] = RightLimitationResult(
+                    limitation_type_id="general",
+                    full_amount=sb.grand_total,
+                    claimable_amount=claimable_amount,
+                    excluded_amount=sb.grand_total - claimable_amount,
                     claimable_duration=claimable_dur,
                     excluded_duration=excluded_dur,
                     partial_months=_partial_months(month_details),

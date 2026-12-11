@@ -355,6 +355,12 @@ export interface PensionMonthData {
   salary_monthly: number;
   job_scope: number;
   pension_rate: number;
+  base_value?: number;
+  // Cleaning order §9(b): contributions on recreation, OT / rest-day pay and travel
+  recreation_addition?: number;
+  ot_addition?: number;
+  travel_addition?: number;
+  seniority_bonus_addition?: number;
   month_value: number;
 }
 
@@ -433,6 +439,8 @@ export interface TravelResult {
   daily_rate: number;
   distance_km: number | null;
   distance_tier: string | null;  // "standard" | "far" | null
+  /** Halls: split work days (two shifts on one date), paid twice (order §60) */
+  split_days?: number;
   has_lodging: boolean;
   lodging_periods_count: number;
   weekly_detail: TravelWeekDetail[];
@@ -458,6 +466,25 @@ export interface MealAllowanceResult {
   grand_total_nights: number;
   grand_total_value: number;
   claim_before_deductions: number;
+}
+
+// Seniority bonus (תוספת ותק) by the industry order
+export interface SeniorityBonusMonthDetail {
+  month: [number, number];
+  effective_period_id: string;
+  completed_years: number;
+  counted_years: number;
+  rate: number;
+  base: number;
+  claim_amount: number;
+}
+
+export interface SeniorityBonusResult {
+  entitled: boolean;
+  industry: string;
+  unit: string;  // "hour" | "month_fixed" | "percent"
+  monthly_breakdown: SeniorityBonusMonthDetail[];
+  grand_total: number;
 }
 
 export interface FreezePeriodApplied {
@@ -572,6 +599,10 @@ export interface PeriodMonthRecord {
   minimum_wage_value: number;
   minimum_wage_type: string;
   minimum_applied: boolean;
+  /** Construction: "tariff" when the order's tariff wage (industry minimum) was higher */
+  minimum_source?: string;
+  tariff_grade?: number | null;
+  tariff_monthly?: number | null;
   /** Daily / per-shift wage by the regular day, but no day length holds a majority of the pattern's days */
   no_regular_day?: boolean;
   minimum_gap: number;

@@ -193,6 +193,7 @@ def compute_travel(
     shifts: list[Shift],
     get_travel_rate: Callable[[str, Decimal | None, date], Decimal],
     right_enabled: bool,
+    split_day_double: bool = False,
 ) -> TravelData:
     """Compute travel allowance.
 
@@ -204,6 +205,8 @@ def compute_travel(
         shifts: List of Shift objects from OT pipeline
         get_travel_rate: Function to look up travel rate
         right_enabled: Whether travel right is enabled
+        split_day_double: The industry order pays a split work day (two separate shifts on
+            the same date) twice (halls order §60, travel/SKILL.md §Split Day)
 
     Returns:
         TravelData with all calculation results
@@ -307,6 +310,15 @@ def compute_travel(
             if s.assigned_day is not None
         })
 
+    # Split work days: dates with two or more separate shifts (halls order §60)
+    split_dates: set[date] = set()
+    if split_day_double:
+        shifts_per_date: dict[date, int] = defaultdict(int)
+        for s in shifts:
+            if s.assigned_day is not None:
+                shifts_per_date[s.assigned_day] += 1
+        split_dates = {d for d, k in shifts_per_date.items() if k >= 2}
+
     rate_cache: dict[date, Decimal] = {}
 
     def rate_on(d: date) -> Decimal:
@@ -397,6 +409,9 @@ def compute_travel(
                     monthly_aggregates[month_key]["work_days"] += 1
                     if n == 0:
                         continue
+                    if d in split_dates:
+                        n *= 2
+                        result.split_days += 1
                     value = Decimal(n) * rate_on(d)
                     week_travel_days += n
                     week_travel_value += value

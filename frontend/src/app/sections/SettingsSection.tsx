@@ -70,6 +70,7 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               <Select.Option value="metal">מתכת, חשמל ואלקטרוניקה</Select.Option>
               <Select.Option value="wood">עץ</Select.Option>
               <Select.Option value="garages">מוסכים</Select.Option>
+              <Select.Option value="halls">אולמות וגני אירועים</Select.Option>
             </Select>
           </Form.Item>
           {(formData.industry === 'wood' || formData.industry === 'wood_large') && (

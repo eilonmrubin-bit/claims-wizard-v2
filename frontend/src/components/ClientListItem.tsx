@@ -104,8 +104,8 @@ export default function ClientListItem({
             {item.has_results && (
               // The buttons act on their own: a click or a key on them does not open the client
               <div className="export-buttons case-list-exports" onClick={stop} onKeyDown={stop}>
-                <ClaimExportButton load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} />
-                <ExcelExportButton load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} />
+                <ClaimExportButton load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} caseName={item.case_name} caseId={item.case_id} />
+                <ExcelExportButton load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} caseName={item.case_name} caseId={item.case_id} />
               </div>
             )}
           </Space>

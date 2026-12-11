@@ -584,6 +584,7 @@ function App() {
           <ResultsView
             ssot={result}
             input={formData}
+            caseId={autoSave.caseId}
             vacationUsedDays={readUsedDays(formData.right_specific_inputs)}
             recalculating={loading}
             onApplyVacationUsedDays={(next) => {

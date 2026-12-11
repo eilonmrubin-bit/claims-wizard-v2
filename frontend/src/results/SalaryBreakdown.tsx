@@ -47,6 +47,8 @@ interface SalaryPeriodRow {
   salaryGrossAmount: number;
   minimumWageValue: number;
   minimumApplied: boolean;
+  minimumSource?: string;
+  tariffGrade?: number | null;
   minimumGap: number;
   effectiveAmount: number;
   salaryHourly: number;
@@ -74,6 +76,7 @@ const consolidateRecords = (records: PeriodMonthRecord[]): SalaryPeriodRow[] => 
       || rec.effective_period_id !== current.periodId
       || rec.salary_input_amount !== current.salaryInputAmount
       || rec.minimum_applied !== current.minimumApplied
+      || rec.minimum_source !== current.minimumSource
       || (rec.minimum_applied && rec.minimum_wage_value !== current.minimumWageValue)
       || rec.effective_amount !== current.effectiveAmount;
 
@@ -90,6 +93,8 @@ const consolidateRecords = (records: PeriodMonthRecord[]): SalaryPeriodRow[] => 
         salaryGrossAmount: rec.salary_gross_amount,
         minimumWageValue: rec.minimum_wage_value,
         minimumApplied: rec.minimum_applied,
+        minimumSource: rec.minimum_source,
+        tariffGrade: rec.tariff_grade,
         minimumGap: rec.minimum_gap,
         effectiveAmount: rec.effective_amount,
         salaryHourly: rec.salary_hourly,
@@ -163,7 +168,9 @@ export const SalaryBreakdown: React.FC<{
           </div>
           {row.minimumApplied && (
             <Alert
-              message={`השכר היה נמוך משכר המינימום, ולכן החישוב נעשה לפי שכר המינימום (${formatCurrency(row.minimumWageValue)}).`}
+              message={row.minimumSource === 'tariff'
+                ? `השכר היה נמוך מהשכר התעריפי בענף הבנייה (דרגה ${row.tariffGrade ?? 1}), ולכן החישוב נעשה לפי השכר התעריפי (${formatCurrency(row.minimumWageValue)}).`
+                : `השכר היה נמוך משכר המינימום, ולכן החישוב נעשה לפי שכר המינימום (${formatCurrency(row.minimumWageValue)}).`}
               type="warning"
               showIcon
               icon={<WarningOutlined />}
@@ -294,7 +301,9 @@ export const SalaryBreakdown: React.FC<{
       <NoRegularDayAlert records={periodMonthRecords} />
       {hasAnyMinimumApplied && (
         <Alert
-          message="בחלק מהתקופה השכר היה נמוך משכר המינימום, ולכן החישוב נעשה לפי שכר המינימום."
+          message={periodMonthRecords.some(r => r.minimum_applied && r.minimum_source === 'tariff')
+            ? 'בחלק מהתקופה השכר היה נמוך משכר המינימום או מהשכר התעריפי בענף הבנייה, ולכן החישוב נעשה לפיהם.'
+            : 'בחלק מהתקופה השכר היה נמוך משכר המינימום, ולכן החישוב נעשה לפי שכר המינימום.'}
           type="warning"
           showIcon
           icon={<WarningOutlined />}

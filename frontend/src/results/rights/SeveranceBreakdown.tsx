@@ -49,6 +49,7 @@ export const SeveranceBreakdown: React.FC<{
     wood_large: 'עץ (מעל 20 עובדים)',
     garages: 'מוסכים',
     gardening: 'גננות ונוי',
+    halls: 'אולמות וגני אירועים',
     cleaning: 'ניקיון',
   };
 
