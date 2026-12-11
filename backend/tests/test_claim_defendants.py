@@ -31,9 +31,10 @@ class TestCompanyAndOwner:
         assert any(p.strip() == "2. משה כהן ת.ז 012345678" for p in ps)
         assert any(p.strip() == "הנתבעים" for p in ps)
 
-    def test_roles_after_birth_paragraph(self):
+    def test_roles_after_employment_paragraph(self):
+        """The employment sentence belongs to the plaintiff's item in the template."""
         ps = _ps(**COMPANY_AND_OWNER)
-        i = next(i for i, p in enumerate(ps) if p.startswith("התובע, יליד"))
+        i = next(i for i, p in enumerate(ps) if p.startswith("התובע עבד בשרות"))
         assert ps[i + 1] == 'הנתבעת 1 הינה חברה בע"מ העוסקת ב[תחום העיסוק].'
         assert ps[i + 2] == "הנתבע 2 הינו בעל המניות ומנהלה של הנתבעת 1."
 
@@ -52,6 +53,7 @@ class TestCompanyAndOwner:
         h = ps.index("עילות תביעה אישיות כנגד הנתבע 2:")
         assert ps.index("העילות:") > h
         assert "להרים את מסך ההתאגדות של הנתבעת 1 כנגד הנתבע 2 ולחייבו" in ps[h + 4]
+        assert not any("\u2060" in p for p in ps)
 
     def test_exemplary_damages_jointly(self):
         ps = _ps(**COMPANY_AND_OWNER, claim_document={"payslips": "none"})

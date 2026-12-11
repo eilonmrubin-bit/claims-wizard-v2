@@ -135,11 +135,6 @@ def _rewrite_para(p: ET.Element, rules: list[tuple[re.Pattern, str]], scoped: bo
             _replace_span(p, m.start(), m.end(), m.expand(rep))
 
 
-def plaintiff_rewrite(p: ET.Element, plaintiff_female: bool) -> None:
-    """The plaintiff's gender only, for a paragraph added after apply_gender."""
-    _rewrite_para(p, _compile(plaintiff_rules(plaintiff_female)), scoped=True)
-
-
 def apply_gender(root: ET.Element, plaintiff_female: bool, defendant_male: bool,
                  defendants_plural: bool = False, defendants_female: bool = False) -> None:
     plaintiff = _compile(plaintiff_rules(plaintiff_female))

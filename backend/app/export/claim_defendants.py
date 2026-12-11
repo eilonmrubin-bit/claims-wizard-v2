@@ -22,7 +22,6 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from app.export.claim_grammar import plaintiff_rewrite
 
 if TYPE_CHECKING:  # pragma: no cover
     from .claim_docx import Builder
@@ -229,28 +228,40 @@ def joint_requests(b: "Builder", parties: list[Party]) -> None:
                                  f"(בצירוף הצמדה וריבית כחוק) וזאת מכל {word} ביחד ולחוד")
 
 
-def insert_roles(b: "Builder", parties: list[Party], plaintiff_female: bool) -> None:
-    """After the grammar pass: the role paragraphs after "התובע, יליד", and the personal
-    causes section before "העילות". Written in their final form (defendant numbers are
-    not touched by the plural pass); only the plaintiff's gender is applied to them."""
+WJ = "\u2060"  # word joiner: keeps "הנתבעת 1" out of the plural pass; removed after it
+
+
+def protect(text: str) -> str:
+    """"הנתבעת 1" stays as written through the grammar pass (the plaintiff's gender still
+    applies to the rest of the sentence)."""
+    return text.replace("נתבע", WJ + "נתבע")
+
+
+def unprotect(root: ET.Element) -> None:
+    from .claim_docx import q
+
+    for t in root.iter(q("t")):
+        if t.text and WJ in t.text:
+            t.text = t.text.replace(WJ, "")
+
+
+def insert_roles(b: "Builder", parties: list[Party]) -> None:
+    """Before the grammar pass and before item numbers are referenced: the role paragraphs
+    after the employment paragraph (part of the plaintiff's item in the template), and the
+    personal causes section after the normative framework, before "העילות"."""
+    from .claim_docx import clone_para, first_rpr
+
     dd = b.doc
     birth = dd.starts("התובע, יליד")
-    if birth is None:
-        birth = dd.starts("התובעת, ילידת")
-    if birth is not None:
-        from .claim_docx import clone_para, first_rpr
-
+    work = dd.starts("התובע עבד בשרות")
+    if birth is not None and work is not None:
         rpr = first_rpr(birth)
-        new = [clone_para(birth, [(t, rpr)]) for t in role_paragraphs(parties)]
-        for p in new:
-            plaintiff_rewrite(p, plaintiff_female)
+        new = [clone_para(birth, [(protect(t), rpr)]) for t in role_paragraphs(parties)]
         if new:
-            dd.insert_after(birth, new)
+            dd.insert_after(work, new)
     veil = veil_section(parties)
     causes = dd.starts("העילות")
     if veil is not None and causes is not None:
         heading, items = veil
-        new = [b.heading(heading)] + [b.item(t) for t in items]
-        for p in new:
-            plaintiff_rewrite(p, plaintiff_female)
+        new = [b.heading(protect(heading))] + [b.item(protect(t)) for t in items]
         dd.insert_before(causes, new)
