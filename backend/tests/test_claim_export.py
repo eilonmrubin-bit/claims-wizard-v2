@@ -1213,6 +1213,11 @@ class TestOfficeWording:
         assert "להעברת נטל הראיה" not in _text(_export(self._ssot(termination_reason="fired")))
         text = _text(_export(self._ssot(termination_reason="fired", claim_document={"payslips": "fictitious"})))
         assert "שכן הנתבעת הנפיקה עבורו תלושי שכר פיקטיביים." in text
+        text = _text(_export(self._ssot(termination_reason="fired", claim_document={"no_employment_notice": True})))
+        assert "שכן הנתבעת לא מסרה לידיו טופס הודעה לעובד כנדרש בחוק." in text
+        text = _text(_export(self._ssot(termination_reason="fired", claim_document={
+            "payslips": "none", "no_employment_notice": True})))
+        assert "שכן הנתבעת לא הנפיקה עבורו תלושי שכר ולא מסרה לידיו טופס הודעה לעובד כנדרש בחוק." in text
 
     def test_holidays_basis_by_industry(self):
         con = _text(_export(self._ssot(termination_reason="fired")))
