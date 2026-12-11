@@ -170,6 +170,11 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
             n = float(t["absence_divisor_days"])
             method.append(f"שכר חודשי שקוצץ על כל יום היעדרות ({fmt_d(d(t.get('start')))}–{fmt_d(d(t.get('end')))}): "
                           f"שווי יום = השכר החודשי ÷ {n:g} ימים.")
+    temp = [(y, t) for y in h["per_year"] for t in y.get("temp_pay_months") or []]
+    if temp:
+        rate = float(temp[0][1]["rate"])
+        method.append(f"עובד זמני (ששת החודשים הראשונים): {rate * 100:g}% מהשכר החודשי הרגיל לכל חודש, "
+                      "במקום דמי חגים. בעמודת השווי מופיע השכר החודשי.")
     rs.header(method, ctx.lim_line("general"))
     rs.table([Col("year", "שנה", 8), Col("name", "חג", 18), Col("date", "תאריך", 12, FMT_DATE),
               Col("dow", "יום", 9), Col("value", "שווי יום (₪)", 12, FMT_MONEY),
@@ -180,6 +185,17 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
     lim_claim = ctx.per_right_lim.get("holidays", {}).get("claimable_amount")
     pending_election = []
     for y in h["per_year"]:
+        # Temporary worker's monthly pay instead of holidays (agriculture / gardening, holidays SKILL):
+        # monthly, a month cut by the limitation is split like pension
+        for t in y.get("temp_pay_months") or []:
+            s, e = month_bounds(t["month"])
+            fr = ctx.frac(s, e)
+            rs.add({"year": y["year"], "name": f"עובד זמני – {float(t['rate']) * 100:g}% מהשכר",
+                    "date": f"{s.month:02d}.{s.year}", "dow": "", "value": t["monthly_wage"],
+                    "amount": (lambda q: lambda r, L: f"={L['value']}{r}*{q!r}")(float(t["rate"])),
+                    "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
+            full += t["amount"]
+            claim += t["amount"] * fr
         for hd in y["holidays"]:
             if not hd.get("entitled") or not hd.get("claim_amount"):
                 continue

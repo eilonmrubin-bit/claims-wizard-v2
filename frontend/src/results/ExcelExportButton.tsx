@@ -73,3 +73,10 @@ export const ExcelExportButton: React.FC<Props> = ({
     </span>
   );
 };
+
+/** The detailed file for the affidavits stage: overtime shift by shift (user, 11.12.2026). */
+export const DETAILED_EXCEL = {
+  endpoint: '/export/excel/detailed',
+  label: 'פירוט חישובים לתצהיר',
+  filePrefix: 'פירוט חישובים לתצהיר',
+} as const;

@@ -1642,6 +1642,28 @@ def export_excel_endpoint(payload: dict[str, Any] = Body(...)):
     )
 
 
+@app.post("/export/excel/detailed")
+def export_detailed_endpoint(payload: dict[str, Any] = Body(...)):
+    """The detailed Excel for the affidavits stage (פירוט חישובים): as the appendix, with
+    overtime shift by shift. Same totals; a separate file per client (kind "detailed")."""
+    from .export.excel_appendix import build_appendix
+
+    ssot = payload.get("ssot") if isinstance(payload, dict) else None
+    if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
+        raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
+    try:
+        content, problems = build_appendix(ssot, kind="detailed")
+    except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
+        raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את הקובץ: {e}")
+    return _deliver_export(
+        content,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        payload,
+        {"X-Appendix-Mismatch": str(len(problems))},
+        kind="detailed",
+    )
+
+
 @app.post("/export/excel/alternatives")
 def export_alternatives_endpoint(payload: dict[str, Any] = Body(...)):
     """Separate Excel of the overtime alternative calculations (negotiation only)."""
