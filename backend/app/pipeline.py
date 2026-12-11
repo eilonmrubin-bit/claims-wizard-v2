@@ -193,6 +193,16 @@ def _remove_holidays_from_pattern(daily_records) -> list:
     return removed
 
 
+def _seniority_bonus_by_month(sb) -> dict | None:
+    """Seniority bonus due per month (cleaning pension base, pension/SKILL.md)."""
+    if not sb or not sb.entitled:
+        return None
+    out: dict = {}
+    for mb in sb.monthly_breakdown:
+        out[mb.month] = out.get(mb.month, Decimal("0")) + mb.claim_amount
+    return out
+
+
 def _right_enabled(ssot, right_id: str) -> bool:
     """Whether the user claims this right (right_toggles.<right>.enabled, default on)."""
     return (ssot.input.right_toggles or {}).get(right_id, {}).get("enabled", True) is not False
@@ -1025,6 +1035,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 recreation_annual_by_month=_recreation_annual_by_month(ssot, recreation_for_other_rights),
                 travel_by_month=({mb.month: mb.claim_amount for mb in travel_res.monthly_breakdown}
                                  if travel_res else None),
+                seniority_bonus_by_month=_seniority_bonus_by_month(ssot.rights_results.seniority_bonus),
             )
             ssot.rights_results.pension = pension_result
 

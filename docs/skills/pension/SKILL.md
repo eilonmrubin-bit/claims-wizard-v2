@@ -89,8 +89,9 @@ Source: cleaning extension order 2014 (Y.P. 6759 p.3942) §9(b), periods from 1.
 | Recreation: full-time annual recreation value ÷ 12 × job_scope (same base as the severance and training-fund recreation additions, `_recreation_annual_by_month`) | 7.5% | `recreation_base` → `recreation_addition` |
 | Full pay for overtime AND rest-day work: Σ hours × rate_multiplier × hourly_wage over pricing parts with `tier > 0` or `in_rest`, × job_scope (same formula as the severance OT addition, helper `app/utils/ot_pay.py`) | 7.5% | `ot_base` → `ot_addition` |
 | Travel allowance due for the month (`travel.monthly_breakdown[].claim_amount`) | 5% | `travel_base` → `travel_addition` |
+| Seniority bonus due for the month (`seniority_bonus.monthly_breakdown[].claim_amount`, §9(b)(1) lists תוספת ותק; user decision 11.12.2026) | 7.5% | `seniority_bonus_base` → `seniority_bonus_addition` |
 
-`month_value = base_value + recreation_addition + ot_addition + travel_addition` (limitation and deductions work on month_value as before). Pension therefore runs AFTER travel in the pipeline. The 7% rate for periods up to 30.6.2015 is not modelled (no open case reaches back before 2018). Employee shares are never claimed. Other industries: the additions are 0.
+`month_value = base_value + recreation_addition + ot_addition + travel_addition + seniority_bonus_addition` (limitation and deductions work on month_value as before). Pension therefore runs AFTER travel in the pipeline. The 7% rate for periods up to 30.6.2015 is not modelled (no open case reaches back before 2018). Employee shares are never claimed. Other industries: the additions are 0.
 
 ---
 

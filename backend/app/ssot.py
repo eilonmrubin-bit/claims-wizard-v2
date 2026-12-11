@@ -1050,6 +1050,8 @@ class PensionMonthData:
     ot_addition: Decimal = Decimal("0")  # ot_base × 7.5%
     travel_base: Decimal = Decimal("0")  # travel allowance due for the month
     travel_addition: Decimal = Decimal("0")  # travel_base × 5%
+    seniority_bonus_base: Decimal = Decimal("0")  # seniority bonus due for the month
+    seniority_bonus_addition: Decimal = Decimal("0")  # × 7.5% (§9(b)(1), user 11.12.2026)
     month_value: Decimal = Decimal("0")  # base_value + the additions
 
 

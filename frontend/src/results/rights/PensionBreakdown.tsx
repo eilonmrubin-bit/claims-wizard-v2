@@ -104,7 +104,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
 
   // Cleaning order §9(b): pension also on recreation, OT / rest-day pay and travel
   const hasAdditions = pension.months.some(m =>
-    (m.recreation_addition ?? 0) + (m.ot_addition ?? 0) + (m.travel_addition ?? 0) > 0);
+    (m.recreation_addition ?? 0) + (m.ot_addition ?? 0) + (m.travel_addition ?? 0) + (m.seniority_bonus_addition ?? 0) > 0);
 
   // Month columns for expanded view
   const monthColumns = [
@@ -167,6 +167,14 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
         width: 110,
         render: (_: unknown, record: PensionMonthData) => (
           <span className="ltr-number">{formatCurrency(record.ot_addition ?? 0)}</span>
+        ),
+      },
+      {
+        title: 'על תוספת ותק',
+        key: 'sb',
+        width: 90,
+        render: (_: unknown, record: PensionMonthData) => (
+          <span className="ltr-number">{formatCurrency(record.seniority_bonus_addition ?? 0)}</span>
         ),
       },
       {
@@ -333,7 +341,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
           type="info"
           showIcon
           style={{ marginBottom: 12 }}
-          message="לפי סעיף 9 לצו ההרחבה בענף הניקיון, ההפרשה לפנסיה היא גם על דמי ההבראה (7.5%), על התשלום בעד שעות נוספות ועבודה ביום המנוחה (7.5%) ועל דמי הנסיעה (5%)."
+          message="לפי סעיף 9 לצו ההרחבה בענף הניקיון, ההפרשה לפנסיה היא גם על דמי ההבראה (7.5%), על התשלום בעד שעות נוספות ועבודה ביום המנוחה (7.5%) ועל דמי הנסיעה (5%), וגם על תוספת הוותק (7.5%)."
         />
       )}
       {expiredYears.length > 0 && (

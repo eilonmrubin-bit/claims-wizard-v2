@@ -8,7 +8,7 @@ description: Seniority bonus (תוספת ותק) by an industry's extension orde
 ## Source and decisions
 - **Cleaning** (user decision 11.12.2026): order 2014 (Y.P. 6759 p.3942) §7: 0.35 ₪ for every work hour from the 2nd year of work, 0.46 ₪ from the 6th year. §7(b): seniority at the employer or at the service recipient → **employer seniority**. Amounts **nominal** (no indexation, like the agriculture appendix-B decision).
 - Other industries (metal 0.5% × years cap 30, garages 1% × years cap 30, agriculture/gardening 17.50 ₪ × years cap 13) are drafted in the new-industries thread and need the user's approval before an entry is added.
-- The bonus is a separate claimed right. It is NOT added to the base of other rights (pension, severance, vacation…), not even where an order lists it in a base (cleaning §9(b)(1)) — open question for the user.
+- The bonus is a separate claimed right. Cleaning: 7.5% pension on it (§9(b)(1), user decision 11.12.2026, pension/SKILL.md). It is not added to the base of any other right.
 
 ## Configuration — settings.json `seniority_bonus_config.industries.<industry>`
 | key | meaning |

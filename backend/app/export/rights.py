@@ -260,7 +260,7 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
     if not p or not p.get("entitled") or not p.get("grand_total_value"):
         return None
     # Cleaning order §9(b): contributions also on recreation, OT / rest-day pay and travel
-    adds = ("recreation_addition", "ot_addition", "travel_addition")
+    adds = ("recreation_addition", "ot_addition", "travel_addition", "seniority_bonus_addition")
     has_adds = any(float(it.get(k) or 0) > 0 for it in p["months"] for k in adds)
     method = ["לכל חודש: שכר חודשי × היקף המשרה × שיעור הפרשת המעסיק. חודשים רצופים זהים מוצגים בשורה אחת.",
               "בחודש חלקי היקף המשרה משקף את ימי ההעסקה בחודש."]
@@ -268,21 +268,22 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
                   Col("rate", "שיעור הפרשה", 9, FMT_PCT)]
     if has_adds:
         method.append("ניקיון (סעיף 9 לצו ההרחבה): בנוסף, לכל חודש 7.5% מדמי ההבראה, 7.5% מהתשלום בעד שעות "
-                      "נוספות ועבודה ביום המנוחה ו-5% מדמי הנסיעה (הסכומים החודשיים בעמודות).")
+                      "נוספות ועבודה ביום המנוחה ו-5% מדמי הנסיעה, ו-7.5% מתוספת הוותק (הסכומים החודשיים בעמודות).")
         value_cols += [Col("rec", "על הבראה (₪)", 11, FMT_MONEY), Col("ot", "על ש\"נ ומנוחה (₪)", 11, FMT_MONEY),
-                       Col("travel", "על נסיעות (₪)", 11, FMT_MONEY)]
+                       Col("travel", "על נסיעות (₪)", 11, FMT_MONEY),
+                       Col("sb", "על תוספת ותק (₪)", 11, FMT_MONEY)]
 
     def amount_formula(r, L):
         f = f"={L['n']}{r}*{L['salary']}{r}*{L['scope']}{r}*{L['rate']}{r}"
         if has_adds:
-            f += f"+{L['n']}{r}*({L['rec']}{r}+{L['ot']}{r}+{L['travel']}{r})"
+            f += f"+{L['n']}{r}*({L['rec']}{r}+{L['ot']}{r}+{L['travel']}{r}+{L['sb']}{r})"
         return f
 
     def row_values(it):
         v = {"salary": it["salary_monthly"], "scope": it["job_scope"], "rate": it["pension_rate"]}
         if has_adds:
             v.update(rec=it.get("recreation_addition") or 0, ot=it.get("ot_addition") or 0,
-                     travel=it.get("travel_addition") or 0)
+                     travel=it.get("travel_addition") or 0, sb=it.get("seniority_bonus_addition") or 0)
         return v
 
     rs, full, claim = _monthly_grouped_sheet(

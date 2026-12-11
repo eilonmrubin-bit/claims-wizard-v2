@@ -400,6 +400,16 @@ class TestCleaningHalfYear:
                     + D(350) * D("0.075")
                     + D(126) * D("22.60") * D("0.05"))                     # 4,382.15
 
+    def test_pension_on_seniority_bonus(self):
+        """Cleaning §9(b)(1) (user decision 11.12.2026): 7.5% also on the seniority bonus."""
+        s = run(date(2022, 1, 1), date(2024, 12, 31), filing=date(2025, 6, 1), industry="cleaning")
+        bonus = {}
+        for mb in s.rights_results.seniority_bonus.monthly_breakdown:
+            bonus[mb.month] = bonus.get(mb.month, D(0)) + mb.claim_amount
+        for m in s.rights_results.pension.months:
+            assert m.seniority_bonus_addition == bonus.get(m.month, D(0)) * D("0.075")
+        assert any(m.seniority_bonus_addition > 0 for m in s.rights_results.pension.months)
+
     def test_pension_salary_part_unchanged(self):
         s = run(date(2024, 1, 1), date(2024, 6, 30), filing=date(2025, 6, 1), industry="cleaning")
         assert all(near(m.base_value, D(9100) * D("0.075")) for m in s.rights_results.pension.months)

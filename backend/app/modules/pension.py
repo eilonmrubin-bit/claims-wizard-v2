@@ -24,6 +24,8 @@ CLEANING_PENSION_ADDITIONS = {
     "recreation": Decimal("0.075"),
     "ot": Decimal("0.075"),
     "travel": Decimal("0.05"),
+    # §9(b)(1) lists the seniority bonus in the base (user decision 11.12.2026)
+    "seniority_bonus": Decimal("0.075"),
 }
 
 
@@ -75,6 +77,7 @@ def compute_pension(
     shifts: list[Shift] | None = None,
     recreation_annual_by_month: dict[tuple[int, int], Decimal] | None = None,
     travel_by_month: dict[tuple[int, int], Decimal] | None = None,
+    seniority_bonus_by_month: dict[tuple[int, int], Decimal] | None = None,
 ) -> PensionResult:
     """Compute pension entitlement.
 
@@ -141,7 +144,11 @@ def compute_pension(
             if travel_by_month:
                 md.travel_base = travel_by_month.get(m, Decimal("0"))
                 md.travel_addition = md.travel_base * add["travel"]
-        md.month_value = base_value + md.recreation_addition + md.ot_addition + md.travel_addition
+            if seniority_bonus_by_month:
+                md.seniority_bonus_base = seniority_bonus_by_month.get(m, Decimal("0"))
+                md.seniority_bonus_addition = md.seniority_bonus_base * add["seniority_bonus"]
+        md.month_value = (base_value + md.recreation_addition + md.ot_addition + md.travel_addition
+                          + md.seniority_bonus_addition)
         grand_total += md.month_value
         result_months.append(md)
 

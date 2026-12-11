@@ -360,6 +360,7 @@ export interface PensionMonthData {
   recreation_addition?: number;
   ot_addition?: number;
   travel_addition?: number;
+  seniority_bonus_addition?: number;
   month_value: number;
 }
 
