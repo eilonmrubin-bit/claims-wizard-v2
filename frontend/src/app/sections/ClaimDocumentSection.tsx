@@ -180,7 +180,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
               onChange={(e) => updateNestedField('claim_document', 'no_employment_notice', e.target.checked)}
             >
               <HelpLabel
-                text="העובד לא חתם על הסכם עבודה, ולא קיבל הודעה על תנאי העבודה"
+                text="העובד לא קיבל בכלל הסכם עבודה ו/או הודעה לעובד ו/או לא חתם"
                 help={fieldHelp.claimNotice}
               />
             </Checkbox>
