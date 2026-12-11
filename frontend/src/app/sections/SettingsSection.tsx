@@ -1,4 +1,4 @@
-import { Form, Select, Row, Col, Switch } from 'antd';
+import { Form, Select, Row, Col, Switch, Radio } from 'antd';
 import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
 import { HelpLabel } from '../../components/Help';
@@ -50,14 +50,14 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
         <Col span={6}>
           <Form.Item label={<HelpLabel text="ענף" help={fieldHelp.industry} />}>
             <Select
-              value={formData.industry}
+              value={formData.industry === 'wood_large' ? 'wood' : formData.industry}
               onChange={(v) => {
                 if (v === formData.industry) return;
                 updateField('industry', v);
                 // Training fund default per industry (training-fund/SKILL.md): on where the
-                // industry has a training fund (construction, cleaning); off for general
-                // (custom tiers only) and agriculture (regular workers are not eligible)
-                const hasTrainingFund = v === 'construction' || v === 'cleaning';
+                // industry order sets a rate (construction, cleaning, agriculture, gardening);
+                // off where only a personal contract creates it (custom tiers)
+                const hasTrainingFund = ['construction', 'cleaning', 'agriculture', 'gardening'].includes(v);
                 updateRightToggle('training_fund', 'enabled', hasTrainingFund);
               }}
               style={{ width: '100%' }}
@@ -66,8 +66,23 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               <Select.Option value="construction">בנייה</Select.Option>
               <Select.Option value="cleaning">ניקיון</Select.Option>
               <Select.Option value="agriculture">חקלאות</Select.Option>
+              <Select.Option value="gardening">גננות ונוי</Select.Option>
+              <Select.Option value="metal">מתכת, חשמל ואלקטרוניקה</Select.Option>
+              <Select.Option value="wood">עץ</Select.Option>
+              <Select.Option value="garages">מוסכים</Select.Option>
             </Select>
           </Form.Item>
+          {(formData.industry === 'wood' || formData.industry === 'wood_large') && (
+            <Form.Item label={<HelpLabel text="גודל המעסיק" help={fieldHelp.woodEmployerSize} />}>
+              <Radio.Group
+                value={formData.industry}
+                onChange={(e) => updateField('industry', e.target.value)}
+              >
+                <Radio.Button value="wood">עד 20 עובדים</Radio.Button>
+                <Radio.Button value="wood_large">מעל 20 עובדים</Radio.Button>
+              </Radio.Group>
+            </Form.Item>
+          )}
         </Col>
         <Col span={6}>
           <Form.Item

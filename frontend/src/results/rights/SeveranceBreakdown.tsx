@@ -43,6 +43,11 @@ export const SeveranceBreakdown: React.FC<{
     general: 'כללי',
     construction: 'בנייה',
     agriculture: 'חקלאות',
+    metal: 'מתכת, חשמל ואלקטרוניקה',
+    wood: 'עץ (עד 20 עובדים)',
+    wood_large: 'עץ (מעל 20 עובדים)',
+    garages: 'מוסכים',
+    gardening: 'גננות ונוי',
     cleaning: 'ניקיון',
   };
 

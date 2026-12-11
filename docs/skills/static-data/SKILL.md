@@ -279,7 +279,7 @@ cleaning,2023-07-01,451.50
 
 | עמודה | סוג | תיאור |
 |-------|------|-------|
-| `industry` | string | general / construction / agriculture / cleaning |
+| `industry` | string | general / construction / agriculture / cleaning / metal / wood / wood_large / garages / gardening |
 | `effective_date` | date | תאריך תחילת תוקף |
 | `value` | decimal | ערך יום הבראה (₪) — מגזר פרטי |
 

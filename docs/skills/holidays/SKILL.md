@@ -87,7 +87,27 @@ Sukkot = 2 paid days: ט"ו תשרי and כ"ב תשרי (שמיני עצרת). �
 
 Plus, **construction industry only**: **יום בחירה** — 1 additional entitled day per year (not tied to a specific date). Source: צו ההרחבה בענף הבנייה; the general extension order and the cleaning order have no such day (https://www.kolzchut.org.il/he/דמי_חגים).
 
-**Total maximum per year: 9 days (general, cleaning, agriculture); 10 days in construction** (9 holidays + 1 election day).
+**Total maximum per year: 9 days (general, cleaning); 10 days in construction** (9 holidays + 1 election day) and in the industries below.
+
+## §Industry Rules (user decisions 11.12.2026)
+
+Sources: official Yalkut HaPirsumim scans (project files new-industries/sources). Code: `HOLIDAY_INDUSTRY_RULES` in `modules/holidays.py`; the pipeline builds the gate from it.
+
+| Industry | Days | Gate | Rest day / eve of rest | Source |
+|---|---|---|---|---|
+| general, cleaning | 9 | 3 months, no retroactivity | excluded | general order |
+| construction | 9 + election day | 3 months | excluded | construction order |
+| metal | 9 + a day of choice | 3 months | excluded | Y.P. 5332, ch. 6 C |
+| garages | 9 + the worker's choice day | 3 months | **paid** (also on Shabbat) | Y.P. 4364, ch. 10 |
+| wood_large (>20 workers) | 9 + a day of choice | **none** (from day one) | **paid** | Y.P. 3292, CA 7153/85 |
+| wood (≤20 workers, default) | 9 + **1 May** (a dated holiday, 01.05) | **75 actual work days, then retroactive** to the start of the continuous employment | excluded ("not on Shabbat") | Y.P. 3292, CA 7137/85 §13 |
+| agriculture, gardening | 9 + a day of choice (= 10 a year, §28(a)) | **6 months**, no retroactivity | **paid** | Y.P. 4965, §28 |
+
+- The day of choice has no date: it is computed exactly like construction's election day (same fields `election_day_*`, value = the highest daily salary of the year, limitation by the year's share). `HolidaysResult.extra_day_kind` = "election" (construction) | "choice".
+- "work_days" gate: actual work days = daily records with shift templates (or a holiday removed from the pattern), counted inside each continuous employment (a break over 6 months starts a new count). Not reached → no holiday at all.
+- **Agriculture / gardening temporary worker (§28(c)):** every month that starts before the 6-month gate gets **2% of the regular monthly wage** (full-time `salary_monthly` weighted like pension × job scope) instead of holidays: `HolidayYearResult.temp_pay_months` / `temp_pay_total`, added to the year's `total_claim`. Limitation: monthly, boundary month split (like pension). The claim adds a line "תקופת עובד זמני (ששת החודשים הראשונים): 2% משכרו הרגיל".
+- A monthly-salaried worker stays excluded by default in every industry (§Monthly-Salaried Worker).
+- Not implemented (orders' conditions the app does not track): working the day before / after a holiday.
 
 ---
 

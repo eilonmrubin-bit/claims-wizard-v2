@@ -75,6 +75,18 @@
         "employer_rate": null,
         "employee_rate": null,
         "min_months": 0
+      },
+      "agriculture": {
+        "name": "חקלאות",
+        "employer_rate": 0.01,
+        "employee_rate": null,
+        "min_months": 0
+      },
+      "gardening": {
+        "name": "גננות ונוי",
+        "employer_rate": 0.01,
+        "employee_rate": null,
+        "min_months": 0
       }
     }
   },
@@ -113,6 +125,46 @@
         "ot_addition": false,
         "recreation_addition": false,
         "min_months": 6
+      },
+      "metal": {
+        "name": "מתכת, חשמל ואלקטרוניקה",
+        "severance_rate": 0.08333,
+        "contribution_rate": 0.06,
+        "ot_addition": false,
+        "recreation_addition": false,
+        "min_months": 12
+      },
+      "wood": {
+        "name": "עץ (עד 20 עובדים)",
+        "severance_rate": 0.08333,
+        "contribution_rate": 0.06,
+        "ot_addition": false,
+        "recreation_addition": false,
+        "min_months": 12
+      },
+      "wood_large": {
+        "name": "עץ (מעל 20 עובדים)",
+        "severance_rate": 0.08333,
+        "contribution_rate": 0.06,
+        "ot_addition": false,
+        "recreation_addition": false,
+        "min_months": 12
+      },
+      "garages": {
+        "name": "מוסכים",
+        "severance_rate": 0.08333,
+        "contribution_rate": 0.06,
+        "ot_addition": false,
+        "recreation_addition": false,
+        "min_months": 12
+      },
+      "gardening": {
+        "name": "גננות ונוי",
+        "severance_rate": 0.08333,
+        "contribution_rate": 0.06,
+        "ot_addition": false,
+        "recreation_addition": false,
+        "min_months": 6
       }
     }
   },
@@ -139,6 +191,31 @@
         "name": "חקלאות",
         "requires_distance_input": false,
         "rate_csv": "general"
+      },
+      "metal": {
+        "name": "מתכת, חשמל ואלקטרוניקה",
+        "requires_distance_input": false,
+        "rate_csv": "general"
+      },
+      "wood": {
+        "name": "עץ (עד 20 עובדים)",
+        "requires_distance_input": false,
+        "rate_csv": "general"
+      },
+      "wood_large": {
+        "name": "עץ (מעל 20 עובדים)",
+        "requires_distance_input": false,
+        "rate_csv": "general"
+      },
+      "garages": {
+        "name": "מוסכים",
+        "requires_distance_input": false,
+        "rate_csv": "general"
+      },
+      "gardening": {
+        "name": "גננות ונוי",
+        "requires_distance_input": false,
+        "rate_csv": "general"
       }
     }
   },
@@ -147,7 +224,12 @@
       "general": { "name": "כללי", "waiting_period": true, "seniority_basis": "employer" },
       "construction": { "name": "בניין", "waiting_period": true, "seniority_basis": "industry" },
       "agriculture": { "name": "חקלאות", "waiting_period": true, "seniority_basis": "employer" },
-      "cleaning": { "name": "נקיון", "waiting_period": false, "seniority_basis": "employer" }
+      "cleaning": { "name": "נקיון", "waiting_period": false, "seniority_basis": "employer" },
+      "metal": { "name": "מתכת, חשמל ואלקטרוניקה", "waiting_period": true, "seniority_basis": "employer" },
+      "wood": { "name": "עץ (עד 20 עובדים)", "waiting_period": true, "seniority_basis": "employer" },
+      "wood_large": { "name": "עץ (מעל 20 עובדים)", "waiting_period": true, "seniority_basis": "employer" },
+      "garages": { "name": "מוסכים", "waiting_period": true, "seniority_basis": "employer" },
+      "gardening": { "name": "גננות ונוי", "waiting_period": true, "seniority_basis": "employer" }
     }
   }
 }

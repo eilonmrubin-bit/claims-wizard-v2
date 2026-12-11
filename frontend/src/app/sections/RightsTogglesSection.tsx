@@ -236,9 +236,27 @@ export default function RightsTogglesSection({
               children: (
                 <div>
                   {formData.industry !== 'construction' ? (
-                    <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
-                      דמי הנסיעות מחושבים לפי ימי העבודה כפול התעריף היומי.
-                    </div>
+                    <>
+                      {['wood', 'agriculture', 'gardening'].includes(formData.industry) && (
+                        <Form.Item
+                          label={<HelpLabel text="מחיר נסיעה יומי" help={fieldHelp.travelDailyFare} />}
+                          style={{ marginBottom: 8 }}
+                        >
+                          <InputNumber
+                            min={0}
+                            step={0.5}
+                            value={formData.travel_daily_fare ?? null}
+                            onChange={(v) => updateField('travel_daily_fare', v ?? null)}
+                            addonAfter="₪"
+                            placeholder="לפי התעריף הכללי"
+                            style={{ width: 200 }}
+                          />
+                        </Form.Item>
+                      )}
+                      <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
+                        דמי הנסיעות מחושבים לפי ימי העבודה כפול התעריף היומי.
+                      </div>
+                    </>
                   ) : (
                     <>
                       <Row gutter={16} style={{ marginBottom: 16 }}>

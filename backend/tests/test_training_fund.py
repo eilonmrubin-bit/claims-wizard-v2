@@ -333,40 +333,41 @@ class TestFixture4CustomTiersOverride:
         assert result.claim_before_deductions == Decimal("27000")
 
 
-class TestFixture5AgricultureIneligible:
-    """Fixture 5: Agriculture - ineligible.
+class TestFixture5AgricultureOnePercent:
+    """Agriculture and gardening: 1% of the wage (agriculture order 2001 §38,
+    user decision 11.12.2026; replaces the former "ineligible" fixture)."""
 
-    Input:
-        industry: "agriculture"
-
-    Expected:
-        eligible: false
-        ineligible_reason: "ענף חקלאות — אין זכות אישית לעובד רגיל"
-        No calculation.
-    """
-
-    def test_agriculture_returns_ineligible(self):
+    def _run(self, industry):
         pmrs = [PeriodMonthRecord(
             effective_period_id="ep1",
             month=(2021, 1),
             salary_monthly=Decimal("10000"),
         )]
         mas = [MonthAggregate(month=(2021, 1), job_scope=Decimal("1.0"))]
-
-        result = compute_training_fund(
+        return compute_training_fund(
             period_month_records=pmrs,
             month_aggregates=mas,
             seniority_monthly=[],
-            industry="agriculture",
+            industry=industry,
             is_construction_foreman=False,
             training_fund_tiers=[],
             actual_deposits=Decimal("0"),
         )
 
+    def test_agriculture_one_percent(self):
+        result = self._run("agriculture")
+        assert result.eligible is True
+        assert result.required_total == Decimal("100")
+
+    def test_gardening_one_percent(self):
+        result = self._run("gardening")
+        assert result.eligible is True
+        assert result.required_total == Decimal("100")
+
+    def test_metal_without_contract_ineligible(self):
+        result = self._run("metal")
         assert result.eligible is False
-        assert result.ineligible_reason == "ענף חקלאות — אין זכות אישית לעובד רגיל"
-        assert len(result.monthly_detail) == 0
-        assert result.required_total == Decimal("0")
+        assert "צו ההרחבה בענף" in result.ineligible_reason
 
 
 class TestFixture6GeneralWithoutCustomTiersIneligible:

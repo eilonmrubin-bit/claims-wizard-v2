@@ -162,6 +162,7 @@ Worker must complete the minimum employment period defined for the industry:
 - Construction: 0 (eligible from day one)
 - Cleaning: 0 (eligible from day one)
 - Agriculture: 6 months
+- Gardening: 6 months (agriculture order); metal, wood, wood_large, garages: like general (12 months, 6% contribution) — their orders add nothing the law does not give (user decision 11.12.2026)
 
 Source: `SSOT.total_employment.worked_duration.months_decimal >= config.min_months`.
 

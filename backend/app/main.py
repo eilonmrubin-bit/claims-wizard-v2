@@ -601,6 +601,7 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
             for ps in data.get("pattern_sources", [])
         ] if data.get("pattern_sources") else None,
         travel_distance_km=Decimal(str(data["travel_distance_km"])) if data.get("travel_distance_km") is not None else None,
+        travel_daily_fare=Decimal(str(data["travel_daily_fare"])) if data.get("travel_daily_fare") not in (None, "") else None,
         lodging_input=parse_lodging_input(data.get("lodging_input")),
         is_construction_foreman=bool(data.get("is_construction_foreman", False)),
         overtime_alternatives=[

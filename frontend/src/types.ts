@@ -261,6 +261,8 @@ export interface SSOTInput {
   training_fund_tiers?: TrainingFundTier[];
   // Travel allowance (construction only)
   travel_distance_km?: number | null;
+  /** Wood (up to 20 workers), agriculture, gardening: actual public-transport fare per work day */
+  travel_daily_fare?: number | null;
   lodging_input?: LodgingInput | null;
   // Overtime alternative calculations (negotiation only, never in the claim)
   overtime_alternatives?: OvertimeAlternative[];

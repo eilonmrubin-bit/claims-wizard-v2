@@ -190,8 +190,8 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
         <div>
           {allBeforeSeniority && (
             <Alert
-              message="טרם השלמת 3 חודשי ותק"
-              description="כל החגים בשנה זו חלו לפני שהעובד השלים 3 חודשי ותק אצל הנתבע."
+              message={`טרם השלמת ${holidays.gate_count ?? 3} חודשי ותק`}
+              description={`כל החגים בשנה זו חלו לפני שהעובד השלים ${holidays.gate_count ?? 3} חודשי ותק אצל הנתבע.`}
               type="info"
               showIcon
               style={{ marginBottom: 16 }}
@@ -204,6 +204,20 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
             </ExpiredDrawer>
           )}
           {holidayTable(activeRows)}
+          {(year.temp_pay_months?.length ?? 0) > 0 && (
+            <div style={{ marginTop: 12, fontSize: 13 }}>
+              <div style={{ fontWeight: 500, marginBottom: 4 }}>
+                עובד זמני (לפני תום {holidays.gate_count ?? 6} חודשים): 2% מהשכר החודשי במקום ימי חג
+              </div>
+              {year.temp_pay_months!.map((t) => (
+                <div key={`${t.month[0]}-${t.month[1]}`}>
+                  <span className="ltr-number">{String(t.month[1]).padStart(2, '0')}/{t.month[0]}</span>
+                  {': 2% × '}<span className="ltr-number">{formatCurrency(t.monthly_wage)}</span>
+                  {' = '}<span className="ltr-number">{formatCurrency(t.amount)}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       ),
     };

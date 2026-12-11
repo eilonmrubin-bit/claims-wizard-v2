@@ -50,6 +50,9 @@ For each calendar year Y covered by employment:
 | agriculture  | months at this employer only           |
 | construction | total industry months (ותק ענפי)       |
 | cleaning     | total industry months (ותק ענפי)       |
+| metal, garages | months at this employer (ותק במפעל / במוסך) |
+| wood, wood_large | months at this employer only         |
+| gardening    | months at this employer only           |
 
 **Year rank calculation:**
 ```
@@ -85,7 +88,7 @@ weight_5 = weeks_5day / total_weeks
 weighted_base_days = weight_6 × days_6day + weight_5 × days_5day
 ```
 
-For agriculture: single column (no week-type split), use `days_6day` value for both types.
+For agriculture, gardening, wood and wood_large: single column (no week-type split), use `days_6day` value for both types.
 
 ---
 
@@ -204,6 +207,28 @@ Seniority = years at this employer.
 | 7–9        | 20        |
 | 10         | 24        |
 | 11+        | 26        |
+
+### Metal (מתכת, חשמל ואלקטרוניקה) and Garages (מוסכים) — seniority at this employer
+
+Sources (user decisions 11.12.2026, official Yalkut HaPirsumim scans in project files new-industries/sources): metal 2004 Y.P. 5332 p.86 (CA 7032/2003); wood 1985 Y.P. 3292 p.1201 (≤20 workers CA 7137/85 = `wood`, default; >20 workers CA 7153/85 = `wood_large`); garages 1995 Y.P. 4364 p.1005 (CA 7064/93); agriculture 2001 Y.P. 4965 p.1759 (CA 7018/99, 7012/2000), whose scope includes "גננות נוי ומשתלות" = `gardening`.
+
+Metal ch. 6 D, garages ch. 11 (same table; garages' first year by days worked is covered by the statutory floor):
+
+| ותק (שנים) | 6 ימים | 5 ימים |
+|------------|--------|--------|
+| 1–2        | 12     | 10     |
+| 3–4        | 13     | 11     |
+| 5          | 14     | 12     |
+| 6–8        | 19     | 17     |
+| 9+         | 26     | 23     |
+
+### Wood (עץ) — both orders, seniority at this employer, single column
+
+≤20 workers §14 and >20 workers: 1–2: 12, 3–4: 13, 5: 14, 6–8: 19, 9+: 26.
+
+### Gardening (גננות ונוי)
+
+Same table as agriculture (agriculture order 2001 §24–25).
 
 ### Cleaning (נקיון — ותק ענפי)
 
@@ -400,6 +425,11 @@ VACATION_DAYS_TABLES: dict[str, list[tuple[int, int, int, int]]] = {
         (1, 2, 12, 10), (3, 4, 13, 11), (5, 5, 15, 13),
         (6, 6, 20, 18), (7, 8, 21, 19), (9, 999, 26, 23),
     ],
+    "metal":      [(1, 2, 12, 10), (3, 4, 13, 11), (5, 5, 14, 12), (6, 8, 19, 17), (9, 999, 26, 23)],
+    "garages":    [(1, 2, 12, 10), (3, 4, 13, 11), (5, 5, 14, 12), (6, 8, 19, 17), (9, 999, 26, 23)],
+    "wood":       [(1, 2, 12, 12), (3, 4, 13, 13), (5, 5, 14, 14), (6, 8, 19, 19), (9, 999, 26, 26)],
+    "wood_large": [(1, 2, 12, 12), (3, 4, 13, 13), (5, 5, 14, 14), (6, 8, 19, 19), (9, 999, 26, 26)],
+    "gardening":  [(1, 3, 12, 12), (4, 6, 16, 16), (7, 9, 20, 20), (10, 10, 24, 24), (11, 999, 26, 26)],
 }
 ```
 

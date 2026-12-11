@@ -14,7 +14,7 @@ description: |
 1. **The right is contractual, not statutory.** No collective agreement or extension order = no right. Do not compute for industries not listed here.
 2. **Only the employer portion is claimed.** The employee portion was deducted from wages in real time — it is not part of the claim.
 3. **Construction tiers depend on industry seniority.** Use `SSOT.seniority.industry_seniority_years` from the seniority module.
-4. **Agriculture (regular workers) — excluded.** Regular agricultural workers have no personal training fund right under the extension order. Do not compute.
+4. **Agriculture and gardening — 1% (user decision 11.12.2026).** Agriculture order 2001 §38: the employer pays 1% of the wage to "קרן השתלמות ומלגות לפועלים חקלאיים" (a collective fund); the user decided to claim it as a component. Flat employer rate 1% from settings.json (`employer_rate: 0.01`), computed like cleaning's flat rate without the recreation component.
 5. **Salary base varies by industry.** Do not hardcode. See salary base rules below.
 6. **Custom contract overrides industry defaults.** If the user provides custom tiers, they take precedence over industry config.
 7. **Cleaning includes recreation pay in the base.** Confirmed by the user (09.12.2026): section 10 of the cleaning extension order explicitly includes recreation pay in the training-fund contribution base, so it must not be removed. `monthly_recreation_value` = full-time annual recreation value ÷ 12 (see below). Pending only if the recreation result is missing.
@@ -28,7 +28,9 @@ description: |
 | `construction` | Extension order — בניין | Tiers by industry seniority |
 | `cleaning` | Extension order — ניקיון | Includes recreation in base |
 | `general` | Personal contract | User-defined rates |
-| `agriculture` | **Not eligible** | Regular workers — no personal right |
+| `agriculture` | 1% | agriculture order 2001 §38 (user decision 11.12.2026) |
+| `gardening` | 1% | same order (scope includes גננות נוי) |
+| `metal`, `wood`, `wood_large`, `garages` | custom tiers only | no personal right in the order (garages: 0.2% to a collective fund, not claimed) |
 
 ---
 
@@ -378,7 +380,7 @@ Update `right_limitation_mapping`:
 
 ## Edge Cases
 
-1. **Agriculture — regular workers.** Return `eligible: false`, `ineligible_reason: "ענף חקלאות — אין זכות אישית לעובד רגיל"`. No calculation.
+1. **Industry with no rate of its own (general, metal, wood, wood_large, garages) and no custom tiers.** Return `eligible: false` with the reason (general: personal contract only; others: "צו ההרחבה בענף אינו מחייב הפרשה אישית...").
 
 2. **Construction worker, seniority < 3 years.** Not eligible for that month. `month_required = 0`. Once 3-year threshold is crossed, entitlement begins from that month forward (not retroactive).
 
@@ -401,7 +403,7 @@ Update `right_limitation_mapping`:
 ## Anti-Patterns (DO NOT DO)
 
 1. **DO NOT** claim the employee portion. Only employer contributions are claimed.
-2. **DO NOT** compute for agriculture regular workers. No personal right.
+2. **DO NOT** compute for metal / wood / garages without custom tiers.
 3. **DO NOT** hardcode rates. Everything from industry config or custom tiers.
 4. **DO NOT** apply general limitation to construction/cleaning paths — limitation module handles this via `monthly_breakdown`. Just mark `"general"` in the mapping.
 5. **DO NOT** use `partial_fraction` in the monthly calculation. Job scope absorbs partial months.
@@ -494,7 +496,7 @@ Expected:
   claim_before_deductions = 27,000
 ```
 
-### Fixture 5: Agriculture — ineligible
+### Fixture 5: Agriculture — 1% (was "ineligible" before 11.12.2026)
 
 ```
 Input:

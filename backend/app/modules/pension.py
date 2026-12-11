@@ -23,6 +23,13 @@ from ..ssot import (
 PENSION_RATES: dict[str, list[tuple[date, Decimal]]] = {
     "general": [(date(1900, 1, 1), Decimal("0.065"))],
     "agriculture": [(date(1900, 1, 1), Decimal("0.065"))],
+    # New industries (11.12.2026): the general pension order (6.5%) is higher than the
+    # industry orders' employer rate (metal, garages: 6%; wood: no clause) → 6.5%
+    "metal": [(date(1900, 1, 1), Decimal("0.065"))],
+    "wood": [(date(1900, 1, 1), Decimal("0.065"))],
+    "wood_large": [(date(1900, 1, 1), Decimal("0.065"))],
+    "garages": [(date(1900, 1, 1), Decimal("0.065"))],
+    "gardening": [(date(1900, 1, 1), Decimal("0.065"))],
     "cleaning": [(date(1900, 1, 1), Decimal("0.075"))],
     "construction": [
         (date(1900, 1, 1), Decimal("0.060")),
