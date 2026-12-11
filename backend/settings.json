@@ -5,7 +5,10 @@
     "threshold_6day": 8.0,
     "threshold_eve_rest": 7.0,
     "threshold_night": 7.0,
-    "tier1_max_hours": 2
+    "tier1_max_hours": 2,
+    "industry_overrides": {
+      "halls": { "threshold_night": 6 }
+    }
   },
   "full_time_hours_base": 182,
   "full_time_weekly_hours": 42,
@@ -41,7 +44,23 @@
       "training_fund": "general",
       "salary_completion": "general",
       "travel": "general",
-      "meal_allowance": "general"
+      "meal_allowance": "general",
+      "seniority_bonus": "general"
+    }
+  },
+  "seniority_bonus_config": {
+    "industries": {
+      "cleaning": {
+        "name": "ניקיון",
+        "source": "צו ההרחבה בענף הניקיון 2014, סעיף 7",
+        "claim_source": "סעיף 7 לצו ההרחבה",
+        "unit": "hour",
+        "seniority_basis": "employer",
+        "tiers": [
+          {"from_year": 2, "amount": 0.35},
+          {"from_year": 6, "amount": 0.46}
+        ]
+      }
     }
   },
   "meal_allowance_config": {
@@ -165,6 +184,14 @@
         "ot_addition": false,
         "recreation_addition": false,
         "min_months": 6
+      },
+      "halls": {
+        "name": "אולמות וגני אירועים",
+        "severance_rate": 0.08333,
+        "contribution_rate": 0.06,
+        "ot_addition": false,
+        "recreation_addition": false,
+        "min_months": 12
       }
     }
   },
@@ -216,6 +243,11 @@
         "name": "גננות ונוי",
         "requires_distance_input": false,
         "rate_csv": "general"
+      },
+      "halls": {
+        "name": "אולמות וגני אירועים",
+        "requires_distance_input": false,
+        "rate_csv": "general"
       }
     }
   },
@@ -229,7 +261,8 @@
       "wood": { "name": "עץ (עד 20 עובדים)", "waiting_period": true, "seniority_basis": "employer" },
       "wood_large": { "name": "עץ (מעל 20 עובדים)", "waiting_period": true, "seniority_basis": "employer" },
       "garages": { "name": "מוסכים", "waiting_period": true, "seniority_basis": "employer" },
-      "gardening": { "name": "גננות ונוי", "waiting_period": true, "seniority_basis": "employer" }
+      "gardening": { "name": "גננות ונוי", "waiting_period": true, "seniority_basis": "employer" },
+      "halls": { "name": "אולמות וגני אירועים", "waiting_period": true, "seniority_basis": "employer" }
     }
   }
 }

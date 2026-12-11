@@ -46,7 +46,7 @@ Decided by the user (08.12.2026). Each industry has two switches, so a future in
 | general | true | employer |
 | construction | true | industry |
 | agriculture | true | employer |
-| metal, wood, wood_large, garages, gardening | true | employer |
+| metal, wood, wood_large, garages, gardening, halls | true | employer |
 | cleaning | **false** | employer |
 
 - `waiting_period=false` → Step 1 is skipped; any whole months worked entitle a partial year.
@@ -200,6 +200,9 @@ Sources (user decisions 11.12.2026, official Yalkut HaPirsumim scans in project 
 | wood ≤20 (סעיף 15) | 1–5: 7, 6: 8, 7+: 9 | 1–5: 7, 6: 8, 7–19: 9, 20+: 10 |
 | wood_large | 1–3: 5, 4–10: 7, 11–15: 8, 16–19: 9, 20+: 10 | = general |
 | gardening | = agriculture | = agriculture |
+| halls (§42) | 1: 5, 2–5: 7, 6+: 10 | זהה (גבוה מהכללי בכל שנה) |
+
+אולמות: halls 2008: the extension order (signed 16.3.2008) to the general collective agreement 7014/2006 of 19.2.2006, gov.il BlobFolder extension-order-halls-2008. §43: ערך היום לפי צו ההרחבה הכללי בדבר הבראה (כמו general). הוראות שאינן מחושבות: §45 מועד התשלום.
 
 ערך יום ההבראה: ערך המגזר הפרטי (כמו general).
 
@@ -234,7 +237,7 @@ recreation: {
   entitled: boolean                      // האם עמד בתקופת המתנה (שנה)
   not_entitled_reason: string?           // אם entitled=False, הסיבה
 
-  industry: string                       // "general" | "construction" | "agriculture" | "cleaning" | "metal" | "wood" | "wood_large" | "garages" | "gardening"
+  industry: string                       // "general" | "construction" | "agriculture" | "cleaning" | "metal" | "wood" | "wood_large" | "garages" | "gardening" | "halls"
   seniority_basis: string                // "industry" | "employer" (from recreation_config)
 
   years: List<{

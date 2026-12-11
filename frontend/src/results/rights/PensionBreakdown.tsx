@@ -35,6 +35,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
     wood_large: 'עץ (מעל 20 עובדים)',
     garages: 'מוסכים',
     gardening: 'גננות ונוי',
+    halls: 'אולמות וגני אירועים',
     cleaning: 'ניקיון',
   };
 
@@ -101,6 +102,10 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
     };
   });
 
+  // Cleaning order §9(b): pension also on recreation, OT / rest-day pay and travel
+  const hasAdditions = pension.months.some(m =>
+    (m.recreation_addition ?? 0) + (m.ot_addition ?? 0) + (m.travel_addition ?? 0) + (m.seniority_bonus_addition ?? 0) > 0);
+
   // Month columns for expanded view
   const monthColumns = [
     {
@@ -139,6 +144,48 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
         <span>{(record.pension_rate * 100).toFixed(1)}%</span>
       ),
     },
+    ...(hasAdditions ? [
+      {
+        title: 'על השכר',
+        key: 'base',
+        width: 90,
+        render: (_: unknown, record: PensionMonthData) => (
+          <span className="ltr-number">{formatCurrency(record.base_value ?? record.month_value)}</span>
+        ),
+      },
+      {
+        title: 'על הבראה',
+        key: 'rec',
+        width: 90,
+        render: (_: unknown, record: PensionMonthData) => (
+          <span className="ltr-number">{formatCurrency(record.recreation_addition ?? 0)}</span>
+        ),
+      },
+      {
+        title: 'על שעות נוספות ומנוחה',
+        key: 'ot',
+        width: 110,
+        render: (_: unknown, record: PensionMonthData) => (
+          <span className="ltr-number">{formatCurrency(record.ot_addition ?? 0)}</span>
+        ),
+      },
+      {
+        title: 'על תוספת ותק',
+        key: 'sb',
+        width: 90,
+        render: (_: unknown, record: PensionMonthData) => (
+          <span className="ltr-number">{formatCurrency(record.seniority_bonus_addition ?? 0)}</span>
+        ),
+      },
+      {
+        title: 'על נסיעות',
+        key: 'travel',
+        width: 90,
+        render: (_: unknown, record: PensionMonthData) => (
+          <span className="ltr-number">{formatCurrency(record.travel_addition ?? 0)}</span>
+        ),
+      },
+    ] : []),
     {
       title: 'שווי',
       key: 'value',
@@ -289,6 +336,14 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
         </Col>
       </Row>
 
+      {hasAdditions && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="לפי סעיף 9 לצו ההרחבה בענף הניקיון, ההפרשה לפנסיה היא גם על דמי ההבראה (7.5%), על התשלום בעד שעות נוספות ועבודה ביום המנוחה (7.5%) ועל דמי הנסיעה (5%), וגם על תוספת הוותק (7.5%)."
+        />
+      )}
       {expiredYears.length > 0 && (
         <ExpiredDrawer
           range={yearsRange(expiredYears.map(y => y.year))}

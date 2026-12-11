@@ -61,6 +61,7 @@ Look up travel_allowance/{industry}.csv by effective_date <= period_start_date.
 | agriculture  | (none)                   | actual fare if entered, else general (§Actual Fare) |
 | gardening, wood | (none)                | actual fare if entered, else general (§Actual Fare) |
 | metal, garages, wood_large | (none)     | same as general    |
+| halls        | (none)                   | same as general; a split work day ×2 (§Split Day) |
 
 Construction base = general rate. Distance only determines if the 33.9 ₪ far tier applies.
 
@@ -475,3 +476,7 @@ No lodging, construction <40km, Sun 31.01.2016 – Thu 04.02.2016 (rate change M
 Sun at 26.40 + 4 × 22.60 = 116.80
 Weekly lodging 1 × 4 nights: Sun 26.40 (January) + Thu 22.60 (February) = 49.00
 ```
+
+## §Split Day
+
+Halls order §60 (halls 2008: the extension order (signed 16.3.2008) to the general collective agreement 7014/2006 of 19.2.2006, gov.il BlobFolder extension-order-halls-2008; user decision 11.12.2026): a split work day gets the travel allowance twice. A split work day = a date with **two or more separate shifts** in the daily records (a break inside one shift is not a split). Implemented in `compute_travel(split_day_double=True)` for industries in `pipeline.SPLIT_DAY_TRAVEL_INDUSTRIES` (`halls`): the date's travel days are doubled (no lodging in halls), `TravelData.split_days` = number of such dates (display). §61 (monthly pass instead) is the employer's option and not modeled.

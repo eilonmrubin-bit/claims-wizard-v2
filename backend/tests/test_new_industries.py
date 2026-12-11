@@ -120,3 +120,30 @@ class TestTrainingFundAndTravel:
     def test_pension_six_and_a_half(self):
         ssot = run(industry="wood", **TWO_YEARS)
         assert {m.pension_rate for m in ssot.rights_results.pension.months} == {D("0.065")}
+
+
+class TestConstructionHolidayGateByIndustry:
+    """Construction order 2015 §41(b): 3 months of seniority in the industry in Israel
+    (user decision 11.12.2026). Employment 01.03–31.12.2024."""
+
+    KW = dict(start=date(2024, 3, 1), end=date(2024, 12, 31), filing=date(2025, 6, 1))
+
+    def test_prior_industry_seniority_opens_gate_from_first_day(self):
+        ssot = run(industry="construction", prior=12, **self.KW)
+        names = [h.name for h in year(ssot, 2024).holidays if h.entitled]
+        assert "פסח" in names
+
+    def test_new_to_industry_waits_three_months(self):
+        ssot = run(industry="construction", prior=0, **self.KW)
+        assert "פסח" not in [h.name for h in year(ssot, 2024).holidays if h.entitled]
+
+    def test_one_month_prior_opens_gate_after_two(self):
+        # prior 1 + Mar + Apr = 3 at the end of April → gate 01.05 (no Pesach 23.4)
+        ssot = run(industry="construction", prior=1, **self.KW)
+        hol = year(ssot, 2024).holidays
+        assert "פסח" not in [h.name for h in hol if h.entitled]
+        assert any(h.entitled and h.gregorian_date == date(2024, 5, 14) for h in hol)
+
+    def test_general_still_by_employer(self):
+        ssot = run(industry="general", prior=12, **self.KW)
+        assert "פסח" not in [h.name for h in year(ssot, 2024).holidays if h.entitled]

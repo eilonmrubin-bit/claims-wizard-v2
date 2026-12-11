@@ -30,7 +30,7 @@ description: |
 | `general` | Personal contract | User-defined rates |
 | `agriculture` | 1% | agriculture order 2001 §38 (user decision 11.12.2026) |
 | `gardening` | 1% | same order (scope includes גננות נוי) |
-| `metal`, `wood`, `wood_large`, `garages` | custom tiers only | no personal right in the order (garages: 0.2% to a collective fund, not claimed) |
+| `metal`, `wood`, `wood_large`, `garages`, `halls` | custom tiers only | no personal right in the order (garages: 0.2%, halls §66: 0.25% — both to a collective fund, not claimed) |
 
 ---
 

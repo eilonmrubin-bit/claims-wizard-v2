@@ -5,6 +5,7 @@ import LodgingSection from './LodgingSection';
 import type { EditorSectionProps } from '../types';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
+import { SENIORITY_BONUS_INDUSTRIES } from '../seniorityBonus';
 
 export type RightsTogglesSectionProps = Pick<
   EditorSectionProps,
@@ -63,7 +64,9 @@ export default function RightsTogglesSection({
     <>
     {/* Simple rights switches: one even grid (wraps to equal columns at large zoom) */}
     <div className="rights-toggle-grid">
-      {SIMPLE_RIGHTS.map(({ right, label }) => (
+      {[...SIMPLE_RIGHTS,
+        ...(SENIORITY_BONUS_INDUSTRIES.includes(formData.industry) ? [{ right: 'seniority_bonus', label: 'תוספת ותק' }] : []),
+      ].map(({ right, label }) => (
         <label key={right} className="rights-toggle">
           <Switch
             checked={formData.right_toggles[right]?.enabled !== false}
