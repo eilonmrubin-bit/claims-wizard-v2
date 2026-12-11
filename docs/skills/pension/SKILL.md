@@ -18,6 +18,7 @@ description: |
 5. **Construction rate changes on 2018-07-01.** Before July 2018 (exclusive): 6.0%. From July 2018 (inclusive): 7.1%.
 6. **Partial months are handled automatically.** `salary_monthly` and `job_scope` already reflect partial months. No extra proration needed.
 7. **Deduction is a single total amount.** No per-month breakdown.
+8. **Only the employer share is claimed, also when a net salary was agreed** (user decision 11.12.2026). A net salary only becomes gross by ×1.12 (salary-conversion); the employee share (pension or training fund) is never added, and the claim's net-salary paragraphs stay out.
 
 ---
 
@@ -164,3 +165,4 @@ class PensionResult:
 2. **DO NOT** apply single rate for all construction months. Rate is per month.
 3. **DO NOT** prorate partial months manually. PMR handles this.
 4. **DO NOT** hardcode rates inline without the PENSION_RATES table.
+5. **DO NOT** add the employee share for an agreed net salary (decided 11.12.2026; the former draft PR 33 was closed).
