@@ -182,7 +182,7 @@ function App() {
       if (results === 'recalculate') void calculation.handleCalculate(input, true, true);
     },
   });
-  const { handleLoadCase, handleNewCase } = session;
+  const { handleLoadCase, handleNewCase, handleNewClientInMatter } = session;
   const handleBackToList = () => { void session.handleLeaveEditor('list'); };
   const handleGoHome = () => { void session.handleLeaveEditor('home'); };
   // A failed recalculation leaves no results: the form comes back
@@ -338,7 +338,7 @@ function App() {
         )}
         <div className="app-content view-enter" key={viewMode === 'editor' ? `editor-${editorView}` : viewMode}>
         <ErrorBoundary
-          backText="חזרה לתיקים השמורים"
+          backText="חזרה לרשימת הלקוחות"
           onBack={() => { autoSave.closeCase(); setViewMode('list'); }}
         >
 
@@ -354,6 +354,7 @@ function App() {
           <CaseList
             onSelectCase={handleLoadCase}
             onNewCase={handleNewCase}
+            onNewClientInMatter={handleNewClientInMatter}
             hasUnsavedChanges={false}
           />
         )}
@@ -380,7 +381,7 @@ function App() {
                 className: 'form-section form-section-case',
                 label: (
                   <span className="section-label">
-                    <HelpLabel text={'פרטי תיק'} help={sectionHelp.case} />
+                    <HelpLabel text={'פרטי לקוח'} help={sectionHelp.case} />
                     <SectionStatusChip status={computeSectionStatus('case', progress.items)} />
                   </span>
                 ),
@@ -406,7 +407,7 @@ function App() {
                 className: 'form-section form-section-defendant',
                 label: (
                   <span className="section-label">
-                    <HelpLabel text={'פרטי נתבע'} help={sectionHelp.defendant} />
+                    <HelpLabel text={'נתבעים'} help={sectionHelp.defendant} />
                     <SectionStatusChip status={computeSectionStatus('defendant', progress.items)} />
                   </span>
                 ),

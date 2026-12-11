@@ -41,30 +41,51 @@ def plaintiff_rules(female: bool) -> Rules:
         (r"זכאי היה", "זכאית הייתה"), (r"היה זכאי", "הייתה זכאית"), (r"היה(?= התובעת)", "הייתה"),
         (r"זכאי הוא", "זכאית היא"), (r"(?<!חודשי )זכאי", "זכאית"), (r"(?<=כבר )בעל", "בעלת"),
         (r"(ו?)עבד", r"\1עבדה"), (r"השתכר", "השתכרה"), (r"(ש?)ביצע", r"\1ביצעה"), (r"(ש?)קיבל", r"\1קיבלה"),
-        (r"יטען", "תטען"), (r"(ו?)יבסס", r"\1תבסס"), (r"(ו?)ימיר", r"\1תמיר"), (r"יעתור", "תעתור"), (r"יעמוד", "תעמוד"), (r"יהא מיוצג", "תהא מיוצגת"),
+        (r"יטען", "תטען"), (r"יבקש", "תבקש"), (r"בינו", "בינה"), (r"(?<=המוקנות )לו", "לה"), (r"(ו?)יבסס", r"\1תבסס"), (r"(ו?)ימיר", r"\1תמיר"), (r"יעתור", "תעתור"), (r"יעמוד", "תעמוד"), (r"יהא מיוצג", "תהא מיוצגת"),
         (r"פוטר", "פוטרה"), (r"התפטר", "התפטרה"), (r"הוצא", "הוצאה"), (r"החל(?= התובעת)", "החלה"),
         (r"(ש?)הוציא", r"\1הוציאה"), (r"לן", "לנה"),
         (r"הולן", "הולנה"), (r"(?<=שסופקה )לו", "לה"), (r"ששכר", "ששכרה"), (r"חשבונו", "חשבונה"),
         (r"(ו?)היה שב", r"\1הייתה שבה"), (r"לביתו", "לביתה"), (r"והוא נדרש", "והיא נדרשה"),
-        (r"הועסק", "הועסקה"), (r"הוחתם", "הוחתמה"), (r"נוהל", "נוהלה"), (r"לידיו", "לידיה"), (r"זכויותיו", "זכויותיה"),
+        (r"הועסק", "הועסקה"), (r"הופנה", "הופנתה"), (r"(ו?)הושם", r"\1הושמה"), (r"הוחתם", "הוחתמה"), (r"נוהל", "נוהלה"), (r"לידיו", "לידיה"), (r"זכויותיו", "זכויותיה"),
     ] + [(f"({_PRE}){w}ו", rf"\1{w}ה") for w in _POSSESSIVE] + [
         (r"((?:ו|ל)?)פיטוריו", r"\1פיטוריה"), (r"ממנו", "ממנה"), (r"(?<=להנפיק )לו", "לה"),
         (r"(?<=הוסבר )לו", "לה"), (r"בפיו", "בפיה"), (r"אינו קורא", "אינה קוראת"), (r"המזכות אותו", "המזכות אותה"),
     ]
 
 
-def defendant_rules(male: bool) -> Rules:
-    """feminine → masculine, for the defendant."""
+# Feminine-singular verbs and suffixes of the defendant in the template, and their forms.
+_DEFENDANT_WORDS = [
+    # (feminine singular, masculine singular, plural masc, plural fem)
+    (r"(ש?)שילמה", r"\1שילם", r"\1שילמו", r"\1שילמו"),
+    (r"הלינה(?= הנתבע)", "הלין", "הלינו", "הלינו"),
+    (r"(?<=אשר )הלנה", "הלין", "הלינו", "הלינו"),
+    (r"השיבה", "השיב", "השיבו", "השיבו"),
+    (r"הפרישה", "הפריש", "הפרישו", "הפרישו"),
+    (r"פיטרה", "פיטר", "פיטרו", "פיטרו"),
+    (r"דיווחה", "דיווח", "דיווחו", "דיווחו"),
+    (r"רשמה", "רשם", "רשמו", "רשמו"),
+    (r"(ש?)שרשמה", r"\1שרשם", r"\1שרשמו", r"\1שרשמו"),
+    (r"בשירותה", "בשירותו", "בשירותם", "בשירותן"),
+    (r"חובותיה", "חובותיו", "חובותיהם", "חובותיהן"),
+    (r"חיוביה", "חיוביו", "חיוביהם", "חיוביהן"),
+    (r"ולחייבה", "ולחייבו", "ולחייבם", "ולחייבן"),
+    (r"מטעמה", "מטעמו", "מטעמם", "מטעמן"),
+    (r"העסיקה", "העסיק", "העסיקו", "העסיקו"),
+    (r"הנפיקה", "הנפיק", "הנפיקו", "הנפיקו"),
+    (r"מסרה", "מסר", "מסרו", "מסרו"),
+]
+
+
+def defendant_rules(male: bool, plural: bool = False, plural_female: bool = False) -> Rules:
+    """feminine singular → the defendant's form: masculine, or plural (several defendants,
+    "הנתבעים"; all feminine: "הנתבעות")."""
+    if plural:
+        noun = "נתבעות" if plural_female else "נתבעים"
+        col = 3 if plural_female else 2
+        return [(r"((?:ו|ש|מ|ל|ב)?ה|ו?ל)נתבעת", rf"\1{noun}")] + [(w[0], w[col]) for w in _DEFENDANT_WORDS]
     if not male:
         return []
-    return [
-        (r"((?:ו|ש|מ|ל|ב)?ה|ו?ל)נתבעת", r"\1נתבע"),
-        (r"(ש?)שילמה", r"\1שילם"), (r"הלינה(?= הנתבע)", "הלין"), (r"(?<=אשר )הלנה", "הלין"), (r"השיבה", "השיב"),
-        (r"הפרישה", "הפריש"), (r"פיטרה", "פיטר"), (r"דיווחה", "דיווח"), (r"רשמה", "רשם"),
-        (r"(ש?)שרשמה", r"\1שרשם"), (r"בשירותה", "בשירותו"), (r"חובותיה", "חובותיו"),
-        (r"חיוביה", "חיוביו"), (r"ולחייבה", "ולחייבו"), (r"מטעמה", "מטעמו"),
-        (r"העסיקה", "העסיק"), (r"הנפיקה", "הנפיק"), (r"מסרה", "מסר"),
-    ]
+    return [(r"((?:ו|ש|מ|ל|ב)?ה|ו?ל)נתבעת", r"\1נתבע")] + [(w[0], w[1]) for w in _DEFENDANT_WORDS]
 
 
 def _compile(rules: Rules) -> list[tuple[re.Pattern, str]]:
@@ -115,9 +136,10 @@ def _rewrite_para(p: ET.Element, rules: list[tuple[re.Pattern, str]], scoped: bo
             _replace_span(p, m.start(), m.end(), m.expand(rep))
 
 
-def apply_gender(root: ET.Element, plaintiff_female: bool, defendant_male: bool) -> None:
+def apply_gender(root: ET.Element, plaintiff_female: bool, defendant_male: bool,
+                 defendants_plural: bool = False, defendants_female: bool = False) -> None:
     plaintiff = _compile(plaintiff_rules(plaintiff_female))
-    defendant = _compile(defendant_rules(defendant_male))
+    defendant = _compile(defendant_rules(defendant_male, defendants_plural, defendants_female))
     for p in root.iter(_q("p")):
         _rewrite_para(p, _BASE_FIXES, scoped=False)
         _rewrite_para(p, defendant, scoped=False)

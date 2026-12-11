@@ -30,11 +30,11 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: 
       <div className="home-actions">
         <button type="button" className="home-action home-action-primary" onClick={onNewCase}>
           <PlusOutlined />
-          <span className="home-action-title">תיק חדש</span>
+          <span className="home-action-title">לקוח חדש</span>
         </button>
         <button type="button" className="home-action" onClick={onOpenCases}>
           <FolderOpenOutlined />
-          <span className="home-action-title">תיקים שמורים</span>
+          <span className="home-action-title">לקוחות ותיקים</span>
         </button>
         <button type="button" className="home-action" onClick={onOpenReference}>
           <ReadOutlined />

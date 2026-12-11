@@ -94,7 +94,7 @@ export default function CaseDropZone({ onOpen }: { onOpen: (caseId: string) => v
     <div className="case-drop-overlay" aria-live="polite">
       <div className="case-drop-box">
         <InboxOutlined />
-        <span>שחררו כאן כדי לפתוח את התיק</span>
+        <span>שחררו כאן כדי לפתוח את הלקוח</span>
       </div>
     </div>
   );

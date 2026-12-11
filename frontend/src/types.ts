@@ -15,11 +15,17 @@ export interface PersonalDetails {
   birth_year: number;
 }
 
+/** Defendant's role in a claim against several defendants (statement of claim only) */
+export type DefendantRole = 'employer' | 'owner' | 'manpower' | 'user_company';
+
 export interface DefendantDetails {
   name?: string;
   id_number?: string;
   address?: string;
   notes?: string;
+  role?: DefendantRole;
+  /** Further defendants only; the first one's gender is claim_document.defendant_gender */
+  gender?: 'male' | 'female';
 }
 
 export interface TimeRange {
@@ -230,6 +236,8 @@ export interface SSOTInput {
   case_metadata: CaseMetadata;
   personal_details: PersonalDetails;
   defendant_details: DefendantDetails;
+  /** Defendants 2, 3, ... sued jointly and severally ("ביחד ולחוד"); statement of claim only */
+  additional_defendants?: DefendantDetails[];
   employment_periods: EmploymentPeriod[];
   work_patterns: WorkPattern[];
   salary_tiers: SalaryTier[];

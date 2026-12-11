@@ -1130,7 +1130,7 @@ class TestDismissalComponents:
         assert paras[i + 2] == ("משכך, ובהתאם לוותקו ולחוק הודעה מוקדמת לפיטורים ולהתפטרות, התשס\"א-2001, זכאי התובע "
                                 f"לדמי הודעה מוקדמת השווים לשכר עבודה של 6 ימים וסה\"כ: 6 * {money(c.daily_salary())} ₪ = "
                                 f"{money(6 * c.daily_salary())} ₪ ברוטו, בתוספת ריבית והצמדה כדין.")
-        j = paras.index("פיצויי פיטורים שלא כדין:")
+        j = paras.index("פיצויים בגין פיטורים שלא כדין:")
         assert j > i
         assert paras[j + 1].startswith("כאמור לעיל פוטר התובע ללא הודעה מוקדמת ובהיעדר שימוע כנדרש בחוק וזאת לאחר כ")
         assert paras[j + 1].endswith("עבודה בשירות הנתבעת.")
@@ -1170,7 +1170,7 @@ class TestDismissalComponents:
         ssot = _computed_ssot(termination_reason="fired", claim_document={"no_prior_notice": False, "no_hearing": True})
         paras = _paragraphs(_export(ssot))
         assert "הודעה מוקדמת:" not in paras
-        j = paras.index("פיצויי פיטורים שלא כדין:")
+        j = paras.index("פיצויים בגין פיטורים שלא כדין:")
         assert paras[j + 1].startswith("כאמור לעיל פוטר התובע בהיעדר שימוע כנדרש בחוק")
         text = _text(_export(_computed_ssot(termination_reason="fired", claim_document={"no_hearing": False})))
         assert "פיצויים בגין פיטורים שלא כדין" not in text
@@ -1268,3 +1268,14 @@ class TestFormFacts1112:
 
     def test_pension_heading_outside_construction(self):
         assert "חלף הפרשות לפנסיה" in _text(_export(_computed_ssot(termination_reason="fired", industry="general")))
+
+
+class TestNoEmployeeShare:
+    """The employee's pension / training-fund share is never mentioned (user, 11.12.2026)."""
+
+    @pytest.mark.parametrize("industry", ["construction", "cleaning", "general"])
+    def test_no_employee_share(self, industry):
+        text = _text(_export(_computed_ssot(termination_reason="fired", industry=industry)))
+        assert "חלק עובד" not in text
+        assert 'ע"ח העובד' not in text
+        assert "שיעור כולל 12%" not in text

@@ -1,10 +1,24 @@
-"""Keep tests away from the user's own preferences file (some defaults come from it)."""
+"""Test isolation: no real preferences file, and no window ever opens on the user's PC.
+
+Some tests export files and "open" them or show them in File Explorer (winpaths); on
+Windows that opened real Explorer / Word windows during every test run (user, 11.12.2026).
+"""
+
+import os
+import types
 
 import pytest
 
-from app import preferences
+from app import preferences, winpaths
 
 
 @pytest.fixture(autouse=True)
 def _isolated_preferences(tmp_path, monkeypatch):
     monkeypatch.setattr(preferences, "PREFS_FILE", tmp_path / "preferences.json")
+
+
+@pytest.fixture(autouse=True)
+def _no_windows(monkeypatch):
+    monkeypatch.setattr(os, "startfile", lambda *a, **k: None, raising=False)
+    monkeypatch.setattr(winpaths, "subprocess", types.SimpleNamespace(Popen=lambda *a, **k: None))
+    monkeypatch.setattr(winpaths, "_place_explorer", lambda *a, **k: None)

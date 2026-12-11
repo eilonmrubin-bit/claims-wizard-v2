@@ -26,12 +26,12 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
  * exported file ("ייצוא כל נתוני החישוב" / .case file). A string describing the problem otherwise.
  */
 const extractCaseInput = (parsed: unknown): Record<string, unknown> | string => {
-  if (!isObject(parsed)) return 'הקובץ אינו קובץ נתוני תיק';
+  if (!isObject(parsed)) return 'הקובץ אינו קובץ נתוני לקוח';
   // The full export carries the form's case as case_input (exact) and the calculation's input
   const candidate = isObject(parsed.case_input) ? parsed.case_input : isObject(parsed.input) ? parsed.input : parsed;
   if (['employment_periods', 'work_patterns', 'salary_tiers'].some(k => Array.isArray(candidate[k]))) return candidate;
-  if ('claim_summary' in parsed || 'rights_results' in parsed) return 'זהו קובץ תוצאות בלבד — אין בו נתוני תיק לטעינה';
-  return 'הקובץ אינו קובץ נתוני תיק';
+  if ('claim_summary' in parsed || 'rights_results' in parsed) return 'זהו קובץ תוצאות בלבד — אין בו נתוני לקוח לטעינה';
+  return 'הקובץ אינו קובץ נתוני לקוח';
 };
 
 export function useJsonTab({ formData, jsonInput, setJsonInput, setJsonError, setLoading, setError, setResult, loadAsNewCase, showForm }: {

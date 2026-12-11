@@ -168,7 +168,7 @@ def build_alternatives(ssot: dict, today: date | None = None) -> tuple[bytes, li
     """Return (xlsx bytes, problems). Raises ValueError when the case has no alternatives."""
     alts = ssot.get("overtime_alternatives") or []
     if not alts:
-        raise ValueError("לא הוגדרו תחשיבים חלופיים בתיק")
+        raise ValueError("לא הוגדרו תחשיבים חלופיים ללקוח")
     ctx = Ctx(ssot, filter_period_by_window)
     ot = ctx.summary.get("overtime") or {}
     legal_by_month = {tuple(m["month"]): m["claim_amount"]

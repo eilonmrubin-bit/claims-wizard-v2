@@ -33,6 +33,7 @@ from typing import Any, Callable, Iterable
 
 from app.export.claim_docx_periods import PeriodSections
 from app.modules.salary_conversion import get_minimum_wage
+from app.export import claim_defendants
 from app.export.claim_grammar import apply_gender
 
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "claim_template.docx"
@@ -54,8 +55,8 @@ MONTHS_HE = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "י
              "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
 DAY_WORDS = {1: "יום אחד", 2: "יומיים", 3: "שלושה ימים", 4: "ארבעה ימים", 5: "חמישה ימים",
              6: "שישה ימים", 7: "שבעה ימים"}
-TRAINING_FUND_SOURCE_CLEANING = ('על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק '
-                                 'ו-2.5% ע"ח העובד, משכרו בתוספת דמי ההבראה.')
+TRAINING_FUND_SOURCE_CLEANING = ('על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק, '
+                                 'משכרו בתוספת דמי ההבראה.')
 # The claim speaks only of the part that is not time-barred (user, 10.12.2026)
 PERIOD = "במהלך התקופה שלא התיישנה"
 
@@ -124,7 +125,7 @@ FRAMEWORK_TEXT: dict[str, list[str]] = {
         'על הצדדים חל צו ההרחבה בענף הניקיון לפי חוק הסכמים קיבוציים, התשי"ז-1957 (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
         'צו ההרחבה קובע כי זכויות העובד בחופשה שנתית ובדמי הבראה ייקבעו בהתאם לוותקו בענף, ובכלל זה ותק שצבר אצל מעסיקים אחרים בענף.',
         'על פי צו ההרחבה, זכאי היה התובע, מיום עבודתו הראשון, להפרשות מעסיק לתגמולים בשיעור 7.5% ולרכיב פיצויים בשיעור 8.33%, וכן להפרשת פיצויים בשיעור 6% מהתשלום בעד שעות נוספות ובשיעור 8.33% מדמי ההבראה.',
-        'על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק ו-2.5% ע"ח העובד, משכרו בתוספת דמי ההבראה.',
+        'על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק, משכרו בתוספת דמי ההבראה.',
         'על פי צו ההרחבה, זכאי התובע לדמי הבראה מיום עבודתו הראשון, ללא תקופת המתנה.',
         'עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג בשנה, ובלבד שאלה לא חלו ביום המנוחה השבועית של העובד.',
     ],
@@ -772,6 +773,11 @@ class Builder(PeriodSections):
             self.framework_extras(new[-1], plain)
             return
         dd.remove(*[p for p in paras if ptext(p).strip().startswith(("התובע יטען כי משסוכם על דרך תשלום של שכר נטו", "משכך, זכאי היה התובע להפרשה בשיעור כולל"))])
+        # The employee's share is not claimed and not mentioned anywhere (user, 11.12.2026)
+        for q_ in paras:
+            for share in (" ו-5.5% חלק עובד", ' ו-1% ע"ח העובד'):
+                if share in ptext(q_):
+                    replace_text_in_para(q_, share, "")
         p = next((p for p in paras if "לפנסיה מקיפה בשיעור 6% - חלק מעביד" in ptext(p)), None)
         if p is not None and c.first_day and c.last_day:
             from app.modules.pension import PENSION_RATES
@@ -786,8 +792,8 @@ class Builder(PeriodSections):
             replace_text_in_para(p, "6% - חלק מעביד", first)
         tf = next((p for p in paras if "לקרן השתלמות בשיעור של 2.5%" in ptext(p)), None)
         if tf is not None and self.training_6y_clause():
-            replace_text_in_para(tf, '1% ע"ח העובד', '1% ע"ח העובד, ולאחר צבירת ותק ענפי של 6 שנים להפרשה בשיעור 5% '
-                                                     'ע"ח המעביד ו-2.5% ע"ח העובד')
+            replace_text_in_para(tf, '2.5% ע"ח המעביד', '2.5% ע"ח המעביד, ולאחר צבירת ותק ענפי של 6 שנים להפרשה '
+                                                         'בשיעור 5% ע"ח המעביד')
         last = [p for p in paras if p in self.doc.blocks][-1]
         self.framework_extras(last, first_rpr(last))
 
@@ -1451,8 +1457,8 @@ class Builder(PeriodSections):
         elif self.training_6y_clause():
             p = self.para_in(body, "בצו ההרחבה לשנת 2010")
             if p is not None:
-                replace_text_in_para(p, '1% ע"ח העובד', '1% ע"ח העובד, ולאחר צבירת ותק ענפי של 6 שנים להפרשה בשיעור '
-                                                        '5% ע"ח המעביד ו-2.5% ע"ח העובד')
+                replace_text_in_para(p, '2.5% ע"ח המעביד', '2.5% ע"ח המעביד, ולאחר צבירת ותק ענפי של 6 שנים '
+                                                            'להפרשה בשיעור 5% ע"ח המעביד')
         months_sorted = sorted({tuple(m["month"]) for m in md})
         for p in body:
             if months_sorted:
@@ -2276,6 +2282,10 @@ class Builder(PeriodSections):
         self.scope_section()
         self.move_dismissal_last()
         self.move_framework()
+        parties = claim_defendants.defendants(self.c.inp)
+        several = len(parties) > 1
+        if several:
+            claim_defendants.insert_roles(self, parties)
         self.pension_xref()
         self.interest_lines()
         self.summary()
@@ -2284,9 +2294,18 @@ class Builder(PeriodSections):
             h = self.doc.starts("הפרשה לקרן פנסיה")
             if h is not None:
                 replace_text_in_para(h, "הפרשה לקרן פנסיה", "חלף הפרשות לפנסיה")
+        h = self.doc.starts(HEADINGS["unlawful_dismissal"])
+        if h is not None:  # the father's heading (user chose it, 11.12.2026)
+            replace_text_in_para(h, "פיצויי פיטורים שלא כדין", "פיצויים בגין פיטורים שלא כדין")
         tidy_punctuation(self.doc.root)
+        if several:
+            claim_defendants.joint_requests(self, parties)
         apply_gender(self.doc.root, self.c.cd.get("plaintiff_gender") == "female",
-                     self.c.cd.get("defendant_gender") == "male")
+                     self.c.cd.get("defendant_gender") == "male",
+                     defendants_plural=several, defendants_female=all(x.female for x in parties))
+        if several:
+            claim_defendants.header(self, parties)
+            claim_defendants.unprotect(self.doc.root)
         highlight_placeholders(self.doc.root)
         out = io.BytesIO()
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:

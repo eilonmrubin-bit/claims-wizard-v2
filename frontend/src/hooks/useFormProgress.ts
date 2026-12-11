@@ -185,7 +185,7 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
     const hasCaseName = (formData.case_metadata?.case_name?.trim().length ?? 0) > 0;
     items.push({
       key: 'case_name',
-      label: 'שם התיק',
+      label: 'שם הלקוח',
       type: 'recommended',
       fulfilled: hasCaseName,
     });
@@ -214,7 +214,7 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
     const hasDefendantName = !!formData.defendant_details?.name;
     items.push({
       key: 'defendant_name',
-      label: 'פרטי נתבע',
+      label: 'שם הנתבע',
       type: 'recommended',
       fulfilled: hasDefendantName,
     });
