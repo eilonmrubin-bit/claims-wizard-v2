@@ -1,0 +1,89 @@
+---
+name: industry-bonuses
+description: |
+  Industry pay components (תוספת ותק ענפית, מענק שנתי, דמי כלכלה, תוספת משפחה) for the Claims
+  Wizard (אשף התביעות): metal, garages, agriculture, gardening (and later halls).
+  ALWAYS read this skill before touching any of these components.
+---
+
+# תוספות לפי צו ענפי
+
+**DRAFT — awaiting the user's approval (11.12.2026). No code before approval.**
+
+Decided by the user (11.12.2026): metal and garages per their orders; agriculture/gardening all four
+appendix-B components, nominal amounts (no indexation); wood seniority bonus NOT computed (1985
+shekels; yellow placeholder in the claim). Sources: official Yalkut HaPirsumim scans in project files
+new-industries/sources.
+
+All four are monthly claims: one value per calendar month, general limitation (7 years) per month,
+boundary month split by employed days (limitation/SKILL.md). No rounding in intermediate steps.
+Each is its own right with a toggle `right_toggles.<id>.enabled` (default true where the industry
+has it). None of them enters the base of another right (pension, severance, vacation, holidays).
+
+## Shared inputs
+
+```
+seniority_years_completed(M) = whole years at this employer completed by the first day of month M
+                               (employer seniority; a break > 6 months resets it, seniority/SKILL.md)
+monthly_wage(M)  = Σ pmr.salary_monthly × pmr_weight(M) × job_scope(M)     // as pension
+work_days(M)     = actual work days in M (daily records with shifts)
+is_monthly(M)    = the month's salary tier is monthly
+```
+
+## 1. תוספת ותק — `seniority_bonus`
+
+| industry | rule | source |
+|---|---|---|
+| metal | `monthly_wage × 0.5% × min(years, 30)` | Y.P. 5332, ch. 5 C ("שכר משולב", from the start of work at the employer) |
+| garages | `monthly_wage × 1% × min(years, 30)` (only from year 2: years ≥ 1) | Y.P. 4364, ch. 8 C |
+| agriculture, gardening | `17.50 ₪ × min(years, 13) × job_scope` (year 2 → 17.50 … year 14+ → 227.50) | Y.P. 4965, §21 + appendix B |
+| wood | not computed; claim gets `[תוספת ותק לפי סעיף 12 לצו]` | user 11.12.2026 |
+
+`years = seniority_years_completed(M)`. Year 1 (years = 0) → 0 everywhere.
+
+## 2. מענק שנתי — `annual_grant` (agriculture, gardening; §36 + appendix B)
+
+- Daily / hourly / per-shift worker: `4.00 ₪ × work_days(M)`.
+- Monthly worker: half a monthly salary a year = `monthly_wage(M) ÷ 24` per month.
+
+## 3. דמי כלכלה — `meal_money` (agriculture, gardening; §37 + appendix B)
+
+`4.00 ₪ × work_days(M)`.
+
+## 4. תוספת משפחה — `family_allowance` (agriculture, gardening; §29 + appendix B; reusable)
+
+Input (form, shown only for industries with a config entry):
+`right_specific_inputs.family_allowance.spouse_status` = `"not_working"` | `"working"` | null (null = not married / unknown → 0).
+
+Amounts per industry in settings.json:
+```
+"family_allowance_config": {"industries": {
+  "agriculture": {"not_working": {"monthly": 29.00, "daily": 1.16},
+                  "working":     {"monthly": 14.50, "daily": 0.58}},
+  "gardening":   (same)
+}}
+```
+- Monthly worker, or an industry with no `daily` figure: `monthly × job_scope(M)`.
+- Other workers: `daily × work_days(M)`.
+- Children / supported-parent additions of the order are not claimed (user approved "for a married worker").
+
+## Output — `rights_results.<id>`
+
+```
+{ entitled: bool, industry: str,
+  monthly_breakdown: [{month, base (wage or work days), rate_or_amount, seniority_years?, claim_amount}],
+  grand_total: decimal }
+```
+
+## Claim (כתב תביעה)
+
+One section per component after "דמי נסיעות", same layout as the other monthly rights: a sentence citing
+the order's section, a calculation line per year (only the non-barred part), last line "בתוספת ריבית
+והצמדה כדין". Wording goes to the user for approval before it is built.
+
+## Anti-Patterns
+
+1. Do not index the agriculture amounts (user: nominal).
+2. Do not count prior industry seniority — employer seniority only.
+3. Do not add these components to the base of pension, severance, vacation or holiday pay.
+4. Do not compute wood's seniority bonus.
