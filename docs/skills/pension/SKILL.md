@@ -15,7 +15,7 @@ description: |
 2. **Calculation is per calendar month.** Each month is computed independently.
 3. **Salary basis is `salary_monthly` from `period_month_records`.** NOT from salary tiers directly. The salary_monthly already reflects gross effective salary after minimum wage enforcement.
 4. **Job scope from `month_aggregates`.** Apply per-month job scope exactly as stored.
-5. **Construction rate changes on 2018-07-01.** Before July 2018 (exclusive): 6.0%. From July 2018 (inclusive): 7.1%.
+5. **Construction rate changes on 2018-01-01 and 2018-06-01.** Before 2018: 6.0%. January–May 2018: 6.5% (the general minimum, which binds construction too). From June 2018 (inclusive): 7.1%. Source: [Kol Zchut, ביטוח פנסיוני לעובדי בניין ושיפוצים](https://www.kolzchut.org.il/he/%D7%91%D7%99%D7%98%D7%95%D7%97_%D7%A4%D7%A0%D7%A1%D7%99%D7%95%D7%A0%D7%99_%D7%9C%D7%A2%D7%95%D7%91%D7%93%D7%99_%D7%91%D7%A0%D7%99%D7%99%D7%9F_%D7%95%D7%A9%D7%99%D7%A4%D7%95%D7%A6%D7%99%D7%9D) (7.1% from 01.06.2018, 6.5% 01.01–31.05.2018), confirmed by the office's own claims; user decision 11.12.2026. Earlier general-minimum steps (6.25% from 07.2016) are not modelled: no open case reaches back before 2018.
 6. **Partial months are handled automatically.** `salary_monthly` and `job_scope` already reflect partial months. No extra proration needed.
 7. **Deduction is a single total amount.** No per-month breakdown.
 
@@ -45,8 +45,9 @@ grand_total = Σ pension_M
 | general      | always            | 6.5%  |
 | agriculture  | always            | 6.5%  |
 | cleaning     | always            | 7.5%  |
-| construction | before 2018-07-01 | 6.0%  |
-| construction | from 2018-07-01   | 7.1%  |
+| construction | before 2018-01-01 | 6.0%  |
+| construction | 2018-01-01 – 2018-05-31 | 6.5%  |
+| construction | from 2018-06-01   | 7.1%  |
 
 **Lookup rule:** For month M, use the rate with the latest `effective_date ≤ month_start`.
 
@@ -57,7 +58,8 @@ PENSION_RATES: dict[str, list[tuple[date, Decimal]]] = {
     "cleaning":     [(date(1900,1,1), Decimal("0.075"))],
     "construction": [
         (date(1900,1,1), Decimal("0.060")),
-        (date(2018,7,1), Decimal("0.071")),
+        (date(2018,1,1), Decimal("0.065")),
+        (date(2018,6,1), Decimal("0.071")),
     ],
 }
 ```
@@ -147,9 +149,10 @@ class PensionResult:
 - 36 months × (10,000 × 0.065 × 1.0) = **23,400₪**
 
 ### Case 2 — Construction, 2015-01-01 to 2024-12-31, 45₪/h
-- Jan 2015 – Jun 2018 (42 months): 8,190 × 0.060 × 1.0 = 491.40₪ × 42 = **20,638.80₪**
-- Jul 2018 – Dec 2024 (78 months): 8,190 × 0.071 × 1.0 = 581.49₪ × 78 = **45,356.22₪**
-- Grand total = **65,995.02₪**
+- Jan 2015 – Dec 2017 (36 months): 8,190 × 0.060 × 1.0 = 491.40₪ × 36 = **17,690.40₪**
+- Jan 2018 – May 2018 (5 months): 8,190 × 0.065 × 1.0 = 532.35₪ × 5 = **2,661.75₪**
+- Jun 2018 – Dec 2024 (79 months): 8,190 × 0.071 × 1.0 = 581.49₪ × 79 = **45,937.71₪**
+- Grand total = **66,289.86₪**
 
 ### Case 3 — Toggle disabled → entitled=False, grand_total=0
 

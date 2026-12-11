@@ -353,7 +353,6 @@ def first_rpr(p: ET.Element) -> ET.Element | None:
 # Document model: body blocks and sections
 # =============================================================================
 
-PENSION_CONSTRUCTION_RAISE = date(2018, 7, 1)
 
 
 class Doc:
@@ -696,8 +695,8 @@ class Builder(PeriodSections):
 
         Construction: the template's text (the office's own). The net-salary paragraphs
         (employee share, 12%) are left out because the calculation claims the employer
-        share only, and the pension rate mentions 7.1% from 07.2018 when the period
-        reaches it. Other industries: the wording the user approved on 09.12.2026
+        share only, and the pension rate lists the rate changes (pension.PENSION_RATES)
+        inside the employment period. Other industries: the wording the user approved on 09.12.2026
         (FRAMEWORK_TEXT), in the same paragraph and run formatting.
         """
         c, dd = self.c, self.doc
@@ -737,11 +736,17 @@ class Builder(PeriodSections):
             return
         dd.remove(*[p for p in paras if ptext(p).strip().startswith(("התובע יטען כי משסוכם על דרך תשלום של שכר נטו", "משכך, זכאי היה התובע להפרשה בשיעור כולל"))])
         p = next((p for p in paras if "לפנסיה מקיפה בשיעור 6% - חלק מעביד" in ptext(p)), None)
-        if p is not None and c.last_day and c.last_day >= PENSION_CONSTRUCTION_RAISE:
-            if c.first_day and c.first_day >= PENSION_CONSTRUCTION_RAISE:
-                replace_text_in_para(p, "6% - חלק מעביד", "7.1% - חלק מעביד")
-            else:
-                replace_text_in_para(p, "6% - חלק מעביד", "6% - חלק מעביד (ומיום 01.07.2018 בשיעור 7.1%)")
+        if p is not None and c.first_day and c.last_day:
+            from app.modules.pension import PENSION_RATES
+            rates = PENSION_RATES["construction"]
+            start = next(r for d0, r in reversed(rates) if d0 <= c.first_day)
+            later = [(d0, r) for d0, r in rates if c.first_day < d0 <= c.last_day]
+            first = f"{num(float(start) * 100, 2)}% - חלק מעביד"
+            if later:
+                first += " (" + ", ".join(f"{'ו' if i else ''}מיום {fmt_date(d0)} בשיעור {num(float(r) * 100, 2)}%"
+                                          for i, (d0, r) in enumerate(later)) + ")"
+                first = first.replace("(מיום", "(ומיום", 1)
+            replace_text_in_para(p, "6% - חלק מעביד", first)
 
     def facts(self) -> None:
         c, dd = self.c, self.doc
