@@ -80,6 +80,18 @@ This is **NOT** adjusted for actual hours worked — that is handled via `job_sc
 
 When multiple effective periods overlap a single calendar month (salary change mid-month), weight each PMR's `salary_monthly` by its share of the month's regular hours and add. Each PMR's `salary_monthly` is a FULL-TIME monthly salary (hourly × 182), not a slice — plain summing counts the month twice (decided by the user, 08.12.2026). Shared helper: `app/utils/pmr_weights.py`.
 
+### Cleaning additions — order 2014 §9(b) (user decision, 11.12.2026)
+
+Source: cleaning extension order 2014 (Y.P. 6759 p.3942) §9(b), periods from 1.7.2015. Besides the salary, the employer contributes to the pension fund:
+
+| Base (per calendar month) | Rate (תגמולים) | SSOT field |
+|---|---|---|
+| Recreation: full-time annual recreation value ÷ 12 × job_scope (same base as the severance and training-fund recreation additions, `_recreation_annual_by_month`) | 7.5% | `recreation_base` → `recreation_addition` |
+| Full pay for overtime AND rest-day work: Σ hours × rate_multiplier × hourly_wage over pricing parts with `tier > 0` or `in_rest`, × job_scope (same formula as the severance OT addition, helper `app/utils/ot_pay.py`) | 7.5% | `ot_base` → `ot_addition` |
+| Travel allowance due for the month (`travel.monthly_breakdown[].claim_amount`) | 5% | `travel_base` → `travel_addition` |
+
+`month_value = base_value + recreation_addition + ot_addition + travel_addition` (limitation and deductions work on month_value as before). Pension therefore runs AFTER travel in the pipeline. The 7% rate for periods up to 30.6.2015 is not modelled (no open case reaches back before 2018). Employee shares are never claimed. Other industries: the additions are 0.
+
 ---
 
 ## §Job Scope
@@ -112,7 +124,11 @@ class PensionMonthData:
     salary_monthly: Decimal = Decimal("0")
     job_scope: Decimal = Decimal("0")
     pension_rate: Decimal = Decimal("0")
-    month_value: Decimal = Decimal("0")      # salary_monthly × rate × job_scope
+    base_value: Decimal = Decimal("0")       # salary_monthly × rate × job_scope
+    recreation_base / recreation_addition    # cleaning only (§Cleaning additions)
+    ot_base / ot_addition
+    travel_base / travel_addition
+    month_value: Decimal = Decimal("0")      # base_value + the additions
 
 @dataclass
 class PensionResult:
@@ -126,7 +142,7 @@ class PensionResult:
 
 ## §Pipeline Integration
 
-- **Phase 2** — after `compute_vacation()`
+- **Phase 2** — after `compute_travel()` (cleaning travel addition)
 - **Phase 3** — limitation: filter months by `effective_window_start ≤ month_start ≤ filing_date`
 - **Phase 3** — deduction: `deductions_input.get("pension", 0)`
 - **settings.json** — `right_limitation_mapping["pension"] = "general"` (already present)

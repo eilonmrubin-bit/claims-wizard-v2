@@ -1041,7 +1041,16 @@ class PensionMonthData:
     salary_monthly: Decimal = Decimal("0")
     job_scope: Decimal = Decimal("0")
     pension_rate: Decimal = Decimal("0")
-    month_value: Decimal = Decimal("0")  # salary_monthly × rate × job_scope
+    base_value: Decimal = Decimal("0")  # salary_monthly × rate × job_scope
+    # Cleaning order 2014 §9(b) (user decision 11.12.2026): pension on recreation pay,
+    # on the full pay for overtime / rest-day work and on travel allowance. 0 elsewhere.
+    recreation_base: Decimal = Decimal("0")  # annual full-time recreation ÷ 12 × job_scope
+    recreation_addition: Decimal = Decimal("0")  # recreation_base × 7.5%
+    ot_base: Decimal = Decimal("0")  # full OT + rest-day pay × job_scope
+    ot_addition: Decimal = Decimal("0")  # ot_base × 7.5%
+    travel_base: Decimal = Decimal("0")  # travel allowance due for the month
+    travel_addition: Decimal = Decimal("0")  # travel_base × 5%
+    month_value: Decimal = Decimal("0")  # base_value + the additions
 
 
 @dataclass

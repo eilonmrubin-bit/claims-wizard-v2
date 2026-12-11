@@ -659,6 +659,16 @@ class TestPeriodWording:
                 "(סה\"כ בממוצע כ-49.5 שעות נטו בשבוע).") in text
         assert "התובע עבד בממוצע כ-5.5 ימים בשבוע" in text
 
+    def test_cleaning_pension_additions(self):
+        """Cleaning order §9(b) (user decision 11.12.2026): recreation 7.5%, OT/rest 7.5%, travel 5%."""
+        ssot = _computed_ssot(termination_reason="fired", industry="cleaning")
+        paras = _paragraphs(_export(ssot))
+        text = "\n".join(paras)
+        assert "בהתאם לסעיף 9 לצו ההרחבה זכאי התובע להפרשות לתגמולים גם בגין:" in text
+        assert re.search(r"דמי הבראה: 7\.5% \* [\d,.]+ ₪ = ", text)
+        assert re.search(r"קצובת נסיעה: 5% \* [\d,.]+ ₪ = ", text)
+        assert "ולהפרשת מעסיק לתגמולים בשיעור 5% מקצובת הנסיעה" in text
+
     def test_overtime_averages_say_so(self):
         text = "\n".join(self._paras())
         assert re.search(r"\(בממוצע כ-[\d.]+ שעות נוספות בחודש\)", text)

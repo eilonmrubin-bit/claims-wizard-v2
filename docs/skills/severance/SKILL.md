@@ -242,7 +242,7 @@ Per calendar month (cleaning industry only):
 month_full_ot = full_ot_monthly_pay × 0.06 × month_job_scope
 ```
 
-- `full_ot_monthly_pay` = sum of `hours × rate_multiplier × hourly_wage` for all `pricing_breakdown` parts where `tier > 0`, across all shifts in this month. FULL pay (125%/150%/175%/200%), NOT differential.
+- `full_ot_monthly_pay` = sum of `hours × rate_multiplier × hourly_wage` for all `pricing_breakdown` parts where `tier > 0` **or `in_rest`** (work on the rest day, order 2014 §9(b)(2) "בעד עבודה בשעות נוספות או ביום המנוחה", user decision 11.12.2026), across all shifts in this month. FULL pay (125%/150%/175%/200%), NOT differential. Helper: `app/utils/ot_pay.py` (shared with the pension addition).
 - No `partial_fraction` — OT pay already reflects actual shifts.
 - Counted **once per calendar month**. When the code iterates PMRs (a month split by a mid-month change), multiply by `pmr_weight` so the month's OT pay is not added once per PMR. Same for the recreation addition below.
 
@@ -734,7 +734,7 @@ function compute_ot_addition(ssot, work_months, rate):
       part.hours × part.rate_multiplier × part.hourly_wage
       for shift in month_shifts
       for part in shift.pricing_breakdown
-      if part.tier > 0
+      if part.tier > 0 or part.in_rest
     )
     amount = full_ot_pay × rate × job_scope
     monthly_detail.append({ month: wm.month, full_ot_monthly_pay: full_ot_pay, job_scope, amount })

@@ -25,7 +25,7 @@ from .modules.pattern_translator import (
     MAX_CYCLE_LENGTH,
     WEEKS_PER_MONTH,
 )
-from .modules.pension import PENSION_RATES
+from .modules.pension import CLEANING_PENSION_ADDITIONS, PENSION_RATES
 from .modules.salary_conversion import (
     DEFAULT_FULL_TIME_HOURS_BASE,
     NET_TO_GROSS_MULTIPLIER,
@@ -184,6 +184,12 @@ def build_reference() -> dict[str, Any]:
         )
         pension_parts.append(f"{industry_names.get(key, key)} {text}")
     rights.append(_row(" / ".join(pension_parts), "הפרשת המעסיק לפנסיה לפי ענף.", "קוד"))
+    rights.append(_row(
+        " / ".join(f"{label} {_pct(r)}" for label, r in (
+            ("על הבראה", CLEANING_PENSION_ADDITIONS["recreation"]),
+            ("על שעות נוספות ועבודה ביום המנוחה", CLEANING_PENSION_ADDITIONS["ot"]),
+            ("על נסיעות", CLEANING_PENSION_ADDITIONS["travel"]))),
+        "ניקיון: הפרשה לפנסיה גם על רכיבים אלה (סעיף 9 לצו ההרחבה).", "קוד"))
 
     tf = raw.get("training_fund_config", {}).get("industries", {})
     for key, v in tf.items():

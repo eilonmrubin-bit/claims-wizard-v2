@@ -7,13 +7,24 @@ See docs/skills/pension/SKILL.md for complete documentation.
 from datetime import date
 from decimal import Decimal
 
+from ..utils.ot_pay import full_ot_and_rest_monthly_pay
 from ..utils.pmr_weights import compute_pmr_weights
 from ..ssot import (
     PensionResult,
     PensionMonthData,
     PeriodMonthRecord,
     MonthAggregate,
+    Shift,
 )
+
+# Cleaning order 2014 §9(b)(1)-(3), from 1.7.2015 (user decision 11.12.2026): employer
+# pension contributions also on recreation pay (7.5%), on the pay for overtime and rest-day
+# work (7.5%) and on travel allowance (5%).
+CLEANING_PENSION_ADDITIONS = {
+    "recreation": Decimal("0.075"),
+    "ot": Decimal("0.075"),
+    "travel": Decimal("0.05"),
+}
 
 
 # =============================================================================
@@ -61,6 +72,9 @@ def compute_pension(
     month_aggregates: list[MonthAggregate],
     industry: str,
     right_toggles: dict | None = None,
+    shifts: list[Shift] | None = None,
+    recreation_annual_by_month: dict[tuple[int, int], Decimal] | None = None,
+    travel_by_month: dict[tuple[int, int], Decimal] | None = None,
 ) -> PensionResult:
     """Compute pension entitlement.
 
@@ -72,6 +86,8 @@ def compute_pension(
         month_aggregates: Monthly aggregates with job_scope
         industry: Industry identifier
         right_toggles: Toggle settings (check pension.enabled)
+        shifts, recreation_annual_by_month, travel_by_month: cleaning only, the bases of
+            the §9(b) additions (OT/rest-day pay, annual recreation, travel due)
 
     Returns:
         PensionResult with monthly breakdown and grand total
@@ -105,17 +121,29 @@ def compute_pension(
         ma = ma_by_month.get(m)
         job_scope = ma.job_scope if ma else Decimal("1")
         rate = _get_pension_rate(industry, year, month)
-        month_value = salary * rate * job_scope
-        grand_total += month_value
-
-        result_months.append(PensionMonthData(
+        base_value = salary * rate * job_scope
+        md = PensionMonthData(
             month=m,
             month_start=date(year, month, 1),
             salary_monthly=salary,
             job_scope=job_scope,
             pension_rate=rate,
-            month_value=month_value,
-        ))
+            base_value=base_value,
+        )
+        if industry == "cleaning":
+            add = CLEANING_PENSION_ADDITIONS
+            if recreation_annual_by_month:
+                md.recreation_base = recreation_annual_by_month.get(m, Decimal("0")) / Decimal("12") * job_scope
+                md.recreation_addition = md.recreation_base * add["recreation"]
+            if shifts:
+                md.ot_base = full_ot_and_rest_monthly_pay(shifts, m) * job_scope
+                md.ot_addition = md.ot_base * add["ot"]
+            if travel_by_month:
+                md.travel_base = travel_by_month.get(m, Decimal("0"))
+                md.travel_addition = md.travel_base * add["travel"]
+        md.month_value = base_value + md.recreation_addition + md.ot_addition + md.travel_addition
+        grand_total += md.month_value
+        result_months.append(md)
 
     return PensionResult(
         entitled=True,

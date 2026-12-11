@@ -960,16 +960,6 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             )
             ssot.rights_results.vacation = vacation_result
 
-        # Pension
-        if ssot.period_month_records and ssot.month_aggregates:
-            pension_result = compute_pension(
-                period_month_records=ssot.period_month_records,
-                month_aggregates=ssot.month_aggregates,
-                industry=ssot.input.industry,
-                right_toggles=ssot.input.right_toggles or {},
-            )
-            ssot.rights_results.pension = pension_result
-
         # Training Fund
         if ssot.period_month_records and ssot.month_aggregates:
             training_fund_result = compute_training_fund(
@@ -1010,6 +1000,21 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             travel_result.actual_fare = (ssot.input.industry in FARE_INDUSTRIES
                                          and bool(ssot.input.travel_daily_fare and ssot.input.travel_daily_fare > 0))
             ssot.rights_results.travel = travel_result
+
+        # Pension (after travel: cleaning §9(b) adds 5% on the travel allowance)
+        if ssot.period_month_records and ssot.month_aggregates:
+            travel_res = ssot.rights_results.travel
+            pension_result = compute_pension(
+                period_month_records=ssot.period_month_records,
+                month_aggregates=ssot.month_aggregates,
+                industry=ssot.input.industry,
+                right_toggles=ssot.input.right_toggles or {},
+                shifts=ssot.shifts,
+                recreation_annual_by_month=_recreation_annual_by_month(ssot, recreation_for_other_rights),
+                travel_by_month=({mb.month: mb.claim_amount for mb in travel_res.monthly_breakdown}
+                                 if travel_res else None),
+            )
+            ssot.rights_results.pension = pension_result
 
         # Meal Allowance (אש"ל)
         if ssot.input.industry == "construction" and ssot.input.lodging_input:

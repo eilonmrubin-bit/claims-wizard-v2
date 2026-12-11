@@ -355,6 +355,11 @@ export interface PensionMonthData {
   salary_monthly: number;
   job_scope: number;
   pension_rate: number;
+  base_value?: number;
+  // Cleaning order §9(b): contributions on recreation, OT / rest-day pay and travel
+  recreation_addition?: number;
+  ot_addition?: number;
+  travel_addition?: number;
   month_value: number;
 }
 

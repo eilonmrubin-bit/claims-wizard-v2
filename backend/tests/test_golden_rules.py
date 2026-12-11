@@ -392,7 +392,19 @@ class TestCleaningHalfYear:
         assert near(a["vacation"][0], D(12) * D(130) / D(262) * 420)
 
     def test_pension(self, a):
-        assert near(a["pension"][0], D(9100) * D("0.075") * 6)               # 4,095
+        # Order 2014 §9(b) (user decision 11.12.2026): 7.5% on salary (9,100 × 6) and on
+        # recreation (7 × 451.50 / 12 a month), 7.5% on the full OT/rest pay (350 in Apr–Jun)
+        # and 5% on the travel allowance (126 days × 22.60)
+        assert near(a["pension"][0], D(9100) * D("0.075") * 6
+                    + D(7) * D("451.50") / 12 * 6 * D("0.075")
+                    + D(350) * D("0.075")
+                    + D(126) * D("22.60") * D("0.05"))                     # 4,382.15
+
+    def test_pension_salary_part_unchanged(self):
+        s = run(date(2024, 1, 1), date(2024, 6, 30), filing=date(2025, 6, 1), industry="cleaning")
+        assert all(near(m.base_value, D(9100) * D("0.075")) for m in s.rights_results.pension.months)
+        gen = run(date(2024, 1, 1), date(2024, 6, 30), filing=date(2025, 6, 1), industry="general")
+        assert all(m.month_value == m.base_value for m in gen.rights_results.pension.months)
 
     def test_training_fund_includes_recreation(self, a):
         # (9,100 + 7 × 451.50 / 12) × 7.5% × 6  (451.50 from 07.2023, user 09.12.2026)
