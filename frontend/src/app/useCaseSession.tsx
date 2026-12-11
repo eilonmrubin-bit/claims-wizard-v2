@@ -89,6 +89,23 @@ export function useCaseSession({
     setViewMode('editor');
   };
 
+  // A new client inside a matter (תיק): starts with the matter's defendants, industry and
+  // district, and joins the matter when first saved
+  const handleNewClientInMatter = async (matterId: string) => {
+    let shared: Record<string, unknown> = {};
+    try {
+      const r = await fetch(`/matters/${encodeURIComponent(matterId)}/new-client`);
+      if (r.ok) shared = (await r.json()).input ?? {};
+    } catch { /* start empty */ }
+    const empty = createEmptyInput() as unknown as Record<string, unknown>;
+    const claimDoc = { ...(empty.claim_document as object), ...(shared.claim_document as object) };
+    createNewCase(Object.keys(shared).length > 0, matterId);
+    replaceState(normalizeInput({ ...empty, ...shared, claim_document: claimDoc }));
+    setResult(null);
+    setError(null);
+    setViewMode('editor');
+  };
+
   // Replace the form with other data (JSON tab) as a new, unsaved case
   const loadAsNewCase = (input: SSOTInput) => {
     createNewCase(true);
@@ -192,6 +209,7 @@ export function useCaseSession({
     handleRedo,
     handleLoadCase,
     handleNewCase,
+    handleNewClientInMatter,
     loadAsNewCase,
     handleLeaveEditor,
   };

@@ -1,73 +1,58 @@
 /**
- * CaseList - Case management UI component.
+ * CaseList - clients (לקוחות) and matters (תיקים).
  *
  * Features:
- * - List all cases with metadata
- * - Search/filter cases
- * - Create new case
- * - Delete case with confirmation
- * - Load case on click
- * - Send a case as a file, and open a received case file (app/caseTransfer.tsx)
+ * - Matters first, each with its clients; then the clients that belong to no matter
+ * - Search by client name, worker or defendant (a matter whose name matches shows all its clients)
+ * - New client, new matter, new client inside a matter (with the matter's defendants)
+ * - Put a client in a matter / take it out, rename or ungroup a matter (clients stay)
+ * - Delete a client with confirmation; open a client on click
+ * - Send a client as a file, and open a received file (app/caseTransfer.tsx)
  */
 
 import { useState, useEffect, useRef } from 'react';
-import {
-  Card,
-  List,
-  Input,
-  Button,
-  Space,
-  Modal,
-  Empty,
-  Spin,
-  Tooltip,
-  Typography,
-  message,
-} from 'antd';
-import {
-  PlusOutlined,
-  SearchOutlined,
-  DeleteOutlined,
-  FileOutlined,
-  UserOutlined,
-  TeamOutlined,
-  ClockCircleOutlined,
-  SendOutlined,
-  FolderOpenOutlined,
-  CheckCircleFilled,
-} from '@ant-design/icons';
-import { pickAndImportCase, shareCase } from '../app/caseTransfer';
-import { ClaimExportButton } from '../results/ClaimExportButton';
-import { ExcelExportButton } from '../results/ExcelExportButton';
+import { Card, List, Input, Button, Space, Modal, Empty, Spin, Typography, message } from 'antd';
+import { PlusOutlined, SearchOutlined, FileOutlined, FolderOpenOutlined, FolderAddOutlined } from '@ant-design/icons';
+import { pickAndImportCase } from '../app/caseTransfer';
 import { loadCaseForExport, type CaseExportSource } from './caseExportSource';
+import ClientListItem from './ClientListItem';
+import MatterCard from './MatterCard';
+import { caseTitle, matterTitle, type CaseListItem, type Matter } from './clientList';
+import MatterDialog, { type MatterDialogState } from './MatterDialog';
 import AppLogo from './AppLogo';
 import AppTitle from './AppTitle';
 
-const { Text, Title } = Typography;
+const { Title } = Typography;
 const { Search } = Input;
-
-interface CaseListItem {
-  case_id: string;
-  case_name: string;
-  worker_name: string | null;
-  defendant_name: string | null;
-  last_modified: string;
-  created_at: string;
-  has_results: boolean;
-}
 
 interface CaseListProps {
   onSelectCase: (caseId: string) => void;
   onNewCase: () => void;
+  onNewClientInMatter: (matterId: string) => void;
   hasUnsavedChanges: boolean;
+}
+
+async function send(url: string, method: string, body?: unknown): Promise<boolean> {
+  try {
+    const r = await fetch(url, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
 }
 
 const CaseList: React.FC<CaseListProps> = ({
   onSelectCase,
   onNewCase,
+  onNewClientInMatter,
   hasUnsavedChanges,
 }) => {
   const [cases, setCases] = useState<CaseListItem[]>([]);
+  const [matters, setMatters] = useState<Matter[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [deleteModal, setDeleteModal] = useState<{ visible: boolean; caseId: string; caseName: string }>({
@@ -75,11 +60,12 @@ const CaseList: React.FC<CaseListProps> = ({
     caseId: '',
     caseName: '',
   });
+  const [dialog, setDialog] = useState<MatterDialogState>(null);
 
   const [loadError, setLoadError] = useState(false);
   const requestSeq = useRef(0);
   const searchTimer = useRef<number | undefined>(undefined);
-  // Results fetched for the export buttons: Word and Excel of the same case share one load
+  // Results fetched for the export buttons: Word and Excel of the same client share one load
   const exportSources = useRef(new Map<string, Promise<CaseExportSource | null>>());
   const exportSource = (caseId: string) => {
     let p = exportSources.current.get(caseId);
@@ -91,7 +77,7 @@ const CaseList: React.FC<CaseListProps> = ({
     return p;
   };
 
-  // Load cases on mount; the list always opens at the top of the page
+  // Load on mount; the list always opens at the top of the page
   useEffect(() => {
     window.scrollTo(0, 0);
     loadCases();
@@ -99,22 +85,25 @@ const CaseList: React.FC<CaseListProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once on mount
   }, []);
 
-  /** Fetch the list (empty query) or search results; ignores answers to superseded requests */
+  /** Fetch the clients (all, or the search results) and the matters; ignores superseded answers */
   const fetchCases = async (query: string) => {
     const seq = ++requestSeq.current;
     exportSources.current.clear();
     setLoading(true);
     try {
       const url = query.trim() ? `/cases/search?q=${encodeURIComponent(query.trim())}` : '/cases/list';
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const [response, mattersResponse] = await Promise.all([fetch(url), fetch('/matters')]);
+      if (!response.ok || !mattersResponse.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
+      const mattersData = await mattersResponse.json();
       if (seq !== requestSeq.current) return;
       setCases(data.cases || []);
+      setMatters(mattersData.matters || []);
       setLoadError(false);
     } catch (err) {
       if (seq !== requestSeq.current) return;
       setCases([]);
+      setMatters([]);
       setLoadError(true);
       console.error('Error loading cases:', err);
     } finally {
@@ -158,7 +147,8 @@ const CaseList: React.FC<CaseListProps> = ({
     }
   };
 
-  const handleSelectCase = (caseId: string) => {
+  /** Leaving the open client: ask first when it has unsaved changes */
+  const guarded = (go: () => void) => {
     if (hasUnsavedChanges) {
       Modal.confirm({
         title: 'שינויים לא שמורים',
@@ -166,62 +156,100 @@ const CaseList: React.FC<CaseListProps> = ({
         okText: 'המשך',
         cancelText: 'ביטול',
         okType: 'danger',
-        onOk: () => onSelectCase(caseId),
+        onOk: go,
       });
     } else {
-      onSelectCase(caseId);
+      go();
     }
   };
 
-  const handleNewCase = () => {
-    if (hasUnsavedChanges) {
-      Modal.confirm({
-        title: 'שינויים לא שמורים',
-        content: 'יש שינויים שלא נשמרו. האם להמשיך בכל זאת?',
-        okText: 'המשך',
-        cancelText: 'ביטול',
-        okType: 'danger',
-        onOk: () => onNewCase(),
-      });
-    } else {
-      onNewCase();
-    }
-  };
+  const handleSelectCase = (caseId: string) => guarded(() => onSelectCase(caseId));
+  const handleNewCase = () => guarded(onNewCase);
 
-  const formatDate = (dateStr: string) => {
-    if (!dateStr) return '';
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('he-IL', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
+  // ---------- matters ----------
+  const failed = () => message.error('הפעולה נכשלה. נסו שוב.');
+
+  const createMatter = async (name: string, clientIds: string[]) => {
+    if (await send('/matters', 'POST', { name, client_ids: clientIds })) loadCases();
+    else failed();
+  };
+  const renameMatter = async (m: Matter, name: string) => {
+    if (await send(`/matters/${m.id}`, 'PUT', { name })) loadCases();
+    else failed();
+  };
+  const addToMatter = async (caseId: string, matterId: string) => {
+    if (await send(`/matters/${matterId}/clients/${encodeURIComponent(caseId)}`, 'POST')) loadCases();
+    else failed();
+  };
+  const removeFromMatter = async (caseId: string) => {
+    if (await send(`/matters/clients/${encodeURIComponent(caseId)}`, 'DELETE')) loadCases();
+    else failed();
+  };
+  const ungroup = (m: Matter) => {
+    Modal.confirm({
+      title: 'פירוק תיק',
+      content: `לפרק את התיק "${matterTitle(m)}"? הלקוחות שבו לא יימחקו, והם יופיעו ברשימה כל אחד בנפרד.`,
+      okText: 'פרק',
+      cancelText: 'ביטול',
+      onOk: async () => {
+        if (await send(`/matters/${m.id}`, 'DELETE')) loadCases();
+        else failed();
+      },
     });
   };
+
+  const byId = new Map(cases.map((c) => [c.case_id, c]));
+  const grouped = new Set(matters.flatMap((m) => m.client_ids));
+  const q = searchQuery.trim().toLowerCase();
+  // While searching, a matter shows when its name matches (all its clients) or a client of it was found
+  const shownMatters = matters
+    .map((m) => {
+      const nameHit = !!q && m.name.toLowerCase().includes(q);
+      const clients = m.client_ids.map((id) => byId.get(id)).filter((c): c is CaseListItem => !!c);
+      return { m, clients, nameHit };
+    })
+    .filter(({ clients, nameHit }) => !q || nameHit || clients.length > 0);
+  const loose = cases.filter((c) => !grouped.has(c.case_id));
+  const nothing = shownMatters.length === 0 && loose.length === 0;
+
+  // A matter whose name matched the search shows all its clients, also those the search missed
+  const [allCases, setAllCases] = useState<CaseListItem[]>([]);
+  useEffect(() => {
+    if (!q || !shownMatters.some((x) => x.nameHit)) return;
+    fetch('/cases/list').then((r) => r.json()).then((d) => setAllCases(d.cases || [])).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch per search
+  }, [q, matters]);
+  const allById = new Map(allCases.map((c) => [c.case_id, c]));
+
+  const renderClient = (item: CaseListItem) => (
+    <ClientListItem
+      item={item}
+      inMatter={false}
+      onOpen={() => handleSelectCase(item.case_id)}
+      onDelete={() => setDeleteModal({ visible: true, caseId: item.case_id, caseName: caseTitle(item) })}
+      onMatter={() => setDialog({ kind: 'add', caseId: item.case_id, clientName: caseTitle(item) })}
+      exportSource={() => exportSource(item.case_id)}
+    />
+  );
 
   return (
     <div className="case-list-layout">
       <Card
         className="case-list-card"
         title={
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
             <Title level={4} style={{ margin: 0 }}>
               <FileOutlined style={{ marginLeft: 8 }} />
               לקוחות ותיקים
             </Title>
-            <Space>
-              <Button
-                icon={<FolderOpenOutlined />}
-                onClick={() => pickAndImportCase(handleSelectCase)}
-              >
+            <Space wrap>
+              <Button icon={<FolderOpenOutlined />} onClick={() => pickAndImportCase(handleSelectCase)}>
                 פתיחת לקוח מקובץ
               </Button>
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={handleNewCase}
-              >
+              <Button icon={<FolderAddOutlined />} onClick={() => setDialog({ kind: 'new' })}>
+                תיק חדש
+              </Button>
+              <Button type="primary" icon={<PlusOutlined />} onClick={handleNewCase}>
                 לקוח חדש
               </Button>
             </Space>
@@ -230,7 +258,7 @@ const CaseList: React.FC<CaseListProps> = ({
         style={{ maxWidth: 800 }}
       >
         <Search
-          placeholder="חיפוש לפי שם לקוח, שם עובד או שם נתבע..."
+          placeholder="חיפוש לפי שם לקוח, שם תיק, שם עובד או שם נתבע..."
           allowClear
           enterButton={<SearchOutlined />}
           size="large"
@@ -240,7 +268,7 @@ const CaseList: React.FC<CaseListProps> = ({
           aria-label="חיפוש לקוחות"
           style={{ marginBottom: 16 }}
         />
-  
+
         {loading ? (
           <div style={{ textAlign: 'center', padding: 40 }}>
             <Spin size="large" tip="טוען לקוחות..." />
@@ -249,7 +277,7 @@ const CaseList: React.FC<CaseListProps> = ({
           <Empty description="שגיאה בטעינת רשימת הלקוחות" image={Empty.PRESENTED_IMAGE_SIMPLE}>
             <Button onClick={() => loadCases()}>נסה שוב</Button>
           </Empty>
-        ) : cases.length === 0 ? (
+        ) : nothing ? (
           <Empty
             description={searchQuery ? 'לא נמצאו תוצאות' : 'אין לקוחות עדיין'}
             image={Empty.PRESENTED_IMAGE_SIMPLE}
@@ -261,121 +289,27 @@ const CaseList: React.FC<CaseListProps> = ({
             )}
           </Empty>
         ) : (
-          <List
-            dataSource={cases}
-            renderItem={(item) => (
-              <List.Item
-                style={{
-                  cursor: 'pointer',
-                  borderRadius: 8,
-                  marginBottom: 8,
-                  padding: '12px 16px',
-                  backgroundColor: 'rgba(154, 123, 47, 0.05)',
-                  border: '1px solid rgba(154, 123, 47, 0.2)',
-                }}
-                className="case-list-item"
-                tabIndex={0}
-                role="button"
-                aria-label={`פתיחת ${caseTitle(item)}`}
-                onClick={() => handleSelectCase(item.case_id)}
-                onKeyDown={(e) => {
-                  if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
-                    e.preventDefault();
-                    handleSelectCase(item.case_id);
-                  }
-                }}
-                actions={[
-                  <Button
-                    key="share"
-                    type="text"
-                    icon={<SendOutlined />}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      shareCase(item.case_id);
-                    }}
-                  >
-                    שלח
-                  </Button>,
-                  <Button
-                    key="delete"
-                    type="text"
-                    danger
-                    icon={<DeleteOutlined />}
-                    aria-label={`מחיקת ${caseTitle(item)}`}
-                    onKeyDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDeleteModal({
-                        visible: true,
-                        caseId: item.case_id,
-                        caseName: caseTitle(item),
-                      });
-                    }}
-                  >
-                    מחק
-                  </Button>,
-                ]}
-              >
-                <List.Item.Meta
-                  title={
-                    <Space>
-                      <Text strong style={{ fontSize: 16 }} className="bidi-auto">
-                        {caseTitle(item)}
-                      </Text>
-                      {item.has_results && (
-                        <Tooltip title="הלקוח חושב.">
-                          <CheckCircleFilled className="case-calculated" aria-label="הלקוח חושב" />
-                        </Tooltip>
-                      )}
-                    </Space>
-                  }
-                  description={
-                    <Space direction="vertical" size={4} style={{ width: '100%' }}>
-                      <Space wrap>
-                        {item.worker_name && (
-                          <span>
-                            <UserOutlined style={{ marginLeft: 4 }} />
-                            <bdi>{item.worker_name}</bdi>
-                          </span>
-                        )}
-                        {item.defendant_name && (
-                          <span>
-                            <TeamOutlined style={{ marginLeft: 4 }} />
-                            <bdi>{item.defendant_name}</bdi>
-                          </span>
-                        )}
-                      </Space>
-                      <Text type="secondary" style={{ fontSize: 12 }}>
-                        <ClockCircleOutlined style={{ marginLeft: 4 }} />
-                        עודכן: {formatDate(item.last_modified)}
-                      </Text>
-                      {item.has_results && (
-                        // The buttons act on their own: a click or a key on them does not open the case
-                        <div
-                          className="export-buttons case-list-exports"
-                          onClick={(e) => e.stopPropagation()}
-                          onKeyDown={(e) => e.stopPropagation()}
-                        >
-                          <ClaimExportButton
-                            load={() => exportSource(item.case_id)}
-                            workerName={item.worker_name}
-                            defendantName={item.defendant_name}
-                          />
-                          <ExcelExportButton
-                            load={() => exportSource(item.case_id)}
-                            workerName={item.worker_name}
-                            defendantName={item.defendant_name}
-                          />
-                        </div>
-                      )}
-                    </Space>
-                  }
-                />
-              </List.Item>
-            )}
-          />
+          <>
+            {shownMatters.map(({ m, clients, nameHit }) => (
+              <MatterCard
+                key={m.id}
+                matter={m}
+                clients={nameHit
+                  ? m.client_ids.map((id) => byId.get(id) ?? allById.get(id)).filter((c): c is CaseListItem => !!c)
+                  : clients}
+                onOpenClient={handleSelectCase}
+                onDeleteClient={(item) => setDeleteModal({ visible: true, caseId: item.case_id, caseName: caseTitle(item) })}
+                onRemoveClient={removeFromMatter}
+                onNewClient={() => guarded(() => onNewClientInMatter(m.id))}
+                onRename={() => setDialog({ kind: 'rename', matter: m })}
+                onUngroup={() => ungroup(m)}
+                exportSource={exportSource}
+              />
+            ))}
+            {loose.length > 0 && <List dataSource={loose} renderItem={renderClient} />}
+          </>
         )}
-  
+
         <Modal
           title="מחיקת לקוח"
           open={deleteModal.visible}
@@ -393,17 +327,18 @@ const CaseList: React.FC<CaseListProps> = ({
             פעולה זו אינה ניתנת לביטול.
           </p>
         </Modal>
+        <MatterDialog
+          state={dialog}
+          matters={matters}
+          onClose={() => setDialog(null)}
+          onCreate={createMatter}
+          onRename={renameMatter}
+          onAdd={addToMatter}
+        />
       </Card>
       <div className="case-list-logo" aria-hidden="true"><div className="case-list-logo-inner"><AppLogo size={112} /><div className="case-list-title"><AppTitle idPrefix="cw-list" /></div></div></div>
     </div>
   );
 };
-
-/** Title of a case in the list: its name, or the parties when it has none */
-function caseTitle(item: { case_name?: string | null; worker_name?: string | null; defendant_name?: string | null }): string {
-  if (item.case_name) return item.case_name;
-  if (item.worker_name) return item.defendant_name ? `${item.worker_name} נ' ${item.defendant_name}` : item.worker_name;
-  return 'לקוח ללא שם';
-}
 
 export default CaseList;

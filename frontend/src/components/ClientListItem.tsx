@@ -1,0 +1,116 @@
+/**
+ * One client (לקוח) in the list: name, worker, defendants, last change, export buttons,
+ * and its actions (send, matter, delete). Used on its own and inside a matter (MatterCard).
+ */
+import { Button, List, Space, Tooltip, Typography } from 'antd';
+import {
+  CheckCircleFilled,
+  ClockCircleOutlined,
+  DeleteOutlined,
+  FolderAddOutlined,
+  LogoutOutlined,
+  SendOutlined,
+  TeamOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
+import { shareCase } from '../app/caseTransfer';
+import { ClaimExportButton } from '../results/ClaimExportButton';
+import { ExcelExportButton } from '../results/ExcelExportButton';
+import type { CaseExportSource } from './caseExportSource';
+import { caseTitle, type CaseListItem } from './clientList';
+
+const { Text } = Typography;
+
+const formatDate = (dateStr: string) => {
+  if (!dateStr) return '';
+  return new Date(dateStr).toLocaleDateString('he-IL', {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
+};
+
+const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+
+export default function ClientListItem({
+  item,
+  inMatter,
+  onOpen,
+  onDelete,
+  onMatter,
+  exportSource,
+}: {
+  item: CaseListItem;
+  /** Shown inside a matter: the matter button takes the client out of it */
+  inMatter: boolean;
+  onOpen: () => void;
+  onDelete: () => void;
+  /** Not in a matter: "הוסף לתיק"; in a matter: "הוצא מהתיק" */
+  onMatter: () => void;
+  exportSource: () => Promise<CaseExportSource | null>;
+}) {
+  const title = caseTitle(item);
+  return (
+    <List.Item
+      className={`case-list-item${inMatter ? ' case-list-item-nested' : ''}`}
+      tabIndex={0}
+      role="button"
+      aria-label={`פתיחת ${title}`}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      actions={[
+        <Button key="share" type="text" icon={<SendOutlined />} onKeyDown={stop}
+          onClick={(e) => { e.stopPropagation(); shareCase(item.case_id); }}>
+          שלח
+        </Button>,
+        <Button key="matter" type="text" icon={inMatter ? <LogoutOutlined /> : <FolderAddOutlined />} onKeyDown={stop}
+          onClick={(e) => { e.stopPropagation(); onMatter(); }}>
+          {inMatter ? 'הוצא מהתיק' : 'הוסף לתיק'}
+        </Button>,
+        <Button key="delete" type="text" danger icon={<DeleteOutlined />} aria-label={`מחיקת ${title}`} onKeyDown={stop}
+          onClick={(e) => { e.stopPropagation(); onDelete(); }}>
+          מחק
+        </Button>,
+      ]}
+    >
+      <List.Item.Meta
+        title={
+          <Space>
+            <Text strong style={{ fontSize: 16 }} className="bidi-auto">{title}</Text>
+            {item.has_results && (
+              <Tooltip title="הלקוח חושב.">
+                <CheckCircleFilled className="case-calculated" aria-label="הלקוח חושב" />
+              </Tooltip>
+            )}
+          </Space>
+        }
+        description={
+          <Space direction="vertical" size={4} style={{ width: '100%' }}>
+            <Space wrap>
+              {item.worker_name && (
+                <span><UserOutlined style={{ marginLeft: 4 }} /><bdi>{item.worker_name}</bdi></span>
+              )}
+              {item.defendant_name && (
+                <span><TeamOutlined style={{ marginLeft: 4 }} /><bdi>{item.defendant_name}</bdi></span>
+              )}
+            </Space>
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              <ClockCircleOutlined style={{ marginLeft: 4 }} />
+              עודכן: {formatDate(item.last_modified)}
+            </Text>
+            {item.has_results && (
+              // The buttons act on their own: a click or a key on them does not open the client
+              <div className="export-buttons case-list-exports" onClick={stop} onKeyDown={stop}>
+                <ClaimExportButton load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} />
+                <ExcelExportButton load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} />
+              </div>
+            )}
+          </Space>
+        }
+      />
+    </List.Item>
+  );
+}

@@ -182,7 +182,7 @@ function App() {
       if (results === 'recalculate') void calculation.handleCalculate(input, true, true);
     },
   });
-  const { handleLoadCase, handleNewCase } = session;
+  const { handleLoadCase, handleNewCase, handleNewClientInMatter } = session;
   const handleBackToList = () => { void session.handleLeaveEditor('list'); };
   const handleGoHome = () => { void session.handleLeaveEditor('home'); };
   // A failed recalculation leaves no results: the form comes back
@@ -354,6 +354,7 @@ function App() {
           <CaseList
             onSelectCase={handleLoadCase}
             onNewCase={handleNewCase}
+            onNewClientInMatter={handleNewClientInMatter}
             hasUnsavedChanges={false}
           />
         )}

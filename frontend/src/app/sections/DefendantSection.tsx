@@ -36,7 +36,7 @@ function DefendantRow({
   return (
     <div className="defendant-row">
       <Row gutter={16} className="wrap-row">
-        <Col span={6}>
+        <Col span={5}>
           <Form.Item label={numbered ? `שם הנתבע ${n}` : 'שם הנתבע'}>
             <Input
               value={value.name || ''}
@@ -46,7 +46,7 @@ function DefendantRow({
             />
           </Form.Item>
         </Col>
-        <Col span={5}>
+        <Col span={4}>
           <Form.Item label="ח.פ. / ע.מ. / ת.ז.">
             <Input
               value={value.id_number || ''}
@@ -55,7 +55,7 @@ function DefendantRow({
             />
           </Form.Item>
         </Col>
-        <Col span={6}>
+        <Col span={5}>
           <Form.Item label="כתובת">
             <Input
               value={value.address || ''}
@@ -65,7 +65,16 @@ function DefendantRow({
             />
           </Form.Item>
         </Col>
-        <Col span={7}>
+        <Col span={5}>
+          <Form.Item label={<HelpLabel text="תפקיד" help={fieldHelp.defendantRole} />}>
+            <Select
+              value={value.role || 'employer'}
+              onChange={(v) => onChange('role', v)}
+              options={ROLE_OPTIONS}
+            />
+          </Form.Item>
+        </Col>
+        <Col span={4}>
           <Form.Item label="בכתב התביעה">
             <Radio.Group
               value={gender}
@@ -75,21 +84,11 @@ function DefendantRow({
             />
           </Form.Item>
         </Col>
-        <Col span={6}>
-          <Form.Item label={<HelpLabel text="תפקיד" help={fieldHelp.defendantRole} />}>
-            <Select
-              value={value.role || 'employer'}
-              onChange={(v) => onChange('role', v)}
-              options={ROLE_OPTIONS}
-            />
-          </Form.Item>
-        </Col>
         {onRemove && (
-          <Col>
+          <Col span={1}>
             <Form.Item label=" ">
-              <Button type="text" icon={<DeleteOutlined />} onClick={onRemove} aria-label={`הסר את הנתבע ${n}`}>
-                הסר
-              </Button>
+              <Button type="text" icon={<DeleteOutlined />} onClick={onRemove}
+                aria-label={`הסר את הנתבע ${n}`} title={`הסר את הנתבע ${n}`} />
             </Form.Item>
           </Col>
         )}
