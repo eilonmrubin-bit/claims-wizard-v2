@@ -45,9 +45,10 @@ describe('legal sources', () => {
     expect(sourcesFor('pension', 'general')[0].source).toContain('ביטוח פנסיוני');
   });
 
-  it('a rule that does not hold in an industry is hidden', () => {
-    expect(sourcesFor('severance', 'construction').some((s) => s.key === 'required')).toBe(false);
-    expect(sourcesFor('severance', 'general').some((s) => s.key === 'required')).toBe(true);
+  it('construction severance contributions come from the construction order', () => {
+    const req = sourcesFor('severance', 'construction').filter((s) => s.key === 'required');
+    expect(req).toHaveLength(1);
+    expect(req[0].rule).toContain('8.33%');
   });
 
   it('no אש"ל rules outside construction', () => {
