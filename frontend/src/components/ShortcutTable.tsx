@@ -21,7 +21,8 @@ const WEEK_HEADER_HELP = {
   ),
 };
 
-function Keys({ combos }: { combos: Combo[] }) {
+/** Key caps for one shortcut (alternatives joined by "או"); also used for inline hints. */
+export function Keys({ combos }: { combos: Combo[] }) {
   return (
     <span className="sc-keys">
       {combos.map((combo, i) => (

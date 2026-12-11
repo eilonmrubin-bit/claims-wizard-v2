@@ -2543,6 +2543,33 @@ html.motion-off { scroll-behavior: auto !important; }
   border-bottom: 1px solid var(--c-border);
 }
 .set-row:last-child { border-bottom: none; }
+.set-row.is-stacked { flex-direction: column; align-items: stretch; gap: 10px; }
+.set-help .sc-key { height: 20px; min-width: 24px; padding: 0 5px; font-size: 11px; vertical-align: middle; }
+.set-help .sc-combo { vertical-align: middle; margin-inline: 2px; }
+
+/* Settings › מראה › גופן: each card drawn in its own font */
+.font-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.font-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px 9px;
+  text-align: start;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color .15s, background-color .15s;
+}
+.font-card:hover { border-color: #B08D3C; }
+.font-card:focus-visible { outline: 2px solid #C9A44C; outline-offset: 2px; }
+.font-card.is-active { border-color: #B08D3C; background: var(--c-accent-bg); box-shadow: inset 0 0 0 1px #B08D3C; }
+.font-card-name { font-size: 17px; font-weight: 700; line-height: 1.3; }
+.font-card-sample { font-size: 13px; color: var(--c-text-2); line-height: 1.4; white-space: nowrap; }
+.font-card-default { font-size: 11px; color: var(--c-accent); line-height: 1.3; }
 .set-text { min-width: 0; }
 .set-title { font-weight: 600; font-size: 15px; }
 .set-help { font-size: 13px; color: var(--c-text-2); margin-top: 3px; line-height: 1.45; }
