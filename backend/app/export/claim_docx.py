@@ -445,7 +445,9 @@ class Ctx:
         # notice to the employee. The amount is the typed one, else the default.
         self.payslips = self.cd.get("payslips")
         self.work_permit = self.cd.get("work_permit") == "with"
-        self.no_notice = self.cd.get("no_employment_notice") is True
+        self.hebrew_contract = self.cd.get("contract_hebrew_only") is True
+        # a contract in Hebrew only is not a notice to the employee (user, 11.12.2026)
+        self.no_notice = self.cd.get("no_employment_notice") is True or self.hebrew_contract
         for key, on in (("section_26", self.payslips in ("none", "fictitious")), ("notice_law", self.no_notice)):
             if on:
                 self.manual.setdefault(key, notice_law_default() if key == "notice_law" else MANUAL_DEFAULTS[key])
@@ -540,18 +542,13 @@ class Ctx:
         return bool(tiers) and tiers[-1].get("type") == "monthly"
 
     def prior_notice_days(self) -> float | None:
-        """Notice days by the Prior Notice Law 2001, sections 3-4, by completed months of work;
-        None when the law gives a whole month (a monthly worker after a year, any other after three)."""
+        """Notice days by the Prior Notice Law 2001, section 3 (monthly worker), by completed
+        months of work; None after a year: a month's salary."""
+        # every worker by the monthly-worker schedule; after a year, a month (user, 11.12.2026)
         m = int(self.months_exact + 1e-9)
-        if self.is_monthly_worker():
-            if m >= 12:
-                return None
-            return float(m) if m <= 6 else 6 + 2.5 * (m - 6)
-        if m >= 36:
+        if m >= 12:
             return None
-        if m < 12:
-            return float(m)
-        return float((14 if m < 24 else 21) + (m - (12 if m < 24 else 24)) // 2)
+        return float(m) if m <= 6 else 6 + 2.5 * (m - 6)
 
     def daily_salary(self) -> float:
         """A day's wage: the monthly salary ÷ 182 hours × 8.4 hours (the office's usual day)."""
@@ -954,6 +951,16 @@ class Builder(PeriodSections):
             lines += ["עבודת התובע הופסקה בשל מלחמת חרבות ברזל.",
                       "הנתבעת הפסיקה את אישור העבודה של התובע ובכך פיטרה את התובע"
                       + (" " + " ו".join(how) if how else "") + "."]
+        reason = {
+            "wage_withholding": "על רקע הלנת שכרו השיטתית ולאחר פניות חוזרות ונשנות אל הנתבעת, התפטר התובע מעבודתו.",
+            "pay_cut": "על רקע הרעה מוחשית בתנאי עבודתו, ובכלל זה הורדה חד צדדית של שכרו, התפטר התובע מעבודתו.",
+            "no_payslips": "על רקע סירוב הנתבעת להסדיר את העסקתו ולהנפיק לו תלושי שכר כדין, התפטר התובע מעבודתו.",
+            "humiliation": "על רקע יחס מבזה ופוגעני מצד הנתבעת ומנהליה, התפטר התובע מעבודתו.",
+        }.get(c.cd.get("resignation_reason") or "") if c.termination == "resigned_as_fired" else None
+        if reason:
+            lines += [reason,
+                      "התובע יטען כי בנסיבות התפטרותו לא ניתן לדרוש ממנו כי ימשיך בעבודתו, וכי משכך, ובהתאם להוראות "
+                      "סעיף 11(א) לחוק פיצויי פיטורים, התשכ\"ג-1963, יש לראות בהתפטרותו פיטורים."]
         rpr = rpr_of_placeholder(p, "נסיבות הפסקת העבודה")
         if lines:
             dd.insert_before(p, [clone_para(p, [(t, first_rpr(dd.starts("התובע, יליד") or p))]) for t in lines])
@@ -1034,6 +1041,8 @@ class Builder(PeriodSections):
                       permit or "", "[באישור עבודה מטעם הנתבעת / ללא אישור עבודה]") + ".")]
         if c.payslips == "none":
             lines.append("במהלך כל תקופת העבודה העסיקה הנתבעת את התובע מבלי שהונפקו לתובע תלושי שכר.")
+            # user, 11.12.2026
+            lines.append("בהיעדר תלושי שכר, יבסס התובע את תביעתו על דעת כי לא קיבל כל תשלום מעבר לשכר היסוד.")
         elif c.payslips == "fictitious":
             lines.append("במהלך כל תקופת העבודה הנפיקה הנתבעת לתובע תלושי שכר פיקטיביים, שלא נכללו בהם פרטי "
                          "השכר ששולם בפועל.")
@@ -1048,7 +1057,10 @@ class Builder(PeriodSections):
         if c.industry == "construction" and prior > 0:
             ytxt = f"{num(prior / 12)} שנים" if prior >= 12 else f"{prior} חודשים"
             lines.insert(0, f"במועד תחילת עבודתו בשירות הנתבעת החזיק התובע בותק ענפי של {ytxt}.")
-        if c.no_notice:
+        if c.hebrew_contract and self.c.cd.get("no_employment_notice") is not True:
+            lines.append("התובע הוחתם על הסכם עבודה הכתוב בעברית, שפה אשר אינה שגורה בפיו ואותה אינו קורא, ותוכן "
+                         "ההסכם לא הוסבר לו מעולם. התובע יטען כי אין לראות בהסכם זה משום הודעה לעובד כנדרש בחוק.")
+        elif c.no_notice:
             lines.append("התובע לא הוחתם (ומכל מקום לא קיבל לידיו) כל הסכם עבודה ואף ו/או הודעה על תנאי העבודה "
                          "כנדרש בחוק הודעה על זכויותיו.")
         rpr = first_rpr(proto)
@@ -2268,6 +2280,10 @@ class Builder(PeriodSections):
         self.interest_lines()
         self.summary()
         self.cross_refs()
+        if self.c.industry != "construction":  # the office's heading outside construction (user, 11.12.2026)
+            h = self.doc.starts("הפרשה לקרן פנסיה")
+            if h is not None:
+                replace_text_in_para(h, "הפרשה לקרן פנסיה", "חלף הפרשות לפנסיה")
         tidy_punctuation(self.doc.root)
         apply_gender(self.doc.root, self.c.cd.get("plaintiff_gender") == "female",
                      self.c.cd.get("defendant_gender") == "male")

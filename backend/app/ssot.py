@@ -162,6 +162,10 @@ class ClaimDocumentInput:
     lodging_place: str | None = None         # "sites" | "employer_apartment" | "own_apartment" (לינה)
     home_travel_cost: Decimal | None = None  # עלות נסיעה הביתה הלוך ושוב, ש"ח
     no_employment_notice: bool = False       # לא נחתם הסכם עבודה ולא נמסרה הודעה לעובד
+    # הוחתם על הסכם בעברית בלבד, שאינו קורא; אינו הודעה לעובד (user, 11.12.2026)
+    contract_hebrew_only: bool = False
+    # התפטרות בדין מפוטר, הסיבה (סעיף 11(א)): wage_withholding | pay_cut | no_payslips | humiliation
+    resignation_reason: str | None = None
     no_prior_notice: bool = True             # פוטר ללא הודעה מוקדמת (רק כשפוטר) = רכיב הודעה מוקדמת
     no_hearing: bool = True                  # פוטר בלי שימוע (רק כשפוטר) = רכיב פיטורים שלא כדין
     # Components the app does not calculate, amount per id:

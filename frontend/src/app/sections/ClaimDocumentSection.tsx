@@ -1,4 +1,4 @@
-import { Form, Input, InputNumber, Row, Col, Typography, Radio, Checkbox, Button } from 'antd';
+import { Form, Input, InputNumber, Row, Col, Typography, Radio, Checkbox, Button, Select } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
@@ -61,7 +61,9 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
   const removeManager = (i: number) => setManagers(managers.filter((_, k) => k !== i));
 
   const damagesOn = (key: 'section_26' | 'notice_law') =>
-    key === 'section_26' ? doc.payslips === 'none' || doc.payslips === 'fictitious' : doc.no_employment_notice === true;
+    key === 'section_26'
+      ? doc.payslips === 'none' || doc.payslips === 'fictitious'
+      : doc.no_employment_notice === true || doc.contract_hebrew_only === true;
   // An empty field means the default amount
   const amountInput = (key: 'section_26' | 'notice_law' | 'unlawful_dismissal') => (
     <InputNumber
@@ -184,12 +186,45 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
             </Checkbox>
           </Form.Item>
         </Col>
+        <Col span={16}>
+          <Form.Item>
+            <Checkbox
+              checked={doc.contract_hebrew_only === true}
+              onChange={(e) => updateNestedField('claim_document', 'contract_hebrew_only', e.target.checked)}
+            >
+              <HelpLabel
+                text="העובד חתם על הסכם בעברית בלבד, שהוא אינו קורא"
+                help={fieldHelp.claimHebrewContract}
+              />
+            </Checkbox>
+          </Form.Item>
+        </Col>
         {damagesOn('notice_law') && (
           <Col span={8}>
             <Form.Item label="פיצויים לפי חוק הודעה לעובד">{amountInput('notice_law')}</Form.Item>
           </Col>
         )}
       </Row>
+      {formData.termination_reason === 'resigned_as_fired' && (
+        <Row gutter={16} className="wrap-row">
+          <Col span={16}>
+            <Form.Item label={<HelpLabel text="סיבת ההתפטרות" help={fieldHelp.claimResignationReason} />}>
+              <Select
+                allowClear
+                value={doc.resignation_reason}
+                onChange={(v) => updateNestedField('claim_document', 'resignation_reason', v ?? null)}
+                placeholder="בחר סיבה"
+                options={[
+                  { value: 'wage_withholding', label: 'הלנת שכר' },
+                  { value: 'pay_cut', label: 'הורדת שכר או הרעה בתנאים' },
+                  { value: 'no_payslips', label: 'סירוב להנפיק תלושי שכר' },
+                  { value: 'humiliation', label: 'יחס מבזה' },
+                ]}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
+      )}
       {formData.termination_reason === 'fired' && (
         <>
           <Row gutter={16} className="wrap-row">

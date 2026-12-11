@@ -213,6 +213,10 @@ export interface ClaimDocumentInput {
   home_travel_cost?: number;
   /** No notice to the employee and no contract → notice-law damages in the claim */
   no_employment_notice?: boolean;
+  /** Signed a contract in Hebrew only, which the worker cannot read: not a notice to the employee */
+  contract_hebrew_only?: boolean;
+  /** Resigned as if fired (section 11(a)): the reason */
+  resignation_reason?: 'wage_withholding' | 'pay_cut' | 'no_payslips' | 'humiliation';
   /** Fired without prior notice (default true): notice pay = the monthly salary unless typed */
   no_prior_notice?: boolean;
   /** Fired without a hearing (default true): unlawful dismissal component, 5,000 ₪ unless typed */

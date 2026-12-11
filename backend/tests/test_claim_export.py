@@ -1138,9 +1138,10 @@ class TestDismissalComponents:
         assert next(k for k, p in enumerate(paras) if p.startswith("פיצויים בגין אי מסירת הודעה לעובד")) < i
         assert paras[j + 3] == "סעדים כספיים:"
 
+    # every worker by the monthly-worker schedule; a month after a year (user, 11.12.2026)
     @pytest.mark.parametrize("months,monthly,days", [
-        (3, False, 3), (11, False, 11), (12, False, 14), (17, False, 16), (24, False, 21), (35, False, 26),
-        (36, False, None), (3, True, 3), (6, True, 6), (8, True, 11), (11, True, 18.5), (12, True, None)])
+        (3, False, 3), (6, False, 6), (8, False, 11), (11, False, 18.5), (12, False, None), (30, False, None),
+        (3, True, 3), (11, True, 18.5), (12, True, None)])
     def test_notice_days_by_law(self, months, monthly, days):
         c = Ctx.__new__(Ctx)
         c.months_exact = months + 0.4
@@ -1239,3 +1240,30 @@ class TestOfficeWording:
         text = _text(_export(self._ssot(termination_reason="fired",
                                         claim_document={"termination_details": "פוטר בטלפון."})))
         assert "פוטר בטלפון." in text and "[נסיבות נוספות]" in text
+
+
+class TestFormFacts1112:
+    """Form facts added on 11.12.2026."""
+
+    def test_no_payslips_basis(self):
+        text = _text(_export(_computed_ssot(termination_reason="fired", claim_document={"payslips": "none"})))
+        assert "בהיעדר תלושי שכר, יבסס התובע את תביעתו על דעת כי לא קיבל כל תשלום מעבר לשכר היסוד." in text
+
+    def test_hebrew_contract_counts_as_no_notice(self):
+        text = _text(_export(_computed_ssot(termination_reason="fired", claim_document={"contract_hebrew_only": True})))
+        assert "הוחתם על הסכם עבודה הכתוב בעברית" in text
+        assert "פיצויים בגין אי מסירת הודעה לעובד" in text
+        assert "התובע לא הוחתם" not in text
+        fem = _text(_export(_computed_ssot(termination_reason="fired", claim_document={
+            "contract_hebrew_only": True, "plaintiff_gender": "female"})))
+        assert "שגורה בפיה ואותה אינה קוראת" in fem
+
+    def test_resignation_reason(self):
+        text = _text(_export(_computed_ssot(termination_reason="resigned_as_fired",
+                                            claim_document={"resignation_reason": "wage_withholding"})))
+        assert "על רקע הלנת שכרו השיטתית" in text
+        assert "סעיף 11(א) לחוק פיצויי פיטורים" in text
+        assert "סעיף 11(א)" not in _text(_export(_computed_ssot(termination_reason="resigned_as_fired")))
+
+    def test_pension_heading_outside_construction(self):
+        assert "חלף הפרשות לפנסיה" in _text(_export(_computed_ssot(termination_reason="fired", industry="general")))
