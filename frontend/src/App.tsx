@@ -365,7 +365,7 @@ function App() {
         <>
         <Tabs
           className="doc-tabs"
-          activeKey={editorTab === 'intake' && !formData.intake ? 'form' : editorTab}
+          activeKey={(editorTab === 'intake' && !formData.intake) || (editorTab === 'json' && !prefs.show_dev_tools) ? 'form' : editorTab}
           onChange={setEditorTab}
           items={[
             {
@@ -552,7 +552,7 @@ function App() {
                 </Form>
               ),
             },
-            {
+            ...(!prefs.show_dev_tools ? [] : [{
               key: 'json',
               label: (
                 <span>
@@ -562,7 +562,7 @@ function App() {
               children: (
                 <JsonTab {...sectionProps} />
               ),
-            },
+            }]),
             ...intakeTabItem(formData.intake),
           ]}
         />

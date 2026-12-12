@@ -227,6 +227,9 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
               <Row title="גרף התיישנות כשלא חלה התיישנות" help="גרף ההתיישנות והשפעתה על כל זכות, גם כשלא התיישן דבר. כבוי: מוצגת רק הסיבה.">
                 <Switch checked={prefs.show_unaffected_limitation} onChange={(on) => set({ show_unaffected_limitation: on })} />
               </Row>
+              <Row title="כלים למפתחים" help="הלשונית &quot;קובץ נתונים (למפתחים)&quot; בטופס, וכפתורי הייצוא לקובץ נתונים בסוף דף התוצאות. הם נועדו לבדיקת התוכנה בלבד.">
+                <Switch checked={prefs.show_dev_tools} onChange={(on) => set({ show_dev_tools: on })} />
+              </Row>
             </>
           )}
 

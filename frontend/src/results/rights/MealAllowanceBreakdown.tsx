@@ -191,7 +191,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
                     {monthTable(expiredMonths)}
                   </ExpiredDrawer>
                 )}
-                {monthTable(activeMonths)}
+                {(activeMonths.length > 0 || expiredMonths.length === 0) && monthTable(activeMonths)}
               </>
             ),
           },
