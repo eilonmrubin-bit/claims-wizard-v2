@@ -45,6 +45,11 @@ def money3(x: float) -> str:
     return f"{x:,.3f}"
 
 
+def hourly_txt(x: float) -> str:
+    """Three decimals when the third one is not zero (a wage derived from a daily one), else two."""
+    return money3(x) if abs(round(x, 3) - round(x, 2)) > 1e-9 else f"{x:,.2f}"
+
+
 def _join(parts: list[str]) -> str:
     if len(parts) == 1:
         return parts[0]

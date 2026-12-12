@@ -1327,21 +1327,43 @@ class Builder(PeriodSections):
             dpw = self.days_per_week()
             per_week = ot_hours / shifts * (dpw[0] if dpw else 0) if shifts and dpw else None
             self.ot_salary_sentence(p, per_week)
+        self.ot_wording(body)
+
+    # ------------------------------------------------------------------ overtime wording
+    @staticmethod
+    def _or_list(rates: list[float]) -> str:
+        ps = [pct(r) for r in sorted(set(round(x, 4) for x in rates))]
+        return ps[0] if len(ps) == 1 else ", ".join(ps[:-1]) + " או " + ps[-1]
+
+    def ot_wording(self, body: list) -> None:
+        """Overtime wording (user approved 12.12.2026 for every salary type): the hours not paid at
+        all are claimed in full (125% / 150%), the hours whose regular pay was paid only the premium
+        (25% / 50%), and the rest-day hours on lines of their own, so that every line checks out on
+        a calculator. Replaces "התוספת החוקית עבור כל שעה נוספת... הינה X ₪"."""
+        from app.export.claim_salary import hourly_txt as money3
+        c = self.c
+        tiers = c.inp.get("salary_tiers") or []
+        is_global = any(t.get("type") == "monthly" or t.get("is_global") for t in tiers)
+        if not is_global:  # "שכר כולל" only when the pay was global
+            p = self.para_in(body, "שכר כולל ללא תוספת")
+            if p is not None:
+                replace_text_in_para(p, "שכר כולל ללא תוספת", "שכר ללא תוספת")
+        p = self.para_in(body, "כאמור, עמד שכרו")
+        if p is not None:
+            t = ptext_all(p)
+            m = re.search(r",? ?ו(?:כש)?התוספת החוקית עבור כל שעה נוספת שביצע \(וסה\"כ בממוצע (כ-[\d.,]+) שעות בשבוע\) "
+                          r"(?:הינה|היא) .*$", t)
+            if m:
+                replace_span(p, m.start(), len(t), f". בממוצע, ביצע התובע {m.group(1)} שעות נוספות בשבוע.")
+            else:
+                m = re.search(r",? ?ו(?:כש)?התוספת החוקית עבור כל שעה נוספת שביצע (?:הינה|היא) .*$", t)
+                if m:
+                    replace_span(p, m.start(), len(t), ".")
         p = self.para_in(body, "משכך, זכאי התובע לתוספת שכר")
         if p is None:
             return
-        truncate_from(p, "\n")
-        strip_trailing_tabs(p)
-        by_year: dict[int, list[float]] = OrderedDict()
-        for m in sorted(mb, key=lambda m: tuple(m["month"])):
-            y = int(m["month"][0])
-            a = by_year.setdefault(y, [0.0, 0.0])
-            a[0] += float(m.get("ot_hours") or 0) * m["_f"]
-            a[1] += float(m.get("claim_amount") or 0) * m["_f"]
-        lines = [self.calc_line(f"{y}: {num(hrs)} שעות נוספות = {money(amt)} ₪")
-                 for y, (hrs, amt) in by_year.items() if amt > 0.005]
-        # By rate (user, 10.12.2026): 125% / 150% / 175% / 200%, the claim period only
-        tiers: dict[float, list[float]] = {}
+        cats: dict[tuple, list[float]] = {}
+        wages: set[float] = set()
         for sh in c.s.get("shifts") or []:
             day = d(sh.get("assigned_day") or sh.get("date"))
             if day is None:
@@ -1353,13 +1375,70 @@ class Builder(PeriodSections):
                 amt = float(pb.get("claim_amount") or 0)
                 if amt <= 0:
                     continue
-                t = tiers.setdefault(round(float(pb.get("rate_multiplier") or 0), 4), [0.0, 0.0])
-                t[0] += float(pb.get("hours") or 0) * f
-                t[1] += amt * f
-        if len(tiers) > 1 or (tiers and len(lines) > 1):
-            lines.append(self.calc_line("ולפי שיעור הגמול:"))
-            lines += [self.calc_line(f"{num(hrs)} שעות בשיעור {pct(rate)} = {money(amt)} ₪")
-                      for rate, (hrs, amt) in sorted(tiers.items()) if amt > 0.005]
+                key = (bool(pb.get("in_rest")), bool(pb.get("unpaid_base")),
+                       round(float(pb.get("rate_multiplier") or 0), 4), round(float(pb.get("claim_multiplier") or 0), 4))
+                v = cats.setdefault(key, [0.0, 0.0])
+                v[0] += float(pb.get("hours") or 0) * f
+                v[1] += amt * f
+                wages.add(round(float(pb.get("hourly_wage") or 0), 3))
+        cats = {k: v for k, v in cats.items() if v[1] > 0.005}
+        if not cats:
+            return
+        src = "השכר הגלובלי ששילמה הנתבעת לתובע" if is_global else "השכר ששילמה הנתבעת לתובע"
+        regular = [k for k in cats if not k[0] and k[2] <= 1 + 1e-9]
+        ot = [k for k in cats if not k[0] and k[2] > 1 + 1e-9]
+        rest = [k for k in cats if k[0]]
+        full = [k[2] for k in ot if k[1]]
+        prem = [k[3] for k in ot if not k[1]]
+        parts = []
+        if full and prem:
+            parts.append(f"{src} לא כלל כל תוספת עבור שעות נוספות, ועבור חלק מהן לא שולם לתובע אף השכר הרגיל. "
+                         f"משכך, זכאי התובע לגמול המלא, בשיעור {self._or_list(full)} משכרו השעתי, עבור השעות "
+                         f"שלא שולם בעדן כל שכר. עבור השעות ששולם בעדן השכר הרגיל בלבד, זכאי התובע להפרש "
+                         f"בשיעור {self._or_list(prem)}.")
+        elif full:
+            parts.append(f"{src} לא כלל כל תשלום עבור השעות הנוספות, אף לא השכר הרגיל. משכך, זכאי התובע "
+                         f"לגמול המלא, בשיעור {self._or_list(full)} משכרו השעתי.")
+        elif prem:
+            parts.append(f"{src} כלל עבור השעות הנוספות את השכר הרגיל בלבד, ללא כל תוספת. משכך, זכאי התובע "
+                         f"להפרש בשיעור {self._or_list(prem)} משכרו השעתי.")
+        if regular:
+            parts.append("כמו כן, עבור חלק משעות עבודתו הרגילות לא שולם לתובע כל שכר, ולכן זכאי התובע לשכרו "
+                         "הרגיל עבורן.")
+        if rest:
+            r_full = [k for k in rest if k[1]]
+            r_prem = [k for k in rest if not k[1]]
+            t = (f"עבור שעות עבודתו ביום המנוחה השבועית זכאי התובע לגמול בשיעור "
+                 f"{self._or_list([k[2] for k in rest])} משכרו השעתי")
+            if r_prem and not r_full:
+                t += f". מאחר ששולם לתובע בעדן השכר הרגיל בלבד, זכאי התובע להפרש בשיעור {self._or_list([k[3] for k in r_prem])}"
+            elif r_full and not r_prem:
+                t += ", ומאחר שלא שולם לתובע בעדן כל שכר, זכאי התובע לגמול המלא"
+            else:
+                t += f". עבור השעות ששולם בעדן השכר הרגיל בלבד, זכאי התובע להפרש בשיעור {self._or_list([k[3] for k in r_prem])}"
+            parts.append(t + ".")
+        intro = " ".join(parts)[:-1] + ", וכדלהלן:"
+        for rr in runs(p)[1:]:
+            _parent_of(p, rr).remove(rr)
+        tt = runs(p)[0].find(q("t"))
+        tt.text = intro
+        tt.set(f"{{{XML_NS}}}space", "preserve")
+        one_wage = len(wages) == 1
+        lines = []
+        for k in sorted(cats, key=lambda k: (k[0], not k[1], k[2])):
+            hrs, amt = cats[k]
+            if k[0]:
+                label = "שעות נוספות ביום המנוחה" if k[2] > 1.5 + 1e-9 else "שעות עבודה ביום המנוחה"
+            elif k[2] <= 1 + 1e-9:
+                label = "שעות עבודה רגילות"
+            else:
+                label = "שעות נוספות"
+            status = "שלא שולם בעדן כל שכר" if k[1] else "ששולם בעדן השכר הרגיל בלבד"
+            if one_wage:
+                w = next(iter(wages))
+                lines.append(self.calc_line(f"{num(hrs)} {label} {status} * {pct(k[3])} * {money3(w)} ₪ = {money(amt)} ₪"))
+            else:
+                lines.append(self.calc_line(f"{num(hrs)} {label} {status}, בשיעור {pct(k[3])} = {money(amt)} ₪"))
         lines += self.totals("overtime")
         self.doc.insert_after(p, lines)
 
