@@ -14,7 +14,7 @@ description: |
 
 1. **Never invent legal rules.** All rates, thresholds, and rules come from this skill only.
 2. **The unit of travel entitlement is the work day, not the shift.** Multiple shifts on the same calendar day = 1 travel day.
-3. **Lodging workers get travel only for departure/return days.** Intermediate lodging days are NOT travel days — they are אש"ל days.
+3. **Lodging workers get travel only for departure/return days.** Intermediate lodging days are NOT travel days — they are אש"ל days. This applies only when the worker slept at the work site (`claim_document.lodging_place` = "sites", or not stated on a saved client). At home or in an apartment every work day is a travel day (user, 12.12.2026) — see meal-allowance/SKILL.md §3.1.
 4. **Construction uses the general rate; only the far tier differs.** Construction <40 km = general rate (22.6 ₪). Construction ≥40 km (no employer transport) = up to 1.5 × general (33.9 ₪). Source: https://www.kolzchut.org.il/he/החזר_הוצאות_נסיעה_לעובדי_בניין_ושיפוצים (26.4 ₪ was the general rate 01.2014–01.2016, not a construction rate).
 5. **Do not compute אש"ל here.** אש"ל is a fully separate right.
 6. **Rates are time-varying.** Always look up travel_allowance.csv by effective date, never hardcode.
@@ -112,6 +112,8 @@ LodgingPeriod.cycle_weeks: int = 1
 UI rules:
 - travel_distance_km and lodging_input are shown only when industry = "construction".
 - Radio for distance: "מתחת 40 ק"מ" (stores 0) / "40 ק"מ ומעלה" (stores 40).
+- The distance radio sits in the always-visible "לינה ונסיעות" box (with "היכן לן העובד"),
+  not inside the collapsed travel panel (user, 12.12.2026: it must be easy to find).
 
 ---
 

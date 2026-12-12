@@ -1124,6 +1124,8 @@ class Builder(PeriodSections):
         place is marked on the form; what the form does not say stays a [placeholder]."""
         c, dd = self.c, self.doc
         self.lodging_para = None
+        if c.cd.get("lodging_place") == "home":
+            return  # slept at home: no lodging paragraph (user, 12.12.2026)
         place = self.LODGING_PLACE.get(c.cd.get("lodging_place") or "")
         freq = self.home_frequency()
         if place is None and freq is None:
@@ -1141,7 +1143,7 @@ class Builder(PeriodSections):
                           "לן בדירה ששכר על חשבונו]")
         cost = c.cd.get("home_travel_cost")
         cost = f"{float(cost):,.0f}" if cost and float(cost) > 0 else "[עלות נסיעה]"
-        text = (f"התובע {place} והיה שב לביתו {freq or '[מדי כחודשיים / מדי יום]'}. "
+        text = (f"התובע {place} והיה שב לביתו {freq or '[מדי שבוע / מדי כחודשיים]'}. "
                 f"עלות נסיעות התובע לביתו עמדה על כ-{cost} ש\"ח (הלוך ושוב) והוא נדרש לממנם על חשבונו.")
         proto = dd.starts("התובע, יליד") or anchor
         self.lodging_para = clone_para(proto, [(text, first_rpr(proto))])
@@ -2141,7 +2143,11 @@ class Builder(PeriodSections):
 
         Several lodging periods are listed by dates (dates only where the period has no name).
         """
-        where = "[באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבעת ו/או מי מטעמה]"
+        # where, by "היכן לן העובד" on the form (user, 12.12.2026)
+        where = {"sites": "באתרי הנתבעת", "employer_apartment": "בדירה שסופקה לו על ידי הנתבעת",
+                 "own_apartment": "בדירה ששכר על חשבונו"}.get(self.c.cd.get("lodging_place") or "",
+                                                              "[באתר העבודה / בסמוך לאתר העבודה]")
+        where += " לבקשת [הנתבעת ו/או מי מטעמה]"
         spans, lodged = [], []
         for p in sorted(((self.c.s.get("input") or {}).get("lodging_input") or {}).get("periods") or [],
                         key=lambda p: p.get("start") or ""):

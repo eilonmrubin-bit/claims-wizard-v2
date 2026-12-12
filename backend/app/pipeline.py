@@ -147,6 +147,12 @@ def _ot_config_from_settings(industry: str | None = None) -> OTConfig:
 FARE_INDUSTRIES = ("wood", "agriculture", "gardening")
 # A split work day (two separate shifts on one date) gets travel twice (halls order §60)
 SPLIT_DAY_TRAVEL_INDUSTRIES = ("halls",)
+# "היכן לן העובד" answers where every work day is a travel day despite lodging periods
+# (user, 12.12.2026: "כל עוד לא לן באתר העבודה - יש לשלם נסיעות"). "home" also drops the
+# lodging periods from the calculation altogether (main._sleeps_at_home).
+NO_TRAVEL_REDUCTION_PLACES = ("home", "employer_apartment", "own_apartment")
+# ... and where lodging nights give no אש"ל (user, 12.12.2026: "בלינה בדירת הנתבעת כן, בשלו לא")
+NO_MEAL_ALLOWANCE_PLACES = ("home", "own_apartment")
 
 
 def _travel_rate_getter(ssot, static_data):
@@ -1152,10 +1158,15 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             static_data = get_static_data()
             travel_enabled = ssot.input.right_toggles.get("travel", {}).get("enabled", True)
 
+            # Travel is reduced by lodging only when the worker slept at the work site; at home
+            # or in an apartment every work day is a travel day (user, 12.12.2026). Not stated
+            # (saved clients) = as before, the lodging periods reduce travel.
+            lodging_place = ssot.input.claim_document.lodging_place
             travel_result = compute_travel(
                 industry=ssot.input.industry,
                 travel_distance_km=ssot.input.travel_distance_km,
-                lodging_input=ssot.input.lodging_input,
+                lodging_input=(None if lodging_place in NO_TRAVEL_REDUCTION_PLACES
+                               else ssot.input.lodging_input),
                 weeks=ssot.weeks,
                 shifts=ssot.shifts,
                 get_travel_rate=_travel_rate_getter(ssot, static_data),
@@ -1183,7 +1194,10 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             ssot.rights_results.pension = pension_result
 
         # Meal Allowance (אש"ל)
-        if ssot.input.industry == "construction" and ssot.input.lodging_input:
+        # No אש"ל when the worker slept in an apartment he rented himself (user, 12.12.2026);
+        # at home there are no lodging periods at all.
+        if (ssot.input.industry == "construction" and ssot.input.lodging_input
+                and ssot.input.claim_document.lodging_place not in NO_MEAL_ALLOWANCE_PLACES):
             static_data = get_static_data()
             meal_enabled = ssot.input.right_toggles.get("meal_allowance", {}).get("enabled", True)
 

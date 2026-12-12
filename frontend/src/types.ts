@@ -217,8 +217,8 @@ export interface ClaimDocumentInput {
   managers?: ClaimManager[];
   /** none / fictitious → §26 exemplary damages in the claim. Unset = not stated */
   payslips?: 'received' | 'none' | 'fictitious';
-  /** Where the plaintiff slept (lodging fact paragraph; how often he went home comes from lodging_input) */
-  lodging_place?: 'sites' | 'employer_apartment' | 'own_apartment';
+  /** Where the plaintiff slept. home = lodging periods not used; only sites reduces travel; own_apartment = no meal allowance. Unset + lodging periods = as sites (saved clients) */
+  lodging_place?: 'home' | 'sites' | 'employer_apartment' | 'own_apartment';
   /** Round-trip cost of a trip home, ₪ */
   home_travel_cost?: number;
   /** No notice to the employee and no contract → notice-law damages in the claim */
