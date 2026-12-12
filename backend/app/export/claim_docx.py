@@ -931,6 +931,13 @@ class Builder(PeriodSections, FrameworkSections):
         if (c.cd.get("termination_details") or "").strip():
             dd.insert_after(p, [clone_para(p, [("[נסיבות נוספות]", rpr)])])
 
+    # where the order gives the actual public-transport fare (travel skill §Actual Fare)
+    ACTUAL_FARE_SOURCE = {
+        "wood": ("סעיף 16", "במחירי התחבורה הציבורית, עד ארבע נסיעות ביום"),
+        "agriculture": ("סעיף 39", "מלאות לפי תעריף התחבורה הציבורית"),
+        "gardening": ("סעיף 39", "מלאות לפי תעריף התחבורה הציבורית"),
+    }
+
     LODGING_PLACE = {
         "sites": "הולן באתרי הנתבעת",
         "employer_apartment": "לן בדירה שסופקה לו על ידי הנתבעת",
@@ -966,12 +973,10 @@ class Builder(PeriodSections, FrameworkSections):
         place is marked on the form; what the form does not say stays a [placeholder]."""
         c, dd = self.c, self.doc
         self.lodging_para = None
-        if c.cd.get("lodging_place") == "home":
-            return  # slept at home: no lodging paragraph (user, 12.12.2026)
         place = self.LODGING_PLACE.get(c.cd.get("lodging_place") or "")
         freq = self.home_frequency()
-        if place is None and freq is None:
-            return
+        # at home: the explicit answer, or the form's default (no answer and no lodging periods)
+        home = c.cd.get("lodging_place") == "home" or (place is None and freq is None)
         start, end = dd.starts("תנאי עבודה"), dd.starts("הפסקת העבודה")
         if start is None or end is None:
             return
@@ -981,13 +986,24 @@ class Builder(PeriodSections, FrameworkSections):
                       None) or next((b for b in body if ptext(b).strip() == "[פירוט עובדתי נוסף]"), None)
         if anchor is None:
             return
+        proto = dd.starts("התובע, יליד") or anchor
+        if home:
+            # user, 13.12.2026; travel section refers to it like the lodging paragraph
+            to = "לאתרי העבודה של הנתבעת" if c.industry == "construction" else "למקום העבודה"
+            from app.pipeline import FARE_INDUSTRIES
+            fare = (c.inp.get("travel_daily_fare") if c.industry in FARE_INDUSTRIES
+                    and (c.rr.get("travel") or {}).get("actual_fare") else None)  # only a fare in use
+            fare = f", בעלות יומית של {money(float(fare))} ₪" if fare not in (None, "") and float(fare) > 0 else ""
+            text = f"התובע לן בביתו ונסע מדי יום מביתו {to} וחזרה{fare}, ועל חשבונו."
+            self.lodging_para = clone_para(proto, [(text, first_rpr(proto))])
+            dd.insert_before(anchor, [self.lodging_para])
+            return
         place = place or ("[הולן באתרי הנתבעת / לן בדירה שסופקה לו על ידי הנתבעת / "
                           "לן בדירה ששכר על חשבונו]")
         cost = c.cd.get("home_travel_cost")
         cost = f"{float(cost):,.0f}" if cost and float(cost) > 0 else "[עלות נסיעה]"
         text = (f"התובע {place} והיה שב לביתו {freq or '[מדי שבוע / מדי כחודשיים]'}. "
                 f"עלות נסיעות התובע לביתו עמדה על כ-{cost} ש\"ח (הלוך ושוב) והוא נדרש לממנם על חשבונו.")
-        proto = dd.starts("התובע, יליד") or anchor
         self.lodging_para = clone_para(proto, [(text, first_rpr(proto))])
         dd.insert_before(anchor, [self.lodging_para])
 
@@ -1904,7 +1920,27 @@ class Builder(PeriodSections, FrameworkSections):
             new.append(self.item("הנתבעת לא שילמה לתובע דמי נסיעות כדין."))
             rates = (f"{money(tr_runs[0][1])} ₪ ליום עבודה" if tr_runs else "[דמי נסיעה ליום] ₪ ליום עבודה") + "".join(
                 f", ומיום {fmt_date(x[0])} – {money(x[1])} ₪" for x in tr_runs[1:])
-            new.append(self.item(f"בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך {rates}, וסה\"כ:"))
+            # actual fare entered (wood / agriculture / gardening): the order's section (user, 13.12.2026)
+            fare = c.inp.get("travel_daily_fare")
+            fare = float(fare) if fare not in (None, "") and float(fare) > 0 else None
+            source = self.ACTUAL_FARE_SOURCE.get(c.industry) if fare else None
+            if source and tr_runs and all(abs(x[1] - fare) < 0.005 for x in tr_runs):
+                new.append(self.item(f"בהתאם ל{source[0]} לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה {source[1]}, "
+                                     f"בסך {rates}, וסה\"כ:"))
+            elif source and any(abs(x[1] - fare) < 0.005 for x in tr_runs):
+                # the general order's rate is higher on part of the claim period (user, 13.12.2026)
+                new.append(self.item(
+                    f"בהתאם ל{source[0]} לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה {source[1]}. עלות הנסיעה "
+                    f"היומית של התובע עמדה על {money(fare)} ₪. ואולם, על הצדדים חל גם צו ההרחבה הכללי במשק בדבר "
+                    f"השתתפות המעביד בהוצאות נסיעה לעבודה, ובחלק מתקופת התביעה הסכום הקבוע בו גבוה מעלות זו. "
+                    f"משכך, זכאי התובע לגבוה מבין השניים, בסך {rates}, וסה\"כ:"))
+            elif source:
+                # the fare is never used: only the general order (user, 13.12.2026: "לא לציין מה שלא בשימוש")
+                new.append(self.item(
+                    f"בהתאם לצו ההרחבה הכללי במשק בדבר השתתפות המעביד בהוצאות נסיעה לעבודה זכאי התובע להחזר "
+                    f"הוצאות נסיעה בסך {rates}, וסה\"כ:"))
+            else:
+                new.append(self.item(f"בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך {rates}, וסה\"כ:"))
             new += [self.calc_line((f"{self.run_label(tr_runs, k)}: " if len(tr_runs) > 1 else "")
                                    + f"{num(days)} ימים * {money(rate)} ₪ = {money(days * rate)} ₪")
                     for k, (_, rate, days) in enumerate(tr_runs)]

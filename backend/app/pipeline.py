@@ -157,11 +157,23 @@ NO_MEAL_ALLOWANCE_PLACES = ("home", "own_apartment")
 
 def _travel_rate_getter(ssot, static_data):
     """Daily travel rate: wood (up to 20 workers) and agriculture/gardening refund the actual
-    public-transport fare (travel/SKILL.md §Actual Fare); with no fare entered, the general rate."""
+    public-transport fare (travel/SKILL.md §Actual Fare); with no fare entered, the general rate.
+    A fare below the general rate on a date gives the general rate (user, 13.12.2026)."""
     fare = ssot.input.travel_daily_fare
     if ssot.input.industry in FARE_INDUSTRIES and fare is not None and fare > 0:
-        return lambda industry, distance_km, d: fare
+        general = static_data.get_travel_rate
+        return lambda industry, distance_km, d: max(fare, general(industry, distance_km, d))
     return static_data.get_travel_rate
+
+
+def _actual_fare_used(ssot, static_data) -> bool:
+    """The entered fare is the rate of at least one travel day (above the general rate then)."""
+    fare = ssot.input.travel_daily_fare
+    if ssot.input.industry not in FARE_INDUSTRIES or fare is None or fare <= 0:
+        return False
+    dates = {s.assigned_day for s in ssot.shifts or [] if getattr(s, "assigned_day", None)}
+    return any(fare > static_data.get_travel_rate(ssot.input.industry, ssot.input.travel_distance_km, d)
+               for d in dates)
 
 
 def _remove_holidays_from_pattern(daily_records) -> list:
@@ -1173,8 +1185,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 right_enabled=travel_enabled,
                 split_day_double=ssot.input.industry in SPLIT_DAY_TRAVEL_INDUSTRIES,
             )
-            travel_result.actual_fare = (ssot.input.industry in FARE_INDUSTRIES
-                                         and bool(ssot.input.travel_daily_fare and ssot.input.travel_daily_fare > 0))
+            travel_result.actual_fare = _actual_fare_used(ssot, static_data)
             ssot.rights_results.travel = travel_result
 
         # Pension (after travel: cleaning §9(b) adds 5% on the travel allowance)

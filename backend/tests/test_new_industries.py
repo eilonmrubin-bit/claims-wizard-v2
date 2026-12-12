@@ -102,7 +102,8 @@ class TestTrainingFundAndTravel:
         assert ssot.rights_results.training_fund.eligible is False
 
     @pytest.mark.parametrize("industry, fare, rate", [
-        ("agriculture", "30", D("30")), ("wood", "18.5", D("18.5")),
+        ("agriculture", "30", D("30")), ("wood", "28.5", D("28.5")),
+        ("wood", "18.5", None),  # below the general rate: the general rate (user, 13.12.2026)
         ("metal", "30", None),  # fare not used outside wood / agriculture / gardening
         ("gardening", None, None),
     ])
