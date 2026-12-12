@@ -1,0 +1,11 @@
+effective_date,role,kind,monthly,hourly
+2014-03-01,worker,fixed,4646.25,24.98
+2014-03-01,supervisor,fixed,4852.75,26.09
+2017-01-01,worker,none,,
+2017-01-01,supervisor,none,,
+2026-01-01,worker,supplement,675,
+2026-01-01,supervisor,supplement,683,
+2027-01-01,worker,supplement,750,
+2027-01-01,supervisor,supplement,850,
+2027-04-01,worker,supplement,800,
+2027-04-01,supervisor,supplement,900,
