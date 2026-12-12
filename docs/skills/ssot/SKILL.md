@@ -140,7 +140,8 @@ SSOT.input {
   industry: string                       // ענף עבודה
   is_cleaning_supervisor: boolean        // ניקיון: אחראי ניקיון (שכר מינימום ענפי גבוה יותר, cleaning-minimum-wage). ברירת מחדל false
   filing_date: date?                     // תאריך הגשת תביעה. לא הוזן → תאריך ביצוע החישוב (limitation/SKILL.md)
-  worked_on_holidays: boolean            // העובד עבד בחגים שחלו בימי עבודה לפי הדפוס (ברירת מחדל true, holidays/SKILL.md)
+  worked_on_holidays: boolean            // העובד עבד בחגים שחלו בימי עבודה לפי הדפוס (ברירת מחדל false מ-12.12.2026, holidays/SKILL.md)
+  holiday_eve_work: "as_eve_of_rest" | "regular" | "none"  // עבודה בערב חג: כמו ביום שישי (ברירת מחדל) / לפי הדפוס / לא עבד (holidays/SKILL.md)
 
   // ═══ קלט ותק ═══
   seniority_input: {
@@ -331,6 +332,10 @@ SSOT.daily_records: List<{
   // ═══ חג ביום עבודה (pipeline שלב 1b) ═══
   holiday_name: string?                  // חג שחל ביום עבודה לפי הדפוס: התבניות מתרוקנות, לא נוצרת משמרת
   holiday_pattern_hours: decimal         // שעות הדפוס נטו של אותו יום — נשמרות לחישוב היקף המשרה
+
+  // ═══ ערב חג ביום עבודה (pipeline שלב 1c, holiday_eve_work) ═══
+  holiday_eve_name: string?              // "ערב פסח" — רק כשהמשמרות של ערב החג שונו (as_eve_of_rest / none)
+  holiday_eve_pattern_hours: decimal?    // שעות הדפוס נטו המקוריות — להיקף המשרה; היום נשאר יום עבודה לפי הדפוס (סוג שבוע בדמי חגים)
 
   // ═══ day_segments (OT stage 3.5 כותב, null עד שרץ) ═══
   day_segments: List<{

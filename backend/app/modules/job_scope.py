@@ -29,9 +29,11 @@ def _hours(start, end) -> Decimal:
 
 
 def _day_pattern_hours(dr: DailyRecord) -> Decimal:
-    """Net pattern hours of a day (a holiday keeps its pattern hours)."""
+    """Net pattern hours of a day (a holiday or a changed holiday eve keeps its pattern hours)."""
     if dr.holiday_name:
         return dr.holiday_pattern_hours
+    if dr.holiday_eve_pattern_hours is not None:  # holiday eve changed by holiday_eve_work
+        return dr.holiday_eve_pattern_hours
     gross = sum((_hours(t.start_time, t.end_time) for t in dr.shift_templates), Decimal("0"))
     breaks = sum((_hours(t.start_time, t.end_time) for t in dr.break_templates), Decimal("0"))
     return max(gross - breaks, Decimal("0"))

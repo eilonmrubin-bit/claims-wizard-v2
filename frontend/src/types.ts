@@ -37,6 +37,8 @@ export interface TimeRange {
 
 // Pattern types for Level A/B/C patterns
 export type PatternType = 'weekly_simple' | 'cyclic' | 'statistical';
+export type HolidayEveWork = 'as_eve_of_rest' | 'regular' | 'none';
+
 export type DayType = 'regular' | 'eve_of_rest' | 'rest_day' | 'night';
 export type CountPeriod = 'weekly' | 'monthly';
 export type NightPlacement = 'employer_favor' | 'employee_favor' | 'average';
@@ -250,8 +252,10 @@ export interface SSOTInput {
   is_construction_foreman?: boolean;
   is_cleaning_supervisor?: boolean;
   filing_date?: string;
-  /** Worked on holidays that fell on pattern work days (default true) */
+  /** Worked on holidays that fell on pattern work days (default false since 12.12.2026) */
   worked_on_holidays?: boolean;
+  /** Work on a holiday eve: as on the eve of the rest day (default), as the pattern, or not worked */
+  holiday_eve_work?: HolidayEveWork;
   termination_reason?: TerminationReason;
   seniority_input: SeniorityInput;
   right_toggles: Record<string, Record<string, boolean>>;
