@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import __version__, case_transfer, cases
+from app.calc_fingerprint import calc_fingerprint
 from app.main import app
 
 
@@ -71,6 +72,71 @@ def test_same_version_uses_cache(cases_dir):
     result = cases.load_case("a1")
     assert result.success and not result.needs_recalculation and result.cache
     assert not result.version_changed
+
+
+# --- calculation fingerprint: results survive updates that don't change the calculation ----
+
+
+def test_save_stamps_calc_fingerprint(cases_dir):
+    inp = _input()
+    cases.save_case("a1", inp, cache={"ssot": {"x": 1}})
+    data = json.loads((cases_dir / "a1.case").read_text(encoding="utf-8"))
+    assert data["cache"]["calc_fingerprint"] == calc_fingerprint()
+    # Stale results (marker only) carry no fingerprint
+    cases.save_case("a2", inp, cache={"input_hash": cases.STALE_HASH})
+    data = json.loads((cases_dir / "a2.case").read_text(encoding="utf-8"))
+    assert "calc_fingerprint" not in data["cache"]
+
+
+def test_other_version_same_calculation_uses_cache(cases_dir):
+    """Results saved by another program version with the same calculation open as they are."""
+    inp = _input()
+    _write_raw(cases_dir, "a1", {
+        "version": "0.1.0", "input": inp,
+        "cache": {"input_hash": cases.compute_input_hash(inp), "calc_fingerprint": calc_fingerprint(), "ssot": {"x": 1}},
+    })
+    result = cases.load_case("a1")
+    assert result.success and not result.needs_recalculation and result.cache
+    assert not result.version_changed and not result.results_outdated
+
+
+def test_changed_calculation_recalculates(cases_dir):
+    """Same program version, but the results came from another calculation: recalculated."""
+    inp = _input()
+    _write_raw(cases_dir, "a1", {
+        "version": __version__, "input": inp,
+        "cache": {"input_hash": cases.compute_input_hash(inp), "calc_fingerprint": "0" * 64, "ssot": {"x": 1}},
+    })
+    result = cases.load_case("a1")
+    assert result.success and result.needs_recalculation and result.cache is None
+    assert result.version_changed
+
+
+def test_no_fingerprint_falls_back_to_version(cases_dir, monkeypatch):
+    """A build without a fingerprint (or a file without one) goes by the program version."""
+    inp = _input()
+    _write_raw(cases_dir, "a1", {
+        "version": "0.1.0", "input": inp,
+        "cache": {"input_hash": cases.compute_input_hash(inp), "calc_fingerprint": calc_fingerprint(), "ssot": {"x": 1}},
+    })
+    monkeypatch.setattr(cases, "calc_fingerprint", lambda: None)
+    result = cases.load_case("a1")
+    assert result.needs_recalculation and result.version_changed
+
+
+def test_calc_fingerprint_covers_calculation_only():
+    """Calculation code, static data and the request builder count; case files and exports don't."""
+    from app import calc_fingerprint as cf
+    names = {p.relative_to(cf._REPO).as_posix() for p in cf._calc_files()}
+    assert "backend/app/pipeline.py" in names
+    assert "backend/app/modules/overtime/stage8_pricing.py" in names
+    assert "backend/data/minimum_wage.csv" in names
+    assert "backend/settings.json" in names
+    assert "frontend/src/app/calcRequest.ts" in names
+    assert "backend/app/cases.py" not in names
+    assert "backend/app/__init__.py" not in names
+    assert not any(n.startswith("backend/app/export/") for n in names)
+    assert calc_fingerprint() and len(calc_fingerprint()) == 64
 
 
 def test_results_outdated_after_edit(cases_dir):

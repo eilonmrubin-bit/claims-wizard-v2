@@ -10,3 +10,6 @@ release/
 
 # Local case store (index and duplicates are written next to the .case files)
 backend/data/cases/
+
+# Generated while building the EXE (scripts/write_calc_fingerprint.py)
+backend/app/_calc_fingerprint.py

@@ -362,7 +362,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
           {yearTable(expiredYears)}
         </ExpiredDrawer>
       )}
-      {yearTable(activeYears)}
+      {(activeYears.length > 0 || expiredYears.length === 0) && yearTable(activeYears)}
     </Card>
   );
 };

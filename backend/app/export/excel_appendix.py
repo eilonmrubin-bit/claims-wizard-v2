@@ -1,7 +1,7 @@
 """Excel calculation appendix (נספח חישובים) built from a computed SSOT.
 
 Input is the serialized SSOT as returned by POST /calculate. Output: xlsx bytes.
-  * Summary sheet ("ריכוז") + one sheet per right with an amount.
+  * Summary sheet ("סיכום"), the salary calculation ("תחשיב שכר"), one sheet per right with an amount.
   * Every amount is an Excel formula over its row, so a reader can audit it.
   * Full-precision values; rounding is display-only (2 decimals).
   * Limitation per row ("חלק בתקופת התביעה") uses the limitation module's own
@@ -28,6 +28,7 @@ from .layout import (
 from .claim_defendants import defendants
 from .daily_overtime import sheet_overtime_daily
 from .rights import BUILDERS
+from .salary_sheet import build_salary_sheet
 
 
 def _party(name: str | None, placeholder: str, id_label: str, id_number: str | None) -> str:
@@ -48,7 +49,7 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
     ws.merge_cells("A1:E1")
-    ws["A1"] = f"{ctx.prefix} – ריכוז רכיבי התביעה"
+    ws["A1"] = f"{ctx.prefix} – סיכום"
     ws["A1"].font = F_TITLE
     ws["A1"].alignment = A_RIGHT
     ws.row_dimensions[1].height = 27
@@ -149,7 +150,7 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
         ws.row_dimensions[r].height = 30 if len(t) > 70 else 18
         r += 1
     ws.print_area = f"A1:E{r}"
-    setup_print(ws, False, ctx, "ריכוז")
+    setup_print(ws, False, ctx, "סיכום", ctx.prefix)
     return total_row, head_row
 
 
@@ -173,7 +174,8 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
     builders = {**BUILDERS, **spec["builders"]}
     wb = Workbook()
     summary_ws = wb.active
-    summary_ws.title = "ריכוז"
+    summary_ws.title = "סיכום"
+    build_salary_sheet(wb, ctx)
     built: list[tuple[dict, RightSheet]] = []
     problems: list[str] = []
     for pr in ssot["claim_summary"]["per_right"]:
@@ -186,7 +188,9 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
         # A right wholly time-barred is not part of the appendix (user decision 10.12)
         if abs(pr.get("after_limitation") or 0) < 0.005:
             continue
+        ctx.current_right = pr["right_id"]
         rs = fn(wb, ctx)
+        ctx.current_right = None
         if rs is None:
             problems.append(f"{pr['name']}: לא נמצא פירוט")
             continue

@@ -173,6 +173,7 @@ def build_alternatives(ssot: dict, today: date | None = None) -> tuple[bytes, li
     if not alts:
         raise ValueError("לא הוגדרו תחשיבים חלופיים ללקוח")
     ctx = Ctx(ssot, filter_period_by_window)
+    ctx.rules_heading = False  # the negotiation file opens with its warning
     ot = ctx.summary.get("overtime") or {}
     legal_by_month = {tuple(m["month"]): m["claim_amount"]
                       for m in ((ssot.get("rights_results") or {}).get("overtime") or {}).get("monthly_breakdown") or []}

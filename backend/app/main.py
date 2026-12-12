@@ -361,6 +361,7 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
         SalaryType,
         NetOrGross,
         RestDay,
+        HolidayEveWork,
         District,
         SeniorityMethod,
         Duration,
@@ -624,7 +625,8 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
         district=District(data.get("district", "tel_aviv")),
         industry=data.get("industry", "general"),
         filing_date=parse_date(data.get("filing_date") or None),
-        worked_on_holidays=bool(data.get("worked_on_holidays", True)),
+        worked_on_holidays=bool(data.get("worked_on_holidays", False)),
+        holiday_eve_work=HolidayEveWork(data.get("holiday_eve_work") or "as_eve_of_rest"),
         termination_reason=TerminationReason(data["termination_reason"]) if data.get("termination_reason") else None,
         seniority_input=SeniorityInput(
             method=SeniorityMethod(seniority.get("method", "prior_plus_pattern")),
@@ -819,6 +821,9 @@ def _reconstruct_ssot(data: dict[str, Any]) -> SSOT:
             break_templates=[parse_time_range(b) for b in d.get("break_templates", [])],
             day_segments=day_segments,
             holiday_name=d.get("holiday_name"),
+            holiday_eve_name=d.get("holiday_eve_name"),
+            holiday_eve_pattern_hours=(Decimal(str(d["holiday_eve_pattern_hours"]))
+                                       if d.get("holiday_eve_pattern_hours") is not None else None),
             holiday_pattern_hours=Decimal(str(d.get("holiday_pattern_hours", 0))),
         )
 

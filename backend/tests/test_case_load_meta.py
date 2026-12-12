@@ -10,3 +10,4 @@ def test_load_returns_last_saved_time(tmp_path, monkeypatch):
     loaded = cases.load_case("case-a")
     assert loaded.success
     assert loaded.last_modified == saved.saved_at
+

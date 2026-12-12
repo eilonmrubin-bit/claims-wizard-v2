@@ -27,6 +27,8 @@ export interface Preferences {
   show_base_limitation: boolean;
   /** Results: the limitation card even when limitation cuts nothing */
   show_unaffected_limitation: boolean;
+  /** The developer tools: the JSON tab in the form and the JSON export buttons in the results */
+  show_dev_tools: boolean;
   /** Statement of claim: amount claimed under the employee-notice law when none is typed (500–15,000 ₪) */
   notice_law_default: number;
 }
@@ -46,6 +48,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   show_empty_columns: false,
   show_base_limitation: false,
   show_unaffected_limitation: false,
+  show_dev_tools: false,
   notice_law_default: 15000,
 };
 

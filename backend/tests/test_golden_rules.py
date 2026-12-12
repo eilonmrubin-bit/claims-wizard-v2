@@ -13,6 +13,7 @@ import pytest
 
 from app.pipeline import run_full_pipeline
 from app.ssot import (
+    HolidayEveWork,
     SSOTInput, PersonalDetails, EmploymentPeriod, WorkPattern, SalaryTier, TimeRange,
     DayShifts, SalaryType, NetOrGross, RestDay, District, SeniorityInput, SeniorityMethod,
     TerminationReason, TrainingFundTier, LodgingInput, LodgingPeriod, VisitGroup,
@@ -32,11 +33,12 @@ def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly
         industry="general", filing=None, term=None, eps=None, patterns=None, salaries=None,
         birth=1980, prior=0, toggles=None, ded=None, rsi=None, net=False, km=None,
         lodging=None, foreman=False, tf_tiers=None, calc=None, glob=None, holiday_work=False, alts=None,
-        cleaning_supervisor=False):
+        cleaning_supervisor=False, eve="regular", rest="saturday"):
     """Run the pipeline. patterns: (start, end, work_days, shifts, breaks[, per_day]).
 
-    holiday_work defaults to False: these cases were computed by hand with holidays not
-    worked. The app's default is True (user decision 09.12.2026), tested separately below."""
+    holiday_work defaults to False (the app's default too, user decision 12.12.2026). eve
+    defaults to "regular": these cases were computed by hand with the holiday eve worked like
+    any day of the pattern. The app's default is "as_eve_of_rest" (12.12.2026), tested below."""
     eps = eps or [(start, end)]
     patterns = patterns or [(start, end, days, [shift], [])]
     salaries = salaries or [(start, end, amount, stype)]
@@ -57,8 +59,9 @@ def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly
                        net_or_gross=NetOrGross.NET if net else NetOrGross.GROSS, is_global=glob)
             for i, (s, e, a, t) in enumerate(salaries)
         ],
-        rest_day=RestDay.SATURDAY, district=District.TEL_AVIV, industry=industry,
-        filing_date=filing, worked_on_holidays=holiday_work, termination_reason=TerminationReason(term) if term else None,
+        rest_day=RestDay(rest), district=District.TEL_AVIV, industry=industry,
+        filing_date=filing, worked_on_holidays=holiday_work,
+        holiday_eve_work=HolidayEveWork(eve), termination_reason=TerminationReason(term) if term else None,
         is_construction_foreman=foreman, is_cleaning_supervisor=cleaning_supervisor,
         training_fund_tiers=tf_tiers or [],
         travel_distance_km=D(str(km)) if km is not None else None, lodging_input=lodging,
@@ -656,6 +659,7 @@ def _api_case(**kw):
         rest_day="saturday", district="tel_aviv", industry="general", filing_date="2025-06-01",
         termination_reason="fired", seniority_input={"method": "prior_plus_pattern", "prior_months": 0},
         right_toggles={}, deductions_input={}, right_specific_inputs={}, worked_on_holidays=False,
+        holiday_eve_work="regular",
     )
     d.update(kw)
     from fastapi.testclient import TestClient
@@ -858,7 +862,7 @@ def test_monthly_salary_overtime_claimed_in_full():
 
 
 class TestWorkOnHolidays:
-    """User decision 09.12.2026: the worker worked on holidays by default. A holiday shift is
+    """User decision 09.12.2026, when the worker worked on holidays. A holiday shift is
     priced like the rest day from the holiday's entry to its exit (Tel Aviv: Pesach 2024 from
     22.04 18:57 to 23.04 19:56), the holiday eve is an eve of rest (threshold 7), and holiday
     pay is due on top of the pay for the work.
@@ -897,9 +901,68 @@ class TestWorkOnHolidays:
         assert near(amounts(on)["holidays"][0], 840)
         assert amounts(old) == amounts(on)
 
-    def test_app_default_is_worked(self):
+    def test_app_default_is_not_worked(self):
+        # User decision 12.12.2026 (until then: worked)
         from app.ssot import SSOTInput as I
-        assert I().worked_on_holidays is True
+        assert I().worked_on_holidays is False
+        assert I().holiday_eve_work == HolidayEveWork.AS_EVE_OF_REST
+
+
+class TestHolidayEveWork:
+    """User decision 12.12.2026: work on a holiday eve. Default: the hours of Friday (the
+    eve-of-rest day) of the same week; no work on Friday → no work on the eve.
+    Pesach 2024 = Tue 23.04, eve = Mon 22.04. 50 ₪/h, holidays not worked."""
+
+    WEEK = dict(start=date(2024, 4, 21), end=date(2024, 4, 27), filing=date(2025, 6, 1))
+    SIX_DAYS = [0, 1, 2, 3, 4, 5]
+
+    def _shift(self, s, d):
+        return [x for x in s.shifts if x.date == d]
+
+    def test_default_as_friday(self):
+        # Sun–Thu 08:00–18:00, Fri 07:00–13:00 → the eve (Mon) is 07:00–13:00 (6 h, no OT)
+        # Sun, Wed, Thu: 1.6 h over 8.4 × 25% × 50 = 20 each → 60; Fri 6 h, under 7 → 0
+        s = run(**self.WEEK, days=self.SIX_DAYS, shift=("08:00", "18:00"), eve="as_eve_of_rest",
+                patterns=[(self.WEEK["start"], self.WEEK["end"], self.SIX_DAYS, [("08:00", "18:00")], [],
+                           {5: [("07:00", "13:00")]})])
+        eve = self._shift(s, date(2024, 4, 22))
+        assert len(eve) == 1 and eve[0].start.time() == time(7, 0) and eve[0].end.time() == time(13, 0)
+        assert near(amounts(s)["overtime"][0], 60)
+
+    def test_default_no_friday_no_work(self):
+        # Sun–Thu only: no Friday in the pattern → no work on the eve (Mon 22.04)
+        s = run(**self.WEEK, shift=("08:00", "18:00"), eve="as_eve_of_rest")
+        assert self._shift(s, date(2024, 4, 22)) == []
+        assert near(amounts(s)["overtime"][0], 60)
+
+    def test_eve_of_rest_follows_the_rest_day(self):
+        # Rest day Friday: the eve of rest is Thursday. Sat–Thu 08:00–18:00, Thu 07:00–13:00
+        # → the holiday eve (Mon 22.04) is 07:00–13:00 (user, 12.12.2026: by the form's rest day)
+        days = [0, 1, 2, 3, 4, 6]
+        s = run(**self.WEEK, days=days, shift=("08:00", "18:00"), eve="as_eve_of_rest", rest="friday",
+                patterns=[(self.WEEK["start"], self.WEEK["end"], days, [("08:00", "18:00")], [],
+                           {4: [("07:00", "13:00")]})])
+        eve = self._shift(s, date(2024, 4, 22))
+        assert len(eve) == 1 and eve[0].start.time() == time(7, 0) and eve[0].end.time() == time(13, 0)
+
+    def test_regular(self):
+        # Unchanged: Mon 10 h on an eve of rest (threshold 7): 2 × 12.5 + 1 × 25 = 50 → 110
+        s = run(**self.WEEK, shift=("08:00", "18:00"), eve="regular")
+        assert len(self._shift(s, date(2024, 4, 22))) == 1
+        assert near(amounts(s)["overtime"][0], 110)
+
+    def test_none(self):
+        s = run(**self.WEEK, days=self.SIX_DAYS, shift=("08:00", "18:00"), eve="none")
+        assert self._shift(s, date(2024, 4, 22)) == []
+
+    def test_job_scope_and_holiday_week_type_unchanged(self):
+        # The eve keeps its pattern hours (job scope) and stays a pattern work day, so holiday
+        # pay (week type by the pattern) is the same in every mode
+        kw = dict(start=date(2024, 1, 1), end=date(2024, 4, 30), filing=date(2025, 6, 1))
+        reg, dflt = run(**kw, eve="regular"), run(**kw, eve="as_eve_of_rest")
+        assert [m.job_scope for m in reg.month_aggregates] == [m.job_scope for m in dflt.month_aggregates]
+        assert amounts(reg)["holidays"] == amounts(dflt)["holidays"]
+        assert amounts(dflt)["travel"][0] < amounts(reg)["travel"][0]  # one travel day less (Mon 22.04)
 
 
 def test_api_lodging_nights_are_per_cycle_block():

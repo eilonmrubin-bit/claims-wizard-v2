@@ -30,11 +30,12 @@ class TestExcelExport:
         ssot = _computed_ssot(termination_reason="fired")
         response, wb = _export(ssot)
         assert response.headers["X-Appendix-Mismatch"] == "0"
-        assert wb.sheetnames[0] == "ריכוז"
+        assert wb.sheetnames[0] == "סיכום"
         shown = [p["name"] for p in ssot["claim_summary"]["per_right"] if p["full_amount"]]
-        assert len(wb.sheetnames) == 1 + len(shown)
+        assert wb.sheetnames[1] == "תחשיב שכר"
+        assert len(wb.sheetnames) == 2 + len(shown)
         # summary table: one row per right, every amount a formula linked to its sheet
-        ws = wb["ריכוז"]
+        ws = wb["סיכום"]
         names = [r[1] for r in ws.iter_rows(values_only=True) if isinstance(r[0], int)]
         assert names == shown
         for row in ws.iter_rows():
@@ -78,7 +79,7 @@ class TestExcelExport:
         barred = [p["name"] for p in ssot["claim_summary"]["per_right"]
                   if p["full_amount"] and abs(p["after_limitation"]) < 0.005]
         assert barred, "this case has a wholly time-barred right"
-        summary_names = [r[1] for r in wb["ריכוז"].iter_rows(values_only=True) if isinstance(r[0], int)]
+        summary_names = [r[1] for r in wb["סיכום"].iter_rows(values_only=True) if isinstance(r[0], int)]
         for name in barred:
             assert name not in summary_names
 
@@ -123,7 +124,7 @@ class TestAlternativesExport:
 
 
 class TestSummaryParties:
-    """Summary sheet "ריכוז": parties as entered in the form."""
+    """Summary sheet "סיכום": parties as entered in the form."""
 
     @staticmethod
     def _details(ws) -> dict:
@@ -141,7 +142,7 @@ class TestSummaryParties:
             additional_defendants=[{"name": "יוסף כהן", "id_number": "012345678", "role": "owner"}],
         )
         _, wb = _export(ssot)
-        ws = wb["ריכוז"]
+        ws = wb["סיכום"]
         det = self._details(ws)
         assert det["התובע"].value == "מוחמד אבו-סלאמה, ת\"ז 987654321"
         assert det["נתבע 1"].value == "א.ב. בניין בע\"מ, ח\"פ 514567890"
@@ -153,7 +154,7 @@ class TestSummaryParties:
         ssot["input"]["personal_details"] = {"birth_year": 1980}
         ssot["input"]["defendant_details"] = {}
         _, wb = _export(ssot)
-        det = self._details(wb["ריכוז"])
+        det = self._details(wb["סיכום"])
         assert det["התובע"].value == "[שם התובע]"
         assert det["הנתבע"].value == "[שם הנתבע]"
         assert det["התובע"].fill.fgColor.rgb.endswith("FFFF00")
@@ -212,8 +213,8 @@ class TestDetailedExport:
         assert response.headers["X-Appendix-Mismatch"] == "0"
         _, appendix = _export(ssot)
         assert wb.sheetnames == appendix.sheetnames
-        assert wb["ריכוז"]["A1"].value.startswith("פירוט חישובים")
-        rows = lambda w: [r for r in w["ריכוז"].iter_rows(values_only=True) if isinstance(r[0], int)]
+        assert wb["סיכום"]["A1"].value.startswith("פירוט חישובים")
+        rows = lambda w: [r for r in w["סיכום"].iter_rows(values_only=True) if isinstance(r[0], int)]
         assert [r[1] for r in rows(wb)] == [r[1] for r in rows(appendix)]
 
     def test_one_row_per_shift_with_month_subtotals(self):
@@ -269,3 +270,35 @@ def test_missing_name_line_is_yellow_and_nothing_inapplicable():
         assert ws["A2"].fill.fgColor.rgb.endswith("FFFF00")
         text = " ".join(str(c.value) for row in ws.iter_rows(max_row=8) for c in row if c.value)
         assert "לא חלה על רכיב זה" not in text and "בלי הקפאת" not in text
+
+
+def test_salary_sheet_heading_and_links():
+    """User 12.12.2026: "סיכום" first, then "תחשיב שכר"; each right has the heading
+    "כללי חישוב זכות" and a link to the salary column it uses."""
+    ssot = _computed_ssot(termination_reason="fired")
+    _, wb = _export(ssot)
+    assert wb.sheetnames[:2] == ["סיכום", "תחשיב שכר"]
+    assert wb["סיכום"]["A1"].value.endswith("– סיכום")
+    sal = wb["תחשיב שכר"]
+    heads = [c.value for c in sal[5]]
+    assert "שכר שעתי (₪)" in heads and "שכר יומי (₪)" in heads
+    texts = [str(c.value) for row in sal.iter_rows() for c in row if c.value]
+    assert any(t.startswith("שכר שעתי:") for t in texts)
+    hourly_col = heads.index("שכר שעתי (₪)") + 1
+    assert sal.cell(6, hourly_col).value == ssot["period_month_records"][0]["salary_hourly"]
+    for ws in wb.worksheets[2:]:
+        assert ws["A3"].value == "כללי חישוב זכות"
+        links = [c.hyperlink.location for row in ws.iter_rows(max_row=10) for c in row if c.hyperlink]
+        assert any(loc.startswith("'תחשיב שכר'!") for loc in links), ws.title
+    ot = wb["שעות נוספות"]
+    loc = next(c.hyperlink.location for row in ot.iter_rows(max_row=10) for c in row if c.hyperlink)
+    col = sal.cell(5, hourly_col).column_letter
+    assert loc == f"'תחשיב שכר'!{col}5:{col}{5 + 1}" or loc.startswith(f"'תחשיב שכר'!{col}5:{col}")
+
+
+def test_holiday_entitlement_start_only_inside_claim_period():
+    """User 12.12.2026: an entitlement start before the claim period is not mentioned."""
+    _, wb = _export(_computed_ssot(termination_reason="fired"))
+    if "דמי חגים" in wb.sheetnames:
+        text = " ".join(str(c.value) for row in wb["דמי חגים"].iter_rows(max_row=9) for c in row if c.value)
+        assert "אינו נכלל" in text

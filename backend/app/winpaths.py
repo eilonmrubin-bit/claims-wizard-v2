@@ -1,4 +1,4 @@
-"""Windows folders and Explorer, for the local desktop program."""
+"""Windows folders, Explorer and Office windows, for the local desktop program."""
 
 import ctypes
 import json
@@ -142,8 +142,39 @@ def save_and_open(content: bytes, file_name: str, fingerprint: str, owner: str |
     if sys.platform != "win32":
         return None
     path, status = save_export(content, file_name, fingerprint, exports_dir(), owner)
-    os.startfile(path)  # type: ignore[attr-defined]
+    open_in_office(path)
     return path, status
+
+
+# Top-level window class of each Office document window (one window per document since 2013)
+_OFFICE_CLASSES = {".xlsx": "XLMAIN", ".xls": "XLMAIN", ".docx": "OpusApp", ".doc": "OpusApp"}
+
+
+def open_in_office(path: Path) -> None:
+    """Open the file in Word/Excel and place ITS window like "הצג בתיקייה" places Explorer:
+    moderate size, centred on the program's screen, in front. Other open documents are never
+    moved: only a window that opened now, or one whose title names this file."""
+    cls = _OFFICE_CLASSES.get(path.suffix.lower())
+    try:
+        before = set(_top_windows(cls)) if cls else set()
+        app_hwnd = ctypes.windll.user32.GetForegroundWindow()  # type: ignore[attr-defined]
+    except Exception:
+        cls, before, app_hwnd = None, set(), 0
+    os.startfile(path)  # type: ignore[attr-defined]
+    if cls:
+        find = lambda i: _find_office_window(cls, before, path.stem)  # noqa: E731
+        threading.Thread(target=_place_window, args=(find, app_hwnd, cls, 100), daemon=True).start()
+
+
+def _find_office_window(cls: str, before: set[int], stem: str) -> int | None:
+    """The document's window: its title holds the file name ("name.xlsx - Excel", or without the
+    extension when Windows hides extensions). A new window of that class counts only when its
+    title already names the file, so a fresh Excel's other workbooks are left alone."""
+    stem = stem.lower()
+    windows = _top_windows(cls)
+    named = [h for h in windows if stem in _window_title(h).lower()]
+    fresh = [h for h in named if h not in before]
+    return (fresh or named or [None])[0]
 
 
 def show_in_explorer(path: Path) -> bool:
@@ -159,12 +190,23 @@ def show_in_explorer(path: Path) -> bool:
     # One command line, the path in its own quotes: a list argument would be quoted whole
     # ("/select,C:\\...") when the path has spaces, and Explorer then opens Documents with an error
     subprocess.Popen(f'explorer /select,"{path}"')
-    threading.Thread(target=_place_explorer, args=(before, path.parent.name, app_hwnd), daemon=True).start()
+    folder_title = path.parent.name
+
+    def find(i: int) -> int | None:
+        new = [h for h in _explorer_windows() if h not in before]
+        return new[0] if new else (_find_explorer(before, folder_title) if i >= 8 else None)
+
+    threading.Thread(target=_place_window, args=(find, app_hwnd, "explorer", 30), daemon=True).start()
     return True
 
 
 def _explorer_windows() -> list[int]:
     """Visible Explorer folder windows, front to back."""
+    return _top_windows("CabinetWClass")
+
+
+def _top_windows(class_name: str) -> list[int]:
+    """Visible top-level windows of a window class, front to back."""
     from ctypes import wintypes
     user32 = ctypes.windll.user32  # type: ignore[attr-defined]
     found: list[int] = []
@@ -172,7 +214,7 @@ def _explorer_windows() -> list[int]:
     def visit(hwnd, _):
         cls = ctypes.create_unicode_buffer(64)
         user32.GetClassNameW(hwnd, cls, 64)
-        if cls.value == "CabinetWClass" and user32.IsWindowVisible(hwnd):
+        if cls.value == class_name and user32.IsWindowVisible(hwnd):
             found.append(hwnd)
         return True
 
@@ -230,8 +272,9 @@ def _target_rect(app_hwnd: int, hwnd: int) -> tuple[int, int, int, int]:
     return work.left + (ww - w) // 2, work.top + (wh - h) // 2, w, h
 
 
-def _place_explorer(before: set[int], folder_title: str, app_hwnd: int) -> None:
-    """Wait for the Explorer window (up to 6 s), size it, centre it and put it in front."""
+def _place_window(find, app_hwnd: int, label: str, tries: int) -> None:
+    """Wait for the window (find(i) every 0.2 s, `tries` times), size it, centre it and put it
+    in front. Used for Explorer ("הצג בתיקייה") and for exported files opened in Word/Excel."""
     try:
         from ctypes import wintypes
         user32 = ctypes.windll.user32  # type: ignore[attr-defined]
@@ -242,14 +285,13 @@ def _place_explorer(before: set[int], folder_title: str, app_hwnd: int) -> None:
         except Exception:
             pass
         hwnd = None
-        for i in range(30):
+        for i in range(tries):
             time.sleep(0.2)
-            new = [h for h in _explorer_windows() if h not in before]
-            hwnd = new[0] if new else (_find_explorer(before, folder_title) if i >= 8 else None)
+            hwnd = find(i)
             if hwnd:
                 break
         if not hwnd:
-            print("explorer: window not found", file=sys.stderr)
+            print(f"{label}: window not found", file=sys.stderr)
             return
 
         # Handles as HWND: a plain -1 goes as a 32-bit int, which 64-bit Windows refuses as an
@@ -266,7 +308,7 @@ def _place_explorer(before: set[int], folder_title: str, app_hwnd: int) -> None:
             # Topmost and back: always allowed, and puts it above the program even when Windows
             # refuses to hand it the keyboard focus
             if not user32.SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_SHOWWINDOW | SWP_NOACTIVATE):
-                print(f"explorer: SetWindowPos failed ({kernel32.GetLastError()})", file=sys.stderr)
+                print(f"{label}: SetWindowPos failed ({kernel32.GetLastError()})", file=sys.stderr)
             user32.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
 
         def activate() -> bool:
@@ -285,10 +327,10 @@ def _place_explorer(before: set[int], folder_title: str, app_hwnd: int) -> None:
                 user32.SwitchToThisWindow(hwnd, True)
             return user32.GetForegroundWindow() == hwnd
 
-        time.sleep(0.15)  # Explorer applies its remembered size as the window opens
+        time.sleep(0.15)  # Explorer/Office apply their remembered size as the window opens
         place()
         activate()
-        # Explorer can still restore its remembered (maximized) size a moment later: check again
+        # Explorer/Office can still restore the remembered (maximized) size a moment later: check again
         for _ in range(10):
             time.sleep(0.25)
             x, y, w, h = _target_rect(app_hwnd, hwnd)
@@ -300,8 +342,8 @@ def _place_explorer(before: set[int], folder_title: str, app_hwnd: int) -> None:
                 activate()
         r = wintypes.RECT()
         user32.GetWindowRect(hwnd, ctypes.byref(r))
-        print(f"explorer: {_window_title(hwnd)!r} at {r.left},{r.top} {r.right - r.left}x{r.bottom - r.top}"
+        print(f"{label}: {_window_title(hwnd)!r} at {r.left},{r.top} {r.right - r.left}x{r.bottom - r.top}"
               f" target {_target_rect(app_hwnd, hwnd)} front={user32.GetForegroundWindow() == hwnd}",
               file=sys.stderr)
     except Exception as e:
-        print(f"explorer: {e!r}", file=sys.stderr)  # the folder is open anyway, only not placed
+        print(f"{label}: {e!r}", file=sys.stderr)  # the window is open anyway, only not placed
