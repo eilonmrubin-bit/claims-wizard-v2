@@ -496,6 +496,15 @@ class TestGender:
         assert "נקבעה זכותו של עובד בעל ותק" in text and "יהיה זכאי לקרן השתלמות" in text
         assert "זכאית התובעת" in text
 
+    def test_female_plaintiff_industry_seniority_agrees(self):
+        """QA 12.12.2026: "החזיק התובעת" and "הייתה התובעת בעל ותק" (construction, prior seniority)."""
+        ssot = _computed_ssot(termination_reason="fired", industry="construction",
+                              seniority_input={"method": "prior_plus_pattern", "prior_months": 60})
+        ssot["input"]["claim_document"] = {"plaintiff_gender": "female"}
+        text = _text(_export(ssot))
+        assert "החזיקה התובעת בותק ענפי" in text
+        assert "החזיק התובעת" not in text and "התובעת בעל ותק" not in text
+
     def test_template_has_no_company_definition(self):
         text = "\n".join(self._paras())
         assert "(להלן: \"החברה\"" not in text and "בשרות החברה" not in text
