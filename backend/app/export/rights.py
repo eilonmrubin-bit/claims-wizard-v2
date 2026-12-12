@@ -1,6 +1,7 @@
 import math
 """One sheet builder per right. Each returns a RightSheet (or None when the right has no amount)."""
 
+from openpyxl.styles import Alignment
 from openpyxl.utils import get_column_letter
 
 from .claim_periods import REST_NAME as REST_DAY_NAME
@@ -149,7 +150,9 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
         rs.add(row, shade=fr == 0)
         if has_notes and g["notes"] and rs.last_data == rs.row - 1:
             lines = sum(max(1, math.ceil(len(n) * 1.15 / NOTES_WIDTH)) for n in g["notes"])
-            rs.ws.row_dimensions[rs.last_data].height = max(18.5, 14 * lines + 6)
+            rs.ws.row_dimensions[rs.last_data].height = max(18.5, 13 * lines + 8)
+            rs.ws.cell(rs.last_data, len(cols)).alignment = Alignment(
+                horizontal="right", vertical="center", wrap_text=True, readingOrder=2, indent=1)
         check_full += g["amount"]
         check_claim += g["amount"] * fr
     rs.totals("month")
