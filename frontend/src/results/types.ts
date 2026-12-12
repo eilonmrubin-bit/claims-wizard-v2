@@ -624,6 +624,8 @@ export interface PeriodMonthRecord {
   minimum_source?: string;
   tariff_grade?: number | null;
   tariff_monthly?: number | null;
+  industry_min_monthly?: number | null;
+  industry_min_hourly?: number | null;
   /** Daily / per-shift wage by the regular day, but no day length holds a majority of the pattern's days */
   no_regular_day?: boolean;
   minimum_gap: number;

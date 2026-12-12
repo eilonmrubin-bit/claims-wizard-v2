@@ -604,6 +604,7 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
         travel_daily_fare=Decimal(str(data["travel_daily_fare"])) if data.get("travel_daily_fare") not in (None, "") else None,
         lodging_input=parse_lodging_input(data.get("lodging_input")),
         is_construction_foreman=bool(data.get("is_construction_foreman", False)),
+        is_cleaning_supervisor=bool(data.get("is_cleaning_supervisor", False)),
         overtime_alternatives=[
             OvertimeAlternativeInput(
                 id=str(a.get("id") or ""),

@@ -106,6 +106,8 @@ else:
 
 **Construction tariff (11.12.2026):** in construction the minimum is max(national minimum, tariff wage by grade), see construction-tariff/SKILL.md. Monthly: max(monthly_min, tariff) × scope; other types: max(hourly_min, tariff ÷ 182). `minimum_source` records which one applied.
 
+**Cleaning industry minimum (12.12.2026):** in cleaning the minimum is max(national minimum, cleaning industry minimum), only where the industry value is higher (cleaning-minimum-wage/SKILL.md). Monthly: max(monthly_min, industry monthly) × scope; other types: max(hourly_min, industry hourly). `minimum_source` = "cleaning" when it applied.
+
 Why daily and per-shift go per hour: the daily minimum is for a full day, and a shorter day must also be checked by its own hours. Not global: a 12-hour shift paid 300 ₪ is 25 ₪/h (below the minimum). Global: the same shift pays for 8.4 h = 35.71 ₪/h, and the other 3.6 h are claimed in full at 125%/150%. A monthly salary pays for the month at the job scope, so it is compared to the monthly minimum × scope.
 
 ---

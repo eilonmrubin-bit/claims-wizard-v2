@@ -262,6 +262,10 @@ def get_minimum_wage(month: tuple[int, int]) -> MinimumWage:
 
 `backend/data/construction_tariff.csv`: `effective_date,scheme,role,grade,monthly`. סכמה, ערכים ומקורות: סקיל construction-tariff.
 
+## 3ב. cleaning_minimum_wage — שכר מינימום ענפי בניקיון
+
+`backend/data/cleaning_minimum_wage.csv`: `effective_date,role,kind,monthly,hourly`. סכמה, ערכים ומקורות: סקיל cleaning-minimum-wage.
+
 ---
 
 ## 4. recreation_day_value — ערך יום הבראה
