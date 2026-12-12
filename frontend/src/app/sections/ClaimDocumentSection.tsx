@@ -2,6 +2,7 @@ import { Form, Input, InputNumber, Row, Col, Typography, Radio, Checkbox, Button
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
+import { LODGING_PLACE_OPTIONS, effectiveLodgingPlace } from '../lodgingPlace';
 import type { EditorSectionProps } from '../types';
 import type { ClaimDocumentInput, ClaimManager } from '../../types';
 import { usePreferences } from '../../preferences';
@@ -67,6 +68,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
   const defaultAmount = (key: keyof typeof DEFAULT_AMOUNT) =>
     key === 'notice_law' ? prefs.notice_law_default : DEFAULT_AMOUNT[key];
   const doc: ClaimDocumentInput = formData.claim_document || {};
+  const lodgingPlace = effectiveLodgingPlace(formData);
   const items = doc.manual_items || {};
   const setText = (key: keyof ClaimDocumentInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     updateNestedField('claim_document', key, e.target.value);
@@ -339,17 +341,14 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         <Col span={12}>
           <Form.Item label={<HelpLabel text="היכן לן העובד" help={fieldHelp.claimLodging} />}>
             <Radio.Group
-              value={doc.lodging_place}
+              value={lodgingPlace}
               onChange={(e) => updateNestedField('claim_document', 'lodging_place', e.target.value)}
               optionType="button"
-              options={[
-                { value: 'sites', label: 'באתרי הנתבעת' },
-                { value: 'employer_apartment', label: 'בדירה שסיפקה הנתבעת' },
-                { value: 'own_apartment', label: 'בדירה ששכר' },
-              ]}
+              options={LODGING_PLACE_OPTIONS}
             />
           </Form.Item>
         </Col>
+        {lodgingPlace !== 'home' && (
         <Col span={8}>
           <Form.Item label="עלות נסיעה הביתה, הלוך ושוב">
             <InputNumber
@@ -362,6 +361,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
             />
           </Form.Item>
         </Col>
+        )}
       </Row>
       <Row gutter={16} className="wrap-row">
         {FACTS.map((f) => (

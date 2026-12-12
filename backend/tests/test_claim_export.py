@@ -166,6 +166,34 @@ class TestClaimExport:
         assert travel.startswith(f"כמפורט בסעיף {n} לעיל, ")
         assert "REF _RefLodgingParagraph" in xml
 
+    def _lodging_case(self, place):
+        data = {"termination_reason": "fired", "industry": "construction",
+                "claim_document": {"lodging_place": place, "home_travel_cost": 1700}}
+        ep = _computed_ssot(**data)["input"]["employment_periods"][0]
+        data["lodging_input"] = {"periods": [{"id": "l1", "start": ep["start"], "end": ep["end"],
+                                              "pattern_type": "weekly", "cycle_weeks": 1,
+                                              "visit_groups": [{"id": "g", "nights_per_visit": 4, "count": 1}]}]}
+        return _computed_ssot(**data)
+
+    def test_lodging_place_drives_travel_meal_and_wording(self):
+        """User, 12.12.2026: travel is reduced only when sleeping on site; אש"ל in the defendant's
+        apartment but not in one he rented; at home the lodging periods are not used at all."""
+        sites, emp, own, home = (self._lodging_case(p) for p in ("sites", "employer_apartment",
+                                                                  "own_apartment", "home"))
+        days = {k: sum(float(m["travel_days"]) for m in s["rights_results"]["travel"]["monthly_breakdown"]) for k, s in
+                (("sites", sites), ("emp", emp), ("own", own), ("home", home))}
+        assert days["sites"] < days["emp"] == days["own"] == days["home"]
+        assert sites["rights_results"]["meal_allowance"] and emp["rights_results"]["meal_allowance"]
+        assert not own["rights_results"].get("meal_allowance")
+        assert not home["rights_results"].get("meal_allowance")
+        assert home["input"]["lodging_input"] is None
+        text = {k: _text(_export(s)) for k, s in (("emp", emp), ("own", own), ("home", home))}
+        assert "התובע לן בדירה שסופקה לו על ידי הנתבעת והיה שב לביתו מדי שבוע." in text["emp"]
+        assert "לן התובע בדירה שסופקה לו על ידי הנתבעת לבקשת [הנתבעת ו/או מי מטעמה], 4 לילות בשבוע." in text["emp"]
+        assert "התובע לן בדירה ששכר על חשבונו והיה שב לביתו מדי שבוע." in text["own"]
+        assert 'אש"ל:' not in text["own"]
+        assert "שב לביתו" not in text["home"] and 'אש"ל' not in text["home"] and "לן התובע" not in text["home"]
+
     def test_no_lodging_no_lodging_fact(self):
         text = _text(_export(_computed_ssot(termination_reason="fired")))
         assert "שב לביתו" not in text
