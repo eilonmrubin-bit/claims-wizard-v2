@@ -81,7 +81,7 @@ def _alternative_sheet(wb, ctx: Ctx, alt: dict, legal_by_month: dict, paid: floa
 def _comparison_sheet(ws, ctx: Ctx, legal: dict, alts: list[dict], sheets: list[RightSheet], total: float):
     ws.sheet_view.rightToLeft = True
     ws.sheet_view.showGridLines = False
-    widths = [24, 44, 13, 15, 15, 13, 12, 16]
+    widths = [24, 44, 13, 15, 15, 13, 16, 16]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
     n = len(widths)
