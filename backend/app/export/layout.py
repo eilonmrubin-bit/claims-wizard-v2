@@ -11,6 +11,7 @@ from typing import Any, Callable
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.hyperlink import Hyperlink
 from openpyxl.worksheet.properties import PageSetupProperties
 
 # ---------------------------------------------------------------------------
@@ -135,12 +136,25 @@ class RightSheet:
         ws.cell(1, 1, f"{self.prefix} – {self.title}").font = F_TITLE
         parties_cell(ws.cell(2, 1), self.ctx.case_line)
         r = 3
+        # The explanation paragraph has a heading (user, 12.12.2026)
+        if self.ctx.rules_heading:
+            ws.cell(r, 1, "כללי חישוב זכות").font = F_BOLD
+            r += 1
         for line in method:
             c = ws.cell(r, 1, line)
             c.font = F_BODY
             r += 1
         if limitation:
             ws.cell(r, 1, limitation).font = F_BODY
+            r += 1
+        # Every right links to the full salary calculation; the link selects the column it uses
+        if self.ctx.salary_links:
+            from .salary_sheet import COMPONENT, COMPONENT_NAME
+            comp = COMPONENT.get(self.name, "")
+            what = f": {COMPONENT_NAME[comp]}" if comp else ""
+            c = ws.cell(r, 1, f"תחשיב השכר המלא{what} – גיליון \"תחשיב שכר\"")
+            c.hyperlink = Hyperlink(ref=c.coordinate, location=self.ctx.salary_links[comp])
+            c.font = F_LINK
             r += 1
         self.row = r + 1
 
@@ -466,6 +480,8 @@ class Ctx:
         self.s = ssot
         self.prefix = prefix              # title of every sheet: "נספח חישובים – שעות נוספות"
         self.keep_expired = keep_expired  # show time-barred rows (shaded) instead of leaving them out
+        self.rules_heading = True         # "כללי חישוב זכות" above each sheet's explanation
+        self.salary_links: dict[str, str] = {}  # component -> range in "תחשיב שכר" (salary_sheet)
         self.inp = ssot["input"]
         self.filter_period = filter_period
         pd = self.inp.get("personal_details") or {}

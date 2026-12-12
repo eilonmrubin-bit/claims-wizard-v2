@@ -1,0 +1,270 @@
+"""The salary calculation sheet ("תחשיב שכר") of the Excel files.
+
+Second sheet, right after the summary (user, 12.12.2026): the salary table of the results page
+(period, wage entered, minimum, effective, hourly / daily / monthly) and under it the calculation
+steps of each period in full sentences, as in the app's "איך חושב השכר". Display only: every
+number comes from the SSOT period×month records. Each right sheet links to the column it uses.
+Only months inside the claim period are shown (nothing time-barred in the Excel files).
+"""
+
+from __future__ import annotations
+
+from openpyxl.utils import get_column_letter
+
+from .layout import (
+    A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, F_BODY, F_BOLD, F_HEAD, F_NOTE, F_TITLE, FILL_HEAD,
+    FILL_TOTAL, FMT_MONEY, Ctx, d, month_bounds, parties_cell, setup_print,
+)
+
+SHEET = "תחשיב שכר"
+NET_TO_GROSS = 1.12
+MONTHLY_HOURS = 182
+
+MONTHS_HE = ["", "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר",
+             "אוקטובר", "נובמבר", "דצמבר"]
+UNIT = {"daily": "ליום", "hourly": "לשעה", "monthly": "לחודש", "per_shift": "למשמרת"}
+
+# The salary component each right sheet uses (its link selects that column)
+COMPONENT = {
+    "שעות נוספות": "hourly",
+    "דמי חגים": "daily",
+    "חופשה": "daily",
+    "פנסיה": "monthly",
+    "פיצויי פיטורין": "monthly",
+    "קרן השתלמות": "monthly",
+    "השלמת שכר": "effective",
+    "תוספת ותק": "monthly",
+}
+COMPONENT_NAME = {
+    "hourly": "השכר השעתי",
+    "daily": "השכר היומי",
+    "monthly": "השכר החודשי למשרה מלאה",
+    "effective": "השכר הקובע לחישוב",
+}
+
+COLS = [  # key, label, width
+    ("period", "תקופה", 32),
+    ("input", "השכר שהוזן", 22),
+    ("minimum", "שכר מינימום (כשהוחל)", 15),
+    ("effective", "השכר הקובע לחישוב (₪)", 14),
+    ("hourly", "שכר שעתי (₪)", 12),
+    ("daily", "שכר יומי (₪)", 12),
+    ("monthly", "שכר חודשי למשרה מלאה (₪)", 15),
+]
+
+
+def _money(x: float | None) -> str:
+    return f"{(x or 0):,.2f} ₪"
+
+
+def _hrs(h: float) -> str:
+    return f"{h:.2f}".rstrip("0").rstrip(".")
+
+
+def _days(n: int) -> str:
+    return "יום אחד" if n == 1 else f"{n} ימים"
+
+
+def _month(ym) -> str:
+    return f"{MONTHS_HE[int(ym[1])]} {int(ym[0])}"
+
+
+def _period(first, last, n: int) -> str:
+    if tuple(first) == tuple(last):
+        return _month(first)
+    return f"{_month(first)} – {_month(last)} ({n} חודשים)"
+
+
+def calc_steps(r: dict) -> list[str]:
+    """The salary calculation in full sentences (same wording as the app's salaryCalc.ts)."""
+    typ = r.get("salary_input_type")
+    net = r.get("salary_input_net_or_gross") == "net"
+    unit = UNIT.get(typ, "")
+    unit_hours = r.get("salary_unit_hours") or 0
+    day_hours = r.get("salary_day_hours") or 0
+    lengths = [tuple(x) for x in (r.get("pattern_day_lengths") or [])]
+    days_total = sum(c for _, c in lengths)
+    steps = [f"השכר שהוזן: {_money(r.get('salary_input_amount'))} {'נטו ' if net else ''}{unit}."]
+    if net:
+        steps.append(f"שכר נטו מומר לברוטו בתוספת 12%: {_money(r.get('salary_input_amount'))} × {NET_TO_GROSS} = "
+                     f"{_money(r.get('salary_gross_amount'))} {unit}.")
+    else:
+        steps.append("השכר הוזן בברוטו, ולכן אין המרה.")
+
+    if typ in ("daily", "per_shift"):
+        what = "ביום" if typ == "daily" else "במשמרת"
+        basis = r.get("salary_hours_basis")
+        if basis == "regular":
+            regular = next((x for x in lengths if abs(x[0] - day_hours) < 1e-6), None)
+            share = ""
+            if regular and days_total:
+                share = (f" ({regular[1]} מתוך {_days(days_total)} בדפוס)" if days_total <= 14
+                         else f" ({round(regular[1] / days_total * 100)}% מימי הדפוס)")
+            steps.append(f"השכר מחולק בשעות יום העבודה הרגיל, כלומר אורך היום שחל ברוב ימי הדפוס{share}: "
+                         f"{_hrs(unit_hours)} שעות {what}.")
+        elif basis == "full_day":
+            steps.append("שכר גלובלי משלם לכל היותר על יום עבודה מלא לפי החוק (8.4 שעות, ובשבוע של שישה ימים "
+                         f"8 שעות), ולכן השכר מחולק ב-{_hrs(unit_hours)} שעות {what}.")
+        else:
+            why = ("אין יום עבודה רגיל (אף אורך יום לא חל ברוב ימי הדפוס), ולכן השכר מחולק בממוצע השעות של הדפוס"
+                   if basis == "no_regular_day"
+                   else "נבחר \"ממוצע הדפוס\", ולכן השכר מחולק בממוצע השעות של הדפוס")
+            if len(lengths) > 1 and typ == "daily":
+                parts = " + ".join(f"{_days(c)} × {_hrs(h)} שעות" for h, c in lengths)
+                how = f": ({parts}) ÷ {_days(days_total)} = {_hrs(unit_hours)} שעות ביום"
+            else:
+                how = f": {_hrs(unit_hours)} שעות {what}"
+            steps.append(f"{why}{how}.")
+    elif typ == "monthly":
+        scope = unit_hours / MONTHLY_HOURS
+        steps.append(
+            f"שכר חודשי משלם על {MONTHLY_HOURS} שעות במשרה מלאה. היקף המשרה לפי הדפוס הוא {scope * 100:.1f}%, "
+            f"ולכן השכר מחולק ב-{_hrs(unit_hours)} שעות." if scope < 0.9995 else
+            f"שכר חודשי משלם על {MONTHLY_HOURS} שעות במשרה מלאה, ולכן השכר מחולק ב-{MONTHLY_HOURS} שעות.")
+
+    src = r.get("minimum_source")
+    if r.get("minimum_applied") and src == "tariff":
+        steps.append(f"השכר נמוך מהשכר התעריפי בצו ההרחבה בענף הבנייה (דרגה {r.get('tariff_grade') or 1}: "
+                     f"{_money(r.get('minimum_wage_value'))} {unit}), ולכן החישוב נעשה לפי השכר התעריפי.")
+    elif r.get("minimum_applied") and src == "cleaning":
+        steps.append(f"השכר נמוך משכר המינימום הענפי בענף הניקיון ({_money(r.get('minimum_wage_value'))} {unit}), "
+                     "ולכן החישוב נעשה לפיו.")
+    elif r.get("minimum_applied"):
+        steps.append(f"השכר נמוך משכר המינימום ({_money(r.get('minimum_wage_value'))} {unit}), "
+                     "ולכן החישוב נעשה לפי שכר המינימום.")
+    else:
+        steps.append("השכר גבוה משכר המינימום, ולכן אין השלמה.")
+
+    hourly = r.get("salary_hourly")
+    if typ == "hourly":
+        steps.append(f"שכר שעתי: {_money(hourly)}.")
+    elif unit_hours > 0:
+        steps.append(f"שכר שעתי: {_money(r.get('effective_amount'))} ÷ {_hrs(unit_hours)} שעות = {_money(hourly)}.")
+    if day_hours > 0:
+        steps.append(f"שכר יומי: {_money(hourly)} × {_hrs(day_hours)} שעות = {_money(r.get('salary_daily'))}.")
+    steps.append(f"שכר חודשי למשרה מלאה: {_money(hourly)} × {MONTHLY_HOURS} שעות = {_money(r.get('salary_monthly'))}.")
+    return steps
+
+
+def _consolidate(records: list[dict]) -> list[dict]:
+    """Consecutive months with the same salary data form one row (as in the results page)."""
+    rows: list[dict] = []
+    for rec in sorted(records, key=lambda r: (tuple(r["month"]), r["effective_period_id"])):
+        cur = rows[-1] if rows else None
+        same = cur is not None and all(rec.get(k) == cur["rec"].get(k) for k in (
+            "effective_period_id", "salary_input_amount", "minimum_applied", "minimum_source", "effective_amount"))
+        if same and rec.get("minimum_applied"):
+            same = rec.get("minimum_wage_value") == cur["rec"].get("minimum_wage_value")
+        if same and tuple(rec["month"]) != tuple(cur["last"]):
+            cur["last"] = rec["month"]
+            cur["n"] += 1
+        elif not same:
+            rows.append({"rec": rec, "first": rec["month"], "last": rec["month"], "n": 1})
+    return rows
+
+
+def _claim_start(ctx: Ctx):
+    starts = [d(w.get("effective_window_start")) for w in ctx.windows.values()]
+    starts = [s for s in starts if s]
+    return min(starts) if starts else None
+
+
+def build_salary_sheet(wb, ctx: Ctx) -> bool:
+    """Add the "תחשיב שכר" sheet; fills ctx.salary_links {component: range}. False when no salary."""
+    start = _claim_start(ctx)
+    records = [r for r in ctx.s.get("period_month_records") or []
+               if start is None or month_bounds(r["month"])[1] >= start]
+    if ctx.keep_expired or not records:
+        records = list(ctx.s.get("period_month_records") or [])
+    rows = _consolidate(records)
+    if not rows:
+        return False
+    ws = wb.create_sheet(SHEET)
+    ws.sheet_view.rightToLeft = True
+    ws.sheet_view.showGridLines = False
+    n = len(COLS)
+    last = get_column_letter(n)
+    for i, (_, _, w) in enumerate(COLS, start=1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+    ws.merge_cells(f"A1:{last}1")
+    ws["A1"] = f"{ctx.prefix} – תחשיב שכר"
+    ws["A1"].font = F_TITLE
+    ws["A1"].alignment = A_RIGHT
+    ws.row_dimensions[1].height = 27
+    ws.merge_cells(f"A2:{last}2")
+    parties_cell(ws["A2"], ctx.case_line)
+    ws["A2"].alignment = A_RIGHT
+    ws.merge_cells(f"A3:{last}3")
+    ws["A3"] = ("השכר שעליו מחושבות הזכויות, לכל תקופה בתקופת התביעה. חודשים רצופים עם אותו שכר מוצגים "
+                "בשורה אחת, ואופן החישוב של כל תקופה מפורט מתחת לטבלה.")
+    ws["A3"].font = F_BODY
+    ws["A3"].alignment = A_RIGHT
+    ws.row_dimensions[3].height = 33
+
+    r = 5
+    for i, (_, label, _) in enumerate(COLS, start=1):
+        c = ws.cell(r, i, label)
+        c.font = F_HEAD
+        c.fill = FILL_HEAD
+        c.border = B_HEAD
+        c.alignment = A_CENTER
+    ws.row_dimensions[r].height = 33
+    head = r
+    r += 1
+    for k, row in enumerate(rows, start=1):
+        rec = row["rec"]
+        net = "נטו" if rec.get("salary_input_net_or_gross") == "net" else "ברוטו"
+        vals = {
+            "period": f"{k}. {_period(row['first'], row['last'], row['n'])}",
+            "input": f"{_money(rec.get('salary_input_amount'))} {UNIT.get(rec.get('salary_input_type'), '')} {net}",
+            "minimum": rec.get("minimum_wage_value") if rec.get("minimum_applied") else None,
+            "effective": rec.get("effective_amount"),
+            "hourly": rec.get("salary_hourly"),
+            "daily": rec.get("salary_daily"),
+            "monthly": rec.get("salary_monthly"),
+        }
+        for i, (key, _, _) in enumerate(COLS, start=1):
+            c = ws.cell(r, i, vals[key])
+            c.font = F_BODY
+            c.border = B_CELL
+            c.alignment = A_RIGHT if key in ("period", "input") else A_NUM
+            if key not in ("period", "input"):
+                c.number_format = FMT_MONEY
+            if key == "minimum" and vals[key] is not None:
+                c.fill = FILL_TOTAL
+        r += 1
+    last_row = r - 1
+    col = {key: get_column_letter(i) for i, (key, _, _) in enumerate(COLS, start=1)}
+    # Internal link locations: the column (header + values) each right uses, selected on arrival
+    ctx.salary_links = {key: f"'{SHEET}'!{col[key]}{head}:{col[key]}{last_row}" for key in COMPONENT_NAME}
+    ctx.salary_links[""] = f"'{SHEET}'!A{head}:{last}{last_row}"
+
+    r += 1
+    ws.merge_cells(f"A{r}:{last}{r}")
+    ws.cell(r, 1, "אופן חישוב השכר").font = F_BOLD
+    ws.cell(r, 1).alignment = A_RIGHT
+    r += 1
+    width = sum(w for _, _, w in COLS)
+    for k, row in enumerate(rows, start=1):
+        ws.merge_cells(f"A{r}:{last}{r}")
+        h = ws.cell(r, 1, f"{k}. {_period(row['first'], row['last'], row['n'])}")
+        h.font = F_BOLD
+        h.alignment = A_RIGHT
+        r += 1
+        for step in calc_steps(row["rec"]):
+            ws.merge_cells(f"A{r}:{last}{r}")
+            c = ws.cell(r, 1, step)
+            c.font = F_BODY
+            c.alignment = A_RIGHT
+            lines = max(1, -(-int(len(step) * 1.15) // width))
+            ws.row_dimensions[r].height = max(18, 15 * lines + 4)
+            r += 1
+        r += 1
+    ws.merge_cells(f"A{r}:{last}{r}")
+    ws.cell(r, 1, "חודש חלקי מופיע לפי השכר שחל בו. החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.")
+    ws.cell(r, 1).font = F_NOTE
+    ws.cell(r, 1).alignment = A_RIGHT
+    ws.print_title_rows = f"{head}:{head}"
+    ws.print_area = f"A1:{last}{r}"
+    setup_print(ws, True, ctx, "תחשיב שכר", ctx.prefix)
+    return True
