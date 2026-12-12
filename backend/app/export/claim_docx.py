@@ -224,6 +224,17 @@ def num(x: float, places: int = 2) -> str:
     return s
 
 
+def exact_days(days: float, rate: float, total: float) -> str:
+    """Days of a "days * rate = total" line with enough decimals (2 to 6) that the line checks
+    out on a calculator (a partial year: 1.17 * 378.00 is not 441.00)."""
+    rate = round(rate, 2)  # the rate as the line shows it
+    for places in range(2, 7):
+        t = num(days, places)
+        if round(float(t.replace(",", "")) * rate, 2) == round(total, 2):
+            return t
+    return num(days, 4)
+
+
 def days_txt(x: float) -> str:
     return "יום אחד" if abs(x - 1) < 1e-9 else f"{num(x)} ימים"
 
@@ -338,12 +349,16 @@ def replace_text_in_para(p: ET.Element, old: str, new: str) -> bool:
     """Replace the first occurrence of `old` in the paragraph text, even across runs.
 
     The new text takes the formatting of the run where the match starts."""
-    ts = list(p.iter(q("t")))
-    full = "".join(t.text or "" for t in ts)
+    full = "".join(t.text or "" for t in p.iter(q("t")))
     a = full.find(old)
     if a < 0:
         return False
-    b = a + len(old)
+    return replace_span(p, a, a + len(old), new)
+
+
+def replace_span(p: ET.Element, a: int, b: int, new: str) -> bool:
+    """Replace characters a..b of the paragraph's w:t text (offsets as in "".join of the w:t texts)."""
+    ts = list(p.iter(q("t")))
     pos, done = 0, False
     for t in ts:
         txt = t.text or ""
@@ -957,11 +972,11 @@ class Builder(PeriodSections):
             from app.utils.static_data import get_static_data
             sd = get_static_data()
             base = float(sd.get_travel_rate("construction", None, c.last_day))
-            t = f"צו ההרחבה קובע כי עובד זכאי לדמי נסיעות בשיעור יומי של {num(base)} ₪"
+            t = f"צו ההרחבה קובע כי עובד זכאי לדמי נסיעות בשיעור יומי של {money(base)} ₪"
             if (c.rr.get("travel") or {}).get("distance_tier") == "far":
                 far = float(sd.get_travel_rate("construction", Decimal(40), c.last_day))
                 t += (f", וכי עובד אשר נדרש להגיע למקום עבודה המרוחק למעלה מ-40 ק\"מ ממקום מגוריו יהא זכאי "
-                      f"להחזר נסיעות בשיעור של {num(far)} ₪ ליום")
+                      f"להחזר נסיעות בשיעור של {money(far)} ₪ ליום")
             texts.append(t + ".")
         if c.industry == "construction" and c.claimed("meal_allowance") and c.last_day:
             from app.utils.static_data import get_static_data
@@ -1634,7 +1649,8 @@ class Builder(PeriodSections):
                 days = float(y.get("entitled_days") or 0) * y["_f"]
                 val = float(y.get("entitled_value") or 0) * y["_f"]
                 if len(segs) == 1 and days > 0:
-                    lines.append(self.calc_line(head + f"{num(days)} ימים * {money(float(segs[0].get('day_value') or 0))} ₪ = {money(val)} ₪"))
+                    dv = float(segs[0].get('day_value') or 0)
+                    lines.append(self.calc_line(head + f"{exact_days(days, dv, val)} ימים * {money(dv)} ₪ = {money(val)} ₪"))
                 else:
                     lines.append(self.calc_line(head + f"{num(days)} ימים = {money(val)} ₪"))
             lines += self.totals("recreation", suffix=" בתוספת ריבית והצמדה כדין.")
@@ -1688,7 +1704,7 @@ class Builder(PeriodSections):
             fill(p, "ימי חופשה", num(claim_days))
             truncate_from(p, "\n")
             strip_trailing_tabs(p)
-            lines = [self.calc_line(f"{y['year']}: {num(float(y.get('claimable_days') or 0))} ימים * "
+            lines = [self.calc_line(f"{y['year']}: {exact_days(float(y.get('claimable_days') or 0), float(y.get('avg_daily_salary') or 0), float(y.get('claimable_value') or 0))} ימים * "
                                     f"{money(float(y.get('avg_daily_salary') or 0))} ₪ = {money(float(y.get('claimable_value') or 0))} ₪")
                      for y in years]
             if vc.get("deduct_used_days"):
@@ -2515,6 +2531,51 @@ class Builder(PeriodSections):
         fill(last, "סכום התביעה", money(c.total()))
 
     # =========================================================================
+    PAID_IN_PART = "כאמור לעיל, לא שילמה הנתבעת לתובע את מלוא התשלום עבור"
+
+    def fit_facts(self) -> None:
+        """The template's sentences about payments, payslips and the מת"ש reports follow the
+        case's facts (user, 12.12.2026):
+        - a right with a deduction (the defendant paid part): not "לא שילמה ... כל תשלום",
+          but "לא שילמה ... את מלוא התשלום";
+        - no payslips: no "(למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)";
+        - no work permit or no payslips (no מת"ש reports): the sentences do not cite them.
+        An unanswered question (None) keeps the template's text."""
+        c, dd = self.c, self.doc
+        paid = {head: what for rid, what, head in self.NOT_PAID
+                if head and c.claimed(rid) and float(c.per_right.get(rid, {}).get("deduction_amount") or 0) > 0.005}
+        for head, what in paid.items():
+            h = dd.starts(head)
+            if h is None:
+                continue
+            nxt = dd.blocks[dd.blocks.index(h) + 1]
+            t = ptext(nxt).lstrip()
+            if t.startswith("כאמור לעיל, לא שילמה הנתבעת") and "כל תשלום" in t:
+                paren = " (למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" if self.payslip_component() else ""
+                dd.insert_after(nxt, [clone_para(nxt, [(f"{self.PAID_IN_PART} {what}{paren}.", first_rpr(nxt))])])
+                dd.remove(nxt)
+        no_slips = c.payslips == "none"
+        no_reports = no_slips or c.cd.get("work_permit") == "without"
+        for p in list(dd.root.iter(q("p"))):
+            t = ptext(p).lstrip()
+            if no_slips and "(למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" in t:
+                replace_text_in_para(p, " (למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)", "")
+            if not no_reports:
+                continue
+            if t.startswith('עפ"י אישור התמ"ת, '):
+                replace_text_in_para(p, 'עפ"י אישור התמ"ת, ', "")
+            elif t.startswith("עיון בריכוזי נתוני ההשתכרות של התובע מלמד כי היה זכאי"):
+                replace_text_in_para(p, "עיון בריכוזי נתוני ההשתכרות של התובע מלמד כי היה זכאי", "התובע היה זכאי")
+            elif t.startswith("עיון בטבלת ריכוז הנתונים של התובע מעלה כי במהלך תקופת עבודתו והפרישה"):
+                replace_text_in_para(p, "עיון בטבלת ריכוז הנתונים של התובע מעלה כי במהלך תקופת עבודתו והפרישה",
+                                     "במהלך תקופת עבודתו הפרישה")
+                truncate_from(p, "מצ\"ב העתק ריכוז נתוני השתכרות")
+                truncate_from(p, "\n")
+            elif t.startswith("עיון בריכוז נתוני השתכרות שנתיים של התובע"):
+                m = re.match(r"עיון בריכוז נתוני השתכרות שנתיים של התובע (?:\(נספח [^)]*\) )?מגלה כי ", t)
+                if m:
+                    replace_text_in_para(p, m.group(0), "")
+
     def build(self) -> bytes:
         self.header()
         self.facts()
@@ -2546,6 +2607,8 @@ class Builder(PeriodSections):
         h = self.doc.starts(HEADINGS["unlawful_dismissal"])
         if h is not None:  # the father's heading (user chose it, 11.12.2026)
             replace_text_in_para(h, "פיצויי פיטורים שלא כדין", "פיצויים בגין פיטורים שלא כדין")
+        self.fit_facts()
+        fix_style(self.doc.root, self.c.termination == "fired")
         tidy_punctuation(self.doc.root)
         if several:
             claim_defendants.joint_requests(self, parties)
@@ -2568,6 +2631,46 @@ class Builder(PeriodSections):
         return out.getvalue()
 
 
+
+
+# =============================================================================
+# Typos and style in the template and the generated text (user approved all 16, 12.12.2026).
+# Text only: the runs keep their formatting. Runs before the gender pass (masculine plaintiff,
+# feminine defendant, as in the template).
+_STYLE_FIXES = (
+    (r"משרה מלא(?!ה)", "משרה מלאה"),
+    (r"לשנים, 2010", "לשנים 2010"),
+    (r"17א ב'\)", "17א(ב)"),
+    (r"26 ?א'? ?\(?\(ב\) ?\((\d)\)", r"26א(ב)(\1)"),
+    (r"יכול שיעמדו על", "יכולים לעמוד על"),
+    (r"לא הפרישה או שילמה הנתבעת", "לא הפרישה ולא שילמה"),
+    (r"(נטו של [\d,.]+ ₪) נטו", r"\1"),
+    (r"ביצע התובע ([\d,]+) יום(?= |\.|$)", r"ביצע התובע \1 ימי עבודה"),
+    (r"החל מ- (?=[א-ת])", "החל מחודש "),
+    (r"בשרות", "בשירות"),
+    (r"במשך 1 חודשים", "במשך חודש אחד"),
+)
+
+
+def fix_style(root: ET.Element, fired: bool) -> None:
+    fixes = list(_STYLE_FIXES)
+    if not fired:  # "עד לפיטוריו" only when the plaintiff was fired
+        fixes.append((r"עד לפיטוריו", "עד לסיום עבודתו"))
+    for p in root.iter(q("p")):
+        for pat, rep in fixes:
+            t = ptext_all(p)  # offsets of the w:t texts (no tabs or breaks)
+            for m in list(re.finditer(pat, t))[::-1]:
+                replace_span(p, m.start(), m.end(), m.expand(rep))
+        t = ptext_all(p)
+        # "במשך N חודשים)." with no opening bracket in the paragraph
+        m = re.search(r"במשך [^()]*?חודש[^()]*?\)", t)
+        if m and "(" not in t[:m.start()]:
+            replace_text_in_para(p, m.group(0), m.group(0)[:-1])
+            t = ptext(p)
+        # the Notice to Employee Law quote closes a quotation mark that was never opened
+        if t.lstrip().startswith("(2)") and "פיצויים לדוגמה כאמור בפסקה (1)" in t and t.rstrip().endswith('"') \
+                and t.count('"') % 2 == 1:
+            replace_text_in_para(p, "פיצויים לדוגמה כאמור בפסקה (1)", '"פיצויים לדוגמה כאמור בפסקה (1)')
 
 
 # =============================================================================
