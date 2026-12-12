@@ -256,7 +256,7 @@ export default function PatternsSection({
               perDay={pattern.per_day || {}}
               defaultShifts={pattern.default_shifts}
               defaultBreaks={pattern.default_breaks}
-              restDay={formData.rest_day}
+              restDay={formData.rest_day ?? 'saturday'}
               inputMode={pattern.input_mode || 'time_range'}
               onInputModeChange={(mode) => updateWorkPattern(pIndex, 'input_mode', mode)}
               onChange={(workDays, perDay) => {
@@ -280,7 +280,7 @@ export default function PatternsSection({
                     defaultShifts={weekUsesDefaults(week.work_days, week.per_day) ? pattern.default_shifts : undefined}
                     defaultBreaks={weekUsesDefaults(week.work_days, week.per_day) ? pattern.default_breaks : undefined}
                     perDayUsesDefaultBreaks={false}
-                    restDay={formData.rest_day}
+                    restDay={formData.rest_day ?? 'saturday'}
                     inputMode={pattern.input_mode || 'time_range'}
                     onInputModeChange={(mode) => updateWorkPattern(pIndex, 'input_mode', mode)}
                     onChange={(wd, pd) => updateCycleWeek(pIndex, wIndex, wd, pd)}

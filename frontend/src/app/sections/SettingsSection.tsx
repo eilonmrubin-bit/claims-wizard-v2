@@ -1,7 +1,8 @@
-import { Form, Select, Row, Col, Switch, Radio } from 'antd';
+import { Form, Select, Row, Col, Radio } from 'antd';
 import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
 import { HelpLabel } from '../../components/Help';
+import { RecDefault, RecTag } from '../../components/RecommendedMark';
 import { fieldHelp } from '../../helpTexts';
 import { setTerminationReasonConfirmed } from '../../hooks/useFormProgress';
 import { filingBeforeEndError } from '../formValidation';
@@ -15,22 +16,29 @@ export type SettingsSectionProps = Pick<
   | 'updateRightToggle'
 >;
 
+const YES_NO = [
+  { value: true, label: 'כן' },
+  { value: false, label: 'לא' },
+];
+
 export default function SettingsSection({ formData, updateField, updateRightToggle }: SettingsSectionProps) {
   const filingError = filingBeforeEndError(formData);
   return (
     <>
       <Row gutter={16} className="wrap-row">
         <Col span={6}>
-          <Form.Item label={<HelpLabel text="יום מנוחה" help={fieldHelp.restDay} />}>
+          <Form.Item label={<><HelpLabel text="יום מנוחה" help={fieldHelp.restDay} /><RecTag field="rest_day" formData={formData} /></>}>
             <Select
               value={formData.rest_day}
               onChange={(v: RestDay) => updateField('rest_day', v)}
+              placeholder="בחר יום"
               style={{ width: '100%' }}
             >
               <Select.Option value="saturday">שבת</Select.Option>
               <Select.Option value="friday">שישי</Select.Option>
               <Select.Option value="sunday">ראשון</Select.Option>
             </Select>
+            <RecDefault field="rest_day" formData={formData} />
           </Form.Item>
         </Col>
         <Col span={6}>
@@ -75,13 +83,15 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
             </Select>
           </Form.Item>
           {formData.industry === 'cleaning' && (
-            <label className="rights-toggle" style={{ marginBottom: 12 }}>
-              <Switch
-                checked={!!formData.is_cleaning_supervisor}
-                onChange={(checked) => updateField('is_cleaning_supervisor', checked)}
+            <Form.Item label={<><HelpLabel text="אחראי ניקיון" help={fieldHelp.cleaningSupervisor} /><RecTag field="cleaning_supervisor" formData={formData} /></>}>
+              <Radio.Group
+                value={formData.is_cleaning_supervisor ?? undefined}
+                onChange={(e) => updateField('is_cleaning_supervisor', e.target.value)}
+                optionType="button"
+                options={YES_NO}
               />
-              <HelpLabel text="אחראי ניקיון" help={fieldHelp.cleaningSupervisor} />
-            </label>
+              <RecDefault field="cleaning_supervisor" formData={formData} />
+            </Form.Item>
           )}
           {(formData.industry === 'wood' || formData.industry === 'wood_large') && (
             <Form.Item label={<HelpLabel text="גודל המעסיק" help={fieldHelp.woodEmployerSize} />}>
@@ -127,24 +137,29 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
           </Form.Item>
         </Col>
         <Col span={6}>
-          <Form.Item label={<HelpLabel text="העובד עבד בחגים" help={fieldHelp.workedOnHolidays} />}>
-            <Switch
-              checked={formData.worked_on_holidays === true}
-              onChange={(checked) => updateField('worked_on_holidays', checked)}
+          <Form.Item label={<><HelpLabel text="העובד עבד בחגים" help={fieldHelp.workedOnHolidays} /><RecTag field="worked_on_holidays" formData={formData} /></>}>
+            <Radio.Group
+              value={formData.worked_on_holidays ?? undefined}
+              onChange={(e) => updateField('worked_on_holidays', e.target.value)}
+              optionType="button"
+              options={YES_NO}
             />
+            <RecDefault field="worked_on_holidays" formData={formData} />
           </Form.Item>
         </Col>
         <Col span={6}>
-          <Form.Item label={<HelpLabel text="עבודה בערב חג" help={fieldHelp.holidayEveWork} />}>
+          <Form.Item label={<><HelpLabel text="עבודה בערב חג" help={fieldHelp.holidayEveWork} /><RecTag field="holiday_eve_work" formData={formData} /></>}>
             <Select
-              value={formData.holiday_eve_work ?? 'as_eve_of_rest'}
+              value={formData.holiday_eve_work}
               onChange={(v: HolidayEveWork) => updateField('holiday_eve_work', v)}
+              placeholder="בחר"
               style={{ width: '100%' }}
             >
               <Select.Option value="as_eve_of_rest">כמו בערב המנוחה</Select.Option>
               <Select.Option value="regular">לפי הדפוס</Select.Option>
               <Select.Option value="none">לא עבד</Select.Option>
             </Select>
+            <RecDefault field="holiday_eve_work" formData={formData} />
           </Form.Item>
         </Col>
       </Row>

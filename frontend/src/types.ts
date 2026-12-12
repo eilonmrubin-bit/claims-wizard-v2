@@ -245,7 +245,7 @@ export interface SSOTInput {
   employment_periods: EmploymentPeriod[];
   work_patterns: WorkPattern[];
   salary_tiers: SalaryTier[];
-  rest_day: RestDay;
+  rest_day?: RestDay;
   district: District;
   industry: string;
   /** Certified construction foreman (training fund, construction only) */

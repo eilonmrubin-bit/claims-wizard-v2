@@ -341,7 +341,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         <Col span={12}>
           <Form.Item label={<HelpLabel text="היכן לן העובד" help={fieldHelp.claimLodging} />}>
             <Radio.Group
-              value={lodgingPlace}
+              value={doc.lodging_place}
               onChange={(e) => updateNestedField('claim_document', 'lodging_place', e.target.value)}
               optionType="button"
               options={LODGING_PLACE_OPTIONS}

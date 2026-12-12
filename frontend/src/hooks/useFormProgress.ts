@@ -7,12 +7,15 @@
 
 import { useMemo, useSyncExternalStore } from 'react';
 import type { SSOTInput, WorkPattern } from '../types';
+import { RECOMMENDED_FIELDS } from '../app/recommended';
 import { birthYearError, dateRangeError, filingBeforeEndError, firstOverlap, firstUncovered, salaryAmountError } from '../app/formValidation';
 
 export interface ProgressItem {
   key: string;           // Collapse panel key
   label: string;         // Hebrew label
-  type: 'required' | 'recommended';
+  /** required: blocks the calculation; recommended: changes the result, shown in the navigator;
+   *  optional: claim details, counted only to mark a step as done */
+  type: 'required' | 'recommended' | 'optional';
   fulfilled: boolean;    // Is filled?
   issue?: string;        // Filled but invalid / needs confirming: full message shown instead of "חסר: label"
 }
@@ -179,14 +182,19 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
       issue: hasTerminationReason && !confirmed ? 'יש לאשר סיבת סיום' : undefined,
     });
 
-    // === Recommended fields ===
+    // === Recommended fields: change the result, have a default (app/recommended.ts) ===
+    for (const f of RECOMMENDED_FIELDS) {
+      if (f.applies(formData)) items.push({ key: f.key, label: f.label, type: 'recommended', fulfilled: f.answered(formData) });
+    }
+
+    // === Optional claim details (no mark; a filled one marks its step as done) ===
 
     // Case name
     const hasCaseName = (formData.case_metadata?.case_name?.trim().length ?? 0) > 0;
     items.push({
       key: 'case_name',
       label: 'שם הלקוח',
-      type: 'recommended',
+      type: 'optional',
       fulfilled: hasCaseName,
     });
 
@@ -197,7 +205,7 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
     items.push({
       key: 'employee_name',
       label: 'שם עובד',
-      type: 'recommended',
+      type: 'optional',
       fulfilled: hasEmployeeName,
     });
 
@@ -206,7 +214,7 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
     items.push({
       key: 'id_number',
       label: 'ת"ז עובד',
-      type: 'recommended',
+      type: 'optional',
       fulfilled: hasIdNumber,
     });
 
@@ -215,7 +223,7 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
     items.push({
       key: 'defendant_name',
       label: 'שם הנתבע',
-      type: 'recommended',
+      type: 'optional',
       fulfilled: hasDefendantName,
     });
 

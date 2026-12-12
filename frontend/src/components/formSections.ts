@@ -1,18 +1,20 @@
 import type { ProgressItem } from '../hooks/useFormProgress';
 import { scrollBehavior } from '../guide/anchors';
+import { RECOMMENDED_FIELDS } from '../app/recommended';
 
 export interface FormSection {
   key: string;
   title: string;
 }
 
-export type SectionState = 'done' | 'missing' | 'optional' | 'none';
+export type SectionState = 'done' | 'missing' | 'recommended' | 'optional' | 'none';
 
 export interface SectionStatus {
   state: SectionState;
   missingRequired: string[];
   missingRecommended: string[];
-  /** Short text for the chip / navigator: "חסר: x, y" and any invalid-input messages */
+  /** Short text for the chip / navigator: "חסר: x, y" and any invalid-input messages,
+   *  or "מומלץ: x, y" when only recommended fields are left */
   summary: string;
 }
 
@@ -29,6 +31,7 @@ export const ITEM_SECTION: Record<string, string> = {
   employee_name: 'personal',
   id_number: 'personal',
   defendant_name: 'defendant',
+  ...Object.fromEntries(RECOMMENDED_FIELDS.map((f) => [f.key, f.section])),
 };
 
 export function computeSectionStatus(sectionKey: string, items: ProgressItem[]): SectionStatus {
@@ -39,11 +42,13 @@ export function computeSectionStatus(sectionKey: string, items: ProgressItem[]):
   const plainMissing = unmet.filter((i) => !i.issue).map((i) => i.label);
   const issues = unmet.filter((i) => i.issue).map((i) => i.issue as string);
   const summary = [...(plainMissing.length ? [`חסר: ${plainMissing.join(', ')}`] : []), ...issues].join(' · ');
-  const hasRequired = own.some((i) => i.type === 'required');
   if (own.length === 0) return { state: 'none', missingRequired, missingRecommended, summary };
-  let state: SectionState = 'optional';
-  if (missingRequired.length > 0) state = 'missing';
-  else if (hasRequired || (own.length > 0 && missingRecommended.length === 0)) state = 'done';
+  if (missingRequired.length > 0) return { state: 'missing', missingRequired, missingRecommended, summary };
+  if (missingRecommended.length > 0) {
+    return { state: 'recommended', missingRequired, missingRecommended, summary: `מומלץ: ${missingRecommended.join(', ')}` };
+  }
+  // Required/recommended all answered, or (a step with claim details only) every detail filled
+  const state: SectionState = own.some((i) => i.type !== 'optional') || own.every((i) => i.fulfilled) ? 'done' : 'optional';
   return { state, missingRequired, missingRecommended, summary };
 }
 

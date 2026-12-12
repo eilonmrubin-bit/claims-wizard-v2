@@ -4,6 +4,7 @@ import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import LodgingSection from './LodgingSection';
 import type { EditorSectionProps } from '../types';
 import { HelpLabel } from '../../components/Help';
+import { RecDefault, RecTag } from '../../components/RecommendedMark';
 import { fieldHelp } from '../../helpTexts';
 import { NO_MEAL_ALLOWANCE_PLACES, effectiveLodgingPlace, type LodgingPlace } from '../lodgingPlace';
 import { SENIORITY_BONUS_INDUSTRIES, industryAllowances } from '../seniorityBonus';
@@ -83,11 +84,13 @@ export default function RightsTogglesSection({
     {industryAllowances(formData.industry).some(a => a.right === 'family_allowance')
       && formData.right_toggles.family_allowance?.enabled !== false && (
       <Form.Item
-        label={<HelpLabel text="בן/בת זוג" help={fieldHelp.familySpouse} />}
+        label={<><HelpLabel text="בן/בת זוג" help={fieldHelp.familySpouse} /><RecTag field="spouse_status" formData={formData} /></>}
         style={{ marginTop: 12, marginBottom: 0 }}
       >
         <Radio.Group
-          value={(formData.right_specific_inputs?.family_allowance?.spouse_status as string | undefined) ?? 'none'}
+          value={formData.right_specific_inputs?.family_allowance?.spouse_status === undefined
+            ? undefined
+            : (formData.right_specific_inputs.family_allowance.spouse_status as string | null) ?? 'none'}
           onChange={(e) => updateField('right_specific_inputs', {
             ...formData.right_specific_inputs,
             family_allowance: { spouse_status: e.target.value === 'none' ? null : e.target.value },
@@ -97,6 +100,7 @@ export default function RightsTogglesSection({
           <Radio.Button value="not_working">לא עובד/ת</Radio.Button>
           <Radio.Button value="working">עובד/ת</Radio.Button>
         </Radio.Group>
+        <RecDefault field="spouse_status" formData={formData} />
         {formData.industry === 'halls'
           && formData.right_specific_inputs?.family_allowance?.spouse_status === 'working' && (
           <div style={{ marginTop: 6, color: 'var(--c-text-2)' }}>

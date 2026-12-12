@@ -244,14 +244,13 @@ export const createEmptyInput = (): SSOTInput => ({
   employment_periods: [],
   work_patterns: [],
   salary_tiers: [],
-  rest_day: 'saturday',
+  // rest_day, worked_on_holidays, holiday_eve_work and prior seniority start empty: they are
+  // recommended fields (app/recommended.ts), and the calculation uses its default until answered
   district: 'tel_aviv',
   industry: 'general',
   filing_date: getEndOfCurrentMonth(),
   termination_reason: 'fired',
-  worked_on_holidays: false,
-  holiday_eve_work: 'as_eve_of_rest',
-  seniority_input: { method: 'prior_plus_pattern', prior_months: 0 },
+  seniority_input: { method: 'prior_plus_pattern' },
   right_toggles: {
     overtime: { enabled: true },
     holidays: { enabled: true },

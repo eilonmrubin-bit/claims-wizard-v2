@@ -7,6 +7,7 @@ import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
 import type { LodgingPatternType, VisitGroup } from '../../types';
 import { HelpLabel } from '../../components/Help';
+import { RecDefault, RecTag } from '../../components/RecommendedMark';
 import { fieldHelp } from '../../helpTexts';
 import { LODGING_PLACE_OPTIONS, effectiveLodgingPlace } from '../lodgingPlace';
 
@@ -53,11 +54,11 @@ export default function LodgingSection({
         }}>
           <div style={{ fontWeight: 500, marginBottom: 8 }}>לינה ונסיעות</div>
           <Form.Item
-            label={<HelpLabel text="מרחק מהבית לאתר" help={fieldHelp.travelDistance} />}
+            label={<><HelpLabel text="מרחק מהבית לאתר" help={fieldHelp.travelDistance} /><RecTag field="travel_distance" formData={formData} /></>}
             style={{ marginBottom: 12 }}
           >
             <Radio.Group
-              value={formData.travel_distance_km != null && formData.travel_distance_km >= 40 ? 'above' : 'below'}
+              value={formData.travel_distance_km == null ? undefined : formData.travel_distance_km >= 40 ? 'above' : 'below'}
               onChange={(e) => updateField('travel_distance_km', e.target.value === 'above' ? 40 : 0)}
               optionType="button"
               options={[
@@ -65,17 +66,19 @@ export default function LodgingSection({
                 { value: 'above', label: '40 ק״מ ומעלה' },
               ]}
             />
+            <RecDefault field="travel_distance" formData={formData} />
           </Form.Item>
           <Form.Item
-            label={<HelpLabel text="היכן לן העובד" help={fieldHelp.lodgingPlace} />}
+            label={<><HelpLabel text="היכן לן העובד" help={fieldHelp.lodgingPlace} /><RecTag field="lodging_place" formData={formData} /></>}
             style={{ marginBottom: place === 'home' ? 0 : 12 }}
           >
             <Radio.Group
-              value={place}
+              value={formData.claim_document?.lodging_place}
               onChange={(e) => updateNestedField('claim_document', 'lodging_place', e.target.value)}
               optionType="button"
               options={LODGING_PLACE_OPTIONS}
             />
+            <RecDefault field="lodging_place" formData={formData} />
           </Form.Item>
           {place === 'home' ? (
             <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>

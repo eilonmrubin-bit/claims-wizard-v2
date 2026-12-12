@@ -117,6 +117,7 @@ export default function FormNavigator({
   };
 
   const allRequired = requiredFilled === requiredTotal;
+  const recommendedLeft = items.filter((i) => i.type === 'recommended' && !i.fulfilled).length;
   const percent = requiredTotal ? Math.round((requiredFilled / requiredTotal) * 100) : 0;
 
   return (
@@ -128,6 +129,11 @@ export default function FormNavigator({
         <div className="form-nav-bar">
           <div className={`form-nav-bar-fill${allRequired ? ' done' : ''}`} style={{ width: `${percent}%` }} />
         </div>
+        {recommendedLeft > 0 && (
+          <div className="form-nav-progress-rec">
+            {recommendedLeft === 1 ? 'נותר שדה מומלץ אחד' : `נותרו ${recommendedLeft} שדות מומלצים`}
+          </div>
+        )}
       </div>
 
       <ol className="form-nav-steps">
@@ -146,7 +152,7 @@ export default function FormNavigator({
                 </span>
                 <span className="form-nav-text">
                   <span className="form-nav-title">{s.title}</span>
-                  {st.state === 'missing' && (
+                  {(st.state === 'missing' || st.state === 'recommended') && (
                     <span className="form-nav-sub" title={st.summary}>{st.summary}</span>
                   )}
                 </span>
@@ -171,7 +177,10 @@ export default function FormNavigator({
         <CalculatorOutlined />
         <span>חשב זכויות</span>
       </button>
-      {!allRequired && <div className="form-nav-calc-hint">מומלץ להשלים קודם את השלבים המסומנים באדום</div>}
+      {!allRequired && <div className="form-nav-calc-hint">יש להשלים קודם את השלבים המסומנים באדום</div>}
+      {allRequired && recommendedLeft > 0 && (
+        <div className="form-nav-calc-hint">אפשר לחשב. בשדות המומלצים שלא מולאו, החישוב לפי ברירת המחדל.</div>
+      )}
     </nav>
   );
 }
@@ -180,6 +189,7 @@ export default function FormNavigator({
 export function SectionStatusChip({ status }: { status: SectionStatus }) {
   if (status.state === 'done') return <span className="section-chip chip-done"><CheckGlyph /><span>הושלם</span></span>;
   if (status.state === 'missing') return <span className="section-chip chip-missing">{status.summary}</span>;
+  if (status.state === 'recommended') return <span className="section-chip chip-recommended">{status.summary}</span>;
   if (status.state === 'optional') return <span className="section-chip chip-optional">לא חובה</span>;
   return null;
 }
