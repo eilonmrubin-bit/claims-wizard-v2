@@ -1551,6 +1551,8 @@ class TestHolidaysAndAppendices1212:
             p = next(p for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)
                      if "".join(re.findall(r"<w:t(?: [^>]*)?>([^<]*)</w:t>", p)).startswith(start))
             assert 'w:left="3600"' in p, start
+
+
 class TestSeveranceLineSplitMonth:
     """A salary change mid-month splits the month into two periods. The month counts once in
     the calculation (app/utils/pmr_weights.py), so the severance line rate × base must equal the
