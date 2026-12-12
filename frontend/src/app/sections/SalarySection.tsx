@@ -128,6 +128,11 @@ export default function SalarySection({
               />
             </Col>
           </Row>
+          {tier.source?.kind === 'payslips' && (
+            <div style={{ color: 'var(--c-text-2)', marginBottom: 8 }}>
+              המדרגה נוצרה מתוך תלושי שכר ({tier.source.months === 1 ? 'תלוש אחד' : `${tier.source.months} תלושים`}).
+            </div>
+          )}
           {tier.type !== 'hourly' && (
             <Space style={{ marginBottom: 8 }} wrap size={24}>
               <Space>
@@ -188,6 +193,9 @@ export default function SalarySection({
       <Button type="dashed" onClick={() => addGuarded()} icon={<PlusOutlined />} block>
         הוסף מדרגת שכר
       </Button>
+      <p className="doc-source-hint" style={{ color: 'var(--c-text-2)', marginTop: 8 }}>
+        אפשר גם למלא את מדרגות השכר מתוך תלושי שכר, בלשונית מסמכים שבראש העורך.
+      </p>
       {formData.salary_tiers.some((t) => t.type === 'monthly') && (
         <div style={{ marginTop: 16 }}>
           <Space>

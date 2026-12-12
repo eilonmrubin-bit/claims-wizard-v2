@@ -7,6 +7,7 @@ import DateInput from '../../components/DateInput';
 import { endBeforeStartError } from '../formValidation';
 import { weekUsesDefaults } from '../helpers';
 import { DeleteItemButton } from './listItemControls';
+import DocumentPatternCard from '../documents/DocumentPatternCard';
 import { useClickGuard } from '../useClickGuard';
 import { HelpLabel } from '../../components/Help';
 import PatternTypePicker from '../../components/PatternTypePicker';
@@ -63,6 +64,9 @@ export default function PatternsSection({
   return (
     <div>
       {formData.work_patterns.map((pattern, pIndex) => {
+        if (pattern.source?.kind === 'attendance') {
+          return <DocumentPatternCard key={pattern.id} pattern={pattern} index={pIndex} onDelete={() => removeWorkPattern(pIndex)} />;
+        }
         const rangeError = endBeforeStartError(pattern.start, pattern.end);
         return (
         <Card
@@ -341,6 +345,9 @@ export default function PatternsSection({
       <Button type="dashed" onClick={() => addGuarded()} icon={<PlusOutlined />} block>
         הוסף דפוס עבודה
       </Button>
+      <p className="doc-source-hint" style={{ color: 'var(--c-text-2)', marginTop: 8 }}>
+        אפשר גם למלא את דפוסי העבודה מתוך דוח נוכחות, בלשונית מסמכים שבראש העורך.
+      </p>
     </div>
   );
 }

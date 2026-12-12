@@ -68,6 +68,7 @@ import DeductionsSection from './app/sections/DeductionsSection';
 import AlternativesSection from './app/sections/AlternativesSection';
 import JsonTab from './app/sections/JsonTab';
 import { intakeTabItem } from './app/intake/intakeTabItem';
+import { documentsTabItem } from './app/documents/documentsTabItem';
 
 dayjs.locale('he');
 
@@ -552,6 +553,7 @@ function App() {
                 </Form>
               ),
             },
+            documentsTabItem({ formData, updateField }),
             {
               key: 'json',
               label: (

@@ -61,6 +61,10 @@ app = FastAPI(
     version=__version__,
 )
 
+from .doc_import.api import router as documents_router  # noqa: E402
+
+app.include_router(documents_router)
+
 
 # =============================================================================
 # Serialization helpers

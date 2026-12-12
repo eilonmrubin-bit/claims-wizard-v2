@@ -9,12 +9,14 @@ import { TermsChapter } from './terms';
 import { START_CHAPTERS } from './chapters/startChapters';
 import { FORM_CHAPTERS } from './chapters/formChapters';
 import { RESULTS_CHAPTERS } from './chapters/resultsChapters';
+import { DOCUMENTS_CHAPTER } from './chapters/documentsChapter';
 import { APP_CHAPTERS } from './chapters/appChapters';
 import type { GuideChapter } from './chapters/types';
 
 export const GUIDE_CHAPTERS: GuideChapter[] = [
   ...START_CHAPTERS,
   ...FORM_CHAPTERS,
+  DOCUMENTS_CHAPTER,
   ...RESULTS_CHAPTERS,
   ...APP_CHAPTERS,
   { id: 'terms', title: 'מונחים', group: 'מונחים ונתוני יסוד', body: <TermsChapter /> },
