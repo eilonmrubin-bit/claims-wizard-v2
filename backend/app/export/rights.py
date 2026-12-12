@@ -576,8 +576,20 @@ def sheet_travel(wb, ctx: Ctx) -> RightSheet | None:
     if not t or not t.get("grand_total_value"):
         return None
     rs = RightSheet(wb, "נסיעות", "דמי נסיעות", ctx)
-    rs.header(["לכל חודש: מספר ימי הנסיעה בפועל × התעריף היומי שחל באותה תקופה."],
-              ctx.lim_line("general"))
+    # How the travel days were counted (user, 12.12.2026)
+    lodging = [p for p in ((ctx.inp.get("lodging_input") or {}).get("periods") or [])
+               if (p.get("pattern_type") or "none") != "none"]
+    method = ["לכל חודש: ימי הנסיעה × התעריף היומי שחל באותה תקופה."]
+    days_rule = "ימי הנסיעה = ימי העבודה בפועל בחודש לפי דפוס העבודה: כל יום עבודה הוא יום נסיעה אחד."
+    if lodging:
+        days_rule = ("ימי הנסיעה: ביום עבודה בלי לינה, יום נסיעה אחד. בתקופת לינה רק ימי היציאה והחזרה הם ימי נסיעה: "
+                     "ימי נסיעה = ימי עבודה + מספר היציאות − מספר הלילות, ולא פחות משני ימים לכל יציאה.")
+    method.append(days_rule)
+    if t.get("split_days"):
+        method.append("יום עבודה מפוצל, שתי משמרות נפרדות באותו יום, נספר כשני ימי נסיעה (סעיף 60 לצו ההרחבה).")
+    if any(0 < ctx.frac(*month_bounds(mb["month"])) < 1 for mb in t["monthly_breakdown"]):
+        method.append("בחודש שרק חלקו בתקופת התביעה נתבעים ימים שלמים בלבד, בעיגול כלפי מטה.")
+    rs.header(method, ctx.lim_line("general"))
     rs.table([Col("month", "חודש", 14, FMT_MONTH), Col("days", "ימי נסיעה", 10, FMT_INT, total=True),
               Col("rate", "תעריף יומי (₪)", 11, FMT_MONEY),
               Col("amount", "סכום (₪)", 14, FMT_MONEY, total=True)] + lim_col("general"))
