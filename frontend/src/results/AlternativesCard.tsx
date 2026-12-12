@@ -1,4 +1,4 @@
-import { Alert, Card, Space, Tag, Typography } from 'antd';
+import { Card, Space, Typography } from 'antd';
 import { SwapOutlined } from '@ant-design/icons';
 import { ResultTable as Table } from './ResultTable';
 import type { ClaimSummary, NetAsGrossAlternative, OvertimeAlternativeResult } from './types';
@@ -8,7 +8,8 @@ import { OvertimeAlternativesTab } from './overtime/OvertimeAlternativesTab';
 import { HelpTip } from '../components/Help';
 import { fieldHelp } from '../helpTexts';
 
-// תחשיבים חלופיים — לעולם לא בתביעה. בלי "משא ומתן" בשום מקום: ייתכן שיוצגו לשופט או לצדדים (המשתמש, 13.12.2026).
+// תחשיבים חלופיים — לעולם לא בתביעה. ייתכן שיוצגו לשופט או לצדדים, ולכן אין במסך שום משפט
+// או תווית על מטרתם או על כך שאינם בתביעה (המשתמש, 13.12.2026).
 // ראשון: נטו כברוטו (salary-conversion/SKILL.md), אחריו חלופות השעות הנוספות (overtime-calculation/SKILL.md).
 
 const ltr = (text: string) => <span dir="ltr" style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>{text}</span>;
@@ -56,17 +57,9 @@ export const AlternativesCard: React.FC<{
       <Space>
         <SwapOutlined />
         <span>תחשיבים חלופיים</span>
-        <Tag>לא לכתב התביעה</Tag>
       </Space>
     }
   >
-    <Alert
-      type="warning"
-      showIcon
-      style={{ marginBottom: 16 }}
-      message="לא לכתב התביעה"
-      description="תחשיבים אלה אינם נכללים בסיכום התביעה, בכתב התביעה או בנספח החישובים."
-    />
     <Typography.Title level={5}>
       <Space size={4}>
         <span>נטו כברוטו</span>

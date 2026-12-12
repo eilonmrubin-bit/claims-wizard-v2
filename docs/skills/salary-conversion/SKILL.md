@@ -237,7 +237,7 @@ Rights with 0 in both are left out; a right that exists only in the alternative 
 
 **Output:** `SSOT.net_as_gross_alternative` (ssot/SKILL.md, layer 7).
 
-**Display:** results → section "תחשיבים חלופיים" (after the rights, marked "לא לכתב התביעה"): first "נטו כברוטו" (per right: in the claim, net as gross, difference; total row), then the overtime alternatives. Excel "תחשיב חלופי": first sheet "נטו כברוטו" (net tiers, then per right with difference formulas), then the overtime sheets.
+**Display:** results → section "תחשיבים חלופיים" (after the rights, no warning or tag): first "נטו כברוטו" (per right: in the claim, net as gross, difference; total row), then the overtime alternatives. Excel "תחשיב חלופי": first sheet "נטו כברוטו" (net tiers, then per right with difference formulas), then the overtime sheets.
 
 **Open (user, 12.12.2026):** a mark that puts this alternative into the Word claim, with wording. Waiting for the user's research before deciding what the claim says.
 

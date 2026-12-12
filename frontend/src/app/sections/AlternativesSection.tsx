@@ -33,9 +33,6 @@ export default function AlternativesSection({ formData, updateField }: Alternati
   return (
     <div>
       <Typography.Paragraph type="secondary">
-        התחשיבים החלופיים אינם נכנסים לסכום התביעה.
-      </Typography.Paragraph>
-      <Typography.Paragraph type="secondary">
         {(formData.salary_tiers ?? []).some((t) => t.net_or_gross === 'net')
           ? 'החלופה הראשונה, נטו כברוטו, מחושבת מעצמה כי הוזן שכר נטו. כאן מגדירים את חלופות השעות הנוספות שאחריה.'
           : 'החלופה נטו כברוטו לא רלוונטית: כל השכר הוזן כברוטו. כאן מגדירים את חלופות השעות הנוספות.'}
