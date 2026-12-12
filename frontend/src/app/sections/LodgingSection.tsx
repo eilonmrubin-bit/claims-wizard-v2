@@ -6,6 +6,9 @@ import { generateId } from '../helpers';
 import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
 import type { LodgingPatternType, VisitGroup } from '../../types';
+import { HelpLabel } from '../../components/Help';
+import { fieldHelp } from '../../helpTexts';
+import { LODGING_PLACE_OPTIONS, effectiveLodgingPlace } from '../lodgingPlace';
 
 export type LodgingSectionProps = Pick<
   EditorSectionProps,
@@ -20,6 +23,7 @@ export type LodgingSectionProps = Pick<
   | 'removeVisitGroup'
   | 'computeLodgingTotals'
   | 'lodgingOverlapsCyclicPattern'
+  | 'updateNestedField'
 >;
 
 export default function LodgingSection({
@@ -34,7 +38,10 @@ export default function LodgingSection({
   removeVisitGroup,
   computeLodgingTotals,
   lodgingOverlapsCyclicPattern,
+  updateNestedField,
 }: LodgingSectionProps) {
+  const place = effectiveLodgingPlace(formData);
+  const hasPeriods = (formData.lodging_input?.periods || []).length > 0;
   return (
     <Row gutter={24} style={{ marginTop: 16 }}>
       <Col span={24}>
@@ -44,9 +51,49 @@ export default function LodgingSection({
           borderRadius: 8,
           border: '1px solid rgba(154, 123, 47, 0.2)',
         }}>
+          <div style={{ fontWeight: 500, marginBottom: 8 }}>לינה ונסיעות</div>
+          <Form.Item
+            label={<HelpLabel text="מרחק מהבית לאתר" help={fieldHelp.travelDistance} />}
+            style={{ marginBottom: 12 }}
+          >
+            <Radio.Group
+              value={formData.travel_distance_km != null && formData.travel_distance_km >= 40 ? 'above' : 'below'}
+              onChange={(e) => updateField('travel_distance_km', e.target.value === 'above' ? 40 : 0)}
+              optionType="button"
+              options={[
+                { value: 'below', label: 'מתחת 40 ק״מ' },
+                { value: 'above', label: '40 ק״מ ומעלה' },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item
+            label={<HelpLabel text="היכן לן העובד" help={fieldHelp.lodgingPlace} />}
+            style={{ marginBottom: place === 'home' ? 0 : 12 }}
+          >
+            <Radio.Group
+              value={place}
+              onChange={(e) => updateNestedField('claim_document', 'lodging_place', e.target.value)}
+              optionType="button"
+              options={LODGING_PLACE_OPTIONS}
+            />
+          </Form.Item>
+          {place === 'home' ? (
+            <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
+              העובד לן בביתו: דמי נסיעות לכל יום עבודה, ואין אש״ל.
+              {hasPeriods && ' תקופות הלינה שהוזנו נשמרות, אבל אינן נכנסות לחישוב.'}
+            </div>
+          ) : (
+          <>
+          {place && place !== 'sites' && (
+            <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginBottom: 12 }}>
+              {place === 'own_apartment'
+                ? 'בדירה ששכר העובד: דמי נסיעות לכל יום עבודה, ואין אש״ל. תקופות הלינה קובעות רק כל כמה זמן חזר הביתה.'
+                : 'בדירה שסיפקה הנתבעת: דמי נסיעות לכל יום עבודה, ואש״ל לפי תקופות הלינה.'}
+            </div>
+          )}
           <Row justify="space-between" align="middle" style={{ marginBottom: 12 }}>
             <Col>
-              <span style={{ fontWeight: 500 }}>לינה באתר</span>
+              <span style={{ fontWeight: 500 }}>תקופות לינה</span>
             </Col>
             <Col>
               <Button
@@ -329,6 +376,8 @@ export default function LodgingSection({
             <div style={{ fontSize: 12, color: 'var(--c-text-2)', textAlign: 'center', padding: 8 }}>
               עדיין לא הוגדרו תקופות לינה. כדי להוסיף, לוחצים "הוסף תקופת לינה".
             </div>
+          )}
+          </>
           )}
         </div>
       </Col>

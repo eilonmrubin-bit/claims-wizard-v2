@@ -5,6 +5,7 @@ import LodgingSection from './LodgingSection';
 import type { EditorSectionProps } from '../types';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
+import { NO_MEAL_ALLOWANCE_PLACES, effectiveLodgingPlace, type LodgingPlace } from '../lodgingPlace';
 import { SENIORITY_BONUS_INDUSTRIES, industryAllowances } from '../seniorityBonus';
 
 export type RightsTogglesSectionProps = Pick<
@@ -20,6 +21,7 @@ export type RightsTogglesSectionProps = Pick<
   | 'removeVisitGroup'
   | 'computeLodgingTotals'
   | 'lodgingOverlapsCyclicPattern'
+  | 'updateNestedField'
   | 'addTrainingFundTier'
   | 'updateTrainingFundTier'
   | 'removeTrainingFundTier'
@@ -48,6 +50,7 @@ export default function RightsTogglesSection({
   removeVisitGroup,
   computeLodgingTotals,
   lodgingOverlapsCyclicPattern,
+  updateNestedField,
   addTrainingFundTier,
   updateTrainingFundTier,
   removeTrainingFundTier,
@@ -287,24 +290,9 @@ export default function RightsTogglesSection({
                       </div>
                     </>
                   ) : (
-                    <>
-                      <Row gutter={16} style={{ marginBottom: 16 }}>
-                        <Col span={24}>
-                          <Form.Item label="מרחק מהבית לאתר" style={{ marginBottom: 8 }}>
-                            <Radio.Group
-                              value={formData.travel_distance_km !== null && formData.travel_distance_km !== undefined && formData.travel_distance_km >= 40 ? 'above' : 'below'}
-                              onChange={(e) => updateField('travel_distance_km', e.target.value === 'above' ? 40 : 0)}
-                            >
-                              <Radio.Button value="below">מתחת 40 ק״מ</Radio.Button>
-                              <Radio.Button value="above">40 ק״מ ומעלה</Radio.Button>
-                            </Radio.Group>
-                          </Form.Item>
-                        </Col>
-                      </Row>
-                      <div style={{ fontSize: 11, color: 'var(--c-text-2)', marginTop: 8 }}>
-                        נוסחה: ימי נסיעה = ימי עבודה + רצפים − לילות
-                      </div>
-                    </>
+                    <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
+                      בענף הבנייה, המרחק מהבית לאתר והיכן לן העובד נקבעים בתיבה "לינה ונסיעות" למטה.
+                    </div>
                   )}
                 </div>
               ),
@@ -313,32 +301,6 @@ export default function RightsTogglesSection({
         />
       </Col>
     </Row>
-    {/* Row 4.5: Meal Allowance toggle (construction only) */}
-    {formData.industry === 'construction' && (
-      <Row gutter={24} style={{ marginTop: 16 }}>
-        <Col span={24}>
-          <div style={{
-            background: 'rgba(154, 123, 47, 0.05)',
-            padding: '12px 16px',
-            borderRadius: 8,
-            border: '1px solid rgba(154, 123, 47, 0.2)',
-          }}>
-            <Space>
-              <Switch
-                checked={formData.right_toggles.meal_allowance?.enabled !== false}
-                onChange={(checked) => updateRightToggle('meal_allowance', 'enabled', checked)}
-              />
-              <span style={{ fontWeight: 500 }}>אש״ל (לינה באתר)</span>
-            </Space>
-            {formData.right_toggles.meal_allowance?.enabled !== false && (
-              <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 8 }}>
-                אש״ל מחושב לפי הלילות שהעובד לן באתר. את תקופות הלינה מגדירים כאן למטה.
-              </div>
-            )}
-          </div>
-        </Col>
-      </Row>
-    )}
     {/* Row 4.6: Lodging section (construction only) */}
     {formData.industry === 'construction' && (
       <LodgingSection
@@ -353,7 +315,34 @@ export default function RightsTogglesSection({
         removeVisitGroup={removeVisitGroup}
         computeLodgingTotals={computeLodgingTotals}
         lodgingOverlapsCyclicPattern={lodgingOverlapsCyclicPattern}
+        updateNestedField={updateNestedField}
       />
+    )}
+    {/* Row 4.5: Meal Allowance toggle (construction only) */}
+    {formData.industry === 'construction' && !NO_MEAL_ALLOWANCE_PLACES.includes(effectiveLodgingPlace(formData) as LodgingPlace) && (
+      <Row gutter={24} style={{ marginTop: 16 }}>
+        <Col span={24}>
+          <div style={{
+            background: 'rgba(154, 123, 47, 0.05)',
+            padding: '12px 16px',
+            borderRadius: 8,
+            border: '1px solid rgba(154, 123, 47, 0.2)',
+          }}>
+            <Space>
+              <Switch
+                checked={formData.right_toggles.meal_allowance?.enabled !== false}
+                onChange={(checked) => updateRightToggle('meal_allowance', 'enabled', checked)}
+              />
+              <span style={{ fontWeight: 500 }}>אש״ל (לינה מחוץ לבית)</span>
+            </Space>
+            {formData.right_toggles.meal_allowance?.enabled !== false && (
+              <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 8 }}>
+                אש״ל מחושב לפי הלילות שהעובד לן באתר. את תקופות הלינה מגדירים כאן למטה.
+              </div>
+            )}
+          </div>
+        </Col>
+      </Row>
     )}
     </>
   );
