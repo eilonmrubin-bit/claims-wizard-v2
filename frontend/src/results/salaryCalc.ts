@@ -6,7 +6,6 @@ import { formatCurrency, formatNumber } from './format';
  * "איך חושב השכר" drawer. Display only: every number comes from the SSOT record.
  */
 
-const NET_TO_GROSS = 1.12;
 const MONTHLY_HOURS = 182;
 
 /** Hours: up to two decimals, no trailing zeros ("7.75", "8", "8.4"). */
@@ -35,7 +34,8 @@ export function salaryCalcSteps(r: PeriodMonthRecord): string[] {
 
   steps.push(`השכר שהוזן: ${formatCurrency(r.salary_input_amount)} ${net ? 'נטו ' : ''}${unit}.`);
   if (net) {
-    steps.push(`שכר נטו מומר לברוטו בתוספת 12%: ${formatCurrency(r.salary_input_amount)} × ${NET_TO_GROSS} = ${formatCurrency(r.salary_gross_amount)} ${unit}.`);
+    // grossed up by the month's compulsory deductions (user, 13.12.2026): the "גילום נטו לברוטו" card
+    steps.push(`שכר נטו מגולם לברוטו לפי ניכויי החובה של החודש (ראו "גילום נטו לברוטו"): ${formatCurrency(r.salary_input_amount)} × ${formatCurrency(r.gross_monthly_basis ?? 0)} ÷ ${formatCurrency(r.net_monthly_basis ?? 0)} = ${formatCurrency(r.salary_gross_amount)} ${unit}.`);
   } else {
     steps.push('השכר הוזן בברוטו, ולכן אין המרה.');
   }

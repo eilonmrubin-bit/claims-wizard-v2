@@ -22,6 +22,7 @@ import type { ClaimSummary, OvertimeAlternativeResult, OvertimeResult, ShiftData
 import { SummaryCard } from './results/SummaryCard';
 import { RightsTable } from './results/RightsTable';
 import { SalaryBreakdown } from './results/SalaryBreakdown';
+import { NetGrossCard } from './results/NetGrossCard';
 import { JobScopeDisplay } from './results/JobScopeDisplay';
 import { OvertimeBreakdown } from './results/overtime/OvertimeBreakdown';
 import { HolidaysBreakdown } from './results/rights/HolidaysBreakdown';
@@ -79,6 +80,7 @@ interface ResultsViewProps {
     overtime_alternatives?: OvertimeAlternativeResult[];
     input?: {
       case_metadata?: { case_name?: string };
+      personal_details?: { marital_status?: string | null };
       industry?: string;
       termination_reason?: string | null;
       right_toggles?: Record<string, Record<string, boolean>>;
@@ -377,6 +379,17 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
             effectivePeriods={effective_periods}
             periodMonthRecords={period_month_records}
             windowStart={generalWindow?.effective_window_start}
+          />
+        </div>
+      )}
+
+      {/* ג1. Net → gross gross-up (net wage only, user 13.12.2026) */}
+      {period_month_records?.some(r => r.net_to_gross) && (
+        <div data-nav-label="גילום נטו לברוטו" style={{ marginBottom: 24 }}>
+          <NetGrossCard
+            periodMonthRecords={period_month_records}
+            windowStart={generalWindow?.effective_window_start}
+            personal={ssot.input?.personal_details}
           />
         </div>
       )}

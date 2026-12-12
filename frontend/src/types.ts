@@ -15,6 +15,10 @@ export interface PersonalDetails {
   first_name?: string;
   last_name?: string;
   birth_year: number;
+  /** Net → gross gross-up only (user, 13.12.2026). Default: non-resident, no credit points */
+  residency?: 'resident' | 'non_resident';
+  tax_credit_points?: number | null;
+  marital_status?: 'single' | 'married' | 'divorced' | 'widowed' | null;
 }
 
 /** Defendant's role in a claim against several defendants (statement of claim only) */

@@ -617,6 +617,11 @@ export interface PeriodMonthRecord {
   salary_input_type: string;
   salary_input_net_or_gross: string;
   salary_gross_amount: number;
+  /** Net wage only: the month's net, the gross that leaves it, gross ÷ net and every step */
+  net_monthly_basis?: number | null;
+  gross_monthly_basis?: number | null;
+  net_to_gross_ratio?: number | null;
+  net_to_gross?: NetToGrossData | null;
   minimum_wage_value: number;
   minimum_wage_type: string;
   minimum_applied: boolean;
@@ -657,4 +662,35 @@ export interface MonthAggregate {
   days_in_month: number;
   raw_scope: number;
   job_scope: number;
+}
+
+/** The gross-up of a net wage (backend modules/net_to_gross.py to_record) */
+export interface NetToGrossData {
+  tax_year: number;
+  residency: 'resident' | 'non_resident';
+  credit_points: number;
+  credit_point_value: number;
+  other_income: number;
+  annual_income: number;
+  brackets: { low: number; high: number | null; rate: number; income: number; tax: number }[];
+  annual_tax_before_credits: number;
+  annual_credit_points: number;
+  annual_pension_credit: number;
+  income_tax: number;
+  ni_threshold: number;
+  ni_reduced_part: number;
+  ni_full_part: number;
+  ni_reduced_rate: number;
+  ni_full_rate: number;
+  health_reduced_rate: number;
+  health_full_rate: number;
+  national_insurance: number;
+  health: number;
+  employee_pension_rate: number;
+  employee_pension: number;
+  total_deductions: number;
+  check_net: number;
+  weekly_hours: number;
+  avg_day_hours: number;
+  avg_shift_hours: number;
 }

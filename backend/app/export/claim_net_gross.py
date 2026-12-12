@@ -1,0 +1,124 @@
+"""Statement of claim: the section "גילום שכר הנטו לשכר ברוטו" (user decisions 13.12.2026).
+
+A net wage is grossed up per month (net-to-gross SKILL), grouped into periods in which the
+wage and the tax data did not change. The section states the agreement and the legal basis,
+the worker's data and the assumptions, a summary table, and for every period the full
+calculation from the net to the gross (reg. 15: the month × 12, the brackets split, credit
+points, ÷ 12; national insurance; health; the employee's pension share) and back (the
+reverse check). Only the claim period.
+"""
+
+from __future__ import annotations
+
+from app.export.claim_periods import money, num
+from app.export.net_gross import (
+    MARITAL, RESIDENCY, UNIT, GrossUpRow, detail_lines, gross_up_rows, span_txt,
+)
+
+HEADING = "גילום שכר הנטו לשכר ברוטו:"
+# Referred to from the salary paragraphs (claim_salary, claim_docx_periods)
+REF = 'כמפורט בפרק "גילום שכר הנטו לשכר ברוטו" להלן'
+NET_BASIS = f"התובע יבסס תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך של גילום, {REF}"
+
+AGREEMENT = (
+    "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים מהשכר, לרבות מס הכנסה, "
+    "דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה. משכך, חלק העובד בהפרשות לפנסיה "
+    "הוא חלק משכרו של התובע, ונכלל בגילום."
+)
+LEGAL = (
+    "כאשר הוסכם על שכר נטו, יש לחשב את זכויות העובד על בסיס השכר ברוטו המתאים לשכר הנטו, ולשם כך "
+    "יש להמיר את שכר הנטו לשכר ברוטו \"בזמן אמת\", קרי, לפי שיעורי המס והניכויים שחלו בכל תקופה "
+    "(ע\"ע (ארצי) 3393-02-17 יונתן גב – ג.מ. מעיין אלפיים (07) בע\"מ (24.6.2018)). הסכמה על שכר נטו "
+    "היא הסכמה לגיטימית, ובמסגרתה נושא המעסיק בניכויים מהשכר בהתאם להסכמת הצדדים "
+    "(ע\"ע (ארצי) 47662-06-25 חואגרה (31.5.2026))."
+)
+MECHANISM = (
+    "הגילום אינו נעשה במקדם קבוע. השכר ברוטו הוא השכר שממנו, לאחר ניכוי מס הכנסה וניכויי החובה, "
+    "נותר בידי העובד בדיוק שכר הנטו. המס ממשכורת חודשית מחושב לפי תקנה 15 לתקנות מס הכנסה (ניכוי "
+    "ממשכורת ומשכר עבודה), התשנ\"ג-1993: משכורת החודש מוכפלת ב-12, המס מחושב לפי מדרגות המס של שנת "
+    "המס, מופחתות ממנו נקודות הזיכוי, והמס המתקבל מחולק ב-12. כאשר הגילום מעביר את השכר למדרגת מס "
+    "נוספת, המס מחושב בנפרד לכל מדרגה (וראו לעניין מנגנון הגילום: בג\"ץ 1631/08 ניצנים ניהול והשמה "
+    "(2003) בע\"מ נ' רשות המסים בישראל (23.11.2011); נ' רטנר וי' רטנר מיסוי שכר – מס הכנסה וביטוח "
+    "לאומי (2026), פרק 15: גילום מס)."
+)
+
+
+def _basis_sentence(rows: list[GrossUpRow]) -> str:
+    """How the monthly net was found: the wage × the units of a month of the pattern."""
+    types = {r.input_type for r in rows}
+    if types == {"monthly"}:
+        return "שכר הנטו החודשי הוא שכרו החודשי של התובע כפי ששולם."
+    if len(types) == 1 and len({round(x.units_per_month or 0, 4) for x in rows}) == 1:
+        typ = types.pop()
+        r = rows[0]
+        units = r.units_per_month or 0.0
+        if typ == "daily":
+            per_week = r.weekly_hours / r.avg_day_hours if r.avg_day_hours else 0
+            return (f"שכר הנטו החודשי חושב לפי שכרו היומי נטו של התובע כפול מספר ימי העבודה בחודש לפי "
+                    f"דפוס עבודתו: {num(per_week)} ימים בשבוע × 52 שבועות ÷ 12 חודשים = כ-{num(units)} ימים בחודש.")
+        if typ == "per_shift":
+            per_week = r.weekly_hours / r.avg_shift_hours if r.avg_shift_hours else 0
+            return (f"שכר הנטו החודשי חושב לפי שכרו של התובע למשמרת (נטו) כפול מספר המשמרות בחודש לפי "
+                    f"דפוס עבודתו: {num(per_week)} משמרות בשבוע × 52 שבועות ÷ 12 חודשים = כ-{num(units)} משמרות בחודש.")
+        return (f"שכר הנטו החודשי חושב לפי שכרו השעתי נטו של התובע כפול מספר שעות העבודה בחודש לפי "
+                f"דפוס עבודתו: {num(r.weekly_hours)} שעות בשבוע × 52 שבועות ÷ 12 חודשים = כ-{num(units)} שעות בחודש.")
+    return ("שכר הנטו החודשי חושב לפי שכרו נטו של התובע כפול היקף עבודתו החודשי לפי דפוס עבודתו "
+            "(שעות, ימים או משמרות בשבוע × 52 שבועות ÷ 12 חודשים).")
+
+
+def data_sentences(rows: list[GrossUpRow], inp: dict) -> list[str]:
+    """The worker's data and the assumptions of the calculation."""
+    r0 = rows[0]
+    personal = inp.get("personal_details") or {}
+    marital = MARITAL.get(personal.get("marital_status") or "") or "[מצב משפחתי]"
+    points = num(r0.credit_points) if r0.credit_points > 0 else "אין"
+    return [
+        f"נתוני התובע לצורך התחשיב: מעמד לעניין ביטוח לאומי – {RESIDENCY.get(r0.residency, '')}; "
+        f"מצב משפחתי – {marital}; נקודות זיכוי – {points}.",
+        "הנחות התחשיב: לתובע לא היו הכנסות נוספות; השכר ברוטו כולל את חלק העובד בהפרשות לפנסיה "
+        "(כחלק משכרו), ואינו כולל הטבות, שווי או רכיבים שאינם שכר; הפרשות המעסיק לפנסיה ולפיצויים אינן "
+        "חלק מהשכר ברוטו. מהמס נוכה זיכוי בשיעור 35% מחלק העובד בהפרשות לפנסיה (סעיף 45א לפקודת מס הכנסה).",
+        _basis_sentence(rows),
+    ]
+
+
+def table_rows(rows: list[GrossUpRow]) -> tuple[list[str], list[int], list[list[str]]]:
+    head = ["תקופה", "נטו", "ברוטו", "מס הכנסה", "ביטוח לאומי", "ביטוח בריאות", "פנסיה (עובד)"]
+    widths = [1500, 1100, 1100, 1100, 1100, 1100, 0]
+    body = [[span_txt(r), money(r.net_month), money(r.gross_month), money(r.income_tax),
+             money(r.national_insurance), money(r.health), money(r.employee_pension)] for r in rows]
+    return head, widths, body
+
+
+def result_lines(rows: list[GrossUpRow]) -> list[str]:
+    """"01/2023–12/2023: 500.00 ₪ נטו × (ברוטו ÷ נטו) = 581.40 ₪ ברוטו ליום"."""
+    return [f"{span_txt(r)}: {money(r.input_amount)} ₪ נטו × {money(r.gross_month)} ÷ {money(r.net_month)} = "
+            f"{money(r.gross_amount)} ₪ ברוטו {UNIT.get(r.input_type, '')}" for r in rows]
+
+
+def net_gross_section(b) -> None:
+    """Insert the section right before "העילות:" (after the normative framework)."""
+    from app.export.claim_docx import d
+    from app.export.claim_docx_periods import TABLE_INDENT, TEXT_WIDTH
+    c, dd = b.c, b.doc
+    win = next((w for w in (c.s.get("limitation_results") or {}).get("windows", [])
+                if w.get("type_id") == "general"), None)
+    start = d(win.get("effective_window_start")) if win else None
+    rows = gross_up_rows(c.s.get("period_month_records") or [], start)
+    causes = dd.starts("העילות:")
+    if not rows or causes is None:
+        return
+    head, widths, body = table_rows(rows)
+    widths[-1] = TEXT_WIDTH - TABLE_INDENT - sum(widths)
+    new = [b.heading(HEADING), b.item(AGREEMENT), b.item(LEGAL), b.item(MECHANISM)]
+    new += [b.item(x) for x in data_sentences(rows, c.s.get("input") or {})]
+    new.append(b.item("להלן ריכוז הגילום לכל תקופה בה לא השתנו השכר ונתוני המס (בש\"ח, לחודש):"))
+    new.append(b.build_table(head, widths, body))
+    new.append(b.item("ולהלן התחשיב המלא לכל תקופה, מהנטו אל הברוטו ובחזרה:"))
+    for r in rows:
+        new.append(b.calc_line(f"{span_txt(r)} (שנת המס {r.tax_year}):"))
+        new += [b.calc_line(x) for x in detail_lines(r)]
+    new.append(b.item("משכך, שכרו של התובע ברוטו, עליו מבוססת התביעה, הינו כדלהלן:"))
+    new += [b.calc_line(x) for x in result_lines(rows)]
+    new.append(b.item("התחשיב מפורט גם בנספח החישובים, בגיליון \"גילום נטו לברוטו\"."))
+    dd.insert_before(causes, new)

@@ -61,6 +61,10 @@ SSOT.input {
     first_name: string?                  // שם פרטי — רשות
     last_name: string?                   // שם משפחה — רשות
     birth_year: integer                  // שנת לידה — חובה (זכויות תלויות גיל)
+    // גילום נטו לברוטו בלבד (net-to-gross, משתמש 13.12.2026)
+    residency: "resident" | "non_resident"   // ברירת מחדל: non_resident
+    tax_credit_points: decimal           // ברירת מחדל: 0
+    marital_status: "single" | "married" | "divorced" | "widowed" | null  // לתצוגה בלבד
   }
 
   // ═══ פרטי מעביד/נתבע (רשות — לתצוגה ולייצוא) ═══
@@ -468,7 +472,12 @@ SSOT.period_month_records: List<{
   salary_input_amount: decimal           // הסכום שהוזן
   salary_input_type: "hourly" | "daily" | "monthly" | "per_shift"
   salary_input_net_or_gross: "net" | "gross"
-  salary_gross_amount: decimal           // אחרי נטו→ברוטו (×1.12 אם נטו)
+  salary_gross_amount: decimal           // אחרי נטו→ברוטו (גילום לפי net-to-gross אם נטו)
+  // נטו בלבד (net-to-gross): נטו חודשי לפי הדפוס, הברוטו שמותיר אותו, ברוטו÷נטו, וכל שלבי התחשיב
+  net_monthly_basis: decimal?
+  gross_monthly_basis: decimal?
+  net_to_gross_ratio: decimal?
+  net_to_gross: dict?                    // modules/net_to_gross.to_record + weekly_hours, avg_day_hours, avg_shift_hours
 
   // ═══ בדיקת מינימום — המרת שכר (④) כותבת ═══
   minimum_wage_value: decimal            // ערך המינימום לסוג ההשוואה (lookup לפי חודש!)

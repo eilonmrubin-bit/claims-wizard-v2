@@ -39,6 +39,9 @@ backend/
 │   │   └── nof_hagalil.csv
 │   ├── holiday_dates.csv        # 9 חגים × 200 שנה — נוצר בסקריפט
 │   ├── minimum_wage.csv         # שכר מינימום היסטורי — ידני
+│   ├── income_tax.csv           # מדרגות מס שנתיות + ערך נקודת זיכוי — ידני (גילום נטו)
+│   ├── national_insurance_employee.csv # דמי ב"ל ובריאות של עובד — ידני (גילום נטו)
+│   ├── employee_pension_rate.csv # שיעור הפרשת עובד לפנסיה — ידני (גילום נטו)
 │   ├── recreation_day_value.csv # ערך ₪ ליום הבראה — ידני
 │   ├── recreation_days.csv      # ימי הבראה לפי ענף + ותק — ידני
 │   └── travel_allowance/        # דמי נסיעות — קובץ לכל ענף, ידני

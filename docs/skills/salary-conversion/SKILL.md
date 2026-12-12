@@ -15,7 +15,7 @@ description: |
 2. **A daily or per-shift wage is divided by the REGULAR work day by default** (user decision 10.12.2026, "Daily / per-shift wage: hours basis" below): the day length held by a strict majority of the pattern's days, so a short Friday or eve does not raise the hourly wage. The user can switch a tier to the pattern average; without a majority day length the average is used anyway. Other conversions keep **"pattern average hours"**.
 2a. **"Pattern average hours" for hourly→daily and monthly→daily.** Computed from the EffectivePeriod's weekly pattern definition (constant per EP), not from monthly actuals. **A daily or per-shift wage marked global pays for a legal full day at most** (8.4 h in a 5-day pattern, 8 h in a 6-day pattern — user decision 09.12.2026, see "Global pay" below).
 3. **Minimum wage comparison (user decision 08.12.2026, Step 2):** monthly input → monthly minimum × job scope. Hourly, daily and per-shift input → per hour, against the hourly minimum.
-4. **Net → Gross is always ×1.12.** No tax brackets, no exceptions.
+4. **Net → Gross is a gross-up per month, never a fixed coefficient** (user decision 13.12.2026, replacing the former ×1.12). The gross is the wage that leaves exactly the net after that month's compulsory deductions. The rules are in net-to-gross/SKILL.md.
 5. **Never invent minimum wage values.** Use the historical table. If a date is not covered, ASK.
 6. **salary_monthly = hourly × full_time_hours_base (182).** Monthly salary is ALWAYS hourly × 182. It does NOT vary by actual hours worked in a given month. The adjustment for actual hours is done via job_scope (היקף משרה), not via salary_monthly.
 
@@ -36,7 +36,9 @@ description: |
                ▼
 ┌─────────────────────────────────┐
 │  Step 1: Gross Normalization    │
-│  If net → amount × 1.12        │
+│  If net → amount × gross-up    │
+│  ratio of the month (net-to-   │
+│  gross SKILL)                  │
 │  If gross → amount as-is       │
 └──────────────┬──────────────────┘
                │ gross amount in input type
@@ -73,7 +75,9 @@ description: |
 
 ```
 if input.net_or_gross == "net":
-  gross = input.amount × 1.12
+  net_month = monthly_net_basis(input)          // net-to-gross SKILL §Monthly Net
+  gross_month = gross_up(net_month, month)       // net-to-gross SKILL §Gross-up
+  gross = input.amount × gross_month ÷ net_month
 else:
   gross = input.amount
 ```
@@ -157,7 +161,7 @@ Each salary tier of type daily or per-shift has a user choice `day_hours_basis` 
 - `salary_daily = hourly × the day hours used` (= the daily input itself for daily input). The minimum-wage check divides by the same hours.
 - Hourly and monthly tiers ignore the choice.
 
-Example (Yasser, 10.12.2026): cyclic pattern, week A 5 × 7.75 h, week B 5 × 7.75 h + Friday 4.75 h; 500 ₪ net = 560 gross. Regular day 7.75 (10 of 11 days) → 72.258 ₪/h, monthly 13,150.97. The pattern average (7.48 h) would give 74.89 ₪/h.
+Example (Yasser, 10.12.2026): cyclic pattern, week A 5 × 7.75 h, week B 5 × 7.75 h + Friday 4.75 h; 500 ₪ net = 560 gross (written with the former ×1.12; the gross-up now depends on the month). Regular day 7.75 (10 of 11 days) → 72.258 ₪/h, monthly 13,150.97. The pattern average (7.48 h) would give 74.89 ₪/h.
 
 ### Daily / per-shift global wage: paid hours (with `day_hours_basis = average`)
 
@@ -298,7 +302,7 @@ effective_date,hourly,daily_5day,daily_6day,monthly
 תקופה: 01/2024 - 06/2024
 סוג שכר: חודשי (נטו)
 שכר מוזן: ₪4,800
-שכר ברוטו: ₪5,376 (×1.12)
+שכר ברוטו: לפי הגילום של החודש (ראו net-to-gross)
 שכר מינימום חודשי: ₪5,571.75
 ⚠ שכר נמוך ממינימום — הושלם ל-₪5,571.75
 הפרש להשלמה: ₪195.75
@@ -330,7 +334,7 @@ effective_date,hourly,daily_5day,daily_6day,monthly
 
 2. **Per-shift input, varying shift lengths** — `pattern_avg_hours_per_shift` is computed from the weekly pattern definition. If different days have different shift lengths, the average captures this.
 
-3. **Net input below minimum even after ×1.12** — the system applies minimum AFTER gross normalization. So: net ₪4,800 → gross ₪5,376 → still below ₪5,571.75 → use ₪5,571.75.
+3. **Net input below minimum even after the gross-up** — the system applies minimum AFTER gross normalization: the grossed-up wage is compared with the minimum, and the minimum is used when it is higher.
 
 4. **Input type changes between tiers** — each tier is independent. Tier 1 can be monthly, tier 2 can be hourly. Conversions are per-tier.
 

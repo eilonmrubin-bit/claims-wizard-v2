@@ -20,10 +20,11 @@ from app.ssot import (
     NetOrGross,
 )
 DEFAULT_FULL_TIME_HOURS_BASE = Decimal("182")  # Statutory monthly hours (hourly ↔ monthly)
+from app.modules.net_to_gross import gross_up, monthly_net_basis, to_record
 
-
-# Net to gross multiplier
-NET_TO_GROSS_MULTIPLIER = Decimal("1.12")
+# Net → gross: the employee pension contribution is part of the gross-up
+# as if it were part of the wage, shown in the calculation (user decision 13.12.2026)
+INCLUDE_EMPLOYEE_PENSION = True
 
 
 def _time_diff_hours(start: time, end: time) -> Decimal:
@@ -344,6 +345,7 @@ def convert_salary(
     industry_min_monthly: Decimal | None = None,
     industry_min_hourly: Decimal | None = None,
     industry_min_source: str = "tariff",
+    net_to_gross_ratio: Decimal | None = None,
 ) -> SalaryConversionResult:
     """Convert salary from input type to all types.
 
@@ -367,9 +369,12 @@ def convert_salary(
     Returns:
         SalaryConversionResult with all converted values
     """
-    # Step 1: Gross normalization
+    # Step 1: Gross normalization: a net wage × the gross-up ratio of its month
+    # (gross ÷ net, net-to-gross SKILL)
     if input_net_or_gross == NetOrGross.NET:
-        gross_amount = input_amount * NET_TO_GROSS_MULTIPLIER
+        if net_to_gross_ratio is None:
+            raise ValueError("A net wage needs its gross-up ratio (net-to-gross SKILL)")
+        gross_amount = input_amount * net_to_gross_ratio
     else:
         gross_amount = input_amount
 
@@ -489,6 +494,9 @@ def process_period_month_record(
     industry_min_monthly: Decimal | None = None,
     industry_min_hourly: Decimal | None = None,
     industry_min_source: str = "tariff",
+    pattern_weekly_hours: Decimal = Decimal("0"),
+    residency: str = "non_resident",
+    credit_points: Decimal = Decimal("0"),
 ) -> PeriodMonthRecord:
     """Process a PeriodMonthRecord and fill in salary fields.
 
@@ -507,14 +515,21 @@ def process_period_month_record(
     year, month = pmr.month
     target_date = date(year, month, 1)
 
-    # Convert gross amount
-    if input_net_or_gross == NetOrGross.NET:
-        gross_amount = input_amount * NET_TO_GROSS_MULTIPLIER
-    else:
-        gross_amount = input_amount
-
     # Compute pattern average hours (constant per EP)
     avg_per_day, avg_per_shift = _compute_pattern_avg_hours(ep)
+
+    # Net → gross (net-to-gross SKILL): the month's net for the pattern's regular work,
+    # grossed up with the deductions of the month's tax year
+    ratio = None
+    gu = None
+    if input_net_or_gross == NetOrGross.NET:
+        net_month = monthly_net_basis(input_amount, input_type.value, pattern_weekly_hours,
+                                      avg_per_day, avg_per_shift)
+        gu = gross_up(net_month, target_date, residency, credit_points, INCLUDE_EMPLOYEE_PENSION)
+        ratio = gu.ratio
+        gross_amount = input_amount * ratio
+    else:
+        gross_amount = input_amount
     # Global pay (user decision 09.12.2026): a fixed amount marked as global, that does
     # not grow with overtime. Unmarked = paid by a fixed hourly rate → premium only.
     # A monthly wage is global unless the user turned it off (user, 10.12.2026).
@@ -561,6 +576,7 @@ def process_period_month_record(
         industry_min_monthly=industry_min_monthly,
         industry_min_hourly=industry_min_hourly,
         industry_min_source=industry_min_source,
+        net_to_gross_ratio=ratio,
     )
     # Hours beyond this in a day were not paid by the daily wage (overtime pricing)
     pmr.daily_pay_covers_hours = paid[2] if paid else None
@@ -588,6 +604,15 @@ def process_period_month_record(
     pmr.salary_input_type = input_type
     pmr.salary_input_net_or_gross = input_net_or_gross
     pmr.salary_gross_amount = gross_amount
+    if gu is not None:
+        pmr.net_monthly_basis = gu.net
+        pmr.gross_monthly_basis = gu.gross
+        pmr.net_to_gross_ratio = gu.ratio
+        pmr.net_to_gross = {**to_record(gu), "weekly_hours": pattern_weekly_hours,
+                            "avg_day_hours": avg_per_day, "avg_shift_hours": avg_per_shift}
+    else:
+        pmr.net_monthly_basis = pmr.gross_monthly_basis = pmr.net_to_gross_ratio = None
+        pmr.net_to_gross = None
 
     pmr.minimum_wage_value = result.minimum_wage_value
     pmr.minimum_wage_type = result.minimum_wage_type

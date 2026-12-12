@@ -778,6 +778,9 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                                               else cleaning.monthly if cleaning else None),
                         industry_min_hourly=cleaning.hourly if cleaning else None,
                         industry_min_source="cleaning" if cleaning else "tariff",
+                        pattern_weekly_hours=pattern_scopes.get(ep.work_pattern_id, (Decimal("0"), None))[0],
+                        residency=ssot.input.personal_details.residency,
+                        credit_points=ssot.input.personal_details.tax_credit_points,
                     )
 
         # Step 5b: Job Scope

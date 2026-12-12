@@ -26,10 +26,7 @@ from .modules.pattern_translator import (
     WEEKS_PER_MONTH,
 )
 from .modules.pension import CLEANING_PENSION_ADDITIONS, PENSION_RATES
-from .modules.salary_conversion import (
-    DEFAULT_FULL_TIME_HOURS_BASE,
-    NET_TO_GROSS_MULTIPLIER,
-)
+from .modules.salary_conversion import DEFAULT_FULL_TIME_HOURS_BASE
 from .utils.static_data import get_static_data
 
 SETTINGS_PATH = Path(__file__).parent.parent / "settings.json"
@@ -101,9 +98,12 @@ def build_reference() -> dict[str, Any]:
         "קוד",
     ))
     hours.append(_row(
-        f"× {_num(NET_TO_GROSS_MULTIPLIER)}",
-        f"שכר שהוזן כנטו הופך לברוטו: ברוטו = נטו × {_num(NET_TO_GROSS_MULTIPLIER)}.",
-        "קוד",
+        "גילום נטו לברוטו",
+        "שכר שהוזן כנטו מגולם לברוטו לפי ניכויי שנת המס של כל חודש: מס הכנסה לפי מדרגות השנה, "
+        "בניכוי נקודות הזיכוי שהוזנו ו-35% זיכוי על הפרשת העובד לפנסיה, ביטוח לאומי ומס בריאות "
+        "(תושב ישראל או תושב חוץ) והפרשת העובד לפנסיה. הברוטו הוא השכר שהניכויים האלה משאירים ממנו "
+        "בדיוק את הנטו ששולם.",
+        "טבלה",
     ))
 
     # --- Overtime ----------------------------------------------------------

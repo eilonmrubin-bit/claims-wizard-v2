@@ -16,7 +16,6 @@ from app.modules.salary_conversion import (
     process_period_month_record,
     _clear_minimum_wage_cache,
     _compute_pattern_avg_hours,
-    NET_TO_GROSS_MULTIPLIER,
 )
 from app.ssot import (
     PeriodMonthRecord,
@@ -99,6 +98,7 @@ class TestGrossNormalization:
             input_amount=Decimal("4800"),
             input_type=SalaryType.MONTHLY,
             input_net_or_gross=NetOrGross.NET,
+            net_to_gross_ratio=Decimal("1.12"),  # the month's gross-up ratio (net-to-gross SKILL)
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
@@ -326,6 +326,7 @@ class TestEdgeCases:
             input_amount=Decimal("4800"),
             input_type=SalaryType.MONTHLY,
             input_net_or_gross=NetOrGross.NET,
+            net_to_gross_ratio=Decimal("1.12"),  # the month's gross-up ratio (net-to-gross SKILL)
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
@@ -335,7 +336,7 @@ class TestEdgeCases:
         assert result.minimum_applied is True
         assert result.effective_amount == Decimal("5880.02")  # monthly minimum
         # Gap is from gross (5376) to minimum
-        assert result.minimum_gap == Decimal("5880.02") - (Decimal("4800") * NET_TO_GROSS_MULTIPLIER)
+        assert result.minimum_gap == Decimal("5880.02") - (Decimal("4800") * Decimal("1.12"))
 
     def test_zero_salary(self, test_data_path):
         """Zero salary - minimum wage still applies."""
@@ -414,6 +415,7 @@ class TestAntiPatterns:
             input_amount=Decimal("30"),
             input_type=SalaryType.HOURLY,
             input_net_or_gross=NetOrGross.NET,
+            net_to_gross_ratio=Decimal("1.12"),  # the month's gross-up ratio (net-to-gross SKILL)
             pattern_avg_hours_per_day=Decimal("8"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 6, 1),
@@ -535,6 +537,7 @@ class TestPatternAvgHoursComputation:
             input_amount=Decimal("650"),
             input_type=SalaryType.DAILY,
             input_net_or_gross=NetOrGross.NET,
+            net_to_gross_ratio=Decimal("1.12"),  # the month's gross-up ratio (net-to-gross SKILL)
             pattern_avg_hours_per_day=avg_day,
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 8, 1),
@@ -559,6 +562,7 @@ class TestPatternHoursConversion:
             input_amount=Decimal("650"),
             input_type=SalaryType.DAILY,
             input_net_or_gross=NetOrGross.NET,
+            net_to_gross_ratio=Decimal("1.12"),  # the month's gross-up ratio (net-to-gross SKILL)
             pattern_avg_hours_per_day=Decimal("10.3333"),
             pattern_avg_hours_per_shift=None,
             target_date=date(2024, 8, 1),

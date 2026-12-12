@@ -17,7 +17,6 @@ from .layout import (
 )
 
 SHEET = "תחשיב שכר"
-NET_TO_GROSS = 1.12
 MONTHLY_HOURS = 182
 
 MONTHS_HE = ["", "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר",
@@ -86,8 +85,9 @@ def calc_steps(r: dict) -> list[str]:
     days_total = sum(c for _, c in lengths)
     steps = [f"השכר שהוזן: {_money(r.get('salary_input_amount'))} {'נטו ' if net else ''}{unit}."]
     if net:
-        steps.append(f"שכר נטו מומר לברוטו בתוספת 12%: {_money(r.get('salary_input_amount'))} × {NET_TO_GROSS} = "
-                     f"{_money(r.get('salary_gross_amount'))} {unit}.")
+        steps.append(f"שכר נטו מגולם לברוטו לפי ניכויי החובה של החודש (גיליון \"גילום נטו לברוטו\"): "
+                     f"{_money(r.get('salary_input_amount'))} × {_money(r.get('gross_monthly_basis'))} ÷ "
+                     f"{_money(r.get('net_monthly_basis'))} = {_money(r.get('salary_gross_amount'))} {unit}.")
     else:
         steps.append("השכר הוזן בברוטו, ולכן אין המרה.")
 

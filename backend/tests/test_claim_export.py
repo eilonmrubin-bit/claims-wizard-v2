@@ -15,6 +15,12 @@ from tests.test_api import create_valid_input
 client = TestClient(app)
 
 
+def _has(text: str, template: str) -> bool:
+    """template with {N} for any number (values that depend on the tax tables)."""
+    pat = re.escape(template).replace(re.escape("{N}"), r"[\d,]+(?:\.\d+)?")
+    return re.search(pat, text) is not None
+
+
 def _computed_ssot(**overrides) -> dict:
     data = create_valid_input()
     data.update(overrides)
@@ -814,15 +820,17 @@ class TestDailySalaryWording:
         text = "\n".join(self._paras())
         # user 12.12.2026: every value in ONE sentence
         assert "בפועל, השתכר התובע שכר יומי נטו של 500.00 ₪ ליום עבודה בן 7.75 שעות עבודה." in text
-        assert ("התובע יבסס תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% משכר זה. "
-                "משכך, עמד שכרו השעתי של התובע על 64.516 ₪ נטו לשעה, שכרו השעתי (ברוטו) על 72.258 ₪, שכרו היומי "
-                "(לפי 7.75 שעות עבודה) על 560.00 ₪ (ברוטו) ושכר יסוד חודשי (לפי 182 שעות) על 13,150.97 ₪ (ברוטו).") in text
+        # the net is grossed up per tax year (user, 13.12.2026), not by adding 12%
+        assert _has(text, "התובע יבסס תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך של גילום, כמפורט בפרק \"גילום שכר הנטו לשכר ברוטו\" להלן. "
+                    "משכך, עמד שכרו השעתי של התובע על 64.516 ₪ נטו לשעה, שכרו השעתי (ברוטו) על {N} ₪, שכרו היומי "
+                    "(לפי 7.75 שעות עבודה) על {N} ₪ (ברוטו) ושכר יסוד חודשי (לפי 182 שעות) על {N} ₪ (ברוטו).")
+        assert "גילום שכר הנטו לשכר ברוטו:" in text and "12%" not in text
 
     def test_hours_after_break(self):
         text = "\n".join(self._paras(amount="400", end="15:30:00",
                                      breaks=[{"start_time": "12:00:00", "end_time": "12:30:00"}]))
         assert "ליום עבודה בן 8 שעות עבודה." in text
-        assert "עמד שכרו השעתי של התובע על 50.000 ₪ נטו לשעה, שכרו השעתי (ברוטו) על 56.000 ₪, שכרו היומי (לפי 8 שעות עבודה) על 448.00 ₪" in text
+        assert _has(text, "עמד שכרו השעתי של התובע על 50.000 ₪ נטו לשעה, שכרו השעתי (ברוטו) על {N} ₪, שכרו היומי (לפי 8 שעות עבודה) על {N} ₪")
 
     def test_gross_daily_wage_one_paragraph(self):
         text = "\n".join(self._paras(net_or_gross="gross"))
@@ -838,7 +846,7 @@ class TestDailySalaryWording:
 
     def test_female_plaintiff(self):
         text = "\n".join(self._paras(plaintiff_gender="female"))
-        assert "התובעת תבסס תביעתה על ערכי ברוטו ותמיר שכר הנטו שקיבלה" in text
+        assert "התובעת תבסס תביעתה על ערכי ברוטו ותמיר את שכר הנטו שקיבלה" in text
         assert "עמד שכרה השעתי של התובעת על 64.516 ₪ נטו לשעה, שכרה השעתי (ברוטו)" in text
 
     def test_no_minimum_wage_section_above_minimum(self):
@@ -860,8 +868,9 @@ class TestDailySalaryWording:
             if re.search(r"<w:b\s*/>", run) and re.search(r'<w:u w:val="single"\s*/>', run):
                 marked.append("".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", run)))
         # user 12.12.2026 (Yasser): only the gross values are emphasised
-        for v in ("72.258 ₪", "560.00 ₪", "13,150.97 ₪"):
-            assert v in marked
+        # gross hourly, daily, monthly (grossed up per tax year, 13.12.2026), first in the claim
+        gross = [v for v in marked if re.fullmatch(r"[\d,]+\.\d+ ₪", v)]
+        assert re.fullmatch(r"\d+\.\d{3} ₪", gross[0]) and gross[1].endswith(" ₪") and "," in gross[2]
         assert "⟦" not in xml and "⟧" not in xml
 
     def test_short_friday_regular_day(self):
@@ -875,7 +884,7 @@ class TestDailySalaryWording:
         assert "בפועל, השתכר התובע שכר יומי נטו של 500.00 ₪ ליום עבודה." in text
         assert "בימי ו': מהשעה 07:00 ועד לשעה 12:00 (וסה\"כ: 5 שעות עבודה ביום)." in text
         assert "(קרי, עבודה בהיקף של 7.75 שעות ביום)." in text
-        assert "משכך, עמד שכרו השעתי של התובע על 64.516 ₪ נטו לשעה, שכרו השעתי (ברוטו) על 72.258 ₪" in text
+        assert _has(text, "משכך, עמד שכרו השעתי של התובע על 64.516 ₪ נטו לשעה, שכרו השעתי (ברוטו) על {N} ₪")
 
     def test_global_varying_hours_lists_day_kinds(self):
         """Global net daily wage, short Friday: the pattern is listed by kind of day (10.12.2026)."""
@@ -895,11 +904,13 @@ class TestDailySalaryWording:
             "בימי ו': מהשעה 08:30 ועד לשעה 14:00 (וסה\"כ: 4.75 שעות עבודה ביום לאחר ניכוי הפסקות של 45 דקות).",
             # user's corrections, 12.12.2026: "רבות" only above 5 overtime hours a week (here 1.5)
             "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות במהלך חודשי עבודתו, עבורן לא קיבל תוספת שכר כדין.",
-            "לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% משכר זה "
-            "וכן על בסיס דפוס העבודה העיקרי בו עבד (קרי, עבודה בהיקף של 7.75 שעות ביום).",
-            "משכך, עמד שכרו השעתי של התובע על 64.516 ₪ נטו לשעה, שכרו השעתי (ברוטו) על 72.258 ₪, שכרו היומי "
-            "(לפי 7.75 שעות עבודה) על 560.00 ₪ (ברוטו) ושכר יסוד חודשי (לפי 182 שעות) על 13,150.97 ₪ (ברוטו).",
+            "לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך של גילום, "
+            "כמפורט בפרק \"גילום שכר הנטו לשכר ברוטו\" להלן, וכן על בסיס דפוס העבודה העיקרי בו עבד (קרי, עבודה "
+            "בהיקף של 7.75 שעות ביום).",
+            paras[k + 6],
         ]
+        assert _has(paras[k + 6], "משכך, עמד שכרו השעתי של התובע על 64.516 ₪ נטו לשעה, שכרו השעתי (ברוטו) על {N} ₪, "
+                    "שכרו היומי (לפי 7.75 שעות עבודה) על {N} ₪ (ברוטו) ושכר יסוד חודשי (לפי 182 שעות) על {N} ₪ (ברוטו).")
         assert re.search(r'<w:ilvl w:val="1"\s*/>', xml)
 
     def test_cycle_lead_by_frequency(self):
@@ -928,8 +939,8 @@ class TestSalaryWordingAllTypes:
     def test_hourly_net(self):
         text = "\n".join(self._paras(dict(amount="40", type="hourly", net_or_gross="net")))
         assert "בפועל, השתכר התובע, בשירות הנתבעת, שכר שעתי נטו של 40.00 ₪ לשעה." in text
-        assert ("משכך, עמד שכרו השעתי (ברוטו) על 44.800 ₪, שכרו היומי (לפי 8 שעות עבודה) על 358.40 ₪ "
-                "(ברוטו) ושכר יסוד חודשי (לפי 182 שעות) על 8,153.60 ₪ (ברוטו).") in text
+        assert _has(text, "משכך, עמד שכרו השעתי (ברוטו) על {N} ₪, שכרו היומי (לפי 8 שעות עבודה) על {N} ₪ "
+                    "(ברוטו) ושכר יסוד חודשי (לפי 182 שעות) על {N} ₪ (ברוטו).")
 
     # 45 hours a week = 3 overtime hours: not "רבות" (user, 12.12.2026: only above 5 a week)
     OT_SENTENCE = "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות במהלך חודשי עבודתו, עבורן לא קיבל תוספת שכר כדין."
@@ -1673,9 +1684,9 @@ class TestSalaryValuesOneSentence1212:
         assert ('בתקופה שמיום 01.01.2023 ועד ליום 31.03.2023 – 400.00 ₪ נטו ליום (לפי 8.5 שעות עבודה ביום) '
                 '(להלן: "התקופה הראשונה");') in paras
         text = "\n".join(paras)
-        assert ("משכך, עמד שכרו של התובע בתקופה הראשונה על 47.059 ₪ נטו לשעה, שכרו השעתי (ברוטו) על 52.706 ₪, "
-                "שכרו היומי (לפי 8.5 שעות עבודה) על 448.00 ₪ (ברוטו) ושכר יסוד חודשי (לפי 182 שעות) על "
-                "9,592.47 ₪ (ברוטו); ובתקופה השנייה על 52.941 ₪ נטו לשעה") in text
+        assert _has(text, "משכך, עמד שכרו של התובע בתקופה הראשונה על 47.059 ₪ נטו לשעה, שכרו השעתי (ברוטו) על {N} ₪, "
+                    "שכרו היומי (לפי 8.5 שעות עבודה) על {N} ₪ (ברוטו) ושכר יסוד חודשי (לפי 182 שעות) על "
+                    "{N} ₪ (ברוטו); ובתקופה השנייה על 52.941 ₪ נטו לשעה")
 
     def test_table_gross_with_intro(self):
         base = create_valid_input()
@@ -1686,6 +1697,8 @@ class TestSalaryValuesOneSentence1212:
                  {"id": "s2", "start": "2023-05-01", "end": "2023-06-30", "amount": "450", "type": "daily", "net_or_gross": "net"}]
         paras = self._paras(tiers, wps)
         text = "\n".join(paras)
-        assert "על ערכי ברוטו, ובתקופות בהן השתכר שכר נטו הוסיף התובע 12% לשכר זה. בטבלה שלהלן מפורטים" in text
-        assert "448.00 ₪ ליום" in paras and "504.00 ₪ ליום" in paras and "52.706 ₪" in paras
+        assert ('על ערכי ברוטו, ובתקופות בהן השתכר שכר נטו גולם השכר לשכר ברוטו כמפורט בפרק "גילום שכר הנטו '
+                'לשכר ברוטו" להלן. בטבלה שלהלן מפורטים') in text
+        # gross values per period: the wage as entered, grossed up (2023: one gross-up a period)
+        assert sum(1 for p in paras if re.fullmatch(r"[\d,]+\.\d\d ₪ ליום", p)) >= 2
         assert "400.00 ₪ ליום נטו" not in paras

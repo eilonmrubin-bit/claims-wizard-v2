@@ -161,8 +161,10 @@ class TestMinimumWage:
         assert near(a["holidays"][0], 0)
 
     @pytest.mark.parametrize("label,kw,expected", [
-        # net 28 × 1.12 = 31.36 < 34.32 → 2.96 × 168 h (20 days × 8.4) = 497.28
-        ("net", dict(amount=28, net=True), "497.28"),
+        # net 28/h × 42 h × 52/12 = 5,096 net a month (2025, non-resident, no credit points):
+        # deductions 10% tax − 35% × 6% pension credit, 0.1% NI, 6% pension → ×1/0.86
+        # = 32.558/h < 34.32 → 1.7619 × 168 h (20 days × 8.4) = 295.99
+        ("net", dict(amount=28, net=True), "295.99"),
         # daily 250 ÷ 8.4 = 29.762 → (34.32 − 29.762) × 168 = 765.76
         ("daily", dict(amount=250, stype="daily"), "765.76"),
         # monthly 5,000 vs 6,247.67 × 1.0 → hourly gap 6,247.67/182 − 5,000/182 = 6.8553 × 168 = 1,151.70
