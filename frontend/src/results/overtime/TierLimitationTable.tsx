@@ -3,6 +3,7 @@ import { ResultTable as Table } from '../ResultTable';
 import type { PartialMonth, ShiftData } from '../types';
 import { formatCurrency, formatHours } from '../format';
 import { type TierLimitationRow, tierLimitationRows } from './tierLimitation';
+import { claimText } from './helpers';
 
 const hours = (v: number) => <span className="ltr-number">{formatHours(v)}</span>;
 const amount = (v: number, record: TierLimitationRow, strong: boolean) =>
@@ -27,7 +28,7 @@ export const TierLimitationTable: React.FC<{
     <Table<TierLimitationRow>
       className="tier-limitation-table"
       dataSource={rows}
-      rowKey="tier"
+      rowKey="key"
       pagination={false}
       size="small"
       columns={[
@@ -38,6 +39,11 @@ export const TierLimitationTable: React.FC<{
           render: (tier: string, record: TierLimitationRow) => (
             <Tag color={record.color} style={{ fontSize: '1em' }}>{tier}</Tag>
           ),
+        },
+        {
+          title: 'נתבע לכל שעה',
+          key: 'claim',
+          render: (_: unknown, record: TierLimitationRow) => claimText(record),
         },
         {
           title: 'לפני התיישנות',
@@ -60,10 +66,11 @@ export const TierLimitationTable: React.FC<{
         <Table.Summary>
           <Table.Summary.Row style={{ background: 'rgba(154, 123, 47, 0.1)' }}>
             <Table.Summary.Cell index={0}><strong>סה״כ</strong></Table.Summary.Cell>
-            <Table.Summary.Cell index={1}><strong className="ltr-number" style={muted}>{formatHours(sum('hoursBefore'))}</strong></Table.Summary.Cell>
-            <Table.Summary.Cell index={2}><strong className="ltr-number" style={muted}>{formatCurrency(totalClaim)}</strong></Table.Summary.Cell>
-            <Table.Summary.Cell index={3}><strong className="ltr-number">{formatHours(sum('hoursAfter'))}</strong></Table.Summary.Cell>
-            <Table.Summary.Cell index={4}><strong className="ltr-number" style={{ color: 'var(--c-accent)' }}>{formatCurrency(afterLimitation)}</strong></Table.Summary.Cell>
+            <Table.Summary.Cell index={1}></Table.Summary.Cell>
+            <Table.Summary.Cell index={2}><strong className="ltr-number" style={muted}>{formatHours(sum('hoursBefore'))}</strong></Table.Summary.Cell>
+            <Table.Summary.Cell index={3}><strong className="ltr-number" style={muted}>{formatCurrency(totalClaim)}</strong></Table.Summary.Cell>
+            <Table.Summary.Cell index={4}><strong className="ltr-number">{formatHours(sum('hoursAfter'))}</strong></Table.Summary.Cell>
+            <Table.Summary.Cell index={5}><strong className="ltr-number" style={{ color: 'var(--c-accent)' }}>{formatCurrency(afterLimitation)}</strong></Table.Summary.Cell>
           </Table.Summary.Row>
         </Table.Summary>
       )}

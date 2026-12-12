@@ -90,39 +90,58 @@ export const calcHoursSummary = (shifts: ShiftData[]) => {
 
 // Aggregate hours by tier across all shifts
 export interface TierSummary {
+  /** Row key: the tier, split by what is claimed for it */
+  key: string;
+  /** The overtime tier ("125%", "150% (מנוחה)") */
   tier: string;
+  /** The tier's rate in percent (125, 150 ...) */
+  ratePct: number;
+  /** The hour itself was not paid (global pay): the whole rate is claimed, not the premium only */
+  fullHour: boolean;
   hours: number;
   amount: number;
   color: string;
 }
 
+const RATE_PCT: Record<string, number> = {
+  '100%': 100, '125%': 125, '150%': 150, '150% (מנוחה)': 150, '175% (מנוחה)': 175, '200% (מנוחה)': 200,
+};
+
+/** What is claimed for each hour of a tier row: nothing (paid), the premium only, or the hour and the premium */
+export const claimText = (row: Pick<TierSummary, 'tier' | 'ratePct' | 'fullHour'>): string => {
+  if (row.tier === '100%') return 'שולם בשכר';
+  return row.fullHour ? `השעה והתוספת (${row.ratePct}%)` : `התוספת בלבד (${row.ratePct - 100}%)`;
+};
+
+/** The claimed share of the hourly wage for a tier row (1.25 for the hour and the premium, 0.25 for the premium) */
+export const claimMultiplier = (row: Pick<TierSummary, 'tier' | 'ratePct' | 'fullHour'>): number =>
+  row.tier === '100%' ? 0 : (row.fullHour ? row.ratePct : row.ratePct - 100) / 100;
+
 export const aggregateByTier = (shifts: ShiftData[]): TierSummary[] => {
-  const tierMap: Record<string, { hours: number; amount: number; color: string }> = {};
+  const tierMap: Record<string, TierSummary> = {};
 
   shifts.forEach((shift) => {
     if (shift.pricing_breakdown) {
       shift.pricing_breakdown.forEach((item) => {
         const label = getTierLabel(item.tier, item.in_rest);
-        const color = getTierColor(item.tier, item.in_rest);
-        if (!tierMap[label]) {
-          tierMap[label] = { hours: 0, amount: 0, color };
+        // Global pay: the hour was never paid, so the whole rate is claimed (backend marks it)
+        const fullHour = !!item.unpaid_base;
+        const key = `${label}|${fullHour ? 'full' : 'premium'}`;
+        if (!tierMap[key]) {
+          tierMap[key] = {
+            key, tier: label, ratePct: RATE_PCT[label] ?? 100, fullHour,
+            hours: 0, amount: 0, color: getTierColor(item.tier, item.in_rest),
+          };
         }
-        tierMap[label].hours += item.hours;
-        tierMap[label].amount += item.claim_amount;
+        tierMap[key].hours += item.hours;
+        tierMap[key].amount += item.claim_amount;
       });
     }
   });
 
-  // Sort by percentage (regular first, then rest)
+  // Sort by percentage (regular first, then rest); in each tier the premium-only row first
   const order = ['100%', '125%', '150%', '150% (מנוחה)', '175% (מנוחה)', '200% (מנוחה)'];
-  return order
-    .filter((tier) => tierMap[tier])
-    .map((tier) => ({
-      tier,
-      hours: tierMap[tier].hours,
-      amount: tierMap[tier].amount,
-      color: tierMap[tier].color,
-    }));
+  return order.flatMap((tier) => [tierMap[`${tier}|premium`], tierMap[`${tier}|full`]].filter(Boolean));
 };
 
 // Period summary for overtime
@@ -139,7 +158,30 @@ export interface PeriodOvertimeSummary {
   otHours: number;
   totalClaim: number;
   completionAmount: number; // (hourly_wage - salary_input) * regular_hours if minimum_applied
+  /** Global pay: a sentence on why the hour itself is claimed too (empty when not global) */
+  globalNote: string;
 }
+
+const hrsText = (h: number): string => h.toFixed(2).replace(/\.?0+$/, '');
+
+/**
+ * Global pay: why the whole hour is claimed and not the premium only, in plain words.
+ * Empty when no hour of the period was unpaid.
+ */
+export const globalPayNote = (
+  shifts: ShiftData[],
+  salaryType: string | undefined,
+  dayHours: number | null | undefined,
+): string => {
+  const any = shifts.some((sh) => sh.pricing_breakdown?.some((pb) => pb.unpaid_base));
+  if (!any) return '';
+  if (salaryType === 'daily' || salaryType === 'per_shift') {
+    const what = salaryType === 'daily' ? 'השכר היומי' : 'השכר למשמרת';
+    const day = dayHours ? ` של ${hrsText(dayHours)} שעות` : '';
+    return `השכר בתקופה זו גלובלי. ${what} שילם לכל היותר על יום עבודה מלא${day}, ולכן על כל שעה שמעבר לכך נתבע מלוא ערך השעה ועוד התוספת, ולא התוספת בלבד.`;
+  }
+  return 'השכר בתקופה זו גלובלי. השכר החודשי שילם רק על השעות הרגילות, ולכן על כל שעה נוספת נתבע מלוא ערך השעה ועוד התוספת, ולא התוספת בלבד.';
+};
 
 /** Threshold reason with the eve's name: "ערב מנוחה – ערב יום כיפור" */
 export const thresholdReasonText = (shift: ShiftData): string => {

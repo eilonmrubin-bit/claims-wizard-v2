@@ -679,3 +679,25 @@ def _monthly_grouped_sheet(wb, ctx, *, right_id, name, title, method, items, lim
     return rs, full, claim
 
 
+
+
+# =============================================================================
+# Overtime columns: the tier (125%) apart from what is claimed for it
+# =============================================================================
+
+OT_CLAIM_PARAM = "שיעור נתבע:"
+OT_GLOBAL_LINE = ("בתקופה שבה השכר גלובלי, השכר לא שילם על השעות הנוספות. לכן נתבע עליהן מלוא ערך השעה "
+                  "ועוד התוספת (למשל 125%), ולא התוספת בלבד (25%).")
+
+
+def ot_full_hour(rate: float, claim: float) -> bool:
+    """Global pay: the whole hour is claimed (125%), not the premium only (25%)."""
+    return claim >= rate - 1e-9
+
+
+def ot_column_label(in_rest: bool, rate: float, claim: float, any_full: bool) -> str:
+    """"שעות 125%"; when the sheet has global pay, also what is claimed for them."""
+    label = f"שעות {round(rate * 100)}%" + (" במנוחה השבועית" if in_rest else "")
+    if any_full:
+        label += " – השעה והתוספת" if ot_full_hour(rate, claim) else " – התוספת בלבד"
+    return label

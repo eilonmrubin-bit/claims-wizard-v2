@@ -626,6 +626,8 @@ export interface PeriodMonthRecord {
   tariff_monthly?: number | null;
   industry_min_monthly?: number | null;
   industry_min_hourly?: number | null;
+  /** Global daily / per-shift wage: the hours of a full day it pays for (8.4 / 8) */
+  daily_pay_covers_hours?: number | null;
   /** Daily / per-shift wage by the regular day, but no day length holds a majority of the pattern's days */
   no_regular_day?: boolean;
   minimum_gap: number;

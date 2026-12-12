@@ -3,7 +3,7 @@ import { Statistic, Tag, Row, Col, Typography, Collapse, Pagination, Space } fro
 import { ResultTable as Table } from '../ResultTable';
 import type { ShiftData, EffectivePeriodData, PeriodMonthRecord } from '../types';
 import { formatCurrency, formatHours, formatMonth, numberFormatter } from '../format';
-import { type TierSummary, aggregateByTier, type PeriodOvertimeSummary } from './helpers';
+import { type TierSummary, aggregateByTier, claimMultiplier, claimText, globalPayNote, type PeriodOvertimeSummary } from './helpers';
 import { monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
@@ -36,15 +36,22 @@ const tierColumn = {
   ),
 };
 
+const claimColumn = {
+  title: 'נתבע לכל שעה',
+  key: 'claim',
+  render: (_: unknown, record: TierSummary) => claimText(record),
+};
+
+/** Global pay: why the hour itself is claimed too */
+const GlobalNote: React.FC<{ text: string }> = ({ text }) => (
+  text ? <p style={{ margin: '0 0 12px', color: 'var(--c-text-2)' }}>{text}</p> : null
+);
+
 const hoursColumn = {
   title: 'שעות',
   dataIndex: 'hours',
   key: 'hours',
   render: (v: number) => <span className="ltr-number">{formatHours(v)}</span>,
-};
-
-const rateMap: Record<string, number> = {
-  '100%': 1.0, '125%': 1.25, '150%': 1.5, '175%': 1.75, '200%': 2.0,
 };
 
 /** Hours statistics row */
@@ -69,33 +76,36 @@ const HoursStats: React.FC<{ shiftsCount: number; summary: Pick<PeriodOvertimeSu
 const PeriodContent: React.FC<{ summary: PeriodOvertimeSummary; shiftsCount: number }> = ({ summary, shiftsCount }) => (
   <div>
     <HoursStats shiftsCount={shiftsCount} summary={summary} />
+    <GlobalNote text={summary.globalNote} />
     <Table
       dataSource={summary.tierSummary}
       columns={[
         tierColumn,
+        claimColumn,
         hoursColumn,
         {
-          title: 'תעריף שעתי',
+          title: 'סכום לשעה',
           key: 'rate',
           render: (_: unknown, record: TierSummary) => {
-            const rate = (rateMap[record.tier] || 1.0) * summary.hourlyWage;
-            return <span className="ltr-number">{formatCurrency(rate)}</span>;
+            if (record.tier === '100%') return null;
+            return <span className="ltr-number">{formatCurrency(claimMultiplier(record) * summary.hourlyWage)}</span>;
           },
         },
         amountColumn,
       ]}
-      rowKey="tier"
+      rowKey="key"
       pagination={false}
       size="small"
       summary={() => (
         <Table.Summary>
           <Table.Summary.Row style={{ background: 'rgba(154, 123, 47, 0.1)' }}>
             <Table.Summary.Cell index={0}><strong>סה״כ תקופה</strong></Table.Summary.Cell>
-            <Table.Summary.Cell index={1}>
+            <Table.Summary.Cell index={1}></Table.Summary.Cell>
+            <Table.Summary.Cell index={2}>
               <strong className="ltr-number">{formatHours(summary.tierSummary.reduce((sum, t) => sum + t.hours, 0))}</strong>
             </Table.Summary.Cell>
-            <Table.Summary.Cell index={2}></Table.Summary.Cell>
-            <Table.Summary.Cell index={3}>
+            <Table.Summary.Cell index={3}></Table.Summary.Cell>
+            <Table.Summary.Cell index={4}>
               <strong className="ltr-number" style={{ color: 'var(--c-accent)' }}>{formatCurrency(summary.totalClaim)}</strong>
             </Table.Summary.Cell>
           </Table.Summary.Row>
@@ -182,6 +192,7 @@ export const OvertimeSummaryTab: React.FC<{
         otHours,
         totalClaim: periodClaim,
         completionAmount,
+        globalNote: globalPayNote(periodShifts, pmrs[0]?.salary_input_type, pmrs[0]?.daily_pay_covers_hours),
       };
     });
     return { shiftsByPeriod: byPeriod, periodSummaries: summaries };
@@ -206,6 +217,7 @@ export const OvertimeSummaryTab: React.FC<{
       totalHours: shifts.reduce((sum, s) => sum + s.net_hours, 0),
       regularHours: shifts.reduce((sum, s) => sum + s.regular_hours, 0),
       otHours: shifts.reduce((sum, s) => sum + s.ot_tier1_hours + s.ot_tier2_hours, 0),
+      globalNote: globalPayNote(shifts, periodMonthRecords[0]?.salary_input_type, periodMonthRecords[0]?.daily_pay_covers_hours),
     };
 
     return (
@@ -213,21 +225,23 @@ export const OvertimeSummaryTab: React.FC<{
         <HoursStats shiftsCount={shifts.length} summary={summary} prefix />
 
         <Title level={5} style={{ color: 'var(--c-text-2)', marginBottom: 16 }}>פירוט לפי דרגה</Title>
+        <GlobalNote text={summary.globalNote} />
         {tierLimitation ?? (
           <Table
             dataSource={summary.tierSummary}
-            columns={[tierColumn, hoursColumn, amountColumn]}
-            rowKey="tier"
+            columns={[tierColumn, claimColumn, hoursColumn, amountColumn]}
+            rowKey="key"
             pagination={false}
             size="small"
             summary={() => (
               <Table.Summary>
                 <Table.Summary.Row style={{ background: 'rgba(154, 123, 47, 0.1)' }}>
                   <Table.Summary.Cell index={0}><strong>סה״כ</strong></Table.Summary.Cell>
-                  <Table.Summary.Cell index={1}>
+                  <Table.Summary.Cell index={1}></Table.Summary.Cell>
+                  <Table.Summary.Cell index={2}>
                     <strong className="ltr-number">{formatHours(summary.tierSummary.reduce((sum, t) => sum + t.hours, 0))}</strong>
                   </Table.Summary.Cell>
-                  <Table.Summary.Cell index={2}>
+                  <Table.Summary.Cell index={3}>
                     <strong className="ltr-number" style={{ color: 'var(--c-accent)' }}>{formatCurrency(totalClaim)}</strong>
                   </Table.Summary.Cell>
                 </Table.Summary.Row>
@@ -256,6 +270,7 @@ export const OvertimeSummaryTab: React.FC<{
         <Space wrap size={[12, 4]}>
           <strong>תקופה {idx + 1}: {summary.firstMonth} — {summary.lastMonth}</strong>
           <span>שכר שעתי: {formatCurrency(summary.hourlyWage)}</span>
+          {summary.globalNote && <span>שכר גלובלי</span>}
           {summary.minimumApplied && (
             <span style={{ color: 'var(--c-danger)' }}>(מינימום, קלט {formatCurrency(summary.salaryInputAmount)})</span>
           )}

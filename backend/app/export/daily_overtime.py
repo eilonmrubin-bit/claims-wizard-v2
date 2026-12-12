@@ -13,6 +13,7 @@ import math
 from datetime import datetime
 
 from .layout import (
+    OT_CLAIM_PARAM, OT_GLOBAL_LINE, ot_column_label, ot_full_hour,
     A_NUM, A_RIGHT, B_CELL, B_TOTAL, F_BODY, F_BOLD, FILL_OUT, FILL_TOTAL, FMT_DATE, FMT_MONEY,
     FMT_NUM2, FMT_PCT0, Col, Ctx, RightSheet, month_bounds,
 )
@@ -70,18 +71,20 @@ def sheet_overtime_daily(wb, ctx: Ctx) -> RightSheet | None:
                     key=lambda c: (c[0], c[1], c[2]))
     if not combos:
         return None
+    any_full = any(ot_full_hour(rate, claim) for _, rate, claim in combos)
 
     rs = RightSheet(wb, "שעות נוספות", "שעות נוספות", ctx)
     rs.header([
         "שורה לכל משמרת: שעות הכניסה והיציאה, ההפסקות, השעות נטו, הסף היומי, והשעות בכל קטגוריית שעות נוספות.",
-        "סכום המשמרת = השכר השעתי × מספר השעות בכל קטגוריית שעות נוספות × שיעור ההפרש הנתבע.",
+        "סכום המשמרת = השכר השעתי × מספר השעות בכל קטגוריית שעות נוספות × השיעור הנתבע.",
         "שעות נוספות שבועיות: שעות שמעל 42 בשבוע, שהפכו לשעות נוספות אף שלא עברו את הסף היומי.",
         "אחרי כל חודש מופיע סיכום החודש והסכום לתביעה.",
+        *([OT_GLOBAL_LINE] if any_full else []),
     ], ctx.lim_line("general"))
 
     has_weekly = any(float(s.get("weekly_ot_hours") or 0) for s in shifts)
     cols = [
-        Col("date", "תאריך", 11.5, FMT_DATE, param="הפרש נתבע:"),
+        Col("date", "תאריך", 11.5, FMT_DATE, param=OT_CLAIM_PARAM),
         Col("dow", "יום", 7),
         Col("in", "כניסה", 12),
         Col("out", "יציאה", 12),
@@ -96,7 +99,7 @@ def sheet_overtime_daily(wb, ctx: Ctx) -> RightSheet | None:
     for i, (in_rest, rate, claim) in enumerate(combos):
         k = f"h{i}"
         hkeys.append((k, (in_rest, rate, claim)))
-        label = f"שעות {round(rate * 100)}%" + (" במנוחה השבועית" if in_rest else "")
+        label = ot_column_label(in_rest, rate, claim, any_full)
         cols.append(Col(k, label, 10, FMT_NUM2, total=True, param=claim, param_fmt=FMT_PCT0))
     cols += [Col("wage", "שכר שעתי (₪)", 10, FMT_MONEY),
              Col("amount", "סכום (₪)", 12, FMT_MONEY, total=True),

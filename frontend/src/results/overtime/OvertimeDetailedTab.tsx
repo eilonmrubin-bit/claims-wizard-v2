@@ -121,7 +121,7 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
                 <Tag key={idx} color={getTierColor(item.tier, item.in_rest)} style={{ marginBottom: 4 }}>
                   {formatNumber(item.hours, 2)}ש׳ × {formatCurrency(item.hourly_wage)} × {item.unpaid_base ? `${Math.round(item.claim_multiplier * 100)}%` : getClaimLabel(item.tier, item.in_rest)}
                   {item.in_rest && ` (${restText(shift)})`}
-                  {item.unpaid_base && ' (לא שולם בשכר היומי)'}
+                  {item.unpaid_base && ' (כולל השעה עצמה, שלא שולמה בשכר)'}
                   {' = '}
                   {formatCurrency(item.claim_amount)}
                 </Tag>
