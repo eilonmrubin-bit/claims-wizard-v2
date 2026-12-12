@@ -12,6 +12,7 @@ No legal rule is computed here: everything comes from the SSOT.
 
 from __future__ import annotations
 import io
+import math
 from datetime import date
 
 from openpyxl import Workbook
@@ -151,7 +152,7 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
         "כל סכום בטבלה זו מקושר לגיליון החישוב של הרכיב (לחיצה על שם הרכיב פותחת אותו).",
         "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.",
         "מוצגת תקופת התביעה בלבד. בחודש או בשנה שרק חלקם בתקופת התביעה, מוצג רק החלק שבתוכה.",
-        "\"ניכוי\" – סכומים ששולמו או הופקדו ע\"י המעסיק ונוכו מהרכיב.",
+        *(["\"ניכוי\" – סכומים ששולמו או הופקדו ע\"י המעסיק ונוכו מהרכיב."] if has_ded else []),
         *([("ותק: זכויות שנקבעות לפי ותק (חופשה, הבראה ועוד) נספרות לפי הוותק מתחילת העבודה אצל המעסיק, "
             "ובענף שבו הוותק ענפי לפי כל העבודה בענף, גם לפני תקופת התביעה. לכן בגיליונות הזכויות "
             "מופיעות רק שנות הוותק שחלות בתקופת התביעה, ובטבלה שמשמאל לטבלת החישוב רק הערכים שלהן.")]
@@ -163,7 +164,7 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
         c = ws.cell(r, 1, t)
         c.font = F_NOTE
         c.alignment = A_RIGHT
-        ws.row_dimensions[r].height = 30 if len(t) > 70 else 18
+        ws.row_dimensions[r].height = 15 * math.ceil(len(t) / 90) + 4
         r += 1
     ws.print_area = f"A1:E{r}"
     setup_print(ws, False, ctx, "סיכום", ctx.prefix)
