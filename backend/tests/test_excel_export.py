@@ -123,6 +123,29 @@ class TestAlternativesExport:
                  if isinstance(c.value, str)]
         assert not any("חלופ" in t for t in texts)
 
+    def test_net_salary_adds_net_as_gross_sheet_first(self):
+        data = create_valid_input()
+        for t in data["salary_tiers"]:
+            t["net_or_gross"] = "net"
+        data.update(termination_reason="fired", overtime_alternatives=ALTERNATIVES)
+        ssot = client.post("/calculate", json=data).json()["ssot"]
+        assert ssot["net_as_gross_alternative"]
+        response = client.post("/export/excel/alternatives", json={"ssot": ssot})
+        assert response.status_code == 200
+        wb = load_workbook(io.BytesIO(response.content))
+        assert wb.sheetnames == ["נטו כברוטו", "השוואה", "חלופה 1", "חלופה 2"]
+        # without overtime alternatives the file holds the net/gross sheet alone
+        data["overtime_alternatives"] = []
+        ssot = client.post("/calculate", json=data).json()["ssot"]
+        response = client.post("/export/excel/alternatives", json={"ssot": ssot})
+        assert response.status_code == 200
+        assert load_workbook(io.BytesIO(response.content)).sheetnames == ["נטו כברוטו"]
+        # never in the court appendix
+        _, wb = _export(ssot)
+        texts = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row
+                 if isinstance(c.value, str)]
+        assert not any("כברוטו" in t or "חלופ" in t for t in texts)
+
     def test_no_alternatives_returns_hebrew_400(self):
         ssot = _computed_ssot(termination_reason="fired")
         response = client.post("/export/excel/alternatives", json={"ssot": ssot})

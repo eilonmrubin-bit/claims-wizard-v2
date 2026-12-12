@@ -808,6 +808,24 @@ SSOT.overtime_alternatives: List<{
 
 **לעולם לא** נכנס ל-claim_summary, לכתב התביעה או לנספח החישובים.
 
+### תחשיב חלופי נטו כברוטו (לא חלק מהסיכום)
+
+```
+SSOT.net_as_gross_alternative: {         // null כשאין מדרגת שכר נטו (salary-conversion/SKILL.md)
+  total_legal: decimal                   // claim_summary.total_after_deductions
+  total_alternative: decimal             // אותו תיק, כשהנטו נחשב כברוטו (בלי 12%)
+  difference: decimal                    // total_alternative − total_legal
+  per_right: List<{
+    right_id: string
+    name: string
+    legal: decimal                       // after_deductions בתביעה
+    alternative: decimal                 // after_deductions בחלופה
+  }>
+}?
+```
+
+**לעולם לא** נכנס ל-claim_summary, לכתב התביעה או לנספח החישובים.
+
 ---
 
 ## שאילתות נפוצות — איך מגיעים למידע

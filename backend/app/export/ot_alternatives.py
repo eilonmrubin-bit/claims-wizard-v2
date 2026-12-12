@@ -8,6 +8,9 @@ file, never part of the court appendix. Input is the serialized SSOT from /calcu
     offset of overtime already paid.
 Monthly amounts come from SSOT.overtime_alternatives (computed per pricing row in the
 pipeline); totals, differences and limitation are Excel formulas.
+  * "נטו כברוטו" (first, when a salary was entered as net): the whole claim per right as
+    claimed (net + 12%) beside the same claim with the net amount taken as gross
+    (SSOT.net_as_gross_alternative, salary-conversion/SKILL.md §Net/gross alternative).
 """
 
 from __future__ import annotations
@@ -167,22 +170,139 @@ def _comparison_sheet(ws, ctx: Ctx, legal: dict, alts: list[dict], sheets: list[
     setup_print(ws, True, ctx, "השוואה", PREFIX)
 
 
+NET_SHEET = "נטו כברוטו"
+TIER_TYPES = {"hourly": "שעתי", "daily": "יומי", "monthly": "חודשי", "per_shift": "למשמרת"}
+
+
+def _fmt_date(iso: str | None) -> str:
+    if not iso:
+        return ""
+    y, m, d = str(iso)[:10].split("-")
+    return f"{d}.{m}.{y}"
+
+
+def _head_row(ws, r: int, heads: list[str]):
+    for i, h in enumerate(heads, start=1):
+        c = ws.cell(r, i, h)
+        c.font = F_HEAD
+        c.fill = FILL_HEAD
+        c.border = B_HEAD
+        c.alignment = A_CENTER
+    ws.row_dimensions[r].height = 30
+
+
+def _net_as_gross_sheet(ws, ctx: Ctx, ssot: dict):
+    """Per right: as claimed (net + 12%) beside the claim with the net amount taken as gross."""
+    alt = ssot["net_as_gross_alternative"]
+    ws.sheet_view.rightToLeft = True
+    ws.sheet_view.showGridLines = False
+    widths = [36, 17, 17, 15, 12]
+    for i, w in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+    n = len(widths)
+    ws.merge_cells(f"A1:{get_column_letter(n)}1")
+    ws["A1"] = f"{PREFIX} – שכר נטו כברוטו"
+    ws["A1"].font = F_TITLE
+    ws["A1"].alignment = A_RIGHT
+    ws.row_dimensions[1].height = 27
+    ws.merge_cells(f"A2:{get_column_letter(n)}2")
+    parties_cell(ws["A2"], ctx.case_line)
+    ws["A2"].alignment = A_RIGHT
+    _warning_row(ws, 3, n)
+    r = 5
+    for t in ["בכתב התביעה שכר שהוזן כנטו הוגדל ב-12% כדי להגיע לברוטו.",
+              "בחלופה זו אותו סכום נחשב כברוטו, בלי התוספת, וכל רכיבי התביעה חושבו מחדש."]:
+        ws.merge_cells(f"A{r}:{get_column_letter(n)}{r}")
+        c = ws.cell(r, 1, t)
+        c.font = F_BODY
+        c.alignment = A_RIGHT
+        r += 1
+    r += 1
+    # the salary tiers entered as net
+    _head_row(ws, r, ["מדרגת שכר", "השכר שהוזן (נטו)", "בכתב התביעה (+12%)", "בחלופה", ""])
+    ws.cell(r, 5).border = None
+    ws.cell(r, 5).fill = PatternFill()
+    r += 1
+    for t in (ssot["input"].get("salary_tiers") or []):
+        if t.get("net_or_gross") != "net":
+            continue
+        label = f"{TIER_TYPES.get(t.get('type'), '')}, מ-{_fmt_date(t.get('start'))} עד {_fmt_date(t.get('end'))}"
+        amount = float(t.get("amount") or 0)
+        for i, (v, f) in enumerate([(label, None), (amount, FMT_MONEY), (f"=B{r}*1.12", FMT_MONEY),
+                                    (f"=B{r}", FMT_MONEY)], start=1):
+            c = ws.cell(r, i, v)
+            c.font = F_BODY
+            c.border = B_CELL
+            c.alignment = A_RIGHT if i == 1 else A_NUM
+            if f:
+                c.number_format = f
+        r += 1
+    r += 1
+    _head_row(ws, r, ["רכיב", "בכתב התביעה (₪)", "נטו כברוטו (₪)", "הפרש (₪)", "מתוך התביעה"])
+    r += 1
+    first = r
+    for row in alt.get("per_right") or []:
+        vals = [row["name"], row["legal"], row["alternative"], f"=C{r}-B{r}",
+                f"=IF(B{r}=0,\"\",C{r}/B{r})"]
+        fmts = [None, FMT_MONEY, FMT_MONEY, FMT_MONEY, FMT_PCT1]
+        for i, (v, f) in enumerate(zip(vals, fmts), start=1):
+            c = ws.cell(r, i, v)
+            c.font = F_BODY
+            c.border = B_CELL
+            c.alignment = A_RIGHT if i == 1 else A_NUM
+            if f:
+                c.number_format = f
+        r += 1
+    last = r - 1
+    vals = ["סך התביעה", f"=SUM(B{first}:B{last})", f"=SUM(C{first}:C{last})", f"=C{r}-B{r}",
+            f"=IF(B{r}=0,\"\",C{r}/B{r})"]
+    for i, (v, f) in enumerate(zip(vals, [None, FMT_MONEY, FMT_MONEY, FMT_MONEY, FMT_PCT1]), start=1):
+        c = ws.cell(r, i, v)
+        c.font = F_BOLD
+        c.border = B_TOTAL
+        c.fill = FILL_FINAL
+        c.alignment = A_RIGHT if i == 1 else A_NUM
+        if f:
+            c.number_format = f
+    r += 2
+    for t in ["הסכומים אחרי התיישנות וניכויים, כמו בתביעה.",
+              "כל שאר נתוני התיק (תקופות, דפוסי עבודה, ניכויים) זהים לתביעה."]:
+        ws.merge_cells(f"A{r}:{get_column_letter(n)}{r}")
+        c = ws.cell(r, 1, t)
+        c.font = F_NOTE
+        c.alignment = A_RIGHT
+        r += 1
+    ws.print_area = f"A1:{get_column_letter(n)}{r}"
+    setup_print(ws, False, ctx, NET_SHEET, PREFIX)
+
+
 def build_alternatives(ssot: dict, today: date | None = None) -> tuple[bytes, list[str]]:
     """Return (xlsx bytes, problems). Raises ValueError when the case has no alternatives."""
     alts = ssot.get("overtime_alternatives") or []
-    if not alts:
-        raise ValueError("לא הוגדרו תחשיבים חלופיים ללקוח")
+    net_alt = ssot.get("net_as_gross_alternative")
+    if not alts and not net_alt:
+        raise ValueError("אין תחשיבים חלופיים ללקוח")
     ctx = Ctx(ssot, filter_period_by_window)
     ctx.rules_heading = False  # the negotiation file opens with its warning
     ot = ctx.summary.get("overtime") or {}
     legal_by_month = {tuple(m["month"]): m["claim_amount"]
                       for m in ((ssot.get("rights_results") or {}).get("overtime") or {}).get("monthly_breakdown") or []}
     paid = float((ssot["input"].get("deductions_input") or {}).get("overtime") or 0)
-    legal = {"hours": alts[0].get("ot_hours_total", 0), "full_amount": ot.get("full_amount", 0),
+    legal = {"hours": alts[0].get("ot_hours_total", 0) if alts else 0, "full_amount": ot.get("full_amount", 0),
              "after_deductions": ot.get("after_deductions", 0)}
     wb = Workbook()
-    cmp_ws = wb.active
-    cmp_ws.title = "השוואה"
+    first_ws = wb.active
+    if net_alt:
+        # the net/gross alternative comes first (user, 12.12.2026), then the overtime ones
+        first_ws.title = NET_SHEET
+        _net_as_gross_sheet(first_ws, ctx, ssot)
+    if not alts:
+        return _save(wb, ctx), []
+    if net_alt:
+        cmp_ws = wb.create_sheet("השוואה")
+    else:
+        cmp_ws = first_ws
+        cmp_ws.title = "השוואה"
     sheets = [_alternative_sheet(wb, ctx, a, legal_by_month, paid, i) for i, a in enumerate(alts, start=1)]
     problems = []
     for rs, a in zip(sheets, alts):
@@ -190,9 +310,13 @@ def build_alternatives(ssot: dict, today: date | None = None) -> tuple[bytes, li
         if abs(full - exp_full) > 0.005 or abs(claim - exp_claim) > 0.005:
             problems.append(f"{a.get('name')}: {full:.4f}/{claim:.4f} מול {exp_full:.4f}/{exp_claim:.4f}")
     _comparison_sheet(cmp_ws, ctx, legal, alts, sheets, ssot["claim_summary"]["total_after_deductions"])
+    return _save(wb, ctx), problems
+
+
+def _save(wb, ctx: Ctx) -> bytes:
     wb.properties.title = f"{PREFIX} – {ctx.case_line}"
     wb.properties.creator = "אשף התביעות"
     wb.calculation.fullCalcOnLoad = True
     buf = io.BytesIO()
     wb.save(buf)
-    return buf.getvalue(), problems
+    return buf.getvalue()

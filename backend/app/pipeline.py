@@ -6,6 +6,7 @@ reads from and writes to the SSOT. All other modules are pure functions.
 See docs/skills/claims-wizard-spec/PIPELINE.md for execution order.
 """
 
+import copy
 import logging
 from dataclasses import replace as dataclass_replace
 from calendar import monthrange
@@ -28,6 +29,10 @@ from .ssot import (
     SalaryType,
     SeveranceLimitationType,
     SeniorityMonthly,
+    ClaimSummary,
+    NetOrGross,
+    NetAsGrossAlternative,
+    NetAsGrossRight,
 )
 from .errors import PipelineError, PipelineResult, ValidationError
 
@@ -505,6 +510,45 @@ def _seniority_at_month_start(seniority_monthly: list[SeniorityMonthly]) -> list
             total_industry_years_cumulative=Decimal(sm.total_industry_cumulative - this_month) / Decimal("12"),
         ))
     return result
+
+
+def _net_as_gross_alternative(
+    ssot_input: SSOTInput, legal_summary: ClaimSummary, calculation_date: date | None,
+) -> NetAsGrossAlternative | None:
+    """The whole claim again, with every salary entered as net taken as gross (no +12%).
+
+    salary-conversion/SKILL.md §Net/gross alternative: negotiation only, never part of the
+    claim summary, the Word claim or the court appendix. None when no salary tier is net.
+    """
+    if not any(t.net_or_gross == NetOrGross.NET for t in ssot_input.salary_tiers):
+        return None
+    alt_input = copy.deepcopy(ssot_input)
+    for tier in alt_input.salary_tiers:
+        tier.net_or_gross = NetOrGross.GROSS
+    alt_input.overtime_alternatives = []
+    result = run_full_pipeline(alt_input, calculation_date)
+    if not result.success:
+        return None
+    alt_summary = result.ssot.claim_summary
+    legal_rows = {r.right_id: r for r in legal_summary.per_right}
+    alt_rows = {r.right_id: r for r in alt_summary.per_right}
+    order = [r.right_id for r in legal_summary.per_right]
+    order += [rid for rid in alt_rows if rid not in legal_rows]
+    per_right = []
+    for rid in order:
+        legal_row, alt_row = legal_rows.get(rid), alt_rows.get(rid)
+        legal = legal_row.after_deductions if legal_row else Decimal("0")
+        alternative = alt_row.after_deductions if alt_row else Decimal("0")
+        if legal == 0 and alternative == 0:
+            continue
+        per_right.append(NetAsGrossRight(
+            right_id=rid, name=(legal_row or alt_row).name, legal=legal, alternative=alternative))
+    return NetAsGrossAlternative(
+        total_legal=legal_summary.total_after_deductions,
+        total_alternative=alt_summary.total_after_deductions,
+        difference=alt_summary.total_after_deductions - legal_summary.total_after_deductions,
+        per_right=per_right,
+    )
 
 
 def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = None) -> PipelineResult:
@@ -1867,6 +1911,10 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 overtime_after_deductions=ot_row.after_deductions if ot_row else Decimal("0"),
                 overtime_deduction=ssot.input.deductions_input.get("overtime", Decimal("0")),
             )
+
+        # Step 5: Net/gross alternative (negotiation only, not in the summary)
+        ssot.net_as_gross_alternative = _net_as_gross_alternative(
+            ssot_input, ssot.claim_summary, calculation_date)
 
         # =====================================================================
         # Phase 4 - Display formatting

@@ -18,12 +18,13 @@ import {
   ArrowUpOutlined,
 } from '@ant-design/icons';
 import type { SSOTInput } from './types';
-import type { ClaimSummary, OvertimeAlternativeResult, OvertimeResult, ShiftData, WeekData, HolidaysResult, SeveranceResult, RecreationResult, VacationResult, PensionResult, TrainingFundResult, TravelResult, MealAllowanceResult, SeniorityBonusResult, IndustryAllowanceResult, LimitationResults, TotalEmployment, SeniorityTotals, DeductionResult, EffectivePeriodData, PeriodMonthRecord, MonthAggregate } from './results/types';
+import type { ClaimSummary, NetAsGrossAlternative, OvertimeAlternativeResult, OvertimeResult, ShiftData, WeekData, HolidaysResult, SeveranceResult, RecreationResult, VacationResult, PensionResult, TrainingFundResult, TravelResult, MealAllowanceResult, SeniorityBonusResult, IndustryAllowanceResult, LimitationResults, TotalEmployment, SeniorityTotals, DeductionResult, EffectivePeriodData, PeriodMonthRecord, MonthAggregate } from './results/types';
 import { SummaryCard } from './results/SummaryCard';
 import { RightsTable } from './results/RightsTable';
 import { SalaryBreakdown } from './results/SalaryBreakdown';
 import { JobScopeDisplay } from './results/JobScopeDisplay';
 import { OvertimeBreakdown } from './results/overtime/OvertimeBreakdown';
+import { AlternativesCard } from './results/AlternativesCard';
 import { HolidaysBreakdown } from './results/rights/HolidaysBreakdown';
 import { SeveranceBreakdown } from './results/rights/SeveranceBreakdown';
 import { RecreationBreakdown } from './results/rights/RecreationBreakdown';
@@ -77,6 +78,7 @@ interface ResultsViewProps {
     period_month_records?: PeriodMonthRecord[];
     month_aggregates?: MonthAggregate[];
     overtime_alternatives?: OvertimeAlternativeResult[];
+    net_as_gross_alternative?: NetAsGrossAlternative | null;
     input?: {
       case_metadata?: { case_name?: string };
       industry?: string;
@@ -112,6 +114,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
     period_month_records,
     month_aggregates,
     overtime_alternatives,
+    net_as_gross_alternative,
   } = ssot;
 
   // Extract limitation windows for passing to components
@@ -174,10 +177,6 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
             periodMonthRecords={period_month_records}
             claimAmount={claimFor('overtime')}
             afterLimitation={limitation_results?.per_right?.overtime?.claimable_amount}
-            alternatives={overtime_alternatives}
-            summary={claim_summary}
-            ssot={input ? withCurrentDetails(ssot, input) : ssot}
-            caseId={caseId}
             windowStart={generalWindow?.effective_window_start}
             partialMonths={limitation_results?.per_right?.overtime?.partial_months}
           />
@@ -392,6 +391,18 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
       {sortByRightsOrder(Object.keys(rightSections), id => id).map(id => (
         <Fragment key={id}>{rightSections[id]}</Fragment>
       ))}
+      {/* Alternative calculations: negotiation only, never in the claim (net/gross first, user 12.12.2026) */}
+      {(net_as_gross_alternative || (overtime_alternatives?.length ?? 0) > 0) && (
+        <div id="alternatives" data-nav-label="תחשיבים חלופיים" style={{ marginBottom: 24 }}>
+          <AlternativesCard
+            netAsGross={net_as_gross_alternative ?? null}
+            overtimeAlternatives={overtime_alternatives ?? []}
+            summary={claim_summary}
+            ssot={input ? withCurrentDetails(ssot, input) : ssot}
+            caseId={caseId}
+          />
+        </div>
+      )}
       {/* ח. Employment Details */}
       {(total_employment || seniority_totals) && (
         <div data-nav-label="פרטי העסקה וותק" style={{ marginBottom: 24 }}><EmploymentDetails employment={total_employment} seniority={seniority_totals} /></div>

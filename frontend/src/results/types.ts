@@ -51,6 +51,14 @@ export interface OvertimeAlternativeResult {
   monthly_breakdown: { month: [number, number]; claim_amount: number; ot_hours: number; ot_hours_counted: number }[];
 }
 
+// Net/gross alternative: the whole claim with the net salary taken as gross (no +12%)
+export interface NetAsGrossAlternative {
+  total_legal: number;
+  total_alternative: number;
+  difference: number;
+  per_right: { right_id: string; name: string; legal: number; alternative: number }[];
+}
+
 export interface OvertimeResult {
   total_claim: number;
   monthly_breakdown: OvertimeMonthlyBreakdown[];

@@ -35,6 +35,11 @@ export default function AlternativesSection({ formData, updateField }: Alternati
       <Typography.Paragraph type="secondary">
         התחשיבים החלופיים נועדו למשא ומתן בלבד, ואינם נכנסים לסכום התביעה.
       </Typography.Paragraph>
+      <Typography.Paragraph type="secondary">
+        {(formData.salary_tiers ?? []).some((t) => t.net_or_gross === 'net')
+          ? 'החלופה הראשונה, נטו כברוטו, מחושבת מעצמה כי הוזן שכר נטו. כאן מגדירים את חלופות השעות הנוספות שאחריה.'
+          : 'החלופה נטו כברוטו לא רלוונטית: כל השכר הוזן כברוטו. כאן מגדירים את חלופות השעות הנוספות.'}
+      </Typography.Paragraph>
       {otOff && <Typography.Paragraph type="secondary">שעות נוספות אינן מסומנות בזכויות הנתבעות, ולכן לא יחושבו חלופות.</Typography.Paragraph>}
       {alternatives.map((alt) => (
         <div key={alt.id} className="dynamic-list-item">

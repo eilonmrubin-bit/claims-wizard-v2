@@ -522,7 +522,7 @@ amount(row) = hourly(row) × mult(row) × counted_hours(row)
 
 **Output:** `SSOT.overtime_alternatives` (ssot/SKILL.md, layer 7): per alternative the monthly breakdown, total before / after limitation / after deductions, hours counted, and `claim_total_with_alternative` = `claim_summary.total_after_deductions − overtime.after_deductions + alternative.after_deductions` (the whole claim if overtime were settled on this alternative).
 
-**Display:** results → overtime → tab "תחשיבים חלופיים": legal vs. each alternative (amount after limitation, difference, % of the legal amount, whole claim with the alternative), marked "לא לכתב התביעה". Export: a separate Excel file, never inside the calculation appendix.
+**Display:** results → section "תחשיבים חלופיים" after the rights (12.12.2026: moved out of the overtime card; the net/gross alternative of salary-conversion/SKILL.md comes first, then these): legal vs. each alternative (amount after limitation, difference, % of the legal amount, whole claim with the alternative), marked "לא לכתב התביעה". Export: a separate Excel file, never inside the calculation appendix.
 
 ---
 

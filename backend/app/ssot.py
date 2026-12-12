@@ -890,6 +890,24 @@ class OvertimeAlternativeResult:
 
 
 @dataclass
+class NetAsGrossRight:
+    right_id: str = ""
+    name: str = ""
+    legal: Decimal = Decimal("0")        # claimed (after limitation and deductions), net + 12%
+    alternative: Decimal = Decimal("0")  # same, with the net amount taken as gross
+
+
+@dataclass
+class NetAsGrossAlternative:
+    """Net/gross alternative (salary-conversion/SKILL.md): the whole claim computed again with
+    every salary entered as net taken as gross (no +12%). Negotiation only, never in the claim."""
+    total_legal: Decimal = Decimal("0")
+    total_alternative: Decimal = Decimal("0")
+    difference: Decimal = Decimal("0")   # total_alternative − total_legal (≤ 0 as a rule)
+    per_right: list[NetAsGrossRight] = field(default_factory=list)
+
+
+@dataclass
 class HolidayEntry:
     name: str = ""
     hebrew_date: str = ""
@@ -1552,3 +1570,5 @@ class SSOT:
     claim_summary: ClaimSummary = field(default_factory=ClaimSummary)
     # Overtime alternative calculations (negotiation only, not in the summary)
     overtime_alternatives: list[OvertimeAlternativeResult] = field(default_factory=list)
+    # Net/gross alternative: None when no salary was entered as net (negotiation only)
+    net_as_gross_alternative: NetAsGrossAlternative | None = None
