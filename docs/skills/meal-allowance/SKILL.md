@@ -152,7 +152,11 @@ User's words: "כל עוד לא לן באתר העבודה - יש לשלם נס�
 Implemented in `main._sleeps_at_home` (home) and `pipeline.NO_TRAVEL_REDUCTION_PLACES` /
 `pipeline.NO_MEAL_ALLOWANCE_PLACES`; the travel and אש"ל modules themselves are unchanged.
 
-Claim wording: `home` → no lodging paragraph and no lodging sentences. Otherwise the lodging
+Claim wording: `home` (also no answer and no lodging periods = the form's default) → no lodging
+paragraph; instead, before the work pattern (user, 13.12.2026): "התובע לן בביתו ונסע מדי יום מביתו
+{לאתרי העבודה של הנתבעת (construction) | למקום העבודה} וחזרה[, בעלות יומית של X ₪], ועל חשבונו."
+(the daily cost only when `travel_daily_fare` is entered, wood/agriculture/gardening); the travel
+section refers to it ("כמפורט בסעיף N לעיל"). Otherwise the lodging
 paragraph says "התובע {הולן באתרי הנתבעת | לן בדירה שסופקה לו על ידי הנתבעת | לן בדירה ששכר על
 חשבונו} והיה שב לביתו ..." and the אש"ל section says "לן התובע {באתרי הנתבעת | בדירה שסופקה לו על
 ידי הנתבעת} לבקשת [הנתבעת ו/או מי מטעמה], ..." (not stated → "[באתר העבודה / בסמוך לאתר העבודה]").

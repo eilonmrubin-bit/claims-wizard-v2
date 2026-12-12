@@ -38,9 +38,10 @@ def _paragraphs(xml: str) -> list[str]:
 
 
 def _np(ps: list[str]) -> list[str]:
-    """Without the 'not paid at all' lines (TestNotPaid), for tests that look at neighbours."""
+    """Without the 'not paid at all' lines (TestNotPaid) and the slept-at-home sentence (the form's
+    default), for tests that look at neighbours."""
     return [p for p in ps if not p.startswith(("כאמור לעיל, לא שילמה הנתבעת", 'מעבר לשכר הנ"ל לא קיבל',
-                                                "על בסיס היקף עבודתו זה"))]
+                                                "על בסיס היקף עבודתו זה", "התובע לן בביתו"))]
 
 
 def _dismissal(ssot: dict) -> float:
@@ -193,10 +194,19 @@ class TestClaimExport:
         assert "התובע לן בדירה ששכר על חשבונו והיה שב לביתו מדי שבוע." in text["own"]
         assert 'אש"ל:' not in text["own"]
         assert "שב לביתו" not in text["home"] and 'אש"ל' not in text["home"] and "לן התובע" not in text["home"]
+        assert "התובע לן בביתו ונסע מדי יום מביתו לאתרי העבודה של הנתבעת וחזרה, ועל חשבונו." in text["home"]
+        travel = _paragraphs(_export(home))
+        assert travel[travel.index("דמי נסיעות:") + 1].startswith("כמפורט בסעיף ")
 
     def test_no_lodging_no_lodging_fact(self):
         text = _text(_export(_computed_ssot(termination_reason="fired")))
         assert "שב לביתו" not in text
+        # the form's default answer is "בביתו" (user, 13.12.2026)
+        assert "התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, ועל חשבונו." in text
+        # a daily fare entered on the form (user, 13.12.2026)
+        text = _text(_export(_computed_ssot(termination_reason="fired", industry="wood", travel_daily_fare=18.5)))
+        assert ("התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, בעלות יומית של 18.50 ₪, ועל חשבונו."
+                in text)
 
     def test_case_facts_not_stated_stay_as_placeholders(self):
         text = _text(_export(_computed_ssot(termination_reason="fired")))

@@ -1105,12 +1105,10 @@ class Builder(PeriodSections):
         place is marked on the form; what the form does not say stays a [placeholder]."""
         c, dd = self.c, self.doc
         self.lodging_para = None
-        if c.cd.get("lodging_place") == "home":
-            return  # slept at home: no lodging paragraph (user, 12.12.2026)
         place = self.LODGING_PLACE.get(c.cd.get("lodging_place") or "")
         freq = self.home_frequency()
-        if place is None and freq is None:
-            return
+        # at home: the explicit answer, or the form's default (no answer and no lodging periods)
+        home = c.cd.get("lodging_place") == "home" or (place is None and freq is None)
         start, end = dd.starts("תנאי עבודה"), dd.starts("הפסקת העבודה")
         if start is None or end is None:
             return
@@ -1120,13 +1118,23 @@ class Builder(PeriodSections):
                       None) or next((b for b in body if ptext(b).strip() == "[פירוט עובדתי נוסף]"), None)
         if anchor is None:
             return
+        proto = dd.starts("התובע, יליד") or anchor
+        if home:
+            # user, 13.12.2026; travel section refers to it like the lodging paragraph
+            to = "לאתרי העבודה של הנתבעת" if c.industry == "construction" else "למקום העבודה"
+            from app.pipeline import FARE_INDUSTRIES
+            fare = c.inp.get("travel_daily_fare") if c.industry in FARE_INDUSTRIES else None
+            fare = f", בעלות יומית של {money(float(fare))} ₪" if fare not in (None, "") and float(fare) > 0 else ""
+            text = f"התובע לן בביתו ונסע מדי יום מביתו {to} וחזרה{fare}, ועל חשבונו."
+            self.lodging_para = clone_para(proto, [(text, first_rpr(proto))])
+            dd.insert_before(anchor, [self.lodging_para])
+            return
         place = place or ("[הולן באתרי הנתבעת / לן בדירה שסופקה לו על ידי הנתבעת / "
                           "לן בדירה ששכר על חשבונו]")
         cost = c.cd.get("home_travel_cost")
         cost = f"{float(cost):,.0f}" if cost and float(cost) > 0 else "[עלות נסיעה]"
         text = (f"התובע {place} והיה שב לביתו {freq or '[מדי שבוע / מדי כחודשיים]'}. "
                 f"עלות נסיעות התובע לביתו עמדה על כ-{cost} ש\"ח (הלוך ושוב) והוא נדרש לממנם על חשבונו.")
-        proto = dd.starts("התובע, יליד") or anchor
         self.lodging_para = clone_para(proto, [(text, first_rpr(proto))])
         dd.insert_before(anchor, [self.lodging_para])
 
