@@ -220,6 +220,21 @@ def _construction_tariff_getter(ssot):
     return get
 
 
+def _cleaning_minimum_getter(ssot):
+    """Month → cleaning industry minimum (cleaning-minimum-wage/SKILL.md), None outside cleaning."""
+    if ssot.input.industry != "cleaning":
+        return None
+    from .modules.cleaning_minimum import cleaning_minimum
+    from .modules.salary_conversion import DEFAULT_FULL_TIME_HOURS_BASE, get_minimum_wage
+    supervisor = bool(ssot.input.is_cleaning_supervisor)
+
+    def get(month):
+        on = date(month[0], month[1], 1)
+        return cleaning_minimum(on, supervisor, get_minimum_wage(on, "monthly"),
+                                DEFAULT_FULL_TIME_HOURS_BASE)
+    return get
+
+
 def _seniority_bonus_by_month(sb) -> dict | None:
     """Seniority bonus due per month (cleaning pension base, pension/SKILL.md)."""
     if not sb or not sb.entitled:
@@ -658,12 +673,16 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             ot_cfg = _ot_config_from_settings(ssot.input.industry)
 
             tariff_of = _construction_tariff_getter(ssot)
+            cleaning_of = _cleaning_minimum_getter(ssot)
             for pmr in ssot.period_month_records:
                 ep = ep_lookup.get(pmr.effective_period_id)
                 if ep:
                     tariff = tariff_of(pmr.month) if tariff_of else None
                     pmr.tariff_grade = tariff.grade if tariff else None
                     pmr.tariff_monthly = tariff.monthly if tariff else None
+                    cleaning = cleaning_of(pmr.month) if cleaning_of else None
+                    pmr.industry_min_monthly = cleaning.monthly if cleaning else None
+                    pmr.industry_min_hourly = cleaning.hourly if cleaning else None
                     process_period_month_record(
                         pmr=pmr,
                         ep=ep,
@@ -675,7 +694,10 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         full_day_6=ot_cfg.threshold_6day,
                         is_global=ep.salary_is_global,
                         day_hours_basis=ep.salary_day_hours_basis,
-                        industry_min_monthly=tariff.monthly if tariff else None,
+                        industry_min_monthly=(tariff.monthly if tariff
+                                              else cleaning.monthly if cleaning else None),
+                        industry_min_hourly=cleaning.hourly if cleaning else None,
+                        industry_min_source="cleaning" if cleaning else "tariff",
                     )
 
         # Step 5b: Job Scope
