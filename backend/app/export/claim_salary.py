@@ -166,10 +166,23 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         clause = f"על בסיס דפוס העבודה העיקרי בו עבד (קרי, עבודה בהיקף של {h} שעות ביום)"
     unit_h = shift_h if typ == "per_shift" else day_h
     if net:
+        # User's wording (12.12.2026, Yasser): the basis, then ONE sentence with the net hourly
+        # wage and the gross values; only the gross values are emphasised
         basis = ("לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך "
                  f"הוספת 12% משכר זה וכן {clause}.")
-        if typ in ("daily", "per_shift"):
-            basis += f" משכך, עמד שכרו השעתי (נטו) של התובע על {E(money3(amt / unit_h) + ' ₪ נטו לשעה')}."
+        gross = {
+            "hourly": f"שכרו השעתי (ברוטו) על {E(money3(hourly) + ' ₪')}",
+            "daily": f"שכרו היומי ({day_basis}) על {E(money(daily) + ' ₪')} (ברוטו)",
+            "monthly": (f"ושכר יסוד חודשי למשרה מלאה (לפי {num(base_hours)} שעות) על {E(money(monthly) + ' ₪')} (ברוטו)"
+                        if typ == "monthly" and scope < 0.9995 else
+                        f"ושכר יסוד חודשי (לפי {num(base_hours)} שעות) על {E(money(monthly) + ' ₪')} (ברוטו)"),
+        }
+        parts = ([f"עמד שכרו השעתי של התובע על {money3(amt / unit_h)} ₪ נטו לשעה"]
+                 if typ in ("daily", "per_shift") else [])
+        parts += [gross["hourly"], gross["daily"], gross["monthly"]]
+        if not parts[0].startswith("עמד"):
+            parts[0] = "עמד " + parts[0]
+        return SalarySection([first], listing, [basis, "משכך, " + ", ".join(parts[:-1]) + " " + parts[-1] + "."])
     else:
         basis = f"לצרכי התביעה יבסס התובע תביעתו {clause}."
         if typ in ("daily", "per_shift"):

@@ -141,6 +141,7 @@ class PatternText:
     hours_short: str          # the table's hours column
     weekly_hours: float       # net hours a week (average for cyclic / statistical)
     averaged: bool = False    # days/hours are averages
+    days_num: float | None = None  # days a week as a number (average for cyclic / statistical)
 
 
 def _day_shifts(wp: dict, wd: int) -> list[tuple[str, str, int]] | None:
@@ -211,7 +212,7 @@ def _weekly(wp: dict) -> PatternText | None:
         body = f"{word} בשבוע: " + ", ו".join(parts) + f" (סה\"כ {num(weekly_hours)} שעות נטו בשבוע)"
         short = "; ".join(f"{days_short(ds)} " + _short_shift(sh) for ds, sh in groups)
     w = word.replace(" ימים", "").replace("יום אחד", "אחד")
-    return PatternText(body, str(n), w, short, weekly_hours)
+    return PatternText(body, str(n), w, short, weekly_hours, days_num=float(n))
 
 
 def _cyclic(src: dict) -> PatternText | None:
@@ -243,7 +244,7 @@ def _cyclic(src: dict) -> PatternText | None:
     days_txt = str(round(avg_days)) if exact else f"בממוצע {approx(avg_days)}"
     word = DAY_WORDS.get(round(avg_days), "").replace(" ימים", "").replace("יום אחד", "אחד") if exact else days_txt
     short = f"מחזור של {WEEK_WORDS.get(n, f'{n} שבועות')}, בממוצע {approx(avg_hours)} שעות בשבוע"
-    return PatternText(body, days_txt, word or days_txt, short, avg_hours, averaged=not exact)
+    return PatternText(body, days_txt, word or days_txt, short, avg_hours, averaged=not exact, days_num=avg_days)
 
 
 def _statistical(src: dict, rest_day: str) -> PatternText | None:
@@ -294,7 +295,7 @@ def _statistical(src: dict, rest_day: str) -> PatternText | None:
     body +=f" (סה\"כ {approx(week_hours)} שעות בשבוע)"
     days_txt = f"בממוצע {approx(week_days)}"
     short = f"בממוצע {approx(week_hours)} שעות בשבוע"
-    return PatternText(body, days_txt, days_txt, short, week_hours, averaged=True)
+    return PatternText(body, days_txt, days_txt, short, week_hours, averaged=True, days_num=week_days)
 
 
 def _work_days_words(n: int) -> str:
@@ -324,10 +325,16 @@ def _cycle_lead(counts: list[int], n_weeks: int) -> str:
             + ", ".join(parts[:-1]) + " ו" + parts[-1] + ", וכדלהלן:")
 
 
+def _cycle_data(wp: dict, sources: dict[str, dict]) -> dict | None:
+    """A cyclic pattern's weeks: from its pattern source, or kept on the pattern itself
+    (work_patterns[].level_b, as the form saves a cyclic pattern; Yasser's case, 12.12.2026)."""
+    return (sources.get(wp.get("id") or "") or {}).get("level_b_data") or wp.get("level_b")
+
+
 def _pattern_weeks(wp: dict, sources: dict[str, dict]) -> list[dict] | None:
     kind = wp.get("pattern_type")
     if kind == "cyclic":
-        return ((sources.get(wp.get("id") or "") or {}).get("level_b_data") or {}).get("cycle") or None
+        return (_cycle_data(wp, sources) or {}).get("cycle") or None
     if kind in (None, "", "weekly_simple"):
         return [wp]
     return None
@@ -425,7 +432,7 @@ def describe_pattern(wp: dict, sources: dict[str, dict], rest_day: str) -> Patte
     kind = wp.get("pattern_type")
     src = sources.get(wp.get("id") or "") or {}
     if kind == "cyclic":
-        return _cyclic(src)
+        return _cyclic({"level_b_data": _cycle_data(wp, sources)})
     if kind == "statistical":
         return _statistical(src, rest_day)
     return _weekly(wp)

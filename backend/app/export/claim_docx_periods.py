@@ -22,7 +22,10 @@ if TYPE_CHECKING:  # pragma: no cover
 
 TEXT_WIDTH = 8306  # A4 (11906) less the template's margins (1800 + 1800), twips
 TABLE_INDENT = 0  # margin to margin: room for the hours column
-TAIL = "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות רבות במהלך חודשי עבודתו."
+# User's wording, 12.12.2026: "רבות" only above 5 overtime hours a week on average (not inclusive)
+TAIL = "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות{many} במהלך חודשי עבודתו, עבורן לא קיבל תוספת שכר כדין."
+TAIL_START = "כך למעשה ביצע התובע כעניין שבשגרה"
+MANY_OT_WEEKLY = 5.0
 BY_TABLE = "כמפורט בטבלה לעיל"
 
 
@@ -189,8 +192,18 @@ class PeriodSections:
         self._has_ot = bool(worked) and 2 * len(ot) >= len(worked)
         return self._has_ot
 
+    def tail_text(self) -> str:
+        """The overtime sentence; "רבות" when the weeks worked average more than 5 overtime hours."""
+        worked: set = set()
+        hours = 0.0
+        for sh in self.c.s.get("shifts") or []:
+            worked.add(sh.get("assigned_week"))
+            hours += float(sh.get("ot_tier1_hours") or 0) + float(sh.get("ot_tier2_hours") or 0)
+        many = bool(worked) and hours / len(worked) > MANY_OT_WEEKLY + 1e-9
+        return TAIL.format(many=" רבות" if many else "")
+
     def _tail(self) -> str:
-        return " " + TAIL if self.has_overtime() else ""
+        return " " + self.tail_text() if self.has_overtime() else ""
 
     # ------------------------------------------------------------------ two periods
     def _block_wage(self, b) -> tuple[float, float, bool]:
@@ -279,7 +292,7 @@ class PeriodSections:
         rpr = first_rpr(sal)
         if tl.use_table:
             intro = clone_para(sal, [("תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו והיו כדלהלן:", rpr)])
-            tail = [clone_para(pat, [(TAIL, first_rpr(pat))])] if self.has_overtime() else []
+            tail = [clone_para(pat, [(self.tail_text(), first_rpr(pat))])] if self.has_overtime() else []
             dd.insert_after(sal, [intro, self.conditions_table()] + tail)
             dd.remove(sal, pat)
             return
@@ -298,7 +311,7 @@ class PeriodSections:
                         lvl.set(q("val"), "1")  # א., ב. under the lead-in
                     new.append(item)
                 if self.has_overtime():
-                    new.append(clone_para(pat, [(TAIL, prpr)]))
+                    new.append(clone_para(pat, [(self.tail_text(), prpr)]))
             else:
                 ht = self.hours_text()
                 new = [clone_para(pat, [(ht, prpr)])] if ht else [copy.deepcopy(pat)]
@@ -328,7 +341,7 @@ class PeriodSections:
             lead, items = hl
             prpr = first_rpr(pat)
             dd.insert_after(pat, [clone_para(pat, [(lead, prpr)])] + sub_items(pat, items)
-                            + ([clone_para(pat, [(TAIL, prpr)])] if self.has_overtime() else []))
+                            + ([clone_para(pat, [(self.tail_text(), prpr)])] if self.has_overtime() else []))
             dd.remove(pat)
             pat = None
         st = [self.salary_text()] if sal is not None and self.salary_text() else []
@@ -477,13 +490,15 @@ class PeriodSections:
         return s + "."
 
     # ------------------------------------------------------------------ overtime salary
-    def ot_salary_sentence(self, p: ET.Element, per_day: float | None) -> None:
-        """The overtime salary sentence: the daily / hourly wage of each period (original wording)."""
+    def ot_salary_sentence(self, p: ET.Element, per_week: float | None) -> None:
+        """The overtime salary sentence: the daily / hourly wage of each period (original wording).
+        The overtime hours are a weekly average (user, 12.12.2026), not a daily one."""
+        per_day = per_week
         from app.export.claim_docx import fill, replace_text_in_para, runs as runs_of, q, _parent_of
         tl = self.tl
         replace_text_in_para(p, "כששכרו היומי עומד על [שכר שעתי]", "כששכרו השעתי עומד על [שכר שעתי]")
         if per_day and round(per_day, 2) > 0:
-            replace_text_in_para(p, "(וסה\"כ [שעות נוספות ליום] שעות", f"(וסה\"כ בממוצע {approx(per_day, 2)} שעות")
+            replace_text_in_para(p, "(וסה\"כ [שעות נוספות ליום] שעות מדי יום)", f"(וסה\"כ בממוצע {approx(per_day, 1)} שעות בשבוע)")
         else:
             # No overtime hours (only rest-day / holiday premiums): drop the hours-per-day remark
             replace_text_in_para(p, " (וסה\"כ [שעות נוספות ליום] שעות מדי יום)", "")
@@ -510,7 +525,7 @@ class PeriodSections:
             return
         if tl.use_table:
             text = (f"כאמור, עמד שכרו של התובע (בניגוד לנרשם בתלוש השכר) {BY_TABLE}, והתוספת החוקית עבור כל שעה "
-                    f"נוספת שביצע (וסה\"כ בממוצע {approx(per_day or 0, 2)} שעות מדי יום) היא 25% משכרו השעתי.")
+                    f"נוספת שביצע (וסה\"כ בממוצע {approx(per_day or 0, 1)} שעות בשבוע) היא 25% משכרו השעתי.")
         else:
             leads = tl.leads(runs)
             vals = [r.value for r in runs]
@@ -524,7 +539,7 @@ class PeriodSections:
                 add = ", ".join(f"{money(h * 0.25)} ₪" for h in hours[:-1]) + f" ו-{money(hours[-1] * 0.25)} ₪ בהתאמה"
             text = (f"כאמור, עמד שכרו היומי של התובע (בניגוד לנרשם בתלוש השכר) {dpart}, כששכרו השעתי עומד על "
                     f"{hpart} וכשהתוספת החוקית עבור כל שעה נוספת שביצע (וסה\"כ בממוצע "
-                    f"{approx(per_day or 0, 2)} שעות מדי יום) הינה {add}.")
+                    f"{approx(per_day or 0, 1)} שעות בשבוע) הינה {add}.")
         rs = runs_of(p)
         for r in rs[1:]:
             _parent_of(p, r).remove(r)
