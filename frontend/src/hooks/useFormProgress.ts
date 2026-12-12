@@ -198,16 +198,10 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
       fulfilled: hasCaseName,
     });
 
-    // Employee name
-    const hasEmployeeName =
-      !!formData.personal_details?.first_name ||
-      !!formData.personal_details?.last_name;
-    items.push({
-      key: 'employee_name',
-      label: 'שם עובד',
-      type: 'optional',
-      fulfilled: hasEmployeeName,
-    });
+    // Employee name: first and last
+    const filled = (v: string | null | undefined) => (v ?? '').trim().length > 0;
+    items.push({ key: 'employee_first_name', label: 'שם פרטי', type: 'optional', fulfilled: filled(formData.personal_details?.first_name) });
+    items.push({ key: 'employee_last_name', label: 'שם משפחה', type: 'optional', fulfilled: filled(formData.personal_details?.last_name) });
 
     // Employee ID number
     const hasIdNumber = !!formData.personal_details?.id_number;
@@ -226,6 +220,17 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
       type: 'optional',
       fulfilled: hasDefendantName,
     });
+    items.push({ key: 'defendant_id', label: 'ח.פ. נתבע', type: 'optional', fulfilled: filled(formData.defendant_details?.id_number) });
+    items.push({ key: 'defendant_address', label: 'כתובת נתבע', type: 'optional', fulfilled: filled(formData.defendant_details?.address) });
+    const more = formData.additional_defendants ?? [];
+    if (more.length > 0) {
+      items.push({
+        key: 'more_defendants',
+        label: 'פרטי נתבעים נוספים',
+        type: 'optional',
+        fulfilled: more.every((d) => filled(d?.name) && filled(d?.id_number) && filled(d?.address)),
+      });
+    }
 
     // === Validation warnings ===
 

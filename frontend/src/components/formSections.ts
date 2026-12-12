@@ -7,7 +7,9 @@ export interface FormSection {
   title: string;
 }
 
-export type SectionState = 'done' | 'missing' | 'recommended' | 'optional' | 'none';
+/** done = every field the step tracks is filled; partial = what the calculation needs is there,
+ *  but claim details are not (no mark: user decision, no "missing for the claim" marker) */
+export type SectionState = 'done' | 'missing' | 'recommended' | 'partial' | 'optional' | 'none';
 
 export interface SectionStatus {
   state: SectionState;
@@ -28,9 +30,13 @@ export const ITEM_SECTION: Record<string, string> = {
   filing_date: 'settings',
   termination_reason: 'settings',
   case_name: 'case',
-  employee_name: 'personal',
+  employee_first_name: 'personal',
+  employee_last_name: 'personal',
   id_number: 'personal',
   defendant_name: 'defendant',
+  defendant_id: 'defendant',
+  defendant_address: 'defendant',
+  more_defendants: 'defendant',
   ...Object.fromEntries(RECOMMENDED_FIELDS.map((f) => [f.key, f.section])),
 };
 
@@ -47,8 +53,12 @@ export function computeSectionStatus(sectionKey: string, items: ProgressItem[]):
   if (missingRecommended.length > 0) {
     return { state: 'recommended', missingRequired, missingRecommended, summary: `מומלץ: ${missingRecommended.join(', ')}` };
   }
-  // Required/recommended all answered, or (a step with claim details only) every detail filled
-  const state: SectionState = own.some((i) => i.type !== 'optional') || own.every((i) => i.fulfilled) ? 'done' : 'optional';
+  // "הושלם" only when everything the step tracks is filled
+  let state: SectionState = 'done';
+  if (!own.every((i) => i.fulfilled)) {
+    const onlyOptional = own.every((i) => i.type === 'optional');
+    state = onlyOptional && !own.some((i) => i.fulfilled) ? 'optional' : 'partial';
+  }
   return { state, missingRequired, missingRecommended, summary };
 }
 

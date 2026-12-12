@@ -67,6 +67,16 @@ describe('step status with recommended fields', () => {
     expect(computeSectionStatus('settings', recItems(d)).state).toBe('done');
   });
 
+  it('"הושלם" only when every tracked field is filled: claim details missing = no mark', () => {
+    const items: ProgressItem[] = [
+      { key: 'birth_year', label: 'שנת לידה', type: 'required', fulfilled: true },
+      { key: 'employee_first_name', label: 'שם פרטי', type: 'optional', fulfilled: true },
+      { key: 'id_number', label: 'ת"ז עובד', type: 'optional', fulfilled: false },
+    ];
+    expect(computeSectionStatus('personal', items).state).toBe('partial');
+    expect(computeSectionStatus('personal', items.map((i) => ({ ...i, fulfilled: true }))).state).toBe('done');
+  });
+
   it('claim details only (client name): no mark until filled', () => {
     const empty: ProgressItem[] = [{ key: 'case_name', label: 'שם הלקוח', type: 'optional', fulfilled: false }];
     expect(computeSectionStatus('case', empty).state).toBe('optional');
