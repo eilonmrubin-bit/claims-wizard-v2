@@ -492,6 +492,7 @@ class RightSheet:
         r = self.row
         self.ws.merge_cells(f"A{r}:{get_column_letter(n)}{r}")
         c = self.ws.cell(r, 1, text)
+        as_text(c)
         c.font = F_NOTE
         c.alignment = A_RIGHT
         # Height by the wrapped line count, so a long note is never cut off (Excel does not auto-fit merged cells)
@@ -509,9 +510,17 @@ class RightSheet:
                     self.prefix)
 
 
+def as_text(cell) -> None:
+    """Keep a typed text (a name, a note) as text: openpyxl makes any string that starts with "="
+    a formula, so a client name like "=HYPERLINK(...)" would run in Excel."""
+    if isinstance(cell.value, str) and cell.value.startswith("="):
+        cell.data_type = "s"
+
+
 def parties_cell(cell, text: str) -> None:
     """The "X נ' Y" line: yellow while a name is still a placeholder ("[שם הנתבע]"), as in the claim."""
     cell.value = text
+    as_text(cell)
     cell.font = F_SUB
     if "[" in text:
         cell.fill = FILL_MISSING
@@ -613,7 +622,17 @@ class Ctx:
             return None
         base = d(w["base_window_start"])
         eff = d(w["effective_window_start"])
-        txt = f"תקופת התביעה ({w['type_name']}): מיום {fmt_d(eff)} ועד יום הגשת התביעה {fmt_d(self.filing)}"
+        if type_id == "vacation":
+            # The vacation window ends with the employment, not on the filing date (pipeline.py)
+            last = max((e for _, e in self.employed if e), default=None)
+            end = min(x for x in (last, self.filing) if x) if (last or self.filing) else None
+            if end and eff and eff > end:
+                # Filed more than three years after the employment ended: nothing is claimable
+                return f"{w['type_name']}: התביעה לחופשה התיישנה, כי הוגשה יותר משלוש שנים לאחר סיום העבודה."
+            until = "סיום העבודה" if last and end == last else "יום הגשת התביעה"
+            txt = f"תקופת התביעה ({w['type_name']}): מיום {fmt_d(eff)} ועד {until} {fmt_d(end)}"
+        else:
+            txt = f"תקופת התביעה ({w['type_name']}): מיום {fmt_d(eff)} ועד יום הגשת התביעה {fmt_d(self.filing)}"
         fr = w.get("freeze_periods_applied") or []
         if fr and eff != base:
             # the freeze that applied, without the period there would have been without it

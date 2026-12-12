@@ -342,6 +342,8 @@ def _calendar_year_index(months_before_year: int) -> int:
     partly, is year 1, and every later calendar year with work adds one (user decision
     11.12.2026, Nevo: started 1.6.2020 → 2025 is the sixth year, all of it). With months
     worked before the year counted once each: any part of a year before → one more year.
+    A break counts for nothing, as in seniority generally (user 12.12.2026): months worked on
+    both sides of a break up to 6 months add up, so a seasonal worker gains by months worked.
     """
     return -(-months_before_year // 12) + 1
 
