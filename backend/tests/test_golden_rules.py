@@ -33,7 +33,7 @@ def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly
         industry="general", filing=None, term=None, eps=None, patterns=None, salaries=None,
         birth=1980, prior=0, toggles=None, ded=None, rsi=None, net=False, km=None,
         lodging=None, foreman=False, tf_tiers=None, calc=None, glob=None, holiday_work=False, alts=None,
-        cleaning_supervisor=False, eve="regular"):
+        cleaning_supervisor=False, eve="regular", rest="saturday"):
     """Run the pipeline. patterns: (start, end, work_days, shifts, breaks[, per_day]).
 
     holiday_work defaults to False (the app's default too, user decision 12.12.2026). eve
@@ -59,7 +59,7 @@ def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly
                        net_or_gross=NetOrGross.NET if net else NetOrGross.GROSS, is_global=glob)
             for i, (s, e, a, t) in enumerate(salaries)
         ],
-        rest_day=RestDay.SATURDAY, district=District.TEL_AVIV, industry=industry,
+        rest_day=RestDay(rest), district=District.TEL_AVIV, industry=industry,
         filing_date=filing, worked_on_holidays=holiday_work,
         holiday_eve_work=HolidayEveWork(eve), termination_reason=TerminationReason(term) if term else None,
         is_construction_foreman=foreman, is_cleaning_supervisor=cleaning_supervisor,
@@ -934,6 +934,16 @@ class TestHolidayEveWork:
         s = run(**self.WEEK, shift=("08:00", "18:00"), eve="as_eve_of_rest")
         assert self._shift(s, date(2024, 4, 22)) == []
         assert near(amounts(s)["overtime"][0], 60)
+
+    def test_eve_of_rest_follows_the_rest_day(self):
+        # Rest day Friday: the eve of rest is Thursday. Sat–Thu 08:00–18:00, Thu 07:00–13:00
+        # → the holiday eve (Mon 22.04) is 07:00–13:00 (user, 12.12.2026: by the form's rest day)
+        days = [0, 1, 2, 3, 4, 6]
+        s = run(**self.WEEK, days=days, shift=("08:00", "18:00"), eve="as_eve_of_rest", rest="friday",
+                patterns=[(self.WEEK["start"], self.WEEK["end"], days, [("08:00", "18:00")], [],
+                           {4: [("07:00", "13:00")]})])
+        eve = self._shift(s, date(2024, 4, 22))
+        assert len(eve) == 1 and eve[0].start.time() == time(7, 0) and eve[0].end.time() == time(13, 0)
 
     def test_regular(self):
         # Unchanged: Mon 10 h on an eve of rest (threshold 7): 2 × 12.5 + 1 × 25 = 50 → 110

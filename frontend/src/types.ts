@@ -254,7 +254,7 @@ export interface SSOTInput {
   filing_date?: string;
   /** Worked on holidays that fell on pattern work days (default false since 12.12.2026) */
   worked_on_holidays?: boolean;
-  /** Work on a holiday eve: as on Friday (default), as the pattern, or not worked */
+  /** Work on a holiday eve: as on the eve of the rest day (default), as the pattern, or not worked */
   holiday_eve_work?: HolidayEveWork;
   termination_reason?: TerminationReason;
   seniority_input: SeniorityInput;

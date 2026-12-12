@@ -7,12 +7,6 @@ import { setTerminationReasonConfirmed } from '../../hooks/useFormProgress';
 import { filingBeforeEndError } from '../formValidation';
 import type { RestDay, District, TerminationReason, HolidayEveWork } from '../../types';
 
-// The holiday eve is worked like the day before the rest day
-const EVE_OF_REST_LABEL: Record<RestDay, string> = {
-  saturday: 'כמו ביום שישי',
-  friday: 'כמו ביום חמישי',
-  sunday: 'כמו בשבת',
-};
 
 export type SettingsSectionProps = Pick<
   EditorSectionProps,
@@ -147,7 +141,7 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               onChange={(v: HolidayEveWork) => updateField('holiday_eve_work', v)}
               style={{ width: '100%' }}
             >
-              <Select.Option value="as_eve_of_rest">{EVE_OF_REST_LABEL[formData.rest_day] ?? EVE_OF_REST_LABEL.saturday}</Select.Option>
+              <Select.Option value="as_eve_of_rest">כמו בערב המנוחה</Select.Option>
               <Select.Option value="regular">לפי הדפוס</Select.Option>
               <Select.Option value="none">לא עבד</Select.Option>
             </Select>

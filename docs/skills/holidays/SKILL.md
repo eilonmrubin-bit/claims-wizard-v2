@@ -363,13 +363,13 @@ Input `holiday_eve_work`. The holiday eve = the calendar day before a holiday (i
 
 | Value | UI label | Meaning |
 |---|---|---|
-| `as_eve_of_rest` (**default**) | "כמו ביום שישי" | The eve gets the shifts and breaks of the eve-of-rest day (Friday when the rest day is Saturday; Thursday for Friday; Saturday for Sunday) of the **same Sunday–Saturday week**. If that day is outside the employment: the nearest such day in the same effective period. No work on that day → no work on the eve. An eve that is itself the eve-of-rest day is unchanged. |
+| `as_eve_of_rest` (**default**) | "כמו בערב המנוחה" | The eve gets the shifts and breaks of the eve-of-rest day (Friday when the rest day is Saturday; Thursday for Friday; Saturday for Sunday) of the **same Sunday–Saturday week**. If that day is outside the employment: the nearest such day in the same effective period. No work on that day → no work on the eve. An eve that is itself the eve-of-rest day is unchanged. |
 | `regular` | "לפי הדפוס" | Unchanged: the eve is worked like any day of its weekday in the pattern (the behaviour before 12.12.2026). |
 | `none` | "לא עבד" | The eve is not worked (no shift, overtime or travel day). |
 
 Whatever the value, the eve's remaining shifts are an eve of rest in overtime (threshold 7, hours after the holiday's entry priced as rest; overtime-calculation §7.1). A changed eve is marked `holiday_eve_name` ("ערב פסח") and keeps its original net pattern hours in `holiday_eve_pattern_hours`: job scope does not drop, and it stays a pattern work day for the holiday week type below.
 
-**Saved clients:** a case file saved by version ≤ 0.19.5 that does not state the two inputs opens with the old values (`worked_on_holidays = true`, `holiday_eve_work = regular`), so its results do not change (`cases.py`). New clients get the new defaults.
+**Saved clients (user decision 12.12.2026):** the new defaults apply to saved clients too. A case file that does not state the two inputs (never chose) gets `worked_on_holidays = false` and `holiday_eve_work = as_eve_of_rest` when opened, and is recalculated by them. A file that states a value keeps it.
 
 ## Week Type Source
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptyInput, normalizeInput } from './helpers';
 
-// User decision 12.12.2026: a new client did not work on holidays and works the holiday eve as
-// on Friday. (Clients saved before keep their old values: backend cases.py.)
+// User decision 12.12.2026: a client did not work on holidays and works the holiday eve as on
+// Friday, unless chosen otherwise. Saved clients that never chose get the new defaults too.
 describe('holiday settings', () => {
-  it('new client: not worked on holidays, eve as on Friday', () => {
+  it('new client: not worked on holidays, eve as on the eve of rest', () => {
     const empty = createEmptyInput();
     expect(empty.worked_on_holidays).toBe(false);
     expect(empty.holiday_eve_work).toBe('as_eve_of_rest');

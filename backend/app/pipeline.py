@@ -577,7 +577,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             ssot.total_employment = weaver_result.total_employment
 
             # Step 1c (before 1b, so the eve-of-rest day still has its shifts): work on a
-            # holiday eve (default: as on Friday, user decision 12.12.2026)
+            # holiday eve (default: as on the eve of the rest day, user decision 12.12.2026)
             _apply_holiday_eve_work(ssot.daily_records, ssot.input.holiday_eve_work, ssot.input.rest_day)
 
             # Step 1b: a holiday on a pattern work day is not worked, unless the worker worked

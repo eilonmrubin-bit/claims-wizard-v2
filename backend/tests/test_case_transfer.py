@@ -121,10 +121,7 @@ def test_export_then_import_on_another_computer(cases_dir, tmp_path, monkeypatch
     result = case_transfer.import_case(exported.read_text(encoding="utf-8"))
     assert result.status == "imported" and result.case_id == "a1"
     loaded = cases.load_case("a1")
-    # (loading may add the holiday settings of clients saved before 12.12.2026: cases.py)
-    old_defaults = {"worked_on_holidays", "holiday_eve_work"}
-    assert loaded.success
-    assert {k: v for k, v in loaded.input.items() if k not in old_defaults} == _input()
+    assert loaded.success and loaded.input == _input()
     assert "case_id" not in json.loads((other / "a1.case").read_text(encoding="utf-8"))
 
 
