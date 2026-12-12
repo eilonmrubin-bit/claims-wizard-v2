@@ -529,7 +529,38 @@ def _restart_into(downloaded: Path) -> None:
     _restart.set()
 
 
+def _opt_out_of_power_throttling() -> None:
+    """Ask Windows to run the calculation at full speed.
+
+    The program's server has no window of its own (the window is Edge's), so Windows 11 may
+    treat it as a background process and run it on the slow efficiency cores (EcoQoS):
+    measured on a user's PC, the same calculation took 3 s or 12-16 s. Best effort."""
+    if sys.platform != "win32":
+        return
+
+    class _PowerThrottlingState(ctypes.Structure):
+        _fields_ = [("Version", ctypes.c_ulong), ("ControlMask", ctypes.c_ulong), ("StateMask", ctypes.c_ulong)]
+
+    PROCESS_POWER_THROTTLING_CURRENT_VERSION = 1
+    PROCESS_POWER_THROTTLING_EXECUTION_SPEED = 0x1
+    ProcessPowerThrottling = 4  # PROCESS_INFORMATION_CLASS
+    try:
+        # Control the setting, state off = never throttle execution speed
+        state = _PowerThrottlingState(PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED, 0)
+        from ctypes import wintypes
+        kernel32 = ctypes.windll.kernel32
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.SetProcessInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        kernel32.SetProcessInformation.restype = wintypes.BOOL
+        kernel32.SetProcessInformation(
+            kernel32.GetCurrentProcess(), ProcessPowerThrottling, ctypes.byref(state), ctypes.sizeof(state)
+        )
+    except Exception:
+        pass
+
+
 def main() -> None:
+    _opt_out_of_power_throttling()
     after_update = "--after-update" in sys.argv
     case_file = _case_file_arg()
     content = _read_case_file(case_file) if case_file else None
