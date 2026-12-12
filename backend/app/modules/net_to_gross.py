@@ -3,7 +3,7 @@
 A net wage is grossed up "in real time" (ע"ע 3393-02-17 גב, 24.6.2018): the gross is the
 wage from which the employee's compulsory deductions of that month leave exactly the net
 that was paid. The deductions:
-- income tax by Income Tax Regulations (Deduction from Salary and Wages), 1993, reg. 15:
+- income tax by Income Tax Regulations (Deduction from Salary and Wages), 1993, reg. 3(a) and First Schedule (תוספת א'):
   the month's salary × 12, the annual brackets of the tax year, less the annual credit
   points and the 35% credit on the employee's pension contribution (Ordinance §45A), ÷ 12;
 - national insurance and health tax, employee share (resident or non-resident), each on the
@@ -70,7 +70,7 @@ class BracketPart:
 @dataclass(frozen=True)
 class Deductions:
     gross: Decimal
-    annual_income: Decimal              # gross × 12 (reg. 15)
+    annual_income: Decimal              # gross × 12 (reg. 3(a), First Schedule)
     brackets: tuple[BracketPart, ...]
     annual_tax_before_credits: Decimal
     annual_credit_points: Decimal       # points × point value × 12

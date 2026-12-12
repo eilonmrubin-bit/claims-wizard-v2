@@ -63,7 +63,7 @@ export function detailLines(r: GrossUpRow): string[] {
   const g = r.g;
   const lines = [
     `שכר נטו חודשי ששולם: ${money(r.net)} ₪.`,
-    `שכר ברוטו חודשי שנגזר ממנו (הכנסה חייבת במס): ${money(r.gross)} ₪; הכנסה שנתית לחישוב המס (× 12, תקנה 15): ${money(g.annual_income)} ₪.`,
+    `שכר ברוטו חודשי שנגזר ממנו (הכנסה חייבת במס): ${money(r.gross)} ₪; הכנסה שנתית לחישוב המס (× 12, תקנה 3(א) ותוספת א'): ${money(g.annual_income)} ₪.`,
     `מס הכנסה לפי מדרגות המס לשנת ${g.tax_year}: ${g.brackets.map((b) => `${money(b.income)} × ${pct(b.rate)} = ${money(b.tax)}`).join('; ')}; סה"כ ${money(g.annual_tax_before_credits)} ₪ לשנה.`,
     `בניכוי נקודות זיכוי: ${points(g.credit_points)} × ${money(g.credit_point_value)} ₪ × 12 = ${money(g.annual_credit_points)} ₪, ובניכוי זיכוי של 35% מחלק העובד בהפרשות לפנסיה: ${money(g.annual_pension_credit)} ₪ לשנה.`,
     `מס הכנסה לחודש: (${money(g.annual_tax_before_credits)} − ${money(g.annual_credit_points)} − ${money(g.annual_pension_credit)}) ÷ 12 = ${money(g.income_tax)} ₪.`,

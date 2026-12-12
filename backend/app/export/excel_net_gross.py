@@ -3,7 +3,7 @@
 Right after "תחשיב שכר", only when a net wage was entered. A reproducible accounting
 calculation: the worker's data and the assumptions, a summary table, and for every period in
 which the wage and the tax data did not change a block of Excel formulas from the gross to the
-net (reg. 15: the month × 12, the tax of each bracket, credit points, ÷ 12; national insurance;
+net (reg. 3(a) + First Schedule: the month × 12, the tax of each bracket, credit points, ÷ 12; national insurance;
 health; the employee's pension share), ending with the reverse check against the net paid.
 The gross itself is the app's exact solution (modules/net_to_gross.py); the formulas show that
 it leaves the net.
@@ -24,9 +24,9 @@ SHEET = "גילום נטו לברוטו"
 FMT_PCT3 = "0.000%"
 
 SOURCES = (
-    "מקורות: תקנה 15 לתקנות מס הכנסה (ניכוי ממשכורת ומשכר עבודה), התשנ\"ג-1993; סעיף 45א לפקודת מס "
+    "מקורות: תקנה 3(א) ותוספת א' לתקנות מס הכנסה (ניכוי ממשכורת ומשכר עבודה), התשנ\"ג-1993; סעיפים 121 ו-121ב לפקודת מס הכנסה; סעיף 45א לפקודת מס "
     "הכנסה (זיכוי בשל הפרשות לפנסיה); ע\"ע (ארצי) 3393-02-17 יונתן גב – ג.מ. מעיין אלפיים (07) בע\"מ "
-    "(24.6.2018); ע\"ע (ארצי) 47662-06-25 חואגרה (31.5.2026); בג\"ץ 1631/08 ניצנים ניהול והשמה (2003) "
+    "(24.6.2018); ע\"ע (ארצי) 47662-06-25 חואגרה (31.5.2026); ע\"ע (ארצי) 272/06 אוחנון נ' קליניק שיווק מזון (1986) בע\"מ (23.7.2007); בג\"ץ 1631/08 ניצנים ניהול והשמה (2003) "
     "בע\"מ נ' רשות המסים בישראל (23.11.2011); נ' רטנר וי' רטנר מיסוי שכר – מס הכנסה וביטוח לאומי (2026), "
     "פרק 15. מדרגות המס ושווי נקודת זיכוי: רשות המסים (כל-זכות); שיעורי ביטוח לאומי ובריאות ומדרגת "
     "ההכנסה המופחתת: אגרות המוסד לביטוח לאומי למעסיקים לכל שנה."
@@ -147,7 +147,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         _line(ws, r, "שכר ברוטו חודשי (הכנסה חייבת במס)", amount=row.gross_month, bold=True, fill=FILL_TOTAL)
         r += 1
         annual_r = r
-        _line(ws, r, "הכנסה שנתית לחישוב המס (× 12, תקנה 15)", base=f"=D{gross_r}", rate=12, amount=f"=B{r}*C{r}",
+        _line(ws, r, "הכנסה שנתית לחישוב המס (× 12, תקנה 3(א) ותוספת א')", base=f"=D{gross_r}", rate=12, amount=f"=B{r}*C{r}",
               fmt_rate="0")
         r += 1
         first_b = r

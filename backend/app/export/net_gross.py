@@ -143,12 +143,12 @@ def _m(x: float) -> str:
 
 def detail_lines(r: GrossUpRow) -> list[str]:
     """The calculation of one row, from the net to the gross and back (user, 13.12.2026):
-    reg. 15 (the month × 12, the brackets, credit points, ÷ 12), NI, health, pension and the
+    reg. 3(a) + First Schedule (the month × 12, the brackets, credit points, ÷ 12), NI, health, pension and the
     reverse check. Shared by the claim and the results."""
     lines = [
         f"שכר נטו חודשי ששולם: {_m(r.net_month)} ₪.",
         f"שכר ברוטו חודשי שנגזר ממנו (הכנסה חייבת במס): {_m(r.gross_month)} ₪; "
-        f"הכנסה שנתית לחישוב המס (× 12, תקנה 15): {_m(r.annual_income)} ₪.",
+        f"הכנסה שנתית לחישוב המס (× 12, תקנה 3(א) ותוספת א'): {_m(r.annual_income)} ₪.",
     ]
     parts = []
     for b in r.brackets:

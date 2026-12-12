@@ -1,4 +1,5 @@
 import { Alert, Card, Space, Typography } from 'antd';
+import { LegalSourceTip } from '../legal/LegalSourceTip';
 import { CalculatorOutlined } from '@ant-design/icons';
 import { ResultTable as Table } from './ResultTable';
 import type { PeriodMonthRecord } from './types';
@@ -52,12 +53,12 @@ export const NetGrossCard: React.FC<{
   ];
   return (
     <Card
-      title={<Space><CalculatorOutlined /><span>גילום נטו לברוטו</span></Space>}
+      title={<Space><CalculatorOutlined /><span>גילום נטו לברוטו</span><LegalSourceTip topic="net_gross" /></Space>}
       className="results-card"
     >
       <Paragraph style={{ color: 'var(--c-text)' }}>
         השכר ברוטו בכל תקופה הוא השכר שממנו, אחרי מס הכנסה, ביטוח לאומי, ביטוח בריאות וחלק העובד בפנסיה, נותר
-        בדיוק הנטו ששולם. המס מחושב לפי תקנה 15 לתקנות מס הכנסה (ניכוי ממשכורת): השכר החודשי כפול 12, מדרגות
+        בדיוק הנטו ששולם. המס מחושב לפי תקנה 3(א) ותוספת א' לתקנות מס הכנסה (ניכוי ממשכורת): השכר החודשי כפול 12, מדרגות
         המס של השנה, פחות נקודות הזיכוי, חלקי 12. אין מקדם קבוע: לכל תקופה בה השתנו השכר או נתוני המס יש שורה
         משלה, ובפתיחת השורה מופיע התחשיב המלא.
       </Paragraph>

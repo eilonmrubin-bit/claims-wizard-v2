@@ -17,6 +17,7 @@ description: >
 - **מפה מרכזית אחת:** `frontend/src/legal/sources.ts` — `LEGAL_TOPICS[topic].general` + `byIndustry[industry]`.
   רשומה ענפית עם אותו `key` מחליפה את הכלל הכללי; `{ key, omit: true }` מסתירה כלל כללי שאינו חל בענף ושמקורו עוד לא אומת.
 - **תצוגה:** `<LegalSourceTip topic="..." />` ליד כותרת כל חלק בתוצאות (`frontend/src/legal/LegalSourceTip.tsx`). הענף מגיע מ-`LegalIndustryContext` ש-`ResultsView` מספק.
+- **גילום נטו לברוטו** (13.12.2026): נושא `net_gross` בכרטיס הגילום. מנגנון המס = תקנה 3(א) ותוספת א' לתקנות הניכוי (לא תקנה 15, שהיא תחולה; נבו 13.12).
 - **מדריך:** נושא `legal-sources` בפרק "קריאת התוצאות". הבדיקה `src/legal/sources.test.tsx` נכשלת אם ענף לא קיים ב-settings.json או אם לכלל אין מקור.
 
 ## מקום שני: המסגרת הנורמטיבית בכתב התביעה (13.12.2026)

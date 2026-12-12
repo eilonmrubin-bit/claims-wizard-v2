@@ -27,7 +27,7 @@ class TestClaimSection:
         head = text.index("גילום שכר הנטו לשכר ברוטו:")
         assert head < text.index("העילות:")
         section = text[head:text.index("העילות:")]
-        for src in ("3393-02-17", "47662-06-25", "1631/08", "תשנ\"ג-1993", "רטנר"):
+        for src in ("3393-02-17", "47662-06-25", "272/06", "1631/08", "תקנה 3(א)", "תוספת א'", "תשנ\"ג-1993", "רטנר"):
             assert src in section
         assert "תושב חוץ" in section
         assert "השווה לשכר הנטו ששולם" in section
