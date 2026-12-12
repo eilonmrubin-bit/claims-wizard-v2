@@ -198,7 +198,10 @@ SSOT.input {
     payslips: "received" | "none" | "fictitious" | null  // תלושי שכר. none / fictitious = נכלל
                                          // רכיב פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר. null = לא צוין.
                                          // work_permit = "without" → תמיד "none" (אין תלושים בהגדרה)
-    lodging_place: "sites" | "employer_apartment" | "own_apartment" | null  // היכן לן התובע (סעיף
+    lodging_place: "home" | "sites" | "employer_apartment" | "own_apartment" | null  // היכן לן התובע. משפיע על
+                                         // החישוב (12.12.2026): home = lodging_input לא נכנס לחישוב; רק sites (ו-null
+                                         // עם תקופות לינה, לקוחות שמורים) מקטין נסיעות; own_apartment = אין אש"ל.
+                                         // ראו meal-allowance/SKILL.md §3.1. (סעיף
                                          // עובדות לפני דפוס העבודה; תדירות החזרה הביתה נגזרת מ-lodging_input)
     home_travel_cost: decimal?           // עלות נסיעה הביתה הלוך ושוב. סעיף הנסיעות מפנה לסעיף הזה
     no_employment_notice: bool           // לא נחתם הסכם עבודה ולא נמסרה הודעה לעובד = סעיף עובדתי ורכיב

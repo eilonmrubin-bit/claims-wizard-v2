@@ -265,6 +265,16 @@ class CaseDeleteResponse(BaseModel):
 # =============================================================================
 
 
+LODGING_PLACES = ("home", "sites", "employer_apartment", "own_apartment")
+
+
+def _sleeps_at_home(data: dict[str, Any]) -> bool:
+    """The form says the worker slept at home (user, 12.12.2026): the lodging periods, kept
+    on the form, are not part of the calculation, so travel is every work day and no אש"ל."""
+    cd = data.get("claim_document")
+    return isinstance(cd, dict) and cd.get("lodging_place") == "home"
+
+
 def _positive_decimal(v: Any) -> Decimal | None:
     try:
         x = Decimal(str(v))
@@ -314,8 +324,7 @@ def _parse_claim_document(raw: Any):
             "wage_withholding", "pay_cut", "no_payslips", "humiliation") else None,
         no_prior_notice=raw.get("no_prior_notice") is not False,
         no_hearing=raw.get("no_hearing") is not False,
-        lodging_place=raw.get("lodging_place") if raw.get("lodging_place") in (
-            "sites", "employer_apartment", "own_apartment") else None,
+        lodging_place=raw.get("lodging_place") if raw.get("lodging_place") in LODGING_PLACES else None,
         home_travel_cost=_positive_decimal(raw.get("home_travel_cost")),
         manual_items=items,
     )
@@ -646,7 +655,7 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
         ] if data.get("pattern_sources") else None,
         travel_distance_km=Decimal(str(data["travel_distance_km"])) if data.get("travel_distance_km") is not None else None,
         travel_daily_fare=Decimal(str(data["travel_daily_fare"])) if data.get("travel_daily_fare") not in (None, "") else None,
-        lodging_input=parse_lodging_input(data.get("lodging_input")),
+        lodging_input=None if _sleeps_at_home(data) else parse_lodging_input(data.get("lodging_input")),
         is_construction_foreman=bool(data.get("is_construction_foreman", False)),
         is_cleaning_supervisor=bool(data.get("is_cleaning_supervisor", False)),
         overtime_alternatives=[

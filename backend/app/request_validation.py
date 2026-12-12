@@ -234,6 +234,9 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
                     ))
 
     lodging = data.get("lodging_input")
+    cd = data.get("claim_document")
+    if isinstance(cd, dict) and cd.get("lodging_place") == "home":
+        lodging = None  # slept at home: the lodging periods are kept on the form but not used
     if isinstance(lodging, dict) and isinstance(lodging.get("periods"), list):
         valid_periods: list[tuple[int, date, date, dict]] = []
         for index, period in enumerate(lodging["periods"], start=1):

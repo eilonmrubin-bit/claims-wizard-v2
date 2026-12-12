@@ -1124,6 +1124,8 @@ class Builder(PeriodSections):
         place is marked on the form; what the form does not say stays a [placeholder]."""
         c, dd = self.c, self.doc
         self.lodging_para = None
+        if c.cd.get("lodging_place") == "home":
+            return  # slept at home: no lodging paragraph (user, 12.12.2026)
         place = self.LODGING_PLACE.get(c.cd.get("lodging_place") or "")
         freq = self.home_frequency()
         if place is None and freq is None:
@@ -1141,7 +1143,7 @@ class Builder(PeriodSections):
                           "לן בדירה ששכר על חשבונו]")
         cost = c.cd.get("home_travel_cost")
         cost = f"{float(cost):,.0f}" if cost and float(cost) > 0 else "[עלות נסיעה]"
-        text = (f"התובע {place} והיה שב לביתו {freq or '[מדי כחודשיים / מדי יום]'}. "
+        text = (f"התובע {place} והיה שב לביתו {freq or '[מדי שבוע / מדי כחודשיים]'}. "
                 f"עלות נסיעות התובע לביתו עמדה על כ-{cost} ש\"ח (הלוך ושוב) והוא נדרש לממנם על חשבונו.")
         proto = dd.starts("התובע, יליד") or anchor
         self.lodging_para = clone_para(proto, [(text, first_rpr(proto))])
@@ -2220,7 +2222,11 @@ class Builder(PeriodSections):
 
         Several lodging periods are listed by dates (dates only where the period has no name).
         """
-        where = "[באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבעת ו/או מי מטעמה]"
+        # where, by "היכן לן העובד" on the form (user, 12.12.2026)
+        where = {"sites": "באתרי הנתבעת", "employer_apartment": "בדירה שסופקה לו על ידי הנתבעת",
+                 "own_apartment": "בדירה ששכר על חשבונו"}.get(self.c.cd.get("lodging_place") or "",
+                                                              "[באתר העבודה / בסמוך לאתר העבודה]")
+        where += " לבקשת [הנתבעת ו/או מי מטעמה]"
         spans, lodged = [], []
         for p in sorted(((self.c.s.get("input") or {}).get("lodging_input") or {}).get("periods") or [],
                         key=lambda p: p.get("start") or ""):
@@ -2261,6 +2267,40 @@ class Builder(PeriodSections):
                 ("annual_grant", "מענק שנתי", "מענק שנתי:"), ("meal_money", "דמי כלכלה", "דמי כלכלה:"),
                 ("family_allowance", "תוספת משפחה", "תוספת משפחה:"),
                 ("overtime", "שעות נוספות", None)]
+
+    def period_names(self) -> None:
+        """'(להלן: "התקופה הראשונה")' at the end of the sentence that defines the period, not
+        right after its dates (user, 12.12.2026). The name moves inside the paragraph's runs."""
+        from app.export.claim_periods import _NAME_RE
+        for b in self.doc.blocks:
+            if b.tag != q("p") or '(להלן: "התקופה' not in ptext(b):
+                continue
+            ts = [t for r in runs(b) for t in [r.find(q("t"))] if t is not None and t.text]
+            full = "".join(t.text for t in ts)
+            moves = []  # (start, end, sentence end)
+            for m in _NAME_RE.finditer(full):
+                e = re.search(r"[.;](?= |$)", full[m.end():])
+                moves.append((m.start(), m.end(), m.end() + e.start() if e else len(full)))
+            if not moves:
+                continue
+            by_end: dict[int, list[str]] = {}
+            for a, z, e in moves:
+                by_end.setdefault(e, []).append(full[a:z].strip()[len('(להלן: '):-1])
+            # edit from the end so earlier offsets stay valid
+            edits = [(e, " (להלן: " + (v[0] if len(v) == 1 else ", ".join(v[:-1]) + " ו-" + v[-1]) + ")", "ins")
+                     for e, v in by_end.items()] + [(a, z, "del") for a, z, _ in moves]
+            for pos, val, kind in sorted(edits, key=lambda x: (x[0], x[2] == "ins"), reverse=True):
+                off = 0
+                for t in ts:
+                    n = len(t.text)
+                    if kind == "del" and off <= pos < off + n:
+                        t.text = t.text[:pos - off] + t.text[pos - off + (val - pos):]
+                        break
+                    if kind == "ins" and (off <= pos < off + n or (pos == off + n and t is ts[-1])):
+                        t.text = t.text[:pos - off] + val + t.text[pos - off:]
+                        break
+                    off += n
+                # offsets of later texts changed only after pos: safe, edits go right to left
 
     def payslip_remarks(self) -> None:
         """"(בניגוד לנרשם בתלוש השכר)" / "(בהתאם לתלושי השכר)" only when the form says the
@@ -2825,6 +2865,7 @@ class Builder(PeriodSections):
         if h is not None:  # the father's heading (user chose it, 11.12.2026)
             replace_text_in_para(h, "פיצויי פיטורים שלא כדין", "פיצויים בגין פיטורים שלא כדין")
         self.payslip_remarks()
+        self.period_names()
         self.fit_facts()
         fix_style(self.doc.root, self.c.termination == "fired")
         tidy_punctuation(self.doc.root)
