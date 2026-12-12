@@ -33,7 +33,10 @@ export function salaryCalcSteps(r: PeriodMonthRecord): string[] {
   const daysTotal = lengths.reduce((s, [, c]) => s + c, 0);
 
   steps.push(`השכר שהוזן: ${formatCurrency(r.salary_input_amount)} ${net ? 'נטו ' : ''}${unit}.`);
-  if (net) {
+  if (net && Math.abs(Number(r.salary_gross_amount) - Number(r.salary_input_amount)) < 1e-9) {
+    // the alternative calculation, net as gross (results side panel)
+    steps.push('שכר הנטו נחשב כברוטו, בלי גילום.');
+  } else if (net) {
     // grossed up by the month's compulsory deductions (user, 13.12.2026): the "גילום נטו לברוטו" card
     steps.push(`שכר נטו מגולם לברוטו לפי ניכויי החובה של החודש (ראו "גילום נטו לברוטו"): ${formatCurrency(r.salary_input_amount)} × ${formatCurrency(r.gross_monthly_basis ?? 0)} ÷ ${formatCurrency(r.net_monthly_basis ?? 0)} = ${formatCurrency(r.salary_gross_amount)} ${unit}.`);
   } else {

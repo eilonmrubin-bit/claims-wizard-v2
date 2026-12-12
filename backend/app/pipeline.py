@@ -28,6 +28,7 @@ from .ssot import (
     SalaryType,
     SeveranceLimitationType,
     SeniorityMonthly,
+    NetOrGross,
 )
 from .errors import PipelineError, PipelineResult, ValidationError
 
@@ -69,7 +70,7 @@ from .modules.limitation import (
 )
 from .modules.deductions import apply_all_deductions
 from .modules.summary import compute_summary
-from .modules.overtime.alternatives import compute_overtime_alternatives
+from .modules.overtime.alternatives import apply_alternative_pricing
 from .modules.severance import compute_severance
 from .modules.recreation import compute_recreation
 from .modules.vacation import compute_vacation, apply_used_days
@@ -157,11 +158,23 @@ NO_MEAL_ALLOWANCE_PLACES = ("home", "own_apartment")
 
 def _travel_rate_getter(ssot, static_data):
     """Daily travel rate: wood (up to 20 workers) and agriculture/gardening refund the actual
-    public-transport fare (travel/SKILL.md §Actual Fare); with no fare entered, the general rate."""
+    public-transport fare (travel/SKILL.md §Actual Fare); with no fare entered, the general rate.
+    A fare below the general rate on a date gives the general rate (user, 13.12.2026)."""
     fare = ssot.input.travel_daily_fare
     if ssot.input.industry in FARE_INDUSTRIES and fare is not None and fare > 0:
-        return lambda industry, distance_km, d: fare
+        general = static_data.get_travel_rate
+        return lambda industry, distance_km, d: max(fare, general(industry, distance_km, d))
     return static_data.get_travel_rate
+
+
+def _actual_fare_used(ssot, static_data) -> bool:
+    """The entered fare is the rate of at least one travel day (above the general rate then)."""
+    fare = ssot.input.travel_daily_fare
+    if ssot.input.industry not in FARE_INDUSTRIES or fare is None or fare <= 0:
+        return False
+    dates = {s.assigned_day for s in ssot.shifts or [] if getattr(s, "assigned_day", None)}
+    return any(fare > static_data.get_travel_rate(ssot.input.industry, ssot.input.travel_distance_km, d)
+               for d in dates)
 
 
 def _remove_holidays_from_pattern(daily_records) -> list:
@@ -513,6 +526,29 @@ def _seniority_at_month_start(seniority_monthly: list[SeniorityMonthly]) -> list
     return result
 
 
+def _overtime_result(shifts) -> OvertimeResult:
+    """The overtime right from the priced shifts: per month, the claim and the hours."""
+    monthly_totals = calculate_monthly_totals(shifts)
+    grand_total = calculate_grand_total(shifts)
+    # Hours and shift counts per month, keyed like the claim totals (assigned day)
+    month_hours: dict[tuple[int, int], list] = {}
+    for sh in shifts:
+        if sh.assigned_day is None or sh.claim_amount is None:
+            continue
+        key = (sh.assigned_day.year, sh.assigned_day.month)
+        acc = month_hours.setdefault(key, [Decimal("0"), Decimal("0"), 0])
+        acc[0] += sh.regular_hours or Decimal("0")
+        acc[1] += (sh.ot_tier1_hours or Decimal("0")) + (sh.ot_tier2_hours or Decimal("0"))
+        acc[2] += 1
+    monthly_breakdown = []
+    for month, claim_amount in sorted(monthly_totals.items()):
+        reg, ot, count = month_hours.get(month, [Decimal("0"), Decimal("0"), 0])
+        monthly_breakdown.append(OvertimeMonthlyBreakdown(
+            month=month, claim_amount=claim_amount, regular_hours=reg, ot_hours=ot, shifts_count=count,
+        ))
+    return OvertimeResult(total_claim=grand_total, monthly_breakdown=monthly_breakdown)
+
+
 def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = None) -> PipelineResult:
     """Run the complete calculation pipeline.
 
@@ -747,6 +783,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         pattern_scopes = compute_pattern_scopes(ssot.daily_records, ssot.effective_periods, full_week)
 
         # Step 4: Salary Conversion
+        alt = ssot.input.alternative
+        net_as_gross = bool(alt and alt.net_as_gross)
         if ssot.period_month_records and ssot.effective_periods:
             # Build lookup for effective_period by id
             ep_lookup = {ep.id: ep for ep in ssot.effective_periods}
@@ -768,7 +806,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         ep=ep,
                         input_amount=ep.salary_amount,
                         input_type=ep.salary_type,
-                        input_net_or_gross=ep.salary_net_or_gross,
+                        # the alternative calculation: a net salary taken as gross, no gross-up
+                        input_net_or_gross=(NetOrGross.GROSS if net_as_gross else ep.salary_net_or_gross),
                         monthly_scope=pattern_scopes.get(ep.work_pattern_id, (None, Decimal("1")))[1],
                         full_day_5=ot_cfg.threshold_5day,
                         full_day_6=ot_cfg.threshold_6day,
@@ -782,6 +821,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         residency=ssot.input.personal_details.residency,
                         credit_points=ssot.input.personal_details.tax_credit_points,
                     )
+                    pmr.salary_input_net_or_gross = ep.salary_net_or_gross  # as entered
 
         # Step 5b: Job Scope
         if ssot.month_aggregates:
@@ -805,39 +845,10 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 period_month_records=pmr_lookup,
             )
 
-            # Build overtime result
-            monthly_totals = calculate_monthly_totals(ssot.shifts)
-            grand_total = calculate_grand_total(ssot.shifts)
-
-            # Hours and shift counts per month, keyed like the claim totals (assigned day)
-            month_hours: dict[tuple[int, int], list] = {}
-            for sh in ssot.shifts:
-                if sh.assigned_day is None or sh.claim_amount is None:
-                    continue
-                key = (sh.assigned_day.year, sh.assigned_day.month)
-                acc = month_hours.setdefault(key, [Decimal("0"), Decimal("0"), 0])
-                acc[0] += sh.regular_hours or Decimal("0")
-                acc[1] += (sh.ot_tier1_hours or Decimal("0")) + (sh.ot_tier2_hours or Decimal("0"))
-                acc[2] += 1
-
-            monthly_breakdown = []
-            for month, claim_amount in sorted(monthly_totals.items()):
-                reg, ot, count = month_hours.get(month, [Decimal("0"), Decimal("0"), 0])
-                monthly_breakdown.append(OvertimeMonthlyBreakdown(
-                    month=month,
-                    claim_amount=claim_amount,
-                    regular_hours=reg,
-                    ot_hours=ot,
-                    shifts_count=count,
-                ))
-
             # Claim switched off: the shifts stay priced (cleaning severance reads the
             # pricing), but the right itself is not claimed (like travel / meal allowance).
             if _right_enabled(ssot, "overtime"):
-                ssot.rights_results.overtime = OvertimeResult(
-                    total_claim=grand_total,
-                    monthly_breakdown=monthly_breakdown,
-                )
+                ssot.rights_results.overtime = _overtime_result(ssot.shifts)
 
         # Holidays (nothing else reads them: skipped when the claim is switched off)
         if ssot.daily_records and ssot.period_month_records and _right_enabled(ssot, "holidays"):
@@ -1176,8 +1187,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 right_enabled=travel_enabled,
                 split_day_double=ssot.input.industry in SPLIT_DAY_TRAVEL_INDUSTRIES,
             )
-            travel_result.actual_fare = (ssot.input.industry in FARE_INDUSTRIES
-                                         and bool(ssot.input.travel_daily_fare and ssot.input.travel_daily_fare > 0))
+            travel_result.actual_fare = _actual_fare_used(ssot, static_data)
             ssot.rights_results.travel = travel_result
 
         # Pension (after travel: cleaning §9(b) adds 5% on the travel allowance)
@@ -1213,6 +1223,13 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 right_enabled=meal_enabled,
             )
             ssot.rights_results.meal_allowance = meal_result
+
+        # The alternative calculation: overtime re-priced by the chosen options, after every
+        # other right read the legal pricing (cleaning severance), so only overtime changes
+        if alt and ssot.rights_results.overtime and (
+                alt.hourly_basis != "legal" or alt.claim_scope != "legal" or alt.monthly_ot_cap is not None):
+            apply_alternative_pricing(alt, ssot.shifts)
+            ssot.rights_results.overtime = _overtime_result(ssot.shifts)
 
         # =====================================================================
         # Phase 3 - Post-processing
@@ -1869,20 +1886,6 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 personal_details=ssot.input.personal_details,
                 defendant_details=ssot.input.defendant_details,
                 filing_date=filing_date,
-            )
-
-        # Step 4: Overtime alternative calculations (negotiation only, not in the summary)
-        if ssot.input.overtime_alternatives and ssot.rights_results.overtime:
-            ot_row = next((r for r in ssot.claim_summary.per_right if r.right_id == "overtime"), None)
-            ssot.overtime_alternatives = compute_overtime_alternatives(
-                alternatives=ssot.input.overtime_alternatives,
-                employed_ranges=[(ep.start, ep.end) for ep in ssot.input.employment_periods],
-                shifts=ssot.shifts,
-                effective_window_start=general_window.effective_window_start if filing_date else None,
-                filing_date=filing_date,
-                claim_total_after_deductions=ssot.claim_summary.total_after_deductions,
-                overtime_after_deductions=ot_row.after_deductions if ot_row else Decimal("0"),
-                overtime_deduction=ssot.input.deductions_input.get("overtime", Decimal("0")),
             )
 
         # =====================================================================

@@ -273,8 +273,6 @@ export interface SSOTInput {
   /** Wood (up to 20 workers), agriculture, gardening: actual public-transport fare per work day */
   travel_daily_fare?: number | null;
   lodging_input?: LodgingInput | null;
-  // Overtime alternative calculations (negotiation only, never in the claim)
-  overtime_alternatives?: OvertimeAlternative[];
   /** Intake data from an external intake tool (e.g. WhatsApp bot): saved and shown, never calculated */
   intake?: IntakeData;
 }
@@ -282,12 +280,12 @@ export interface SSOTInput {
 export type HourlyBasis = 'legal' | 'actual_hours';
 export type ClaimScope = 'legal' | 'premium_only';
 
-export interface OvertimeAlternative {
-  id: string;
-  name: string;
-  hourly_basis: HourlyBasis;
-  claim_scope: ClaimScope;
-  monthly_ot_cap: number | null; // null = all hours; up to 60 (amendment 24)
+/** The alternative calculation, chosen in the results side panel (never saved, never the claim) */
+export interface AlternativeOptions {
+  net_as_gross: boolean;
+  hourly_basis: 'legal' | 'actual_hours';
+  claim_scope: 'legal' | 'premium_only';
+  monthly_ot_cap: number | null;
 }
 
 export interface ApiError {

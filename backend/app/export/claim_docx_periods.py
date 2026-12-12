@@ -550,6 +550,7 @@ class PeriodSections:
         The overtime hours are a weekly average (user, 12.12.2026), not a daily one."""
         per_day = per_week
         from app.export.claim_docx import fill, replace_text_in_para, runs as runs_of, q, _parent_of
+        from app.export.claim_salary import hourly_txt as money3
         tl = self.tl
         replace_text_in_para(p, "כששכרו היומי עומד על [שכר שעתי]", "כששכרו השעתי עומד על [שכר שעתי]")
         if per_day and round(per_day, 2) > 0:
@@ -563,7 +564,7 @@ class PeriodSections:
             rel = [r for r in pmrs if r.get("effective_period_id") in b.ep_ids]
             w = sum(int(r.get("work_days_count") or 0) for r in rel) or 1
             dl = {round(float(r.get("salary_daily") or 0), 2) for r in rel}
-            hr = {round(float(r.get("salary_hourly") or 0), 2) for r in rel}
+            hr = {round(float(r.get("salary_hourly") or 0), 3) for r in rel}
             avg_d = sum(float(r.get("salary_daily") or 0) * int(r.get("work_days_count") or 0) for r in rel) / w
             avg_h = sum(float(r.get("salary_hourly") or 0) * int(r.get("work_days_count") or 0) for r in rel) / w
             return (dl.pop() if len(dl) == 1 else avg_d), (hr.pop() if len(hr) == 1 else avg_h), len(dl) > 1 or len(hr) > 1
@@ -575,7 +576,7 @@ class PeriodSections:
             dly, hrl, avg = wage(runs[0].blocks[0])
             pre = "כ-" if avg else ""   # "על כ-X ₪" (not "על בממוצע כ-X ₪")
             fill(p, "שכר יומי", pre + money(dly) if dly else None)
-            fill(p, "שכר שעתי", pre + money(hrl) if hrl else None)
+            fill(p, "שכר שעתי", pre + money3(hrl) if hrl else None)  # as in the salary section
             fill(p, "תוספת לשעה", pre + money(hrl * 0.25) if hrl else None)
             return
         if tl.use_table:
@@ -588,9 +589,9 @@ class PeriodSections:
                 f" {_and(lead)} על {money(v[0])} ₪" for lead, v in zip(leads[1:], vals[1:]))
             hours = [v[1] for v in vals]
             if len({round(h, 2) for h in hours}) == 1:
-                hpart, add = f"{money(hours[0])} ₪", f"{money(hours[0] * 0.25)} ₪"
+                hpart, add = f"{money3(hours[0])} ₪", f"{money(hours[0] * 0.25)} ₪"
             else:
-                hpart = ", ".join(f"{money(h)} ₪" for h in hours[:-1]) + f" ו-{money(hours[-1])} ₪ בהתאמה"
+                hpart = ", ".join(f"{money3(h)} ₪" for h in hours[:-1]) + f" ו-{money3(hours[-1])} ₪ בהתאמה"
                 add = ", ".join(f"{money(h * 0.25)} ₪" for h in hours[:-1]) + f" ו-{money(hours[-1] * 0.25)} ₪ בהתאמה"
             text = (f"כאמור, עמד שכרו היומי של התובע (בניגוד לנרשם בתלוש השכר) {dpart}, כששכרו השעתי עומד על "
                     f"{hpart} וכשהתוספת החוקית עבור כל שעה נוספת שביצע (וסה\"כ בממוצע "

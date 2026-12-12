@@ -75,9 +75,7 @@ SSOT.input
     │       │
     ├─→ [ פורמטר Duration — ממלא display בכל אובייקט Duration, לפני הסיכום שמעתיק משכים ]
     │       │
-    ├─→ ③ סיכום תביעה
-    │       │
-    └─→ ④ תחשיבים חלופיים לשעות נוספות (רק אם הוזנו; לא בסיכום)
+    └─→ ③ סיכום תביעה (per_right לפי סדר כתב התביעה)
     │
     ▼
   SSOT מוכן לתצוגה ולייצוא
@@ -90,6 +88,10 @@ SSOT.input
 ### פאזה 0 — קלט
 
 כבר קיים ב-`SSOT.input`. אין מה להריץ. המתזמר קורא ממנו.
+
+בבניית הקלט (`main._reconstruct_ssot_input`): כש-`claim_document.lodging_place = "home"` (בביתו)
+`lodging_input = null` — תקופות הלינה נשמרות בטופס אבל לא נכנסות לחישוב (meal-allowance/SKILL.md §3.1).
+כש-`work_permit = "without"` → `payslips = "none"`.
 
 ---
 
@@ -382,9 +384,9 @@ SSOT.input
 | השלמת שכר | salary-completion | כולל פער לשכר התעריפי בבנייה |
 | תוספת ותק | seniority-bonus | — |
 | תוספות ענפיות (מענק שנתי, דמי כלכלה, תוספת משפחה) | industry-bonuses | — |
-| דמי נסיעות | travel | לפני פנסיה |
+| דמי נסיעות | travel | לפני פנסיה. lodging_input מועבר רק כשלן באתרי הנתבעת (או לא צוין); מחיר יומי = max(שהוזן, כללי) |
 | פנסיה | pension | אחרי הבראה, תמחור OT ונסיעות (ניקיון §9(ב)) |
-| אש"ל | meal-allowance | — |
+| אש"ל | meal-allowance | לא רץ כש-lodging_place = home / own_apartment (meal-allowance §3.1) |
 
 ---
 
@@ -443,7 +445,8 @@ SSOT.input
 פלט → SSOT:
   claim_summary — סיכום סופי:
     total_before_limitation, total_after_limitation, total_after_deductions
-    per_right: רשימה עם כל הסכומים לכל זכות
+    per_right: רשימה עם כל הסכומים לכל זכות, ממוינת לפי סדר הרכיבים בכתב התביעה
+               (backend/app/rights_order.py)
     employment_summary: שמות, תאריכים
 
 לוגיקה:
@@ -452,22 +455,14 @@ SSOT.input
 סקיל: מוגדר ב-docs/skills/ssot/SKILL.md (שכבה 7)
 ```
 
-#### שלב ④: תחשיבים חלופיים לשעות נוספות (למשא ומתן)
+#### תחשיב חלופי (SSOT.input.alternative)
 
 ```
-קלט:
-  SSOT.input.overtime_alternatives
-  SSOT.shifts (pricing_breakdown של stage 8)
-  חלון ההתיישנות הכללי + filing_date
-  SSOT.claim_summary (סך התביעה ושורת שעות נוספות)
-
-פלט → SSOT:
-  overtime_alternatives — לכל חלופה: פירוט חודשי, סכום לפני/אחרי התיישנות,
-  סך התביעה אם שעות נוספות לפי החלופה
-
-לוגיקה:
-  overtime-calculation/SKILL.md §Alternative Calculations.
-  לא משנה אף שדה אחר ב-SSOT. לא נכנס לסיכום.
+לא שלב נפרד: כשהקלט כולל alternative, אותו pipeline רץ עם השינויים:
+  net_as_gross — בהמרת השכר (שלב 4) נטו נחשב כברוטו, בלי 12% (salary-conversion/SKILL.md)
+  אפשרויות שעות נוספות — אחרי כל הזכויות ולפני ההתיישנות, שורות התמחור של stage 8 מתומחרות מחדש
+  ותוצאת השעות הנוספות נבנית מחדש (overtime-calculation/SKILL.md §Alternative Calculations)
+ההתיישנות, הניכויים והסיכום רצים כרגיל. ריצה נפרדת מהסרגל הצדדי בתוצאות, לא נשמרת כתביעה.
 ```
 
 ---
@@ -550,6 +545,5 @@ run_full_pipeline
   ├── limitation.compute()            → כותב limitation_results
   ├── deductions.compute()            → כותב deduction_results
   ├── duration_formatter.fill_all()   → משלים display בכל Duration
-  ├── summary.compute()               → כותב claim_summary
-  └── overtime_alternatives.compute() → כותב overtime_alternatives (אם הוזנו)
+  └── summary.compute()               → כותב claim_summary
 ```

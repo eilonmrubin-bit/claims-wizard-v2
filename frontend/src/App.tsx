@@ -14,7 +14,7 @@ import {
 import heIL from 'antd/locale/he_IL';
 import dayjs from 'dayjs';
 import 'dayjs/locale/he';
-import ResultsView from './ResultsView';
+import AlternativeResults from './results/AlternativeResults';
 import CaseList from './components/CaseList';
 import { HelpLabel } from './components/Help';
 import { readUsedDays } from './utils/vacationUsedDays';
@@ -65,7 +65,6 @@ import SettingsSection from './app/sections/SettingsSection';
 import SenioritySection from './app/sections/SenioritySection';
 import RightsTogglesSection from './app/sections/RightsTogglesSection';
 import DeductionsSection from './app/sections/DeductionsSection';
-import AlternativesSection from './app/sections/AlternativesSection';
 import JsonTab from './app/sections/JsonTab';
 import { intakeTabItem } from './app/intake/intakeTabItem';
 
@@ -508,18 +507,6 @@ function App() {
                 ),
               },
               {
-                key: 'alternatives',
-                className: 'form-section form-section-alternatives',
-                label: (
-                  <span className="section-label">
-                    <HelpLabel text={'תחשיבים חלופיים'} help={sectionHelp.alternatives} />
-                  </span>
-                ),
-                children: (
-                  <AlternativesSection {...sectionProps} />
-                ),
-              },
-              {
                 key: 'claim_document',
                 className: 'form-section form-section-claim_document',
                 label: (
@@ -581,7 +568,7 @@ function App() {
         <>
         {/* Results display */}
         {result && (
-          <ResultsView
+          <AlternativeResults
             ssot={result}
             input={formData}
             caseId={autoSave.caseId}

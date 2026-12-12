@@ -276,13 +276,14 @@ class SeniorityInput:
 
 
 @dataclass
-class OvertimeAlternativeInput:
-    """Alternative overtime calculation for negotiation (overtime-calculation/SKILL.md)."""
-    id: str = ""
-    name: str = ""
-    hourly_basis: str = "legal"          # "legal" | "actual_hours"
-    claim_scope: str = "legal"           # "legal" | "premium_only"
-    monthly_ot_cap: Decimal | None = None  # None = all hours; 0 < N <= 60 (amendment 24)
+class AlternativeInput:
+    """The alternative calculation (תחשיב חלופי), chosen in the results side panel (user,
+    13.12.2026). Never saved as the claim: the court documents are always the regular
+    calculation. See salary-conversion/SKILL.md and overtime-calculation/SKILL.md."""
+    net_as_gross: bool = False           # a salary entered as net is taken as gross (no gross-up)
+    hourly_basis: str = "legal"          # overtime: "legal" | "actual_hours"
+    claim_scope: str = "legal"           # overtime: "legal" | "premium_only"
+    monthly_ot_cap: Decimal | None = None  # overtime: None = all hours; 0 < N <= 60 (amendment 24)
 
 
 @dataclass
@@ -353,8 +354,8 @@ class SSOTInput:
     # Pattern sources (Level B/C patterns for translation)
     pattern_sources: list['PatternSource'] | None = None
 
-    # Overtime alternative calculations — negotiation only, never in the claim
-    overtime_alternatives: list[OvertimeAlternativeInput] = field(default_factory=list)
+    # The alternative calculation: None = the regular calculation (the claim)
+    alternative: AlternativeInput | None = None
 
     # Statement-of-claim export only (כתב תביעה)
     claim_document: ClaimDocumentInput = field(default_factory=ClaimDocumentInput)
@@ -879,31 +880,6 @@ class OvertimeMonthlyBreakdown:
 class OvertimeResult:
     total_claim: Decimal = Decimal("0")
     monthly_breakdown: list[OvertimeMonthlyBreakdown] = field(default_factory=list)
-
-
-@dataclass
-class OvertimeAlternativeMonth:
-    month: tuple[int, int] = (0, 0)
-    claim_amount: Decimal = Decimal("0")
-    ot_hours: Decimal = Decimal("0")          # tier 1/2 hours before the cap
-    ot_hours_counted: Decimal = Decimal("0")  # after the cap
-
-
-@dataclass
-class OvertimeAlternativeResult:
-    """One alternative overtime calculation. Never part of the claim summary."""
-    id: str = ""
-    name: str = ""
-    hourly_basis: str = "legal"
-    claim_scope: str = "legal"
-    monthly_ot_cap: Decimal | None = None
-    total_claim: Decimal = Decimal("0")
-    after_limitation: Decimal = Decimal("0")
-    after_deductions: Decimal = Decimal("0")  # minus overtime already paid (deductions_input)
-    ot_hours_total: Decimal = Decimal("0")
-    ot_hours_counted: Decimal = Decimal("0")
-    claim_total_with_alternative: Decimal = Decimal("0")
-    monthly_breakdown: list[OvertimeAlternativeMonth] = field(default_factory=list)
 
 
 @dataclass
@@ -1567,5 +1543,3 @@ class SSOT:
     # Layer 7 - Deductions and claim summary
     deduction_results: dict[str, DeductionResult] = field(default_factory=dict)
     claim_summary: ClaimSummary = field(default_factory=ClaimSummary)
-    # Overtime alternative calculations (negotiation only, not in the summary)
-    overtime_alternatives: list[OvertimeAlternativeResult] = field(default_factory=list)

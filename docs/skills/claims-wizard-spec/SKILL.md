@@ -189,6 +189,9 @@ claims-wizard-v2/
 │   │   │   ├── rights/                  # קובץ אחד לכל זכות (XxxBreakdown.tsx)
 │   │   │   ├── overtime/                # תצוגת שעות נוספות + עזרים
 │   │   │   ├── SummaryCard, RightsTable, SalaryBreakdown, LimitationTimeline…
+│   │   │   ├── AlternativeResults, AlternativeHeader  # סרגל "תחשיב חלופי" ודף התוצאות החלופי
+│   │   │   ├── rightsOrder.ts           # סדר הזכויות = סדר כתב התביעה (עותק של backend/app/rights_order.py)
+│   │   │   ├── ClaimExportButton, claimWarnings.ts  # הפקת כתב תביעה + אזהרות לפני הפקה
 │   │   │   ├── types.ts                 # טיפוסי התוצאה כפי שמגיעים מה-SSOT
 │   │   │   └── format.ts                # עיצוב סכומים/תאריכים/תרגומים משותפים
 │   │   ├── components/                  # רכיבים כלליים לשימוש חוזר (DateInput, WeekPanel, Help…)
@@ -459,6 +462,11 @@ POST /preferences/open-cases-folder — הגדרות התוכנה
 POST /cases/save, /cases/load; GET /cases/list, /cases/search; DELETE /cases/{id}
 POST /cases/{id}/share          — שמירת .ashaf על שולחן העבודה
 POST /cases/import, /cases/stage-import — קליטת תיק (כולל לחיצה כפולה וגרירה)
+POST /export/excel              — נספח חישובים (החישוב הרגיל בלבד)
+POST /export/excel/detailed     — פירוט חישובים לתצהיר (החישוב הרגיל בלבד)
+POST /export/excel/alternatives — תחשיב חלופי (רק SSOT שחושב עם alternative)
+POST /export/claim              — כתב תביעה (החישוב הרגיל בלבד)
+GET  /export/saved, POST /export/show — קבצים שכבר הופקו, "הצג בתיקייה"
 GET  /update/check, POST /update/apply — עדכון התוכנה
 GET  /health
 ```
@@ -624,7 +632,8 @@ API: GET/POST /matters, PUT/DELETE /matters/{id}, POST /matters/{id}/clients/{ca
 1. פורמטר Duration
 2. פרונטאנד — טפסי קלט
 3. פרונטאנד — תצוגת תוצאות
-4. ייצוא: Excel (נספח חישובים) — קיים; PDF — עתידי
+4. ייצוא: Excel (נספח חישובים, פירוט לתצהיר, תחשיב חלופי) ו-Word (כתב תביעה) — קיים; PDF — עתידי.
+   פירוט: ARCHITECTURE.md, "ייצוא — מבנה וכללים"
 ```
 
 ---
@@ -658,6 +667,8 @@ API: GET/POST /matters, PUT/DELETE /matters/{id}, POST /matters/{id}/clients/{ca
 | תוספת ותק לפי צו ענפי | seniority-bonus | מוגדר (11.12.2026, ניקיון) |
 | שכר תעריפי בבנייה | construction-tariff | מוגדר (11.12.2026) |
 | שכר מינימום ענפי בניקיון | cleaning-minimum-wage | מוגדר (12.12.2026) |
+| תוספות ענפיות (מענק, כלכלה, משפחה) | industry-bonuses | מוגדר |
+| מקורות משפטיים (תוצאות + מסגרת נורמטיבית) | legal-sources | מוגדר |
 | נתונים סטטיים | static-data | מוגדר |
 
 **זכות שמסומנת "טרם הוגדר" — אסור לפתח אותה. יש לבקש מהמשתמש להכין סקיל.**

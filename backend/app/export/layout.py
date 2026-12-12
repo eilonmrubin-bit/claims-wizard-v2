@@ -193,7 +193,7 @@ class RightSheet:
         self.first_data = None
         self.last_data = None
         self.skipped = 0
-        # the negotiation file (ot_alternatives) keeps and shades them
+        # a file may keep and shade them (drop_expired = False)
         self.drop_expired = not ctx.keep_expired
         self._values: dict[int, dict[str, Any]] = {}
         self.virtual_amount = False  # see table()

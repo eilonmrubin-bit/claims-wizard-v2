@@ -88,6 +88,9 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
         w = ctx.windows.get(tid)
         if w:
             details.append((w["type_name"], f"זכויות מיום {fmt_d(d(w['effective_window_start']))}"))
+    from .alternative_text import describe_alternative
+    for k, line in enumerate(describe_alternative(inp.get("alternative"))):
+        details.append(("הנחות החישוב" if k == 0 else "", line))
     r = 4
     for label, val in details:
         ws.merge_cells(f"A{r}:B{r}")
@@ -181,6 +184,8 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
 KINDS = {
     "appendix": {"prefix": "נספח חישובים", "builders": {}},
     "detailed": {"prefix": "פירוט חישובים", "builders": {"overtime": sheet_overtime_daily}},
+    # The alternative calculation (results side panel, user 13.12.2026): the same sheets
+    "alternative": {"prefix": "תחשיב חלופי", "builders": {}},
 }
 
 

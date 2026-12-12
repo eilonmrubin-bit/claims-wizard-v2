@@ -74,7 +74,7 @@ def _period(first, last, n: int) -> str:
     return f"{_month(first)} – {_month(last)} ({n} חודשים)"
 
 
-def calc_steps(r: dict) -> list[str]:
+def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
     """The salary calculation in full sentences (same wording as the app's salaryCalc.ts)."""
     typ = r.get("salary_input_type")
     net = r.get("salary_input_net_or_gross") == "net"
@@ -84,7 +84,9 @@ def calc_steps(r: dict) -> list[str]:
     lengths = [tuple(x) for x in (r.get("pattern_day_lengths") or [])]
     days_total = sum(c for _, c in lengths)
     steps = [f"השכר שהוזן: {_money(r.get('salary_input_amount'))} {'נטו ' if net else ''}{unit}."]
-    if net:
+    if net and net_as_gross:
+        steps.append("שכר הנטו נחשב כברוטו, בלי גילום.")
+    elif net:
         steps.append(f"שכר נטו מגולם לברוטו לפי ניכויי החובה של החודש (גיליון \"גילום נטו לברוטו\"): "
                      f"{_money(r.get('salary_input_amount'))} × {_money(r.get('gross_monthly_basis'))} ÷ "
                      f"{_money(r.get('net_monthly_basis'))} = {_money(r.get('salary_gross_amount'))} {unit}.")
@@ -253,7 +255,7 @@ def build_salary_sheet(wb, ctx: Ctx) -> bool:
         h.font = F_BOLD
         h.alignment = A_RIGHT
         r += 1
-        for step in calc_steps(row["rec"]):
+        for step in calc_steps(row["rec"], bool((ctx.inp.get("alternative") or {}).get("net_as_gross"))):
             ws.merge_cells(f"A{r}:{last}{r}")
             c = ws.cell(r, 1, step)
             c.font = F_BODY

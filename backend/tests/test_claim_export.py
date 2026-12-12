@@ -45,9 +45,10 @@ def _paragraphs(xml: str) -> list[str]:
 
 
 def _np(ps: list[str]) -> list[str]:
-    """Without the 'not paid at all' lines (TestNotPaid), for tests that look at neighbours."""
+    """Without the 'not paid at all' lines (TestNotPaid) and the slept-at-home sentence (the form's
+    default), for tests that look at neighbours."""
     return [p for p in ps if not p.startswith(("כאמור לעיל, לא שילמה הנתבעת", 'מעבר לשכר הנ"ל לא קיבל',
-                                                "על בסיס היקף עבודתו זה"))]
+                                                "על בסיס היקף עבודתו זה", "התובע לן בביתו"))]
 
 
 def _dismissal(ssot: dict) -> float:
@@ -200,10 +201,31 @@ class TestClaimExport:
         assert "התובע לן בדירה ששכר על חשבונו והיה שב לביתו מדי שבוע." in text["own"]
         assert 'אש"ל:' not in text["own"]
         assert "שב לביתו" not in text["home"] and 'אש"ל' not in text["home"] and "לן התובע" not in text["home"]
+        assert "התובע לן בביתו ונסע מדי יום מביתו לאתרי העבודה של הנתבעת וחזרה, ועל חשבונו." in text["home"]
+        travel = _paragraphs(_export(home))
+        assert travel[travel.index("דמי נסיעות:") + 1].startswith("כמפורט בסעיף ")
 
     def test_no_lodging_no_lodging_fact(self):
         text = _text(_export(_computed_ssot(termination_reason="fired")))
         assert "שב לביתו" not in text
+        # the form's default answer is "בביתו" (user, 13.12.2026)
+        assert "התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, ועל חשבונו." in text
+        # a daily fare entered on the form (user, 13.12.2026)
+        text = _text(_export(_computed_ssot(termination_reason="fired", industry="wood", travel_daily_fare=28.5)))
+        assert ("התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, בעלות יומית של 28.50 ₪, ועל חשבונו."
+                in text)
+        assert ("בהתאם לסעיף 16 לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה במחירי התחבורה הציבורית, עד ארבע "
+                "נסיעות ביום, בסך 28.50 ₪ ליום עבודה, וסה\"כ:" in text)
+        # a fare below the general rate: the general rate, explained (user, 13.12.2026)
+        low = _computed_ssot(termination_reason="fired", industry="wood", travel_daily_fare=5)
+        tr = low["rights_results"]["travel"]
+        assert not tr["actual_fare"]
+        assert all(float(m["claim_amount"]) / float(m["travel_days"]) > 5
+                   for m in tr["monthly_breakdown"] if float(m["travel_days"]) > 0)
+        text = _text(_export(low))
+        assert ("בהתאם לצו ההרחבה הכללי במשק בדבר השתתפות המעביד בהוצאות נסיעה לעבודה זכאי התובע להחזר "
+                "הוצאות נסיעה בסך " in text)
+        assert "עמדה על 5.00 ₪" not in text and "בעלות יומית" not in text and "סעיף 16 לצו ההרחבה זכאי" not in text
 
     def test_case_facts_not_stated_stay_as_placeholders(self):
         text = _text(_export(_computed_ssot(termination_reason="fired")))
@@ -228,7 +250,7 @@ class TestClaimExport:
         numbered = [_paragraphs(p)[0] for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)
                     if re.search(r'<w:ilvl w:val="0" ?/>\s*<w:numId w:val="1" ?/>', p)]
         n = next(k for k, p in enumerate(numbered, 1) if p.startswith("בפועל, השתכר"))
-        assert f"כמפורט בסעיף {n} לעיל, שילמה הנתבעת לתובע שכר כולל" in _text(xml)
+        assert f"כמפורט בסעיף {n} לעיל, שילמה הנתבעת לתובע שכר ללא תוספת" in _text(xml)
         assert "REF _RefSalaryParagraph" in xml
 
     def test_document_is_well_formed_with_the_notice_text_box(self):
@@ -746,7 +768,7 @@ class TestPeriodWording:
     def test_overtime_averages_say_so(self):
         text = "\n".join(self._paras())
         assert re.search(r"\(בממוצע כ-[\d.]+ שעות נוספות בחודש\)", text)
-        assert re.search(r"\(וסה\"כ בממוצע כ-[\d.]+ שעות בשבוע\)", text)
+        assert re.search(r"בממוצע, ביצע התובע כ-[\d.]+ שעות נוספות בשבוע\.", text)
         assert "כששכרו השעתי עומד על" in text and "כששכרו היומי עומד על" not in text
 
     def test_pension_rate_by_date(self):
@@ -1049,16 +1071,13 @@ class TestClaimPeriodOnly:
         paras, ssot = self._paras()
         assert not any("שהתיישן" in p for p in paras)
         per = {r["right_id"]: r for r in ssot["claim_summary"]["per_right"]}
-        k = paras.index("משכך, זכאי התובע לתוספת שכר כדלהלן:")
+        k = next(i for i, p in enumerate(paras) if p.endswith(", וכדלהלן:") and "משכרו השעתי" in p)
         years = []
         for p in paras[k + 1:]:
             if p.startswith('סה"כ'):
                 total = self._amount(p)
                 break
-            if p.startswith("ולפי שיעור") or "שעות בשיעור" in p:  # the same total again, by rate
-                continue
             years.append(p)
-        assert years[0].startswith("2016:")  # the window opens on 06.10.2016
         assert abs(sum(self._amount(y) for y in years) - total) < 0.05
         assert abs(total - float(per["overtime"]["after_limitation"])) < 0.01
 
@@ -1219,15 +1238,16 @@ class TestScopeTiersHolidays:
         assert pension.startswith("בהתאם לאמור בסעיפים ")
 
     def test_overtime_by_rate_adds_up(self):
+        """User 12.12.2026: one line per kind of hour (not paid at all / regular pay paid, rest day)."""
         ps = self._ps()
-        k = ps.index("ולפי שיעור הגמול:")
+        k = next(i for i, p in enumerate(ps) if p.endswith(", וכדלהלן:") and "משכרו השעתי" in p)
         tiers = []
         for p in ps[k + 1:]:
             if p.startswith('סה"כ'):
                 total = float(re.findall(r"([\d,]+\.\d\d) ₪", p)[0].replace(",", ""))
                 break
             tiers.append(float(re.findall(r"= ([\d,]+\.\d\d) ₪", p)[0].replace(",", "")))
-        assert abs(sum(tiers) - total) < 0.05 and all("שעות בשיעור" in p for p in ps[k + 1:k + 1 + len(tiers)])
+        assert abs(sum(tiers) - total) < 0.05 and all("שולם בעדן" in p for p in ps[k + 1:k + 1 + len(tiers)])
 
     def test_vacation_daily_salary_sentence(self):
         assert any(p.startswith("שכרו היומי של התובע בשלוש השנים האחרונות לעבודתו עמד על ") for p in self._ps())
@@ -1666,6 +1686,46 @@ class TestStyleFixes:
             if m:
                 a, b, c = (float(x.replace(",", "")) for x in m.groups())
                 assert round(a * b, 2) == c, p
+
+
+class TestOvertimeWording1212:
+    """User 12.12.2026 (approved for every salary type): hours not paid at all are claimed in full,
+    hours whose regular pay was paid only the premium, rest-day hours on lines of their own."""
+
+    def _ps(self, **kw):
+        return _paragraphs(_export(_computed_ssot(termination_reason="fired", **kw)))
+
+    @staticmethod
+    def _section(ps):
+        k = next(i for i, p in enumerate(ps) if p.endswith(", וכדלהלן:") and "משכר" in p and "השעתי" in p)
+        out = []
+        for p in ps[k + 1:]:
+            if p.startswith('סה"כ'):
+                return ps[k], out, p
+            out.append(p)
+        raise AssertionError("no total")
+
+    def test_hourly_pay_premium_only_no_inclusive_pay(self):
+        ps = self._ps()
+        text = "\n".join(ps)
+        assert "התוספת החוקית" not in text
+        assert "שכר כולל" not in text  # hourly pay is not global
+        intro, lines, _ = self._section(ps)
+        assert intro.startswith("השכר ששילמה הנתבעת לתובע כלל עבור השעות הנוספות את השכר הרגיל בלבד")
+        for p in lines:
+            m = re.match(r"([\d,.]+) .* \* (\d+)% \* ([\d,.]+) ₪ = ([\d,.]+) ₪$", p)
+            assert m, p
+            h, r, w, a = (float(x.replace(",", "")) for x in m.groups())
+            assert abs(h * r / 100 * w - a) < 0.05, p
+
+    def test_monthly_global_unpaid_full_rate_feminine(self):
+        base = create_valid_input()
+        st = {**base["salary_tiers"][0], "type": "monthly", "amount": "9000"}
+        ps = self._ps(salary_tiers=[st], claim_document={"plaintiff_gender": "female"})
+        intro, lines, _ = self._section(ps)
+        assert intro.startswith("השכר הגלובלי ששילמה הנתבעת לתובעת")
+        assert "זכאית התובעת" in intro and "משכרה השעתי" in intro
+        assert any("שלא שולם בעדן כל שכר * 125%" in p for p in lines)
 
 
 class TestSalaryValuesOneSentence1212:
