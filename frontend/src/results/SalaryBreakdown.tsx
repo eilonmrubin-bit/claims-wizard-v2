@@ -303,7 +303,9 @@ export const SalaryBreakdown: React.FC<{
         <Alert
           message={periodMonthRecords.some(r => r.minimum_applied && r.minimum_source === 'tariff')
             ? 'בחלק מהתקופה השכר היה נמוך משכר המינימום או מהשכר התעריפי בענף הבנייה, ולכן החישוב נעשה לפיהם.'
-            : 'בחלק מהתקופה השכר היה נמוך משכר המינימום, ולכן החישוב נעשה לפי שכר המינימום.'}
+            : periodMonthRecords.some(r => r.minimum_applied && r.minimum_source === 'cleaning')
+              ? 'בחלק מהתקופה השכר היה נמוך משכר המינימום או משכר המינימום הענפי בענף הניקיון, ולכן החישוב נעשה לפיהם.'
+              : 'בחלק מהתקופה השכר היה נמוך משכר המינימום, ולכן החישוב נעשה לפי שכר המינימום.'}
           type="warning"
           showIcon
           icon={<WarningOutlined />}

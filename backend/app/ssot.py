@@ -313,6 +313,8 @@ class SSOTInput:
 
     # Training fund
     is_construction_foreman: bool = False
+    # Cleaning: אחראי ניקיון (cleaning-minimum-wage SKILL) — higher industry minimum
+    is_cleaning_supervisor: bool = False
     training_fund_tiers: list[TrainingFundTier] = field(default_factory=list)
 
     # Travel allowance (construction)
@@ -561,9 +563,14 @@ class PeriodMonthRecord:
     minimum_gap: Decimal = Decimal("0")
     # Construction: the order's tariff wage is the industry minimum (construction-tariff
     # SKILL, user decision 11.12.2026). "tariff" when it is higher than the national minimum.
-    minimum_source: str = "national"  # "national" | "tariff"
+    # Cleaning: the industry minimum wage (cleaning-minimum-wage SKILL, user decision
+    # 12.12.2026), "cleaning" only when it is higher than the national minimum.
+    minimum_source: str = "national"  # "national" | "tariff" | "cleaning"
     tariff_grade: int | None = None
     tariff_monthly: Decimal | None = None  # full-time monthly tariff of the month
+    # Cleaning industry minimum of the month (full-time monthly and hourly), None elsewhere
+    industry_min_monthly: Decimal | None = None
+    industry_min_hourly: Decimal | None = None
     effective_amount: Decimal = Decimal("0")
 
     # Processed salary
