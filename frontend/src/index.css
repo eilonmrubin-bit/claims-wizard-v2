@@ -3196,3 +3196,20 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .matter-empty { color: var(--c-text-2); font-size: 13px; margin: 0 18px 10px 0; }
 /* Several defendants: a thin line between them */
 .defendant-row + .defendant-row { border-top: 1px dashed var(--c-border, rgba(0, 0, 0, 0.12)); padding-top: 12px; }
+
+/* Results: the tab that opens the alternative calculation panel (right edge, user 13.12.2026) */
+.ant-btn.alternative-tab {
+  position: fixed;
+  top: 45%;
+  right: 0;
+  z-index: 21;
+  height: auto;
+  padding: 8px 14px;
+  border-radius: 8px 0 0 8px;
+  border-right: none;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+@media print {
+  .ant-btn.alternative-tab { display: none; }
+}

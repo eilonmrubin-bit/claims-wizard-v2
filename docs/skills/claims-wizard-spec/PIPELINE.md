@@ -451,22 +451,14 @@ SSOT.input
 סקיל: מוגדר ב-docs/skills/ssot/SKILL.md (שכבה 7)
 ```
 
-#### שלב ④: תחשיבים חלופיים לשעות נוספות (למשא ומתן)
+#### תחשיב חלופי (SSOT.input.alternative)
 
 ```
-קלט:
-  SSOT.input.overtime_alternatives
-  SSOT.shifts (pricing_breakdown של stage 8)
-  חלון ההתיישנות הכללי + filing_date
-  SSOT.claim_summary (סך התביעה ושורת שעות נוספות)
-
-פלט → SSOT:
-  overtime_alternatives — לכל חלופה: פירוט חודשי, סכום לפני/אחרי התיישנות,
-  סך התביעה אם שעות נוספות לפי החלופה
-
-לוגיקה:
-  overtime-calculation/SKILL.md §Alternative Calculations.
-  לא משנה אף שדה אחר ב-SSOT. לא נכנס לסיכום.
+לא שלב נפרד: כשהקלט כולל alternative, אותו pipeline רץ עם השינויים:
+  net_as_gross — בהמרת השכר (שלב 4) נטו נחשב כברוטו, בלי 12% (salary-conversion/SKILL.md)
+  אפשרויות שעות נוספות — אחרי כל הזכויות ולפני ההתיישנות, שורות התמחור של stage 8 מתומחרות מחדש
+  ותוצאת השעות הנוספות נבנית מחדש (overtime-calculation/SKILL.md §Alternative Calculations)
+ההתיישנות, הניכויים והסיכום רצים כרגיל. ריצה נפרדת מהסרגל הצדדי בתוצאות, לא נשמרת כתביעה.
 ```
 
 ---
@@ -549,6 +541,5 @@ run_full_pipeline
   ├── limitation.compute()            → כותב limitation_results
   ├── deductions.compute()            → כותב deduction_results
   ├── duration_formatter.fill_all()   → משלים display בכל Duration
-  ├── summary.compute()               → כותב claim_summary
-  └── overtime_alternatives.compute() → כותב overtime_alternatives (אם הוזנו)
+  └── summary.compute()               → כותב claim_summary
 ```

@@ -155,10 +155,10 @@
    קלט: limitation_results, deduction_results, total_employment, פרטים אישיים
    פלט: claim_summary
    לוגיקה: אגרגציה סופית בלבד, אפס חישובים חדשים
-
-④ תחשיבים חלופיים לשעות נוספות (למשא ומתן)
-   פלט: overtime_alternatives — לא נכנס לסיכום, לכתב התביעה או לנספח
 ```
+
+תחשיב חלופי: אותו pipeline עם SSOT.input.alternative (נטו כברוטו בהמרת השכר; תמחור שעות נוספות
+מחדש אחרי שאר הזכויות). ריצה נפרדת מהסרגל הצדדי בתוצאות, לא נשמרת ולא לכתב התביעה או לנספח.
 
 בלי filing_date — ההתיישנות רצה לפי תאריך החישוב (תמיד רצה).
 
@@ -179,7 +179,7 @@
    Excel: נספח חישובים (backend/app/export/, POST /export/excel) — סיכום + תחשיב שכר + גיליון לכל זכות,
    כל סכום נוסחה, אפס חישובים משפטיים (הכל מה-SSOT). PDF: עתידי
    Excel: פירוט חישובים לתצהיר (POST /export/excel/detailed) — קובץ נפרד, שעות נוספות לפי משמרת
-   Excel: תחשיב חלופי לשעות נוספות (POST /export/excel/alternatives) — למשא ומתן בלבד
+   Excel: תחשיב חלופי (POST /export/excel/alternatives) — גיליונות הנספח מתוך SSOT שחושב עם alternative
    Word: כתב תביעה (POST /export/claim)
    מסירה: עם {"open": true, "file_name"} בתוכנת Windows — נשמר ב-מסמכים\אשף התביעות ונפתח
    ב-Word/Excel (בלי סימון "הורד מהאינטרנט", כלומר בלי תצוגה מוגנת). אחרת — הקובץ חוזר לדפדפן

@@ -219,6 +219,16 @@ monthly = hourly × full_time_hours_base            // 182
 
 ---
 
+## Net/gross alternative (נטו כברוטו) — החלטות המשתמש, 12–13.12.2026
+
+Part of the alternative calculation (overtime-calculation/SKILL.md §Alternative Calculations: results side panel, separate page, Excel only, never the claim, no "negotiation" wording).
+
+**When:** `SSOT.input.alternative.net_as_gross` is true (the option is enabled only when a salary tier is net).
+
+**Algorithm:** in Step 1 a net amount is taken as gross: `gross_amount = input_amount` (no × 1.12). Everything after it (minimum wage, conversion, every right) follows. `salary_input_net_or_gross` stays "net" (as entered), so the displays say "שכר הנטו נחשב כברוטו, בלי תוספת 12%".
+
+---
+
 ## Per-Month Calculation
 
 Conversions are calculated **per calendar month separately**, because:

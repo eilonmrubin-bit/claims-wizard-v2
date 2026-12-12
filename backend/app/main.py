@@ -283,6 +283,27 @@ def _positive_decimal(v: Any) -> Decimal | None:
     return x if x > 0 else None
 
 
+def _parse_alternative(raw: Any):
+    """The alternative calculation chosen in the results side panel; None = the regular one."""
+    from .ssot import AlternativeInput
+
+    if not isinstance(raw, dict):
+        return None
+    cap = raw.get("monthly_ot_cap")
+    try:
+        cap = Decimal(str(cap)) if cap not in (None, "") else None
+    except Exception:
+        cap = None
+    if cap is not None and cap <= 0:
+        cap = None
+    return AlternativeInput(
+        net_as_gross=raw.get("net_as_gross") is True,
+        hourly_basis="actual_hours" if raw.get("hourly_basis") == "actual_hours" else "legal",
+        claim_scope="premium_only" if raw.get("claim_scope") == "premium_only" else "legal",
+        monthly_ot_cap=min(cap, Decimal("60")) if cap is not None else None,
+    )
+
+
 def _parse_claim_document(raw: Any):
     """Statement-of-claim details (export only). Bad or empty amounts are ignored."""
     from .ssot import ClaimDocumentInput
@@ -381,7 +402,7 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
         PatternLevelB,
         WeekPatternB,
         TrainingFundTier,
-        OvertimeAlternativeInput,
+        AlternativeInput,
     )
 
     def parse_date(val: Any) -> date | None:
@@ -658,20 +679,7 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
         lodging_input=None if _sleeps_at_home(data) else parse_lodging_input(data.get("lodging_input")),
         is_construction_foreman=bool(data.get("is_construction_foreman", False)),
         is_cleaning_supervisor=bool(data.get("is_cleaning_supervisor", False)),
-        overtime_alternatives=[
-            OvertimeAlternativeInput(
-                id=str(a.get("id") or ""),
-                name=str(a.get("name") or ""),
-                hourly_basis="actual_hours" if a.get("hourly_basis") == "actual_hours" else "legal",
-                claim_scope="premium_only" if a.get("claim_scope") == "premium_only" else "legal",
-                monthly_ot_cap=(
-                    Decimal(str(a["monthly_ot_cap"]))
-                    if a.get("monthly_ot_cap") not in (None, "") else None
-                ),
-            )
-            for a in (data.get("overtime_alternatives") or [])
-            if isinstance(a, dict)
-        ],
+        alternative=_parse_alternative(data.get("alternative")),
         training_fund_tiers=[
             TrainingFundTier(
                 seniority_type=t.get("seniority_type", "employer"),
@@ -1688,6 +1696,8 @@ def export_excel_endpoint(payload: dict[str, Any] = Body(...)):
     ssot = payload.get("ssot") if isinstance(payload, dict) else None
     if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
         raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
+    if ssot["input"].get("alternative"):  # the court documents: the regular calculation only
+        raise HTTPException(status_code=400, detail="התחשיב החלופי מיוצא לאקסל בלבד.")
     try:
         content, problems = build_appendix(ssot)
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
@@ -1710,6 +1720,8 @@ def export_detailed_endpoint(payload: dict[str, Any] = Body(...)):
     ssot = payload.get("ssot") if isinstance(payload, dict) else None
     if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
         raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
+    if ssot["input"].get("alternative"):  # the court documents: the regular calculation only
+        raise HTTPException(status_code=400, detail="התחשיב החלופי מיוצא לאקסל בלבד.")
     try:
         content, problems = build_appendix(ssot, kind="detailed")
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
@@ -1725,16 +1737,17 @@ def export_detailed_endpoint(payload: dict[str, Any] = Body(...)):
 
 @app.post("/export/excel/alternatives")
 def export_alternatives_endpoint(payload: dict[str, Any] = Body(...)):
-    """Separate Excel of the overtime alternative calculations (negotiation only)."""
-    from .export.ot_alternatives import build_alternatives
+    """Excel of the alternative calculation (results side panel, user 13.12.2026): the same
+    sheets as the appendix, built from the SSOT computed with SSOTInput.alternative."""
+    from .export.excel_appendix import build_appendix
 
     ssot = payload.get("ssot") if isinstance(payload, dict) else None
     if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
         raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
+    if not ssot["input"].get("alternative"):
+        raise HTTPException(status_code=400, detail="לא נבחר תחשיב חלופי.")
     try:
-        content, problems = build_alternatives(ssot)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        content, problems = build_appendix(ssot, kind="alternative")
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את הקובץ: {e}")
     return _deliver_export(
@@ -1762,6 +1775,8 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
     ssot = payload.get("ssot") if isinstance(payload, dict) else None
     if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
         raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
+    if ssot["input"].get("alternative"):  # the court documents: the regular calculation only
+        raise HTTPException(status_code=400, detail="התחשיב החלופי מיוצא לאקסל בלבד.")
     try:
         content = build_claim_docx(ssot)
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
