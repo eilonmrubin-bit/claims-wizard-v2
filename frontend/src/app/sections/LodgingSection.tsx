@@ -364,9 +364,11 @@ export default function LodgingSection({
                         יש יותר לילות מימי העבודה בדפוס ({maxWorkNights} ל{unitLabel}).
                       </div>
                     )}
-                    <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 4 }}>
-                      ימי נסיעה = ימי עבודה + {totalVisits} − {totalNights}
-                    </div>
+                    {(place === 'sites' || place === undefined) && (
+                      <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 4 }}>
+                        ימי נסיעה = ימי עבודה + {totalVisits} − {totalNights}
+                      </div>
+                    )}
                   </>
                 )}
               </div>
