@@ -183,6 +183,54 @@ KINDS = {
 }
 
 
+def appendix_right_ids(ssot: dict) -> list[str]:
+    """The rights that get a sheet in the appendix, in the order of the claim: a sheet builder
+    exists, an amount, and not wholly time-barred (user decision 10.12)."""
+    from ..rights_order import rights_rank
+    rights = sorted(ssot.get("claim_summary", {}).get("per_right") or [], key=lambda p: rights_rank(p["right_id"]))
+    return [pr["right_id"] for pr in rights
+            if pr["right_id"] in BUILDERS and pr.get("full_amount")
+            and abs(pr.get("after_limitation") or 0) >= 0.005]
+
+
+def unbuilt_rights(ssot: dict) -> list[str]:
+    return [pr["right_id"] for pr in ssot.get("claim_summary", {}).get("per_right") or []
+            if pr["right_id"] not in BUILDERS]
+
+
+_UNITS = "אבגדהוזחט"
+_TENS = "יכלמנסעפצ"
+
+
+def hebrew_letter(n: int) -> str:
+    """1 → "א'", 11 → "י\"א", 15 → "ט\"ו" (appendix numbering)."""
+    tens, units = divmod(n, 10)
+    s = (_TENS[tens - 1] if tens else "") + (_UNITS[units - 1] if units else "")
+    s = s.replace("יה", "טו").replace("יו", "טז")
+    return s + "'" if len(s) == 1 else s[:-1] + '"' + s[-1]
+
+
+MTSH_REPORT = "mtsh_report"  # not a sheet: the מת"ש report the claim cites in the pension section
+
+
+def appendix_letters(ssot: dict) -> dict[str, str]:
+    """Each right's sheet gets a letter, in a row by the order of the components in the claim
+    (user, 12.12.2026). The claim cites the same letters ("כמפורט בנספח א'")."""
+    # Only the rights the claim includes (a right the defendant's deductions cover in full keeps
+    # its sheet, unlettered): the letters run without gaps in the claim
+    per = {x["right_id"]: x for x in ssot.get("claim_summary", {}).get("per_right") or []}
+    ids = [rid for rid in appendix_right_ids(ssot)
+           if per[rid].get("show") and float(per[rid].get("after_deductions") or 0) > 0]
+    # The pension section cites the מת"ש annual earnings report (a document the office attaches)
+    # when the employer paid part of the pension; it takes its letter in the claim's order, right
+    # after the pension sheet, and the sheets after it move on (user, 12.12.2026)
+    pr = next((x for x in ssot.get("claim_summary", {}).get("per_right") or [] if x["right_id"] == "pension"), None)
+    if ("pension" in ids and pr and pr.get("show") and float(pr.get("after_deductions") or 0) > 0
+            and float(pr.get("deduction_amount") or 0) > 0.005):
+        ids.insert(ids.index("pension") + 1, MTSH_REPORT)
+    return {rid: hebrew_letter(i + 1) for i, rid in enumerate(ids)}
+
+
 def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix") -> tuple[bytes, list[str]]:
     """Return (xlsx bytes, problems). problems lists sheets that do not match claim_summary."""
     today = today or date.today()
@@ -195,23 +243,20 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
     build_salary_sheet(wb, ctx)
     built: list[tuple[dict, RightSheet]] = []
     problems: list[str] = []
-    # Sheets (and summary rows) in the order of the components in the statement of claim (user, 12.12.2026)
-    from .claim_docx import SUMMARY_ORDER
-    order = {rid: i for i, rid in enumerate(SUMMARY_ORDER)}
-    rights = sorted(ssot["claim_summary"]["per_right"], key=lambda p: order.get(p["right_id"], len(order)))
-    for pr in rights:
-        fn = builders.get(pr["right_id"])
-        if not fn:
-            problems.append(f"אין תבנית גיליון לרכיב {pr['right_id']}")
-            continue
-        if not pr.get("full_amount"):
-            continue
-        # A right wholly time-barred is not part of the appendix (user decision 10.12)
-        if abs(pr.get("after_limitation") or 0) < 0.005:
-            continue
+    # Sheets (and summary rows) in the order of the components in the statement of claim
+    # (user, 12.12.2026); the claim cites each sheet by the same letter ("נספח א'")
+    for rid in unbuilt_rights(ssot):
+        problems.append(f"אין תבנית גיליון לרכיב {rid}")
+    letters = appendix_letters(ssot) if kind == "appendix" else {}
+    by_id = {pr["right_id"]: pr for pr in ssot["claim_summary"]["per_right"]}
+    for rid in appendix_right_ids(ssot):
+        pr = by_id[rid]
+        fn = builders.get(rid)
+        ctx.appendix_letter = letters.get(rid)
         ctx.current_right = pr["right_id"]
         rs = fn(wb, ctx)
         ctx.current_right = None
+        ctx.appendix_letter = None
         if rs is None:
             problems.append(f"{pr['name']}: לא נמצא פירוט")
             continue
