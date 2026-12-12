@@ -170,7 +170,9 @@ class ClaimDocumentInput:
     work_permit: str | None = None           # None = לא צוין | "with" (באישור עבודה, דו"חות המת"ש) | "without"
     payslips: str | None = None              # None = לא צוין | "received" | "none" | "fictitious"
     managers: list[dict[str, str]] = field(default_factory=list)  # [{role, name}] מי ניהל את התובע בשוטף
-    lodging_place: str | None = None         # "sites" | "employer_apartment" | "own_apartment" (לינה)
+    # None = לא צוין | "home" (בביתו: תקופות הלינה לא נכנסות לחישוב) | "sites" | "employer_apartment"
+    # | "own_apartment"
+    lodging_place: str | None = None
     home_travel_cost: Decimal | None = None  # עלות נסיעה הביתה הלוך ושוב, ש"ח
     no_employment_notice: bool = False       # לא נחתם הסכם עבודה ולא נמסרה הודעה לעובד
     # הוחתם על הסכם בעברית בלבד, שאינו קורא; אינו הודעה לעובד (user, 11.12.2026)

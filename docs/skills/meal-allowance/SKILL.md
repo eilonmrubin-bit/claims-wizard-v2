@@ -136,6 +136,27 @@ class LodgingInput:
 
 **SSOT change:** `lodging_input: LodgingInput | None` in `SSOTInput` uses this structure.
 
+### 3.1 Where the worker slept — `claim_document.lodging_place` (user decision, 12.12.2026)
+
+The answer to "היכן לן העובד" decides how the lodging periods are used:
+
+| lodging_place | Travel | אש"ל | Lodging periods |
+|---|---|---|---|
+| `home` (בביתו) — **default** for a client with no lodging periods | every work day | none | kept on the form, NOT used (lodging_input = null in the calculation) |
+| `sites` (באתרי הנתבעת) | lodging formula (departure/return days only) | per night | used |
+| `employer_apartment` (בדירה שסיפקה הנתבעת) | every work day | per night | used for אש"ל and for how often he went home |
+| `own_apartment` (בדירה ששכר) | every work day | none | used only for how often he went home (claim wording) |
+| null + lodging periods (saved clients from before 12.12.2026) | lodging formula | per night | used (unchanged behaviour) |
+
+User's words: "כל עוד לא לן באתר העבודה - יש לשלם נסיעות"; "בלינה בדירת הנתבעת כן, בשלו לא" (אש"ל).
+Implemented in `main._sleeps_at_home` (home) and `pipeline.NO_TRAVEL_REDUCTION_PLACES` /
+`pipeline.NO_MEAL_ALLOWANCE_PLACES`; the travel and אש"ל modules themselves are unchanged.
+
+Claim wording: `home` → no lodging paragraph and no lodging sentences. Otherwise the lodging
+paragraph says "התובע {הולן באתרי הנתבעת | לן בדירה שסופקה לו על ידי הנתבעת | לן בדירה ששכר על
+חשבונו} והיה שב לביתו ..." and the אש"ל section says "לן התובע {באתרי הנתבעת | בדירה שסופקה לו על
+ידי הנתבעת} לבקשת [הנתבעת ו/או מי מטעמה], ..." (not stated → "[באתר העבודה / בסמוך לאתר העבודה]").
+
 ---
 
 ## 4. UI / Lodging Input UX
@@ -143,9 +164,11 @@ class LodgingInput:
 The lodging input UI is a **standalone section** in the form, **separate from the travel
 section**. It is shown only when `industry = "construction"`.
 
-### Section header: "לינה באתר"
+### Section header: "לינה ונסיעות"
 
-Contains:
+Contains (top to bottom): "מרחק מהבית לאתר" (travel skill), "היכן לן העובד" (§3.1, same field as
+in the claim step). When the answer is "בביתו" the lodging periods are hidden (not deleted).
+Then:
 - A list of lodging periods (initially empty).
 - An "הוסף תקופת לינה" button.
 

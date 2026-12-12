@@ -66,7 +66,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
         title={
           <span>
             <GiftOutlined style={{ marginLeft: 8 }} />
-            אש״ל (לינה באתר)
+            אש״ל (לינה מחוץ לבית)
             <LegalSourceTip topic="meal_allowance" />
           </span>
         }
@@ -116,7 +116,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
         <Space>
           <span>
             <GiftOutlined style={{ marginLeft: 8 }} />
-            אש״ל (לינה באתר)
+            אש״ל (לינה מחוץ לבית)
           </span>
           <LegalSourceTip topic="meal_allowance" />
         </Space>
