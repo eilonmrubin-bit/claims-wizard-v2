@@ -4,6 +4,7 @@
  * מציג את תוצאות החישוב בצורה מעוצבת ומאורגנת.
  */
 
+import { Fragment, type ReactNode } from 'react';
 import { readUsedDays } from './utils/vacationUsedDays';
 import type { VacationUsedDaysValue } from './utils/vacationUsedDays';
 import {
@@ -34,6 +35,7 @@ import { MealAllowanceBreakdown } from './results/rights/MealAllowanceBreakdown'
 import { SeniorityBonusBreakdown } from './results/rights/SeniorityBonusBreakdown';
 import { IndustryAllowanceBreakdown } from './results/rights/IndustryAllowanceBreakdown';
 import { ALLOWANCE_TITLES } from './results/allowanceTitles';
+import { sortByRightsOrder } from './results/rightsOrder';
 import { LimitationTimeline, LimitationNoteCard } from './results/LimitationTimeline';
 import { limitationReason, plainReason } from './results/whyNot';
 import { usePreferences } from './preferences';
@@ -159,6 +161,144 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
     notDue.push({ name: 'קרן השתלמות', reason: plainReason(tf.ineligible_reason) });
   }
 
+  // One entry per right section; rendered in the claim order (results/rightsOrder.ts)
+  const rightSections: Record<string, ReactNode> = {
+    // ד. Overtime Breakdown
+    overtime: (rights_results?.overtime && (
+        <div id="right-overtime" data-nav-label="שעות נוספות" className="right-section" style={{ marginBottom: 24 }}>
+          <OvertimeBreakdown
+            overtime={rights_results.overtime}
+            shifts={shifts}
+            weeks={weeks}
+            effectivePeriods={effective_periods}
+            periodMonthRecords={period_month_records}
+            claimAmount={claimFor('overtime')}
+            afterLimitation={limitation_results?.per_right?.overtime?.claimable_amount}
+            alternatives={overtime_alternatives}
+            summary={claim_summary}
+            ssot={input ? withCurrentDetails(ssot, input) : ssot}
+            caseId={caseId}
+            windowStart={generalWindow?.effective_window_start}
+            partialMonths={limitation_results?.per_right?.overtime?.partial_months}
+          />
+        </div>
+      )),
+    // ה. Holidays Breakdown
+    holidays: (rights_results?.holidays && (
+        <div id="right-holidays" data-nav-label="דמי חגים" className="right-section" style={{ marginBottom: 24 }}>
+          <HolidaysBreakdown
+            holidays={rights_results.holidays}
+            limitation={limitation_results?.per_right?.holidays}
+            generalWindow={generalWindow}
+            filingDate={filingDate}
+            claimAmount={claimFor('holidays')}
+          />
+        </div>
+      )),
+    // ו. Severance Breakdown
+    severance: (rights_results?.severance?.eligible && (
+        <div id="right-severance" data-nav-label="פיצויי פיטורין" className="right-section" style={{ marginBottom: 24 }}>
+          <SeveranceBreakdown
+            severance={rights_results.severance}
+            recreation={rights_results.recreation}
+            claimAmount={claimFor('severance')}
+            windowStart={generalWindow?.effective_window_start}
+            afterLimitation={limitation_results?.per_right?.severance?.claimable_amount}
+          />
+        </div>
+      )),
+    // ז. Recreation Breakdown
+    recreation: (rights_results?.recreation && !isOff('recreation') && (
+        <div id="right-recreation" data-nav-label="דמי הבראה" className="right-section" style={{ marginBottom: 24 }}>
+          <RecreationBreakdown
+            recreation={rights_results.recreation}
+            limitation={limitation_results?.per_right?.recreation}
+            generalWindow={generalWindow}
+            filingDate={filingDate}
+          />
+        </div>
+      )),
+    // ז2. Pension Breakdown
+    pension: (rights_results?.pension && rights_results.pension.entitled && (
+        <div id="right-pension" data-nav-label="פנסיה" className="right-section" style={{ marginBottom: 24 }}>
+          <PensionBreakdown
+            pension={rights_results.pension}
+            limitation={limitation_results?.per_right?.pension}
+            generalWindow={generalWindow}
+            filingDate={filingDate}
+          />
+        </div>
+      )),
+    // ז3. Training Fund Breakdown
+    training_fund: (rights_results?.training_fund && !isOff('training_fund') && (
+        <div id="right-training_fund" data-nav-label="קרן השתלמות" className="right-section" style={{ marginBottom: 24 }}>
+          <TrainingFundBreakdown
+            trainingFund={rights_results.training_fund}
+            limitation={limitation_results?.per_right?.training_fund}
+            generalWindow={generalWindow}
+            filingDate={filingDate}
+          />
+        </div>
+      )),
+    // ז4. Travel Breakdown
+    travel: (rights_results?.travel && rights_results.travel.grand_total_value > 0 && (
+        <div id="right-travel" data-nav-label="דמי נסיעות" className="right-section" style={{ marginBottom: 24 }}>
+          <TravelBreakdown
+            travel={rights_results.travel}
+            limitation={limitation_results?.per_right?.travel}
+            generalWindow={generalWindow}
+          />
+        </div>
+      )),
+    // ז5. Meal Allowance Breakdown
+    meal_allowance: (rights_results?.meal_allowance?.entitled && (
+        <div id="right-meal_allowance" data-nav-label="אש״ל" className="right-section" style={{ marginBottom: 24 }}>
+          <MealAllowanceBreakdown
+            mealAllowance={rights_results.meal_allowance}
+            limitation={limitation_results?.per_right?.meal_allowance}
+            generalWindow={generalWindow}
+          />
+        </div>
+      )),
+    // ז6. Seniority bonus by the industry order
+    seniority_bonus: (rights_results?.seniority_bonus?.entitled && (
+        <div id="right-seniority_bonus" data-nav-label="תוספת ותק" className="right-section" style={{ marginBottom: 24 }}>
+          <SeniorityBonusBreakdown
+            seniorityBonus={rights_results.seniority_bonus}
+            limitation={limitation_results?.per_right?.seniority_bonus}
+            generalWindow={generalWindow}
+          />
+        </div>
+      )),
+    annual_grant: (() => { const a = rights_results?.annual_grant; return a?.entitled ? (
+      <div id="right-annual_grant" data-nav-label={ALLOWANCE_TITLES.annual_grant} className="right-section" style={{ marginBottom: 24 }}>
+        <IndustryAllowanceBreakdown allowance={a} limitation={limitation_results?.per_right?.annual_grant} generalWindow={generalWindow} />
+      </div>) : null; })(),
+    meal_money: (() => { const a = rights_results?.meal_money; return a?.entitled ? (
+      <div id="right-meal_money" data-nav-label={ALLOWANCE_TITLES.meal_money} className="right-section" style={{ marginBottom: 24 }}>
+        <IndustryAllowanceBreakdown allowance={a} limitation={limitation_results?.per_right?.meal_money} generalWindow={generalWindow} />
+      </div>) : null; })(),
+    family_allowance: (() => { const a = rights_results?.family_allowance; return a?.entitled ? (
+      <div id="right-family_allowance" data-nav-label={ALLOWANCE_TITLES.family_allowance} className="right-section" style={{ marginBottom: 24 }}>
+        <IndustryAllowanceBreakdown allowance={a} limitation={limitation_results?.per_right?.family_allowance} generalWindow={generalWindow} />
+      </div>) : null; })(),
+    // ח. Vacation Breakdown
+    vacation: (rights_results?.vacation && !isOff('vacation') && (
+        <div id="right-vacation" data-nav-label="חופשה" className="right-section" style={{ marginBottom: 24 }}>
+          <VacationBreakdown
+            vacation={rights_results.vacation}
+            limitation={limitation_results?.per_right?.vacation}
+            vacationWindow={limitation_results?.windows?.find(w => w.type_id === 'vacation')}
+            employmentEnd={total_employment?.last_day}
+            usedDays={vacationUsedDays}
+            appliedUsedDays={ssot.input ? readUsedDays(ssot.input.right_specific_inputs) : undefined}
+            onApplyUsedDays={onApplyVacationUsedDays}
+            recalculating={recalculating}
+          />
+        </div>
+      )),
+  };
+
   return (
     <LegalIndustryContext.Provider value={input?.industry ?? ssot.input?.industry}>
     <div className="results-view">
@@ -249,152 +389,10 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
         </div>
       )}
 
-      {/* ד. Overtime Breakdown */}
-      {rights_results?.overtime && (
-        <div id="right-overtime" data-nav-label="שעות נוספות" className="right-section" style={{ marginBottom: 24 }}>
-          <OvertimeBreakdown
-            overtime={rights_results.overtime}
-            shifts={shifts}
-            weeks={weeks}
-            effectivePeriods={effective_periods}
-            periodMonthRecords={period_month_records}
-            claimAmount={claimFor('overtime')}
-            afterLimitation={limitation_results?.per_right?.overtime?.claimable_amount}
-            alternatives={overtime_alternatives}
-            summary={claim_summary}
-            ssot={input ? withCurrentDetails(ssot, input) : ssot}
-            caseId={caseId}
-            windowStart={generalWindow?.effective_window_start}
-            partialMonths={limitation_results?.per_right?.overtime?.partial_months}
-          />
-        </div>
-      )}
-
-      {/* ה. Holidays Breakdown */}
-      {rights_results?.holidays && (
-        <div id="right-holidays" data-nav-label="דמי חגים" className="right-section" style={{ marginBottom: 24 }}>
-          <HolidaysBreakdown
-            holidays={rights_results.holidays}
-            limitation={limitation_results?.per_right?.holidays}
-            generalWindow={generalWindow}
-            filingDate={filingDate}
-            claimAmount={claimFor('holidays')}
-          />
-        </div>
-      )}
-
-      {/* ו. Severance Breakdown */}
-      {rights_results?.severance?.eligible && (
-        <div id="right-severance" data-nav-label="פיצויי פיטורין" className="right-section" style={{ marginBottom: 24 }}>
-          <SeveranceBreakdown
-            severance={rights_results.severance}
-            recreation={rights_results.recreation}
-            claimAmount={claimFor('severance')}
-            windowStart={generalWindow?.effective_window_start}
-            afterLimitation={limitation_results?.per_right?.severance?.claimable_amount}
-          />
-        </div>
-      )}
-
-      {/* ז. Recreation Breakdown */}
-      {rights_results?.recreation && !isOff('recreation') && (
-        <div id="right-recreation" data-nav-label="דמי הבראה" className="right-section" style={{ marginBottom: 24 }}>
-          <RecreationBreakdown
-            recreation={rights_results.recreation}
-            limitation={limitation_results?.per_right?.recreation}
-            generalWindow={generalWindow}
-            filingDate={filingDate}
-          />
-        </div>
-      )}
-
-      {/* ז2. Pension Breakdown */}
-      {rights_results?.pension && rights_results.pension.entitled && (
-        <div id="right-pension" data-nav-label="פנסיה" className="right-section" style={{ marginBottom: 24 }}>
-          <PensionBreakdown
-            pension={rights_results.pension}
-            limitation={limitation_results?.per_right?.pension}
-            generalWindow={generalWindow}
-            filingDate={filingDate}
-          />
-        </div>
-      )}
-
-      {/* ז3. Training Fund Breakdown */}
-      {rights_results?.training_fund && !isOff('training_fund') && (
-        <div id="right-training_fund" data-nav-label="קרן השתלמות" className="right-section" style={{ marginBottom: 24 }}>
-          <TrainingFundBreakdown
-            trainingFund={rights_results.training_fund}
-            limitation={limitation_results?.per_right?.training_fund}
-            generalWindow={generalWindow}
-            filingDate={filingDate}
-          />
-        </div>
-      )}
-
-      {/* ז4. Travel Breakdown */}
-      {rights_results?.travel && rights_results.travel.grand_total_value > 0 && (
-        <div id="right-travel" data-nav-label="דמי נסיעות" className="right-section" style={{ marginBottom: 24 }}>
-          <TravelBreakdown
-            travel={rights_results.travel}
-            limitation={limitation_results?.per_right?.travel}
-            generalWindow={generalWindow}
-          />
-        </div>
-      )}
-
-      {/* ז5. Meal Allowance Breakdown */}
-      {rights_results?.meal_allowance?.entitled && (
-        <div id="right-meal_allowance" data-nav-label="אש״ל" className="right-section" style={{ marginBottom: 24 }}>
-          <MealAllowanceBreakdown
-            mealAllowance={rights_results.meal_allowance}
-            limitation={limitation_results?.per_right?.meal_allowance}
-            generalWindow={generalWindow}
-          />
-        </div>
-      )}
-
-      {/* ז6. Seniority bonus by the industry order */}
-      {rights_results?.seniority_bonus?.entitled && (
-        <div id="right-seniority_bonus" data-nav-label="תוספת ותק" className="right-section" style={{ marginBottom: 24 }}>
-          <SeniorityBonusBreakdown
-            seniorityBonus={rights_results.seniority_bonus}
-            limitation={limitation_results?.per_right?.seniority_bonus}
-            generalWindow={generalWindow}
-          />
-        </div>
-      )}
-
-      {/* ז7. Annual grant / meal money / family allowance by the industry order */}
-      {(['annual_grant', 'meal_money', 'family_allowance'] as const).map(rid => {
-        const a = rights_results?.[rid];
-        return a?.entitled ? (
-          <div key={rid} id={`right-${rid}`} data-nav-label={ALLOWANCE_TITLES[rid]} className="right-section" style={{ marginBottom: 24 }}>
-            <IndustryAllowanceBreakdown
-              allowance={a}
-              limitation={limitation_results?.per_right?.[rid]}
-              generalWindow={generalWindow}
-            />
-          </div>
-        ) : null;
-      })}
-
-      {/* ח. Vacation Breakdown */}
-      {rights_results?.vacation && !isOff('vacation') && (
-        <div id="right-vacation" data-nav-label="חופשה" className="right-section" style={{ marginBottom: 24 }}>
-          <VacationBreakdown
-            vacation={rights_results.vacation}
-            limitation={limitation_results?.per_right?.vacation}
-            vacationWindow={limitation_results?.windows?.find(w => w.type_id === 'vacation')}
-            employmentEnd={total_employment?.last_day}
-            usedDays={vacationUsedDays}
-            appliedUsedDays={ssot.input ? readUsedDays(ssot.input.right_specific_inputs) : undefined}
-            onApplyUsedDays={onApplyVacationUsedDays}
-            recalculating={recalculating}
-          />
-        </div>
-      )}
-
+      {/* Right sections in the claim order (user, 12.12.2026) */}
+      {sortByRightsOrder(Object.keys(rightSections), id => id).map(id => (
+        <Fragment key={id}>{rightSections[id]}</Fragment>
+      ))}
       {/* ח. Employment Details */}
       {(total_employment || seniority_totals) && (
         <div data-nav-label="פרטי העסקה וותק" style={{ marginBottom: 24 }}><EmploymentDetails employment={total_employment} seniority={seniority_totals} /></div>

@@ -1,4 +1,5 @@
 import { Card, Space, Tooltip } from 'antd';
+import { sortByRightsOrder } from './rightsOrder';
 import { ResultTable as Table } from './ResultTable';
 import {
   CalendarOutlined,
@@ -119,7 +120,7 @@ export const RightsTable: React.FC<{
       className="results-card"
     >
       <Table
-        dataSource={rights}
+        dataSource={sortByRightsOrder(rights, r => r.right_id)}
         columns={columns}
         rowKey="right_id"
         pagination={false}

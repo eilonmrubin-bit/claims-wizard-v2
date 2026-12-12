@@ -81,9 +81,12 @@ def sheet_overtime_daily(wb, ctx: Ctx) -> RightSheet | None:
         return None
     any_full = any(ot_full_hour(rate, claim) for _, rate, claim in combos)
 
+    # No breaks in the claim period = no breaks column (no empty column, user 12.12.2026)
+    has_breaks = any((_dt(sh["end"]) - _dt(sh["start"])).total_seconds() / 3600 - float(sh["net_hours"]) > 1e-9
+                     for sh in shown)
     rs = RightSheet(wb, "שעות נוספות", "שעות נוספות", ctx)
     rs.header([
-        "שורה לכל משמרת: שעות הכניסה והיציאה, ההפסקות, השעות נטו, הסף היומי, והשעות בכל קטגוריית שעות נוספות.",
+        "שורה לכל משמרת: שעות הכניסה והיציאה, " + ("ההפסקות, " if has_breaks else "") + "השעות נטו, הסף היומי, והשעות בכל קטגוריית שעות נוספות.",
         "סכום המשמרת = השכר השעתי × מספר השעות בכל קטגוריית שעות נוספות × השיעור הנתבע.",
         "שעות נוספות שבועיות: שעות שמעל 42 בשבוע, שהפכו לשעות נוספות אף שלא עברו את הסף היומי.",
         "אחרי כל חודש מופיע סיכום החודש והסכום לתביעה.",
@@ -96,7 +99,7 @@ def sheet_overtime_daily(wb, ctx: Ctx) -> RightSheet | None:
         Col("dow", "יום", 7),
         Col("in", "כניסה", 12),
         Col("out", "יציאה", 12),
-        Col("breaks", "הפסקות (שעות)", 9, FMT_NUM2),
+        *([Col("breaks", "הפסקות (שעות)", 9, FMT_NUM2)] if has_breaks else []),
         Col("net", "שעות נטו", 9, FMT_NUM2, total=True),
         Col("threshold", "סף יומי", 7.5, FMT_NUM2),
         Col("regular", "שעות רגילות", 9, FMT_NUM2, total=True),
@@ -182,8 +185,10 @@ def sheet_overtime_daily(wb, ctx: Ctx) -> RightSheet | None:
                 vals["notes"] = "המשך המשמרת (שכר שעתי אחר)"
             for k, _ in hkeys:
                 vals[k] = hours[k] or None
+            col_of = {c.key: i for i, c in enumerate(rs.cols, start=1)}
             for key, v in vals.items():
-                ws.cell(r, rs.cols.index(next(c for c in rs.cols if c.key == key)) + 1, v)
+                if key in col_of:  # a dropped column (no breaks) has no cell
+                    ws.cell(r, col_of[key], v)
             if row["wage"] is not None:
                 parts = "+".join(f"{L[k]}{r}*{rs.P(k)}" for k, _ in hkeys)
                 ws[f"{L['amount']}{r}"] = f"={L['wage']}{r}*({parts})"

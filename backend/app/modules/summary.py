@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
+from app.rights_order import rights_rank
 from app.ssot import (
     ClaimSummary,
     ClaimSummaryRight,
@@ -169,6 +170,9 @@ def compute_summary(
             else format_date(filing_date)
         ),
     )
+
+    # The claim's component order (user, 12.12.2026)
+    per_right.sort(key=lambda r: rights_rank(r.right_id))
 
     return ClaimSummary(
         total_before_limitation=total_before_limitation,

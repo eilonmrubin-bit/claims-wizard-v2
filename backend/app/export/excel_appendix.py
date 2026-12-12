@@ -104,7 +104,11 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     r += 1
     head_row = r
     # Only the claim period, nothing time-barred (user, 11.12.2026)
-    heads = ["#", "רכיב", "סכום (₪)", "ניכוי (₪)", "סכום לתביעה (₪)"]
+    # No deduction in any right = the amount and deduction columns would only repeat the claim
+    # and show zeros: only "סכום לתביעה" (no unused column, user 12.12.2026)
+    has_ded = any(abs(ctx.deduction(pr["right_id"])) > 0.005 for pr, _ in sheets)
+    heads = ["#", "רכיב", "סכום (₪)", "ניכוי (₪)", "סכום לתביעה (₪)"] if has_ded else \
+        ["#", "רכיב", "סכום לתביעה (₪)"]
     for i, h in enumerate(heads, start=1):
         c = ws.cell(r, i, h)
         c.font = F_HEAD
@@ -116,7 +120,8 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     first = r
     for n, (pr, rs) in enumerate(sheets, start=1):
         res: SheetResult = rs.result
-        vals = [n, pr["name"], f"={res.claimable_cell}", f"={res.deduction_cell}", f"={res.final_cell}"]
+        vals = [n, pr["name"], f"={res.claimable_cell}", f"={res.deduction_cell}", f"={res.final_cell}"] \
+            if has_ded else [n, pr["name"], f"={res.final_cell}"]
         for i, v in enumerate(vals, start=1):
             c = ws.cell(r, i, v)
             c.font = F_BODY
@@ -130,7 +135,7 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
         r += 1
     last = r - 1
     ws.cell(r, 2, "סה\"כ")
-    for i in range(1, 6):
+    for i in range(1, len(heads) + 1):
         c = ws.cell(r, i)
         c.font = F_BOLD
         c.fill = FILL_FINAL

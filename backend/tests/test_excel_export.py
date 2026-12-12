@@ -43,7 +43,10 @@ class TestExcelExport:
         assert names == shown
         for row in ws.iter_rows():
             if isinstance(row[0].value, int):
-                assert str(row[4].value).startswith("='")
+                # no deductions in this case: only "סכום לתביעה" (no zero column, user 12.12.2026)
+                assert str(row[2].value).startswith("='")
+                assert row[3].value is None
+        assert "ניכוי (₪)" not in [c.value for r in ws.iter_rows() for c in r]
 
     def test_print_and_style_settings(self):
         _, wb = _export(_computed_ssot(termination_reason="fired"))
@@ -321,7 +324,8 @@ def _empty_columns(wb) -> list[tuple[str, str]]:
             if not heads:
                 continue
             below = [c.value for c in col if c.row > heads[-1].row]
-            if all(v in (None, "") for v in below):
+            # empty, or only zeros typed in (an unused column, user 12.12.2026)
+            if all(v in (None, "") or (isinstance(v, (int, float)) and v == 0) for v in below):
                 found.append((ws.title, str(heads[0].value)))
     return found
 
