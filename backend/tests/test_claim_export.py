@@ -216,9 +216,9 @@ class TestClaimExport:
         assert all(float(m["claim_amount"]) / float(m["travel_days"]) > 5
                    for m in tr["monthly_breakdown"] if float(m["travel_days"]) > 0)
         text = _text(_export(low))
-        assert ("עלות הנסיעה היומית של התובע עמדה על 5.00 ₪. ואולם, על הצדדים חל גם צו ההרחבה הכללי במשק בדבר "
-                "השתתפות המעביד בהוצאות נסיעה לעבודה, ובכל תקופת התביעה הסכום הקבוע בו גבוה מעלות זו. משכך, "
-                "זכאי התובע לגבוה מבין השניים, בסך " in text)
+        assert ("בהתאם לצו ההרחבה הכללי במשק בדבר השתתפות המעביד בהוצאות נסיעה לעבודה זכאי התובע להחזר "
+                "הוצאות נסיעה בסך " in text)
+        assert "עמדה על 5.00 ₪" not in text and "בעלות יומית" not in text and "סעיף 16 לצו ההרחבה זכאי" not in text
 
     def test_case_facts_not_stated_stay_as_placeholders(self):
         text = _text(_export(_computed_ssot(termination_reason="fired")))

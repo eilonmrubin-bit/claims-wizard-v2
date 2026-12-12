@@ -1130,7 +1130,8 @@ class Builder(PeriodSections):
             # user, 13.12.2026; travel section refers to it like the lodging paragraph
             to = "לאתרי העבודה של הנתבעת" if c.industry == "construction" else "למקום העבודה"
             from app.pipeline import FARE_INDUSTRIES
-            fare = c.inp.get("travel_daily_fare") if c.industry in FARE_INDUSTRIES else None
+            fare = (c.inp.get("travel_daily_fare") if c.industry in FARE_INDUSTRIES
+                    and (c.rr.get("travel") or {}).get("actual_fare") else None)  # only a fare in use
             fare = f", בעלות יומית של {money(float(fare))} ₪" if fare not in (None, "") and float(fare) > 0 else ""
             text = f"התובע לן בביתו ונסע מדי יום מביתו {to} וחזרה{fare}, ועל חשבונו."
             self.lodging_para = clone_para(proto, [(text, first_rpr(proto))])
@@ -1918,15 +1919,18 @@ class Builder(PeriodSections):
             if source and tr_runs and all(abs(x[1] - fare) < 0.005 for x in tr_runs):
                 new.append(self.item(f"בהתאם ל{source[0]} לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה {source[1]}, "
                                      f"בסך {rates}, וסה\"כ:"))
-            elif source:
-                # the general order's rate is higher on some or all days (user, 13.12.2026)
-                part = ("בכל תקופת התביעה" if not any(abs(x[1] - fare) < 0.005 for x in tr_runs)
-                        else "בחלק מתקופת התביעה")
+            elif source and any(abs(x[1] - fare) < 0.005 for x in tr_runs):
+                # the general order's rate is higher on part of the claim period (user, 13.12.2026)
                 new.append(self.item(
                     f"בהתאם ל{source[0]} לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה {source[1]}. עלות הנסיעה "
                     f"היומית של התובע עמדה על {money(fare)} ₪. ואולם, על הצדדים חל גם צו ההרחבה הכללי במשק בדבר "
-                    f"השתתפות המעביד בהוצאות נסיעה לעבודה, ו{part} הסכום הקבוע בו גבוה מעלות זו. משכך, זכאי "
-                    f"התובע לגבוה מבין השניים, בסך {rates}, וסה\"כ:"))
+                    f"השתתפות המעביד בהוצאות נסיעה לעבודה, ובחלק מתקופת התביעה הסכום הקבוע בו גבוה מעלות זו. "
+                    f"משכך, זכאי התובע לגבוה מבין השניים, בסך {rates}, וסה\"כ:"))
+            elif source:
+                # the fare is never used: only the general order (user, 13.12.2026: "לא לציין מה שלא בשימוש")
+                new.append(self.item(
+                    f"בהתאם לצו ההרחבה הכללי במשק בדבר השתתפות המעביד בהוצאות נסיעה לעבודה זכאי התובע להחזר "
+                    f"הוצאות נסיעה בסך {rates}, וסה\"כ:"))
             else:
                 new.append(self.item(f"בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך {rates}, וסה\"כ:"))
             new += [self.calc_line((f"{self.run_label(tr_runs, k)}: " if len(tr_runs) > 1 else "")
