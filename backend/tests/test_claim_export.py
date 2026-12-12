@@ -1277,13 +1277,16 @@ class TestOfficeWording:
             "payslips": "none", "no_employment_notice": True})))
         assert "שכן הנתבעת לא הנפיקה עבורו תלושי שכר ולא מסרה לידיו טופס הודעה לעובד כנדרש בחוק." in text
 
+    def test_holidays_check_female_plaintiff(self):
+        t = _text(_export(self._ssot(termination_reason="fired", claim_document={"plaintiff_gender": "female"})))
+        assert "מבדיקה שערכה התובעת" in t and "שערך התובעת" not in t
+
     def test_holidays_basis_by_industry(self):
         con = _text(_export(self._ssot(termination_reason="fired")))
         gen = _text(_export(self._ssot(industry="general", termination_reason="fired")))
-        assert "הוצא התובע לחופשה כפויה" in con and "על בסיס לוח השנה העברי" not in con
-        assert "הוצא התובע לחופשה כפויה" not in gen
-        assert "על בסיס לוח השנה העברי על פיו פעלה הנתבעת." in gen
-        for t in (con, gen):
+        for t in (con, gen):  # user 12.12: one basis sentence for every industry
+            assert "הוצא התובע לחופשה כפויה" not in t
+            assert "על בסיס לוח השנה העברי על פיו פעלה הנתבעת." in t
             assert "לפני ו/או אחרי החגים" in t
 
     def test_war_termination_only_in_october_2023(self):

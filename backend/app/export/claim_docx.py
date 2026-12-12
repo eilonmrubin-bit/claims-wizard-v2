@@ -1733,16 +1733,15 @@ class Builder(PeriodSections):
         return bool(runs_) and all(str(r.value) in ("7", "שבעה") for r in runs_)
 
     def holidays_basis(self, body: list[ET.Element]) -> None:
-        """Why holidays are claimed (user, 11.12.2026): construction keeps "forced leave on the Jewish
-        holidays"; other industries claim by the Hebrew calendar for want of an agreement, and a
+        """Why holidays are claimed (user, 12.12.2026): every industry, construction included, claims by
+        the Hebrew calendar for want of an agreement (the "forced leave" sentence is gone), and a
         seven-day worker for every holiday. The days around a holiday always follow."""
         c = self.c
         p = self.para_in(body, "פעילות הנתבעת נעשתה על פי לוח החגים")
         if p is None:
             return
-        if c.industry != "construction":
-            self._set_text(p, "לצרכי התביעה ובהיעדר כל הסכם עבודה יחשב התובע את רכיב תביעה זה על בסיס "
-                              "לוח השנה העברי על פיו פעלה הנתבעת.")
+        self._set_text(p, "לצרכי התביעה ובהיעדר כל הסכם עבודה יחשב התובע את רכיב תביעה זה על בסיס "
+                          "לוח השנה העברי על פיו פעלה הנתבעת.")
         extra = []
         if self.seven_day_week():
             extra.append("התובע הועסק על בסיס יומיומי שבעה ימים בשבוע ומשכך היה זכאי לתשלום בגין כל ימי החג "
