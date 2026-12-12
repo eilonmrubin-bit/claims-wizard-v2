@@ -205,6 +205,14 @@ FRAMEWORK_TEXT: dict[str, list[str]] = {
 }
 
 
+def month_share(x: dict, rate: float) -> float:
+    """A severance month row's share of its month: 1, or less when the month is split into
+    several periods (app/utils/pmr_weights.py). Read back from the row, whose amount is
+    salary × rate × job scope × share; job scope already reflects a partial month."""
+    b = float(x.get("salary_used") or 0) * float(x.get("job_scope") or 0) * rate
+    return float(x.get("amount") or 0) / b if b > 0 else 0.0
+
+
 def money(x: float) -> str:
     return f"{x:,.2f}"
 
@@ -1347,23 +1355,25 @@ class Builder(PeriodSections):
 
             lim_type = sv.get("limitation_type") or "general"
 
-            def base(part: dict) -> float:
-                return sum(float(x.get("salary_used") or 0) * float(x.get("job_scope") or 0) * c.mfrac(x["month"], lim_type)
-                           for x in part.get("base_monthly_detail") or [])
+            def base(part: dict, rate: float) -> float:
+                # salary × job scope × the PMR's share of its month: a month split into
+                # several periods counts once (app/utils/pmr_weights.py)
+                return sum(float(x.get("salary_used") or 0) * float(x.get("job_scope") or 0) * month_share(x, rate)
+                           * c.mfrac(x["month"], lim_type) for x in part.get("base_monthly_detail") or [])
 
             full, req = sv.get("full_severance") or {}, sv.get("required_contributions") or {}
             lines = []
             if path == "contributions":
                 t.text = "משכך, זכאי התובע להפרשות לפיצויים כדלהלן:"
                 rate = float(sv.get('contribution_rate') or 0)
-                lines.append(self.calc_line(f"{pct(rate)} * {money(base(req))} ₪ = {money(rate * base(req))} ₪"))
+                lines.append(self.calc_line(f"{pct(rate)} * {money(base(req, rate))} ₪ = {money(rate * base(req, rate))} ₪"))
             else:
                 t.text = "משכך, זכאי התובע לפיצויי פיטורין כדלהלן:"
                 rate = float(sv.get('severance_rate') or 0)
-                lines.append(self.calc_line(f"{pct(rate)} * {money(base(full))} ₪ = {money(rate * base(full))} ₪"))
+                lines.append(self.calc_line(f"{pct(rate)} * {money(base(full, rate))} ₪ = {money(rate * base(full, rate))} ₪"))
                 if path == "section_14_holds":
                     req_rate = float(sv.get('contribution_rate') or 0)
-                    lines.append(self.calc_line(f"בניכוי ההפרשות הנדרשות לפיצויים (סעיף 14): {money(req_rate * base(req) if req_rate else float(req.get('grand_total') or 0))} ₪"))
+                    lines.append(self.calc_line(f"בניכוי ההפרשות הנדרשות לפיצויים (סעיף 14): {money(req_rate * base(req, req_rate) if req_rate else float(req.get('grand_total') or 0))} ₪"))
             lines.append(self.calc_line("(השכר בכל חודש כפול היקף המשרה באותו חודש, כמפורט בנספח החישובים)"))
             self.doc.insert_after(p, lines)
         ded = float(r.get("deduction_amount") or 0)
@@ -1433,7 +1443,7 @@ class Builder(PeriodSections):
         for m in req.get("base_monthly_detail") or []:
             f = c.mfrac(m["month"], "general")
             cut = cut or f < 0.9999
-            w = float(m.get("partial_fraction") or 1) * f
+            w = month_share(m, rate) * f  # job scope already reflects a partial month
             b = float(m.get("salary_used") or 0) * float(m.get("job_scope") or 0)
             if w <= 0 or b <= 0:
                 continue

@@ -1387,3 +1387,26 @@ class TestFactsLimits:
         assert payslip_months([{"start": "2023-01-31", "end": "2023-03-01"}]) == 3
         assert payslip_months([{"start": "2023-01-01", "end": "2023-02-10"},
                                {"start": "2023-02-20", "end": "2023-04-01"}]) == 4
+
+
+class TestSeveranceLineSplitMonth:
+    """A salary change mid-month splits the month into two periods. The month counts once in
+    the calculation (app/utils/pmr_weights.py), so the severance line rate × base must equal the
+    claimed amount and not count the split month twice (QA 12.12.2026: +2,000 ₪ on the line)."""
+
+    def test_rate_times_base_equals_claimed_amount(self):
+        tiers = [
+            {"id": "st1", "start": "2023-01-01", "end": "2023-03-15", "amount": "40",
+             "type": "hourly", "net_or_gross": "gross"},
+            {"id": "st2", "start": "2023-03-16", "end": "2023-06-30", "amount": "50",
+             "type": "hourly", "net_or_gross": "gross"},
+        ]
+        ssot = _computed_ssot(termination_reason="fired", industry="construction", salary_tiers=tiers)
+        paras = _paragraphs(_export(ssot))
+        lines = [p for p in paras if re.match(r"\s*8\.333% \* ", p)]
+        assert lines, paras
+        m = re.search(r"8\.333% \* ([\d,]+\.\d\d) ₪ = ([\d,]+\.\d\d) ₪", lines[0])
+        base, amount = (float(x.replace(",", "")) for x in m.groups())
+        full = ssot["rights_results"]["severance"]["full_severance"]["base_total"]
+        assert amount == pytest.approx(full, abs=0.01)
+        assert base * 0.08333 == pytest.approx(amount, abs=0.01)
