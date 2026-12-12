@@ -16,6 +16,7 @@ describe('legal sources JSON copy for the Excel export', () => {
     const text = `${JSON.stringify(LEGAL_TOPICS, null, 1)}\n`;
     if (process.env.UPDATE_LEGAL_JSON) writeFileSync(FILE, text, 'utf8');
     expect(existsSync(FILE)).toBe(true);
-    expect(readFileSync(FILE, 'utf8')).toBe(text);
+    // Compared as data: a Windows checkout may turn the file's line ends into CRLF
+    expect(JSON.parse(readFileSync(FILE, 'utf8'))).toEqual(JSON.parse(text));
   });
 });
