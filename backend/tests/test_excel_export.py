@@ -31,7 +31,10 @@ class TestExcelExport:
         response, wb = _export(ssot)
         assert response.headers["X-Appendix-Mismatch"] == "0"
         assert wb.sheetnames[0] == "סיכום"
-        shown = [p["name"] for p in ssot["claim_summary"]["per_right"] if p["full_amount"]]
+        from app.export.claim_docx import SUMMARY_ORDER
+        # in the order of the components in the statement of claim (user, 12.12.2026)
+        per = sorted(ssot["claim_summary"]["per_right"], key=lambda p: SUMMARY_ORDER.index(p["right_id"]))
+        shown = [p["name"] for p in per if p["full_amount"]]
         assert wb.sheetnames[1] == "תחשיב שכר"
         assert len(wb.sheetnames) == 2 + len(shown)
         # summary table: one row per right, every amount a formula linked to its sheet
@@ -287,11 +290,13 @@ def test_salary_sheet_heading_and_links():
     hourly_col = heads.index("שכר שעתי (₪)") + 1
     assert sal.cell(6, hourly_col).value == ssot["period_month_records"][0]["salary_hourly"]
     for ws in wb.worksheets[2:]:
-        assert ws["A3"].value == "כללי חישוב זכות"
-        links = [c.hyperlink.location for row in ws.iter_rows(max_row=10) for c in row if c.hyperlink]
+        # The explanation sits left of the table (user, 12.12.2026), its heading in the header row
+        texts = [c.value for row in ws.iter_rows(max_row=8) for c in row if c.value]
+        assert "כללי חישוב זכות" in texts, ws.title
+        links = [c.hyperlink.location for row in ws.iter_rows() for c in row if c.hyperlink]
         assert any(loc.startswith("'תחשיב שכר'!") for loc in links), ws.title
     ot = wb["שעות נוספות"]
-    loc = next(c.hyperlink.location for row in ot.iter_rows(max_row=10) for c in row if c.hyperlink)
+    loc = next(c.hyperlink.location for row in ot.iter_rows() for c in row if c.hyperlink)
     col = sal.cell(5, hourly_col).column_letter
     assert loc == f"'תחשיב שכר'!{col}5:{col}{5 + 1}" or loc.startswith(f"'תחשיב שכר'!{col}5:{col}")
 

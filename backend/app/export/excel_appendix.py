@@ -38,6 +38,13 @@ def _party(name: str | None, placeholder: str, id_label: str, id_number: str | N
     return name + (f", {id_label} {id_number}" if id_number else "")
 
 
+def _worked_before_window(ctx: Ctx) -> bool:
+    starts = [s for s, _ in ctx.employed if s]
+    wins = [d(w.get("effective_window_start")) for w in ctx.windows.values()]
+    wins = [w for w in wins if w]
+    return bool(starts and wins and min(starts) < min(wins))
+
+
 def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: date):
     ws.sheet_view.rightToLeft = True
     ws.sheet_view.showGridLines = False
@@ -140,6 +147,10 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
         "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.",
         "מוצגת תקופת התביעה בלבד. בחודש או בשנה שרק חלקם בתקופת התביעה, מוצג רק החלק שבתוכה.",
         "\"ניכוי\" – סכומים ששולמו או הופקדו ע\"י המעסיק ונוכו מהרכיב.",
+        *([("ותק: זכויות שנקבעות לפי ותק (חופשה, הבראה ועוד) נספרות לפי הוותק מתחילת העבודה אצל המעסיק, "
+            "ובענף שבו הוותק ענפי לפי כל העבודה בענף, גם לפני תקופת התביעה. לכן בגיליונות הזכויות "
+            "מופיעות רק שנות הוותק שחלות בתקופת התביעה, ובטבלה שמשמאל לטבלת החישוב רק הערכים שלהן.")]
+          if _worked_before_window(ctx) else []),
         f"הופק באמצעות אשף התביעות ביום {fmt_d(today)}.",
     ]
     for t in notes:
@@ -178,7 +189,11 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
     build_salary_sheet(wb, ctx)
     built: list[tuple[dict, RightSheet]] = []
     problems: list[str] = []
-    for pr in ssot["claim_summary"]["per_right"]:
+    # Sheets (and summary rows) in the order of the components in the statement of claim (user, 12.12.2026)
+    from .claim_docx import SUMMARY_ORDER
+    order = {rid: i for i, rid in enumerate(SUMMARY_ORDER)}
+    rights = sorted(ssot["claim_summary"]["per_right"], key=lambda p: order.get(p["right_id"], len(order)))
+    for pr in rights:
         fn = builders.get(pr["right_id"])
         if not fn:
             problems.append(f"אין תבנית גיליון לרכיב {pr['right_id']}")
