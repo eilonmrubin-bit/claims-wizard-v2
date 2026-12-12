@@ -736,6 +736,7 @@ body {
   border: 1px solid var(--paper-rule-soft) !important;
   background: var(--c-surface) !important;
   background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 25px, var(--c-border) 25px, var(--c-border) 26px) !important;
+  background-attachment: local !important;
   line-height: 26px;
 }
 
