@@ -234,8 +234,6 @@ export interface ClaimDocumentInput {
   /** unpaid_wages | prior_notice | unlawful_dismissal | section_26 | notice_law → amount.
    *  section_26 / notice_law: only when the facts above include them; no amount = 5,000 / the notice-law default in the settings (15,000) */
   manual_items?: Record<string, number>;
-  /** Net/gross alternative in the claim as an alternative plea ("לחילופין") */
-  net_as_gross_alternative?: boolean;
 }
 
 export interface SSOTInput {
