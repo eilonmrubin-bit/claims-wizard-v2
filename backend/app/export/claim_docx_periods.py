@@ -314,11 +314,12 @@ class PeriodSections:
         rpr = first_rpr(sal)
         if tl.use_table:
             # an introduction to the table (user, 12.12.2026); the table shows gross values only
-            net_txt = (" (ובתקופות בהן השתכר שכר נטו, הוסיף התובע 12% לשכר זה)"
-                       if any(b.tier.get("net_or_gross") == "net" for b in tl.blocks) else "")
+            # no parentheses (user, 12.12.2026)
+            net_txt = (", ובתקופות בהן השתכר שכר נטו הוסיף התובע 12% לשכר זה. בטבלה"
+                       if any(b.tier.get("net_or_gross") == "net" for b in tl.blocks) else ", ובטבלה")
             intro = clone_para(sal, [(
                 "תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו. התובע יבסס תביעתו על ערכי ברוטו"
-                f"{net_txt}, ובטבלה שלהלן מפורטים, לכל תקופה, מועדיה, שכרו ברוטו כפי שנקבע, שכרו השעתי "
+                f"{net_txt} שלהלן מפורטים, לכל תקופה, מועדיה, שכרו ברוטו כפי שנקבע, שכרו השעתי "
                 "ברוטו, מספר ימי העבודה בשבוע ושעות העבודה:", rpr)])
             tail = [clone_para(pat, [(self.tail_text(), first_rpr(pat))])] if self.has_overtime() else []
             dd.insert_after(sal, [intro, self.conditions_table()] + tail)

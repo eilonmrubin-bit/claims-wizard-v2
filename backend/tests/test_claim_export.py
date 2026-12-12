@@ -1658,6 +1658,6 @@ class TestSalaryValuesOneSentence1212:
                  {"id": "s2", "start": "2023-05-01", "end": "2023-06-30", "amount": "450", "type": "daily", "net_or_gross": "net"}]
         paras = self._paras(tiers, wps)
         text = "\n".join(paras)
-        assert "(ובתקופות בהן השתכר שכר נטו, הוסיף התובע 12% לשכר זה)" in text
+        assert "על ערכי ברוטו, ובתקופות בהן השתכר שכר נטו הוסיף התובע 12% לשכר זה. בטבלה שלהלן מפורטים" in text
         assert "448.00 ₪ ליום" in paras and "504.00 ₪ ליום" in paras and "52.706 ₪" in paras
         assert "400.00 ₪ ליום נטו" not in paras
