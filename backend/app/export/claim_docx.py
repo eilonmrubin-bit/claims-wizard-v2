@@ -1159,6 +1159,10 @@ class Builder(PeriodSections):
                 # construction tariff (industry minimum, §18; an hour = 1/182, §19(b))
                 tm = float(r["tariff_monthly"])
                 key = (typ, tm if typ == "monthly" else tm / 182, int(r.get("tariff_grade") or 1))
+            elif r.get("minimum_source") == "cleaning" and r.get("industry_min_monthly"):
+                # cleaning industry minimum (cleaning-minimum-wage SKILL), only when above the national one
+                key = (typ, float(r["industry_min_monthly"]) if typ == "monthly"
+                       else float(r.get("industry_min_hourly") or 0), "cleaning")
             else:
                 key = (typ, get_minimum_wage(date(m[0], m[1], 1), typ), None)
             prev = groups[-1] if groups else None
@@ -1202,7 +1206,9 @@ class Builder(PeriodSections):
             fill(tr, "מס' חודשים", str(len(ms)))
             typ, val, grade = g["key"]
             fill(tr, "שכר מינימום יומי/שעתי", f"{money(float(val or 0))} ₪ {unit.get(typ or '', '')}".strip())
-            fill(tr, "מקור נורמטיבי", f"צו ההרחבה בענף הבנייה (שכר תעריפי, דרגה {grade})" if grade
+            fill(tr, "מקור נורמטיבי",
+                 "צו ההרחבה בענף הניקיון (שכר מינימום ענפי, סעיף 5)" if grade == "cleaning"
+                 else f"צו ההרחבה בענף הבנייה (שכר תעריפי, דרגה {grade})" if grade
                  else "חוק שכר מינימום, התשמ\"ז-1987")
             table.insert(idx + k, tr)
         table.remove(proto)
@@ -1846,8 +1852,11 @@ class Builder(PeriodSections):
         if c.claimed("salary_completion"):
             sc = c.rr.get("salary_completion") or {}
             new.append(self.heading("השלמה לשכר מינימום:"))
-            tariff = any(r.get("minimum_source") == "tariff" for r in c.s.get("period_month_records") or [])
-            below = "משכר המינימום או מהשכר התעריפי לפי צו ההרחבה בענף הבנייה" if tariff else "משכר המינימום"
+            sources = {r.get("minimum_source") for r in c.s.get("period_month_records") or []
+                       if r.get("minimum_applied")}
+            below = ("משכר המינימום או מהשכר התעריפי לפי צו ההרחבה בענף הבנייה" if "tariff" in sources
+                     else "משכר המינימום או משכר המינימום הענפי לפי צו ההרחבה בענף הניקיון"
+                     if "cleaning" in sources else "משכר המינימום")
             new.append(self.item(f"שכרו של התובע נפל {below} בחודשים המפורטים להלן, ולכן זכאי הוא להשלמת שכרו, כדלהלן:"))
             for m in sorted(sc.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
                 f = c.mfrac(m["month"])

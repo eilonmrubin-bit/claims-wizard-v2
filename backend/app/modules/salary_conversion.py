@@ -229,7 +229,7 @@ class SalaryConversionResult:
     # and the hours a day's pay is built from (hourly × these = salary_daily)
     unit_hours: Decimal = Decimal("0")
     day_hours: Decimal = Decimal("0")
-    minimum_source: str = "national"  # "tariff" when an industry minimum was higher
+    minimum_source: str = "national"  # "tariff" / "cleaning" when an industry minimum was higher
 
 
 # Module-level cache for minimum wage data
@@ -313,6 +313,8 @@ def convert_salary(
     paid_hours_per_day: Decimal | None = None,
     paid_hours_per_shift: Decimal | None = None,
     industry_min_monthly: Decimal | None = None,
+    industry_min_hourly: Decimal | None = None,
+    industry_min_source: str = "tariff",
 ) -> SalaryConversionResult:
     """Convert salary from input type to all types.
 
@@ -367,22 +369,28 @@ def convert_salary(
     else:
         raise ValueError(f"Unknown salary type: {input_type}")
 
-    # An industry minimum (construction tariff, full-time monthly) replaces the national
-    # minimum when higher; its hour is 1/182 of the monthly tariff (construction §19(b)).
+    # An industry minimum (construction tariff, cleaning industry minimum; full-time
+    # monthly) replaces the national minimum only when higher. Its hour is given
+    # (industry_min_hourly) or is 1/182 of the monthly value (construction §19(b)).
+    # industry_min_source names it: "tariff" (construction) | "cleaning".
     minimum_source = "national"
     if input_type == SalaryType.MONTHLY:
         comparison_type = "monthly"
         full_minimum = get_minimum_wage(target_date, comparison_type, data_path)
         if industry_min_monthly is not None and industry_min_monthly > full_minimum:
-            full_minimum, minimum_source = industry_min_monthly, "tariff"
+            full_minimum, minimum_source = industry_min_monthly, industry_min_source
         minimum_wage = full_minimum * monthly_scope
     else:
         comparison_type = "hourly"
         hourly_minimum = get_minimum_wage(target_date, comparison_type, data_path)
-        if industry_min_monthly is not None and full_time_hours_base > 0:
-            tariff_hourly = industry_min_monthly / full_time_hours_base
-            if tariff_hourly > hourly_minimum:
-                hourly_minimum, minimum_source = tariff_hourly, "tariff"
+        if industry_min_hourly is not None:
+            industry_hourly = industry_min_hourly
+        elif industry_min_monthly is not None and full_time_hours_base > 0:
+            industry_hourly = industry_min_monthly / full_time_hours_base
+        else:
+            industry_hourly = None
+        if industry_hourly is not None and industry_hourly > hourly_minimum:
+            hourly_minimum, minimum_source = industry_hourly, industry_min_source
         minimum_wage = hourly_minimum * hours_per_unit  # in the input's unit
 
     if hours_per_unit > 0 and gross_amount < minimum_wage:
@@ -450,6 +458,8 @@ def process_period_month_record(
     is_global: bool | None = None,
     day_hours_basis: str | None = None,
     industry_min_monthly: Decimal | None = None,
+    industry_min_hourly: Decimal | None = None,
+    industry_min_source: str = "tariff",
 ) -> PeriodMonthRecord:
     """Process a PeriodMonthRecord and fill in salary fields.
 
@@ -520,6 +530,8 @@ def process_period_month_record(
         paid_hours_per_day=paid[0] if paid else None,
         paid_hours_per_shift=paid[1] if paid else None,
         industry_min_monthly=industry_min_monthly,
+        industry_min_hourly=industry_min_hourly,
+        industry_min_source=industry_min_source,
     )
     # Hours beyond this in a day were not paid by the daily wage (overtime pricing)
     pmr.daily_pay_covers_hours = paid[2] if paid else None
