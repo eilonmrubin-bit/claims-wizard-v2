@@ -79,6 +79,9 @@ jobs:
         working-directory: backend
         run: |
           $root = "${{ github.workspace }}"
+          # Fingerprint of the calculation: saved results stay valid across updates that don't change it
+          poetry run python scripts/write_calc_fingerprint.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           poetry run pyinstaller --noconfirm --clean --onefile --noconsole `
             --name ClaimsWizard `
             --icon "$root\icon.ico" `
@@ -93,6 +96,7 @@ jobs:
             --add-data "$root\backend\data\travel_allowance;data\travel_allowance" `
             --add-data "$root\backend\data\meal_allowance;data\meal_allowance" `
             --add-data "$root\backend\app\export\templates;app\export\templates" `
+            --hidden-import app._calc_fingerprint `
             --collect-submodules uvicorn `
             --collect-data astral `
             launcher.py
