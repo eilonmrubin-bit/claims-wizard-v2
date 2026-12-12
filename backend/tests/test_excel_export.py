@@ -302,3 +302,34 @@ def test_holiday_entitlement_start_only_inside_claim_period():
     if "דמי חגים" in wb.sheetnames:
         text = " ".join(str(c.value) for row in wb["דמי חגים"].iter_rows(max_row=9) for c in row if c.value)
         assert "אינו נכלל" in text
+
+
+def _empty_columns(wb) -> list[tuple[str, str]]:
+    """Table columns (a header cell) with nothing under them."""
+    from app.export.layout import FILL_HEAD
+    head = FILL_HEAD.fgColor.rgb
+    found = []
+    for ws in wb.worksheets:
+        for col in ws.iter_cols():
+            heads = [c for c in col if c.value not in (None, "") and c.fill.fill_type == "solid"
+                     and c.fill.fgColor.rgb == head]
+            if not heads:
+                continue
+            below = [c.value for c in col if c.row > heads[-1].row]
+            if all(v in (None, "") for v in below):
+                found.append((ws.title, str(heads[0].value)))
+    return found
+
+
+def test_no_empty_columns():
+    """User 12.12.2026: a column that would be wholly empty does not appear (salary sheet's
+    minimum wage when it never applied, a temporary worker's weekday, ...)."""
+    cases = [_computed_ssot(termination_reason="fired"),
+             _computed_ssot(termination_reason="fired", industry="agriculture")]
+    for ssot in cases:
+        for path in ("/export/excel", "/export/excel/detailed"):
+            response = client.post(path, json={"ssot": ssot})
+            assert response.status_code == 200
+            wb = load_workbook(io.BytesIO(response.content))
+            assert _empty_columns(wb) == [], path
+            assert "שכר מינימום (כשהוחל)" not in [c.value for c in wb["תחשיב שכר"][5]]

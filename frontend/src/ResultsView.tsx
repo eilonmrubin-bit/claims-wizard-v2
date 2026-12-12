@@ -18,7 +18,6 @@ import {
 } from '@ant-design/icons';
 import type { SSOTInput } from './types';
 import type { ClaimSummary, OvertimeAlternativeResult, OvertimeResult, ShiftData, WeekData, HolidaysResult, SeveranceResult, RecreationResult, VacationResult, PensionResult, TrainingFundResult, TravelResult, MealAllowanceResult, SeniorityBonusResult, IndustryAllowanceResult, LimitationResults, TotalEmployment, SeniorityTotals, DeductionResult, EffectivePeriodData, PeriodMonthRecord, MonthAggregate } from './results/types';
-import { PATTERN_HOLIDAY_NOTE } from './results/format';
 import { SummaryCard } from './results/SummaryCard';
 import { RightsTable } from './results/RightsTable';
 import { SalaryBreakdown } from './results/SalaryBreakdown';
@@ -110,7 +109,6 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
     effective_periods,
     period_month_records,
     month_aggregates,
-    pattern_holidays,
     overtime_alternatives,
   } = ssot;
 
@@ -179,15 +177,6 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
       {/* א. Summary Card */}
       {claim_summary && <div data-nav-label="סיכום תביעה" style={{ marginBottom: 24 }}><SummaryCard summary={claim_summary} /></div>}
 
-      {pattern_holidays && pattern_holidays.length > 0 && (
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 24 }}
-          message={`${pattern_holidays.length} ימי חג חלו בימי עבודה לפי הדפוס, ולכן לא נספרו כימי עבודה.`}
-          description={PATTERN_HOLIDAY_NOTE + ' הפירוט מופיע בדמי החגים.'}
-        />
-      )}
 
       {/* ב. Rights Table */}
       {claim_summary?.per_right && claim_summary.per_right.length > 0 && (

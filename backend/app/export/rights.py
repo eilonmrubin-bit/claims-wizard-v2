@@ -90,12 +90,15 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
         # pipeline's monthly breakdown, so a night shift crossing a month end matches
         day = sh.get("assigned_day") or sh["date"]
         ym = (int(day[:4]), int(day[5:7]))
+        # a month wholly time-barred is not shown, so it adds no column (user, 12.12.2026)
+        shown = ctx.keep_expired or ctx.frac(*month_bounds(ym)) > 0
         seen = set()
         for pb in sh.get("pricing_breakdown") or []:
             if not pb["claim_multiplier"]:
                 continue
             combo = (bool(pb["in_rest"]), pb["rate_multiplier"], pb["claim_multiplier"])
-            combos.add(combo)
+            if shown:
+                combos.add(combo)
             g = groups.setdefault((ym, pb["hourly_wage"]), {"hours": {}, "shifts": 0, "amount": 0.0, "notes": []})
             g["hours"][combo] = g["hours"].get(combo, 0.0) + pb["hours"]
             g["amount"] += pb["claim_amount"]
@@ -105,7 +108,7 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
                 for note in _holiday_notes(sh):
                     if note not in g["notes"]:
                         g["notes"].append(note)
-    if not groups:
+    if not groups or not combos:
         return None
     combos_sorted = sorted(combos, key=lambda c: (c[0], c[1], c[2]))
     any_full = any(ot_full_hour(rate, claim) for _, rate, claim in combos_sorted)
@@ -192,8 +195,14 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
         method.append(f"עובד זמני (ששת החודשים הראשונים): {rate * 100:g}% מהשכר החודשי הרגיל לכל חודש, "
                       "במקום דמי חגים. בעמודת השווי מופיע השכר החודשי.")
     rs.header(method, ctx.lim_line("general"))
+    # The weekday column only when holidays are listed (a temporary worker's months have none)
+    win0 = ctx.win_start("general")
+    dow_col = [Col("dow", "יום", 9)] if any(
+        hd.get("entitled") and hd.get("claim_amount")
+        and (ctx.keep_expired or win0 is None or win0 <= d(hd["gregorian_date"]) <= ctx.filing)
+        for y in h["per_year"] for hd in y.get("holidays") or []) else []
     rs.table([Col("year", "שנה", 8), Col("name", "חג", 18), Col("date", "תאריך", 12, FMT_DATE),
-              Col("dow", "יום", 9), Col("value", "שווי יום / שכר (₪)", 12, FMT_MONEY),
+              *dow_col, Col("value", "שווי יום / שכר (₪)", 12, FMT_MONEY),
               Col("amount", "סכום (₪)", 13, FMT_MONEY, total=True)] + lim_col("general"))
     full = 0.0
     claim = 0.0
@@ -259,6 +268,10 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
             else "מהשנה הישנה לחדשה, כולל שנים שהתיישנו"
         method.append(f"נוכו {v.get('used_days_input', 0):g} ימי חופשה שנוצלו ({order}).")
     rs.header(method, ctx.lim_line("vacation"))
+    # No column stays empty (user, 12.12.2026): the used-days columns only when some used days
+    # fall on the claim period
+    used = used and any(abs(y["entitled_days"] * (y.get("claimable_fraction") or 0.0) - y["claimable_days"]) > 1e-12
+                        for y in v["years"])
     cols = [Col("year", "שנה", 8), Col("from", "מיום", 13, FMT_DATE), Col("to", "עד יום", 13, FMT_DATE),
             Col("sen", "ותק ענפי" if v.get("seniority_basis") == "industry" else "שנת ותק", 7, FMT_INT),
             Col("part", "חלק שנה יחסי", 11, FMT_FRAC),

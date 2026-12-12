@@ -63,11 +63,19 @@ def _rows(shifts: list[dict]) -> list[dict]:
     return rows
 
 
+def _ym(sh: dict) -> tuple[int, int]:
+    day = sh.get("assigned_day") or sh["date"]
+    return int(day[:4]), int(day[5:7])
+
+
 def sheet_overtime_daily(wb, ctx: Ctx) -> RightSheet | None:
     shifts = ctx.s.get("shifts") or []
     rows = _rows(shifts)
+    # A month wholly time-barred is not shown, so its shifts add no column (user, 12.12.2026)
+    shown = [sh for sh in shifts if ctx.keep_expired or ctx.frac(*month_bounds(_ym(sh))) > 0]
+    shown_ids = {id(sh) for sh in shown}
     combos = sorted({(bool(pb["in_rest"]), pb["rate_multiplier"], pb["claim_multiplier"])
-                     for r in rows for pb in r["pbs"] if pb["claim_multiplier"]},
+                     for r in rows if id(r["shift"]) in shown_ids for pb in r["pbs"] if pb["claim_multiplier"]},
                     key=lambda c: (c[0], c[1], c[2]))
     if not combos:
         return None
@@ -82,7 +90,7 @@ def sheet_overtime_daily(wb, ctx: Ctx) -> RightSheet | None:
         *([OT_GLOBAL_LINE] if any_full else []),
     ], ctx.lim_line("general"))
 
-    has_weekly = any(float(s.get("weekly_ot_hours") or 0) for s in shifts)
+    has_weekly = any(float(s.get("weekly_ot_hours") or 0) for s in shown)
     cols = [
         Col("date", "תאריך", 11.5, FMT_DATE, param=OT_CLAIM_PARAM),
         Col("dow", "יום", 7),
