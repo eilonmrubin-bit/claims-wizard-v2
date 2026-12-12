@@ -98,6 +98,16 @@ def legal_line(topic: str, industry: str | None) -> str | None:
     return f"הזכות מחושבת מכוח: {'; '.join(out)}." if out else None
 
 
+def legal_rule(topic: str, key: str) -> str | None:
+    """'<rule> (<source>).' of one entry in the legal-source map."""
+    if not _LEGAL_CACHE:
+        _LEGAL_CACHE.update(json.loads(_LEGAL_JSON.read_text(encoding="utf-8")))
+    for x in (_LEGAL_CACHE.get(topic) or {}).get("general") or []:
+        if x["key"] == key:
+            return f"{x['rule'].rstrip('.')} ({x['source']})."
+    return None
+
+
 # The extension order a table comes from (user, 12.12.2026: name the industry, or the general order)
 _ORDER_INDUSTRY = {"construction": "הבנייה", "cleaning": "הניקיון", "agriculture": "החקלאות",
                    "metal": "המתכת, החשמל והאלקטרוניקה", "wood": "העץ (עד 20 עובדים)",
@@ -188,37 +198,96 @@ class RightSheet:
 
     # -- header block ---------------------------------------------------------
     def header(self, method: list[str], limitation: str | None):
+        """Title and parties on top; the explanation ("כללי חישוב זכות") is kept and placed beside
+        the table, to its left, in finish() (user, 12.12.2026: above the table it pushed the table
+        out of view and the frozen header rows hid it)."""
         ws = self.ws
         ws.cell(1, 1, f"{self.prefix} – {self.title}").font = F_TITLE
         parties_cell(ws.cell(2, 1), self.ctx.case_line)
-        r = 3
-        # The explanation paragraph has a heading (user, 12.12.2026)
-        if self.ctx.rules_heading:
-            ws.cell(r, 1, "כללי חישוב זכות").font = F_BOLD
-            r += 1
-        for line in method:
-            c = ws.cell(r, 1, line)
-            c.font = F_BODY
-            r += 1
+        lines = list(method)
         # The law or order the right is calculated under (user, 12.12.2026)
         rid = self.ctx.current_right
         law = legal_line(RIGHT_TOPIC.get(rid, rid), self.ctx.inp.get("industry")) if rid else None
         if law:
-            ws.cell(r, 1, law).font = F_BODY
-            r += 1
+            lines.append(law)
+        # Vacation: the limitation rule and its source too (user, 12.12.2026; verified in Nevo 11.12)
+        if rid == "vacation":
+            lim_src = legal_rule("limitation", "vacation")
+            if lim_src:
+                lines.append(lim_src)
         if limitation:
-            ws.cell(r, 1, limitation).font = F_BODY
-            r += 1
+            lines.append(limitation)
+        self.explain = lines
         # Every right links to the full salary calculation; the link selects the column it uses
+        self.salary_link = None
         if self.ctx.salary_links:
             from .salary_sheet import COMPONENT, COMPONENT_NAME
             comp = COMPONENT.get(self.name, "")
             what = f": {COMPONENT_NAME[comp]}" if comp else ""
-            c = ws.cell(r, 1, f"תחשיב השכר המלא{what} – גיליון \"תחשיב שכר\"")
-            c.hyperlink = Hyperlink(ref=c.coordinate, location=self.ctx.salary_links[comp])
+            self.salary_link = (f"תחשיב השכר המלא{what} – גיליון \"תחשיב שכר\"", self.ctx.salary_links[comp])
+        self.row = 4
+        if not self.EXPLAIN_SIDE:
+            r = 3
+            if self.ctx.rules_heading:
+                ws.cell(r, 1, "כללי חישוב זכות").font = F_BOLD
+                r += 1
+            self._explain_rows = []
+            for line in lines:
+                ws.cell(r, 1, line).font = F_BODY
+                self._explain_rows.append(r)
+                r += 1
+            if self.salary_link:
+                label, loc = self.salary_link
+                c = ws.cell(r, 1, label)
+                c.hyperlink = Hyperlink(ref=c.coordinate, location=loc)
+                c.font = F_LINK
+                r += 1
+            self.explain, self.salary_link = [], None
+            self.row = r + 1
+
+    # The explanation: above the table (prints on the fewest pages), not frozen, so it scrolls away
+    # and only the table's header row stays (user, 12.12.2026); or beside the table, to its left
+    EXPLAIN_SIDE = False
+    EXPLAIN_WIDTH = 64
+
+    def _place_explanation(self) -> int:
+        """The explanation block left of the table (and of a side table): a heading, one merged
+        cell holding all the lines, and the salary link. Answers the number of columns it takes."""
+        lines = getattr(self, "explain", None)
+        if not lines and not getattr(self, "salary_link", None):
+            return 0
+        ws = self.ws
+        col = len(self.cols) + self.extra_cols + 2
+        ws.column_dimensions[get_column_letter(col - 1)].width = 3
+        ws.column_dimensions[get_column_letter(col)].width = self.EXPLAIN_WIDTH
+        r = self.header_rows[0]
+        if self.ctx.rules_heading:
+            h = ws.cell(r, col, "כללי חישוב זכות")
+            h.font = F_HEAD
+            h.fill = FILL_HEAD
+            h.border = B_HEAD
+            h.alignment = A_CENTER
+            r = self.header_rows[1] + 1
+        if lines:
+            text = "\n\n".join(lines)
+            n_lines = sum(max(1, math.ceil(len(x) * 1.15 / self.EXPLAIN_WIDTH)) for x in lines) + len(lines) - 1
+            # rows of at least 15pt each; a text line takes ~16pt
+            rows = max(1, math.ceil(n_lines * 16 / 15) + 1)
+            ws.merge_cells(start_row=r, start_column=col, end_row=r + rows - 1, end_column=col)
+            c = ws.cell(r, col, text)
+            c.font = F_BODY
+            c.alignment = Alignment(horizontal="right", vertical="top", wrap_text=True, readingOrder=2)
+            c.border = B_CELL
+            r += rows
+        if self.salary_link:
+            label, loc = self.salary_link
+            c = ws.cell(r, col, label)
+            c.hyperlink = Hyperlink(ref=c.coordinate, location=loc)
             c.font = F_LINK
+            c.alignment = A_RIGHT
             r += 1
-        self.row = r + 1
+        self.explain_end = r
+        return 2
 
     def table(self, cols: list[Col]):
         ws = self.ws
@@ -241,11 +310,16 @@ class RightSheet:
         # merge header text lines across table width
         width = sum(c.width or 10 for c in cols)
         for r in range(1, self.row - 1):
+            if ws.cell(r, 1).value is None:
+                continue
             ws.merge_cells(f"A{r}:{last_col}{r}")
-            ws.cell(r, 1).alignment = A_RIGHT
-            # A long explanation line wraps: grow the row so it is not cut off
+            # Excel wraps by screen font widths; printed text is a little wider and its line starts
+            # were cut at the right edge (user, 12.12.2026): an indent keeps a margin
+            ws.cell(r, 1).alignment = A_RIGHT if r < 3 else Alignment(
+                horizontal="right", vertical="center", wrap_text=True, readingOrder=2, indent=1)
+            # A long line wraps: grow the row so it is not cut off
             text = str(ws.cell(r, 1).value or "")
-            lines = max(1, math.ceil(len(text) * 1.15 / max(width, 1)))
+            lines = max(1, math.ceil(len(text) * 1.25 / max(width - 4, 1)))
             ws.row_dimensions[r].height = 27 if r == 1 else max(21, 16 * lines + 4)
         hr = self.row
         has_params = any(c.param is not None for c in cols)
@@ -269,7 +343,10 @@ class RightSheet:
         self.param_row = hr + 1 if has_params else None
         self.row = self.header_rows[1] + 1
         self.first_data = self.row
-        ws.freeze_panes = f"A{self.row}"
+        # Freezing the rows above the table would keep the explanation on screen and hide the
+        # table: frozen only when the explanation is beside it
+        if self.EXPLAIN_SIDE:
+            ws.freeze_panes = f"A{self.row}"
 
     def P(self, key: str) -> str:
         """Absolute reference to a column's parameter cell."""
@@ -504,10 +581,12 @@ class RightSheet:
     def finish(self, landscape: bool | None = None):
         ws = self.ws
         n = len(self.cols)
+        extra = self.extra_cols + self._place_explanation()
         ws.print_title_rows = f"{self.header_rows[0]}:{self.header_rows[1]}"
-        ws.print_area = f"A1:{get_column_letter(n + self.extra_cols)}{self.row}"
-        setup_print(ws, landscape if landscape is not None else n + self.extra_cols > 8, self.ctx, self.title,
-                    self.prefix)
+        last_row = max(self.row, getattr(self, "explain_end", 0))
+        ws.print_area = f"A1:{get_column_letter(n + extra)}{last_row}"
+        setup_print(ws, True if extra > self.extra_cols else
+                    (landscape if landscape is not None else n + extra > 8), self.ctx, self.title, self.prefix)
 
 
 def as_text(cell) -> None:
@@ -678,7 +757,7 @@ def _monthly_grouped_sheet(wb, ctx, *, right_id, name, title, method, items, lim
                            extra_rows: Callable | None = None, landscape=None):
     rs = RightSheet(wb, name, title, ctx)
     rs.header(method, ctx.lim_line(lim_type))
-    cols = [Col("from", "מחודש", 13, FMT_MONTH), Col("to", "עד חודש", 13, FMT_MONTH),
+    cols = [Col("from", "מחודש", 15, FMT_MONTH), Col("to", "עד חודש", 15, FMT_MONTH),
             Col("n", "חודשים", 8, FMT_INT, total=True)] + value_cols + \
            [Col("amount", "סכום (₪)", 14, FMT_MONEY, total=True)] + lim_col(lim_type)
     rs.table(cols)

@@ -12,6 +12,7 @@ No legal rule is computed here: everything comes from the SSOT.
 
 from __future__ import annotations
 import io
+import math
 from datetime import date
 
 from openpyxl import Workbook
@@ -36,6 +37,13 @@ def _party(name: str | None, placeholder: str, id_label: str, id_number: str | N
     name = (name or "").strip() or f"[{placeholder}]"
     id_number = (id_number or "").strip()
     return name + (f", {id_label} {id_number}" if id_number else "")
+
+
+def _worked_before_window(ctx: Ctx) -> bool:
+    starts = [s for s, _ in ctx.employed if s]
+    wins = [d(w.get("effective_window_start")) for w in ctx.windows.values()]
+    wins = [w for w in wins if w]
+    return bool(starts and wins and min(starts) < min(wins))
 
 
 def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: date):
@@ -97,7 +105,11 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     r += 1
     head_row = r
     # Only the claim period, nothing time-barred (user, 11.12.2026)
-    heads = ["#", "רכיב", "סכום (₪)", "ניכוי (₪)", "סכום לתביעה (₪)"]
+    # No deduction in any right = the amount and deduction columns would only repeat the claim
+    # and show zeros: only "סכום לתביעה" (no unused column, user 12.12.2026)
+    has_ded = any(abs(ctx.deduction(pr["right_id"])) > 0.005 for pr, _ in sheets)
+    heads = ["#", "רכיב", "סכום (₪)", "ניכוי (₪)", "סכום לתביעה (₪)"] if has_ded else \
+        ["#", "רכיב", "סכום לתביעה (₪)"]
     for i, h in enumerate(heads, start=1):
         c = ws.cell(r, i, h)
         c.font = F_HEAD
@@ -109,7 +121,8 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     first = r
     for n, (pr, rs) in enumerate(sheets, start=1):
         res: SheetResult = rs.result
-        vals = [n, pr["name"], f"={res.claimable_cell}", f"={res.deduction_cell}", f"={res.final_cell}"]
+        vals = [n, pr["name"], f"={res.claimable_cell}", f"={res.deduction_cell}", f"={res.final_cell}"] \
+            if has_ded else [n, pr["name"], f"={res.final_cell}"]
         for i, v in enumerate(vals, start=1):
             c = ws.cell(r, i, v)
             c.font = F_BODY
@@ -123,7 +136,7 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
         r += 1
     last = r - 1
     ws.cell(r, 2, "סה\"כ")
-    for i in range(1, 6):
+    for i in range(1, len(heads) + 1):
         c = ws.cell(r, i)
         c.font = F_BOLD
         c.fill = FILL_FINAL
@@ -139,7 +152,11 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
         "כל סכום בטבלה זו מקושר לגיליון החישוב של הרכיב (לחיצה על שם הרכיב פותחת אותו).",
         "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.",
         "מוצגת תקופת התביעה בלבד. בחודש או בשנה שרק חלקם בתקופת התביעה, מוצג רק החלק שבתוכה.",
-        "\"ניכוי\" – סכומים ששולמו או הופקדו ע\"י המעסיק ונוכו מהרכיב.",
+        *(["\"ניכוי\" – סכומים ששולמו או הופקדו ע\"י המעסיק ונוכו מהרכיב."] if has_ded else []),
+        *([("ותק: זכויות שנקבעות לפי ותק (חופשה, הבראה ועוד) נספרות לפי הוותק מתחילת העבודה אצל המעסיק, "
+            "ובענף שבו הוותק ענפי לפי כל העבודה בענף, גם לפני תקופת התביעה. לכן בגיליונות הזכויות "
+            "מופיעות רק שנות הוותק שחלות בתקופת התביעה, ובטבלה שמשמאל לטבלת החישוב רק הערכים שלהן.")]
+          if _worked_before_window(ctx) else []),
         f"הופק באמצעות אשף התביעות ביום {fmt_d(today)}.",
     ]
     for t in notes:
@@ -147,7 +164,7 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
         c = ws.cell(r, 1, t)
         c.font = F_NOTE
         c.alignment = A_RIGHT
-        ws.row_dimensions[r].height = 30 if len(t) > 70 else 18
+        ws.row_dimensions[r].height = 15 * math.ceil(len(t) / 90) + 4
         r += 1
     ws.print_area = f"A1:E{r}"
     setup_print(ws, False, ctx, "סיכום", ctx.prefix)
@@ -178,7 +195,11 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
     build_salary_sheet(wb, ctx)
     built: list[tuple[dict, RightSheet]] = []
     problems: list[str] = []
-    for pr in ssot["claim_summary"]["per_right"]:
+    # Sheets (and summary rows) in the order of the components in the statement of claim (user, 12.12.2026)
+    from .claim_docx import SUMMARY_ORDER
+    order = {rid: i for i, rid in enumerate(SUMMARY_ORDER)}
+    rights = sorted(ssot["claim_summary"]["per_right"], key=lambda p: order.get(p["right_id"], len(order)))
+    for pr in rights:
         fn = builders.get(pr["right_id"])
         if not fn:
             problems.append(f"אין תבנית גיליון לרכיב {pr['right_id']}")

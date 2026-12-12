@@ -76,6 +76,22 @@ class SeniorityTable:
         return None
 
 
+def seniority_note(ctx: Ctx, yrs: list[int], basis: str | None, lim_type: str) -> str | None:
+    """Why only some seniority years appear (user, 12.12.2026): the seniority counts from the start
+    of the work (or in the industry), also before the claim period, which shows only its own years."""
+    if not yrs:
+        return None
+    win = ctx.win_start(lim_type)
+    starts = [s for s, _ in ctx.employed if s]
+    if not (win and starts and min(starts) < win) and basis != "industry":
+        return None
+    lo, hi = min(yrs), max(yrs)
+    span = f"שנת הוותק ה-{lo}" if lo == hi else f"שנות הוותק {lo}–{hi}"
+    who = "הוותק הענפי נספר בכל העבודה בענף" if basis == "industry" else "הוותק נספר מתחילת העבודה אצל המעסיק"
+    return (f"{who}, גם לפני תקופת התביעה, ולכן בתקופת התביעה חלות {span} בלבד, והטבלה משמאל מציגה "
+            "רק אותן (ראו הסבר בגיליון \"סיכום\").")
+
+
 def _claimed_seniority(ctx: Ctx, years: list[dict], lim_type: str) -> list[int]:
     return [int(y["seniority_years"]) for y in years if y.get("seniority_years")
             and ctx.frac(d(y.get("year_start")) or d(y.get("year_end")), d(y.get("year_end")), lim_type) > 0]
@@ -201,7 +217,11 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
         hd.get("entitled") and hd.get("claim_amount")
         and (ctx.keep_expired or win0 is None or win0 <= d(hd["gregorian_date"]) <= ctx.filing)
         for y in h["per_year"] for hd in y.get("holidays") or []) else []
-    rs.table([Col("year", "שנה", 8), Col("name", "חג", 18), Col("date", "תאריך", 12, FMT_DATE),
+    # The date column only when a dated row is shown (only election days = no dates)
+    date_col = [Col("date", "תאריך", 13, FMT_DATE)] if dow_col or any(
+        ctx.keep_expired or ctx.frac(*month_bounds(t["month"])) > 0
+        for y in h["per_year"] for t in y.get("temp_pay_months") or []) else []
+    rs.table([Col("year", "שנה", 8), Col("name", "חג", 18), *date_col,
               *dow_col, Col("value", "שווי יום / שכר (₪)", 12, FMT_MONEY),
               Col("amount", "סכום (₪)", 13, FMT_MONEY, total=True)] + lim_col("general"))
     full = 0.0
@@ -233,12 +253,15 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
             full += hd["claim_amount"]
             claim += hd["claim_amount"] * fr
         if y.get("election_day_entitled") and y.get("election_day_value"):
-            pending_election.append((rs.row, y))
+            # A year wholly before the claim period is time-barred: not shown, nothing claimed
+            barred = ws_start is not None and y["year"] < ws_start.year
+            if not barred:
+                pending_election.append((rs.row, y))
             rs.add({"year": y["year"], "name": "יום בחירה", "date": None, "dow": "",
                     "value": y["election_day_value"], "amount": lambda r, L: f"={L['value']}{r}",
-                    "frac": 1.0, "claim": claim_formula("amount")})
+                    "frac": 0.0 if barred else 1.0, "claim": claim_formula("amount")}, shade=barred)
             full += y["election_day_value"]
-            claim += y["election_day_value"]
+            claim += 0.0 if barred else y["election_day_value"]
     # election day in a year split by limitation: the app values it from claimable months only
     if lim_claim is not None and pending_election and abs(claim - lim_claim) > 1e-6:
         diff = claim - lim_claim
@@ -267,6 +290,9 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
         order = "מהשנה הישנה לחדשה, מתוך תקופת התביעה בלבד" if v.get("used_days_order") != "oldest_first" \
             else "מהשנה הישנה לחדשה, כולל שנים שהתיישנו"
         method.append(f"נוכו {v.get('used_days_input', 0):g} ימי חופשה שנוצלו ({order}).")
+    note = seniority_note(ctx, _claimed_seniority(ctx, v["years"], "vacation"), v.get("seniority_basis"), "vacation")
+    if note:
+        method.append(note)
     rs.header(method, ctx.lim_line("vacation"))
     # No column stays empty (user, 12.12.2026): the used-days columns only when some used days
     # fall on the claim period
@@ -381,10 +407,11 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
     if not rc or not rc.get("entitled") or not rc.get("grand_total_value"):
         return None
     rs = RightSheet(wb, "הבראה", "דמי הבראה", ctx)
+    rec_note = seniority_note(ctx, _claimed_seniority(ctx, rc["years"], "general"), rc.get("seniority_basis"), "general")
     rs.header([
         "לכל שנת עבודה: ימי הבראה לפי הוותק × החלק היחסי של השנה × היקף המשרה הממוצע × ערך יום הבראה.",
         "כאשר ערך יום ההבראה השתנה במהלך השנה, השנה מחולקת לשורות, וכל שורה מציגה את חלקה בשנה בהתאם לשינוי הערך היומי.",
-    ], ctx.lim_line("general"))
+    ] + ([rec_note] if rec_note else []), ctx.lim_line("general"))
     # "שנת ותק" only when it differs from the work year (industry seniority, a reset)
     sen_label = "ותק ענפי" if rc.get("seniority_basis") == "industry" else "שנת ותק"
     sen_cols = [Col("sen", sen_label, 7, FMT_INT)] if any(
@@ -443,26 +470,46 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
     has_adds = any(float(it.get(k) or 0) > 0 for it in p["months"] for k in adds)
     method = ["לכל חודש: שכר חודשי × היקף המשרה × שיעור הפרשת המעסיק. חודשים רצופים זהים מוצגים בשורה אחת.",
               "בחודש חלקי היקף המשרה משקף את ימי ההעסקה בחודש."]
+    # The exact employer rate in the claim period, next to its source (user, 12.12.2026)
+    segs: list[list] = []
+    for it in sorted(p["months"], key=lambda x: tuple(x["month"])):
+        s0, e0 = month_bounds(it["month"])
+        if ctx.frac(s0, e0) <= 0:
+            continue
+        rate = float(it["pension_rate"])
+        if segs and abs(segs[-1][0] - rate) < 1e-12:
+            segs[-1][2] = s0
+        else:
+            segs.append([rate, s0, s0])
+    if segs:
+        if len(segs) == 1:
+            method.append(f"שיעור הפרשת המעסיק לתגמולים: {segs[0][0] * 100:g}%.")
+        else:
+            parts = [f"{r * 100:g}% מ-{a.strftime('%m.%Y')} עד {b.strftime('%m.%Y')}" for r, a, b in segs]
+            method.append("שיעור הפרשת המעסיק לתגמולים: " + ", ".join(parts) + ".")
     value_cols = [Col("salary", "שכר חודשי (₪)", 12, FMT_MONEY), Col("scope", "היקף משרה", 10, FMT_PCT),
                   Col("rate", "שיעור הפרשה", 9, FMT_PCT)]
     if has_adds:
         method.append("ניקיון (סעיף 9 לצו ההרחבה): בנוסף, לכל חודש 7.5% מדמי ההבראה, 7.5% מהתשלום בעד שעות "
                       "נוספות ועבודה ביום המנוחה ו-5% מדמי הנסיעה, ו-7.5% מתוספת הוותק (הסכומים החודשיים בעמודות).")
-        value_cols += [Col("rec", "על הבראה (₪)", 11, FMT_MONEY), Col("ot", "על ש\"נ ומנוחה (₪)", 11, FMT_MONEY),
-                       Col("travel", "על נסיעות (₪)", 11, FMT_MONEY),
-                       Col("sb", "על תוספת ותק (₪)", 11, FMT_MONEY)]
+        # Only additions paid in the claim period get a column (no empty column, user 12.12.2026)
+        shown_adds = [(c, k) for c, k in zip(("rec", "ot", "travel", "sb"), adds) if any(
+            float(it.get(k) or 0) > 0 and (ctx.keep_expired or ctx.frac(*month_bounds(it["month"])) > 0) for it in p["months"])]
+        labels = {"rec": "על הבראה (₪)", "ot": "על ש\"נ ומנוחה (₪)", "travel": "על נסיעות (₪)",
+                  "sb": "על תוספת ותק (₪)"}
+        value_cols += [Col(c, labels[c], 11, FMT_MONEY) for c, _ in shown_adds]
 
     def amount_formula(r, L):
         f = f"={L['n']}{r}*{L['salary']}{r}*{L['scope']}{r}*{L['rate']}{r}"
         if has_adds:
-            f += f"+{L['n']}{r}*({L['rec']}{r}+{L['ot']}{r}+{L['travel']}{r}+{L['sb']}{r})"
+            if shown_adds:
+                f += f"+{L['n']}{r}*(" + "+".join(f"{L[c]}{r}" for c, _ in shown_adds) + ")"
         return f
 
     def row_values(it):
         v = {"salary": it["salary_monthly"], "scope": it["job_scope"], "rate": it["pension_rate"]}
         if has_adds:
-            v.update(rec=it.get("recreation_addition") or 0, ot=it.get("ot_addition") or 0,
-                     travel=it.get("travel_addition") or 0, sb=it.get("seniority_bonus_addition") or 0)
+            v.update({c: it.get(k) or 0 for c, k in shown_adds})
         return v
 
     rs, full, claim = _monthly_grouped_sheet(
@@ -497,7 +544,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
     order = "צו ההרחבה הכללי" if industry == "general" else f"צו ההרחבה בענף {INDUSTRY.get(industry, industry)}"
     if path == "contributions":
         basis = (f"{who} {status}, ולכן נתבעות הפרשות לפיצויים לפי {order} (שהמעסיק היה חייב להפקיד), "
-                 "ולא פיצויים על פי חוק. ההפרשות כפופות להתיישנות הכללית של 7 שנים.")
+                 "ולא פיצויים על פי חוק. ההפרשות כפופות להתיישנות הכללית.")
     else:
         basis = (f"{who} {status}, ולכן נתבעים פיצויים על פי חוק (חוק פיצויי פיטורים). "
                  "הזכות נולדה בסיום העבודה, ולכן אינה מתיישנת.")

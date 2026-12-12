@@ -18,6 +18,7 @@
 """
 
 from __future__ import annotations
+from ..rights_order import RIGHTS_ORDER
 
 from decimal import Decimal
 
@@ -88,11 +89,7 @@ RIGHT_LABELS = {
     "notice_law": ("פיצויים לפי חוק הודעה לעובד", "פיצויים לפי חוק הודעה לעובד"),
 }
 # סדר הרכיבים בסיכום ובמהות התביעה (כמו בתבנית)
-SUMMARY_ORDER = ["unpaid_wages", "overtime", "severance",
-                 "pension", "training_fund", "recreation", "vacation", "holidays", "travel",
-                 "salary_completion", "meal_allowance", "seniority_bonus", "annual_grant", "meal_money",
-                 "family_allowance", "section_26", "notice_law",
-                 "prior_notice", "unlawful_dismissal"]  # last, as in the causes (user, 10.12.2026)
+SUMMARY_ORDER = RIGHTS_ORDER
 MANUAL_IDS = ["unpaid_wages", "prior_notice", "unlawful_dismissal", "section_26", "notice_law"]
 # Default amounts when the component is included and no amount was typed (user, 10.12.2026)
 MANUAL_DEFAULTS = {"section_26": 5000.0, "notice_law": 15000.0, "unlawful_dismissal": 5000.0}
