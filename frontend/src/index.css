@@ -3204,14 +3204,12 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   right: 0;
   z-index: 21;
   height: auto;
-  padding: 14px 8px;
-  writing-mode: vertical-rl;
+  padding: 8px 14px;
   border-radius: 8px 0 0 8px;
   border-right: none;
   font-weight: 700;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
-.ant-btn.alternative-tab .anticon { transform: rotate(90deg); }
 @media print {
   .ant-btn.alternative-tab { display: none; }
 }
