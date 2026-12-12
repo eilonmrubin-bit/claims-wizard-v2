@@ -31,6 +31,7 @@ class TestClaimSection:
             assert src in section
         assert "תושב חוץ" in section
         assert "השווה לשכר הנטו ששולם" in section
+        assert "לא היו לתובע הכנסות נוספות מלבד שכרו מהנתבעת" in section
         # marital status not filled → yellow placeholder
         assert "[מצב משפחתי]" in section
         # non-resident: no health tax
