@@ -1070,6 +1070,13 @@ class Builder(PeriodSections):
         if (c.cd.get("termination_details") or "").strip():
             dd.insert_after(p, [clone_para(p, [("[נסיבות נוספות]", rpr)])])
 
+    # where the order gives the actual public-transport fare (travel skill §Actual Fare)
+    ACTUAL_FARE_SOURCE = {
+        "wood": ("סעיף 16", "במחירי התחבורה הציבורית, עד ארבע נסיעות ביום"),
+        "agriculture": ("סעיף 39", "מלאות לפי תעריף התחבורה הציבורית"),
+        "gardening": ("סעיף 39", "מלאות לפי תעריף התחבורה הציבורית"),
+    }
+
     LODGING_PLACE = {
         "sites": "הולן באתרי הנתבעת",
         "employer_apartment": "לן בדירה שסופקה לו על ידי הנתבעת",
@@ -1904,7 +1911,13 @@ class Builder(PeriodSections):
             new.append(self.item("הנתבעת לא שילמה לתובע דמי נסיעות כדין."))
             rates = (f"{money(tr_runs[0][1])} ₪ ליום עבודה" if tr_runs else "[דמי נסיעה ליום] ₪ ליום עבודה") + "".join(
                 f", ומיום {fmt_date(x[0])} – {money(x[1])} ₪" for x in tr_runs[1:])
-            new.append(self.item(f"בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך {rates}, וסה\"כ:"))
+            # actual fare entered (wood / agriculture / gardening): the order's section (user, 13.12.2026)
+            source = self.ACTUAL_FARE_SOURCE.get(c.industry) if tr.get("actual_fare") else None
+            if source:
+                new.append(self.item(f"בהתאם ל{source[0]} לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה {source[1]}, "
+                                     f"בסך {rates}, וסה\"כ:"))
+            else:
+                new.append(self.item(f"בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך {rates}, וסה\"כ:"))
             new += [self.calc_line((f"{self.run_label(tr_runs, k)}: " if len(tr_runs) > 1 else "")
                                    + f"{num(days)} ימים * {money(rate)} ₪ = {money(days * rate)} ₪")
                     for k, (_, rate, days) in enumerate(tr_runs)]

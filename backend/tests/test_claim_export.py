@@ -207,6 +207,8 @@ class TestClaimExport:
         text = _text(_export(_computed_ssot(termination_reason="fired", industry="wood", travel_daily_fare=18.5)))
         assert ("התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, בעלות יומית של 18.50 ₪, ועל חשבונו."
                 in text)
+        assert ("בהתאם לסעיף 16 לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה במחירי התחבורה הציבורית, עד ארבע "
+                "נסיעות ביום, בסך 18.50 ₪ ליום עבודה, וסה\"כ:" in text)
 
     def test_case_facts_not_stated_stay_as_placeholders(self):
         text = _text(_export(_computed_ssot(termination_reason="fired")))
