@@ -304,6 +304,8 @@ def load_case(case_id: str) -> LoadResult:
         if stored_hash == current_hash:
             needs_recalculation = False
 
+    _keep_old_holiday_defaults(input_data, saved_with)
+
     return LoadResult(
         success=True,
         input=input_data,
@@ -314,6 +316,18 @@ def load_case(case_id: str) -> LoadResult:
         version_changed=version_changed and bool(cache),
         results_outdated=bool(cache) and not version_changed and needs_recalculation,
     )
+
+
+# Last version whose defaults were: worked on holidays, holiday eve by the pattern
+OLD_HOLIDAY_DEFAULTS_UNTIL = (0, 19, 5)
+
+
+def _keep_old_holiday_defaults(input_data: dict, saved_with: tuple[int, ...]) -> None:
+    """A client saved before the defaults changed (user decision 12.12.2026) keeps the
+    holiday settings it was calculated with, unless the file states them."""
+    if saved_with <= OLD_HOLIDAY_DEFAULTS_UNTIL and isinstance(input_data, dict):
+        input_data.setdefault("worked_on_holidays", True)
+        input_data.setdefault("holiday_eve_work", "regular")
 
 
 def _as_dict(value) -> dict:

@@ -249,6 +249,8 @@ export const createEmptyInput = (): SSOTInput => ({
   industry: 'general',
   filing_date: getEndOfCurrentMonth(),
   termination_reason: 'fired',
+  worked_on_holidays: false,
+  holiday_eve_work: 'as_eve_of_rest',
   seniority_input: { method: 'prior_plus_pattern', prior_months: 0 },
   right_toggles: {
     overtime: { enabled: true },
@@ -313,6 +315,7 @@ export const normalizeInput = (raw: unknown): SSOTInput => {
   if (!isPlainObject(raw)) return empty as unknown as SSOTInput;
   const out: Record<string, unknown> = { ...raw };
   const descriptive = ['case_metadata', 'personal_details', 'defendant_details'];
+  // (A client saved before the holiday defaults changed gets its old values when loaded: cases.py)
   for (const k of Object.keys(empty)) {
     out[k] = fillDefaults(raw[k], empty[k], descriptive.includes(k));
   }

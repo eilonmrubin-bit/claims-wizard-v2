@@ -5,7 +5,14 @@ import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import { setTerminationReasonConfirmed } from '../../hooks/useFormProgress';
 import { filingBeforeEndError } from '../formValidation';
-import type { RestDay, District, TerminationReason } from '../../types';
+import type { RestDay, District, TerminationReason, HolidayEveWork } from '../../types';
+
+// The holiday eve is worked like the day before the rest day
+const EVE_OF_REST_LABEL: Record<RestDay, string> = {
+  saturday: 'כמו ביום שישי',
+  friday: 'כמו ביום חמישי',
+  sunday: 'כמו בשבת',
+};
 
 export type SettingsSectionProps = Pick<
   EditorSectionProps,
@@ -128,9 +135,22 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
         <Col span={6}>
           <Form.Item label={<HelpLabel text="העובד עבד בחגים" help={fieldHelp.workedOnHolidays} />}>
             <Switch
-              checked={formData.worked_on_holidays !== false}
+              checked={formData.worked_on_holidays === true}
               onChange={(checked) => updateField('worked_on_holidays', checked)}
             />
+          </Form.Item>
+        </Col>
+        <Col span={6}>
+          <Form.Item label={<HelpLabel text="עבודה בערב חג" help={fieldHelp.holidayEveWork} />}>
+            <Select
+              value={formData.holiday_eve_work ?? 'as_eve_of_rest'}
+              onChange={(v: HolidayEveWork) => updateField('holiday_eve_work', v)}
+              style={{ width: '100%' }}
+            >
+              <Select.Option value="as_eve_of_rest">{EVE_OF_REST_LABEL[formData.rest_day] ?? EVE_OF_REST_LABEL.saturday}</Select.Option>
+              <Select.Option value="regular">לפי הדפוס</Select.Option>
+              <Select.Option value="none">לא עבד</Select.Option>
+            </Select>
           </Form.Item>
         </Col>
       </Row>

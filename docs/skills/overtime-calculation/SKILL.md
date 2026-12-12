@@ -277,7 +277,7 @@ Tier assignment happens **ONCE per shift** on the combined total:
 
 **חלון 36 השעות** מחושב לכל שבוע סביב יום המנוחה בלבד.
 
-**חגים (החלטת המשתמש, 09.12.2026):** בנוסף לחלון השבועי, כל חג הוא חלון מנוחה משלו — מכניסת החג (הדלקת נרות בערב החג) ועד צאתו (הבדלה), לפי המחוז, מ-`data/holiday_times/{district}.csv` (static-data/SKILL.md). ביום מנוחה שישי/ראשון: היום הקלנדרי של החג. שעות שבתוך חלון של חג מתומחרות כעבודה במנוחה (150% / 175% / 200%); משמרת שנוגעת בחג מסווגת מול האיחוד של חלונות החגים והחלונות השבועיים סביבה (שלב 7, מעבר 3). דמי חגים משולמים בנוסף, בזכות "דמי חגים" (כפל). משמרות בחג קיימות רק כש-`worked_on_holidays = true` (ברירת מחדל); אחרת שלב 1b מוחק אותן (holidays/SKILL.md).
+**חגים (החלטת המשתמש, 09.12.2026):** בנוסף לחלון השבועי, כל חג הוא חלון מנוחה משלו — מכניסת החג (הדלקת נרות בערב החג) ועד צאתו (הבדלה), לפי המחוז, מ-`data/holiday_times/{district}.csv` (static-data/SKILL.md). ביום מנוחה שישי/ראשון: היום הקלנדרי של החג. שעות שבתוך חלון של חג מתומחרות כעבודה במנוחה (150% / 175% / 200%); משמרת שנוגעת בחג מסווגת מול האיחוד של חלונות החגים והחלונות השבועיים סביבה (שלב 7, מעבר 3). דמי חגים משולמים בנוסף, בזכות "דמי חגים" (כפל). משמרות בחג קיימות רק כש-`worked_on_holidays = true`; אחרת (ברירת המחדל מ-12.12.2026) שלב 1b מוחק אותן (holidays/SKILL.md). משמרות ערב החג נקבעות לפני שעות נוספות לפי `holiday_eve_work` (ברירת מחדל: כמו ביום שישי של אותו שבוע; holidays/SKILL.md), ומה שנשאר בערב החג מתומחר כערב מנוחה.
 
 #### 7.2 Four Rules (סדר עדיפויות)
 
@@ -549,7 +549,7 @@ The overtime engine requires:
 7. **Multiple shifts in one calendar day** → each is independent for daily OT, all count toward weekly total
 8. **Eve of rest AND night shift** → threshold = 7, no stacking
 9. **Week with mixed 5/6 threshold** → NOT POSSIBLE. Week type is determined once per week. All shifts in that week use the same base threshold (though exceptions may override for specific shifts).
-10. **Holiday (חג)** (החלטת המשתמש, 09.12.2026) → חג שעבדו בו מתומחר כיום מנוחה מכניסתו ועד צאתו (ראו 7.1), ערב חג = ערב מנוחה (סף 7), ודמי חגים משולמים בנוסף.
+10. **Holiday (חג)** (החלטת המשתמש, 09.12.2026) → חג שעבדו בו מתומחר כיום מנוחה מכניסתו ועד צאתו (ראו 7.1), ערב חג = ערב מנוחה (סף 7), ודמי חגים משולמים בנוסף. אילו משמרות יש בערב החג — לפי `holiday_eve_work` (החלטת המשתמש, 12.12.2026).
 11. **Partial week (שבוע חלקי)** → Employment starts, ends, or has a gap mid-week. The weekly OT threshold (42) still applies as-is — fewer shifts simply means less chance of reaching it. No special rules. The week must be annotated with partial status for display:
 
 ```

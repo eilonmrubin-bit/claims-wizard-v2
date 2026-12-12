@@ -14,7 +14,7 @@ description: |
 1. **היקף משרה הוא נתון חוזי ונגזר מדפוס העבודה** (החלטת המשתמש, 08.12.2026): שעות שבועיות לפי הדפוס ÷ 42 (`settings.full_time_weekly_hours`). **לא** שעות בפועל בחודש ÷ 182 — מספר ימי העבודה בחודש קלנדרי משתנה (20–23) ולא משנה את ההיקף.
 2. **Maximum is 100%.**
 3. **חודש חלקי** (תחילה/סיום/פער/שינוי דפוס באמצע): ממוצע לפי ימים קלנדריים בחודש.
-4. **חג ביום עבודה** שומר את שעות הדפוס שלו (`holiday_pattern_hours`) — לא מקטין את ההיקף.
+4. **חג ביום עבודה** שומר את שעות הדפוס שלו (`holiday_pattern_hours`) — לא מקטין את ההיקף. כך גם **ערב חג** שמשמרותיו שונו לפי `holiday_eve_work` (`holiday_eve_pattern_hours`, החלטת המשתמש 12.12.2026).
 5. **תצוגה:** בתוצאות כתוב במפורש "X שעות שבועיות לפי דפוס העבודה ÷ 42 שעות שבועיות למשרה מלאה". לא 182.
 
 ---
@@ -36,7 +36,7 @@ raw_scope(month) = Σ over employed days in month of pattern_scope(day's pattern
 job_scope(month) = min(raw_scope, 1.0)
 ```
 
-Net pattern hours of a day = shift templates − break templates (holiday: `holiday_pattern_hours`).
+Net pattern hours of a day = shift templates − break templates (holiday: `holiday_pattern_hours`; changed holiday eve: `holiday_eve_pattern_hours`).
 
 The same `pattern_scope` is used by salary conversion for a monthly salary (salary-conversion/SKILL.md §Part-time scaling).
 
