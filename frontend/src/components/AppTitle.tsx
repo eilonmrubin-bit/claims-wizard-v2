@@ -1,5 +1,16 @@
-/** The two-tier gold title "אשף / התביעות" (home screen, saved cases). Decorative: pair it with text for readers. */
+import { usePreferences } from '../preferences';
+import { TITLE_LAYOUTS } from './titleLayouts';
+
+/**
+ * The two-tier gold title "אשף / התביעות" (home screen, saved cases), drawn in the font chosen in Settings
+ * with that font's own layout (titleLayouts.ts). Decorative: pair it with text for readers.
+ */
 export default function AppTitle({ idPrefix }: { idPrefix: string }) {
+  const { prefs } = usePreferences();
+  const L = TITLE_LAYOUTS[prefs.ui_font] ?? TITLE_LAYOUTS.frank;
+  const c = 360;
+  const tl = c - L.topRuleOuter, tr = c + L.topRuleInner, tw = L.topRuleOuter - L.topRuleInner;
+  const my = L.topRuleY + 4; // middle of the top rules (they are 7 high), where the end diamonds sit
   return (
     <svg viewBox="0 20 720 222" aria-hidden="true" focusable="false">
       <defs>
@@ -22,14 +33,14 @@ export default function AppTitle({ idPrefix }: { idPrefix: string }) {
         </filter>
       </defs>
       <g filter={`url(#${idPrefix}-bevel)`} fill={`url(#${idPrefix}-gold)`} stroke="#2A1D06">
-        <rect x="120" y="84" width="170" height="7" strokeWidth="1.2" />
-        <rect x="430" y="84" width="170" height="7" strokeWidth="1.2" />
-        <path d="M120 88 l-14 -8 -14 8 14 8z M600 88 l14 -8 14 8 -14 8z" strokeWidth="1.5" />
-        <text x="360" y="106" textAnchor="middle" fontFamily="'Frank Ruhl Libre', serif" fontWeight={900}
-              fontSize="54" strokeWidth="2" paintOrder="stroke">{'א\u2009\u200aש\u2009\u200aף'}</text>
-        <text x="360" y="205" textAnchor="middle" fontFamily="'Frank Ruhl Libre', serif" fontWeight={900}
-              fontSize="128" strokeWidth="3" paintOrder="stroke">התביעות</text>
-        <rect x="150" y="226" width="420" height="6" strokeWidth="1.2" />
+        <rect x={tl} y={L.topRuleY} width={tw} height="7" strokeWidth="1.2" />
+        <rect x={tr} y={L.topRuleY} width={tw} height="7" strokeWidth="1.2" />
+        <path d={`M${tl} ${my} l-14 -8 -14 8 14 8z M${c + L.topRuleOuter} ${my} l14 -8 14 8 -14 8z`} strokeWidth="1.5" />
+        <text x={c} y={L.topY} textAnchor="middle" fontFamily={L.family} fontWeight={L.weight}
+              fontSize={L.topSize} strokeWidth={L.topStroke} paintOrder="stroke">{'א\u2009\u200aש\u2009\u200aף'}</text>
+        <text x={c} y={L.bottomY} textAnchor="middle" fontFamily={L.family} fontWeight={L.weight}
+              fontSize={L.bottomSize} strokeWidth={L.bottomStroke} paintOrder="stroke">התביעות</text>
+        <rect x={c - L.bottomRuleHalf} y={L.bottomRuleY} width={2 * L.bottomRuleHalf} height="6" strokeWidth="1.2" />
       </g>
     </svg>
   );

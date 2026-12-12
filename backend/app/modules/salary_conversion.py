@@ -154,10 +154,24 @@ def compute_pattern_paid_hours(
     )
 
 
+# Last EP whose pattern days were listed, and the list (read-only for callers). Asked for
+# once or twice per month; a cyclic pattern over years has thousands of dates.
+_days_cache: tuple[EffectivePeriod, list[tuple[Decimal, int]]] | None = None
+
+
 def _pattern_days(ep: EffectivePeriod) -> list[tuple[Decimal, int]]:
     """(net hours, number of shifts) of every work day of the EP's pattern, the same days
     _compute_pattern_avg_hours averages: the weekly definition, or for cyclic / statistical
-    patterns the dates they were translated into."""
+    patterns the dates they were translated into. Constant per EP: listed once."""
+    global _days_cache
+    if _days_cache is not None and _days_cache[0] is ep:
+        return _days_cache[1]
+    days = _list_pattern_days(ep)
+    _days_cache = (ep, days)
+    return days
+
+
+def _list_pattern_days(ep: EffectivePeriod) -> list[tuple[Decimal, int]]:
     out: list[tuple[Decimal, int]] = []
     has_weekly_definition = bool(ep.pattern_default_shifts) or any(
         d.shifts for d in (ep.pattern_per_day or {}).values()
