@@ -1422,6 +1422,15 @@ class TestHolidaysAndAppendices1212:
         j = next(k for k in range(i + 1, len(paras)) if paras[k].startswith("משכך זכאי התובע לדמי חגים"))
         return paras[i:j + 1]
 
+    def test_partial_election_day_explained(self):
+        # user 12.12: an election day in a partly barred year counts by the year's share, so the
+        # count in ח differs from the days in ט: say why in ח, only then
+        whole = "\n".join(self._holidays(_paragraphs(_export(self._ssot(rng=("2014-01-01", "2022-12-31"), filing="2023-01-01", industry="construction")))))
+        part = "\n".join(self._holidays(_paragraphs(_export(self._ssot(rng=("2014-01-01", "2022-12-31"), filing="2023-06-01", industry="construction")))))
+        note = "(מתוכם יום בחירה, שחושב לפי החלק היחסי של השנה שלא התיישן)"
+        assert note in part
+        assert note not in whole
+
     def test_rest_days_named_by_the_form_and_days_due(self):
         ssot = self._ssot()
         sec = self._holidays(_paragraphs(_export(ssot)))

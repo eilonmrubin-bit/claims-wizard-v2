@@ -1797,6 +1797,10 @@ class Builder(PeriodSections):
                 and c.frac(b.start, b.end) > 0]
         five_only = bool(days) and max(days) <= 5 + 1e-9
         s = f"מבדיקה שערך התובע בלוח השנה העברי עולה כי במהלך התקופה הרלוונטית זכאי הוא ל-{num(due)} ימי חג"
+        # an election day in a partly barred year counts by the year's share, so the days in the
+        # sum below differ from this count (user, 12.12.2026: explain it here)
+        if any(0 < float(y.get("_ef") or 0) < 1 - 1e-9 for y in per_year):
+            s += " (מתוכם יום בחירה, שחושב לפי החלק היחסי של השנה שלא התיישן)"
         if not get_industry_rules(c.industry).pay_on_rest_day:
             if five_only:
                 s += f" אשר לא חלו בימי המנוחה (ימי {eve} ו{rest})"
