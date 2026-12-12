@@ -1354,3 +1354,10 @@ class TestCleaningMinimum:
     def test_above_cleaning_minimum_not_mentioned(self):
         text = _text(_export(self._ssot("45")))
         assert "שכר מינימום ענפי" not in text
+
+
+def test_female_plaintiff_holiday_basis_verb():
+    """"תחשב התובעת" (not "יחשב") in the holidays section of a woman's claim."""
+    ps = _paragraphs(_export(_computed_ssot(claim_document={"plaintiff_gender": "female"})))
+    assert any("תחשב התובעת את רכיב תביעה זה" in p for p in ps)
+    assert not any("יחשב התובעת" in p for p in ps)
