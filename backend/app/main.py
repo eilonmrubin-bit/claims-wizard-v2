@@ -1692,6 +1692,33 @@ def export_alternatives_endpoint(payload: dict[str, Any] = Body(...)):
 # =============================================================================
 
 
+@app.post("/export/claim/joint")
+def export_joint_claim_endpoint(payload: dict[str, Any] = Body(...)):
+    """One statement of claim for several clients of a matter (כתב תביעה משותף).
+
+    Body: {"ssots": [{...}, ...]} computed SSOTs in the plaintiffs' order (as /export/claim
+    takes one), "case_id": the matter's id for the export file, plus "open"/"file_name".
+    """
+    from .export.claim_joint import build_joint_claim_docx
+
+    ssots = payload.get("ssots") if isinstance(payload, dict) else None
+    if not isinstance(ssots, list) or len(ssots) < 2:
+        raise HTTPException(status_code=400, detail="לכתב תביעה משותף יש לבחור לפחות שני לקוחות מהתיק.")
+    if not all(isinstance(s, dict) and s.get("claim_summary") and s.get("input") for s in ssots):
+        raise HTTPException(status_code=400, detail="לאחד הלקוחות אין תוצאות חישוב. יש לפתוח אותו ולחשב.")
+    try:
+        content = build_joint_claim_docx(ssots)
+    except Exception as e:  # answer in Hebrew instead of a 500
+        raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את כתב התביעה המשותף: {e}")
+    return _deliver_export(
+        content,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        payload,
+        kind="joint_claim",
+    )
+
+
+
 @app.post("/export/claim")
 def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
     """Fill the office's statement-of-claim template from a computed SSOT.

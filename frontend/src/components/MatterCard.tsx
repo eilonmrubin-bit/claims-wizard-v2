@@ -1,16 +1,20 @@
 /**
  * A matter (תיק) in the list: its name, its clients, and its actions
- * (new client in the matter, rename, ungroup).
+ * (new client in the matter, joint statement of claim when it has two clients or more,
+ * rename, ungroup).
  */
+import { useState } from 'react';
 import { Button, List, Space } from 'antd';
-import { DisconnectOutlined, EditOutlined, FolderOpenFilled, PlusOutlined } from '@ant-design/icons';
+import { DisconnectOutlined, EditOutlined, FileWordOutlined, FolderOpenFilled, PlusOutlined } from '@ant-design/icons';
 import ClientListItem from './ClientListItem';
+import JointClaimDialog from './JointClaimDialog';
 import { matterTitle, type CaseListItem, type Matter } from './clientList';
 import type { CaseExportSource } from './caseExportSource';
 
 export default function MatterCard({
   matter,
   clients,
+  members,
   onOpenClient,
   onDeleteClient,
   onRemoveClient,
@@ -22,6 +26,8 @@ export default function MatterCard({
   matter: Matter;
   /** The matter's clients to show (all, or those found by the search) */
   clients: CaseListItem[];
+  /** All the matter's clients (for the joint claim), whatever the search shows */
+  members: CaseListItem[];
   onOpenClient: (id: string) => void;
   onDeleteClient: (item: CaseListItem) => void;
   onRemoveClient: (id: string) => void;
@@ -31,6 +37,7 @@ export default function MatterCard({
   exportSource: (id: string) => Promise<CaseExportSource | null>;
 }) {
   const n = matter.client_ids.length;
+  const [joint, setJoint] = useState(false);
   return (
     <section className="matter-card" aria-label={`תיק ${matterTitle(matter)}`}>
       <div className="matter-head">
@@ -41,6 +48,9 @@ export default function MatterCard({
         </span>
         <Space wrap size={4}>
           <Button size="small" icon={<PlusOutlined />} onClick={onNewClient}>לקוח חדש בתיק</Button>
+          {members.length >= 2 && (
+            <Button size="small" icon={<FileWordOutlined />} onClick={() => setJoint(true)}>כתב תביעה משותף</Button>
+          )}
           <Button size="small" type="text" icon={<EditOutlined />} onClick={onRename}>שנה שם</Button>
           <Button size="small" type="text" icon={<DisconnectOutlined />} onClick={onUngroup}>פרק תיק</Button>
         </Space>
@@ -61,6 +71,15 @@ export default function MatterCard({
               exportSource={() => exportSource(item.case_id)}
             />
           )}
+        />
+      )}
+      {members.length >= 2 && (
+        <JointClaimDialog
+          open={joint}
+          matter={matter}
+          members={members}
+          exportSource={exportSource}
+          onClose={() => setJoint(false)}
         />
       )}
     </section>
