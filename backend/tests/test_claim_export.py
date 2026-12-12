@@ -505,6 +505,15 @@ class TestGender:
         assert "החזיקה התובעת בותק ענפי" in text
         assert "החזיק התובעת" not in text and "התובעת בעל ותק" not in text
 
+    def test_training_fund_section_has_no_employee_share(self):
+        """User 11.12.2026: the employee's share is never mentioned (QA 12.12.2026 found it in the
+        construction training-fund section)."""
+        ssot = _computed_ssot(termination_reason="fired", industry="construction",
+                              seniority_input={"method": "prior_plus_pattern", "prior_months": 80})
+        text = _text(_export(ssot))
+        if "קרן השתלמות:" in text:
+            assert "ע\"ח העובד" not in text
+
     def test_template_has_no_company_definition(self):
         text = "\n".join(self._paras())
         assert "(להלן: \"החברה\"" not in text and "בשרות החברה" not in text

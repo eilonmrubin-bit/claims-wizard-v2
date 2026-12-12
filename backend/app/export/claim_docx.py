@@ -1552,6 +1552,10 @@ class Builder(PeriodSections):
                 if rate > 0:
                     groups[rate] = groups.get(rate, 0.0) + float(sg.get("segment_required") or 0) / rate * m["_f"]
         base_total = sum(groups.values())
+        # The employee's share is not claimed and not mentioned anywhere (user, 11.12.2026)
+        for q_ in body:
+            if ' ו-1% ע"ח העובד' in ptext(q_):
+                replace_text_in_para(q_, ' ו-1% ע"ח העובד', "")
         if c.industry != "construction":
             p = self.para_in(body, "בצו ההרחבה לשנת 2010")
             if p is not None:
