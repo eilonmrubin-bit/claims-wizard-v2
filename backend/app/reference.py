@@ -261,6 +261,19 @@ def build_reference() -> dict[str, Any]:
         ))
     except ValueError:
         pass
+    try:
+        from .modules.cleaning_minimum import cleaning_minimum
+        from .modules.salary_conversion import DEFAULT_FULL_TIME_HOURS_BASE
+        for supervisor, who in ((False, "עובד ניקיון"), (True, "אחראי ניקיון")):
+            cm = cleaning_minimum(today, supervisor, mw.monthly, DEFAULT_FULL_TIME_HOURS_BASE)
+            if cm is not None and cm.monthly > mw.monthly:
+                current.append(_row(
+                    f"{_money(cm.hourly)} לשעה · {_money(cm.monthly)} לחודש",
+                    f"שכר מינימום ענפי בענף הניקיון ({who}).",
+                    "טבלה",
+                ))
+    except (ValueError, NameError):
+        pass
     for key, name in industry_names.items():
         try:
             value, eff = static.get_recreation_day_value(today, key)

@@ -138,6 +138,7 @@ SSOT.input {
   rest_day: "saturday" | "friday" | "sunday"
   district: "jerusalem" | "tel_aviv" | "haifa" | "south" | "galil"
   industry: string                       // ענף עבודה
+  is_cleaning_supervisor: boolean        // ניקיון: אחראי ניקיון (שכר מינימום ענפי גבוה יותר, cleaning-minimum-wage). ברירת מחדל false
   filing_date: date?                     // תאריך הגשת תביעה. לא הוזן → תאריך ביצוע החישוב (limitation/SKILL.md)
   worked_on_holidays: boolean            // העובד עבד בחגים שחלו בימי עבודה לפי הדפוס (ברירת מחדל true, holidays/SKILL.md)
 
@@ -463,6 +464,11 @@ SSOT.period_month_records: List<{
   minimum_wage_type: string              // "hourly" | "daily" | "monthly"
   minimum_applied: boolean               // האם הושלם למינימום?
   minimum_gap: decimal                   // הפרש (0 אם לא הושלם)
+  minimum_source: string                 // "national" | "tariff" (בנייה) | "cleaning" (ניקיון) — מי קבע את הרצפה
+  tariff_grade: int?                     // בנייה: דרגת השכר התעריפי
+  tariff_monthly: decimal?               // בנייה: שכר תעריפי חודשי למשרה מלאה
+  industry_min_monthly: decimal?         // ניקיון: שכר מינימום ענפי חודשי למשרה מלאה (cleaning-minimum-wage)
+  industry_min_hourly: decimal?          // ניקיון: שכר מינימום ענפי לשעה
   effective_amount: decimal              // סכום אפקטיבי (אחרי מינימום, בסוג הקלט)
 
   // ═══ שכר מעובד — המרת שכר (④) כותבת ═══

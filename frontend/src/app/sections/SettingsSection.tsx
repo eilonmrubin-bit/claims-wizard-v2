@@ -73,6 +73,15 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               <Select.Option value="halls">אולמות וגני אירועים</Select.Option>
             </Select>
           </Form.Item>
+          {formData.industry === 'cleaning' && (
+            <label className="rights-toggle" style={{ marginBottom: 12 }}>
+              <Switch
+                checked={!!formData.is_cleaning_supervisor}
+                onChange={(checked) => updateField('is_cleaning_supervisor', checked)}
+              />
+              <HelpLabel text="אחראי ניקיון" help={fieldHelp.cleaningSupervisor} />
+            </label>
+          )}
           {(formData.industry === 'wood' || formData.industry === 'wood_large') && (
             <Form.Item label={<HelpLabel text="גודל המעסיק" help={fieldHelp.woodEmployerSize} />}>
               <Radio.Group

@@ -31,7 +31,8 @@ def _t(a: str, b: str) -> TimeRange:
 def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly",
         industry="general", filing=None, term=None, eps=None, patterns=None, salaries=None,
         birth=1980, prior=0, toggles=None, ded=None, rsi=None, net=False, km=None,
-        lodging=None, foreman=False, tf_tiers=None, calc=None, glob=None, holiday_work=False, alts=None):
+        lodging=None, foreman=False, tf_tiers=None, calc=None, glob=None, holiday_work=False, alts=None,
+        cleaning_supervisor=False):
     """Run the pipeline. patterns: (start, end, work_days, shifts, breaks[, per_day]).
 
     holiday_work defaults to False: these cases were computed by hand with holidays not
@@ -58,7 +59,8 @@ def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly
         ],
         rest_day=RestDay.SATURDAY, district=District.TEL_AVIV, industry=industry,
         filing_date=filing, worked_on_holidays=holiday_work, termination_reason=TerminationReason(term) if term else None,
-        is_construction_foreman=foreman, training_fund_tiers=tf_tiers or [],
+        is_construction_foreman=foreman, is_cleaning_supervisor=cleaning_supervisor,
+        training_fund_tiers=tf_tiers or [],
         travel_distance_km=D(str(km)) if km is not None else None, lodging_input=lodging,
         seniority_input=SeniorityInput(method=SeniorityMethod.PRIOR_PLUS_PATTERN, prior_months=prior),
         right_toggles=toggles or {}, deductions_input={k: D(str(v)) for k, v in (ded or {}).items()},

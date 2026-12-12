@@ -1331,6 +1331,31 @@ class TestNoEmployeeShare:
         assert "שיעור כולל 12%" not in text
 
 
+class TestCleaningMinimum:
+    """Cleaning industry minimum in the claim (cleaning-minimum-wage SKILL, 12.12.2026)."""
+
+    def _ssot(self, amount: str) -> dict:
+        data = create_valid_input()
+        data["industry"] = "cleaning"
+        data["filing_date"] = "2026-06-15"
+        for key in ("employment_periods", "work_patterns", "salary_tiers"):
+            data[key][0]["start"], data[key][0]["end"] = "2026-01-01", "2026-05-31"
+        data["salary_tiers"][0]["amount"] = amount
+        response = client.post("/calculate", json=data)
+        assert response.status_code == 200
+        return response.json()["ssot"]
+
+    def test_below_cleaning_minimum_cites_the_order(self):
+        text = _text(_export(self._ssot("36")))
+        assert "צו ההרחבה בענף הניקיון (שכר מינימום ענפי, סעיף 5)" in text
+        assert "משכר המינימום הענפי לפי צו ההרחבה בענף הניקיון" in text
+        assert "38.04 ₪ לשעה" in text and "39.11 ₪ לשעה" in text
+
+    def test_above_cleaning_minimum_not_mentioned(self):
+        text = _text(_export(self._ssot("45")))
+        assert "שכר מינימום ענפי" not in text
+
+
 def test_female_plaintiff_holiday_basis_verb():
     """"תחשב התובעת" (not "יחשב") in the holidays section of a woman's claim."""
     ps = _paragraphs(_export(_computed_ssot(claim_document={"plaintiff_gender": "female"})))
