@@ -21,6 +21,7 @@ from openpyxl.utils import get_column_letter
 
 from ..modules.limitation import filter_period_by_window
 from .layout import (
+    as_text,
     parties_cell,
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BODY, F_BOLD, F_HEAD, F_LINK, F_NOTE, F_SUB,
     F_TITLE, FILL_FINAL, FILL_HEAD, FMT_MONEY, FMT_MONTH, FMT_NUM2, Col, Ctx, RightSheet,
@@ -139,6 +140,8 @@ def _comparison_sheet(ws, ctx: Ctx, legal: dict, alts: list[dict], sheets: list[
         fmts = [None, None, FMT_NUM2, FMT_MONEY, FMT_MONEY, FMT_PCT1, FMT_MONEY, FMT_MONEY]
         for i, (v, f) in enumerate(zip(vals, fmts), start=1):
             c = ws.cell(r, i, v)
+            if i <= 2:
+                as_text(c)  # the alternative's name is typed by the user
             c.font = F_BOLD if k == 0 else F_BODY
             c.border = B_TOTAL if k == 0 else B_CELL
             c.alignment = A_RIGHT if i <= 2 else A_NUM

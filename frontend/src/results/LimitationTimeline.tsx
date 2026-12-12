@@ -82,7 +82,10 @@ export const LimitationTimeline: React.FC<{
         {expiredWork && <> העבודה שלפני כן התיישנה.</>}
         {freezeDays > 0 && <> ההקפאה הוסיפה <strong>{countText(freezeDays, 'יום אחד', 'ימים')}</strong>.</>}
         {otherTypes.map(w => (
-          <span key={w.type_id}> {w.type_name}: מ-<strong><bdi>{dayToDisplay(toDay(w.effective_window_start))}</bdi></strong>.</span>
+          // Vacation filed over three years after the work ended: its window starts after the work
+          w.type_id === 'vacation' && work.length > 0 && toDay(w.effective_window_start) > work[work.length - 1][1]
+            ? <span key={w.type_id}> {w.type_name}: התביעה התיישנה.</span>
+            : <span key={w.type_id}> {w.type_name}: מ-<strong><bdi>{dayToDisplay(toDay(w.effective_window_start))}</bdi></strong>.</span>
         ))}
       </p>
 
