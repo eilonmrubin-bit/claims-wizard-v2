@@ -297,6 +297,7 @@ const CaseList: React.FC<CaseListProps> = ({
                 clients={nameHit
                   ? m.client_ids.map((id) => byId.get(id) ?? allById.get(id)).filter((c): c is CaseListItem => !!c)
                   : clients}
+                members={m.client_ids.map((id) => allById.get(id)).filter((c): c is CaseListItem => !!c)}
                 onOpenClient={handleSelectCase}
                 onDeleteClient={(item) => setDeleteModal({ visible: true, caseId: item.case_id, caseName: caseTitle(item) })}
                 onRemoveClient={removeFromMatter}
