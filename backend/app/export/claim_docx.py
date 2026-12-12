@@ -1345,9 +1345,9 @@ class Builder(PeriodSections):
         tiers = c.inp.get("salary_tiers") or []
         is_global = any(t.get("type") == "monthly" or t.get("is_global") for t in tiers)
         if not is_global:  # "שכר כולל" only when the pay was global
-            p = self.para_in(body, "שכר כולל ללא תוספת")
-            if p is not None:
-                replace_text_in_para(p, "שכר כולל ללא תוספת", "שכר ללא תוספת")
+            for p in body:
+                if "שכר כולל ללא תוספת" in ptext(p):
+                    replace_text_in_para(p, "שכר כולל ללא תוספת", "שכר ללא תוספת")
         p = self.para_in(body, "כאמור, עמד שכרו")
         if p is not None:
             t = ptext_all(p)

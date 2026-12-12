@@ -194,7 +194,7 @@ class TestClaimExport:
         numbered = [_paragraphs(p)[0] for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)
                     if re.search(r'<w:ilvl w:val="0" ?/>\s*<w:numId w:val="1" ?/>', p)]
         n = next(k for k, p in enumerate(numbered, 1) if p.startswith("בפועל, השתכר"))
-        assert f"כמפורט בסעיף {n} לעיל, שילמה הנתבעת לתובע שכר כולל" in _text(xml)
+        assert f"כמפורט בסעיף {n} לעיל, שילמה הנתבעת לתובע שכר ללא תוספת" in _text(xml)
         assert "REF _RefSalaryParagraph" in xml
 
     def test_document_is_well_formed_with_the_notice_text_box(self):
@@ -710,7 +710,7 @@ class TestPeriodWording:
     def test_overtime_averages_say_so(self):
         text = "\n".join(self._paras())
         assert re.search(r"\(בממוצע כ-[\d.]+ שעות נוספות בחודש\)", text)
-        assert re.search(r"\(וסה\"כ בממוצע כ-[\d.]+ שעות בשבוע\)", text)
+        assert re.search(r"בממוצע, ביצע התובע כ-[\d.]+ שעות נוספות בשבוע\.", text)
         assert "כששכרו השעתי עומד על" in text and "כששכרו היומי עומד על" not in text
 
     def test_pension_rate_by_date(self):
@@ -1006,16 +1006,13 @@ class TestClaimPeriodOnly:
         paras, ssot = self._paras()
         assert not any("שהתיישן" in p for p in paras)
         per = {r["right_id"]: r for r in ssot["claim_summary"]["per_right"]}
-        k = paras.index("משכך, זכאי התובע לתוספת שכר כדלהלן:")
+        k = next(i for i, p in enumerate(paras) if p.endswith(", וכדלהלן:") and "משכרו השעתי" in p)
         years = []
         for p in paras[k + 1:]:
             if p.startswith('סה"כ'):
                 total = self._amount(p)
                 break
-            if p.startswith("ולפי שיעור") or "שעות בשיעור" in p:  # the same total again, by rate
-                continue
             years.append(p)
-        assert years[0].startswith("2016:")  # the window opens on 06.10.2016
         assert abs(sum(self._amount(y) for y in years) - total) < 0.05
         assert abs(total - float(per["overtime"]["after_limitation"])) < 0.01
 
@@ -1176,15 +1173,16 @@ class TestScopeTiersHolidays:
         assert pension.startswith("בהתאם לאמור בסעיפים ")
 
     def test_overtime_by_rate_adds_up(self):
+        """User 12.12.2026: one line per kind of hour (not paid at all / regular pay paid, rest day)."""
         ps = self._ps()
-        k = ps.index("ולפי שיעור הגמול:")
+        k = next(i for i, p in enumerate(ps) if p.endswith(", וכדלהלן:") and "משכרו השעתי" in p)
         tiers = []
         for p in ps[k + 1:]:
             if p.startswith('סה"כ'):
                 total = float(re.findall(r"([\d,]+\.\d\d) ₪", p)[0].replace(",", ""))
                 break
             tiers.append(float(re.findall(r"= ([\d,]+\.\d\d) ₪", p)[0].replace(",", "")))
-        assert abs(sum(tiers) - total) < 0.05 and all("שעות בשיעור" in p for p in ps[k + 1:k + 1 + len(tiers)])
+        assert abs(sum(tiers) - total) < 0.05 and all("שולם בעדן" in p for p in ps[k + 1:k + 1 + len(tiers)])
 
     def test_vacation_daily_salary_sentence(self):
         assert any(p.startswith("שכרו היומי של התובע בשלוש השנים האחרונות לעבודתו עמד על ") for p in self._ps())
@@ -1623,3 +1621,43 @@ class TestStyleFixes:
             if m:
                 a, b, c = (float(x.replace(",", "")) for x in m.groups())
                 assert round(a * b, 2) == c, p
+
+
+class TestOvertimeWording1212:
+    """User 12.12.2026 (approved for every salary type): hours not paid at all are claimed in full,
+    hours whose regular pay was paid only the premium, rest-day hours on lines of their own."""
+
+    def _ps(self, **kw):
+        return _paragraphs(_export(_computed_ssot(termination_reason="fired", **kw)))
+
+    @staticmethod
+    def _section(ps):
+        k = next(i for i, p in enumerate(ps) if p.endswith(", וכדלהלן:") and "משכר" in p and "השעתי" in p)
+        out = []
+        for p in ps[k + 1:]:
+            if p.startswith('סה"כ'):
+                return ps[k], out, p
+            out.append(p)
+        raise AssertionError("no total")
+
+    def test_hourly_pay_premium_only_no_inclusive_pay(self):
+        ps = self._ps()
+        text = "\n".join(ps)
+        assert "התוספת החוקית" not in text
+        assert "שכר כולל" not in text  # hourly pay is not global
+        intro, lines, _ = self._section(ps)
+        assert intro.startswith("השכר ששילמה הנתבעת לתובע כלל עבור השעות הנוספות את השכר הרגיל בלבד")
+        for p in lines:
+            m = re.match(r"([\d,.]+) .* \* (\d+)% \* ([\d,.]+) ₪ = ([\d,.]+) ₪$", p)
+            assert m, p
+            h, r, w, a = (float(x.replace(",", "")) for x in m.groups())
+            assert abs(h * r / 100 * w - a) < 0.05, p
+
+    def test_monthly_global_unpaid_full_rate_feminine(self):
+        base = create_valid_input()
+        st = {**base["salary_tiers"][0], "type": "monthly", "amount": "9000"}
+        ps = self._ps(salary_tiers=[st], claim_document={"plaintiff_gender": "female"})
+        intro, lines, _ = self._section(ps)
+        assert intro.startswith("השכר הגלובלי ששילמה הנתבעת לתובעת")
+        assert "זכאית התובעת" in intro and "משכרה השעתי" in intro
+        assert any("שלא שולם בעדן כל שכר * 125%" in p for p in lines)
