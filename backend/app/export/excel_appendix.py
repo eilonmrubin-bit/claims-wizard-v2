@@ -188,7 +188,9 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
         # A right wholly time-barred is not part of the appendix (user decision 10.12)
         if abs(pr.get("after_limitation") or 0) < 0.005:
             continue
+        ctx.current_right = pr["right_id"]
         rs = fn(wb, ctx)
+        ctx.current_right = None
         if rs is None:
             problems.append(f"{pr['name']}: לא נמצא פירוט")
             continue

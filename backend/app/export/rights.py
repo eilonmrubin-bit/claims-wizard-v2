@@ -7,9 +7,9 @@ from openpyxl.utils import get_column_letter
 from .claim_periods import REST_NAME as REST_DAY_NAME
 from .layout import (
     INDUSTRY,
-    A_NUM, A_RIGHT, F_BODY, FMT_DATE, FMT_INT, FMT_MONEY, FMT_MONTH, FMT_NUM2, FMT_PCT, FMT_PCT0,
+    A_NUM, A_RIGHT, F_BODY, FMT_DATE, FMT_INT, FMT_MONEY, FMT_MONTH, FMT_NUM2, FMT_FRAC, FMT_PCT, FMT_PCT0,
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
-    month_bounds,
+    month_bounds, order_name,
 )
 from ..modules.overtime.day_names import WEEKLY_REST_NAMES
 
@@ -247,7 +247,7 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
         return None
     used = bool(v.get("deduct_used_days"))
     rs = RightSheet(wb, "חופשה", "פדיון חופשה", ctx)
-    method = ["לכל שנה: ימי החופשה לשנה מלאה (בטבלה משמאל) × אחוז העבודה בפועל = ימי זכאות; "
+    method = ["לכל שנה: ימי החופשה לשנה מלאה (בטבלה משמאל) × חלק השנה היחסי = ימי זכאות; "
               "ימי זכאות × השכר היומי הממוצע של השנה.",
               "ימי החופשה לשנה מלאה נקבעים לפי הוותק וסוג שבוע העבודה (5/6 ימים). הוותק נספר לפי "
               "שנות לוח: שנת תחילת העבודה היא השנה הראשונה (סעיפים 1 ו-3(א) לחוק חופשה שנתית)."]
@@ -257,8 +257,8 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
         method.append(f"נוכו {v.get('used_days_input', 0):g} ימי חופשה שנוצלו ({order}).")
     rs.header(method, ctx.lim_line("vacation"))
     cols = [Col("year", "שנה", 8), Col("from", "מיום", 13, FMT_DATE), Col("to", "עד יום", 13, FMT_DATE),
-            Col("sen", "שנת ותק", 7, FMT_INT),
-            Col("part", "אחוז עבודה בפועל", 11, FMT_PCT),
+            Col("sen", "ותק ענפי" if v.get("seniority_basis") == "industry" else "שנת ותק", 7, FMT_INT),
+            Col("part", "חלק שנה יחסי", 11, FMT_FRAC),
             Col("days", "ימי זכאות", 10, FMT_NUM2, total=True),
             Col("daily", "שכר יומי ממוצע (₪)", 12, FMT_MONEY)]
     if used:
@@ -285,9 +285,11 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
     st = None
     if yrs:
         table = VACATION_DAYS_TABLES.get(ctx.inp.get("industry") or "general", VACATION_DAYS_TABLES["general"])
-        heads = ("ותק (שנים)",) + tuple("ימים בשנה" if single else ("שבוע 5 ימים" if w == "five_day" else "שבוע 6 ימים")
+        heads = ("ותק ענפי (שנים)" if v.get("seniority_basis") == "industry" else "ותק (שנים)",) + tuple("ימים בשנה" if single else ("שבוע 5 ימים" if w == "five_day" else "שבוע 6 ימים")
                                        for w in wcols)
-        st = SeniorityTable(rs, "ימי חופשה לשנה מלאה לפי ותק", heads, seniority_tiers(
+        ind_v = ctx.inp.get("industry") or "general"
+        src = "חוק חופשה שנתית" if ind_v == "general" or ind_v not in VACATION_DAYS_TABLES else order_name(ind_v)
+        st = SeniorityTable(rs, f"ימי חופשה לשנה מלאה לפי ותק – {src}", heads, seniority_tiers(
             [(a, b) + tuple(d5 if w == "five_day" else d6 for w in wcols) for a, b, d6, d5 in table],
             min(yrs), max(yrs)))
 
@@ -365,14 +367,17 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
     rs = RightSheet(wb, "הבראה", "דמי הבראה", ctx)
     rs.header([
         "לכל שנת עבודה: ימי הבראה לפי הוותק × החלק היחסי של השנה × היקף המשרה הממוצע × ערך יום הבראה.",
-        "כאשר ערך יום ההבראה השתנה במהלך השנה, השנה מחולקת לשורות, וכל שורה מציגה את חלקה בשנה.",
+        "כאשר ערך יום ההבראה השתנה במהלך השנה, השנה מחולקת לשורות, וכל שורה מציגה את חלקה בשנה בהתאם לשינוי הערך היומי.",
     ], ctx.lim_line("general"))
     # "שנת ותק" only when it differs from the work year (industry seniority, a reset)
-    sen_cols = [Col("sen", "שנת ותק", 7, FMT_INT)] if any(
+    sen_label = "ותק ענפי" if rc.get("seniority_basis") == "industry" else "שנת ותק"
+    sen_cols = [Col("sen", sen_label, 7, FMT_INT)] if any(
         y.get("seniority_years") != y.get("year_number") for y in rc["years"]) else []
-    rs.table([Col("yn", "שנת עבודה", 8, FMT_INT), Col("from", "מיום", 13, FMT_DATE),
+    # The work year is the seniority year unless they differ (industry seniority, a reset);
+    # then both columns are shown (user, 12.12.2026: "שנת ותק" is clearer)
+    rs.table([Col("yn", "שנת עבודה" if sen_cols else "שנת ותק", 8, FMT_INT), Col("from", "מיום", 13, FMT_DATE),
               Col("to", "עד יום", 13, FMT_DATE)] + sen_cols + [
-              Col("part", "אחוז עבודה בפועל", 11, FMT_PCT), Col("scope", "היקף משרה ממוצע", 10, FMT_PCT),
+              Col("part", "חלק שנה יחסי", 11, FMT_FRAC), Col("scope", "היקף משרה ממוצע", 10, FMT_PCT),
               Col("days", "ימי הבראה", 10, FMT_NUM2, total=True),
               Col("value", "ערך יום (₪)", 10, FMT_MONEY),
               Col("amount", "סכום (₪)", 13, FMT_MONEY, total=True)] + lim_col("general"))
@@ -385,7 +390,9 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
         table = get_static_data()._recreation_days
         industry = ctx.inp.get("industry") or "general"
         ind = industry if any(r.industry == industry for r in table) else "general"
-        st = SeniorityTable(rs, "ימי הבראה לפי ותק", ("ותק (שנים)", "ימים בשנה"), seniority_tiers(
+        st = SeniorityTable(rs, f"ימי הבראה לפי ותק – {order_name(ind)}",
+                            ("ותק ענפי (שנים)" if rc.get("seniority_basis") == "industry" else "ותק (שנים)",
+                             "ימים בשנה"), seniority_tiers(
             [(r.min_years, r.max_years, r.days_per_year) for r in table if r.industry == ind], min(yrs), max(yrs)))
     full = claim = 0.0
     for y in rc["years"]:
