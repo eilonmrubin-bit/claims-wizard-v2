@@ -317,22 +317,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
       {/* א. Summary Card */}
       {claim_summary && <div data-nav-label="סיכום תביעה" style={{ marginBottom: 24 }}><SummaryCard summary={claim_summary} /></div>}
 
-
-      {/* ב. Rights Table */}
-      {claim_summary?.per_right && claim_summary.per_right.length > 0 && (
-        <div data-nav-label="פירוט זכויות" style={{ marginBottom: 24 }}><RightsTable rights={claim_summary.per_right} deductionResults={deduction_results} notDue={notDue} /></div>
-      )}
-
-      {severanceMissingReason && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 24 }}
-          message="לא נבחרה סיבת סיום העסקה, ולכן פיצויי הפיטורין לא חושבו."
-        />
-      )}
-
-      {/* ב1. Exports: statement of claim (Word) + calculation appendix (Excel) + detailed file for affidavits */}
+      {/* א1. Exports (directly under the summary card, user 12.12.2026): statement of claim (Word) + calculation appendix (Excel) + detailed file for affidavits */}
       {claim_summary && (
         <div className="export-buttons" style={{ marginBottom: 24 }}>
           <ClaimExportButton
@@ -358,6 +343,20 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
             defendantName={claim_summary.employment_summary?.defendant_name}
           />
         </div>
+      )}
+
+      {/* ב. Rights Table */}
+      {claim_summary?.per_right && claim_summary.per_right.length > 0 && (
+        <div data-nav-label="פירוט זכויות" style={{ marginBottom: 24 }}><RightsTable rights={claim_summary.per_right} deductionResults={deduction_results} notDue={notDue} /></div>
+      )}
+
+      {severanceMissingReason && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 24 }}
+          message="לא נבחרה סיבת סיום העסקה, ולכן פיצויי הפיטורין לא חושבו."
+        />
       )}
 
       {/* ב2. Limitation Timeline */}
