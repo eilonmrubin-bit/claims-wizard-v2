@@ -108,7 +108,7 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
     rs.header([
         "לכל חודש: מספר השעות בכל שיעור × השכר השעתי × שיעור ההפרש הנתבע (בשורה השנייה של הכותרת).",
         "השעות מחושבות לכל משמרת בנפרד (מכסה יומית ושבועית, חלון המנוחה השבועי) ומסוכמות כאן לפי חודש ושכר.",
-        *(["ימי חג וערבי חג מפורטים בעמודה האחרונה: בערב חג הסף הוא 7 שעות, ועבודה בחג מתומחרת כעבודה ביום המנוחה."]
+        *(["בערב חג הסף היומי הוא 7 שעות, ועבודה בחג מתומחרת כעבודה ביום המנוחה."]
           if any(g["notes"] for g in groups.values()) else []),
     ], ctx.lim_line("general"))
     cols = [Col("month", "חודש", 14, FMT_MONTH, param="הפרש נתבע:"),
@@ -121,9 +121,8 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
         cols.append(Col(k, label, 12, FMT_NUM2, total=True, param=claim, param_fmt=FMT_PCT0))
     cols.append(Col("amount", "סכום (₪)", 14, FMT_MONEY, total=True))
     cols += lim_col("general")
-    has_notes = any(g["notes"] for g in groups.values())
-    if has_notes:
-        cols.append(Col("notes", "חגים וערבי חג", 34))
+    # No column listing the holidays and holiday eves of each month (user, 11.12.2026: not asked
+    # for); the rule for them is in the header lines
     rs.table(cols)
 
     def amount_f(r, L):
@@ -139,11 +138,7 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
                "frac": fr, "claim": claim_formula("amount")}
         for k, combo in hkeys:
             row[k] = g["hours"].get(combo, 0) or None
-        if has_notes and g["notes"]:
-            row["notes"] = "\n".join(sorted(g["notes"]))
         rs.add(row, shade=fr == 0)
-        if has_notes and len(g["notes"]) > 1 and rs.last_data == rs.row - 1:
-            rs.ws.row_dimensions[rs.last_data].height = 16 * len(g["notes"])
         check_full += g["amount"]
         check_claim += g["amount"] * fr
     rs.totals("month")

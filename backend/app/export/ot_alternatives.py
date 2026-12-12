@@ -21,6 +21,7 @@ from openpyxl.utils import get_column_letter
 
 from ..modules.limitation import filter_period_by_window
 from .layout import (
+    parties_cell,
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BODY, F_BOLD, F_HEAD, F_LINK, F_NOTE, F_SUB,
     F_TITLE, FILL_FINAL, FILL_HEAD, FMT_MONEY, FMT_MONTH, FMT_NUM2, Col, Ctx, RightSheet,
     lim_col, month_bounds, setup_print,
@@ -98,8 +99,7 @@ def _comparison_sheet(ws, ctx: Ctx, legal: dict, alts: list[dict], sheets: list[
     ws["A1"].alignment = A_RIGHT
     ws.row_dimensions[1].height = 27
     ws.merge_cells(f"A2:{get_column_letter(n)}2")
-    ws["A2"] = ctx.case_line
-    ws["A2"].font = F_SUB
+    parties_cell(ws["A2"], ctx.case_line)
     ws["A2"].alignment = A_RIGHT
     _warning_row(ws, 3, n)
     ws.merge_cells(f"A5:{get_column_letter(n - 1)}5")

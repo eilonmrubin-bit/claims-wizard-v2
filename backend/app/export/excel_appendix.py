@@ -20,6 +20,7 @@ from openpyxl.utils import get_column_letter
 
 from ..modules.limitation import filter_period_by_window
 from .layout import (
+    parties_cell,
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BOLD, F_BODY, F_HEAD, F_LINK, F_NOTE,
     F_SUB, F_TITLE, FILL_FINAL, FILL_HEAD, FILL_MISSING, FMT_MONEY, HAIR, INDUSTRY, TERMINATION, Ctx, RightSheet,
     SheetResult, d, fmt_d, setup_print,
@@ -52,8 +53,7 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     ws["A1"].alignment = A_RIGHT
     ws.row_dimensions[1].height = 27
     ws.merge_cells("A2:E2")
-    ws["A2"] = ctx.case_line
-    ws["A2"].font = F_SUB
+    parties_cell(ws["A2"], ctx.case_line)
     ws["A2"].alignment = A_RIGHT
 
     worked = (te.get("worked_duration") or {}).get("display") or ""
