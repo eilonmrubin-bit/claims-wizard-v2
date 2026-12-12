@@ -235,7 +235,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
                     {yearTable(expiredYears)}
                   </ExpiredDrawer>
                 )}
-                {yearTable(activeYears)}
+                {(activeYears.length > 0 || expiredYears.length === 0) && yearTable(activeYears)}
                 <PartialNotes
                   windowStart={windowStart}
                   rows={activeYears.filter(y => y.status === 'partial').map(y => ({ label: `שנת ${y.year}`, claimed: y.claimed, full: y.total }))}

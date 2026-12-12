@@ -60,8 +60,10 @@
   --c-danger-bg: #FEF3F2;
   --c-warn: #B54708;
   --c-warn-bg: #FFFAEB;
-  --c-ok: #039855;
-  --c-ok-bg: #ECFDF3;
+  /* "Done" in the palette: graphite, not green (green was the only colour outside graphite + gold) */
+  --c-ok: #4A5057;
+  --c-ok-bg: #ECEDEF;
+  --c-on-ok: #FFFFFF;
   --c-titlebar: #2F3437;
 
   /* Bundled Hebrew font (works offline) */
@@ -101,8 +103,9 @@
   --c-danger-bg: #3A1F1E;
   --c-warn: #FDB022;
   --c-warn-bg: #3A2E17;
-  --c-ok: #32D583;
-  --c-ok-bg: #173527;
+  --c-ok: #B5BBC2;
+  --c-ok-bg: #2C3238;
+  --c-on-ok: #1B1E22;
   --c-titlebar: #0F1113;
   --word-blue: #4A5056;
   --word-blue-hover: #5A6167;
@@ -398,7 +401,7 @@ body {
 .state-done .form-nav-num {
   background: var(--c-ok);
   border-color: var(--c-ok);
-  color: #FFFFFF;
+  color: var(--c-on-ok);
 }
 
 .state-missing .form-nav-num {
@@ -736,6 +739,7 @@ body {
   border: 1px solid var(--paper-rule-soft) !important;
   background: var(--c-surface) !important;
   background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 25px, var(--c-border) 25px, var(--c-border) 26px) !important;
+  background-attachment: local !important;
   line-height: 26px;
 }
 
@@ -1919,7 +1923,9 @@ html.theme-switching *::after {
 }
 
 .wp-shift.is-night {
-  background: #5A4A7A;
+  /* Night shift: deep graphite with a gold edge and moon (no colour outside graphite + gold) */
+  background: #1B1F23;
+  box-shadow: inset 0 0 0 1px #B8963E;
 }
 
 .wp-shift-time {
@@ -1934,6 +1940,7 @@ html.theme-switching *::after {
 
 .wp-shift.is-night .wp-shift-time::before {
   content: '☾ ';
+  color: #E0BE63;
 }
 
 .wp-shift-break {
