@@ -13,19 +13,21 @@ from .layout import (
 from ..modules.overtime.day_names import WEEKLY_REST_NAMES
 
 _WEEKLY = set(WEEKLY_REST_NAMES.values())
+NOTES_WIDTH = 44  # the holidays column of the overtime sheet
 
 
-def _holiday_note(sh: dict) -> str | None:
-    """'08.10 ערב יום כיפור (סף 7 שעות)' / '21.10 שמחת תורה (תעריף מנוחה)'; None for weekly rest."""
+def _holiday_notes(sh: dict) -> list[str]:
+    """One line per holiday / holiday eve the shift touched: '08.10 – ערב יום כיפור: סף 7 שעות',
+    '21.10 – שמחת תורה: תעריף מנוחה'. Weekly rest days are not listed."""
     day = f"{sh['assigned_day'][8:10]}.{sh['assigned_day'][5:7]}"
-    parts = []
-    eve = sh.get("eve_name") or ""
-    if eve and eve.removeprefix("ערב ") not in _WEEKLY:
-        parts.append(f"{eve} (סף {float(sh['threshold']):g} שעות)")
+    out = []
     rest = sh.get("rest_name") or ""
     if rest and rest not in _WEEKLY:
-        parts.append(f"{rest} (תעריף מנוחה)")
-    return f"{day} " + ", ".join(parts) if parts else None
+        out.append(f"{day} – {rest}: תעריף מנוחה")
+    eve = sh.get("eve_name") or ""
+    if eve and eve.removeprefix("ערב ") not in _WEEKLY:
+        out.append(f"{day} – {eve}: סף {float(sh['threshold']):g} שעות")
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -98,9 +100,9 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
             if pb["hourly_wage"] not in seen:
                 g["shifts"] += 1
                 seen.add(pb["hourly_wage"])
-                note = _holiday_note(sh)
-                if note and note not in g["notes"]:
-                    g["notes"].append(note)
+                for note in _holiday_notes(sh):
+                    if note not in g["notes"]:
+                        g["notes"].append(note)
     if not groups:
         return None
     combos_sorted = sorted(combos, key=lambda c: (c[0], c[1]))
@@ -108,7 +110,8 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
     rs.header([
         "לכל חודש: מספר השעות בכל קטגוריית שעות נוספות × השכר השעתי × שיעור ההפרש הנתבע.",
         "השעות מחושבות לכל משמרת בנפרד (מכסה יומית ושבועית, חלון המנוחה השבועי) ומסוכמות כאן לפי חודש ושכר.",
-        *(["בערב חג הסף היומי הוא 7 שעות, ועבודה בחג מתומחרת כעבודה ביום המנוחה."]
+        *(["ימי חג וערבי חג שעבד בהם מפורטים בעמודה האחרונה: בערב חג הסף היומי הוא 7 שעות, ועבודה בחג "
+           "מתומחרת כעבודה ביום המנוחה."]
           if any(g["notes"] for g in groups.values()) else []),
     ], ctx.lim_line("general"))
     cols = [Col("month", "חודש", 14, FMT_MONTH, param="הפרש נתבע:"),
@@ -121,8 +124,11 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
         cols.append(Col(k, label, 12, FMT_NUM2, total=True, param=claim, param_fmt=FMT_PCT0))
     cols.append(Col("amount", "סכום (₪)", 14, FMT_MONEY, total=True))
     cols += lim_col("general")
-    # No column listing the holidays and holiday eves of each month (user, 11.12.2026: not asked
-    # for); the rule for them is in the header lines
+    # The holidays and holiday eves worked each month (user, 12.12.2026: important; one per line,
+    # the row sized to its lines so nothing is hidden)
+    has_notes = any(g["notes"] for g in groups.values())
+    if has_notes:
+        cols.append(Col("notes", "חגים וערבי חג שעבד בהם", NOTES_WIDTH))
     rs.table(cols)
 
     def amount_f(r, L):
@@ -138,7 +144,12 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
                "frac": fr, "claim": claim_formula("amount")}
         for k, combo in hkeys:
             row[k] = g["hours"].get(combo, 0) or None
+        if has_notes and g["notes"]:
+            row["notes"] = "\n".join(g["notes"])
         rs.add(row, shade=fr == 0)
+        if has_notes and g["notes"] and rs.last_data == rs.row - 1:
+            lines = sum(max(1, math.ceil(len(n) * 1.15 / NOTES_WIDTH)) for n in g["notes"])
+            rs.ws.row_dimensions[rs.last_data].height = max(18.5, 14 * lines + 6)
         check_full += g["amount"]
         check_claim += g["amount"] * fr
     rs.totals("month")
