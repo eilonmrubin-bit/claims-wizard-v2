@@ -59,10 +59,10 @@ For each calendar year Y covered by employment:
 **Year rank calculation:**
 ```
 seniority_months_at_jan1 = relevant_months_worked_before_this_calendar_year
-seniority_years = floor(seniority_months_at_jan1 / 12) + 1
+seniority_years = ceil(seniority_months_at_jan1 / 12) + 1   // §Seniority by Calendar Years
 ```
 
-For the first calendar year of employment: seniority_months_at_jan1 = prior_seniority_months (for construction) or 0 (for all other industries). So seniority_years = floor(prior/12) + 1.
+For the first calendar year of employment: seniority_months_at_jan1 = prior_seniority_months (for construction) or 0 (for all other industries). So seniority_years = ceil(prior/12) + 1.
 
 For each subsequent year: add the months worked in all prior calendar years at this employer (general/agriculture) or total industry (construction/cleaning).
 
@@ -76,7 +76,7 @@ Gaps in employment: months not worked do not count toward seniority.
 
 - שנת הלוח שבה התחילה העבודה, גם אם חלקית, היא השנה הראשונה, וכל שנת לוח נוספת עם עבודה מוסיפה שנה. דוגמה (נבו): התחיל 1.6.2020 → 2025 היא השנה השישית, כולה.
 - אין פיצול של שנה בגלל עליית ותק. כל השנה מקבלת את מספר הימים של מדרגה אחת.
-- חישוב: `seniority_years = ceil(months_before_year / 12) + 1`, כשחודשי העבודה לפני השנה נספרים כרגיל (חודש שעבדו בו נספר פעם אחת, הפסקה לא נספרת). כך כל שנת לוח עם עבודה מוסיפה בדיוק שנה אחת. אותו כלל לוותק אצל המעסיק ולוותק בענף (בנייה, כולל ותק קודם).
+- חישוב: `seniority_years = ceil(months_before_year / 12) + 1`, כשחודשי העבודה לפני השנה נספרים כרגיל (חודש שעבדו בו נספר פעם אחת, הפסקה לא נספרת). כך, בעבודה רצופה, כל שנת לוח מוסיפה בדיוק שנה אחת. בהפסקה (עד 6 חודשים, בלי איפוס) הוותק נצבר כמו ותק בכלל: חודשי ההפסקה לא נספרים, וחודשי העבודה שלפני ההפסקה ואחריה מצטרפים (החלטת המשתמש 12.12.2026: "כמו ותק בכללי"). לכן עובד עונתי צובר ותק לפי חודשי העבודה, ולא שנה לכל שנת לוח שעבד בה. אותו כלל לוותק אצל המעסיק ולוותק בענף (בנייה, כולל ותק קודם).
 - פיצול נשאר רק באיפוס אחרי הפסקה של יותר מ-6 חודשים (§Seniority Basis): החלק שמהאיפוס מתחיל בשנה 1, ושנת הלוח הבאה היא שנה 2. החלקים משוקללים לפי ימי העבודה בפועל:
   `weighted_base_days = Σ (work_days_i / Σ work_days) × weighted_base_days_i`
 - בניין: שנה עם איפוס וגם גיל 55 מתחלקת גם ביום גיל 55 (§Construction: Age 55 Split).
