@@ -233,6 +233,15 @@ SSOT.input {
     transcript_he_url: string?
   }?                                     // topic: employer | employment_period | work_hours |
                                          //        salary | salary_change | termination
+
+  // ═══ קליטה ממסמכים (לשונית "מסמכים", document-import/SKILL.md). נשמר בלבד, לא משפיע על החישוב ═══
+  documents: {
+    payslips: List<{ key, month: "YYYY-MM", rate_type: "hourly"|"daily"|"monthly", rate: string,
+                     gross_total: string?, source: string? }>   // טבלת התלושים שהוקלדה
+  }?
+  // דפוס / מדרגה שנוצרו ממסמכים נושאים source: { kind: "attendance"|"payslips", file_name?, days?, months? }
+  // (תצוגה בלבד). דפוס מדוח נוכחות = weekly_simple עם work_days 0..6, default_shifts ריק
+  // ו-daily_overrides = הימים המתועדים (יום עבודה ⇔ מופיע ב-daily_overrides, weaver).
 }
 ```
 

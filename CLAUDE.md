@@ -68,6 +68,7 @@
 | דמי נסיעות | `docs/skills/travel/SKILL.md` |
 | אש"ל (לינה) | `docs/skills/meal-allowance/SKILL.md` |
 | מקורות משפטיים בתוצאות | `docs/skills/legal-sources/SKILL.md` |
+| קליטה ממסמכים (לשונית "מסמכים") | `docs/skills/document-import/SKILL.md` |
 
 ## פרונטאנד
 

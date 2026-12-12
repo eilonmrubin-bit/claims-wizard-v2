@@ -4,6 +4,7 @@
  */
 
 import type { IntakeData } from './app/intake/intake';
+import type { DocumentsInput } from './app/documents/documentTypes';
 
 export interface CaseMetadata {
   case_name: string;
@@ -121,6 +122,18 @@ export interface WorkPattern {
   level_b?: PatternLevelB;
   // Level C - statistical patterns
   level_c?: PatternLevelC;
+  /** Every documented day of an attendance report (document import): the only work days of the pattern */
+  daily_overrides?: Record<string, { shifts: TimeRange[]; breaks?: TimeRange[] }>;
+  /** Set when the pattern or tier was created from documents (document import) */
+  source?: DocumentSource;
+}
+
+/** Where an imported pattern / tier came from (docs/skills/document-import/SKILL.md) */
+export interface DocumentSource {
+  kind: 'attendance' | 'payslips';
+  file_name?: string;
+  days?: number;     // attendance: documented days
+  months?: number;   // payslips: payslip months
 }
 
 export interface SalaryTier {
@@ -138,6 +151,7 @@ export interface SalaryTier {
   absence_deduction?: boolean;
   /** The days the monthly wage was divided by for each absence (e.g. 24) */
   absence_divisor_days?: string;
+  source?: DocumentSource;
 }
 
 export type SeniorityMethod = 'prior_plus_pattern' | 'total_plus_pattern' | 'matash_pdf';
@@ -268,6 +282,8 @@ export interface SSOTInput {
   overtime_alternatives?: OvertimeAlternative[];
   /** Intake data from an external intake tool (e.g. WhatsApp bot): saved and shown, never calculated */
   intake?: IntakeData;
+  /** Document import (tab "מסמכים"): payslip rows typed or read, kept with the client. Never calculated */
+  documents?: DocumentsInput;
 }
 
 export type HourlyBasis = 'legal' | 'actual_hours';

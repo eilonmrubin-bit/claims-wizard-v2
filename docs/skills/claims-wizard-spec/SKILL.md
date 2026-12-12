@@ -461,6 +461,7 @@ POST /cases/{id}/share          — שמירת .ashaf על שולחן העבוד
 POST /cases/import, /cases/stage-import — קליטת תיק (כולל לחיצה כפולה וגרירה)
 GET  /update/check, POST /update/apply — עדכון התוכנה
 GET  /health
+POST /documents/attendance, /documents/payslips — לשונית "מסמכים": הצעה לקלט בלבד (document-import)
 ```
 
 ---
@@ -648,5 +649,6 @@ API: GET/POST /matters, PUT/DELETE /matters/{id}, POST /matters/{id}/clients/{ca
 | תוספת ותק לפי צו ענפי | seniority-bonus | מוגדר (11.12.2026, ניקיון) |
 | שכר תעריפי בבנייה | construction-tariff | מוגדר (11.12.2026) |
 | נתונים סטטיים | static-data | מוגדר |
+| קליטה ממסמכים (קלט, לא חישוב) | document-import | אב טיפוס (12.12.2026) |
 
 **זכות שמסומנת "טרם הוגדר" — אסור לפתח אותה. יש לבקש מהמשתמש להכין סקיל.**
