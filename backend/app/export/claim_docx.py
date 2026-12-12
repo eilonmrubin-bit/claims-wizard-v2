@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from app.export.claim_docx_periods import PeriodSections
+from app.export.claim_framework import FrameworkSections
 from app.modules.salary_conversion import get_minimum_wage
 from app.export import claim_defendants
 from app.export.claim_grammar import apply_gender
@@ -130,80 +131,6 @@ def approx_duration(months: int) -> str:
     if y > 2 and not half:
         return f"כ-{y} שנות"
     return {1: "כשנה", 2: "כשנתיים"}.get(y, f"כ-{y} שנים") + (" וחצי" if half else "")
-
-# "המסגרת הנורמטיבית" לענפים שאינם בנייה: הנוסח שהמשתמש אישר בטופס האישור (09.12.2026).
-# בנייה: הנוסח שבתבנית עצמה.
-FRAMEWORK_TEXT: dict[str, list[str]] = {
-    "general": [
-        'על יחסי הצדדים חלים חוקי המגן, ובהם חוק שעות עבודה ומנוחה, התשי"א-1951, חוק חופשה שנתית, התשי"א-1951, חוק פיצויי פיטורים, התשכ"ג-1963, חוק שכר מינימום, התשמ"ז-1987 וחוק הגנת השכר, התשי"ח-1958, וכן צווי ההרחבה הכלליים החלים על כלל העובדים במשק לפי חוק הסכמים קיבוציים, התשי"ז-1957.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי צו ההרחבה בדבר השתתפות בהוצאות הבראה, זכאי התובע לדמי הבראה בהתאם לוותקו אצל הנתבעת, החל מתום שנת העבודה הראשונה.',
-        'על פי צו ההרחבה (הסכם מסגרת), עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג בשנה, ובלבד שאלה לא חלו ביום המנוחה השבועית של העובד.',
-        'על פי צו ההרחבה בדבר השתתפות המעביד בהוצאות נסיעה לעבודה וממנה, זכאי התובע להחזר הוצאות נסיעה בגין כל יום עבודה.',
-    ],
-    "cleaning": [
-        'על הצדדים חל צו ההרחבה בענף הניקיון לפי חוק הסכמים קיבוציים, התשי"ז-1957 (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'צו ההרחבה קובע כי זכויות העובד בחופשה שנתית ובדמי הבראה ייקבעו בהתאם לוותקו אצל המעסיק או במקום העבודה.',
-        'על פי סעיף 9 לצו ההרחבה, זכאי היה התובע, מיום עבודתו הראשון, להפרשות מעסיק לתגמולים בשיעור 7.5% ולרכיב פיצויים בשיעור 8.33% משכרו (לרבות תוספת ותק) ומדמי ההבראה, להפרשות מעסיק לתגמולים בשיעור 7.5% ולפיצויים בשיעור 6% מהתשלום בעד עבודה בשעות נוספות וביום המנוחה, ולהפרשת מעסיק לתגמולים בשיעור 5% מקצובת הנסיעה.',
-        'על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק, משכרו בתוספת דמי ההבראה.',
-        'על פי צו ההרחבה, זכאי התובע לדמי הבראה מיום עבודתו הראשון, ללא תקופת המתנה.',
-        'על פי סעיף 7 לצו ההרחבה, זכאי התובע לתוספת ותק בסך 0.35 ₪ לכל שעת עבודה החל מהשנה השנייה לעבודתו אצל המעסיק, ובסך 0.46 ₪ לכל שעת עבודה החל מהשנה השישית.',
-        'עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג בשנה, ובלבד שאלה לא חלו ביום המנוחה השבועית של העובד.',
-    ],
-    "agriculture": [
-        'על הצדדים חל צו ההרחבה בענף החקלאות לפי חוק הסכמים קיבוציים, התשי"ז-1957 (י"פ 4965, עמ\' 1759) (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'על פי צו ההרחבה, זכאי התובע לדמי הבראה ולחופשה שנתית בהתאם לוותקו אצל הנתבעת ולפי הטבלאות הקבועות בצו.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי סעיף 28 לצו ההרחבה, עובד שנתי קבוע זכאי לשכר בעד 10 ימי חג בשנה, לרבות חגים החלים בשבת, ובתקופת היותו עובד זמני (ששת החודשים הראשונים) זכאי הוא להפרשה בשיעור 2% משכרו הרגיל תמורת ימי החג.',
-        'על פי סעיף 38 לצו ההרחבה, זכאי היה התובע להפרשה לקרן השתלמות בשיעור 1% משכרו ע"ח המעסיק.',
-        'על פי סעיף 39 לצו ההרחבה, זכאי התובע להחזר הוצאות נסיעה מלאות לפי תעריף התחבורה הציבורית.',
-    ],
-    "gardening": [
-        'על הצדדים חל צו ההרחבה בענף החקלאות, החל גם על גננות נוי ומשתלות, לפי חוק הסכמים קיבוציים, התשי"ז-1957 (י"פ 4965, עמ\' 1759) (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'על פי צו ההרחבה, זכאי התובע לדמי הבראה ולחופשה שנתית בהתאם לוותקו אצל הנתבעת ולפי הטבלאות הקבועות בצו.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי סעיף 28 לצו ההרחבה, עובד שנתי קבוע זכאי לשכר בעד 10 ימי חג בשנה, לרבות חגים החלים בשבת, ובתקופת היותו עובד זמני (ששת החודשים הראשונים) זכאי הוא להפרשה בשיעור 2% משכרו הרגיל תמורת ימי החג.',
-        'על פי סעיף 38 לצו ההרחבה, זכאי היה התובע להפרשה לקרן השתלמות בשיעור 1% משכרו ע"ח המעסיק.',
-        'על פי סעיף 39 לצו ההרחבה, זכאי התובע להחזר הוצאות נסיעה מלאות לפי תעריף התחבורה הציבורית.',
-    ],
-    "metal": [
-        'על הצדדים חל צו ההרחבה בענף תעשיית המתכת, החשמל והאלקטרוניקה לפי חוק הסכמים קיבוציים, התשי"ז-1957 (י"פ 5332, עמ\' 86) (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'על פי צו ההרחבה, זכאי התובע לחופשה שנתית ולדמי הבראה בהתאם לוותקו אצל הנתבעת ולפי הטבלאות הקבועות בצו.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי צו ההרחבה, עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג ויום בחירה אחד בשנה, ובלבד שאלה לא חלו ביום המנוחה השבועית של העובד.',
-    ],
-    "garages": [
-        'על הצדדים חל צו ההרחבה בענף המוסכים לפי חוק הסכמים קיבוציים, התשי"ז-1957 (י"פ 4364, עמ\' 1005) (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'על פי צו ההרחבה, זכאי התובע לחופשה שנתית ולדמי הבראה בהתאם לוותקו במוסך ולפי הטבלאות הקבועות בצו.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי פרק 10 לצו ההרחבה, עובד שעבד שלושה חודשים לפחות זכאי לתשלום עבור 10 ימי חג בשנה (9 ימי חג ויום נוסף לבחירת העובד), לרבות חגים החלים בשבת.',
-    ],
-    "wood": [
-        'על הצדדים חל צו ההרחבה בענף העץ (נגרות בנין ורהיטים) לפי חוק הסכמים קיבוציים, התשי"ז-1957 (י"פ 3292, עמ\' 1201) (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'על פי צו ההרחבה, זכאי התובע לחופשה שנתית ולדמי הבראה בהתאם לוותקו אצל הנתבעת ולפי הטבלאות הקבועות בצו.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי סעיף 13 לצו ההרחבה, עובד שעבד 75 ימי עבודה בפועל זכאי, למפרע מתחילת עבודתו, לתשלום עבור 9 ימי חג ועבור יום 1 במאי, ובלבד שאלה לא חלו בשבת.',
-        'על פי סעיף 16 לצו ההרחבה, זכאי התובע להחזר הוצאות נסיעה במחירי התחבורה הציבורית, עד ארבע נסיעות ביום.',
-        'על פי סעיף 12 לצו ההרחבה, זכאי התובע לתוספת ותק בסך [תוספת ותק לפי סעיף 12 לצו].',
-    ],
-    "wood_large": [
-        'על הצדדים חל צו ההרחבה בענף העץ לפי חוק הסכמים קיבוציים, התשי"ז-1957 (י"פ 3292, עמ\' 1201) (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'על פי צו ההרחבה, זכאי התובע לחופשה שנתית ולדמי הבראה בהתאם לוותקו אצל הנתבעת ולפי הטבלאות הקבועות בצו.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי צו ההרחבה, זכאי התובע לתשלום עבור 10 ימי חג בשנה (9 ימי חג ויום בחירה אחד) מיום עבודתו הראשון, לרבות חגים החלים בשבת.',
-    ],
-    # Halls 2008: the order extending the general collective agreement 7014/2006 (19.2.2006),
-    # signed 16.3.2008; wording drafted 11.12.2026, pending the user's approval of the rules
-    "halls": [
-        'על הצדדים חל צו ההרחבה בענף אולמות וגני אירועים בישראל לפי חוק הסכמים קיבוציים, התשי"ז-1957, המרחיב את ההסכם הקיבוצי הכללי מיום 19.2.2006 (מס\' 7014/2006) (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'על פי סעיפים 36 ו-42 לצו ההרחבה, זכאי התובע לחופשה שנתית ולדמי הבראה בהתאם לוותקו אצל הנתבעת ולפי הטבלאות הקבועות בצו.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי סעיף 30 לצו ההרחבה, עובד שעבד שלושה חודשים זכאי לתשלום מלא עבור 9 ימי חג בשנה, ובלבד שלא נעדר ביום שלפני החג וביום שאחריו, ועובד בשכר יומי או שעתי אינו זכאי לתשלום עבור חג החל בשבת.',
-        'על פי סעיפים 16 ו-22 לצו ההרחבה, משמרת לילה בת 6 שעות נחשבת ליום עבודה מלא, והגמול בעד שעות נוספות במשמרת לילה משתלם לאחר 6 שעות עבודה.',
-        'על פי סעיפים 59 ו-60 לצו ההרחבה, זכאי התובע להחזר הוצאות נסיעה לפי צו ההרחבה הכללי, ובעד יום עבודה מפוצל זכאי הוא לדמי נסיעה בסכום כפול.',
-    ],
-}
-
 
 def month_share(x: dict, rate: float) -> float:
     """A severance month row's share of its month: 1, or less when the month is split into
@@ -686,7 +613,7 @@ class Ctx:
 # Builders
 # =============================================================================
 
-class Builder(PeriodSections):
+class Builder(PeriodSections, FrameworkSections):
     def __init__(self, ssot: dict):
         data = TEMPLATE_PATH.read_bytes()
         self.zin = zipfile.ZipFile(io.BytesIO(data))
@@ -839,15 +766,9 @@ class Builder(PeriodSections):
         fill(root, "רכיבי התביעה", ", ".join(names + extra) + ".")
 
     def framework(self) -> None:
-        """The normative framework paragraphs, by the case industry.
-
-        Construction: the template's text (the office's own). The net-salary paragraphs
-        (employee share, 12%) are left out because the calculation claims the employer
-        share only, and the pension rate lists the rate changes (pension.PENSION_RATES)
-        inside the employment period. Other industries: the wording the user approved on 09.12.2026
-        (FRAMEWORK_TEXT), in the same paragraph and run formatting.
-        """
-        c, dd = self.c, self.doc
+        """The normative framework paragraphs: the approved library (claim_framework.py,
+        user 13.12.2026), for every industry, in the template's paragraph and run formatting."""
+        dd = self.doc
         h = dd.starts("המסגרת הנורמטיבית")
         end = dd.starts("שכר מינימום")
         if h is None or end is None:
@@ -856,57 +777,30 @@ class Builder(PeriodSections):
         paras = [b for b in blocks[blocks.index(h) + 1:blocks.index(end)] if b.tag == q("p") and ptext(b).strip()]
         if not paras:
             return
-        if c.industry != "construction":
-            texts = FRAMEWORK_TEXT.get(c.industry) or FRAMEWORK_TEXT["general"]
-            proto = paras[0]
-            plain = bold = None
-            for r in runs(proto):
-                rpr = r.find(q("rPr"))
-                if rpr is None:
-                    continue
-                if rpr.find(q("b")) is not None:
-                    bold = bold if bold is not None else rpr
-                else:
-                    plain = plain if plain is not None else rpr
-            bold = bold if bold is not None else plain
-            new = []
-            for text in texts:
-                segs: list[tuple[str, ET.Element | None]] = []
-                term = '"צו ההרחבה"'
-                if term in text:  # the defined term is bold, as in the template
-                    a, b = text.split(term, 1)
-                    segs = [(a + '"', plain), ('צו ההרחבה"', bold), (b, plain)]
-                else:
-                    segs = [(text, plain)]
-                new.append(clone_para(proto, segs))
-            dd.insert_before(paras[0], new)
-            dd.remove(*paras)
+        proto = paras[0]
+        plain = bold = None
+        for r in runs(proto):
+            rpr = r.find(q("rPr"))
+            if rpr is None:
+                continue
+            if rpr.find(q("b")) is not None:
+                bold = bold if bold is not None else rpr
+            else:
+                plain = plain if plain is not None else rpr
+        bold = bold if bold is not None else plain
+        new = []
+        term = '"צו ההרחבה"'
+        for text in self.framework_texts():
+            if term in text:  # the defined term is bold, as in the template
+                a_, b_ = text.split(term, 1)
+                segs = [(a_ + '"', plain), ('צו ההרחבה"', bold), (b_, plain)]
+            else:
+                segs = [(text, plain)]
+            new.append(clone_para(proto, segs))
+        dd.insert_before(paras[0], new)
+        dd.remove(*paras)
+        if new:
             self.framework_extras(new[-1], plain)
-            return
-        dd.remove(*[p for p in paras if ptext(p).strip().startswith(("התובע יטען כי משסוכם על דרך תשלום של שכר נטו", "משכך, זכאי היה התובע להפרשה בשיעור כולל"))])
-        # The employee's share is not claimed and not mentioned anywhere (user, 11.12.2026)
-        for q_ in paras:
-            for share in (" ו-5.5% חלק עובד", ' ו-1% ע"ח העובד'):
-                if share in ptext(q_):
-                    replace_text_in_para(q_, share, "")
-        p = next((p for p in paras if "לפנסיה מקיפה בשיעור 6% - חלק מעביד" in ptext(p)), None)
-        if p is not None and c.first_day and c.last_day:
-            from app.modules.pension import PENSION_RATES
-            rates = PENSION_RATES["construction"]
-            start = next(r for d0, r in reversed(rates) if d0 <= c.first_day)
-            later = [(d0, r) for d0, r in rates if c.first_day < d0 <= c.last_day]
-            first = f"{num(float(start) * 100, 2)}% - חלק מעביד"
-            if later:
-                first += " (" + ", ".join(f"{'ו' if i else ''}מיום {fmt_date(d0)} בשיעור {num(float(r) * 100, 2)}%"
-                                          for i, (d0, r) in enumerate(later)) + ")"
-                first = first.replace("(מיום", "(ומיום", 1)
-            replace_text_in_para(p, "6% - חלק מעביד", first)
-        tf = next((p for p in paras if "לקרן השתלמות בשיעור של 2.5%" in ptext(p)), None)
-        if tf is not None and self.training_6y_clause():
-            replace_text_in_para(tf, '2.5% ע"ח המעביד', '2.5% ע"ח המעביד, ולאחר צבירת ותק ענפי של 6 שנים להפרשה '
-                                                         'בשיעור 5% ע"ח המעביד')
-        last = [p for p in paras if p in self.doc.blocks][-1]
-        self.framework_extras(last, first_rpr(last))
 
     # Seniority tables in the framework: only the rows the plaintiff's seniority reaches
     # (user, 11.12.2026: "a worker of 7 years: seniority tables only up to the relevant seniority")
@@ -944,61 +838,9 @@ class Builder(PeriodSections):
         return ", ".join(parts[:-1]) + " ו" + parts[-1]
 
     def framework_extras(self, anchor: ET.Element, rpr: ET.Element | None) -> None:
-        """Paragraphs the office's claims add to the framework (user, 11.12.2026), each only when
-        the right it supports is claimed; values from the app's tables and static data."""
+        """The burden-of-proof paragraph closing the framework (user, 11.12.2026)."""
         c = self.c
         texts: list[str] = []
-        source = "חוק חופשה שנתית קובע" if c.industry == "general" else "צו ההרחבה קובע"
-        if c.industry == "construction":
-            texts.append("על פי הוראות צו ההרחבה יהא שבוע עבודה בענף בן 42 שעות.")
-            if c.claimed("severance"):
-                texts.append("בנוסף קובעים צווי ההרחבה כי כל עובד זכאי להפרשה בשיעור 8.33% לקרן פיצויים. כספים אלו, "
-                             "קובע הצו, 'ישוחררו לבעלות העובד עם סיום עבודתו' ומכל מקום אינם ניתנים להחזרה למעביד, "
-                             "בכל מקרה.")
-        def claimed_years(ys: list[dict]) -> list[dict]:
-            """Work years inside the claim period (the part not time-barred)."""
-            return [y for y in ys if y.get("seniority_years")
-                    and c.frac(d(y.get("year_start")) or d(y.get("year_end")), d(y.get("year_end"))) > 0]
-        rec = claimed_years((c.rr.get("recreation") or {}).get("years") or [])
-        if c.claimed("recreation") and rec:
-            from app.utils.static_data import get_static_data
-            ind = c.industry if any(r.industry == c.industry for r in get_static_data()._recreation_days) else "general"
-            rows = [(r.min_years, r.max_years, r.days_per_year) for r in get_static_data()._recreation_days
-                    if r.industry == ind]
-            yrs = [int(y["seniority_years"]) for y in rec]
-            t = self._tier_sentence(rows, min(yrs), max(yrs), "ימי הבראה בשנה")
-            if t:
-                texts.append(f"צו ההרחבה קובע כי {t}.")
-        vac = [y for y in claimed_years((c.rr.get("vacation") or {}).get("years") or [])
-               if float(y.get("claimable_days") or y.get("entitled_days") or 0) > 0]
-        if c.claimed("vacation") and vac:
-            from app.modules.vacation import VACATION_DAYS_TABLES
-            segs = [s_ for y in vac for s_ in (y.get("week_type_segments") or [])]
-            six = bool(segs) and segs[-1].get("week_type") == "six_day"
-            table = VACATION_DAYS_TABLES.get(c.industry, VACATION_DAYS_TABLES["general"])
-            rows = [(a, b, d6 if six else d5) for a, b, d6, d5 in table]
-            yrs = [int(y["seniority_years"]) for y in vac]
-            t = self._tier_sentence(rows, min(yrs), max(yrs), "ימי חופשה בשנה")
-            if t:
-                t = t.replace("עובד בעל", f"עובד העובד {'שישה' if six else 'חמישה'} ימים בשבוע ובעל", 1)
-                texts.append(f"{source} כי {t}.")
-        if c.industry == "construction" and c.claimed("travel") and c.last_day:
-            from app.utils.static_data import get_static_data
-            sd = get_static_data()
-            base = float(sd.get_travel_rate("construction", None, c.last_day))
-            t = f"צו ההרחבה קובע כי עובד זכאי לדמי נסיעות בשיעור יומי של {money(base)} ₪"
-            if (c.rr.get("travel") or {}).get("distance_tier") == "far":
-                far = float(sd.get_travel_rate("construction", Decimal(40), c.last_day))
-                t += (f", וכי עובד אשר נדרש להגיע למקום עבודה המרוחק למעלה מ-40 ק\"מ ממקום מגוריו יהא זכאי "
-                      f"להחזר נסיעות בשיעור של {money(far)} ₪ ליום")
-            texts.append(t + ".")
-        if c.industry == "construction" and c.claimed("meal_allowance") and c.last_day:
-            from app.utils.static_data import get_static_data
-            rate = float(get_static_data().get_meal_allowance_rate(c.last_day, "construction"))
-            texts.append("צווי ההרחבה קובעים כי כל עובד אשר נדרש ללון מחוץ למקום הלינה הרגיל שלו עקב דרישת המעביד "
-                         "יקבל מן המעביד ארוחת בוקר, צהריים, ערב ולילה או תמורתם, כשגובה התשלום יהיה בהתאם לשיעורי "
-                         "קצובת הכלכלה שנקבעו בתקשי\"ר ומתעדכנים מעת לעת בידי הממונה על השכר במשרד האוצר. "
-                         f"גובה התשלום במועד סיום עבודת התובע עמד על {num(rate)} ₪ ללילה.")
         # burden of proof: no / fictitious payslips, or no notice to the employee (user, 11.12.2026)
         whys = []
         if c.payslips in ("none", "fictitious"):

@@ -278,59 +278,59 @@ class TestOpenInWord:
 
 
 class TestFramework:
-    """Normative framework: construction text only for construction (user, 09.12.2026)."""
+    """Normative framework = the approved paragraph library (claim_framework.py, user 13.12.2026):
+    an opening by industry, one paragraph per claimed right, rates of the claim period only."""
 
-    @pytest.mark.parametrize("industry, first, absent", [
-        ("general", "על יחסי הצדדים חלים חוקי המגן", "צו ההרחבה בענף"),
-        ("cleaning", "על הצדדים חל צו ההרחבה בענף הניקיון", "צו ההרחבה בענף החקלאות"),
-        ("agriculture", "על הצדדים חל צו ההרחבה בענף החקלאות", "צו ההרחבה בענף הניקיון"),
-        # New industries (11.12.2026)
-        ("metal", "על הצדדים חל צו ההרחבה בענף תעשיית המתכת", "צו ההרחבה בענף הניקיון"),
-        ("garages", "על הצדדים חל צו ההרחבה בענף המוסכים", "צו ההרחבה בענף הניקיון"),
-        ("wood", "על הצדדים חל צו ההרחבה בענף העץ (נגרות בנין ורהיטים)", "צו ההרחבה בענף הניקיון"),
-        ("wood_large", "על הצדדים חל צו ההרחבה בענף העץ", "נגרות בנין"),
-        ("gardening", "על הצדדים חל צו ההרחבה בענף החקלאות, החל גם על גננות נוי", "צו ההרחבה בענף הניקיון"),
-        ("halls", "על הצדדים חל צו ההרחבה בענף אולמות וגני אירועים", "צו ההרחבה בענף הניקיון"),
-    ])
-    def test_other_industries_get_approved_text(self, industry, first, absent):
-        """Approved wording per industry (approval form, 09.12.2026), replacing the placeholder."""
-        from app.export.claim_docx import FRAMEWORK_TEXT
-        paras = _paragraphs(_export(_computed_ssot(termination_reason="fired", industry=industry)))
-        text = "\n".join(paras)
-        assert "[המסגרת הנורמטיבית]" not in text
-        assert "צווי ההרחבה בענף הבניה" not in text
-        assert "שכר נטו" not in text
-        assert absent not in text
+    @staticmethod
+    def _framework(ssot) -> list[str]:
+        paras = [p for p in _paragraphs(_export(ssot)) if p.strip()]
         i = paras.index("המסגרת הנורמטיבית:")
-        assert paras[i + 1:i + 1 + len(FRAMEWORK_TEXT[industry])] == FRAMEWORK_TEXT[industry]
-        assert paras[i + 1].startswith(first)
+        j = next(k for k in range(i + 1, len(paras)) if paras[k].strip() in ("שכר מינימום:", "העילות:"))
+        return paras[i + 1:j]
 
-    def test_construction_keeps_text_without_net_salary_paragraphs(self):
-        ssot = _computed_ssot(termination_reason="fired", industry="construction")
-        text = _text(_export(ssot))
-        assert "[המסגרת הנורמטיבית]" not in text
-        assert "צווי ההרחבה בענף הבניה ועבודות ציבוריות" in text
-        assert "משסוכם על דרך תשלום של שכר נטו" not in text
-        assert "בשיעור כולל 12% עבור פנסיה" not in text
-        # the user's edits on the approval form (09.12.2026)
-        assert "הלכה למעשה הנהיגה הנתבעת" not in text
-        assert "צו ההרחבה קובע כי זכויות העובד" in text
-        assert "בצו ההרחבה אף נקבעה זכותו" in text
+    @pytest.mark.parametrize("industry, first", [
+        ("general", "על צדדי היחסים חלים חוקי המגן, ובהם"),
+        ("cleaning", 'על צדדי היחסים חל צו ההרחבה בענף הניקיון (י"פ 6759, עמ\' 3942) (להלן: "צו ההרחבה")'),
+        ("agriculture", "על צדדי היחסים חל צו ההרחבה בענף החקלאות"),
+        ("metal", "על צדדי היחסים חל צו ההרחבה בענף תעשיית המתכת"),
+        ("garages", "על צדדי היחסים חל צו ההרחבה בענף המוסכים"),
+        ("wood", "על צדדי היחסים חל צו ההרחבה בענף העץ, נגרות בנין ורהיטים"),
+        ("wood_large", "על צדדי היחסים חל צו ההרחבה בענף העץ"),
+        ("gardening", "על צדדי היחסים חל צו ההרחבה בענף החקלאות, החל גם על גננות נוי"),
+        ("halls", "על צדדי היחסים חל צו הרחבה בענף אולמות וגני אירועים בישראל 2008 (להלן"),
+        ("construction", "על צדדי היחסים חל צו ההרחבה בענף הבנייה ועבודות ציבוריות"),
+    ])
+    def test_opening_by_industry(self, industry, first):
+        fw = self._framework(_computed_ssot(termination_reason="fired", industry=industry))
+        assert fw[0].startswith(first)
+        text = "\n".join(fw)
+        assert "[המסגרת הנורמטיבית]" not in text and "שכר נטו" not in text
+        assert "הלכה למעשה" not in text and "צווי ההרחבה בענף הבניה" not in text
+
+    def test_only_claimed_rights(self):
+        ssot = _computed_ssot(termination_reason="fired", industry="general")
+        text = "\n".join(self._framework(ssot))
+        assert "סעיף 16(א) לחוק" in text and "חוק חופשה שנתית" in text
+        assert "קרן השתלמות" not in text  # not a right in the general industry
+        ssot = _computed_ssot(termination_reason="fired", industry="general",
+                              right_toggles={"overtime": {"enabled": False}, "vacation": {"enabled": False}})
+        text = "\n".join(self._framework(ssot))
+        assert "סעיף 16(א)" not in text and "חוק חופשה שנתית" not in text
 
     def test_construction_pension_rate_by_period(self):
-        def rate_line(first, last):
+        def line(first, last):
             data = {"start": first, "end": last}
             ssot = _computed_ssot(
-                termination_reason="fired", industry="construction",
+                termination_reason="fired", industry="construction", filing_date="2021-06-01",
                 employment_periods=[{"id": "ep1", **data}],
                 work_patterns=[{**p, **data} for p in create_valid_input()["work_patterns"]],
                 salary_tiers=[{**t, **data} for t in create_valid_input()["salary_tiers"]],
             )
-            return next(p for p in _paragraphs(_export(ssot)) if "לפנסיה מקיפה בשיעור" in p)
+            return next(p for p in self._framework(ssot) if "לתגמולים" in p)
 
-        assert "6% - חלק מעביד (ומיום 01.01.2018 בשיעור 6.5%, ומיום 01.07.2018 בשיעור 7.1%)" in rate_line("2017-01-01", "2019-12-31")
-        assert "7.1% - חלק מעביד" in rate_line("2019-01-01", "2020-12-31")
-        assert "(ומיום" not in rate_line("2019-01-01", "2020-12-31")
+        assert "לתגמולים 6%, ומיום 01.01.2018 – 6.5%, ומיום 01.07.2018 – 7.1% משכרו" in line("2017-01-01", "2019-12-31")
+        two = line("2019-01-01", "2020-12-31")
+        assert "לתגמולים 7.1% משכרו" in two and "ומיום" not in two
 
 
 class TestUnfilledPlaceholders:
@@ -513,8 +513,9 @@ class TestGender:
         assert "ולחייבו לשלם לתובעת" in text
         assert "עובד שאינו עובד חודשי זכאי," in text  # generic sentence untouched
         assert "פיצויי הלנה" in text or "הלנת" in text  # the noun stays
+        facts = "\n".join(p for p in text.split("\n") if not p.startswith("על פי "))  # rules stay generic
         for word in ("התובע ", "הנתבעת", "שילמה", "עבודתו", "שכרו"):
-            assert word not in text, word
+            assert word not in facts, word
         assert "החל מחודש " in text  # preposition, not a verb
 
     def test_general_rules_about_employee_untouched(self):
@@ -522,9 +523,8 @@ class TestGender:
         ssot = _computed_ssot(termination_reason="fired", industry="construction")
         ssot["input"]["claim_document"] = {"plaintiff_gender": "female"}
         text = _text(_export(ssot))
-        assert "צו ההרחבה קובע כי עובד זכאי ל-9 ימי חג" in text
-        assert "בהתאם ל\"ותקו הענפי\"" in text
-        assert "נקבעה זכותו של עובד בעל ותק" in text and "יהיה זכאי לקרן השתלמות" in text
+        assert "על פי סעיף 41 לצו ההרחבה, עובד זכאי לתשלום עבור 9 ימי חג" in text
+        assert "עובד שעבד שעות נוספות זכאי לגמול בשיעור 125% משכרו הרגיל" in text
         assert "זכאית התובעת" in text
 
     def test_female_plaintiff_industry_seniority_agrees(self):
@@ -719,7 +719,7 @@ class TestPeriodWording:
         assert "בהתאם לסעיף 9 לצו ההרחבה זכאי התובע להפרשות לתגמולים גם בגין:" in text
         assert re.search(r"דמי הבראה: 7\.5% \* [\d,.]+ ₪ = ", text)
         assert re.search(r"קצובת נסיעה: 5% \* [\d,.]+ ₪ = ", text)
-        assert "ולהפרשת מעסיק לתגמולים בשיעור 5% מקצובת הנסיעה" in text
+        assert "וכן 7.5% מהתשלום בעד שעות נוספות ועבודה במנוחה ו-5% מדמי הנסיעות" in text
 
     def test_cleaning_seniority_bonus_section(self):
         """Cleaning order §7 (user decision 11.12.2026): hours × 0.35 from the 2nd year."""
@@ -1305,13 +1305,13 @@ class TestOfficeWording:
         ssot = self._ssot(termination_reason="fired",
                           seniority_input={"method": "prior_plus_pattern", "prior_months": 30})
         text = _text(_export(ssot))
-        assert "על פי הוראות צו ההרחבה יהא שבוע עבודה בענף בן 42 שעות." in text
-        assert "להפרשה בשיעור 8.33% לקרן פיצויים" in text
+        assert "שבוע העבודה המלא הוא 42 שעות" in text
+        assert "היה על הנתבעת להפריש עבור התובע לרכיב הפיצויים 8.33% משכרו" in text
         # recreation tiers: seniority 3-7 in the claim → 3-4 and 5-10 only
         rec = next(p for p in _paragraphs(_export(ssot)) if "ימי הבראה בשנה" in p)
         assert "3-4 שנים" in rec and "5-10 שנים" in rec and "1-2 שנים" not in rec and "11-15" not in rec
         # 7 years of industry seniority: the 5% training-fund tier is stated
-        assert "ולאחר צבירת ותק ענפי של 6 שנים להפרשה בשיעור 5%" in text
+        assert "ולאחר 6 שנות ותק בענף – בשיעור 5%" in text
         assert "במועד תחילת עבודתו בשירות הנתבעת החזיק התובע בותק ענפי של 2.5 שנים." in text
         assert "[חודש תחילה בענף]" not in text and "[ותק ענפי]" not in text
 
