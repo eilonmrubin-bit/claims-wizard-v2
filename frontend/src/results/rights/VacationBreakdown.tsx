@@ -156,6 +156,9 @@ interface VacationBreakdownProps {
 export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitation, vacationWindow, employmentEnd, usedDays, appliedUsedDays, onApplyUsedDays, recalculating }) => {
   const [showDaysTable, setShowDaysTable] = useState(false);
   const deducting = !!vacation.deduct_used_days;
+  // ISO dates compare as text
+  const vacationLapsed = !!(vacationWindow && employmentEnd
+    && vacationWindow.effective_window_start.slice(0, 10) > employmentEnd.slice(0, 10));
 
   const industryLabels: Record<string, string> = {
     general: 'כללי',
@@ -493,6 +496,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
       )}
 
       {/* פאנל התיישנות חופשה */}
+      {/* Filed more than three years after the employment ended: the window starts after it (pipeline.py) */}
       {limitation && vacationWindow && (
         <div style={{
           marginTop: 16, padding: '16px',
@@ -515,11 +519,17 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
             </Col>
             <Col span={12}>
               <div style={{ padding: '8px 12px', background: 'rgba(154, 123, 47,0.1)', borderRadius: 6, border: '1px solid rgba(154, 123, 47,0.3)' }}>
+                {vacationLapsed ? (
+                  <Text strong style={{ fontSize: 14, color: 'var(--c-danger)', display: 'block' }}>
+                    התביעה לחופשה התיישנה, כי הוגשה יותר משלוש שנים לאחר סיום העבודה.
+                  </Text>
+                ) : (<>
                 <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>ניתן לתבוע חופשה החל מתאריך:</Text>
                 <Text strong className="ltr-number" style={{ fontSize: 16, color: 'var(--c-accent)' }}>
                   {formatDate(vacationWindow.effective_window_start)}
                 </Text>
-                {vacationWindow.base_window_start !== vacationWindow.effective_window_start && (
+                </>)}
+                {!vacationLapsed && vacationWindow.base_window_start !== vacationWindow.effective_window_start && (
                   <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>
                     בלי הקפאת ההתיישנות היה התאריך {formatDate(vacationWindow.base_window_start)}. ההקפאה הקדימה אותו.
                   </Text>
