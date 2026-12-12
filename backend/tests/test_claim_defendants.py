@@ -34,14 +34,14 @@ class TestCompanyAndOwner:
     def test_roles_after_employment_paragraph(self):
         """The employment sentence belongs to the plaintiff's item in the template."""
         ps = _ps(**COMPANY_AND_OWNER)
-        i = next(i for i, p in enumerate(ps) if p.startswith("התובע עבד בשרות"))
+        i = next(i for i, p in enumerate(ps) if p.startswith("התובע עבד בשירות"))
         assert ps[i + 1] == 'הנתבעת 1 הינה חברה בע"מ העוסקת ב[תחום העיסוק].'
         assert ps[i + 2] == "הנתבע 2 הינו בעל המניות ומנהלה של הנתבעת 1."
 
     def test_plural_body_and_joint_requests(self):
         ps = _ps(**COMPANY_AND_OWNER)
         text = "\n".join(ps)
-        assert "בשרות הנתבעים" in text
+        assert "בשירות הנתבעים" in text
         assert "לא שילמו הנתבעים" in text
         assert "שילמה הנתבעת" not in text
         assert "סך חובותיהם של הנתבעים, ביחד ולחוד, כלפי התובע הנם כדלקמן:" in ps
