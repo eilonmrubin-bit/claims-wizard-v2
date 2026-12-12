@@ -55,6 +55,7 @@
 | ותק ענפי | `docs/skills/seniority/SKILL.md` |
 | תוספת ותק לפי צו ענפי | `docs/skills/seniority-bonus/SKILL.md` |
 | שכר תעריפי בבנייה | `docs/skills/construction-tariff/SKILL.md` |
+| שכר מינימום ענפי בניקיון | `docs/skills/cleaning-minimum-wage/SKILL.md` |
 | דמי חגים | `docs/skills/holidays/SKILL.md` |
 | התיישנות | `docs/skills/limitation/SKILL.md` |
 | ניכויים | `docs/skills/employer-deductions/SKILL.md` |
