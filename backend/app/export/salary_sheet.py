@@ -179,12 +179,14 @@ def build_salary_sheet(wb, ctx: Ctx) -> bool:
     rows = _consolidate(records)
     if not rows:
         return False
+    # A column that would stay empty is left out (user, 12.12.2026): minimum wage only when it applied
+    cols = [c for c in COLS if c[0] != "minimum" or any(r["rec"].get("minimum_applied") for r in rows)]
     ws = wb.create_sheet(SHEET)
     ws.sheet_view.rightToLeft = True
     ws.sheet_view.showGridLines = False
-    n = len(COLS)
+    n = len(cols)
     last = get_column_letter(n)
-    for i, (_, _, w) in enumerate(COLS, start=1):
+    for i, (_, _, w) in enumerate(cols, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
     ws.merge_cells(f"A1:{last}1")
     ws["A1"] = f"{ctx.prefix} – תחשיב שכר"
@@ -202,7 +204,7 @@ def build_salary_sheet(wb, ctx: Ctx) -> bool:
     ws.row_dimensions[3].height = 33
 
     r = 5
-    for i, (_, label, _) in enumerate(COLS, start=1):
+    for i, (_, label, _) in enumerate(cols, start=1):
         c = ws.cell(r, i, label)
         c.font = F_HEAD
         c.fill = FILL_HEAD
@@ -223,7 +225,7 @@ def build_salary_sheet(wb, ctx: Ctx) -> bool:
             "daily": rec.get("salary_daily"),
             "monthly": rec.get("salary_monthly"),
         }
-        for i, (key, _, _) in enumerate(COLS, start=1):
+        for i, (key, _, _) in enumerate(cols, start=1):
             c = ws.cell(r, i, vals[key])
             c.font = F_BODY
             c.border = B_CELL
@@ -234,7 +236,7 @@ def build_salary_sheet(wb, ctx: Ctx) -> bool:
                 c.fill = FILL_TOTAL
         r += 1
     last_row = r - 1
-    col = {key: get_column_letter(i) for i, (key, _, _) in enumerate(COLS, start=1)}
+    col = {key: get_column_letter(i) for i, (key, _, _) in enumerate(cols, start=1)}
     # Internal link locations: the column (header + values) each right uses, selected on arrival
     ctx.salary_links = {key: f"'{SHEET}'!{col[key]}{head}:{col[key]}{last_row}" for key in COMPONENT_NAME}
     ctx.salary_links[""] = f"'{SHEET}'!A{head}:{last}{last_row}"
@@ -244,7 +246,7 @@ def build_salary_sheet(wb, ctx: Ctx) -> bool:
     ws.cell(r, 1, "אופן חישוב השכר").font = F_BOLD
     ws.cell(r, 1).alignment = A_RIGHT
     r += 1
-    width = sum(w for _, _, w in COLS)
+    width = sum(w for _, _, w in cols)
     for k, row in enumerate(rows, start=1):
         ws.merge_cells(f"A{r}:{last}{r}")
         h = ws.cell(r, 1, f"{k}. {_period(row['first'], row['last'], row['n'])}")
