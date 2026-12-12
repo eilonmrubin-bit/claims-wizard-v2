@@ -480,7 +480,7 @@ Only for a salary tier marked global (`is_global`, salary-conversion/SKILL.md). 
 
 **Purpose:** an extra calculation beside the claim. The legal calculation above stays the claim figure everywhere (results, summary, Word claim, Excel appendix, affidavit details). The alternative is never saved as the claim and never reaches the Word claim or the court appendix (the export endpoints refuse an SSOT computed with an alternative).
 
-**Wording rule (user, 13.12.2026):** no user-facing text (screen, Excel, guide, help) says what the alternative is for ("משא ומתן"), and no warning line, tag or sentence says it is not part of the claim: it may be shown to the judge or the parties.
+**Wording rule (user, 13.12.2026):** no user-facing text (screen, Excel, guide, help), and no code comment or doc, says what the alternative is for or names a purpose for it, and no warning line, tag or sentence says it is not part of the claim: it may be shown to the judge or the parties.
 
 **Where (user, 13.12.2026):** not in the input form. On the results page a tab at the right edge ("תחשיב חלופי") opens a collapsible side panel (right) with every option: net as gross (salary-conversion/SKILL.md, only with a net tier) and the three overtime choices below. "הצג תחשיב חלופי" runs `/calculate` with `SSOTInput.alternative` and shows an alternative results page (title "תחשיב חלופי", the options, the regular total vs. this total and the difference, "חזרה לחישוב הרגיל"). Export: Excel only ("תחשיב חלופי לאקסל", POST /export/excel/alternatives = the appendix sheets with prefix "תחשיב חלופי" and the options in the summary sheet). One alternative at a time; nothing is saved.
 
@@ -520,6 +520,19 @@ shift.claim_amount = Σ row.claim_amount
 ```
 
 The overtime result is rebuilt from the re-priced shifts; limitation, deductions (overtime already paid) and the summary follow as in the claim.
+
+---
+
+## Claim Wording (כתב התביעה) — החלטות המשתמש, 12.12.2026
+
+Wording only, every salary type; the calculation is unchanged. Code: `backend/app/export/claim_docx.py` (`overtime` and the overtime-wording helpers). Claim period only (not time-barred).
+
+- The old "התוספת החוקית עבור כל שעה נוספת ... הינה X ₪" is replaced by "בממוצע, ביצע התובע כ-X שעות נוספות בשבוע." (a weekly average, not daily). "רבות" only when the average is above 5 overtime hours a week, and the sentence ends "עבורן לא קיבל תוספת שכר כדין".
+- An explanation paragraph built from the stage-8 pricing rows that actually occur: hours not paid at all → full rate (125% / 150%); hours paid at the regular wage only → the difference (25% / 50%); rest-day hours separately (150% / 175% / 200%, full or difference); unpaid regular hours (limited global pay, `unpaid_base`).
+- One calculation line per hour type, checkable with a calculator: "N {שעות נוספות | שעות עבודה ביום המנוחה | שעות נוספות ביום המנוחה | שעות עבודה רגילות} {שלא שולם בעדן כל שכר | ששולם בעדן השכר הרגיל בלבד} * P% * W ₪ = X ₪". When the hourly wage differs between periods: "..., בשיעור P% = X ₪". No per-year lines (their sums left out the rest hours).
+- "שכר כולל" / "השכר הגלובלי" only when the pay was global (a monthly tier or a tier marked `is_global`).
+- The hourly wage is written with 3 decimals, as in the salary section (65.934).
+- The מת"ש reports sentence only for a worker with a work permit who received payslips.
 
 ---
 

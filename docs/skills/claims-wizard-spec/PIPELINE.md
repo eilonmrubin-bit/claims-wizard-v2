@@ -75,9 +75,7 @@ SSOT.input
     │       │
     ├─→ [ פורמטר Duration — ממלא display בכל אובייקט Duration, לפני הסיכום שמעתיק משכים ]
     │       │
-    ├─→ ③ סיכום תביעה
-    │       │
-    └─→ ④ תחשיבים חלופיים לשעות נוספות (רק אם הוזנו; לא בסיכום)
+    └─→ ③ סיכום תביעה (per_right לפי סדר כתב התביעה)
     │
     ▼
   SSOT מוכן לתצוגה ולייצוא
@@ -90,6 +88,10 @@ SSOT.input
 ### פאזה 0 — קלט
 
 כבר קיים ב-`SSOT.input`. אין מה להריץ. המתזמר קורא ממנו.
+
+בבניית הקלט (`main._reconstruct_ssot_input`): כש-`claim_document.lodging_place = "home"` (בביתו)
+`lodging_input = null` — תקופות הלינה נשמרות בטופס אבל לא נכנסות לחישוב (meal-allowance/SKILL.md §3.1).
+כש-`work_permit = "without"` → `payslips = "none"`.
 
 ---
 
@@ -381,9 +383,9 @@ SSOT.input
 | השלמת שכר | salary-completion | כולל פער לשכר התעריפי בבנייה |
 | תוספת ותק | seniority-bonus | — |
 | תוספות ענפיות (מענק שנתי, דמי כלכלה, תוספת משפחה) | industry-bonuses | — |
-| דמי נסיעות | travel | לפני פנסיה |
+| דמי נסיעות | travel | לפני פנסיה. lodging_input מועבר רק כשלן באתרי הנתבעת (או לא צוין); מחיר יומי = max(שהוזן, כללי) |
 | פנסיה | pension | אחרי הבראה, תמחור OT ונסיעות (ניקיון §9(ב)) |
-| אש"ל | meal-allowance | — |
+| אש"ל | meal-allowance | לא רץ כש-lodging_place = home / own_apartment (meal-allowance §3.1) |
 
 ---
 
@@ -442,7 +444,8 @@ SSOT.input
 פלט → SSOT:
   claim_summary — סיכום סופי:
     total_before_limitation, total_after_limitation, total_after_deductions
-    per_right: רשימה עם כל הסכומים לכל זכות
+    per_right: רשימה עם כל הסכומים לכל זכות, ממוינת לפי סדר הרכיבים בכתב התביעה
+               (backend/app/rights_order.py)
     employment_summary: שמות, תאריכים
 
 לוגיקה:

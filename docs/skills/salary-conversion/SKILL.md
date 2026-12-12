@@ -221,7 +221,7 @@ monthly = hourly × full_time_hours_base            // 182
 
 ## Net/gross alternative (נטו כברוטו) — החלטות המשתמש, 12–13.12.2026
 
-Part of the alternative calculation (overtime-calculation/SKILL.md §Alternative Calculations: results side panel, separate page, Excel only, never the claim, no "negotiation" wording).
+Part of the alternative calculation (overtime-calculation/SKILL.md §Alternative Calculations: results side panel, separate page, Excel only, never the claim, no wording about its purpose).
 
 **When:** `SSOT.input.alternative.net_as_gross` is true (the option is enabled only when a salary tier is net).
 

@@ -269,7 +269,6 @@ export interface SSOTInput {
   /** Wood (up to 20 workers), agriculture, gardening: actual public-transport fare per work day */
   travel_daily_fare?: number | null;
   lodging_input?: LodgingInput | null;
-  // Overtime alternative calculations (negotiation only, never in the claim)
   /** Intake data from an external intake tool (e.g. WhatsApp bot): saved and shown, never calculated */
   intake?: IntakeData;
 }
