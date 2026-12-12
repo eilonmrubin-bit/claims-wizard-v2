@@ -95,6 +95,23 @@ MANUAL_IDS = ["unpaid_wages", "prior_notice", "unlawful_dismissal", "section_26"
 MANUAL_DEFAULTS = {"section_26": 5000.0, "notice_law": 15000.0, "unlawful_dismissal": 5000.0}
 # The ceiling of exemplary damages under the employee-notice law, section 5(b)(2): "full power"
 NOTICE_LAW_CEILING = 15000.0
+# Wage Protection Law §26א(ב)(3): up to 5,000 ₪ for each payslip (one per month of work)
+SECTION_26_PER_PAYSLIP = 5000.0
+
+
+def payslip_months(periods: list[dict]) -> int:
+    """Calendar months touched by the employment periods: one payslip per month."""
+    months: set[tuple[int, int]] = set()
+    for p in periods or []:
+        try:
+            a, b = date.fromisoformat(p["start"]), date.fromisoformat(p["end"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        y, m = a.year, a.month
+        while (y, m) <= (b.year, b.month):
+            months.add((y, m))
+            y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return len(months)
 
 
 def notice_law_default() -> float:
@@ -494,7 +511,8 @@ class Ctx:
         # §26 and the notice law follow the facts on the form, not a typed amount (user, 10.12.2026):
         # §26 when there were no payslips or fictitious ones, the notice law when there was no
         # notice to the employee. The amount is the typed one, else the default.
-        self.payslips = self.cd.get("payslips")
+        # without a work permit there are by definition no payslips (user, 12.12.2026)
+        self.payslips = "none" if self.cd.get("work_permit") == "without" else self.cd.get("payslips")
         self.work_permit = self.cd.get("work_permit") == "with"
         self.hebrew_contract = self.cd.get("contract_hebrew_only") is True
         # a contract in Hebrew only is not a notice to the employee (user, 11.12.2026)
@@ -504,6 +522,12 @@ class Ctx:
                 self.manual.setdefault(key, notice_law_default() if key == "notice_law" else MANUAL_DEFAULTS[key])
             else:
                 self.manual.pop(key, None)
+        # the legal ceilings, also on amounts saved before the form enforced them (user, 12.12.2026)
+        if "notice_law" in self.manual:
+            self.manual["notice_law"] = min(self.manual["notice_law"], NOTICE_LAW_CEILING)
+        if "section_26" in self.manual:
+            cap = SECTION_26_PER_PAYSLIP * max(1, payslip_months(self.inp.get("employment_periods") or []))
+            self.manual["section_26"] = min(self.manual["section_26"], cap)
         self.industry = self.inp.get("industry") or "general"
         self.termination = self.inp.get("termination_reason")
         # Dismissal (user's father, 10.12.2026): notice = the monthly salary, unless typed;
@@ -2045,7 +2069,7 @@ class Builder(PeriodSections):
     def payslip_component(self) -> bool:
         """"(למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" only when payslips were issued
         (user, 10.12.2026: by the form's payslips answer). Unknown: as the template."""
-        v = self.c.cd.get("payslips")
+        v = self.c.payslips
         if isinstance(v, str):
             return v not in ("none", "no", "not_issued")
         if isinstance(v, bool):
