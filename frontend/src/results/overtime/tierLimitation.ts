@@ -3,7 +3,10 @@ import { findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { aggregateByTier } from './helpers';
 
 export interface TierLimitationRow {
+  key: string;
   tier: string;
+  ratePct: number;
+  fullHour: boolean;
   color: string;
   hoursBefore: number;
   amountBefore: number;
@@ -39,19 +42,22 @@ export const tierLimitationRows = (
     const share = shiftClaimShare(shift, windowStart, partialMonths);
     if (share === 0) continue;
     for (const tier of aggregateByTier([shift])) {
-      const acc = after.get(tier.tier) ?? { hours: 0, amount: 0 };
+      const acc = after.get(tier.key) ?? { hours: 0, amount: 0 };
       acc.hours += tier.hours * share;
       acc.amount += tier.amount * share;
-      after.set(tier.tier, acc);
+      after.set(tier.key, acc);
     }
   }
   return before.map((t) => ({
+    key: t.key,
     tier: t.tier,
+    ratePct: t.ratePct,
+    fullHour: t.fullHour,
     color: t.color,
     hoursBefore: t.hours,
     amountBefore: t.amount,
-    hoursAfter: after.get(t.tier)?.hours ?? 0,
-    amountAfter: after.get(t.tier)?.amount ?? 0,
+    hoursAfter: after.get(t.key)?.hours ?? 0,
+    amountAfter: after.get(t.key)?.amount ?? 0,
   }));
 };
 

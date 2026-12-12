@@ -6,6 +6,7 @@ from openpyxl.utils import get_column_letter
 
 from .claim_periods import REST_NAME as REST_DAY_NAME
 from .layout import (
+    OT_CLAIM_PARAM, OT_GLOBAL_LINE, ot_column_label, ot_full_hour,
     INDUSTRY,
     A_NUM, A_RIGHT, F_BODY, FMT_DATE, FMT_INT, FMT_MONEY, FMT_MONTH, FMT_NUM2, FMT_FRAC, FMT_PCT, FMT_PCT0,
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
@@ -106,22 +107,24 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
                         g["notes"].append(note)
     if not groups:
         return None
-    combos_sorted = sorted(combos, key=lambda c: (c[0], c[1]))
+    combos_sorted = sorted(combos, key=lambda c: (c[0], c[1], c[2]))
+    any_full = any(ot_full_hour(rate, claim) for _, rate, claim in combos_sorted)
     rs = RightSheet(wb, "שעות נוספות", "שעות נוספות", ctx)
     rs.header([
-        "לכל חודש: מספר השעות בכל קטגוריית שעות נוספות × השכר השעתי × שיעור ההפרש הנתבע.",
+        "לכל חודש: מספר השעות בכל קטגוריית שעות נוספות × השכר השעתי × השיעור הנתבע.",
         "השעות מחושבות לכל משמרת בנפרד (מכסה יומית ושבועית, חלון המנוחה השבועי) ומסוכמות כאן לפי חודש ושכר.",
         *(["ימי חג וערבי חג שעבד בהם מפורטים בעמודה האחרונה: בערב חג הסף היומי הוא 7 שעות, ועבודה בחג "
            "מתומחרת כעבודה ביום המנוחה."]
           if any(g["notes"] for g in groups.values()) else []),
+        *([OT_GLOBAL_LINE] if any_full else []),
     ], ctx.lim_line("general"))
-    cols = [Col("month", "חודש", 14, FMT_MONTH, param="הפרש נתבע:"),
+    cols = [Col("month", "חודש", 14, FMT_MONTH, param=OT_CLAIM_PARAM),
             Col("wage", "שכר שעתי (₪)", 11, FMT_MONEY)]
     hkeys = []
     for i, (in_rest, rate, claim) in enumerate(combos_sorted):
         k = f"h{i}"
         hkeys.append((k, (in_rest, rate, claim)))
-        label = f"שעות {round(rate * 100)}%" + (" במנוחה השבועית" if in_rest else "")
+        label = ot_column_label(in_rest, rate, claim, any_full)
         cols.append(Col(k, label, 12, FMT_NUM2, total=True, param=claim, param_fmt=FMT_PCT0))
     cols.append(Col("amount", "סכום (₪)", 14, FMT_MONEY, total=True))
     cols += lim_col("general")
