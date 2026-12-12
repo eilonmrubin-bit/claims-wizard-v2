@@ -9,6 +9,7 @@ No legal rule is computed here: every number comes from the SSOT.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 
 from .layout import (
@@ -72,8 +73,8 @@ def sheet_overtime_daily(wb, ctx: Ctx) -> RightSheet | None:
 
     rs = RightSheet(wb, "שעות נוספות", "שעות נוספות", ctx)
     rs.header([
-        "שורה לכל משמרת: שעות הכניסה והיציאה, ההפסקות, השעות נטו, הסף היומי, והשעות בכל שיעור.",
-        "סכום המשמרת = השכר השעתי × מספר השעות בכל שיעור × שיעור ההפרש הנתבע (בשורה השנייה של הכותרת).",
+        "שורה לכל משמרת: שעות הכניסה והיציאה, ההפסקות, השעות נטו, הסף היומי, והשעות בכל קטגוריית שעות נוספות.",
+        "סכום המשמרת = השכר השעתי × מספר השעות בכל קטגוריית שעות נוספות × שיעור ההפרש הנתבע.",
         "שעות נוספות שבועיות: שעות שמעל 42 בשבוע, שהפכו לשעות נוספות אף שלא עברו את הסף היומי.",
         "אחרי כל חודש מופיע סיכום החודש והסכום לתביעה.",
     ], ctx.lim_line("general"))
@@ -176,7 +177,10 @@ def sheet_overtime_daily(wb, ctx: Ctx) -> RightSheet | None:
                 parts = "+".join(f"{L[k]}{r}*{rs.P(k)}" for k, _ in hkeys)
                 ws[f"{L['amount']}{r}"] = f"={L['wage']}{r}*({parts})"
             style(r, fill=shade)
-            ws.row_dimensions[r].height = 18.5
+            # A long note wraps: the row grows so nothing is hidden
+            note_w = next(c.width for c in rs.cols if c.key == "notes")
+            lines = max(1, math.ceil(len(vals.get("notes") or "") * 1.15 / note_w))
+            ws.row_dimensions[r].height = 18.5 if lines == 1 else 15 * lines + 4
             rs.row += 1
         bottom = rs.row - 1
         # month subtotal: SUBTOTAL so the grand total below skips these rows
