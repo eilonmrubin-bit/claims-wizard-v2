@@ -114,7 +114,8 @@ class TestAlternativesExport:
         wb = load_workbook(io.BytesIO(response.content))
         assert wb.sheetnames == ["השוואה", "חלופה 1", "חלופה 2"]
         texts = [c.value for row in wb["השוואה"].iter_rows() for c in row if isinstance(c.value, str)]
-        assert any("לא לכתב התביעה" in t for t in texts)
+        # it may be shown to the court: nothing says what it is for (user, 13.12.2026)
+        assert not any("משא ומתן" in t or "לא לכתב התביעה" in t for t in texts)
 
     def test_court_appendix_never_contains_alternatives(self):
         ssot = _computed_ssot(termination_reason="fired", overtime_alternatives=ALTERNATIVES)

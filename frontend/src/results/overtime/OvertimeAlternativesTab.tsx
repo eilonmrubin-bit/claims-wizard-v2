@@ -3,7 +3,7 @@ import { ResultTable as Table } from '../ResultTable';
 import type { ClaimSummary, OvertimeAlternativeResult } from '../types';
 import { formatCurrency } from '../format';
 
-// תחשיבים חלופיים לשעות נוספות — למשא ומתן בלבד (overtime-calculation/SKILL.md)
+// תחשיבים חלופיים לשעות נוספות (overtime-calculation/SKILL.md). Never "negotiation" wording: may be shown to the court (user, 13.12.2026)
 
 const hoursFmt = (h: number) => (Number(h) || 0).toLocaleString('he-IL', { maximumFractionDigits: 2 });
 

@@ -221,7 +221,7 @@ monthly = hourly × full_time_hours_base            // 182
 
 ## Net/gross alternative (תחשיב חלופי נטו כברוטו) — החלטת המשתמש, 12.12.2026
 
-**Purpose:** settlement negotiation only. The claim stays as above (net × 1.12 = gross). Never added to the claim summary, the Word claim or the court appendix.
+**Purpose:** an extra figure beside the claim (no user-facing text says "negotiation": overtime-calculation/SKILL.md wording rule). The claim stays as above (net × 1.12 = gross). Never added to the claim summary, the Word claim or the court appendix.
 
 **When:** automatically, whenever at least one salary tier has `net_or_gross = "net"`. With no net tier: `SSOT.net_as_gross_alternative = null` (the results say "לא רלוונטי: כל השכר הוזן כברוטו").
 

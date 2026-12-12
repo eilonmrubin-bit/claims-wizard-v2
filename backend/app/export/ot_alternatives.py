@@ -1,7 +1,8 @@
 """Excel file for the overtime alternative calculations (תחשיבים חלופיים).
 
-Negotiation only (overtime-calculation/SKILL.md §Alternative Calculations): a separate
-file, never part of the court appendix. Input is the serialized SSOT from /calculate.
+A separate file, never part of the court appendix (overtime-calculation/SKILL.md
+§Alternative Calculations). It may be shown to the court or the parties, so it never says
+what it is for (user, 13.12.2026: no "negotiation" wording anywhere). Input is the serialized SSOT from /calculate.
   * "השוואה": the legal overtime figure beside each alternative.
   * One sheet per alternative: per month, overtime hours before/after the cap, the legal
     amount, the alternative's amount and the difference; then limitation and the
@@ -19,7 +20,7 @@ import io
 from datetime import date
 
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import PatternFill
 from openpyxl.utils import get_column_letter
 
 from ..modules.limitation import filter_period_by_window
@@ -32,9 +33,6 @@ from .layout import (
 )
 
 PREFIX = "תחשיב חלופי"
-WARNING = "לצורכי משא ומתן בלבד – לא לכתב התביעה ולא לנספח החישובים."
-F_WARN = Font(name="David", size=12, bold=True, color="9C0006")
-FILL_WARN = PatternFill("solid", fgColor="FBE5E5")
 FMT_PCT1 = '0.0%'
 
 
@@ -48,18 +46,9 @@ def describe(alt: dict) -> str:
     return " · ".join(parts)
 
 
-def _warning_row(ws, row: int, last_col: int):
-    ws.merge_cells(f"A{row}:{get_column_letter(last_col)}{row}")
-    c = ws.cell(row, 1, WARNING)
-    c.font = F_WARN
-    c.fill = FILL_WARN
-    c.alignment = A_RIGHT
-    ws.row_dimensions[row].height = 21
-
-
 def _alternative_sheet(wb, ctx: Ctx, alt: dict, legal_by_month: dict, paid: float, idx: int):
     rs = RightSheet(wb, f"חלופה {idx}", alt.get("name") or f"חלופה {idx}", ctx, prefix=PREFIX)
-    rs.header([WARNING, describe(alt),
+    rs.header([describe(alt),
                "לכל חודש: הסכום לפי החלופה, מול הסכום לפי החוק (כפי שנתבע בנספח החישובים)."],
               ctx.lim_line("general"))
     rs.drop_expired = False   # compared month by month with the legal claim: keep every month
@@ -69,7 +58,6 @@ def _alternative_sheet(wb, ctx: Ctx, alt: dict, legal_by_month: dict, paid: floa
               Col("legal", "לפי החוק (₪)", 13, FMT_MONEY, total=True),
               Col("amount", "לפי החלופה (₪)", 13, FMT_MONEY, total=True),
               Col("diff", "הפרש (₪)", 12, FMT_MONEY, total=True)] + lim_col("general"))
-    rs.ws.cell(3, 1).font = F_WARN
     full = claim = 0.0
     for mb in sorted(alt.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
         s, e = month_bounds(mb["month"])
@@ -105,7 +93,6 @@ def _comparison_sheet(ws, ctx: Ctx, legal: dict, alts: list[dict], sheets: list[
     ws.merge_cells(f"A2:{get_column_letter(n)}2")
     parties_cell(ws["A2"], ctx.case_line)
     ws["A2"].alignment = A_RIGHT
-    _warning_row(ws, 3, n)
     ws.merge_cells(f"A5:{get_column_letter(n - 1)}5")
     ws["A5"] = "סך התביעה לפי נספח החישובים (כל הרכיבים, אחרי התיישנות וניכויים)"
     ws["A5"].font = F_BOLD
@@ -208,7 +195,6 @@ def _net_as_gross_sheet(ws, ctx: Ctx, ssot: dict):
     ws.merge_cells(f"A2:{get_column_letter(n)}2")
     parties_cell(ws["A2"], ctx.case_line)
     ws["A2"].alignment = A_RIGHT
-    _warning_row(ws, 3, n)
     r = 5
     for t in ["בכתב התביעה שכר שהוזן כנטו הוגדל ב-12% כדי להגיע לברוטו.",
               "בחלופה זו אותו סכום נחשב כברוטו, בלי התוספת, וכל רכיבי התביעה חושבו מחדש."]:

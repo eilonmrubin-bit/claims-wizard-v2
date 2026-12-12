@@ -8,7 +8,7 @@ import { OvertimeAlternativesTab } from './overtime/OvertimeAlternativesTab';
 import { HelpTip } from '../components/Help';
 import { fieldHelp } from '../helpTexts';
 
-// תחשיבים חלופיים — למשא ומתן בלבד, לעולם לא בתביעה.
+// תחשיבים חלופיים — לעולם לא בתביעה. בלי "משא ומתן" בשום מקום: ייתכן שיוצגו לשופט או לצדדים (המשתמש, 13.12.2026).
 // ראשון: נטו כברוטו (salary-conversion/SKILL.md), אחריו חלופות השעות הנוספות (overtime-calculation/SKILL.md).
 
 const ltr = (text: string) => <span dir="ltr" style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>{text}</span>;
@@ -65,7 +65,7 @@ export const AlternativesCard: React.FC<{
       showIcon
       style={{ marginBottom: 16 }}
       message="לא לכתב התביעה"
-      description="תחשיבים אלה מיועדים למשא ומתן בלבד. הם אינם נכללים בסיכום התביעה, בכתב התביעה או בנספח החישובים."
+      description="תחשיבים אלה אינם נכללים בסיכום התביעה, בכתב התביעה או בנספח החישובים."
     />
     <Typography.Title level={5}>
       <Space size={4}>

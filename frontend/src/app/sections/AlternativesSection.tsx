@@ -33,7 +33,7 @@ export default function AlternativesSection({ formData, updateField }: Alternati
   return (
     <div>
       <Typography.Paragraph type="secondary">
-        התחשיבים החלופיים נועדו למשא ומתן בלבד, ואינם נכנסים לסכום התביעה.
+        התחשיבים החלופיים אינם נכנסים לסכום התביעה.
       </Typography.Paragraph>
       <Typography.Paragraph type="secondary">
         {(formData.salary_tiers ?? []).some((t) => t.net_or_gross === 'net')
