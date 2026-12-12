@@ -195,6 +195,76 @@ def _remove_holidays_from_pattern(daily_records) -> list:
     return removed
 
 
+def _apply_holiday_eve_work(daily_records, mode, rest_day) -> None:
+    """Holiday eves on pattern work days (user decision 12.12.2026, holidays/SKILL.md).
+
+    The eve = the calendar day before a holiday, unless it is itself a holiday.
+    - as_eve_of_rest (default): the eve gets the shifts of the eve-of-rest day (Friday when
+      the rest day is Saturday) of the same Sunday–Saturday week; when that day is outside the
+      employment, of the nearest such day in the same effective period. No work on that day
+      → no work on the eve. An eve that is itself the eve-of-rest day is unchanged.
+    - regular: unchanged (the pattern of that weekday).
+    - none: the eve is not worked.
+    A changed eve keeps its original net pattern hours in holiday_eve_pattern_hours (job
+    scope) and stays a pattern work day (holiday week type).
+    """
+    from .ssot import HolidayEveWork, TimeRange
+    from .modules.holidays import HOLIDAY_NAMES
+    from .modules.salary_conversion import _time_diff_hours
+
+    if mode == HolidayEveWork.REGULAR or not daily_records:
+        return
+    static_data = get_static_data()
+    years = {dr.date.year for dr in daily_records}
+    years |= {y + 1 for y in years}  # an eve on 31.12 of a holiday on 1.1
+    holiday_by_date = {
+        h.gregorian_date: HOLIDAY_NAMES.get(h.holiday_id, h.holiday_id)
+        for y in years for h in static_data.get_holiday_dates(y)
+    }
+    by_date = {dr.date: dr for dr in daily_records}
+    rest_dow = {"saturday": 5, "friday": 4, "sunday": 6}[getattr(rest_day, "value", rest_day)]
+    eve_dow = (rest_dow - 1) % 7  # Python weekday() of the eve-of-rest day
+
+    def eve_of_rest_record(eve_dr):
+        sunday = eve_dr.date - timedelta(days=(eve_dr.date.weekday() + 1) % 7)
+        same_week = sunday + timedelta(days=(eve_dow + 1) % 7)
+        dr = by_date.get(same_week)
+        if dr is not None:
+            return dr
+        for k in range(1, 60):
+            for d in (same_week - timedelta(weeks=k), same_week + timedelta(weeks=k)):
+                dr = by_date.get(d)
+                if dr is not None and dr.effective_period_id == eve_dr.effective_period_id:
+                    return dr
+        return None
+
+    def net_hours(dr) -> Decimal:
+        hours = sum((_time_diff_hours(t.start_time, t.end_time) for t in dr.shift_templates), Decimal("0"))
+        hours -= sum((_time_diff_hours(t.start_time, t.end_time) for t in dr.break_templates), Decimal("0"))
+        return max(hours, Decimal("0"))
+
+    # The eve-of-rest day's shifts are read before any eve is changed
+    changes = []
+    for dr in daily_records:
+        name = holiday_by_date.get(dr.date + timedelta(days=1))
+        if not name or dr.date in holiday_by_date or not dr.shift_templates:
+            continue
+        if mode == HolidayEveWork.AS_EVE_OF_REST:
+            if dr.date.weekday() == eve_dow:
+                continue
+            src = eve_of_rest_record(dr)
+            shifts = [TimeRange(t.start_time, t.end_time) for t in src.shift_templates] if src else []
+            breaks = [TimeRange(t.start_time, t.end_time) for t in src.break_templates] if src and shifts else []
+        else:
+            shifts, breaks = [], []
+        changes.append((dr, name, shifts, breaks))
+    for dr, name, shifts, breaks in changes:
+        dr.holiday_eve_name = f"ערב {name}"
+        dr.holiday_eve_pattern_hours = net_hours(dr)
+        dr.shift_templates = shifts
+        dr.break_templates = breaks
+
+
 def _construction_tariff_getter(ssot):
     """Month → construction tariff (construction-tariff/SKILL.md), None outside construction.
 
@@ -506,8 +576,12 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             ssot.employment_gaps = weaver_result.employment_gaps
             ssot.total_employment = weaver_result.total_employment
 
+            # Step 1c (before 1b, so the eve-of-rest day still has its shifts): work on a
+            # holiday eve (default: as on the eve of the rest day, user decision 12.12.2026)
+            _apply_holiday_eve_work(ssot.daily_records, ssot.input.holiday_eve_work, ssot.input.rest_day)
+
             # Step 1b: a holiday on a pattern work day is not worked, unless the worker worked
-            # on holidays (default yes, user decision 09.12.2026)
+            # on holidays (default no, user decision 12.12.2026)
             if not ssot.input.worked_on_holidays:
                 ssot.pattern_holidays = _remove_holidays_from_pattern(ssot.daily_records)
 
@@ -805,7 +879,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             elif hol_rules.gate == "work_days":
                 # Retroactive: once the continuous employment reaches N actual work days,
                 # its holidays count from its first day
-                worked = sorted(dr.date for dr in ssot.daily_records if dr.shift_templates or dr.holiday_name)
+                worked = sorted(dr.date for dr in ssot.daily_records
+                                if dr.shift_templates or dr.holiday_name or dr.holiday_eve_name)
                 for i, (start, _) in enumerate(gates):
                     end = gates[i + 1][0] if i + 1 < len(gates) else date.max
                     if sum(1 for d in worked if start <= d < end) >= hol_rules.gate_count:
@@ -833,7 +908,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             # stays in a 6-day week, so a Friday holiday is not "eve of rest". Overtime keeps the
             # week type of the shifts actually worked (ssot.weeks).
             def is_pattern_work_day(dr) -> bool:
-                return bool(dr.shift_templates) or bool(dr.holiday_name)
+                return bool(dr.shift_templates) or bool(dr.holiday_name) or bool(dr.holiday_eve_name)
 
             def get_week_type(d: date) -> WeekType:
                 sunday = d - timedelta(days=(d.weekday() + 1) % 7)

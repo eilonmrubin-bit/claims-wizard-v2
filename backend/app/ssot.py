@@ -37,6 +37,13 @@ class RestDay(str, Enum):
     SUNDAY = "sunday"
 
 
+class HolidayEveWork(str, Enum):
+    """Work on a holiday eve that is a pattern work day (user decision 12.12.2026)."""
+    AS_EVE_OF_REST = "as_eve_of_rest"  # the hours of the eve-of-rest day (Friday) of that week; none there = no work
+    REGULAR = "regular"                # the pattern of that weekday, unchanged
+    NONE = "none"                      # did not work on the eve
+
+
 class District(str, Enum):
     JERUSALEM = "jerusalem"
     TEL_AVIV = "tel_aviv"
@@ -306,9 +313,12 @@ class SSOTInput:
     district: District = District.TEL_AVIV
     industry: str = "general"
     filing_date: date | None = None
-    # The worker worked on holidays that fell on pattern work days (default yes, user
-    # decision 09.12.2026): the shifts stay and their hours are priced like the rest day.
-    worked_on_holidays: bool = True
+    # The worker worked on holidays that fell on pattern work days (default NO, user
+    # decision 12.12.2026; until then yes): when yes the shifts stay and their hours are
+    # priced like the rest day.
+    worked_on_holidays: bool = False
+    # Work on a holiday eve (user decision 12.12.2026, holidays/SKILL.md)
+    holiday_eve_work: HolidayEveWork = HolidayEveWork.AS_EVE_OF_REST
     termination_reason: TerminationReason | None = None  # Required for severance
 
     # Training fund
@@ -432,6 +442,10 @@ class DailyRecord:
     # the pattern's net hours count as paid hours for job scope.
     holiday_name: str | None = None
     holiday_pattern_hours: Decimal = Decimal("0")
+    # Holiday eve on a pattern work day whose shifts were changed by holiday_eve_work
+    # (pipeline step 1c): the eve's name and its original net pattern hours (job scope).
+    holiday_eve_name: str | None = None
+    holiday_eve_pattern_hours: Decimal | None = None
 
 
 @dataclass

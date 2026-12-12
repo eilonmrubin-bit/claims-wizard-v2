@@ -348,7 +348,7 @@ Salary tier `absence_deduction` + `absence_divisor_days` = N (monthly tiers only
 
 ## Holiday on a Pattern Work Day (החלטת המשתמש, 08.12.2026 + 09.12.2026)
 
-Input `worked_on_holidays` (default **true**, user decision 09.12.2026):
+Input `worked_on_holidays` (default **false**, user decision 12.12.2026; from 09.12.2026 until then the default was true):
 
 - **true:** the holiday stays a work day. Its shifts are kept, its hours from the holiday's entry to exit are priced like the rest day in overtime (overtime-calculation/SKILL.md §7.1), a travel day is counted, and **holiday pay is due in addition** (double pay: pay for the work + holiday pay). National Labor Court, Ilan (ע"ע 24481-11-17, 1.6.2020).
 - **false:** as below.
@@ -356,6 +356,20 @@ Input `worked_on_holidays` (default **true**, user decision 09.12.2026):
 **Holiday pay on a worked holiday is always due** (user decision 10.12.2026): the former toggle `right_toggles.holidays.pay_when_worked` was removed. A worked holiday always gets holiday pay on top of the (rest-day priced) work pay. An old case file that still carries `pay_when_worked: false` is ignored.
 
 When `worked_on_holidays = false`, a holiday that falls on a pattern work day is not a work day: pipeline step 1b empties its shift templates (no shift, overtime or travel day). Its net pattern hours are kept, so job scope (from the pattern) is not reduced. The holiday entry is flagged `removed_from_pattern`, and the results show an explanation in the holidays table and under the claim summary.
+
+## Work on a Holiday Eve (החלטת המשתמש, 12.12.2026)
+
+Input `holiday_eve_work`. The holiday eve = the calendar day before a holiday (including Yom HaAtzmaut), unless that day is itself a holiday (e.g. the eve of Rosh Hashana 2). It applies only when the eve is a pattern work day (has shifts after the weaver). Pipeline step 1c, which runs **before** step 1b (so a Friday that is a holiday still has its shifts to copy):
+
+| Value | UI label | Meaning |
+|---|---|---|
+| `as_eve_of_rest` (**default**) | "כמו בערב המנוחה" | The eve gets the shifts and breaks of the eve-of-rest day (Friday when the rest day is Saturday; Thursday for Friday; Saturday for Sunday) of the **same Sunday–Saturday week**. If that day is outside the employment: the nearest such day in the same effective period. No work on that day → no work on the eve. An eve that is itself the eve-of-rest day is unchanged. |
+| `regular` | "לפי הדפוס" | Unchanged: the eve is worked like any day of its weekday in the pattern (the behaviour before 12.12.2026). |
+| `none` | "לא עבד" | The eve is not worked (no shift, overtime or travel day). |
+
+Whatever the value, the eve's remaining shifts are an eve of rest in overtime (threshold 7, hours after the holiday's entry priced as rest; overtime-calculation §7.1). A changed eve is marked `holiday_eve_name` ("ערב פסח") and keeps its original net pattern hours in `holiday_eve_pattern_hours`: job scope does not drop, and it stays a pattern work day for the holiday week type below.
+
+**Saved clients (user decision 12.12.2026):** the new defaults apply to saved clients too. A case file that does not state the two inputs (never chose) gets `worked_on_holidays = false` and `holiday_eve_work = as_eve_of_rest` when opened, and is recalculated by them. A file that states a value keeps it.
 
 ## Week Type Source
 
@@ -367,7 +381,8 @@ The week type (5 or 6) is determined **per holiday individually**, from the cale
 function getWeekTypeForHoliday(holiday_date):
   sunday = Sunday on or before holiday_date
   days = count of d in sunday..sunday+6 where
-         daily_record(d) has shift templates OR daily_record(d).holiday_name   // pattern work day
+         daily_record(d) has shift templates OR daily_record(d).holiday_name
+                         OR daily_record(d).holiday_eve_name                    // pattern work day
   return 6 if days > 5 else 5
 ```
 

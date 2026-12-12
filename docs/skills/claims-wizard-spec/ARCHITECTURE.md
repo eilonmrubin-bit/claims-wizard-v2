@@ -66,8 +66,11 @@
    פלט: effective_periods, daily_records, employment_gaps, total_employment
    לוגיקה: ולידציה → sweep line → פירוט יומי → פערים
 
+①ג עבודה בערב חג (לפני ①ב)
+   לפי holiday_eve_work: כמו בערב המנוחה (ברירת מחדל; היום שלפני יום המנוחה שבטופס) / לפי הדפוס / לא עבד. holidays/SKILL.md
+
 ①ב הורדת חגים מימי הדפוס
-   רק כש-worked_on_holidays = לא (ברירת מחדל: עבד בחגים). חג ביום עבודה לפי הדפוס יורד מ-daily_records
+   רק כש-worked_on_holidays = לא (ברירת מחדל מ-12.12.2026: לא עבד בחגים). חג ביום עבודה לפי הדפוס יורד מ-daily_records
    לפני ספירת השעות. פלט: pattern_holidays
 
 ② OT stages 1–7

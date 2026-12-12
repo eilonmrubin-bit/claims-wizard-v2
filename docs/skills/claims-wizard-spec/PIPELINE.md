@@ -35,6 +35,7 @@ SSOT.input
     │       ▼
     ├─→ ① מארג ←── employment_periods, salary_tiers, rest_day
     │       │
+    │       ├─→ ①ג עבודה בערב חג (holiday_eve_work; לפני ①ב)
     │       ├─→ ①ב הורדת חגים מימי הדפוס (רק אם worked_on_holidays = לא)
     │       │
     │       ├─→ ② OT stages 1–7 ←── rest_day, district, shabbat_times, ot_config
@@ -148,10 +149,21 @@ SSOT.input
 סקיל: docs/skills/weaver/SKILL.md
 ```
 
+#### שלב ①ג: עבודה בערב חג (רץ לפני ①ב)
+
+```
+לפי SSOT.input.holiday_eve_work (החלטת המשתמש 12.12.2026, holidays/SKILL.md):
+  as_eve_of_rest (ברירת מחדל) — ערב חג שהוא יום עבודה לפי הדפוס מקבל את משמרות יום שישי
+    (היום שלפני יום המנוחה) של אותו שבוע; אין עבודה בערב המנוחה → אין עבודה בערב החג.
+  regular — ללא שינוי. none — ערב החג לא עבוד.
+ערב שהשתנה: holiday_eve_name + holiday_eve_pattern_hours (שעות הדפוס המקוריות, להיקף המשרה).
+רץ לפני ①ב, כדי שמשמרות שישי שהוא חג עדיין קיימות.
+```
+
 #### שלב ①ב: הורדת חגים מימי הדפוס
 
 ```
-רק כש-SSOT.input.worked_on_holidays = לא (ברירת המחדל: עבד בחגים — החלטת המשתמש 09.12.2026).
+רק כש-SSOT.input.worked_on_holidays = לא (ברירת המחדל מ-12.12.2026: לא עבד בחגים; עד אז: עבד).
 חג שנופל ביום עבודה לפי הדפוס — המשמרת שלו יורדת מ-daily_records לפני ספירת השעות.
 פלט → SSOT: pattern_holidays (הימים שהורדו).
 דמי חגים ממשיכים לקבוע week_type לפי הדפוס, לא לפי מה שנשאר אחרי ההורדה.
