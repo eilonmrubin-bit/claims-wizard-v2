@@ -55,6 +55,8 @@
   --c-rule: #262626;
   --c-rule-soft: #8C8C8C;
   --c-accent: #8A6D24;
+  --rec-highlight: #DFE2E6;
+  --rec-highlight-text: #1F1F1F;
   --c-accent-bg: #F5EFE1;
   --c-danger: #C4320A;
   --c-danger-bg: #FEF3F2;
@@ -98,6 +100,8 @@
   --c-rule: #8A919C;
   --c-rule-soft: #555B66;
   --c-accent: #D4B25E;
+  --rec-highlight: #4A515B;
+  --rec-highlight-text: #F2F3F5;
   --c-accent-bg: #3A3322;
   --c-danger: #F97066;
   --c-danger-bg: #3A1F1E;
@@ -410,19 +414,21 @@ body {
   color: var(--c-danger);
 }
 
-.state-recommended .form-nav-num {
-  background: var(--c-accent-bg);
-  border: 1.5px solid var(--c-accent);
-  color: var(--c-accent);
+/* Recommended fields left at their default: the step title is highlighted like Word's highlighter, in light grey */
+.state-recommended .form-nav-title {
+  align-self: flex-start;
+  background: var(--rec-highlight);
+  color: var(--rec-highlight-text);
+  padding: 0 3px;
 }
 
 .state-recommended .form-nav-sub {
-  color: var(--c-accent);
+  color: var(--c-text);
 }
 
 .form-nav-progress-rec {
   font-size: 12px;
-  color: var(--c-accent);
+  color: var(--c-text);
   margin-top: 6px;
   font-weight: 600;
 }
@@ -654,28 +660,19 @@ body {
 }
 
 .chip-recommended {
-  background: var(--c-accent-bg);
-  color: var(--c-accent);
+  background: var(--rec-highlight);
+  color: var(--rec-highlight-text);
+  border-radius: 0;
 }
 
-/* Recommended field left at its default: gold tag after the label, default under the control */
-.rec-tag {
-  display: inline-block;
-  margin-inline-start: 6px;
-  padding: 0 7px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.6;
-  background: var(--c-accent-bg);
-  color: var(--c-accent);
-  vertical-align: middle;
-}
-
-.rec-default {
-  font-size: 12px;
-  color: var(--c-text-2);
-  margin-top: 4px;
+/* Recommended field still at its default (components/RecommendedMark.tsx): the field name is
+   highlighted like Word's highlighter, in light grey (user's choice 13.12.2026) */
+.rec-tag { display: none; }
+.ant-form-item:has(.rec-tag) .ant-form-item-label .help-label > span:first-child,
+.ant-form-item:has(.rec-tag) .ant-form-item-label .rec-text {
+  background: var(--rec-highlight);
+  color: var(--rec-highlight-text);
+  padding: 0 3px;
 }
 
 .chip-optional {
@@ -3238,3 +3235,4 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .matter-empty { color: var(--c-text-2); font-size: 13px; margin: 0 18px 10px 0; }
 /* Several defendants: a thin line between them */
 .defendant-row + .defendant-row { border-top: 1px dashed var(--c-border, rgba(0, 0, 0, 0.12)); padding-top: 12px; }
+

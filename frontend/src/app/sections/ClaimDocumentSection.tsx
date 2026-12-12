@@ -1,6 +1,7 @@
 import { Form, Input, InputNumber, Row, Col, Typography, Radio, Checkbox, Button, Select } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { HelpLabel } from '../../components/Help';
+import { RecRadio } from '../../components/RecommendedMark';
 import { fieldHelp } from '../../helpTexts';
 import { LODGING_PLACE_OPTIONS, effectiveLodgingPlace } from '../lodgingPlace';
 import type { EditorSectionProps } from '../types';
@@ -340,10 +341,10 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
       <Row gutter={16} className="wrap-row">
         <Col span={12}>
           <Form.Item label={<HelpLabel text="היכן לן העובד" help={fieldHelp.claimLodging} />}>
-            <Radio.Group
+            <RecRadio
               value={doc.lodging_place}
-              onChange={(e) => updateNestedField('claim_document', 'lodging_place', e.target.value)}
-              optionType="button"
+              fallback={lodgingPlace ?? 'sites'}
+              onChange={(v) => updateNestedField('claim_document', 'lodging_place', v)}
               options={LODGING_PLACE_OPTIONS}
             />
           </Form.Item>
