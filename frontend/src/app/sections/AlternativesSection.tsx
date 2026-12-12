@@ -1,4 +1,4 @@
-import { Form, Input, InputNumber, Button, Select, Row, Col, Typography } from 'antd';
+import { Form, Input, InputNumber, Button, Select, Row, Col, Typography, Checkbox } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { DeleteItemButton } from './listItemControls';
 import type { EditorSectionProps } from '../types';
@@ -10,9 +10,10 @@ import { fieldHelp } from '../../helpTexts';
 export const MAX_ALTERNATIVES = 3;
 export const AMENDMENT_24_CAP = 60;
 
-export type AlternativesSectionProps = Pick<EditorSectionProps, 'formData' | 'updateField'>;
+export type AlternativesSectionProps = Pick<EditorSectionProps, 'formData' | 'updateField' | 'updateNestedField'>;
 
-export default function AlternativesSection({ formData, updateField }: AlternativesSectionProps) {
+export default function AlternativesSection({ formData, updateField, updateNestedField }: AlternativesSectionProps) {
+  const hasNet = (formData.salary_tiers ?? []).some((t) => t.net_or_gross === 'net');
   const alternatives = formData.overtime_alternatives ?? [];
   const otOff = formData.right_toggles.overtime?.enabled === false;
 
@@ -33,10 +34,20 @@ export default function AlternativesSection({ formData, updateField }: Alternati
   return (
     <div>
       <Typography.Paragraph type="secondary">
-        {(formData.salary_tiers ?? []).some((t) => t.net_or_gross === 'net')
+        {hasNet
           ? 'החלופה הראשונה, נטו כברוטו, מחושבת מעצמה כי הוזן שכר נטו. כאן מגדירים את חלופות השעות הנוספות שאחריה.'
           : 'החלופה נטו כברוטו לא רלוונטית: כל השכר הוזן כברוטו. כאן מגדירים את חלופות השעות הנוספות.'}
       </Typography.Paragraph>
+      {hasNet && (
+        <Form.Item>
+          <Checkbox
+            checked={formData.claim_document?.net_as_gross_alternative === true}
+            onChange={(e) => updateNestedField('claim_document', 'net_as_gross_alternative', e.target.checked)}
+          >
+            <HelpLabel text="להכליל את נטו כברוטו בכתב התביעה, כטענה חלופית" help={fieldHelp.netAsGrossInClaim} />
+          </Checkbox>
+        </Form.Item>
+      )}
       {otOff && <Typography.Paragraph type="secondary">שעות נוספות אינן מסומנות בזכויות הנתבעות, ולכן לא יחושבו חלופות.</Typography.Paragraph>}
       {alternatives.map((alt) => (
         <div key={alt.id} className="dynamic-list-item">

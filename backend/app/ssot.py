@@ -186,6 +186,10 @@ class ClaimDocumentInput:
     # (section_26 / notice_law: included only by payslips / no_employment_notice;
     # no amount = the default, 5,000 / 15,000)
     manual_items: dict[str, Decimal] = field(default_factory=dict)
+    # The net/gross alternative (SSOT.net_as_gross_alternative) in the claim, as an alternative
+    # plea: the main claim stays net + 12%, then "לחילופין" with the amounts on the net taken
+    # as gross (user, 13.12.2026). Only when a salary was entered as net.
+    net_as_gross_alternative: bool = False
 
 
 @dataclass
@@ -906,6 +910,9 @@ class NetAsGrossAlternative:
     total_legal: Decimal = Decimal("0")
     total_alternative: Decimal = Decimal("0")
     difference: Decimal = Decimal("0")   # total_alternative − total_legal (≤ 0 as a rule)
+    # The last monthly salary in the alternative (severance's last salary, else the last month's):
+    # the claim's prior notice, when derived from the salary, follows it
+    last_monthly_salary: Decimal = Decimal("0")
     per_right: list[NetAsGrossRight] = field(default_factory=list)
 
 

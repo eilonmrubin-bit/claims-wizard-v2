@@ -239,7 +239,10 @@ Rights with 0 in both are left out; a right that exists only in the alternative 
 
 **Display:** results → section "תחשיבים חלופיים" (after the rights, no warning or tag): first "נטו כברוטו" (per right: in the claim, net as gross, difference; total row), then the overtime alternatives. Excel "תחשיב חלופי": first sheet "נטו כברוטו" (net tiers, then per right with difference formulas), then the overtime sheets.
 
-**Open (user, 12.12.2026):** a mark that puts this alternative into the Word claim, with wording. Waiting for the user's research before deciding what the claim says.
+**In the claim (user, 13.12.2026: "עיקר + לחילופין"):** only when `claim_document.net_as_gross_alternative` is marked (form, alternatives section, shown only with a net tier). The main claim stays net + 12% everywhere. The Word claim adds (claim_docx.net_alternative):
+1. After the salary values that follow the net-to-gross sentence: "לחילופין, ככל שייקבע כי השכר ששולם לתובע הינו שכר ברוטו, יבסס התובע את תביעתו על שכר זה כפי שהוא, ללא תוספת 12%, וסכומי התביעה יעמדו על הסכומים המפורטים לחילופין בפרק הסעדים הכספיים להלן."
+2. After the remedies total: "לחילופין, ככל שייקבע כי השכר ששולם לתובע הינו שכר ברוטו, סך חובותיה של הנתבעת לתובע הנם כדלקמן:" + the same list with each calculated right's alternative amount; manual items unchanged, except a prior notice derived from the salary (not typed), which is scaled by `last_monthly_salary` / the claim's last monthly salary; then its own "ובסה"כ".
+The Excel appendix does not change.
 
 ---
 

@@ -2708,6 +2708,60 @@ class Builder(PeriodSections):
         fill(last, "סכום התביעה", money(c.total()))
 
     # =========================================================================
+    NET_ALT_SALARY = ("לחילופין, ככל שייקבע כי השכר ששולם לתובע הינו שכר ברוטו, יבסס התובע את תביעתו "
+                      "על שכר זה כפי שהוא, ללא תוספת 12%, וסכומי התביעה יעמדו על הסכומים המפורטים "
+                      "לחילופין בפרק הסעדים הכספיים להלן.")
+    NET_ALT_INTRO = ("לחילופין, ככל שייקבע כי השכר ששולם לתובע הינו שכר ברוטו, סך חובותיה של הנתבעת "
+                     "לתובע הנם כדלקמן:")
+
+    def net_alternative(self) -> None:
+        """The net/gross alternative as an alternative plea (user, 13.12.2026): marked on the form
+        and only when a salary was entered as net. The main claim stays net + 12%; one sentence
+        after the net-to-gross sentence, and a second list of the monetary remedies after the
+        total, with each calculated right on the net taken as gross (manual items unchanged)."""
+        c, dd = self.c, self.doc
+        alt = c.s.get("net_as_gross_alternative")
+        if not (c.cd.get("net_as_gross_alternative") is True and alt):
+            return
+        marker = "וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12%"
+        hits = [p for p in dd.blocks if p.tag == q("p") and marker in ptext(p)]
+        if hits:
+            # after the salary values that follow the net-to-gross sentence ("משכך, עמד שכרו...")
+            anchor = hits[-1]
+            nxt = dd.blocks[dd.blocks.index(anchor) + 1] if anchor is not dd.blocks[-1] else None
+            if nxt is not None and nxt.tag == q("p") and ptext(nxt).strip().startswith("משכך"):
+                anchor = nxt
+            dd.insert_after(anchor, [clone_para(anchor, [(self.NET_ALT_SALARY, first_rpr(anchor))])])
+        intro = dd.find(lambda t: t.startswith("סך חובותיה של הנתבעת"))
+        last = dd.find(lambda t: t.startswith('ובסה"כ:'))
+        if intro is None or last is None:
+            return
+        by_right = {r["right_id"]: float(r["alternative"]) for r in alt.get("per_right") or []}
+        amount = {rid: (c.amount(rid) if rid in c.manual else by_right.get(rid, 0.0)) for rid in c.included()}
+        # a notice derived from the salary (not typed) follows the alternative's salary
+        legal_salary, alt_salary = c.monthly_salary(), float(alt.get("last_monthly_salary") or 0)
+        if "prior_notice" in amount and not c.notice_typed and legal_salary > 0 and alt_salary > 0:
+            amount["prior_notice"] = amount["prior_notice"] * alt_salary / legal_salary
+        rows = [clone_para(self.proto_sum, [(f"{RIGHT_LABELS[rid][1]}: ", self.rpr_sum),
+                                            (f"{money(v)} ₪", self.rpr_sum_em), (";", self.rpr_sum)])
+                for rid, v in amount.items() if v > 0.005]
+        for p in rows:
+            r = runs(p)[0]
+            t = r.find(q("t"))
+            r.insert(list(r).index(t), ET.Element(q("tab")))
+        lvl_of = lambda p: p.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
+        for p in rows:  # same level as the main list (it may have been lifted)
+            a, b = lvl_of(p), lvl_of(dd.blocks[dd.blocks.index(intro) + 1])
+            if a is not None and b is not None:
+                a.set(q("val"), b.get(q("val")))
+        head = clone_para(intro, [(self.NET_ALT_INTRO, first_rpr(intro))])
+        rprs = [r.find(q("rPr")) for r in runs(last)]
+        segs = [('ובסה"כ: ', rprs[0] if rprs else None),
+                (f"{money(sum(amount.values()))} ₪.", next((x for x in rprs[1:] if x is not None), rprs[0] if rprs else None))]
+        total = clone_para(last, segs)
+        dd.insert_after(last, [head] + rows + [total])
+
+    # =========================================================================
     PAID_IN_PART = "כאמור לעיל, לא שילמה הנתבעת לתובע את מלוא התשלום עבור"
 
     def fit_facts(self) -> None:
@@ -2777,6 +2831,7 @@ class Builder(PeriodSections):
         self.interest_lines()
         self.appendix_refs()
         self.summary()
+        self.net_alternative()
         self.cross_refs()
         if self.c.industry != "construction":  # the office's heading outside construction (user, 11.12.2026)
             h = self.doc.starts("הפרשה לקרן פנסיה")

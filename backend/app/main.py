@@ -327,6 +327,7 @@ def _parse_claim_document(raw: Any):
         lodging_place=raw.get("lodging_place") if raw.get("lodging_place") in LODGING_PLACES else None,
         home_travel_cost=_positive_decimal(raw.get("home_travel_cost")),
         manual_items=items,
+        net_as_gross_alternative=raw.get("net_as_gross_alternative") is True,
     )
 
 

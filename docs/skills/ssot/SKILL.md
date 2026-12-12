@@ -217,6 +217,8 @@ SSOT.input {
                                          // no_employment_notice; בלי סכום = 5,000 / 15,000.
                                          // טווח: notice_law 500–15,000 (סעיף 5(ב)(2)); section_26 500 עד
                                          // 5,000 לכל חודש עבודה (סעיף 26א(ב)(3), לכל תלוש)
+    net_as_gross_alternative: bool       // ברירת מחדל false. רק כשיש שכר נטו: כתב התביעה מוסיף "לחילופין"
+                                         // לפי נטו כברוטו (salary-conversion/SKILL.md)
   }
 
   // ═══ תחשיבים חלופיים לשעות נוספות (למשא ומתן בלבד, overtime-calculation/SKILL.md) ═══
@@ -818,6 +820,7 @@ SSOT.net_as_gross_alternative: {         // null כשאין מדרגת שכר נ
   total_legal: decimal                   // claim_summary.total_after_deductions
   total_alternative: decimal             // אותו תיק, כשהנטו נחשב כברוטו (בלי 12%)
   difference: decimal                    // total_alternative − total_legal
+  last_monthly_salary: decimal           // השכר החודשי האחרון בחלופה (להודעה מוקדמת בכתב התביעה)
   per_right: List<{
     right_id: string
     name: string

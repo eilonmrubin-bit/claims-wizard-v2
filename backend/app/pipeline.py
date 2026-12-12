@@ -549,7 +549,14 @@ def _net_as_gross_alternative(
             continue
         per_right.append(NetAsGrossRight(
             right_id=rid, name=(legal_row or alt_row).name, legal=legal, alternative=alternative))
+    sev = result.ssot.rights_results.severance
+    last_salary = (sev.last_salary_info.last_salary
+                   if sev and sev.last_salary_info and sev.last_salary_info.last_salary else Decimal("0"))
+    if not last_salary and result.ssot.period_month_records:
+        last = max(result.ssot.period_month_records, key=lambda r: r.month)
+        last_salary = last.salary_monthly or Decimal("0")
     return NetAsGrossAlternative(
+        last_monthly_salary=last_salary,
         total_legal=legal_summary.total_after_deductions,
         total_alternative=alt_summary.total_after_deductions,
         difference=alt_summary.total_after_deductions - legal_summary.total_after_deductions,
