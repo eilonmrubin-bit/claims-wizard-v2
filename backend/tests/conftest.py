@@ -21,4 +21,4 @@ def _isolated_preferences(tmp_path, monkeypatch):
 def _no_windows(monkeypatch):
     monkeypatch.setattr(os, "startfile", lambda *a, **k: None, raising=False)
     monkeypatch.setattr(winpaths, "subprocess", types.SimpleNamespace(Popen=lambda *a, **k: None))
-    monkeypatch.setattr(winpaths, "_place_explorer", lambda *a, **k: None)
+    monkeypatch.setattr(winpaths, "_place_window", lambda *a, **k: None)
