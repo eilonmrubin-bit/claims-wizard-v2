@@ -30,6 +30,31 @@ const DEFAULT_AMOUNT: Record<'section_26' | 'notice_law' | 'unlawful_dismissal',
   unlawful_dismissal: 5000,
 };
 
+// Input range (user, 12.12.2026): the legal ceiling where the law sets one. Notice law §5(ב)(2):
+// 15,000 ₪; Wage Protection Law §26א(ב)(3): 5,000 ₪ for each payslip, one per month of work.
+const AMOUNT_FLOOR = 500;
+const NOTICE_LAW_CEILING = 15000;
+const SECTION_26_PER_PAYSLIP = 5000;
+
+/** Calendar months touched by the employment periods: one payslip per month (as in the backend). */
+function payslipMonths(periods: { start: string; end: string }[]): number {
+  const months = new Set<string>();
+  for (const p of periods) {
+    if (!p.start || !p.end) continue;
+    let [y, m] = p.start.split('-').map(Number);
+    const [ey, em] = p.end.split('-').map(Number);
+    if (!y || !m || !ey || !em) continue;
+    while (y < ey || (y === ey && m <= em)) {
+      months.add(`${y}-${m}`);
+      if (m === 12) { y += 1; m = 1; } else m += 1;
+    }
+  }
+  return months.size;
+}
+
+const thousands = (v: number | string | undefined) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const parseAmount = (v: string | undefined) => Number((v ?? '').replace(/[^\d.]/g, ''));
+
 // Free-text facts: each fills a [..] placeholder in the claim document
 const FACTS: { key: 'work_conditions' | 'additional_facts' | 'termination_details'; label: string }[] = [
   { key: 'work_conditions', label: 'תנאי העבודה' },
@@ -60,20 +85,50 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
   const addManager = () => setManagers([...managers, { role: '', name: '' }]);
   const removeManager = (i: number) => setManagers(managers.filter((_, k) => k !== i));
 
+  // Without a work permit there are by definition no payslips (user, 12.12.2026)
+  const noPermit = doc.work_permit === 'without';
+  const payslips = noPermit ? 'none' : doc.payslips;
   const damagesOn = (key: 'section_26' | 'notice_law') =>
     key === 'section_26'
-      ? doc.payslips === 'none' || doc.payslips === 'fictitious'
+      ? payslips === 'none' || payslips === 'fictitious'
       : doc.no_employment_notice === true || doc.contract_hebrew_only === true;
-  // An empty field means the default amount
-  const amountInput = (key: 'section_26' | 'notice_law' | 'unlawful_dismissal') => (
-    <InputNumber
-      value={items[key] || defaultAmount(key)}
-      onChange={(v) => setItem(key, typeof v === 'number' ? v : null)}
-      min={0}
-      style={{ width: '100%' }}
-      addonAfter="₪"
-    />
-  );
+  const months = payslipMonths(formData.employment_periods || []);
+  const ceiling = (key: 'section_26' | 'notice_law') =>
+    key === 'notice_law' ? NOTICE_LAW_CEILING : SECTION_26_PER_PAYSLIP * Math.max(1, months);
+  // An empty field means the default amount. The range is shown under the field; at the floor
+  // or the ceiling the arrow greys out (index.css), and a typed amount outside it is clamped.
+  const amountInput = (key: 'section_26' | 'notice_law' | 'unlawful_dismissal') => {
+    if (key === 'unlawful_dismissal') {
+      return (
+        <InputNumber
+          value={items[key] || defaultAmount(key)}
+          onChange={(v) => setItem(key, typeof v === 'number' ? v : null)}
+          min={0}
+          style={{ width: '100%' }}
+          addonAfter="₪"
+        />
+      );
+    }
+    const max = ceiling(key);
+    const value = Math.min(Math.max(items[key] || defaultAmount(key), AMOUNT_FLOOR), max);
+    return (
+      <InputNumber
+        value={value}
+        onChange={(v) => setItem(key, typeof v === 'number' ? Math.min(Math.max(v, AMOUNT_FLOOR), max) : null)}
+        min={AMOUNT_FLOOR}
+        max={max}
+        step={500}
+        formatter={thousands}
+        parser={parseAmount}
+        style={{ width: '100%' }}
+        addonAfter="₪"
+      />
+    );
+  };
+  const rangeNote = (key: 'section_26' | 'notice_law') =>
+    key === 'notice_law'
+      ? `בין ${thousands(AMOUNT_FLOOR)} ל-${thousands(NOTICE_LAW_CEILING)} ₪`
+      : `בין ${thousands(AMOUNT_FLOOR)} ל-${thousands(ceiling(key))} ₪ (${thousands(SECTION_26_PER_PAYSLIP)} ₪ לכל חודש עבודה)`;
 
   return (
     <>
@@ -123,9 +178,13 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
           </Form.Item>
         </Col>
         <Col span={8}>
-          <Form.Item label={<HelpLabel text="תלושי שכר" help={fieldHelp.claimPayslips} />}>
+          <Form.Item
+            label={<HelpLabel text="תלושי שכר" help={fieldHelp.claimPayslips} />}
+            extra={noPermit ? 'עבד ללא אישור, ולכן לא נמסרו תלושי שכר.' : undefined}
+          >
             <Radio.Group
-              value={doc.payslips}
+              value={payslips}
+              disabled={noPermit}
               onChange={(e) => updateNestedField('claim_document', 'payslips', e.target.value)}
               optionType="button"
               options={[
@@ -138,7 +197,9 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         </Col>
         {damagesOn('section_26') && (
           <Col span={8}>
-            <Form.Item label="פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר">{amountInput('section_26')}</Form.Item>
+            <Form.Item label="פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר" extra={rangeNote('section_26')}>
+              {amountInput('section_26')}
+            </Form.Item>
           </Col>
         )}
       </Row>
@@ -201,7 +262,9 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         </Col>
         {damagesOn('notice_law') && (
           <Col span={8}>
-            <Form.Item label="פיצויים לפי חוק הודעה לעובד">{amountInput('notice_law')}</Form.Item>
+            <Form.Item label="פיצויים לפי חוק הודעה לעובד" extra={rangeNote('notice_law')}>
+              {amountInput('notice_law')}
+            </Form.Item>
           </Col>
         )}
       </Row>

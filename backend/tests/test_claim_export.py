@@ -1361,3 +1361,29 @@ def test_female_plaintiff_holiday_basis_verb():
     ps = _paragraphs(_export(_computed_ssot(claim_document={"plaintiff_gender": "female"})))
     assert any("תחשב התובעת את רכיב תביעה זה" in p for p in ps)
     assert not any("יחשב התובעת" in p for p in ps)
+
+
+class TestFactsLimits:
+    """User, 12.12.2026: no permit = no payslips; legal ceilings on exemplary damages."""
+
+    def test_no_permit_means_no_payslips(self):
+        text = _text(_export(_computed_ssot(termination_reason="fired", claim_document={
+            "work_permit": "without", "payslips": "received"})))
+        assert "מבלי שהונפקו לתובע תלושי שכר" in text
+        assert "פיצויים לדוגמא לפי סעיף 26" in text
+
+    def test_ceilings(self):
+        from app.export.claim_docx import Ctx, payslip_months
+        ssot = _computed_ssot(termination_reason="fired", claim_document={
+            "payslips": "none", "no_employment_notice": True,
+            "manual_items": {"section_26": 20000111, "notice_law": 99999}})
+        c = Ctx(ssot)
+        months = payslip_months(ssot["input"]["employment_periods"])
+        assert c.manual["notice_law"] == 15000
+        assert c.manual["section_26"] == 5000 * months
+
+    def test_payslip_months(self):
+        from app.export.claim_docx import payslip_months
+        assert payslip_months([{"start": "2023-01-31", "end": "2023-03-01"}]) == 3
+        assert payslip_months([{"start": "2023-01-01", "end": "2023-02-10"},
+                               {"start": "2023-02-20", "end": "2023-04-01"}]) == 4

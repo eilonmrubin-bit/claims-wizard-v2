@@ -196,7 +196,8 @@ SSOT.input {
                                          // הסעיף על דו"חות אגף המת"ש ואת הדיווח החלקי למשרד התמ"ת
     managers: List<{ role: string, name: string }>  // מי ניהל את התובע בשוטף. ריק = מקום למילוי
     payslips: "received" | "none" | "fictitious" | null  // תלושי שכר. none / fictitious = נכלל
-                                         // רכיב פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר. null = לא צוין
+                                         // רכיב פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר. null = לא צוין.
+                                         // work_permit = "without" → תמיד "none" (אין תלושים בהגדרה)
     lodging_place: "sites" | "employer_apartment" | "own_apartment" | null  // היכן לן התובע (סעיף
                                          // עובדות לפני דפוס העבודה; תדירות החזרה הביתה נגזרת מ-lodging_input)
     home_travel_cost: decimal?           // עלות נסיעה הביתה הלוך ושוב. סעיף הנסיעות מפנה לסעיף הזה
@@ -210,7 +211,9 @@ SSOT.input {
                                          // unpaid_wages, prior_notice, unlawful_dismissal,
                                          // section_26, notice_law. נכנסים לכתב התביעה ולסכום שבו בלבד.
                                          // section_26 / notice_law נכללים רק לפי payslips /
-                                         // no_employment_notice; בלי סכום = 5,000 / 15,000
+                                         // no_employment_notice; בלי סכום = 5,000 / 15,000.
+                                         // טווח: notice_law 500–15,000 (סעיף 5(ב)(2)); section_26 500 עד
+                                         // 5,000 לכל חודש עבודה (סעיף 26א(ב)(3), לכל תלוש)
   }
 
   // ═══ תחשיבים חלופיים לשעות נוספות (למשא ומתן בלבד, overtime-calculation/SKILL.md) ═══
