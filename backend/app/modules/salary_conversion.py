@@ -36,12 +36,27 @@ def _time_diff_hours(start: time, end: time) -> Decimal:
     return Decimal(diff) / Decimal(60)
 
 
+# Last effective period averaged and its result. The average is constant per EP and is
+# asked for once per month: for a cyclic pattern over years that walked every day of the
+# period ~130 times. The EP object itself is kept, so its identity cannot be reused.
+_avg_cache: tuple[EffectivePeriod, tuple[Decimal, Decimal]] | None = None
+
+
 def _compute_pattern_avg_hours(ep: EffectivePeriod) -> tuple[Decimal, Decimal]:
     """Compute avg hours per day and per shift from the EP's weekly pattern.
 
     Returns (avg_hours_per_day, avg_hours_per_shift).
     Both are constant for the entire EP.
     """
+    global _avg_cache
+    if _avg_cache is not None and _avg_cache[0] is ep:
+        return _avg_cache[1]
+    result = _pattern_avg_hours(ep)
+    _avg_cache = (ep, result)
+    return result
+
+
+def _pattern_avg_hours(ep: EffectivePeriod) -> tuple[Decimal, Decimal]:
     total_hours = Decimal("0")
     total_shifts = 0
 

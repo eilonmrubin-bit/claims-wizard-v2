@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .calc_fingerprint import calc_fingerprint
 
 # Files saved before versions were unified carry this fixed format marker instead of a
 # program version. They come from the 0.8 line and open normally (recalculated).
@@ -222,6 +223,8 @@ def save_case(
             case_data["cache"] = {
                 "input_hash": input_hash,
                 "computed_at": cache.get("computed_at", now.isoformat()),
+                # Results are stored only while they are current: they come from this calculation
+                "calc_fingerprint": calc_fingerprint(),
                 # Results from before 0.17 still carry the internal daily records: not stored again
                 "ssot": _serialize_for_json(
                     {k: v for k, v in cache["ssot"].items() if k != "daily_records"}
@@ -275,7 +278,8 @@ def load_case(case_id: str) -> LoadResult:
         return LoadResult(success=False, error=f"Error reading case: {e}")
 
     # Version check (claims-wizard-spec "קובץ תיק"): a newer program's file is refused,
-    # another major version warns, and any other version difference recalculates.
+    # another major version warns. Stored results are recalculated only when the calculation
+    # changed since they were saved (calc fingerprint); files without one go by the version.
     saved_with = file_app_version(case_data)
     current = parse_version(__version__)
     if saved_with > current:
@@ -287,13 +291,18 @@ def load_case(case_id: str) -> LoadResult:
             f"הלקוח נשמר בגרסה {version_text(saved_with)} של התוכנה, שאינה תואמת במלואה לגרסה הנוכחית. "
             "מומלץ לבדוק את הנתונים לפני החישוב."
         )
-    version_changed = saved_with != current
+    cache = case_data.get("cache")
+    current_fp = calc_fingerprint()
+    saved_fp = cache.get("calc_fingerprint") if isinstance(cache, dict) else None
+    if current_fp and saved_fp:
+        version_changed = saved_fp != current_fp
+    else:
+        version_changed = saved_with != current
 
     input_data = case_data.get("input")
     if not input_data:
         return LoadResult(success=False, error="Case file has no input data")
 
-    cache = case_data.get("cache")
     needs_recalculation = True
 
     if cache and not version_changed:
