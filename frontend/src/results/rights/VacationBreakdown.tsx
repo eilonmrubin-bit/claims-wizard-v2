@@ -469,7 +469,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
           {yearTable(expiredYears)}
         </ExpiredDrawer>
       )}
-      {yearTable(activeYears)}
+      {(activeYears.length > 0 || expiredYears.length === 0) && yearTable(activeYears)}
       <PartialNotes
         windowStart={vacationWindow?.effective_window_start}
         rows={activeYears.filter(isYearPartiallyClaimable).map(y => ({

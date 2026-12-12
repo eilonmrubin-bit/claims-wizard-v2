@@ -18,7 +18,7 @@ export const buildTheme = (mode: ColorMode) => ({
         colorBorderSecondary: '#3A3F48',
         colorError: '#F97066',
         colorWarning: '#FDB022',
-        colorSuccess: '#32D583',
+        colorSuccess: '#B5BBC2',
         borderRadius: 6,
         fontFamily: 'var(--ui-font)', // the font chosen in Settings (PreferencesProvider)
       }
@@ -34,7 +34,7 @@ export const buildTheme = (mode: ColorMode) => ({
         colorBorderSecondary: '#D0D5DD',
         colorError: '#C4320A',
         colorWarning: '#B54708',
-        colorSuccess: '#039855',
+        colorSuccess: '#4A5057',
         borderRadius: 6,
         fontFamily: 'var(--ui-font)', // the font chosen in Settings (PreferencesProvider)
       },

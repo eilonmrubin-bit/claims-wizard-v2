@@ -411,8 +411,8 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
         <div data-nav-label="פרטי העסקה וותק" style={{ marginBottom: 24 }}><EmploymentDetails employment={total_employment} seniority={seniority_totals} /></div>
       )}
 
-      {/* Export buttons */}
-      <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+      {/* JSON export buttons: developer tools, shown only when switched on in Settings */}
+      {prefs.show_dev_tools && <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
         <Button
           size="small"
           icon={<DownloadOutlined />}
@@ -435,7 +435,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
         >
           ייצוא כל נתוני החישוב (למפתחים)
         </Button>
-      </div>
+      </div>}
     </div>
     </LegalIndustryContext.Provider>
   );
