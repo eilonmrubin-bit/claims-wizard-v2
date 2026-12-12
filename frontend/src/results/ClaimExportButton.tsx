@@ -7,11 +7,12 @@
  */
 
 import { useState } from 'react';
-import { Button, message } from 'antd';
+import { Button, Modal, message } from 'antd';
 import { FileWordOutlined } from '@ant-design/icons';
 import type { SSOTInput } from '../types';
 import { exportAndOpen, partiesTitle, safeFileName, withCurrentDetails, formNames } from './exportDelivery';
 import { ShowInFolderButton } from './ShowInFolderButton';
+import { endedOverSevenYearsAgo, SEVEN_YEARS_WARNING } from './claimWarnings';
 
 type ClaimSource = { ssot: { input?: object } & object; input?: SSOTInput };
 
@@ -48,6 +49,18 @@ export const ClaimExportButton: React.FC<Props> = ({ ssot: givenSsot, input: giv
       const source = givenSsot ? { ssot: givenSsot, input: givenInput } : await load?.();
       if (!source) return;
       const { ssot, input } = source;
+      // Work that ended more than 7 years before filing: warn, then export as asked (user, 12.12.2026)
+      if (endedOverSevenYearsAgo((input ?? ssot.input) as Parameters<typeof endedOverSevenYearsAgo>[0])) {
+        const go = await new Promise<boolean>(resolve => Modal.confirm({
+          title: 'העבודה הסתיימה לפני יותר מ-7 שנים',
+          content: SEVEN_YEARS_WARNING,
+          okText: 'הפק בכל זאת',
+          cancelText: 'ביטול',
+          onOk: () => resolve(true),
+          onCancel: () => resolve(false),
+        }));
+        if (!go) return;
+      }
       const merged = withCurrentDetails(ssot, input);
       await exportAndOpen(
         '/export/claim',
