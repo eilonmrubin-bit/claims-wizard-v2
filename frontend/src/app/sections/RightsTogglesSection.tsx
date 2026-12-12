@@ -94,6 +94,12 @@ export default function RightsTogglesSection({
           <Radio.Button value="not_working">לא עובד/ת</Radio.Button>
           <Radio.Button value="working">עובד/ת</Radio.Button>
         </Radio.Group>
+        {formData.industry === 'halls'
+          && formData.right_specific_inputs?.family_allowance?.spouse_status === 'working' && (
+          <div style={{ marginTop: 6, color: 'var(--c-text-2)' }}>
+            באולמות וגני אירועים תוספת המשפחה משולמת רק כשבן/בת הזוג לא עובד/ת, ולכן היא לא תיתבע.
+          </div>
+        )}
       </Form.Item>
     )}
     {/* Row 3: Training fund Collapse with toggle in header */}
