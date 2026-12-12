@@ -33,7 +33,14 @@ export const ClaimExportButton: React.FC<Props> = ({ ssot: givenSsot, input: giv
 
   // Names as in the form now (the results keep the names of the last calculation)
   const names = formNames(givenInput);
-  const fileName = safeFileName(partiesTitle('כתב תביעה', names.worker || workerName, names.defendant || defendantName, names.caseName || caseName), '.docx');
+  // Named by the client, as the Excel files and the saved-clients list (user, 12.12.2026); the
+  // parties when the client has no name
+  const ssotCaseName = (givenSsot?.input as { case_metadata?: { case_name?: string } } | undefined)?.case_metadata?.case_name?.trim();
+  const clientName = names.caseName || caseName?.trim() || ssotCaseName;
+  const fileName = safeFileName(
+    clientName ? `כתב תביעה - ${clientName}` : partiesTitle('כתב תביעה', names.worker || workerName, names.defendant || defendantName),
+    '.docx',
+  );
 
   const exportClaim = async () => {
     setBusy(true);
