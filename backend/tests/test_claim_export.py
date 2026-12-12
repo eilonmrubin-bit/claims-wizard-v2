@@ -204,11 +204,21 @@ class TestClaimExport:
         # the form's default answer is "בביתו" (user, 13.12.2026)
         assert "התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, ועל חשבונו." in text
         # a daily fare entered on the form (user, 13.12.2026)
-        text = _text(_export(_computed_ssot(termination_reason="fired", industry="wood", travel_daily_fare=18.5)))
-        assert ("התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, בעלות יומית של 18.50 ₪, ועל חשבונו."
+        text = _text(_export(_computed_ssot(termination_reason="fired", industry="wood", travel_daily_fare=28.5)))
+        assert ("התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, בעלות יומית של 28.50 ₪, ועל חשבונו."
                 in text)
         assert ("בהתאם לסעיף 16 לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה במחירי התחבורה הציבורית, עד ארבע "
-                "נסיעות ביום, בסך 18.50 ₪ ליום עבודה, וסה\"כ:" in text)
+                "נסיעות ביום, בסך 28.50 ₪ ליום עבודה, וסה\"כ:" in text)
+        # a fare below the general rate: the general rate, explained (user, 13.12.2026)
+        low = _computed_ssot(termination_reason="fired", industry="wood", travel_daily_fare=5)
+        tr = low["rights_results"]["travel"]
+        assert not tr["actual_fare"]
+        assert all(float(m["claim_amount"]) / float(m["travel_days"]) > 5
+                   for m in tr["monthly_breakdown"] if float(m["travel_days"]) > 0)
+        text = _text(_export(low))
+        assert ("עלות הנסיעה היומית של התובע עמדה על 5.00 ₪. ואולם, על הצדדים חל גם צו ההרחבה הכללי במשק בדבר "
+                "השתתפות המעביד בהוצאות נסיעה לעבודה, ובכל תקופת התביעה הסכום הקבוע בו גבוה מעלות זו. משכך, "
+                "זכאי התובע לגבוה מבין השניים, בסך " in text)
 
     def test_case_facts_not_stated_stay_as_placeholders(self):
         text = _text(_export(_computed_ssot(termination_reason="fired")))

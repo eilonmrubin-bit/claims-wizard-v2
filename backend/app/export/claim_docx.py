@@ -1912,10 +1912,21 @@ class Builder(PeriodSections):
             rates = (f"{money(tr_runs[0][1])} ₪ ליום עבודה" if tr_runs else "[דמי נסיעה ליום] ₪ ליום עבודה") + "".join(
                 f", ומיום {fmt_date(x[0])} – {money(x[1])} ₪" for x in tr_runs[1:])
             # actual fare entered (wood / agriculture / gardening): the order's section (user, 13.12.2026)
-            source = self.ACTUAL_FARE_SOURCE.get(c.industry) if tr.get("actual_fare") else None
-            if source:
+            fare = c.inp.get("travel_daily_fare")
+            fare = float(fare) if fare not in (None, "") and float(fare) > 0 else None
+            source = self.ACTUAL_FARE_SOURCE.get(c.industry) if fare else None
+            if source and tr_runs and all(abs(x[1] - fare) < 0.005 for x in tr_runs):
                 new.append(self.item(f"בהתאם ל{source[0]} לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה {source[1]}, "
                                      f"בסך {rates}, וסה\"כ:"))
+            elif source:
+                # the general order's rate is higher on some or all days (user, 13.12.2026)
+                part = ("בכל תקופת התביעה" if not any(abs(x[1] - fare) < 0.005 for x in tr_runs)
+                        else "בחלק מתקופת התביעה")
+                new.append(self.item(
+                    f"בהתאם ל{source[0]} לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה {source[1]}. עלות הנסיעה "
+                    f"היומית של התובע עמדה על {money(fare)} ₪. ואולם, על הצדדים חל גם צו ההרחבה הכללי במשק בדבר "
+                    f"השתתפות המעביד בהוצאות נסיעה לעבודה, ו{part} הסכום הקבוע בו גבוה מעלות זו. משכך, זכאי "
+                    f"התובע לגבוה מבין השניים, בסך {rates}, וסה\"כ:"))
             else:
                 new.append(self.item(f"בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך {rates}, וסה\"כ:"))
             new += [self.calc_line((f"{self.run_label(tr_runs, k)}: " if len(tr_runs) > 1 else "")
