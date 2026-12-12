@@ -1,16 +1,20 @@
 """Layout building blocks for the Excel appendix: styles, table sheet, context."""
 
 import calendar
+import json
 import math
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, Callable
 
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.hyperlink import Hyperlink
 from openpyxl.worksheet.properties import PageSetupProperties
 
 # ---------------------------------------------------------------------------
@@ -48,11 +52,64 @@ FMT_NUM2 = '#,##0.00'
 FMT_INT = '#,##0'
 FMT_PCT = '0.00%'
 FMT_PCT0 = '0%'
+FMT_FRAC = '0.0000'  # a share of a year as a decimal (user, 12.12.2026)
 FMT_DATE = 'dd.mm.yyyy'
 FMT_MONTH = '[$-40D]mmmm yyyy'
 
 TERMINATION = {"fired": "פוטר", "resigned_as_fired": "התפטר בדין מפוטר", "resigned": "התפטר"}
 INDUSTRY = {"general": "כללי", "construction": "בניין", "cleaning": "ניקיון", "agriculture": "חקלאות", "metal": "מתכת, חשמל ואלקטרוניקה", "wood": "עץ (עד 20 עובדים)", "wood_large": "עץ (מעל 20 עובדים)", "garages": "מוסכים", "gardening": "גננות ונוי", "halls": "אולמות וגני אירועים"}
+# The law / extension order of every right: a JSON copy of the results' legal-source map
+# (frontend/src/legal/sources.ts; frontend test sourcesExport.test.ts keeps them identical)
+_LEGAL_JSON = Path(__file__).parent / "templates" / "legal_sources.json"
+_LEGAL_CACHE: dict = {}
+
+# right_id -> topic in the map
+RIGHT_TOPIC = {"salary_completion": "salary", "meal_allowance": "meal_allowance"}
+
+
+def legal_line(topic: str, industry: str | None) -> str | None:
+    """'הזכות מחושבת מכוח: <sources>.' for a topic and industry; None when the map has none."""
+    if not _LEGAL_CACHE:
+        _LEGAL_CACHE.update(json.loads(_LEGAL_JSON.read_text(encoding="utf-8")))
+    t = _LEGAL_CACHE.get(topic)
+    if not t:
+        return None
+    extra = (t.get("byIndustry") or {}).get(industry or "general") or []
+    keys = {x["key"] for x in extra}
+    items = [x for x in t["general"] if x["key"] not in keys] + extra
+    # Sections of the same statute or order are listed together: "סעיפים 2(א), 16(א) לחוק ..."
+    laws: dict[str, list[str]] = {}
+    for x in items:
+        for part in x["source"].split("; "):
+            m = re.match(r"^(?:סעיף|סעיפים) (.+?) ל((?:חוק|צו|תקנות|הסכם).+)$", part) or \
+                re.match(r"^(תקנה .+?) ל((?:תקנות).+)$", part)
+            law, sec = (m.group(2), m.group(1)) if m else (part, None)
+            secs = laws.setdefault(law, [])
+            if sec and sec not in secs:
+                secs.append(sec)
+    out = []
+    for law, secs in laws.items():
+        if not secs:
+            out.append(law)
+        else:
+            many = len(secs) > 1 or " ו-" in secs[0] or "–" in secs[0]
+            word = "" if secs[0].startswith("תקנה") else ("סעיפים " if many else "סעיף ")
+            out.append(f"{word}{', '.join(secs)} ל{law}")
+    return f"הזכות מחושבת מכוח: {'; '.join(out)}." if out else None
+
+
+# The extension order a table comes from (user, 12.12.2026: name the industry, or the general order)
+_ORDER_INDUSTRY = {"construction": "הבנייה", "cleaning": "הניקיון", "agriculture": "החקלאות",
+                   "metal": "המתכת, החשמל והאלקטרוניקה", "wood": "העץ (עד 20 עובדים)",
+                   "wood_large": "העץ (מעל 20 עובדים)", "garages": "המוסכים", "gardening": "הגננות והנוי",
+                   "halls": "האולמות וגני האירועים"}
+
+
+def order_name(industry: str | None) -> str:
+    ind = _ORDER_INDUSTRY.get(industry or "general")
+    return f"צו ההרחבה בענף {ind}" if ind else "צו ההרחבה הכללי"
+
+
 WEEKDAY_HE = {"Sunday": "ראשון", "Monday": "שני", "Tuesday": "שלישי", "Wednesday": "רביעי",
               "Thursday": "חמישי", "Friday": "שישי", "Saturday": "שבת"}
 
@@ -135,12 +192,31 @@ class RightSheet:
         ws.cell(1, 1, f"{self.prefix} – {self.title}").font = F_TITLE
         parties_cell(ws.cell(2, 1), self.ctx.case_line)
         r = 3
+        # The explanation paragraph has a heading (user, 12.12.2026)
+        if self.ctx.rules_heading:
+            ws.cell(r, 1, "כללי חישוב זכות").font = F_BOLD
+            r += 1
         for line in method:
             c = ws.cell(r, 1, line)
             c.font = F_BODY
             r += 1
+        # The law or order the right is calculated under (user, 12.12.2026)
+        rid = self.ctx.current_right
+        law = legal_line(RIGHT_TOPIC.get(rid, rid), self.ctx.inp.get("industry")) if rid else None
+        if law:
+            ws.cell(r, 1, law).font = F_BODY
+            r += 1
         if limitation:
             ws.cell(r, 1, limitation).font = F_BODY
+            r += 1
+        # Every right links to the full salary calculation; the link selects the column it uses
+        if self.ctx.salary_links:
+            from .salary_sheet import COMPONENT, COMPONENT_NAME
+            comp = COMPONENT.get(self.name, "")
+            what = f": {COMPONENT_NAME[comp]}" if comp else ""
+            c = ws.cell(r, 1, f"תחשיב השכר המלא{what} – גיליון \"תחשיב שכר\"")
+            c.hyperlink = Hyperlink(ref=c.coordinate, location=self.ctx.salary_links[comp])
+            c.font = F_LINK
             r += 1
         self.row = r + 1
 
@@ -353,7 +429,16 @@ class RightSheet:
         ws = self.ws
         c0 = len(self.cols) + 2
         r = self.header_rows[0]
-        ws.cell(r - 1, c0, title).font = F_BOLD
+        # The title names the law or order the values come from: it wraps over the table's width
+        t = ws.cell(r - 1, c0, title)
+        t.font = F_BOLD
+        t.alignment = Alignment(horizontal="right", vertical="bottom", wrap_text=True, readingOrder=2)
+        if len(heads) > 1:
+            ws.merge_cells(start_row=r - 1, start_column=c0, end_row=r - 1, end_column=c0 + len(heads) - 1)
+        width = 12 + 11 * (len(heads) - 1)
+        lines = max(1, math.ceil(len(title) * 1.15 / width))
+        cur = ws.row_dimensions[r - 1].height or 15
+        ws.row_dimensions[r - 1].height = max(cur, 15 * lines + 4)
         refs: list[list[str]] = []
         for i, row in enumerate([heads] + rows):
             head = i == 0
@@ -466,6 +551,9 @@ class Ctx:
         self.s = ssot
         self.prefix = prefix              # title of every sheet: "נספח חישובים – שעות נוספות"
         self.keep_expired = keep_expired  # show time-barred rows (shaded) instead of leaving them out
+        self.current_right: str | None = None  # right being built (its legal source line)
+        self.rules_heading = True         # "כללי חישוב זכות" above each sheet's explanation
+        self.salary_links: dict[str, str] = {}  # component -> range in "תחשיב שכר" (salary_sheet)
         self.inp = ssot["input"]
         self.filter_period = filter_period
         pd = self.inp.get("personal_details") or {}

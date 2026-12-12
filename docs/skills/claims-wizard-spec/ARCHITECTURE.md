@@ -176,7 +176,7 @@
    אפס חישובים — הכל מה-SSOT
 
 ייצוא
-   Excel: נספח חישובים (backend/app/export/, POST /export/excel) — ריכוז + גיליון לכל זכות,
+   Excel: נספח חישובים (backend/app/export/, POST /export/excel) — סיכום + תחשיב שכר + גיליון לכל זכות,
    כל סכום נוסחה, אפס חישובים משפטיים (הכל מה-SSOT). PDF: עתידי
    Excel: פירוט חישובים לתצהיר (POST /export/excel/detailed) — קובץ נפרד, שעות נוספות לפי משמרת
    Excel: תחשיב חלופי לשעות נוספות (POST /export/excel/alternatives) — למשא ומתן בלבד
