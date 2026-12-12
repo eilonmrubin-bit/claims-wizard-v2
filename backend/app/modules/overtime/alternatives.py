@@ -1,24 +1,16 @@
-"""Overtime alternative calculations (תחשיבים חלופיים) — negotiation figures only.
+"""The alternative calculation (תחשיב חלופי) for overtime.
 
-The legal overtime (stage 8) stays the claim figure. Each alternative re-prices the
-stage-8 pricing rows with three independent choices (hourly basis, claim scope,
-monthly overtime cap). Nothing here changes the legal result or the claim summary.
+The regular overtime (stage 8) stays the claim figure. The alternative calculation, run
+separately (SSOTInput.alternative), re-prices the stage-8 pricing rows with three
+independent choices (hourly basis, claim scope, monthly overtime cap).
 
 See docs/skills/overtime-calculation/SKILL.md §Alternative Calculations.
 """
 
-from datetime import date
 from decimal import Decimal
 
-from app.ssot import (
-    OvertimeAlternativeInput,
-    OvertimeAlternativeMonth,
-    OvertimeAlternativeResult,
-    Shift,
-)
-from app.modules.limitation import filter_monthly_results
+from app.ssot import AlternativeInput, Shift
 
-MAX_ALTERNATIVES = 3
 MAX_MONTHLY_OT_CAP = Decimal("60")  # Wage Protection Law amendment 24, sec. 26ב
 
 Month = tuple[int, int]
@@ -73,95 +65,34 @@ def _hourly_ratios(
     return ratios
 
 
-def compute_alternative(
-    alternative: OvertimeAlternativeInput,
-    shifts: list[Shift],
-    effective_window_start: date | None,
-    filing_date: date | None,
-    claim_total_after_deductions: Decimal,
-    overtime_after_deductions: Decimal,
-    overtime_deduction: Decimal = Decimal("0"),
-    employed_ranges: list[tuple[date, date]] | None = None,
-) -> OvertimeAlternativeResult:
-    """Price one alternative from the stage-8 pricing rows."""
+def apply_alternative_pricing(alternative: AlternativeInput, shifts: list[Shift]) -> list[Shift]:
+    """Main function: re-price every stage-8 pricing row by the alternative's options.
+
+    Per row: hours → counted hours (monthly cap, tier 1/2 only), hourly wage → × ratio (pay
+    spread over the hours worked), claim multiplier − 1 for unpaid-base rows when only the
+    premium is claimed; claim_amount = wage × multiplier × hours. The shift's claim_amount is
+    the sum, so the monthly breakdown, limitation and every export follow.
+    """
     cap = alternative.monthly_ot_cap
     if cap is not None:
         cap = min(max(cap, Decimal("0")), MAX_MONTHLY_OT_CAP)
-    ot_hours, factors = _cap_factors(shifts, cap)
-    ratios = (
-        _hourly_ratios(shifts, factors)
-        if alternative.hourly_basis == "actual_hours" else {}
-    )
+    _, factors = _cap_factors(shifts, cap)
+    ratios = _hourly_ratios(shifts, factors) if alternative.hourly_basis == "actual_hours" else {}
     premium_only = alternative.claim_scope == "premium_only"
-
-    amounts: dict[Month, Decimal] = {m: Decimal("0") for m in ot_hours}
     for sh in shifts:
-        if sh.assigned_day is None:
+        if sh.assigned_day is None or not sh.pricing_breakdown:
             continue
         month = (sh.assigned_day.year, sh.assigned_day.month)
         factor = factors.get(month, Decimal("1"))
         ratio = ratios.get((sh.effective_period_id, month), Decimal("1"))
-        for row in sh.pricing_breakdown or []:
-            mult = row.claim_multiplier
+        total = Decimal("0")
+        for row in sh.pricing_breakdown:
+            row.hours = _counted(row, factor)
+            row.hourly_wage = row.hourly_wage * ratio
             if premium_only and row.unpaid_base:
-                mult -= Decimal("1")
-            amounts[month] += row.hourly_wage * ratio * mult * _counted(row, factor)
-
-    monthly = [
-        OvertimeAlternativeMonth(
-            month=m,
-            claim_amount=amounts[m],
-            ot_hours=ot_hours[m],
-            ot_hours_counted=ot_hours[m] * factors[m],
-        )
-        for m in sorted(amounts)
-    ]
-    total = sum((mb.claim_amount for mb in monthly), Decimal("0"))
-    if effective_window_start is not None and filing_date is not None:
-        after_limitation, _, _ = filter_monthly_results(
-            {mb.month: mb.claim_amount for mb in monthly}, effective_window_start, filing_date,
-            employed_ranges,
-        )
-    else:
-        after_limitation = total
-
-    # Overtime already paid (deductions_input) is offset exactly as in the legal claim
-    after_deductions = max(after_limitation - overtime_deduction, Decimal("0"))
-
-    return OvertimeAlternativeResult(
-        id=alternative.id,
-        name=alternative.name,
-        hourly_basis=alternative.hourly_basis,
-        claim_scope=alternative.claim_scope,
-        monthly_ot_cap=cap,
-        total_claim=total,
-        after_limitation=after_limitation,
-        after_deductions=after_deductions,
-        ot_hours_total=sum((mb.ot_hours for mb in monthly), Decimal("0")),
-        ot_hours_counted=sum((mb.ot_hours_counted for mb in monthly), Decimal("0")),
-        claim_total_with_alternative=(
-            claim_total_after_deductions - overtime_after_deductions + after_deductions
-        ),
-        monthly_breakdown=monthly,
-    )
-
-
-def compute_overtime_alternatives(
-    alternatives: list[OvertimeAlternativeInput],
-    shifts: list[Shift],
-    effective_window_start: date | None,
-    filing_date: date | None,
-    claim_total_after_deductions: Decimal,
-    overtime_after_deductions: Decimal,
-    overtime_deduction: Decimal = Decimal("0"),
-    employed_ranges: list[tuple[date, date]] | None = None,
-) -> list[OvertimeAlternativeResult]:
-    """Main function: price every alternative (at most 3)."""
-    return [
-        compute_alternative(
-            alt, shifts, effective_window_start, filing_date,
-            claim_total_after_deductions, overtime_after_deductions, overtime_deduction,
-            employed_ranges,
-        )
-        for alt in alternatives[:MAX_ALTERNATIVES]
-    ]
+                row.claim_multiplier -= Decimal("1")
+                row.unpaid_base = False
+            row.claim_amount = row.hourly_wage * row.claim_multiplier * row.hours
+            total += row.claim_amount
+        sh.claim_amount = total
+    return shifts

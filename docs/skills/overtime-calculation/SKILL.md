@@ -476,11 +476,15 @@ Only for a salary tier marked global (`is_global`, salary-conversion/SKILL.md). 
 
 ---
 
-## Alternative Calculations (תחשיבים חלופיים) — החלטת המשתמש, 09.12.2026
+## Alternative Calculations (תחשיב חלופי) — החלטות המשתמש, 09.12.2026 ו-13.12.2026
 
-**Purpose:** settlement negotiation only. The legal calculation above stays the claim figure everywhere (results, summary, Word claim, Excel appendix). Alternatives are extra figures shown beside it, **never** added to the claim summary, the Word claim or the court appendix.
+**Purpose:** an extra calculation beside the claim. The legal calculation above stays the claim figure everywhere (results, summary, Word claim, Excel appendix, affidavit details). The alternative is never saved as the claim and never reaches the Word claim or the court appendix (the export endpoints refuse an SSOT computed with an alternative).
 
-**Input:** `SSOT.input.overtime_alternatives` — up to 3 entries (ssot/SKILL.md). Each entry combines three independent choices:
+**Wording rule (user, 13.12.2026):** no user-facing text (screen, Excel, guide, help) says what the alternative is for ("משא ומתן"), and no warning line, tag or sentence says it is not part of the claim: it may be shown to the judge or the parties.
+
+**Where (user, 13.12.2026):** not in the input form. On the results page a tab at the right edge ("תחשיב חלופי") opens a collapsible side panel (right) with every option: net as gross (salary-conversion/SKILL.md, only with a net tier) and the three overtime choices below. "הצג תחשיב חלופי" runs `/calculate` with `SSOTInput.alternative` and shows an alternative results page (title "תחשיב חלופי", the options, the regular total vs. this total and the difference, "חזרה לחישוב הרגיל"). Export: Excel only ("תחשיב חלופי לאקסל", POST /export/excel/alternatives = the appendix sheets with prefix "תחשיב חלופי" and the options in the summary sheet). One alternative at a time; nothing is saved.
+
+**Input:** `SSOT.input.alternative` (ssot/SKILL.md): `net_as_gross`, and:
 
 | Choice | Options |
 |---|---|
@@ -488,10 +492,10 @@ Only for a salary tier marked global (`is_global`, salary-conversion/SKILL.md). 
 | `claim_scope` — what is claimed | `"legal"`: as stage 8 (base + premium for unpaid hours of global pay). `"premium_only"`: premium only, the base is treated as paid (removes the +100% of `unpaid_base` rows). |
 | `monthly_ot_cap` — hours | `null`: all hours. A number N (0 < N ≤ 60): at most N overtime hours per calendar month — Wage Protection Law amendment 24, sec. 26ב (presumption up to 60 overtime hours a month without an attendance record). The user may enter fewer hours than 60 (e.g. the worker's own version). |
 
-**Algorithm (deterministic, per stage-8 pricing row of every shift):**
+**Algorithm (deterministic, per stage-8 pricing row of every shift; applied after every other right was computed, so only overtime changes):**
 
 ```
-month(shift) = (assigned_day.year, assigned_day.month)          // same key as monthly_breakdown
+month(shift) = (assigned_day.year, assigned_day.month)
 
 // 1. Hours cap — per calendar month, across all effective periods
 ot_hours(month) = Σ row.hours where row.tier ∈ {1, 2}           // incl. rest-window tier 1/2
@@ -505,26 +509,17 @@ paid_hours   = Σ row.hours            where not row.unpaid_base      // hours t
 unpaid_hours = Σ counted_hours(row)   where row.unpaid_base          // after the cap
 ratio = paid_hours / (paid_hours + unpaid_hours)   if hourly_basis == "actual_hours" and paid_hours + unpaid_hours > 0
       = 1                                          otherwise
-hourly(row) = row.hourly_wage × ratio
 // Monthly global 10,000 ₪, 300 hours in a month, 118 of them overtime: 10,000/182 × 182/300 = 10,000/300.
-// Pay that is not global has no unpaid_base rows → ratio = 1 (its hourly rate is already per hour worked).
-// No minimum-wage floor: this is a negotiation figure, not the law.
+// No minimum-wage floor.
 
-// 3. Claim multiplier
-mult(row) = row.claim_multiplier − (1 if claim_scope == "premium_only" and row.unpaid_base else 0)
-
-amount(row) = hourly(row) × mult(row) × counted_hours(row)
+// 3. The row is re-priced in place
+row.hours = counted_hours(row); row.hourly_wage ×= ratio
+if claim_scope == "premium_only" and row.unpaid_base: row.claim_multiplier −= 1; row.unpaid_base = false
+row.claim_amount = row.hourly_wage × row.claim_multiplier × row.hours
+shift.claim_amount = Σ row.claim_amount
 ```
 
-**Limitation:** each alternative's monthly amounts are filtered by the same general limitation window as the legal overtime (`filter_monthly_results`).
-
-**Deductions:** overtime already paid (`deductions_input.overtime`) is offset as in the legal claim: `after_deductions = max(after_limitation − paid, 0)`.
-
-**Output:** `SSOT.overtime_alternatives` (ssot/SKILL.md, layer 7): per alternative the monthly breakdown, total before / after limitation / after deductions, hours counted, and `claim_total_with_alternative` = `claim_summary.total_after_deductions − overtime.after_deductions + alternative.after_deductions` (the whole claim if overtime were settled on this alternative).
-
-**Wording rule (user, 13.12.2026):** no user-facing text (screen, Excel, guide, help) says the alternatives are for negotiation ("משא ומתן"), and neither the screen nor the Excel file carries any warning line, tag or sentence saying they are not part of the claim: they may be shown to the judge or the parties ("שלא יהיה חשד").
-
-**Display:** results → section "תחשיבים חלופיים" after the rights (12.12.2026: moved out of the overtime card; the net/gross alternative of salary-conversion/SKILL.md comes first, then these): legal vs. each alternative (amount after limitation, difference, % of the legal amount, whole claim with the alternative). Export: a separate Excel file, never inside the calculation appendix.
+The overtime result is rebuilt from the re-priced shifts; limitation, deductions (overtime already paid) and the summary follow as in the claim.
 
 ---
 

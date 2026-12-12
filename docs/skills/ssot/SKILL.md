@@ -219,14 +219,14 @@ SSOT.input {
                                          // 5,000 לכל חודש עבודה (סעיף 26א(ב)(3), לכל תלוש)
   }
 
-  // ═══ תחשיבים חלופיים לשעות נוספות (למשא ומתן בלבד, overtime-calculation/SKILL.md) ═══
-  overtime_alternatives: List<{          // עד 3. ריק = אין חלופות
-    id: string
-    name: string                         // "חלופה 1"
+  // ═══ תחשיב חלופי (overtime-calculation/SKILL.md §Alternative Calculations) ═══
+  alternative: {                         // null = החישוב הרגיל (התביעה). נבחר בסרגל הצדדי בתוצאות,
+                                         // לא נשמר, לא לכתב התביעה ולא לנספח (overtime-calculation/SKILL.md)
+    net_as_gross: bool                   // שכר נטו נחשב כברוטו, בלי 12% (salary-conversion/SKILL.md)
     hourly_basis: "legal" | "actual_hours"
     claim_scope: "legal" | "premium_only"
-    monthly_ot_cap: decimal?             // null = כל השעות. 0 < N ≤ 60 (תיקון 24)
-  }>
+    monthly_ot_cap: decimal?             // null = כל השעות; 0 < N <= 60
+  }?
 
   // ═══ קליטה מכלי חיצוני (למשל בוט ווטסאפ). אופציונלי. נשמר ומוצג בלבד ═══
   // לא נכנס ל-SSOTInput בצד השרת ולא משפיע על החישוב. נשמר כפי שהוא בקובץ הלקוח
@@ -782,52 +782,6 @@ SSOT.claim_summary: {
   }
 }
 ```
-
----
-
-### תחשיבים חלופיים לשעות נוספות (לא חלק מהסיכום)
-
-```
-SSOT.overtime_alternatives: List<{
-  id: string
-  name: string
-  hourly_basis: string                   // מהקלט
-  claim_scope: string
-  monthly_ot_cap: decimal?
-  total_claim: decimal                   // לפני התיישנות
-  after_limitation: decimal              // אחרי התיישנות (אותו חלון כמו שעות נוספות)
-  after_deductions: decimal              // פחות שעות נוספות ששולמו (deductions_input.overtime), לא פחות מ-0
-  ot_hours_total: decimal                // שעות נוספות (דרגה 1/2) לפני תקרה
-  ot_hours_counted: decimal              // אחרי תקרה
-  claim_total_with_alternative: decimal  // סך התביעה אם שעות נוספות לפי החלופה
-  monthly_breakdown: List<{
-    month: (int, int)
-    claim_amount: decimal
-    ot_hours: decimal                    // לפני תקרה
-    ot_hours_counted: decimal            // אחרי תקרה
-  }>
-}>
-```
-
-**לעולם לא** נכנס ל-claim_summary, לכתב התביעה או לנספח החישובים.
-
-### תחשיב חלופי נטו כברוטו (לא חלק מהסיכום)
-
-```
-SSOT.net_as_gross_alternative: {         // null כשאין מדרגת שכר נטו (salary-conversion/SKILL.md)
-  total_legal: decimal                   // claim_summary.total_after_deductions
-  total_alternative: decimal             // אותו תיק, כשהנטו נחשב כברוטו (בלי 12%)
-  difference: decimal                    // total_alternative − total_legal
-  per_right: List<{
-    right_id: string
-    name: string
-    legal: decimal                       // after_deductions בתביעה
-    alternative: decimal                 // after_deductions בחלופה
-  }>
-}?
-```
-
-**לעולם לא** נכנס ל-claim_summary, לכתב התביעה או לנספח החישובים.
 
 ---
 

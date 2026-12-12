@@ -17,14 +17,14 @@ import {
   DownloadOutlined,
   ArrowUpOutlined,
 } from '@ant-design/icons';
-import type { SSOTInput } from './types';
-import type { ClaimSummary, NetAsGrossAlternative, OvertimeAlternativeResult, OvertimeResult, ShiftData, WeekData, HolidaysResult, SeveranceResult, RecreationResult, VacationResult, PensionResult, TrainingFundResult, TravelResult, MealAllowanceResult, SeniorityBonusResult, IndustryAllowanceResult, LimitationResults, TotalEmployment, SeniorityTotals, DeductionResult, EffectivePeriodData, PeriodMonthRecord, MonthAggregate } from './results/types';
+import type { AlternativeOptions, SSOTInput } from './types';
+import { AlternativeHeader } from './results/AlternativeHeader';
+import type { ClaimSummary, OvertimeResult, ShiftData, WeekData, HolidaysResult, SeveranceResult, RecreationResult, VacationResult, PensionResult, TrainingFundResult, TravelResult, MealAllowanceResult, SeniorityBonusResult, IndustryAllowanceResult, LimitationResults, TotalEmployment, SeniorityTotals, DeductionResult, EffectivePeriodData, PeriodMonthRecord, MonthAggregate } from './results/types';
 import { SummaryCard } from './results/SummaryCard';
 import { RightsTable } from './results/RightsTable';
 import { SalaryBreakdown } from './results/SalaryBreakdown';
 import { JobScopeDisplay } from './results/JobScopeDisplay';
 import { OvertimeBreakdown } from './results/overtime/OvertimeBreakdown';
-import { AlternativesCard } from './results/AlternativesCard';
 import { HolidaysBreakdown } from './results/rights/HolidaysBreakdown';
 import { SeveranceBreakdown } from './results/rights/SeveranceBreakdown';
 import { RecreationBreakdown } from './results/rights/RecreationBreakdown';
@@ -43,7 +43,6 @@ import { usePreferences } from './preferences';
 import { EmploymentDetails } from './results/EmploymentDetails';
 import { DETAILED_EXCEL, ExcelExportButton } from './results/ExcelExportButton';
 import { ClaimExportButton } from './results/ClaimExportButton';
-import { withCurrentDetails } from './results/exportDelivery';
 import { SectionLabel } from './results/SectionLabel';
 import { LegalIndustryContext } from './legal/legalHelp';
 
@@ -77,8 +76,6 @@ interface ResultsViewProps {
     pattern_holidays?: { date: string; name: string; effective_period_id: string; pattern_hours: number }[];
     period_month_records?: PeriodMonthRecord[];
     month_aggregates?: MonthAggregate[];
-    overtime_alternatives?: OvertimeAlternativeResult[];
-    net_as_gross_alternative?: NetAsGrossAlternative | null;
     input?: {
       case_metadata?: { case_name?: string };
       industry?: string;
@@ -94,13 +91,15 @@ interface ResultsViewProps {
   vacationUsedDays?: VacationUsedDaysValue;
   onApplyVacationUsedDays?: (next: VacationUsedDaysValue) => void;
   recalculating?: boolean;
+  /** The alternative calculation (results side panel): its own title and header, Excel only */
+  alternative?: { options: AlternativeOptions; regularTotal: number; onBack: () => void };
 }
 
 // ============================================================================
 // Main Component
 // ============================================================================
 
-const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacationUsedDays, onApplyVacationUsedDays, recalculating }) => {
+const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacationUsedDays, onApplyVacationUsedDays, recalculating, alternative }) => {
   const {
     claim_summary,
     rights_results,
@@ -113,8 +112,6 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
     effective_periods,
     period_month_records,
     month_aggregates,
-    overtime_alternatives,
-    net_as_gross_alternative,
   } = ssot;
 
   // Extract limitation windows for passing to components
@@ -310,14 +307,36 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
         visibilityHeight={400}
       />
       <Title level={2} style={{ color: 'var(--c-text)', textAlign: 'center', marginBottom: 24 }}>
-        תוצאות החישוב
+        {alternative ? 'תחשיב חלופי' : 'תוצאות החישוב'}
       </Title>
+      {alternative && claim_summary && (
+        <AlternativeHeader
+          options={alternative.options}
+          regularTotal={alternative.regularTotal}
+          total={claim_summary.total_after_deductions}
+          onBack={alternative.onBack}
+        />
+      )}
 
       {/* א. Summary Card */}
       {claim_summary && <div data-nav-label="סיכום תביעה" style={{ marginBottom: 24 }}><SummaryCard summary={claim_summary} /></div>}
 
       {/* א1. Exports (directly under the summary card, user 12.12.2026): statement of claim (Word) + calculation appendix (Excel) + detailed file for affidavits */}
-      {claim_summary && (
+      {claim_summary && alternative && (
+        <div className="export-buttons" style={{ marginBottom: 24 }}>
+          <ExcelExportButton
+            ssot={ssot}
+            input={input}
+            caseId={caseId}
+            workerName={claim_summary.employment_summary?.worker_name}
+            defendantName={claim_summary.employment_summary?.defendant_name}
+            endpoint="/export/excel/alternatives"
+            label="תחשיב חלופי לאקסל"
+            filePrefix="תחשיב חלופי"
+          />
+        </div>
+      )}
+      {claim_summary && !alternative && (
         <div className="export-buttons" style={{ marginBottom: 24 }}>
           <ClaimExportButton
             ssot={ssot}
@@ -391,18 +410,6 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
       {sortByRightsOrder(Object.keys(rightSections), id => id).map(id => (
         <Fragment key={id}>{rightSections[id]}</Fragment>
       ))}
-      {/* Alternative calculations: negotiation only, never in the claim (net/gross first, user 12.12.2026) */}
-      {(net_as_gross_alternative || (overtime_alternatives?.length ?? 0) > 0) && (
-        <div id="alternatives" data-nav-label="תחשיבים חלופיים" style={{ marginBottom: 24 }}>
-          <AlternativesCard
-            netAsGross={net_as_gross_alternative ?? null}
-            overtimeAlternatives={overtime_alternatives ?? []}
-            summary={claim_summary}
-            ssot={input ? withCurrentDetails(ssot, input) : ssot}
-            caseId={caseId}
-          />
-        </div>
-      )}
       {/* ח. Employment Details */}
       {(total_employment || seniority_totals) && (
         <div data-nav-label="פרטי העסקה וותק" style={{ marginBottom: 24 }}><EmploymentDetails employment={total_employment} seniority={seniority_totals} /></div>

@@ -96,62 +96,39 @@ class TestExcelExport:
         assert "לחשב" in response.json()["detail"]
 
 
-ALTERNATIVES = [
-    {"id": "a1", "name": "חלופה 1", "hourly_basis": "legal", "claim_scope": "legal", "monthly_ot_cap": "30"},
-    {"id": "a2", "name": "חלופה 2", "hourly_basis": "actual_hours", "claim_scope": "premium_only",
-     "monthly_ot_cap": None},
-]
+class TestAlternativeExport:
+    """The alternative calculation (results side panel, user 13.12.2026): Excel only."""
 
+    ALT = {"net_as_gross": True, "hourly_basis": "actual_hours", "claim_scope": "legal", "monthly_ot_cap": 30}
 
-class TestAlternativesExport:
-    """Separate negotiation file (overtime-calculation/SKILL.md §Alternative Calculations)."""
+    def _ssot(self):
+        data = create_valid_input()
+        for t in data["salary_tiers"]:
+            t["net_or_gross"] = "net"
+        return _computed_ssot(termination_reason="fired", salary_tiers=data["salary_tiers"], alternative=self.ALT)
 
-    def test_builds_comparison_and_sheet_per_alternative(self):
-        ssot = _computed_ssot(termination_reason="fired", overtime_alternatives=ALTERNATIVES)
+    def test_builds_the_appendix_sheets_with_the_options(self):
+        ssot = self._ssot()
         response = client.post("/export/excel/alternatives", json={"ssot": ssot})
         assert response.status_code == 200
         assert response.headers["X-Appendix-Mismatch"] == "0"
         wb = load_workbook(io.BytesIO(response.content))
-        assert wb.sheetnames == ["השוואה", "חלופה 1", "חלופה 2"]
-        texts = [c.value for row in wb["השוואה"].iter_rows() for c in row if isinstance(c.value, str)]
+        assert wb.sheetnames[0] == "סיכום"
+        texts = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row if isinstance(c.value, str)]
+        assert any(t.startswith("תחשיב חלופי") for t in texts)
+        assert any("בלי תוספת 12%" in t for t in texts)
         # it may be shown to the court: nothing says what it is for (user, 13.12.2026)
         assert not any("משא ומתן" in t or "לא לכתב התביעה" in t for t in texts)
 
-    def test_court_appendix_never_contains_alternatives(self):
-        ssot = _computed_ssot(termination_reason="fired", overtime_alternatives=ALTERNATIVES)
-        _, wb = _export(ssot)
-        texts = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row
-                 if isinstance(c.value, str)]
-        assert not any("חלופ" in t for t in texts)
+    def test_court_documents_refuse_the_alternative(self):
+        ssot = self._ssot()
+        for url in ("/export/excel", "/export/excel/detailed", "/export/claim"):
+            assert client.post(url, json={"ssot": ssot}).status_code == 400
 
-    def test_net_salary_adds_net_as_gross_sheet_first(self):
-        data = create_valid_input()
-        for t in data["salary_tiers"]:
-            t["net_or_gross"] = "net"
-        data.update(termination_reason="fired", overtime_alternatives=ALTERNATIVES)
-        ssot = client.post("/calculate", json=data).json()["ssot"]
-        assert ssot["net_as_gross_alternative"]
-        response = client.post("/export/excel/alternatives", json={"ssot": ssot})
-        assert response.status_code == 200
-        wb = load_workbook(io.BytesIO(response.content))
-        assert wb.sheetnames == ["נטו כברוטו", "השוואה", "חלופה 1", "חלופה 2"]
-        # without overtime alternatives the file holds the net/gross sheet alone
-        data["overtime_alternatives"] = []
-        ssot = client.post("/calculate", json=data).json()["ssot"]
-        response = client.post("/export/excel/alternatives", json={"ssot": ssot})
-        assert response.status_code == 200
-        assert load_workbook(io.BytesIO(response.content)).sheetnames == ["נטו כברוטו"]
-        # never in the court appendix
-        _, wb = _export(ssot)
-        texts = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row
-                 if isinstance(c.value, str)]
-        assert not any("כברוטו" in t or "חלופ" in t for t in texts)
-
-    def test_no_alternatives_returns_hebrew_400(self):
+    def test_regular_calculation_has_no_alternative_file(self):
         ssot = _computed_ssot(termination_reason="fired")
         response = client.post("/export/excel/alternatives", json={"ssot": ssot})
         assert response.status_code == 400
-        assert "חלופיים" in response.json()["detail"]
 
 
 class TestSummaryParties:

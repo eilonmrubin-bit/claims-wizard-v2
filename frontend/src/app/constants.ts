@@ -17,7 +17,6 @@ export const FORM_SECTIONS: FormSection[] = [
   { key: 'seniority', title: 'ותק ענפי' },
   { key: 'toggles', title: 'זכויות נתבעות' },
   { key: 'deductions', title: 'הפרשות מעסיק' },
-  { key: 'alternatives', title: 'תחשיבים חלופיים' },
   { key: 'claim_document', title: 'כתב תביעה' },
 ];
 

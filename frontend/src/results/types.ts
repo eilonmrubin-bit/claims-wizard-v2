@@ -36,28 +36,6 @@ interface OvertimeMonthlyBreakdown {
   shifts_count: number;
 }
 
-export interface OvertimeAlternativeResult {
-  id: string;
-  name: string;
-  hourly_basis: 'legal' | 'actual_hours';
-  claim_scope: 'legal' | 'premium_only';
-  monthly_ot_cap: number | null;
-  total_claim: number;
-  after_limitation: number;
-  after_deductions: number;
-  ot_hours_total: number;
-  ot_hours_counted: number;
-  claim_total_with_alternative: number;
-  monthly_breakdown: { month: [number, number]; claim_amount: number; ot_hours: number; ot_hours_counted: number }[];
-}
-
-// Net/gross alternative: the whole claim with the net salary taken as gross (no +12%)
-export interface NetAsGrossAlternative {
-  total_legal: number;
-  total_alternative: number;
-  difference: number;
-  per_right: { right_id: string; name: string; legal: number; alternative: number }[];
-}
 
 export interface OvertimeResult {
   total_claim: number;

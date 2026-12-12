@@ -219,27 +219,13 @@ monthly = hourly × full_time_hours_base            // 182
 
 ---
 
-## Net/gross alternative (תחשיב חלופי נטו כברוטו) — החלטת המשתמש, 12.12.2026
+## Net/gross alternative (נטו כברוטו) — החלטות המשתמש, 12–13.12.2026
 
-**Purpose:** an extra figure beside the claim (no user-facing text says "negotiation": overtime-calculation/SKILL.md wording rule). The claim stays as above (net × 1.12 = gross). Never added to the claim summary, the Word claim or the court appendix.
+Part of the alternative calculation (overtime-calculation/SKILL.md §Alternative Calculations: results side panel, separate page, Excel only, never the claim, no "negotiation" wording).
 
-**When:** automatically, whenever at least one salary tier has `net_or_gross = "net"`. With no net tier: `SSOT.net_as_gross_alternative = null` (the results say "לא רלוונטי: כל השכר הוזן כברוטו").
+**When:** `SSOT.input.alternative.net_as_gross` is true (the option is enabled only when a salary tier is net).
 
-**Algorithm (pipeline.py, after the claim summary):**
-```
-alt_input = copy of SSOT.input
-for tier in alt_input.salary_tiers: tier.net_or_gross = "gross"   // the same amount, no +12%
-alt_input.overtime_alternatives = []
-alt = run_full_pipeline(alt_input, same calculation date)       // everything recomputed: min wage, OT, every right, limitation, deductions
-per right: legal = claim_summary.after_deductions, alternative = alt.claim_summary.after_deductions
-```
-Rights with 0 in both are left out; a right that exists only in the alternative (e.g. salary completion when the amount taken as gross falls below the minimum wage) is listed after the others.
-
-**Output:** `SSOT.net_as_gross_alternative` (ssot/SKILL.md, layer 7).
-
-**Display:** results → section "תחשיבים חלופיים" (after the rights, no warning or tag): first "נטו כברוטו" (per right: in the claim, net as gross, difference; total row), then the overtime alternatives. Excel "תחשיב חלופי": first sheet "נטו כברוטו" (net tiers, then per right with difference formulas), then the overtime sheets.
-
-**Open (user, 12.12.2026):** a mark that puts this alternative into the Word claim, with wording. Waiting for the user's research before deciding what the claim says.
+**Algorithm:** in Step 1 a net amount is taken as gross: `gross_amount = input_amount` (no × 1.12). Everything after it (minimum wage, conversion, every right) follows. `salary_input_net_or_gross` stays "net" (as entered), so the displays say "שכר הנטו נחשב כברוטו, בלי תוספת 12%".
 
 ---
 

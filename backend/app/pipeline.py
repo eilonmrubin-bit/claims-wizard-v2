@@ -6,7 +6,6 @@ reads from and writes to the SSOT. All other modules are pure functions.
 See docs/skills/claims-wizard-spec/PIPELINE.md for execution order.
 """
 
-import copy
 import logging
 from dataclasses import replace as dataclass_replace
 from calendar import monthrange
@@ -29,10 +28,7 @@ from .ssot import (
     SalaryType,
     SeveranceLimitationType,
     SeniorityMonthly,
-    ClaimSummary,
     NetOrGross,
-    NetAsGrossAlternative,
-    NetAsGrossRight,
 )
 from .errors import PipelineError, PipelineResult, ValidationError
 
@@ -74,7 +70,7 @@ from .modules.limitation import (
 )
 from .modules.deductions import apply_all_deductions
 from .modules.summary import compute_summary
-from .modules.overtime.alternatives import compute_overtime_alternatives
+from .modules.overtime.alternatives import apply_alternative_pricing
 from .modules.severance import compute_severance
 from .modules.recreation import compute_recreation
 from .modules.vacation import compute_vacation, apply_used_days
@@ -518,43 +514,27 @@ def _seniority_at_month_start(seniority_monthly: list[SeniorityMonthly]) -> list
     return result
 
 
-def _net_as_gross_alternative(
-    ssot_input: SSOTInput, legal_summary: ClaimSummary, calculation_date: date | None,
-) -> NetAsGrossAlternative | None:
-    """The whole claim again, with every salary entered as net taken as gross (no +12%).
-
-    salary-conversion/SKILL.md §Net/gross alternative: negotiation only, never part of the
-    claim summary, the Word claim or the court appendix. None when no salary tier is net.
-    """
-    if not any(t.net_or_gross == NetOrGross.NET for t in ssot_input.salary_tiers):
-        return None
-    alt_input = copy.deepcopy(ssot_input)
-    for tier in alt_input.salary_tiers:
-        tier.net_or_gross = NetOrGross.GROSS
-    alt_input.overtime_alternatives = []
-    result = run_full_pipeline(alt_input, calculation_date)
-    if not result.success:
-        return None
-    alt_summary = result.ssot.claim_summary
-    legal_rows = {r.right_id: r for r in legal_summary.per_right}
-    alt_rows = {r.right_id: r for r in alt_summary.per_right}
-    order = [r.right_id for r in legal_summary.per_right]
-    order += [rid for rid in alt_rows if rid not in legal_rows]
-    per_right = []
-    for rid in order:
-        legal_row, alt_row = legal_rows.get(rid), alt_rows.get(rid)
-        legal = legal_row.after_deductions if legal_row else Decimal("0")
-        alternative = alt_row.after_deductions if alt_row else Decimal("0")
-        if legal == 0 and alternative == 0:
+def _overtime_result(shifts) -> OvertimeResult:
+    """The overtime right from the priced shifts: per month, the claim and the hours."""
+    monthly_totals = calculate_monthly_totals(shifts)
+    grand_total = calculate_grand_total(shifts)
+    # Hours and shift counts per month, keyed like the claim totals (assigned day)
+    month_hours: dict[tuple[int, int], list] = {}
+    for sh in shifts:
+        if sh.assigned_day is None or sh.claim_amount is None:
             continue
-        per_right.append(NetAsGrossRight(
-            right_id=rid, name=(legal_row or alt_row).name, legal=legal, alternative=alternative))
-    return NetAsGrossAlternative(
-        total_legal=legal_summary.total_after_deductions,
-        total_alternative=alt_summary.total_after_deductions,
-        difference=alt_summary.total_after_deductions - legal_summary.total_after_deductions,
-        per_right=per_right,
-    )
+        key = (sh.assigned_day.year, sh.assigned_day.month)
+        acc = month_hours.setdefault(key, [Decimal("0"), Decimal("0"), 0])
+        acc[0] += sh.regular_hours or Decimal("0")
+        acc[1] += (sh.ot_tier1_hours or Decimal("0")) + (sh.ot_tier2_hours or Decimal("0"))
+        acc[2] += 1
+    monthly_breakdown = []
+    for month, claim_amount in sorted(monthly_totals.items()):
+        reg, ot, count = month_hours.get(month, [Decimal("0"), Decimal("0"), 0])
+        monthly_breakdown.append(OvertimeMonthlyBreakdown(
+            month=month, claim_amount=claim_amount, regular_hours=reg, ot_hours=ot, shifts_count=count,
+        ))
+    return OvertimeResult(total_claim=grand_total, monthly_breakdown=monthly_breakdown)
 
 
 def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = None) -> PipelineResult:
@@ -791,6 +771,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         pattern_scopes = compute_pattern_scopes(ssot.daily_records, ssot.effective_periods, full_week)
 
         # Step 4: Salary Conversion
+        alt = ssot.input.alternative
+        net_as_gross = bool(alt and alt.net_as_gross)
         if ssot.period_month_records and ssot.effective_periods:
             # Build lookup for effective_period by id
             ep_lookup = {ep.id: ep for ep in ssot.effective_periods}
@@ -812,7 +794,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         ep=ep,
                         input_amount=ep.salary_amount,
                         input_type=ep.salary_type,
-                        input_net_or_gross=ep.salary_net_or_gross,
+                        # the alternative calculation: a net salary taken as gross, no +12%
+                        input_net_or_gross=(NetOrGross.GROSS if net_as_gross else ep.salary_net_or_gross),
                         monthly_scope=pattern_scopes.get(ep.work_pattern_id, (None, Decimal("1")))[1],
                         full_day_5=ot_cfg.threshold_5day,
                         full_day_6=ot_cfg.threshold_6day,
@@ -823,6 +806,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         industry_min_hourly=cleaning.hourly if cleaning else None,
                         industry_min_source="cleaning" if cleaning else "tariff",
                     )
+                    pmr.salary_input_net_or_gross = ep.salary_net_or_gross  # as entered
 
         # Step 5b: Job Scope
         if ssot.month_aggregates:
@@ -846,39 +830,10 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 period_month_records=pmr_lookup,
             )
 
-            # Build overtime result
-            monthly_totals = calculate_monthly_totals(ssot.shifts)
-            grand_total = calculate_grand_total(ssot.shifts)
-
-            # Hours and shift counts per month, keyed like the claim totals (assigned day)
-            month_hours: dict[tuple[int, int], list] = {}
-            for sh in ssot.shifts:
-                if sh.assigned_day is None or sh.claim_amount is None:
-                    continue
-                key = (sh.assigned_day.year, sh.assigned_day.month)
-                acc = month_hours.setdefault(key, [Decimal("0"), Decimal("0"), 0])
-                acc[0] += sh.regular_hours or Decimal("0")
-                acc[1] += (sh.ot_tier1_hours or Decimal("0")) + (sh.ot_tier2_hours or Decimal("0"))
-                acc[2] += 1
-
-            monthly_breakdown = []
-            for month, claim_amount in sorted(monthly_totals.items()):
-                reg, ot, count = month_hours.get(month, [Decimal("0"), Decimal("0"), 0])
-                monthly_breakdown.append(OvertimeMonthlyBreakdown(
-                    month=month,
-                    claim_amount=claim_amount,
-                    regular_hours=reg,
-                    ot_hours=ot,
-                    shifts_count=count,
-                ))
-
             # Claim switched off: the shifts stay priced (cleaning severance reads the
             # pricing), but the right itself is not claimed (like travel / meal allowance).
             if _right_enabled(ssot, "overtime"):
-                ssot.rights_results.overtime = OvertimeResult(
-                    total_claim=grand_total,
-                    monthly_breakdown=monthly_breakdown,
-                )
+                ssot.rights_results.overtime = _overtime_result(ssot.shifts)
 
         # Holidays (nothing else reads them: skipped when the claim is switched off)
         if ssot.daily_records and ssot.period_month_records and _right_enabled(ssot, "holidays"):
@@ -1254,6 +1209,13 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 right_enabled=meal_enabled,
             )
             ssot.rights_results.meal_allowance = meal_result
+
+        # The alternative calculation: overtime re-priced by the chosen options, after every
+        # other right read the legal pricing (cleaning severance), so only overtime changes
+        if alt and ssot.rights_results.overtime and (
+                alt.hourly_basis != "legal" or alt.claim_scope != "legal" or alt.monthly_ot_cap is not None):
+            apply_alternative_pricing(alt, ssot.shifts)
+            ssot.rights_results.overtime = _overtime_result(ssot.shifts)
 
         # =====================================================================
         # Phase 3 - Post-processing
@@ -1911,24 +1873,6 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 defendant_details=ssot.input.defendant_details,
                 filing_date=filing_date,
             )
-
-        # Step 4: Overtime alternative calculations (negotiation only, not in the summary)
-        if ssot.input.overtime_alternatives and ssot.rights_results.overtime:
-            ot_row = next((r for r in ssot.claim_summary.per_right if r.right_id == "overtime"), None)
-            ssot.overtime_alternatives = compute_overtime_alternatives(
-                alternatives=ssot.input.overtime_alternatives,
-                employed_ranges=[(ep.start, ep.end) for ep in ssot.input.employment_periods],
-                shifts=ssot.shifts,
-                effective_window_start=general_window.effective_window_start if filing_date else None,
-                filing_date=filing_date,
-                claim_total_after_deductions=ssot.claim_summary.total_after_deductions,
-                overtime_after_deductions=ot_row.after_deductions if ot_row else Decimal("0"),
-                overtime_deduction=ssot.input.deductions_input.get("overtime", Decimal("0")),
-            )
-
-        # Step 5: Net/gross alternative (negotiation only, not in the summary)
-        ssot.net_as_gross_alternative = _net_as_gross_alternative(
-            ssot_input, ssot.claim_summary, calculation_date)
 
         # =====================================================================
         # Phase 4 - Display formatting
