@@ -760,7 +760,8 @@ SSOT.claim_summary: {
   total_after_limitation: decimal        // סה"כ אחרי סינון התיישנות
   total_after_deductions: decimal        // סה"כ סופי אחרי ניכויים
 
-  per_right: List<{
+  per_right: List<{                      // ממוין לפי סדר הרכיבים בכתב התביעה (backend/app/rights_order.py,
+                                         // 12.12.2026): כך גם התוצאות, טבלת הזכויות וגיליונות האקסל
     right_id: string                     // e.g., "overtime"
     name: string                         // "שעות נוספות"
     full_amount: decimal                 // לפני התיישנות

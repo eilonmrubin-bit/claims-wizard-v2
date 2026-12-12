@@ -452,6 +452,19 @@ Years where seniority was never reached show: "לא השלים 3 חודשי ות
 
 ---
 
+## Claim Wording (כתב התביעה) — החלטות המשתמש, 12.12.2026
+
+Wording only; the calculation above is unchanged. Code: `backend/app/export/claim_docx.py` (`holidays`, `holidays_basis`, `holiday_days_sentence`, `holidays_check_sentence`).
+
+- **Claim period only** (the part not time-barred): holidays dated inside it; an election day by its year's share (as the limitation phase counts it).
+- **Basis, every industry incl. construction:** "לצרכי התביעה ובהיעדר כל הסכם עבודה יחשב התובע את רכיב תביעה זה על בסיס לוח השנה העברי על פיו פעלה הנתבעת." The construction "חופשה כפויה" sentence is removed. A 7-day worker adds "התובע הועסק על בסיס יומיומי שבעה ימים בשבוע ומשכך היה זכאי לתשלום בגין כל ימי החג שבתקופה הרלוונטית." The sentence on absence before/after a holiday always follows.
+- **Work days a week:** "התובע עבד בממוצע כ-X ימים בשבוע במהלך התקופה שלא התיישנה" — the pattern's days a week averaged over the claim period. When the days are a whole number and the same in every period, the template's sentence stays.
+- **Days due:** "מבדיקה שערך התובע בלוח השנה העברי עולה כי במהלך התקופה הרלוונטית זכאי הוא ל-N ימי חג אשר לא חלו ב..." — the rest-day names follow the form's `rest_day` (not always "שישי ושבת"): only 5-day weeks → "בימי המנוחה (ימי {ערב} ו{מנוחה})"; some holidays excluded as eve of rest → "(ימי {מנוחה}, וימי {ערב} בשבועות של חמישה ימי עבודה)"; otherwise "ביום המנוחה (ימי {מנוחה})". Industries that pay on the rest day omit the clause. An election day counted by a partial year adds "(מתוכם יום בחירה, שחושב לפי החלק היחסי של השנה שלא התיישן)". Ends with the appendix reference ("וכמפורט בנספח X'").
+- The list of holidays that fell on the rest day is not written in the claim (the detail is in the Excel appendix).
+- Plaintiff gender is agreed afterwards ("מבדיקה שערכה התובעת").
+
+---
+
 ## Edge Cases
 
 1. **Holiday falls on Saturday AND rest day is Saturday** — excluded regardless of week type.
