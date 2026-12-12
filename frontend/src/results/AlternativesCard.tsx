@@ -60,7 +60,7 @@ export const AlternativesCard: React.FC<{
       </Space>
     }
   >
-    <Typography.Title level={5}>
+    <Typography.Title level={5} style={{ marginTop: 0 }}>
       <Space size={4}>
         <span>נטו כברוטו</span>
         <HelpTip help={fieldHelp.netAsGross} />
