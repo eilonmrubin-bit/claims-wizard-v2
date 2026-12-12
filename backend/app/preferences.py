@@ -28,6 +28,8 @@ SCHEMA: dict[str, tuple] = {
     "show_empty_columns": (True, False),
     "show_base_limitation": (True, False),
     "show_unaffected_limitation": (True, False),
+    # The "(למפתחים)" JSON tab and export buttons, hidden from regular users (user, 12.12.2026)
+    "show_dev_tools": (True, False),
     # Statement of claim: the default amount claimed under the employee-notice law, up to the
     # 15,000 ₪ ceiling (user, 11.12.2026: a higher claim means a higher court fee)
     "notice_law_default": tuple(range(500, 15001, 500)),
@@ -48,6 +50,7 @@ DEFAULTS: dict = {
     "show_empty_columns": False,
     "show_base_limitation": False,
     "show_unaffected_limitation": False,
+    "show_dev_tools": False,
     "notice_law_default": 15000,
 }
 

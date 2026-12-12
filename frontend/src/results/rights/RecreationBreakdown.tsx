@@ -335,7 +335,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
           {yearTable(expiredYears)}
         </ExpiredDrawer>
       )}
-      {yearTable(activeYears)}
+      {(activeYears.length > 0 || expiredYears.length === 0) && yearTable(activeYears)}
       <PartialNotes
         windowStart={generalWindow?.effective_window_start}
         rows={activeYears.filter(y => yearStatus(y) === 'partial' && y.claimable_value != null).map(y => ({

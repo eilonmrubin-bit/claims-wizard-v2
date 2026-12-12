@@ -355,7 +355,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
           {yearTable(expiredYears)}
         </ExpiredDrawer>
       )}
-      {yearTable(activeYears)}
+      {(activeYears.length > 0 || expiredYears.length === 0) && yearTable(activeYears)}
       <PartialNotes
         windowStart={windowStart}
         rows={activeYears.filter(y => yearStatus(y.year) === 'partial').map(y => ({
