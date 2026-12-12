@@ -54,6 +54,7 @@ class TestExcelExport:
             assert ws.sheet_view.rightToLeft
             assert int(ws.page_setup.paperSize) == 9  # A4
             assert int(ws.page_setup.fitToWidth) == 1
+            assert ws.page_setup.orientation == "portrait"  # user 12.12.2026: all portrait
         ws = wb.worksheets[1]
         assert ws.print_title_rows
         body = [c for row in ws.iter_rows() for c in row if c.value is not None]

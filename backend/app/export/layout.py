@@ -607,7 +607,9 @@ def parties_cell(cell, text: str) -> None:
 
 def setup_print(ws, landscape: bool, ctx: "Ctx", title: str, prefix: str = "נספח חישובים"):
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
-    ws.page_setup.orientation = "landscape" if landscape else "portrait"
+    # Every sheet prints portrait, fitted to the page width (user chose 12.12.2026 between all
+    # portrait and all landscape: fewest pages). `landscape` is kept for callers but ignored.
+    ws.page_setup.orientation = "portrait"
     ws.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
     ws.page_setup.fitToWidth = 1
     ws.page_setup.fitToHeight = 0
