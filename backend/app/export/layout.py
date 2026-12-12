@@ -177,6 +177,9 @@ class RightSheet:
 
     def __init__(self, wb: Workbook, name: str, title: str, ctx: "Ctx", prefix: str | None = None):
         self.prefix = prefix or ctx.prefix
+        # An appendix sheet is titled by its letter, as the claim cites it (user, 12.12.2026)
+        letter = ctx.appendix_letter if self.prefix == ctx.prefix else None
+        self.label = f"נספח {letter}" if letter else self.prefix
         self.ws = wb.create_sheet(name)
         self.name = name
         self.title = title
@@ -202,7 +205,9 @@ class RightSheet:
         the table, to its left, in finish() (user, 12.12.2026: above the table it pushed the table
         out of view and the frozen header rows hid it)."""
         ws = self.ws
-        ws.cell(1, 1, f"{self.prefix} – {self.title}").font = F_TITLE
+        # The appendix sheet is titled by its letter, as the claim cites it (user, 12.12.2026)
+        head = f"{self.label} – {self.title}"
+        ws.cell(1, 1, head).font = F_TITLE
         parties_cell(ws.cell(2, 1), self.ctx.case_line)
         lines = list(method)
         # The law or order the right is calculated under (user, 12.12.2026)
@@ -586,7 +591,7 @@ class RightSheet:
         last_row = max(self.row, getattr(self, "explain_end", 0))
         ws.print_area = f"A1:{get_column_letter(n + extra)}{last_row}"
         setup_print(ws, True if extra > self.extra_cols else
-                    (landscape if landscape is not None else n + extra > 8), self.ctx, self.title, self.prefix)
+                    (landscape if landscape is not None else n + extra > 8), self.ctx, self.title, self.label)
 
 
 def as_text(cell) -> None:
@@ -642,6 +647,7 @@ class Ctx:
         self.prefix = prefix              # title of every sheet: "נספח חישובים – שעות נוספות"
         self.keep_expired = keep_expired  # show time-barred rows (shaded) instead of leaving them out
         self.current_right: str | None = None  # right being built (its legal source line)
+        self.appendix_letter: str | None = None  # the claim cites the sheet by it (12.12.2026)
         self.rules_heading = True         # "כללי חישוב זכות" above each sheet's explanation
         self.salary_links: dict[str, str] = {}  # component -> range in "תחשיב שכר" (salary_sheet)
         self.inp = ssot["input"]

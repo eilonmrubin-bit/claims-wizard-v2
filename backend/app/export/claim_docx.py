@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from app.export.claim_docx_periods import PeriodSections
+from app.export.claim_framework import FrameworkSections
 from app.modules.salary_conversion import get_minimum_wage
 from app.export import claim_defendants
 from app.export.claim_grammar import apply_gender
@@ -130,80 +131,6 @@ def approx_duration(months: int) -> str:
     if y > 2 and not half:
         return f"כ-{y} שנות"
     return {1: "כשנה", 2: "כשנתיים"}.get(y, f"כ-{y} שנים") + (" וחצי" if half else "")
-
-# "המסגרת הנורמטיבית" לענפים שאינם בנייה: הנוסח שהמשתמש אישר בטופס האישור (09.12.2026).
-# בנייה: הנוסח שבתבנית עצמה.
-FRAMEWORK_TEXT: dict[str, list[str]] = {
-    "general": [
-        'על יחסי הצדדים חלים חוקי המגן, ובהם חוק שעות עבודה ומנוחה, התשי"א-1951, חוק חופשה שנתית, התשי"א-1951, חוק פיצויי פיטורים, התשכ"ג-1963, חוק שכר מינימום, התשמ"ז-1987 וחוק הגנת השכר, התשי"ח-1958, וכן צווי ההרחבה הכלליים החלים על כלל העובדים במשק לפי חוק הסכמים קיבוציים, התשי"ז-1957.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי צו ההרחבה בדבר השתתפות בהוצאות הבראה, זכאי התובע לדמי הבראה בהתאם לוותקו אצל הנתבעת, החל מתום שנת העבודה הראשונה.',
-        'על פי צו ההרחבה (הסכם מסגרת), עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג בשנה, ובלבד שאלה לא חלו ביום המנוחה השבועית של העובד.',
-        'על פי צו ההרחבה בדבר השתתפות המעביד בהוצאות נסיעה לעבודה וממנה, זכאי התובע להחזר הוצאות נסיעה בגין כל יום עבודה.',
-    ],
-    "cleaning": [
-        'על הצדדים חל צו ההרחבה בענף הניקיון לפי חוק הסכמים קיבוציים, התשי"ז-1957 (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'צו ההרחבה קובע כי זכויות העובד בחופשה שנתית ובדמי הבראה ייקבעו בהתאם לוותקו אצל המעסיק או במקום העבודה.',
-        'על פי סעיף 9 לצו ההרחבה, זכאי היה התובע, מיום עבודתו הראשון, להפרשות מעסיק לתגמולים בשיעור 7.5% ולרכיב פיצויים בשיעור 8.33% משכרו (לרבות תוספת ותק) ומדמי ההבראה, להפרשות מעסיק לתגמולים בשיעור 7.5% ולפיצויים בשיעור 6% מהתשלום בעד עבודה בשעות נוספות וביום המנוחה, ולהפרשת מעסיק לתגמולים בשיעור 5% מקצובת הנסיעה.',
-        'על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק, משכרו בתוספת דמי ההבראה.',
-        'על פי צו ההרחבה, זכאי התובע לדמי הבראה מיום עבודתו הראשון, ללא תקופת המתנה.',
-        'על פי סעיף 7 לצו ההרחבה, זכאי התובע לתוספת ותק בסך 0.35 ₪ לכל שעת עבודה החל מהשנה השנייה לעבודתו אצל המעסיק, ובסך 0.46 ₪ לכל שעת עבודה החל מהשנה השישית.',
-        'עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג בשנה, ובלבד שאלה לא חלו ביום המנוחה השבועית של העובד.',
-    ],
-    "agriculture": [
-        'על הצדדים חל צו ההרחבה בענף החקלאות לפי חוק הסכמים קיבוציים, התשי"ז-1957 (י"פ 4965, עמ\' 1759) (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'על פי צו ההרחבה, זכאי התובע לדמי הבראה ולחופשה שנתית בהתאם לוותקו אצל הנתבעת ולפי הטבלאות הקבועות בצו.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי סעיף 28 לצו ההרחבה, עובד שנתי קבוע זכאי לשכר בעד 10 ימי חג בשנה, לרבות חגים החלים בשבת, ובתקופת היותו עובד זמני (ששת החודשים הראשונים) זכאי הוא להפרשה בשיעור 2% משכרו הרגיל תמורת ימי החג.',
-        'על פי סעיף 38 לצו ההרחבה, זכאי היה התובע להפרשה לקרן השתלמות בשיעור 1% משכרו ע"ח המעסיק.',
-        'על פי סעיף 39 לצו ההרחבה, זכאי התובע להחזר הוצאות נסיעה מלאות לפי תעריף התחבורה הציבורית.',
-    ],
-    "gardening": [
-        'על הצדדים חל צו ההרחבה בענף החקלאות, החל גם על גננות נוי ומשתלות, לפי חוק הסכמים קיבוציים, התשי"ז-1957 (י"פ 4965, עמ\' 1759) (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'על פי צו ההרחבה, זכאי התובע לדמי הבראה ולחופשה שנתית בהתאם לוותקו אצל הנתבעת ולפי הטבלאות הקבועות בצו.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי סעיף 28 לצו ההרחבה, עובד שנתי קבוע זכאי לשכר בעד 10 ימי חג בשנה, לרבות חגים החלים בשבת, ובתקופת היותו עובד זמני (ששת החודשים הראשונים) זכאי הוא להפרשה בשיעור 2% משכרו הרגיל תמורת ימי החג.',
-        'על פי סעיף 38 לצו ההרחבה, זכאי היה התובע להפרשה לקרן השתלמות בשיעור 1% משכרו ע"ח המעסיק.',
-        'על פי סעיף 39 לצו ההרחבה, זכאי התובע להחזר הוצאות נסיעה מלאות לפי תעריף התחבורה הציבורית.',
-    ],
-    "metal": [
-        'על הצדדים חל צו ההרחבה בענף תעשיית המתכת, החשמל והאלקטרוניקה לפי חוק הסכמים קיבוציים, התשי"ז-1957 (י"פ 5332, עמ\' 86) (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'על פי צו ההרחבה, זכאי התובע לחופשה שנתית ולדמי הבראה בהתאם לוותקו אצל הנתבעת ולפי הטבלאות הקבועות בצו.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי צו ההרחבה, עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג ויום בחירה אחד בשנה, ובלבד שאלה לא חלו ביום המנוחה השבועית של העובד.',
-    ],
-    "garages": [
-        'על הצדדים חל צו ההרחבה בענף המוסכים לפי חוק הסכמים קיבוציים, התשי"ז-1957 (י"פ 4364, עמ\' 1005) (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'על פי צו ההרחבה, זכאי התובע לחופשה שנתית ולדמי הבראה בהתאם לוותקו במוסך ולפי הטבלאות הקבועות בצו.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי פרק 10 לצו ההרחבה, עובד שעבד שלושה חודשים לפחות זכאי לתשלום עבור 10 ימי חג בשנה (9 ימי חג ויום נוסף לבחירת העובד), לרבות חגים החלים בשבת.',
-    ],
-    "wood": [
-        'על הצדדים חל צו ההרחבה בענף העץ (נגרות בנין ורהיטים) לפי חוק הסכמים קיבוציים, התשי"ז-1957 (י"פ 3292, עמ\' 1201) (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'על פי צו ההרחבה, זכאי התובע לחופשה שנתית ולדמי הבראה בהתאם לוותקו אצל הנתבעת ולפי הטבלאות הקבועות בצו.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי סעיף 13 לצו ההרחבה, עובד שעבד 75 ימי עבודה בפועל זכאי, למפרע מתחילת עבודתו, לתשלום עבור 9 ימי חג ועבור יום 1 במאי, ובלבד שאלה לא חלו בשבת.',
-        'על פי סעיף 16 לצו ההרחבה, זכאי התובע להחזר הוצאות נסיעה במחירי התחבורה הציבורית, עד ארבע נסיעות ביום.',
-        'על פי סעיף 12 לצו ההרחבה, זכאי התובע לתוספת ותק בסך [תוספת ותק לפי סעיף 12 לצו].',
-    ],
-    "wood_large": [
-        'על הצדדים חל צו ההרחבה בענף העץ לפי חוק הסכמים קיבוציים, התשי"ז-1957 (י"פ 3292, עמ\' 1201) (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'על פי צו ההרחבה, זכאי התובע לחופשה שנתית ולדמי הבראה בהתאם לוותקו אצל הנתבעת ולפי הטבלאות הקבועות בצו.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי צו ההרחבה, זכאי התובע לתשלום עבור 10 ימי חג בשנה (9 ימי חג ויום בחירה אחד) מיום עבודתו הראשון, לרבות חגים החלים בשבת.',
-    ],
-    # Halls 2008: the order extending the general collective agreement 7014/2006 (19.2.2006),
-    # signed 16.3.2008; wording drafted 11.12.2026, pending the user's approval of the rules
-    "halls": [
-        'על הצדדים חל צו ההרחבה בענף אולמות וגני אירועים בישראל לפי חוק הסכמים קיבוציים, התשי"ז-1957, המרחיב את ההסכם הקיבוצי הכללי מיום 19.2.2006 (מס\' 7014/2006) (להלן: "צו ההרחבה"), וזאת בנוסף לחוקי המגן ולצווי ההרחבה הכלליים במשק.',
-        'על פי סעיפים 36 ו-42 לצו ההרחבה, זכאי התובע לחופשה שנתית ולדמי הבראה בהתאם לוותקו אצל הנתבעת ולפי הטבלאות הקבועות בצו.',
-        'על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, זכאי היה התובע להפרשות מעסיק לתגמולים בשיעור 6.5% ולרכיב פיצויים בשיעור 6% משכרו.',
-        'על פי סעיף 30 לצו ההרחבה, עובד שעבד שלושה חודשים זכאי לתשלום מלא עבור 9 ימי חג בשנה, ובלבד שלא נעדר ביום שלפני החג וביום שאחריו, ועובד בשכר יומי או שעתי אינו זכאי לתשלום עבור חג החל בשבת.',
-        'על פי סעיפים 16 ו-22 לצו ההרחבה, משמרת לילה בת 6 שעות נחשבת ליום עבודה מלא, והגמול בעד שעות נוספות במשמרת לילה משתלם לאחר 6 שעות עבודה.',
-        'על פי סעיפים 59 ו-60 לצו ההרחבה, זכאי התובע להחזר הוצאות נסיעה לפי צו ההרחבה הכללי, ובעד יום עבודה מפוצל זכאי הוא לדמי נסיעה בסכום כפול.',
-    ],
-}
-
 
 def month_share(x: dict, rate: float) -> float:
     """A severance month row's share of its month: 1, or less when the month is split into
@@ -553,6 +480,10 @@ class Ctx:
             self.manual["section_26"] = min(self.manual["section_26"], cap)
         self.industry = self.inp.get("industry") or "general"
         self.termination = self.inp.get("termination_reason")
+        # Each right's Excel sheet is "נספח א'", "נספח ב'"... by the order of the claim; the claim
+        # cites the same letters (user, 12.12.2026). Same list as the Excel file builds.
+        from .excel_appendix import appendix_letters
+        self.letters = appendix_letters(ssot) if self.cs else {}
         # Dismissal (user's father, 10.12.2026): notice = the monthly salary, unless typed;
         # unlawful dismissal when there was no hearing, 5,000 ₪ unless typed. Only when fired.
         self.no_prior_notice = self.cd.get("no_prior_notice") is not False
@@ -605,6 +536,16 @@ class Ctx:
         for w in (self.s.get("limitation_results") or {}).get("windows") or []:
             if w.get("type_id") == type_id:
                 return d(w.get("effective_window_start"))
+        return None
+
+    def claimable_duration(self) -> tuple[int, float] | None:
+        """(months, years) of the employment inside the general limitation window, as the
+        limitation module measured it."""
+        per = (self.s.get("limitation_results") or {}).get("per_right") or {}
+        for r in per.values():
+            if (r or {}).get("limitation_type_id") == "general" and (r.get("claimable_duration") or {}).get("months_decimal"):
+                dd = r["claimable_duration"]
+                return int(round(float(dd["months_decimal"]))), float(dd.get("years_decimal") or 0)
         return None
 
     def barred(self, type_id: str = "general") -> bool:
@@ -672,7 +613,7 @@ class Ctx:
 # Builders
 # =============================================================================
 
-class Builder(PeriodSections):
+class Builder(PeriodSections, FrameworkSections):
     def __init__(self, ssot: dict):
         data = TEMPLATE_PATH.read_bytes()
         self.zin = zipfile.ZipFile(io.BytesIO(data))
@@ -825,15 +766,9 @@ class Builder(PeriodSections):
         fill(root, "רכיבי התביעה", ", ".join(names + extra) + ".")
 
     def framework(self) -> None:
-        """The normative framework paragraphs, by the case industry.
-
-        Construction: the template's text (the office's own). The net-salary paragraphs
-        (employee share, 12%) are left out because the calculation claims the employer
-        share only, and the pension rate lists the rate changes (pension.PENSION_RATES)
-        inside the employment period. Other industries: the wording the user approved on 09.12.2026
-        (FRAMEWORK_TEXT), in the same paragraph and run formatting.
-        """
-        c, dd = self.c, self.doc
+        """The normative framework paragraphs: the approved library (claim_framework.py,
+        user 13.12.2026), for every industry, in the template's paragraph and run formatting."""
+        dd = self.doc
         h = dd.starts("המסגרת הנורמטיבית")
         end = dd.starts("שכר מינימום")
         if h is None or end is None:
@@ -842,57 +777,30 @@ class Builder(PeriodSections):
         paras = [b for b in blocks[blocks.index(h) + 1:blocks.index(end)] if b.tag == q("p") and ptext(b).strip()]
         if not paras:
             return
-        if c.industry != "construction":
-            texts = FRAMEWORK_TEXT.get(c.industry) or FRAMEWORK_TEXT["general"]
-            proto = paras[0]
-            plain = bold = None
-            for r in runs(proto):
-                rpr = r.find(q("rPr"))
-                if rpr is None:
-                    continue
-                if rpr.find(q("b")) is not None:
-                    bold = bold if bold is not None else rpr
-                else:
-                    plain = plain if plain is not None else rpr
-            bold = bold if bold is not None else plain
-            new = []
-            for text in texts:
-                segs: list[tuple[str, ET.Element | None]] = []
-                term = '"צו ההרחבה"'
-                if term in text:  # the defined term is bold, as in the template
-                    a, b = text.split(term, 1)
-                    segs = [(a + '"', plain), ('צו ההרחבה"', bold), (b, plain)]
-                else:
-                    segs = [(text, plain)]
-                new.append(clone_para(proto, segs))
-            dd.insert_before(paras[0], new)
-            dd.remove(*paras)
+        proto = paras[0]
+        plain = bold = None
+        for r in runs(proto):
+            rpr = r.find(q("rPr"))
+            if rpr is None:
+                continue
+            if rpr.find(q("b")) is not None:
+                bold = bold if bold is not None else rpr
+            else:
+                plain = plain if plain is not None else rpr
+        bold = bold if bold is not None else plain
+        new = []
+        term = '"צו ההרחבה"'
+        for text in self.framework_texts():
+            if term in text:  # the defined term is bold, as in the template
+                a_, b_ = text.split(term, 1)
+                segs = [(a_ + '"', plain), ('צו ההרחבה"', bold), (b_, plain)]
+            else:
+                segs = [(text, plain)]
+            new.append(clone_para(proto, segs))
+        dd.insert_before(paras[0], new)
+        dd.remove(*paras)
+        if new:
             self.framework_extras(new[-1], plain)
-            return
-        dd.remove(*[p for p in paras if ptext(p).strip().startswith(("התובע יטען כי משסוכם על דרך תשלום של שכר נטו", "משכך, זכאי היה התובע להפרשה בשיעור כולל"))])
-        # The employee's share is not claimed and not mentioned anywhere (user, 11.12.2026)
-        for q_ in paras:
-            for share in (" ו-5.5% חלק עובד", ' ו-1% ע"ח העובד'):
-                if share in ptext(q_):
-                    replace_text_in_para(q_, share, "")
-        p = next((p for p in paras if "לפנסיה מקיפה בשיעור 6% - חלק מעביד" in ptext(p)), None)
-        if p is not None and c.first_day and c.last_day:
-            from app.modules.pension import PENSION_RATES
-            rates = PENSION_RATES["construction"]
-            start = next(r for d0, r in reversed(rates) if d0 <= c.first_day)
-            later = [(d0, r) for d0, r in rates if c.first_day < d0 <= c.last_day]
-            first = f"{num(float(start) * 100, 2)}% - חלק מעביד"
-            if later:
-                first += " (" + ", ".join(f"{'ו' if i else ''}מיום {fmt_date(d0)} בשיעור {num(float(r) * 100, 2)}%"
-                                          for i, (d0, r) in enumerate(later)) + ")"
-                first = first.replace("(מיום", "(ומיום", 1)
-            replace_text_in_para(p, "6% - חלק מעביד", first)
-        tf = next((p for p in paras if "לקרן השתלמות בשיעור של 2.5%" in ptext(p)), None)
-        if tf is not None and self.training_6y_clause():
-            replace_text_in_para(tf, '2.5% ע"ח המעביד', '2.5% ע"ח המעביד, ולאחר צבירת ותק ענפי של 6 שנים להפרשה '
-                                                         'בשיעור 5% ע"ח המעביד')
-        last = [p for p in paras if p in self.doc.blocks][-1]
-        self.framework_extras(last, first_rpr(last))
 
     # Seniority tables in the framework: only the rows the plaintiff's seniority reaches
     # (user, 11.12.2026: "a worker of 7 years: seniority tables only up to the relevant seniority")
@@ -930,61 +838,9 @@ class Builder(PeriodSections):
         return ", ".join(parts[:-1]) + " ו" + parts[-1]
 
     def framework_extras(self, anchor: ET.Element, rpr: ET.Element | None) -> None:
-        """Paragraphs the office's claims add to the framework (user, 11.12.2026), each only when
-        the right it supports is claimed; values from the app's tables and static data."""
+        """The burden-of-proof paragraph closing the framework (user, 11.12.2026)."""
         c = self.c
         texts: list[str] = []
-        source = "חוק חופשה שנתית קובע" if c.industry == "general" else "צו ההרחבה קובע"
-        if c.industry == "construction":
-            texts.append("על פי הוראות צו ההרחבה יהא שבוע עבודה בענף בן 42 שעות.")
-            if c.claimed("severance"):
-                texts.append("בנוסף קובעים צווי ההרחבה כי כל עובד זכאי להפרשה בשיעור 8.33% לקרן פיצויים. כספים אלו, "
-                             "קובע הצו, 'ישוחררו לבעלות העובד עם סיום עבודתו' ומכל מקום אינם ניתנים להחזרה למעביד, "
-                             "בכל מקרה.")
-        def claimed_years(ys: list[dict]) -> list[dict]:
-            """Work years inside the claim period (the part not time-barred)."""
-            return [y for y in ys if y.get("seniority_years")
-                    and c.frac(d(y.get("year_start")) or d(y.get("year_end")), d(y.get("year_end"))) > 0]
-        rec = claimed_years((c.rr.get("recreation") or {}).get("years") or [])
-        if c.claimed("recreation") and rec:
-            from app.utils.static_data import get_static_data
-            ind = c.industry if any(r.industry == c.industry for r in get_static_data()._recreation_days) else "general"
-            rows = [(r.min_years, r.max_years, r.days_per_year) for r in get_static_data()._recreation_days
-                    if r.industry == ind]
-            yrs = [int(y["seniority_years"]) for y in rec]
-            t = self._tier_sentence(rows, min(yrs), max(yrs), "ימי הבראה בשנה")
-            if t:
-                texts.append(f"צו ההרחבה קובע כי {t}.")
-        vac = [y for y in claimed_years((c.rr.get("vacation") or {}).get("years") or [])
-               if float(y.get("claimable_days") or y.get("entitled_days") or 0) > 0]
-        if c.claimed("vacation") and vac:
-            from app.modules.vacation import VACATION_DAYS_TABLES
-            segs = [s_ for y in vac for s_ in (y.get("week_type_segments") or [])]
-            six = bool(segs) and segs[-1].get("week_type") == "six_day"
-            table = VACATION_DAYS_TABLES.get(c.industry, VACATION_DAYS_TABLES["general"])
-            rows = [(a, b, d6 if six else d5) for a, b, d6, d5 in table]
-            yrs = [int(y["seniority_years"]) for y in vac]
-            t = self._tier_sentence(rows, min(yrs), max(yrs), "ימי חופשה בשנה")
-            if t:
-                t = t.replace("עובד בעל", f"עובד העובד {'שישה' if six else 'חמישה'} ימים בשבוע ובעל", 1)
-                texts.append(f"{source} כי {t}.")
-        if c.industry == "construction" and c.claimed("travel") and c.last_day:
-            from app.utils.static_data import get_static_data
-            sd = get_static_data()
-            base = float(sd.get_travel_rate("construction", None, c.last_day))
-            t = f"צו ההרחבה קובע כי עובד זכאי לדמי נסיעות בשיעור יומי של {money(base)} ₪"
-            if (c.rr.get("travel") or {}).get("distance_tier") == "far":
-                far = float(sd.get_travel_rate("construction", Decimal(40), c.last_day))
-                t += (f", וכי עובד אשר נדרש להגיע למקום עבודה המרוחק למעלה מ-40 ק\"מ ממקום מגוריו יהא זכאי "
-                      f"להחזר נסיעות בשיעור של {money(far)} ₪ ליום")
-            texts.append(t + ".")
-        if c.industry == "construction" and c.claimed("meal_allowance") and c.last_day:
-            from app.utils.static_data import get_static_data
-            rate = float(get_static_data().get_meal_allowance_rate(c.last_day, "construction"))
-            texts.append("צווי ההרחבה קובעים כי כל עובד אשר נדרש ללון מחוץ למקום הלינה הרגיל שלו עקב דרישת המעביד "
-                         "יקבל מן המעביד ארוחת בוקר, צהריים, ערב ולילה או תמורתם, כשגובה התשלום יהיה בהתאם לשיעורי "
-                         "קצובת הכלכלה שנקבעו בתקשי\"ר ומתעדכנים מעת לעת בידי הממונה על השכר במשרד האוצר. "
-                         f"גובה התשלום במועד סיום עבודת התובע עמד על {num(rate)} ₪ ללילה.")
         # burden of proof: no / fictitious payslips, or no notice to the employee (user, 11.12.2026)
         whys = []
         if c.payslips in ("none", "fictitious"):
@@ -1031,6 +887,11 @@ class Builder(PeriodSections):
                 replace_text_in_para(p, "כ-[מס' חודשים] חודשים", "כחודש")
             fill(p, "מס' חודשים", str(c.months) if c.months else None)
             fill(p, "מס' שנים", num(c.years))
+            # how much of it is not time-barred (user, 12.12.2026: "מתוכם, X חודשים (X שנים) שלא התיישנו")
+            dur = c.claimable_duration() if c.barred() else None
+            if dur:
+                m, y = dur
+                replace_text_in_para(p, " שנים).", f" שנים), מתוכם כ-{m} חודשים ({num(y)} שנים) שלא התיישנו.")
         self.min_wage_table()
         self.conditions()
         self.lodging_fact()
@@ -1322,22 +1183,47 @@ class Builder(PeriodSections):
         if p is not None and c.barred():
             replace_text_in_para(p, "במהלך כל תקופת עבודתו", PERIOD)
         if p is not None:
-            self.ot_salary_sentence(p, ot_hours / shifts if shifts else None)
+            # a weekly average (user, 12.12.2026): hours a day × the pattern's days a week
+            dpw = self.days_per_week()
+            per_week = ot_hours / shifts * (dpw[0] if dpw else 0) if shifts and dpw else None
+            self.ot_salary_sentence(p, per_week)
+        self.ot_wording(body)
+
+    # ------------------------------------------------------------------ overtime wording
+    @staticmethod
+    def _or_list(rates: list[float]) -> str:
+        ps = [pct(r) for r in sorted(set(round(x, 4) for x in rates))]
+        return ps[0] if len(ps) == 1 else ", ".join(ps[:-1]) + " או " + ps[-1]
+
+    def ot_wording(self, body: list) -> None:
+        """Overtime wording (user approved 12.12.2026 for every salary type): the hours not paid at
+        all are claimed in full (125% / 150%), the hours whose regular pay was paid only the premium
+        (25% / 50%), and the rest-day hours on lines of their own, so that every line checks out on
+        a calculator. Replaces "התוספת החוקית עבור כל שעה נוספת... הינה X ₪"."""
+        from app.export.claim_salary import hourly_txt as money3
+        c = self.c
+        tiers = c.inp.get("salary_tiers") or []
+        is_global = any(t.get("type") == "monthly" or t.get("is_global") for t in tiers)
+        if not is_global:  # "שכר כולל" only when the pay was global
+            for p in body:
+                if "שכר כולל ללא תוספת" in ptext(p):
+                    replace_text_in_para(p, "שכר כולל ללא תוספת", "שכר ללא תוספת")
+        p = self.para_in(body, "כאמור, עמד שכרו")
+        if p is not None:
+            t = ptext_all(p)
+            m = re.search(r",? ?ו(?:כש)?התוספת החוקית עבור כל שעה נוספת שביצע \(וסה\"כ בממוצע (כ-[\d.,]+) שעות בשבוע\) "
+                          r"(?:הינה|היא) .*$", t)
+            if m:
+                replace_span(p, m.start(), len(t), f". בממוצע, ביצע התובע {m.group(1)} שעות נוספות בשבוע.")
+            else:
+                m = re.search(r",? ?ו(?:כש)?התוספת החוקית עבור כל שעה נוספת שביצע (?:הינה|היא) .*$", t)
+                if m:
+                    replace_span(p, m.start(), len(t), ".")
         p = self.para_in(body, "משכך, זכאי התובע לתוספת שכר")
         if p is None:
             return
-        truncate_from(p, "\n")
-        strip_trailing_tabs(p)
-        by_year: dict[int, list[float]] = OrderedDict()
-        for m in sorted(mb, key=lambda m: tuple(m["month"])):
-            y = int(m["month"][0])
-            a = by_year.setdefault(y, [0.0, 0.0])
-            a[0] += float(m.get("ot_hours") or 0) * m["_f"]
-            a[1] += float(m.get("claim_amount") or 0) * m["_f"]
-        lines = [self.calc_line(f"{y}: {num(hrs)} שעות נוספות = {money(amt)} ₪")
-                 for y, (hrs, amt) in by_year.items() if amt > 0.005]
-        # By rate (user, 10.12.2026): 125% / 150% / 175% / 200%, the claim period only
-        tiers: dict[float, list[float]] = {}
+        cats: dict[tuple, list[float]] = {}
+        wages: set[float] = set()
         for sh in c.s.get("shifts") or []:
             day = d(sh.get("assigned_day") or sh.get("date"))
             if day is None:
@@ -1349,13 +1235,70 @@ class Builder(PeriodSections):
                 amt = float(pb.get("claim_amount") or 0)
                 if amt <= 0:
                     continue
-                t = tiers.setdefault(round(float(pb.get("rate_multiplier") or 0), 4), [0.0, 0.0])
-                t[0] += float(pb.get("hours") or 0) * f
-                t[1] += amt * f
-        if len(tiers) > 1 or (tiers and len(lines) > 1):
-            lines.append(self.calc_line("ולפי שיעור הגמול:"))
-            lines += [self.calc_line(f"{num(hrs)} שעות בשיעור {pct(rate)} = {money(amt)} ₪")
-                      for rate, (hrs, amt) in sorted(tiers.items()) if amt > 0.005]
+                key = (bool(pb.get("in_rest")), bool(pb.get("unpaid_base")),
+                       round(float(pb.get("rate_multiplier") or 0), 4), round(float(pb.get("claim_multiplier") or 0), 4))
+                v = cats.setdefault(key, [0.0, 0.0])
+                v[0] += float(pb.get("hours") or 0) * f
+                v[1] += amt * f
+                wages.add(round(float(pb.get("hourly_wage") or 0), 3))
+        cats = {k: v for k, v in cats.items() if v[1] > 0.005}
+        if not cats:
+            return
+        src = "השכר הגלובלי ששילמה הנתבעת לתובע" if is_global else "השכר ששילמה הנתבעת לתובע"
+        regular = [k for k in cats if not k[0] and k[2] <= 1 + 1e-9]
+        ot = [k for k in cats if not k[0] and k[2] > 1 + 1e-9]
+        rest = [k for k in cats if k[0]]
+        full = [k[2] for k in ot if k[1]]
+        prem = [k[3] for k in ot if not k[1]]
+        parts = []
+        if full and prem:
+            parts.append(f"{src} לא כלל כל תוספת עבור שעות נוספות, ועבור חלק מהן לא שולם לתובע אף השכר הרגיל. "
+                         f"משכך, זכאי התובע לגמול המלא, בשיעור {self._or_list(full)} משכרו השעתי, עבור השעות "
+                         f"שלא שולם בעדן כל שכר. עבור השעות ששולם בעדן השכר הרגיל בלבד, זכאי התובע להפרש "
+                         f"בשיעור {self._or_list(prem)}.")
+        elif full:
+            parts.append(f"{src} לא כלל כל תשלום עבור השעות הנוספות, אף לא השכר הרגיל. משכך, זכאי התובע "
+                         f"לגמול המלא, בשיעור {self._or_list(full)} משכרו השעתי.")
+        elif prem:
+            parts.append(f"{src} כלל עבור השעות הנוספות את השכר הרגיל בלבד, ללא כל תוספת. משכך, זכאי התובע "
+                         f"להפרש בשיעור {self._or_list(prem)} משכרו השעתי.")
+        if regular:
+            parts.append("כמו כן, עבור חלק משעות עבודתו הרגילות לא שולם לתובע כל שכר, ולכן זכאי התובע לשכרו "
+                         "הרגיל עבורן.")
+        if rest:
+            r_full = [k for k in rest if k[1]]
+            r_prem = [k for k in rest if not k[1]]
+            t = (f"עבור שעות עבודתו ביום המנוחה השבועית זכאי התובע לגמול בשיעור "
+                 f"{self._or_list([k[2] for k in rest])} משכרו השעתי")
+            if r_prem and not r_full:
+                t += f". מאחר ששולם לתובע בעדן השכר הרגיל בלבד, זכאי התובע להפרש בשיעור {self._or_list([k[3] for k in r_prem])}"
+            elif r_full and not r_prem:
+                t += ", ומאחר שלא שולם לתובע בעדן כל שכר, זכאי התובע לגמול המלא"
+            else:
+                t += f". עבור השעות ששולם בעדן השכר הרגיל בלבד, זכאי התובע להפרש בשיעור {self._or_list([k[3] for k in r_prem])}"
+            parts.append(t + ".")
+        intro = " ".join(parts)[:-1] + ", וכדלהלן:"
+        for rr in runs(p)[1:]:
+            _parent_of(p, rr).remove(rr)
+        tt = runs(p)[0].find(q("t"))
+        tt.text = intro
+        tt.set(f"{{{XML_NS}}}space", "preserve")
+        one_wage = len(wages) == 1
+        lines = []
+        for k in sorted(cats, key=lambda k: (k[0], not k[1], k[2])):
+            hrs, amt = cats[k]
+            if k[0]:
+                label = "שעות נוספות ביום המנוחה" if k[2] > 1.5 + 1e-9 else "שעות עבודה ביום המנוחה"
+            elif k[2] <= 1 + 1e-9:
+                label = "שעות עבודה רגילות"
+            else:
+                label = "שעות נוספות"
+            status = "שלא שולם בעדן כל שכר" if k[1] else "ששולם בעדן השכר הרגיל בלבד"
+            if one_wage:
+                w = next(iter(wages))
+                lines.append(self.calc_line(f"{num(hrs)} {label} {status} * {pct(k[3])} * {money3(w)} ₪ = {money(amt)} ₪"))
+            else:
+                lines.append(self.calc_line(f"{num(hrs)} {label} {status}, בשיעור {pct(k[3])} = {money(amt)} ₪"))
         lines += self.totals("overtime")
         self.doc.insert_after(p, lines)
 
@@ -1407,7 +1350,10 @@ class Builder(PeriodSections):
                 if path == "section_14_holds":
                     req_rate = float(sv.get('contribution_rate') or 0)
                     lines.append(self.calc_line(f"בניכוי ההפרשות הנדרשות לפיצויים (סעיף 14): {money(req_rate * base(req, req_rate) if req_rate else float(req.get('grand_total') or 0))} ₪"))
-            lines.append(self.calc_line("(השכר בכל חודש כפול היקף המשרה באותו חודש, כמפורט בנספח החישובים)"))
+            ref = self.appendix_ref("severance") or "כמפורט בנספח החישובים"
+            note = self.calc_line(f"(השכר בכל חודש כפול היקף המשרה באותו חודש, {ref})")
+            align_wrapped(note)  # a second line starts under the first (user, 12.12.2026)
+            lines.append(note)
             self.doc.insert_after(p, lines)
         ded = float(r.get("deduction_amount") or 0)
         p = self.para_in(body, "עיון בטבלת ריכוז הנתונים")
@@ -1531,6 +1477,11 @@ class Builder(PeriodSections):
         if p is not None:
             fill(p, "שכר כולל", money(base_total))
             truncate_from(p, "(לפי")
+            # the table is the pension sheet of the Excel appendix (user, 12.12.2026: letters by
+            # the order of the claim, not the template's fixed "ג'")
+            letter = c.letters.get("pension")
+            if letter:
+                replace_text_in_para(p, "(נספח ג')", f"(נספח {letter})")
             if c.barred():
                 replace_text_in_para(p, "במהלך תקופת עבודתו", PERIOD)
         p = self.para_in(body, "6% *")
@@ -1558,6 +1509,9 @@ class Builder(PeriodSections):
         if p is not None:
             if ded > 0.005:
                 fill(p, "הפרשות לפנסיה", money(ded))
+                letter = c.letters.get("mtsh_report")
+                if letter:  # its place in the order of the appendices (user, 12.12.2026)
+                    replace_text_in_para(p, "(נספח ד')", f"(נספח {letter})")
             else:
                 self.doc.remove(p)
         p = self.para_in(body, "משכך, זכאי התובע להשלמת פנסיה")
@@ -1748,15 +1702,15 @@ class Builder(PeriodSections):
         return bool(runs_) and all(str(r.value) in ("7", "שבעה") for r in runs_)
 
     def holidays_basis(self, body: list[ET.Element]) -> None:
-        """Why holidays are claimed (user, 11.12.2026): construction keeps "forced leave on the Jewish
-        holidays"; other industries claim by the Hebrew calendar for want of an agreement, and a
+        """Why holidays are claimed (user, 12.12.2026): every industry, construction included, claims by
+        the Hebrew calendar for want of an agreement (the "forced leave" sentence is gone), and a
         seven-day worker for every holiday. The days around a holiday always follow."""
         c = self.c
         p = self.para_in(body, "פעילות הנתבעת נעשתה על פי לוח החגים")
         if p is None:
             return
-        if c.industry != "construction":
-            self._set_text(p, "לצרכי התביעה ובהיעדר כל הסכם עבודה יחשב התובע את רכיב תביעה זה על בסיס לוח השנה העברי.")
+        self._set_text(p, "לצרכי התביעה ובהיעדר כל הסכם עבודה יחשב התובע את רכיב תביעה זה על בסיס "
+                          "לוח השנה העברי על פיו פעלה הנתבעת.")
         extra = []
         if self.seven_day_week():
             extra.append("התובע הועסק על בסיס יומיומי שבעה ימים בשבוע ומשכך היה זכאי לתשלום בגין כל ימי החג "
@@ -1764,6 +1718,67 @@ class Builder(PeriodSections):
         extra.append("התובע יטען כי נוכח מאפייני עבודתו יש לראות אף חגים בהם לא עבד לפני ו/או אחרי החגים כימים "
                      "המזכים לקבלת זכות זו וזאת לאור הפסיקה הרואה בהיעדרות זו כהיעדרות בהסכמת המעסיק.")
         self.doc.insert_after(p, [clone_para(p, [(t, first_rpr(p))]) for t in extra])
+
+    def days_per_week(self) -> tuple[float, bool] | None:
+        """(work days a week by the pattern, averaged over the claim period; whether it is the
+        same in every period). None when a pattern can't be read."""
+        c = self.c
+        parts = []
+        for b in self.tl.blocks:
+            if b.text is None or b.text.days_num is None or b.start is None or b.end is None:
+                return None
+            w = ((b.end - b.start).days + 1) * c.frac(b.start, b.end)
+            if w > 0:
+                parts.append((w, b.text.days_num))
+        if not parts:
+            return None
+        avg = sum(w * v for w, v in parts) / sum(w for w, _ in parts)
+        return avg, len({round(v, 6) for _, v in parts}) == 1
+
+    def holiday_days_sentence(self) -> str | None:
+        """"התובע עבד בממוצע כ-5.5 ימים בשבוע במהלך התקופה שלא התיישנה" (user, 12.12.2026):
+        the pattern's days a week, averaged over the claim period. Constant whole days keep the
+        template's sentence (None)."""
+        c = self.c
+        got = self.days_per_week()
+        if got is None:
+            return None
+        avg, constant = got
+        if constant and abs(avg - round(avg)) < 1e-9:
+            return None
+        when = PERIOD if c.barred() else "במהלך כל תקופת עבודתו"
+        return f"התובע עבד בממוצע כ-{num(avg, 1)} ימים בשבוע {when}."
+
+    def holidays_check_sentence(self, per_year: list[dict], due: float) -> str:
+        """ "מבדיקה שערך התובע בלוח השנה העברי עולה כי במהלך התקופה הרלוונטית זכאי הוא ל-X ימי חג
+        אשר לא חלו בימי המנוחה (ימי שישי ושבת) וכמפורט בנספח X" (user, 12.12.2026). The rest
+        days are the form's rest day, and its eve when a holiday there was not due because the
+        week had five work days (holidays/SKILL.md)."""
+        from app.export.claim_periods import EVE_NAME, REST_NAME
+        from app.modules.holidays import get_industry_rules
+        c = self.c
+        rest_day = c.inp.get("rest_day") or "saturday"
+        rest, eve = REST_NAME.get(rest_day, "שבת"), EVE_NAME.get(rest_day, "שישי")
+        reasons = [x.get("exclude_reason") or "" for y in per_year for x in y.get("holidays") or []
+                   if x.get("employed_on_date") and not x.get("before_seniority")]
+        eve_out = any("ערב מנוחה" in r for r in reasons)
+        days = [b.text.days_num for b in self.tl.blocks if b.text is not None and b.text.days_num is not None
+                and c.frac(b.start, b.end) > 0]
+        five_only = bool(days) and max(days) <= 5 + 1e-9
+        s = f"מבדיקה שערך התובע בלוח השנה העברי עולה כי במהלך התקופה הרלוונטית זכאי הוא ל-{num(due)} ימי חג"
+        # an election day in a partly barred year counts by the year's share, so the days in the
+        # sum below differ from this count (user, 12.12.2026: explain it here)
+        if any(0 < float(y.get("_ef") or 0) < 1 - 1e-9 for y in per_year):
+            s += " (מתוכם יום בחירה, שחושב לפי החלק היחסי של השנה שלא התיישן)"
+        if not get_industry_rules(c.industry).pay_on_rest_day:
+            if five_only:
+                s += f" אשר לא חלו בימי המנוחה (ימי {eve} ו{rest})"
+            elif eve_out:
+                s += f" אשר לא חלו בימי המנוחה (ימי {rest}, וימי {eve} בשבועות של חמישה ימי עבודה)"
+            else:
+                s += f" אשר לא חלו ביום המנוחה (ימי {rest})"
+        ref = self.appendix_ref("holidays")
+        return s + (f" ו{ref}." if ref else ".")
 
     def holidays(self) -> None:
         c = self.c
@@ -1816,7 +1831,10 @@ class Builder(PeriodSections):
         self.fix_scope_paras(body)
         self.holidays_basis(body)
         p = self.para_in(body, "התובע עבד [ימי עבודה בשבוע]")
-        if p is not None:
+        avg = self.holiday_days_sentence()
+        if p is not None and avg:
+            self._set_text(p, avg)
+        elif p is not None:
             value, sentence = self.days_text()
             if sentence:
                 for rr in runs(p)[1:]:
@@ -1826,27 +1844,17 @@ class Builder(PeriodSections):
                 fill(p, "ימי עבודה בשבוע", value)
             if c.barred():
                 replace_text_in_para(p, "במהלך כל תקופת עבודתו", PERIOD)
+        # "מבדיקה שערך התובע..." (user's wording, 12.12.2026): the days due, the rest days named
+        # by the form's rest day, and the Excel sheet that lists them. Replaces the list of
+        # holidays that fell on the rest day.
         p104 = self.para_in(body, "מעיון בלוח השנה העברי")
         p105 = self.para_in(body, "[שנה]- [חג]")
-        if fell and p105 is not None:
-            rpr = first_rpr(p105)
-            if rpr is None:
-                rpr = rpr_of_placeholder(p105, "שנה")
-            # not bold, ";" after each line and "." after the last (user, 10.12.2026)
-            rpr = copy.deepcopy(rpr) if rpr is not None else None
-            if rpr is not None:
-                for tag in ("b", "bCs"):
-                    for el in rpr.findall(q(tag)):
-                        rpr.remove(el)
-            items = list(fell.items())
-            new = [clone_para(p105, [(f"{yy}- {', '.join(names)}" + (";" if k < len(items) - 1 else "."), rpr)])
-                   for k, (yy, names) in enumerate(items)]
-            if p104 is not None:
-                replace_text_in_para(p104, "'נפלו'", "חלו")
-            self.doc.insert_after(p105, new)
+        if p104 is not None:
+            # the days counted above less those on the rest days: 68 - 15 = 53 (Yasser)
+            due = considered + sum(1 for y in per_year if y.get("election_day_entitled")) - fell_count
+            self._set_text(p104, self.holidays_check_sentence(per_year, due))
+        if p105 is not None:
             self.doc.remove(p105)
-        else:
-            self.doc.remove(p104, p105)
         p = self.para_in(body, "משכך זכאי התובע לדמי חגים")
         if p is not None:
             values = {round(float(x.get("day_value") or 0), 2) for y in per_year for x in (y.get("holidays") or []) if x.get("entitled")}
@@ -2138,6 +2146,52 @@ class Builder(PeriodSections):
                 ("family_allowance", "תוספת משפחה", "תוספת משפחה:"),
                 ("overtime", "שעות נוספות", None)]
 
+    def period_names(self) -> None:
+        """'(להלן: "התקופה הראשונה")' at the end of the sentence that defines the period, not
+        right after its dates (user, 12.12.2026). The name moves inside the paragraph's runs."""
+        from app.export.claim_periods import _NAME_RE
+        for b in self.doc.blocks:
+            if b.tag != q("p") or '(להלן: "התקופה' not in ptext(b):
+                continue
+            ts = [t for r in runs(b) for t in [r.find(q("t"))] if t is not None and t.text]
+            full = "".join(t.text for t in ts)
+            moves = []  # (start, end, sentence end)
+            for m in _NAME_RE.finditer(full):
+                e = re.search(r"[.;](?= |$)", full[m.end():])
+                moves.append((m.start(), m.end(), m.end() + e.start() if e else len(full)))
+            if not moves:
+                continue
+            by_end: dict[int, list[str]] = {}
+            for a, z, e in moves:
+                by_end.setdefault(e, []).append(full[a:z].strip()[len('(להלן: '):-1])
+            # edit from the end so earlier offsets stay valid
+            edits = [(e, " (להלן: " + (v[0] if len(v) == 1 else ", ".join(v[:-1]) + " ו-" + v[-1]) + ")", "ins")
+                     for e, v in by_end.items()] + [(a, z, "del") for a, z, _ in moves]
+            for pos, val, kind in sorted(edits, key=lambda x: (x[0], x[2] == "ins"), reverse=True):
+                off = 0
+                for t in ts:
+                    n = len(t.text)
+                    if kind == "del" and off <= pos < off + n:
+                        t.text = t.text[:pos - off] + t.text[pos - off + (val - pos):]
+                        break
+                    if kind == "ins" and (off <= pos < off + n or (pos == off + n and t is ts[-1])):
+                        t.text = t.text[:pos - off] + val + t.text[pos - off:]
+                        break
+                    off += n
+                # offsets of later texts changed only after pos: safe, edits go right to left
+
+    def payslip_remarks(self) -> None:
+        """"(בניגוד לנרשם בתלוש השכר)" / "(בהתאם לתלושי השכר)" only when the form says the
+        plaintiff got payslips (user, 12.12.2026: "אם לא דווחו תלושי שכר בטופס ההזנה – לא לכתוב")."""
+        if self.c.payslips in ("received", "fictitious"):
+            return
+        for b in self.doc.blocks:
+            if b.tag != q("p"):
+                continue
+            for old in (" (בניגוד לנרשם בתלוש השכר)", " (בהתאם לתלושי השכר)"):
+                while old in ptext(b):
+                    replace_text_in_para(b, old, "")
+
     def payslip_component(self) -> bool:
         """"(למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" only when payslips were issued
         (user, 10.12.2026: by the form's payslips answer). Unknown: as the template."""
@@ -2201,7 +2255,7 @@ class Builder(PeriodSections):
         שעות עבודה ומנוחה ביצע התובע ממוצע של כ-X שעות חודשיות, מתוכם כ-Y שעות המזכות בשכר
         רגיל,' and the job scope as the app computes it: weekly pattern hours ÷ 42 (job-scope
         SKILL). Whole months of the claim period only."""
-        from app.export.claim_docx_periods import TAIL, emph_segments
+        from app.export.claim_docx_periods import TAIL_START, emph_segments
         from app.export.claim_salary import E
         c, dd = self.c, self.doc
         start, causes = dd.starts("תנאי עבודה"), dd.starts("העילות:")
@@ -2216,7 +2270,7 @@ class Builder(PeriodSections):
         k = area.index(anchor)
         for b in area[k + 1:]:
             lvl = b.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}") if b.tag == q("p") else None
-            if b.tag == q("tbl") or (lvl is not None and lvl.get(q("val")) != "0") or ptext(b).strip() == TAIL:
+            if b.tag == q("tbl") or (lvl is not None and lvl.get(q("val")) != "0") or ptext(b).strip().startswith(TAIL_START):
                 anchor = b
                 continue
             break
@@ -2396,10 +2450,48 @@ class Builder(PeriodSections):
                 continue
             t = ts[-1]
             body = t.text.rstrip()
-            if body.endswith("."):
-                t.text = body[:-1] + " בתוספת ריבית והצמדה כדין."
-            else:
-                t.text = body + " בתוספת ריבית והצמדה כדין."
+            t.text = body[:-1] if body.endswith(".") else body
+            plain_tail(last, " בתוספת ריבית והצמדה כדין.")
+
+    # The section headings of the computed rights, to find each one's bottom line
+    RIGHT_HEADS = {"overtime": HEADINGS["overtime"], "severance": HEADINGS["severance"],
+                   "pension": HEADINGS["pension"], "training_fund": HEADINGS["training_fund"],
+                   "recreation": HEADINGS["recreation"], "vacation": HEADINGS["vacation"],
+                   "travel": "דמי נסיעות:", "salary_completion": "השלמה לשכר מינימום:",
+                   "meal_allowance": 'אש"ל:', "seniority_bonus": "תוספת ותק:",
+                   "annual_grant": "מענק שנתי:", "meal_money": "דמי כלכלה:", "family_allowance": "תוספת משפחה:"}
+
+    def appendix_ref(self, rid: str) -> str | None:
+        letter = self.c.letters.get(rid)
+        return f"כמפורט בנספח {letter}" if letter else None
+
+    def appendix_refs(self) -> None:
+        """Every computed right cites its Excel sheet (user, 12.12.2026): the section's bottom
+        line gets "(כמפורט בנספח X)" before "בתוספת ריבית והצמדה כדין". Holidays cite it in
+        their own sentence (holidays())."""
+        dd = self.doc
+        end = dd.find(lambda s: s.startswith("סך חובותיה של הנתבעת"))
+        blocks = dd.blocks
+        end_i = blocks.index(end) if end is not None else len(blocks)
+        all_heads = list(HEADINGS.values()) + list(self.RIGHT_HEADS.values())
+        heads = [i for i, b in enumerate(blocks[:end_i]) if b.tag == q("p")
+                 and any(ptext(b).strip().startswith(h) for h in all_heads)]
+        for rid, head in self.RIGHT_HEADS.items():
+            ref = self.appendix_ref(rid)
+            if not ref:
+                continue
+            a = next((i for i in heads if ptext(blocks[i]).strip().startswith(head)), None)
+            if a is None:
+                continue
+            b = next((i for i in heads if i > a), end_i)
+            last = next((x for x in reversed(blocks[a + 1:b]) if x.tag == q("p") and "₪" in ptext(x)), None)
+            if last is None or any(ref in ptext(x) for x in blocks[a + 1:b] if x.tag == q("p")):
+                continue  # the section already cites its sheet
+            if not (replace_text_in_para(last, ", בתוספת ריבית", f" ({ref}) בתוספת ריבית")
+                    or replace_text_in_para(last, " בתוספת ריבית", f" ({ref}) בתוספת ריבית")):
+                ts = [t for t in last.iter(q("t")) if t.text]
+                body = ts[-1].text.rstrip()
+                ts[-1].text = (body[:-1] if body.endswith(".") else body) + f" ({ref})."
 
     def manual_sections(self) -> None:
         c = self.c
@@ -2640,6 +2732,7 @@ class Builder(PeriodSections):
             claim_defendants.insert_roles(self, parties)
         self.pension_xref()
         self.interest_lines()
+        self.appendix_refs()
         self.summary()
         self.cross_refs()
         if self.c.industry != "construction":  # the office's heading outside construction (user, 11.12.2026)
@@ -2649,6 +2742,8 @@ class Builder(PeriodSections):
         h = self.doc.starts(HEADINGS["unlawful_dismissal"])
         if h is not None:  # the father's heading (user chose it, 11.12.2026)
             replace_text_in_para(h, "פיצויי פיטורים שלא כדין", "פיצויים בגין פיטורים שלא כדין")
+        self.payslip_remarks()
+        self.period_names()
         self.fit_facts()
         fix_style(self.doc.root, self.c.termination == "fired")
         tidy_punctuation(self.doc.root)
@@ -2718,6 +2813,40 @@ def fix_style(root: ET.Element, fired: bool) -> None:
 # =============================================================================
 # No stray full stops (user, 10.12.2026): "₪. בתוספת", "..", ".,"
 _PUNCT_FIXES = (("₪. בתוספת", "₪ בתוספת"), (". ,", ","), (".,", ","), ("..", "."))
+
+
+def align_wrapped(p: ET.Element) -> None:
+    """A calculation line that wraps: its lines start at the first line's indent (the calc
+    style indents only the first line, so a second line stood out of line)."""
+    ind = p.find(f"{q('pPr')}/{q('ind')}")
+    if ind is None:
+        return
+    first = int(ind.get(q("firstLine")) or 0)
+    start = int(ind.get(q("left")) or 0)
+    if first:
+        ind.set(q("left"), str(start + first))
+        ind.set(q("firstLine"), "0")
+
+
+def plain_tail(p: ET.Element, text: str) -> None:
+    """Append text to the paragraph in its last run's font, never bold / underlined (the last run
+    is often the emphasised amount)."""
+    rs = runs(p)
+    if not rs:
+        return
+    r = copy.deepcopy(rs[-1])
+    for el in list(r):
+        if el.tag != q("rPr"):
+            r.remove(el)
+    rpr = r.find(q("rPr"))
+    if rpr is not None:
+        for tag in ("b", "bCs", "u"):
+            for el in rpr.findall(q(tag)):
+                rpr.remove(el)
+    t = ET.SubElement(r, q("t"))
+    t.text = text
+    t.set(f"{{{XML_NS}}}space", "preserve")
+    _parent_of(p, rs[-1]).insert(list(_parent_of(p, rs[-1])).index(rs[-1]) + 1, r)
 
 
 def tidy_punctuation(root: ET.Element) -> None:
