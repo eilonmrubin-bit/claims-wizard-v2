@@ -170,10 +170,14 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
     rs = RightSheet(wb, "דמי חגים", "דמי חגים", ctx)
     elig = d(h.get("seniority_eligibility_date"))
     method = ["לכל חג שבגינו קמה זכאות: שווי יום עבודה (השכר היומי בחודש החג).",
-              f"חג שחל ביום המנוחה השבועי ({REST_DAY_NAME.get(ctx.inp.get('rest_day') or 'saturday', 'שבת')}),"
-              " או לפני השלמת תקופת הזכאות, אינו נכלל."]
-    if elig:
-        method[1] += f" תחילת הזכאות: {fmt_d(elig)}."
+              f"חג שחל ביום המנוחה השבועי ({REST_DAY_NAME.get(ctx.inp.get('rest_day') or 'saturday', 'שבת')})"
+              " אינו נכלל."]
+    # The qualifying period only when it ends inside the claim period: nothing time-barred is
+    # shown (user, 12.12.2026)
+    win = ctx.win_start("general")
+    if elig and (win is None or elig > win):
+        method[1] = method[1].removesuffix(" אינו נכלל.") + \
+            f", או לפני השלמת תקופת הזכאות, אינו נכלל. תחילת הזכאות: {fmt_d(elig)}."
     for t in (ctx.s.get("input") or {}).get("salary_tiers") or []:
         if t.get("type") == "monthly" and t.get("absence_deduction") and t.get("absence_divisor_days"):
             n = float(t["absence_divisor_days"])

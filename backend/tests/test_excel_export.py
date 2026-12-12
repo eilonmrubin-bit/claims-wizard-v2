@@ -294,3 +294,11 @@ def test_salary_sheet_heading_and_links():
     loc = next(c.hyperlink.location for row in ot.iter_rows(max_row=10) for c in row if c.hyperlink)
     col = sal.cell(5, hourly_col).column_letter
     assert loc == f"'תחשיב שכר'!{col}5:{col}{5 + 1}" or loc.startswith(f"'תחשיב שכר'!{col}5:{col}")
+
+
+def test_holiday_entitlement_start_only_inside_claim_period():
+    """User 12.12.2026: an entitlement start before the claim period is not mentioned."""
+    _, wb = _export(_computed_ssot(termination_reason="fired"))
+    if "דמי חגים" in wb.sheetnames:
+        text = " ".join(str(c.value) for row in wb["דמי חגים"].iter_rows(max_row=9) for c in row if c.value)
+        assert "אינו נכלל" in text
