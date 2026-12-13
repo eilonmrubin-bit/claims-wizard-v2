@@ -45,6 +45,8 @@ class TestTables:
         assert total(date(2025, 1, 1)) == (D("0.0427"), D("0.1216"))
         assert total(date(2025, 2, 1)) == (D("0.0427"), D("0.1217"))
         assert ni_rates(date(2026, 1, 1)).rates(False) == (D("0.001"), D("0.0087"), 0, 0)
+        # non-resident reduced rate was 0.04% until 2024 (BTL circulars 2016-2024, verified 13.12.2026)
+        assert ni_rates(date(2024, 6, 1)).rates(False) == (D("0.0004"), D("0.0087"), 0, 0)
         assert ni_rates(date(2026, 3, 1)).threshold == D("7703")
         assert ni_rates(date(2021, 6, 1)).threshold == D("6331")
 
