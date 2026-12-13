@@ -81,3 +81,34 @@ class TestExcelSheet:
             diffs = [row[3] for row in ws.iter_rows(values_only=True)
                      if row[0] and str(row[0]).startswith("הפרש מהנטו")]
             assert diffs and all(abs(v or 0) < 0.005 for v in diffs)
+
+
+class TestFixed12:
+    """A fixed 12% gross-up chosen per case (user, 13.12.2026: "להתאים אישית את הברוטו ל-12%")."""
+
+    def test_records_use_fixed_ratio(self):
+        from decimal import Decimal
+        s = _net_ssot({"net_to_gross_method": "fixed_12"})
+        recs = [r for r in s["period_month_records"] if r.get("salary_input_net_or_gross") == "net"]
+        assert recs
+        for r in recs:
+            assert Decimal(str(r["net_to_gross_ratio"])) == Decimal("1.12")
+            assert Decimal(str(r["salary_gross_amount"])) == Decimal("300") * Decimal("1.12")
+            assert r["net_to_gross"] is None and r["net_to_gross_method"] == "fixed_12"
+
+    def test_default_is_brackets(self):
+        recs = [r for r in _net_ssot()["period_month_records"] if r.get("salary_input_net_or_gross") == "net"]
+        assert all(r["net_to_gross_method"] == "brackets" and r["net_to_gross"] for r in recs)
+
+    def test_claim_has_12_percent_wording_and_no_chapter(self):
+        text = "\n".join(_paragraphs(_export(_net_ssot({"net_to_gross_method": "fixed_12"}))))
+        assert "גילום שכר הנטו לשכר ברוטו:" not in text
+        assert "הוספת 12% משכר זה" in text
+        assert "כמפורט בפרק" not in text
+
+    def test_excel_has_no_gross_up_sheet(self):
+        _, wb = _export_excel(_net_ssot({"net_to_gross_method": "fixed_12"}))
+        assert "גילום נטו לברוטו" not in wb.sheetnames
+        texts = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row if isinstance(c.value, str)]
+        assert any("בתוספת 12%" in t for t in texts)
+        assert not any("גיליון \"גילום נטו לברוטו\"" in t for t in texts)

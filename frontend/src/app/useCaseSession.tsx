@@ -9,6 +9,7 @@ import { Button, message, Modal } from 'antd';
 import type { AutoSave, ViewMode } from './types';
 import type { SSOTInput } from '../types';
 import { createEmptyInput, normalizeInput } from './helpers';
+import { cachedPreferences } from '../preferences';
 
 const OPEN_CASE_KEY = 'cw.openCase';
 
@@ -83,7 +84,7 @@ export function useCaseSession({
   // A new case is written to disk only after the first change
   const handleNewCase = () => {
     createNewCase();
-    replaceState(createEmptyInput());
+    replaceState(createEmptyInput(cachedPreferences().net_to_gross_default));
     setResult(null);
     setError(null);
     setViewMode('editor');
@@ -97,7 +98,7 @@ export function useCaseSession({
       const r = await fetch(`/matters/${encodeURIComponent(matterId)}/new-client`);
       if (r.ok) shared = (await r.json()).input ?? {};
     } catch { /* start empty */ }
-    const empty = createEmptyInput() as unknown as Record<string, unknown>;
+    const empty = createEmptyInput(cachedPreferences().net_to_gross_default) as unknown as Record<string, unknown>;
     const claimDoc = { ...(empty.claim_document as object), ...(shared.claim_document as object) };
     createNewCase(Object.keys(shared).length > 0, matterId);
     replaceState(normalizeInput({ ...empty, ...shared, claim_document: claimDoc }));

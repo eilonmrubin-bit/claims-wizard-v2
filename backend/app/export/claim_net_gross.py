@@ -18,6 +18,18 @@ HEADING = "גילום שכר הנטו לשכר ברוטו:"
 # Referred to from the salary paragraphs (claim_salary, claim_docx_periods)
 REF = 'כמפורט בפרק "גילום שכר הנטו לשכר ברוטו" להלן'
 NET_BASIS = f"התובע יבסס תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך של גילום, {REF}"
+# A fixed 12% chosen for the case (user, 13.12.2026): the office's former wording, no chapter
+FIXED_NET_BASIS = "התובע יבסס תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% משכר זה"
+
+
+def is_fixed(records: list[dict] | None) -> bool:
+    """True when the case's net wage is grossed up by a fixed 12% (personal_details.net_to_gross_method)."""
+    return any(r.get("net_to_gross_method") == "fixed_12" for r in records or [])
+
+
+def net_basis(records: list[dict] | None) -> str:
+    """The sentence the salary paragraphs open a net wage with, per the case's gross-up method."""
+    return FIXED_NET_BASIS if is_fixed(records) else NET_BASIS
 
 AGREEMENT = (
     "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים מהשכר, לרבות מס הכנסה, "

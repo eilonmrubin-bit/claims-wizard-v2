@@ -608,6 +608,7 @@ export interface PeriodMonthRecord {
   gross_monthly_basis?: number | null;
   net_to_gross_ratio?: number | null;
   net_to_gross?: NetToGrossData | null;
+  net_to_gross_method?: 'brackets' | 'fixed_12' | null;
   minimum_wage_value: number;
   minimum_wage_type: string;
   minimum_applied: boolean;

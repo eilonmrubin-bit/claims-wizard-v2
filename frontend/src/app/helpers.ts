@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { SALARY_PLAUSIBLE_RANGE } from './constants';
-import type { SSOTInput, SalaryTier, TimeRange, PerDayShifts, ShiftEntry } from '../types';
+import type { NetToGrossMethod, SSOTInput, SalaryTier, TimeRange, PerDayShifts, ShiftEntry } from '../types';
 
 // Helper: generate unique ID
 export const generateId = (): string => {
@@ -237,9 +237,9 @@ export const getEndOfCurrentMonth = (): string => {
 };
 
 // Initial empty data
-export const createEmptyInput = (): SSOTInput => ({
+export const createEmptyInput = (netToGross?: NetToGrossMethod): SSOTInput => ({
   case_metadata: { case_name: '', notes: '' },
-  personal_details: { birth_year: 0 },
+  personal_details: netToGross ? { birth_year: 0, net_to_gross_method: netToGross } : { birth_year: 0 },
   defendant_details: {},
   employment_periods: [],
   work_patterns: [],

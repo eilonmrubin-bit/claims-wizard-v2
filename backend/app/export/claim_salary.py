@@ -36,7 +36,7 @@ def E(text: str) -> str:
     return f"{EMPH_OPEN}{text}{EMPH_CLOSE}"
 
 
-from app.export.claim_net_gross import NET_BASIS as NET_TO_GROSS, REF as GROSS_UP_REF  # noqa: E402
+from app.export.claim_net_gross import REF as GROSS_UP_REF, is_fixed, net_basis  # noqa: E402
 
 
 def money3(x: float) -> str:
@@ -104,6 +104,8 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         return None
     # A net wage is grossed up per tax year: its gross values differ between years even when
     # the wage did not change. Then the gross values are given by year in the gross-up section.
+    NET_TO_GROSS = net_basis(rel)  # the case's gross-up method (bracket / fixed 12%)
+    fixed = is_fixed(rel)
     ratios = {round(float(r.get("net_to_gross_ratio") or 1), 9) for r in rel}
     by_year = len(ratios) > 1
     if by_year:
@@ -215,7 +217,9 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
     if net:
         # User's wording (12.12.2026, Yasser): the basis, then ONE sentence with the net hourly
         # wage and the gross values; only the gross values are emphasised
-        basis = ("לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך "
+        basis = (f"לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך "
+                 f"הוספת 12% משכר זה וכן {clause}." if fixed else
+                 "לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך "
                  f"של גילום, {GROSS_UP_REF}, וכן {clause}.")
         lead_net = ([f"עמד שכרו השעתי של התובע על {money3(amt / unit_h)} ₪ נטו לשעה"]
                     if typ in ("daily", "per_shift") else [])

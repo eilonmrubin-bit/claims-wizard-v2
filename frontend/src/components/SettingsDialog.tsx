@@ -202,6 +202,19 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                 />
               </Row>
               <Row
+                title="גילום שכר נטו בלקוח חדש"
+                help="כך יגולם שכר נטו בכל לקוח חדש. בכל לקוח אפשר לשנות בשדה גילום לברוטו, בפרטי העובד."
+              >
+                <Segmented
+                  value={prefs.net_to_gross_default}
+                  onChange={(v) => set({ net_to_gross_default: v as Preferences['net_to_gross_default'] })}
+                  options={[
+                    { value: 'brackets', label: 'לפי מדרגות המס' },
+                    { value: 'fixed_12', label: '12% קבוע' },
+                  ]}
+                />
+              </Row>
+              <Row
                 title="תיקיית הלקוחות"
                 help={<span className="set-path" dir="ltr">{info?.cases_dir ?? '…'}</span>}
               >

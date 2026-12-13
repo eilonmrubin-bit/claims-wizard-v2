@@ -651,6 +651,7 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
             birth_year=personal.get("birth_year", 0),
             residency="resident" if personal.get("residency") == "resident" else "non_resident",
             tax_credit_points=_credit_points(personal.get("tax_credit_points")),
+            net_to_gross_method=("fixed_12" if personal.get("net_to_gross_method") == "fixed_12" else "brackets"),
             marital_status=(personal.get("marital_status")
                             if personal.get("marital_status") in ("single", "married", "divorced", "widowed")
                             else None),
@@ -963,6 +964,7 @@ def _reconstruct_ssot(data: dict[str, Any]) -> SSOT:
             gross_monthly_basis=_opt_dec(d.get("gross_monthly_basis")),
             net_to_gross_ratio=_opt_dec(d.get("net_to_gross_ratio")),
             net_to_gross=d.get("net_to_gross"),
+            net_to_gross_method=d.get("net_to_gross_method"),
             minimum_wage_value=Decimal(str(d.get("minimum_wage_value", 0))),
             minimum_wage_type=d.get("minimum_wage_type", ""),
             minimum_applied=d.get("minimum_applied", False),

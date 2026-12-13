@@ -74,7 +74,9 @@ description: |
 ## Step 1: Gross Normalization
 
 ```
-if input.net_or_gross == "net":
+if input.net_or_gross == "net" and personal_details.net_to_gross_method == "fixed_12":
+  gross = input.amount × 1.12                    // net-to-gross SKILL §12% קבוע (user, 13.12.2026)
+elif input.net_or_gross == "net":
   net_month = monthly_net_basis(input)          // net-to-gross SKILL §Monthly Net
   gross_month = gross_up(net_month, month)       // net-to-gross SKILL §Gross-up
   gross = input.amount × gross_month ÷ net_month

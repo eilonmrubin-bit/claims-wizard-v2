@@ -81,7 +81,7 @@ function App() {
     canUndo,
     canRedo,
     replaceState,
-  } = useUndoRedo<SSOTInput>(createEmptyInput(), { maxHistory: 50, debounceMs: 500 });
+  } = useUndoRedo<SSOTInput>(createEmptyInput(cachedPreferences().net_to_gross_default), { maxHistory: 50, debounceMs: 500 });
   const progress = useFormProgress(formData);
   const { prefs, loaded: prefsLoaded } = usePreferences();
   const [referenceOpen, setReferenceOpen] = useState(false);

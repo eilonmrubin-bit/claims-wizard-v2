@@ -272,7 +272,7 @@ SSOT.input
 
 פלט → SSOT:
   period_month_records — שדות שכר נוספים:
-    salary_gross_amount, net_monthly_basis, gross_monthly_basis, net_to_gross_ratio, net_to_gross,
+    salary_gross_amount, net_monthly_basis, gross_monthly_basis, net_to_gross_ratio, net_to_gross, net_to_gross_method,
     minimum_wage_value, minimum_applied, minimum_gap
     effective_amount, salary_hourly, salary_daily, salary_monthly
 
