@@ -51,6 +51,15 @@ class TestClaimSection:
         assert "גילום שכר הנטו לשכר ברוטו:" not in text
 
 
+    def test_no_notice_burden_sentence(self):
+        s = _net_ssot()
+        section = lambda t: t[t.index("גילום שכר הנטו לשכר ברוטו:"):t.index("העילות:")]
+        assert "597-03-19" not in section("\n".join(_paragraphs(_export(s))))
+        s["input"].setdefault("claim_document", {})["no_employment_notice"] = True
+        text = section("\n".join(_paragraphs(_export(s))))
+        assert "597-03-19" in text and "27940-03-20" in text and "הנטל" in text
+
+
 class TestExcelSheet:
     def test_sheet_exists_only_for_net(self):
         _, wb = _export_excel(_net_ssot())

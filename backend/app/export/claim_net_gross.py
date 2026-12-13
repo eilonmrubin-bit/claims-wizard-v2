@@ -24,6 +24,13 @@ AGREEMENT = (
     "דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה. משכך, חלק העובד בהפרשות לפנסיה "
     "הוא חלק משכרו של התובע, ונכלל בגילום."
 )
+# Only when the form says there was no notice to the employee (user, 13.12.2026; Toma, Cohen)
+NO_NOTICE = (
+    "משלא נערך בין הצדדים הסכם בכתב ולא נמסרה לתובע הודעה "
+    "על תנאי העבודה, הנטל להוכיח כי ההסכמה על שכר נטו לא כללה את חלק העובד בהפרשות מוטל על הנתבעת, "
+    "וככל שרצתה לשנות הסכמה זו, היה עליה לעשות כן במפורש ובכתב (סע\"ש (אזורי חי') 597-03-19 תומא נ' "
+    "עבדאללה (16.5.2021); סע\"ש (אזורי נצ') 27940-03-20 כהן נ' חוות עמוד בע\"מ (24.12.2025))."
+)
 LEGAL = (
     "כאשר הוסכם על שכר נטו, יש לחשב את זכויות העובד על בסיס השכר ברוטו המתאים לשכר הנטו, ולשם כך "
     "יש להמיר את שכר הנטו לשכר ברוטו \"בזמן אמת\", קרי, לפי שיעורי המס והניכויים שחלו בכל תקופה "
@@ -113,7 +120,8 @@ def net_gross_section(b) -> None:
         return
     head, widths, body = table_rows(rows)
     widths[-1] = TEXT_WIDTH - TABLE_INDENT - sum(widths)
-    new = [b.heading(HEADING), b.item(AGREEMENT), b.item(LEGAL), b.item(MECHANISM)]
+    agreement = AGREEMENT + (" " + NO_NOTICE if c.cd.get("no_employment_notice") is True else "")
+    new = [b.heading(HEADING), b.item(agreement), b.item(LEGAL), b.item(MECHANISM)]
     new += [b.item(x) for x in data_sentences(rows, c.s.get("input") or {})]
     letter = b.c.letters.get("net_gross")
     where = f"בנספח {letter}" if letter else "בנספח החישובים, בגיליון \"גילום נטו לברוטו\""
