@@ -2,17 +2,16 @@
 
 A net wage is grossed up per month (net-to-gross SKILL), grouped into periods in which the
 wage and the tax data did not change. The section states the agreement and the legal basis,
-the worker's data and the assumptions, a summary table, and for every period the full
-calculation from the net to the gross (reg. 3(a) + First Schedule: the month × 12, the brackets split, credit
-points, ÷ 12; national insurance; health; the employee's pension share) and back (the
-reverse check). Only the claim period.
+the worker's data and the assumptions, and a short summary table; the full calculation per
+period (reg. 3(a) + First Schedule) is in the Excel appendix, cited by its letter (user,
+13.12.2026: the chapter was half the claim). Only the claim period.
 """
 
 from __future__ import annotations
 
 from app.export.claim_periods import money, num
 from app.export.net_gross import (
-    MARITAL, RESIDENCY, UNIT, GrossUpRow, detail_lines, gross_up_rows, span_txt,
+    MARITAL, RESIDENCY, UNIT, GrossUpRow, gross_up_rows, span_txt,
 )
 
 HEADING = "גילום שכר הנטו לשכר ברוטו:"
@@ -89,17 +88,15 @@ def data_sentences(rows: list[GrossUpRow], inp: dict) -> list[str]:
 
 
 def table_rows(rows: list[GrossUpRow]) -> tuple[list[str], list[int], list[list[str]]]:
-    head = ["תקופה", "נטו", "ברוטו", "מס הכנסה", "ביטוח לאומי", "ביטוח בריאות", "פנסיה (עובד)"]
-    widths = [1500, 1100, 1100, 1100, 1100, 1100, 0]
-    body = [[span_txt(r), money(r.net_month), money(r.gross_month), money(r.income_tax),
-             money(r.national_insurance), money(r.health), money(r.employee_pension)] for r in rows]
+    """The summary table (user, 13.12.2026: a short table in the claim, the full calc in the
+    appendix): per period the monthly net and gross, the deductions, and the entered wage in gross."""
+    head = ["תקופה", "נטו לחודש", "ברוטו לחודש", "מס הכנסה", "ביטוח לאומי", "ביטוח בריאות",
+            "פנסיה (עובד)", "השכר ברוטו"]
+    widths = [1300, 1000, 1000, 950, 950, 950, 950, 0]
+    body = [[f"{span_txt(r)} ({r.tax_year})", money(r.net_month), money(r.gross_month), money(r.income_tax),
+             money(r.national_insurance), money(r.health), money(r.employee_pension),
+             f"{money(r.gross_amount)} {UNIT.get(r.input_type, '')}".strip()] for r in rows]
     return head, widths, body
-
-
-def result_lines(rows: list[GrossUpRow]) -> list[str]:
-    """"01/2023–12/2023: 500.00 ₪ נטו × (ברוטו ÷ נטו) = 581.40 ₪ ברוטו ליום"."""
-    return [f"{span_txt(r)}: {money(r.input_amount)} ₪ נטו × {money(r.gross_month)} ÷ {money(r.net_month)} = "
-            f"{money(r.gross_amount)} ₪ ברוטו {UNIT.get(r.input_type, '')}" for r in rows]
 
 
 def net_gross_section(b) -> None:
@@ -118,13 +115,9 @@ def net_gross_section(b) -> None:
     widths[-1] = TEXT_WIDTH - TABLE_INDENT - sum(widths)
     new = [b.heading(HEADING), b.item(AGREEMENT), b.item(LEGAL), b.item(MECHANISM)]
     new += [b.item(x) for x in data_sentences(rows, c.s.get("input") or {})]
-    new.append(b.item("להלן ריכוז הגילום לכל תקופה בה לא השתנו השכר ונתוני המס (בש\"ח, לחודש):"))
+    letter = b.c.letters.get("net_gross")
+    where = f"בנספח {letter}" if letter else "בנספח החישובים, בגיליון \"גילום נטו לברוטו\""
+    new.append(b.item("להלן ריכוז הגילום לכל תקופה בה לא השתנו השכר ונתוני המס (בש\"ח, לחודש). "
+                      f"התחשיב המלא לכל תקופה, מהנטו אל הברוטו ובחזרה, מפורט {where}:"))
     new.append(b.build_table(head, widths, body))
-    new.append(b.item("ולהלן התחשיב המלא לכל תקופה, מהנטו אל הברוטו ובחזרה:"))
-    for r in rows:
-        new.append(b.calc_line(f"{span_txt(r)} (שנת המס {r.tax_year}):"))
-        new += [b.calc_line(x) for x in detail_lines(r)]
-    new.append(b.item("משכך, שכרו של התובע ברוטו, עליו מבוססת התביעה, הינו כדלהלן:"))
-    new += [b.calc_line(x) for x in result_lines(rows)]
-    new.append(b.item("התחשיב מפורט גם בנספח החישובים, בגיליון \"גילום נטו לברוטו\"."))
     dd.insert_before(causes, new)

@@ -30,12 +30,13 @@ class TestClaimSection:
         for src in ("3393-02-17", "47662-06-25", "272/06", "1631/08", "תקנה 3(א)", "תוספת א'", "תשנ\"ג-1993", "רטנר"):
             assert src in section
         assert "תושב חוץ" in section
-        assert "השווה לשכר הנטו ששולם" in section
+        # short: a summary table and the full calc in the Excel appendix, first letter (13.12.2026)
+        assert "השווה לשכר הנטו ששולם" not in section
+        assert "מפורט בנספח א'" in section
         assert "לא היו לתובע הכנסות נוספות מלבד שכרו מהנתבעת" in section
         # marital status not filled → yellow placeholder
         assert "[מצב משפחתי]" in section
-        # non-resident: no health tax
-        assert "אין (תושב חוץ)" in section
+
 
     def test_resident_with_points(self):
         text = "\n".join(_paragraphs(_export(_net_ssot(
@@ -43,7 +44,7 @@ class TestClaimSection:
         section = text[text.index("גילום שכר הנטו לשכר ברוטו:"):text.index("העילות:")]
         assert "תושב ישראל" in section and "נשוי" in section and "2.25" in section
         assert "[מצב משפחתי]" not in section
-        assert "אין (תושב חוץ)" not in section
+
 
     def test_gross_salary_has_no_section(self):
         text = "\n".join(_paragraphs(_export(_computed_ssot(termination_reason="fired"))))
@@ -54,6 +55,7 @@ class TestExcelSheet:
     def test_sheet_exists_only_for_net(self):
         _, wb = _export_excel(_net_ssot())
         assert "גילום נטו לברוטו" in wb.sheetnames
+        assert wb["גילום נטו לברוטו"]["A1"].value.startswith("נספח א'")
         _, wb = _export_excel(_computed_ssot())
         assert "גילום נטו לברוטו" not in wb.sheetnames
 
