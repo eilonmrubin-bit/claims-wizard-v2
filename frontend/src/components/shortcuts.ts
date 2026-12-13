@@ -9,6 +9,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     title: 'כללי',
     items: [
       { action: 'שמירה', combos: [['Ctrl', 'S']] },
+      { action: 'חיפוש', combos: [['Ctrl', 'F']] },
       { action: 'בטל', combos: [['Ctrl', 'Z']] },
       { action: 'בצע שוב', combos: [['Ctrl', 'Y'], ['Ctrl', 'Shift', 'Z']] },
       { action: 'מסך מלא', combos: [['F11']] },

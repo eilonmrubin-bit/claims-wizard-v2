@@ -1,9 +1,10 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { Tooltip } from 'antd';
-import { CalculatorOutlined, SaveOutlined, UnorderedListOutlined, HomeOutlined, SettingOutlined, UndoOutlined, RedoOutlined, MoonOutlined, ReadOutlined, SunOutlined, FormOutlined, BarChartOutlined } from '@ant-design/icons';
+import { CalculatorOutlined, SaveOutlined, UnorderedListOutlined, HomeOutlined, SettingOutlined, UndoOutlined, RedoOutlined, MoonOutlined, ReadOutlined, SearchOutlined, SunOutlined, FormOutlined, BarChartOutlined } from '@ant-design/icons';
 import { useEffectiveTheme, usePreferences } from '../preferences';
 import type { AutoSave, EditorView, ViewMode } from './types';
 import type { Calculation } from './useCalculation';
+import { openSearch } from '../search/openSearch';
 
 type AppChromeProps = {
   viewMode: ViewMode;
@@ -124,6 +125,11 @@ export default function AppChrome({
         </>
       )}
         <div className="toolbar-group toolbar-group-end">
+        <Tooltip title="Ctrl+F">
+          <button type="button" className="tb-btn" onClick={openSearch}>
+            <SearchOutlined /><span>חיפוש</span>
+          </button>
+        </Tooltip>
         <button type="button" className="tb-btn" title="הגדרות" onClick={() => setSettingsOpen(true)}>
           <SettingOutlined /><span>הגדרות</span>
         </button>
