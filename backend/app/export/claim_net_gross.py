@@ -94,15 +94,42 @@ def data_sentences(rows: list[GrossUpRow], inp: dict) -> list[str]:
     ]
 
 
+def salary_periods(rows: list[GrossUpRow]) -> list[list[GrossUpRow]]:
+    """Consecutive rows with the same net wage: one line in the claim (user, 13.12.2026)."""
+    out: list[list[GrossUpRow]] = []
+    for r in rows:
+        if out and (out[-1][-1].input_amount, out[-1][-1].input_type) == (r.input_amount, r.input_type):
+            out[-1].append(r)
+        else:
+            out.append([r])
+    return out
+
+
+def _avg(group: list[GrossUpRow], get) -> float:
+    w = [max(1, len(r.months)) for r in group]
+    return sum(get(r) * n for r, n in zip(group, w)) / sum(w)
+
+
 def table_rows(rows: list[GrossUpRow]) -> tuple[list[str], list[int], list[list[str]]]:
-    """The summary table (user, 13.12.2026: a short table in the claim, the full calc in the
-    appendix): per period the monthly net and gross, the deductions, and the entered wage in gross."""
-    head = ["תקופה", "נטו לחודש", "ברוטו לחודש", "מס הכנסה", "ביטוח לאומי", "ביטוח בריאות",
-            "פנסיה (עובד)", "השכר ברוטו"]
-    widths = [1300, 1000, 1000, 950, 950, 950, 950, 0]
-    body = [[f"{span_txt(r)} ({r.tax_year})", money(r.net_month), money(r.gross_month), money(r.income_tax),
-             money(r.national_insurance), money(r.health), money(r.employee_pension),
-             f"{money(r.gross_amount)} {UNIT.get(r.input_type, '')}".strip()] for r in rows]
+    """The summary table: one line per period of the same net wage, the gross and the monthly
+    deductions as the month-weighted average of that period (user, 13.12.2026: simple to read;
+    period averages as in סע"ש 36367-06-20 בלנגה). Every month is still grossed up by its own
+    tax year; the per-year calculation is in the appendix."""
+    head = ["תקופה", "השכר נטו", "השכר ברוטו (ממוצע)", "מס הכנסה לחודש", "ב\"ל ובריאות לחודש",
+            "פנסיה (עובד) לחודש"]
+    widths = [1500, 1300, 1500, 1200, 1200, 0]
+    body = []
+    for g in salary_periods(rows):
+        unit = UNIT.get(g[0].input_type, "")
+        first, last = g[0], g[-1]
+        span = span_txt(first) if len(g) == 1 and first.first == first.last else \
+            f"{span_txt(first).split('–')[0]}–{span_txt(last).split('–')[-1]}"
+        avg = "" if len(g) == 1 else "כ-"
+        body.append([span, f"{money(first.input_amount)} {unit}".strip(),
+                     f"{avg}{money(_avg(g, lambda r: r.gross_amount))} {unit}".strip(),
+                     avg + money(_avg(g, lambda r: r.income_tax)),
+                     avg + money(_avg(g, lambda r: r.national_insurance + r.health)),
+                     avg + money(_avg(g, lambda r: r.employee_pension))])
     return head, widths, body
 
 
@@ -125,7 +152,7 @@ def net_gross_section(b) -> None:
     new += [b.item(x) for x in data_sentences(rows, c.s.get("input") or {})]
     letter = b.c.letters.get("net_gross")
     where = f"בנספח {letter}" if letter else "בנספח החישובים, בגיליון \"גילום נטו לברוטו\""
-    new.append(b.item("להלן ריכוז הגילום לכל תקופה בה לא השתנו השכר ונתוני המס (בש\"ח, לחודש). "
-                      f"התחשיב המלא לכל תקופה, מהנטו אל הברוטו ובחזרה, מפורט {where}:"))
+    new.append(b.item("להלן ריכוז הגילום לכל תקופת שכר (בש\"ח). כל חודש גולם לפי שיעורי המס והניכויים של אותו חודש, ובטבלה מוצג הממוצע לתקופה. "
+                      f"התחשיב המלא לכל שנת מס, מהנטו אל הברוטו ובחזרה, מפורט {where}:"))
     new.append(b.build_table(head, widths, body))
     dd.insert_before(causes, new)
