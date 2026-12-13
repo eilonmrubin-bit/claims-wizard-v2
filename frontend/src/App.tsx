@@ -67,6 +67,7 @@ import RightsTogglesSection from './app/sections/RightsTogglesSection';
 import DeductionsSection from './app/sections/DeductionsSection';
 import JsonTab from './app/sections/JsonTab';
 import { intakeTabItem } from './app/intake/intakeTabItem';
+import AppSearch from './search/AppSearch';
 
 dayjs.locale('he');
 
@@ -318,6 +319,8 @@ function App() {
           onGoHome={() => { setReferenceOpen(false); setGuideReq(null); if (viewMode === 'editor') handleGoHome(); else setViewMode('home'); }}
         />
         <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        <AppSearch screen={viewMode !== 'editor' ? 'guide' : editorView} inEditor={viewMode === 'editor'} hasResult={viewMode === 'editor' && !!result}
+          goToSection={goToSection} showResults={() => showEditorView('results')} closeGuide={closeGuide} />
         <CalcErrorsDialog onGo={goToSection} />
 
         <main className={`app-main${viewMode === 'editor' && editorView === 'form' ? ' with-nav' : ''}${viewMode === 'home' ? ' home-view' : ''}`}>

@@ -278,6 +278,7 @@ App.tsx ו-ResultsView.tsx הם מעטפות בלבד: state, הרכבה וני�
   טיפוס תוצאה חדש           → results/types.ts
   עזר עיצוב משותף לתוצאות   → results/format.ts (עזר של רכיב אחד נשאר בקובץ שלו)
   רכיב שמשמש כמה מסכים      → components/
+  חיפוש בתוכנה (Ctrl+F)     → search/: מילים נרדפות ב-synonyms.ts; שדה חדש עם "?" → FIELD_SECTION ב-staticIndex.ts (בדיקה נכשלת אם חסר)
   hook כללי                 → hooks/
 
 כללים:

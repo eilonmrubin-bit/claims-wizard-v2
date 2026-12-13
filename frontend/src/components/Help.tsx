@@ -158,6 +158,7 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
         role="button"
         tabIndex={0}
         aria-label={`הסבר: ${help.title}`}
+        data-help-title={help.title}
         aria-expanded={open}
         onMouseEnter={hoverIn}
         onMouseLeave={hoverOut}
