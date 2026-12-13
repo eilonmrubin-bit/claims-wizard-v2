@@ -272,12 +272,13 @@ SSOT.input
 
 פלט → SSOT:
   period_month_records — שדות שכר נוספים:
-    salary_gross_amount, minimum_wage_value, minimum_applied, minimum_gap
+    salary_gross_amount, net_monthly_basis, gross_monthly_basis, net_to_gross_ratio, net_to_gross,
+    minimum_wage_value, minimum_applied, minimum_gap
     effective_amount, salary_hourly, salary_daily, salary_monthly
 
 לוגיקה:
   לכל רשומה ב-period_month_records:
-    1. נרמול לברוטו (נטו × 1.12 אם צריך)
+    1. נרמול לברוטו: שכר נטו מגולם לפי ניכויי החובה של החודש (docs/skills/net-to-gross/SKILL.md)
     2. בדיקת מינימום (lookup לפי חודש, השוואה לפי סוג הקלט)
     3. המרה לכל הסוגים דרך שעתי כציר
 

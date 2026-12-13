@@ -1,0 +1,282 @@
+"""Net → gross (גילום שכר נטו) module.
+
+A net wage is grossed up "in real time" (ע"ע 3393-02-17 גב, 24.6.2018): the gross is the
+wage from which the employee's compulsory deductions of that month leave exactly the net
+that was paid. The deductions:
+- income tax by Income Tax Regulations (Deduction from Salary and Wages), 1993, reg. 3(a) and First Schedule (תוספת א'):
+  the month's salary × 12, the annual brackets of the tax year, less the annual credit
+  points and the 35% credit on the employee's pension contribution (Ordinance §45A), ÷ 12;
+- national insurance and health tax, employee share (resident or non-resident), each on the
+  part up to the reduced-rate threshold and on the part above it;
+- the employee's pension contribution, as part of the wage (user decision 13.12.2026).
+
+net(gross) is piecewise linear and strictly increasing, so it is inverted exactly: the
+segment between two breakpoints (bracket ceilings, NI threshold, the point where the tax
+before credits passes the credits) is found, and the gross is solved on it. The result is
+checked back: gross − deductions = net. No coefficient, no iteration, no rounding.
+
+See docs/skills/net-to-gross/SKILL.md.
+"""
+
+import csv
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+DATA_DIR = Path(__file__).parent.parent.parent / "data"
+
+# Credit on the employee's pension contribution (Income Tax Ordinance §45A): 35%.
+PENSION_CREDIT_RATE = Decimal("0.35")
+TWELVE = Decimal("12")
+ZERO = Decimal("0")
+
+
+@dataclass(frozen=True)
+class TaxYear:
+    year: int
+    credit_point: Decimal                                  # monthly value of one point
+    brackets: tuple[tuple[Decimal | None, Decimal], ...]   # (annual ceiling or None, rate)
+
+
+@dataclass(frozen=True)
+class NiRates:
+    effective_date: date
+    threshold: Decimal                 # monthly reduced-rate threshold (60% of the average wage)
+    resident_ni_reduced: Decimal
+    resident_ni_full: Decimal
+    resident_health_reduced: Decimal
+    resident_health_full: Decimal
+    non_resident_ni_reduced: Decimal
+    non_resident_ni_full: Decimal
+
+    def rates(self, resident: bool) -> tuple[Decimal, Decimal, Decimal, Decimal]:
+        """(NI reduced, NI full, health reduced, health full). A non-resident pays no health tax."""
+        if resident:
+            return (self.resident_ni_reduced, self.resident_ni_full,
+                    self.resident_health_reduced, self.resident_health_full)
+        return self.non_resident_ni_reduced, self.non_resident_ni_full, ZERO, ZERO
+
+
+@dataclass(frozen=True)
+class BracketPart:
+    low: Decimal        # annual
+    high: Decimal | None
+    rate: Decimal
+    income: Decimal     # annual income taxed in this bracket
+    tax: Decimal        # annual
+
+
+@dataclass(frozen=True)
+class Deductions:
+    gross: Decimal
+    annual_income: Decimal              # gross × 12 (reg. 3(a), First Schedule)
+    brackets: tuple[BracketPart, ...]
+    annual_tax_before_credits: Decimal
+    annual_credit_points: Decimal       # points × point value × 12
+    annual_pension_credit: Decimal      # 35% × employee pension × 12
+    income_tax: Decimal                 # monthly: max(0, annual tax − credits) ÷ 12
+    ni_reduced_part: Decimal            # the monthly wage up to the threshold
+    ni_full_part: Decimal               # above it
+    national_insurance: Decimal
+    health: Decimal
+    employee_pension: Decimal
+
+    @property
+    def total(self) -> Decimal:
+        return self.income_tax + self.national_insurance + self.health + self.employee_pension
+
+    @property
+    def net(self) -> Decimal:
+        return self.gross - self.total
+
+
+@dataclass(frozen=True)
+class GrossUp:
+    """One gross-up: the monthly net and the gross that leaves it, with every step."""
+    net: Decimal
+    gross: Decimal
+    ratio: Decimal                # gross ÷ net (a result, never an input)
+    tax_year: int
+    deductions: Deductions
+    credit_points: Decimal
+    credit_point_value: Decimal
+    ni_threshold: Decimal
+    ni_rates: tuple[Decimal, Decimal, Decimal, Decimal]
+    employee_pension_rate: Decimal
+    residency: str                # "resident" | "non_resident"
+    check_net: Decimal            # gross − deductions, = net
+
+
+_tax_cache: dict[int, TaxYear] | None = None
+_ni_cache: list[NiRates] | None = None
+_pension_cache: list[tuple[date, Decimal]] | None = None
+
+
+def _load_tax() -> dict[int, TaxYear]:
+    global _tax_cache
+    if _tax_cache is None:
+        out = {}
+        with open(DATA_DIR / "income_tax.csv", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                brackets = [(Decimal(row[f"b{i}"]), Decimal(row[f"r{i}"])) for i in range(1, 7)]
+                brackets.append((None, Decimal(row["r7"])))
+                out[int(row["year"])] = TaxYear(int(row["year"]), Decimal(row["credit_point_monthly"]),
+                                                tuple(brackets))
+        _tax_cache = out
+    return _tax_cache
+
+
+def _load_ni() -> list[NiRates]:
+    global _ni_cache
+    if _ni_cache is None:
+        with open(DATA_DIR / "national_insurance_employee.csv", encoding="utf-8") as f:
+            rows = [NiRates(date.fromisoformat(r["effective_date"]), Decimal(r["threshold"]),
+                            Decimal(r["resident_ni_reduced"]), Decimal(r["resident_ni_full"]),
+                            Decimal(r["resident_health_reduced"]), Decimal(r["resident_health_full"]),
+                            Decimal(r["non_resident_ni_reduced"]), Decimal(r["non_resident_ni_full"]))
+                    for r in csv.DictReader(f)]
+        _ni_cache = sorted(rows, key=lambda r: r.effective_date)
+    return _ni_cache
+
+
+def _load_pension() -> list[tuple[date, Decimal]]:
+    global _pension_cache
+    if _pension_cache is None:
+        with open(DATA_DIR / "employee_pension_rate.csv", encoding="utf-8") as f:
+            rows = [(date.fromisoformat(r["effective_date"]), Decimal(r["rate"])) for r in csv.DictReader(f)]
+        _pension_cache = sorted(rows)
+    return _pension_cache
+
+
+def tax_year(year: int) -> TaxYear:
+    """The tax tables of a year; before the first / after the last year, the nearest one."""
+    data = _load_tax()
+    return data[min(max(year, min(data)), max(data))]
+
+
+def ni_rates(target: date) -> NiRates:
+    rows = _load_ni()
+    found = rows[0]
+    for r in rows:
+        if r.effective_date <= target:
+            found = r
+    return found
+
+
+def employee_pension_rate(target: date) -> Decimal:
+    rows = _load_pension()
+    found = rows[0][1]
+    for d, rate in rows:
+        if d <= target:
+            found = rate
+    return found
+
+
+def deductions(g: Decimal, ty: TaxYear, ni: NiRates, resident: bool, points: Decimal,
+               pension_rate: Decimal) -> Deductions:
+    """Every compulsory deduction from the monthly gross g."""
+    annual = g * TWELVE
+    parts = []
+    raw = ZERO
+    low = ZERO
+    for ceiling, rate in ty.brackets:
+        top = annual if ceiling is None else min(annual, ceiling)
+        if top > low:
+            parts.append(BracketPart(low, ceiling, rate, top - low, (top - low) * rate))
+            raw += (top - low) * rate
+        if ceiling is None or annual <= ceiling:
+            break
+        low = ceiling
+    pension = g * pension_rate
+    credit_points = points * ty.credit_point * TWELVE
+    pension_credit = pension * PENSION_CREDIT_RATE * TWELVE
+    tax = max(ZERO, raw - credit_points - pension_credit) / TWELVE
+    nr, nf, hr, hf = ni.rates(resident)
+    reduced = min(g, ni.threshold)
+    full = max(ZERO, g - ni.threshold)
+    return Deductions(
+        gross=g, annual_income=annual, brackets=tuple(parts), annual_tax_before_credits=raw,
+        annual_credit_points=credit_points, annual_pension_credit=pension_credit, income_tax=tax,
+        ni_reduced_part=reduced, ni_full_part=full, national_insurance=reduced * nr + full * nf,
+        health=reduced * hr + full * hf, employee_pension=pension,
+    )
+
+
+def gross_up(net: Decimal, target: date, residency: str = "non_resident",
+             credit_points: Decimal = ZERO, include_employee_pension: bool = True) -> GrossUp:
+    """The monthly gross that leaves `net` after the deductions of `target`'s month."""
+    ty = tax_year(target.year)
+    ni = ni_rates(target)
+    resident = residency == "resident"
+    p_rate = employee_pension_rate(target) if include_employee_pension else ZERO
+
+    def ded(g: Decimal) -> Deductions:
+        return deductions(g, ty, ni, resident, credit_points, p_rate)
+
+    if net <= 0:
+        gross = ZERO
+    else:
+        # Monthly breakpoints of net(g): bracket ceilings ÷ 12 and the NI threshold, plus the
+        # point where the tax before credits passes the credits (the tax stops being 0).
+        pts = sorted({ZERO, ni.threshold, *(c / TWELVE for c, _ in ty.brackets if c is not None)})
+        kinks = set(pts)
+        for a, b in zip(pts, pts[1:]):
+            da, db = ded(a), ded(b)
+            ea = da.annual_tax_before_credits - da.annual_credit_points - da.annual_pension_credit
+            eb = db.annual_tax_before_credits - db.annual_credit_points - db.annual_pension_credit
+            if ea < 0 < eb:
+                kinks.add(a + (b - a) * (-ea) / (eb - ea))
+        pts = sorted(kinks)
+        seg = next(((a, b) for a, b in zip(pts, pts[1:]) if ded(b).net >= net), None)
+        if seg is None:  # above the last breakpoint net(g) is linear (the top rates)
+            seg = (pts[-1], pts[-1] * 2 + Decimal("100000"))
+        a, b = seg
+        fa, fb = ded(a).net, ded(b).net
+        gross = a + (net - fa) * (b - a) / (fb - fa)
+    final = ded(gross)
+    return GrossUp(
+        net=net, gross=gross, ratio=(gross / net if net > 0 else Decimal("1")), tax_year=ty.year,
+        deductions=final, credit_points=credit_points, credit_point_value=ty.credit_point,
+        ni_threshold=ni.threshold, ni_rates=ni.rates(resident), employee_pension_rate=p_rate,
+        residency=residency, check_net=final.net,
+    )
+
+
+def monthly_net_basis(amount: Decimal, salary_type: str, weekly_hours: Decimal,
+                      avg_day_hours: Decimal, avg_shift_hours: Decimal) -> Decimal:
+    """The net paid in a month for the pattern's work (skill §Monthly Net): hourly × weekly
+    hours, daily × days a week, per-shift × shifts a week (× 52 ÷ 12); a monthly wage is itself."""
+    if salary_type == "monthly":
+        return amount
+    if salary_type == "hourly":
+        units = weekly_hours
+    elif salary_type == "daily":
+        units = weekly_hours / avg_day_hours if avg_day_hours > 0 else ZERO
+    elif salary_type == "per_shift":
+        units = weekly_hours / avg_shift_hours if avg_shift_hours > 0 else ZERO
+    else:
+        raise ValueError(f"Unknown salary type: {salary_type}")
+    return amount * units * Decimal("52") / TWELVE
+
+
+def to_record(gu: GrossUp) -> dict:
+    """The gross-up as stored on the period × month record (net_to_gross), for the displays."""
+    dd = gu.deductions
+    nr, nf, hr, hf = gu.ni_rates
+    return {
+        "tax_year": gu.tax_year, "residency": gu.residency,
+        "credit_points": gu.credit_points, "credit_point_value": gu.credit_point_value,
+        "other_income": ZERO,  # assumption: the worker had no other income (skill §Assumptions)
+        "annual_income": dd.annual_income,
+        "brackets": [{"low": b.low, "high": b.high, "rate": b.rate, "income": b.income, "tax": b.tax}
+                     for b in dd.brackets],
+        "annual_tax_before_credits": dd.annual_tax_before_credits,
+        "annual_credit_points": dd.annual_credit_points, "annual_pension_credit": dd.annual_pension_credit,
+        "income_tax": dd.income_tax,
+        "ni_threshold": gu.ni_threshold, "ni_reduced_part": dd.ni_reduced_part, "ni_full_part": dd.ni_full_part,
+        "ni_reduced_rate": nr, "ni_full_rate": nf, "health_reduced_rate": hr, "health_full_rate": hf,
+        "national_insurance": dd.national_insurance, "health": dd.health,
+        "employee_pension_rate": gu.employee_pension_rate, "employee_pension": dd.employee_pension,
+        "total_deductions": dd.total, "check_net": gu.check_net,
+    }

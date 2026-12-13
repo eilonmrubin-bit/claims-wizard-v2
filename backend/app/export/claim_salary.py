@@ -1,7 +1,8 @@
 """The salary paragraphs of the statement of claim (user wording, 10.12.2026).
 
 One salary tier and one work pattern for the whole claim, above the minimum wage:
-the wage as paid, how it converts to an hourly wage (net → gross by adding 12%), and the
+the wage as paid, how it converts to an hourly wage (a net wage is grossed up per tax year,
+claim_net_gross), and the
 gross hourly, daily and monthly values the claim is built on. Every salary type
 (daily, per shift, hourly, monthly), net or gross, global or not ("גלובלי" is written only
 for a daily / per-shift wage marked global; a monthly wage is always global and says
@@ -35,9 +36,7 @@ def E(text: str) -> str:
     return f"{EMPH_OPEN}{text}{EMPH_CLOSE}"
 
 
-NET_TO_GROSS = (
-    "התובע יבסס תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% משכר זה"
-)
+from app.export.claim_net_gross import NET_BASIS as NET_TO_GROSS, REF as GROSS_UP_REF  # noqa: E402
 
 
 def money3(x: float) -> str:
@@ -103,6 +102,18 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
     rel = [r for r in records if float(r.get("salary_hourly") or 0) > 0]
     if not rel or any(r.get("minimum_applied") for r in rel):
         return None
+    # A net wage is grossed up per tax year: its gross values differ between years even when
+    # the wage did not change. Then the gross values are given by year in the gross-up section.
+    ratios = {round(float(r.get("net_to_gross_ratio") or 1), 9) for r in rel}
+    by_year = len(ratios) > 1
+    if by_year:
+        r_min = min(rel, key=lambda r: tuple(r["month"]))
+        base = float(r_min.get("net_to_gross_ratio") or 1)
+        rel = [{**r, "salary_hourly": float(r["salary_hourly"]) / float(r.get("net_to_gross_ratio") or 1) * base,
+                "salary_daily": float(r["salary_daily"]) / float(r.get("net_to_gross_ratio") or 1) * base,
+                "salary_monthly": float(r["salary_monthly"]) / float(r.get("net_to_gross_ratio") or 1) * base,
+                "effective_amount": float(r.get("effective_amount") or 0) / float(r.get("net_to_gross_ratio") or 1) * base}
+               for r in rel]
     hourly_set = {round(float(r["salary_hourly"]), 6) for r in rel}
     day_set = {round(float(r["salary_daily"]) / float(r["salary_hourly"]), 6) for r in rel}
     if len(hourly_set) != 1 or len(day_set) != 1:
@@ -162,7 +173,10 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         before = [first]
         if typ in ("daily", "per_shift"):
             unit_h = shift_h if typ == "per_shift" else day_h
-            if net:
+            if net and by_year:
+                before.append(f"{NET_TO_GROSS}. משכך, עמד שכרו השעתי של התובע על {money3(amt / unit_h)} ₪ נטו "
+                              f"לשעה, ושכרו ברוטו בכל שנת מס {GROSS_UP_REF}.")
+            elif net:
                 before.append(f"{NET_TO_GROSS}. משכך, " + _all_values(
                     f"עמד שכרו השעתי של התובע על {money3(amt / unit_h)} ₪ נטו לשעה",
                     _gross_values(hourly, daily, monthly, base_hours, scope, typ, day_basis)) + ".")
@@ -170,6 +184,8 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
                 before.append("משכך, " + _join(
                     [f"עמד שכרו השעתי של התובע על {E(money3(hourly) + ' ₪ לשעה')}"]
                     + [values[k] for k in listed]) + ".")
+        elif net and by_year:
+            before.append(f"{NET_TO_GROSS}.")
         elif net:
             g = _gross_values(hourly, daily, monthly, base_hours, scope, typ, day_basis)
             before.append(f"{NET_TO_GROSS}. משכך, " + _all_values(["עמד " + g[0]] + g[1:]) + ".")
@@ -199,10 +215,15 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
     if net:
         # User's wording (12.12.2026, Yasser): the basis, then ONE sentence with the net hourly
         # wage and the gross values; only the gross values are emphasised
-        basis = ("לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך "
-                 f"הוספת 12% משכר זה וכן {clause}.")
+        basis = ("לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך "
+                 f"של גילום, {GROSS_UP_REF}, וכן {clause}.")
         lead_net = ([f"עמד שכרו השעתי של התובע על {money3(amt / unit_h)} ₪ נטו לשעה"]
                     if typ in ("daily", "per_shift") else [])
+        if by_year:
+            if lead_net:
+                return SalarySection([first], listing, [basis, "משכך, " + lead_net[0]
+                                                        + f", ושכרו ברוטו בכל שנת מס {GROSS_UP_REF}."])
+            return SalarySection([first], listing, [basis])
         gross = _gross_values(hourly, daily, monthly, base_hours, scope, typ, day_basis)
         if not lead_net:
             gross = ["עמד " + gross[0]] + gross[1:]

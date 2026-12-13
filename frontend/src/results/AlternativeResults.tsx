@@ -88,7 +88,7 @@ export default function AlternativeResults(props: Props) {
               disabled={!hasNet}
               onChange={(e) => set({ net_as_gross: e.target.checked })}
             >
-              <HelpLabel text="שכר נטו כברוטו (בלי תוספת 12%)" help={fieldHelp.netAsGross} />
+              <HelpLabel text="שכר נטו כברוטו (בלי גילום)" help={fieldHelp.netAsGross} />
             </Checkbox>
             {!hasNet && <Typography.Paragraph type="secondary" style={{ marginTop: 4 }}>כל השכר הוזן כברוטו.</Typography.Paragraph>}
           </Form.Item>

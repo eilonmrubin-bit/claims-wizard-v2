@@ -116,7 +116,7 @@ class TestAlternativeExport:
         assert wb.sheetnames[0] == "סיכום"
         texts = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row if isinstance(c.value, str)]
         assert any(t.startswith("תחשיב חלופי") for t in texts)
-        assert any("בלי תוספת 12%" in t for t in texts)
+        assert any("בלי גילום" in t for t in texts)
         # it may be shown to the court: nothing says what it is for (user, 13.12.2026)
         assert not any("משא ומתן" in t or "לא לכתב התביעה" in t for t in texts)
 

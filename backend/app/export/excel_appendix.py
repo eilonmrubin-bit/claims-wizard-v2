@@ -30,6 +30,7 @@ from .claim_defendants import defendants
 from .daily_overtime import sheet_overtime_daily
 from .rights import BUILDERS
 from .salary_sheet import build_salary_sheet
+from .excel_net_gross import build_net_gross_sheet
 
 
 def _party(name: str | None, placeholder: str, id_label: str, id_number: str | None) -> str:
@@ -246,6 +247,7 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
     summary_ws = wb.active
     summary_ws.title = "סיכום"
     build_salary_sheet(wb, ctx)
+    build_net_gross_sheet(wb, ctx)  # net wage only (user, 13.12.2026)
     built: list[tuple[dict, RightSheet]] = []
     problems: list[str] = []
     # Sheets (and summary rows) in the order of the components in the statement of claim

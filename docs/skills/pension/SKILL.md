@@ -18,7 +18,7 @@ description: |
 5. **Construction rate changes on 2018-01-01 and 2018-07-01.** Before 2018: 6.0%. January–June 2018: 6.5% (the general minimum, which binds construction too). From July 2018 (inclusive): 7.1%. Source of the start date: the 2018 construction extension order (CA 7019/2018), Y.P. 7834 p.8681, published 11.6.2018, "תחילתו ב-1 בחודש שלאחר מועד פרסומו" = 1.7.2018 (user decision 11.12.2026, replacing the earlier 01.06.2018 taken from Kol Zchut). Source: [Kol Zchut, ביטוח פנסיוני לעובדי בניין ושיפוצים](https://www.kolzchut.org.il/he/%D7%91%D7%99%D7%98%D7%95%D7%97_%D7%A4%D7%A0%D7%A1%D7%99%D7%95%D7%A0%D7%99_%D7%9C%D7%A2%D7%95%D7%91%D7%93%D7%99_%D7%91%D7%A0%D7%99%D7%99%D7%9F_%D7%95%D7%A9%D7%99%D7%A4%D7%95%D7%A6%D7%99%D7%9D) (7.1% from 01.06.2018, 6.5% 01.01–31.05.2018), cited the office's claims for 01.06.2018; superseded by the order text above. Earlier general-minimum steps (6.25% from 07.2016) are not modelled: no open case reaches back before 2018.
 6. **Partial months are handled automatically.** `salary_monthly` and `job_scope` already reflect partial months. No extra proration needed.
 7. **Deduction is a single total amount.** No per-month breakdown.
-8. **Only the employer share is claimed, also when a net salary was agreed** (user decision 11.12.2026). A net salary only becomes gross by ×1.12 (salary-conversion); the employee share (pension or training fund) is never added, and the claim's net-salary paragraphs stay out.
+8. **Only the employer share is claimed, also when a net salary was agreed** (user decision 11.12.2026). A net salary becomes gross by the gross-up (net-to-gross SKILL; the employee's pension share is part of the grossed-up wage, user 13.12.2026); the employee share is never claimed as a pension component.
 
 ---
 

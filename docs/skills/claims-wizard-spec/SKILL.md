@@ -650,6 +650,7 @@ API: GET/POST /matters, PUT/DELETE /matters/{id}, POST /matters/{id}/clients/{ca
 | OT (שעות נוספות) | overtime-calculation | מוגדר |
 | אגרגטור | aggregator | מוגדר |
 | המרת שכר | salary-conversion | מוגדר |
+| גילום נטו לברוטו | net-to-gross | מוגדר |
 | היקף משרה | job-scope | מוגדר |
 | ותק ענפי | seniority | מוגדר |
 | דמי חגים | holidays | מוגדר |

@@ -351,9 +351,14 @@ class TestFullPipelineIntegration:
         assert result.success is True
         ssot = result.ssot
 
-        # Gross should be 40 * 1.12 = 44.8
+        # Gross = 40 × the gross-up ratio of the month's net (net-to-gross SKILL):
+        # 40 × 45 weekly hours × 52/12 = 7,800 net in 2023, non-resident, no credit points
+        from app.modules.net_to_gross import gross_up
         for pmr in ssot.period_month_records:
-            assert pmr.salary_gross_amount == Decimal("40") * Decimal("1.12")
+            assert pmr.net_monthly_basis == Decimal("40") * Decimal("45") * Decimal("52") / Decimal("12")
+            gu = gross_up(pmr.net_monthly_basis, date(2023, 1, 1))
+            assert pmr.salary_gross_amount == Decimal("40") * gu.ratio
+            assert pmr.net_to_gross["employee_pension_rate"] == Decimal("0.06")
 
 
 class TestLimitationBoundaryConsistency:

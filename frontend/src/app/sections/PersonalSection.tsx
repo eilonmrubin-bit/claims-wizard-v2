@@ -1,4 +1,6 @@
-import { Form, Input, InputNumber, Radio, Row, Col } from 'antd';
+import { Form, Input, InputNumber, Radio, Row, Col, Select } from 'antd';
+import { HelpLabel } from '../../components/Help';
+import { fieldHelp } from '../../helpTexts';
 import type { EditorSectionProps } from '../types';
 import { birthYearError, birthYearRange, israeliIdWarning, parseInteger } from '../formValidation';
 
@@ -12,6 +14,9 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
   const range = birthYearRange(formData);
   const yearError = birthYearError(formData);
   const idWarning = israeliIdWarning(formData.personal_details.id_number);
+  // Gross-up data: only when a net wage was entered (user, 13.12.2026)
+  const hasNet = (formData.salary_tiers || []).some((t) => t.net_or_gross === 'net');
+  const pd = formData.personal_details;
   return (
     <Row gutter={16} className="wrap-row">
       <Col span={6}>
@@ -77,6 +82,49 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
           />
         </Form.Item>
       </Col>
+      {hasNet && (
+        <>
+          <Col span={6}>
+            <Form.Item label={<HelpLabel text="מעמד לעניין ביטוח לאומי" help={fieldHelp.residency} />}>
+              <Radio.Group
+                value={pd.residency === 'resident' ? 'resident' : 'non_resident'}
+                onChange={(e) => updateNestedField('personal_details', 'residency', e.target.value)}
+                optionType="button"
+                options={[{ value: 'non_resident', label: 'תושב חוץ' }, { value: 'resident', label: 'תושב ישראל' }]}
+              />
+            </Form.Item>
+          </Col>
+          <Col span={6}>
+            <Form.Item label={<HelpLabel text="נקודות זיכוי" help={fieldHelp.taxCreditPoints} />}>
+              <InputNumber
+                value={pd.tax_credit_points ?? 0}
+                onChange={(v) => updateNestedField('personal_details', 'tax_credit_points', typeof v === 'number' ? v : 0)}
+                min={0}
+                max={20}
+                step={0.25}
+                precision={2}
+                style={{ width: '100%' }}
+              />
+            </Form.Item>
+          </Col>
+          <Col span={6}>
+            <Form.Item label={<HelpLabel text="מצב משפחתי" help={fieldHelp.maritalStatus} />}>
+              <Select
+                value={pd.marital_status ?? undefined}
+                onChange={(v) => updateNestedField('personal_details', 'marital_status', v ?? null)}
+                allowClear
+                placeholder="לא צוין"
+                options={[
+                  { value: 'single', label: 'רווק' },
+                  { value: 'married', label: 'נשוי' },
+                  { value: 'divorced', label: 'גרוש' },
+                  { value: 'widowed', label: 'אלמן' },
+                ]}
+              />
+            </Form.Item>
+          </Col>
+        </>
+      )}
     </Row>
   );
 }

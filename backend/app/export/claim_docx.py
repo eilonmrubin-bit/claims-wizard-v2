@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from app.export.claim_docx_periods import PeriodSections
+from app.export.claim_net_gross import net_gross_section
 from app.export.claim_framework import FrameworkSections
 from app.modules.salary_conversion import get_minimum_wage
 from app.export import claim_defendants
@@ -2726,6 +2727,7 @@ class Builder(PeriodSections, FrameworkSections):
         self.scope_section()
         self.move_dismissal_last()
         self.move_framework()
+        net_gross_section(self)  # before the causes, after the framework (user, 13.12.2026)
         parties = claim_defendants.defendants(self.c.inp)
         several = len(parties) > 1
         if several:

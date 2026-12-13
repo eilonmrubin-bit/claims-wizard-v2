@@ -140,6 +140,12 @@ class PersonalDetails:
     first_name: str | None = None
     last_name: str | None = None
     birth_year: int = 0  # Required - rights depend on age
+    # Net → gross gross-up (net-to-gross SKILL, user decision 13.12.2026): the worker's
+    # national-insurance status, credit points (default none: most clients are foreign
+    # workers) and marital status (shown with the gross-up)
+    residency: str = "non_resident"  # "resident" | "non_resident"
+    tax_credit_points: Decimal = Decimal("0")
+    marital_status: str | None = None  # "single" | "married" | "divorced" | "widowed"
 
 
 @dataclass
@@ -274,7 +280,7 @@ class AlternativeInput:
     """The alternative calculation (תחשיב חלופי), chosen in the results side panel (user,
     13.12.2026). Never saved as the claim: the court documents are always the regular
     calculation. See salary-conversion/SKILL.md and overtime-calculation/SKILL.md."""
-    net_as_gross: bool = False           # a salary entered as net is taken as gross (no +12%)
+    net_as_gross: bool = False           # a salary entered as net is taken as gross (no gross-up)
     hourly_basis: str = "legal"          # overtime: "legal" | "actual_hours"
     claim_scope: str = "legal"           # overtime: "legal" | "premium_only"
     monthly_ot_cap: Decimal | None = None  # overtime: None = all hours; 0 < N <= 60 (amendment 24)
@@ -572,6 +578,15 @@ class PeriodMonthRecord:
     salary_input_type: SalaryType = SalaryType.HOURLY
     salary_input_net_or_gross: NetOrGross = NetOrGross.GROSS
     salary_gross_amount: Decimal = Decimal("0")
+    # Net input only (net-to-gross SKILL): the month's net for the pattern's regular work,
+    # the gross that leaves it after that tax year's deductions, gross ÷ net, and the
+    # deductions (tax_year, income_tax, tax_before_credits, credit_points,
+    # credit_point_value, pension_credit, national_insurance, ni_threshold,
+    # ni_reduced_rate, ni_full_rate, employee_pension, employee_pension_rate, residency)
+    net_monthly_basis: Decimal | None = None
+    gross_monthly_basis: Decimal | None = None
+    net_to_gross_ratio: Decimal | None = None
+    net_to_gross: dict | None = None
 
     # Minimum wage check
     minimum_wage_value: Decimal = Decimal("0")

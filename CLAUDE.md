@@ -51,6 +51,7 @@
 | שעות נוספות | `docs/skills/overtime-calculation/SKILL.md` |
 | אגרגטור | `docs/skills/aggregator/SKILL.md` |
 | המרת שכר | `docs/skills/salary-conversion/SKILL.md` |
+| גילום נטו לברוטו | `docs/skills/net-to-gross/SKILL.md` |
 | היקף משרה | `docs/skills/job-scope/SKILL.md` |
 | ותק ענפי | `docs/skills/seniority/SKILL.md` |
 | תוספת ותק לפי צו ענפי | `docs/skills/seniority-bonus/SKILL.md` |

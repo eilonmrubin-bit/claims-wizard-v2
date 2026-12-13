@@ -12,12 +12,14 @@ const yasser = {
   minimum_gap: 0, effective_amount: 560, salary_hourly: 560 / 7.75, salary_daily: 560,
   salary_monthly: (560 / 7.75) * 182, salary_unit_hours: 7.75, salary_day_hours: 7.75,
   salary_hours_basis: 'regular', pattern_day_lengths: [[7.75, 10], [4.75, 1]],
+  net_monthly_basis: 10833.33, gross_monthly_basis: 12133.33,
 } as PeriodMonthRecord;
 
 describe('salaryCalcSteps', () => {
   it('daily net by the regular day (Yasser)', () => {
     const steps = salaryCalcSteps(yasser).map(clean);
-    expect(steps).toContain('שכר נטו מומר לברוטו בתוספת 12%: 500.00 ₪ × 1.12 = 560.00 ₪ ליום.');
+    // grossed up by the month's deductions, not a fixed 12% (user, 13.12.2026)
+    expect(steps).toContain('שכר נטו מגולם לברוטו לפי ניכויי החובה של החודש (ראו "גילום נטו לברוטו"): 500.00 ₪ × 12,133.33 ₪ ÷ 10,833.33 ₪ = 560.00 ₪ ליום.');
     expect(steps).toContain('השכר מחולק בשעות יום העבודה הרגיל, כלומר אורך היום שחל ברוב ימי הדפוס (10 מתוך 11 ימים בדפוס): 7.75 שעות ביום.');
     expect(steps).toContain('שכר שעתי: 560.00 ₪ ÷ 7.75 שעות = 72.26 ₪.');
     expect(steps).toContain('שכר חודשי למשרה מלאה: 72.26 ₪ × 182 שעות = 13,150.97 ₪.');

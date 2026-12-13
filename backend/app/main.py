@@ -283,6 +283,19 @@ def _positive_decimal(v: Any) -> Decimal | None:
     return x if x > 0 else None
 
 
+def _credit_points(raw: Any) -> Decimal:
+    """Tax credit points for the net → gross gross-up: none by default (user 13.12.2026)."""
+    try:
+        value = Decimal(str(raw)) if raw not in (None, "") else Decimal("0")
+    except Exception:
+        return Decimal("0")
+    return value if value > 0 else Decimal("0")
+
+
+def _opt_dec(raw: Any) -> Decimal | None:
+    return None if raw is None else Decimal(str(raw))
+
+
 def _parse_alternative(raw: Any):
     """The alternative calculation chosen in the results side panel; None = the regular one."""
     from .ssot import AlternativeInput
@@ -636,6 +649,11 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
             first_name=personal.get("first_name"),
             last_name=personal.get("last_name"),
             birth_year=personal.get("birth_year", 0),
+            residency="resident" if personal.get("residency") == "resident" else "non_resident",
+            tax_credit_points=_credit_points(personal.get("tax_credit_points")),
+            marital_status=(personal.get("marital_status")
+                            if personal.get("marital_status") in ("single", "married", "divorced", "widowed")
+                            else None),
         ),
         defendant_details=_parse_defendant(defendant, first=True),
         additional_defendants=[
@@ -941,6 +959,10 @@ def _reconstruct_ssot(data: dict[str, Any]) -> SSOT:
             salary_input_type=SalaryType(d.get("salary_input_type", "hourly")),
             salary_input_net_or_gross=NetOrGross(d.get("salary_input_net_or_gross", "gross")),
             salary_gross_amount=Decimal(str(d.get("salary_gross_amount", 0))),
+            net_monthly_basis=_opt_dec(d.get("net_monthly_basis")),
+            gross_monthly_basis=_opt_dec(d.get("gross_monthly_basis")),
+            net_to_gross_ratio=_opt_dec(d.get("net_to_gross_ratio")),
+            net_to_gross=d.get("net_to_gross"),
             minimum_wage_value=Decimal(str(d.get("minimum_wage_value", 0))),
             minimum_wage_type=d.get("minimum_wage_type", ""),
             minimum_applied=d.get("minimum_applied", False),

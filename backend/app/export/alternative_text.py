@@ -16,7 +16,7 @@ def describe_alternative(alt: dict | None) -> list[str]:
         return []
     lines = []
     if alt.get("net_as_gross"):
-        lines.append("שכר שהוזן כנטו נחשב כברוטו, בלי תוספת 12%.")
+        lines.append("שכר שהוזן כנטו נחשב כברוטו, בלי גילום לברוטו.")
     if alt.get("hourly_basis") == "actual_hours":
         lines.append("שעות נוספות: הערך השעתי לפי כל השעות שעבד העובד בחודש.")
     if alt.get("claim_scope") == "premium_only":

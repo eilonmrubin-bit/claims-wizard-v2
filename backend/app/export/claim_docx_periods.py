@@ -12,7 +12,8 @@ import xml.etree.ElementTree as ET
 from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
-from app.export.claim_salary import EMPH_CLOSE, EMPH_OPEN, NET_TO_GROSS as NET_BASIS, SalarySection, salary_section
+from app.export.claim_net_gross import NET_BASIS, REF as GROSS_UP_REF
+from app.export.claim_salary import EMPH_CLOSE, EMPH_OPEN, SalarySection, salary_section
 from app.export.claim_periods import (
     ORDINALS, Run, Timeline, absence_divisor, approx, fmt_date, hours_inline, in_period, money, num, period_name, salary_change, salary_full, salary_short, scope_txt,
 )
@@ -73,11 +74,23 @@ def emph_segments(text: str, rpr: ET.Element | None) -> list[tuple[str, ET.Eleme
         text = text[b + 1:]
     return out
 
-def gross_short(tier: dict) -> str:
-    """The wage as entered, in gross: "448.00 ₪ ליום" (net + 12%, user 12.12.2026)."""
+def gross_short(tier: dict, records: list[dict] | None = None) -> str:
+    """The wage as entered, in gross: "448.00 ₪ ליום" (user 12.12.2026). A net wage is grossed
+    up per tax year (claim_net_gross): one gross value, or "כ-" and the average by work days
+    when the period spans years with different gross-ups."""
     unit = {"daily": "ליום", "hourly": "לשעה", "monthly": "לחודש", "per_shift": "למשמרת"}
-    amt = float(tier.get("amount") or 0) * (1.12 if tier.get("net_or_gross") == "net" else 1.0)
-    return f"{money(amt)} ₪ {unit.get(tier.get('type'), '')}".strip()
+    amt = float(tier.get("amount") or 0)
+    pre = ""
+    if tier.get("net_or_gross") == "net":
+        recs = [r for r in records or [] if r.get("net_to_gross_ratio")]
+        ratios = {round(float(r["net_to_gross_ratio"]), 9) for r in recs}
+        if len(ratios) == 1:
+            amt *= ratios.pop()
+        elif recs:
+            w = sum(int(r.get("work_days_count") or 0) for r in recs) or 1
+            amt *= sum(float(r["net_to_gross_ratio"]) * int(r.get("work_days_count") or 0) for r in recs) / w
+            pre = "כ-"
+    return f"{pre}{money(amt)} ₪ {unit.get(tier.get('type'), '')}".strip()
 
 
 class PeriodSections:
@@ -233,7 +246,7 @@ class PeriodSections:
     def salary_list(self) -> tuple[str, list[str], list[str]] | None:
         """Two periods with different salaries (user, 10.12.2026): "שכרו של התובע נקבע על
         בסיס יומי והשתנה במהלך תקופת עבודתו, וכדלהלן:", one item a period, then the hourly
-        wage of each period (net → gross by adding 12%)."""
+        wage of each period (a net wage grossed up per tax year, claim_net_gross)."""
         tl = self.tl
         if len(tl.blocks) != 2 or len(tl.runs(self._salary_key)) != 2:
             return None
@@ -315,7 +328,7 @@ class PeriodSections:
         if tl.use_table:
             # an introduction to the table (user, 12.12.2026); the table shows gross values only
             # no parentheses (user, 12.12.2026)
-            net_txt = (", ובתקופות בהן השתכר שכר נטו הוסיף התובע 12% לשכר זה. בטבלה"
+            net_txt = (f", ובתקופות בהן השתכר שכר נטו גולם השכר לשכר ברוטו {GROSS_UP_REF}. בטבלה"
                        if any(b.tier.get("net_or_gross") == "net" for b in tl.blocks) else ", ובטבלה")
             intro = clone_para(sal, [(
                 "תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו. התובע יבסס תביעתו על ערכי ברוטו"
@@ -392,7 +405,7 @@ class PeriodSections:
         from app.export.claim_docx import q, _strip_ids, make_run, runs as runs_of
         tl = self.tl
         with_scope = len(self._scope_runs()) > 1
-        # gross values only, no net (user, 12.12.2026): the wage as entered (+12% when net) and
+        # gross values only, no net (user, 12.12.2026): the wage as entered (grossed up when net) and
         # the gross hourly wage
         head = ["תקופה", "מיום", "עד יום", "שכר", "שכר שעתי", "ימי עבודה", "שעות עבודה"] + (["היקף משרה"] if with_scope else [])
         widths = [700, 1000, 1000, 1300, 900, 600, 0] + ([800] if with_scope else [])
@@ -402,9 +415,18 @@ class PeriodSections:
             t = b.text
             hourly, _, avg = self._block_wage(b)
             rows.append([ORDINALS[k - 1][1:] if k <= len(ORDINALS) else str(k), fmt_date(b.start), fmt_date(b.end),
-                         gross_short(b.tier), (("כ-" if avg else "") + f"{hourly:,.3f} ₪") if hourly else "",
+                         gross_short(b.tier, [r for r in self.c.s.get("period_month_records") or []
+                                              if r.get("effective_period_id") in b.ep_ids]),
+                         (("כ-" if avg else "") + f"{hourly:,.3f} ₪") if hourly else "",
                          t.days if t else "[ימים]", t.hours_short if t else "[שעות]"]
                         + ([scope_txt(b.scope) if b.scope is not None else ""] if with_scope else []))
+        return self.build_table(head, widths, rows, right_cols=(5,))
+
+    def build_table(self, head: list[str], widths: list[int], rows: list[list[str]],
+                    right_cols: tuple[int, ...] = ()) -> ET.Element:
+        """A compact table in the min-wage table's design (10pt, centred cells; `right_cols`
+        aligned as the text; "; " in a cell = a new line)."""
+        from app.export.claim_docx import q, _strip_ids, make_run, runs as runs_of
         tbl = copy.deepcopy(self.proto_table)
         _strip_ids(tbl)
         tpr = tbl.find(q("tblPr"))
@@ -459,7 +481,7 @@ class PeriodSections:
                         sp.set(q("line"), "240")
                         sp.set(q("lineRule"), "auto")
                     jc = ppr.find(q("jc"))
-                    if col == 5:  # the hours: from the right, as the text
+                    if col in right_cols:  # from the right, as the text
                         if jc is not None:
                             ppr.remove(jc)
                     else:

@@ -806,7 +806,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         ep=ep,
                         input_amount=ep.salary_amount,
                         input_type=ep.salary_type,
-                        # the alternative calculation: a net salary taken as gross, no +12%
+                        # the alternative calculation: a net salary taken as gross, no gross-up
                         input_net_or_gross=(NetOrGross.GROSS if net_as_gross else ep.salary_net_or_gross),
                         monthly_scope=pattern_scopes.get(ep.work_pattern_id, (None, Decimal("1")))[1],
                         full_day_5=ot_cfg.threshold_5day,
@@ -817,6 +817,9 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                                               else cleaning.monthly if cleaning else None),
                         industry_min_hourly=cleaning.hourly if cleaning else None,
                         industry_min_source="cleaning" if cleaning else "tariff",
+                        pattern_weekly_hours=pattern_scopes.get(ep.work_pattern_id, (Decimal("0"), None))[0],
+                        residency=ssot.input.personal_details.residency,
+                        credit_points=ssot.input.personal_details.tax_credit_points,
                     )
                     pmr.salary_input_net_or_gross = ep.salary_net_or_gross  # as entered
 
