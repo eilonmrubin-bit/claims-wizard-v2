@@ -29,7 +29,7 @@ ASSUMPTIONS = (
     "מהמס נוכה זיכוי של 35% מחלק העובד בהפרשות לפנסיה. שכר הנטו החודשי = השכר נטו כפול שעות, ימים או "
     "משמרות בשבוע לפי דפוס העבודה × 52 ÷ 12 (שכר חודשי: כפי ששולם)."
 )
-WIDTHS = [46, 18, 14, 18]
+WIDTHS = [44, 18, 17, 18]
 
 
 INTRO = (
@@ -68,15 +68,16 @@ def _segment(row):
 
 
 def _point_label(kind: str, ceiling, rate, value) -> str:
+    """Where a bound's gross comes from, short enough for one line (user, 13.12.2026)."""
     if kind == "bracket":
-        return f"סוף מדרגת המס של {float(rate) * 100:g}% ({float(ceiling):,.0f} ₪ לשנה ÷ 12)"
+        return f"{float(ceiling):,.0f} חלקי 12"  # words, not "÷": a right-to-left cell shows "a ÷ b" reversed
     if kind == "ni":
-        return "תקרת השיעור המופחת בביטוח לאומי"
+        return "תקרה מופחתת ב\"ל"
     if kind == "credits":
-        return "הנקודה שבה המס עולה על הזיכויים"
+        return "סף החיוב במס"
     if kind == "zero":
-        return "שכר אפס"
-    return "נקודת חישוב מעל המדרגה האחרונה"
+        return "0"
+    return "נקודת עזר"
 
 
 def _cols(ws, r: int, label: str, values, *, bold=False, fill=None) -> None:
@@ -207,13 +208,12 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
         bound_labels = ["", _point_label(seg.low_kind, seg.low_ceiling, seg.low_rate, seg.low),
                         _point_label(seg.high_kind, seg.high_ceiling, seg.high_rate, seg.high),
-                        "השכר ברוטו שחושב להלן"]
+                        "ראו חישוב להלן"]
         for col, v in enumerate(bound_labels, start=1):
             c = ws.cell(r, col, v or "מקור הסכום")
             c.font = F_NOTE if col > 1 else F_BODY
             c.border = B_CELL
             c.alignment = A_CENTER if col > 1 else A_RIGHT
-        ws.row_dimensions[r].height = 64
         r += 1
         gross_r = r
         interp_r = r + 17 + len(row.brackets)  # the gross found (the derivation below the table)
@@ -302,8 +302,10 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
                   F_BOLD, 34)
         r += 1
         unit = UNIT.get(row.input_type, "")
-        _line(ws, r, f"השכר שהוזן ({row.input_amount:,.2f} ₪ נטו {unit}) × ברוטו ÷ נטו",
-              base=row.input_amount, rate=f"=D{gross_r}/D{net_r}", amount=f"=B{r}*C{r}", fmt_rate="0.0000",
+        # the gross-up as a percentage over the net (user, 13.12.2026)
+        _line(ws, r, f"השכר שהוזן ({row.input_amount:,.2f} ₪ נטו {unit}) בתוספת שיעור הגילום "
+                     f"(השכר ברוטו גבוה מהנטו ב-%)",
+              base=row.input_amount, rate=f"=D{gross_r}/D{net_r}-1", amount=f"=B{r}*(1+C{r})", fmt_rate=FMT_PCT,
               bold=True, fill=FILL_TOTAL)
         out_r = r
         r += 2
