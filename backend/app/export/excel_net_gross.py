@@ -15,7 +15,7 @@ from openpyxl.utils import get_column_letter
 
 from .layout import (
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BODY, F_BOLD, F_HEAD, F_NOTE, F_TITLE,
-    FILL_FINAL, FILL_HEAD, FILL_MISSING, FILL_TOTAL, FMT_MONEY, FMT_PCT, Ctx, parties_cell, setup_print,
+    FILL_FINAL, FILL_HEAD, FILL_MISSING, FILL_TOTAL, FMT_MONEY, FMT_PCT, Ctx, legal_rule, parties_cell, setup_print,
 )
 from .net_gross import MARITAL, RESIDENCY, UNIT, gross_up_rows, pct, span_txt
 from .salary_sheet import _claim_start
@@ -23,14 +23,6 @@ from .salary_sheet import _claim_start
 SHEET = "גילום נטו לברוטו"
 FMT_PCT3 = "0.000%"
 
-SOURCES = (
-    "מקורות: תקנה 3(א) ותוספת א' לתקנות מס הכנסה (ניכוי ממשכורת ומשכר עבודה), התשנ\"ג-1993; סעיפים 121 ו-121ב לפקודת מס הכנסה; סעיף 45א לפקודת מס "
-    "הכנסה (זיכוי בשל הפרשות לפנסיה); ע\"ע (ארצי) 3393-02-17 יונתן גב – ג.מ. מעיין אלפיים (07) בע\"מ "
-    "(24.6.2018); ע\"ע (ארצי) 47662-06-25 חואגרה (31.5.2026); ע\"ע (ארצי) 272/06 אוחנון נ' קליניק שיווק מזון (1986) בע\"מ (23.7.2007); בג\"ץ 1631/08 ניצנים ניהול והשמה (2003) "
-    "בע\"מ נ' רשות המסים בישראל (23.11.2011); נ' רטנר וי' רטנר מיסוי שכר – מס הכנסה וביטוח לאומי (2026), "
-    "פרק 15. מדרגות המס ושווי נקודת זיכוי: רשות המסים (כל-זכות); שיעורי ביטוח לאומי ובריאות ומדרגת "
-    "ההכנסה המופחתת: אגרות המוסד לביטוח לאומי למעסיקים לכל שנה."
-)
 ASSUMPTIONS = (
     "הנחות: לעובד לא היו הכנסות נוספות; השכר ברוטו כולל את חלק העובד בהפרשות לפנסיה כחלק מהשכר, "
     "ואינו כולל הטבות, שווי או רכיבים שאינם שכר; הפרשות המעסיק לפנסיה ולפיצויים אינן חלק מהשכר ברוטו; "
@@ -40,14 +32,30 @@ ASSUMPTIONS = (
 WIDTHS = [46, 18, 14, 18]
 
 
-METHOD = (
-    "שכר הנטו הומר לשכר ברוטו בדרך של גילום, קרי: השכר ברוטו הוא השכר אשר לאחר ניכוי מס הכנסה, דמי ביטוח "
+INTRO = (
+    "שכר הנטו הומר לשכר ברוטו בדרך של גילום. השכר ברוטו הוא השכר אשר לאחר ניכוי מס הכנסה, דמי ביטוח "
     "לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה, מותיר בידי העובד את שכר הנטו ששולם לו בפועל. "
-    "בתחום שבין שתי נקודות עוקבות שבהן משתנה שיעור הניכוי (סוף מדרגת מס, או תקרת השיעור המופחת בביטוח "
-    "לאומי), שכר הנטו משתנה ביחס ישר לשכר הברוטו. לפיכך, לכל תקופה חושב שכר הנטו בגבול התחתון ובגבול "
-    "העליון של התחום שבו מצוי שכר הנטו ששולם, והשכר ברוטו חושב ביחס ישר ביניהם. בעמודה \"השכר ברוטו\" "
-    "מוצג אותו חישוב על השכר ברוטו שנמצא, ותוצאתו שווה לשכר הנטו ששולם."
+    "התחשיב נערך לפי הכללים הבאים:"
 )
+# The rules, from the legal-source map (frontend/src/legal/sources.ts, topic net_gross), in this order
+RULE_KEYS = ("real_time", "net_agreement", "monthly_tax", "pension_credit", "ni", "health", "employee_pension",
+             "brackets")
+METHOD = (
+    "בתחום שבין שתי נקודות עוקבות שבהן משתנה שיעור הניכוי (סוף מדרגת מס, או תקרת ההכנסה המופחתת בביטוח "
+    "לאומי), שכר הנטו משתנה ביחס ישר לשכר הברוטו. לפיכך, לכל תקופה חושב שכר הנטו בגבול התחתון ובגבול העליון "
+    "של התחום שבו מצוי שכר הנטו ששולם (עמודות \"גבול תחתון\" ו\"גבול עליון\"), והשכר ברוטו חושב ביחס ישר "
+    "ביניהם. בעמודה \"השכר ברוטו\" מוצג אותו חישוב על השכר ברוטו שנמצא, ותוצאתו שווה לשכר הנטו ששולם."
+)
+DATA_SOURCES = (
+    "מקור הנתונים: מדרגות המס ושווי נקודת זיכוי – רשות המסים (כל-זכות); שיעורי דמי ביטוח לאומי ודמי ביטוח "
+    "בריאות ותקרת ההכנסה המופחתת – אגרות המוסד לביטוח לאומי למעסיקים לכל שנה."
+)
+
+
+
+def _height(text: str) -> int:
+    """Row height for a merged paragraph across the sheet (~95 characters a line)."""
+    return 17 * (len(text) // 95 + 1) + 4
 
 
 def _segment(row):
@@ -126,12 +134,20 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     ws.merge_cells("A2:D2")
     parties_cell(ws["A2"], ctx.case_line)
     ws["A2"].alignment = A_RIGHT
-    _text_row(ws, 3, METHOD, F_BODY, 128)
+    r = 3
+    _text_row(ws, r, INTRO, F_BODY, 34)
+    r += 1
+    for n, key in enumerate(RULE_KEYS, start=1):
+        text = legal_rule("net_gross", key)
+        if text:
+            _text_row(ws, r, f"{n}. {text}", F_BODY, _height(text))
+            r += 1
+    _text_row(ws, r, f"{len(RULE_KEYS) + 1}. {METHOD}", F_BODY, _height(METHOD))
+    r += 2
 
     personal = (ctx.s.get("input") or {}).get("personal_details") or {}
     r0 = rows[0]
     marital = MARITAL.get(personal.get("marital_status") or "")
-    r = 5
     _text_row(ws, r, "נתוני העובד", F_BOLD)
     r += 1
     data = [("מעמד לעניין ביטוח לאומי", RESIDENCY.get(r0.residency, "")),
@@ -297,7 +313,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
             if col > 1:
                 c.number_format = FMT_MONEY
         ws.cell(s, 4).number_format = f'#,##0.00 "{unit}"' if unit else FMT_MONEY
-    _text_row(ws, r, SOURCES, F_NOTE, 96)
+    _text_row(ws, r, DATA_SOURCES, F_NOTE, 34)
     r += 1
     _text_row(ws, r, "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.", F_NOTE)
     ws.print_area = f"A1:D{r}"
