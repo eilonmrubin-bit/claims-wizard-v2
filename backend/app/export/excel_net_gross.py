@@ -206,6 +206,12 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         start_w, end_w = ("תחילת המדרגה", "סוף המדרגה") if bracket else ("תחילת התחום", "סוף התחום")
         heads = (["", "תחילת מדרגת המס שחלה", "סוף מדרגת המס שחלה", "השכר ברוטו"] if bracket
                  else ["", "תחילת תחום המס שחל", "סוף תחום המס שחל", "השכר ברוטו"])
+        # reading order of the table (user, 13.12.2026: the gross is derived below the table)
+        where = "בתחילת המדרגה ובסופה" if bracket else "בתחילת התחום ובסופו"
+        _text_row(ws, r, f"תחילה חושב שכר הנטו {where} (העמודות \"{heads[1]}\" ו\"{heads[2]}\"); מהם חושב "
+                         f"השכר ברוטו (\"חישוב השכר ברוטו\" שמתחת לטבלה); בעמודה \"השכר ברוטו\" מוצג אותו "
+                         f"חישוב על השכר ברוטו שנמצא, ותוצאתו שווה לשכר הנטו ששולם.", F_NOTE, 34)
+        r += 1
         for col, h in enumerate(heads, start=1):
             c = ws.cell(r, col, h)
             c.font = F_HEAD
