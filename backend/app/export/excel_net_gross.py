@@ -17,7 +17,7 @@ from .layout import (
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BODY, F_BOLD, F_HEAD, F_NOTE, F_TITLE,
     FILL_FINAL, FILL_HEAD, FILL_MISSING, FILL_TOTAL, FMT_MONEY, FMT_PCT, Ctx, parties_cell, setup_print,
 )
-from .net_gross import MARITAL, RESIDENCY, UNIT, gross_up_rows, span_txt
+from .net_gross import MARITAL, RESIDENCY, UNIT, gross_up_rows, pct, span_txt
 from .salary_sheet import _claim_start
 
 SHEET = "גילום נטו לברוטו"
@@ -38,6 +38,50 @@ ASSUMPTIONS = (
     "משמרות בשבוע לפי דפוס העבודה × 52 ÷ 12 (שכר חודשי: כפי ששולם)."
 )
 WIDTHS = [46, 18, 14, 18]
+
+
+METHOD = (
+    "שכר הנטו הומר לשכר ברוטו בדרך של גילום, קרי: השכר ברוטו הוא השכר אשר לאחר ניכוי מס הכנסה, דמי ביטוח "
+    "לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה, מותיר בידי העובד את שכר הנטו ששולם לו בפועל. "
+    "בתחום שבין שתי נקודות עוקבות שבהן משתנה שיעור הניכוי (סוף מדרגת מס, או תקרת השיעור המופחת בביטוח "
+    "לאומי), שכר הנטו משתנה ביחס ישר לשכר הברוטו. לפיכך, לכל תקופה חושב שכר הנטו בגבול התחתון ובגבול "
+    "העליון של התחום שבו מצוי שכר הנטו ששולם, והשכר ברוטו חושב ביחס ישר ביניהם. בעמודה \"השכר ברוטו\" "
+    "מוצג אותו חישוב על השכר ברוטו שנמצא, ותוצאתו שווה לשכר הנטו ששולם."
+)
+
+
+def _segment(row):
+    """The stretch of gross wages, between two breakpoints, on which the app solved the row's net."""
+    from datetime import date
+    from decimal import Decimal
+    from ..modules.net_to_gross import segment_of
+    return segment_of(Decimal(str(row.net_month)), date(row.first[0], row.first[1], 1), row.residency,
+                      Decimal(str(row.credit_points)), row.employee_pension_rate > 0)
+
+
+def _point_label(kind: str, ceiling, rate, value) -> str:
+    if kind == "bracket":
+        return f"סוף מדרגת המס של {float(rate) * 100:g}% ({float(ceiling):,.0f} ₪ לשנה ÷ 12)"
+    if kind == "ni":
+        return "תקרת השיעור המופחת בביטוח לאומי"
+    if kind == "credits":
+        return "הנקודה שבה המס עולה על הזיכויים"
+    if kind == "zero":
+        return "שכר אפס"
+    return "נקודת חישוב מעל המדרגה האחרונה"
+
+
+def _cols(ws, r: int, label: str, values, *, bold=False, fill=None) -> None:
+    """A row of the three-column table: label, lower bound, upper bound, the gross found."""
+    for col, val in enumerate([label, *values], start=1):
+        c = ws.cell(r, col, val)
+        c.font = F_BOLD if bold else F_BODY
+        c.border = B_TOTAL if bold else B_CELL
+        c.alignment = A_RIGHT if col == 1 else A_NUM
+        if col > 1 and val is not None:
+            c.number_format = FMT_MONEY
+        if fill is not None:
+            c.fill = fill
 
 
 def _text_row(ws, r: int, text: str, font=F_BODY, height: int | None = None) -> None:
@@ -82,9 +126,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     ws.merge_cells("A2:D2")
     parties_cell(ws["A2"], ctx.case_line)
     ws["A2"].alignment = A_RIGHT
-    _text_row(ws, 3, "השכר ברוטו בכל תקופה הוא השכר שממנו, לאחר מס הכנסה, ביטוח לאומי, ביטוח בריאות וחלק "
-                     "העובד בפנסיה, נותר בדיוק שכר הנטו ששולם. הגילום אינו במקדם קבוע: הוא מחושב לכל תקופה "
-                     "בה לא השתנו השכר ונתוני המס, לפי מדרגות המס ושיעורי הניכויים של אותו חודש.", F_BODY, 48)
+    _text_row(ws, 3, METHOD, F_BODY, 128)
 
     personal = (ctx.s.get("input") or {}).get("personal_details") or {}
     r0 = rows[0]
@@ -129,77 +171,114 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
     r += 1
 
-    _text_row(ws, r, "התחשיב לכל תקופה: מהברוטו אל הנטו (בדיקה חוזרת)", F_BOLD)
+    _text_row(ws, r, "התחשיב לכל תקופה", F_BOLD)
     r += 1
     for k, row in enumerate(rows):
         _text_row(ws, r, f"{k + 1}. {span_txt(row)} (שנת המס {row.tax_year})", F_BOLD)
         r += 1
-        for col, h in enumerate(["", "בסיס (₪)", "שיעור", "סכום (₪)"], start=1):
+        seg = _segment(row)
+        for col, h in enumerate(["", "גבול תחתון", "גבול עליון", "השכר ברוטו"], start=1):
             c = ws.cell(r, col, h)
             c.font = F_HEAD
             c.fill = FILL_HEAD
             c.border = B_HEAD
             c.alignment = A_CENTER
         r += 1
-        net_r = r
-        _line(ws, r, "שכר נטו חודשי ששולם", amount=row.net_month)
+        bound_labels = ["", _point_label(seg.low_kind, seg.low_ceiling, seg.low_rate, seg.low),
+                        _point_label(seg.high_kind, seg.high_ceiling, seg.high_rate, seg.high),
+                        "השכר ברוטו שחושב להלן"]
+        for col, v in enumerate(bound_labels, start=1):
+            c = ws.cell(r, col, v or "הגבול")
+            c.font = F_NOTE if col > 1 else F_BODY
+            c.border = B_CELL
+            c.alignment = A_CENTER if col > 1 else A_RIGHT
+        ws.row_dimensions[r].height = 64
         r += 1
         gross_r = r
-        _line(ws, r, "שכר ברוטו חודשי (הכנסה חייבת במס)", amount=row.gross_month, bold=True, fill=FILL_TOTAL)
+        interp_r = r + 17 + len(row.brackets)  # the gross found (the derivation below the table)
+        _cols(ws, r, "שכר ברוטו חודשי",
+              [float(seg.low), float(seg.high), f"=D{interp_r}"], bold=True, fill=FILL_TOTAL)
         r += 1
         annual_r = r
-        _line(ws, r, "הכנסה שנתית לחישוב המס (× 12, תקנה 3(א) ותוספת א')", base=f"=D{gross_r}", rate=12, amount=f"=B{r}*C{r}",
-              fmt_rate="0")
+        _cols(ws, r, "הכנסה שנתית לחישוב המס (השכר החודשי × 12, תקנה 3(א) ותוספת א')",
+              [f"={x}{gross_r}*12" for x in "BCD"])
         r += 1
         first_b = r
         for b in row.brackets:
-            low, high = b["low"], b["high"]
-            label = (f"מס במדרגה {b['rate'] * 100:g}%: מעל {low:,.0f} עד {high:,.0f} ₪ לשנה" if high is not None
-                     else f"מס במדרגה {b['rate'] * 100:g}%: מעל {low:,.0f} ₪ לשנה")
-            base = (f"=MAX(0,MIN(D{annual_r},{high})-{low})" if high is not None else f"=MAX(0,D{annual_r}-{low})")
-            _line(ws, r, label, base=base, rate=b["rate"], amount=f"=B{r}*C{r}")
+            low, high, rate = b["low"], b["high"], b["rate"]
+            label = (f"מס במדרגה של {rate * 100:g}% (מעל {low:,.0f} ועד {high:,.0f} ₪ לשנה)" if high is not None
+                     else f"מס במדרגה של {rate * 100:g}% (מעל {low:,.0f} ₪ לשנה)")
+            fs = [(f"=MAX(0,MIN({x}{annual_r},{high})-{low})*{rate}" if high is not None
+                   else f"=MAX(0,{x}{annual_r}-{low})*{rate}") for x in "BCD"]
+            _cols(ws, r, label, fs)
             r += 1
         tax_r = r
-        _line(ws, r, "מס שנתי לפני זיכויים", amount=f"=SUM(D{first_b}:D{r - 1})")
+        _cols(ws, r, "מס שנתי לפני זיכויים", [f"=SUM({x}{first_b}:{x}{r - 1})" for x in "BCD"])
         r += 1
         cp_r = r
-        _line(ws, r, f"נקודות זיכוי: {row.credit_points:g} × {row.credit_point_value:,.0f} ₪ × 12",
-              base=row.credit_point_value * 12, rate=row.credit_points, amount=f"=B{r}*C{r}", fmt_rate="0.00")
+        _cols(ws, r, f"נקודות זיכוי לשנה: {row.credit_points:g} × {row.credit_point_value:,.0f} ₪ × 12",
+              [f"={row.credit_points}*{row.credit_point_value}*12"] * 3)
         r += 1
-        pen_r = r + 4  # the pension line below (after tax, NI, health)
+        pen_r = r + 4
         pc_r = r
-        _line(ws, r, "זיכוי 35% מחלק העובד בפנסיה (סעיף 45א), לשנה", base=f"=D{pen_r}*12", rate=0.35,
-              amount=f"=B{r}*C{r}")
+        _cols(ws, r, "זיכוי בשיעור 35% מחלק העובד בהפרשות לפנסיה, לשנה (סעיף 45א לפקודה)",
+              [f"={x}{pen_r}*12*0.35" for x in "BCD"])
         r += 1
         itax_r = r
-        _line(ws, r, "מס הכנסה לחודש: (מס שנתי − זיכויים) ÷ 12",
-              amount=f"=MAX(0,D{tax_r}-D{cp_r}-D{pc_r})/12", bold=True)
+        _cols(ws, r, "מס הכנסה לחודש: (מס שנתי בניכוי הזיכויים) ÷ 12",
+              [f"=MAX(0,{x}{tax_r}-{x}{cp_r}-{x}{pc_r})/12" for x in "BCD"], bold=True)
         r += 1
         ni_r = r
-        reduced = f"MIN(D{gross_r},{row.ni_threshold})"
-        full = f"MAX(0,D{gross_r}-{row.ni_threshold})"
-        _line(ws, r, f"ביטוח לאומי: עד {row.ni_threshold:,.0f} ₪ {row.ni_reduced_rate * 100:.3g}%, מעל – "
-                     f"{row.ni_full_rate * 100:.3g}%",
-              amount=f"={reduced}*{row.ni_reduced_rate}+{full}*{row.ni_full_rate}", bold=True)
+        th = row.ni_threshold
+        _cols(ws, r, f"דמי ביטוח לאומי: {pct(row.ni_reduced_rate)} עד {th:,.0f} ₪ ו-{pct(row.ni_full_rate)} מעל סכום זה",
+              [f"=MIN({x}{gross_r},{th})*{row.ni_reduced_rate}+MAX(0,{x}{gross_r}-{th})*{row.ni_full_rate}"
+               for x in "BCD"], bold=True)
         r += 1
         h_r = r
-        h_label = (f"ביטוח בריאות: עד {row.ni_threshold:,.0f} ₪ {row.health_reduced_rate * 100:.3g}%, מעל – "
-                   f"{row.health_full_rate * 100:.3g}%" if row.residency == "resident" else "ביטוח בריאות (תושב חוץ: אין)")
-        _line(ws, r, h_label, amount=f"={reduced}*{row.health_reduced_rate}+{full}*{row.health_full_rate}", bold=True)
+        h_label = (f"דמי ביטוח בריאות: {pct(row.health_reduced_rate)} עד {th:,.0f} ₪ ו-{pct(row.health_full_rate)} "
+                   f"מעל סכום זה" if row.residency == "resident" else "דמי ביטוח בריאות (תושב חוץ: אין)")
+        _cols(ws, r, h_label,
+              [f"=MIN({x}{gross_r},{th})*{row.health_reduced_rate}+MAX(0,{x}{gross_r}-{th})*{row.health_full_rate}"
+               for x in "BCD"], bold=True)
         r += 1
         assert r == pen_r
-        _line(ws, r, "חלק העובד בהפרשות לפנסיה", base=f"=D{gross_r}", rate=row.employee_pension_rate,
-              amount=f"=B{r}*C{r}", bold=True)
+        _cols(ws, r, f"חלק העובד בהפרשות לפנסיה ({pct(row.employee_pension_rate)} מהשכר ברוטו)",
+              [f"={x}{gross_r}*{row.employee_pension_rate}" for x in "BCD"], bold=True)
         r += 1
         check_r = r
-        # the exercise itself in the label (user, 13.12.2026: "לראות את התרגיל ממש בשורה הזאת")
+        _cols(ws, r, "שכר נטו: השכר ברוטו בניכוי מס הכנסה, ביטוח לאומי, ביטוח בריאות וחלק העובד בפנסיה",
+              [f"={x}{gross_r}-{x}{itax_r}-{x}{ni_r}-{x}{h_r}-{x}{pen_r}" for x in "BCD"], bold=True, fill=FILL_FINAL)
+        r += 1
+        net_r = r
+        _cols(ws, r, "שכר נטו חודשי ששולם", [None, None, row.net_month])
+        r += 1
+        _cols(ws, r, "הפרש בין השכר נטו שחושב לבין שכר הנטו ששולם", [None, None, f"=ROUND(D{check_r}-D{net_r},2)"])
+        r += 2
+        # the derivation of the gross (column D of the table) from the two bounds
+        _text_row(ws, r, "חישוב השכר ברוטו", F_BOLD)
+        r += 1
+        ratio_r = r
+        _line(ws, r, "שכר נטו המתווסף לכל ש\"ח ברוטו בין הגבולות: (נטו בגבול העליון − נטו בגבול התחתון) ÷ "
+                     "(ברוטו בגבול העליון − ברוטו בגבול התחתון)",
+              amount=f"=(C{check_r}-B{check_r})/(C{gross_r}-B{gross_r})")
+        ws.cell(r, 4).number_format = "0.0000"
+        r += 1
+        miss_r = r
+        _line(ws, r, "שכר נטו הנדרש מעל הגבול התחתון: שכר הנטו ששולם − נטו בגבול התחתון",
+              amount=f"=D{net_r}-B{check_r}")
+        r += 1
+        add_r = r
+        _line(ws, r, "שכר ברוטו הנדרש מעל הגבול התחתון: שכר הנטו הנדרש ÷ שכר הנטו לכל ש\"ח ברוטו",
+              amount=f"=D{miss_r}/D{ratio_r}")
+        r += 1
+        assert r == interp_r, (r, interp_r)
+        _line(ws, r, "השכר ברוטו: ברוטו בגבול התחתון + שכר ברוטו הנדרש מעל הגבול התחתון",
+              amount=f"=B{gross_r}+D{add_r}", bold=True, fill=FILL_TOTAL)
+        r += 1
         money = lambda ref: f'TEXT({ref},"#,##0.00")'
         exercise = " & \" − \" & ".join(money(f"D{x}") for x in (gross_r, itax_r, ni_r, h_r, pen_r))
-        _line(ws, r, f'="בדיקה (ברוטו פחות כל הניכויים = נטו): " & {exercise} & " = " & {money(f"D{r}")}',
-              amount=f"=D{gross_r}-D{itax_r}-D{ni_r}-D{h_r}-D{pen_r}", bold=True, fill=FILL_FINAL)
-        ws.row_dimensions[r].height = 48  # a formula label: Excel does not fit the height on open
-        r += 1
-        _line(ws, r, "הפרש מהנטו ששולם", amount=f"=ROUND(D{check_r}-D{net_r},2)")
+        _text_row(ws, r, f'="בדיקה: " & {exercise} & " = " & {money(f"D{check_r}")} & " ₪ נטו, השווה לשכר הנטו ששולם."',
+                  F_BOLD, 34)
         r += 1
         unit = UNIT.get(row.input_type, "")
         _line(ws, r, f"השכר שהוזן ({row.input_amount:,.2f} ₪ נטו {unit}) × ברוטו ÷ נטו",

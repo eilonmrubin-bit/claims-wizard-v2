@@ -203,6 +203,66 @@ def deductions(g: Decimal, ty: TaxYear, ni: NiRates, resident: bool, points: Dec
     )
 
 
+@dataclass(frozen=True)
+class Segment:
+    """The stretch of gross wages where net(gross) is one straight line and the net falls.
+    kind: "zero" | "ni" (the NI reduced-rate threshold) | "bracket" (an annual bracket ceiling ÷ 12)
+    | "credits" (where the tax before credits passes the credits) | "open" (above the last breakpoint)."""
+    low: Decimal
+    high: Decimal
+    net_low: Decimal
+    net_high: Decimal
+    low_kind: str
+    high_kind: str
+    low_ceiling: Decimal | None = None    # the annual ceiling, for kind "bracket"
+    high_ceiling: Decimal | None = None
+    low_rate: Decimal | None = None       # the rate of the bracket that ends at the point, for "bracket"
+    high_rate: Decimal | None = None
+
+    @property
+    def net_per_gross(self) -> Decimal:
+        """Net added by each shekel of gross on the segment."""
+        return (self.net_high - self.net_low) / (self.high - self.low)
+
+
+def _segment(net: Decimal, ded, ty: TaxYear, ni: NiRates) -> Segment:
+    """Monthly breakpoints of net(g): bracket ceilings ÷ 12 and the NI threshold, plus the point
+    where the tax before credits passes the credits (the tax stops being 0)."""
+    kinds: dict[Decimal, tuple] = {ZERO: ("zero", None, None)}
+    kinds.setdefault(ni.threshold, ("ni", None, None))
+    for c, rate in ty.brackets:
+        if c is not None:
+            kinds[c / TWELVE] = ("bracket", c, rate)
+    pts = sorted(kinds)
+    for a, b in zip(pts, pts[1:]):
+        da, db = ded(a), ded(b)
+        ea = da.annual_tax_before_credits - da.annual_credit_points - da.annual_pension_credit
+        eb = db.annual_tax_before_credits - db.annual_credit_points - db.annual_pension_credit
+        if ea < 0 < eb:
+            kinds.setdefault(a + (b - a) * (-ea) / (eb - ea), ("credits", None, None))
+    pts = sorted(kinds)
+    seg = next(((a, b) for a, b in zip(pts, pts[1:]) if ded(b).net >= net), None)
+    if seg is None:  # above the last breakpoint net(g) is linear (the top rates)
+        seg = (pts[-1], pts[-1] * 2 + Decimal("100000"))
+        kinds[seg[1]] = ("open", None, None)
+    a, b = seg
+    ka, kb = kinds[a], kinds[b]
+    return Segment(low=a, high=b, net_low=ded(a).net, net_high=ded(b).net, low_kind=ka[0], high_kind=kb[0],
+                   low_ceiling=ka[1], high_ceiling=kb[1], low_rate=ka[2], high_rate=kb[2])
+
+
+def segment_of(net: Decimal, target: date, residency: str = "non_resident", credit_points: Decimal = ZERO,
+               include_employee_pension: bool = True) -> Segment | None:
+    """The segment on which gross_up solved `net` (for the displays: how the gross was found)."""
+    if net <= 0:
+        return None
+    ty = tax_year(target.year)
+    ni = ni_rates(target)
+    p_rate = employee_pension_rate(target) if include_employee_pension else ZERO
+    resident = residency == "resident"
+    return _segment(net, lambda g: deductions(g, ty, ni, resident, credit_points, p_rate), ty, ni)
+
+
 def gross_up(net: Decimal, target: date, residency: str = "non_resident",
              credit_points: Decimal = ZERO, include_employee_pension: bool = True) -> GrossUp:
     """The monthly gross that leaves `net` after the deductions of `target`'s month."""
@@ -217,23 +277,8 @@ def gross_up(net: Decimal, target: date, residency: str = "non_resident",
     if net <= 0:
         gross = ZERO
     else:
-        # Monthly breakpoints of net(g): bracket ceilings ÷ 12 and the NI threshold, plus the
-        # point where the tax before credits passes the credits (the tax stops being 0).
-        pts = sorted({ZERO, ni.threshold, *(c / TWELVE for c, _ in ty.brackets if c is not None)})
-        kinks = set(pts)
-        for a, b in zip(pts, pts[1:]):
-            da, db = ded(a), ded(b)
-            ea = da.annual_tax_before_credits - da.annual_credit_points - da.annual_pension_credit
-            eb = db.annual_tax_before_credits - db.annual_credit_points - db.annual_pension_credit
-            if ea < 0 < eb:
-                kinks.add(a + (b - a) * (-ea) / (eb - ea))
-        pts = sorted(kinks)
-        seg = next(((a, b) for a, b in zip(pts, pts[1:]) if ded(b).net >= net), None)
-        if seg is None:  # above the last breakpoint net(g) is linear (the top rates)
-            seg = (pts[-1], pts[-1] * 2 + Decimal("100000"))
-        a, b = seg
-        fa, fb = ded(a).net, ded(b).net
-        gross = a + (net - fa) * (b - a) / (fb - fa)
+        seg = _segment(net, ded, ty, ni)
+        gross = seg.low + (net - seg.net_low) * (seg.high - seg.low) / (seg.net_high - seg.net_low)
     final = ded(gross)
     return GrossUp(
         net=net, gross=gross, ratio=(gross / net if net > 0 else Decimal("1")), tax_year=ty.year,
