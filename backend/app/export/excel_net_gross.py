@@ -223,7 +223,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
             c.alignment = A_CENTER if col > 1 else A_RIGHT
         r += 1
         gross_r = r
-        interp_r = r + 17 + 2 * len(row.brackets)  # the gross found (the derivation below the table)
+        interp_r = r + 17 + (2 if len(row.brackets) > 1 else 1) + 1  # the gross found (the derivation below the table)
         _cols(ws, r, "שכר ברוטו חודשי (לפני ניכויים)",
               [float(seg.low), float(seg.high), f"=D{interp_r}"], bold=True, fill=FILL_TOTAL)
         r += 1
@@ -231,21 +231,26 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         _cols(ws, r, "הכנסה שנתית לחישוב המס (השכר החודשי × 12)",
               [f"={x}{gross_r}*12" for x in "BCD"])
         r += 1
-        # per bracket: the income in it, then the tax on it (user, 13.12.2026: show what the tax is computed on)
+        # The brackets below the marginal one are taxed in full in all three columns: one row for them; the marginal
+        # bracket shows the income in it and the tax on it (user, 13.12.2026: elegant, and show what the tax is on)
+        lower, top = row.brackets[:-1], row.brackets[-1]
         tax_rows = []
-        for b in row.brackets:
-            low, high, rate = b["low"], b["high"], b["rate"]
-            pct_txt = f"{rate * 100:g}%"
-            span = f"מעל {low:,.0f} ועד {high:,.0f} ₪ לשנה" if high is not None else f"מעל {low:,.0f} ₪ לשנה"
-            inc_r = r
-            _cols(ws, r, f"הכנסה במדרגה של {pct_txt} ({span})",
-                  [(f"=MAX(0,MIN({x}{annual_r},{high})-{low})" if high is not None
-                    else f"=MAX(0,{x}{annual_r}-{low})") for x in "BCD"])
-            r += 1
-            _cols(ws, r, f"מס במדרגה של {pct_txt} (ההכנסה במדרגה × {pct_txt})",
-                  [f"={x}{inc_r}*{rate}" for x in "BCD"])
+        if lower:
+            rates = ", ".join(f"{b['rate'] * 100:g}%" for b in lower)
+            total = "+".join(f"{b['high'] - b['low']:.0f}*{b['rate']}" for b in lower)
+            _cols(ws, r, f"מס על המדרגות הנמוכות, במלואן ({rates})", [f"={total}"] * 3)
             tax_rows.append(r)
             r += 1
+        low, high, rate = top["low"], top["high"], top["rate"]
+        pct_txt = f"{rate * 100:g}%"
+        inc_r = r
+        _cols(ws, r, f"הכנסה במדרגה של {pct_txt} (ההכנסה השנתית מעל {low:,.0f})",
+              [(f"=MAX(0,MIN({x}{annual_r},{high})-{low})" if high is not None else f"=MAX(0,{x}{annual_r}-{low})")
+               for x in "BCD"])
+        r += 1
+        _cols(ws, r, f"מס במדרגה של {pct_txt} (ההכנסה במדרגה × {pct_txt})", [f"={x}{inc_r}*{rate}" for x in "BCD"])
+        tax_rows.append(r)
+        r += 1
         tax_r = r
         _cols(ws, r, "מס שנתי לפני זיכויים", ["=" + "+".join(f"{x}{t}" for t in tax_rows) for x in "BCD"])
         r += 1
