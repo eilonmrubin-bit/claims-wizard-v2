@@ -244,11 +244,12 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         low, high, rate = top["low"], top["high"], top["rate"]
         pct_txt = f"{rate * 100:g}%"
         inc_r = r
-        _cols(ws, r, f"הכנסה במדרגה של {pct_txt} (ההכנסה השנתית מעל {low:,.0f})",
+        part = f"החלק שבין {low:,.0f} לבין {high:,.0f}" if high is not None else f"החלק שמעל {low:,.0f}"
+        _cols(ws, r, f"ההכנסה השנתית החייבת במס בשיעור {pct_txt} ({part})",
               [(f"=MAX(0,MIN({x}{annual_r},{high})-{low})" if high is not None else f"=MAX(0,{x}{annual_r}-{low})")
                for x in "BCD"])
         r += 1
-        _cols(ws, r, f"מס במדרגה של {pct_txt} (ההכנסה במדרגה × {pct_txt})", [f"={x}{inc_r}*{rate}" for x in "BCD"])
+        _cols(ws, r, f"המס בשיעור {pct_txt} (ההכנסה החייבת × {pct_txt})", [f"={x}{inc_r}*{rate}" for x in "BCD"])
         tax_rows.append(r)
         r += 1
         tax_r = r
