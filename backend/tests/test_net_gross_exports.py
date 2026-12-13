@@ -68,6 +68,15 @@ class TestExcelSheet:
         _, wb = _export_excel(_computed_ssot())
         assert "גילום נטו לברוטו" not in wb.sheetnames
 
+    def test_check_row_shows_the_exercise(self):
+        """The check row spells out gross − tax − NI − health − pension = net (user, 13.12.2026)."""
+        _, wb = _export_excel(_net_ssot())
+        ws = wb["גילום נטו לברוטו"]
+        labels = [c.value for c in ws["A"] if isinstance(c.value, str) and "בדיקה (ברוטו" in c.value]
+        assert labels
+        for f in labels:
+            assert f.startswith("=") and f.count("TEXT(D") == 6 and '" − "' in f and '" = "' in f
+
     @pytest.mark.skipif(not shutil.which("soffice"), reason="LibreOffice not installed")
     def test_check_equals_net_after_recalc(self):
         resp, _ = _export_excel(_net_ssot())
