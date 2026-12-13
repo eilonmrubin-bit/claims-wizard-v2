@@ -192,8 +192,12 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
               amount=f"=B{r}*C{r}", bold=True)
         r += 1
         check_r = r
-        _line(ws, r, "בדיקה: ברוטו פחות כל הניכויים = נטו",
+        # the exercise itself in the label (user, 13.12.2026: "לראות את התרגיל ממש בשורה הזאת")
+        money = lambda ref: f'TEXT({ref},"#,##0.00")'
+        exercise = " & \" − \" & ".join(money(f"D{x}") for x in (gross_r, itax_r, ni_r, h_r, pen_r))
+        _line(ws, r, f'="בדיקה (ברוטו פחות כל הניכויים = נטו): " & {exercise} & " = " & {money(f"D{r}")}',
               amount=f"=D{gross_r}-D{itax_r}-D{ni_r}-D{h_r}-D{pen_r}", bold=True, fill=FILL_FINAL)
+        ws.row_dimensions[r].height = 48  # a formula label: Excel does not fit the height on open
         r += 1
         _line(ws, r, "הפרש מהנטו ששולם", amount=f"=ROUND(D{check_r}-D{net_r},2)")
         r += 1
