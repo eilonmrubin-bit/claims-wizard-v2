@@ -125,3 +125,37 @@ class TestBracketSplit:
                   "national_insurance", "health", "employee_pension", "check_net", "other_income"):
             assert k in rec
         assert rec["health"] > 0
+
+
+class TestStatusCreditPoints:
+    """Credit points by worker status (hidden feature, user 13.12.2026; kolzchut, foreign-worker
+    credit regulations 2014 + 2017 amendment, area-residents benefits regulations 1995)."""
+
+    def test_foreign_other_by_year(self):
+        from app.modules.net_to_gross import status_credit_points as sp
+        assert sp("foreign_other", 2014) == D("2.25") and sp("foreign_other", 2014, "female") == D("2.75")
+        assert sp("foreign_other", 2016) == D("0") and sp("foreign_other", 2016, "female") == D("0.5")
+        assert sp("foreign_other", 2017) == D("0.5") and sp("foreign_other", 2017, "female") == D("1")
+        assert sp("foreign_other", 2026) == D("1") and sp("foreign_other", 2026, "female") == D("1.5")
+
+    def test_other_statuses(self):
+        from app.modules.net_to_gross import status_credit_points as sp
+        assert sp("foreign_care", 2020) == D("2.25")
+        assert sp("palestinian", 2020, "female") == D("2.75")
+        assert sp("resident", 2020) == D("2.25")
+        assert sp("no_permit", 2020) == D("0") and sp("unknown", 2020) == D("0")
+
+
+class TestStatusInPipeline:
+    def test_status_overrides_entered_points_per_year(self):
+        from tests.test_net_gross_exports import _net_ssot
+        s = _net_ssot({"worker_status": "foreign_other", "tax_credit_points": 5})
+        pts = {r["month"][0]: r["net_to_gross"]["credit_points"] for r in s["period_month_records"] if r.get("net_to_gross")}
+        assert pts and all(float(v) == (1.0 if y >= 2018 else {2017: 0.5}.get(y, 0.0 if y >= 2015 else 2.25))
+                           for y, v in pts.items())
+
+    def test_without_status_entered_points(self):
+        from tests.test_net_gross_exports import _net_ssot
+        s = _net_ssot({"tax_credit_points": 2.25})
+        assert all(float(r["net_to_gross"]["credit_points"]) == 2.25
+                   for r in s["period_month_records"] if r.get("net_to_gross"))
