@@ -70,7 +70,7 @@ def _segment(row):
 def _point_label(kind: str, ceiling, rate, value) -> str:
     """Where a bound's gross comes from, short enough for one line (user, 13.12.2026)."""
     if kind == "bracket":
-        return f"{float(ceiling):,.0f} חלקי 12"  # words, not "÷": a right-to-left cell shows "a ÷ b" reversed
+        return f"{float(ceiling):,.0f} ÷ 12 ="  # read right to left, like the check row (user, 13.12.2026)
     if kind == "ni":
         return "תקרה מופחתת ב\"ל"
     if kind == "credits":
@@ -215,7 +215,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
         bound_labels = ["", _point_label(seg.low_kind, seg.low_ceiling, seg.low_rate, seg.low),
                         _point_label(seg.high_kind, seg.high_ceiling, seg.high_rate, seg.high),
-                        "ראו חישוב להלן"]
+                        f"{float(seg.low):,.0f} + {row.gross_month - float(seg.low):,.2f} ="]  # start of the bracket + the gross needed above it
         for col, v in enumerate(bound_labels, start=1):
             c = ws.cell(r, col, v or "מקור הסכום")
             c.font = F_NOTE if col > 1 else F_BODY
