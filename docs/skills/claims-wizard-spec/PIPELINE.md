@@ -459,7 +459,7 @@ SSOT.input
 
 ```
 לא שלב נפרד: כשהקלט כולל alternative, אותו pipeline רץ עם השינויים:
-  net_as_gross — בהמרת השכר (שלב 4) נטו נחשב כברוטו, בלי 12% (salary-conversion/SKILL.md)
+  net_as_gross — בהמרת השכר (שלב 4) נטו נחשב כברוטו, בלי גילום (salary-conversion/SKILL.md)
   אפשרויות שעות נוספות — אחרי כל הזכויות ולפני ההתיישנות, שורות התמחור של stage 8 מתומחרות מחדש
   ותוצאת השעות הנוספות נבנית מחדש (overtime-calculation/SKILL.md §Alternative Calculations)
 ההתיישנות, הניכויים והסיכום רצים כרגיל. ריצה נפרדת מהסרגל הצדדי בתוצאות, לא נשמרת כתביעה.
