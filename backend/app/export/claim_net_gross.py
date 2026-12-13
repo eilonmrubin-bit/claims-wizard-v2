@@ -2,17 +2,16 @@
 
 A net wage is grossed up per month (net-to-gross SKILL), grouped into periods in which the
 wage and the tax data did not change. The section states the agreement and the legal basis,
-the worker's data and the assumptions, a summary table, and for every period the full
-calculation from the net to the gross (reg. 3(a) + First Schedule: the month × 12, the brackets split, credit
-points, ÷ 12; national insurance; health; the employee's pension share) and back (the
-reverse check). Only the claim period.
+the worker's data and the assumptions, and a short summary table; the full calculation per
+period (reg. 3(a) + First Schedule) is in the Excel appendix, cited by its letter (user,
+13.12.2026: the chapter was half the claim). Only the claim period.
 """
 
 from __future__ import annotations
 
 from app.export.claim_periods import money, num
 from app.export.net_gross import (
-    MARITAL, RESIDENCY, UNIT, GrossUpRow, detail_lines, gross_up_rows, span_txt,
+    MARITAL, RESIDENCY, UNIT, GrossUpRow, gross_up_rows, span_txt,
 )
 
 HEADING = "גילום שכר הנטו לשכר ברוטו:"
@@ -24,6 +23,13 @@ AGREEMENT = (
     "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים מהשכר, לרבות מס הכנסה, "
     "דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה. משכך, חלק העובד בהפרשות לפנסיה "
     "הוא חלק משכרו של התובע, ונכלל בגילום."
+)
+# Only when the form says there was no notice to the employee (user, 13.12.2026; Toma, Cohen)
+NO_NOTICE = (
+    "משלא נערך בין הצדדים הסכם בכתב ולא נמסרה לתובע הודעה "
+    "על תנאי העבודה, הנטל להוכיח כי ההסכמה על שכר נטו לא כללה את חלק העובד בהפרשות מוטל על הנתבעת, "
+    "וככל שרצתה לשנות הסכמה זו, היה עליה לעשות כן במפורש ובכתב (סע\"ש (אזורי חי') 597-03-19 תומא נ' "
+    "עבדאללה (16.5.2021); סע\"ש (אזורי נצ') 27940-03-20 כהן נ' חוות עמוד בע\"מ (24.12.2025))."
 )
 LEGAL = (
     "כאשר הוסכם על שכר נטו, יש לחשב את זכויות העובד על בסיס השכר ברוטו המתאים לשכר הנטו, ולשם כך "
@@ -88,18 +94,43 @@ def data_sentences(rows: list[GrossUpRow], inp: dict) -> list[str]:
     ]
 
 
+def salary_periods(rows: list[GrossUpRow]) -> list[list[GrossUpRow]]:
+    """Consecutive rows with the same net wage: one line in the claim (user, 13.12.2026)."""
+    out: list[list[GrossUpRow]] = []
+    for r in rows:
+        if out and (out[-1][-1].input_amount, out[-1][-1].input_type) == (r.input_amount, r.input_type):
+            out[-1].append(r)
+        else:
+            out.append([r])
+    return out
+
+
+def _avg(group: list[GrossUpRow], get) -> float:
+    w = [max(1, len(r.months)) for r in group]
+    return sum(get(r) * n for r, n in zip(group, w)) / sum(w)
+
+
 def table_rows(rows: list[GrossUpRow]) -> tuple[list[str], list[int], list[list[str]]]:
-    head = ["תקופה", "נטו", "ברוטו", "מס הכנסה", "ביטוח לאומי", "ביטוח בריאות", "פנסיה (עובד)"]
-    widths = [1500, 1100, 1100, 1100, 1100, 1100, 0]
-    body = [[span_txt(r), money(r.net_month), money(r.gross_month), money(r.income_tax),
-             money(r.national_insurance), money(r.health), money(r.employee_pension)] for r in rows]
+    """The summary table: one line per period of the same net wage, the gross and the monthly
+    deductions as the month-weighted average of that period (user, 13.12.2026: simple to read;
+    period averages as in סע"ש 36367-06-20 בלנגה). Every month is still grossed up by its own
+    tax year; the per-year calculation is in the appendix."""
+    head = ["תקופה", "השכר נטו", "השכר ברוטו (ממוצע)", "מס הכנסה לחודש", "ב\"ל ובריאות לחודש",
+            "פנסיה (עובד) לחודש"]
+    widths = [1500, 1300, 1500, 1200, 1200, 0]
+    body = []
+    for g in salary_periods(rows):
+        unit = UNIT.get(g[0].input_type, "")
+        first, last = g[0], g[-1]
+        span = span_txt(first) if len(g) == 1 and first.first == first.last else \
+            f"{span_txt(first).split('–')[0]}–{span_txt(last).split('–')[-1]}"
+        avg = "" if len(g) == 1 else "כ-"
+        body.append([span, f"{money(first.input_amount)} {unit}".strip(),
+                     f"{avg}{money(_avg(g, lambda r: r.gross_amount))} {unit}".strip(),
+                     avg + money(_avg(g, lambda r: r.income_tax)),
+                     avg + money(_avg(g, lambda r: r.national_insurance + r.health)),
+                     avg + money(_avg(g, lambda r: r.employee_pension))])
     return head, widths, body
-
-
-def result_lines(rows: list[GrossUpRow]) -> list[str]:
-    """"01/2023–12/2023: 500.00 ₪ נטו × (ברוטו ÷ נטו) = 581.40 ₪ ברוטו ליום"."""
-    return [f"{span_txt(r)}: {money(r.input_amount)} ₪ נטו × {money(r.gross_month)} ÷ {money(r.net_month)} = "
-            f"{money(r.gross_amount)} ₪ ברוטו {UNIT.get(r.input_type, '')}" for r in rows]
 
 
 def net_gross_section(b) -> None:
@@ -116,15 +147,12 @@ def net_gross_section(b) -> None:
         return
     head, widths, body = table_rows(rows)
     widths[-1] = TEXT_WIDTH - TABLE_INDENT - sum(widths)
-    new = [b.heading(HEADING), b.item(AGREEMENT), b.item(LEGAL), b.item(MECHANISM)]
+    agreement = AGREEMENT + (" " + NO_NOTICE if c.cd.get("no_employment_notice") is True else "")
+    new = [b.heading(HEADING), b.item(agreement), b.item(LEGAL), b.item(MECHANISM)]
     new += [b.item(x) for x in data_sentences(rows, c.s.get("input") or {})]
-    new.append(b.item("להלן ריכוז הגילום לכל תקופה בה לא השתנו השכר ונתוני המס (בש\"ח, לחודש):"))
+    letter = b.c.letters.get("net_gross")
+    where = f"בנספח {letter}" if letter else "בנספח החישובים, בגיליון \"גילום נטו לברוטו\""
+    new.append(b.item("להלן ריכוז הגילום לכל תקופת שכר (בש\"ח). כל חודש גולם לפי שיעורי המס והניכויים של אותו חודש, ובטבלה מוצג הממוצע לתקופה. "
+                      f"התחשיב המלא לכל שנת מס, מהנטו אל הברוטו ובחזרה, מפורט {where}:"))
     new.append(b.build_table(head, widths, body))
-    new.append(b.item("ולהלן התחשיב המלא לכל תקופה, מהנטו אל הברוטו ובחזרה:"))
-    for r in rows:
-        new.append(b.calc_line(f"{span_txt(r)} (שנת המס {r.tax_year}):"))
-        new += [b.calc_line(x) for x in detail_lines(r)]
-    new.append(b.item("משכך, שכרו של התובע ברוטו, עליו מבוססת התביעה, הינו כדלהלן:"))
-    new += [b.calc_line(x) for x in result_lines(rows)]
-    new.append(b.item("התחשיב מפורט גם בנספח החישובים, בגיליון \"גילום נטו לברוטו\"."))
     dd.insert_before(causes, new)

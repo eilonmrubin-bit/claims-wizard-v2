@@ -78,6 +78,15 @@ def _f(x) -> float:
     return float(x or 0)
 
 
+def claim_rows(ssot: dict) -> list["GrossUpRow"]:
+    """The gross-up rows of the claim period: from the earliest limitation window start, as the
+    Excel salary sheet. The appendix sheet and its letter go by them."""
+    from datetime import date as _date
+    starts = [w.get("effective_window_start") for w in (ssot.get("limitation_results") or {}).get("windows", [])]
+    starts = [_date.fromisoformat(str(x)[:10]) for x in starts if x]
+    return gross_up_rows(ssot.get("period_month_records") or [], min(starts) if starts else None)
+
+
 def gross_up_rows(pmrs: list[dict], start: date | None = None) -> list[GrossUpRow]:
     """One row per run of consecutive months with the same net wage and gross-up.
     `start`: only the months from it (the claim period)."""

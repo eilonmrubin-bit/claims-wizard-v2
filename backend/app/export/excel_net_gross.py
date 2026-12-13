@@ -77,7 +77,8 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     ws.sheet_view.showGridLines = False
     for i, w in enumerate(WIDTHS, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
-    _text_row(ws, 1, f"{ctx.prefix} – גילום שכר נטו לשכר ברוטו", F_TITLE, 27)
+    label = f"נספח {ctx.appendix_letter}" if ctx.appendix_letter else ctx.prefix
+    _text_row(ws, 1, f"{label} – גילום שכר נטו לשכר ברוטו", F_TITLE, 27)
     ws.merge_cells("A2:D2")
     parties_cell(ws["A2"], ctx.case_line)
     ws["A2"].alignment = A_RIGHT

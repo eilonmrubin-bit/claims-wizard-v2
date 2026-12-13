@@ -217,6 +217,7 @@ def hebrew_letter(n: int) -> str:
 
 
 MTSH_REPORT = "mtsh_report"  # not a sheet: the מת"ש report the claim cites in the pension section
+NET_GROSS = "net_gross"  # the gross-up sheet: the claim cites it before the causes (user, 13.12.2026)
 
 
 def appendix_letters(ssot: dict) -> dict[str, str]:
@@ -234,6 +235,10 @@ def appendix_letters(ssot: dict) -> dict[str, str]:
     if ("pension" in ids and pr and pr.get("show") and float(pr.get("after_deductions") or 0) > 0
             and float(pr.get("deduction_amount") or 0) > 0.005):
         ids.insert(ids.index("pension") + 1, MTSH_REPORT)
+    # A net wage: the gross-up chapter comes before the causes, so its sheet is the first appendix
+    from .net_gross import claim_rows
+    if claim_rows(ssot):
+        ids.insert(0, NET_GROSS)
     return {rid: hebrew_letter(i + 1) for i, rid in enumerate(ids)}
 
 
@@ -246,15 +251,18 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
     wb = Workbook()
     summary_ws = wb.active
     summary_ws.title = "סיכום"
+    letters_all = appendix_letters(ssot) if kind == "appendix" else {}
     build_salary_sheet(wb, ctx)
+    ctx.appendix_letter = letters_all.get(NET_GROSS)
     build_net_gross_sheet(wb, ctx)  # net wage only (user, 13.12.2026)
+    ctx.appendix_letter = None
     built: list[tuple[dict, RightSheet]] = []
     problems: list[str] = []
     # Sheets (and summary rows) in the order of the components in the statement of claim
     # (user, 12.12.2026); the claim cites each sheet by the same letter ("נספח א'")
     for rid in unbuilt_rights(ssot):
         problems.append(f"אין תבנית גיליון לרכיב {rid}")
-    letters = appendix_letters(ssot) if kind == "appendix" else {}
+    letters = letters_all
     by_id = {pr["right_id"]: pr for pr in ssot["claim_summary"]["per_right"]}
     for rid in appendix_right_ids(ssot):
         pr = by_id[rid]
