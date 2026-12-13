@@ -80,8 +80,14 @@ def _point_label(kind: str, ceiling, rate, value) -> str:
     return "נקודת עזר"
 
 
+def _paren_break(label: str) -> str:
+    """The row label with a line break before its parentheses (user, 13.12.2026)."""
+    return label.replace(" (", "\n(", 1)
+
+
 def _cols(ws, r: int, label: str, values, *, bold=False, fill=None) -> None:
     """A row of the three-column table: label, lower bound, upper bound, the gross found."""
+    label = _paren_break(label)
     for col, val in enumerate([label, *values], start=1):
         c = ws.cell(r, col, val)
         c.font = F_BOLD if bold else F_BODY
@@ -104,6 +110,7 @@ def _text_row(ws, r: int, text: str, font=F_BODY, height: int | None = None) -> 
 
 def _line(ws, r: int, label: str, base=None, rate=None, amount=None, *, fmt_base=FMT_MONEY,
           fmt_rate=FMT_PCT, bold=False, fill=None) -> None:
+    label = _paren_break(label)
     for col, val in enumerate((label, base, rate, amount), start=1):
         c = ws.cell(r, col, val)
         c.font = F_BOLD if bold else F_BODY
@@ -303,8 +310,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
         unit = UNIT.get(row.input_type, "")
         # the gross-up as a percentage over the net (user, 13.12.2026)
-        _line(ws, r, f"השכר שהוזן ({row.input_amount:,.2f} ₪ נטו {unit}) בתוספת שיעור הגילום "
-                     f"(השכר ברוטו גבוה מהנטו ב-%)",
+        _line(ws, r, f"השכר שהוזן, {unit}, בתוספת שיעור הגילום (השכר ברוטו גבוה מהנטו ב-%)",
               base=row.input_amount, rate=f"=D{gross_r}/D{net_r}-1", amount=f"=B{r}*(1+C{r})", fmt_rate=FMT_PCT,
               bold=True, fill=FILL_TOTAL)
         out_r = r
