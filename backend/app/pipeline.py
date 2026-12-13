@@ -820,6 +820,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         pattern_weekly_hours=pattern_scopes.get(ep.work_pattern_id, (Decimal("0"), None))[0],
                         residency=ssot.input.personal_details.residency,
                         credit_points=ssot.input.personal_details.tax_credit_points,
+                        net_to_gross_method=ssot.input.personal_details.net_to_gross_method,
                     )
                     pmr.salary_input_net_or_gross = ep.salary_net_or_gross  # as entered
 

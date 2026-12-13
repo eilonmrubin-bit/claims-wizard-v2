@@ -145,6 +145,9 @@ class PersonalDetails:
     # workers) and marital status (shown with the gross-up)
     residency: str = "non_resident"  # "resident" | "non_resident"
     tax_credit_points: Decimal = Decimal("0")
+    # "brackets" = the full gross-up per tax year (default); "fixed_12" = net + 12%, the
+    # office's former practice, chosen per case (user, 13.12.2026)
+    net_to_gross_method: str = "brackets"  # "brackets" | "fixed_12"
     marital_status: str | None = None  # "single" | "married" | "divorced" | "widowed"
 
 
@@ -587,6 +590,7 @@ class PeriodMonthRecord:
     gross_monthly_basis: Decimal | None = None
     net_to_gross_ratio: Decimal | None = None
     net_to_gross: dict | None = None
+    net_to_gross_method: str | None = None  # "brackets" | "fixed_12"; None for a gross wage
 
     # Minimum wage check
     minimum_wage_value: Decimal = Decimal("0")

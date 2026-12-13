@@ -22,7 +22,7 @@ const sectionTitle = (key: string) => FORM_SECTIONS.find((s) => s.key === key)?.
 /** Form step of each field "?" (null: on the results screen). */
 const FIELD_SECTION: Record<string, string | null> = {
   defendantRole: 'defendant',
-  maritalStatus: 'personal', residency: 'personal', taxCreditPoints: 'personal',
+  maritalStatus: 'personal', residency: 'personal', taxCreditPoints: 'personal', netToGrossMethod: 'personal',
   inputMode: 'patterns', nightPlacement: 'patterns',
   salaryType: 'salary', netOrGross: 'salary', globalSalary: 'salary', monthlyHolidays: 'salary',
   absenceDeduction: 'salary', absenceDivisorDays: 'salary', dayHoursBasis: 'salary',

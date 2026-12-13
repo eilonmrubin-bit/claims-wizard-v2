@@ -25,6 +25,9 @@ from app.modules.net_to_gross import gross_up, monthly_net_basis, to_record
 # Net → gross: the employee pension contribution is part of the gross-up
 # as if it were part of the wage, shown in the calculation (user decision 13.12.2026)
 INCLUDE_EMPLOYEE_PENSION = True
+# The fixed gross-up the user may choose per case instead of the bracket gross-up
+# (user, 13.12.2026: "net + 12%", the office's practice before PR 159)
+FIXED_NET_TO_GROSS = Decimal("1.12")
 
 
 def _time_diff_hours(start: time, end: time) -> Decimal:
@@ -497,6 +500,7 @@ def process_period_month_record(
     pattern_weekly_hours: Decimal = Decimal("0"),
     residency: str = "non_resident",
     credit_points: Decimal = Decimal("0"),
+    net_to_gross_method: str = "brackets",
 ) -> PeriodMonthRecord:
     """Process a PeriodMonthRecord and fill in salary fields.
 
@@ -522,7 +526,10 @@ def process_period_month_record(
     # grossed up with the deductions of the month's tax year
     ratio = None
     gu = None
-    if input_net_or_gross == NetOrGross.NET:
+    if input_net_or_gross == NetOrGross.NET and net_to_gross_method == "fixed_12":
+        ratio = FIXED_NET_TO_GROSS
+        gross_amount = input_amount * ratio
+    elif input_net_or_gross == NetOrGross.NET:
         net_month = monthly_net_basis(input_amount, input_type.value, pattern_weekly_hours,
                                       avg_per_day, avg_per_shift)
         gu = gross_up(net_month, target_date, residency, credit_points, INCLUDE_EMPLOYEE_PENSION)
@@ -610,9 +617,16 @@ def process_period_month_record(
         pmr.net_to_gross_ratio = gu.ratio
         pmr.net_to_gross = {**to_record(gu), "weekly_hours": pattern_weekly_hours,
                             "avg_day_hours": avg_per_day, "avg_shift_hours": avg_per_shift}
+        pmr.net_to_gross_method = "brackets"
+    elif ratio is not None:  # fixed 12%: no monthly basis, no deductions table
+        pmr.net_monthly_basis = pmr.gross_monthly_basis = None
+        pmr.net_to_gross_ratio = ratio
+        pmr.net_to_gross = None
+        pmr.net_to_gross_method = "fixed_12"
     else:
         pmr.net_monthly_basis = pmr.gross_monthly_basis = pmr.net_to_gross_ratio = None
         pmr.net_to_gross = None
+        pmr.net_to_gross_method = None
 
     pmr.minimum_wage_value = result.minimum_wage_value
     pmr.minimum_wage_type = result.minimum_wage_type

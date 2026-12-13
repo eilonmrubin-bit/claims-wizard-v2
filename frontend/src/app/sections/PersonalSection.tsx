@@ -16,6 +16,8 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
   const idWarning = israeliIdWarning(formData.personal_details.id_number);
   // Gross-up data: only when a net wage was entered (user, 13.12.2026)
   const hasNet = (formData.salary_tiers || []).some((t) => t.net_or_gross === 'net');
+  // A fixed 12% needs no tax data (user, 13.12.2026)
+  const fixed12 = formData.personal_details?.net_to_gross_method === 'fixed_12';
   const pd = formData.personal_details;
   return (
     <Row gutter={16} className="wrap-row">
@@ -83,6 +85,18 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
         </Form.Item>
       </Col>
       {hasNet && (
+        <Col span={6}>
+          <Form.Item label={<HelpLabel text="גילום לברוטו" help={fieldHelp.netToGrossMethod} />}>
+            <Radio.Group
+              value={fixed12 ? 'fixed_12' : 'brackets'}
+              onChange={(e) => updateNestedField('personal_details', 'net_to_gross_method', e.target.value)}
+              optionType="button"
+              options={[{ value: 'brackets', label: 'לפי מדרגות המס' }, { value: 'fixed_12', label: '12% קבוע' }]}
+            />
+          </Form.Item>
+        </Col>
+      )}
+      {hasNet && !fixed12 && (
         <>
           <Col span={6}>
             <Form.Item label={<HelpLabel text="מעמד לעניין ביטוח לאומי" help={fieldHelp.residency} />}>

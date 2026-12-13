@@ -31,6 +31,8 @@ export interface Preferences {
   show_dev_tools: boolean;
   /** Statement of claim: amount claimed under the employee-notice law when none is typed (500–15,000 ₪) */
   notice_law_default: number;
+  /** New clients: how a net wage is grossed up (each client can change it in the form) */
+  net_to_gross_default: 'brackets' | 'fixed_12';
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -50,6 +52,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   show_unaffected_limitation: false,
   show_dev_tools: false,
   notice_law_default: 15000,
+  net_to_gross_default: 'brackets',
 };
 
 const CACHE_KEY = 'claims-wizard-preferences';

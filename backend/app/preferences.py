@@ -33,6 +33,8 @@ SCHEMA: dict[str, tuple] = {
     # Statement of claim: the default amount claimed under the employee-notice law, up to the
     # 15,000 ₪ ceiling (user, 11.12.2026: a higher claim means a higher court fee)
     "notice_law_default": tuple(range(500, 15001, 500)),
+    # New clients: net wage grossed up by the tax brackets or by a fixed 12% (user, 13.12.2026)
+    "net_to_gross_default": ("brackets", "fixed_12"),
 }
 
 DEFAULTS: dict = {
@@ -52,6 +54,7 @@ DEFAULTS: dict = {
     "show_unaffected_limitation": False,
     "show_dev_tools": False,
     "notice_law_default": 15000,
+    "net_to_gross_default": "brackets",
 }
 
 # Kept for callers that only need the window modes

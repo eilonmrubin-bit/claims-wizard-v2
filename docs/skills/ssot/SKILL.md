@@ -64,6 +64,7 @@ SSOT.input {
     // גילום נטו לברוטו בלבד (net-to-gross, משתמש 13.12.2026)
     residency: "resident" | "non_resident"   // ברירת מחדל: non_resident
     tax_credit_points: decimal           // ברירת מחדל: 0
+    net_to_gross_method: "brackets" | "fixed_12"  // ברירת מחדל: brackets; fixed_12 = נטו × 1.12 (net-to-gross)
     marital_status: "single" | "married" | "divorced" | "widowed" | null  // לתצוגה בלבד
   }
 
@@ -478,6 +479,7 @@ SSOT.period_month_records: List<{
   gross_monthly_basis: decimal?
   net_to_gross_ratio: decimal?
   net_to_gross: dict?                    // modules/net_to_gross.to_record + weekly_hours, avg_day_hours, avg_shift_hours
+  net_to_gross_method: string?           // "brackets" | "fixed_12"; None לשכר ברוטו. ב-fixed_12: ratio = 1.12, net_to_gross = None
 
   // ═══ בדיקת מינימום — המרת שכר (④) כותבת ═══
   minimum_wage_value: decimal            // ערך המינימום לסוג ההשוואה (lookup לפי חודש!)

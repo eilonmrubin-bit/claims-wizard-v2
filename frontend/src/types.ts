@@ -10,6 +10,8 @@ export interface CaseMetadata {
   notes: string;
 }
 
+export type NetToGrossMethod = 'brackets' | 'fixed_12';
+
 export interface PersonalDetails {
   id_number?: string;
   first_name?: string;
@@ -18,6 +20,8 @@ export interface PersonalDetails {
   /** Net → gross gross-up only (user, 13.12.2026). Default: non-resident, no credit points */
   residency?: 'resident' | 'non_resident';
   tax_credit_points?: number | null;
+  /** How a net wage becomes gross: by the tax brackets (default) or a fixed 12% (user, 13.12.2026) */
+  net_to_gross_method?: NetToGrossMethod;
   marital_status?: 'single' | 'married' | 'divorced' | 'widowed' | null;
 }
 

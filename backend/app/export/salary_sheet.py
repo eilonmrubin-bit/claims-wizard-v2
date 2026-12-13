@@ -86,6 +86,9 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
     steps = [f"השכר שהוזן: {_money(r.get('salary_input_amount'))} {'נטו ' if net else ''}{unit}."]
     if net and net_as_gross:
         steps.append("שכר הנטו נחשב כברוטו, בלי גילום.")
+    elif net and r.get("net_to_gross_method") == "fixed_12":
+        steps.append(f"שכר נטו בתוספת 12%: {_money(r.get('salary_input_amount'))} × 1.12 = "
+                     f"{_money(r.get('salary_gross_amount'))} {unit}.")
     elif net:
         steps.append(f"שכר נטו מגולם לברוטו לפי ניכויי החובה של החודש (גיליון \"גילום נטו לברוטו\"): "
                      f"{_money(r.get('salary_input_amount'))} × {_money(r.get('gross_monthly_basis'))} ÷ "
