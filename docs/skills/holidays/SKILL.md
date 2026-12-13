@@ -342,7 +342,7 @@ Input toggle: `right_toggles.holidays.include_monthly` (default `false`). When `
 Salary tier `absence_deduction` + `absence_divisor_days` = N (monthly tiers only): the employer deducted `monthly ÷ N` for every day not worked (e.g. 10,000 ÷ 24 in a six-day week). Such an employer deducted holidays too, so:
 
 - Holidays in that tier's periods are **not** excluded as "monthly" (as if `include_monthly` were on for that tier only).
-- Day value = `effective_amount ÷ N` of the month (the gross monthly pay after the minimum-wage floor; net input × 1.12), not `salary_daily`. 10,000 ÷ 24 = 416.67.
+- Day value = `effective_amount ÷ N` of the month (the gross monthly pay after the minimum-wage floor; a net input is grossed up first, net-to-gross/SKILL.md), not `salary_daily`. 10,000 ÷ 24 = 416.67.
 - The hourly wage is unchanged (`monthly ÷ (182 × scope)`). Election day keeps `max salary_daily of the year`.
 - N missing or ≤ 0 with the toggle on = input error.
 

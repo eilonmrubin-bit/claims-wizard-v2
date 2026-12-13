@@ -329,7 +329,7 @@ employer_seniority_years_cumulative: decimal  // employer_seniority_cumulative /
 ```
 `at_defendant_cumulative` stays the total work months at the defendant (display, audit). Rights that use seniority **at this employer** read `employer_seniority_cumulative`. Totals add `employer_seniority_months` (= the last entry) and `employer_seniority_resets: List<date>` (the first day of each period that started from 0).
 
-Rights that use employer seniority: vacation (general and agriculture table, and the statutory floor in every industry), recreation (`seniority_basis = employer`), holiday pay (3-month gate), training fund custom tiers of type `employer`. Industry seniority (construction/cleaning vacation, construction recreation, construction training fund) is not affected.
+Rights that use employer seniority: vacation (the table of every industry except construction, and the statutory floor in every industry), recreation (`seniority_basis = employer`), holiday pay (3-month gate), training fund custom tiers of type `employer`. Industry seniority (construction vacation, construction recreation, construction training fund, construction holiday gate and tariff grade) is not affected. Cleaning vacation counts employer seniority since 11.12.2026 (vacation/SKILL.md), so the reset applies to it.
 
 ---
 

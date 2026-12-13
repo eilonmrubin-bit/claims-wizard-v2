@@ -2,7 +2,7 @@
 name: industry-bonuses
 description: |
   Industry pay components (תוספת ותק ענפית, מענק שנתי, דמי כלכלה, תוספת משפחה) for the Claims
-  Wizard (אשף התביעות): metal, garages, agriculture, gardening (and later halls).
+  Wizard (אשף התביעות): metal, garages, agriculture, gardening, halls (family allowance).
   ALWAYS read this skill before touching any of these components.
 ---
 
@@ -74,7 +74,7 @@ Amounts per industry in settings.json:
   `annual_grant_config` / `meal_money_config` / `family_allowance_config` → `{"industries": {<industry>: {...}}}`
   with `per_work_day`, `monthly_divisor` (grant), `not_working`/`working` amounts (family), and `source` /
   `claim_source` for the results tooltip and the claim.
-- Halls (later): `family_allowance_config.industries.halls = {"not_working": {"monthly": 30.0}, ...}`; with no `daily`
+- Halls (implemented): `family_allowance_config.industries.halls = {"not_working": {"monthly": 30.0}, ...}`; with no `daily`
   figure the monthly amount × job scope is used for every worker.
 
 ## Output — `rights_results.<id>`

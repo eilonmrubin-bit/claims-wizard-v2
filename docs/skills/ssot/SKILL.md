@@ -226,7 +226,7 @@ SSOT.input {
   // ═══ תחשיב חלופי (overtime-calculation/SKILL.md §Alternative Calculations) ═══
   alternative: {                         // null = החישוב הרגיל (התביעה). נבחר בסרגל הצדדי בתוצאות,
                                          // לא נשמר, לא לכתב התביעה ולא לנספח (overtime-calculation/SKILL.md)
-    net_as_gross: bool                   // שכר נטו נחשב כברוטו, בלי 12% (salary-conversion/SKILL.md)
+    net_as_gross: bool                   // שכר נטו נחשב כברוטו, בלי גילום (salary-conversion/SKILL.md)
     hourly_basis: "legal" | "actual_hours"
     claim_scope: "legal" | "premium_only"
     monthly_ot_cap: decimal?             // null = כל השעות; 0 < N <= 60
