@@ -216,7 +216,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
               [float(seg.low), float(seg.high), f"=D{interp_r}"], bold=True, fill=FILL_TOTAL)
         r += 1
         annual_r = r
-        _cols(ws, r, "הכנסה שנתית לחישוב המס (השכר החודשי × 12, תקנה 3(א) ותוספת א')",
+        _cols(ws, r, "הכנסה שנתית לחישוב המס (השכר החודשי × 12)",
               [f"={x}{gross_r}*12" for x in "BCD"])
         r += 1
         first_b = r
@@ -237,7 +237,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
         pen_r = r + 4
         pc_r = r
-        _cols(ws, r, "זיכוי בשיעור 35% מחלק העובד בהפרשות לפנסיה, לשנה (סעיף 45א לפקודה)",
+        _cols(ws, r, "זיכוי בשיעור 35% מחלק העובד בהפרשות לפנסיה, לשנה",
               [f"={x}{pen_r}*12*0.35" for x in "BCD"])
         r += 1
         itax_r = r
