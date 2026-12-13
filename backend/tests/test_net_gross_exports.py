@@ -68,14 +68,29 @@ class TestExcelSheet:
         _, wb = _export_excel(_computed_ssot())
         assert "גילום נטו לברוטו" not in wb.sheetnames
 
-    def test_check_row_shows_the_exercise(self):
-        """The check row spells out gross − tax − NI − health − pension = net (user, 13.12.2026)."""
+    def test_bounds_table_and_exercise(self):
+        """Three columns (lower bound, upper bound, the gross) with the full calc in each, the derivation
+        of the gross from the bounds, and the check row spelling out the exercise (user, 13.12.2026)."""
         _, wb = _export_excel(_net_ssot())
         ws = wb["גילום נטו לברוטו"]
-        labels = [c.value for c in ws["A"] if isinstance(c.value, str) and "בדיקה (ברוטו" in c.value]
-        assert labels
-        for f in labels:
-            assert f.startswith("=") and f.count("TEXT(D") == 6 and '" − "' in f and '" = "' in f
+        heads = [r for r in ws.iter_rows(values_only=True) if r[3] == "השכר ברוטו" and str(r[1]).startswith("תחילת ")]
+        assert heads
+        labels = [c.value for c in ws["A"] if isinstance(c.value, str)]
+        assert any(v.startswith("שכר ברוטו הנדרש מעל תחילת ") for v in labels)
+        checks = [v for v in labels if v.startswith('="בדיקה: "')]
+        assert checks and all(v.count("TEXT(D") == 6 for v in checks)
+
+    def test_segment_brackets_the_net(self):
+        from datetime import date
+        from decimal import Decimal
+        from app.modules.net_to_gross import gross_up, segment_of
+        net, d = Decimal("11915.96"), date(2019, 1, 1)
+        seg = segment_of(net, d)
+        assert seg.net_low <= net <= seg.net_high
+        assert (seg.low, seg.high) == (Decimal("14530"), Decimal("20200"))
+        assert seg.low_kind == seg.high_kind == "bracket" and seg.high_rate == Decimal("0.31")
+        g = gross_up(net, d).gross
+        assert abs(g - (seg.low + (net - seg.net_low) / seg.net_per_gross)) < Decimal("1e-9")
 
     @pytest.mark.skipif(not shutil.which("soffice"), reason="LibreOffice not installed")
     def test_check_equals_net_after_recalc(self):
@@ -88,7 +103,7 @@ class TestExcelSheet:
                            check=True, capture_output=True, timeout=120)
             ws = load_workbook(out / "in.xlsx", data_only=True)["גילום נטו לברוטו"]
             diffs = [row[3] for row in ws.iter_rows(values_only=True)
-                     if row[0] and str(row[0]).startswith("הפרש מהנטו")]
+                     if row[0] and str(row[0]).startswith("הפרש בין השכר נטו")]
             assert diffs and all(abs(v or 0) < 0.005 for v in diffs)
 
 
