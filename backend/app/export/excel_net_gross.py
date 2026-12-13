@@ -187,7 +187,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
     r += 1
 
-    _text_row(ws, r, "התחשיב לכל תקופה", F_BOLD)
+    _text_row(ws, r, "תחשיב תקופתי", F_BOLD)
     r += 1
     for k, row in enumerate(rows):
         _text_row(ws, r, f"{k + 1}. {span_txt(row)} (שנת המס {row.tax_year})", F_BOLD)
