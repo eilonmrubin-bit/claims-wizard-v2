@@ -73,10 +73,10 @@ class TestExcelSheet:
         of the gross from the bounds, and the check row spelling out the exercise (user, 13.12.2026)."""
         _, wb = _export_excel(_net_ssot())
         ws = wb["גילום נטו לברוטו"]
-        heads = [r for r in ws.iter_rows(values_only=True) if r[1:4] == ("גבול תחתון", "גבול עליון", "השכר ברוטו")]
+        heads = [r for r in ws.iter_rows(values_only=True) if r[1:4] == ("תחילת התחום", "סוף התחום", "השכר ברוטו")]
         assert heads
         labels = [c.value for c in ws["A"] if isinstance(c.value, str)]
-        assert any(v.startswith("שכר ברוטו הנדרש מעל הגבול התחתון") for v in labels)
+        assert any(v.startswith("שכר ברוטו הנדרש מעל תחילת התחום") for v in labels)
         checks = [v for v in labels if v.startswith('="בדיקה: "')]
         assert checks and all(v.count("TEXT(D") == 6 for v in checks)
 

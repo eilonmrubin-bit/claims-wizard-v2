@@ -42,8 +42,8 @@ RULE_KEYS = ("real_time", "net_agreement", "monthly_tax", "pension_credit", "ni"
              "brackets")
 METHOD = (
     "בתחום שבין שתי נקודות עוקבות שבהן משתנה שיעור הניכוי (סוף מדרגת מס, או תקרת ההכנסה המופחתת בביטוח "
-    "לאומי), שכר הנטו משתנה ביחס ישר לשכר הברוטו. לפיכך, לכל תקופה חושב שכר הנטו בגבול התחתון ובגבול העליון "
-    "של התחום שבו מצוי שכר הנטו ששולם (עמודות \"גבול תחתון\" ו\"גבול עליון\"), והשכר ברוטו חושב ביחס ישר "
+    "לאומי), שכר הנטו משתנה ביחס ישר לשכר הברוטו. לפיכך, לכל תקופה חושב שכר הנטו בתחילתו ובסופו "
+    "של התחום שבו מצוי שכר הנטו ששולם (עמודות \"תחילת התחום\" ו\"סוף התחום\"), והשכר ברוטו חושב ביחס ישר "
     "ביניהם. בעמודה \"השכר ברוטו\" מוצג אותו חישוב על השכר ברוטו שנמצא, ותוצאתו שווה לשכר הנטו ששולם."
 )
 DATA_SOURCES = (
@@ -193,7 +193,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         _text_row(ws, r, f"{k + 1}. {span_txt(row)} (שנת המס {row.tax_year})", F_BOLD)
         r += 1
         seg = _segment(row)
-        for col, h in enumerate(["", "גבול תחתון", "גבול עליון", "השכר ברוטו"], start=1):
+        for col, h in enumerate(["", "תחילת התחום", "סוף התחום", "השכר ברוטו"], start=1):
             c = ws.cell(r, col, h)
             c.font = F_HEAD
             c.fill = FILL_HEAD
@@ -204,7 +204,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
                         _point_label(seg.high_kind, seg.high_ceiling, seg.high_rate, seg.high),
                         "השכר ברוטו שחושב להלן"]
         for col, v in enumerate(bound_labels, start=1):
-            c = ws.cell(r, col, v or "הגבול")
+            c = ws.cell(r, col, v or "מקור הסכום")
             c.font = F_NOTE if col > 1 else F_BODY
             c.border = B_CELL
             c.alignment = A_CENTER if col > 1 else A_RIGHT
@@ -274,21 +274,21 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         _text_row(ws, r, "חישוב השכר ברוטו", F_BOLD)
         r += 1
         ratio_r = r
-        _line(ws, r, "שכר נטו המתווסף לכל ש\"ח ברוטו בין הגבולות: (נטו בגבול העליון − נטו בגבול התחתון) ÷ "
-                     "(ברוטו בגבול העליון − ברוטו בגבול התחתון)",
+        _line(ws, r, "שכר נטו המתווסף לכל ש\"ח ברוטו בתחום: (נטו בסוף התחום − נטו בתחילת התחום) ÷ "
+                     "(ברוטו בסוף התחום − ברוטו בתחילת התחום)",
               amount=f"=(C{check_r}-B{check_r})/(C{gross_r}-B{gross_r})")
         ws.cell(r, 4).number_format = "0.0000"
         r += 1
         miss_r = r
-        _line(ws, r, "שכר נטו הנדרש מעל הגבול התחתון: שכר הנטו ששולם − נטו בגבול התחתון",
+        _line(ws, r, "שכר נטו הנדרש מעל תחילת התחום: שכר הנטו ששולם − נטו בתחילת התחום",
               amount=f"=D{net_r}-B{check_r}")
         r += 1
         add_r = r
-        _line(ws, r, "שכר ברוטו הנדרש מעל הגבול התחתון: שכר הנטו הנדרש ÷ שכר הנטו לכל ש\"ח ברוטו",
+        _line(ws, r, "שכר ברוטו הנדרש מעל תחילת התחום: שכר הנטו הנדרש ÷ שכר הנטו לכל ש\"ח ברוטו",
               amount=f"=D{miss_r}/D{ratio_r}")
         r += 1
         assert r == interp_r, (r, interp_r)
-        _line(ws, r, "השכר ברוטו: ברוטו בגבול התחתון + שכר ברוטו הנדרש מעל הגבול התחתון",
+        _line(ws, r, "השכר ברוטו: ברוטו בתחילת התחום + שכר ברוטו הנדרש מעל תחילת התחום",
               amount=f"=B{gross_r}+D{add_r}", bold=True, fill=FILL_TOTAL)
         r += 1
         money = lambda ref: f'TEXT({ref},"#,##0.00")'
