@@ -217,7 +217,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
         gross_r = r
         interp_r = r + 17 + len(row.brackets)  # the gross found (the derivation below the table)
-        _cols(ws, r, "שכר ברוטו חודשי",
+        _cols(ws, r, "שכר ברוטו חודשי (לפני ניכויים)",
               [float(seg.low), float(seg.high), f"=D{interp_r}"], bold=True, fill=FILL_TOTAL)
         r += 1
         annual_r = r
