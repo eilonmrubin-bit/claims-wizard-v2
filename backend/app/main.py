@@ -25,6 +25,7 @@ from . import __version__
 from .ssot import SSOT, SSOTInput, DefendantDetails
 from . import matters
 from .pipeline import run_full_pipeline
+from .modules.net_to_gross import WORKER_STATUSES
 from .errors import PipelineError
 from .request_validation import humanize_pipeline_errors, validate_calculate_request
 from .reference import build_reference
@@ -651,6 +652,8 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
             birth_year=personal.get("birth_year", 0),
             residency="resident" if personal.get("residency") == "resident" else "non_resident",
             tax_credit_points=_credit_points(personal.get("tax_credit_points")),
+            worker_status=(personal.get("worker_status")
+                           if personal.get("worker_status") in WORKER_STATUSES else None),
             net_to_gross_method=("fixed_12" if personal.get("net_to_gross_method") == "fixed_12" else "brackets"),
             marital_status=(personal.get("marital_status")
                             if personal.get("marital_status") in ("single", "married", "divorced", "widowed")

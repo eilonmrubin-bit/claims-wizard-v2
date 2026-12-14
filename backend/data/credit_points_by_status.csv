@@ -1,0 +1,9 @@
+status,from_year,to_year,male,female
+resident,,,2.25,2.75
+foreign_care,,,2.25,2.75
+foreign_other,,2014,2.25,2.75
+foreign_other,2015,2016,0,0.5
+foreign_other,2017,2017,0.5,1
+foreign_other,2018,,1,1.5
+palestinian,,,2.25,2.75
+no_permit,,,0,0

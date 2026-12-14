@@ -111,6 +111,10 @@ class GrossUp:
 _tax_cache: dict[int, TaxYear] | None = None
 _ni_cache: list[NiRates] | None = None
 _pension_cache: list[tuple[date, Decimal]] | None = None
+_status_points_cache: list[tuple[str, int | None, int | None, Decimal, Decimal]] | None = None
+
+# Worker status for tax credit points (hidden feature, user 13.12.2026): personal_details.worker_status
+WORKER_STATUSES = ("resident", "foreign_care", "foreign_other", "palestinian", "no_permit")
 
 
 def _load_tax() -> dict[int, TaxYear]:
@@ -147,6 +151,28 @@ def _load_pension() -> list[tuple[date, Decimal]]:
             rows = [(date.fromisoformat(r["effective_date"]), Decimal(r["rate"])) for r in csv.DictReader(f)]
         _pension_cache = sorted(rows)
     return _pension_cache
+
+
+def _load_status_points():
+    global _status_points_cache
+    if _status_points_cache is None:
+        with open(DATA_DIR / "credit_points_by_status.csv", encoding="utf-8") as f:
+            _status_points_cache = [
+                (r["status"], int(r["from_year"]) if r["from_year"] else None,
+                 int(r["to_year"]) if r["to_year"] else None, Decimal(r["male"]), Decimal(r["female"]))
+                for r in csv.DictReader(f)]
+    return _status_points_cache
+
+
+def status_credit_points(status: str, year: int, gender: str = "male") -> Decimal:
+    """The basic tax credit points of a worker status in a tax year (credit_points_by_status.csv):
+    residents 2.25 (woman 2.75, without children's points); legal foreign workers per the foreign-worker
+    credit regulations (care 2.25; other sectors 1 from 2018); Palestinians employed lawfully 2.25;
+    no permit 0. Unknown status → 0."""
+    for st, lo, hi, male, female in _load_status_points():
+        if st == status and (lo is None or year >= lo) and (hi is None or year <= hi):
+            return female if gender == "female" else male
+    return ZERO
 
 
 def tax_year(year: int) -> TaxYear:

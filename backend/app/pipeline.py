@@ -45,6 +45,7 @@ from .modules.overtime.stage8_pricing import (
 )
 from .modules.aggregator import run_aggregator
 from .modules.salary_conversion import process_period_month_record
+from .modules.net_to_gross import status_credit_points
 from .modules.job_scope import run_job_scope, compute_pattern_scopes
 from .utils.employment_breaks import reset_dates
 from .modules.seniority import (
@@ -88,6 +89,15 @@ logger = logging.getLogger(__name__)
 # Shown for a bug (not bad input); PIPELINE.md "תגובת ה-UI". The traceback goes to the log.
 INTERNAL_ERROR_MESSAGE = "שגיאה בחישוב. פרטי השגיאה נרשמו ביומן התוכנה; יש לפנות לתמיכה."
 
+
+def _credit_points_for(ssot: SSOT, year: int) -> Decimal:
+    """Credit points for the gross-up of a tax year: by worker status when set (hidden feature,
+    user 13.12.2026), else the points entered."""
+    pd = ssot.input.personal_details
+    if pd.worker_status:
+        gender = getattr(ssot.input.claim_document, "plaintiff_gender", "male") if ssot.input.claim_document else "male"
+        return status_credit_points(pd.worker_status, year, gender)
+    return pd.tax_credit_points
 
 def _partial_months(details, units: dict | None = None) -> list[PartialMonth] | None:
     """Months cut by the limitation window (0 < fraction < 1), for display (SSOT per_right.partial_months)."""
@@ -819,7 +829,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         industry_min_source="cleaning" if cleaning else "tariff",
                         pattern_weekly_hours=pattern_scopes.get(ep.work_pattern_id, (Decimal("0"), None))[0],
                         residency=ssot.input.personal_details.residency,
-                        credit_points=ssot.input.personal_details.tax_credit_points,
+                        credit_points=_credit_points_for(ssot, pmr.month[0]),
                         net_to_gross_method=ssot.input.personal_details.net_to_gross_method,
                     )
                     pmr.salary_input_net_or_gross = ep.salary_net_or_gross  # as entered
