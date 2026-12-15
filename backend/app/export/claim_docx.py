@@ -459,6 +459,48 @@ def emphasize_appendix_refs(root: ET.Element) -> None:
         _emphasize_in(p, PERIOD_NAME, bold_only=True)
 
 
+_W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+
+def david_numbering(data: bytes) -> bytes:
+    """Every list number, letter and roman numeral in David like the text (user, 15.12.2026):
+    the template's levels 1, 3 and 4 were in Times New Roman. Text replacement keeps the part's
+    namespaces untouched."""
+    x = data.decode("utf8")
+
+    def fix_lvl(m: re.Match) -> str:
+        lvl = m.group(0)
+        fonts = '<w:rFonts w:ascii="David" w:hAnsi="David" w:cs="David" w:hint="cs"/>'
+        if "<w:rPr>" in lvl or "<w:rPr " in lvl:
+            lvl = re.sub(r"<w:rFonts[^>]*/>", "", lvl)
+            return re.sub(r"(<w:rPr[^>]*>)", r"\1" + fonts, lvl, count=1)
+        return lvl.replace("</w:lvl>", f"<w:rPr>{fonts}</w:rPr></w:lvl>")
+    return re.sub(r"<w:lvl [^>]*>.*?</w:lvl>", fix_lvl, x, flags=re.S).encode("utf8")
+
+
+def _mark_like_text(p: ET.Element) -> None:
+    """The paragraph mark takes the size and weight of the paragraph's first text run, so the
+    list number ("19.") matches the heading it numbers."""
+    first = next((r for r in runs(p) if (r.find(q("t")) is not None and (r.find(q("t")).text or "").strip())), None)
+    if first is None or first.find(q("rPr")) is None:
+        return
+    ppr = p.find(q("pPr"))
+    if ppr is None:
+        ppr = ET.Element(q("pPr"))
+        p.insert(0, ppr)
+    mark = ppr.find(q("rPr"))
+    if mark is None:
+        mark = ET.SubElement(ppr, q("rPr"))
+    src = first.find(q("rPr"))
+    for tag in ("rFonts", "b", "bCs", "sz", "szCs"):
+        for el in mark.findall(q(tag)):
+            mark.remove(el)
+        el = src.find(q(tag))
+        if el is not None:
+            mark.append(copy.deepcopy(el))
+    _order_rpr(mark)
+
+
 def _numbering_id(blocks: list[ET.Element]) -> str | None:
     for b in blocks:
         nid = b.find(f"{q('pPr')}/{q('numPr')}/{q('numId')}") if b.tag == q("p") else None
@@ -2809,6 +2851,22 @@ class Builder(PeriodSections, FrameworkSections):
         if not ptext(host).strip() and host.find(f".//{q('txbxContent')}") is None:
             dd.remove(host)
 
+    def align_phone_line(self) -> None:
+        """The counsel's phone / fax line starts at the same right edge as the lines above it
+        (user, 15.12.2026): the template opened it with a tab."""
+        p = self.doc.find(lambda t: t.strip().startswith("טל:") and "פקס" in t)
+        if p is None:
+            return
+        for r in runs(p):
+            kids = [k for k in r if k.tag != q("rPr")]
+            for k in kids:
+                if k.tag == q("t") and not (k.text or "").strip():
+                    continue
+                if k.tag == q("tab"):
+                    r.remove(k)
+                    continue
+                return
+
     def number_termination(self) -> None:
         """"הפסקת העבודה" numbered like the causes (user, 15.12.2026): the heading gets a number,
         its paragraphs letters."""
@@ -2837,6 +2895,7 @@ class Builder(PeriodSections, FrameworkSections):
             body.append(b)
         if any(b.tag == q("p") and b.find(f"{q('pPr')}/{q('numPr')}") is not None for b in body):
             _number_heading(h, body, num_id)
+            _mark_like_text(h)
 
     def number_causes(self) -> None:
         """The causes chapter (user, 15.12.2026): every cause's heading carries a number ("20.
@@ -2893,6 +2952,7 @@ class Builder(PeriodSections, FrameworkSections):
                         el = ET.SubElement(rpr, q(tag))
                     el.set(q("val"), "26")
                 _order_rpr(rpr)
+            _mark_like_text(h)
             # body text 12 pt; only a bold amount may stay 13 (user, 15.12.2026)
             for b in body:
                 for r in b.iter(q("r")):
@@ -3234,6 +3294,7 @@ class Builder(PeriodSections, FrameworkSections):
         if several:
             claim_defendants.header(self, parties)
             claim_defendants.unprotect(self.doc.root)
+        self.align_phone_line()
         self.notice_law_quote()
         self.number_termination()
         self.number_causes()
@@ -3247,6 +3308,8 @@ class Builder(PeriodSections, FrameworkSections):
                 data = self.zin.read(item.filename)
                 if item.filename == "word/document.xml":
                     data = _dump(self.doc.root, self.root_tag)
+                elif item.filename == "word/numbering.xml":
+                    data = david_numbering(data)
                 zout.writestr(item, data)
         return out.getvalue()
 

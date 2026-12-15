@@ -1938,3 +1938,16 @@ class TestTerminationNumbering:
         assert lvl(paras[j]) == "0"
         body = [p for p in paras[i + 1:j] if txt(p).strip()]
         assert body and all(lvl(p) == "1" for p in body)
+
+
+class TestDavidNumberingAndHeader:
+    def test_numbering_in_david_and_phone_line_aligned(self):
+        import zipfile, io
+        r = client.post("/calculate", json=create_valid_input())
+        z = zipfile.ZipFile(io.BytesIO(client.post("/export/claim", json={"ssot": r.json()["ssot"]}).content))
+        n = z.read("word/numbering.xml").decode()
+        assert "Times New Roman" not in n
+        assert all('w:cs="David"' in lvl for lvl in re.findall(r"<w:lvl [^>]*>.*?</w:lvl>", n, re.S))
+        x = z.read("word/document.xml").decode()
+        phone = next(p for p in re.findall(r"<w:p[ >].*?</w:p>", x, re.S) if "פקס" in p and "טל:" in p)
+        assert "<w:tab" not in phone.split("<w:r>", 1)[1]
