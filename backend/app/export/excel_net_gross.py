@@ -15,7 +15,7 @@ from openpyxl.utils import get_column_letter
 
 from .layout import (
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BODY, F_BOLD, F_HEAD, F_NOTE, F_TITLE,
-    FILL_FINAL, FILL_HEAD, FILL_MISSING, FILL_TOTAL, FMT_MONEY, FMT_PCT, Ctx, legal_rule, parties_cell, setup_print,
+    FILL_FINAL, FILL_HEAD, FILL_MISSING, FILL_TOTAL, FMT_MONEY, FMT_PCT, Ctx, parties_cell, setup_print,
 )
 from .net_gross import MARITAL, RESIDENCY, UNIT, gross_up_rows, pct, span_txt
 from .salary_sheet import _claim_start
@@ -23,23 +23,65 @@ from .salary_sheet import _claim_start
 SHEET = "גילום נטו לברוטו"
 FMT_PCT3 = "0.000%"
 
-ASSUMPTIONS = (
-    "הנחות: לעובד לא היו הכנסות נוספות; השכר ברוטו כולל את חלק העובד בהפרשות לפנסיה כחלק מהשכר, "
-    "ואינו כולל הטבות, שווי או רכיבים שאינם שכר; הפרשות המעסיק לפנסיה ולפיצויים אינן חלק מהשכר ברוטו; "
-    "מהמס נוכה זיכוי של 35% מחלק העובד בהפרשות לפנסיה. שכר הנטו החודשי = השכר נטו כפול שעות, ימים או "
-    "משמרות בשבוע לפי דפוס העבודה × 52 ÷ 12 (שכר חודשי: כפי ששולם)."
-)
 WIDTHS = [44, 18, 17, 18]
 
 
-INTRO = (
-    "שכר הנטו הומר לשכר ברוטו בדרך של גילום. השכר ברוטו הוא השכר אשר לאחר ניכוי מס הכנסה, דמי ביטוח "
-    "לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה, מותיר בידי העובד את שכר הנטו ששולם לו בפועל. "
-    "התחשיב נערך לפי הכללים הבאים:"
-)
-# The rules, from the legal-source map (frontend/src/legal/sources.ts, topic net_gross), in this order
-RULE_KEYS = ("real_time", "net_agreement", "monthly_tax", "pension_credit", "ni", "health", "employee_pension",
-             "brackets")
+# The calculation rules, in the user's own wording (15.12.2026); the case's data fill items i, vi-viii
+RULES_HEAD = "הנחות וכללי העבודה באמצעותם בוצע התחשיב:"
+RULE_A = ("ביצוע גילום המס ממשכורת התובע חושב לפי תקנה 3(א) לתקנות מס הכנסה (ניכוי ממשכורת ומשכר עבודה), "
+          "התשנ\"ג-1993, ותוספת א' לתקנות: משכורת החודש מוכפלת ב-12, המס מחושב לפי סעיפים 121 ו-121ב לפקודת מס "
+          "הכנסה (מדרגות המס של שנת המס)")
+RULE_B = ("כאשר גילום השכר העביר את השכר למדרגת מס נוספת, חושב המס לכל מדרגה בנפרד (ראו: נ' רטנר וי' רטנר "
+          "מיסוי שכר – מס הכנסה וביטוח לאומי (2026), פרק 15: גילום מס).")
+ROMAN = ("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x")
+
+
+def basis_sentence(rows) -> str:
+    """Item i: how the monthly net was found (the wage × the units of a month of the pattern)."""
+    from .claim_periods import num
+    types = {r.input_type for r in rows}
+    if types == {"monthly"}:
+        return "שכר הנטו החודשי של התובע הוא שכרו החודשי נטו כפי ששולם."
+    if len(types) == 1 and len({round(x.units_per_month or 0, 4) for x in rows}) == 1:
+        typ, r = types.pop(), rows[0]
+        units = r.units_per_month or 0.0
+        if typ == "daily":
+            per_week = r.weekly_hours / r.avg_day_hours if r.avg_day_hours else 0
+            return (f"שכר הנטו החודשי של התובע חושב לפי שכרו היומי נטו כפול מספר ימי העבודה בחודש לפי דפוס "
+                    f"עבודתו ({num(per_week)} ימים בשבוע × 52 שבועות ÷ 12 חודשים = כ-{num(units)} ימים בחודש).")
+        if typ == "per_shift":
+            per_week = r.weekly_hours / r.avg_shift_hours if r.avg_shift_hours else 0
+            return (f"שכר הנטו החודשי של התובע חושב לפי שכרו נטו למשמרת כפול מספר המשמרות בחודש לפי דפוס "
+                    f"עבודתו ({num(per_week)} משמרות בשבוע × 52 שבועות ÷ 12 חודשים = כ-{num(units)} משמרות בחודש).")
+        return (f"שכר הנטו החודשי של התובע חושב לפי שכרו השעתי נטו כפול מספר שעות העבודה בחודש לפי דפוס "
+                f"עבודתו ({num(r.weekly_hours)} שעות בשבוע × 52 שבועות ÷ 12 חודשים = כ-{num(units)} שעות בחודש).")
+    return ("שכר הנטו החודשי של התובע חושב לפי שכרו נטו כפול היקף עבודתו החודשי לפי דפוס עבודתו (שעות, ימים "
+            "או משמרות בשבוע × 52 שבועות ÷ 12 חודשים).")
+
+
+def assumption_items(rows, personal: dict) -> list[str]:
+    """Items i-ix of rule ג, in the user's wording; i and vi-viii from the case."""
+    from .claim_periods import num
+    marital = MARITAL.get(personal.get("marital_status") or "") or "[מצב משפחתי]"
+    pts = {r.credit_points for r in rows}
+    if len(pts) > 1:
+        points = "לפי שנת המס, כמפורט בתחשיב התקופתי"
+    else:
+        p = pts.pop()
+        points = num(p) if p > 0 else "ללא"
+    return [
+        basis_sentence(rows),
+        "השכר ברוטו כולל את חלק העובד בהפרשות לפנסיה (כחלק משכרו), ואינו כולל הטבות, שווי או רכיבים שאינם שכר;",
+        "הפרשות המעסיק לפנסיה ולפיצויים אינן חלק מהשכר ברוטו;",
+        "מהמס נוכה זיכוי בשיעור 35% מחלק העובד בהפרשות לפנסיה (סעיף 45א לפקודת מס הכנסה).",
+        "לתובע לא היו הכנסות נוספות מלבד שכרו מהנתבעת;",
+        f"מעמד התובע לעניין ביטוח לאומי – {RESIDENCY.get(rows[0].residency, '')};",
+        f"מצב משפחתי – {marital};",
+        f"נקודות זיכוי – {points};",
+        "לצרכי החישוב חולק שיעור המס שהתקבל ב-12.",
+    ]
+
+
 METHOD = (
     "בין שתי נקודות עוקבות שבהן משתנה שיעור הניכוי (סוף מדרגת מס, או תקרת ההכנסה המופחתת בביטוח לאומי), "
     "שכר הנטו משתנה ביחס ישר לשכר הברוטו. לפיכך, לכל תקופה חושב שכר הנטו בתחילתה ובסופה של מדרגת המס שחלה "
@@ -143,41 +185,23 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     parties_cell(ws["A2"], ctx.case_line)
     ws["A2"].alignment = A_RIGHT
     r = 3
-    _text_row(ws, r, INTRO, F_BODY, 34)
+    # The rules and assumptions in the user's wording (15.12.2026), no table
+    _text_row(ws, r, RULES_HEAD, F_BOLD)
     r += 1
-    for n, key in enumerate(RULE_KEYS, start=1):
-        text = legal_rule("net_gross", key)
-        if text:
-            _text_row(ws, r, f"{n}. {text}", F_BODY, _height(text))
-            r += 1
-    _text_row(ws, r, f"{len(RULE_KEYS) + 1}. {METHOD}", F_BODY, _height(METHOD))
-    r += 2
-
+    for letter, text in (("א", RULE_A), ("ב", RULE_B)):
+        _text_row(ws, r, f"{letter}.  {text}", F_BODY, _height(text))
+        r += 1
+    _text_row(ws, r, f"ג.  {RULES_HEAD}", F_BODY)
+    r += 1
     personal = (ctx.s.get("input") or {}).get("personal_details") or {}
-    r0 = rows[0]
-    marital = MARITAL.get(personal.get("marital_status") or "")
-    _text_row(ws, r, "נתוני העובד", F_BOLD)
-    r += 1
-    data = [("מעמד לעניין ביטוח לאומי", RESIDENCY.get(r0.residency, "")),
-            ("מצב משפחתי", marital or "[מצב משפחתי]"),
-            ("נקודות זיכוי", r0.credit_points),
-            ("הכנסות נוספות", "אין")]
-    for label, val in data:
-        ws.cell(r, 1, label).font = F_BODY
-        ws.cell(r, 1).alignment = A_RIGHT
-        ws.cell(r, 1).border = B_CELL
-        ws.merge_cells(f"B{r}:D{r}")
-        c = ws.cell(r, 2, val)
-        c.font = F_BODY
-        c.alignment = A_RIGHT
-        c.border = B_CELL
-        if val == "[מצב משפחתי]":
+    for roman, text in zip(ROMAN, assumption_items(rows, personal)):
+        _text_row(ws, r, f"{roman}.  {text}", F_BODY, _height(text))
+        c = ws.cell(r, 1)
+        c.alignment = c.alignment.copy(indent=3)
+        if "[מצב משפחתי]" in text:
             c.fill = FILL_MISSING
         r += 1
     r += 1
-    _text_row(ws, r, ASSUMPTIONS, F_NOTE, 64)
-    r += 2
-
     # Summary table: one line a period, linked to the block below
     _text_row(ws, r, "ריכוז (לחודש, בש\"ח)", F_BOLD)
     r += 1
@@ -197,6 +221,8 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
 
     _text_row(ws, r, "תחשיב תקופתי", F_BOLD)
     r += 1
+    _text_row(ws, r, METHOD, F_NOTE, _height(METHOD))
+    r += 2
     for k, row in enumerate(rows):
         _text_row(ws, r, f"{k + 1}. {span_txt(row)} (שנת המס {row.tax_year})", F_BOLD)
         r += 1
