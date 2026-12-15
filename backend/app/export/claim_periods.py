@@ -189,14 +189,16 @@ def _day_shifts(wp: dict, wd: int) -> list[tuple[str, str, int]] | None:
     return out
 
 
-def _shift_words(shifts: list[tuple[str, str, int]], with_break: bool = True) -> str:
+def _shift_words(shifts: list[tuple[str, str, int]], with_break: bool = True, n_days: int = 2) -> str:
     parts = []
     for st, en, brk in shifts:
         s = f"מהשעה {st} ועד לשעה {en}"
         if brk and with_break:
             s += f" כשבאמצע קיבל הפסקת אוכל בת {break_words(brk)}"
         parts.append(s)
-    return " ו".join(parts)
+    # the day's total net of breaks after every hours detail (user, 15.12.2026)
+    per = " בכל יום" if n_days > 1 else ""
+    return " ו".join(parts) + f" (וסה\"כ {num(_net_hours(shifts))} שעות{per})"
 
 
 def _net_hours(shifts: list[tuple[str, str, int]]) -> float:
@@ -227,12 +229,11 @@ def _weekly(wp: dict) -> PatternText | None:
     distinct = {tuple(sh) for _, sh in groups}
     if len(distinct) == 1:
         sh = groups[0][1]
-        body = (f"{word} בשבוע ושעות העבודה הרגילות של התובע היו {_shift_words(sh)}"
-                f" (סה\"כ {num(_net_hours(sh))} שעות נטו)")
+        body = f"{word} בשבוע ושעות העבודה הרגילות של התובע היו {_shift_words(sh)}"
         short = _short_shift(sh)
     else:
-        parts = [f"{days_group(ds)} {_shift_words(sh)}" for ds, sh in groups]
-        body = f"{word} בשבוע: " + ", ו".join(parts) + f" (סה\"כ {num(weekly_hours)} שעות נטו בשבוע)"
+        parts = [f"{days_group(ds)} {_shift_words(sh, n_days=len(ds))}" for ds, sh in groups]
+        body = f"{word} בשבוע: " + ", ו".join(parts) + f", ובסה\"כ {num(weekly_hours)} שעות נטו בשבוע"
         short = "; ".join(f"{days_short(ds)} " + _short_shift(sh) for ds, sh in groups)
     w = word.replace(" ימים", "").replace("יום אחד", "אחד")
     return PatternText(body, str(n), w, short, weekly_hours, days_num=float(n))
@@ -256,9 +257,9 @@ def _cyclic(src: dict) -> PatternText | None:
         total_hours += sum(_net_hours(sh) * len(ds) for ds, sh in groups)
         word = DAY_WORDS.get(len(days), f"{len(days)} ימים")
         if len({tuple(sh) for _, sh in groups}) == 1:
-            descs.append(f"{lead} עבד {word}, {days_group(days)}, {_shift_words(groups[0][1])}")
+            descs.append(f"{lead} עבד {word}, {days_group(days)}, {_shift_words(groups[0][1], n_days=len(days))}")
         else:
-            descs.append(f"{lead} עבד {word}: " + ", ו".join(f"{days_group(ds)} {_shift_words(sh)}" for ds, sh in groups))
+            descs.append(f"{lead} עבד {word}: " + ", ו".join(f"{days_group(ds)} {_shift_words(sh, n_days=len(ds))}" for ds, sh in groups))
     n = len(weeks)
     avg_days, avg_hours = total_days / n, total_hours / n
     body = (f"במחזור של {WEEK_WORDS.get(n, f'{n} שבועות')}: " + "; ו".join(descs)
