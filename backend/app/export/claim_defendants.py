@@ -147,42 +147,88 @@ def role_paragraphs(parties: list[Party]) -> list[str]:
     else:
         employers = [p for p in parties if p.role != "owner"]
         if len(employers) > 1:
-            word = "הנתבעות" if all(p.female for p in employers) else "הנתבעים"
-            out.append(f"התובע יטען לקיומם של יחסי עובד ומעביד בינו לבין כל {'אחת' if word == 'הנתבעות' else 'אחד'} מ{word} "
-                       f"{', '.join(str(p.n) for p in employers[:-1])} ו-{employers[-1].n}, "
-                       f"ולאחריות{'ן' if word == 'הנתבעות' else 'ם'}, ביחד ולחוד, לזכויות העבודה המוקנות לו על פי דין.")
+            out.append(f"התובע יטען להעסקתו במשותף על ידי {plural_word(parties)} אשר העסיקוהו ביחד ולחוד.")
     return out
 
 
-def veil_section(parties: list[Party]) -> tuple[str, list[str]] | None:
-    """Personal causes against the shareholders/managers (veil piercing), or None."""
-    owners = [p for p in parties if p.role == "owner"]
-    if not owners:
-        return None
-    many = len(owners) > 1
+class _Forms:
+    """Words agreeing with one or several owners (masculine; feminine when all are women)."""
+
+    def __init__(self, owners: list[Party]):
+        self.many = len(owners) > 1
+        self.fem = all(o.female for o in owners)
+
+    def __call__(self, m: str, f: str, mp: str, fp: str) -> str:
+        if self.many:
+            return fp if self.fem else mp
+        return f if self.fem else m
+
+
+def veil_sections(parties: list[Party]) -> list[tuple[str, list[str]]]:
+    """Personal causes against the shareholders/managers, then piercing the corporate veil,
+    for each company that has owners among the defendants (the office's wording, 15.12.2026):
+
+      "עילות תביעה אישיות כנגד הנתבע 2:"  (direct employer, officer, wages, good faith)
+      "הרמת מסך ההתאגדות של הנתבעת 1:"   (only when the employer is a company)
+    """
+    groups: dict[int, list[Party]] = {}
+    loose: list[Party] = []
+    for o in (p for p in parties if p.role == "owner"):
+        co = _company_of(parties, o)
+        if co is None:
+            loose.append(o)
+        else:
+            groups.setdefault(co.n, []).append(o)
+    out: list[tuple[str, list[str]]] = []
+    by_n = {p.n: p for p in parties}
+    for n in sorted(groups):
+        out += _owner_sections(parties, by_n[n], groups[n])
+    if loose:
+        out += _owner_sections(parties, None, loose)
+    return out
+
+
+def _owner_sections(parties: list[Party], co: Party | None, owners: list[Party]) -> list[tuple[str, list[str]]]:
+    w = _Forms(owners)
     who = join_refs(owners)
-    companies = sorted({c.n: c for o in owners if (c := _company_of(parties, o)) is not None}.values(),
-                       key=lambda p: p.n)
-    co = join_refs(companies) if companies else "[החברה]"
-    all_f = all(o.female for o in owners)
-    heading = f"עילות תביעה אישיות כנגד {who}:"
-    obl = ("לחייבן" if all_f else "לחייבם") if many else ("לחייבה" if owners[0].female else "לחייבו")
-    manage = ("וניהול" + f" {who} " + f"את {co}")
-    org = ("כאורגנים" if not all_f else "כאורגניות") if many else ("כאורגנית" if owners[0].female else "כאורגן")
-    their = ("התנערותם" if not all_f else "התנערותן") if many else ("התנערותה" if owners[0].female else "התנערותו")
-    by = ("על ידם" if not all_f else "על ידן") if many else ("על ידה" if owners[0].female else "על ידו")
-    managers = ("כמנהלות" if all_f else "כמנהלי") if many else ("כמנהלת" if owners[0].female else "כמנהל")
-    items = [
+    others = f"שאר {plural_word(parties)}"
+    personal = [
         f"התובע יעתור לבית הדין הנכבד כי יטיל על {who} אחריות אישית לתשלום כלל זכויותיו בשל תקופת "
-        f"עבודתו נשוא התביעה (ביחד ולחוד עם שאר {plural_word(parties)}) וזאת על יסוד כל אחת מהעילות הבאות:",
-        f"התובע יטען כי העובדות הנטענות, ובכלל זה אי קיום הוראות חוק קוגנטיות שבמשפט העבודה כלפי התובע "
-        f"{manage} ביחס לתובע תוך {their} מכל אחריות אישית לנעשה {by} {org} בחברה, חושפות התנהלות "
-        f"העולה לכדי שימוש לרעה במסך ההתאגדות, ולחילופין לכדי רשלנות, ולחילופי חילופין לכדי עצימת עיניים.",
-        f"מכוח הפרת חובת תום הלב המוגברת שרבצה על {who} {managers} התובע במסגרת יחסי העבודה שבין הצדדים.",
-        f"בנוסף ולמען הזהירות יבקש התובע מביה\"ד הנכבד להרים את מסך ההתאגדות של {co} כנגד {who} "
-        f"ו{obl} בכל חיובי {co} (ביחד ולחוד) ככל שייקבע כי התובע הועסק על {'ידן' if len(companies) > 1 else ('ידה' if (companies[0].female if companies else True) else 'ידו')}.",
+        f"עבודתו נשוא התביעה (ביחד ולחוד עם {others}) וזאת על יסוד כל אחת מהעילות הבאות:",
+        f"היות {who} {w('היה מעסיקו הישיר', 'הייתה מעסיקתו הישירה', 'היו מעסיקיו הישירים', 'היו מעסיקותיו הישירות')} "
+        f"של התובע ומי {w('שהתחייב', 'שהתחייבה', 'שהתחייבו', 'שהתחייבו')} לשלם את שכרו ואת זכויותיו במישרין ללא מתווך "
+        f"ושלא באמצעות כל ישות אחרת {w('מלבדו בעצמו', 'מלבדה בעצמה', 'מלבדם בעצמם', 'מלבדן בעצמן')}.",
     ]
-    return heading, items
+    if co is not None and co.company:
+        personal.append(
+            f"מכוח {w('אחריותו', 'אחריותה', 'אחריותם', 'אחריותן')} האישית "
+            f"{w('כנושא משרה', 'כנושאת משרה', 'כנושאי משרה', 'כנושאות משרה')} בתאגיד ({co.ref}) "
+            f"ו/או כמי {w('שאחראי', 'שאחראית', 'שאחראים', 'שאחראיות')} לאי תשלום זכויות התובע עקב עבודתו בשירות {co.ref}.")
+    personal += [
+        f"מכוח {w('אחריותו', 'אחריותה', 'אחריותם', 'אחריותן')} האישית לתשלום שכרו של התובע ביחד ולחוד עם {others}.",
+        f"מכוח הפרת חובת תום הלב המוגברת שרבצה על {who} {w('כמנהל', 'כמנהלת', 'כמנהלי', 'כמנהלות')} התובע "
+        f"במסגרת יחסי העבודה שבין הצדדים.",
+    ]
+    out = [(f"עילות תביעה אישיות כנגד {who}:", personal)]
+    if co is None or not co.company:
+        return out
+    by = f"על {'ידה' if co.female else 'ידו'}"
+    veil = [
+        f"בנוסף ולמען הזהירות יבקש התובע מביה\"ד הנכבד להרים את מסך ההתאגדות של {co.ref} כנגד {who} "
+        f"ו{w('לחייבו', 'לחייבה', 'לחייבם', 'לחייבן')} בכל חיובי {co.ref} (ביחד ולחוד) ככל שייקבע כי התובע הועסק {by}.",
+        f"התובע יטען כי העובדות הנטענות, ובכלל זה אי קיום הוראות חוק קוגנטיות שבמשפט העבודה כלפי התובע "
+        f"וניהול {who} את {co.ref} ביחס לתובע תוך {w('התנערותו', 'התנערותה', 'התנערותם', 'התנערותן')} מכל אחריות אישית "
+        f"לנעשה {w('על ידו', 'על ידה', 'על ידם', 'על ידן')} {w('כאורגן', 'כאורגנית', 'כאורגנים', 'כאורגניות')} בחברה זו, חושפות התנהלות העולה לכדי "
+        f"שימוש לרעה במוסד התאגיד בידי {who} אשר מטרתה בין היתר התחמקות מנושים ובראשם התובע, ולחילופין לכדי "
+        f"רשלנות, ולחילופי חילופין לכדי עצימת עיניים.",
+        f"בכך {w('נהג', 'נהגה', 'נהגו', 'נהגו')} {who} בחוסר תום לב מובהק כלפי התובע, תוך הפרה בוטה של חובת האמון "
+        f"המוטלת {w('עליו', 'עליה', 'עליהם', 'עליהן')} {w('ביחסיו', 'ביחסיה', 'ביחסיהם', 'ביחסיהן')} עימו ותוך שלילת זכויות קוגנטיות מהתובע.",
+        f"מכל אלו יטען התובע כי זהו מקרה מובהק של מעשה תרמית של חברה כלפי נושיה - עובדיה, המצדיק הרמת מסך "
+        f"ההתאגדות כלפי {who} {w('כבעל מניותיה', 'כבעלת מניותיה', 'כבעלי מניותיה', 'כבעלות מניותיה')} וזאת תוך הצבת "
+        f"התובע בפני שוקת שבורה.",
+    ]
+    out.append((f"הרמת מסך ההתאגדות של {co.ref}:", veil))
+    return out
 
 
 # =============================================================================
@@ -270,9 +316,10 @@ def insert_roles(b: "Builder", parties: list[Party]) -> None:
         new = [clone_para(birth, [(protect(t), rpr)]) for t in role_paragraphs(parties)]
         if new:
             dd.insert_after(work, new)
-    veil = veil_section(parties)
     causes = dd.starts("העילות")
-    if veil is not None and causes is not None:
-        heading, items = veil
-        new = [b.heading(protect(heading))] + [b.item(protect(t)) for t in items]
-        dd.insert_before(causes, new)
+    if causes is not None:
+        new = []
+        for heading, items in veil_sections(parties):
+            new += [b.heading(protect(heading))] + [b.item(protect(t)) for t in items]
+        if new:
+            dd.insert_before(causes, new)
