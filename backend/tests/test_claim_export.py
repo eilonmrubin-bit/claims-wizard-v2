@@ -318,7 +318,7 @@ class TestFramework:
 
     @pytest.mark.parametrize("industry, first", [
         ("general", "על צדדי היחסים חלים חוקי המגן, ובהם"),
-        ("cleaning", 'על צדדי היחסים חל צו ההרחבה בענף הניקיון (י"פ 6759, עמ\' 3942) (להלן: "צו ההרחבה")'),
+        ("cleaning", 'על צדדי היחסים חל צו ההרחבה בענף הניקיון (להלן: "צו ההרחבה")'),
         ("agriculture", "על צדדי היחסים חל צו ההרחבה בענף החקלאות"),
         ("metal", "על צדדי היחסים חל צו ההרחבה בענף תעשיית המתכת"),
         ("garages", "על צדדי היחסים חל צו ההרחבה בענף המוסכים"),
@@ -334,6 +334,9 @@ class TestFramework:
         text = "\n".join(fw)
         assert "[המסגרת הנורמטיבית]" not in text and "שכר נטו" not in text
         assert "הלכה למעשה" not in text and "צווי ההרחבה בענף הבניה" not in text
+        # no Yalkut Pirsumim numbers or pages anywhere in the claim (user, 15.12.2026)
+        whole = "\n".join(_paragraphs(_export(_computed_ssot(termination_reason="fired", industry=industry))))
+        assert 'י"פ' not in whole and "עמ'" not in whole
 
     def test_only_claimed_rights(self):
         ssot = _computed_ssot(termination_reason="fired", industry="general")
@@ -724,7 +727,7 @@ class TestPeriodWording:
         assert "תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו. התובע יבסס תביעתו על ערכי ברוטו, ובטבלה שלהלן" in text
         tables = re.findall(r"<w:tbl>.*?</w:tbl>", xml, re.S)
         rows = [[("".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", tc))) for tc in re.findall(r"<w:tc>.*?</w:tc>", tr, re.S)]
-                for tr in re.findall(r"<w:tr[ >].*?</w:tr>", tables[-1], re.S)]
+                for tr in re.findall(r"<w:tr[ >].*?</w:tr>", next(t for t in tables if "היקף משרה" in t), re.S)]
         # gross values only, with the gross hourly wage (user, 12.12.2026)
         assert rows[0] == ["תקופה", "מיום", "עד יום", "שכר", "שכר שעתי", "ימי עבודה", "שעות עבודה", "היקף משרה"]
         assert rows[1] == ["ראשונה", "01.01.2023", "28.02.2023", "50.00 ₪ לשעה", "50.000 ₪", "5", "08:00-17:00, 30 דקות הפסקה", "100%"]
@@ -1362,8 +1365,9 @@ class TestOfficeWording:
         assert "שבוע העבודה המלא הוא 42 שעות" in text
         assert "היה על הנתבעת להפריש עבור התובע לרכיב הפיצויים 8.33% משכרו" in text
         # recreation tiers: seniority 3-7 in the claim → 3-4 and 5-10 only
-        rec = next(p for p in _paragraphs(_export(ssot)) if "ימי הבראה בשנה" in p)
-        assert "3-4 שנים" in rec and "5-10 שנים" in rec and "1-2 שנים" not in rec and "11-15" not in rec
+        # the plaintiff's own years only (user, 15.12.2026), not the order's table
+        rec = next(p for p in _paragraphs(_export(ssot)) if p.startswith("על פי סעיף 40 לצו ההרחבה"))
+        assert "שנות ותק ענפי 3–4" in rec and "שנות ותק ענפי 5–" in rec and "שנת ותק ענפי 1)" not in rec
         # 7 years of industry seniority: the 5% training-fund tier is stated
         assert "ולאחר 6 שנות ותק בענף – בשיעור 5%" in text
         assert "במועד תחילת עבודתו בשירות הנתבעת החזיק התובע בותק ענפי של 2.5 שנים." in text
@@ -1539,7 +1543,7 @@ class TestHolidaysAndAppendices1212:
         text = "\n".join(sec)
         letters = Ctx(ssot).letters
         chk = next(p for p in sec if p.startswith("מבדיקה שערך התובע בלוח השנה העברי"))
-        assert f"אשר לא חלו בימי המנוחה (ימי שישי ושבת) וכמפורט בנספח {letters['holidays']}." in chk
+        assert f"אשר לא חלו בימי המנוחה (ימי שישי ושבת) וכמפורט בנספח {letters['holidays']}, ואלה הם:" in chk
         # no list of the holidays that fell on the rest day; the days due = all days less those
         assert "'נפלו'" not in text and "[שנה]" not in text and "חלו רק" not in text
         all_days = int(re.search(r"זכאי התובע ל-(\d+) ימי חג\.", text).group(1))
@@ -1783,3 +1787,51 @@ class TestSalaryValuesOneSentence1212:
         # gross values per period: the wage as entered, grossed up (2023: one gross-up a period)
         assert sum(1 for p in paras if re.fullmatch(r"[\d,]+\.\d\d ₪ ליום", p)) >= 2
         assert "400.00 ₪ ליום נטו" not in paras
+
+
+class TestClaimReview1512:
+    """The user's review of an exported claim, 15.12.2026."""
+
+    @staticmethod
+    def _xml(**cd):
+        return _export(_computed_ssot(termination_reason="fired", claim_document=cd))
+
+    def test_unpaid_wages_in_general_terms(self):
+        xml = self._xml(manual_items={"unpaid_wages": 1400})
+        text = _text(xml)
+        assert "השלמת שכר - שכר עבודה:" in text and "[חודשים]" not in text and "[דמי נסיעה ליום]" not in text
+        assert 'משכך, זכאי התובע להשלמת שכר וסה"כ: 1,400.00 ₪' in text
+        assert "השלמת שכר - שכר" not in _text(self._xml())
+
+    def test_causes_numbered_and_lettered(self):
+        xml = self._xml(manual_items={"unpaid_wages": 1400})
+        on, seen = False, []
+        for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S):
+            t = "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", p))
+            if t.startswith("העילות"):
+                on = True
+                continue
+            if t.startswith("סעדים כספיים"):
+                break
+            lv = re.search(r'<w:ilvl w:val="(\d)"', p)
+            if on and t.startswith(("השלמת שכר - שכר עבודה", "השלמת שכר - שעות נוספות", "כאמור לעיל, הלינה")):
+                seen.append((t[:20], lv and lv.group(1)))
+        assert seen[0][1] == "0" and seen[1][1] == "1" and ("השלמת שכר - שעות נוס", "0") in seen
+
+    def test_amounts_and_appendix_refs_emphasised(self):
+        xml = self._xml()
+        marked = []
+        for run in re.findall(r"<w:r>(.*?)</w:r>", xml, re.S):
+            if re.search(r"<w:b\s*/>", run) and re.search(r'<w:u w:val="single"\s*/>', run):
+                marked.append("".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", run)))
+        assert any(re.fullmatch(r"בנספח [א-ת]'", m) for m in marked)
+        assert any(re.fullmatch(r"[\d,]+\.\d{2} ₪", m) for m in marked)
+
+    def test_holidays_table_lists_the_dates(self):
+        xml = self._xml()
+        tbl = next(t for t in re.findall(r"<w:tbl>.*?</w:tbl>", xml, re.S) if "יום בשבוע" in t)
+        assert "פסח" in tbl and re.search(r"\d{2}\.\d{2}\.\d{4}", tbl)
+
+    def test_no_yalkut_and_no_construction_three_months(self):
+        text = _text(_export(_computed_ssot(termination_reason="fired", industry="construction")))
+        assert 'י"פ' not in text and "שלושת חודשי הוותק הנדרשים" not in text
