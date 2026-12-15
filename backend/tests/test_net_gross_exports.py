@@ -24,13 +24,14 @@ def _net_ssot(personal=None):
 class TestClaimSection:
     def test_no_chapter_salary_cites_appendix(self):
         """User, 15.12.2026: the chapter "גילום שכר הנטו לשכר ברוטו" is out of the claim; the
-        salary paragraphs cite the gross-up sheet (first appendix) and keep the no-other-income fact."""
+        salary paragraphs cite the gross-up sheet (first appendix) by its Excel letter."""
         text = "\n".join(_paragraphs(_export(_net_ssot())))
         assert "גילום שכר הנטו לשכר ברוטו:" not in text
         for src in ("3393-02-17", "47662-06-25", "272/06", "1631/08", "רטנר", "597-03-19"):
             assert src not in text
-        assert "בדרך של גילום, כמפורט בנספח א'" in text
-        assert "לא היו לתובע הכנסות נוספות מלבד שכרו מהנתבעת" in text
+        # user's wording (15.12.2026): the agreement, and the letter of the Excel gross-up sheet
+        assert "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים מהשכר" in text
+        assert "בדרך של גילום, והכל כמפורט בתחשיב התובע המצורף ומסומן א'" in text
         assert "כמפורט בפרק" not in text
 
     def test_gross_salary_has_no_section(self):

@@ -36,7 +36,7 @@ def E(text: str) -> str:
     return f"{EMPH_OPEN}{text}{EMPH_CLOSE}"
 
 
-from app.export.claim_net_gross import NO_OTHER_INCOME, is_fixed, net_basis, ref as gross_up_ref  # noqa: E402
+from app.export.claim_net_gross import AGREEMENT, calc_ref, is_fixed, net_basis, ref as gross_up_ref  # noqa: E402
 
 
 def money3(x: float) -> str:
@@ -107,6 +107,9 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
     # the wage did not change. Then the gross values are given by year in the gross-up section.
     NET_TO_GROSS = net_basis(rel, gross_up_letter)  # the case's gross-up method (bracket / fixed 12%)
     GROSS_UP_REF = gross_up_ref(gross_up_letter)
+    # the net-basis sentence already says "משכך" (user's wording, 15.12.2026)
+    THEN = "משכך, " if is_fixed(rel) else "לפיכך, "
+
     fixed = is_fixed(rel)
     ratios = {round(float(r.get("net_to_gross_ratio") or 1), 9) for r in rel}
     by_year = len(ratios) > 1
@@ -178,10 +181,10 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         if typ in ("daily", "per_shift"):
             unit_h = shift_h if typ == "per_shift" else day_h
             if net and by_year:
-                before.append(f"{NET_TO_GROSS}. משכך, עמד שכרו השעתי של התובע על {money3(amt / unit_h)} ₪ נטו "
+                before.append(f"{NET_TO_GROSS}. {THEN}עמד שכרו השעתי של התובע על {money3(amt / unit_h)} ₪ נטו "
                               f"לשעה, ושכרו ברוטו בכל שנת מס {GROSS_UP_REF}.")
             elif net:
-                before.append(f"{NET_TO_GROSS}. משכך, " + _all_values(
+                before.append(f"{NET_TO_GROSS}. {THEN}" + _all_values(
                     f"עמד שכרו השעתי של התובע על {money3(amt / unit_h)} ₪ נטו לשעה",
                     _gross_values(hourly, daily, monthly, base_hours, scope, typ, day_basis)) + ".")
             else:
@@ -192,7 +195,7 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
             before.append(f"{NET_TO_GROSS}.")
         elif net:
             g = _gross_values(hourly, daily, monthly, base_hours, scope, typ, day_basis)
-            before.append(f"{NET_TO_GROSS}. משכך, " + _all_values(["עמד " + g[0]] + g[1:]) + ".")
+            before.append(f"{NET_TO_GROSS}. {THEN}" + _all_values(["עמד " + g[0]] + g[1:]) + ".")
         elif listed:
             before.append("משכך, עמד " + _join([values[k] for k in listed]) + ".")
         return SalarySection(before, None, [])
@@ -221,19 +224,19 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         # wage and the gross values; only the gross values are emphasised
         basis = (f"לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך "
                  f"הוספת 12% משכר זה וכן {clause}." if fixed else
-                 "לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך "
-                 f"של גילום, {GROSS_UP_REF}, וכן {clause}. {NO_OTHER_INCOME}.")
+                 f"{AGREEMENT}, משכך, לצרכי התביעה יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו "
+                 f"שקיבל לשכר ברוטו בדרך של גילום, וכן {clause}, {calc_ref(gross_up_letter)}.")
         lead_net = ([f"עמד שכרו השעתי של התובע על {money3(amt / unit_h)} ₪ נטו לשעה"]
                     if typ in ("daily", "per_shift") else [])
         if by_year:
             if lead_net:
-                return SalarySection([first], listing, [basis, "משכך, " + lead_net[0]
+                return SalarySection([first], listing, [basis, THEN + lead_net[0]
                                                         + f", ושכרו ברוטו בכל שנת מס {GROSS_UP_REF}."])
             return SalarySection([first], listing, [basis])
         gross = _gross_values(hourly, daily, monthly, base_hours, scope, typ, day_basis)
         if not lead_net:
             gross = ["עמד " + gross[0]] + gross[1:]
-        return SalarySection([first], listing, [basis, "משכך, " + _all_values(*lead_net, gross) + "."])
+        return SalarySection([first], listing, [basis, THEN + _all_values(*lead_net, gross) + "."])
     else:
         basis = f"לצרכי התביעה יבסס התובע תביעתו {clause}."
         vals = [values[k] for k in listed]
