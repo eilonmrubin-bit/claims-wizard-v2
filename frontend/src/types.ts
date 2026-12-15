@@ -249,6 +249,15 @@ export interface ClaimDocumentInput {
   /** unpaid_wages | prior_notice | unlawful_dismissal | section_26 | notice_law → amount.
    *  section_26 / notice_law: only when the facts above include them; no amount = 5,000 / the notice-law default in the settings (15,000) */
   manual_items?: Record<string, number>;
+  /** Different defendants in different periods: amounts split per group in the claim. Dates outside every range = all defendants */
+  defendant_periods?: DefendantPeriod[];
+}
+
+export interface DefendantPeriod {
+  start: string;
+  end: string;
+  /** Places in the form: 0 = defendant_details, k = additional_defendants[k-1] */
+  defendants: number[];
 }
 
 export interface SSOTInput {

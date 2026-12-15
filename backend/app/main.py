@@ -362,7 +362,24 @@ def _parse_claim_document(raw: Any):
         lodging_place=raw.get("lodging_place") if raw.get("lodging_place") in LODGING_PLACES else None,
         home_travel_cost=_positive_decimal(raw.get("home_travel_cost")),
         manual_items=items,
+        defendant_periods=_parse_defendant_periods(raw.get("defendant_periods")),
     )
+
+
+def _parse_defendant_periods(raw: Any) -> list[dict]:
+    """[{start, end, defendants}] with valid ISO dates (start ≤ end) and at least one defendant."""
+    out = []
+    for r in raw if isinstance(raw, list) else []:
+        if not isinstance(r, dict):
+            continue
+        try:
+            a, b = date.fromisoformat(str(r.get("start"))[:10]), date.fromisoformat(str(r.get("end"))[:10])
+        except ValueError:
+            continue
+        ds = sorted({int(x) for x in r.get("defendants") or [] if isinstance(x, int) and x >= 0})
+        if a <= b and ds:
+            out.append({"start": a.isoformat(), "end": b.isoformat(), "defendants": ds})
+    return out
 
 
 DEFENDANT_ROLES = ("employer", "owner", "manpower", "user_company")

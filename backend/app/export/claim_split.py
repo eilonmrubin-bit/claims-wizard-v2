@@ -161,3 +161,72 @@ def groups(ctx, rid: str, positions: list[int], rs: list[Range], amount: float) 
     out = [(ps, v) for v, ps in by_amount.items()]
     out.sort(key=lambda g: (-g[1], g[0][0]))
     return out
+
+
+# =============================================================================
+# In the statement of claim
+# =============================================================================
+def refs_text(parties) -> str:
+    """"הנתבעת 1" / "הנתבעים 1 ו-2" / "הנתבעים 3-5" (a run of 3 or more as a range)."""
+    if len(parties) == 1:
+        return parties[0].ref
+    word = "הנתבעות" if all(p.female for p in parties) else "הנתבעים"
+    nums = [p.n for p in parties]
+    if len(nums) >= 3 and nums == list(range(nums[0], nums[-1] + 1)):
+        return f"{word} {nums[0]}-{nums[-1]}"
+    return f"{word} {', '.join(map(str, nums[:-1]))} ו-{nums[-1]}"
+
+
+def insert_lines(b, parties) -> None:
+    """After each cause's bottom line: "מאת הנתבעים 1 ו-2: X ₪;" per group of defendants, and
+    "סכומים אלה חופפים." when the groups' amounts overlap. Only when the form says that different
+    defendants employed in different periods. Runs before the grammar pass (refs are protected)."""
+    from .claim_defendants import protect
+    from .claim_docx import HEADINGS, money, ptext, q
+
+    rs = ranges(b.c.cd)
+    if not rs or len(parties) < 2:
+        return
+    by_pos = {p.pos: p for p in parties}
+    rs = [Range(r.start, r.end, frozenset(x for x in r.positions if x in by_pos)) for r in rs]
+    rs = [r for r in rs if r.positions]
+    if not rs:
+        return
+    heads = dict(b.RIGHT_HEADS)
+    heads.update({"prior_notice": HEADINGS["prior_notice"], "unlawful_dismissal": "פיצויים בגין פיטורים שלא כדין"})
+    dd = b.doc
+    end = dd.find(lambda s: s.startswith("סך חובותיה של הנתבעת"))
+    blocks = dd.blocks
+    end_i = blocks.index(end) if end is not None else len(blocks)
+    all_heads = list(HEADINGS.values()) + list(heads.values()) + ["פיצויי פיטורים שלא כדין", "הפרשות לפיצויים:",
+                                                                  "חלף הפרשות לפנסיה"]
+    head_idx = [i for i, x in enumerate(blocks[:end_i]) if x.tag == q("p")
+                and any(ptext(x).strip().startswith(h) for h in all_heads)]
+    positions = [p.pos for p in parties]
+    for rid in b.c.included():
+        head = heads.get(rid)
+        if head is None:
+            continue
+        alts = {"pension": ("חלף הפרשות לפנסיה",), "severance": ("הפרשות לפיצויים:",),
+                "unlawful_dismissal": ("פיצויי פיטורים שלא כדין",)}.get(rid, ())
+        blocks = dd.blocks
+        a = next((i for i in head_idx if ptext(blocks[i]).strip().startswith((head,) + alts)), None)
+        if a is None:
+            continue
+        nxt = next((i for i in head_idx if i > a), end_i)
+        last = next((x for x in reversed(blocks[a + 1:nxt]) if x.tag == q("p") and "₪" in ptext(x)), None)
+        if last is None:
+            continue
+        gs = groups(b.c, rid, positions, rs, b.c.amount(rid))
+        if not gs:
+            continue
+        new = []
+        for k, (ps, v) in enumerate(gs):
+            who = refs_text([by_pos[x] for x in ps])
+            new.append(b.calc_line(protect(f"מאת {who}: "), f"{money(v)} ₪", ";" if k < len(gs) - 1 else "."))
+        if sum(v for _, v in gs) > b.c.amount(rid) + 0.005:
+            new.append(b.item("סכומים אלה חופפים."))
+        dd.insert_after(last, new)
+        # the heading list shifts by the inserted lines
+        head_idx = [i if i <= a else i + len(new) for i in head_idx]
+        end_i += len(new)
