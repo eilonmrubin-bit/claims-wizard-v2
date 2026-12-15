@@ -163,7 +163,7 @@ class TestClaimExport:
                                               "cycle_weeks": 8, "visit_groups": [{"id": "g", "nights_per_visit": 4, "count": 1}]}]}
         xml = _export(_computed_ssot(**data))
         paras = _paragraphs(xml)
-        line = ("התובע הולן באתרי הנתבעת והיה שב לביתו מדי כחודשיים. עלות נסיעות התובע לביתו עמדה על כ-1,700 ש\"ח "
+        line = ("התובע הולן באתרי הנתבעת והיה שב לביתו מדי כחודשיים. עלות נסיעות התובע לביתו עמדה על כ-1,700 ₪ "
                 "(הלוך ושוב) והוא נדרש לממנם על חשבונו.")
         i = paras.index(line)
         assert paras[i + 1].startswith("ככלל, עבד התובע")
@@ -201,7 +201,7 @@ class TestClaimExport:
         assert "התובע לן בדירה ששכר על חשבונו והיה שב לביתו מדי שבוע." in text["own"]
         assert 'אש"ל:' not in text["own"]
         assert "שב לביתו" not in text["home"] and 'אש"ל' not in text["home"] and "לן התובע" not in text["home"]
-        assert "התובע לן בביתו ונסע מדי יום מביתו לאתרי העבודה של הנתבעת וחזרה, ועל חשבונו." in text["home"]
+        assert "התובע לן בביתו ונסע מדי יום מביתו לאתרי העבודה של הנתבעת וחזרה, על חשבונו." in text["home"]
         travel = _paragraphs(_export(home))
         assert travel[travel.index("דמי נסיעות:") + 1].startswith("כמפורט בסעיף ")
 
@@ -209,10 +209,10 @@ class TestClaimExport:
         text = _text(_export(_computed_ssot(termination_reason="fired")))
         assert "שב לביתו" not in text
         # the form's default answer is "בביתו" (user, 13.12.2026)
-        assert "התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, ועל חשבונו." in text
+        assert "התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, על חשבונו." in text
         # a daily fare entered on the form (user, 13.12.2026)
         text = _text(_export(_computed_ssot(termination_reason="fired", industry="wood", travel_daily_fare=28.5)))
-        assert ("התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, בעלות יומית של 28.50 ₪, ועל חשבונו."
+        assert ("התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, בעלות יומית של 28.50 ₪, על חשבונו."
                 in text)
         assert ("בהתאם לסעיף 16 לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה במחירי התחבורה הציבורית, עד ארבע "
                 "נסיעות ביום, בסך 28.50 ₪ ליום עבודה, וסה\"כ:" in text)
@@ -868,7 +868,7 @@ class TestDailySalaryWording:
         assert "בפועל, השתכר התובע שכר יומי נטו של 500.00 ₪ ליום עבודה בן 7.75 שעות עבודה." in text
         # the net is grossed up per tax year (user, 13.12.2026), not by adding 12%
         # user's wording, 15.12.2026; the letter is the Excel gross-up sheet's
-        assert _has(text, "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים מהשכר, לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה, משכך, יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך של גילום, "
+        assert _has(text, "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע, לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה, משכך, יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך של גילום, "
                     "והכל כמפורט בתחשיב התובע המצורף ומסומן א'. לפיכך, עמד שכרו השעתי של התובע על 64.516 ₪ נטו לשעה, שכרו השעתי (ברוטו) על {N} ₪, שכרו היומי "
                     "(לפי 7.75 שעות עבודה) על {N} ₪ (ברוטו) ושכר יסוד חודשי (לפי 182 שעות) על {N} ₪ (ברוטו).")
         # the chapter "גילום שכר הנטו לשכר ברוטו" was removed (user, 15.12.2026)
@@ -952,7 +952,7 @@ class TestDailySalaryWording:
             "בימי ו': מהשעה 08:30 ועד לשעה 14:00 (וסה\"כ: 4.75 שעות עבודה ביום לאחר ניכוי הפסקות של 45 דקות).",
             # user's corrections, 12.12.2026: "רבות" only above 5 overtime hours a week (here 1.5)
             "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות במהלך חודשי עבודתו, עבורן לא קיבל תוספת שכר כדין.",
-            "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים מהשכר, לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה, משכך, לצרכי התביעה יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו "
+            "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע, לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה, משכך, לצרכי התביעה יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו "
             "שקיבל לשכר ברוטו בדרך של גילום, וכן על בסיס דפוס העבודה העיקרי בו עבד (קרי, עבודה "
             "בהיקף של 7.75 שעות ביום), והכל כמפורט בתחשיב התובע המצורף ומסומן א'.",
             paras[k + 6],
@@ -1852,3 +1852,30 @@ class TestClaimReview1512:
         assert "פוטר התובע" not in text and "נסיבות הפיטורין" not in text
         assert "הופסקה עבודתו של התובע" in text
         assert "עובד שעבד ברציפות שנה אחת לפחות אצל מעביד אחד ופוטר" not in text
+
+
+class TestClaimReview1512b:
+    """User's comments of 15.12.2026 (afternoon)."""
+
+    def test_finish_sentence(self):
+        from app.export.claim_docx import finish_sentence
+        assert finish_sentence('הנתבע נותר חב לתובע שכר עבודה של 1,400 ש"ח') == \
+            "הנתבע נותר חב לתובע שכר עבודה של 1,400 ₪."
+        assert finish_sentence("כך היה:") == "כך היה:"
+        assert finish_sentence("שולם 300ש״ח.") == "שולם 300 ₪."
+
+    def test_period_name_bold_and_marked_appendix(self):
+        import xml.etree.ElementTree as ET
+        from app.export.claim_docx import q, emphasize_appendix_refs, ptext
+        W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        root = ET.fromstring(
+            f'<w:body xmlns:w="{W}"><w:p><w:r><w:t>מיום 1 (להלן: "התקופה הראשונה");</w:t></w:r></w:p>'
+            f'<w:p><w:r><w:t>והכל כמפורט בתחשיב התובע המצורף ומסומן א\'.</w:t></w:r></w:p></w:body>')
+        emphasize_appendix_refs(root)
+        p1, p2 = root.findall(q("p"))
+        bold = [r.find(q("t")).text for r in p1.iter(q("r")) if r.find(f"{q('rPr')}/{q('b')}") is not None]
+        assert bold == ["התקופה הראשונה"]
+        assert all(r.find(f"{q('rPr')}/{q('u')}") is None for r in p1.iter(q("r")))
+        emph = [r.find(q("t")).text for r in p2.iter(q("r")) if r.find(f"{q('rPr')}/{q('u')}") is not None]
+        assert emph == ["ומסומן א'"]
+        assert ptext(p1) == 'מיום 1 (להלן: "התקופה הראשונה");'

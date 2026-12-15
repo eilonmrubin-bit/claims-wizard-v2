@@ -384,13 +384,30 @@ def _order_rpr(rpr: ET.Element) -> None:
     rpr.extend(kids)
 
 
-APPENDIX_REF = re.compile(r"ב?נספח [א-ת]['׳]")
+# "בנספח ג'", "נספח ג'", "ומסומן א'" (user, 15.12.2026)
+APPENDIX_REF = re.compile(r"(?:ב?נספח|ו?ה?מסומן) [א-ת]['׳]")
+# a period's defined name: (להלן: "התקופה הראשונה") -> the name in bold (user, 15.12.2026)
+PERIOD_NAME = re.compile(r'(?<=")התקופה [^"]{1,20}(?=")')
 
 
-def _emphasize_in(p: ET.Element, pattern: re.Pattern, last_only: bool = False) -> bool:
-    """Bold + underline the matches of pattern in p's runs (a run is split around each match).
-    last_only: only the paragraph's last match. True when something matched."""
+def bold_rpr(rpr: ET.Element | None) -> ET.Element:
+    """rpr plus bold (both scripts), children kept in schema order."""
+    r = copy.deepcopy(rpr) if rpr is not None else ET.Element(q("rPr"))
+    for tag in ("b", "bCs"):
+        for el in r.findall(q(tag)):
+            r.remove(el)
+    pos = sum(1 for k in list(r)[:2] if k.tag in (q("rStyle"), q("rFonts")))
+    r.insert(pos, ET.Element(q("bCs")))
+    r.insert(pos, ET.Element(q("b")))
+    return r
+
+
+def _emphasize_in(p: ET.Element, pattern: re.Pattern, last_only: bool = False,
+                  bold_only: bool = False) -> bool:
+    """Bold + underline (bold_only: bold) the matches of pattern in p's runs (a run is split
+    around each match). last_only: only the paragraph's last match. True when something matched."""
     from app.export.claim_docx_periods import emph_rpr
+    style = bold_rpr if bold_only else emph_rpr
     spots = []
     for parent in [p] + list(p.iter(q("hyperlink"))) + list(p.iter(q("fldSimple"))):
         for r in [c for c in list(parent) if c.tag == q("r")]:
@@ -408,14 +425,14 @@ def _emphasize_in(p: ET.Element, pattern: re.Pattern, last_only: bool = False) -
         by_run.setdefault(id(r), (parent, r, []))[2].append(m)
     for parent, r, ms in by_run.values():
         rpr = r.find(q("rPr"))
-        if rpr is not None and rpr.find(q("b")) is not None and rpr.find(q("u")) is not None:
+        if rpr is not None and rpr.find(q("b")) is not None and (bold_only or rpr.find(q("u")) is not None):
             done = True
             continue
         text, pieces, pos = r.find(q("t")).text, [], 0
         for m in ms:
             if m.start() > pos:
                 pieces.append((text[pos:m.start()], rpr))
-            pieces.append((m.group(0), emph_rpr(rpr)))
+            pieces.append((m.group(0), style(rpr)))
             pos = m.end()
         if pos < len(text):
             pieces.append((text[pos:], rpr))
@@ -437,6 +454,7 @@ def emphasize_appendix_refs(root: ET.Element) -> None:
     """"בנספח ג'" bold + underlined wherever the claim cites an appendix (user, 15.12.2026)."""
     for p in list(root.iter(q("p"))):
         _emphasize_in(p, APPENDIX_REF)
+        _emphasize_in(p, PERIOD_NAME, bold_only=True)
 
 
 AMOUNT = re.compile(r"\d[\d,]*\.\d{2}\s?₪")
@@ -1079,7 +1097,7 @@ class Builder(PeriodSections, FrameworkSections):
             fare = (c.inp.get("travel_daily_fare") if c.industry in FARE_INDUSTRIES
                     and (c.rr.get("travel") or {}).get("actual_fare") else None)  # only a fare in use
             fare = f", בעלות יומית של {money(float(fare))} ₪" if fare not in (None, "") and float(fare) > 0 else ""
-            text = f"התובע לן בביתו ונסע מדי יום מביתו {to} וחזרה{fare}, ועל חשבונו."
+            text = f"התובע לן בביתו ונסע מדי יום מביתו {to} וחזרה{fare}, על חשבונו."
             self.lodging_para = clone_para(proto, [(text, first_rpr(proto))])
             dd.insert_before(anchor, [self.lodging_para])
             return
@@ -1088,7 +1106,7 @@ class Builder(PeriodSections, FrameworkSections):
         cost = c.cd.get("home_travel_cost")
         cost = f"{float(cost):,.0f}" if cost and float(cost) > 0 else "[עלות נסיעה]"
         text = (f"התובע {place} והיה שב לביתו {freq or '[מדי שבוע / מדי כחודשיים]'}. "
-                f"עלות נסיעות התובע לביתו עמדה על כ-{cost} ש\"ח (הלוך ושוב) והוא נדרש לממנם על חשבונו.")
+                f"עלות נסיעות התובע לביתו עמדה על כ-{cost} ₪ (הלוך ושוב) והוא נדרש לממנם על חשבונו.")
         self.lodging_para = clone_para(proto, [(text, first_rpr(proto))])
         dd.insert_before(anchor, [self.lodging_para])
 
@@ -1222,7 +1240,7 @@ class Builder(PeriodSections, FrameworkSections):
 
     def fact_text(self, label: str, value: str | None) -> None:
         """A whole-paragraph placeholder ([label]) filled with free text; each line = paragraph."""
-        lines = [ln.strip() for ln in (value or "").splitlines() if ln.strip()]
+        lines = [finish_sentence(ln) for ln in (value or "").splitlines() if ln.strip()]
         p = self.doc.find(lambda s: s.strip() == f"[{label}]")
         if p is None or not lines:
             return
@@ -3129,7 +3147,15 @@ _STYLE_FIXES = (
     (r"החל מ- (?=[א-ת])", "החל מחודש "),
     (r"בשרות", "בשירות"),
     (r"במשך 1 חודשים", "במשך חודש אחד"),
+    (r"(\d) ?ש[\"״]ח", r"\1 ₪"),  # the ₪ sign, not the letters (user, 15.12.2026)
 )
+
+
+def finish_sentence(line: str) -> str:
+    """A free-text fact line as a claim sentence (user, 15.12.2026): "1,400 ש"ח" -> "1,400 ₪",
+    and a full stop at the end unless it already ends in punctuation."""
+    t = re.sub(r'(\d) ?ש["״]ח', r"\1 ₪", line.strip())
+    return t if not t or t[-1] in '.:;,?!' else t + "."
 
 
 def fix_style(root: ET.Element, fired: bool) -> None:
