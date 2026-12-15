@@ -166,7 +166,7 @@ export type RestDay = 'saturday' | 'friday' | 'sunday';
 
 export type District = 'jerusalem' | 'tel_aviv' | 'haifa' | 'south' | 'galil';
 
-export type TerminationReason = 'fired' | 'resigned_as_fired' | 'resigned';
+export type TerminationReason = 'fired' | 'resigned_as_fired' | 'resigned' | 'other_stop';
 
 export type SeniorityType = 'industry' | 'employer';
 

@@ -1835,3 +1835,18 @@ class TestClaimReview1512:
     def test_no_yalkut_and_no_construction_three_months(self):
         text = _text(_export(_computed_ssot(termination_reason="fired", industry="construction")))
         assert 'י"פ' not in text and "שלושת חודשי הוותק הנדרשים" not in text
+
+    def test_other_stop_is_not_a_dismissal(self):
+        """"הפסקת עבודה אחרת" (user, 15.12.2026): contributions only, as resigned; no notice,
+        no unlawful dismissal, no "פוטר" wording, nothing of them in the summary."""
+        ssot = _computed_ssot(termination_reason="other_stop",
+                              claim_document={"no_prior_notice": True, "no_hearing": True})
+        sv = ssot["rights_results"]["severance"]
+        same = _computed_ssot(termination_reason="resigned")["rights_results"]["severance"]
+        assert (sv["path"], sv["eligible"], sv.get("claim_before_deductions")) == \
+            (same["path"], same["eligible"], same.get("claim_before_deductions"))
+        text = _text(_export(ssot))
+        assert "הודעה מוקדמת:" not in text and "פיטורים שלא כדין" not in text
+        assert "פוטר התובע" not in text and "נסיבות הפיטורין" not in text
+        assert "הופסקה עבודתו של התובע" in text
+        assert "עובד שעבד ברציפות שנה אחת לפחות אצל מעביד אחד ופוטר" not in text

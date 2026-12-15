@@ -830,7 +830,7 @@ class Builder(PeriodSections, FrameworkSections):
         fill(root, "ח.פ הנתבעת", df.get("id_number"))
         fill(root, "כתובת הנתבעת", df.get("address"))
         fill(root, "סכום התביעה", money(c.total()))
-        names = [RIGHT_LABELS[r][0] for r in c.included()]
+        names = [self.right_label(r)[0] for r in c.included()]
         extra = []
         if c.included():
             extra.append("הלנת שכר")
@@ -954,6 +954,7 @@ class Builder(PeriodSections, FrameworkSections):
                 "fired": "פיטרה הנתבעת את התובע",
                 "resigned_as_fired": "התפטר התובע בנסיבות המזכות אותו בפיצויי פיטורים",
                 "resigned": "התפטר התובע",
+                "other_stop": "הופסקה עבודתו של התובע",
             }.get(c.termination or ""))
             if c.months == 0:
                 replace_text_in_para(p, "כ-[מס' חודשים] חודשים", "פחות מחודש")
@@ -984,6 +985,9 @@ class Builder(PeriodSections, FrameworkSections):
         if p is None:
             return
         lines = []
+        if c.termination == "other_stop" and c.last_day and (c.last_day.year, c.last_day.month) == (2023, 10):
+            # stopped by the war, not dismissed (user, 15.12.2026)
+            lines.append("עבודת התובע הופסקה בשל מלחמת חרבות ברזל, בנסיבות שאינן תלויות בתובע או בנתבעת.")
         if c.termination == "fired" and c.last_day and (c.last_day.year, c.last_day.month) == (2023, 10):
             how = [x for x, on in (("ללא הודעה מוקדמת", c.no_prior_notice), ("מבלי שנערך שימוע כדין", c.no_hearing)) if on]
             lines += ["עבודת התובע הופסקה בשל מלחמת חרבות ברזל.",
@@ -1441,7 +1445,11 @@ class Builder(PeriodSections, FrameworkSections):
             fill(p, "השלמת פיצויים", money(float(r.get("after_deductions") or 0)))
             if ded <= 0.005:
                 replace_text_in_para(p, "להשלמת פיצויי פיטורים בשיעור כולל של", "לפיצויי פיטורים בסך כולל של")
-        if c.termination == "resigned":
+            if (c.rr.get("severance") or {}).get("path") == "contributions":
+                # the order's contributions, not severance under the law (resigned / other stop)
+                replace_text_in_para(p, "לפיצויי פיטורים בסך כולל של", "להפרשות לפיצויים בסך כולל של")
+                replace_text_in_para(p, "להשלמת פיצויי פיטורים בשיעור כולל של", "להשלמת הפרשות לפיצויים בסך כולל של")
+        if c.termination in ("resigned", "other_stop"):
             p = self.para_in(body, "נוכח נסיבות הפיטורין")
             self.doc.remove(p)
 
@@ -1722,7 +1730,7 @@ class Builder(PeriodSections, FrameworkSections):
             months = (c.last_day.year - start.year) * 12 + (c.last_day.month - start.month) + 1
         p = self.para_in(body, "התובע פוטר מעבודתו")
         if p is not None:
-            if c.termination == "resigned":
+            if c.termination in ("resigned", "other_stop"):
                 replace_text_in_para(p, "התובע פוטר מעבודתו במהלך", "עבודת התובע הסתיימה במהלך")
             if c.last_day:
                 fill(p, "חודש הסיום", month_name(c.last_day))
@@ -2311,6 +2319,8 @@ class Builder(PeriodSections, FrameworkSections):
         c, dd = self.c, self.doc
         unpaid = [(rid, what, head) for rid, what, head in self.NOT_PAID
                   if c.claimed(rid) and float(c.per_right.get(rid, {}).get("deduction_amount") or 0) <= 0.005]
+        if (c.rr.get("severance") or {}).get("path") == "contributions":  # resigned / other stop
+            unpaid = [(rid, "הפרשות לפיצויים" if rid == "severance" else what, head) for rid, what, head in unpaid]
         if not unpaid:
             return
         paren = " (למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" if self.payslip_component() else ""
@@ -2947,6 +2957,13 @@ class Builder(PeriodSections, FrameworkSections):
             for k, el in enumerate(new):
                 parent.insert(i + k, el)
 
+    def right_label(self, rid: str) -> tuple[str, str]:
+        """The component's name in "מהות התביעה" and in the summary; severance by contributions
+        only (resigned / other stop) is "הפרשות לפיצויים" (user, 15.12.2026)."""
+        if rid == "severance" and (self.c.rr.get("severance") or {}).get("path") == "contributions":
+            return ("הפרשות לפיצויים", "הפרשות לפיצויים")
+        return RIGHT_LABELS[rid]
+
     def summary(self) -> None:
         dd, c = self.doc, self.c
         first = dd.starts("השלמת שכר: [השלמת שכר]")
@@ -2955,7 +2972,7 @@ class Builder(PeriodSections, FrameworkSections):
             return
         blocks = dd.blocks
         old = blocks[blocks.index(first): blocks.index(last)]
-        new = [clone_para(self.proto_sum, [(f"\t{RIGHT_LABELS[rid][1]}: ", self.rpr_sum), (f"{money(c.amount(rid))} ₪", self.rpr_sum_em), (";", self.rpr_sum)])
+        new = [clone_para(self.proto_sum, [(f"\t{self.right_label(rid)[1]}: ", self.rpr_sum), (f"{money(c.amount(rid))} ₪", self.rpr_sum_em), (";", self.rpr_sum)])
                for rid in c.included()]
         # proto_sum starts with a tab run: keep that layout by using a real tab element
         for p in new:
@@ -3052,6 +3069,10 @@ class Builder(PeriodSections, FrameworkSections):
             h = self.doc.starts("הפרשה לקרן פנסיה")
             if h is not None:
                 replace_text_in_para(h, "הפרשה לקרן פנסיה", "חלף הפרשות לפנסיה")
+        if (self.c.rr.get("severance") or {}).get("path") == "contributions":
+            h = self.doc.starts(HEADINGS["severance"])
+            if h is not None:  # resigned / other stop: the order's contributions only
+                replace_text_in_para(h, "פיצויי פיטורים:", "הפרשות לפיצויים:")
         h = self.doc.starts(HEADINGS["unlawful_dismissal"])
         if h is not None:  # the father's heading (user chose it, 11.12.2026)
             replace_text_in_para(h, "פיצויי פיטורים שלא כדין", "פיצויים בגין פיטורים שלא כדין")

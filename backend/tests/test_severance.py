@@ -212,6 +212,25 @@ class TestFixture3GeneralResigned:
         assert abs(result.total_claim - expected_req) < Decimal("1")
 
 
+class TestOtherStop:
+    """"הפסקת עבודה אחרת" (user, 15.12.2026): like resigned, the order's contributions only."""
+
+    def test_other_stop_path_c(self):
+        pmrs, mas, eps = generate_monthly_data(date(2022, 1, 1), date(2023, 12, 31), Decimal("10000"))
+        result = compute_severance(
+            termination_reason=TerminationReason.OTHER_STOP,
+            industry="general",
+            period_month_records=pmrs,
+            month_aggregates=mas,
+            effective_periods=eps,
+            total_employment_months=Decimal("24"),
+            actual_deposits=Decimal("8000"),
+        )
+        assert result.path == SeverancePath.CONTRIBUTIONS
+        assert result.limitation_type == SeveranceLimitationType.GENERAL
+        assert abs(result.total_claim - Decimal("10000") * Decimal("0.06") * 24) < Decimal("1")
+
+
 class TestFixture4ConstructionFiredSection14Holds:
     """Fixture 4: Construction, fired, Section 14 holds."""
 

@@ -204,9 +204,13 @@ class FrameworkSections:
                 out.append(t + ".")
         # 3. severance
         if c.claimed("severance"):
-            out.append("על פי סעיף 1 ל" + LAWS["severance"] + ", עובד שעבד ברציפות שנה אחת לפחות אצל מעביד אחד "
-                       "ופוטר, זכאי לפיצויי פיטורים בשיעור משכורת חודש לכל שנת עבודה, לפי שכרו האחרון (תקנה 4(1) "
-                       "לתקנות פיצויי פיטורים (חישוב הפיצויים והתפטרות שרואים אותה כפיטורים), התשכ\"ד-1964).")
+            # resigned / work stopped otherwise: no severance under the law, the order's
+            # contributions only (user, 15.12.2026)
+            by_law = c.termination not in ("resigned", "other_stop")
+            if by_law:
+                out.append("על פי סעיף 1 ל" + LAWS["severance"] + ", עובד שעבד ברציפות שנה אחת לפחות אצל מעביד אחד "
+                           "ופוטר, זכאי לפיצויי פיטורים בשיעור משכורת חודש לכל שנת עבודה, לפי שכרו האחרון (תקנה 4(1) "
+                           "לתקנות פיצויי פיטורים (חישוב הפיצויים והתפטרות שרואים אותה כפיטורים), התשכ\"ד-1964).")
             if c.termination == "resigned_as_fired":
                 out.append("על פי סעיף 11(א) לחוק, התפטרות עקב הרעה מוחשית בתנאי העבודה, או נסיבות אחרות שביחסי "
                            "העבודה שבהן אין לדרוש מהעובד שימשיך בעבודתו, רואים אותה כפיטורים.")
@@ -221,7 +225,7 @@ class FrameworkSections:
                     adds.append("8.33% מדמי ההבראה")
                 out.append("על פי סעיף 9 לצו ההרחבה, היה על הנתבעת להפריש עבור התובע לרכיב הפיצויים 8.33% משכרו "
                            "מיום עבודתו הראשון" + (", וכן " + " ו-".join(adds) if adds else "") + ".")
-            elif self._fw_severance_alternative():
+            elif self._fw_severance_alternative() or not by_law:
                 out.append("על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, היה על הנתבעת להפריש עבור התובע לרכיב "
                            "הפיצויים 6% משכרו.")
         # 4. pension

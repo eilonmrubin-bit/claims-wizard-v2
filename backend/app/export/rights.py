@@ -539,6 +539,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
     status = {"fired": "פוטרה" if female else "פוטר",
               "resigned": "התפטרה" if female else "התפטר",
               "resigned_as_fired": "התפטרה בדין מפוטרת" if female else "התפטר בדין מפוטר",
+              "other_stop": "עבודתה הופסקה" if female else "עבודתו הופסקה",
               }.get(sv.get("termination_reason") or ctx.inp.get("termination_reason") or "", "")
     industry = ctx.inp.get("industry") or "general"
     order = "צו ההרחבה הכללי" if industry == "general" else f"צו ההרחבה בענף {INDUSTRY.get(industry, industry)}"

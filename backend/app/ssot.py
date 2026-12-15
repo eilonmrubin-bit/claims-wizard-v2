@@ -62,6 +62,9 @@ class TerminationReason(str, Enum):
     FIRED = "fired"  # פוטר
     RESIGNED_AS_FIRED = "resigned_as_fired"  # התפטר בדין מפוטר
     RESIGNED = "resigned"  # התפטר
+    # Work stopped by outside constraints, not by the worker or employer (e.g. war).
+    # Severance as for resigned: the order's contributions only (user, 15.12.2026)
+    OTHER_STOP = "other_stop"  # הפסקת עבודה אחרת
 
 
 class SeverancePath(str, Enum):

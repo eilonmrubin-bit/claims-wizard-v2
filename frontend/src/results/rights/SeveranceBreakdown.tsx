@@ -27,7 +27,7 @@ export const SeveranceBreakdown: React.FC<{
 }> = ({ severance, recreation, claimAmount, windowStart, afterLimitation }) => {
   // Translate path to Hebrew
   const pathLabels: Record<string, string> = {
-    contributions: 'הפרשות לפי צו ההרחבה (התפטרות)',
+    contributions: 'הפרשות לפי צו ההרחבה',
     section_14_holds: 'סעיף 14 עומד',
     section_14_falls: 'סעיף 14 נופל',
   };
@@ -37,6 +37,7 @@ export const SeveranceBreakdown: React.FC<{
     fired: 'פוטר',
     resigned: 'התפטר',
     resigned_as_fired: 'התפטר בדין מפוטר',
+    other_stop: 'הפסקת עבודה אחרת',
   };
 
   // Translate industry
