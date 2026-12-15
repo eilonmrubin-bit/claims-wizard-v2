@@ -1951,3 +1951,21 @@ class TestDavidNumberingAndHeader:
         x = z.read("word/document.xml").decode()
         phone = next(p for p in re.findall(r"<w:p[ >].*?</w:p>", x, re.S) if "פקס" in p and "טל:" in p)
         assert "<w:tab" not in phone.split("<w:r>", 1)[1]
+
+
+class TestRemediesNumbering:
+    def test_remedies_graded_when_not_fired(self):
+        import zipfile, io
+        d = create_valid_input()
+        d["termination_reason"] = "resigned"
+        d["claim_document"] = {"no_employment_notice": True}
+        r = client.post("/calculate", json=d)
+        x = zipfile.ZipFile(io.BytesIO(client.post("/export/claim", json={"ssot": r.json()["ssot"]}).content)) \
+            .read("word/document.xml").decode()
+        paras = re.findall(r"<w:p[ >].*?</w:p>", x, re.S)
+        txt = lambda p: "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", p))
+        lvl = lambda p: (re.search(r'<w:ilvl w:val="(\d)"', p) or [None, None])[1]
+        i = next(k for k, p in enumerate(paras) if txt(p).strip().startswith("סעדים כספיים"))
+        assert txt(paras[i]).strip() == "סעדים כספיים:" and lvl(paras[i]) == "0"
+        assert txt(paras[i + 1]).startswith("סך חובותיה") and lvl(paras[i + 1]) == "1"
+        assert lvl(paras[i + 2]) == "2" and "<w:tab" not in paras[i + 2]

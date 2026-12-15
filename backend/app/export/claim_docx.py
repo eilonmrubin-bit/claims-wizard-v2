@@ -1967,7 +1967,10 @@ class Builder(PeriodSections, FrameworkSections):
                              "יום בחירה" + ("" if share >= 1 - 1e-9 else f" (חלק יחסי: {share:.2f})"), "", ""])
         if not rows:
             return None
-        return self.build_table(["שנה", "החג", "תאריך", "יום בשבוע"], [900, 2600, 1300, 1200], rows)
+        # margin to margin, flush with the text on both sides (user, 15.12.2026)
+        from app.export.claim_docx_periods import TEXT_WIDTH
+        return self.build_table(["שנה", "החג", "תאריך", "יום בשבוע"],
+                                [1300, TEXT_WIDTH - 4700, 1900, 1500], rows)
 
     def holidays_check_sentence(self, per_year: list[dict], due: float) -> str:
         """ "מבדיקה שערך התובע בלוח השנה העברי עולה כי במהלך התקופה הרלוונטית זכאי הוא ל-X ימי חג
@@ -2571,8 +2574,6 @@ class Builder(PeriodSections, FrameworkSections):
             h, body = self.section_of(key)
             if h is not None:
                 parts.append([h] + [b for b in body if "סעדים כספיים" not in ptext_all(b)])
-        if not parts:
-            return
         carrier = dd.find(lambda t: "סעדים כספיים" in t)
         if carrier is None:
             return
@@ -2580,7 +2581,8 @@ class Builder(PeriodSections, FrameworkSections):
             dd.remove(*part)
         if not ptext(carrier).strip().startswith("סעדים כספיים"):
             # the heading shares the last paragraph of the section before it, after line breaks:
-            # split it off so the moved sections come between the two
+            # split it off (also when nothing moves: the heading then numbered and aligned
+            # like a list item of the section above, user 15.12.2026)
             rs = [r for r in list(carrier) if r.tag == q("r")]
             k = next(i for i, r in enumerate(rs) if "סעדים" in "".join(t.text or "" for t in r.iter(q("t"))))
             j = k
@@ -2602,7 +2604,8 @@ class Builder(PeriodSections, FrameworkSections):
                 carrier.remove(r)
             dd.insert_after(carrier, [head])
             carrier = head
-        dd.insert_before(carrier, [b for part in parts for b in part])
+        if parts:
+            dd.insert_before(carrier, [b for part in parts for b in part])
 
     def move_framework(self) -> None:
         """"המסגרת הנורמטיבית" after the end-of-employment chapter, right before the causes
@@ -2836,7 +2839,8 @@ class Builder(PeriodSections, FrameworkSections):
         prp = ppr.find(q("rPr"))
         at = list(ppr).index(prp) if prp is not None else len(ppr)
         ppr.insert(at, ET.Element(q("jc"), {q("val"): "both"}))
-        ppr.insert(at, ET.Element(q("ind"), {q("left"): "720", q("right"): "1080"}))
+        # in line with the text of the lettered paragraphs above it (user, 15.12.2026)
+        ppr.insert(at, ET.Element(q("ind"), {q("left"): "1440", q("right"): "720"}))
         rpr = copy.deepcopy(runs(p2)[0].find(q("rPr")))
         for el in list(rpr):
             if el.tag in (q("i"), q("iCs")):
@@ -2866,6 +2870,47 @@ class Builder(PeriodSections, FrameworkSections):
                     r.remove(k)
                     continue
                 return
+
+    def number_remedies(self) -> None:
+        """"סעדים כספיים" graded like the causes (user, 15.12.2026): the heading numbered, the
+        "סך חובותיה..." lead a letter, the amounts roman numerals, without the template's tabs."""
+        dd = self.doc
+        h = dd.starts("סעדים כספיים")
+        if h is None:
+            return
+        blocks = dd.blocks
+        num_id = _numbering_id(blocks)
+        if num_id is None:
+            return
+        body = []
+        for b in blocks[blocks.index(h) + 1:]:
+            lv = b.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}") if b.tag == q("p") else None
+            if b.tag == q("p") and not ptext(b).strip():
+                break
+            if lv is None or lv.get(q("val")) == "0":
+                break
+            body.append(b)
+        if not body:
+            return
+        _number_heading(h, body, num_id)
+        _mark_like_text(h)
+        for b in body:
+            ppr = b.find(q("pPr"))
+            for el in (ppr.findall(q("tabs")) if ppr is not None else []):
+                ppr.remove(el)
+            for r in runs(b):
+                kids = [k for k in r if k.tag != q("rPr")]
+                if kids and kids[0].tag == q("t") and (kids[0].text or "").startswith("\t"):
+                    kids[0].text = kids[0].text.lstrip("\t")
+                for k in kids:
+                    if k.tag == q("tab"):
+                        r.remove(k)
+                    elif k.tag == q("t") and not (k.text or "").strip():
+                        continue
+                    else:
+                        break
+                if ptext(b).strip():
+                    break
 
     def number_termination(self) -> None:
         """"הפסקת העבודה" numbered like the causes (user, 15.12.2026): the heading gets a number,
@@ -3298,6 +3343,7 @@ class Builder(PeriodSections, FrameworkSections):
         self.notice_law_quote()
         self.number_termination()
         self.number_causes()
+        self.number_remedies()
         emphasize_appendix_refs(self.doc.root)
         highlight_placeholders(self.doc.root)
         out = io.BytesIO()
