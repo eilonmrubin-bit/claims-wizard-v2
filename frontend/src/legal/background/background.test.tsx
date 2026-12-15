@@ -44,3 +44,12 @@ describe('normative background', () => {
     }
   });
 });
+
+describe('library sections', () => {
+  it('every topic is in a named section, once', async () => {
+    const { BACKGROUND_SECTIONS } = await import('./topics');
+    const all = BACKGROUND_SECTIONS.flatMap((s) => s.topics);
+    expect(new Set(all).size).toBe(all.length);
+    expect(new Set(all)).toEqual(new Set(Object.keys(LEGAL_TOPICS)));
+  });
+});

@@ -41,11 +41,13 @@ export function backgroundBody(topic: LegalTopicId): ReactNode {
   const industries = Object.entries(t.byIndustry ?? {}).filter(([, v]) => v.length > 0);
   return (
     <>
+      {sections.length > 0 && <p className="bg-kind">סיכום הפסיקה</p>}
       {sections.map((s) => (
         <Topic key={s.id} id={`${id}-${s.id}`} title={s.title}>{s.body}</Topic>
       ))}
       {(t.general.length > 0 || industries.length > 0) && (
         <Topic id={`${id}-rules`} title="הכללים שהתוכנה מחילה ומקורותיהם">
+          <div className="bg-rules-box">
           {t.general.length > 0 && ruleList(t.general)}
           {t.general.length > 0 && industries.length > 0 && (
             <p>בענפים שלהלן חלים כללים משלהם, במקום הכלל הכללי באותו עניין או בנוסף לו.</p>
@@ -56,6 +58,7 @@ export function backgroundBody(topic: LegalTopicId): ReactNode {
               {ruleList(items)}
             </div>
           ))}
+          </div>
         </Topic>
       )}
     </>

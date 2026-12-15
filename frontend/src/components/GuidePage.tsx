@@ -27,7 +27,7 @@ interface RefData {
 }
 
 /** One page of the guide: a chapter or a base-data section. */
-interface Page { id: string; title: string; group: string }
+interface Page { id: string; title: string; group: string; section?: string; caseLaw?: boolean }
 
 const FLASH_MS = 2400;
 
@@ -75,7 +75,7 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
   }, [open, data]);
 
   const pages: Page[] = useMemo(() => [
-    ...GUIDE_CHAPTERS.map((c) => ({ id: guideAnchor(c.id), title: c.title, group: c.group as string })),
+    ...GUIDE_CHAPTERS.map((c) => ({ id: guideAnchor(c.id), title: c.title, group: c.group as string, section: c.section, caseLaw: c.caseLaw })),
     ...(data?.sections ?? []).map((s) => ({ id: refAnchor(s.key), title: s.title, group: GUIDE_GROUPS[GUIDE_GROUPS.length - 1] as string })),
   ], [data]);
 
@@ -176,9 +176,11 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
               <div key={g} className="guide-index-group">
                 {!inLibrary && <div className="guide-index-head">{g}</div>}
                 <ul>
-                  {shown.filter((p) => p.group === g).map((p) => (
+                  {shown.filter((p) => p.group === g).map((p, i, arr) => (
                     <li key={p.id}>
-                      {link(p.id, p.title, 'guide-index-link')}
+                      {/* Library: a heading for each section of related topics */}
+                      {p.section && p.section !== arr[i - 1]?.section && <div className="guide-index-head bg-index-section">{p.section}</div>}
+                      {link(p.id, p.title, `guide-index-link${p.caseLaw ? ' has-case-law' : ''}`)}
                       {p.id === active && topics.length > 0 && (
                         <ul className="guide-index-topics">
                           {topics.map((t) => <li key={t.id}>{link(t.id, t.title, 'guide-index-topic')}</li>)}
@@ -194,8 +196,8 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
           <div className="guide-body" ref={bodyRef}>
             <div className="guide-sheet ref-page">
               {GUIDE_CHAPTERS.map((c) => (
-                <section key={c.id} id={guideAnchor(c.id)} data-guide-page className="guide-chapter" hidden={guideAnchor(c.id) !== active}>
-                  <div className="guide-crumb">{c.group}</div>
+                <section key={c.id} id={guideAnchor(c.id)} data-guide-page className={`guide-chapter${c.group === BACKGROUND_GROUP ? ' bg-chapter' : ''}`} hidden={guideAnchor(c.id) !== active}>
+                  <div className="guide-crumb">{c.section ? `${c.group} › ${c.section}` : c.group}</div>
                   <h2>{c.title}</h2>
                   {c.body}
                 </section>

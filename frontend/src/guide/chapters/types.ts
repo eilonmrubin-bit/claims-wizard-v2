@@ -9,5 +9,9 @@ export interface GuideChapter {
   id: string;
   title: string;
   group: GuideGroup;
+  /** A heading inside the group's index (the normative background library's sections). */
+  section?: string;
+  /** Marked in the index: the topic has a case-law summary (normative background). */
+  caseLaw?: boolean;
   body: ReactNode;
 }
