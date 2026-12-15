@@ -1,7 +1,8 @@
 /**
  * WeekPanel - Week day selection and shift configuration panel.
  * Used for Level A (weekly_simple) and Level B (cyclic) patterns.
- * Parts: weekPanel/useWeekEditor (state, shortcuts, menus), DayCell, DayEditPanel, ShiftRow, WeekActions.
+ * Parts: weekPanel/useWeekEditor (state, shortcuts, menus), DayCell, DayEditPanel (opens on the
+ * clicked day), ShiftRow, WeekActions.
  */
 
 import React from 'react';
@@ -113,7 +114,21 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
           </div>
         )}
         {[0, 1, 2, 3, 4, 5, 6].map((day) => (
-          <DayCell key={day} day={day} restDay={restDay} editor={editor} />
+          <DayCell
+            key={day}
+            day={day}
+            restDay={restDay}
+            editor={editor}
+            editPanel={selectedDay === day ? (
+              <DayEditPanel
+                day={day}
+                weekLabel={weekIndex !== undefined ? `שבוע ${weekIndex + 1}` : undefined}
+                inputMode={inputMode}
+                onInputModeChange={onInputModeChange}
+                editor={editor}
+              />
+            ) : null}
+          />
         ))}
       </div>
 
@@ -135,16 +150,6 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
         </div>
       )}
 
-      {/* Accordion edit panel */}
-      {selectedDay !== null && (
-        <DayEditPanel
-          key={selectedDay}
-          day={selectedDay}
-          inputMode={inputMode}
-          onInputModeChange={onInputModeChange}
-          editor={editor}
-        />
-      )}
     </div>
   );
 };
