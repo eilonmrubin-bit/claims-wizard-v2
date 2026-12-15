@@ -441,7 +441,7 @@ class TestSeveralPatterns:
         pats = [{**wp, "id": "p1", "end": "2023-03-31"}, {**wp, "id": "p2", "start": "2023-04-01"}]
         text = _text(_export(_computed_ssot(termination_reason="fired", work_patterns=pats)))
         assert "ככלל, עבד התובע חמישה ימים בשבוע ושעות העבודה הרגילות של התובע היו מהשעה 08:00 ועד לשעה 17:00 " \
-               "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (סה\"כ 8.5 שעות נטו)." in text
+               "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (וסה\"כ 8.5 שעות בכל יום)." in text
         assert "[שעת התחלה]" not in text
 
 
@@ -667,11 +667,12 @@ class TestPeriodWording:
               "per_day": {str(d): {"shifts": [same], "breaks": brk} for d in (1, 2, 5, 6)}}
         t = _weekly(wp)
         assert t.body == ("ארבעה ימים בשבוע ושעות העבודה הרגילות של התובע היו מהשעה 15:00 ועד לשעה 23:00 "
-                          "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (סה\"כ 7.5 שעות נטו)")
+                          "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (וסה\"כ 7.5 שעות בכל יום)")
         wp["per_day"]["5"] = wp["per_day"]["6"] = {"shifts": [{**same, "end_time": "22:00:00"}]}
         t = _weekly(wp)
         assert t.body == ("ארבעה ימים בשבוע: בימים ב'-ג' מהשעה 15:00 ועד לשעה 23:00 כשבאמצע קיבל הפסקת אוכל "
-                          "בת חצי שעה, ובימים ו'-ש' מהשעה 15:00 ועד לשעה 22:00 (סה\"כ 29 שעות נטו בשבוע)")
+                          "בת חצי שעה (וסה\"כ 7.5 שעות בכל יום), ובימים ו'-ש' מהשעה 15:00 ועד לשעה 22:00 "
+                          "(וסה\"כ 7 שעות בכל יום), ובסה\"כ 29 שעות נטו בשבוע")
         assert t.hours_short == "ב'-ג' 15:00-23:00, 30 דקות הפסקה; ו'-ש' 15:00-22:00"
 
     def test_real_gap_names_the_periods(self):
@@ -759,7 +760,8 @@ class TestPeriodWording:
             "cycle_length": 2, "cycle": [dict(wk, work_days=[0, 1, 2, 3, 4]), dict(wk, work_days=[0, 1, 2, 3, 4, 5])]}}]
         text = "\n".join(self._paras(work_patterns=[wp], pattern_sources=ps))
         assert ("ככלל, עבד התובע במחזור של שבועיים: בשבוע הראשון עבד חמישה ימים, בימים א'-ה', מהשעה 07:00 ועד "
-                "לשעה 16:00; ובשבוע השני עבד שישה ימים, בימים א'-ו', מהשעה 07:00 ועד לשעה 16:00 "
+                "לשעה 16:00 (וסה\"כ 9 שעות בכל יום); ובשבוע השני עבד שישה ימים, בימים א'-ו', מהשעה 07:00 ועד "
+                "לשעה 16:00 (וסה\"כ 9 שעות בכל יום) "
                 "(סה\"כ בממוצע כ-49.5 שעות נטו בשבוע).") in text
         assert "התובע עבד בממוצע כ-5.5 ימים בשבוע" in text
 
@@ -997,7 +999,7 @@ class TestSalaryWordingAllTypes:
         """5 days × 8 hours: no overtime, so no overtime sentence (user, 10.12.2026)."""
         paras = self._paras(dict(amount="40", type="hourly", net_or_gross="net"))
         assert "ככלל, עבד התובע חמישה ימים בשבוע ושעות העבודה הרגילות של התובע היו מהשעה 08:00 ועד לשעה 16:30 " \
-               "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (סה\"כ 8 שעות נטו)." in paras
+               "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (וסה\"כ 8 שעות בכל יום)." in paras
         assert not any(self.OT_SENTENCE in p for p in paras)
 
     def test_overtime_sentence_after_day_kinds(self):
