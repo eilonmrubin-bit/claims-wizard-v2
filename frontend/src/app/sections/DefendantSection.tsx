@@ -5,6 +5,7 @@ import type { EditorSectionProps } from '../types';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import { detectedNote, shownKind, useDetected } from './defendantKind';
+import DefendantPeriods, { withoutDefendant } from './DefendantPeriods';
 
 export type DefendantSectionProps = Pick<
   EditorSectionProps,
@@ -112,6 +113,12 @@ export default function DefendantSection({ formData, updateField, updateNestedFi
   const setMore = (next: DefendantDetails[]) => updateField('additional_defendants', next);
   const setOne = (i: number, key: keyof DefendantDetails, v: string) =>
     setMore(more.map((d, k) => (k === i ? { ...d, [key]: v } : d)));
+  const periods = formData.claim_document?.defendant_periods ?? [];
+  const setPeriods = (next: typeof periods) => updateNestedField('claim_document', 'defendant_periods', next);
+  const remove = (i: number) => {
+    setMore(more.filter((_, k) => k !== i));
+    if (periods.length) setPeriods(more.length > 1 ? withoutDefendant(periods, i + 1) : []);
+  };
 
   return (
     <>
@@ -132,7 +139,7 @@ export default function DefendantSection({ formData, updateField, updateNestedFi
           legacyGender={d.kind ? undefined : d.gender}
           onChange={(key, v) => setOne(i, key, v)}
           onKind={(k) => setOne(i, 'kind', k)}
-          onRemove={() => setMore(more.filter((_, k) => k !== i))}
+          onRemove={() => remove(i)}
         />
       ))}
       <Button
@@ -141,6 +148,9 @@ export default function DefendantSection({ formData, updateField, updateNestedFi
       >
         הוסף נתבע
       </Button>
+      {more.length > 0 && (
+        <DefendantPeriods all={[first, ...more]} periods={periods} onChange={setPeriods} />
+      )}
     </>
   );
 }
