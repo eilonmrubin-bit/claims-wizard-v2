@@ -1,0 +1,163 @@
+"""Amounts per group of defendants when different defendants employed in different periods
+(user, 15.12.2026; the office's sample claim: "מאת הנתבעים 1 ו-2: ... ; מאת הנתבעים 3-5: ...
+סכומים אלה חופפים").
+
+Input: claim_document.defendant_periods = [{"start", "end", "defendants": [pos, ...]}], where a
+position is the defendant's place in the form (0 = defendant_details, k = additional_defendants[k-1]).
+Dates outside every range belong to all the defendants.
+
+Each right is spread over the dates it was earned in (its monthly / yearly breakdown, only the
+part inside the claim period). A defendant's share of a right = the part of the right earned on
+dates the defendant employed the plaintiff, times the right's final amount (after deductions,
+which are thus shared in the same proportion). Defendants with the same share form one group.
+The groups' amounts may overlap; the total of the claim is never doubled.
+
+Rights not tied to dates: notice and unlawful dismissal from the defendants of the last day of
+work; §26, the notice law and unpaid wages from all the defendants.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+LAST_DAY_RIGHTS = ("prior_notice", "unlawful_dismissal")
+ALL_RIGHTS = ("section_26", "notice_law", "unpaid_wages")
+
+
+def _d(x) -> date | None:
+    if isinstance(x, date):
+        return x
+    try:
+        return date.fromisoformat(str(x)[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def _month_range(m) -> tuple[date, date]:
+    y, mo = int(m[0]), int(m[1])
+    start = date(y, mo, 1)
+    end = (date(y + (mo == 12), mo % 12 + 1, 1)) - timedelta(days=1)
+    return start, end
+
+
+def _overlap(a0: date, a1: date, b0: date, b1: date) -> int:
+    lo, hi = max(a0, b0), min(a1, b1)
+    return (hi - lo).days + 1 if hi >= lo else 0
+
+
+@dataclass
+class Range:
+    start: date
+    end: date
+    positions: frozenset[int]
+
+
+def ranges(cd: dict) -> list[Range]:
+    out = []
+    for r in cd.get("defendant_periods") or []:
+        if not isinstance(r, dict):
+            continue
+        a, b = _d(r.get("start")), _d(r.get("end"))
+        pos = frozenset(int(x) for x in r.get("defendants") or [] if str(x).lstrip("-").isdigit())
+        if a and b and a <= b and pos:
+            out.append(Range(a, b, pos))
+    return out
+
+
+def segments(ctx, rid: str) -> list[tuple[date, date, float]]:
+    """(start, end, amount) pieces of a right inside the claim period, by its breakdown."""
+    rr = (ctx.s.get("rights_results") or {}).get(rid) or {}
+    lim = (((ctx.s.get("limitation_results") or {}).get("per_right") or {}).get(rid) or {}).get("limitation_type_id") or "general"
+    out: list[tuple[date, date, float]] = []
+
+    def monthly(items, key):
+        for m in items or []:
+            if m.get("month") is None:
+                continue
+            a, b = _month_range(m["month"])
+            out.append((a, b, float(m.get(key) or 0) * ctx.frac(a, b, lim)))
+
+    if rid in ("overtime", "travel", "training_fund", "salary_completion", "seniority_bonus",
+               "annual_grant", "meal_money", "family_allowance", "meal_allowance"):
+        monthly(rr.get("monthly_breakdown"), "claim_amount")
+        if not out:
+            monthly(rr.get("monthly_breakdown"), "amount")
+    elif rid == "pension":
+        for m in rr.get("months") or []:
+            a = _d(m.get("month_start"))
+            if a:
+                a, b = _month_range((a.year, a.month))
+                out.append((a, b, float(m.get("month_value") or 0) * ctx.frac(a, b, lim)))
+    elif rid in ("vacation", "recreation"):
+        for y in rr.get("years") or []:
+            a, b = _d(y.get("year_start")), _d(y.get("year_end"))
+            if a and b:
+                out.append((a, b, float(y.get("claimable_value") or 0)))
+    elif rid == "holidays":
+        for y in rr.get("per_year") or []:
+            yr = int(y.get("year"))
+            out.append((date(yr, 1, 1), date(yr, 12, 31), float(y.get("claimable_claim") or y.get("total_claim") or 0)))
+    elif rid == "severance":
+        part = rr.get("full_severance") if rr.get("path") in ("full", "full_severance") else None
+        part = part or rr.get("required_contributions") or rr.get("full_severance") or {}
+        for m in part.get("base_monthly_detail") or []:
+            if m.get("month") is None:
+                continue
+            a, b = _month_range(m["month"])
+            out.append((a, b, float(m.get("amount") or 0)))
+    # clip to the employment
+    if ctx.first_day and ctx.last_day:
+        out = [(max(a, ctx.first_day), min(b, ctx.last_day), v) for a, b, v in out
+               if b >= ctx.first_day and a <= ctx.last_day]
+    return [s for s in out if s[2] > 0]
+
+
+def shares(ctx, rid: str, positions: list[int], rs: list[Range]) -> dict[int, float]:
+    """Each defendant (by position) → the share (0..1) of the right earned while employing."""
+    if rid in ALL_RIGHTS or not rs:
+        return {p: 1.0 for p in positions}
+    if rid in LAST_DAY_RIGHTS:
+        day = ctx.last_day
+        cover = set(positions)
+        if day:
+            inside = [r for r in rs if r.start <= day <= r.end]
+            if inside:
+                cover = set().union(*(r.positions for r in inside))
+        return {p: 1.0 if p in cover else 0.0 for p in positions}
+    segs = segments(ctx, rid)
+    total = sum(v for _, _, v in segs)
+    if total <= 0:
+        return {p: 1.0 for p in positions}
+    got = {p: 0.0 for p in positions}
+    for a, b, v in segs:
+        days = (b - a).days + 1
+        covered_by = {p: 0 for p in positions}
+        # days inside ranges: their defendants; days outside every range: all defendants
+        cur = a
+        while cur <= b:
+            inside = [r for r in rs if r.start <= cur <= r.end]
+            who = set().union(*(r.positions for r in inside)) if inside else set(positions)
+            for p in who:
+                if p in covered_by:
+                    covered_by[p] += 1
+            cur += timedelta(days=1)
+        for p in positions:
+            got[p] += v * covered_by[p] / days
+    return {p: got[p] / total for p in positions}
+
+
+def groups(ctx, rid: str, positions: list[int], rs: list[Range], amount: float) -> list[tuple[list[int], float]] | None:
+    """[(positions, amount)] when the defendants differ, else None (one line for all, as now).
+    Defendants with no share are left out."""
+    sh = shares(ctx, rid, positions, rs)
+    by_amount: dict[float, list[int]] = {}
+    for p in positions:
+        v = round(sh[p] * amount, 2)
+        if v > 0:
+            by_amount.setdefault(v, []).append(p)
+    if len(by_amount) == 1 and len(next(iter(by_amount.values()))) == len(positions):
+        return None
+    out = [(ps, v) for v, ps in by_amount.items()]
+    out.sort(key=lambda g: (-g[1], g[0][0]))
+    return out
