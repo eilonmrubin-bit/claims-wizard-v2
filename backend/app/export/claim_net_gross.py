@@ -18,7 +18,7 @@ def ref(letter: str | None = None) -> str:
 
 # The user's wording of the salary paragraph (15.12.2026); the letter is the Excel sheet's,
 # from the same numbering (excel_appendix.appendix_letters), never written by hand
-AGREEMENT = ("בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים מהשכר, לרבות מס הכנסה, "
+AGREEMENT = ("בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע, לרבות מס הכנסה, "
              "דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה")
 
 

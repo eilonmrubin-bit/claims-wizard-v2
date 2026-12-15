@@ -163,7 +163,7 @@ class TestClaimExport:
                                               "cycle_weeks": 8, "visit_groups": [{"id": "g", "nights_per_visit": 4, "count": 1}]}]}
         xml = _export(_computed_ssot(**data))
         paras = _paragraphs(xml)
-        line = ("התובע הולן באתרי הנתבעת והיה שב לביתו מדי כחודשיים. עלות נסיעות התובע לביתו עמדה על כ-1,700 ש\"ח "
+        line = ("התובע הולן באתרי הנתבעת והיה שב לביתו מדי כחודשיים. עלות נסיעות התובע לביתו עמדה על כ-1,700 ₪ "
                 "(הלוך ושוב) והוא נדרש לממנם על חשבונו.")
         i = paras.index(line)
         assert paras[i + 1].startswith("ככלל, עבד התובע")
@@ -201,7 +201,7 @@ class TestClaimExport:
         assert "התובע לן בדירה ששכר על חשבונו והיה שב לביתו מדי שבוע." in text["own"]
         assert 'אש"ל:' not in text["own"]
         assert "שב לביתו" not in text["home"] and 'אש"ל' not in text["home"] and "לן התובע" not in text["home"]
-        assert "התובע לן בביתו ונסע מדי יום מביתו לאתרי העבודה של הנתבעת וחזרה, ועל חשבונו." in text["home"]
+        assert "התובע לן בביתו ונסע מדי יום מביתו לאתרי העבודה של הנתבעת וחזרה, על חשבונו." in text["home"]
         travel = _paragraphs(_export(home))
         assert travel[travel.index("דמי נסיעות:") + 1].startswith("כמפורט בסעיף ")
 
@@ -209,10 +209,10 @@ class TestClaimExport:
         text = _text(_export(_computed_ssot(termination_reason="fired")))
         assert "שב לביתו" not in text
         # the form's default answer is "בביתו" (user, 13.12.2026)
-        assert "התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, ועל חשבונו." in text
+        assert "התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, על חשבונו." in text
         # a daily fare entered on the form (user, 13.12.2026)
         text = _text(_export(_computed_ssot(termination_reason="fired", industry="wood", travel_daily_fare=28.5)))
-        assert ("התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, בעלות יומית של 28.50 ₪, ועל חשבונו."
+        assert ("התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, בעלות יומית של 28.50 ₪, על חשבונו."
                 in text)
         assert ("בהתאם לסעיף 16 לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה במחירי התחבורה הציבורית, עד ארבע "
                 "נסיעות ביום, בסך 28.50 ₪ ליום עבודה, וסה\"כ:" in text)
@@ -441,7 +441,7 @@ class TestSeveralPatterns:
         pats = [{**wp, "id": "p1", "end": "2023-03-31"}, {**wp, "id": "p2", "start": "2023-04-01"}]
         text = _text(_export(_computed_ssot(termination_reason="fired", work_patterns=pats)))
         assert "ככלל, עבד התובע חמישה ימים בשבוע ושעות העבודה הרגילות של התובע היו מהשעה 08:00 ועד לשעה 17:00 " \
-               "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (סה\"כ 8.5 שעות נטו)." in text
+               "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (וסה\"כ 8.5 שעות בכל יום)." in text
         assert "[שעת התחלה]" not in text
 
 
@@ -667,11 +667,12 @@ class TestPeriodWording:
               "per_day": {str(d): {"shifts": [same], "breaks": brk} for d in (1, 2, 5, 6)}}
         t = _weekly(wp)
         assert t.body == ("ארבעה ימים בשבוע ושעות העבודה הרגילות של התובע היו מהשעה 15:00 ועד לשעה 23:00 "
-                          "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (סה\"כ 7.5 שעות נטו)")
+                          "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (וסה\"כ 7.5 שעות בכל יום)")
         wp["per_day"]["5"] = wp["per_day"]["6"] = {"shifts": [{**same, "end_time": "22:00:00"}]}
         t = _weekly(wp)
         assert t.body == ("ארבעה ימים בשבוע: בימים ב'-ג' מהשעה 15:00 ועד לשעה 23:00 כשבאמצע קיבל הפסקת אוכל "
-                          "בת חצי שעה, ובימים ו'-ש' מהשעה 15:00 ועד לשעה 22:00 (סה\"כ 29 שעות נטו בשבוע)")
+                          "בת חצי שעה (וסה\"כ 7.5 שעות בכל יום), ובימים ו'-ש' מהשעה 15:00 ועד לשעה 22:00 "
+                          "(וסה\"כ 7 שעות בכל יום), ובסה\"כ 29 שעות נטו בשבוע")
         assert t.hours_short == "ב'-ג' 15:00-23:00, 30 דקות הפסקה; ו'-ש' 15:00-22:00"
 
     def test_real_gap_names_the_periods(self):
@@ -759,7 +760,8 @@ class TestPeriodWording:
             "cycle_length": 2, "cycle": [dict(wk, work_days=[0, 1, 2, 3, 4]), dict(wk, work_days=[0, 1, 2, 3, 4, 5])]}}]
         text = "\n".join(self._paras(work_patterns=[wp], pattern_sources=ps))
         assert ("ככלל, עבד התובע במחזור של שבועיים: בשבוע הראשון עבד חמישה ימים, בימים א'-ה', מהשעה 07:00 ועד "
-                "לשעה 16:00; ובשבוע השני עבד שישה ימים, בימים א'-ו', מהשעה 07:00 ועד לשעה 16:00 "
+                "לשעה 16:00 (וסה\"כ 9 שעות בכל יום); ובשבוע השני עבד שישה ימים, בימים א'-ו', מהשעה 07:00 ועד "
+                "לשעה 16:00 (וסה\"כ 9 שעות בכל יום) "
                 "(סה\"כ בממוצע כ-49.5 שעות נטו בשבוע).") in text
         assert "התובע עבד בממוצע כ-5.5 ימים בשבוע" in text
 
@@ -868,7 +870,7 @@ class TestDailySalaryWording:
         assert "בפועל, השתכר התובע שכר יומי נטו של 500.00 ₪ ליום עבודה בן 7.75 שעות עבודה." in text
         # the net is grossed up per tax year (user, 13.12.2026), not by adding 12%
         # user's wording, 15.12.2026; the letter is the Excel gross-up sheet's
-        assert _has(text, "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים מהשכר, לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה, משכך, יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך של גילום, "
+        assert _has(text, "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע, לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה, משכך, יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך של גילום, "
                     "והכל כמפורט בתחשיב התובע המצורף ומסומן א'. לפיכך, עמד שכרו השעתי של התובע על 64.516 ₪ נטו לשעה, שכרו השעתי (ברוטו) על {N} ₪, שכרו היומי "
                     "(לפי 7.75 שעות עבודה) על {N} ₪ (ברוטו) ושכר יסוד חודשי (לפי 182 שעות) על {N} ₪ (ברוטו).")
         # the chapter "גילום שכר הנטו לשכר ברוטו" was removed (user, 15.12.2026)
@@ -952,7 +954,7 @@ class TestDailySalaryWording:
             "בימי ו': מהשעה 08:30 ועד לשעה 14:00 (וסה\"כ: 4.75 שעות עבודה ביום לאחר ניכוי הפסקות של 45 דקות).",
             # user's corrections, 12.12.2026: "רבות" only above 5 overtime hours a week (here 1.5)
             "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות במהלך חודשי עבודתו, עבורן לא קיבל תוספת שכר כדין.",
-            "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים מהשכר, לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה, משכך, לצרכי התביעה יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו "
+            "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע, לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה, משכך, לצרכי התביעה יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו "
             "שקיבל לשכר ברוטו בדרך של גילום, וכן על בסיס דפוס העבודה העיקרי בו עבד (קרי, עבודה "
             "בהיקף של 7.75 שעות ביום), והכל כמפורט בתחשיב התובע המצורף ומסומן א'.",
             paras[k + 6],
@@ -997,7 +999,7 @@ class TestSalaryWordingAllTypes:
         """5 days × 8 hours: no overtime, so no overtime sentence (user, 10.12.2026)."""
         paras = self._paras(dict(amount="40", type="hourly", net_or_gross="net"))
         assert "ככלל, עבד התובע חמישה ימים בשבוע ושעות העבודה הרגילות של התובע היו מהשעה 08:00 ועד לשעה 16:30 " \
-               "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (סה\"כ 8 שעות נטו)." in paras
+               "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (וסה\"כ 8 שעות בכל יום)." in paras
         assert not any(self.OT_SENTENCE in p for p in paras)
 
     def test_overtime_sentence_after_day_kinds(self):
@@ -1852,3 +1854,50 @@ class TestClaimReview1512:
         assert "פוטר התובע" not in text and "נסיבות הפיטורין" not in text
         assert "הופסקה עבודתו של התובע" in text
         assert "עובד שעבד ברציפות שנה אחת לפחות אצל מעביד אחד ופוטר" not in text
+
+
+class TestClaimReview1512b:
+    """User's comments of 15.12.2026 (afternoon)."""
+
+    def test_finish_sentence(self):
+        from app.export.claim_docx import finish_sentence
+        assert finish_sentence('הנתבע נותר חב לתובע שכר עבודה של 1,400 ש"ח') == \
+            "הנתבע נותר חב לתובע שכר עבודה של 1,400 ₪."
+        assert finish_sentence("כך היה:") == "כך היה:"
+        assert finish_sentence("שולם 300ש״ח.") == "שולם 300 ₪."
+
+    def test_period_name_bold_and_marked_appendix(self):
+        import xml.etree.ElementTree as ET
+        from app.export.claim_docx import q, emphasize_appendix_refs, ptext
+        W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        root = ET.fromstring(
+            f'<w:body xmlns:w="{W}"><w:p><w:r><w:t>מיום 1 (להלן: "התקופה הראשונה");</w:t></w:r></w:p>'
+            f'<w:p><w:r><w:t>והכל כמפורט בתחשיב התובע המצורף ומסומן א\'.</w:t></w:r></w:p></w:body>')
+        emphasize_appendix_refs(root)
+        p1, p2 = root.findall(q("p"))
+        bold = [r.find(q("t")).text for r in p1.iter(q("r")) if r.find(f"{q('rPr')}/{q('b')}") is not None]
+        assert bold == ["התקופה הראשונה"]
+        assert all(r.find(f"{q('rPr')}/{q('u')}") is None for r in p1.iter(q("r")))
+        emph = [r.find(q("t")).text for r in p2.iter(q("r")) if r.find(f"{q('rPr')}/{q('u')}") is not None]
+        assert emph == ["ומסומן א'"]
+        assert ptext(p1) == 'מיום 1 (להלן: "התקופה הראשונה");'
+
+
+class TestTerminationNumbering:
+    def test_termination_section_is_graded(self):
+        import zipfile, io
+        d = create_valid_input()
+        d["termination_reason"] = "fired"
+        d["claim_document"] = {"termination_details": "פרט אחד"}
+        r = client.post("/calculate", json=d)
+        x = zipfile.ZipFile(io.BytesIO(client.post("/export/claim", json={"ssot": r.json()["ssot"]}).content)) \
+            .read("word/document.xml").decode()
+        paras = re.findall(r"<w:p[ >].*?</w:p>", x, re.S)
+        txt = lambda p: "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", p))
+        lvl = lambda p: (re.search(r'<w:ilvl w:val="(\d)"', p) or [None, None])[1]
+        i = next(k for k, p in enumerate(paras) if txt(p).startswith("הפסקת העבודה"))
+        assert lvl(paras[i]) == "0"
+        j = next(k for k in range(i + 1, len(paras)) if txt(paras[k]).startswith("המסגרת הנורמטיבית"))
+        assert lvl(paras[j]) == "0"
+        body = [p for p in paras[i + 1:j] if txt(p).strip()]
+        assert body and all(lvl(p) == "1" for p in body)
