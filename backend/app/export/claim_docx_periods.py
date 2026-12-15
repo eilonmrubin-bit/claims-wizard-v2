@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
-from app.export.claim_net_gross import REF as GROSS_UP_REF, is_fixed, net_basis
+from app.export.claim_net_gross import calc_ref, is_fixed, net_basis
 from app.export.claim_salary import EMPH_CLOSE, EMPH_OPEN, SalarySection, salary_section
 from app.export.claim_periods import (
     ORDINALS, Run, Timeline, absence_divisor, approx, fmt_date, hours_inline, in_period, money, num, period_name, salary_change, salary_full, salary_short, scope_txt,
@@ -165,7 +165,8 @@ class PeriodSections:
         if len(runs) != 1 or len(pats) != 1:
             return None
         b = runs[0].blocks[0]
-        return salary_section(b.tier, self._tier_records(b.tier), b.pattern, tl.sources)
+        return salary_section(b.tier, self._tier_records(b.tier), b.pattern, tl.sources,
+                              self.c.letters.get("net_gross"))
 
     def salary_text(self) -> str | None:
         tl = self.tl
@@ -273,7 +274,8 @@ class PeriodSections:
                 basis = f" (לפי {num(unit_h)} שעות למשמרת)"
             elif typ == "monthly":
                 basis = " (לפי 182 שעות)"
-            items.append(f"{tl.lead(k)} – {money(float(t.get('amount') or 0))} ₪{net} {unit.get(typ, '')}{basis}"
+            from app.export.claim_salary import E as _E  # the wage bold + underlined (user, 15.12.2026)
+            items.append(f"{tl.lead(k)} – {_E(money(float(t.get('amount') or 0)) + ' ₪' + net)} {unit.get(typ, '')}{basis}"
                          + (";" if k == 0 else "."))
         # One sentence with every value of each period (user, 12.12.2026), as for one salary:
         # "משכך, עמד שכרו של התובע בתקופה הראשונה על X ₪ נטו לשעה, שכרו השעתי (ברוטו) על Y ₪, ..."
@@ -300,7 +302,10 @@ class PeriodSections:
             body = ", ".join(vals[:-1]) + " ו" + vals[-1]
             per.append(f"{in_period(k)} על {body}")
         text = "משכך, עמד שכרו של התובע " + per[0] + "; ו" + per[1] + "."
-        after = ([net_basis(self.c.s.get("period_month_records")) + ". " + text] if any_net else [text])
+        pmr = self.c.s.get("period_month_records")
+        if any_net and not is_fixed(pmr):  # the net-basis sentence already says "משכך" (user, 15.12.2026)
+            text = "לפיכך" + text[len("משכך"):]
+        after = ([net_basis(pmr, self.c.letters.get("net_gross")) + ". " + text] if any_net else [text])
         return lead, items, after
 
     def hours_list(self) -> tuple[str, list[str]] | None:
@@ -330,7 +335,8 @@ class PeriodSections:
             # no parentheses (user, 12.12.2026)
             fixed = is_fixed(self.c.s.get("period_month_records"))
             net_txt = ((", ובתקופות בהן השתכר שכר נטו הוסיף התובע 12% לשכר זה. בטבלה" if fixed else
-                        f", ובתקופות בהן השתכר שכר נטו גולם השכר לשכר ברוטו {GROSS_UP_REF}. בטבלה")
+                        f", ובתקופות בהן השתכר שכר נטו גולם השכר לשכר ברוטו, "
+                        f"{calc_ref(self.c.letters.get('net_gross'))}. בטבלה")
                        if any(b.tier.get("net_or_gross") == "net" for b in tl.blocks) else ", ובטבלה")
             intro = clone_para(sal, [(
                 "תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו. התובע יבסס תביעתו על ערכי ברוטו"
@@ -366,7 +372,7 @@ class PeriodSections:
         def sub_items(proto, lines):
             out = []
             for x in lines:
-                item = clone_para(proto, [(x, first_rpr(proto))])
+                item = clone_para(proto, emph_segments(x, first_rpr(proto)))
                 lvl = item.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
                 if lvl is not None:
                     lvl.set(q("val"), "1")  # א., ב. under the lead-in

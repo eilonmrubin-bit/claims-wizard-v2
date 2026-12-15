@@ -34,7 +34,6 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from app.export.claim_docx_periods import PeriodSections
-from app.export.claim_net_gross import net_gross_section
 from app.export.claim_framework import FrameworkSections
 from app.modules.salary_conversion import get_minimum_wage
 from app.export import claim_defendants
@@ -370,6 +369,79 @@ def level0_number(p: ET.Element) -> str | None:
     return nid.get(q("val"))
 
 
+_RPR_ORDER = ("rStyle", "rFonts", "b", "bCs", "i", "iCs", "caps", "smallCaps", "strike", "dstrike", "outline",
+              "shadow", "emboss", "imprint", "noProof", "snapToGrid", "vanish", "webHidden", "color", "spacing",
+              "w", "kern", "position", "sz", "szCs", "highlight", "u", "effect", "bdr", "shd", "fitText",
+              "vertAlign", "rtl", "cs", "em", "lang", "eastAsianLayout", "specVanish", "oMath")
+
+
+def _order_rpr(rpr: ET.Element) -> None:
+    """Children of a run's properties in the schema's order (Word rejects other orders)."""
+    rank = {q(t): i for i, t in enumerate(_RPR_ORDER)}
+    kids = sorted(list(rpr), key=lambda k: rank.get(k.tag, len(rank)))
+    for k in list(rpr):
+        rpr.remove(k)
+    rpr.extend(kids)
+
+
+APPENDIX_REF = re.compile(r"ב?נספח [א-ת]['׳]")
+
+
+def _emphasize_in(p: ET.Element, pattern: re.Pattern, last_only: bool = False) -> bool:
+    """Bold + underline the matches of pattern in p's runs (a run is split around each match).
+    last_only: only the paragraph's last match. True when something matched."""
+    from app.export.claim_docx_periods import emph_rpr
+    spots = []
+    for parent in [p] + list(p.iter(q("hyperlink"))) + list(p.iter(q("fldSimple"))):
+        for r in [c for c in list(parent) if c.tag == q("r")]:
+            t = r.find(q("t"))
+            kids = [c for c in r if c.tag != q("rPr")]
+            if t is None or len(kids) != 1 or not t.text:
+                continue
+            for m in pattern.finditer(t.text):
+                spots.append((parent, r, m))
+    if last_only:
+        spots = spots[-1:]
+    done = False
+    by_run: dict = {}
+    for parent, r, m in spots:
+        by_run.setdefault(id(r), (parent, r, []))[2].append(m)
+    for parent, r, ms in by_run.values():
+        rpr = r.find(q("rPr"))
+        if rpr is not None and rpr.find(q("b")) is not None and rpr.find(q("u")) is not None:
+            done = True
+            continue
+        text, pieces, pos = r.find(q("t")).text, [], 0
+        for m in ms:
+            if m.start() > pos:
+                pieces.append((text[pos:m.start()], rpr))
+            pieces.append((m.group(0), emph_rpr(rpr)))
+            pos = m.end()
+        if pos < len(text):
+            pieces.append((text[pos:], rpr))
+        i = list(parent).index(r)
+        parent.remove(r)
+        for k, (txt, rp) in enumerate(pieces):
+            nr = ET.Element(q("r"), dict(r.attrib))
+            if rp is not None:
+                nr.append(copy.deepcopy(rp))
+            nt = ET.SubElement(nr, q("t"))
+            nt.text = txt
+            nt.set(f"{{{XML_NS}}}space", "preserve")
+            parent.insert(i + k, nr)
+        done = True
+    return done
+
+
+def emphasize_appendix_refs(root: ET.Element) -> None:
+    """"בנספח ג'" bold + underlined wherever the claim cites an appendix (user, 15.12.2026)."""
+    for p in list(root.iter(q("p"))):
+        _emphasize_in(p, APPENDIX_REF)
+
+
+AMOUNT = re.compile(r"\d[\d,]*\.\d{2}\s?₪")
+
+
 def first_rpr(p: ET.Element) -> ET.Element | None:
     for r in runs(p):
         t = r.find(q("t"))
@@ -430,7 +502,7 @@ class Doc:
 
 # Section headings in the template, in order (prefix match)
 HEADINGS = OrderedDict([
-    ("unpaid_wages", "השלמת שכר - שכר החודשים"),
+    ("unpaid_wages", "השלמת שכר - שכר "),  # "שכר החודשים [חודשים]" in the template, "שכר עבודה" after export
     ("overtime", "השלמת שכר - שעות נוספות"),
     ("prior_notice", "הודעה מוקדמת:"),
     ("severance", "פיצויי פיטורים:"),
@@ -765,7 +837,7 @@ class Builder(PeriodSections, FrameworkSections):
         fill(root, label, df.get("id_number"))
         fill(root, "כתובת הנתבעת", df.get("address"))
         fill(root, "סכום התביעה", money(c.total()))
-        names = [RIGHT_LABELS[r][0] for r in c.included()]
+        names = [self.right_label(r)[0] for r in c.included()]
         extra = []
         if c.included():
             extra.append("הלנת שכר")
@@ -889,6 +961,7 @@ class Builder(PeriodSections, FrameworkSections):
                 "fired": "פיטרה הנתבעת את התובע",
                 "resigned_as_fired": "התפטר התובע בנסיבות המזכות אותו בפיצויי פיטורים",
                 "resigned": "התפטר התובע",
+                "other_stop": "הופסקה עבודתו של התובע",
             }.get(c.termination or ""))
             if c.months == 0:
                 replace_text_in_para(p, "כ-[מס' חודשים] חודשים", "פחות מחודש")
@@ -919,6 +992,9 @@ class Builder(PeriodSections, FrameworkSections):
         if p is None:
             return
         lines = []
+        if c.termination == "other_stop" and c.last_day and (c.last_day.year, c.last_day.month) == (2023, 10):
+            # stopped by the war, not dismissed (user, 15.12.2026)
+            lines.append("עבודת התובע הופסקה בשל מלחמת חרבות ברזל, בנסיבות שאינן תלויות בתובע או בנתבעת.")
         if c.termination == "fired" and c.last_day and (c.last_day.year, c.last_day.month) == (2023, 10):
             how = [x for x, on in (("ללא הודעה מוקדמת", c.no_prior_notice), ("מבלי שנערך שימוע כדין", c.no_hearing)) if on]
             lines += ["עבודת התובע הופסקה בשל מלחמת חרבות ברזל.",
@@ -1376,7 +1452,11 @@ class Builder(PeriodSections, FrameworkSections):
             fill(p, "השלמת פיצויים", money(float(r.get("after_deductions") or 0)))
             if ded <= 0.005:
                 replace_text_in_para(p, "להשלמת פיצויי פיטורים בשיעור כולל של", "לפיצויי פיטורים בסך כולל של")
-        if c.termination == "resigned":
+            if (c.rr.get("severance") or {}).get("path") == "contributions":
+                # the order's contributions, not severance under the law (resigned / other stop)
+                replace_text_in_para(p, "לפיצויי פיטורים בסך כולל של", "להפרשות לפיצויים בסך כולל של")
+                replace_text_in_para(p, "להשלמת פיצויי פיטורים בשיעור כולל של", "להשלמת הפרשות לפיצויים בסך כולל של")
+        if c.termination in ("resigned", "other_stop"):
             p = self.para_in(body, "נוכח נסיבות הפיטורין")
             self.doc.remove(p)
 
@@ -1657,7 +1737,7 @@ class Builder(PeriodSections, FrameworkSections):
             months = (c.last_day.year - start.year) * 12 + (c.last_day.month - start.month) + 1
         p = self.para_in(body, "התובע פוטר מעבודתו")
         if p is not None:
-            if c.termination == "resigned":
+            if c.termination in ("resigned", "other_stop"):
                 replace_text_in_para(p, "התובע פוטר מעבודתו במהלך", "עבודת התובע הסתיימה במהלך")
             if c.last_day:
                 fill(p, "חודש הסיום", month_name(c.last_day))
@@ -1757,6 +1837,27 @@ class Builder(PeriodSections, FrameworkSections):
             return None
         when = PERIOD if c.barred() else "במהלך כל תקופת עבודתו"
         return f"התובע עבד בממוצע כ-{num(avg, 1)} ימים בשבוע {when}."
+
+    DAY_NAMES = {"Sunday": "ראשון", "Monday": "שני", "Tuesday": "שלישי", "Wednesday": "רביעי",
+                 "Thursday": "חמישי", "Friday": "שישי", "Saturday": "שבת"}
+
+    def holidays_table(self, per_year: list[dict]) -> ET.Element | None:
+        """The holidays claimed, by date (user, 15.12.2026): the claim period only, those that
+        did not fall on a rest day; the election day per year. No legal source in the table."""
+        rows: list[list[str]] = []
+        for y in per_year:
+            hs = [x for x in y.get("holidays") or [] if x.get("entitled")]
+            for k, x in enumerate(sorted(hs, key=lambda x: x.get("gregorian_date") or "")):
+                g = d(x.get("gregorian_date"))
+                rows.append([str(y["year"]) if k == 0 else "", x.get("name") or "",
+                             fmt_date(g) if g else "", self.DAY_NAMES.get(x.get("day_of_week") or "", "")])
+            if y.get("election_day_entitled"):
+                share = float(y.get("_ef") or 1)
+                rows.append(["" if hs else str(y["year"]),
+                             "יום בחירה" + ("" if share >= 1 - 1e-9 else f" (חלק יחסי: {share:.2f})"), "", ""])
+        if not rows:
+            return None
+        return self.build_table(["שנה", "החג", "תאריך", "יום בשבוע"], [900, 2600, 1300, 1200], rows)
 
     def holidays_check_sentence(self, per_year: list[dict], due: float) -> str:
         """ "מבדיקה שערך התובע בלוח השנה העברי עולה כי במהלך התקופה הרלוונטית זכאי הוא ל-X ימי חג
@@ -1862,6 +1963,10 @@ class Builder(PeriodSections, FrameworkSections):
             # the days counted above less those on the rest days: 68 - 15 = 53 (Yasser)
             due = considered + sum(1 for y in per_year if y.get("election_day_entitled")) - fell_count
             self._set_text(p104, self.holidays_check_sentence(per_year, due))
+            tbl = self.holidays_table(per_year)
+            if tbl is not None:
+                self._set_text(p104, ptext(p104)[:-1] + ", ואלה הם:")
+                self.doc.insert_after(p104, [tbl])
         if p105 is not None:
             self.doc.remove(p105)
         p = self.para_in(body, "משכך זכאי התובע לדמי חגים")
@@ -2221,6 +2326,8 @@ class Builder(PeriodSections, FrameworkSections):
         c, dd = self.c, self.doc
         unpaid = [(rid, what, head) for rid, what, head in self.NOT_PAID
                   if c.claimed(rid) and float(c.per_right.get(rid, {}).get("deduction_amount") or 0) <= 0.005]
+        if (c.rr.get("severance") or {}).get("path") == "contributions":  # resigned / other stop
+            unpaid = [(rid, "הפרשות לפיצויים" if rid == "severance" else what, head) for rid, what, head in unpaid]
         if not unpaid:
             return
         paren = " (למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" if self.payslip_component() else ""
@@ -2246,13 +2353,30 @@ class Builder(PeriodSections, FrameworkSections):
             if b.tag == q("tbl") and anchor is not None and ptext(anchor).startswith("תנאי עבודתו של התובע השתנו"):
                 anchor = b
                 break
-            if b.tag == q("p") and t.startswith(("בפועל, השתכר", "שכרו של התובע נקבע", "תנאי עבודתו של התובע השתנו")):
+            if b.tag == q("p") and t.startswith(("בפועל, השתכר", "שכרו של התובע נקבע", "שכרו של התובע השתנה",
+                                                 "תנאי עבודתו של התובע השתנו")):
                 anchor = b
                 if not t.startswith("תנאי עבודתו"):
                     break
         if anchor is None:
             return
-        proto = anchor if anchor.tag == q("p") else dd.starts("תנאי עבודתו של התובע השתנו")
+        # A salary that changed is a lead-in with sub-items (א., ב.) and a closing "משכך, עמד
+        # שכרו..." line: the sentence comes after all of them (user, 15.12.2026).
+        lead_p = anchor
+        if anchor.tag == q("p") and not ptext(anchor).startswith("תנאי עבודתו"):
+            i = dd.blocks.index(anchor) + 1
+            while i < stop:
+                b = dd.blocks[i]
+                lvl = b.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}") if b.tag == q("p") else None
+                if lvl is not None and lvl.get(q("val")) != "0":
+                    anchor = b
+                elif b.tag == q("p") and "משכך, עמד שכרו של התובע" in ptext_all(b):
+                    anchor = b
+                    break
+                else:
+                    break
+                i += 1
+        proto = lead_p if lead_p.tag == q("p") else dd.starts("תנאי עבודתו של התובע השתנו")
         words = [w for _, w, _ in unpaid]
         lst = words[0] if len(words) == 1 else ", ".join(words[:-1]) + " ו" + words[-1]
         text = ('מעבר לשכר הנ"ל לא קיבל התובע כל תוספת ו/או זכות סוציאלית כנדרש בצווי ההרחבה ובחוק. '
@@ -2502,6 +2626,181 @@ class Builder(PeriodSections, FrameworkSections):
                 body = ts[-1].text.rstrip()
                 ts[-1].text = (body[:-1] if body.endswith(".") else body) + f" ({ref})."
 
+    def notice_law_quote(self) -> None:
+        """The quoted §5(ב) of the notice law (user, 15.12.2026: neat layout): both clauses one
+        block, the same indent, bold and not italic, the quote marks around the whole quote.
+        In the template clause (1) shares a paragraph with a text box and (2) has its own indent."""
+        dd = self.doc
+        p2 = dd.find(lambda t: "(2)" in t and "פיצויים לדוגמה כאמור בפסקה (1)" in t)
+        if p2 is None:
+            return
+        k = dd.blocks.index(p2)
+        host = next((b for b in reversed(dd.blocks[max(0, k - 3):k])
+                     if b.tag == q("p") and "מצא בית הדין לעבודה כי המעביד" in ptext_all(b)), None)
+        if host is None:
+            return
+        c1 = c2 = None
+        for r in list(host):
+            if r.tag != q("r"):
+                continue
+            t = "".join(x.text or "" for x in r.findall(q("t")))
+            if "מצא בית הדין לעבודה" in t:
+                c1 = " ".join(x.text.strip() for x in r.findall(q("t")) if x.text)
+                host.remove(r)
+            elif not t.strip() and r.find(q("tab")) is not None and r.find(f".//{q('txbxContent')}") is None:
+                host.remove(r)
+        c2 = " ".join(x.text.strip() for x in p2.iter(q("t")) if x.text)
+        if not c1:
+            return
+        c1 = c1.replace('"(1) ', "(1) ").strip()
+        c2 = c2.replace('"', "").strip()
+        lead = next((b for b in reversed(dd.blocks[max(0, k - 4):k]) if b.tag == q("p")
+                     and ptext(b).strip().startswith('עפ"י הוראת סעיף 5 (ב) לחוק הודעה לעובד')), None)
+        if lead is not None and not ptext(lead).rstrip().endswith(":"):
+            ts = [x for x in lead.iter(q("t")) if x.text]
+            ts[-1].text = ts[-1].text.rstrip() + ":"
+        ppr = p2.find(q("pPr"))
+        for tag in ("ind", "jc"):
+            el = ppr.find(q(tag))
+            if el is not None:
+                ppr.remove(el)
+        prp = ppr.find(q("rPr"))
+        at = list(ppr).index(prp) if prp is not None else len(ppr)
+        ppr.insert(at, ET.Element(q("jc"), {q("val"): "both"}))
+        ppr.insert(at, ET.Element(q("ind"), {q("left"): "720", q("right"): "1080"}))
+        rpr = copy.deepcopy(runs(p2)[0].find(q("rPr")))
+        for el in list(rpr):
+            if el.tag in (q("i"), q("iCs")):
+                rpr.remove(el)
+        if prp is not None:
+            for el in list(prp):
+                if el.tag in (q("i"), q("iCs")):
+                    prp.remove(el)
+        new = [clone_para(p2, [('"' + c1, rpr)]), clone_para(p2, [(c2.rstrip(" .") + '."', rpr)])]
+        dd.insert_after(p2, new)
+        dd.remove(p2)
+        if not ptext(host).strip() and host.find(f".//{q('txbxContent')}") is None:
+            dd.remove(host)
+
+    def number_causes(self) -> None:
+        """The causes chapter (user, 15.12.2026): every cause's heading carries a number ("20.
+        השלמת שכר") and the paragraphs under it letters (א., ב.). In the template the first
+        causes have an unnumbered heading and numbered paragraphs: those move one level down."""
+        dd = self.doc
+        start = dd.starts("העילות:")
+        if start is None:
+            return
+        blocks = dd.blocks
+        i = blocks.index(start) + 1
+        stop = next((k for k in range(i, len(blocks)) if blocks[k].tag == q("p")
+                     and ptext(blocks[k]).strip().startswith(("סעדים כספיים", "סך חובותיה של הנתבעת"))), len(blocks))
+        num_id = None
+        for b in blocks:
+            nid = b.find(f"{q('pPr')}/{q('numPr')}/{q('numId')}") if b.tag == q("p") else None
+            if nid is not None:
+                num_id = nid.get(q("val"))
+                break
+        if num_id is None:
+            return
+
+        def is_heading(b: ET.Element) -> bool:
+            t = ptext(b).strip()
+            if b.tag != q("p") or not t or len(t) > 80:
+                return False
+            rs = [r for r in runs(b) if (r.find(q("t")) is not None and (r.find(q("t")).text or "").strip())]
+            lv = lvl_of(b)
+            return bool(rs) and (lv is None or lv.get(q("val")) == "0") and \
+                rs[0].find(f"{q('rPr')}/{q('b')}") is not None and rs[0].find(f"{q('rPr')}/{q('u')}") is not None
+
+        def lvl_of(b: ET.Element):
+            return b.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}") if b.tag == q("p") else None
+
+        sections: list[list[ET.Element]] = []
+        for b in blocks[i:stop]:
+            if is_heading(b):
+                sections.append([b])
+            elif sections:
+                sections[-1].append(b)
+        for sec in sections:
+            h, body = sec[0], sec[1:]
+            if lvl_of(h) is None:
+                ppr = h.find(q("pPr"))
+                if ppr is None:
+                    ppr = ET.Element(q("pPr"))
+                    h.insert(0, ppr)
+                st = ppr.find(q("pStyle"))
+                if st is not None:
+                    ppr.remove(st)
+                ind = ppr.find(q("ind"))
+                if ind is not None:
+                    ppr.remove(ind)
+                np_ = ET.Element(q("numPr"))
+                ET.SubElement(np_, q("ilvl")).set(q("val"), "0")
+                ET.SubElement(np_, q("numId")).set(q("val"), num_id)
+                ppr.insert(0, np_)
+            elif lvl_of(h).get(q("val")) != "0":
+                continue
+            # paragraphs numbered like the heading go one level down (20. → א.)
+            if any(lvl_of(b) is not None and lvl_of(b).get(q("val")) == "0" for b in body):
+                for b in body:
+                    lv = lvl_of(b)
+                    if lv is not None:
+                        lv.set(q("val"), str(int(lv.get(q("val"))) + 1))
+            for r in h.iter(q("r")):  # every cause heading the same 13 pt
+                rpr = r.find(q("rPr"))
+                if rpr is None:
+                    rpr = ET.Element(q("rPr"))
+                    r.insert(0, rpr)
+                for tag in ("sz", "szCs"):
+                    el = rpr.find(q(tag))
+                    if el is None:
+                        el = ET.SubElement(rpr, q(tag))
+                    el.set(q("val"), "26")
+                _order_rpr(rpr)
+            # body text 12 pt; only a bold amount may stay 13 (user, 15.12.2026)
+            for b in body:
+                for r in b.iter(q("r")):
+                    rpr = r.find(q("rPr"))
+                    t = "".join(x.text or "" for x in r.iter(q("t")))
+                    if rpr is None or not t.strip():
+                        continue
+                    amount = rpr.find(q("b")) is not None and re.search(r"\d", t) is not None
+                    for tag in ("sz", "szCs"):
+                        el = rpr.find(q(tag))
+                        if el is not None and int(el.get(q("val")) or 24) > (26 if amount else 24):
+                            el.set(q("val"), "26" if amount else "24")
+            # the amount of the cause, bold + underlined in every section (user, 15.12.2026): the
+            # last amount of the section's bottom line
+            bottom = next((b for b in reversed(body) if b.tag == q("p") and AMOUNT.search(ptext(b))), None)
+            if bottom is not None:
+                _emphasize_in(bottom, AMOUNT, last_only=True)
+            # a calculation line under a lettered paragraph gets the next level (i., ii.)
+            last = None
+            for b in body:
+                lv = lvl_of(b)
+                if lv is not None:
+                    last = int(lv.get(q("val")))
+                    continue
+                t = ptext(b).strip()
+                if b.tag != q("p") or last is None or last < 1 or " = " not in t or "₪" not in t \
+                        or t.startswith(('סה"כ', "סה״כ")):
+                    continue
+                ppr = b.find(q("pPr"))
+                if ppr is None:
+                    ppr = ET.Element(q("pPr"))
+                    b.insert(0, ppr)
+                for tag in ("pStyle", "ind", "tabs", "jc"):
+                    el = ppr.find(q(tag))
+                    if el is not None:
+                        ppr.remove(el)
+                np_ = ET.Element(q("numPr"))
+                ET.SubElement(np_, q("ilvl")).set(q("val"), str(min(last + 1, 2)))
+                ET.SubElement(np_, q("numId")).set(q("val"), num_id)
+                ppr.insert(0, np_)
+                for r in runs(b):  # the template's leading tabs pushed the line in by hand
+                    for tab in r.findall(q("tab")):
+                        r.remove(tab)
+
     def manual_sections(self) -> None:
         c = self.c
         fields = {"unpaid_wages": 'סה"כ השלמת שכר', "prior_notice": "סכום הודעה מוקדמת",
@@ -2515,6 +2814,8 @@ class Builder(PeriodSections, FrameworkSections):
                 continue
             for p in body:
                 fill(p, fields[key], money(c.manual[key]))
+            if key == "unpaid_wages":
+                self.unpaid_wages_text(h, body)
             if key == "prior_notice":
                 self.prior_notice_text(body)
             if key == "unlawful_dismissal":
@@ -2534,6 +2835,25 @@ class Builder(PeriodSections, FrameworkSections):
         t = runs(p)[0].find(q("t"))
         t.text = text
         t.set(f"{{{XML_NS}}}space", "preserve")
+
+    def unpaid_wages_text(self, h: ET.Element, body: list[ET.Element]) -> None:
+        """Unpaid wages (user, 15.12.2026): the form asks only for the amount, so the section is
+        written in general terms, without the months, days, daily wage and travel placeholders."""
+        from app.export.claim_docx_periods import emph_segments
+        from app.export.claim_salary import E
+        replace_text_in_para(h, "שכר החודשים [חודשים]", "שכר עבודה")
+        p = self.para_in(body, "כאמור לעיל, הלינה הנתבעת")
+        if p is not None:
+            self._set_text(p, "כאמור לעיל, הלינה הנתבעת את שכר עבודתו של התובע.")
+        p = self.para_in(body, "בנוסף לא השיבה הנתבעת לתובע את דמי הנסיעה")
+        if p is not None:
+            self.doc.remove(p)
+        p = self.para_in(body, "משכך, זכאי התובע להשלמת שכר")
+        if p is not None:
+            rpr = first_rpr(p)
+            self.doc.insert_before(p, [clone_para(p, emph_segments(
+                'משכך, זכאי התובע להשלמת שכר וסה"כ: ' + E(f"{money(self.c.manual['unpaid_wages'])} ₪") + ".", rpr))])
+            self.doc.remove(p)
 
     def prior_notice_text(self, body: list[ET.Element]) -> None:
         """User's father, 10.12.2026: 'כאמור לעיל פוטר התובע ללא הודעה מוקדמת.' / 'משכך זכאי
@@ -2644,6 +2964,13 @@ class Builder(PeriodSections, FrameworkSections):
             for k, el in enumerate(new):
                 parent.insert(i + k, el)
 
+    def right_label(self, rid: str) -> tuple[str, str]:
+        """The component's name in "מהות התביעה" and in the summary; severance by contributions
+        only (resigned / other stop) is "הפרשות לפיצויים" (user, 15.12.2026)."""
+        if rid == "severance" and (self.c.rr.get("severance") or {}).get("path") == "contributions":
+            return ("הפרשות לפיצויים", "הפרשות לפיצויים")
+        return RIGHT_LABELS[rid]
+
     def summary(self) -> None:
         dd, c = self.doc, self.c
         first = dd.starts("השלמת שכר: [השלמת שכר]")
@@ -2652,7 +2979,7 @@ class Builder(PeriodSections, FrameworkSections):
             return
         blocks = dd.blocks
         old = blocks[blocks.index(first): blocks.index(last)]
-        new = [clone_para(self.proto_sum, [(f"\t{RIGHT_LABELS[rid][1]}: ", self.rpr_sum), (f"{money(c.amount(rid))} ₪", self.rpr_sum_em), (";", self.rpr_sum)])
+        new = [clone_para(self.proto_sum, [(f"\t{self.right_label(rid)[1]}: ", self.rpr_sum), (f"{money(c.amount(rid))} ₪", self.rpr_sum_em), (";", self.rpr_sum)])
                for rid in c.included()]
         # proto_sum starts with a tab run: keep that layout by using a real tab element
         for p in new:
@@ -2735,7 +3062,6 @@ class Builder(PeriodSections, FrameworkSections):
         self.scope_section()
         self.move_dismissal_last()
         self.move_framework()
-        net_gross_section(self)  # before the causes, after the framework (user, 13.12.2026)
         parties = claim_defendants.defendants(self.c.inp)
         several = len(parties) > 1
         if several:
@@ -2749,6 +3075,10 @@ class Builder(PeriodSections, FrameworkSections):
             h = self.doc.starts("הפרשה לקרן פנסיה")
             if h is not None:
                 replace_text_in_para(h, "הפרשה לקרן פנסיה", "חלף הפרשות לפנסיה")
+        if (self.c.rr.get("severance") or {}).get("path") == "contributions":
+            h = self.doc.starts(HEADINGS["severance"])
+            if h is not None:  # resigned / other stop: the order's contributions only
+                replace_text_in_para(h, "פיצויי פיטורים:", "הפרשות לפיצויים:")
         h = self.doc.starts(HEADINGS["unlawful_dismissal"])
         if h is not None:  # the father's heading (user chose it, 11.12.2026)
             replace_text_in_para(h, "פיצויי פיטורים שלא כדין", "פיצויים בגין פיטורים שלא כדין")
@@ -2765,6 +3095,9 @@ class Builder(PeriodSections, FrameworkSections):
         if several:
             claim_defendants.header(self, parties)
             claim_defendants.unprotect(self.doc.root)
+        self.notice_law_quote()
+        self.number_causes()
+        emphasize_appendix_refs(self.doc.root)
         highlight_placeholders(self.doc.root)
         out = io.BytesIO()
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:

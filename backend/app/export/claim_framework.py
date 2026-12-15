@@ -26,25 +26,25 @@ LAWS = {
 
 # The order named in the opening paragraph (sources.ts ORDERS)
 ORDER_NAME = {
-    "construction": "צו ההרחבה בענף הבנייה ועבודות ציבוריות (י\"פ 7134, עמ' 730), כפי שתוקן בצו ההרחבה מ-2018 (י\"פ 7834, עמ' 8681)",
-    "cleaning": "צו ההרחבה בענף הניקיון (י\"פ 6759, עמ' 3942)",
-    "agriculture": "צו ההרחבה בענף החקלאות (י\"פ 4965, עמ' 1759)",
-    "gardening": "צו ההרחבה בענף החקלאות, החל גם על גננות נוי ומשתלות (י\"פ 4965, עמ' 1759)",
-    "metal": "צו ההרחבה בענף תעשיית המתכת, החשמל והאלקטרוניקה (י\"פ 5332, עמ' 86)",
-    "garages": "צו ההרחבה בענף המוסכים (י\"פ 4364, עמ' 1005)",
-    "wood": "צו ההרחבה בענף העץ, נגרות בנין ורהיטים (י\"פ 3292, עמ' 1201)",
-    "wood_large": "צו ההרחבה בענף העץ (י\"פ 3292, עמ' 1201)",
+    "construction": "צו ההרחבה בענף הבנייה ועבודות ציבוריות, כפי שתוקן בצו ההרחבה מ-2018",
+    "cleaning": "צו ההרחבה בענף הניקיון",
+    "agriculture": "צו ההרחבה בענף החקלאות",
+    "gardening": "צו ההרחבה בענף החקלאות, החל גם על גננות נוי ומשתלות",
+    "metal": "צו ההרחבה בענף תעשיית המתכת, החשמל והאלקטרוניקה",
+    "garages": "צו ההרחבה בענף המוסכים",
+    "wood": "צו ההרחבה בענף העץ, נגרות בנין ורהיטים",
+    "wood_large": "צו ההרחבה בענף העץ",
     # No Yalkut number in Nevo (checked twice, 13.12.2026): the official name only
     "halls": "צו הרחבה בענף אולמות וגני אירועים בישראל 2008",
 }
-CONSTRUCTION_2025 = "ובצו ההרחבה מ-2025 (י\"פ 13286, עמ' 5260)"
+CONSTRUCTION_2025 = "ובצו ההרחבה מ-2025"
 
 # Holidays (sources.ts holidays topic)
 HOLIDAYS = {
-    "general": 'על פי סעיף 7 לצו ההרחבה (הסכם מסגרת) (י"פ 4895, עמ\' 4002), עובד שאינו עובד חודשי זכאי, '
+    "general": 'על פי סעיף 7 לצו ההרחבה (הסכם מסגרת), עובד שאינו עובד חודשי זכאי, '
                "לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג בשנה, ובלבד שלא חלו ביום המנוחה השבועית שלו.",
     "construction": "על פי סעיף 41 לצו ההרחבה, עובד זכאי לתשלום עבור 9 ימי חג בשנה, ובלבד שלא חלו ביום המנוחה "
-                    "השבועית שלו, וליום בחירה נוסף בשנה. שלושת חודשי הוותק הנדרשים לכך נמנים בענף הבנייה כולו.",
+                    "השבועית שלו, וליום בחירה נוסף בשנה.",
     "metal": "על פי צו ההרחבה, עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי חג ויום "
              "בחירה אחד בשנה, ובלבד שלא חלו ביום המנוחה השבועית שלו.",
     "garages": "על פי פרק 10 לצו ההרחבה, עובד שעבד שלושה חודשים לפחות זכאי לתשלום עבור 10 ימי חג בשנה (9 ימי חג "
@@ -186,7 +186,7 @@ class FrameworkSections:
         # 2. overtime and the weekly rest
         short, rest, rest_ot = self._fw_shift_flags()
         if c.claimed("overtime"):
-            t = ("על פי סעיף 2 ל" + LAWS["hours"] + " וצו ההרחבה בדבר קיצור שבוע העבודה במשק (י\"פ 7732, עמ' 6284), "
+            t = ("על פי סעיף 2 ל" + LAWS["hours"] + " וצו ההרחבה בדבר קיצור שבוע העבודה במשק, "
                  "שבוע העבודה המלא הוא 42 שעות, ויום העבודה הוא 8.4 שעות בשבוע של חמישה ימים ו-8 שעות בשבוע של "
                  "שישה ימים")
             if short:
@@ -204,9 +204,13 @@ class FrameworkSections:
                 out.append(t + ".")
         # 3. severance
         if c.claimed("severance"):
-            out.append("על פי סעיף 1 ל" + LAWS["severance"] + ", עובד שעבד ברציפות שנה אחת לפחות אצל מעביד אחד "
-                       "ופוטר, זכאי לפיצויי פיטורים בשיעור משכורת חודש לכל שנת עבודה, לפי שכרו האחרון (תקנה 4(1) "
-                       "לתקנות פיצויי פיטורים (חישוב הפיצויים והתפטרות שרואים אותה כפיטורים), התשכ\"ד-1964).")
+            # resigned / work stopped otherwise: no severance under the law, the order's
+            # contributions only (user, 15.12.2026)
+            by_law = c.termination not in ("resigned", "other_stop")
+            if by_law:
+                out.append("על פי סעיף 1 ל" + LAWS["severance"] + ", עובד שעבד ברציפות שנה אחת לפחות אצל מעביד אחד "
+                           "ופוטר, זכאי לפיצויי פיטורים בשיעור משכורת חודש לכל שנת עבודה, לפי שכרו האחרון (תקנה 4(1) "
+                           "לתקנות פיצויי פיטורים (חישוב הפיצויים והתפטרות שרואים אותה כפיטורים), התשכ\"ד-1964).")
             if c.termination == "resigned_as_fired":
                 out.append("על פי סעיף 11(א) לחוק, התפטרות עקב הרעה מוחשית בתנאי העבודה, או נסיבות אחרות שביחסי "
                            "העבודה שבהן אין לדרוש מהעובד שימשיך בעבודתו, רואים אותה כפיטורים.")
@@ -221,7 +225,7 @@ class FrameworkSections:
                     adds.append("8.33% מדמי ההבראה")
                 out.append("על פי סעיף 9 לצו ההרחבה, היה על הנתבעת להפריש עבור התובע לרכיב הפיצויים 8.33% משכרו "
                            "מיום עבודתו הראשון" + (", וכן " + " ו-".join(adds) if adds else "") + ".")
-            elif self._fw_severance_alternative():
+            elif self._fw_severance_alternative() or not by_law:
                 out.append("על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, היה על הנתבעת להפריש עבור התובע לרכיב "
                            "הפיצויים 6% משכרו.")
         # 4. pension
@@ -300,10 +304,10 @@ class FrameworkSections:
         if later:
             rate_txt += "".join(f", ומיום {fmt_date(d0)} – {_pct(float(r))}" for d0, r in later)
         if ind == "construction":
-            src = "צו ההרחבה בענף הבנייה (י\"פ 7834, עמ' 8681)"
+            src = "צו ההרחבה בענף הבנייה"
         else:
-            src = ("צו ההרחבה לביטוח פנסיוני מקיף במשק (י\"פ 5772, עמ' 1736), כפי שתוקן בצו ההרחבה בדבר הגדלת "
-                   "ההפרשות לביטוח פנסיוני במשק (י\"פ 7287, עמ' 7974)")
+            src = ("צו ההרחבה לביטוח פנסיוני מקיף במשק, כפי שתוקן בצו ההרחבה בדבר הגדלת "
+                   "ההפרשות לביטוח פנסיוני במשק")
         return f"על פי {src}, היה על הנתבעת להפריש עבור התובע לתגמולים {rate_txt} משכרו."
 
     def _fw_training_fund(self, ind: str) -> str:
@@ -338,55 +342,92 @@ class FrameworkSections:
             ys.append(int(y["seniority_years"]))
         return ys
 
+    @staticmethod
+    def _fw_num(x: float) -> str:
+        x = round(float(x), 2)
+        return f"{x:g}" if x == int(x) else f"{x:.2f}".rstrip("0")
+
+    def _fw_per_year(self, rows: list[tuple[date, date, str, int, float]], unit: str, years_word: str) -> str:
+        """rows (start, end, label, seniority, days) of the years that are not time-barred →
+        "בשנים 2017–2019 (שנות ותק 1–3) – 12 ימי חופשה בשנה; ובשנת 2020 (שנת ותק 4) – 14 ימי
+        חופשה" (user, 15.12.2026: the plaintiff's own entitlement, not the order's whole table).
+        Neighbouring years with the same days read as one."""
+        groups: list[list] = []
+        for r in rows:
+            if groups and groups[-1][-1][4] == r[4] and groups[-1][-1][3] + 1 == r[3]:
+                groups[-1].append(r)
+            else:
+                groups.append([r])
+        ind = "ענפי " if self.c.industry == "construction" else ""
+        parts = []
+        for g in groups:
+            n = self._fw_num(g[0][4])
+            if len(g) == 1:
+                parts.append(f"{g[0][2]} (שנת ותק {ind}{g[0][3]}) – {n} {unit}")
+            else:
+                parts.append(f"{years_word(g[0], g[-1])} (שנות ותק {ind}{g[0][3]}–{g[-1][3]}) – {n} {unit} בכל שנה")
+        return parts[0] if len(parts) == 1 else "; ".join(parts[:-1]) + "; ו" + parts[-1]
+
+    def _fw_when(self) -> str:
+        return "בשנים שלא התיישנו" if self.c.barred() else "במהלך תקופת עבודתו"
+
     def _fw_recreation(self, ind: str) -> str | None:
+        from app.export.claim_docx import d, fmt_date
         from app.utils.static_data import get_static_data
-        yrs = self._fw_claimed_years("recreation")
-        if not yrs:
+        c = self.c
+        years = [y for y in (c.rr.get("recreation") or {}).get("years") or []
+                 if y.get("seniority_years") and float(y.get("base_days") or 0) > 0
+                 and float(y.get("claimable_fraction") if y.get("claimable_fraction") is not None else 1) > 0
+                 and c.frac(d(y.get("year_start")) or d(y.get("year_end")), d(y.get("year_end"))) > 0]
+        if not years:
             return None
-        sd = get_static_data()
-        tind = ind if any(r.industry == ind for r in sd._recreation_days) else "general"
-        rows = [(r.min_years, r.max_years, r.days_per_year) for r in sd._recreation_days if r.industry == tind]
-        table = self._tier_sentence(rows, min(yrs), max(yrs), "ימי הבראה בשנה")
-        if not table:
-            return None
+        rows = [(d(y["year_start"]), d(y["year_end"]),
+                 f"בשנת העבודה שמיום {fmt_date(d(y['year_start']))} ועד ליום {fmt_date(d(y['year_end']))}",
+                 int(y["seniority_years"]), float(y["base_days"])) for y in years]
+        per = self._fw_per_year(rows, "ימי הבראה", lambda a, b: f"בשנות העבודה שמיום {fmt_date(a[0])} ועד ליום {fmt_date(b[1])}")
         if ind in RECREATION_SRC:
             lead = f"על פי {RECREATION_SRC[ind]}"
             if ind == "cleaning":
-                return f"{lead}, זכאי התובע לדמי הבראה מיום עבודתו הראשון, ללא תקופת המתנה, כדלהלן: {table}."
-            basis = " " + SENIORITY_BASIS[ind] if ind in SENIORITY_BASIS else " כדלהלן"
-            return f"{lead}, מספר ימי ההבראה נקבע{basis}: {table}."
+                return (f"{lead}, זכאי עובד לדמי הבראה מיום עבודתו הראשון, ללא תקופת המתנה, ומספר ימי ההבראה נקבע "
+                        f"לפי ותקו. משכך, {self._fw_when()} היה התובע זכאי לימי הבראה כדלהלן: {per}.")
+            basis = " " + SENIORITY_BASIS[ind] if ind in SENIORITY_BASIS else " לפי הוותק"
+            return (f"{lead}, מספר ימי ההבראה נקבע{basis}. משכך, {self._fw_when()} היה התובע זכאי לימי הבראה "
+                    f"כדלהלן: {per}.")
+        sd = get_static_data()
         start, end = self._fw_window()
         vals = _values_in([(r.effective_date, float(r.value)) for r in sd._recreation_day_value
                            if r.industry == "general"], start, end)
         return ("על פי צו ההרחבה בדבר השתתפות המעביד בהוצאות הבראה ונופש, עובד שהשלים שנת עבודה אצל מעסיקו "
-                f"זכאי לדמי הבראה לפי ותקו: {table}." + (f" ערך יום הבראה בתקופת התביעה עמד על {vals}." if vals else ""))
+                f"זכאי לדמי הבראה לפי ותקו. משכך, {self._fw_when()} היה התובע זכאי לימי הבראה כדלהלן: {per}."
+                + (f" ערך יום הבראה בתקופת התביעה עמד על {vals}." if vals else ""))
 
     def _fw_vacation(self, ind: str) -> str | None:
-        from app.modules.vacation import VACATION_DAYS_TABLES
         c = self.c
         from app.export.claim_docx import d
         vac = [y for y in (c.rr.get("vacation") or {}).get("years") or []
-               if y.get("seniority_years") and float(y.get("claimable_days") or y.get("entitled_days") or 0) > 0
+               if y.get("seniority_years") and float(y.get("weighted_base_days") or 0) > 0
+               and float(y.get("claimable_fraction") if y.get("claimable_fraction") is not None else 1) > 0
                and c.frac(d(y.get("year_start")) or d(y.get("year_end")), d(y.get("year_end"))) > 0]
         if not vac:
             return None
-        segs = [s_ for y in vac for s_ in (y.get("week_type_segments") or [])]
-        six = bool(segs) and segs[-1].get("week_type") == "six_day"
-        table = VACATION_DAYS_TABLES.get(ind, VACATION_DAYS_TABLES["general"])
-        rows = [(a, b, d6 if six else d5) for a, b, d6, d5 in table]
-        yrs = [int(y["seniority_years"]) for y in vac]
-        t = self._tier_sentence(rows, min(yrs), max(yrs), "ימי חופשה בשנה")
-        if not t:
-            return None
-        t = t.replace("עובד בעל", f"עובד העובד {'שישה' if six else 'חמישה'} ימים בשבוע ובעל", 1)
+        weeks = {s_.get("week_type") for y in vac for s_ in (y.get("week_type_segments") or [])}
+        if weeks == {"six_day"}:
+            who = "התובע עבד שישה ימים בשבוע, ו"
+        elif weeks == {"five_day"}:
+            who = "התובע עבד חמישה ימים בשבוע, ו"
+        else:
+            who = ""  # the week changed: each year's days already weigh both (vacation module)
+        rows = [(d(y.get("year_start")), d(y.get("year_end")), f"בשנת {y['year']}", int(y["seniority_years"]),
+                 float(y.get("weighted_base_days") or 0)) for y in vac]
+        per = self._fw_per_year(rows, "ימי חופשה", lambda a, b: f"בשנים {a[0].year}–{b[0].year}")
+        tail = f"{who}{self._fw_when()} היה {'' if who else 'התובע '}זכאי לימי חופשה כדלהלן: {per}."
         if ind in VACATION_SRC:
-            basis = " " + SENIORITY_BASIS[ind] if ind in SENIORITY_BASIS else ""
-            if ind in ("construction", "cleaning"):
-                return f"על פי {VACATION_SRC[ind]}, מספר ימי החופשה נקבע{basis}: {t}."
-            return (f"על פי {VACATION_SRC[ind]}, מספר ימי החופשה נקבע{basis}, ובכל מקרה לא פחות מהקבוע ב"
-                    f"{LAWS['vacation']}: {t}.")
+            basis = " " + SENIORITY_BASIS[ind] if ind in SENIORITY_BASIS else " לפי הוותק"
+            law = "" if ind in ("construction", "cleaning") else f", ובכל מקרה לא פחות מהקבוע ב{LAWS['vacation']}"
+            return (f"על פי {VACATION_SRC[ind]}, מספר ימי החופשה נקבע{basis} ולפי מספר ימי העבודה בשבוע{law}. "
+                    + tail)
         return (f"על פי סעיף 3(א) ל{LAWS['vacation']}, עובד זכאי לחופשה שנתית לפי ותקו אצל המעסיק ולפי מספר ימי "
-                f"העבודה בשבוע: {t}. שנת העבודה לעניין זה היא שנת הלוח (סעיף 1 לחוק).")
+                f"העבודה בשבוע. שנת העבודה לעניין זה היא שנת הלוח (סעיף 1 לחוק). " + tail)
 
     def _fw_travel(self, ind: str) -> str:
         from decimal import Decimal
@@ -405,7 +446,7 @@ class FrameworkSections:
             base = float(sd.get_travel_rate(rate_ind, None, c.last_day))
         except Exception:  # noqa: BLE001 - no rate table: the order's text without the value
             base = 0.0
-        t = ("על פי צו ההרחבה בדבר השתתפות מעסיק בהוצאות נסיעה לעבודה וממנה (י\"פ 7319, עמ' 8993), זכאי התובע "
+        t = ("על פי צו ההרחבה בדבר השתתפות מעסיק בהוצאות נסיעה לעבודה וממנה, זכאי התובע "
              "להחזר הוצאות נסיעה לכל יום עבודה" + (f", עד {money(base)} ₪ ליום" if base else ""))
         if ind == "construction" and tr.get("distance_tier") == "far":
             far = float(sd.get_travel_rate("construction", Decimal(40), c.last_day))
