@@ -7,14 +7,6 @@ import type { DefendantPeriod, DefendantDetails } from '../../types';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 
-/** Positions after removing defendant `gone` (0 = the first defendant): later ones move up. */
-export function withoutDefendant(periods: DefendantPeriod[], gone: number): DefendantPeriod[] {
-  return periods.map((p) => ({
-    ...p,
-    defendants: p.defendants.filter((d) => d !== gone).map((d) => (d > gone ? d - 1 : d)),
-  }));
-}
-
 /** "Different employers in different periods": date ranges with the defendants of each (user, 15.12.2026). */
 export default function DefendantPeriods({
   all, periods, onChange,

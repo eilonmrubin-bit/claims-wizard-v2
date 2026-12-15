@@ -5,7 +5,8 @@ import type { EditorSectionProps } from '../types';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import { detectedNote, shownKind, useDetected } from './defendantKind';
-import DefendantPeriods, { withoutDefendant } from './DefendantPeriods';
+import DefendantPeriods from './DefendantPeriods';
+import { withoutDefendant } from './defendantPeriodList';
 
 export type DefendantSectionProps = Pick<
   EditorSectionProps,
