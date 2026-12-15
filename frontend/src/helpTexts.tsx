@@ -93,6 +93,21 @@ export const sectionHelp: Record<string, HelpContent> = {
 };
 
 export const fieldHelp: Record<string, HelpContent> = {
+  defendantKind: {
+    guide: 'defendant',
+    title: 'סוג הנתבע',
+    body: (
+      <>
+        לפי הבחירה כתב התביעה פונה לנתבע בלשון זכר או נקבה, ובכותרת מופיע ח.פ או ת.ז:
+        <ul className="help-options">
+          <li><b>חברה</b>: "הנתבעת", ובכותרת ח.פ.</li>
+          <li><b>גבר</b>: "הנתבע", ובכותרת ת.ז.</li>
+          <li><b>אישה</b>: "הנתבעת", ובכותרת ת.ז.</li>
+        </ul>
+        כל עוד לא בחרתם, התוכנה מזהה את הסוג לפי השם והמספר, וכותבת מתחת לבחירה מה זיהתה. כשהיא לא מצליחה לזהות, היא מבקשת לבחור.
+      </>
+    ),
+  },
   defendantRole: {
     guide: 'defendant',
     title: 'תפקיד הנתבע',

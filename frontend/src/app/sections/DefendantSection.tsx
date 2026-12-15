@@ -1,9 +1,10 @@
 import { Button, Form, Input, Radio, Row, Col, Select } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import type { DefendantDetails, DefendantRole } from '../../types';
+import type { DefendantDetails, DefendantKind, DefendantRole } from '../../types';
 import type { EditorSectionProps } from '../types';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
+import { detectedNote, shownKind, useDetected } from './defendantKind';
 
 export type DefendantSectionProps = Pick<
   EditorSectionProps,
@@ -19,20 +20,28 @@ const ROLE_OPTIONS: { value: DefendantRole; label: string }[] = [
   { value: 'user_company', label: 'חברת משתמש' },
 ];
 
-const GENDER_OPTIONS = [{ value: 'female', label: 'נתבעת' }, { value: 'male', label: 'נתבע' }];
+const KIND_OPTIONS: { value: DefendantKind; label: string }[] = [
+  { value: 'company', label: 'חברה' },
+  { value: 'male', label: 'גבר' },
+  { value: 'female', label: 'אישה' },
+];
 
-/** One defendant's fields. The first defendant's grammatical gender is kept in claim_document. */
+/** One defendant's fields. */
 function DefendantRow({
-  n, numbered, value, gender, onChange, onGender, onRemove,
+  n, numbered, value, legacyGender, onChange, onKind, onRemove,
 }: {
   n: number;
   numbered: boolean;
   value: DefendantDetails;
-  gender: 'male' | 'female';
+  legacyGender?: 'male' | 'female';
   onChange: (key: keyof DefendantDetails, v: string) => void;
-  onGender: (g: 'male' | 'female') => void;
+  onKind: (k: DefendantKind) => void;
   onRemove?: () => void;
 }) {
+  const found = useDetected(value.name, value.id_number);
+  const chosen = !!value.kind || !!legacyGender;
+  const kind = shownKind(value.kind, legacyGender, found, value.role);
+  const note = chosen ? undefined : detectedNote(found, !!(value.name || '').trim());
   return (
     <div className="defendant-row">
       <Row gutter={16} className="wrap-row">
@@ -55,7 +64,7 @@ function DefendantRow({
             />
           </Form.Item>
         </Col>
-        <Col span={5}>
+        <Col span={4}>
           <Form.Item label="כתובת">
             <Input
               value={value.address || ''}
@@ -65,7 +74,7 @@ function DefendantRow({
             />
           </Form.Item>
         </Col>
-        <Col span={5}>
+        <Col span={4}>
           <Form.Item label={<HelpLabel text="תפקיד" help={fieldHelp.defendantRole} />}>
             <Select
               value={value.role || 'employer'}
@@ -74,13 +83,13 @@ function DefendantRow({
             />
           </Form.Item>
         </Col>
-        <Col span={4}>
-          <Form.Item label="בכתב התביעה">
+        <Col span={6}>
+          <Form.Item label={<HelpLabel text="סוג הנתבע" help={fieldHelp.defendantKind} />} extra={note}>
             <Radio.Group
-              value={gender}
-              onChange={(e) => onGender(e.target.value)}
+              value={kind}
+              onChange={(e) => onKind(e.target.value)}
               optionType="button"
-              options={GENDER_OPTIONS}
+              options={KIND_OPTIONS}
             />
           </Form.Item>
         </Col>
@@ -102,14 +111,7 @@ export default function DefendantSection({ formData, updateField, updateNestedFi
   const more = formData.additional_defendants ?? [];
   const setMore = (next: DefendantDetails[]) => updateField('additional_defendants', next);
   const setOne = (i: number, key: keyof DefendantDetails, v: string) =>
-    setMore(more.map((d, k) => {
-      if (k !== i) return d;
-      const next = { ...d, [key]: v };
-      // A shareholder/manager is usually a man: the gender follows the role unless changed by hand
-      const roleDefault = (role?: string) => (role === 'owner' ? 'male' : 'female');
-      if (key === 'role' && (d.gender ?? roleDefault(d.role)) === roleDefault(d.role)) next.gender = roleDefault(v);
-      return next;
-    }));
+    setMore(more.map((d, k) => (k === i ? { ...d, [key]: v } : d)));
 
   return (
     <>
@@ -117,9 +119,9 @@ export default function DefendantSection({ formData, updateField, updateNestedFi
         n={1}
         numbered={more.length > 0}
         value={first}
-        gender={formData.claim_document?.defendant_gender === 'male' ? 'male' : 'female'}
+        legacyGender={first.kind ? undefined : formData.claim_document?.defendant_gender}
         onChange={(key, v) => updateNestedField('defendant_details', key, v)}
-        onGender={(g) => updateNestedField('claim_document', 'defendant_gender', g)}
+        onKind={(k) => updateNestedField('defendant_details', 'kind', k)}
       />
       {more.map((d, i) => (
         <DefendantRow
@@ -127,15 +129,15 @@ export default function DefendantSection({ formData, updateField, updateNestedFi
           n={i + 2}
           numbered
           value={d}
-          gender={d.gender === 'male' ? 'male' : 'female'}
+          legacyGender={d.kind ? undefined : d.gender}
           onChange={(key, v) => setOne(i, key, v)}
-          onGender={(g) => setOne(i, 'gender', g)}
+          onKind={(k) => setOne(i, 'kind', k)}
           onRemove={() => setMore(more.filter((_, k) => k !== i))}
         />
       ))}
       <Button
         icon={<PlusOutlined />}
-        onClick={() => setMore([...more, { role: 'owner', gender: 'male' }])}
+        onClick={() => setMore([...more, { role: 'owner' }])}
       >
         הוסף נתבע
       </Button>

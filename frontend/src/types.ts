@@ -28,14 +28,20 @@ export interface PersonalDetails {
 /** Defendant's role in a claim against several defendants (statement of claim only) */
 export type DefendantRole = 'employer' | 'owner' | 'manpower' | 'user_company';
 
+/** How the claim refers to a defendant: a company (נתבעת, ח.פ), a man (נתבע) or a woman (נתבעת) */
+export type DefendantKind = 'company' | 'male' | 'female';
+
 export interface DefendantDetails {
   name?: string;
   id_number?: string;
   address?: string;
   notes?: string;
   role?: DefendantRole;
-  /** Further defendants only; the first one's gender is claim_document.defendant_gender */
+  /** Chosen by hand in an older version (further defendants; the first one's is
+   *  claim_document.defendant_gender). Replaced by kind. */
   gender?: 'male' | 'female';
+  /** Company / man / woman, chosen by hand. Absent = detected from the name and id. */
+  kind?: DefendantKind;
 }
 
 export interface TimeRange {
@@ -218,6 +224,7 @@ export interface ClaimDocumentInput {
   /** Wording of the claim document only: תובע / תובעת (default male) */
   plaintiff_gender?: 'male' | 'female';
   /** נתבעת / נתבע (default female) */
+  /** Chosen by hand in an older version; now defendant_details.kind */
   defendant_gender?: 'male' | 'female';
   /** with = a work permit from the defendant (the מת"ש reports paragraph) | without. Unset = not stated */
   work_permit?: 'with' | 'without';

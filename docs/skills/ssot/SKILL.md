@@ -76,7 +76,11 @@ SSOT.input {
     address: string?                     // כתובת
     notes: string?                       // הערות
     role: "employer" | "owner" | "manpower" | "user_company"  // ברירת מחדל employer. כתב התביעה בלבד
-    gender: "male" | "female" | null     // לנתבע הראשון null (המין ב-claim_document.defendant_gender)
+    gender: "male" | "female" | null     // בחירה מגרסה קודמת. לנתבע הראשון null (ב-claim_document.defendant_gender)
+    kind: "company" | "male" | "female" | null  // סוג הנתבע בכתב התביעה: חברה (נתבעת, ח.פ) / גבר (נתבע, ת.ז) /
+                                         // אישה (נתבעת, ת.ז). null = זיהוי לפי שם ומספר (export/defendant_type.py):
+                                         // בע"מ/חברה/עמותה/שותפות או 9 ספרות שמתחילות ב-5 = חברה; שם פרטי מוכר =
+                                         // גבר/אישה; לא זוהה = חברה (בעל מניות או מנהל: גבר). סדר: kind, gender ישן, זיהוי
   }
 
   // ═══ נתבעים נוספים (2, 3, ...), נתבעים ביחד ולחוד. כתב התביעה בלבד ═══
@@ -85,7 +89,8 @@ SSOT.input {
     role: "employer" | "owner" | "manpower" | "user_company"
                                          // owner = בעל מניות או מנהל, נתבע אישית; משויך לחברה
                                          // הקרובה שלפניו ברשימה (הרמת מסך)
-    gender: "male" | "female"            // ברירת מחדל: male ל-owner, אחרת female
+    gender: "male" | "female" | null     // בחירה מגרסה קודמת
+    kind: "company" | "male" | "female" | null  // כמו בנתבע הראשון
   }>
   // יש נתבע נוסף אחד לפחות → כתב התביעה ברבים ("הנתבעים", כולן נקבה: "הנתבעות"), כותרת ממוספרת,
   // סעיפי תפקיד אחרי "התובע, יליד", פרק עילות אישיות לפני "העילות", ו"ביחד ולחוד" בסעדים ובבקשה
@@ -197,7 +202,7 @@ SSOT.input {
     additional_facts: string?            // פירוט עובדתי נוסף. שורה חדשה = פסקה חדשה
     termination_details: string?         // נסיבות הפסקת העבודה. שורה חדשה = פסקה חדשה
     plaintiff_gender: "male" | "female"  // תובע / תובעת (ברירת מחדל male). לשון כתב התביעה בלבד
-    defendant_gender: "female" | "male"  // נתבעת / נתבע (ברירת מחדל female). לשון כתב התביעה בלבד
+    defendant_gender: "female" | "male" | null  // בחירה מגרסה קודמת (נתבעת / נתבע). היום: defendant_details.kind
     work_permit: "with" | "without" | null  // אישור עבודה. רק "with" (ועם תלושים) מביא לכתב התביעה את
                                          // הסעיף על דו"חות אגף המת"ש ואת הדיווח החלקי למשרד התמ"ת
     managers: List<{ role: string, name: string }>  // מי ניהל את התובע בשוטף. ריק = מקום למילוי
