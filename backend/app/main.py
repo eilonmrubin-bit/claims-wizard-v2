@@ -345,7 +345,7 @@ def _parse_claim_document(raw: Any):
         additional_facts=text("additional_facts"),
         termination_details=text("termination_details"),
         plaintiff_gender="female" if raw.get("plaintiff_gender") == "female" else "male",
-        defendant_gender="male" if raw.get("defendant_gender") == "male" else "female",
+        defendant_gender=raw.get("defendant_gender") if raw.get("defendant_gender") in ("male", "female") else None,
         work_permit=raw.get("work_permit") if raw.get("work_permit") in ("with", "without") else None,
         managers=[{"role": str(m.get("role") or "").strip(), "name": str(m.get("name") or "").strip()}
                   for m in (raw.get("managers") or []) if isinstance(m, dict)
@@ -366,16 +366,17 @@ def _parse_claim_document(raw: Any):
 
 
 DEFENDANT_ROLES = ("employer", "owner", "manpower", "user_company")
+DEFENDANT_KINDS = ("company", "male", "female")
 
 
 def _parse_defendant(raw: Any, first: bool = False) -> DefendantDetails:
-    """One defendant. The first one's gender is claim_document.defendant_gender (None here);
-    a further defendant defaults to נתבע for a shareholder/manager, else נתבעת."""
+    """One defendant. kind = the user's choice (company / man / woman), None = detected from the
+    name and id at export (export/defendant_type.py). gender = a choice made in an older version;
+    the first one's is claim_document.defendant_gender (None here)."""
     raw = raw if isinstance(raw, dict) else {}
     role = raw.get("role") if raw.get("role") in DEFENDANT_ROLES else "employer"
     gender = raw.get("gender") if raw.get("gender") in ("male", "female") else None
-    if not first and gender is None:
-        gender = "male" if role == "owner" else "female"
+    kind = raw.get("kind") if raw.get("kind") in DEFENDANT_KINDS else None
 
     def text(key: str) -> str | None:
         v = raw.get(key)
@@ -383,7 +384,7 @@ def _parse_defendant(raw: Any, first: bool = False) -> DefendantDetails:
 
     return DefendantDetails(
         name=text("name"), id_number=text("id_number"), address=text("address"), notes=text("notes"),
-        role=role, gender=None if first else gender,
+        role=role, gender=None if first else gender, kind=kind,
     )
 
 
@@ -1784,6 +1785,17 @@ def export_alternatives_endpoint(payload: dict[str, Any] = Body(...)):
         {"X-Appendix-Mismatch": str(len(problems))},
         kind="alternatives",
     )
+
+
+@app.post("/defendant/detect")
+def detect_defendant_endpoint(payload: dict[str, Any] = Body(...)):
+    """What the claim will call a defendant whose type was not chosen by hand: a company, a man,
+    a woman, a person of unknown gender ("person") or unknown (None). Body: {name, id_number}."""
+    from .export.defendant_type import detect
+
+    name, id_number = payload.get("name"), payload.get("id_number")
+    found = detect(name if isinstance(name, str) else None, id_number if isinstance(id_number, str) else None)
+    return {"kind": found.kind, "basis": found.basis}
 
 
 # =============================================================================

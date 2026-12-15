@@ -22,6 +22,8 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from .defendant_type import resolve
+
 
 if TYPE_CHECKING:  # pragma: no cover
     from .claim_docx import Builder
@@ -37,27 +39,34 @@ class Party:
     address: str | None
     role: str
     female: bool
+    company: bool = True
 
     @property
     def ref(self) -> str:
         """"הנתבעת 1" / "הנתבע 2"."""
         return f"{'הנתבעת' if self.female else 'הנתבע'} {self.n}"
 
+    @property
+    def id_label(self) -> str:
+        """"ח.פ" for a company, "ת.ז" for a person."""
+        return "ח.פ" if self.company else "ת.ז"
+
 
 def defendants(inp: dict) -> list[Party]:
-    """All defendants in order. Empty further entries (no name and no id) are skipped."""
+    """All defendants in order, each a company, a man or a woman (defendant_type.resolve).
+    Empty further entries (no name, id or address) are skipped."""
     cd = inp.get("claim_document") or {}
     first = inp.get("defendant_details") or {}
-    out = [Party(1, first.get("name"), first.get("id_number"), first.get("address"),
-                 first.get("role") if first.get("role") in ROLES else "employer",
-                 cd.get("defendant_gender") != "male")]
+    role = first.get("role") if first.get("role") in ROLES else "employer"
+    t = resolve(first, cd.get("defendant_gender"), role)
+    out = [Party(1, first.get("name"), first.get("id_number"), first.get("address"), role, t.female, t.company)]
     for x in inp.get("additional_defendants") or []:
         if not isinstance(x, dict) or not ((x.get("name") or "").strip() or (x.get("id_number") or "").strip()
                                            or (x.get("address") or "").strip()):
             continue
         role = x.get("role") if x.get("role") in ROLES else "employer"
-        gender = x.get("gender") or ("male" if role == "owner" else "female")
-        out.append(Party(len(out) + 1, x.get("name"), x.get("id_number"), x.get("address"), role, gender != "male"))
+        t = resolve(x, x.get("gender"), role)
+        out.append(Party(len(out) + 1, x.get("name"), x.get("id_number"), x.get("address"), role, t.female, t.company))
     return out
 
 
@@ -101,20 +110,22 @@ def role_paragraphs(parties: list[Party]) -> list[str]:
     for p in parties:
         if p.role == "owner":
             continue
-        if p.role == "manpower":
-            what = "הינה חברת כוח אדם" if p.female else "הינו קבלן כוח אדם"
-        elif p.role == "user_company":
-            what = "הינה חברה בע\"מ העוסקת ב[תחום העיסוק]" if p.female else "עוסק ב[תחום העיסוק]"
+        if p.role == "manpower" and p.company:
+            what = "הינה חברת כוח אדם"
+        elif p.role == "manpower":
+            what = "הינה קבלנית כוח אדם" if p.female else "הינו קבלן כוח אדם"
+        elif p.company:
+            what = "הינה חברה בע\"מ העוסקת ב[תחום העיסוק]"
         else:
-            what = "הינה חברה בע\"מ העוסקת ב[תחום העיסוק]" if p.female else "עוסק ב[תחום העיסוק]"
+            what = "עוסקת ב[תחום העיסוק]" if p.female else "עוסק ב[תחום העיסוק]"
         owners = owners_of.get(p.n, [])
-        if len(owners) > 1 and p.female:
+        if len(owners) > 1 and p.company:
             out.append(f"{p.ref} {what}, המנוהלת והמוחזקת על ידי {join_refs(owners)}.")
             continue
         out.append(f"{p.ref} {what}.")
         for o in owners:
             title = "בעלת המניות ומנהלתה" if o.female else "בעל המניות ומנהלה"
-            if not p.female:
+            if not p.company:
                 title = "בעלת העסק ומנהלתו" if o.female else "בעל העסק ומנהלו"
             out.append(f"{o.ref} {'הינה' if o.female else 'הינו'} {title} של {p.ref}.")
     loose = [p for p in parties if p.role == "owner" and _company_of(parties, p) is None]
@@ -193,7 +204,7 @@ def header(b: "Builder", parties: list[Party]) -> None:
         ts = [t for t in nl.iter(q("t"))]
         # runs: lead spaces, name, " ", "ח.פ ", id (in a hyperlink), ""
         texts = [t for t in ts if (t.text or "").strip()]
-        kind = "ח.פ" if p.female and p.role != "owner" else "ת.ז"
+        kind = p.id_label
         if len(texts) >= 3:
             texts[0].text = f"{p.n}. {p.name or f'[שם {p.ref}]'}"
             texts[1].text = f"{kind} "
