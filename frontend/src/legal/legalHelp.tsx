@@ -12,6 +12,7 @@ export function legalSourceHelp(topic: LegalTopicId, industry?: string): HelpCon
   if (!items.length) return null;
   return {
     guide: 'legal-sources',
+    background: topic,
     title: `מקור משפטי — ${LEGAL_TOPICS[topic].title}`,
     body: (
       <ul className="help-options legal-sources">

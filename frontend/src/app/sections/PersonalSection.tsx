@@ -3,6 +3,7 @@ import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import type { EditorSectionProps } from '../types';
 import { birthYearError, birthYearRange, israeliIdWarning, parseInteger } from '../formValidation';
+import { BackgroundLink } from '../../legal/background/BackgroundLink';
 
 export type PersonalSectionProps = Pick<
   EditorSectionProps,
@@ -86,7 +87,10 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
       </Col>
       {hasNet && (
         <Col span={6}>
-          <Form.Item label={<HelpLabel text="גילום לברוטו" help={fieldHelp.netToGrossMethod} />}>
+          <Form.Item
+            label={<HelpLabel text="גילום לברוטו" help={fieldHelp.netToGrossMethod} />}
+            extra={<BackgroundLink topic="net_gross" />}
+          >
             <Radio.Group
               value={fixed12 ? 'fixed_12' : 'brackets'}
               onChange={(e) => updateNestedField('personal_details', 'net_to_gross_method', e.target.value)}

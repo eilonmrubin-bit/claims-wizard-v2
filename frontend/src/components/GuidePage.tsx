@@ -6,6 +6,7 @@ import { GUIDE_CHAPTERS } from '../guide/guideContent';
 import { GUIDE_GROUPS } from '../guide/chapters/types';
 import { guideAnchor, refAnchor, scrollBehavior } from '../guide/anchors';
 import { GuideNavContext, InGuideContext } from '../guide/navigation';
+import { BACKGROUND_GROUP } from '../legal/background/topics';
 
 interface RefRow {
   value: string;
@@ -26,7 +27,7 @@ interface RefData {
 }
 
 /** One page of the guide: a chapter or a base-data section. */
-interface Page { id: string; title: string; group: string }
+interface Page { id: string; title: string; group: string; section?: string; caseLaw?: boolean }
 
 const FLASH_MS = 2400;
 
@@ -74,7 +75,7 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
   }, [open, data]);
 
   const pages: Page[] = useMemo(() => [
-    ...GUIDE_CHAPTERS.map((c) => ({ id: guideAnchor(c.id), title: c.title, group: c.group as string })),
+    ...GUIDE_CHAPTERS.map((c) => ({ id: guideAnchor(c.id), title: c.title, group: c.group as string, section: c.section, caseLaw: c.caseLaw })),
     ...(data?.sections ?? []).map((s) => ({ id: refAnchor(s.key), title: s.title, group: GUIDE_GROUPS[GUIDE_GROUPS.length - 1] as string })),
   ], [data]);
 
@@ -130,9 +131,15 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
 
   if (!open) return null;
 
-  const index = pages.findIndex((p) => p.id === active);
-  const prev = index > 0 ? pages[index - 1] : null;
-  const next = index >= 0 && index < pages.length - 1 ? pages[index + 1] : null;
+  // The normative background library lives in the guide page but reads as a page of its own
+  // (user, 15.12.2026): its own title, index and pager; the guide's index and pager leave it out
+  const inLibrary = pages.find((p) => p.id === active)?.group === BACKGROUND_GROUP;
+  const pageTitle = inLibrary ? BACKGROUND_GROUP : 'מדריך';
+  const shown = pages.filter((p) => (p.group === BACKGROUND_GROUP) === inLibrary);
+  const groups = GUIDE_GROUPS.filter((g) => (g === BACKGROUND_GROUP) === inLibrary);
+  const index = shown.findIndex((p) => p.id === active);
+  const prev = index > 0 ? shown[index - 1] : null;
+  const next = index >= 0 && index < shown.length - 1 ? shown[index + 1] : null;
 
   const link = (id: string, title: string, className: string) => (
     <a
@@ -148,7 +155,7 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
   return (
     <GuideNavContext.Provider value={go}>
     <InGuideContext.Provider value>
-      <div className="guide-page" role="dialog" aria-modal="true" aria-label="מדריך">
+      <div className="guide-page" role="dialog" aria-modal="true" aria-label={pageTitle}>
         <header className="guide-page-head">
           {/* Same place and look as the main toolbar: home first (far right), then back */}
           <div className="toolbar-group">
@@ -161,17 +168,19 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
               <ArrowRightOutlined /><span>{backLabel ?? 'חזרה'}</span>
             </button>
           </div>
-          <h1 className="guide-page-title">מדריך</h1>
+          <h1 className="guide-page-title">{pageTitle}</h1>
         </header>
         <div className="guide-layout">
           <nav className="guide-index" aria-label="תוכן עניינים">
-            {GUIDE_GROUPS.map((g) => (
+            {groups.map((g) => (
               <div key={g} className="guide-index-group">
-                <div className="guide-index-head">{g}</div>
+                {!inLibrary && <div className="guide-index-head">{g}</div>}
                 <ul>
-                  {pages.filter((p) => p.group === g).map((p) => (
+                  {shown.filter((p) => p.group === g).map((p, i, arr) => (
                     <li key={p.id}>
-                      {link(p.id, p.title, 'guide-index-link')}
+                      {/* Library: a heading for each section of related topics */}
+                      {p.section && p.section !== arr[i - 1]?.section && <div className="guide-index-head bg-index-section">{p.section}</div>}
+                      {link(p.id, p.title, `guide-index-link${p.caseLaw ? ' has-case-law' : ''}`)}
                       {p.id === active && topics.length > 0 && (
                         <ul className="guide-index-topics">
                           {topics.map((t) => <li key={t.id}>{link(t.id, t.title, 'guide-index-topic')}</li>)}
@@ -187,8 +196,8 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
           <div className="guide-body" ref={bodyRef}>
             <div className="guide-sheet ref-page">
               {GUIDE_CHAPTERS.map((c) => (
-                <section key={c.id} id={guideAnchor(c.id)} data-guide-page className="guide-chapter" hidden={guideAnchor(c.id) !== active}>
-                  <div className="guide-crumb">{c.group}</div>
+                <section key={c.id} id={guideAnchor(c.id)} data-guide-page className={`guide-chapter${c.group === BACKGROUND_GROUP ? ' bg-chapter' : ''}`} hidden={guideAnchor(c.id) !== active}>
+                  <div className="guide-crumb">{c.section ? `${c.group} › ${c.section}` : c.group}</div>
                   <h2>{c.title}</h2>
                   {c.body}
                 </section>

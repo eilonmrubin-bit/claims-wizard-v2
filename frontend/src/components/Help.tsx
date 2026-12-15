@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Popover } from 'antd';
-import { CloseOutlined, QuestionCircleOutlined, ReadOutlined } from '@ant-design/icons';
+import { BankOutlined, CloseOutlined, QuestionCircleOutlined, ReadOutlined } from '@ant-design/icons';
 import { usePreferences } from '../preferences';
 import { guideAnchor } from '../guide/anchors';
 import { InGuideContext, openGuide } from '../guide/navigation';
@@ -12,6 +12,8 @@ export interface HelpContent {
   example?: ReactNode;
   /** Guide topic or chapter id (guide/chapters/*.tsx): adds "הסבר מלא במדריך" at the bottom. */
   guide?: string;
+  /** Normative background topic (legal/background): adds "רקע נורמטיבי" next to the guide link. */
+  background?: string;
 }
 
 const OPEN_DELAY = 250;
@@ -136,18 +138,35 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
               {help.example}
             </div>
           )}
-          {help.guide && !inGuide && (
-            <button
-              type="button"
-              className="help-guide-link"
-              onClick={() => {
-                const tip = triggerRef.current;
-                close();
-                openGuide({ target: guideAnchor(help.guide!), returnTo: tip });
-              }}
-            >
-              <ReadOutlined /><span>הסבר מלא במדריך</span>
-            </button>
+          {!inGuide && (help.guide || help.background) && (
+            <div className="help-links">
+              {help.guide && (
+                <button
+                  type="button"
+                  className="help-guide-link"
+                  onClick={() => {
+                    const tip = triggerRef.current;
+                    close();
+                    openGuide({ target: guideAnchor(help.guide!), returnTo: tip });
+                  }}
+                >
+                  <ReadOutlined /><span>הסבר מלא במדריך</span>
+                </button>
+              )}
+              {help.background && (
+                <button
+                  type="button"
+                  className="help-guide-link"
+                  onClick={() => {
+                    const tip = triggerRef.current;
+                    close();
+                    openGuide({ target: guideAnchor(`bg-${help.background}`), returnTo: tip });
+                  }}
+                >
+                  <BankOutlined /><span>רקע נורמטיבי</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
       }
