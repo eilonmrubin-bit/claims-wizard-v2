@@ -31,7 +31,7 @@ description: |
 Add to `SSOT.input`:
 
 ```
-termination_reason: "fired" | "resigned_as_fired" | "resigned"
+termination_reason: "fired" | "resigned_as_fired" | "resigned" | "other_stop"
 ```
 
 Global field (one value per case).
@@ -40,6 +40,7 @@ Global field (one value per case).
 - "fired" → "פוטר"
 - "resigned_as_fired" → "התפטר בדין מפוטר"
 - "resigned" → "התפטר"
+- "other_stop" → "הפסקת עבודה אחרת" — העבודה הופסקה בשל אילוצים חיצוניים שאינם תלויים בעובד או במעביד (למשל מלחמה). **דינו כדין "resigned"** לעניין פיצויי הפיטורים: PATH C, הפרשות לפי הצו בלבד (החלטת המשתמש, 15.12.2026). בכתב התביעה: אין הודעה מוקדמת, פיצויים בגין פיטורים שלא כדין או שימוע.
 
 **Note:** `deductions_input["severance"]` already exists — this is the actual amount the employer deposited to the severance fund. It is used both for Section 14 comparison AND as the deduction.
 
@@ -319,7 +320,7 @@ actual_deposits = SSOT.input.deductions_input["severance"]  // user-entered tota
 ```
 function determine_path_and_claim(termination_reason, full_severance, required_contributions, actual_deposits):
 
-  if termination_reason == "resigned":
+  if termination_reason in ("resigned", "other_stop"):
     // PATH C — Required contributions shortfall
     return {
       path: "contributions",
@@ -394,7 +395,7 @@ SeveranceData {
   ineligible_reason: string?
 
   // ═══ Path & Status ═══
-  termination_reason: "fired" | "resigned_as_fired" | "resigned"
+  termination_reason: "fired" | "resigned_as_fired" | "resigned" | "other_stop"
   industry: string
   path: "section_14_holds" | "section_14_falls" | "contributions"
   section_14_status: "holds" | "falls" | null
@@ -668,7 +669,7 @@ function compute_severance(ssot, settings):
   required_contributions_total = req_base_total + ot_total + recreation_total
 
   // ═══ Path determination ═══
-  if termination == "resigned":
+  if termination in ("resigned", "other_stop"):
     path = "contributions"
     section_14_status = null
     claim = required_contributions_total

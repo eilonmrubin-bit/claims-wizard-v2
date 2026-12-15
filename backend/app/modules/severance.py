@@ -595,7 +595,7 @@ def compute_severance(
     # Path Determination
     # =========================================================================
 
-    if termination_reason == TerminationReason.RESIGNED:
+    if termination_reason in (TerminationReason.RESIGNED, TerminationReason.OTHER_STOP):
         # PATH C - Required contributions shortfall
         result.path = SeverancePath.CONTRIBUTIONS
         result.section_14_status = None

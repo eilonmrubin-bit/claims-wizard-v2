@@ -123,6 +123,7 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               <Select.Option value="fired">פוטר</Select.Option>
               <Select.Option value="resigned_as_fired">התפטר בדין מפוטר</Select.Option>
               <Select.Option value="resigned">התפטר</Select.Option>
+              <Select.Option value="other_stop">הפסקת עבודה אחרת</Select.Option>
             </Select>
           </Form.Item>
         </Col>
