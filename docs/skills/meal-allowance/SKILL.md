@@ -154,7 +154,7 @@ Implemented in `main._sleeps_at_home` (home) and `pipeline.NO_TRAVEL_REDUCTION_P
 
 Claim wording: `home` (also no answer and no lodging periods = the form's default) → no lodging
 paragraph; instead, before the work pattern (user, 13.12.2026): "התובע לן בביתו ונסע מדי יום מביתו
-{לאתרי העבודה של הנתבעת (construction) | למקום העבודה} וחזרה[, בעלות יומית של X ₪], ועל חשבונו."
+{לאתרי העבודה של הנתבעת (construction) | למקום העבודה} וחזרה[, בעלות יומית של X ₪], על חשבונו."
 (the daily cost only when `travel_daily_fare` is entered, wood/agriculture/gardening); the travel
 section refers to it ("כמפורט בסעיף N לעיל"). Otherwise the lodging
 paragraph says "התובע {הולן באתרי הנתבעת | לן בדירה שסופקה לו על ידי הנתבעת | לן בדירה ששכר על
