@@ -273,7 +273,8 @@ class PeriodSections:
                 basis = f" (לפי {num(unit_h)} שעות למשמרת)"
             elif typ == "monthly":
                 basis = " (לפי 182 שעות)"
-            items.append(f"{tl.lead(k)} – {money(float(t.get('amount') or 0))} ₪{net} {unit.get(typ, '')}{basis}"
+            from app.export.claim_salary import E as _E  # the wage bold + underlined (user, 15.12.2026)
+            items.append(f"{tl.lead(k)} – {_E(money(float(t.get('amount') or 0)) + ' ₪' + net)} {unit.get(typ, '')}{basis}"
                          + (";" if k == 0 else "."))
         # One sentence with every value of each period (user, 12.12.2026), as for one salary:
         # "משכך, עמד שכרו של התובע בתקופה הראשונה על X ₪ נטו לשעה, שכרו השעתי (ברוטו) על Y ₪, ..."
@@ -366,7 +367,7 @@ class PeriodSections:
         def sub_items(proto, lines):
             out = []
             for x in lines:
-                item = clone_para(proto, [(x, first_rpr(proto))])
+                item = clone_para(proto, emph_segments(x, first_rpr(proto)))
                 lvl = item.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
                 if lvl is not None:
                     lvl.set(q("val"), "1")  # א., ב. under the lead-in

@@ -2238,13 +2238,30 @@ class Builder(PeriodSections, FrameworkSections):
             if b.tag == q("tbl") and anchor is not None and ptext(anchor).startswith("תנאי עבודתו של התובע השתנו"):
                 anchor = b
                 break
-            if b.tag == q("p") and t.startswith(("בפועל, השתכר", "שכרו של התובע נקבע", "תנאי עבודתו של התובע השתנו")):
+            if b.tag == q("p") and t.startswith(("בפועל, השתכר", "שכרו של התובע נקבע", "שכרו של התובע השתנה",
+                                                 "תנאי עבודתו של התובע השתנו")):
                 anchor = b
                 if not t.startswith("תנאי עבודתו"):
                     break
         if anchor is None:
             return
-        proto = anchor if anchor.tag == q("p") else dd.starts("תנאי עבודתו של התובע השתנו")
+        # A salary that changed is a lead-in with sub-items (א., ב.) and a closing "משכך, עמד
+        # שכרו..." line: the sentence comes after all of them (user, 15.12.2026).
+        lead_p = anchor
+        if anchor.tag == q("p") and not ptext(anchor).startswith("תנאי עבודתו"):
+            i = dd.blocks.index(anchor) + 1
+            while i < stop:
+                b = dd.blocks[i]
+                lvl = b.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}") if b.tag == q("p") else None
+                if lvl is not None and lvl.get(q("val")) != "0":
+                    anchor = b
+                elif b.tag == q("p") and "משכך, עמד שכרו של התובע" in ptext_all(b):
+                    anchor = b
+                    break
+                else:
+                    break
+                i += 1
+        proto = lead_p if lead_p.tag == q("p") else dd.starts("תנאי עבודתו של התובע השתנו")
         words = [w for _, w, _ in unpaid]
         lst = words[0] if len(words) == 1 else ", ".join(words[:-1]) + " ו" + words[-1]
         text = ('מעבר לשכר הנ"ל לא קיבל התובע כל תוספת ו/או זכות סוציאלית כנדרש בצווי ההרחבה ובחוק. '

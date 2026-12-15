@@ -690,6 +690,27 @@ class TestPeriodWording:
         assert "בתקופה הראשונה על 425.00 ₪ ובתקופה השנייה על 467.50 ₪" in text
         assert "כששכרו השעתי עומד על 50.00 ₪ ו-55.00 ₪ בהתאמה" in text
         assert "[סיבת ההפסקה]" in text and "[הסבר להפסקה בעבודה]" not in text
+        # "מעבר לשכר הנ\"ל..." comes after the salary items and their closing line (user, 15.12.2026)
+        lead = paras.index("שכרו של התובע נקבע על בסיס שעתי והשתנה במהלך תקופת עבודתו, וכדלהלן:")
+        beyond = next(i for i, p in enumerate(paras) if p.startswith('מעבר לשכר הנ"ל'))
+        closing = next(i for i, p in enumerate(paras) if "משכך, עמד שכרו של התובע" in p)
+        assert paras[lead + 1].startswith("בתקופה הראשונה –") and paras[lead + 2].startswith("בתקופה השנייה –")
+        assert beyond == closing + 1
+
+    def test_period_wages_bold_and_underlined(self):
+        """Each period's wage as entered ("500.00 ₪ נטו") is bold + underlined (user, 15.12.2026)."""
+        base = create_valid_input()
+        st = {**base["salary_tiers"][0], "type": "daily", "net_or_gross": "net"}
+        xml = _export(_computed_ssot(
+            termination_reason="fired",
+            salary_tiers=[{**st, "id": "s1", "end": "2023-02-28", "amount": "500"},
+                          {**st, "id": "s2", "start": "2023-03-01", "amount": "600"}]))
+        marked = []
+        for run in re.findall(r"<w:r>(.*?)</w:r>", xml, re.S):
+            if re.search(r"<w:b\s*/>", run) and re.search(r'<w:u w:val="single"\s*/>', run):
+                marked.append("".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", run)))
+        assert "500.00 ₪ נטו" in marked and "600.00 ₪ נטו" in marked
+        assert "⟦" not in xml and "⟧" not in xml
 
     def test_more_than_two_changes_make_a_table(self):
         base = create_valid_input()
