@@ -1615,7 +1615,7 @@ class TestHolidaysAndAppendices1212:
         for start in ("בעניין:", 'ע"י ב"כ', "מרח'", "טל:", "[שם הנתבעת]", "[כתובת הנתבעת]"):
             p = next(p for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)
                      if "".join(re.findall(r"<w:t(?: [^>]*)?>([^<]*)</w:t>", p)).startswith(start))
-            assert 'w:left="3600"' in p, start
+            assert 'w:left="2880"' in p, start
 
 
 class TestSeveranceLineSplitMonth:
