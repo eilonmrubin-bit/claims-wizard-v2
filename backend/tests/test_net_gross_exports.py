@@ -58,6 +58,23 @@ class TestExcelSheet:
         checks = [v for v in labels if v.startswith('="בדיקה: "')]
         assert checks and all(v.count("TEXT(D") == 6 for v in checks)
 
+    def test_rules_in_user_wording(self):
+        """User, 15.12.2026: the rules and assumptions above the calculation, in their wording;
+        item i, the NI status, marital status and credit points from the case."""
+        _, wb = _export_excel(_net_ssot())
+        texts = [c.value for row in wb["גילום נטו לברוטו"].iter_rows(max_row=20) for c in row if isinstance(c.value, str)]
+        joined = "\n".join(texts)
+        assert "הנחות וכללי העבודה באמצעותם בוצע התחשיב:" in joined
+        assert "א.  ביצוע גילום המס ממשכורת התובע חושב לפי תקנה 3(א)" in joined
+        assert "ב.  כאשר גילום השכר העביר את השכר למדרגת מס נוספת" in joined
+        assert any(t.startswith("i.  שכר הנטו החודשי של התובע חושב לפי שכרו היומי נטו") and "× 52 שבועות ÷ 12 חודשים" in t
+                   for t in texts)
+        for line in ("vi.  מעמד התובע לעניין ביטוח לאומי – תושב חוץ;", "vii.  מצב משפחתי – [מצב משפחתי];",
+                     "viii.  נקודות זיכוי – ללא;", "ix.  לצרכי החישוב חולק שיעור המס שהתקבל ב-12."):
+            assert line in texts
+        # no case law in the sheet (it moved to the in-app library)
+        assert "3393-02-17" not in joined
+
     def test_segment_brackets_the_net(self):
         from datetime import date
         from decimal import Decimal
