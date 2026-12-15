@@ -6,6 +6,7 @@ import { GUIDE_CHAPTERS } from '../guide/guideContent';
 import { GUIDE_GROUPS } from '../guide/chapters/types';
 import { guideAnchor, refAnchor, scrollBehavior } from '../guide/anchors';
 import { GuideNavContext, InGuideContext } from '../guide/navigation';
+import { BACKGROUND_GROUP } from '../legal/background/topics';
 
 interface RefRow {
   value: string;
@@ -130,9 +131,15 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
 
   if (!open) return null;
 
-  const index = pages.findIndex((p) => p.id === active);
-  const prev = index > 0 ? pages[index - 1] : null;
-  const next = index >= 0 && index < pages.length - 1 ? pages[index + 1] : null;
+  // The normative background library lives in the guide page but reads as a page of its own
+  // (user, 15.12.2026): its own title, index and pager; the guide's index and pager leave it out
+  const inLibrary = pages.find((p) => p.id === active)?.group === BACKGROUND_GROUP;
+  const pageTitle = inLibrary ? BACKGROUND_GROUP : 'מדריך';
+  const shown = pages.filter((p) => (p.group === BACKGROUND_GROUP) === inLibrary);
+  const groups = GUIDE_GROUPS.filter((g) => (g === BACKGROUND_GROUP) === inLibrary);
+  const index = shown.findIndex((p) => p.id === active);
+  const prev = index > 0 ? shown[index - 1] : null;
+  const next = index >= 0 && index < shown.length - 1 ? shown[index + 1] : null;
 
   const link = (id: string, title: string, className: string) => (
     <a
@@ -148,7 +155,7 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
   return (
     <GuideNavContext.Provider value={go}>
     <InGuideContext.Provider value>
-      <div className="guide-page" role="dialog" aria-modal="true" aria-label="מדריך">
+      <div className="guide-page" role="dialog" aria-modal="true" aria-label={pageTitle}>
         <header className="guide-page-head">
           {/* Same place and look as the main toolbar: home first (far right), then back */}
           <div className="toolbar-group">
@@ -161,15 +168,15 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
               <ArrowRightOutlined /><span>{backLabel ?? 'חזרה'}</span>
             </button>
           </div>
-          <h1 className="guide-page-title">מדריך</h1>
+          <h1 className="guide-page-title">{pageTitle}</h1>
         </header>
         <div className="guide-layout">
           <nav className="guide-index" aria-label="תוכן עניינים">
-            {GUIDE_GROUPS.map((g) => (
+            {groups.map((g) => (
               <div key={g} className="guide-index-group">
-                <div className="guide-index-head">{g}</div>
+                {!inLibrary && <div className="guide-index-head">{g}</div>}
                 <ul>
-                  {pages.filter((p) => p.group === g).map((p) => (
+                  {shown.filter((p) => p.group === g).map((p) => (
                     <li key={p.id}>
                       {link(p.id, p.title, 'guide-index-link')}
                       {p.id === active && topics.length > 0 && (

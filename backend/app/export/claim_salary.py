@@ -36,7 +36,7 @@ def E(text: str) -> str:
     return f"{EMPH_OPEN}{text}{EMPH_CLOSE}"
 
 
-from app.export.claim_net_gross import REF as GROSS_UP_REF, is_fixed, net_basis  # noqa: E402
+from app.export.claim_net_gross import NO_OTHER_INCOME, is_fixed, net_basis, ref as gross_up_ref  # noqa: E402
 
 
 def money3(x: float) -> str:
@@ -95,7 +95,8 @@ class SalarySection:
     after: list[str]                          # after the pattern paragraph(s)
 
 
-def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict) -> SalarySection | None:
+def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict,
+                   gross_up_letter: str | None = None) -> SalarySection | None:
     typ = tier.get("type")
     if typ not in ("daily", "per_shift", "hourly", "monthly"):
         return None
@@ -104,7 +105,8 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         return None
     # A net wage is grossed up per tax year: its gross values differ between years even when
     # the wage did not change. Then the gross values are given by year in the gross-up section.
-    NET_TO_GROSS = net_basis(rel)  # the case's gross-up method (bracket / fixed 12%)
+    NET_TO_GROSS = net_basis(rel, gross_up_letter)  # the case's gross-up method (bracket / fixed 12%)
+    GROSS_UP_REF = gross_up_ref(gross_up_letter)
     fixed = is_fixed(rel)
     ratios = {round(float(r.get("net_to_gross_ratio") or 1), 9) for r in rel}
     by_year = len(ratios) > 1
@@ -220,7 +222,7 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         basis = (f"לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך "
                  f"הוספת 12% משכר זה וכן {clause}." if fixed else
                  "לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך "
-                 f"של גילום, {GROSS_UP_REF}, וכן {clause}.")
+                 f"של גילום, {GROSS_UP_REF}, וכן {clause}. {NO_OTHER_INCOME}.")
         lead_net = ([f"עמד שכרו השעתי של התובע על {money3(amt / unit_h)} ₪ נטו לשעה"]
                     if typ in ("daily", "per_shift") else [])
         if by_year:

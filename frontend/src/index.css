@@ -1460,6 +1460,29 @@ html.theme-switching *::after {
   cursor: pointer;
 }
 [data-theme='dark'] .help-guide-link { color: #E0BE63; }
+.help-links { display: flex; flex-wrap: wrap; column-gap: 18px; }
+
+/* Normative background ("רקע נורמטיבי", legal/background): the visible link and the chapters */
+.bg-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #9C7424;
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.bg-link:hover { color: #7A5A1A; }
+[data-theme='dark'] .bg-link { color: #E0BE63; }
+.bg-cite { color: var(--c-text-2, #5A5F66); }
+.bg-rules { padding-inline-start: 20px; }
+.bg-rules li { margin-bottom: 8px; }
+.bg-industry h4 { margin: 14px 0 4px; font-size: 1em; }
 /* Back from the guide: the "?" it was opened from is marked for a moment */
 .help-tip.help-tip-return { outline: 2px solid #C9A44C; outline-offset: 2px; border-radius: 50%; }
 
@@ -2440,7 +2463,7 @@ textarea,
 }
 .home-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   width: 100%;
 }
@@ -2504,6 +2527,7 @@ textarea,
   .home-actions .home-action { animation: cw-rise 0.45s ease-out backwards; }
   .home-actions .home-action:nth-child(2) { animation-delay: 0.06s; }
   .home-actions .home-action:nth-child(3) { animation-delay: 0.12s; }
+  .home-actions .home-action:nth-child(4) { animation-delay: 0.18s; }
   .home-action:hover { transform: translateY(-2px); }
 }
 

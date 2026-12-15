@@ -1,5 +1,6 @@
 import { Alert, Card, Space, Typography } from 'antd';
 import { LegalSourceTip } from '../legal/LegalSourceTip';
+import { BackgroundLink } from '../legal/background/BackgroundLink';
 import { CalculatorOutlined } from '@ant-design/icons';
 import { ResultTable as Table } from './ResultTable';
 import type { PeriodMonthRecord } from './types';
@@ -54,6 +55,7 @@ export const NetGrossCard: React.FC<{
   return (
     <Card
       title={<Space><CalculatorOutlined /><span>גילום נטו לברוטו</span><LegalSourceTip topic="net_gross" /></Space>}
+      extra={<BackgroundLink topic="net_gross" />}
       className="results-card"
     >
       <Paragraph style={{ color: 'var(--c-text)' }}>

@@ -22,42 +22,20 @@ def _net_ssot(personal=None):
 
 
 class TestClaimSection:
-    def test_section_with_sources_table_and_check(self):
+    def test_no_chapter_salary_cites_appendix(self):
+        """User, 15.12.2026: the chapter "גילום שכר הנטו לשכר ברוטו" is out of the claim; the
+        salary paragraphs cite the gross-up sheet (first appendix) and keep the no-other-income fact."""
         text = "\n".join(_paragraphs(_export(_net_ssot())))
-        head = text.index("גילום שכר הנטו לשכר ברוטו:")
-        assert head < text.index("העילות:")
-        section = text[head:text.index("העילות:")]
-        for src in ("3393-02-17", "47662-06-25", "272/06", "1631/08", "תקנה 3(א)", "תוספת א'", "תשנ\"ג-1993", "רטנר"):
-            assert src in section
-        assert "תושב חוץ" in section
-        # short: a summary table and the full calc in the Excel appendix, first letter (13.12.2026)
-        assert "השווה לשכר הנטו ששולם" not in section
-        assert "מפורט בנספח א'" in section
-        assert "לא היו לתובע הכנסות נוספות מלבד שכרו מהנתבעת" in section
-        # marital status not filled → yellow placeholder
-        assert "[מצב משפחתי]" in section
-
-
-    def test_resident_with_points(self):
-        text = "\n".join(_paragraphs(_export(_net_ssot(
-            {"residency": "resident", "tax_credit_points": 2.25, "marital_status": "married"}))))
-        section = text[text.index("גילום שכר הנטו לשכר ברוטו:"):text.index("העילות:")]
-        assert "תושב ישראל" in section and "נשוי" in section and "2.25" in section
-        assert "[מצב משפחתי]" not in section
-
+        assert "גילום שכר הנטו לשכר ברוטו:" not in text
+        for src in ("3393-02-17", "47662-06-25", "272/06", "1631/08", "רטנר", "597-03-19"):
+            assert src not in text
+        assert "בדרך של גילום, כמפורט בנספח א'" in text
+        assert "לא היו לתובע הכנסות נוספות מלבד שכרו מהנתבעת" in text
+        assert "כמפורט בפרק" not in text
 
     def test_gross_salary_has_no_section(self):
         text = "\n".join(_paragraphs(_export(_computed_ssot(termination_reason="fired"))))
         assert "גילום שכר הנטו לשכר ברוטו:" not in text
-
-
-    def test_no_notice_burden_sentence(self):
-        s = _net_ssot()
-        section = lambda t: t[t.index("גילום שכר הנטו לשכר ברוטו:"):t.index("העילות:")]
-        assert "597-03-19" not in section("\n".join(_paragraphs(_export(s))))
-        s["input"].setdefault("claim_document", {})["no_employment_notice"] = True
-        text = section("\n".join(_paragraphs(_export(s))))
-        assert "597-03-19" in text and "27940-03-20" in text and "הנטל" in text
 
 
 class TestExcelSheet:

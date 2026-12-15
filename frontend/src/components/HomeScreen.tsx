@@ -1,4 +1,5 @@
-import { PlusOutlined, FolderOpenOutlined, ReadOutlined } from '@ant-design/icons';
+import { BankOutlined, PlusOutlined, FolderOpenOutlined, ReadOutlined } from '@ant-design/icons';
+import { openBackground } from '../legal/background/topics';
 import { useEffect } from 'react';
 import AppLogo from './AppLogo';
 import AppTitle from './AppTitle';
@@ -11,7 +12,7 @@ interface HomeScreenProps {
 
 /**
  * Home screen: large pixel logo, ornamented two-tier gold title "אשף / התביעות",
- * a one-line description and the three main actions.
+ * a one-line description and the main actions.
  */
 export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: HomeScreenProps) {
   // The home screen always opens at the top (scroll from the previous screen must not carry over)
@@ -39,6 +40,10 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: 
         <button type="button" className="home-action" onClick={onOpenReference}>
           <ReadOutlined />
           <span className="home-action-title">מדריך</span>
+        </button>
+        <button type="button" className="home-action" onClick={openBackground}>
+          <BankOutlined />
+          <span className="home-action-title">רקע נורמטיבי</span>
         </button>
       </div>
     </section>
