@@ -217,7 +217,7 @@ def hebrew_letter(n: int) -> str:
 
 
 MTSH_REPORT = "mtsh_report"  # not a sheet: the מת"ש report the claim cites in the pension section
-NET_GROSS = "net_gross"  # the gross-up sheet: the claim cites it before the causes (user, 13.12.2026)
+NET_GROSS = "net_gross"  # the gross-up sheet: the claim cites it in the salary paragraphs (user, 15.12.2026)
 
 
 def appendix_letters(ssot: dict) -> dict[str, str]:
@@ -235,7 +235,7 @@ def appendix_letters(ssot: dict) -> dict[str, str]:
     if ("pension" in ids and pr and pr.get("show") and float(pr.get("after_deductions") or 0) > 0
             and float(pr.get("deduction_amount") or 0) > 0.005):
         ids.insert(ids.index("pension") + 1, MTSH_REPORT)
-    # A net wage: the gross-up chapter comes before the causes, so its sheet is the first appendix
+    # A net wage: the salary paragraphs (the first the claim cites) send to the gross-up sheet, so it is the first appendix
     from .net_gross import claim_rows
     if claim_rows(ssot):
         ids.insert(0, NET_GROSS)
