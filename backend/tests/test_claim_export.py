@@ -1409,6 +1409,14 @@ class TestOfficeWording:
         other = _text(_export(self._ssot(rng=("2021-01-01", "2023-09-30"), termination_reason="fired")))
         assert "חרבות ברזל" not in other
 
+    def test_war_termination_bought_permit(self):
+        # a bought permit is not the defendant's to stop (user, 15.12.2026)
+        war = _text(_export(self._ssot(rng=("2021-01-01", "2023-10-07"), termination_reason="fired",
+                                       claim_document={"work_permit": "bought"})))
+        assert ("אישור העבודה של התובע בוטל, והנתבעת פיטרה את התובע ללא הודעה מוקדמת ומבלי שנערך שימוע כדין."
+                in war)
+        assert "הפסיקה את אישור העבודה" not in war
+
     def test_more_circumstances_placeholder_stays(self):
         text = _text(_export(self._ssot(termination_reason="fired",
                                         claim_document={"termination_details": "פוטר בטלפון."})))
@@ -1969,3 +1977,30 @@ class TestRemediesNumbering:
         assert txt(paras[i]).strip() == "סעדים כספיים:" and lvl(paras[i]) == "0"
         assert txt(paras[i + 1]).startswith("סך חובותיה") and lvl(paras[i + 1]) == "1"
         assert lvl(paras[i + 2]) == "2" and "<w:tab" not in paras[i + 2]
+
+
+class TestBoughtPermit:
+    """User 15.12.2026: "עבד באישור שקנה" — a work permit bought from a third party."""
+
+    def _text(self, **cd):
+        ssot = _computed_ssot(termination_reason="fired", claim_document=cd)
+        return "\n".join(_paragraphs(_export(ssot)))
+
+    def test_fact_sentence(self):
+        text = self._text(work_permit="bought", payslips="received")
+        assert ("במהלך כל תקופת העבודה הועסק התובע באישור עבודה שרכש בכספו מצד שלישי, "
+                "ולא באישור עבודה מטעם הנתבעת.") in text
+
+    def test_no_defendant_reports(self):
+        text = self._text(work_permit="bought", payslips="received")
+        assert 'מעיון בדו"חות אגף המת"ש' not in text
+        assert 'דיווחה למשרד התמ"ת' not in text
+        assert 'עפ"י אישור התמ"ת' not in text
+
+    def test_payslips_stay_as_chosen(self):
+        text = self._text(work_permit="bought", payslips="fictitious")
+        assert "תלושי שכר פיקטיביים" in text
+
+    def test_gender(self):
+        text = self._text(work_permit="bought", payslips="received", plaintiff_gender="female")
+        assert "הועסקה התובעת באישור עבודה שרכשה בכספה מצד שלישי" in text
