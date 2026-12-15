@@ -1178,11 +1178,13 @@ class TestSeveranceGeneral:
         sec = self._section("resigned_as_fired")
         assert sec[1] == "כמפורט לעיל, התפטר התובע בדין מפוטר בנסיבות המזכות אותו על פי דין בפיצויי פיטורים מלאים."
         assert sec[2].startswith("שכרו החודשי האחרון של התובע עמד על 5,367.94 ₪ ברוטו ומשכך, זכאי הוא")
-        assert sec[3] == "5,367.94 ₪ * 8.333 = 44,731.02 ₪ בתוספת ריבית והצמדה כדין."
+        assert sec[3] == "5,367.94 ₪ * 8.333 = 44,731.02 ₪ בתוספת ריבית והצמדה כדין ו/או הלנת פיצויי פיטורים."
         assert sec[4].startswith("לחילופין יתבע התובע את זכויותיו בהתאם לצו הפנסיה הכללי") and "6%" in sec[4]
         assert sec[6].startswith("13.84 חוד' (לאחר ניכוי תקופת ההתיישנות) * 5,135.00 ₪ = ")
         assert sec[7] == "64 חוד' * 5,300.00 ₪ = 339,200.00 ₪."
-        assert sec[-2] == "426,977.02 ₪ * 6% = 25,618.62 ₪ (כמפורט בנספח ב') בתוספת ריבית והצמדה כדין."
+        # the template's "נוכח נסיבות הפיטורין ... הלנת פיצויי פיטורין" sentence gave way to the
+        # per-line suffix (Nevo, 15.12.2026)
+        assert sec[-1].startswith("426,977.02 ₪ * 6% = 25,618.62 ₪ (כמפורט בנספח ב') בתוספת ריבית והצמדה כדין")
 
     def test_fired(self):
         assert self._section("fired")[1] == "כמפורט לעיל, פוטר התובע בנסיבות המזכות אותו על פי דין בפיצויי פיטורים מלאים."
@@ -1592,7 +1594,7 @@ class TestHolidaysAndAppendices1212:
         for rid, letter in letters.items():
             if rid != "mtsh_report":
                 assert f"נספח {letter}" in text
-        assert "(כמפורט בנספח א') בתוספת ריבית והצמדה כדין." in text
+        assert "(כמפורט בנספח א') בתוספת ריבית והצמדה כדין" in text
 
     def test_no_gap_for_a_right_paid_in_full(self):
         """A right the deductions cover in full is not in the claim: it gets no letter."""
@@ -1702,7 +1704,7 @@ class TestStyleFixes:
         for bad in ("בשרות", "משרה מלא ", "לשנים, 2010", "17א ב')", "26 א", "יכול שיעמדו",
                     "הפרישה או שילמה", "החל מ- ", "עד לפיטוריו"):
             assert bad not in text, bad
-        assert "17א(ב)" in text
+        assert "17א(ב)" not in text  # never for wages not paid at all (ע"ע 402/07; Nevo 15.12.2026)
         assert "לא הפרישה ולא שילמה" in text
 
     def test_calc_lines_check_out(self):
@@ -1852,3 +1854,38 @@ class TestClaimReview1512:
         assert "פוטר התובע" not in text and "נסיבות הפיטורין" not in text
         assert "הופסקה עבודתו של התובע" in text
         assert "עובד שעבד ברציפות שנה אחת לפחות אצל מעביד אחד ופוטר" not in text
+
+
+class TestWageDelay:
+    """Delay compensation per component (Nevo, 15.12.2026; app/export/claim_delay.py)."""
+
+    def test_month_delayed_from_the_tenth_of_next_month(self):
+        from app.export.claim_delay import delayed_from
+        assert delayed_from((2025, 1)) == date(2025, 2, 10)
+        assert delayed_from((2025, 12)) == date(2026, 1, 10)
+
+    def test_one_year_window_with_war_freeze(self):
+        from app.export.claim_delay import window_start
+        ssot = {"limitation_results": {"timeline_data": {"filing_date": "2024-01-15", "freeze_periods": [
+            {"name": "war", "start_date": "2023-10-07", "end_date": "2024-04-06"}]}}}
+        # one year back = 15.01.2023, pushed back by the freeze days before filing (7.10.2023-15.1.2024)
+        assert window_start(ssot) < date(2023, 1, 15)
+        ssot["limitation_results"]["timeline_data"]["freeze_periods"] = []
+        assert window_start(ssot) == date(2023, 1, 15)
+
+    def test_wage_components_only_and_no_section_17a_b(self):
+        ssot = _computed_ssot(termination_reason="fired")
+        ps = _paragraphs(_export(ssot))
+        ot = next(p for p in ps if "(כמפורט בנספח א')" in p and "₪" in p)
+        assert ot.endswith("בתוספת ריבית והצמדה כדין ו/או הלנת שכר.")
+        pension = next(p for p in ps if p.startswith("משכך, זכאי התובע להפרשות לפנסיה"))
+        assert "הלנ" not in pension
+        assert not any("17א(ב)" in p for p in ps)
+        assert any(p.startswith('על הסכומים הנ"ל ביה"ד מתבקש להוסיף פיצויי הלנת שכר ברכיבים') for p in ps)
+
+    def test_time_barred_delay_keeps_interest_only(self):
+        ssot = _computed_ssot(termination_reason="fired", filing_date="2025-03-01")
+        text = _text(_export(ssot))
+        assert "הלנ" not in text
+        assert "בצרוף ריבית והצמדה כדין." in text
+        assert 'ביה"ד מתבקש לצרף הפרשי הצמדה וריבית' in text

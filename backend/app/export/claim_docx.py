@@ -37,6 +37,7 @@ from app.export.claim_docx_periods import PeriodSections
 from app.export.claim_framework import FrameworkSections
 from app.modules.salary_conversion import get_minimum_wage
 from app.export import claim_defendants
+from app.export import claim_delay
 from app.export.claim_grammar import apply_gender
 
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "claim_template.docx"
@@ -681,6 +682,14 @@ class Ctx:
     def total(self) -> float:
         return sum(self.amount(rid) for rid in self.included())
 
+    def delays(self) -> dict[str, str]:
+        """The claimed components that carry delay compensation not yet time-barred:
+        right id → "wage" / "severance" (claim_delay.py)."""
+        if not hasattr(self, "_delays"):
+            self._delays = {rid: k for rid in self.included()
+                            if (k := claim_delay.delay_kind(self.s, rid))}
+        return self._delays
+
 
 # =============================================================================
 # Builders
@@ -838,12 +847,18 @@ class Builder(PeriodSections, FrameworkSections):
         fill(root, "כתובת הנתבעת", df.get("address"))
         fill(root, "סכום התביעה", money(c.total()))
         names = [self.right_label(r)[0] for r in c.included()]
+        # wage delay only where the law allows and it is not time-barred (Nevo, 15.12.2026)
+        kinds = set(c.delays().values())
         extra = []
-        if c.included():
+        if "wage" in kinds:
             extra.append("הלנת שכר")
-        if "severance" in c.included():
+        if "severance" in kinds:
             extra.append("הלנת פיצויי פיטורים")
         extra.append("הצמדה וריבית")
+        if not kinds:
+            line = next((p for p in self.doc.blocks if ptext(p).startswith("סכום התביעה:")), None)
+            if line is not None:
+                replace_text_in_para(line, "בצרוף ריבית והצמדה ו/או פיצויי הלנה כדין", "בצרוף ריבית והצמדה כדין")
         fill(root, "רכיבי התביעה", ", ".join(names + extra) + ".")
 
     def framework(self) -> None:
@@ -2626,6 +2641,65 @@ class Builder(PeriodSections, FrameworkSections):
                 body = ts[-1].text.rstrip()
                 ts[-1].text = (body[:-1] if body.endswith(".") else body) + f" ({ref})."
 
+    def delay_lines(self) -> None:
+        """Delay compensation per component (Nevo, 15.12.2026; claim_delay.py): the bottom line
+        of a component that carries it, and is not time-barred, reads "בתוספת ריבית והצמדה כדין
+        ו/או הלנת שכר" ("ו/או הלנת פיצויי פיטורים" for severance); every other line keeps
+        interest and linkage only (§18א). The template's fixed delay sentences go: §17א(ב)
+        (three years) never applies to wages not paid at all (ע"ע 402/07)."""
+        dd, c = self.doc, self.c
+        for start in ("על סכום זה יש להוסיף הלנת שכר מלאה", "נוכח התנהלות הנתבעת אשר הלנה את שכרו",
+                      "נוכח נסיבות הפיטורין התובע יעמוד על זכותו לפסיקת פיצויי הלנת"):
+            p = dd.find(lambda t, s_=start: t.startswith(s_))
+            if p is not None:
+                dd.remove(p)
+        delays = c.delays()
+        end = dd.find(lambda s: s.startswith("סך חובותיה של הנתבעת"))
+        blocks = dd.blocks
+        end_i = blocks.index(end) if end is not None else len(blocks)
+        heads_by_rid = {**{k: v for k, v in HEADINGS.items()}, **self.RIGHT_HEADS}
+        all_heads = list(HEADINGS.values()) + list(self.RIGHT_HEADS.values())
+        heads = [i for i, b in enumerate(blocks[:end_i]) if b.tag == q("p")
+                 and any(ptext(b).strip().startswith(h) for h in all_heads)]
+        for rid, kind in delays.items():
+            head = heads_by_rid.get(rid)
+            a = next((i for i in heads if head and ptext(blocks[i]).strip().startswith(head)), None)
+            if a is None:
+                continue
+            b = next((i for i in heads if i > a), end_i)
+            suffix = claim_delay.SEVERANCE_SUFFIX if kind == "severance" else claim_delay.WAGE_SUFFIX
+            for x in blocks[a + 1:b]:  # severance may have two amounts (full / contributions)
+                if x.tag == q("p") and "בתוספת ריבית והצמדה כדין" in ptext(x):
+                    replace_text_in_para(x, "בתוספת ריבית והצמדה כדין", "בתוספת ריבית והצמדה כדין" + suffix)
+        self.delay_remedies(set(delays.values()))
+
+    def delay_remedies(self, kinds: set[str]) -> None:
+        """The remedies paragraph and the closing request ask for delay compensation only when
+        a component carries it."""
+        dd = self.doc
+        p = dd.find(lambda t: t.startswith('על הסכומים הנ"ל ביה"ד מתבקש להוסיף פיצויי הלנת שכר'))
+        if p is not None:
+            if kinds == {"wage", "severance"}:
+                what = "פיצויי הלנת שכר ופיצויי הלנת פיצויי פיטורים, בהתאמה,"
+            elif kinds == {"wage"}:
+                what = "פיצויי הלנת שכר"
+            elif kinds == {"severance"}:
+                what = "פיצויי הלנת פיצויי פיטורים"
+            else:
+                what = None
+            text = ('על הסכומים הנ"ל ביה"ד מתבקש להוסיף ' + what + " ברכיבים שצוין לגביהם, מיום היווצרות"
+                    " החובות ועד ליום התשלום בפועל, ולחילופין, וביתר הרכיבים, לצרף לסכומים הנ\"ל הפרשי"
+                    " הצמדה וריבית מיום היווצרות החובות ועד ליום התשלום בפועל.") if what else (
+                'על הסכומים הנ"ל ביה"ד מתבקש לצרף הפרשי הצמדה וריבית מיום היווצרות החובות ועד ליום'
+                " התשלום בפועל.")
+            full = ptext(p)
+            replace_span(p, 0, len(full), text)
+        if not kinds:
+            closing = dd.find(lambda t: "בצירוף הפרשי הצמדה וריבית ופיצויי הלנה כחוק" in t)
+            if closing is not None:
+                replace_text_in_para(closing, "בצירוף הפרשי הצמדה וריבית ופיצויי הלנה כחוק",
+                                     "בצירוף הפרשי הצמדה וריבית כחוק")
+
     def notice_law_quote(self) -> None:
         """The quoted §5(ב) of the notice law (user, 15.12.2026: neat layout): both clauses one
         block, the same indent, bold and not italic, the quote marks around the whole quote.
@@ -3069,6 +3143,7 @@ class Builder(PeriodSections, FrameworkSections):
         self.pension_xref()
         self.interest_lines()
         self.appendix_refs()
+        self.delay_lines()
         self.summary()
         self.cross_refs()
         if self.c.industry != "construction":  # the office's heading outside construction (user, 11.12.2026)
