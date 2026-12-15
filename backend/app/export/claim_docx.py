@@ -457,6 +457,40 @@ def emphasize_appendix_refs(root: ET.Element) -> None:
         _emphasize_in(p, PERIOD_NAME, bold_only=True)
 
 
+def _numbering_id(blocks: list[ET.Element]) -> str | None:
+    for b in blocks:
+        nid = b.find(f"{q('pPr')}/{q('numPr')}/{q('numId')}") if b.tag == q("p") else None
+        if nid is not None:
+            return nid.get(q("val"))
+    return None
+
+
+def _number_heading(h: ET.Element, body: list[ET.Element], num_id: str) -> None:
+    """Graded numbering (user, 15.12.2026): the heading gets the running number ("16.
+    הפסקת העבודה") and the paragraphs under it, numbered like the heading, go one level down
+    (א., ב.); deeper levels move with them."""
+    def lvl_of(b: ET.Element):
+        return b.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}") if b.tag == q("p") else None
+    if lvl_of(h) is None:
+        ppr = h.find(q("pPr"))
+        if ppr is None:
+            ppr = ET.Element(q("pPr"))
+            h.insert(0, ppr)
+        for tag in ("pStyle", "ind"):
+            el = ppr.find(q(tag))
+            if el is not None:
+                ppr.remove(el)
+        np_ = ET.Element(q("numPr"))
+        ET.SubElement(np_, q("ilvl")).set(q("val"), "0")
+        ET.SubElement(np_, q("numId")).set(q("val"), num_id)
+        ppr.insert(0, np_)
+    if any(lvl_of(b) is not None and lvl_of(b).get(q("val")) == "0" for b in body):
+        for b in body:
+            lv = lvl_of(b)
+            if lv is not None:
+                lv.set(q("val"), str(int(lv.get(q("val"))) + 1))
+
+
 AMOUNT = re.compile(r"\d[\d,]*\.\d{2}\s?₪")
 
 
@@ -2700,6 +2734,35 @@ class Builder(PeriodSections, FrameworkSections):
         if not ptext(host).strip() and host.find(f".//{q('txbxContent')}") is None:
             dd.remove(host)
 
+    def number_termination(self) -> None:
+        """"הפסקת העבודה" numbered like the causes (user, 15.12.2026): the heading gets a number,
+        its paragraphs letters."""
+        dd = self.doc
+        h = dd.starts("הפסקת העבודה")
+        if h is None:
+            return
+        blocks = dd.blocks
+        num_id = _numbering_id(blocks)
+        if num_id is None:
+            return
+        body = []
+        for b in blocks[blocks.index(h) + 1:]:
+            if b.tag != q("p"):
+                body.append(b)
+                continue
+            t = ptext(b).strip()
+            rs = [r for r in runs(b) if (r.find(q("t")) is not None and (r.find(q("t")).text or "").strip())]
+            lv = b.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
+            top = lv is None or lv.get(q("val")) == "0"
+            if t.startswith(("המסגרת הנורמטיבית", "העילות")):
+                break
+            if t and top and len(t) <= 80 and rs and rs[0].find(f"{q('rPr')}/{q('b')}") is not None \
+                    and rs[0].find(f"{q('rPr')}/{q('u')}") is not None:
+                break  # the next chapter's heading
+            body.append(b)
+        if any(b.tag == q("p") and b.find(f"{q('pPr')}/{q('numPr')}") is not None for b in body):
+            _number_heading(h, body, num_id)
+
     def number_causes(self) -> None:
         """The causes chapter (user, 15.12.2026): every cause's heading carries a number ("20.
         השלמת שכר") and the paragraphs under it letters (א., ב.). In the template the first
@@ -2741,29 +2804,9 @@ class Builder(PeriodSections, FrameworkSections):
                 sections[-1].append(b)
         for sec in sections:
             h, body = sec[0], sec[1:]
-            if lvl_of(h) is None:
-                ppr = h.find(q("pPr"))
-                if ppr is None:
-                    ppr = ET.Element(q("pPr"))
-                    h.insert(0, ppr)
-                st = ppr.find(q("pStyle"))
-                if st is not None:
-                    ppr.remove(st)
-                ind = ppr.find(q("ind"))
-                if ind is not None:
-                    ppr.remove(ind)
-                np_ = ET.Element(q("numPr"))
-                ET.SubElement(np_, q("ilvl")).set(q("val"), "0")
-                ET.SubElement(np_, q("numId")).set(q("val"), num_id)
-                ppr.insert(0, np_)
-            elif lvl_of(h).get(q("val")) != "0":
+            if lvl_of(h) is not None and lvl_of(h).get(q("val")) != "0":
                 continue
-            # paragraphs numbered like the heading go one level down (20. → א.)
-            if any(lvl_of(b) is not None and lvl_of(b).get(q("val")) == "0" for b in body):
-                for b in body:
-                    lv = lvl_of(b)
-                    if lv is not None:
-                        lv.set(q("val"), str(int(lv.get(q("val"))) + 1))
+            _number_heading(h, body, num_id)
             for r in h.iter(q("r")):  # every cause heading the same 13 pt
                 rpr = r.find(q("rPr"))
                 if rpr is None:
@@ -3114,6 +3157,7 @@ class Builder(PeriodSections, FrameworkSections):
             claim_defendants.header(self, parties)
             claim_defendants.unprotect(self.doc.root)
         self.notice_law_quote()
+        self.number_termination()
         self.number_causes()
         emphasize_appendix_refs(self.doc.root)
         highlight_placeholders(self.doc.root)

@@ -1879,3 +1879,23 @@ class TestClaimReview1512b:
         emph = [r.find(q("t")).text for r in p2.iter(q("r")) if r.find(f"{q('rPr')}/{q('u')}") is not None]
         assert emph == ["ומסומן א'"]
         assert ptext(p1) == 'מיום 1 (להלן: "התקופה הראשונה");'
+
+
+class TestTerminationNumbering:
+    def test_termination_section_is_graded(self):
+        import zipfile, io
+        d = create_valid_input()
+        d["termination_reason"] = "fired"
+        d["claim_document"] = {"termination_details": "פרט אחד"}
+        r = client.post("/calculate", json=d)
+        x = zipfile.ZipFile(io.BytesIO(client.post("/export/claim", json={"ssot": r.json()["ssot"]}).content)) \
+            .read("word/document.xml").decode()
+        paras = re.findall(r"<w:p[ >].*?</w:p>", x, re.S)
+        txt = lambda p: "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", p))
+        lvl = lambda p: (re.search(r'<w:ilvl w:val="(\d)"', p) or [None, None])[1]
+        i = next(k for k, p in enumerate(paras) if txt(p).startswith("הפסקת העבודה"))
+        assert lvl(paras[i]) == "0"
+        j = next(k for k in range(i + 1, len(paras)) if txt(paras[k]).startswith("המסגרת הנורמטיבית"))
+        assert lvl(paras[j]) == "0"
+        body = [p for p in paras[i + 1:j] if txt(p).strip()]
+        assert body and all(lvl(p) == "1" for p in body)
