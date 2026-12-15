@@ -51,8 +51,11 @@ class TestCompanyAndOwner:
     def test_personal_causes_before_causes(self):
         ps = _ps(**COMPANY_AND_OWNER)
         h = ps.index("עילות תביעה אישיות כנגד הנתבע 2:")
-        assert ps.index("העילות:") > h
-        assert "להרים את מסך ההתאגדות של הנתבעת 1 כנגד הנתבע 2 ולחייבו" in ps[h + 4]
+        v = ps.index("הרמת מסך ההתאגדות של הנתבעת 1:")
+        assert h < v < ps.index("העילות:")
+        assert ps[h + 2].startswith("היות הנתבע 2 היה מעסיקו הישיר של התובע")
+        assert ps[h + 3].startswith("מכוח אחריותו האישית כנושא משרה בתאגיד (הנתבעת 1)")
+        assert "להרים את מסך ההתאגדות של הנתבעת 1 כנגד הנתבע 2 ולחייבו" in ps[v + 1]
         assert not any("\u2060" in p for p in ps)
 
     def test_exemplary_damages_jointly(self):
@@ -72,3 +75,44 @@ class TestManpower:
         assert "התובעת תטען להעסקתה המשותפת, ביחד ולחוד, אצל הנתבעות." in ps
         assert any(p.strip() == "הנתבעות" for p in ps)
         assert "סך חובותיהן של הנתבעות, ביחד ולחוד, כלפי התובעת הנם כדלקמן:" in ps
+
+
+TWO_COMPANIES = {
+    "defendant_details": {"name": "א.ב. אלומיניום בע\"מ", "id_number": "515000000", "address": "חולון"},
+    "additional_defendants": [
+        {"name": "יוסי כהן", "id_number": "012345678", "address": "ראשון לציון", "role": "owner"},
+        {"name": "ג.ד. אירועים בע\"מ", "id_number": "516000000", "address": "ראשון לציון", "role": "employer"},
+        {"name": "לאון לוי", "id_number": "023456789", "address": "בת ים", "role": "owner"},
+        {"name": "אלירן שמש", "id_number": "034567890", "address": "ראשון לציון", "role": "owner"},
+    ],
+}
+
+
+class TestTwoCompaniesWithOwners:
+    """The office's wording (sample claim, 15.12.2026): a section of personal causes and a
+    section of piercing the veil for each company and its owners."""
+
+    def test_sections_per_company(self):
+        ps = _ps(**TWO_COMPANIES)
+        order = [ps.index(h) for h in ("עילות תביעה אישיות כנגד הנתבע 2:", "הרמת מסך ההתאגדות של הנתבעת 1:",
+                                        "עילות תביעה אישיות כנגד הנתבעים 4 ו-5:", "הרמת מסך ההתאגדות של הנתבעת 3:",
+                                        "העילות:")]
+        assert order == sorted(order)
+
+    def test_plural_owners(self):
+        ps = _ps(**TWO_COMPANIES)
+        text = "\n".join(ps)
+        assert "היות הנתבעים 4 ו-5 היו מעסיקיו הישירים של התובע ומי שהתחייבו" in text
+        assert "בכך נהגו הנתבעים 4 ו-5 בחוסר תום לב מובהק כלפי התובע, תוך הפרה בוטה של חובת האמון המוטלת עליהם ביחסיהם עימו" in text
+        assert "כבעלי מניותיה" in text
+
+    def test_joint_employment_sentence(self):
+        ps = _ps(**TWO_COMPANIES)
+        assert "התובע יטען להעסקתו במשותף על ידי הנתבעים אשר העסיקוהו ביחד ולחוד." in ps
+
+    def test_female_plaintiff(self):
+        ps = _ps(**TWO_COMPANIES, claim_document={"plaintiff_gender": "female"})
+        text = "\n".join(ps)
+        assert "התובעת תטען להעסקתה במשותף על ידי הנתבעים אשר העסיקוה ביחד ולחוד." in ps
+        assert "היות הנתבע 2 היה מעסיקה הישיר של התובעת" in text
+        assert "ביחסיהם עימה" in text and "עימו" not in text
