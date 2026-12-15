@@ -205,6 +205,10 @@ class ClaimDocumentInput:
     # (section_26 / notice_law: included only by payslips / no_employment_notice;
     # no amount = the default, 5,000 / 15,000)
     manual_items: dict[str, Decimal] = field(default_factory=dict)
+    # Different defendants in different periods (user, 15.12.2026): [{start, end, defendants}],
+    # defendants = places in the form (0 = defendant_details, k = additional_defendants[k-1]).
+    # Dates outside every range belong to all the defendants. Splits the claim's amounts only.
+    defendant_periods: list[dict] = field(default_factory=list)
 
 
 @dataclass

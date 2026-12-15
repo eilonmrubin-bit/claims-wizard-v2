@@ -40,6 +40,7 @@ class Party:
     role: str
     female: bool
     company: bool = True
+    pos: int = 0  # place in the form: 0 = defendant_details, k = additional_defendants[k-1]
 
     @property
     def ref(self) -> str:
@@ -59,14 +60,14 @@ def defendants(inp: dict) -> list[Party]:
     first = inp.get("defendant_details") or {}
     role = first.get("role") if first.get("role") in ROLES else "employer"
     t = resolve(first, cd.get("defendant_gender"), role)
-    out = [Party(1, first.get("name"), first.get("id_number"), first.get("address"), role, t.female, t.company)]
-    for x in inp.get("additional_defendants") or []:
+    out = [Party(1, first.get("name"), first.get("id_number"), first.get("address"), role, t.female, t.company, 0)]
+    for k, x in enumerate(inp.get("additional_defendants") or [], start=1):
         if not isinstance(x, dict) or not ((x.get("name") or "").strip() or (x.get("id_number") or "").strip()
                                            or (x.get("address") or "").strip()):
             continue
         role = x.get("role") if x.get("role") in ROLES else "employer"
         t = resolve(x, x.get("gender"), role)
-        out.append(Party(len(out) + 1, x.get("name"), x.get("id_number"), x.get("address"), role, t.female, t.company))
+        out.append(Party(len(out) + 1, x.get("name"), x.get("id_number"), x.get("address"), role, t.female, t.company, k))
     return out
 
 

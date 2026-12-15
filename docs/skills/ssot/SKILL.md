@@ -228,6 +228,13 @@ SSOT.input {
                                          // no_employment_notice; בלי סכום = 5,000 / 15,000.
                                          // טווח: notice_law 500–15,000 (סעיף 5(ב)(2)); section_26 500 עד
                                          // 5,000 לכל חודש עבודה (סעיף 26א(ב)(3), לכל תלוש)
+    defendant_periods: List<{            // מעסיקים שונים בתקופות שונות (משתמש, 15.12.2026). רק עם 2+ נתבעים
+      start: date, end: date             // ISO, start ≤ end
+      defendants: List<int>              // מקום בטופס: 0 = defendant_details, k = additional_defendants[k-1]
+    }>                                   // ימים מחוץ לכל טווח = כל הנתבעים. מפצל רק את הסכומים בכתב התביעה:
+                                         // "מאת הנתבעים X: סכום" לכל זכות + "סכומים אלה חופפים."
+                                         // הודעה מוקדמת ופיטורים שלא כדין = נתבעי היום האחרון;
+                                         // סעיף 26, חוק הודעה לעובד ושכר שלא שולם = כל הנתבעים
   }
 
   // ═══ תחשיב חלופי (overtime-calculation/SKILL.md §Alternative Calculations) ═══

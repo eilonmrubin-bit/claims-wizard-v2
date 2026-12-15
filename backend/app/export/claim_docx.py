@@ -33,6 +33,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
+from app.export import claim_split
 from app.export.claim_docx_periods import PeriodSections
 from app.export.claim_framework import FrameworkSections
 from app.modules.salary_conversion import get_minimum_wage
@@ -3069,6 +3070,8 @@ class Builder(PeriodSections, FrameworkSections):
         self.pension_xref()
         self.interest_lines()
         self.appendix_refs()
+        if several:  # different defendants in different periods (user, 15.12.2026)
+            claim_split.insert_lines(self, parties)
         self.summary()
         self.cross_refs()
         if self.c.industry != "construction":  # the office's heading outside construction (user, 11.12.2026)
