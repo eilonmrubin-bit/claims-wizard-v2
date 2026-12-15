@@ -163,8 +163,10 @@ class DefendantDetails:
     notes: str | None = None
     # Statement of claim only (several defendants, "ביחד ולחוד"):
     role: str = "employer"       # "employer" | "owner" | "manpower" | "user_company"
-    gender: str | None = None    # "female" = נתבעת | "male" = נתבע. For defendant_details:
-                                 # None = claim_document.defendant_gender
+    gender: str | None = None    # older versions' choice: "female" = נתבעת | "male" = נתבע. For
+                                 # defendant_details: None = claim_document.defendant_gender
+    kind: str | None = None      # "company" (נתבעת, ח.פ) | "male" (נתבע, ת.ז) | "female" (נתבעת, ת.ז).
+                                 # None = detected from name + id (export/defendant_type.py)
 
 
 @dataclass
@@ -178,7 +180,8 @@ class ClaimDocumentInput:
     additional_facts: str | None = None      # פירוט עובדתי נוסף
     termination_details: str | None = None   # נסיבות הפסקת העבודה
     plaintiff_gender: str = "male"           # "male" = תובע | "female" = תובעת
-    defendant_gender: str = "female"         # "female" = נתבעת | "male" = נתבע
+    defendant_gender: str | None = None      # older versions' choice: "female" = נתבעת | "male" = נתבע.
+                                             # Now defendant_details.kind; None = detected
     # Facts that decide which claim components are included (user's wording, 10.12.2026):
     work_permit: str | None = None           # None = לא צוין | "with" (באישור עבודה, דו"חות המת"ש) | "without"
     payslips: str | None = None              # None = לא צוין | "received" | "none" | "fictitious"

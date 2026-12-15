@@ -753,8 +753,16 @@ class Builder(PeriodSections, FrameworkSections):
         fill(root, "מספר תיק", c.cd.get("case_number"))
         fill(root, "שם התובע", name)
         fill(root, "ת.ז התובע", pd.get("id_number"))
+        if not claim_defendants.defendants(c.inp)[0].company:  # a private person: ת.ז (user, 15.12.2026)
+            line = next((p for p in self.doc.blocks if "[ח.פ הנתבעת]" in ptext(p)), None)
+            for t in (line.iter(q("t")) if line is not None else ()):
+                if t.text and "ח.פ" in t.text:
+                    t.text = t.text.replace("ח.פ", "ת.ז")
+            label = "ת.ז הנתבעת"
+        else:
+            label = "ח.פ הנתבעת"
         fill(root, "שם הנתבעת", df.get("name"))
-        fill(root, "ח.פ הנתבעת", df.get("id_number"))
+        fill(root, label, df.get("id_number"))
         fill(root, "כתובת הנתבעת", df.get("address"))
         fill(root, "סכום התביעה", money(c.total()))
         names = [RIGHT_LABELS[r][0] for r in c.included()]
@@ -2752,7 +2760,7 @@ class Builder(PeriodSections, FrameworkSections):
         if several:
             claim_defendants.joint_requests(self, parties)
         apply_gender(self.doc.root, self.c.cd.get("plaintiff_gender") == "female",
-                     self.c.cd.get("defendant_gender") == "male",
+                     not parties[0].female,
                      defendants_plural=several, defendants_female=all(x.female for x in parties))
         if several:
             claim_defendants.header(self, parties)
