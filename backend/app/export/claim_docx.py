@@ -735,16 +735,10 @@ class Ctx:
         from app.export.layout import month_bounds
         return self.frac(*month_bounds(month), type_id)
 
-    def month_weight(self, month, type_id: str = "general") -> float:
-        """How much of a whole month a month counts in a monthly average: the employed share of
-        the month × its share inside the claim period. A month the worker started or left in the
-        middle counts in proportion (user, 16.12.2026), not as a whole month and not left out."""
-        agg = next((m for m in self.s.get("month_aggregates") or [] if tuple(m["month"]) == tuple(month)), None)
-        if agg is None:
-            return 0.0
-        days = int(agg.get("days_in_month") or 0)
-        employed = int(agg.get("employed_days") or 0) / days if days else 0.0
-        return employed * self.mfrac(month, type_id)
+    def monthly_hours(self) -> dict:
+        """claim_summary.monthly_hours: the monthly averages, a partial month in proportion (16.12.2026)."""
+        from app.export.hours_sheet import monthly_hours_data
+        return monthly_hours_data(self.s, self.mfrac)
 
     def claimed(self, rid: str) -> bool:
         r = self.per_right.get(rid)
@@ -1377,10 +1371,8 @@ class Builder(PeriodSections, FrameworkSections):
         ot_hours = sum(float(m.get("ot_hours") or 0) for m in mb)
         shifts = round(sum(int(m.get("shifts_count") or 0) * m["_f"] for m in mb))
         # Monthly average over the months with overtime, a partial month counting in proportion
-        # (user, 16.12.2026): the claimable hours ÷ the months' weights
-        with_ot = [m for m in mb if float(m.get("ot_hours") or 0) > 0]
-        weight = sum(c.month_weight(m["month"]) for m in with_ot)
-        avg_ot = sum(float(m["ot_hours"]) * m["_f"] for m in with_ot) / weight if weight > 0 else 0.0
+        # (user, 16.12.2026): claim_summary.monthly_hours
+        avg_ot = float(c.monthly_hours().get("avg_ot_hours") or 0)
         for p in body:
             if avg_ot < 0.05:
                 # Only rest-day / holiday premiums, no overtime hours: no "about 0 hours" phrase
@@ -2540,17 +2532,15 @@ class Builder(PeriodSections, FrameworkSections):
                 anchor = b
                 continue
             break
-        # Months of the claim period; a month worked in part counts in proportion (user, 16.12.2026)
-        full = [{**m, "_w": c.month_weight(m["month"]), "_f": c.mfrac(m["month"])}
-                for m in sorted(c.s.get("month_aggregates") or [], key=lambda m: tuple(m["month"]))
-                if float(m.get("job_scope") or 0) > 0]
-        full = [m for m in full if m["_w"] > 0]
-        weight = sum(m["_w"] for m in full)
-        if not full or weight <= 0:
+        # Months of the claim period; a month worked in part counts in proportion (16.12.2026)
+        mh = c.monthly_hours()
+        counted = {tuple(r["month"]) for r in mh.get("months") or []}
+        full = [m for m in sorted(c.s.get("month_aggregates") or [], key=lambda m: tuple(m["month"]))
+                if tuple(m["month"]) in counted and float(m.get("job_scope") or 0) > 0]
+        if not full or float(mh.get("weight_total") or 0) <= 0:
             return
-        total = sum((float(m.get("total_regular_hours") or 0) + float(m.get("total_ot_hours") or 0)) * m["_f"]
-                    for m in full) / weight
-        regular = sum(float(m.get("total_regular_hours") or 0) * m["_f"] for m in full) / weight
+        total = float(mh["avg_total_hours"])
+        regular = float(mh["avg_regular_hours"])
         week = float(full[0].get("full_time_weekly_hours") or 42)
         runs_: list[list] = []  # [first month, last month, weekly hours]
         for m in full:

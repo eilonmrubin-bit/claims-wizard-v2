@@ -25,6 +25,7 @@ import { RightsTable } from './results/RightsTable';
 import { SalaryBreakdown } from './results/SalaryBreakdown';
 import { NetGrossCard } from './results/NetGrossCard';
 import { JobScopeDisplay } from './results/JobScopeDisplay';
+import { MonthlyHoursCard } from './results/MonthlyHoursCard';
 import { OvertimeBreakdown } from './results/overtime/OvertimeBreakdown';
 import { HolidaysBreakdown } from './results/rights/HolidaysBreakdown';
 import { SeveranceBreakdown } from './results/rights/SeveranceBreakdown';
@@ -416,6 +417,13 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
       {month_aggregates && month_aggregates.length > 0 && (
         <div data-nav-label="היקף משרה" style={{ marginBottom: 24 }}>
           <JobScopeDisplay monthAggregates={month_aggregates} windowStart={generalWindow?.effective_window_start} />
+        </div>
+      )}
+
+      {/* ממוצע שעות חודשי: the averages the claim states (user, 16.12.2026) */}
+      {(claim_summary?.monthly_hours?.months?.length ?? 0) > 0 && (
+        <div data-nav-label="ממוצע שעות חודשי" style={{ marginBottom: 24 }}>
+          <MonthlyHoursCard monthlyHours={claim_summary?.monthly_hours} />
         </div>
       )}
 

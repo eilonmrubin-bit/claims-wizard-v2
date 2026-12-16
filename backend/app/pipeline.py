@@ -71,6 +71,7 @@ from .modules.limitation import (
 )
 from .modules.deductions import apply_all_deductions
 from .modules.summary import compute_summary
+from .modules.monthly_hours import compute_monthly_hours_average
 from .modules.overtime.alternatives import apply_alternative_pricing
 from .modules.severance import compute_severance
 from .modules.recreation import compute_recreation
@@ -425,6 +426,23 @@ def _calendar_duration_display(start: date | None, end: date | None) -> str:
     anchor_day = min(start.day, monthrange(anchor_year, anchor_month)[1])
     days = (stop - date(anchor_year, anchor_month, anchor_day)).days
     return _join_duration_parts(months // 12, months % 12, days)
+
+
+def _month_claim_share(ssot: SSOT, filing_date):
+    """A month's share inside the general claim period, by employed days (as every right)."""
+    window = next((w for w in ssot.limitation_results.windows if w.type_id == "general"), None)
+    if window is None or filing_date is None:
+        return lambda month: Decimal("1")
+    employed_ranges = [(ep.start, ep.end) for ep in ssot.input.employment_periods]
+
+    def share(month: tuple[int, int]) -> Decimal:
+        first = date(month[0], month[1], 1)
+        last = date(month[0], month[1], monthrange(month[0], month[1])[1])
+        return filter_period_by_window(
+            first, last, Decimal("1"), window.effective_window_start, filing_date, employed_ranges,
+        ).fraction
+
+    return share
 
 
 def _fill_duration_displays(ssot: SSOT) -> None:
@@ -1898,6 +1916,11 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 defendant_details=ssot.input.defendant_details,
                 filing_date=filing_date,
             )
+
+        # Monthly hours average stated in the claim (partial month in proportion, 16.12.2026)
+        ssot.claim_summary.monthly_hours = compute_monthly_hours_average(
+            ssot.month_aggregates, _month_claim_share(ssot, filing_date),
+        )
 
         # =====================================================================
         # Phase 4 - Display formatting

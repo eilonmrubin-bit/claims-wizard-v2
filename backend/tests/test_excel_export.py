@@ -36,7 +36,9 @@ class TestExcelExport:
         per = sorted(ssot["claim_summary"]["per_right"], key=lambda p: SUMMARY_ORDER.index(p["right_id"]))
         shown = [p["name"] for p in per if p["full_amount"]]
         assert wb.sheetnames[1] == "תחשיב שכר"
-        assert len(wb.sheetnames) == 2 + len(shown)
+        # then the monthly hours averages the claim states (user, 16.12.2026)
+        assert wb.sheetnames[2] == "ממוצע שעות חודשי"
+        assert len(wb.sheetnames) == 3 + len(shown)
         # summary table: one row per right, every amount a formula linked to its sheet
         ws = wb["סיכום"]
         names = [r[1] for r in ws.iter_rows(values_only=True) if isinstance(r[0], int)]
@@ -294,7 +296,7 @@ def test_salary_sheet_heading_and_links():
     assert any(t.startswith("שכר שעתי:") for t in texts)
     hourly_col = heads.index("שכר שעתי (₪)") + 1
     assert sal.cell(6, hourly_col).value == ssot["period_month_records"][0]["salary_hourly"]
-    for ws in wb.worksheets[2:]:
+    for ws in [w for w in wb.worksheets[2:] if w.title != "ממוצע שעות חודשי"]:
         # The explanation sits left of the table (user, 12.12.2026), its heading in the header row
         texts = [c.value for row in ws.iter_rows(max_row=8) for c in row if c.value]
         assert "כללי חישוב זכות" in texts, ws.title
@@ -344,3 +346,19 @@ def test_no_empty_columns():
             wb = load_workbook(io.BytesIO(response.content))
             assert _empty_columns(wb) == [], path
             assert "שכר מינימום (כשהוחל)" not in [c.value for c in wb["תחשיב שכר"][5]]
+
+
+def test_monthly_hours_sheet_matches_claim_averages():
+    """User 16.12.2026: the averages the claim states, month by month; a partial month counts
+    by its employed days. Every total and average is a formula."""
+    ssot = _computed_ssot(termination_reason="fired")
+    _, wb = _export(ssot)
+    ws = wb["ממוצע שעות חודשי"]
+    mh = ssot["claim_summary"]["monthly_hours"]
+    rows = [r for r in ws.iter_rows(min_row=6) if r[1].value is not None and isinstance(r[1].value, int)]
+    assert len(rows) == len(mh["months"])
+    for r, m in zip(rows, mh["months"]):
+        assert r[3].value.startswith(f"=B{r[0].row}/C{r[0].row}")
+        assert r[4].value == m["regular_hours"] and r[5].value == m["ot_hours"]
+    formulas = [r[6].value for r in ws.iter_rows() if isinstance(r[6].value, str) and "/D" in r[6].value]
+    assert formulas[:2] and all(f.startswith("=") for f in formulas)

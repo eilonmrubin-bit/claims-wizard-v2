@@ -20,12 +20,42 @@ interface EmploymentSummary {
   filing_date_display: string;
 }
 
+/** A month of the monthly hours average (backend modules/monthly_hours.py) */
+export interface MonthlyHoursRow {
+  month: [number, number];
+  employed_days: number;
+  days_in_month: number;
+  /** Share of the month inside the claim period */
+  claim_share: number;
+  /** employed_days ÷ days_in_month × claim_share */
+  weight: number;
+  regular_hours: number;
+  ot_hours: number;
+  total_hours: number;
+}
+
+/** The monthly averages the claim states; a partial month counts in proportion (16.12.2026) */
+export interface MonthlyHoursAverage {
+  months: MonthlyHoursRow[];
+  weight_total: number;
+  total_hours: number;
+  regular_hours: number;
+  ot_hours: number;
+  avg_total_hours: number;
+  avg_regular_hours: number;
+  ot_months: number;
+  ot_weight_total: number;
+  avg_ot_hours: number;
+}
+
 export interface ClaimSummary {
   total_before_limitation: number;
   total_after_limitation: number;
   total_after_deductions: number;
   per_right: ClaimSummaryRight[];
   employment_summary: EmploymentSummary;
+  /** Missing in a client calculated before 0.19.13 */
+  monthly_hours?: MonthlyHoursAverage;
 }
 
 interface OvertimeMonthlyBreakdown {
