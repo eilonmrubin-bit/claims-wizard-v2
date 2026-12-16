@@ -117,7 +117,6 @@ export default function PatternTypePicker({
           );
         })}
       </div>
-      <span className="ptp-current-hint">{OPTIONS.find((o) => o.value === value)?.summary}</span>
       <HelpTip
         wide
         help={{ title: 'איזה סוג דפוס לבחור?', body: <PatternTypeGuide />, guide: 'pattern-type' }}

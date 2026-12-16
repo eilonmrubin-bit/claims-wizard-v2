@@ -161,9 +161,8 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
           </Form.Item>
         </Col>
       </Row>
-      <Typography.Text strong>עובדות</Typography.Text>
-      <Typography.Text type="secondary">
-        {' '}· העובדות נכנסות לכתב התביעה לפי הסדר שכאן. עובדה שלא מולאה מסומנת בכתב התביעה בצהוב.
+      <Typography.Text strong>
+        <HelpLabel text="עובדות" help={{ title: 'עובדות', body: 'העובדות נכנסות לכתב התביעה לפי הסדר שכאן. עובדה שלא מולאה מסומנת בכתב התביעה בצהוב.', guide: 'claim-facts' }} />
       </Typography.Text>
       <Row gutter={16} className="wrap-row" style={{ marginTop: 8 }}>
         <Col span={10}>
@@ -183,7 +182,6 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         <Col span={7}>
           <Form.Item
             label={<HelpLabel text="תלושי שכר" help={fieldHelp.claimPayslips} />}
-            extra={noPermit ? 'עבד ללא אישור, ולכן לא נמסרו תלושי שכר.' : undefined}
           >
             <Radio.Group
               value={payslips}
@@ -378,8 +376,9 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
           </Col>
         ))}
       </Row>
-      <Typography.Text strong>רכיבים נוספים</Typography.Text>
-      <Typography.Text type="secondary"> · התוכנה אינה מחשבת רכיבים אלה. סכום שמוזן נכנס לכתב התביעה ולסכום התביעה.</Typography.Text>
+      <Typography.Text strong>
+        <HelpLabel text="רכיבים נוספים" help={{ title: 'רכיבים נוספים', body: 'התוכנה אינה מחשבת רכיבים אלה. סכום שמוזן נכנס לכתב התביעה ולסכום התביעה.' }} />
+      </Typography.Text>
       <Row gutter={16} className="wrap-row" style={{ marginTop: 8 }}>
         {MANUAL_ITEMS.map((m) => (
           <Col span={8} key={m.key}>
