@@ -172,6 +172,17 @@ When `min_months = 0`, the gate is always passed.
 
 ---
 
+## Waiting Period for Required Contributions (verified 16.12.2026)
+
+The general pension order's waiting period (pension/SKILL.md §Waiting Period, order 2011 §6(ה)) covers the employer's **פיצויים component** too: the §6(ד) table that sets the 6% severance contribution is paid only from `waiting_end`, unless the worker was insured at start (`right_specific_inputs.pension.insured_at_start`) or the industry gives pension from day one (construction, cleaning, agriculture, gardening, metal, garages).
+
+- **Required contributions (B)**: each month × the pension `eligible_fraction(M)` (same value, same month). Months in the waiting period require 0.
+- **Full severance (A)** is NOT affected: the law counts the whole employment, and order §7 keeps the worker's right to severance for "תקופות... אשר בגינם לא בוצעו הפרשות". So PATH A claims the waiting months through `full − required`, PATH B through `full − actual`.
+- **PATH C (resigned / other_stop)**: claim = required contributions after the waiting period − actual deposits.
+- The 12-month gate (Eligibility Gate) is about statutory severance on dismissal (Severance Pay Law §1). Whether it should also block PATH C and a dismissal before 12 months (the order's contributions are owed from month 7 regardless) is OPEN, awaiting the user (16.12.2026).
+
+---
+
 ## Break Longer Than 6 Months (החלטת המשתמש, 10.12.2026)
 A break of more than 6 months between employment periods resets seniority at this employer (seniority/SKILL.md §Break Between Employment Periods). Each continuous employment is then a severance period of its own, and all of them are claimed together in the same claim:
 - **Minimum period** (`min_months`) is checked per continuous employment (its employed days ÷ 30). A period that does not reach it is left out entirely (full and required).
