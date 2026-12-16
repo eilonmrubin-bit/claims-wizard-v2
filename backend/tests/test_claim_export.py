@@ -1961,6 +1961,23 @@ class TestDavidNumberingAndHeader:
         assert "<w:tab" not in phone.split("<w:r>", 1)[1]
 
 
+    def test_whole_claim_in_david_without_theme_fonts(self):
+        """16.12.2026: cause headings ("18. השלמת שכר") came out in Arial: the template's defaults
+        pointed at the theme font (minorBidi = Arial) and Word let it win over the list's David."""
+        import zipfile, io
+        r = client.post("/calculate", json=create_valid_input())
+        z = zipfile.ZipFile(io.BytesIO(client.post("/export/claim", json={"ssot": r.json()["ssot"]}).content))
+        for part in ("word/document.xml", "word/styles.xml", "word/numbering.xml"):
+            x = z.read(part).decode()
+            fonts = re.findall(r"<w:rFonts\b[^>]*/>", x)
+            assert fonts, part
+            assert not re.search(r'w:(ascii|hAnsi|eastAsia)Theme=|w:cstheme=', x), part
+            for f in fonts:
+                assert all(f'w:{slot}="David"' in f for slot in ("ascii", "hAnsi", "eastAsia", "cs")), (part, f)
+        n = z.read("word/numbering.xml").decode()
+        assert all("<w:rFonts" in lvl for lvl in re.findall(r"<w:lvl [^>]*>.*?</w:lvl>", n, re.S))
+
+
 class TestRemediesNumbering:
     def test_remedies_graded_when_not_fired(self):
         import zipfile, io
