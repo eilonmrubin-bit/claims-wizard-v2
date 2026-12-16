@@ -26,6 +26,9 @@ export const NetGrossCard: React.FC<{
   const rows = grossUpRows(periodMonthRecords, windowStart);
   if (rows.length === 0) return null;
   const g0 = rows[0].g;
+  // Points can change by tax year (worker type in the helper table, 16.12.2026)
+  const pts = Array.from(new Set(rows.map((r) => r.g.credit_points)));
+  const pointsText = pts.length > 1 ? 'לפי שנת המס, כמפורט בכל שורה' : (pts[0] || 'אין');
   const marital = MARITAL[personal?.marital_status ?? ''] ?? 'לא צוין';
   const col = (title: string, get: (r: GrossUpRow) => number, strong = false) => ({
     title,
@@ -66,7 +69,7 @@ export const NetGrossCard: React.FC<{
       </Paragraph>
       <Paragraph style={{ color: 'var(--c-text)' }}>
         <Text type="secondary">נתוני העובד: </Text>
-        {RESIDENCY[g0.residency]}; מצב משפחתי: {marital}; נקודות זיכוי: {g0.credit_points || 'אין'}; הכנסות נוספות: אין.
+        {RESIDENCY[g0.residency]}; מצב משפחתי: {marital}; נקודות זיכוי: {pointsText}; הכנסות נוספות: אין.
         <br />
         <Text type="secondary">הנחות: </Text>
         חלק העובד בפנסיה נכלל בשכר; הטבות ורכיבים שאינם שכר אינם נכללים; הפרשות המעסיק אינן חלק מהברוטו.

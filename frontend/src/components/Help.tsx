@@ -197,11 +197,13 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
 }
 
 /** A label (field or section) followed by an optional help "?" */
-export function HelpLabel({ text, help }: { text: ReactNode; help?: HelpContent }) {
+/** `tool`: an icon placed to the left of the "?" (e.g. a reference table), never a note under the field */
+export function HelpLabel({ text, help, tool }: { text: ReactNode; help?: HelpContent; tool?: ReactNode }) {
   return (
     <span className="help-label">
       <span>{text}</span>
       {help && <HelpTip help={help} />}
+      {tool}
     </span>
   );
 }
