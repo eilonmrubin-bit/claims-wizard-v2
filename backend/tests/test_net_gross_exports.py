@@ -65,7 +65,9 @@ class TestExcelSheet:
         _, wb = _export_excel(_net_ssot())
         texts = [c.value for row in wb["גילום נטו לברוטו"].iter_rows(max_row=20) for c in row if isinstance(c.value, str)]
         joined = "\n".join(texts)
-        assert "הנחות וכללי העבודה באמצעותם בוצע התחשיב:" in joined
+        # the heading once, in item ג (user, 16.12.2026)
+        assert joined.count("הנחות וכללי העבודה באמצעותם בוצע התחשיב:") == 1
+        assert "ג.  הנחות וכללי העבודה באמצעותם בוצע התחשיב:" in texts
         assert "א.  ביצוע גילום המס ממשכורת התובע חושב לפי תקנה 3(א)" in joined
         assert "ב.  כאשר גילום השכר העביר את השכר למדרגת מס נוספת" in joined
         assert any(t.startswith("i.  שכר הנטו החודשי של התובע חושב לפי שכרו היומי נטו") and "× 52 שבועות ÷ 12 חודשים" in t
