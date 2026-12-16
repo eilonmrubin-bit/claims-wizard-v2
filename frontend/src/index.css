@@ -3342,3 +3342,91 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 @media print {
   .ant-btn.alternative-tab { display: none; }
 }
+
+/* ---- Home screen: tool shelf (MOCKUP) ---- */
+.home-shelf-screen { max-width: 1180px; }
+.tool-shelf {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 18px;
+  padding: 22px 22px 26px;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  border-bottom: 4px solid #B08D3C;
+  border-radius: 8px;
+}
+.shelf-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 18px 20px 18px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-top: 3px solid #B08D3C;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.shelf-tool:hover { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12); border-color: #C9A44C; }
+.shelf-tool-head { display: flex; align-items: center; gap: 12px; }
+.shelf-tool-icon {
+  display: inline-grid; place-items: center;
+  width: 44px; height: 44px; flex: none;
+  border-radius: 6px;
+  background: var(--c-accent-bg);
+  color: var(--c-accent);
+  font-size: 24px;
+}
+.shelf-tool-title { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.2; }
+.shelf-tool-text { margin: 0; font-size: 15.5px; line-height: 1.5; color: var(--c-text-2); }
+.shelf-tool-body { margin-top: auto; display: flex; flex-wrap: wrap; gap: 10px; padding-top: 6px; }
+.shelf-tool-body .ant-btn { font-weight: 600; }
+
+/* Affidavit drop zone */
+.shelf-tool-wide .shelf-tool-body { margin-top: 2px; flex: 1; }
+.shelf-drop {
+  flex: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px;
+  min-height: 112px;
+  padding: 10px;
+  border: 2px dashed var(--c-rule-soft);
+  border-radius: 6px;
+  background: var(--c-field);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.shelf-drop:hover, .shelf-drop.is-over { border-color: #C9A44C; background: var(--c-accent-bg); }
+.shelf-drop:focus-visible { outline: 2px solid #C9A44C; outline-offset: 2px; }
+.shelf-drop-icon { font-size: 30px; color: var(--c-accent); }
+.shelf-drop-title { font-size: 17px; font-weight: 700; }
+.shelf-drop-sub { font-size: 14px; color: var(--c-text-2); }
+.shelf-drop-done { cursor: default; border-style: solid; border-color: #C9A44C; background: var(--c-accent-bg); align-items: stretch; text-align: start; }
+.shelf-drop-done .shelf-drop-icon { font-size: 22px; align-self: flex-start; }
+.shelf-drop-file { font-size: 16px; font-weight: 700; }
+.shelf-drop-note { font-size: 14px; color: var(--c-text-2); }
+.shelf-drop-actions { display: flex; gap: 8px; margin-top: 6px; }
+.affidavit-old-lead { margin: 0 0 14px; color: var(--c-text-2); }
+.affidavit-old-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
+
+/* One window: the shelf takes the space under a smaller hero */
+.home-view .home-shelf-screen { gap: calc(2.4 * var(--hv)); }
+.home-view .home-shelf-screen .home-hero { padding-block: var(--hv) 0; }
+.home-view .home-shelf-screen .home-logo .app-logo { width: min(96px, calc(10 * var(--hv))) !important; height: min(96px, calc(10 * var(--hv))) !important; }
+.home-view .home-shelf-screen .home-title svg { width: min(460px, 80vw, calc(44 * var(--hv))); }
+@media (max-width: 900px) { .tool-shelf { grid-template-columns: 1fr 1fr; } }
+@media (prefers-reduced-motion: no-preference) {
+  .tool-shelf .shelf-tool { animation: cw-rise 0.45s ease-out backwards; }
+  .tool-shelf .shelf-tool:nth-child(2) { animation-delay: 0.05s; }
+  .tool-shelf .shelf-tool:nth-child(3) { animation-delay: 0.1s; }
+  .tool-shelf .shelf-tool:nth-child(4) { animation-delay: 0.15s; }
+  .tool-shelf .shelf-tool:nth-child(5) { animation-delay: 0.2s; }
+  .tool-shelf .shelf-tool:nth-child(6) { animation-delay: 0.25s; }
+}
+.shelf-drop-done { gap: 2px; padding: 10px 14px; }
+.shelf-drop-file .anticon { color: var(--c-accent); margin-inline-end: 4px; }
+.shelf-drop-actions { margin-top: 8px; }
