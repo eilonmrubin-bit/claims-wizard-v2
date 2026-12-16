@@ -45,14 +45,14 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: 
       </div>
 
       <div className="tool-shelf">
-        <Tool icon={<TeamOutlined />} title="לקוחות ותיקים">
+        <Tool icon={<TeamOutlined />} title="לקוח">
           <Button type="primary" size="large" icon={<PlusOutlined />} onClick={onNewCase}>לקוח חדש</Button>
           <Button size="large" icon={<FolderOpenOutlined />} onClick={onOpenCases}>תיקים שמורים</Button>
         </Tool>
         <Tool icon={<FileWordOutlined />} title="כתב תביעה">
           <Button size="large" onClick={onOpenCases}>בחירת לקוח</Button>
         </Tool>
-        <Tool icon={<FileExcelOutlined />} title="נספחי חישובים">
+        <Tool icon={<FileExcelOutlined />} title="נספח חישובים">
           <Button size="large" onClick={onOpenCases}>בחירת לקוח</Button>
         </Tool>
         <Tool icon={<AuditOutlined />} title="הכנה לתצהיר" wide>
