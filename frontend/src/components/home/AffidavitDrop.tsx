@@ -43,7 +43,7 @@ export default function AffidavitDrop() {
       >
         <InboxOutlined className="shelf-drop-icon" />
         <div className="shelf-drop-title">גרור לכאן כתב תביעה</div>
-        <div className="shelf-drop-sub">או לחץ לבחירת קובץ וורד</div>
+        <div className="shelf-drop-sub">לבחירת קובץ</div>
         <input ref={pick} type="file" accept=".docx" hidden onChange={(e) => onFile(e.target.files?.[0]?.name ?? '')} />
       </div>
 
