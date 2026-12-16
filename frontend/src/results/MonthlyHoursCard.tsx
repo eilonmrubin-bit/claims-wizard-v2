@@ -27,7 +27,8 @@ export const MonthlyHoursCard: React.FC<{ monthlyHours?: MonthlyHoursAverage }> 
       key: 'weight',
       render: (_: unknown, r: MonthlyHoursRow) => (
         <span className="ltr-number">
-          {r.weight < 0.999999 ? `${weightText(r)} = ${formatNumber(r.weight, 3)}` : '1'}
+          {/* a full month's weight (1) is not shown: only a partial month says how it counts (user, 16.12.2026) */}
+          {r.weight < 0.999999 ? `${weightText(r)} = ${formatNumber(r.weight, 3)}` : ''}
         </span>
       ),
     },
@@ -54,7 +55,7 @@ export const MonthlyHoursCard: React.FC<{ monthlyHours?: MonthlyHoursAverage }> 
     >
       <div style={{ marginBottom: 12, color: 'var(--c-text-2)' }}>
         הממוצעים שמופיעים בכתב התביעה, על פני {mh.months.length} חודשים בתקופת התביעה.
-        {partial && ' חודש שבו העובד הועסק רק בחלק מהימים נספר לפי החלק שבו הועסק: ימי העסקה בחודש ÷ ימים בחודש.'}
+        {partial && ' חודש מלא נספר כחודש אחד. חודש שבו העובד הועסק רק בחלק מהימים נספר לפי החלק שבו הועסק: ימי העסקה בחודש ÷ ימים בחודש, והמשקל מופיע רק לידו.'}
         {cut && ' בחודש שרק חלקו בתקופת התביעה, השעות הן של החלק שבתוכה, והמשקל מוכפל באותו חלק.'}
       </div>
       {line('שעות חודשיות', `${formatNumber(mh.total_hours)} שעות ÷ ${formatNumber(mh.weight_total, 3)} חודשים`, mh.avg_total_hours)}

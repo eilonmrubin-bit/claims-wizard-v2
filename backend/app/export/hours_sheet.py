@@ -49,15 +49,16 @@ def monthly_hours_data(ssot: dict, month_share: Callable[[tuple[int, int]], floa
     return out
 
 
-COLS = [  # label, width
-    ("חודש", 16),
-    ("ימי העסקה בחודש", 11),
-    ("ימים בחודש", 9),
-    ("משקל החודש", 11),
-    ("שעות רגילות", 12),
-    ("שעות נוספות", 12),
-    ('סה"כ שעות', 12),
+COLS = [  # key, label, width
+    ("month", "חודש", 16),
+    ("employed", "ימי העסקה בחודש", 11),
+    ("days", "ימים בחודש", 9),
+    ("weight", "משקל החודש", 11),
+    ("regular", "שעות רגילות", 12),
+    ("ot", "שעות נוספות", 12),
+    ("total", 'סה"כ שעות', 12),
 ]
+_FULL = 0.999999
 
 
 def build_hours_sheet(wb, ctx: Ctx) -> bool:
@@ -65,11 +66,17 @@ def build_hours_sheet(wb, ctx: Ctx) -> bool:
     rows = mh.get("months") or []
     if not rows or not mh.get("weight_total"):
         return False
+    # A full month counts as 1 and shows nothing: only a partial month shows its days and weight
+    # (user, 16.12.2026). With no partial month the three columns are left out (no empty column).
+    partial = any(float(r.get("weight") or 0) < _FULL for r in rows)
+    cols = [c for c in COLS if partial or c[0] not in ("employed", "days", "weight")]
+    col = {key: get_column_letter(i) for i, (key, _, _) in enumerate(cols, start=1)}
+    n = len(cols)
     ws = wb.create_sheet(SHEET)
     ws.sheet_view.rightToLeft = True
     ws.sheet_view.showGridLines = False
-    last = get_column_letter(len(COLS))
-    for i, (_, w) in enumerate(COLS, start=1):
+    last = get_column_letter(n)
+    for i, (_, _, w) in enumerate(cols, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
     ws.merge_cells(f"A1:{last}1")
     ws["A1"] = f"{ctx.prefix} – ממוצע שעות חודשי"
@@ -80,14 +87,15 @@ def build_hours_sheet(wb, ctx: Ctx) -> bool:
     parties_cell(ws["A2"], ctx.case_line)
     ws["A2"].alignment = A_RIGHT
     ws.merge_cells(f"A3:{last}3")
-    ws["A3"] = ("השעות בכל חודש בתקופת התביעה. חודש שבו העובד הועסק רק בחלק מהימים נספר בממוצע לפי "
-                "החלק שבו הועסק: משקל החודש = ימי העסקה בחודש ÷ ימים בחודש.")
+    ws["A3"] = "השעות בכל חודש בתקופת התביעה. חודש מלא נספר בממוצע כחודש אחד." + (
+        " חודש שבו העובד הועסק רק בחלק מהימים נספר לפי החלק שבו הועסק: "
+        "משקל החודש = ימי העסקה בחודש ÷ ימים בחודש." if partial else "")
     ws["A3"].font = F_BODY
     ws["A3"].alignment = A_RIGHT
     ws.row_dimensions[3].height = 33
 
     r = 5
-    for i, (label, _) in enumerate(COLS, start=1):
+    for i, (_, label, _) in enumerate(cols, start=1):
         c = ws.cell(r, i, label)
         c.font = F_HEAD
         c.fill = FILL_HEAD
@@ -100,51 +108,65 @@ def build_hours_sheet(wb, ctx: Ctx) -> bool:
     for row in rows:
         y, m = row["month"]
         share = float(row.get("claim_share") or 1)
+        full = float(row.get("weight") or 0) >= _FULL
+        cut = cut or share < _FULL
         # A month cut by the limitation window: its part inside the claim period stays inside the
-        # formula (no time-barred column in the Excel files, user 11.12.2026)
-        weight = f"=B{r}/C{r}" if share >= 0.999999 else f"=B{r}/C{r}*{share!r}"
-        cut = cut or share < 0.999999
-        vals = [f"{MONTHS_HE[int(m)]} {int(y)}", row["employed_days"], row["days_in_month"], weight,
-                row["regular_hours"], row["ot_hours"], f"=E{r}+F{r}"]
-        for i, v in enumerate(vals, start=1):
-            c = ws.cell(r, i, v)
+        # formula (no time-barred column in the Excel files, user 11.12.2026). A full month's 1
+        # stays in the cell for the sums, hidden by the number format.
+        weight = 1 if full else (f"={col['employed']}{r}/{col['days']}{r}" + ("" if share >= _FULL else f"*{share!r}"))
+        vals = {
+            "month": f"{MONTHS_HE[int(m)]} {int(y)}",
+            "employed": None if full else row["employed_days"],
+            "days": None if full else row["days_in_month"],
+            "weight": weight,
+            "regular": row["regular_hours"],
+            "ot": row["ot_hours"],
+            "total": f"={col['regular']}{r}+{col['ot']}{r}",
+        }
+        for i, (key, _, _) in enumerate(cols, start=1):
+            c = ws.cell(r, i, vals[key])
             c.font = F_BODY
             c.border = B_CELL
-            c.alignment = A_RIGHT if i == 1 else A_NUM
-            if i == 4:
-                c.number_format = "0.000"
-            elif i >= 5:
+            c.alignment = A_RIGHT if key == "month" else A_NUM
+            if key == "weight":
+                c.number_format = '[=1]"";0.000'
+            elif key in ("regular", "ot", "total"):
                 c.number_format = FMT_MONEY
         r += 1
     first, last_row = head + 1, r - 1
-    c = ws.cell(r, 1, 'סה"כ')
-    for i in range(1, len(COLS) + 1):
-        cell = ws.cell(r, i)
+    for i, (key, _, _) in enumerate(cols, start=1):
+        cell = ws.cell(r, i, 'סה"כ' if key == "month" else None)
         cell.font = F_BOLD
         cell.fill = FILL_TOTAL
         cell.border = B_TOTAL
-        cell.alignment = A_RIGHT if i == 1 else A_NUM
-        if i >= 4:
-            col = get_column_letter(i)
-            cell.value = f"=SUM({col}{first}:{col}{last_row})"
-            cell.number_format = "0.000" if i == 4 else FMT_MONEY
+        cell.alignment = A_RIGHT if key == "month" else A_NUM
+        if key in ("weight", "regular", "ot", "total"):
+            cell.value = f"=SUM({col[key]}{first}:{col[key]}{last_row})"
+            cell.number_format = "0.000" if key == "weight" else FMT_MONEY
     total = r
     r += 2
+    G, E, F = (f"{col[k]}{total}" for k in ("total", "regular", "ot"))
+    ot_rng = f"{col['ot']}{first}:{col['ot']}{last_row}"
+    if partial:
+        months, months_ot = f"{col['weight']}{total}", f'SUMIF({ot_rng},">0",{col["weight"]}{first}:{col["weight"]}{last_row})'
+        what, what_ot = "סה\"כ משקל החודשים", "משקל החודשים שבהם היו שעות נוספות"
+    else:
+        months, months_ot = f"ROWS({ot_rng})", f'COUNTIF({ot_rng},">0")'
+        what, what_ot = "מספר החודשים", "מספר החודשים שבהם היו שעות נוספות"
     lines = [
-        ('ממוצע שעות חודשי: סה"כ שעות ÷ סה"כ משקל החודשים =', f"=G{total}/D{total}"),
-        ('מתוכן שעות המזכות בשכר רגיל: סה"כ שעות רגילות ÷ סה"כ משקל החודשים =', f"=E{total}/D{total}"),
+        (f'ממוצע שעות חודשי: סה"כ שעות ÷ {what} =', f"={G}/{months}"),
+        (f'מתוכן שעות המזכות בשכר רגיל: סה"כ שעות רגילות ÷ {what} =', f"={E}/{months}"),
     ]
     if float(mh.get("ot_weight_total") or 0) > 0:
-        lines.append(("ממוצע שעות נוספות בחודש (בחודשים שבהם היו שעות נוספות): "
-                      'סה"כ שעות נוספות ÷ משקל החודשים שבהם היו שעות נוספות =',
-                      f'=F{total}/SUMIF(F{first}:F{last_row},">0",D{first}:D{last_row})'))
+        lines.append((f'ממוצע שעות נוספות בחודש (בחודשים שבהם היו שעות נוספות): סה"כ שעות נוספות ÷ {what_ot} =',
+                      f"={F}/{months_ot}"))
     for text, formula in lines:
-        ws.merge_cells(f"A{r}:F{r}")
+        ws.merge_cells(f"A{r}:{get_column_letter(n - 1)}{r}")
         t = ws.cell(r, 1, text)
         t.font = F_BODY
         t.alignment = A_RIGHT
-        ws.row_dimensions[r].height = 33 if len(text) > 70 else 18
-        v = ws.cell(r, 7, formula)
+        ws.row_dimensions[r].height = 33 if len(text) > (70 if partial else 45) else 18
+        v = ws.cell(r, n, formula)
         v.font = F_BOLD
         v.fill = FILL_TOTAL
         v.border = B_CELL

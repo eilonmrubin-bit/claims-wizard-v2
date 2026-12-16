@@ -349,16 +349,34 @@ def test_no_empty_columns():
 
 
 def test_monthly_hours_sheet_matches_claim_averages():
-    """User 16.12.2026: the averages the claim states, month by month; a partial month counts
-    by its employed days. Every total and average is a formula."""
+    """User 16.12.2026: the averages the claim states, month by month. A full month shows no
+    weight; with no partial month the days and weight columns are left out. Totals are formulas."""
     ssot = _computed_ssot(termination_reason="fired")
     _, wb = _export(ssot)
     ws = wb["ממוצע שעות חודשי"]
     mh = ssot["claim_summary"]["monthly_hours"]
-    rows = [r for r in ws.iter_rows(min_row=6) if r[1].value is not None and isinstance(r[1].value, int)]
+    assert all(m["weight"] == 1 for m in mh["months"])
+    heads = [c.value for c in ws[5]]
+    assert "משקל החודש" not in heads and "ימי העסקה בחודש" not in heads
+    rows = [r for r in ws.iter_rows(min_row=6) if isinstance(r[1].value, (int, float))]
     assert len(rows) == len(mh["months"])
     for r, m in zip(rows, mh["months"]):
-        assert r[3].value.startswith(f"=B{r[0].row}/C{r[0].row}")
-        assert r[4].value == m["regular_hours"] and r[5].value == m["ot_hours"]
-    formulas = [r[6].value for r in ws.iter_rows() if isinstance(r[6].value, str) and "/D" in r[6].value]
-    assert formulas[:2] and all(f.startswith("=") for f in formulas)
+        assert r[1].value == m["regular_hours"] and r[2].value == m["ot_hours"]
+    formulas = [str(c.value) for row in ws.iter_rows() for c in row if str(c.value).startswith("=") and "ROWS(" in str(c.value)]
+    assert formulas
+
+
+def test_monthly_hours_sheet_partial_month():
+    """A partial month shows its days and weight (÷); a full month's weight is hidden."""
+    data = create_valid_input()
+    for key in ("employment_periods", "work_patterns", "salary_tiers"):
+        for item in data[key]:
+            item["start"] = "2023-01-16"
+    data["termination_reason"] = "fired"
+    ssot = client.post("/calculate", json=data).json()["ssot"]
+    _, wb = _export(ssot)
+    ws = wb["ממוצע שעות חודשי"]
+    assert [c.value for c in ws[5]][:4] == ["חודש", "ימי העסקה בחודש", "ימים בחודש", "משקל החודש"]
+    jan, feb = ws[6], ws[7]
+    assert jan[1].value == 16 and jan[2].value == 31 and jan[3].value == "=B6/C6"
+    assert feb[1].value is None and feb[3].value == 1 and feb[3].number_format.startswith('[=1]""')
