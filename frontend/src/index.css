@@ -3430,3 +3430,21 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .shelf-drop-done { gap: 2px; padding: 10px 14px; }
 .shelf-drop-file .anticon { color: var(--c-accent); margin-inline-end: 4px; }
 .shelf-drop-actions { margin-top: 8px; }
+/* No description lines: icon above title, centred */
+.shelf-tool { align-items: center; justify-content: center; text-align: center; gap: 14px; }
+.shelf-tool-head { flex-direction: column; gap: 10px; }
+.shelf-tool-icon { width: 60px; height: 60px; font-size: 32px; }
+.shelf-tool-title { font-size: 22px; }
+.shelf-tool-body { margin-top: 0; justify-content: center; padding-top: 0; }
+.shelf-tool-wide .shelf-tool-body { width: 100%; flex: none; }
+.shelf-tool-wide .shelf-drop { min-height: 96px; }
+.shelf-drop-done { text-align: start; }
+.shelf-tool { gap: 10px; padding: 14px 18px; }
+.shelf-tool-icon { width: 52px; height: 52px; font-size: 28px; }
+.shelf-tool-head { gap: 8px; }
+.shelf-tool-wide .shelf-drop { min-height: 84px; padding: 8px; }
+.shelf-tool-wide .shelf-drop-icon { font-size: 24px; }
+.home-shelf-screen .home-logo .app-logo { width: 112px !important; height: 112px !important; }
+.home-shelf-screen .home-title svg { width: min(380px, 70vw) !important; }
+.home-shelf-screen .home-logo .app-logo { width: 96px !important; height: 96px !important; }
+.home-view .home-shelf-screen { gap: 18px; }

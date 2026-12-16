@@ -20,7 +20,6 @@ export default function AffidavitDrop() {
     return (
       <div className="shelf-drop shelf-drop-done">
         <div className="shelf-drop-file"><CheckOutlined /> כתב תביעה - לקוח לדוגמה</div>
-        <div className="shelf-drop-note">הכתב הופק באשף. פרטי הלקוח נטענו מהתיק השמור.</div>
         <div className="shelf-drop-actions">
           <Button type="primary" icon={<AuditOutlined />}>הכנת תצהיר</Button>
           <Button onClick={() => setState('idle')}>קובץ אחר</Button>
@@ -57,7 +56,6 @@ export default function AffidavitDrop() {
         width={560}
         className="affidavit-old-dialog"
       >
-        <p className="affidavit-old-lead">הפרטים הבאים נקראו מהקובץ. יש להשלים את החסר ולאשר.</p>
         <Form layout="vertical" requiredMark>
           <div className="affidavit-old-grid">
             <Form.Item label="שם התובע" required><Input defaultValue="ישראל ישראלי" /></Form.Item>

@@ -45,23 +45,23 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: 
       </div>
 
       <div className="tool-shelf">
-        <Tool icon={<TeamOutlined />} title="לקוחות ותיקים" text="פתיחת לקוח חדש או המשך עבודה על לקוח שמור.">
+        <Tool icon={<TeamOutlined />} title="לקוחות ותיקים">
           <Button type="primary" size="large" icon={<PlusOutlined />} onClick={onNewCase}>לקוח חדש</Button>
           <Button size="large" icon={<FolderOpenOutlined />} onClick={onOpenCases}>תיקים שמורים</Button>
         </Tool>
-        <Tool icon={<FileWordOutlined />} title="כתב תביעה" text="הפקת כתב תביעה בוורד מתוך לקוח שחושב.">
+        <Tool icon={<FileWordOutlined />} title="כתב תביעה">
           <Button size="large" onClick={onOpenCases}>בחירת לקוח</Button>
         </Tool>
-        <Tool icon={<FileExcelOutlined />} title="נספחי חישובים" text="נספח חישובים לכתב התביעה ופירוט יומי לשלב התצהירים, באקסל.">
+        <Tool icon={<FileExcelOutlined />} title="נספחי חישובים">
           <Button size="large" onClick={onOpenCases}>בחירת לקוח</Button>
         </Tool>
         <Tool icon={<AuditOutlined />} title="הכנה לתצהיר" wide>
           <AffidavitDrop />
         </Tool>
-        <Tool icon={<BankOutlined />} title="רקע נורמטיבי" text="פסקי דין, חוקים וצווי הרחבה, מסודרים לפי רכיבי התביעה.">
+        <Tool icon={<BankOutlined />} title="רקע נורמטיבי">
           <Button size="large" onClick={openBackground}>פתיחה</Button>
         </Tool>
-        <Tool icon={<ReadOutlined />} title="מדריך" text="הוראות שימוש בתוכנה, שלב אחר שלב.">
+        <Tool icon={<ReadOutlined />} title="מדריך">
           <Button size="large" onClick={onOpenReference}>פתיחה</Button>
         </Tool>
       </div>
