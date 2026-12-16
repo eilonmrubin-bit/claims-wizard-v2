@@ -462,20 +462,37 @@ def emphasize_appendix_refs(root: ET.Element) -> None:
 _W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
 
-def david_numbering(data: bytes) -> bytes:
-    """Every list number, letter and roman numeral in David like the text (user, 15.12.2026):
-    the template's levels 1, 3 and 4 were in Times New Roman. Text replacement keeps the part's
-    namespaces untouched."""
-    x = data.decode("utf8")
+_FONT = "David"
+_RFONTS = re.compile(r"<w:rFonts\b[^>]*?/>")
 
-    def fix_lvl(m: re.Match) -> str:
-        lvl = m.group(0)
-        fonts = '<w:rFonts w:ascii="David" w:hAnsi="David" w:cs="David" w:hint="cs"/>'
-        if "<w:rPr>" in lvl or "<w:rPr " in lvl:
-            lvl = re.sub(r"<w:rFonts[^>]*/>", "", lvl)
-            return re.sub(r"(<w:rPr[^>]*>)", r"\1" + fonts, lvl, count=1)
-        return lvl.replace("</w:lvl>", f"<w:rPr>{fonts}</w:rPr></w:lvl>")
-    return re.sub(r"<w:lvl [^>]*>.*?</w:lvl>", fix_lvl, x, flags=re.S).encode("utf8")
+
+def _david_rfonts(m: re.Match) -> str:
+    hint = re.search(r'w:hint="[^"]*"', m.group(0))
+    return (f'<w:rFonts w:ascii="{_FONT}" w:eastAsia="{_FONT}" w:hAnsi="{_FONT}" w:cs="{_FONT}"'
+            + (f" {hint.group(0)}" if hint else "") + "/>")
+
+
+def david_fonts(data: bytes, numbering: bool = False) -> bytes:
+    """The whole claim in David (user, 15-16.12.2026). Every w:rFonts in the part (runs,
+    paragraph marks, styles, the document defaults, list levels) names David in all four slots,
+    and the theme fonts are dropped: the template's defaults pointed at the theme (minorBidi =
+    Arial for Hebrew), and Word let that theme font win over the list level's David, so headings
+    added without fonts and their numbers ("18. השלמת שכר") came out in Arial. In numbering.xml
+    a level without run properties gets them, so every number, letter and roman numeral is David.
+    Text replacement keeps the part's namespaces untouched."""
+    x = _RFONTS.sub(_david_rfonts, data.decode("utf8"))
+    if numbering:
+        fonts = f'<w:rFonts w:ascii="{_FONT}" w:eastAsia="{_FONT}" w:hAnsi="{_FONT}" w:cs="{_FONT}" w:hint="cs"/>'
+
+        def fix_lvl(m: re.Match) -> str:
+            lvl = m.group(0)
+            if "<w:rFonts" in lvl:
+                return lvl
+            if "<w:rPr>" in lvl or "<w:rPr " in lvl:
+                return re.sub(r"(<w:rPr[^>]*>)", r"\1" + fonts, lvl, count=1)
+            return lvl.replace("</w:lvl>", f"<w:rPr>{fonts}</w:rPr></w:lvl>")
+        x = re.sub(r"<w:lvl [^>]*>.*?</w:lvl>", fix_lvl, x, flags=re.S)
+    return x.encode("utf8")
 
 
 def _mark_like_text(p: ET.Element) -> None:
@@ -3376,8 +3393,9 @@ class Builder(PeriodSections, FrameworkSections):
                 data = self.zin.read(item.filename)
                 if item.filename == "word/document.xml":
                     data = _dump(self.doc.root, self.root_tag)
-                elif item.filename == "word/numbering.xml":
-                    data = david_numbering(data)
+                if item.filename in ("word/document.xml", "word/styles.xml", "word/numbering.xml") \
+                        or re.fullmatch(r"word/(header|footer|footnotes|endnotes)\d*\.xml", item.filename):
+                    data = david_fonts(data, numbering=item.filename == "word/numbering.xml")
                 zout.writestr(item, data)
         return out.getvalue()
 
