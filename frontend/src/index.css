@@ -1504,14 +1504,11 @@ html.theme-switching *::after {
   vertical-align: 1px;
 }
 [data-theme='dark'] .guide-index-link.has-case-law::after { color: #F1DCA4; background: #4A3D1E; }
-.bg-chapter .guide-topic + .guide-topic { border-top: 1px solid var(--c-border); padding-top: 16px; }
-.bg-kind {
-  margin: 0 0 4px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--c-accent);
-}
+.bg-chapter .guide-topic + .guide-topic:not(.guide-subtopic) { border-top: 1px solid var(--c-border); padding-top: 16px; }
+/* Sub-headings inside a main heading (user, 16.12.2026) */
+.guide-subtopic { margin-top: 12px; }
+.guide-index-subtopic { padding-inline-start: 34px !important; font-size: 12.5px; }
+.guide-subtopic h4 { font-size: 15.5px; margin: 0 0 4px; color: var(--c-accent); }
 .bg-rules-box {
   padding: 10px 14px;
   border-radius: 6px;

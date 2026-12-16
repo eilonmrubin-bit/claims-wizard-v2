@@ -11,7 +11,7 @@ import { Src } from './Cite';
 export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
   {
     id: 'agreement',
-    title: 'הסכמה על שכר נטו',
+    title: 'הסכמה על נטו',
     body: (
       <>
         <p>
@@ -36,7 +36,7 @@ export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
   },
   {
     id: 'real-time',
-    title: 'הזכויות מחושבות בערכי ברוטו "בזמן אמת"',
+    title: 'ברוטו בזמן אמת',
     body: (
       <>
         <p>
@@ -57,7 +57,7 @@ export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
   },
   {
     id: 'mechanism',
-    title: 'איך מחושב הברוטו',
+    title: 'חישוב הברוטו',
     body: (
       <>
         <p>
@@ -80,7 +80,7 @@ export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
   },
   {
     id: 'credit-points',
-    title: 'נקודות זיכוי לפי מעמד העובד',
+    title: 'נקודות זיכוי',
     body: (
       <>
         <p>
@@ -99,8 +99,9 @@ export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
       </>
     ),
   },
-
-    title: 'חלק העובד בפנסיה',
+  {
+    id: 'pension',
+    title: 'פנסיית העובד',
     body: (
       <>
         <p>
@@ -122,7 +123,7 @@ export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
   },
   {
     id: 'fixed-rate',
-    title: 'תוספת בשיעור קבוע',
+    title: 'שיעור קבוע',
     body: (
       <>
         <p>
@@ -145,7 +146,7 @@ export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
   },
   {
     id: 'no-calc',
-    title: 'תביעה בלי תחשיב גילום',
+    title: 'בלי תחשיב',
     body: (
       <>
         <p>כשהעובד לא הציג תחשיב לשכר הברוטו, בתי הדין נהגו באחת משלוש דרכים:</p>
@@ -168,7 +169,7 @@ export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
   },
   {
     id: 'calc-evidence',
-    title: 'התחשיב: מה התקבל ומה נדחה',
+    title: 'הוכחת התחשיב',
     body: (
       <>
         <p>

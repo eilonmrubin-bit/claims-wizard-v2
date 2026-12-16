@@ -57,7 +57,7 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
   const [active, setActive] = useState(guideAnchor(GUIDE_CHAPTERS[0].id));
   // The element to scroll to after the page switch (null = top of the page)
   const [focusId, setFocusId] = useState<string | null>(null);
-  const [topics, setTopics] = useState<{ id: string; title: string }[]>([]);
+  const [topics, setTopics] = useState<{ id: string; title: string; sub: boolean }[]>([]);
   const bodyRef = useRef<HTMLDivElement>(null);
   const waiting = useRef<string | null>(null);
 
@@ -108,7 +108,8 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
     setTopics(
       Array.from(pageEl?.querySelectorAll<HTMLElement>('.guide-topic') ?? []).map((t) => ({
         id: t.id,
-        title: t.querySelector('h3')?.textContent ?? '',
+        title: t.querySelector(':scope > h3, :scope > h4')?.textContent ?? '',
+        sub: t.classList.contains('guide-subtopic'),
       })),
     );
     document.querySelector('.guide-index-link[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
@@ -183,7 +184,7 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
                       {link(p.id, p.title, `guide-index-link${p.caseLaw ? ' has-case-law' : ''}`)}
                       {p.id === active && topics.length > 0 && (
                         <ul className="guide-index-topics">
-                          {topics.map((t) => <li key={t.id}>{link(t.id, t.title, 'guide-index-topic')}</li>)}
+                          {topics.map((t) => <li key={t.id}>{link(t.id, t.title, t.sub ? 'guide-index-topic guide-index-subtopic' : 'guide-index-topic')}</li>)}
                         </ul>
                       )}
                     </li>
