@@ -215,7 +215,7 @@ class TestClaimExport:
         assert ("התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, בעלות יומית של 28.50 ₪, על חשבונו."
                 in text)
         assert ("בהתאם לסעיף 16 לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה במחירי התחבורה הציבורית, עד ארבע "
-                "נסיעות ביום, בסך 28.50 ₪ ליום עבודה, וסה\"כ:" in text)
+                "נסיעות ביום, בסך 28.50 ₪ לכל יום עבודה. בתקופת התביעה (" in text)
         # a fare below the general rate: the general rate, explained (user, 13.12.2026)
         low = _computed_ssot(termination_reason="fired", industry="wood", travel_daily_fare=5)
         tr = low["rights_results"]["travel"]
@@ -2039,3 +2039,79 @@ class TestPartialMonthAverages:
             avg = sum(m["ot_hours"] for m in ot) / sum(weights[tuple(m["month"])] for m in ot)
             from app.export.claim_docx import num
             assert any(f"בממוצע כ-{num(avg, 1)} שעות נוספות בחודש" in p for p in ps)
+
+
+class TestTravelDaysExplained:
+    """User, 16.12.2026: the travel cause says how the days were counted, by the plaintiff's pattern."""
+
+    def _paras(self, periods=None, place="sites"):
+        data = create_valid_input()
+        data.update(industry="construction", termination_reason="fired", filing_date="2025-12-01",
+                    claim_document={"lodging_place": place} if periods else {})
+        start, end = "2024-01-01", "2025-10-31"
+        data["employment_periods"][0].update(start=start, end=end)
+        data["work_patterns"][0].update(start=start, end=end, work_days=[0, 1, 2, 3, 4, 5])
+        data["salary_tiers"][0].update(start=start, end=end)
+        if periods:
+            data["lodging_input"] = {"periods": [dict(id=f"l{i}", **p) for i, p in enumerate(periods)]}
+        response = client.post("/calculate", json=data)
+        assert response.status_code == 200
+        ssot = response.json()["ssot"]
+        ps = _paragraphs(_export(ssot))
+        k = ps.index("דמי נסיעות:")
+        end_i = next(i for i in range(k, len(ps)) if ps[i].startswith('סה"כ'))
+        return ps[k + 2:end_i], ssot
+
+    @staticmethod
+    def _period(start="2024-01-01", end="2025-10-31", **kw):
+        return {"start": start, "end": end, **kw}
+
+    def test_daily(self):
+        lines, ssot = self._paras()
+        days = ssot["rights_results"]["travel"]["grand_total_travel_days"]
+        assert lines[0].startswith("בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך 22.60 ₪ לכל יום עבודה. "
+                                   f"בתקופת התביעה (22 חודשים) עבד התובע 6 ימים בשבוע, ובסה\"כ {days} ימי עבודה (כ-")
+        assert "בניכוי" not in lines[0]
+        assert lines[1] == f"{days} ימים * 22.60 ₪ = {money(days * 22.6)} ₪"
+
+    def test_twice_a_month(self):
+        lines, _ = self._paras([self._period(pattern_type="monthly",
+                                             visit_groups=[{"id": "g", "nights_per_visit": 13, "count": 2}])])
+        assert lines == ["בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך 22.60 ₪ ליום נסיעה, בעד 4 ימי נסיעה "
+                         "בחודש (יציאה לביתו וחזרה לאתר, פעמיים בחודש), וסה\"כ:",
+                         "4 ימי נסיעה * 22 חודשים = 88 ימים * 22.60 ₪ = 1,988.80 ₪"]
+
+    def test_twice_a_month_with_days_from_home(self):
+        lines, ssot = self._paras([self._period(pattern_type="monthly",
+                                                visit_groups=[{"id": "g", "nights_per_visit": 12, "count": 2}])])
+        days = ssot["rights_results"]["travel"]["grand_total_travel_days"]
+        assert lines[1] == "4 ימי נסיעה * 22 חודשים = 88 ימים"
+        assert lines[2] == f"ובנוסף, {days - 88} ימי עבודה שבהם לא לן התובע באתר ונסע מביתו, וסה\"כ:"
+        assert lines[3] == f"88 ימים + {days - 88} ימים = {days} ימים * 22.60 ₪ = {money(days * 22.6)} ₪"
+
+    def test_every_two_months(self):
+        lines, _ = self._paras([self._period(pattern_type="weekly", cycle_weeks=9,
+                                             visit_groups=[{"id": "g", "nights_per_visit": 53, "count": 1}])])
+        assert lines == ["התובע הולן באתרי הנתבעת ויצא לביתו אחת ל-9 שבועות עבודה (כחודשיים), ובמשך 22 חודשי "
+                         "תקופת התביעה – 11 יציאות. בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך 22.60 ₪ "
+                         "בעד יום הנסיעה לאתר ויום החזרה לביתו, וסה\"כ:",
+                         "11 יציאות * 2 ימי נסיעה = 22 ימים * 22.60 ₪ = 497.20 ₪"]
+
+    def test_weekly(self):
+        lines, _ = self._paras([self._period(pattern_type="weekly", cycle_weeks=1,
+                                             visit_groups=[{"id": "g", "nights_per_visit": 5, "count": 1}])])
+        assert lines[0].endswith("בעד 2 ימי נסיעה בשבוע (יציאה לביתו וחזרה לאתר, פעם בשבוע), וסה\"כ:")
+        assert re.fullmatch(r"2 ימי נסיעה \* \d+ שבועות = [\d,]+ ימים \* 22\.60 ₪ = [\d,.]+ ₪", lines[1])
+
+    def test_periods_one_line_each(self):
+        lines, ssot = self._paras([self._period(end="2024-12-31", pattern_type="monthly",
+                                                visit_groups=[{"id": "g", "nights_per_visit": 13, "count": 2}])])
+        assert lines[0] == "בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך 22.60 ₪ ליום נסיעה, וסה\"כ:"
+        assert lines[1] == ("מיום 01.01.2024 ועד יום 31.12.2024 (הולן באתר, יצא לביתו פעמיים בחודש): "
+                            "4 ימי נסיעה * 12 חודשים = 48 ימים * 22.60 ₪ = 1,084.80 ₪")
+        assert lines[2].startswith("מיום 01.01.2025 ועד יום 31.10.2025 (נסע מביתו מדי יום, ")
+        # no second appendix reference inside the cause (user, 16.12.2026)
+        assert not any("נספח" in x for x in lines)
+        total = sum(float(re.search(r"= ([\d,.]+) ₪$", x).group(1).replace(",", "")) for x in lines[1:])
+        per = {r["right_id"]: r for r in ssot["claim_summary"]["per_right"]}
+        assert abs(total - float(per["travel"]["after_limitation"])) < 0.01

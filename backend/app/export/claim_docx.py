@@ -2157,32 +2157,39 @@ class Builder(PeriodSections, FrameworkSections):
                                       and (n := c.month_units("travel", m["month"], float(m["travel_days"]))) > 0])
             new.append(self.heading("דמי נסיעות:"))
             new.append(self.item("הנתבעת לא שילמה לתובע דמי נסיעות כדין."))
-            rates = (f"{money(tr_runs[0][1])} ₪ ליום עבודה" if tr_runs else "[דמי נסיעה ליום] ₪ ליום עבודה") + "".join(
-                f", ומיום {fmt_date(x[0])} – {money(x[1])} ₪" for x in tr_runs[1:])
+            # how the days were counted, by the plaintiff's pattern (user, 16.12.2026)
+            from app.export.claim_travel import TravelExplainer
+
+            def rates_with(unit: str) -> str:
+                return ((f"{money(tr_runs[0][1])} ₪ {unit}" if tr_runs else f"[דמי נסיעה ליום] ₪ {unit}")
+                        + "".join(f", ומיום {fmt_date(x[0])} – {money(x[1])} ₪" for x in tr_runs[1:]))
+            rates = rates_with("ליום עבודה")
             # actual fare entered (wood / agriculture / gardening): the order's section (user, 13.12.2026)
             fare = c.inp.get("travel_daily_fare")
             fare = float(fare) if fare not in (None, "") and float(fare) > 0 else None
             source = self.ACTUAL_FARE_SOURCE.get(c.industry) if fare else None
             if source and tr_runs and all(abs(x[1] - fare) < 0.005 for x in tr_runs):
-                new.append(self.item(f"בהתאם ל{source[0]} לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה {source[1]}, "
-                                     f"בסך {rates}, וסה\"כ:"))
+                head = f"בהתאם ל{source[0]} לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה {source[1]}, בסך"
             elif source and any(abs(x[1] - fare) < 0.005 for x in tr_runs):
                 # the general order's rate is higher on part of the claim period (user, 13.12.2026)
-                new.append(self.item(
-                    f"בהתאם ל{source[0]} לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה {source[1]}. עלות הנסיעה "
-                    f"היומית של התובע עמדה על {money(fare)} ₪. ואולם, על הצדדים חל גם צו ההרחבה הכללי במשק בדבר "
-                    f"השתתפות המעביד בהוצאות נסיעה לעבודה, ובחלק מתקופת התביעה הסכום הקבוע בו גבוה מעלות זו. "
-                    f"משכך, זכאי התובע לגבוה מבין השניים, בסך {rates}, וסה\"כ:"))
+                head = (f"בהתאם ל{source[0]} לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה {source[1]}. עלות הנסיעה "
+                        f"היומית של התובע עמדה על {money(fare)} ₪. ואולם, על הצדדים חל גם צו ההרחבה הכללי במשק בדבר "
+                        f"השתתפות המעביד בהוצאות נסיעה לעבודה, ובחלק מתקופת התביעה הסכום הקבוע בו גבוה מעלות זו. "
+                        f"משכך, זכאי התובע לגבוה מבין השניים, בסך")
             elif source:
                 # the fare is never used: only the general order (user, 13.12.2026: "לא לציין מה שלא בשימוש")
-                new.append(self.item(
-                    f"בהתאם לצו ההרחבה הכללי במשק בדבר השתתפות המעביד בהוצאות נסיעה לעבודה זכאי התובע להחזר "
-                    f"הוצאות נסיעה בסך {rates}, וסה\"כ:"))
+                head = ("בהתאם לצו ההרחבה הכללי במשק בדבר השתתפות המעביד בהוצאות נסיעה לעבודה זכאי התובע להחזר "
+                        "הוצאות נסיעה בסך")
             else:
-                new.append(self.item(f"בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך {rates}, וסה\"כ:"))
-            new += [self.calc_line((f"{self.run_label(tr_runs, k)}: " if len(tr_runs) > 1 else "")
-                                   + f"{num(days)} ימים * {money(rate)} ₪ = {money(days * rate)} ₪")
-                    for k, (_, rate, days) in enumerate(tr_runs)]
+                head = "בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך"
+            plan = TravelExplainer(c, tr).plan(head, rates_with("ליום עבודה"), rates_with("ליום נסיעה"))
+            if plan:
+                new += [self.item(t) if k == "item" else self.calc_line(t) for k, t in plan]
+            else:
+                new.append(self.item(f"{head} {rates}, וסה\"כ:"))
+                new += [self.calc_line((f"{self.run_label(tr_runs, k)}: " if len(tr_runs) > 1 else "")
+                                       + f"{num(days)} ימים * {money(rate)} ₪ = {money(days * rate)} ₪")
+                        for k, (_, rate, days) in enumerate(tr_runs)]
             new += self.totals("travel", suffix=" בתוספת ריבית והצמדה כדין.")
         if c.claimed("salary_completion"):
             sc = c.rr.get("salary_completion") or {}

@@ -131,12 +131,27 @@ def assign_block_travel_days(
     Returns:
         {date: travel days on that date}; dates with 0 are omitted.
     """
+    return layout_block_travel_days(block_dates, active_period)[0]
+
+
+def layout_block_travel_days(
+    block_dates: list[date],
+    active_period: LodgingPeriod | None,
+) -> tuple[dict[date, int], dict[date, int]]:
+    """assign_block_travel_days, plus which of those travel days are daily commutes: work days
+    outside the lodging visits, on which the worker travelled from home (claim wording, user
+    16.12.2026). The rest are the departure / return days of the visits.
+
+    Returns:
+        ({date: travel days}, {date: commute travel days}); dates with 0 are omitted.
+    """
     dates = sorted(set(block_dates))
     count = len(dates)
     if count == 0:
-        return {}
+        return {}, {}
     if active_period is None or active_period.pattern_type != "weekly":
-        return {d: 1 for d in dates}
+        every = {d: 1 for d in dates}
+        return every, dict(every)
 
     total = compute_block_travel_days(count, active_period)
 
@@ -153,6 +168,7 @@ def assign_block_travel_days(
             cursor = ret + 1
     for i in range(cursor, count):
         marks[i] = 1
+    commute = {dates[i]: 1 for i in range(cursor, count)}
 
     if sum(marks) != total:
         order: list[int] = []
@@ -166,8 +182,14 @@ def assign_block_travel_days(
         marks = [0] * count
         for k in range(total):
             marks[order[k % count]] += 1
+        # the visits did not fit: days beyond 2 × visits are commutes, on the latest marked dates
+        extra = max(0, total - 2 * min(total_visits(active_period), total // 2))
+        commute = {}
+        for k in range(total - 1, total - 1 - extra, -1):
+            d = dates[order[k % count]]
+            commute[d] = commute.get(d, 0) + 1
 
-    return {dates[i]: marks[i] for i in range(count) if marks[i] > 0}
+    return {dates[i]: marks[i] for i in range(count) if marks[i] > 0}, commute
 
 
 def get_work_days_in_week(week: Week, shifts: list[Shift]) -> int:
@@ -256,7 +278,7 @@ def compute_travel(
 
     weekly_details: list[TravelWeekDetail] = []
     monthly_aggregates: dict[tuple[int, int], dict] = defaultdict(
-        lambda: {"travel_days": 0, "value": Decimal("0"), "work_days": 0}
+        lambda: {"travel_days": 0, "value": Decimal("0"), "work_days": 0, "commute_days": 0}
     )
 
     # Rate shown on the card (display only): the rate of the first actual work day. The first
@@ -375,9 +397,10 @@ def compute_travel(
         # Place whole travel days on actual dates of the block (not for monthly lodging,
         # which is counted per calendar month below).
         day_travel: dict[date, int] = {}
+        day_commute: dict[date, int] = {}
         if not is_monthly:
             block_dates = sorted(d for blk_week, _ in block_weeks for d in week_dates.get(blk_week.id, []))
-            day_travel = assign_block_travel_days(block_dates, active_period)
+            day_travel, day_commute = layout_block_travel_days(block_dates, active_period)
 
         for blk_week, blk_work_days in block_weeks:
             if blk_week.start_date is None:
@@ -409,9 +432,12 @@ def compute_travel(
                     monthly_aggregates[month_key]["work_days"] += 1
                     if n == 0:
                         continue
+                    commute = day_commute.get(d, 0)
                     if d in split_dates:
                         n *= 2
+                        commute *= 2
                         result.split_days += 1
+                    monthly_aggregates[month_key]["commute_days"] += commute
                     value = Decimal(n) * rate_on(d)
                     week_travel_days += n
                     week_travel_value += value
@@ -462,6 +488,7 @@ def compute_travel(
         daily_rate = get_travel_rate(industry, travel_distance_km, month_date)
 
         monthly_aggregates[month_key]["travel_days"] = travel_days_month
+        monthly_aggregates[month_key]["commute_days"] = max(0, travel_days_month - 2 * visits)
         monthly_aggregates[month_key]["value"] = Decimal(travel_days_month) * daily_rate
 
         # Update weekly details for this month to reflect adjusted values
@@ -482,6 +509,7 @@ def compute_travel(
             monthly_breakdown.append(TravelMonthlyBreakdown(
                 month=month_key,
                 travel_days=int(agg["travel_days"]),
+                commute_days=int(agg["commute_days"]),
                 claim_amount=agg["value"],
             ))
 

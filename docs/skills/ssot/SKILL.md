@@ -666,6 +666,8 @@ SSOT.rights_results: {
   // monthly_breakdown.travel_days ו-grand_total_travel_days הם int; כל יום נסיעה שייך לחודש
   // הקלנדרי של התאריך שלו ומתומחר לפי התעריף בתאריך זה (travel/SKILL.md Step 5b,
   // החלטת המשתמש 09.12.2026).
+  // monthly_breakdown.commute_days: int — מתוך travel_days, ימי נסיעה יומית מהבית (ימי עבודה מחוץ
+  // לביקורי הלינה); השאר ימי יציאה/חזרה של ביקורים. לנוסח כתב התביעה בלבד (travel/SKILL.md §Claim Wording).
 
   // ═══ תוספת ותק לפי צו ענפי ═══
   seniority_bonus: SeniorityBonusResult?  // ראה seniority-bonus/SKILL.md (כולל source, offset ל-tariff_gap)
