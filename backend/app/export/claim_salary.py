@@ -23,17 +23,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.export.claim_periods import (
-    DAY_WORDS, absence_divisor, average_explained, day_lengths, day_type_list, money, num, scope_txt,
+from app.export.claim_periods import (  # noqa: F401  (E, EMPH_* re-exported)
+    DAY_WORDS, EMPH_CLOSE, EMPH_OPEN, E, absence_divisor, average_explained, day_lengths, day_type_list, money, num,
+    scope_txt,
 )
-
-# The computed values (net hourly; gross hourly, daily, monthly) are bold and underlined
-# in the claim (user, 10.12.2026). E() marks them; the docx writer splits on the marks.
-EMPH_OPEN, EMPH_CLOSE = "\u27e6", "\u27e7"
-
-
-def E(text: str) -> str:
-    return f"{EMPH_OPEN}{text}{EMPH_CLOSE}"
 
 
 from app.export.claim_net_gross import AGREEMENT, calc_ref, is_fixed, net_basis, ref as gross_up_ref  # noqa: E402
@@ -91,7 +84,7 @@ def _monthly_first(tier: dict, pattern: dict, amt: float, n: str, scope: float) 
 @dataclass
 class SalarySection:
     before: list[str]                         # replace "בפועל, השתכר התובע ..."
-    pattern: tuple[str, list[str]] | None     # lead-in + items, replaces "ככלל, עבד התובע ..."
+    pattern: tuple[str, list[str], str] | None  # lead-in + items + weekly total, replaces "ככלל, עבד התובע ..."
     after: list[str]                          # after the pattern paragraph(s)
 
 
@@ -177,16 +170,18 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
             first = f"בפועל, השתכר התובע, בשירות הנתבעת, שכר שעתי{n} של {money(amt)} ₪{n} לשעה."
         else:
             first = _monthly_first(tier, pattern, amt, n, scope)
+        # A reference to an appendix always ends its paragraph; what follows is a new paragraph
+        # (user, 16.12.2026)
         before = [first]
         if typ in ("daily", "per_shift"):
             unit_h = shift_h if typ == "per_shift" else day_h
             if net and by_year:
-                before.append(f"{NET_TO_GROSS}. {THEN}עמד שכרו השעתי של התובע על {money3(amt / unit_h)} ₪ נטו "
-                              f"לשעה, ושכרו ברוטו בכל שנת מס {GROSS_UP_REF}.")
+                before += [f"{NET_TO_GROSS}.", f"{THEN}עמד שכרו השעתי של התובע על {money3(amt / unit_h)} ₪ נטו "
+                              f"לשעה, ושכרו ברוטו בכל שנת מס {GROSS_UP_REF}."]
             elif net:
-                before.append(f"{NET_TO_GROSS}. {THEN}" + _all_values(
+                before += [f"{NET_TO_GROSS}.", THEN + _all_values(
                     f"עמד שכרו השעתי של התובע על {money3(amt / unit_h)} ₪ נטו לשעה",
-                    _gross_values(hourly, daily, monthly, base_hours, scope, typ, day_basis)) + ".")
+                    _gross_values(hourly, daily, monthly, base_hours, scope, typ, day_basis)) + "."]
             else:
                 before.append("משכך, " + _join(
                     [f"עמד שכרו השעתי של התובע על {E(money3(hourly) + ' ₪ לשעה')}"]
@@ -195,7 +190,7 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
             before.append(f"{NET_TO_GROSS}.")
         elif net:
             g = _gross_values(hourly, daily, monthly, base_hours, scope, typ, day_basis)
-            before.append(f"{NET_TO_GROSS}. {THEN}" + _all_values(["עמד " + g[0]] + g[1:]) + ".")
+            before += [f"{NET_TO_GROSS}.", THEN + _all_values(["עמד " + g[0]] + g[1:]) + "."]
         elif listed:
             before.append("משכך, עמד " + _join([values[k] for k in listed]) + ".")
         return SalarySection(before, None, [])
