@@ -186,7 +186,7 @@ class ClaimDocumentInput:
     defendant_gender: str | None = None      # older versions' choice: "female" = נתבעת | "male" = נתבע.
                                              # Now defendant_details.kind; None = detected
     # Facts that decide which claim components are included (user's wording, 10.12.2026):
-    work_permit: str | None = None           # None = לא צוין | "with" (באישור עבודה, דו"חות המת"ש) | "without"
+    work_permit: str | None = None           # None = לא צוין | "with" (באישור עבודה, דו"חות המת"ש) | "without" | "bought" (אישור שקנה מצד שלישי)
     payslips: str | None = None              # None = לא צוין | "received" | "none" | "fictitious"
     managers: list[dict[str, str]] = field(default_factory=list)  # [{role, name}] מי ניהל את התובע בשוטף
     # None = לא צוין | "home" (בביתו: תקופות הלינה לא נכנסות לחישוב) | "sites" | "employer_apartment"

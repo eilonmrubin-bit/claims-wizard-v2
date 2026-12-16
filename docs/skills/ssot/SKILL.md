@@ -203,8 +203,9 @@ SSOT.input {
     termination_details: string?         // נסיבות הפסקת העבודה. שורה חדשה = פסקה חדשה
     plaintiff_gender: "male" | "female"  // תובע / תובעת (ברירת מחדל male). לשון כתב התביעה בלבד
     defendant_gender: "female" | "male" | null  // בחירה מגרסה קודמת (נתבעת / נתבע). היום: defendant_details.kind
-    work_permit: "with" | "without" | null  // אישור עבודה. רק "with" (ועם תלושים) מביא לכתב התביעה את
-                                         // הסעיף על דו"חות אגף המת"ש ואת הדיווח החלקי למשרד התמ"ת
+    work_permit: "with" | "bought" | "without" | null  // אישור עבודה. רק "with" (ועם תלושים) מביא לכתב התביעה את
+                                         // הסעיף על דו"חות אגף המת"ש ואת הדיווח החלקי למשרד התמ"ת.
+                                         // "bought" = אישור שקנה מצד שלישי: תלושים לפי הבחירה, בלי דו"חות המת"ש
     managers: List<{ role: string, name: string }>  // מי ניהל את התובע בשוטף. ריק = מקום למילוי
     payslips: "received" | "none" | "fictitious" | null  // תלושי שכר. none / fictitious = נכלל
                                          // רכיב פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר. null = לא צוין.

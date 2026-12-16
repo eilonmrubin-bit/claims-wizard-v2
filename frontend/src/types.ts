@@ -227,7 +227,7 @@ export interface ClaimDocumentInput {
   /** Chosen by hand in an older version; now defendant_details.kind */
   defendant_gender?: 'male' | 'female';
   /** with = a work permit from the defendant (the מת"ש reports paragraph) | without. Unset = not stated */
-  work_permit?: 'with' | 'without';
+  work_permit?: 'with' | 'bought' | 'without';
   /** Who managed the plaintiff day to day */
   managers?: ClaimManager[];
   /** none / fictitious → §26 exemplary damages in the claim. Unset = not stated */
