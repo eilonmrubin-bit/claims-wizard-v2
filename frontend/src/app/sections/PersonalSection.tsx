@@ -3,7 +3,7 @@ import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import type { EditorSectionProps } from '../types';
 import { birthYearError, birthYearRange, israeliIdWarning, parseInteger } from '../formValidation';
-import { BackgroundLink } from '../../legal/background/BackgroundLink';
+import CreditPointsField, { PointsTableButton } from './CreditPointsField';
 
 export type PersonalSectionProps = Pick<
   EditorSectionProps,
@@ -89,7 +89,6 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
         <Col span={6}>
           <Form.Item
             label={<HelpLabel text="גילום לברוטו" help={fieldHelp.netToGrossMethod} />}
-            extra={<BackgroundLink topic="net_gross" />}
           >
             <Radio.Group
               value={fixed12 ? 'fixed_12' : 'brackets'}
@@ -113,15 +112,12 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
             </Form.Item>
           </Col>
           <Col span={6}>
-            <Form.Item label={<HelpLabel text="נקודות זיכוי" help={fieldHelp.taxCreditPoints} />}>
-              <InputNumber
-                value={pd.tax_credit_points ?? 0}
-                onChange={(v) => updateNestedField('personal_details', 'tax_credit_points', typeof v === 'number' ? v : 0)}
-                min={0}
-                max={20}
-                step={0.25}
-                precision={2}
-                style={{ width: '100%' }}
+            <Form.Item label={<HelpLabel text="נקודות זיכוי" help={fieldHelp.taxCreditPoints} tool={<PointsTableButton />} />}>
+              <CreditPointsField
+                status={pd.worker_status}
+                points={pd.tax_credit_points}
+                onStatus={(st) => updateNestedField('personal_details', 'worker_status', st)}
+                onPoints={(p) => updateNestedField('personal_details', 'tax_credit_points', p)}
               />
             </Form.Item>
           </Col>

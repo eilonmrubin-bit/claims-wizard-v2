@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, InputNumber, Modal, Segmented, Slider, Switch, Tooltip, message } from 'antd';
+import { Button, InputNumber, Modal, Segmented, Slider, Switch, message } from 'antd';
 import {
   BarChartOutlined,
   BgColorsOutlined,
@@ -9,11 +9,11 @@ import {
   DesktopOutlined,
   FileProtectOutlined,
   FileTextOutlined,
-  InfoCircleOutlined,
   QuestionCircleOutlined,
   UndoOutlined,
 } from '@ant-design/icons';
 import ShortcutTable, { Keys } from './ShortcutTable';
+import { HelpLabel } from './Help';
 import FontPicker from './FontPicker';
 import UpdatesSettings from './UpdatesSettings';
 import { KeyboardGlyph } from './StatusGlyph';
@@ -39,13 +39,14 @@ const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
   { key: 'updates', title: 'עדכונים', icon: <CloudSyncOutlined /> },
 ];
 
-/** One setting: name and a short explanation on the start side, the control on the end side. */
-function Row({ title, help, stacked, children }: { title: string; help?: ReactNode; stacked?: boolean; children: ReactNode }) {
+/** One setting: name with its "?" on the start side, the control on the end side. Explanations only inside
+ *  the "?", never as a note under the name (user, 16.12.2026). `value`: a value shown under the name (a path). */
+function Row({ title, help, value, stacked, children }: { title: string; help?: ReactNode; value?: ReactNode; stacked?: boolean; children: ReactNode }) {
   return (
     <div className={`set-row${stacked ? ' is-stacked' : ''}`}>
       <div className="set-text">
-        <div className="set-title">{title}</div>
-        {help && <div className="set-help">{help}</div>}
+        <div className="set-title"><HelpLabel text={title} help={help ? { title, body: help } : undefined} /></div>
+        {value && <div className="set-help">{value}</div>}
       </div>
       <div className="set-control">{children}</div>
     </div>
@@ -134,7 +135,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                   ]}
                 />
               </Row>
-              <Row title="גודל תצוגה" help={<>גם <Keys combos={[['Ctrl', 'גלגלת העכבר']]} /></>}>
+              <Row title="גודל תצוגה" help={<>אפשר לשנות את הגודל גם ב-<Keys combos={[['Ctrl', 'גלגלת העכבר']]} />.</>}>
                 <div className="scale-control">
                   <Slider
                     min={UI_SCALE_MIN}
@@ -216,7 +217,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
               </Row>
               <Row
                 title="תיקיית הלקוחות"
-                help={<span className="set-path" dir="ltr">{info?.cases_dir ?? '…'}</span>}
+                value={<span className="set-path" dir="ltr">{info?.cases_dir ?? '…'}</span>}
               >
                 <Button icon={<FolderOpenOutlined />} onClick={openFolder} disabled={!info?.can_open_folder}>
                   פתח תיקייה
@@ -251,26 +252,21 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
               <h3>כתב תביעה</h3>
               <Row
                 title="פיצויים לפי חוק הודעה לעובד"
-                help="הסכום שנכתב בכתב התביעה כשלא הוקלד סכום אחר בתיק. עד 15,000 ₪, תקרת החוק."
+                help="הסכום שנכתב בכתב התביעה כשלא הוקלד סכום אחר בתיק. עד 15,000 ₪, תקרת החוק. ככל שהסכום גבוה יותר, סכום התביעה גבוה יותר, וכך גם האגרה שמשלמים בהגשה."
               >
-                <Tooltip title="ככל שהסכום גבוה יותר, סכום התביעה גבוה יותר, וכך גם האגרה שמשלמים בהגשה.">
-                  <span className="set-control-with-info">
-                    <InputNumber
-                      value={prefs.notice_law_default}
-                      min={500}
-                      max={15000}
-                      step={500}
-                      addonAfter="₪"
-                      formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                      parser={(v) => Number((v ?? '').replace(/,/g, ''))}
-                      onChange={(v) => {
-                        if (typeof v === 'number' && v >= 500 && v <= 15000 && v % 500 === 0) set({ notice_law_default: v });
-                      }}
-                      style={{ width: 150 }}
-                    />{' '}
-                    <InfoCircleOutlined aria-label="משפיע על האגרה" />
-                  </span>
-                </Tooltip>
+                <InputNumber
+                  value={prefs.notice_law_default}
+                  min={500}
+                  max={15000}
+                  step={500}
+                  addonAfter="₪"
+                  formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                  parser={(v) => Number((v ?? '').replace(/,/g, ''))}
+                  onChange={(v) => {
+                    if (typeof v === 'number' && v >= 500 && v <= 15000 && v % 500 === 0) set({ notice_law_default: v });
+                  }}
+                  style={{ width: 150 }}
+                />
               </Row>
             </>
           )}
@@ -294,7 +290,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
           {section === 'window' && (
             <>
               <h3>חלון</h3>
-              <Row title="מצב חלון בהפעלה" help="יחול בהפעלה הבאה">
+              <Row title="מצב חלון בהפעלה" help="השינוי יחול בהפעלה הבאה של התוכנה.">
                 <Segmented
                   value={prefs.window_mode}
                   onChange={(v) => set({ window_mode: v as Preferences['window_mode'] })}
