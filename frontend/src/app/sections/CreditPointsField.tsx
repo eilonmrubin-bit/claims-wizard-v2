@@ -1,3 +1,4 @@
+import { TableOutlined } from '@ant-design/icons';
 import { InputNumber, Popover, Select, Space, Table, Typography } from 'antd';
 import type { WorkerStatus } from '../../types';
 import { STATUS_POINTS, WORKER_STATUS_LABELS, WORKER_STATUS_SHORT } from './creditPoints';
@@ -45,8 +46,7 @@ interface Props {
 /** Credit points: a worker type (points per tax year from the table) or a number entered by hand */
 export default function CreditPointsField({ status, points, onStatus, onPoints }: Props) {
   return (
-    <>
-      <Space.Compact style={{ width: '100%' }}>
+    <Space.Compact style={{ width: '100%' }}>
         <Select
           value={status ?? MANUAL}
           onChange={(v) => onStatus(v === MANUAL ? null : (v as WorkerStatus))}
@@ -68,10 +68,17 @@ export default function CreditPointsField({ status, points, onStatus, onPoints }
             style={{ width: 80 }}
           />
         )}
-      </Space.Compact>
-      <Popover content={<PointsTable />} title="נקודות זיכוי לפי סוג העובד" trigger="click" placement="bottom">
-        <a role="button" style={{ fontSize: 13 }}>טבלת נקודות</a>
-      </Popover>
-    </>
+    </Space.Compact>
+  );
+}
+
+/** Table icon beside the field's "?" (user, 16.12.2026: no links under the input row) */
+export function PointsTableButton() {
+  return (
+    <Popover content={<PointsTable />} title="נקודות זיכוי לפי סוג העובד" trigger="click" placement="bottom">
+      <button type="button" className="help-tool" aria-label="טבלת נקודות זיכוי" title="טבלת נקודות זיכוי">
+        <TableOutlined />
+      </button>
+    </Popover>
   );
 }

@@ -1384,6 +1384,22 @@ html.theme-switching *::after {
   max-width: 340px;
 }
 
+/* A tool icon beside the "?" (e.g. reference table): same look as the "?" */
+.help-tool {
+  display: inline-flex;
+  align-items: center;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #7F8FA6;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.help-tool:hover,
+.help-tool:focus-visible { color: var(--c-accent); outline: none; }
+
 .help-popover .ant-popover-container,
 .help-popover .ant-popover-inner {
   border-radius: 0 !important;

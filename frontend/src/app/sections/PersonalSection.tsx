@@ -3,8 +3,7 @@ import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import type { EditorSectionProps } from '../types';
 import { birthYearError, birthYearRange, israeliIdWarning, parseInteger } from '../formValidation';
-import { BackgroundLink } from '../../legal/background/BackgroundLink';
-import CreditPointsField from './CreditPointsField';
+import CreditPointsField, { PointsTableButton } from './CreditPointsField';
 
 export type PersonalSectionProps = Pick<
   EditorSectionProps,
@@ -90,7 +89,6 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
         <Col span={6}>
           <Form.Item
             label={<HelpLabel text="גילום לברוטו" help={fieldHelp.netToGrossMethod} />}
-            extra={<BackgroundLink topic="net_gross" />}
           >
             <Radio.Group
               value={fixed12 ? 'fixed_12' : 'brackets'}
@@ -114,7 +112,7 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
             </Form.Item>
           </Col>
           <Col span={6}>
-            <Form.Item label={<HelpLabel text="נקודות זיכוי" help={fieldHelp.taxCreditPoints} />}>
+            <Form.Item label={<HelpLabel text="נקודות זיכוי" help={fieldHelp.taxCreditPoints} tool={<PointsTableButton />} />}>
               <CreditPointsField
                 status={pd.worker_status}
                 points={pd.tax_credit_points}
