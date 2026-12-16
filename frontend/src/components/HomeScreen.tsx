@@ -45,7 +45,7 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: 
       </div>
 
       <div className="tool-shelf">
-        <Tool icon={<TeamOutlined />} title="לקוח">
+        <Tool icon={<TeamOutlined />} title="מנהל התיקים">
           <Button type="primary" size="large" icon={<PlusOutlined />} onClick={onNewCase}>לקוח חדש</Button>
           <Button size="large" icon={<FolderOpenOutlined />} onClick={onOpenCases}>תיקים שמורים</Button>
         </Tool>
