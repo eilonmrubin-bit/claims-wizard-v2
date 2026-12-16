@@ -1723,3 +1723,20 @@ class TestAssignBlockTravelDays:
         r = assign_block_travel_days(days, period)
         assert sum(r.values()) == compute_block_travel_days(work_days, period)
         assert all(type(v) is int for v in r.values())
+
+    def test_short_visit_commute_days(self):
+        # 1 visit × 1 night: Sun departure, Mon return; Tue–Thu travelled from home (claim wording)
+        from app.modules.travel import layout_block_travel_days
+        r, commute = layout_block_travel_days(self.DAYS, self._period([VisitGroup(id="g", nights_per_visit=1, count=1)]))
+        assert sum(commute.values()) == 3 and set(commute) <= set(r)
+
+    @pytest.mark.parametrize("work_days", range(1, 15))
+    @pytest.mark.parametrize("groups", [[(4, 1)], [(1, 2)], [(2, 2)], [(10, 1)], [(14, 1), (1, 6)], [(3, 1), (1, 1)]])
+    def test_commute_days_never_exceed_travel_days(self, work_days, groups):
+        from datetime import timedelta
+        from app.modules.travel import layout_block_travel_days
+        days = [date(2024, 1, 1) + timedelta(days=i) for i in range(work_days)]
+        period = self._period([VisitGroup(id=f"g{i}", nights_per_visit=n, count=c) for i, (n, c) in enumerate(groups)])
+        r, commute = layout_block_travel_days(days, period)
+        assert all(commute[d] <= r[d] for d in commute)
+        assert (sum(r.values()) - sum(commute.values())) % 2 == 0 or sum(r.values()) == 1
