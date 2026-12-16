@@ -591,7 +591,8 @@ class RightSheet:
         last_row = max(self.row, getattr(self, "explain_end", 0))
         ws.print_area = f"A1:{get_column_letter(n + extra)}{last_row}"
         setup_print(ws, True if extra > self.extra_cols else
-                    (landscape if landscape is not None else n + extra > 8), self.ctx, self.title, self.label)
+                    (landscape if landscape is not None else n + extra > 8), self.ctx, self.title, self.prefix,
+                    self.label if self.label != self.prefix else None)
 
 
 def as_text(cell) -> None:
@@ -610,7 +611,10 @@ def parties_cell(cell, text: str) -> None:
         cell.fill = FILL_MISSING
 
 
-def setup_print(ws, landscape: bool, ctx: "Ctx", title: str, prefix: str = "נספח חישובים"):
+def setup_print(ws, landscape: bool, ctx: "Ctx", title: str, prefix: str = "נספח חישובים",
+                letter_label: str | None = None):
+    """A4 print setup. A sheet the claim cites by letter carries that label alone ("נספח א'"),
+    bold, in the top-left corner of every page (user, 16.12.2026); other sheets "<prefix> – <title>"."""
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
     # Every sheet prints portrait, fitted to the page width (user chose 12.12.2026 between all
     # portrait and all landscape: fewest pages). `landscape` is kept for callers but ignored.
@@ -619,6 +623,9 @@ def setup_print(ws, landscape: bool, ctx: "Ctx", title: str, prefix: str = "נס
     ws.page_setup.fitToWidth = 1
     ws.page_setup.fitToHeight = 0
     ws.print_options.horizontalCentered = True
+    # Printing all sheets at once, each sheet still counts its own pages from 1
+    ws.page_setup.firstPageNumber = 1
+    ws.page_setup.useFirstPageNumber = True
     ws.page_margins.left = ws.page_margins.right = 0.4
     ws.page_margins.top = 0.6
     ws.page_margins.bottom = 0.6
@@ -627,11 +634,18 @@ def setup_print(ws, landscape: bool, ctx: "Ctx", title: str, prefix: str = "נס
         hf.right.text = ctx.case_line
         hf.right.font = FONT_NAME
         hf.right.size = 9
-        hf.left.text = f"{prefix} – {title}"
-        hf.left.font = FONT_NAME
-        hf.left.size = 9
+        if letter_label:
+            # RLM keeps the geresh after the letter ("נספח א'") in a header Excel lays out LTR
+            hf.left.text = letter_label + "\u200f"
+            hf.left.font = f"{FONT_NAME},Bold"
+            hf.left.size = 14
+        else:
+            hf.left.text = f"{prefix} – {title}"
+            hf.left.font = FONT_NAME
+            hf.left.size = 9
     for hf in (ws.oddFooter, ws.evenFooter):
-        hf.center.text = "&P / &N"
+        # The page within the sheet: printing all sheets at once, a total would count the whole file
+        hf.center.text = "&P"
         hf.center.font = FONT_NAME
         hf.center.size = 9
 

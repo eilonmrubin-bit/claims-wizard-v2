@@ -1,7 +1,8 @@
 /**
  * Rulings cited in the normative background, by short name: one place for the full citation,
  * so the same ruling is cited the same way in every topic. Quotes and details were checked in
- * the rulings themselves through Nevo (13.12.2026; memo "שכר נטו במזומן והמרתו לברוטו").
+ * the rulings themselves through Nevo (13.12.2026; memo "שכר נטו במזומן והמרתו לברוטו"; עירוב, שוהאדי,
+ * אשל and the credit-point regulations 16.12.2026).
  */
 export const CASES = {
   gav: 'ע"ע (ארצי) 3393-02-17 יונתן גב נ\' ג.מ. מעיין אלפיים (07) בע"מ (24.6.2018)',
@@ -29,4 +30,9 @@ export const CASES = {
   khalilia: 'ע"ע (ארצי) 38221-01-23 יוסף מוריס ובניו נ\' חליליה (4.12.2023)',
   gebremskel: 'ע"ע (ארצי) 31478-01-21 Gebremskel נ\' י.ב. שיא משאבים (21.2.2024)',
   bussi: 'ע"ע (ארצי) 8582-02-13 רשת הגנים של אגודת ישראל נ\' בוסי (13.10.2016)',
+  eruv: 'סע"ש (אזורי ת"א) 3014-09-15 עירוב נ\' יעקובי (3.10.2018), סעיף 34',
+  shuhadi: 'סע"ש (אזורי נצ\') 10563-10-18 שוהאדי נ\' די.פי.אל תעשיות מוצרים חד פעמיים בע"מ (12.4.2021), סעיף 8',
+  eshel: 'סע"ש (אזורי נצ\') 18984-08-18 אשל נ\' נתיבי יוקנעם חברה להסעות ומוניות בע"מ (9.5.2023), סעיף 122',
+  foreignRegs: 'תקנות 2 עד 4 לתקנות מס הכנסה (זיכויים לעובד זר), התשע"ה-2014',
+  areaOrder: 'סעיף 1 לצו מס הכנסה (זיכויים לתושבי האזור), התשנ"ה-1995',
 } as const;

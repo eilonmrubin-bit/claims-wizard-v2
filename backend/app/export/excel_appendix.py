@@ -282,6 +282,11 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
             problems.append(f"{pr['name']}: פירוט {full:.4f}/{claim:.4f} מול סיכום {exp_full:.4f}/{exp_claim:.4f}")
         built.append((pr, rs))
     build_summary(summary_ws, ctx, built, today)
+    # The file opens with all its sheets selected (grouped), so one Ctrl+P prints the whole
+    # appendix, every sheet on its own pages (user, 16.12.2026). Clicking any tab ungroups.
+    for ws in wb.worksheets:
+        ws.sheet_view.tabSelected = True
+    wb.active = 0
     wb.properties.title = f"{ctx.prefix} – {ctx.case_line}"
     wb.properties.creator = "אשף התביעות"
     wb.calculation.fullCalcOnLoad = True

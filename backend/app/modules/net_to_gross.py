@@ -167,7 +167,7 @@ def _load_status_points():
 def status_credit_points(status: str, year: int, gender: str = "male") -> Decimal:
     """The basic tax credit points of a worker status in a tax year (credit_points_by_status.csv):
     residents 2.25 (woman 2.75, without children's points); legal foreign workers per the foreign-worker
-    credit regulations (care 2.25; other sectors 1 from 2018); Palestinians employed lawfully 2.25;
+    credit regulations 2014 (care 2.25; other sectors 1 from 2018); Palestinians (area residents credits order 1995) 2.25;
     no permit 0. Unknown status → 0."""
     for st, lo, hi, male, female in _load_status_points():
         if st == status and (lo is None or year >= lo) and (hi is None or year <= hi):
