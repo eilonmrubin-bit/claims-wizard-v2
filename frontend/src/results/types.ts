@@ -417,6 +417,7 @@ interface TravelWeekDetail {
 export interface TravelMonthlyBreakdown {
   month: [number, number];
   travel_days: number;
+  commute_days: number;  // of travel_days: daily trips from home (claim wording)
   claim_amount: number;
 }
 

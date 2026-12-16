@@ -1247,6 +1247,9 @@ class TravelMonthlyBreakdown:
     """Monthly breakdown for limitation module."""
     month: tuple[int, int] = (0, 0)  # (year, month)
     travel_days: int = 0
+    # of travel_days: daily commutes from home (work days outside lodging visits); the rest
+    # are departure / return days of lodging visits. Claim wording only (user 16.12.2026).
+    commute_days: int = 0
     claim_amount: Decimal = Decimal("0")
 
 
