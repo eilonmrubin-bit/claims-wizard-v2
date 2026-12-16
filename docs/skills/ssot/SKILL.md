@@ -808,6 +808,28 @@ SSOT.claim_summary: {
     filing_date: date
     filing_date_display: string          // "19.2.2026"
   }
+
+  monthly_hours: {                       // ממוצע שעות חודשי (aggregator/SKILL.md §ממוצע שעות חודשי, 16.12.2026)
+    months: List<{                       // חודשי תקופת התביעה בלבד
+      month: [year, month]
+      employed_days: integer
+      days_in_month: integer
+      claim_share: decimal               // חלק החודש בתקופת התביעה
+      weight: decimal                    // employed_days ÷ days_in_month × claim_share
+      regular_hours: decimal             // החלק הנתבע
+      ot_hours: decimal                  // החלק הנתבע
+      total_hours: decimal
+    }>
+    weight_total: decimal
+    total_hours: decimal
+    regular_hours: decimal
+    ot_hours: decimal
+    avg_total_hours: decimal             // "כ-X שעות חודשיות"
+    avg_regular_hours: decimal           // "מתוכם כ-Y שעות המזכות בשכר רגיל"
+    ot_months: integer                   // חודשים עם שעות נוספות
+    ot_weight_total: decimal
+    avg_ot_hours: decimal                // "בממוצע כ-Z שעות נוספות בחודש"
+  }
 }
 ```
 

@@ -2006,6 +2006,41 @@ class TestBoughtPermit:
         assert "הועסקה התובעת באישור עבודה שרכשה בכספה מצד שלישי" in text
 
 
+class TestPartialMonthAverages:
+    """User, 16.12.2026: monthly averages in the claim (hours a month, overtime hours a month)
+    count a month the worker started or left in the middle in proportion to its employed days,
+    not as a whole month and not left out."""
+
+    def _ssot(self):
+        data = create_valid_input()
+        for key in ("employment_periods", "work_patterns", "salary_tiers"):
+            for item in data[key]:
+                item["start"] = "2023-01-16"
+                item["end"] = "2023-06-12"
+        data["termination_reason"] = "fired"
+        response = client.post("/calculate", json=data)
+        assert response.status_code == 200
+        return response.json()["ssot"]
+
+    def test_partial_months_weighted(self):
+        ssot = self._ssot()
+        months = ssot["month_aggregates"]
+        assert any(m["employed_days"] < m["days_in_month"] for m in months)
+        weights = {tuple(m["month"]): m["employed_days"] / m["days_in_month"] for m in months}
+        total = sum(m["total_regular_hours"] + m["total_ot_hours"] for m in months) / sum(weights.values())
+        regular = sum(m["total_regular_hours"] for m in months) / sum(weights.values())
+        ps = _paragraphs(_export(ssot))
+        scope = next(p for p in ps if p.startswith("על בסיס היקף עבודתו זה"))
+        from app.export.claim_docx import num
+        assert f"כ-{num(total)} שעות חודשיות" in scope
+        assert f"מתוכם כ-{num(regular)} שעות המזכות" in scope
+        ot = [m for m in ssot["rights_results"]["overtime"]["monthly_breakdown"] if m["ot_hours"] > 0]
+        if ot:
+            avg = sum(m["ot_hours"] for m in ot) / sum(weights[tuple(m["month"])] for m in ot)
+            from app.export.claim_docx import num
+            assert any(f"בממוצע כ-{num(avg, 1)} שעות נוספות בחודש" in p for p in ps)
+
+
 class TestTravelDaysExplained:
     """User, 16.12.2026: the travel cause says how the days were counted, by the plaintiff's pattern."""
 

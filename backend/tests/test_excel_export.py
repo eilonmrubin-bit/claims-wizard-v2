@@ -36,7 +36,9 @@ class TestExcelExport:
         per = sorted(ssot["claim_summary"]["per_right"], key=lambda p: SUMMARY_ORDER.index(p["right_id"]))
         shown = [p["name"] for p in per if p["full_amount"]]
         assert wb.sheetnames[1] == "תחשיב שכר"
-        assert len(wb.sheetnames) == 2 + len(shown)
+        # then the monthly hours averages the claim states (user, 16.12.2026)
+        assert wb.sheetnames[2] == "ממוצע שעות חודשי"
+        assert len(wb.sheetnames) == 3 + len(shown)
         # summary table: one row per right, every amount a formula linked to its sheet
         ws = wb["סיכום"]
         names = [r[1] for r in ws.iter_rows(values_only=True) if isinstance(r[0], int)]
@@ -309,7 +311,7 @@ def test_salary_sheet_heading_and_links():
     assert any(t.startswith("שכר שעתי:") for t in texts)
     hourly_col = heads.index("שכר שעתי (₪)") + 1
     assert sal.cell(6, hourly_col).value == ssot["period_month_records"][0]["salary_hourly"]
-    for ws in wb.worksheets[2:]:
+    for ws in [w for w in wb.worksheets[2:] if w.title != "ממוצע שעות חודשי"]:
         # The explanation sits left of the table (user, 12.12.2026), its heading in the header row
         texts = [c.value for row in ws.iter_rows(max_row=8) for c in row if c.value]
         assert "כללי חישוב זכות" in texts, ws.title
@@ -359,3 +361,38 @@ def test_no_empty_columns():
             wb = load_workbook(io.BytesIO(response.content))
             assert _empty_columns(wb) == [], path
             assert "שכר מינימום (כשהוחל)" not in [c.value for c in wb["תחשיב שכר"][5]]
+
+
+def test_monthly_hours_sheet_matches_claim_averages():
+    """User 16.12.2026: the averages the claim states, month by month. A full month shows no
+    weight; with no partial month the days and weight columns are left out. Totals are formulas."""
+    ssot = _computed_ssot(termination_reason="fired")
+    _, wb = _export(ssot)
+    ws = wb["ממוצע שעות חודשי"]
+    mh = ssot["claim_summary"]["monthly_hours"]
+    assert all(m["weight"] == 1 for m in mh["months"])
+    heads = [c.value for c in ws[5]]
+    assert "משקל החודש" not in heads and "ימי העסקה בחודש" not in heads
+    rows = [r for r in ws.iter_rows(min_row=6) if isinstance(r[1].value, (int, float))]
+    assert len(rows) == len(mh["months"])
+    for r, m in zip(rows, mh["months"]):
+        assert r[1].value == m["regular_hours"] and r[2].value == m["ot_hours"]
+    formulas = [str(c.value) for row in ws.iter_rows() for c in row if str(c.value).startswith("=") and "ROWS(" in str(c.value)]
+    assert formulas
+
+
+def test_monthly_hours_sheet_partial_month():
+    """A partial month shows its days and weight (÷); a full month's weight is hidden."""
+    data = create_valid_input()
+    for key in ("employment_periods", "work_patterns", "salary_tiers"):
+        for item in data[key]:
+            item["start"] = "2023-01-16"
+    data["termination_reason"] = "fired"
+    ssot = client.post("/calculate", json=data).json()["ssot"]
+    _, wb = _export(ssot)
+    ws = wb["ממוצע שעות חודשי"]
+    assert [c.value for c in ws[5]][:4] == ["חודש", "ימי העסקה בחודש", "ימים בחודש", "משקל החודש"]
+    jan, feb = ws[6], ws[7]
+    assert jan[1].value == 16 and jan[2].value == 31 and jan[3].value == "=B6/C6"
+    assert feb[1].value == "חודש מלא" and feb[2].value is None and feb[3].value is None
+    assert "B7:D7" in [str(m) for m in ws.merged_cells.ranges]

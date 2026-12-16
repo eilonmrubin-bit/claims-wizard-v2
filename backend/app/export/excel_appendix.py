@@ -30,6 +30,7 @@ from .claim_defendants import defendants
 from .daily_overtime import sheet_overtime_daily
 from .rights import BUILDERS
 from .salary_sheet import build_salary_sheet
+from .hours_sheet import build_hours_sheet
 from .excel_net_gross import build_net_gross_sheet
 
 
@@ -256,6 +257,7 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
     ctx.appendix_letter = letters_all.get(NET_GROSS)
     build_net_gross_sheet(wb, ctx)  # net wage only (user, 13.12.2026)
     ctx.appendix_letter = None
+    build_hours_sheet(wb, ctx)  # the monthly hours averages the claim states (user, 16.12.2026)
     built: list[tuple[dict, RightSheet]] = []
     problems: list[str] = []
     # Sheets (and summary rows) in the order of the components in the statement of claim

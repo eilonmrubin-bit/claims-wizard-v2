@@ -231,6 +231,23 @@ function runAggregator(shifts, effective_periods):
 
 ---
 
+## ממוצע שעות חודשי (לכתב התביעה, לתוצאות ולנספח)
+
+החלטת המשתמש, 16.12.2026. כתב התביעה כותב "ממוצע של כ-X שעות חודשיות, מתוכם כ-Y שעות המזכות בשכר רגיל" ו"בממוצע כ-Z שעות נוספות בחודש". הממוצעים מחושבים מ-`month_aggregates` אחרי ההתיישנות (`backend/app/modules/monthly_hours.py`, נכתב ל-`claim_summary.monthly_hours` ע"י `pipeline.py`):
+
+```
+claim_share(month) = חלק החודש בתקופת התביעה (filter_period_by_window, לפי ימי העסקה)
+weight(month)      = employed_days ÷ days_in_month × claim_share
+hours(month)       = total_regular_hours / total_ot_hours × claim_share
+avg_total_hours    = Σ (regular + ot) ÷ Σ weight
+avg_regular_hours  = Σ regular ÷ Σ weight
+avg_ot_hours       = Σ ot ÷ Σ weight של החודשים שיש בהם שעות נוספות בלבד
+```
+
+- חודש חלקי (תחילה או סיום באמצע, או חודש שההתיישנות חותכת) נספר **באופן יחסי**: לא כחודש שלם, ולא מושמט.
+- חודש שהתיישן במלואו או שאין בו ימי העסקה אינו נספר.
+- התצוגה: כרטיס "ממוצע שעות חודשי" בתוצאות, וגיליון באותו שם בנספח (כל סכום וממוצע הוא נוסחה).
+
 ## מה האגרגטור לא עושה
 
 - **לא ממלא שדות שכר.** זו אחריות המרת שכר (④).
