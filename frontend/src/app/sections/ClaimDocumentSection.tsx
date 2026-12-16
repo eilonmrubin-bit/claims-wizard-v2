@@ -166,7 +166,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         {' '}· העובדות נכנסות לכתב התביעה לפי הסדר שכאן. עובדה שלא מולאה מסומנת בכתב התביעה בצהוב.
       </Typography.Text>
       <Row gutter={16} className="wrap-row" style={{ marginTop: 8 }}>
-        <Col span={8}>
+        <Col span={10}>
           <Form.Item label={<HelpLabel text="אישור עבודה" help={fieldHelp.claimWorkPermit} />}>
             <Radio.Group
               value={doc.work_permit}
@@ -174,12 +174,13 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
               optionType="button"
               options={[
                 { value: 'with', label: 'עבד באישור הנתבעת' },
+                { value: 'bought', label: 'עבד באישור שקנה' },
                 { value: 'without', label: 'עבד ללא אישור' },
               ]}
             />
           </Form.Item>
         </Col>
-        <Col span={8}>
+        <Col span={7}>
           <Form.Item
             label={<HelpLabel text="תלושי שכר" help={fieldHelp.claimPayslips} />}
             extra={noPermit ? 'עבד ללא אישור, ולכן לא נמסרו תלושי שכר.' : undefined}
@@ -198,7 +199,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
           </Form.Item>
         </Col>
         {damagesOn('section_26') && (
-          <Col span={8}>
+          <Col span={7}>
             <Form.Item label="פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר" extra={rangeNote('section_26')}>
               {amountInput('section_26')}
             </Form.Item>

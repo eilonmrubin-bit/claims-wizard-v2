@@ -346,7 +346,7 @@ def _parse_claim_document(raw: Any):
         termination_details=text("termination_details"),
         plaintiff_gender="female" if raw.get("plaintiff_gender") == "female" else "male",
         defendant_gender=raw.get("defendant_gender") if raw.get("defendant_gender") in ("male", "female") else None,
-        work_permit=raw.get("work_permit") if raw.get("work_permit") in ("with", "without") else None,
+        work_permit=raw.get("work_permit") if raw.get("work_permit") in ("with", "without", "bought") else None,
         managers=[{"role": str(m.get("role") or "").strip(), "name": str(m.get("name") or "").strip()}
                   for m in (raw.get("managers") or []) if isinstance(m, dict)
                   and (str(m.get("role") or "").strip() or str(m.get("name") or "").strip())],

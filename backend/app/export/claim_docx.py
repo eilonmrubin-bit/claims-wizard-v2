@@ -1107,9 +1107,12 @@ class Builder(PeriodSections, FrameworkSections):
             lines.append("עבודת התובע הופסקה בשל מלחמת חרבות ברזל, בנסיבות שאינן תלויות בתובע או בנתבעת.")
         if c.termination == "fired" and c.last_day and (c.last_day.year, c.last_day.month) == (2023, 10):
             how = [x for x, on in (("ללא הודעה מוקדמת", c.no_prior_notice), ("מבלי שנערך שימוע כדין", c.no_hearing)) if on]
+            how = " " + " ו".join(how) if how else ""
+            # a bought permit is not the defendant's to stop (user, 15.12.2026)
             lines += ["עבודת התובע הופסקה בשל מלחמת חרבות ברזל.",
-                      "הנתבעת הפסיקה את אישור העבודה של התובע ובכך פיטרה את התובע"
-                      + (" " + " ו".join(how) if how else "") + "."]
+                      f"אישור העבודה של התובע בוטל, והנתבעת פיטרה את התובע{how}."
+                      if c.cd.get("work_permit") == "bought" else
+                      f"הנתבעת הפסיקה את אישור העבודה של התובע ובכך פיטרה את התובע{how}."]
         reason = {
             "wage_withholding": "על רקע הלנת שכרו השיטתית ולאחר פניות חוזרות ונשנות אל הנתבעת, התפטר התובע מעבודתו.",
             "pay_cut": "על רקע הרעה מוחשית בתנאי עבודתו, ובכלל זה הורדה חד צדדית של שכרו, התפטר התובע מעבודתו.",
@@ -1214,7 +1217,9 @@ class Builder(PeriodSections, FrameworkSections):
             return
         permit = c.cd.get("work_permit")
         lines = [("במהלך כל תקופת העבודה הועסק התובע "
-                  + {"with": "באישור עבודה מטעם הנתבעת", "without": "ללא אישור עבודה"}.get(
+                  + {"with": "באישור עבודה מטעם הנתבעת", "without": "ללא אישור עבודה",
+                     # a permit bought from a third party (user, 15.12.2026)
+                     "bought": "באישור עבודה שרכש בכספו מצד שלישי, ולא באישור עבודה מטעם הנתבעת"}.get(
                       permit or "", "[באישור עבודה מטעם הנתבעת / ללא אישור עבודה]") + ".")]
         if c.payslips == "none":
             lines.append("במהלך כל תקופת העבודה העסיקה הנתבעת את התובע מבלי שהונפקו לתובע תלושי שכר.")
@@ -3266,7 +3271,8 @@ class Builder(PeriodSections, FrameworkSections):
                 dd.insert_after(nxt, [clone_para(nxt, [(f"{self.PAID_IN_PART} {what}{paren}.", first_rpr(nxt))])])
                 dd.remove(nxt)
         no_slips = c.payslips == "none"
-        no_reports = no_slips or c.cd.get("work_permit") == "without"
+        # a bought permit is registered to someone else: no reports of the defendant (user, 15.12.2026)
+        no_reports = no_slips or c.cd.get("work_permit") in ("without", "bought")
         for p in list(dd.root.iter(q("p"))):
             t = ptext(p).lstrip()
             if no_slips and "(למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" in t:
