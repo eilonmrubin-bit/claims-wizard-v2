@@ -172,7 +172,7 @@ def build_hours_sheet(wb, ctx: Ctx) -> bool:
         (f'מתוכן שעות המזכות בשכר רגיל: סה"כ שעות רגילות ÷ {what} =', f"={E}/{months}"),
     ]
     if float(mh.get("ot_weight_total") or 0) > 0:
-        lines.append((f'ממוצע שעות נוספות בחודש (בחודשים שבהם היו שעות נוספות): סה"כ שעות נוספות ÷ {what_ot} =',
+        lines.append((f'ממוצע שעות נוספות בחודש: סה"כ שעות נוספות ÷ {what_ot} =',
                       f"={F}/{months_ot}"))
     for text, formula in lines:
         ws.merge_cells(f"A{r}:{get_column_letter(n - 1)}{r}")
