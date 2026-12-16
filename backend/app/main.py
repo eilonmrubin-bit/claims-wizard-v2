@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from . import __version__
 from .ssot import SSOT, SSOTInput, DefendantDetails
 from . import matters
+from .hub import api as hub_api
 from .pipeline import run_full_pipeline
 from .modules.net_to_gross import WORKER_STATUSES
 from .errors import PipelineError
@@ -1377,6 +1378,10 @@ async def reference() -> dict[str, Any]:
 async def health() -> dict[str, str]:
     """Health check endpoint (the window also reads the version after an update)."""
     return {"status": "ok", "version": __version__}
+
+
+# The hub: shared settings, the local library + search, and the tool shelf (app/hub)
+app.include_router(hub_api.router)
 
 
 # =============================================================================
