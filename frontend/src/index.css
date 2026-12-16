@@ -2575,7 +2575,7 @@ textarea,
 }
 .home-actions {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
   width: 100%;
 }
@@ -2596,6 +2596,7 @@ textarea,
   transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
 .home-action .anticon { font-size: 22px; color: #B08D3C; }
+a.home-action { text-decoration: none; }
 .home-action-title { font-size: 19px; font-weight: 700; }
 .home-action-sub { font-size: 14px; opacity: 0.75; line-height: 1.45; }
 .home-action:hover { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14); border-color: #C9A44C; }

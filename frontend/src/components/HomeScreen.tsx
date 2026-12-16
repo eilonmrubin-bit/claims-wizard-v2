@@ -1,8 +1,11 @@
-import { BankOutlined, PlusOutlined, FolderOpenOutlined, ReadOutlined } from '@ant-design/icons';
+import { BankOutlined, PlusOutlined, FolderOpenOutlined, ReadOutlined, FileTextOutlined } from '@ant-design/icons';
 import { openBackground } from '../legal/background/topics';
 import { useEffect } from 'react';
 import AppLogo from './AppLogo';
 import AppTitle from './AppTitle';
+
+/** עורך התצהירים: דף ב-claude.ai שממיר כתב תביעה לתצהיר עדות ראשית או לתצהיר גילוי מסמכים. */
+export const AFFIDAVIT_EDITOR_URL = 'https://claude.ai/artifact/K8xnTufGXMfj4f3cH2obSh';
 
 interface HomeScreenProps {
   onNewCase: () => void;
@@ -45,6 +48,10 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: 
           <BankOutlined />
           <span className="home-action-title">רקע נורמטיבי</span>
         </button>
+        <a className="home-action" href={AFFIDAVIT_EDITOR_URL} target="_blank" rel="noopener noreferrer">
+          <FileTextOutlined />
+          <span className="home-action-title">עורך תצהירים</span>
+        </a>
       </div>
     </section>
   );
