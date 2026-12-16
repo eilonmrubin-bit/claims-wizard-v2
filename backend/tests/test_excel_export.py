@@ -175,6 +175,21 @@ class TestSummaryParties:
         for ws in wb.worksheets:
             assert ws["A2"].value == "יאסר חמאיל נ' [שם הנתבע]"
 
+    def test_one_print_prints_every_sheet_with_its_appendix_label(self):
+        """User, 16.12.2026: Ctrl+P prints all sheets; each lettered sheet shows "נספח א'"
+        bold in the top-left corner of every page, and counts its pages from 1."""
+        _, wb = _export(_computed_ssot(termination_reason="fired"))
+        assert all(ws.sheet_view.tabSelected for ws in wb.worksheets)
+        assert wb.active.title == "סיכום"
+        lettered = [ws for ws in wb.worksheets if str(ws["A1"].value or "").startswith("נספח ")
+                    and not str(ws["A1"].value).startswith("נספח חישובים")]
+        assert lettered
+        for ws in lettered:
+            label = str(ws["A1"].value).split(" – ")[0]
+            assert ws.oddHeader.left.text.rstrip("\u200f") == label
+            assert "Bold" in ws.oddHeader.left.font
+            assert ws.page_setup.firstPageNumber == 1
+
     def test_holidays_sheet_names_the_rest_day(self):
         _, wb = _export(_computed_ssot(termination_reason="fired", rest_day="friday"))
         if "דמי חגים" in wb.sheetnames:

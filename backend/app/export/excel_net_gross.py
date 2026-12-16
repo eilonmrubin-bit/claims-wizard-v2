@@ -368,5 +368,5 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     r += 1
     _text_row(ws, r, "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.", F_NOTE)
     ws.print_area = f"A1:D{r}"
-    setup_print(ws, False, ctx, "גילום נטו לברוטו", ctx.prefix)
+    setup_print(ws, False, ctx, "גילום נטו לברוטו", ctx.prefix, label if ctx.appendix_letter else None)
     return True
