@@ -404,12 +404,46 @@ def bold_rpr(rpr: ET.Element | None) -> ET.Element:
     return r
 
 
-def _emphasize_in(p: ET.Element, pattern: re.Pattern, last_only: bool = False,
-                  bold_only: bool = False) -> bool:
-    """Bold + underline (bold_only: bold) the matches of pattern in p's runs (a run is split
-    around each match). last_only: only the paragraph's last match. True when something matched."""
+def underline_rpr(rpr: ET.Element | None) -> ET.Element:
+    """rpr plus a single underline, no bold."""
     from app.export.claim_docx_periods import emph_rpr
-    style = bold_rpr if bold_only else emph_rpr
+    r = emph_rpr(rpr)
+    for tag in ("b", "bCs"):
+        for el in r.findall(q(tag)):
+            r.remove(el)
+    return r
+
+
+def calc_line_style(p: ET.Element) -> None:
+    """A calculation line (i., ii.) in the user's style (16.12.2026): plain text, only the line's
+    amount (its last "X ₪") underlined, not bold, and the line ends with ";"."""
+    for r in p.iter(q("r")):
+        rpr = r.find(q("rPr"))
+        if rpr is not None:
+            for tag in ("b", "bCs", "u"):
+                for el in rpr.findall(q(tag)):
+                    rpr.remove(el)
+    ts = [t for t in p.iter(q("t")) if t.text and t.text.strip()]
+    if not ts:
+        return
+    last = ts[-1]
+    end = last.text.rstrip()
+    if end.endswith((":", ";")):
+        pass
+    elif end.endswith("."):
+        last.text = end[:-1] + ";"
+    else:
+        last.text = end + ";"
+    _emphasize_in(p, AMOUNT, last_only=True, underline_only=True)
+
+
+def _emphasize_in(p: ET.Element, pattern: re.Pattern, last_only: bool = False,
+                  bold_only: bool = False, underline_only: bool = False) -> bool:
+    """Bold + underline (bold_only: bold; underline_only: underline) the matches of pattern in p's
+    runs (a run is split around each match). last_only: only the paragraph's last match. True
+    when something matched."""
+    from app.export.claim_docx_periods import emph_rpr
+    style = bold_rpr if bold_only else underline_rpr if underline_only else emph_rpr
     spots = []
     for parent in [p] + list(p.iter(q("hyperlink"))) + list(p.iter(q("fldSimple"))):
         for r in [c for c in list(parent) if c.tag == q("r")]:
@@ -427,7 +461,11 @@ def _emphasize_in(p: ET.Element, pattern: re.Pattern, last_only: bool = False,
         by_run.setdefault(id(r), (parent, r, []))[2].append(m)
     for parent, r, ms in by_run.values():
         rpr = r.find(q("rPr"))
-        if rpr is not None and rpr.find(q("b")) is not None and (bold_only or rpr.find(q("u")) is not None):
+        if underline_only and rpr is not None and rpr.find(q("u")) is not None:
+            done = True
+            continue
+        if not underline_only and rpr is not None and rpr.find(q("b")) is not None \
+                and (bold_only or rpr.find(q("u")) is not None):
             done = True
             continue
         text, pieces, pos = r.find(q("t")).text, [], 0
@@ -748,6 +786,22 @@ class Ctx:
                 return float(pm["claimable_units"])
         return units * self.mfrac(month)
 
+    def employed_part(self, month) -> float:
+        """The share of the calendar month's days inside the employment periods."""
+        import calendar
+        y, m = int(month[0]), int(month[1])
+        n = calendar.monthrange(y, m)[1]
+        first, last = date(y, m, 1), date(y, m, n)
+        days = 0
+        for ep in self.inp.get("employment_periods") or []:
+            s_, e_ = d(ep.get("start")), d(ep.get("end"))
+            if s_ is None or e_ is None:
+                continue
+            lo, hi = max(first, s_), min(last, e_)
+            if hi >= lo:
+                days += (hi - lo).days + 1
+        return min(1.0, days / n)
+
     def mfrac(self, month, type_id: str = "general") -> float:
         from app.export.layout import month_bounds
         return self.frac(*month_bounds(month), type_id)
@@ -856,6 +910,47 @@ class Builder(PeriodSections, FrameworkSections):
 
     def heading(self, text: str) -> ET.Element:
         return clone_para(self.proto_heading, [(text, self.rpr_heading)])
+
+    def base_block(self, entries: list[tuple[float, float, float]], ref: str | None) -> list[ET.Element]:
+        """The base of a contributions cause (severance / pension / training fund), spelled out
+        (user, 16.12.2026): "שכר חודשי * חודשים * היקף משרה = בסיס", one line per run of months
+        with the same salary and job scope, and the total with the appendix reference at its end.
+        entries: (month, monthly salary, job scope, the month's base) in month order; the months a line
+        counts = its base ÷ (salary × scope), so a month cut by limitation or split between
+        periods counts in part."""
+        rows: list[list[float]] = []  # [salary, scope, months, base]
+        for month, sal, scope, b in entries:
+            if sal <= 0 or scope <= 0 or b <= 0:
+                continue
+            # a month worked in part: the job scope stored for it already holds the part, which
+            # reads as a smaller job; show it as part of a month at the real scope instead
+            part = self.c.employed_part(month)
+            if 0 < part < 1 and scope / part <= 1.0001:
+                scope = min(1.0, scope / part)
+            w = b / (sal * scope)
+            if rows and abs(rows[-1][0] - sal) < 0.005 and abs(rows[-1][1] - scope) < 1e-6:
+                rows[-1][2] += w
+                rows[-1][3] += b
+            else:
+                rows.append([sal, scope, w, b])
+        if not rows:
+            return []
+        total = sum(r[3] for r in rows)
+        where = PERIOD if self.c.barred() else "במהלך תקופת עבודתו"
+        out = [self.item(f"שכר היסוד של התובע {where}, לפי חודשי עבודתו והיקף משרתו "
+                         "(שכר חודשי * חודשים * היקף משרה), היה כדלהלן:")]
+        for sal, scope, w, b in rows:
+            whole = abs(w - round(w)) < 0.00005
+            months = "חודש אחד" if whole and round(w) == 1 else (
+                f"{round(w)} חודשים" if whole else f"{num(w, 4)} חודשים")  # 4 places, like the vacation days
+            scope_txt = f"{scope * 100:.2f}".rstrip("0").rstrip(".")
+            line = f"{money(sal)} ₪ * {months} * {scope_txt}% = {money(b)} ₪"
+            if len(rows) == 1 and ref:
+                line += f" ({ref})"
+            out.append(self.calc_line(line))
+        if len(rows) > 1:
+            out.append(self.calc_line(f'סה"כ: {money(total)} ₪' + (f" ({ref})." if ref else ".")))
+        return out
 
     def totals(self, rid: str, deductions_here: bool = True, suffix: str = "") -> list[ET.Element]:
         """Lines after the calculation: sum, deductions, final amount. The lines above list the
@@ -1562,22 +1657,29 @@ class Builder(PeriodSections, FrameworkSections):
                            * c.mfrac(x["month"], lim_type) for x in part.get("base_monthly_detail") or [])
 
             full, req = sv.get("full_severance") or {}, sv.get("required_contributions") or {}
+
+            def entries(part: dict, rate: float) -> list[tuple[float, float, float]]:
+                return [(x["month"], float(x.get("salary_used") or 0), float(x.get("job_scope") or 0),
+                         float(x.get("salary_used") or 0) * float(x.get("job_scope") or 0) * month_share(x, rate)
+                         * c.mfrac(x["month"], lim_type)) for x in part.get("base_monthly_detail") or []]
+
             lines = []
+            # the base spelled out, then "לפיכך" as a paragraph of its own (user, 16.12.2026)
             if path == "contributions":
-                t.text = "משכך, זכאי התובע להפרשות לפיצויים כדלהלן:"
+                t.text = "לפיכך, זכאי התובע להפרשות לפיצויים כדלהלן:"
                 rate = float(sv.get('contribution_rate') or 0)
-                lines.append(self.calc_line(f"{pct(rate)} * {money(base(req, rate))} ₪ = {money(rate * base(req, rate))} ₪"))
+                part = req
+                lines.append(self.calc_line(f"{money(base(req, rate))} ₪ * {pct(rate)} = {money(rate * base(req, rate))} ₪"))
             else:
-                t.text = "משכך, זכאי התובע לפיצויי פיטורין כדלהלן:"
+                t.text = "לפיכך, זכאי התובע לפיצויי פיטורין כדלהלן:"
                 rate = float(sv.get('severance_rate') or 0)
-                lines.append(self.calc_line(f"{pct(rate)} * {money(base(full, rate))} ₪ = {money(rate * base(full, rate))} ₪"))
+                part = full
+                lines.append(self.calc_line(f"{money(base(full, rate))} ₪ * {pct(rate)} = {money(rate * base(full, rate))} ₪"))
                 if path == "section_14_holds":
                     req_rate = float(sv.get('contribution_rate') or 0)
                     lines.append(self.calc_line(f"בניכוי ההפרשות הנדרשות לפיצויים (סעיף 14): {money(req_rate * base(req, req_rate) if req_rate else float(req.get('grand_total') or 0))} ₪"))
             ref = self.appendix_ref("severance") or "כמפורט בנספח החישובים"
-            note = self.calc_line(f"(השכר בכל חודש כפול היקף המשרה באותו חודש, {ref})")
-            align_wrapped(note)  # a second line starts under the first (user, 12.12.2026)
-            lines.append(note)
+            self.doc.insert_before(p, self.base_block(entries(part, rate), ref))
             self.doc.insert_after(p, lines)
         ded = float(r.get("deduction_amount") or 0)
         p = self.para_in(body, "עיון בטבלת ריכוז הנתונים")
@@ -1703,19 +1805,27 @@ class Builder(PeriodSections, FrameworkSections):
             replace_text_in_para(p, "6% כחלק מעביד", rate_txt)
         p = self.para_in(body, "כעולה מהטבלה")
         if p is not None:
-            fill(p, "שכר כולל", money(base_total))
-            truncate_from(p, "(לפי")
-            # the table is the pension sheet of the Excel appendix (user, 12.12.2026: letters by
-            # the order of the claim, not the template's fixed "ג'")
-            letter = c.letters.get("pension")
-            if letter:
-                replace_text_in_para(p, "(נספח ג')", f"(נספח {letter})")
-            if c.barred():
-                replace_text_in_para(p, "במהלך תקופת עבודתו", PERIOD)
+            # the base spelled out: salary * months * job scope (user, 16.12.2026); the reference
+            # to the pension sheet ends the base (letters by the order of the claim, 12.12.2026)
+            entries = [(m["month"], float(m.get("salary_monthly") or 0), float(m.get("job_scope") or 0),
+                        float(m.get("salary_monthly") or 0) * float(m.get("job_scope") or 0) * f)
+                       for m in months if (f := c.mfrac(m["month"])) > 0]
+            block = self.base_block(entries, self.appendix_ref("pension"))
+            if block:
+                self.doc.insert_after(p, block)
+                self.doc.remove(p)
+            else:
+                fill(p, "שכר כולל", money(base_total))
+                truncate_from(p, "(לפי")
+        p = self.para_in(body, "משכך, זכאי התובע להפרשות פנסיה")
+        if p is not None:
+            for rr in runs(p)[1:]:
+                _parent_of(p, rr).remove(rr)
+            runs(p)[0].find(q("t")).text = "לפיכך, זכאי התובע להפרשות לפנסיה כדלהלן:"
         p = self.para_in(body, "6% *")
         if p is not None:
             lines = [self.calc_line((f"{self.run_label(rr_, k)}: " if len(rr_) > 1 else "")
-                                    + f"{pct(rate)} * {money(b)} ₪ = {money(rate * b)} ₪") for k, (_, rate, b) in enumerate(rr_)]
+                                    + f"{money(b)} ₪ * {pct(rate)} = {money(rate * b)} ₪") for k, (_, rate, b) in enumerate(rr_)]
             # Cleaning order §9(b) (user decision 11.12.2026): recreation, OT / rest-day pay, travel
             extra = [(label, rate, sum(float(m.get(base) or 0) * f for m in months
                                        if (f := c.mfrac(m["month"])) > 0))
@@ -1793,7 +1903,24 @@ class Builder(PeriodSections, FrameworkSections):
             fill(p, "שכר לתקופה", money(base_total))
         p = self.para_in(body, "שכרו הכולל של התובע לתקופה")
         if p is not None:
-            truncate_from(p, "(")
+            # the base spelled out: salary * months * job scope (user, 16.12.2026)
+            entries = []
+            for m in md:
+                b_m = sum(float(sg.get("segment_required") or 0) / float(sg.get("employer_rate"))
+                          for sg in m.get("segments") or [] if float(sg.get("employer_rate") or 0) > 0) * m["_f"]
+                sal = float(m.get("salary_base") or 0) + float(m.get("recreation_component") or 0)
+                entries.append((m["month"], sal, float(m.get("job_scope") or 0), b_m))
+            block = self.base_block(entries, self.appendix_ref("training_fund"))
+            if block:
+                self.doc.insert_after(p, block)
+                self.doc.remove(p)
+            else:
+                truncate_from(p, "(")
+        p = self.para_in(body, "משכך, זכאי היה התובע להפרשות לקרן השתלמות")
+        if p is not None:
+            for rr in runs(p)[1:]:
+                _parent_of(p, rr).remove(rr)
+            runs(p)[0].find(q("t")).text = "לפיכך, זכאי התובע להפרשות לקרן השתלמות כדלהלן:"
         ded = float(r.get("deduction_amount") or 0)
         p = self.para_in(body, "הנתבעת לא הפרישה")
         if p is not None and ded > 0.005:
@@ -1802,7 +1929,7 @@ class Builder(PeriodSections, FrameworkSections):
             runs(p)[0].find(q("t")).text = f"הנתבעת הפרישה לתובע לקרן השתלמות סך של {money(ded)} ₪ בלבד."
         p = self.para_in(body, "2.5%X")
         if p is not None:
-            lines = [self.calc_line(f"{pct(rate)} * {money(b)} ₪ = {money(rate * b)} ₪") for rate, b in groups.items()]
+            lines = [self.calc_line(f"{money(b)} ₪ * {pct(rate)} = {money(rate * b)} ₪") for rate, b in groups.items()]
             lines += self.totals("training_fund", suffix=" בתוספת ריבית והצמדה כדין.")
             self.doc.insert_after(p, lines)
             self.doc.remove(p)
@@ -1848,11 +1975,21 @@ class Builder(PeriodSections, FrameworkSections):
                 head = f"שנת עבודה {y.get('year_number')} ({fmt_date(ys)}-{fmt_date(d(y.get('year_end')))}): "
                 days = float(y.get("entitled_days") or 0) * y["_f"]
                 val = float(y.get("entitled_value") or 0) * y["_f"]
+                def dd_(n: str) -> str:  # "יום אחד", not "1 ימים"
+                    return "יום אחד" if n == "1" else f"{n} ימים"
+
+                # every year: days * day value = the year's amount (user, 16.12.2026); a day value
+                # that changed within the year: each part on the same line
+                parts = [(float(sg.get("day_value") or 0), float(sg.get("segment_value") or 0) * y["_f"])
+                         for sg in segs if float(sg.get("day_value") or 0) > 0 and float(sg.get("segment_value") or 0) > 0]
                 if len(segs) == 1 and days > 0:
                     dv = float(segs[0].get('day_value') or 0)
-                    lines.append(self.calc_line(head + f"{exact_days(days, dv, val)} ימים * {money(dv)} ₪ = {money(val)} ₪"))
+                    lines.append(self.calc_line(head + f"{dd_(exact_days(days, dv, val))} * {money(dv)} ₪ = {money(val)} ₪"))
+                elif len(parts) > 1 and abs(sum(v for _, v in parts) - val) < 0.01:
+                    lines.append(self.calc_line(head + " + ".join(
+                        f"({dd_(exact_days(v / dv, dv, v))} * {money(dv)} ₪)" for dv, v in parts) + f" = {money(val)} ₪"))
                 else:
-                    lines.append(self.calc_line(head + f"{num(days)} ימים = {money(val)} ₪"))
+                    lines.append(self.calc_line(head + f"{days_txt(days)} = {money(val)} ₪"))
             lines += self.totals("recreation", suffix=" בתוספת ריבית והצמדה כדין.")
             self.doc.insert_after(p, lines)
             self.doc.remove(p)
@@ -2552,7 +2689,8 @@ class Builder(PeriodSections, FrameworkSections):
         k = area.index(anchor)
         for b in area[k + 1:]:
             lvl = b.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}") if b.tag == q("p") else None
-            if b.tag == q("tbl") or (lvl is not None and lvl.get(q("val")) != "0") or ptext(b).strip().startswith(TAIL_START):
+            if b.tag == q("tbl") or (lvl is not None and lvl.get(q("val")) != "0") \
+                    or ptext(b).strip().startswith((TAIL_START, "בטבלה שלהלן")):
                 anchor = b
                 continue
             break
@@ -3055,15 +3193,22 @@ class Builder(PeriodSections, FrameworkSections):
                 _emphasize_in(bottom, AMOUNT, last_only=True)
             # a calculation line under a lettered paragraph gets the next level (i., ii.)
             last = None
+            roman = False  # the line above is a calculation line (i., ii.)
             for b in body:
                 lv = lvl_of(b)
                 if lv is not None:
                     last = int(lv.get(q("val")))
+                    roman = last >= 2
                     continue
                 t = ptext(b).strip()
+                if b.tag == q("p") and roman and "₪" in t and (" = " not in t or t.startswith(('סה"כ', "סה״כ"))):
+                    _under_roman(b)  # the total under the text of the calculation lines (user, 16.12.2026)
+                    continue
                 if b.tag != q("p") or last is None or last < 1 or " = " not in t or "₪" not in t \
                         or t.startswith(('סה"כ', "סה״כ")):
+                    roman = False if b.tag != q("p") or t else roman
                     continue
+                roman = min(last + 1, 2) >= 2
                 ppr = b.find(q("pPr"))
                 if ppr is None:
                     ppr = ET.Element(q("pPr"))
@@ -3079,6 +3224,13 @@ class Builder(PeriodSections, FrameworkSections):
                 for r in runs(b):  # the template's leading tabs pushed the line in by hand
                     for tab in r.findall(q("tab")):
                         r.remove(tab)
+            # every calculation line: plain, its amount underlined, ";" at the end (user, 16.12.2026)
+            for b in body:
+                lv = lvl_of(b)
+                t = ptext(b)
+                if lv is not None and lv.get(q("val")) == "2" and b is not bottom and " = " in t and "₪" in t \
+                        and "בתוספת ריבית" not in t:  # a line that claims the amount keeps its emphasis
+                    calc_line_style(b)
 
     def manual_sections(self) -> None:
         c = self.c
@@ -3453,6 +3605,32 @@ def fix_style(root: ET.Element, fired: bool) -> None:
 # =============================================================================
 # No stray full stops (user, 10.12.2026): "₪. בתוספת", "..", ".,"
 _PUNCT_FIXES = (("₪. בתוספת", "₪ בתוספת"), (". ,", ","), (".,", ","), ("..", "."))
+
+
+# Where the text of a calculation line (level 2 of the claim's list, i., ii.) starts, from the
+# template's numbering.xml (w:ind w:left of w:ilvl="2")
+ROMAN_TEXT_INDENT = "2160"
+
+
+def _under_roman(p: ET.Element) -> None:
+    """A total line ("סה"כ: X ₪ ...", "בניכוי ...") under calculation lines: it starts where their
+    text starts and wraps there too (user, 16.12.2026), not at the template's own indent."""
+    ppr = p.find(q("pPr"))
+    if ppr is None:
+        ppr = ET.Element(q("pPr"))
+        p.insert(0, ppr)
+    for tag in ("ind", "tabs"):
+        el = ppr.find(q(tag))
+        if el is not None:
+            ppr.remove(el)
+    after = [q(t) for t in ("jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl",
+                            "divId", "cnfStyle", "rPr", "sectPr", "pPrChange")]
+    kids = list(ppr)
+    at = next((i for i, k in enumerate(kids) if k.tag in after), len(kids))
+    ppr.insert(at, ET.Element(q("ind"), {q("left"): ROMAN_TEXT_INDENT, q("right"): "0"}))
+    for r in runs(p):  # leading tabs would push it in again
+        for tab in r.findall(q("tab")):
+            r.remove(tab)
 
 
 def align_wrapped(p: ET.Element) -> None:

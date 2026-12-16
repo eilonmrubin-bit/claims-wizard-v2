@@ -198,6 +198,38 @@ class PeriodSections:
             parts.append(f"{lead} עבד התובע {body}.")
         return " ".join(parts) + self._tail()
 
+    def hours_block(self) -> tuple[str, list[str], str] | None:
+        """One work pattern for the whole claim, as a list (lead-in, items, weekly total)."""
+        runs = self.tl.runs(lambda b: b.text.body if b.text else f"?{b.pattern.get('id')}")
+        if len(runs) != 1 or runs[0].blocks[0].text is None:
+            return None
+        t = runs[0].blocks[0].text
+        return (t.lead, t.items, t.week_total) if t.lead and t.items else None
+
+    def last_item(self, week_total: str) -> str:
+        """The list's last item (user, 16.12.2026): "כך למעשה ביצע התובע 71.5 שעות נטו בשבוע
+        וכעניין שבשגרה (למעט חריגים) שעות נוספות רבות במהלך חודשי עבודתו, עבורן לא קיבל תוספת
+        שכר כדין." Without routine overtime, only the weekly total."""
+        if not self.has_overtime():
+            return f"כך למעשה ביצע התובע {week_total}."
+        rest = self.tail_text()[len(TAIL_START):].lstrip()
+        return f"כך למעשה ביצע התובע {week_total} וכעניין שבשגרה {rest}"
+
+    def hours_paras(self, proto: ET.Element, block: tuple[str, list[str], str]) -> list[ET.Element]:
+        """The lead-in at the paragraph's level, the items one level down (א., ב.), each ending
+        ";", the day labels bold + underlined, and the total as the last item."""
+        from app.export.claim_docx import clone_para, first_rpr, q
+        lead, items, total = block
+        rpr = first_rpr(proto)
+        out = [clone_para(proto, [(lead, rpr)])]
+        for x in [i + ";" for i in items] + [self.last_item(total)]:
+            item = clone_para(proto, emph_segments(x, rpr))
+            lvl = item.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
+            if lvl is not None:
+                lvl.set(q("val"), "1")
+            out.append(item)
+        return out
+
     def has_overtime(self) -> bool:
         """Overtime "as a matter of routine" (user, 10.12.2026: the overtime sentence only when
         the work pattern has overtime): at least half of the weeks worked have overtime hours.
@@ -305,7 +337,8 @@ class PeriodSections:
         pmr = self.c.s.get("period_month_records")
         if any_net and not is_fixed(pmr):  # the net-basis sentence already says "משכך" (user, 15.12.2026)
             text = "לפיכך" + text[len("משכך"):]
-        after = ([net_basis(pmr, self.c.letters.get("net_gross")) + ". " + text] if any_net else [text])
+        # the appendix reference ends its paragraph; the values are a new one (user, 16.12.2026)
+        after = ([net_basis(pmr, self.c.letters.get("net_gross")) + ".", text] if any_net else [text])
         return lead, items, after
 
     def hours_list(self) -> tuple[str, list[str]] | None:
@@ -338,12 +371,15 @@ class PeriodSections:
                         f", ובתקופות בהן השתכר שכר נטו גולם השכר לשכר ברוטו, "
                         f"{calc_ref(self.c.letters.get('net_gross'))}. בטבלה")
                        if any(b.tier.get("net_or_gross") == "net" for b in tl.blocks) else ", ובטבלה")
-            intro = clone_para(sal, [(
-                "תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו. התובע יבסס תביעתו על ערכי ברוטו"
-                f"{net_txt} שלהלן מפורטים, לכל תקופה, מועדיה, שכרו ברוטו כפי שנקבע, שכרו השעתי "
-                "ברוטו, מספר ימי העבודה בשבוע ושעות העבודה:", rpr)])
+            text = ("תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו. התובע יבסס תביעתו על ערכי ברוטו"
+                    f"{net_txt} שלהלן מפורטים, לכל תקופה, מועדיה, שכרו ברוטו כפי שנקבע, שכרו השעתי "
+                    "ברוטו, מספר ימי העבודה בשבוע ושעות העבודה:")
+            # the appendix reference ends its paragraph; the table's introduction is a new one (user, 16.12.2026)
+            cut = text.find(". בטבלה") if not fixed and "בטבלה" in net_txt else -1
+            parts = [text[:cut + 1], text[cut + 2:]] if cut > 0 else [text]
+            intro = [clone_para(sal, [(x, rpr)]) for x in parts]
             tail = [clone_para(pat, [(self.tail_text(), first_rpr(pat))])] if self.has_overtime() else []
-            dd.insert_after(sal, [intro, self.conditions_table()] + tail)
+            dd.insert_after(sal, intro + [self.conditions_table()] + tail)
             dd.remove(sal, pat)
             return
         sec = self.salary_section()
@@ -351,17 +387,9 @@ class PeriodSections:
             dd.insert_after(sal, [clone_para(sal, emph_segments(x, rpr)) for x in sec.before])
             dd.remove(sal)
             prpr = first_rpr(pat)
-            if sec.pattern:
-                lead, items = sec.pattern
-                new = [clone_para(pat, [(lead, prpr)])]
-                for x in items:
-                    item = clone_para(pat, [(x, prpr)])
-                    lvl = item.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
-                    if lvl is not None:
-                        lvl.set(q("val"), "1")  # א., ב. under the lead-in
-                    new.append(item)
-                if self.has_overtime():
-                    new.append(clone_para(pat, [(self.tail_text(), prpr)]))
+            block = sec.pattern or self.hours_block()
+            if block:
+                new = self.hours_paras(pat, block)
             else:
                 ht = self.hours_text()
                 new = [clone_para(pat, [(ht, prpr)])] if ht else [copy.deepcopy(pat)]
@@ -398,6 +426,11 @@ class PeriodSections:
         if st:
             dd.insert_after(sal, [clone_para(sal, [(x, rpr)]) for x in st])
             dd.remove(sal)
+        block = self.hours_block() if pat is not None else None
+        if block:
+            dd.insert_after(pat, self.hours_paras(pat, block))
+            dd.remove(pat)
+            return
         ht = self.hours_text() if pat is not None else None
         if ht:
             dd.insert_after(pat, [clone_para(pat, [(ht, first_rpr(pat))])])
