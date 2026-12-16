@@ -1,11 +1,12 @@
 /**
  * One day of the week strip: status tags, its shifts as calendar events,
- * and its menu ("⋯" button and right-click).
+ * and its menu ("⋯" button and right-click). A click opens the day's editor
+ * right on the day, in a pop-up with an arrow pointing to it.
  */
 
 import React from 'react';
-import { Button, Tooltip, Dropdown } from 'antd';
-import { PlusOutlined, EllipsisOutlined } from '@ant-design/icons';
+import { Button, Tooltip, Dropdown, Popover } from 'antd';
+import { PlusOutlined, EllipsisOutlined, EditOutlined } from '@ant-design/icons';
 import type { RestDay } from '../../types';
 import type { WeekEditor } from './useWeekEditor';
 import { DAY_NAMES, dayWarnings, getStatusTag, isOvernightShift } from './weekUtils';
@@ -14,9 +15,11 @@ interface DayCellProps {
   day: number;
   restDay: RestDay;
   editor: WeekEditor;
+  /** The day's editor, when this day is the one selected */
+  editPanel?: React.ReactNode;
 }
 
-export const DayCell: React.FC<DayCellProps> = ({ day, restDay, editor }) => {
+export const DayCell: React.FC<DayCellProps> = ({ day, restDay, editor, editPanel }) => {
   const { isWorkDay, dayData, selection, copiedDay, copySourceDay, startWorkDay, handleCellClick } = editor;
   const active = isWorkDay(day);
   const statusTag = getStatusTag(day, restDay);
@@ -35,9 +38,23 @@ export const DayCell: React.FC<DayCellProps> = ({ day, restDay, editor }) => {
     !isSelected && !isSource && isTarget ? 'is-target' : '',
   ].filter(Boolean).join(' ');
 
+  const editing = !!editPanel;
+  const tip = isTarget
+    ? 'לחיצה מדביקה את המשמרות. Esc או לחיצה מחוץ ללוח מסיימים.'
+    : editing ? null : 'לחיצה פותחת את עריכת היום.';
+
   return (
+    <Popover
+      // Opened and closed by the selection (see useWeekEditor and DayEditPanel)
+      open={editing}
+      trigger={[]}
+      placement="bottom"
+      content={editPanel}
+      rootClassName="wp-day-popover"
+      destroyOnHidden
+    >
     <Dropdown menu={menu} trigger={['contextMenu']} rootClassName="wp-day-dropdown">
-      <Tooltip title={isTarget ? 'לחיצה מדביקה את המשמרות. Esc או לחיצה מחוץ ללוח מסיימים.' : 'לחיצה פותחת את עריכת היום.'} mouseEnterDelay={0.6}>
+      <Tooltip title={tip} mouseEnterDelay={0.6}>
         <div
           className={cellClass}
           role="button"
@@ -56,6 +73,7 @@ export const DayCell: React.FC<DayCellProps> = ({ day, restDay, editor }) => {
         >
           <div className="wp-day-head">
             <span className="wp-day-name">{active ? 'עבודה' : 'חופש'}</span>
+            <span className="wp-day-edit-hint" aria-hidden="true"><EditOutlined /> עריכה</span>
             {(menu.items?.length ?? 0) > 0 && (
               <Dropdown menu={menu} trigger={['click']} rootClassName="wp-day-dropdown">
                 <Button
@@ -127,6 +145,7 @@ export const DayCell: React.FC<DayCellProps> = ({ day, restDay, editor }) => {
         </div>
       </Tooltip>
     </Dropdown>
+    </Popover>
   );
 };
 

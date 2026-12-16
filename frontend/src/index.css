@@ -2095,10 +2095,82 @@ body.wp-copy-mode .week-panel {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-weight: 700;
   margin-bottom: 12px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--c-border);
+}
+
+/* Day editor: opens on the clicked day, with an arrow pointing to it */
+.wp-day-popover .ant-popover-container {
+  padding: 14px 16px 16px;
+}
+
+.wp-edit-panel {
+  width: max-content;
+  min-width: 360px;
+  max-width: min(620px, calc(100vw - 32px));
+  font-family: var(--ui-font);
+}
+
+.wp-edit-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.wp-edit-week {
+  font-weight: 400;
+  color: var(--c-text-2);
+}
+
+.wp-edit-close.ant-btn {
+  color: var(--c-text-2);
+}
+
+.wp-edit-status {
+  margin-bottom: 14px;
+}
+
+.wp-edit-mode {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.wp-edit-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-border);
+}
+
+/* Hover cue on a day: "עריכה" beside the menu button */
+.wp-day-edit-hint {
+  margin-inline-end: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--c-accent);
+  opacity: 0;
+  transition: opacity 0.12s;
+  white-space: nowrap;
+}
+
+.wp-day:hover .wp-day-edit-hint,
+.wp-day:focus-visible .wp-day-edit-hint {
+  opacity: 1;
+}
+
+.wp-day.is-selected .wp-day-edit-hint,
+.wp-day.is-target .wp-day-edit-hint,
+body.wp-copy-mode .wp-day-edit-hint {
+  display: none;
 }
 
 .app-toolbar .toolbar-group-end {
@@ -2321,10 +2393,6 @@ textarea,
   .case-list-card .ant-list-item:nth-child(5) { animation-delay: 0.22s; }
   .case-list-card .ant-list-item:nth-child(n+6) { animation-delay: 0.26s; }
 
-  /* Day editor opens under the week strip */
-  .wp-edit-panel {
-    animation: cw-drop 0.22s ease-out backwards;
-  }
 
   /* Results */
   .results-view {

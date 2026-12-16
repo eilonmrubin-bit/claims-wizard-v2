@@ -1,11 +1,12 @@
 /**
- * Editor for the selected day, opened under the week strip:
- * work-day checkbox, input mode and the day's shifts.
+ * Editor for the selected day. It opens on the day itself (pop-up with an arrow, see DayCell):
+ * work or off, input mode and the day's shifts. Changes apply to this day only.
+ * Closes with ✕, Esc, or a click outside the editor and the week.
  */
 
-import React from 'react';
-import { Checkbox, Radio, Button } from 'antd';
-import { PlusOutlined, CopyOutlined } from '@ant-design/icons';
+import React, { useEffect, useRef } from 'react';
+import { Radio, Button, Segmented } from 'antd';
+import { PlusOutlined, CopyOutlined, CloseOutlined } from '@ant-design/icons';
 import type { ShiftInputMode } from '../../types';
 import type { WeekEditor } from './useWeekEditor';
 import { DAY_NAMES, dayWarnings } from './weekUtils';
@@ -13,55 +14,92 @@ import ShiftRow from './ShiftRow';
 
 interface DayEditPanelProps {
   day: number;
+  /** "שבוע 2" in a cyclic pattern */
+  weekLabel?: string;
   inputMode: ShiftInputMode;
   onInputModeChange: (mode: ShiftInputMode) => void;
   editor: WeekEditor;
 }
 
-export const DayEditPanel: React.FC<DayEditPanelProps> = ({ day: selectedDay, inputMode, onInputModeChange, editor }) => {
-  const { isWorkDay, dayData, copyDay, setSelection, toggleDay, addShiftToDay } = editor;
+/** Clicks here don't close the editor: the editor itself, the pop-ups it opens, and this week's days */
+const INSIDE = '.wp-day-popover, .ant-select-dropdown, .ant-dropdown, .ant-tooltip, .ant-popover';
+
+export const DayEditPanel: React.FC<DayEditPanelProps> = ({ day: selectedDay, weekLabel, inputMode, onInputModeChange, editor }) => {
+  const { isWorkDay, dayData, copyDay, setSelection, toggleDay, addShiftToDay, weekRef } = editor;
   const editWarnings = isWorkDay(selectedDay) ? dayWarnings(dayData(selectedDay).shifts) : null;
   const shifts = dayData(selectedDay).shifts;
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const close = (refocus: boolean) => {
+    setSelection([]);
+    if (refocus) weekRef.current?.querySelector<HTMLElement>(`[data-day="${selectedDay}"]`)?.focus();
+  };
+
+  // A click outside the editor and outside this week closes it
+  // (a click on another day of the week opens that day instead)
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Element | null;
+      if (!t?.closest) return;
+      if (t.closest(INSIDE)) return;
+      if (weekRef.current?.contains(t)) return;
+      setSelection([]);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [setSelection, weekRef]);
+
+  // Open with the focus on the first field, so typing starts right away
+  useEffect(() => {
+    const first = rootRef.current?.querySelector<HTMLInputElement>('.wp-shift-edit input');
+    first?.focus({ preventScroll: true });
+    first?.select();
+  }, []);
 
   return (
-    <div className="wp-edit-panel" style={{
-      background: 'var(--c-surface)',
-      border: '1px solid var(--c-border)',
-      borderRadius: 8,
-      padding: 16,
-      marginBottom: 16,
-    }}>
+    <div
+      ref={rootRef}
+      className="wp-edit-panel"
+      role="dialog"
+      aria-label={`עריכת יום ${DAY_NAMES[selectedDay]}`}
+      // The pop-up sits in the page body, but React still passes its events to the day cell and
+      // the week: stop them, so a click here doesn't toggle the day and Delete doesn't clear it
+      onClick={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') close(true);
+      }}
+    >
       <div className="wp-edit-head">
-        <span>{DAY_NAMES[selectedDay]}</span>
-        {isWorkDay(selectedDay) && (
-          <Button
-            size="small"
-            icon={<CopyOutlined />}
-            onClick={() => {
-              copyDay(selectedDay);
-              setSelection([]);
-            }}
-          >
-            העתק יום זה לימים אחרים
-          </Button>
-        )}
+        <span className="wp-edit-title">
+          {weekLabel && <span className="wp-edit-week">{weekLabel}, </span>}
+          יום {DAY_NAMES[selectedDay]}
+        </span>
+        <Button
+          size="small"
+          type="text"
+          className="wp-edit-close"
+          aria-label="סגור"
+          icon={<CloseOutlined />}
+          onClick={() => close(true)}
+        />
       </div>
 
-      {/* Work day checkbox */}
-      <div style={{ marginBottom: 16 }}>
-        <Checkbox
-          checked={isWorkDay(selectedDay)}
-          onChange={(e) => toggleDay(selectedDay, e.target.checked)}
-        >
-          יום עבודה
-        </Checkbox>
-      </div>
+      <Segmented
+        className="wp-edit-status"
+        value={isWorkDay(selectedDay) ? 'work' : 'off'}
+        onChange={(v) => toggleDay(selectedDay, v === 'work')}
+        options={[
+          { value: 'work', label: 'עובד' },
+          { value: 'off', label: 'לא עובד' },
+        ]}
+      />
 
       {isWorkDay(selectedDay) && (
         <>
-          {/* Input mode selector */}
-          <div style={{ marginBottom: 16 }}>
-            <span style={{ marginInlineEnd: 8 }}>אופן הזנה</span>
+          <div className="wp-edit-mode">
+            <span>אופן הזנה</span>
             <Radio.Group
               value={inputMode}
               onChange={(e) => onInputModeChange(e.target.value)}
@@ -72,31 +110,46 @@ export const DayEditPanel: React.FC<DayEditPanelProps> = ({ day: selectedDay, in
             </Radio.Group>
           </div>
 
-          {shifts.map((shift, sIndex) => (
-            <ShiftRow
-              key={sIndex}
-              day={selectedDay}
-              shift={shift}
-              sIndex={sIndex}
-              shiftCount={shifts.length}
-              inputMode={inputMode}
-              fullDay={!!editWarnings?.fullDay.includes(sIndex)}
-              editor={editor}
-            />
-          ))}
+          <div className="wp-shift-edit">
+            {shifts.map((shift, sIndex) => (
+              <ShiftRow
+                key={sIndex}
+                day={selectedDay}
+                shift={shift}
+                sIndex={sIndex}
+                shiftCount={shifts.length}
+                inputMode={inputMode}
+                fullDay={!!editWarnings?.fullDay.includes(sIndex)}
+                editor={editor}
+              />
+            ))}
+          </div>
           {editWarnings?.overlaps.map(([a, b]) => (
             <div key={`${a}-${b}`} className="wp-warn" role="alert">
               משמרות {a + 1} ו-{b + 1} חופפות בזמן.
             </div>
           ))}
-          <Button
-            type="dashed"
-            size="small"
-            onClick={() => addShiftToDay(selectedDay)}
-            icon={<PlusOutlined />}
-          >
-            הוסף משמרת
-          </Button>
+
+          <div className="wp-edit-foot">
+            <Button
+              type="dashed"
+              size="small"
+              onClick={() => addShiftToDay(selectedDay)}
+              icon={<PlusOutlined />}
+            >
+              הוסף משמרת
+            </Button>
+            <Button
+              size="small"
+              icon={<CopyOutlined />}
+              onClick={() => {
+                copyDay(selectedDay);
+                setSelection([]);
+              }}
+            >
+              העתק יום זה לימים אחרים
+            </Button>
+          </div>
         </>
       )}
     </div>

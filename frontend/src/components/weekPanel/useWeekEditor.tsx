@@ -67,7 +67,7 @@ export function useWeekEditor({
     if (!clip) return;
     const handleClickOutside = (e: MouseEvent) => {
       const t = e.target as Element | null;
-      if (t?.closest?.('.week-panel, .wp-day-dropdown')) return;
+      if (t?.closest?.('.week-panel, .wp-day-dropdown, .wp-day-popover')) return;
       setDayClip(null);
     };
     const handleEscape = (e: KeyboardEvent) => {
