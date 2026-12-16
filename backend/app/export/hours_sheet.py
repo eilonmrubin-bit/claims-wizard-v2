@@ -13,6 +13,7 @@ from dataclasses import asdict
 from decimal import Decimal
 from typing import Callable
 
+from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 
 from .layout import (
@@ -59,6 +60,7 @@ COLS = [  # key, label, width
     ("total", 'סה"כ שעות', 12),
 ]
 _FULL = 0.999999
+F_NOTE_PLAIN = Font(name=F_BODY.name, size=F_BODY.size, color="808080")  # grey: a full month
 
 
 def build_hours_sheet(wb, ctx: Ctx) -> bool:
@@ -112,7 +114,7 @@ def build_hours_sheet(wb, ctx: Ctx) -> bool:
         cut = cut or share < _FULL
         # A month cut by the limitation window: its part inside the claim period stays inside the
         # formula (no time-barred column in the Excel files, user 11.12.2026). A full month's 1
-        # stays in the cell for the sums, hidden by the number format.
+        # stays in the cell for the sums; the number format shows it as "חודש מלא".
         weight = 1 if full else (f"={col['employed']}{r}/{col['days']}{r}" + ("" if share >= _FULL else f"*{share!r}"))
         vals = {
             "month": f"{MONTHS_HE[int(m)]} {int(y)}",
@@ -129,7 +131,10 @@ def build_hours_sheet(wb, ctx: Ctx) -> bool:
             c.border = B_CELL
             c.alignment = A_RIGHT if key == "month" else A_NUM
             if key == "weight":
-                c.number_format = '[=1]"";0.000'
+                # value 1 for the sums, shown as "חודש מלא" (user, 16.12.2026)
+                c.number_format = '[=1]"חודש מלא";0.000'
+                if full:
+                    c.font = F_NOTE_PLAIN
             elif key in ("regular", "ot", "total"):
                 c.number_format = FMT_MONEY
         r += 1

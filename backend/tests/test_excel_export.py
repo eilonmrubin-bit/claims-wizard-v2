@@ -379,4 +379,4 @@ def test_monthly_hours_sheet_partial_month():
     assert [c.value for c in ws[5]][:4] == ["חודש", "ימי העסקה בחודש", "ימים בחודש", "משקל החודש"]
     jan, feb = ws[6], ws[7]
     assert jan[1].value == 16 and jan[2].value == 31 and jan[3].value == "=B6/C6"
-    assert feb[1].value is None and feb[3].value == 1 and feb[3].number_format.startswith('[=1]""')
+    assert feb[1].value is None and feb[3].value == 1 and feb[3].number_format.startswith('[=1]"חודש מלא"')
