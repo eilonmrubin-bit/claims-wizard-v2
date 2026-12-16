@@ -29,8 +29,9 @@ const ruleList = (items: LegalSource[]) => (
 );
 
 /**
- * One topic of the normative background: the case-law summary (when there is one), then the
- * rules the calculation applies and their sources, general and by industry (sources.ts).
+ * One topic of the normative background: two main headings, "פסיקה" (the case-law summary, when
+ * there is one) and "כללים ומקורות" (sources.ts, general and by industry), each holding only sub-headings
+ * (user, 16.12.2026: one main heading with sub-headings inside, headings as short as possible).
  * No tables: sources are never shown inside tables (user, 13.12.2026).
  * Plain JSX, not a component: the Ctrl+F search reads the guide's text and topics without rendering.
  */
@@ -41,24 +42,28 @@ export function backgroundBody(topic: LegalTopicId): ReactNode {
   const industries = Object.entries(t.byIndustry ?? {}).filter(([, v]) => v.length > 0);
   return (
     <>
-      {sections.length > 0 && <p className="bg-kind">סיכום הפסיקה</p>}
-      {sections.map((s) => (
-        <Topic key={s.id} id={`${id}-${s.id}`} title={s.title}>{s.body}</Topic>
-      ))}
+      {sections.length > 0 && (
+        <Topic id={`${id}-case-law`} title="פסיקה">
+          {sections.map((s) => (
+            <Topic key={s.id} id={`${id}-${s.id}`} title={s.title} sub>{s.body}</Topic>
+          ))}
+        </Topic>
+      )}
       {(t.general.length > 0 || industries.length > 0) && (
-        <Topic id={`${id}-rules`} title="הכללים שהתוכנה מחילה ומקורותיהם">
-          <div className="bg-rules-box">
-          {t.general.length > 0 && ruleList(t.general)}
-          {t.general.length > 0 && industries.length > 0 && (
-            <p>בענפים שלהלן חלים כללים משלהם, במקום הכלל הכללי באותו עניין או בנוסף לו.</p>
+        <Topic id={`${id}-rules`} title="כללים ומקורות">
+          {t.general.length > 0 && (
+            <Topic id={`${id}-rules-general`} title="כללי" sub>
+              <div className="bg-rules-box">{ruleList(t.general)}</div>
+            </Topic>
           )}
           {industries.map(([ind, items]) => (
-            <div key={ind} className="bg-industry">
-              <h4>בענף {INDUSTRY_LABELS[ind] ?? ind}</h4>
-              {ruleList(items)}
-            </div>
+            <Topic key={ind} id={`${id}-rules-${ind}`} title={INDUSTRY_LABELS[ind] ?? ind} sub>
+              <div className="bg-rules-box">
+                {t.general.length > 0 && <p>במקום הכלל הכללי באותו עניין או בנוסף לו:</p>}
+                {ruleList(items)}
+              </div>
+            </Topic>
           ))}
-          </div>
         </Topic>
       )}
     </>
