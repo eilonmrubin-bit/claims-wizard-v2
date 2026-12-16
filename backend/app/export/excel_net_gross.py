@@ -185,9 +185,8 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     parties_cell(ws["A2"], ctx.case_line)
     ws["A2"].alignment = A_RIGHT
     r = 3
-    # The rules and assumptions in the user's wording (15.12.2026), no table
-    _text_row(ws, r, RULES_HEAD, F_BOLD)
-    r += 1
+    # The rules and assumptions in the user's wording (15.12.2026), no table; the heading only in
+    # item ג, not above א (user, 16.12.2026)
     for letter, text in (("א", RULE_A), ("ב", RULE_B)):
         _text_row(ws, r, f"{letter}.  {text}", F_BODY, _height(text))
         r += 1
