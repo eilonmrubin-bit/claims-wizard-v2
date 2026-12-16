@@ -1,5 +1,7 @@
 """Several defendants in the statement of claim: header, plural wording, roles, "ביחד ולחוד"."""
 
+import re
+
 from tests.test_claim_export import _computed_ssot, _export, _paragraphs
 
 COMPANY_AND_OWNER = {
@@ -116,3 +118,20 @@ class TestTwoCompaniesWithOwners:
         assert "התובעת תטען להעסקתה במשותף על ידי הנתבעים אשר העסיקוה ביחד ולחוד." in ps
         assert "היות הנתבע 2 היה מעסיקה הישיר של התובעת" in text
         assert "ביחסיהם עימה" in text and "עימו" not in text
+
+
+class TestVersusCentered:
+    """"נ ג ד" sits in the middle of the page: centered, no leading spaces, with one or several defendants."""
+
+    def _versus(self, xml: str) -> str:
+        return next(p for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)
+                    if "".join(re.findall(r"<w:t[^>]*>([^<]*)", p)).strip() == "נ ג ד")
+
+    def test_single_defendant(self):
+        p = self._versus(_export(_computed_ssot()))
+        assert re.search(r'<w:jc w:val="center"\s*/>', p)
+        assert "".join(re.findall(r"<w:t[^>]*>([^<]*)", p)) == "נ ג ד"
+
+    def test_several_defendants(self):
+        p = self._versus(_export(_computed_ssot(**COMPANY_AND_OWNER)))
+        assert re.search(r'<w:jc w:val="center"\s*/>', p)
