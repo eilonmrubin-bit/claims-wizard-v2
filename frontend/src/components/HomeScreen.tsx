@@ -58,10 +58,10 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: 
         <Tool icon={<AuditOutlined />} title="הכנה לתצהיר" wide>
           <AffidavitDrop />
         </Tool>
-        <Tool icon={<BankOutlined />} title="רקע נורמטיבי" text="פסיקה וחקיקה לפי נושא התביעה.">
+        <Tool icon={<BankOutlined />} title="רקע נורמטיבי" text="פסקי דין, חוקים וצווי הרחבה, מסודרים לפי רכיבי התביעה.">
           <Button size="large" onClick={openBackground}>פתיחה</Button>
         </Tool>
-        <Tool icon={<ReadOutlined />} title="מדריך" text="הסבר על כל מסך ועל כל שדה בתוכנה.">
+        <Tool icon={<ReadOutlined />} title="מדריך" text="הוראות שימוש בתוכנה, שלב אחר שלב.">
           <Button size="large" onClick={onOpenReference}>פתיחה</Button>
         </Tool>
       </div>
