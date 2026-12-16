@@ -60,6 +60,7 @@ COLS = [  # key, label, width
     ("total", 'סה"כ שעות', 12),
 ]
 _FULL = 0.999999
+FULL_TEXT = "חודש מלא"
 F_NOTE_PLAIN = Font(name=F_BODY.name, size=F_BODY.size, color="808080")  # grey: a full month
 
 
@@ -113,12 +114,11 @@ def build_hours_sheet(wb, ctx: Ctx) -> bool:
         full = float(row.get("weight") or 0) >= _FULL
         cut = cut or share < _FULL
         # A month cut by the limitation window: its part inside the claim period stays inside the
-        # formula (no time-barred column in the Excel files, user 11.12.2026). A full month's 1
-        # stays in the cell for the sums; the number format shows it as "חודש מלא".
-        weight = 1 if full else (f"={col['employed']}{r}/{col['days']}{r}" + ("" if share >= _FULL else f"*{share!r}"))
+        # formula (no time-barred column in the Excel files, user 11.12.2026).
+        weight = None if full else (f"={col['employed']}{r}/{col['days']}{r}" + ("" if share >= _FULL else f"*{share!r}"))
         vals = {
             "month": f"{MONTHS_HE[int(m)]} {int(y)}",
-            "employed": None if full else row["employed_days"],
+            "employed": FULL_TEXT if full else row["employed_days"],
             "days": None if full else row["days_in_month"],
             "weight": weight,
             "regular": row["regular_hours"],
@@ -131,12 +131,16 @@ def build_hours_sheet(wb, ctx: Ctx) -> bool:
             c.border = B_CELL
             c.alignment = A_RIGHT if key == "month" else A_NUM
             if key == "weight":
-                # value 1 for the sums, shown as "חודש מלא" (user, 16.12.2026)
-                c.number_format = '[=1]"חודש מלא";0.000'
-                if full:
-                    c.font = F_NOTE_PLAIN
+                c.number_format = "0.000"
+            if full and key == "employed":
+                c.font = F_NOTE_PLAIN
+                c.alignment = A_CENTER
             elif key in ("regular", "ot", "total"):
                 c.number_format = FMT_MONEY
+        if full and partial:
+            # A full month: the three columns merged, "חודש מלא" (user, 16.12.2026). The days
+            # cell stays blank, and the weight total counts these months by it (COUNTBLANK).
+            ws.merge_cells(f"{col['employed']}{r}:{col['weight']}{r}")
         r += 1
     first, last_row = head + 1, r - 1
     for i, (key, _, _) in enumerate(cols, start=1):
@@ -147,13 +151,18 @@ def build_hours_sheet(wb, ctx: Ctx) -> bool:
         cell.alignment = A_RIGHT if key == "month" else A_NUM
         if key in ("weight", "regular", "ot", "total"):
             cell.value = f"=SUM({col[key]}{first}:{col[key]}{last_row})"
+            if key == "weight":  # + one for each full month (its days cell is blank)
+                cell.value += f"+COUNTBLANK({col['days']}{first}:{col['days']}{last_row})"
             cell.number_format = "0.000" if key == "weight" else FMT_MONEY
     total = r
     r += 2
     G, E, F = (f"{col[k]}{total}" for k in ("total", "regular", "ot"))
     ot_rng = f"{col['ot']}{first}:{col['ot']}{last_row}"
     if partial:
-        months, months_ot = f"{col['weight']}{total}", f'SUMIF({ot_rng},">0",{col["weight"]}{first}:{col["weight"]}{last_row})'
+        days_rng = f"{col['days']}{first}:{col['days']}{last_row}"
+        months = f"{col['weight']}{total}"
+        months_ot = (f'(SUMIF({ot_rng},">0",{col["weight"]}{first}:{col["weight"]}{last_row})'
+                     f'+COUNTIFS({ot_rng},">0",{days_rng},""))')
         what, what_ot = "סה\"כ משקל החודשים", "משקל החודשים שבהם היו שעות נוספות"
     else:
         months, months_ot = f"ROWS({ot_rng})", f'COUNTIF({ot_rng},">0")'
