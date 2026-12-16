@@ -1,9 +1,12 @@
-import { Form, Input, InputNumber, Radio, Row, Col, Select } from 'antd';
+import { useState } from 'react';
+import { Button, Form, Input, InputNumber, Radio, Row, Col, Select } from 'antd';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import type { EditorSectionProps } from '../types';
 import { birthYearError, birthYearRange, israeliIdWarning, parseInteger } from '../formValidation';
 import { BackgroundLink } from '../../legal/background/BackgroundLink';
+import CreditPointsHelper from './CreditPointsHelper';
+import { WORKER_STATUS_LABELS } from './creditPoints';
 
 export type PersonalSectionProps = Pick<
   EditorSectionProps,
@@ -20,6 +23,8 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
   // A fixed 12% needs no tax data (user, 13.12.2026)
   const fixed12 = formData.personal_details?.net_to_gross_method === 'fixed_12';
   const pd = formData.personal_details;
+  const female = formData.claim_document?.plaintiff_gender === 'female';
+  const [helperOpen, setHelperOpen] = useState(false);
   return (
     <Row gutter={16} className="wrap-row">
       <Col span={6}>
@@ -113,16 +118,32 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
             </Form.Item>
           </Col>
           <Col span={6}>
-            <Form.Item label={<HelpLabel text="נקודות זיכוי" help={fieldHelp.taxCreditPoints} />}>
-              <InputNumber
-                value={pd.tax_credit_points ?? 0}
-                onChange={(v) => updateNestedField('personal_details', 'tax_credit_points', typeof v === 'number' ? v : 0)}
-                min={0}
-                max={20}
-                step={0.25}
-                precision={2}
-                style={{ width: '100%' }}
-              />
+            <Form.Item
+              label={<HelpLabel text="נקודות זיכוי" help={fieldHelp.taxCreditPoints} />}
+              extra={
+                <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setHelperOpen(!helperOpen)}>
+                  {helperOpen ? 'הסתר טבלת עזר' : 'טבלת עזר לפי סוג העובד'}
+                </Button>
+              }
+            >
+              {pd.worker_status ? (
+                <div>
+                  לפי סוג העובד: {WORKER_STATUS_LABELS[pd.worker_status]}{' '}
+                  <Button type="link" size="small" onClick={() => updateNestedField('personal_details', 'worker_status', null)}>
+                    הזנה ידנית
+                  </Button>
+                </div>
+              ) : (
+                <InputNumber
+                  value={pd.tax_credit_points ?? 0}
+                  onChange={(v) => updateNestedField('personal_details', 'tax_credit_points', typeof v === 'number' ? v : 0)}
+                  min={0}
+                  max={20}
+                  step={0.25}
+                  precision={2}
+                  style={{ width: '100%' }}
+                />
+              )}
             </Form.Item>
           </Col>
           <Col span={6}>
@@ -141,6 +162,19 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
               />
             </Form.Item>
           </Col>
+          {helperOpen && (
+            <Col span={24}>
+              <CreditPointsHelper
+                female={female}
+                status={pd.worker_status}
+                onStatus={(st) => updateNestedField('personal_details', 'worker_status', st)}
+                onPoints={(p) => {
+                  updateNestedField('personal_details', 'worker_status', null);
+                  updateNestedField('personal_details', 'tax_credit_points', p);
+                }}
+              />
+            </Col>
+          )}
         </>
       )}
     </Row>
