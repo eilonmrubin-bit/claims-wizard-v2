@@ -54,7 +54,7 @@ export interface ClaimSummary {
   total_after_deductions: number;
   per_right: ClaimSummaryRight[];
   employment_summary: EmploymentSummary;
-  /** Missing in a client calculated before 0.19.13 */
+  /** Missing in a client calculated before 0.20.0 */
   monthly_hours?: MonthlyHoursAverage;
 }
 
