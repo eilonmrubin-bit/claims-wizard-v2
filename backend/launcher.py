@@ -29,6 +29,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import case_transfer, cases, updates
 from app.main import app
+from app.hub import api as hub_api
 from app.preferences import load_preferences, window_args
 
 PORT = 8765
@@ -624,6 +625,13 @@ def main() -> None:
     else:
         _show_error("לא הצלחתי להפעיל את התוכנה.")
         return
+
+    # The hub: tell other office tools where the wizard runs, then bring the library up to date
+    try:
+        hub_api.write_discovery(URL)
+        hub_api.refresh_library_in_background()
+    except Exception:
+        pass  # the program works without the hub; other tools then find no hub.json
 
     if after_update and _window_open():
         pass  # the window from before the update is still open and reloads itself

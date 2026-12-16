@@ -1,0 +1,259 @@
+"""The hub: shared settings, tool registry, local library + search (docs/skills/hub/SKILL.md)."""
+
+import json
+import sqlite3
+import zipfile
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import cases
+from app.hub import api as hub_api
+from app.hub import library, shared_settings, tools
+from app.hub.paths import hub_dir
+from app.hub.text_extract import extract_text
+from app.main import app
+
+client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def cases_dir(tmp_path, monkeypatch):
+    folder = tmp_path / "cases"
+    monkeypatch.setattr(cases, "CASES_DIR", folder)
+    return folder
+
+
+@pytest.fixture(autouse=True)
+def no_background_indexing(monkeypatch):
+    """Tests run the indexing themselves, so its counts are known."""
+    monkeypatch.setattr(hub_api, "refresh_library_in_background", lambda: False)
+
+
+def _docx(path, paragraphs):
+    body = "".join(f"<w:p><w:r><w:t>{p}</w:t></w:r></w:p>" for p in paragraphs)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("word/document.xml",
+                   '<?xml version="1.0"?><w:document xmlns:w="x"><w:body>' + body + "</w:body></w:document>")
+
+
+def _input(first, last="חסן", defendant="אבן ובניין בע\"מ"):
+    return {
+        "case_metadata": {"case_name": f"{first} {last}"},
+        "personal_details": {"first_name": first, "last_name": last},
+        "defendant_details": {"name": defendant},
+    }
+
+
+# ---- shared settings ---------------------------------------------------------
+
+
+def test_settings_defaults_are_the_users_document_style():
+    s = shared_settings.load_settings()
+    assert s["documents"] == {"font": "David", "font_size": 12, "line_spacing": 1.5,
+                              "align": "justify", "headings_bold": True}
+    assert s["office"]["lawyers"] == []
+    assert s["wording_rules"]
+
+
+def test_settings_partial_update_keeps_the_rest_and_ignores_bad_values():
+    r = client.put("/hub/settings", json={"office": {"name": "משרד רובין", "phone": "04-1234567"},
+                                          "documents": {"font_size": 99, "line_spacing": 2.0}})
+    assert r.status_code == 200
+    s = client.get("/hub/settings").json()
+    assert s["office"]["name"] == "משרד רובין"
+    assert s["documents"]["font_size"] == 12      # 99 is not allowed: old value stays
+    assert s["documents"]["line_spacing"] == 2.0
+    # The file other tools read holds the same
+    on_disk = json.loads((hub_dir() / "office.json").read_text(encoding="utf-8"))
+    assert on_disk["office"]["phone"] == "04-1234567"
+
+
+def test_settings_unknown_section_is_refused():
+    assert client.put("/hub/settings", json={"colour": "red"}).status_code == 400
+
+
+def test_settings_file_written_on_first_run():
+    shared_settings.ensure_settings_file()
+    assert (hub_dir() / "office.json").exists()
+
+
+# ---- tools -------------------------------------------------------------------
+
+
+def test_tools_registry_round_trip(tmp_path):
+    exe = tmp_path / "affidavits.exe"
+    exe.write_bytes(b"")
+    r = client.put("/hub/tools", json={"tools": [
+        {"id": "affidavits", "name": "מחולל תצהירים", "command": str(exe)},
+        {"id": "analyzer", "name": "מנתח תיקים", "command": "http://127.0.0.1:9000/", "kind": "address"},
+    ]})
+    assert r.status_code == 200
+    assert [t["id"] for t in client.get("/hub/tools").json()["tools"]] == ["affidavits", "analyzer"]
+
+
+@pytest.mark.parametrize("tool", [
+    {"id": "x", "name": "x", "command": "https://example.com/", "kind": "address"},  # not on this PC
+    {"id": "x", "name": "x", "command": "C:/docs/letter.docx"},                     # not a program
+    {"id": "X Y", "name": "x", "command": "C:/a.exe"},                              # bad id
+])
+def test_tools_refuses_unsafe_entries(tool):
+    assert client.put("/hub/tools", json={"tools": [tool]}).status_code == 400
+
+
+def test_open_tool_passes_hub_and_client(tmp_path, monkeypatch):
+    exe = tmp_path / "affidavits.exe"
+    exe.write_bytes(b"")
+    tools.save_tools([{"id": "affidavits", "name": "מחולל תצהירים", "command": str(exe)}])
+    calls = []
+    monkeypatch.setattr(tools.subprocess, "Popen", lambda cmd, **kw: calls.append((cmd, kw["env"])))
+    r = client.post("/hub/tools/affidavits/open", json={"client_id": "abc_1"})
+    assert r.status_code == 200
+    cmd, env = calls[0]
+    assert cmd == [str(exe)]
+    assert env["CLAIMS_WIZARD_CLIENT"] == "abc_1"
+    assert env["CLAIMS_WIZARD_HUB"] == str(hub_dir())
+    assert env["CLAIMS_WIZARD_URL"].startswith("http")
+
+
+def test_open_unknown_tool_is_refused():
+    assert client.post("/hub/tools/nothing/open", json={}).status_code == 400
+
+
+# ---- library -----------------------------------------------------------------
+
+
+def test_text_extract_docx_and_xlsx(tmp_path):
+    from openpyxl import Workbook
+
+    _docx(tmp_path / "a.docx", ["כתב תביעה", "שעות נוספות &amp; חגים"])
+    assert extract_text(tmp_path / "a.docx") == "כתב תביעה\nשעות נוספות & חגים\n"
+    wb = Workbook()
+    wb.active.append(["נספח", 123])
+    wb.save(tmp_path / "b.xlsx")
+    assert "נספח 123" in extract_text(tmp_path / "b.xlsx")
+    (tmp_path / "broken.docx").write_bytes(b"not a zip")
+    assert extract_text(tmp_path / "broken.docx") == ""
+
+
+def test_index_and_search_documents_and_clients(tmp_path):
+    docs = tmp_path / "office" / "אחמד חסן"
+    docs.mkdir(parents=True)
+    _docx(docs / "תצהיר.docx", ["התובע עבד אצל הנתבעת כטייח"])
+    (docs / "~$תצהיר.docx").write_bytes(b"lock")      # Office lock file: skipped
+    (docs / "סריקה.pdf").write_bytes(b"%PDF")          # listed by name only
+    hidden = tmp_path / "office" / ".git"
+    hidden.mkdir()
+    (hidden / "x.txt").write_text("טייח", encoding="utf-8")
+    cases.save_case("c1", _input("אחמד"))
+
+    assert client.put("/hub/library/roots", json={"roots": [str(tmp_path / "office")]}).status_code == 200
+    result = library.refresh(hub_api._summaries, hub_api._matters)
+    assert result["updated"] == 2
+
+    hits = client.get("/hub/search", params={"q": "טייח"}).json()["results"]
+    assert [h["title"] for h in hits] == ["תצהיר.docx"]
+    # A word inside a longer word ("לטייח"/"כטייח") is found, and the match is marked
+    assert "[[טייח]]" in hits[0]["snippet"]
+    # The document sits in a folder named after the client: tied to that client
+    assert hits[0]["client_id"] == "c1"
+
+    names = [h["title"] for h in client.get("/hub/search", params={"q": "סריקה"}).json()["results"]]
+    assert names == ["סריקה.pdf"]
+    clients = client.get("/hub/search", params={"q": "אחמד", "kind": "clients"}).json()["results"]
+    assert [(c["kind"], c["case_id"]) for c in clients] == [("client", "c1")]
+
+    one = client.get("/hub/clients/c1").json()
+    assert one["worker_name"] == "אחמד חסן"
+    assert sorted(d["name"] for d in one["documents"]) == ["סריקה.pdf", "תצהיר.docx"]
+
+
+def test_reindex_reads_only_changed_files_and_drops_deleted(tmp_path):
+    root = tmp_path / "office"
+    root.mkdir()
+    (root / "a.txt").write_text("ראשון", encoding="utf-8")
+    (root / "b.txt").write_text("שני", encoding="utf-8")
+    library.set_roots([str(root)])
+    assert library.index_documents()["updated"] == 2
+    assert library.index_documents()["updated"] == 0
+    (root / "b.txt").unlink()
+    assert library.index_documents()["removed"] == 1
+    assert library.status()["documents"] == 1
+
+
+def test_missing_folder_keeps_its_documents(tmp_path, monkeypatch):
+    root = tmp_path / "drive"
+    root.mkdir()
+    (root / "a.txt").write_text("מסמך", encoding="utf-8")
+    library.set_roots([str(root)])
+    library.index_documents()
+    (root / "a.txt").unlink()
+    root.rmdir()                       # e.g. a disconnected drive
+    assert library.index_documents()["removed"] == 0
+    assert library.status()["documents"] == 1
+
+
+def test_roots_must_exist():
+    r = client.put("/hub/library/roots", json={"roots": ["Z:/no/such/folder"]})
+    assert r.status_code == 400
+
+
+def test_removing_a_root_drops_its_documents(tmp_path):
+    root = tmp_path / "office"
+    root.mkdir()
+    (root / "a.txt").write_text("מסמך", encoding="utf-8")
+    library.set_roots([str(root)])
+    library.index_documents()
+    library.set_roots([])
+    assert library.status()["documents"] == 0
+
+
+def test_library_never_changes_the_files(tmp_path):
+    root = tmp_path / "office"
+    root.mkdir()
+    _docx(root / "a.docx", ["טקסט"])
+    before = {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in root.iterdir()}
+    library.set_roots([str(root)])
+    library.index_documents()
+    assert {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in root.iterdir()} == before
+
+
+def test_open_document_only_from_the_library(tmp_path):
+    other = tmp_path / "secret.txt"
+    other.write_text("x", encoding="utf-8")
+    assert client.post("/hub/documents/open", json={"path": str(other)}).status_code == 404
+
+
+def test_other_tools_can_read_the_library_file(tmp_path):
+    root = tmp_path / "office"
+    root.mkdir()
+    (root / "a.txt").write_text("מסמך", encoding="utf-8")
+    library.set_roots([str(root)])
+    library.index_documents()
+    uri = "file:" + str(library.db_path()).replace("\\", "/") + "?mode=ro"
+    with sqlite3.connect(uri, uri=True) as conn:
+        assert conn.execute("SELECT name FROM documents").fetchall() == [("a.txt",)]
+
+
+def test_short_words_still_search():
+    cases.save_case("c2", _input("עלי", "גד"))
+    hits = client.get("/hub/search", params={"q": "גד", "kind": "clients"}).json()["results"]
+    assert [h["case_id"] for h in hits] == ["c2"]
+
+
+# ---- discovery ---------------------------------------------------------------
+
+
+def test_discovery_file_tells_tools_where_everything_is():
+    hub_api.write_discovery("http://127.0.0.1:8765")
+    data = json.loads((hub_dir() / "hub.json").read_text(encoding="utf-8"))
+    assert data["hub_api"] == 1
+    assert data["url"] == "http://127.0.0.1:8765"
+    assert data["files"]["settings"].endswith("office.json")
+    assert (hub_dir() / "office.json").exists()
+    assert client.get("/hub/info").json()["hub_api"] == 1
+
+
+def test_hub_refuses_other_websites():
+    r = client.get("/hub/search", params={"q": "x"}, headers={"Origin": "https://evil.example"})
+    assert r.status_code == 403

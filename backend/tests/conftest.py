@@ -22,3 +22,9 @@ def _no_windows(monkeypatch):
     monkeypatch.setattr(os, "startfile", lambda *a, **k: None, raising=False)
     monkeypatch.setattr(winpaths, "subprocess", types.SimpleNamespace(Popen=lambda *a, **k: None))
     monkeypatch.setattr(winpaths, "_place_window", lambda *a, **k: None)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_hub(tmp_path, monkeypatch):
+    """The hub's files (shared settings, tools, library) go to a temp folder, never to AppData."""
+    monkeypatch.setenv("CLAIMS_WIZARD_HUB_DIR", str(tmp_path / "hub"))

@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, InputNumber, Modal, Segmented, Slider, Switch, message } from 'antd';
 import {
+  AppstoreOutlined,
+  BankOutlined,
   BarChartOutlined,
+  DatabaseOutlined,
   BgColorsOutlined,
   FolderOpenOutlined,
   CloudSyncOutlined,
@@ -17,6 +20,9 @@ import { HelpLabel } from './Help';
 import FontPicker from './FontPicker';
 import UpdatesSettings from './UpdatesSettings';
 import { KeyboardGlyph } from './StatusGlyph';
+import OfficeSettings from '../hub/OfficeSettings';
+import LibrarySettings from '../hub/LibrarySettings';
+import ToolsSettings from '../hub/ToolsSettings';
 import { UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_STEP, usePreferences, useThemePreference } from '../preferences';
 import type { Preferences } from '../preferences';
 
@@ -26,13 +32,16 @@ interface Info {
   can_open_folder: boolean;
 }
 
-type SectionKey = 'look' | 'cases' | 'results' | 'claim' | 'help' | 'window' | 'keys' | 'updates';
+type SectionKey = 'look' | 'cases' | 'results' | 'claim' | 'office' | 'library' | 'tools' | 'help' | 'window' | 'keys' | 'updates';
 
 const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
   { key: 'look', title: 'מראה', icon: <BgColorsOutlined /> },
   { key: 'cases', title: 'לקוחות', icon: <FileTextOutlined /> },
   { key: 'results', title: 'תוצאות', icon: <BarChartOutlined /> },
   { key: 'claim', title: 'כתב תביעה', icon: <FileProtectOutlined /> },
+  { key: 'office', title: 'משרד', icon: <BankOutlined /> },
+  { key: 'library', title: 'מאגר', icon: <DatabaseOutlined /> },
+  { key: 'tools', title: 'כלים', icon: <AppstoreOutlined /> },
   { key: 'help', title: 'עזרה', icon: <QuestionCircleOutlined /> },
   { key: 'window', title: 'חלון', icon: <DesktopOutlined /> },
   { key: 'keys', title: 'קיצורי מקלדת', icon: <KeyboardGlyph /> },
@@ -270,6 +279,10 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
               </Row>
             </>
           )}
+
+          {section === 'office' && <OfficeSettings Row={Row} />}
+          {section === 'library' && <LibrarySettings Row={Row} />}
+          {section === 'tools' && <ToolsSettings Row={Row} />}
 
           {section === 'help' && (
             <>
