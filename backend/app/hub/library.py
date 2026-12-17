@@ -29,7 +29,7 @@ from typing import Any, Callable, Iterable
 from .paths import LIBRARY_FILE, ensure_hub_dir, hub_file
 from .text_extract import TEXT_SUFFIXES, extract_text
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: clients.industry
 
 # Files the library lists. Kinds without a text reader are found by name and folder.
 DOC_SUFFIXES = (
@@ -105,7 +105,8 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
                 matter_id TEXT,
                 matter_name TEXT NOT NULL DEFAULT '',
                 last_modified TEXT NOT NULL DEFAULT '',
-                has_results INTEGER NOT NULL DEFAULT 0
+                has_results INTEGER NOT NULL DEFAULT 0,
+                industry TEXT
             );
             CREATE TABLE documents (
                 id INTEGER PRIMARY KEY,
@@ -199,12 +200,12 @@ def sync_clients(summaries: list[tuple[str, dict]], matters: list[dict]) -> int:
         rows.append((
             case_id, s.get("case_name") or "", s.get("worker_name") or "",
             s.get("defendant_name") or "", m.get("id"), m.get("name") or "",
-            s.get("last_modified") or "", 1 if s.get("has_results") else 0,
+            s.get("last_modified") or "", 1 if s.get("has_results") else 0, s.get("industry"),
         ))
     with _write_lock, closing(connect()) as conn, conn:
         conn.execute("DELETE FROM clients")
         conn.execute("DELETE FROM clients_fts")
-        conn.executemany("INSERT INTO clients VALUES (?, ?, ?, ?, ?, ?, ?, ?)", rows)
+        conn.executemany("INSERT INTO clients VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
         conn.executemany(
             "INSERT INTO clients_fts (case_id, text) VALUES (?, ?)",
             [(r[0], " ".join(x for x in (r[1], r[2], r[3], r[5]) if x)) for r in rows],
@@ -476,3 +477,143 @@ def search(query: str, limit: int = 50, kind: str | None = None) -> list[dict]:
 def is_known_document(path: str) -> bool:
     with closing(connect()) as conn:
         return conn.execute("SELECT 1 FROM documents WHERE path=?", (path,)).fetchone() is not None
+
+
+def _norm(text: str) -> str:
+    return text.casefold()
+
+
+def search_folders(query: str, limit: int = 50) -> list[dict]:
+    """Folders whose name holds every word of the query, e.g. a case folder named after the client.
+
+    Only folder names are searched, never document text. Each case appears once: the
+    shallowest folder (from its root) whose own name matches, with how many documents are
+    under it. A folder matches when each word appears in it, or in it and its parent folders.
+    """
+    words = [_norm(w) for w in (query or "").replace('"', " ").split()]
+    if not words:
+        return []
+    limit = max(1, min(int(limit), 200))
+    where = " AND ".join(["folder LIKE ? ESCAPE '\\'"] * len(words))
+    params = [_like(w) for w in (query or "").replace('"', " ").split()]
+    with closing(connect()) as conn:
+        rows = conn.execute(
+            f"SELECT root, folder, COUNT(*) AS n, MAX(modified) AS modified FROM documents "
+            f"WHERE {where} GROUP BY root, folder", params,
+        ).fetchall()
+    found: dict[str, dict] = {}
+    for r in rows:
+        root, folder = r["root"], r["folder"]
+        rel = os.path.relpath(folder, root) if folder != root else ""
+        parts = [p for p in rel.split(os.sep) if p and p != "."]
+        # The shallowest folder whose path (from the root) already holds every word
+        hit = None
+        for i in range(len(parts)):
+            if all(w in _norm(" ".join(parts[: i + 1])) for w in words) and any(w in _norm(parts[i]) for w in words):
+                hit = i
+                break
+        if hit is None:
+            continue  # the words are only in the root's own path
+        path = os.path.join(root, *parts[: hit + 1])
+        entry = found.setdefault(path, {
+            "kind": "folder", "path": path, "title": parts[hit],
+            "folder": os.path.join(root, *parts[:hit]) if hit else root,
+            "documents": 0, "modified": "",
+        })
+        entry["documents"] += r["n"]
+        entry["modified"] = max(entry["modified"], r["modified"] or "")
+    # Best first: the folder name is the query itself, then starts with it, then newest
+    q = _norm(" ".join(words))
+
+    def rank(e: dict) -> tuple:
+        name = _norm(e["title"])
+        return (0 if name == q else 1 if name.startswith(q) else 2, "".join(chr(0x10FFFF - ord(c)) for c in e["modified"]))
+
+    return sorted(found.values(), key=rank)[:limit]
+
+
+def is_known_folder(path: str) -> bool:
+    """A folder under one of the chosen library folders (and nothing else may be opened)."""
+    try:
+        target = Path(path).resolve()
+    except (OSError, ValueError):
+        return False
+    for r in list_roots():
+        root = Path(r["path"])
+        if target == root or root in target.parents:
+            return target.is_dir()
+    return False
+
+
+# =============================================================================
+# Search by industry (words in the documents)
+# =============================================================================
+
+def industry_terms() -> dict[str, dict]:
+    """{industry_id: {"name", "terms": [...]}} (industry_terms.py)."""
+    from .industry_terms import INDUSTRY_TERMS
+
+    return INDUSTRY_TERMS
+
+
+def _is_year(name: str) -> bool:
+    return name.isdigit() or (len(name) <= 9 and all(c.isdigit() or c in "-_ ." for c in name))
+
+
+def case_folder(root: str, folder: str) -> str | None:
+    """The case folder a document belongs to: the first folder under the root that is not a
+    year/number folder (LP\\2024\\אחמד חסן\\תצהירים -> LP\\2024\\אחמד חסן). None for files
+    straight in the root."""
+    rel = os.path.relpath(folder, root) if folder != root else ""
+    parts = [p for p in rel.split(os.sep) if p and p != "."]
+    for i, part in enumerate(parts):
+        if not _is_year(part):
+            return os.path.join(root, *parts[: i + 1])
+    return None
+
+
+def search_industry(industry: str, limit: int = 50) -> list[dict]:
+    """Cases of one industry: the wizard's clients marked with it, and case folders whose
+    documents (name, folder or text) hold its words, most matching documents first."""
+    terms_by_industry = industry_terms()
+    if industry not in terms_by_industry:
+        raise ValueError(f"unknown industry: {industry}")
+    terms = terms_by_industry[industry]["terms"]
+    limit = max(1, min(int(limit), 200))
+    long_terms = [t for t in terms if len(t) >= 3]
+    results: list[dict] = []
+    with closing(connect()) as conn:
+        for r in conn.execute("SELECT * FROM clients WHERE industry=? ORDER BY last_modified DESC LIMIT ?",
+                              (industry, limit)):
+            results.append({
+                "kind": "client", "case_id": r["case_id"],
+                "title": r["worker_name"] or r["case_name"] or r["case_id"],
+                "subtitle": " · ".join(x for x in (r["defendant_name"], r["matter_name"]) if x),
+                "modified": r["last_modified"],
+            })
+        if not long_terms:
+            return results
+        match = " OR ".join('"' + t.replace('"', " ") + '"' for t in long_terms)
+        rows = conn.execute(
+            "SELECT d.root, d.folder, d.modified, f.name AS fname, f.folder AS ffolder, f.body AS body "
+            "FROM documents_fts f JOIN documents d ON d.id = f.rowid WHERE documents_fts MATCH ?",
+            (match,),
+        ).fetchall()
+    folders: dict[str, dict] = {}
+    for r in rows:
+        path = case_folder(r["root"], r["folder"])
+        if path is None:
+            continue
+        text = _norm(" ".join((r["fname"] or "", r["ffolder"] or "", r["body"] or "")))
+        found = [t for t in long_terms if _norm(t) in text]
+        e = folders.setdefault(path, {
+            "kind": "folder", "path": path, "title": os.path.basename(path),
+            "folder": os.path.dirname(path), "documents": 0, "modified": "", "terms": [],
+        })
+        e["documents"] += 1
+        e["modified"] = max(e["modified"], r["modified"] or "")
+        for t in found:
+            if t not in e["terms"]:
+                e["terms"].append(t)
+    ranked = sorted(folders.values(), key=lambda e: (-e["documents"], e["title"]))
+    return results + ranked[:limit]
