@@ -190,12 +190,11 @@ def test_case_2_cleaning_partial_years_employer_seniority():
     assert result.years[0].year == 2021
     assert result.years[0].seniority_years == 1
     assert result.years[0].is_partial is True
-    # partial_fraction should be actual_work_days / full_year_work_days
-    # For Apr-Dec in a 5-day week: ~196 work days out of ~261 full year
-    assert result.years[0].partial_fraction is not None
-    assert Decimal("0.7") < result.years[0].partial_fraction < Decimal("0.8")
-    # base_days = max(cleaning 10, law 12) = 12 → entitled ≈ 12 × ~0.75 = ~9
-    assert Decimal("8.5") < result.years[0].entitled_days < Decimal("9.5")
+    # Annual Leave Law §3(ג) (user 17.12.2026): part of the year → work days ÷ 240
+    # Apr-Dec in a 5-day week: 196 work days ÷ 240
+    assert result.years[0].partial_fraction == Decimal(196) / Decimal(240)
+    # base_days = max(cleaning 10, law 12) = 12 × 0.8167 = 9.8 → part of a day dropped → 9
+    assert result.years[0].entitled_days == 9
 
     # Year 2022: full year, seniority=2 (still in range)
     assert result.years[1].year == 2022
@@ -208,11 +207,10 @@ def test_case_2_cleaning_partial_years_employer_seniority():
     assert result.years[2].year == 2023
     assert result.years[2].seniority_years == 3  # third calendar year
     assert result.years[2].is_partial is True
-    # partial_fraction for Jan-Sep: ~196 work days out of ~261 full year
+    # Jan-Sep: work days ÷ 240, whole days only
     assert result.years[2].partial_fraction is not None
-    assert Decimal("0.7") < result.years[2].partial_fraction < Decimal("0.8")
-    # base_days = max(cleaning 11, law 12) = 12 → ~9
-    assert Decimal("8.5") < result.years[2].entitled_days < Decimal("9.5")
+    assert Decimal("0.75") < result.years[2].partial_fraction < Decimal("0.85")
+    assert result.years[2].entitled_days == 9
 
 
 # =============================================================================

@@ -160,8 +160,8 @@ class TestMinimumWage:
         assert near(a["pension"][0], D("32.30") * 182 * D("0.065") * D(40) / D(42) * 2)
         # travel: 43 Sun–Thu days − 14.5 − 12.6 = 41 × 22.60 = 926.60
         assert near(a["travel"][0], "926.60")
-        # vacation: 12 × 43/262 × (32.30 × 8) = 508.91
-        assert near(a["vacation"][0], D(12) * D(43) / D(262) * D("258.40"))
+        # vacation (Annual Leave Law §3(ג), 17.12.2026): 12 × 43/240 = 2.15 → 2 whole days × 258.40
+        assert near(a["vacation"][0], D(2) * D("258.40"))
         # holidays: under 3 months → 0
         assert near(a["holidays"][0], 0)
 
@@ -401,8 +401,8 @@ class TestCleaningHalfYear:
         assert near(a["recreation"][0], D(7) * D("0.5") * D("451.50"))     # 1,580.25
 
     def test_vacation_partial_year(self, a):
-        # law floor 12 (cleaning 10) × 130/262 Sun–Thu days × 420
-        assert near(a["vacation"][0], D(12) * D(130) / D(262) * 420)
+        # law floor 12 (cleaning 10) × 130/240 (§3(ג)) = 6.5 → 6 whole days × 420
+        assert near(a["vacation"][0], D(6) * 420)
 
     def test_pension(self, a):
         # Order 2014 §9(b) (user decision 11.12.2026): 7.5% on salary (9,100 × 6) and on
@@ -1085,10 +1085,11 @@ def test_recreation_waiting_year_counts_employed_days_only():
 
 
 def test_vacation_year_part_shorter_than_a_week():
-    # Employment ends Wed 03.01.2024: 2024 has no Sunday inside it, but 3 work days were worked
+    # Employment ends Wed 03.01.2024: 2024 has no Sunday inside it, but 3 work days were worked.
+    # 12 × 3/240 = 0.15 day: a part of a day is dropped by law (§3(ג)(2), 17.12.2026)
     s = run(date(2023, 1, 1), date(2024, 1, 3), filing=date(2024, 6, 1))
     y2024 = next(y for y in s.rights_results.vacation.years if y.year == 2024)
-    assert y2024.entitled_days > 0
+    assert y2024.partial_fraction == D(3) / D(240) and y2024.entitled_days == 0
     assert "3 ימי עבודה" in y2024.partial_description
 
 
