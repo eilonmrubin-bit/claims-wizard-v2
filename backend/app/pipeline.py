@@ -1059,6 +1059,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 pay_on_rest_day=hol_rules.pay_on_rest_day,
                 may_day=hol_rules.may_day,
                 gate_reason=gate_reason,
+                is_pattern_work_date=lambda d: bool((dr := daily_lookup.get(d)) and is_pattern_work_day(dr)),
             )
             holidays_result.industry = ssot.input.industry
             holidays_result.extra_day_kind = (

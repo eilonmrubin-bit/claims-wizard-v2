@@ -678,7 +678,9 @@ def _api_case(**kw):
 
 def test_api_cyclic_pattern_with_breaks():
     """Cycle of 2 weeks (Sun–Thu, then Sun–Tue), 08:00–17:00 with a 60-minute break = 8 h.
-    Daily salary 8 × 50 = 400 → holidays 7 × 400 = 2,800 and vacation 12 × 400 = 4,800."""
+    Daily salary 8 × 50 = 400 → vacation 12 × 400 = 4,800. Holidays: 7 fall on Sun–Thu, 3 of
+    them on a Wed/Thu of the short week (not a work day by the pattern, not paid: user decision
+    16.12.2026) → 4 × 400 = 1,600."""
     raw_day = {"shifts": [{"start_time": "08:00:00", "end_time": "17:00:00", "break_minutes": 60}]}
     day = {"shifts": [{"start_time": "08:00:00", "end_time": "17:00:00"}],
            "breaks": [{"start_time": "12:00:00", "end_time": "13:00:00"}]}
@@ -696,7 +698,7 @@ def test_api_cyclic_pattern_with_breaks():
     assert all(sh["net_hours"] == 8 for sh in s["shifts"])
     assert s["period_month_records"][0]["salary_daily"] == 400
     a = {r["right_id"]: r["full_amount"] for r in s["claim_summary"]["per_right"]}
-    assert near(a["holidays"], 2800) and near(a["vacation"], 4800)
+    assert near(a["holidays"], 1600) and near(a["vacation"], 4800)
     # overtime only on holiday eves (threshold 7, user 09.12.2026): 1 h × 25% × 50 per eve shift
     eves = {"2024-04-22", "2024-04-28", "2024-05-13", "2024-06-11", "2024-10-02", "2024-10-16", "2024-10-23"}
     eve_shifts = sum(1 for sh in s["shifts"] if sh["date"] in eves)
@@ -1096,7 +1098,8 @@ def test_holiday_in_month_without_work_day_takes_previous_month_salary():
     pats = [(date(2023, 1, 1), date(2023, 8, 31), SUN_THU, [FULL], []),
             (date(2023, 9, 1), date(2023, 9, 30), [], [], []),
             (date(2023, 10, 1), date(2023, 12, 31), SUN_THU, [FULL], [])]
-    s = run(date(2023, 1, 1), date(2023, 12, 31), patterns=pats, filing=date(2024, 6, 1))
+    s = run(date(2023, 1, 1), date(2023, 12, 31), patterns=pats, filing=date(2024, 6, 1),
+            industry="agriculture")  # pays a holiday on any day (a non-work day is excluded elsewhere, 16.12.2026)
     yk = [h for y in s.rights_results.holidays.per_year for h in y.holidays
           if h.gregorian_date == date(2023, 9, 25)]
     assert yk and yk[0].entitled and near(yk[0].day_value, 420)
