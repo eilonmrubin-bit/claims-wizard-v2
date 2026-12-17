@@ -33,12 +33,17 @@ def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly
         industry="general", filing=None, term=None, eps=None, patterns=None, salaries=None,
         birth=1980, prior=0, toggles=None, ded=None, rsi=None, net=False, km=None,
         lodging=None, foreman=False, tf_tiers=None, calc=None, glob=None, holiday_work=False, alt=None,
-        cleaning_supervisor=False, eve="regular", rest="saturday"):
+        cleaning_supervisor=False, eve="regular", rest="saturday", insured=True):
     """Run the pipeline. patterns: (start, end, work_days, shifts, breaks[, per_day]).
 
     holiday_work defaults to False (the app's default too, user decision 12.12.2026). eve
     defaults to "regular": these cases were computed by hand with the holiday eve worked like
-    any day of the pattern. The app's default is "as_eve_of_rest" (12.12.2026), tested below."""
+    any day of the pattern. The app's default is "as_eve_of_rest" (12.12.2026), tested below.
+
+    insured defaults to True (pension from the first day): these cases were computed before the
+    general order's 6-month waiting period was applied (17.12.2026); it is tested on its own."""
+    if insured:
+        rsi = {**(rsi or {}), "pension": {"insured_at_start": True, **((rsi or {}).get("pension") or {})}}
     eps = eps or [(start, end)]
     patterns = patterns or [(start, end, days, [shift], [])]
     salaries = salaries or [(start, end, amount, stype)]
@@ -155,8 +160,8 @@ class TestMinimumWage:
         assert near(a["pension"][0], D("32.30") * 182 * D("0.065") * D(40) / D(42) * 2)
         # travel: 43 Sun–Thu days − 14.5 − 12.6 = 41 × 22.60 = 926.60
         assert near(a["travel"][0], "926.60")
-        # vacation: 12 × 43/262 × (32.30 × 8) = 508.91
-        assert near(a["vacation"][0], D(12) * D(43) / D(262) * D("258.40"))
+        # vacation (Annual Leave Law §3(ג), 17.12.2026): 12 × 43/240 = 2.15 → 2 whole days × 258.40
+        assert near(a["vacation"][0], D(2) * D("258.40"))
         # holidays: under 3 months → 0
         assert near(a["holidays"][0], 0)
 
@@ -333,7 +338,7 @@ class TestSeverance:
         assert near(amounts(s)["severance"][0], "19569.11")
 
     @pytest.mark.parametrize("industry,months,eligible", [
-        ("general", 11, False), ("general", 12, True), ("agriculture", 5, False),
+        ("general", 10, False), ("general", 11, True), ("general", 12, True), ("agriculture", 5, False),
         ("agriculture", 6, True), ("construction", 1, True),
     ])
     def test_minimum_seniority(self, industry, months, eligible):
@@ -393,18 +398,18 @@ class TestCleaningHalfYear:
         return amounts(run(date(2024, 1, 1), date(2024, 6, 30), filing=date(2025, 6, 1), industry="cleaning"))
 
     def test_recreation_no_waiting_year(self, a):
-        assert near(a["recreation"][0], D(7) * D("0.5") * D("451.50"))     # 1,580.25
+        assert near(a["recreation"][0], D(7) * D("0.5") * D("469.19"))     # 1,580.25
 
     def test_vacation_partial_year(self, a):
-        # law floor 12 (cleaning 10) × 130/262 Sun–Thu days × 420
-        assert near(a["vacation"][0], D(12) * D(130) / D(262) * 420)
+        # law floor 12 (cleaning 10) × 130/240 (§3(ג)) = 6.5 → 6 whole days × 420
+        assert near(a["vacation"][0], D(6) * 420)
 
     def test_pension(self, a):
         # Order 2014 §9(b) (user decision 11.12.2026): 7.5% on salary (9,100 × 6) and on
-        # recreation (7 × 451.50 / 12 a month), 7.5% on the full OT/rest pay (350 in Apr–Jun)
+        # recreation (7 × 469.19 / 12 a month), 7.5% on the full OT/rest pay (350 in Apr–Jun)
         # and 5% on the travel allowance (126 days × 22.60)
         assert near(a["pension"][0], D(9100) * D("0.075") * 6
-                    + D(7) * D("451.50") / 12 * 6 * D("0.075")
+                    + D(7) * D("469.19") / 12 * 6 * D("0.075")
                     + D(350) * D("0.075")
                     + D(126) * D("22.60") * D("0.05"))                     # 4,382.15
 
@@ -425,8 +430,8 @@ class TestCleaningHalfYear:
         assert all(m.month_value == m.base_value for m in gen.rights_results.pension.months)
 
     def test_training_fund_includes_recreation(self, a):
-        # (9,100 + 7 × 451.50 / 12) × 7.5% × 6  (451.50 from 07.2023, user 09.12.2026)
-        assert near(a["training_fund"][0], (D(9100) + D(7) * D("451.50") / 12) * D("0.075") * 6)
+        # (9,100 + 7 × 469.19 / 12) × 7.5% × 6  (order §11(ב): 423 × April CPI, 469.19 from 07.2023, user 17.12.2026)
+        assert near(a["training_fund"][0], (D(9100) + D(7) * D("469.19") / 12) * D("0.075") * 6)
 
     def test_holidays(self, a):
         assert near(a["holidays"][0], 4 * 420)   # 23.4, 29.4, 14.5, 12.6
@@ -673,7 +678,9 @@ def _api_case(**kw):
 
 def test_api_cyclic_pattern_with_breaks():
     """Cycle of 2 weeks (Sun–Thu, then Sun–Tue), 08:00–17:00 with a 60-minute break = 8 h.
-    Daily salary 8 × 50 = 400 → holidays 7 × 400 = 2,800 and vacation 12 × 400 = 4,800."""
+    Daily salary 8 × 50 = 400 → vacation 12 × 400 = 4,800. Holidays: 7 fall on Sun–Thu, 3 of
+    them on a Wed/Thu of the short week (not a work day by the pattern, not paid: user decision
+    16.12.2026) → 4 × 400 = 1,600."""
     raw_day = {"shifts": [{"start_time": "08:00:00", "end_time": "17:00:00", "break_minutes": 60}]}
     day = {"shifts": [{"start_time": "08:00:00", "end_time": "17:00:00"}],
            "breaks": [{"start_time": "12:00:00", "end_time": "13:00:00"}]}
@@ -691,7 +698,7 @@ def test_api_cyclic_pattern_with_breaks():
     assert all(sh["net_hours"] == 8 for sh in s["shifts"])
     assert s["period_month_records"][0]["salary_daily"] == 400
     a = {r["right_id"]: r["full_amount"] for r in s["claim_summary"]["per_right"]}
-    assert near(a["holidays"], 2800) and near(a["vacation"], 4800)
+    assert near(a["holidays"], 1600) and near(a["vacation"], 4800)
     # overtime only on holiday eves (threshold 7, user 09.12.2026): 1 h × 25% × 50 per eve shift
     eves = {"2024-04-22", "2024-04-28", "2024-05-13", "2024-06-11", "2024-10-02", "2024-10-16", "2024-10-23"}
     eve_shifts = sum(1 for sh in s["shifts"] if sh["date"] in eves)
@@ -753,7 +760,7 @@ def test_choice_day_in_year_cut_by_limitation_is_proportional():
 # =============================================================================
 
 class TestCleaningRecreationFrom2024:
-    """Cleaning, 01.07–31.12.2024, full time, 50 ₪/h. Recreation day value from 07.2024 = 451.50
+    """Cleaning, 01.07–31.12.2024, full time, 50 ₪/h. Recreation day value from 07.2024 = 481.06
     (user, per Nevo, 09.12.2026); recreation stays in the training-fund base (cleaning order §10)."""
 
     @pytest.fixture(scope="class")
@@ -761,12 +768,12 @@ class TestCleaningRecreationFrom2024:
     def a(cls):
         return amounts(run(date(2024, 7, 1), date(2024, 12, 31), filing=date(2025, 6, 1), industry="cleaning"))
 
-    def test_recreation_day_value_451_50(self, a):
-        assert near(a["recreation"][0], D(7) * D("0.5") * D("451.50"))     # 1,580.25
+    def test_recreation_day_value_481_06(self, a):
+        assert near(a["recreation"][0], D(7) * D("0.5") * D("481.06"))     # 1,580.25
 
     def test_training_fund_includes_recreation(self, a):
-        # (9,100 + 7 × 451.50 / 12) × 7.5% × 6
-        assert near(a["training_fund"][0], (D(9100) + D(7) * D("451.50") / 12) * D("0.075") * 6)
+        # (9,100 + 7 × 481.06 / 12) × 7.5% × 6
+        assert near(a["training_fund"][0], (D(9100) + D(7) * D("481.06") / 12) * D("0.075") * 6)
 
 
 class TestNoFilingDateUsesCalculationDate:
@@ -1078,10 +1085,11 @@ def test_recreation_waiting_year_counts_employed_days_only():
 
 
 def test_vacation_year_part_shorter_than_a_week():
-    # Employment ends Wed 03.01.2024: 2024 has no Sunday inside it, but 3 work days were worked
+    # Employment ends Wed 03.01.2024: 2024 has no Sunday inside it, but 3 work days were worked.
+    # 12 × 3/240 = 0.15 day: a part of a day is dropped by law (§3(ג)(2), 17.12.2026)
     s = run(date(2023, 1, 1), date(2024, 1, 3), filing=date(2024, 6, 1))
     y2024 = next(y for y in s.rights_results.vacation.years if y.year == 2024)
-    assert y2024.entitled_days > 0
+    assert y2024.partial_fraction == D(3) / D(240) and y2024.entitled_days == 0
     assert "3 ימי עבודה" in y2024.partial_description
 
 
@@ -1091,7 +1099,8 @@ def test_holiday_in_month_without_work_day_takes_previous_month_salary():
     pats = [(date(2023, 1, 1), date(2023, 8, 31), SUN_THU, [FULL], []),
             (date(2023, 9, 1), date(2023, 9, 30), [], [], []),
             (date(2023, 10, 1), date(2023, 12, 31), SUN_THU, [FULL], [])]
-    s = run(date(2023, 1, 1), date(2023, 12, 31), patterns=pats, filing=date(2024, 6, 1))
+    s = run(date(2023, 1, 1), date(2023, 12, 31), patterns=pats, filing=date(2024, 6, 1),
+            industry="agriculture")  # pays a holiday on any day (a non-work day is excluded elsewhere, 16.12.2026)
     yk = [h for y in s.rights_results.holidays.per_year for h in y.holidays
           if h.gregorian_date == date(2023, 9, 25)]
     assert yk and yk[0].entitled and near(yk[0].day_value, 420)
@@ -1157,10 +1166,12 @@ def test_employed_month_without_work_day_still_counts():
 
 def test_cleaning_recreation_addition_covers_last_days():
     """Gap 3 (user 10.12.2026): cleaning, 01.01.2024–20.01.2025. January 2025 is after the last
-    whole recreation month but still carries the annual value (7 days × 451.50 = 3,160.50)."""
+    whole recreation month but still carries the annual value (7 days × the 2024 day value, split
+    by days: 469.19 until 30.6, 481.06 from 1.7, order §11(ב) indexation, user 17.12.2026)."""
     s = run(date(2024, 1, 1), date(2025, 1, 20), filing=date(2025, 6, 1), term="fired", industry="cleaning")
     jan = [x for x in s.rights_results.severance.recreation_addition.monthly_detail if x.month == (2025, 1)]
-    assert jan and near(jan[0].annual_recreation_value, D("3160.50")) and jan[0].amount > 0
+    assert jan and near(jan[0].annual_recreation_value,
+                       D(7) * (D("469.19") * 182 + D("481.06") * 184) / 366) and jan[0].amount > 0
 
 
 def test_severance_after_reset_each_period_own_last_salary_and_minimum():

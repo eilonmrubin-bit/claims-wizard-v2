@@ -114,6 +114,8 @@ else:
 
 **Cleaning industry minimum (12.12.2026):** in cleaning the minimum is max(national minimum, cleaning industry minimum), only where the industry value is higher (cleaning-minimum-wage/SKILL.md). Monthly: max(monthly_min, industry monthly) × scope; other types: max(hourly_min, industry hourly). `minimum_source` = "cleaning" when it applied.
 
+**Youth minimum (user decision 17.12.2026):** a worker under 18 gets the youth minimum (תקנות שכר מינימום (נוער עובד וחניכים), התשמ"ח-1987, regs 4-6): under 16 = 70%, age 16 = 75%, age 17 = 83% of the monthly minimum. Full time = 40 weekly hours, so the youth hourly minimum = youth monthly ÷ 173, and a monthly wage is compared to youth monthly × min(1, scope × 182 ÷ 173). Age by calendar year (only `birth_year` is known; birthday taken as 1 January, the worker-favourable reading). From age 18 the regular minimum. An industry minimum that is higher still wins. `minimum_source` = "youth", `minimum_youth_factor` = the share. Apprentices (חניך, 60%) are not modelled.
+
 Why daily and per-shift go per hour: the daily minimum is for a full day, and a shorter day must also be checked by its own hours. Not global: a 12-hour shift paid 300 ₪ is 25 ₪/h (below the minimum). Global: the same shift pays for 8.4 h = 35.71 ₪/h, and the other 3.6 h are claimed in full at 125%/150%. A monthly salary pays for the month at the job scope, so it is compared to the monthly minimum × scope.
 
 ---

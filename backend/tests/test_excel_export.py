@@ -396,3 +396,18 @@ def test_monthly_hours_sheet_partial_month():
     assert jan[1].value == 16 and jan[2].value == 31 and jan[3].value == "=B6/C6"
     assert feb[1].value == "חודש מלא" and feb[2].value is None and feb[3].value is None
     assert "B7:D7" in [str(m) for m in ws.merged_cells.ranges]
+
+
+def test_pension_wage_ceiling_matches_and_noted():
+    """General order: a wage above the average wage is insured up to it (17.12.2026)."""
+    data = create_valid_input()
+    for t in data["salary_tiers"]:
+        t["amount"] = "300"   # hourly 300 → far above the average wage
+    response = client.post("/calculate", json=data)
+    ssot = response.json()["ssot"]
+    months = ssot["rights_results"]["pension"]["months"]
+    assert any(m.get("wage_ceiling") for m in months)
+    resp, wb = _export(ssot)
+    assert resp.headers["X-Appendix-Mismatch"] == "0"
+    texts = [str(c.value) for row in wb["פנסיה"].iter_rows() for c in row if c.value]
+    assert any("השכר הממוצע במשק" in t for t in texts)

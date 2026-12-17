@@ -262,7 +262,25 @@ class SalaryConversionResult:
     # and the hours a day's pay is built from (hourly × these = salary_daily)
     unit_hours: Decimal = Decimal("0")
     day_hours: Decimal = Decimal("0")
-    minimum_source: str = "national"  # "tariff" / "cleaning" when an industry minimum was higher
+    minimum_source: str = "national"  # "youth" (under 18) / "tariff" / "cleaning" when an industry minimum was higher
+
+
+# Youth minimum wage (תקנות שכר מינימום (נוער עובד וחניכים), התשמ"ח-1987, §4-§6):
+# under 16 = 70%, 16 = 75%, 17 = 83% of the minimum; full time = 40 weekly hours.
+# Only the birth YEAR is known, so the birthday is taken as 1 January (the
+# worker-favourable reading: he reaches each higher rate as early as possible).
+YOUTH_MONTHLY_HOURS = Decimal("173")
+YOUTH_FACTORS = {15: Decimal("0.70"), 16: Decimal("0.75"), 17: Decimal("0.83")}
+
+
+def youth_factor_for(birth_year: int | None, year: int) -> Decimal | None:
+    """The youth minimum-wage share for a worker in a calendar year, None from age 18."""
+    if not birth_year:
+        return None
+    age = year - birth_year
+    if age >= 18:
+        return None
+    return YOUTH_FACTORS.get(min(max(age, 15), 17))
 
 
 # Module-level cache for minimum wage data
@@ -349,6 +367,7 @@ def convert_salary(
     industry_min_hourly: Decimal | None = None,
     industry_min_source: str = "tariff",
     net_to_gross_ratio: Decimal | None = None,
+    youth_factor: Decimal | None = None,
 ) -> SalaryConversionResult:
     """Convert salary from input type to all types.
 
@@ -414,12 +433,23 @@ def convert_salary(
     if input_type == SalaryType.MONTHLY:
         comparison_type = "monthly"
         full_minimum = get_minimum_wage(target_date, comparison_type, data_path)
+        if youth_factor is not None:
+            # Youth minimum (regs §4, §6): a % of the monthly minimum; full time = 40
+            # weekly hours (173 a month), so the 182-hour scope is rescaled to 173.
+            full_minimum = full_minimum * youth_factor
+            youth_scope = min(Decimal("1"), monthly_scope * full_time_hours_base / YOUTH_MONTHLY_HOURS)
+            minimum_source = "youth"
         if industry_min_monthly is not None and industry_min_monthly > full_minimum:
             full_minimum, minimum_source = industry_min_monthly, industry_min_source
-        minimum_wage = full_minimum * monthly_scope
+        minimum_wage = full_minimum * (youth_scope if youth_factor is not None else monthly_scope)
     else:
         comparison_type = "hourly"
         hourly_minimum = get_minimum_wage(target_date, comparison_type, data_path)
+        if youth_factor is not None:
+            # Youth hourly minimum = 1/173 of the youth monthly minimum (regs §5א)
+            hourly_minimum = (get_minimum_wage(target_date, "monthly", data_path)
+                              * youth_factor / YOUTH_MONTHLY_HOURS)
+            minimum_source = "youth"
         if industry_min_hourly is not None:
             industry_hourly = industry_min_hourly
         elif industry_min_monthly is not None and full_time_hours_base > 0:
@@ -501,6 +531,7 @@ def process_period_month_record(
     residency: str = "non_resident",
     credit_points: Decimal = Decimal("0"),
     net_to_gross_method: str = "brackets",
+    birth_year: int | None = None,
 ) -> PeriodMonthRecord:
     """Process a PeriodMonthRecord and fill in salary fields.
 
@@ -584,6 +615,7 @@ def process_period_month_record(
         industry_min_hourly=industry_min_hourly,
         industry_min_source=industry_min_source,
         net_to_gross_ratio=ratio,
+        youth_factor=youth_factor_for(birth_year, year),
     )
     # Hours beyond this in a day were not paid by the daily wage (overtime pricing)
     pmr.daily_pay_covers_hours = paid[2] if paid else None
@@ -633,6 +665,7 @@ def process_period_month_record(
     pmr.minimum_applied = result.minimum_applied
     pmr.minimum_gap = result.minimum_gap
     pmr.minimum_source = result.minimum_source
+    pmr.minimum_youth_factor = youth_factor_for(birth_year, year)
     pmr.effective_amount = result.effective_amount
 
     pmr.salary_hourly = result.salary_hourly

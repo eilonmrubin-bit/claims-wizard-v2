@@ -120,6 +120,10 @@ class RecreationIndustryConfig:
     """Per-industry recreation toggles (settings.json → recreation_config)."""
     waiting_period: bool = True  # Must complete a year before any entitlement
     seniority_basis: str = "employer"  # "industry" (prior industry seniority counts) | "employer"
+    # Agriculture/gardening order 2001 §32(ד): a temporary worker (first N months) gets a share
+    # of the wage instead of recreation; permanent from month N+1 with no waiting year
+    temp_months: int = 0
+    temp_pay_rate: Decimal = Decimal("0")
 
 
 @dataclass
@@ -312,6 +316,8 @@ class StaticDataLoader:
                 ind: RecreationIndustryConfig(
                     waiting_period=bool(cfg.get("waiting_period", True)),
                     seniority_basis=cfg.get("seniority_basis", "employer"),
+                    temp_months=int(cfg.get("temp_months", 0)),
+                    temp_pay_rate=Decimal(str(cfg.get("temp_pay_rate", "0"))),
                 )
                 for ind, cfg in data.get("recreation_config", {}).get("industries", {}).items()
             },

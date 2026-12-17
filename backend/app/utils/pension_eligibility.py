@@ -1,0 +1,145 @@
+"""Who is entitled to pension contributions, and from when (pension/SKILL.md §Waiting Period, §Age).
+
+The general pension order (consolidated 2011, §4(א)(7), §6(ה)) covers a worker from age 21
+(a woman from 20) and, if he was not insured when he started, from the end of 6 months of work.
+An industry order that insures "every worker" from the start of work is more favourable and
+wins (user decision 17.12.2026, after Nevo): construction, cleaning, agriculture, gardening,
+garages from the first day with no age; metal from the first day, workers aged 18+ (the order's
+definition of "עובד"). In agriculture, gardening, metal and garages the first 6 months of an
+uninsured worker are paid at the industry order's 6%; from then on the usual rate table.
+
+The same fraction applies to the employer's severance contributions (severance/SKILL.md
+§Waiting Period for Required Contributions).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from decimal import Decimal
+
+# Industries whose own order gives pension from the first day of work
+DAY_ONE_INDUSTRIES = {"construction", "cleaning", "agriculture", "gardening", "metal", "garages"}
+# Industries whose first 6 months (uninsured worker) use the order's own 6% employer rate
+SIX_PERCENT_FIRST_MONTHS = {"agriculture", "gardening", "metal", "garages"}
+FIRST_MONTHS_RATE = Decimal("0.06")
+# Minimum age by industry: (men, women). None = no age condition.
+GENERAL_AGE = (21, 20)
+AGE_BY_INDUSTRY: dict[str, tuple[int, int] | None] = {
+    "construction": None, "cleaning": None, "agriculture": None, "gardening": None,
+    "garages": None, "metal": (18, 18),
+}
+WAITING_MONTHS = 6
+# The general pension order insures the wage up to the average wage in the economy
+# (National Insurance Law §2, the "קצבאות" column, btl.gov.il; data/average_wage.csv).
+# Industry orders that insure from the first day carry no such ceiling.
+_AVERAGE_WAGE: list[tuple[date, Decimal]] | None = None
+
+
+def average_wage(on: date) -> Decimal | None:
+    """The average wage in the economy in force on a day (None before the table)."""
+    global _AVERAGE_WAGE
+    if _AVERAGE_WAGE is None:
+        import csv
+        from pathlib import Path
+        path = Path(__file__).resolve().parent.parent.parent / "data" / "average_wage.csv"
+        with open(path, encoding="utf-8") as f:
+            _AVERAGE_WAGE = sorted((date.fromisoformat(r["effective_date"]), Decimal(r["monthly"]))
+                                   for r in csv.DictReader(f))
+    value = None
+    for d, v in _AVERAGE_WAGE:
+        if d <= on:
+            value = v
+    return value
+
+
+def _add_months(d: date, months: int) -> date:
+    y, m = divmod(d.month - 1 + months, 12)
+    year, month = d.year + y, m + 1
+    for day in (d.day, 30, 29, 28):
+        try:
+            return date(year, month, day)
+        except ValueError:
+            continue
+    raise ValueError(d)
+
+
+@dataclass
+class PensionEligibility:
+    industry: str = "general"
+    insured_at_start: bool = False
+    employment_start: date | None = None
+    waiting_end: date | None = None      # None = no waiting period
+    age_from: date | None = None         # None = no age condition (or birth year unknown)
+    eligible_from: date | None = None    # the later of waiting_end and age_from
+    first_months_end: date | None = None  # agriculture/gardening/metal/garages: 6% until this day
+    # (year, month) → share of the month's employed days that are entitled
+    fraction_by_month: dict[tuple[int, int], Decimal] = field(default_factory=dict)
+    # (year, month) → share of the month's employed days at the industry's 6% (first months)
+    first_months_share: dict[tuple[int, int], Decimal] = field(default_factory=dict)
+
+    # general-order industries: the insured wage is capped at the average wage
+    wage_ceiling_applies: bool = False
+
+    def wage_ceiling(self, month: tuple[int, int]) -> Decimal | None:
+        if not self.wage_ceiling_applies:
+            return None
+        return average_wage(date(month[0], month[1], 1))
+
+    def fraction(self, month: tuple[int, int]) -> Decimal:
+        return self.fraction_by_month.get(month, Decimal("1"))
+
+    def low_rate_share(self, month: tuple[int, int]) -> Decimal:
+        return self.first_months_share.get(month, Decimal("0"))
+
+
+def compute_pension_eligibility(
+    industry: str,
+    employment_periods: list,
+    insured_at_start: bool = False,
+    birth_year: int | None = None,
+    gender: str | None = "male",
+) -> PensionEligibility:
+    """Entitled share of every employed month (see the module docstring)."""
+    el = PensionEligibility(industry=industry, insured_at_start=insured_at_start,
+                            wage_ceiling_applies=industry not in DAY_ONE_INDUSTRIES)
+    periods = sorted((p for p in employment_periods if p.start and p.end), key=lambda p: p.start)
+    if not periods:
+        return el
+    start = periods[0].start
+    el.employment_start = start
+
+    day_one = industry in DAY_ONE_INDUSTRIES
+    if not day_one and not insured_at_start:
+        el.waiting_end = _add_months(start, WAITING_MONTHS)
+    if day_one and industry in SIX_PERCENT_FIRST_MONTHS and not insured_at_start:
+        el.first_months_end = _add_months(start, WAITING_MONTHS)
+
+    ages = AGE_BY_INDUSTRY.get(industry, GENERAL_AGE)
+    if ages and birth_year and birth_year > 1900:
+        age = ages[1] if gender == "female" else ages[0]
+        # Only the birth year is known: the birthday is taken as 1 January (as in vacation's age 55)
+        el.age_from = date(birth_year + age, 1, 1)
+
+    bounds = [d for d in (el.waiting_end, el.age_from) if d]
+    el.eligible_from = max(bounds) if bounds else None
+
+    if el.eligible_from is None and el.first_months_end is None:
+        return el
+    counts: dict[tuple[int, int], list[int]] = {}
+    for p in periods:
+        d = p.start
+        while d <= p.end:
+            c = counts.setdefault((d.year, d.month), [0, 0, 0])
+            c[0] += 1
+            if el.eligible_from is None or d >= el.eligible_from:
+                c[1] += 1
+                if el.first_months_end and d < el.first_months_end:
+                    c[2] += 1
+            d += timedelta(days=1)
+    for m, (total, ok, low) in counts.items():
+        if total:
+            el.fraction_by_month[m] = Decimal(ok) / Decimal(total)
+            if low:
+                el.first_months_share[m] = Decimal(low) / Decimal(total)
+    return el

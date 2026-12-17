@@ -352,13 +352,13 @@
     "industries": {
       "general": { "name": "כללי", "waiting_period": true, "seniority_basis": "employer" },
       "construction": { "name": "בניין", "waiting_period": true, "seniority_basis": "industry" },
-      "agriculture": { "name": "חקלאות", "waiting_period": true, "seniority_basis": "employer" },
+      "agriculture": { "name": "חקלאות", "waiting_period": false, "seniority_basis": "employer", "temp_months": 6, "temp_pay_rate": "0.03" },
       "cleaning": { "name": "נקיון", "waiting_period": false, "seniority_basis": "employer" },
       "metal": { "name": "מתכת, חשמל ואלקטרוניקה", "waiting_period": true, "seniority_basis": "employer" },
       "wood": { "name": "עץ (עד 20 עובדים)", "waiting_period": true, "seniority_basis": "employer" },
       "wood_large": { "name": "עץ (מעל 20 עובדים)", "waiting_period": true, "seniority_basis": "employer" },
       "garages": { "name": "מוסכים", "waiting_period": true, "seniority_basis": "employer" },
-      "gardening": { "name": "גננות ונוי", "waiting_period": true, "seniority_basis": "employer" },
+      "gardening": { "name": "גננות ונוי", "waiting_period": false, "seniority_basis": "employer", "temp_months": 6, "temp_pay_rate": "0.03" },
       "halls": { "name": "אולמות וגני אירועים", "waiting_period": true, "seniority_basis": "employer" }
     }
   }

@@ -406,6 +406,17 @@ def _parse_defendant(raw: Any, first: bool = False) -> DefendantDetails:
     )
 
 
+def _effective_industry(data: dict) -> str:
+    """The metal order 2004 covers a plant of up to 20 workers only: with more, the order does
+    not apply and the case is calculated as general (user, 17.12.2026; the form keeps "metal"
+    with right_specific_inputs.industry.employer_size = "large")."""
+    industry = data.get("industry", "general")
+    size = ((data.get("right_specific_inputs") or {}).get("industry") or {}).get("employer_size")
+    if industry == "metal" and size == "large":
+        return "general"
+    return industry
+
+
 def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
     """Reconstruct SSOTInput from dict.
 
@@ -696,7 +707,7 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
         ],
         rest_day=RestDay(data.get("rest_day", "saturday")),
         district=District(data.get("district", "tel_aviv")),
-        industry=data.get("industry", "general"),
+        industry=_effective_industry(data),
         filing_date=parse_date(data.get("filing_date") or None),
         worked_on_holidays=bool(data.get("worked_on_holidays", False)),
         holiday_eve_work=HolidayEveWork(data.get("holiday_eve_work") or "as_eve_of_rest"),

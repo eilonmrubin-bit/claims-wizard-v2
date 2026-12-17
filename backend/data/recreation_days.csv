@@ -14,7 +14,8 @@ construction,20,999,12
 agriculture,1,7,7
 agriculture,8,8,8
 agriculture,9,9,9
-agriculture,10,999,10
+agriculture,10,14,10
+agriculture,15,999,16
 cleaning,1,3,7
 cleaning,4,10,9
 cleaning,11,15,10
@@ -46,7 +47,8 @@ wood_large,20,999,10
 gardening,1,7,7
 gardening,8,8,8
 gardening,9,9,9
-gardening,10,999,10
+gardening,10,14,10
+gardening,15,999,16
 halls,1,1,5
 halls,2,5,7
 halls,6,999,10

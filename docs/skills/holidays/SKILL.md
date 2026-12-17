@@ -266,6 +266,15 @@ function calculateHolidayEntitlement(year, rest_day, seniority_eligibility_date)
       holiday.excluded = true
       holiday.exclude_reason = "חג שחל בערב מנוחה (שבוע 5 ימים)"
 
+    // User decision 16.12.2026 ("כן, בכל הדפוסים"), law per ע"ע 38313-03-18 איל"ן (1.6.2020):
+    // a holiday on a day the worker does not work by his pattern is not paid. Pattern work day =
+    // a daily record with shift templates, or a holiday that removed the pattern's shift.
+    // Not in industries whose order pays a holiday on any day (pay_on_rest_day: garages,
+    // wood_large, agriculture, gardening).
+    else if NOT pay_on_rest_day AND NOT is_pattern_work_date(holiday.date):
+      holiday.excluded = true
+      holiday.exclude_reason = "חג שחל ביום שאינו יום עבודה לפי הדפוס"
+
     else:
       holiday.excluded = false
 

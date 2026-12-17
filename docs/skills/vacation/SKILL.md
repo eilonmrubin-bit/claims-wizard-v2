@@ -16,10 +16,10 @@ description: |
 3. **Net days only for general industry.** The law tables show gross days — use the net (בפועל) column only.
 4. **Week type is per week, not per year.** Within a mixed year (patterns change mid-year), split proportionally by number of weeks of each type.
 5. **No waiting period.** Entitlement begins from day one of employment.
-6. **Partial year → partial days.** Proportional to actual working days in the year divided by full-year working days.
+6. **Partial year → partial days, by the Annual Leave Law §3(ב)-(ג)** (user decision 17.12.2026). Relationship the whole calendar year: ≥ 200 work days = full days, fewer = work days ÷ 200. Only part of the year: ≥ 240 = full, fewer = work days ÷ 240. A part of a day is dropped (whole days, rounded down).
 7. **Seniority basis differs by industry.** Construction: industry (ותק ענפי). All others, including cleaning, employer only. Cleaning: order 2014 §15 (Y.P. 6759) counts seniority "אצל המעסיק או במקום העבודה" (user decision 11.12.2026, replacing industry seniority).
 8. **Construction age 55:** Split the year at the birthday — days before and after are computed with different tables.
-9. **Daily salary = annual average.** For each calendar year, average the daily salary over all days worked in that year.
+9. **Daily salary = the wage on termination (§13 redemption, user decision 17.12.2026).** Every year's days are valued at the daily vacation pay due had the worker gone on vacation on his last day: monthly-paid → the daily salary of the last month (§10(ב)(1)); any other → the average daily salary of the last 3 months worked, weighted by work days (§10(ב)(2)).
 
 ---
 
@@ -34,10 +34,11 @@ For each calendar year Y covered by employment:
   3. Look up base_days per week type using seniority_years_at_year_start
      Construction only: if worker turns 55 during year Y → split year at birthday
   4. weighted_base_days = Σ (weight × base_days_for_type)
-  5. partial_fraction = actual_work_days_in_year_Y / full_year_work_days
-     (1.0 for full years within employment)
-  6. entitled_days = weighted_base_days × partial_fraction
-  7. avg_daily_salary = weighted average of salary_daily for all months in year Y
+  5. threshold = 200 if employed Jan 1 – Dec 31 (a break inside = unpaid leave) else 240
+     partial_fraction = 1 if actual_work_days ≥ threshold else actual_work_days / threshold
+     (None = full year)
+  6. entitled_days = weighted_base_days × partial_fraction, rounded DOWN to whole days when < 1
+  7. avg_daily_salary = termination daily salary (§Daily Salary), the same for every year
   8. year_value = entitled_days × avg_daily_salary
 ```
 
@@ -109,18 +110,17 @@ For agriculture, gardening, wood and wood_large: single column (no week-type spl
 
 ## §Daily Salary
 
-For each calendar year Y, compute a weighted average of `salary_daily` across all months
-that overlap with employment in year Y:
+Annual Leave Law §13 (user decision 17.12.2026): redemption = the vacation pay that would have been paid had the worker gone on vacation on the day he stopped working. One value for all years (`avg_daily_salary` keeps its name):
 
 ```
-avg_daily_salary_Y = Σ(salary_daily_month × work_days_in_month) / Σ(work_days_in_month)
+last = last month with work days and salary_daily
+if every PMR of `last` is monthly-paid:      // §10(ב)(1)
+    termination_daily = weighted salary_daily of `last` (by work days)
+else:                                         // §10(ב)(2): the quarter before
+    termination_daily = Σ(salary_daily × work_days) / Σ(work_days) over the last 3 months worked
 ```
 
-Where:
-- `salary_daily_month` = `period_month_records[month].salary_daily`
-- `work_days_in_month` = number of actual work days in that month within the employment period
-
-For a partial year, use only the months (and partial months at boundaries) that fall within employment.
+Not modelled: the law's quarter wage ÷ 90 calendar days (the app keeps its daily salary per work day).
 
 ---
 
@@ -132,8 +132,11 @@ A calendar year is **partial** if:
 - A gap in employment exists within that year
 
 ```
-partial_fraction = actual_work_days_in_year_Y / full_year_work_days_in_year_Y
+threshold = 200 if the year is Jan 1 – Dec 31 inside the employment relationship (§3(ב)) else 240 (§3(ג))
+partial_fraction = 1 if actual_work_days_in_year_Y ≥ threshold else actual_work_days_in_year_Y / threshold
+entitled_days = floor(weighted_base_days × partial_fraction)     // "חלק של יום חופשה לא יובא במנין"
 ```
+A full calendar year with fewer than 200 work days (e.g. 3 days a week) is now proportional too. `actual_work_days` = pattern work days in the year (a holiday that removed a pattern day counts). The results show "X ימי עבודה (מלוא החופשה מ-200/240 ימים)".
 
 **Year part shorter than a week** (user decision 10.12.2026): when the part of year Y inside employment contains no Sunday (e.g. employment ends Wed 03.01), the week it falls in sets the week type, so the worked days still get their share. The results show for every partial year "X ימי עבודה מתוך Y בשנה מלאה".
 

@@ -13,6 +13,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from .ssot import (
+    HolidayTempPayMonth,
     SSOT,
     SSOTInput,
     OvertimeResult,
@@ -77,6 +78,7 @@ from .modules.severance import compute_severance
 from .modules.recreation import compute_recreation
 from .modules.vacation import compute_vacation, apply_used_days
 from .modules.pension import compute_pension
+from .utils.pension_eligibility import PensionEligibility, compute_pension_eligibility
 from .modules.training_fund import compute_training_fund
 from .modules.travel import compute_travel
 from .modules.salary_completion import compute_salary_completion
@@ -99,6 +101,53 @@ def _credit_points_for(ssot: SSOT, year: int) -> Decimal:
         gender = getattr(ssot.input.claim_document, "plaintiff_gender", "male") if ssot.input.claim_document else "male"
         return status_credit_points(pd.worker_status, year, gender)
     return pd.tax_credit_points
+
+def _monthly_wages(ssot: SSOT) -> dict[tuple[int, int], Decimal]:
+    """Each month's regular wage: full-time monthly salary (weighted by the month's PMRs) ×
+    job scope. The base of a temporary worker's share in agriculture/gardening."""
+    weights = compute_pmr_weights(ssot.period_month_records, ssot.month_aggregates)
+    ma_by_month = {ma.month: ma for ma in ssot.month_aggregates}
+    wage: dict[tuple[int, int], Decimal] = {}
+    for pmr in ssot.period_month_records:
+        wage[pmr.month] = wage.get(pmr.month, Decimal("0")) + (
+            (pmr.salary_monthly or Decimal("0")) * weights[(pmr.effective_period_id, pmr.month)])
+    return {m: w * (ma_by_month[m].job_scope if m in ma_by_month else Decimal("1"))
+            for m, w in wage.items()}
+
+
+NEAR_YEAR_MONTHS = Decimal("11")
+
+
+def _near_year_dismissal(ssot: SSOT) -> bool:
+    """Fired after 11 months or more but less than a year in the last continuous employment:
+    the §3 presumption (dismissed to avoid the rights of a full year; user, 17.12.2026)."""
+    from .ssot import TerminationReason
+    if ssot.input.termination_reason != TerminationReason.FIRED or not ssot.input.employment_periods:
+        return False
+    months = ssot.total_employment.worked_duration.months_decimal if ssot.total_employment else Decimal("0")
+    return NEAR_YEAR_MONTHS <= Decimal(str(months)) < Decimal("12")
+
+
+def _near_year_toggle(ssot: SSOT, right: str) -> bool:
+    """Per-case toggle right_specific_inputs.near_year_dismissal.<right> (recreation: default on)."""
+    cfg = (ssot.input.right_specific_inputs or {}).get("near_year_dismissal") or {}
+    return cfg.get(right, True) is not False
+
+
+def _pension_eligibility(ssot: SSOT) -> PensionEligibility:
+    """pension/SKILL.md §Waiting Period, §Age: from the employment periods, the
+    "insured at start" input, the birth year and the plaintiff's gender."""
+    inp = ssot.input
+    pin = (inp.right_specific_inputs or {}).get("pension") or {}
+    gender = getattr(inp.claim_document, "plaintiff_gender", "male") if inp.claim_document else "male"
+    return compute_pension_eligibility(
+        industry=inp.industry,
+        employment_periods=inp.employment_periods or [],
+        insured_at_start=pin.get("insured_at_start") is True,
+        birth_year=inp.personal_details.birth_year if inp.personal_details else None,
+        gender=gender,
+    )
+
 
 def _partial_months(details, units: dict | None = None) -> list[PartialMonth] | None:
     """Months cut by the limitation window (0 < fraction < 1), for display (SSOT per_right.partial_months)."""
@@ -849,6 +898,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         residency=ssot.input.personal_details.residency,
                         credit_points=_credit_points_for(ssot, pmr.month[0]),
                         net_to_gross_method=ssot.input.personal_details.net_to_gross_method,
+                        birth_year=ssot.input.personal_details.birth_year or None,
                     )
                     pmr.salary_input_net_or_gross = ep.salary_net_or_gross  # as entered
 
@@ -1043,6 +1093,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 pay_on_rest_day=hol_rules.pay_on_rest_day,
                 may_day=hol_rules.may_day,
                 gate_reason=gate_reason,
+                is_pattern_work_date=lambda d: bool((dr := daily_lookup.get(d)) and is_pattern_work_day(dr)),
             )
             holidays_result.industry = ssot.input.industry
             holidays_result.extra_day_kind = (
@@ -1056,16 +1107,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             # Agriculture / gardening: a temporary worker (before the gate) gets a share of
             # the regular monthly wage instead of holidays (agriculture order 2001 §28(c))
             if hol_rules.temp_pay_rate:
-                weights = compute_pmr_weights(ssot.period_month_records, ssot.month_aggregates)
-                ma_by_month = {ma.month: ma for ma in ssot.month_aggregates}
-                wage: dict[tuple[int, int], Decimal] = {}
-                for pmr in ssot.period_month_records:
-                    wage[pmr.month] = wage.get(pmr.month, Decimal("0")) + (
-                        (pmr.salary_monthly or Decimal("0")) * weights[(pmr.effective_period_id, pmr.month)])
-                monthly_wages = {
-                    m: w * (ma_by_month[m].job_scope if m in ma_by_month else Decimal("1"))
-                    for m, w in wage.items()
-                }
+                monthly_wages = _monthly_wages(ssot)
                 add_temp_worker_pay(holidays_result, monthly_wages, is_before_seniority,
                                     hol_rules.temp_pay_rate)
 
@@ -1094,7 +1136,23 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 get_all_effective_dates=static_data.get_all_recreation_day_value_dates,
                 waiting_period=rec_cfg.waiting_period,
                 seniority_basis=rec_cfg.seniority_basis,
+                waive_last_waiting=_near_year_dismissal(ssot) and _near_year_toggle(ssot, "recreation"),
+                temp_months=rec_cfg.temp_months,
             )
+            if rec_cfg.temp_months and rec_cfg.temp_pay_rate and recreation_result.temp_months_end:
+                # Agriculture/gardening §32(ד): a share of the wage for the temporary months
+                end = recreation_result.temp_months_end
+                for m, wage in sorted(_monthly_wages(ssot).items()):
+                    if date(*m, 1) >= end:
+                        continue
+                    amount = wage * rec_cfg.temp_pay_rate
+                    recreation_result.temp_pay_months.append(HolidayTempPayMonth(
+                        month=m, monthly_wage=wage, rate=rec_cfg.temp_pay_rate, amount=amount))
+                    recreation_result.temp_pay_total += amount
+                if recreation_result.temp_pay_months:
+                    recreation_result.entitled = True
+                    recreation_result.not_entitled_reason = None
+                    recreation_result.grand_total_value += recreation_result.temp_pay_total
 
             # Claim switched off: still computed, because cleaning severance and training
             # fund include the annual recreation value; the right itself is not claimed.
@@ -1107,6 +1165,10 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 ssot.rights_results.recreation = dataclass_replace(
                     recreation_result, entitled=False, not_entitled_reason="disabled",
                 )
+
+        # Who is entitled to pension / severance contributions and from when (waiting period,
+        # age, the industry order's first months): shared by severance and pension
+        pension_eligibility = _pension_eligibility(ssot)
 
         # Severance (nothing else reads it: skipped when the claim is switched off)
         if (ssot.input.termination_reason and ssot.period_month_records and ssot.effective_periods
@@ -1121,6 +1183,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             recreation_annual_by_month = _recreation_annual_by_month(ssot, recreation_for_other_rights)
 
             severance_result = compute_severance(
+                eligibility=pension_eligibility,
                 termination_reason=ssot.input.termination_reason,
                 industry=ssot.input.industry,
                 period_month_records=ssot.period_month_records,
@@ -1232,6 +1295,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 travel_by_month=({mb.month: mb.claim_amount for mb in travel_res.monthly_breakdown}
                                  if travel_res else None),
                 seniority_bonus_by_month=_seniority_bonus_by_month(ssot.rights_results.seniority_bonus),
+                eligibility=pension_eligibility,
             )
             ssot.rights_results.pension = pension_result
 
@@ -1553,6 +1617,14 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     # Display only: the year's claimed part
                     year_data.claimable_fraction = filtered.fraction
                     year_data.claimable_value = filtered.claimable_amount
+                # Agriculture/gardening temporary months: monthly, like holidays' temp pay
+                if recreation.temp_pay_months:
+                    temp_claimable, _, _ = filter_monthly_results(
+                        {t.month: t.amount for t in recreation.temp_pay_months},
+                        effective_window_start, filing_date,
+                        employed_ranges=employed_ranges,
+                    )
+                    claimable_amount += temp_claimable
 
                 excluded_amount = full_amount - claimable_amount
 
