@@ -189,6 +189,7 @@ SSOT.input {
   //     "used_days_order": "claim_period_only"    // | "oldest_first"
   //   },
   //   "family_allowance": { "spouse_status": "not_working" },  // | "working" | null (industry-bonuses/SKILL.md)
+  //   "pension": { "insured_at_start": false },   // תקופת המתנה של 6 חודשים (pension/SKILL.md §Waiting Period); משמש גם את הפרשות הפיצויים
   //   "other_right": { "custom_field": "value" }
   // }
 

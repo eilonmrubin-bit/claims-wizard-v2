@@ -20,6 +20,8 @@ description: |
 7. **Deduction is a single total amount.** No per-month breakdown.
 8. **Only the employer share is claimed, also when a net salary was agreed** (user decision 11.12.2026). A net salary becomes gross by the gross-up (net-to-gross SKILL; the employee's pension share is part of the grossed-up wage, user 13.12.2026); the employee share is never claimed as a pension component.
 
+9. **Waiting period (general order, user request 16.12.2026).** Under the general pension order a worker who was NOT insured in any pension plan when starting work is entitled only from the end of 6 months of work; a worker who WAS insured is entitled from the first day. Industries whose own order gives pension from the first day override it. See §Waiting Period.
+
 ---
 
 ## Conceptual Model
@@ -65,6 +67,51 @@ PENSION_RATES: dict[str, list[tuple[date, Decimal]]] = {
     ],
 }
 ```
+
+---
+
+## §Waiting Period (תקופת המתנה) — verified 16.12.2026
+
+### Sources (official text)
+- **General order, consolidated 2011** (Y.P. 6302, 27.9.2011, p.6940-6941; gov.il `workers-rights_working-conditions_pension_H096.pdf`), §6(ה): the worker is entitled to pension insurance and to the contributions "מיד בתום 6 חודשים מתחילת העבודה (להלן – תקופת המתנה)". A worker who joined "כשהוא מבוטח בביטוח פנסיוני כלשהו" is entitled from the first day of work; the contributions are paid after 3 months of work or at the end of the tax year (the earlier), retroactively to the first day, and the waiting period does not apply to him. §6(ו)-(ז): 9 months until 31.12.2008, 6 months from 1.1.2009. The table of §6(ד) covers BOTH the employer's תגמולים and the employer's פיצויים component, so the waiting period applies to both (severance/SKILL.md §Waiting period).
+- **Increase order 2016** (CA 7008/2016, signed 23.6.2016; gov.il `workers-rights_working-conditions_pension_Pension2016.pdf`) changes only the rates (6.5% employer from 1.1.2017) and §4 keeps every other condition of the earlier order. The waiting period is unchanged.
+- **Case law (via Kol Zchut, to be re-checked in Nevo):** ע"ע 25181-03-19 (national, 4.3.2021): the employer must ask a new worker whether he already has a pension plan and document the answer; a worker who had an active plan gets contributions from day one even if he did not tell the employer. A worker who never had a plan gets nothing for the first 6 months, also when the employer never arranged a fund at all. Regional rulings: a plan with no deposits for more than ~5 months before the start counts as "not insured"; not settled nationally.
+
+### Rule
+```
+waiting_end = employment_start + 6 calendar months      // same day of month; e.g. 01.03.2026 → 01.09.2026, 20.11.2025 → 20.05.2026
+                                                        // employment_start = first day of work at this employer
+
+if insured_at_start or industry in DAY_ONE_INDUSTRIES:
+    eligible_fraction(M) = 1
+else:
+    eligible_fraction(M) = employed days of M on/after waiting_end ÷ employed days of M   // 0 before, partial in the boundary month, 1 after
+
+pension_M = (base_value + additions) × eligible_fraction(M)
+```
+
+| Industry | Pension from | Source |
+|---|---|---|
+| general, wood, wood_large | general rule (6 months; day one if insured at start) | general order §6(ה); wood orders have no pension clause |
+| halls | general rule | halls order §50: 12-month waiting (immediately if insured) → the general order is better |
+| construction | day one | construction order 2015 (Y.P. 7134) "מיום תחילת עבודתו", also under 21 |
+| cleaning | day one | cleaning order 2014 §9 (Kol Zchut: "מהיום הראשון לעבודתם, גם אם לא היו מבוטחים") |
+| agriculture, gardening | day one | agriculture order 2001 §43: a temporary worker (first 6 months) gets 6% "פנסיה יסוד" from the employer |
+| metal | day one | metal order 2004 ch.ו §ב(1): "המעסיק יבטח את עובדיו בקרן פנסיה מקיפה", 6% employer תגמולים + 6% severance, no waiting stated |
+| garages | day one | garages order 1995: the garage insures its workers (6% employer + 6% severance), no waiting stated |
+
+**Rate in the first 6 months for agriculture, gardening, metal and garages (uninsured worker):** the general order does not apply yet, so the industry order's employer rate applies: **6%**. From waiting_end (or from day one when insured at start): the usual rate table (§Pension Rates, 6.5% general). Construction and cleaning: their own rate from day one.
+
+### Input
+`right_specific_inputs.pension.insured_at_start: bool` — default **false** (the worker must show he had an active plan). UI: checkbox in the pension right: "היה מבוטח בביטוח פנסיוני כשהתחיל לעבוד". Shown only for industries with a waiting period.
+
+### Claim and results
+- Results: months in the waiting period show 0 with the note "תקופת המתנה (6 חודשים ראשונים)".
+- Claim wording (general rule, uninsured): the pension claim starts from waiting_end. Insured at start: one sentence that the plaintiff was insured in a pension plan when he started working and is therefore entitled from his first day.
+
+### Open (not decided)
+- Several employment periods with a break: counted once from the first day at the employer (not restarted). Not decided by the user.
+- Age (men 21, women 20) is not modelled.
 
 ---
 
@@ -129,12 +176,15 @@ class PensionMonthData:
     recreation_base / recreation_addition    # cleaning only (§Cleaning additions)
     ot_base / ot_addition
     travel_base / travel_addition
-    month_value: Decimal = Decimal("0")      # base_value + the additions
+    eligible_fraction: Decimal = Decimal("1") # §Waiting Period: 0 in the waiting period, partial in its last month
+    month_value: Decimal = Decimal("0")      # (base_value + the additions) × eligible_fraction
 
 @dataclass
 class PensionResult:
     entitled: bool = True
     industry: str = ""
+    insured_at_start: bool = False           # §Waiting Period input
+    waiting_end: date | None = None          # None = no waiting period (day-one industry or insured at start)
     months: list[PensionMonthData] = field(default_factory=list)
     grand_total_value: Decimal = Decimal("0")
 ```
@@ -178,6 +228,19 @@ class PensionResult:
 ### Case 4 — Cleaning, job_scope=0.5, salary_monthly=6,000₪
 - 6,000 × 0.075 × 0.5 = **225₪**
 
+### Case 5 — Waiting period, general, not insured at start
+- Start 01.03.2024, end 28.02.2025, 10,000₪/month, full time. waiting_end = 01.09.2024.
+- Mar–Aug 2024: 0. Sep 2024 – Feb 2025 (6 months): 650 × 6 = **3,900₪**.
+
+### Case 6 — Same, insured at start
+- All 12 months: 650 × 12 = **7,800₪**.
+
+### Case 7 — Waiting ends mid-month
+- Start 20.11.2023, general, not insured: waiting_end = 20.05.2024. May 2024 eligible_fraction = 12 ÷ 31.
+
+### Case 8 — Metal, not insured, 10,000₪
+- Months 1–6: 10,000 × 0.06 = 600₪ each. From month 7: 650₪.
+
 ---
 
 ## §Anti-Patterns (DO NOT DO)
@@ -186,4 +249,5 @@ class PensionResult:
 2. **DO NOT** apply single rate for all construction months. Rate is per month.
 3. **DO NOT** prorate partial months manually. PMR handles this.
 4. **DO NOT** hardcode rates inline without the PENSION_RATES table.
-5. **DO NOT** add the employee share for an agreed net salary (decided 11.12.2026; the former draft PR 33 was closed).
+5. **DO NOT** claim pension for the first 6 months of an uninsured worker in a general-rule industry (general, wood, wood_large, halls). **DO NOT** apply the waiting period to construction, cleaning, agriculture, gardening, metal or garages.
+6. **DO NOT** add the employee share for an agreed net salary (decided 11.12.2026; the former draft PR 33 was closed).
