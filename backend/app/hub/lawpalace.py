@@ -1,0 +1,264 @@
+"""היכל המשפט (LawPalace): structure check of its Access databases, on this computer only.
+
+LawPalace keeps its data in Access files (*.MDB) in its folder (usually C:\\lp) and the office's
+documents in Docs\\DOC<client number>\\... The check finds which tables and columns link the
+DOC folders to clients, without reading any client detail:
+
+- Each MDB is first copied to a temporary folder inside the hub folder (local, never synced),
+  read from there, and the copy is deleted right after. Nothing is written to the LawPalace
+  folder (opening the original would create an .ldb lock file there and could block
+  LawPalace while it runs).
+- The report holds only table names, column names and types, row counts, the longest text
+  length per text column, and for each numeric column how many DOC folder numbers it matches.
+  No value from any row ever leaves the script.
+- The report is a text file on the user's desktop. It contains no client data, so the user can
+  pass it on (to Claude) to build the mapping.
+
+Windows only: the reading is done by PowerShell with the Access driver that comes with Windows
+(Jet 4.0, 32-bit) or with Office (ACE).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Callable
+
+from .jsonfile import read_json, write_json
+from .paths import ensure_hub_dir, hub_file
+
+SETTINGS_FILE = "lawpalace.json"
+DEFAULT_PATH = r"C:\lp"
+REPORT_NAME = "בדיקת היכל המשפט.txt"
+_DOC_FOLDER = re.compile(r"^DOC(\d+)$", re.IGNORECASE)
+MAX_DB_BYTES = 2 * 1024 ** 3  # Access files are at most 2 GB
+
+
+class LawPalaceError(Exception):
+    """Shown to the user (Hebrew)."""
+
+
+def get_path() -> str:
+    data = read_json(hub_file(SETTINGS_FILE))
+    path = data.get("path") if isinstance(data, dict) else None
+    return path if isinstance(path, str) and path.strip() else DEFAULT_PATH
+
+
+def set_path(path: str) -> str:
+    if not isinstance(path, str) or not path.strip() or len(path) > 400:
+        raise LawPalaceError("נתיב התיקייה שגוי.")
+    write_json(hub_file(SETTINGS_FILE), {"format": 1, "path": path.strip()})
+    return path.strip()
+
+
+def find_databases(folder: Path) -> list[Path]:
+    """The Access files in the LawPalace folder itself (not its backup folders)."""
+    return sorted(p for p in folder.iterdir()
+                  if p.is_file() and p.suffix.lower() in (".mdb", ".accdb") and p.stat().st_size <= MAX_DB_BYTES)
+
+
+def doc_numbers(folder: Path) -> list[int]:
+    """Numbers of the DOC folders under Docs (folder names only, nothing inside them is read)."""
+    docs = folder / "Docs"
+    if not docs.is_dir():
+        return []
+    out = []
+    for p in docs.iterdir():
+        m = _DOC_FOLDER.match(p.name)
+        if m and p.is_dir():
+            out.append(int(m.group(1)))
+    return sorted(out)
+
+
+# ---- the PowerShell reader (schema + counts only) ------------------------------
+
+_SCRIPT = r"""
+param([string]$JobFile)
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$job = Get-Content -Raw -Encoding UTF8 $JobFile | ConvertFrom-Json
+$docs = New-Object 'System.Collections.Generic.HashSet[long]'
+foreach ($n in $job.docs) { [void]$docs.Add([long]$n) }
+$providers = @('Microsoft.ACE.OLEDB.16.0', 'Microsoft.ACE.OLEDB.12.0', 'Microsoft.Jet.OLEDB.4.0')
+$numeric = @(2, 3, 4, 5, 6, 14, 16, 17, 18, 19, 20, 21, 131)
+$text = @(129, 130, 200, 201, 202, 203)
+$out = @()
+foreach ($db in $job.databases) {
+  $entry = [ordered]@{ name = $db.name; provider = $null; error = $null; tables = @() }
+  $conn = $null
+  foreach ($p in $providers) {
+    try {
+      $conn = New-Object System.Data.OleDb.OleDbConnection("Provider=$p;Data Source=$($db.copy);Mode=Read;Persist Security Info=False")
+      $conn.Open(); $entry.provider = $p; break
+    } catch { $entry.error = $_.Exception.Message; $conn = $null }
+  }
+  if ($conn -eq $null) { $out += $entry; continue }
+  $entry.error = $null
+  try {
+    $tables = $conn.GetSchema('Tables') | Where-Object { $_.TABLE_TYPE -eq 'TABLE' } | ForEach-Object { $_.TABLE_NAME }
+    foreach ($t in $tables) {
+      $tinfo = [ordered]@{ name = $t; rows = $null; columns = @(); error = $null }
+      try {
+        $cmd = $conn.CreateCommand(); $cmd.CommandText = "SELECT COUNT(*) FROM [$t]"; $tinfo.rows = [long]$cmd.ExecuteScalar()
+        $cols = $conn.GetSchema('Columns', [string[]]@($null, $null, $t)) | Sort-Object ORDINAL_POSITION
+        foreach ($c in $cols) {
+          $ci = [ordered]@{ name = $c.COLUMN_NAME; type = [int]$c.DATA_TYPE; max_length = $null; doc_matches = $null; filled = $null }
+          $q = "[" + $c.COLUMN_NAME + "]"
+          if ($numeric -contains $ci.type -and $tinfo.rows -gt 0) {
+            $cmd.CommandText = "SELECT $q FROM [$t] WHERE $q IS NOT NULL"
+            $r = $cmd.ExecuteReader(); $seen = New-Object 'System.Collections.Generic.HashSet[long]'; $filled = 0
+            while ($r.Read()) { $filled++; try { $v = [long]$r.GetValue(0); if ($docs.Contains($v)) { [void]$seen.Add($v) } } catch {} }
+            $r.Close(); $ci.filled = $filled; $ci.doc_matches = $seen.Count
+          } elseif ($text -contains $ci.type -and $tinfo.rows -gt 0) {
+            $cmd.CommandText = "SELECT MAX(LEN($q)), COUNT($q) FROM [$t]"
+            $r = $cmd.ExecuteReader(); if ($r.Read()) { if (-not $r.IsDBNull(0)) { $ci.max_length = [int]$r.GetValue(0) }; $ci.filled = [long]$r.GetValue(1) }; $r.Close()
+            $cmd.CommandText = "SELECT COUNT(*) FROM [$t] WHERE UCASE($q) LIKE '%DOC%'"
+            $ci.doc_matches = [long]$cmd.ExecuteScalar()
+          }
+          $tinfo.columns += $ci
+        }
+      } catch { $tinfo.error = $_.Exception.Message }
+      $entry.tables += $tinfo
+    }
+  } finally { $conn.Close() }
+  $out += $entry
+}
+[Console]::Out.Write((ConvertTo-Json -InputObject @($out) -Depth 6 -Compress))
+"""
+
+_POWERSHELL_64 = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+_POWERSHELL_32 = r"C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
+
+
+def _run_powershell(exe: str, script: Path, job: Path) -> list[dict]:
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    out = subprocess.run([exe, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), str(job)],
+                         capture_output=True, timeout=900, creationflags=flags)
+    text = out.stdout.decode("utf-8", errors="replace").strip()
+    if not text:
+        raise LawPalaceError("הבדיקה לא החזירה תוצאה. " + out.stderr.decode("utf-8", errors="replace")[:300])
+    data = json.loads(text)
+    return data if isinstance(data, list) else [data]
+
+
+def _no_provider(dbs: list[dict]) -> bool:
+    return bool(dbs) and all(d.get("provider") is None for d in dbs)
+
+
+def read_structure(databases: list[tuple[str, Path]], docs: list[int],
+                   runner: Callable[[str, Path, Path], list[dict]] | None = None) -> list[dict]:
+    """Run the reader on the copies: 64-bit first (Office's ACE), then 32-bit (Windows' Jet 4.0)."""
+    runner = runner or _run_powershell
+    work = Path(tempfile.mkdtemp(prefix="lp-script-"))
+    try:
+        script = work / "read.ps1"
+        script.write_text(_SCRIPT, encoding="utf-8-sig")
+        job = work / "job.json"
+        job.write_text(json.dumps({"docs": docs, "databases": [{"name": n, "copy": str(c)} for n, c in databases]},
+                                  ensure_ascii=False), encoding="utf-8")
+        result = runner(_POWERSHELL_64, script, job)
+        if _no_provider(result) and (runner is not _run_powershell or Path(_POWERSHELL_32).exists()):
+            result = runner(_POWERSHELL_32, script, job)
+        return result
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def structure_check(folder: str | None = None,
+                    runner: Callable[[str, Path, Path], list[dict]] | None = None) -> dict[str, Any]:
+    """Copy the MDBs aside, read their structure, delete the copies. Returns the report data."""
+    if sys.platform != "win32" and runner is None:
+        raise LawPalaceError("הבדיקה זמינה רק ב-Windows.")
+    root = Path(folder or get_path())
+    if not root.is_dir():
+        raise LawPalaceError(f"התיקייה {root} לא נמצאה.")
+    dbs = find_databases(root)
+    if not dbs:
+        raise LawPalaceError(f"בתיקייה {root} אין קובצי מסד נתונים (MDB).")
+    docs = doc_numbers(root)
+    temp = ensure_hub_dir() / "lp-check"
+    shutil.rmtree(temp, ignore_errors=True)
+    temp.mkdir(parents=True)
+    try:
+        copies = []
+        for db in dbs:
+            copy = temp / db.name
+            shutil.copyfile(db, copy)  # read only from the original; the copy is ours
+            copies.append((db.name, copy))
+        databases = read_structure(copies, docs, runner)
+    finally:
+        shutil.rmtree(temp, ignore_errors=True)
+    return {
+        "checked_at": datetime.now().isoformat(timespec="seconds"),
+        "folder": str(root),
+        "doc_folders": len(docs),
+        "doc_range": [docs[0], docs[-1]] if docs else None,
+        "files": [{"name": d.name, "size": d.stat().st_size} for d in dbs],
+        "databases": databases,
+    }
+
+
+# ---- the report ----------------------------------------------------------------
+
+_TYPES = {2: "מספר", 3: "מספר", 4: "מספר עשרוני", 5: "מספר עשרוני", 6: "כסף", 7: "תאריך", 11: "כן/לא",
+          17: "מספר", 72: "מזהה", 128: "בינארי", 130: "טקסט", 131: "מספר עשרוני", 202: "טקסט", 203: "טקסט ארוך",
+          204: "בינארי", 205: "בינארי"}
+
+
+def report_text(data: dict) -> str:
+    lines = [
+        "בדיקת מבנה היכל המשפט - אשף התביעות",
+        f"מועד: {data['checked_at']}",
+        f"תיקייה: {data['folder']}",
+        f"תיקיות DOC: {data['doc_folders']}" + (f" (מספרים {data['doc_range'][0]} עד {data['doc_range'][1]})" if data.get("doc_range") else ""),
+        "הדוח כולל רק שמות טבלאות ועמודות וספירות. אין בו שום פרט של לקוח.",
+        "",
+    ]
+    for f in data["files"]:
+        lines.append(f"קובץ: {f['name']} ({f['size'] // 1024:,} KB)")
+    for db in data["databases"]:
+        lines += ["", "=" * 60, f"מסד נתונים: {db.get('name')}   מנהל התקן: {db.get('provider') or '-'}"]
+        if db.get("error"):
+            lines.append(f"שגיאה: {db['error']}")
+        for t in db.get("tables") or []:
+            lines.append(f"  טבלה {t.get('name')}: {t.get('rows')} שורות" + (f"  (שגיאה: {t['error']})" if t.get("error") else ""))
+            for c in t.get("columns") or []:
+                extra = []
+                if c.get("filled") is not None:
+                    extra.append(f"מלא ב-{c['filled']}")
+                if c.get("max_length") is not None:
+                    extra.append(f"אורך עד {c['max_length']}")
+                if c.get("doc_matches"):
+                    extra.append(f"תואם תיקיות DOC: {c['doc_matches']}")
+                kind = _TYPES.get(c.get("type"), str(c.get("type")))
+                lines.append(f"    - {c.get('name')} [{kind}]" + (f"  {', '.join(extra)}" if extra else ""))
+    lines += ["", "נתונים גולמיים:", json.dumps(data, ensure_ascii=False)]
+    return "\n".join(lines) + "\n"
+
+
+def desktop() -> Path:
+    if sys.platform == "win32":
+        try:
+            out = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
+                                  "[Console]::OutputEncoding=[Text.Encoding]::UTF8;[Environment]::GetFolderPath('Desktop')"],
+                                 capture_output=True, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            path = out.stdout.decode("utf-8", errors="replace").strip()
+            if path and Path(path).is_dir():
+                return Path(path)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return Path(os.environ.get("USERPROFILE", Path.home())) / "Desktop"
+
+
+def write_report(data: dict, folder: Path | None = None) -> Path:
+    target = (folder or desktop()) / REPORT_NAME
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(report_text(data), encoding="utf-8-sig")
+    return target

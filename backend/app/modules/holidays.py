@@ -209,6 +209,7 @@ def calculate_year_entitlement(
     pay_on_rest_day: bool = False,
     may_day: bool = False,
     gate_reason: str = "טרם השלמת 3 חודשי ותק",
+    is_pattern_work_date: Callable[[date], bool] | None = None,
 ) -> HolidayYearResult:
     """Calculate holiday entitlement for a single calendar year.
 
@@ -285,6 +286,13 @@ def calculate_year_entitlement(
             # pay_on_rest_day: the order pays a holiday on the rest day / eve of rest too
             excluded = True
             exclude_reason = "חג שחל בערב מנוחה (שבוע 5 ימים)"
+        elif (not pay_on_rest_day and is_pattern_work_date is not None
+              and not is_pattern_work_date(h.gregorian_date)):
+            # A holiday on a day the worker does not work by his pattern is not paid, in every
+            # pattern type (user decision 16.12.2026); orders that pay a holiday on the rest
+            # day pay it on any day (pay_on_rest_day)
+            excluded = True
+            exclude_reason = "חג שחל ביום שאינו יום עבודה לפי הדפוס"
         elif is_monthly_excluded is not None and is_monthly_excluded(h.gregorian_date):
             excluded = True
             exclude_reason = "עובד בשכר חודשי: דמי החג כלולים בשכר החודשי"
@@ -358,6 +366,7 @@ def calculate_all_years(
     pay_on_rest_day: bool = False,
     may_day: bool = False,
     gate_reason: str = "טרם השלמת 3 חודשי ותק",
+    is_pattern_work_date: Callable[[date], bool] | None = None,
 ) -> HolidaysResult:
     """Calculate holiday entitlement for all years in employment period.
 
@@ -400,6 +409,7 @@ def calculate_all_years(
             pay_on_rest_day=pay_on_rest_day,
             may_day=may_day,
             gate_reason=gate_reason,
+            is_pattern_work_date=is_pattern_work_date,
         )
         result.per_year.append(year_result)
         result.grand_total_days += year_result.total_entitled_days

@@ -45,14 +45,20 @@ Decided by the user (08.12.2026). Each industry has two switches, so a future in
 |---|---|---|
 | general | true | employer |
 | construction | true | industry |
-| agriculture | true | employer |
-| metal, wood, wood_large, garages, gardening, halls | true | employer |
+| agriculture, gardening | **false** (from month 7, see below) | employer |
+| metal, wood, wood_large, garages, halls | true | employer |
 | cleaning | **false** | employer |
 
 - `waiting_period=false` → Step 1 is skipped; any whole months worked entitle a partial year.
 - `seniority_basis=industry` → prior industry seniority counts toward the table row (Step 3). `employer` → prior seniority is ignored (`seniority_at_start = 0`): only industries entitled to industry seniority get it.
 - Unknown industry → the `general` entry.
 - Output: `recreation.seniority_basis`.
+
+### Agriculture / gardening: temporary worker (order 2001 §32(ד), user decision 17.12.2026)
+Settings `temp_months: 6`, `temp_pay_rate: 0.03`. The first 6 months are temporary work: instead of recreation days the worker gets **3% of the regular monthly wage** (full-time monthly salary × job scope, like the holidays' 2% temporary pay) for every month that starts before `employment_start + 6 months`. From month 7 the worker is permanent with **no waiting year**: the first employment year loses its first 6 months (whole months − 6, partial year starting at month 7; nothing if ≤ 6 months). Output: `RecreationResult.temp_months_end`, `temp_pay_months` [{month, monthly_wage, rate, amount}], `temp_pay_total` (inside `grand_total_value`). Limitation: monthly, like the holidays' temporary pay.
+
+### Fired after 11 months (user decision 17.12.2026, per-case toggle)
+When `termination_reason = fired` and the employment lasted 11 months or more but less than a year, the waiting year of the last continuous employment is waived (Severance Pay Law §3 presumption; ע"ע 122/03 וקסמן allowed recreation where the dismissal prevented completing the year; regional rulings differ). Toggle `right_specific_inputs.near_year_dismissal.recreation` (default **true**; UI switch "הבראה לשנה הראשונה", shown only in that situation). The year is a partial year by whole months (no notice month is added: notice does not extend employment). Output: `RecreationResult.near_year_presumption`. Case law only in the Excel's collapsed explanation rows, never in the claim.
 
 ---
 
@@ -213,7 +219,10 @@ Sources (user decisions 11.12.2026, official Yalkut HaPirsumim scans in project 
 | 1–7               | 7         |
 | 8                 | 8         |
 | 9                 | 9         |
-| 10+               | 10        |
+| 10–14             | 10        |
+| 15+               | 16        |
+
+מהשנה ה-15: סעיף 32(א) לצו מפנה להסכם הקיבוצי לעובדים בדירוג חודשי מינהלי, ולפי סעיף 37 שם 16 ימים (נבו 17.12.2026; החלטת המשתמש 17.12.2026). חל גם על גננות (`gardening`).
 
 ### ענף ניקיון — `cleaning`
 
@@ -320,17 +329,25 @@ agriculture,2018-07-01,378.00
 agriculture,2023-07-01,418.00
 agriculture,2026-07-01,451.50
 cleaning,1990-01-01,423.00
-cleaning,2019-07-01,432.00
-cleaning,2020-07-01,429.00
-cleaning,2021-07-01,432.00
-cleaning,2022-07-01,449.00
-cleaning,2023-07-01,451.50
+cleaning,2014-07-01,428.06
+cleaning,2015-07-01,423.72
+cleaning,2016-07-01,423.00
+cleaning,2017-07-01,424.59
+cleaning,2018-07-01,425.44
+cleaning,2019-07-01,430.55
+cleaning,2020-07-01,430.98
+cleaning,2021-07-01,430.98
+cleaning,2022-07-01,446.07
+cleaning,2023-07-01,469.19
+cleaning,2024-07-01,481.06
+cleaning,2025-07-01,481.06
+cleaning,2026-07-01,507.34
 ```
 
 הערות:
 - כללי, בניין, חקלאות — ערך זהה בכל תקופה.
 - 451.50₪: הסכם קיבוצי כללי מ-22.6.2026 + צו הרחבה (2026). מקור: https://www.chamber.org.il/serviceslobby/legal/1856/163015/
-- ניקיון — ערך יום לפי צו ההרחבה בענף הניקיון, מוצמד למדד אפריל ומתעדכן ב-1.7 בכל שנה. 2019–2022 לפי protocol.co.il/convalescence-pay-cleaning-maintenance. **מ-07.2023: 451.50₪, קבוע עד 2026** (המשתמש, לפי נבו, 09.12.2026; הערך 471.40₪ ל-2023 מאתר משני נדחה).
+- ניקיון — צו ההרחבה בענף הניקיון 2014, סעיף 11(ב): "החל מיום 1.7.2014 ומדי שנה, המחיר ליום הבראה יעמוד על 423 ₪, והוא יעודכן על פי שיעור השינוי בין מדד חודש אפריל של השנה בה משולמים דמי ההבראה לבין מדד חודש אפריל 2013". הערכים מחושבים במחשבון ההצמדה של הלמ"ס (423 ₪, אפריל 2013 → אפריל של השנה), בתוקף מ-1.7 של כל שנה, ולא פחות מ-423 ₪ (2016). 2025 = ערך 2024 (חוק הקפאה והפחתה של דמי הבראה בשנת 2025, סעיף 2). החלטת המשתמש 17.12.2026 (מחליפה את 451.50 מ-9.12; פסיקה אזורית שפסקה 423/432 בלי הצמדה לא אומצה).
 - Lookup: לפי `industry` + `effective_date ≤` תחילת כל קטע בשנה; שנה שערך היום השתנה בה מתחלקת יחסית לפי ימים.
 
 ---

@@ -1008,7 +1008,7 @@ class Builder(PeriodSections, FrameworkSections):
         paragraph ("לפיכך, עמד שכרו של התובע ברוטו...") and the Excel salary sheet derive it:
         " (182 שעות * 41.869 ₪)" after a monthly wage, " (9.5 שעות * 41.869 ₪)" after a daily
         one; " (שכר חודשי ברוטו)" when it is the wage as paid. Empty when the value is not a
-        month's wage (an average: see avg_daily_basis / last_salary_basis)."""
+        month's wage (an average: see termination_daily_basis / last_salary_basis)."""
         from app.export.salary_sheet import MONTHLY_HOURS
         from app.export.claim_salary import hourly_txt
         for r in self._pmrs(months) or self._pmrs():
@@ -1028,22 +1028,34 @@ class Builder(PeriodSections, FrameworkSections):
             return f" ({num(hours, 4)} שעות * {hourly_txt(hourly)} ₪)"
         return ""
 
-    def avg_daily_basis(self, year: int, value: float) -> str:
-        """A year's average daily wage (vacation): the months' daily wages weighted by their work
-        days, as the vacation module averages them."""
-        groups: dict[float, float] = OrderedDict()
-        for r in sorted(self._pmrs(), key=lambda r: tuple(r["month"])):
-            if int(r["month"][0]) != int(year) or not int(r.get("work_days_count") or 0):
-                continue
-            k = round(float(r.get("salary_daily") or 0), 2)
-            groups[k] = groups.get(k, 0.0) + int(r.get("work_days_count") or 0)
-        if len(groups) < 2:
+    def termination_daily_basis(self, value: float) -> str:
+        """The vacation redemption's daily wage = the wage on termination (Annual Leave Law §13,
+        user 17.12.2026), as the vacation module takes it: a monthly-paid worker's last month,
+        otherwise the last three months worked weighted by their work days."""
+        worked = [r for r in self.c.s.get("period_month_records") or []
+                  if float(r.get("salary_daily") or 0) and int(r.get("work_days_count") or 0) > 0]
+        if not worked:
             return ""
+        months = sorted({tuple(int(x) for x in r["month"]) for r in worked})
+        last = [r for r in worked if tuple(int(x) for x in r["month"]) == months[-1]]
+        if all(str(r.get("salary_input_type") or "").lower().endswith("monthly") for r in last):
+            use_months = months[-1:]
+        else:
+            use_months = months[-3:]
+        basis = self.wage_basis(value, "daily", use_months)
+        if basis:
+            return basis
+        groups: dict[float, float] = OrderedDict()
+        for r in sorted(worked, key=lambda r: tuple(r["month"])):
+            if tuple(int(x) for x in r["month"]) in use_months:
+                k = float(r.get("salary_daily") or 0)
+                groups[k] = groups.get(k, 0.0) + int(r.get("work_days_count") or 0)
         days = sum(groups.values())
-        if abs(sum(v * n for v, n in groups.items()) / days - value) > 0.01:
+        if len(groups) < 2 or abs(sum(v * n for v, n in groups.items()) / days - value) > 0.01:
             return ""
         terms = " + ".join(f"{num(n)} ימים * {money(v)} ₪" for v, n in groups.items())
-        return f" (ממוצע לפי ימי העבודה בשנה: ({terms}) ÷ {num(days)} ימים)"
+        return (f" (ממוצע השכר היומי ב-{len(use_months)} החודשים האחרונים לעבודתו: "
+                f"({terms}) ÷ {num(days)} ימים)")
 
     def last_salary_basis(self, value: float) -> str:
         """The severance's determining wage: its hours × hourly wage, or the average of the last
@@ -1518,6 +1530,11 @@ class Builder(PeriodSections, FrameworkSections):
                 # cleaning industry minimum (cleaning-minimum-wage SKILL), only when above the national one
                 key = (typ, float(r["industry_min_monthly"]) if typ == "monthly"
                        else float(r.get("industry_min_hourly") or 0), "cleaning")
+            elif r.get("minimum_source") == "youth" and r.get("minimum_youth_factor"):
+                # youth minimum (regs §4-§5א): % of the monthly minimum; an hour = 1/173
+                yf = float(r["minimum_youth_factor"])
+                mm = float(get_minimum_wage(date(m[0], m[1], 1), "monthly")) * yf
+                key = (typ, mm if typ == "monthly" else mm / 173, "youth")
             else:
                 key = (typ, get_minimum_wage(date(m[0], m[1], 1), typ), None)
             prev = groups[-1] if groups else None
@@ -1964,8 +1981,12 @@ class Builder(PeriodSections, FrameworkSections):
         r = c.per_right["pension"]
         months = pn.get("months") or []
         # rates by date (user 09.12.2026): "6% כחלק מעביד, ומיום 01.01.2017 – 6.5%"
+        def ins(m):  # insured wage: general order caps it at the average wage (17.12.2026)
+            if m.get("wage_ceiling") is not None:
+                return float(m["wage_ceiling"]), 1.0
+            return float(m.get("salary_monthly") or 0), float(m.get("job_scope") or 0)
         rr_ = self.rate_runs([(date(int(m["month"][0]), int(m["month"][1]), 1), float(m.get("pension_rate") or 0),
-                               float(m.get("salary_monthly") or 0) * float(m.get("job_scope") or 0) * f)
+                               ins(m)[0] * ins(m)[1] * f)
                               for m in months if (f := c.mfrac(m["month"])) > 0])
         base_total = sum(x[2] for x in rr_)
         p = self.para_in(body, "בהתאם לצו ההרחבה וכאמור לעיל")
@@ -1976,8 +1997,7 @@ class Builder(PeriodSections, FrameworkSections):
         if p is not None:
             # the base spelled out: salary * months * job scope (user, 16.12.2026); the reference
             # to the pension sheet ends the base (letters by the order of the claim, 12.12.2026)
-            entries = [(m["month"], float(m.get("salary_monthly") or 0), float(m.get("job_scope") or 0),
-                        float(m.get("salary_monthly") or 0) * float(m.get("job_scope") or 0) * f)
+            entries = [(m["month"], ins(m)[0], ins(m)[1], ins(m)[0] * ins(m)[1] * f)
                        for m in months if (f := c.mfrac(m["month"])) > 0]
             block = self.base_block(entries, self.appendix_ref("pension"))
             if block:
@@ -2175,6 +2195,15 @@ class Builder(PeriodSections, FrameworkSections):
                         f"({dd_(exact_days(v / dv, dv, v))} * {money(dv)} ₪)" for dv, v in parts) + f" = {money(val)} ₪"))
                 else:
                     lines.append(self.calc_line(head + f"{days_txt(days)} = {money(val)} ₪"))
+            # agriculture / gardening temporary worker: a share of the wage instead of recreation
+            temp = 0.0
+            for t in rc.get("temp_pay_months") or []:
+                ty, tm = int(t["month"][0]), int(t["month"][1])
+                temp += float(t.get("amount") or 0) * c.frac(date(ty, tm, 1), date(ty, tm, monthrange(ty, tm)[1]))
+            if temp >= 0.005:
+                rate = float((rc.get("temp_pay_months") or [{}])[0].get("rate") or 0) * 100
+                lines.append(self.calc_line(
+                    f"תקופת עובד זמני (ששת החודשים הראשונים): {rate:g}% משכרו הרגיל = {money(temp)} ₪"))
             lines += self.totals("recreation", suffix=" בתוספת ריבית והצמדה כדין.")
             self.doc.insert_after(p, lines)
             self.doc.remove(p)
@@ -2238,7 +2267,8 @@ class Builder(PeriodSections, FrameworkSections):
                 # user, 10.12.2026: no "בהתאם לחוק חופשה שנתית..." opening here
                 for rr in runs(p)[1:]:
                     _parent_of(p, rr).remove(rr)
-                runs(p)[0].find(q("t")).text = (f"שכרו היומי של התובע בשלוש השנים האחרונות לעבודתו עמד על "
+                # redemption at the wage on termination (Annual Leave Law §13, user 17.12.2026)
+                runs(p)[0].find(q("t")).text = (f"שכרו היומי של התובע במועד סיום עבודתו עמד על "
                                                 f"{money(vals.pop())} ₪.")
             else:
                 self.doc.remove(p)
@@ -2252,7 +2282,7 @@ class Builder(PeriodSections, FrameworkSections):
             strip_trailing_tabs(p)
             lines = [self.vacation_line(y) for y in years]
             if any("*" in ptext(x).split("=")[0].split(":", 1)[1].rsplit("₪", 1)[0] for x in lines):
-                replace_text_in_para(p, 'וסה"כ:', 'וסה"כ (ימי חופשה לשנה מלאה * חלק השנה * שכר יומי):')
+                replace_text_in_para(p, 'וסה"כ:', 'וסה"כ (ימי חופשה לשנה מלאה * חלק השנה * שכר יומי במועד סיום העבודה):')
             if vc.get("deduct_used_days"):
                 used_days = sum(float(y.get("used_days_applied") or 0) for y in years)
                 if used_days > 0.005:
@@ -2289,8 +2319,7 @@ class Builder(PeriodSections, FrameworkSections):
                 terms.append((base, fr))
         entitled = sum(b * f for b, f in terms)
         used = entitled - float(y.get("claimable_days") or 0)
-        months = [r["month"] for r in self._pmrs() if int(r["month"][0]) == int(y["year"])]
-        wage = f"{money(daily)} ₪{self.wage_basis(daily, 'daily', months) or self.avg_daily_basis(y['year'], daily)}"
+        wage = f"{money(daily)} ₪{self.termination_daily_basis(daily)}"
         if not terms or abs(entitled - float(y.get("entitled_days") or 0) * cf) > 1e-6 or used < -1e-6:
             days = exact_days(float(y.get("claimable_days") or 0), daily, value)
             return self.calc_line(f"{y['year']}: {days} ימים * {wage} = {money(value)} ₪")
@@ -2626,7 +2655,10 @@ class Builder(PeriodSections, FrameworkSections):
                        if r.get("minimum_applied")}
             below = ("משכר המינימום או מהשכר התעריפי לפי צו ההרחבה בענף הבנייה" if "tariff" in sources
                      else "משכר המינימום או משכר המינימום הענפי לפי צו ההרחבה בענף הניקיון"
-                     if "cleaning" in sources else "משכר המינימום")
+                     if "cleaning" in sources
+                     else "משכר המינימום לנער עובד" if sources == {"youth"}
+                     else "משכר המינימום (ובתקופה שבה טרם מלאו לו 18 שנה, משכר המינימום לנער עובד)"
+                     if "youth" in sources else "משכר המינימום")
             new.append(self.item(f"שכרו של התובע נפל {below} בחודשים המפורטים להלן, ולכן זכאי הוא להשלמת שכרו, כדלהלן:"))
             for m in sorted(sc.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
                 f = c.mfrac(m["month"])

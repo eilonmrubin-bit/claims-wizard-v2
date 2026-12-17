@@ -1292,7 +1292,7 @@ class TestScopeTiersHolidays:
         assert abs(sum(tiers) - total) < 0.05 and all("שולם בעדן" in p for p in ps[k + 1:k + 1 + len(tiers)])
 
     def test_vacation_daily_salary_sentence(self):
-        assert any(p.startswith("שכרו היומי של התובע בשלוש השנים האחרונות לעבודתו עמד על ") for p in self._ps())
+        assert any(p.startswith("שכרו היומי של התובע במועד סיום עבודתו עמד על ") for p in self._ps())
 
 
 class TestDismissalComponents:
@@ -2266,10 +2266,10 @@ class TestFormulaPerCause:
 
     def test_vacation_days_share_daily_wage(self, ps):
         lead = next(p for p in ps if "ימי חופשה וסה\"כ" in p)
-        assert lead.endswith("(ימי חופשה לשנה מלאה * חלק השנה * שכר יומי):")
+        assert lead.endswith("(ימי חופשה לשנה מלאה * חלק השנה * שכר יומי במועד סיום העבודה):")
         k = ps.index(lead)
         lines = ps[k + 1:k + 5]
-        assert len(lines) == 4 and "2021: 12 ימים * 340.00 ₪ (8.5 שעות * 40.00 ₪) = 4,080.00 ₪;" in lines
+        assert len(lines) == 4 and "2021: 12 ימים * 382.50 ₪ (8.5 שעות * 45.00 ₪) = 4,590.00 ₪;" in lines
         for line in lines:
             self._check(line)
 

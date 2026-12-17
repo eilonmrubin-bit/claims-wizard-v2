@@ -75,7 +75,8 @@ def create_valid_input() -> dict:
         },
         "right_toggles": {},
         "deductions_input": {},
-        "right_specific_inputs": {},
+        # insured at start: pension from day one (sample built before the 6-month waiting, 17.12.2026)
+        "right_specific_inputs": {"pension": {"insured_at_start": True}},
     }
 
 

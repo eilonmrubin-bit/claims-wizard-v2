@@ -615,7 +615,8 @@ class PeriodMonthRecord:
     # SKILL, user decision 11.12.2026). "tariff" when it is higher than the national minimum.
     # Cleaning: the industry minimum wage (cleaning-minimum-wage SKILL, user decision
     # 12.12.2026), "cleaning" only when it is higher than the national minimum.
-    minimum_source: str = "national"  # "national" | "tariff" | "cleaning"
+    minimum_source: str = "national"  # "national" | "youth" | "tariff" | "cleaning"
+    minimum_youth_factor: Decimal | None = None  # youth minimum share (70/75/83%) when the worker was under 18
     tariff_grade: int | None = None
     tariff_monthly: Decimal | None = None  # full-time monthly tariff of the month
     # Cleaning industry minimum of the month (full-time monthly and hourly), None elsewhere
@@ -842,6 +843,8 @@ class SeveranceData:
     # Eligibility
     eligible: bool = False
     ineligible_reason: str | None = None
+    # Fired after 11+ months: the §3 presumption completed the first year (user, 17.12.2026)
+    section_3_presumption: bool = False
 
     # Path & Status
     termination_reason: TerminationReason | None = None
@@ -1003,6 +1006,13 @@ class RecreationResult:
     grand_total_days: Decimal = Decimal("0")  # Total days (no rounding)
     grand_total_value: Decimal = Decimal("0")  # Total value in NIS (round only in display)
 
+    # Fired after 11+ months: the waiting year was waived (§3 presumption, toggle; 17.12.2026)
+    near_year_presumption: bool = False
+    # Agriculture/gardening §32(ד): temporary worker's share of the wage in the first months
+    temp_months_end: date | None = None
+    temp_pay_months: list[HolidayTempPayMonth] = field(default_factory=list)
+    temp_pay_total: Decimal = Decimal("0")
+
 
 @dataclass
 class VacationWeekTypeSegment:
@@ -1107,7 +1117,13 @@ class PensionMonthData:
     travel_addition: Decimal = Decimal("0")  # travel_base × 5%
     seniority_bonus_base: Decimal = Decimal("0")  # seniority bonus due for the month
     seniority_bonus_addition: Decimal = Decimal("0")  # × 7.5% (§9(b)(1), user 11.12.2026)
-    month_value: Decimal = Decimal("0")  # base_value + the additions
+    # §Waiting Period / §Age (user 17.12.2026): share of the month's employed days that are
+    # entitled (0 in the waiting period or under age, partial in the boundary month), and the
+    # share paid at the industry order's 6% (agriculture, gardening, metal, garages, first 6 months)
+    eligible_fraction: Decimal = Decimal("1")
+    first_months_share: Decimal = Decimal("0")
+    wage_ceiling: Decimal | None = None  # general order: the average wage, when it capped the insured wage
+    month_value: Decimal = Decimal("0")  # base_value + the additions (both already × eligible_fraction)
 
 
 @dataclass
@@ -1115,6 +1131,10 @@ class PensionResult:
     """Pension calculation result."""
     entitled: bool = True
     industry: str = ""
+    insured_at_start: bool = False           # §Waiting Period input
+    waiting_end: date | None = None          # None = no waiting period (day-one industry or insured)
+    age_from: date | None = None             # None = no age condition
+    first_months_end: date | None = None     # 6% by the industry order until this day
     months: list[PensionMonthData] = field(default_factory=list)
     grand_total_value: Decimal = Decimal("0")
 

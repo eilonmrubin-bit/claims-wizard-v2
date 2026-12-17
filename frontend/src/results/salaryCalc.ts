@@ -79,6 +79,8 @@ export function salaryCalcSteps(r: PeriodMonthRecord): string[] {
     steps.push(`השכר נמוך מהשכר התעריפי בצו ההרחבה בענף הבנייה (דרגה ${r.tariff_grade ?? 1}: ${formatCurrency(r.minimum_wage_value)} ${unit}), ולכן החישוב נעשה לפי השכר התעריפי.`);
   } else if (r.minimum_applied && r.minimum_source === 'cleaning') {
     steps.push(`השכר נמוך משכר המינימום הענפי בענף הניקיון (${formatCurrency(r.minimum_wage_value)} ${unit}), ולכן החישוב נעשה לפיו.`);
+  } else if (r.minimum_applied && r.minimum_source === 'youth') {
+    steps.push(`התובע טרם מלאו לו 18 שנה, ולכן חל עליו שכר המינימום לנער עובד (${Math.round(Number(r.minimum_youth_factor ?? 0) * 100)}% משכר המינימום): ${formatCurrency(r.minimum_wage_value)} ${unit}. השכר נמוך ממנו, ולכן החישוב נעשה לפיו.`);
   } else if (r.minimum_applied) {
     steps.push(`השכר נמוך משכר המינימום (${formatCurrency(r.minimum_wage_value)} ${unit}), ולכן החישוב נעשה לפי שכר המינימום.`);
   } else {

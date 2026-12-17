@@ -17,7 +17,7 @@ from typing import Any
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 
 from .. import __version__, cases, matters
-from . import HUB_API_VERSION, access, library, shared_settings, tools
+from . import HUB_API_VERSION, access, lawpalace, library, shared_settings, tools
 from .jsonfile import write_json
 from .paths import DISCOVERY_FILE, LIBRARY_FILE, SETTINGS_FILE, TOOLS_FILE, hub_dir, hub_file
 
@@ -279,6 +279,41 @@ def open_document(body: dict = Body(...), _: str = WIZARD_ONLY) -> dict:
         raise HTTPException(status_code=501, detail="פתיחת מסמכים זמינה רק ב-Windows.")
     os.startfile(path)  # type: ignore[attr-defined]
     return {"opened": path}
+
+
+# ---- היכל המשפט ---------------------------------------------------------------
+
+
+@router.get("/lawpalace")
+def get_lawpalace(_: str = WIZARD_ONLY) -> dict:
+    path = lawpalace.get_path()
+    return {"path": path, "exists": Path(path).is_dir()}
+
+
+@router.put("/lawpalace")
+def put_lawpalace(body: dict = Body(...), _: str = WIZARD_ONLY) -> dict:
+    try:
+        path = lawpalace.set_path(body.get("path"))
+    except lawpalace.LawPalaceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"path": path, "exists": Path(path).is_dir()}
+
+
+@router.post("/lawpalace/check")
+def check_lawpalace(_: str = WIZARD_ONLY) -> dict:
+    """Structure check: table and column names and counts only, saved as a text file on the desktop."""
+    try:
+        data = lawpalace.structure_check()
+    except lawpalace.LawPalaceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:  # unexpected (driver, PowerShell): say so, keep the app running
+        raise HTTPException(status_code=500, detail=f"הבדיקה נכשלה: {exc}")
+    report = lawpalace.write_report(data)
+    if sys.platform == "win32":
+        os.startfile(str(report))  # type: ignore[attr-defined]
+    tables = sum(len(db.get("tables") or []) for db in data["databases"])
+    return {"report": str(report), "databases": len(data["databases"]), "tables": tables,
+            "doc_folders": data["doc_folders"]}
 
 
 # ---- Windows pickers (choose a folder for the library / a program for the shelf) ----
