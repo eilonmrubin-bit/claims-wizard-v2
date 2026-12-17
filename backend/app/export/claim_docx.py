@@ -885,6 +885,7 @@ class Builder(PeriodSections, FrameworkSections):
         root, self.root_tag = _load(self.zin.read("word/document.xml").decode("utf-8"))
         self.doc = Doc(root)
         self.c = Ctx(ssot)
+        self.joint = False
         dd = self.doc
         # prototypes, taken before anything is removed
         sev_item = dd.starts("התובע עבד בשירות הנתבעת במשך")
@@ -3788,6 +3789,14 @@ class Builder(PeriodSections, FrameworkSections):
                     replace_text_in_para(p, m.group(0), "")
 
     def build(self) -> bytes:
+        self.compose()
+        return self.serialize()
+
+    def compose(self) -> None:
+        """Fill and shape the whole document in memory (self.doc). A joint claim
+        (claim_joint.py) composes each plaintiff's document and cuts it into parts.
+        In a joint claim (self.joint) the defendants' role paragraphs and the personal
+        causes are written once, in the shared parts, not in each plaintiff's chapter."""
         self.header()
         self.facts()
         self.overtime()
@@ -3805,7 +3814,7 @@ class Builder(PeriodSections, FrameworkSections):
         self.move_framework()
         parties = claim_defendants.defendants(self.c.inp)
         several = len(parties) > 1
-        if several:
+        if several and not self.joint:
             claim_defendants.insert_roles(self, parties)
         self.pension_xref()
         self.interest_lines()
@@ -3846,6 +3855,8 @@ class Builder(PeriodSections, FrameworkSections):
         self.number_remedies()
         emphasize_appendix_refs(self.doc.root)
         highlight_placeholders(self.doc.root)
+
+    def serialize(self) -> bytes:
         out = io.BytesIO()
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
             for item in self.zin.infolist():
