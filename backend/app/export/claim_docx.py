@@ -954,7 +954,7 @@ class Builder(PeriodSections, FrameworkSections):
             amount = b * rate
             yrs = exact_factor(w * rate, round(sal, 2) * scope, amount)
             unit = "שנה" if yrs == "1" else "שנים"
-            out.append(self.calc_line(f"{money(sal)} ₪{self.wage_basis(sal, 'monthly', ms)} * {yrs} {unit} * "
+            out.append(self.calc_line(f"{money(sal)} ₪{self.last_salary_basis(sal)} * {yrs} {unit} * "
                                       f"{self.scope_txt(scope)} = {money(amount)} ₪"))
         return out
 
@@ -968,7 +968,8 @@ class Builder(PeriodSections, FrameworkSections):
     def scope_txt(scope: float) -> str:
         return num(scope * 100, 4) + "%"  # 4 places, so that the line checks out (80.9524%)
 
-    def base_block(self, entries: list[tuple[float, float, float]], ref: str | None) -> list[ET.Element]:
+    def base_block(self, entries: list[tuple[float, float, float]], ref: str | None,
+                   basis_fn: Callable[[float, list], str] | None = None) -> list[ET.Element]:
         """The base of a contributions cause (severance / pension / training fund), spelled out
         (user, 16.12.2026): "שכר חודשי * חודשים * היקף משרה = בסיס", one line per run of months
         with the same salary and job scope, and the total with the appendix reference at its end.
@@ -980,11 +981,9 @@ class Builder(PeriodSections, FrameworkSections):
             return []
         total = sum(r[3] for r in rows)
         where = PERIOD if self.c.barred() else "במהלך תקופת עבודתו"
-        bases = [self.wage_basis(sal, "monthly", ms) for sal, _, _, _, ms in rows]
-        legend = "שכר חודשי (שעות * שכר שעתי) * חודשים * היקף משרה" if any(bases) else \
-            "שכר חודשי * חודשים * היקף משרה"
+        bases = [(basis_fn or (lambda v, m: self.wage_basis(v, "monthly", m)))(sal, ms) for sal, _, _, _, ms in rows]
         out = [self.item(f"שכר היסוד של התובע {where}, לפי חודשי עבודתו והיקף משרתו "
-                         f"({legend}), היה כדלהלן:")]
+                         "(שכר חודשי * חודשים * היקף משרה), היה כדלהלן:")]
         for (sal, scope, w, b, _), basis in zip(rows, bases):
             line = f"{money(sal)} ₪{basis} * {self.months_txt(w)} * {self.scope_txt(scope)} = {money(b)} ₪"
             if len(rows) == 1 and ref:
@@ -998,44 +997,70 @@ class Builder(PeriodSections, FrameworkSections):
     def _pmrs(self, months: Iterable | None = None) -> list[dict]:
         recs = self.c.s.get("period_month_records") or []
         if months is None:
-            return list(recs)
+            # the claim period's months first: the wage stated in the salary paragraph
+            from app.export.layout import month_bounds
+            return sorted(recs, key=lambda r: self.c.frac(*month_bounds(r["month"])) <= 0)
         want = {tuple(int(x) for x in m) for m in months}
         return [r for r in recs if tuple(int(x) for x in r["month"]) in want]
 
     def wage_basis(self, value: float, unit: str, months: Iterable | None = None) -> str:
-        """" (182 שעות * 41.869 ₪)" after a monthly wage, " (9.5 שעות * 41.869 ₪)" after a daily
-        one: the hours and the hourly wage it was derived from, as the Excel salary sheet
-        ("תחשיב שכר") derives it. Empty when the value is the wage as entered (a monthly salary,
-        a daily wage) or is not a month's derived wage (an average)."""
+        """How a wage in a calculation line was reached (user, 17.12.2026), as the salary
+        paragraph ("לפיכך, עמד שכרו של התובע ברוטו...") and the Excel salary sheet derive it:
+        " (182 שעות * 41.869 ₪)" after a monthly wage, " (9.5 שעות * 41.869 ₪)" after a daily
+        one; " (שכר חודשי ברוטו)" when it is the wage as paid. Empty when the value is not a
+        month's wage (an average: see avg_daily_basis / last_salary_basis)."""
         from app.export.salary_sheet import MONTHLY_HOURS
+        from app.export.claim_salary import hourly_txt
         for r in self._pmrs(months) or self._pmrs():
             typ = r.get("salary_input_type")
             if unit == "monthly":
-                if typ == "monthly":
-                    continue
                 hours, v = float(MONTHLY_HOURS), float(r.get("salary_monthly") or 0)
             else:
-                if typ in ("daily", "per_shift"):
-                    continue
                 hours, v = float(r.get("salary_day_hours") or 0), float(r.get("salary_daily") or 0)
             hourly = float(r.get("salary_hourly") or 0)
             if hours <= 0 or hourly <= 0 or abs(v - value) > 0.005 or abs(hours * hourly - value) > 0.005:
                 continue
-            # the hourly wage as the salary paragraph shows it (3 decimals when needed)
-            from app.export.claim_salary import hourly_txt
+            unit_h = float(r.get("salary_unit_hours") or 0)
+            if unit == "monthly" and typ == "monthly" and unit_h >= MONTHLY_HOURS - 1e-6:
+                return " (שכר חודשי ברוטו)"
+            if unit == "daily" and typ == "daily" and abs(unit_h - hours) < 1e-6:
+                return " (שכר יומי ברוטו)"
             return f" ({num(hours, 4)} שעות * {hourly_txt(hourly)} ₪)"
         return ""
 
+    def avg_daily_basis(self, year: int, value: float) -> str:
+        """A year's average daily wage (vacation): the months' daily wages weighted by their work
+        days, as the vacation module averages them."""
+        groups: dict[float, float] = OrderedDict()
+        for r in sorted(self._pmrs(), key=lambda r: tuple(r["month"])):
+            if int(r["month"][0]) != int(year) or not int(r.get("work_days_count") or 0):
+                continue
+            k = round(float(r.get("salary_daily") or 0), 2)
+            groups[k] = groups.get(k, 0.0) + int(r.get("work_days_count") or 0)
+        if len(groups) < 2:
+            return ""
+        days = sum(groups.values())
+        if abs(sum(v * n for v, n in groups.items()) / days - value) > 0.01:
+            return ""
+        terms = " + ".join(f"{num(n)} ימים * {money(v)} ₪" for v, n in groups.items())
+        return f" (ממוצע לפי ימי העבודה בשנה: ({terms}) ÷ {num(days)} ימים)"
+
     def last_salary_basis(self, value: float) -> str:
-        """The severance's determining wage: its hours × hourly wage, or how it was averaged."""
+        """The severance's determining wage: its hours × hourly wage, or the average of the last
+        months spelled out: "(ממוצע 11 החודשים האחרונים: (10 חודשים * 7,995.22 ₪ + ...) ÷ 11)"."""
         ls = (self.c.rr.get("severance") or {}).get("last_salary_info") or {}
         used = ls.get("pmrs_used") or []
         basis = self.wage_basis(value, "monthly", [u["month"] for u in used] or None)
         if basis:
             return basis
-        if ls.get("method") == "avg_12_months" and used and abs(float(ls.get("last_salary") or 0) - value) < 0.005:
+        if ls.get("method") == "avg_12_months" and len(used) > 1 and abs(float(ls.get("last_salary") or 0) - value) < 0.005:
+            groups: dict[float, int] = OrderedDict()
+            for u in sorted(used, key=lambda u: tuple(u["month"])):
+                k = round(float(u.get("salary_monthly") or 0), 2)
+                groups[k] = groups.get(k, 0) + 1
             n = len(used)
-            return f" (ממוצע השכר החודשי ב-{n} החודשים האחרונים)" if n > 1 else ""
+            terms = " + ".join(("חודש אחד" if c == 1 else f"{c} חודשים") + f" * {money(v)} ₪" for v, c in groups.items())
+            return f" (ממוצע השכר החודשי ב-{n} החודשים האחרונים: ({terms}) ÷ {n})"
         return ""
 
     @staticmethod
@@ -1763,9 +1788,7 @@ class Builder(PeriodSections, FrameworkSections):
         if p is not None:
             for rr in runs(p)[1:]:
                 _parent_of(p, rr).remove(rr)
-            basis = self.last_salary_basis(last_salary)
-            runs(p)[0].find(q("t")).text = (f"שכרו הקובע של התובע עמד על {money(last_salary)} ₪"
-                                            f"{basis if basis.startswith(' (ממוצע') else ''}.")
+            runs(p)[0].find(q("t")).text = f"שכרו הקובע של התובע עמד על {money(last_salary)} ₪."
         p = self.para_in(body, "משכך, זכאי התובע לפיצויי פיטורין")
         if p is not None:
             for rr in runs(p)[1:]:
@@ -1864,8 +1887,7 @@ class Builder(PeriodSections, FrameworkSections):
             ylines.append(self.calc_line(f'סה"כ: {money(full_total)} ₪'))
         ylines[-1].append(make_run(self.rpr_calc, "." if ded > 0.005 else " בתוספת ריבית והצמדה כדין."))
         new = [clone_para(p_years, [(f"כמפורט לעיל, {how} בנסיבות המזכות אותו על פי דין בפיצויי פיטורים מלאים.", rpr)]),
-               clone_para(p_years, [(f"שכרו החודשי האחרון של התובע עמד על {money(last)} ₪ ברוטו"
-                                     f"{'' if self.wage_basis(last, 'monthly') else self.last_salary_basis(last)} ומשכך, זכאי הוא בהתאם לחוק פיצויי פיטורים "
+               clone_para(p_years, [(f"שכרו החודשי האחרון של התובע עמד על {money(last)} ₪ ברוטו ומשכך, זכאי הוא בהתאם לחוק פיצויי פיטורים "
                                      "לקבלת פיצויים בשיעור (שכר קובע * שנות עבודה * היקף משרה):", rpr)]),
                *ylines]
         self.doc.insert_after(p_full, new)
@@ -2055,9 +2077,18 @@ class Builder(PeriodSections, FrameworkSections):
             for m in md:
                 b_m = sum(float(sg.get("segment_required") or 0) / float(sg.get("employer_rate"))
                           for sg in m.get("segments") or [] if float(sg.get("employer_rate") or 0) > 0) * m["_f"]
-                sal = float(m.get("salary_base") or 0) + float(m.get("recreation_component") or 0)
+                # salary_base already holds the recreation component (cleaning, training_fund module)
+                sal = float(m.get("salary_base") or 0)
                 entries.append((m["month"], sal, float(m.get("job_scope") or 0), b_m))
-            block = self.base_block(entries, self.appendix_ref("training_fund"))
+            recs = {tuple(m["month"]): float(m.get("recreation_component") or 0) for m in md}
+
+            def tf_basis(sal: float, ms: list) -> str:
+                rec = recs.get(tuple(ms[0]), 0.0) if ms else 0.0
+                if rec <= 0.005:
+                    return self.wage_basis(sal, "monthly", ms)
+                inner = self.wage_basis(sal - rec, "monthly", ms)[2:-1] or f"{money(sal - rec)} ₪"
+                return f" ({inner} + {money(rec)} ₪ רכיב הבראה)"
+            block = self.base_block(entries, self.appendix_ref("training_fund"), tf_basis)
             if block:
                 self.doc.insert_after(p, block)
                 self.doc.remove(p)
@@ -2259,7 +2290,7 @@ class Builder(PeriodSections, FrameworkSections):
         entitled = sum(b * f for b, f in terms)
         used = entitled - float(y.get("claimable_days") or 0)
         months = [r["month"] for r in self._pmrs() if int(r["month"][0]) == int(y["year"])]
-        wage = f"{money(daily)} ₪{self.wage_basis(daily, 'daily', months)}"
+        wage = f"{money(daily)} ₪{self.wage_basis(daily, 'daily', months) or self.avg_daily_basis(y['year'], daily)}"
         if not terms or abs(entitled - float(y.get("entitled_days") or 0) * cf) > 1e-6 or used < -1e-6:
             days = exact_days(float(y.get("claimable_days") or 0), daily, value)
             return self.calc_line(f"{y['year']}: {days} ימים * {wage} = {money(value)} ₪")
@@ -2899,8 +2930,11 @@ class Builder(PeriodSections, FrameworkSections):
                 lvl = b.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}") if b.tag == q("p") else None
                 if lvl is not None and lvl.get(q("val")) != "0":
                     anchor = b
-                elif b.tag == q("p") and "משכך, עמד שכרו של התובע" in ptext_all(b):
-                    anchor = b
+                elif b.tag == q("p") and ptext_all(b).startswith(("משכך, עמד שכרו של התובע", "לפיכך, עמד שכרו של התובע")):
+                    anchor = b  # the gross wage, with its items (17.12.2026)
+                    if ptext_all(b).endswith("כדלהלן:"):
+                        i += 1
+                        continue
                     break
                 else:
                     break
