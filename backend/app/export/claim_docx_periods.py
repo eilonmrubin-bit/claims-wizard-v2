@@ -363,6 +363,25 @@ class PeriodSections:
         if not tl.blocks or sal is None or pat is None:
             return
         rpr = first_rpr(sal)
+
+        def level1(proto, lines):
+            out = []
+            for x in lines:
+                item = clone_para(proto, emph_segments(x, first_rpr(proto)))
+                lvl = item.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
+                if lvl is not None:
+                    lvl.set(q("val"), "1")  # א., ב. under the lead-in
+                out.append(item)
+            return out
+
+        def wage_paras(proto) -> list:
+            """The gross wage step by step (user, 17.12.2026), in place of the values sentence."""
+            wb = self.wage_block()
+            if wb is None:
+                return []
+            lead, items = wb
+            return [clone_para(proto, emph_segments(lead, first_rpr(proto)))] + level1(proto, items)
+
         if tl.use_table:
             # an introduction to the table (user, 12.12.2026); the table shows gross values only
             # no parentheses (user, 12.12.2026)
@@ -379,12 +398,33 @@ class PeriodSections:
             parts = [text[:cut + 1], text[cut + 2:]] if cut > 0 else [text]
             intro = [clone_para(sal, [(x, rpr)]) for x in parts]
             tail = [clone_para(pat, [(self.tail_text(), first_rpr(pat))])] if self.has_overtime() else []
-            dd.insert_after(sal, intro + [self.conditions_table()] + tail)
+            dd.insert_after(sal, intro + [self.conditions_table()] + wage_paras(sal) + tail)
             dd.remove(sal, pat)
             return
+        def strip_values(lines: list[str]) -> tuple[list[str], bool]:
+            """Drop the sentence with the gross values; the wage paragraphs replace it."""
+            out, hit = [], False
+            for x in lines:
+                if x.startswith(("משכך, עמד", "לפיכך, עמד", "משכך, " + EMPH_OPEN, "לפיכך, " + EMPH_OPEN)) \
+                        or ("ושכרו ברוטו בכל שנת מס" in x and x.startswith(("משכך", "לפיכך"))):
+                    hit = True
+                    continue
+                if x.startswith("לצרכי התביעה יבסס התובע תביעתו") and " משכך, " in x:
+                    x, hit = x.split(" משכך, ")[0], True
+                out.append(x)
+            return out, hit
+
         sec = self.salary_section()
         if sec:
-            dd.insert_after(sal, [clone_para(sal, emph_segments(x, rpr)) for x in sec.before])
+            before, hit_b = strip_values(sec.before)
+            after, hit_a = strip_values(sec.after)
+            sec = SalarySection(before, sec.pattern, after)
+            # where the values were: after the pattern when they followed it, else after the salary
+            wage_after_pattern = hit_a or (sec.pattern is not None and not hit_b)
+            new_sal = [clone_para(sal, emph_segments(x, rpr)) for x in sec.before]
+            if not wage_after_pattern:
+                new_sal += wage_paras(sal)
+            dd.insert_after(sal, new_sal)
             dd.remove(sal)
             prpr = first_rpr(pat)
             block = sec.pattern or self.hours_block()
@@ -394,6 +434,8 @@ class PeriodSections:
                 ht = self.hours_text()
                 new = [clone_para(pat, [(ht, prpr)])] if ht else [copy.deepcopy(pat)]
             new += [clone_para(pat, emph_segments(x, prpr)) for x in sec.after]
+            if wage_after_pattern:
+                new += wage_paras(pat)
             dd.insert_after(pat, new)
             dd.remove(pat)
             return
@@ -410,8 +452,9 @@ class PeriodSections:
         sl = self.salary_list()
         if sl:
             lead, items, after = sl
+            after = after[:-1]  # the values sentence gives way to the wage step by step (17.12.2026)
             dd.insert_after(sal, [clone_para(sal, [(lead, rpr)])] + sub_items(sal, items)
-                            + [clone_para(sal, emph_segments(x, rpr)) for x in after])
+                            + [clone_para(sal, emph_segments(x, rpr)) for x in after] + wage_paras(sal))
             dd.remove(sal)
             sal = None
         hl = self.hours_list()
@@ -424,7 +467,7 @@ class PeriodSections:
             pat = None
         st = [self.salary_text()] if sal is not None and self.salary_text() else []
         if st:
-            dd.insert_after(sal, [clone_para(sal, [(x, rpr)]) for x in st])
+            dd.insert_after(sal, [clone_para(sal, [(x, rpr)]) for x in st] + wage_paras(sal))
             dd.remove(sal)
         block = self.hours_block() if pat is not None else None
         if block:
@@ -435,6 +478,96 @@ class PeriodSections:
         if ht:
             dd.insert_after(pat, [clone_para(pat, [(ht, first_rpr(pat))])])
             dd.remove(pat)
+
+    # ------------------------------------------------------------------ the wage, step by step
+    def wage_runs(self) -> list[dict]:
+        """The gross wages the causes are computed on (user, 17.12.2026): the period×month records
+        of the claim period, consecutive months with the same wage in one run, as the Excel
+        salary sheet ("תחשיב שכר") lists them."""
+        from app.export.layout import month_bounds as month_bounds_of
+        recs = sorted(self.c.s.get("period_month_records") or [],
+                      key=lambda r: (tuple(r["month"]), str(r.get("effective_period_id"))))
+        recs = [r for r in recs if float(r.get("salary_hourly") or 0) > 0]
+        shown = [r for r in recs if self.c.frac(*month_bounds_of(r["month"])) > 0] or recs
+
+        def key(r):
+            return (r.get("salary_input_type"), r.get("salary_input_net_or_gross"),
+                    round(float(r.get("salary_input_amount") or 0), 4), round(float(r.get("salary_gross_amount") or 0), 6),
+                    round(float(r.get("effective_amount") or 0), 6), round(float(r["salary_hourly"]), 6),
+                    round(float(r.get("salary_daily") or 0), 4), round(float(r.get("salary_monthly") or 0), 4),
+                    bool(r.get("minimum_applied")))
+        runs: list[dict] = []
+        for r in shown:
+            if runs and runs[-1]["key"] == key(r) and tuple(runs[-1]["last"]) != tuple(r["month"]):
+                runs[-1]["last"] = r["month"]
+            elif not (runs and runs[-1]["key"] == key(r)):
+                runs.append({"key": key(r), "rec": r, "first": r["month"], "last": r["month"]})
+        return runs
+
+    def wage_steps(self, r: dict) -> list[str]:
+        """One record's gross wage, as the Excel salary sheet computes it: the wage as paid
+        (grossed up when net, raised to the minimum when below it), the hourly wage, then
+        hours × hourly wage = the daily and the monthly wage."""
+        from app.export.claim_salary import E, hourly_txt
+        from app.export.salary_sheet import MONTHLY_HOURS
+        typ = r.get("salary_input_type")
+        unit = {"daily": "ליום", "hourly": "לשעה", "monthly": "לחודש", "per_shift": "למשמרת"}.get(typ, "")
+        name = {"daily": "שכר יומי", "hourly": "שכר שעתי", "monthly": "שכר חודשי", "per_shift": "שכר למשמרת"}.get(typ, "שכר")
+        fmt = hourly_txt if typ == "hourly" else money
+        amt = float(r.get("salary_input_amount") or 0)
+        gross = float(r.get("salary_gross_amount") or amt)
+        eff = float(r.get("effective_amount") or gross)
+        hourly = float(r["salary_hourly"])
+        unit_h = float(r.get("salary_unit_hours") or 0)
+        day_h = float(r.get("salary_day_hours") or 0)
+        h = hourly_txt(hourly)
+        net = r.get("salary_input_net_or_gross") == "net"
+        as_gross = bool((self.c.inp.get("alternative") or {}).get("net_as_gross"))
+        if net and not as_gross and r.get("net_to_gross_method") == "fixed_12":
+            paid = f"{money(amt)} ₪ נטו * 1.12 = {E(fmt(gross) + ' ₪')} ברוטו"
+        elif net and not as_gross and float(r.get("net_monthly_basis") or 0) > 0:
+            paid = (f"{money(amt)} ₪ נטו * {money(float(r['gross_monthly_basis']))} ₪ ÷ "
+                    f"{money(float(r['net_monthly_basis']))} ₪ (גילום לברוטו) = {E(fmt(gross) + ' ₪')} ברוטו")
+        else:
+            paid = f"{fmt(gross)} ₪" + (" נטו (נחשב כברוטו)" if net else "")
+        if r.get("minimum_applied"):
+            src = {"tariff": "השכר התעריפי בענף", "cleaning": "שכר המינימום בענף"}.get(r.get("minimum_source"), "שכר המינימום")
+            paid += f", ונוכח {src} החישוב לפי {fmt(eff)} ₪"
+        steps = []
+        if typ == "hourly":
+            if r.get("minimum_applied"):
+                steps.append(f"{name}: {paid.rsplit(f'{h} ₪', 1)[0]}{E(h + ' ₪')}")
+            elif net:
+                steps.append(f"{name}: {paid}")
+            else:
+                steps.append(f"{name}: {E(h + ' ₪')}")
+        else:
+            steps.append(f"{name}: {paid} {unit}")
+            if unit_h > 0:
+                steps.append(f"שכר שעתי: {money(eff)} ₪ ÷ {num(unit_h, 4)} שעות = {E(h + ' ₪')}")
+        if day_h > 0 and (typ != "daily" or abs(day_h - unit_h) > 1e-6):
+            steps.append(f"שכר יומי: {num(day_h, 4)} שעות * {h} ₪ = {E(money(float(r.get('salary_daily') or 0)) + ' ₪')}")
+        if typ != "monthly" or unit_h < MONTHLY_HOURS - 1e-6:
+            what = "שכר יסוד חודשי" if typ != "monthly" else "שכר יסוד חודשי למשרה מלאה"
+            steps.append(f"{what}: {MONTHLY_HOURS} שעות * {h} ₪ = {E(money(float(r.get('salary_monthly') or 0)) + ' ₪')}")
+        return steps
+
+    def wage_block(self) -> tuple[str, list[str]] | None:
+        """The lead-in and one item per run of months: "בחודשים 07.2022–11.2022 – שכר שעתי: ...;
+        שכר יומי: 9.5 שעות * 41.869 ₪ = 397.76 ₪; שכר יסוד חודשי: 182 שעות * 41.869 ₪ = 7,620.19 ₪"."""
+        runs = self.wage_runs()
+        if not runs:
+            return None
+
+        def label(a, b) -> str:
+            fa, fb = f"{int(a[1]):02d}.{int(a[0])}", f"{int(b[1]):02d}.{int(b[0])}"
+            return f"בחודש {fa}" if fa == fb else f"בחודשים {fa}–{fb}"
+        lead = "לפיכך, עמד שכרו של התובע ברוטו, שעליו מבוססת התביעה, כדלהלן:"
+        if len(runs) == 1:
+            return lead[:-len("כדלהלן:")] + "כדלהלן: " + "; ".join(self.wage_steps(runs[0]["rec"])) + ".", []
+        items = [f"{label(x['first'], x['last'])} – " + "; ".join(self.wage_steps(x["rec"]))
+                 + (";" if k < len(runs) - 1 else ".") for k, x in enumerate(runs)]
+        return lead, items
 
     def _scope_runs(self) -> list[Run]:
         return self.tl.runs(lambda b: None if b.scope is None else round(b.scope, 3))
@@ -612,6 +745,26 @@ class PeriodSections:
 
         runs = tl.runs(lambda b: wage(b)[:2])
         if not runs:
+            return
+        if any(wage(r.blocks[0])[2] for r in runs) and len(self.wage_runs()) > 1:
+            # the hourly wage changed within a period (a net wage grossed up month by month): the
+            # wages of the salary paragraph, month by month, not their average (user, 17.12.2026)
+            wr = self.wage_runs()
+
+            def when(x) -> str:
+                a, b = x["first"], x["last"]
+                fa, fb = f"{int(a[1]):02d}.{int(a[0])}", f"{int(b[1]):02d}.{int(b[0])}"
+                return f"בחודש {fa}" if fa == fb else f"בחודשים {fa}–{fb}"
+            parts = [f"{money3(float(x['rec']['salary_hourly']))} ₪ {when(x)}" for x in wr]
+            text = (f"כאמור, עמד שכרו השעתי של התובע (בניגוד לנרשם בתלוש השכר) על " + ", ".join(parts[:-1])
+                    + f" ו-{parts[-1]}, והתוספת החוקית עבור כל שעה נוספת שביצע (וסה\"כ בממוצע "
+                    f"{approx(per_day or 0, 1)} שעות בשבוע) הינה 25% משכרו השעתי.")
+            rs = runs_of(p)
+            for r in rs[1:]:
+                _parent_of(p, r).remove(r)
+            t = rs[0].find(q("t"))
+            t.text = text
+            t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
             return
         if len(runs) == 1:
             dly, hrl, avg = wage(runs[0].blocks[0])
