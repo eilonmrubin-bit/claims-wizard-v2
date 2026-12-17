@@ -77,6 +77,7 @@ from .modules.severance import compute_severance
 from .modules.recreation import compute_recreation
 from .modules.vacation import compute_vacation, apply_used_days
 from .modules.pension import compute_pension
+from .utils.pension_eligibility import PensionEligibility, compute_pension_eligibility
 from .modules.training_fund import compute_training_fund
 from .modules.travel import compute_travel
 from .modules.salary_completion import compute_salary_completion
@@ -99,6 +100,21 @@ def _credit_points_for(ssot: SSOT, year: int) -> Decimal:
         gender = getattr(ssot.input.claim_document, "plaintiff_gender", "male") if ssot.input.claim_document else "male"
         return status_credit_points(pd.worker_status, year, gender)
     return pd.tax_credit_points
+
+def _pension_eligibility(ssot: SSOT) -> PensionEligibility:
+    """pension/SKILL.md §Waiting Period, §Age: from the employment periods, the
+    "insured at start" input, the birth year and the plaintiff's gender."""
+    inp = ssot.input
+    pin = (inp.right_specific_inputs or {}).get("pension") or {}
+    gender = getattr(inp.claim_document, "plaintiff_gender", "male") if inp.claim_document else "male"
+    return compute_pension_eligibility(
+        industry=inp.industry,
+        employment_periods=inp.employment_periods or [],
+        insured_at_start=pin.get("insured_at_start") is True,
+        birth_year=inp.personal_details.birth_year if inp.personal_details else None,
+        gender=gender,
+    )
+
 
 def _partial_months(details, units: dict | None = None) -> list[PartialMonth] | None:
     """Months cut by the limitation window (0 < fraction < 1), for display (SSOT per_right.partial_months)."""
@@ -1108,6 +1124,10 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     recreation_result, entitled=False, not_entitled_reason="disabled",
                 )
 
+        # Who is entitled to pension / severance contributions and from when (waiting period,
+        # age, the industry order's first months): shared by severance and pension
+        pension_eligibility = _pension_eligibility(ssot)
+
         # Severance (nothing else reads it: skipped when the claim is switched off)
         if (ssot.input.termination_reason and ssot.period_month_records and ssot.effective_periods
                 and _right_enabled(ssot, "severance")):
@@ -1121,6 +1141,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             recreation_annual_by_month = _recreation_annual_by_month(ssot, recreation_for_other_rights)
 
             severance_result = compute_severance(
+                eligibility=pension_eligibility,
                 termination_reason=ssot.input.termination_reason,
                 industry=ssot.input.industry,
                 period_month_records=ssot.period_month_records,
@@ -1232,6 +1253,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 travel_by_month=({mb.month: mb.claim_amount for mb in travel_res.monthly_breakdown}
                                  if travel_res else None),
                 seniority_bonus_by_month=_seniority_bonus_by_month(ssot.rights_results.seniority_bonus),
+                eligibility=pension_eligibility,
             )
             ssot.rights_results.pension = pension_result
 

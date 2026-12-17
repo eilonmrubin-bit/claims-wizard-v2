@@ -33,12 +33,17 @@ def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly
         industry="general", filing=None, term=None, eps=None, patterns=None, salaries=None,
         birth=1980, prior=0, toggles=None, ded=None, rsi=None, net=False, km=None,
         lodging=None, foreman=False, tf_tiers=None, calc=None, glob=None, holiday_work=False, alt=None,
-        cleaning_supervisor=False, eve="regular", rest="saturday"):
+        cleaning_supervisor=False, eve="regular", rest="saturday", insured=True):
     """Run the pipeline. patterns: (start, end, work_days, shifts, breaks[, per_day]).
 
     holiday_work defaults to False (the app's default too, user decision 12.12.2026). eve
     defaults to "regular": these cases were computed by hand with the holiday eve worked like
-    any day of the pattern. The app's default is "as_eve_of_rest" (12.12.2026), tested below."""
+    any day of the pattern. The app's default is "as_eve_of_rest" (12.12.2026), tested below.
+
+    insured defaults to True (pension from the first day): these cases were computed before the
+    general order's 6-month waiting period was applied (17.12.2026); it is tested on its own."""
+    if insured:
+        rsi = {**(rsi or {}), "pension": {"insured_at_start": True, **((rsi or {}).get("pension") or {})}}
     eps = eps or [(start, end)]
     patterns = patterns or [(start, end, days, [shift], [])]
     salaries = salaries or [(start, end, amount, stype)]
@@ -333,7 +338,7 @@ class TestSeverance:
         assert near(amounts(s)["severance"][0], "19569.11")
 
     @pytest.mark.parametrize("industry,months,eligible", [
-        ("general", 11, False), ("general", 12, True), ("agriculture", 5, False),
+        ("general", 10, False), ("general", 11, True), ("general", 12, True), ("agriculture", 5, False),
         ("agriculture", 6, True), ("construction", 1, True),
     ])
     def test_minimum_seniority(self, industry, months, eligible):

@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from ..utils.ot_pay import full_ot_and_rest_monthly_pay
 from ..utils.pmr_weights import compute_pmr_weights
+from ..utils.pension_eligibility import FIRST_MONTHS_RATE, PensionEligibility
 from ..ssot import (
     PensionResult,
     PensionMonthData,
@@ -78,6 +79,7 @@ def compute_pension(
     recreation_annual_by_month: dict[tuple[int, int], Decimal] | None = None,
     travel_by_month: dict[tuple[int, int], Decimal] | None = None,
     seniority_bonus_by_month: dict[tuple[int, int], Decimal] | None = None,
+    eligibility: PensionEligibility | None = None,
 ) -> PensionResult:
     """Compute pension entitlement.
 
@@ -91,6 +93,8 @@ def compute_pension(
         right_toggles: Toggle settings (check pension.enabled)
         shifts, recreation_annual_by_month, travel_by_month: cleaning only, the bases of
             the §9(b) additions (OT/rest-day pay, annual recreation, travel due)
+        eligibility: waiting period / age / first-months 6% (SKILL §Waiting Period, §Age);
+            None = every employed day entitled at the table rate
 
     Returns:
         PensionResult with monthly breakdown and grand total
@@ -124,7 +128,12 @@ def compute_pension(
         ma = ma_by_month.get(m)
         job_scope = ma.job_scope if ma else Decimal("1")
         rate = _get_pension_rate(industry, year, month)
-        base_value = salary * rate * job_scope
+        frac = eligibility.fraction(m) if eligibility else Decimal("1")
+        low = eligibility.low_rate_share(m) if eligibility else Decimal("0")
+        if frac <= 0:
+            continue
+        # the entitled share of the month at the table rate, its first-months part at 6%
+        base_value = salary * job_scope * (rate * (frac - low) + FIRST_MONTHS_RATE * low)
         md = PensionMonthData(
             month=m,
             month_start=date(year, month, 1),
@@ -132,6 +141,8 @@ def compute_pension(
             job_scope=job_scope,
             pension_rate=rate,
             base_value=base_value,
+            eligible_fraction=frac,
+            first_months_share=low,
         )
         if industry == "cleaning":
             add = CLEANING_PENSION_ADDITIONS
@@ -147,6 +158,11 @@ def compute_pension(
             if seniority_bonus_by_month:
                 md.seniority_bonus_base = seniority_bonus_by_month.get(m, Decimal("0"))
                 md.seniority_bonus_addition = md.seniority_bonus_base * add["seniority_bonus"]
+        if frac < 1:
+            md.recreation_addition *= frac
+            md.ot_addition *= frac
+            md.travel_addition *= frac
+            md.seniority_bonus_addition *= frac
         md.month_value = (base_value + md.recreation_addition + md.ot_addition + md.travel_addition
                           + md.seniority_bonus_addition)
         grand_total += md.month_value
@@ -157,4 +173,8 @@ def compute_pension(
         industry=industry,
         months=result_months,
         grand_total_value=grand_total,
+        insured_at_start=eligibility.insured_at_start if eligibility else False,
+        waiting_end=eligibility.waiting_end if eligibility else None,
+        age_from=eligibility.age_from if eligibility else None,
+        first_months_end=eligibility.first_months_end if eligibility else None,
     )

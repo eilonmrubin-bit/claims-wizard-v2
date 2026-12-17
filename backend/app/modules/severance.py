@@ -17,6 +17,9 @@ from typing import Any
 
 from app.utils.ot_pay import full_ot_and_rest_monthly_pay
 from app.utils.pmr_weights import compute_pmr_weights
+
+# Fired after this many months → the §3 presumption completes the first year
+SECTION_3_MONTHS = Decimal("11")
 from app.ssot import (
     TerminationReason,
     SeverancePath,
@@ -242,6 +245,7 @@ def compute_severance(
     recreation_annual_by_month: dict[tuple[int, int], Decimal] | None = None,
     settings_path: Path | None = None,
     employer_resets: list[date] | None = None,
+    eligibility=None,
 ) -> SeveranceData:
     """Compute severance pay.
 
@@ -256,6 +260,9 @@ def compute_severance(
         shifts: List of shifts (for OT calculation in cleaning)
         recreation_annual_by_month: Dict mapping (year, month) to annual recreation value for that month
         settings_path: Optional path to settings.json
+        eligibility: PensionEligibility (utils/pension_eligibility.py): the required
+            contributions are owed only for the entitled share of each month (SKILL
+            §Waiting Period for Required Contributions)
 
     Returns:
         SeveranceData with complete calculation
@@ -293,6 +300,15 @@ def compute_severance(
         return sum(1 for r in resets if r <= ep_start)
 
     ep_group = {ep.id: group_of(ep.start) for ep in effective_periods}
+    # Severance Pay Law §3: a worker dismissed shortly before completing a year is presumed
+    # dismissed to avoid severance. Fired after 11 months or more = the presumption applies and
+    # the minimum year is treated as completed (user decision 17.12.2026, after Nevo).
+    def reaches_min(months: Decimal) -> bool:
+        if months >= Decimal(config.min_months):
+            return True
+        return (termination_reason == TerminationReason.FIRED and config.min_months == 12
+                and months >= SECTION_3_MONTHS)
+
     if resets:
         group_days: dict[int, int] = {}
         for ep in effective_periods:
@@ -300,8 +316,13 @@ def compute_severance(
             group_days[g] = group_days.get(g, 0) + (ep.end - ep.start).days + 1
         eligible_groups = {g for g, days in group_days.items()
                            if Decimal(days) / Decimal("30") >= Decimal(config.min_months)}
+        last = max(group_days)
+        if last not in eligible_groups and reaches_min(Decimal(group_days[last]) / Decimal("30")):
+            eligible_groups.add(last)
+            result.section_3_presumption = True
     else:
-        eligible_groups = {0} if total_employment_months >= Decimal(config.min_months) else set()
+        eligible_groups = {0} if reaches_min(total_employment_months) else set()
+        result.section_3_presumption = bool(eligible_groups) and total_employment_months < Decimal(config.min_months)
 
     if not eligible_groups:
         result.eligible = False
@@ -433,6 +454,8 @@ def compute_severance(
             pmr.salary_monthly * config.contribution_rate * job_scope
             * pmr_weights[(pmr.effective_period_id, month)]
         )
+        if eligibility is not None:
+            amount *= eligibility.fraction(month)
         req_base_total += amount
 
         detail = SeveranceMonthlyDetail(
