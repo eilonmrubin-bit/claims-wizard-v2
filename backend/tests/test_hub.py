@@ -14,7 +14,8 @@ from app.hub.paths import hub_dir
 from app.hub.text_extract import extract_text
 from app.main import app
 
-client = TestClient(app)
+# The wizard's own screens: a page of this server (browsers mark its requests same-origin)
+client = TestClient(app, headers={"sec-fetch-site": "same-origin"})
 
 
 @pytest.fixture(autouse=True)
@@ -114,6 +115,7 @@ def test_open_tool_passes_hub_and_client(tmp_path, monkeypatch):
     assert env["CLAIMS_WIZARD_CLIENT"] == "abc_1"
     assert env["CLAIMS_WIZARD_HUB"] == str(hub_dir())
     assert env["CLAIMS_WIZARD_URL"].startswith("http")
+    assert len(env["CLAIMS_WIZARD_KEY"]) >= 32
 
 
 def test_open_unknown_tool_is_refused():
