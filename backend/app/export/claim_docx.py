@@ -2038,7 +2038,8 @@ class Builder(PeriodSections, FrameworkSections):
                 # user, 10.12.2026: no "בהתאם לחוק חופשה שנתית..." opening here
                 for rr in runs(p)[1:]:
                     _parent_of(p, rr).remove(rr)
-                runs(p)[0].find(q("t")).text = (f"שכרו היומי של התובע בשלוש השנים האחרונות לעבודתו עמד על "
+                # redemption at the wage on termination (Annual Leave Law §13, user 17.12.2026)
+                runs(p)[0].find(q("t")).text = (f"שכרו היומי של התובע במועד סיום עבודתו עמד על "
                                                 f"{money(vals.pop())} ₪.")
             else:
                 self.doc.remove(p)

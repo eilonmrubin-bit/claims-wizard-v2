@@ -1284,7 +1284,7 @@ class TestScopeTiersHolidays:
         assert abs(sum(tiers) - total) < 0.05 and all("שולם בעדן" in p for p in ps[k + 1:k + 1 + len(tiers)])
 
     def test_vacation_daily_salary_sentence(self):
-        assert any(p.startswith("שכרו היומי של התובע בשלוש השנים האחרונות לעבודתו עמד על ") for p in self._ps())
+        assert any(p.startswith("שכרו היומי של התובע במועד סיום עבודתו עמד על ") for p in self._ps())
 
 
 class TestDismissalComponents:

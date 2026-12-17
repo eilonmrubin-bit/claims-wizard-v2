@@ -390,6 +390,11 @@ class FrameworkSections:
             if ind == "cleaning":
                 return (f"{lead}, זכאי עובד לדמי הבראה מיום עבודתו הראשון, ללא תקופת המתנה, ומספר ימי ההבראה נקבע "
                         f"לפי ותקו. משכך, {self._fw_when()} היה התובע זכאי לימי הבראה כדלהלן: {per}.")
+            if ind in ("agriculture", "gardening"):
+                # order 2001 §32(ד) (user decision 17.12.2026)
+                return (f"{lead}, בששת החודשים הראשונים לעבודתו (עובד זמני) זכאי עובד ל-3% משכרו הרגיל במקום "
+                        "דמי הבראה, ומהחודש השביעי, כעובד קבוע, הוא זכאי לדמי הבראה ללא תקופת המתנה, ומספר ימי "
+                        f"ההבראה נקבע לפי ותקו. משכך, {self._fw_when()} היה התובע זכאי לימי הבראה כדלהלן: {per}.")
             basis = " " + SENIORITY_BASIS[ind] if ind in SENIORITY_BASIS else " לפי הוותק"
             return (f"{lead}, מספר ימי ההבראה נקבע{basis}. משכך, {self._fw_when()} היה התובע זכאי לימי הבראה "
                     f"כדלהלן: {per}.")
@@ -421,6 +426,11 @@ class FrameworkSections:
                  float(y.get("weighted_base_days") or 0)) for y in vac]
         per = self._fw_per_year(rows, "ימי חופשה", lambda a, b: f"בשנים {a[0].year}–{b[0].year}")
         tail = f"{who}{self._fw_when()} היה {'' if who else 'התובע '}זכאי לימי חופשה כדלהלן: {per}."
+        # Annual Leave Law §3(ב)-(ג) and §13 (user decision 17.12.2026)
+        if any(y.get("partial_fraction") is not None and float(y["partial_fraction"]) < 1 for y in vac):
+            tail += (" בשנה שבה עבד התובע פחות מ-200 ימים, או פחות מ-240 ימים כשלא הועסק כל השנה, זכאי הוא לחלק "
+                     f"יחסי מימי החופשה, וחלק של יום אינו בא במניין (סעיף 3(ב)-(ג) ל{LAWS['vacation']}).")
+        tail += f" פדיון החופשה מחושב לפי שכרו של התובע במועד סיום עבודתו (סעיף 13 ל{LAWS['vacation']})."
         if ind in VACATION_SRC:
             basis = " " + SENIORITY_BASIS[ind] if ind in SENIORITY_BASIS else " לפי הוותק"
             law = "" if ind in ("construction", "cleaning") else f", ובכל מקרה לא פחות מהקבוע ב{LAWS['vacation']}"
