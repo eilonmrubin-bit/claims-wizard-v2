@@ -615,7 +615,8 @@ class PeriodMonthRecord:
     # SKILL, user decision 11.12.2026). "tariff" when it is higher than the national minimum.
     # Cleaning: the industry minimum wage (cleaning-minimum-wage SKILL, user decision
     # 12.12.2026), "cleaning" only when it is higher than the national minimum.
-    minimum_source: str = "national"  # "national" | "tariff" | "cleaning"
+    minimum_source: str = "national"  # "national" | "youth" | "tariff" | "cleaning"
+    minimum_youth_factor: Decimal | None = None  # youth minimum share (70/75/83%) when the worker was under 18
     tariff_grade: int | None = None
     tariff_monthly: Decimal | None = None  # full-time monthly tariff of the month
     # Cleaning industry minimum of the month (full-time monthly and hourly), None elsewhere
@@ -1121,6 +1122,7 @@ class PensionMonthData:
     # share paid at the industry order's 6% (agriculture, gardening, metal, garages, first 6 months)
     eligible_fraction: Decimal = Decimal("1")
     first_months_share: Decimal = Decimal("0")
+    wage_ceiling: Decimal | None = None  # general order: the average wage, when it capped the insured wage
     month_value: Decimal = Decimal("0")  # base_value + the additions (both already × eligible_fraction)
 
 

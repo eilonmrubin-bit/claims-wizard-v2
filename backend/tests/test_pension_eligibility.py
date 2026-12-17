@@ -88,3 +88,30 @@ def test_section_3_not_for_resignation():
     s = run(date(2024, 1, 1), date(2024, 11, 30), amount=10000, stype="monthly",
             filing=date(2025, 6, 1), term="resigned_as_fired")
     assert s.rights_results.severance.eligible is False
+
+
+def test_wage_ceiling_general_order_only():
+    from app.utils.pension_eligibility import average_wage, compute_pension_eligibility
+    from decimal import Decimal
+    from types import SimpleNamespace as NS
+    p = [NS(start=date(2025, 1, 1), end=date(2025, 12, 31))]
+    gen = compute_pension_eligibility("general", p, insured_at_start=True)
+    assert gen.wage_ceiling((2025, 6)) == Decimal("13316")
+    assert gen.wage_ceiling((2026, 2)) == Decimal("13769")
+    con = compute_pension_eligibility("construction", p)
+    assert con.wage_ceiling((2025, 6)) is None
+    assert average_wage(date(2019, 7, 1)) == Decimal("10273")
+
+
+def test_wage_ceiling_caps_general_pension():
+    # monthly 20,000 in 2025, general industry, insured at start → base capped at 13,316
+    s = run(date(2025, 1, 1), date(2025, 12, 31), amount=20000, stype="monthly",
+            filing=date(2026, 1, 1))
+    june = next(m for m in s.rights_results.pension.months if m.month == (2025, 6))
+    assert june.wage_ceiling == D("13316")
+    assert near(june.base_value, D("13316") * june.pension_rate)
+    # construction: no ceiling
+    c = run(date(2025, 1, 1), date(2025, 12, 31), amount=20000, stype="monthly",
+            industry="construction", filing=date(2026, 1, 1))
+    cj = next(m for m in c.rights_results.pension.months if m.month == (2025, 6))
+    assert cj.wage_ceiling is None and cj.base_value > D("13316") * cj.pension_rate

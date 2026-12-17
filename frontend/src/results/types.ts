@@ -645,6 +645,7 @@ export interface PeriodMonthRecord {
   minimum_applied: boolean;
   /** Construction: "tariff" when the order's tariff wage (industry minimum) was higher */
   minimum_source?: string;
+  minimum_youth_factor?: number | string | null;
   tariff_grade?: number | null;
   tariff_monthly?: number | null;
   industry_min_monthly?: number | null;

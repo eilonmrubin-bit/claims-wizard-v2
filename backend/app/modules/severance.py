@@ -450,10 +450,11 @@ def compute_severance(
         # month_required_base = salary_monthly × contribution_rate × job_scope
         # Note: uses actual salary_monthly, NOT last_salary
         # (job_scope already reflects partial months naturally)
-        amount = (
-            pmr.salary_monthly * config.contribution_rate * job_scope
-            * pmr_weights[(pmr.effective_period_id, month)]
-        )
+        insured = pmr.salary_monthly * job_scope
+        ceiling = eligibility.wage_ceiling(month) if eligibility is not None else None
+        if ceiling is not None and insured > ceiling:
+            insured = ceiling  # general pension order: up to the average wage in the economy
+        amount = insured * config.contribution_rate * pmr_weights[(pmr.effective_period_id, month)]
         if eligibility is not None:
             amount *= eligibility.fraction(month)
         req_base_total += amount

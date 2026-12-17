@@ -138,6 +138,18 @@ The claim does not cite case law (user, 17.12.2026). The principle and the rulin
 
 ---
 
+## §Wage Ceiling (תקרת שכר) — user decision 17.12.2026
+
+The general pension order insures the wage up to the average wage in the economy (National Insurance Law §2, "קצבאות" column, published by the NII every 1 January; data/average_wage.csv, 2006–2026). It applies only in the industries governed by the general order (general, halls, wood, wood_large, metal >20 → general). Industry orders that insure from the first day (construction, cleaning, agriculture, gardening, metal, garages) have no ceiling.
+
+```
+insured = salary_monthly × job_scope
+if general-order industry and insured > average_wage(month): insured = average_wage(month)
+base_value = insured × rate (× eligibility shares)
+```
+
+The same cap applies to the employer's severance contributions under the order (severance required contributions). `PensionMonthData.wage_ceiling` = the average wage when it capped the month (None otherwise). Excel/claim show the capped wage at full scope.
+
 ## §Salary Basis
 
 Use `salary_monthly` from `period_month_records`:

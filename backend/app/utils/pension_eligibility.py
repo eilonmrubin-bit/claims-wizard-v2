@@ -30,6 +30,27 @@ AGE_BY_INDUSTRY: dict[str, tuple[int, int] | None] = {
     "garages": None, "metal": (18, 18),
 }
 WAITING_MONTHS = 6
+# The general pension order insures the wage up to the average wage in the economy
+# (National Insurance Law §2, the "קצבאות" column, btl.gov.il; data/average_wage.csv).
+# Industry orders that insure from the first day carry no such ceiling.
+_AVERAGE_WAGE: list[tuple[date, Decimal]] | None = None
+
+
+def average_wage(on: date) -> Decimal | None:
+    """The average wage in the economy in force on a day (None before the table)."""
+    global _AVERAGE_WAGE
+    if _AVERAGE_WAGE is None:
+        import csv
+        from pathlib import Path
+        path = Path(__file__).resolve().parent.parent.parent / "data" / "average_wage.csv"
+        with open(path, encoding="utf-8") as f:
+            _AVERAGE_WAGE = sorted((date.fromisoformat(r["effective_date"]), Decimal(r["monthly"]))
+                                   for r in csv.DictReader(f))
+    value = None
+    for d, v in _AVERAGE_WAGE:
+        if d <= on:
+            value = v
+    return value
 
 
 def _add_months(d: date, months: int) -> date:
@@ -57,6 +78,14 @@ class PensionEligibility:
     # (year, month) → share of the month's employed days at the industry's 6% (first months)
     first_months_share: dict[tuple[int, int], Decimal] = field(default_factory=dict)
 
+    # general-order industries: the insured wage is capped at the average wage
+    wage_ceiling_applies: bool = False
+
+    def wage_ceiling(self, month: tuple[int, int]) -> Decimal | None:
+        if not self.wage_ceiling_applies:
+            return None
+        return average_wage(date(month[0], month[1], 1))
+
     def fraction(self, month: tuple[int, int]) -> Decimal:
         return self.fraction_by_month.get(month, Decimal("1"))
 
@@ -72,7 +101,8 @@ def compute_pension_eligibility(
     gender: str | None = "male",
 ) -> PensionEligibility:
     """Entitled share of every employed month (see the module docstring)."""
-    el = PensionEligibility(industry=industry, insured_at_start=insured_at_start)
+    el = PensionEligibility(industry=industry, insured_at_start=insured_at_start,
+                            wage_ceiling_applies=industry not in DAY_ONE_INDUSTRIES)
     periods = sorted((p for p in employment_periods if p.start and p.end), key=lambda p: p.start)
     if not periods:
         return el

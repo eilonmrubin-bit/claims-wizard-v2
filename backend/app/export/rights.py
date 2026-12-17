@@ -546,8 +546,20 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
                 f += f"+{L['n']}{r}*(" + "+".join(f"{L[c]}{r}" for c, _ in shown_adds) + ")"
         return f
 
+    def insured(it):
+        # general order: a wage above the average wage is insured up to it (shown as the
+        # month's salary at full scope, so salary × scope × rate stays the month's value)
+        if it.get("wage_ceiling") is not None:
+            return it["wage_ceiling"], 1
+        return it["salary_monthly"], it["job_scope"]
+
+    if any(it.get("wage_ceiling") is not None for it in p["months"]):
+        method.append("צו ההרחבה הכללי: ההפרשה היא על השכר עד גובה השכר הממוצע במשק. בחודשים שבהם השכר "
+                      "(לפי היקף המשרה) עלה עליו, מוצג בעמודת השכר השכר הממוצע במשק, בהיקף משרה מלא.")
+
     def row_values(it):
-        v = {"salary": it["salary_monthly"], "scope": it["job_scope"], "rate": it["pension_rate"]}
+        sal, scope = insured(it)
+        v = {"salary": sal, "scope": scope, "rate": it["pension_rate"]}
         if has_adds:
             v.update({c: it.get(k) or 0 for c, k in shown_adds})
         return v
@@ -555,7 +567,7 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
     rs, full, claim = _monthly_grouped_sheet(
         wb, ctx, right_id="pension", name="פנסיה", title="הפרשות לפנסיה",
         method=method, items=p["months"], lim_type="general", value_cols=value_cols,
-        key=lambda it: (it["salary_monthly"], it["job_scope"], it["pension_rate"])
+        key=lambda it: insured(it) + (it["pension_rate"],)
         + tuple(it.get(k) or 0 for k in adds),
         amount_formula=amount_formula, row_values=row_values,
         full_of=lambda it: it["month_value"])

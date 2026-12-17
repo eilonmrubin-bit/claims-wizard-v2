@@ -898,6 +898,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         residency=ssot.input.personal_details.residency,
                         credit_points=_credit_points_for(ssot, pmr.month[0]),
                         net_to_gross_method=ssot.input.personal_details.net_to_gross_method,
+                        birth_year=ssot.input.personal_details.birth_year or None,
                     )
                     pmr.salary_input_net_or_gross = ep.salary_net_or_gross  # as entered
 
