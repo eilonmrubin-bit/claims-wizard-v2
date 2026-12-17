@@ -72,6 +72,9 @@ export const hub = {
   openDocument: (path: string) => call('/hub/documents/open', json('POST', { path })),
   clients: () => call<{ clients: { case_id: string; case_name: string }[] }>('/hub/clients').then((r) => r.clients),
   accessLog: () => call<{ entries: AccessLogEntry[] }>('/hub/access-log?limit=100').then((r) => r.entries),
+  lawpalace: () => call<{ path: string; exists: boolean }>('/hub/lawpalace'),
+  saveLawpalace: (path: string) => call<{ path: string; exists: boolean }>('/hub/lawpalace', json('PUT', { path })),
+  checkLawpalace: () => call<{ report: string; databases: number; tables: number; doc_folders: number }>('/hub/lawpalace/check', { method: 'POST' }),
   pick: (kind: 'folder' | 'program') => call<{ path: string | null }>('/hub/pick', json('POST', { kind })).then((r) => r.path),
 };
 
