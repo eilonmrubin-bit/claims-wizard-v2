@@ -13,7 +13,9 @@ export interface LibraryStatus {
   last_indexed: string | null; running: boolean; error: string | null;
 }
 export interface SearchHit {
-  kind: 'client' | 'document';
+  kind: 'client' | 'document' | 'folder';
+  documents?: number;
+  terms?: string[];
   title: string;
   case_id?: string;
   subtitle?: string;
@@ -53,7 +55,12 @@ export const hub = {
     call<{ roots: LibraryRoot[] }>('/hub/library/roots', json('PUT', { roots })).then((r) => r.roots),
   status: () => call<LibraryStatus>('/hub/library/status'),
   refresh: () => call<{ started: boolean }>('/hub/library/refresh', { method: 'POST' }),
-  search: (q: string) => call<{ results: SearchHit[]; marks: [string, string] }>(`/hub/search?q=${encodeURIComponent(q)}`),
+  search: (q: string, kind?: 'folders') =>
+    call<{ results: SearchHit[]; marks: [string, string] }>(`/hub/search?q=${encodeURIComponent(q)}${kind ? `&kind=${kind}` : ''}`),
+  industries: () => call<{ industries: { id: string; name: string; terms: string[] }[] }>('/hub/industries').then((r) => r.industries),
+  searchIndustry: (industry: string) =>
+    call<{ results: SearchHit[] }>(`/hub/search/industry?industry=${encodeURIComponent(industry)}`).then((r) => r.results),
+  openFolder: (path: string) => call('/hub/folders/open', json('POST', { path })),
   openDocument: (path: string) => call('/hub/documents/open', json('POST', { path })),
   pick: (kind: 'folder' | 'program') => call<{ path: string | null }>('/hub/pick', json('POST', { kind })).then((r) => r.path),
 };

@@ -37,7 +37,7 @@ CASES_DIR = Path(__file__).parent.parent / "data" / "cases"
 # several MB. Each entry is trusted only while its file's size and modification time
 # are unchanged; anything else is read again. Deleting the index is always safe.
 INDEX_FILENAME = ".index.json"
-_INDEX_FORMAT = 1
+_INDEX_FORMAT = 2  # 2: summaries hold the industry (library search by industry)
 _index_lock = threading.Lock()
 
 # Marker for stored results that no longer match the input (edited after calculating)
@@ -423,6 +423,7 @@ def _summarize(data: dict[str, Any]) -> dict[str, Any]:
         "created_at": _as_str(data.get("created_at")),
         "has_results": bool(_as_dict(data.get("cache")).get("ssot")),
         "input_hash": compute_input_hash(input_data),
+        "industry": _as_str(input_data.get("industry")) or None,
     }
 
 

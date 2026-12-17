@@ -154,11 +154,33 @@ def put_roots(body: dict = Body(...)) -> dict:
 @router.get("/search")
 def search(q: str = Query("", max_length=200), kind: str | None = Query(None),
            limit: int = Query(50, ge=1, le=200)) -> dict:
-    if kind not in (None, "clients", "documents"):
-        raise HTTPException(status_code=400, detail="kind must be clients or documents")
+    """kind: None (clients + documents, names and text), "clients", "documents", or "folders"
+    (folder names only, one result per case folder, never document text)."""
+    if kind not in (None, "clients", "documents", "folders"):
+        raise HTTPException(status_code=400, detail="kind must be clients, documents or folders")
     refresh_clients()
-    return {"query": q, "results": library.search(q, limit=limit, kind=kind),
+    if kind == "folders":
+        results = library.search(q, limit=limit, kind="clients") + library.search_folders(q, limit=limit)
+    else:
+        results = library.search(q, limit=limit, kind=kind)
+    return {"query": q, "results": results,
             "marks": [library.SNIPPET_OPEN, library.SNIPPET_CLOSE]}
+
+
+@router.get("/industries")
+def get_industries() -> dict:
+    """Industries that can be searched, with the words that point to each."""
+    return {"industries": [{"id": k, "name": v["name"], "terms": v["terms"]}
+                           for k, v in library.industry_terms().items()]}
+
+
+@router.get("/search/industry")
+def search_by_industry(industry: str = Query(..., max_length=40), limit: int = Query(50, ge=1, le=200)) -> dict:
+    refresh_clients()
+    try:
+        return {"industry": industry, "results": library.search_industry(industry, limit=limit)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.get("/clients")
@@ -183,6 +205,18 @@ def get_client(case_id: str) -> dict:
         "input": result.input,
         "documents": library.client_documents(case_id),
     }
+
+
+@router.post("/folders/open")
+def open_folder(body: dict = Body(...)) -> dict:
+    """Open a folder in File Explorer. Only folders under the library's chosen folders."""
+    path = body.get("path")
+    if not isinstance(path, str) or not library.is_known_folder(path):
+        raise HTTPException(status_code=404, detail="התיקייה לא נמצאה במאגר.")
+    if sys.platform != "win32":
+        raise HTTPException(status_code=501, detail="פתיחת תיקיות זמינה רק ב-Windows.")
+    os.startfile(path)  # type: ignore[attr-defined]
+    return {"opened": path}
 
 
 @router.post("/documents/open")
