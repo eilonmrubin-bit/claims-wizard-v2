@@ -128,6 +128,7 @@ def _years_by_continuous_employment(
     waiting_period: bool,
     seniority_basis: str,
     prior_industry_years: Decimal,
+    waive_last: bool = False,
 ) -> tuple[list[EmploymentYear], list[int], list[str]]:
     """Employment years of every continuous employment, with their table rows.
 
@@ -141,7 +142,8 @@ def _years_by_continuous_employment(
     reasons: list[str] = []
     industry_months_before = 0  # whole months of earlier continuous employments
     number = 0
-    for group in split_continuous(employment_periods):
+    groups = split_continuous(employment_periods)
+    for gi, group in enumerate(groups):
         employed = _employed_day_map(group)
         v_start = employed[0]
         v_end = v_start + timedelta(days=len(employed) - 1)
@@ -150,7 +152,9 @@ def _years_by_continuous_employment(
             return employed[(v - v_start).days]
 
         completed_year = v_end >= _add_years(v_start, 1) - timedelta(days=1)
-        if waiting_period and not completed_year:
+        # waive_last: fired after 11+ months, the year presumed completed (§3 presumption,
+        # user decision 17.12.2026, per-case toggle)
+        if waiting_period and not completed_year and not (waive_last and gi == len(groups) - 1):
             reasons.append("תקופת העסקה פחות משנה")
         else:
             if seniority_basis == "industry":
@@ -329,6 +333,31 @@ def _compute_segments(
     return merged
 
 
+def _last_group_short(employment_periods: list[EmploymentPeriod]) -> bool:
+    """The last continuous employment is shorter than a year (the waiver was used)."""
+    group = split_continuous(employment_periods)[-1]
+    employed = _employed_day_map(group)
+    v_start = employed[0]
+    v_end = v_start + timedelta(days=len(employed) - 1)
+    return v_end < _add_years(v_start, 1) - timedelta(days=1)
+
+
+def _drop_temp_months(
+    years: list[EmploymentYear], rows: list[int], temp_months: int,
+    employment_periods: list[EmploymentPeriod],
+) -> tuple[list[EmploymentYear], list[int]]:
+    """Agriculture/gardening §32(ד): the first year of the employment loses its first
+    temp_months months (temporary work); the rest of it is a partial year."""
+    first = years[0]
+    whole = first.whole_months - temp_months
+    if whole <= 0:
+        return years[1:], rows[1:]
+    start = _add_months(min(p.start for p in employment_periods), temp_months)
+    years = [EmploymentYear(year_number=first.year_number, start=max(start, first.start), end=first.end,
+                            is_partial=True, whole_months=whole)] + years[1:]
+    return years, rows
+
+
 def compute_recreation(
     employment_periods: list[EmploymentPeriod],
     total_seniority_years: Decimal,
@@ -339,6 +368,8 @@ def compute_recreation(
     get_all_effective_dates: Callable[[str], list[date]] | None = None,
     waiting_period: bool = True,
     seniority_basis: str = "industry",
+    waive_last_waiting: bool = False,
+    temp_months: int = 0,
 ) -> RecreationResult:
     """Compute recreation pay entitlement.
 
@@ -353,6 +384,10 @@ def compute_recreation(
         waiting_period: Industry toggle. False → no 1-year waiting period (e.g. cleaning)
         seniority_basis: "industry" → prior industry seniority counts toward the table row;
             "employer" → only seniority at this employer (prior seniority ignored)
+        waive_last_waiting: the last continuous employment needs no waiting year (fired
+            after 11+ months, the §3 presumption; per-case toggle, SKILL §Dismissal Near a Year)
+        temp_months: agriculture/gardening §32(ד): the first N months are temporary work (paid
+            as a share of the wage by the pipeline), recreation days start after them
 
     Returns:
         RecreationResult with all calculation details
@@ -370,7 +405,14 @@ def compute_recreation(
     # table row from 1). Industry seniority is never reset.
     employment_years, seniority_rows, reasons = _years_by_continuous_employment(
         employment_periods, waiting_period, seniority_basis, total_seniority_years,
+        waive_last=waive_last_waiting,
     )
+    result.near_year_presumption = bool(waive_last_waiting and waiting_period
+                                        and _last_group_short(employment_periods))
+    if temp_months and employment_years:
+        employment_years, seniority_rows = _drop_temp_months(
+            employment_years, seniority_rows, temp_months, employment_periods)
+        result.temp_months_end = _add_months(min(p.start for p in employment_periods), temp_months)
     if not employment_years:
         result.entitled = False
         result.not_entitled_reason = reasons[0] if reasons else "תקופת העסקה פחות משנה"

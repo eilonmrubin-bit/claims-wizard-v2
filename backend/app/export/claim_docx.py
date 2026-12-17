@@ -1990,6 +1990,15 @@ class Builder(PeriodSections, FrameworkSections):
                         f"({dd_(exact_days(v / dv, dv, v))} * {money(dv)} ₪)" for dv, v in parts) + f" = {money(val)} ₪"))
                 else:
                     lines.append(self.calc_line(head + f"{days_txt(days)} = {money(val)} ₪"))
+            # agriculture / gardening temporary worker: a share of the wage instead of recreation
+            temp = 0.0
+            for t in rc.get("temp_pay_months") or []:
+                ty, tm = int(t["month"][0]), int(t["month"][1])
+                temp += float(t.get("amount") or 0) * c.frac(date(ty, tm, 1), date(ty, tm, monthrange(ty, tm)[1]))
+            if temp >= 0.005:
+                rate = float((rc.get("temp_pay_months") or [{}])[0].get("rate") or 0) * 100
+                lines.append(self.calc_line(
+                    f"תקופת עובד זמני (ששת החודשים הראשונים): {rate:g}% משכרו הרגיל = {money(temp)} ₪"))
             lines += self.totals("recreation", suffix=" בתוספת ריבית והצמדה כדין.")
             self.doc.insert_after(p, lines)
             self.doc.remove(p)

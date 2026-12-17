@@ -408,10 +408,21 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
         return None
     rs = RightSheet(wb, "הבראה", "דמי הבראה", ctx)
     rec_note = seniority_note(ctx, _claimed_seniority(ctx, rc["years"], "general"), rc.get("seniority_basis"), "general")
-    rs.header([
+    temp = rc.get("temp_pay_months") or []
+    method = [
         "לכל שנת עבודה: ימי הבראה לפי הוותק × החלק היחסי של השנה × היקף המשרה הממוצע × ערך יום הבראה.",
         "כאשר ערך יום ההבראה השתנה במהלך השנה, השנה מחולקת לשורות, וכל שורה מציגה את חלקה בשנה בהתאם לשינוי הערך היומי.",
-    ] + ([rec_note] if rec_note else []), ctx.lim_line("general"))
+    ] if rc["years"] else []
+    if temp:
+        rate = float(temp[0]["rate"])
+        method.append(f"עובד זמני (ששת החודשים הראשונים): {rate * 100:g}% מהשכר החודשי הרגיל לכל חודש, במקום "
+                      "דמי הבראה; מהחודש השביעי עובד קבוע, ללא שנת המתנה (שנת העבודה הראשונה בחלק היחסי).")
+    if rc.get("near_year_presumption"):
+        method.append("התובע פוטר לאחר 11 חודשי עבודה ומעלה: חזקה כי פוטר כדי למנוע ממנו את זכויות השנה, "
+                      "ולכן לא הופעלה שנת ההמתנה.")
+    rs.header(method + ([rec_note] if rec_note else []), ctx.lim_line("general"))
+    if not rc["years"]:
+        return _recreation_temp_only(rs, ctx, rc, temp)
     # "שנת ותק" only when it differs from the work year (industry seniority, a reset)
     sen_label = "ותק ענפי" if rc.get("seniority_basis") == "industry" else "שנת ותק"
     sen_cols = [Col("sen", sen_label, 7, FMT_INT)] if any(
@@ -438,6 +449,15 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
                              "ימים בשנה"), seniority_tiers(
             [(r.min_years, r.max_years, r.days_per_year) for r in table if r.industry == ind], min(yrs), max(yrs)))
     full = claim = 0.0
+    for t in temp:
+        ms, me = month_bounds(t["month"])
+        fr = ctx.frac(ms, me)
+        rs.add({"yn": None, "from": ms, "to": me, "sen": None, "part": None, "scope": None, "days": None,
+                "value": t["monthly_wage"],
+                "amount": (lambda q: lambda r, L: f"={L['value']}{r}*{q!r}")(float(t["rate"])),
+                "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
+        full += t["amount"]
+        claim += t["amount"] * fr
     for y in rc["years"]:
         ys, ye = d(y["year_start"]), d(y["year_end"])
         fr = ctx.frac(ys or ye, ye)
@@ -455,6 +475,26 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
         full += y["entitled_value"]
         claim += y["entitled_value"] * fr
     rs.totals("yn")
+    rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction("recreation"))
+    rs.check = ("recreation", full, claim)
+    rs.finish(landscape=True)
+    return rs
+
+
+def _recreation_temp_only(rs: RightSheet, ctx: Ctx, rc: dict, temp: list) -> RightSheet:
+    """Agriculture/gardening worker of up to 6 months: only the temporary worker's share."""
+    rs.table([Col("from", "מחודש", 13, FMT_DATE), Col("value", "שכר חודשי (₪)", 12, FMT_MONEY),
+              Col("amount", "סכום (₪)", 13, FMT_MONEY, total=True)] + lim_col("general"))
+    full = claim = 0.0
+    for t in temp:
+        ms, me = month_bounds(t["month"])
+        fr = ctx.frac(ms, me)
+        rs.add({"from": ms, "value": t["monthly_wage"],
+                "amount": (lambda q: lambda r, L: f"={L['value']}{r}*{q!r}")(float(t["rate"])),
+                "frac": fr, "claim": claim_formula("amount")}, shade=fr == 0)
+        full += t["amount"]
+        claim += t["amount"] * fr
+    rs.totals("from")
     rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction("recreation"))
     rs.check = ("recreation", full, claim)
     rs.finish(landscape=True)
