@@ -167,6 +167,22 @@ def search(q: str = Query("", max_length=200), kind: str | None = Query(None),
             "marks": [library.SNIPPET_OPEN, library.SNIPPET_CLOSE]}
 
 
+@router.get("/industries")
+def get_industries() -> dict:
+    """Industries that can be searched, with the words that point to each."""
+    return {"industries": [{"id": k, "name": v["name"], "terms": v["terms"]}
+                           for k, v in library.industry_terms().items()]}
+
+
+@router.get("/search/industry")
+def search_by_industry(industry: str = Query(..., max_length=40), limit: int = Query(50, ge=1, le=200)) -> dict:
+    refresh_clients()
+    try:
+        return {"industry": industry, "results": library.search_industry(industry, limit=limit)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @router.get("/clients")
 def get_clients() -> dict:
     refresh_clients()

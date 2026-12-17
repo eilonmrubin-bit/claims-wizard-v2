@@ -281,3 +281,32 @@ def test_search_by_case_folder_name_only(tmp_path, monkeypatch):
     monkeypatch.setattr(hub_api.sys, "platform", "win32")
     assert client.post("/hub/folders/open", json={"path": hits[0]["path"]}).status_code == 200
     assert client.post("/hub/folders/open", json={"path": str(tmp_path)}).status_code == 404
+
+
+def test_search_by_industry_lists_cases(tmp_path):
+    root = tmp_path / "LP"
+    halls1 = root / "2023" / "סמיר כהן נגד אולמי הדקל"
+    halls2 = root / "2024" / "ראמי עודה"
+    build = root / "2024" / "יוסף לוי"
+    for d in (halls1, halls2, build):
+        d.mkdir(parents=True)
+    (halls1 / "כתב תביעה.txt").write_text("התובע עבד כמלצר באולם האירועים", encoding="utf-8")
+    (halls1 / "תצהיר.txt").write_text("עבודה בגן אירועים", encoding="utf-8")
+    (halls2 / "מכתב.txt").write_text("קייטרינג ואירועים", encoding="utf-8")
+    (build / "כתב תביעה.txt").write_text("התובע עבד כטפסן באתר בנייה", encoding="utf-8")
+    library.set_roots([str(root)])
+    library.index_documents()
+    case = _input("עלי", "חסן")
+    case["industry"] = "halls"
+    cases.save_case("h1", case)
+
+    hits = client.get("/hub/search/industry", params={"industry": "halls"}).json()["results"]
+    assert [(h["kind"], h.get("case_id") or h["title"]) for h in hits] == [
+        ("client", "h1"), ("folder", "סמיר כהן נגד אולמי הדקל"), ("folder", "ראמי עודה")]
+    assert hits[1]["documents"] == 2
+    assert "מלצר" in hits[1]["terms"]
+    built = client.get("/hub/search/industry", params={"industry": "construction"}).json()["results"]
+    assert [h["title"] for h in built] == ["יוסף לוי"]
+    assert client.get("/hub/search/industry", params={"industry": "nothing"}).status_code == 400
+    names = [i["name"] for i in client.get("/hub/industries").json()["industries"]]
+    assert "אולמות וגני אירועים" in names

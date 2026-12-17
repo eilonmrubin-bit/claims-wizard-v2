@@ -84,6 +84,7 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 | `GET /hub/tools` / `PUT /hub/tools` | מדף הכלים |
 | `POST /hub/tools/{id}/open` `{"client_id"?}` | פתיחת כלי רשום |
 | `GET /hub/search?q=&kind=clients\|documents\|folders&limit=` | חיפוש (`folders` = רק שמות תיקיות, תיק אחד לכל תוצאה); קטע ההתאמה מסומן `[[ ]]` (`marks` בתשובה) |
+| `GET /hub/industries`, `GET /hub/search/industry?industry=` | תיקים לפי ענף: לקוחות האשף עם אותו `industry` + תיקיות תיק (התיקייה הראשונה מתחת לשורש שאינה תיקיית שנה) שיש בהן מסמכים עם מילות הענף (`app/hub/industry_terms.py`, אוצר מילים בלבד, לא כללים משפטיים) |
 | `GET /hub/clients` | כל הלקוחות + מספר המסמכים המשויכים |
 | `GET /hub/clients/{case_id}` | הקלט השמור של הלקוח (SSOT.input) + המסמכים שלו |
 | `GET /hub/library/status`, `POST /hub/library/refresh` | מצב המאגר / עדכון ברקע |
