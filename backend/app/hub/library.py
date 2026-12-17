@@ -476,3 +476,69 @@ def search(query: str, limit: int = 50, kind: str | None = None) -> list[dict]:
 def is_known_document(path: str) -> bool:
     with closing(connect()) as conn:
         return conn.execute("SELECT 1 FROM documents WHERE path=?", (path,)).fetchone() is not None
+
+
+def _norm(text: str) -> str:
+    return text.casefold()
+
+
+def search_folders(query: str, limit: int = 50) -> list[dict]:
+    """Folders whose name holds every word of the query, e.g. a case folder named after the client.
+
+    Only folder names are searched, never document text. Each case appears once: the
+    shallowest folder (from its root) whose own name matches, with how many documents are
+    under it. A folder matches when each word appears in it, or in it and its parent folders.
+    """
+    words = [_norm(w) for w in (query or "").replace('"', " ").split()]
+    if not words:
+        return []
+    limit = max(1, min(int(limit), 200))
+    where = " AND ".join(["folder LIKE ? ESCAPE '\\'"] * len(words))
+    params = [_like(w) for w in (query or "").replace('"', " ").split()]
+    with closing(connect()) as conn:
+        rows = conn.execute(
+            f"SELECT root, folder, COUNT(*) AS n, MAX(modified) AS modified FROM documents "
+            f"WHERE {where} GROUP BY root, folder", params,
+        ).fetchall()
+    found: dict[str, dict] = {}
+    for r in rows:
+        root, folder = r["root"], r["folder"]
+        rel = os.path.relpath(folder, root) if folder != root else ""
+        parts = [p for p in rel.split(os.sep) if p and p != "."]
+        # The shallowest folder whose path (from the root) already holds every word
+        hit = None
+        for i in range(len(parts)):
+            if all(w in _norm(" ".join(parts[: i + 1])) for w in words) and any(w in _norm(parts[i]) for w in words):
+                hit = i
+                break
+        if hit is None:
+            continue  # the words are only in the root's own path
+        path = os.path.join(root, *parts[: hit + 1])
+        entry = found.setdefault(path, {
+            "kind": "folder", "path": path, "title": parts[hit],
+            "folder": os.path.join(root, *parts[:hit]) if hit else root,
+            "documents": 0, "modified": "",
+        })
+        entry["documents"] += r["n"]
+        entry["modified"] = max(entry["modified"], r["modified"] or "")
+    # Best first: the folder name is the query itself, then starts with it, then newest
+    q = _norm(" ".join(words))
+
+    def rank(e: dict) -> tuple:
+        name = _norm(e["title"])
+        return (0 if name == q else 1 if name.startswith(q) else 2, "".join(chr(0x10FFFF - ord(c)) for c in e["modified"]))
+
+    return sorted(found.values(), key=rank)[:limit]
+
+
+def is_known_folder(path: str) -> bool:
+    """A folder under one of the chosen library folders (and nothing else may be opened)."""
+    try:
+        target = Path(path).resolve()
+    except (OSError, ValueError):
+        return False
+    for r in list_roots():
+        root = Path(r["path"])
+        if target == root or root in target.parents:
+            return target.is_dir()
+    return False

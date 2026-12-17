@@ -83,12 +83,13 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 | `GET /hub/settings` / `PUT /hub/settings` | הגדרות משותפות (עדכון חלקי לפי קטע: office / documents / wording_rules) |
 | `GET /hub/tools` / `PUT /hub/tools` | מדף הכלים |
 | `POST /hub/tools/{id}/open` `{"client_id"?}` | פתיחת כלי רשום |
-| `GET /hub/search?q=&kind=clients\|documents&limit=` | חיפוש; קטע ההתאמה מסומן `[[ ]]` (`marks` בתשובה) |
+| `GET /hub/search?q=&kind=clients\|documents\|folders&limit=` | חיפוש (`folders` = רק שמות תיקיות, תיק אחד לכל תוצאה); קטע ההתאמה מסומן `[[ ]]` (`marks` בתשובה) |
 | `GET /hub/clients` | כל הלקוחות + מספר המסמכים המשויכים |
 | `GET /hub/clients/{case_id}` | הקלט השמור של הלקוח (SSOT.input) + המסמכים שלו |
 | `GET /hub/library/status`, `POST /hub/library/refresh` | מצב המאגר / עדכון ברקע |
 | `GET/PUT /hub/library/roots` | תיקיות המאגר |
 | `POST /hub/documents/open` `{"path"}` | פתיחת מסמך — רק מסמך שקיים במאגר |
+| `POST /hub/folders/open` `{"path"}` | פתיחת תיקייה בסייר הקבצים — רק בתוך תיקיות המאגר |
 | `POST /hub/pick` `{"kind": "folder"\|"program"}` | תיבת בחירה של Windows |
 
 ## כשהאשף פותח כלי

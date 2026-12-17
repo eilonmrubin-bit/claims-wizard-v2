@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Input, Modal, Spin, message } from 'antd';
+import { Button, Input, Modal, Segmented, Spin, message } from 'antd';
 import type { InputRef } from 'antd';
-import { FileOutlined, ReloadOutlined, SearchOutlined, UserOutlined } from '@ant-design/icons';
+import { FileOutlined, FolderOutlined, ReloadOutlined, SearchOutlined, UserOutlined } from '@ant-design/icons';
 import { displayDate, hub, snippetParts } from './api';
 import type { LibraryRoot, LibraryStatus, SearchHit } from './api';
 import './hub.css';
@@ -14,12 +14,16 @@ interface Props {
 
 const DEFAULT_MARKS: [string, string] = ['[[', ']]'];
 
+/** Case names: folder names only, one result per case. Content: also the text inside documents. */
+type Scope = 'folders' | 'content';
+
 /** Search the local library: the wizard's clients and the documents in the folders chosen in Settings › מאגר. */
 export default function LibrarySearchDialog({ open, onClose, onOpenClient }: Props) {
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [marks, setMarks] = useState(DEFAULT_MARKS);
   const [busy, setBusy] = useState(false);
+  const [scope, setScope] = useState<Scope>('folders');
   const [status, setStatus] = useState<LibraryStatus | null>(null);
   const [roots, setRoots] = useState<LibraryRoot[] | null>(null);
   const input = useRef<InputRef>(null);
@@ -42,19 +46,20 @@ export default function LibrarySearchDialog({ open, onClose, onOpenClient }: Pro
 
   // Search 250 ms after the last key press
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const onType = (value: string) => {
-    setQuery(value);
+  const runSearch = (value: string, inScope: Scope) => {
     clearTimeout(timer.current);
     const q = value.trim();
     if (!q) { setHits([]); setBusy(false); return; }
     setBusy(true);
     timer.current = setTimeout(() => {
-      hub.search(q)
+      hub.search(q, inScope === 'folders' ? 'folders' : undefined)
         .then((r) => { setHits(r.results); setMarks(r.marks ?? DEFAULT_MARKS); })
         .catch(() => setHits([]))
         .finally(() => setBusy(false));
     }, 250);
   };
+  const onType = (value: string) => { setQuery(value); runSearch(value, scope); };
+  const onScope = (value: Scope) => { setScope(value); runSearch(query, value); };
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const refresh = async () => {
@@ -69,12 +74,13 @@ export default function LibrarySearchDialog({ open, onClose, onOpenClient }: Pro
       return;
     }
     if (hit.path) {
-      try { await hub.openDocument(hit.path); } catch (e) { message.error((e as Error).message); }
+      try { await (hit.kind === 'folder' ? hub.openFolder(hit.path) : hub.openDocument(hit.path)); } catch (e) { message.error((e as Error).message); }
     }
   };
 
   const clients = hits.filter((h) => h.kind === 'client');
   const documents = hits.filter((h) => h.kind === 'document');
+  const folders = hits.filter((h) => h.kind === 'folder');
 
   return (
     <Modal
@@ -92,9 +98,18 @@ export default function LibrarySearchDialog({ open, onClose, onOpenClient }: Pro
         size="large"
         allowClear
         prefix={<SearchOutlined />}
-        placeholder="שם לקוח, שם נתבע או מילה מתוך מסמך"
+        placeholder={scope === 'folders' ? 'שם לקוח, שם נתבע או שם תיק' : 'שם לקוח, שם נתבע או מילה מתוך מסמך'}
         value={query}
         onChange={(e) => onType(e.target.value)}
+      />
+      <Segmented
+        className="library-scope"
+        value={scope}
+        onChange={(v) => onScope(v as Scope)}
+        options={[
+          { value: 'folders', label: 'שם תיק' },
+          { value: 'content', label: 'תוכן המסמכים' },
+        ]}
       />
 
       <div className="library-results" aria-live="polite">
@@ -112,6 +127,27 @@ export default function LibrarySearchDialog({ open, onClose, onOpenClient }: Pro
                     <span className="library-hit-main">
                       <span className="library-hit-title">{h.title}</span>
                       {h.subtitle && <span className="library-hit-sub">{h.subtitle}</span>}
+                    </span>
+                    <span className="library-hit-date">{displayDate(h.modified)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {folders.length > 0 && (
+          <section>
+            <h4>תיקים</h4>
+            <ul>
+              {folders.map((h) => (
+                <li key={h.path}>
+                  <button type="button" className="library-hit" onClick={() => openHit(h)}>
+                    <FolderOutlined />
+                    <span className="library-hit-main">
+                      <span className="library-hit-title">{h.title}</span>
+                      <span className="library-hit-sub">מסמכים: {(h.documents ?? 0).toLocaleString('he-IL')}</span>
+                      <span className="library-hit-path" dir="ltr">{h.folder}</span>
                     </span>
                     <span className="library-hit-date">{displayDate(h.modified)}</span>
                   </button>

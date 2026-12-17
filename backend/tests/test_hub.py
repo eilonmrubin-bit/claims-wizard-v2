@@ -257,3 +257,27 @@ def test_discovery_file_tells_tools_where_everything_is():
 def test_hub_refuses_other_websites():
     r = client.get("/hub/search", params={"q": "x"}, headers={"Origin": "https://evil.example"})
     assert r.status_code == 403
+
+
+def test_search_by_case_folder_name_only(tmp_path, monkeypatch):
+    """Folder search finds the case folder once, never matches document text."""
+    root = tmp_path / "LP"
+    case = root / "2024" / "אחמד חסן נגד אבן ובניין"
+    (case / "תצהירים").mkdir(parents=True)
+    (case / "כתב תביעה.txt").write_text("טקסט", encoding="utf-8")
+    (case / "תצהירים" / "תצהיר.txt").write_text("טקסט", encoding="utf-8")
+    other = root / "2024" / "מוחמד עלי"
+    other.mkdir(parents=True)
+    (other / "מכתב.txt").write_text("אחמד חסן העיד", encoding="utf-8")   # name only in the text
+    library.set_roots([str(root)])
+    library.index_documents()
+
+    hits = client.get("/hub/search", params={"q": "אחמד חסן", "kind": "folders"}).json()["results"]
+    assert [(h["kind"], h["title"], h["documents"]) for h in hits] == [("folder", "אחמד חסן נגד אבן ובניין", 2)]
+    # The text search still finds the letter
+    assert any(h.get("title") == "מכתב.txt"
+               for h in client.get("/hub/search", params={"q": "אחמד חסן"}).json()["results"])
+
+    monkeypatch.setattr(hub_api.sys, "platform", "win32")
+    assert client.post("/hub/folders/open", json={"path": hits[0]["path"]}).status_code == 200
+    assert client.post("/hub/folders/open", json={"path": str(tmp_path)}).status_code == 404
