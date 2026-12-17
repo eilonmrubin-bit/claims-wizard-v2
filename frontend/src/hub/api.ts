@@ -6,7 +6,15 @@ export interface SharedSettings {
   documents: { font: string; font_size: number; line_spacing: number; align: 'justify' | 'right'; headings_bold: boolean };
   wording_rules: string[];
 }
-export interface HubTool { id: string; name: string; command: string; args: string[]; kind: 'program' | 'address' }
+export type ToolPermission = 'clients' | 'library';
+export interface HubTool {
+  id: string; name: string; command: string; args: string[]; kind: 'program' | 'address';
+  /** What the tool may read through the hub. Missing = clients only. */
+  permissions?: ToolPermission[];
+}
+export interface AccessLogEntry {
+  time: string; user: string; tool: string; action: string; allowed: boolean; client_id?: string; results?: number;
+}
 export interface LibraryRoot { path: string; label: string; exists: boolean }
 export interface LibraryStatus {
   clients: number; documents: number; documents_with_text: number;
@@ -62,6 +70,8 @@ export const hub = {
     call<{ results: SearchHit[] }>(`/hub/search/industry?industry=${encodeURIComponent(industry)}`).then((r) => r.results),
   openFolder: (path: string) => call('/hub/folders/open', json('POST', { path })),
   openDocument: (path: string) => call('/hub/documents/open', json('POST', { path })),
+  clients: () => call<{ clients: { case_id: string; case_name: string }[] }>('/hub/clients').then((r) => r.clients),
+  accessLog: () => call<{ entries: AccessLogEntry[] }>('/hub/access-log?limit=100').then((r) => r.entries),
   pick: (kind: 'folder' | 'program') => call<{ path: string | null }>('/hub/pick', json('POST', { kind })).then((r) => r.path),
 };
 

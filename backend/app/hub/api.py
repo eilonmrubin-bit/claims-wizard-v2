@@ -1,7 +1,9 @@
 """/hub API: how the wizard's screens and the office's other tools reach the hub.
 
-Same local-only guard as the rest of the server (main.is_local_request): only programs on
-this computer, and only the wizard's own pages among browser pages, get an answer.
+Same local-only guard as the rest of the server (main.is_local_request), and on top of it the
+hub's protection layer (access.py): only the wizard's own screens and registered tools that
+send their key get an answer; each tool reads only what its permissions allow; every tool
+request is written to the access log.
 """
 
 from __future__ import annotations
@@ -12,14 +14,45 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Body, HTTPException, Query, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 
 from .. import __version__, cases, matters
-from . import HUB_API_VERSION, library, shared_settings, tools
+from . import HUB_API_VERSION, access, library, shared_settings, tools
 from .jsonfile import write_json
 from .paths import DISCOVERY_FILE, LIBRARY_FILE, SETTINGS_FILE, TOOLS_FILE, hub_dir, hub_file
 
 router = APIRouter(prefix="/hub", tags=["hub"])
+
+
+def _caller(request: Request) -> tuple[str, list[str]]:
+    try:
+        return access.identify(request.headers, tools.list_tools())
+    except access.AccessDenied as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message)
+
+
+def _require(permission: str | None):
+    """None = any registered tool (shared settings); "wizard" = the wizard's own screens only."""
+    def check(request: Request) -> str:
+        caller, perms = _caller(request)
+        if caller == access.WIZARD:
+            return caller
+        if permission == access.WIZARD or (permission and permission not in perms):
+            access.log(caller, request.url.path.removeprefix("/hub/"), allowed=False)
+            raise HTTPException(status_code=403, detail="לכלי הזה אין הרשאה לפעולה הזאת.")
+        return caller
+    return check
+
+
+ANY_TOOL = Depends(_require(None))
+WIZARD_ONLY = Depends(_require(access.WIZARD))
+CLIENTS = Depends(_require("clients"))
+LIBRARY = Depends(_require("library"))
+
+
+def _log(caller: str, action: str, **kw) -> None:
+    if caller != access.WIZARD:  # the wizard's own screens are the user himself
+        access.log(caller, action, **kw)
 
 
 def _summaries() -> list[tuple[str, dict]]:
@@ -80,12 +113,13 @@ def get_info(request: Request) -> dict:
 
 
 @router.get("/settings")
-def get_settings() -> dict:
+def get_settings(caller: str = ANY_TOOL) -> dict:
+    _log(caller, "settings")
     return shared_settings.load_settings()
 
 
 @router.put("/settings")
-def put_settings(changes: dict = Body(...)) -> dict:
+def put_settings(changes: dict = Body(...), _: str = WIZARD_ONLY) -> dict:
     try:
         return shared_settings.save_settings(changes)
     except ValueError as exc:
@@ -96,12 +130,12 @@ def put_settings(changes: dict = Body(...)) -> dict:
 
 
 @router.get("/tools")
-def get_tools() -> dict:
+def get_tools(_: str = WIZARD_ONLY) -> dict:
     return {"tools": tools.list_tools()}
 
 
 @router.put("/tools")
-def put_tools(body: dict = Body(...)) -> dict:
+def put_tools(body: dict = Body(...), _: str = WIZARD_ONLY) -> dict:
     try:
         return {"tools": tools.save_tools(body.get("tools"))}
     except tools.ToolError as exc:
@@ -109,7 +143,7 @@ def put_tools(body: dict = Body(...)) -> dict:
 
 
 @router.post("/tools/{tool_id}/open")
-def open_tool(tool_id: str, request: Request, body: dict | None = Body(None)) -> dict:
+def open_tool(tool_id: str, request: Request, body: dict | None = Body(None), _: str = WIZARD_ONLY) -> dict:
     client_id = (body or {}).get("client_id")
     if client_id is not None and not (isinstance(client_id, str) and cases._CASE_ID_PATTERN.match(client_id)):
         raise HTTPException(status_code=400, detail="מזהה לקוח שגוי.")
@@ -117,29 +151,36 @@ def open_tool(tool_id: str, request: Request, body: dict | None = Body(None)) ->
         tools.launch_tool(tool_id, _base_url(request), client_id)
     except tools.ToolError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+    access.log(tool_id, "opened", client_id=client_id)
     return {"opened": tool_id}
 
 
 # ---- library -----------------------------------------------------------------
 
 
+@router.get("/access-log")
+def get_access_log(limit: int = Query(200, ge=1, le=1000), _: str = WIZARD_ONLY) -> dict:
+    """What the registered tools read and when (newest first). No content, no search texts."""
+    return {"entries": access.read_log(limit)}
+
+
 @router.get("/library/status")
-def library_status() -> dict:
+def library_status(_: str = LIBRARY) -> dict:
     return library.status()
 
 
 @router.post("/library/refresh")
-def library_refresh() -> dict:
+def library_refresh(_: str = WIZARD_ONLY) -> dict:
     return {"started": refresh_library_in_background()}
 
 
 @router.get("/library/roots")
-def get_roots() -> dict:
+def get_roots(_: str = WIZARD_ONLY) -> dict:
     return {"roots": library.list_roots()}
 
 
 @router.put("/library/roots")
-def put_roots(body: dict = Body(...)) -> dict:
+def put_roots(body: dict = Body(...), _: str = WIZARD_ONLY) -> dict:
     roots = body.get("roots")
     if not isinstance(roots, list):
         raise HTTPException(status_code=400, detail="רשימת התיקיות שגויה.")
@@ -153,7 +194,7 @@ def put_roots(body: dict = Body(...)) -> dict:
 
 @router.get("/search")
 def search(q: str = Query("", max_length=200), kind: str | None = Query(None),
-           limit: int = Query(50, ge=1, le=200)) -> dict:
+           limit: int = Query(50, ge=1, le=200), caller: str = LIBRARY) -> dict:
     """kind: None (clients + documents, names and text), "clients", "documents", or "folders"
     (folder names only, one result per case folder, never document text)."""
     if kind not in (None, "clients", "documents", "folders"):
@@ -163,39 +204,46 @@ def search(q: str = Query("", max_length=200), kind: str | None = Query(None),
         results = library.search(q, limit=limit, kind="clients") + library.search_folders(q, limit=limit)
     else:
         results = library.search(q, limit=limit, kind=kind)
+    _log(caller, f"search:{kind or 'all'}", results=len(results))
     return {"query": q, "results": results,
             "marks": [library.SNIPPET_OPEN, library.SNIPPET_CLOSE]}
 
 
 @router.get("/industries")
-def get_industries() -> dict:
+def get_industries(_: str = LIBRARY) -> dict:
     """Industries that can be searched, with the words that point to each."""
     return {"industries": [{"id": k, "name": v["name"], "terms": v["terms"]}
                            for k, v in library.industry_terms().items()]}
 
 
 @router.get("/search/industry")
-def search_by_industry(industry: str = Query(..., max_length=40), limit: int = Query(50, ge=1, le=200)) -> dict:
+def search_by_industry(industry: str = Query(..., max_length=40), limit: int = Query(50, ge=1, le=200),
+                       caller: str = LIBRARY) -> dict:
     refresh_clients()
     try:
-        return {"industry": industry, "results": library.search_industry(industry, limit=limit)}
+        results = library.search_industry(industry, limit=limit)
+        _log(caller, f"search:industry:{industry}", results=len(results))
+        return {"industry": industry, "results": results}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.get("/clients")
-def get_clients() -> dict:
+def get_clients(caller: str = CLIENTS) -> dict:
     refresh_clients()
-    return {"clients": library.list_clients()}
+    clients = library.list_clients()
+    _log(caller, "clients", results=len(clients))
+    return {"clients": clients}
 
 
 @router.get("/clients/{case_id}")
-def get_client(case_id: str) -> dict:
+def get_client(case_id: str, caller: str = CLIENTS) -> dict:
     """A client's saved input (the SSOT input as saved by the wizard) and its documents."""
     result = cases.load_case(case_id)
     if not result.success:
         raise HTTPException(status_code=404, detail=result.error or "הלקוח לא נמצא.")
     names = cases.case_display_names(result.input or {})
+    _log(caller, "client", client_id=case_id)
     return {
         "case_id": case_id,
         "case_name": names[0],
@@ -208,7 +256,7 @@ def get_client(case_id: str) -> dict:
 
 
 @router.post("/folders/open")
-def open_folder(body: dict = Body(...)) -> dict:
+def open_folder(body: dict = Body(...), _: str = WIZARD_ONLY) -> dict:
     """Open a folder in File Explorer. Only folders under the library's chosen folders."""
     path = body.get("path")
     if not isinstance(path, str) or not library.is_known_folder(path):
@@ -220,7 +268,7 @@ def open_folder(body: dict = Body(...)) -> dict:
 
 
 @router.post("/documents/open")
-def open_document(body: dict = Body(...)) -> dict:
+def open_document(body: dict = Body(...), _: str = WIZARD_ONLY) -> dict:
     """Open a document in its own program. Only files the library listed can be opened."""
     path = body.get("path")
     if not isinstance(path, str) or not library.is_known_document(path):
@@ -255,7 +303,7 @@ _PICK_PROGRAM = (
 
 
 @router.post("/pick")
-def pick(body: dict = Body(...)) -> dict:
+def pick(body: dict = Body(...), _: str = WIZARD_ONLY) -> dict:
     """Show the Windows folder / file dialog and return the chosen path (None when cancelled)."""
     kind = body.get("kind")
     if kind not in ("folder", "program"):

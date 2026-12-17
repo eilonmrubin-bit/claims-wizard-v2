@@ -1,10 +1,11 @@
 /** Settings › כלים: the office's other programs, opened from the home screen (מדף הכלים). */
 import { useEffect, useState } from 'react';
-import { Button, Input, message } from 'antd';
+import { Button, Checkbox, Input, message } from 'antd';
 import { AppstoreAddOutlined, FileSearchOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import { DeleteItemButton } from '../app/sections/listItemControls';
 import { TOOLS_CHANGED, hub } from './api';
-import type { HubTool } from './api';
+import type { HubTool, ToolPermission } from './api';
+import AccessLog from './AccessLog';
 import type { SettingsRow } from './SettingsRow';
 import './hub.css';
 
@@ -41,6 +42,11 @@ export default function ToolsSettings({ Row }: { Row: SettingsRow }) {
       if (path) setCommand(path);
     } catch (e) { message.error((e as Error).message); }
   };
+  const permsOf = (t: HubTool): ToolPermission[] => t.permissions ?? ['clients'];
+  const setPerm = (t: HubTool, perm: ToolPermission, on: boolean) => {
+    const perms = permsOf(t).filter((p) => p !== perm);
+    save(tools.map((x) => (x.id === t.id ? { ...x, permissions: on ? [...perms, perm] : perms } : x)));
+  };
   const tryOpen = async (id: string) => {
     try { await hub.openTool(id); } catch (e) { message.error((e as Error).message); }
   };
@@ -50,7 +56,14 @@ export default function ToolsSettings({ Row }: { Row: SettingsRow }) {
       <h3>כלים</h3>
       <Row
         title="מדף הכלים"
-        help="כל כלי שנרשם כאן מופיע במסך הבית ונפתח בלחיצה."
+        help={(
+          <>
+            כל כלי שנרשם כאן מופיע במסך הבית ונפתח בלחיצה. כלי מקבל מהאשף רק את מה שסומן לו:
+            <br />פרטי לקוחות: הנתונים שהוזנו באשף.
+            <br />חיפוש במאגר: חיפוש במסמכי המשרד.
+            <br />הגדרות המשרד פתוחות לכל כלי רשום.
+          </>
+        )}
         stacked
       >
         {tools.length > 0 && (
@@ -60,6 +73,14 @@ export default function ToolsSettings({ Row }: { Row: SettingsRow }) {
                 <span className="hub-list-main">
                   <b>{t.name}</b>
                   <span className="hub-list-path" dir="ltr">{t.command}</span>
+                  <span className="hub-perms">
+                    <Checkbox checked={permsOf(t).includes('clients')} onChange={(e) => setPerm(t, 'clients', e.target.checked)}>
+                      פרטי לקוחות
+                    </Checkbox>
+                    <Checkbox checked={permsOf(t).includes('library')} onChange={(e) => setPerm(t, 'library', e.target.checked)}>
+                      חיפוש במאגר
+                    </Checkbox>
+                  </span>
                 </span>
                 <Button icon={<PlayCircleOutlined />} onClick={() => tryOpen(t.id)}>פתח</Button>
                 <DeleteItemButton confirm ariaLabel={`הסרת ${t.name}`} onDelete={() => save(tools.filter((x) => x.id !== t.id))}>
@@ -77,6 +98,13 @@ export default function ToolsSettings({ Row }: { Row: SettingsRow }) {
             הוסף
           </Button>
         </div>
+      </Row>
+      <Row
+        title="יומן גישה"
+        help="מה קראו הכלים מהאשף ומתי. נרשמים הכלי, הפעולה והלקוח, בלי תוכן מסמכים ובלי מילות חיפוש."
+        stacked
+      >
+        <AccessLog />
       </Row>
     </>
   );
