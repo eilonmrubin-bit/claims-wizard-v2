@@ -190,6 +190,8 @@ SSOT.input {
   //   },
   //   "family_allowance": { "spouse_status": "not_working" },  // | "working" | null (industry-bonuses/SKILL.md)
   //   "pension": { "insured_at_start": false },   // תקופת המתנה של 6 חודשים (pension/SKILL.md §Waiting Period); משמש גם את הפרשות הפיצויים
+  //   "near_year_dismissal": { "recreation": true },  // פוטר אחרי 11 חודשים: הבראה לשנה הראשונה (recreation/SKILL.md)
+  //   "industry": { "employer_size": "small" },   // מתכת: "large" = מעל 20 עובדים → מחושב כענף כללי (main._effective_industry)
   //   "other_right": { "custom_field": "value" }
   // }
 

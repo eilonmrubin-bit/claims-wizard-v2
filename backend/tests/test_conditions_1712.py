@@ -95,3 +95,13 @@ def test_metal_more_than_20_workers_is_general():
         "industry": {"employer_size": "large"}}}) == "general"
     assert _effective_industry({"industry": "wood", "right_specific_inputs": {
         "industry": {"employer_size": "large"}}}) == "wood"
+
+
+def test_legal_notes_only_where_applied():
+    from app.export.legal_notes import notes_for, SECTION_3, HOLIDAY_DAY_OFF
+    s = {"input": {"industry": "general", "termination_reason": "fired"},
+         "rights_results": {"severance": {"section_3_presumption": True}, "holidays": {"per_year": []}}}
+    assert SECTION_3 in notes_for("severance", s)
+    assert HOLIDAY_DAY_OFF not in notes_for("holidays", s)
+    s["input"]["industry"] = "construction"
+    assert any("68394-12-24" in n for n in notes_for("pension", s))

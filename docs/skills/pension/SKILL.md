@@ -111,7 +111,30 @@ pension_M = (base_value + additions) × eligible_fraction(M)
 
 ### Open (not decided)
 - Several employment periods with a break: counted once from the first day at the employer (not restarted). Not decided by the user.
-- Age (men 21, women 20) is not modelled.
+
+## §Age (גיל) — user decision 17.12.2026, verified in Nevo
+
+The general order covers a worker from **age 21 (a woman from 20)**. That age is only the general order's own scope: an industry order that insures "every worker" with no age condition gives pension before 21 (Nevo 17.12.2026: construction סע"ש ב"ש 68394-12-24; cleaning בר"ע 43036-12-17 פוירמן, סע"ש ת"א 11259-02-19; agriculture from 17, ד"מ חי' 16297-06-22 ג'ומעה; garages סע"ש ב"ש 10302-08-24). User 17.12.2026: "הענפים המיטיבים – מחודש ראשון וללא הגבלת גיל; ברגיל – 6 חודשי המתנה והגבלת גיל 21".
+
+| Industry | Minimum age |
+|---|---|
+| general, halls, wood, wood_large (and metal with more than 20 workers = general) | 21 men / 20 women (halls §50 states it explicitly) |
+| metal | 18 (the order's definition of "עובד") |
+| construction, cleaning, agriculture, gardening, garages | none |
+
+Only the birth year is known: the birthday is taken as 1 January (`age_from = date(birth_year + age, 1, 1)`); gender from `claim_document.plaintiff_gender`. A missing birth year (0) = no age limit.
+
+```
+eligible_from = max(waiting_end, age_from)    // either may be absent
+eligible_fraction(M) = employed days of M on/after eligible_from ÷ employed days of M
+first_months_share(M) = employed days of M before first_months_end (6% industries, uninsured) ÷ employed days of M
+base_value = salary × job_scope × (rate × (eligible_fraction − first_months_share) + 6% × first_months_share)
+```
+
+Code: `backend/app/utils/pension_eligibility.py` (computed once in the pipeline, passed to severance and pension). Results: `PensionResult.insured_at_start / waiting_end / age_from / first_months_end`, `PensionMonthData.eligible_fraction / first_months_share`.
+
+### Legal explanations
+The claim does not cite case law (user, 17.12.2026). The principle and the rulings are written in the Excel appendix, in collapsed rows under the table that can be opened and printed (`app/export/legal_notes.py`).
 
 ---
 

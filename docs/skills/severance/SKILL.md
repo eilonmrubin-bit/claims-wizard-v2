@@ -170,6 +170,13 @@ Source: `SSOT.total_employment.worked_duration.months_decimal >= config.min_mont
 Once crossed → retroactive from day one. If not met → `eligible: false`, no calculation.
 When `min_months = 0`, the gate is always passed.
 
+### Section 3 presumption: fired after 11 months (user decision 17.12.2026, verified in Nevo)
+Severance Pay Law §3: dismissal shortly before completing a year raises a rebuttable presumption that it was meant to avoid severance; the case law sets no fixed window (ע"ע 122/03 וקסמן 7.1.2007; ע"ע 420/06 קוגן 6.5.2007, 9 months 3 weeks; עע"מ 9241/09 שלג לבן 8.7.2010). Rule: `termination_reason == fired` and months ≥ **11** (and the industry minimum is 12) → the gate is passed and severance is calculated in full for the months worked; `SeveranceData.section_3_presumption = True`. With employer resets, only the last continuous employment can use it. Resigned as fired / resigned / other stop: no presumption.
+
+Notice is NOT extended: the notice period not given does not lengthen employment for any right (וקסמן, majority; user 17.12.2026). Prior notice for less than a year = the statutory days for the months actually worked (claim export).
+
+The case law goes only into the Excel appendix's collapsed explanation rows, never into the claim.
+
 ---
 
 ## Waiting Period for Required Contributions (verified 16.12.2026)
