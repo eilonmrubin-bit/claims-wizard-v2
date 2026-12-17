@@ -102,6 +102,8 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 | `GET/PUT /hub/library/roots` | תיקיות המאגר |
 | `POST /hub/documents/open` `{"path"}` | פתיחת מסמך — רק מסמך שקיים במאגר |
 | `POST /hub/folders/open` `{"path"}` | פתיחת תיקייה בסייר הקבצים — רק בתוך תיקיות המאגר |
+| `GET/PUT /hub/lawpalace` | תיקיית היכל המשפט (ברירת מחדל `C:\lp`, נשמר ב-`lawpalace.json`) |
+| `POST /hub/lawpalace/check` | בדיקת מבנה היכל המשפט: דוח "בדיקת היכל המשפט.txt" בשולחן העבודה (מסכי האשף בלבד) |
 | `POST /hub/pick` `{"kind": "folder"\|"program"}` | תיבת בחירה של Windows |
 
 ## כשהאשף פותח כלי
@@ -128,6 +130,13 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 - `backend/app/hub/`: `paths.py`, `shared_settings.py`, `tools.py`, `access.py`, `library.py`, `text_extract.py`, `api.py`. `launcher.py` כותב `hub.json` ומפעיל עדכון מאגר אחרי שהשרת עלה.
 - `frontend/src/hub/`: `api.ts`, `LibrarySearchDialog.tsx` (מסך הבית › חיפוש במאגר), `OfficeSettings.tsx`, `LibrarySettings.tsx`, `ToolsSettings.tsx` + `AccessLog.tsx` (הגדרות › משרד / מאגר / כלים).
 - בדיקות: `backend/tests/test_hub.py`, `backend/tests/test_hub_access.py`.
+
+## היכל המשפט (`app/hub/lawpalace.py`)
+
+- המסמכים: `C:\lp\Docs\DOC<מספר לקוח 5 ספרות>\<קוד סוג>\<תת-תיק>`. השמות במסדי Access (`OFFICE.MDB`: טבלת `CLIENT`, `TIK26..TIK32`; `MDOCS.MDB`: `DOCS`). מקור: סקיל `affidavit-editor-case-repository` (גיבוי ב-`docs/office-skills/`).
+- **בדיקת מבנה** (שלב 1): כל MDB שבתיקייה עצמה (לא BakMDB) מועתק לתיקייה זמנית `hub\lp-check`, נקרא מהעותק ב-PowerShell (OleDb: ACE ב-64 ביט, אחרת Jet 4.0 ב-32 ביט) ונמחק מיד. **שום דבר לא נכתב לתיקיית היכל המשפט** (פתיחת המקור הייתה יוצרת קובץ נעילה .ldb שם). זה החריג היחיד לכלל "המאגר לא מעתיק": עותק זמני מקומי, נמחק בסוף.
+- הדוח: שמות טבלאות ועמודות, סוג, מספר שורות, אורך מרבי של טקסט, ולכל עמודה מספרית — כמה מספרי תיקיות DOC היא מכילה. **אף ערך משורה לא יוצא מהסקריפט.**
+- שלב 2 (אחרי שהדוח מגיע): מיפוי מספר לקוח → שם לקוח/תיק לחיפוש "שם תיק" ו"ענף" על מסמכי היכל המשפט.
 
 ## שלבים הבאים (לא מומשו)
 

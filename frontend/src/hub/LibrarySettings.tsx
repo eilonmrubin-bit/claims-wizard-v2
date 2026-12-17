@@ -1,7 +1,7 @@
 /** Settings › מאגר: the folders the library reads (e.g. the office's client folders), and its state. */
 import { useEffect, useState } from 'react';
 import { Button, Input, message } from 'antd';
-import { FolderAddOutlined, FolderOutlined, ReloadOutlined } from '@ant-design/icons';
+import { FolderAddOutlined, FolderOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { DeleteItemButton } from '../app/sections/listItemControls';
 import { displayDate, hub } from './api';
 import type { LibraryRoot, LibraryStatus } from './api';
@@ -12,11 +12,15 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
   const [roots, setRoots] = useState<LibraryRoot[]>([]);
   const [status, setStatus] = useState<LibraryStatus | null>(null);
   const [typed, setTyped] = useState('');
+  const [lp, setLp] = useState<{ path: string; exists: boolean } | null>(null);
+  const [lpPath, setLpPath] = useState('');
+  const [checking, setChecking] = useState(false);
 
   const loadStatus = () => hub.status().then(setStatus).catch(() => setStatus(null));
   useEffect(() => {
     hub.roots().then(setRoots).catch(() => message.error('טעינת התיקיות נכשלה'));
     loadStatus();
+    hub.lawpalace().then((r) => { setLp(r); setLpPath(r.path); }).catch(() => setLp(null));
   }, []);
   useEffect(() => {
     if (!status?.running) return;
@@ -39,6 +43,19 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
   };
   const pick = async () => {
     try { add(await hub.pick('folder')); } catch (e) { message.error((e as Error).message); }
+  };
+
+  const checkLp = async () => {
+    setChecking(true);
+    try {
+      if (lpPath.trim() && lpPath.trim() !== lp?.path) setLp(await hub.saveLawpalace(lpPath.trim()));
+      const r = await hub.checkLawpalace();
+      message.success(`הבדיקה הסתיימה: ${r.tables} טבלאות. הדוח נשמר בשולחן העבודה.`);
+    } catch (e) {
+      message.error((e as Error).message);
+    } finally {
+      setChecking(false);
+    }
   };
 
   return (
@@ -90,6 +107,29 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
         <Button icon={<ReloadOutlined />} disabled={status?.running} onClick={async () => { await hub.refresh().catch(() => null); loadStatus(); }}>
           עדכון המאגר
         </Button>
+      </Row>
+      <Row
+        title="היכל המשפט"
+        help={(
+          <>
+            כדי לחבר את תיקי היכל המשפט למאגר, לוחצים <b>בדיקת מבנה</b>. הבדיקה קוראת את מסד הנתונים של היכל המשפט בקריאה
+            בלבד ובמחשב בלבד, ושומרת בשולחן העבודה את הקובץ "בדיקת היכל המשפט". בקובץ יש רק שמות של טבלאות ועמודות
+            וספירות, בלי שום פרט של לקוח. היכל המשפט לא משתנה, ואפשר להמשיך לעבוד בו בזמן הבדיקה.
+          </>
+        )}
+        stacked
+      >
+        <div className="hub-add">
+          <Input
+            dir="ltr"
+            value={lpPath}
+            status={lp && !lp.exists && lpPath === lp.path ? 'warning' : undefined}
+            onChange={(e) => setLpPath(e.target.value)}
+          />
+          <Button icon={<SearchOutlined />} loading={checking} disabled={!lpPath.trim()} onClick={checkLp}>
+            בדיקת מבנה
+          </Button>
+        </div>
       </Row>
     </>
   );
