@@ -1183,11 +1183,14 @@ class TestSeveranceGeneral:
     def test_full_severance_and_alternative(self):
         sec = self._section("resigned_as_fired")
         assert sec[1] == "כמפורט לעיל, התפטר התובע בדין מפוטר בנסיבות המזכות אותו על פי דין בפיצויי פיטורים מלאים."
-        assert sec[2].startswith("שכרו החודשי האחרון של התובע עמד על 5,367.94 ₪ ברוטו ומשכך, זכאי הוא")
-        assert sec[3] == "5,367.94 ₪ * 8.333 = 44,731.02 ₪ בתוספת ריבית והצמדה כדין ו/או הלנת פיצויי פיטורים."
+        # the determining wage, how it was set, and wage * years * job scope (user, 17.12.2026)
+        assert sec[2].startswith("שכרו החודשי האחרון של התובע עמד על 5,367.94 ₪ ברוטו "
+                                 "(ממוצע השכר החודשי ב-12 החודשים האחרונים) ומשכך, זכאי הוא")
+        assert sec[2].endswith("(שכר קובע * שנות עבודה * היקף משרה):")
+        assert sec[3] == "5,367.94 ₪ * 8.333 שנים * 100% = 44,731.02 ₪ בתוספת ריבית והצמדה כדין ו/או הלנת פיצויי פיטורים."
         assert sec[4].startswith("לחילופין יתבע התובע את זכויותיו בהתאם לצו הפנסיה הכללי") and "6%" in sec[4]
-        assert sec[6].startswith("13.84 חוד' (לאחר ניכוי תקופת ההתיישנות) * 5,135.00 ₪ = ")
-        assert sec[7] == "64 חוד' * 5,300.00 ₪ = 339,200.00 ₪;"  # ";" after every calculation line (16.12.2026)
+        assert sec[6].startswith("13.84 חוד' (לאחר ניכוי תקופת ההתיישנות) * 5,135.00 ₪ * 100% = ")
+        assert sec[7] == "64 חוד' * 5,300.00 ₪ * 100% = 339,200.00 ₪;"  # ";" after every calculation line (16.12.2026)
         # the template's "נוכח נסיבות הפיטורין ... הלנת פיצויי פיטורין" sentence gave way to the
         # per-line suffix (Nevo, 15.12.2026)
         assert sec[-1].startswith("426,977.02 ₪ * 6% = 25,618.62 ₪ (כמפורט בנספח ב') בתוספת ריבית והצמדה כדין")
@@ -1673,13 +1676,13 @@ class TestSeveranceLineSplitMonth:
         ]
         ssot = _computed_ssot(termination_reason="fired", industry="construction", salary_tiers=tiers)
         paras = _paragraphs(_export(ssot))
-        lines = [p for p in paras if re.search(r"₪ \* 8\.333% = ", p)]
+        # wage * years * job scope (user, 17.12.2026); the years = months * 8.333%
+        lines = [m for p in paras if (m := re.search(r"([\d,]+\.\d\d) ₪ \* ([\d.]+) שנים \* 100% = ([\d,]+\.\d\d) ₪", p))]
         assert lines, paras
-        m = re.search(r"([\d,]+\.\d\d) ₪ \* 8\.333% = ([\d,]+\.\d\d) ₪", lines[0])
-        base, amount = (float(x.replace(",", "")) for x in m.groups())
         full = ssot["rights_results"]["severance"]["full_severance"]["base_total"]
-        assert amount == pytest.approx(full, abs=0.01)
-        assert base * 0.08333 == pytest.approx(amount, abs=0.01)
+        assert sum(float(m[3].replace(",", "")) for m in lines) == pytest.approx(full, abs=0.01)
+        for m in lines:
+            assert float(m[1].replace(",", "")) * float(m[2]) == pytest.approx(float(m[3].replace(",", "")), abs=0.01)
 
 
 class TestFitFacts:
@@ -2187,9 +2190,9 @@ class TestUserLayout1612:
         assert ps[k].endswith("ומסומן א'.") and ps[k + 1].startswith("לפיכך, עמד שכרו של התובע")
 
     def test_calc_lines_and_total(self, xml):
-        p = self._p(xml, "553.8 שעות נוספות")
-        assert not re.search(r"<w:r>(?:(?!</w:r>).)*<w:b\s*/>", p, re.S) and "6,038.26 ₪</w:t>" in p
-        amount = re.search(r"<w:r>(?:(?!</w:r>).)*6,038\.26 ₪</w:t></w:r>", p, re.S).group(0)
+        p = self._p(xml, "164.6 שעות נוספות")
+        assert not re.search(r"<w:r>(?:(?!</w:r>).)*<w:b\s*/>", p, re.S) and "1,761.76 ₪</w:t>" in p
+        amount = re.search(r"<w:r>(?:(?!</w:r>).)*1,761\.76 ₪</w:t></w:r>", p, re.S).group(0)
         assert 'w:u w:val="single"' in amount
         assert "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", p)).endswith("₪;")
         total = self._p(xml, 'סה"כ: 32,982.34')
@@ -2200,14 +2203,16 @@ class TestUserLayout1612:
         k = ps.index("הפרשות לפיצויים:")
         sec = ps[k:ps.index("חלף הפרשות לפנסיה:")]
         i = sec.index("שכר היסוד של התובע במהלך תקופת עבודתו, לפי חודשי עבודתו והיקף משרתו "
-                      "(שכר חודשי * חודשים * היקף משרה), היה כדלהלן:")
+                      "(שכר חודשי (שעות * שכר שעתי) * חודשים * היקף משרה), היה כדלהלן:")
         rows = []
         for line in sec[i + 1:]:
-            m = re.fullmatch(r"([\d,.]+) ₪ \* (?:חודש אחד|([\d.]+) חודשים) \* 100% = ([\d,.]+) ₪;", line)
+            m = re.fullmatch(r"([\d,.]+) ₪ \(182 שעות \* ([\d.]+) ₪\) \* (?:חודש אחד|([\d.]+) חודשים) \* 100% = ([\d,.]+) ₪;",
+                             line)
             if not m:
                 break
-            sal, months, b = float(m[1].replace(",", "")), float(m[2] or 1), float(m[3].replace(",", ""))
+            sal, months, b = float(m[1].replace(",", "")), float(m[3] or 1), float(m[4].replace(",", ""))
             assert abs(sal * months - b) < 1.0, line
+            assert abs(182 * float(m[2]) - sal) < 0.1, line  # the hours * hourly wage behind it
             rows.append(b)
         assert len(rows) >= 2
         total = sec[i + 1 + len(rows)]
@@ -2219,3 +2224,62 @@ class TestUserLayout1612:
         lines = [p for p in _paragraphs(xml) if p.startswith("שנת עבודה")]
         assert lines and all(re.search(r"\* [\d,.]+ ₪\)? = [\d,.]+ ₪;$", x) for x in lines)
         assert not any("1 ימים" in x for x in lines)
+
+
+class TestFormulaPerCause:
+    """User, 17.12.2026: every cause shows its wage (daily / monthly, with the hours * hourly wage
+    behind it) and the formula, with the values of the Excel appendix."""
+
+    @pytest.fixture(scope="class")
+    def ps(self):
+        tiers = [{"id": "st1", "start": "2020-03-01", "end": "2021-12-31", "amount": "40", "type": "hourly", "net_or_gross": "gross"},
+                 {"id": "st2", "start": "2022-01-01", "end": "2023-06-30", "amount": "45", "type": "hourly", "net_or_gross": "gross"}]
+        ssot = _computed_ssot(termination_reason="fired", salary_tiers=tiers,
+                              employment_periods=[{"id": "ep1", "start": "2020-03-01", "end": "2023-06-30"}],
+                              work_patterns=[{**create_valid_input()["work_patterns"][0], "start": "2020-03-01"}])
+        return [p for p in _paragraphs(_export(ssot)) if p.strip()]
+
+    @staticmethod
+    def _value(expr: str) -> float:
+        e = re.sub(r"\([\d.]+ שעות \* [\d.,]+ ₪\)", "", expr).replace("יום אחד", "1")
+        e = re.sub(r"([\d.]+)%", lambda m: str(float(m[1]) / 100), e)
+        return eval(re.sub(r"[^\d.*+() ]", " ", e.replace(",", "")))
+
+    def _check(self, line: str) -> None:
+        m = re.match(r"^(?:[^:=]*: )?(.*) = ([\d,]+\.\d\d) ₪", line)
+        assert m and self._value(m[1]) == pytest.approx(float(m[2].replace(",", "")), abs=0.05), line
+
+    def test_severance_wage_years_scope(self, ps):
+        line = next(p for p in ps if p.startswith("8,190.00 ₪ (182 שעות * 45.00 ₪) * "))
+        assert re.match(r"8,190\.00 ₪ \(182 שעות \* 45\.00 ₪\) \* [\d.]+ שנים \* 100% = ", line), line
+        self._check(line)
+        assert "22 חוד' * 7,280.00 ₪ (182 שעות * 40.00 ₪) * 100% = 160,160.00 ₪;" in ps
+
+    def test_pension_base_with_hourly_wage(self, ps):
+        assert "7,280.00 ₪ (182 שעות * 40.00 ₪) * 22 חודשים * 100% = 160,160.00 ₪;" in ps
+
+    def test_vacation_days_share_daily_wage(self, ps):
+        lead = next(p for p in ps if "ימי חופשה וסה\"כ" in p)
+        assert lead.endswith("(ימי חופשה לשנה מלאה * חלק השנה * שכר יומי):")
+        k = ps.index(lead)
+        lines = ps[k + 1:k + 5]
+        assert len(lines) == 4 and "2021: 12 ימים * 340.00 ₪ (8.5 שעות * 40.00 ₪) = 4,080.00 ₪;" in lines
+        for line in lines:
+            self._check(line)
+
+    def test_recreation_days_share_scope_value(self, ps):
+        lead = next(p for p in ps if p.startswith("אשר על כן, ובכפוף להוראות ההתיישנות"))
+        assert lead.endswith("(ימי הבראה לפי ותק * חלק השנה * היקף משרה * ערך יום):")
+        lines = [p for p in ps if p.startswith("שנת עבודה ")]
+        assert "שנת עבודה 2 (01.03.2021-28.02.2022): 6 ימים * 100% * 378.00 ₪ = 2,268.00 ₪;" in lines
+        for line in lines:
+            self._check(line)
+
+    def test_holidays_days_daily_wage(self, ps):
+        assert "2021: 8 ימים * 340.00 ₪ (8.5 שעות * 40.00 ₪) = 2,720.00 ₪;" in ps
+
+    def test_overtime_line_per_hourly_wage(self, ps):
+        lines = [p for p in ps if "שעות נוספות ששולם בעדן השכר הרגיל בלבד * 25% * " in p]
+        assert [re.search(r"\* ([\d.]+) ₪ =", p)[1] for p in lines] == ["40.00", "45.00"]
+        for line in lines:
+            self._check(line)
