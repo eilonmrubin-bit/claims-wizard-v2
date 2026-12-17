@@ -12,6 +12,9 @@ parameters (addresses):
   CLAIMS_WIZARD_URL     the running wizard's address (its /hub API)
   CLAIMS_WIZARD_HUB     the hub folder
   CLAIMS_WIZARD_CLIENT  the chosen client's id (absent when none)
+  CLAIMS_WIZARD_KEY     the tool's own access key (an address gets it as #key=...)
+
+Each tool has "permissions": what it may read through /hub ("clients", "library"); see access.py.
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
+from . import access
 from .jsonfile import read_json, write_json
 from .paths import TOOLS_FILE, hub_dir, hub_file
 
@@ -60,7 +64,7 @@ def _clean_tool(raw: Any) -> dict | None:
     if not (isinstance(args, list) and all(isinstance(a, str) for a in args)):
         return None
     return {"id": tool_id, "name": name.strip()[:60], "command": command.strip(),
-            "args": args[:20], "kind": kind}
+            "args": args[:20], "kind": kind, "permissions": access.clean_permissions(raw.get("permissions"))}
 
 
 def list_tools() -> list[dict]:
@@ -98,11 +102,14 @@ def save_tools(tools: list) -> list[dict]:
         raise ToolError("לשני כלים אותו מזהה.")
     with _lock:
         write_json(hub_file(TOOLS_FILE), {"format": FORMAT, "tools": clean})
+    access.sync_keys(ids)
     return clean
 
 
-def launch_env(wizard_url: str, client_id: str | None) -> dict[str, str]:
+def launch_env(wizard_url: str, client_id: str | None, key: str | None = None) -> dict[str, str]:
     env = {"CLAIMS_WIZARD_URL": wizard_url, "CLAIMS_WIZARD_HUB": str(hub_dir())}
+    if key:
+        env[access.KEY_ENV] = key
     if client_id:
         env["CLAIMS_WIZARD_CLIENT"] = client_id
     return env
@@ -114,14 +121,16 @@ def launch_tool(tool_id: str, wizard_url: str, client_id: str | None = None) -> 
     if tool is None:
         raise ToolError("הכלי לא נמצא ברשימת הכלים.")
     tool = validate_tool(tool)
-    extra = launch_env(wizard_url, client_id)
+    key = access.tool_key(tool_id)
+    extra = launch_env(wizard_url, client_id, key)
 
     if tool["kind"] == "address":
         params = {"wizard": wizard_url}
         if client_id:
             params["client"] = client_id
         sep = "&" if urlsplit(tool["command"]).query else "?"
-        webbrowser.open(tool["command"] + sep + urlencode(params))
+        # The key goes after "#": the browser never sends it anywhere, only the tool's page reads it
+        webbrowser.open(tool["command"] + sep + urlencode(params) + "#" + urlencode({"key": key}))
         return
 
     path = Path(tool["command"])
@@ -130,7 +139,8 @@ def launch_tool(tool_id: str, wizard_url: str, client_id: str | None = None) -> 
     env = {**os.environ, **extra}
     suffix = path.suffix.lower()
     if suffix == ".lnk":
-        # A shortcut cannot take environment variables; the tool reads hub.json instead
+        # A shortcut cannot take environment variables: the tool reads hub.json and the
+        # shared settings, but gets no key, so no client data (register the program itself)
         os.startfile(str(path))  # type: ignore[attr-defined]
         return
     if suffix == ".py":
