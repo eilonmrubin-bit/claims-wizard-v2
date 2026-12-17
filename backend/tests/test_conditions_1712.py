@@ -86,3 +86,12 @@ def test_near_year_recreation_toggle_off():
 
 def test_resigned_after_eleven_months_no_recreation():
     assert not run(**NEAR, term="resigned").rights_results.recreation.entitled
+
+
+def test_metal_more_than_20_workers_is_general():
+    from app.main import _effective_industry
+    assert _effective_industry({"industry": "metal"}) == "metal"
+    assert _effective_industry({"industry": "metal", "right_specific_inputs": {
+        "industry": {"employer_size": "large"}}}) == "general"
+    assert _effective_industry({"industry": "wood", "right_specific_inputs": {
+        "industry": {"employer_size": "large"}}}) == "wood"

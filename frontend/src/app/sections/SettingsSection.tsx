@@ -6,6 +6,7 @@ import { fieldHelp } from '../../helpTexts';
 import { setTerminationReasonConfirmed } from '../../hooks/useFormProgress';
 import { filingBeforeEndError } from '../formValidation';
 import type { RestDay, District, TerminationReason, HolidayEveWork } from '../../types';
+import { nearYearDismissal, pensionWaitingApplies, rsiValue, withRsi } from './conditionFields';
 
 
 export type SettingsSectionProps = Pick<
@@ -94,6 +95,18 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               </Radio.Group>
             </Form.Item>
           )}
+          {formData.industry === 'metal' && (
+            <Form.Item label={<HelpLabel text="גודל המעסיק" help={fieldHelp.metalEmployerSize} />}>
+              <Radio.Group
+                value={rsiValue(formData, 'industry', 'employer_size') === 'large' ? 'large' : 'small'}
+                onChange={(e) => updateField('right_specific_inputs',
+                  withRsi(formData, 'industry', 'employer_size', e.target.value))}
+              >
+                <Radio.Button value="small">עד 20 עובדים</Radio.Button>
+                <Radio.Button value="large">מעל 20 עובדים</Radio.Button>
+              </Radio.Group>
+            </Form.Item>
+          )}
         </Col>
         <Col span={6}>
           <Form.Item
@@ -126,6 +139,16 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               <Select.Option value="other_stop">הפסקת עבודה אחרת</Select.Option>
             </Select>
           </Form.Item>
+          {nearYearDismissal(formData) && (
+            <label className="rights-toggle" style={{ marginBottom: 12 }}>
+              <Switch
+                checked={rsiValue(formData, 'near_year_dismissal', 'recreation') !== false}
+                onChange={(checked) => updateField('right_specific_inputs',
+                  withRsi(formData, 'near_year_dismissal', 'recreation', checked))}
+              />
+              <HelpLabel text="הבראה לשנה הראשונה" help={fieldHelp.nearYearRecreation} />
+            </label>
+          )}
         </Col>
         <Col span={6}>
           <Form.Item label={<HelpLabel text="העובד עבד בחגים" help={fieldHelp.workedOnHolidays} />}>
@@ -148,6 +171,17 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
             </Select>
           </Form.Item>
         </Col>
+        {pensionWaitingApplies(formData) && (
+          <Col span={6}>
+            <Form.Item label={<HelpLabel text="מבוטח בפנסיה בתחילת העבודה" help={fieldHelp.insuredAtStart} />}>
+              <Switch
+                checked={rsiValue(formData, 'pension', 'insured_at_start') === true}
+                onChange={(checked) => updateField('right_specific_inputs',
+                  withRsi(formData, 'pension', 'insured_at_start', checked))}
+              />
+            </Form.Item>
+          </Col>
+        )}
       </Row>
     </>
   );
