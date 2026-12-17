@@ -398,7 +398,7 @@ class TestCleaningHalfYear:
         return amounts(run(date(2024, 1, 1), date(2024, 6, 30), filing=date(2025, 6, 1), industry="cleaning"))
 
     def test_recreation_no_waiting_year(self, a):
-        assert near(a["recreation"][0], D(7) * D("0.5") * D("451.50"))     # 1,580.25
+        assert near(a["recreation"][0], D(7) * D("0.5") * D("469.19"))     # 1,580.25
 
     def test_vacation_partial_year(self, a):
         # law floor 12 (cleaning 10) × 130/240 (§3(ג)) = 6.5 → 6 whole days × 420
@@ -406,10 +406,10 @@ class TestCleaningHalfYear:
 
     def test_pension(self, a):
         # Order 2014 §9(b) (user decision 11.12.2026): 7.5% on salary (9,100 × 6) and on
-        # recreation (7 × 451.50 / 12 a month), 7.5% on the full OT/rest pay (350 in Apr–Jun)
+        # recreation (7 × 469.19 / 12 a month), 7.5% on the full OT/rest pay (350 in Apr–Jun)
         # and 5% on the travel allowance (126 days × 22.60)
         assert near(a["pension"][0], D(9100) * D("0.075") * 6
-                    + D(7) * D("451.50") / 12 * 6 * D("0.075")
+                    + D(7) * D("469.19") / 12 * 6 * D("0.075")
                     + D(350) * D("0.075")
                     + D(126) * D("22.60") * D("0.05"))                     # 4,382.15
 
@@ -430,8 +430,8 @@ class TestCleaningHalfYear:
         assert all(m.month_value == m.base_value for m in gen.rights_results.pension.months)
 
     def test_training_fund_includes_recreation(self, a):
-        # (9,100 + 7 × 451.50 / 12) × 7.5% × 6  (451.50 from 07.2023, user 09.12.2026)
-        assert near(a["training_fund"][0], (D(9100) + D(7) * D("451.50") / 12) * D("0.075") * 6)
+        # (9,100 + 7 × 469.19 / 12) × 7.5% × 6  (order §11(ב): 423 × April CPI, 469.19 from 07.2023, user 17.12.2026)
+        assert near(a["training_fund"][0], (D(9100) + D(7) * D("469.19") / 12) * D("0.075") * 6)
 
     def test_holidays(self, a):
         assert near(a["holidays"][0], 4 * 420)   # 23.4, 29.4, 14.5, 12.6
@@ -760,7 +760,7 @@ def test_choice_day_in_year_cut_by_limitation_is_proportional():
 # =============================================================================
 
 class TestCleaningRecreationFrom2024:
-    """Cleaning, 01.07–31.12.2024, full time, 50 ₪/h. Recreation day value from 07.2024 = 451.50
+    """Cleaning, 01.07–31.12.2024, full time, 50 ₪/h. Recreation day value from 07.2024 = 481.06
     (user, per Nevo, 09.12.2026); recreation stays in the training-fund base (cleaning order §10)."""
 
     @pytest.fixture(scope="class")
@@ -768,12 +768,12 @@ class TestCleaningRecreationFrom2024:
     def a(cls):
         return amounts(run(date(2024, 7, 1), date(2024, 12, 31), filing=date(2025, 6, 1), industry="cleaning"))
 
-    def test_recreation_day_value_451_50(self, a):
-        assert near(a["recreation"][0], D(7) * D("0.5") * D("451.50"))     # 1,580.25
+    def test_recreation_day_value_481_06(self, a):
+        assert near(a["recreation"][0], D(7) * D("0.5") * D("481.06"))     # 1,580.25
 
     def test_training_fund_includes_recreation(self, a):
-        # (9,100 + 7 × 451.50 / 12) × 7.5% × 6
-        assert near(a["training_fund"][0], (D(9100) + D(7) * D("451.50") / 12) * D("0.075") * 6)
+        # (9,100 + 7 × 481.06 / 12) × 7.5% × 6
+        assert near(a["training_fund"][0], (D(9100) + D(7) * D("481.06") / 12) * D("0.075") * 6)
 
 
 class TestNoFilingDateUsesCalculationDate:
@@ -1166,10 +1166,12 @@ def test_employed_month_without_work_day_still_counts():
 
 def test_cleaning_recreation_addition_covers_last_days():
     """Gap 3 (user 10.12.2026): cleaning, 01.01.2024–20.01.2025. January 2025 is after the last
-    whole recreation month but still carries the annual value (7 days × 451.50 = 3,160.50)."""
+    whole recreation month but still carries the annual value (7 days × the 2024 day value, split
+    by days: 469.19 until 30.6, 481.06 from 1.7, order §11(ב) indexation, user 17.12.2026)."""
     s = run(date(2024, 1, 1), date(2025, 1, 20), filing=date(2025, 6, 1), term="fired", industry="cleaning")
     jan = [x for x in s.rights_results.severance.recreation_addition.monthly_detail if x.month == (2025, 1)]
-    assert jan and near(jan[0].annual_recreation_value, D("3160.50")) and jan[0].amount > 0
+    assert jan and near(jan[0].annual_recreation_value,
+                       D(7) * (D("469.19") * 182 + D("481.06") * 184) / 366) and jan[0].amount > 0
 
 
 def test_severance_after_reset_each_period_own_last_salary_and_minimum():
