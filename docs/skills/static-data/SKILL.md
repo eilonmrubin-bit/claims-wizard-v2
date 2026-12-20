@@ -40,7 +40,8 @@ backend/
 │   ├── holiday_dates.csv        # 9 חגים × 200 שנה — נוצר בסקריפט
 │   ├── minimum_wage.csv         # שכר מינימום היסטורי — ידני
 │   ├── income_tax.csv           # מדרגות מס שנתיות + ערך נקודת זיכוי — ידני (גילום נטו)
-│   ├── national_insurance_employee.csv # דמי ב"ל ובריאות של עובד — ידני (גילום נטו)
+│   ├── national_insurance_employee.csv # דמי ב"ל ובריאות של עובד (תושב, תושב חוץ, תושב שטחים באזור) — ידני (גילום נטו)
+│   ├── official_sources/        # העתקי עמודים ממסמכי רשות המסים וביטוח לאומי + index.csv (לשונית "מקורות לגילום")
 │   ├── employee_pension_rate.csv # שיעור הפרשת עובד לפנסיה — ידני (גילום נטו)
 │   ├── credit_points_by_status.csv # נקודות זיכוי לפי סוג עובד, שנה ומין — ידני (גילום נטו, מוסתר)
 │   ├── recreation_day_value.csv # ערך ₪ ליום הבראה — ידני

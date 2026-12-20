@@ -146,7 +146,7 @@ class PersonalDetails:
     # Net → gross gross-up (net-to-gross SKILL, user decision 13.12.2026): the worker's
     # national-insurance status, credit points (default none: most clients are foreign
     # workers) and marital status (shown with the gross-up)
-    residency: str = "non_resident"  # "resident" | "non_resident"
+    residency: str = "non_resident"  # "resident" | "non_resident" | "area" (Palestinian employed in the Area)
     tax_credit_points: Decimal = Decimal("0")
     # Hidden feature (user 13.12.2026, no form field yet): when set, the credit points of each
     # tax year come from credit_points_by_status.csv by status and plaintiff gender, instead of

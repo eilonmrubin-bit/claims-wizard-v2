@@ -19,20 +19,25 @@ QUESTIONS = Path(__file__).resolve().parents[2] / "questionnaire" / "questions.j
 IMPORTER = Path(__file__).resolve().parents[1] / "app" / "questionnaire_import.py"
 
 ANSWERS = {
-    "full_name": "פלוני אלמוני בן דוגמה", "id_number": "000000018", "birth_year": 1985, "gender": "male", "marital_status": "married",
+    "full_name": "פלוני אלמוני בן דוגמה", "id_number": "000000018", "birth_year": 1985, "gender": "male",
     "residence": "חברון", "employer_name": "בנייה לדוגמה בע\"מ", "employer_id": "510000000",
     "employer_address": "רחוב הדוגמה 1, ירושלים", "settlement": True, "same_payer": True,
     "industry": "construction", "job_title": "טפסן",
     "start_month": "2022-03", "still_working": False, "end_month": "2025-09", "long_break": False,
     "work_days": [0, 1, 2, 3, 4, 5], "start_time": "06:30", "end_time": "17:00",
     "friday_different": True, "friday_start": "06:30", "friday_end": "13:00", "break_minutes": 30,
+    "friday_break_minutes": 15,
     "nights": False, "hours_changed": False,
     "salary_type": "daily", "salary_amount": 400, "long_day_paid": "same", "salary_changed": True,
     "salary_changes": "מינואר 2024 קיבל 450 ליום", "payment_method": "cash", "unpaid": True, "unpaid_amount": 2400,
     "home_daily": False, "lodging_place": "sites", "return_frequency": "weekly", "travel_cost": 60,
     "work_permit": "with", "payslips": "fictitious", "contract": "hebrew_only",
     "end_reason": "fired", "end_payment": True, "end_payment_amount": 3000, "holidays_worked": False,
-    "notice_given": False, "hearing": False, "prior_years": 4, "foreman": False, "pension_before": False,
+    "notice_given": False, "hearing": False, "intermediary": True, "intermediary_details": "כוח אדם לדוגמה בע\"מ", "pension_before": False,
+    "work_phone": "050-0000000 סלקום", "speaks_hebrew": False, "employer_phone": "02-0000000",
+    "friday_pay_different": True, "friday_pay": "200 ש\"ח", "ot_premium_paid": True,
+    "ot_premium_details": "מהשעה 16:00, 10 ש\"ח לשעה", "home_days": "שישי ושבת", "lodging_paid": 300,
+    "slept_with_unpermitted": True, "driver": "נהג לדוגמה",
 }
 
 
@@ -73,19 +78,19 @@ def test_regular_path_fills_the_form():
     inp = build_input(read_questionnaire(message(ANSWERS)))
     assert inp["personal_details"] == {
         "first_name": "פלוני", "last_name": "אלמוני בן דוגמה", "id_number": "000000018",
-        "birth_year": 1985, "residency": "area", "marital_status": "married",
+        "birth_year": 1985, "residency": "area",
     }
     assert inp["defendant_details"]["id_number"] == "510000000"
     assert inp["employment_periods"] == [{"id": "ep1", "start": "2022-03-01", "end": "2025-09-30"}]
     wp = inp["work_patterns"][0]
     assert wp["work_days"] == [0, 1, 2, 3, 4, 5]
-    assert wp["per_day"]["5"]["shifts"] == [{"start_time": "06:30:00", "end_time": "13:00:00", "break_minutes": 30}]
+    assert wp["per_day"]["5"]["shifts"] == [{"start_time": "06:30:00", "end_time": "13:00:00", "break_minutes": 15}]
     assert wp["per_day"]["0"]["shifts"][0]["end_time"] == "17:00:00"
     assert inp["salary_tiers"] == [{"id": "st1", "start": "2022-03-01", "end": "2025-09-30", "amount": "400",
                                     "type": "daily", "net_or_gross": "net", "is_global": True}]
     assert inp["industry"] == "construction"
     assert inp["termination_reason"] == "fired"
-    assert inp["seniority_input"]["prior_months"] == 48
+    assert inp["seniority_input"]["prior_months"] == 0
     assert inp["deductions_input"] == {"severance": "3000"}
     claim = inp["claim_document"]
     assert claim["payslips"] == "fictitious"
@@ -96,7 +101,13 @@ def test_regular_path_fills_the_form():
     texts = [f["text"] for f in inp["intake"]["flags"]]
     assert any("מדרגות שכר" in t for t in texts)
     assert any("תקופות הלינה" in t for t in texts)
+    assert any("חברת כוח אדם" in t for t in texts)
     assert "שינויים בשכר: מינואר 2024 קיבל 450 ליום" in inp["case_metadata"]["notes"]
+    assert any("לנכות" in t for t in texts)  # overtime premium paid
+    notes = inp["case_metadata"]["notes"]
+    for line in ("טלפון המעסיק: 02-0000000", "לא דובר עברית", "שילם על הלינה: 300 ₪ לחודש",
+                 "ישנו איתו עובדים מהשטחים בלי היתר", "הנהג שהסיע לעבודה: נהג לדוגמה", "ימי היציאה הביתה: שישי ושבת"):
+        assert line in notes
 
 
 def test_edge_cases_flag_instead_of_guessing():
