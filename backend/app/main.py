@@ -680,7 +680,8 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
             first_name=personal.get("first_name"),
             last_name=personal.get("last_name"),
             birth_year=personal.get("birth_year", 0),
-            residency="resident" if personal.get("residency") == "resident" else "non_resident",
+            residency=(personal.get("residency") if personal.get("residency") in ("resident", "area")
+                       else "non_resident"),
             tax_credit_points=_credit_points(personal.get("tax_credit_points")),
             worker_status=(personal.get("worker_status")
                            if personal.get("worker_status") in WORKER_STATUSES else None),

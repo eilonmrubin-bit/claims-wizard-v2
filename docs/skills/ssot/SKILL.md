@@ -62,7 +62,7 @@ SSOT.input {
     last_name: string?                   // שם משפחה — רשות
     birth_year: integer                  // שנת לידה — חובה (זכויות תלויות גיל)
     // גילום נטו לברוטו בלבד (net-to-gross, משתמש 13.12.2026)
-    residency: "resident" | "non_resident"   // ברירת מחדל: non_resident
+    residency: "resident" | "non_resident" | "area"   // ברירת מחדל: non_resident; area = תושב שטחים שהועסק באזור (התנחלות/אתר צבאי), משתמש 20.12.2026
     tax_credit_points: decimal           // ברירת מחדל: 0
     worker_status: string | null         // נקודות זיכוי לפי סוג עובד ושנה, מטבלת העזר בטופס (net-to-gross); null = tax_credit_points
     net_to_gross_method: "brackets" | "fixed_12"  // ברירת מחדל: brackets; fixed_12 = נטו × 1.12 (net-to-gross)

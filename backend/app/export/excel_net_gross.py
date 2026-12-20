@@ -395,7 +395,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
             h_note = _note(f"החלק של שורה {let['gross']} עד {th:,.0f} ₪ × {pct(row.health_reduced_rate)} + החלק שמעל "
                            f"{th:,.0f} ₪ × {pct(row.health_full_rate)}", f"{R_HEALTH}; {src_ni}")
         else:
-            h_note = _note("תושב חוץ אינו חייב בדמי ביטוח בריאות", f"{R_HEALTH}; {src_ni}")
+            h_note = _note("מי שאינו תושב ישראל אינו חייב בדמי ביטוח בריאות", f"{R_HEALTH}; {src_ni}")
         _cols(ws, r, n("דמי ביטוח בריאות לחודש", "h"),
               [f"=MIN({x}{gross_r},{th})*{row.health_reduced_rate}+MAX(0,{x}{gross_r}-{th})*{row.health_full_rate}"
                for x in "BCD"], bold=True, note=h_note)

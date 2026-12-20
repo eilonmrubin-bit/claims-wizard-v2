@@ -22,11 +22,14 @@ DATA = Path(__file__).parent.parent.parent / "data" / "official_sources"
 IMG_WIDTH = 640  # px on the sheet; A4 portrait at fit-width
 ROW_PX = 20      # the default row height (15pt)
 
+STATUS = {"resident": "תושב ישראל", "area": "תושב שטחים המועסק באזור", "non_resident": "תושב זר"}
+
 KIND_TITLES = {
     "tax_brackets": "מדרגות מס הכנסה",
     "tax_credit": "שווי נקודת זיכוי",
     "ni_rates": "תקרת ההכנסה המופחתת בביטוח לאומי",
     "ni_foreign": "שיעורי דמי ביטוח לתושב זר (תושב חוץ)",
+    "ni_area": "שיעורי דמי ביטוח לתושב שטחים המועסק באזור (ביישובים או באתרים צבאיים)",
     "ni_resident": "שיעורי דמי ביטוח לאומי ודמי ביטוח בריאות לעובד שכיר תושב ישראל",
 }
 
@@ -77,7 +80,7 @@ def build_sources_sheet(wb, ctx: Ctx, rows) -> None:
             "מדרגות המס (לשנה) שבהן נמצאת ההכנסה: " + "; ".join(top) + ".",
             f"שווי נקודת זיכוי: {row.credit_point_value:,.0f} ₪ לחודש.",
             f"תקרת ההכנסה המופחתת בביטוח לאומי: {row.ni_threshold:,.0f} ₪ לחודש.",
-            f"דמי ביטוח לאומי (חלק העובד, {'תושב ישראל' if row.residency == 'resident' else 'תושב זר'}): "
+            f"דמי ביטוח לאומי (חלק העובד, {STATUS.get(row.residency, 'תושב זר')}): "
             f"{pct(row.ni_reduced_rate)} עד התקרה, {pct(row.ni_full_rate)} מעליה.",
         ]
         if row.residency == "resident":
@@ -87,7 +90,7 @@ def build_sources_sheet(wb, ctx: Ctx, rows) -> None:
             _text(ws, r, "•  " + v, F_BODY)
             r += 1
         kinds = ["tax_brackets", "tax_credit", "ni_rates",
-                 "ni_resident" if row.residency == "resident" else "ni_foreign"]
+                 {"resident": "ni_resident", "area": "ni_area"}.get(row.residency, "ni_foreign")]
         for kind in kinds:
             doc_year, doc = _nearest(idx, y, kind)
             if kind.startswith("tax") and doc_year != y:

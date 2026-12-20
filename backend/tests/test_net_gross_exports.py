@@ -134,3 +134,15 @@ class TestFixed12:
         texts = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row if isinstance(c.value, str)]
         assert any("בתוספת 12%" in t for t in texts)
         assert not any("גיליון \"גילום נטו לברוטו\"" in t for t in texts)
+
+
+class TestAreaResidency:
+    def test_area_flows_to_records_and_sources_tab(self):
+        """"תושב שטחים שעבד בהתנחלות" (user, 20.12.2026): the area rates in the records, the sources tab
+        shows BTL's area table."""
+        s = _net_ssot({"residency": "area"})
+        recs = [r for r in s["period_month_records"] if r.get("net_to_gross")]
+        assert recs and all(r["net_to_gross"]["residency"] == "area" for r in recs)
+        _, wb = _export_excel(s)
+        texts = [c.value for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
+        assert any("תושב שטחים המועסק באזור" in t for t in texts)

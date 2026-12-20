@@ -165,6 +165,6 @@ def notes_for(right: str, s: dict) -> list[str]:
             r.get("minimum_source") == "youth" and r.get("minimum_applied")
             for r in s.get("period_month_records") or []):
         out.insert(0, YOUTH_MINIMUM)
-    if right == "travel" and ((inp.get("personal_details") or {}).get("residency") or "non_resident") == "non_resident":
+    if right == "travel" and ((inp.get("personal_details") or {}).get("residency") or "non_resident") != "resident":
         out.append(TRAVEL_CHECKPOINT)
     return out

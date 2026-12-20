@@ -76,7 +76,7 @@ export function detailLines(r: GrossUpRow): string[] {
     if (g.ni_full_part > 0) h += ` + ${money(g.ni_full_part)} × ${pct(g.health_full_rate, 3)}`;
     lines.push(`דמי ביטוח בריאות: ${h} = ${money(g.health)} ₪.`);
   } else {
-    lines.push('דמי ביטוח בריאות: אין (תושב חוץ).');
+    lines.push('דמי ביטוח בריאות: אין (התובע אינו תושב ישראל).');
   }
   lines.push(`חלק העובד בהפרשות לפנסיה: ${money(r.gross)} × ${pct(g.employee_pension_rate)} = ${money(g.employee_pension)} ₪.`);
   lines.push(`בדיקה: ${money(r.gross)} (ברוטו) − ${money(g.income_tax)} (מס הכנסה) − ${money(g.national_insurance)} (ביטוח לאומי) − ${money(g.health)} (ביטוח בריאות) − ${money(g.employee_pension)} (חלק העובד בפנסיה) = ${money(g.check_net)} ₪ נטו, השווה לשכר הנטו ששולם.`);
