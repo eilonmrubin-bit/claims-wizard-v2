@@ -922,6 +922,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             ssot.shifts = run_pricing(
                 shifts=ssot.shifts,
                 period_month_records=pmr_lookup,
+                week_full_day={w.id: (ot_cfg.threshold_6day if w.week_type == WeekType.SIX_DAY
+                                      else ot_cfg.threshold_5day) for w in ssot.weeks},
             )
 
             # Claim switched off: the shifts stay priced (cleaning severance reads the

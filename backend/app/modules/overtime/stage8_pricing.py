@@ -154,17 +154,21 @@ def price_shift(
 def run_pricing(
     shifts: list[Shift],
     period_month_records: dict[tuple[str, tuple[int, int]], PeriodMonthRecord],
+    week_full_day: dict[str, Decimal] | None = None,
 ) -> list[Shift]:
     """Run pricing on all shifts.
 
     Args:
         shifts: List of shifts with OT tiers and rest window hours filled
         period_month_records: Map of (effective_period_id, month) -> record
+        week_full_day: week id -> the legal full day of that week (8 in a 6-day week,
+            8.4 in a 5-day week, by stage 3). Missing: the record's daily_pay_covers_hours.
 
     Returns:
         List of shifts with claim_amount and pricing_breakdown filled
     """
-    # Daily / per-shift wage: hours beyond the full day it pays for were unpaid.
+    # Daily / per-shift global pay (user decision 20.12.2026): the pay covers a legal full
+    # day (8 / 8.4 by the week's type); every minute beyond it was unpaid.
     # They are the day's last hours, so they go to the latest shifts first.
     unpaid_per_shift: dict[int, Decimal] = {}
     by_day: dict = {}
@@ -177,6 +181,8 @@ def run_pricing(
         cap = getattr(record, "daily_pay_covers_hours", None) if record else None
         if cap is None:
             continue
+        if week_full_day and first.assigned_week in week_full_day:
+            cap = week_full_day[first.assigned_week]
         excess = sum((sh.net_hours for sh in day_shifts), Decimal("0")) - cap
         for sh in sorted(day_shifts, key=lambda x: x.start or datetime.min, reverse=True):
             if excess <= 0:
@@ -185,7 +191,8 @@ def run_pricing(
             unpaid_per_shift[id(sh)] = take
             excess -= take
 
-    # Monthly salary: every overtime hour (tier 1/2) was unpaid
+    # Monthly (global) salary pays for 182 × scope regular hours: every overtime hour
+    # (tier 1/2: beyond the day, the eve / night day or the 42-hour week) was unpaid
     for shift in shifts:
         if shift.assigned_day is None:
             continue

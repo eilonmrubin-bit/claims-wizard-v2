@@ -140,7 +140,7 @@ SSOT.input {
     type: "hourly" | "daily" | "monthly" | "per_shift"
     net_or_gross: "net" | "gross"
     is_global: boolean?                  // שכר גלובלי: סכום קבוע שלא גדל עם שעות נוספות (סימון המשתמש). ברירת מחדל: יומי/למשמרת לא, חודשי כן (null = כן, 10.12.2026)
-    day_hours_basis: "regular" | "average"?  // שכר יומי/למשמרת: לפי כמה שעות לחלק. ברירת מחדל (null) = יום עבודה רגיל (salary-conversion)
+    day_hours_basis: "regular" | "average"?  // שכר יומי/למשמרת: לפי כמה שעות לחלק. ברירת מחדל (null/"regular") = יום עבודה מלא, 8 / 8.4 (החלטת המשתמש 20.12.2026, salary-conversion)
     absence_deduction: boolean           // שכר חודשי בלבד: המעסיק ניכה חודשי ÷ absence_divisor_days על כל יום היעדרות (holidays)
     absence_divisor_days: decimal?       // חובה כש-absence_deduction (למשל 24)
   }>
@@ -514,11 +514,11 @@ SSOT.period_month_records: List<{
   salary_hourly: decimal                 // שעתי (pivot)
   salary_daily: decimal                  // יומי
   salary_monthly: decimal                // חודשי
-  daily_pay_covers_hours: decimal?       // שכר גלובלי יומי/למשמרת בדפוס שבועי קבוע: היום המלא שהשכר משלם (8.4 / 8). אחרת null
-  no_regular_day: boolean                // שכר יומי/למשמרת: אין אורך יום שחל ברוב ימי הדפוס, ולכן חושב לפי ממוצע הדפוס
+  daily_pay_covers_hours: decimal?       // שכר גלובלי יומי/למשמרת, בכל סוגי הדפוס: היום המלא שהשכר משלם (8.4 / 8 לפי הדפוס; שלב 8 לפי סוג כל שבוע). אחרת null
+  no_regular_day: boolean                // רק בתיקים שחושבו לפני 20.12.2026 (כלל יום העבודה הרגיל הוחלף ביום מלא): חושב לפי ממוצע הדפוס. היום תמיד false
   salary_unit_hours: decimal             // לתצוגה: השעות שבהן חולק הקלט (שעות יום/משמרת, 182 × היקף, 1 לשעתי)
   salary_day_hours: decimal              // לתצוגה: שעות היום שמהן נבנה השכר היומי
-  salary_hours_basis: string             // לתצוגה: regular | average | no_regular_day | full_day (יומי/למשמרת), אחרת סוג השכר
+  salary_hours_basis: string             // לתצוגה: full_day | longest_day | average | average_paid (יומי/למשמרת), hourly_full_day | hourly_longest_day (שעתי), אחרת סוג השכר
   pattern_day_lengths: List<[decimal, int]>  // לתצוגה: אורכי ימי הדפוס וכמה ימים מכל אורך (יומי/למשמרת)
   overtime_base_unpaid: boolean          // שכר גלובלי חודשי: כל שעה נוספת נתבעת במלואה (בסיס + תוספת)
 }>

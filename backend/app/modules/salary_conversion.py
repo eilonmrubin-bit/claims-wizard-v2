@@ -8,7 +8,7 @@ See docs/skills/salary-conversion/SKILL.md for complete documentation.
 
 import csv
 from dataclasses import dataclass
-from datetime import date, time
+from datetime import date, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal
@@ -203,35 +203,48 @@ def _list_pattern_days(ep: EffectivePeriod) -> list[tuple[Decimal, int]]:
     return out
 
 
-def compute_regular_day_hours(ep: EffectivePeriod) -> tuple[Decimal, Decimal, bool] | None:
-    """The regular work day of the pattern (user decision 10.12.2026): the net length held
-    by a strict majority (more than half) of the pattern's work days. A short day (an eve,
-    a short Friday) does not lower it.
+def pattern_full_day(ep: EffectivePeriod, full_day_5: Decimal, full_day_6: Decimal) -> Decimal:
+    """The legal full day of the EP's pattern (user decision 20.12.2026): 8 h when the
+    pattern is a 6-day week, 8.4 h when a 5-day week (settings ot_config thresholds).
 
-    Without a strict majority there is no regular day: the most common length is used
-    (on a tie, the longest of the tied lengths) and the third value is False, so the
-    results warn and recommend the pattern average.
+    Fixed weekly pattern: by its number of work days. Cyclic / statistical patterns: by the
+    weeks (Sunday–Saturday) of the dates they were translated into, more than 5 work days =
+    a 6-day week; the type held by most weeks, on a tie the 6-day week (the higher hourly).
+    """
+    has_weekly_definition = bool(ep.pattern_default_shifts) or any(
+        d.shifts for d in (ep.pattern_per_day or {}).values()
+    )
+    if has_weekly_definition or not ep.pattern_daily_overrides:
+        return full_day_6 if len(ep.pattern_work_days or []) > 5 else full_day_5
+    per_week: dict[date, int] = {}
+    for d, day_data in ep.pattern_daily_overrides.items():
+        if not day_data.shifts:
+            continue
+        sunday = d - timedelta(days=(d.weekday() + 1) % 7)
+        per_week[sunday] = per_week.get(sunday, 0) + 1
+    six = sum(1 for n in per_week.values() if n > 5)
+    five = len(per_week) - six
+    return full_day_6 if six >= five and six > 0 else full_day_5
 
-    Returns (regular_day_hours, regular_shift_hours, has_majority) or None when the
-    pattern has no work day. The shift hours are the regular day ÷ its number of shifts
-    (the most common number among the days of that length, on a tie the smallest).
+
+def compute_full_day_hours(ep: EffectivePeriod, full_day: Decimal) -> tuple[Decimal, Decimal] | None:
+    """Hours a daily / per-shift wage is divided by (user decision 20.12.2026): the legal
+    full day, or the longest pattern day when no day reaches it.
+
+    Returns (day_hours, shift_hours) or None when the pattern has no work day. The shift
+    hours are the day hours ÷ the number of shifts most pattern days have (on a tie the
+    smallest).
     """
     days = _pattern_days(ep)
     if not days:
         return None
-    counts: dict[Decimal, int] = {}
-    for net, _ in days:
-        counts[net] = counts.get(net, 0) + 1
-    top = max(counts.values())
-    regular = max(h for h, c in counts.items() if c == top)
-    has_majority = top * 2 > len(days)
+    day_h = min(full_day, max(net for net, _ in days))
     n_counts: dict[int, int] = {}
-    for net, n in days:
-        if net == regular:
-            n_counts[n] = n_counts.get(n, 0) + 1
+    for _, n in days:
+        n_counts[n] = n_counts.get(n, 0) + 1
     n_top = max(n_counts.values())
     n_shifts = min(n for n, c in n_counts.items() if c == n_top)
-    return regular, (regular / Decimal(n_shifts) if n_shifts else regular), has_majority
+    return day_h, (day_h / Decimal(n_shifts) if n_shifts else day_h)
 
 
 @dataclass
@@ -406,7 +419,9 @@ def convert_salary(
         pattern_avg_hours_per_day = paid_hours_per_day
     if input_type == SalaryType.PER_SHIFT and paid_hours_per_shift is not None:
         pattern_avg_hours_per_shift = paid_hours_per_shift
-    if input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT) and paid_hours_per_day is not None:
+    if input_type != SalaryType.MONTHLY and paid_hours_per_day is not None:
+        # daily / per-shift: the hours the day's pay covers; hourly: the day's value is
+        # the hourly wage × a legal full day (user decision 20.12.2026)
         day_hours_for_daily = paid_hours_per_day
 
     # Step 2: Minimum wage check (user decision 08.12.2026).
@@ -572,32 +587,27 @@ def process_period_month_record(
     # not grow with overtime. Unmarked = paid by a fixed hourly rate → premium only.
     # A monthly wage is global unless the user turned it off (user, 10.12.2026).
     global_pay = (is_global is not False) if input_type == SalaryType.MONTHLY else bool(is_global)
+    full_day = pattern_full_day(ep, full_day_5, full_day_6)
+    # Hours a daily / per-shift wage is divided by (user decision 20.12.2026, replacing the
+    # regular day of 10.12): a legal full day, 8 h in a 6-day week, 8.4 h in a 5-day week,
+    # whatever the pattern's day lengths. Only when no pattern day reaches it (part time),
+    # the longest pattern day. The tier can still choose the pattern average.
+    # An hourly wage is kept as entered; a day of it is worth the hourly wage × the same
+    # legal full day (8 / 8.4), whatever the monthly or weekly hours (20.12.2026).
     paid = None
-    if global_pay and input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
-        paid = compute_pattern_paid_hours(ep, full_day_5, full_day_6)
-    # Hours a daily / per-shift wage is divided by (user decisions 10.12.2026): the
-    # pattern's regular work day (default), or the pattern average when the tier chose it
-    # or when no day length holds a majority of the pattern's days (no_regular_day).
-    divisor: tuple[Decimal, Decimal] | None = None
+    if input_type == SalaryType.HOURLY:
+        day = compute_full_day_hours(ep, full_day)
+        if day is not None:
+            paid = (day[0], day[1], None)
+    elif input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
+        if day_hours_basis == "average":
+            if global_pay:
+                paid = compute_pattern_paid_hours(ep, full_day_5, full_day_6)
+        else:
+            day = compute_full_day_hours(ep, full_day)
+            if day is not None:
+                paid = (day[0], day[1], None)
     no_regular_day = False
-    capped = False
-    if input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT) and day_hours_basis != "average":
-        regular = compute_regular_day_hours(ep)
-        if regular is not None:
-            day_h, shift_h, has_majority = regular
-            if not has_majority:
-                no_regular_day = True
-            else:
-                if paid is not None:
-                    # a global wage pays for a legal full day at most
-                    full_day = paid[2]
-                    if day_h > full_day:
-                        shift_h = shift_h * full_day / day_h
-                        day_h = full_day
-                        capped = True
-                divisor = (day_h, shift_h)
-    if divisor is not None:
-        paid = (divisor[0], divisor[1], paid[2] if paid else None)
 
     result = convert_salary(
         input_amount=input_amount,
@@ -617,23 +627,29 @@ def process_period_month_record(
         net_to_gross_ratio=ratio,
         youth_factor=youth_factor_for(birth_year, year),
     )
-    # Hours beyond this in a day were not paid by the daily wage (overtime pricing)
-    pmr.daily_pay_covers_hours = paid[2] if paid else None
+    # Daily / per-shift global pay: the base of every minute beyond the legal full day
+    # (8 / 8.4 by the week's type, overtime stage 8) was never paid (user decision
+    # 20.12.2026, any pattern kind). The value written is the pattern's full day.
+    # Monthly global pay: overtime_base_unpaid below.
+    pmr.daily_pay_covers_hours = (full_day if global_pay and input_type in
+                                  (SalaryType.DAILY, SalaryType.PER_SHIFT) else None)
     pmr.no_regular_day = no_regular_day
     # How the hourly wage was reached, for the results' calculation drawer (display only)
     pmr.salary_unit_hours = result.unit_hours
     pmr.salary_day_hours = result.day_hours
     if input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
-        if divisor is not None:
-            pmr.salary_hours_basis = "full_day" if capped else "regular"
-        elif paid is not None:
-            pmr.salary_hours_basis = "full_day"
+        if day_hours_basis == "average":
+            pmr.salary_hours_basis = "average_paid" if paid is not None else "average"
+        elif paid is not None and paid[0] < full_day:
+            pmr.salary_hours_basis = "longest_day"
         else:
-            pmr.salary_hours_basis = "no_regular_day" if no_regular_day else "average"
+            pmr.salary_hours_basis = "full_day"
         lengths: dict[Decimal, int] = {}
         for net, _ in _pattern_days(ep):
             lengths[net] = lengths.get(net, 0) + 1
         pmr.pattern_day_lengths = sorted(([h, c] for h, c in lengths.items()), key=lambda x: (-x[1], -x[0]))
+    elif input_type == SalaryType.HOURLY and paid is not None:
+        pmr.salary_hours_basis = "hourly_longest_day" if paid[0] < full_day else "hourly_full_day"
     else:
         pmr.salary_hours_basis = input_type.value
     pmr.overtime_base_unpaid = global_pay and input_type == SalaryType.MONTHLY

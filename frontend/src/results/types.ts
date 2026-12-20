@@ -663,7 +663,7 @@ export interface PeriodMonthRecord {
   salary_unit_hours?: number;
   /** The hours of a day's pay (hourly × these = salary_daily) */
   salary_day_hours?: number;
-  /** How the hours were chosen: regular | average | no_regular_day | full_day (daily / per shift), else the salary type */
+  /** How the hours were chosen: full_day | longest_day | average | average_paid (daily / per shift; regular / no_regular_day in cases calculated before 20.12.2026), hourly_full_day | hourly_longest_day (hourly), else the salary type */
   salary_hours_basis?: string;
   /** The pattern's day lengths: [net hours, number of days] (daily / per shift) */
   pattern_day_lengths?: [number, number][];
