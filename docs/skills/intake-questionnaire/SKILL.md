@@ -26,6 +26,7 @@ description: שאלון הקליטה של המשרד (דף השאלון, שמי�
 
 טקסט: שורת כותרת "שאלון קליטה", סיכום בעברית (שאלה: תשובה), ובסוף שורה `#שאלון:<base64url של JSON>`.
 ה-JSON: `{q: 1, lang: "ar"|"he", staff: bool, at: ISO, a: {<id שאלה>: תשובה}}`.
+תנאים (`if`): eq, ne, in, has, not (שונה מ-, כולל ריק), empty (ריק), recent (חודש ריק או החודש הנוכחי ואילך), all.
 סוגי תשובה: text = מחרוזת, number = מספר, yesno = true/false, choice = מזהה האפשרות, month = "YYYY-MM",
 time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
 הקליטה מקבלת גם JSON גולמי עם `q` ו-`a`.
@@ -54,19 +55,21 @@ time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
 - API: `GET /questionnaires/inbox`, `PUT /questionnaires/inbox {path}`, `POST /questionnaires/inbox/import {file}`
   (אותה תשובה כמו `/cases/import`; קובץ מחוץ לתיקייה נדחה).
 
+החלטות המשתמש 20.12: לא נשאלים ותק קודם בענף, מנהל עבודה בבנייה ומצב משפחתי (seniority_input.prior_months = 0).
+
 ## מיפוי לשדות האשף (questionnaire_import.build_input)
 
 | שאלה | שדה |
 |---|---|
 | full_name | personal_details.first_name (מילה ראשונה) + last_name (השאר) |
-| id_number, birth_year, marital_status | personal_details (מצב משפחתי: כיום לתצוגה בלבד, net-to-gross/SKILL.md) |
+| id_number, birth_year | personal_details |
 | settlement = כן | personal_details.residency = "area" |
 | gender | claim_document.plaintiff_gender |
 | residence, job_title | claim_document.plaintiff_residence, job_title |
 | employer_name / employer_id / employer_address | defendant_details (בלי ח"פ: דגל אדום) |
 | industry | industry; wood + employer_over_20 → wood_large; metal + employer_over_20 → right_specific_inputs.industry.employer_size = "large" |
-| start_month, end_month / still_working | employment_periods[0]: מהיום הראשון בחודש עד היום האחרון; עדיין עובד = עד יום המילוי |
-| work_days, start_time, end_time, friday_*, break_minutes | work_patterns[0] (weekly_simple, per_day) |
+| start_month, end_month, still_working | employment_periods[0]: מהיום הראשון בחודש עד היום האחרון. "עדיין עובד" נשאל רק כשחודש הסיום ריק או החודש הנוכחי, ואז הסיום = יום המילוי |
+| work_days, start_time, end_time, friday_*, break_minutes, friday_break_minutes | work_patterns[0] (weekly_simple, per_day); הפסקה בשישי נשאלת רק כששישי שונה |
 | salary_type, salary_amount | salary_tiers[0], net |
 | long_day_paid | is_global: same → true, extra → false |
 | end_reason | termination_reason (fired / resigned / other_stop) |
@@ -77,8 +80,9 @@ time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
 | unpaid_amount | claim_document.manual_items.unpaid_wages |
 | end_payment_amount | deductions_input.severance |
 | pension_before | pension insured_at_start |
-| prior_years | seniority_input.prior_months = שנים × 12 |
-| holidays_worked, foreman, cleaning_supervisor, daily_fare | השדות המקבילים באשף |
+| holidays_worked, cleaning_supervisor, daily_fare | השדות המקבילים באשף |
+| same_payer = לא, intermediary = כן | דגל צהוב לבדיקת נתבעים נוספים (חברת כוח אדם / חברת משתמש) + פרטים בהערות |
+| owner_father | נשאל רק כשאין ח"פ; בהערות, לאיתור המעסיק |
 | כל השאר (טקסט חופשי, אופן תשלום, הפסקות, שינויים) | case_metadata.notes + דגל צהוב לבירור |
 
 intake.source = "questionnaire" (ssot/SKILL.md). השכר תמיד נטו, כמו בבוט.
