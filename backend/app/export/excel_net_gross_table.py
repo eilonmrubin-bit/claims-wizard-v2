@@ -15,12 +15,13 @@ from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.styles import Alignment
 
 from .layout import (A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BODY, F_BOLD, F_HEAD, FILL_FINAL,
-                     FILL_HEAD, FILL_TOTAL, FMT_MONEY)
+                     FILL_HEAD, FILL_TOTAL)
 from .net_gross import pct
 
-A_CALC = Alignment(horizontal="right", vertical="center", wrap_text=True, readingOrder=1)
+A_CALC = Alignment(horizontal="right", vertical="center", wrap_text=True, readingOrder=2)
 ORDINALS = ("ראשונה", "שנייה", "שלישית", "רביעית", "חמישית", "שישית", "שביעית", "שמינית")
 PENSION_CREDIT = 0.35
+FMT_SHEKEL = '#,##0.00 "₪"'  # ₪ in every column (user, 20.12.2026)
 
 
 def money(x: float) -> str:
@@ -46,7 +47,7 @@ class Line:
     source: str | None = None
     bold: bool = False
     fill: object = None
-    fmt: str = FMT_MONEY
+    fmt: str = FMT_SHEKEL
 
 
 def stage_name(index: int, rate: float) -> str:
@@ -79,7 +80,7 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
             # the rate, then the amount it multiplies, then where that amount comes from (user, 20.12.2026)
             calc = (f"{b['rate'] * 100:g}% × {money(size)}" if lo_m == 0 else
                     f"{b['rate'] * 100:g}% × {money(size)} ({money(hi_m)} - {money(lo_m)})")
-            out.append(Line(f"b{i}", f"מ\"ה במדרגה {ordinal(i)}", stage_name(i, b["rate"]), calc, f"={size!r}*{b['rate']!r}",
+            out.append(Line(f"b{i}", f"מ\"ה במדרגה {ordinal(i)}", f"{b['rate'] * 100:g}%", calc, f"={size!r}*{b['rate']!r}",
                             src["tax"]))
             tax_parts.append(size * b["rate"])
         top_lo = top["low"] / 12
@@ -107,7 +108,9 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
         ni_L = min(L, th) * row.ni_reduced_rate + max(0.0, L - th) * row.ni_full_rate
         ni_calc = (f"{money(L)} × {rate_txt(row.ni_reduced_rate)}" if L <= th else
                    f"({money(th)} × {rate_txt(row.ni_reduced_rate)}) + ({money(L - th)} × {rate_txt(row.ni_full_rate)})")
-        out.append(Line("ni", f"ביטוח לאומי עד {money(L)}", "", ni_calc,
+        ni_stage = (rate_txt(row.ni_reduced_rate) if L <= th else
+                    f"{rate_txt(row.ni_reduced_rate)} ו-{rate_txt(row.ni_full_rate)}")
+        out.append(Line("ni", f"ביטוח לאומי עד {money(L)}", ni_stage, ni_calc,
                         f"=MIN({L!r},{th!r})*{row.ni_reduced_rate!r}+MAX(0,{L!r}-{th!r})*{row.ni_full_rate!r}", src["ni"]))
         h_L = 0.0
         if resident:
@@ -115,7 +118,9 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
             h_calc = (f"{money(L)} × {rate_txt(row.health_reduced_rate)}" if L <= th else
                       f"({money(th)} × {rate_txt(row.health_reduced_rate)}) + ({money(L - th)} × "
                       f"{rate_txt(row.health_full_rate)})")
-            out.append(Line("h", f"ביטוח בריאות עד {money(L)}", "", h_calc,
+            h_stage = (rate_txt(row.health_reduced_rate) if L <= th else
+                       f"{rate_txt(row.health_reduced_rate)} ו-{rate_txt(row.health_full_rate)}")
+            out.append(Line("h", f"ביטוח בריאות עד {money(L)}", h_stage, h_calc,
                             f"=MIN({L!r},{th!r})*{row.health_reduced_rate!r}+MAX(0,{L!r}-{th!r})*{row.health_full_rate!r}",
                             src["health"]))
         pen_L = L * p
@@ -189,7 +194,7 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
 def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: int, note_head: str,
                 source_note) -> tuple[int, dict]:
     """Write the table from row r; returns the next free row and each key's row."""
-    heads = ["הרכיב", "המדרגה המחושבת", "החישוב", "סכום (₪)"]
+    heads = ["הרכיב", "המדרגה המחושבת", "החישוב", "סכום"]
     for col, h in enumerate(heads, start=1):
         c = ws.cell(r, col, h)
         c.font, c.fill, c.border, c.alignment = F_HEAD, FILL_HEAD, B_HEAD, A_CENTER
@@ -223,7 +228,7 @@ def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: in
             elif ln.stage and col == 2:
                 c.fill = FILL_TOTAL
         ws.cell(r, 4).number_format = ln.fmt
-        ws.cell(r, 3).alignment = A_CALC  # the numbers read left to right
+        ws.cell(r, 3).alignment = A_CALC  # right to left like the rest (user, 20.12.2026)
         if ln.source:
             source_note(ws, r, ln.source)
         ws.row_dimensions[r].height = max(20, 16 * (len(ln.calc) // 28 + 1) + 4)

@@ -53,7 +53,7 @@ class TestExcelSheet:
         plaintiff's numbers (no row letters), "יתרת הנטו לחישוב", and a check line with the tax per bracket."""
         _, wb = _export_excel(_net_ssot())
         ws = wb["גילום נטו לברוטו"]
-        heads = [r for r in ws.iter_rows(values_only=True) if r[:4] == ("הרכיב", "המדרגה המחושבת", "החישוב", "סכום (₪)")]
+        heads = [r for r in ws.iter_rows(values_only=True) if r[:4] == ("הרכיב", "המדרגה המחושבת", "החישוב", "סכום")]
         assert heads
         rows = [r for r in ws.iter_rows(values_only=True) if isinstance(r[0], str)]
         rest = [r for r in rows if r[0].endswith(". יתרת הנטו לחישוב")]
