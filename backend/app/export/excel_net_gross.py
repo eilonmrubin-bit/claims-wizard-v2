@@ -286,11 +286,10 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     note = notes[0]
     if len(notes) > 1:
         top = rows[-1]
-        note = (f"{credits_sentence(None, top.employee_pension_rate > 0)} "
-                f"מעמד התובע לעניין ביטוח לאומי: {RESIDENCY.get(top.residency, top.residency)}.")
+        note = credits_sentence(None, top.employee_pension_rate > 0, RESIDENCY.get(top.residency, top.residency))
     end = "הכל כמפורט בטבלה שלהלן:" if len(tables) == 1 else "הכל כמפורט בטבלאות שלהלן:"
-    intro = f"{RATES_INTRO} {note} {end}"
-    _text_row(ws, r, intro, F_BODY, _height(intro))
+    intro = f"{RATES_INTRO} {note}\n{end}"
+    _text_row(ws, r, intro, F_BODY, _height(intro) + 18)
     r += 1
     r += 1
     for t in tables:
