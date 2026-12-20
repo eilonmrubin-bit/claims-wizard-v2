@@ -363,9 +363,6 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
         "claim_document": claim,
         "intake": {"source": SOURCE, "collected_at": data.get("at"), "evidence": [], "unproven_claims": [], "flags": flags},
     }
-    fare = _number(a, "daily_fare")
-    if fare:
-        result["travel_daily_fare"] = _amount(fare)
     return result
 
 

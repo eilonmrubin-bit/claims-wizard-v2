@@ -114,7 +114,6 @@
         {"id": "permit_cost", "type": "text", "if": {"q": "work_permit", "eq": "bought"}, "he": "כמה שילמת על ההיתר ולמי", "ar": "قديش دفعت عالتصريح ولمين"},
         {"id": "cleaning_supervisor", "type": "yesno", "if": {"q": "industry", "eq": "cleaning"}, "he": "היית אחראי ניקיון?", "ar": "كنت مسؤول تنظيف؟"},
         {"id": "employer_over_20", "type": "yesno", "if": {"q": "industry", "in": ["metal", "wood"]}, "he": "עבדו אצל המעסיק יותר מ-20 עובדים?", "ar": "كان عند صاحب العمل أكثر من 20 عامل؟"},
-        {"id": "daily_fare", "type": "number", "min": 0, "if": {"all": [{"q": "industry", "in": ["wood", "agriculture", "gardening"]}, {"q": "home_daily", "eq": true}]}, "he": "כמה עלתה הנסיעה לעבודה ביום, הלוך ושוב", "ar": "قديش كانت تكلف المواصلات للشغل باليوم، رايح جاي"},
         {"id": "pension_before", "type": "yesno", "he": "היה לך ביטוח פנסיה לפני שהתחלת לעבוד שם?", "ar": "كان عندك تأمين تقاعد (بنسيا) قبل ما تبلش هناك؟"},
         {"id": "notes", "type": "text", "long": true, "he": "עוד משהו שחשוב שעורך הדין ידע", "ar": "في إشي كمان مهم المحامي يعرفه؟"}
       ]
