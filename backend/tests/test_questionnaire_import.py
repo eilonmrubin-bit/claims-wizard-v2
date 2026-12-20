@@ -189,6 +189,26 @@ def test_inbox_matching_by_id_then_name():
     assert is_known("123456782", "אלמונית", clients)      # saved client has no ID: by name
 
 
+def test_inbox_matching_against_lawpalace_clients():
+    from app.questionnaire_inbox import in_lawpalace
+    clients = [(frozenset({"18"}), frozenset({"פלוני", "אלמוני"})),
+               (frozenset(), frozenset({"אלמונית", "פלונית", "בת", "דוגמה"}))]
+    assert in_lawpalace("000000018", "שם אחר", clients)        # ID, leading zeros ignored
+    assert not in_lawpalace("123456782", "אלמוני פלוני", clients)  # different ID: a different person
+    assert in_lawpalace("", "אלמוני פלוני", clients)            # no ID: same words, any order
+    assert in_lawpalace("123456782", "פלונית אלמונית", clients)  # client has no ID: by name
+    assert not in_lawpalace("", "פלונית", clients)              # one word is not enough
+    assert not in_lawpalace("", "פלונית כהן", clients)
+
+
+def test_inbox_marks_clients_found_in_lawpalace(inbox, monkeypatch):
+    from app.hub import lawpalace
+    monkeypatch.setattr(lawpalace, "clients", lambda: [(frozenset(), frozenset({"לקוח", "אחר"}))])
+    api = TestClient(app)
+    items = api.put("/questionnaires/inbox", json={"path": str(inbox)}).json()["items"]
+    assert {i["name"]: i["in_lawpalace"] for i in items} == {"פלוני אלמוני בן דוגמה": False, "לקוח אחר": True}
+
+
 def test_inbox_refuses_files_outside_the_folder(inbox, tmp_path):
     api = TestClient(app)
     api.put("/questionnaires/inbox", json={"path": str(inbox)})

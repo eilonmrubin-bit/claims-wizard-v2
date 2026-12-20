@@ -5,9 +5,10 @@ client's sub-folder of the office intake folder in Google Drive (questionnaire/d
 Google Drive for desktop keeps a copy of the folder on this computer; the wizard only reads
 that local copy. Nothing is sent anywhere.
 
-A questionnaire is "new" until a saved client matches it: same ID number, or (when either
-side has no ID number) the same worker name. Clients prepared outside the wizard are
-matched against היכל המשפט once its client table can be read (docs/skills/intake-questionnaire).
+A questionnaire is "new" until a client matches it: a client saved in the wizard, or a client
+in היכל המשפט (every client whose claim the office prepared has one there). Same ID number;
+or, when either side has no ID number, the same worker name (in היכל המשפט: the same words in
+any order). See docs/skills/intake-questionnaire.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from . import cases
+from .hub import lawpalace
 from .hub.jsonfile import read_json, write_json
 from .hub.paths import hub_file
 from .questionnaire_import import read_questionnaire
@@ -95,6 +97,28 @@ def is_known(id_number: str, name: str, clients: list[tuple[str, str]]) -> bool:
     return False
 
 
+def _lawpalace_clients() -> list[tuple[frozenset[str], frozenset[str]]]:
+    try:
+        return lawpalace.clients()
+    except Exception:  # never let היכל המשפט block the list
+        return []
+
+
+def in_lawpalace(id_number: str, name: str,
+                 clients: list[tuple[frozenset[str], frozenset[str]]]) -> bool:
+    """Same ID number (leading zeros ignored); or, when either side has none, every word of
+    the questionnaire name (at least two words) appears in the client's names."""
+    own_id = id_number.lstrip("0")
+    words = lawpalace.name_tokens(name)
+    for ids, client_words in clients:
+        if own_id and ids:
+            if own_id in ids:
+                return True
+        elif len(words) >= 2 and words <= client_words:
+            return True
+    return False
+
+
 def _read(path: Path) -> dict[str, Any] | None:
     try:
         if path.stat().st_size > MAX_FILE_BYTES:
@@ -114,6 +138,7 @@ def scan(path: str | None = None) -> dict[str, Any]:
         return {"path": folder, "exists": False, "items": []}
 
     clients = _saved_clients()
+    lp_clients = _lawpalace_clients()
     items = []
     for file in _questionnaire_files(root):
         data = _read(file)
@@ -130,6 +155,7 @@ def scan(path: str | None = None) -> dict[str, Any]:
             "modified": file.stat().st_mtime,
             "staff": bool(data.get("staff")),
             "in_wizard": is_known(id_number, name, clients),
+            "in_lawpalace": in_lawpalace(id_number, name, lp_clients),
         })
     items.sort(key=lambda x: x["modified"], reverse=True)
     return {"path": folder, "exists": True, "items": items}

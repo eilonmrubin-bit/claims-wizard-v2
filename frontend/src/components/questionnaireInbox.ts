@@ -8,6 +8,7 @@ export interface InboxItem {
   modified: number;
   staff: boolean;
   in_wizard: boolean;
+  in_lawpalace: boolean;
 }
 
 export interface Inbox {
