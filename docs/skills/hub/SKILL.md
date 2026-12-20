@@ -42,7 +42,7 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 
 ### hub.json
 ```json
-{"hub_api": 1, "app": "claims-wizard", "app_version": "0.20.1", "url": "http://127.0.0.1:8765",
+{"hub_api": 1, "app": "claims-wizard", "app_version": "0.20.2", "url": "http://127.0.0.1:8765",
  "hub_dir": "...", "files": {"settings": "...office.json", "tools": "...tools.json", "library": "...library.sqlite"},
  "cases_dir": "...\\Documents\\אשף התביעות\\תיקים", "pid": 1234, "written_at": "2026-12-16T15:30:00"}
 ```

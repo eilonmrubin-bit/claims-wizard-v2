@@ -20,7 +20,7 @@ export interface PersonalDetails {
   last_name?: string;
   birth_year: number;
   /** Net → gross gross-up only (user, 13.12.2026). Default: non-resident, no credit points */
-  residency?: 'resident' | 'non_resident';
+  residency?: 'resident' | 'non_resident' | 'area';
   tax_credit_points?: number | null;
   /** Credit points per tax year by worker type (helper table, user 16.12.2026); null = tax_credit_points */
   worker_status?: WorkerStatus | null;

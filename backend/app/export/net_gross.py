@@ -11,7 +11,8 @@ from dataclasses import dataclass, field
 from datetime import date
 
 UNIT = {"daily": "ליום", "hourly": "לשעה", "monthly": "לחודש", "per_shift": "למשמרת"}
-RESIDENCY = {"resident": "תושב ישראל", "non_resident": "תושב חוץ"}
+RESIDENCY = {"resident": "תושב ישראל", "non_resident": "תושב חוץ",
+             "area": "תושב שטחים שעבד באזור (ביישובים או באתרים צבאיים)"}
 MARITAL = {"single": "רווק", "married": "נשוי", "divorced": "גרוש", "widowed": "אלמן"}
 
 
@@ -180,12 +181,13 @@ def detail_lines(r: GrossUpRow) -> list[str]:
             h += f" + {_m(r.ni_full_part)} × {pct(r.health_full_rate, 3)}"
         lines.append(f"דמי ביטוח בריאות: {h} = {_m(r.health)} ₪.")
     else:
-        lines.append("דמי ביטוח בריאות: אין (תושב חוץ).")
+        lines.append("דמי ביטוח בריאות: אין (התובע אינו תושב ישראל).")
     lines.append(f"חלק העובד בהפרשות לפנסיה: {_m(r.gross_month)} × {pct(r.employee_pension_rate)} = "
                  f"{_m(r.employee_pension)} ₪.")
     lines.append(
-        f"בדיקה: {_m(r.gross_month)} − {_m(r.income_tax)} − {_m(r.national_insurance)} − {_m(r.health)} − "
-        f"{_m(r.employee_pension)} = {_m(r.check_net)} ₪ נטו, השווה לשכר הנטו ששולם.")
+        f"בדיקה: {_m(r.gross_month)} (ברוטו) − {_m(r.income_tax)} (מס הכנסה) − {_m(r.national_insurance)} "
+        f"(ביטוח לאומי) − {_m(r.health)} (ביטוח בריאות) − {_m(r.employee_pension)} (חלק העובד בפנסיה) = "
+        f"{_m(r.check_net)} ₪ נטו, השווה לשכר הנטו ששולם.")
     return lines
 
 
