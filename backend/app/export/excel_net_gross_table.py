@@ -223,7 +223,7 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
     check = f"בדיקה: {money(row.gross_month)} - " + " - ".join(pieces) + f" = {money(row.check_net)} (נטו ששולם)"
     out.append(Line("gross", "שכר ברוטו", "",
                     (f"{money(L)} + {money(add)}" if L > 0 else money(add)) + "\n" + check, None, bold=True,
-                    fill=FILL_FINAL, emph=tuple(totals)))
+                    fill=FILL_FINAL, emph=(money(row.gross_month), *totals, money(row.check_net))))
     nums = {"per_expr": per_expr, "L": L, "net_L": net_L, "rest": rest, "per": per, "add": add, "gross": L + add,
             "taxed": taxed, "top_stage": top_stage, "top_rate": top_rate}
     return out, nums
