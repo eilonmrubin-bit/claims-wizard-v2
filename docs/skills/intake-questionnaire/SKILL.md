@@ -26,6 +26,7 @@ description: שאלון הקליטה של המשרד (דף השאלון, שמי�
 
 טקסט: שורת כותרת "שאלון קליטה", סיכום בעברית (שאלה: תשובה), ובסוף שורה `#שאלון:<base64url של JSON>`.
 ה-JSON: `{q: 1, lang: "ar"|"he", staff: bool, at: ISO, a: {<id שאלה>: תשובה}}`.
+תנאים (`if`): eq, ne, in, has, not (שונה מ-, כולל ריק), empty (ריק), recent (חודש ריק או החודש הנוכחי ואילך), all.
 סוגי תשובה: text = מחרוזת, number = מספר, yesno = true/false, choice = מזהה האפשרות, month = "YYYY-MM",
 time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
 הקליטה מקבלת גם JSON גולמי עם `q` ו-`a`.
@@ -49,24 +50,29 @@ time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
 - `app/questionnaire_inbox.py` קורא קבצים ששמם מסתיים ב-"שאלון קליטה.txt", בתיקייה ובתיקיות הלקוחות שבה (עומק 2).
 - שאלון "כבר נקלט" כשיש לקוח שמור עם אותו מספר זהות, או, כשלאחד הצדדים אין מספר זהות, עם אותו שם.
   לקוח עם מספר זהות אחר הוא אדם אחר גם אם השם זהה.
-- **פתוח**: לקוחות שהוכנו מחוץ לאשף מזוהים לפי היכל המשפט (לכל לקוח שהוכן יש תיקייה שם; טבלת CLIENT ב-OFFICE.MDB).
-  ממתין לקורא לקוחות של היכל המשפט (hub/SKILL.md). צבע התיקייה בדרייב לא נראה בעותק המסונכרן ולכן לא משמש.
+- שאלון "כבר הוכן" כשהלקוח קיים בהיכל המשפט (לכל לקוח שהוכנה לו תביעה יש תיקייה שם): טבלת CLIENT ב-OFFICE.MDB,
+  נקראת ב-`lawpalace.clients()` (hub/SKILL.md). התאמה: אותו מספר זהות (אפסים מובילים לא נספרים); כשלאחד הצדדים
+  אין מספר זהות, כל המילים בשם שבשאלון (לפחות שתיים) מופיעות בשמות הלקוח בהיכל, בכל סדר. השדה `in_lawpalace`;
+  שאלון כזה לא מוצג, ומתחת לרשימה כתוב כמה הוסתרו. צבע התיקייה בדרייב לא נראה בעותק המסונכרן ולכן לא משמש.
+  **לאמת במחשב המשרד**: שמות העמודות של CLIENT לא ידועים; נקראות רק עמודות ששמן מעיד על שם או מספר זהות.
 - API: `GET /questionnaires/inbox`, `PUT /questionnaires/inbox {path}`, `POST /questionnaires/inbox/import {file}`
   (אותה תשובה כמו `/cases/import`; קובץ מחוץ לתיקייה נדחה).
+
+החלטות המשתמש 20.12: לא נשאלים ותק קודם בענף, מנהל עבודה בבנייה ומצב משפחתי (seniority_input.prior_months = 0).
 
 ## מיפוי לשדות האשף (questionnaire_import.build_input)
 
 | שאלה | שדה |
 |---|---|
 | full_name | personal_details.first_name (מילה ראשונה) + last_name (השאר) |
-| id_number, birth_year, marital_status | personal_details (מצב משפחתי: כיום לתצוגה בלבד, net-to-gross/SKILL.md) |
+| id_number, birth_year | personal_details |
 | settlement = כן | personal_details.residency = "area" |
 | gender | claim_document.plaintiff_gender |
 | residence, job_title | claim_document.plaintiff_residence, job_title |
 | employer_name / employer_id / employer_address | defendant_details (בלי ח"פ: דגל אדום) |
 | industry | industry; wood + employer_over_20 → wood_large; metal + employer_over_20 → right_specific_inputs.industry.employer_size = "large" |
-| start_month, end_month / still_working | employment_periods[0]: מהיום הראשון בחודש עד היום האחרון; עדיין עובד = עד יום המילוי |
-| work_days, start_time, end_time, friday_*, break_minutes | work_patterns[0] (weekly_simple, per_day) |
+| start_month, end_month, still_working | employment_periods[0]: מהיום הראשון בחודש עד היום האחרון. "עדיין עובד" נשאל רק כשחודש הסיום ריק או החודש הנוכחי, ואז הסיום = יום המילוי |
+| work_days, start_time, end_time, friday_*, break_minutes, friday_break_minutes | work_patterns[0] (weekly_simple, per_day); הפסקה בשישי נשאלת רק כששישי שונה |
 | salary_type, salary_amount | salary_tiers[0], net |
 | long_day_paid | is_global: same → true, extra → false |
 | end_reason | termination_reason (fired / resigned / other_stop) |
@@ -77,8 +83,20 @@ time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
 | unpaid_amount | claim_document.manual_items.unpaid_wages |
 | end_payment_amount | deductions_input.severance |
 | pension_before | pension insured_at_start |
-| prior_years | seniority_input.prior_months = שנים × 12 |
-| holidays_worked, foreman, cleaning_supervisor, daily_fare | השדות המקבילים באשף |
+| holidays_worked, cleaning_supervisor | השדות המקבילים באשף |
+| same_payer = לא, intermediary = כן | דגל צהוב לבדיקת נתבעים נוספים (חברת כוח אדם / חברת משתמש) + פרטים בהערות |
+| owner_father | נשאל רק כשאין ח"פ; בהערות, לאיתור המעסיק |
+| employer_proof | נשאל רק כשאין ח"פ (חשבונית, קבלה, צילום שלט, תלוש או היתר של חבר שעובד שם כדין); בהערות |
+| work_phone, employer_phone | בהערות (הטלפון שממנו דיבר עם המעסיק וחברת הסלולר משמש ראיה לקשר) |
+| speaks_hebrew | שורה בהערות ("לא דובר עברית" = לבדוק צורך במתורגמן) |
+| ot_premium_paid, ot_premium_details | כן = דגל צהוב לבדיקת התוספת ששולמה וניכויה + פרטים בהערות |
+| friday_pay_different, friday_pay | שורה בהערות (שכר שונה ביום שישי) |
+| home_days, lodging_paid, slept_with_unpermitted, driver | בהערות (ימי היציאה הביתה, תשלום על לינה, עובדים בלי היתר שישנו איתו, הנהג) |
 | כל השאר (טקסט חופשי, אופן תשלום, הפסקות, שינויים) | case_metadata.notes + דגל צהוב לבירור |
 
 intake.source = "questionnaire" (ssot/SKILL.md). השכר תמיד נטו, כמו בבוט.
+
+## מקור: השאלון הקודם (lawyerit), 20.12.2026
+
+המשתמש העלה את קוד האתר הקודם (React + פונקציות Netlify + MongoDB). הקוד **לא** נכנס לריפו: הריפו ציבורי, והקוד כולל סיסמאות כתובות בגלוי ושמירה במסד נתונים שהוחלפה בדרייב. ממנו נלקחו רק השאלות שחסרו כאן (הטלפון שממנו דיבר עם המעסיק וחברת הסלולר, טלפון המעסיק, מסמכים עם שם העסק, דובר עברית, תוספת על שעות נוספות, שכר בשישי, ימי היציאה הביתה, תשלום על לינה, עובדים בלי היתר, הנהג). עלות הנסיעה היומית לא נשאלת (החלטת המשתמש 20.12): דמי הנסיעות לפי 22.60 ליום, ומחיר גבוה יותר מוזן ידנית באשף. הניסוח בערבית כאן מדובר (כמו בבוט), ולא הערבית הספרותית של האתר הקודם.
+

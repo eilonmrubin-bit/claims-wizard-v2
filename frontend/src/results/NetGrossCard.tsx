@@ -9,7 +9,7 @@ import { detailLines, grossUpRows, spanText, type GrossUpRow } from './netGross'
 
 const { Text, Paragraph } = Typography;
 
-const RESIDENCY: Record<string, string> = { resident: 'תושב ישראל', non_resident: 'תושב חוץ' };
+const RESIDENCY: Record<string, string> = { resident: 'תושב ישראל', non_resident: 'תושב חוץ', area: 'תושב שטחים שעבד בהתנחלות' };
 const MARITAL: Record<string, string> = { single: 'רווק', married: 'נשוי', divorced: 'גרוש', widowed: 'אלמן' };
 const UNIT: Record<string, string> = { daily: 'ליום', hourly: 'לשעה', monthly: 'לחודש', per_shift: 'למשמרת' };
 

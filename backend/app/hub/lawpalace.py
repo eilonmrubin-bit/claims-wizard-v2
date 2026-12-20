@@ -262,3 +262,130 @@ def write_report(data: dict, folder: Path | None = None) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(report_text(data), encoding="utf-8-sig")
     return target
+
+
+# ---- the clients of היכל המשפט (for "already prepared" questionnaires) ------------
+#
+# Used only by the questionnaire inbox (app/questionnaire_inbox.py), on this computer. The
+# client table is read from a temporary copy like the structure check; the values stay in
+# memory (ID numbers and names, nothing else) and are never written or sent anywhere.
+
+_CLIENTS_SCRIPT = r"""
+param([string]$JobFile)
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$job = Get-Content -Raw -Encoding UTF8 $JobFile | ConvertFrom-Json
+$providers = @('Microsoft.ACE.OLEDB.16.0', 'Microsoft.ACE.OLEDB.12.0', 'Microsoft.Jet.OLEDB.4.0')
+$out = [ordered]@{ provider = $null; error = $null; rows = @() }
+$conn = $null
+foreach ($p in $providers) {
+  try {
+    $conn = New-Object System.Data.OleDb.OleDbConnection("Provider=$p;Data Source=$($job.copy);Mode=Read;Persist Security Info=False")
+    $conn.Open(); $out.provider = $p; break
+  } catch { $out.error = $_.Exception.Message; $conn = $null }
+}
+if ($conn -ne $null) {
+  $out.error = $null
+  try {
+    $cmd = $conn.CreateCommand(); $cmd.CommandText = "SELECT * FROM [$($job.table)]"
+    $r = $cmd.ExecuteReader()
+    while ($r.Read()) {
+      $row = @{}
+      for ($i = 0; $i -lt $r.FieldCount; $i++) {
+        $n = $r.GetName($i)
+        if ($n -match $job.columns -and -not $r.IsDBNull($i)) { $row[$n] = [string]$r.GetValue($i) }
+      }
+      $out.rows += $row
+    }
+    $r.Close()
+  } catch { $out.error = $_.Exception.Message } finally { $conn.Close() }
+}
+[Console]::Out.Write((ConvertTo-Json -InputObject $out -Depth 4 -Compress))
+"""
+
+CLIENT_TABLE = "CLIENT"
+CLIENT_DB = "OFFICE.MDB"
+# Only columns whose name says "name" or "ID number" are read (no addresses, phones, notes).
+_CLIENT_COLUMNS = r"(?i)(NAME|SHEM|^ID$|ID_?N|T_?Z|TEUDA|ZEHUT|MISPAR_?ZE|PASSPORT|DARKON)"
+_ID_COLUMN = re.compile(r"(?i)(^ID$|ID_?N|T_?Z|TEUDA|ZEHUT|MISPAR_?ZE|PASSPORT|DARKON)")
+_clients_cache: dict[str, Any] = {}
+
+
+def name_tokens(value: Any) -> frozenset[str]:
+    """Words of a name, without punctuation (order does not matter: "last first" = "first last")."""
+    if not isinstance(value, str):
+        return frozenset()
+    return frozenset(w for w in re.split(r"[\s,.\-\"'׳״()]+", value) if w and not w.isdigit())
+
+
+def _client_keys(rows: list[dict]) -> list[tuple[frozenset[str], frozenset[str]]]:
+    """Per client row: (ID numbers without leading zeros, name words). An ID number has 7-10
+    digits, so LawPalace's own short client numbers are never taken for one."""
+    keys = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        ids: set[str] = set()
+        words: set[str] = set()
+        for col, value in row.items():
+            if not isinstance(col, str) or not re.search(_CLIENT_COLUMNS, col):
+                continue
+            if _ID_COLUMN.search(col):
+                digits = re.sub(r"\D", "", str(value))
+                if 7 <= len(digits) <= 10:
+                    ids.add(digits.lstrip("0"))
+            else:
+                words |= name_tokens(value)
+        if ids or words:
+            keys.append((frozenset(ids), frozenset(words)))
+    return keys
+
+
+def clients(folder: str | None = None,
+            runner: Callable[[str, Path, Path], dict] | None = None) -> list[tuple[frozenset[str], frozenset[str]]]:
+    """(ID numbers without leading zeros, name words) of every client in היכל המשפט.
+
+    Empty when the folder or its client database is missing, or off Windows. Cached until the
+    database file changes.
+    """
+    if sys.platform != "win32" and runner is None:
+        return []
+    root = Path(folder or get_path())
+    db = next((p for p in (find_databases(root) if root.is_dir() else []) if p.name.upper() == CLIENT_DB), None)
+    if db is None:
+        return []
+    stamp = f"{db}|{db.stat().st_mtime_ns}|{db.stat().st_size}"
+    if _clients_cache.get("stamp") == stamp:
+        return _clients_cache["keys"]
+    runner = runner or _run_powershell_obj
+    temp = ensure_hub_dir() / "lp-clients"
+    shutil.rmtree(temp, ignore_errors=True)
+    temp.mkdir(parents=True)
+    try:
+        copy = temp / db.name
+        shutil.copyfile(db, copy)  # read only from the original; the copy is ours
+        script = temp / "clients.ps1"
+        script.write_text(_CLIENTS_SCRIPT, encoding="utf-8-sig")
+        job = temp / "job.json"
+        job.write_text(json.dumps({"copy": str(copy), "table": CLIENT_TABLE, "columns": _CLIENT_COLUMNS},
+                                  ensure_ascii=False), encoding="utf-8")
+        result = runner(_POWERSHELL_64, script, job)
+        if result.get("provider") is None and (runner is not _run_powershell_obj or Path(_POWERSHELL_32).exists()):
+            result = runner(_POWERSHELL_32, script, job)
+    finally:
+        shutil.rmtree(temp, ignore_errors=True)
+    rows = result.get("rows") or []
+    keys = _client_keys(rows if isinstance(rows, list) else [rows])
+    _clients_cache.update(stamp=stamp, keys=keys)
+    return keys
+
+
+def _run_powershell_obj(exe: str, script: Path, job: Path) -> dict:
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        out = subprocess.run([exe, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), str(job)],
+                             capture_output=True, timeout=300, creationflags=flags)
+        data = json.loads(out.stdout.decode("utf-8", errors="replace").strip() or "{}")
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}

@@ -159,3 +159,26 @@ class TestStatusInPipeline:
         s = _net_ssot({"tax_credit_points": 2.25})
         assert all(float(r["net_to_gross"]["credit_points"]) == 2.25
                    for r in s["period_month_records"] if r.get("net_to_gross"))
+
+
+class TestAreaResidents:
+    """A Palestinian employed in the Area (settlements, military sites): BTL's separate table (user, 20.12.2026)."""
+
+    def test_area_rates_by_year(self):
+        from datetime import date
+        from decimal import Decimal as D
+        from app.modules.net_to_gross import ni_rates
+        assert ni_rates(date(2023, 6, 1)).rates("area") == (D("0.0003"), D("0.0061"), 0, 0)
+        assert ni_rates(date(2026, 3, 1)).rates("area") == (D("0.0007"), D("0.0061"), 0, 0)
+        assert ni_rates(date(2023, 6, 1)).rates("non_resident") == (D("0.0004"), D("0.0087"), 0, 0)
+
+    def test_area_gross_is_lower_and_exact(self):
+        from datetime import date
+        from decimal import Decimal as D
+        from app.modules.net_to_gross import gross_up
+        net = D("10000")
+        area = gross_up(net, date(2023, 6, 1), "area")
+        foreign = gross_up(net, date(2023, 6, 1), "non_resident")
+        assert area.gross < foreign.gross
+        assert abs(area.check_net - net) < D("1e-9")
+        assert area.deductions.health == 0

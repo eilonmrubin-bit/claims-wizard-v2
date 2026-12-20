@@ -1,6 +1,6 @@
 [project]
 name = "claims-wizard-backend"
-version = "0.20.1"
+version = "0.20.2"
 description = ""
 authors = [
     {name = "Your Name",email = "you@example.com"}
@@ -12,7 +12,8 @@ dependencies = [
     "pydantic (>=2.12.5,<3.0.0)",
     "pyluach (>=2.3.0,<3.0.0)",
     "astral (>=3.2,<4.0)",
-    "openpyxl (>=3.1.5,<4.0.0)"
+    "openpyxl (>=3.1.5,<4.0.0)",
+    "pillow (>=11,<13)"
 ]
 
 

@@ -686,7 +686,7 @@ export interface MonthAggregate {
 /** The gross-up of a net wage (backend modules/net_to_gross.py to_record) */
 export interface NetToGrossData {
   tax_year: number;
-  residency: 'resident' | 'non_resident';
+  residency: 'resident' | 'non_resident' | 'area';
   credit_points: number;
   credit_point_value: number;
   other_income: number;

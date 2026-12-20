@@ -49,12 +49,18 @@ class NiRates:
     resident_health_full: Decimal
     non_resident_ni_reduced: Decimal
     non_resident_ni_full: Decimal
+    area_ni_reduced: Decimal = ZERO   # a Palestinian employed in the Area (settlements, military sites)
+    area_ni_full: Decimal = ZERO
 
-    def rates(self, resident: bool) -> tuple[Decimal, Decimal, Decimal, Decimal]:
-        """(NI reduced, NI full, health reduced, health full). A non-resident pays no health tax."""
-        if resident:
+    def rates(self, residency: bool | str) -> tuple[Decimal, Decimal, Decimal, Decimal]:
+        """(NI reduced, NI full, health reduced, health full) for "resident" (or True), "area" (a resident
+        of the territories employed in the Area: BTL's own table, user 20.12.2026) or a non-resident.
+        Only a resident pays health tax."""
+        if residency is True or residency == "resident":
             return (self.resident_ni_reduced, self.resident_ni_full,
                     self.resident_health_reduced, self.resident_health_full)
+        if residency == "area":
+            return self.area_ni_reduced, self.area_ni_full, ZERO, ZERO
         return self.non_resident_ni_reduced, self.non_resident_ni_full, ZERO, ZERO
 
 
@@ -104,7 +110,7 @@ class GrossUp:
     ni_threshold: Decimal
     ni_rates: tuple[Decimal, Decimal, Decimal, Decimal]
     employee_pension_rate: Decimal
-    residency: str                # "resident" | "non_resident"
+    residency: str                # "resident" | "non_resident" | "area"
     check_net: Decimal            # gross − deductions, = net
 
 
@@ -138,7 +144,8 @@ def _load_ni() -> list[NiRates]:
             rows = [NiRates(date.fromisoformat(r["effective_date"]), Decimal(r["threshold"]),
                             Decimal(r["resident_ni_reduced"]), Decimal(r["resident_ni_full"]),
                             Decimal(r["resident_health_reduced"]), Decimal(r["resident_health_full"]),
-                            Decimal(r["non_resident_ni_reduced"]), Decimal(r["non_resident_ni_full"]))
+                            Decimal(r["non_resident_ni_reduced"]), Decimal(r["non_resident_ni_full"]),
+                            Decimal(r["area_ni_reduced"]), Decimal(r["area_ni_full"]))
                     for r in csv.DictReader(f)]
         _ni_cache = sorted(rows, key=lambda r: r.effective_date)
     return _ni_cache
@@ -199,7 +206,7 @@ def employee_pension_rate(target: date) -> Decimal:
     return found
 
 
-def deductions(g: Decimal, ty: TaxYear, ni: NiRates, resident: bool, points: Decimal,
+def deductions(g: Decimal, ty: TaxYear, ni: NiRates, resident: bool | str, points: Decimal,
                pension_rate: Decimal) -> Deductions:
     """Every compulsory deduction from the monthly gross g."""
     annual = g * TWELVE
@@ -285,7 +292,7 @@ def segment_of(net: Decimal, target: date, residency: str = "non_resident", cred
     ty = tax_year(target.year)
     ni = ni_rates(target)
     p_rate = employee_pension_rate(target) if include_employee_pension else ZERO
-    resident = residency == "resident"
+    resident = residency if residency in ("resident", "area") else False
     return _segment(net, lambda g: deductions(g, ty, ni, resident, credit_points, p_rate), ty, ni)
 
 
@@ -294,7 +301,7 @@ def gross_up(net: Decimal, target: date, residency: str = "non_resident",
     """The monthly gross that leaves `net` after the deductions of `target`'s month."""
     ty = tax_year(target.year)
     ni = ni_rates(target)
-    resident = residency == "resident"
+    resident = residency if residency in ("resident", "area") else False
     p_rate = employee_pension_rate(target) if include_employee_pension else ZERO
 
     def ded(g: Decimal) -> Deductions:
