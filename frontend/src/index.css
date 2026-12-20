@@ -3358,3 +3358,9 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 
 /* Credit points reference table (personal details popover): compact rows */
 .credit-points-table .ant-table-cell { padding: 3px 8px !important; font-size: 13px; }
+
+/* שאלונים חדשים (components/QuestionnaireImport.tsx) */
+.questionnaire-inbox { list-style: none; margin: 0 0 12px; padding: 0; }
+.questionnaire-inbox li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--ant-color-border-secondary, #eee); }
+.questionnaire-inbox-name { font-weight: 600; }
+.questionnaire-inbox-meta { flex: 1; color: var(--ant-color-text-secondary, #777); font-size: 0.9em; }

@@ -1,0 +1,84 @@
+---
+name: intake-questionnaire
+description: שאלון הקליטה של המשרד (דף השאלון, שמירה בדרייב, קליטה לאשף). לקרוא לפני כל שינוי בשאלות, בדף, בשמירה או בקליטה.
+---
+
+# שאלון קליטה
+
+השאלון והאשף הם **יחידה אחת**. רשימת השאלות היחידה היא `questionnaire/questions.json`.
+הדף (`questionnaire/`) מציג אותה, והקליטה (`backend/app/questionnaire_import.py`) ממפה כל תשובה לשדה באשף.
+הבדיקה `test_every_question_is_handled_by_the_importer` נכשלת אם יש שאלה שהקליטה מתעלמת ממנה.
+שינוי בשאלון = שינוי בשלושתם יחד, באותו PR.
+
+## עקרונות (החלטות המשתמש, 17.12–20.12.2026)
+
+- **מינימום עומס על הלקוח**: בשאלון רק מה שהאשף צריך. שאלות משניות מופיעות רק כשתשובה קודמת מצדיקה אותן (שדה `if`).
+- **הלקוח ממלא, העובדת משלימה**: לקוח רואה את השאלות בלי `staff`. העובדת פותחת את הדף עם `staff=1`, רואה את כל השאלות,
+  ויכולה לטעון את מה שהלקוח כבר שלח ("טעינת שאלון שהלקוח מילא") ולהשלים.
+- **ערבית לצד עברית**: כל שאלה ואפשרות עם `he` ו-`ar`. ברירת המחדל ללקוח ערבית (`lang=ar`), לעובדת עברית.
+  הנוסח הערבי טעון בדיקה של העובדת דוברת הערבית.
+- **השאלון לא מחליט החלטות משפטיות**: תשובה שאין לה שדה מדויק נשמרת בהערות הלקוח, ומה שדורש החלטה (למשל התפטרות בדין מפוטר)
+  נרשם כדגל צהוב בלשונית "קליטה". לא ממציאים ערך.
+- **פרטיות**: הריפו ציבורי. כתובת השמירה, המפתח ומספר הוואטסאפ של המשרד מועברים רק כפרמטרים בקישור ולא נשמרים בריפו.
+  האשף רק קורא את התיקייה המסונכרנת במחשב, ושום דבר לא נשלח ממנו החוצה.
+
+## פורמט השאלון שמולא
+
+טקסט: שורת כותרת "שאלון קליטה", סיכום בעברית (שאלה: תשובה), ובסוף שורה `#שאלון:<base64url של JSON>`.
+ה-JSON: `{q: 1, lang: "ar"|"he", staff: bool, at: ISO, a: {<id שאלה>: תשובה}}`.
+סוגי תשובה: text = מחרוזת, number = מספר, yesno = true/false, choice = מזהה האפשרות, month = "YYYY-MM",
+time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
+הקליטה מקבלת גם JSON גולמי עם `q` ו-`a`.
+
+## דרכי שליחה (פרמטרים בקישור)
+
+| פרמטר | משמעות |
+|---|---|
+| `lang=ar\|he` | שפת הדף |
+| `staff=1` | מצב עובדת: כל השאלות, טעינת שאלון קיים, הורדת קובץ |
+| `drive=<כתובת Web app>` + `key=<TOKEN>` | **ברירת המחדל (החלטת המשתמש 20.12)**: שמירה ישירה בדרייב |
+| `to=<מספר וואטסאפ>` | גיבוי: שליחת הטקסט למשרד בוואטסאפ |
+
+השמירה בדרייב: `questionnaire/drive/Code.gs` (Google Apps Script שרץ בשם חשבון המשרד). הקובץ
+"<שם הלקוח> - שאלון קליטה.txt" נשמר בתיקיית הלקוח בתוך תיקיית הקליטה (תיקייה ששמה מכיל את מספר הזהות או זהה לשם;
+אחרת נפתחת תיקייה חדשה בשם הלקוח). שליחה חוזרת מחליפה את תוכן הקובץ. הוראות ההתקנה בראש הקובץ.
+
+## באשף: "שאלונים חדשים"
+
+- הגדרות › מאגר › **תיקיית השאלונים** = תיקיית הקליטה כפי שהיא במחשב דרך Google Drive for desktop (קובץ `questionnaire_inbox.json` בתיקיית השער).
+- `app/questionnaire_inbox.py` קורא קבצים ששמם מסתיים ב-"שאלון קליטה.txt", בתיקייה ובתיקיות הלקוחות שבה (עומק 2).
+- שאלון "כבר נקלט" כשיש לקוח שמור עם אותו מספר זהות, או, כשלאחד הצדדים אין מספר זהות, עם אותו שם.
+  לקוח עם מספר זהות אחר הוא אדם אחר גם אם השם זהה.
+- **פתוח**: לקוחות שהוכנו מחוץ לאשף מזוהים לפי היכל המשפט (לכל לקוח שהוכן יש תיקייה שם; טבלת CLIENT ב-OFFICE.MDB).
+  ממתין לקורא לקוחות של היכל המשפט (hub/SKILL.md). צבע התיקייה בדרייב לא נראה בעותק המסונכרן ולכן לא משמש.
+- API: `GET /questionnaires/inbox`, `PUT /questionnaires/inbox {path}`, `POST /questionnaires/inbox/import {file}`
+  (אותה תשובה כמו `/cases/import`; קובץ מחוץ לתיקייה נדחה).
+
+## מיפוי לשדות האשף (questionnaire_import.build_input)
+
+| שאלה | שדה |
+|---|---|
+| full_name | personal_details.first_name (מילה ראשונה) + last_name (השאר) |
+| id_number, birth_year, marital_status | personal_details (מצב משפחתי: כיום לתצוגה בלבד, net-to-gross/SKILL.md) |
+| settlement = כן | personal_details.residency = "area" |
+| gender | claim_document.plaintiff_gender |
+| residence, job_title | claim_document.plaintiff_residence, job_title |
+| employer_name / employer_id / employer_address | defendant_details (בלי ח"פ: דגל אדום) |
+| industry | industry; wood + employer_over_20 → wood_large; metal + employer_over_20 → right_specific_inputs.industry.employer_size = "large" |
+| start_month, end_month / still_working | employment_periods[0]: מהיום הראשון בחודש עד היום האחרון; עדיין עובד = עד יום המילוי |
+| work_days, start_time, end_time, friday_*, break_minutes | work_patterns[0] (weekly_simple, per_day) |
+| salary_type, salary_amount | salary_tiers[0], net |
+| long_day_paid | is_global: same → true, extra → false |
+| end_reason | termination_reason (fired / resigned / other_stop) |
+| notice_given, hearing = כן | claim_document.no_prior_notice / no_hearing = false |
+| work_permit, payslips | claim_document; בלי היתר → payslips = none |
+| contract | none → no_employment_notice; hebrew_only → contract_hebrew_only |
+| home_daily, lodging_place, travel_cost | claim_document.lodging_place, home_travel_cost |
+| unpaid_amount | claim_document.manual_items.unpaid_wages |
+| end_payment_amount | deductions_input.severance |
+| pension_before | pension insured_at_start |
+| prior_years | seniority_input.prior_months = שנים × 12 |
+| holidays_worked, foreman, cleaning_supervisor, daily_fare | השדות המקבילים באשף |
+| כל השאר (טקסט חופשי, אופן תשלום, הפסקות, שינויים) | case_metadata.notes + דגל צהוב לבירור |
+
+intake.source = "questionnaire" (ssot/SKILL.md). השכר תמיד נטו, כמו בבוט.

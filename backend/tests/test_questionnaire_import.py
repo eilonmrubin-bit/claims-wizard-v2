@@ -1,0 +1,187 @@
+"""Intake questionnaire (questionnaire/) → a new client (app/questionnaire_import.py).
+
+The client is fictitious. Skill: docs/skills/intake-questionnaire/SKILL.md
+"""
+
+import base64
+import json
+import re
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import case_transfer, cases
+from app.main import app
+from app.questionnaire_import import build_input, questionnaire_case, read_questionnaire
+
+QUESTIONS = Path(__file__).resolve().parents[2] / "questionnaire" / "questions.json"
+IMPORTER = Path(__file__).resolve().parents[1] / "app" / "questionnaire_import.py"
+
+ANSWERS = {
+    "full_name": "פלוני אלמוני בן דוגמה", "id_number": "000000018", "birth_year": 1985, "gender": "male", "marital_status": "married",
+    "residence": "חברון", "employer_name": "בנייה לדוגמה בע\"מ", "employer_id": "510000000",
+    "employer_address": "רחוב הדוגמה 1, ירושלים", "settlement": True, "same_payer": True,
+    "industry": "construction", "job_title": "טפסן",
+    "start_month": "2022-03", "still_working": False, "end_month": "2025-09", "long_break": False,
+    "work_days": [0, 1, 2, 3, 4, 5], "start_time": "06:30", "end_time": "17:00",
+    "friday_different": True, "friday_start": "06:30", "friday_end": "13:00", "break_minutes": 30,
+    "nights": False, "hours_changed": False,
+    "salary_type": "daily", "salary_amount": 400, "long_day_paid": "same", "salary_changed": True,
+    "salary_changes": "מינואר 2024 קיבל 450 ליום", "payment_method": "cash", "unpaid": True, "unpaid_amount": 2400,
+    "home_daily": False, "lodging_place": "sites", "return_frequency": "weekly", "travel_cost": 60,
+    "work_permit": "with", "payslips": "fictitious", "contract": "hebrew_only",
+    "end_reason": "fired", "end_payment": True, "end_payment_amount": 3000, "holidays_worked": False,
+    "notice_given": False, "hearing": False, "prior_years": 4, "foreman": False, "pension_before": False,
+}
+
+
+def message(answers: dict, lang: str = "ar") -> str:
+    """The WhatsApp message the questionnaire page builds (questionnaire/app.js)."""
+    payload = {"q": 1, "lang": lang, "staff": False, "at": "2025-10-05T08:00:00.000Z", "a": answers}
+    token = base64.urlsafe_b64encode(json.dumps(payload, ensure_ascii=False).encode("utf-8")).decode().rstrip("=")
+    return f"שאלון קליטה\nשם מלא: {answers.get('full_name', '')}\n\n#שאלון:{token}"
+
+
+@pytest.fixture(autouse=True)
+def cases_dir(tmp_path, monkeypatch):
+    folder = tmp_path / "cases"
+    monkeypatch.setattr(cases, "CASES_DIR", folder)
+    case_transfer._staged.clear()
+    return folder
+
+
+def test_every_question_is_handled_by_the_importer():
+    """The questionnaire and the wizard are one unit: no question the importer ignores."""
+    questions = json.loads(QUESTIONS.read_text(encoding="utf-8"))
+    source = IMPORTER.read_text(encoding="utf-8")
+    ids = [q["id"] for s in questions["sections"] for q in s["questions"]]
+    assert len(ids) == len(set(ids))
+    missing = [i for i in ids if not re.search(rf'["\']{i}["\']', source)]
+    assert missing == []
+
+
+def test_message_is_read_from_pasted_text_and_raw_json():
+    msg = message(ANSWERS)
+    assert read_questionnaire(msg)["a"]["full_name"] == ANSWERS["full_name"]
+    assert read_questionnaire(json.dumps({"q": 1, "a": {"full_name": "x"}}))["a"] == {"full_name": "x"}
+    assert read_questionnaire("סתם טקסט") is None
+    assert read_questionnaire("#שאלון:not-base64!!") is None
+
+
+def test_regular_path_fills_the_form():
+    inp = build_input(read_questionnaire(message(ANSWERS)))
+    assert inp["personal_details"] == {
+        "first_name": "פלוני", "last_name": "אלמוני בן דוגמה", "id_number": "000000018",
+        "birth_year": 1985, "residency": "area", "marital_status": "married",
+    }
+    assert inp["defendant_details"]["id_number"] == "510000000"
+    assert inp["employment_periods"] == [{"id": "ep1", "start": "2022-03-01", "end": "2025-09-30"}]
+    wp = inp["work_patterns"][0]
+    assert wp["work_days"] == [0, 1, 2, 3, 4, 5]
+    assert wp["per_day"]["5"]["shifts"] == [{"start_time": "06:30:00", "end_time": "13:00:00", "break_minutes": 30}]
+    assert wp["per_day"]["0"]["shifts"][0]["end_time"] == "17:00:00"
+    assert inp["salary_tiers"] == [{"id": "st1", "start": "2022-03-01", "end": "2025-09-30", "amount": "400",
+                                    "type": "daily", "net_or_gross": "net", "is_global": True}]
+    assert inp["industry"] == "construction"
+    assert inp["termination_reason"] == "fired"
+    assert inp["seniority_input"]["prior_months"] == 48
+    assert inp["deductions_input"] == {"severance": "3000"}
+    claim = inp["claim_document"]
+    assert claim["payslips"] == "fictitious"
+    assert claim["contract_hebrew_only"] is True
+    assert claim["lodging_place"] == "sites"
+    assert claim["manual_items"] == {"unpaid_wages": "2400"}
+    assert "no_prior_notice" not in claim and "no_hearing" not in claim  # defaults: no notice, no hearing
+    texts = [f["text"] for f in inp["intake"]["flags"]]
+    assert any("מדרגות שכר" in t for t in texts)
+    assert any("תקופות הלינה" in t for t in texts)
+    assert "שינויים בשכר: מינואר 2024 קיבל 450 ליום" in inp["case_metadata"]["notes"]
+
+
+def test_edge_cases_flag_instead_of_guessing():
+    a = {"full_name": "דוגמה", "industry": "wood", "employer_over_20": True, "still_working": False,
+         "end_reason": "resigned", "resign_reason": "pay_cut", "work_permit": "without", "payslips": "received",
+         "start_month": "2024-13", "end_month": "2024-02"}
+    inp = build_input(read_questionnaire(message(a, lang="he")))
+    assert inp["industry"] == "wood_large"
+    assert inp["termination_reason"] == "resigned"  # dismissal-by-resignation is the lawyer's call
+    assert inp["claim_document"]["payslips"] == "none"  # no permit = no payslips
+    assert inp["employment_periods"] == [] and inp["salary_tiers"] == []
+    flags = {f["severity"] + ":" + f["text"] for f in inp["intake"]["flags"]}
+    assert any(f.startswith("red:חסרים תאריך התחלה") for f in flags)
+    assert any(f.startswith("red:חסר מספר החברה") for f in flags)
+    assert any("התפטרות בדין מפוטר" in f for f in flags)
+    assert any("תושב ישראל" in f for f in flags)
+
+
+def test_import_saves_a_new_client_that_calculates():
+    result = case_transfer.import_case(message(ANSWERS))
+    assert result.status == "imported"
+    saved = json.loads(cases._case_path(result.case_id).read_text(encoding="utf-8"))
+    assert saved["input"]["intake"]["source"] == "questionnaire"
+    # The same message again opens the same client
+    assert case_transfer.import_case(message(ANSWERS)).status == "exists"
+    inp = {**saved["input"], "district": "jerusalem", "filing_date": "2025-12-01"}
+    r = TestClient(app).post("/calculate", json=inp)
+    assert r.status_code == 200, r.text
+    assert r.json().get("success", True) is not False
+
+
+def test_not_a_questionnaire_is_refused():
+    assert questionnaire_case("{}") is None
+    assert case_transfer.import_case("שלום").status == "invalid"
+
+
+# ---- שאלונים חדשים: the synced Drive folder (app/questionnaire_inbox.py) ----
+
+
+@pytest.fixture
+def inbox(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAIMS_WIZARD_HUB_DIR", str(tmp_path / "hub"))
+    folder = tmp_path / "drive" / "תיקים חדשים להכנה"
+    client = folder / "פלוני אלמוני 000000018"
+    client.mkdir(parents=True)
+    (client / "פלוני אלמוני - שאלון קליטה.txt").write_text(message(ANSWERS), encoding="utf-8")
+    (client / "תז פלוני.jpg").write_bytes(b"\xff\xd8")           # other files are ignored
+    other = folder / "לקוח אחר"
+    other.mkdir()
+    (other / "לקוח אחר - שאלון קליטה.txt").write_text(message({"full_name": "לקוח אחר"}), encoding="utf-8")
+    deep = client / "a" / "b"
+    deep.mkdir(parents=True)
+    (deep / "x - שאלון קליטה.txt").write_text(message({"full_name": "עמוק"}), encoding="utf-8")
+    return folder
+
+
+def test_inbox_lists_new_questionnaires_and_marks_imported_ones(inbox):
+    api = TestClient(app)
+    assert api.get("/questionnaires/inbox").json() == {"path": "", "exists": False, "items": []}
+    listed = api.put("/questionnaires/inbox", json={"path": str(inbox)}).json()
+    assert listed["exists"] is True
+    by_name = {i["name"]: i for i in listed["items"]}
+    assert set(by_name) == {"פלוני אלמוני בן דוגמה", "לקוח אחר"}  # deeper than client folder: not read
+    assert not any(i["in_wizard"] for i in listed["items"])
+
+    first = by_name["פלוני אלמוני בן דוגמה"]
+    r = api.post("/questionnaires/inbox/import", json={"file": first["file"]}).json()
+    assert r["status"] == "imported"
+    after = {i["name"]: i["in_wizard"] for i in api.get("/questionnaires/inbox").json()["items"]}
+    assert after == {"פלוני אלמוני בן דוגמה": True, "לקוח אחר": False}
+
+
+def test_inbox_matching_by_id_then_name():
+    from app.questionnaire_inbox import is_known
+    clients = [("000000018", "פלוני"), ("", "אלמונית")]
+    assert is_known("000000018", "שם אחר", clients)
+    assert not is_known("123456782", "פלוני", clients)   # different ID: a different person
+    assert is_known("", "פלוני", clients)                 # no ID in the questionnaire: by name
+    assert is_known("123456782", "אלמונית", clients)      # saved client has no ID: by name
+
+
+def test_inbox_refuses_files_outside_the_folder(inbox, tmp_path):
+    api = TestClient(app)
+    api.put("/questionnaires/inbox", json={"path": str(inbox)})
+    (tmp_path / "secret - שאלון קליטה.txt").write_text(message(ANSWERS), encoding="utf-8")
+    for bad in ("../secret - שאלון קליטה.txt", "פלוני אלמוני 000000018/תז פלוני.jpg"):
+        r = api.post("/questionnaires/inbox/import", json={"file": bad}).json()
+        assert r["status"] == "invalid"

@@ -250,11 +250,11 @@ SSOT.input {
     monthly_ot_cap: decimal?             // null = כל השעות; 0 < N <= 60
   }?
 
-  // ═══ קליטה מכלי חיצוני (למשל בוט ווטסאפ). אופציונלי. נשמר ומוצג בלבד ═══
+  // ═══ קליטה מכלי חיצוני (בוט ווטסאפ, שאלון הקליטה). אופציונלי. נשמר ומוצג בלבד ═══
   // לא נכנס ל-SSOTInput בצד השרת ולא משפיע על החישוב. נשמר כפי שהוא בקובץ הלקוח
   // (ובקובץ .ashaf), ומוצג בלשונית "קליטה" רק כשיש בו תוכן.
   intake: {
-    source: string?                      // "whatsapp_bot"
+    source: string?                      // "whatsapp_bot" | "questionnaire" (intake-questionnaire/SKILL.md)
     collected_at: string?                // ISO 8601
     evidence: List<{ topic, description, file_name, covers_from: date?, covers_to: date? }>
     unproven_claims: List<{ topic, claim, reason }>

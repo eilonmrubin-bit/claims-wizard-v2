@@ -16,6 +16,7 @@ import { PlusOutlined, SearchOutlined, FileOutlined, FolderOpenOutlined, FolderA
 import { pickAndImportCase } from '../app/caseTransfer';
 import { loadCaseForExport, type CaseExportSource } from './caseExportSource';
 import ClientListItem from './ClientListItem';
+import QuestionnaireImport from './QuestionnaireImport';
 import MatterCard from './MatterCard';
 import { caseTitle, matterTitle, type CaseListItem, type Matter } from './clientList';
 import MatterDialog, { type MatterDialogState } from './MatterDialog';
@@ -246,6 +247,7 @@ const CaseList: React.FC<CaseListProps> = ({
               <Button icon={<FolderOpenOutlined />} onClick={() => pickAndImportCase(handleSelectCase)}>
                 פתיחת לקוח מקובץ
               </Button>
+              <QuestionnaireImport onOpen={handleSelectCase} />
               <Button icon={<FolderAddOutlined />} onClick={() => setDialog({ kind: 'new' })}>
                 תיק חדש
               </Button>
