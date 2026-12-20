@@ -1,3 +1,4 @@
+import re
 """Net → gross gross-up in the claim and the Excel appendix (user, 13.12.2026; net-to-gross SKILL)."""
 
 import io
@@ -57,11 +58,10 @@ class TestExcelSheet:
         rows = [r for r in ws.iter_rows(values_only=True) if isinstance(r[0], str)]
         rest = [r for r in rows if r[0].endswith(". יתרת הנטו לחישוב")]
         assert rest and all(" - " in r[2] and "שורה" not in r[2] for r in rest)
-        per = [r for r in rows if r[0].endswith(". נטו מכל 1 ₪ ברוטו")]
-        assert per and all(r[2].startswith("1 - ") and "(מס הכנסה)" in r[2] for r in per)
+        assert not [r for r in rows if r[0].endswith(". נטו מכל 1 ₪ ברוטו")]  # merged into the gross row
         add = [r for r in rows if r[0].endswith(". ברוטו במדרגה")]
-        assert add and all(" ÷ " in r[2] for r in add)
-        assert all(str(r[1]).startswith("מדרגה ") for r in rest + per + add)
+        assert add and all(re.search(r" ÷ \d+\.\d\d% \(100% - [\d.]+% מס הכנסה - ", r[2]) for r in add)
+        assert all(str(r[1]).startswith("מדרגה ") for r in rest + add)
         checks = [r[0] for r in rows if r[0].startswith("בדיקה: ")]
         assert checks and all("(מס הכנסה" in c and "₪ נטו" in c for c in checks)
 

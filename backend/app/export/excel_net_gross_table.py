@@ -132,22 +132,28 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
     taxed = tax_mid > 0
     ni_m = row.ni_full_rate if L >= th else row.ni_reduced_rate
     h_m = (row.health_full_rate if L >= th else row.health_reduced_rate) if resident else 0.0
-    terms = []
+    # one row (user, 20.12.2026): "2,667.61 ÷ 79.13% (100% - 20% מס הכנסה - 0.87% ביטוח לאומי)"
+    terms, expr = ["100%"], ["1"]
     per = 1.0
     if taxed:
-        terms.append(f"{top_rate * 100:g}% (מס הכנסה)")
+        terms.append(f"{top_rate * 100:g}% מס הכנסה")
+        expr.append(f"-{top_rate!r}")
         per -= top_rate
-    terms.append(f"{rate_txt(ni_m)} (ביטוח לאומי)")
+    terms.append(f"{rate_txt(ni_m)} ביטוח לאומי")
+    expr.append(f"-{ni_m!r}")
     per -= ni_m
     if resident:
-        terms.append(f"{rate_txt(h_m)} (ביטוח בריאות)")
+        terms.append(f"{rate_txt(h_m)} ביטוח בריאות")
+        expr.append(f"-{h_m!r}")
         per -= h_m
     plus = ""
     if p:
-        terms.append(f"{rate_txt(p)} (חלק העובד בפנסיה)")
+        terms.append(f"{rate_txt(p)} חלק העובד בפנסיה")
+        expr.append(f"-{p!r}")
         per -= p
         if taxed:
-            plus = f" + 35% × {rate_txt(p)} (זיכוי על הפנסיה)"
+            plus = f" + 35% × {rate_txt(p)} זיכוי על הפנסיה"
+            expr.append(f"+{PENSION_CREDIT!r}*{p!r}")
             per += PENSION_CREDIT * p
     if not taxed:  # below where the tax starts: the credits cover the bracket's tax
         for ln in out:
@@ -156,18 +162,19 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
         top_stage = f"{top_stage} (מתקזז בזיכויים)"
     exact = float(seg.net_per_gross)
     if abs(per - exact) > 1e-9:  # never expected; then the stretch's own two points
-        per_calc = (f"({money(float(seg.net_high))} - {money(float(seg.net_low))}) ÷ ({money(H)} - {money(L)})")
         per = exact
+        why = f"({money(float(seg.net_high))} - {money(float(seg.net_low))}) ÷ ({money(H)} - {money(L)})"
+        per_expr = repr(exact)
     else:
-        per_calc = "1 - " + " - ".join(terms) + plus
-    out.append(Line("per", "נטו מכל 1 ₪ ברוטו", top_stage, per_calc, None, fmt="0.0000"))
+        why = " - ".join(terms) + plus
+        per_expr = "".join(expr)
     add = rest / per
-    out.append(Line("add", "ברוטו במדרגה", top_stage, f"{money(rest)} ÷ {per:.4f}", None, bold=True))
+    out.append(Line("add", "ברוטו במדרגה", top_stage, f"{money(rest)} ÷ {per * 100:.2f}% ({why})", None, bold=True))
     if taxed:
         out.append(Line("tax_add", "מס הכנסה על ברוטו זה" + (" (לפני זיכוי)" if p else ""), top_stage, f"{money(add)} × {top_rate * 100:g}%", None))
     out.append(Line("gross", "שכר ברוטו", "", f"{money(L)} + {money(add)}" if L > 0 else money(add), None, bold=True,
                     fill=FILL_FINAL))
-    nums = {"L": L, "net_L": net_L, "rest": rest, "per": per, "add": add, "gross": L + add,
+    nums = {"per_expr": per_expr, "L": L, "net_L": net_L, "rest": rest, "per": per, "add": add, "gross": L + add,
             "taxed": taxed, "top_stage": top_stage, "top_rate": top_rate}
     return out, nums
 
@@ -190,8 +197,7 @@ def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: in
             D(k) for k in (["taxL"] if "taxL" in at else [k for k in at if k.startswith("b")])
             + [k for k in ("ni", "h", "pen") if k in at]),
         "rest": lambda: f"={D('paid')}-{D('netL')}" if "netL" in at else f"={D('paid')}",
-        "per": lambda: None,
-        "add": lambda: f"={D('rest')}/{D('per')}",
+        "add": lambda: f"={D('rest')}/({nums['per_expr']})",
         "tax_add": lambda: f"={D('add')}*{nums['top_rate']!r}",
         "gross": lambda: f"={nums['L']!r}+{D('add')}",
     }
@@ -199,8 +205,6 @@ def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: in
         value = ln.value
         if value is None and ln.key in formulas:
             value = formulas[ln.key]()
-        if ln.key == "per":
-            value = "=" + _per_formula(ln.calc)
         label = f"{letters[i]}. {ln.label}"
         for col, v in enumerate((label, ln.stage, ln.calc, value), start=1):
             c = ws.cell(r, col, v)
@@ -218,17 +222,6 @@ def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: in
         ws.row_dimensions[r].height = max(20, 16 * (len(ln.calc) // 28 + 1) + 4)
         r += 1
     return r, at
-
-
-def _per_formula(calc: str) -> str:
-    """The per-shekel calc text as an Excel formula: "1 - 20% (מס הכנסה) - 0.87% (...)" → 1-0.2-0.0087."""
-    import re
-    if not calc.startswith("1 - "):
-        nums = [float(x.replace(",", "")) for x in re.findall(r"[\d,]+\.\d+", calc)]
-        return f"({nums[0]!r}-{nums[1]!r})/({nums[2]!r}-{nums[3]!r})"
-    expr = re.sub(r"\s*\([^)]*\)", "", calc)
-    expr = expr.replace("×", "*").replace(" ", "")
-    return re.sub(r"([\d.]+)%", lambda m: repr(float(m.group(1)) / 100), expr)
 
 
 def source_rich(text: str, font):
