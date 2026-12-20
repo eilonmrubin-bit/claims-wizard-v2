@@ -550,15 +550,13 @@ class PeriodSections:
         return runs
 
     def wage_text(self, r: dict) -> str:
-        """One record's wage steps joined by "; ". A net wage grossed up by tax brackets gets
-        two lines (user, 20.12.2026): "שכר נטו - ..." then "שכר ברוטו - ...", the two labels
-        bold + underlined."""
-        from app.export.claim_salary import E
+        """One record's wage steps joined by "; ". A net wage grossed up by tax brackets puts
+        every step on a line of its own (user, 20.12.2026): "שכר נטו -", "שכר ברוטו -" (both
+        bold + underlined), the gross wage, the daily wage, the monthly base."""
         net, steps = self.wage_steps(r)
         if not net:
             return "; ".join(steps)
-        return (f"\n{E('שכר נטו -')} " + "; ".join(net) + ";"
-                f"\n{E('שכר ברוטו -')} " + "; ".join(steps))
+        return "\n" + ";\n".join(net + steps)
 
     def wage_steps(self, r: dict) -> tuple[list[str], list[str]]:
         """The net steps of a gross-up by tax brackets (else empty), and the gross steps.
@@ -595,7 +593,7 @@ class PeriodSections:
             low = f"{fmt(eff)} ₪"
             paid += f", ונוכח {src} החישוב לפי {E(low) if gross_up and typ == 'hourly' else low}"
         steps = []
-        if net_steps:  # gross: "שכר חודשי לאחר גילום, כמפורט בנספח א': ...; שכר שעתי: ... = ..."
+        if net_steps:  # each step on a line of its own (user, 20.12.2026)
             steps += gross_up
             steps.append(paid if typ in ("hourly", "monthly") else f"{paid} {unit}")
             if typ != "hourly" and unit_h > 0:
@@ -619,21 +617,23 @@ class PeriodSections:
         return net_steps, steps
 
     def gross_up_steps(self, r: dict, name: str, unit: str, fmt) -> tuple[list[str], list[str]]:
-        """A net wage grossed up by tax brackets, each number named (user, 20.12.2026).
-        Net: the wage as paid and the monthly net (pattern × 52 ÷ 12, net-to-gross SKILL
-        §monthly basis). Gross: the monthly gross from the gross-up sheet, then the wage ×
-        gross ÷ net; the last item is the gross wage phrase, which the caller completes."""
+        """A net wage grossed up by tax brackets, in the user's layout (20.12.2026):
+        "שכר נטו - 35.00 ₪ * 71.5 שעות בשבוע * 52 שבועות ÷ 12 חודשים = 10,844.17 ₪" (net-to-gross
+        SKILL §monthly basis), "שכר ברוטו - 13,264.95 ₪ (וראה נספח א' המצ"ב)", then
+        "שכר שעתי: 35.00 ₪ * 13,264.95 ₪ ÷ 10,844.17 ₪ = 42.813 ₪". The last gross item is
+        the gross wage phrase, which the caller completes (minimum, unit)."""
         from app.export.claim_salary import E
         typ = r.get("salary_input_type")
         amt = float(r.get("salary_input_amount") or 0)
         gross = float(r.get("salary_gross_amount") or amt)
         net_m = float(r["net_monthly_basis"])
         gross_m = float(r["gross_monthly_basis"])
-        ref = gross_up_ref(self.c.letters.get("net_gross"))
+        letter = self.c.letters.get("net_gross")
+        see = f"(וראה נספח {letter} המצ\"ב)" if letter else '(וראה גיליון "גילום נטו לברוטו" בנספח החישובים)'
         res = fmt(gross) + " ₪"
         res = res if r.get("minimum_applied") else E(res)
         if typ == "monthly":
-            return [f"{name}: {money(amt)} ₪"], [f"{name} לאחר גילום, {ref}: {res}"]
+            return [f"{E('שכר נטו -')} {money(amt)} ₪"], [f"{E('שכר ברוטו -')} {res} {see}"]
         g = r.get("net_to_gross") or {}
         weekly = float(g.get("weekly_hours") or 0)
         if typ == "hourly":
@@ -642,9 +642,8 @@ class PeriodSections:
             per = float(g.get("avg_day_hours" if typ == "daily" else "avg_shift_hours") or 0)
             what = "ימי עבודה" if typ == "daily" else "משמרות"
             units = f"{num(weekly / per, 4) if per > 0 else 0} {what} בשבוע"
-        net = [f"{name}: {money(amt)} ₪" + (f" {unit}" if typ != "hourly" else ""),
-               f"שכר חודשי: {money(amt)} ₪ * {units} * 52 שבועות ÷ 12 חודשים = {money(net_m)} ₪"]
-        gross_steps = [f"שכר חודשי לאחר גילום, {ref}: {money(gross_m)} ₪",
+        net = [f"{E('שכר נטו -')} {money(amt)} ₪ * {units} * 52 שבועות ÷ 12 חודשים = {money(net_m)} ₪"]
+        gross_steps = [f"{E('שכר ברוטו -')} {money(gross_m)} ₪ {see}",
                        f"{name}: {money(amt)} ₪ * {money(gross_m)} ₪ ÷ {money(net_m)} ₪ = {res}"]
         return net, gross_steps
 
