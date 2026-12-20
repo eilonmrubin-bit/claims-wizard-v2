@@ -1609,6 +1609,44 @@ def import_case_endpoint(request: CaseImportRequest) -> dict:
     return asdict(result)
 
 
+# ---- שאלונים חדשים (the office Drive folder, synced to this computer) ----------
+
+
+@app.get("/questionnaires/inbox")
+def questionnaire_inbox_endpoint() -> dict:
+    """Questionnaires in the synced Drive folder, each marked new or already a client."""
+    from . import questionnaire_inbox
+    return questionnaire_inbox.scan()
+
+
+@app.put("/questionnaires/inbox")
+def questionnaire_inbox_path_endpoint(body: dict[str, Any] = Body(...)) -> dict:
+    from . import questionnaire_inbox
+    try:
+        questionnaire_inbox.set_path(body.get("path"))
+    except questionnaire_inbox.InboxError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return questionnaire_inbox.scan()
+
+
+class QuestionnaireImportRequest(BaseModel):
+    file: str
+
+
+@app.post("/questionnaires/inbox/import")
+def questionnaire_inbox_import_endpoint(request: QuestionnaireImportRequest) -> dict:
+    """Make a new client from one questionnaire in the folder (same answer as /cases/import)."""
+    from . import case_transfer, questionnaire_inbox
+    try:
+        content = questionnaire_inbox.read_file(request.file)
+    except questionnaire_inbox.InboxError as exc:
+        return asdict(case_transfer.ImportResult("invalid", message=str(exc)))
+    try:
+        return asdict(case_transfer.import_case(content))
+    except OSError:
+        return asdict(case_transfer.ImportResult("invalid", message="לא ניתן היה לשמור את הלקוח בתיקיית הלקוחות."))
+
+
 @app.post("/cases/stage-import")
 def stage_import_endpoint(request: CaseStageRequest) -> dict:
     """Used by the launcher when a case file is double-clicked while the program runs."""

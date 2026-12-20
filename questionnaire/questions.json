@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "_doc": "רשימת השאלות היחידה של שאלון הקליטה. השאלון (index.html) מציג אותה, והאשף (backend/app/questionnaire_import.py) ממיר את התשובות לטופס הלקוח. סקיל: docs/skills/intake-questionnaire/SKILL.md",
+  "sections": [
+    {
+      "id": "personal",
+      "he": "פרטים אישיים",
+      "ar": "معلوماتك الشخصية",
+      "questions": [
+        {"id": "full_name", "type": "text", "required": true, "he": "שם מלא", "ar": "اسمك الكامل"},
+        {"id": "id_number", "type": "text", "inputmode": "numeric", "he": "מספר תעודת זהות", "ar": "رقم الهوية"},
+        {"id": "birth_year", "type": "number", "required": true, "min": 1940, "max": 2010, "he": "שנת לידה", "ar": "سنة الميلاد"},
+        {"id": "gender", "type": "choice", "required": true, "he": "מין", "ar": "الجنس",
+         "options": [{"v": "male", "he": "גבר", "ar": "رجل"}, {"v": "female", "he": "אישה", "ar": "امرأة"}]},
+        {"id": "residence", "type": "text", "he": "יישוב מגורים", "ar": "البلد اللي ساكن فيها"},
+        {"id": "phone", "type": "text", "inputmode": "tel", "he": "טלפון נייד", "ar": "رقم جوالك"}
+      ]
+    },
+    {
+      "id": "employer",
+      "he": "המעסיק",
+      "ar": "صاحب العمل",
+      "questions": [
+        {"id": "employer_name", "type": "text", "required": true, "he": "שם העסק או החברה", "ar": "اسم الشركة أو المحل"},
+        {"id": "employer_owner", "type": "text", "he": "שם בעל העסק או המנהל", "ar": "اسم صاحب الشغل أو المدير"},
+        {"id": "employer_id", "type": "text", "inputmode": "numeric", "he": "מספר החברה (ח\"פ) או ת\"ז של המעסיק, אם ידוע. מופיע בתלוש או בהיתר", "ar": "رقم الشركة أو هوية صاحب العمل إذا بتعرفه. مكتوب على قسيمة الراتب أو التصريح"},
+        {"id": "employer_address", "type": "text", "he": "כתובת העסק", "ar": "عنوان الشركة"},
+        {"id": "work_place", "type": "text", "he": "איפה עבדת בפועל (יישוב או אתר)", "ar": "وين اشتغلت فعلياً (البلد أو الموقع)"},
+        {"id": "settlement", "type": "yesno", "he": "האם עבדת בהתנחלות (יישוב או אתר צבאי ביהודה ושומרון), ולא בתוך ישראל?", "ar": "هل اشتغلت في مستوطنة (أو موقع عسكري في الضفة) وليس داخل إسرائيل؟"},
+        {"id": "same_payer", "type": "yesno", "he": "מי ששילם לך את השכר הוא אותו אחד שאצלו עבדת?", "ar": "اللي دفعلك المعاش هو نفسه اللي اشتغلت عنده؟"},
+        {"id": "industry", "type": "choice", "required": true, "he": "תחום העבודה", "ar": "مجال الشغل",
+         "options": [
+           {"v": "construction", "he": "בנייה", "ar": "بناء"},
+           {"v": "cleaning", "he": "ניקיון", "ar": "تنظيف"},
+           {"v": "agriculture", "he": "חקלאות", "ar": "زراعة"},
+           {"v": "gardening", "he": "גינון", "ar": "تنسيق حدائق"},
+           {"v": "metal", "he": "מתכת", "ar": "حدادة ومعادن"},
+           {"v": "wood", "he": "נגרות ועץ", "ar": "نجارة وخشب"},
+           {"v": "garages", "he": "מוסך", "ar": "كراج"},
+           {"v": "halls", "he": "אולם אירועים", "ar": "قاعة أفراح"},
+           {"v": "general", "he": "אחר", "ar": "غير ذلك"}]},
+        {"id": "job_title", "type": "text", "he": "מה עשית בעבודה (תפקיד)", "ar": "شو كان شغلك بالضبط"}
+      ]
+    },
+    {
+      "id": "period",
+      "he": "תקופת העבודה",
+      "ar": "فترة الشغل",
+      "questions": [
+        {"id": "start_month", "type": "month", "required": true, "he": "מתי התחלת לעבוד (חודש ושנה)", "ar": "إمتى بلشت الشغل (الشهر والسنة)"},
+        {"id": "still_working", "type": "yesno", "he": "אתה עדיין עובד שם?", "ar": "لسا بتشتغل هناك؟"},
+        {"id": "end_month", "type": "month", "if": {"q": "still_working", "eq": false}, "he": "מתי סיימת (חודש ושנה)", "ar": "إمتى خلصت (الشهر والسنة)"},
+        {"id": "long_break", "type": "yesno", "he": "הייתה הפסקה של יותר מחודש באמצע?", "ar": "كان في انقطاع عن الشغل أكثر من شهر بالنص؟"},
+        {"id": "long_break_details", "type": "text", "if": {"q": "long_break", "eq": true}, "he": "מתי הייתה ההפסקה (ממתי עד מתי)", "ar": "إمتى كان الانقطاع (من إمتى لإمتى)"}
+      ]
+    },
+    {
+      "id": "hours",
+      "he": "ימים ושעות",
+      "ar": "الأيام والساعات",
+      "questions": [
+        {"id": "work_days", "type": "days", "required": true, "he": "באילו ימים עבדת", "ar": "بأي أيام كنت تشتغل"},
+        {"id": "start_time", "type": "time", "required": true, "he": "באיזו שעה התחלת יום רגיל", "ar": "الساعة كم كنت تبلش باليوم العادي"},
+        {"id": "end_time", "type": "time", "required": true, "he": "באיזו שעה סיימת יום רגיל", "ar": "الساعة كم كنت تخلص باليوم العادي"},
+        {"id": "friday_different", "type": "yesno", "if": {"q": "work_days", "has": 5}, "he": "ביום שישי עבדת בשעות אחרות?", "ar": "يوم الجمعة كنت تشتغل بساعات غير؟"},
+        {"id": "friday_start", "type": "time", "if": {"q": "friday_different", "eq": true}, "he": "שישי: שעת התחלה", "ar": "الجمعة: الساعة كم بلشت"},
+        {"id": "friday_end", "type": "time", "if": {"q": "friday_different", "eq": true}, "he": "שישי: שעת סיום", "ar": "الجمعة: الساعة كم خلصت"},
+        {"id": "break_minutes", "type": "number", "min": 0, "max": 180, "he": "כמה דקות הפסקה היו ביום", "ar": "كم دقيقة استراحة كان باليوم"},
+        {"id": "nights", "type": "yesno", "he": "עבדת גם בלילות?", "ar": "كنت تشتغل كمان بالليل؟"},
+        {"id": "nights_per_month", "type": "number", "min": 1, "max": 31, "if": {"q": "nights", "eq": true}, "he": "כמה לילות בחודש בערך", "ar": "كم ليلة بالشهر تقريباً"},
+        {"id": "hours_changed", "type": "yesno", "he": "הימים או השעות השתנו במהלך התקופה?", "ar": "تغيرت الأيام أو الساعات خلال الفترة؟"},
+        {"id": "hours_changed_details", "type": "text", "if": {"q": "hours_changed", "eq": true}, "he": "מה השתנה ומתי", "ar": "شو تغير وإمتى"}
+      ]
+    },
+    {
+      "id": "salary",
+      "he": "שכר",
+      "ar": "المعاش",
+      "questions": [
+        {"id": "salary_type", "type": "choice", "required": true, "he": "איך קיבלת את השכר", "ar": "كيف كنت تقبض المعاش",
+         "options": [{"v": "hourly", "he": "לפי שעה", "ar": "بالساعة"}, {"v": "daily", "he": "לפי יום", "ar": "باليوم"}, {"v": "monthly", "he": "לפי חודש", "ar": "بالشهر"}]},
+        {"id": "salary_amount", "type": "number", "required": true, "min": 1, "he": "כמה שקלים קיבלת ביד (לשעה, ליום או לחודש)", "ar": "كم شيكل كنت تقبض بإيدك (للساعة أو لليوم أو للشهر)"},
+        {"id": "long_day_paid", "type": "choice", "if": {"q": "salary_type", "in": ["daily", "monthly"]}, "he": "ביום ארוך קיבלת יותר?", "ar": "باليوم الطويل كنت تقبض أكثر؟",
+         "options": [{"v": "same", "he": "לא, אותו סכום", "ar": "لا، نفس المبلغ"}, {"v": "extra", "he": "כן, תוספת", "ar": "آه، كان في زيادة"}]},
+        {"id": "salary_changed", "type": "yesno", "he": "השכר השתנה במהלך התקופה?", "ar": "تغير المعاش خلال الفترة؟"},
+        {"id": "salary_changes", "type": "text", "if": {"q": "salary_changed", "eq": true}, "he": "מתי השתנה ולכמה", "ar": "إمتى تغير ولكم صار"},
+        {"id": "payment_method", "type": "choice", "he": "איך שולם השכר", "ar": "كيف كان ينصرف المعاش",
+         "options": [{"v": "cash", "he": "מזומן", "ar": "كاش"}, {"v": "check", "he": "צ'ק", "ar": "شيك"}, {"v": "transfer", "he": "העברה לבנק", "ar": "تحويل للبنك"}]},
+        {"id": "unpaid", "type": "yesno", "he": "המעסיק נשאר חייב לך שכר?", "ar": "صاحب العمل ضل مدينلك بمعاش؟"},
+        {"id": "unpaid_amount", "type": "number", "min": 1, "if": {"q": "unpaid", "eq": true}, "he": "כמה שקלים בערך", "ar": "كم شيكل تقريباً"}
+      ]
+    },
+    {
+      "id": "travel",
+      "he": "נסיעות ולינה",
+      "ar": "المواصلات والمبيت",
+      "questions": [
+        {"id": "home_daily", "type": "yesno", "required": true, "he": "חזרת הביתה כל יום?", "ar": "كنت ترجع عالبيت كل يوم؟"},
+        {"id": "lodging_place", "type": "choice", "if": {"q": "home_daily", "eq": false}, "he": "איפה ישנת", "ar": "وين كنت تنام",
+         "options": [{"v": "sites", "he": "באתר העבודה", "ar": "بمكان الشغل"}, {"v": "employer_apartment", "he": "בדירה של המעסיק", "ar": "بشقة صاحب العمل"}, {"v": "own_apartment", "he": "בדירה ששכרתי", "ar": "بشقة استأجرتها"}]},
+        {"id": "return_frequency", "type": "choice", "if": {"q": "home_daily", "eq": false}, "he": "כל כמה זמן חזרת הביתה", "ar": "كل قديش كنت ترجع عالبيت",
+         "options": [{"v": "weekly", "he": "כל שבוע", "ar": "كل أسبوع"}, {"v": "biweekly", "he": "כל שבועיים", "ar": "كل أسبوعين"}, {"v": "monthly", "he": "כל חודש", "ar": "كل شهر"}, {"v": "other", "he": "אחר", "ar": "غير ذلك"}]},
+        {"id": "travel_cost", "type": "number", "min": 0, "if": {"q": "home_daily", "eq": false}, "he": "כמה עלתה נסיעה הביתה, הלוך ושוב", "ar": "قديش كانت تكلف الطريق عالبيت، رايح جاي"}
+      ]
+    },
+    {
+      "id": "documents",
+      "he": "מסמכים וסיום העבודה",
+      "ar": "الأوراق ونهاية الشغل",
+      "questions": [
+        {"id": "work_permit", "type": "choice", "he": "היה לך היתר עבודה?", "ar": "كان معك تصريح شغل؟",
+         "options": [{"v": "with", "he": "כן, מהמעסיק", "ar": "آه، من صاحب العمل"}, {"v": "bought", "he": "קניתי היתר", "ar": "اشتريت تصريح"}, {"v": "without", "he": "לא", "ar": "لا"}]},
+        {"id": "payslips", "type": "choice", "if": {"q": "work_permit", "ne": "without"}, "he": "קיבלת תלושי שכר?", "ar": "كنت تستلم قسيمة راتب (تلوش)؟",
+         "options": [{"v": "received", "he": "כן, והם נכונים", "ar": "آه، وصحيحة"}, {"v": "fictitious", "he": "כן, אבל לא כל הימים או לא הסכום הנכון", "ar": "آه، بس مش كل الأيام أو مش المبلغ الصحيح"}, {"v": "none", "he": "לא", "ar": "لا"}]},
+        {"id": "contract", "type": "choice", "he": "חתמת על חוזה או מסמך עם תנאי העבודה?", "ar": "وقّعت على عقد أو ورقة فيها شروط الشغل؟",
+         "options": [{"v": "signed", "he": "כן, והבנתי אותו", "ar": "آه، وفهمته"}, {"v": "hebrew_only", "he": "כן, בעברית בלבד ולא הבנתי", "ar": "آه، بالعبري بس وما فهمته"}, {"v": "none", "he": "לא", "ar": "لا"}]},
+        {"id": "end_reason", "type": "choice", "if": {"q": "still_working", "eq": false}, "he": "איך הסתיימה העבודה", "ar": "كيف خلص الشغل",
+         "options": [{"v": "fired", "he": "פיטרו אותי", "ar": "فصلوني"}, {"v": "resigned", "he": "עזבתי", "ar": "تركت"}, {"v": "other_stop", "he": "העבודה נפסקה (מלחמה, סגירת מעברים)", "ar": "الشغل توقف (حرب، إغلاق المعابر)"}]},
+        {"id": "end_payment", "type": "yesno", "if": {"q": "still_working", "eq": false}, "he": "קיבלת כסף בסוף העבודה (פיצויים)?", "ar": "قبضت مصاري بآخر الشغل (تعويض)؟"},
+        {"id": "end_payment_amount", "type": "number", "min": 1, "if": {"q": "end_payment", "eq": true}, "he": "כמה שקלים", "ar": "كم شيكل"},
+        {"id": "holidays_worked", "type": "yesno", "he": "עבדת בחגים היהודיים?", "ar": "كنت تشتغل بالأعياد اليهودية؟"}
+      ]
+    },
+    {
+      "id": "more",
+      "he": "עוד כמה שאלות",
+      "ar": "كم سؤال كمان",
+      "questions": [
+        {"id": "payer_details", "type": "text", "if": {"q": "same_payer", "eq": false}, "he": "מי שילם לך (חברה, מספר) ובאילו תאריכים", "ar": "مين كان يدفعلك (اسم الشركة ورقمها) وبأي فترة"},
+        {"id": "resign_reason", "type": "choice", "if": {"q": "end_reason", "eq": "resigned"}, "he": "למה עזבת", "ar": "ليش تركت",
+         "options": [{"v": "wage_withholding", "he": "לא שילמו בזמן", "ar": "ما دفعوا بوقته"}, {"v": "pay_cut", "he": "הורידו לי את השכר", "ar": "نزّلوا معاشي"}, {"v": "no_payslips", "he": "לא נתנו תלושים", "ar": "ما أعطوني قسائم راتب"}, {"v": "humiliation", "he": "יחס משפיל", "ar": "معاملة مهينة"}, {"v": "other", "he": "סיבה אחרת", "ar": "سبب ثاني"}]},
+        {"id": "notice_given", "type": "yesno", "if": {"q": "end_reason", "eq": "fired"}, "he": "הודיעו לך מראש שיפטרו אותך?", "ar": "حكولك من قبل إنهم رح يفصلوك؟"},
+        {"id": "hearing", "type": "yesno", "if": {"q": "end_reason", "eq": "fired"}, "he": "ישבו איתך ושמעו אותך לפני הפיטורים?", "ar": "قعدوا معك وسمعوا منك قبل ما يفصلوك؟"},
+        {"id": "permit_cost", "type": "text", "if": {"q": "work_permit", "eq": "bought"}, "he": "כמה שילמת על ההיתר ולמי", "ar": "قديش دفعت عالتصريح ولمين"},
+        {"id": "prior_years", "type": "number", "min": 0, "max": 50, "if": {"q": "industry", "in": ["construction", "cleaning", "agriculture", "metal"]}, "he": "כמה שנים עבדת באותו תחום לפני העבודה הזו", "ar": "قديش سنة اشتغلت بنفس المجال قبل هالشغل"},
+        {"id": "foreman", "type": "yesno", "if": {"q": "industry", "eq": "construction"}, "he": "היית מנהל עבודה?", "ar": "كنت مسؤول عمال (منهل عفودا)؟"},
+        {"id": "cleaning_supervisor", "type": "yesno", "if": {"q": "industry", "eq": "cleaning"}, "he": "היית אחראי ניקיון?", "ar": "كنت مسؤول تنظيف؟"},
+        {"id": "employer_over_20", "type": "yesno", "if": {"q": "industry", "in": ["metal", "wood"]}, "he": "עבדו אצל המעסיק יותר מ-20 עובדים?", "ar": "كان عند صاحب العمل أكثر من 20 عامل؟"},
+        {"id": "daily_fare", "type": "number", "min": 0, "if": {"all": [{"q": "industry", "in": ["wood", "agriculture", "gardening"]}, {"q": "home_daily", "eq": true}]}, "he": "כמה עלתה הנסיעה לעבודה ביום, הלוך ושוב", "ar": "قديش كانت تكلف المواصلات للشغل باليوم، رايح جاي"},
+        {"id": "pension_before", "type": "yesno", "he": "היה לך ביטוח פנסיה לפני שהתחלת לעבוד שם?", "ar": "كان عندك تأمين تقاعد (بنسيا) قبل ما تبلش هناك؟"},
+        {"id": "managers", "type": "text", "staff": true, "he": "מי נתן הוראות בשוטף (שם ותפקיד)", "ar": "مين كان يعطيك التعليمات (الاسم والوظيفة)"},
+        {"id": "notes", "type": "text", "long": true, "he": "עוד משהו שחשוב שעורך הדין ידע", "ar": "في إشي كمان مهم المحامي يعرفه؟"}
+      ]
+    }
+  ]
+}

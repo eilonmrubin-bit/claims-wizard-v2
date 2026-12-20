@@ -1,0 +1,351 @@
+"""Intake questionnaire (שאלון קליטה) → a new client.
+
+The questionnaire page (questionnaire/index.html) saves a text file in the client's folder in
+the office Drive (or, as a fallback, a WhatsApp message / copied text) whose last line is
+"#שאלון:<base64url JSON>". This module reads that line (or the raw JSON) and builds
+a client file in the same shape as a shared .ashaf file, so case_transfer.import_case can
+save it. The question ids are those of questionnaire/questions.json; the rules are in
+docs/skills/intake-questionnaire/SKILL.md.
+
+Nothing here guesses: an answer that does not fit a form field goes to the client's notes,
+and what the office still has to check is listed as yellow flags in the "קליטה" tab.
+"""
+
+import base64
+import calendar
+import json
+import re
+from datetime import date, datetime
+from typing import Any
+
+from . import __version__
+
+MARKER = "#שאלון:"
+SOURCE = "questionnaire"
+
+INDUSTRIES = {"general", "construction", "cleaning", "agriculture", "gardening", "metal", "wood", "garages", "halls"}
+SALARY_TYPES = {"hourly", "daily", "monthly"}
+LODGING_PLACES = {"sites", "employer_apartment", "own_apartment"}
+END_REASONS = {"fired": "fired", "resigned": "resigned", "other_stop": "other_stop"}
+RESIGN_REASONS = {"wage_withholding", "pay_cut", "no_payslips", "humiliation"}
+PAYSLIPS = {"received", "fictitious", "none"}
+PERMITS = {"with", "bought", "without"}
+
+FREQUENCY_HE = {"weekly": "כל שבוע", "biweekly": "כל שבועיים", "monthly": "כל חודש", "other": "אחר"}
+RESIGN_REASON_HE = {"wage_withholding": "השכר לא שולם בזמן", "pay_cut": "הורדת שכר", "no_payslips": "לא ניתנו תלושים", "humiliation": "יחס משפיל"}
+PAYMENT_HE = {"cash": "מזומן", "check": "צ'ק", "transfer": "העברה לבנק"}
+
+# Text answers kept as notes, in this order, with their Hebrew title
+NOTE_FIELDS = [
+    ("phone", "טלפון"),
+    ("employer_owner", "בעל העסק או המנהל"),
+    ("work_place", "מקום העבודה בפועל"),
+    ("long_break_details", "הפסקה של יותר מחודש"),
+    ("hours_changed_details", "שינוי בימים או בשעות"),
+    ("salary_changes", "שינויים בשכר"),
+    ("payer_details", "מי שילם את השכר"),
+    ("permit_cost", "תשלום על ההיתר"),
+    ("notes", "הערות הלקוח"),
+]
+
+
+# =============================================================================
+# Reading the message
+# =============================================================================
+
+
+def _decode(token: str) -> dict[str, Any] | None:
+    token = re.sub(r"\s+", "", token)
+    try:
+        raw = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
+        data = json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def read_questionnaire(content: str) -> dict[str, Any] | None:
+    """The questionnaire payload {q, lang, staff, at, a} in a pasted message or file, or None."""
+    if not isinstance(content, str):
+        return None
+    data = None
+    if MARKER in content:
+        data = _decode(content.rsplit(MARKER, 1)[1].strip().split("\n")[0])
+    else:
+        try:
+            parsed = json.loads(content)
+        except (json.JSONDecodeError, TypeError):
+            parsed = None
+        if isinstance(parsed, dict) and "q" in parsed and "a" in parsed:
+            data = parsed
+    if not data or not isinstance(data.get("a"), dict):
+        return None
+    return data
+
+
+# =============================================================================
+# Answers → form fields
+# =============================================================================
+
+
+def _text(a: dict, key: str) -> str | None:
+    v = a.get(key)
+    return v.strip() if isinstance(v, str) and v.strip() else None
+
+
+def _number(a: dict, key: str) -> float | None:
+    v = a.get(key)
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return v
+    if isinstance(v, str):
+        try:
+            return float(v.replace(",", "").strip())
+        except ValueError:
+            return None
+    return None
+
+
+def _amount(v: float) -> str:
+    """Decimal as text, like the form saves it ("300", "52.5")."""
+    return str(int(v)) if float(v).is_integer() else str(v)
+
+
+def _month(a: dict, key: str, last_day: bool) -> date | None:
+    v = _text(a, key)
+    m = re.fullmatch(r"(\d{4})-(\d{1,2})", v or "")
+    if not m:
+        return None
+    year, month = int(m.group(1)), int(m.group(2))
+    if not 1 <= month <= 12:
+        return None
+    day = calendar.monthrange(year, month)[1] if last_day else 1
+    return date(year, month, day)
+
+
+def _time(a: dict, key: str) -> str | None:
+    v = _text(a, key)
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})", v or "")
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+        return None
+    return f"{int(m.group(1)):02d}:{m.group(2)}:00"
+
+
+def _collected_on(data: dict) -> date:
+    try:
+        return datetime.fromisoformat(str(data.get("at", "")).replace("Z", "+00:00")).date()
+    except ValueError:
+        return date.today()
+
+
+def build_input(data: dict[str, Any]) -> dict[str, Any]:
+    """Questionnaire payload → client input (SSOT layer 0) with its intake flags."""
+    a = data["a"]
+    flags: list[dict[str, str]] = []
+
+    def flag(text: str, severity: str = "yellow", kind: str = "questionnaire") -> None:
+        flags.append({"severity": severity, "type": kind, "text": text})
+
+    # --- personal ---
+    name = _text(a, "full_name") or ""
+    first, _, last = name.partition(" ")
+    personal: dict[str, Any] = {"first_name": first or None, "last_name": last.strip() or None}
+    if _text(a, "id_number"):
+        personal["id_number"] = re.sub(r"\D", "", a["id_number"]) or a["id_number"]
+    birth_year = _number(a, "birth_year")
+    if birth_year and 1900 < birth_year < 2100:
+        personal["birth_year"] = int(birth_year)
+    else:
+        flag("חסרה שנת לידה.")
+    if a.get("settlement") is True:
+        personal["residency"] = "area"
+
+    # --- employer ---
+    defendant: dict[str, Any] = {"name": _text(a, "employer_name")}
+    if _text(a, "employer_id"):
+        defendant["id_number"] = re.sub(r"\D", "", a["employer_id"]) or a["employer_id"]
+    else:
+        flag("חסר מספר החברה (ח\"פ) או ת\"ז של המעסיק.", "red", "employer_id")
+    if _text(a, "employer_address"):
+        defendant["address"] = a["employer_address"].strip()
+    if a.get("same_payer") is False:
+        flag("מי ששילם את השכר אינו מי שאצלו עבד. לבדוק חברת כוח אדם ונתבעים נוספים.")
+
+    industry = a.get("industry") if a.get("industry") in INDUSTRIES else "general"
+    specific: dict[str, Any] = {}
+    if industry == "wood" and a.get("employer_over_20") is True:
+        industry = "wood_large"
+    if industry == "metal" and a.get("employer_over_20") is True:
+        specific["industry"] = {"employer_size": "large"}
+
+    # --- period ---
+    start = _month(a, "start_month", last_day=False)
+    collected_on = _collected_on(data)
+    if a.get("still_working") is True:
+        end = collected_on
+    else:
+        end = _month(a, "end_month", last_day=True)
+    if a.get("long_break") is True:
+        flag("הייתה הפסקה של יותר מחודש. לפצל את תקופת העבודה לפי הפרטים בהערות.")
+
+    periods: list[dict] = []
+    patterns: list[dict] = []
+    tiers: list[dict] = []
+    if start and end and start <= end:
+        s, e = start.isoformat(), end.isoformat()
+        periods.append({"id": "ep1", "start": s, "end": e})
+
+        # --- hours: one weekly pattern for the whole period ---
+        days = [d for d in a.get("work_days") or [] if isinstance(d, int) and 0 <= d <= 6]
+        start_t, end_t = _time(a, "start_time"), _time(a, "end_time")
+        brk = _number(a, "break_minutes")
+        if days and start_t and end_t:
+            def shift(st: str, en: str) -> dict:
+                sh: dict[str, Any] = {"start_time": st, "end_time": en}
+                if brk:
+                    sh["break_minutes"] = int(brk)
+                return sh
+
+            fri_start, fri_end = _time(a, "friday_start"), _time(a, "friday_end")
+            per_day = {}
+            for d in sorted(set(days)):
+                if d == 5 and a.get("friday_different") is True and fri_start and fri_end:
+                    per_day[str(d)] = {"shifts": [shift(fri_start, fri_end)]}
+                else:
+                    per_day[str(d)] = {"shifts": [shift(start_t, end_t)]}
+            patterns.append({
+                "id": "wp1", "start": s, "end": e, "pattern_type": "weekly_simple",
+                "work_days": sorted(set(days)),
+                "default_shifts": [{"start_time": start_t, "end_time": end_t}],
+                "default_breaks": [], "per_day": per_day, "input_mode": "time_range",
+            })
+        else:
+            flag("חסרים ימי העבודה או שעות היום הרגיל.")
+        if a.get("hours_changed") is True:
+            flag("הימים או השעות השתנו במהלך התקופה. לפצל את דפוס העבודה לפי הפרטים בהערות.")
+        if a.get("nights") is True:
+            n = _number(a, "nights_per_month")
+            flag(f"עבד גם בלילות ({_amount(n)} לילות בחודש בערך). להוסיף משמרות לילה לדפוס." if n
+                 else "עבד גם בלילות. להוסיף משמרות לילה לדפוס.")
+
+        # --- salary: one tier; changes are in the notes ---
+        amount = _number(a, "salary_amount")
+        stype = a.get("salary_type")
+        if amount and amount > 0 and stype in SALARY_TYPES:
+            tier: dict[str, Any] = {
+                "id": "st1", "start": s, "end": e, "amount": _amount(amount),
+                "type": stype, "net_or_gross": "net",
+            }
+            if stype in ("daily", "monthly") and a.get("long_day_paid") in ("same", "extra"):
+                tier["is_global"] = a["long_day_paid"] == "same"
+            tiers.append(tier)
+        else:
+            flag("חסרים סוג השכר או הסכום.")
+        if a.get("salary_changed") is True:
+            flag("השכר השתנה במהלך התקופה. להוסיף מדרגות שכר לפי הפרטים בהערות.")
+    else:
+        flag("חסרים תאריך התחלה או תאריך סיום, או שהם לא תקינים.", "red", "employment_period")
+
+    # --- termination ---
+    termination = None if a.get("still_working") is True else END_REASONS.get(a.get("end_reason"))
+    if a.get("still_working") is not True and not termination:
+        flag("לא ידוע איך הסתיימה העבודה.")
+    claim: dict[str, Any] = {
+        "plaintiff_gender": "female" if a.get("gender") == "female" else "male",
+    }
+    if termination == "resigned" and a.get("resign_reason") in RESIGN_REASONS:
+        # Whether this is a resignation that counts as dismissal is the lawyer's decision
+        flag(f"התפטר בגלל: {RESIGN_REASON_HE[a['resign_reason']]}. לשקול התפטרות בדין מפוטר.")
+    if termination == "fired":
+        if a.get("notice_given") is True:
+            claim["no_prior_notice"] = False
+        if a.get("hearing") is True:
+            claim["no_hearing"] = False
+
+    # --- documents, lodging, money ---
+    if _text(a, "residence"):
+        claim["plaintiff_residence"] = a["residence"].strip()
+    if _text(a, "job_title"):
+        claim["job_title"] = a["job_title"].strip()
+    if a.get("work_permit") in PERMITS:
+        claim["work_permit"] = a["work_permit"]
+    if claim.get("work_permit") == "without":
+        claim["payslips"] = "none"
+    elif a.get("payslips") in PAYSLIPS:
+        claim["payslips"] = a["payslips"]
+    if a.get("contract") == "none":
+        claim["no_employment_notice"] = True
+    elif a.get("contract") == "hebrew_only":
+        claim["contract_hebrew_only"] = True
+    if _text(a, "managers"):
+        claim["managers"] = [{"role": "", "name": line.strip()} for line in a["managers"].splitlines() if line.strip()]
+
+    if a.get("home_daily") is True:
+        claim["lodging_place"] = "home"
+    elif a.get("home_daily") is False:
+        if a.get("lodging_place") in LODGING_PLACES:
+            claim["lodging_place"] = a["lodging_place"]
+        freq = FREQUENCY_HE.get(a.get("return_frequency"), "")
+        flag(f"לן מחוץ לביתו{f' וחזר הביתה {freq}' if freq else ''}. להזין את תקופות הלינה בסעיף הלינה.")
+    cost = _number(a, "travel_cost")
+    if cost:
+        claim["home_travel_cost"] = _amount(cost)
+
+    unpaid = _number(a, "unpaid_amount")
+    if a.get("unpaid") is True:
+        if unpaid:
+            claim["manual_items"] = {"unpaid_wages": _amount(unpaid)}
+        else:
+            flag("המעסיק נשאר חייב שכר, הסכום לא ידוע.")
+
+    deductions: dict[str, str] = {}
+    end_pay = _number(a, "end_payment_amount")
+    if a.get("end_payment") is True and end_pay:
+        deductions["severance"] = _amount(end_pay)
+
+    if a.get("pension_before") is True:
+        specific["pension"] = {"insured_at_start": True}
+    if not personal.get("residency") and data.get("lang") == "he":
+        flag("השאלון מולא בעברית. לבדוק אם הלקוח תושב ישראל (סעיף פרטים אישיים).")
+
+    prior = _number(a, "prior_years")
+    # --- notes ---
+    note_lines = [f"{title}: {a[key].strip()}" for key, title in NOTE_FIELDS if _text(a, key)]
+    if a.get("payment_method") in PAYMENT_HE:
+        note_lines.insert(0, f"אופן תשלום השכר: {PAYMENT_HE[a['payment_method']]}")
+
+    result: dict[str, Any] = {
+        "case_metadata": {
+            "case_name": name or "לקוח מהשאלון",
+            "notes": "\n".join(["נקלט משאלון הקליטה.", *note_lines]),
+        },
+        "personal_details": {k: v for k, v in personal.items() if v is not None},
+        "defendant_details": {k: v for k, v in defendant.items() if v is not None},
+        "employment_periods": periods,
+        "work_patterns": patterns,
+        "salary_tiers": tiers,
+        "rest_day": "saturday",
+        "industry": industry,
+        "worked_on_holidays": a.get("holidays_worked") is True,
+        "termination_reason": termination,
+        "is_construction_foreman": industry == "construction" and a.get("foreman") is True,
+        "is_cleaning_supervisor": industry == "cleaning" and a.get("cleaning_supervisor") is True,
+        "seniority_input": {"method": "prior_plus_pattern", "prior_months": int(round(prior * 12)) if prior else 0},
+        "deductions_input": deductions,
+        "right_specific_inputs": specific,
+        "claim_document": claim,
+        "intake": {"source": SOURCE, "collected_at": data.get("at"), "evidence": [], "unproven_claims": [], "flags": flags},
+    }
+    fare = _number(a, "daily_fare")
+    if fare:
+        result["travel_daily_fare"] = _amount(fare)
+    return result
+
+
+def questionnaire_case(content: str) -> dict[str, Any] | None:
+    """A client file (same shape as a shared .ashaf) built from a questionnaire, or None."""
+    data = read_questionnaire(content)
+    if data is None:
+        return None
+    return {"version": __version__, "input": build_input(data)}

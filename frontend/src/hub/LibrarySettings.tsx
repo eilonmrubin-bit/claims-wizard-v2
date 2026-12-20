@@ -6,6 +6,7 @@ import { DeleteItemButton } from '../app/sections/listItemControls';
 import { displayDate, hub } from './api';
 import type { LibraryRoot, LibraryStatus } from './api';
 import type { SettingsRow } from './SettingsRow';
+import { questionnaireInbox } from '../components/questionnaireInbox';
 import './hub.css';
 
 export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
@@ -15,12 +16,15 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
   const [lp, setLp] = useState<{ path: string; exists: boolean } | null>(null);
   const [lpPath, setLpPath] = useState('');
   const [checking, setChecking] = useState(false);
+  const [qPath, setQPath] = useState('');
+  const [qState, setQState] = useState<{ path: string; exists: boolean } | null>(null);
 
   const loadStatus = () => hub.status().then(setStatus).catch(() => setStatus(null));
   useEffect(() => {
     hub.roots().then(setRoots).catch(() => message.error('טעינת התיקיות נכשלה'));
     loadStatus();
     hub.lawpalace().then((r) => { setLp(r); setLpPath(r.path); }).catch(() => setLp(null));
+    questionnaireInbox.list().then((r) => { setQState(r); setQPath(r.path); }).catch(() => setQState(null));
   }, []);
   useEffect(() => {
     if (!status?.running) return;
@@ -43,6 +47,24 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
   };
   const pick = async () => {
     try { add(await hub.pick('folder')); } catch (e) { message.error((e as Error).message); }
+  };
+
+  const saveQPath = async (path: string) => {
+    try {
+      const r = await questionnaireInbox.setPath(path);
+      setQState(r);
+      setQPath(r.path);
+      if (r.path && !r.exists) message.warning('התיקייה לא נמצאת במחשב.');
+      else if (r.path) message.success(`התיקייה נשמרה. נמצאו בה ${r.items.length} שאלונים.`);
+    } catch (e) {
+      message.error((e as Error).message);
+    }
+  };
+  const pickQ = async () => {
+    try {
+      const p = await hub.pick('folder');
+      if (p) saveQPath(p);
+    } catch (e) { message.error((e as Error).message); }
   };
 
   const checkLp = async () => {
@@ -107,6 +129,30 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
         <Button icon={<ReloadOutlined />} disabled={status?.running} onClick={async () => { await hub.refresh().catch(() => null); loadStatus(); }}>
           עדכון המאגר
         </Button>
+      </Row>
+      <Row
+        title="תיקיית השאלונים"
+        help={(
+          <>
+            התיקייה בדרייב שאליה נשמרים שאלוני הקליטה, כפי שהיא מופיעה במחשב דרך Google Drive (למשל
+            <span dir="ltr">{'G:\\האחסון שלי\\תיקים חדשים להכנה'}</span>). האשף קורא ממנה את השאלונים ומציג ברשימת הלקוחות, בכפתור
+            <b> שאלונים חדשים</b>, את אלה שעוד לא נקלטו. האשף רק קורא את התיקייה ולא משנה בה דבר.
+          </>
+        )}
+        stacked
+      >
+        <div className="hub-add">
+          <Button icon={<FolderOutlined />} onClick={pickQ}>בחירת תיקייה</Button>
+          <Input
+            dir="ltr"
+            value={qPath}
+            placeholder="או הדבקת נתיב תיקייה"
+            status={qState && qState.path && !qState.exists && qPath === qState.path ? 'warning' : undefined}
+            onChange={(e) => setQPath(e.target.value)}
+            onPressEnter={() => saveQPath(qPath)}
+          />
+          <Button disabled={qPath.trim() === (qState?.path ?? '')} onClick={() => saveQPath(qPath)}>שמירה</Button>
+        </div>
       </Row>
       <Row
         title="היכל המשפט"
