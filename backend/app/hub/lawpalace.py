@@ -310,9 +310,11 @@ if ($conn -ne $null) {
 
 CLIENT_TABLE = "CLIENT"
 CLIENT_DB = "OFFICE.MDB"
-# Only columns whose name says "name" or "ID number" are read (no addresses, phones, notes).
-_CLIENT_COLUMNS = r"(?i)(NAME|SHEM|^ID$|ID_?N|T_?Z|TEUDA|ZEHUT|MISPAR_?ZE|PASSPORT|DARKON)"
-_ID_COLUMN = re.compile(r"(?i)(^ID$|ID_?N|T_?Z|TEUDA|ZEHUT|MISPAR_?ZE|PASSPORT|DARKON)")
+# Only the ID number and the two name columns are read (no addresses, phones, notes). Column
+# names verified in the office's OFFICE.MDB structure report (20.12.2026): ID [text, up to 10],
+# F_NAME, L_NAME.
+_CLIENT_COLUMNS = r"(?i)^(ID|F_NAME|L_NAME)$"
+_ID_COLUMN = re.compile(r"(?i)^ID$")
 _clients_cache: dict[str, Any] = {}
 
 

@@ -99,19 +99,20 @@ def test_clients_read_names_and_ids_from_a_copy_only(lp):
         seen["copy"] = data["copy"]
         assert data["table"] == "CLIENT" and not Path(data["copy"]).is_relative_to(lp)
         return {"provider": "Microsoft.Jet.OLEDB.4.0", "error": None, "rows": [
-            {"NUM": "42", "F_NAME": "פלוני", "L_NAME": "אלמוני", "TZ": "000000018"},
-            {"NAME": "אלמונית, פלונית"},
+            {"NUM": "42", "F_NAME": "פלוני", "L_NAME": "אלמוני", "ID": "000000018", "ADDRESS": "רחוב הדוגמה 5"},
+            {"L_NAME": "אלמונית", "F_NAME": "פלונית", "ID": "12", "LISHKA_NAME": "לשכה"},
             {"NUM": "7"}]}
 
     lawpalace._clients_cache.clear()
     keys = lawpalace.clients(str(lp), runner=runner)
+    # only ID, F_NAME, L_NAME are used; a short number in ID is not an ID number
     assert keys == [(frozenset({"18"}), frozenset({"פלוני", "אלמוני"})),
-                    (frozenset(), frozenset({"אלמונית", "פלונית"}))]   # short client numbers are not IDs
+                    (frozenset(), frozenset({"אלמונית", "פלונית"}))]
     assert not Path(seen["copy"]).exists()                    # copy deleted
     assert _snapshot(lp) == before                            # LawPalace folder untouched
 
 
 def test_clients_without_client_database_or_off_windows(tmp_path):
     lawpalace._clients_cache.clear()
-    assert lawpalace.clients(str(tmp_path), runner=lambda *a: {"rows": [{"NAME": "x y"}]}) == []
+    assert lawpalace.clients(str(tmp_path), runner=lambda *a: {"rows": [{"F_NAME": "x", "L_NAME": "y"}]}) == []
     assert lawpalace.clients(str(tmp_path / "missing")) == []
