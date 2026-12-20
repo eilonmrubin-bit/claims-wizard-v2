@@ -280,7 +280,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
     r += 1
 
-    _text_row(ws, r, "תחשיב תקופתי", F_BOLD)
+    _text_row(ws, r, "שיטת חישוב שכר הברוטו", F_BOLD)  # user, 20.12.2026
     r += 1
     _text_row(ws, r, METHOD, F_NOTE, _height(METHOD))
     r += 2
