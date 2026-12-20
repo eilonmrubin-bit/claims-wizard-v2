@@ -271,7 +271,9 @@ def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: in
         ws.cell(r, 3).alignment = A_CALC  # right to left like the rest (user, 20.12.2026)
         if ln.source:
             source_note(ws, r, ln.source)
-        ws.row_dimensions[r].height = max(20, 16 * (len(ln.calc) // 28 + 1) + 4)
+        lines = sum(len(part) // 36 + 1 for part in ln.calc.split("\n"))
+        label_lines = len(label) // 22 + 1
+        ws.row_dimensions[r].height = max(20, 17 * max(lines, label_lines) + 6)
         r += 1
     return r, at
 

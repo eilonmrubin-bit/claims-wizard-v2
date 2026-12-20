@@ -28,7 +28,7 @@ from .salary_sheet import _claim_start
 SHEET = "גילום נטו לברוטו"
 FMT_PCT3 = "0.000%"
 
-WIDTHS = [30, 16, 16, 16, 50]
+WIDTHS = [30, 18, 40, 16, 42]  # the calc column (C) is wide: the derivation table spells out every row
 # the wage's kind, for the summary columns and the gross-up line (user, 20.12.2026)
 KIND = {"hourly": "שעתי", "daily": "יומי", "monthly": "חודשי", "per_shift": "למשמרת"}
 NOTE_COL = 5  # the explanations, outside the table (user, 20.12.2026)
