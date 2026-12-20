@@ -406,17 +406,26 @@ class PeriodSections:
                             chunks.append([])
                         if part:
                             chunks[-1].append((part, rp))
+                base = int(ilvl.get(q("val"))) if ilvl is not None else 0
                 for k, segs in enumerate(chunks):
+                    depth = 0
+                    if k and segs and segs[0][0][:1] in ("\u2081", "\u2082"):
+                        depth = 1 if segs[0][0][0] == "\u2081" else 2
+                        segs[0] = (segs[0][0][1:], segs[0][1])
                     para = clone_para(p, segs)
                     if k:
                         ppr = para.find(q("pPr"))
                         num = ppr.find(q("numPr"))
-                        if num is not None:
-                            ppr.remove(num)
-                        for old in ppr.findall(q("ind")):
-                            ppr.remove(old)
-                        ind = ET.Element(q("ind"), {q("left"): indent, q("firstLine"): "0"})
-                        ppr.insert(list(ppr).index(ppr.find(q("spacing"))) + 1 if ppr.find(q("spacing")) is not None else 0, ind)
+                        if depth and num is not None:  # i. / 1. below the item (numId 1 levels)
+                            num.find(q("ilvl")).set(q("val"), str(base + depth))
+                        else:
+                            if num is not None:
+                                ppr.remove(num)
+                            for old in ppr.findall(q("ind")):
+                                ppr.remove(old)
+                            ind = ET.Element(q("ind"), {q("left"): indent, q("firstLine"): "0"})
+                            sp0 = ppr.find(q("spacing"))
+                            ppr.insert(list(ppr).index(sp0) + 1 if sp0 is not None else 0, ind)
                         sp = ppr.find(q("spacing"))
                         if sp is not None:
                             sp.set(q("before"), "0")
@@ -549,14 +558,20 @@ class PeriodSections:
                 runs.append({"key": key(r), "rec": r, "first": r["month"], "last": r["month"]})
         return runs
 
+    # A line of its own in a wage item, one level (SUB) or two levels (ITEM) below the item:
+    # "i. שכר נטו:" / "1. שכר שעתי: 35.00 ₪;" (user, 20.12.2026); lines_apart numbers them
+    SUB, ITEM = "\n\u2081", "\n\u2082"
+
     def wage_text(self, r: dict) -> str:
-        """One record's wage steps joined by "; ". A net wage grossed up by tax brackets puts
-        every step on a line of its own (user, 20.12.2026): "שכר נטו -", "שכר ברוטו -" (both
-        bold + underlined), the gross wage, the daily wage, the monthly base."""
+        """One record's wage steps joined by "; ". A net wage grossed up by tax brackets is
+        laid out as the user wrote it (20.12.2026): "שכר נטו:" and "שכר ברוטו:" (bold +
+        underlined) one level below the item, each step a numbered line under them."""
+        from app.export.claim_salary import E
         net, steps = self.wage_steps(r)
         if not net:
             return "; ".join(steps)
-        return "\n" + ";\n".join(net + steps)
+        return (f"{self.SUB}{E('שכר נטו')}:" + "".join(f"{self.ITEM}{x};" for x in net)
+                + f"{self.SUB}{E('שכר ברוטו')}:" + ";".join(f"{self.ITEM}{x}" for x in steps))
 
     def wage_steps(self, r: dict) -> tuple[list[str], list[str]]:
         """The net steps of a gross-up by tax brackets (else empty), and the gross steps.
@@ -617,33 +632,36 @@ class PeriodSections:
         return net_steps, steps
 
     def gross_up_steps(self, r: dict, name: str, unit: str, fmt) -> tuple[list[str], list[str]]:
-        """A net wage grossed up by tax brackets, in the user's layout (20.12.2026):
-        "שכר נטו - 35.00 ₪ * 71.5 שעות בשבוע * 52 שבועות ÷ 12 חודשים = 10,844.17 ₪" (net-to-gross
-        SKILL §monthly basis), "שכר ברוטו - 13,264.95 ₪ (וראה נספח א' המצ"ב)", then
-        "שכר שעתי: 35.00 ₪ * 13,264.95 ₪ ÷ 10,844.17 ₪ = 42.813 ₪". The last gross item is
+        """A net wage grossed up by tax brackets, in the user's layout (20.12.2026): the net
+        items (the wage as paid, the daily net of an hourly wage, the monthly net per the
+        net-to-gross SKILL §monthly basis) and the gross items (the monthly gross after the
+        gross-up, citing the appendix, then the wage × gross ÷ net). The last gross item is
         the gross wage phrase, which the caller completes (minimum, unit)."""
-        from app.export.claim_salary import E
+        from app.export.claim_salary import E, hourly_txt
         typ = r.get("salary_input_type")
         amt = float(r.get("salary_input_amount") or 0)
         gross = float(r.get("salary_gross_amount") or amt)
         net_m = float(r["net_monthly_basis"])
         gross_m = float(r["gross_monthly_basis"])
-        letter = self.c.letters.get("net_gross")
-        see = f"(וראה נספח {letter} המצ\"ב)" if letter else '(וראה גיליון "גילום נטו לברוטו" בנספח החישובים)'
+        ref = gross_up_ref(self.c.letters.get("net_gross"))
         res = fmt(gross) + " ₪"
         res = res if r.get("minimum_applied") else E(res)
         if typ == "monthly":
-            return [f"{E('שכר נטו -')} {money(amt)} ₪"], [f"{E('שכר ברוטו -')} {res} {see}"]
+            return [f"{name}: {money(amt)} ₪"], [f"שכר חודשי לאחר גילום, {ref}: {res}"]
         g = r.get("net_to_gross") or {}
         weekly = float(g.get("weekly_hours") or 0)
+        net = [f"{name}: {money(amt)} ₪" + (f" {unit}" if typ != "hourly" else "")]
         if typ == "hourly":
             units = f"{num(weekly, 4)} שעות בשבוע"
+            day_h = float(r.get("salary_day_hours") or 0)
+            if day_h > 0:  # the daily net beside the daily gross (user, 20.12.2026)
+                net.append(f"שכר יומי: {num(day_h, 4)} שעות * {hourly_txt(amt)} ₪ = {money(day_h * amt)} ₪")
         else:
             per = float(g.get("avg_day_hours" if typ == "daily" else "avg_shift_hours") or 0)
             what = "ימי עבודה" if typ == "daily" else "משמרות"
             units = f"{num(weekly / per, 4) if per > 0 else 0} {what} בשבוע"
-        net = [f"{E('שכר נטו -')} {money(amt)} ₪ * {units} * 52 שבועות ÷ 12 חודשים = {money(net_m)} ₪"]
-        gross_steps = [f"{E('שכר ברוטו -')} {money(gross_m)} ₪ {see}",
+        net.append(f"שכר חודשי: {money(amt)} ₪ * {units} * 52 שבועות ÷ 12 חודשים = {money(net_m)} ₪")
+        gross_steps = [f"שכר חודשי לאחר גילום, {ref}: {money(gross_m)} ₪",
                        f"{name}: {money(amt)} ₪ * {money(gross_m)} ₪ ÷ {money(net_m)} ₪ = {res}"]
         return net, gross_steps
 
@@ -654,13 +672,16 @@ class PeriodSections:
         if not runs:
             return None
 
-        def label(a, b) -> str:
+        def label(a, b, count: bool = False) -> str:
             fa, fb = f"{int(a[1]):02d}.{int(a[0])}", f"{int(b[1]):02d}.{int(b[0])}"
-            return f"בחודש {fa}" if fa == fb else f"בחודשים {fa}–{fb}"
+            n = (int(b[0]) - int(a[0])) * 12 + int(b[1]) - int(a[1]) + 1
+            # "(סה"כ: 5 חודשים)" in the gross-up layout (user, 20.12.2026)
+            return f"בחודש {fa}" if fa == fb else f"בחודשים {fa}–{fb}" + (f' (סה"כ: {n} חודשים)' if count else "")
         lead = "לפיכך, עמד שכרו של התובע ברוטו, שעליו מבוססת התביעה, כדלהלן:"
         if len(runs) == 1:
             return lead[:-len("כדלהלן:")] + "כדלהלן:" + (lambda t: t if t.startswith("\n") else " " + t)(self.wage_text(runs[0]["rec"])) + ".", []
-        items = [label(x['first'], x['last']) + (lambda t: ":" + t if t.startswith("\n") else " – " + t)(self.wage_text(x["rec"]))
+        items = [(lambda t: label(x['first'], x['last'], True) + ":" + t if t.startswith("\n")
+                  else label(x['first'], x['last']) + " – " + t)(self.wage_text(x["rec"]))
                  + (";" if k < len(runs) - 1 else ".") for k, x in enumerate(runs)]
         return lead, items
 
