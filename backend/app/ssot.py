@@ -845,6 +845,9 @@ class SeveranceData:
     ineligible_reason: str | None = None
     # Fired after 11+ months: the §3 presumption completed the first year (user, 17.12.2026)
     section_3_presumption: bool = False
+    # Less than the minimum year (general rule, 12 months): only the pension order's severance
+    # contributions are claimed, as in PATH C (user, 20.12.2026)
+    contributions_only: bool = False
 
     # Path & Status
     termination_reason: TerminationReason | None = None

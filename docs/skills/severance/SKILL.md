@@ -167,7 +167,7 @@ Worker must complete the minimum employment period defined for the industry:
 
 Source: `SSOT.total_employment.worked_duration.months_decimal >= config.min_months`.
 
-Once crossed → retroactive from day one. If not met → `eligible: false`, no calculation.
+Once crossed → retroactive from day one. If not met → `eligible: false`, no calculation, EXCEPT the 12-month gate: below it the order's contributions are claimed (§Waiting Period for Required Contributions, `contributions_only`, user 20.12.2026).
 When `min_months = 0`, the gate is always passed.
 
 ### Section 3 presumption: fired after 11 months (user decision 17.12.2026, verified in Nevo)
@@ -186,7 +186,7 @@ The general pension order's waiting period (pension/SKILL.md §Waiting Period, o
 - **Required contributions (B)**: each month × the pension `eligible_fraction(M)` (same value, same month). Months in the waiting period require 0.
 - **Full severance (A)** is NOT affected: the law counts the whole employment, and order §7 keeps the worker's right to severance for "תקופות... אשר בגינם לא בוצעו הפרשות". So PATH A claims the waiting months through `full − required`, PATH B through `full − actual`.
 - **PATH C (resigned / other_stop)**: claim = required contributions after the waiting period − actual deposits.
-- The 12-month gate (Eligibility Gate) is about statutory severance on dismissal (Severance Pay Law §1). Whether it should also block PATH C and a dismissal before 12 months (the order's contributions are owed from month 7 regardless) is OPEN, awaiting the user (16.12.2026).
+- **Less than the minimum year (user decision 20.12.2026).** The 12-month gate is about statutory severance only (Severance Pay Law §1). When `min_months = 12` and the employment does not reach it (and the §3 presumption does not apply), the worker still gets the order's severance contributions, whatever the termination reason: `contributions_only = true`, PATH C (claim = required contributions − actual deposits, general limitation). If the required contributions are 0 (the whole employment is inside the waiting period) → `eligible: false` as before. Industries with another minimum (agriculture, gardening: 6 months) keep their gate. Results label: "הפרשות לפי צו ההרחבה (פחות משנת עבודה)"; in the claim the component is "הפרשות לפיצויים" and neither §1 nor §11(א) of the law is cited.
 
 ---
 
@@ -411,6 +411,8 @@ SeveranceData {
   // ═══ Eligibility ═══
   eligible: boolean
   ineligible_reason: string?
+  section_3_presumption: boolean          // fired after 11+ months
+  contributions_only: boolean             // under the 12-month gate: the order's contributions only (20.12.2026)
 
   // ═══ Path & Status ═══
   termination_reason: "fired" | "resigned_as_fired" | "resigned" | "other_stop"
@@ -764,7 +766,7 @@ function compute_ot_addition(ssot, work_months, rate):
 
 ## Edge Cases
 
-1. **Employment shorter than minimum period.** Not eligible. Return early. Note: construction and cleaning have min_months=0, so this only applies to general (12) and agriculture (6).
+1. **Employment shorter than minimum period.** Not eligible. Return early (12-month gate: contributions only, see §Waiting Period for Required Contributions). Note: construction and cleaning have min_months=0, so this only applies to general (12) and agriculture (6).
 
 2. **Salary changed in last year.** Simple average of salary_monthly across **full months** in last 12 months. Not weighted by days. Partial months (partial_fraction < 1.0) excluded from the average. If all months are partial → fall back to using all months.
 
@@ -940,17 +942,20 @@ Expected:
   claim = 22,499.10 − 15,840 = 6,659.10
 ```
 
-### Fixture 7: Ineligible
+### Fixture 7: Less than a year — contributions only (user decision 20.12.2026)
 
 ```
 Input:
   termination_reason: "fired"
   industry: "general"
-  employment: 2024-01-01 to 2024-10-31 (10 months)
+  employment: 2024-01-01 to 2024-10-31 (10 months), 10,000/month, not insured at start
+  actual_deposits: 0
 
 Expected:
-  eligible: false
-  ineligible_reason: "לא השלים את תקופת העבודה המינימלית"
+  eligible: true, contributions_only: true, path: "contributions", limitation: general
+  claim = Jul–Oct × 10,000 × 6% = 2,400
+  insured at start: 10 × 600 = 6,000
+  employment 2024-01-01 to 2024-05-31, not insured: eligible: false (all inside the waiting period)
 ```
 
 ### Fixture 9: Partial month excluded from last salary average

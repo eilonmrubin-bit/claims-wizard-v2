@@ -325,9 +325,16 @@ def compute_severance(
         result.section_3_presumption = bool(eligible_groups) and total_employment_months < Decimal(config.min_months)
 
     if not eligible_groups:
-        result.eligible = False
-        result.ineligible_reason = "לא השלים את תקופת העבודה המינימלית"
-        return result
+        if config.min_months != 12:
+            result.eligible = False
+            result.ineligible_reason = "לא השלים את תקופת העבודה המינימלית"
+            return result
+        # Short of the year that statutory severance needs, the general pension order's
+        # severance contributions are still owed (from the end of the waiting period, or from
+        # the first day for an insured worker / day-one industry): claim them as in PATH C
+        # (user decision 20.12.2026; severance/SKILL.md §Waiting Period for Required Contributions).
+        result.contributions_only = True
+        eligible_groups = set(ep_group.values()) or {0}
 
     result.eligible = True
     if len(eligible_groups) < len(set(ep_group.values())):
@@ -619,7 +626,14 @@ def compute_severance(
     # Path Determination
     # =========================================================================
 
-    if termination_reason in (TerminationReason.RESIGNED, TerminationReason.OTHER_STOP):
+    if result.contributions_only and required_contributions.grand_total <= 0:
+        # Not even past the pension waiting period: nothing is owed
+        result.eligible = False
+        result.contributions_only = False
+        result.ineligible_reason = "לא השלים את תקופת העבודה המינימלית"
+        return result
+
+    if result.contributions_only or termination_reason in (TerminationReason.RESIGNED, TerminationReason.OTHER_STOP):
         # PATH C - Required contributions shortfall
         result.path = SeverancePath.CONTRIBUTIONS
         result.section_14_status = None

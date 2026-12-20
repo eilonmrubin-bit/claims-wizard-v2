@@ -206,12 +206,14 @@ class FrameworkSections:
         if c.claimed("severance"):
             # resigned / work stopped otherwise: no severance under the law, the order's
             # contributions only (user, 15.12.2026)
-            by_law = c.termination not in ("resigned", "other_stop")
+            # less than a year (user, 20.12.2026) is contributions only too: path "contributions"
+            by_law = (c.termination not in ("resigned", "other_stop")
+                      and (c.rr.get("severance") or {}).get("path") != "contributions")
             if by_law:
                 out.append("על פי סעיף 1 ל" + LAWS["severance"] + ", עובד שעבד ברציפות שנה אחת לפחות אצל מעביד אחד "
                            "ופוטר, זכאי לפיצויי פיטורים בשיעור משכורת חודש לכל שנת עבודה, לפי שכרו האחרון (תקנה 4(1) "
                            "לתקנות פיצויי פיטורים (חישוב הפיצויים והתפטרות שרואים אותה כפיטורים), התשכ\"ד-1964).")
-            if c.termination == "resigned_as_fired":
+            if c.termination == "resigned_as_fired" and by_law:
                 out.append("על פי סעיף 11(א) לחוק, התפטרות עקב הרעה מוחשית בתנאי העבודה, או נסיבות אחרות שביחסי "
                            "העבודה שבהן אין לדרוש מהעובד שימשיך בעבודתו, רואים אותה כפיטורים.")
             if ind == "construction":
