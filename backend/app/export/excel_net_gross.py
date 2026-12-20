@@ -353,13 +353,13 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         tax_txt = (" ".join(tax_b) + " " if tax_b else "") + (
             f"בכל הטווח ההכנסה נמצאת במדרגת המס של {pct_txt} ({span}, לפי מדרגות המס של רשות המסים לשנת {y}).")
         if lo_v >= th:
-            ni_state = "מעל התקרה, ולכן בשיעור המלא"
+            ni_state = "מעל הסף של השיעור המופחת, ולכן בשיעור המלא"
         elif hi_v <= th:
-            ni_state = "עד התקרה, ולכן בשיעור המופחת"
+            ni_state = "עד הסף של השיעור המופחת, ולכן בשיעור המופחת"
         else:
-            ni_state = "בשיעור המופחת עד התקרה ובשיעור המלא מעליה"
+            ni_state = "בשיעור המופחת עד הסף ובשיעור המלא מעליו"
         ni_txt = (" ".join(ni_b) + " " if ni_b else "") + (
-            f"בכל הטווח דמי הביטוח על כל שקל נוסף הם {ni_state} (תקרת ההכנסה המופחתת לשנת {y}: {th:,.0f} ₪, "
+            f"בכל הטווח דמי הביטוח על כל שקל נוסף הם {ni_state} (הסף של השיעור המופחת לשנת {y}, 60% מהשכר הממוצע במשק: {th:,.0f} ₪, "
             f"לפי המוסד לביטוח לאומי).")
         # How the gross itself was reached, in this period's numbers (user, 20.12.2026: "אתה לא מסביר כיצד
         # הגעת לשכר הברוטו")
@@ -407,7 +407,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         # Column E, outside the table, in small type: each row's formula in words and where its numbers come
         # from; normative sources as [n], listed at the end of the sheet (user, 20.12.2026)
         src_tax = f"מדרגות המס {y} – רשות המסים, לשונית \"{SOURCES_SHEET}\" {R_TAX}"
-        src_ni = (f"שיעורים ותקרה {y} – המוסד לביטוח לאומי; {RESIDENCY.get(row.residency, '')} – הנחה vi לעיל")
+        src_ni = (f"שיעורים ותקרה {y} – המוסד לביטוח לאומי; {RESIDENCY.get(row.residency, '')} – הנחה vii לעיל")
 
         def n(label, key):
             return f"{let[key]}. {label}"
@@ -455,10 +455,10 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
         _cols(ws, r, n("זיכוי נקודות זיכוי, לשנה", "cp"), [f"={row.credit_points}*{row.credit_point_value}*12"] * 3,
               note=_note(f"{row.credit_points:g} נקודות × {row.credit_point_value:,.0f} ₪ (שווי נקודה לחודש) × 12 חודשים",
-                         f"{R_POINTS}; שווי נקודה {y} – רשות המסים; מספר הנקודות – הנחה viii לעיל"))
+                         f"{R_POINTS}; שווי נקודה {y} – רשות המסים; מספר הנקודות – הנחה ix לעיל"))
         r += 1
         _cols(ws, r, n("זיכוי על הפרשות העובד לפנסיה, לשנה", "pc"), [f"={x}{pen_r}*12*0.35" for x in "BCD"],
-              note=_note(f"שורה {let['pen']} (חלק העובד בפנסיה לחודש) × 12 חודשים × 35%", f"{R_PCREDIT}; הנחה iv לעיל"))
+              note=_note(f"שורה {let['pen']} (חלק העובד בפנסיה לחודש) × 12 חודשים × 35%", f"{R_PCREDIT}; הנחה v לעיל"))
         r += 1
         _cols(ws, r, n("מס הכנסה לחודש", "itax"), [f"=MAX(0,{x}{tax_r}-{x}{cp_r}-{x}{pc_r})/12" for x in "BCD"],
               bold=True, note=_note(f"(שורה {let['taxsum']} - שורה {let['cp']} - שורה {let['pc']}) ÷ 12 חודשים, "
@@ -480,7 +480,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
                for x in "BCD"], bold=True, note=h_note)
         r += 1
         _cols(ws, r, n("חלק העובד בפנסיה לחודש", "pen"), [f"={x}{gross_r}*{row.employee_pension_rate}" for x in "BCD"],
-              bold=True, note=_note(f"שורה {let['gross']} × {pen_pct}", f"{R_PENSION}; הנחה ii לעיל"))
+              bold=True, note=_note(f"שורה {let['gross']} × {pen_pct}", f"{R_PENSION}; הנחה iii לעיל"))
         r += 1
         _cols(ws, r, n("שכר נטו לחודש (אחרי הניכויים)", "net"),
               [f"={x}{gross_r}-{x}{itax_r}-{x}{ni_r}-{x}{h_r}-{x}{pen_r}" for x in "BCD"], bold=True, fill=FILL_FINAL,
