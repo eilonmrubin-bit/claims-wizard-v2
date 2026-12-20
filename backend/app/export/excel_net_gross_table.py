@@ -205,7 +205,8 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
 
     def total(label, whole, parts):
         parts = [x for x in parts if x]
-        return f"{money(whole)} ({label}" + (": " + " + ".join(money(x) for x in parts) if len(parts) > 1 else "") + ")"
+        # "1,709.83 ₪ מ\"ה (645.00 ₪ + ...)": the name right after the amount (user, 20.12.2026)
+        return f"{money(whole)} {label}" + (" (" + " + ".join(money(x) for x in parts) + ")" if len(parts) > 1 else "")
 
     tax_lower = tax_L if (cp or pc) else sum(tax_parts)
     pieces = [total("מ\"ה", row.income_tax, ([tax_lower] if (cp or pc) else tax_parts) + [row.income_tax - tax_lower]),
