@@ -105,7 +105,11 @@ def build_sources_sheet(wb, ctx: Ctx, rows) -> None:
             c.hyperlink = doc["url"]
             c.font = F_LINK
             r += 1
-            img = XlImage(str(DATA / doc["file"]))
+            try:
+                img = XlImage(str(DATA / doc["file"]))
+            except (ImportError, OSError):  # no Pillow / missing file: the link stays, the copy is skipped
+                r += 1
+                continue
             scale = IMG_WIDTH / img.width
             img.width, img.height = IMG_WIDTH, int(img.height * scale)
             ws.add_image(img, f"A{r}")
