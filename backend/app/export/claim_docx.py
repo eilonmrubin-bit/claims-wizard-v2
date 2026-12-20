@@ -982,10 +982,28 @@ class Builder(PeriodSections, FrameworkSections):
         total = sum(r[3] for r in rows)
         where = PERIOD if self.c.barred() else "במהלך תקופת עבודתו"
         bases = [(basis_fn or (lambda v, m: self.wage_basis(v, "monthly", m)))(sal, ms) for sal, _, _, _, ms in rows]
-        out = [self.item(f"שכר היסוד של התובע {where}, לפי חודשי עבודתו והיקף משרתו "
-                         "(שכר חודשי * חודשים * היקף משרה), היה כדלהלן:")]
-        for (sal, scope, w, b, _), basis in zip(rows, bases):
-            line = f"{money(sal)} ₪{basis} * {self.months_txt(w)} * {self.scope_txt(scope)} = {money(b)} ₪"
+        out: list[ET.Element] = []
+        # how each monthly wage was reached (user, 20.12.2026): its own sub-item above the months lines
+        derived: list[str] = []
+        for (sal, *_), basis in zip(rows, bases):
+            txt = basis.strip()[1:-1] if basis.strip().startswith("(") else ""
+            if not txt:
+                continue
+            line = (f"{money(sal)} ₪ – {txt}" if not re.search(r"\d", txt)
+                    else f"{txt} = {money(sal)} ₪")
+            if line not in derived:
+                derived.append(line)
+        if derived:
+            hourly = any("שעות *" in d for d in derived)
+            out.append(self.item("השכר החודשי של התובע" + (" (שכר יסוד למשרה מלאה) נגזר משכרו השעתי"
+                                                            if hourly else "") +
+                                 ", כמפורט בפירוט שכרו לעיל, " + ("כדלהלן:" if len(derived) > 1 else "היה:")))
+            for d in derived:
+                out.append(self.calc_line(d))
+        out.append(self.item(f"חודשי העבודה הרלוונטיים {where}, השכר החודשי והיקף המשרה "
+                             "(חודשים * שכר חודשי * היקף משרה), היו כדלהלן:"))
+        for (sal, scope, w, b, _) in rows:
+            line = f"{self.months_txt(w)} * {money(sal)} ₪ * {self.scope_txt(scope)} = {money(b)} ₪"
             if len(rows) == 1 and ref:
                 line += f" ({ref})"
             out.append(self.calc_line(line))

@@ -1238,7 +1238,7 @@ class TestClaimStructure:
         ps = [p for p in _paragraphs(_export(_long_ssot("fired", "construction"))) if p.strip()]
         causes = "\n".join(ps[ps.index("העילות:"):])
         assert "שהתיישן" not in causes.replace("שלא התיישנה", "")
-        assert "שכר היסוד של התובע במהלך התקופה שלא התיישנה, לפי חודשי עבודתו והיקף משרתו" in causes
+        assert "חודשי העבודה הרלוונטיים במהלך התקופה שלא התיישנה, השכר החודשי והיקף המשרה" in causes
         assert "במהלך כל תקופת עבודתו" not in causes
 
 
@@ -2209,17 +2209,27 @@ class TestUserLayout1612:
         ps = [p for p in _paragraphs(xml) if p.strip()]
         k = ps.index("הפרשות לפיצויים:")
         sec = ps[k:ps.index("חלף הפרשות לפנסיה:")]
-        i = sec.index("שכר היסוד של התובע במהלך תקופת עבודתו, לפי חודשי עבודתו והיקף משרתו "
-                      "(שכר חודשי * חודשים * היקף משרה), היה כדלהלן:")
-        rows = []
-        for line in sec[i + 1:]:
-            m = re.fullmatch(r"([\d,.]+) ₪ \(182 שעות \* ([\d.]+) ₪\) \* (?:חודש אחד|([\d.]+) חודשים) \* 100% = ([\d,.]+) ₪;",
-                             line)
+        # one sub-item: how the monthly wage was reached (hours * hourly wage), then the months lines
+        d = sec.index("השכר החודשי של התובע (שכר יסוד למשרה מלאה) נגזר משכרו השעתי, כמפורט בפירוט שכרו לעיל, כדלהלן:")
+        wages = {}
+        for line in sec[d + 1:]:
+            m = re.fullmatch(r"182 שעות \* ([\d.]+) ₪ = ([\d,.]+) ₪;", line)
             if not m:
                 break
-            sal, months, b = float(m[1].replace(",", "")), float(m[3] or 1), float(m[4].replace(",", ""))
+            assert abs(182 * float(m[1]) - float(m[2].replace(",", ""))) < 0.1, line  # hourly shown to 3 places
+            wages[m[2]] = m[1]
+        assert len(wages) >= 2
+        i = sec.index("חודשי העבודה הרלוונטיים במהלך תקופת עבודתו, השכר החודשי והיקף המשרה "
+                      "(חודשים * שכר חודשי * היקף משרה), היו כדלהלן:")
+        assert i == d + 1 + len(wages)
+        rows = []
+        for line in sec[i + 1:]:
+            m = re.fullmatch(r"(?:חודש אחד|([\d.]+) חודשים) \* ([\d,.]+) ₪ \* 100% = ([\d,.]+) ₪;", line)
+            if not m:
+                break
+            months, sal, b = float(m[1] or 1), float(m[2].replace(",", "")), float(m[3].replace(",", ""))
             assert abs(sal * months - b) < 1.0, line
-            assert abs(182 * float(m[2]) - sal) < 0.1, line  # the hours * hourly wage behind it
+            assert m[2] in wages, line  # every wage in the lines is derived above
             rows.append(b)
         assert len(rows) >= 2
         total = sec[i + 1 + len(rows)]
@@ -2263,7 +2273,9 @@ class TestFormulaPerCause:
         assert "22 חוד' * 7,280.00 ₪ (182 שעות * 40.00 ₪) * 100% = 160,160.00 ₪;" in ps
 
     def test_pension_base_with_hourly_wage(self, ps):
-        assert "7,280.00 ₪ (182 שעות * 40.00 ₪) * 22 חודשים * 100% = 160,160.00 ₪;" in ps
+        k = ps.index("השכר החודשי של התובע (שכר יסוד למשרה מלאה) נגזר משכרו השעתי, כמפורט בפירוט שכרו לעיל, כדלהלן:")
+        assert ps[k + 1:k + 3] == ["182 שעות * 40.00 ₪ = 7,280.00 ₪;", "182 שעות * 45.00 ₪ = 8,190.00 ₪;"]
+        assert "22 חודשים * 7,280.00 ₪ * 100% = 160,160.00 ₪;" in ps
 
     def test_vacation_days_share_daily_wage(self, ps):
         lead = next(p for p in ps if "ימי חופשה וסה\"כ" in p)

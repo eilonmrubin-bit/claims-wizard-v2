@@ -34,6 +34,10 @@ ANSWERS = {
     "work_permit": "with", "payslips": "fictitious", "contract": "hebrew_only",
     "end_reason": "fired", "end_payment": True, "end_payment_amount": 3000, "holidays_worked": False,
     "notice_given": False, "hearing": False, "intermediary": True, "intermediary_details": "כוח אדם לדוגמה בע\"מ", "pension_before": False,
+    "work_phone": "050-0000000 סלקום", "speaks_hebrew": False, "employer_phone": "02-0000000",
+    "friday_pay_different": True, "friday_pay": "200 ש\"ח", "ot_premium_paid": True,
+    "ot_premium_details": "מהשעה 16:00, 10 ש\"ח לשעה", "home_days": "שישי ושבת", "lodging_paid": 300,
+    "slept_with_unpermitted": True, "driver": "נהג לדוגמה",
 }
 
 
@@ -99,6 +103,11 @@ def test_regular_path_fills_the_form():
     assert any("תקופות הלינה" in t for t in texts)
     assert any("חברת כוח אדם" in t for t in texts)
     assert "שינויים בשכר: מינואר 2024 קיבל 450 ליום" in inp["case_metadata"]["notes"]
+    assert any("לנכות" in t for t in texts)  # overtime premium paid
+    notes = inp["case_metadata"]["notes"]
+    for line in ("טלפון המעסיק: 02-0000000", "לא דובר עברית", "שילם על הלינה: 300 ₪ לחודש",
+                 "ישנו איתו עובדים מהשטחים בלי היתר", "הנהג שהסיע לעבודה: נהג לדוגמה", "ימי היציאה הביתה: שישי ושבת"):
+        assert line in notes
 
 
 def test_edge_cases_flag_instead_of_guessing():
