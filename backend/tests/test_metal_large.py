@@ -50,7 +50,7 @@ def test_pension_ceiling_twice_average_wage():
 def test_metal_large_exports():
     import io
     from fastapi.testclient import TestClient
-    from docx import Document
+    import zipfile
     from app.main import app
     from tests.test_api import create_valid_input
     client = TestClient(app)
@@ -65,5 +65,5 @@ def test_metal_large_exports():
     assert r.status_code == 200 and r.headers["X-Appendix-Mismatch"] == "0"
     c = client.post("/export/claim", json={"ssot": ssot})
     assert c.status_code == 200
-    text = "\n".join(p.text for p in Document(io.BytesIO(c.content)).paragraphs)
-    assert "1979" in text
+    xml = zipfile.ZipFile(io.BytesIO(c.content)).read("word/document.xml").decode("utf-8")
+    assert "1979" in xml
