@@ -181,10 +181,7 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
     ded = ([f"מ\"ה - {top_rate * 100:g}%"] if taxed else []) + [f"ב\"ל - {rate_txt(ni_m)}"] + (
         [f"בריאות - {rate_txt(h_m)}"] if resident else []) + ([f"פנסיה - {rate_txt(p)}"] if p else [])
     out.append(Line("add", f"המרת יתרת הנטו ({top_stage.split(' (')[0]}) לברוטו", ", ".join(ded), f"{money(rest)} ÷ {per * 100:.2f}% ({why})", None, bold=True))
-    if taxed:
-        out.append(Line("tax_add", f"מ\"ה במדרגה {ordinal(top_i)} על ברוטו זה" + (" (לפני זיכוי)" if p else ""),
-                        f"{top_rate * 100:g}%",
-                        f"{top_rate * 100:g}% × {money(add)}", None))
+    # no separate row for the top bracket's tax: it is inside the conversion row (user, 20.12.2026)
     out.append(Line("gross", "שכר ברוטו", "", f"{money(L)} + {money(add)}" if L > 0 else money(add), None, bold=True,
                     fill=FILL_FINAL))
     nums = {"per_expr": per_expr, "L": L, "net_L": net_L, "rest": rest, "per": per, "add": add, "gross": L + add,
@@ -211,7 +208,6 @@ def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: in
             + [k for k in ("ni", "h", "pen") if k in at]),
         "rest": lambda: f"={D('paid')}-{D('netL')}" if "netL" in at else f"={D('paid')}",
         "add": lambda: f"={D('rest')}/({nums['per_expr']})",
-        "tax_add": lambda: f"={D('add')}*{nums['top_rate']!r}",
         "gross": lambda: f"={nums['L']!r}+{D('add')}",
     }
     for i, ln in enumerate(lines):
