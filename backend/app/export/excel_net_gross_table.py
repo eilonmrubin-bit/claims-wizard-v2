@@ -16,10 +16,10 @@ from openpyxl.cell.text import InlineFont
 from openpyxl.styles import Alignment
 
 from .layout import (A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BODY, F_BOLD, F_HEAD, FILL_FINAL,
-                     FILL_HEAD, FILL_TOTAL)
+                     FILL_HEAD)
 from .net_gross import pct
 
-A_CALC = Alignment(horizontal="right", vertical="center", wrap_text=True, readingOrder=2)
+A_CALC = Alignment(horizontal="left", vertical="center", wrap_text=True, readingOrder=1)  # LTR (user, 20.12.2026)
 ORDINALS = ("ראשונה", "שנייה", "שלישית", "רביעית", "חמישית", "שישית", "שביעית", "שמינית")
 PENSION_CREDIT = 0.35
 FMT_SHEKEL = '#,##0.00 "₪"'  # ₪ in every column (user, 20.12.2026)
@@ -135,9 +135,9 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
         net_label = (f"המרת ערכי ברוטו המדרגה ה{ordinal(len(lower) - 1)} לנטו"
                      if lower and abs(L - top_lo) < 1e-9 else f"המרת {money(L)} ברוטו לנטו")
         out.append(Line("netL", net_label, "",
-                        f"{money(L)} - " + " - ".join(money(x) for x in minus), None, bold=True))
+                        f"{money(L)} - " + " - ".join(money(x) for x in minus), None))
     rest = paid - net_L
-    out.append(Line("rest", f"יתרת הנטו להמרה ({top_stage})", "", f"{money(paid)} - {money(net_L)}", None, bold=True))
+    out.append(Line("rest", f"יתרת הנטו להמרה ({top_stage})", "", f"{money(paid)} - {money(net_L)}", None))
 
     # what is left of one gross shekel in the stretch, from the rates themselves (user, 20.12.2026)
     mid = (L + H) / 2
@@ -184,7 +184,7 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
     add = rest / per
     ded = ([f"מ\"ה - {top_rate * 100:g}%"] if taxed else []) + [f"ב\"ל - {rate_txt(ni_m)}"] + (
         [f"בריאות - {rate_txt(h_m)}"] if resident else []) + ([f"פנסיה - {rate_txt(p)}"] if p else [])
-    out.append(Line("add", f"המרת יתרת הנטו ({top_stage.split(' (')[0]}) לברוטו", ", ".join(ded), f"{money(rest)} ÷ {per * 100:.2f}% ({why})", None, bold=True))
+    out.append(Line("add", f"המרת יתרת הנטו ({top_stage.split(' (')[0]}) לברוטו", ", ".join(ded), f"{money(rest)} ÷ {per * 100:.2f}% ({why})", None))
     # the deductions on the gross found in the top stretch, one row each (user, 20.12.2026: "מ\"ה במדרגה
     # שלישית", "ב\"ל במדרגה שלישית"), then the gross with the check
     name = top_stage.split(" (")[0].replace("מדרגה", "במדרגה")
@@ -232,14 +232,15 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
 def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: int, note_head: str,
                 source_note) -> tuple[int, dict]:
     """Write the table from row r; returns the next free row and each key's row."""
-    heads = ["רכיב/פעולה", "שיעור הניכוי במדרגה המחושבת", "החישוב", "סכום"]
+    # a column of its own for the row letters (user, 20.12.2026), then the table from column B
+    heads = ["", "רכיב/פעולה", "שיעור הניכוי במדרגה המחושבת", "החישוב", "סכום"]
     for col, h in enumerate(heads, start=1):
         c = ws.cell(r, col, h)
         c.font, c.fill, c.border, c.alignment = F_HEAD, FILL_HEAD, B_HEAD, A_CENTER
     ws.cell(r, note_col, note_head)
     r += 1
     at = {ln.key: r + i for i, ln in enumerate(lines)}
-    D = lambda k: f"D{at[k]}"
+    D = lambda k: f"E{at[k]}"
     formulas = {
         "taxL": lambda: "=MAX(0," + "+".join(D(k) for k in at if k.startswith("b")) + "".join(
             f"-{D(k)}" for k in ("cp", "pc") if k in at) + ")",
@@ -256,19 +257,18 @@ def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: in
             value = formulas[ln.key]()
         if isinstance(value, str):
             value = value.replace("__ADD__", D("add"))
-        label = f"{letters[i]}. {ln.label}"
+        label = ln.label
         calc = _rich(ln.calc, ln.emph, ln.bold) if ln.emph else ln.calc
-        for col, v in enumerate((label, ln.stage, calc, value), start=1):
+        # one style for every row; only the result (the gross) bold on gold (user, 20.12.2026)
+        for col, v in enumerate((f"{letters[i]}.", label, ln.stage, calc, value), start=1):
             c = ws.cell(r, col, v)
             c.font = F_BOLD if ln.bold else F_BODY
             c.border = B_TOTAL if ln.bold else B_CELL
-            c.alignment = A_RIGHT if col < 4 else A_NUM
+            c.alignment = A_CENTER if col in (1, 3) else (A_RIGHT if col == 2 else A_NUM)
             if ln.fill is not None:
                 c.fill = ln.fill
-            elif ln.stage and col == 2:
-                c.fill = FILL_TOTAL
-        ws.cell(r, 4).number_format = ln.fmt
-        ws.cell(r, 3).alignment = A_CALC  # right to left like the rest (user, 20.12.2026)
+        ws.cell(r, 5).number_format = ln.fmt
+        ws.cell(r, 4).alignment = A_CALC
         if ln.source:
             source_note(ws, r, ln.source)
         lines = sum(len(part) // 36 + 1 for part in ln.calc.split("\n"))

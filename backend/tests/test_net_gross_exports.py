@@ -53,21 +53,41 @@ class TestExcelSheet:
         plaintiff's numbers (no row letters), "יתרת הנטו לחישוב", and a check line with the tax per bracket."""
         _, wb = _export_excel(_net_ssot())
         ws = wb["גילום נטו לברוטו"]
-        heads = [r for r in ws.iter_rows(values_only=True) if r[:4] == ("רכיב/פעולה", "שיעור הניכוי במדרגה המחושבת", "החישוב", "סכום")]
+        heads = [r for r in ws.iter_rows(values_only=True)
+                 if r[1:5] == ("רכיב/פעולה", "שיעור הניכוי במדרגה המחושבת", "החישוב", "סכום")]
         assert heads
-        rows = [r for r in ws.iter_rows(values_only=True) if isinstance(r[0], str)]
-        rest = [r for r in rows if ". יתרת הנטו להמרה (מדרגה " in r[0]]
+        # column A holds only the row letters (user, 20.12.2026)
+        rows = [r[1:] for r in ws.iter_rows(values_only=True) if isinstance(r[0], str) and r[0].endswith(".")
+                and len(r[0]) <= 3 and isinstance(r[1], str)]
+        rest = [r for r in rows if r[0].startswith("יתרת הנטו להמרה (מדרגה ")]
         assert rest and all(" - " in r[2] and "שורה" not in r[2] for r in rest)
-        assert not [r for r in rows if r[0].endswith(". נטו מכל 1 ₪ ברוטו")]  # merged into the gross row
-        add = [r for r in rows if r[0].endswith(") לברוטו") and ". המרת יתרת הנטו (" in r[0]]
+        add = [r for r in rows if r[0].startswith("המרת יתרת הנטו (") and r[0].endswith(") לברוטו")]
         assert add and all(re.search(r" ÷ \d+\.\d\d% \(100% - [\d.]+% מס הכנסה - ", r[2]) for r in add)
         assert all(not r[1] for r in rest)  # the bracket is named in the label only (user, 20.12.2026)
         assert all(str(r[1]).startswith('ב"ל - ') or str(r[1]).startswith('מ"ה - ') for r in add)
-        gross = [r for r in rows if r[0].endswith(". שכר ברוטו")]
+        gross = [r for r in rows if r[0] == "שכר ברוטו"]
         assert gross and all("\nבדיקה: " in r[2] and ' ₪ מ"ה' in r[2] and r[2].endswith("(נטו ששולם)")
                              for r in gross)
-        assert not [r for r in rows if r[0].startswith("בדיקה: ")]  # merged into the gross row
-        assert [r for r in rows if r[0].endswith('. ב"ל במדרגה שלישית') or ' ב"ל במדרגה ' in r[0]]
+        assert [r for r in rows if r[0].startswith('ב"ל במדרגה ')]
+
+    def test_every_text_in_david(self):
+        """User, 20.12.2026: all the sheet's text in the David font, never a fallback."""
+        from app.export.layout import FONT_NAME
+        resp, _ = _export_excel(_net_ssot())
+        wb = load_workbook(io.BytesIO(resp.content), rich_text=True)
+        ws = wb["גילום נטו לברוטו"]
+        bad = []
+        for row in ws.iter_rows():
+            for c in row:
+                if c.value in (None, ""):
+                    continue
+                if c.font.name != FONT_NAME:
+                    bad.append(c.coordinate)
+                for block in getattr(c.value, "__iter__", lambda: [])() if not isinstance(c.value, str) else []:
+                    f = getattr(block, "font", None)
+                    if f is not None and f.rFont != FONT_NAME:
+                        bad.append(c.coordinate)
+        assert not bad, bad
 
     def test_rules_in_user_wording(self):
         """User, 15.12.2026: the rules and assumptions above the calculation, in their wording;
@@ -112,9 +132,9 @@ class TestExcelSheet:
                            check=True, capture_output=True, timeout=120)
             ws = load_workbook(out / "in.xlsx", data_only=True)["גילום נטו לברוטו"]
             rows = list(ws.iter_rows(values_only=True))
-            gross = [row[3] for row in rows if str(row[0] or "").endswith(". שכר ברוטו")]
-            stated = [float(str(row[2]).split("בדיקה: ")[1].split(" ")[0].replace(",", "")) for row in rows
-                      if str(row[0] or "").endswith(". שכר ברוטו")]
+            gross = [row[4] for row in rows if row[1] == "שכר ברוטו"]
+            stated = [float(str(row[3]).split("בדיקה: ")[1].split(" ")[0].replace(",", "")) for row in rows
+                      if row[1] == "שכר ברוטו"]
             assert gross and len(gross) == len(stated)
             assert all(abs(g - s) < 0.006 for g, s in zip(gross, stated))
 
