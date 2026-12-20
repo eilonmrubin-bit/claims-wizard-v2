@@ -148,7 +148,7 @@ Whether the base (100%) of overtime hours is claimed depends on how the worker w
 - **Global:** a fixed amount per day / shift / month that did not grow with overtime. It pays only for the regular hours of the actual work pattern; the overtime hours were never paid and are claimed in full (100% + premium):
   - Monthly: `hourly = monthly ÷ (182 × scope)` (unchanged), `overtime_base_unpaid = true` → every tier 1/2 hour is claimed at 125%/150%/175%/200%.
   - Daily / per-shift (any pattern kind: weekly, cyclic, statistical; user decision 20.12.2026): the pay covers the legal full day, `daily_pay_covers_hours = full day`; every minute of a day beyond it was unpaid → base + premium (overtime stage 8, by the week's own type). The alternatives (Amendment 24 cap, the worker's own lower number) apply as in overtime-calculation §Alternative Calculations.
-  - Monthly global stays as it was (user's ÷182 rule): every tier 1/2 hour (beyond the day, beyond 7 h on an eve / night, beyond 42 h a week) is unpaid. Open (asked 20.12.2026): whether, as for daily pay, only the minutes beyond 8 / 8.4 a day count as unpaid.
+  - Monthly global stays as it was (user's ÷182 rule): every tier 1/2 hour (beyond the day, beyond 7 h on an eve / night, beyond 42 h a week) is unpaid. User decision 20.12.2026 (card): kept so; not only the minutes beyond 8 / 8.4 a day (182 hours pay for 42 a week, so hours 43–48 of a 6-day week were unpaid).
 
 ### Daily / per-shift wage: hours basis (החלטת המשתמש, 20.12.2026, replacing the regular day of 10.12.2026)
 
