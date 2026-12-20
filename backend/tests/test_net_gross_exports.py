@@ -146,3 +146,16 @@ class TestAreaResidency:
         _, wb = _export_excel(s)
         texts = [c.value for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
         assert any("תושב שטחים המועסק באזור" in t for t in texts)
+
+    def test_sources_tab_explains_the_gross_up_base(self):
+        """User, 20.12.2026: claimed rights stay out of the gross-up base; the sources tab says so,
+        citing the rulings found in Nevo."""
+        _, wb = _export_excel(_net_ssot())
+        texts = [c.value for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
+        joined = "\n".join(texts)
+        assert "בסיס הגילום – הבהרה" in texts
+        for ruling in ("3393-02-17", "20040-03-17", "20793-10-23", "46143-08-21"):
+            assert ruling in joined
+        # the gross-up sheet itself still has no case law
+        main = "\n".join(c.value for row in wb["גילום נטו לברוטו"].iter_rows() for c in row if isinstance(c.value, str))
+        assert "3393-02-17" not in main
