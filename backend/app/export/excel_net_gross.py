@@ -11,8 +11,6 @@ it leaves the net.
 
 from __future__ import annotations
 
-import re
-
 from openpyxl.worksheet.pagebreak import Break
 
 from openpyxl.cell.rich_text import CellRichText, TextBlock
@@ -290,7 +288,8 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         top = rows[-1]
         note = (f"{credits_sentence(None, top.employee_pension_rate > 0)} "
                 f"מעמד התובע לעניין ביטוח לאומי: {RESIDENCY.get(top.residency, top.residency)}.")
-    intro = f"{RATES_INTRO} {note}"
+    end = "הכל כמפורט בטבלה שלהלן:" if len(tables) == 1 else "הכל כמפורט בטבלאות שלהלן:"
+    intro = f"{RATES_INTRO} {note} {end}"
     _text_row(ws, r, intro, F_BODY, _height(intro))
     r += 1
     r += 1
@@ -325,10 +324,6 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
         seg = _segment(row)
         y = row.tax_year
-        th = row.ni_threshold
-        lower, top = row.brackets[:-1], row.brackets[-1]
-        low, high, rate = top["low"], top["high"], top["rate"]
-        pct_txt = f"{rate * 100:g}%"
         # Every row gets a letter, and the notes cite rows by letter (user, 20.12.2026)
         src_tax = f"מדרגות המס {y} – רשות המסים, לשונית \"{SOURCES_SHEET}\" {R_TAX}"
         src_ni = (f"שיעורים ותקרה {y} – המוסד לביטוח לאומי; {RESIDENCY.get(row.residency, '')} – הנחה vii לעיל")
@@ -338,56 +333,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
                "pension": f"{R_PENSION}; הנחה iii לעיל"}
         # The derivation table in the user's layout (20.12.2026), see excel_net_gross_table
         lines, nums = lines_of(row, seg, src)
-        let = {ln.key: LETTERS[i] for i, ln in enumerate(lines)}
-        b_keys = [ln.key for ln in lines if ln.key.startswith("b")]
-
-        # Above the table: a general paragraph, then income tax and national insurance each under its own
-        # "- " heading (user, 20.12.2026: "לא ברור מתי אתה מדבר על ביטוח לאומי ומתי על מס הכנסה")
-        lo_v, hi_v = float(seg.low), float(seg.high)
-
-        def bound_txt(kind, ceiling, value, is_low):
-            edge = "תחילת" if is_low else "סוף"
-            if kind == "bracket":
-                return f"{value:,.2f} ₪ הוא {edge} מדרגת המס של {pct_txt}: {float(ceiling):,.0f} ₪ לשנה ÷ 12 חודשים."
-            if kind == "credits":
-                return (f"{value:,.2f} ₪ הוא השכר שממנו מתחיל תשלום מס: עד סכום זה נקודות הזיכוי והזיכוי על "
-                        f"הפנסיה גדולים מהמס, והמס הוא 0.")
-            if kind == "ni":
-                return (f"{value:,.2f} ₪ הוא הסף של השיעור המופחת לשנת {y}: עד סכום זה דמי הביטוח בשיעור מופחת, "
-                        f"ומעליו בשיעור מלא.")
-            return ""
-
-        tax_b = [bound_txt(k, c, v, lw) for k, c, v, lw in ((seg.low_kind, seg.low_ceiling, lo_v, True),
-                                                             (seg.high_kind, seg.high_ceiling, hi_v, False))
-                 if k in ("bracket", "credits")]
-        ni_b = [bound_txt(k, c, v, lw) for k, c, v, lw in ((seg.low_kind, seg.low_ceiling, lo_v, True),
-                                                            (seg.high_kind, seg.high_ceiling, hi_v, False))
-                if k == "ni"]
-        span = f"{float(low) / 12:,.2f} ₪ עד {float(high) / 12:,.2f} ₪ לחודש" if high is not None else \
-            f"מעל {float(low) / 12:,.2f} ₪ לחודש"
-        # All the brackets the wage passes through, not only the top one (user, 20.12.2026: "למה לציין
-        # רק את המדרגה העליונה")
-        def band(b):
-            lo_m = float(b["low"]) / 12
-            r_txt = f"{b['rate'] * 100:g}%"
-            if b["high"] is None:
-                return f"מעל {lo_m:,.0f} ₪ – {r_txt}"
-            return f"{lo_m:,.0f} ₪ עד {float(b['high']) / 12:,.0f} ₪ – {r_txt}"
-        bands = "; ".join(band(b) for b in row.brackets)
-        lower_txt = (f"המס על החלק שבמדרגות הנמוכות זהה לכל שכר שמגיע למדרגה העליונה (שורות {let[b_keys[0]]}-{let[b_keys[-1]]} בטבלה), "
-                     f"ולכן הטבלה בוחנת את המדרגה העליונה, שבה כל שקל נוסף ממוסה ב-{pct_txt}. ") if lower else ""
-        tax_txt = (f"שכר התובע עובר במדרגות המס הבאות (לחודש, לפי מדרגות המס של רשות המסים לשנת {y}): {bands}. "
-                   + lower_txt + (" ".join(tax_b) + " " if tax_b else "")
-                   + f"בכל הטווח ההכנסה נמצאת במדרגת המס של {pct_txt} ({span}).")
-        if lo_v >= th:
-            ni_state = "מעל הסף של השיעור המופחת, ולכן בשיעור המלא"
-        elif hi_v <= th:
-            ni_state = "עד הסף של השיעור המופחת, ולכן בשיעור המופחת"
-        else:
-            ni_state = "בשיעור המופחת עד הסף ובשיעור המלא מעליו"
-        ni_txt = (" ".join(ni_b) + " " if ni_b else "") + (
-            f"בכל הטווח דמי הביטוח על כל שקל נוסף הם {ni_state} (הסף של השיעור המופחת לשנת {y}, 60% מהשכר הממוצע במשק: {th:,.0f} ₪, "
-            f"לפי המוסד לביטוח לאומי).")
+        lower = row.brackets[:-1]
         # one short paragraph (user, 20.12.2026: "תמצית ההסבר")
         rl = [f"{b['rate'] * 100:g}%" for b in row.brackets]
         rates_list = (", ".join(rl[:-1]) + " ו-" + rl[-1]) if len(rl) > 1 else rl[0]
@@ -399,12 +345,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
                    f"כמפורט בטבלה שלהלן.")
         _text_row(ws, r, general, F_BODY, _height(general) + 10)
         r += 1
-        for head, txt in (("- מס הכנסה", tax_txt), ("- ביטוח לאומי", ni_txt)):
-            _heading(ws, r, head)
-            r += 1
-            _text_row(ws, r, txt, F_BODY, _height(txt) + 8)
-            ws.cell(r, 1).alignment = ws.cell(r, 1).alignment.copy(indent=2)
-            r += 1
+        # no separate income-tax / NI paragraphs: they repeated the rates tables above (user, 20.12.2026)
         r, at = write_table(ws, r, lines, nums, LETTERS, NOTE_COL, "מקור הנתונים",
                             lambda w, rr, text: _put_source(w, rr, text))
         gross_r, net_r = at["gross"], at["paid"]

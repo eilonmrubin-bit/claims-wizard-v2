@@ -270,6 +270,8 @@ def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: in
                 c.fill = ln.fill
         ws.cell(r, 5).number_format = ln.fmt
         ws.cell(r, 4).alignment = A_CALC
+        if ln.emph:  # the rich text sets its own weights; the cell stays regular so the check line is plain
+            ws.cell(r, 4).font = F_BODY
         if ln.source:
             source_note(ws, r, ln.source)
         lines = sum(len(part) // 36 + 1 for part in ln.calc.split("\n"))
