@@ -506,7 +506,12 @@ def salary_full(t: dict, daily_hours: float | None = None, daily_hourly: float |
         return f"שכר שעתי{glob}{net} של {amt} ₪ לשעה"
     if typ == "daily":
         s = f"שכר יומי{glob}{net} של {amt} ₪ ליום עבודה"
-        if daily_hours:
+        if daily_hours and min(abs(daily_hours - 8), abs(daily_hours - 8.4)) < 0.005:
+            # divided by a legal full day, whatever the day's length (user decision 20.12.2026)
+            s += f" (לפי יום עבודה מלא בן {num(daily_hours)} שעות)"
+            if daily_hourly:
+                s += f" ו- {money(daily_hourly)} ₪ לשעה"
+        elif daily_hours:
             s += f" בן {num(daily_hours)} שעות"
             if daily_hourly:
                 s += f" ו- {money(daily_hourly)} ₪ לשעה"

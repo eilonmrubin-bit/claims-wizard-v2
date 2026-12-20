@@ -179,11 +179,13 @@ class TestMinimumWage:
         s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1), **kw)
         assert near(amounts(s)["salary_completion"][0], expected), label
 
-    def test_per_shift_12h_by_hourly_rate(self):
-        # Default (pay by a fixed hourly rate): 300 per 12-hour shift = 25/h → 9.32 × 240 h incl. OT
+    def test_per_shift_12h_divided_by_full_day(self):
+        # User decision 20.12.2026: a daily / per-shift wage is divided by a legal full day
+        # (8.4 h in a 5-day week), not by the shift's 12 hours: 300 ÷ 8.4 = 35.71 ≥ 34.32
         s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1),
                 amount=300, stype="per_shift", shift=("07:00", "19:00"))
-        assert near(amounts(s)["salary_completion"][0], "2236.80")
+        assert near(s.period_month_records[0].salary_hourly, D(300) / D("8.4"), "0.0001")
+        assert near(amounts(s).get("salary_completion", (0, 0))[0], 0)
 
     def test_per_shift_12h_global_pays_for_a_full_day_only(self):
         # Global pay (user 09.12.2026): 300 per 12-hour shift pays for 8.4 h → 35.71/h ≥ 34.32
@@ -289,11 +291,12 @@ class TestEightYearsSixDayWeek:
 
 def test_six_day_worker_rosh_hashana_friday_2024():
     """§7: Friday 04.10.2024 (Rosh Hashana II) counts for a 6-day worker even though the
-    holiday removed that Friday's shift from the week. 8 holidays × 375 = 3,000."""
+    holiday removed that Friday's shift from the week. 8 holidays × 400 (50 × a full day of
+    8 h in a 6-day week, user 20.12.2026) = 3,200."""
     s = run(date(2024, 1, 1), date(2024, 12, 31), filing=date(2025, 6, 1),
             patterns=[(date(2024, 1, 1), date(2024, 12, 31), [0, 1, 2, 3, 4, 5], [("08:00", "16:00")], [],
                        {5: [("08:00", "13:00")]})])
-    assert near(amounts(s)["holidays"][0], 3000)
+    assert near(amounts(s)["holidays"][0], 3200)
 
 
 # =============================================================================
@@ -842,14 +845,36 @@ class TestDailyWagePaysFullDayOnly:
         assert near(amounts(s).get("overtime", (0, 0))[0], 0)
 
 
-def test_daily_by_hourly_rate_claims_premium_only():
-    """Default daily pay (a fixed hourly rate, user 09.12.2026): 600 for a 12-hour day = 50/h,
-    every hour was paid → premium only: 2 × 12.5 + 1.6 × 25 = 65 a day × 20 days."""
+def test_daily_not_global_claims_premium_only():
+    """Daily pay not marked global (user 09.12.2026: every hour was paid → premium only).
+    The hourly wage = daily ÷ a legal full day (user 20.12.2026): 600 ÷ 8.4 = 71.43 in a
+    5-day week, whatever the day's 12 hours. Each day 2 h at 25% + 1.6 h at 50% = 1.3 h of
+    premium × 71.43 = 92.86 a day × 20 days."""
     s = run(date(2025, 5, 1), date(2025, 5, 31), filing=date(2026, 1, 1),
             amount=600, stype="daily", shift=("07:00", "19:00"))
-    assert near(s.period_month_records[0].salary_hourly, 50, "0.0001")
+    hourly = D(600) / D("8.4")
+    assert near(s.period_month_records[0].salary_hourly, hourly, "0.0001")
     assert s.period_month_records[0].daily_pay_covers_hours is None
-    assert near(amounts(s)["overtime"][0], 20 * 65)
+    assert near(amounts(s)["overtime"][0], 20 * D("1.3") * hourly)
+
+
+def test_user_case_20_12_2026_hourly_day_value_full_day():
+    """User's case (20.12.2026): Sun/Thu 16 h, Mon–Wed 9 h, Fri 12.5 h (6-day week), hourly 42.813.
+    The hourly wage is kept; a day is worth hourly × 8 (6-day week), not × the 11.92 h average."""
+    per_day = {0: [("04:30", "12:00"), ("12:30", "21:00")], 1: [("07:00", "16:00")], 2: [("07:00", "16:00")],
+               3: [("07:00", "16:00")], 4: [("04:30", "12:00"), ("12:30", "21:00")],
+               5: [("03:00", "09:00"), ("09:30", "16:00")]}
+    s0, e0 = date(2023, 1, 1), date(2023, 12, 31)
+    pat = [(s0, e0, [0, 1, 2, 3, 4, 5], [("07:00", "16:00")], [], per_day)]
+    s = run(s0, e0, patterns=pat, amount="42.813", filing=date(2024, 6, 1))
+    r = s.period_month_records[0]
+    assert r.salary_hourly == D("42.813") and r.salary_daily == D("42.813") * 8
+    # daily 510.19: ÷ 8 = 63.774, also when marked global; global claims beyond 8 h in full
+    s = run(s0, e0, patterns=pat, amount="510.19", stype="daily", filing=date(2024, 6, 1))
+    assert near(s.period_month_records[0].salary_hourly, D("510.19") / 8, "0.0001")
+    g = run(s0, e0, patterns=pat, amount="510.19", stype="daily", glob=True, filing=date(2024, 6, 1))
+    assert g.period_month_records[0].daily_pay_covers_hours == D("8.0")
+    assert amounts(g)["overtime"][0] > amounts(s)["overtime"][0]
 
 
 def test_monthly_not_global_claims_premium_only():

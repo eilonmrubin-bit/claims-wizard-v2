@@ -29,4 +29,22 @@ describe('salaryCalcSteps', () => {
     const steps = salaryCalcSteps({ ...yasser, salary_hours_basis: 'average', salary_unit_hours: 82.25 / 11 }).map(clean);
     expect(steps.some((s) => s.includes('(10 ימים × 7.75 שעות + יום אחד × 4.75 שעות) ÷ 11 ימים = 7.48 שעות ביום'))).toBe(true);
   });
+
+  it('daily by a legal full day (user, 20.12.2026)', () => {
+    const r = { ...yasser, salary_input_net_or_gross: 'gross', salary_gross_amount: 510.19, effective_amount: 510.19,
+      salary_hourly: 510.19 / 8, salary_daily: 510.19, salary_unit_hours: 8, salary_day_hours: 8,
+      salary_hours_basis: 'full_day', pattern_day_lengths: [[9, 3], [16, 2], [12.5, 1]] } as PeriodMonthRecord;
+    const steps = salaryCalcSteps(r).map(clean);
+    expect(steps).toContain('השכר מחולק ביום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי קשר לאורך הימים בדפוס: 8 שעות ביום.');
+    expect(steps).toContain('שכר שעתי: 510.19 ₪ ÷ 8 שעות = 63.77 ₪.');
+  });
+
+  it('hourly: a day = hourly × a legal full day', () => {
+    const r = { ...yasser, salary_input_type: 'hourly', salary_input_net_or_gross: 'gross', salary_input_amount: 42.813,
+      salary_gross_amount: 42.813, effective_amount: 42.813, salary_hourly: 42.813, salary_daily: 42.813 * 8,
+      salary_unit_hours: 1, salary_day_hours: 8, salary_hours_basis: 'hourly_full_day' } as PeriodMonthRecord;
+    const steps = salaryCalcSteps(r).map(clean);
+    expect(steps).toContain('שכר יום הוא השכר השעתי כפול יום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי קשר לאורך הימים בדפוס: 8 שעות.');
+    expect(steps).toContain('שכר יומי: 42.81 ₪ × 8 שעות = 342.50 ₪.');
+  });
 });

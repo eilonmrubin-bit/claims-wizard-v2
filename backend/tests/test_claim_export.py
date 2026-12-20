@@ -693,7 +693,8 @@ class TestPeriodWording:
         assert 'מחודש 04/2023 ועד ליום 30/06/2023 (סה"כ: 3 חודשים, להלן: "התקופה השנייה").' in paras
         assert "שכרו של התובע נקבע על בסיס שעתי והשתנה במהלך תקופת עבודתו, וכדלהלן:" in text
         assert "בתקופה הראשונה – 50.00 ₪ לשעה;" in text and "בתקופה השנייה – 55.00 ₪ לשעה." in text
-        assert "בתקופה הראשונה על 425.00 ₪ ובתקופה השנייה על 467.50 ₪" in text
+        # a day = the hourly wage × a legal full day of 8.4 h (5-day week; user 20.12.2026)
+        assert "בתקופה הראשונה על 420.00 ₪ ובתקופה השנייה על 462.00 ₪" in text
         assert "כששכרו השעתי עומד על 50.00 ₪ ו-55.00 ₪ בהתאמה" in text
         assert "[סיבת ההפסקה]" in text and "[הסבר להפסקה בעבודה]" not in text
         # "מעבר לשכר הנ\"ל..." comes after the salary items and their closing line (user, 15.12.2026)
@@ -1032,9 +1033,9 @@ class TestSalaryWordingAllTypes:
     def test_hourly_varying_explains_average(self):
         text = "\n".join(self._paras(dict(amount="45", type="hourly", net_or_gross="gross"),
                                      days=(0, 1, 2, 3, 4, 5), per_day=self.FRIDAY))
-        assert ("לצרכי התביעה יבסס התובע תביעתו על בסיס ממוצע שעות העבודה בדפוס עבודתו (קרי, עבודה בהיקף ממוצע "
-                "של כ-7.5 שעות ביום: (5 ימים × 8 שעות + יום אחד × 5 שעות) ÷ 6 ימים).") in text
-        assert "שכר יומי: 7.5 שעות * 45.00 ₪ = 337.50 ₪" in text
+        # a day = the hourly wage × a legal full day, whatever the day lengths (user 20.12.2026)
+        assert ("לצרכי התביעה יבסס התובע תביעתו על בסיס יום עבודה מלא בן 8 שעות (בשבוע עבודה בן 6 ימים).") in text
+        assert "שכר יומי: 8 שעות * 45.00 ₪ = 360.00 ₪" in text
 
     def test_monthly_part_time_says_no_global(self):
         text = "\n".join(self._paras(dict(amount="6000", type="monthly", net_or_gross="gross", is_global=True),
@@ -1050,14 +1051,14 @@ class TestSalaryWordingAllTypes:
         assert "שכר למשמרת: 400.00 ₪ למשמרת; שכר שעתי: 400.00 ₪ ÷ 8 שעות = 50.00 ₪" in text
         assert "12%" not in text.split("המסגרת הנורמטיבית")[-1].split("העילות")[0]
 
-    def test_no_regular_day_uses_average(self):
+    def test_part_time_divides_by_longest_day(self):
+        # no day reaches a full day (8.4 in a 4-day week): the longest day, 8 h (user 20.12.2026)
         per_day = {"2": {"shifts": [{"start_time": "08:00:00", "end_time": "13:00:00"}]},
                    "3": {"shifts": [{"start_time": "08:00:00", "end_time": "14:00:00"}]}}
         text = "\n".join(self._paras(dict(amount="500", type="daily", net_or_gross="net"), days=(0, 1, 2, 3),
                                      per_day=per_day))
-        assert ("(קרי, עבודה בהיקף ממוצע של כ-6.75 שעות ביום: (2 ימים × 8 שעות + יום אחד × 5 שעות + יום אחד × "
-                "6 שעות) ÷ 4 ימים), והכל כמפורט בתחשיב התובע המצורף ומסומן א'.") in text
-        assert "שכר יומי: 500.00 ₪ נטו * " in text and "÷ 6.75 שעות = " in text
+        assert "(קרי, עבודה בהיקף של 8 שעות ביום), והכל כמפורט בתחשיב התובע המצורף ומסומן א'." in text
+        assert "שכר יומי: 500.00 ₪ נטו * " in text and "÷ 8 שעות = " in text
 
     def test_minimum_wage_table_only_in_claim_period(self):
         base = create_valid_input()
@@ -1792,13 +1793,13 @@ class TestSalaryValuesOneSentence1212:
         tiers = [{"id": "s1", "start": "2023-01-01", "end": "2023-03-31", "amount": "400", "type": "daily", "net_or_gross": "net"},
                  {"id": "s2", "start": "2023-04-01", "end": "2023-06-30", "amount": "450", "type": "daily", "net_or_gross": "net"}]
         paras = self._paras(tiers)
-        assert ('בתקופה שמיום 01.01.2023 ועד ליום 31.03.2023 – 400.00 ₪ נטו ליום (לפי 8.5 שעות עבודה ביום) '
+        assert ('בתקופה שמיום 01.01.2023 ועד ליום 31.03.2023 – 400.00 ₪ נטו ליום (לפי יום עבודה מלא בן 8.4 שעות) '
                 '(להלן: "התקופה הראשונה");') in paras
         text = "\n".join(paras)
         # the gross wage month by month, as the Excel salary sheet (user, 17.12.2026)
         assert "לפיכך, עמד שכרו של התובע ברוטו, שעליו מבוססת התביעה, כדלהלן:" in paras
         assert _has(text, "בחודשים 01.2023–03.2023 – שכר יומי: 400.00 ₪ נטו * {N} ₪ ÷ {N} ₪ (גילום לברוטו) = {N} ₪ "
-                    "ברוטו ליום; שכר שעתי: {N} ₪ ÷ 8.5 שעות = {N} ₪; שכר יסוד חודשי: 182 שעות * {N} ₪ = {N} ₪;")
+                    "ברוטו ליום; שכר שעתי: {N} ₪ ÷ 8.4 שעות = {N} ₪; שכר יסוד חודשי: 182 שעות * {N} ₪ = {N} ₪;")
 
     def test_table_gross_with_intro(self):
         base = create_valid_input()
@@ -2269,7 +2270,7 @@ class TestFormulaPerCause:
         assert lead.endswith("(ימי חופשה לשנה מלאה * חלק השנה * שכר יומי במועד סיום העבודה):")
         k = ps.index(lead)
         lines = ps[k + 1:k + 5]
-        assert len(lines) == 4 and "2021: 12 ימים * 382.50 ₪ (8.5 שעות * 45.00 ₪) = 4,590.00 ₪;" in lines
+        assert len(lines) == 4 and "2021: 12 ימים * 378.00 ₪ (8.4 שעות * 45.00 ₪) = 4,536.00 ₪;" in lines
         for line in lines:
             self._check(line)
 
@@ -2282,7 +2283,7 @@ class TestFormulaPerCause:
             self._check(line)
 
     def test_holidays_days_daily_wage(self, ps):
-        assert "2021: 8 ימים * 340.00 ₪ (8.5 שעות * 40.00 ₪) = 2,720.00 ₪;" in ps
+        assert "2021: 8 ימים * 336.00 ₪ (8.4 שעות * 40.00 ₪) = 2,688.00 ₪;" in ps
 
     def test_overtime_line_per_hourly_wage(self, ps):
         lines = [p for p in ps if "שעות נוספות ששולם בעדן השכר הרגיל בלבד * 25% * " in p]

@@ -594,9 +594,10 @@ class TestDayHoursBasisApi:
         r = client.post("/calculate", json=data)
         assert r.status_code == 200
         pmr = r.json()["ssot"]["period_month_records"][0]
-        # 5 days of 8.5 net + Friday 3.5 → average 7.666…, regular 8.5
+        # 5 days of 8.5 net + Friday 3.5 → average 7.666…; default = a full day of 8.4 h
+        # (the default pattern is a 5-day week; user decision 20.12.2026)
         assert abs(float(pmr["salary_hourly"]) - 600 / (46 / 6)) < 1e-6
-        assert abs(float(regular["salary_hourly"]) - 600 / 8.5) < 1e-6
+        assert abs(float(regular["salary_hourly"]) - 600 / 8.4) < 1e-6
 
 
 class TestMonthlyAbsenceDeduction:

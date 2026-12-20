@@ -153,6 +153,7 @@ export interface SalaryTier {
   /** Global pay: a fixed amount that does not grow with overtime (base of OT hours claimed too) */
   is_global?: boolean;
   /** Daily / per-shift wage: the hours it is divided by. Missing = 'regular' (the regular work day) */
+  /** 'regular' (default) = a legal full day, 8 / 8.4 h (user decision 20.12.2026); 'average' = the pattern average */
   day_hours_basis?: 'regular' | 'average';
   /** Monthly wage cut for every day not worked: monthly ÷ absence_divisor_days a day */
   absence_deduction?: boolean;
