@@ -184,8 +184,9 @@ def detail_lines(r: GrossUpRow) -> list[str]:
     lines.append(f"חלק העובד בהפרשות לפנסיה: {_m(r.gross_month)} × {pct(r.employee_pension_rate)} = "
                  f"{_m(r.employee_pension)} ₪.")
     lines.append(
-        f"בדיקה: {_m(r.gross_month)} − {_m(r.income_tax)} − {_m(r.national_insurance)} − {_m(r.health)} − "
-        f"{_m(r.employee_pension)} = {_m(r.check_net)} ₪ נטו, השווה לשכר הנטו ששולם.")
+        f"בדיקה: {_m(r.gross_month)} (ברוטו) − {_m(r.income_tax)} (מס הכנסה) − {_m(r.national_insurance)} "
+        f"(ביטוח לאומי) − {_m(r.health)} (ביטוח בריאות) − {_m(r.employee_pension)} (חלק העובד בפנסיה) = "
+        f"{_m(r.check_net)} ₪ נטו, השווה לשכר הנטו ששולם.")
     return lines
 
 

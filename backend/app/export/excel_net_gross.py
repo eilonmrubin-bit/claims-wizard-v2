@@ -295,19 +295,19 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
         ni_r = r
         th = row.ni_threshold
-        _cols(ws, r, f"דמי ביטוח לאומי: {pct(row.ni_reduced_rate)} עד {th:,.0f} ₪ ו-{pct(row.ni_full_rate)} מעל סכום זה",
+        _cols(ws, r, f"דמי ביטוח לאומי לחודש: {pct(row.ni_reduced_rate)} עד {th:,.0f} ₪ ו-{pct(row.ni_full_rate)} מעל סכום זה",
               [f"=MIN({x}{gross_r},{th})*{row.ni_reduced_rate}+MAX(0,{x}{gross_r}-{th})*{row.ni_full_rate}"
                for x in "BCD"], bold=True)
         r += 1
         h_r = r
-        h_label = (f"דמי ביטוח בריאות: {pct(row.health_reduced_rate)} עד {th:,.0f} ₪ ו-{pct(row.health_full_rate)} "
-                   f"מעל סכום זה" if row.residency == "resident" else "דמי ביטוח בריאות (תושב חוץ: אין)")
+        h_label = (f"דמי ביטוח בריאות לחודש: {pct(row.health_reduced_rate)} עד {th:,.0f} ₪ ו-{pct(row.health_full_rate)} "
+                   f"מעל סכום זה" if row.residency == "resident" else "דמי ביטוח בריאות לחודש (תושב חוץ: אין)")
         _cols(ws, r, h_label,
               [f"=MIN({x}{gross_r},{th})*{row.health_reduced_rate}+MAX(0,{x}{gross_r}-{th})*{row.health_full_rate}"
                for x in "BCD"], bold=True)
         r += 1
         assert r == pen_r
-        _cols(ws, r, f"חלק העובד בהפרשות לפנסיה ({pct(row.employee_pension_rate)} מהשכר ברוטו)",
+        _cols(ws, r, f"חלק העובד בהפרשות לפנסיה לחודש ({pct(row.employee_pension_rate)} מהשכר ברוטו)",
               [f"={x}{gross_r}*{row.employee_pension_rate}" for x in "BCD"], bold=True)
         r += 1
         check_r = r
@@ -323,13 +323,13 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         _text_row(ws, r, "חישוב השכר ברוטו", F_BOLD)
         r += 1
         ratio_r = r
-        _line(ws, r, f"שכר נטו המתווסף לכל ש\"ח ברוטו: (נטו ב{end_w} − נטו ב{start_w}) ÷ "
-                     f"(ברוטו ב{end_w} − ברוטו ב{start_w})",
+        _line(ws, r, f"שכר נטו המתווסף לכל ש\"ח ברוטו: (נטו ב{end_w} - נטו ב{start_w}) ÷ "
+                     f"(ברוטו ב{end_w} - ברוטו ב{start_w})",
               amount=f"=(C{check_r}-B{check_r})/(C{gross_r}-B{gross_r})")
         ws.cell(r, 4).number_format = "0.0000"
         r += 1
         miss_r = r
-        _line(ws, r, f"שכר נטו הנדרש מעל {start_w}: שכר הנטו ששולם − נטו ב{start_w}",
+        _line(ws, r, f"שכר נטו הנדרש מעל {start_w}: שכר הנטו ששולם - נטו ב{start_w}",
               amount=f"=D{net_r}-B{check_r}")
         r += 1
         add_r = r
@@ -341,9 +341,12 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
               amount=f"=B{gross_r}+D{add_r}", bold=True, fill=FILL_TOTAL)
         r += 1
         money = lambda ref: f'TEXT({ref},"#,##0.00")'
-        exercise = " & \" − \" & ".join(money(f"D{x}") for x in (gross_r, itax_r, ni_r, h_r, pen_r))
-        _text_row(ws, r, f'="בדיקה: " & {exercise} & " = " & {money(f"D{check_r}")} & " ₪ נטו, השווה לשכר הנטו ששולם."',
-                  F_BOLD, 34)
+        # every component named in parentheses, ASCII minus: the font may lack U+2212 (user, 20.12.2026)
+        parts = [(gross_r, "ברוטו"), (itax_r, "מס הכנסה"), (ni_r, "ביטוח לאומי"), (h_r, "ביטוח בריאות"),
+                 (pen_r, "חלק העובד בפנסיה")]
+        exercise = ' & " - " & '.join(f'{money(f"D{x}")} & " ({name})"' for x, name in parts)
+        _text_row(ws, r, f'="בדיקה: " & {exercise} & " = " & {money(f"D{check_r}")} & " ₪ נטו, '
+                         f'השווה לשכר הנטו ששולם."', F_BOLD, 34)
         r += 1
         unit = UNIT.get(row.input_type, "")
         # the gross-up as a percentage over the net (user, 13.12.2026)
@@ -351,6 +354,13 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
               base=row.input_amount, rate=f"=D{gross_r}/D{net_r}-1", amount=f"=B{r}*(1+C{r})", fmt_rate=FMT_PCT,
               bold=True, fill=FILL_TOTAL)
         out_r = r
+        r += 1
+        # the same on one line, with ÷, × and = (user, 20.12.2026)
+        ratio = f'TEXT(D{gross_r}/D{net_r},"0.0000")'
+        _text_row(ws, r, f'="שיעור הגילום: " & {money(f"D{gross_r}")} & " (ברוטו) ÷ " & {money(f"D{net_r}")} & '
+                         f'" (נטו) = " & {ratio} & ", כלומר השכר ברוטו גבוה מהנטו בשיעור של " & TEXT(C{out_r},"0.00%") & '
+                         f'". השכר ברוטו {unit}: " & {money(f"B{out_r}")} & " (השכר שהוזן) × " & {ratio} & '
+                         f'" = " & {money(f"D{out_r}")} & " ₪."', F_BODY, 34)
         r += 2
         # summary line
         s = summary_rows[k]
