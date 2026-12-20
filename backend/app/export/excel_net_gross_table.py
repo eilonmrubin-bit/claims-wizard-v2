@@ -230,18 +230,29 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
     return out, nums
 
 
+def _calc_span(ws, r: int, border, fill) -> None:
+    """The calc cell spans D:E; E gets the same border and fill so the merged cell looks whole."""
+    ws.merge_cells(f"D{r}:E{r}")
+    c = ws.cell(r, 5)
+    c.border = border
+    if fill is not None:
+        c.fill = fill
+
+
 def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: int, note_head: str,
                 source_note) -> tuple[int, dict]:
     """Write the table from row r; returns the next free row and each key's row."""
     # a column of its own for the row letters (user, 20.12.2026), then the table from column B
     heads = ["", "רכיב/פעולה", "שיעור הניכוי במדרגה המחושבת", "החישוב", "סכום"]
-    for col, h in enumerate(heads, start=1):
+    # every table spans A:F (user, 20.12.2026: "ברוחב זהה"): the calc takes D:E, the amount F
+    for col, h in zip((1, 2, 3, 4, 6), heads):
         c = ws.cell(r, col, h)
         c.font, c.fill, c.border, c.alignment = F_HEAD, FILL_HEAD, B_HEAD, A_CENTER
+    _calc_span(ws, r, B_HEAD, FILL_HEAD)
     ws.cell(r, note_col, note_head)
     r += 1
     at = {ln.key: r + i for i, ln in enumerate(lines)}
-    D = lambda k: f"E{at[k]}"
+    D = lambda k: f"F{at[k]}"
     formulas = {
         "taxL": lambda: "=MAX(0," + "+".join(D(k) for k in at if k.startswith("b")) + "".join(
             f"-{D(k)}" for k in ("cp", "pc") if k in at) + ")",
@@ -261,22 +272,23 @@ def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: in
         label = ln.label
         calc = _rich(ln.calc, ln.emph, ln.bold) if ln.emph else "\n".join(LRM + t for t in ln.calc.split("\n"))
         # one style for every row; only the result (the gross) bold on gold (user, 20.12.2026)
-        for col, v in enumerate((f"{letters[i]}.", label, ln.stage, calc, value), start=1):
+        for col, v in zip((1, 2, 3, 4, 6), (f"{letters[i]}.", label, ln.stage, calc, value)):
             c = ws.cell(r, col, v)
             c.font = F_BOLD if ln.bold else F_BODY
             c.border = B_TOTAL if ln.bold else B_CELL
             c.alignment = A_CENTER if col in (1, 3) else (A_RIGHT if col == 2 else A_NUM)
             if ln.fill is not None:
                 c.fill = ln.fill
-        ws.cell(r, 5).number_format = ln.fmt
+        _calc_span(ws, r, B_TOTAL if ln.bold else B_CELL, ln.fill)
+        ws.cell(r, 6).number_format = ln.fmt
         ws.cell(r, 4).alignment = A_CALC
         if ln.emph:  # the rich text sets its own weights; the cell stays regular so the check line is plain
             ws.cell(r, 4).font = F_BODY
         if ln.source:
             source_note(ws, r, ln.source)
-        lines = sum(len(part) // 36 + 1 for part in ln.calc.split("\n"))
+        lines = sum(len(part) // 42 + 1 for part in ln.calc.split("\n"))
         label_lines = len(label) // 22 + 1
-        ws.row_dimensions[r].height = max(20, 17 * max(lines, label_lines) + 6)
+        ws.row_dimensions[r].height = max(20, 16 * max(lines, label_lines) + 6)
         r += 1
     return r, at
 

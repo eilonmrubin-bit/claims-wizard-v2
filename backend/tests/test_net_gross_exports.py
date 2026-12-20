@@ -54,11 +54,12 @@ class TestExcelSheet:
         _, wb = _export_excel(_net_ssot())
         ws = wb["גילום נטו לברוטו"]
         heads = [r for r in ws.iter_rows(values_only=True)
-                 if r[1:5] == ("רכיב/פעולה", "שיעור הניכוי במדרגה המחושבת", "החישוב", "סכום")]
+                 if (r[1], r[2], r[3], r[5]) == ("רכיב/פעולה", "שיעור הניכוי במדרגה המחושבת", "החישוב", "סכום")]
         assert heads
         # column A holds only the row letters (user, 20.12.2026)
-        rows = [r[1:] for r in ws.iter_rows(values_only=True) if isinstance(r[0], str) and r[0].endswith(".")
-                and len(r[0]) <= 3 and isinstance(r[1], str)]
+        # every table spans A:F (user, 20.12.2026): the calc in D:E, the amount in F
+        rows = [(r[1], r[2], r[3], r[5]) for r in ws.iter_rows(values_only=True) if isinstance(r[0], str)
+                and r[0].endswith(".") and len(r[0]) <= 3 and isinstance(r[1], str)]
         # the calc reads left to right: every line opens with a left-to-right mark (user, 20.12.2026)
         assert all(line.startswith("\u200e") for r in rows if isinstance(r[2], str) for line in r[2].split("\n"))
         rows = [(r[0], r[1], r[2].replace("\u200e", "") if isinstance(r[2], str) else r[2], *r[3:]) for r in rows]
@@ -94,7 +95,7 @@ class TestExcelSheet:
 
     def test_rules_in_user_wording(self):
         """User, 15.12.2026: the rules and assumptions above the calculation, in their wording;
-        item i, the NI status, marital status and credit points from the case."""
+        item i, the NI status and credit points from the case; no marital status line (user, 20.12.2026)."""
         _, wb = _export_excel(_net_ssot())
         texts = [c.value for row in wb["גילום נטו לברוטו"].iter_rows(max_row=20) for c in row if isinstance(c.value, str)]
         joined = "\n".join(texts)
@@ -106,9 +107,10 @@ class TestExcelSheet:
         assert any(t.startswith("i.  שכר הנטו החודשי של התובע חושב לפי שכרו היומי נטו") and "× 52 שבועות ÷ 12 חודשים" in t
                    for t in texts)
         assert any(t.startswith("ii.  בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל") for t in texts)
-        for line in ("vii.  מעמד התובע לעניין ביטוח לאומי – תושב חוץ;", "viii.  מצב משפחתי – [מצב משפחתי];",
-                     "ix.  נקודות זיכוי – ללא;", "x.  לצרכי החישוב חולק שיעור המס שהתקבל ב-12."):
+        for line in ("vii.  מעמד התובע לעניין ביטוח לאומי – תושב חוץ;",
+                     "viii.  נקודות זיכוי – ללא;", "ix.  לצרכי החישוב חולק שיעור המס שהתקבל ב-12."):
             assert line in texts
+        assert "מצב משפחתי" not in joined
         # no case law in the sheet (it moved to the in-app library)
         assert "3393-02-17" not in joined
 
@@ -135,7 +137,7 @@ class TestExcelSheet:
                            check=True, capture_output=True, timeout=120)
             ws = load_workbook(out / "in.xlsx", data_only=True)["גילום נטו לברוטו"]
             rows = list(ws.iter_rows(values_only=True))
-            gross = [row[4] for row in rows if row[1] == "שכר ברוטו"]
+            gross = [row[5] for row in rows if row[1] == "שכר ברוטו"]
             stated = [float(str(row[3]).split("בדיקה: ")[1].split(" ")[0].replace(",", "")) for row in rows
                       if row[1] == "שכר ברוטו"]
             assert gross and len(gross) == len(stated)

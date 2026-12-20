@@ -11,6 +11,8 @@ it leaves the net.
 
 from __future__ import annotations
 
+from copy import copy
+
 from openpyxl.worksheet.pagebreak import Break
 
 from openpyxl.cell.rich_text import CellRichText, TextBlock
@@ -20,9 +22,9 @@ from openpyxl.utils import get_column_letter
 
 from .layout import (
     FONT_NAME, A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BODY, F_BOLD, F_HEAD, F_NOTE, F_TITLE,
-    FILL_FINAL, FILL_HEAD, FILL_MISSING, FILL_TOTAL, FMT_MONEY, FMT_PCT, Ctx, parties_cell, setup_print,
+    FILL_FINAL, FILL_HEAD, FILL_TOTAL, FMT_MONEY, FMT_PCT, Ctx, parties_cell, setup_print,
 )
-from .net_gross import MARITAL, RATES_HEADS, RATES_INTRO, RESIDENCY, credits_sentence, UNIT, gross_up_rows, pct, rate_tables, span_txt
+from .net_gross import RATES_HEADS, RATES_INTRO, RESIDENCY, credits_sentence, UNIT, gross_up_rows, pct, rate_tables, span_txt
 from .excel_net_gross_sources import SHEET as SOURCES_SHEET, build_sources_sheet
 from .excel_net_gross_table import lines_of, write_table
 from .salary_sheet import _claim_start
@@ -30,10 +32,10 @@ from .salary_sheet import _claim_start
 SHEET = "גילום נטו לברוטו"
 FMT_PCT3 = "0.000%"
 
-WIDTHS = [5, 30, 18, 40, 16, 42]  # A = row letters (user, 20.12.2026); D = the calc, wide
+WIDTHS = [5, 30, 18, 22, 22, 16, 42]  # A = row letters; every table spans A:F (user, 20.12.2026); G = notes
 # the wage's kind, for the summary columns and the gross-up line (user, 20.12.2026)
 KIND = {"hourly": "שעתי", "daily": "יומי", "monthly": "חודשי", "per_shift": "למשמרת"}
-NOTE_COL = 6  # the explanations, outside the table (user, 20.12.2026)
+NOTE_COL = 7  # the explanations, outside the table (user, 20.12.2026)
 
 
 # The calculation rules, in the user's own wording (15.12.2026); the case's data fill items i, vi-viii
@@ -74,7 +76,6 @@ def assumption_items(rows, personal: dict) -> list[str]:
     the net actually paid, claimed rights stay out (user, 20.12.2026; the rulings are in the
     sources tab, never in this sheet)."""
     from .claim_periods import num
-    marital = MARITAL.get(personal.get("marital_status") or "") or "[מצב משפחתי]"
     pension = any(r.employee_pension_rate > 0 for r in rows)
     pts = {r.credit_points for r in rows}
     if len(pts) > 1:
@@ -96,7 +97,6 @@ def assumption_items(rows, personal: dict) -> list[str]:
          "לא נוכה זיכוי בגין הפרשות לפנסיה, שכן חלק העובד בהפרשות לפנסיה אינו נכלל בגילום;"),
         "לתובע לא היו הכנסות נוספות מלבד שכרו מהנתבעת;",
         f"מעמד התובע לעניין ביטוח לאומי – {RESIDENCY.get(rows[0].residency, '')};",
-        f"מצב משפחתי – {marital};",
         f"נקודות זיכוי – {points};",
         "לצרכי החישוב חולק שיעור המס שהתקבל ב-12.",
     ]
@@ -108,9 +108,14 @@ DATA_SOURCES = (
 )
 
 
+LINE_CHARS = 108  # characters of David 12 in a line across A:F
+
+
 def _height(text: str) -> int:
-    """Row height for a merged paragraph across the sheet (~95 characters a line)."""
-    return 17 * (len(text) // 95 + 1) + 4
+    """Row height for a paragraph across A:F: the same 16 points a line everywhere, so the spacing
+    between lines is even (user, 20.12.2026)."""
+    lines = sum(-(-len(part) // LINE_CHARS) or 1 for part in str(text).split("\n"))
+    return 16 * lines + 5
 
 
 def _segment(row):
@@ -190,20 +195,39 @@ def _text_row(ws, r: int, text: str, font=F_BODY, height: int | None = None) -> 
     c = ws.cell(r, 1, text)
     c.font = font
     c.alignment = A_RIGHT
-    if height:
-        ws.row_dimensions[r].height = height
+    # a formula's text is unknown here: it keeps the given height
+    ws.row_dimensions[r].height = height if (height and (font is F_TITLE or str(text).startswith("="))) \
+        else _height(text)
 
 
-def _wide_first(ws, r: int) -> None:
-    """Tables other than the derivation table: their first column spans A:B (A = the letters column)."""
+TABLE_COLS = {4: (1, 3, 4, 5), 5: (1, 3, 4, 5, 6)}  # the first column spans A:B; with 4, the last spans E:F
+
+
+def _table_row(ws, r: int, values, style) -> None:
+    """A row of the summary or rates tables across A:F, like the derivation table (user, 20.12.2026)."""
+    cols = TABLE_COLS[len(values)]
     ws.merge_cells(f"A{r}:B{r}")
+    if len(values) == 4:
+        ws.merge_cells(f"E{r}:F{r}")
+    for k, (col, v) in enumerate(zip(cols, values)):
+        c = ws.cell(r, col, v)
+        style(c, k)
+        twin = {1: 2, 5: 6}.get(col) if (col == 1 or len(values) == 4) else None
+        if twin:
+            t = ws.cell(r, twin)
+            t.border, t.fill = copy(c.border), copy(c.fill)
+
+
+def _head_style(c, k) -> None:
+    c.font, c.fill, c.border, c.alignment = F_HEAD, FILL_HEAD, B_HEAD, A_CENTER
 
 
 def _line(ws, r: int, label: str, base=None, rate=None, amount=None, *, fmt_base=FMT_MONEY,
           fmt_rate=FMT_PCT, bold=False, fill=None, note=None) -> None:
     label = _paren_break(label)
     # column A is the letters column of the derivation table: empty here
-    for col, val in enumerate((None, label, base, rate, amount), start=1):
+    ws.merge_cells(f"D{r}:E{r}")
+    for col, val in zip((1, 2, 3, 4, 5, 6), (None, label, base, rate, None, amount)):
         c = ws.cell(r, col, val)
         c.font = F_BOLD if bold else F_BODY
         c.border = B_TOTAL if bold else B_CELL
@@ -212,7 +236,7 @@ def _line(ws, r: int, label: str, base=None, rate=None, amount=None, *, fmt_base
             c.number_format = fmt_base
         if col == 4 and val is not None:
             c.number_format = fmt_rate
-        if col == 5 and val is not None:
+        if col == 6 and val is not None:
             c.number_format = FMT_MONEY
         if fill is not None:
             c.fill = fill
@@ -248,8 +272,6 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         _text_row(ws, r, f"{roman}.  {text}", F_BODY, _height(text))
         c = ws.cell(r, 1)
         c.alignment = c.alignment.copy(indent=3)
-        if "[מצב משפחתי]" in text:
-            c.fill = FILL_MISSING
         r += 1
     r += 1
     # Summary table: one line a period, linked to the block below
@@ -262,13 +284,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     unit_net, unit_gross = (f"שכר {kind} נטו", f"שכר {kind} ברוטו") if kind else \
         ("השכר נטו לפי סוג השכר", "השכר ברוטו לפי סוג השכר")
     heads = ["תקופה", unit_net, "שכר חודשי נטו", "שכר חודשי ברוטו", unit_gross]
-    _wide_first(ws, r)
-    for col, h in enumerate(heads, start=1):
-        c = ws.cell(r, col + (col > 1), h)
-        c.font = F_HEAD
-        c.fill = FILL_HEAD
-        c.border = B_HEAD
-        c.alignment = A_CENTER
+    _table_row(ws, r, heads, _head_style)
     r += 1
     summary_rows = {}
     for k, row in enumerate(rows):
@@ -289,31 +305,27 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         note = credits_sentence(None, top.employee_pension_rate > 0, RESIDENCY.get(top.residency, top.residency))
     end = "הכל כמפורט בטבלה שלהלן:" if len(tables) == 1 else "הכל כמפורט בטבלאות שלהלן:"
     intro = f"{RATES_INTRO} {note}\n{end}"
-    _text_row(ws, r, intro, F_BODY, _height(intro) + 18)
+    _text_row(ws, r, intro, F_BODY)
     r += 1
     r += 1
     for t in tables:
         _heading(ws, r, t.title)
         r += 1
         heads = RATES_HEADS if t.pension else RATES_HEADS[:-1]
-        _wide_first(ws, r)
-        for col, h in enumerate(heads, start=1):
-            c = ws.cell(r, col + (col > 1), h)
-            c.font, c.fill, c.border, c.alignment = F_HEAD, FILL_HEAD, B_HEAD, A_CENTER
+        _table_row(ws, r, heads, _head_style)
         r += 1
         for b in t.bands:
             rng = f"מעל {b.low:,.0f}" if b.high is None else f"{b.low:,.0f} עד {b.high:,.0f}"
             health = pct(b.health) if b.health else "אין"
             vals = (rng, pct(b.tax), pct(b.ni), health) + ((pct(b.pension),) if t.pension else ())
-            _wide_first(ws, r)
-            for col, v in enumerate(vals, start=1):
-                c = ws.cell(r, col + (col > 1), v)
-                # every band shown is one the wage passes through (pale); the top one, where the
-                # wage ends, darker and bold (user, 20.12.2026)
-                c.font = F_BOLD if b.plaintiff else F_BODY
+            # every band shown is one the wage passes through (pale); the top one, where the
+            # wage ends, darker and bold (user, 20.12.2026)
+            def band_style(c, k, top=b.plaintiff):
+                c.font = F_BOLD if top else F_BODY
                 c.border = B_CELL
                 c.alignment = A_CENTER
-                c.fill = FILL_FINAL if b.plaintiff else FILL_TOTAL
+                c.fill = FILL_FINAL if top else FILL_TOTAL
+            _table_row(ws, r, vals, band_style)
             r += 1
         r += 1
     for k, row in enumerate(rows):
@@ -327,7 +339,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         src_tax = f"מדרגות המס {y} – רשות המסים, לשונית \"{SOURCES_SHEET}\" {R_TAX}"
         src_ni = (f"שיעורים ותקרה {y} – המוסד לביטוח לאומי; {RESIDENCY.get(row.residency, '')} – הנחה vii לעיל")
         src = {"paid": "נתוני התובע; הנחה i לעיל", "tax": src_tax,
-               "points": f"{R_POINTS}; שווי נקודה {y} – רשות המסים; מספר הנקודות – הנחה ix לעיל",
+               "points": f"{R_POINTS}; שווי נקודה {y} – רשות המסים; מספר הנקודות – הנחה viii לעיל",
                "pcredit": f"{R_PCREDIT}; הנחה v לעיל", "ni": f"{R_NI}; {src_ni}", "health": f"{R_HEALTH}; {src_ni}",
                "pension": f"{R_PENSION}; הנחה iii לעיל"}
         # The derivation table in the user's layout (20.12.2026), see excel_net_gross_table
@@ -353,29 +365,29 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         unit = UNIT.get(row.input_type, "")
         # the gross-up as a percentage over the net (user, 13.12.2026)
         _line(ws, r, f"שכר {KIND.get(row.input_type, '')} נטו, בתוספת שיעור הגילום",
-              base=row.input_amount, rate=f"=E{gross_r}/E{net_r}-1", amount=f"=C{r}*(1+D{r})", fmt_rate=FMT_PCT,
+              base=row.input_amount, rate=f"=F{gross_r}/F{net_r}-1", amount=f"=C{r}*(1+D{r})", fmt_rate=FMT_PCT,
               bold=True, fill=FILL_FINAL,
               note=_note(f"שכר {KIND.get(row.input_type, '')} נטו × (1 + שיעור הגילום); שיעור הגילום: השכר ברוטו ÷ השכר נטו - 1"))
         out_r = r
         r += 1
         # the same on one line, with ÷, × and = (user, 20.12.2026)
-        ratio = f'TEXT(E{gross_r}/E{net_r},"0.0000")'
-        _text_row(ws, r, f'="שיעור הגילום: " & {money(f"E{gross_r}")} & " (ברוטו) ÷ " & {money(f"E{net_r}")} & '
+        ratio = f'TEXT(F{gross_r}/F{net_r},"0.0000")'
+        _text_row(ws, r, f'="שיעור הגילום: " & {money(f"F{gross_r}")} & " (ברוטו) ÷ " & {money(f"F{net_r}")} & '
                          f'" (נטו) = " & {ratio} & ", כלומר השכר ברוטו גבוה מהנטו בשיעור של " & TEXT(D{out_r},"0.00%") & '
                          f'". השכר ברוטו {unit}: " & {money(f"C{out_r}")} & " (שכר {KIND.get(row.input_type, "")} נטו) × " & {ratio} & '
-                         f'" = " & {money(f"E{out_r}")} & " ₪."', F_BODY, 34)
+                         f'" = " & {money(f"F{out_r}")} & " ₪."', F_BODY, 34)
         r += 2
         # summary line
         s = summary_rows[k]
-        vals = [f"{k + 1}. {span_txt(row)}", f"=C{out_r}", f"=E{net_r}", f"=E{gross_r}", f"=E{out_r}"]
-        _wide_first(ws, s)
-        for col, v in enumerate(vals, start=1):
-            c = ws.cell(s, col + (col > 1), v)
+        vals = [f"{k + 1}. {span_txt(row)}", f"=C{out_r}", f"=F{net_r}", f"=F{gross_r}", f"=F{out_r}"]
+
+        def sum_style(c, i):
             c.font = F_BODY
             c.border = B_CELL
-            c.alignment = A_RIGHT if col == 1 else A_NUM
-            if col > 1:
+            c.alignment = A_RIGHT if i == 0 else A_NUM
+            if i:
                 c.number_format = FMT_MONEY
+        _table_row(ws, s, vals, sum_style)
         for col in (3, 6):
             ws.cell(s, col).number_format = f'#,##0.00 "{unit}"' if unit else FMT_MONEY
     _heading(ws, r, "מקורות נורמטיביים (המספרים בסוגריים המרובעים בעמודת ההסבר):")
@@ -386,7 +398,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     _text_row(ws, r, DATA_SOURCES, F_NOTE, 34)
     r += 1
     _text_row(ws, r, "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.", F_NOTE)
-    ws.print_area = f"A1:F{r}"
+    ws.print_area = f"A1:G{r}"
     setup_print(ws, False, ctx, "גילום נטו לברוטו", ctx.prefix, label if ctx.appendix_letter else None)
     build_sources_sheet(wb, ctx, rows)  # copies of the official tables, next tab (user, 20.12.2026)
     return True
