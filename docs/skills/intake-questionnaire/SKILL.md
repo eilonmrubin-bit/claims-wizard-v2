@@ -59,7 +59,7 @@ time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
 | שאלה | שדה |
 |---|---|
 | full_name | personal_details.first_name (מילה ראשונה) + last_name (השאר) |
-| id_number, birth_year | personal_details |
+| id_number, birth_year, marital_status | personal_details (מצב משפחתי: כיום לתצוגה בלבד, net-to-gross/SKILL.md) |
 | settlement = כן | personal_details.residency = "area" |
 | gender | claim_document.plaintiff_gender |
 | residence, job_title | claim_document.plaintiff_residence, job_title |
