@@ -10,6 +10,8 @@ import { formatCurrency } from './format';
 function describeOptions(o: AlternativeOptions): string[] {
   const lines: string[] = [];
   if (o.net_as_gross) lines.push('שכר שהוזן כנטו נחשב כברוטו, בלי גילום לברוטו.');
+  else if (o.employee_pension === 'with') lines.push('הגילום לברוטו כולל את חלק העובד בהפרשות לפנסיה.');
+  else if (o.employee_pension === 'without') lines.push('הגילום לברוטו אינו כולל את חלק העובד בהפרשות לפנסיה.');
   if (o.hourly_basis === 'actual_hours') lines.push('שעות נוספות: הערך השעתי לפי כל השעות שעבד העובד בחודש.');
   if (o.claim_scope === 'premium_only') lines.push('שעות נוספות: נתבעת התוספת בלבד.');
   if (o.monthly_ot_cap != null) lines.push(`שעות נוספות: עד ${o.monthly_ot_cap} שעות נוספות בחודש.`);

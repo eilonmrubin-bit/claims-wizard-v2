@@ -24,7 +24,9 @@ from app.modules.net_to_gross import gross_up, monthly_net_basis, to_record
 
 # Net → gross: the employee pension contribution is part of the gross-up
 # as if it were part of the wage, shown in the calculation (user decision 13.12.2026)
-INCLUDE_EMPLOYEE_PENSION = True
+# The employee pension share is grossed up only when the payslips were fictitious: then the
+# claim says the employer took it on (user, 20.12.2026; before: always, 13.12.2026). The
+# pipeline decides (include_employee_pension_for); the alternative calculation can override.
 # The fixed gross-up the user may choose per case instead of the bracket gross-up
 # (user, 13.12.2026: "net + 12%", the office's practice before PR 159)
 FIXED_NET_TO_GROSS = Decimal("1.12")
@@ -544,6 +546,7 @@ def process_period_month_record(
     industry_min_source: str = "tariff",
     pattern_weekly_hours: Decimal = Decimal("0"),
     residency: str = "non_resident",
+    include_employee_pension: bool = False,
     credit_points: Decimal = Decimal("0"),
     net_to_gross_method: str = "brackets",
     birth_year: int | None = None,
@@ -578,7 +581,7 @@ def process_period_month_record(
     elif input_net_or_gross == NetOrGross.NET:
         net_month = monthly_net_basis(input_amount, input_type.value, pattern_weekly_hours,
                                       avg_per_day, avg_per_shift)
-        gu = gross_up(net_month, target_date, residency, credit_points, INCLUDE_EMPLOYEE_PENSION)
+        gu = gross_up(net_month, target_date, residency, credit_points, include_employee_pension)
         ratio = gu.ratio
         gross_amount = input_amount * ratio
     else:

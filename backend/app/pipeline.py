@@ -862,6 +862,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         # Step 4: Salary Conversion
         alt = ssot.input.alternative
         net_as_gross = bool(alt and alt.net_as_gross)
+        with_pension = include_employee_pension_for(ssot.input)
         if ssot.period_month_records and ssot.effective_periods:
             # Build lookup for effective_period by id
             ep_lookup = {ep.id: ep for ep in ssot.effective_periods}
@@ -896,6 +897,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         industry_min_source="cleaning" if cleaning else "tariff",
                         pattern_weekly_hours=pattern_scopes.get(ep.work_pattern_id, (Decimal("0"), None))[0],
                         residency=ssot.input.personal_details.residency,
+                        include_employee_pension=with_pension,
                         credit_points=_credit_points_for(ssot, pmr.month[0]),
                         net_to_gross_method=ssot.input.personal_details.net_to_gross_method,
                         birth_year=ssot.input.personal_details.birth_year or None,
@@ -2020,3 +2022,16 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             ],
         )
         return PipelineResult(success=False, error=error)
+
+
+def include_employee_pension_for(inp) -> bool:
+    """Whether a net wage's gross-up includes the employee pension share (net-to-gross SKILL,
+    user 20.12.2026): only when the payslips were fictitious, unless the alternative
+    calculation says "with" / "without"."""
+    alt = inp.alternative
+    choice = alt.employee_pension if alt else "auto"
+    if choice in ("with", "without"):
+        return choice == "with"
+    cd = inp.claim_document
+    payslips = "none" if cd.work_permit == "without" else cd.payslips
+    return payslips == "fictitious"

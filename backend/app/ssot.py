@@ -301,6 +301,9 @@ class AlternativeInput:
     hourly_basis: str = "legal"          # overtime: "legal" | "actual_hours"
     claim_scope: str = "legal"           # overtime: "legal" | "premium_only"
     monthly_ot_cap: Decimal | None = None  # overtime: None = all hours; 0 < N <= 60 (amendment 24)
+    # net-to-gross: the employee pension share in the gross-up (user, 20.12.2026):
+    # "auto" = by the payslips fact (fictitious → included) | "with" | "without"
+    employee_pension: str = "auto"
 
 
 @dataclass

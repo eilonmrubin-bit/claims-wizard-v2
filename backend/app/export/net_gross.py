@@ -222,6 +222,7 @@ class RateTable:
     title: str
     bands: list[RateBand]
     note: str
+    pension: bool = True   # the employee pension share is in the gross-up
 
 
 def rate_tables(rows: list[GrossUpRow]) -> list[RateTable]:
@@ -258,8 +259,11 @@ def rate_tables(rows: list[GrossUpRow]) -> list[RateTable]:
         first, last = min(r.first for r in rs), max(r.last for r in rs)
         span = month_txt(first) if first == last else f"{month_txt(first)}–{month_txt(last)}"
         cp = top.credit_points
-        note = ("השיעור בכל שורה חל רק על החלק של השכר שבתוך אותו טווח. מהמס מנוכים זיכוי של 35% מחלק העובד "
-                f"בפנסיה ונקודות זיכוי ({'אין' if not cp else f'{cp:g} נקודות'}). מעמד התובע לעניין ביטוח לאומי: "
-                f"{RESIDENCY.get(top.residency, top.residency)}.")
-        out.append(RateTable(f"שנת המס {key[0]} ({span})", bands, note))
+        pension = top.employee_pension_rate > 0
+        credits = (f"זיכוי של 35% מחלק העובד בפנסיה ונקודות זיכוי ({'אין' if not cp else f'{cp:g} נקודות'})"
+                   if pension else f"נקודות זיכוי ({'אין' if not cp else f'{cp:g} נקודות'})")
+        note = ("כל השורות הן מדרגות ששכר התובע עובר בהן; המדרגה העליונה, שבה מסתיים שכרו, בצבע כהה ומודגשת. "
+                f"השיעור בכל שורה חל רק על החלק של השכר שבתוך אותו טווח. מהמס מנוכים {credits}. "
+                f"מעמד התובע לעניין ביטוח לאומי: {RESIDENCY.get(top.residency, top.residency)}.")
+        out.append(RateTable(f"שנת המס {key[0]} ({span})", bands, note, pension))
     return out

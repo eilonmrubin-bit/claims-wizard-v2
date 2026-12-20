@@ -72,6 +72,7 @@ def assumption_items(rows, personal: dict) -> list[str]:
     sources tab, never in this sheet)."""
     from .claim_periods import num
     marital = MARITAL.get(personal.get("marital_status") or "") or "[מצב משפחתי]"
+    pension = any(r.employee_pension_rate > 0 for r in rows)
     pts = {r.credit_points for r in rows}
     if len(pts) > 1:
         points = "לפי שנת המס, כמפורט בתחשיב התקופתי"
@@ -83,9 +84,13 @@ def assumption_items(rows, personal: dict) -> list[str]:
         ("בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל, לרבות השכר הרגיל ששולם בעד שעות העבודה הנוספות. "
          "הזכויות הנתבעות, לרבות גמול השעות הנוספות שלא שולם, אינן נכללות בבסיס הגילום, שכן הן נתבעות "
          "בערכי ברוטו והמס בגינן ינוכה במועד תשלומן (ראו בלשונית \"מקורות לגילום\");"),
-        "השכר ברוטו כולל את חלק העובד בהפרשות לפנסיה (כחלק משכרו), ואינו כולל הטבות, שווי או רכיבים שאינם שכר;",
+        # the employee pension share only with fictitious payslips (user, 20.12.2026)
+        ("השכר ברוטו כולל את חלק העובד בהפרשות לפנסיה (כחלק משכרו), ואינו כולל הטבות, שווי או רכיבים שאינם שכר;"
+         if pension else
+         "השכר ברוטו אינו כולל את חלק העובד בהפרשות לפנסיה, ואינו כולל הטבות, שווי או רכיבים שאינם שכר;"),
         "הפרשות המעסיק לפנסיה ולפיצויים אינן חלק מהשכר ברוטו;",
-        "מהמס נוכה זיכוי בשיעור 35% מחלק העובד בהפרשות לפנסיה (סעיף 45א לפקודת מס הכנסה).",
+        ("מהמס נוכה זיכוי בשיעור 35% מחלק העובד בהפרשות לפנסיה (סעיף 45א לפקודת מס הכנסה)." if pension else
+         "לא נוכה זיכוי בגין הפרשות לפנסיה, שכן חלק העובד בהפרשות לפנסיה אינו נכלל בגילום;"),
         "לתובע לא היו הכנסות נוספות מלבד שכרו מהנתבעת;",
         f"מעמד התובע לעניין ביטוח לאומי – {RESIDENCY.get(rows[0].residency, '')};",
         f"מצב משפחתי – {marital};",
@@ -282,20 +287,23 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     for t in rate_tables(rows):
         _text_row(ws, r, t.title, F_BOLD)
         r += 1
-        for col, h in enumerate(RATES_HEADS, start=1):
+        heads = RATES_HEADS if t.pension else RATES_HEADS[:-1]
+        for col, h in enumerate(heads, start=1):
             c = ws.cell(r, col, h)
             c.font, c.fill, c.border, c.alignment = F_HEAD, FILL_HEAD, B_HEAD, A_CENTER
         r += 1
         for b in t.bands:
             rng = f"מעל {b.low:,.0f}" if b.high is None else f"{b.low:,.0f} עד {b.high:,.0f}"
             health = pct(b.health) if b.health else "אין"
-            for col, v in enumerate((rng, pct(b.tax), pct(b.ni), health, pct(b.pension)), start=1):
+            vals = (rng, pct(b.tax), pct(b.ni), health) + ((pct(b.pension),) if t.pension else ())
+            for col, v in enumerate(vals, start=1):
                 c = ws.cell(r, col, v)
+                # every band shown is one the wage passes through (pale); the top one, where the
+                # wage ends, darker and bold (user, 20.12.2026)
                 c.font = F_BOLD if b.plaintiff else F_BODY
                 c.border = B_CELL
                 c.alignment = A_CENTER
-                if b.plaintiff:
-                    c.fill = FILL_TOTAL
+                c.fill = FILL_FINAL if b.plaintiff else FILL_TOTAL
             r += 1
         _text_row(ws, r, t.note, F_NOTE, _height(t.note))
         r += 2
@@ -359,10 +367,16 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         per = (n_hi - n_lo) / (hi_v - lo_v)
         miss = paid - n_lo
         add = miss / per
-        general = (f"השכר ברוטו החודשי בתקופה זו הוא {lo_v + add:,.2f} ₪. כדי למצוא אותו מאתרים תחילה טווח של שכר "
-                   f"ברוטו שבו אף שיעור ניכוי אינו משתנה, לא במס הכנסה ולא בביטוח לאומי. בתקופה זו הטווח הוא "
-                   f"{lo_v:,.2f} ₪ עד {hi_v:,.2f} ₪. בתוך טווח כזה כל שקל ברוטו נוסף מוסיף לנטו אותו סכום, ולכן "
-                   f"אפשר לחשב את הברוטו במדויק. להלן מאיפה באים גבולות הטווח, ואיך חושב השכר ברוטו:")
+        # the user's terms (20.12.2026): the plaintiff's tax brackets, found by the net he was paid
+        # (no circularity: the net at each bracket bound is computed first)
+        top_w = "המדרגה" if bracket else "התחום"
+        general = (f"השכר ברוטו החודשי בתקופה זו הוא {lo_v + add:,.2f} ₪. כדי למצוא אותו מאתרים את מדרגות המס "
+                   f"הרלוונטיות לתובע בשנת {y}, בהתאם לשכרו בפועל (כמפורט בטבלה דלעיל). שכרו עובר במדרגות "
+                   f"הנמוכות ומגיע עד {top_w} שבין {lo_v:,.2f} ₪ ל-{hi_v:,.2f} ₪ ברוטו. לשם כך אין צורך לדעת מראש "
+                   f"את הברוטו: מחשבים כמה נטו נשאר בכל גבול, ובודקים בין אילו גבולות נמצא הנטו ששולם בפועל. "
+                   f"ב-{lo_v:,.2f} ₪ ברוטו נשארים {n_lo:,.2f} ₪ נטו, וב-{hi_v:,.2f} ₪ ברוטו נשארים {n_hi:,.2f} ₪ נטו; "
+                   f"הנטו ששולם, {paid:,.2f} ₪, נמצא ביניהם. בתוך {top_w} הזה כל שקל ברוטו נוסף מוסיף לנטו אותו "
+                   f"סכום, ולכן אפשר לחשב את הברוטו במדויק. להלן מאיפה באים הגבולות, ואיך חושב השכר ברוטו:")
         gross_txt = (f"בתחילת הטווח ({lo_v:,.2f} ₪ ברוטו) נשאר נטו של {n_lo:,.2f} ₪, ובסופו ({hi_v:,.2f} ₪ ברוטו) "
                      f"נשאר נטו של {n_hi:,.2f} ₪ (שורה {let['net']} בטבלה). לכן כל שקל ברוטו מוסיף "
                      f"({n_hi:,.2f} - {n_lo:,.2f}) ÷ ({hi_v:,.2f} - {lo_v:,.2f}) = {per:.4f} ₪ נטו. "

@@ -245,6 +245,7 @@ SSOT.input {
   alternative: {                         // null = החישוב הרגיל (התביעה). נבחר בסרגל הצדדי בתוצאות,
                                          // לא נשמר, לא לכתב התביעה ולא לנספח (overtime-calculation/SKILL.md)
     net_as_gross: bool                   // שכר נטו נחשב כברוטו, בלי גילום (salary-conversion/SKILL.md)
+    employee_pension: "auto" | "with" | "without"  // חלק העובד בפנסיה בגילום: auto = לפי התלושים (פיקטיביים → כולל) (net-to-gross/SKILL.md)
     hourly_basis: "legal" | "actual_hours"
     claim_scope: "legal" | "premium_only"
     monthly_ot_cap: decimal?             // null = כל השעות; 0 < N <= 60

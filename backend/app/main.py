@@ -313,6 +313,7 @@ def _parse_alternative(raw: Any):
         cap = None
     return AlternativeInput(
         net_as_gross=raw.get("net_as_gross") is True,
+        employee_pension=raw.get("employee_pension") if raw.get("employee_pension") in ("with", "without") else "auto",
         hourly_basis="actual_hours" if raw.get("hourly_basis") == "actual_hours" else "legal",
         claim_scope="premium_only" if raw.get("claim_scope") == "premium_only" else "legal",
         monthly_ot_cap=min(cap, Decimal("60")) if cap is not None else None,

@@ -308,6 +308,8 @@ export type ClaimScope = 'legal' | 'premium_only';
 /** The alternative calculation, chosen in the results side panel (never saved, never the claim) */
 export interface AlternativeOptions {
   net_as_gross: boolean;
+  /** the employee pension share in the gross-up: by the payslips fact (fictitious → with), or forced */
+  employee_pension: 'auto' | 'with' | 'without';
   hourly_basis: 'legal' | 'actual_hours';
   claim_scope: 'legal' | 'premium_only';
   monthly_ot_cap: number | null;

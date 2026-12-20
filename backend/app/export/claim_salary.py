@@ -29,7 +29,7 @@ from app.export.claim_periods import (  # noqa: F401  (E, EMPH_* re-exported)
 )
 
 
-from app.export.claim_net_gross import AGREEMENT, calc_ref, is_fixed, net_basis, ref as gross_up_ref  # noqa: E402
+from app.export.claim_net_gross import agreement, calc_ref, is_fixed, net_basis, ref as gross_up_ref  # noqa: E402
 
 
 def money3(x: float) -> str:
@@ -240,7 +240,7 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         # wage and the gross values; only the gross values are emphasised
         basis = (f"לצרכי התביעה יבסס התובע תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך "
                  f"הוספת 12% משכר זה וכן {clause}." if fixed else
-                 f"{AGREEMENT}, משכך, לצרכי התביעה יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו "
+                 f"{agreement(records)}, משכך, לצרכי התביעה יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו "
                  f"שקיבל לשכר ברוטו בדרך של גילום, וכן {clause}, {calc_ref(gross_up_letter)}.")
         lead_net = ([f"עמד שכרו השעתי של התובע על {money3(amt / unit_h)} ₪ נטו לשעה"]
                     if typ in ("daily", "per_shift") else [])
