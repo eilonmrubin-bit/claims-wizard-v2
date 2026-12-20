@@ -47,7 +47,7 @@ grand_total = Σ pension_M
 |--------------|-------------------|-------|
 | general      | always            | 6.5%  |
 | agriculture  | always            | 6.5%  |
-| metal, wood, wood_large, garages, gardening, halls | always | 6.5% — the general pension order is higher than these orders' employer rate (metal, garages 6%; wood no clause) (user decision 11.12.2026) | Halls §55: 6% employer + 6% severance after 12 months (immediately for a worker already insured) → the general order is higher.
+| metal, metal_large, wood, wood_large, garages, gardening, halls | always | 6.5% — the general pension order is higher than these orders' employer rate (metal, garages 6%; wood no clause) (user decision 11.12.2026) | Halls §55: 6% employer + 6% severance after 12 months (immediately for a worker already insured) → the general order is higher.
 | cleaning     | always            | 7.5%  |
 | construction | before 2018-01-01 | 6.0%  |
 | construction | 2018-01-01 – 2018-06-30 | 6.5%  |
@@ -93,6 +93,7 @@ pension_M = (base_value + additions) × eligible_fraction(M)
 | Industry | Pension from | Source |
 |---|---|---|
 | general, wood, wood_large | general rule (6 months; day one if insured at start) | general order §6(ה); wood orders have no pension clause |
+| metal_large | day one; first 6 months of an uninsured worker at 6% | industry pension order 2006 §12(ה) (CA 7035/2005, Y.P. 5525 p.3105), user 20.12.2026 |
 | halls | general rule | halls order §50: 12-month waiting (immediately if insured) → the general order is better |
 | construction | day one | construction order 2015 (Y.P. 7134) "מיום תחילת עבודתו", also under 21 |
 | cleaning | day one | cleaning order 2014 §9 (Kol Zchut: "מהיום הראשון לעבודתם, גם אם לא היו מבוטחים") |
@@ -118,7 +119,8 @@ The general order covers a worker from **age 21 (a woman from 20)**. That age is
 
 | Industry | Minimum age |
 |---|---|
-| general, halls, wood, wood_large (and metal with more than 20 workers = general) | 21 men / 20 women (halls §50 states it explicitly) |
+| general, halls, wood, wood_large | 21 men / 20 women (halls §50 states it explicitly) |
+| metal_large (metal >20 workers) | 18 (industry pension order 2006 §4) |
 | metal | 18 (the order's definition of "עובד") |
 | construction, cleaning, agriculture, gardening, garages | none |
 
@@ -140,7 +142,7 @@ The claim does not cite case law (user, 17.12.2026). The principle and the rulin
 
 ## §Wage Ceiling (תקרת שכר) — user decision 17.12.2026
 
-The general pension order insures the wage up to the average wage in the economy (National Insurance Law §2, "קצבאות" column, published by the NII every 1 January; data/average_wage.csv, 2006–2026). It applies only in the industries governed by the general order (general, halls, wood, wood_large, metal >20 → general). Industry orders that insure from the first day (construction, cleaning, agriculture, gardening, metal, garages) have no ceiling.
+The general pension order insures the wage up to the average wage in the economy (National Insurance Law §2, "קצבאות" column, published by the NII every 1 January; data/average_wage.csv, 2006–2026). It applies only in the industries governed by the general order (general, halls, wood, wood_large). Industry orders that insure from the first day (construction, cleaning, agriculture, gardening, metal, garages) have no ceiling. Metal >20 workers (`metal_large`, industry pension order 2006 §2(ט)): twice the average wage.
 
 ```
 insured = salary_monthly × job_scope

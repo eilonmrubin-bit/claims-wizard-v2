@@ -84,6 +84,9 @@ HOLIDAY_INDUSTRY_RULES: dict[str, HolidayIndustryRules] = {
     "garages": HolidayIndustryRules(extra_day=True, pay_on_rest_day=True),
     # Wood 1985, >20 workers (CA 7153/85): 10 days from the first day, also on Shabbat
     "wood_large": HolidayIndustryRules(extra_day=True, gate="none", gate_count=0, pay_on_rest_day=True),
+    # Metal >20 workers: industry order 1973 §16 (unchanged by the 1979 order): 9 + a day of
+    # the workers' choice, after 3 months at the plant, also on Shabbat (user 20.12.2026)
+    "metal_large": HolidayIndustryRules(extra_day=True, pay_on_rest_day=True),
     # Wood 1985, up to 20 workers (CA 7137/85 §13): 9 + 1 May (not on Shabbat), after 75
     # actual work days, retroactive
     "wood": HolidayIndustryRules(gate="work_days", gate_count=75, may_day=True),

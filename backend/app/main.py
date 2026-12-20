@@ -407,13 +407,13 @@ def _parse_defendant(raw: Any, first: bool = False) -> DefendantDetails:
 
 
 def _effective_industry(data: dict) -> str:
-    """The metal order 2004 covers a plant of up to 20 workers only: with more, the order does
-    not apply and the case is calculated as general (user, 17.12.2026; the form keeps "metal"
-    with right_specific_inputs.industry.employer_size = "large")."""
+    """The metal order 2004 covers a plant of up to 20 workers only. With more, the metal order
+    1979 and the industry pension order 2006 apply = "metal_large" (user, 20.12.2026; the form
+    keeps "metal" with right_specific_inputs.industry.employer_size = "large")."""
     industry = data.get("industry", "general")
     size = ((data.get("right_specific_inputs") or {}).get("industry") or {}).get("employer_size")
     if industry == "metal" and size == "large":
-        return "general"
+        return "metal_large"
     return industry
 
 

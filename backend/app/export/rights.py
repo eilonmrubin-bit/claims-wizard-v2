@@ -316,7 +316,7 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
     # Days by seniority: a table left of the main one, only the rows of the worker's seniority in
     # the claim period and only his week types (user, 11.12.2026); each row's days refer to its cells
     from ..modules.vacation import VACATION_DAYS_TABLES
-    single = (ctx.inp.get("industry") or "general") in ("agriculture", "gardening", "wood", "wood_large")
+    single = (ctx.inp.get("industry") or "general") in ("agriculture", "gardening", "wood", "wood_large", "metal_large")
     kinds = {sg.get("week_type") for y in v["years"] for sg in (y.get("week_type_segments") or [])}
     five = not single and ("five_day" in kinds or not kinds)
     six = single or "six_day" in kinds

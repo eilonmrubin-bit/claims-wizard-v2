@@ -73,6 +73,12 @@ VACATION_DAYS_TABLES: dict[str, list[tuple[int, int, int, int]]] = {
         (1, 2, 12, 12), (3, 4, 13, 13), (5, 5, 14, 14),
         (6, 8, 19, 19), (9, 999, 26, 26),
     ],
+    # Metal >20 workers: order 1979 (CA 7052/78, Y.P. 1640) §3, work days, one column
+    # (user 20.12.2026, Nevo)
+    "metal_large": [
+        (1, 2, 12, 12), (3, 4, 13, 13), (5, 5, 14, 14),
+        (6, 8, 19, 19), (9, 999, 26, 26),
+    ],
     # Halls 2008 (order to CA 7014/2006, §36): the metal table, by seniority at the employer
     "halls": [
         (1, 2, 12, 10), (3, 4, 13, 11), (5, 5, 14, 12),

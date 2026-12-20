@@ -997,7 +997,7 @@ class RecreationResult:
     entitled: bool = False  # Whether employee met waiting period (1 year)
     not_entitled_reason: str | None = None  # Reason if entitled=False
 
-    industry: str = ""  # general | construction | agriculture | cleaning | metal | wood | wood_large | garages | gardening | halls
+    industry: str = ""  # general | construction | agriculture | cleaning | metal | wood | wood_large | metal_large | garages | gardening | halls
     industry_fallback_used: bool = False  # True if industry not found and fell back to general
     seniority_basis: str = "industry"  # "industry" | "employer" (settings.json recreation_config)
 
