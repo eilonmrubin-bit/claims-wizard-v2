@@ -55,7 +55,7 @@ class TestExcelSheet:
         heads = [r for r in ws.iter_rows(values_only=True) if r[3] == "השכר ברוטו" and str(r[1]).startswith("תחילת ")]
         assert heads
         labels = [c.value for c in ws["A"] if isinstance(c.value, str)]
-        assert any(v.startswith("שכר ברוטו הנדרש מעל תחילת ") for v in labels)
+        assert any(". ברוטו הנדרש מעל תחילת " in v for v in labels)
         checks = [v for v in labels if v.startswith('="בדיקה: "')]
         assert checks and all(v.count("TEXT(D") == 6 for v in checks)
 
@@ -101,7 +101,7 @@ class TestExcelSheet:
                            check=True, capture_output=True, timeout=120)
             ws = load_workbook(out / "in.xlsx", data_only=True)["גילום נטו לברוטו"]
             diffs = [row[3] for row in ws.iter_rows(values_only=True)
-                     if row[0] == "הפרש"]
+                     if str(row[0] or "").endswith(". הפרש")]
             assert diffs and all(abs(v or 0) < 0.005 for v in diffs)
 
 
