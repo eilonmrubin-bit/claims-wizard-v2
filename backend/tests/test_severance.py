@@ -443,8 +443,56 @@ class TestFixture7Ineligible:
             actual_deposits=Decimal("5000"),
         )
 
-        assert result.eligible is False
-        assert result.ineligible_reason == "לא השלים את תקופת העבודה המינימלית"
+        # Short of a year: only the pension order's severance contributions (user, 20.12.2026).
+        # No eligibility given = no waiting period: 10 months × 10,000 × 6%
+        assert result.eligible is True
+        assert result.contributions_only is True
+        assert result.path == SeverancePath.CONTRIBUTIONS
+        assert result.limitation_type == SeveranceLimitationType.GENERAL
+        assert abs(result.claim_before_deductions - Decimal("6000")) < Decimal("0.01")
+
+
+def _eligibility(start: date, end: date, insured: bool, industry: str = "general"):
+    from types import SimpleNamespace as NS
+    from app.utils.pension_eligibility import compute_pension_eligibility
+    return compute_pension_eligibility(industry, [NS(start=start, end=end)], insured)
+
+
+class TestShortEmploymentContributionsOnly:
+    """Less than 12 months (general rule): the order's contributions from the 7th month."""
+
+    def _run(self, end: date, reason: TerminationReason, insured: bool, months: str):
+        start = date(2024, 1, 1)
+        pmrs, mas, eps = generate_monthly_data(start, end, Decimal("10000"))
+        return compute_severance(
+            termination_reason=reason, industry="general", period_month_records=pmrs,
+            month_aggregates=mas, effective_periods=eps, total_employment_months=Decimal(months),
+            actual_deposits=Decimal("0"), eligibility=_eligibility(start, end, insured))
+
+    def test_resigned_9_months_uninsured(self):
+        r = self._run(date(2024, 9, 30), TerminationReason.RESIGNED, False, "9")
+        assert r.contributions_only and r.path == SeverancePath.CONTRIBUTIONS
+        assert abs(r.claim_before_deductions - Decimal("1800")) < Decimal("0.01")  # Jul-Sep × 600
+
+    def test_fired_8_months_insured_from_day_one(self):
+        r = self._run(date(2024, 8, 31), TerminationReason.FIRED, True, "8")
+        assert r.contributions_only and r.path == SeverancePath.CONTRIBUTIONS
+        assert abs(r.claim_before_deductions - Decimal("4800")) < Decimal("0.01")  # 8 × 600
+
+    def test_within_waiting_period_nothing_owed(self):
+        r = self._run(date(2024, 5, 31), TerminationReason.RESIGNED, False, "5")
+        assert r.eligible is False and not r.contributions_only
+        assert r.ineligible_reason == "לא השלים את תקופת העבודה המינימלית"
+
+    def test_agriculture_keeps_its_6_month_gate(self):
+        start, end = date(2024, 1, 1), date(2024, 4, 30)
+        pmrs, mas, eps = generate_monthly_data(start, end, Decimal("10000"))
+        r = compute_severance(
+            termination_reason=TerminationReason.RESIGNED, industry="agriculture",
+            period_month_records=pmrs, month_aggregates=mas, effective_periods=eps,
+            total_employment_months=Decimal("4"), actual_deposits=Decimal("0"),
+            eligibility=_eligibility(start, end, False, "agriculture"))
+        assert r.eligible is False
 
 
 class TestFixture8ConstructionShortEmployment:

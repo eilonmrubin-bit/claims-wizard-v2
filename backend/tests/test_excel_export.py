@@ -207,13 +207,14 @@ class TestSeveranceAndTables:
         return wb[name] if name in wb.sheetnames else None
 
     def test_severance_states_basis_and_limitation(self):
-        for reason, words in (("fired", "פיצויים על פי חוק"), ("resigned", "הפרשות לפיצויים לפי צו ההרחבה")):
+        # the sample works 6 months: fired or resigned, only the order's contributions (user, 20.12.2026)
+        for reason in ("fired", "resigned"):
             ssot = _computed_ssot(termination_reason=reason)
-            if not ssot["rights_results"].get("severance", {}).get("total_claim"):
-                continue
+            assert ssot["rights_results"]["severance"]["contributions_only"] is True
             ws = self._sheet(ssot, "פיצויי פיטורין")
-            assert words in str(ws["A3"].value)
-            assert ("אינה מתיישנת" if reason == "fired" else "7 שנים") in str(ws["A3"].value)
+            text = " ".join(str(ws.cell(i, 1).value) for i in range(3, 8))
+            assert "לפני שהשלים שנת עבודה" in text and "הפרשות לפיצויים לפי צו ההרחבה" in text
+            assert "התיישנות כללית" in text
 
     def test_entitlement_tables_only_relevant_rows(self):
         from app.export.rights import seniority_rows

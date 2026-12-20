@@ -255,6 +255,7 @@ export interface SeveranceResult {
   termination_reason: string;
   industry: string;
   path: string; // "contributions" | "section_14_holds" | "section_14_falls"
+  contributions_only?: boolean; // less than a year: the order's contributions only
   section_14_status: string | null;
   limitation_type: string;
   severance_rate: number;

@@ -1906,7 +1906,9 @@ class TestWageDelay:
         pension = next(p for p in ps if p.startswith("משכך, זכאי התובע להפרשות לפנסיה"))
         assert "הלנ" not in pension
         assert not any("17א(ב)" in p for p in ps)
-        assert any(p.startswith('על הסכומים הנ"ל ביה"ד מתבקש להוסיף פיצויי הלנת שכר ברכיבים') for p in ps)
+        # the 6-month sample is fired before a year: severance = the order's contributions, which
+        # carry severance delay like any severance line (user, 20.12.2026)
+        assert any(p.startswith('על הסכומים הנ"ל ביה"ד מתבקש להוסיף פיצויי הלנת שכר') for p in ps)
 
     def test_time_barred_delay_keeps_interest_only(self):
         ssot = _computed_ssot(termination_reason="fired", filing_date="2025-03-01")

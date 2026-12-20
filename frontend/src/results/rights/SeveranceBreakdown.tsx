@@ -62,7 +62,10 @@ export const SeveranceBreakdown: React.FC<{
     last_pmr: 'שכר חודשי אחרון',
   };
 
-  const pathLabel = pathLabels[severance.path] || severance.path;
+  // Less than a year of work: no severance under the law, the order's contributions only
+  const pathLabel = severance.contributions_only
+    ? 'הפרשות לפי צו ההרחבה (פחות משנת עבודה)'
+    : pathLabels[severance.path] || severance.path;
   const isContributionsPath = severance.path === 'contributions';
   const showOTRow = severance.ot_addition !== null;
   const isRecreationPending = !!(severance.recreation_addition?.recreation_pending);

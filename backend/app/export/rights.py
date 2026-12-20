@@ -595,7 +595,13 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
               }.get(sv.get("termination_reason") or ctx.inp.get("termination_reason") or "", "")
     industry = ctx.inp.get("industry") or "general"
     order = "צו ההרחבה הכללי" if industry == "general" else f"צו ההרחבה בענף {INDUSTRY.get(industry, industry)}"
-    if path == "contributions":
+    if path == "contributions" and sv.get("contributions_only"):
+        basis = (f"{who} {status} לפני שהשלים שנת עבודה, ולכן אינו זכאי לפיצויים על פי חוק, "
+                 f"אך נתבעות הפרשות לפיצויים לפי {order} (מתום תקופת ההמתנה של 6 חודשים, או מהיום הראשון "
+                 "למי שהיה מבוטח או בענף שמבטח מהיום הראשון). ההפרשות כפופות להתיישנות הכללית.")
+        if female:
+            basis = basis.replace("שהשלים", "שהשלימה").replace("אינו זכאי", "אינה זכאית")
+    elif path == "contributions":
         basis = (f"{who} {status}, ולכן נתבעות הפרשות לפיצויים לפי {order} (שהמעסיק היה חייב להפקיד), "
                  "ולא פיצויים על פי חוק. ההפרשות כפופות להתיישנות הכללית.")
     else:

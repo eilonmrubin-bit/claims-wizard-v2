@@ -133,9 +133,10 @@ def notes_for(right: str, s: dict) -> list[str]:
                 out.append(PENSION_CEILING)
     if right == "severance":
         sv = rr.get("severance") or {}
-        if inp.get("termination_reason") == "resigned_as_fired":
+        by_law = sv.get("path") != "contributions"  # less than a year: contributions only
+        if inp.get("termination_reason") == "resigned_as_fired" and by_law:
             out.append(SECTION_11)
-        if inp.get("termination_reason") in ("fired", "resigned_as_fired"):
+        if inp.get("termination_reason") in ("fired", "resigned_as_fired") and by_law:
             out.append(SEVERANCE_DELAY)
         if sv.get("section_3_presumption"):
             out.insert(0, SECTION_3)

@@ -341,14 +341,17 @@ class TestSeverance:
         assert near(amounts(s)["severance"][0], "19569.11")
 
     @pytest.mark.parametrize("industry,months,eligible", [
-        ("general", 10, False), ("general", 11, True), ("general", 12, True), ("agriculture", 5, False),
+        ("general", 6, False), ("general", 10, True), ("general", 11, True), ("general", 12, True), ("agriculture", 5, False),
         ("agriculture", 6, True), ("construction", 1, True),
     ])
     def test_minimum_seniority(self, industry, months, eligible):
         from calendar import monthrange
         s = run(date(2024, 1, 1), date(2024, months, monthrange(2024, months)[1]), amount=10000,
-                stype="monthly", filing=date(2025, 1, 1), term="fired", industry=industry)
-        assert s.rights_results.severance.eligible is eligible
+                stype="monthly", filing=date(2025, 1, 1), term="fired", industry=industry, insured=False)
+        sev = s.rights_results.severance
+        assert sev.eligible is eligible
+        # general, 7-10 months: the order's contributions only, from the 7th month (user, 20.12.2026)
+        assert sev.contributions_only is (industry == "general" and 6 < months < 11)
 
 
 # =============================================================================

@@ -87,7 +87,10 @@ def test_section_3_fired_after_eleven_months():
 def test_section_3_not_for_resignation():
     s = run(date(2024, 1, 1), date(2024, 11, 30), amount=10000, stype="monthly",
             filing=date(2025, 6, 1), term="resigned_as_fired")
-    assert s.rights_results.severance.eligible is False
+    sev = s.rights_results.severance
+    # no §3 presumption: contributions only; the run is insured at start → 11 × 600 (user, 20.12.2026)
+    assert not sev.section_3_presumption and sev.contributions_only
+    assert near(sev.total_claim, 6600)
 
 
 def test_wage_ceiling_general_order_only():

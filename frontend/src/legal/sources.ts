@@ -167,6 +167,7 @@ const TOPICS = {
       { key: 'as_fired', rule: 'התפטרות בנסיבות שבהן אין לדרוש מהעובד להמשיך בעבודתו רואים אותה כפיטורים.', source: `סעיף 11(א) ל${LAWS.severance}` },
       { key: 's14', rule: 'כשהמעסיק הפקיד את כל ההפרשות הנדרשות, ההפרשות באות במקום הפיצויים, ונתבע רק מה שלא הופקד.', source: `סעיף 14 ל${LAWS.severance}` },
       { key: 'required', rule: 'המעסיק חייב להפריש לרכיב הפיצויים 6% מהשכר.', source: `${GENERAL_ORDERS.pension}; סעיף 3 ל${GENERAL_ORDERS.pension2016}` },
+      { key: 'short', rule: 'עובד שעבד פחות משנה אינו זכאי לפיצויים לפי החוק, אבל זכאי להפרשות לרכיב הפיצויים מתום 6 חודשי עבודה, או מהיום הראשון אם היה מבוטח כשהתחיל לעבוד.', source: `סעיף 1 ל${LAWS.severance}; סעיפים 6(ה) ו-8 ל${GENERAL_ORDERS.pension}` },
     ],
     byIndustry: {
       construction: [
