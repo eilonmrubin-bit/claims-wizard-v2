@@ -57,10 +57,21 @@
     if ('ne' in c) return v !== undefined && v !== c.ne;
     if ('in' in c) return c['in'].indexOf(v) >= 0;
     if ('has' in c) return Array.isArray(v) && v.indexOf(c.has) >= 0;
+    if ('not' in c) return v !== c.not;
+    if (c.empty) return empty(v);
+    // a month left empty, or this month or later (still working)
+    if (c.recent) return empty(v) || v >= new Date().toISOString().slice(0, 7);
     return true;
   }
-  var visible = function (q) { return (staff || !q.staff) && cond(q['if']); };
+  // answers other questions depend on: re-draw the screen when they change
+  function dependsOn(id) {
+    var found = false;
+    var walk = function (c) { if (!c) return; if (c.all) c.all.forEach(walk); else if (c.q === id) found = true; };
+    sections.forEach(function (s) { s.questions.forEach(function (q) { walk(q['if']); }); });
+    return found;
+  }
   var empty = function (v) { return v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length); };
+  var visible = function (q) { return (staff || !q.staff) && cond(q['if']); };
 
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
@@ -127,6 +138,7 @@
         var v = input.value.trim();
         set(q.id, type === 'number' && v !== '' ? Number(v) : v);
       });
+      if (dependsOn(q.id)) input.addEventListener('change', function () { render(); });
       wrap.appendChild(input);
     }
     return wrap;
