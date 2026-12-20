@@ -2246,7 +2246,9 @@ class Builder(PeriodSections, FrameworkSections):
         out = []
         for sg in segs:
             f = part * float(sg.get("weight") or 0) * y["_f"]
-            t = n if abs(f - 1) < 1e-9 else f"{n} * {self.factor(f)}"
+            # the share of the year always shown, also a whole one, so the line follows the formula
+            # in the lead (user, 20.12.2026)
+            t = f"{n} * 1 (שנה מלאה)" if abs(f - 1) < 1e-9 else f"{n} * {self.factor(f)}"
             out.append(f"{t} * {self.scope_txt(scope)} * {money(float(sg['day_value']))} ₪")
         return " + ".join(f"({t})" for t in out) if len(out) > 1 else out[0]
 
@@ -2338,6 +2340,9 @@ class Builder(PeriodSections, FrameworkSections):
         entitled = sum(b * f for b, f in terms)
         used = entitled - float(y.get("claimable_days") or 0)
         wage = f"{money(daily)} ₪{self.termination_daily_basis(daily)}"
+        floor_line = self.vacation_floor_line(y, wage, value)
+        if floor_line is not None:
+            return floor_line
         if not terms or abs(entitled - float(y.get("entitled_days") or 0) * cf) > 1e-6 or used < -1e-6:
             days = exact_days(float(y.get("claimable_days") or 0), daily, value)
             return self.calc_line(f"{y['year']}: {days} ימים * {wage} = {money(value)} ₪")
@@ -2351,6 +2356,29 @@ class Builder(PeriodSections, FrameworkSections):
         if len(terms) > 1 or used > 1e-6:
             txt = f"({txt})"
         return self.calc_line(f"{y['year']}: {txt} * {wage} = {money(value)} ₪")
+
+    def vacation_floor_line(self, y: dict, wage: str, value: float):
+        """A partial year (Annual Leave Law §3(ב)-(ג)): the full-year days × work days ÷ 240 (or 200),
+        a part of a day dropped (user, 20.12.2026: every cause spells out its calculation). None when
+        the year is not that simple case."""
+        from math import floor
+        part = y.get("partial_fraction")
+        base = float(y.get("weighted_base_days") or 0)
+        days = float(y.get("claimable_days") or 0)
+        if (not y.get("is_partial") or part is None or y.get("seniority_parts") or base <= 0
+                or abs(float(y.get("claimable_fraction") or 0) - 1) > 1e-9
+                or abs(float(y.get("entitled_days") or 0) - days) > 1e-9):
+            return None
+        part = float(part)
+        for thr in (240, 200):
+            wd = part * thr
+            if abs(wd - round(wd)) < 1e-6 and floor(base * part + 1e-9) == round(days):
+                exact = base * part
+                n = "יום אחד" if round(days) == 1 else f"{num(days)} ימים"
+                dropped = "" if abs(exact - days) < 1e-9 else f" = {num(exact, 2)} ימים, ובהשמטת חלק היום: {n}"
+                return self.calc_line(f"{y['year']}: ({num(base)} ימים * {round(wd)} ימי עבודה ÷ {thr}{dropped}) "
+                                      f"* {wage} = {money(value)} ₪")
+        return None
 
     def seven_day_week(self) -> bool:
         runs_ = self.tl.runs(lambda b: b.text.days if b.text else None)

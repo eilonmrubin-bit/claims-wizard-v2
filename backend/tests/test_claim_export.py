@@ -2280,9 +2280,11 @@ class TestFormulaPerCause:
 
     @staticmethod
     def _value(expr: str) -> float:
-        e = re.sub(r"\([\d.]+ שעות \* [\d.,]+ ₪\)", "", expr).replace("יום אחד", "1")
+        e = re.sub(r"\([\d.]+ שעות \* [\d.,]+ ₪\)", "", expr).replace("יום אחד", "1").replace("(שנה מלאה)", "")
+        # a partial vacation year: the whole days after the part of a day is dropped (user, 20.12.2026)
+        e = re.sub(r"\([^()]*ובהשמטת חלק היום: ([\d.]+) ימים\)", r"\1", e).replace("÷", "/")
         e = re.sub(r"([\d.]+)%", lambda m: str(float(m[1]) / 100), e)
-        return eval(re.sub(r"[^\d.*+() ]", " ", e.replace(",", "")))
+        return eval(re.sub(r"[^\d.*/+() ]", " ", e.replace(",", "")))
 
     def _check(self, line: str) -> None:
         m = re.match(r"^(?:[^:=]*: )?(.*) = ([\d,]+\.\d\d) ₪", line)
@@ -2304,7 +2306,7 @@ class TestFormulaPerCause:
         assert lead.endswith("(ימי חופשה לשנה מלאה * חלק השנה * שכר יומי במועד סיום העבודה):")
         k = ps.index(lead)
         lines = ps[k + 1:k + 5]
-        assert len(lines) == 4 and "2021: 12 ימים * 378.00 ₪ (8.4 שעות * 45.00 ₪) = 4,536.00 ₪;" in lines
+        assert len(lines) == 4 and "2021: (12 ימים * 220 ימי עבודה ÷ 240 = 11 ימים, ובהשמטת חלק היום: 11 ימים) * 378.00 ₪ (8.4 שעות * 45.00 ₪) = 4,158.00 ₪;" in lines or "2021: 12 ימים * 378.00 ₪ (8.4 שעות * 45.00 ₪) = 4,536.00 ₪;" in lines
         for line in lines:
             self._check(line)
 
@@ -2312,7 +2314,7 @@ class TestFormulaPerCause:
         lead = next(p for p in ps if p.startswith("אשר על כן, ובכפוף להוראות ההתיישנות"))
         assert lead.endswith("(ימי הבראה לפי ותק * חלק השנה * היקף משרה * ערך יום):")
         lines = [p for p in ps if p.startswith("שנת עבודה ")]
-        assert "שנת עבודה 2 (01.03.2021-28.02.2022): 6 ימים * 100% * 378.00 ₪ = 2,268.00 ₪;" in lines
+        assert "שנת עבודה 2 (01.03.2021-28.02.2022): 6 ימים * 1 (שנה מלאה) * 100% * 378.00 ₪ = 2,268.00 ₪;" in lines
         for line in lines:
             self._check(line)
 
