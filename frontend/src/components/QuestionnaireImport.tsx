@@ -1,6 +1,7 @@
 /**
  * "שאלונים חדשים": the questionnaires clients filled, read from the office Drive folder that
- * Google Drive for desktop keeps on this computer, minus those already saved as clients.
+ * Google Drive for desktop keeps on this computer, minus those already saved as clients in the
+ * wizard or found in היכל המשפט.
  * A questionnaire can also be pasted by hand. Backend: app/questionnaire_inbox.py and
  * app/questionnaire_import.py. The folder is set in Settings › מאגר.
  */
@@ -32,7 +33,8 @@ export default function QuestionnaireImport({ onOpen }: { onOpen: (caseId: strin
   useEffect(() => { load(); }, []);
   useEffect(() => { if (open) load(); }, [open]);
 
-  const fresh = items.filter((i) => !i.in_wizard);
+  const fresh = items.filter((i) => !i.in_wizard && !i.in_lawpalace);
+  const inLawPalace = items.filter((i) => !i.in_wizard && i.in_lawpalace).length;
   const done = (caseId: string) => {
     setOpen(false);
     setText('');
@@ -62,7 +64,7 @@ export default function QuestionnaireImport({ onOpen }: { onOpen: (caseId: strin
         {!folderSet && <p>תיקיית השאלונים בדרייב עוד לא הוגדרה. מגדירים אותה בהגדרות, בפרק מאגר.</p>}
         {folderSet && !folderFound && <p>תיקיית השאלונים לא נמצאת במחשב. יש לבדוק ש-Google Drive פועל.</p>}
         {folderSet && folderFound && (fresh.length === 0
-          ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="אין שאלונים חדשים. כל השאלונים שבתיקייה כבר נקלטו." />
+          ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="אין שאלונים חדשים. כל השאלונים שבתיקייה כבר נקלטו או שהלקוח כבר קיים בהיכל המשפט." />
           : (
             <ul className="questionnaire-inbox">
               {fresh.map((i) => (
@@ -78,6 +80,11 @@ export default function QuestionnaireImport({ onOpen }: { onOpen: (caseId: strin
               ))}
             </ul>
           ))}
+        {folderSet && folderFound && inLawPalace > 0 && (
+          <p className="questionnaire-inbox-meta">
+            {inLawPalace === 1 ? 'שאלון אחד לא מוצג' : `${inLawPalace} שאלונים לא מוצגים`}, כי הלקוח כבר קיים בהיכל המשפט.
+          </p>
+        )}
         <Collapse
           ghost
           items={[{

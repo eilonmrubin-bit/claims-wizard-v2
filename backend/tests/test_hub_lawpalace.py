@@ -87,3 +87,31 @@ def test_api_wizard_only():
     from app.main import app
     assert TestClient(app).post("/hub/lawpalace/check").status_code == 401
     assert TestClient(app, headers={"sec-fetch-site": "same-origin"}).get("/hub/lawpalace").json()["path"] == r"C:\lp"
+
+
+def test_clients_read_names_and_ids_from_a_copy_only(lp):
+    before = _snapshot(lp)
+    seen = {}
+
+    def runner(exe, script, job):
+        import json
+        data = json.loads(job.read_text(encoding="utf-8"))
+        seen["copy"] = data["copy"]
+        assert data["table"] == "CLIENT" and not Path(data["copy"]).is_relative_to(lp)
+        return {"provider": "Microsoft.Jet.OLEDB.4.0", "error": None, "rows": [
+            {"NUM": "42", "F_NAME": "פלוני", "L_NAME": "אלמוני", "TZ": "000000018"},
+            {"NAME": "אלמונית, פלונית"},
+            {"NUM": "7"}]}
+
+    lawpalace._clients_cache.clear()
+    keys = lawpalace.clients(str(lp), runner=runner)
+    assert keys == [(frozenset({"18"}), frozenset({"פלוני", "אלמוני"})),
+                    (frozenset(), frozenset({"אלמונית", "פלונית"}))]   # short client numbers are not IDs
+    assert not Path(seen["copy"]).exists()                    # copy deleted
+    assert _snapshot(lp) == before                            # LawPalace folder untouched
+
+
+def test_clients_without_client_database_or_off_windows(tmp_path):
+    lawpalace._clients_cache.clear()
+    assert lawpalace.clients(str(tmp_path), runner=lambda *a: {"rows": [{"NAME": "x y"}]}) == []
+    assert lawpalace.clients(str(tmp_path / "missing")) == []
