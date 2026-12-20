@@ -1013,7 +1013,9 @@ class TestSalaryWordingAllTypes:
         text = "\n".join(p for p in _paragraphs(_export(_computed_ssot(
             termination_reason="fired", work_patterns=[wp], salary_tiers=[st],
             claim_document={"payslips": "fictitious"}))) if p.strip())
-        assert ("לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה, משכך" in text)
+        assert ("לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה (כדבר שבשגרה "
+                "הפרישה הנתבעת לקופת הפנסיה סכומים חסרים עבור התובע, ובכך גילתה דעתה על הסכמתה לשאת גם בחלק "
+                "העובד שבהפרשות, ומשכך מגולם גם רכיב זה), משכך" in text)
         assert _has(text, "בדיקה: {N} ₪ (ברוטו) - {N} ₪ (מס הכנסה) - {N} ₪ (ביטוח לאומי) - {N} ₪ (חלק העובד בפנסיה) = {N} ₪ (נטו);")
 
     # 45 hours a week = 3 overtime hours: not "רבות" (user, 12.12.2026: only above 5 a week)

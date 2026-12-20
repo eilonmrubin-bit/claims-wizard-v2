@@ -19,7 +19,11 @@ def ref(letter: str | None = None) -> str:
 # The user's wording of the salary paragraph (15.12.2026); the letter is the Excel sheet's,
 # from the same numbering (excel_appendix.appendix_letters), never written by hand
 AGREEMENT = ("בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע, לרבות מס הכנסה, "
-             "דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה")
+             "דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה (כדבר שבשגרה הפרישה הנתבעת לקופת "
+             "הפנסיה סכומים חסרים עבור התובע, ובכך גילתה דעתה על הסכמתה לשאת גם בחלק העובד שבהפרשות, ומשכך "
+             "מגולם גם רכיב זה)")
+# The parenthesis: only with fictitious payslips, the employer's routine (partial) deposits show it agreed
+# to bear the employee share too (user, 20.12.2026)
 # Without the employee pension share (user, 20.12.2026): the gross-up includes it only when the
 # payslips were fictitious (net-to-gross SKILL); otherwise the claim does not say the employer took it on
 AGREEMENT_NO_PENSION = ("בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע, "
