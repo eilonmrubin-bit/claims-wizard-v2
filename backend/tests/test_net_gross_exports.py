@@ -53,15 +53,16 @@ class TestExcelSheet:
         plaintiff's numbers (no row letters), "יתרת הנטו לחישוב", and a check line with the tax per bracket."""
         _, wb = _export_excel(_net_ssot())
         ws = wb["גילום נטו לברוטו"]
-        heads = [r for r in ws.iter_rows(values_only=True) if r[:4] == ("הרכיב", "המדרגה המחושבת", "החישוב", "סכום")]
+        heads = [r for r in ws.iter_rows(values_only=True) if r[:4] == ("רכיב/פעולה", "שיעור הניכוי במדרגה המחושבת", "החישוב", "סכום")]
         assert heads
         rows = [r for r in ws.iter_rows(values_only=True) if isinstance(r[0], str)]
-        rest = [r for r in rows if r[0].endswith(". יתרת הנטו לחישוב")]
+        rest = [r for r in rows if ". יתרת הנטו להמרה (מדרגה " in r[0]]
         assert rest and all(" - " in r[2] and "שורה" not in r[2] for r in rest)
         assert not [r for r in rows if r[0].endswith(". נטו מכל 1 ₪ ברוטו")]  # merged into the gross row
-        add = [r for r in rows if r[0].endswith(". ברוטו במדרגה")]
+        add = [r for r in rows if r[0].endswith(") לברוטו") and ". המרת יתרת הנטו (" in r[0]]
         assert add and all(re.search(r" ÷ \d+\.\d\d% \(100% - [\d.]+% מס הכנסה - ", r[2]) for r in add)
-        assert all(str(r[1]).startswith("מדרגה ") for r in rest + add)
+        assert all(str(r[1]).startswith("מדרגה ") for r in rest)
+        assert all(str(r[1]).startswith('ב"ל - ') or str(r[1]).startswith('מ"ה - ') for r in add)
         checks = [r[0] for r in rows if r[0].startswith("בדיקה: ")]
         assert checks and all("(מס הכנסה" in c and "₪ נטו" in c for c in checks)
 

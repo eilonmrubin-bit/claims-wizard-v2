@@ -50,11 +50,6 @@ class Line:
     fmt: str = FMT_SHEKEL
 
 
-def stage_name(index: int, rate: float) -> str:
-    """"מדרגה שלישית – 20% מס הכנסה" (user, 20.12.2026)."""
-    return f"מדרגה {ORDINALS[index] if index < len(ORDINALS) else index + 1} – {rate * 100:g}% מס הכנסה"
-
-
 def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
     """The rows of the table and the numbers the paragraphs above it cite."""
     L, H = float(seg.low), float(seg.high)
@@ -65,7 +60,7 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
     lower, top = row.brackets[:-1], row.brackets[-1]
     top_i = len(lower)
     top_rate = top["rate"]
-    top_stage = stage_name(top_i, top_rate)
+    top_stage = f"מדרגה {ordinal(top_i)}"  # the stretch being solved (user, 20.12.2026)
     out: list[Line] = [Line("paid", "שכר נטו ששולם", "", "לפי נתוני התובע", paid, src["paid"])]
 
     raw = pc = 0.0
@@ -86,7 +81,7 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
         top_lo = top["low"] / 12
         if L > top_lo + 1e-9:
             part = L - top_lo
-            out.append(Line("btop", f"מ\"ה במדרגה {ordinal(top_i)}, עד {money(L)}", top_stage,
+            out.append(Line("btop", f"מ\"ה במדרגה {ordinal(top_i)}, עד {money(L)}", f"{top_rate * 100:g}%",
                             f"{top_rate * 100:g}% × {money(part)} ({money(L)} - {money(top_lo)})", f"={part!r}*{top_rate!r}", src["tax"]))
             tax_parts.append(part * top_rate)
         raw = sum(tax_parts)
@@ -125,17 +120,20 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
                             src["health"]))
         pen_L = L * p
         if p:
-            out.append(Line("pen", f"חלק העובד בפנסיה עד {money(L)}", "", f"{money(L)} × {rate_txt(p)}",
+            out.append(Line("pen", f"חלק העובד בפנסיה עד {money(L)}", rate_txt(p), f"{money(L)} × {rate_txt(p)}",
                             f"={L!r}*{p!r}", src["pension"]))
         tax_shown = tax_L if (cp or pc) else raw
         minus = [tax_shown, ni_L] + ([h_L] if resident else []) + ([pen_L] if p else [])
         if not (cp or pc):
             minus = tax_parts + minus[1:]
         net_L = L - tax_L - ni_L - h_L - pen_L
-        out.append(Line("netL", f"נטו מ-{money(L)} ברוטו", "",
+        # "המרת ערכי ברוטו המדרגה השנייה לנטו" (user, 20.12.2026)
+        net_label = (f"המרת ערכי ברוטו המדרגה ה{ordinal(len(lower) - 1)} לנטו"
+                     if lower and abs(L - top_lo) < 1e-9 else f"המרת {money(L)} ברוטו לנטו")
+        out.append(Line("netL", net_label, "",
                         f"{money(L)} - " + " - ".join(money(x) for x in minus), None, bold=True))
     rest = paid - net_L
-    out.append(Line("rest", "יתרת הנטו לחישוב", top_stage, f"{money(paid)} - {money(net_L)}", None, bold=True))
+    out.append(Line("rest", f"יתרת הנטו להמרה ({top_stage})", top_stage, f"{money(paid)} - {money(net_L)}", None, bold=True))
 
     # what is left of one gross shekel in the stretch, from the rates themselves (user, 20.12.2026)
     mid = (L + H) / 2
@@ -180,9 +178,12 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
         why = " - ".join(terms) + plus
         per_expr = "".join(expr)
     add = rest / per
-    out.append(Line("add", "ברוטו במדרגה", top_stage, f"{money(rest)} ÷ {per * 100:.2f}% ({why})", None, bold=True))
+    ded = ([f"מ\"ה - {top_rate * 100:g}%"] if taxed else []) + [f"ב\"ל - {rate_txt(ni_m)}"] + (
+        [f"בריאות - {rate_txt(h_m)}"] if resident else []) + ([f"פנסיה - {rate_txt(p)}"] if p else [])
+    out.append(Line("add", f"המרת יתרת הנטו ({top_stage.split(' (')[0]}) לברוטו", ", ".join(ded), f"{money(rest)} ÷ {per * 100:.2f}% ({why})", None, bold=True))
     if taxed:
-        out.append(Line("tax_add", f"מ\"ה במדרגה {ordinal(top_i)} על ברוטו זה" + (" (לפני זיכוי)" if p else ""), top_stage,
+        out.append(Line("tax_add", f"מ\"ה במדרגה {ordinal(top_i)} על ברוטו זה" + (" (לפני זיכוי)" if p else ""),
+                        f"{top_rate * 100:g}%",
                         f"{top_rate * 100:g}% × {money(add)}", None))
     out.append(Line("gross", "שכר ברוטו", "", f"{money(L)} + {money(add)}" if L > 0 else money(add), None, bold=True,
                     fill=FILL_FINAL))
@@ -194,7 +195,7 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
 def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: int, note_head: str,
                 source_note) -> tuple[int, dict]:
     """Write the table from row r; returns the next free row and each key's row."""
-    heads = ["הרכיב", "המדרגה המחושבת", "החישוב", "סכום"]
+    heads = ["רכיב/פעולה", "שיעור הניכוי במדרגה המחושבת", "החישוב", "סכום"]
     for col, h in enumerate(heads, start=1):
         c = ws.cell(r, col, h)
         c.font, c.fill, c.border, c.alignment = F_HEAD, FILL_HEAD, B_HEAD, A_CENTER
