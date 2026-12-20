@@ -646,9 +646,9 @@ class PeriodSections:
         ref = gross_up_ref(self.c.letters.get("net_gross"))
         res = fmt(gross) + " ₪"
         res = res if r.get("minimum_applied") else E(res)
+        g = r.get("net_to_gross") or {}
         if typ == "monthly":
             return [f"{name}: {money(amt)} ₪"], [f"שכר חודשי לאחר גילום, {ref}: {res}"]
-        g = r.get("net_to_gross") or {}
         weekly = float(g.get("weekly_hours") or 0)
         net = [f"{name}: {money(amt)} ₪" + (f" {unit}" if typ != "hourly" else "")]
         if typ == "hourly":
@@ -661,8 +661,14 @@ class PeriodSections:
             what = "ימי עבודה" if typ == "daily" else "משמרות"
             units = f"{num(weekly / per, 4) if per > 0 else 0} {what} בשבוע"
         net.append(f"שכר חודשי: {money(amt)} ₪ * {units} * 52 שבועות ÷ 12 חודשים = {money(net_m)} ₪")
-        gross_steps = [f"שכר חודשי לאחר גילום, {ref}: {money(gross_m)} ₪",
-                       f"{name}: {money(amt)} ₪ * {money(gross_m)} ₪ ÷ {money(net_m)} ₪ = {res}"]
+        gross_steps = [f"שכר חודשי לאחר גילום, {ref}: {money(gross_m)} ₪"]
+        # the check: gross - deductions = the net paid (user, 20.12.2026), ASCII "-" (copy-style)
+        parts = [(g.get("income_tax"), "מס הכנסה"), (g.get("national_insurance"), "ביטוח לאומי"),
+                 (g.get("health"), "ביטוח בריאות"), (g.get("employee_pension"), "חלק העובד בפנסיה")]
+        cuts = "".join(f" - {money(float(v))} ₪ ({w})" for v, w in parts if v is not None and float(v) > 0)
+        if cuts:
+            gross_steps.append(f"בדיקה: {money(gross_m)} ₪ (ברוטו){cuts} = {money(net_m)} ₪ (נטו)")
+        gross_steps.append(f"{name}: {money(amt)} ₪ * {money(gross_m)} ₪ ÷ {money(net_m)} ₪ = {res}")
         return net, gross_steps
 
     def wage_block(self) -> tuple[str, list[str]] | None:
