@@ -47,17 +47,23 @@ class TestExcelSheet:
         _, wb = _export_excel(_computed_ssot())
         assert "גילום נטו לברוטו" not in wb.sheetnames
 
-    def test_bounds_table_and_exercise(self):
-        """Three columns (lower bound, upper bound, the gross) with the full calc in each, the derivation
-        of the gross from the bounds, and the check row spelling out the exercise (user, 13.12.2026)."""
+    def test_derivation_table_in_user_layout(self):
+        """User, 20.12.2026: one amount column, a column naming the bracket, the calc spelled out with the
+        plaintiff's numbers (no row letters), "יתרת הנטו לחישוב", and a check line with the tax per bracket."""
         _, wb = _export_excel(_net_ssot())
         ws = wb["גילום נטו לברוטו"]
-        heads = [r for r in ws.iter_rows(values_only=True) if r[3] == "השכר ברוטו" and str(r[1]).startswith("תחילת ")]
+        heads = [r for r in ws.iter_rows(values_only=True) if r[:4] == ("הרכיב", "המדרגה המחושבת", "החישוב", "סכום (₪)")]
         assert heads
-        labels = [c.value for c in ws["A"] if isinstance(c.value, str)]
-        assert any(". ברוטו הנדרש מעל תחילת " in v for v in labels)
-        checks = [v for v in labels if v.startswith('="בדיקה: "')]
-        assert checks and all(v.count("TEXT(D") == 6 for v in checks)
+        rows = [r for r in ws.iter_rows(values_only=True) if isinstance(r[0], str)]
+        rest = [r for r in rows if r[0].endswith(". יתרת הנטו לחישוב")]
+        assert rest and all(" - " in r[2] and "שורה" not in r[2] for r in rest)
+        per = [r for r in rows if r[0].endswith(". נטו מכל 1 ₪ ברוטו")]
+        assert per and all(r[2].startswith("1 - ") and "(מס הכנסה)" in r[2] for r in per)
+        add = [r for r in rows if r[0].endswith(". ברוטו במדרגה")]
+        assert add and all(" ÷ " in r[2] for r in add)
+        assert all(str(r[1]).startswith("מדרגה ") for r in rest + per + add)
+        checks = [r[0] for r in rows if r[0].startswith("בדיקה: ")]
+        assert checks and all("(מס הכנסה" in c and "₪ נטו" in c for c in checks)
 
     def test_rules_in_user_wording(self):
         """User, 15.12.2026: the rules and assumptions above the calculation, in their wording;
@@ -101,9 +107,12 @@ class TestExcelSheet:
             subprocess.run(["soffice", "--headless", "--convert-to", "xlsx", "--outdir", str(out), str(src)],
                            check=True, capture_output=True, timeout=120)
             ws = load_workbook(out / "in.xlsx", data_only=True)["גילום נטו לברוטו"]
-            diffs = [row[3] for row in ws.iter_rows(values_only=True)
-                     if str(row[0] or "").endswith(". הפרש")]
-            assert diffs and all(abs(v or 0) < 0.005 for v in diffs)
+            rows = list(ws.iter_rows(values_only=True))
+            gross = [row[3] for row in rows if str(row[0] or "").endswith(". שכר ברוטו")]
+            stated = [float(str(row[0]).split(" ")[1].replace(",", "")) for row in rows
+                      if str(row[0] or "").startswith("בדיקה: ")]
+            assert gross and len(gross) == len(stated)
+            assert all(abs(g - s) < 0.006 for g, s in zip(gross, stated))
 
 
 class TestFixed12:

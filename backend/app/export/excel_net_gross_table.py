@@ -1,0 +1,235 @@
+"""The gross-up derivation table of one period, in the user's layout (20.12.2026).
+
+One column of amounts: the net paid, the tax of every full bracket below the top one, the other
+deductions up to where the top stretch starts, the net left there, the net still to reach ("יתרת הנטו
+לחישוב"), the net each gross shekel adds in the top stretch, the gross found in it, its tax, and the
+gross. A column after the label names the bracket each row belongs to ("המדרגה המחושבת"), and the
+calc column spells every row out with the plaintiff's own numbers, never row letters (user: "במקום
+האותיות לרשום את הערכים").
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from openpyxl.cell.rich_text import CellRichText, TextBlock
+from openpyxl.styles import Alignment
+
+from .layout import (A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BODY, F_BOLD, F_HEAD, FILL_FINAL,
+                     FILL_HEAD, FILL_TOTAL, FMT_MONEY)
+from .net_gross import pct
+
+A_CALC = Alignment(horizontal="right", vertical="center", wrap_text=True, readingOrder=1)
+ORDINALS = ("ראשונה", "שנייה", "שלישית", "רביעית", "חמישית", "שישית", "שביעית", "שמינית")
+PENSION_CREDIT = 0.35
+
+
+def money(x: float) -> str:
+    return f"{x:,.2f}"
+
+
+def rate_txt(r: float) -> str:
+    return pct(r)
+
+
+@dataclass
+class Line:
+    key: str
+    label: str
+    stage: str
+    calc: str
+    value: object          # a number or an Excel formula (filled once the rows are known)
+    source: str | None = None
+    bold: bool = False
+    fill: object = None
+    fmt: str = FMT_MONEY
+
+
+def stage_name(index: int, rate: float) -> str:
+    """"מדרגה שלישית – 20% מס הכנסה" (user, 20.12.2026)."""
+    return f"מדרגה {ORDINALS[index] if index < len(ORDINALS) else index + 1} – {rate * 100:g}% מס הכנסה"
+
+
+def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
+    """The rows of the table and the numbers the paragraphs above it cite."""
+    L, H = float(seg.low), float(seg.high)
+    paid = float(row.net_month)
+    th = row.ni_threshold
+    p = row.employee_pension_rate
+    resident = row.residency == "resident"
+    lower, top = row.brackets[:-1], row.brackets[-1]
+    top_i = len(lower)
+    top_rate = top["rate"]
+    top_stage = stage_name(top_i, top_rate)
+    out: list[Line] = [Line("paid", "שכר נטו ששולם", "", "לפי נתוני התובע", paid, src["paid"])]
+
+    raw = pc = 0.0
+    cp = row.credit_points * row.credit_point_value
+    net_L = 0.0
+    if L > 0:  # from a gross of 0 nothing is known in advance: the whole net is still to reach
+        # income tax at L: every full bracket below the top one, then the top one's part up to L
+        tax_parts = []
+        for i, b in enumerate(lower):
+            lo_m, hi_m = b["low"] / 12, b["high"] / 12
+            size = hi_m - lo_m
+            calc = (f"{money(size)} × {b['rate'] * 100:g}%" if lo_m == 0 else
+                    f"({money(hi_m)} - {money(lo_m)}) × {b['rate'] * 100:g}%")
+            out.append(Line(f"b{i}", "מס הכנסה במדרגה", stage_name(i, b["rate"]), calc, f"={size!r}*{b['rate']!r}",
+                            src["tax"]))
+            tax_parts.append(size * b["rate"])
+        top_lo = top["low"] / 12
+        if L > top_lo + 1e-9:
+            part = L - top_lo
+            out.append(Line("btop", f"מס הכנסה במדרגה, עד {money(L)}", top_stage,
+                            f"({money(L)} - {money(top_lo)}) × {top_rate * 100:g}%", f"={part!r}*{top_rate!r}", src["tax"]))
+            tax_parts.append(part * top_rate)
+        raw = sum(tax_parts)
+        cp = row.credit_points * row.credit_point_value
+        pc = L * p * PENSION_CREDIT
+        tax_L = max(0.0, raw - cp - pc)
+        if cp or pc:
+            if cp:
+                out.append(Line("cp", "זיכוי נקודות זיכוי", "",
+                                f"{row.credit_points:g} נקודות × {money(row.credit_point_value)}",
+                                f"={row.credit_points!r}*{row.credit_point_value!r}", src["points"]))
+            if pc:
+                out.append(Line("pc", "זיכוי על הפרשות העובד לפנסיה", "",
+                                f"{money(L)} × {rate_txt(p)} × 35%", f"={L!r}*{p!r}*{PENSION_CREDIT!r}", src["pcredit"]))
+            out.append(Line("taxL", f"מס הכנסה ב-{money(L)} ברוטו", "",
+                            f"{' + '.join(money(t) for t in tax_parts) or money(0)} - "
+                            + " - ".join(money(x) for x in (cp, pc) if x) + ", ולא פחות מאפס",
+                            None, src["tax"]))
+        ni_L = min(L, th) * row.ni_reduced_rate + max(0.0, L - th) * row.ni_full_rate
+        ni_calc = (f"{money(L)} × {rate_txt(row.ni_reduced_rate)}" if L <= th else
+                   f"{money(th)} × {rate_txt(row.ni_reduced_rate)} + {money(L - th)} × {rate_txt(row.ni_full_rate)}")
+        out.append(Line("ni", f"ביטוח לאומי עד {money(L)}", "", ni_calc,
+                        f"=MIN({L!r},{th!r})*{row.ni_reduced_rate!r}+MAX(0,{L!r}-{th!r})*{row.ni_full_rate!r}", src["ni"]))
+        h_L = 0.0
+        if resident:
+            h_L = min(L, th) * row.health_reduced_rate + max(0.0, L - th) * row.health_full_rate
+            h_calc = (f"{money(L)} × {rate_txt(row.health_reduced_rate)}" if L <= th else
+                      f"{money(th)} × {rate_txt(row.health_reduced_rate)} + {money(L - th)} × "
+                      f"{rate_txt(row.health_full_rate)}")
+            out.append(Line("h", f"ביטוח בריאות עד {money(L)}", "", h_calc,
+                            f"=MIN({L!r},{th!r})*{row.health_reduced_rate!r}+MAX(0,{L!r}-{th!r})*{row.health_full_rate!r}",
+                            src["health"]))
+        pen_L = L * p
+        if p:
+            out.append(Line("pen", f"חלק העובד בפנסיה עד {money(L)}", "", f"{money(L)} × {rate_txt(p)}",
+                            f"={L!r}*{p!r}", src["pension"]))
+        tax_shown = tax_L if (cp or pc) else raw
+        minus = [tax_shown, ni_L] + ([h_L] if resident else []) + ([pen_L] if p else [])
+        if not (cp or pc):
+            minus = tax_parts + minus[1:]
+        net_L = L - tax_L - ni_L - h_L - pen_L
+        out.append(Line("netL", f"נטו מ-{money(L)} ברוטו", "",
+                        f"{money(L)} - " + " - ".join(money(x) for x in minus), None, bold=True))
+    rest = paid - net_L
+    out.append(Line("rest", "יתרת הנטו לחישוב", top_stage, f"{money(paid)} - {money(net_L)}", None, bold=True))
+
+    # what is left of one gross shekel in the stretch, from the rates themselves (user, 20.12.2026)
+    mid = (L + H) / 2
+    tax_mid = raw + (mid - L) * top_rate - cp - mid * p * PENSION_CREDIT
+    taxed = tax_mid > 0
+    ni_m = row.ni_full_rate if L >= th else row.ni_reduced_rate
+    h_m = (row.health_full_rate if L >= th else row.health_reduced_rate) if resident else 0.0
+    terms = []
+    per = 1.0
+    if taxed:
+        terms.append(f"{top_rate * 100:g}% (מס הכנסה)")
+        per -= top_rate
+    terms.append(f"{rate_txt(ni_m)} (ביטוח לאומי)")
+    per -= ni_m
+    if resident:
+        terms.append(f"{rate_txt(h_m)} (ביטוח בריאות)")
+        per -= h_m
+    plus = ""
+    if p:
+        terms.append(f"{rate_txt(p)} (חלק העובד בפנסיה)")
+        per -= p
+        if taxed:
+            plus = f" + 35% × {rate_txt(p)} (זיכוי על הפנסיה)"
+            per += PENSION_CREDIT * p
+    if not taxed:  # below where the tax starts: the credits cover the bracket's tax
+        for ln in out:
+            if ln.stage == top_stage:
+                ln.stage = f"{top_stage} (מתקזז בזיכויים)"
+        top_stage = f"{top_stage} (מתקזז בזיכויים)"
+    exact = float(seg.net_per_gross)
+    if abs(per - exact) > 1e-9:  # never expected; then the stretch's own two points
+        per_calc = (f"({money(float(seg.net_high))} - {money(float(seg.net_low))}) ÷ ({money(H)} - {money(L)})")
+        per = exact
+    else:
+        per_calc = "1 - " + " - ".join(terms) + plus
+    out.append(Line("per", "נטו מכל 1 ₪ ברוטו", top_stage, per_calc, None, fmt="0.0000"))
+    add = rest / per
+    out.append(Line("add", "ברוטו במדרגה", top_stage, f"{money(rest)} ÷ {per:.4f}", None, bold=True))
+    if taxed:
+        out.append(Line("tax_add", "מס הכנסה על ברוטו זה" + (" (לפני זיכוי)" if p else ""), top_stage, f"{money(add)} × {top_rate * 100:g}%", None))
+    out.append(Line("gross", "שכר ברוטו", "", f"{money(L)} + {money(add)}" if L > 0 else money(add), None, bold=True,
+                    fill=FILL_FINAL))
+    nums = {"L": L, "net_L": net_L, "rest": rest, "per": per, "add": add, "gross": L + add,
+            "taxed": taxed, "top_stage": top_stage, "top_rate": top_rate}
+    return out, nums
+
+
+def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: int, note_head: str,
+                source_note) -> tuple[int, dict]:
+    """Write the table from row r; returns the next free row and each key's row."""
+    heads = ["הרכיב", "המדרגה המחושבת", "החישוב", "סכום (₪)"]
+    for col, h in enumerate(heads, start=1):
+        c = ws.cell(r, col, h)
+        c.font, c.fill, c.border, c.alignment = F_HEAD, FILL_HEAD, B_HEAD, A_CENTER
+    ws.cell(r, note_col, note_head)
+    r += 1
+    at = {ln.key: r + i for i, ln in enumerate(lines)}
+    D = lambda k: f"D{at[k]}"
+    formulas = {
+        "taxL": lambda: "=MAX(0," + "+".join(D(k) for k in at if k.startswith("b")) + "".join(
+            f"-{D(k)}" for k in ("cp", "pc") if k in at) + ")",
+        "netL": lambda: f"={nums['L']!r}-" + "-".join(
+            D(k) for k in (["taxL"] if "taxL" in at else [k for k in at if k.startswith("b")])
+            + [k for k in ("ni", "h", "pen") if k in at]),
+        "rest": lambda: f"={D('paid')}-{D('netL')}" if "netL" in at else f"={D('paid')}",
+        "per": lambda: None,
+        "add": lambda: f"={D('rest')}/{D('per')}",
+        "tax_add": lambda: f"={D('add')}*{nums['top_rate']!r}",
+        "gross": lambda: f"={nums['L']!r}+{D('add')}",
+    }
+    for i, ln in enumerate(lines):
+        value = ln.value
+        if value is None and ln.key in formulas:
+            value = formulas[ln.key]()
+        if ln.key == "per":
+            value = "=" + _per_formula(ln.calc)
+        label = f"{letters[i]}. {ln.label}"
+        for col, v in enumerate((label, ln.stage, ln.calc, value), start=1):
+            c = ws.cell(r, col, v)
+            c.font = F_BOLD if ln.bold else F_BODY
+            c.border = B_TOTAL if ln.bold else B_CELL
+            c.alignment = A_RIGHT if col < 4 else A_NUM
+            if ln.fill is not None:
+                c.fill = ln.fill
+            elif ln.stage and col == 2:
+                c.fill = FILL_TOTAL
+        ws.cell(r, 4).number_format = ln.fmt
+        ws.cell(r, 3).alignment = A_CALC  # the numbers read left to right
+        if ln.source:
+            source_note(ws, r, ln.source)
+        ws.row_dimensions[r].height = max(20, 16 * (len(ln.calc) // 28 + 1) + 4)
+        r += 1
+    return r, at
+
+
+def _per_formula(calc: str) -> str:
+    """The per-shekel calc text as an Excel formula: "1 - 20% (מס הכנסה) - 0.87% (...)" → 1-0.2-0.0087."""
+    import re
+    if not calc.startswith("1 - "):
+        nums = [float(x.replace(",", "")) for x in re.findall(r"[\d,]+\.\d+", calc)]
+        return f"({nums[0]!r}-{nums[1]!r})/({nums[2]!r}-{nums[3]!r})"
+    expr = re.sub(r"\s*\([^)]*\)", "", calc)
+    expr = expr.replace("×", "*").replace(" ", "")
+    return re.sub(r"([\d.]+)%", lambda m: repr(float(m.group(1)) / 100), expr)
+
+
+def source_rich(text: str, font):
+    return CellRichText([TextBlock(font, "מקור: " + text)])
