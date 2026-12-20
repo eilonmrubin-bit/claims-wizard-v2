@@ -38,6 +38,9 @@ PAYMENT_HE = {"cash": "מזומן", "check": "צ'ק", "transfer": "העברה ל
 # Text answers kept as notes, in this order, with their Hebrew title
 NOTE_FIELDS = [
     ("phone", "טלפון"),
+    ("work_phone", "הטלפון שממנו דיבר עם המעסיק וחברת הסלולר"),
+    ("employer_phone", "טלפון המעסיק"),
+    ("employer_proof", "מסמכים עם שם העסק"),
     ("employer_owner", "בעל העסק או המנהל"),
     ("owner_father", "שם האב של בעל העסק"),
     ("work_place", "מקום העבודה בפועל"),
@@ -47,7 +50,20 @@ NOTE_FIELDS = [
     ("payer_details", "מי שילם את השכר"),
     ("intermediary_details", "גורם נוסף (קבלן או חברת כוח אדם)"),
     ("permit_cost", "תשלום על ההיתר"),
+    ("friday_pay", "שכר ביום שישי"),
+    ("ot_premium_details", "תוספת ששולמה על שעות נוספות"),
+    ("home_days", "ימי היציאה הביתה"),
+    ("driver", "הנהג שהסיע לעבודה"),
     ("notes", "הערות הלקוח"),
+]
+
+
+# yes/no answers kept as note lines (title, text when yes, text when no)
+YESNO_NOTES = [
+    ("speaks_hebrew", "דובר עברית", "לא דובר עברית (לבדוק צורך במתורגמן)"),
+    ("ot_premium_paid", "קיבל תוספת על שעות נוספות", "לא קיבל תוספת על שעות נוספות"),
+    ("slept_with_unpermitted", "ישנו איתו עובדים מהשטחים בלי היתר", None),
+    ("friday_pay_different", None, "ביום שישי קיבל את השכר הרגיל"),  # yes: the friday_pay line
 ]
 
 
@@ -173,6 +189,8 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
         defendant["address"] = a["employer_address"].strip()
     if a.get("same_payer") is False:
         flag("מי ששילם את השכר אינו מי שאצלו עבד. לבדוק חברת כוח אדם ונתבעים נוספים.")
+    if a.get("ot_premium_paid") is True:
+        flag("הלקוח אומר שקיבל תוספת על שעות נוספות. לבדוק כמה שולם ולנכות זאת מהתביעה.")
     if a.get("intermediary") is True:
         flag("בין העובד למעסיק בפועל עמד קבלן או חברת כוח אדם. לבדוק נתבעים נוספים (חברת כוח אדם, חברת משתמש).")
 
@@ -315,6 +333,12 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
 
     # --- notes ---
     note_lines = [f"{title}: {a[key].strip()}" for key, title in NOTE_FIELDS if _text(a, key)]
+    for key, yes, no in YESNO_NOTES:
+        line = yes if a.get(key) is True else no if a.get(key) is False else None
+        if line:
+            note_lines.append(line)
+    if _number(a, "lodging_paid"):
+        note_lines.append(f"שילם על הלינה: {_number(a, 'lodging_paid'):g} ₪ לחודש")
     if a.get("payment_method") in PAYMENT_HE:
         note_lines.insert(0, f"אופן תשלום השכר: {PAYMENT_HE[a['payment_method']]}")
 
@@ -339,9 +363,6 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
         "claim_document": claim,
         "intake": {"source": SOURCE, "collected_at": data.get("at"), "evidence": [], "unproven_claims": [], "flags": flags},
     }
-    fare = _number(a, "daily_fare")
-    if fare:
-        result["travel_daily_fare"] = _amount(fare)
     return result
 
 
