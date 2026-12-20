@@ -290,30 +290,66 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
             "ratio", "miss", "add", "final"]
         let = dict(zip(keys, LETTERS))
 
-        def bound_desc(kind, ceiling, value, is_low):
-            if kind == "bracket":
-                edge = "תחילת" if is_low else "סוף"
-                return (f"{float(value):,.2f} ₪ = {float(ceiling):,.0f} ₪ ÷ 12: {edge} מדרגת המס של {pct_txt} "
-                        f"(הגבול השנתי של המדרגה בשנת {y}, לפי רשות המסים, מחולק ב-12 חודשים)")
-            if kind == "ni":
-                return (f"{float(value):,.2f} ₪: תקרת ההכנסה המופחתת בביטוח לאומי בשנת {y}. עד סכום זה דמי הביטוח "
-                        f"בשיעור מופחת, ומעליו בשיעור מלא (המוסד לביטוח לאומי)")
-            if kind == "credits":
-                return (f"{float(value):,.2f} ₪: השכר שבו המס לפני זיכויים שווה לזיכויים, כלומר השכר שממנו "
-                        f"מתחיל תשלום מס")
-            if kind == "zero":
-                return "0 ₪"
-            return f"{float(value):,.2f} ₪: נקודת עזר מעל המדרגה העליונה (מעליה שיעורי הניכוי אינם משתנים)"
+        # Above the table: a general paragraph, then income tax and national insurance each under its own
+        # "- " heading (user, 20.12.2026: "לא ברור מתי אתה מדבר על ביטוח לאומי ומתי על מס הכנסה")
+        lo_v, hi_v = float(seg.low), float(seg.high)
 
-        # The two bounds, in words and numbers, above the table (user, 20.12.2026: "מהיכן הגעת ל-7,122?")
-        intro = (f"השכר ברוטו בתקופה זו נמצא בין שני סכומים שביניהם שיעורי הניכוי אינם משתנים: "
-                 f"{bound_desc(seg.low_kind, seg.low_ceiling, seg.low, True)}; לבין "
-                 f"{bound_desc(seg.high_kind, seg.high_ceiling, seg.high, False)}. "
-                 f"בעמודות \"{start_w}\" ו\"{end_w}\" מחושבים כל הניכויים והנטו בשני הסכומים. בחלק \"חישוב השכר "
-                 f"ברוטו\" שמתחת לטבלה נמצא, ביחס ישר ביניהם, הברוטו שהנטו שלו שווה לנטו ששולם, ובעמודה \"השכר "
-                 f"ברוטו\" מחושבים עליו כל הניכויים, כבדיקה.")
-        _text_row(ws, r, intro, F_BODY, _height(intro) + 6)
+        def bound_txt(kind, ceiling, value, is_low):
+            edge = "תחילת" if is_low else "סוף"
+            if kind == "bracket":
+                return f"{value:,.2f} ₪ הוא {edge} מדרגת המס של {pct_txt}: {float(ceiling):,.0f} ₪ לשנה ÷ 12 חודשים."
+            if kind == "credits":
+                return (f"{value:,.2f} ₪ הוא השכר שממנו מתחיל תשלום מס: עד סכום זה נקודות הזיכוי והזיכוי על "
+                        f"הפנסיה גדולים מהמס, והמס הוא 0.")
+            if kind == "ni":
+                return (f"{value:,.2f} ₪ הוא תקרת ההכנסה המופחתת לשנת {y}: עד סכום זה דמי הביטוח בשיעור מופחת, "
+                        f"ומעליו בשיעור מלא.")
+            return ""
+
+        tax_b = [bound_txt(k, c, v, lw) for k, c, v, lw in ((seg.low_kind, seg.low_ceiling, lo_v, True),
+                                                             (seg.high_kind, seg.high_ceiling, hi_v, False))
+                 if k in ("bracket", "credits")]
+        ni_b = [bound_txt(k, c, v, lw) for k, c, v, lw in ((seg.low_kind, seg.low_ceiling, lo_v, True),
+                                                            (seg.high_kind, seg.high_ceiling, hi_v, False))
+                if k == "ni"]
+        span = f"{float(low) / 12:,.2f} ₪ עד {float(high) / 12:,.2f} ₪ לחודש" if high is not None else \
+            f"מעל {float(low) / 12:,.2f} ₪ לחודש"
+        tax_txt = (" ".join(tax_b) + " " if tax_b else "") + (
+            f"בכל הטווח ההכנסה נמצאת במדרגת המס של {pct_txt} ({span}, לפי מדרגות המס של רשות המסים לשנת {y}).")
+        if lo_v >= th:
+            ni_state = "מעל התקרה, ולכן בשיעור המלא"
+        elif hi_v <= th:
+            ni_state = "עד התקרה, ולכן בשיעור המופחת"
+        else:
+            ni_state = "בשיעור המופחת עד התקרה ובשיעור המלא מעליה"
+        ni_txt = (" ".join(ni_b) + " " if ni_b else "") + (
+            f"בכל הטווח דמי הביטוח על כל שקל נוסף הם {ni_state} (תקרת ההכנסה המופחתת לשנת {y}: {th:,.0f} ₪, "
+            f"לפי המוסד לביטוח לאומי).")
+        # How the gross itself was reached, in this period's numbers (user, 20.12.2026: "אתה לא מסביר כיצד
+        # הגעת לשכר הברוטו")
+        n_lo, n_hi, paid = float(seg.net_low), float(seg.net_high), float(row.net_month)
+        per = (n_hi - n_lo) / (hi_v - lo_v)
+        miss = paid - n_lo
+        add = miss / per
+        general = (f"השכר ברוטו החודשי בתקופה זו הוא {lo_v + add:,.2f} ₪. כדי למצוא אותו מאתרים תחילה טווח של שכר "
+                   f"ברוטו שבו אף שיעור ניכוי אינו משתנה, לא במס הכנסה ולא בביטוח לאומי. בתקופה זו הטווח הוא "
+                   f"{lo_v:,.2f} ₪ עד {hi_v:,.2f} ₪. בתוך טווח כזה כל שקל ברוטו נוסף מוסיף לנטו אותו סכום, ולכן "
+                   f"אפשר לחשב את הברוטו במדויק. להלן מאיפה באים גבולות הטווח, ואיך חושב השכר ברוטו:")
+        gross_txt = (f"בתחילת הטווח ({lo_v:,.2f} ₪ ברוטו) נשאר נטו של {n_lo:,.2f} ₪, ובסופו ({hi_v:,.2f} ₪ ברוטו) "
+                     f"נשאר נטו של {n_hi:,.2f} ₪ (שורה {let['net']} בטבלה). לכן כל שקל ברוטו מוסיף "
+                     f"({n_hi:,.2f} - {n_lo:,.2f}) ÷ ({hi_v:,.2f} - {lo_v:,.2f}) = {per:.4f} ₪ נטו. "
+                     f"הנטו ששולם, {paid:,.2f} ₪, גבוה ב-{miss:,.2f} ₪ מהנטו בתחילת הטווח, ולכן נדרש ברוטו נוסף של "
+                     f"{miss:,.2f} ÷ {per:.4f} = {add:,.2f} ₪. השכר ברוטו: {lo_v:,.2f} + {add:,.2f} = "
+                     f"{lo_v + add:,.2f} ₪. בעמודה \"השכר ברוטו\" בטבלה מחושבים עליו כל הניכויים, ונשאר בדיוק הנטו "
+                     f"ששולם (שורות {let['ratio']}-{let['final']} מתחת לטבלה מראות את אותו חישוב בנוסחאות).")
+        _text_row(ws, r, general, F_BODY, _height(general) + 10)
         r += 1
+        for head, txt in (("- מס הכנסה", tax_txt), ("- ביטוח לאומי", ni_txt), ("- חישוב השכר ברוטו", gross_txt)):
+            _text_row(ws, r, head, F_BOLD)
+            r += 1
+            _text_row(ws, r, txt, F_BODY, _height(txt) + 8)
+            ws.cell(r, 1).alignment = ws.cell(r, 1).alignment.copy(indent=2)
+            r += 1
         heads = (["הרכיב", "תחילת מדרגת המס שחלה", "סוף מדרגת המס שחלה", "השכר ברוטו"] if bracket
                  else ["הרכיב", "תחילת תחום המס שחל", "סוף תחום המס שחל", "השכר ברוטו"])
         for col, h in enumerate(heads, start=1):
@@ -344,7 +380,8 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         assert r == gross_r
         _cols(ws, r, n("שכר ברוטו חודשי (לפני ניכויים)", "gross"),
               [float(seg.low), float(seg.high), f"=D{interp_r}"], bold=True, fill=FILL_TOTAL,
-              note=_note(f"{start_w} ו{end_w}: ראו ההסבר מעל הטבלה; השכר ברוטו: שורה {let['final']}"))
+              note=_note(f"{start_w} ו{end_w}: גבולות הטווח, ראו \"מס הכנסה\" ו\"ביטוח לאומי\" מעל הטבלה; "
+                          f"השכר ברוטו: ראו \"חישוב השכר ברוטו\" מעל הטבלה, ושורה {let['final']}"))
         r += 1
         _cols(ws, r, n("הכנסה שנתית לחישוב המס", "annual"), [f"={x}{gross_r}*12" for x in "BCD"],
               note=_note(f"שורה {let['gross']} × 12 חודשים (המס מחושב לפי מדרגות שנתיות)", R_TAX))
