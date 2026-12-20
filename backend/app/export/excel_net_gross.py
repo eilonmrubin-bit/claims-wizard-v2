@@ -28,6 +28,8 @@ SHEET = "גילום נטו לברוטו"
 FMT_PCT3 = "0.000%"
 
 WIDTHS = [30, 16, 16, 16, 50]
+# the wage's kind, for the summary columns and the gross-up line (user, 20.12.2026)
+KIND = {"hourly": "שעתי", "daily": "יומי", "monthly": "חודשי", "per_shift": "למשמרת"}
 NOTE_COL = 5  # the explanations, outside the table (user, 20.12.2026)
 
 
@@ -256,9 +258,15 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
     r += 1
     # Summary table: one line a period, linked to the block below
-    _text_row(ws, r, "ריכוז (לחודש, בש\"ח)", F_BOLD)
+    # title and columns in the user's words (20.12.2026): the wage per unit, net and gross, beside
+    # the monthly net and gross ("השכר שהוזן, בברוטו" was unclear)
+    _text_row(ws, r, "שיעור ערכי הנטו והברוטו בנתוני התובע", F_BOLD)
     r += 1
-    heads = ["תקופה", "שכר חודשי נטו", "שכר חודשי ברוטו", "השכר שהוזן, בברוטו"]
+    kinds = {row.input_type for row in rows}
+    kind = KIND.get(next(iter(kinds)), "") if len(kinds) == 1 else ""
+    unit_net, unit_gross = (f"שכר {kind} נטו", f"שכר {kind} ברוטו") if kind else \
+        ("השכר נטו לפי סוג השכר", "השכר ברוטו לפי סוג השכר")
+    heads = ["תקופה", unit_net, "שכר חודשי נטו", "שכר חודשי ברוטו", unit_gross]
     for col, h in enumerate(heads, start=1):
         c = ws.cell(r, col, h)
         c.font = F_HEAD
@@ -485,22 +493,22 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
         unit = UNIT.get(row.input_type, "")
         # the gross-up as a percentage over the net (user, 13.12.2026)
-        _line(ws, r, f"השכר שהוזן, {unit}, בתוספת שיעור הגילום",
+        _line(ws, r, f"שכר {KIND.get(row.input_type, '')} נטו, בתוספת שיעור הגילום",
               base=row.input_amount, rate=f"=D{gross_r}/D{net_r}-1", amount=f"=B{r}*(1+C{r})", fmt_rate=FMT_PCT,
               bold=True, fill=FILL_TOTAL,
-              note=_note("השכר שהוזן × (1 + שיעור הגילום); שיעור הגילום: השכר ברוטו ÷ השכר נטו - 1"))
+              note=_note(f"שכר {KIND.get(row.input_type, '')} נטו × (1 + שיעור הגילום); שיעור הגילום: השכר ברוטו ÷ השכר נטו - 1"))
         out_r = r
         r += 1
         # the same on one line, with ÷, × and = (user, 20.12.2026)
         ratio = f'TEXT(D{gross_r}/D{net_r},"0.0000")'
         _text_row(ws, r, f'="שיעור הגילום: " & {money(f"D{gross_r}")} & " (ברוטו) ÷ " & {money(f"D{net_r}")} & '
                          f'" (נטו) = " & {ratio} & ", כלומר השכר ברוטו גבוה מהנטו בשיעור של " & TEXT(C{out_r},"0.00%") & '
-                         f'". השכר ברוטו {unit}: " & {money(f"B{out_r}")} & " (השכר שהוזן) × " & {ratio} & '
+                         f'". השכר ברוטו {unit}: " & {money(f"B{out_r}")} & " (שכר {KIND.get(row.input_type, "")} נטו) × " & {ratio} & '
                          f'" = " & {money(f"D{out_r}")} & " ₪."', F_BODY, 34)
         r += 2
         # summary line
         s = summary_rows[k]
-        vals = [f"{k + 1}. {span_txt(row)}", f"=D{net_r}", f"=D{gross_r}", f"=D{out_r}"]
+        vals = [f"{k + 1}. {span_txt(row)}", f"=B{out_r}", f"=D{net_r}", f"=D{gross_r}", f"=D{out_r}"]
         for col, v in enumerate(vals, start=1):
             c = ws.cell(s, col, v)
             c.font = F_BODY
@@ -508,7 +516,8 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
             c.alignment = A_RIGHT if col == 1 else A_NUM
             if col > 1:
                 c.number_format = FMT_MONEY
-        ws.cell(s, 4).number_format = f'#,##0.00 "{unit}"' if unit else FMT_MONEY
+        for col in (2, 5):
+            ws.cell(s, col).number_format = f'#,##0.00 "{unit}"' if unit else FMT_MONEY
     _text_row(ws, r, "מקורות נורמטיביים (המספרים בסוגריים המרובעים בעמודת ההסבר):", F_NOTE)
     r += 1
     for i, src in enumerate(LEGAL_NOTES, start=1):
