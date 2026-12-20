@@ -107,10 +107,15 @@ foreach ($db in $job.databases) {
       $tinfo = [ordered]@{ name = $t; rows = $null; columns = @(); error = $null }
       try {
         $cmd = $conn.CreateCommand(); $cmd.CommandText = "SELECT COUNT(*) FROM [$t]"; $tinfo.rows = [long]$cmd.ExecuteScalar()
-        $cols = $conn.GetSchema('Columns', [string[]]@($null, $null, $t)) | Sort-Object ORDINAL_POSITION
+        # Column names and types from an empty result (GetSchema('Columns', ...) fails on Jet 4.0:
+        # "The parameter is incorrect", office PC 20.12.2026). ProviderType = the OleDb type code.
+        $cmd.CommandText = "SELECT * FROM [$t] WHERE 1=0"
+        $sr = $cmd.ExecuteReader([System.Data.CommandBehavior]::SchemaOnly)
+        $cols = $sr.GetSchemaTable() | Sort-Object ColumnOrdinal
+        $sr.Close()
         foreach ($c in $cols) {
-          $ci = [ordered]@{ name = $c.COLUMN_NAME; type = [int]$c.DATA_TYPE; max_length = $null; doc_matches = $null; filled = $null }
-          $q = "[" + $c.COLUMN_NAME + "]"
+          $ci = [ordered]@{ name = [string]$c.ColumnName; type = [int]$c.ProviderType; max_length = $null; doc_matches = $null; filled = $null }
+          $q = "[" + $ci.name + "]"
           if ($numeric -contains $ci.type -and $tinfo.rows -gt 0) {
             $cmd.CommandText = "SELECT $q FROM [$t] WHERE $q IS NOT NULL"
             $r = $cmd.ExecuteReader(); $seen = New-Object 'System.Collections.Generic.HashSet[long]'; $filled = 0
