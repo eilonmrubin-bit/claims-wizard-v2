@@ -72,8 +72,9 @@ class TestExcelSheet:
         assert "ב.  כאשר גילום השכר העביר את השכר למדרגת מס נוספת" in joined
         assert any(t.startswith("i.  שכר הנטו החודשי של התובע חושב לפי שכרו היומי נטו") and "× 52 שבועות ÷ 12 חודשים" in t
                    for t in texts)
-        for line in ("vi.  מעמד התובע לעניין ביטוח לאומי – תושב חוץ;", "vii.  מצב משפחתי – [מצב משפחתי];",
-                     "viii.  נקודות זיכוי – ללא;", "ix.  לצרכי החישוב חולק שיעור המס שהתקבל ב-12."):
+        assert any(t.startswith("ii.  בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל") for t in texts)
+        for line in ("vii.  מעמד התובע לעניין ביטוח לאומי – תושב חוץ;", "viii.  מצב משפחתי – [מצב משפחתי];",
+                     "ix.  נקודות זיכוי – ללא;", "x.  לצרכי החישוב חולק שיעור המס שהתקבל ב-12."):
             assert line in texts
         # no case law in the sheet (it moved to the in-app library)
         assert "3393-02-17" not in joined

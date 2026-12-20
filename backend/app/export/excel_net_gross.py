@@ -65,7 +65,9 @@ def basis_sentence(rows) -> str:
 
 
 def assumption_items(rows, personal: dict) -> list[str]:
-    """Items i-ix of rule ג, in the user's wording; i and vi-viii from the case."""
+    """Items i-x of rule ג, in the user's wording; i and vii-ix from the case. Item ii: the base is
+    the net actually paid, claimed rights stay out (user, 20.12.2026; the rulings are in the
+    sources tab, never in this sheet)."""
     from .claim_periods import num
     marital = MARITAL.get(personal.get("marital_status") or "") or "[מצב משפחתי]"
     pts = {r.credit_points for r in rows}
@@ -76,6 +78,9 @@ def assumption_items(rows, personal: dict) -> list[str]:
         points = num(p) if p > 0 else "ללא"
     return [
         basis_sentence(rows),
+        ("בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל, לרבות השכר הרגיל ששולם בעד שעות העבודה הנוספות. "
+         "הזכויות הנתבעות, לרבות גמול השעות הנוספות שלא שולם, אינן נכללות בבסיס הגילום, שכן הן נתבעות "
+         "בערכי ברוטו והמס בגינן ינוכה במועד תשלומן (ראו בלשונית \"מקורות לגילום\");"),
         "השכר ברוטו כולל את חלק העובד בהפרשות לפנסיה (כחלק משכרו), ואינו כולל הטבות, שווי או רכיבים שאינם שכר;",
         "הפרשות המעסיק לפנסיה ולפיצויים אינן חלק מהשכר ברוטו;",
         "מהמס נוכה זיכוי בשיעור 35% מחלק העובד בהפרשות לפנסיה (סעיף 45א לפקודת מס הכנסה).",
