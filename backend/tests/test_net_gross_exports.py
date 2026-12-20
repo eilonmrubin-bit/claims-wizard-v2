@@ -101,7 +101,7 @@ class TestExcelSheet:
                            check=True, capture_output=True, timeout=120)
             ws = load_workbook(out / "in.xlsx", data_only=True)["גילום נטו לברוטו"]
             diffs = [row[3] for row in ws.iter_rows(values_only=True)
-                     if row[0] and str(row[0]).startswith("הפרש בין השכר נטו")]
+                     if row[0] == "הפרש"]
             assert diffs and all(abs(v or 0) < 0.005 for v in diffs)
 
 
