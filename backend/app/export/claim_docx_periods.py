@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
-from app.export.claim_net_gross import calc_ref, is_fixed, net_basis
+from app.export.claim_net_gross import calc_ref, is_fixed, net_basis, ref as gross_up_ref
 from app.export.claim_salary import EMPH_CLOSE, EMPH_OPEN, SalarySection, salary_section
 from app.export.claim_periods import (
     ORDINALS, Run, Timeline, absence_divisor, approx, fmt_date, hours_inline, in_period, money, num, period_name, salary_change, salary_full, salary_short, scope_txt,
@@ -384,7 +384,48 @@ class PeriodSections:
             if wb is None:
                 return []
             lead, items = wb
-            return [clone_para(proto, emph_segments(lead, first_rpr(proto)))] + level1(proto, items)
+            return lines_apart([clone_para(proto, emph_segments(lead, first_rpr(proto)))] + level1(proto, items))
+
+        def lines_apart(paras: list) -> list:
+            """A "\n" in a wage item starts a new line (user, 20.12.2026: "שכר נטו -" then
+            "שכר ברוטו -"): an unnumbered paragraph under the item's text, so that the
+            justified line before it is not stretched as a manual line break would be."""
+            out = []
+            for p in paras:
+                text = "".join(t.text or "" for t in p.iter(q("t")))
+                if "\n" not in text:
+                    out.append(p)
+                    continue
+                ilvl = p.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
+                indent = str(720 * (int(ilvl.get(q("val"))) + 1)) if ilvl is not None else "720"
+                rpr_runs = [(t.text or "", r.find(q("rPr"))) for r in p.iter(q("r")) for t in r.findall(q("t"))]
+                chunks: list[list] = [[]]
+                for txt, rp in rpr_runs:
+                    for k, part in enumerate(txt.split("\n")):
+                        if k:
+                            chunks.append([])
+                        if part:
+                            chunks[-1].append((part, rp))
+                for k, segs in enumerate(chunks):
+                    para = clone_para(p, segs)
+                    if k:
+                        ppr = para.find(q("pPr"))
+                        num = ppr.find(q("numPr"))
+                        if num is not None:
+                            ppr.remove(num)
+                        for old in ppr.findall(q("ind")):
+                            ppr.remove(old)
+                        ind = ET.Element(q("ind"), {q("left"): indent, q("firstLine"): "0"})
+                        ppr.insert(list(ppr).index(ppr.find(q("spacing"))) + 1 if ppr.find(q("spacing")) is not None else 0, ind)
+                        sp = ppr.find(q("spacing"))
+                        if sp is not None:
+                            sp.set(q("before"), "0")
+                    if k < len(chunks) - 1:
+                        sp = para.find(f"{q('pPr')}/{q('spacing')}")
+                        if sp is not None:
+                            sp.set(q("after"), "0")
+                    out.append(para)
+            return out
 
         if tl.use_table:
             # an introduction to the table (user, 12.12.2026); the table shows gross values only
@@ -508,8 +549,21 @@ class PeriodSections:
                 runs.append({"key": key(r), "rec": r, "first": r["month"], "last": r["month"]})
         return runs
 
-    def wage_steps(self, r: dict) -> list[str]:
-        """One record's gross wage, as the Excel salary sheet computes it: the wage as paid
+    def wage_text(self, r: dict) -> str:
+        """One record's wage steps joined by "; ". A net wage grossed up by tax brackets gets
+        two lines (user, 20.12.2026): "שכר נטו - ..." then "שכר ברוטו - ...", the two labels
+        bold + underlined."""
+        from app.export.claim_salary import E
+        net, steps = self.wage_steps(r)
+        if not net:
+            return "; ".join(steps)
+        return (f"\n{E('שכר נטו -')} " + "; ".join(net) + ";"
+                f"\n{E('שכר ברוטו -')} " + "; ".join(steps))
+
+    def wage_steps(self, r: dict) -> tuple[list[str], list[str]]:
+        """The net steps of a gross-up by tax brackets (else empty), and the gross steps.
+
+        One record's gross wage, as the Excel salary sheet computes it: the wage as paid
         (grossed up when net, raised to the minimum when below it), the hourly wage, then
         hours × hourly wage = the daily and the monthly wage."""
         from app.export.claim_salary import E, hourly_txt
@@ -527,18 +581,26 @@ class PeriodSections:
         h = hourly_txt(hourly)
         net = r.get("salary_input_net_or_gross") == "net"
         as_gross = bool((self.c.inp.get("alternative") or {}).get("net_as_gross"))
+        gross_up: list[str] = []  # the named steps of a gross-up by tax brackets (user, 20.12.2026)
+        net_steps: list[str] = []
         if net and not as_gross and r.get("net_to_gross_method") == "fixed_12":
             paid = f"{money(amt)} ₪ נטו * 1.12 = {E(fmt(gross) + ' ₪')} ברוטו"
         elif net and not as_gross and float(r.get("net_monthly_basis") or 0) > 0:
-            paid = (f"{money(amt)} ₪ נטו * {money(float(r['gross_monthly_basis']))} ₪ ÷ "
-                    f"{money(float(r['net_monthly_basis']))} ₪ (גילום לברוטו) = {E(fmt(gross) + ' ₪')} ברוטו")
+            net_steps, gross_up = self.gross_up_steps(r, name, unit, fmt)
+            paid = gross_up.pop()
         else:
             paid = f"{fmt(gross)} ₪" + (" נטו (נחשב כברוטו)" if net else "")
         if r.get("minimum_applied"):
             src = {"tariff": "השכר התעריפי בענף", "cleaning": "שכר המינימום בענף"}.get(r.get("minimum_source"), "שכר המינימום")
-            paid += f", ונוכח {src} החישוב לפי {fmt(eff)} ₪"
+            low = f"{fmt(eff)} ₪"
+            paid += f", ונוכח {src} החישוב לפי {E(low) if gross_up and typ == 'hourly' else low}"
         steps = []
-        if typ == "hourly":
+        if net_steps:  # gross: "שכר חודשי לאחר גילום, כמפורט בנספח א': ...; שכר שעתי: ... = ..."
+            steps += gross_up
+            steps.append(paid if typ in ("hourly", "monthly") else f"{paid} {unit}")
+            if typ != "hourly" and unit_h > 0:
+                steps.append(f"שכר שעתי: {money(eff)} ₪ ÷ {num(unit_h, 4)} שעות = {E(h + ' ₪')}")
+        elif typ == "hourly":
             if r.get("minimum_applied"):
                 steps.append(f"{name}: {paid.rsplit(f'{h} ₪', 1)[0]}{E(h + ' ₪')}")
             elif net:
@@ -554,7 +616,37 @@ class PeriodSections:
         if typ != "monthly" or unit_h < MONTHLY_HOURS - 1e-6:
             what = "שכר יסוד חודשי" if typ != "monthly" else "שכר יסוד חודשי למשרה מלאה"
             steps.append(f"{what}: {MONTHLY_HOURS} שעות * {h} ₪ = {E(money(float(r.get('salary_monthly') or 0)) + ' ₪')}")
-        return steps
+        return net_steps, steps
+
+    def gross_up_steps(self, r: dict, name: str, unit: str, fmt) -> tuple[list[str], list[str]]:
+        """A net wage grossed up by tax brackets, each number named (user, 20.12.2026).
+        Net: the wage as paid and the monthly net (pattern × 52 ÷ 12, net-to-gross SKILL
+        §monthly basis). Gross: the monthly gross from the gross-up sheet, then the wage ×
+        gross ÷ net; the last item is the gross wage phrase, which the caller completes."""
+        from app.export.claim_salary import E
+        typ = r.get("salary_input_type")
+        amt = float(r.get("salary_input_amount") or 0)
+        gross = float(r.get("salary_gross_amount") or amt)
+        net_m = float(r["net_monthly_basis"])
+        gross_m = float(r["gross_monthly_basis"])
+        ref = gross_up_ref(self.c.letters.get("net_gross"))
+        res = fmt(gross) + " ₪"
+        res = res if r.get("minimum_applied") else E(res)
+        if typ == "monthly":
+            return [f"{name}: {money(amt)} ₪"], [f"{name} לאחר גילום, {ref}: {res}"]
+        g = r.get("net_to_gross") or {}
+        weekly = float(g.get("weekly_hours") or 0)
+        if typ == "hourly":
+            units = f"{num(weekly, 4)} שעות בשבוע"
+        else:
+            per = float(g.get("avg_day_hours" if typ == "daily" else "avg_shift_hours") or 0)
+            what = "ימי עבודה" if typ == "daily" else "משמרות"
+            units = f"{num(weekly / per, 4) if per > 0 else 0} {what} בשבוע"
+        net = [f"{name}: {money(amt)} ₪" + (f" {unit}" if typ != "hourly" else ""),
+               f"שכר חודשי: {money(amt)} ₪ * {units} * 52 שבועות ÷ 12 חודשים = {money(net_m)} ₪"]
+        gross_steps = [f"שכר חודשי לאחר גילום, {ref}: {money(gross_m)} ₪",
+                       f"{name}: {money(amt)} ₪ * {money(gross_m)} ₪ ÷ {money(net_m)} ₪ = {res}"]
+        return net, gross_steps
 
     def wage_block(self) -> tuple[str, list[str]] | None:
         """The lead-in and one item per run of months: "בחודשים 07.2022–11.2022 – שכר שעתי: ...;
@@ -568,8 +660,8 @@ class PeriodSections:
             return f"בחודש {fa}" if fa == fb else f"בחודשים {fa}–{fb}"
         lead = "לפיכך, עמד שכרו של התובע ברוטו, שעליו מבוססת התביעה, כדלהלן:"
         if len(runs) == 1:
-            return lead[:-len("כדלהלן:")] + "כדלהלן: " + "; ".join(self.wage_steps(runs[0]["rec"])) + ".", []
-        items = [f"{label(x['first'], x['last'])} – " + "; ".join(self.wage_steps(x["rec"]))
+            return lead[:-len("כדלהלן:")] + "כדלהלן:" + (lambda t: t if t.startswith("\n") else " " + t)(self.wage_text(runs[0]["rec"])) + ".", []
+        items = [label(x['first'], x['last']) + (lambda t: ":" + t if t.startswith("\n") else " – " + t)(self.wage_text(x["rec"]))
                  + (";" if k < len(runs) - 1 else ".") for k, x in enumerate(runs)]
         return lead, items
 
