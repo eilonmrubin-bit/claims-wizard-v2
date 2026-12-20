@@ -12,6 +12,7 @@
         {"id": "birth_year", "type": "number", "required": true, "min": 1940, "max": 2010, "he": "שנת לידה", "ar": "سنة الميلاد"},
         {"id": "gender", "type": "choice", "required": true, "he": "מין", "ar": "الجنس",
          "options": [{"v": "male", "he": "גבר", "ar": "رجل"}, {"v": "female", "he": "אישה", "ar": "امرأة"}]},
+        {"id": "marital_status", "type": "choice", "he": "מצב משפחתי", "ar": "الحالة الاجتماعية", "options": [{"v": "single", "he": "רווק", "ar": "أعزب"}, {"v": "married", "he": "נשוי", "ar": "متزوج"}, {"v": "divorced", "he": "גרוש", "ar": "مطلق"}, {"v": "widowed", "he": "אלמן", "ar": "أرمل"}]},
         {"id": "residence", "type": "text", "he": "יישוב מגורים", "ar": "البلد اللي ساكن فيها"},
         {"id": "phone", "type": "text", "inputmode": "tel", "he": "טלפון נייד", "ar": "رقم جوالك"}
       ]

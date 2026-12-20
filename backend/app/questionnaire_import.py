@@ -30,6 +30,7 @@ END_REASONS = {"fired": "fired", "resigned": "resigned", "other_stop": "other_st
 RESIGN_REASONS = {"wage_withholding", "pay_cut", "no_payslips", "humiliation"}
 PAYSLIPS = {"received", "fictitious", "none"}
 PERMITS = {"with", "bought", "without"}
+MARITAL = {"single", "married", "divorced", "widowed"}
 
 FREQUENCY_HE = {"weekly": "כל שבוע", "biweekly": "כל שבועיים", "monthly": "כל חודש", "other": "אחר"}
 RESIGN_REASON_HE = {"wage_withholding": "השכר לא שולם בזמן", "pay_cut": "הורדת שכר", "no_payslips": "לא ניתנו תלושים", "humiliation": "יחס משפיל"}
@@ -160,6 +161,8 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
         flag("חסרה שנת לידה.")
     if a.get("settlement") is True:
         personal["residency"] = "area"
+    if a.get("marital_status") in MARITAL:
+        personal["marital_status"] = a["marital_status"]
 
     # --- employer ---
     defendant: dict[str, Any] = {"name": _text(a, "employer_name")}

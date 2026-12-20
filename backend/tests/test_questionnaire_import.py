@@ -19,7 +19,7 @@ QUESTIONS = Path(__file__).resolve().parents[2] / "questionnaire" / "questions.j
 IMPORTER = Path(__file__).resolve().parents[1] / "app" / "questionnaire_import.py"
 
 ANSWERS = {
-    "full_name": "פלוני אלמוני בן דוגמה", "id_number": "000000018", "birth_year": 1985, "gender": "male",
+    "full_name": "פלוני אלמוני בן דוגמה", "id_number": "000000018", "birth_year": 1985, "gender": "male", "marital_status": "married",
     "residence": "חברון", "employer_name": "בנייה לדוגמה בע\"מ", "employer_id": "510000000",
     "employer_address": "רחוב הדוגמה 1, ירושלים", "settlement": True, "same_payer": True,
     "industry": "construction", "job_title": "טפסן",
@@ -73,7 +73,7 @@ def test_regular_path_fills_the_form():
     inp = build_input(read_questionnaire(message(ANSWERS)))
     assert inp["personal_details"] == {
         "first_name": "פלוני", "last_name": "אלמוני בן דוגמה", "id_number": "000000018",
-        "birth_year": 1985, "residency": "area",
+        "birth_year": 1985, "residency": "area", "marital_status": "married",
     }
     assert inp["defendant_details"]["id_number"] == "510000000"
     assert inp["employment_periods"] == [{"id": "ep1", "start": "2022-03-01", "end": "2025-09-30"}]
