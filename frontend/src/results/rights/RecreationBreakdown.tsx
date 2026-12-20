@@ -39,7 +39,8 @@ const RECREATION_DAYS_TABLES: Record<string, { range: string; days: number }[]> 
     { range: '1–7', days: 7 },
     { range: '8', days: 8 },
     { range: '9', days: 9 },
-    { range: '10+', days: 10 },
+    { range: '10–14', days: 10 },
+    { range: '15+', days: 16 },
   ],
   metal: [
     { range: '1', days: 5 },
@@ -63,6 +64,14 @@ const RECREATION_DAYS_TABLES: Record<string, { range: string; days: number }[]> 
     { range: '7–19', days: 9 },
     { range: '20+', days: 10 },
   ],
+  metal_large: [
+    { range: '1–2', days: 5 },
+    { range: '3–5', days: 6 },
+    { range: '6–8', days: 7 },
+    { range: '9–10', days: 8 },
+    { range: '11', days: 9 },
+    { range: '12+', days: 10 },
+  ],
   halls: [
     { range: '1', days: 5 },
     { range: '2–5', days: 7 },
@@ -72,7 +81,8 @@ const RECREATION_DAYS_TABLES: Record<string, { range: string; days: number }[]> 
     { range: '1–7', days: 7 },
     { range: '8', days: 8 },
     { range: '9', days: 9 },
-    { range: '10+', days: 10 },
+    { range: '10–14', days: 10 },
+    { range: '15+', days: 16 },
   ],
   cleaning: [
     { range: '1–3', days: 7 },
@@ -108,6 +118,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
     metal: 'מתכת, חשמל ואלקטרוניקה',
     wood: 'עץ (עד 20 עובדים)',
     wood_large: 'עץ (מעל 20 עובדים)',
+    metal_large: 'מתכת (מעל 20 עובדים)',
     garages: 'מוסכים',
     gardening: 'גננות ונוי',
     halls: 'אולמות וגני אירועים',
