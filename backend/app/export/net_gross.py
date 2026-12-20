@@ -200,9 +200,23 @@ def _num(x: float) -> str:
 # with the income tax, NI, health and employee pension rate on each shekel inside the range.
 # Only the plaintiff's own ranges; the full tables stay in backend/data (income_tax.csv,
 # national_insurance_employee.csv).
-RATES_INTRO = ("לשם חילוץ ערכי הברוטו המדויקים לתובע יש לאתר את שיעורי הניכויים המדויקים (מס הכנסה וביטוח לאומי) "
-               "בכל אחת משנות עבודתו, כפי שעודכנו על ידי הרשויות. שיעורים אלה מדורגים ונגזרים מגובה השכר, "
-               "הכל כמפורט בטבלה שלהלן:")
+# One short paragraph under "שיטת חישוב שכר הברוטו": the intro and the tables' note merged
+# (user, 20.12.2026: "אחד אותם בתחביר תמציתי ובהיר")
+RATES_INTRO = ("לשם חילוץ ערכי הברוטו המדויקים יש לאתר את שיעורי הניכויים (מס הכנסה וביטוח לאומי) בכל אחת "
+               "משנות עבודת התובע, כפי שעודכנו על ידי הרשויות. השיעורים מדורגים לפי גובה השכר, וכל שיעור חל רק "
+               "על חלק השכר שבתוך המדרגה שלו. בטבלאות שלהלן מוצגות רק המדרגות ששכר התובע עובר בהן, והמדרגה "
+               "העליונה, שבה מסתיים שכרו, מודגשת בצבע כהה.")
+
+
+def credits_sentence(points: float | None, pension: bool) -> str:
+    """What is credited against the tax; points None = they differ between the tax years."""
+    pts = ("נקודות הזיכוי של התובע בכל שנת מס" if points is None
+           else f"{points:g} נקודות זיכוי" if points else "")
+    if pension:
+        return ("מהמס מנוכים זיכוי של 35% מחלק העובד בפנסיה" + (f" ו-{pts}" if pts else " (לתובע אין נקודות זיכוי)") + ".")
+    return f"מהמס מנוכות {pts}." if pts else "לתובע אין נקודות זיכוי."
+
+
 RATES_HEADS = ["שכר ברוטו חודשי (₪)", "מס הכנסה", "ביטוח לאומי", "ביטוח בריאות", "פנסיה (חלק העובד)"]
 
 
@@ -260,10 +274,7 @@ def rate_tables(rows: list[GrossUpRow]) -> list[RateTable]:
         span = month_txt(first) if first == last else f"{month_txt(first)}–{month_txt(last)}"
         cp = top.credit_points
         pension = top.employee_pension_rate > 0
-        credits = (f"זיכוי של 35% מחלק העובד בפנסיה ונקודות זיכוי ({'אין' if not cp else f'{cp:g} נקודות'})"
-                   if pension else f"נקודות זיכוי ({'אין' if not cp else f'{cp:g} נקודות'})")
-        note = ("כל השורות הן מדרגות ששכר התובע עובר בהן; המדרגה העליונה, שבה מסתיים שכרו, בצבע כהה ומודגשת. "
-                f"השיעור בכל שורה חל רק על החלק של השכר שבתוך אותו טווח. מהמס מנוכים {credits}. "
+        note = (f"{credits_sentence(top.credit_points, pension)} "
                 f"מעמד התובע לעניין ביטוח לאומי: {RESIDENCY.get(top.residency, top.residency)}.")
         out.append(RateTable(f"שנת המס {key[0]} ({span})", bands, note, pension))
     return out

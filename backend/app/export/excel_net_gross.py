@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import re
 
+from openpyxl.worksheet.pagebreak import Break
+
 from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.cell.text import InlineFont
 from openpyxl.styles import Alignment, Font
@@ -22,7 +24,7 @@ from .layout import (
     FONT_NAME, A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BODY, F_BOLD, F_HEAD, F_NOTE, F_TITLE,
     FILL_FINAL, FILL_HEAD, FILL_MISSING, FILL_TOTAL, FMT_MONEY, FMT_PCT, Ctx, parties_cell, setup_print,
 )
-from .net_gross import MARITAL, RATES_HEADS, RATES_INTRO, RESIDENCY, UNIT, gross_up_rows, pct, rate_tables, span_txt
+from .net_gross import MARITAL, RATES_HEADS, RATES_INTRO, RESIDENCY, credits_sentence, UNIT, gross_up_rows, pct, rate_tables, span_txt
 from .excel_net_gross_sources import SHEET as SOURCES_SHEET, build_sources_sheet
 from .excel_net_gross_table import lines_of, write_table
 from .salary_sheet import _claim_start
@@ -141,6 +143,7 @@ R_TAX, R_POINTS, R_PCREDIT, R_NI, R_HEALTH, R_PENSION = (f"[{i}]" for i in range
 
 _IF_CALC = InlineFont(rFont=FONT_NAME, sz=10)
 _IF_SRC = InlineFont(rFont=FONT_NAME, sz=9, i=True, color="666666")
+F_HEADING = Font(name=FONT_NAME, size=12, bold=True, underline="single")
 F_NOTE_HEAD = Font(name=FONT_NAME, size=10, bold=True, color="555555")
 F_NOTE_CELL = Font(name=FONT_NAME, size=9, italic=True, color="666666")
 A_NOTE = Alignment(horizontal="right", vertical="center", wrap_text=True, readingOrder=2, indent=1)
@@ -177,6 +180,11 @@ def _put_source(ws, r: int, text: str) -> None:
     c = ws.cell(r, NOTE_COL, CellRichText([TextBlock(_IF_SRC, "מקור: " + text)]))
     c.alignment = A_NOTE
     c.font = F_NOTE_CELL
+
+
+def _heading(ws, r: int, text: str) -> None:
+    """Every heading bold, underlined and ending with a colon (user, 20.12.2026)."""
+    _text_row(ws, r, text if text.endswith(":") else text + ":", F_HEADING)
 
 
 def _text_row(ws, r: int, text: str, font=F_BODY, height: int | None = None) -> None:
@@ -235,7 +243,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     for letter, text in (("א", RULE_A), ("ב", RULE_B)):
         _text_row(ws, r, f"{letter}.  {text}", F_BODY, _height(text))
         r += 1
-    _text_row(ws, r, f"ג.  {RULES_HEAD}", F_BODY)
+    _heading(ws, r, f"ג.  {RULES_HEAD}")
     r += 1
     personal = (ctx.s.get("input") or {}).get("personal_details") or {}
     for roman, text in zip(ROMAN, assumption_items(rows, personal)):
@@ -249,7 +257,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     # Summary table: one line a period, linked to the block below
     # title and columns in the user's words (20.12.2026): the wage per unit, net and gross, beside
     # the monthly net and gross ("השכר שהוזן, בברוטו" was unclear)
-    _text_row(ws, r, "שיעור ערכי הנטו והברוטו בנתוני התובע", F_BOLD)
+    _heading(ws, r, "שיעור ערכי הנטו והברוטו בנתוני התובע")
     r += 1
     kinds = {row.input_type for row in rows}
     kind = KIND.get(next(iter(kinds)), "") if len(kinds) == 1 else ""
@@ -270,21 +278,24 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
     r += 1
 
-    _text_row(ws, r, "שיטת חישוב שכר הברוטו", F_BOLD)  # user, 20.12.2026
+    _heading(ws, r, "שיטת חישוב שכר הברוטו")  # user, 20.12.2026
     r += 1
     # the deduction rates by gross range, the plaintiff's ranges only (user, 20.12.2026), in place of METHOD
-    _text_row(ws, r, RATES_INTRO, F_BODY, _height(RATES_INTRO))
-    r += 1
     tables = rate_tables(rows)
-    # the tables' note once, above them, in the body font, "הערה:" first (user, 20.12.2026)
-    # once only, never after each yearly table (user); credit points that vary by year → "לפי שנת המס"
+    # the intro and the tables' note in one short paragraph (user, 20.12.2026); credit points that
+    # differ between the years → "בכל שנת מס"
     notes = list(dict.fromkeys(t.note for t in tables))
-    note = notes[0] if len(notes) == 1 else re.sub(r"נקודות זיכוי \([^)]*\)", "נקודות זיכוי (לפי שנת המס)", notes[0])
-    _text_row(ws, r, f"הערה: {note}", F_BODY, _height(note))
+    note = notes[0]
+    if len(notes) > 1:
+        top = rows[-1]
+        note = (f"{credits_sentence(None, top.employee_pension_rate > 0)} "
+                f"מעמד התובע לעניין ביטוח לאומי: {RESIDENCY.get(top.residency, top.residency)}.")
+    intro = f"{RATES_INTRO} {note}"
+    _text_row(ws, r, intro, F_BODY, _height(intro))
     r += 1
     r += 1
     for t in tables:
-        _text_row(ws, r, t.title, F_BOLD)
+        _heading(ws, r, t.title)
         r += 1
         heads = RATES_HEADS if t.pension else RATES_HEADS[:-1]
         _wide_first(ws, r)
@@ -308,7 +319,9 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
             r += 1
         r += 1
     for k, row in enumerate(rows):
-        _text_row(ws, r, f"{k + 1}. {span_txt(row)} (שנת המס {row.tax_year})", F_BOLD)
+        # Each period starts a printed page, so no table is split between two pages
+        ws.row_breaks.append(Break(id=r - 1))
+        _heading(ws, r, f"{k + 1}. {span_txt(row)} (שנת המס {row.tax_year})")
         r += 1
         seg = _segment(row)
         y = row.tax_year
@@ -387,7 +400,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         _text_row(ws, r, general, F_BODY, _height(general) + 10)
         r += 1
         for head, txt in (("- מס הכנסה", tax_txt), ("- ביטוח לאומי", ni_txt)):
-            _text_row(ws, r, head, F_BOLD)
+            _heading(ws, r, head)
             r += 1
             _text_row(ws, r, txt, F_BODY, _height(txt) + 8)
             ws.cell(r, 1).alignment = ws.cell(r, 1).alignment.copy(indent=2)
@@ -425,7 +438,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
                 c.number_format = FMT_MONEY
         for col in (3, 6):
             ws.cell(s, col).number_format = f'#,##0.00 "{unit}"' if unit else FMT_MONEY
-    _text_row(ws, r, "מקורות נורמטיביים (המספרים בסוגריים המרובעים בעמודת ההסבר):", F_NOTE)
+    _heading(ws, r, "מקורות נורמטיביים (המספרים בסוגריים המרובעים בעמודת ההסבר):")
     r += 1
     for i, src in enumerate(LEGAL_NOTES, start=1):
         _text_row(ws, r, f"[{i}]  {src}", F_NOTE, _height(src))

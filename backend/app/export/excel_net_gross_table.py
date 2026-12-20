@@ -19,6 +19,7 @@ from .layout import (A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BODY, 
                      FILL_HEAD)
 from .net_gross import pct
 
+LRM = "\u200e"
 A_CALC = Alignment(horizontal="left", vertical="center", wrap_text=True, readingOrder=1)  # LTR (user, 20.12.2026)
 ORDINALS = ("ראשונה", "שנייה", "שלישית", "רביעית", "חמישית", "שישית", "שביעית", "שמינית")
 PENSION_CREDIT = 0.35
@@ -258,7 +259,7 @@ def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: in
         if isinstance(value, str):
             value = value.replace("__ADD__", D("add"))
         label = ln.label
-        calc = _rich(ln.calc, ln.emph, ln.bold) if ln.emph else ln.calc
+        calc = _rich(ln.calc, ln.emph, ln.bold) if ln.emph else "\n".join(LRM + t for t in ln.calc.split("\n"))
         # one style for every row; only the result (the gross) bold on gold (user, 20.12.2026)
         for col, v in enumerate((f"{letters[i]}.", label, ln.stage, calc, value), start=1):
             c = ws.cell(r, col, v)
@@ -281,9 +282,12 @@ def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: in
 def _rich(text: str, emph: tuple, bold: bool):
     """The calc with its totals in bold + underline; the first line keeps the row's weight, the check is plain."""
     from .layout import FONT_NAME
+    # Each line opens with a left-to-right mark, so the exercise reads left to right in every viewer
+    # (Excel honours readingOrder; LibreOffice and previews go by the first strong character)
+    text = "\n".join(LRM + ln for ln in text.split("\n"))
     first, _, rest = text.partition("\n")
     base = InlineFont(rFont=FONT_NAME, sz=12, b=bold)
-    plain = InlineFont(rFont=FONT_NAME, sz=12)
+    plain = InlineFont(rFont=FONT_NAME, sz=12, b=False)
     strong = InlineFont(rFont=FONT_NAME, sz=12, b=True, u="single")
     blocks = [TextBlock(base, first + ("\n" if rest else ""))]
     while rest:

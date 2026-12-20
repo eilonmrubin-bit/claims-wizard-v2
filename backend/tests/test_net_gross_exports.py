@@ -59,6 +59,9 @@ class TestExcelSheet:
         # column A holds only the row letters (user, 20.12.2026)
         rows = [r[1:] for r in ws.iter_rows(values_only=True) if isinstance(r[0], str) and r[0].endswith(".")
                 and len(r[0]) <= 3 and isinstance(r[1], str)]
+        # the calc reads left to right: every line opens with a left-to-right mark (user, 20.12.2026)
+        assert all(line.startswith("\u200e") for r in rows if isinstance(r[2], str) for line in r[2].split("\n"))
+        rows = [(r[0], r[1], r[2].replace("\u200e", "") if isinstance(r[2], str) else r[2], *r[3:]) for r in rows]
         rest = [r for r in rows if r[0].startswith("יתרת הנטו להמרה (מדרגה ")]
         assert rest and all(" - " in r[2] and "שורה" not in r[2] for r in rest)
         add = [r for r in rows if r[0].startswith("המרת יתרת הנטו (") and r[0].endswith(") לברוטו")]
