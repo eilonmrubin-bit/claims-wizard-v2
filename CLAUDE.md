@@ -71,6 +71,7 @@
 | אש"ל (לינה) | `docs/skills/meal-allowance/SKILL.md` |
 | מקורות משפטיים בתוצאות | `docs/skills/legal-sources/SKILL.md` |
 | שער הכלים: הגדרות משותפות, מאגר וחיפוש, מדף כלים | `docs/skills/hub/SKILL.md` |
+| שאלון קליטה (דף השאלון, שמירה בדרייב, קליטה לאשף) | `docs/skills/intake-questionnaire/SKILL.md` |
 
 ## פרונטאנד
 

@@ -49,6 +49,7 @@ export const TOPIC_LABELS: Record<string, string> = {
 
 export const SOURCE_LABELS: Record<string, string> = {
   whatsapp_bot: 'בוט ווטסאפ',
+  questionnaire: 'שאלון קליטה',
 };
 
 export const topicLabel = (topic: unknown): string =>

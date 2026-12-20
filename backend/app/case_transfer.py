@@ -132,7 +132,11 @@ def import_case(content: str, mode: str = "ask") -> ImportResult:
         return ImportResult("invalid", message="הקובץ גדול מדי ואינו לקוח של אשף התביעות.")
     data = _parse(content)
     if data is None:
-        return ImportResult("invalid", message="הקובץ אינו לקוח של אשף התביעות, או שהוא פגום.")
+        # An intake questionnaire (pasted WhatsApp message or its file) becomes a new client
+        from .questionnaire_import import questionnaire_case
+        data = questionnaire_case(content)
+    if data is None:
+        return ImportResult("invalid", message="הקובץ אינו לקוח של אשף התביעות או שאלון קליטה, או שהוא פגום.")
 
     saved_with = cases.file_app_version(data)
     if saved_with > cases.parse_version(__version__):
