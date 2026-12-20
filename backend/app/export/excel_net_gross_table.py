@@ -133,7 +133,7 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
         out.append(Line("netL", net_label, "",
                         f"{money(L)} - " + " - ".join(money(x) for x in minus), None, bold=True))
     rest = paid - net_L
-    out.append(Line("rest", f"יתרת הנטו להמרה ({top_stage})", top_stage, f"{money(paid)} - {money(net_L)}", None, bold=True))
+    out.append(Line("rest", f"יתרת הנטו להמרה ({top_stage})", "", f"{money(paid)} - {money(net_L)}", None, bold=True))
 
     # what is left of one gross shekel in the stretch, from the rates themselves (user, 20.12.2026)
     mid = (L + H) / 2
@@ -182,7 +182,15 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
         [f"בריאות - {rate_txt(h_m)}"] if resident else []) + ([f"פנסיה - {rate_txt(p)}"] if p else [])
     out.append(Line("add", f"המרת יתרת הנטו ({top_stage.split(' (')[0]}) לברוטו", ", ".join(ded), f"{money(rest)} ÷ {per * 100:.2f}% ({why})", None, bold=True))
     # no separate row for the top bracket's tax: it is inside the conversion row (user, 20.12.2026)
-    out.append(Line("gross", "שכר ברוטו", "", f"{money(L)} + {money(add)}" if L > 0 else money(add), None, bold=True,
+    # the check merged into the gross row (user, 20.12.2026): each deduction's exact amount beside the
+    # gross, and the gross less them = the net paid
+    amounts = [("מ\"ה", row.income_tax), ("ב\"ל", row.national_insurance), ("בריאות", row.health),
+               ("פנסיה", row.employee_pension)]
+    amounts = [(n, a) for n, a in amounts if a or n in ("מ\"ה", "ב\"ל")]
+    check = (f"בדיקה: {money(row.gross_month)} - " + " - ".join(money(a) for _, a in amounts)
+             + f" = {money(row.check_net)} (נטו ששולם)")
+    out.append(Line("gross", "שכר ברוטו", ", ".join(f"{n} - {money(a)}" for n, a in amounts),
+                    (f"{money(L)} + {money(add)}" if L > 0 else money(add)) + "\n" + check, None, bold=True,
                     fill=FILL_FINAL))
     nums = {"per_expr": per_expr, "L": L, "net_L": net_L, "rest": rest, "per": per, "add": add, "gross": L + add,
             "taxed": taxed, "top_stage": top_stage, "top_rate": top_rate}

@@ -374,19 +374,6 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r, at = write_table(ws, r, lines, nums, LETTERS, NOTE_COL, "מקור הנתונים",
                             lambda w, rr, text: _put_source(w, rr, text))
         gross_r, net_r = at["gross"], at["paid"]
-        # every component named in parentheses, ASCII minus: the font may lack U+2212 (user, 20.12.2026)
-        s_tax = f"{row.income_tax:,.2f} ₪ (מס הכנסה"
-        if row.credit_points == 0 and row.employee_pension_rate == 0 and nums["taxed"]:
-            per_bracket = [b["rate"] * (min(nums["gross"] * 12, b["high"] if b["high"] is not None else 1e18) - b["low"]) / 12
-                           for b in row.brackets]
-            s_tax += ": " + " + ".join(f"{x:,.2f} ₪" for x in per_bracket)
-        parts = [f"{row.gross_month:,.2f} ₪ (ברוטו)", s_tax + ")", f"{row.national_insurance:,.2f} ₪ (ביטוח לאומי)"]
-        if row.health:
-            parts.append(f"{row.health:,.2f} ₪ (ביטוח בריאות)")
-        if row.employee_pension:
-            parts.append(f"{row.employee_pension:,.2f} ₪ (חלק העובד בפנסיה)")
-        _text_row(ws, r, f"בדיקה: {' - '.join(parts)} = {row.check_net:,.2f} ₪ נטו, השווה לשכר הנטו ששולם.", F_BOLD, 34)
-        r += 1
         money = lambda ref: f'TEXT({ref},"#,##0.00")'
         unit = UNIT.get(row.input_type, "")
         # the gross-up as a percentage over the net (user, 13.12.2026)

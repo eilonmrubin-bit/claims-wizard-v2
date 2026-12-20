@@ -61,10 +61,12 @@ class TestExcelSheet:
         assert not [r for r in rows if r[0].endswith(". נטו מכל 1 ₪ ברוטו")]  # merged into the gross row
         add = [r for r in rows if r[0].endswith(") לברוטו") and ". המרת יתרת הנטו (" in r[0]]
         assert add and all(re.search(r" ÷ \d+\.\d\d% \(100% - [\d.]+% מס הכנסה - ", r[2]) for r in add)
-        assert all(str(r[1]).startswith("מדרגה ") for r in rest)
+        assert all(not r[1] for r in rest)  # the bracket is named in the label only (user, 20.12.2026)
         assert all(str(r[1]).startswith('ב"ל - ') or str(r[1]).startswith('מ"ה - ') for r in add)
-        checks = [r[0] for r in rows if r[0].startswith("בדיקה: ")]
-        assert checks and all("(מס הכנסה" in c and "₪ נטו" in c for c in checks)
+        gross = [r for r in rows if r[0].endswith(". שכר ברוטו")]
+        assert gross and all(str(r[1]).startswith('מ"ה - ') and "\nבדיקה: " in r[2] and r[2].endswith("(נטו ששולם)")
+                             for r in gross)
+        assert not [r for r in rows if r[0].startswith("בדיקה: ")]  # merged into the gross row
 
     def test_rules_in_user_wording(self):
         """User, 15.12.2026: the rules and assumptions above the calculation, in their wording;
@@ -110,8 +112,8 @@ class TestExcelSheet:
             ws = load_workbook(out / "in.xlsx", data_only=True)["גילום נטו לברוטו"]
             rows = list(ws.iter_rows(values_only=True))
             gross = [row[3] for row in rows if str(row[0] or "").endswith(". שכר ברוטו")]
-            stated = [float(str(row[0]).split(" ")[1].replace(",", "")) for row in rows
-                      if str(row[0] or "").startswith("בדיקה: ")]
+            stated = [float(str(row[2]).split("בדיקה: ")[1].split(" ")[0].replace(",", "")) for row in rows
+                      if str(row[0] or "").endswith(". שכר ברוטו")]
             assert gross and len(gross) == len(stated)
             assert all(abs(g - s) < 0.006 for g, s in zip(gross, stated))
 
