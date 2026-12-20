@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from openpyxl.cell.rich_text import CellRichText, TextBlock
+from openpyxl.cell.text import InlineFont
 from openpyxl.styles import Alignment
 
 from .layout import (A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BODY, F_BOLD, F_HEAD, FILL_FINAL,
@@ -48,6 +49,7 @@ class Line:
     bold: bool = False
     fill: object = None
     fmt: str = FMT_SHEKEL
+    emph: tuple = ()        # parts of the calc in bold + underline (user, 20.12.2026)
 
 
 def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
@@ -203,9 +205,12 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
         out.append(Line("pen_top", f"חלק העובד בפנסיה {name}", rate_txt(p), f"{rate_txt(p)} × {money(add)}",
                         f"=__ADD__*{p!r}", src["pension"]))
 
+    totals: list[str] = []
+
     def total(label, whole, parts):
         parts = [x for x in parts if x]
         # "1,709.83 ₪ מ\"ה (645.00 ₪ + ...)": the name right after the amount (user, 20.12.2026)
+        totals.append(f"{money(whole)} {label}")
         return f"{money(whole)} {label}" + (" (" + " + ".join(money(x) for x in parts) + ")" if len(parts) > 1 else "")
 
     tax_lower = tax_L if (cp or pc) else sum(tax_parts)
@@ -218,7 +223,7 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
     check = f"בדיקה: {money(row.gross_month)} - " + " - ".join(pieces) + f" = {money(row.check_net)} (נטו ששולם)"
     out.append(Line("gross", "שכר ברוטו", "",
                     (f"{money(L)} + {money(add)}" if L > 0 else money(add)) + "\n" + check, None, bold=True,
-                    fill=FILL_FINAL))
+                    fill=FILL_FINAL, emph=tuple(totals)))
     nums = {"per_expr": per_expr, "L": L, "net_L": net_L, "rest": rest, "per": per, "add": add, "gross": L + add,
             "taxed": taxed, "top_stage": top_stage, "top_rate": top_rate}
     return out, nums
@@ -252,7 +257,8 @@ def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: in
         if isinstance(value, str):
             value = value.replace("__ADD__", D("add"))
         label = f"{letters[i]}. {ln.label}"
-        for col, v in enumerate((label, ln.stage, ln.calc, value), start=1):
+        calc = _rich(ln.calc, ln.emph, ln.bold) if ln.emph else ln.calc
+        for col, v in enumerate((label, ln.stage, calc, value), start=1):
             c = ws.cell(r, col, v)
             c.font = F_BOLD if ln.bold else F_BODY
             c.border = B_TOTAL if ln.bold else B_CELL
@@ -268,6 +274,27 @@ def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: in
         ws.row_dimensions[r].height = max(20, 16 * (len(ln.calc) // 28 + 1) + 4)
         r += 1
     return r, at
+
+
+def _rich(text: str, emph: tuple, bold: bool):
+    """The calc with its totals in bold + underline; the first line keeps the row's weight, the check is plain."""
+    from .layout import FONT_NAME
+    first, _, rest = text.partition("\n")
+    base = InlineFont(rFont=FONT_NAME, sz=12, b=bold)
+    plain = InlineFont(rFont=FONT_NAME, sz=12)
+    strong = InlineFont(rFont=FONT_NAME, sz=12, b=True, u="single")
+    blocks = [TextBlock(base, first + ("\n" if rest else ""))]
+    while rest:
+        hits = [(rest.find(e), e) for e in emph if rest.find(e) >= 0]
+        if not hits:
+            blocks.append(TextBlock(plain, rest))
+            break
+        i, e = min(hits)
+        if i:
+            blocks.append(TextBlock(plain, rest[:i]))
+        blocks.append(TextBlock(strong, e))
+        rest = rest[i + len(e):]
+    return CellRichText(blocks)
 
 
 def source_rich(text: str, font):
