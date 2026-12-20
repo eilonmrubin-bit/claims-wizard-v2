@@ -42,6 +42,9 @@ PENSION_RATES: dict[str, list[tuple[date, Decimal]]] = {
     "metal": [(date(1900, 1, 1), Decimal("0.065"))],
     "wood": [(date(1900, 1, 1), Decimal("0.065"))],
     "wood_large": [(date(1900, 1, 1), Decimal("0.065"))],
+    # Metal >20: industry pension order 2006 §12 = 6% employer; the general order's 6.5%
+    # is higher (compared topic by topic, צגאי בר"ע 34134-03-20)
+    "metal_large": [(date(1900, 1, 1), Decimal("0.065"))],
     "garages": [(date(1900, 1, 1), Decimal("0.065"))],
     "gardening": [(date(1900, 1, 1), Decimal("0.065"))],
     # Halls 2008 §55: 6% employer → the general order's 6.5% is higher

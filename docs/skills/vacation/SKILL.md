@@ -53,7 +53,7 @@ For each calendar year Y covered by employment:
 | construction | total industry months (ותק ענפי)       |
 | cleaning     | employer months (order 2014 §15, user decision 11.12.2026) |
 | metal, garages | months at this employer (ותק במפעל / במוסך) |
-| wood, wood_large | months at this employer only         |
+| wood, wood_large, metal_large | months at this employer only         |
 | gardening    | months at this employer only           |
 | halls        | months at this employer only           |
 
@@ -104,7 +104,7 @@ weight_5 = weeks_5day / total_weeks
 weighted_base_days = weight_6 × days_6day + weight_5 × days_5day
 ```
 
-For agriculture, gardening, wood and wood_large: single column (no week-type split), use `days_6day` value for both types.
+For agriculture, gardening, wood, wood_large and metal_large: single column (no week-type split), use `days_6day` value for both types.
 
 ---
 
@@ -461,6 +461,8 @@ VACATION_DAYS_TABLES: dict[str, list[tuple[int, int, int, int]]] = {
     "garages":    [(1, 2, 12, 10), (3, 4, 13, 11), (5, 5, 14, 12), (6, 8, 19, 17), (9, 999, 26, 23)],
     "wood":       [(1, 2, 12, 12), (3, 4, 13, 13), (5, 5, 14, 14), (6, 8, 19, 19), (9, 999, 26, 26)],
     "wood_large": [(1, 2, 12, 12), (3, 4, 13, 13), (5, 5, 14, 14), (6, 8, 19, 19), (9, 999, 26, 26)],
+    # metal >20 workers: order 1979 §3 (CA 7052/78, Y.P. 1640), work days (user 20.12.2026)
+    "metal_large": [(1, 2, 12, 12), (3, 4, 13, 13), (5, 5, 14, 14), (6, 8, 19, 19), (9, 999, 26, 26)],
     "gardening":  [(1, 3, 12, 12), (4, 6, 16, 16), (7, 9, 20, 20), (10, 10, 24, 24), (11, 999, 26, 26)],
     "halls":      [(1, 2, 12, 10), (3, 4, 13, 11), (5, 5, 14, 12), (6, 8, 19, 17), (9, 999, 26, 23)],
 }

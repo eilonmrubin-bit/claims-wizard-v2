@@ -664,19 +664,27 @@ class TestDayHoursBasis:
         r = self._run(ep, "600", data_path=test_data_path, day_hours_basis="average")
         assert r.salary_hourly == Decimal("600") / (Decimal("45") / 6)
 
-    def test_no_strict_majority_uses_average(self, test_data_path):
-        # 2 days of 9h, 2 of 8h, 1 of 6h: no length holds more than half → pattern average 8h
+    def test_varying_days_divided_by_full_day(self, test_data_path):
+        # 2 days of 9h, 2 of 8h, 1 of 6h (5-day week): ÷ 8.4 whatever the lengths (20.12.2026)
         ep = self._ep({0: [(8, 17)], 1: [(8, 17)], 2: [(8, 16)], 3: [(8, 16)], 4: [(8, 14)]})
-        r = self._run(ep, "800", data_path=test_data_path)
+        r = self._run(ep, "840", data_path=test_data_path)
         assert r.salary_hourly == Decimal("100")
-        assert r.no_regular_day is True
+        assert r.salary_hours_basis == "full_day"
         r = self._run(ep, "800", data_path=test_data_path, day_hours_basis="average")
         assert r.salary_hourly == Decimal("100")
-        assert r.no_regular_day is False
 
-    def test_exactly_half_is_not_a_majority(self, test_data_path):
+    def test_no_day_reaches_full_day_uses_longest(self, test_data_path):
+        # part time: 8, 8, 6, 4 h (5-day type, full day 8.4) → the longest day, 8 h
         ep = self._ep({0: [(8, 16)], 1: [(8, 16)], 2: [(8, 14)], 3: [(8, 12)]})
-        assert self._run(ep, "800", data_path=test_data_path).no_regular_day is True
+        r = self._run(ep, "800", data_path=test_data_path)
+        assert r.salary_hourly == Decimal("100")
+        assert r.salary_hours_basis == "longest_day"
+
+    def test_six_day_week_divides_by_8(self, test_data_path):
+        # user's case 20.12.2026: 16, 9, 9, 9, 16, 12.5 h → ÷ 8, not ÷ the 11.92 average
+        ep = self._ep({0: [(4, 20)], 1: [(7, 16)], 2: [(7, 16)], 3: [(7, 16)], 4: [(4, 20)], 5: [(3, 15)]})
+        r = self._run(ep, "510.19", data_path=test_data_path)
+        assert r.salary_hourly == Decimal("510.19") / 8
 
     def test_global_regular_day_capped_at_full_day(self, test_data_path):
         # 5 days of 10h, global: pays for 8.4h
@@ -696,4 +704,39 @@ class TestDayHoursBasis:
         ep = self._ep({**{d: [(8, 16)] for d in range(5)}, 5: [(8, 13)]})
         r = self._run(ep, "50", typ=SalaryType.HOURLY, data_path=test_data_path, day_hours_basis="average")
         assert r.salary_hourly == Decimal("50")
-        assert r.salary_daily == Decimal("50") * Decimal("45") / 6
+        # a day of an hourly wage = hourly × a full day (6-day week: 8 h; user 20.12.2026)
+        assert r.salary_daily == Decimal("50") * 8
+
+
+class TestFullDayCyclic:
+    """Cyclic / statistical patterns (translated into dates): the full day by the type most
+    of their weeks have; a global daily wage covers it like a weekly pattern (20.12.2026)."""
+
+    @staticmethod
+    def _ep(days_per_week: list[int]) -> EffectivePeriod:
+        from datetime import timedelta
+        from app.ssot import DayShifts
+        overrides = {}
+        sunday = date(2024, 6, 2)
+        for w, n in enumerate(days_per_week):
+            for d in range(n):
+                overrides[sunday + timedelta(days=7 * w + d)] = DayShifts(
+                    shifts=[TimeRange(start_time=time(7, 0), end_time=time(19, 0))])
+        return EffectivePeriod(id="ep1", start=date(2024, 6, 1), end=date(2024, 6, 30),
+                               pattern_work_days=[], pattern_default_shifts=[], pattern_default_breaks=[],
+                               pattern_daily_overrides=overrides)
+
+    def _run(self, ep, **kw):
+        pmr = PeriodMonthRecord(effective_period_id="ep1", month=(2024, 6))
+        return process_period_month_record(pmr=pmr, ep=ep, input_amount=Decimal("840"),
+                                           input_type=SalaryType.DAILY, input_net_or_gross=NetOrGross.GROSS, **kw)
+
+    def test_mostly_five_day_weeks(self, test_data_path):
+        r = self._run(self._ep([5, 5, 6]), data_path=test_data_path, is_global=True)
+        assert r.salary_hourly == Decimal("100")
+        assert r.daily_pay_covers_hours == Decimal("8.4")
+
+    def test_tie_takes_six_day_week(self, test_data_path):
+        r = self._run(self._ep([5, 6]), data_path=test_data_path)
+        assert r.salary_hourly == Decimal("105")
+        assert r.daily_pay_covers_hours is None

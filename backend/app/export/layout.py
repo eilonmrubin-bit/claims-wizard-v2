@@ -57,7 +57,7 @@ FMT_DATE = 'dd.mm.yyyy'
 FMT_MONTH = '[$-40D]mmmm yyyy'
 
 TERMINATION = {"fired": "פוטר", "resigned_as_fired": "התפטר בדין מפוטר", "resigned": "התפטר", "other_stop": "הפסקת עבודה אחרת"}
-INDUSTRY = {"general": "כללי", "construction": "בניין", "cleaning": "ניקיון", "agriculture": "חקלאות", "metal": "מתכת, חשמל ואלקטרוניקה", "wood": "עץ (עד 20 עובדים)", "wood_large": "עץ (מעל 20 עובדים)", "garages": "מוסכים", "gardening": "גננות ונוי", "halls": "אולמות וגני אירועים"}
+INDUSTRY = {"general": "כללי", "construction": "בניין", "cleaning": "ניקיון", "agriculture": "חקלאות", "metal": "מתכת, חשמל ואלקטרוניקה", "wood": "עץ (עד 20 עובדים)", "wood_large": "עץ (מעל 20 עובדים)", "garages": "מוסכים", "gardening": "גננות ונוי", "halls": "אולמות וגני אירועים", "metal_large": "מתכת (מעל 20 עובדים)"}
 # The law / extension order of every right: a JSON copy of the results' legal-source map
 # (frontend/src/legal/sources.ts; frontend test sourcesExport.test.ts keeps them identical)
 _LEGAL_JSON = Path(__file__).parent / "templates" / "legal_sources.json"
@@ -111,7 +111,7 @@ def legal_rule(topic: str, key: str) -> str | None:
 # The extension order a table comes from (user, 12.12.2026: name the industry, or the general order)
 _ORDER_INDUSTRY = {"construction": "הבנייה", "cleaning": "הניקיון", "agriculture": "החקלאות",
                    "metal": "המתכת, החשמל והאלקטרוניקה", "wood": "העץ (עד 20 עובדים)",
-                   "wood_large": "העץ (מעל 20 עובדים)", "garages": "המוסכים", "gardening": "הגננות והנוי",
+                   "wood_large": "העץ (מעל 20 עובדים)", "metal_large": "המתכת (מעל 20 עובדים)", "garages": "המוסכים", "gardening": "הגננות והנוי",
                    "halls": "האולמות וגני האירועים"}
 
 

@@ -26,7 +26,20 @@ PENSION_FAVOURABLE = {
                "הראשונים בשיעור 6%. סע\"ש (ב\"ש) 10302-08-24 (11.10.2026).",
     "metal": "צו ההרחבה בענף המתכת (2004): עובד = מי שמלאו לו 18; ההפרשות מתחילת העבודה, ב-6 החודשים "
              "הראשונים בשיעור 6%. אין פסיקה ענפית; לפי הגדרת העובד בצו.",
+    "metal_large": "צו ההרחבה לביטוח פנסיוני בענף המתכת, החשמל והאלקטרוניקה (2006, הסכם 7035/2005, י\"פ 5525), "
+                   "סעיף 12(ה): הפרשות מהחודש הראשון לעבודה, ללא תקופת המתנה; סעיף 4: לא חל על עובד שטרם מלאו לו 18; "
+                   "שיעור המעסיק 6% לתגמולים ו-6% לפיצויים (במקום 72% מהפיצויים). שיעור הצו הכללי (6.5%) גבוה ולכן "
+                   "הוחל, לאחר השוואה נושא-נושא: בר\"ע 34134-03-20 צגאי. תקרת השכר (סעיף 2(ט)): פעמיים השכר הממוצע "
+                   "במשק. סע\"ש (ת\"א) 7325-11-20 מיניבאייב (19.11.2023).",
 }
+
+METAL_LARGE = (
+    "מפעל מתכת שמעסיק יותר מ-20 עובדים: צו ההרחבה בענף המתכת 2004 אינו חל עליו, וחלים צו ההרחבה בענף המתכת, "
+    "החשמל והאלקטרוניקה 1979 (הסכם קיבוצי 7052/78, י\"פ 1640) וההוראות שלא שונו בו מההסדר הענפי 1973: חופשה "
+    "(סעיף 3 לצו 1979) 12, 13, 14, 19 ו-26 ימי עבודה לפי הוותק במפעל; דמי חגים (סעיף 16) 10 מועדים כולל יום "
+    "בחירה, אחרי 3 חודשים במפעל, גם כשהחג חל בשבת; הבראה (סעיף 18) 5 עד 10 ימים לפי הוותק, וערך היום לפי ההסדר "
+    "הכללי. ע\"ע 48382-01-17 נירנברג; בר\"ע 34134-03-20 צגאי. תוספת הוותק בצו 1979 נקובה בלירות ולא חושבה."
+)
 PENSION_CEILING = (
     "תקרת שכר: לפי צו ההרחבה הכללי לביטוח פנסיוני, ההפרשות מחושבות על השכר עד גובה השכר הממוצע במשק "
     "(לפי סעיף 2 לחוק הביטוח הלאומי, כפי שמפרסם המוסד לביטוח לאומי בכל 1 בינואר). בצווי ההרחבה הענפיים "
@@ -131,11 +144,14 @@ def notes_for(right: str, s: dict) -> list[str]:
             pm = (rr.get("pension") or {}).get("months") or []
             if any(m.get("wage_ceiling") is not None for m in pm):
                 out.append(PENSION_CEILING)
+    if industry == "metal_large" and right in ("vacation", "holidays", "recreation"):
+        out.insert(0, METAL_LARGE)
     if right == "severance":
         sv = rr.get("severance") or {}
-        if inp.get("termination_reason") == "resigned_as_fired":
+        by_law = sv.get("path") != "contributions"  # less than a year: contributions only
+        if inp.get("termination_reason") == "resigned_as_fired" and by_law:
             out.append(SECTION_11)
-        if inp.get("termination_reason") in ("fired", "resigned_as_fired"):
+        if inp.get("termination_reason") in ("fired", "resigned_as_fired") and by_law:
             out.append(SEVERANCE_DELAY)
         if sv.get("section_3_presumption"):
             out.insert(0, SECTION_3)

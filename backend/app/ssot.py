@@ -273,9 +273,9 @@ class SalaryTier:
     # Global pay (a fixed amount that does not grow with overtime), marked by the user:
     # the base of overtime hours was never paid. Unmarked (None/False) = fixed hourly rate.
     is_global: bool | None = None
-    # Daily / per-shift wage: the hours it is divided by (user decisions 10.12.2026):
-    # "regular" (default, None) = the pattern's regular work day, "average" = the pattern
-    # average. Without a majority day length the average is used anyway (no_regular_day).
+    # Daily / per-shift wage: the hours it is divided by. "regular" (default, None) = a legal
+    # full day, 8 h in a 6-day week / 8.4 h in a 5-day week (user decision 20.12.2026; the
+    # longest pattern day when none reaches it), "average" = the pattern average.
     day_hours_basis: str | None = None
     # Monthly wage cut for every day not worked (user decision 10.12.2026): the employer
     # deducted monthly ÷ absence_divisor_days for each absence. Holiday pay is then due
@@ -628,15 +628,17 @@ class PeriodMonthRecord:
     salary_hourly: Decimal = Decimal("0")
     salary_daily: Decimal = Decimal("0")
     salary_monthly: Decimal = Decimal("0")
-    # Daily / per-shift wage on a fixed weekly pattern: the legal full day it pays for
-    # (8.4 / 8). Hours beyond it in a day were unpaid → claimed in full in overtime.
+    # Daily / per-shift GLOBAL wage (any pattern kind): the legal full day it pays for
+    # (8.4 / 8 by the pattern; stage 8 uses each week's own type). Hours beyond it in a
+    # day were unpaid → claimed in full in overtime (user decisions 09.12 + 20.12.2026).
     daily_pay_covers_hours: Decimal | None = None
-    # Daily / per-shift wage: no day length holds a strict majority of the pattern's days,
-    # so the pattern average was used instead of the regular day (user, 10.12.2026)
+    # Cases calculated before 20.12.2026 only (the regular-day rule of 10.12.2026 was
+    # replaced by the legal full day): the pattern average was used. Now always False.
     no_regular_day: bool = False
     # Display only (the results' calculation drawer): the hours the input was divided by,
-    # the hours of a day's pay, how they were chosen ("regular" | "average" |
-    # "no_regular_day" | "full_day" for daily / per-shift, else the salary type) and the
+    # the hours of a day's pay, how they were chosen ("full_day" | "longest_day" | "average" |
+    # "average_paid" for daily / per-shift, "hourly_full_day" | "hourly_longest_day" for
+    # hourly, else the salary type) and the
     # pattern's day lengths [[net hours, number of days], ...] (daily / per-shift).
     salary_unit_hours: Decimal = Decimal("0")
     salary_day_hours: Decimal = Decimal("0")
@@ -845,6 +847,9 @@ class SeveranceData:
     ineligible_reason: str | None = None
     # Fired after 11+ months: the §3 presumption completed the first year (user, 17.12.2026)
     section_3_presumption: bool = False
+    # Less than the minimum year (general rule, 12 months): only the pension order's severance
+    # contributions are claimed, as in PATH C (user, 20.12.2026)
+    contributions_only: bool = False
 
     # Path & Status
     termination_reason: TerminationReason | None = None
@@ -997,7 +1002,7 @@ class RecreationResult:
     entitled: bool = False  # Whether employee met waiting period (1 year)
     not_entitled_reason: str | None = None  # Reason if entitled=False
 
-    industry: str = ""  # general | construction | agriculture | cleaning | metal | wood | wood_large | garages | gardening | halls
+    industry: str = ""  # general | construction | agriculture | cleaning | metal | wood | wood_large | metal_large | garages | gardening | halls
     industry_fallback_used: bool = False  # True if industry not found and fell back to general
     seniority_basis: str = "industry"  # "industry" | "employer" (settings.json recreation_config)
 

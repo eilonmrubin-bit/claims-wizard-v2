@@ -34,6 +34,7 @@ ORDER_NAME = {
     "garages": "צו ההרחבה בענף המוסכים",
     "wood": "צו ההרחבה בענף העץ, נגרות בנין ורהיטים",
     "wood_large": "צו ההרחבה בענף העץ",
+    "metal_large": "צו ההרחבה בענף תעשיית המתכת, החשמל והאלקטרוניקה (1979), וצו ההרחבה לביטוח פנסיוני בענף (2006)",
     # No Yalkut number in Nevo (checked twice, 13.12.2026): the official name only
     "halls": "צו הרחבה בענף אולמות וגני אירועים בישראל 2008",
 }
@@ -53,6 +54,8 @@ HOLIDAYS = {
             "חג ועבור יום 1 במאי, ובלבד שלא חלו בשבת.",
     "wood_large": "על פי צו ההרחבה, עובד זכאי מיום עבודתו הראשון לתשלום עבור 10 ימי חג בשנה (9 ימי חג ויום בחירה), "
                   "גם כשהם חלים בשבת.",
+    "metal_large": "על פי צו ההרחבה, עובד שעבד במפעל שלושה חודשים לפחות זכאי לתשלום מלא עבור 10 ימי חג בשנה "
+                   "(9 ימי חג ויום לפי בחירת העובדים), גם כשהם חלים בשבת.",
     "halls": "על פי סעיפים 30–33 לצו ההרחבה, עובד שאינו עובד חודשי זכאי, לאחר שלושה חודשי עבודה, לתשלום עבור 9 ימי "
              "חג בשנה, ובלבד שלא חלו ביום המנוחה השבועית שלו.",
     "agriculture": "על פי סעיף 28 לצו ההרחבה, עובד קבוע זכאי לשכר בעד 10 ימי חג בשנה, גם כשהם חלים בשבת, ובששת "
@@ -64,13 +67,14 @@ HOLIDAYS["gardening"] = HOLIDAYS["agriculture"]
 RECREATION_SRC = {"construction": "סעיף 40 לצו ההרחבה", "cleaning": "סעיף 11 לצו ההרחבה",
                   "agriculture": "סעיף 32 לצו ההרחבה", "gardening": "סעיף 32 לצו ההרחבה",
                   "metal": "פרק ו' ה' לצו ההרחבה", "garages": "פרק 12 לצו ההרחבה", "wood": "סעיף 15 לצו ההרחבה",
-                  "halls": "סעיפים 42–43 לצו ההרחבה"}
+                  "halls": "סעיפים 42–43 לצו ההרחבה", "metal_large": "צו ההרחבה"}
 VACATION_SRC = {"construction": "סעיף 38 לצו ההרחבה", "cleaning": "סעיף 15 לצו ההרחבה",
                 "agriculture": "סעיפים 24–25 לצו ההרחבה", "gardening": "סעיפים 24–25 לצו ההרחבה",
                 "metal": "פרק ו' ד' לצו ההרחבה", "garages": "פרק 11 לצו ההרחבה", "wood": "סעיף 14 לצו ההרחבה",
-                "wood_large": "צו ההרחבה", "halls": "סעיף 36 לצו ההרחבה"}
+                "wood_large": "צו ההרחבה", "halls": "סעיף 36 לצו ההרחבה", "metal_large": "סעיף 3 לצו ההרחבה"}
 SENIORITY_BASIS = {"construction": "לפי הוותק בענף", "cleaning": "לפי הוותק אצל המעסיק או במקום העבודה",
-                   "metal": "לפי הוותק במפעל", "garages": "לפי הוותק במוסך"}
+                   "metal": "לפי הוותק במפעל", "metal_large": "לפי הוותק במפעל",
+                   "garages": "לפי הוותק במוסך"}
 
 SENIORITY_BONUS = {
     "cleaning": "על פי סעיף 7 לצו ההרחבה, זכאי התובע לתוספת ותק בסך 0.35 ₪ לכל שעת עבודה החל מהשנה השנייה "
@@ -206,12 +210,14 @@ class FrameworkSections:
         if c.claimed("severance"):
             # resigned / work stopped otherwise: no severance under the law, the order's
             # contributions only (user, 15.12.2026)
-            by_law = c.termination not in ("resigned", "other_stop")
+            # less than a year (user, 20.12.2026) is contributions only too: path "contributions"
+            by_law = (c.termination not in ("resigned", "other_stop")
+                      and (c.rr.get("severance") or {}).get("path") != "contributions")
             if by_law:
                 out.append("על פי סעיף 1 ל" + LAWS["severance"] + ", עובד שעבד ברציפות שנה אחת לפחות אצל מעביד אחד "
                            "ופוטר, זכאי לפיצויי פיטורים בשיעור משכורת חודש לכל שנת עבודה, לפי שכרו האחרון (תקנה 4(1) "
                            "לתקנות פיצויי פיטורים (חישוב הפיצויים והתפטרות שרואים אותה כפיטורים), התשכ\"ד-1964).")
-            if c.termination == "resigned_as_fired":
+            if c.termination == "resigned_as_fired" and by_law:
                 out.append("על פי סעיף 11(א) לחוק, התפטרות עקב הרעה מוחשית בתנאי העבודה, או נסיבות אחרות שביחסי "
                            "העבודה שבהן אין לדרוש מהעובד שימשיך בעבודתו, רואים אותה כפיטורים.")
             if ind == "construction":

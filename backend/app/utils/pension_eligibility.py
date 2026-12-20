@@ -19,20 +19,25 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 # Industries whose own order gives pension from the first day of work
-DAY_ONE_INDUSTRIES = {"construction", "cleaning", "agriculture", "gardening", "metal", "garages"}
+DAY_ONE_INDUSTRIES = {"construction", "cleaning", "agriculture", "gardening", "metal", "garages",
+                      "metal_large"}
 # Industries whose first 6 months (uninsured worker) use the order's own 6% employer rate
-SIX_PERCENT_FIRST_MONTHS = {"agriculture", "gardening", "metal", "garages"}
+SIX_PERCENT_FIRST_MONTHS = {"agriculture", "gardening", "metal", "garages", "metal_large"}
 FIRST_MONTHS_RATE = Decimal("0.06")
 # Minimum age by industry: (men, women). None = no age condition.
 GENERAL_AGE = (21, 20)
 AGE_BY_INDUSTRY: dict[str, tuple[int, int] | None] = {
     "construction": None, "cleaning": None, "agriculture": None, "gardening": None,
     "garages": None, "metal": (18, 18),
+    # Metal >20: industry pension order 2006 §4 excludes a worker under 18 (user 20.12.2026)
+    "metal_large": (18, 18),
 }
 WAITING_MONTHS = 6
 # The general pension order insures the wage up to the average wage in the economy
 # (National Insurance Law §2, the "קצבאות" column, btl.gov.il; data/average_wage.csv).
-# Industry orders that insure from the first day carry no such ceiling.
+# Industry orders that insure from the first day carry no such ceiling, except the metal
+# industry pension order 2006 (metal >20 workers) §2(ט): twice the average wage.
+CEILING_MULTIPLIER = {"metal_large": Decimal("2")}
 _AVERAGE_WAGE: list[tuple[date, Decimal]] | None = None
 
 
@@ -80,11 +85,13 @@ class PensionEligibility:
 
     # general-order industries: the insured wage is capped at the average wage
     wage_ceiling_applies: bool = False
+    ceiling_multiplier: Decimal = Decimal("1")
 
     def wage_ceiling(self, month: tuple[int, int]) -> Decimal | None:
         if not self.wage_ceiling_applies:
             return None
-        return average_wage(date(month[0], month[1], 1))
+        avg = average_wage(date(month[0], month[1], 1))
+        return avg * self.ceiling_multiplier if avg is not None else None
 
     def fraction(self, month: tuple[int, int]) -> Decimal:
         return self.fraction_by_month.get(month, Decimal("1"))
@@ -102,7 +109,9 @@ def compute_pension_eligibility(
 ) -> PensionEligibility:
     """Entitled share of every employed month (see the module docstring)."""
     el = PensionEligibility(industry=industry, insured_at_start=insured_at_start,
-                            wage_ceiling_applies=industry not in DAY_ONE_INDUSTRIES)
+                            wage_ceiling_applies=(industry not in DAY_ONE_INDUSTRIES
+                                                  or industry in CEILING_MULTIPLIER),
+                            ceiling_multiplier=CEILING_MULTIPLIER.get(industry, Decimal("1")))
     periods = sorted((p for p in employment_periods if p.start and p.end), key=lambda p: p.start)
     if not periods:
         return el

@@ -266,6 +266,14 @@
         "recreation_addition": false,
         "min_months": 12
       },
+      "metal_large": {
+        "name": "מתכת (מעל 20 עובדים)",
+        "severance_rate": 0.08333,
+        "contribution_rate": 0.06,
+        "ot_addition": false,
+        "recreation_addition": false,
+        "min_months": 12
+      },
       "garages": {
         "name": "מוסכים",
         "severance_rate": 0.08333,
@@ -331,6 +339,11 @@
         "requires_distance_input": false,
         "rate_csv": "general"
       },
+      "metal_large": {
+        "name": "מתכת (מעל 20 עובדים)",
+        "requires_distance_input": false,
+        "rate_csv": "general"
+      },
       "garages": {
         "name": "מוסכים",
         "requires_distance_input": false,
@@ -357,6 +370,7 @@
       "metal": { "name": "מתכת, חשמל ואלקטרוניקה", "waiting_period": true, "seniority_basis": "employer" },
       "wood": { "name": "עץ (עד 20 עובדים)", "waiting_period": true, "seniority_basis": "employer" },
       "wood_large": { "name": "עץ (מעל 20 עובדים)", "waiting_period": true, "seniority_basis": "employer" },
+      "metal_large": { "name": "מתכת (מעל 20 עובדים)", "waiting_period": true, "seniority_basis": "employer" },
       "garages": { "name": "מוסכים", "waiting_period": true, "seniority_basis": "employer" },
       "gardening": { "name": "גננות ונוי", "waiting_period": false, "seniority_basis": "employer", "temp_months": 6, "temp_pay_rate": "0.03" },
       "halls": { "name": "אולמות וגני אירועים", "waiting_period": true, "seniority_basis": "employer" }

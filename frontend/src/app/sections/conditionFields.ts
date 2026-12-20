@@ -13,10 +13,10 @@ export const withRsi = (fd: FormData, group: string, key: string, value: unknown
 });
 
 // The general pension order's 6-month waiting period applies (industry orders without a
-// pension clause or worse than the general order; metal with more than 20 workers)
+// pension clause or worse than the general order). Metal with more than 20 workers has the
+// industry pension order 2006: from the first month, no waiting (user, 20.12.2026)
 export const pensionWaitingApplies = (fd: FormData): boolean =>
-  ['general', 'halls', 'wood', 'wood_large'].includes(fd.industry) ||
-  (fd.industry === 'metal' && rsiValue(fd, 'industry', 'employer_size') === 'large');
+  ['general', 'halls', 'wood', 'wood_large'].includes(fd.industry);
 
 const addMonths = (iso: string, months: number): Date => {
   const [y, m, d] = iso.split('-').map(Number);

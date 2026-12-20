@@ -300,7 +300,11 @@ class PeriodSections:
             hourly, unit_h, avg = self._block_wage(b)
             hourlies.append((hourly, avg))
             basis = ""
-            if typ == "daily" and unit_h:
+            full = typ == "daily" and unit_h and min(abs(float(unit_h) - 8), abs(float(unit_h) - 8.4)) < 0.005
+            if full:
+                # a daily wage ÷ a legal full day (user decision 20.12.2026)
+                basis = f" (לפי יום עבודה מלא בן {num(unit_h)} שעות)"
+            elif typ == "daily" and unit_h:
                 basis = f" (לפי {num(unit_h)} שעות עבודה ביום)"
             elif typ == "per_shift" and unit_h:
                 basis = f" (לפי {num(unit_h)} שעות למשמרת)"

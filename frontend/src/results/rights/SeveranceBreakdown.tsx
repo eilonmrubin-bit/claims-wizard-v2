@@ -48,6 +48,7 @@ export const SeveranceBreakdown: React.FC<{
     metal: 'מתכת, חשמל ואלקטרוניקה',
     wood: 'עץ (עד 20 עובדים)',
     wood_large: 'עץ (מעל 20 עובדים)',
+    metal_large: 'מתכת (מעל 20 עובדים)',
     garages: 'מוסכים',
     gardening: 'גננות ונוי',
     halls: 'אולמות וגני אירועים',
@@ -62,7 +63,10 @@ export const SeveranceBreakdown: React.FC<{
     last_pmr: 'שכר חודשי אחרון',
   };
 
-  const pathLabel = pathLabels[severance.path] || severance.path;
+  // Less than a year of work: no severance under the law, the order's contributions only
+  const pathLabel = severance.contributions_only
+    ? 'הפרשות לפי צו ההרחבה (פחות משנת עבודה)'
+    : pathLabels[severance.path] || severance.path;
   const isContributionsPath = severance.path === 'contributions';
   const showOTRow = severance.ot_addition !== null;
   const isRecreationPending = !!(severance.recreation_addition?.recreation_pending);

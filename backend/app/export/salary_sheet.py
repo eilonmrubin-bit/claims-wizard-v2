@@ -108,8 +108,13 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
             steps.append(f"השכר מחולק בשעות יום העבודה הרגיל, כלומר אורך היום שחל ברוב ימי הדפוס{share}: "
                          f"{_hrs(unit_hours)} שעות {what}.")
         elif basis == "full_day":
-            steps.append("שכר גלובלי משלם לכל היותר על יום עבודה מלא לפי החוק (8.4 שעות, ובשבוע של שישה ימים "
-                         f"8 שעות), ולכן השכר מחולק ב-{_hrs(unit_hours)} שעות {what}.")
+            steps.append("השכר מחולק ביום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי קשר לאורך "
+                         f"הימים בדפוס: {_hrs(unit_hours)} שעות ביום." if typ == "daily" else
+                         "השכר מחולק ביום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות) חלקי מספר המשמרות "
+                         f"ביום: {_hrs(unit_hours)} שעות במשמרת.")
+        elif basis == "longest_day":
+            steps.append("אף יום בדפוס אינו מגיע ליום עבודה מלא, ולכן השכר מחולק באורך היום הארוך ביותר "
+                         f"בדפוס: {_hrs(unit_hours)} שעות {what}.")
         else:
             why = ("אין יום עבודה רגיל (אף אורך יום לא חל ברוב ימי הדפוס), ולכן השכר מחולק בממוצע השעות של הדפוס"
                    if basis == "no_regular_day"
@@ -120,6 +125,11 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
             else:
                 how = f": {_hrs(unit_hours)} שעות {what}"
             steps.append(f"{why}{how}.")
+    elif typ == "hourly" and r.get("salary_hours_basis") in ("hourly_full_day", "hourly_longest_day"):
+        steps.append("שכר יום הוא השכר השעתי כפול יום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי "
+                     f"קשר לאורך הימים בדפוס: {_hrs(day_hours)} שעות." if r.get("salary_hours_basis") == "hourly_full_day"
+                     else "אף יום בדפוס אינו מגיע ליום עבודה מלא, ולכן שכר יום הוא השכר השעתי כפול היום הארוך "
+                     f"ביותר בדפוס: {_hrs(day_hours)} שעות.")
     elif typ == "monthly":
         scope = unit_hours / MONTHLY_HOURS
         steps.append(
