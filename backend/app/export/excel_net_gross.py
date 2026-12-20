@@ -20,7 +20,7 @@ from .layout import (
     FONT_NAME, A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BODY, F_BOLD, F_HEAD, F_NOTE, F_TITLE,
     FILL_FINAL, FILL_HEAD, FILL_MISSING, FILL_TOTAL, FMT_MONEY, FMT_PCT, Ctx, parties_cell, setup_print,
 )
-from .net_gross import MARITAL, RESIDENCY, UNIT, gross_up_rows, pct, span_txt
+from .net_gross import MARITAL, RATES_HEADS, RATES_INTRO, RESIDENCY, UNIT, gross_up_rows, pct, rate_tables, span_txt
 from .excel_net_gross_sources import SHEET as SOURCES_SHEET, build_sources_sheet
 from .salary_sheet import _claim_start
 
@@ -94,12 +94,6 @@ def assumption_items(rows, personal: dict) -> list[str]:
     ]
 
 
-METHOD = (
-    "שיטת החישוב, בכל תקופה: (1) מאתרים שני סכומי ברוטו שביניהם שיעורי הניכוי (מדרגת המס ושיעור דמי הביטוח) "
-    "אינם משתנים, והשכר ברוטו נמצא ביניהם; (2) מחשבים את כל הניכויים ואת הנטו בשני הסכומים; (3) בין שני הסכומים "
-    "הנטו גדל ביחס ישר לברוטו, ולכן מוצאים את הברוטו שהנטו שלו שווה לנטו ששולם; (4) מחשבים את כל הניכויים על "
-    "הברוטו שנמצא, ומראים שנשאר בדיוק הנטו ששולם."
-)
 DATA_SOURCES = (
     "מקור הנתונים: מדרגות המס ושווי נקודת זיכוי – רשות המסים (כל-זכות); שיעורי דמי ביטוח לאומי ודמי ביטוח "
     "בריאות ותקרת ההכנסה המופחתת – אגרות המוסד לביטוח לאומי למעסיקים לכל שנה."
@@ -282,8 +276,29 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
 
     _text_row(ws, r, "שיטת חישוב שכר הברוטו", F_BOLD)  # user, 20.12.2026
     r += 1
-    _text_row(ws, r, METHOD, F_NOTE, _height(METHOD))
+    # the deduction rates by gross range, the plaintiff's ranges only (user, 20.12.2026), in place of METHOD
+    _text_row(ws, r, RATES_INTRO, F_BODY, _height(RATES_INTRO))
     r += 2
+    for t in rate_tables(rows):
+        _text_row(ws, r, t.title, F_BOLD)
+        r += 1
+        for col, h in enumerate(RATES_HEADS, start=1):
+            c = ws.cell(r, col, h)
+            c.font, c.fill, c.border, c.alignment = F_HEAD, FILL_HEAD, B_HEAD, A_CENTER
+        r += 1
+        for b in t.bands:
+            rng = f"מעל {b.low:,.0f}" if b.high is None else f"{b.low:,.0f} עד {b.high:,.0f}"
+            health = pct(b.health) if b.health else "אין"
+            for col, v in enumerate((rng, pct(b.tax), pct(b.ni), health, pct(b.pension)), start=1):
+                c = ws.cell(r, col, v)
+                c.font = F_BOLD if b.plaintiff else F_BODY
+                c.border = B_CELL
+                c.alignment = A_CENTER
+                if b.plaintiff:
+                    c.fill = FILL_TOTAL
+            r += 1
+        _text_row(ws, r, t.note, F_NOTE, _height(t.note))
+        r += 2
     for k, row in enumerate(rows):
         _text_row(ws, r, f"{k + 1}. {span_txt(row)} (שנת המס {row.tax_year})", F_BOLD)
         r += 1
