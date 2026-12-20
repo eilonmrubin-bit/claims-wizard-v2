@@ -112,7 +112,7 @@ def _segment(row):
 def _point_label(kind: str, ceiling, rate, value) -> str:
     """Where a bound's gross comes from, short enough for one line (user, 13.12.2026)."""
     if kind == "bracket":
-        return f"{float(ceiling):,.0f} ÷ 12 ="  # read right to left, like the check row (user, 13.12.2026)
+        return f"{float(ceiling):,.0f} ÷ 12 ="  # shown left to right (readingOrder), user 20.12.2026
     if kind == "ni":
         return "תקרה מופחתת ב\"ל"
     if kind == "credits":
@@ -242,10 +242,13 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
                         _point_label(seg.high_kind, seg.high_ceiling, seg.high_rate, seg.high),
                         f"{float(seg.low):,.0f} + {row.gross_month - float(seg.low):,.2f} ="]  # start of the bracket + the gross needed above it
         for col, v in enumerate(bound_labels, start=1):
-            c = ws.cell(r, col, v or "מקור הסכום")
+            c = ws.cell(r, col, v or "חישוב הסכום שבשורה הבאה")
             c.font = F_NOTE if col > 1 else F_BODY
             c.border = B_CELL
             c.alignment = A_CENTER if col > 1 else A_RIGHT
+            if col > 1 and v[:1].isdigit():
+                # left to right, else the RTL sheet shows "= 12 ÷ 110,880" (user, 20.12.2026)
+                c.alignment = c.alignment.copy(readingOrder=1)
         r += 1
         gross_r = r
         interp_r = r + 17 + (2 if len(row.brackets) > 1 else 1) + 1  # the gross found (the derivation below the table)
