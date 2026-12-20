@@ -24,7 +24,12 @@ PENSION_CREDIT = 0.35
 
 
 def money(x: float) -> str:
-    return f"{x:,.2f}"
+    """Every amount with ₪ (user, 20.12.2026: "להוסיף ש"ח ליד כל מספר")."""
+    return f"{x:,.2f} ₪"
+
+
+def ordinal(i: int) -> str:
+    return ORDINALS[i] if i < len(ORDINALS) else str(i + 1)
 
 
 def rate_txt(r: float) -> str:
@@ -71,16 +76,17 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
         for i, b in enumerate(lower):
             lo_m, hi_m = b["low"] / 12, b["high"] / 12
             size = hi_m - lo_m
-            calc = (f"{money(size)} × {b['rate'] * 100:g}%" if lo_m == 0 else
-                    f"({money(hi_m)} - {money(lo_m)}) × {b['rate'] * 100:g}%")
-            out.append(Line(f"b{i}", "מס הכנסה במדרגה", stage_name(i, b["rate"]), calc, f"={size!r}*{b['rate']!r}",
+            # the rate, then the amount it multiplies, then where that amount comes from (user, 20.12.2026)
+            calc = (f"{b['rate'] * 100:g}% × {money(size)}" if lo_m == 0 else
+                    f"{b['rate'] * 100:g}% × {money(size)} ({money(hi_m)} - {money(lo_m)})")
+            out.append(Line(f"b{i}", f"מ\"ה במדרגה {ordinal(i)}", stage_name(i, b["rate"]), calc, f"={size!r}*{b['rate']!r}",
                             src["tax"]))
             tax_parts.append(size * b["rate"])
         top_lo = top["low"] / 12
         if L > top_lo + 1e-9:
             part = L - top_lo
-            out.append(Line("btop", f"מס הכנסה במדרגה, עד {money(L)}", top_stage,
-                            f"({money(L)} - {money(top_lo)}) × {top_rate * 100:g}%", f"={part!r}*{top_rate!r}", src["tax"]))
+            out.append(Line("btop", f"מ\"ה במדרגה {ordinal(top_i)}, עד {money(L)}", top_stage,
+                            f"{top_rate * 100:g}% × {money(part)} ({money(L)} - {money(top_lo)})", f"={part!r}*{top_rate!r}", src["tax"]))
             tax_parts.append(part * top_rate)
         raw = sum(tax_parts)
         cp = row.credit_points * row.credit_point_value
@@ -94,21 +100,21 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
             if pc:
                 out.append(Line("pc", "זיכוי על הפרשות העובד לפנסיה", "",
                                 f"{money(L)} × {rate_txt(p)} × 35%", f"={L!r}*{p!r}*{PENSION_CREDIT!r}", src["pcredit"]))
-            out.append(Line("taxL", f"מס הכנסה ב-{money(L)} ברוטו", "",
+            out.append(Line("taxL", f"מ\"ה ב-{money(L)} ברוטו", "",
                             f"{' + '.join(money(t) for t in tax_parts) or money(0)} - "
                             + " - ".join(money(x) for x in (cp, pc) if x) + ", ולא פחות מאפס",
                             None, src["tax"]))
         ni_L = min(L, th) * row.ni_reduced_rate + max(0.0, L - th) * row.ni_full_rate
         ni_calc = (f"{money(L)} × {rate_txt(row.ni_reduced_rate)}" if L <= th else
-                   f"{money(th)} × {rate_txt(row.ni_reduced_rate)} + {money(L - th)} × {rate_txt(row.ni_full_rate)}")
+                   f"({money(th)} × {rate_txt(row.ni_reduced_rate)}) + ({money(L - th)} × {rate_txt(row.ni_full_rate)})")
         out.append(Line("ni", f"ביטוח לאומי עד {money(L)}", "", ni_calc,
                         f"=MIN({L!r},{th!r})*{row.ni_reduced_rate!r}+MAX(0,{L!r}-{th!r})*{row.ni_full_rate!r}", src["ni"]))
         h_L = 0.0
         if resident:
             h_L = min(L, th) * row.health_reduced_rate + max(0.0, L - th) * row.health_full_rate
             h_calc = (f"{money(L)} × {rate_txt(row.health_reduced_rate)}" if L <= th else
-                      f"{money(th)} × {rate_txt(row.health_reduced_rate)} + {money(L - th)} × "
-                      f"{rate_txt(row.health_full_rate)}")
+                      f"({money(th)} × {rate_txt(row.health_reduced_rate)}) + ({money(L - th)} × "
+                      f"{rate_txt(row.health_full_rate)})")
             out.append(Line("h", f"ביטוח בריאות עד {money(L)}", "", h_calc,
                             f"=MIN({L!r},{th!r})*{row.health_reduced_rate!r}+MAX(0,{L!r}-{th!r})*{row.health_full_rate!r}",
                             src["health"]))
@@ -171,7 +177,8 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
     add = rest / per
     out.append(Line("add", "ברוטו במדרגה", top_stage, f"{money(rest)} ÷ {per * 100:.2f}% ({why})", None, bold=True))
     if taxed:
-        out.append(Line("tax_add", "מס הכנסה על ברוטו זה" + (" (לפני זיכוי)" if p else ""), top_stage, f"{money(add)} × {top_rate * 100:g}%", None))
+        out.append(Line("tax_add", f"מ\"ה במדרגה {ordinal(top_i)} על ברוטו זה" + (" (לפני זיכוי)" if p else ""), top_stage,
+                        f"{top_rate * 100:g}% × {money(add)}", None))
     out.append(Line("gross", "שכר ברוטו", "", f"{money(L)} + {money(add)}" if L > 0 else money(add), None, bold=True,
                     fill=FILL_FINAL))
     nums = {"per_expr": per_expr, "L": L, "net_L": net_L, "rest": rest, "per": per, "add": add, "gross": L + add,
