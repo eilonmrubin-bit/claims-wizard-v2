@@ -64,6 +64,8 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
     out: list[Line] = [Line("paid", "שכר נטו ששולם", "", "לפי נתוני התובע", paid, src["paid"])]
 
     raw = pc = 0.0
+    tax_parts: list[float] = []
+    tax_L = ni_L = h_L = pen_L = 0.0
     cp = row.credit_points * row.credit_point_value
     net_L = 0.0
     if L > 0:  # from a gross of 0 nothing is known in advance: the whole net is still to reach
@@ -181,15 +183,39 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
     ded = ([f"מ\"ה - {top_rate * 100:g}%"] if taxed else []) + [f"ב\"ל - {rate_txt(ni_m)}"] + (
         [f"בריאות - {rate_txt(h_m)}"] if resident else []) + ([f"פנסיה - {rate_txt(p)}"] if p else [])
     out.append(Line("add", f"המרת יתרת הנטו ({top_stage.split(' (')[0]}) לברוטו", ", ".join(ded), f"{money(rest)} ÷ {per * 100:.2f}% ({why})", None, bold=True))
-    # no separate row for the top bracket's tax: it is inside the conversion row (user, 20.12.2026)
-    # the check merged into the gross row (user, 20.12.2026): each deduction's exact amount beside the
-    # gross, and the gross less them = the net paid
-    amounts = [("מ\"ה", row.income_tax), ("ב\"ל", row.national_insurance), ("בריאות", row.health),
-               ("פנסיה", row.employee_pension)]
-    amounts = [(n, a) for n, a in amounts if a or n in ("מ\"ה", "ב\"ל")]
-    check = (f"בדיקה: {money(row.gross_month)} - " + " - ".join(money(a) for _, a in amounts)
-             + f" = {money(row.check_net)} (נטו ששולם)")
-    out.append(Line("gross", "שכר ברוטו", ", ".join(f"{n} - {money(a)}" for n, a in amounts),
+    # the deductions on the gross found in the top stretch, one row each (user, 20.12.2026: "מ\"ה במדרגה
+    # שלישית", "ב\"ל במדרגה שלישית"), then the gross with the check
+    name = top_stage.split(" (")[0].replace("מדרגה", "במדרגה")
+    top: list[tuple[str, float]] = []
+    if taxed:
+        tax_top = add * top_rate - (add * p * PENSION_CREDIT if p else 0.0)
+        calc = f"{top_rate * 100:g}% × {money(add)}" + (
+            f" - 35% × {rate_txt(p)} × {money(add)} (זיכוי על הפנסיה)" if p else "")
+        out.append(Line("tax_top", f"מ\"ה {name}", f"{top_rate * 100:g}%", calc,
+                        f"=__ADD__*{top_rate!r}" + (f"-__ADD__*{p!r}*{PENSION_CREDIT!r}" if p else ""), src["tax"]))
+        top.append(("tax", tax_top))
+    out.append(Line("ni_top", f"ב\"ל {name}", rate_txt(ni_m), f"{rate_txt(ni_m)} × {money(add)}",
+                    f"=__ADD__*{ni_m!r}", src["ni"]))
+    if resident:
+        out.append(Line("h_top", f"ביטוח בריאות {name}", rate_txt(h_m), f"{rate_txt(h_m)} × {money(add)}",
+                        f"=__ADD__*{h_m!r}", src["health"]))
+    if p:
+        out.append(Line("pen_top", f"חלק העובד בפנסיה {name}", rate_txt(p), f"{rate_txt(p)} × {money(add)}",
+                        f"=__ADD__*{p!r}", src["pension"]))
+
+    def total(label, whole, parts):
+        parts = [x for x in parts if x]
+        return f"{money(whole)} ({label}" + (": " + " + ".join(money(x) for x in parts) if len(parts) > 1 else "") + ")"
+
+    tax_lower = tax_L if (cp or pc) else sum(tax_parts)
+    pieces = [total("מ\"ה", row.income_tax, ([tax_lower] if (cp or pc) else tax_parts) + [row.income_tax - tax_lower]),
+              total("ב\"ל", row.national_insurance, [ni_L, row.national_insurance - ni_L])]
+    if row.health:
+        pieces.append(total("בריאות", row.health, [h_L, row.health - h_L]))
+    if row.employee_pension:
+        pieces.append(total("פנסיה", row.employee_pension, [pen_L, row.employee_pension - pen_L]))
+    check = f"בדיקה: {money(row.gross_month)} - " + " - ".join(pieces) + f" = {money(row.check_net)} (נטו ששולם)"
+    out.append(Line("gross", "שכר ברוטו", "",
                     (f"{money(L)} + {money(add)}" if L > 0 else money(add)) + "\n" + check, None, bold=True,
                     fill=FILL_FINAL))
     nums = {"per_expr": per_expr, "L": L, "net_L": net_L, "rest": rest, "per": per, "add": add, "gross": L + add,
@@ -222,6 +248,8 @@ def write_table(ws, r: int, lines: list[Line], nums: dict, letters, note_col: in
         value = ln.value
         if value is None and ln.key in formulas:
             value = formulas[ln.key]()
+        if isinstance(value, str):
+            value = value.replace("__ADD__", D("add"))
         label = f"{letters[i]}. {ln.label}"
         for col, v in enumerate((label, ln.stage, ln.calc, value), start=1):
             c = ws.cell(r, col, v)

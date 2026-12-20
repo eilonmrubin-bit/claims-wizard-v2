@@ -64,9 +64,10 @@ class TestExcelSheet:
         assert all(not r[1] for r in rest)  # the bracket is named in the label only (user, 20.12.2026)
         assert all(str(r[1]).startswith('ב"ל - ') or str(r[1]).startswith('מ"ה - ') for r in add)
         gross = [r for r in rows if r[0].endswith(". שכר ברוטו")]
-        assert gross and all(str(r[1]).startswith('מ"ה - ') and "\nבדיקה: " in r[2] and r[2].endswith("(נטו ששולם)")
+        assert gross and all("\nבדיקה: " in r[2] and '(מ"ה' in r[2] and r[2].endswith("(נטו ששולם)")
                              for r in gross)
         assert not [r for r in rows if r[0].startswith("בדיקה: ")]  # merged into the gross row
+        assert [r for r in rows if r[0].endswith('. ב"ל במדרגה שלישית') or ' ב"ל במדרגה ' in r[0]]
 
     def test_rules_in_user_wording(self):
         """User, 15.12.2026: the rules and assumptions above the calculation, in their wording;
