@@ -107,9 +107,12 @@ class TestExcelSheet:
         assert any(t.startswith("i.  שכר הנטו החודשי של התובע חושב לפי שכרו היומי נטו") and "× 52 שבועות ÷ 12 חודשים" in t
                    for t in texts)
         assert any(t.startswith("ii.  בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל") for t in texts)
-        for line in ("vii.  מעמד התובע לעניין ביטוח לאומי – תושב חוץ;",
-                     "viii.  נקודות זיכוי – ללא;", "ix.  לצרכי החישוב חולק שיעור המס שהתקבל ב-12."):
+        for line in ("v.  מעמד התובע לעניין ביטוח לאומי – תושב חוץ;",
+                     "vi.  נקודות זיכוי – ללא;", "vii.  לצרכי החישוב חולק שיעור המס שהתקבל ב-12."):
             assert line in texts
+        # the employee pension share and its credit in one item (user, 21.12.2026)
+        assert sum("חלק העובד בהפרשות לפנסיה" in t for t in texts) == 1
+        assert sum("הפרשות המעסיק" in t for t in texts) == 1
         assert "מצב משפחתי" not in joined
         # no case law in the sheet (it moved to the in-app library)
         assert "3393-02-17" not in joined

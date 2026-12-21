@@ -130,12 +130,14 @@ def assumption_items(rows, personal: dict, ot: tuple[bool, bool] = (False, False
         basis_sentence(rows),
         base_item(ot),
         # the employee pension share only with fictitious payslips (user, 20.12.2026)
-        ("השכר ברוטו כולל את חלק העובד בהפרשות לפנסיה (כחלק משכרו), ואינו כולל הטבות, שווי או רכיבים שאינם שכר;"
+        # the employee pension share and its tax credit in ONE item (user, 21.12.2026: iii and v repeated
+        # each other, and the employer's contributions too: one item); the share only with fictitious payslips (user, 20.12.2026)
+        ("השכר ברוטו כולל את חלק העובד בהפרשות לפנסיה (כחלק משכרו), ומהמס נוכה זיכוי בשיעור 35% מחלק זה "
+         "(סעיף 45א לפקודת מס הכנסה). השכר ברוטו אינו כולל את הפרשות המעסיק לפנסיה ולפיצויים, הטבות, שווי או "
+         "רכיבים שאינם שכר;"
          if pension else
-         "השכר ברוטו אינו כולל את חלק העובד בהפרשות לפנסיה, ואינו כולל הטבות, שווי או רכיבים שאינם שכר;"),
-        "הפרשות המעסיק לפנסיה ולפיצויים אינן חלק מהשכר ברוטו;",
-        ("מהמס נוכה זיכוי בשיעור 35% מחלק העובד בהפרשות לפנסיה (סעיף 45א לפקודת מס הכנסה)." if pension else
-         "לא נוכה זיכוי בגין הפרשות לפנסיה, שכן חלק העובד בהפרשות לפנסיה אינו נכלל בגילום;"),
+         "השכר ברוטו אינו כולל את חלק העובד בהפרשות לפנסיה (ולכן גם לא נוכה זיכוי בגינו), את הפרשות המעסיק "
+         "לפנסיה ולפיצויים, הטבות, שווי או רכיבים שאינם שכר;"),
         "לתובע לא היו הכנסות נוספות מלבד שכרו מהנתבעת;",
         f"מעמד התובע לעניין ביטוח לאומי – {RESIDENCY.get(rows[0].residency, '')};",
         f"נקודות זיכוי – {points};",
@@ -378,10 +380,10 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         y = row.tax_year
         # Every row gets a letter, and the notes cite rows by letter (user, 20.12.2026)
         src_tax = f"מדרגות המס {y} – רשות המסים, לשונית \"{SOURCES_SHEET}\" {R_TAX}"
-        src_ni = (f"שיעורים ותקרה {y} – המוסד לביטוח לאומי; {RESIDENCY.get(row.residency, '')} – הנחה vii לעיל")
+        src_ni = (f"שיעורים ותקרה {y} – המוסד לביטוח לאומי; {RESIDENCY.get(row.residency, '')} – הנחה v לעיל")
         src = {"paid": "נתוני התובע; הנחה i לעיל", "tax": src_tax,
-               "points": f"{R_POINTS}; שווי נקודה {y} – רשות המסים; מספר הנקודות – הנחה viii לעיל",
-               "pcredit": f"{R_PCREDIT}; הנחה v לעיל", "ni": f"{R_NI}; {src_ni}", "health": f"{R_HEALTH}; {src_ni}",
+               "points": f"{R_POINTS}; שווי נקודה {y} – רשות המסים; מספר הנקודות – הנחה vi לעיל",
+               "pcredit": f"{R_PCREDIT}; הנחה iii לעיל", "ni": f"{R_NI}; {src_ni}", "health": f"{R_HEALTH}; {src_ni}",
                "pension": f"{R_PENSION}; הנחה iii לעיל"}
         # The derivation table in the user's layout (20.12.2026), see excel_net_gross_table
         lines, nums = lines_of(row, seg, src)
