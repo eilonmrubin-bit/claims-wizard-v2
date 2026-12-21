@@ -288,8 +288,55 @@ class TestCreditPointsPerCase:
         item, src = self._texts({"worker_status": "resident", "residency": "resident"})
         assert "שתי נקודות לפי סעיף 34" in item
         assert "בחישוב המס של יחיד שהיה תושב ישראל בשנת המס יובאו בחשבון שתי נקודות זיכוי." in src
-        assert "חוק ביטוח בריאות ממלכתי" in src
+        assert "חוק ביטוח בריאות ממלכתי" in src and "2.  הוראות הביטוח הלאומי וביטוח הבריאות" in src
 
     def test_tax_rates_and_ni_law_always_attached(self):
         _, src = self._texts({})
-        assert "הוראות החיקוק" in src and "121ב" in src and "חוק הביטוח הלאומי [נוסח משולב]" in src
+        assert "רשימת המקורות הנורמטיביים" in src and "121ב" in src and "חוק הביטוח הלאומי [נוסח משולב]" in src
+
+
+class TestSourcesNumbering:
+    """User, 21.12.2026: a number per group (income tax, NI...), letters by publication date inside it
+    (1א from the earliest), only the claim period's years; the sheet's notes cite the numbers."""
+
+    def test_heb_letters(self):
+        from app.export.normative_sources import heb_letter
+        assert [heb_letter(n) for n in (1, 9, 10, 11, 15, 16, 20, 21)] == ["א", "ט", "י", "יא", "טו", "טז", "כ", "כא"]
+
+    def test_groups_and_chronology(self):
+        from app.export.normative_sources import gross_up_docs
+        s = _net_ssot({"worker_status": "foreign_other"})
+        _, wb = _export_excel(s)
+        src = [c.value for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
+        assert "1.  הוראות מס הכנסה" in src and "2.  הוראות הביטוח הלאומי" in src
+        # no health insurance for a non-resident: not in the title, no health law (user, 21.12.2026)
+        assert not any("ביטוח הבריאות" in t or "חוק ביטוח בריאות ממלכתי" in t for t in src)
+        heads = [t for t in src if t.startswith("מקור 1") and " – " in t]
+        assert heads[0] == "מקור 1 – הוראות מס הכנסה"
+        assert heads[1].startswith("מקור 1א – פקודת מס הכנסה")
+        assert heads[2].startswith("מקור 1ב – תקנות מס הכנסה (זיכויים לעובד זר), התשע\"ה-2014")
+        assert heads[3].startswith("מקור 1ג – תקנות מס הכנסה (זיכויים לעובד זר) (תיקון), התשע\"ז-2017")
+
+    def test_dates_ascend_inside_each_group(self):
+        from types import SimpleNamespace as NS
+        from app.export.normative_sources import gross_up_docs
+        rows = [NS(residency="non_resident", tax_year=y, employee_pension_rate=0) for y in (2020, 2023, 2025, 2026)]
+        docs = gross_up_docs({"worker_status": "foreign_other"}, rows)
+        for g in ("income_tax", "social_security"):
+            dates = [d.date for d in docs if d.group == g]
+            assert dates == sorted(dates)
+        # only the claim's years: no 2021 booklet, the 2026 brackets law is there
+        assert not any(d.years == (2021,) for d in docs)
+        assert any(d.key == "ordinance_288" for d in docs)
+        nos = [d.no for d in docs if d.group == "income_tax"]
+        assert nos[:3] == ["1א", "1ב", "1ג"]
+
+    def test_notes_cite_the_numbers(self):
+        _, wb = _export_excel(_net_ssot())
+        texts = [c.value for row in wb["גילום נטו לברוטו"].iter_rows() for c in row if isinstance(c.value, str)]
+        assert any(t.startswith("[1]") and "מקורות 1א" in t for t in texts)
+        assert any(t.startswith("[2]") and "מקורות 1א–1ד" in t for t in texts)  # a run of sources as a range
+        assert any(t.startswith("[3]") and "בלשונית \"מקורות לגילום\"" in t and "2א" in t for t in texts)
+        # only this case's notes: a non-resident without the pension share has no health / pension notes
+        notes = [t for t in texts if t.startswith("[")]
+        assert len(notes) == 3 and not any("ביטוח בריאות ממלכתי" in t or "45א" in t for t in notes)
