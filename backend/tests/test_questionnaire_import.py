@@ -222,6 +222,23 @@ def test_inbox_marks_clients_found_in_lawpalace(inbox, monkeypatch):
     assert {i["name"]: i["in_lawpalace"] for i in items} == {"פלוני אלמוני בן דוגמה": False, "לקוח אחר": True}
 
 
+def test_inbox_summary_is_in_hebrew_with_arabic_text_marked(inbox):
+    """User 21.12.2026: whoever prepares the claim reads the answers in Hebrew."""
+    from app.questionnaire_summary import summary
+    s = summary({"lang": "ar", "a": {"full_name": "פלוני", "work_days": [0, 5], "home_daily": False,
+                                      "start_month": "2022-07", "notes": "اشتغلت كثير"}})
+    rows = {r["q"]: r for sec in s["sections"] for r in sec["rows"]}
+    assert s["lang"] == "ערבית" and s["to_translate"] == 1
+    assert any(r["a"] == "ראשון, שישי" for r in rows.values())
+    assert any(r["a"] == "לא" for r in rows.values()) and any(r["a"] == "07.2022" for r in rows.values())
+    assert [r for r in rows.values() if r["arabic"]][0]["a"] == "اشتغلت كثير"
+    api = TestClient(app)
+    first = api.put("/questionnaires/inbox", json={"path": str(inbox)}).json()["items"][0]
+    out = api.get("/questionnaires/inbox/summary", params={"file": first["file"]}).json()
+    assert out["sections"] and all("q" in r for sec in out["sections"] for r in sec["rows"])
+    assert api.get("/questionnaires/inbox/summary", params={"file": "../x - שאלון קליטה.txt"}).status_code == 400
+
+
 def test_inbox_refuses_files_outside_the_folder(inbox, tmp_path):
     api = TestClient(app)
     api.put("/questionnaires/inbox", json={"path": str(inbox)})

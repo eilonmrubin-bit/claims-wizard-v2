@@ -3363,4 +3363,9 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .questionnaire-inbox { list-style: none; margin: 0 0 12px; padding: 0; }
 .questionnaire-inbox li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--ant-color-border-secondary, #eee); }
 .questionnaire-inbox-name { font-weight: 600; }
+.questionnaire-summary h3 { margin: 16px 0 6px; font-size: 1.05em; }
+.questionnaire-summary dl { margin: 0; }
+.questionnaire-summary dl > div { display: flex; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--ant-color-border-secondary, #eee); }
+.questionnaire-summary dt { flex: 0 0 45%; color: var(--ant-color-text-secondary, #777); }
+.questionnaire-summary dd { flex: 1; margin: 0; font-weight: 600; }
 .questionnaire-inbox-meta { flex: 1; color: var(--ant-color-text-secondary, #777); font-size: 0.9em; }

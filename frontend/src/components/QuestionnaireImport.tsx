@@ -12,6 +12,7 @@ import { importCase } from '../app/caseTransfer';
 import { HelpLabel } from './Help';
 import { sectionHelp } from '../helpTexts';
 import { questionnaireInbox } from './questionnaireInbox';
+import QuestionnaireSummary from './QuestionnaireSummary';
 import type { InboxItem } from './questionnaireInbox';
 
 const shownDate = (item: InboxItem) =>
@@ -24,6 +25,7 @@ export default function QuestionnaireImport({ onOpen }: { onOpen: (caseId: strin
   const [folderFound, setFolderFound] = useState(true);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
 
   const load = () => questionnaireInbox.list().then((r) => {
     setFolderSet(!!r.path);
@@ -73,6 +75,7 @@ export default function QuestionnaireImport({ onOpen }: { onOpen: (caseId: strin
                   <span className="questionnaire-inbox-meta">
                     {i.id_number ? `ת"ז ${i.id_number}. ` : ''}מולא ב-{shownDate(i)}{i.staff ? '. הושלם במשרד' : ''}
                   </span>
+                  <Button onClick={() => setViewing(i.file)}>סיכום בעברית</Button>
                   <Button type="primary" loading={busy === i.file} onClick={() => take(i.file, { file: i.file })}>
                     קליטה
                   </Button>
@@ -112,6 +115,7 @@ export default function QuestionnaireImport({ onOpen }: { onOpen: (caseId: strin
           }]}
         />
       </Modal>
+      <QuestionnaireSummary file={viewing} onClose={() => setViewing(null)} />
     </>
   );
 }

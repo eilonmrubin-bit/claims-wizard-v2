@@ -11,6 +11,15 @@ export interface InboxItem {
   in_lawpalace: boolean;
 }
 
+export interface InboxSummary {
+  name: string;
+  filled_at: string | null;
+  lang: string;
+  staff: boolean;
+  sections: { title: string; rows: { q: string; a: string; arabic: boolean }[] }[];
+  to_translate: number;
+}
+
 export interface Inbox {
   path: string;
   exists: boolean;
@@ -28,5 +37,13 @@ async function call(init?: RequestInit): Promise<Inbox> {
 
 export const questionnaireInbox = {
   list: () => call(),
+  summary: async (file: string): Promise<InboxSummary> => {
+    const r = await fetch(`/questionnaires/inbox/summary?file=${encodeURIComponent(file)}`);
+    if (!r.ok) {
+      const body = await r.json().catch(() => null);
+      throw new Error(body?.detail || 'לא ניתן לקרוא את השאלון');
+    }
+    return r.json();
+  },
   setPath: (path: string) => call({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) }),
 };

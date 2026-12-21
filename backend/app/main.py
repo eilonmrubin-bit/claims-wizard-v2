@@ -1726,6 +1726,20 @@ def questionnaire_inbox_path_endpoint(body: dict[str, Any] = Body(...)) -> dict:
     return questionnaire_inbox.scan()
 
 
+@app.get("/questionnaires/inbox/summary")
+def questionnaire_inbox_summary_endpoint(file: str) -> dict:
+    """The answers of one questionnaire in the folder, in Hebrew (for whoever prepares the claim)."""
+    from . import questionnaire_inbox, questionnaire_summary
+    from .questionnaire_import import read_questionnaire
+    try:
+        data = read_questionnaire(questionnaire_inbox.read_file(file))
+    except questionnaire_inbox.InboxError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if data is None:
+        raise HTTPException(status_code=400, detail="הקובץ אינו שאלון.")
+    return questionnaire_summary.summary(data)
+
+
 class QuestionnaireImportRequest(BaseModel):
     file: str
 
