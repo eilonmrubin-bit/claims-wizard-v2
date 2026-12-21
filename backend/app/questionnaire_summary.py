@@ -63,6 +63,12 @@ def _month(value: str) -> str:
     return f"{m.group(2)}.{m.group(1)}" if m else value
 
 
+# an answer that is not one clear value: a range, "sometimes", "about", "or" (user, 21.12.2026:
+# open and mixed answers are marked yellow beside the form, for attention)
+_MIXED = re.compile(r"\d\s*[-–]\s*\d|לפעמים|בערך|בדרך כלל|לפחות|או |אולי|תלוי|לא זוכר|לא יודע|"
+                    r"أحيان|تقريب|يمكن|حوالي|مش متأكد|او |أو ")
+
+
 def _answer(q: dict, v: Any) -> str:
     t = q.get("type")
     if t == "yesno":
@@ -75,6 +81,8 @@ def _answer(q: dict, v: Any) -> str:
     if t == "month" and isinstance(v, str):
         return _month(v)
     if t == "number" and isinstance(v, (int, float)):
+        if "year" in str(q.get("id")):           # a year is not an amount: 1985, not 1,985
+            return str(int(v))
         return f"{v:,.2f}".rstrip("0").rstrip(".") if isinstance(v, float) else f"{v:,}"
     return str(v).strip()
 
@@ -93,15 +101,16 @@ def summary(data: dict[str, Any]) -> dict[str, Any]:
             a = _answer(q, v)
             arabic = q.get("type") == "text" and bool(_ARABIC.search(a))
             to_translate += arabic
-            rows.append({"q": q.get("he", q.get("id")), "a": a, "arabic": arabic})
+            rows.append({"q": q.get("he", q.get("id")), "a": a, "arabic": arabic, "open": q.get("type") == "text",
+                         "mixed": bool(_MIXED.search(a))})
         if rows:
-            sections.append({"title": s.get("he", s.get("id")), "rows": rows})
+            sections.append({"id": s.get("id"), "title": s.get("he", s.get("id")), "rows": rows})
     # a partial questionnaire saved by the staffer lists the required questions left empty
     labels = {q.get("id"): q.get("he", q.get("id")) for s in questions().get("sections") or []
               for q in s.get("questions") or []}
     missing = [labels.get(i, i) for i in data.get("missing") or [] if isinstance(i, str)]
     if missing:
-        sections.insert(0, {"title": "חסר בשאלון", "rows": [{"q": m, "a": "לא נענתה", "arabic": False}
+        sections.insert(0, {"id": "missing", "title": "חסר בשאלון", "rows": [{"q": m, "a": "לא נענתה", "arabic": False}
                                                              for m in missing]})
     name = answers.get("full_name") if isinstance(answers.get("full_name"), str) else ""
     return {"name": name.strip(), "filled_at": data.get("at") if isinstance(data.get("at"), str) else None,

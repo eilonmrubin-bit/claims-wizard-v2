@@ -19,8 +19,9 @@ interface ImportResult {
 }
 
 /** file = a questionnaire in the synced Drive folder (שאלונים חדשים); questionnaire_file = the
- * folder file a questionnaire continued in the wizard came from (its client keeps the link). */
-type ImportSource = { content: string; questionnaire_file?: string } | { token: string } | { file: string };
+ * folder file a questionnaire continued in the wizard came from (its client keeps the link);
+ * details = the client details the user confirmed before opening (questionnaire only). */
+type ImportSource = { content: string; questionnaire_file?: string; details?: Record<string, string> } | { token: string } | { file: string };
 
 const shownName = (name: string | null) => (name ? `"${name}"` : 'הלקוח');
 

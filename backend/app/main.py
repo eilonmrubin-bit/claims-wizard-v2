@@ -1688,6 +1688,9 @@ class CaseImportRequest(BaseModel):
     mode: str = Field(default="ask", pattern="^(ask|replace|copy)$")
     # a questionnaire continued in the wizard: its file in the questionnaires folder
     questionnaire_file: str | None = None
+    # client details the user confirmed (questionnaire only): first_name, last_name, id_number,
+    # defendant_name, defendant_id
+    details: dict[str, str] | None = None
 
 
 class CaseStageRequest(BaseModel):
@@ -1720,7 +1723,7 @@ def import_case_endpoint(request: CaseImportRequest) -> dict:
     if content is None:
         return asdict(case_transfer.ImportResult("invalid", message="הקובץ לא נמצא. יש לפתוח אותו שוב."))
     try:
-        result = case_transfer.import_case(content, request.mode, request.questionnaire_file)
+        result = case_transfer.import_case(content, request.mode, request.questionnaire_file, request.details)
         _questionnaire_status(result)
     except OSError:
         return asdict(case_transfer.ImportResult("invalid", message="לא ניתן היה לשמור את התיק בתיקיית התיקים."))
@@ -1905,6 +1908,38 @@ def questionnaire_page_endpoint() -> dict:
     if html is None:
         raise HTTPException(status_code=404, detail="דף השאלון לא נמצא בהתקנה.")
     return {"html": html}
+
+
+@app.post("/questionnaires/preview")
+def questionnaire_preview_endpoint(body: dict[str, Any] = Body(...)) -> dict:
+    """Before opening a client from a questionnaire: the proposed name, ID and defendant, and the
+    saved client with the same ID number (if any). {content} or {file} (in the folder)."""
+    from . import questionnaire_inbox
+    from .questionnaire_import import proposed_details
+    try:
+        content = questionnaire_inbox.read_file(str(body["file"])) if body.get("file") else str(body.get("content") or "")
+    except questionnaire_inbox.InboxError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    details = proposed_details(content)
+    if details is None:
+        raise HTTPException(status_code=400, detail="הטקסט אינו שאלון קליטה.")
+    found = questionnaire_inbox._match(questionnaire_inbox._digits(details["id_number"]),
+                                       details["full_name"], questionnaire_inbox._saved())
+    return {"details": details, "content": content, "existing_case_id": found[0] if found else None}
+
+
+@app.get("/questionnaires/case-summary")
+def questionnaire_case_summary_endpoint(case_id: str) -> dict:
+    """The questionnaire a client was made from, in Hebrew (the panel beside the form)."""
+    from . import cases
+    from .questionnaire_summary import summary
+    loaded = cases.load_case(case_id)
+    if not loaded.success:
+        raise HTTPException(status_code=404, detail="הלקוח לא נמצא.")
+    snap = ((loaded.input or {}).get("intake") or {}).get("questionnaire")
+    if not isinstance(snap, dict) or not isinstance(snap.get("data"), dict):
+        raise HTTPException(status_code=404, detail="הלקוח לא נפתח משאלון.")
+    return summary(snap["data"])
 
 
 class QuestionnaireImportRequest(BaseModel):
