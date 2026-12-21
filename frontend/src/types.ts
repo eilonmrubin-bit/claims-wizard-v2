@@ -256,7 +256,8 @@ export interface ClaimDocumentInput {
   /** Fired without a hearing (default true): unlawful dismissal component, 5,000 ₪ unless typed */
   no_hearing?: boolean;
   /** unpaid_wages | prior_notice | unlawful_dismissal | section_26 | notice_law → amount.
-   *  section_26 / notice_law: only when the facts above include them; no amount = 5,000 / the notice-law default in the settings (15,000) */
+   *  section_26 / notice_law: only when the facts above include them; no amount = 5,000 / 15,000.
+   *  notice_law is written into a new client from the settings when it is created (user, 21.12.2026). */
   manual_items?: Record<string, number>;
   /** Different defendants in different periods: amounts split per group in the claim. Dates outside every range = all defendants */
   defendant_periods?: DefendantPeriod[];

@@ -5,7 +5,6 @@ import { fieldHelp } from '../../helpTexts';
 import { LODGING_PLACE_OPTIONS, effectiveLodgingPlace } from '../lodgingPlace';
 import type { EditorSectionProps } from '../types';
 import type { ClaimDocumentInput, ClaimManager } from '../../types';
-import { usePreferences } from '../../preferences';
 
 export type ClaimDocumentSectionProps = Pick<EditorSectionProps, 'formData' | 'updateNestedField'>;
 
@@ -23,8 +22,9 @@ const MANUAL_ITEMS: { key: string; label: string }[] = [
   { key: 'unpaid_wages', label: 'שכר שלא שולם' },
 ];
 
-// Included by the facts below, with a default amount that can be changed (as in the backend);
-// the notice-law default comes from the settings
+// Included by the facts below, with a default amount that can be changed (as in the backend).
+// The notice-law amount is the client's own: a new client starts with the amount in the settings
+// (user, 21.12.2026); 15,000 is only for a client saved before that without an amount.
 const DEFAULT_AMOUNT: Record<'section_26' | 'notice_law' | 'unlawful_dismissal', number> = {
   section_26: 5000,
   notice_law: 15000,
@@ -64,9 +64,7 @@ const FACTS: { key: 'work_conditions' | 'additional_facts' | 'termination_detail
 ];
 
 export default function ClaimDocumentSection({ formData, updateNestedField }: ClaimDocumentSectionProps) {
-  const { prefs } = usePreferences();
-  const defaultAmount = (key: keyof typeof DEFAULT_AMOUNT) =>
-    key === 'notice_law' ? prefs.notice_law_default : DEFAULT_AMOUNT[key];
+  const defaultAmount = (key: keyof typeof DEFAULT_AMOUNT) => DEFAULT_AMOUNT[key];
   const doc: ClaimDocumentInput = formData.claim_document || {};
   const lodgingPlace = effectiveLodgingPlace(formData);
   const items = doc.manual_items || {};

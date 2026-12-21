@@ -43,9 +43,9 @@ def _forbidden(name: str) -> bool:
     return len(parts) >= 2 and parts[0] == "app" and parts[1] in FORBIDDEN
 
 
-# Known, reported to the user 21.12.2026, to be removed (not added to): the claim's default
-# for the notice-law compensation is read from this computer's settings, not from the client.
-KNOWN = {("export/claim_docx.py", "app.preferences"), ("export/claim_docx.py", "app.preferences.load_preferences")}
+# No exceptions. The notice-law amount used to come from this computer's settings at export;
+# since 21.12.2026 it is saved in the client (seeded from the settings when the client is created).
+KNOWN: set[tuple[str, str]] = set()
 
 
 def test_calculation_and_export_do_not_import_office_tools():
