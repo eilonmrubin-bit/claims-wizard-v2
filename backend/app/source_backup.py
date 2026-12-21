@@ -2,8 +2,13 @@
 
 The program's source (code, docs/skills, data) lives in one GitHub repository. To keep a
 copy that does not depend on GitHub or on any one account, the desktop program downloads
-the repository's ZIP for the main branch once a week, on start, in the background, and
-keeps the last KEEP_COPIES copies in a folder the user can choose (Settings › עדכונים).
+the repository's ZIP for the main branch and keeps the last KEEP_COPIES copies in a folder
+the user can choose (Settings › עדכונים).
+
+When: every Saturday night (מוצאי שבת) at 22:00 (user, 21.12.2026), by a Windows scheduled
+task that the program registers for the current user and that runs "ClaimsWizard.exe
+--backup" even when the program is closed. If the computer was off then, the next start
+of the program catches up (a week has passed since the last backup).
 
 Only the program's own public code is downloaded (no token). Client data is never read
 or written here: the backup folder only receives files named BACKUP_PREFIX + date, and
@@ -13,6 +18,8 @@ only such files are ever removed when old copies are pruned.
 import json
 import os
 import re
+import subprocess
+import sys
 import tempfile
 import threading
 import zipfile
@@ -33,6 +40,12 @@ FOLDER_NAME = "גיבוי קוד התוכנה"
 BACKUP_PREFIX = "גיבוי אשף התביעות "
 README_NAME = "מה יש בתיקייה הזאת.txt"
 _BACKUP_NAME = re.compile(r"^" + re.escape(BACKUP_PREFIX) + r"(\d{2})\.(\d{2})\.(\d{4})\.zip$")
+
+# The fixed weekly time, in the computer's local time
+SCHEDULE_DAY = "SAT"
+SCHEDULE_TIME = "22:00"
+TASK_NAME = "אשף התביעות - גיבוי קוד התוכנה"
+BACKUP_ARG = "--backup"
 
 STATE_FILE = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ClaimsWizard" / "source_backup.json"
 
@@ -136,10 +149,28 @@ def copies(folder: Path | None = None) -> list[tuple[date, Path]]:
     return sorted(found, key=lambda item: item[0], reverse=True)
 
 
+_WEEKDAYS = {"MON": 0, "TUE": 1, "WED": 2, "THU": 3, "FRI": 4, "SAT": 5, "SUN": 6}
+
+
+def last_scheduled_time(now: datetime) -> datetime:
+    """The latest fixed weekly time (Saturday 22:00) at or before now."""
+    hour, minute = (int(x) for x in SCHEDULE_TIME.split(":"))
+    slot = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    slot -= timedelta(days=(now.weekday() - _WEEKDAYS[SCHEDULE_DAY]) % 7)
+    if slot > now:
+        slot -= INTERVAL
+    return slot
+
+
+def next_scheduled_time(now: datetime) -> datetime:
+    return last_scheduled_time(now) + INTERVAL
+
+
 def is_due(now: datetime | None = None) -> bool:
+    """Due when the last fixed weekly time passed without a backup (the computer was off then)."""
     last = _parse_time(_load_state().get("last_backup"))
     now = now or datetime.now()
-    return last is None or now - last >= INTERVAL
+    return last is None or last < last_scheduled_time(now)
 
 
 def status() -> dict:
@@ -151,11 +182,14 @@ def status() -> dict:
         "is_default": folder == default_folder(),
         "folder_exists": folder.is_dir(),
         "last_backup": last.isoformat(timespec="seconds") if last else None,
-        "next_backup": (last + INTERVAL).isoformat(timespec="seconds") if last else None,
+        "next_backup": next_scheduled_time(datetime.now()).isoformat(timespec="seconds"),
         "last_error": state.get("last_error"),
         "copies": [{"date": d.isoformat(), "name": p.name} for d, p in copies(folder)],
         "keep": KEEP_COPIES,
         "running": _running,
+        "scheduled": bool(state.get("scheduled_program")),
+        "schedule_day": SCHEDULE_DAY,
+        "schedule_time": SCHEDULE_TIME,
     }
 
 
@@ -256,5 +290,56 @@ def run_if_due() -> None:
         pass
 
 
-def run_in_background() -> None:
-    threading.Thread(target=run_if_due, daemon=True, name="source-backup").start()
+# ---- fixed weekly time (Windows Task Scheduler) --------------------------------
+
+
+def schedule_command(program: Path) -> list[str]:
+    """schtasks arguments: every Saturday at 22:00, as the current user, replacing an older entry."""
+    return [
+        "schtasks", "/Create", "/F",
+        "/TN", TASK_NAME,
+        "/TR", f'"{program}" {BACKUP_ARG}',
+        "/SC", "WEEKLY", "/D", SCHEDULE_DAY, "/ST", SCHEDULE_TIME,
+    ]
+
+
+def register_schedule(program: Path, run: Callable = subprocess.run) -> bool:
+    """Register (or update) the weekly task. Skipped when the same program is already registered.
+
+    The program's path is part of the task, so a moved EXE registers itself again.
+    """
+    if sys.platform != "win32" and run is subprocess.run:
+        return False
+    if _load_state().get("scheduled_program") == str(program):
+        return True
+    try:
+        result = run(
+            schedule_command(program), capture_output=True, timeout=30,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    if result.returncode != 0:
+        return False
+    _save_state({"scheduled_program": str(program)})
+    return True
+
+
+def run_scheduled() -> None:
+    """The scheduled run ("--backup"): back up now, whatever the date. Silent."""
+    try:
+        run_backup()
+    except Exception:
+        pass
+
+
+def on_start(program: Path | None) -> None:
+    """On start, in the background: keep the weekly task registered and catch up a missed week."""
+    def work() -> None:
+        if program is not None:
+            try:
+                register_schedule(program)
+            except Exception:
+                pass
+        run_if_due()
+    threading.Thread(target=work, daemon=True, name="source-backup").start()
