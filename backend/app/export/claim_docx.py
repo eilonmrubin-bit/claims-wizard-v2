@@ -2016,8 +2016,10 @@ class Builder(PeriodSections, FrameworkSections):
             wage = (f"{money(sal)} ₪{self.wage_basis(sal, 'monthly', ms)} * {self.scope_txt(scope)}"
                     if sal > 0 and scope > 0 else f"{money(b)} ₪")
             alt.append(roman(f"{num(w)} חוד'{note} * {wage} = {money(w * b)} ₪."))
-        alt.append(roman("משכך, זכאי התובע להשלמת הפרשות לפיצויי פיטורים כדלהלן:"))
-        alt.append(self.calc_line(f"{money(total)} ₪ * {pct(rate)} = {money(total * rate)} ₪, בתוספת ריבית והצמדה כדין."))
+        # the total as a roman line of its own, then "משכך" as a lettered item (user, 21.12.2026)
+        alt.append(roman(f'סה"כ: {money(total)} ₪.'))
+        alt.append(clone_para(p_years, [("משכך, זכאי התובע להשלמת הפרשות לפיצויי פיטורים כדלהלן:", rpr)]))
+        alt.append(self.calc_line(f"{money(total)} ₪ * {pct(rate)} = {money(total * rate)} ₪ בתוספת ריבית והצמדה כדין."))
         self.doc.insert_after(anchor, alt)
         return True
 
@@ -2518,8 +2520,7 @@ class Builder(PeriodSections, FrameworkSections):
                 s += f" אשר לא חלו בימי המנוחה (ימי {rest}, וימי {eve} בשבועות של חמישה ימי עבודה)"
             else:
                 s += f" אשר לא חלו ביום המנוחה (ימי {rest})"
-        ref = self.appendix_ref("holidays")
-        return s + (f" ו{ref}." if ref else ".")
+        return s + "."  # the appendix: a line of its own at the section's end (appendix_refs)
 
     def holidays(self) -> None:
         c = self.c
@@ -3279,32 +3280,51 @@ class Builder(PeriodSections, FrameworkSections):
         return f"כמפורט בנספח {letter}" if letter else None
 
     def appendix_refs(self) -> None:
-        """Every computed right cites its Excel sheet (user, 12.12.2026): the section's bottom
-        line gets "(כמפורט בנספח X)" before "בתוספת ריבית והצמדה כדין". Holidays cite it in
-        their own sentence (holidays())."""
+        """Every computed right cites its Excel sheet (user, 12.12.2026), in one style everywhere
+        (user, 21.12.2026): a line right under the section's last calculation line, "מצ"ב העתק
+        תחשיב מתאים מסומן באות X'.", "מסומן באות X'" bold + underlined; no "(כמפורט בנספח X)"
+        inside the lines."""
         dd = self.doc
         end = dd.find(lambda s: s.startswith("סך חובותיה של הנתבעת"))
         blocks = dd.blocks
         end_i = blocks.index(end) if end is not None else len(blocks)
+        heads_map = {**self.RIGHT_HEADS, "holidays": HEADINGS["holidays"]}
         all_heads = list(HEADINGS.values()) + list(self.RIGHT_HEADS.values())
         heads = [i for i, b in enumerate(blocks[:end_i]) if b.tag == q("p")
                  and any(ptext(b).strip().startswith(h) for h in all_heads)]
-        for rid, head in self.RIGHT_HEADS.items():
-            ref = self.appendix_ref(rid)
-            if not ref:
+        todo = []
+        for rid, head in heads_map.items():
+            letter = self.c.letters.get(rid)
+            if not letter:
                 continue
             a = next((i for i in heads if ptext(blocks[i]).strip().startswith(head)), None)
             if a is None:
                 continue
             b = next((i for i in heads if i > a), end_i)
-            last = next((x for x in reversed(blocks[a + 1:b]) if x.tag == q("p") and "₪" in ptext(x)), None)
-            if last is None or any(ref in ptext(x) for x in blocks[a + 1:b] if x.tag == q("p")):
-                continue  # the section already cites its sheet
-            if not (replace_text_in_para(last, ", בתוספת ריבית", f" ({ref}) בתוספת ריבית")
-                    or replace_text_in_para(last, " בתוספת ריבית", f" ({ref}) בתוספת ריבית")):
-                ts = [t for t in last.iter(q("t")) if t.text]
-                body = ts[-1].text.rstrip()
-                ts[-1].text = (body[:-1] if body.endswith(".") else body) + f" ({ref})."
+            paras = [x for x in blocks[a + 1:b] if x.tag == q("p")]
+            ref = f"כמפורט בנספח {letter}"
+            for x in paras:
+                for old in (f" ({ref})", f" ו{ref}", f", {ref}", ref):
+                    while old in ptext(x) and replace_text_in_para(x, old, ""):
+                        pass
+            last = next((x for x in reversed(paras) if "₪" in ptext(x)), None)
+            if last is not None:
+                todo.append((last, letter))
+        for last, letter in todo:
+            rpr = first_rpr(last)
+            em = copy.deepcopy(self.rpr_item_em) if self.rpr_item_em is not None else rpr
+            line = clone_para(last, [('מצ"ב העתק תחשיב מתאים ', rpr), (f"מסומן באות {letter}", em), (".", rpr)])
+            num_pr = line.find(f"{q('pPr')}/{q('numPr')}")
+            if num_pr is not None:
+                line.find(q("pPr")).remove(num_pr)
+            _under_roman(line)
+            for r in runs(line):  # plain text, only the mark emphasised
+                rp = r.find(q("rPr"))
+                if rp is not None and r.findtext(q("t")) != f"מסומן באות {letter}":
+                    for tag in ("b", "bCs", "u"):
+                        for el in rp.findall(q(tag)):
+                            rp.remove(el)
+            dd.insert_after(last, [line])
 
     def delay_lines(self) -> None:
         """Delay compensation per component (Nevo, 15.12.2026; claim_delay.py): the bottom line

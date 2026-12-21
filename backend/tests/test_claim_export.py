@@ -1220,7 +1220,9 @@ class TestSeveranceGeneral:
         assert sec[7] == "64 חוד' * 5,300.00 ₪ (שכר חודשי ברוטו) * 100% = 339,200.00 ₪;"  # ";" after every calculation line (16.12.2026)
         # the template's "נוכח נסיבות הפיטורין ... הלנת פיצויי פיטורין" sentence gave way to the
         # per-line suffix (Nevo, 15.12.2026)
-        assert sec[-1].startswith("426,977.02 ₪ * 6% = 25,618.62 ₪ (כמפורט בנספח ב') בתוספת ריבית והצמדה כדין")
+        # calc reference = its own line under the bottom line (user, 21.12.2026)
+        assert sec[-2].startswith("426,977.02 ₪ * 6% = 25,618.62 ₪ בתוספת ריבית והצמדה כדין")
+        assert sec[-1] == "מצ\"ב העתק תחשיב מתאים מסומן באות ב'."
 
     def test_fired(self):
         assert self._section("fired")[1] == "כמפורט לעיל, פוטר התובע בנסיבות המזכות אותו על פי דין בפיצויי פיטורים מלאים."
@@ -1591,7 +1593,9 @@ class TestHolidaysAndAppendices1212:
         text = "\n".join(sec)
         letters = Ctx(ssot).letters
         chk = next(p for p in sec if p.startswith("מבדיקה שערך התובע בלוח השנה העברי"))
-        assert f"אשר לא חלו בימי המנוחה (ימי שישי ושבת) וכמפורט בנספח {letters['holidays']}, ואלה הם:" in chk
+        assert "אשר לא חלו בימי המנוחה (ימי שישי ושבת), ואלה הם:" in chk
+        ps = _paragraphs(_export(ssot))
+        assert f"מצ\"ב העתק תחשיב מתאים מסומן באות {letters['holidays']}." in ps[ps.index(sec[-1]):ps.index(sec[-1]) + 3]
         # no list of the holidays that fell on the rest day; the days due = all days less those
         assert "'נפלו'" not in text and "[שנה]" not in text and "חלו רק" not in text
         all_days = int(re.search(r"זכאי התובע ל-(\d+) ימי חג\.", text).group(1))
@@ -1637,8 +1641,8 @@ class TestHolidaysAndAppendices1212:
             [v for k, v in letters.items() if k != "mtsh_report"]
         for rid, letter in letters.items():
             if rid != "mtsh_report":
-                assert f"נספח {letter}" in text
-        assert "(כמפורט בנספח א') בתוספת ריבית והצמדה כדין" in text
+                assert f"מסומן באות {letter}" in text
+        assert "בנספח א'" not in text.replace("(נספח", "")
 
     def test_no_gap_for_a_right_paid_in_full(self):
         """A right the deductions cover in full is not in the claim: it gets no letter."""
@@ -1658,7 +1662,7 @@ class TestHolidaysAndAppendices1212:
         text = _text(_export(ssot))
         assert f"(נספח {letters['mtsh_report']}) מגלה" in text
         nxt = keys[keys.index("mtsh_report") + 1]
-        assert f"כמפורט בנספח {letters[nxt]}" in text
+        assert f"מסומן באות {letters[nxt]}" in text
 
     def test_hebrew_letters(self):
         from app.export.excel_appendix import hebrew_letter
@@ -1879,7 +1883,7 @@ class TestClaimReview1512:
         for run in re.findall(r"<w:r>(.*?)</w:r>", xml, re.S):
             if re.search(r"<w:b\s*/>", run) and re.search(r'<w:u w:val="single"\s*/>', run):
                 marked.append("".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", run)))
-        assert any(re.fullmatch(r"בנספח [א-ת]'", m) for m in marked)
+        assert any(re.fullmatch(r"מסומן באות [א-ת]'", m) for m in marked)
         assert any(re.fullmatch(r"[\d,]+\.\d{2} ₪", m) for m in marked)
 
     def test_holidays_table_lists_the_dates(self):
@@ -1927,7 +1931,8 @@ class TestWageDelay:
     def test_wage_components_only_and_no_section_17a_b(self):
         ssot = _computed_ssot(termination_reason="fired")
         ps = _paragraphs(_export(ssot))
-        ot = next(p for p in ps if "(כמפורט בנספח א')" in p and "₪" in p)
+        i = ps.index("מצ\"ב העתק תחשיב מתאים מסומן באות א'.")
+        ot = ps[i - 1]
         assert ot.endswith("בתוספת ריבית והצמדה כדין ו/או הלנת שכר.")
         pension = next(p for p in ps if p.startswith("משכך, זכאי התובע להפרשות לפנסיה"))
         assert "הלנ" not in pension
@@ -2262,7 +2267,7 @@ class TestUserLayout1612:
             rows.append(b)
         assert len(rows) >= 2
         total = sec[i + 1 + len(rows)]
-        assert re.fullmatch(r'סה"כ: ([\d,.]+) ₪ \(כמפורט בנספח .\'\)\.', total)
+        assert re.fullmatch(r'סה"כ: ([\d,.]+) ₪\.', total)
         assert sec[i + 2 + len(rows)] == "לפיכך, זכאי התובע להפרשות לפיצויים כדלהלן:"
         assert re.fullmatch(r"[\d,.]+ ₪ \* 6% = [\d,.]+ ₪;", sec[i + 3 + len(rows)])
 
