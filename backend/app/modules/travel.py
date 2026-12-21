@@ -453,7 +453,6 @@ def compute_travel(
                 week_end=blk_week.end_date,
                 effective_period_id=effective_period_id,
                 work_days=blk_work_days,
-                cycle_position=None,  # No longer using cycle
                 week_pattern=week_pattern,
                 travel_days=week_travel_days,
                 daily_rate=daily_rate,

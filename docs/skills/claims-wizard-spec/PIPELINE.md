@@ -75,7 +75,9 @@ SSOT.input
     │       │
     ├─→ [ פורמטר Duration — ממלא display בכל אובייקט Duration, לפני הסיכום שמעתיק משכים ]
     │       │
-    └─→ ③ סיכום תביעה (per_right לפי סדר כתב התביעה)
+    ├─→ ③ סיכום תביעה (per_right לפי סדר כתב התביעה)
+    │       │
+    └─→ ④ הצגה (presentation): שורות, סה"כ ועובדות לכתב התביעה, לאקסל ולמסך
     │
     ▼
   SSOT מוכן לתצוגה ולייצוא
@@ -409,6 +411,8 @@ SSOT.input
   חישוב חלון אפקטיבי (עם הקפאות) לכל סוג התיישנות
   סינון תוצאות: מה בתוך החלון, מה בחוץ
   חודשים חצויים: שבר עשרוני
+  month_fractions: חלק כל חודש בחלון, לכל סוג התיישנות (המקור היחיד לחלק החודש הנתבע)
+  wage_delay: חלון הלנת השכר (סעיף 17א, שנה לפני ההגשה)
 
 סקיל: docs/skills/limitation/SKILL.md
 ```
@@ -453,6 +457,24 @@ SSOT.input
   אגרגציה בלבד. אפס חישובים חדשים.
 
 סקיל: מוגדר ב-docs/skills/ssot/SKILL.md (שכבה 7)
+```
+
+#### שלב ④: הצגה
+
+```
+קלט:
+  SSOT.input, period_month_records, month_aggregates, rights_results,
+  limitation_results, deduction_results, claim_summary, settings, נתונים סטטיים
+
+פלט → SSOT:
+  presentation — לכל זכות קבוצות שורות חישוב (כל שורה "מוכפלת" בדיוק), סה"כ ועובדות;
+  עובדות התיק (שכר לפי תקופה, היקף משרה, שעות בחודש); שורות הגילום
+
+לוגיקה:
+  סידור בלבד. אפס חישוב זכות חדש. סה"כ כל זכות = claim_summary.per_right.after_deductions.
+  כתב התביעה, האקסל והמסך קוראים רק מכאן.
+
+סקיל: docs/skills/presentation/SKILL.md
 ```
 
 #### תחשיב חלופי (SSOT.input.alternative)

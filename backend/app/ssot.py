@@ -595,8 +595,6 @@ class PeriodMonthRecord:
     avg_regular_hours_per_day: Decimal = Decimal("0")
     avg_regular_hours_per_shift: Decimal = Decimal("0")
     # Total hours (regular + OT) for salary conversion
-    avg_total_hours_per_day: Decimal = Decimal("0")
-    avg_total_hours_per_shift: Decimal = Decimal("0")
 
     # Salary - from Salary Conversion
     salary_input_amount: Decimal = Decimal("0")
@@ -1268,7 +1266,6 @@ class TravelWeekDetail:
     week_end: date | None = None
     effective_period_id: str = ""
     work_days: int = 0
-    cycle_position: int | None = None  # 1-based position within lodging cycle, null if no lodging
     week_pattern: str = "no_lodging"  # "full_lodging" | "daily_return" | "no_lodging"
     travel_days: int = 0
     daily_rate: Decimal = Decimal("0")
