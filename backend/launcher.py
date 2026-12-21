@@ -7,7 +7,8 @@ build_exe.bat and .github/workflows/release.yml), built without a console window
 
 Also: opens a case file given on the command line (double-click on a .ashaf file),
 registers that file type for the current user, merges duplicate cases on start,
-restarts into a downloaded update ("--after-update"), and gives the window a sharp icon.
+restarts into a downloaded update ("--after-update"), backs up the program's code once
+a week (source_backup.py), and gives the window a sharp icon.
 """
 
 import ctypes
@@ -27,7 +28,7 @@ from pathlib import Path
 import uvicorn
 from fastapi.staticfiles import StaticFiles
 
-from app import case_transfer, cases, updates
+from app import case_transfer, cases, source_backup, updates
 from app.main import app
 from app.hub import api as hub_api
 from app.preferences import load_preferences, window_args
@@ -632,6 +633,9 @@ def main() -> None:
         hub_api.refresh_library_in_background()
     except Exception:
         pass  # the program works without the hub; other tools then find no hub.json
+
+    # Once a week: a copy of the program's code and skills in a folder on this computer
+    source_backup.run_in_background()
 
     if after_update and _window_open():
         pass  # the window from before the update is still open and reloads itself
