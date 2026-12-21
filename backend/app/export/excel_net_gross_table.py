@@ -226,7 +226,11 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
                     (f"{money(L)} + {money(add)}" if L > 0 else money(add)) + "\n" + check, None, bold=True,
                     fill=FILL_FINAL, emph=(money(row.gross_month), *totals, money(row.check_net))))
     nums = {"per_expr": per_expr, "L": L, "net_L": net_L, "rest": rest, "per": per, "add": add, "gross": L + add,
-            "taxed": taxed, "top_stage": top_stage, "top_rate": top_rate}
+            "taxed": taxed, "top_stage": top_stage, "top_rate": top_rate,
+            # for the paragraph above the table: the rate's terms and the deductions in the top stretch
+            "why": why if not why.startswith("(") else "",
+            "top_ded": ([("מס הכנסה", tax_top)] if taxed else []) + [("ביטוח לאומי", add * ni_m)]
+            + ([("ביטוח בריאות", add * h_m)] if resident else []) + ([("חלק העובד בפנסיה", add * p)] if p else [])}
     return out, nums
 
 

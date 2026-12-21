@@ -64,13 +64,26 @@ COUNT_WORDS = {1: "את מדרגת המס הראשונה", 2: "את שתי מד�
                4: "את ארבע מדרגות המס הראשונות", 5: "את חמש מדרגות המס הראשונות", 6: "את שש מדרגות המס הראשונות"}
 
 
+def top_sentence(nums) -> str:
+    """The gross and the deductions of the top bracket, in amounts (user, 21.12.2026: the tax to be
+    deducted, not the rate)."""
+    per, add, parts = nums["per"], nums["add"], nums["top_ded"]
+    why = f" ({nums['why']})" if nums.get("why") else ""
+    names = [f"{x:,.2f} ₪ {n}" for n, x in parts]
+    listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " ו-" + names[-1]
+    return (f"מכל שקל ברוטו במדרגה העליונה נותרים לתובע {per * 100:.2f}% נטו{why}, ולכן שכר הברוטו במדרגה זו "
+            f"הוא {add:,.2f} ₪ ({nums['rest']:,.2f} ₪ ÷ {per * 100:.2f}%), וסכום הניכויים המחויבים בה הוא "
+            f"{sum(x for _, x in parts):,.2f} ₪ ({listed}). ")
+
+
 def period_paragraph(row, nums, rates_list: str) -> str:
     """The paragraph above a period's table, in the user's wording (21.12.2026): it opens with the net paid
     a month and ends with the gross found; the net takes in whole the brackets below the top one, so their
     deductions are known, and the wage in the top bracket is drawn from the rest of the net."""
     low, top, rest = nums["L"], nums["top_rate"], nums["rest"]
     head = f"שכר הנטו החודשי ששולם לתובע בתקופה זו הוא {row.net_month:,.2f} ₪. "
-    tail = (f"בהתאם לכך, שכרו החודשי ברוטו של התובע בתקופה זו הוא {nums['gross']:,.2f} ₪, והוא עובר "
+    sum_txt = f" ({low:,.2f} ₪ + {nums['add']:,.2f} ₪)" if low > 0 else ""
+    tail = (f"בהתאם לכך, שכרו החודשי ברוטו של התובע בתקופה זו הוא {nums['gross']:,.2f} ₪{sum_txt}, והוא עובר "
             f"{'במדרגות המס של' if ' ו-' in rates_list else 'במדרגת המס של'} {rates_list}, הכל כמפורט בטבלה שלהלן.")
     if low <= 0:
         return head + (f"כל שכר התובע נמצא במדרגת מס אחת ({top * 100:g}%), ולכן השכר ברוטו מחולץ ישירות "
@@ -86,11 +99,11 @@ def period_paragraph(row, nums, rates_list: str) -> str:
     which = what[3:]  # without "את "
     return head + (
         f"גובה שכר זה כולל בתוכו ובולע, בבירור, {what} (עד לשיעור הכנסה של {low:,.2f} ₪ ברוטו{why}), "
-        f"ולכן מלוא המס והניכויים החלים על {these} ידועים. לשם השלמת תהליך הגילום יש לחלץ את השיעור המדויק של "
-        f"ניכויי המס המחויבים במדרגת המס העליונה ({top * 100:g}%) שמעבר לשכר של {low:,.2f} ₪, ובעזרתם את שכר "
-        f"התובע ברוטו. השכר שבמדרגה זו מחולץ מיתרת הנטו, קרי מההפרש שבין מלוא שכר הנטו ששולם לתובע בפועל לבין ערכי הנטו שנגזרו "
-        f"משכר הברוטו של {which} ({nums['net_L']:,.2f} ₪ נטו מתוך {low:,.2f} ₪ ברוטו), ובסך הכל "
-        f"{rest:,.2f} ₪. ") + tail
+        f"ולכן מלוא המס והניכויים החלים על {these} ידועים. לשם השלמת תהליך הגילום יש לחלץ את סכום ניכויי המס "
+        f"המחויבים משכר התובע ברוטו במדרגת המס העליונה ({top * 100:g}%) שמעבר לשכר של {low:,.2f} ₪, ובעזרתו את "
+        f"שכר התובע ברוטו. לשם כך מחושבת תחילה יתרת הנטו, קרי ההפרש שבין מלוא שכר הנטו ששולם לתובע בפועל לבין "
+        f"ערכי הנטו שנגזרו משכר הברוטו של {which} ({nums['net_L']:,.2f} ₪ נטו מתוך {low:,.2f} ₪ ברוטו), ובסך הכל "
+        f"{rest:,.2f} ₪. ") + top_sentence(nums) + tail
 
 
 ROMAN = ("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x")
