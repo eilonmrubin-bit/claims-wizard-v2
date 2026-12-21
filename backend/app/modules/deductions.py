@@ -7,7 +7,6 @@ then deductions are applied.
 See docs/skills/employer-deductions/SKILL.md for complete documentation.
 """
 
-from dataclasses import dataclass
 from decimal import Decimal
 import logging
 
@@ -15,14 +14,6 @@ from app.ssot import DeductionResult
 
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass
-class DeductionInput:
-    """Input for deduction calculation."""
-    right_id: str
-    calculated_amount: Decimal
-    deduction_amount: Decimal
 
 
 def apply_deduction(

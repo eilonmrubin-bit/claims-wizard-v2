@@ -24,8 +24,8 @@ from ..modules.limitation import filter_period_by_window
 from .layout import (
     parties_cell,
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BOLD, F_BODY, F_HEAD, F_LINK, F_NOTE,
-    F_SUB, F_TITLE, FILL_FINAL, FILL_HEAD, FILL_MISSING, FMT_MONEY, HAIR, INDUSTRY, TERMINATION, Ctx, RightSheet,
-    SheetResult, d, fmt_d, setup_print,
+    F_TITLE, FILL_FINAL, FILL_HEAD, FILL_MISSING, FMT_MONEY, HAIR, INDUSTRY, TERMINATION, Ctx, RightSheet, SheetResult,
+    d, fmt_d, setup_print,
 )
 from .claim_defendants import defendants
 from .daily_overtime import sheet_overtime_daily
@@ -55,7 +55,6 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     inp = ctx.inp
     te = ctx.s.get("total_employment") or {}
     pd = inp.get("personal_details") or {}
-    dd = inp.get("defendant_details") or {}
     widths = [6, 34, 19, 17, 19]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w

@@ -678,7 +678,6 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
     base_claim = rs.tcell("claim") if lim_type != "none" else base_full
     full_ref, claim_ref = base_full, base_claim
     if extra:
-        n = len(rs.cols)
         keys = [c.key for c in rs.cols]
         # the court appendix shows the claim period only: one money column, "claim" (layout.table)
         amount_col = keys.index("amount") + 1 if "amount" in keys else None

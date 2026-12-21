@@ -3,7 +3,7 @@
 Gaps are identified between employment_periods (not effective_periods).
 """
 
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
