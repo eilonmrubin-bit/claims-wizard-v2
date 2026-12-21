@@ -164,3 +164,46 @@ def test_api_folder_and_load_read_only(folders):
     lock.unlink()
     assert client.post("/cases/a1/lock").json()["read_only"] is False
     assert client.post("/cases/a1/unlock").json()["released"] is True
+
+
+# --- Office settings (office.json) shared through the same folder (user, 21.12.2026) ---
+
+@pytest.fixture
+def hub(tmp_path, monkeypatch):
+    folder = tmp_path / "hub"
+    monkeypatch.setenv("CLAIMS_WIZARD_HUB_DIR", str(folder))
+    return folder
+
+
+def test_office_settings_follow_the_shared_folder(folders, hub):
+    from app.hub import shared_settings
+    _, shared = folders
+    shared_settings.save_settings({"office": {"name": "משרד רובין"}})
+    assert (hub / "office.json").exists()
+    case_folder.choose(str(shared), copy_existing=True)
+    # this computer's settings are copied to the shared folder the first time
+    assert shared_settings.load_settings()["office"]["name"] == "משרד רובין"
+    assert (shared / ".office" / "office.json").exists()
+    # the other computer changed them: this one sees the change
+    other = json.loads((shared / ".office" / "office.json").read_text(encoding="utf-8"))
+    other["office"]["name"] = "משרד רובין ושות'"
+    (shared / ".office" / "office.json").write_text(json.dumps(other, ensure_ascii=False), encoding="utf-8")
+    assert shared_settings.load_settings()["office"]["name"] == "משרד רובין ושות'"
+    # a change here is saved there and in this computer's copy
+    shared_settings.save_settings({"office": {"name": "חדש"}})
+    for path in (shared / ".office" / "office.json", hub / "office.json"):
+        assert json.loads(path.read_text(encoding="utf-8"))["office"]["name"] == "חדש"
+
+
+def test_office_settings_when_the_shared_folder_is_down(folders, hub, tmp_path):
+    from app.hub import shared_settings
+    gone = tmp_path / "gone"
+    gone.mkdir()
+    case_folder.choose(str(gone), copy_existing=False)
+    shared_settings.save_settings({"office": {"name": "משרד"}})
+    import shutil
+    shutil.rmtree(gone)
+    # reading falls back to this computer's copy; a change is refused (it would be lost for the others)
+    assert shared_settings.load_settings()["office"]["name"] == "משרד"
+    with pytest.raises(case_folder.FolderUnavailable):
+        shared_settings.save_settings({"office": {"name": "אחר"}})

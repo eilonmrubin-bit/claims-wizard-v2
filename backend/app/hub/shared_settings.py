@@ -8,6 +8,10 @@ office.json in the hub folder:
   "wording_rules": ["...", ...]
 }
 
+With a shared clients folder on the office network (case_folder), office.json lives there, in
+the sub-folder ".office", so every office computer uses the same settings (user, 21.12.2026).
+Each computer keeps a copy in its own hub folder: read when the shared folder can't be reached.
+
 Only the keys below are kept; a missing or invalid value falls back to its default, so a
 tool can always rely on every key being there. The document style defaults are the
 user's (David 12, 1.5 spacing, justified, bold headings).
@@ -16,7 +20,9 @@ user's (David 12, 1.5 spacing, justified, bold headings).
 from __future__ import annotations
 
 import copy
+import shutil
 import threading
+from pathlib import Path
 from typing import Any
 
 from .jsonfile import read_json, write_json
@@ -64,6 +70,47 @@ DEFAULTS: dict[str, Any] = {
 }
 
 _lock = threading.Lock()
+
+SHARED_SUBDIR = ".office"
+
+
+def _shared_path() -> Path | None:
+    """office.json in the shared clients folder, or None when clients are saved on this computer only."""
+    from .. import case_folder, cases
+    if not case_folder.is_shared():
+        return None
+    return Path(cases.CASES_DIR) / SHARED_SUBDIR / SETTINGS_FILE
+
+
+def settings_path() -> Path:
+    """Where office.json is read from now: the shared folder when it is used and reachable, else this computer.
+
+    The first time a shared folder is used, this computer's settings are copied there (if it has none yet)."""
+    from .. import case_folder
+    shared = _shared_path()
+    local = hub_file(SETTINGS_FILE)
+    if shared is None or not case_folder.reachable():
+        return local
+    if not shared.exists() and local.exists():
+        try:
+            shared.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(local, shared)
+        except OSError:
+            return local
+    return shared
+
+
+def _write_settings(data: dict) -> None:
+    """Save to the shared folder (when used) and to this computer's copy.
+
+    A shared folder that can't be reached refuses the change (case_folder.FolderUnavailable):
+    a change kept only here would be lost for the other computers."""
+    from .. import case_folder
+    shared = _shared_path()
+    if shared is not None:
+        case_folder.check_reachable()
+        write_json(shared, data)
+    write_json(hub_file(SETTINGS_FILE), data)
 
 
 def _text(value: Any, limit: int = MAX_TEXT) -> str | None:
@@ -145,7 +192,7 @@ def _clean(raw: Any, base: dict) -> dict:
 
 def load_settings() -> dict:
     """The shared settings, every key present (defaults where the file is missing or invalid)."""
-    return _clean(read_json(hub_file(SETTINGS_FILE)), DEFAULTS)
+    return _clean(read_json(settings_path()), DEFAULTS)
 
 
 def save_settings(changes: dict) -> dict:
@@ -168,13 +215,13 @@ def save_settings(changes: dict) -> dict:
             merged["documents"] = _clean_documents(changes["documents"], current["documents"])
         if "wording_rules" in changes:
             merged["wording_rules"] = _clean_rules(changes["wording_rules"], current["wording_rules"])
-        write_json(hub_file(SETTINGS_FILE), merged)
+        _write_settings(merged)
     return merged
 
 
 def ensure_settings_file() -> None:
     """Write the file with its defaults the first time, so other tools find it even before any edit."""
-    path = hub_file(SETTINGS_FILE)
+    path = settings_path()
     if not path.exists():
         with _lock:
             if not path.exists():
