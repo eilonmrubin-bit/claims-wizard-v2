@@ -3407,3 +3407,12 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .questionnaire-changes li { padding: 6px 0; border-bottom: 1px solid var(--ant-color-border-secondary, #eee); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .questionnaire-change-values { display: flex; flex-direction: column; padding-inline-start: 24px; width: 100%; }
 .questionnaire-change-old { color: var(--ant-color-text-secondary, #777); }
+/* The holding of a background topic in one sentence, before the details (user, 21.12.2026) */
+.bg-gist {
+  margin: 2px 0 8px;
+  padding: 6px 12px;
+  font-weight: 700;
+  background: var(--c-accent-bg);
+  border-inline-start: 3px solid #C9A44C;
+  border-radius: 4px;
+}

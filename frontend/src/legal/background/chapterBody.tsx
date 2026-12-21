@@ -48,7 +48,7 @@ export function backgroundBody(topic: BackgroundTopicId): ReactNode {
       {sections.length > 0 && (
         <Topic id={`${id}-case-law`} title="פסיקה">
           {sections.map((s) => (
-            <Topic key={s.id} id={`${id}-${s.id}`} title={s.title} sub>{s.body}</Topic>
+            <Topic key={s.id} id={`${id}-${s.id}`} title={s.title} sub>{s.gist && <p className="bg-gist">{s.gist}</p>}{s.body}</Topic>
           ))}
         </Topic>
       )}

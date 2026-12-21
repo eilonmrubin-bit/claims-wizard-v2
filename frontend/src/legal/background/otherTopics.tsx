@@ -13,6 +13,7 @@ export const TRAVEL_BACKGROUND: BackgroundSection[] = [
   {
     id: 'checkpoint',
     title: 'הסעה מהמחסום',
+    gist: 'הסעה רק מהמחסום אינה שוללת דמי נסיעה מהבית למחסום.',
     body: (
       <p>
         כשהמעסיק מסיע עובד תושב השטחים רק מהמחסום לאתר העבודה ובחזרה, ההסעה החלקית אינה שוללת דמי נסיעה עבור הדרך
@@ -28,6 +29,7 @@ export const SENIORITY_BONUS_BACKGROUND: BackgroundSection[] = [
   {
     id: 'garages',
     title: 'מוסכים',
+    gist: 'במוסכים התוספת מחושבת מהשכר התעריפי של הצו, ונתבע רק הפער מעל שכר המינימום בתוספת התוספת (פסק הדין בעניין עיסה סדר).',
     body: (
       <p>
         תוספת הוותק במוסכים היא 1% לכל שנת ותק שלמה (מהשנה השנייה, עד 30 שנים) מהשכר התעריפי של הצו (דרגה 1: 1,485 ₪,
@@ -39,6 +41,7 @@ export const SENIORITY_BONUS_BACKGROUND: BackgroundSection[] = [
   {
     id: 'metal',
     title: 'מתכת',
+    gist: 'במתכת התוספת היא 0.5% לשנה מהשכר ששולם בפועל.',
     body: (
       <p>
         תוספת הוותק במתכת היא 0.5% לכל שנת ותק שלמה במעסיק (עד 30 שנים) מהשכר ששולם בפועל. אין פסיקה של בית הדין
@@ -49,6 +52,7 @@ export const SENIORITY_BONUS_BACKGROUND: BackgroundSection[] = [
   {
     id: 'agriculture',
     title: 'חקלאות וגננות',
+    gist: 'בחקלאות 17.50 ₪ לחודש לכל שנת ותק, משנה 2 עד 14.',
     body: (
       <p>
         17.50 ₪ לחודש לכל שנת ותק שלמה מהשנה השנייה ועד השנה ה-14, לפי היקף המשרה, בסכום הנומינלי
@@ -62,6 +66,7 @@ export const LIMITATION_BACKGROUND: BackgroundSection[] = [
   {
     id: 'freeze',
     title: 'הקפאת "חרבות ברזל"',
+    gist: 'התקופה 7.10.2023 עד 6.4.2024 לא נמנית בהתיישנות.',
     body: (
       <p>
         התקופה מ-7.10.2023 עד 6.4.2024 אינה באה במניין תקופת ההתיישנות <Src>סעיף 15א לחוק ההתיישנות (תיקון מס' 8, התשפ"ד-2024)</Src>.
@@ -85,6 +90,7 @@ export const WAGE_DELAY_BACKGROUND: BackgroundSection[] = [
   {
     id: 'components',
     title: 'רכיבים שנושאים הלנה',
+    gist: 'הלנה רק על שכר ותשלומים בעד עבודה, לא על חופשה, הבראה, נסיעות, פנסיה ופיצויים לדוגמה.',
     body: (
       <>
         <p>
@@ -105,6 +111,7 @@ export const WAGE_DELAY_BACKGROUND: BackgroundSection[] = [
   {
     id: 'limitation',
     title: 'התיישנות ההלנה',
+    gist: 'פיצויי הלנה על שכר שלא שולם כלל מתיישנים שנה לכל חודש, וההארכה לשלוש שנים לא חלה עליו (פסק הדין בעניין ניצנים).',
     body: (
       <>
         <p>
@@ -138,6 +145,7 @@ export const PROOF_BACKGROUND: BackgroundSection[] = [
   {
     id: 'payslips',
     title: 'תלושי שכר',
+    gist: 'על הפרת החובות בעניין תלוש השכר אפשר לתבוע פיצויים לדוגמה עד 5,000 ₪ לכל תלוש.',
     body: (
       <>
         <p>
@@ -151,6 +159,7 @@ export const PROOF_BACKGROUND: BackgroundSection[] = [
   {
     id: 'fictitious',
     title: 'תלוש פיקטיבי',
+    gist: 'תלוש שכר מוכיח לכאורה את הנתונים שבו, אבל לא שהסכומים שולמו; בלי הודעה על תנאי העבודה הנטל עשוי לעבור למעסיק.',
     body: (
       <>
         <p>
