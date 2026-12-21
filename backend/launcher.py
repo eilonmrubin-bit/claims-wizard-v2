@@ -28,7 +28,7 @@ from pathlib import Path
 import uvicorn
 from fastapi.staticfiles import StaticFiles
 
-from app import case_transfer, cases, source_backup, updates
+from app import case_folder, case_transfer, cases, source_backup, updates
 from app.main import app
 from app.hub import api as hub_api
 from app.preferences import load_preferences, window_args
@@ -605,12 +605,14 @@ def main() -> None:
 
     # Saved cases live in one fixed folder (Documents\אשף התביעות\תיקים), so moving or
     # copying the EXE never "loses" them; cases from the old folder next to the EXE are copied in
-    cases.CASES_DIR = _cases_dir()
-    cases.ensure_cases_dir()
+    # The settings may point to a shared folder on the office network instead (case_folder)
+    case_folder.DEFAULT_DIR = _cases_dir()
+    case_folder.DEFAULT_DIR.mkdir(parents=True, exist_ok=True)
     try:
-        _migrate_old_cases(cases.CASES_DIR)
+        _migrate_old_cases(case_folder.DEFAULT_DIR)
     except OSError:
         pass  # the old cases stay where they were; the program still opens
+    case_folder.apply()
     try:
         case_transfer.merge_duplicates()
     except OSError:

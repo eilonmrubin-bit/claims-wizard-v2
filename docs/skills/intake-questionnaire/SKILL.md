@@ -69,7 +69,7 @@ time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
 
 | שאלה | שדה |
 |---|---|
-| full_name | personal_details.first_name (מילה ראשונה) + last_name (השאר) |
+| full_name | personal_details.first_name (מילה ראשונה) + last_name. **שם בן 4 מילים ומעלה** (פרטי, אב, סב, משפחה): השם הפרטי והשם הרביעי ואילך בלבד (החלטת המשתמש 21.12.2026, "אבו X" נשאר שלם) + דגל צהוב עם השם המלא. פחות מ-4 מילים: מילה ראשונה + השאר |
 | id_number, birth_year | personal_details |
 | settlement = כן | personal_details.residency = "area" |
 | gender | claim_document.plaintiff_gender |
@@ -82,7 +82,7 @@ time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
 | long_day_paid | is_global: same → true, extra → false |
 | end_reason | termination_reason (fired / resigned / other_stop) |
 | notice_given, hearing = כן | claim_document.no_prior_notice / no_hearing = false |
-| work_permit, payslips | claim_document; בלי היתר → payslips = none |
+| work_permit, payslips | claim_document; בלי היתר, או בלי תשובה על תלושים → payslips = none (ברירת המחדל: לא קיבל תלושים, המשתמש 21.12.2026) |
 | contract | none → no_employment_notice; hebrew_only → contract_hebrew_only |
 | home_daily, lodging_place, travel_cost | claim_document.lodging_place, home_travel_cost |
 | unpaid_amount | claim_document.manual_items.unpaid_wages |
@@ -99,6 +99,9 @@ time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
 | home_days, lodging_paid, slept_with_unpermitted, driver | בהערות (ימי היציאה הביתה, תשלום על לינה, עובדים בלי היתר שישנו איתו, הנהג) |
 | permit_deducted, permit_deduction_amount, permit_deduction_from, permit_deduction_to | נשאל כשהיה היתר (מהמעסיק או שנקנה). כן = ניכוי שלא כדין (החלטת המשתמש 21.12.2026): דגל צהוב עם הסכום החודשי והתקופה (בלי "עד" = עד סוף העבודה), להוסיף עילה "השלמת שכר - ניכויים שלא כדין"; וגם claim_document.permit_deduction = {monthly_amount, start "YYYY-MM", end "YYYY-MM"} (תקופה כולל הקצוות; גבול ריק = החודש הראשון / האחרון של העבודה; המבנה סוכם עם שרשור העילה) |
 | כל השאר (טקסט חופשי, אופן תשלום, הפסקות, שינויים) | case_metadata.notes + דגל צהוב לבירור |
+
+ניכוי עלות ההיתר מהשכר נכנס לתביעה רק כשבשאלון כתוב במפורש שניכו (permit_deducted = כן). אחרת לא מזכירים אותו
+(המשתמש 21.12.2026).
 
 intake.source = "questionnaire" (ssot/SKILL.md). השכר תמיד נטו, כמו בבוט.
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, InputNumber, Modal, Segmented, Slider, Switch, message } from 'antd';
+import { Button, InputNumber, Modal, Segmented, Slider, Space, Switch, message } from 'antd';
 import {
   AppstoreOutlined,
   BankOutlined,
@@ -18,6 +18,7 @@ import {
 import ShortcutTable, { Keys } from './ShortcutTable';
 import { HelpLabel } from './Help';
 import FontPicker from './FontPicker';
+import CasesFolderDialog from './CasesFolderDialog';
 import UpdatesSettings from './UpdatesSettings';
 import SourceBackupSettings from './SourceBackupSettings';
 import { KeyboardGlyph } from './StatusGlyph';
@@ -30,6 +31,7 @@ import type { Preferences } from '../preferences';
 interface Info {
   app_version: string;
   cases_dir: string;
+  cases_dir_shared?: boolean;
   can_open_folder: boolean;
 }
 
@@ -69,6 +71,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
   const themeChoice = useThemePreference();
   const [section, setSection] = useState<SectionKey>('look');
   const [info, setInfo] = useState<Info | null>(null);
+  const [folderOpen, setFolderOpen] = useState(false);
 
   useEffect(() => {
     if (!open || info) return;
@@ -227,12 +230,23 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
               </Row>
               <Row
                 title="תיקיית הלקוחות"
+                help="כאן נשמרים כל הלקוחות. כדי ששני מחשבים במשרד יראו את אותם לקוחות, בוחרים בכל אחד מהם בכפתור שינוי את אותה תיקייה משותפת ברשת. לקוח שפתוח לעריכה במחשב אחד נפתח במחשב השני לצפייה בלבד."
                 value={<span className="set-path" dir="ltr">{info?.cases_dir ?? '…'}</span>}
               >
-                <Button icon={<FolderOpenOutlined />} onClick={openFolder} disabled={!info?.can_open_folder}>
-                  פתח תיקייה
-                </Button>
+                <Space>
+                  <Button icon={<FolderOpenOutlined />} onClick={openFolder} disabled={!info?.can_open_folder}>
+                    פתח תיקייה
+                  </Button>
+                  <Button onClick={() => setFolderOpen(true)} disabled={!info}>שינוי</Button>
+                </Space>
               </Row>
+              <CasesFolderDialog
+                open={folderOpen}
+                currentPath={info?.cases_dir ?? ''}
+                shared={!!info?.cases_dir_shared}
+                onClose={() => setFolderOpen(false)}
+                onChanged={() => setInfo(null)}
+              />
             </>
           )}
 

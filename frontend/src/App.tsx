@@ -306,7 +306,7 @@ function App() {
         <CaseDropZone onOpen={async (id) => { if (hasUnsavedChanges && viewMode === 'editor') await save(); handleLoadCase(id); }} />
 
         {/* Word-style status bar */}
-        <StatusBar viewMode={viewMode} saveStatus={saveStatus} lastSavedAt={lastSavedAt} />
+        <StatusBar viewMode={viewMode} saveStatus={saveStatus} lastSavedAt={lastSavedAt} readOnly={autoSave.readOnlyMessage} />
 
         <GuidePage
           open={referenceOpen}
