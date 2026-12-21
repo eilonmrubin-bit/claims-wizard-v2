@@ -1,19 +1,10 @@
-/** The hub (/hub API): shared settings, the local library + search, and the tool shelf. */
+/** The hub (/hub API): shared settings, the local library + search. */
 
 export interface Lawyer { name: string; license: string }
 export interface SharedSettings {
   office: { name: string; address: string; phone: string; fax: string; email: string; lawyers: Lawyer[] };
   documents: { font: string; font_size: number; line_spacing: number; align: 'justify' | 'right'; headings_bold: boolean };
   wording_rules: string[];
-}
-export type ToolPermission = 'clients' | 'library';
-export interface HubTool {
-  id: string; name: string; command: string; args: string[]; kind: 'program' | 'address';
-  /** What the tool may read through the hub. Missing = clients only. */
-  permissions?: ToolPermission[];
-}
-export interface AccessLogEntry {
-  time: string; user: string; tool: string; action: string; allowed: boolean; client_id?: string; results?: number;
 }
 export interface LibraryRoot { path: string; label: string; exists: boolean }
 export interface LibraryStatus {
@@ -55,9 +46,6 @@ export interface DefendantSuggestion {
   sources: { kind: 'client' | 'claim'; title: string; date: string; case_id?: string; path?: string; folder?: string }[];
 }
 
-/** Fired on window when the tool list changes (the home screen shows it). */
-export const TOOLS_CHANGED = 'hub-tools-changed';
-
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init);
   if (!r.ok) {
@@ -75,9 +63,6 @@ const json = (method: string, body: unknown): RequestInit => ({
 export const hub = {
   settings: () => call<SharedSettings>('/hub/settings'),
   saveSettings: (changes: Partial<SharedSettings>) => call<SharedSettings>('/hub/settings', json('PUT', changes)),
-  tools: () => call<{ tools: HubTool[] }>('/hub/tools').then((r) => r.tools),
-  saveTools: (tools: HubTool[]) => call<{ tools: HubTool[] }>('/hub/tools', json('PUT', { tools })).then((r) => r.tools),
-  openTool: (id: string, clientId?: string) => call(`/hub/tools/${encodeURIComponent(id)}/open`, json('POST', { client_id: clientId ?? null })),
   roots: () => call<{ roots: LibraryRoot[] }>('/hub/library/roots').then((r) => r.roots),
   saveRoots: (roots: { path: string; label?: string }[]) =>
     call<{ roots: LibraryRoot[] }>('/hub/library/roots', json('PUT', { roots })).then((r) => r.roots),
@@ -90,8 +75,6 @@ export const hub = {
     call<{ results: SearchHit[] }>(`/hub/search/industry?industry=${encodeURIComponent(industry)}`).then((r) => r.results),
   openFolder: (path: string) => call('/hub/folders/open', json('POST', { path })),
   openDocument: (path: string) => call('/hub/documents/open', json('POST', { path })),
-  clients: () => call<{ clients: { case_id: string; case_name: string }[] }>('/hub/clients').then((r) => r.clients),
-  accessLog: () => call<{ entries: AccessLogEntry[] }>('/hub/access-log?limit=100').then((r) => r.entries),
   lawpalace: () => call<{ path: string; exists: boolean }>('/hub/lawpalace'),
   saveLawpalace: (path: string) => call<{ path: string; exists: boolean }>('/hub/lawpalace', json('PUT', { path })),
   checkLawpalace: () => call<{ report: string; databases: number; tables: number; doc_folders: number }>('/hub/lawpalace/check', { method: 'POST' }),
@@ -99,7 +82,7 @@ export const hub = {
     call<{ suggestions: DefendantSuggestion[] }>(
       `/hub/defendants?q=${encodeURIComponent(q)}${exclude ? `&exclude=${encodeURIComponent(exclude)}` : ''}`,
     ).then((r) => r.suggestions),
-  pick: (kind: 'folder' | 'program') => call<{ path: string | null }>('/hub/pick', json('POST', { kind })).then((r) => r.path),
+  pick: (kind: 'folder') => call<{ path: string | null }>('/hub/pick', json('POST', { kind })).then((r) => r.path),
 };
 
 /** Split a snippet at the [[ ]] marks into plain and matched parts. */

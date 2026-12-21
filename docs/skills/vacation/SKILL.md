@@ -380,6 +380,7 @@ class VacationYearData:
     seniority_years: int = 0
     age_at_year_start: int | None = None      # construction only
     age_55_split: bool = False                # construction: turned 55 this year
+    is_55_plus: bool = False                  # construction: the whole year computed with the 55+ table (55+ at year start, seniority >= 11)
     week_type_segments: list[VacationWeekTypeSegment] = field(default_factory=list)
     seniority_parts: list[VacationSeniorityPart] = field(default_factory=list)  # §Seniority Change Within a Year
     weighted_base_days: Decimal = Decimal("0")

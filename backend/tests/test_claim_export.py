@@ -1964,21 +1964,29 @@ class TestClaimReview1512:
 
 
 class TestWageDelay:
-    """Delay compensation per component (Nevo, 15.12.2026; app/export/claim_delay.py)."""
+    """Delay compensation per component (Nevo, 15.12.2026; app/modules/wage_delay.py)."""
 
     def test_month_delayed_from_the_tenth_of_next_month(self):
-        from app.export.claim_delay import delayed_from
+        from app.modules.wage_delay import delayed_from
         assert delayed_from((2025, 1)) == date(2025, 2, 10)
         assert delayed_from((2025, 12)) == date(2026, 1, 10)
 
     def test_one_year_window_with_war_freeze(self):
-        from app.export.claim_delay import window_start
-        ssot = {"limitation_results": {"timeline_data": {"filing_date": "2024-01-15", "freeze_periods": [
-            {"name": "war", "start_date": "2023-10-07", "end_date": "2024-04-06"}]}}}
+        from app.modules.limitation import FreezePeriod
+        from app.modules.wage_delay import compute_wage_delay
+        war = FreezePeriod(id="w", name="war", start_date=date(2023, 10, 7), end_date=date(2024, 4, 6))
         # one year back = 15.01.2023, pushed back by the freeze days before filing (7.10.2023-15.1.2024)
-        assert window_start(ssot) < date(2023, 1, 15)
-        ssot["limitation_results"]["timeline_data"]["freeze_periods"] = []
-        assert window_start(ssot) == date(2023, 1, 15)
+        assert compute_wage_delay(date(2024, 1, 15), [war], None, {}).window_start < date(2023, 1, 15)
+        assert compute_wage_delay(date(2024, 1, 15), [], None, {}).window_start == date(2023, 1, 15)
+
+    def test_components_and_severance(self):
+        from app.modules.wage_delay import compute_wage_delay
+        r = compute_wage_delay(date(2024, 1, 15), [], date(2023, 1, 5), {
+            "overtime": [(2022, 12)], "holidays": [(2021, 5)], "pension": [(2023, 12)]})
+        # December 2022 is delayed from 10.1.2023 < 15.1.2023: time-barred; severance: 5.1 + 15 days
+        assert r.per_right == {"severance": "severance"}
+        r = compute_wage_delay(date(2024, 1, 5), [], None, {"overtime": [(2022, 12)], "pension": [(2023, 12)]})
+        assert r.per_right == {"overtime": "wage"}  # pension never carries wage delay
 
     def test_wage_components_only_and_no_section_17a_b(self):
         ssot = _computed_ssot(termination_reason="fired")

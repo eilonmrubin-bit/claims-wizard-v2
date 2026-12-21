@@ -272,6 +272,7 @@ TrainingFundData {
     salary_base: decimal                 // salary_monthly [+ recreation if cleaning]
     recreation_component: decimal        // 0 if not cleaning or pending
     job_scope: decimal
+    month_total_regular_hours: decimal   // from month_aggregates (display: the hours behind the job scope)
     eligible_this_month: boolean         // false if construction < 3yr seniority (all segments)
     seniority_years: decimal?            // construction only — at start of month
     tier_source: "industry" | "custom"

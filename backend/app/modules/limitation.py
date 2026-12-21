@@ -413,3 +413,23 @@ def filter_monthly_results(
         details.append(((year, month), filtered))
 
     return total_claimable, total_excluded, details
+
+
+def compute_month_fractions(
+    months: list[tuple[int, int]],
+    effective_window_start: date,
+    filing_date: date,
+    employed_ranges: list[tuple[date, date]],
+) -> list[tuple[tuple[int, int], Decimal]]:
+    """Each calendar month's share inside the claim period, by employed days (the same rule as
+    every right's partial months). The one source of "the claimed part of a month" for the
+    statement of claim, the Excel appendix and the results (ssot/SKILL.md layer 6)."""
+    from calendar import monthrange
+    out = []
+    for y, m in months:
+        first, last = date(y, m, 1), date(y, m, monthrange(y, m)[1])
+        r = filter_period_by_window(first, last, Decimal("1"), effective_window_start, filing_date,
+                                    employed_ranges)
+        out.append(((y, m), r.fraction))
+    return out
+

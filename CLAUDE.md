@@ -72,10 +72,14 @@
 | דמי נסיעות | `docs/skills/travel/SKILL.md` |
 | אש"ל (לינה) | `docs/skills/meal-allowance/SKILL.md` |
 | מקורות משפטיים בתוצאות | `docs/skills/legal-sources/SKILL.md` |
-| שער הכלים: הגדרות משותפות, מאגר וחיפוש, מדף כלים | `docs/skills/hub/SKILL.md` |
+| השער: הגדרות המשרד, מאגר וחיפוש (למסכי האשף בלבד) | `docs/skills/hub/SKILL.md` |
 | שאלון קליטה (דף השאלון, שמירה בדרייב, קליטה לאשף) | `docs/skills/intake-questionnaire/SKILL.md` |
 | כתב התביעה: עיצוב, מספור, הפניות ונוסח לפי התיק | `docs/skills/claim-export/SKILL.md` |
+<<<<<<< HEAD
 | תצהירים: עדות ראשית וגילוי מסמכים, נוסח בגוף ראשון, אימות | `docs/skills/affidavit/SKILL.md` |
+=======
+| שכבת ההצגה (שכבה 8): שורות, סה"כ ועובדות לכתב התביעה, לאקסל ולמסך | `docs/skills/presentation/SKILL.md` |
+>>>>>>> origin/main
 
 ## פרונטאנד
 

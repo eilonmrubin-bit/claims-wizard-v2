@@ -1,4 +1,4 @@
-"""Shared settings (הגדרות משותפות): one file every office tool reads.
+"""Shared settings (הגדרות משותפות): the office details and document style the wizard keeps.
 
 office.json in the hub folder:
 {
