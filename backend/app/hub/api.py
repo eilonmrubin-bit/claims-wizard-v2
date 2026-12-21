@@ -17,7 +17,7 @@ from typing import Any
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 
 from .. import __version__, cases, matters
-from . import HUB_API_VERSION, access, lawpalace, library, shared_settings, tools
+from . import HUB_API_VERSION, access, defendants, lawpalace, library, shared_settings, tools
 from .jsonfile import write_json
 from .paths import DISCOVERY_FILE, LIBRARY_FILE, SETTINGS_FILE, TOOLS_FILE, hub_dir, hub_file
 
@@ -91,7 +91,8 @@ def info(url: str) -> dict[str, Any]:
         "url": url,
         "hub_dir": str(folder),
         "files": {
-            "settings": str(folder / SETTINGS_FILE),
+            # In the shared clients folder when the office uses one (all computers, same settings)
+            "settings": str(shared_settings.settings_path()),
             "tools": str(folder / TOOLS_FILE),
             "library": str(folder / LIBRARY_FILE),
         },
@@ -214,6 +215,14 @@ def search(q: str = Query("", max_length=200), kind: str | None = Query(None),
     _log(caller, f"search:{kind or 'all'}", results=len(results))
     return {"query": q, "results": results,
             "marks": [library.SNIPPET_OPEN, library.SNIPPET_CLOSE]}
+
+
+@router.get("/defendants")
+def suggest_defendants(q: str = Query("", max_length=120), exclude: str | None = Query(None, max_length=100),
+                       _: str = WIZARD_ONLY) -> dict:
+    """The defendant typed in the form, found in saved clients and earlier claims (suggestions
+    only: the form applies one after the user approves it). The wizard's screens only."""
+    return {"query": q, "suggestions": defendants.suggest(q, _summaries(), exclude=exclude)}
 
 
 @router.get("/industries")

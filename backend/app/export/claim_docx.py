@@ -789,9 +789,13 @@ class Ctx:
         te = ssot.get("total_employment") or {}
         self.first_day = d(te.get("first_day"))
         self.last_day = d(te.get("last_day"))
-        wd = te.get("worked_duration") or {}
-        self.years = float(wd.get("years_decimal") or 0)
-        self.months = int(round(float(wd.get("months_decimal") or 0)))
+        # The length of the employment in the text = the months worked (each calendar month's
+        # employed days ÷ its days, Ctx.worked_months) and the years = those months ÷ 12, so that
+        # the months and the years read as one fact. Not the Duration's days ÷ 30 and days ÷ 365:
+        # "כ-21 חודשים (1.73 שנים)" while 21 ÷ 12 = 1.75 (user's real case צופאן, 21.12.2026).
+        self.months_worked = round(self.worked_months(), 1)
+        self.years = self.months_worked / 12
+        self.months = int(round(self.months_worked))
         ma = ssot.get("month_aggregates") or []
         scopes = [float(m.get("job_scope") or 0) for m in ma if m.get("employed_days")]
         self.avg_scope = sum(scopes) / len(scopes) if scopes else 1.0
@@ -817,16 +821,6 @@ class Ctx:
         for w in (self.s.get("limitation_results") or {}).get("windows") or []:
             if w.get("type_id") == type_id:
                 return d(w.get("effective_window_start"))
-        return None
-
-    def claimable_duration(self) -> tuple[int, float] | None:
-        """(months, years) of the employment inside the general limitation window, as the
-        limitation module measured it."""
-        per = (self.s.get("limitation_results") or {}).get("per_right") or {}
-        for r in per.values():
-            if (r or {}).get("limitation_type_id") == "general" and (r.get("claimable_duration") or {}).get("months_decimal"):
-                dd = r["claimable_duration"]
-                return int(round(float(dd["months_decimal"]))), float(dd.get("years_decimal") or 0)
         return None
 
     def barred(self, type_id: str = "general") -> bool:
@@ -1427,13 +1421,18 @@ class Builder(PeriodSections, FrameworkSections):
                 replace_text_in_para(p, "כ-[מס' חודשים] חודשים", "פחות מחודש")
             elif c.months == 1:
                 replace_text_in_para(p, "כ-[מס' חודשים] חודשים", "כחודש")
-            fill(p, "מס' חודשים", str(c.months) if c.months else None)
+            fill(p, "מס' חודשים", num(c.months_worked, 1) if c.months else None)
+            if num(c.years) == "1":  # "שנה אחת", never "1 שנים" (user, 21.12.2026)
+                replace_text_in_para(p, "([מס' שנים] שנים)", "(שנה אחת)")
             fill(p, "מס' שנים", num(c.years))
-            # how much of it is not time-barred (user, 12.12.2026: "מתוכם, X חודשים (X שנים) שלא התיישנו")
-            dur = c.claimable_duration() if c.barred() else None
-            if dur:
-                m, y = dur
-                replace_text_in_para(p, " שנים).", f" שנים), מתוכם כ-{m} חודשים ({num(y)} שנים) שלא התיישנו.")
+            # how much of it is not time-barred (user, 12.12.2026: "מתוכם, X חודשים (X שנים) שלא התיישנו"),
+            # by the same measure as the whole employment
+            if c.barred():
+                m = round(c.worked_months(c.win_start()), 1)
+                y12 = num(m / 12)
+                yt = "שנה אחת" if y12 == "1" else f"{y12} שנים"
+                end = "(שנה אחת)." if num(c.years) == "1" else " שנים)."
+                replace_text_in_para(p, end, end[:-1] + f", מתוכם כ-{num(m, 1)} חודשים ({yt}) שלא התיישנו.")
         self.min_wage_table()
         self.conditions()
         self.lodging_fact()
@@ -1442,6 +1441,32 @@ class Builder(PeriodSections, FrameworkSections):
         self.fact_text("פירוט עובדתי נוסף", c.cd.get("additional_facts"))
         self.termination_facts()
         self.fact_text("נסיבות הפסקת העבודה", c.cd.get("termination_details"))
+
+    def hours_version(self) -> None:
+        """The plaintiff's full version of his hours when the hours entered are its low side (user,
+        21.12.2026, צופאן: "לפחות 1-2 ימים בשבוע עד 20:00-22:00", entered as one long day to 20:00):
+        a paragraph after the hours detail, "יצוין, כי לגרסת התובע, ... לצרכי התביעה חושבו זכויות
+        התובע על הצד הנמוך, על בסיס שעות העבודה המפורטות לעיל." Empty field = no paragraph."""
+        text = " ".join(ln.strip() for ln in (self.c.cd.get("hours_full_version") or "").splitlines() if ln.strip())
+        text = re.sub(r'(\d) ?ש["״]ח', r"\1 ₪", text).rstrip(" .;,")
+        if not text:
+            return
+        dd = self.doc
+        proto = dd.starts("ככלל, עבד התובע") or dd.starts("שעות עבודתו של התובע השתנו") \
+            or dd.starts("תנאי עבודתו של התובע השתנו")
+        if proto is None:
+            return
+        # after the hours detail: its last item ("כך למעשה ביצע התובע ..."), else the lead itself
+        stop = ("כך למעשה ביצע התובע", "על בסיס היקף עבודתו", "[פירוט עובדתי", "הפסקת העבודה")
+        x = dd.find(lambda t: t.startswith(stop), start=proto)
+        anchor = x if x is not None and ptext(x).strip().startswith(stop[0]) else proto
+        sentence = (f"יצוין, כי לגרסת התובע, {text}. לצרכי התביעה חושבו זכויות התובע על הצד הנמוך, "
+                    "על בסיס שעות העבודה המפורטות לעיל.")
+        para = clone_para(proto, [(sentence, first_rpr(proto))])
+        lvl = para.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
+        if lvl is not None:
+            lvl.set(q("val"), "0")
+        dd.insert_after(anchor, [para])
 
     def termination_facts(self) -> None:
         """Termination circumstances (user, 11.12.2026): a work permit cancelled by the war when the
@@ -3010,16 +3035,27 @@ class Builder(PeriodSections, FrameworkSections):
             new.append(self.heading('אש"ל:'))
             ma = c.rr.get("meal_allowance") or {}
             nights: dict[float, float] = OrderedDict()
+            months: dict[float, list] = {}
             for m in sorted(ma.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
                 rate = float(m.get("nightly_rate") or 0)
                 n = c.month_units("meal_allowance", m["month"], float(m.get("nights") or 0))
                 if n > 0:
                     nights[rate] = nights.get(rate, 0.0) + n
+                    months.setdefault(rate, []).append(m["month"])
             new += self.lodging_lines()
-            rates = ", ".join(f"{money(x)} ₪" for x in nights)
-            new.append(self.item(f'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך {rates} לכל לילה שבו לן, וסה"כ:'))
+            several = len(nights) > 1
+            if several:
+                # Several Treasury rates in the claim period (תקשי"ר 26.231): one line per rate period
+                new.append(self.item('בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל לכל לילה שבו לן, לפי שיעורי '
+                                     'קצובת הכלכלה בשירות המדינה בכל תקופה, וסה"כ:'))
+            else:
+                rates = ", ".join(f"{money(x)} ₪" for x in nights)
+                new.append(self.item(f'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך {rates} לכל לילה שבו לן, וסה"כ:'))
             # whole nights from the calc; the claim still says "כ-" (user 09.12.2026)
-            new += [self.calc_line(f"כ-{num(n)} לילות * {money(rate)} ₪ = {money(n * rate)} ₪") for rate, n in nights.items()]
+            for rate, n in nights.items():
+                ms = months[rate]
+                span = (ym(ms[0]) if ms[0] == ms[-1] else f"{ym(ms[0])}–{ym(ms[-1])}") + ": " if several else ""
+                new.append(self.calc_line(f"{span}כ-{num(n)} לילות * {money(rate)} ₪ = {money(n * rate)} ₪"))
             # Construction order 2025: actual expense, receipts, written demand within 6 months
             # (user decision 11.12.2026: the rate stays, a yellow note for the lawyer)
             if any(tuple(m["month"]) >= (2025, 4) and float(m.get("nights") or 0) > 0
@@ -3164,7 +3200,13 @@ class Builder(PeriodSections, FrameworkSections):
                 unit = f"בכל {weeks} שבועות עבודה"
             else:
                 unit = "בשבוע"
-            dates = f"מיום {fmt_date(d(p.get('start')))} ועד יום {fmt_date(d(p.get('end')))}"
+            ls_, le_ = d(p.get('start')), d(p.get('end'))
+            dates = f"מיום {fmt_date(ls_)} ועד יום {fmt_date(le_)}"
+            if ls_ and le_:  # the months of each period (user, 21.12.2026)
+                from app.export.claim_periods import months_or_days
+                eps_ = [(d(e.get("start")), d(e.get("end"))) for e in self.c.inp.get("employment_periods") or []
+                        if e.get("start") and e.get("end")]
+                dates += f" (סה\"כ: {months_or_days(ls_, le_, eps_ or None)})"
             spans.append((dates, f"{nights} {unit}"))
             lodged.append(p)
         if len(spans) == 1:
@@ -4239,6 +4281,7 @@ class Builder(PeriodSections, FrameworkSections):
         self.manual_sections()
         self.no_payment_lines()
         self.scope_section()
+        self.hours_version()  # after the job scope, which is also inserted right after the hours detail
         self.move_dismissal_last()
         self.move_framework()
         parties = claim_defendants.defendants(self.c.inp)

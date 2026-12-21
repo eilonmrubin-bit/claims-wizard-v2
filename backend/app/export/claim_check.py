@@ -312,6 +312,40 @@ def check_facts(paras: list[str], ssot: dict) -> list[Finding]:
         r = per.get(rid)
         return bool(r and r.get("show") and float(r.get("after_deductions") or 0) > 0.005)
 
+    # the length of the employment: "כ-N חודשים ... (Y שנים)" = the months worked, and Y = N ÷ 12,
+    # also in the not-time-barred part "מתוכם כ-N חודשים (Y שנים)" (user's real case צופאן, 21.12.2026:
+    # "כ-21 חודשים (1.73 שנים)" while 21 ÷ 12 = 1.75)
+    for i, p in enumerate(paras):
+        t = normalize(p)
+        for m in re.finditer(r"כ-(" + NUM + r") חודשים(?: בש(?:י)?רות הנתבע(?:ת)?| שלא התיישנו)? \((" + NUM + r") שנים\)", t):
+            n, y = _value(m.group(1)), _value(m.group(2))
+            if abs(n / 12 - y) > 0.0051:
+                out.append(Finding(i, "fact", f"משך העבודה: {fmt(n)} חודשים אינם {fmt(y)} שנים "
+                                              f"({fmt(n)} ÷ 12 = {n / 12:.2f})", p))
+        m = re.search(r"עבד התובע כ-(" + NUM + r") חודשים", t)
+        worked = employed_months(ssot, None)
+        if m and worked is not None and abs(_value(m.group(1)) - worked) > 0.051:
+            out.append(Finding(i, "fact", f"כתוב שעבד כ-{m.group(1)} חודשים, ובפועל עבד {worked:.1f} חודשים", p))
+    # each dated period's "(סה"כ: N חודשים)" = its months worked, by the same measure (21.12.2026)
+    from app.export.claim_periods import worked_months_between
+    eps = []
+    for ep in (ssot.get("input") or {}).get("employment_periods") or []:
+        try:
+            eps.append((date.fromisoformat(ep["start"]), date.fromisoformat(ep["end"])))
+        except (KeyError, TypeError, ValueError):
+            eps = []
+            break
+    dt = r"(\d{2})[./](\d{2})[./](\d{4})"
+    for i, p in enumerate(paras):
+        for m in re.finditer(r"(?:שמיום|מיום) " + dt + r" ועד (?:ליום|יום) " + dt + r" \(סה\"כ: (כ-)?(" + NUM + r") חודשים\)",
+                             normalize(p)):
+            a = date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+            b = date(int(m.group(6)), int(m.group(5)), int(m.group(4)))
+            worked = worked_months_between(a, b, eps or None)
+            if abs(_value(m.group(8)) - worked) > 0.051:
+                out.append(Finding(i, "fact", f"בתקופה {m.group(1)}.{m.group(2)}.{m.group(3)}-"
+                                              f"{m.group(4)}.{m.group(5)}.{m.group(6)} כתוב {m.group(8)} חודשים, "
+                                              f"ובפועל {worked:.1f}", p))
     # vacation days: the days of the years claimed
     body = secs.get("vacation")
     if body and claimed("vacation"):

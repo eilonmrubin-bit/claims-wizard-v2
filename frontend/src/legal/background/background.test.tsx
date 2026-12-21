@@ -50,6 +50,28 @@ describe('library sections', () => {
     const { BACKGROUND_SECTIONS } = await import('./topics');
     const all = BACKGROUND_SECTIONS.flatMap((s) => s.topics);
     expect(new Set(all).size).toBe(all.length);
-    expect(new Set(all)).toEqual(new Set(Object.keys(LEGAL_TOPICS)));
+    const { EXTRA_TOPICS } = await import('./topics');
+    expect(new Set(all)).toEqual(new Set([...Object.keys(LEGAL_TOPICS), ...Object.keys(EXTRA_TOPICS)]));
+  });
+
+  it('every subject of the claim has case law or sources in its tab (user, 21.12.2026)', async () => {
+    const { BACKGROUND_SECTIONS, CASE_LAW } = await import('./topics');
+    for (const s of BACKGROUND_SECTIONS) {
+      expect(s.topics.some((t) => (CASE_LAW[t]?.length ?? 0) > 0), s.title).toBe(true);
+    }
+  });
+
+  it('the rulings checked while the skills were built are in the library', () => {
+    const html = markup;
+    for (const ruling of ['547/06', '5601-03-18', '38313-03-18', '122/03', '25181-03-19', '52022-11-24',
+      '26706-05-11', '1697-07-12', '11521-02-22', '731/07', '402/07', '43694-12-11', '26ב', '20880-07-20', '10940-10-15']) {
+      expect(html, ruling).toContain(ruling);
+    }
+  });
+
+  it('every ruling in the citation list is cited somewhere', async () => {
+    const { CASES } = await import('./cases');
+    const text = markup.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
+    for (const [k, v] of Object.entries(CASES)) expect(text, k).toContain(v);
   });
 });

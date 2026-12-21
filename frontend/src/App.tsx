@@ -416,7 +416,7 @@ function App() {
                   </span>
                 ),
                 children: (
-                  <DefendantSection {...sectionProps} />
+                  <DefendantSection {...sectionProps} caseId={autoSave.caseId} />
                 ),
               },
               {

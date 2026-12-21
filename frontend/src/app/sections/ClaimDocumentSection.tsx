@@ -428,6 +428,18 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
           </Col>
         ))}
       </Row>
+      <Row gutter={16} className="wrap-row">
+        <Col span={16}>
+          <Form.Item label={<HelpLabel text="גרסת התובע המלאה לשעות העבודה" help={fieldHelp.claimHoursFullVersion} />}>
+            <Input.TextArea
+              value={doc.hours_full_version || ''}
+              onChange={setText('hours_full_version')}
+              autoSize={{ minRows: 2, maxRows: 6 }}
+              className="bidi-auto"
+            />
+          </Form.Item>
+        </Col>
+      </Row>
       <Typography.Text strong>
         <HelpLabel text="רכיבים נוספים" help={{ title: 'רכיבים נוספים', body: 'התוכנה אינה מחשבת רכיבים אלה. סכום שמוזן נכנס לכתב התביעה ולסכום התביעה.' }} />
       </Typography.Text>

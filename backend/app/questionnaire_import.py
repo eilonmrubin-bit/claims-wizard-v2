@@ -142,6 +142,41 @@ def _month(a: dict, key: str, last_day: bool) -> date | None:
     return date(year, month, day)
 
 
+DAY_HE = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"]
+
+
+def _range(low: str, high: str | None) -> str:
+    return f"{low}-{high}" if high and high != low else low
+
+
+def _long_days(a: dict, per_day: dict, end_t: str, shift, start_t: str) -> tuple[str, list[int]] | None:
+    """Long days (user, 21.12.2026): the claim states the plaintiff's range, the form gets the LOW side.
+
+    The lowest number of days gets the earliest end time, on the first regular days of the week
+    (Friday and Saturday are not chosen). Returns the claim sentence (it completes "לגרסת התובע,"
+    with no subject and no final period) and the chosen days.
+    """
+    if a.get("long_days") is not True:
+        return None
+    low, high = _number(a, "long_days_min"), _number(a, "long_days_max")
+    end_from, end_to = _time(a, "long_end_from"), _time(a, "long_end_to")
+    if not low or low < 1 or not end_from or end_from <= end_t:
+        return None
+    low_n = int(low)
+    high_n = int(high) if high and high >= low else None
+    regular = [int(d) for d in sorted(per_day, key=int) if int(d) not in (5, 6)]
+    chosen = regular[:low_n]
+    if not chosen:
+        return None
+    for d in chosen:
+        per_day[str(d)] = {"shifts": [shift(start_t, end_from)]}
+    days = _range(str(low_n), str(high_n) if high_n else None)
+    hours = _range(end_from[:5], end_to[:5] if end_to and end_to > end_from else None)
+    word = "יום אחד" if days == "1" else f"{days} ימים"
+    worked = "עבדה" if a.get("gender") == "female" else "עבד"
+    return f"לכל הפחות {word} בשבוע {worked} עד השעה {hours}", chosen
+
+
 def _time(a: dict, key: str) -> str | None:
     v = _text(a, key)
     m = re.fullmatch(r"(\d{1,2}):(\d{2})", v or "")
@@ -234,6 +269,7 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
     if a.get("long_break") is True:
         flag("הייתה הפסקה של יותר מחודש. לפצל את תקופת העבודה לפי הפרטים בהערות.")
 
+    hours_full_version: str | None = None
     periods: list[dict] = []
     patterns: list[dict] = []
     tiers: list[dict] = []
@@ -260,6 +296,12 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
                     per_day[str(d)] = {"shifts": [shift(fri_start, fri_end, fri_brk if fri_brk is not None else brk)]}
                 else:
                     per_day[str(d)] = {"shifts": [shift(start_t, end_t)]}
+            long_days = _long_days(a, per_day, end_t, shift, start_t)
+            if long_days:
+                hours_full_version, chosen = long_days
+                flag("לגרסת הלקוח, " + hours_full_version + ". הוזן הצד הנמוך: "
+                     f"{len(chosen)} ימים בשבוע ({', '.join(DAY_HE[d] for d in chosen)}) עד השעה "
+                     f"{_time(a, 'long_end_from')[:5]}. לבדוק ולשנות לפי שיקול דעתך.")
             patterns.append({
                 "id": "wp1", "start": s, "end": e, "pattern_type": "weekly_simple",
                 "work_days": sorted(set(days)),
@@ -298,6 +340,7 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
     if a.get("still_working") is not True and not termination:
         flag("לא ידוע איך הסתיימה העבודה.")
     claim: dict[str, Any] = {
+        **({"hours_full_version": hours_full_version} if hours_full_version else {}),
         "plaintiff_gender": "female" if a.get("gender") == "female" else "male",
     }
     if termination == "resigned" and a.get("resign_reason") in RESIGN_REASONS:
