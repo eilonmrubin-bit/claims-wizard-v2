@@ -59,7 +59,7 @@ class TestExcelSheet:
         # column A holds only the row letters (user, 20.12.2026)
         # every table spans A:F (user, 20.12.2026): the calc in D:E, the amount in F
         rows = [(r[1], r[2], r[3], r[5]) for r in ws.iter_rows(values_only=True) if isinstance(r[0], str)
-                and r[0].endswith(".") and len(r[0]) <= 3 and isinstance(r[1], str)]
+                and r[0].endswith(".") and len(r[0]) <= 3 and not r[0][0].isdigit() and isinstance(r[1], str)]
         # the calc reads left to right: every line opens with a left-to-right mark (user, 20.12.2026)
         assert all(line.startswith("\u200e") for r in rows if isinstance(r[2], str) for line in r[2].split("\n"))
         rows = [(r[0], r[1], r[2].replace("\u200e", "") if isinstance(r[2], str) else r[2], *r[3:]) for r in rows]
@@ -113,6 +113,7 @@ class TestExcelSheet:
         # the employee pension share and its credit in one item (user, 21.12.2026)
         assert sum("חלק העובד בהפרשות לפנסיה" in t for t in texts) == 1
         assert sum("הפרשות המעסיק" in t for t in texts) == 1
+
         assert "מצב משפחתי" not in joined
         # no case law in the sheet (it moved to the in-app library)
         assert "3393-02-17" not in joined
@@ -128,6 +129,14 @@ class TestExcelSheet:
         none = base_item((False, False))
         assert "שעות הנוספות" not in none and none.startswith("בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל.")
         assert all(t.endswith('"מקורות לגילום");') for t in (prem, full, none))
+
+    def test_summary_numbered_in_own_column(self):
+        """User, 21.12.2026: the summary table numbers its periods in a column of their own."""
+        _, wb = _export_excel(_net_ssot())
+        rows = list(wb["גילום נטו לברוטו"].iter_rows(values_only=True))
+        k = next(i for i, r in enumerate(rows) if r[1] == "תקופה")
+        assert rows[k][0] == "" or rows[k][0] is None
+        assert rows[k + 1][0] == "1." and not str(rows[k + 1][1]).startswith("1.")
 
     def test_segment_brackets_the_net(self):
         from datetime import date

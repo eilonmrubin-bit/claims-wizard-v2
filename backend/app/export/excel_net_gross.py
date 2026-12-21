@@ -243,19 +243,20 @@ def _text_row(ws, r: int, text: str, font=F_BODY, height: int | None = None) -> 
         else _height(text)
 
 
-TABLE_COLS = {4: (1, 3, 4, 5), 5: (1, 3, 4, 5, 6)}  # the first column spans A:B; with 4, the last spans E:F
+TABLE_COLS = {4: (1, 3, 4, 5), 5: (1, 3, 4, 5, 6), 6: (1, 2, 3, 4, 5, 6)}  # the first column spans A:B; with 4, the last spans E:F
 
 
 def _table_row(ws, r: int, values, style) -> None:
     """A row of the summary or rates tables across A:F, like the derivation table (user, 20.12.2026)."""
     cols = TABLE_COLS[len(values)]
-    ws.merge_cells(f"A{r}:B{r}")
+    if len(values) < 6:  # six values: column A holds the row numbers, nothing merged
+        ws.merge_cells(f"A{r}:B{r}")
     if len(values) == 4:
         ws.merge_cells(f"E{r}:F{r}")
     for k, (col, v) in enumerate(zip(cols, values)):
         c = ws.cell(r, col, v)
         style(c, k)
-        twin = {1: 2, 5: 6}.get(col) if (col == 1 or len(values) == 4) else None
+        twin = {1: 2, 5: 6}.get(col) if ((col == 1 and len(values) < 6) or len(values) == 4) else None
         if twin:
             t = ws.cell(r, twin)
             t.border, t.fill = copy(c.border), copy(c.fill)
@@ -326,7 +327,8 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     kind = KIND.get(next(iter(kinds)), "") if len(kinds) == 1 else ""
     unit_net, unit_gross = (f"שכר {kind} נטו", f"שכר {kind} ברוטו") if kind else \
         ("השכר נטו לפי סוג השכר", "השכר ברוטו לפי סוג השכר")
-    heads = ["תקופה", unit_net, "שכר חודשי נטו", "שכר חודשי ברוטו", unit_gross]
+    # a column of its own for the period numbers, as the derivation table's letters (user, 21.12.2026)
+    heads = ["", "תקופה", unit_net, "שכר חודשי נטו", "שכר חודשי ברוטו", unit_gross]
     _table_row(ws, r, heads, _head_style)
     r += 1
     summary_rows = {}
@@ -422,13 +424,13 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 2
         # summary line
         s = summary_rows[k]
-        vals = [f"{k + 1}. {span_txt(row)}", f"=C{out_r}", f"=F{net_r}", f"=F{gross_r}", f"=F{out_r}"]
+        vals = [f"{k + 1}.", span_txt(row), f"=C{out_r}", f"=F{net_r}", f"=F{gross_r}", f"=F{out_r}"]
 
         def sum_style(c, i):
             c.font = F_BODY
             c.border = B_CELL
-            c.alignment = A_RIGHT if i == 0 else A_NUM
-            if i:
+            c.alignment = A_CENTER if i == 0 else (A_RIGHT if i == 1 else A_NUM)
+            if i > 1:
                 c.number_format = FMT_MONEY
         _table_row(ws, s, vals, sum_style)
         for col in (3, 6):
