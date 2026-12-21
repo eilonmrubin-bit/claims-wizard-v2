@@ -22,6 +22,11 @@ def _net_ssot(personal=None):
     return _computed_ssot(termination_reason="fired", salary_tiers=[st], personal_details=pd)
 
 
+
+def _plain(v: str) -> str:
+    """Without the left-to-right embedding marks around arithmetic (user, 21.12.2026)."""
+    return v.replace("\u202a", "").replace("\u202c", "")
+
 class TestClaimSection:
     def test_no_chapter_salary_cites_appendix(self):
         """User, 15.12.2026: the chapter "גילום שכר הנטו לשכר ברוטו" is out of the claim; the
@@ -97,7 +102,7 @@ class TestExcelSheet:
         """User, 15.12.2026: the rules and assumptions above the calculation, in their wording;
         item i, the NI status and credit points from the case; no marital status line (user, 20.12.2026)."""
         _, wb = _export_excel(_net_ssot())
-        texts = [c.value for row in wb["גילום נטו לברוטו"].iter_rows(max_row=20) for c in row if isinstance(c.value, str)]
+        texts = [_plain(c.value) for row in wb["גילום נטו לברוטו"].iter_rows(max_row=20) for c in row if isinstance(c.value, str)]
         joined = "\n".join(texts)
         # the heading once, in item ג (user, 16.12.2026)
         assert joined.count("הנחות וכללי העבודה באמצעותם בוצע התחשיב:") == 1
@@ -162,7 +167,7 @@ class TestExcelSheet:
             ws = load_workbook(out / "in.xlsx", data_only=True)["גילום נטו לברוטו"]
             rows = list(ws.iter_rows(values_only=True))
             gross = [row[5] for row in rows if row[1] == "שכר ברוטו"]
-            stated = [float(str(row[3]).split("בדיקה: ")[1].split(" ")[0].replace(",", "")) for row in rows
+            stated = [float(str(row[3]).replace("\u200e", "").split("בדיקה: ")[1].split(" ")[0].replace(",", "")) for row in rows
                       if row[1] == "שכר ברוטו"]
             assert gross and len(gross) == len(stated)
             assert all(abs(g - s) < 0.006 for g, s in zip(gross, stated))
@@ -194,7 +199,7 @@ class TestFixed12:
     def test_excel_has_no_gross_up_sheet(self):
         _, wb = _export_excel(_net_ssot({"net_to_gross_method": "fixed_12"}))
         assert "גילום נטו לברוטו" not in wb.sheetnames
-        texts = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row if isinstance(c.value, str)]
+        texts = [_plain(c.value) for ws in wb.worksheets for row in ws.iter_rows() for c in row if isinstance(c.value, str)]
         assert any("בתוספת 12%" in t for t in texts)
         assert not any("גיליון \"גילום נטו לברוטו\"" in t for t in texts)
 
@@ -207,14 +212,14 @@ class TestAreaResidency:
         recs = [r for r in s["period_month_records"] if r.get("net_to_gross")]
         assert recs and all(r["net_to_gross"]["residency"] == "area" for r in recs)
         _, wb = _export_excel(s)
-        texts = [c.value for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
+        texts = [_plain(c.value) for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
         assert any("תושב שטחים המועסק באזור" in t for t in texts)
 
     def test_sources_tab_explains_the_gross_up_base(self):
         """User, 20.12.2026: claimed rights stay out of the gross-up base; the sources tab says so,
         citing the rulings found in Nevo."""
         _, wb = _export_excel(_net_ssot())
-        texts = [c.value for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
+        texts = [_plain(c.value) for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
         joined = "\n".join(texts)
         assert "בסיס הגילום – הבהרה" in texts
         for ruling in ("3393-02-17", "20040-03-17", "20793-10-23", "46143-08-21"):
@@ -236,8 +241,10 @@ class TestAbbreviations:
         ws["A2"] = "100% - 20% מס הכנסה - 0.87% ביטוח לאומי, 5 ש\"ח"
         ws["A3"] = "מקור: שיעורים ותקרה 2022 – המוסד לביטוח לאומי"
         ws["A4"] = "חוזר – המוסד לביטוח לאומי – שינוי בתשלום דמי ביטוח לאומי"
+        ws["A5"] = "יתרה: 2,667.61 ₪ (10,844.17 ₪ - 8,176.56 ₪), שייכת"
         abbreviate(wb)
+        assert ws["A5"].value == "יתרה: 2,667.61 ₪ (\u202a10,844.17 ₪ - 8,176.56 ₪\u202c), שייכת"
         assert ws["A1"].value == 'מעמד התובע לעניין ביטוח לאומי (להלן: ב"ל)'
-        assert ws["A2"].value == '100% - 20% מס הכנסה - 0.87% ב"ל, 5 ₪'
+        assert ws["A2"].value == '100% - 20% מס הכנסה - 0.87% ב"ל, 5 ₪'  # Hebrew inside: not embedded
         assert ws["A3"].value == "מקור: שיעורים ותקרה 2022 – המוסד לביטוח לאומי"
         assert ws["A4"].value == "חוזר – המוסד לביטוח לאומי – שינוי בתשלום דמי ביטוח לאומי"

@@ -27,6 +27,7 @@ from .layout import (
 from .net_gross import RATES_HEADS, RATES_INTRO, RESIDENCY, credits_sentence, UNIT, gross_up_rows, pct, rate_tables, span_txt
 from .excel_net_gross_sources import SHEET as SOURCES_SHEET, build_sources_sheet
 from .excel_net_gross_table import lines_of, write_table
+from .excel_abbreviations import LRE, PDF
 from .salary_sheet import _claim_start
 
 SHEET = "גילום נטו לברוטו"
@@ -486,10 +487,10 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
         # the same on one line, with ÷, × and = (user, 20.12.2026)
         ratio = f'TEXT(F{gross_r}/F{net_r},"0.0000")'
-        _text_row(ws, r, f'="שיעור הגילום: " & {money(f"F{gross_r}")} & " (ברוטו) ÷ " & {money(f"F{net_r}")} & '
-                         f'" (נטו) = " & {ratio} & ", כלומר השכר ברוטו גבוה מהנטו בשיעור של " & TEXT(D{out_r},"0.00%") & '
-                         f'". השכר ברוטו {unit}: " & {money(f"C{out_r}")} & " (שכר {KIND.get(row.input_type, "")} נטו) × " & {ratio} & '
-                         f'" = " & {money(f"F{out_r}")} & " ₪."', F_BODY, 34)
+        _text_row(ws, r, f'="שיעור הגילום: {LRE}" & {money(f"F{gross_r}")} & " (ברוטו) ÷ " & {money(f"F{net_r}")} & '
+                         f'" (נטו) = " & {ratio} & "{PDF}, כלומר השכר ברוטו גבוה מהנטו בשיעור של " & TEXT(D{out_r},"0.00%") & '
+                         f'". השכר ברוטו {unit}: {LRE}" & {money(f"C{out_r}")} & " (שכר {KIND.get(row.input_type, "")} נטו) × " & {ratio} & '
+                         f'" = " & {money(f"F{out_r}")} & " ₪{PDF}."', F_BODY, 34)
         r += 2
         # summary line
         s = summary_rows[k]

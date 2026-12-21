@@ -9,6 +9,34 @@ import re
 
 from openpyxl.cell.rich_text import CellRichText, TextBlock
 
+# arithmetic inside right-to-left text reads left to right, as usual (user, 21.12.2026): each expression
+# ("2,667.61 ₪ ÷ 79.13%", "35.00 ₪ × 71.5 שעות בשבוע × 52 שבועות ÷ 12 חודשים = 10,844.17 ₪") is
+# embedded left-to-right (LRE ... PDF). Cells that start with LRM are already left-to-right as a whole.
+LRE, PDF, LRM = "\u202a", "\u202c", "\u200e"
+# Only pure arithmetic (numbers, ₪, %, operators) is embedded: an expression with Hebrew words inside
+# ("100% - 20% מ"ה - 0.87% ב"ל") is garbled by the embedding in LibreOffice, so it stays as it is.
+_HEB = re.compile(r"[\u0590-\u05FF]")
+_TOK = r"(?:כ-)?\d[\d,]*(?:\.\d+)?(?:\s?[₪%])?(?:\s[\u0590-\u05FF][\u0590-\u05FF\"']*)*"
+EXPR = re.compile(rf"{_TOK}(?:\s[-+×÷*=]\s{_TOK})+")
+
+
+# In a left-to-right cell (it starts with LRM), a number right after Hebrew words would join them and be
+# misplaced; an LRM after each Hebrew phrase keeps the arithmetic in order.
+_PHRASE = re.compile(r"([\u0590-\u05FF][\u0590-\u05FF\"']*(?: [\u0590-\u05FF][\u0590-\u05FF\"']*)*)")
+
+
+def ltr_cell(text: str) -> str:
+    return _PHRASE.sub(lambda m: m.group(0) + LRM, text)
+
+
+def ltr_math(text: str, ltr: bool = False) -> str:
+    if ltr:
+        return ltr_cell(text)
+    if not text or text.startswith(LRM) or text.startswith("=") or LRE in text:
+        return text
+    return EXPR.sub(lambda m: m.group(0) if _HEB.search(m.group(0)) else LRE + m.group(0) + PDF, text)
+
+
 NI = re.compile(r"(?<!המוסד ל)ביטוח לאומי")
 SHEKEL = re.compile(r"ש\"ח|ש''ח|ש״ח")
 DEFINED = 'ביטוח לאומי (להלן: ב"ל)'
@@ -51,8 +79,9 @@ def abbreviate(wb) -> None:
             for c in row:
                 v = c.value
                 if isinstance(v, CellRichText):
-                    parts = [TextBlock(p.font, _fix(p.text, state, False)) if isinstance(p, TextBlock)
-                             else _fix(p, state, False) for p in v]
+                    ltr = str(v).startswith(LRM)
+                    parts = [TextBlock(p.font, ltr_math(_fix(p.text, state, False), ltr)) if isinstance(p, TextBlock)
+                             else ltr_math(_fix(p, state, False), ltr) for p in v]
                     c.value = CellRichText(parts)
                 elif isinstance(v, str) and v:
-                    c.value = _fix(v, state, v.startswith("="))
+                    c.value = ltr_math(_fix(v, state, v.startswith("=")), v.startswith(LRM))
