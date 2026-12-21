@@ -46,7 +46,7 @@
       sendHint: 'בסוף השאלון לחץ על הכפתור הירוק, והתשובות יישלחו למשרד בוואטסאפ.',
       sendSeq: 'לחץ על הכפתורים הירוקים בזה אחר זה. כל כפתור פותח וואטסאפ עם התשובות, ונשאר רק ללחוץ שליחה.',
       sendTo: 'שליחה ל', sentTo: 'נשלח ל', allSent: 'תודה. התשובות הגיעו למשרד, ונחזור אליך.',
-      load: 'טעינת שאלון שהלקוח מילא', loadHint: 'הדבק כאן את תוכן קובץ השאלון מהדרייב',
+      load: 'טעינת שאלון שהלקוח מילא', loadHint: 'הדביקי כאן את ההודעה של הלקוח מהוואטסאפ, או את תוכן קובץ השאלון',
       loadOk: 'טעינה', loadBad: 'לא נמצא שאלון בטקסט שהודבק.',
       other: 'العربية', days: ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'] }
   };
@@ -58,7 +58,29 @@
   var answers = {};
   var step = 0;
   try { answers = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { answers = {}; }
-  var save = function () { try { localStorage.setItem(STORE, JSON.stringify(answers)); } catch (e) { /* private mode */ } };
+
+  // Staff list (user, 21.12.2026): every questionnaire the staffer works on is kept in this browser,
+  // grouped on the opening screen by what is left to do: answers missing, file not downloaded,
+  // not marked as uploaded to Drive. The Drive upload cannot be seen from here: she marks it.
+  var LIST = 'intake-questionnaire-list-v1';
+  var records = {};
+  var current = null;   // id of the record on screen (staff)
+  var view = staff ? 'list' : 'form';
+  try { records = JSON.parse(localStorage.getItem(LIST) || '{}') || {}; } catch (e) { records = {}; }
+  var storeList = function () { try { localStorage.setItem(LIST, JSON.stringify(records)); } catch (e) { /* private mode */ } };
+  if (staff && !Object.keys(records).length && Object.keys(answers).length) {
+    records.r0 = { id: 'r0', created: new Date().toISOString(), updated: new Date().toISOString(), answers: answers };
+    storeList();
+  }
+  var save = function () {
+    if (staff && current && records[current]) {
+      records[current].answers = answers;
+      records[current].updated = new Date().toISOString();
+      storeList();
+      return;
+    }
+    try { localStorage.setItem(STORE, JSON.stringify(answers)); } catch (e) { /* private mode */ }
+  };
 
   function cond(c) {
     if (!c) return true;
@@ -243,6 +265,14 @@
     try {
       var data = JSON.parse(unb64url(m[1]));
       if (!data || typeof data.a !== 'object') return false;
+      if (staff) {
+        var same = Object.keys(records).filter(function (k) {
+          var r = records[k].answers || {};
+          return data.a.id_number ? r.id_number === data.a.id_number : (data.a.full_name && r.full_name === data.a.full_name);
+        })[0];
+        open(same || newRecord(), data.a);
+        return true;
+      }
       answers = data.a; save(); step = 0; render();
       return true;
     } catch (e) { return false; }
@@ -288,6 +318,9 @@
       var a = el('a', { href: URL.createObjectURL(new Blob([msg], { type: 'text/plain;charset=utf-8' })),
         download: (answers.full_name || 'שאלון') + ' - שאלון קליטה.txt' });  // the name the wizard's inbox reads
       document.body.appendChild(a); a.click(); a.remove();
+      if (staff && current && records[current]) {
+        records[current].downloaded = new Date().toISOString(); storeList(); render();
+      }
     });
     var buttons = [];
     var status = el('p', { 'class': 'status' });
@@ -305,6 +338,19 @@
     buttons.push(copyBtn);
     if (staff) buttons.push(dl);
     var gaps = staff ? missingRequired() : [];
+    if (staff && current && records[current]) {
+      var r = records[current];
+      if (r.downloaded && !r.drive) {
+        buttons.push(el('button', { type: 'button', 'class': 'primary', text: 'סימון: הועלה לדרייב', on: { click: function () {
+          r.drive = new Date().toISOString(); storeList(); render();
+        } } }));
+      }
+      var st = r.drive ? 'הקובץ הורד וסומן שהועלה לדרייב.'
+        : r.downloaded ? 'הקובץ הורד. אחרי שהעלית אותו לתיקיית הלקוח בדרייב, לחצי "סימון: הועלה לדרייב".'
+          : 'הקובץ עוד לא הורד.';
+      status.textContent = st;
+      buttons.push(el('button', { type: 'button', 'class': 'secondary', text: 'לרשימת השאלונים', on: { click: toList } }));
+    }
     return [
       el('h2', { text: t.doneTitle }),
       gaps.length ? el('p', { 'class': 'err', text: 'השאלון נשמר חלקי. חסרות תשובות: ' + gaps.map(function (q) { return q.he; }).join('; ') }) : el('span', {}),
@@ -347,11 +393,88 @@
     ];
   }
 
+  // --- staff list ---
+  function newRecord() {
+    var id = 'r' + Date.now().toString(36);
+    records[id] = { id: id, created: new Date().toISOString(), updated: new Date().toISOString(), answers: {} };
+    storeList();
+    return id;
+  }
+  function open(id, withAnswers) {
+    current = id;
+    answers = withAnswers || records[id].answers || {};
+    if (withAnswers) save();
+    view = 'form'; step = 0; warned = {};
+    render(); window.scrollTo(0, 0);
+  }
+  function toList() { current = null; view = 'list'; render(); window.scrollTo(0, 0); }
+  function missingOf(a) {
+    var keep = answers; answers = a || {};
+    var n = missingRequired().length;
+    answers = keep;
+    return n;
+  }
+  // what is left to do with a record: missing answers / download / Drive / nothing
+  function stateOf(r) {
+    if (missingOf(r.answers)) return 'missing';
+    if (!r.downloaded || r.updated > r.downloaded) return 'download';
+    if (!r.drive) return 'drive';
+    return 'done';
+  }
+  var GROUPS = [
+    ['missing', 'ממתינים להשלמה', 'חסרות תשובות לשאלות חובה.'],
+    ['download', 'הושלמו ולא הורדו', 'יש ללחוץ "הורדת קובץ" בסוף השאלון.'],
+    ['drive', 'הורדו ולא סומן שהועלו לדרייב', 'להעלות את הקובץ לתיקיית הלקוח בדרייב ולסמן.'],
+    ['done', 'הועלו לדרייב', '']
+  ];
+  function fmt(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('he-IL'); }
+  function renderList() {
+    app.appendChild(el('h1', { text: 'שאלוני קליטה' }));
+    app.appendChild(el('div', { 'class': 'send' }, [
+      el('button', { type: 'button', 'class': 'primary', text: 'שאלון חדש', on: { click: function () { open(newRecord()); } } })
+    ]));
+    app.appendChild(loader());
+    var all = Object.keys(records).map(function (k) { return records[k]; })
+      .sort(function (a, b) { return a.updated < b.updated ? 1 : -1; });
+    if (!all.length) app.appendChild(el('p', { 'class': 'intro', text: 'עוד אין שאלונים. לחצי "שאלון חדש", או הדביקי שאלון שהגיע מלקוח.' }));
+    GROUPS.forEach(function (g) {
+      var rows = all.filter(function (r) { return stateOf(r) === g[0]; });
+      if (!rows.length) return;
+      var box = el('section', { 'class': 'group g-' + g[0] });
+      box.appendChild(el('h2', { text: g[1] + ' (' + rows.length + ')' }));
+      if (g[2]) box.appendChild(el('p', { 'class': 'intro', text: g[2] }));
+      rows.forEach(function (r) {
+        var a = r.answers || {};
+        var name = a.full_name || 'ללא שם';
+        var info = [a.id_number ? 'ת"ז ' + a.id_number : '', 'עודכן ' + fmt(r.updated)];
+        if (g[0] === 'missing') info.unshift('חסרות ' + missingOf(a) + ' תשובות');
+        if (r.downloaded) info.push('הורד ' + fmt(r.downloaded));
+        if (g[0] === 'missing' && r.downloaded) info.push(r.drive ? 'סומן שהועלה לדרייב' : 'לא סומן שהועלה לדרייב');
+        var row = el('div', { 'class': 'row' }, [
+          el('button', { type: 'button', 'class': 'link', text: name, on: { click: function () { open(r.id); } } }),
+          el('span', { 'class': 'meta', text: info.filter(Boolean).join(' · ') })
+        ]);
+        if (g[0] === 'drive') {
+          row.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'סימון: הועלה לדרייב', on: { click: function () {
+            r.drive = new Date().toISOString(); storeList(); render();
+          } } }));
+        }
+        if (g[0] === 'done') {
+          row.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'הסרה מהרשימה', on: { click: function () {
+            if (window.confirm('להסיר את השאלון של ' + name + ' מהרשימה? הקובץ בדרייב לא נמחק.')) { delete records[r.id]; storeList(); render(); }
+          } } }));
+        }
+        box.appendChild(row);
+      });
+      app.appendChild(box);
+    });
+  }
+
   function render(missing) {
     app.innerHTML = '';
+    if (staff && view === 'list') { renderList(); return; }
     header().forEach(function (n) { app.appendChild(n); });
     app.appendChild(progress());
-    if (staff && step === 0) app.appendChild(loader());
     if (step >= sections.length) {
       done().forEach(function (n) { app.appendChild(n); });
     } else {
@@ -370,6 +493,7 @@
     if (step > 0) nav.appendChild(el('button', { type: 'button', 'class': 'secondary', text: t.back, on: { click: function () { move(-1); } } }));
     if (step < sections.length) nav.appendChild(el('button', { type: 'button', 'class': 'primary', text: t.next, on: { click: next } }));
     if (staff && step < sections.length) nav.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'סיום ושמירה', on: { click: finishNow } }));
+    if (staff) nav.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'לרשימה', on: { click: toList } }));
     app.appendChild(el('div', { 'class': 'nav' }, [nav]));
   }
 
