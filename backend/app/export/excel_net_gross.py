@@ -447,7 +447,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     for k, row in enumerate(rows):
         # Each period starts a printed page, so no table is split between two pages
         ws.row_breaks.append(Break(id=r - 1))
-        _heading(ws, r, f"{k + 1}. {span_txt(row)} (שנת המס {row.tax_year})")
+        _heading(ws, r, f"{k + 1}. תחשיב הגילום לתקופת {span_txt(row)} (שנת המס {row.tax_year})")  # user, 21.12.2026
         r += 1
         seg = _segment(row)
         y = row.tax_year
