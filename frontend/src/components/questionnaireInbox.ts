@@ -12,6 +12,14 @@ export interface InboxItem {
   /** required questions left unanswered */
   missing: number;
   in_wizard: boolean;
+  /** the saved client this questionnaire belongs to (by ID number, else name) */
+  case_id: string | null;
+  /** the staffer uploaded answers that client has not seen yet */
+  update: boolean;
+  /** the client was made from a questionnaire (it can be updated and asked about) */
+  from_questionnaire: boolean;
+  /** questions the lawyer asked the staffer to complete */
+  asked: number;
   in_lawpalace: boolean;
 }
 
@@ -24,6 +32,13 @@ export interface InboxSummary {
   to_translate: number;
   missing: number;
   handover: boolean;
+}
+
+export interface Change { id: string; q: string; old: string; new: string; added: boolean }
+export interface AskInfo {
+  case_id: string;
+  note: string;
+  sections: { title: string; items: { id: string; q: string; answer: string; marked: boolean }[] }[];
 }
 
 export interface Inbox {
@@ -89,6 +104,14 @@ export const questionnaireInbox = {
   /** opens WhatsApp with the client (and, without a web address, shows the questionnaire file) */
   send: (phone: string) => json<{ chat: string; file: string; link: string }>('/questionnaires/send', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }),
+  }),
+  changes: (file: string) => json<{ case_id: string; changes: Change[] }>(`/questionnaires/inbox/changes?file=${encodeURIComponent(file)}`),
+  applyUpdate: (file: string, accept: string[]) => json<{ applied: number; case_id: string }>('/questionnaires/inbox/update', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file, accept }),
+  }),
+  askInfo: (caseId: string) => json<AskInfo>(`/questionnaires/ask-info?case_id=${encodeURIComponent(caseId)}`),
+  ask: (body: { case_id: string; ids: string[]; note: string; to: string }) => json<{ text: string; chat: string }>('/questionnaires/ask', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   }),
   setPath: (path: string) => call({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) }),
 };

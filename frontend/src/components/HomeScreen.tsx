@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import AppLogo from './AppLogo';
 import AppTitle from './AppTitle';
 import LibrarySearchDialog from '../hub/LibrarySearchDialog';
+import QuestionnaireImport from './QuestionnaireImport';
 import { TOOLS_CHANGED, hub } from '../hub/api';
 import type { HubTool } from '../hub/api';
 
@@ -55,6 +56,7 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference, on
           <FolderOpenOutlined />
           <span className="home-action-title">מנהל התיקים</span>
         </button>
+        <QuestionnaireImport variant="home" onOpen={onOpenClient} />
         <button type="button" className="home-action" onClick={() => setSearchOpen(true)}>
           <SearchOutlined />
           <span className="home-action-title">חיפוש במאגר</span>

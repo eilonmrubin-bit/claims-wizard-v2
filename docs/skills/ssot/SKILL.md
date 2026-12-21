@@ -266,6 +266,8 @@ SSOT.input {
     flags: List<{ severity: "red" | "yellow", type: string, text: string }>
                                          // red = חוסם תביעה, yellow = לברר עם הלקוח
     transcript_he_url: string?
+    questionnaire: { data, seen, file, imported_at, updated_at?, asked?, asked_at?, note? }?
+                                         // צילום השאלון שנקלט, לעדכון ולבקשת השלמה (intake-questionnaire/SKILL.md)
   }?                                     // topic: employer | employment_period | work_hours |
                                          //        salary | salary_change | termination
 }

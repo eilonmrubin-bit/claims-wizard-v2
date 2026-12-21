@@ -403,9 +403,17 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def questionnaire_case(content: str) -> dict[str, Any] | None:
-    """A client file (same shape as a shared .ashaf) built from a questionnaire, or None."""
+def questionnaire_case(content: str, file: str | None = None) -> dict[str, Any] | None:
+    """A client file (same shape as a shared .ashaf) built from a questionnaire, or None.
+    The client keeps the questionnaire it came from (intake.questionnaire), so a later version
+    of the same questionnaire can be shown as an update (app/questionnaire_sync.py)."""
     data = read_questionnaire(content)
     if data is None:
         return None
-    return {"version": __version__, "input": build_input(data)}
+    from datetime import date
+    from .questionnaire_sync import snapshot
+    built = build_input(data)
+    snap = snapshot(data, file)
+    snap["imported_at"] = date.today().isoformat()
+    built["intake"]["questionnaire"] = snap
+    return {"version": __version__, "input": built}
