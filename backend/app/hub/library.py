@@ -367,24 +367,6 @@ def _name_key(name: str) -> frozenset[str]:
     return frozenset(w.casefold() for w in (name or "").replace('"', " ").replace("'", " ").split() if w)
 
 
-def list_clients() -> list[dict]:
-    with closing(connect()) as conn:
-        rows = conn.execute(
-            "SELECT c.*, (SELECT COUNT(*) FROM documents d WHERE d.client_id=c.case_id) AS documents "
-            "FROM clients c ORDER BY last_modified DESC"
-        ).fetchall()
-    return [dict(r) for r in rows]
-
-
-def client_documents(case_id: str) -> list[dict]:
-    with closing(connect()) as conn:
-        rows = conn.execute(
-            "SELECT path, name, ext, folder, size, modified, has_text FROM documents "
-            "WHERE client_id=? ORDER BY modified DESC", (case_id,)
-        ).fetchall()
-    return [dict(r) for r in rows]
-
-
 # =============================================================================
 # Documents (indexing)
 # =============================================================================

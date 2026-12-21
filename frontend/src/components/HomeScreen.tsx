@@ -1,12 +1,10 @@
-import { AppstoreOutlined, PlusOutlined, FolderOpenOutlined, ReadOutlined } from '@ant-design/icons';
-import { Badge, message } from 'antd';
+import { PlusOutlined, FolderOpenOutlined, ReadOutlined } from '@ant-design/icons';
+import { Badge } from 'antd';
 import { useEffect, useState } from 'react';
 import AppLogo from './AppLogo';
 import AppTitle from './AppTitle';
 import NewClaimDialog from './NewClaimDialog';
 import { useReadyQuestionnaires } from './useReadyQuestionnaires';
-import { TOOLS_CHANGED, hub } from '../hub/api';
-import type { HubTool } from '../hub/api';
 
 interface HomeScreenProps {
   onNewCase: () => void;
@@ -17,26 +15,14 @@ interface HomeScreenProps {
 
 /**
  * Home screen: large pixel logo, ornamented two-tier gold title "אשף / התביעות",
- * a one-line description, the main actions (user, 21.12.2026: לקוח חדש, מנהל התיקים, מדריך; the affidavit is exported from inside each client)
- * and the office's other tools (Settings › כלים).
+ * a one-line description and the main actions (user, 21.12.2026: לקוח חדש, מנהל התיקים, מדריך; the affidavit is exported from inside each client).
  */
 export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference, onOpenClient }: HomeScreenProps) {
   // "לקוח חדש" opens "עריכת תביעה חדשה": the client is opened from a questionnaire (or empty)
   const [newClaim, setNewClaim] = useState(false);
   const { ready, load: reloadReady } = useReadyQuestionnaires();
-  const [tools, setTools] = useState<HubTool[]>([]);
   // The home screen always opens at the top (scroll from the previous screen must not carry over)
   useEffect(() => { window.scrollTo(0, 0); }, []);
-  useEffect(() => {
-    const load = () => hub.tools().then(setTools).catch(() => setTools([]));
-    load();
-    window.addEventListener(TOOLS_CHANGED, load);
-    return () => window.removeEventListener(TOOLS_CHANGED, load);
-  }, []);
-
-  const openTool = async (id: string) => {
-    try { await hub.openTool(id); } catch (e) { message.error((e as Error).message); }
-  };
 
   return (
     <section className="home-screen" aria-label="מסך הבית">
@@ -66,17 +52,6 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference, on
           <span className="home-action-title">מדריך</span>
         </button>
       </div>
-
-      {tools.length > 0 && (
-        <div className="home-actions home-tools" aria-label="כלים">
-          {tools.map((t) => (
-            <button key={t.id} type="button" className="home-action" onClick={() => openTool(t.id)}>
-              <AppstoreOutlined />
-              <span className="home-action-title">{t.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
 
       <NewClaimDialog
         open={newClaim}

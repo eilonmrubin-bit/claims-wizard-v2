@@ -1,4 +1,4 @@
-"""The hub: shared settings, tool registry, local library + search (docs/skills/hub/SKILL.md)."""
+"""The hub: shared settings, local library + search (docs/skills/hub/SKILL.md)."""
 
 import json
 import sqlite3
@@ -9,10 +9,17 @@ from fastapi.testclient import TestClient
 
 from app import cases
 from app.hub import api as hub_api
-from app.hub import library, shared_settings, tools
+from app.hub import library, shared_settings
 from app.hub.paths import hub_dir
 from app.hub.text_extract import extract_text
 from app.main import app
+
+def _client_documents(case_id: str) -> list[str]:
+    """Names of the documents the library tied to a client (shown in the search results)."""
+    with sqlite3.connect(library.db_path()) as conn:
+        rows = conn.execute("SELECT name FROM documents WHERE client_id=?", (case_id,)).fetchall()
+    return sorted(r[0] for r in rows)
+
 
 # The wizard's own screens: a page of this server (browsers mark its requests same-origin)
 client = TestClient(app, headers={"sec-fetch-site": "same-origin"})
@@ -65,7 +72,7 @@ def test_settings_partial_update_keeps_the_rest_and_ignores_bad_values():
     assert s["office"]["name"] == "משרד רובין"
     assert s["documents"]["font_size"] == 12      # 99 is not allowed: old value stays
     assert s["documents"]["line_spacing"] == 2.0
-    # The file other tools read holds the same
+    # The file on disk holds the same
     on_disk = json.loads((hub_dir() / "office.json").read_text(encoding="utf-8"))
     assert on_disk["office"]["phone"] == "04-1234567"
 
@@ -77,49 +84,6 @@ def test_settings_unknown_section_is_refused():
 def test_settings_file_written_on_first_run():
     shared_settings.ensure_settings_file()
     assert (hub_dir() / "office.json").exists()
-
-
-# ---- tools -------------------------------------------------------------------
-
-
-def test_tools_registry_round_trip(tmp_path):
-    exe = tmp_path / "affidavits.exe"
-    exe.write_bytes(b"")
-    r = client.put("/hub/tools", json={"tools": [
-        {"id": "affidavits", "name": "מחולל תצהירים", "command": str(exe)},
-        {"id": "analyzer", "name": "מנתח תיקים", "command": "http://127.0.0.1:9000/", "kind": "address"},
-    ]})
-    assert r.status_code == 200
-    assert [t["id"] for t in client.get("/hub/tools").json()["tools"]] == ["affidavits", "analyzer"]
-
-
-@pytest.mark.parametrize("tool", [
-    {"id": "x", "name": "x", "command": "https://example.com/", "kind": "address"},  # not on this PC
-    {"id": "x", "name": "x", "command": "C:/docs/letter.docx"},                     # not a program
-    {"id": "X Y", "name": "x", "command": "C:/a.exe"},                              # bad id
-])
-def test_tools_refuses_unsafe_entries(tool):
-    assert client.put("/hub/tools", json={"tools": [tool]}).status_code == 400
-
-
-def test_open_tool_passes_hub_and_client(tmp_path, monkeypatch):
-    exe = tmp_path / "affidavits.exe"
-    exe.write_bytes(b"")
-    tools.save_tools([{"id": "affidavits", "name": "מחולל תצהירים", "command": str(exe)}])
-    calls = []
-    monkeypatch.setattr(tools.subprocess, "Popen", lambda cmd, **kw: calls.append((cmd, kw["env"])))
-    r = client.post("/hub/tools/affidavits/open", json={"client_id": "abc_1"})
-    assert r.status_code == 200
-    cmd, env = calls[0]
-    assert cmd == [str(exe)]
-    assert env["CLAIMS_WIZARD_CLIENT"] == "abc_1"
-    assert env["CLAIMS_WIZARD_HUB"] == str(hub_dir())
-    assert env["CLAIMS_WIZARD_URL"].startswith("http")
-    assert len(env["CLAIMS_WIZARD_KEY"]) >= 32
-
-
-def test_open_unknown_tool_is_refused():
-    assert client.post("/hub/tools/nothing/open", json={}).status_code == 400
 
 
 # ---- library -----------------------------------------------------------------
@@ -165,9 +129,7 @@ def test_index_and_search_documents_and_clients(tmp_path):
     clients = client.get("/hub/search", params={"q": "אחמד", "kind": "clients"}).json()["results"]
     assert [(c["kind"], c["case_id"]) for c in clients] == [("client", "c1")]
 
-    one = client.get("/hub/clients/c1").json()
-    assert one["worker_name"] == "אחמד חסן"
-    assert sorted(d["name"] for d in one["documents"]) == ["סריקה.pdf", "תצהיר.docx"]
+    assert _client_documents("c1") == ["סריקה.pdf", "תצהיר.docx"]
 
 
 def test_reindex_reads_only_changed_files_and_drops_deleted(tmp_path):
@@ -241,19 +203,6 @@ def test_short_words_still_search():
     cases.save_case("c2", _input("עלי", "גד"))
     hits = client.get("/hub/search", params={"q": "גד", "kind": "clients"}).json()["results"]
     assert [h["case_id"] for h in hits] == ["c2"]
-
-
-# ---- discovery ---------------------------------------------------------------
-
-
-def test_discovery_file_tells_tools_where_everything_is():
-    hub_api.write_discovery("http://127.0.0.1:8765")
-    data = json.loads((hub_dir() / "hub.json").read_text(encoding="utf-8"))
-    assert data["hub_api"] == 1
-    assert data["url"] == "http://127.0.0.1:8765"
-    assert data["files"]["settings"].endswith("office.json")
-    assert (hub_dir() / "office.json").exists()
-    assert client.get("/hub/info").json()["hub_api"] == 1
 
 
 def test_hub_refuses_other_websites():
@@ -390,7 +339,7 @@ def test_lawpalace_folders_found_by_client_name(tmp_path):
     assert [(d["title"], d["case"]) for d in doc] == [
         ("כתב תביעה.txt", "אחמד חסן · דיני עבודה · נ' אבן ובניין · 12345-01-24")]   # not the recycle bin
     # the documents of the client's folder are tied to the wizard client of the same name
-    assert sorted(d["name"] for d in client.get("/hub/clients/c1").json()["documents"]) == ["הודעה.txt", "כתב תביעה.txt"]
+    assert _client_documents("c1") == ["הודעה.txt", "כתב תביעה.txt"]
     status = client.get("/hub/library/status").json()
     assert (status["lawpalace_clients"], status["lawpalace_cases"]) == (1, 1)
 

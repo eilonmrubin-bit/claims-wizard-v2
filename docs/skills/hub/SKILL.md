@@ -1,28 +1,23 @@
 ---
 name: hub
-description: The hub (שער הכלים) of the Claims Wizard (אשף התביעות) - shared settings, local library + search, tool shelf - and the contract every other office tool (affidavit generator, case analyzer, future tools) follows to connect to it. Read before touching backend/app/hub or frontend/src/hub, and give this file to any other project that must talk to the wizard.
+description: The hub (שער הכלים) of the Claims Wizard (אשף התביעות) - office settings, local library + search, היכל המשפט folder names, defendant suggestions. Only the wizard's own screens use it; no other program reads the wizard's clients. Read before touching backend/app/hub or frontend/src/hub.
 ---
 
-# השער לכל הכלים (Hub)
+# השער (Hub): הגדרות המשרד, המאגר והחיפוש
 
-אשף התביעות הוא השער לכל כלי המשרד (מחולל תצהירים, מנתח תיקים וכל כלי עתידי). הכלים לא מדברים זה עם זה דרך
-שיחות עם Claude: הקשר יושב **במחשב** ובקוד, בתיקייה קבועה אחת ובממשק מקומי אחד.
+השער מחזיק את מה שהאשף שומר על המשרד ועל המסמכים שלו, במחשב בלבד, בתיקייה קבועה אחת ובממשק מקומי אחד (`/hub`).
+**רק מסכי האשף עצמו משתמשים בו.** אף תוכנה אחרת לא קוראת מהאשף לקוחות, מסמכים או חיפוש (המשתמש, 21.12.2026:
+מדף הכלים, מפתחות הגישה, יומן הגישה וחשיפת הלקוחות לכלים אחרים הוסרו, כי אינם ישימים ונוגדים את הדטרמיניזם).
+**החישוב, ה-SSOT, כתב התביעה והנספח לא תלויים בשער** (`tests/test_calc_isolation.py`).
 
 ## כללים מוחלטים
 
 1. **הכול נשאר במחשב.** שום מסמך של לקוח, טקסט מתוכו או נתון מהמאגר לא נשלח לענן או לבינה מלאכותית בענן (החלטת המשתמש, 12.12.2026).
 2. **המאגר רק קורא.** לא מזיז, לא משנה, לא מעתיק ולא מוחק קבצים של המשתמש.
 3. **השרת עונה רק למחשב עצמו** (127.0.0.1, אותו שומר `is_local_request` של כל השרת). דף אינטרנט של אתר אחר מקבל 403.
-4. **מפתח והרשאות לכל כלי** (`app/hub/access.py`). כל בקשה ל-`/hub` (חוץ מ-`/hub/info`) צריכה אחד מאלה:
-   מסכי האשף עצמו (דפדפן מסמן `Sec-Fetch-Site: same-origin`, ואתר אחר לא יכול לזייף זאת), או כותרת
-   `X-Claims-Wizard-Key` עם המפתח של כלי רשום. בלי מפתח = 401. הרשאה חסרה = 403.
-   - הרשאות כלי (`permissions` ב-`tools.json`): `clients` (רשימת לקוחות ופרטי לקוח), `library` (חיפוש, ענפים, מצב המאגר). ברירת מחדל לכלי חדש: `["clients"]`. הגדרות המשרד (`GET /hub/settings`) פתוחות לכל כלי רשום.
-   - פעולות של המשתמש בלבד (עריכת הגדרות, כלים, תיקיות מאגר, פתיחת מסמכים/תיקיות, תיבות בחירה, יומן הגישה) — רק ממסכי האשף.
-   - המפתחות ב-`keys.json` (מפתח אקראי לכל כלי). לא מוצגים במסך ולא מוחזרים בשום תשובה. הסרת כלי מוחקת את המפתח שלו.
-   - **יומן גישה** `access-log.jsonl`: שורה לכל בקשה של כלי (מועד, משתמש Windows, כלי, פעולה, מזהה לקוח, מספר תוצאות, אושר/נחסם). לעולם לא מילות חיפוש או תוכן. נשמרות 5,000 השורות האחרונות. `GET /hub/access-log` (מסכי האשף בלבד); הגדרות › כלים › יומן גישה.
-   - גבול ההגנה: מגן מפני אתרים ותוכנות לא רשומות. לא מפני נוזקה שרצה באותו משתמש Windows (היא יכולה לקרוא קבצים ישירות): נגדה — כניסה ל-Windows, BitLocker, אנטי-וירוס.
-5. **כלי נפתח רק מתוך הרשימה הרשומה** (`tools.json`). אף בקשה לא יכולה להפעיל נתיב שלא נרשם בהגדרות.
-6. **פורמטים יציבים.** כל שינוי שובר בקבצים או בממשק מעלה את `hub_api` / `format` / `SCHEMA_VERSION`. הוספת שדה מותרת; כלי חייב להתעלם משדות שאינו מכיר.
+4. **רק מסכי האשף.** כל בקשה ל-`/hub` צריכה לבוא ממסכי האשף עצמו (דפדפן מסמן `Sec-Fetch-Site: same-origin`, ואתר אחר
+   לא יכול לזייף זאת, `app/hub/access.py`). אחרת = 401. אין מפתחות לכלים ואין ממשק לתוכנות אחרות.
+5. **פורמטים יציבים.** כל שינוי שובר בקבצים מעלה את `format` / `SCHEMA_VERSION`. הוספת שדה מותרת.
 
 ## איפה הכול נמצא
 
@@ -30,29 +25,18 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 
 ```
 %LOCALAPPDATA%\ClaimsWizard\hub\
-  hub.json         איפה האשף רץ ואיפה הקבצים (נכתב בכל הפעלה של האשף)
-  office.json      הגדרות משותפות
-  tools.json       מדף הכלים (+ הרשאות לכל כלי)
-  keys.json        מפתח גישה סודי לכל כלי (לא לפתוח, לא להעתיק)
-  access-log.jsonl יומן גישה של הכלים
+  office.json      הגדרות המשרד
   library.sqlite   המאגר + אינדקס החיפוש (SQLite, FTS5)
+  lawpalace.json   תיקיית היכל המשפט
 ```
 
 **תיקיית לקוחות משותפת ברשת המשרד** (claims-wizard-spec, "עבודה משותפת ברשת"; משתמש 21.12.2026):
 `office.json` נקרא ונכתב ב-`<תיקיית הלקוחות>\.office\office.json`, כדי שכל מחשבי המשרד ישתמשו באותן הגדרות.
 עותק נשמר גם בתיקיית ה-hub של כל מחשב, ונקרא כשהתיקייה המשותפת לא זמינה (אז שינוי נדחה ב-503).
-בפעם הראשונה ההגדרות של המחשב מועתקות לתיקייה המשותפת אם אין בה עדיין. `hub.json` › `files.settings` מצביע על הקובץ שבשימוש.
-שאר הקבצים (tools.json, keys.json, היומן, המאגר) נשארים בכל מחשב לחוד: נתיבי תוכנות ומפתחות שייכים למחשב.
+בפעם הראשונה ההגדרות של המחשב מועתקות לתיקייה המשותפת אם אין בה עדיין.
+המאגר נשאר בכל מחשב לחוד.
 
 משתנה הסביבה `CLAIMS_WIZARD_HUB_DIR` מחליף את התיקייה (בדיקות, פיתוח).
-
-### hub.json
-```json
-{"hub_api": 1, "app": "claims-wizard", "app_version": "0.20.2", "url": "http://127.0.0.1:8765",
- "hub_dir": "...", "files": {"settings": "...office.json", "tools": "...tools.json", "library": "...library.sqlite"},
- "cases_dir": "...\\Documents\\אשף התביעות\\תיקים", "pid": 1234, "written_at": "2026-12-16T15:30:00"}
-```
-`url` נכון רק כשהאשף פתוח: לפני שימוש בודקים `GET {url}/health`.
 
 ### office.json — הגדרות משותפות
 ```json
@@ -63,24 +47,17 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 ```
 - ערכים מותרים: `font` ∈ David, Frank Ruehl, Arial, Times New Roman, Miriam, Narkisim; `font_size` ∈ 10–14; `line_spacing` ∈ 1, 1.15, 1.5, 2; `align` ∈ justify, right.
 - ערך חסר או לא חוקי = ברירת המחדל. כל מפתח קיים תמיד בתשובת `GET /hub/settings`.
-- נערך ב: הגדרות › משרד. כלי אחר **קורא** את הקובץ; כותב רק דרך `PUT /hub/settings`.
+- נערך ב: הגדרות › משרד (`PUT /hub/settings`).
 - הערה: כתב התביעה של האשף עדיין משתמש בתבנית שלו (David). חיבור הייצוא להגדרות המשותפות = שלב הבא, באישור המשתמש.
-
-### tools.json — מדף הכלים
-```json
-{"format": 1, "tools": [{"id": "affidavits", "name": "מחולל תצהירים", "command": "C:\\...\\Affidavits.exe", "args": [], "kind": "program", "permissions": ["clients"]}]}
-```
-- `kind`: `program` (exe / bat / cmd / py / lnk) או `address` (רק `http(s)://127.0.0.1` או `localhost`).
-- נערך ב: הגדרות › כלים. מופיע במסך הבית מתחת לכפתורים הראשיים.
 
 ## מסך הבית (המשתמש, 21.12.2026)
 
-במסך הבית רק: לקוח חדש, מנהל התיקים, מדריך (המקור הנורמטיבי בתוך המדריך), ואחריהם הכלים שנרשמו בהגדרות › כלים.
+במסך הבית רק: לקוח חדש, מנהל התיקים, מדריך (המקור הנורמטיבי בתוך המדריך). אין מדף כלים.
 המשתמש דחה מדף כרטיסים עם כל הכלים (PR 225, גרסה ראשונה), ואחר כך גם "ממיר תצהירים" במסך הבית: התצהיר יופק מתוך כל לקוח,
 בכפתור "ייצא תצהיר" ליד "הפק כתב תביעה" (המחולל עצמו טרם נבנה). חיפוש במאגר ושאלונים חדשים נמצאים במנהל התיקים. "ניתוח תיק" בהמתנה.
 
 ### library.sqlite — המאגר
-טבלאות (לשימוש האשף; כלים אחרים ניגשים דרך `/hub` בלבד):
+טבלאות (לשימוש האשף בלבד):
 
 | טבלה | תוכן |
 |---|---|
@@ -105,48 +82,23 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 
 | בקשה | מה עושה |
 |---|---|
-| `GET /hub/info` | כמו hub.json |
 | `GET /hub/settings` / `PUT /hub/settings` | הגדרות משותפות (עדכון חלקי לפי קטע: office / documents / wording_rules) |
-| `GET /hub/tools` / `PUT /hub/tools` | מדף הכלים |
-| `POST /hub/tools/{id}/open` `{"client_id"?}` | פתיחת כלי רשום |
 | `GET /hub/search?q=&kind=clients\|documents\|folders&limit=` | חיפוש (`folders` = רק שמות תיקיות, תיק אחד לכל תוצאה); קטע ההתאמה מסומן `[[ ]]` (`marks` בתשובה) |
 | `GET /hub/industries`, `GET /hub/search/industry?industry=` | תיקים לפי ענף: לקוחות האשף עם אותו `industry` + תיקיות תיק (התיקייה הראשונה מתחת לשורש שאינה תיקיית שנה) שיש בהן מסמכים עם מילות הענף (`app/hub/industry_terms.py`, אוצר מילים בלבד, לא כללים משפטיים) |
-| `GET /hub/clients` | כל הלקוחות + מספר המסמכים המשויכים |
-| `GET /hub/clients/{case_id}` | הקלט השמור של הלקוח (SSOT.input) + המסמכים שלו |
-| `GET /hub/access-log?limit=` | יומן הגישה, החדש ראשון (מסכי האשף בלבד) |
 | `GET /hub/library/status`, `POST /hub/library/refresh` | מצב המאגר / עדכון ברקע |
 | `GET/PUT /hub/library/roots` | תיקיות המאגר |
 | `POST /hub/documents/open` `{"path"}` | פתיחת מסמך — רק מסמך שקיים במאגר |
 | `POST /hub/folders/open` `{"path"}` | פתיחת תיקייה בסייר הקבצים — רק בתוך תיקיות המאגר |
-| `GET /hub/defendants?q=&exclude=` | פרטי נתבע מתיקים קודמים לשם מלא או חלקי (מסכי האשף בלבד). ראו "השלמת פרטי נתבע" |
+| `GET /hub/defendants?q=&exclude=` | פרטי נתבע מתיקים קודמים לשם מלא או חלקי. ראו "השלמת פרטי נתבע" |
 | `GET/PUT /hub/lawpalace` | תיקיית היכל המשפט (ברירת מחדל `C:\lp`, נשמר ב-`lawpalace.json`) |
-| `POST /hub/lawpalace/check` | בדיקת מבנה היכל המשפט: דוח "בדיקת היכל המשפט.txt" בשולחן העבודה (מסכי האשף בלבד) |
+| `POST /hub/lawpalace/check` | בדיקת מבנה היכל המשפט: דוח "בדיקת היכל המשפט.txt" בשולחן העבודה |
 | `POST /hub/pick` `{"kind": "folder"\|"program"}` | תיבת בחירה של Windows |
-
-## כשהאשף פותח כלי
-
-תוכנה (`program`) מקבלת משתני סביבה:
-- `CLAIMS_WIZARD_URL` — כתובת האשף (לקריאה ל-`/hub`)
-- `CLAIMS_WIZARD_HUB` — תיקיית ה-hub
-- `CLAIMS_WIZARD_CLIENT` — מזהה הלקוח, אם נבחר
-- `CLAIMS_WIZARD_KEY` — מפתח הגישה של הכלי. שולחים אותו בכל בקשה בכותרת `X-Claims-Wizard-Key`. לא שומרים אותו בקובץ ולא כותבים אותו ליומן.
-
-כתובת (`address`) מקבלת `?wizard=<url>&client=<id>#key=<key>` (אחרי `#`: הדפדפן לא שולח אותו לשום מקום). קיצור דרך (`.lnk`) לא מקבל משתנים ולכן גם לא מפתח: הכלי קורא רק את `hub.json` ואת `office.json`. כדי לקבל נתוני לקוחות — לרשום את קובץ התוכנה עצמו.
-
-## איך כלי חדש מתחבר (לפרויקטים אחרים)
-
-1. קורא `%LOCALAPPDATA%\ClaimsWizard\hub\hub.json`. אין קובץ = האשף לא הותקן; הכלי עובד לבד.
-2. סגנון מסמכים, פרטי משרד וכללי ניסוח — מ-`office.json` (או `GET /hub/settings`). לא מחזיק עותק משלו.
-3. נתוני לקוח — רק `GET /hub/clients/{id}` עם המפתח, כשהכלי נפתח מהאשף. לא קוראים את קבצי ה-`.case` ישירות (עוקף את ההרשאות והיומן).
-4. חיפוש מסמכים — רק `GET /hub/search` עם המפתח ועם הרשאת `library`. לא קוראים את `library.sqlite` ישירות.
-5. נרשם במדף דרך הגדרות › כלים (המשתמש בוחר את קובץ התוכנה).
-6. לא שולח שום מסמך או טקסט ממסמך מחוץ למחשב.
 
 ## קוד
 
-- `backend/app/hub/`: `paths.py`, `shared_settings.py`, `tools.py`, `access.py`, `library.py`, `text_extract.py`, `api.py`. `launcher.py` כותב `hub.json` ומפעיל עדכון מאגר אחרי שהשרת עלה.
-- `frontend/src/hub/`: `api.ts`, `LibrarySearchDialog.tsx` (מסך הבית › חיפוש במאגר), `OfficeSettings.tsx`, `LibrarySettings.tsx`, `ToolsSettings.tsx` + `AccessLog.tsx` (הגדרות › משרד / מאגר / כלים).
-- בדיקות: `backend/tests/test_hub.py`, `backend/tests/test_hub_access.py`, `backend/tests/test_hub_lawpalace.py`; קבצים לדוגמה (doc, pdf) ב-`backend/tests/data/hub/`.
+- `backend/app/hub/`: `paths.py`, `shared_settings.py`, `access.py`, `library.py`, `text_extract.py`, `lawpalace.py`, `defendants.py`, `api.py`. `launcher.py` יוצר את `office.json` ומפעיל עדכון מאגר אחרי שהשרת עלה.
+- `frontend/src/hub/`: `api.ts`, `LibrarySearchDialog.tsx` (מסך הבית › חיפוש במאגר), `OfficeSettings.tsx`, `LibrarySettings.tsx` (הגדרות › משרד / מאגר).
+- בדיקות: `backend/tests/test_hub.py`, `backend/tests/test_hub_access.py`, `backend/tests/test_hub_lawpalace.py`, `backend/tests/test_calc_isolation.py` (החישוב והייצוא לא מייבאים את השער); קבצים לדוגמה (doc, pdf) ב-`backend/tests/data/hub/`.
 
 ## היכל המשפט (`app/hub/lawpalace.py`)
 
