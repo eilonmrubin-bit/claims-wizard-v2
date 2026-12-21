@@ -144,6 +144,9 @@ def test_import_saves_a_new_client_that_calculates():
     assert result.status == "imported"
     saved = json.loads(cases._case_path(result.case_id).read_text(encoding="utf-8"))
     assert saved["input"]["intake"]["source"] == "questionnaire"
+    # A new client starts with this computer's defaults, saved in the client (user, 21.12.2026)
+    assert saved["input"]["claim_document"]["manual_items"]["notice_law"] == 15000
+    assert saved["input"]["personal_details"]["net_to_gross_method"] == "brackets"
     # The same message again opens the same client
     assert case_transfer.import_case(message(ANSWERS)).status == "exists"
     inp = {**saved["input"], "district": "jerusalem", "filing_date": "2025-12-01"}

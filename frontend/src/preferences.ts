@@ -71,6 +71,12 @@ export function cachedPreferences(): Preferences {
   return DEFAULT_PREFERENCES;
 }
 
+/** What a new client starts with (helpers.createEmptyInput): written into the client, then its own. */
+export function newClientDefaults(): { netToGross: Preferences['net_to_gross_default']; noticeLaw: number } {
+  const p = cachedPreferences();
+  return { netToGross: p.net_to_gross_default, noticeLaw: p.notice_law_default };
+}
+
 export function cache(p: Preferences) {
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify(p));

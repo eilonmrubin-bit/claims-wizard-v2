@@ -26,7 +26,7 @@ import GuidePage from './components/GuidePage';
 import { onGuideRequest } from './guide/navigation';
 import type { GuideRequest } from './guide/navigation';
 import SettingsDialog from './components/SettingsDialog';
-import { cachedPreferences, usePreferences } from './preferences';
+import { cachedPreferences, newClientDefaults, usePreferences } from './preferences';
 import { computeSectionStatus, scrollToSection } from './components/formSections';
 import { useFormProgress } from './hooks/useFormProgress';
 import { sectionHelp } from './helpTexts';
@@ -82,7 +82,7 @@ function App() {
     canUndo,
     canRedo,
     replaceState,
-  } = useUndoRedo<SSOTInput>(createEmptyInput(cachedPreferences().net_to_gross_default), { maxHistory: 50, debounceMs: 500 });
+  } = useUndoRedo<SSOTInput>(createEmptyInput(newClientDefaults()), { maxHistory: 50, debounceMs: 500 });
   const progress = useFormProgress(formData);
   const { prefs, loaded: prefsLoaded } = usePreferences();
   const [referenceOpen, setReferenceOpen] = useState(false);

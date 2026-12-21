@@ -133,12 +133,6 @@ def payslip_months(periods: list[dict]) -> int:
     return len(months)
 
 
-def notice_law_default() -> float:
-    """The notice-law amount when none was typed: the program setting (user, 11.12.2026)."""
-    from app.preferences import load_preferences
-    return float(load_preferences().get("notice_law_default") or MANUAL_DEFAULTS["notice_law"])
-
-
 def approx_duration(months: int) -> str:
     """Before the word "עבודה": "כשנה וחצי", "כשנתיים", "כ-3 שנות", "כ-3 שנים וחצי", "כ-8 חודשי"
     (father's wording "לאחר כשנה וחצי עבודה", 10.12.2026)."""
@@ -747,7 +741,9 @@ class Ctx:
         self.no_notice = self.cd.get("no_employment_notice") is True or self.hebrew_contract
         for key, on in (("section_26", self.payslips in ("none", "fictitious")), ("notice_law", self.no_notice)):
             if on:
-                self.manual.setdefault(key, notice_law_default() if key == "notice_law" else MANUAL_DEFAULTS[key])
+                # the amount is the client's own (seeded from the settings when the client was
+                # created, user 21.12.2026); a client saved without one gets the fixed default
+                self.manual.setdefault(key, MANUAL_DEFAULTS[key])
             else:
                 self.manual.pop(key, None)
         # the legal ceilings, also on amounts saved before the form enforced them (user, 12.12.2026)
