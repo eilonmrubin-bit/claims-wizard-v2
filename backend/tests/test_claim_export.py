@@ -1129,7 +1129,7 @@ class TestClaimPeriodOnly:
         paras, ssot = self._paras()
         assert not any("שהתיישן" in p for p in paras)
         per = {r["right_id"]: r for r in ssot["claim_summary"]["per_right"]}
-        k = next(i for i, p in enumerate(paras) if p.endswith(", וכדלהלן:") and "משכרו השעתי" in p)
+        k = next(i for i, p in enumerate(paras) if p.endswith(", וכדלהלן:") and "המחויבת בחוק שעות עבודה ומנוחה" in p)
         years = []
         for p in paras[k + 1:]:
             if p.startswith('סה"כ'):
@@ -1304,7 +1304,7 @@ class TestScopeTiersHolidays:
     def test_overtime_by_rate_adds_up(self):
         """User 12.12.2026: one line per kind of hour (not paid at all / regular pay paid, rest day)."""
         ps = self._ps()
-        k = next(i for i, p in enumerate(ps) if p.endswith(", וכדלהלן:") and "משכרו השעתי" in p)
+        k = next(i for i, p in enumerate(ps) if p.endswith(", וכדלהלן:") and "המחויבת בחוק שעות עבודה ומנוחה" in p)
         tiers = []
         for p in ps[k + 1:]:
             if p.startswith('סה"כ'):
@@ -1770,7 +1770,7 @@ class TestOvertimeWording1212:
 
     @staticmethod
     def _section(ps):
-        k = next(i for i, p in enumerate(ps) if p.endswith(", וכדלהלן:") and "משכר" in p and "השעתי" in p)
+        k = next(i for i, p in enumerate(ps) if p.endswith(", וכדלהלן:") and "המחויבת בחוק שעות עבודה ומנוחה" in p)
         out = []
         for p in ps[k + 1:]:
             if p.startswith('סה"כ'):
@@ -1797,7 +1797,8 @@ class TestOvertimeWording1212:
         ps = self._ps(salary_tiers=[st], claim_document={"plaintiff_gender": "female"})
         intro, lines, _ = self._section(ps)
         assert intro.startswith("השכר הגלובלי ששילמה הנתבעת לתובעת")
-        assert "זכאית התובעת" in intro and "משכרה השעתי" in intro
+        # the base and the premium both claimed (user, 21.12.2026)
+        assert "זכאית התובעת לשכר הבסיס ולתוספת התשלום" in intro
         assert any("שלא שולם בעדן כל שכר * 125%" in p for p in lines)
 
 
@@ -2231,7 +2232,7 @@ class TestUserLayout1612:
         assert "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", p)).endswith("₪;")
         # employee pension not grossed up (payslips not fictitious, user 20.12.2026)
         total = self._p(xml, 'סה"כ: 31,356.77')
-        assert re.search(r'<w:ind w:left="2160" w:right="0"\s*/>', total)
+        assert re.search(r'<w:ind w:left="1800" w:right="0"\s*/>', total)
 
     def test_contributions_base_spelled_out(self, xml):
         ps = [p for p in _paragraphs(xml) if p.strip()]

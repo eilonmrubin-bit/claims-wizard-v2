@@ -1754,39 +1754,44 @@ class Builder(PeriodSections, FrameworkSections):
         rest = [k for k in cats if k[0]]
         full = [k[2] for k in ot if k[1]]
         prem = [k[3] for k in ot if not k[1]]
-        parts = []
-        if full and prem:
-            parts.append(f"{src} לא כלל כל תוספת עבור שעות נוספות, ועבור חלק מהן לא שולם לתובע אף שכר הבסיס. "
-                         f"משכך, זכאי התובע לגמול המלא, בשיעור {self._or_list(full)} משכרו השעתי, עבור השעות "
-                         f"שלא שולם בעדן כל שכר. עבור השעות ששולם בעדן שכר הבסיס בלבד, זכאי התובע להפרש "
-                         f"בשיעור {self._or_list(prem)}.")
-        elif full:
-            parts.append(f"{src} לא כלל כל תשלום עבור השעות הנוספות, אף לא שכר הבסיס. משכך, זכאי התובע "
-                         f"לגמול המלא, בשיעור {self._or_list(full)} משכרו השעתי.")
-        elif prem:
-            parts.append(f"{src} כלל עבור השעות הנוספות את שכר הבסיס בלבד, ללא כל תוספת. משכך, זכאי התובע "
-                         f"להפרש בשיעור {self._or_list(prem)} משכרו השעתי.")
+        # The entitlement in the user's wording (21.12.2026): "משכך, זכאי התובע להפרשי שכר בשיעור
+        # תוספת התשלום המחויבת בחוק שעות עבודה ומנוחה (בין היתר גם בגין עבודה ביום המנוחה
+        # השבועית)", "תוספת התשלום" underlined; where the base was not paid either, "שכר הבסיס"
+        # is claimed and underlined too.
+        all_ot = ot + rest
+        no_base = [k for k in all_ot if k[1]]
+        base_paid = [k for k in all_ot if not k[1]]
+        U = lambda t: "\u0001" + t + "\u0002"  # underlined (only) in the paragraph
+        if no_base and base_paid:
+            fact = (f"{src} לא כלל כל תוספת עבור השעות הנוספות, ועבור חלק מהן לא שולם לתובע אף שכר הבסיס.")
+            right = (f"משכך, זכאי התובע להפרשי שכר בשיעור {U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה"
+                     + (" (בין היתר גם בגין עבודה ביום המנוחה השבועית)" if rest else "")
+                     + f", ועבור השעות שלא שולם בעדן כל שכר – גם ל{U('שכר הבסיס')}")
+        elif no_base:
+            fact = f"{src} לא כלל כל תשלום עבור השעות הנוספות, אף לא שכר הבסיס."
+            right = (f"משכך, זכאי התובע ל{U('שכר הבסיס')} ול{U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה"
+                     + (" (בין היתר גם בגין עבודה ביום המנוחה השבועית)" if rest else ""))
+        else:
+            fact = f"{src} כלל עבור השעות הנוספות את שכר הבסיס בלבד, ללא כל תוספת."
+            right = (f"משכך, זכאי התובע להפרשי שכר בשיעור {U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה"
+                     + (" (בין היתר גם בגין עבודה ביום המנוחה השבועית)" if rest else ""))
+        parts = [fact] if all_ot else []
         if regular:
             parts.append("כמו כן, עבור חלק משעות עבודתו הרגילות לא שולם לתובע כל שכר, ולכן זכאי התובע לשכרו "
                          "הרגיל עבורן.")
-        if rest:
-            r_full = [k for k in rest if k[1]]
-            r_prem = [k for k in rest if not k[1]]
-            t = (f"עבור שעות עבודתו ביום המנוחה השבועית זכאי התובע לגמול בשיעור "
-                 f"{self._or_list([k[2] for k in rest])} משכרו השעתי")
-            if r_prem and not r_full:
-                t += f". מאחר ששולם לתובע בעדן שכר הבסיס בלבד, זכאי התובע להפרש בשיעור {self._or_list([k[3] for k in r_prem])}"
-            elif r_full and not r_prem:
-                t += ", ומאחר שלא שולם לתובע בעדן כל שכר, זכאי התובע לגמול המלא"
-            else:
-                t += f". עבור השעות ששולם בעדן שכר הבסיס בלבד, זכאי התובע להפרש בשיעור {self._or_list([k[3] for k in r_prem])}"
-            parts.append(t + ".")
-        intro = " ".join(parts)[:-1] + ", וכדלהלן:"
-        for rr in runs(p)[1:]:
+        intro = " ".join(parts + ([right + ", וכדלהלן:"] if all_ot else []))
+        if not all_ot:
+            intro = intro[:-1] + ", וכדלהלן:"
+        rpr0 = runs(p)[0].find(q("rPr"))
+        for rr in runs(p):
             _parent_of(p, rr).remove(rr)
-        tt = runs(p)[0].find(q("t"))
-        tt.text = intro
-        tt.set(f"{{{XML_NS}}}space", "preserve")
+        under = copy.deepcopy(rpr0) if rpr0 is not None else ET.Element(q("rPr"))
+        for old in under.findall(q("u")):
+            under.remove(old)
+        under.append(ET.Element(q("u"), {q("val"): "single"}))
+        for k, seg in enumerate(re.split("[\u0001\u0002]", intro)):
+            if seg:
+                p.append(make_run(under if k % 2 else rpr0, seg))
         # Every line with its hourly wage (user, 17.12.2026): one line per category and wage, as
         # the Excel sheet prices each month by its wage; past OT_WAGE_LINES wages (a long claim
         # grossed up month by month), one line per category at its average hourly wage
@@ -3967,6 +3972,8 @@ class Builder(PeriodSections, FrameworkSections):
                 if item.filename in ("word/document.xml", "word/styles.xml", "word/numbering.xml") \
                         or re.fullmatch(r"word/(header|footer|footnotes|endnotes)\d*\.xml", item.filename):
                     data = david_fonts(data, numbering=item.filename == "word/numbering.xml")
+                if item.filename == "word/numbering.xml":
+                    data = align_roman(data)
                 zout.writestr(item, data)
         return out.getvalue()
 
@@ -3994,6 +4001,28 @@ _STYLE_FIXES = (
     (r"(?<![\d.,])1 שנות עבודתו", "שנת עבודתו"),
     (r"(\d) ?ש[\"״]ח", r"\1 ₪"),  # the ₪ sign, not the letters (user, 15.12.2026)
 )
+
+
+def align_roman(data: bytes) -> bytes:
+    """The calculation lines (i., ii., ... = level 2 of the claim's list) start exactly under the
+    text of their lettered item (user, 21.12.2026): the numeral at the start side, from the
+    item's text position (level 1's indent, 1440), the text half an inch further."""
+    xml = data.decode("utf-8")
+    m = re.search(r'<w:num w:numId="1"[^>]*>\s*<w:abstractNumId w:val="(\d+)"', xml)
+    if not m:
+        return data
+    a = re.search(r'<w:abstractNum [^>]*w:abstractNumId="' + m.group(1) + r'".*?</w:abstractNum>', xml, re.S)
+    if not a:
+        return data
+    block = a.group(0)
+
+    def fix(lv: re.Match) -> str:
+        t = lv.group(0)
+        t = re.sub(r'<w:lvlJc w:val="[^"]*"/>', '<w:lvlJc w:val="left"/>', t)
+        t = re.sub(r'<w:tab w:val="num" w:pos="\d+"/>', '<w:tab w:val="num" w:pos="1800"/>', t)
+        return re.sub(r'<w:ind [^>]*/>', '<w:ind w:left="1800" w:hanging="720"/>', t)
+    new = re.sub(r'<w:lvl w:ilvl="2"[ >].*?</w:lvl>', fix, block, count=1, flags=re.S)
+    return xml.replace(block, new).encode("utf-8")
 
 
 def finish_sentence(line: str) -> str:
@@ -4031,7 +4060,7 @@ _PUNCT_FIXES = (("₪. בתוספת", "₪ בתוספת"), (". ,", ","), (".,", 
 
 # Where the text of a calculation line (level 2 of the claim's list, i., ii.) starts, from the
 # template's numbering.xml (w:ind w:left of w:ilvl="2")
-ROMAN_TEXT_INDENT = "2160"
+ROMAN_TEXT_INDENT = "1800"
 
 
 def _under_roman(p: ET.Element) -> None:
