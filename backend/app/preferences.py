@@ -30,8 +30,9 @@ SCHEMA: dict[str, tuple] = {
     "show_unaffected_limitation": (True, False),
     # The "(למפתחים)" JSON tab and export buttons, hidden from regular users (user, 12.12.2026)
     "show_dev_tools": (True, False),
-    # Statement of claim: the default amount claimed under the employee-notice law, up to the
-    # 15,000 ₪ ceiling (user, 11.12.2026: a higher claim means a higher court fee)
+    # Statement of claim: the amount claimed under the employee-notice law that a NEW client
+    # starts with, up to the 15,000 ₪ ceiling (user, 11.12.2026: a higher claim means a higher
+    # court fee). Saved in the client when it is created and changed only there (user, 21.12.2026).
     "notice_law_default": tuple(range(500, 15001, 500)),
     # New clients: net wage grossed up by the tax brackets or by a fixed 12% (user, 13.12.2026)
     "net_to_gross_default": ("brackets", "fixed_12"),
@@ -115,6 +116,24 @@ def save_preferences(changes: dict) -> dict:
         prefs.update(changes)
         _write(prefs)
     return prefs
+
+
+def seed_new_client(input_data: dict) -> dict:
+    """Write this computer's defaults for a new client into its input (user, 21.12.2026).
+
+    The settings only seed a client when it is created; from then on the value belongs to the
+    client, so the same client gives the same claim on every computer and at every later date.
+    A value the client already has is kept. Same defaults as createEmptyInput in the screens.
+    """
+    prefs = load_preferences()
+    personal = input_data.setdefault("personal_details", {})
+    personal.setdefault("net_to_gross_method", prefs["net_to_gross_default"])
+    claim = input_data.setdefault("claim_document", {})
+    items = claim.get("manual_items")
+    if not isinstance(items, dict):
+        items = claim["manual_items"] = {}
+    items.setdefault("notice_law", prefs["notice_law_default"])
+    return input_data
 
 
 def reset_preferences() -> dict:

@@ -586,6 +586,7 @@ POST /export/excel              — נספח חישובים (החישוב הרג
 POST /export/excel/detailed     — פירוט חישובים לתצהיר (החישוב הרגיל בלבד)
 POST /export/excel/alternatives — תחשיב חלופי (רק SSOT שחושב עם alternative)
 POST /export/claim              — כתב תביעה (החישוב הרגיל בלבד)
+POST /export/affidavit          — תצהיר עדות ראשית / גילוי מסמכים (טרם מומש; affidavit/SKILL.md)
 GET  /export/saved, POST /export/show — קבצים שכבר הופקו, "הצג בתיקייה"
 GET  /update/check, POST /update/apply — עדכון התוכנה
 GET  /health
@@ -826,6 +827,8 @@ API: GET/PUT /cases/sync, POST /cases/sync/preview, POST /cases/sync/apply {choi
 | שכר מינימום ענפי בניקיון | cleaning-minimum-wage | מוגדר (12.12.2026) |
 | תוספות ענפיות (מענק, כלכלה, משפחה) | industry-bonuses | מוגדר |
 | מקורות משפטיים (תוצאות + מסגרת נורמטיבית) | legal-sources | מוגדר |
+| כתב התביעה (עיצוב ונוסח) | claim-export | מוגדר |
+| תצהירים (עדות ראשית, גילוי מסמכים) | affidavit | מוגדר (21.12.2026), טרם מומש |
 | נתונים סטטיים | static-data | מוגדר |
 
 **זכות שמסומנת "טרם הוגדר" — אסור לפתח אותה. יש לבקש מהמשתמש להכין סקיל.**

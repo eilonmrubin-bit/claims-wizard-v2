@@ -137,13 +137,14 @@ class TestClaimExport:
         assert "יטען התובע לזכאותו לקבלת פיצוי ברכיב זה בסך 7,500.00 ₪" in text
         assert "מלוא סמכות" not in text
 
-    def test_notice_amount_default_comes_from_the_settings(self):
+    def test_notice_amount_is_the_clients_not_the_settings(self):
+        # the settings only seed a new client (user, 21.12.2026): exporting never reads them
         from app import preferences
         preferences.save_preferences({"notice_law_default": 7500})
         text = _text(_export(_computed_ssot(termination_reason="fired", claim_document={
             "no_employment_notice": True})))
-        assert "בסך 7,500.00 ₪" in text
-        assert "מלוא סמכות" not in text
+        assert "בסך 7,500.00 ₪" not in text
+        assert "קרי, 15,000.00 ₪" in text  # the full ceiling, as the fixed default
 
     def test_case_facts_after_the_employment_sentence(self):
         paras = _paragraphs(_export(_computed_ssot(termination_reason="fired", claim_document={

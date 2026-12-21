@@ -136,6 +136,10 @@ def import_case(content: str, mode: str = "ask", questionnaire_file: str | None 
         # An intake questionnaire (pasted WhatsApp message or its file) becomes a new client
         from .questionnaire_import import questionnaire_case
         data = questionnaire_case(content, questionnaire_file)
+        if data is not None:
+            # a new client: it starts with this computer's defaults (as one opened by "לקוח חדש")
+            from .preferences import seed_new_client
+            seed_new_client(data["input"])
         if data is not None and details:
             from .questionnaire_import import apply_details
             apply_details(data["input"], details)

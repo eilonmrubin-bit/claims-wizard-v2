@@ -101,3 +101,16 @@ def test_notice_law_default_range(tmp_path, monkeypatch):
         with pytest.raises(ValueError):
             preferences.save_preferences({"notice_law_default": bad})
     assert preferences.load_preferences()["notice_law_default"] == 7500
+
+
+def test_new_client_is_seeded_from_the_settings(tmp_path, monkeypatch):
+    # the settings seed a new client only; a value the client has is kept (user, 21.12.2026)
+    monkeypatch.setattr(preferences, "PREFS_FILE", tmp_path / "preferences.json")
+    preferences.save_preferences({"notice_law_default": 7500, "net_to_gross_default": "fixed_12"})
+    fresh = preferences.seed_new_client({"claim_document": {"manual_items": {"unpaid_wages": "100"}}})
+    assert fresh["claim_document"]["manual_items"] == {"unpaid_wages": "100", "notice_law": 7500}
+    assert fresh["personal_details"]["net_to_gross_method"] == "fixed_12"
+    kept = preferences.seed_new_client({"personal_details": {"net_to_gross_method": "brackets"},
+                                        "claim_document": {"manual_items": {"notice_law": 3000}}})
+    assert kept["claim_document"]["manual_items"]["notice_law"] == 3000
+    assert kept["personal_details"]["net_to_gross_method"] == "brackets"
