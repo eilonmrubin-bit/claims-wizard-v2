@@ -1,20 +1,20 @@
-"""Shared settings (הגדרות משותפות): the office details and document style the wizard keeps.
+"""Shared settings (הגדרות משותפות): the office details the wizard keeps.
 
 office.json in the hub folder:
 {
   "format": 1,
-  "office":    {"name", "address", "phone", "fax", "email", "lawyers": [{"name", "license"}]},
-  "documents": {"font", "font_size", "line_spacing", "align", "headings_bold"},
-  "wording_rules": ["...", ...]
+  "office":    {"name", "address", "phone", "fax", "email", "lawyers": [{"name", "license"}]}
 }
+
+The document style and wording rules sections were removed (user, 21.12.2026: nothing read
+them). Old files that still have them are read without them and lose them on the next save.
 
 With a shared clients folder on the office network (case_folder), office.json lives there, in
 the sub-folder ".office", so every office computer uses the same settings (user, 21.12.2026).
 Each computer keeps a copy in its own hub folder: read when the shared folder can't be reached.
 
-Only the keys below are kept; a missing or invalid value falls back to its default, so a
-tool can always rely on every key being there. The document style defaults are the
-user's (David 12, 1.5 spacing, justified, bold headings).
+Only the keys below are kept; a missing or invalid value falls back to its default, so every
+key is always there.
 """
 
 from __future__ import annotations
@@ -33,13 +33,6 @@ FORMAT = 1
 OFFICE_TEXT_FIELDS = ("name", "address", "phone", "fax", "email")
 MAX_TEXT = 300
 MAX_LAWYERS = 20
-MAX_RULES = 50
-MAX_RULE_TEXT = 500
-
-FONTS = ("David", "Frank Ruehl", "Arial", "Times New Roman", "Miriam", "Narkisim")
-FONT_SIZES = (10, 11, 12, 13, 14)
-LINE_SPACINGS = (1.0, 1.15, 1.5, 2.0)
-ALIGNS = ("justify", "right")
 
 DEFAULTS: dict[str, Any] = {
     "format": FORMAT,
@@ -51,22 +44,6 @@ DEFAULTS: dict[str, Any] = {
         "email": "",
         "lawyers": [],
     },
-    "documents": {
-        "font": "David",
-        "font_size": 12,
-        "line_spacing": 1.5,
-        "align": "justify",
-        "headings_bold": True,
-    },
-    # The user's standing rules for documents the tools write (from their decisions in the
-    # Claims Wizard project, 8.12-16.12.2026). Editable; a tool shows or follows them.
-    "wording_rules": [
-        "עברית רהוטה במשפטים מלאים, בלי קטעי משפט ובלי הסברים מיותרים.",
-        "מקורות משפטיים נכתבים בטקסט ההסבר בלבד, לא בתוך טבלאות.",
-        "תרגיל חישוב נכתב בשורה אחת, עם הסימן ÷ והסימן = בסופו.",
-        "הסימן ₪ נכתב משמאל לסכום.",
-        "תאריכים בתצוגה: DD.MM.YYYY.",
-    ],
 }
 
 _lock = threading.Lock()
@@ -120,18 +97,6 @@ def _text(value: Any, limit: int = MAX_TEXT) -> str | None:
     return value[:limit]
 
 
-def _choice(value: Any, allowed: tuple) -> Any:
-    for a in allowed:
-        # bool is an int subclass, and 12 == 12.0: compare type families explicitly
-        if isinstance(value, bool) != isinstance(a, bool):
-            continue
-        if isinstance(value, (int, float)) and isinstance(a, (int, float)) and value == a:
-            return a
-        if value == a:
-            return a
-    return None
-
-
 def _clean_office(raw: Any, base: dict) -> dict:
     office = copy.deepcopy(base)
     if not isinstance(raw, dict):
@@ -154,39 +119,11 @@ def _clean_office(raw: Any, base: dict) -> dict:
     return office
 
 
-def _clean_documents(raw: Any, base: dict) -> dict:
-    docs = copy.deepcopy(base)
-    if not isinstance(raw, dict):
-        return docs
-    for key, allowed in (("font", FONTS), ("font_size", FONT_SIZES),
-                         ("line_spacing", LINE_SPACINGS), ("align", ALIGNS),
-                         ("headings_bold", (True, False))):
-        if key in raw:
-            value = _choice(raw[key], allowed)
-            if value is not None:
-                docs[key] = value
-    return docs
-
-
-def _clean_rules(raw: Any, base: list) -> list:
-    if not isinstance(raw, list):
-        return list(base)
-    rules = []
-    for item in raw[:MAX_RULES]:
-        text = _text(item, MAX_RULE_TEXT)
-        if text:
-            rules.append(text)
-    return rules
-
-
 def _clean(raw: Any, base: dict) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     return {
         "format": FORMAT,
         "office": _clean_office(raw.get("office"), base["office"]),
-        "documents": _clean_documents(raw.get("documents"), base["documents"]),
-        "wording_rules": _clean_rules(raw.get("wording_rules"), base["wording_rules"])
-        if "wording_rules" in raw else list(base["wording_rules"]),
     }
 
 
@@ -196,14 +133,14 @@ def load_settings() -> dict:
 
 
 def save_settings(changes: dict) -> dict:
-    """Merge a partial update (whole sections: office / documents / wording_rules) and save.
+    """Merge a partial update (the office section) and save.
 
     Unknown top-level keys raise ValueError; invalid values inside a section are ignored
     (the old value stays), so one bad field never wipes the rest.
     """
     if not isinstance(changes, dict):
         raise ValueError("settings must be an object")
-    unknown = set(changes) - {"office", "documents", "wording_rules", "format"}
+    unknown = set(changes) - {"office", "format"}
     if unknown:
         raise ValueError(f"unknown settings: {sorted(unknown)}")
     with _lock:
@@ -211,10 +148,6 @@ def save_settings(changes: dict) -> dict:
         merged = dict(current)
         if "office" in changes:
             merged["office"] = _clean_office(changes["office"], current["office"])
-        if "documents" in changes:
-            merged["documents"] = _clean_documents(changes["documents"], current["documents"])
-        if "wording_rules" in changes:
-            merged["wording_rules"] = _clean_rules(changes["wording_rules"], current["wording_rules"])
         _write_settings(merged)
     return merged
 

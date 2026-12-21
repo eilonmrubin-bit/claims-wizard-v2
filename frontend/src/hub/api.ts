@@ -3,8 +3,6 @@
 export interface Lawyer { name: string; license: string }
 export interface SharedSettings {
   office: { name: string; address: string; phone: string; fax: string; email: string; lawyers: Lawyer[] };
-  documents: { font: string; font_size: number; line_spacing: number; align: 'justify' | 'right'; headings_bold: boolean };
-  wording_rules: string[];
 }
 export interface LibraryRoot { path: string; label: string; exists: boolean }
 export interface LibraryStatus {
