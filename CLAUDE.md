@@ -75,6 +75,7 @@
 | שער הכלים: הגדרות משותפות, מאגר וחיפוש, מדף כלים | `docs/skills/hub/SKILL.md` |
 | שאלון קליטה (דף השאלון, שמירה בדרייב, קליטה לאשף) | `docs/skills/intake-questionnaire/SKILL.md` |
 | כתב התביעה: עיצוב, מספור, הפניות ונוסח לפי התיק | `docs/skills/claim-export/SKILL.md` |
+| תצהירים: עדות ראשית וגילוי מסמכים, נוסח בגוף ראשון, אימות | `docs/skills/affidavit/SKILL.md` |
 
 ## פרונטאנד
 
