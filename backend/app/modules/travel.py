@@ -25,7 +25,6 @@ from app.ssot import (
     TravelData,
     TravelWeekDetail,
     TravelMonthlyBreakdown,
-    VisitGroup,
     total_nights,
     total_visits,
 )

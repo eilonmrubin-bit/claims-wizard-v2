@@ -151,46 +151,6 @@ def _m(x: float) -> str:
     return f"{x:,.2f}"
 
 
-def detail_lines(r: GrossUpRow) -> list[str]:
-    """The calculation of one row, from the net to the gross and back (user, 13.12.2026):
-    reg. 3(a) + First Schedule (the month × 12, the brackets, credit points, ÷ 12), NI, health, pension and the
-    reverse check. Shared by the claim and the results."""
-    lines = [
-        f"שכר נטו חודשי ששולם: {_m(r.net_month)} ₪.",
-        f"שכר ברוטו חודשי שנגזר ממנו (הכנסה חייבת במס): {_m(r.gross_month)} ₪; "
-        f"הכנסה שנתית לחישוב המס (× 12, תקנה 3(א) ותוספת א'): {_m(r.annual_income)} ₪.",
-    ]
-    parts = []
-    for b in r.brackets:
-        parts.append(f"{_m(b['income'])} × {pct(b['rate'])} = {_m(b['tax'])}")
-    lines.append(f"מס הכנסה לפי מדרגות המס לשנת {r.tax_year}: " + "; ".join(parts)
-                 + f"; סה\"כ {_m(r.annual_tax_before_credits)} ₪ לשנה.")
-    lines.append(
-        f"בניכוי נקודות זיכוי: {_num(r.credit_points)} × {_m(r.credit_point_value)} ₪ × 12 = {_m(r.annual_credit_points)} ₪, "
-        f"ובניכוי זיכוי של 35% מחלק העובד בהפרשות לפנסיה: {_m(r.annual_pension_credit)} ₪ לשנה.")
-    lines.append(
-        f"מס הכנסה לחודש: ({_m(r.annual_tax_before_credits)} − {_m(r.annual_credit_points)} − "
-        f"{_m(r.annual_pension_credit)}) ÷ 12 = {_m(r.income_tax)} ₪.")
-    ni = f"{_m(r.ni_reduced_part)} × {pct(r.ni_reduced_rate, 3)}"
-    if r.ni_full_part > 0:
-        ni += f" + {_m(r.ni_full_part)} × {pct(r.ni_full_rate, 3)}"
-    lines.append(f"דמי ביטוח לאומי (עד {_m(r.ni_threshold)} ₪ בשיעור מופחת): {ni} = {_m(r.national_insurance)} ₪.")
-    if r.health > 0 or r.residency == "resident":
-        h = f"{_m(r.ni_reduced_part)} × {pct(r.health_reduced_rate, 3)}"
-        if r.ni_full_part > 0:
-            h += f" + {_m(r.ni_full_part)} × {pct(r.health_full_rate, 3)}"
-        lines.append(f"דמי ביטוח בריאות: {h} = {_m(r.health)} ₪.")
-    else:
-        lines.append("דמי ביטוח בריאות: אין (התובע אינו תושב ישראל).")
-    lines.append(f"חלק העובד בהפרשות לפנסיה: {_m(r.gross_month)} × {pct(r.employee_pension_rate)} = "
-                 f"{_m(r.employee_pension)} ₪.")
-    lines.append(
-        f"בדיקה: {_m(r.gross_month)} (ברוטו) − {_m(r.income_tax)} (מס הכנסה) − {_m(r.national_insurance)} "
-        f"(ביטוח לאומי) − {_m(r.health)} (ביטוח בריאות) − {_m(r.employee_pension)} (חלק העובד בפנסיה) = "
-        f"{_m(r.check_net)} ₪ נטו, השווה לשכר הנטו ששולם.")
-    return lines
-
-
 def _num(x: float) -> str:
     return f"{x:.2f}".rstrip("0").rstrip(".")
 
@@ -272,7 +232,6 @@ def rate_tables(rows: list[GrossUpRow]) -> list[RateTable]:
                                   any(lo <= g and (hi is None or g < hi) for g in grosses)))
         first, last = min(r.first for r in rs), max(r.last for r in rs)
         span = month_txt(first) if first == last else f"{month_txt(first)}–{month_txt(last)}"
-        cp = top.credit_points
         pension = top.employee_pension_rate > 0
         note = credits_sentence(top.credit_points, pension, RESIDENCY.get(top.residency, top.residency))
         out.append(RateTable(f"מדרגות הניכויים - שנת המס {key[0]} (לתקופת {span})", bands, note, pension))

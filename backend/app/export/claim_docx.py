@@ -21,7 +21,6 @@ from __future__ import annotations
 from ..rights_order import RIGHTS_ORDER
 from . import claim_deductions
 
-from decimal import Decimal
 
 import copy
 import io
@@ -31,7 +30,6 @@ import xml.etree.ElementTree as ET
 from calendar import monthrange
 from collections import OrderedDict
 from datetime import date, timedelta
-from app.utils.employment_breaks import add_months
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
@@ -652,7 +650,6 @@ def first_rpr(p: ET.Element) -> ET.Element | None:
 # =============================================================================
 
 
-
 class Doc:
     def __init__(self, root: ET.Element):
         self.root = root
@@ -888,10 +885,6 @@ class Ctx:
             return self.manual[rid]
         return float(self.per_right.get(rid, {}).get("after_deductions") or 0)
 
-    def is_monthly_worker(self) -> bool:
-        """Paid a monthly salary (the last salary tier), as the notice law distinguishes."""
-        tiers = sorted((self.inp.get("salary_tiers") or []), key=lambda t: str(t.get("start") or ""))
-        return bool(tiers) and tiers[-1].get("type") == "monthly"
 
     def prior_notice_days(self) -> float | None:
         """Notice days by the Prior Notice Law 2001, section 3 (monthly worker), by completed
@@ -1349,24 +1342,6 @@ class Builder(PeriodSections, FrameworkSections):
             return "שנה אחת" if a == 1 else f"{a} שנים"
         return f"{a}-{b} שנים"
 
-    def _tier_sentence(self, rows: list[tuple[int, int, int]], lo: int, hi: int, unit: str) -> str | None:
-        """rows (min, max, days) → 'עובד בעל ותק של 1-2 שנים יהא זכאי ל-6 <unit>, עובד ... ל-8 ...'."""
-        rows = [r for r in rows if r[1] >= lo and r[0] <= hi]
-        merged: list[tuple[int, int, int]] = []
-        for a, b, days in rows:  # neighbouring rows with the same days read as one
-            if merged and merged[-1][2] == days and merged[-1][1] + 1 == a:
-                merged[-1] = (merged[-1][0], b, days)
-            else:
-                merged.append((a, b, days))
-        rows = merged
-        if not rows:
-            return None
-        word = self.SENIORITY_WORD.get(self.c.industry, "ותק")
-        parts = [f"עובד בעל {word} של {self._years_txt(a, b)}" + (" יהא זכאי" if i == 0 else "") + f" ל-{days} {unit}"
-                 for i, (a, b, days) in enumerate(rows)]
-        if len(parts) == 1:
-            return parts[0]
-        return ", ".join(parts[:-1]) + " ו" + parts[-1]
 
     def framework_extras(self, anchor: ET.Element, rpr: ET.Element | None) -> None:
         """The burden-of-proof paragraph closing the framework (user, 11.12.2026)."""
@@ -1781,11 +1756,6 @@ class Builder(PeriodSections, FrameworkSections):
             self.ot_salary_sentence(p, per_week)
         self.ot_wording(body)
 
-    # ------------------------------------------------------------------ overtime wording
-    @staticmethod
-    def _or_list(rates: list[float]) -> str:
-        ps = [pct(r) for r in sorted(set(round(x, 4) for x in rates))]
-        return ps[0] if len(ps) == 1 else ", ".join(ps[:-1]) + " או " + ps[-1]
 
     def ot_wording(self, body: list) -> None:
         """Overtime wording (user approved 12.12.2026 for every salary type): the hours not paid at
@@ -1847,8 +1817,6 @@ class Builder(PeriodSections, FrameworkSections):
         regular = [k for k in cats if not k[0] and k[2] <= 1 + 1e-9]
         ot = [k for k in cats if not k[0] and k[2] > 1 + 1e-9]
         rest = [k for k in cats if k[0]]
-        full = [k[2] for k in ot if k[1]]
-        prem = [k[3] for k in ot if not k[1]]
         # The entitlement in the user's wording (21.12.2026): "משכך, זכאי התובע להפרשי שכר בשיעור
         # תוספת התשלום המחויבת בחוק שעות עבודה ומנוחה (בין היתר גם בגין עבודה ביום המנוחה
         # השבועית)", "תוספת התשלום" underlined; where the base was not paid either, "שכר הבסיס"
@@ -2670,7 +2638,6 @@ class Builder(PeriodSections, FrameworkSections):
         """Why holidays are claimed (user, 12.12.2026): every industry, construction included, claims by
         the Hebrew calendar for want of an agreement (the "forced leave" sentence is gone), and a
         seven-day worker for every holiday. The days around a holiday always follow."""
-        c = self.c
         p = self.para_in(body, "פעילות הנתבעת נעשתה על פי לוח החגים")
         if p is None:
             return
@@ -3491,27 +3458,6 @@ class Builder(PeriodSections, FrameworkSections):
         dd.remove(*part)
         dd.insert_before(causes, part)
 
-    def _item_numbers(self) -> dict[int, int]:
-        """id(paragraph) → the number of the main list item it belongs to ("5." for item 5
-        and its sub-items), as Word numbers them: counting level-0 items of the main list."""
-        dd = self.doc
-        ref = dd.heading(HEADINGS["pension"])
-        npr = ref.find(f"{q('pPr')}/{q('numPr')}/{q('numId')}") if ref is not None else None
-        if npr is None:
-            return {}
-        main = npr.get(q("val"))
-        out, n = {}, 0
-        for b in dd.blocks:
-            if b.tag != q("p"):
-                out[id(b)] = n  # a table belongs to the item above it
-                continue
-            num = b.find(f"{q('pPr')}/{q('numPr')}")
-            if num is not None and num.find(q("numId")) is not None and num.find(q("numId")).get(q("val")) == main:
-                lvl = num.find(q("ilvl"))
-                if lvl is None or lvl.get(q("val")) == "0":
-                    n += 1
-            out[id(b)] = n
-        return out
 
     def merge_single_totals(self) -> None:
         """One calculation line: its amount is the cause's amount, so no 'סה"כ' line repeats it
@@ -4342,8 +4288,6 @@ class Builder(PeriodSections, FrameworkSections):
         return out.getvalue()
 
 
-
-
 # =============================================================================
 # Typos and style in the template and the generated text (user approved all 16, 12.12.2026).
 # Text only: the runs keep their formatting. Runs before the gender pass (masculine plaintiff,
@@ -4472,19 +4416,6 @@ def _under_roman(p: ET.Element) -> None:
             r.remove(tab)
 
 
-def align_wrapped(p: ET.Element) -> None:
-    """A calculation line that wraps: its lines start at the first line's indent (the calc
-    style indents only the first line, so a second line stood out of line)."""
-    ind = p.find(f"{q('pPr')}/{q('ind')}")
-    if ind is None:
-        return
-    first = int(ind.get(q("firstLine")) or 0)
-    start = int(ind.get(q("left")) or 0)
-    if first:
-        ind.set(q("left"), str(start + first))
-        ind.set(q("firstLine"), "0")
-
-
 def plain_tail(p: ET.Element, text: str) -> None:
     """Append text to the paragraph in its last run's font, never bold / underlined (the last run
     is often the emphasised amount)."""
@@ -4576,11 +4507,6 @@ def highlight_placeholders(root: ET.Element) -> int:
                 _add_highlight(nr)
             parent.insert(idx + k, nr)
     return count
-
-
-def build_claim_docx(ssot: dict) -> bytes:
-    """Fill the statement-of-claim template from a computed SSOT (as returned by /calculate)."""
-    return build_claim_docx_checked(ssot)[0]
 
 
 def doc_paragraphs(root: ET.Element) -> list[ET.Element]:

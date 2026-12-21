@@ -7,7 +7,6 @@ Gap > 3 hours = two separate shifts.
 
 from datetime import datetime, date, time, timedelta
 from decimal import Decimal
-from dataclasses import dataclass, field
 
 from ...ssot import DailyRecord, Shift, ShiftSegment, TimeRange
 
