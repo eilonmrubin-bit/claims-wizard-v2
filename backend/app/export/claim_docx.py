@@ -2505,10 +2505,22 @@ class Builder(PeriodSections, FrameworkSections):
                              "יום בחירה" + ("" if share >= 1 - 1e-9 else f" (חלק יחסי: {share:.2f})"), "", ""])
         if not rows:
             return None
-        # margin to margin, flush with the text on both sides (user, 15.12.2026)
-        from app.export.claim_docx_periods import TEXT_WIDTH
-        return self.build_table(["שנה", "החג", "תאריך", "יום בשבוע"],
-                                [1300, TEXT_WIDTH - 4700, 1900, 1500], rows)
+        # inside the text's margins on both sides, centred, every row on one line (user, 21.12.2026)
+        tbl = self.build_table(["שנה", "החג", "תאריך", "יום בשבוע"], [1000, 3000, 1500, 1400], rows)
+        tpr = tbl.find(q("tblPr"))
+        if tpr is not None:
+            ti = tpr.find(q("tblInd"))
+            if ti is not None:
+                tpr.remove(ti)
+            jc = tpr.find(q("jc"))
+            if jc is None:
+                jc = ET.Element(q("jc"))
+                after = [k for k, el in enumerate(tpr) if el.tag in (q("tblStyle"), q("tblpPr"), q("tblOverlap"),
+                                                                    q("bidiVisual"), q("tblStyleRowBandSize"),
+                                                                    q("tblStyleColBandSize"), q("tblW"))]
+                tpr.insert(after[-1] + 1 if after else 0, jc)
+            jc.set(q("val"), "center")
+        return tbl
 
     def holidays_check_sentence(self, per_year: list[dict], due: float) -> str:
         """ "מבדיקה שערך התובע בלוח השנה העברי עולה כי במהלך התקופה הרלוונטית זכאי הוא ל-X ימי חג
