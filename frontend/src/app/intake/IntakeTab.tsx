@@ -7,6 +7,7 @@ import { HelpLabel } from '../../components/Help';
 import { sectionHelp } from '../../helpTexts';
 import { formatDate } from '../../results/format';
 import { readIntake, SOURCE_LABELS, topicLabel } from './intake';
+import QuestionnaireGaps from './QuestionnaireGaps';
 
 const box = (bg: string, border: string) => ({
   background: bg, borderInlineStart: `4px solid ${border}`, borderRadius: 4, padding: '8px 12px', marginBottom: 8,
@@ -24,7 +25,7 @@ function Section({ title, empty, children }: { title: string; empty: string; chi
 const Topic = ({ topic }: { topic?: string }) =>
   topic ? <b>{topicLabel(topic)}: </b> : null;
 
-export default function IntakeTab({ intake }: { intake: unknown }) {
+export default function IntakeTab({ intake, caseId, name = '' }: { intake: unknown; caseId?: string | null; name?: string }) {
   const data = readIntake(intake);
   if (!data) return null;
   const collected = data.collected_at ? formatDate(data.collected_at.slice(0, 10)) : null;
@@ -40,6 +41,10 @@ export default function IntakeTab({ intake }: { intake: unknown }) {
           {source && <>מקור: {source}. </>}
           {collected && <>תאריך האיסוף: {collected}</>}
         </p>
+      )}
+
+      {caseId && (intake as { questionnaire?: unknown } | null)?.questionnaire != null && (
+        <QuestionnaireGaps caseId={caseId} name={name} />
       )}
 
       <Section title="דגלים" empty="אין דגלים.">

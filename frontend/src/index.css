@@ -3373,3 +3373,8 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .questionnaire-inbox-new { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .questionnaire-inbox-handover { font-size: 0.85em; padding: 0 6px; border-radius: 4px; background: #fdf3c4; color: #6b5200; }
 .questionnaire-send-row { display: flex; gap: 8px; margin-top: 8px; }
+.questionnaire-inbox-heading { margin: 12px 0 4px; }
+.questionnaire-changes { list-style: none; padding: 0; margin: 0; }
+.questionnaire-changes li { padding: 6px 0; border-bottom: 1px solid var(--ant-color-border-secondary, #eee); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.questionnaire-change-values { display: flex; flex-direction: column; padding-inline-start: 24px; width: 100%; }
+.questionnaire-change-old { color: var(--ant-color-text-secondary, #777); }
