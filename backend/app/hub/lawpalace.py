@@ -396,3 +396,195 @@ def _run_powershell_obj(exe: str, script: Path, job: Path) -> dict:
     except (OSError, subprocess.TimeoutExpired, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
+
+
+# ---- names of the DOC folders (for the library search) --------------------------
+#
+# The DOC folders are named by number (Docs\DOC01234), so a search by a client's name cannot
+# find them by folder name. OFFICE.MDB holds the numbers (verified in the office's structure
+# report, 20.12.2026):
+#   CLIENT.ClientID = the DOC folder number (1,519 of 1,545 folders), F_NAME + L_NAME = name,
+#   NUM = the client number shown in היכל המשפט.
+#   TIK26..TIK32 = the cases (one table per case type): ClientID, NUM (the sub-folder),
+#   F_NAME + L_NAME (case name), DOCSDIR (the case folder), CaseDisplayIdentifier (court number).
+#   MTIK: ID (case type code = the TIKnn number and the type folder) and TEUR (type name).
+# Only these columns are read: no ID numbers, addresses, phones or remarks. The values are kept
+# in the local library (library.sqlite) for the search, and never sent anywhere.
+
+_TABLES_SCRIPT = r"""
+param([string]$JobFile)
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$job = Get-Content -Raw -Encoding UTF8 $JobFile | ConvertFrom-Json
+$providers = @('Microsoft.ACE.OLEDB.16.0', 'Microsoft.ACE.OLEDB.12.0', 'Microsoft.Jet.OLEDB.4.0')
+$out = [ordered]@{ provider = $null; error = $null; tables = @{} }
+$conn = $null
+foreach ($p in $providers) {
+  try {
+    $conn = New-Object System.Data.OleDb.OleDbConnection("Provider=$p;Data Source=$($job.copy);Mode=Read;Persist Security Info=False")
+    $conn.Open(); $out.provider = $p; break
+  } catch { $out.error = $_.Exception.Message; $conn = $null }
+}
+if ($conn -ne $null) {
+  $out.error = $null
+  try {
+    $names = $conn.GetSchema('Tables') | Where-Object { $_.TABLE_TYPE -eq 'TABLE' } | ForEach-Object { [string]$_.TABLE_NAME }
+    foreach ($t in $names) {
+      $spec = $null
+      foreach ($sp in $job.specs) { if ($t -match $sp.table) { $spec = $sp; break } }
+      if ($spec -eq $null) { continue }
+      $rows = @()
+      try {
+        $cmd = $conn.CreateCommand(); $cmd.CommandText = "SELECT * FROM [$t]"
+        $r = $cmd.ExecuteReader()
+        while ($r.Read()) {
+          $row = @{}
+          for ($i = 0; $i -lt $r.FieldCount; $i++) {
+            $n = $r.GetName($i)
+            if ($n -match $spec.columns -and -not $r.IsDBNull($i)) { $row[$n] = [string]$r.GetValue($i) }
+          }
+          $rows += $row
+        }
+        $r.Close()
+      } catch { $rows = @() }
+      $out.tables[$t] = $rows
+    }
+  } catch { $out.error = $_.Exception.Message } finally { $conn.Close() }
+}
+[Console]::Out.Write((ConvertTo-Json -InputObject $out -Depth 5 -Compress))
+"""
+
+# Per table, the only columns read (ID is read only in MTIK, where it is the case type code;
+# in CLIENT and TIKnn it is an ID number and is never read).
+_LABEL_SPECS = [
+    {"table": r"(?i)^CLIENT$", "columns": r"(?i)^(ClientID|NUM|F_NAME|L_NAME)$"},
+    {"table": r"(?i)^TIK\d+$", "columns": r"(?i)^(ClientID|NUM|F_NAME|L_NAME|DOCSDIR|CaseDisplayIdentifier)$"},
+    {"table": r"(?i)^MTIK$", "columns": r"(?i)^(ID|TEUR)$"},
+]
+_CASE_TABLE = re.compile(r"(?i)^TIK(\d+)$")
+_DOCSDIR = re.compile(r"(?i)DOC0*(\d+)[\\/]+([^\\/]+)[\\/]+([^\\/]+)")
+_labels_cache: dict[str, Any] = {}
+
+
+def _text(row: dict, *cols: str) -> str:
+    """The row's value for the first column found (column names compared without case)."""
+    low = {str(k).lower(): v for k, v in row.items()} if isinstance(row, dict) else {}
+    for c in cols:
+        v = low.get(c.lower())
+        if v is not None and str(v).strip():
+            return " ".join(str(v).split())
+    return ""
+
+
+def _number(value: str) -> int | None:
+    digits = re.sub(r"\D", "", value or "")
+    return int(digits) if digits else None
+
+
+def _full_name(row: dict) -> str:
+    return " ".join(x for x in (_text(row, "F_NAME"), _text(row, "L_NAME")) if x)
+
+
+def build_labels(root: Path, tables: dict[str, list[dict]]) -> list[dict]:
+    """The names of the DOC folders that exist under root\\Docs.
+
+    One entry per client folder (DOC<ClientID>) and per case folder (DOC<ClientID>\\<type>\\<NUM>):
+    {"path", "client", "client_number", "case", "case_type", "court_case"}. Folders that are not
+    on disk are left out.
+    """
+    docs = root / "Docs"
+    if not docs.is_dir():
+        return []
+    doc_dirs: dict[int, Path] = {}
+    for p in docs.iterdir():
+        m = _DOC_FOLDER.match(p.name)
+        if m and p.is_dir():
+            doc_dirs.setdefault(int(m.group(1)), p)
+    by_upper = {str(k).upper(): v for k, v in tables.items()}
+    types = {}
+    for row in by_upper.get("MTIK") or []:
+        code = _number(_text(row, "ID"))
+        if code is not None and _text(row, "TEUR"):
+            types[code] = _text(row, "TEUR")
+    out: list[dict] = []
+    clients: dict[int, dict] = {}
+    for row in by_upper.get("CLIENT") or []:
+        number = _number(_text(row, "ClientID"))
+        name = _full_name(row)
+        if number is None or number not in doc_dirs or not name:
+            continue
+        entry = {"path": str(doc_dirs[number]), "client": name, "client_number": _text(row, "NUM"),
+                 "case": "", "case_type": "", "court_case": ""}
+        clients[number] = entry
+        out.append(entry)
+    seen = {e["path"] for e in out}
+    for table, rows in by_upper.items():
+        m = _CASE_TABLE.match(table)
+        if not m:
+            continue
+        type_code = m.group(1)
+        for row in rows or []:
+            number = _number(_text(row, "ClientID"))
+            path = None
+            found = _DOCSDIR.search(_text(row, "DOCSDIR"))
+            if found and int(found.group(1)) in doc_dirs:
+                number = int(found.group(1))
+                path = doc_dirs[number] / found.group(2) / found.group(3)
+            elif number in doc_dirs and _text(row, "NUM"):
+                path = doc_dirs[number] / type_code / _text(row, "NUM")
+            if path is None or not path.is_dir() or str(path) in seen:
+                continue
+            client = clients.get(number)
+            seen.add(str(path))
+            out.append({
+                "path": str(path), "client": client["client"] if client else "",
+                "client_number": client["client_number"] if client else "",
+                "case": _full_name(row), "case_type": types.get(int(type_code), ""),
+                "court_case": _text(row, "CaseDisplayIdentifier"),
+            })
+    return out
+
+
+def folder_labels(folder: str | None = None,
+                  runner: Callable[[str, Path, Path], dict] | None = None) -> list[dict]:
+    """build_labels() from a temporary copy of OFFICE.MDB. Empty when the folder or its database
+    is missing, or off Windows. Cached until the database file changes."""
+    if sys.platform != "win32" and runner is None:
+        return []
+    root = Path(folder or get_path())
+    db = next((p for p in (find_databases(root) if root.is_dir() else []) if p.name.upper() == CLIENT_DB), None)
+    if db is None:
+        return []
+    stamp = f"{db}|{db.stat().st_mtime_ns}|{db.stat().st_size}"
+    if _labels_cache.get("stamp") == stamp:
+        return _labels_cache["labels"]
+    runner = runner or _run_powershell_obj
+    temp = ensure_hub_dir() / "lp-labels"
+    shutil.rmtree(temp, ignore_errors=True)
+    temp.mkdir(parents=True)
+    try:
+        copy = temp / db.name
+        shutil.copyfile(db, copy)  # read only from the original; the copy is ours
+        script = temp / "labels.ps1"
+        script.write_text(_TABLES_SCRIPT, encoding="utf-8-sig")
+        job = temp / "job.json"
+        job.write_text(json.dumps({"copy": str(copy), "specs": _LABEL_SPECS},
+                                  ensure_ascii=False), encoding="utf-8")
+        result = runner(_POWERSHELL_64, script, job)
+        if result.get("provider") is None and (runner is not _run_powershell_obj or Path(_POWERSHELL_32).exists()):
+            result = runner(_POWERSHELL_32, script, job)
+    finally:
+        shutil.rmtree(temp, ignore_errors=True)
+    tables = result.get("tables") if isinstance(result.get("tables"), dict) else {}
+    # ConvertTo-Json writes a table of one row as an object, not a list
+    tables = {k: (v if isinstance(v, list) else [v]) for k, v in tables.items() if v}
+    labels = build_labels(root, tables)
+    if result.get("provider") is not None:
+        _labels_cache.update(stamp=stamp, labels=labels)
+    return labels
+
+
+def docs_folder(folder: str | None = None) -> Path | None:
+    """root\\Docs when it is there (the folder the library reads for היכל המשפט)."""
+    docs = Path(folder or get_path()) / "Docs"
+    return docs if docs.is_dir() else None
