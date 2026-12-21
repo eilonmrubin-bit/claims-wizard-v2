@@ -2483,3 +2483,23 @@ class TestContributionMonthsFollowEligibility:
         amount = float(pension.split(" = ")[1].split(" ₪")[0].replace(",", ""))
         per = next(r for r in ssot["claim_summary"]["per_right"] if r["right_id"] == "pension")
         assert abs(amount - per["after_deductions"]) < 0.01
+
+
+def test_hours_full_version_paragraph():
+    """צופאן (21.12.2026): the client's full version of his hours, entered on its low side, is
+    stated after the hours detail; nothing else changes (and no paragraph when empty)."""
+    from tests.test_claim_consistency import _calc, _paras
+    from tests.qa_cases import REGRESSION_CASES
+    from app.export.claim_docx import build_claim_docx_checked
+    case = dict(next(c for c in REGRESSION_CASES if c["case_metadata"]["case_name"] == "employment length: two salary periods"))
+    plain = _paras(build_claim_docx_checked(_calc(case))[0])
+    assert not any(p.startswith("יצוין, כי לגרסת התובע") for p in plain)
+    case["claim_document"] = {**case["claim_document"],
+                              "hours_full_version": "לכל הפחות 1-2 ימים בשבוע עבד עד השעה 20:00-22:00."}
+    paras = _paras(build_claim_docx_checked(_calc(case))[0])
+    want = ("יצוין, כי לגרסת התובע, לכל הפחות 1-2 ימים בשבוע עבד עד השעה 20:00-22:00. לצרכי התביעה חושבו "
+            "זכויות התובע על הצד הנמוך, על בסיס שעות העבודה המפורטות לעיל.")
+    assert want in paras
+    i = paras.index(want)
+    assert paras[i - 1].startswith(("כך למעשה ביצע התובע", "ככלל, עבד התובע"))
+    assert len(paras) == len(plain) + 1

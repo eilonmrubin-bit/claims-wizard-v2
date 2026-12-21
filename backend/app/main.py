@@ -355,6 +355,7 @@ def _parse_claim_document(raw: Any):
         work_conditions=text("work_conditions"),
         additional_facts=text("additional_facts"),
         termination_details=text("termination_details"),
+        hours_full_version=text("hours_full_version"),
         plaintiff_gender="female" if raw.get("plaintiff_gender") == "female" else "male",
         defendant_gender=raw.get("defendant_gender") if raw.get("defendant_gender") in ("male", "female") else None,
         work_permit=raw.get("work_permit") if raw.get("work_permit") in ("with", "without", "bought") else None,

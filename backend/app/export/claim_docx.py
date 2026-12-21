@@ -1442,6 +1442,32 @@ class Builder(PeriodSections, FrameworkSections):
         self.termination_facts()
         self.fact_text("נסיבות הפסקת העבודה", c.cd.get("termination_details"))
 
+    def hours_version(self) -> None:
+        """The plaintiff's full version of his hours when the hours entered are its low side (user,
+        21.12.2026, צופאן: "לפחות 1-2 ימים בשבוע עד 20:00-22:00", entered as one long day to 20:00):
+        a paragraph after the hours detail, "יצוין, כי לגרסת התובע, ... לצרכי התביעה חושבו זכויות
+        התובע על הצד הנמוך, על בסיס שעות העבודה המפורטות לעיל." Empty field = no paragraph."""
+        text = " ".join(ln.strip() for ln in (self.c.cd.get("hours_full_version") or "").splitlines() if ln.strip())
+        text = re.sub(r'(\d) ?ש["״]ח', r"\1 ₪", text).rstrip(" .;,")
+        if not text:
+            return
+        dd = self.doc
+        proto = dd.starts("ככלל, עבד התובע") or dd.starts("שעות עבודתו של התובע השתנו") \
+            or dd.starts("תנאי עבודתו של התובע השתנו")
+        if proto is None:
+            return
+        # after the hours detail: its last item ("כך למעשה ביצע התובע ..."), else the lead itself
+        stop = ("כך למעשה ביצע התובע", "על בסיס היקף עבודתו", "[פירוט עובדתי", "הפסקת העבודה")
+        x = dd.find(lambda t: t.startswith(stop), start=proto)
+        anchor = x if x is not None and ptext(x).strip().startswith(stop[0]) else proto
+        sentence = (f"יצוין, כי לגרסת התובע, {text}. לצרכי התביעה חושבו זכויות התובע על הצד הנמוך, "
+                    "על בסיס שעות העבודה המפורטות לעיל.")
+        para = clone_para(proto, [(sentence, first_rpr(proto))])
+        lvl = para.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
+        if lvl is not None:
+            lvl.set(q("val"), "0")
+        dd.insert_after(anchor, [para])
+
     def termination_facts(self) -> None:
         """Termination circumstances (user, 11.12.2026): a work permit cancelled by the war when the
         employment ended in October 2023 and the plaintiff was fired; and always a yellow
@@ -4244,6 +4270,7 @@ class Builder(PeriodSections, FrameworkSections):
         self.manual_sections()
         self.no_payment_lines()
         self.scope_section()
+        self.hours_version()  # after the job scope, which is also inserted right after the hours detail
         self.move_dismissal_last()
         self.move_framework()
         parties = claim_defendants.defendants(self.c.inp)
