@@ -1211,7 +1211,7 @@ class TestSeveranceGeneral:
         assert sec[1] == "כמפורט לעיל, התפטר התובע בדין מפוטר בנסיבות המזכות אותו על פי דין בפיצויי פיטורים מלאים."
         # the determining wage, how it was set, and wage * years * job scope (user, 17.12.2026)
         assert sec[2].startswith("שכרו החודשי האחרון של התובע עמד על 5,367.94 ₪ ברוטו ומשכך, זכאי הוא")
-        assert sec[2].endswith("(שכר קובע * שנות עבודה * היקף משרה):")
+        assert re.search(r"לקבלת פיצויים בשיעור [\d,.]+ ₪ כדלהלן:$", sec[2])
         # how the determining wage was reached, in the line itself (user, 17.12.2026)
         assert re.fullmatch(r"5,367\.94 ₪ \(ממוצע השכר החודשי ב-12 החודשים האחרונים: \(.+\) ÷ 12\) \* 8\.333 שנים "
                             r"\* 100% = 44,731\.02 ₪ בתוספת ריבית והצמדה כדין ו/או הלנת פיצויי פיטורים\.", sec[3]), sec[3]

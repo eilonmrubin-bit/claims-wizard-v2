@@ -1954,8 +1954,10 @@ class Builder(PeriodSections, FrameworkSections):
             ylines.append(self.calc_line(f'סה"כ: {money(full_total)} ₪'))
         ylines[-1].append(make_run(self.rpr_calc, "." if ded > 0.005 else " בתוספת ריבית והצמדה כדין."))
         new = [clone_para(p_years, [(f"כמפורט לעיל, {how} בנסיבות המזכות אותו על פי דין בפיצויי פיטורים מלאים.", rpr)]),
+               # the amount, then the calculation below (user, 21.12.2026)
                clone_para(p_years, [(f"שכרו החודשי האחרון של התובע עמד על {money(last)} ₪ ברוטו ומשכך, זכאי הוא בהתאם לחוק פיצויי פיטורים "
-                                     "לקבלת פיצויים בשיעור (שכר קובע * שנות עבודה * היקף משרה):", rpr)]),
+                                     "לקבלת פיצויים בשיעור ", rpr), (f"{money(full_total)} ₪", self.rpr_item_em),
+                                    (" כדלהלן:", rpr)]),
                *ylines]
         self.doc.insert_after(p_full, new)
         for p in (p_years, p_base, p_full):
