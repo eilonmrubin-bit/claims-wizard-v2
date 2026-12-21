@@ -24,7 +24,12 @@ if TYPE_CHECKING:  # pragma: no cover
 TEXT_WIDTH = 8306  # A4 (11906) less the template's margins (1800 + 1800), twips
 TABLE_INDENT = 0  # margin to margin: room for the hours column
 # User's wording, 12.12.2026: "רבות" only above 5 overtime hours a week on average (not inclusive)
-TAIL = "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות{many} במהלך חודשי עבודתו, {paid}."
+TAIL = "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות{many} במהלך חודשי עבודתו{avgs} {paid}."
+# the overtime hours a month and their split by rate, between dashes after "במהלך חודשי עבודתו"
+# (user approved 21.12.2026; moved here from the overtime cause's opening sentence)
+OT_RATES = (("non_rest_ot_tier1_hours", "שעות בשיעור 125%"), ("non_rest_ot_tier2_hours", "שעות בשיעור 150%"),
+            ("rest_window_ot_tier1_hours", "שעות נוספות ביום המנוחה בשיעור 175%"),
+            ("rest_window_ot_tier2_hours", "שעות נוספות ביום המנוחה בשיעור 200%"))
 # what was not paid for the overtime hours, by how the wage was set (user, 21.12.2026): an hourly
 # wage paid every hour at the base rate; a global (monthly, or daily / per shift marked global) wage
 # paid neither the base nor the premium for the hours beyond it
@@ -259,7 +264,34 @@ class PeriodSections:
             worked.add(sh.get("assigned_week"))
             hours += float(sh.get("ot_tier1_hours") or 0) + float(sh.get("ot_tier2_hours") or 0)
         many = bool(worked) and hours / len(worked) > MANY_OT_WEEKLY + 1e-9
-        return TAIL.format(many=" רבות" if many else "", paid=OT_NOT_PAID[self.wage_kind()])
+        avgs = self.ot_averages()
+        return TAIL.format(many=" רבות" if many else "", avgs=f" – {avgs} –" if avgs else ",",
+                           paid=OT_NOT_PAID[self.wage_kind()])
+
+    def ot_averages(self) -> str:
+        """"בממוצע כ-121.4 שעות נוספות בחודש, מתוכן כ-50.67 שעות בשיעור 125%, כ-65.82 שעות בשיעור
+        150% וכ-4.88 שעות נוספות ביום המנוחה בשיעור 200%" (user approved 21.12.2026). The same
+        average as the Excel's "ממוצע שעות חודשי" sheet: each month's hours × its share inside
+        the claim period, over the weight of the months that have overtime. Each rate the same way."""
+        mh = self.c.monthly_hours()
+        avg, weight = float(mh.get("avg_ot_hours") or 0), float(mh.get("ot_weight_total") or 0)
+        if avg < 0.05 or weight <= 0:
+            return ""
+        share = {tuple(r["month"]): float(r.get("claim_share") or 0) for r in mh.get("months") or []}
+        tot = {k: 0.0 for k, _ in OT_RATES}
+        for sh in self.c.s.get("shifts") or []:
+            day = sh.get("assigned_day")
+            if not day:
+                continue
+            day = day if isinstance(day, date) else date.fromisoformat(str(day)[:10])
+            f = share.get((day.year, day.month), 0.0)
+            for k in tot:
+                tot[k] += float(sh.get(k) or 0) * f
+        parts = [f"{approx(v / weight, 2)} {label}" for k, label in OT_RATES if (v := tot[k]) / weight >= 0.005]
+        head = f"בממוצע {approx(avg, 1)} שעות נוספות בחודש"
+        if len(parts) < 2:
+            return head
+        return f"{head}, מתוכן {', '.join(parts[:-1])} ו{parts[-1]}"
 
     def wage_kind(self) -> str:
         """"global" when every salary tier is global (monthly, or daily / per shift marked
@@ -720,6 +752,7 @@ class PeriodSections:
     def wage_block(self) -> tuple[str, list[str]] | None:
         """The lead-in and one item per run of months: "בחודשים 07.2022–11.2022 – שכר שעתי: ...;
         שכר יומי: 9.5 שעות * 41.869 ₪ = 397.76 ₪; שכר יסוד חודשי: 182 שעות * 41.869 ₪ = 7,620.19 ₪"."""
+        from app.export.claim_salary import E
         runs = self.wage_runs()
         if not runs:
             return None
@@ -734,7 +767,8 @@ class PeriodSections:
             # grossed up by tax brackets (user, 21.12.2026)
             lead = ("לפיכך (ובכפוף לשינויי מדרגות המס הרלוונטיים לתקופת עבודת התובע) עמד שכרו של התובע ברוטו, "
                     "שעליו מבוססת התביעה, כדלהלן:")
-            return lead, [f"{self.run_name(x)} – {self.compact_gross(x['rec'])}" + (";" if k < len(runs) - 1 else ".")
+            # the period's name bold + underlined, then ":" (user, 21.12.2026, on a real claim)
+            return lead, [f"{E(self.run_name(x))}: {self.compact_gross(x['rec'])}" + (";" if k < len(runs) - 1 else ".")
                           for k, x in enumerate(runs)]
         if len(runs) == 1:
             return lead[:-len("כדלהלן:")] + "כדלהלן:" + (lambda t: t if t.startswith("\n") else " " + t)(self.wage_text(runs[0]["rec"])) + ".", []
@@ -784,7 +818,8 @@ class PeriodSections:
         parts = [(g.get("income_tax"), "מס הכנסה"), (g.get("national_insurance"), "ביטוח לאומי"),
                  (g.get("health"), "ביטוח בריאות"), (g.get("employee_pension"), "חלק העובד בפנסיה")]
         cuts = "".join(f" - {money(float(v))} ₪ {w}" for v, w in parts if v is not None and float(v) > 0)
-        vals = [f"{money(gross_m)} ₪ ברוטו לחודש לאחר גילום ({money(gross_m)} ₪{cuts} = {money(net_m)} ₪ נטו)"]
+        # the monthly gross right after the period's name, bold + underlined (user, 21.12.2026)
+        vals = [f"{E(money(gross_m) + ' ₪ ברוטו')} לחודש לאחר גילום ({money(gross_m)} ₪{cuts} = {money(net_m)} ₪ נטו)"]
         ratio = f"{money(gross_m)} ₪ ÷ {money(net_m)} ₪"
         if typ == "hourly":
             vals.append(f"{E(h + ' ₪')} ברוטו לשעה ({hourly_txt(amt)} ₪ * {ratio})")
