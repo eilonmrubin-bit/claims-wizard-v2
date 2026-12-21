@@ -424,3 +424,20 @@ def test_staffer_sleep_in_her_file_is_shown():
     from app.questionnaire_waiting import sleep_of
     assert sleep_of("x.txt", {"a": {}, "sleep": {"at": "2026-12-21T10:00:00Z", "reason": "תלושים"}}) == {
         "at": "2026-12-21", "reason": "תלושים", "by": "staff"}
+
+
+def test_intake_folder_is_found_without_settings(tmp_path, monkeypatch):
+    """User 21.12.2026: no trip to Settings; the wizard finds "תיקים חדשים להכנה" in the synced
+    Drive by itself and remembers it."""
+    from app import questionnaire_inbox
+    monkeypatch.setenv("CLAIMS_WIZARD_HUB_DIR", str(tmp_path / "hub"))
+    drive = tmp_path / "G" / "האחסון שלי"
+    folder = drive / "משרד" / "קליטה" / questionnaire_inbox.FOLDER_NAME
+    (folder / "לקוח").mkdir(parents=True)
+    (folder / "לקוח" / "לקוח - שאלון קליטה.txt").write_text(message(ANSWERS), encoding="utf-8")
+    assert questionnaire_inbox.detect([tmp_path / "nothing", drive]) == str(folder)
+    monkeypatch.setattr(questionnaire_inbox, "_drive_roots", lambda: [drive])
+    monkeypatch.setattr(questionnaire_inbox, "_detect_tried", False)
+    listed = TestClient(app).get("/questionnaires/inbox").json()
+    assert listed["path"] == str(folder) and listed["exists"] and questionnaire_inbox.get_path() == str(folder)
+    assert listed["items"][0]["brief"] == "בנייה, 2022 עד 2025"
