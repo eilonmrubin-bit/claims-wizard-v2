@@ -172,7 +172,9 @@ export default function LibrarySearchDialog({ open, onClose, onOpenClient }: Pro
                     <FolderOutlined />
                     <span className="library-hit-main">
                       <span className="library-hit-title">{h.title}</span>
+                      {h.subtitle && <span className="library-hit-sub">{h.subtitle}</span>}
                       <span className="library-hit-sub">
+                        {h.source === 'lawpalace' && 'היכל המשפט · '}
                         {scope === 'industry' ? 'מסמכים תואמים' : 'מסמכים'}: {(h.documents ?? 0).toLocaleString('he-IL')}
                         {h.terms && h.terms.length > 0 && ` · ${h.terms.join(', ')}`}
                       </span>
@@ -199,6 +201,7 @@ export default function LibrarySearchDialog({ open, onClose, onOpenClient }: Pro
                         {h.ext ? h.title.slice(0, -(h.ext.length + 1)) : h.title}
                         {h.ext && <span className="library-hit-ext" dir="ltr">{h.ext.toUpperCase()}</span>}
                       </span>
+                      {h.case && <span className="library-hit-sub">{h.case}</span>}
                       {h.snippet && (
                         <span className="library-hit-snippet">
                           {snippetParts(h.snippet, marks).map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>))}
@@ -222,7 +225,8 @@ export default function LibrarySearchDialog({ open, onClose, onOpenClient }: Pro
           <span>
             {status.running
               ? 'המאגר מתעדכן…'
-              : `לקוחות במאגר: ${status.clients.toLocaleString('he-IL')}. מסמכים: ${status.documents.toLocaleString('he-IL')}.`}
+              : `לקוחות במאגר: ${status.clients.toLocaleString('he-IL')}. מסמכים: ${status.documents.toLocaleString('he-IL')}.`
+                + (status.lawpalace_clients ? ` לקוחות מהיכל המשפט: ${status.lawpalace_clients.toLocaleString('he-IL')}.` : '')}
             {!status.running && status.last_indexed && ` עודכן ב-${displayDate(status.last_indexed)}.`}
           </span>
         ) : <span />}
