@@ -19,6 +19,7 @@
 
 from __future__ import annotations
 from ..rights_order import RIGHTS_ORDER
+from . import claim_deductions
 
 from decimal import Decimal
 
@@ -83,6 +84,7 @@ RIGHT_LABELS = {
     "holidays": ("גמול מלא בגין ימי חג", "דמי חגים"),
     "travel": ("החזר הוצאות נסיעה", "דמי נסיעות"),
     "salary_completion": ("השלמה לשכר מינימום", "השלמה לשכר מינימום"),
+    "unlawful_deductions": ("השלמת שכר בגין ניכויים שלא כדין", "ניכויים שלא כדין"),
     "meal_allowance": ('אש"ל', 'אש"ל'),
     "seniority_bonus": ("תוספת ותק", "תוספת ותק"),
     "annual_grant": ("מענק שנתי", "מענק שנתי"),
@@ -93,6 +95,8 @@ RIGHT_LABELS = {
 }
 # סדר הרכיבים בסיכום ובמהות התביעה (כמו בתבנית)
 SUMMARY_ORDER = RIGHTS_ORDER
+# Wage completions: one line in the summary (user, 21.12.2026)
+WAGE_COMPLETION = ("unpaid_wages", "salary_completion", "unlawful_deductions")
 MANUAL_IDS = ["unpaid_wages", "prior_notice", "unlawful_dismissal", "section_26", "notice_law"]
 # Default amounts when the component is included and no amount was typed (user, 10.12.2026)
 MANUAL_DEFAULTS = {"section_26": 5000.0, "notice_law": 15000.0, "unlawful_dismissal": 5000.0}
@@ -828,6 +832,8 @@ class Ctx:
         return bool(r and r.get("show") and float(r.get("after_deductions") or 0) > 0)
 
     def amount(self, rid: str) -> float:
+        if rid == claim_deductions.RID:
+            return self.deduction_total()
         if rid in self.manual:
             return self.manual[rid]
         return float(self.per_right.get(rid, {}).get("after_deductions") or 0)
@@ -860,7 +866,22 @@ class Ctx:
         return float(pm[-1].get("salary_monthly") or 0) if pm else 0.0
 
     def included(self) -> list[str]:
-        return [rid for rid in SUMMARY_ORDER if (rid in self.manual) or (rid not in MANUAL_IDS and self.claimed(rid))]
+        out = [rid for rid in SUMMARY_ORDER if (rid in self.manual) or (rid not in MANUAL_IDS and self.claimed(rid))]
+        if self.deduction_total() > 0.005:  # after the minimum-wage completion (user, 21.12.2026)
+            rank = RIGHTS_ORDER.index("salary_completion")
+            at = sum(1 for r in out if RIGHTS_ORDER.index(r) <= rank)
+            out.insert(at, claim_deductions.RID)
+        return out
+
+    def deduction_months(self) -> list[tuple[tuple[int, int], float]]:
+        """The months of the unlawful deduction (permit cost) and the share of each that is not
+        time-barred; the barred months are left out (the claim speaks only of the rest)."""
+        if not hasattr(self, "_ded_months"):
+            self._ded_months = [(m, f) for m in claim_deductions.months(self.s) if (f := self.mfrac(m)) > 0]
+        return self._ded_months
+
+    def deduction_total(self) -> float:
+        return claim_deductions.monthly_amount(self.s) * sum(f for _, f in self.deduction_months())
 
     def total(self) -> float:
         return sum(self.amount(rid) for rid in self.included())
@@ -1484,6 +1505,12 @@ class Builder(PeriodSections, FrameworkSections):
                      # a permit bought from a third party (user, 15.12.2026)
                      "bought": "באישור עבודה שרכש בכספו מצד שלישי, ולא באישור עבודה מטעם הנתבעת"}.get(
                       permit or "", "[באישור עבודה מטעם הנתבעת / ללא אישור עבודה]") + ".")]
+        ded = claim_deductions.months(c.s)
+        if ded:  # the permit cost taken from the wage (user, 21.12.2026); the cause cites it
+            span = (f"בחודש {ym(ded[0])}" if len(ded) == 1 else
+                    f"במהלך התקופה שמחודש {ym(ded[0])} ועד לחודש {ym(ded[-1])}")
+            lines.append(f"{span} ניכתה הנתבעת משכרו של התובע את עלות אישורי העבודה, בסך של "
+                         f"{money(claim_deductions.monthly_amount(c.s))} ₪ לחודש.")
         if c.payslips == "none":
             lines.append("במהלך כל תקופת העבודה העסיקה הנתבעת את התובע מבלי שהונפקו לתובע תלושי שכר.")
             # user, 11.12.2026
@@ -2713,6 +2740,7 @@ class Builder(PeriodSections, FrameworkSections):
                 new.append(self.calc_line(f"{ym(m['month'])}: {num(float(m.get('hours') or 0) * f)} שעות * "
                                           f"{money(float(m.get('hourly_gap') or 0))} ₪ = {money(float(m.get('claim_amount') or 0) * f)} ₪"))
             new += self.totals("salary_completion", suffix=" בתוספת ריבית והצמדה כדין.")
+        new += self.deduction_section()
         if c.claimed("meal_allowance"):
             new.append(self.heading('אש"ל:'))
             ma = c.rr.get("meal_allowance") or {}
@@ -3235,6 +3263,7 @@ class Builder(PeriodSections, FrameworkSections):
                    "pension": HEADINGS["pension"], "training_fund": HEADINGS["training_fund"],
                    "recreation": HEADINGS["recreation"], "vacation": HEADINGS["vacation"],
                    "travel": "דמי נסיעות:", "salary_completion": "השלמה לשכר מינימום:",
+                   "unlawful_deductions": "השלמת שכר - ניכויים שלא כדין:",
                    "meal_allowance": 'אש"ל:', "seniority_bonus": "תוספת ותק:",
                    "annual_grant": "מענק שנתי:", "meal_money": "דמי כלכלה:", "family_allowance": "תוספת משפחה:"}
 
@@ -3750,6 +3779,26 @@ class Builder(PeriodSections, FrameworkSections):
             for k, el in enumerate(new):
                 parent.insert(i + k, el)
 
+    def deduction_section(self) -> list[ET.Element]:
+        """"השלמת שכר - ניכויים שלא כדין" (user's wording, 21.12.2026): the permit cost the
+        defendant deducted from the wage, the non-barred months at the nominal monthly amount."""
+        c = self.c
+        total = c.deduction_total()
+        if total <= 0.005:
+            return []
+        ms = c.deduction_months()
+        amt = claim_deductions.monthly_amount(c.s)
+        count = sum(f for _, f in ms)
+        n = self.months_txt(count)
+        span = (f"בחודש {ym(ms[0][0])}" if len(ms) == 1 else
+                f"בתקופה שמחודש {ym(ms[0][0])} ועד לחודש {ym(ms[-1][0])} (סה\"כ {n})")
+        return [self.heading("השלמת שכר - ניכויים שלא כדין:"),
+                self.item(f"כמפורט לעיל, ניכתה הנתבעת שלא כדין משכר התובע את עלות אישורי העבודה, וזאת {span}, "
+                          f"ובעלות חודשית נומינלית של {money(amt)} ₪."),
+                self.item("משכך, זכאי התובע להשלמת שכר ולהחזר הכספים שנוכו משכרו שלא כדין, כדלהלן:"),
+                self.calc_line(f"{n} * {money(amt)} ₪ = {money(total)} ₪"),
+                self.calc_line('סה"כ: ', f"{money(total)} ₪", " בתוספת ריבית והצמדה כדין.")]
+
     def right_label(self, rid: str) -> tuple[str, str]:
         """The component's name in "מהות התביעה" and in the summary; severance by contributions
         only (resigned / other stop) is "הפרשות לפיצויים" (user, 15.12.2026)."""
@@ -3765,8 +3814,19 @@ class Builder(PeriodSections, FrameworkSections):
             return
         blocks = dd.blocks
         old = blocks[blocks.index(first): blocks.index(last)]
-        new = [clone_para(self.proto_sum, [(f"\t{self.right_label(rid)[1]}: ", self.rpr_sum), (f"{money(c.amount(rid))} ₪", self.rpr_sum_em), (";", self.rpr_sum)])
-               for rid in c.included()]
+        # every wage completion in one line; the causes list each one apart (user, 21.12.2026)
+        rows: list[tuple[str, float]] = []
+        grouped = False
+        for rid in c.included():
+            if rid in WAGE_COMPLETION:
+                if grouped:
+                    continue
+                grouped = True
+                rows.append(("השלמת שכר", sum(c.amount(r) for r in c.included() if r in WAGE_COMPLETION)))
+            else:
+                rows.append((self.right_label(rid)[1], c.amount(rid)))
+        new = [clone_para(self.proto_sum, [(f"\t{label}: ", self.rpr_sum), (f"{money(v)} ₪", self.rpr_sum_em), (";", self.rpr_sum)])
+               for label, v in rows]
         # proto_sum starts with a tab run: keep that layout by using a real tab element
         for p in new:
             r = runs(p)[0]

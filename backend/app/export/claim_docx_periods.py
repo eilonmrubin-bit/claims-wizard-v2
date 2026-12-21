@@ -24,7 +24,13 @@ if TYPE_CHECKING:  # pragma: no cover
 TEXT_WIDTH = 8306  # A4 (11906) less the template's margins (1800 + 1800), twips
 TABLE_INDENT = 0  # margin to margin: room for the hours column
 # User's wording, 12.12.2026: "רבות" only above 5 overtime hours a week on average (not inclusive)
-TAIL = "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות{many} במהלך חודשי עבודתו, עבורן לא קיבל תוספת שכר כדין."
+TAIL = "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות{many} במהלך חודשי עבודתו, {paid}."
+# what was not paid for the overtime hours, by how the wage was set (user, 21.12.2026): an hourly
+# wage paid every hour at the base rate; a global (monthly, or daily / per shift marked global) wage
+# paid neither the base nor the premium for the hours beyond it
+OT_NOT_PAID = {"hourly": "עבורן לא קיבל תוספת שכר כדין",
+               "global": "עבורן לא קיבל כל תשלום (לא את שכר הבסיס ולא את התוספת בגין העבודה בשעות הנוספות)",
+               "mixed": "עבורן לא קיבל תוספת שכר כדין (ובתקופות שבהן שולם לו שכר גלובלי אף לא את שכר הבסיס)"}
 TAIL_START = "כך למעשה ביצע התובע כעניין שבשגרה"
 MANY_OT_WEEKLY = 5.0
 BY_TABLE = "כמפורט בטבלה לעיל"
@@ -253,7 +259,13 @@ class PeriodSections:
             worked.add(sh.get("assigned_week"))
             hours += float(sh.get("ot_tier1_hours") or 0) + float(sh.get("ot_tier2_hours") or 0)
         many = bool(worked) and hours / len(worked) > MANY_OT_WEEKLY + 1e-9
-        return TAIL.format(many=" רבות" if many else "")
+        return TAIL.format(many=" רבות" if many else "", paid=OT_NOT_PAID[self.wage_kind()])
+
+    def wage_kind(self) -> str:
+        """"global" when every salary tier is global (monthly, or daily / per shift marked
+        global), "hourly" when none is, else "mixed"."""
+        flags = {t.get("type") == "monthly" or bool(t.get("is_global")) for t in self.c.inp.get("salary_tiers") or []}
+        return "global" if flags == {True} else "mixed" if flags == {True, False} else "hourly"
 
     def _tail(self) -> str:
         return " " + self.tail_text() if self.has_overtime() else ""
@@ -276,6 +288,35 @@ class PeriodSections:
             unit_h = float(r0["salary_daily"]) / float(r0["salary_hourly"])
         return hourly, unit_h, len(hr) > 0
 
+    def _net_values(self, b) -> str:
+        """The period's daily and monthly net wage, each with its calculation in brackets
+        (user, 21.12.2026), the same numbers as the net items of the wage step by step:
+        " / 280.00 ₪ נטו ליום (8 שעות * 35.00 ₪) / 10,844.17 ₪ נטו לחודש (35.00 ₪ * 71.5 שעות
+        בשבוע * 52 שבועות ÷ 12 חודשים)"."""
+        from app.export.claim_salary import hourly_txt
+        r = next((r for r in sorted(self.c.s.get("period_month_records") or [], key=lambda r: tuple(r["month"]))
+                  if r.get("effective_period_id") in b.ep_ids and r.get("net_monthly_basis") is not None), None)
+        if r is None:
+            return ""
+        typ = r.get("salary_input_type")
+        if typ == "monthly":
+            return ""
+        amt = float(r.get("salary_input_amount") or 0)
+        g = r.get("net_to_gross") or {}
+        weekly = float(g.get("weekly_hours") or 0)
+        vals = []
+        if typ == "hourly":
+            units = f"{num(weekly, 4)} שעות בשבוע"
+            day_h = float(r.get("salary_day_hours") or 0)
+            if day_h > 0:
+                vals.append(f"{money(day_h * amt)} ₪ נטו ליום ({num(day_h, 4)} שעות * {hourly_txt(amt)} ₪)")
+        else:
+            per = float(g.get("avg_day_hours" if typ == "daily" else "avg_shift_hours") or 0)
+            what = "ימי עבודה" if typ == "daily" else "משמרות"
+            units = f"{num(weekly / per, 4) if per > 0 else 0} {what} בשבוע"
+        vals.append(f"{money(float(r['net_monthly_basis']))} ₪ נטו לחודש ({money(amt)} ₪ * {units} * 52 שבועות ÷ 12 חודשים)")
+        return "".join(" / " + v for v in vals)  # "/" between the values (user, 21.12.2026)
+
     def salary_list(self) -> tuple[str, list[str], list[str]] | None:
         """Two periods with different salaries (user, 10.12.2026): "שכרו של התובע נקבע על
         בסיס יומי והשתנה במהלך תקופת עבודתו, וכדלהלן:", one item a period, then the hourly
@@ -286,10 +327,13 @@ class PeriodSections:
         types = {b.tier.get("type") for b in tl.blocks}
         word = {"daily": "יומי", "hourly": "שעתי", "monthly": "חודשי", "per_shift": "משמרת"}
         unit = {"daily": "ליום", "hourly": "לשעה", "monthly": "לחודש", "per_shift": "למשמרת"}
+        # net or gross, by the case (user, 21.12.2026)
+        kinds = {b.tier.get("net_or_gross") or "gross" for b in tl.blocks}
+        in_kind = {"net": " ובנטו", "gross": " ובברוטו"}.get(kinds.pop(), "") if len(kinds) == 1 else ""
         if len(types) == 1:
             typ = types.pop()
             glob = " גלובלי" if typ in ("daily", "per_shift") and all(b.tier.get("is_global") for b in tl.blocks) else ""
-            lead = f"שכרו של התובע נקבע על בסיס {word.get(typ, '')}{glob} והשתנה במהלך תקופת עבודתו, וכדלהלן:"
+            lead = f"שכרו של התובע נקבע על בסיס {word.get(typ, '')}{glob}{in_kind} והשתנה במהלך תקופת עבודתו, וכדלהלן:"
         else:
             lead = "שכרו של התובע השתנה במהלך תקופת עבודתו, וכדלהלן:"
         items, hourlies = [], []
@@ -311,8 +355,9 @@ class PeriodSections:
             elif typ == "monthly":
                 basis = " (לפי 182 שעות)"
             from app.export.claim_salary import E as _E  # the wage bold + underlined (user, 15.12.2026)
+            extra = self._net_values(b) if net else ""
             items.append(f"{tl.lead(k)} – {_E(money(float(t.get('amount') or 0)) + ' ₪' + net)} {unit.get(typ, '')}{basis}"
-                         + (";" if k == 0 else "."))
+                         + extra + (";" if k == 0 else "."))
         # One sentence with every value of each period (user, 12.12.2026), as for one salary:
         # "משכך, עמד שכרו של התובע בתקופה הראשונה על X ₪ נטו לשעה, שכרו השעתי (ברוטו) על Y ₪, ..."
         from app.export.claim_salary import E
@@ -504,6 +549,7 @@ class PeriodSections:
             return out
 
         sl = self.salary_list()
+        self._compact_wages = bool(sl)  # the net values are in the periods list (user, 21.12.2026)
         if sl:
             lead, items, after = sl
             after = after[:-1]  # the values sentence gives way to the wage step by step (17.12.2026)
@@ -684,12 +730,82 @@ class PeriodSections:
             # "(סה"כ: 5 חודשים)" in the gross-up layout (user, 20.12.2026)
             return f"בחודש {fa}" if fa == fb else f"בחודשים {fa}–{fb}" + (f' (סה"כ: {n} חודשים)' if count else "")
         lead = "לפיכך, עמד שכרו של התובע ברוטו, שעליו מבוססת התביעה, כדלהלן:"
+        if getattr(self, "_compact_wages", False) and all(self.compact_gross(x["rec"]) for x in runs):
+            # grossed up by tax brackets (user, 21.12.2026)
+            lead = ("לפיכך (ובכפוף לשינויי מדרגות המס הרלוונטיים לתקופת עבודת התובע) עמד שכרו של התובע ברוטו, "
+                    "שעליו מבוססת התביעה, כדלהלן:")
+            return lead, [f"{self.run_name(x)} – {self.compact_gross(x['rec'])}" + (";" if k < len(runs) - 1 else ".")
+                          for k, x in enumerate(runs)]
         if len(runs) == 1:
             return lead[:-len("כדלהלן:")] + "כדלהלן:" + (lambda t: t if t.startswith("\n") else " " + t)(self.wage_text(runs[0]["rec"])) + ".", []
         items = [(lambda t: label(x['first'], x['last'], True) + ":" + t if t.startswith("\n")
                   else label(x['first'], x['last']) + " – " + t)(self.wage_text(x["rec"]))
                  + (";" if k < len(runs) - 1 else ".") for k, x in enumerate(runs)]
         return lead, items
+
+    def run_name(self, x: dict) -> str:
+        """A run of months by its period's name (user, 21.12.2026): "התקופה הראשונה"; a period
+        split between tax years (the gross differs) adds the run's months in brackets."""
+        a, b = x["first"], x["last"]
+        first = date(int(a[0]), int(a[1]), 1)
+        k = next((k for k, bl in enumerate(self.tl.blocks) if bl.start <= first <= bl.end
+                  or (bl.start.year, bl.start.month) == (first.year, first.month)), None)
+        if k is None:
+            return f"בחודשים {int(a[1]):02d}.{a[0]}–{int(b[1]):02d}.{b[0]}"
+        bl = self.tl.blocks[k]
+        whole = (bl.start.year, bl.start.month) == (int(a[0]), int(a[1])) and \
+                (bl.end.year, bl.end.month) == (int(b[0]), int(b[1]))
+        name = period_name(k)
+        if whole:
+            return name
+        fa, fb = f"{int(a[1]):02d}.{a[0]}", f"{int(b[1]):02d}.{b[0]}"
+        return f"{name} ({'בחודש ' + fa if fa == fb else f'בחודשים {fa}–{fb}'})"
+
+    def compact_gross(self, r: dict) -> str | None:
+        """One period's gross wage in the periods list's style (user, 21.12.2026): the values
+        joined by "/", each with its calculation in brackets after it; the hourly, daily and
+        monthly results bold + underlined, the brackets plain. Only for a net wage grossed up
+        by tax brackets (the net values are in the periods list above); else None."""
+        from app.export.claim_salary import E, hourly_txt
+        from app.export.salary_sheet import MONTHLY_HOURS
+        if (r.get("salary_input_net_or_gross") != "net" or r.get("minimum_applied")
+                or r.get("net_to_gross_method") == "fixed_12" or not float(r.get("net_monthly_basis") or 0) > 0
+                or (self.c.inp.get("alternative") or {}).get("net_as_gross")):
+            return None
+        typ = r.get("salary_input_type")
+        amt = float(r.get("salary_input_amount") or 0)
+        gross = float(r.get("salary_gross_amount") or amt)
+        net_m, gross_m = float(r["net_monthly_basis"]), float(r["gross_monthly_basis"])
+        hourly = float(r["salary_hourly"])
+        unit_h = float(r.get("salary_unit_hours") or 0)
+        day_h = float(r.get("salary_day_hours") or 0)
+        h = hourly_txt(hourly)
+        g = r.get("net_to_gross") or {}
+        parts = [(g.get("income_tax"), "מס הכנסה"), (g.get("national_insurance"), "ביטוח לאומי"),
+                 (g.get("health"), "ביטוח בריאות"), (g.get("employee_pension"), "חלק העובד בפנסיה")]
+        cuts = "".join(f" - {money(float(v))} ₪ {w}" for v, w in parts if v is not None and float(v) > 0)
+        vals = [f"{money(gross_m)} ₪ ברוטו לחודש לאחר גילום ({money(gross_m)} ₪{cuts} = {money(net_m)} ₪ נטו)"]
+        ratio = f"{money(gross_m)} ₪ ÷ {money(net_m)} ₪"
+        if typ == "hourly":
+            vals.append(f"{E(h + ' ₪')} ברוטו לשעה ({hourly_txt(amt)} ₪ * {ratio})")
+        elif typ in ("daily", "per_shift"):
+            unit = "ליום" if typ == "daily" else "למשמרת"
+            vals.append(f"{money(gross)} ₪ ברוטו {unit} ({money(amt)} ₪ * {ratio})")
+            vals.append(f"{E(h + ' ₪')} ברוטו לשעה ({money(gross)} ₪ ÷ {num(unit_h, 4)} שעות)")
+        elif typ == "monthly":
+            if unit_h <= 0:
+                return None
+            vals.append(f"{E(h + ' ₪')} ברוטו לשעה ({money(gross_m)} ₪ ÷ {num(unit_h, 4)} שעות)")
+        else:
+            return None
+        if day_h > 0 and (typ != "daily" or abs(day_h - unit_h) > 1e-6):
+            vals.append(f"{E(money(float(r.get('salary_daily') or 0)) + ' ₪')} ברוטו ליום ({num(day_h, 4)} שעות * {h} ₪)")
+        elif typ == "daily":
+            vals[1] = vals[1].replace(f"{money(gross)} ₪ ברוטו ליום", f"{E(money(gross) + ' ₪')} ברוטו ליום", 1)
+        if typ != "monthly" or unit_h < MONTHLY_HOURS - 1e-6:
+            what = "שכר יסוד חודשי ברוטו" if typ != "monthly" else "שכר יסוד חודשי ברוטו למשרה מלאה"
+            vals.append(f"{E(money(float(r.get('salary_monthly') or 0)) + ' ₪')} {what} ({MONTHLY_HOURS} שעות * {h} ₪)")
+        return " / ".join(vals)
 
     def _scope_runs(self) -> list[Run]:
         return self.tl.runs(lambda b: None if b.scope is None else round(b.scope, 3))

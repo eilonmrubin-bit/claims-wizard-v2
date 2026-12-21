@@ -189,6 +189,9 @@ class ClaimDocumentInput:
     work_permit: str | None = None           # None = לא צוין | "with" (באישור עבודה, דו"חות המת"ש) | "without" | "bought" (אישור שקנה מצד שלישי)
     payslips: str | None = None              # None = לא צוין | "received" | "none" | "fictitious"
     managers: list[dict[str, str]] = field(default_factory=list)  # [{role, name}] מי ניהל את התובע בשוטף
+    # ניכוי עלות אישורי העבודה מהשכר (user, 21.12.2026): {monthly_amount, start "YYYY-MM", end "YYYY-MM"}
+    # (ריק = תחילת/סוף העבודה); None = לא נוכה. עילה "השלמת שכר - ניכויים שלא כדין"
+    permit_deduction: dict | None = None
     # None = לא צוין | "home" (בביתו: תקופות הלינה לא נכנסות לחישוב) | "sites" | "employer_apartment"
     # | "own_apartment"
     lodging_place: str | None = None

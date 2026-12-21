@@ -233,7 +233,7 @@ class FrameworkSections:
                            "מיום עבודתו הראשון" + (", וכן " + " ו-".join(adds) if adds else "") + ".")
             elif self._fw_severance_alternative() or not by_law:
                 out.append("על פי צו ההרחבה לביטוח פנסיוני מקיף במשק, היה על הנתבעת להפריש עבור התובע לרכיב "
-                           "הפיצויים 6% משכרו.")
+                           "הפיצויים 6% משכרו" + self._fw_pension_start(ind) + ".")
         # 4. pension
         if c.claimed("pension"):
             out.append(self._fw_pension(ind, start, end))
@@ -278,6 +278,18 @@ class FrameworkSections:
     def _fw_severance_alternative(self) -> bool:
         sv = self.c.rr.get("severance") or {}
         return self.c.industry == "general" and sv.get("path") == "section_14_falls"
+
+    def _fw_pension_start(self, ind: str) -> str:
+        """From when the order's contributions are due (user, 21.12.2026; general order §6(ה),
+        pension/SKILL.md §Waiting Period): a worker not insured in a pension fund when he
+        started, from the end of six months of work; insured, or an industry order that insures
+        from the first day, from his first day."""
+        from app.utils.pension_eligibility import DAY_ONE_INDUSTRIES
+        pin = ((self.c.inp.get("right_specific_inputs") or {}).get("pension") or {})
+        if ind in DAY_ONE_INDUSTRIES or pin.get("insured_at_start") is True:
+            return ", מיום עבודתו הראשון"
+        return (", וזאת, בהיעדר ביטוח פנסיוני שבו היה מבוטח התובע עם תחילת עבודתו, החל מתום שישה חודשי "
+                "עבודתו בנתבעת")
 
     def _fw_pension(self, ind: str, start: date | None, end: date | None) -> str:
         from app.modules.pension import PENSION_RATES

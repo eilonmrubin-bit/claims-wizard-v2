@@ -235,6 +235,9 @@ export interface ClaimDocumentInput {
   work_permit?: 'with' | 'bought' | 'without';
   /** Who managed the plaintiff day to day */
   managers?: ClaimManager[];
+  /** The defendant deducted the work-permit cost from the wage: nominal ₪ a month, months "YYYY-MM"
+   *  (empty = the employment's first / last month). Unset = no deduction */
+  permit_deduction?: { monthly_amount: number; start: string; end: string } | null;
   /** none / fictitious → §26 exemplary damages in the claim. Unset = not stated */
   payslips?: 'received' | 'none' | 'fictitious';
   /** Where the plaintiff slept. home = lodging periods not used; only sites reduces travel; own_apartment = no meal allowance. Unset + lodging periods = as sites (saved clients) */

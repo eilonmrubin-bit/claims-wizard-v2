@@ -11,6 +11,7 @@ from decimal import Decimal
 from typing import Any
 
 import json
+import re
 import logging
 import os
 import sys
@@ -353,6 +354,7 @@ def _parse_claim_document(raw: Any):
                   for m in (raw.get("managers") or []) if isinstance(m, dict)
                   and (str(m.get("role") or "").strip() or str(m.get("name") or "").strip())],
         # without a work permit there are by definition no payslips (user, 12.12.2026)
+        permit_deduction=_parse_permit_deduction(raw.get("permit_deduction")),
         payslips="none" if raw.get("work_permit") == "without" else (
             raw.get("payslips") if raw.get("payslips") in ("received", "none", "fictitious") else None),
         no_employment_notice=raw.get("no_employment_notice") is True,
@@ -366,6 +368,23 @@ def _parse_claim_document(raw: Any):
         manual_items=items,
         defendant_periods=_parse_defendant_periods(raw.get("defendant_periods")),
     )
+
+
+def _parse_permit_deduction(raw: Any) -> dict | None:
+    """{monthly_amount > 0, start/end "YYYY-MM" or ""}; anything else = no deduction."""
+    if not isinstance(raw, dict):
+        return None
+    try:
+        amount = float(raw.get("monthly_amount") or 0)
+    except (TypeError, ValueError):
+        return None
+    if amount <= 0:
+        return None
+
+    def ym(v: Any) -> str:
+        t = str(v or "")[:7]
+        return t if re.fullmatch(r"\d{4}-\d{2}", t) else ""
+    return {"monthly_amount": amount, "start": ym(raw.get("start")), "end": ym(raw.get("end"))}
 
 
 def _parse_defendant_periods(raw: Any) -> list[dict]:
