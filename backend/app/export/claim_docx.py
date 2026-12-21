@@ -39,6 +39,8 @@ from app.export import claim_split
 from app.export.claim_docx_periods import PeriodSections
 from app.export.claim_framework import FrameworkSections
 from app.modules.salary_conversion import get_minimum_wage
+from app.modules.pension import CLEANING_PENSION_ADDITIONS
+from app.utils.pension_eligibility import FIRST_MONTHS_RATE
 from app.export import claim_defendants
 from app.export import claim_delay
 from app.export import claim_xrefs
@@ -49,6 +51,16 @@ TEMPLATE_PATH = Path(__file__).parent / "templates" / "claim_template.docx"
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 W14_NS = "http://schemas.microsoft.com/office/word/2010/wordml"
 XML_NS = "http://www.w3.org/XML/1998/namespace"
+
+
+def is_heading(text: str, prefix: str) -> bool:
+    """A cause heading ("תוספת ותק:", "הפרשה לקרן פנסיה:") and not a line that starts with the
+    same words: the pension cause's line "תוספת ותק: 7.5% * 682.91 ₪ = 51.22 ₪" was taken for the
+    seniority-bonus heading, and that cause lost its text (21.12.2026). A heading has no amount,
+    no calculation and no more than a few words after the prefix."""
+    t = text.strip()
+    return (t.startswith(prefix) and "₪" not in t and "=" not in t and "*" not in t
+            and len(t) <= len(prefix) + 40)
 
 
 def q(tag: str) -> str:
@@ -650,6 +662,11 @@ class Doc:
     def starts(self, prefix: str) -> ET.Element | None:
         return self.find(lambda s: s.startswith(prefix))
 
+    def heading(self, prefix: str) -> ET.Element | None:
+        """The cause heading that starts with prefix (is_heading): never a calculation line that
+        happens to start with the same words."""
+        return self.find(lambda s: is_heading(s, prefix))
+
     def remove(self, *els: ET.Element) -> None:
         for e in els:
             if e is not None and e in list(self.body):
@@ -1152,7 +1169,7 @@ class Builder(PeriodSections, FrameworkSections):
     # ---------- helpers ----------
     def section_of(self, key: str) -> tuple[ET.Element | None, list[ET.Element]]:
         dd = self.doc
-        h = dd.starts(HEADINGS[key])
+        h = dd.heading(HEADINGS[key])
         if h is None:
             return None, []
         keys = list(HEADINGS)
@@ -1168,7 +1185,7 @@ class Builder(PeriodSections, FrameworkSections):
         nxt = None
         best = end_i
         for k in keys:
-            cand = dd.starts(HEADINGS[k])
+            cand = dd.heading(HEADINGS[k])
             if cand is not None and h_i < dd.blocks.index(cand) < best:
                 nxt, best = cand, dd.blocks.index(cand)
         if nxt is None:
@@ -1889,8 +1906,20 @@ class Builder(PeriodSections, FrameworkSections):
         if self.severance_general(body, sv, r):
             return
         last_salary = float((sv.get("last_salary_info") or {}).get("last_salary") or 0)
+        # the years in the facts sentence = the years the calculation lines multiply (the
+        # severance module's months), not the employment's calendar length: 6.97 years in the
+        # sentence and 6.96209 in the line read as two different facts (21.12.2026 audit)
+        sev_years = c.years
+        if path not in ("contributions", None):
+            sr = float(sv.get("severance_rate") or 0)
+            fs = sv.get("full_severance") or {}
+            ents = [(x["month"], float(x.get("salary_used") or 0), float(x.get("job_scope") or 0),
+                     float(x.get("amount") or 0) / sr) for x in fs.get("base_monthly_detail") or []] if sr else []
+            yrs = sum(w * sr for _, _, w, _, _ in self.month_rows(ents))
+            if yrs > 0:
+                sev_years = yrs
         for p in body:
-            fill(p, "ותק בשנים", num(c.years))
+            fill(p, "ותק בשנים", num(sev_years))
         p = self.para_in(body, "שכר היסוד של התובע")
         if p is not None:
             for rr in runs(p)[1:]:
@@ -1917,6 +1946,30 @@ class Builder(PeriodSections, FrameworkSections):
                          float(x.get("salary_used") or 0) * float(x.get("job_scope") or 0) * month_share(x, rate)
                          * c.mfrac(x["month"], lim_type)) for x in part.get("base_monthly_detail") or []]
 
+            # Cleaning order: the severance module adds 6% of the OT / rest-day pay and 8.333% of
+            # the recreation pay (rights_results.severance.ot_addition / recreation_addition). They
+            # are part of the amount, so the claim shows them as lines of their own; without them
+            # the lines came to less than the amount the cause states (21.12.2026 audit).
+            add_rows = []
+            for label, key in (("תשלום בעד שעות נוספות ועבודה ביום המנוחה", "ot_addition"),
+                               ("דמי הבראה", "recreation_addition")):
+                ad = sv.get(key) or {}
+                a_rate = float(ad.get("rate") or 0)
+                a_amt = sum(float(x.get("amount") or 0) * c.mfrac(x["month"], lim_type)
+                            for x in ad.get("monthly_detail") or [])
+                if a_rate > 0 and a_amt > 0.005:
+                    add_rows.append((label, a_rate, a_amt / a_rate))
+            add_total = sum(r_ * b_ for _, r_, b_ in add_rows)
+
+            def add_lines(main: float) -> list[ET.Element]:
+                if not add_rows:
+                    return []
+                out = [self.item("בנוסף, בהתאם לצו ההרחבה זכאי התובע להפרשות לפיצויים גם בגין:")]
+                out += [self.calc_line(f"{label}: {pct(r_)} * {money(b_)} ₪ = {money(r_ * b_)} ₪")
+                        for label, r_, b_ in add_rows]
+                out.append(self.calc_line(f'סה"כ: {money(main + add_total)} ₪'))
+                return out
+
             lines = []
             # the base spelled out, then "לפיכך" as a paragraph of its own (user, 16.12.2026)
             if path == "contributions":
@@ -1924,15 +1977,19 @@ class Builder(PeriodSections, FrameworkSections):
                 rate = float(sv.get('contribution_rate') or 0)
                 part = req
                 lines.append(self.calc_line(f"{money(base(req, rate))} ₪ * {pct(rate)} = {money(rate * base(req, rate))} ₪"))
+                lines += add_lines(rate * base(req, rate))
             else:
                 # the determining wage × years × job scope, one line per job scope (user, 17.12.2026)
                 t.text = "לפיכך, זכאי התובע לפיצויי פיטורין כדלהלן (שכר קובע * שנות עבודה * היקף משרה):"
                 rate = float(sv.get('severance_rate') or 0)
                 part = full
                 lines += self.years_lines(entries(full, rate), rate)
+                lines += add_lines(rate * base(full, rate))
                 if path == "section_14_holds":
+                    # the required contributions as the module counts them: base + the additions
                     req_rate = float(sv.get('contribution_rate') or 0)
-                    lines.append(self.calc_line(f"בניכוי ההפרשות הנדרשות לפיצויים (סעיף 14): {money(req_rate * base(req, req_rate) if req_rate else float(req.get('grand_total') or 0))} ₪"))
+                    req_total = (req_rate * base(req, req_rate) + add_total) if req_rate else float(req.get('grand_total') or 0)
+                    lines.append(self.calc_line(f"בניכוי ההפרשות הנדרשות לפיצויים (סעיף 14): {money(req_total)} ₪"))
             ref = self.appendix_ref("severance") or "כמפורט בנספח החישובים"
             if path == "contributions":
                 self.doc.insert_before(p, self.base_block(entries(part, rate), ref))
@@ -2077,15 +2134,37 @@ class Builder(PeriodSections, FrameworkSections):
             if m.get("wage_ceiling") is not None:
                 return float(m["wage_ceiling"]), 1.0
             return float(m.get("salary_monthly") or 0), float(m.get("job_scope") or 0)
-        # the month's share inside the claim period × its entitled share (waiting period, age:
-        # pension_eligibility), as the pension module counts it; without the entitled share the
-        # claim showed whole months before the waiting period ended (user's case, 21.12.2026)
+        # Every figure from the pension module's own month rows (rights_results.pension.months):
+        # the entitled share (waiting period, age), the first months at the industry order's 6%
+        # and the insured wage are the module's, never worked out again here. The claim only
+        # takes each month's share inside the claim period (limitation). Recomputing the base
+        # here showed whole months before the waiting period ended (user's case, 21.12.2026) and
+        # the table rate on the first months that the module pays at 6%.
+        first_end = d(pn.get("first_months_end"))
+
         def share(m) -> float:
             ef = m.get("eligible_fraction")
             return c.mfrac(m["month"]) * (1.0 if ef is None else float(ef))
-        rr_ = self.rate_runs([(date(int(m["month"][0]), int(m["month"][1]), 1), float(m.get("pension_rate") or 0),
-                               ins(m)[0] * ins(m)[1] * f)
-                              for m in months if (f := share(m)) > 0])
+
+        def parts(m) -> list[tuple[date, float, float]]:
+            """(from, rate, insured base) of a month: its first-months part at 6%, the rest at the
+            table rate. base × rate of the parts = the module's base_value × the claim share."""
+            f = c.mfrac(m["month"])
+            if f <= 0:
+                return []
+            wage, scope = ins(m)
+            ef = float(m.get("eligible_fraction") if m.get("eligible_fraction") is not None else 1)
+            low = float(m.get("first_months_share") or 0)
+            y_, mo_ = int(m["month"][0]), int(m["month"][1])
+            out = []
+            if low > 0:
+                out.append((date(y_, mo_, 1), float(FIRST_MONTHS_RATE), wage * scope * low * f))
+            if ef - low > 1e-12:
+                start = first_end if (low > 0 and first_end and first_end.year == y_ and first_end.month == mo_) \
+                    else date(y_, mo_, 1)
+                out.append((start, float(m.get("pension_rate") or 0), wage * scope * (ef - low) * f))
+            return out
+        rr_ = self.rate_runs([x for m in months for x in parts(m)])
         base_total = sum(x[2] for x in rr_)
         p = self.para_in(body, "בהתאם לצו ההרחבה וכאמור לעיל")
         if p is not None and rr_:
@@ -2114,12 +2193,14 @@ class Builder(PeriodSections, FrameworkSections):
             lines = [self.calc_line((f"{self.run_label(rr_, k)}: " if len(rr_) > 1 else "")
                                     + f"{money(b)} ₪ * {pct(rate)} = {money(rate * b)} ₪") for k, (_, rate, b) in enumerate(rr_)]
             # Cleaning order §9(b) (user decision 11.12.2026): recreation, OT / rest-day pay, travel
-            extra = [(label, rate, sum(float(m.get(base) or 0) * f for m in months
+            # the module's additions (× the entitled share already); the base shown = addition ÷ rate
+            extra = [(label, rate, sum(float(m.get(add) or 0) / rate * f for m in months
                                        if (f := c.mfrac(m["month"])) > 0))
-                     for label, base, rate in (("דמי הבראה", "recreation_base", 0.075),
-                                               ("תשלום בעד שעות נוספות ועבודה ביום המנוחה", "ot_base", 0.075),
-                                               ("קצובת נסיעה", "travel_base", 0.05),
-                                               ("תוספת ותק", "seniority_bonus_base", 0.075))]
+                     for label, add, rate in (
+                         ("דמי הבראה", "recreation_addition", float(CLEANING_PENSION_ADDITIONS["recreation"])),
+                         ("תשלום בעד שעות נוספות ועבודה ביום המנוחה", "ot_addition", float(CLEANING_PENSION_ADDITIONS["ot"])),
+                         ("קצובת נסיעה", "travel_addition", float(CLEANING_PENSION_ADDITIONS["travel"])),
+                         ("תוספת ותק", "seniority_bonus_addition", float(CLEANING_PENSION_ADDITIONS["seniority_bonus"])))]
             extra = [x for x in extra if x[2] > 0.005]
             if extra:
                 lines.append(self.item("בנוסף, בהתאם לסעיף 9 לצו ההרחבה זכאי התובע להפרשות לתגמולים גם בגין:"))
@@ -2172,7 +2253,7 @@ class Builder(PeriodSections, FrameworkSections):
         if ded <= 0.005:
             # no amount yet (a placeholder): a fact at the top of the cause, so the cause's bottom
             # line stays its calculation
-            h = self.doc.starts(HEADINGS[rid])
+            h = self.doc.heading(HEADINGS[rid])
             if h is not None and p in self.doc.blocks:
                 self.doc.remove(p)
                 self.doc.insert_after(h, [p])
@@ -2814,8 +2895,8 @@ class Builder(PeriodSections, FrameworkSections):
     def extra_rights(self) -> None:
         """Sections the template does not have: travel, salary completion, meal allowance."""
         c = self.c
-        anchor_key = next((k for k in ["section_26", "notice_law"] if self.doc.starts(HEADINGS[k]) is not None), None)
-        anchor = self.doc.starts(HEADINGS[anchor_key]) if anchor_key else self.doc.find(lambda s: s.startswith("סך חובותיה של הנתבעת"))
+        anchor_key = next((k for k in ["section_26", "notice_law"] if self.doc.heading(HEADINGS[k]) is not None), None)
+        anchor = self.doc.heading(HEADINGS[anchor_key]) if anchor_key else self.doc.find(lambda s: s.startswith("סך חובותיה של הנתבעת"))
         new: list[ET.Element] = []
         if c.claimed("travel"):
             tr = c.rr.get("travel") or {}
@@ -3140,7 +3221,7 @@ class Builder(PeriodSections, FrameworkSections):
             return
         paren = " (למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" if self.payslip_component() else ""
         for rid, what, head in unpaid:
-            h = dd.starts(head) if head else None
+            h = dd.heading(head) if head else None
             if h is None:
                 continue
             line = f"כאמור לעיל, לא שילמה הנתבעת לתובע כל תשלום עבור {what}{paren}."
@@ -3327,7 +3408,7 @@ class Builder(PeriodSections, FrameworkSections):
         """id(paragraph) → the number of the main list item it belongs to ("5." for item 5
         and its sub-items), as Word numbers them: counting level-0 items of the main list."""
         dd = self.doc
-        ref = dd.starts(HEADINGS["pension"])
+        ref = dd.heading(HEADINGS["pension"])
         npr = ref.find(f"{q('pPr')}/{q('numPr')}/{q('numId')}") if ref is not None else None
         if npr is None:
             return {}
@@ -3354,7 +3435,7 @@ class Builder(PeriodSections, FrameworkSections):
         blocks = dd.blocks
         end_i = blocks.index(end) if end is not None else len(blocks)
         heads = sorted(i for i, b in enumerate(blocks[:end_i]) if b.tag == q("p") and (
-            any(ptext(b).startswith(h) for h in HEADINGS.values()) or ptext(b).strip() in self.EXTRA_HEADS))
+            any(is_heading(ptext(b), h) for h in HEADINGS.values()) or ptext(b).strip() in self.EXTRA_HEADS))
         for a, b in zip(heads, heads[1:] + [end_i]):
             sec = [x for x in blocks[a + 1:b] if x.tag == q("p")]
             last = next((x for x in reversed(sec) if "₪" in ptext(x)), None)
@@ -3394,7 +3475,7 @@ class Builder(PeriodSections, FrameworkSections):
         end_i = blocks.index(end) if end is not None else len(blocks)
         extra = ("דמי נסיעות:", "השלמה לשכר מינימום:", 'אש"ל:', "תוספת ותק:")
         heads = sorted(i for i, b in enumerate(blocks[:end_i]) if b.tag == q("p") and (
-            any(ptext(b).startswith(h) for h in HEADINGS.values()) or ptext(b).strip() in extra))
+            any(is_heading(ptext(b), h) for h in HEADINGS.values()) or ptext(b).strip() in extra))
         for a, b in zip(heads, heads[1:] + [end_i]):
             last = next((x for x in reversed(blocks[a + 1:b]) if x.tag == q("p") and "₪" in ptext(x)), None)
             if last is None:
@@ -3443,13 +3524,13 @@ class Builder(PeriodSections, FrameworkSections):
         heads_map = {**self.RIGHT_HEADS, "holidays": HEADINGS["holidays"]}
         all_heads = list(HEADINGS.values()) + list(self.RIGHT_HEADS.values())
         heads = [i for i, b in enumerate(blocks[:end_i]) if b.tag == q("p")
-                 and any(ptext(b).strip().startswith(h) for h in all_heads)]
+                 and any(is_heading(ptext(b), h) for h in all_heads)]
         todo = []
         for rid, head in heads_map.items():
             letter = self.c.letters.get(rid)
             if not letter:
                 continue
-            a = next((i for i in heads if ptext(blocks[i]).strip().startswith(head)), None)
+            a = next((i for i in heads if is_heading(ptext(blocks[i]), head)), None)
             if a is None:
                 continue
             b = next((i for i in heads if i > a), end_i)
@@ -3497,10 +3578,10 @@ class Builder(PeriodSections, FrameworkSections):
         heads_by_rid = {**{k: v for k, v in HEADINGS.items()}, **self.RIGHT_HEADS}
         all_heads = list(HEADINGS.values()) + list(self.RIGHT_HEADS.values())
         heads = [i for i, b in enumerate(blocks[:end_i]) if b.tag == q("p")
-                 and any(ptext(b).strip().startswith(h) for h in all_heads)]
+                 and any(is_heading(ptext(b), h) for h in all_heads)]
         for rid, kind in delays.items():
             head = heads_by_rid.get(rid)
-            a = next((i for i in heads if head and ptext(blocks[i]).strip().startswith(head)), None)
+            a = next((i for i in heads if head and is_heading(ptext(blocks[i]), head)), None)
             if a is None:
                 continue
             b = next((i for i in heads if i > a), end_i)
@@ -4037,7 +4118,7 @@ class Builder(PeriodSections, FrameworkSections):
             r.insert(list(r).index(t), ET.Element(q("tab")))
         dd.insert_before(first, new)
         dd.remove(*old)
-        if self.doc.starts(HEADINGS["notice_law"]) is None:
+        if self.doc.heading(HEADINGS["notice_law"]) is None:
             # the list hung under the (removed) last section: lift it one level
             intro = dd.find(lambda s: s.startswith("סך חובותיה של הנתבעת"))
             for p in [intro] + new + [last]:
@@ -4063,7 +4144,7 @@ class Builder(PeriodSections, FrameworkSections):
         paid = {head: what for rid, what, head in self.NOT_PAID
                 if head and c.claimed(rid) and float(c.per_right.get(rid, {}).get("deduction_amount") or 0) > 0.005}
         for head, what in paid.items():
-            h = dd.starts(head)
+            h = dd.heading(head)
             if h is None:
                 continue
             nxt = dd.blocks[dd.blocks.index(h) + 1]
@@ -4129,10 +4210,10 @@ class Builder(PeriodSections, FrameworkSections):
             if h is not None:
                 replace_text_in_para(h, "הפרשה לקרן פנסיה", "חלף הפרשות לפנסיה")
         if (self.c.rr.get("severance") or {}).get("path") == "contributions":
-            h = self.doc.starts(HEADINGS["severance"])
+            h = self.doc.heading(HEADINGS["severance"])
             if h is not None:  # resigned / other stop: the order's contributions only
                 replace_text_in_para(h, "פיצויי פיטורים:", "הפרשות לפיצויים:")
-        h = self.doc.starts(HEADINGS["unlawful_dismissal"])
+        h = self.doc.heading(HEADINGS["unlawful_dismissal"])
         if h is not None:  # the father's heading (user chose it, 11.12.2026)
             replace_text_in_para(h, "פיצויי פיטורים שלא כדין", "פיצויים בגין פיטורים שלא כדין")
         self.payslip_remarks()
