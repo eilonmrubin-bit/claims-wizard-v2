@@ -340,3 +340,17 @@ class TestSourcesNumbering:
         # only this case's notes: a non-resident without the pension share has no health / pension notes
         notes = [t for t in texts if t.startswith("[")]
         assert len(notes) == 3 and not any("ביטוח בריאות ממלכתי" in t or "45א" in t for t in notes)
+
+
+class TestSourcesFirstPage:
+    """User, 21.12.2026: every attached document comes with its first page (what it is, from when)."""
+
+    def test_every_document_has_page_one(self):
+        from types import SimpleNamespace as NS
+        from app.export.normative_sources import DATA, gross_up_docs
+        rows = [NS(residency=res, tax_year=y, employee_pension_rate=0) for res in ("resident",) for y in range(2020, 2027)]
+        for personal in ({"worker_status": "foreign_other"}, {"worker_status": "palestinian"}, {}):
+            for d in gross_up_docs(personal, rows):
+                if d.pages:  # the Ordinance is the consolidated text only
+                    assert d.pages[0]["page"] == 1, d.title
+                    assert all((DATA / p["file"]).exists() for p in d.pages), d.title
