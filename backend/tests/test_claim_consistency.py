@@ -87,7 +87,7 @@ def test_wrong_total_in_a_real_claim_is_caught():
     assert any(f.index == idx for f in check_claim(bad, ssot))
 
 
-def test_wrong_figure_in_a_real_claim_is_caught_and_highlighted():
+def test_wrong_figure_in_a_real_claim_is_caught():
     """Change one month count in the real case's claim: the self-check finds it."""
     ssot = _calc(REGRESSION_CASES[0])
     data, problems = build_claim_docx_checked(ssot)
@@ -98,6 +98,22 @@ def test_wrong_figure_in_a_real_claim_is_caught_and_highlighted():
     bad[idx] = paras[idx].replace(" * ", " * 2 * ", 1)
     found = check_claim(bad, ssot)
     assert any(f.index == idx for f in found)
+
+
+def test_export_refuses_a_document_that_does_not_match(monkeypatch):
+    """A mismatch is a bug in the program (user, 21.12.2026): no document, an internal-error
+    message, the details in the log. Never yellow numbers for the lawyer to fix."""
+    import app.export.claim_docx as cd
+    ssot = _calc(REGRESSION_CASES[0])
+    monkeypatch.setattr(cd, "build_claim_docx_checked", lambda s: (b"docx", ["שורה 7: 12 חודשים * ... אינו יוצא"]))
+    r = client.post("/export/claim", json={"ssot": ssot})
+    assert r.status_code == 500
+    assert "תקלה פנימית" in r.json()["detail"] and "log.txt" in r.json()["detail"]
+    import app.export.excel_appendix as xa
+    monkeypatch.setattr(xa, "build_appendix", lambda s, **k: (b"xlsx", ["סיכום"]))
+    for ep in ("/export/excel", "/export/excel/detailed"):
+        r = client.post(ep, json={"ssot": ssot})
+        assert r.status_code == 500 and "תקלה פנימית" in r.json()["detail"]
 
 
 # -----------------------------------------------------------------------------

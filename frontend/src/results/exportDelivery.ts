@@ -7,7 +7,7 @@
  * data changed, it is replaced (if it is open in Word/Excel, the server asks to close it).
  * Elsewhere (development in a browser) the server answers the file and the browser downloads it.
  */
-import { message } from 'antd';
+import { Modal, message } from 'antd';
 import type { SSOTInput } from '../types';
 
 /** Window event after an export was saved in the exports folder: { requested, saved } file names */
@@ -82,7 +82,14 @@ export async function exportAndOpen(
   });
   if (!r.ok) {
     const err = await r.json().catch(() => null);
-    message.error(typeof err?.detail === 'string' ? err.detail : failText);
+    const detail = typeof err?.detail === 'string' ? err.detail : failText;
+    // A document that does not match the calculation is a bug in the program: it is not produced,
+    // and the message stays until it is read (user, 21.12.2026)
+    if (r.status === 500 && detail.startsWith('תקלה פנימית')) {
+      Modal.error({ title: 'המסמך לא הופק', content: detail, okText: 'הבנתי' });
+    } else {
+      message.error(detail);
+    }
     return null;
   }
   if ((r.headers.get('Content-Type') || '').includes('application/json')) {

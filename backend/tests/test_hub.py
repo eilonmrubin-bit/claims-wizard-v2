@@ -56,22 +56,28 @@ def _input(first, last="חסן", defendant="אבן ובניין בע\"מ"):
 # ---- shared settings ---------------------------------------------------------
 
 
-def test_settings_defaults_are_the_users_document_style():
+def test_settings_hold_only_the_office_details():
+    # document style and wording rules were removed (user, 21.12.2026: nothing read them)
     s = shared_settings.load_settings()
-    assert s["documents"] == {"font": "David", "font_size": 12, "line_spacing": 1.5,
-                              "align": "justify", "headings_bold": True}
+    assert set(s) == {"format", "office"}
     assert s["office"]["lawyers"] == []
-    assert s["wording_rules"]
 
 
-def test_settings_partial_update_keeps_the_rest_and_ignores_bad_values():
-    r = client.put("/hub/settings", json={"office": {"name": "משרד רובין", "phone": "04-1234567"},
-                                          "documents": {"font_size": 99, "line_spacing": 2.0}})
+def test_old_file_with_removed_sections_still_opens(tmp_path):
+    path = shared_settings.settings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"format": 1, "office": {"name": "משרד"}, "documents": {"font": "Arial"},
+                                "wording_rules": ["x"]}), encoding="utf-8")
+    s = shared_settings.load_settings()
+    assert set(s) == {"format", "office"} and s["office"]["name"] == "משרד"
+
+
+def test_settings_partial_update_keeps_the_rest():
+    r = client.put("/hub/settings", json={"office": {"name": "משרד רובין", "phone": "04-1234567"}})
     assert r.status_code == 200
     s = client.get("/hub/settings").json()
     assert s["office"]["name"] == "משרד רובין"
-    assert s["documents"]["font_size"] == 12      # 99 is not allowed: old value stays
-    assert s["documents"]["line_spacing"] == 2.0
+    assert client.put("/hub/settings", json={"documents": {"font": "Arial"}}).status_code == 400
     # The file on disk holds the same
     on_disk = json.loads((hub_dir() / "office.json").read_text(encoding="utf-8"))
     assert on_disk["office"]["phone"] == "04-1234567"
