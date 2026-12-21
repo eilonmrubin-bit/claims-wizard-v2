@@ -214,8 +214,12 @@ class TravelExplainer:
             label = f"מיום {fmt_date(s.start)} ועד יום {fmt_date(s.end)}"
             if s.kind == "daily":
                 months, avg = self._average(s)
-                desc = f"נסע מביתו מדי יום, {avg} ימי עבודה בחודש"
-                formula = f"{months} חודשים * {avg} ימים = {num(s.days)} ימים"
+                desc = f"נסע מביתו מדי יום, {avg} ימי עבודה בחודש" if avg else "נסע מביתו מדי יום"
+                # an average ("כ-19") does not multiply out to the days counted: the days are
+                # stated as counted, the average stays in the description (21.12.2026 audit:
+                # "25 חודשים * כ-19 ימים = 474 ימים")
+                formula = (f"{months} חודשים * {avg} ימים = {num(s.days)} ימים"
+                           if avg and not avg.startswith("כ-") else f"{num(s.days)} ימים")
             else:
                 desc = f"הולן באתר, יצא לביתו {frequency(s.period)}"
                 lf = self._lodging_formula(s)

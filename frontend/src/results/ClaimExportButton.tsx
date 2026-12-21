@@ -29,6 +29,32 @@ interface Props {
   defendantName?: string | null;
 }
 
+/**
+ * The claim's self-check (user, 21.12.2026): when a number in the claim does not match the
+ * calculation, the program says what, and the line is highlighted yellow in the file.
+ */
+function showClaimCheck(r: Response | null) {
+  const count = Number(r?.headers.get('X-Claim-Check') || '0');
+  if (!r || !count) return;
+  let items: string[] = [];
+  try {
+    items = JSON.parse(decodeURIComponent(r.headers.get('X-Claim-Check-Details') || '[]'));
+  } catch {
+    items = [];
+  }
+  Modal.warning({
+    title: 'בכתב התביעה יש מספר שאינו תואם את החישוב',
+    content: (
+      <div>
+        <p>השורות האלה מסומנות בצהוב בקובץ. יש לבדוק ולתקן אותן לפני השימוש בכתב התביעה:</p>
+        <ul>{items.map((t, i) => <li key={i}>{t}</li>)}</ul>
+        {count > items.length && <p>{`ועוד ${count - items.length} שורות.`}</p>}
+      </div>
+    ),
+    okText: 'הבנתי',
+  });
+}
+
 export const ClaimExportButton: React.FC<Props> = ({ ssot: givenSsot, input: givenInput, load, workerName, defendantName, caseName, caseId }) => {
   const [busy, setBusy] = useState(false);
 
@@ -62,13 +88,14 @@ export const ClaimExportButton: React.FC<Props> = ({ ssot: givenSsot, input: giv
         if (!go) return;
       }
       const merged = withCurrentDetails(ssot, input);
-      await exportAndOpen(
+      const r = await exportAndOpen(
         '/export/claim',
         { ssot: merged, case_id: caseId ?? undefined },
         fileName,
         'Word',
         'הפקת כתב התביעה נכשלה',
       );
+      showClaimCheck(r);
     } catch {
       message.error('הפקת כתב התביעה נכשלה');
     } finally {
