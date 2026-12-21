@@ -101,6 +101,7 @@ jobs:
             --add-data "$root\backend\app\export\templates;app\export\templates" `
             --add-data "$root\questionnaire;questionnaire" `
             --hidden-import app._calc_fingerprint `
+            --hidden-import olefile `
             --collect-submodules uvicorn `
             --collect-data astral `
             launcher.py
