@@ -271,7 +271,28 @@
     return new TextDecoder().decode(bytes);
   }
   // Staff: continue a questionnaire the client already sent (text of the Drive file).
+  // A request from the lawyer (wizard › בקשת השלמה): the questions to complete are marked on
+  // the client's questionnaire, which moves to the top of the list
+  function loadTask(text) {
+    var m = /#משימה:([A-Za-z0-9_-]+)/.exec(text || '');
+    if (!m || !staff || embed) return false;
+    try {
+      var task = JSON.parse(unb64url(m[1]));
+      if (!task || !Array.isArray(task.ask)) return false;
+      var same = Object.keys(records).filter(function (k) {
+        var r = records[k].answers || {};
+        return task.id ? r.id_number === task.id : (task.name && r.full_name === task.name);
+      })[0];
+      var id = same || newRecord();
+      if (!same) records[id].answers = task.a || { full_name: task.name, id_number: task.id };
+      records[id].ask = task.ask; records[id].note = task.note || ''; records[id].askAt = new Date().toISOString();
+      storeList();
+      open(id);
+      return true;
+    } catch (e) { return false; }
+  }
   function loadFrom(text) {
+    if (loadTask(text)) return true;
     var m = /#שאלון:([A-Za-z0-9_-]+)/.exec(text || '');
     if (!m) return false;
     try {
@@ -452,12 +473,14 @@
   }
   // what is left to do with a record: missing answers / download / Drive / nothing
   function stateOf(r) {
+    if (r.ask && r.ask.length && (!r.downloaded || r.downloaded < r.askAt)) return 'ask';
     if (missingOf(r.answers) && !r.handover) return 'missing';
     if (!r.downloaded || r.updated > r.downloaded) return 'download';
     if (!r.drive) return 'drive';
     return 'done';
   }
   var GROUPS = [
+    ['ask', 'בקשות השלמה מחנוך', 'חנוך ביקש להשלים את השאלות המסומנות. אחרי ההשלמה: "הורדת קובץ" והעלאה לתיקיית הלקוח בדרייב.'],
     ['missing', 'ממתינים להשלמה', 'חסרות תשובות לשאלות חובה.'],
     ['download', 'הושלמו ולא הורדו', 'יש ללחוץ "הורדת קובץ" בסוף השאלון.'],
     ['drive', 'הורדו ולא סומן שהועלו לדרייב', 'ההעלאה לדרייב לא אוטומטית. הקובץ נמצא בתיקיית ההורדות (בטלפון: "הורדות" או "קבצים"). פותחים את Google Drive, נכנסים לתיקיית הלקוח בתיקיית הקליטה (אין? יוצרים תיקייה בשם הלקוח), לוחצים + ואז "העלאה" ובוחרים את הקובץ. רק אחרי זה לוחצים "העליתי בעצמי לדרייב".'],
@@ -485,6 +508,7 @@
         var info = [a.id_number ? 'ת"ז ' + a.id_number : '', 'עודכן ' + fmt(r.updated)];
         if (g[0] === 'missing') info.unshift('חסרות ' + missingOf(a) + ' תשובות');
         if (r.handover) info.unshift('להעברה לחנוך');
+        if (g[0] === 'ask') info.unshift(r.ask.length + ' שאלות להשלמה' + (r.note ? ': ' + r.note : ''));
         if (r.downloaded) info.push('הורד ' + fmt(r.downloaded));
         if (g[0] === 'missing' && r.downloaded) info.push(r.drive ? 'סומן שהועלה לדרייב' : 'לא סומן שהועלה לדרייב');
         var row = el('div', { 'class': 'row' }, [
@@ -519,9 +543,15 @@
       done().forEach(function (n) { app.appendChild(n); });
     } else {
       var s = sections[step];
+      var rec = staff && current && records[current];
+      var asked = rec && rec.ask && (!rec.downloaded || rec.downloaded < rec.askAt) ? rec.ask : [];
+      if (asked.length && step === 0) {
+        app.appendChild(el('p', { 'class': 'err', text: 'חנוך ביקש להשלים ' + asked.length + ' שאלות, מסומנות בצהוב.' + (rec.note ? ' הערה: ' + rec.note : '') }));
+      }
       app.appendChild(el('h2', { text: s[lang] }));
       s.questions.filter(visible).forEach(function (q) {
         var f = field(q);
+        if (asked.indexOf(q.id) >= 0) f.classList.add('asked');
         if (missing && missing.indexOf(q.id) >= 0) {
           f.classList.add('missing');
           f.appendChild(el('div', { 'class': 'err', text: staff ? 'לא נענתה. אפשר להמשיך וללחוץ שוב "הבא".' : t.required }));

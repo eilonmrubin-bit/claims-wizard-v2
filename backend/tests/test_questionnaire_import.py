@@ -333,3 +333,57 @@ def test_send_questionnaire_to_a_client_on_whatsapp(tmp_path, monkeypatch):
     assert out["file"] == "" and out["link"].startswith("https://example.org/q/?send=972500000000~")
     assert "example.org" in out["chat"]
     assert api.put("/questionnaires/send-settings", json={"page_url": "http://x"}).status_code == 400
+
+
+def test_staffer_update_status_file_and_request_to_complete(inbox, monkeypatch):
+    """User 21.12.2026 (approved plan): a newer questionnaire of a client already taken in is an
+    update the user approves answer by answer (his own edits stay); the wizard writes a status
+    file in the client's Drive folder; a request to complete reaches the staffer."""
+    from app import questionnaire_sync
+    api = TestClient(app)
+    api.put("/questionnaires/inbox", json={"path": str(inbox)})
+    item = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
+    case_id = api.post("/questionnaires/inbox/import", json={"file": item["file"]}).json()["case_id"]
+    status = inbox / "לקוח אחר" / questionnaire_sync.STATUS_FILE
+    assert "נקלט לאשף" in status.read_text(encoding="utf-8")
+    item = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
+    assert item["in_wizard"] and item["case_id"] == case_id and item["from_questionnaire"] and not item["update"]
+
+    # the user fixes something himself
+    loaded = cases.load_case(case_id)
+    own = loaded.input
+    own["claim_document"] = {**(own.get("claim_document") or {}), "plaintiff_residence": "תוקן ע\"י חנוך"}
+    cases.save_case(case_id, own)
+
+    # the staffer uploads a newer version: birth year added, residence added
+    (inbox / "לקוח אחר" / "לקוח אחר - שאלון קליטה.txt").write_text(
+        message({"full_name": "לקוח אחר", "birth_year": 1985, "residence": "שכם"}), encoding="utf-8")
+    item = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
+    assert item["update"] is True
+    changes = api.get("/questionnaires/inbox/changes", params={"file": item["file"]}).json()["changes"]
+    assert {c["id"] for c in changes} == {"birth_year", "residence"} and all(c["added"] for c in changes)
+
+    # only the birth year is approved: the residence the user typed stays
+    api.post("/questionnaires/inbox/update", json={"file": item["file"], "accept": ["birth_year"]})
+    after = cases.load_case(case_id).input
+    assert after["personal_details"]["birth_year"] == 1985
+    assert after["claim_document"]["plaintiff_residence"] == "תוקן ע\"י חנוך"
+    item = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
+    assert item["update"] is False                       # seen: not offered again
+    assert "עודכן מהשאלון" in status.read_text(encoding="utf-8")
+
+    # request to complete: kept on the client, in the status file, and a message her file reads
+    info = api.get("/questionnaires/ask-info", params={"case_id": case_id}).json()
+    assert any(i["id"] == "employer_name" for s in info["sections"] for i in s["items"])
+    monkeypatch.setattr("webbrowser.open", lambda url: True)
+    out = api.post("/questionnaires/ask", json={"case_id": case_id, "ids": ["employer_name"], "note": "דחוף",
+                                                "to": "050-0000000"}).json()
+    assert out["chat"].startswith("https://wa.me/972500000000?text=") and questionnaire_sync.TASK_MARK in out["text"]
+    text = status.read_text(encoding="utf-8")
+    assert "חנוך מבקש להשלים" in text and "הערה: דחוף" in text
+    assert api.get("/questionnaires/inbox").json()["items"]
+    assert next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")["asked"] == 1
+
+    # a claim exported for the client: the date goes to the status file
+    questionnaire_sync.claim_prepared(cases.load_case(case_id).input)
+    assert "כתב תביעה הוכן" in status.read_text(encoding="utf-8")

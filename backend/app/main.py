@@ -1685,6 +1685,8 @@ class CaseImportRequest(BaseModel):
     content: str | None = None
     token: str | None = None
     mode: str = Field(default="ask", pattern="^(ask|replace|copy)$")
+    # a questionnaire continued in the wizard: its file in the questionnaires folder
+    questionnaire_file: str | None = None
 
 
 class CaseStageRequest(BaseModel):
@@ -1717,7 +1719,8 @@ def import_case_endpoint(request: CaseImportRequest) -> dict:
     if content is None:
         return asdict(case_transfer.ImportResult("invalid", message="הקובץ לא נמצא. יש לפתוח אותו שוב."))
     try:
-        result = case_transfer.import_case(content, request.mode)
+        result = case_transfer.import_case(content, request.mode, request.questionnaire_file)
+        _questionnaire_status(result)
     except OSError:
         return asdict(case_transfer.ImportResult("invalid", message="לא ניתן היה לשמור את התיק בתיקיית התיקים."))
     if request.token and result.status != "conflict":
@@ -1767,6 +1770,74 @@ def questionnaire_inbox_file_endpoint(file: str) -> dict:
         return {"text": questionnaire_inbox.read_file(file)}
     except questionnaire_inbox.InboxError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+def _synced_client(file: str) -> str:
+    """The saved client a questionnaire file belongs to (by ID number, else name)."""
+    from . import questionnaire_inbox
+    from .questionnaire_import import read_questionnaire
+    data = read_questionnaire(questionnaire_inbox.read_file(file)) or {}
+    answers = data.get("a") or {}
+    found = questionnaire_inbox._match(questionnaire_inbox._digits(answers.get("id_number")),
+                                       questionnaire_inbox._name_key(answers.get("full_name")),
+                                       questionnaire_inbox._saved())
+    if not found:
+        raise questionnaire_inbox.InboxError("לא נמצא לקוח שנקלט מהשאלון הזה.")
+    return found[0]
+
+
+@app.get("/questionnaires/inbox/changes")
+def questionnaire_changes_endpoint(file: str) -> dict:
+    """What changed in the questionnaire since its client last saw it (update from the staffer)."""
+    from . import questionnaire_sync
+    from .questionnaire_inbox import InboxError
+    try:
+        case_id = _synced_client(file)
+        return {"case_id": case_id, "changes": questionnaire_sync.changes(case_id, file)}
+    except InboxError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/questionnaires/inbox/update")
+def questionnaire_update_endpoint(body: dict[str, Any] = Body(...)) -> dict:
+    """Apply the approved answers of a newer questionnaire to its client."""
+    from . import questionnaire_sync
+    from .questionnaire_inbox import InboxError
+    accept = body.get("accept") if isinstance(body.get("accept"), list) else []
+    try:
+        case_id = _synced_client(str(body.get("file") or ""))
+        return questionnaire_sync.apply(case_id, str(body.get("file")), [str(a) for a in accept])
+    except InboxError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/questionnaires/ask-info")
+def questionnaire_ask_info_endpoint(case_id: str) -> dict:
+    from . import questionnaire_sync
+    from .questionnaire_inbox import InboxError
+    try:
+        return questionnaire_sync.ask_info(case_id)
+    except InboxError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/questionnaires/ask")
+def questionnaire_ask_endpoint(body: dict[str, Any] = Body(...)) -> dict:
+    """Ask the staffer to complete answers: kept on the client, in the status file, and a
+    WhatsApp message to her (the user sends it)."""
+    import webbrowser
+    from . import questionnaire_send, questionnaire_sync
+    from .questionnaire_inbox import InboxError
+    ids = body.get("ids") if isinstance(body.get("ids"), list) else []
+    try:
+        out = questionnaire_sync.ask(str(body.get("case_id") or ""), [str(i) for i in ids],
+                                     str(body.get("note") or ""),
+                                     questionnaire_send.international(str(body.get("to") or "")))
+    except InboxError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if out["chat"]:
+        webbrowser.open(out["chat"])
+    return out
 
 
 @app.get("/questionnaires/send-settings")
@@ -1822,9 +1893,21 @@ def questionnaire_inbox_import_endpoint(request: QuestionnaireImportRequest) -> 
     except questionnaire_inbox.InboxError as exc:
         return asdict(case_transfer.ImportResult("invalid", message=str(exc)))
     try:
-        return asdict(case_transfer.import_case(content))
+        result = case_transfer.import_case(content, questionnaire_file=request.file)
     except OSError:
         return asdict(case_transfer.ImportResult("invalid", message="לא ניתן היה לשמור את הלקוח בתיקיית הלקוחות."))
+    _questionnaire_status(result)
+    return asdict(result)
+
+
+def _questionnaire_status(result) -> None:
+    """A client just made from a questionnaire: the status file in its Drive folder."""
+    if getattr(result, "status", None) not in ("imported", "copied") or not result.case_id:
+        return
+    from . import cases as cases_module, questionnaire_sync
+    loaded = cases_module.load_case(result.case_id)
+    if loaded.success and isinstance(loaded.input, dict):
+        questionnaire_sync.write_status(loaded.input)
 
 
 @app.post("/cases/stage-import")
@@ -2071,6 +2154,11 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
         content, problems = build_claim_docx_checked(ssot)
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את כתב התביעה: {e}")
+    try:  # the staffer sees in the client's Drive folder that the claim was prepared
+        from . import questionnaire_sync
+        questionnaire_sync.claim_prepared(ssot["input"])
+    except Exception:
+        pass
     # The self-check (user, 21.12.2026): how many problems, and what they are (a header must be
     # ASCII: the Hebrew text percent-encoded, at most 12 problems); the program shows them
     from urllib.parse import quote

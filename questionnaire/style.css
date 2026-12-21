@@ -46,3 +46,5 @@ button.wa { background: #1f8f4e; border-color: #1f8f4e; color: #fff; }
 button.link { background: none; border: none !important; padding: 0 !important; font-weight: 600; text-decoration: underline; color: inherit; cursor: pointer; }
 .restart { display: block; margin: 0 0 12px; font-weight: 400; font-size: .9em; }
 .handover { display: block; margin: 12px 0; padding: 10px; border: 1px dashed var(--line); border-radius: 8px; cursor: pointer; }
+.q.asked { background: #fdf3c4; border-radius: 8px; padding: 6px; }
+.g-ask { border-inline-start: 5px solid #e0b400; }
