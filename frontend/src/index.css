@@ -3405,5 +3405,9 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .q-panel-sec.current { background: rgba(176, 138, 46, 0.08); border-radius: 6px; padding: 0 6px 4px; }
 .q-panel-row { padding: 2px 0; border-bottom: 1px dotted var(--ant-color-border-secondary, #e5e5e5); }
 .q-panel-row .q { color: var(--ant-color-text-secondary, #777); }
+.q-panel-row.attention, .q-panel-key { background: #fdf3c4; color: #4d3b00; }
+.q-panel-row.attention { padding: 2px 4px; border-radius: 3px; }
+.q-panel-row.attention .q { color: #6b5200; }
+.q-panel-key { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: middle; }
 .app-main:has(.q-panel:not(.q-panel-folded)) .app-content { margin-left: 340px; }
 @media (max-width: 1200px) { .q-panel:not(.q-panel-folded) { width: 260px; } .app-main:has(.q-panel:not(.q-panel-folded)) .app-content { margin-left: 280px; } }

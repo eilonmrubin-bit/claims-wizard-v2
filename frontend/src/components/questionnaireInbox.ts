@@ -42,7 +42,7 @@ export interface InboxSummary {
   filled_at: string | null;
   lang: string;
   staff: boolean;
-  sections: { id?: string; title: string; rows: { q: string; a: string; arabic: boolean }[] }[];
+  sections: { id?: string; title: string; rows: { q: string; a: string; arabic: boolean; open?: boolean; mixed?: boolean }[] }[];
   to_translate: number;
   missing: number;
   handover: boolean;

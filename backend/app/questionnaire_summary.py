@@ -63,6 +63,12 @@ def _month(value: str) -> str:
     return f"{m.group(2)}.{m.group(1)}" if m else value
 
 
+# an answer that is not one clear value: a range, "sometimes", "about", "or" (user, 21.12.2026:
+# open and mixed answers are marked yellow beside the form, for attention)
+_MIXED = re.compile(r"\d\s*[-–]\s*\d|לפעמים|בערך|בדרך כלל|לפחות|או |אולי|תלוי|לא זוכר|לא יודע|"
+                    r"أحيان|تقريب|يمكن|حوالي|مش متأكد|او |أو ")
+
+
 def _answer(q: dict, v: Any) -> str:
     t = q.get("type")
     if t == "yesno":
@@ -95,7 +101,8 @@ def summary(data: dict[str, Any]) -> dict[str, Any]:
             a = _answer(q, v)
             arabic = q.get("type") == "text" and bool(_ARABIC.search(a))
             to_translate += arabic
-            rows.append({"q": q.get("he", q.get("id")), "a": a, "arabic": arabic})
+            rows.append({"q": q.get("he", q.get("id")), "a": a, "arabic": arabic, "open": q.get("type") == "text",
+                         "mixed": bool(_MIXED.search(a))})
         if rows:
             sections.append({"id": s.get("id"), "title": s.get("he", s.get("id")), "rows": rows})
     # a partial questionnaire saved by the staffer lists the required questions left empty

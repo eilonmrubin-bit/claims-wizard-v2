@@ -465,6 +465,12 @@ def test_new_client_details_are_proposed_and_confirmed(inbox):
 
     panel = api.get("/questionnaires/case-summary", params={"case_id": result["case_id"]}).json()
     assert panel["name"] == "פלוני אלמוני בן דוגמה" and panel["sections"][0]["id"] == "personal"
-    assert {"q": "שנת לידה", "a": "1985", "arabic": False} in panel["sections"][0]["rows"]
+    birth = next(r for r in panel["sections"][0]["rows"] if r["q"] == "שנת לידה")
+    assert birth["a"] == "1985" and not birth["open"] and not birth["mixed"]
+    rows = [r for sec in panel["sections"] for r in sec["rows"]]
+    changes = next(r for r in rows if r["a"] == "מינואר 2024 קיבל 450 ליום")
+    assert changes["open"] is True                       # free text: marked for attention
+    ot = next(r for r in rows if "10 ש\"ח לשעה" in r["a"])
+    assert ot["open"] is True
     again = api.post("/questionnaires/preview", json={"file": item["file"]}).json()
     assert again["existing_case_id"] == result["case_id"]
