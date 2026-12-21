@@ -34,6 +34,7 @@ _NOT_CALC = {
     "matters.py",
     "preferences.py",
     "updates.py",
+    "source_backup.py",
     "winpaths.py",
 }
 _NOT_CALC_DIRS = {"export", "__pycache__"}
