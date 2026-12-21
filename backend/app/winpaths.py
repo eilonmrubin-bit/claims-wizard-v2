@@ -133,6 +133,19 @@ def save_export(content: bytes, file_name: str, fingerprint: str, folder: Path,
 _OWNERS = "__owners__"   # exports index: owner ("<case id>|<kind>") -> path of its file
 
 
+def export_owner(file_name: str, kind: str) -> str | None:
+    """The client whose latest export of this kind has this file name (claims made before the
+    hidden marker, 0.20.4), or None."""
+    owners = _read_index().get(_OWNERS)
+    if not isinstance(owners, dict) or not file_name:
+        return None
+    for owner, path in owners.items():
+        case_id, _, owner_kind = str(owner).partition("|")
+        if owner_kind == kind and Path(str(path)).name.lower() == file_name.lower():
+            return case_id
+    return None
+
+
 def save_and_open(content: bytes, file_name: str, fingerprint: str, owner: str | None = None) -> tuple[Path, str] | None:
     """Save an exported file in the exports folder (see save_export) and open it in Word/Excel.
 

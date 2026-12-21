@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import html
 import re
+import sys
 import zipfile
 from pathlib import Path
 
@@ -208,6 +209,16 @@ def _plain(path: Path) -> str:
     return raw.decode("utf-8", errors="replace")
 
 
+_warned: set[str] = set()
+
+
+def _warn_missing(exc: ImportError) -> None:
+    name = getattr(exc, "name", None) or str(exc)
+    if name not in _warned:
+        _warned.add(name)
+        print(f"[hub] text reader unavailable, library missing: {name}", file=sys.stderr)
+
+
 def extract_text(path: Path) -> str:
     """The document's text ('' when the kind has no reader or the file cannot be read)."""
     suffix = path.suffix.lower()
@@ -224,6 +235,11 @@ def extract_text(path: Path) -> str:
             text = _plain(path)
         else:
             return ""
+    except ImportError as exc:
+        # A reader's library is missing from this installation (e.g. "poetry install" not run
+        # after an update). Say so once instead of quietly indexing by name only.
+        _warn_missing(exc)
+        return ""
     except Exception:  # a broken or locked file is indexed by name only
         return ""
     text = re.sub(r"[ \t]+", " ", text)
