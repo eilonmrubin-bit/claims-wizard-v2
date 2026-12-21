@@ -233,6 +233,8 @@ RightDefinition {
 
 ### Pipeline Integration Point
 
+**בקוד (21.12.2026, אושר ע"י המשתמש):** פונקציה ראשית אחת, `apply_limitation` ב-`backend/app/modules/limitation_apply.py`. היא מקבלת את הקלט, תקופת העבודה, תוצאות הזכויות ותאריך ההגשה, ומחזירה את `limitation_results` כולו (חלונות, תוצאה לכל זכות, ציר זמן, `month_fractions`, `wage_delay`) ועותקים של חגים, הבראה וחופשה עם שדות התצוגה של כל שנה (החלק הנתבע). `pipeline.py` קורא לה פעם אחת וכותב את הפלט ל-SSOT. כלי העזר (חלון, סינון חודש, ימי העסקה) נשארים ב-`modules/limitation.py`.
+
 ```
 function applyLimitation(results: List<RightResult>, config: LimitationConfig): List<RightResult> {
   // Pre-compute effective windows for each limitation type
