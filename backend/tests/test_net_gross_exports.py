@@ -107,7 +107,7 @@ class TestExcelSheet:
         assert any(t.startswith("i.  שכר הנטו החודשי של התובע חושב לפי שכרו היומי נטו") and "× 52 שבועות ÷ 12 חודשים" in t
                    for t in texts)
         assert any(t.startswith("ii.  בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל") for t in texts)
-        for line in ("v.  מעמד התובע לעניין ביטוח לאומי – תושב חוץ;",
+        for line in ('v.  מעמד התובע לעניין ביטוח לאומי (להלן: ב"ל) – תושב חוץ;',
                      "vi.  נקודות זיכוי – ללא;", "vii.  לצרכי החישוב חולק שיעור המס שהתקבל ב-12."):
             assert line in texts
         # the employee pension share and its credit in one item (user, 21.12.2026)
@@ -222,3 +222,22 @@ class TestAreaResidency:
         # the gross-up sheet itself still has no case law
         main = "\n".join(c.value for row in wb["גילום נטו לברוטו"].iter_rows() for c in row if isinstance(c.value, str))
         assert "3393-02-17" not in main
+
+
+class TestAbbreviations:
+    """ב"ל and ₪ in the whole Excel appendix (user, 21.12.2026)."""
+
+    def test_ni_defined_once_then_short(self):
+        from openpyxl import Workbook
+        from app.export.excel_abbreviations import abbreviate
+        wb = Workbook()
+        ws = wb.active
+        ws["A1"] = "מעמד התובע לעניין ביטוח לאומי"
+        ws["A2"] = "100% - 20% מס הכנסה - 0.87% ביטוח לאומי, 5 ש\"ח"
+        ws["A3"] = "מקור: שיעורים ותקרה 2022 – המוסד לביטוח לאומי"
+        ws["A4"] = "חוזר – המוסד לביטוח לאומי – שינוי בתשלום דמי ביטוח לאומי"
+        abbreviate(wb)
+        assert ws["A1"].value == 'מעמד התובע לעניין ביטוח לאומי (להלן: ב"ל)'
+        assert ws["A2"].value == '100% - 20% מס הכנסה - 0.87% ב"ל, 5 ₪'
+        assert ws["A3"].value == "מקור: שיעורים ותקרה 2022 – המוסד לביטוח לאומי"
+        assert ws["A4"].value == "חוזר – המוסד לביטוח לאומי – שינוי בתשלום דמי ביטוח לאומי"

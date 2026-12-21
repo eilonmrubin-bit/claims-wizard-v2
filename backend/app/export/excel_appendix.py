@@ -19,6 +19,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Border
 from openpyxl.utils import get_column_letter
 
+from .excel_abbreviations import abbreviate
 from ..modules.limitation import filter_period_by_window
 from .layout import (
     parties_cell,
@@ -284,6 +285,7 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
             problems.append(f"{pr['name']}: פירוט {full:.4f}/{claim:.4f} מול סיכום {exp_full:.4f}/{exp_claim:.4f}")
         built.append((pr, rs))
     build_summary(summary_ws, ctx, built, today)
+    abbreviate(wb)  # ב"ל and ₪ in the whole file (user, 21.12.2026)
     # The file opens with all its sheets selected (grouped), so one Ctrl+P prints the whole
     # appendix, every sheet on its own pages (user, 16.12.2026). Clicking any tab ungroups.
     for ws in wb.worksheets:

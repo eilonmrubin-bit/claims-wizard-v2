@@ -103,7 +103,7 @@ def period_paragraph(row, nums) -> list[tuple[str, bool]]:
                    if th and abs(th - low) < 0.005 else "")
         low_ded = _amounts(nums["low_ded"])
         out.append((f"שכר זה בולע, בבירור, {what} (עד {low:,.2f} ₪ ברוטו{src}), אשר הניכויים {them} ידועים ומותירים "
-                    f"(מתוך {low:,.2f} ₪) לאחר ניכויים סך של {nums['net_L']:,.2f} ₪ נטו"
+                    f"(מתוך {low:,.2f} ₪) ולאחר הניכויים, סך של {nums['net_L']:,.2f} ₪ נטו"
                     + (f" ({low_ded})" if low_ded else "") + ".\n", False))
         out.append((f"יתרת הנטו משכר התובע: {rest:,.2f} ₪ ({row.net_month:,.2f} ₪ - {nums['net_L']:,.2f} ₪), שייכת "
                     f"למדרגת המס העליונה ({top * 100:g}%), שבה נותרים מכל שקל ברוטו {per * 100:.2f}% נטו{why} ועל כן "
