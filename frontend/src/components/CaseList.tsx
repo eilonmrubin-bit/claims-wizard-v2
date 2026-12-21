@@ -17,6 +17,7 @@ import { pickAndImportCase } from '../app/caseTransfer';
 import { loadCaseForExport, type CaseExportSource } from './caseExportSource';
 import ClientListItem from './ClientListItem';
 import QuestionnaireImport from './QuestionnaireImport';
+import SyncButton from './SyncButton';
 import MatterCard from './MatterCard';
 import { caseTitle, matterTitle, type CaseListItem, type Matter } from './clientList';
 import MatterDialog, { type MatterDialogState } from './MatterDialog';
@@ -256,6 +257,7 @@ const CaseList: React.FC<CaseListProps> = ({
                 פתיחת לקוח מקובץ
               </Button>
               <QuestionnaireImport onOpen={handleSelectCase} />
+              <SyncButton onDone={() => loadCases()} />
               <Button icon={<FolderAddOutlined />} onClick={() => setDialog({ kind: 'new' })}>
                 תיק חדש
               </Button>
