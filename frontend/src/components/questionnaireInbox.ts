@@ -11,6 +11,8 @@ export interface InboxItem {
   handover: boolean;
   /** required questions left unanswered */
   missing: number;
+  /** industry and years of work, to tell clients apart */
+  brief: string;
   in_wizard: boolean;
   /** the saved client this questionnaire belongs to (by ID number, else name) */
   case_id: string | null;
@@ -40,7 +42,7 @@ export interface InboxSummary {
   filled_at: string | null;
   lang: string;
   staff: boolean;
-  sections: { title: string; rows: { q: string; a: string; arabic: boolean }[] }[];
+  sections: { id?: string; title: string; rows: { q: string; a: string; arabic: boolean; open?: boolean; mixed?: boolean }[] }[];
   to_translate: number;
   missing: number;
   handover: boolean;
@@ -52,6 +54,17 @@ export interface AskInfo {
   note: string;
   sections: { title: string; items: { id: string; q: string; answer: string; marked: boolean }[] }[];
 }
+
+/** who the client and the defendant are, as the questionnaire says (a proposal to confirm) */
+export interface ClientDetails {
+  first_name: string;
+  last_name: string;
+  id_number: string;
+  defendant_name: string;
+  defendant_id: string;
+  full_name: string;
+}
+export interface Preview { details: ClientDetails; content: string; existing_case_id: string | null }
 
 export interface Inbox {
   path: string;
@@ -131,5 +144,9 @@ export const questionnaireInbox = {
   wake: (file: string) => json<{ asleep: null }>('/questionnaires/inbox/sleep', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file, wake: true }),
   }),
+  preview: (source: { file: string } | { content: string }) => json<Preview>('/questionnaires/preview', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(source),
+  }),
+  caseSummary: (caseId: string) => json<InboxSummary>(`/questionnaires/case-summary?case_id=${encodeURIComponent(caseId)}`),
   setPath: (path: string) => call({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) }),
 };

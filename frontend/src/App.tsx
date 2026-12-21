@@ -67,6 +67,7 @@ import RightsTogglesSection from './app/sections/RightsTogglesSection';
 import DeductionsSection from './app/sections/DeductionsSection';
 import JsonTab from './app/sections/JsonTab';
 import { intakeTabItem } from './app/intake/intakeTabItem';
+import QuestionnairePanel from './app/intake/QuestionnairePanel';
 import AppSearch from './search/AppSearch';
 
 dayjs.locale('he');
@@ -344,13 +345,13 @@ function App() {
           backText="חזרה לרשימת הלקוחות"
           onBack={() => { autoSave.closeCase(); setViewMode('list'); }}
         >
-
         {/* Case list view */}
         {viewMode === 'home' && !session.restoring && (
           <HomeScreen
             onNewCase={handleNewCase}
             onOpenCases={() => setViewMode('list')}
             onOpenReference={() => setReferenceOpen(true)}
+            onOpenClient={handleLoadCase}
           />
         )}
         {viewMode === 'list' && !session.restoring && (
@@ -588,6 +589,7 @@ function App() {
         )}
         </ErrorBoundary>
         </div>
+        {viewMode === 'editor' && editorView === 'form' && formData.intake?.questionnaire && <QuestionnairePanel caseId={autoSave.caseId} />}
         </main>
         {modalHolder}
       </div>

@@ -43,6 +43,56 @@ def get_path() -> str:
     return path.strip() if isinstance(path, str) else ""
 
 
+FOLDER_NAME = "תיקים חדשים להכנה"
+# where Google Drive for desktop shows the office Drive on Windows (a drive letter, usually G:),
+# and the older "Google Drive" folder in the user's home
+_DRIVE_TOPS = ("האחסון שלי", "My Drive", "תיקיות אחסון שיתופי", "Shared drives", "")
+_SEARCH_DEPTH = 3
+_detect_tried = False
+
+
+def _drive_roots() -> list[Path]:
+    roots: list[Path] = []
+    if os.name == "nt":
+        for letter in "GHIJKLMNOPQRSTUVWXYZDEF":
+            base = Path(f"{letter}:\\")
+            for top in _DRIVE_TOPS:
+                candidate = base / top if top else base
+                if top and candidate.is_dir():
+                    roots.append(candidate)
+    home = Path.home()
+    for name in ("Google Drive", "My Drive", "GoogleDrive"):
+        if (home / name).is_dir():
+            roots.append(home / name)
+    return roots
+
+
+def _find_named(root: Path, name: str, depth: int) -> Path | None:
+    if (root / name).is_dir():
+        return root / name
+    if depth <= 0:
+        return None
+    try:
+        children = sorted(c for c in root.iterdir() if c.is_dir() and not c.name.startswith("."))
+    except OSError:
+        return None
+    for child in children[:200]:
+        found = _find_named(child, name, depth - 1)
+        if found:
+            return found
+    return None
+
+
+def detect(roots: list[Path] | None = None) -> str:
+    """The intake folder in the synced Drive, found by its name; "" when not found.
+    User 21.12.2026: no trip to Settings; the wizard finds the folder by itself."""
+    for root in roots if roots is not None else _drive_roots():
+        found = _find_named(root, FOLDER_NAME, _SEARCH_DEPTH)
+        if found:
+            return str(found)
+    return ""
+
+
 def set_path(path: Any) -> str:
     if not isinstance(path, str) or len(path) > 400:
         raise InboxError("נתיב התיקייה שגוי.")
@@ -146,6 +196,12 @@ def _read(path: Path) -> dict[str, Any] | None:
 def scan(path: str | None = None) -> dict[str, Any]:
     """The questionnaires in the folder, newest first, each marked new or already a client."""
     folder = path if path is not None else get_path()
+    global _detect_tried
+    if not folder and path is None and not _detect_tried:
+        _detect_tried = True             # once per run: a Drive search can be slow
+        folder = detect()
+        if folder:
+            set_path(folder)
     if not folder:
         return {"path": "", "exists": False, "items": []}
     root = Path(folder)
@@ -172,6 +228,7 @@ def scan(path: str | None = None) -> dict[str, Any]:
             "staff": bool(data.get("staff")),
             "handover": bool(data.get("handover")),
             "missing": len(data.get("missing") or []),
+            "brief": brief(answers),
             "in_wizard": is_known(id_number, name, clients),
             **_sync_state(data, id_number, name, saved),
             "in_lawpalace": in_lawpalace(id_number, name, lp_clients),
@@ -179,6 +236,27 @@ def scan(path: str | None = None) -> dict[str, Any]:
         })
     items.sort(key=lambda x: x["modified"], reverse=True)
     return {"path": folder, "exists": True, "items": items}
+
+
+_INDUSTRIES = {"construction": "בנייה", "agriculture": "חקלאות", "cleaning": "ניקיון", "general": "אחר",
+               "gardening": "גינון", "metal": "מתכת", "wood": "נגרות ועץ", "garages": "מוסך",
+               "halls": "אולם אירועים"}  # as in questions.json
+
+
+def brief(answers: dict[str, Any]) -> str:
+    """One line to tell clients apart in a list: industry and years of work."""
+    def year(key: str) -> str:
+        v = answers.get(key)
+        return v[:4] if isinstance(v, str) and len(v) >= 4 else ""
+    parts = []
+    industry = answers.get("industry")
+    if isinstance(industry, str) and industry:
+        parts.append(_INDUSTRIES.get(industry, industry))
+    start = year("start_month")
+    if start:
+        end = "היום" if answers.get("still_working") is True else year("end_month")
+        parts.append(f"{start} עד {end}" if end else f"מ-{start}")
+    return ", ".join(parts)
 
 
 def _sync_state(data: dict, id_number: str, name: str, saved: list) -> dict[str, Any]:

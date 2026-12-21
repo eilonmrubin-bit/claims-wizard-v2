@@ -3407,6 +3407,34 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .questionnaire-changes li { padding: 6px 0; border-bottom: 1px solid var(--ant-color-border-secondary, #eee); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .questionnaire-change-values { display: flex; flex-direction: column; padding-inline-start: 24px; width: 100%; }
 .questionnaire-change-old { color: var(--ant-color-text-secondary, #777); }
+
+/* "עריכת תביעה חדשה" (NewClaimDialog) */
+.home-action-sub { display: block; font-size: 0.8em; font-weight: 400; color: #e8d9a8; }
+.new-claim-banner { background: linear-gradient(90deg, #f6ecd2, #fbf6e8); color: #4a3a10; border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; }
+.new-claim-empty { margin-top: 14px; border: 1px dashed var(--ant-color-border, #ccc); border-radius: 8px; padding: 8px; text-align: center; }
+.new-claim-field { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.new-claim-field > span { width: 10em; color: var(--ant-color-text-secondary, #777); }
+.new-claim-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+/* the questionnaire beside the form (app/intake/QuestionnairePanel) */
+.q-panel { position: fixed; left: 12px; top: 96px; bottom: 40px; width: 320px; overflow-y: auto; z-index: 20;
+  background: var(--ant-color-bg-container, #fff); border: 1px solid var(--ant-color-border-secondary, #e5e5e5);
+  border-right: 3px solid #b08a2e; border-radius: 8px; padding: 10px 12px; font-size: 13px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+.q-panel-folded { bottom: auto; width: auto; writing-mode: vertical-rl; padding: 12px 6px; cursor: pointer; font-weight: 700; }
+.q-panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; position: sticky; top: -10px; background: inherit; padding: 4px 0; }
+.q-panel-fold { border: 1px solid var(--ant-color-border, #ccc); border-radius: 5px; background: none; cursor: pointer; font-size: 12px; color: inherit; }
+.q-panel-note { color: var(--ant-color-text-secondary, #777); margin: 0 0 6px; }
+.q-panel-sec h4 { color: #b08a2e; margin: 8px 0 2px; font-size: 13px; }
+.q-panel-sec.current { background: rgba(176, 138, 46, 0.08); border-radius: 6px; padding: 0 6px 4px; }
+.q-panel-row { padding: 2px 0; border-bottom: 1px dotted var(--ant-color-border-secondary, #e5e5e5); }
+.q-panel-row .q { color: var(--ant-color-text-secondary, #777); }
+.q-panel-row.attention, .q-panel-key { background: #fdf3c4; color: #4d3b00; }
+.q-panel-row.attention { padding: 2px 4px; border-radius: 3px; }
+.q-panel-row.attention .q { color: #6b5200; }
+.q-panel-key { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: middle; }
+.app-main:has(.q-panel:not(.q-panel-folded)) .app-content { margin-left: 340px; }
+@media (max-width: 1200px) { .q-panel:not(.q-panel-folded) { width: 260px; } .app-main:has(.q-panel:not(.q-panel-folded)) .app-content { margin-left: 280px; } }
+
 /* The holding of a background topic in one sentence, before the details (user, 21.12.2026) */
 .bg-gist {
   margin: 2px 0 8px;

@@ -13,6 +13,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from .ssot import (
+    Duration,
     HolidayTempPayMonth,
     SSOT,
     SSOTInput,
@@ -1447,8 +1448,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     if claimable_start <= claimable_end:
                         claimable_dur = compute_duration(claimable_start, claimable_end)
                     else:
-                        claimable_dur = compute_duration(date.today(), date.today())
-                        claimable_dur.days = 0
+                        claimable_dur = Duration()  # nothing claimable
 
                     # Excluded period: employment before effective_window_start
                     if employment_start < window_start:
@@ -1460,8 +1460,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     else:
                         excluded_dur = None
                 else:
-                    claimable_dur = compute_duration(date.today(), date.today())
-                    claimable_dur.days = 0
+                    claimable_dur = Duration()  # nothing claimable
                     excluded_dur = None
 
                 return claimable_dur, excluded_dur
@@ -1687,8 +1686,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         claimable_dur = compute_duration(vac_claimable_start, vac_claimable_end)
                     else:
                         # Employment ended before the vacation window: nothing claimable
-                        claimable_dur = compute_duration(date.today(), date.today())
-                        claimable_dur.days = 0
+                        claimable_dur = Duration()  # nothing claimable
 
                     if employment_start < effective_vac_window_start:
                         excl_end = min(effective_vac_window_start - timedelta(days=1), employment_end)
@@ -1696,8 +1694,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     else:
                         excluded_dur = None
                 else:
-                    claimable_dur = compute_duration(date.today(), date.today())
-                    claimable_dur.days = 0
+                    claimable_dur = Duration()  # nothing claimable
                     excluded_dur = None
 
                 per_right_results["vacation"] = RightLimitationResult(
