@@ -24,6 +24,7 @@ from .hub import lawpalace
 from .hub.jsonfile import read_json, write_json
 from .hub.paths import hub_file
 from .questionnaire_import import read_questionnaire
+from .questionnaire_waiting import state
 
 SETTINGS_FILE = "questionnaire_inbox.json"
 FILE_SUFFIX = "שאלון קליטה.txt"
@@ -174,6 +175,7 @@ def scan(path: str | None = None) -> dict[str, Any]:
             "in_wizard": is_known(id_number, name, clients),
             **_sync_state(data, id_number, name, saved),
             "in_lawpalace": in_lawpalace(id_number, name, lp_clients),
+            **state(str(file.relative_to(root)), data, file.stat().st_mtime),
         })
     items.sort(key=lambda x: x["modified"], reverse=True)
     return {"path": folder, "exists": True, "items": items}
@@ -190,6 +192,14 @@ def _sync_state(data: dict, id_number: str, name: str, saved: list) -> dict[str,
     return {"case_id": case_id, "update": has_update(input_data, data),
             "from_questionnaire": isinstance(snap, dict),
             "asked": len(snap.get("asked") or []) if isinstance(snap, dict) else 0}
+
+
+def read_data(relative: str) -> dict[str, Any]:
+    """The payload of one questionnaire file in the folder."""
+    data = read_questionnaire(read_file(relative))
+    if data is None:
+        raise InboxError("הקובץ אינו שאלון תקין.")
+    return data
 
 
 def read_file(relative: str) -> str:

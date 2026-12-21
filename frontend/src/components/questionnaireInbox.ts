@@ -21,6 +21,18 @@ export interface InboxItem {
   /** questions the lawyer asked the staffer to complete */
   asked: number;
   in_lawpalace: boolean;
+  /** nothing missing, not handed over, no red flag: ready for preparing the claim */
+  ready: boolean;
+  /** red flags that block preparing the claim (e.g. employer without ID number) */
+  blocking: string[];
+  /** days since the questionnaire was completed (last saved) */
+  waiting_days: number;
+  /** not ready and waiting a long time */
+  stale: boolean;
+  /** put to sleep until the client brings what is missing (by the lawyer or the staffer) */
+  asleep: { at: string; reason: string; by: 'wizard' | 'staff' } | null;
+  /** was asleep, and new answers arrived since */
+  woke: boolean;
 }
 
 export interface InboxSummary {
@@ -112,6 +124,12 @@ export const questionnaireInbox = {
   askInfo: (caseId: string) => json<AskInfo>(`/questionnaires/ask-info?case_id=${encodeURIComponent(caseId)}`),
   ask: (body: { case_id: string; ids: string[]; note: string; to: string }) => json<{ text: string; chat: string }>('/questionnaires/ask', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  }),
+  sleep: (file: string, reason: string) => json<{ asleep: unknown }>('/questionnaires/inbox/sleep', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file, reason }),
+  }),
+  wake: (file: string) => json<{ asleep: null }>('/questionnaires/inbox/sleep', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file, wake: true }),
   }),
   setPath: (path: string) => call({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) }),
 };

@@ -1812,6 +1812,32 @@ def questionnaire_update_endpoint(body: dict[str, Any] = Body(...)) -> dict:
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+@app.post("/questionnaires/inbox/sleep")
+def questionnaire_sleep_endpoint(body: dict[str, Any] = Body(...)) -> dict:
+    """Put a questionnaire (and the client taken in from it) to sleep until new answers arrive,
+    or wake it ({"file", "reason"} / {"file", "wake": true})."""
+    from . import questionnaire_inbox, questionnaire_sync, questionnaire_waiting
+    file = str(body.get("file") or "")
+    try:
+        data = questionnaire_inbox.read_data(file)
+        if body.get("wake"):
+            questionnaire_waiting.wake(file)
+            entry = None
+        else:
+            entry = questionnaire_waiting.sleep(file, data, body.get("reason"))
+        answers = data.get("a") or {}
+        found = questionnaire_inbox._match(questionnaire_inbox._digits(answers.get("id_number")),
+                                           questionnaire_inbox._name_key(answers.get("full_name")),
+                                           questionnaire_inbox._saved())
+        if found and isinstance((found[1].get("intake") or {}).get("questionnaire"), dict):
+            questionnaire_sync.write_status(found[1])
+        else:
+            questionnaire_sync.write_folder_status(file, questionnaire_inbox._name_key(answers.get("full_name")))
+        return {"asleep": entry}
+    except questionnaire_inbox.InboxError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @app.get("/questionnaires/ask-info")
 def questionnaire_ask_info_endpoint(case_id: str) -> dict:
     from . import questionnaire_sync
