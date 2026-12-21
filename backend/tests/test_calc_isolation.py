@@ -49,7 +49,7 @@ KNOWN = {("export/claim_docx.py", "app.preferences"), ("export/claim_docx.py", "
 
 
 def test_calculation_and_export_do_not_import_office_tools():
-    bad = {(str(p.relative_to(APP)), m) for p in GUARDED for m in _imported(p) if _forbidden(m)}
+    bad = {(p.relative_to(APP).as_posix(), m) for p in GUARDED for m in _imported(p) if _forbidden(m)}
     assert bad - KNOWN == set()
 
 
