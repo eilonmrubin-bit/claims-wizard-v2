@@ -29,6 +29,9 @@ _NOT_CALC = {
     "__init__.py",  # program version only
     "calc_fingerprint.py",
     "_calc_fingerprint.py",
+    "case_folder.py",
+    "case_folder_api.py",
+    "case_locks.py",
     "case_transfer.py",
     "cases.py",
     "matters.py",

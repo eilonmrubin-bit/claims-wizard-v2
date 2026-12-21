@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from . import __version__
 from .ssot import SSOT, SSOTInput, DefendantDetails
 from . import matters
+from . import case_folder, case_folder_api
 from .hub import api as hub_api
 from .pipeline import run_full_pipeline
 from .modules.net_to_gross import WORKER_STATUSES
@@ -207,6 +208,8 @@ class CaseSaveRequest(BaseModel):
     input: dict[str, Any] = Field(..., description="SSOT input data")
     cache: dict[str, Any] | None = Field(None, description="Optional cached computation results")
     matter_id: str | None = Field(None, description="New client created inside a matter: put it there")
+    # last_modified of the file as the window loaded / last saved it (shared folder: no overwriting)
+    base_modified: str | None = Field(None, description="Last save time the window knows of")
 
 
 class MatterRequest(BaseModel):
@@ -220,6 +223,8 @@ class CaseSaveResponse(BaseModel):
     success: bool
     saved_at: str | None = None
     error: str | None = None
+    # Refused so as not to overwrite another computer's work (shared folder)
+    conflict: bool = False
 
 
 class CaseLoadRequest(BaseModel):
@@ -238,6 +243,9 @@ class CaseLoadResponse(BaseModel):
     last_modified: str | None = None
     version_changed: bool = False
     results_outdated: bool = False
+    # Another computer has the client open (shared folder): opened for viewing only
+    read_only: bool = False
+    read_only_message: str | None = None
 
 
 class CaseListItem(BaseModel):
@@ -1364,7 +1372,8 @@ def get_preferences_info() -> dict:
     from . import cases as cases_module
     return {
         "app_version": app.version,
-        "cases_dir": str(Path(cases_module.CASES_DIR).resolve()),
+        "cases_dir": str(cases_module.CASES_DIR),
+        "cases_dir_shared": case_folder.is_shared(),
         "can_open_folder": sys.platform == "win32",
     }
 
@@ -1395,6 +1404,10 @@ async def health() -> dict[str, str]:
 # The hub: shared settings, the local library + search, and the tool shelf (app/hub)
 app.include_router(hub_api.router)
 
+# Where clients are saved (this computer / shared network folder) and edit locks
+app.include_router(case_folder_api.router)
+app.add_exception_handler(case_folder.FolderUnavailable, case_folder_api.folder_unavailable_handler)
+
 
 # =============================================================================
 # Case management endpoints
@@ -1412,6 +1425,8 @@ async def save_case_endpoint(request: CaseSaveRequest) -> CaseSaveResponse:
         case_id=request.case_id,
         input_data=request.input,
         cache=request.cache,
+        base_modified=request.base_modified,
+        guard=True,
     )
     if result.success and request.matter_id:
         try:
@@ -1422,6 +1437,7 @@ async def save_case_endpoint(request: CaseSaveRequest) -> CaseSaveResponse:
         success=result.success,
         saved_at=result.saved_at if result.success else None,
         error=result.error,
+        conflict=result.conflict,
     )
 
 
@@ -1433,7 +1449,10 @@ async def load_case_endpoint(request: CaseLoadRequest) -> CaseLoadResponse:
     If needs_recalculation is True, the frontend should trigger /calculate.
     """
     result = load_case(request.case_id)
+    lock = case_folder_api.lock_state(request.case_id) if result.success else {}
     return CaseLoadResponse(
+        read_only=bool(lock.get("read_only")),
+        read_only_message=lock.get("message"),
         success=result.success,
         input=result.input,
         cache=result.cache,
