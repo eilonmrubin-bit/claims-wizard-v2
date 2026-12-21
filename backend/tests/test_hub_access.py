@@ -86,3 +86,16 @@ def test_log_trimmed(monkeypatch):
         access.log("t", "x")
     lines = (hub_dir() / access.LOG_FILE).read_text(encoding="utf-8").splitlines()
     assert len(lines) <= 30
+
+
+def test_office_tools_open_only_listed_links_and_only_from_the_wizard(registered, monkeypatch):
+    from app.hub import office_tools
+    opened: list[str] = []
+    monkeypatch.setattr(office_tools.webbrowser, "open", opened.append)
+    assert wizard.post("/hub/office-tools/affidavit-editor/open").status_code == 200
+    assert opened == [office_tools.OFFICE_TOOLS["affidavit-editor"]]
+    assert all(u.startswith("https://claude.ai/") for u in office_tools.OFFICE_TOOLS.values())
+    assert wizard.post("/hub/office-tools/https%3A%2F%2Fevil.example/open").status_code == 404
+    assert outsider.post("/hub/office-tools/affidavit-editor/open").status_code == 401
+    assert registered["analyzer"].post("/hub/office-tools/affidavit-editor/open").status_code == 403
+    assert len(opened) == 1

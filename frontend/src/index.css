@@ -2573,41 +2573,6 @@ textarea,
   color: var(--c-text-2, #5A5F66);
   text-align: center;
 }
-.home-actions {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 16px;
-  width: 100%;
-}
-.home-action {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 18px 20px;
-  font: inherit;
-  text-align: start;
-  color: inherit;
-  background: var(--c-surface, #fff);
-  border: 1px solid var(--c-border, #D5D8DC);
-  border-top: 3px solid #B08D3C;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-}
-.home-action .anticon { font-size: 22px; color: #B08D3C; }
-.home-action-title { font-size: 19px; font-weight: 700; }
-.home-action-sub { font-size: 14px; opacity: 0.75; line-height: 1.45; }
-.home-action:hover { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14); border-color: #C9A44C; }
-.home-action:focus-visible { outline: 2px solid #C9A44C; outline-offset: 2px; }
-.home-action-primary { background: linear-gradient(180deg, #3A3F45, #2A2E33); color: #fff; border-color: #2A2E33; border-top-color: #E0BE63; }
-.home-action-primary .anticon { color: #E0BE63; }
-@media (max-width: 760px) { .home-actions { grid-auto-flow: row; grid-template-columns: 1fr; } }
-/* The office's other tools (Settings › כלים): a row under the main actions */
-.home-tools { margin-top: -4px; }
-.home-tools .home-action { border-top-color: var(--c-border, #D5D8DC); }
-
 /* Home screen fills exactly one window: no page scroll; logo, title and spacing shrink with the window height.
    --hv = 1% of the window height in CSS px: 1vh is scaled by the page zoom (Settings → size), so divide it back. */
 .app-container:has(.app-main.home-view) {
@@ -2637,14 +2602,8 @@ textarea,
 .home-view .home-hero { padding-block: calc(2 * var(--hv)) var(--hv); gap: var(--hv); }
 .home-view .home-logo .app-logo { width: min(144px, calc(15 * var(--hv))) !important; height: min(144px, calc(15 * var(--hv))) !important; }
 .home-view .home-title svg { width: min(640px, 90vw, calc(62 * var(--hv))); }
-.home-view .home-action { padding-block: min(18px, calc(1.8 * var(--hv))); }
 @media (prefers-reduced-motion: no-preference) {
   .home-hero { animation: cw-rise 0.5s ease-out backwards; }
-  .home-actions .home-action { animation: cw-rise 0.45s ease-out backwards; }
-  .home-actions .home-action:nth-child(2) { animation-delay: 0.06s; }
-  .home-actions .home-action:nth-child(3) { animation-delay: 0.12s; }
-  .home-actions .home-action:nth-child(4) { animation-delay: 0.18s; }
-  .home-action:hover { transform: translateY(-2px); }
 }
 
 /* ---- Animations switched off in settings ----
