@@ -44,3 +44,4 @@ button.wa { background: #1f8f4e; border-color: #1f8f4e; color: #fff; }
 .group .row .meta { color: var(--muted); font-size: .9em; flex: 1; }
 .group .row button { padding: 6px 10px; font: inherit; border-radius: 6px; border: 1px solid var(--ink); cursor: pointer; }
 button.link { background: none; border: none !important; padding: 0 !important; font-weight: 600; text-decoration: underline; color: inherit; cursor: pointer; }
+.restart { display: block; margin: 0 0 12px; font-weight: 400; font-size: .9em; }

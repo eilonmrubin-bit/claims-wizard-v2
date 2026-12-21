@@ -20,7 +20,9 @@
   var key = params.get('key') || '';
   // the client's offline copy (build_offline.py --send): WhatsApp numbers to send to, one after another
   var sendTo = (window.QUESTIONNAIRE_SEND || []).filter(function (r) { return /^\d{8,15}$/.test(r.to); });
-  var STORE = 'intake-questionnaire-v1';
+  // Local files (file://) share one storage in the browser: the client copy keeps its own key, and
+  // the staff copy keeps its questionnaires only in the list (never in this key).
+  var STORE = staff ? 'intake-questionnaire-v1' : 'intake-questionnaire-client-v1';
 
   var UI = {
     ar: { title: 'استبيان', intro: 'الأسئلة قصيرة. جاوب على اللي بتعرفه، واللي ما بتعرفه اتركه فاضي.',
@@ -33,7 +35,7 @@
       doneTextPick: 'اضغط على الزر، رح يفتح الواتساب. اختار محادثة المكتب واضغط إرسال.',
       sendHint: 'بآخر الاستبيان اضغط على الزر الأخضر، والأجوبة بتنبعت للمكتب بالواتساب.',
       sendSeq: 'اضغط على الأزرار الخضرا واحد ورا التاني. كل زر بيفتح الواتساب والأجوبة مكتوبة، وانت بس اضغط إرسال.',
-      sendTo: 'إرسال لـ', sentTo: 'تم الإرسال لـ', allSent: 'شكراً إلك. الأجوبة وصلت للمكتب، ورح نتواصل معك.',
+      restart: 'مسح الأجوبة والبدء من جديد', sendTo: 'إرسال لـ', sentTo: 'تم الإرسال لـ', allSent: 'شكراً إلك. الأجوبة وصلت للمكتب، ورح نتواصل معك.',
       other: 'עברית', days: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'] },
     he: { title: 'שאלון קליטה', intro: 'השאלות קצרות. ענה על מה שאתה יודע, ומה שלא ידוע אפשר להשאיר ריק.',
       next: 'הבא', back: 'חזרה', yes: 'כן', no: 'לא', required: 'יש לענות על השאלה הזו',
@@ -45,7 +47,7 @@
       doneTextPick: 'לחץ על הכפתור, הוואטסאפ ייפתח. בחר את השיחה עם המשרד ולחץ שליחה.',
       sendHint: 'בסוף השאלון לחץ על הכפתור הירוק, והתשובות יישלחו למשרד בוואטסאפ.',
       sendSeq: 'לחץ על הכפתורים הירוקים בזה אחר זה. כל כפתור פותח וואטסאפ עם התשובות, ונשאר רק ללחוץ שליחה.',
-      sendTo: 'שליחה ל', sentTo: 'נשלח ל', allSent: 'תודה. התשובות הגיעו למשרד, ונחזור אליך.',
+      restart: 'מחיקת התשובות והתחלה מחדש', sendTo: 'שליחה ל', sentTo: 'נשלח ל', allSent: 'תודה. התשובות הגיעו למשרד, ונחזור אליך.',
       load: 'טעינת שאלון שהלקוח מילא', loadHint: 'הדביקי כאן את ההודעה של הלקוח מהוואטסאפ, או את תוכן קובץ השאלון',
       loadOk: 'טעינה', loadBad: 'לא נמצא שאלון בטקסט שהודבק.',
       other: 'العربية', days: ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'] }
@@ -57,7 +59,7 @@
   var sections = [];
   var answers = {};
   var step = 0;
-  try { answers = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { answers = {}; }
+  try { answers = staff ? {} : JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { answers = {}; }
 
   // Staff list (user, 21.12.2026): every questionnaire the staffer works on is kept in this browser,
   // grouped on the opening screen by what is left to do: answers missing, file not downloaded,
@@ -68,10 +70,7 @@
   var view = staff ? 'list' : 'form';
   try { records = JSON.parse(localStorage.getItem(LIST) || '{}') || {}; } catch (e) { records = {}; }
   var storeList = function () { try { localStorage.setItem(LIST, JSON.stringify(records)); } catch (e) { /* private mode */ } };
-  if (staff && !Object.keys(records).length && Object.keys(answers).length) {
-    records.r0 = { id: 'r0', created: new Date().toISOString(), updated: new Date().toISOString(), answers: answers };
-    storeList();
-  }
+  if (staff) { try { localStorage.removeItem(STORE); } catch (e) { /* private mode */ } }
   var save = function () {
     if (staff && current && records[current]) {
       records[current].answers = answers;
@@ -184,7 +183,10 @@
       el('a', { 'class': 'lang', href: '?' + switchTo.toString(), text: t.other, lang: lang === 'ar' ? 'he' : 'ar' }),
       el('h1', { text: t.title }),
       el('p', { 'class': 'intro', text: t.intro }),
-      sendTo.length && !staff ? el('p', { 'class': 'intro send-hint', text: t.sendHint }) : el('span', {})
+      sendTo.length && !staff ? el('p', { 'class': 'intro send-hint', text: t.sendHint }) : el('span', {}),
+      !staff && Object.keys(answers).length ? el('button', { type: 'button', 'class': 'link restart', text: t.restart, on: { click: function () {
+        answers = {}; save(); step = 0; render(); window.scrollTo(0, 0);
+      } } }) : el('span', {})
     ];
   }
 
@@ -341,12 +343,12 @@
     if (staff && current && records[current]) {
       var r = records[current];
       if (r.downloaded && !r.drive) {
-        buttons.push(el('button', { type: 'button', 'class': 'primary', text: 'סימון: הועלה לדרייב', on: { click: function () {
+        buttons.push(el('button', { type: 'button', 'class': 'primary', text: 'העליתי בעצמי לדרייב', on: { click: function () {
           r.drive = new Date().toISOString(); storeList(); render();
         } } }));
       }
       var st = r.drive ? 'הקובץ הורד וסומן שהועלה לדרייב.'
-        : r.downloaded ? 'הקובץ הורד. אחרי שהעלית אותו לתיקיית הלקוח בדרייב, לחצי "סימון: הועלה לדרייב".'
+        : r.downloaded ? 'ההעלאה לדרייב לא אוטומטית. הקובץ נמצא בתיקיית ההורדות (בטלפון: "הורדות" או "קבצים"). פותחים את Google Drive, נכנסים לתיקיית הלקוח בתיקיית הקליטה (אין? יוצרים תיקייה בשם הלקוח), לוחצים + ואז "העלאה" ובוחרים את הקובץ. רק אחרי זה לוחצים "העליתי בעצמי לדרייב".'
           : 'הקובץ עוד לא הורד.';
       status.textContent = st;
       buttons.push(el('button', { type: 'button', 'class': 'secondary', text: 'לרשימת השאלונים', on: { click: toList } }));
@@ -380,6 +382,7 @@
         } } }));
       } else {
         status.textContent = t.allSent;
+        try { localStorage.removeItem(STORE); } catch (e) { /* private mode */ }  // next open starts empty
       }
     }
     show();
@@ -424,7 +427,7 @@
   var GROUPS = [
     ['missing', 'ממתינים להשלמה', 'חסרות תשובות לשאלות חובה.'],
     ['download', 'הושלמו ולא הורדו', 'יש ללחוץ "הורדת קובץ" בסוף השאלון.'],
-    ['drive', 'הורדו ולא סומן שהועלו לדרייב', 'להעלות את הקובץ לתיקיית הלקוח בדרייב ולסמן.'],
+    ['drive', 'הורדו ולא סומן שהועלו לדרייב', 'ההעלאה לדרייב לא אוטומטית. הקובץ נמצא בתיקיית ההורדות (בטלפון: "הורדות" או "קבצים"). פותחים את Google Drive, נכנסים לתיקיית הלקוח בתיקיית הקליטה (אין? יוצרים תיקייה בשם הלקוח), לוחצים + ואז "העלאה" ובוחרים את הקובץ. רק אחרי זה לוחצים "העליתי בעצמי לדרייב".'],
     ['done', 'הועלו לדרייב', '']
   ];
   function fmt(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('he-IL'); }
@@ -455,15 +458,13 @@
           el('span', { 'class': 'meta', text: info.filter(Boolean).join(' · ') })
         ]);
         if (g[0] === 'drive') {
-          row.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'סימון: הועלה לדרייב', on: { click: function () {
+          row.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'העליתי בעצמי לדרייב', on: { click: function () {
             r.drive = new Date().toISOString(); storeList(); render();
           } } }));
         }
-        if (g[0] === 'done') {
-          row.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'הסרה מהרשימה', on: { click: function () {
-            if (window.confirm('להסיר את השאלון של ' + name + ' מהרשימה? הקובץ בדרייב לא נמחק.')) { delete records[r.id]; storeList(); render(); }
-          } } }));
-        }
+        row.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'הסרה מהרשימה', on: { click: function () {
+          if (window.confirm('להסיר את השאלון של ' + name + ' מהרשימה? קובץ שכבר הורד או הועלה לדרייב לא נמחק.')) { delete records[r.id]; storeList(); render(); }
+        } } }));
         box.appendChild(row);
       });
       app.appendChild(box);
