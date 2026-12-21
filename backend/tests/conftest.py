@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from app import preferences, winpaths
+from app import preferences, source_backup, winpaths
 
 
 @pytest.fixture(autouse=True)
@@ -28,3 +28,10 @@ def _no_windows(monkeypatch):
 def _isolated_hub(tmp_path, monkeypatch):
     """The hub's files (shared settings, tools, library) go to a temp folder, never to AppData."""
     monkeypatch.setenv("CLAIMS_WIZARD_HUB_DIR", str(tmp_path / "hub"))
+
+
+@pytest.fixture(autouse=True)
+def _isolated_source_backup(tmp_path, monkeypatch):
+    """The weekly code backup keeps its state and copies in a temp folder, never in AppData/Documents."""
+    monkeypatch.setattr(source_backup, "STATE_FILE", tmp_path / "source_backup.json")
+    monkeypatch.setattr(source_backup, "default_folder", lambda: tmp_path / "code-backup")
