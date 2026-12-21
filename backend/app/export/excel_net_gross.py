@@ -29,6 +29,7 @@ from .excel_net_gross_sources import SHEET as SOURCES_SHEET, build_sources_sheet
 from .excel_net_gross_table import lines_of, write_table
 from .excel_abbreviations import LRE, PDF
 from .credit_points_text import credit_points_item, credit_points_source
+from .normative_sources import gross_up_docs, note_refs
 from .salary_sheet import _claim_start
 
 SHEET = "גילום נטו לברוטו"
@@ -508,8 +509,12 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
             ws.cell(s, 4).number_format = f'#,##0.00 "({units_rows[k]})"'
     _heading(ws, r, "מקורות נורמטיביים (המספרים בסוגריים המרובעים בעמודת ההסבר):")
     r += 1
-    notes = [credit_points_source(personal, rows[0].residency) if src == SRC_CREDIT_POINTS else src
-             for src in LEGAL_NOTES]  # the credit points' source by the worker type (user, 21.12.2026)
+    # the sources numbered for the affidavits (user, 21.12.2026); each note cites their numbers
+    docs = gross_up_docs(personal, rows)
+    pension = any(row.employee_pension_rate > 0 for row in rows)
+    keys = ("tax", "points", "pension_credit", "ni", "health", "")
+    notes = [(credit_points_source(personal, rows[0].residency) if src == SRC_CREDIT_POINTS else src)
+             + note_refs(docs, key, pension) for src, key in zip(LEGAL_NOTES, keys)]
     for i, src in enumerate(notes, start=1):
         _text_row(ws, r, f"[{i}]  {src}", F_NOTE, _height(src))
         r += 1
@@ -518,5 +523,5 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     _text_row(ws, r, "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.", F_NOTE)
     ws.print_area = f"A1:G{r}"
     setup_print(ws, False, ctx, "גילום נטו לברוטו", ctx.prefix, label if ctx.appendix_letter else None)
-    build_sources_sheet(wb, ctx, rows)  # copies of the official tables, next tab (user, 20.12.2026)
+    build_sources_sheet(wb, ctx, rows, docs)  # copies of the official tables, next tab (user, 20.12.2026)
     return True
