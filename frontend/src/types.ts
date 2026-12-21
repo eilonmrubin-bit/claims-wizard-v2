@@ -225,6 +225,7 @@ export interface ClaimDocumentInput {
   job_title?: string;
   work_conditions?: string;
   additional_facts?: string;
+  hours_full_version?: string;  // גרסת התובע המלאה לשעות העבודה, כשהוזן הצד הנמוך שלה
   termination_details?: string;
   /** Wording of the claim document only: תובע / תובעת (default male) */
   plaintiff_gender?: 'male' | 'female';
