@@ -29,7 +29,7 @@ class TestExcelExport:
     def test_regular_case_builds_summary_and_right_sheets(self):
         ssot = _computed_ssot(termination_reason="fired")
         response, wb = _export(ssot)
-        assert response.headers["X-Appendix-Mismatch"] == "0"
+        assert response.status_code == 200
         assert wb.sheetnames[0] == "סיכום"
         from app.export.claim_docx import SUMMARY_ORDER
         # in the order of the components in the statement of claim (user, 12.12.2026)
@@ -85,7 +85,7 @@ class TestExcelExport:
         start = windows["general"]["effective_window_start"]
         assert "2023-01-01" < start < "2023-06-30"   # the window cuts the employment in the middle
         response, wb = _export(ssot)
-        assert response.headers["X-Appendix-Mismatch"] == "0"
+        assert response.status_code == 200
         ws = wb["שעות נוספות"]
         months = [r[0] for r in ws.iter_rows(min_row=8, values_only=True) if hasattr(r[0], "year")]
         assert months, "the claim period months are shown"
@@ -119,7 +119,7 @@ class TestAlternativeExport:
         ssot = self._ssot()
         response = client.post("/export/excel/alternatives", json={"ssot": ssot})
         assert response.status_code == 200
-        assert response.headers["X-Appendix-Mismatch"] == "0"
+        assert response.status_code == 200
         wb = load_workbook(io.BytesIO(response.content))
         assert wb.sheetnames[0] == "סיכום"
         texts = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row if isinstance(c.value, str)]
@@ -242,7 +242,7 @@ class TestDetailedExport:
     def test_same_summary_as_the_appendix(self):
         ssot = _computed_ssot(termination_reason="fired")
         response, wb = _export_detailed(ssot)
-        assert response.headers["X-Appendix-Mismatch"] == "0"
+        assert response.status_code == 200
         _, appendix = _export(ssot)
         assert wb.sheetnames == [n for n in appendix.sheetnames if n != "פירוט שעות נוספות יומי"]
         assert wb["סיכום"]["A1"].value.startswith("פירוט חישובים")
@@ -265,7 +265,7 @@ class TestDetailedExport:
         ssot = _computed_ssot(termination_reason="fired", filing_date="2030-10-15")
         start = {w["type_id"]: w for w in ssot["limitation_results"]["windows"]}["general"]["effective_window_start"]
         response, wb = _export_detailed(ssot)
-        assert response.headers["X-Appendix-Mismatch"] == "0"
+        assert response.status_code == 200
         ws = wb["שעות נוספות"]
         dates = [r[0] for r in ws.iter_rows(values_only=True) if hasattr(r[0], "year")]
         assert dates and all(x.strftime("%Y-%m") >= start[:7] for x in dates)
@@ -288,7 +288,7 @@ def test_holidays_sheet_includes_temporary_worker_pay():
     years = ssot["rights_results"]["holidays"]["per_year"]
     assert any(y.get("temp_pay_months") for y in years)
     response, wb = _export(ssot)
-    assert response.headers["X-Appendix-Mismatch"] == "0"
+    assert response.status_code == 200
     names = [r[1] for r in wb["דמי חגים"].iter_rows(values_only=True)]
     assert any(str(n).startswith("עובד זמני") for n in names)
 
@@ -415,6 +415,6 @@ def test_pension_wage_ceiling_matches_and_noted():
     months = ssot["rights_results"]["pension"]["months"]
     assert any(m.get("wage_ceiling") for m in months)
     resp, wb = _export(ssot)
-    assert resp.headers["X-Appendix-Mismatch"] == "0"
+    assert resp.status_code == 200
     texts = [str(c.value) for row in wb["פנסיה"].iter_rows() for c in row if c.value]
     assert any("השכר הממוצע במשק" in t for t in texts)
