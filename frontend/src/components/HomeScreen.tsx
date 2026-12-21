@@ -1,23 +1,29 @@
 import { AuditOutlined, PlusOutlined, FolderOpenOutlined, ReadOutlined } from '@ant-design/icons';
-import { Modal } from 'antd';
+import { Badge, Modal } from 'antd';
 import { useEffect, useState } from 'react';
 import AppLogo from './AppLogo';
 import AppTitle from './AppTitle';
 import AffidavitCard from './home/AffidavitCard';
 import './home/affidavit.css';
+import NewClaimDialog from './NewClaimDialog';
+import { useReadyQuestionnaires } from './useReadyQuestionnaires';
 
 interface HomeScreenProps {
   onNewCase: () => void;
   onOpenCases: () => void;
   onOpenReference: () => void;
+  onOpenClient: (caseId: string) => void;
 }
 
 /**
  * Home screen: large pixel logo, ornamented two-tier gold title "אשף / התביעות",
  * a one-line description and the main actions (user, 21.12.2026: לקוח חדש, מנהל התיקים, ממיר תצהירים, מדריך).
  */
-export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: HomeScreenProps) {
+export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference, onOpenClient }: HomeScreenProps) {
   const [affidavitOpen, setAffidavitOpen] = useState(false);
+  // "לקוח חדש" opens "עריכת תביעה חדשה": the client is opened from a questionnaire (or empty)
+  const [newClaim, setNewClaim] = useState(false);
+  const { ready, load: reloadReady } = useReadyQuestionnaires();
   // The home screen always opens at the top (scroll from the previous screen must not carry over)
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
@@ -33,9 +39,12 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: 
       </div>
 
       <div className="home-actions">
-        <button type="button" className="home-action home-action-primary" onClick={onNewCase}>
-          <PlusOutlined />
+        <button type="button" className="home-action home-action-primary" onClick={() => setNewClaim(true)}>
+          <Badge count={ready.length} size="small" offset={[8, 0]}><PlusOutlined /></Badge>
           <span className="home-action-title">לקוח חדש</span>
+          {ready.length > 0 && (
+            <span className="home-action-sub">{ready.length === 1 ? 'שאלון אחד מוכן להכנה' : `${ready.length} שאלונים מוכנים להכנה`}</span>
+          )}
         </button>
         <button type="button" className="home-action" onClick={onOpenCases}>
           <FolderOpenOutlined />
@@ -54,6 +63,12 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: 
       <Modal open={affidavitOpen} title="ממיר תצהירים" footer={null} onCancel={() => setAffidavitOpen(false)} width={520} destroyOnHidden>
         <AffidavitCard />
       </Modal>
+      <NewClaimDialog
+        open={newClaim}
+        onClose={() => { setNewClaim(false); reloadReady(); }}
+        onOpenClient={onOpenClient}
+        onNewEmpty={onNewCase}
+      />
     </section>
   );
 }
