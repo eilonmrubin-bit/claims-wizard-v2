@@ -154,6 +154,8 @@ def scan(path: str | None = None) -> dict[str, Any]:
             "filled_at": data.get("at") if isinstance(data.get("at"), str) else None,
             "modified": file.stat().st_mtime,
             "staff": bool(data.get("staff")),
+            "handover": bool(data.get("handover")),
+            "missing": len(data.get("missing") or []),
             "in_wizard": is_known(id_number, name, clients),
             "in_lawpalace": in_lawpalace(id_number, name, lp_clients),
         })

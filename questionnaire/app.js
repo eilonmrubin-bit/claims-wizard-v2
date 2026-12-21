@@ -13,12 +13,19 @@
   'use strict';
   var params = new URLSearchParams(location.search);
   // the office's offline copy (build_offline.py) opens in staff mode with the questions inlined
-  var staff = params.get('staff') === '1' || window.QUESTIONNAIRE_STAFF === true;
+  // embedded in the wizard (שאלונים חדשים › שאלון במשרד): staff mode, one questionnaire, no list;
+  // the answers go to the wizard window ("קליטה לאשף"), nothing is kept in the browser
+  var embed = window.QUESTIONNAIRE_EMBED === true;
+  var staff = params.get('staff') === '1' || window.QUESTIONNAIRE_STAFF === true || embed;
   var lang = params.get('lang') === 'he' || (staff && params.get('lang') !== 'ar') ? 'he' : 'ar';
   var to = (params.get('to') || '').replace(/\D/g, '');
   var drive = /^https:\/\/script\.google\.com\//.test(params.get('drive') || '') ? params.get('drive') : '';
   var key = params.get('key') || '';
-  var STORE = 'intake-questionnaire-v1';
+  // the client's offline copy (build_offline.py --send): WhatsApp numbers to send to, one after another
+  var sendTo = (window.QUESTIONNAIRE_SEND || []).filter(function (r) { return /^\d{8,15}$/.test(r.to); });
+  // Local files (file://) share one storage in the browser: the client copy keeps its own key, and
+  // the staff copy keeps its questionnaires only in the list (never in this key).
+  var STORE = staff ? 'intake-questionnaire-v1' : 'intake-questionnaire-client-v1';
 
   var UI = {
     ar: { title: 'استبيان', intro: 'الأسئلة قصيرة. جاوب على اللي بتعرفه، واللي ما بتعرفه اتركه فاضي.',
@@ -28,6 +35,10 @@
       saveDrive: 'إرسال للمكتب', sending: 'عم نبعت...', sent: 'وصلت الأجوبة للمكتب. شكراً',
       sendFailed: 'ما وصلت. جرّب كمان مرة، أو اضغط "نسخ الأجوبة" وابعتها للمكتب.',
       doneTextDrive: 'اضغط على الزر لإرسال الأجوبة للمكتب.',
+      doneTextPick: 'اضغط على الزر، رح يفتح الواتساب. اختار محادثة المكتب واضغط إرسال.',
+      sendHint: 'بآخر الاستبيان اضغط على الزر الأخضر، والأجوبة بتنبعت للمكتب بالواتساب.',
+      sendSeq: 'اضغط على الأزرار الخضرا واحد ورا التاني. كل زر بيفتح الواتساب والأجوبة مكتوبة، وانت بس اضغط إرسال.',
+      restart: 'مسح الأجوبة والبدء من جديد', sendTo: 'إرسال لـ', sentTo: 'تم الإرسال لـ', allSent: 'شكراً إلك. الأجوبة وصلت للمكتب، ورح نتواصل معك.',
       other: 'עברית', days: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'] },
     he: { title: 'שאלון קליטה', intro: 'השאלות קצרות. ענה על מה שאתה יודע, ומה שלא ידוע אפשר להשאיר ריק.',
       next: 'הבא', back: 'חזרה', yes: 'כן', no: 'לא', required: 'יש לענות על השאלה הזו',
@@ -36,7 +47,11 @@
       saveDrive: 'שליחה למשרד', sending: 'שולח...', sent: 'התשובות נשמרו בתיקיית הלקוח בדרייב.',
       sendFailed: 'השליחה נכשלה. נסה שוב, או לחץ "העתקת התשובות" ושלח למשרד.',
       doneTextDrive: 'לחץ על הכפתור כדי לשלוח את התשובות למשרד.',
-      load: 'טעינת שאלון שהלקוח מילא', loadHint: 'הדבק כאן את תוכן קובץ השאלון מהדרייב',
+      doneTextPick: 'לחץ על הכפתור, הוואטסאפ ייפתח. בחר את השיחה עם המשרד ולחץ שליחה.',
+      sendHint: 'בסוף השאלון לחץ על הכפתור הירוק, והתשובות יישלחו למשרד בוואטסאפ.',
+      sendSeq: 'לחץ על הכפתורים הירוקים בזה אחר זה. כל כפתור פותח וואטסאפ עם התשובות, ונשאר רק ללחוץ שליחה.',
+      restart: 'מחיקת התשובות והתחלה מחדש', sendTo: 'שליחה ל', sentTo: 'נשלח ל', allSent: 'תודה. התשובות הגיעו למשרד, ונחזור אליך.',
+      load: 'טעינת שאלון שהלקוח מילא', loadHint: 'הדביקי כאן את ההודעה של הלקוח מהוואטסאפ, או את תוכן קובץ השאלון',
       loadOk: 'טעינה', loadBad: 'לא נמצא שאלון בטקסט שהודבק.',
       other: 'العربية', days: ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'] }
   };
@@ -47,8 +62,29 @@
   var sections = [];
   var answers = {};
   var step = 0;
-  try { answers = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { answers = {}; }
-  var save = function () { try { localStorage.setItem(STORE, JSON.stringify(answers)); } catch (e) { /* private mode */ } };
+  try { answers = staff ? {} : JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { answers = {}; }
+
+  // Staff list (user, 21.12.2026): every questionnaire the staffer works on is kept in this browser,
+  // grouped on the opening screen by what is left to do: answers missing, file not downloaded,
+  // not marked as uploaded to Drive. The Drive upload cannot be seen from here: she marks it.
+  var LIST = 'intake-questionnaire-list-v1';
+  var records = {};
+  var current = null;   // id of the record on screen (staff)
+  var view = staff && !embed ? 'list' : 'form';
+  var handover = false;  // the questionnaire on screen was handed over to the lawyer (staff)
+  try { records = JSON.parse(localStorage.getItem(LIST) || '{}') || {}; } catch (e) { records = {}; }
+  var storeList = function () { try { localStorage.setItem(LIST, JSON.stringify(records)); } catch (e) { /* private mode */ } };
+  if (staff) { try { localStorage.removeItem(STORE); } catch (e) { /* private mode */ } }
+  var save = function () {
+    if (embed) return;
+    if (staff && current && records[current]) {
+      records[current].answers = answers;
+      records[current].updated = new Date().toISOString();
+      storeList();
+      return;
+    }
+    try { localStorage.setItem(STORE, JSON.stringify(answers)); } catch (e) { /* private mode */ }
+  };
 
   function cond(c) {
     if (!c) return true;
@@ -149,9 +185,13 @@
     var switchTo = new URLSearchParams(location.search);
     switchTo.set('lang', lang === 'ar' ? 'he' : 'ar');
     return [
-      el('a', { 'class': 'lang', href: '?' + switchTo.toString(), text: t.other, lang: lang === 'ar' ? 'he' : 'ar' }),
+      embed ? el('span', {}) : el('a', { 'class': 'lang', href: '?' + switchTo.toString(), text: t.other, lang: lang === 'ar' ? 'he' : 'ar' }),
       el('h1', { text: t.title }),
-      el('p', { 'class': 'intro', text: t.intro })
+      el('p', { 'class': 'intro', text: t.intro }),
+      sendTo.length && !staff ? el('p', { 'class': 'intro send-hint', text: t.sendHint }) : el('span', {}),
+      !staff && Object.keys(answers).length ? el('button', { type: 'button', 'class': 'link restart', text: t.restart, on: { click: function () {
+        answers = {}; save(); step = 0; render(); window.scrollTo(0, 0);
+      } } }) : el('span', {})
     ];
   }
 
@@ -171,10 +211,20 @@
     window.scrollTo(0, 0);
   }
 
+  // Staff mode (user, 21.12.2026): a required question only warns; a second "הבא" moves on, and
+  // "סיום ושמירה" saves a partial questionnaire at any step. The file lists what is missing.
+  var warned = {};
+  function missingRequired() {
+    var out = [];
+    sections.forEach(function (s) { s.questions.forEach(function (q) { if (visible(q) && q.required && empty(answers[q.id])) out.push(q); }); });
+    return out;
+  }
+  function finishNow() { step = sections.length; render(); window.scrollTo(0, 0); }
   function next() {
     var s = sections[step];
     var missing = s.questions.filter(function (q) { return visible(q) && q.required && empty(answers[q.id]); });
-    if (missing.length) {
+    if (missing.length && !(staff && warned[step])) {
+      if (staff) warned[step] = true;
       render(missing.map(function (q) { return q.id; }));
       var first = document.getElementById('q-' + missing[0].id);
       if (first) first.scrollIntoView({ block: 'center' });
@@ -222,6 +272,15 @@
     try {
       var data = JSON.parse(unb64url(m[1]));
       if (!data || typeof data.a !== 'object') return false;
+      if (embed) { answers = data.a; handover = !!data.handover; step = 0; warned = {}; render(); return true; }
+      if (staff) {
+        var same = Object.keys(records).filter(function (k) {
+          var r = records[k].answers || {};
+          return data.a.id_number ? r.id_number === data.a.id_number : (data.a.full_name && r.full_name === data.a.full_name);
+        })[0];
+        open(same || newRecord(), data.a);
+        return true;
+      }
       answers = data.a; save(); step = 0; render();
       return true;
     } catch (e) { return false; }
@@ -250,9 +309,12 @@
       btn.disabled = false;
     });
   }
+  var HANDOVER = 'להמשך אצל חנוך: לקוח דובר עברית';
   function message() {
-    var payload = { q: 1, lang: lang, staff: staff, at: new Date().toISOString(), a: collected() };
-    return 'שאלון קליטה\n' + summary('he') + '\n\n#שאלון:' + b64url(JSON.stringify(payload));
+    var payload = { q: 1, lang: lang, staff: staff, at: new Date().toISOString(), a: collected(),
+      missing: missingRequired().map(function (q) { return q.id; }) };
+    if (handover) payload.handover = 'lawyer';
+    return 'שאלון קליטה\n' + (handover ? HANDOVER + '\n' : '') + summary('he') + '\n\n#שאלון:' + b64url(JSON.stringify(payload));
   }
 
   function done() {
@@ -266,34 +328,188 @@
       var a = el('a', { href: URL.createObjectURL(new Blob([msg], { type: 'text/plain;charset=utf-8' })),
         download: (answers.full_name || 'שאלון') + ' - שאלון קליטה.txt' });  // the name the wizard's inbox reads
       document.body.appendChild(a); a.click(); a.remove();
+      if (staff && current && records[current]) {
+        records[current].downloaded = new Date().toISOString(); storeList(); render();
+      }
     });
     var buttons = [];
     var status = el('p', { 'class': 'status' });
+    if (sendTo.length && !staff) return sendSequence(msg, copyBtn);
     if (drive && key) {
       var driveBtn = el('button', { type: 'button', 'class': 'primary', text: t.saveDrive });
       driveBtn.addEventListener('click', function () { sendToDrive(msg, driveBtn, status); });
       buttons.push(driveBtn);
-    } else if (to) {
+    } else if (to || !staff) {
+      // without an office number (the offline client file) WhatsApp opens and the client picks the office chat
       buttons.push(el('button', { type: 'button', 'class': 'primary', text: t.send, on: { click: function () {
         location.href = 'https://wa.me/' + to + '?text=' + encodeURIComponent(msg);
       } } }));
     }
+    if (embed) {
+      buttons.push(el('button', { type: 'button', 'class': 'primary', text: 'קליטה לאשף', on: { click: function () {
+        window.parent.postMessage({ type: 'questionnaire-import', text: msg }, '*');
+      } } }));
+    }
     buttons.push(copyBtn);
     if (staff) buttons.push(dl);
+    var handBox = el('span', {});
+    if (staff && !embed) {
+      handBox = el('label', { 'class': 'handover' }, [
+        el('input', { type: 'checkbox', on: { change: function (e) {
+          handover = e.target.checked;
+          if (current && records[current]) { records[current].handover = handover; storeList(); }
+          render();
+        } } }),
+        el('span', { text: ' לקוח דובר עברית: העברה לחנוך להמשך הקליטה, עם מה שכבר נענה ומה שחסר' })
+      ]);
+      if (handover) handBox.firstChild.checked = true;
+    }
+    var gaps = staff ? missingRequired() : [];
+    if (staff && current && records[current]) {
+      var r = records[current];
+      if (r.downloaded && !r.drive) {
+        buttons.push(el('button', { type: 'button', 'class': 'primary', text: 'העליתי בעצמי לדרייב', on: { click: function () {
+          r.drive = new Date().toISOString(); storeList(); render();
+        } } }));
+      }
+      var st = r.drive ? 'הקובץ הורד וסומן שהועלה לדרייב.'
+        : r.downloaded ? 'ההעלאה לדרייב לא אוטומטית. הקובץ נמצא בתיקיית ההורדות (בטלפון: "הורדות" או "קבצים"). פותחים את Google Drive, נכנסים לתיקיית הלקוח בתיקיית הקליטה (אין? יוצרים תיקייה בשם הלקוח), לוחצים + ואז "העלאה" ובוחרים את הקובץ. רק אחרי זה לוחצים "העליתי בעצמי לדרייב".'
+          : 'הקובץ עוד לא הורד.';
+      status.textContent = st;
+      buttons.push(el('button', { type: 'button', 'class': 'secondary', text: 'לרשימת השאלונים', on: { click: toList } }));
+    }
     return [
       el('h2', { text: t.doneTitle }),
-      el('p', { text: drive && key ? t.doneTextDrive : (to ? t.doneText : '') }),
+      gaps.length ? el('p', { 'class': 'err', text: 'השאלון נשמר חלקי. חסרות תשובות: ' + gaps.map(function (q) { return q.he; }).join('; ') }) : el('span', {}),
+      el('p', { text: drive && key ? t.doneTextDrive : (to ? t.doneText : (staff ? '' : t.doneTextPick)) }),
+      handBox,
+      handover && staff && !embed ? el('p', { 'class': 'intro', text: 'עכשיו "הורדת קובץ" והעלאה לתיקיית הלקוח בדרייב. חנוך יראה את השאלון באשף, ב"שאלונים חדשים", כ"להמשך אצל חנוך".' }) : el('span', {}),
       el('div', { 'class': 'send' }, buttons),
       status,
       el('div', { 'class': 'summary', text: summary(lang) })
     ];
   }
 
+  // one WhatsApp button per office number, shown one after another; the page stays open
+  function sendSequence(msg, copyBtn) {
+    var status = el('p', { 'class': 'status' });
+    var box = el('div', { 'class': 'send' });
+    var i = 0;
+    function show() {
+      box.innerHTML = '';
+      sendTo.forEach(function (r, n) {
+        var name = r[lang] || r.ar || '';
+        if (n < i) box.appendChild(el('p', { 'class': 'status', text: '✓ ' + t.sentTo + name }));
+      });
+      if (i < sendTo.length) {
+        var r = sendTo[i];
+        box.appendChild(el('button', { type: 'button', 'class': 'primary wa', text: t.sendTo + (r[lang] || r.ar || ''), on: { click: function () {
+          window.open('https://wa.me/' + r.to + '?text=' + encodeURIComponent(msg), '_blank');
+          i += 1; show();
+        } } }));
+      } else {
+        status.textContent = t.allSent;
+        try { localStorage.removeItem(STORE); } catch (e) { /* private mode */ }  // next open starts empty
+      }
+    }
+    show();
+    return [
+      el('h2', { text: t.doneTitle }),
+      el('p', { text: t.sendSeq }),
+      box,
+      status,
+      el('div', { 'class': 'send' }, [copyBtn]),
+      el('div', { 'class': 'summary', text: summary(lang) })
+    ];
+  }
+
+  // --- staff list ---
+  function newRecord() {
+    var id = 'r' + Date.now().toString(36);
+    records[id] = { id: id, created: new Date().toISOString(), updated: new Date().toISOString(), answers: {} };
+    storeList();
+    return id;
+  }
+  function open(id, withAnswers) {
+    current = id;
+    answers = withAnswers || records[id].answers || {};
+    if (withAnswers) save();
+    view = 'form'; step = 0; warned = {};
+    handover = !!records[id].handover;
+    render(); window.scrollTo(0, 0);
+  }
+  function toList() { current = null; handover = false; view = 'list'; render(); window.scrollTo(0, 0); }
+  function missingOf(a) {
+    var keep = answers; answers = a || {};
+    var n = missingRequired().length;
+    answers = keep;
+    return n;
+  }
+  // what is left to do with a record: missing answers / download / Drive / nothing
+  function stateOf(r) {
+    if (missingOf(r.answers) && !r.handover) return 'missing';
+    if (!r.downloaded || r.updated > r.downloaded) return 'download';
+    if (!r.drive) return 'drive';
+    return 'done';
+  }
+  var GROUPS = [
+    ['missing', 'ממתינים להשלמה', 'חסרות תשובות לשאלות חובה.'],
+    ['download', 'הושלמו ולא הורדו', 'יש ללחוץ "הורדת קובץ" בסוף השאלון.'],
+    ['drive', 'הורדו ולא סומן שהועלו לדרייב', 'ההעלאה לדרייב לא אוטומטית. הקובץ נמצא בתיקיית ההורדות (בטלפון: "הורדות" או "קבצים"). פותחים את Google Drive, נכנסים לתיקיית הלקוח בתיקיית הקליטה (אין? יוצרים תיקייה בשם הלקוח), לוחצים + ואז "העלאה" ובוחרים את הקובץ. רק אחרי זה לוחצים "העליתי בעצמי לדרייב".'],
+    ['done', 'הועלו לדרייב', '']
+  ];
+  function fmt(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('he-IL'); }
+  function renderList() {
+    app.appendChild(el('h1', { text: 'שאלוני קליטה' }));
+    app.appendChild(el('div', { 'class': 'send' }, [
+      el('button', { type: 'button', 'class': 'primary', text: 'שאלון חדש', on: { click: function () { open(newRecord()); } } })
+    ]));
+    app.appendChild(loader());
+    var all = Object.keys(records).map(function (k) { return records[k]; })
+      .sort(function (a, b) { return a.updated < b.updated ? 1 : -1; });
+    if (!all.length) app.appendChild(el('p', { 'class': 'intro', text: 'עוד אין שאלונים. לחצי "שאלון חדש", או הדביקי שאלון שהגיע מלקוח.' }));
+    GROUPS.forEach(function (g) {
+      var rows = all.filter(function (r) { return stateOf(r) === g[0]; });
+      if (!rows.length) return;
+      var box = el('section', { 'class': 'group g-' + g[0] });
+      box.appendChild(el('h2', { text: g[1] + ' (' + rows.length + ')' }));
+      if (g[2]) box.appendChild(el('p', { 'class': 'intro', text: g[2] }));
+      rows.forEach(function (r) {
+        var a = r.answers || {};
+        var name = a.full_name || 'ללא שם';
+        var info = [a.id_number ? 'ת"ז ' + a.id_number : '', 'עודכן ' + fmt(r.updated)];
+        if (g[0] === 'missing') info.unshift('חסרות ' + missingOf(a) + ' תשובות');
+        if (r.handover) info.unshift('להעברה לחנוך');
+        if (r.downloaded) info.push('הורד ' + fmt(r.downloaded));
+        if (g[0] === 'missing' && r.downloaded) info.push(r.drive ? 'סומן שהועלה לדרייב' : 'לא סומן שהועלה לדרייב');
+        var row = el('div', { 'class': 'row' }, [
+          el('button', { type: 'button', 'class': 'link', text: name, on: { click: function () { open(r.id); } } }),
+          el('span', { 'class': 'meta', text: info.filter(Boolean).join(' · ') })
+        ]);
+        if (g[0] === 'missing') {
+          row.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'העברה לחנוך', on: { click: function () {
+            r.handover = true; storeList(); open(r.id); finishNow();
+          } } }));
+        }
+        if (g[0] === 'drive') {
+          row.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'העליתי בעצמי לדרייב', on: { click: function () {
+            r.drive = new Date().toISOString(); storeList(); render();
+          } } }));
+        }
+        row.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'הסרה מהרשימה', on: { click: function () {
+          if (window.confirm('להסיר את השאלון של ' + name + ' מהרשימה? קובץ שכבר הורד או הועלה לדרייב לא נמחק.')) { delete records[r.id]; storeList(); render(); }
+        } } }));
+        box.appendChild(row);
+      });
+      app.appendChild(box);
+    });
+  }
+
   function render(missing) {
     app.innerHTML = '';
+    if (staff && view === 'list') { renderList(); return; }
     header().forEach(function (n) { app.appendChild(n); });
     app.appendChild(progress());
-    if (staff && step === 0) app.appendChild(loader());
     if (step >= sections.length) {
       done().forEach(function (n) { app.appendChild(n); });
     } else {
@@ -303,7 +519,7 @@
         var f = field(q);
         if (missing && missing.indexOf(q.id) >= 0) {
           f.classList.add('missing');
-          f.appendChild(el('div', { 'class': 'err', text: t.required }));
+          f.appendChild(el('div', { 'class': 'err', text: staff ? 'לא נענתה. אפשר להמשיך וללחוץ שוב "הבא".' : t.required }));
         }
         app.appendChild(f);
       });
@@ -311,6 +527,8 @@
     var nav = el('div', {}, []);
     if (step > 0) nav.appendChild(el('button', { type: 'button', 'class': 'secondary', text: t.back, on: { click: function () { move(-1); } } }));
     if (step < sections.length) nav.appendChild(el('button', { type: 'button', 'class': 'primary', text: t.next, on: { click: next } }));
+    if (staff && step < sections.length) nav.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'סיום ושמירה', on: { click: finishNow } }));
+    if (staff && !embed) nav.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'לרשימה', on: { click: toList } }));
     app.appendChild(el('div', { 'class': 'nav' }, [nav]));
   }
 
@@ -319,7 +537,13 @@
     sections = d.sections;
     document.title = t.title;
     render();
+    if (embed) window.parent.postMessage({ type: 'questionnaire-ready' }, '*');
   });
+  if (embed) {
+    window.addEventListener('message', function (e) {
+      if (e.data && e.data.type === 'questionnaire-load' && typeof e.data.text === 'string') loadFrom(e.data.text);
+    });
+  }
   // exposed for tests only
   window.__questionnaire = { message: message, loadFrom: loadFrom, setAnswers: function (a) { answers = a; save(); render(); } };
 })();
