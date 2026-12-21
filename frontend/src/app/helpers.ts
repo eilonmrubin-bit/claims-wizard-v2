@@ -236,10 +236,17 @@ export const getEndOfCurrentMonth = (): string => {
   return dayjs().endOf('month').format('YYYY-MM-DD');
 };
 
-// Initial empty data
-export const createEmptyInput = (netToGross?: NetToGrossMethod): SSOTInput => ({
+// This computer's settings that a NEW client starts with. They are written into the client
+// when it is created and belong to it from then on (user, 21.12.2026; backend: preferences.seed_new_client).
+export interface NewClientDefaults {
+  netToGross: NetToGrossMethod;
+  noticeLaw: number;
+}
+
+// Initial empty data (with the new-client defaults when given; without them for filling an old file)
+export const createEmptyInput = (defaults?: NewClientDefaults): SSOTInput => ({
   case_metadata: { case_name: '', notes: '' },
-  personal_details: netToGross ? { birth_year: 0, net_to_gross_method: netToGross } : { birth_year: 0 },
+  personal_details: defaults ? { birth_year: 0, net_to_gross_method: defaults.netToGross } : { birth_year: 0 },
   defendant_details: {},
   employment_periods: [],
   work_patterns: [],
@@ -264,6 +271,7 @@ export const createEmptyInput = (netToGross?: NetToGrossMethod): SSOTInput => ({
   training_fund_tiers: [],
   travel_distance_km: null,
   lodging_input: null,
+  ...(defaults ? { claim_document: { manual_items: { notice_law: defaults.noticeLaw } } } : {}),
 });
 
 // Format months as "X שנים ו-Y חודשים"

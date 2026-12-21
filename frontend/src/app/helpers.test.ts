@@ -16,3 +16,17 @@ describe('holiday settings', () => {
     expect(loaded.holiday_eve_work).toBe('none');
   });
 });
+
+// User decision 21.12.2026: the settings seed a new client; the amounts then belong to the client
+describe('new-client defaults', () => {
+  it('a new client gets the settings, saved in the client', () => {
+    const fresh = createEmptyInput({ netToGross: 'fixed_12', noticeLaw: 7500 });
+    expect(fresh.personal_details.net_to_gross_method).toBe('fixed_12');
+    expect(fresh.claim_document?.manual_items?.notice_law).toBe(7500);
+  });
+
+  it('opening a saved client never adds this computer\'s settings', () => {
+    const loaded = normalizeInput({ ...createEmptyInput(), claim_document: { no_employment_notice: true } });
+    expect(loaded.claim_document?.manual_items).toBeUndefined();
+  });
+});
