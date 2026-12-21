@@ -2181,10 +2181,6 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
         content, problems = build_claim_docx_checked(ssot)
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את כתב התביעה: {e}")
-    # Hidden marker: the home screen's affidavit card takes only claims made here
-    from .export.claim_marker import add_marker
-    case_id = payload.get("case_id") if isinstance(payload.get("case_id"), str) else None
-    content = add_marker(content, __version__, case_id)
     try:  # the staffer sees in the client's Drive folder that the claim was prepared
         from . import questionnaire_sync
         questionnaire_sync.claim_prepared(ssot["input"])
@@ -2204,42 +2200,3 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
     )
 
 
-# =============================================================================
-# Home screen: "הכנה לתצהיר" (affidavit preparation) takes claims made by the wizard only
-# =============================================================================
-
-_AFFIDAVIT_MAX_BYTES = 25 * 1024 * 1024
-
-
-@app.post("/affidavit/check")
-async def affidavit_check_endpoint(request: Request, name: str = Query("", max_length=260)) -> dict:
-    """Whether a Word file dropped on the affidavit card is a claim made by the wizard, and whose.
-
-    Body: the file's bytes. Read here only, never kept or sent anywhere. Answers {"wizard": bool,
-    "case_id", "client_name", "worker_name"}. Claims made before the hidden marker (0.20.9) are
-    recognized by their name in the exports list.
-    """
-    from . import winpaths
-    from .cases import case_display_names, load_case
-    from .export.claim_marker import read_marker
-
-    data = await request.body()
-    if len(data) > _AFFIDAVIT_MAX_BYTES:
-        raise HTTPException(status_code=413, detail="הקובץ גדול מדי.")
-    marker = read_marker(data)
-    case_id = marker["case_id"] if marker else None
-    if marker is None:
-        if not data.startswith(b"PK"):
-            return {"wizard": False}
-        case_id = winpaths.export_owner(Path(name).name, "claim")
-        if not case_id:
-            return {"wizard": False}
-    client_name = worker_name = None
-    if case_id:
-        loaded = load_case(case_id)
-        if loaded.success and loaded.input:
-            case_name, worker_name, _ = case_display_names(loaded.input)
-            client_name = case_name or worker_name
-        else:
-            case_id = None  # the client was deleted meanwhile: still a wizard claim
-    return {"wizard": True, "case_id": case_id, "client_name": client_name, "worker_name": worker_name}

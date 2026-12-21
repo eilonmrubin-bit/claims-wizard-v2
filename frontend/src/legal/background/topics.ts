@@ -1,5 +1,5 @@
 /**
- * The normative background library ("רקע נורמטיבי", user 15.12.2026; sub-tabs per subject, user
+ * The normative background library ("מקור נורמטיבי", formerly "רקע נורמטיבי", user 15.12.2026; sub-tabs per subject, user
  * 21.12.2026): one guide chapter per claim component, grouped into sub-tabs (BACKGROUND_SECTIONS).
  * Each chapter holds the case-law summary of the topic (when there is one) and the rules and
  * sources of the central map (sources.ts).
@@ -22,7 +22,7 @@ import {
   TRAVEL_BACKGROUND, SENIORITY_BONUS_BACKGROUND, LIMITATION_BACKGROUND, WAGE_DELAY_BACKGROUND, PROOF_BACKGROUND,
 } from './otherTopics';
 
-export const BACKGROUND_GROUP = 'רקע נורמטיבי' as const;
+export const BACKGROUND_GROUP = 'מקור נורמטיבי' as const;
 
 /** Subjects of the library that are not a results section (no entry in LEGAL_TOPICS). */
 export const EXTRA_TOPICS = {
@@ -85,7 +85,7 @@ export const backgroundSection = (topic: BackgroundTopicId) => SECTIONS.find((s)
 export const backgroundChapterId = (topic: BackgroundTopicId) => `bg-${topic}`;
 export const backgroundAnchor = (topic: BackgroundTopicId) => guideAnchor(backgroundChapterId(topic));
 
-/** Opens the library at its first topic (the "רקע נורמטיבי" tab of the guide). */
+/** Opens the library at its first topic (the "מקור נורמטיבי" tab of the guide). */
 export function openBackground() {
   openGuide({ target: backgroundAnchor(BACKGROUND_TOPICS[0]) });
 }

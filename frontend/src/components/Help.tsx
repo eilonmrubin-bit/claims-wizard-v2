@@ -12,7 +12,7 @@ export interface HelpContent {
   example?: ReactNode;
   /** Guide topic or chapter id (guide/chapters/*.tsx): adds "הסבר מלא במדריך" at the bottom. */
   guide?: string;
-  /** Normative background topic (legal/background): adds "רקע נורמטיבי" next to the guide link. */
+  /** Normative background topic (legal/background): adds "מקור נורמטיבי" next to the guide link. */
   background?: string;
 }
 
@@ -163,7 +163,7 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
                     openGuide({ target: guideAnchor(`bg-${help.background}`), returnTo: tip });
                   }}
                 >
-                  <BankOutlined /><span>רקע נורמטיבי</span>
+                  <BankOutlined /><span>מקור נורמטיבי</span>
                 </button>
               )}
             </div>

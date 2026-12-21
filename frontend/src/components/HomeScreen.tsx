@@ -1,10 +1,8 @@
-import { AppstoreOutlined, AuditOutlined, PlusOutlined, FolderOpenOutlined, ReadOutlined } from '@ant-design/icons';
-import { Modal, message } from 'antd';
+import { AppstoreOutlined, PlusOutlined, FolderOpenOutlined, ReadOutlined } from '@ant-design/icons';
+import { message } from 'antd';
 import { useEffect, useState } from 'react';
 import AppLogo from './AppLogo';
 import AppTitle from './AppTitle';
-import AffidavitCard from './home/AffidavitCard';
-import './home/affidavit.css';
 import { TOOLS_CHANGED, hub } from '../hub/api';
 import type { HubTool } from '../hub/api';
 
@@ -16,11 +14,10 @@ interface HomeScreenProps {
 
 /**
  * Home screen: large pixel logo, ornamented two-tier gold title "אשף / התביעות",
- * a one-line description, the main actions (user, 21.12.2026: לקוח חדש, מנהל התיקים, ממיר תצהירים, מדריך)
+ * a one-line description, the main actions (user, 21.12.2026: לקוח חדש, מנהל התיקים, מדריך; the affidavit is exported from inside each client)
  * and the office's other tools (Settings › כלים).
  */
 export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: HomeScreenProps) {
-  const [affidavitOpen, setAffidavitOpen] = useState(false);
   const [tools, setTools] = useState<HubTool[]>([]);
   // The home screen always opens at the top (scroll from the previous screen must not carry over)
   useEffect(() => { window.scrollTo(0, 0); }, []);
@@ -55,10 +52,6 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: 
           <FolderOpenOutlined />
           <span className="home-action-title">מנהל התיקים</span>
         </button>
-        <button type="button" className="home-action" onClick={() => setAffidavitOpen(true)}>
-          <AuditOutlined />
-          <span className="home-action-title">ממיר תצהירים</span>
-        </button>
         <button type="button" className="home-action" onClick={onOpenReference}>
           <ReadOutlined />
           <span className="home-action-title">מדריך</span>
@@ -75,10 +68,6 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference }: 
           ))}
         </div>
       )}
-
-      <Modal open={affidavitOpen} title="ממיר תצהירים" footer={null} onCancel={() => setAffidavitOpen(false)} width={520} destroyOnHidden>
-        <AffidavitCard />
-      </Modal>
     </section>
   );
 }

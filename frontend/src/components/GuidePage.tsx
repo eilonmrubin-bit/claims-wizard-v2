@@ -175,7 +175,7 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
             </button>
           </div>
           {/* The library is reached from the guide (user, 21.12.2026: not on the main screen) */}
-          <div className="guide-page-switch" role="tablist" aria-label="מדריך ורקע נורמטיבי">
+          <div className="guide-page-switch" role="tablist" aria-label="מדריך ומקור נורמטיבי">
             {[{ label: 'מדריך', lib: false, to: pages.find((p) => p.group !== BACKGROUND_GROUP)!.id },
               { label: BACKGROUND_GROUP, lib: true, to: libraryPages[0].id }].map((t) => (
               <button
@@ -192,7 +192,7 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
           </div>
         </header>
         {inLibrary && (
-          <div className="bg-tabs" role="tablist" aria-label="נושאי הרקע הנורמטיבי">
+          <div className="bg-tabs" role="tablist" aria-label="נושאי המקור הנורמטיבי">
             {libraryTabs.map((p) => (
               <button
                 key={p.section}
