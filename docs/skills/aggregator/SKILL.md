@@ -72,8 +72,6 @@ period_month_records: List<{
   total_ot_hours: decimal               // סך שעות נוספות (tier1 + tier2)
   avg_regular_hours_per_day: decimal    // total_regular_hours / work_days_count
   avg_regular_hours_per_shift: decimal  // total_regular_hours / shifts_count
-  avg_total_hours_per_day: decimal      // (regular + OT) / work_days_count — no reader (proposed for removal, 21.12.2026)
-  avg_total_hours_per_shift: decimal    // (regular + OT) / shifts_count — no reader (proposed for removal, 21.12.2026)
 }>
 ```
 

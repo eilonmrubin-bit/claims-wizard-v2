@@ -678,7 +678,7 @@ SSOT.rights_results: {
   salary_completion: SalaryCompletionResult?  // ראה salary-completion/SKILL.md
 
   // ═══ דמי נסיעות ═══
-  travel: TravelResult                   // ראה travel/SKILL.md §SSOT Output Schema (כולל cycle_position לכל שבוע)
+  travel: TravelResult                   // ראה travel/SKILL.md §SSOT Output Schema
   // הערה: שינוי תעריף נסיעות (מהמאגר) = גבול תקופה בפירוט הזכות.
   // הזכות שולפת travel_allowance לפי חודש ומקבצת חודשים רצופים עם אותו תעריף.
   // ימי נסיעה הם ימים שלמים בתאריכים בפועל — לא מתחלקים בשברים בין שבועות או חודשים.

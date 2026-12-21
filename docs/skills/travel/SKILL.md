@@ -309,7 +309,6 @@ travel: {
     travel_days: int
     daily_rate: decimal
     week_travel_value: decimal
-    cycle_position: int?                 // always null since lodging moved to VisitGroups (proposed for removal, 21.12.2026)
   }>
 
   monthly_breakdown: List<{
