@@ -23,7 +23,7 @@ from . import cases
 from .hub import lawpalace
 from .hub.jsonfile import read_json, write_json
 from .hub.paths import hub_file
-from .questionnaire_format import FormatError, by_id, check_answers, read_questionnaire
+from .questionnaire_format import FormatError, by_id, read_questionnaire
 from .questionnaire_waiting import state
 
 SETTINGS_FILE = "questionnaire_inbox.json"
@@ -222,7 +222,6 @@ def scan(path: str | None = None) -> dict[str, Any]:
             "in_wizard": is_known(id_number, name, clients),
             **_sync_state(data, id_number, name, saved),
             "in_lawpalace": in_lawpalace(id_number, name, lp_clients),
-            "bad_answers": check_answers(answers)[1],
             **state(data, file.stat().st_mtime),
         })
     items.sort(key=lambda x: x["modified"], reverse=True)

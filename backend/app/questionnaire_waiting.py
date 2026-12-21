@@ -1,6 +1,6 @@
 """Which questionnaires are ready to prepare, and which wait too long (user, 21.12.2026).
 
-- ready  = no unanswered required question, not handed over for completion, not put to sleep by the
+- ready  = every answer is in the format, no unanswered required question, not handed over for completion, not put to sleep by the
            staffer in the questionnaire ("sleep" in the file), and no red flag from the import
            (employer without ID number, missing dates).
 - stale  = not ready, not asleep, and last saved STALE_DAYS days ago or more.
@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 from typing import Any
+
+from .questionnaire_format import check_answers
 
 STALE_DAYS = 7
 
@@ -42,11 +44,13 @@ def blocking(data: dict[str, Any]) -> list[str]:
 def state(data: dict[str, Any], modified: float, today: date | None = None) -> dict[str, Any]:
     red = blocking(data)
     asleep = _asleep(data)
-    ready = not data.get("missing") and not data.get("handover") and asleep is None and not red
+    bad = check_answers(data["a"])[1]
+    ready = not bad and not data.get("missing") and not data.get("handover") and asleep is None and not red
     days = _days_since(data.get("at"), modified, today or date.today())
     return {
         "ready": ready,
         "blocking": red,
+        "bad_answers": bad,
         "waiting_days": days,
         "stale": not ready and asleep is None and days >= STALE_DAYS,
         "asleep": asleep,

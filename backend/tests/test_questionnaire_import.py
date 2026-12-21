@@ -441,4 +441,9 @@ def test_ready_waiting_long_and_put_to_sleep_by_the_staffer(inbox):
                "sleep": {"at": "2025-10-05T08:00:00.000Z", "reason": "תלושים"}}
     (folder / "ישן - שאלון קליטה.txt").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     asleep = _named(api, "לקוח ישן")
+    # an answer that is not in the format: the claim is not ready to prepare
+    payload = {"q": 1, "a": {**ANSWERS, "full_name": "סכום כטקסט", "id_number": "222", "salary_amount": "400"}}
+    (folder / "x - שאלון קליטה.txt").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    bad = _named(api, "סכום כטקסט")
+    assert bad["ready"] is False and len(bad["bad_answers"]) == 1
     assert asleep["asleep"] == "תלושים" and asleep["ready"] is False and asleep["stale"] is False
