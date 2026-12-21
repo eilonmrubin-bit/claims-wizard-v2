@@ -113,12 +113,13 @@ class TestExcelSheet:
                    for t in texts)
         assert any(t.startswith("ii.  בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל") for t in texts)
         for line in ('v.  מעמד התובע לעניין ביטוח לאומי (להלן: ב"ל) – תושב חוץ;',
-                     "vi.  נקודות זיכוי – ללא;", "vii.  לצרכי החישוב חולק שיעור המס שהתקבל ב-12."):
+                     "vii.  לצרכי החישוב חולק שיעור המס שהתקבל ב-12."):
             assert line in texts
+        # credit points worded per case (user, 21.12.2026): a foreign worker with 0 points → reg. 3(ד)
+        assert any(t.startswith("vi.  נקודות זיכוי – ללא: התובע עובד זר") and "תקנה 3(ד)" in t for t in texts)
         # the employee pension share and its credit in one item (user, 21.12.2026)
         assert sum("חלק העובד בהפרשות לפנסיה" in t for t in texts) == 1
         assert sum("הפרשות המעסיק" in t for t in texts) == 1
-
         assert "מצב משפחתי" not in joined
         # no case law in the sheet (it moved to the in-app library)
         assert "3393-02-17" not in joined
@@ -248,3 +249,47 @@ class TestAbbreviations:
         assert ws["A2"].value == '100% - 20% מס הכנסה - 0.87% ב"ל, 5 ₪'  # Hebrew inside: not embedded
         assert ws["A3"].value == "מקור: שיעורים ותקרה 2022 – המוסד לביטוח לאומי"
         assert ws["A4"].value == "חוזר – המוסד לביטוח לאומי – שינוי בתשלום דמי ביטוח לאומי"
+
+
+class TestCreditPointsPerCase:
+    """User, 21.12.2026: item "נקודות זיכוי" fits the case (permit, care, area, no permit), cites the
+    regulation, and the regulation itself is copied verbatim into the sources tab."""
+
+    def _texts(self, personal):
+        _, wb = _export_excel(_net_ssot(personal))
+        item = next(c.value for row in wb["גילום נטו לברוטו"].iter_rows(max_row=25) for c in row
+                    if isinstance(c.value, str) and "נקודות זיכוי –" in c.value)
+        src = "\n".join(c.value for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str))
+        return item, src
+
+    def test_legal_foreign_worker_other_sector(self):
+        item, src = self._texts({"worker_status": "foreign_other"})
+        assert "נקודות זיכוי – 1:" in item and "תקנה 3(א1)" in item and "ב/1" in item and "תקנה 3(ג)" in item
+        assert "תקנות מס הכנסה (זיכויים לעובד זר), התשע\"ה-2014" in src
+        assert "תובא בחשבון נקודת זיכוי לפי סעיף 34 לפקודה." in src  # reg. 3(א1) verbatim
+        assert "שר האוצר רשאי לקבוע כי הוראות פרק זה לענין זיכויים" in src  # §48א verbatim
+
+    def test_caregiver_gets_resident_points(self):
+        item, _ = self._texts({"worker_status": "foreign_care"})
+        assert "נקודות זיכוי – 2.25:" in item and "בתחום הסיעוד" in item and "תקנה 3(א)" in item
+
+    def test_no_permit(self):
+        item, src = self._texts({"worker_status": "no_permit"})
+        assert item.startswith("vi.  נקודות זיכוי – ללא: התובע הועסק ללא היתר") and "תקנה 3(ד)" in item
+        assert "לא יחולו בחישוב המס החל על הכנסתו של עובד זר" in src  # reg. 3(ד) verbatim
+
+    def test_palestinian(self):
+        item, src = self._texts({"worker_status": "palestinian"})
+        assert "צו מס הכנסה (זיכויים לתושבי האזור), התשנ\"ה-1995" in item
+        assert "כאילו היו תושבי ישראל" in src
+        assert "תקנות מס הכנסה (זיכויים לעובד זר)" not in src
+
+    def test_resident(self):
+        item, src = self._texts({"worker_status": "resident", "residency": "resident"})
+        assert "שתי נקודות לפי סעיף 34" in item
+        assert "בחישוב המס של יחיד שהיה תושב ישראל בשנת המס יובאו בחשבון שתי נקודות זיכוי." in src
+        assert "חוק ביטוח בריאות ממלכתי" in src
+
+    def test_tax_rates_and_ni_law_always_attached(self):
+        _, src = self._texts({})
+        assert "הוראות החיקוק" in src and "121ב" in src and "חוק הביטוח הלאומי [נוסח משולב]" in src

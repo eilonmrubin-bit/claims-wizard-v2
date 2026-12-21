@@ -28,6 +28,7 @@ from .net_gross import RATES_HEADS, RATES_INTRO, RESIDENCY, credits_sentence, UN
 from .excel_net_gross_sources import SHEET as SOURCES_SHEET, build_sources_sheet
 from .excel_net_gross_table import lines_of, write_table
 from .excel_abbreviations import LRE, PDF
+from .credit_points_text import credit_points_item, credit_points_source
 from .salary_sheet import _claim_start
 
 SHEET = "גילום נטו לברוטו"
@@ -185,18 +186,12 @@ def base_item(ot: tuple[bool, bool]) -> str:
             "בבסיס הגילום (הפסיקה בעניין זה מפורטת בלשונית \"מקורות לגילום\");")
 
 
-def assumption_items(rows, personal: dict, ot: tuple[bool, bool] = (False, False)) -> list[str]:
+def assumption_items(rows, personal: dict, ot: tuple[bool, bool] = (False, False),
+                     female: bool = False) -> list[str]:
     """Items i-x of rule ג, in the user's wording; i and vii-ix from the case. Item ii: the base is
     the net actually paid, claimed rights stay out (user, 20.12.2026; the rulings are in the
     sources tab, never in this sheet)."""
-    from .claim_periods import num
     pension = any(r.employee_pension_rate > 0 for r in rows)
-    pts = {r.credit_points for r in rows}
-    if len(pts) > 1:
-        points = "לפי שנת המס, כמפורט בתחשיב התקופתי"
-    else:
-        p = pts.pop()
-        points = num(p) if p > 0 else "ללא"
     return [
         basis_sentence(rows),
         base_item(ot),
@@ -211,14 +206,16 @@ def assumption_items(rows, personal: dict, ot: tuple[bool, bool] = (False, False
          "לפנסיה ולפיצויים, הטבות, שווי או רכיבים שאינם שכר;"),
         "לתובע לא היו הכנסות נוספות מלבד שכרו מהנתבעת;",
         f"מעמד התובע לעניין ביטוח לאומי – {RESIDENCY.get(rows[0].residency, '')};",
-        f"נקודות זיכוי – {points};",
+        # per case, with the regulation that gives the points (user, 21.12.2026)
+        credit_points_item(rows, personal, female),
         "לצרכי החישוב חולק שיעור המס שהתקבל ב-12.",
     ]
 
 
 DATA_SOURCES = (
-    "מקור הנתונים: מדרגות המס ושווי נקודת זיכוי – רשות המסים (כל-זכות); שיעורי דמי ביטוח לאומי ודמי ביטוח "
-    "בריאות ותקרת ההכנסה המופחתת – אגרות המוסד לביטוח לאומי למעסיקים לכל שנה."
+    "מקור הנתונים: מדרגות המס ושווי נקודת זיכוי – חוברות הניכויים של רשות המסים לכל שנת מס; שיעורי דמי ביטוח "
+    "לאומי ודמי ביטוח בריאות ותקרת ההכנסה המופחתת – אגרות וחוזרי המוסד לביטוח לאומי למעסיקים לכל שנה. העתקי "
+    "העמודים הרלוונטיים ונוסח הוראות החיקוק – בלשונית \"מקורות לגילום\"."
 )
 
 
@@ -384,8 +381,10 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
     _heading(ws, r, f"ג.  {RULES_HEAD}")
     r += 1
-    personal = (ctx.s.get("input") or {}).get("personal_details") or {}
-    for roman, text in zip(ROMAN, assumption_items(rows, personal, overtime_kinds(ctx.s))):
+    inp = ctx.s.get("input") or {}
+    personal = inp.get("personal_details") or {}
+    female = (inp.get("claim_document") or {}).get("plaintiff_gender") == "female"
+    for roman, text in zip(ROMAN, assumption_items(rows, personal, overtime_kinds(ctx.s), female)):
         _text_row(ws, r, f"{roman}.  {text}", F_BODY, _height(text))
         c = ws.cell(r, 1)
         c.alignment = c.alignment.copy(indent=3)
@@ -509,10 +508,12 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
             ws.cell(s, 4).number_format = f'#,##0.00 "({units_rows[k]})"'
     _heading(ws, r, "מקורות נורמטיביים (המספרים בסוגריים המרובעים בעמודת ההסבר):")
     r += 1
-    for i, src in enumerate(LEGAL_NOTES, start=1):
+    notes = [credit_points_source(personal, rows[0].residency) if src == SRC_CREDIT_POINTS else src
+             for src in LEGAL_NOTES]  # the credit points' source by the worker type (user, 21.12.2026)
+    for i, src in enumerate(notes, start=1):
         _text_row(ws, r, f"[{i}]  {src}", F_NOTE, _height(src))
         r += 1
-    _text_row(ws, r, DATA_SOURCES, F_NOTE, 34)
+    _text_row(ws, r, DATA_SOURCES, F_NOTE, _height(DATA_SOURCES))
     r += 1
     _text_row(ws, r, "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.", F_NOTE)
     ws.print_area = f"A1:G{r}"
