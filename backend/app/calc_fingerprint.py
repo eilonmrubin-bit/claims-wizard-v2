@@ -32,6 +32,7 @@ _NOT_CALC = {
     "case_folder.py",
     "case_folder_api.py",
     "case_locks.py",
+    "case_sync.py",
     "case_transfer.py",
     "cases.py",
     "matters.py",

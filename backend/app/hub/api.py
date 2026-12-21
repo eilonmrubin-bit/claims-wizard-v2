@@ -91,7 +91,8 @@ def info(url: str) -> dict[str, Any]:
         "url": url,
         "hub_dir": str(folder),
         "files": {
-            "settings": str(folder / SETTINGS_FILE),
+            # In the shared clients folder when the office uses one (all computers, same settings)
+            "settings": str(shared_settings.settings_path()),
             "tools": str(folder / TOOLS_FILE),
             "library": str(folder / LIBRARY_FILE),
         },

@@ -211,3 +211,49 @@ def note_refs(docs: list[Doc], note: str, pension: bool = True) -> str:
         parts += [f"{docs[run[0]].no}–{docs[run[-1]].no}"] if len(run) > 2 else [docs[i].no for i in run]
     word = "מקור" if len(pos) == 1 else "מקורות"
     return f" ({word} {', '.join(parts)} בלשונית \"מקורות לגילום\")"
+
+
+# ---------------------------------------------------------------------------------------------
+# The תקשי"ר group: אש"ל in construction (user, 21.12.2026). The nightly rate = the 4 meals of the
+# Wage Commissioner's circulars (תקשי"ר 26.231); data/official_sources/meal_takshir.json.
+# ---------------------------------------------------------------------------------------------
+
+def _meal_data() -> list[dict]:
+    with open(DATA / "meal_takshir.json", encoding="utf-8") as f:
+        return json.load(f)["docs"]
+
+
+def _to_doc(d: dict) -> Doc:
+    return Doc(d["key"], d["group"], d["date"], d["title"], d.get("source", ""), list(d.get("items") or []),
+               list(d.get("images") or []))
+
+
+def meal_docs(months) -> list[Doc]:
+    """The תקשי"ר chapter and the circulars whose rates the claimed אש"ל months used.
+
+    months: the (year, month) of the claimed months with nights. A month before the first
+    circular's own date uses the earlier rate that the first circular lists beside its new one.
+    """
+    months = sorted({(int(m[0]), int(m[1])) for m in months or []})
+    if not months:
+        return []
+    data = _meal_data()
+    circulars = sorted((d for d in data if "from" in d), key=lambda d: d["from"])
+    used: dict[str, dict] = {}
+    for y, m in months:
+        day = f"{y:04d}-{m:02d}-01"
+        current = [c for c in circulars if c["from"] <= day]
+        c = current[-1] if current else circulars[0]   # before the first: its "previous rate" column
+        used[c["key"]] = c
+    docs = [_to_doc(d) for d in data if "from" not in d]          # the תקשי"ר provisions
+    docs += [_to_doc(c) for c in circulars if c["key"] in used]
+    return docs
+
+
+def case_meal_docs(ssot: dict, frac) -> list[Doc]:
+    """meal_docs for the case's claimed (not time-barred) אש"ל months; frac(start, end) → claimed share."""
+    from .layout import month_bounds
+    ma = (ssot.get("rights_results") or {}).get("meal_allowance") or {}
+    months = [mb["month"] for mb in ma.get("monthly_breakdown") or []
+              if float(mb.get("nights") or 0) > 0 and frac(*month_bounds(mb["month"])) > 0]
+    return meal_docs(months)

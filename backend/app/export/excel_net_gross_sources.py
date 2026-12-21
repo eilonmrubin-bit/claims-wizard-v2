@@ -152,14 +152,20 @@ def _refs(nos: list[str]) -> str:
     return f" (מקור {', '.join(nos)})" if nos else ""
 
 
+SHEET_GENERAL = "מקורות נורמטיביים"  # a case with sources but no gross-up (אש"ל only)
+
+
 def build_sources_sheet(wb, ctx: Ctx, rows, docs: list[Doc]) -> None:
-    ws = wb.create_sheet(SHEET)
+    name = SHEET if rows else SHEET_GENERAL
+    ws = wb.create_sheet(name)
+    ctx.sources_sheet = name
     ws.sheet_view.rightToLeft = True
     ws.sheet_view.showGridLines = False
     for col in "ABCDEFGH":
         ws.column_dimensions[col].width = 13
     r = 1
-    _text(ws, r, "המקורות הנורמטיביים לגילום", F_TITLE, 27)
+    only_gross = all(d.group in ("income_tax", "social_security") for d in docs)
+    _text(ws, r, "המקורות הנורמטיביים לגילום" if rows and only_gross else "המקורות הנורמטיביים", F_TITLE, 27)
     r += 1
     _text(ws, r, LIST_INTRO, F_NOTE, _lines_height(LIST_INTRO))
     r += 2
@@ -179,8 +185,9 @@ def build_sources_sheet(wb, ctx: Ctx, rows, docs: list[Doc]) -> None:
         r += 1
     r += 1
     # the values of each tax year, with the numbers of their sources
-    _text(ws, r, "הערכים ששימשו בתחשיב, לפי שנת מס", F_BOLD, 22)
-    r += 1
+    if rows:
+        _text(ws, r, "הערכים ששימשו בתחשיב, לפי שנת מס", F_BOLD, 22)
+        r += 1
     for y, v in _year_values(rows):
         _text(ws, r, f"שנת המס {y}", F_BOLD)
         r += 1
@@ -204,14 +211,15 @@ def build_sources_sheet(wb, ctx: Ctx, rows, docs: list[Doc]) -> None:
             _text(ws, r, "•  " + line, F_BODY, _lines_height(line))
             r += 1
     r += 1
-    _text(ws, r, BASE_TITLE, F_BOLD, 22)
-    r += 1
-    _text(ws, r, BASE_TEXT, F_BODY, _lines_height(BASE_TEXT))
-    r += 1
-    for ruling in BASE_RULINGS:
-        _text(ws, r, "•  " + ruling, F_BODY, _lines_height(ruling))
+    if rows:
+        _text(ws, r, BASE_TITLE, F_BOLD, 22)
         r += 1
-    r += 1
+        _text(ws, r, BASE_TEXT, F_BODY, _lines_height(BASE_TEXT))
+        r += 1
+        for ruling in BASE_RULINGS:
+            _text(ws, r, "•  " + ruling, F_BODY, _lines_height(ruling))
+            r += 1
+        r += 1
     # every source under its number
     group = None
     for d in docs:
@@ -222,4 +230,4 @@ def build_sources_sheet(wb, ctx: Ctx, rows, docs: list[Doc]) -> None:
             r += 2
         r = _doc(ws, r, d)
     ws.print_area = f"A1:H{r}"
-    setup_print(ws, False, ctx, SHEET, ctx.prefix)
+    setup_print(ws, False, ctx, name, ctx.prefix)
