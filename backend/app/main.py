@@ -1977,7 +1977,7 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
 
     Body: {"ssot": {...}} as returned by /calculate. Answers the docx file.
     """
-    from .export.claim_docx import build_claim_docx
+    from .export.claim_docx import build_claim_docx_checked
 
     ssot = payload.get("ssot") if isinstance(payload, dict) else None
     if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
@@ -1985,12 +1985,18 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
     if ssot["input"].get("alternative"):  # the court documents: the regular calculation only
         raise HTTPException(status_code=400, detail="התחשיב החלופי מיוצא לאקסל בלבד.")
     try:
-        content = build_claim_docx(ssot)
+        content, problems = build_claim_docx_checked(ssot)
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את כתב התביעה: {e}")
+    # The self-check (user, 21.12.2026): how many problems, and what they are (a header must be
+    # ASCII: the Hebrew text percent-encoded, at most 12 problems); the program shows them
+    from urllib.parse import quote
+    import json as _json
     return _deliver_export(
         content,
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         payload,
+        {"X-Claim-Check": str(len(problems)),
+         "X-Claim-Check-Details": quote(_json.dumps([m[:300] for m in problems[:12]], ensure_ascii=False))},
         kind="claim",
     )
