@@ -1,11 +1,10 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { Tooltip } from 'antd';
-import { CalculatorOutlined, SaveOutlined, UnorderedListOutlined, HomeOutlined, SettingOutlined, UndoOutlined, RedoOutlined, MoonOutlined, ReadOutlined, BankOutlined, SearchOutlined, SunOutlined, FormOutlined, BarChartOutlined } from '@ant-design/icons';
+import { CalculatorOutlined, SaveOutlined, UnorderedListOutlined, HomeOutlined, SettingOutlined, UndoOutlined, RedoOutlined, MoonOutlined, ReadOutlined, SearchOutlined, SunOutlined, FormOutlined, BarChartOutlined } from '@ant-design/icons';
 import { useEffectiveTheme, usePreferences } from '../preferences';
 import type { AutoSave, EditorView, ViewMode } from './types';
 import type { Calculation } from './useCalculation';
 import { openSearch } from '../search/openSearch';
-import { openBackground } from '../legal/background/topics';
 
 type AppChromeProps = {
   viewMode: ViewMode;
@@ -137,11 +136,6 @@ export default function AppChrome({
         <Tooltip title="מדריך ונתוני יסוד">
           <button type="button" className="tb-btn" onClick={() => setReferenceOpen(true)}>
             <ReadOutlined /><span>מדריך</span>
-          </button>
-        </Tooltip>
-        <Tooltip title="הפסיקה והמקורות המשפטיים של כל רכיב תביעה">
-          <button type="button" className="tb-btn" onClick={openBackground}>
-            <BankOutlined /><span>רקע נורמטיבי</span>
           </button>
         </Tooltip>
         <Tooltip title={colorMode === 'dark' ? 'מצב בהיר' : 'מצב כהה'}>

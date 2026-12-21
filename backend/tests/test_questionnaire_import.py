@@ -424,3 +424,26 @@ def test_staffer_sleep_in_her_file_is_shown():
     from app.questionnaire_waiting import sleep_of
     assert sleep_of("x.txt", {"a": {}, "sleep": {"at": "2026-12-21T10:00:00Z", "reason": "תלושים"}}) == {
         "at": "2026-12-21", "reason": "תלושים", "by": "staff"}
+
+
+def test_long_days_enter_the_low_side_and_the_claim_gets_the_full_version():
+    """User 21.12.2026 (צופאן): the form gets the low side (fewest days, earliest end time), the claim
+    states the plaintiff's range ("לגרסת התובע, לכל הפחות 2-3 ימים בשבוע עבד עד השעה 20:00-21:00")."""
+    answers = dict(ANSWERS, long_days=True, long_days_min=2, long_days_max=3,
+                   long_end_from="20:00", long_end_to="21:00")
+    inp = build_input(read_questionnaire(message(answers)))
+    per_day = inp["work_patterns"][0]["per_day"]
+    ends = {d: v["shifts"][0]["end_time"][:5] for d, v in per_day.items()}
+    assert ends == {"0": "20:00", "1": "20:00", "2": "17:00", "3": "17:00", "4": "17:00", "5": "13:00"}
+    assert inp["claim_document"]["hours_full_version"] == "לכל הפחות 2-3 ימים בשבוע עבד עד השעה 20:00-21:00"
+    flag = next(f["text"] for f in inp["intake"]["flags"] if "הצד הנמוך" in f["text"])
+    assert "2 ימים בשבוע (ראשון, שני) עד השעה 20:00" in flag
+    # one bound only, a woman: no range, feminine verb
+    one = dict(answers, long_days_max=None, long_end_to=None, long_days_min=1, gender="female")
+    cd = build_input(read_questionnaire(message(one)))["claim_document"]
+    assert cd["hours_full_version"] == "לכל הפחות יום אחד בשבוע עבדה עד השעה 20:00"
+    # an end time not later than the regular day, or no long days: nothing changes
+    for bad in (dict(answers, long_end_from="16:00"), dict(answers, long_days=False)):
+        inp = build_input(read_questionnaire(message(bad)))
+        assert "hours_full_version" not in inp["claim_document"]
+        assert inp["work_patterns"][0]["per_day"]["0"]["shifts"][0]["end_time"][:5] == "17:00"

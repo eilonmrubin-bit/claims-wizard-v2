@@ -1,4 +1,5 @@
-import { Button, Form, Input, Radio, Row, Col, Select } from 'antd';
+import { useState } from 'react';
+import { Button, Form, Input, Popover, Radio, Row, Col, Select } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import type { DefendantDetails, DefendantKind, DefendantRole } from '../../types';
 import type { EditorSectionProps } from '../types';
@@ -7,13 +8,18 @@ import { fieldHelp } from '../../helpTexts';
 import { detectedNote, shownKind, useDetected } from './defendantKind';
 import DefendantPeriods from './DefendantPeriods';
 import { withoutDefendant } from './defendantPeriodList';
+import { proposalFor, useDefendantSuggestions, type SuggestedField } from './defendantSuggestions';
+import { SuggestionCard } from './DefendantSuggest';
 
 export type DefendantSectionProps = Pick<
   EditorSectionProps,
   | 'formData'
   | 'updateField'
   | 'updateNestedField'
->;
+> & {
+  /** The client being edited (its own details are not suggested back to it). */
+  caseId?: string | null;
+};
 
 const ROLE_OPTIONS: { value: DefendantRole; label: string }[] = [
   { value: 'employer', label: 'מעסיק' },
@@ -30,13 +36,16 @@ const KIND_OPTIONS: { value: DefendantKind; label: string }[] = [
 
 /** One defendant's fields. */
 function DefendantRow({
-  n, numbered, value, legacyGender, onChange, onKind, onRemove,
+  n, numbered, value, legacyGender, caseId, onChange, onApply, onKind, onRemove,
 }: {
   n: number;
+  caseId?: string | null;
   numbered: boolean;
   value: DefendantDetails;
   legacyGender?: 'male' | 'female';
   onChange: (key: keyof DefendantDetails, v: string) => void;
+  /** Several fields at once (an approved suggestion). */
+  onApply: (patch: Partial<DefendantDetails>) => void;
   onKind: (k: DefendantKind) => void;
   onRemove?: () => void;
 }) {
@@ -44,23 +53,53 @@ function DefendantRow({
   const chosen = !!value.kind || !!legacyGender;
   const kind = shownKind(value.kind, legacyGender, found, value.role);
   const note = chosen ? undefined : detectedNote(found, !!(value.name || '').trim());
+  // Details of the same defendant in earlier cases: shown in yellow, applied only on "אשר"
+  const typed = (value.name || '').trim();
+  const items = useDefendantSuggestions(value.name, caseId);
+  const [pick, setPick] = useState<{ query: string; index: number }>({ query: '', index: 0 });
+  const [rejected, setRejected] = useState<string | null>(null);
+  const index = pick.query === typed && pick.index < items.length ? pick.index : 0;
+  const proposal = rejected === typed ? {} : proposalFor(value, items[index]);
+  const pending = Object.keys(proposal).length > 0;
+  const approve = () => {
+    onApply(proposal as Partial<Record<SuggestedField, string>>);
+    setRejected((proposal.name ?? typed).trim());
+  };
+  const shown = (k: 'id_number' | 'address') => ({
+    value: proposal[k] ?? value[k] ?? '',
+    className: proposal[k] ? 'field-suggested' : undefined,
+  });
   return (
     <div className="defendant-row">
       <Row gutter={16} className="wrap-row">
         <Col span={5}>
           <Form.Item label={numbered ? `שם הנתבע ${n}` : 'שם הנתבע'}>
-            <Input
-              value={value.name || ''}
-              onChange={(e) => onChange('name', e.target.value)}
-              placeholder="שם החברה או האדם"
-              className="bidi-auto"
-            />
+            <Popover
+              open={pending}
+              placement="bottomRight"
+              content={(
+                <SuggestionCard
+                  items={items}
+                  chosen={index}
+                  onChoose={(i) => setPick({ query: typed, index: i })}
+                  onApprove={approve}
+                  onReject={() => setRejected(typed)}
+                />
+              )}
+            >
+              <Input
+                value={value.name || ''}
+                onChange={(e) => onChange('name', e.target.value)}
+                placeholder="שם החברה או האדם"
+                className={pending && proposal.name ? 'bidi-auto field-suggested-name' : 'bidi-auto'}
+              />
+            </Popover>
           </Form.Item>
         </Col>
         <Col span={4}>
           <Form.Item label="ח.פ. / ע.מ. / ת.ז.">
             <Input
-              value={value.id_number || ''}
+              {...shown('id_number')}
               onChange={(e) => onChange('id_number', e.target.value)}
               placeholder="מספר"
             />
@@ -69,10 +108,10 @@ function DefendantRow({
         <Col span={4}>
           <Form.Item label="כתובת">
             <Input
-              value={value.address || ''}
+              {...shown('address')}
               onChange={(e) => onChange('address', e.target.value)}
               placeholder="כתובת הנתבע"
-              className="bidi-auto"
+              className={['bidi-auto', shown('address').className].filter(Boolean).join(' ')}
             />
           </Form.Item>
         </Col>
@@ -108,7 +147,7 @@ function DefendantRow({
   );
 }
 
-export default function DefendantSection({ formData, updateField, updateNestedField }: DefendantSectionProps) {
+export default function DefendantSection({ formData, updateField, updateNestedField, caseId }: DefendantSectionProps) {
   const first = formData.defendant_details;
   const more = formData.additional_defendants ?? [];
   const setMore = (next: DefendantDetails[]) => updateField('additional_defendants', next);
@@ -128,7 +167,9 @@ export default function DefendantSection({ formData, updateField, updateNestedFi
         numbered={more.length > 0}
         value={first}
         legacyGender={first.kind ? undefined : formData.claim_document?.defendant_gender}
+        caseId={caseId}
         onChange={(key, v) => updateNestedField('defendant_details', key, v)}
+        onApply={(patch) => updateField('defendant_details', { ...first, ...patch })}
         onKind={(k) => updateNestedField('defendant_details', 'kind', k)}
       />
       {more.map((d, i) => (
@@ -138,7 +179,9 @@ export default function DefendantSection({ formData, updateField, updateNestedFi
           numbered
           value={d}
           legacyGender={d.kind ? undefined : d.gender}
+          caseId={caseId}
           onChange={(key, v) => setOne(i, key, v)}
+          onApply={(patch) => setMore(more.map((x, k) => (k === i ? { ...x, ...patch } : x)))}
           onKind={(k) => setOne(i, 'kind', k)}
           onRemove={() => remove(i)}
         />
