@@ -182,6 +182,8 @@ class ClaimDocumentInput:
     work_conditions: str | None = None       # תנאי עבודה (פירוט עובדתי)
     additional_facts: str | None = None      # פירוט עובדתי נוסף
     termination_details: str | None = None   # נסיבות הפסקת העבודה
+    # גרסת התובע המלאה לשעות העבודה, כשהשעות שהוזנו הן הצד הנמוך שלה (user, 21.12.2026, צופאן)
+    hours_full_version: str | None = None
     plaintiff_gender: str = "male"           # "male" = תובע | "female" = תובעת
     defendant_gender: str | None = None      # older versions' choice: "female" = נתבעת | "male" = נתבע.
                                              # Now defendant_details.kind; None = detected
