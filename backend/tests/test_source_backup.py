@@ -103,7 +103,9 @@ def test_offline_records_error_keeps_old_copies_and_leaves_no_partial_file():
     )
 
 
-@pytest.mark.parametrize("data", [b"<html>rate limited</html>", _archive_bytes(with_skills=False)])
+@pytest.mark.parametrize(
+    "data", [b"<html>rate limited</html>", _archive_bytes(with_skills=False)], ids=["html-page", "no-skills"]
+)
 def test_rejects_archive_that_is_not_a_full_backup(data):
     with pytest.raises(source_backup.BackupError):
         source_backup.run_backup(now=NOW, download=fake_download(data))
