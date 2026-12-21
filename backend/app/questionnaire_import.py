@@ -166,8 +166,17 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
         flags.append({"severity": severity, "type": kind, "text": text})
 
     # --- personal ---
-    name = _text(a, "full_name") or ""
-    first, _, last = name.partition(" ")
+    name = " ".join((_text(a, "full_name") or "").split())
+    words = name.split(" ") if name else []
+    if len(words) >= 4:
+        # first name + family name (user, 21.12.2026): a Palestinian full name is "first, father,
+        # grandfather, family", and the claim names the first and the fourth (from the 4th on, so
+        # "אבו X" stays whole)
+        first, last = words[0], " ".join(words[3:])
+        flag(f"השם המלא בשאלון: {name}. נרשמו השם הפרטי והשם הרביעי (שם המשפחה): {first} {last}. "
+             "אם שם המשפחה בן שתי מילים, לבדוק.")
+    else:
+        first, _, last = name.partition(" ")
     personal: dict[str, Any] = {"first_name": first or None, "last_name": last.strip() or None}
     if _text(a, "id_number"):
         personal["id_number"] = re.sub(r"\D", "", a["id_number"]) or a["id_number"]
@@ -314,10 +323,11 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
                                          "end": d_to.strftime("%Y-%m")}
         else:
             flag("חסר סכום או תקופה לניכוי עלות ההיתר. להשלים בטופס.")
-    if claim.get("work_permit") == "without":
-        claim["payslips"] = "none"
-    elif a.get("payslips") in PAYSLIPS:
+    # No answer = no payslips (user, 21.12.2026); without a permit there are never payslips
+    if claim.get("work_permit") != "without" and a.get("payslips") in PAYSLIPS:
         claim["payslips"] = a["payslips"]
+    else:
+        claim["payslips"] = "none"
     if a.get("contract") == "none":
         claim["no_employment_notice"] = True
     elif a.get("contract") == "hebrew_only":
