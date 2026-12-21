@@ -3386,4 +3386,24 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .questionnaire-inbox { list-style: none; margin: 0 0 12px; padding: 0; }
 .questionnaire-inbox li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--ant-color-border-secondary, #eee); }
 .questionnaire-inbox-name { font-weight: 600; }
+.questionnaire-summary h3 { margin: 16px 0 6px; font-size: 1.05em; }
+.questionnaire-summary dl { margin: 0; }
+.questionnaire-summary dl > div { display: flex; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--ant-color-border-secondary, #eee); }
+.questionnaire-summary dt { flex: 0 0 45%; color: var(--ant-color-text-secondary, #777); }
+.questionnaire-summary dd { flex: 1; margin: 0; font-weight: 600; }
 .questionnaire-inbox-meta { flex: 1; color: var(--ant-color-text-secondary, #777); font-size: 0.9em; }
+.questionnaire-frame { width: 100%; height: 72vh; border: 0; }
+.questionnaire-inbox-new { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.questionnaire-inbox-handover { font-size: 0.85em; padding: 0 6px; border-radius: 4px; background: #fdf3c4; color: #6b5200; }
+.questionnaire-send-row { display: flex; gap: 8px; margin-top: 8px; }
+.questionnaire-inbox-heading { margin: 12px 0 4px; }
+.questionnaire-inbox-ready { font-size: 0.85em; padding: 0 6px; border-radius: 4px; background: #e3f2e1; color: #24572a; white-space: nowrap; }
+.questionnaire-inbox-stale { font-size: 0.85em; padding: 0 6px; border-radius: 4px; background: #fbe3e1; color: #8a1f17; white-space: nowrap; }
+.questionnaire-inbox-error { color: #b42318; }
+.questionnaire-inbox li .questionnaire-inbox-meta { min-width: 14em; }
+.questionnaire-sleep-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+.home-action-alert { display: block; font-size: 0.8em; color: #b42318; }
+.questionnaire-changes { list-style: none; padding: 0; margin: 0; }
+.questionnaire-changes li { padding: 6px 0; border-bottom: 1px solid var(--ant-color-border-secondary, #eee); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.questionnaire-change-values { display: flex; flex-direction: column; padding-inline-start: 24px; width: 100%; }
+.questionnaire-change-old { color: var(--ant-color-text-secondary, #777); }

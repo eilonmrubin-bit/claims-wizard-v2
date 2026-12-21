@@ -29,6 +29,7 @@ from .excel_net_gross_sources import SHEET as SOURCES_SHEET, build_sources_sheet
 from .excel_net_gross_table import lines_of, write_table
 from .excel_abbreviations import LRE, PDF
 from .credit_points_text import credit_points_item, credit_points_source
+from .normative_sources import gross_up_docs, note_refs
 from .salary_sheet import _claim_start
 
 SHEET = "גילום נטו לברוטו"
@@ -253,7 +254,7 @@ SRC_EMPLOYEE_PENSION = ("צו ההרחבה לביטוח פנסיוני מקיף 
 LEGAL_NOTES = (SRC_MONTHLY_TAX, SRC_CREDIT_POINTS, SRC_PENSION_CREDIT, SRC_NI, SRC_HEALTH, SRC_EMPLOYEE_PENSION)
 LETTERS = ("א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י", "יא", "יב", "יג", "יד", "טו", "טז", "יז", "יח", "יט",
            "כ")
-R_TAX, R_POINTS, R_PCREDIT, R_NI, R_HEALTH, R_PENSION = (f"[{i}]" for i in range(1, len(LEGAL_NOTES) + 1))
+NOTE_KEYS = dict(zip(("tax", "points", "pcredit", "ni", "health", "pension"), LEGAL_NOTES))
 
 _IF_BODY = InlineFont(rFont=FONT_NAME, sz=F_BODY.sz)
 _IF_EMPH = InlineFont(rFont=FONT_NAME, sz=F_BODY.sz, b=True, u="single")
@@ -447,6 +448,12 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
             _table_row(ws, r, vals, band_style)
             r += 1
         r += 1
+    # the legal notes of this case only (no health note for a non-resident, no pension notes when
+    # the employee's share is not in the gross-up: user, 21.12.2026), numbered in that order
+    pension = any(row.employee_pension_rate > 0 for row in rows)
+    note_keys = [key for key in NOTE_KEYS
+                 if (key != "health" or rows[0].residency == "resident") and (key not in ("pcredit", "pension") or pension)]
+    R = {key: f"[{i}]" for i, key in enumerate(note_keys, start=1)}
     for k, row in enumerate(rows):
         # Each period starts a printed page, so no table is split between two pages
         ws.row_breaks.append(Break(id=r - 1))
@@ -455,12 +462,12 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         seg = _segment(row)
         y = row.tax_year
         # Every row gets a letter, and the notes cite rows by letter (user, 20.12.2026)
-        src_tax = f"מדרגות המס {y} – רשות המסים, לשונית \"{SOURCES_SHEET}\" {R_TAX}"
+        src_tax = f"מדרגות המס {y} – רשות המסים, לשונית \"{SOURCES_SHEET}\" {R['tax']}"
         src_ni = (f"שיעורים ותקרה {y} – המוסד לביטוח לאומי; {RESIDENCY.get(row.residency, '')} – הנחה v לעיל")
         src = {"paid": "נתוני התובע; הנחה i לעיל", "tax": src_tax,
-               "points": f"{R_POINTS}; שווי נקודה {y} – רשות המסים; מספר הנקודות – הנחה vi לעיל",
-               "pcredit": f"{R_PCREDIT}; הנחה iii לעיל", "ni": f"{R_NI}; {src_ni}", "health": f"{R_HEALTH}; {src_ni}",
-               "pension": f"{R_PENSION}; הנחה iii לעיל"}
+               "points": f"{R['points']}; שווי נקודה {y} – רשות המסים; מספר הנקודות – הנחה vi לעיל",
+               "pcredit": f"{R.get('pcredit', '')}; הנחה iii לעיל", "ni": f"{R['ni']}; {src_ni}",
+               "health": f"{R.get('health', '')}; {src_ni}", "pension": f"{R.get('pension', '')}; הנחה iii לעיל"}
         # The derivation table in the user's layout (20.12.2026), see excel_net_gross_table
         lines, nums = lines_of(row, seg, src)
         # the paragraph above the table, four lines (user, 21.12.2026)
@@ -508,8 +515,11 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
             ws.cell(s, 4).number_format = f'#,##0.00 "({units_rows[k]})"'
     _heading(ws, r, "מקורות נורמטיביים (המספרים בסוגריים המרובעים בעמודת ההסבר):")
     r += 1
-    notes = [credit_points_source(personal, rows[0].residency) if src == SRC_CREDIT_POINTS else src
-             for src in LEGAL_NOTES]  # the credit points' source by the worker type (user, 21.12.2026)
+    # the sources numbered for the affidavits (user, 21.12.2026); each note cites their numbers
+    docs = gross_up_docs(personal, rows)
+    refs = {"tax": "tax", "points": "points", "pcredit": "pension_credit", "ni": "ni", "health": "health"}
+    notes = [(credit_points_source(personal, rows[0].residency) if key == "points" else NOTE_KEYS[key])
+             + note_refs(docs, refs.get(key, ""), pension) for key in note_keys]
     for i, src in enumerate(notes, start=1):
         _text_row(ws, r, f"[{i}]  {src}", F_NOTE, _height(src))
         r += 1
@@ -518,5 +528,5 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     _text_row(ws, r, "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.", F_NOTE)
     ws.print_area = f"A1:G{r}"
     setup_print(ws, False, ctx, "גילום נטו לברוטו", ctx.prefix, label if ctx.appendix_letter else None)
-    build_sources_sheet(wb, ctx, rows)  # copies of the official tables, next tab (user, 20.12.2026)
+    build_sources_sheet(wb, ctx, rows, docs)  # copies of the official tables, next tab (user, 20.12.2026)
     return True

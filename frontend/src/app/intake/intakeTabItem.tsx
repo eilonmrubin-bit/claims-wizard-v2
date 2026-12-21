@@ -2,7 +2,7 @@
 import IntakeTab from './IntakeTab';
 import { readIntake, redFlagCount } from './intake';
 
-export function intakeTabItem(intake: unknown) {
+export function intakeTabItem(intake: unknown, caseId?: string | null, name = '') {
   if (!readIntake(intake)) return [];
   const red = redFlagCount(intake);
   return [{
@@ -15,6 +15,6 @@ export function intakeTabItem(intake: unknown) {
         )}
       </span>
     ),
-    children: <IntakeTab intake={intake} />,
+    children: <IntakeTab intake={intake} caseId={caseId} name={name} />,
   }];
 }

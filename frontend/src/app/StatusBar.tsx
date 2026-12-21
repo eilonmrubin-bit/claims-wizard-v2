@@ -1,20 +1,25 @@
-import { CheckCircleOutlined, LoadingOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
+import { CheckCircleOutlined, LoadingOutlined, ExclamationCircleOutlined, LockOutlined } from '@ant-design/icons';
 import type { AutoSave, ViewMode } from './types';
 
 type StatusBarProps = {
   viewMode: ViewMode;
   saveStatus: AutoSave['saveStatus'];
   lastSavedAt: AutoSave['lastSavedAt'];
+  /** Set: the client is open for viewing only (another computer has it open) */
+  readOnly?: string | null;
 };
 
 export default function StatusBar({
   viewMode,
   saveStatus,
   lastSavedAt,
+  readOnly,
 }: StatusBarProps) {
   return (
     <footer className="word-statusbar">
-      {viewMode === 'editor' ? (
+      {viewMode === 'editor' && readOnly ? (
+        <span className="status-item status-warn" title={readOnly}><LockOutlined /> לצפייה בלבד. השינויים לא נשמרים.</span>
+      ) : viewMode === 'editor' ? (
         <>
           {saveStatus === 'saving' && (
             <span className="status-item"><LoadingOutlined spin /> שומר...</span>
