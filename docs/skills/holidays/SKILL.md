@@ -438,6 +438,8 @@ HolidayData {
 
   grand_total_days: integer
   grand_total_claim: decimal
+  gate_kind: "months" | "work_days" | "none"   // the entitlement gate of the industry (holiday rules)
+  gate_count: integer                          // its size (months or work days); shown in the not-entitled reason
 }
 ```
 

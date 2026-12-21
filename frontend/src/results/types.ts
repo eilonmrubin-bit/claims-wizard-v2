@@ -438,7 +438,6 @@ interface TravelWeekDetail {
   week_end: string;
   effective_period_id: string;
   work_days: number;
-  cycle_position: number | null;
   week_pattern: string;  // "full_lodging" | "daily_return" | "no_lodging"
   travel_days: number;
   daily_rate: number;

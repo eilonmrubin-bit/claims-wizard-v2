@@ -16,7 +16,8 @@ description: |
 3. **לא זורקים מידע.** כל שביב מידע ביניים נשמר — לתצוגה, לדיבוג, לביקורת.
 4. **דיוק יומי בכל מקום, דיוק לדקה במשמרות.**
 5. **3 שכבות אגרגציה:** יום/משמרת → תקופה×חודש → חודש.
-6. **אפס חישובים בפרונטאנד.** כל ערך נגזר (duration, אחוז, display string) מחושב ב-backend ונשמר ב-SSOT. פורמטר Duration (פאזה 4) יוצר display strings.
+6. **אפס חישובים בפרונטאנד ובייצוא.** כל ערך נגזר (duration, אחוז, display string, שורת חישוב, סה"כ) מחושב ב-backend בצינור ונשמר ב-SSOT. פורמטר Duration (פאזה 4) יוצר display strings. כל מספר שכתב התביעה, נספח האקסל או מסך התוצאות מציגים נלקח משכבה 8 (presentation/SKILL.md). קוד הייצוא והמסך רק בוחרים, מעצבים ומשבצים (החלטת המשתמש 21.12.2026).
+7. **חותמת חישוב.** תשובת `/calculate` כוללת `calc_stamp` (טביעת קוד החישוב). הפקה עם חותמת שאינה של הקוד הנוכחי מחשבת מחדש מ-`input` (`main._export_ssot`).
 
 ---
 
@@ -163,6 +164,8 @@ SSOT.input {
   }
 
   // ═══ טוגלים לזכויות ═══
+  pattern_sources: List<PatternSource>?  // דפוסים ברמה B/C לתרגום (pattern-translator/SKILL.md). דפוס מחזורי
+                                         // נושא level_b (PatternLevel_B) על WorkPattern עצמו
   right_toggles: Map<string, Map<string, boolean>>
   // דוגמה:
   // {
@@ -224,6 +227,8 @@ SSOT.input {
                                          // ראו meal-allowance/SKILL.md §3.1. (סעיף
                                          // עובדות לפני דפוס העבודה; תדירות החזרה הביתה נגזרת מ-lodging_input)
     home_travel_cost: decimal?           // עלות נסיעה הביתה הלוך ושוב. סעיף הנסיעות מפנה לסעיף הזה
+    resignation_reason: string?          // רק כשהתפטר כדין פיטורים: "wage_withholding" | "pay_cut" | "no_payslips" |
+                                         // "humiliation". קובע את נימוק ההתפטרות בכתב התביעה
     no_employment_notice: bool           // לא נחתם הסכם עבודה ולא נמסרה הודעה לעובד = סעיף עובדתי ורכיב
                                          // פיצויים לפי חוק הודעה לעובד
     no_prior_notice: bool                // ברירת מחדל true. רק כשפוטר: רכיב הודעה מוקדמת בסוף העילות,
@@ -652,19 +657,22 @@ SSOT.rights_results: {
     }>
     grand_total_days: integer
     grand_total_claim: decimal
+    gate_kind: string                    // תנאי הסף שהופעל (holidays/SKILL.md §SSOT Data Structure)
+    gate_count: integer                  // מספר הימים/החודשים שנספרו לתנאי הסף
   }
 
   // ═══ חופשה ═══
   vacation: VacationResult               // ראה vacation/SKILL.md §SSOT Schema (כולל §Used Days)
 
   // ═══ פיצויי פיטורין ═══
-  severance: null                        // טרם הוגדר
+  severance: SeveranceResult             // ראה severance/SKILL.md §SSOT Data Structure
 
   // ═══ פנסיה ═══
-  pension: null                          // טרם הוגדר
+  pension: PensionResult                 // ראה pension/SKILL.md §SSOT Schema
 
   // ═══ הבראה ═══
-  recreation: null                       // טרם הוגדר
+  recreation: RecreationResult           // ראה recreation/SKILL.md §SSOT Output Schema
+                                         // (כולל day_value_effective_date לכל מקטע ו-industry_fallback_used)
   // הערה: לכל שנת עבודה (years[]) נכתבים בשלב ההתיישנות, לתצוגה בלבד:
   // claimable_fraction (1 = כל השנה בחלון, 0 = התיישנה, ביניהם = שנה חצויה, לפי ימי העסקה)
   // ו-claimable_value = entitled_value × claimable_fraction. סכום השנים = per_right.recreation.claimable_amount.
@@ -673,7 +681,7 @@ SSOT.rights_results: {
   salary_completion: SalaryCompletionResult?  // ראה salary-completion/SKILL.md
 
   // ═══ דמי נסיעות ═══
-  travel: null                           // טרם הוגדר
+  travel: TravelResult                   // ראה travel/SKILL.md §SSOT Output Schema
   // הערה: שינוי תעריף נסיעות (מהמאגר) = גבול תקופה בפירוט הזכות.
   // הזכות שולפת travel_allowance לפי חודש ומקבצת חודשים רצופים עם אותו תעריף.
   // ימי נסיעה הם ימים שלמים בתאריכים בפועל — לא מתחלקים בשברים בין שבועות או חודשים.
@@ -682,6 +690,12 @@ SSOT.rights_results: {
   // החלטת המשתמש 09.12.2026).
   // monthly_breakdown.commute_days: int — מתוך travel_days, ימי נסיעה יומית מהבית (ימי עבודה מחוץ
   // לביקורי הלינה); השאר ימי יציאה/חזרה של ביקורים. לנוסח כתב התביעה בלבד (travel/SKILL.md §Claim Wording).
+
+  // ═══ קרן השתלמות ═══
+  training_fund: TrainingFundResult      // ראה training-fund/SKILL.md §SSOT (כולל month_total_regular_hours)
+
+  // ═══ אש"ל ═══
+  meal_allowance: MealAllowanceResult    // ראה meal-allowance/SKILL.md §8
 
   // ═══ תוספת ותק לפי צו ענפי ═══
   seniority_bonus: SeniorityBonusResult?  // ראה seniority-bonus/SKILL.md (כולל source, offset ל-tariff_gap)
@@ -744,6 +758,19 @@ SSOT.limitation_results: {
       claimable_units: decimal?          // נסיעות/אש"ל: ימים/לילות שלמים (עיגול כלפי מטה, 10.12.2026)
     }>?
   }>
+
+  // ═══ חלק כל חודש בתקופת התביעה (21.12.2026) ═══
+  month_fractions: Map<type_id, List<{   // לכל סוג התיישנות, כל חודש עבודה
+    month: (integer, integer)
+    fraction: decimal                    // 1 = כל החודש בחלון, 0 = התיישן, ביניהם = חודש חצוי (ימים)
+  }>>
+  // זה המקור היחיד לחלק החודש הנתבע. הייצוא לא מסנן חלון בעצמו (לשעבר Ctx.frac / filter_period_by_window).
+
+  // ═══ חלון הלנת שכר (סעיף 17א לחוק הגנת השכר) ═══
+  wage_delay: {
+    window_start: date?                  // שנה לפני תאריך ההגשה, עם הקפאות (לשעבר חושב ב-export/claim_delay.py)
+    per_right: Map<right_id, "wage" | "severance" | null>   // הלנה שלא התיישנה; null = ריבית והצמדה בלבד
+  }
 
   filing_date_is_calculation_date: boolean  // לא הוזן תאריך הגשה → חושב לפי תאריך החישוב
 
@@ -849,6 +876,17 @@ SSOT.claim_summary: {
 
 ---
 
+## שכבה 8 — הצגה (פאזה 3, אחרי הסיכום)
+
+```
+SSOT.presentation: Presentation          // ראה presentation/SKILL.md (מבנה מלא, שורות לכל זכות, עובדות)
+```
+
+כתב התביעה, נספח האקסל ומסך התוצאות קוראים ממנה בלבד. כל `claimed` של זכות שווה
+ל-`claim_summary.per_right.after_deductions` שלה, וכל שורה "מוכפלת" בדיוק (presentation/SKILL.md).
+
+---
+
 ## שאילתות נפוצות — איך מגיעים למידע
 
 ### "מה המצב ביום 15.3.2024?"
@@ -924,6 +962,8 @@ pmr = SSOT.period_month_records[ep.id, (2024,4)]
 7. **is_eve_of_rest כ-boolean סטטי ב-daily_records.** טעות: לשמור boolean "ערב מנוחה?" ברמת היום. נכון: OT stage 3.5 כותב `day_segments` עם סוגי קטעים (regular/eve_of_rest/rest). OT stage 4 קובע לכל *משמרת* אם היא ערב מנוחה לפי כלל ≥2h חפיפה. משמרת בוקר בערב שבת ≠ משמרת לילה בערב שבת — ה-boolean לא תופס את זה.
 
 8. **shift_templates חסרות ב-daily_records.** טעות: לשמור רק is_work_day בלי את הדפוס. נכון: המארג כותב shift_templates + break_templates לכל יום. OT stage 1 צורך אותן כדי ליצור משמרות קונקרטיות (datetime).
+
+9. **חישוב בייצוא.** טעות (נמצאה 21.12.2026): כתב התביעה חישב בעצמו חודשי פנסיה וחופשה ולכן סתר את התוצאות. נכון: כל מספר מגיע משכבה 8, הייצוא רק מעצב.
 
 ---
 
