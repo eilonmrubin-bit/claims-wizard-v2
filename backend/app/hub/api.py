@@ -163,6 +163,17 @@ def open_tool(tool_id: str, request: Request, body: dict | None = Body(None), _:
     return {"opened": tool_id}
 
 
+@router.post("/office-tools/{tool_id}/open")
+def open_office_tool(tool_id: str, _: str = WIZARD_ONLY) -> dict:
+    """Open one of the office's Claude tools (office_tools.py) in the default browser."""
+    from . import office_tools
+    try:
+        office_tools.open_office_tool(tool_id)
+    except office_tools.UnknownTool:
+        raise HTTPException(status_code=404, detail="הכלי לא נמצא.")
+    return {"opened": tool_id}
+
+
 # ---- library -----------------------------------------------------------------
 
 

@@ -35,6 +35,7 @@ call poetry run pyinstaller --noconfirm --clean --onefile --noconsole ^
   --add-data "%~dp0questionnaire;questionnaire" ^
   --hidden-import app._calc_fingerprint ^
   --hidden-import olefile ^
+  --hidden-import pypdf ^
   --collect-submodules uvicorn ^
   --collect-data astral ^
   launcher.py || goto :error

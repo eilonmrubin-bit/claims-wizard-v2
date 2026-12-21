@@ -351,7 +351,6 @@ function App() {
             onNewCase={handleNewCase}
             onOpenCases={() => setViewMode('list')}
             onOpenReference={() => setReferenceOpen(true)}
-            onOpenClient={handleLoadCase}
           />
         )}
         {viewMode === 'list' && !session.restoring && (

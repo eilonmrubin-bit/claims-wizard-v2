@@ -102,6 +102,7 @@ jobs:
             --add-data "$root\questionnaire;questionnaire" `
             --hidden-import app._calc_fingerprint `
             --hidden-import olefile `
+            --hidden-import pypdf `
             --collect-submodules uvicorn `
             --collect-data astral `
             launcher.py

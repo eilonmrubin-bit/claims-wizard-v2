@@ -1,0 +1,30 @@
+/* ממיר תצהירים (home screen dialog): drop zone for a claim made by the wizard */
+.shelf-drop {
+  width: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px;
+  min-height: 150px;
+  padding: 12px;
+  border: 2px dashed var(--c-rule-soft);
+  border-radius: 6px;
+  background: var(--c-field);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.shelf-drop:hover, .shelf-drop.is-over { border-color: #C9A44C; background: var(--c-accent-bg); }
+.shelf-drop:focus-visible { outline: 2px solid #C9A44C; outline-offset: 2px; }
+.shelf-drop-icon { font-size: 32px; color: var(--c-accent); }
+.shelf-drop-title { font-size: 17px; font-weight: 700; }
+.shelf-drop-sub { font-size: 14px; color: var(--c-text-2); }
+.shelf-drop.is-error { border-color: var(--c-danger); }
+.shelf-drop-error { font-size: 14px; color: var(--c-danger); font-weight: 600; }
+.shelf-drop-done {
+  cursor: default; border-style: solid; border-color: #C9A44C; background: var(--c-accent-bg);
+  align-items: stretch; text-align: start; padding: 12px 14px;
+}
+.shelf-drop-file { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 16px; font-weight: 700; }
+.shelf-drop-file .anticon { color: var(--c-accent); margin-inline-end: 4px; }
+.shelf-drop-clear { flex: none; color: var(--c-text-2); }
+.shelf-drop-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.shelf-drop-actions .export-pair { display: inline-flex; gap: 4px; }
