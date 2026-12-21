@@ -45,6 +45,21 @@ RULE_A = ("ביצוע גילום המס ממשכורת התובע חושב לפ�
           "ו-121ב לפקודת מס הכנסה (מדרגות המס של שנת המס).")  # a new sentence, not a colon (user, 21.12.2026)
 RULE_B = ("כאשר גילום השכר העביר את השכר למדרגת מס נוספת, חושב המס לכל מדרגה בנפרד (ראו: נ' רטנר וי' רטנר "
           "מיסוי שכר – מס הכנסה וביטוח לאומי (2026), פרק 15: גילום מס).")
+UNIT_WORDS = {"hourly": "שעות עבודה", "daily": "ימי עבודה", "per_shift": "משמרות"}
+
+
+def monthly_units_label(rows) -> tuple[str, dict]:
+    """The basis of the monthly net in the summary table (user, 21.12.2026): "(לפי X שעות עבודה
+    חודשיות)" in the column head when every period has the same units a month, else on each row."""
+    from .claim_periods import num
+    if any(r.input_type not in UNIT_WORDS or not r.units_per_month for r in rows):
+        return "", {}
+    labels = {k: f"לפי {num(r.units_per_month)} {UNIT_WORDS[r.input_type]} חודשיות" for k, r in enumerate(rows)}
+    if len(set(labels.values())) == 1:
+        return f" ({labels[0]})", {}
+    return " (לפי היקף העבודה החודשי בכל תקופה)", labels
+
+
 ROMAN = ("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x")
 
 
@@ -328,7 +343,8 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     unit_net, unit_gross = (f"שכר {kind} נטו", f"שכר {kind} ברוטו") if kind else \
         ("השכר נטו לפי סוג השכר", "השכר ברוטו לפי סוג השכר")
     # a column of its own for the period numbers, as the derivation table's letters (user, 21.12.2026)
-    heads = ["", "תקופה", unit_net, "שכר חודשי נטו", "שכר חודשי ברוטו", unit_gross]
+    units_head, units_rows = monthly_units_label(rows)
+    heads = ["", "תקופה", unit_net, f"שכר חודשי נטו{units_head}", "שכר חודשי ברוטו", unit_gross]
     _table_row(ws, r, heads, _head_style)
     r += 1
     summary_rows = {}
@@ -436,6 +452,8 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         _table_row(ws, s, vals, sum_style)
         for col in (3, 6):
             ws.cell(s, col).number_format = f'#,##0.00 "{unit}"' if unit else FMT_MONEY
+        if k in units_rows:
+            ws.cell(s, 4).number_format = f'#,##0.00 "({units_rows[k]})"'
     _heading(ws, r, "מקורות נורמטיביים (המספרים בסוגריים המרובעים בעמודת ההסבר):")
     r += 1
     for i, src in enumerate(LEGAL_NOTES, start=1):
