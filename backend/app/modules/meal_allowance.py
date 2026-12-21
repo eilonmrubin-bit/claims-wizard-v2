@@ -17,39 +17,12 @@ from typing import Callable
 
 from app.ssot import (
     LodgingInput,
-    LodgingPeriod,
     EmploymentPeriod,
     MealAllowanceData,
     MealAllowanceMonthlyBreakdown,
     DailyRecord,
     total_nights,
 )
-
-
-def count_work_weeks(start: date, end: date) -> Decimal:
-    """Count calendar weeks (as a decimal) that fall within the date range.
-
-    A week is counted proportionally based on how many days fall in the range.
-    Uses Mon-Sun week boundaries.
-
-    Args:
-        start: Start date (inclusive)
-        end: End date (inclusive)
-
-    Returns:
-        Decimal number of calendar weeks
-    """
-    if start > end:
-        return Decimal("0")
-
-    # Count total days
-    total_days = (end - start).days + 1
-
-    # Simple approximation: each week has 7 days
-    # A more accurate method would count actual Mon-Sun boundaries
-    weeks = Decimal(total_days) / Decimal("7")
-
-    return weeks
 
 
 def count_actual_work_weeks(

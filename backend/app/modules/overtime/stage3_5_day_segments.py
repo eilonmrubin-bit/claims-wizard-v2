@@ -9,8 +9,7 @@ Each calendar day is split into segments:
 - rest: The rest day itself (until havdalah)
 """
 
-from datetime import date, time, timedelta
-from collections import defaultdict
+from datetime import date, time
 
 from ...ssot import DailyRecord, DaySegment, DaySegmentType, RestDay, District
 from .shabbat_times import get_shabbat_times_range, ShabbatTime
@@ -69,8 +68,6 @@ def _compute_segments_for_day(
 
     Returns list of DaySegment covering 00:00-24:00.
     """
-    day_start = time(0, 0)
-    day_end = time(23, 59, 59)  # Represents 24:00
 
     if rest_day == RestDay.SATURDAY:
         return _segments_for_saturday_rest(day, shabbat_times)

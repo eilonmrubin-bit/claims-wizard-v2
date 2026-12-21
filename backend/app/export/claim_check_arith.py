@@ -64,10 +64,6 @@ class Iv:
             raise ParseError("division by an interval around 0")
         return self * Iv(1 / o.hi, 1 / o.lo)
 
-    def holds(self, v: float, tol: float = 0.0051) -> bool:
-        """The printed result v (rounded to the agora) is reachable from the interval."""
-        return self.lo - tol <= v <= self.hi + tol
-
 
 # -----------------------------------------------------------------------------
 # Tokenising a printed calculation
@@ -298,8 +294,6 @@ def calc_result(line: str) -> float | None:
         return None
     m = NUM_RE.search(line, eqs[-1] + 1)
     return _value(m.group(0)) if m else None
-
-
 
 
 def fmt(x: float) -> str:

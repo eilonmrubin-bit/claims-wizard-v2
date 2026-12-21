@@ -347,19 +347,6 @@ class FrameworkSections:
             return "על פי סעיף 38 לצו ההרחבה, זכאי היה התובע להפרשת מעסיק לקרן השתלמות בשיעור 1% משכרו."
         return "על פי הסכם העבודה בין הצדדים, [מקור הזכאות לקרן השתלמות]."
 
-    def _fw_claimed_years(self, rid: str, key: str | None = None) -> list[int]:
-        from app.export.claim_docx import d
-        c = self.c
-        ys = []
-        for y in (c.rr.get(rid) or {}).get("years") or []:
-            if not y.get("seniority_years"):
-                continue
-            if c.frac(d(y.get("year_start")) or d(y.get("year_end")), d(y.get("year_end"))) <= 0:
-                continue
-            if key and float(y.get(key) or y.get("entitled_days") or 0) <= 0:
-                continue
-            ys.append(int(y["seniority_years"]))
-        return ys
 
     @staticmethod
     def _fw_num(x: float) -> str:

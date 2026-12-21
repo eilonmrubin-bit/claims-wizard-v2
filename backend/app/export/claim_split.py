@@ -41,11 +41,6 @@ def _month_range(m) -> tuple[date, date]:
     return start, end
 
 
-def _overlap(a0: date, a1: date, b0: date, b1: date) -> int:
-    lo, hi = max(a0, b0), min(a1, b1)
-    return (hi - lo).days + 1 if hi >= lo else 0
-
-
 @dataclass
 class Range:
     start: date

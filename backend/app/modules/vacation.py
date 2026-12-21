@@ -12,7 +12,6 @@ Key concepts:
 
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Callable
 
 from ..ssot import (
     VacationResult,
@@ -154,26 +153,6 @@ def _lookup_table_days(
 def _is_six_day_week(work_days: list[int]) -> bool:
     """Check if work pattern is 6-day (includes Friday, index 5)."""
     return 5 in work_days
-
-
-def _get_week_type(work_days: list[int]) -> str:
-    """Determine week type from work_days list."""
-    return "six_day" if _is_six_day_week(work_days) else "five_day"
-
-
-def _count_iso_weeks_in_range(start: date, end: date) -> int:
-    """Count ISO weeks that fall within a date range."""
-    if start > end:
-        return 0
-
-    # Count unique ISO week numbers
-    weeks = set()
-    current = start
-    while current <= end:
-        weeks.add((current.isocalendar()[0], current.isocalendar()[1]))
-        current = date(current.year, current.month, current.day + 1) if current.day < 28 else _add_days(current, 1)
-
-    return len(weeks)
 
 
 def _add_days(d: date, days: int) -> date:
@@ -518,45 +497,6 @@ def _count_work_days_in_year(
         current = _add_days(current, 1)
 
     return actual_days, full_year_days
-
-
-def _compute_avg_daily_salary(
-    year: int,
-    year_start: date,
-    year_end: date,
-    period_month_records: list[PeriodMonthRecord],
-) -> Decimal:
-    """Compute weighted average daily salary for a calendar year."""
-    total_weighted = Decimal("0")
-    total_days = Decimal("0")
-
-    for pmr in period_month_records:
-        pmr_year, pmr_month = pmr.month
-        if pmr_year != year:
-            continue
-
-        # Check if this month overlaps with our year range
-        month_start = date(pmr_year, pmr_month, 1)
-        if pmr_month == 12:
-            month_end = date(pmr_year, 12, 31)
-        else:
-            month_end = date(pmr_year, pmr_month + 1, 1)
-            month_end = _add_days(month_end, -1)
-
-        if month_end < year_start or month_start > year_end:
-            continue
-
-        # Use work_days_count as the weight
-        # Weighted by work days: a month without a work day adds nothing to the average
-        work_days = Decimal(str(pmr.work_days_count or 0))
-        daily_salary = pmr.salary_daily if pmr.salary_daily else Decimal("0")
-
-        total_weighted += daily_salary * work_days
-        total_days += work_days
-
-    if total_days > 0:
-        return total_weighted / total_days
-    return Decimal("0")
 
 
 # Annual Leave Law §3(ב)-(ג): work days that give the full vacation of a year

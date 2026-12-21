@@ -4,7 +4,7 @@ Loads candle lighting and havdalah times from static CSV files.
 """
 
 import csv
-from datetime import datetime, date, time, timedelta
+from datetime import datetime, date, timedelta
 from pathlib import Path
 from typing import NamedTuple
 

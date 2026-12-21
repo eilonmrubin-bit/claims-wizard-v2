@@ -44,9 +44,6 @@ from .cases import (
     list_cases,
     delete_case,
     search_cases,
-    CaseMetaInfo,
-    SaveResult,
-    LoadResult,
 )
 
 
@@ -456,7 +453,6 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
     from .ssot import (
         CaseMetadata,
         PersonalDetails,
-        DefendantDetails,
         EmploymentPeriod,
         WorkPattern,
         SalaryTier,
@@ -475,7 +471,6 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
         PatternLevelB,
         WeekPatternB,
         TrainingFundTier,
-        AlternativeInput,
     )
 
     def parse_date(val: Any) -> date | None:
@@ -612,7 +607,7 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
         from app.modules.pattern_translator import (
             PatternSource, PatternType, PatternLevelC,
             DayTypeInput, DayType, CountPeriod,
-            NightPlacement, LevelCMode
+            NightPlacement
         )
 
         level_c_data = None
@@ -1178,7 +1173,8 @@ async def calculate(input_data: dict[str, Any]) -> CalculateResponse:
             # encoder walked all of it again (~0.4s on a 15-year case)
             return Response(
                 content=json.dumps(
-                    {"success": True, "ssot": _serialize_calculation_result(result.ssot), "errors": None},
+                    {"success": True, "ssot": _serialize_calculation_result(result.ssot) | {"calc_stamp": _calc_stamp()},
+                     "errors": None},
                     ensure_ascii=False, separators=(",", ":"),
                     default=jsonable_encoder,  # the rare leftovers (time values) as FastAPI encodes them
                 ).encode("utf-8"),
@@ -2073,6 +2069,39 @@ def export_show_endpoint(payload: dict[str, Any] = Body(...)) -> dict:
     return {"shown": winpaths.show_in_explorer(path)}
 
 
+def _calc_stamp() -> str:
+    """The calculation that produced an SSOT: its fingerprint, or the program version when the
+    fingerprint cannot be known (calc_fingerprint.py)."""
+    from .calc_fingerprint import calc_fingerprint
+    return calc_fingerprint() or f"version:{__version__}"
+
+
+def _export_ssot(payload: dict[str, Any], alternative: bool = False) -> dict[str, Any]:
+    """The SSOT an export is built from. The screen sends the results it shows; when they were
+    calculated by another version of the calculation (a case saved before an update, a window
+    left open), they are calculated again here from their own input, so a court document never
+    holds numbers the current calculation would not give (architecture review, 21.12.2026)."""
+    ssot = payload.get("ssot") if isinstance(payload, dict) else None
+    if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
+        raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
+    if bool(ssot["input"].get("alternative")) != alternative:
+        raise HTTPException(status_code=400, detail="התחשיב החלופי מיוצא לאקסל בלבד." if not alternative
+                            else "לא נבחר תחשיב חלופי.")
+    if ssot.get("calc_stamp") == _calc_stamp():
+        return ssot
+    try:
+        result = run_full_pipeline(_reconstruct_ssot_input(ssot["input"]))
+    except Exception:
+        result = None
+    if result is None or not result.success:
+        raise HTTPException(status_code=400, detail="התוצאות שעל המסך חושבו בגרסה קודמת של התוכנה. "
+                                                    "יש ללחוץ \"חשב\" ולהפיק שוב.")
+    fresh = json.loads(json.dumps(_serialize_calculation_result(result.ssot), ensure_ascii=False,
+                                  default=jsonable_encoder)) | {"calc_stamp": _calc_stamp()}
+    payload["ssot"] = fresh
+    return fresh
+
+
 @app.post("/export/excel")
 def export_excel_endpoint(payload: dict[str, Any] = Body(...)):
     """Build the Excel appendix from a computed SSOT (as returned by /calculate).
@@ -2082,11 +2111,7 @@ def export_excel_endpoint(payload: dict[str, Any] = Body(...)):
     """
     from .export.excel_appendix import build_appendix
 
-    ssot = payload.get("ssot") if isinstance(payload, dict) else None
-    if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
-        raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
-    if ssot["input"].get("alternative"):  # the court documents: the regular calculation only
-        raise HTTPException(status_code=400, detail="התחשיב החלופי מיוצא לאקסל בלבד.")
+    ssot = _export_ssot(payload)  # the court documents: the regular calculation only
     try:
         content, problems = build_appendix(ssot)
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
@@ -2106,11 +2131,7 @@ def export_detailed_endpoint(payload: dict[str, Any] = Body(...)):
     overtime shift by shift. Same totals; a separate file per client (kind "detailed")."""
     from .export.excel_appendix import build_appendix
 
-    ssot = payload.get("ssot") if isinstance(payload, dict) else None
-    if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
-        raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
-    if ssot["input"].get("alternative"):  # the court documents: the regular calculation only
-        raise HTTPException(status_code=400, detail="התחשיב החלופי מיוצא לאקסל בלבד.")
+    ssot = _export_ssot(payload)  # the court documents: the regular calculation only
     try:
         content, problems = build_appendix(ssot, kind="detailed")
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
@@ -2130,11 +2151,7 @@ def export_alternatives_endpoint(payload: dict[str, Any] = Body(...)):
     sheets as the appendix, built from the SSOT computed with SSOTInput.alternative."""
     from .export.excel_appendix import build_appendix
 
-    ssot = payload.get("ssot") if isinstance(payload, dict) else None
-    if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
-        raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
-    if not ssot["input"].get("alternative"):
-        raise HTTPException(status_code=400, detail="לא נבחר תחשיב חלופי.")
+    ssot = _export_ssot(payload, alternative=True)
     try:
         content, problems = build_appendix(ssot, kind="alternative")
     except Exception as e:
@@ -2172,11 +2189,7 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
     """
     from .export.claim_docx import build_claim_docx_checked
 
-    ssot = payload.get("ssot") if isinstance(payload, dict) else None
-    if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
-        raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
-    if ssot["input"].get("alternative"):  # the court documents: the regular calculation only
-        raise HTTPException(status_code=400, detail="התחשיב החלופי מיוצא לאקסל בלבד.")
+    ssot = _export_ssot(payload)  # the court documents: the regular calculation only
     try:
         content, problems = build_claim_docx_checked(ssot)
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500

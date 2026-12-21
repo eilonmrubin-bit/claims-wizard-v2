@@ -11,8 +11,7 @@ from datetime import date, time, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from enum import Enum
 from fractions import Fraction
-from math import gcd, lcm
-from typing import Any
+from math import lcm
 
 from ..ssot import (
     WorkPattern,
@@ -22,7 +21,6 @@ from ..ssot import (
     RestDay,
     PatternType as SSOTPatternType,
     PatternLevelB as SSOTPatternLevelB,
-    WeekPatternB as SSOTWeekPatternB,
 )
 from ..errors import ValidationError
 
@@ -176,11 +174,6 @@ def add_time(t: time, hours: Decimal) -> time:
     total_minutes = t.hour * 60 + t.minute + int(hours * 60)
     total_minutes = total_minutes % (24 * 60)
     return time(total_minutes // 60, total_minutes % 60)
-
-
-def time_to_decimal_hours(t: time) -> Decimal:
-    """Convert time to decimal hours."""
-    return Decimal(t.hour) + Decimal(t.minute) / Decimal(60)
 
 
 def derive_shift_template(type_id: DayType, hours: Decimal, break_minutes: int = 0) -> DayShifts:
@@ -551,7 +544,6 @@ def translate_level_b(pattern: PatternLevelB, rest_day: RestDay) -> WorkPattern:
     daily_overrides: dict[date, DayShifts] = {}
 
     current = pattern.start
-    weeks_since_start = 0
 
     # Find the Sunday of the week containing pattern.start
     days_since_sunday = current.weekday()  # Python: Monday=0, Sunday=6

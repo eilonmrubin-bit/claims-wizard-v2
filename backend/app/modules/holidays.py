@@ -6,7 +6,7 @@ See docs/skills/holidays/SKILL.md for complete documentation.
 """
 
 import csv
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
