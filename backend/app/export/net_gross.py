@@ -275,5 +275,5 @@ def rate_tables(rows: list[GrossUpRow]) -> list[RateTable]:
         cp = top.credit_points
         pension = top.employee_pension_rate > 0
         note = credits_sentence(top.credit_points, pension, RESIDENCY.get(top.residency, top.residency))
-        out.append(RateTable(f"שנת המס {key[0]} ({span})", bands, note, pension))
+        out.append(RateTable(f"מדרגות הניכויים - שנת המס {key[0]} (לתקופת {span})", bands, note, pension))
     return out
