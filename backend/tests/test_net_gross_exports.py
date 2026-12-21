@@ -114,6 +114,18 @@ class TestExcelSheet:
         # no case law in the sheet (it moved to the in-app library)
         assert "3393-02-17" not in joined
 
+    def test_base_item_by_overtime_kind(self):
+        """User, 21.12.2026: item ii names exactly what of the overtime is not in the gross-up base."""
+        from app.export.excel_net_gross import base_item
+        prem = base_item((True, False))
+        assert "לרבות השכר הרגיל ששולם לו בעד השעות הנוספות" in prem and "תוספת השעות הנוספות" in prem
+        full = base_item((False, True))
+        assert "לא שולם לתובע כל שכר" in full and "לרבות השכר הרגיל" not in full
+        assert "חלק מהשעות הנוספות" in base_item((True, True))
+        none = base_item((False, False))
+        assert "שעות הנוספות" not in none and none.startswith("בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל.")
+        assert all(t.endswith('"מקורות לגילום");') for t in (prem, full, none))
+
     def test_segment_brackets_the_net(self):
         from datetime import date
         from decimal import Decimal

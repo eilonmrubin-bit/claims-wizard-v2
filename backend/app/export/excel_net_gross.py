@@ -71,7 +71,50 @@ def basis_sentence(rows) -> str:
             "או משמרות בשבוע × 52 שבועות ÷ 12 חודשים).")
 
 
-def assumption_items(rows, personal: dict) -> list[str]:
+def overtime_kinds(ssot: dict) -> tuple[bool, bool]:
+    """(premium only, full pay) claimed for overtime / rest-day hours: whether the employer paid the
+    regular wage for some of those hours (only the premium is claimed) and whether it paid nothing
+    for some (the whole pay is claimed)."""
+    premium = full = False
+    for sh in ssot.get("shifts") or []:
+        for pb in sh.get("pricing_breakdown") or []:
+            if float(pb.get("claim_amount") or 0) <= 0:
+                continue
+            if float(pb.get("rate_multiplier") or 0) <= 1 + 1e-9 and not pb.get("in_rest"):
+                continue  # regular hours left unpaid: not overtime
+            if pb.get("unpaid_base"):
+                full = True
+            else:
+                premium = True
+    return premium, full
+
+
+def base_item(ot: tuple[bool, bool]) -> str:
+    """Item ii, by the case (user, 21.12.2026): what of the overtime is in the gross-up base. The base
+    is the net actually paid; what was never paid for the overtime hours is claimed in gross, apart."""
+    premium, full = ot
+    head = "בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל"
+    if premium and full:
+        text = (f"{head}, לרבות השכר הרגיל ששולם לו בעד חלק מהשעות הנוספות. תוספת השעות הנוספות, וכן הגמול "
+                "המלא בעד השעות הנוספות שלא שולם בעדן כל שכר, אינם נכללים בבסיס הגילום, שכן לא שולמו לתובע.")
+    elif premium:
+        text = (f"{head}, לרבות השכר הרגיל ששולם לו בעד השעות הנוספות. תוספת השעות הנוספות (הגמול שמעבר "
+                "לשכר הרגיל) לא שולמה לתובע, ולכן אינה נכללת בבסיס הגילום.")
+    elif full:
+        text = (f"{head}. בעד השעות הנוספות לא שולם לתובע כל שכר, ולכן הגמול בעדן אינו נכלל בבסיס הגילום.")
+    else:
+        text = f"{head}."
+    if premium or full:
+        what = ("אלה נתבעים", "בגינם", "תשלומם") if premium and full else \
+            (("התוספת נתבעת", "בגינה", "תשלומה") if premium else ("הגמול נתבע", "בגינו", "תשלומו"))
+        text += (f" {what[0]} בנפרד בערכי ברוטו, לפי השכר השעתי ברוטו שלאחר הגילום, והמס {what[1]} ינוכה "
+                 f"במועד {what[2]}.")
+    rights = "גם יתר הזכויות" if premium or full else "הזכויות הנתבעות"
+    return (text + f" {rights} (כגון פיצויי פיטורים, חופשה והבראה) נתבעות בערכי ברוטו ואינן נכללות "
+            "בבסיס הגילום (הפסיקה בעניין זה מפורטת בלשונית \"מקורות לגילום\");")
+
+
+def assumption_items(rows, personal: dict, ot: tuple[bool, bool] = (False, False)) -> list[str]:
     """Items i-x of rule ג, in the user's wording; i and vii-ix from the case. Item ii: the base is
     the net actually paid, claimed rights stay out (user, 20.12.2026; the rulings are in the
     sources tab, never in this sheet)."""
@@ -85,9 +128,7 @@ def assumption_items(rows, personal: dict) -> list[str]:
         points = num(p) if p > 0 else "ללא"
     return [
         basis_sentence(rows),
-        ("בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל, לרבות השכר הרגיל ששולם בעד שעות העבודה הנוספות. "
-         "הזכויות הנתבעות, לרבות גמול השעות הנוספות שלא שולם, אינן נכללות בבסיס הגילום, שכן הן נתבעות "
-         "בערכי ברוטו והמס בגינן ינוכה במועד תשלומן (ראו בלשונית \"מקורות לגילום\");"),
+        base_item(ot),
         # the employee pension share only with fictitious payslips (user, 20.12.2026)
         ("השכר ברוטו כולל את חלק העובד בהפרשות לפנסיה (כחלק משכרו), ואינו כולל הטבות, שווי או רכיבים שאינם שכר;"
          if pension else
@@ -268,7 +309,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     _heading(ws, r, f"ג.  {RULES_HEAD}")
     r += 1
     personal = (ctx.s.get("input") or {}).get("personal_details") or {}
-    for roman, text in zip(ROMAN, assumption_items(rows, personal)):
+    for roman, text in zip(ROMAN, assumption_items(rows, personal, overtime_kinds(ctx.s))):
         _text_row(ws, r, f"{roman}.  {text}", F_BODY, _height(text))
         c = ws.cell(r, 1)
         c.alignment = c.alignment.copy(indent=3)
