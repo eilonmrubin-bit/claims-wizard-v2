@@ -2243,7 +2243,9 @@ class TestUserLayout1612:
         assert ps[k].endswith("ומסומן א'.") and ps[k + 1].startswith("לפיכך")
 
     def test_calc_lines_and_total(self, xml):
-        p = self._p(xml, "164.6 שעות נוספות")
+        # the line opens with its period's name (user, 21.12.2026)
+        p = next(x for x in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)
+                 if "164.6 שעות נוספות" in "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", x)))
         assert not re.search(r"<w:r>(?:(?!</w:r>).)*<w:b\s*/>", p, re.S) and "1,674.93 ₪</w:t>" in p
         amount = re.search(r"<w:r>(?:(?!</w:r>).)*1,674\.93 ₪</w:t></w:r>", p, re.S).group(0)
         assert 'w:u w:val="single"' in amount
