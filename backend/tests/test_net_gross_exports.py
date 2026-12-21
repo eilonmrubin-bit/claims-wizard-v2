@@ -118,10 +118,10 @@ class TestExcelSheet:
         """User, 21.12.2026: item ii names exactly what of the overtime is not in the gross-up base."""
         from app.export.excel_net_gross import base_item
         prem = base_item((True, False))
-        assert "לרבות השכר הרגיל ששולם לו בעד השעות הנוספות" in prem and "תוספת השעות הנוספות" in prem
+        assert "לרבות שכר הבסיס ששולם בעד שעות העבודה הנוספות" in prem and "תוספת השעות הנוספות" in prem
         full = base_item((False, True))
-        assert "לא שולם לתובע כל שכר" in full and "לרבות השכר הרגיל" not in full
-        assert "חלק מהשעות הנוספות" in base_item((True, True))
+        assert "לא שולם לתובע כל שכר" in full and "לרבות שכר הבסיס" not in full
+        assert "חלק משעות העבודה הנוספות" in base_item((True, True))
         none = base_item((False, False))
         assert "שעות הנוספות" not in none and none.startswith("בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל.")
         assert all(t.endswith('"מקורות לגילום");') for t in (prem, full, none))
