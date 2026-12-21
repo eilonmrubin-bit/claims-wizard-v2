@@ -441,3 +441,30 @@ def test_intake_folder_is_found_without_settings(tmp_path, monkeypatch):
     listed = TestClient(app).get("/questionnaires/inbox").json()
     assert listed["path"] == str(folder) and listed["exists"] and questionnaire_inbox.get_path() == str(folder)
     assert listed["items"][0]["brief"] == "בנייה, 2022 עד 2025"
+
+
+def test_new_client_details_are_proposed_and_confirmed(inbox):
+    """User 21.12.2026: the wizard proposes the client's name, ID and defendant from the
+    questionnaire; the user confirms or corrects them before the client opens. The questionnaire
+    stays visible beside the form (case-summary)."""
+    api = TestClient(app)
+    api.put("/questionnaires/inbox", json={"path": str(inbox)})
+    item = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["id_number"] == "000000018")
+    preview = api.post("/questionnaires/preview", json={"file": item["file"]}).json()
+    d = preview["details"]
+    assert (d["first_name"], d["last_name"], d["id_number"]) == ("פלוני", "דוגמה", "000000018")
+    assert d["defendant_name"] == "בנייה לדוגמה בע\"מ" and d["defendant_id"] == "510000000"
+    assert preview["existing_case_id"] is None and "#שאלון:" in preview["content"]
+
+    corrected = {**d, "last_name": "בן דוגמה", "defendant_name": "בנייה לדוגמה 2020 בע\"מ"}
+    result = api.post("/cases/import", json={"content": preview["content"], "questionnaire_file": item["file"],
+                                             "details": corrected}).json()
+    saved = cases.load_case(result["case_id"]).input
+    assert saved["personal_details"]["last_name"] == "בן דוגמה"
+    assert saved["defendant_details"]["name"] == "בנייה לדוגמה 2020 בע\"מ"
+
+    panel = api.get("/questionnaires/case-summary", params={"case_id": result["case_id"]}).json()
+    assert panel["name"] == "פלוני אלמוני בן דוגמה" and panel["sections"][0]["id"] == "personal"
+    assert {"q": "שנת לידה", "a": "1985", "arabic": False} in panel["sections"][0]["rows"]
+    again = api.post("/questionnaires/preview", json={"file": item["file"]}).json()
+    assert again["existing_case_id"] == result["case_id"]

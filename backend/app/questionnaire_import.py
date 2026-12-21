@@ -417,3 +417,34 @@ def questionnaire_case(content: str, file: str | None = None) -> dict[str, Any] 
     snap["imported_at"] = date.today().isoformat()
     built["intake"]["questionnaire"] = snap
     return {"version": __version__, "input": built}
+
+
+# the client details the user approved before opening (user 21.12.2026: the wizard proposes the
+# name, ID and defendant from the questionnaire; the user confirms or corrects them)
+_DETAIL_FIELDS = {"first_name": ("personal_details", "first_name"), "last_name": ("personal_details", "last_name"),
+                  "id_number": ("personal_details", "id_number"),
+                  "defendant_name": ("defendant_details", "name"), "defendant_id": ("defendant_details", "id_number")}
+
+
+def proposed_details(content: str) -> dict[str, Any] | None:
+    """What the questionnaire says about who the client and the defendant are, as a proposal."""
+    data = read_questionnaire(content)
+    if data is None:
+        return None
+    built = build_input(data)
+    out: dict[str, Any] = {k: (built.get(section) or {}).get(key) or "" for k, (section, key) in _DETAIL_FIELDS.items()}
+    full = (data.get("a") or {}).get("full_name")
+    out["full_name"] = " ".join(full.split()) if isinstance(full, str) else ""
+    return out
+
+
+def apply_details(input_data: dict[str, Any], details: dict[str, Any]) -> None:
+    for k, (section, key) in _DETAIL_FIELDS.items():
+        v = details.get(k)
+        if isinstance(v, str):
+            v = " ".join(v.split())[:120]
+            target = input_data.setdefault(section, {})
+            if v:
+                target[key] = v
+            else:
+                target.pop(key, None)

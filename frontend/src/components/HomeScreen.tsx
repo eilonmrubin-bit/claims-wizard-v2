@@ -1,11 +1,13 @@
 import { AppstoreOutlined, BankOutlined, PlusOutlined, FolderOpenOutlined, ReadOutlined, SearchOutlined } from '@ant-design/icons';
-import { message } from 'antd';
+import { Badge, message } from 'antd';
 import { openBackground } from '../legal/background/topics';
 import { useEffect, useState } from 'react';
 import AppLogo from './AppLogo';
 import AppTitle from './AppTitle';
 import LibrarySearchDialog from '../hub/LibrarySearchDialog';
 import QuestionnaireImport from './QuestionnaireImport';
+import NewClaimDialog from './NewClaimDialog';
+import { useReadyQuestionnaires } from './useReadyQuestionnaires';
 import { TOOLS_CHANGED, hub } from '../hub/api';
 import type { HubTool } from '../hub/api';
 
@@ -22,6 +24,9 @@ interface HomeScreenProps {
  */
 export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference, onOpenClient }: HomeScreenProps) {
   const [searchOpen, setSearchOpen] = useState(false);
+  // "לקוח חדש" opens "עריכת תביעה חדשה": the client is opened from a questionnaire (or empty)
+  const [newClaim, setNewClaim] = useState(false);
+  const { ready, load: reloadReady } = useReadyQuestionnaires();
   const [tools, setTools] = useState<HubTool[]>([]);
   // The home screen always opens at the top (scroll from the previous screen must not carry over)
   useEffect(() => { window.scrollTo(0, 0); }, []);
@@ -48,9 +53,12 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference, on
       </div>
 
       <div className="home-actions">
-        <button type="button" className="home-action home-action-primary" onClick={onNewCase}>
-          <PlusOutlined />
+        <button type="button" className="home-action home-action-primary" onClick={() => setNewClaim(true)}>
+          <Badge count={ready.length} size="small" offset={[8, 0]}><PlusOutlined /></Badge>
           <span className="home-action-title">לקוח חדש</span>
+          {ready.length > 0 && (
+            <span className="home-action-sub">{ready.length === 1 ? 'שאלון אחד מוכן להכנה' : `${ready.length} שאלונים מוכנים להכנה`}</span>
+          )}
         </button>
         <button type="button" className="home-action" onClick={onOpenCases}>
           <FolderOpenOutlined />
@@ -82,6 +90,12 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference, on
         </div>
       )}
 
+      <NewClaimDialog
+        open={newClaim}
+        onClose={() => { setNewClaim(false); reloadReady(); }}
+        onOpenClient={onOpenClient}
+        onNewEmpty={onNewCase}
+      />
       <LibrarySearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} onOpenClient={onOpenClient} />
     </section>
   );

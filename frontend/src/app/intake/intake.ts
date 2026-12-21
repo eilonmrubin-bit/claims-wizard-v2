@@ -36,6 +36,8 @@ export interface IntakeData {
   unproven_claims?: IntakeUnprovenClaim[];
   flags?: IntakeFlag[];
   transcript_he_url?: string | null;
+  /** the questionnaire the client was opened from (backend app/questionnaire_sync.snapshot) */
+  questionnaire?: Record<string, unknown>;
 }
 
 export const TOPIC_LABELS: Record<string, string> = {

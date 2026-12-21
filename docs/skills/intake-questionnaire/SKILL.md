@@ -82,6 +82,13 @@ time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
 - **בקשת השלמה**: לשונית "קליטה" › "חסר בשאלון" (`GET /questionnaires/ask-info?case_id=`), ומרשימת "נקלטו לאשף". המשתמש מסמן שאלות ומוסיף הערה; `POST /questionnaires/ask` שומר `asked` ופותח וואטסאפ למספר שנבחר עם רשימה בעברית ושורה `#משימה:<base64url {t,name,id,ask,note,at,a}>`. נסרין מדביקה בקובץ המשרד: השאלון נפתח עם השאלות המבוקשות בצהוב, וברשימה שלה קבוצה "בקשות השלמה מחנוך".
 - רשימת "חסר בשאלון" מציגה רק מזהים שקיימים ב-questions.json.
 
+## "לקוח חדש" = עריכת תביעה חדשה (תוכנית המשתמש, 21.12.2026)
+
+- כפתור "לקוח חדש" במסך הבית פותח `NewClaimDialog`: א. שאלונים מוכנים מהדרייב (הממתין הארוך ראשון), ממתינים מקופלים; ב. שאלון אצלי: קובץ ‎.txt, הדבקה, מילוי עכשיו; "לקוח חדש ריק". המספר על הכפתור = מוכנים.
+- "בחירה" → `POST /questionnaires/preview {file|content}` → `details` (first_name, last_name, id_number, defendant_name, defendant_id, full_name) + `existing_case_id`. המשתמש מאשר/מתקן; `/cases/import {content, questionnaire_file, details}` → `questionnaire_import.apply_details`.
+- לוח השאלון משמאל לטופס: `app/intake/QuestionnairePanel.tsx`, `GET /questionnaires/case-summary?case_id=` (מצילום `intake.questionnaire`), סעיף לפי `id` של פרק ב-questions.json, מודגש לפי פרק הטופס שעל המסך.
+- תיקיית השאלונים: `questionnaire_inbox.detect()` מחפש "תיקים חדשים להכנה" בדרייב (G:\האחסון שלי וכו', עומק 3), פעם אחת בכל הרצה, ושומר.
+
 ## מוכן להכנה, ממתין, מורדם (בקשת המשתמש 21.12.2026)
 
 `app/questionnaire_waiting.py`, שדות בכל שורה ברשימה: `ready` (אין חסרים, לא הועבר לחנוך, אין דגל אדום מהקליטה), `blocking` (טקסט הדגלים האדומים), `waiting_days` (מ-`at`), `stale` (לא מוכן, לא מורדם, `STALE_DAYS` = 7 ימים ומעלה), `asleep` ({at, reason, by}), `woke`.
