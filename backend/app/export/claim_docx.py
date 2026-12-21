@@ -2362,7 +2362,15 @@ class Builder(PeriodSections, FrameworkSections):
             # the share of the year always shown, also a whole one, so the line follows the formula
             # in the lead (user, 20.12.2026)
             # a whole year needs no share: only a part of a year shows it (user, 21.12.2026)
-            t = n if abs(f - 1) < 1e-9 else f"{n} * {self.factor(f)}"
+            k = f * 12
+            if abs(f - 1) < 1e-9:
+                t = n
+            elif abs(k - round(k)) < 1e-6 and 0 < round(k) < 12:
+                # a part of a year in whole months: "2/12 (2 חודשים מתוך 12)" (user, 21.12.2026)
+                mm = "חודש אחד" if round(k) == 1 else f"{round(k)} חודשים"
+                t = f"{n} * {round(k)}/12 ({mm} מתוך 12)"
+            else:
+                t = f"{n} * {self.factor(f)}"
             out.append(f"{t} * {self.scope_txt(scope)} * {money(float(sg['day_value']))} ₪")
         return " + ".join(f"({t})" for t in out) if len(out) > 1 else out[0]
 
@@ -2514,7 +2522,11 @@ class Builder(PeriodSections, FrameworkSections):
                 exact = base * part
                 n = "יום אחד" if round(days) == 1 else f"{num(days)} ימים"
                 dropped = "" if abs(exact - days) < 1e-9 else f" = {num(exact, 2)} ימים, ובהשמטת חלק היום: {n}"
-                return self.calc_line(f"{y['year']}: ({num(base)} ימים * {round(wd)} ימי עבודה ÷ {thr}{dropped}) "
+                if abs(part - 1) < 1e-9:  # the year's work days reached a full year: no fraction
+                    return self.calc_line(f"{y['year']}: {num(base)} ימים * {wage} = {money(value)} ₪")
+                # where the work days come from (user, 21.12.2026)
+                return self.calc_line(f"{y['year']}: ({num(base)} ימים * {round(wd)} ימי עבודה בפועל בשנת {y['year']} "
+                                      f"÷ {thr} ימי עבודה בשנה מלאה{dropped}) "
                                       f"* {wage} = {money(value)} ₪")
         return None
 
