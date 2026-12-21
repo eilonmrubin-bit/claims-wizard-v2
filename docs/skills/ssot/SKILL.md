@@ -62,7 +62,7 @@ SSOT.input {
     last_name: string?                   // שם משפחה — רשות
     birth_year: integer                  // שנת לידה — חובה (זכויות תלויות גיל)
     // גילום נטו לברוטו בלבד (net-to-gross, משתמש 13.12.2026)
-    residency: "resident" | "non_resident"   // ברירת מחדל: non_resident
+    residency: "resident" | "non_resident" | "area"   // ברירת מחדל: non_resident; area = תושב שטחים שהועסק באזור (התנחלות/אתר צבאי), משתמש 20.12.2026
     tax_credit_points: decimal           // ברירת מחדל: 0
     worker_status: string | null         // נקודות זיכוי לפי סוג עובד ושנה, מטבלת העזר בטופס (net-to-gross); null = tax_credit_points
     net_to_gross_method: "brackets" | "fixed_12"  // ברירת מחדל: brackets; fixed_12 = נטו × 1.12 (net-to-gross)
@@ -140,7 +140,7 @@ SSOT.input {
     type: "hourly" | "daily" | "monthly" | "per_shift"
     net_or_gross: "net" | "gross"
     is_global: boolean?                  // שכר גלובלי: סכום קבוע שלא גדל עם שעות נוספות (סימון המשתמש). ברירת מחדל: יומי/למשמרת לא, חודשי כן (null = כן, 10.12.2026)
-    day_hours_basis: "regular" | "average"?  // שכר יומי/למשמרת: לפי כמה שעות לחלק. ברירת מחדל (null) = יום עבודה רגיל (salary-conversion)
+    day_hours_basis: "regular" | "average"?  // שכר יומי/למשמרת: לפי כמה שעות לחלק. ברירת מחדל (null/"regular") = יום עבודה מלא, 8 / 8.4 (החלטת המשתמש 20.12.2026, salary-conversion)
     absence_deduction: boolean           // שכר חודשי בלבד: המעסיק ניכה חודשי ÷ absence_divisor_days על כל יום היעדרות (holidays)
     absence_divisor_days: decimal?       // חובה כש-absence_deduction (למשל 24)
   }>
@@ -189,6 +189,9 @@ SSOT.input {
   //     "used_days_order": "claim_period_only"    // | "oldest_first"
   //   },
   //   "family_allowance": { "spouse_status": "not_working" },  // | "working" | null (industry-bonuses/SKILL.md)
+  //   "pension": { "insured_at_start": false },   // תקופת המתנה של 6 חודשים (pension/SKILL.md §Waiting Period); משמש גם את הפרשות הפיצויים
+  //   "near_year_dismissal": { "recreation": true },  // פוטר אחרי 11 חודשים: הבראה לשנה הראשונה (recreation/SKILL.md)
+  //   "industry": { "employer_size": "small" },   // מתכת: "large" = מעל 20 עובדים → מחושב כענף כללי (main._effective_industry)
   //   "other_right": { "custom_field": "value" }
   // }
 
@@ -201,12 +204,17 @@ SSOT.input {
     work_conditions: string?             // תנאי עבודה (פירוט עובדתי). שורה חדשה = פסקה חדשה
     additional_facts: string?            // פירוט עובדתי נוסף. שורה חדשה = פסקה חדשה
     termination_details: string?         // נסיבות הפסקת העבודה. שורה חדשה = פסקה חדשה
+    hours_full_version: string?          // גרסת התובע המלאה לשעות העבודה, כשהחישוב נעשה על הצד הנמוך (21.12.2026)
     plaintiff_gender: "male" | "female"  // תובע / תובעת (ברירת מחדל male). לשון כתב התביעה בלבד
     defendant_gender: "female" | "male" | null  // בחירה מגרסה קודמת (נתבעת / נתבע). היום: defendant_details.kind
     work_permit: "with" | "bought" | "without" | null  // אישור עבודה. רק "with" (ועם תלושים) מביא לכתב התביעה את
                                          // הסעיף על דו"חות אגף המת"ש ואת הדיווח החלקי למשרד התמ"ת.
                                          // "bought" = אישור שקנה מצד שלישי: תלושים לפי הבחירה, בלי דו"חות המת"ש
     managers: List<{ role: string, name: string }>  // מי ניהל את התובע בשוטף. ריק = מקום למילוי
+    permit_deduction: { monthly_amount: decimal, start: "YYYY-MM" | "", end: "YYYY-MM" | "" } | null
+                                         // הנתבעת ניכתה מהשכר את עלות אישורי העבודה (21.12.2026): משפט עובדתי אחרי
+                                         // אישור העבודה + עילה "השלמת שכר - ניכויים שלא כדין" (סכום נומינלי לחודש
+                                         // × החודשים שלא התיישנו, הלנת שכר). ריק = תחילת/סוף העבודה. null = לא נוכה
     payslips: "received" | "none" | "fictitious" | null  // תלושי שכר. none / fictitious = נכלל
                                          // רכיב פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר. null = לא צוין.
                                          // work_permit = "without" → תמיד "none" (אין תלושים בהגדרה)
@@ -242,22 +250,25 @@ SSOT.input {
   alternative: {                         // null = החישוב הרגיל (התביעה). נבחר בסרגל הצדדי בתוצאות,
                                          // לא נשמר, לא לכתב התביעה ולא לנספח (overtime-calculation/SKILL.md)
     net_as_gross: bool                   // שכר נטו נחשב כברוטו, בלי גילום (salary-conversion/SKILL.md)
+    employee_pension: "auto" | "with" | "without"  // חלק העובד בפנסיה בגילום: auto = לפי התלושים (פיקטיביים → כולל) (net-to-gross/SKILL.md)
     hourly_basis: "legal" | "actual_hours"
     claim_scope: "legal" | "premium_only"
     monthly_ot_cap: decimal?             // null = כל השעות; 0 < N <= 60
   }?
 
-  // ═══ קליטה מכלי חיצוני (למשל בוט ווטסאפ). אופציונלי. נשמר ומוצג בלבד ═══
+  // ═══ קליטה מכלי חיצוני (בוט ווטסאפ, שאלון הקליטה). אופציונלי. נשמר ומוצג בלבד ═══
   // לא נכנס ל-SSOTInput בצד השרת ולא משפיע על החישוב. נשמר כפי שהוא בקובץ הלקוח
   // (ובקובץ .ashaf), ומוצג בלשונית "קליטה" רק כשיש בו תוכן.
   intake: {
-    source: string?                      // "whatsapp_bot"
+    source: string?                      // "whatsapp_bot" | "questionnaire" (intake-questionnaire/SKILL.md)
     collected_at: string?                // ISO 8601
     evidence: List<{ topic, description, file_name, covers_from: date?, covers_to: date? }>
     unproven_claims: List<{ topic, claim, reason }>
     flags: List<{ severity: "red" | "yellow", type: string, text: string }>
                                          // red = חוסם תביעה, yellow = לברר עם הלקוח
     transcript_he_url: string?
+    questionnaire: { data, seen, file, imported_at, updated_at?, asked?, asked_at?, note? }?
+                                         // צילום השאלון שנקלט, לעדכון ולבקשת השלמה (intake-questionnaire/SKILL.md)
   }?                                     // topic: employer | employment_period | work_hours |
                                          //        salary | salary_change | termination
 }
@@ -511,11 +522,11 @@ SSOT.period_month_records: List<{
   salary_hourly: decimal                 // שעתי (pivot)
   salary_daily: decimal                  // יומי
   salary_monthly: decimal                // חודשי
-  daily_pay_covers_hours: decimal?       // שכר גלובלי יומי/למשמרת בדפוס שבועי קבוע: היום המלא שהשכר משלם (8.4 / 8). אחרת null
-  no_regular_day: boolean                // שכר יומי/למשמרת: אין אורך יום שחל ברוב ימי הדפוס, ולכן חושב לפי ממוצע הדפוס
+  daily_pay_covers_hours: decimal?       // שכר גלובלי יומי/למשמרת, בכל סוגי הדפוס: היום המלא שהשכר משלם (8.4 / 8 לפי הדפוס; שלב 8 לפי סוג כל שבוע). אחרת null
+  no_regular_day: boolean                // רק בתיקים שחושבו לפני 20.12.2026 (כלל יום העבודה הרגיל הוחלף ביום מלא): חושב לפי ממוצע הדפוס. היום תמיד false
   salary_unit_hours: decimal             // לתצוגה: השעות שבהן חולק הקלט (שעות יום/משמרת, 182 × היקף, 1 לשעתי)
   salary_day_hours: decimal              // לתצוגה: שעות היום שמהן נבנה השכר היומי
-  salary_hours_basis: string             // לתצוגה: regular | average | no_regular_day | full_day (יומי/למשמרת), אחרת סוג השכר
+  salary_hours_basis: string             // לתצוגה: full_day | longest_day | average | average_paid (יומי/למשמרת), hourly_full_day | hourly_longest_day (שעתי), אחרת סוג השכר
   pattern_day_lengths: List<[decimal, int]>  // לתצוגה: אורכי ימי הדפוס וכמה ימים מכל אורך (יומי/למשמרת)
   overtime_base_unpaid: boolean          // שכר גלובלי חודשי: כל שעה נוספת נתבעת במלואה (בסיס + תוספת)
 }>

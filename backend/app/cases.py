@@ -4,7 +4,8 @@ Handles saving, loading, listing, and deleting case files (.case).
 
 Each case file contains:
 - version: Version of the program that saved the file (see app.__version__)
-- last_modified_by: Who last modified (user/system)
+- last_modified_by: The computer that saved it last (its Windows name)
+- saved_by_session: The running program that saved it last (see case_locks)
 - last_modified_at: When last modified (ISO 8601)
 - input: SSOT.input (source of truth)
 - cache: Optional computed results for quick loading
@@ -37,7 +38,7 @@ CASES_DIR = Path(__file__).parent.parent / "data" / "cases"
 # several MB. Each entry is trusted only while its file's size and modification time
 # are unchanged; anything else is read again. Deleting the index is always safe.
 INDEX_FILENAME = ".index.json"
-_INDEX_FORMAT = 1
+_INDEX_FORMAT = 3  # 2: summaries hold the industry (library search by industry); 3: defendants, saved_by
 _index_lock = threading.Lock()
 
 # Marker for stored results that no longer match the input (edited after calculating)
@@ -106,7 +107,12 @@ def case_display_names(input_data: dict[str, Any]) -> tuple[str, str | None, str
 
 
 def ensure_cases_dir() -> None:
-    """Ensure the cases directory exists."""
+    """Ensure the cases directory exists.
+
+    A shared network folder is never created here: when it can't be reached this raises
+    case_folder.FolderUnavailable (its message is for the user) instead of saving elsewhere."""
+    from . import case_folder
+    case_folder.check_reachable()
     CASES_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -165,6 +171,17 @@ class SaveResult:
     success: bool
     saved_at: str  # ISO datetime
     error: str | None = None
+    # True when refused so as not to overwrite another computer's work
+    conflict: bool = False
+
+
+def locked_message(other: dict[str, Any]) -> str:
+    since = other.get("since") or ""
+    at = f" (מאז {since[11:16]})" if len(since) >= 16 else ""
+    return (
+        f"הלקוח פתוח כרגע לעריכה במחשב {other.get('computer') or 'אחר'}{at}. "
+        "כאן הוא פתוח לצפייה בלבד, והשינויים לא נשמרים."
+    )
 
 
 @dataclass
@@ -187,6 +204,8 @@ def save_case(
     case_id: str,
     input_data: dict[str, Any],
     cache: dict[str, Any] | None = None,
+    base_modified: str | None = None,
+    guard: bool = False,
 ) -> SaveResult:
     """Save a case to disk.
 
@@ -194,17 +213,27 @@ def save_case(
         case_id: Unique case identifier (UUID)
         input_data: SSOT input data
         cache: Optional cached computation results (ssot + input_hash)
+        base_modified: last_modified_at of the file as the window last loaded/saved it
+        guard: refuse when another computer has the client open, or saved it after
+            base_modified (shared network folder: nobody's work is overwritten)
 
     Returns:
         SaveResult with success status and saved timestamp
     """
-    ensure_cases_dir()
+    from . import case_locks
+    from .case_folder import FolderUnavailable
+
+    try:
+        ensure_cases_dir()
+    except FolderUnavailable as e:
+        return SaveResult(success=False, saved_at="", error=str(e))
 
     now = datetime.now()
 
     case_data = {
         "version": __version__,
-        "last_modified_by": "user",
+        "last_modified_by": case_locks.computer_name(),
+        "saved_by_session": case_locks.SESSION_ID,
         "last_modified_at": now.isoformat(),
         "created_at": now.isoformat(),  # Will be preserved on update
         "input": _serialize_for_json(input_data),
@@ -237,14 +266,31 @@ def save_case(
         case_file = _case_path(case_id)
     except ValueError as e:
         return SaveResult(success=False, saved_at="", error=str(e))
+    if guard:
+        other = case_locks.holder(case_id)
+        if other:
+            return SaveResult(success=False, saved_at="", error=locked_message(other), conflict=True)
     if case_file.exists():
         existing = case_summary(case_file)
         if existing and existing.get("created_at"):
             case_data["created_at"] = existing["created_at"]
+        if (
+            guard and existing
+            and existing.get("saved_by_session") not in (None, case_locks.SESSION_ID)
+            and existing.get("last_modified") != (base_modified or "")
+        ):
+            return SaveResult(
+                success=False, saved_at="", conflict=True,
+                error=(
+                    f"הלקוח נשמר בינתיים במחשב {existing.get('saved_by') or 'אחר'}. "
+                    "כדי לא לדרוס את השינויים שם, השמירה בוטלה. יש לסגור את הלקוח ולפתוח אותו מחדש."
+                ),
+            )
 
     try:
         # Write to a temp file, then replace: a crash mid-save never corrupts the case
-        tmp_file = case_file.with_suffix(".case.tmp")
+        # Unique temp name: two computers on a shared folder never write the same temp file
+        tmp_file = case_file.with_name(f"{case_file.name}.{case_locks.SESSION_ID}.tmp")
         with open(tmp_file, "w", encoding="utf-8") as f:
             write_case_json(case_data, f)
         os.replace(tmp_file, case_file)
@@ -269,6 +315,9 @@ def load_case(case_id: str) -> LoadResult:
         return LoadResult(success=False, error=str(e))
 
     if not case_file.exists():
+        from . import case_folder
+        if not case_folder.reachable():
+            return LoadResult(success=False, error=case_folder.unreachable_message(CASES_DIR))
         return LoadResult(success=False, error=f"Case not found: {case_id}")
 
     try:
@@ -423,7 +472,23 @@ def _summarize(data: dict[str, Any]) -> dict[str, Any]:
         "created_at": _as_str(data.get("created_at")),
         "has_results": bool(_as_dict(data.get("cache")).get("ssot")),
         "input_hash": compute_input_hash(input_data),
+        "industry": _as_str(input_data.get("industry")) or None,
+        "defendants": _defendants(input_data),
+        "saved_by": _as_str(data.get("last_modified_by")) or None,
+        "saved_by_session": _as_str(data.get("saved_by_session")) or None,
     }
+
+
+def _defendants(input_data: dict[str, Any]) -> list[dict[str, str]]:
+    """Name, id number and address of every defendant (for suggestions in other clients)."""
+    out = []
+    more = input_data.get("additional_defendants")
+    for d in [input_data.get("defendant_details"), *(more if isinstance(more, list) else [])]:
+        d = _as_dict(d)
+        row = {k: _as_str(d.get(k)).strip() for k in ("name", "id_number", "address")}
+        if row["name"]:
+            out.append(row)
+    return out
 
 
 def _read_summary(case_file: Path) -> dict[str, Any] | None:
@@ -459,7 +524,7 @@ def _load_index() -> dict[str, Any]:
 
 def _save_index(entries: dict[str, Any]) -> None:
     path = CASES_DIR / INDEX_FILENAME
-    tmp = path.with_name(INDEX_FILENAME + ".tmp")
+    tmp = path.with_name(f"{INDEX_FILENAME}.{os.getpid()}.{threading.get_ident()}.tmp")
     try:
         tmp.write_text(
             json.dumps({"format": _INDEX_FORMAT, "cases": entries}, ensure_ascii=False),

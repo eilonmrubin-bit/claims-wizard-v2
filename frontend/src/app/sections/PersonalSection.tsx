@@ -103,11 +103,14 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
         <>
           <Col span={6}>
             <Form.Item label={<HelpLabel text="מעמד לעניין ביטוח לאומי" help={fieldHelp.residency} />}>
-              <Radio.Group
-                value={pd.residency === 'resident' ? 'resident' : 'non_resident'}
-                onChange={(e) => updateNestedField('personal_details', 'residency', e.target.value)}
-                optionType="button"
-                options={[{ value: 'non_resident', label: 'תושב חוץ' }, { value: 'resident', label: 'תושב ישראל' }]}
+              <Select
+                value={pd.residency === 'resident' || pd.residency === 'area' ? pd.residency : 'non_resident'}
+                onChange={(v) => updateNestedField('personal_details', 'residency', v)}
+                options={[
+                  { value: 'non_resident', label: 'תושב חוץ' },
+                  { value: 'area', label: 'תושב שטחים שעבד בהתנחלות' },
+                  { value: 'resident', label: 'תושב ישראל' },
+                ]}
               />
             </Form.Item>
           </Col>

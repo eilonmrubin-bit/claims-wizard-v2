@@ -255,6 +255,7 @@ export interface SeveranceResult {
   termination_reason: string;
   industry: string;
   path: string; // "contributions" | "section_14_holds" | "section_14_falls"
+  contributions_only?: boolean; // less than a year: the order's contributions only
   section_14_status: string | null;
   limitation_type: string;
   severance_rate: number;
@@ -645,6 +646,7 @@ export interface PeriodMonthRecord {
   minimum_applied: boolean;
   /** Construction: "tariff" when the order's tariff wage (industry minimum) was higher */
   minimum_source?: string;
+  minimum_youth_factor?: number | string | null;
   tariff_grade?: number | null;
   tariff_monthly?: number | null;
   industry_min_monthly?: number | null;
@@ -662,7 +664,7 @@ export interface PeriodMonthRecord {
   salary_unit_hours?: number;
   /** The hours of a day's pay (hourly × these = salary_daily) */
   salary_day_hours?: number;
-  /** How the hours were chosen: regular | average | no_regular_day | full_day (daily / per shift), else the salary type */
+  /** How the hours were chosen: full_day | longest_day | average | average_paid (daily / per shift; regular / no_regular_day in cases calculated before 20.12.2026), hourly_full_day | hourly_longest_day (hourly), else the salary type */
   salary_hours_basis?: string;
   /** The pattern's day lengths: [net hours, number of days] (daily / per shift) */
   pattern_day_lengths?: [number, number][];
@@ -685,7 +687,7 @@ export interface MonthAggregate {
 /** The gross-up of a net wage (backend modules/net_to_gross.py to_record) */
 export interface NetToGrossData {
   tax_year: number;
-  residency: 'resident' | 'non_resident';
+  residency: 'resident' | 'non_resident' | 'area';
   credit_points: number;
   credit_point_value: number;
   other_income: number;

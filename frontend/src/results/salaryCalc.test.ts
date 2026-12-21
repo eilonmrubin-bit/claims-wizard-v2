@@ -13,13 +13,17 @@ const yasser = {
   salary_monthly: (560 / 7.75) * 182, salary_unit_hours: 7.75, salary_day_hours: 7.75,
   salary_hours_basis: 'regular', pattern_day_lengths: [[7.75, 10], [4.75, 1]],
   net_monthly_basis: 10833.33, gross_monthly_basis: 12133.33,
-} as PeriodMonthRecord;
+  net_to_gross: { weekly_hours: 38.75, avg_day_hours: 7.75, avg_shift_hours: 7.75 },
+} as unknown as PeriodMonthRecord;
 
 describe('salaryCalcSteps', () => {
   it('daily net by the regular day (Yasser)', () => {
     const steps = salaryCalcSteps(yasser).map(clean);
     // grossed up by the month's deductions, not a fixed 12% (user, 13.12.2026)
-    expect(steps).toContain('שכר נטו מגולם לברוטו לפי ניכויי החובה של החודש (ראו "גילום נטו לברוטו"): 500.00 ₪ × 12,133.33 ₪ ÷ 10,833.33 ₪ = 560.00 ₪ ליום.');
+    // each number named (user, 20.12.2026)
+    expect(steps).toContain('שכר נטו חודשי: 500.00 ₪ × 5 ימי עבודה בשבוע × 52 שבועות ÷ 12 חודשים = 10,833.33 ₪.');
+    expect(steps).toContain('שכר ברוטו חודשי לאחר גילום (ראו "גילום נטו לברוטו"): 12,133.33 ₪.');
+    expect(steps).toContain('שכר ברוטו: 500.00 ₪ × 12,133.33 ₪ ÷ 10,833.33 ₪ = 560.00 ₪ ליום.');
     expect(steps).toContain('השכר מחולק בשעות יום העבודה הרגיל, כלומר אורך היום שחל ברוב ימי הדפוס (10 מתוך 11 ימים בדפוס): 7.75 שעות ביום.');
     expect(steps).toContain('שכר שעתי: 560.00 ₪ ÷ 7.75 שעות = 72.26 ₪.');
     expect(steps).toContain('שכר חודשי למשרה מלאה: 72.26 ₪ × 182 שעות = 13,150.97 ₪.');
@@ -28,5 +32,23 @@ describe('salaryCalcSteps', () => {
   it('explains the average', () => {
     const steps = salaryCalcSteps({ ...yasser, salary_hours_basis: 'average', salary_unit_hours: 82.25 / 11 }).map(clean);
     expect(steps.some((s) => s.includes('(10 ימים × 7.75 שעות + יום אחד × 4.75 שעות) ÷ 11 ימים = 7.48 שעות ביום'))).toBe(true);
+  });
+
+  it('daily by a legal full day (user, 20.12.2026)', () => {
+    const r = { ...yasser, salary_input_net_or_gross: 'gross', salary_gross_amount: 510.19, effective_amount: 510.19,
+      salary_hourly: 510.19 / 8, salary_daily: 510.19, salary_unit_hours: 8, salary_day_hours: 8,
+      salary_hours_basis: 'full_day', pattern_day_lengths: [[9, 3], [16, 2], [12.5, 1]] } as PeriodMonthRecord;
+    const steps = salaryCalcSteps(r).map(clean);
+    expect(steps).toContain('השכר מחולק ביום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי קשר לאורך הימים בדפוס: 8 שעות ביום.');
+    expect(steps).toContain('שכר שעתי: 510.19 ₪ ÷ 8 שעות = 63.77 ₪.');
+  });
+
+  it('hourly: a day = hourly × a legal full day', () => {
+    const r = { ...yasser, salary_input_type: 'hourly', salary_input_net_or_gross: 'gross', salary_input_amount: 42.813,
+      salary_gross_amount: 42.813, effective_amount: 42.813, salary_hourly: 42.813, salary_daily: 42.813 * 8,
+      salary_unit_hours: 1, salary_day_hours: 8, salary_hours_basis: 'hourly_full_day' } as PeriodMonthRecord;
+    const steps = salaryCalcSteps(r).map(clean);
+    expect(steps).toContain('שכר יום הוא השכר השעתי כפול יום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי קשר לאורך הימים בדפוס: 8 שעות.');
+    expect(steps).toContain('שכר יומי: 42.81 ₪ × 8 שעות = 342.50 ₪.');
   });
 });

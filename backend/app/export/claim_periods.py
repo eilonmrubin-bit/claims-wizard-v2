@@ -31,6 +31,14 @@ WEEK_WORDS = {1: "שבוע", 2: "שבועיים", 3: "שלושה שבועות", 
               6: "שישה שבועות"}
 WEEK_ORDINALS = ["הראשון", "השני", "השלישי", "הרביעי", "החמישי", "השישי", "השביעי", "השמיני"]
 DAY_LETTERS = ["א'", "ב'", "ג'", "ד'", "ה'", "ו'", "ש'"]
+
+# Bold + underlined text in the claim (the computed values, the day labels of the work hours).
+# E() marks it; the docx writer splits on the marks (claim_docx_periods.emph_segments).
+EMPH_OPEN, EMPH_CLOSE = "\u27e6", "\u27e7"
+
+
+def E(text: str) -> str:
+    return f"{EMPH_OPEN}{text}{EMPH_CLOSE}"
 EVE_NAME = {"saturday": "שישי", "friday": "חמישי", "sunday": "שבת"}
 REST_NAME = {"saturday": "שבת", "friday": "שישי", "sunday": "ראשון"}
 WEEKS_PER_MONTH = 365.25 / 7 / 12
@@ -69,13 +77,31 @@ def approx(x: float, places: int = 1) -> str:
     return f"כ-{num(x, places)}"
 
 
-def months_or_days(s: date, e: date) -> str:
-    """Whole months from s to e inclusive ("9 חודשים", "חודש אחד"); under a month, days."""
-    nxt = e + timedelta(days=1)
-    m = (nxt.year - s.year) * 12 + nxt.month - s.month - (1 if nxt.day < s.day else 0)
+def worked_months_between(s: date, e: date, periods: list[tuple[date, date]] | None = None) -> float:
+    """The months worked from s to e inclusive: each calendar month's days inside s..e (and inside
+    the employment periods, when given: a break counts for nothing) ÷ the month's days. The one
+    measure of "months" in the claim's text, as Ctx.worked_months (user's card, 21.12.2026)."""
+    import calendar
+    spans = [(max(s, a), min(e, b)) for a, b in (periods or [(s, e)])]
+    days: dict[tuple[int, int], int] = {}
+    for a, b in spans:
+        x = a
+        while x <= b:
+            days[(x.year, x.month)] = days.get((x.year, x.month), 0) + 1
+            x += timedelta(days=1)
+    return sum(n / calendar.monthrange(y, m)[1] for (y, m), n in days.items())
+
+
+def months_or_days(s: date, e: date, periods: list[tuple[date, date]] | None = None) -> str:
+    """The months worked from s to e ("9 חודשים", "חודש אחד", "כ-4.6 חודשים"); under a month, days.
+    The same measure as the employment's length (user, 21.12.2026: "לסכם בסוף כל תקופה את מספר
+    החודשים", and the months ÷ 12 = the years)."""
+    m = round(worked_months_between(s, e, periods), 1)
     if m >= 1:
-        return "חודש אחד" if m == 1 else f"{m} חודשים"
-    days = (e - s).days + 1
+        if m == round(m):
+            return "חודש אחד" if m == 1 else f"{int(m)} חודשים"
+        return f"כ-{m:.1f} חודשים"
+    days = sum((min(e, b) - max(s, a)).days + 1 for a, b in (periods or [(s, e)]) if min(e, b) >= max(s, a))
     return "יום אחד" if days == 1 else f"{days} ימים"
 
 
@@ -165,6 +191,12 @@ class PatternText:
     weekly_hours: float       # net hours a week (average for cyclic / statistical)
     averaged: bool = False    # days/hours are averages
     days_num: float | None = None  # days a week as a number (average for cyclic / statistical)
+    # The work hours as a list (user's layout, 16.12.2026, עאטף סלימאן): a lead-in
+    # "ככלל, עבד התובע שישה ימים בשבוע וכדלהלן:", one lettered item per kind of day
+    # ("⟦ביום א'⟧ - מהשעה ..."), then the weekly total ("71.5 שעות נטו בשבוע") in the last item.
+    lead: str | None = None
+    items: list[str] = field(default_factory=list)
+    week_total: str = ""
 
 
 def _day_shifts(wp: dict, wd: int) -> list[tuple[str, str, int]] | None:
@@ -227,6 +259,9 @@ def _weekly(wp: dict) -> PatternText | None:
     word = DAY_WORDS.get(n, f"{n} ימים")
     weekly_hours = sum(_net_hours(sh) * len(ds) for ds, sh in groups)
     distinct = {tuple(sh) for _, sh in groups}
+    lead = f"ככלל, עבד התובע {word} בשבוע וכדלהלן:"
+    items = [f"{E(days_group(ds))} - {_shift_words(sh, n_days=len(ds))}" for ds, sh in groups]
+    total = f"{num(weekly_hours)} שעות נטו בשבוע"
     if len(distinct) == 1:
         sh = groups[0][1]
         body = f"{word} בשבוע ושעות העבודה הרגילות של התובע היו {_shift_words(sh)}"
@@ -236,19 +271,21 @@ def _weekly(wp: dict) -> PatternText | None:
         body = f"{word} בשבוע: " + ", ו".join(parts) + f", ובסה\"כ {num(weekly_hours)} שעות נטו בשבוע"
         short = "; ".join(f"{days_short(ds)} " + _short_shift(sh) for ds, sh in groups)
     w = word.replace(" ימים", "").replace("יום אחד", "אחד")
-    return PatternText(body, str(n), w, short, weekly_hours, days_num=float(n))
+    return PatternText(body, str(n), w, short, weekly_hours, days_num=float(n), lead=lead, items=items,
+                       week_total=total)
 
 
 def _cyclic(src: dict) -> PatternText | None:
     weeks = (src.get("level_b_data") or {}).get("cycle") or []
     if not weeks:
         return None
-    descs, total_days, total_hours = [], 0, 0.0
+    descs, items, total_days, total_hours = [], [], 0, 0.0
     for k, wk in enumerate(weeks):
         days = sorted(wk.get("work_days") or [])
         lead = f"בשבוע {WEEK_ORDINALS[k] if k < len(WEEK_ORDINALS) else f'ה-{k + 1}'}"
         if not days:
             descs.append(f"{lead} לא עבד")
+            items.append(f"{E(lead)} - לא עבד")
             continue
         groups = _week_groups(wk)
         if not groups:
@@ -257,9 +294,11 @@ def _cyclic(src: dict) -> PatternText | None:
         total_hours += sum(_net_hours(sh) * len(ds) for ds, sh in groups)
         word = DAY_WORDS.get(len(days), f"{len(days)} ימים")
         if len({tuple(sh) for _, sh in groups}) == 1:
-            descs.append(f"{lead} עבד {word}, {days_group(days)}, {_shift_words(groups[0][1], n_days=len(days))}")
+            rest = f"עבד {word}, {days_group(days)}, {_shift_words(groups[0][1], n_days=len(days))}"
         else:
-            descs.append(f"{lead} עבד {word}: " + ", ו".join(f"{days_group(ds)} {_shift_words(sh, n_days=len(ds))}" for ds, sh in groups))
+            rest = f"עבד {word}: " + ", ו".join(f"{days_group(ds)} {_shift_words(sh, n_days=len(ds))}" for ds, sh in groups)
+        descs.append(f"{lead} {rest}")
+        items.append(f"{E(lead)} - {rest}")
     n = len(weeks)
     avg_days, avg_hours = total_days / n, total_hours / n
     body = (f"במחזור של {WEEK_WORDS.get(n, f'{n} שבועות')}: " + "; ו".join(descs)
@@ -268,7 +307,9 @@ def _cyclic(src: dict) -> PatternText | None:
     days_txt = str(round(avg_days)) if exact else f"בממוצע {approx(avg_days)}"
     word = DAY_WORDS.get(round(avg_days), "").replace(" ימים", "").replace("יום אחד", "אחד") if exact else days_txt
     short = f"מחזור של {WEEK_WORDS.get(n, f'{n} שבועות')}, בממוצע {approx(avg_hours)} שעות בשבוע"
-    return PatternText(body, days_txt, word or days_txt, short, avg_hours, averaged=not exact, days_num=avg_days)
+    cycle_lead = f"ככלל, עבד התובע במחזור של {WEEK_WORDS.get(n, f'{n} שבועות')} וכדלהלן:"
+    return PatternText(body, days_txt, word or days_txt, short, avg_hours, averaged=not exact, days_num=avg_days,
+                       lead=cycle_lead, items=items, week_total=f"בממוצע {approx(avg_hours)} שעות נטו בשבוע")
 
 
 def _statistical(src: dict, rest_day: str) -> PatternText | None:
@@ -413,11 +454,13 @@ def hours_inline(wp: dict) -> str | None:
     return ", ".join(parts)
 
 
-def day_type_list(wp: dict, sources: dict[str, dict]) -> tuple[str, list[str]] | None:
-    """A pattern with days of different lengths, as a lead-in and one item per kind of day
-    (user wording, 10.12.2026): "ככלל, עבד התובע עפ"י דפוס קבוע ... וכדלהלן:" and
-    "בימים א'-ה': מהשעה 08:30 ועד לשעה 17:00 (וסה"כ: 7.75 שעות עבודה ביום לאחר ניכוי
-    הפסקות של 45 דקות);". Weekly and cyclic patterns with one shift a day; else None."""
+def day_type_list(wp: dict, sources: dict[str, dict]) -> tuple[str, list[str], str] | None:
+    """A pattern with days of different lengths: a lead-in, one item per kind of day and the
+    weekly total, in the user's layout (16.12.2026, עאטף סלימאן): "ככלל, עבד התובע שישה ימים
+    בשבוע וכדלהלן:", "⟦בימים ב'-ד'⟧ - מהשעה 07:00 ועד לשעה 16:00 (וסה"כ 9 שעות בכל יום)" (the
+    writer adds the ";"), "71.5 שעות נטו בשבוע" (for the last item). A cycle keeps its lead-in
+    by how often each week size comes (10.12.2026). Weekly and cyclic patterns with one shift a
+    day; else None."""
     weeks = _pattern_weeks(wp, sources)
     if not weeks:
         return None
@@ -437,19 +480,21 @@ def day_type_list(wp: dict, sources: dict[str, dict]) -> tuple[str, list[str]] |
             days_of[sh[0]].add(wd)
     if len({_net_hours([x]) for x in shapes}) < 2:
         return None
+    week_hours = sum(_net_hours(_day_shifts(wk, wd)) for wk in weeks for wd in wk.get("work_days") or []) / len(weeks)
     if len(weeks) == 1:
-        lead = f"ככלל, עבד התובע עפ\"י דפוס קבוע של {_work_days_words(counts[0])} בשבוע, וכדלהלן:"
+        lead = f"ככלל, עבד התובע {DAY_WORDS.get(counts[0], f'{counts[0]} ימים')} בשבוע וכדלהלן:"
+        total = f"{num(week_hours)} שעות נטו בשבוע"
     else:
         lead = _cycle_lead(counts, len(weeks))
+        total = f"בממוצע {approx(week_hours)} שעות נטו בשבוע"
     items = []
-    for k, shape in enumerate(sorted(shapes, key=lambda x: min(days_of[x]))):
+    for shape in sorted(shapes, key=lambda x: min(days_of[x])):
         days = sorted(days_of[shape])
-        label = days_group(days) if len(days) > 1 else f"בימי {DAY_LETTERS[days[0]]}"
-        st, en, brk = shape
-        tail = f" לאחר ניכוי הפסקות של {brk} דקות" if brk else ""
-        items.append(f"{label}: מהשעה {st} ועד לשעה {en} (וסה\"כ: {num(_net_hours([shape]))} שעות עבודה ביום{tail})")
-    items = [x + (";" if k < len(items) - 1 else ".") for k, x in enumerate(items)]
-    return lead, items
+        label = days_group(days) if len(days) > 1 else (
+            f"בימי {DAY_LETTERS[days[0]]}" if len(weeks) > 1 else days_group(days))
+        many = len(days) > 1 or len(weeks) > 1
+        items.append(f"{E(label)} - {_shift_words([shape], n_days=2 if many else 1)}")
+    return lead, items, total
 
 
 def describe_pattern(wp: dict, sources: dict[str, dict], rest_day: str) -> PatternText | None:
@@ -479,7 +524,12 @@ def salary_full(t: dict, daily_hours: float | None = None, daily_hourly: float |
         return f"שכר שעתי{glob}{net} של {amt} ₪ לשעה"
     if typ == "daily":
         s = f"שכר יומי{glob}{net} של {amt} ₪ ליום עבודה"
-        if daily_hours:
+        if daily_hours and min(abs(daily_hours - 8), abs(daily_hours - 8.4)) < 0.005:
+            # divided by a legal full day, whatever the day's length (user decision 20.12.2026)
+            s += f" (לפי יום עבודה מלא בן {num(daily_hours)} שעות)"
+            if daily_hourly:
+                s += f" ו- {money(daily_hourly)} ₪ לשעה"
+        elif daily_hours:
             s += f" בן {num(daily_hours)} שעות"
             if daily_hourly:
                 s += f" ו- {money(daily_hourly)} ₪ לשעה"
@@ -632,7 +682,10 @@ class Timeline:
             return in_period(k)
         self.defined.add(k)
         b = self.blocks[k]
-        return f'בתקופה שמיום {fmt_date(b.start)} ועד ליום {fmt_date(b.end)} (להלן: "{period_name(k)}")'
+        # the months of the period right after its dates (user, 21.12.2026: "לסכם בסוף כל תקופה את
+        # מספר החודשים ... כך בכל התביעות ובכל הסעיפים")
+        return (f'בתקופה שמיום {fmt_date(b.start)} ועד ליום {fmt_date(b.end)} '
+                f'(סה"כ: {months_or_days(b.start, b.end, self.periods)}) (להלן: "{period_name(k)}")')
 
     def block_index(self, b: "Block") -> int:
         return next(k for k, x in enumerate(self.blocks) if x is b)

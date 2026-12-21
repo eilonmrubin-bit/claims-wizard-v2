@@ -38,7 +38,13 @@ class TestExcelExport:
         assert wb.sheetnames[1] == "תחשיב שכר"
         # then the monthly hours averages the claim states (user, 16.12.2026)
         assert wb.sheetnames[2] == "ממוצע שעות חודשי"
-        assert len(wb.sheetnames) == 3 + len(shown)
+        # the overtime shift by shift as the last sheet (user, 21.12.2026)
+        daily = "שעות נוספות" in shown
+        assert len(wb.sheetnames) == 3 + len(shown) + daily
+        if daily:
+            assert wb.sheetnames[-1] == "פירוט שעות נוספות יומי"
+            assert any("פירוט שעות נוספות יומי" in str(c.value or "") for row in wb["שעות נוספות"].iter_rows()
+                       for c in row)
         # summary table: one row per right, every amount a formula linked to its sheet
         ws = wb["סיכום"]
         names = [r[1] for r in ws.iter_rows(values_only=True) if isinstance(r[0], int)]
@@ -207,13 +213,14 @@ class TestSeveranceAndTables:
         return wb[name] if name in wb.sheetnames else None
 
     def test_severance_states_basis_and_limitation(self):
-        for reason, words in (("fired", "פיצויים על פי חוק"), ("resigned", "הפרשות לפיצויים לפי צו ההרחבה")):
+        # the sample works 6 months: fired or resigned, only the order's contributions (user, 20.12.2026)
+        for reason in ("fired", "resigned"):
             ssot = _computed_ssot(termination_reason=reason)
-            if not ssot["rights_results"].get("severance", {}).get("total_claim"):
-                continue
+            assert ssot["rights_results"]["severance"]["contributions_only"] is True
             ws = self._sheet(ssot, "פיצויי פיטורין")
-            assert words in str(ws["A3"].value)
-            assert ("אינה מתיישנת" if reason == "fired" else "7 שנים") in str(ws["A3"].value)
+            text = " ".join(str(ws.cell(i, 1).value) for i in range(3, 8))
+            assert "לפני שהשלים שנת עבודה" in text and "הפרשות לפיצויים לפי צו ההרחבה" in text
+            assert "התיישנות כללית" in text
 
     def test_entitlement_tables_only_relevant_rows(self):
         from app.export.rights import seniority_rows
@@ -237,7 +244,7 @@ class TestDetailedExport:
         response, wb = _export_detailed(ssot)
         assert response.headers["X-Appendix-Mismatch"] == "0"
         _, appendix = _export(ssot)
-        assert wb.sheetnames == appendix.sheetnames
+        assert wb.sheetnames == [n for n in appendix.sheetnames if n != "פירוט שעות נוספות יומי"]
         assert wb["סיכום"]["A1"].value.startswith("פירוט חישובים")
         rows = lambda w: [r for r in w["סיכום"].iter_rows(values_only=True) if isinstance(r[0], int)]
         assert [r[1] for r in rows(wb)] == [r[1] for r in rows(appendix)]
@@ -396,3 +403,18 @@ def test_monthly_hours_sheet_partial_month():
     assert jan[1].value == 16 and jan[2].value == 31 and jan[3].value == "=B6/C6"
     assert feb[1].value == "חודש מלא" and feb[2].value is None and feb[3].value is None
     assert "B7:D7" in [str(m) for m in ws.merged_cells.ranges]
+
+
+def test_pension_wage_ceiling_matches_and_noted():
+    """General order: a wage above the average wage is insured up to it (17.12.2026)."""
+    data = create_valid_input()
+    for t in data["salary_tiers"]:
+        t["amount"] = "300"   # hourly 300 → far above the average wage
+    response = client.post("/calculate", json=data)
+    ssot = response.json()["ssot"]
+    months = ssot["rights_results"]["pension"]["months"]
+    assert any(m.get("wage_ceiling") for m in months)
+    resp, wb = _export(ssot)
+    assert resp.headers["X-Appendix-Mismatch"] == "0"
+    texts = [str(c.value) for row in wb["פנסיה"].iter_rows() for c in row if c.value]
+    assert any("השכר הממוצע במשק" in t for t in texts)

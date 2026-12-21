@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, InputNumber, Modal, Segmented, Slider, Switch, message } from 'antd';
+import { Button, InputNumber, Modal, Segmented, Slider, Space, Switch, message } from 'antd';
 import {
+  AppstoreOutlined,
+  BankOutlined,
   BarChartOutlined,
+  DatabaseOutlined,
   BgColorsOutlined,
   FolderOpenOutlined,
   CloudSyncOutlined,
@@ -15,24 +18,34 @@ import {
 import ShortcutTable, { Keys } from './ShortcutTable';
 import { HelpLabel } from './Help';
 import FontPicker from './FontPicker';
+import CasesFolderDialog from './CasesFolderDialog';
+import MainSystemDialog from './MainSystemDialog';
 import UpdatesSettings from './UpdatesSettings';
+import SourceBackupSettings from './SourceBackupSettings';
 import { KeyboardGlyph } from './StatusGlyph';
+import OfficeSettings from '../hub/OfficeSettings';
+import LibrarySettings from '../hub/LibrarySettings';
+import ToolsSettings from '../hub/ToolsSettings';
 import { UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_STEP, usePreferences, useThemePreference } from '../preferences';
 import type { Preferences } from '../preferences';
 
 interface Info {
   app_version: string;
   cases_dir: string;
+  cases_dir_shared?: boolean;
   can_open_folder: boolean;
 }
 
-type SectionKey = 'look' | 'cases' | 'results' | 'claim' | 'help' | 'window' | 'keys' | 'updates';
+type SectionKey = 'look' | 'cases' | 'results' | 'claim' | 'office' | 'library' | 'tools' | 'help' | 'window' | 'keys' | 'updates';
 
 const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
   { key: 'look', title: 'מראה', icon: <BgColorsOutlined /> },
   { key: 'cases', title: 'לקוחות', icon: <FileTextOutlined /> },
   { key: 'results', title: 'תוצאות', icon: <BarChartOutlined /> },
   { key: 'claim', title: 'כתב תביעה', icon: <FileProtectOutlined /> },
+  { key: 'office', title: 'משרד', icon: <BankOutlined /> },
+  { key: 'library', title: 'מאגר', icon: <DatabaseOutlined /> },
+  { key: 'tools', title: 'כלים', icon: <AppstoreOutlined /> },
   { key: 'help', title: 'עזרה', icon: <QuestionCircleOutlined /> },
   { key: 'window', title: 'חלון', icon: <DesktopOutlined /> },
   { key: 'keys', title: 'קיצורי מקלדת', icon: <KeyboardGlyph /> },
@@ -59,6 +72,14 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
   const themeChoice = useThemePreference();
   const [section, setSection] = useState<SectionKey>('look');
   const [info, setInfo] = useState<Info | null>(null);
+  const [folderOpen, setFolderOpen] = useState(false);
+  // Laptop: the main system's folder for "העברה למערכת הראשית" (null = not loaded yet)
+  const [mainSystem, setMainSystem] = useState<string | null>(null);
+  const [mainOpen, setMainOpen] = useState(false);
+  useEffect(() => {
+    if (!open || mainSystem !== null) return;
+    fetch('/cases/sync').then((r) => r.json()).then((s) => setMainSystem(s.main || '')).catch(() => undefined);
+  }, [open, mainSystem]);
 
   useEffect(() => {
     if (!open || info) return;
@@ -217,12 +238,38 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
               </Row>
               <Row
                 title="תיקיית הלקוחות"
+                help="כאן נשמרים כל הלקוחות. כדי ששני מחשבים במשרד יראו את אותם לקוחות, בוחרים בכל אחד מהם בכפתור שינוי את אותה תיקייה משותפת ברשת. לקוח שפתוח לעריכה במחשב אחד נפתח במחשב השני לצפייה בלבד."
                 value={<span className="set-path" dir="ltr">{info?.cases_dir ?? '…'}</span>}
               >
-                <Button icon={<FolderOpenOutlined />} onClick={openFolder} disabled={!info?.can_open_folder}>
-                  פתח תיקייה
-                </Button>
+                <Space>
+                  <Button icon={<FolderOpenOutlined />} onClick={openFolder} disabled={!info?.can_open_folder}>
+                    פתח תיקייה
+                  </Button>
+                  <Button onClick={() => setFolderOpen(true)} disabled={!info}>שינוי</Button>
+                </Space>
               </Row>
+              <CasesFolderDialog
+                open={folderOpen}
+                currentPath={info?.cases_dir ?? ''}
+                shared={!!info?.cases_dir_shared}
+                onClose={() => setFolderOpen(false)}
+                onChanged={() => setInfo(null)}
+              />
+              {info && !info.cases_dir_shared && (
+                <Row
+                  title="תיקיית המערכת הראשית"
+                  help="למחשב נייד שעובד גם מחוץ למשרד. כאן מקלידים את מיקום התיקייה המשותפת של המשרד. ברשימת הלקוחות יופיע אז הכפתור העברה למערכת הראשית, שמעביר לשם את הלקוחות שנערכו בנייד."
+                  value={<span className="set-path" dir="ltr">{mainSystem || 'לא נקבעה'}</span>}
+                >
+                  <Button onClick={() => setMainOpen(true)}>שינוי</Button>
+                </Row>
+              )}
+              {mainOpen && <MainSystemDialog
+                open
+                current={mainSystem ?? ''}
+                onClose={() => setMainOpen(false)}
+                onChanged={() => setMainSystem(null)}
+              />}
             </>
           )}
 
@@ -271,6 +318,10 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
             </>
           )}
 
+          {section === 'office' && <OfficeSettings Row={Row} />}
+          {section === 'library' && <LibrarySettings Row={Row} />}
+          {section === 'tools' && <ToolsSettings Row={Row} />}
+
           {section === 'help' && (
             <>
               <h3>עזרה</h3>
@@ -311,7 +362,12 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
             </>
           )}
 
-          {section === 'updates' && <UpdatesSettings version={info?.app_version} Row={Row} />}
+          {section === 'updates' && (
+            <>
+              <UpdatesSettings version={info?.app_version} Row={Row} />
+              <SourceBackupSettings Row={Row} canOpenFolder={!!info?.can_open_folder} />
+            </>
+          )}
         </div>
       </div>
     </Modal>

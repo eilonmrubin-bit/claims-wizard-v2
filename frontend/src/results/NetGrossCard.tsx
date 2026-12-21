@@ -9,7 +9,7 @@ import { detailLines, grossUpRows, spanText, type GrossUpRow } from './netGross'
 
 const { Text, Paragraph } = Typography;
 
-const RESIDENCY: Record<string, string> = { resident: 'תושב ישראל', non_resident: 'תושב חוץ' };
+const RESIDENCY: Record<string, string> = { resident: 'תושב ישראל', non_resident: 'תושב חוץ', area: 'תושב שטחים שעבד בהתנחלות' };
 const MARITAL: Record<string, string> = { single: 'רווק', married: 'נשוי', divorced: 'גרוש', widowed: 'אלמן' };
 const UNIT: Record<string, string> = { daily: 'ליום', hourly: 'לשעה', monthly: 'לחודש', per_shift: 'למשמרת' };
 
@@ -62,7 +62,7 @@ export const NetGrossCard: React.FC<{
       className="results-card"
     >
       <Paragraph style={{ color: 'var(--c-text)' }}>
-        השכר ברוטו בכל תקופה הוא השכר שממנו, אחרי מס הכנסה, ביטוח לאומי, ביטוח בריאות וחלק העובד בפנסיה, נותר
+        השכר ברוטו בכל תקופה הוא השכר שממנו, אחרי מס הכנסה, ביטוח לאומי וביטוח בריאות (ובתלושים פיקטיביים גם חלק העובד בפנסיה), נותר
         בדיוק הנטו ששולם. המס מחושב לפי תקנה 3(א) ותוספת א' לתקנות מס הכנסה (ניכוי ממשכורת): השכר החודשי כפול 12, מדרגות
         המס של השנה, פחות נקודות הזיכוי, חלקי 12. אין מקדם קבוע: לכל תקופה בה השתנו השכר או נתוני המס יש שורה
         משלה, ובפתיחת השורה מופיע התחשיב המלא.

@@ -16,6 +16,8 @@ import { PlusOutlined, SearchOutlined, FileOutlined, FolderOpenOutlined, FolderA
 import { pickAndImportCase } from '../app/caseTransfer';
 import { loadCaseForExport, type CaseExportSource } from './caseExportSource';
 import ClientListItem from './ClientListItem';
+import QuestionnaireImport from './QuestionnaireImport';
+import SyncButton from './SyncButton';
 import MatterCard from './MatterCard';
 import { caseTitle, matterTitle, type CaseListItem, type Matter } from './clientList';
 import MatterDialog, { type MatterDialogState } from './MatterDialog';
@@ -24,6 +26,9 @@ import AppTitle from './AppTitle';
 
 const { Title } = Typography;
 const { Search } = Input;
+
+/** The shared clients folder on the office network can't be reached (its message is for the user) */
+class FolderError extends Error {}
 
 interface CaseListProps {
   onSelectCase: (caseId: string) => void;
@@ -62,7 +67,8 @@ const CaseList: React.FC<CaseListProps> = ({
   });
   const [dialog, setDialog] = useState<MatterDialogState>(null);
 
-  const [loadError, setLoadError] = useState(false);
+  // The reason the list couldn't be loaded (e.g. the shared office folder is unreachable)
+  const [loadError, setLoadError] = useState<string | null>(null);
   const requestSeq = useRef(0);
   const searchTimer = useRef<number | undefined>(undefined);
   // Results fetched for the export buttons: Word and Excel of the same client share one load
@@ -93,18 +99,22 @@ const CaseList: React.FC<CaseListProps> = ({
     try {
       const url = query.trim() ? `/cases/search?q=${encodeURIComponent(query.trim())}` : '/cases/list';
       const [response, mattersResponse] = await Promise.all([fetch(url), fetch('/matters')]);
+      if (response.status === 503) {
+        const detail = (await response.json().catch(() => ({}))).detail;
+        throw new FolderError(typeof detail === 'string' ? detail : 'תיקיית הלקוחות לא זמינה.');
+      }
       if (!response.ok || !mattersResponse.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       const mattersData = await mattersResponse.json();
       if (seq !== requestSeq.current) return;
       setCases(data.cases || []);
       setMatters(mattersData.matters || []);
-      setLoadError(false);
+      setLoadError(null);
     } catch (err) {
       if (seq !== requestSeq.current) return;
       setCases([]);
       setMatters([]);
-      setLoadError(true);
+      setLoadError(err instanceof FolderError ? err.message : 'שגיאה בטעינת רשימת הלקוחות');
       console.error('Error loading cases:', err);
     } finally {
       if (seq === requestSeq.current) setLoading(false);
@@ -246,6 +256,8 @@ const CaseList: React.FC<CaseListProps> = ({
               <Button icon={<FolderOpenOutlined />} onClick={() => pickAndImportCase(handleSelectCase)}>
                 פתיחת לקוח מקובץ
               </Button>
+              <QuestionnaireImport onOpen={handleSelectCase} />
+              <SyncButton onDone={() => loadCases()} />
               <Button icon={<FolderAddOutlined />} onClick={() => setDialog({ kind: 'new' })}>
                 תיק חדש
               </Button>
@@ -274,7 +286,7 @@ const CaseList: React.FC<CaseListProps> = ({
             <Spin size="large" tip="טוען לקוחות..." />
           </div>
         ) : loadError ? (
-          <Empty description="שגיאה בטעינת רשימת הלקוחות" image={Empty.PRESENTED_IMAGE_SIMPLE}>
+          <Empty description={loadError} image={Empty.PRESENTED_IMAGE_SIMPLE}>
             <Button onClick={() => loadCases()}>נסה שוב</Button>
           </Empty>
         ) : nothing ? (

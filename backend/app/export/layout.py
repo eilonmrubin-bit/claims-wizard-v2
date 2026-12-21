@@ -57,7 +57,7 @@ FMT_DATE = 'dd.mm.yyyy'
 FMT_MONTH = '[$-40D]mmmm yyyy'
 
 TERMINATION = {"fired": "פוטר", "resigned_as_fired": "התפטר בדין מפוטר", "resigned": "התפטר", "other_stop": "הפסקת עבודה אחרת"}
-INDUSTRY = {"general": "כללי", "construction": "בניין", "cleaning": "ניקיון", "agriculture": "חקלאות", "metal": "מתכת, חשמל ואלקטרוניקה", "wood": "עץ (עד 20 עובדים)", "wood_large": "עץ (מעל 20 עובדים)", "garages": "מוסכים", "gardening": "גננות ונוי", "halls": "אולמות וגני אירועים"}
+INDUSTRY = {"general": "כללי", "construction": "בניין", "cleaning": "ניקיון", "agriculture": "חקלאות", "metal": "מתכת, חשמל ואלקטרוניקה", "wood": "עץ (עד 20 עובדים)", "wood_large": "עץ (מעל 20 עובדים)", "garages": "מוסכים", "gardening": "גננות ונוי", "halls": "אולמות וגני אירועים", "metal_large": "מתכת (מעל 20 עובדים)"}
 # The law / extension order of every right: a JSON copy of the results' legal-source map
 # (frontend/src/legal/sources.ts; frontend test sourcesExport.test.ts keeps them identical)
 _LEGAL_JSON = Path(__file__).parent / "templates" / "legal_sources.json"
@@ -111,7 +111,7 @@ def legal_rule(topic: str, key: str) -> str | None:
 # The extension order a table comes from (user, 12.12.2026: name the industry, or the general order)
 _ORDER_INDUSTRY = {"construction": "הבנייה", "cleaning": "הניקיון", "agriculture": "החקלאות",
                    "metal": "המתכת, החשמל והאלקטרוניקה", "wood": "העץ (עד 20 עובדים)",
-                   "wood_large": "העץ (מעל 20 עובדים)", "garages": "המוסכים", "gardening": "הגננות והנוי",
+                   "wood_large": "העץ (מעל 20 עובדים)", "metal_large": "המתכת (מעל 20 עובדים)", "garages": "המוסכים", "gardening": "הגננות והנוי",
                    "halls": "האולמות וגני האירועים"}
 
 
@@ -583,9 +583,49 @@ class RightSheet:
         self.ws.row_dimensions[r].height = max(18, 15 * lines + 4)
         self.row += 1
 
+    # Legal explanations and case-law references: collapsed (hidden) rows under the table, opened
+    # with the outline "+" and then printed with the sheet (user, 17.12.2026: never in the claim)
+    LEGAL_HEADING = "הסברים משפטיים והפניות לפסיקה (להצגה: לחצו על + בשוליים)"
+
+    def legal_notes(self, notes: list[str]) -> None:
+        self._legal = [n for n in notes if n]
+
+    def _place_legal_notes(self) -> None:
+        notes = getattr(self, "_legal", None)
+        if notes is None and self.ctx.current_right:
+            from .legal_notes import notes_for
+            notes = notes_for(self.ctx.current_right, self.ctx.s)
+        if not notes:
+            return
+        ws = self.ws
+        width = max(len(self.cols), 1)
+        last_col = get_column_letter(width)
+        r = self.row + 1
+        h = ws.cell(r, 1, self.LEGAL_HEADING)
+        h.font = F_BOLD
+        h.alignment = A_RIGHT
+        ws.merge_cells(f"A{r}:{last_col}{r}")
+        chars = sum(c.width or 10 for c in self.cols) or 60
+        for note in notes:
+            r += 1
+            c = ws.cell(r, 1, note)
+            c.font = F_BODY
+            c.alignment = Alignment(horizontal="right", vertical="top", wrap_text=True, readingOrder=2)
+            ws.merge_cells(f"A{r}:{last_col}{r}")
+            ws.row_dimensions[r].height = max(18, 16 * math.ceil(len(note) * 1.2 / chars) + 4)
+            ws.row_dimensions[r].outlineLevel = 1
+            ws.row_dimensions[r].hidden = True
+        # the "+" sits on the heading row, above the hidden rows
+        from openpyxl.worksheet.properties import Outline
+        if ws.sheet_properties.outlinePr is None:
+            ws.sheet_properties.outlinePr = Outline()
+        ws.sheet_properties.outlinePr.summaryBelow = False
+        self.row = r + 1
+
     def finish(self, landscape: bool | None = None):
         ws = self.ws
         n = len(self.cols)
+        self._place_legal_notes()
         extra = self.extra_cols + self._place_explanation()
         ws.print_title_rows = f"{self.header_rows[0]}:{self.header_rows[1]}"
         last_row = max(self.row, getattr(self, "explain_end", 0))
@@ -664,6 +704,8 @@ class Ctx:
         self.appendix_letter: str | None = None  # the claim cites the sheet by it (12.12.2026)
         self.rules_heading = True         # "כללי חישוב זכות" above each sheet's explanation
         self.salary_links: dict[str, str] = {}  # component -> range in "תחשיב שכר" (salary_sheet)
+        self.extra_docs: list = []        # other normative sources of the case (אש"ל: תקשי"ר), numbered with the gross-up's
+        self.sources_sheet: str | None = None  # the sources tab, once built
         self.inp = ssot["input"]
         self.filter_period = filter_period
         pd = self.inp.get("personal_details") or {}

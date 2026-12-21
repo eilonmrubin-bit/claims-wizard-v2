@@ -40,8 +40,19 @@ export function salaryCalcSteps(r: PeriodMonthRecord): string[] {
     // a fixed 12% chosen for the client (user, 13.12.2026)
     steps.push(`שכר נטו בתוספת 12%: ${formatCurrency(r.salary_input_amount)} × 1.12 = ${formatCurrency(r.salary_gross_amount)} ${unit}.`);
   } else if (net) {
-    // grossed up by the month's compulsory deductions (user, 13.12.2026): the "גילום נטו לברוטו" card
-    steps.push(`שכר נטו מגולם לברוטו לפי ניכויי החובה של החודש (ראו "גילום נטו לברוטו"): ${formatCurrency(r.salary_input_amount)} × ${formatCurrency(r.gross_monthly_basis ?? 0)} ÷ ${formatCurrency(r.net_monthly_basis ?? 0)} = ${formatCurrency(r.salary_gross_amount)} ${unit}.`);
+    // grossed up by the month's compulsory deductions (user, 13.12.2026): the "גילום נטו לברוטו" card;
+    // each number named (user, 20.12.2026): monthly net, monthly gross, then wage × gross ÷ net
+    const amt = formatCurrency(r.salary_input_amount);
+    const grossM = formatCurrency(r.gross_monthly_basis ?? 0);
+    const netM = formatCurrency(r.net_monthly_basis ?? 0);
+    const g = r.net_to_gross;
+    const weekly = Number(g?.weekly_hours ?? 0);
+    const per = Number((type === 'daily' ? g?.avg_day_hours : g?.avg_shift_hours) ?? 0);
+    const units = type === 'hourly' ? `${hrs(weekly)} שעות בשבוע`
+      : `${per > 0 ? hrs(weekly / per) : 0} ${type === 'daily' ? 'ימי עבודה' : 'משמרות'} בשבוע`;
+    if (type !== 'monthly') steps.push(`שכר נטו חודשי: ${amt} × ${units} × 52 שבועות ÷ 12 חודשים = ${netM}.`);
+    steps.push(`שכר ברוטו חודשי לאחר גילום (ראו "גילום נטו לברוטו"): ${grossM}.`);
+    if (type !== 'monthly') steps.push(`שכר ברוטו: ${amt} × ${grossM} ÷ ${netM} = ${formatCurrency(r.salary_gross_amount)} ${unit}.`);
   } else {
     steps.push('השכר הוזן בברוטו, ולכן אין המרה.');
   }
@@ -59,9 +70,13 @@ export function salaryCalcSteps(r: PeriodMonthRecord): string[] {
           : ` (${Math.round((regular[1] / daysTotal) * 100)}% מימי הדפוס)`;
       steps.push(`השכר מחולק בשעות יום העבודה הרגיל, כלומר אורך היום שחל ברוב ימי הדפוס${share}: ${hrs(unitHours)} שעות ${what}.`);
     } else if (basis === 'full_day') {
-      steps.push(`שכר גלובלי משלם לכל היותר על יום עבודה מלא לפי החוק (8.4 שעות, ובשבוע של שישה ימים 8 שעות), ולכן השכר מחולק ב-${hrs(unitHours)} שעות ${what}.`);
+      steps.push(type === 'daily'
+        ? `השכר מחולק ביום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי קשר לאורך הימים בדפוס: ${hrs(unitHours)} שעות ביום.`
+        : `השכר מחולק ביום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות) חלקי מספר המשמרות ביום: ${hrs(unitHours)} שעות במשמרת.`);
+    } else if (basis === 'longest_day') {
+      steps.push(`אף יום בדפוס אינו מגיע ליום עבודה מלא, ולכן השכר מחולק באורך היום הארוך ביותר בדפוס: ${hrs(unitHours)} שעות ${what}.`);
     } else {
-      const why = basis === 'no_regular_day'
+      const why = basis === 'no_regular_day' // cases calculated before 20.12.2026
         ? 'אין יום עבודה רגיל (אף אורך יום לא חל ברוב ימי הדפוס), ולכן השכר מחולק בממוצע השעות של הדפוס'
         : 'נבחר "ממוצע הדפוס", ולכן השכר מחולק בממוצע השעות של הדפוס';
       const how = lengths.length > 1 && type === 'daily' ? `: ${averageExplained(lengths)} = ${hrs(unitHours)} שעות ביום` : `: ${hrs(unitHours)} שעות ${what}`;
@@ -74,11 +89,19 @@ export function salaryCalcSteps(r: PeriodMonthRecord): string[] {
       : `שכר חודשי משלם על ${MONTHLY_HOURS} שעות במשרה מלאה, ולכן השכר מחולק ב-${MONTHLY_HOURS} שעות.`);
   }
 
+  if (type === 'hourly' && (r.salary_hours_basis === 'hourly_full_day' || r.salary_hours_basis === 'hourly_longest_day')) {
+    steps.push(r.salary_hours_basis === 'hourly_full_day'
+      ? `שכר יום הוא השכר השעתי כפול יום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי קשר לאורך הימים בדפוס: ${hrs(dayHours)} שעות.`
+      : `אף יום בדפוס אינו מגיע ליום עבודה מלא, ולכן שכר יום הוא השכר השעתי כפול היום הארוך ביותר בדפוס: ${hrs(dayHours)} שעות.`);
+  }
+
   // Minimum wage
   if (r.minimum_applied && r.minimum_source === 'tariff') {
     steps.push(`השכר נמוך מהשכר התעריפי בצו ההרחבה בענף הבנייה (דרגה ${r.tariff_grade ?? 1}: ${formatCurrency(r.minimum_wage_value)} ${unit}), ולכן החישוב נעשה לפי השכר התעריפי.`);
   } else if (r.minimum_applied && r.minimum_source === 'cleaning') {
     steps.push(`השכר נמוך משכר המינימום הענפי בענף הניקיון (${formatCurrency(r.minimum_wage_value)} ${unit}), ולכן החישוב נעשה לפיו.`);
+  } else if (r.minimum_applied && r.minimum_source === 'youth') {
+    steps.push(`התובע טרם מלאו לו 18 שנה, ולכן חל עליו שכר המינימום לנער עובד (${Math.round(Number(r.minimum_youth_factor ?? 0) * 100)}% משכר המינימום): ${formatCurrency(r.minimum_wage_value)} ${unit}. השכר נמוך ממנו, ולכן החישוב נעשה לפיו.`);
   } else if (r.minimum_applied) {
     steps.push(`השכר נמוך משכר המינימום (${formatCurrency(r.minimum_wage_value)} ${unit}), ולכן החישוב נעשה לפי שכר המינימום.`);
   } else {

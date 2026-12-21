@@ -30,15 +30,16 @@ const FIELD_SECTION: Record<string, string | null> = {
   absenceDeduction: 'salary', absenceDivisorDays: 'salary', dayHoursBasis: 'salary',
   restDay: 'settings', district: 'settings', industry: 'settings', woodEmployerSize: 'settings',
   filingDate: 'settings', terminationReason: 'settings', workedOnHolidays: 'settings',
-  holidayEveWork: 'settings', cleaningSupervisor: 'settings',
+  holidayEveWork: 'settings', cleaningSupervisor: 'settings', metalEmployerSize: 'settings',
+  insuredAtStart: 'settings', nearYearRecreation: 'settings',
   seniorityMethod: 'seniority',
   constructionForeman: 'toggles', familySpouse: 'toggles', travelDailyFare: 'toggles',
   lodgingPlace: 'toggles', travelDistance: 'toggles',
   claimWorkPermit: 'claim_document', claimPayslips: 'claim_document', claimManagers: 'claim_document',
-  claimLodging: 'claim_document', claimPriorNotice: 'claim_document', claimHearing: 'claim_document',
+  claimLodging: 'claim_document', claimPriorNotice: 'claim_document', claimHearing: 'claim_document', claimPermitDeduction: 'claim_document', claimHoursFullVersion: 'claim_document',
   claimNotice: 'claim_document', claimHebrewContract: 'claim_document', claimResignationReason: 'claim_document',
   vacationUsedDays: null, vacationUsedDaysOrder: null,
-  netAsGross: null, altHourlyBasis: null, altClaimScope: null, altCap: null,
+  netAsGross: null, altEmployeePension: null, altHourlyBasis: null, altClaimScope: null, altCap: null,
 };
 
 /** Results sections, by their name on the screen (data-nav-label). */

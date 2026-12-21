@@ -146,7 +146,7 @@ class PersonalDetails:
     # Net → gross gross-up (net-to-gross SKILL, user decision 13.12.2026): the worker's
     # national-insurance status, credit points (default none: most clients are foreign
     # workers) and marital status (shown with the gross-up)
-    residency: str = "non_resident"  # "resident" | "non_resident"
+    residency: str = "non_resident"  # "resident" | "non_resident" | "area" (Palestinian employed in the Area)
     tax_credit_points: Decimal = Decimal("0")
     # Hidden feature (user 13.12.2026, no form field yet): when set, the credit points of each
     # tax year come from credit_points_by_status.csv by status and plaintiff gender, instead of
@@ -182,6 +182,8 @@ class ClaimDocumentInput:
     work_conditions: str | None = None       # תנאי עבודה (פירוט עובדתי)
     additional_facts: str | None = None      # פירוט עובדתי נוסף
     termination_details: str | None = None   # נסיבות הפסקת העבודה
+    # גרסת התובע המלאה לשעות העבודה, כשהשעות שהוזנו הן הצד הנמוך שלה (user, 21.12.2026, צופאן)
+    hours_full_version: str | None = None
     plaintiff_gender: str = "male"           # "male" = תובע | "female" = תובעת
     defendant_gender: str | None = None      # older versions' choice: "female" = נתבעת | "male" = נתבע.
                                              # Now defendant_details.kind; None = detected
@@ -189,6 +191,9 @@ class ClaimDocumentInput:
     work_permit: str | None = None           # None = לא צוין | "with" (באישור עבודה, דו"חות המת"ש) | "without" | "bought" (אישור שקנה מצד שלישי)
     payslips: str | None = None              # None = לא צוין | "received" | "none" | "fictitious"
     managers: list[dict[str, str]] = field(default_factory=list)  # [{role, name}] מי ניהל את התובע בשוטף
+    # ניכוי עלות אישורי העבודה מהשכר (user, 21.12.2026): {monthly_amount, start "YYYY-MM", end "YYYY-MM"}
+    # (ריק = תחילת/סוף העבודה); None = לא נוכה. עילה "השלמת שכר - ניכויים שלא כדין"
+    permit_deduction: dict | None = None
     # None = לא צוין | "home" (בביתו: תקופות הלינה לא נכנסות לחישוב) | "sites" | "employer_apartment"
     # | "own_apartment"
     lodging_place: str | None = None
@@ -273,9 +278,9 @@ class SalaryTier:
     # Global pay (a fixed amount that does not grow with overtime), marked by the user:
     # the base of overtime hours was never paid. Unmarked (None/False) = fixed hourly rate.
     is_global: bool | None = None
-    # Daily / per-shift wage: the hours it is divided by (user decisions 10.12.2026):
-    # "regular" (default, None) = the pattern's regular work day, "average" = the pattern
-    # average. Without a majority day length the average is used anyway (no_regular_day).
+    # Daily / per-shift wage: the hours it is divided by. "regular" (default, None) = a legal
+    # full day, 8 h in a 6-day week / 8.4 h in a 5-day week (user decision 20.12.2026; the
+    # longest pattern day when none reaches it), "average" = the pattern average.
     day_hours_basis: str | None = None
     # Monthly wage cut for every day not worked (user decision 10.12.2026): the employer
     # deducted monthly ÷ absence_divisor_days for each absence. Holiday pay is then due
@@ -301,6 +306,9 @@ class AlternativeInput:
     hourly_basis: str = "legal"          # overtime: "legal" | "actual_hours"
     claim_scope: str = "legal"           # overtime: "legal" | "premium_only"
     monthly_ot_cap: Decimal | None = None  # overtime: None = all hours; 0 < N <= 60 (amendment 24)
+    # net-to-gross: the employee pension share in the gross-up (user, 20.12.2026):
+    # "auto" = by the payslips fact (fictitious → included) | "with" | "without"
+    employee_pension: str = "auto"
 
 
 @dataclass
@@ -615,7 +623,8 @@ class PeriodMonthRecord:
     # SKILL, user decision 11.12.2026). "tariff" when it is higher than the national minimum.
     # Cleaning: the industry minimum wage (cleaning-minimum-wage SKILL, user decision
     # 12.12.2026), "cleaning" only when it is higher than the national minimum.
-    minimum_source: str = "national"  # "national" | "tariff" | "cleaning"
+    minimum_source: str = "national"  # "national" | "youth" | "tariff" | "cleaning"
+    minimum_youth_factor: Decimal | None = None  # youth minimum share (70/75/83%) when the worker was under 18
     tariff_grade: int | None = None
     tariff_monthly: Decimal | None = None  # full-time monthly tariff of the month
     # Cleaning industry minimum of the month (full-time monthly and hourly), None elsewhere
@@ -627,15 +636,17 @@ class PeriodMonthRecord:
     salary_hourly: Decimal = Decimal("0")
     salary_daily: Decimal = Decimal("0")
     salary_monthly: Decimal = Decimal("0")
-    # Daily / per-shift wage on a fixed weekly pattern: the legal full day it pays for
-    # (8.4 / 8). Hours beyond it in a day were unpaid → claimed in full in overtime.
+    # Daily / per-shift GLOBAL wage (any pattern kind): the legal full day it pays for
+    # (8.4 / 8 by the pattern; stage 8 uses each week's own type). Hours beyond it in a
+    # day were unpaid → claimed in full in overtime (user decisions 09.12 + 20.12.2026).
     daily_pay_covers_hours: Decimal | None = None
-    # Daily / per-shift wage: no day length holds a strict majority of the pattern's days,
-    # so the pattern average was used instead of the regular day (user, 10.12.2026)
+    # Cases calculated before 20.12.2026 only (the regular-day rule of 10.12.2026 was
+    # replaced by the legal full day): the pattern average was used. Now always False.
     no_regular_day: bool = False
     # Display only (the results' calculation drawer): the hours the input was divided by,
-    # the hours of a day's pay, how they were chosen ("regular" | "average" |
-    # "no_regular_day" | "full_day" for daily / per-shift, else the salary type) and the
+    # the hours of a day's pay, how they were chosen ("full_day" | "longest_day" | "average" |
+    # "average_paid" for daily / per-shift, "hourly_full_day" | "hourly_longest_day" for
+    # hourly, else the salary type) and the
     # pattern's day lengths [[net hours, number of days], ...] (daily / per-shift).
     salary_unit_hours: Decimal = Decimal("0")
     salary_day_hours: Decimal = Decimal("0")
@@ -842,6 +853,11 @@ class SeveranceData:
     # Eligibility
     eligible: bool = False
     ineligible_reason: str | None = None
+    # Fired after 11+ months: the §3 presumption completed the first year (user, 17.12.2026)
+    section_3_presumption: bool = False
+    # Less than the minimum year (general rule, 12 months): only the pension order's severance
+    # contributions are claimed, as in PATH C (user, 20.12.2026)
+    contributions_only: bool = False
 
     # Path & Status
     termination_reason: TerminationReason | None = None
@@ -994,7 +1010,7 @@ class RecreationResult:
     entitled: bool = False  # Whether employee met waiting period (1 year)
     not_entitled_reason: str | None = None  # Reason if entitled=False
 
-    industry: str = ""  # general | construction | agriculture | cleaning | metal | wood | wood_large | garages | gardening | halls
+    industry: str = ""  # general | construction | agriculture | cleaning | metal | wood | wood_large | metal_large | garages | gardening | halls
     industry_fallback_used: bool = False  # True if industry not found and fell back to general
     seniority_basis: str = "industry"  # "industry" | "employer" (settings.json recreation_config)
 
@@ -1002,6 +1018,13 @@ class RecreationResult:
 
     grand_total_days: Decimal = Decimal("0")  # Total days (no rounding)
     grand_total_value: Decimal = Decimal("0")  # Total value in NIS (round only in display)
+
+    # Fired after 11+ months: the waiting year was waived (§3 presumption, toggle; 17.12.2026)
+    near_year_presumption: bool = False
+    # Agriculture/gardening §32(ד): temporary worker's share of the wage in the first months
+    temp_months_end: date | None = None
+    temp_pay_months: list[HolidayTempPayMonth] = field(default_factory=list)
+    temp_pay_total: Decimal = Decimal("0")
 
 
 @dataclass
@@ -1107,7 +1130,13 @@ class PensionMonthData:
     travel_addition: Decimal = Decimal("0")  # travel_base × 5%
     seniority_bonus_base: Decimal = Decimal("0")  # seniority bonus due for the month
     seniority_bonus_addition: Decimal = Decimal("0")  # × 7.5% (§9(b)(1), user 11.12.2026)
-    month_value: Decimal = Decimal("0")  # base_value + the additions
+    # §Waiting Period / §Age (user 17.12.2026): share of the month's employed days that are
+    # entitled (0 in the waiting period or under age, partial in the boundary month), and the
+    # share paid at the industry order's 6% (agriculture, gardening, metal, garages, first 6 months)
+    eligible_fraction: Decimal = Decimal("1")
+    first_months_share: Decimal = Decimal("0")
+    wage_ceiling: Decimal | None = None  # general order: the average wage, when it capped the insured wage
+    month_value: Decimal = Decimal("0")  # base_value + the additions (both already × eligible_fraction)
 
 
 @dataclass
@@ -1115,6 +1144,10 @@ class PensionResult:
     """Pension calculation result."""
     entitled: bool = True
     industry: str = ""
+    insured_at_start: bool = False           # §Waiting Period input
+    waiting_end: date | None = None          # None = no waiting period (day-one industry or insured)
+    age_from: date | None = None             # None = no age condition
+    first_months_end: date | None = None     # 6% by the industry order until this day
     months: list[PensionMonthData] = field(default_factory=list)
     grand_total_value: Decimal = Decimal("0")
 

@@ -29,11 +29,16 @@ _NOT_CALC = {
     "__init__.py",  # program version only
     "calc_fingerprint.py",
     "_calc_fingerprint.py",
+    "case_folder.py",
+    "case_folder_api.py",
+    "case_locks.py",
+    "case_sync.py",
     "case_transfer.py",
     "cases.py",
     "matters.py",
     "preferences.py",
     "updates.py",
+    "source_backup.py",
     "winpaths.py",
 }
 _NOT_CALC_DIRS = {"export", "__pycache__"}

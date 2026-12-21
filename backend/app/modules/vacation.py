@@ -22,6 +22,7 @@ from ..ssot import (
     EmploymentPeriod,
     WorkPattern,
     PeriodMonthRecord,
+    SalaryType,
     SeniorityTotals,
 )
 
@@ -69,6 +70,12 @@ VACATION_DAYS_TABLES: dict[str, list[tuple[int, int, int, int]]] = {
         (6, 8, 19, 19), (9, 999, 26, 26),
     ],
     "wood_large": [
+        (1, 2, 12, 12), (3, 4, 13, 13), (5, 5, 14, 14),
+        (6, 8, 19, 19), (9, 999, 26, 26),
+    ],
+    # Metal >20 workers: order 1979 (CA 7052/78, Y.P. 1640) §3, work days, one column
+    # (user 20.12.2026, Nevo)
+    "metal_large": [
         (1, 2, 12, 12), (3, 4, 13, 13), (5, 5, 14, 14),
         (6, 8, 19, 19), (9, 999, 26, 26),
     ],
@@ -552,6 +559,30 @@ def _compute_avg_daily_salary(
     return Decimal("0")
 
 
+# Annual Leave Law §3(ב)-(ג): work days that give the full vacation of a year
+LAW_FULL_YEAR_DAYS = 200   # the relationship lasted the whole year
+LAW_PART_YEAR_DAYS = 240   # the relationship lasted part of the year
+
+
+def _termination_daily_salary(period_month_records: list[PeriodMonthRecord]) -> Decimal:
+    """The daily vacation pay had the worker gone on vacation on his last day (§13 → §10):
+    a monthly-paid worker = the daily salary of the last month (§10(ב)(1)); any other = the
+    average daily salary of the last three months worked (the quarter before, §10(ב)(2)),
+    weighted by work days."""
+    worked = [p for p in period_month_records if p.salary_daily and (p.work_days_count or 0) > 0]
+    if not worked:
+        return Decimal("0")
+    months = sorted({p.month for p in worked})
+    last = months[-1]
+    last_recs = [p for p in worked if p.month == last]
+    if all(p.salary_input_type == SalaryType.MONTHLY for p in last_recs):
+        use = last_recs
+    else:
+        use = [p for p in worked if p.month in months[-3:]]
+    days = sum((Decimal(str(p.work_days_count)) for p in use), Decimal("0"))
+    return sum((p.salary_daily * Decimal(str(p.work_days_count)) for p in use), Decimal("0")) / days
+
+
 def compute_vacation(
     employment_periods: list[EmploymentPeriod],
     work_patterns: list[WorkPattern],
@@ -600,6 +631,7 @@ def compute_vacation(
     defendant_months_before_year = 0
     employer_months_before_year = 0
     resets = sorted(employer_resets or [])
+    termination_daily = _termination_daily_salary(period_month_records)
 
     for year in range(emp_start.year, emp_end.year + 1):
         jan1 = date(year, 1, 1)
@@ -706,13 +738,15 @@ def compute_vacation(
             year, year_start, year_end, work_patterns, employment_periods
         )
 
-        if full_year_days > 0:
-            partial_fraction = Decimal(str(actual_days)) / Decimal(str(full_year_days))
-        else:
-            partial_fraction = Decimal("1")
-
-        if not is_partial:
-            partial_fraction = None  # None means full year
+        # Annual Leave Law §3(ב)-(ג) (user decision 17.12.2026, "לפי החוק"): the employment
+        # relationship lasted the whole year (a break inside it is unpaid leave) → 200 work days
+        # give the full days, fewer a share of days ÷ 200; only part of the year → 240.
+        threshold = LAW_FULL_YEAR_DAYS if (year_start == jan1 and year_end == dec31) else LAW_PART_YEAR_DAYS
+        law_fraction = (Decimal("1") if actual_days >= threshold
+                        else Decimal(actual_days) / Decimal(threshold))
+        partial_fraction = law_fraction if (is_partial or law_fraction < 1) else None
+        if partial_fraction is not None:
+            is_partial = True
 
         # Seniority change inside the year (user decision 11.12.2026, §Seniority Change Within a
         # Year): the year is split where the seniority rises (12 more months worked) or restarts
@@ -749,13 +783,16 @@ def compute_vacation(
                         fraction=w * share, weighted_base_days=base, entitled_days=base * w * share,
                     ))
 
-        # Compute entitled days
+        # Compute entitled days; a proportional share drops the part of a day (§3(ב)(2), (ג)(2):
+        # "חלק של יום חופשה לא יובא במנין")
         entitled_days = weighted_base_days * (partial_fraction if partial_fraction else Decimal("1"))
+        if partial_fraction is not None and partial_fraction < 1:
+            entitled_days = Decimal(int(entitled_days))
 
-        # Compute average daily salary
-        avg_daily_salary = _compute_avg_daily_salary(
-            year, year_start, year_end, period_month_records
-        )
+        # Redemption (§13, user decision 17.12.2026): every unused day is worth the vacation pay
+        # due had the worker gone on vacation on the day he stopped working: the daily salary at
+        # termination, for every year
+        avg_daily_salary = termination_daily
 
         # Compute year value
         year_value = entitled_days * avg_daily_salary
@@ -769,7 +806,7 @@ def compute_vacation(
             partial_fraction=partial_fraction,
             partial_description=(
                 f"{_compute_partial_description(year, year_start, year_end)}: "
-                f"{actual_days} ימי עבודה מתוך {round(full_year_days, 1):g} בשנה מלאה"
+                f"{actual_days} ימי עבודה (מלוא החופשה מ-{threshold} ימים)"
                 if is_partial else ""
             ),
             seniority_years=seniority_years,

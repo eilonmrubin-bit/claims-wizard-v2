@@ -30,8 +30,11 @@ call poetry run pyinstaller --noconfirm --clean --onefile --noconsole ^
   --add-data "%~dp0backend\data\holiday_times;data\holiday_times" ^
   --add-data "%~dp0backend\data\travel_allowance;data\travel_allowance" ^
   --add-data "%~dp0backend\data\meal_allowance;data\meal_allowance" ^
+  --add-data "%~dp0backend\data\official_sources;data\official_sources" ^
   --add-data "%~dp0backend\app\export\templates;app\export\templates" ^
+  --add-data "%~dp0questionnaire;questionnaire" ^
   --hidden-import app._calc_fingerprint ^
+  --hidden-import olefile ^
   --collect-submodules uvicorn ^
   --collect-data astral ^
   launcher.py || goto :error

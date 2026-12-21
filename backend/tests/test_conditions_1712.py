@@ -1,0 +1,107 @@
+"""Conditions decided by the user 16-17.12.2026 (audit of the calc skills against the laws,
+the orders and Nevo): vacation by the Annual Leave Law, holidays on a non-work day,
+agriculture/gardening recreation, and dismissal after 11 months."""
+
+from datetime import date
+from decimal import Decimal as D
+
+from tests.test_golden_rules import amounts, near, run
+
+THREE_DAYS = [0, 1, 2]  # Sun–Tue
+
+
+def test_vacation_full_year_under_200_days_is_proportional():
+    # 2024 whole year, Sun–Tue: 158 work days < 200 → 12 × 158/200 = 9.48 → 9 whole days
+    s = run(date(2023, 1, 1), date(2024, 12, 31), days=THREE_DAYS, filing=date(2025, 6, 1))
+    y = next(y for y in s.rights_results.vacation.years if y.year == 2024)
+    assert y.partial_fraction == D(158) / D(200) and y.entitled_days == 9
+
+
+def test_vacation_full_year_200_days_or_more_is_full():
+    s = run(date(2023, 1, 1), date(2024, 12, 31), filing=date(2025, 6, 1))
+    y = next(y for y in s.rights_results.vacation.years if y.year == 2024)
+    assert y.partial_fraction is None and y.entitled_days == 12
+
+
+def test_vacation_redeemed_at_the_wage_on_termination():
+    # monthly 10,000 in 2023, 12,000 in 2024: every year's days at 2024's daily salary
+    sal = [(date(2023, 1, 1), date(2023, 12, 31), 10000, "monthly"),
+           (date(2024, 1, 1), date(2024, 12, 31), 12000, "monthly")]
+    s = run(date(2023, 1, 1), date(2024, 12, 31), salaries=sal, filing=date(2025, 6, 1))
+    vals = {y.year: y.avg_daily_salary for y in s.rights_results.vacation.years}
+    assert vals[2023] == vals[2024] and vals[2024] > 0
+    last = [p for p in s.period_month_records if p.month == (2024, 12)][0]
+    assert near(vals[2024], last.salary_daily)
+
+
+def test_holiday_on_a_fixed_day_off_not_paid():
+    # Sun–Tue worker, 2024: of the 7 Sun–Thu holidays only those on Sun–Tue are paid
+    s = run(date(2024, 1, 1), date(2024, 12, 31), days=THREE_DAYS, filing=date(2025, 6, 1))
+    hs = [h for y in s.rights_results.holidays.per_year for h in y.holidays]
+    paid = [h for h in hs if h.entitled]
+    assert paid and all(h.gregorian_date.weekday() in (6, 0, 1) for h in paid)
+    assert any(h.exclude_reason == "חג שחל ביום שאינו יום עבודה לפי הדפוס" for h in hs)
+
+
+def test_agriculture_holiday_on_a_day_off_still_paid():
+    s = run(date(2024, 1, 1), date(2024, 12, 31), days=THREE_DAYS, filing=date(2025, 6, 1),
+            industry="agriculture")
+    hs = [h for y in s.rights_results.holidays.per_year for h in y.holidays]
+    assert not any(h.exclude_reason == "חג שחל ביום שאינו יום עבודה לפי הדפוס" for h in hs)
+
+
+def test_agriculture_recreation_temporary_months_then_no_waiting_year():
+    # 10 months: months 1–6 at 3% of the wage, months 7–10 = 4/12 of year 1's days
+    s = run(date(2024, 1, 1), date(2024, 10, 31), amount=10000, stype="monthly",
+            filing=date(2025, 6, 1), industry="agriculture")
+    rc = s.rights_results.recreation
+    assert rc.entitled and len(rc.temp_pay_months) == 6
+    assert near(rc.temp_pay_total, D(10000) * D("0.03") * 6)
+    y1 = rc.years[0]
+    assert y1.year_start == date(2024, 7, 1) and y1.partial_fraction == D(4) / D(12)
+
+
+def test_agriculture_recreation_four_months_only_temporary_pay():
+    s = run(date(2024, 1, 1), date(2024, 4, 30), amount=10000, stype="monthly",
+            filing=date(2025, 6, 1), industry="agriculture")
+    rc = s.rights_results.recreation
+    assert rc.entitled and not rc.years and near(rc.grand_total_value, 1200)
+
+
+NEAR = dict(start=date(2024, 1, 1), end=date(2024, 11, 30), amount=10000, stype="monthly",
+            filing=date(2025, 6, 1))
+
+
+def test_fired_after_eleven_months_recreation_by_default():
+    s = run(**NEAR, term="fired")
+    rc = s.rights_results.recreation
+    assert rc.entitled and rc.near_year_presumption
+    assert rc.years[0].partial_fraction == D(11) / D(12)
+
+
+def test_near_year_recreation_toggle_off():
+    s = run(**NEAR, term="fired", rsi={"near_year_dismissal": {"recreation": False}})
+    assert not s.rights_results.recreation.entitled
+
+
+def test_resigned_after_eleven_months_no_recreation():
+    assert not run(**NEAR, term="resigned").rights_results.recreation.entitled
+
+
+def test_metal_more_than_20_workers_is_metal_large():
+    from app.main import _effective_industry
+    assert _effective_industry({"industry": "metal"}) == "metal"
+    assert _effective_industry({"industry": "metal", "right_specific_inputs": {
+        "industry": {"employer_size": "large"}}}) == "metal_large"
+    assert _effective_industry({"industry": "wood", "right_specific_inputs": {
+        "industry": {"employer_size": "large"}}}) == "wood"
+
+
+def test_legal_notes_only_where_applied():
+    from app.export.legal_notes import notes_for, SECTION_3, HOLIDAY_DAY_OFF
+    s = {"input": {"industry": "general", "termination_reason": "fired"},
+         "rights_results": {"severance": {"section_3_presumption": True}, "holidays": {"per_year": []}}}
+    assert SECTION_3 in notes_for("severance", s)
+    assert HOLIDAY_DAY_OFF not in notes_for("holidays", s)
+    s["input"]["industry"] = "construction"
+    assert any("68394-12-24" in n for n in notes_for("pension", s))

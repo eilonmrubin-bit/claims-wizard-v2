@@ -148,7 +148,7 @@ export default function SalarySection({
                     style={{ minWidth: 150 }}
                     aria-label="שעות ליום לחישוב שכר שעתי"
                   >
-                    <Select.Option value="regular">יום עבודה רגיל</Select.Option>
+                    <Select.Option value="regular">יום עבודה מלא</Select.Option>
                     <Select.Option value="average">ממוצע הדפוס</Select.Option>
                   </Select>
                 </Space>
