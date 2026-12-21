@@ -70,6 +70,14 @@ def number_docs(docs: list[Doc]) -> list[Doc]:
     return docs
 
 
+def group_title(docs: list[Doc], group: str) -> str:
+    """The group's heading; without health insurance in the case (a non-resident) it is left out of
+    the title too (user, 21.12.2026)."""
+    if group == "social_security" and not any(d.key == "health_law" for d in docs):
+        return "הוראות הביטוח הלאומי"
+    return GROUP_TITLES.get(group, "")
+
+
 def group_number(docs: list[Doc], group: str) -> int | None:
     for d in docs:
         if d.group == group:

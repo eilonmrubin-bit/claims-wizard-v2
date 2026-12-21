@@ -16,7 +16,7 @@ from openpyxl.worksheet.pagebreak import Break
 
 from .layout import A_RIGHT, F_BOLD, F_BODY, F_LINK, F_NOTE, F_TITLE, Ctx, setup_print
 from .net_gross import pct
-from .normative_sources import GROUP_TITLES, Doc, claim_years, group_number, year_refs
+from .normative_sources import Doc, claim_years, group_number, group_title, year_refs
 
 SHEET = "מקורות לגילום"
 DATA = Path(__file__).parent.parent.parent / "data" / "official_sources"
@@ -170,7 +170,7 @@ def build_sources_sheet(wb, ctx: Ctx, rows, docs: list[Doc]) -> None:
     for d in docs:
         if d.group != group:
             group = d.group
-            _text(ws, r, f"{group_number(docs, group)}.  {GROUP_TITLES.get(group, '')}", F_BOLD)
+            _text(ws, r, f"{group_number(docs, group)}.  {group_title(docs, group)}", F_BOLD)
             r += 1
         line = f"{d.no}  {d.title}"
         _text(ws, r, line, F_BODY, _lines_height(line))
@@ -218,7 +218,7 @@ def build_sources_sheet(wb, ctx: Ctx, rows, docs: list[Doc]) -> None:
         if d.group != group:
             group = d.group
             ws.row_breaks.append(Break(id=r - 1))
-            _text(ws, r, f"מקור {group_number(docs, group)} – {GROUP_TITLES.get(group, '')}", F_TITLE, 24)
+            _text(ws, r, f"מקור {group_number(docs, group)} – {group_title(docs, group)}", F_TITLE, 24)
             r += 2
         r = _doc(ws, r, d)
     ws.print_area = f"A1:H{r}"

@@ -288,7 +288,7 @@ class TestCreditPointsPerCase:
         item, src = self._texts({"worker_status": "resident", "residency": "resident"})
         assert "שתי נקודות לפי סעיף 34" in item
         assert "בחישוב המס של יחיד שהיה תושב ישראל בשנת המס יובאו בחשבון שתי נקודות זיכוי." in src
-        assert "חוק ביטוח בריאות ממלכתי" in src
+        assert "חוק ביטוח בריאות ממלכתי" in src and "2.  הוראות הביטוח הלאומי וביטוח הבריאות" in src
 
     def test_tax_rates_and_ni_law_always_attached(self):
         _, src = self._texts({})
@@ -308,7 +308,9 @@ class TestSourcesNumbering:
         s = _net_ssot({"worker_status": "foreign_other"})
         _, wb = _export_excel(s)
         src = [c.value for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
-        assert "1.  הוראות מס הכנסה" in src and "2.  הוראות הביטוח הלאומי וביטוח הבריאות" in src
+        assert "1.  הוראות מס הכנסה" in src and "2.  הוראות הביטוח הלאומי" in src
+        # no health insurance for a non-resident: not in the title, no health law (user, 21.12.2026)
+        assert not any("ביטוח הבריאות" in t or "חוק ביטוח בריאות ממלכתי" in t for t in src)
         heads = [t for t in src if t.startswith("מקור 1") and " – " in t]
         assert heads[0] == "מקור 1 – הוראות מס הכנסה"
         assert heads[1].startswith("מקור 1א – פקודת מס הכנסה")
@@ -334,4 +336,7 @@ class TestSourcesNumbering:
         texts = [c.value for row in wb["גילום נטו לברוטו"].iter_rows() for c in row if isinstance(c.value, str)]
         assert any(t.startswith("[1]") and "מקורות 1א" in t for t in texts)
         assert any(t.startswith("[2]") and "מקורות 1א–1ד" in t for t in texts)  # a run of sources as a range
-        assert any(t.startswith("[4]") and "בלשונית \"מקורות לגילום\"" in t and "2א" in t for t in texts)
+        assert any(t.startswith("[3]") and "בלשונית \"מקורות לגילום\"" in t and "2א" in t for t in texts)
+        # only this case's notes: a non-resident without the pension share has no health / pension notes
+        notes = [t for t in texts if t.startswith("[")]
+        assert len(notes) == 3 and not any("ביטוח בריאות ממלכתי" in t or "45א" in t for t in notes)
