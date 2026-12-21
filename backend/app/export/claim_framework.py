@@ -326,7 +326,8 @@ class FrameworkSections:
         else:
             src = ("צו ההרחבה לביטוח פנסיוני מקיף במשק, כפי שתוקן בצו ההרחבה בדבר הגדלת "
                    "ההפרשות לביטוח פנסיוני במשק")
-        return f"על פי {src}, היה על הנתבעת להפריש עבור התובע לתגמולים {rate_txt} משכרו."
+        start_txt = "" if ind == "construction" else self._fw_pension_start(ind)
+        return f"על פי {src}, היה על הנתבעת להפריש עבור התובע לתגמולים {rate_txt} משכרו{start_txt}."
 
     def _fw_training_fund(self, ind: str) -> str:
         c = self.c

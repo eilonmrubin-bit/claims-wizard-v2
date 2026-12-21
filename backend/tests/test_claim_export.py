@@ -247,10 +247,12 @@ class TestClaimExport:
                                      claim_document={"work_permit": "with", "payslips": "received"}))
         paras = _paragraphs(xml)
         assert any(p.startswith('מעיון בדו"חות אגף המת"ש') for p in paras)
-        # the shown number is the salary paragraph's place among the numbered paragraphs
+        # the shown number is the place of the paragraph that says no premium was paid ("מעבר לשכר
+        # הנ\"ל", user 21.12.2026), else the salary paragraph's, among the numbered paragraphs
         numbered = [_paragraphs(p)[0] for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)
                     if re.search(r'<w:ilvl w:val="0" ?/>\s*<w:numId w:val="1" ?/>', p)]
-        n = next(k for k, p in enumerate(numbered, 1) if p.startswith("בפועל, השתכר"))
+        n = next((k for k, p in enumerate(numbered, 1) if p.startswith('מעבר לשכר הנ"ל')), None) or \
+            next(k for k, p in enumerate(numbered, 1) if p.startswith("בפועל, השתכר"))
         assert f"כמפורט בסעיף {n} לעיל, שילמה הנתבעת לתובע שכר ללא תוספת" in _text(xml)
         assert "REF _RefSalaryParagraph" in xml
 

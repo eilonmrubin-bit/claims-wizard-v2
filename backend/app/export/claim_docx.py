@@ -3751,8 +3751,12 @@ class Builder(PeriodSections, FrameworkSections):
             blocks = dd.blocks
             heads = ("בפועל, השתכר", "תנאי עבודתו של התובע השתנו", "שכרו של התובע", "שכרו היומי של התובע",
                      "שכרו השעתי של התובע", "שכרו החודשי של התובע")
-            target = next((b for b in blocks[blocks.index(start) + 1: blocks.index(end)]
-                           if b.tag == q("p") and ptext(b).strip().startswith(heads)), None)
+            facts = [b for b in blocks[blocks.index(start) + 1: blocks.index(end)] if b.tag == q("p")]
+            # the paragraph that says no premium was paid, when there is one (user, 21.12.2026:
+            # the reference follows the substance, not a fixed paragraph), else the salary paragraph
+            target = next((b for b in facts if ptext(b).strip().startswith('מעבר לשכר הנ"ל')
+                           and level0_number(b) is not None), None) or \
+                next((b for b in facts if ptext(b).strip().startswith(heads)), None)
             r0 = next(r for r in runs(p) if (r.findtext(q("t")) or "").startswith("כאמור שילמה הנתבעת"))
             new = self.ref_runs(target, "_RefSalaryParagraph", "9101", r0.find(q("rPr")))
             if new:
