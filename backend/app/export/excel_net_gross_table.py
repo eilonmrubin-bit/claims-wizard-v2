@@ -229,8 +229,10 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
             "taxed": taxed, "top_stage": top_stage, "top_rate": top_rate,
             # for the paragraph above the table: the rate's terms and the deductions in the top stretch
             "why": why if not why.startswith("(") else "",
-            "top_ded": ([("מס הכנסה", tax_top)] if taxed else []) + [("ביטוח לאומי", add * ni_m)]
-            + ([("ביטוח בריאות", add * h_m)] if resident else []) + ([("חלק העובד בפנסיה", add * p)] if p else [])}
+            "low_ded": [("מ\"ה", tax_lower), ("ב\"ל", ni_L)] + ([("בריאות", h_L)] if row.health else [])
+            + ([("פנסיה", pen_L)] if row.employee_pension else []),
+            "top_ded": ([("מ\"ה", tax_top)] if taxed else []) + [("ב\"ל", add * ni_m)]
+            + ([("בריאות", add * h_m)] if resident else []) + ([("פנסיה", add * p)] if p else [])}
     return out, nums
 
 

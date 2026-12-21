@@ -64,46 +64,52 @@ COUNT_WORDS = {1: "את מדרגת המס הראשונה", 2: "את שתי מד�
                4: "את ארבע מדרגות המס הראשונות", 5: "את חמש מדרגות המס הראשונות", 6: "את שש מדרגות המס הראשונות"}
 
 
-def top_sentence(nums) -> str:
-    """The gross and the deductions of the top bracket, in amounts (user, 21.12.2026: the tax to be
-    deducted, not the rate)."""
-    per, add, parts = nums["per"], nums["add"], nums["top_ded"]
-    why = f" ({nums['why']})" if nums.get("why") else ""
-    names = [f"{x:,.2f} ₪ {n}" for n, x in parts]
-    listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " ו-" + names[-1]
-    return (f"מכל שקל ברוטו במדרגה העליונה נותרים לתובע {per * 100:.2f}% נטו{why}, ולכן שכר הברוטו במדרגה זו "
-            f"הוא {add:,.2f} ₪ ({nums['rest']:,.2f} ₪ ÷ {per * 100:.2f}%), וסכום הניכויים המחויבים בה הוא "
-            f"{sum(x for _, x in parts):,.2f} ₪ ({listed}). ")
+def _amounts(parts) -> str:
+    """"1,035.60 ₪ מ"ה ו-27.84 ₪ ב"ל" (zero amounts left out)."""
+    names = [f"{x:,.2f} ₪ {n}" for n, x in parts if round(x, 2)]
+    if not names:
+        return ""
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " ו-" + names[-1]
 
 
-def period_paragraph(row, nums, rates_list: str) -> str:
-    """The paragraph above a period's table, in the user's wording (21.12.2026): it opens with the net paid
-    a month and ends with the gross found; the net takes in whole the brackets below the top one, so their
-    deductions are known, and the wage in the top bracket is drawn from the rest of the net."""
-    low, top, rest = nums["L"], nums["top_rate"], nums["rest"]
-    head = f"שכר הנטו החודשי ששולם לתובע בתקופה זו הוא {row.net_month:,.2f} ₪. "
-    sum_txt = f" ({low:,.2f} ₪ + {nums['add']:,.2f} ₪)" if low > 0 else ""
-    tail = (f"בהתאם לכך, שכרו החודשי ברוטו של התובע בתקופה זו הוא {nums['gross']:,.2f} ₪{sum_txt}, והוא עובר "
-            f"{'במדרגות המס של' if ' ו-' in rates_list else 'במדרגת המס של'} {rates_list}, הכל כמפורט בטבלה שלהלן.")
+def _short(text: str) -> str:
+    return text.replace("מס הכנסה", 'מ"ה').replace("ביטוח לאומי", 'ב"ל').replace("ביטוח בריאות", "בריאות") \
+        .replace("חלק העובד בפנסיה", "פנסיה")
+
+
+def period_paragraph(row, nums) -> list[tuple[str, bool]]:
+    """The paragraph above a period's table, in the user's final wording (21.12.2026): four lines, the net
+    paid first and the gross found last (both bold + underlined); the net takes in whole the brackets below
+    the top one, whose deductions are known; the rest of the net is converted in the top bracket."""
+    low, top, rest, add, per = nums["L"], nums["top_rate"], nums["rest"], nums["add"], nums["per"]
+    why = f" ({_short(nums['why'])})" if nums.get("why") else ""
+    top_ded = sum(x for _, x in nums["top_ded"])
+    out = [("שכר הנטו", True), (" החודשי ששולם לתובע בתקופה זו הוא ", False), (f"{row.net_month:,.2f} ₪", True), (".\n", False)]
     if low <= 0:
-        return head + (f"כל שכר התובע נמצא במדרגת מס אחת ({top * 100:g}%), ולכן השכר ברוטו מחולץ ישירות "
-                       f"מהשכר נטו. ") + tail
-    full = [b for b in row.brackets if b.get("high") is not None and b["high"] / 12 <= low + 0.005]
-    end = full[-1] if full else None
-    if end is not None and abs(end["high"] / 12 - low) < 0.005 and len(full) in COUNT_WORDS:
-        what = COUNT_WORDS[len(full)]
-        these = "מדרגה זו" if len(full) == 1 else "מדרגות אלה"
-        why = f", שהוא סוף מדרגת ה-{end['rate'] * 100:g}% בשנת המס {row.tax_year}"  # no annual ÷ 12 (user, 21.12.2026)
-    else:  # the segment starts at an NI threshold inside a tax bracket
-        what, these, why = "את מדרגות הניכויים הראשונות", "מדרגות אלה", ""
-    which = what[3:]  # without "את "
-    return head + (
-        f"גובה שכר זה כולל בתוכו ובולע, בבירור, {what} (עד לשיעור הכנסה של {low:,.2f} ₪ ברוטו{why}), "
-        f"ולכן מלוא המס והניכויים החלים על {these} ידועים. לשם השלמת תהליך הגילום יש לחלץ את סכום ניכויי המס "
-        f"המחויבים משכר התובע ברוטו במדרגת המס העליונה ({top * 100:g}%) שמעבר לשכר של {low:,.2f} ₪, ובעזרתו את "
-        f"שכר התובע ברוטו. לשם כך מחושבת תחילה יתרת הנטו, קרי ההפרש שבין מלוא שכר הנטו ששולם לתובע בפועל לבין "
-        f"ערכי הנטו שנגזרו משכר הברוטו של {which} ({nums['net_L']:,.2f} ₪ נטו מתוך {low:,.2f} ₪ ברוטו), ובסך הכל "
-        f"{rest:,.2f} ₪. ") + top_sentence(nums) + tail
+        out.append((f"שכר זה נמצא כולו במדרגת המס הראשונה ({top * 100:g}%), שבה נותרים מכל שקל ברוטו "
+                    f"{per * 100:.2f}% נטו{why} ועל כן שכר הברוטו הוא {add:,.2f} ₪ ({rest:,.2f} ₪ ÷ {per * 100:.2f}%), "
+                    f"והניכויים המחויבים בו הם בשיעור של {top_ded:,.2f} ₪ ({_amounts(nums['top_ded'])}).\n", False))
+        sum_txt = ""
+    else:
+        full = [b for b in row.brackets if b.get("high") is not None and b["high"] / 12 <= low + 0.005]
+        end = full[-1] if full else None
+        if end is not None and abs(end["high"] / 12 - low) < 0.005 and len(full) in COUNT_WORDS:
+            what, them = COUNT_WORDS[len(full)], ("בה" if len(full) == 1 else "בהן")
+            src = f", סוף מדרגת ה-{end['rate'] * 100:g}% בשנת המס {row.tax_year}"
+        else:  # the segment starts at an NI threshold inside a tax bracket
+            what, them, src = "את מדרגות הניכויים הראשונות", "בהן", ""
+        low_ded = _amounts(nums["low_ded"])
+        out.append((f"שכר זה בולע, בבירור, {what} (עד {low:,.2f} ₪ ברוטו{src}), אשר הניכויים {them} ידועים ומותירים "
+                    f"(מתוך {low:,.2f} ₪) לאחר ניכויים סך של {nums['net_L']:,.2f} ₪ נטו"
+                    + (f" ({low_ded})" if low_ded else "") + ".\n", False))
+        out.append((f"יתרת הנטו משכר התובע: {rest:,.2f} ₪ ({row.net_month:,.2f} ₪ - {nums['net_L']:,.2f} ₪), שייכת "
+                    f"למדרגת המס העליונה ({top * 100:g}%), שבה נותרים מכל שקל ברוטו {per * 100:.2f}% נטו{why} ועל כן "
+                    f"שכר הברוטו במדרגה זו הוא {add:,.2f} ₪ ({rest:,.2f} ₪ ÷ {per * 100:.2f}%), והניכויים המחויבים בה "
+                    f"הם בשיעור של {top_ded:,.2f} ₪ ({_amounts(nums['top_ded'])}).\n", False))
+        sum_txt = f" ({low:,.2f} ₪ + {add:,.2f} ₪)"
+    out += [("בהתאם לכך, ", False), ("שכרו החודשי ברוטו", True), (" של התובע בתקופה זו הוא ", False), (f"{nums['gross']:,.2f} ₪", True),
+            (f"{sum_txt}, הכל כמפורט בטבלה שלהלן.", False)]
+    return out
 
 
 ROMAN = ("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x")
@@ -248,6 +254,8 @@ LETTERS = ("א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י", "יא", "
            "כ")
 R_TAX, R_POINTS, R_PCREDIT, R_NI, R_HEALTH, R_PENSION = (f"[{i}]" for i in range(1, len(LEGAL_NOTES) + 1))
 
+_IF_BODY = InlineFont(rFont=FONT_NAME, sz=F_BODY.sz)
+_IF_EMPH = InlineFont(rFont=FONT_NAME, sz=F_BODY.sz, b=True, u="single")
 _IF_CALC = InlineFont(rFont=FONT_NAME, sz=10)
 _IF_SRC = InlineFont(rFont=FONT_NAME, sz=9, i=True, color="666666")
 F_HEADING = Font(name=FONT_NAME, size=12, bold=True, underline="single")
@@ -452,12 +460,12 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
                "pension": f"{R_PENSION}; הנחה iii לעיל"}
         # The derivation table in the user's layout (20.12.2026), see excel_net_gross_table
         lines, nums = lines_of(row, seg, src)
-        lower = row.brackets[:-1]
-        # one short paragraph (user, 20.12.2026: "תמצית ההסבר")
-        rl = [f"{b['rate'] * 100:g}%" for b in row.brackets]
-        rates_list = (", ".join(rl[:-1]) + " ו-" + rl[-1]) if len(rl) > 1 else rl[0]
-        general = period_paragraph(row, nums, rates_list)
+        # the paragraph above the table, four lines (user, 21.12.2026)
+        parts = period_paragraph(row, nums)
+        general = "".join(t for t, _ in parts)
         _text_row(ws, r, general, F_BODY, _height(general) + 10)
+        # the net and gross amounts bold and underlined (user, 21.12.2026)
+        ws.cell(r, 1).value = CellRichText([TextBlock(_IF_EMPH if em else _IF_BODY, t) for t, em in parts])
         r += 1
         # no separate income-tax / NI paragraphs: they repeated the rates tables above (user, 20.12.2026)
         r, at = write_table(ws, r, lines, nums, LETTERS, NOTE_COL, "מקור הנתונים",
