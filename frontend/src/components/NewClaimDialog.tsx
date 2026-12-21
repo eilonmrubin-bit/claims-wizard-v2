@@ -1,21 +1,22 @@
 /**
- * "עריכת תביעה חדשה": what "לקוח חדש" on the home screen opens (user's plan, 21.12.2026).
- * Step 1 (choose): the questionnaire the client is opened from. Source א: ready questionnaires
- * the staffer saved to the Drive folder, the longest waiting first (recommended). Source ב: a
- * questionnaire the user has: a file, a pasted WhatsApp message, or one filled now. Or an empty
- * client, as before.
+ * "עריכת תביעה חדשה": what "לקוח חדש" opens. The questionnaire is a separate project; the wizard only
+ * takes in the files it saves in the Drive folder (user, 21.12.2026), so there is one source.
+ * Step 1 (choose): ready questionnaires, the longest waiting first (recommended), those waiting for
+ * completion, and updates to clients already taken in. Or an empty client.
  * Step 2 (confirm): the wizard proposes the client's name, ID number and defendant from the
  * questionnaire; the user confirms or corrects them, and only then the client opens.
- * Backend: /questionnaires/inbox, /questionnaires/preview, /cases/import (details).
+ * Backend: /questionnaires/inbox, /questionnaires/preview, /cases/import (questionnaire_file).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button, Collapse, Empty, Input, Modal, message } from 'antd';
 import { FolderOutlined } from '@ant-design/icons';
 import { importCase } from '../app/caseTransfer';
 import { hub } from '../hub/api';
+import { sectionHelp } from '../helpTexts';
+import { HelpLabel } from './Help';
 import { questionnaireInbox } from './questionnaireInbox';
 import QuestionnaireSummary from './QuestionnaireSummary';
-import QuestionnaireForm from './QuestionnaireForm';
+import QuestionnaireUpdate from './QuestionnaireUpdate';
 import { useReadyQuestionnaires } from './useReadyQuestionnaires';
 import type { ClientDetails, InboxItem, Preview } from './questionnaireInbox';
 
@@ -34,22 +35,20 @@ export default function NewClaimDialog({ open, onClose, onOpenClient, onNewEmpty
   onOpenClient: (caseId: string) => void;
   onNewEmpty: () => void;
 }) {
-  const { ready, pending, folder, load } = useReadyQuestionnaires();
-  const [preview, setPreview] = useState<(Preview & { file?: string }) | null>(null);
+  const { ready, pending, updates, inLawPalace, invalid, folder, load } = useReadyQuestionnaires();
+  const [preview, setPreview] = useState<(Preview & { file: string }) | null>(null);
   const [details, setDetails] = useState<ClientDetails | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
-  const [pasting, setPasting] = useState('');
-  const [filling, setFilling] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
+  const [updating, setUpdating] = useState<InboxItem | null>(null);
   useEffect(() => { if (open) load(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const close = () => { setPreview(null); setDetails(null); setPasting(''); onClose(); };
-  const choose = async (key: string, source: { file: string } | { content: string }) => {
-    setBusy(key);
+  const close = () => { setPreview(null); setDetails(null); onClose(); };
+  const choose = async (file: string) => {
+    setBusy(file);
     try {
-      const p = await questionnaireInbox.preview(source);
-      setPreview({ ...p, file: 'file' in source ? source.file : undefined });
+      const p = await questionnaireInbox.preview(file);
+      setPreview({ ...p, file });
       setDetails(p.details);
     } catch (e) {
       message.error((e as Error).message);
@@ -60,7 +59,7 @@ export default function NewClaimDialog({ open, onClose, onOpenClient, onNewEmpty
     if (!preview || !details) return;
     setBusy('open');
     const { full_name: _full, ...fields } = details;
-    await importCase({ content: preview.content, questionnaire_file: preview.file, details: fields }, (caseId) => {
+    await importCase({ questionnaire_file: preview.file, details: fields }, (caseId) => {
       close();
       onOpenClient(caseId);
     });
@@ -72,20 +71,18 @@ export default function NewClaimDialog({ open, onClose, onOpenClient, onNewEmpty
       if (p) { await questionnaireInbox.setPath(p); load(); }
     } catch (e) { message.error((e as Error).message); }
   };
-  const readFile = async (f: File | undefined) => {
-    if (f) choose('local', { content: await f.text() });
-  };
-
   const row = (i: InboxItem, n: number, primary: boolean) => (
     <li key={i.file}>
       <span className="questionnaire-inbox-name">{i.name}{i.brief ? ` (${i.brief})` : ''}</span>
       {primary && n === 0 && ready.length > 1 && <span className="questionnaire-inbox-ready">מומלץ ראשון</span>}
       {!primary && i.stale && <span className="questionnaire-inbox-stale">{waitText(i.waiting_days)}</span>}
+      {i.handover && <span className="questionnaire-inbox-handover">להמשך אצל חנוך</span>}
       <span className="questionnaire-inbox-meta">
-        {primary ? `הושלם ב-${shownDate(i)}. ${waitText(i.waiting_days)}` : `${i.missing ? `חסרות ${i.missing} תשובות. ` : ''}${i.blocking.length ? 'יש דגל אדום.' : ''}`}
+        {primary ? `הושלם ב-${shownDate(i)}. ${waitText(i.waiting_days)}` : `${i.missing ? `חסרות ${i.missing} תשובות. ` : ''}${i.asleep === null ? '' : `נסרין הרדימה${i.asleep ? `, מחכים ל: ${i.asleep}` : ''}. `}${i.blocking.join(' ')}`}
+        {i.bad_answers.length > 0 && <span title={i.bad_answers.join('\n')}> {i.bad_answers.length === 1 ? 'תשובה אחת אינה' : `${i.bad_answers.length} תשובות אינן`} בתבנית של האשף.</span>}
       </span>
       <Button onClick={() => setViewing(i.file)}>סיכום בעברית</Button>
-      <Button type={primary ? 'primary' : 'default'} loading={busy === i.file} onClick={() => choose(i.file, { file: i.file })}>
+      <Button type={primary ? 'primary' : 'default'} loading={busy === i.file} onClick={() => choose(i.file)}>
         בחירה
       </Button>
     </li>
@@ -95,7 +92,7 @@ export default function NewClaimDialog({ open, onClose, onOpenClient, onNewEmpty
     <>
       <Modal
         open={open}
-        title="עריכת תביעה חדשה"
+        title={<HelpLabel text="עריכת תביעה חדשה" help={sectionHelp.questionnaire} />}
         footer={null}
         onCancel={close}
         destroyOnClose
@@ -104,7 +101,7 @@ export default function NewClaimDialog({ open, onClose, onOpenClient, onNewEmpty
         {!preview && (
           <>
             <div className="new-claim-banner">בוחרים את השאלון שממנו נפתח הלקוח. מומלץ להתחיל מהממתין הכי הרבה זמן.</div>
-            <h4 className="questionnaire-inbox-heading">א. מנסרין, מהדרייב: מוכנים להכנה ({ready.length})</h4>
+            <h4 className="questionnaire-inbox-heading">שאלונים מהדרייב: מוכנים להכנה ({ready.length})</h4>
             {(!folder.set || !folder.found) && (
               <p>
                 {folder.set ? 'תיקיית השאלונים לא נמצאת במחשב. יש לבדוק ש-Google Drive פועל.' : 'לא נמצאה בדרייב תיקייה בשם "תיקים חדשים להכנה".'}{' '}
@@ -125,27 +122,33 @@ export default function NewClaimDialog({ open, onClose, onOpenClient, onNewEmpty
                 }]}
               />
             )}
-            <h4 className="questionnaire-inbox-heading">ב. שאלון שנמצא אצלי</h4>
-            <p className="questionnaire-inbox-new">
-              <Button loading={busy === 'local'} onClick={() => fileInput.current?.click()}>בחירת קובץ שאלון מהמחשב</Button>
-              <Button onClick={() => setFilling(true)}>מילוי שאלון עכשיו עם הלקוח</Button>
-              <input ref={fileInput} type="file" accept=".txt,text/plain" hidden onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ''; }} />
-            </p>
-            <Collapse
-              ghost
-              items={[{
-                key: 'paste',
-                label: 'הדבקת שאלון מוואטסאפ',
-                children: (
-                  <>
-                    <Input.TextArea value={pasting} onChange={(e) => setPasting(e.target.value)} autoSize={{ minRows: 4, maxRows: 10 }} aria-label="תוכן השאלון" />
-                    <Button style={{ marginTop: 8 }} disabled={!pasting.includes('#שאלון:')} loading={busy === 'paste'} onClick={() => choose('paste', { content: pasting })}>
-                      המשך
-                    </Button>
-                  </>
-                ),
-              }]}
-            />
+            {updates.length > 0 && (
+              <>
+                <h4 className="questionnaire-inbox-heading">יש עדכון מנסרין ללקוח שכבר נקלט ({updates.length})</h4>
+                <ul className="questionnaire-inbox">
+                  {updates.map((i) => (
+                    <li key={i.file}>
+                      <span className="questionnaire-inbox-name">{i.name}</span>
+                      <span className="questionnaire-inbox-meta">עודכן ב-{shownDate(i)}</span>
+                      <Button onClick={() => setUpdating(i)}>הצגת השינויים</Button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {invalid.length > 0 && (
+              <Alert
+                type="warning"
+                showIcon
+                message={invalid.length === 1 ? 'קובץ אחד אינו בתבנית של האשף, ולא ניתן לקלוט אותו.' : `${invalid.length} קבצים אינם בתבנית של האשף, ולא ניתן לקלוט אותם.`}
+                description={<ul>{invalid.map((x) => <li key={x.file}><bdi>{x.file}</bdi>: {x.reason}</li>)}</ul>}
+              />
+            )}
+            {inLawPalace > 0 && (
+              <p className="questionnaire-inbox-meta">
+                {inLawPalace === 1 ? 'שאלון אחד לא מוצג' : `${inLawPalace} שאלונים לא מוצגים`}, כי הלקוח כבר קיים בהיכל המשפט.
+              </p>
+            )}
             <div className="new-claim-empty">
               אין שאלון?{' '}
               <Button onClick={() => { close(); onNewEmpty(); }}>לקוח חדש ריק</Button>
@@ -171,7 +174,7 @@ export default function NewClaimDialog({ open, onClose, onOpenClient, onNewEmpty
                 type="warning"
                 showIcon
                 message="כבר יש באשף לקוח עם מספר הזהות הזה."
-                description={'אפשר לפתוח אותו, ולהכניס בו תשובות חדשות מהכרטיס "שאלונים", או לפתוח לקוח חדש בכל זאת.'}
+                description={"אפשר לפתוח אותו, או לפתוח לקוח חדש בכל זאת."}
                 action={<Button onClick={() => { const id = preview.existing_case_id as string; close(); onOpenClient(id); }}>פתיחת הלקוח הקיים</Button>}
               />
             )}
@@ -185,12 +188,11 @@ export default function NewClaimDialog({ open, onClose, onOpenClient, onNewEmpty
         )}
       </Modal>
       <QuestionnaireSummary file={viewing} onClose={() => setViewing(null)} />
-      <QuestionnaireForm
-        open={filling}
-        text={null}
-        title="שאלון קליטה במשרד"
-        onClose={() => setFilling(false)}
-        onImport={(content) => { setFilling(false); choose('local', { content }); }}
+      <QuestionnaireUpdate
+        file={updating?.file ?? null}
+        name={updating?.name ?? ''}
+        onClose={() => setUpdating(null)}
+        onApplied={(caseId) => { setUpdating(null); close(); onOpenClient(caseId); }}
       />
     </>
   );

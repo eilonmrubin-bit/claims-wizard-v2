@@ -16,7 +16,7 @@ import { PlusOutlined, SearchOutlined, FileOutlined, FolderOpenOutlined, FolderA
 import { pickAndImportCase } from '../app/caseTransfer';
 import { loadCaseForExport, type CaseExportSource } from './caseExportSource';
 import ClientListItem from './ClientListItem';
-import QuestionnaireImport from './QuestionnaireImport';
+import NewClaimDialog from './NewClaimDialog';
 import LibrarySearchDialog from '../hub/LibrarySearchDialog';
 import SyncButton from './SyncButton';
 import MatterCard from './MatterCard';
@@ -176,7 +176,9 @@ const CaseList: React.FC<CaseListProps> = ({
   };
 
   const handleSelectCase = (caseId: string) => guarded(() => onSelectCase(caseId));
-  const handleNewCase = () => guarded(onNewCase);
+  // "לקוח חדש" opens from a questionnaire in the Drive folder, or empty (same as the home screen)
+  const [newClaim, setNewClaim] = useState(false);
+  const handleNewCase = () => setNewClaim(true);
 
   // ---------- matters ----------
   const failed = () => message.error('הפעולה נכשלה. נסו שוב.');
@@ -258,7 +260,6 @@ const CaseList: React.FC<CaseListProps> = ({
               <Button icon={<FolderOpenOutlined />} onClick={() => pickAndImportCase(handleSelectCase)}>
                 פתיחת לקוח מקובץ
               </Button>
-              <QuestionnaireImport onOpen={handleSelectCase} />
               <Button icon={<FileSearchOutlined />} onClick={() => setLibrarySearch(true)}>חיפוש במאגר</Button>
               <SyncButton onDone={() => loadCases()} />
               <Button icon={<FolderAddOutlined />} onClick={() => setDialog({ kind: 'new' })}>
@@ -349,6 +350,12 @@ const CaseList: React.FC<CaseListProps> = ({
           onCreate={createMatter}
           onRename={renameMatter}
           onAdd={addToMatter}
+        />
+        <NewClaimDialog
+          open={newClaim}
+          onClose={() => setNewClaim(false)}
+          onOpenClient={handleSelectCase}
+          onNewEmpty={() => guarded(onNewCase)}
         />
         <LibrarySearchDialog open={librarySearch} onClose={() => setLibrarySearch(false)} onOpenClient={handleSelectCase} />
       </Card>

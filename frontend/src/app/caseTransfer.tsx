@@ -4,10 +4,10 @@
  */
 import { Button, Modal, message } from 'antd';
 
-/** Extensions of files that hold a case: shared (.ashaf), saved (.case) or an intake questionnaire (.txt). */
-export const CASE_FILE_ACCEPT = '.ashaf,.case,.txt';
+/** Extensions of files that hold a case: shared (.ashaf) or saved (.case). */
+export const CASE_FILE_ACCEPT = '.ashaf,.case';
 
-export const isCaseFileName = (name: string) => /\.(ashaf|case|txt)$/i.test(name);
+export const isCaseFileName = (name: string) => /\.(ashaf|case)$/i.test(name);
 
 type ImportStatus = 'imported' | 'exists' | 'conflict' | 'replaced' | 'copied' | 'too_new' | 'invalid';
 
@@ -18,26 +18,19 @@ interface ImportResult {
   message: string | null;
 }
 
-/** file = a questionnaire in the synced Drive folder (שאלונים חדשים); questionnaire_file = the
- * folder file a questionnaire continued in the wizard came from (its client keeps the link);
- * details = the client details the user confirmed before opening (questionnaire only). */
-type ImportSource = { content: string; questionnaire_file?: string; details?: Record<string, string> } | { token: string } | { file: string };
+/** questionnaire_file = a questionnaire in the synced Drive folder, with the client details the user
+ * confirmed before opening. */
+type ImportSource = { content: string } | { token: string } | { questionnaire_file: string; details: Record<string, string> };
 
 const shownName = (name: string | null) => (name ? `"${name}"` : 'הלקוח');
 
 async function postImport(source: ImportSource, mode: 'ask' | 'replace' | 'copy'): Promise<ImportResult | null> {
   try {
-    const r = 'file' in source
-      ? await fetch('/questionnaires/inbox/import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(source),
-      })
-      : await fetch('/cases/import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...source, mode }),
-      });
+    const r = await fetch('/cases/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...source, mode }),
+    });
     return r.ok ? await r.json() : null;
   } catch {
     return null;

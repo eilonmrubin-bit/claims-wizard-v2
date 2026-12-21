@@ -73,7 +73,7 @@
 | אש"ל (לינה) | `docs/skills/meal-allowance/SKILL.md` |
 | מקורות משפטיים בתוצאות | `docs/skills/legal-sources/SKILL.md` |
 | השער: הגדרות המשרד, מאגר וחיפוש (למסכי האשף בלבד) | `docs/skills/hub/SKILL.md` |
-| שאלון קליטה (דף השאלון, שמירה בדרייב, קליטה לאשף) | `docs/skills/intake-questionnaire/SKILL.md` |
+| קליטת שאלון מהדרייב (תבנית הקובץ והמיפוי לטופס; השאלון עצמו בפרויקט נפרד) | `docs/skills/intake-questionnaire/SKILL.md` |
 | כתב התביעה: עיצוב, מספור, הפניות ונוסח לפי התיק | `docs/skills/claim-export/SKILL.md` |
 <<<<<<< HEAD
 | תצהירים: עדות ראשית וגילוי מסמכים, נוסח בגוף ראשון, אימות | `docs/skills/affidavit/SKILL.md` |

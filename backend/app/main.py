@@ -1682,7 +1682,8 @@ class CaseImportRequest(BaseModel):
     content: str | None = None
     token: str | None = None
     mode: str = Field(default="ask", pattern="^(ask|replace|copy)$")
-    # a questionnaire continued in the wizard: its file in the questionnaires folder
+    # a client opened from a questionnaire: the questionnaire's file in the Drive folder (the only
+    # way a questionnaire is taken in); the content is read from the folder, not from the request
     questionnaire_file: str | None = None
     # client details the user confirmed (questionnaire only): first_name, last_name, id_number,
     # defendant_name, defendant_id
@@ -1714,13 +1715,18 @@ def import_case_endpoint(request: CaseImportRequest) -> dict:
     """Add a received case. Answers with a status (see case_transfer.ImportResult)."""
     from . import case_transfer
     content = request.content
+    if request.questionnaire_file:
+        from . import questionnaire_inbox
+        try:
+            content = questionnaire_inbox.read_file(request.questionnaire_file)
+        except questionnaire_inbox.InboxError as exc:
+            return asdict(case_transfer.ImportResult("invalid", message=str(exc)))
     if request.token:
         content = case_transfer.staged_content(request.token)
     if content is None:
         return asdict(case_transfer.ImportResult("invalid", message="הקובץ לא נמצא. יש לפתוח אותו שוב."))
     try:
         result = case_transfer.import_case(content, request.mode, request.questionnaire_file, request.details)
-        _questionnaire_status(result)
     except OSError:
         return asdict(case_transfer.ImportResult("invalid", message="לא ניתן היה לשמור את התיק בתיקיית התיקים."))
     if request.token and result.status != "conflict":
@@ -1728,7 +1734,7 @@ def import_case_endpoint(request: CaseImportRequest) -> dict:
     return asdict(result)
 
 
-# ---- שאלונים חדשים (the office Drive folder, synced to this computer) ----------
+# ---- questionnaires in the office Drive folder, synced to this computer (לקוח חדש) ----------
 
 
 @app.get("/questionnaires/inbox")
@@ -1752,32 +1758,17 @@ def questionnaire_inbox_path_endpoint(body: dict[str, Any] = Body(...)) -> dict:
 def questionnaire_inbox_summary_endpoint(file: str) -> dict:
     """The answers of one questionnaire in the folder, in Hebrew (for whoever prepares the claim)."""
     from . import questionnaire_inbox, questionnaire_summary
-    from .questionnaire_import import read_questionnaire
     try:
-        data = read_questionnaire(questionnaire_inbox.read_file(file))
+        data = questionnaire_inbox.read_data(file)
     except questionnaire_inbox.InboxError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    if data is None:
-        raise HTTPException(status_code=400, detail="הקובץ אינו שאלון.")
     return questionnaire_summary.summary(data)
-
-
-@app.get("/questionnaires/inbox/file")
-def questionnaire_inbox_file_endpoint(file: str) -> dict:
-    """Text of one questionnaire in the folder, to continue it in the wizard's questionnaire."""
-    from . import questionnaire_inbox
-    try:
-        return {"text": questionnaire_inbox.read_file(file)}
-    except questionnaire_inbox.InboxError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
 
 
 def _synced_client(file: str) -> str:
     """The saved client a questionnaire file belongs to (by ID number, else name)."""
     from . import questionnaire_inbox
-    from .questionnaire_import import read_questionnaire
-    data = read_questionnaire(questionnaire_inbox.read_file(file)) or {}
-    answers = data.get("a") or {}
+    answers = questionnaire_inbox.read_data(file).get("a") or {}
     found = questionnaire_inbox._match(questionnaire_inbox._digits(answers.get("id_number")),
                                        questionnaire_inbox._name_key(answers.get("full_name")),
                                        questionnaire_inbox._saved())
@@ -1811,117 +1802,20 @@ def questionnaire_update_endpoint(body: dict[str, Any] = Body(...)) -> dict:
         raise HTTPException(status_code=400, detail=str(exc))
 
 
-@app.post("/questionnaires/inbox/sleep")
-def questionnaire_sleep_endpoint(body: dict[str, Any] = Body(...)) -> dict:
-    """Put a questionnaire (and the client taken in from it) to sleep until new answers arrive,
-    or wake it ({"file", "reason"} / {"file", "wake": true})."""
-    from . import questionnaire_inbox, questionnaire_sync, questionnaire_waiting
-    file = str(body.get("file") or "")
-    try:
-        data = questionnaire_inbox.read_data(file)
-        if body.get("wake"):
-            questionnaire_waiting.wake(file)
-            entry = None
-        else:
-            entry = questionnaire_waiting.sleep(file, data, body.get("reason"))
-        answers = data.get("a") or {}
-        found = questionnaire_inbox._match(questionnaire_inbox._digits(answers.get("id_number")),
-                                           questionnaire_inbox._name_key(answers.get("full_name")),
-                                           questionnaire_inbox._saved())
-        if found and isinstance((found[1].get("intake") or {}).get("questionnaire"), dict):
-            questionnaire_sync.write_status(found[1])
-        else:
-            questionnaire_sync.write_folder_status(file, questionnaire_inbox._name_key(answers.get("full_name")))
-        return {"asleep": entry}
-    except questionnaire_inbox.InboxError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-
-
-@app.get("/questionnaires/ask-info")
-def questionnaire_ask_info_endpoint(case_id: str) -> dict:
-    from . import questionnaire_sync
-    from .questionnaire_inbox import InboxError
-    try:
-        return questionnaire_sync.ask_info(case_id)
-    except InboxError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-
-
-@app.post("/questionnaires/ask")
-def questionnaire_ask_endpoint(body: dict[str, Any] = Body(...)) -> dict:
-    """Ask the staffer to complete answers: kept on the client, in the status file, and a
-    WhatsApp message to her (the user sends it)."""
-    import webbrowser
-    from . import questionnaire_send, questionnaire_sync
-    from .questionnaire_inbox import InboxError
-    ids = body.get("ids") if isinstance(body.get("ids"), list) else []
-    try:
-        out = questionnaire_sync.ask(str(body.get("case_id") or ""), [str(i) for i in ids],
-                                     str(body.get("note") or ""),
-                                     questionnaire_send.international(str(body.get("to") or "")))
-    except InboxError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    if out["chat"]:
-        webbrowser.open(out["chat"])
-    return out
-
-
-@app.get("/questionnaires/send-settings")
-def questionnaire_send_settings_endpoint() -> dict:
-    """The office WhatsApp numbers (and web address) used when sending the questionnaire."""
-    from . import questionnaire_send
-    return questionnaire_send.get()
-
-
-@app.put("/questionnaires/send-settings")
-def questionnaire_send_settings_put_endpoint(body: dict[str, Any] = Body(...)) -> dict:
-    from . import questionnaire_send
-    from .questionnaire_inbox import InboxError
-    try:
-        return questionnaire_send.put(body)
-    except InboxError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-
-
-@app.post("/questionnaires/send")
-def questionnaire_send_endpoint(body: dict[str, Any] = Body(...)) -> dict:
-    """Open WhatsApp with the client and the questionnaire (link, or the file shown in its folder)."""
-    from . import questionnaire_send
-    from .questionnaire_inbox import InboxError
-    try:
-        return questionnaire_send.send(body.get("phone"))
-    except InboxError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    except OSError:
-        raise HTTPException(status_code=400, detail="לא ניתן היה לשמור את קובץ השאלון.")
-
-
-@app.get("/questionnaires/page")
-def questionnaire_page_endpoint() -> dict:
-    """The office questionnaire as one HTML page, shown inside the wizard (שאלונים חדשים)."""
-    from . import questionnaire_summary
-    html = questionnaire_summary.page()
-    if html is None:
-        raise HTTPException(status_code=404, detail="דף השאלון לא נמצא בהתקנה.")
-    return {"html": html}
-
-
 @app.post("/questionnaires/preview")
 def questionnaire_preview_endpoint(body: dict[str, Any] = Body(...)) -> dict:
-    """Before opening a client from a questionnaire: the proposed name, ID and defendant, and the
-    saved client with the same ID number (if any). {content} or {file} (in the folder)."""
+    """Before opening a client from a questionnaire in the folder ({file}): the proposed name, ID
+    and defendant, and the saved client with the same ID number (if any)."""
     from . import questionnaire_inbox
     from .questionnaire_import import proposed_details
     try:
-        content = questionnaire_inbox.read_file(str(body["file"])) if body.get("file") else str(body.get("content") or "")
+        data = questionnaire_inbox.read_data(str(body.get("file") or ""))
     except questionnaire_inbox.InboxError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    details = proposed_details(content)
-    if details is None:
-        raise HTTPException(status_code=400, detail="הטקסט אינו שאלון קליטה.")
+    details = proposed_details(data)
     found = questionnaire_inbox._match(questionnaire_inbox._digits(details["id_number"]),
                                        details["full_name"], questionnaire_inbox._saved())
-    return {"details": details, "content": content, "existing_case_id": found[0] if found else None}
+    return {"details": details, "existing_case_id": found[0] if found else None}
 
 
 @app.get("/questionnaires/case-summary")
@@ -1936,36 +1830,6 @@ def questionnaire_case_summary_endpoint(case_id: str) -> dict:
     if not isinstance(snap, dict) or not isinstance(snap.get("data"), dict):
         raise HTTPException(status_code=404, detail="הלקוח לא נפתח משאלון.")
     return summary(snap["data"])
-
-
-class QuestionnaireImportRequest(BaseModel):
-    file: str
-
-
-@app.post("/questionnaires/inbox/import")
-def questionnaire_inbox_import_endpoint(request: QuestionnaireImportRequest) -> dict:
-    """Make a new client from one questionnaire in the folder (same answer as /cases/import)."""
-    from . import case_transfer, questionnaire_inbox
-    try:
-        content = questionnaire_inbox.read_file(request.file)
-    except questionnaire_inbox.InboxError as exc:
-        return asdict(case_transfer.ImportResult("invalid", message=str(exc)))
-    try:
-        result = case_transfer.import_case(content, questionnaire_file=request.file)
-    except OSError:
-        return asdict(case_transfer.ImportResult("invalid", message="לא ניתן היה לשמור את הלקוח בתיקיית הלקוחות."))
-    _questionnaire_status(result)
-    return asdict(result)
-
-
-def _questionnaire_status(result) -> None:
-    """A client just made from a questionnaire: the status file in its Drive folder."""
-    if getattr(result, "status", None) not in ("imported", "copied") or not result.case_id:
-        return
-    from . import cases as cases_module, questionnaire_sync
-    loaded = cases_module.load_case(result.case_id)
-    if loaded.success and isinstance(loaded.input, dict):
-        questionnaire_sync.write_status(loaded.input)
 
 
 @app.post("/cases/stage-import")
@@ -2229,11 +2093,6 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
         content, problems = build_claim_docx_checked(ssot)
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את כתב התביעה: {e}")
-    try:  # the staffer sees in the client's Drive folder that the claim was prepared
-        from . import questionnaire_sync
-        questionnaire_sync.claim_prepared(ssot["input"])
-    except Exception:
-        pass
     # The self-check (user, 21.12.2026): how many problems, and what they are (a header must be
     # ASCII: the Hebrew text percent-encoded, at most 12 problems); the program shows them
     from urllib.parse import quote
