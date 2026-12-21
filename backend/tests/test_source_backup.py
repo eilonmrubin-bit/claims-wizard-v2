@@ -6,8 +6,10 @@ tests never touch the network, AppData or the user's Documents (see conftest.py)
 
 import io
 import os
+import types
 import zipfile
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -50,18 +52,64 @@ def test_first_backup_saves_dated_zip_readme_and_state():
     folder = source_backup.default_folder()
     assert _files(folder) == sorted(["גיבוי אשף התביעות 21.12.2026.zip", source_backup.README_NAME])
     assert result["last_backup"] == "2026-12-21T10:00:00"
-    assert result["next_backup"] == "2026-12-28T10:00:00"
     assert result["last_error"] is None
     assert [c["name"] for c in result["copies"]] == ["גיבוי אשף התביעות 21.12.2026.zip"]
     with zipfile.ZipFile(folder / "גיבוי אשף התביעות 21.12.2026.zip") as z:
         assert "claims-wizard-v2-main/docs/skills/ssot/SKILL.md" in z.namelist()
 
 
-def test_due_once_a_week():
+def test_fixed_weekly_time_is_saturday_22():
+    assert source_backup.last_scheduled_time(NOW) == datetime(2026, 12, 19, 22, 0)  # Mon -> last Sat
+    assert source_backup.next_scheduled_time(NOW) == datetime(2026, 12, 26, 22, 0)
+    sat_2200 = datetime(2026, 12, 26, 22, 0)
+    assert source_backup.last_scheduled_time(sat_2200) == sat_2200
+    assert source_backup.last_scheduled_time(sat_2200 - timedelta(minutes=1)) == datetime(2026, 12, 19, 22, 0)
+
+
+def test_catch_up_only_when_saturday_was_missed():
     assert source_backup.is_due(NOW)  # never backed up
-    source_backup.run_backup(now=NOW, download=fake_download())
-    assert not source_backup.is_due(NOW + timedelta(days=6, hours=23))
-    assert source_backup.is_due(NOW + timedelta(days=7))
+    saturday = datetime(2026, 12, 26, 22, 0)
+    source_backup.run_backup(now=saturday, download=fake_download())   # the scheduled run
+    assert not source_backup.is_due(saturday + timedelta(days=6, hours=23))   # Saturday 21:00
+    assert source_backup.is_due(saturday + timedelta(days=7))           # next Saturday's slot passed
+    assert source_backup.is_due(saturday + timedelta(days=9))           # PC was off: Monday start catches up
+
+
+def test_schedule_command():
+    cmd = source_backup.schedule_command(Path(r"C:\Program\ClaimsWizard.exe"))
+    assert cmd[:3] == ["schtasks", "/Create", "/F"]
+    assert cmd[cmd.index("/TR") + 1] == '"C:\\Program\\ClaimsWizard.exe" --backup'
+    assert cmd[cmd.index("/SC") + 1:] == ["WEEKLY", "/D", "SAT", "/ST", "22:00"]
+
+
+def test_register_schedule_once_per_program_path():
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        return types.SimpleNamespace(returncode=0)
+
+    exe = Path(r"C:\a\ClaimsWizard.exe")
+    assert source_backup.register_schedule(exe, run=run)
+    assert source_backup.register_schedule(exe, run=run)  # already registered: no second call
+    assert len(calls) == 1
+    assert source_backup.status()["scheduled"]
+    assert source_backup.register_schedule(Path(r"C:\b\ClaimsWizard.exe"), run=run)  # moved
+    assert len(calls) == 2
+
+
+def test_register_schedule_failure_is_not_recorded():
+    failed = lambda cmd, **kw: types.SimpleNamespace(returncode=1)  # noqa: E731
+    assert not source_backup.register_schedule(Path(r"C:\a\ClaimsWizard.exe"), run=failed)
+    assert not source_backup.status()["scheduled"]
+
+
+def test_scheduled_run_backs_up_even_if_not_due(monkeypatch):
+    monkeypatch.setattr(source_backup, "_download", fake_download())
+    source_backup.run_backup(now=datetime.now(), download=fake_download())
+    assert not source_backup.is_due()
+    source_backup.run_scheduled()
+    assert len(source_backup.status()["copies"]) == 1  # same day: replaced, still made
 
 
 def test_keeps_last_copies_and_never_touches_other_files():

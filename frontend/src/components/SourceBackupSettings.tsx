@@ -15,6 +15,8 @@ interface BackupStatus {
   copies: { date: string; name: string }[];
   keep: number;
   running: boolean;
+  scheduled: boolean;
+  schedule_time: string;
 }
 
 async function call(url: string, method = 'GET'): Promise<BackupStatus> {
@@ -29,8 +31,8 @@ async function call(url: string, method = 'GET'): Promise<BackupStatus> {
 
 const BACKUP_HELP = (keep: number) => (
   <>
-    פעם בשבוע, בפתיחת התוכנה, נשמר עותק של קוד התוכנה ושל הסקילים (כללי החישוב והנוסח) כקובץ ZIP.
-    נשמרים {keep} העותקים האחרונים. אין בגיבוי נתוני לקוחות.
+    בכל מוצאי שבת בשעה 22:00 נשמר עותק של קוד התוכנה ושל הסקילים (כללי החישוב והנוסח) כקובץ ZIP, גם כשהתוכנה סגורה.
+    אם המחשב היה כבוי באותה שעה, הגיבוי נשמר בפתיחה הבאה של התוכנה. נשמרים {keep} העותקים האחרונים. אין בגיבוי נתוני לקוחות.
   </>
 );
 
@@ -60,7 +62,7 @@ export default function SourceBackupSettings({ Row, canOpenFolder }: { Row: Sett
   let result: React.ReactNode;
   if (busy === 'run' || status?.running) result = <span><Spin size="small" /> מגבה…</span>;
   else if (shownError) result = <span className="upd-status upd-warn"><WarningOutlined /> {shownError}</span>;
-  else if (last) result = <span className="upd-status upd-ok"><CheckCircleOutlined /> הגיבוי האחרון נשמר בתאריך {last}. הגיבוי הבא יישמר בתאריך {displayDate(status?.next_backup)}.</span>;
+  else if (last) result = <span className="upd-status upd-ok"><CheckCircleOutlined /> הגיבוי האחרון נשמר בתאריך {last}. הגיבוי הבא: מוצאי שבת {displayDate(status?.next_backup)}, בשעה {status?.schedule_time}.</span>;
   else result = <span className="upd-status">עדיין לא נשמר גיבוי.</span>;
 
   return (
