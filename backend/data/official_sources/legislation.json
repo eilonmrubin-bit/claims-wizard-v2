@@ -360,6 +360,12 @@
    ],
    "images": [
     {
+     "file": "law_tak-5674_cover.jpg",
+     "caption": "קובץ התקנות 5674, 6.4.1995 – עמוד השער",
+     "url": "https://www.nevo.co.il/Law_word/law06/tak-5674.pdf",
+     "page": 1
+    },
+    {
      "file": "law_area_order_1995.jpg",
      "caption": "קובץ התקנות 5674, 6.4.1995, עמ' 1356",
      "url": "https://www.nevo.co.il/Law_word/law06/tak-5674.pdf",
@@ -485,6 +491,12 @@
    ],
    "images": [
     {
+     "file": "law_tak-7430_cover.jpg",
+     "caption": "קובץ התקנות 7430, 7.10.2014 – עמוד השער",
+     "url": "https://www.nevo.co.il/Law_word/law06/tak-7430.pdf",
+     "page": 1
+    },
+    {
      "file": "law_fw_regs_2014.jpg",
      "caption": "קובץ התקנות 7430, 7.10.2014, עמ' 14 – התקנות כפי שפורסמו",
      "url": "https://www.nevo.co.il/Law_word/law06/tak-7430.pdf",
@@ -500,6 +512,12 @@
    "source": "קובץ התקנות 7754 (1.1.2017), עמ' 472: הוספת תקנה 3(א1) מיום 1.1.2018, והוראת שעה לשנת המס 2017 (חצי נקודת זיכוי נוספת לפי סעיף 34 לעובד זר חוקי שאינו בתחום הסיעוד)",
    "items": [],
    "images": [
+    {
+     "file": "law_tak-7754_cover.jpg",
+     "caption": "קובץ התקנות 7754, 1.1.2017 – עמוד השער",
+     "url": "https://www.nevo.co.il/Law_word/law06/tak-7754.pdf",
+     "page": 1
+    },
     {
      "file": "law_fw_regs_2017.jpg",
      "caption": "קובץ התקנות 7754, 1.1.2017, עמ' 472 – תקנות מס הכנסה (זיכויים לעובד זר) (תיקון), התשע\"ז-2017",
@@ -517,6 +535,12 @@
    "items": [],
    "images": [
     {
+     "file": "law_law-3342_cover.jpg",
+     "caption": "ספר החוקים 3342, 26.12.2024 – עמוד השער",
+     "url": "https://www.nevo.co.il/law_html/law14/law-3342.pdf",
+     "page": 1
+    },
+    {
      "file": "law_ordinance_120b_2024.jpg",
      "caption": "ספר החוקים 3342, 26.12.2024, עמ' 150 – הקפאת תיאום הסכומים בשנות המס 2025–2027 (תיקון מס' 276 לפקודה)",
      "url": "https://www.nevo.co.il/law_html/law14/law-3342.pdf",
@@ -532,6 +556,12 @@
    "source": "ספר החוקים 3511 (31.3.2026)",
    "items": [],
    "images": [
+    {
+     "file": "law_law-3511_cover.jpg",
+     "caption": "ספר החוקים 3511, 31.3.2026 – עמוד השער",
+     "url": "https://www.nevo.co.il/law_html/law14/law-3511.pdf",
+     "page": 1
+    },
     {
      "file": "law_ordinance_121_2026.jpg",
      "caption": "ספר החוקים 3511, 31.3.2026 – פרק ג': ריווח מדרגות מס הכנסה (תיקון מס' 288 לפקודה), מיום 1.1.2026",
@@ -549,6 +579,12 @@
    "items": [],
    "images": [
     {
+     "file": "law_health_cover.jpg",
+     "caption": "חוק ביטוח בריאות ממלכתי, התשנ\"ד-1994 – העמוד הראשון",
+     "url": "https://www.btl.gov.il/Laws1/00_0003_000000.pdf",
+     "page": 1
+    },
+    {
      "file": "law_health_14_a.jpg",
      "caption": "סעיף 14 (א)–(ב)",
      "url": "https://www.btl.gov.il/Laws1/00_0003_000000.pdf",
@@ -565,11 +601,17 @@
   {
    "key": "ni_law",
    "group": "social_security",
-   "date": "1995-01-01",
+   "date": "1995-05-15",
    "title": "חוק הביטוח הלאומי [נוסח משולב], התשנ\"ה-1995 – סעיפים 335, 337 ו-340 ולוח י'",
    "source": "נוסח משולב בתוקף, אתר המוסד לביטוח לאומי (btl.gov.il), נכון ליום 21.12.2026",
    "items": [],
    "images": [
+    {
+     "file": "law_ni_cover.jpg",
+     "caption": "חוק הביטוח הלאומי [נוסח משולב], התשנ\"ה-1995 – העמוד הראשון (ס\"ח 1522, 15.5.1995, עמ' 207; תחילה 1.10.1995)",
+     "url": "https://www.btl.gov.il/Laws1/01_0001_000000.pdf",
+     "page": 1
+    },
     {
      "file": "law_ni_335.jpg",
      "caption": "פרק ט\"ו – סעיף 335 (תשלום דמי ביטוח, הכנסה מרבית)",
@@ -604,6 +646,12 @@
    "source": "ספר החוקים 3347 (14.1.2025), עמ' 176–178",
    "items": [],
    "images": [
+    {
+     "file": "law_law-3347_cover.jpg",
+     "caption": "ספר החוקים 3347, 14.1.2025 – עמוד השער",
+     "url": "https://www.nevo.co.il/law_html/law14/law-3347.pdf",
+     "page": 1
+    },
     {
      "file": "law_ni_amend252_2.jpg",
      "caption": "ספר החוקים 3347, 14.1.2025, עמ' 176",
