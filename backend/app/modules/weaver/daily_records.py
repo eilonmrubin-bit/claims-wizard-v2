@@ -5,13 +5,11 @@ including non-work days.
 """
 
 from datetime import date, timedelta
-from typing import Any
 
 from app.ssot import (
     DailyRecord,
     EffectivePeriod,
     TimeRange,
-    DayShifts,
 )
 
 

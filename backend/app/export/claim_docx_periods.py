@@ -10,16 +10,12 @@ from __future__ import annotations
 import copy
 import xml.etree.ElementTree as ET
 from datetime import date, timedelta
-from typing import TYPE_CHECKING
 
 from app.export.claim_net_gross import calc_ref, is_fixed, net_basis, ref as gross_up_ref
 from app.export.claim_salary import EMPH_CLOSE, EMPH_OPEN, SalarySection, salary_section
 from app.export.claim_periods import (
-    ORDINALS, Run, Timeline, absence_divisor, approx, fmt_date, hours_inline, in_period, money, months_or_days, num, period_name, salary_change, salary_full, salary_short, scope_txt,
+    ORDINALS, Run, Timeline, absence_divisor, approx, fmt_date, hours_inline, in_period, money, months_or_days, num, period_name, salary_change, salary_full, scope_txt,
 )
-
-if TYPE_CHECKING:  # pragma: no cover
-    from app.export.claim_docx import Builder  # noqa: F401
 
 TEXT_WIDTH = 8306  # A4 (11906) less the template's margins (1800 + 1800), twips
 TABLE_INDENT = 0  # margin to margin: room for the hours column
@@ -849,7 +845,6 @@ class PeriodSections:
         """תקופה / מיום / עד יום / שכר / ימי עבודה / שעות [/ היקף משרה], in the min-wage
         table's design, across the full text width (user, 10.12.2026: period names without
         the article, "ראשונה"; short cells centred)."""
-        from app.export.claim_docx import q, _strip_ids, make_run, runs as runs_of
         tl = self.tl
         with_scope = len(self._scope_runs()) > 1
         # gross values only, no net (user, 12.12.2026): the wage as entered (grossed up when net) and

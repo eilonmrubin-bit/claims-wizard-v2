@@ -16,8 +16,6 @@ export type EditorView = 'form' | 'results';
 
 export type AutoSave = ReturnType<typeof useAutoSave>;
 
-export type SetFormData = (newState: SSOTInput | ((prev: SSOTInput) => SSOTInput)) => void;
-
 export type UpdateField = <K extends keyof SSOTInput>(key: K, value: SSOTInput[K]) => void;
 
 export type UpdateNestedField = <K extends keyof SSOTInput>(parentKey: K, childKey: string, value: unknown) => void;

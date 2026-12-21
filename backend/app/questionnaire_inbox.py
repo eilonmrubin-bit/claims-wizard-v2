@@ -138,11 +138,6 @@ def _saved() -> list[tuple[str, str, str, dict]]:
     return clients
 
 
-def _saved_clients() -> list[tuple[str, str]]:
-    """(ID number, worker name) of every client saved in the wizard."""
-    return [(id_number, name) for _, id_number, name, _ in _saved()]
-
-
 def _match(id_number: str, name: str, saved: list[tuple[str, str, str, dict]]) -> tuple[str, dict] | None:
     """The saved client of a questionnaire (same rule as is_known)."""
     for case_id, client_id, client_name, input_data in saved:

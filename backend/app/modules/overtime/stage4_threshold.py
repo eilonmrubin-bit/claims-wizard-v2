@@ -5,7 +5,7 @@ Handles exceptions: eve of rest, night shift.
 """
 
 from bisect import bisect_right
-from datetime import datetime, date, time, timedelta
+from datetime import datetime, date, timedelta
 from decimal import Decimal
 
 from ...ssot import Shift, Week, WeekType, RestDay, District

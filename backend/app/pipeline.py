@@ -21,7 +21,6 @@ from .ssot import (
     OvertimeMonthlyBreakdown,
     RightLimitationResult,
     PartialMonth,
-    LimitationResults,
     LimitationWindow as SSOTLimitationWindow,
     FreezePeriodApplied,
     TimelineWorkPeriod,
@@ -66,7 +65,6 @@ from .modules.limitation import (
     employed_days_between,
     compute_duration,
     LimitationConfig,
-    FreezePeriod,
     GENERAL_LIMITATION,
     VACATION_LIMITATION,
     DEFAULT_WAR_FREEZE,
@@ -945,9 +943,6 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 (pmr.effective_period_id, pmr.month): pmr
                 for pmr in ssot.period_month_records
             }
-
-            # Week type lookup from weeks
-            week_type_by_week_id = {w.id: w.week_type for w in ssot.weeks}
 
             # Seniority gate (3 months at this employer). A break longer than 6 months resets
             # employer seniority, so each continuous employment passes the gate on its own

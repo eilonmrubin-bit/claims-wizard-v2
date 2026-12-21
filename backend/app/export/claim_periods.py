@@ -119,24 +119,6 @@ def _short_shift(sh) -> str:
 _NAME_RE = re.compile(r' \(להלן: "(התקופה [^"]+)"\)')
 
 
-def names_to_end(text: str) -> str:
-    """User 12.12.2026: a period's name '(להלן: "התקופה הראשונה")' goes at the END of the
-    sentence that defines it, not right after its dates. Several names in one sentence are
-    joined: '(להלן: "התקופה הראשונה" ו-"התקופה השנייה")'."""
-    out = []
-    for sent in re.split(r"(?<=[.;])(?= )", text):
-        names = _NAME_RE.findall(sent)
-        if not names:
-            out.append(sent)
-            continue
-        body = _NAME_RE.sub("", sent)
-        m = re.match(r"^(.*?)([.;]?)$", body, re.S)
-        quoted = [f'"{n}"' for n in names]
-        joined = quoted[0] if len(quoted) == 1 else ", ".join(quoted[:-1]) + " ו-" + quoted[-1]
-        out.append(f"{m.group(1)} (להלן: {joined}){m.group(2)}")
-    return "".join(out)
-
-
 def in_period(k: int) -> str:
     """"בתקופה הראשונה" (the definite article drops after ב)."""
     return f"בתקופה {ORDINALS[k]}" if k < len(ORDINALS) else f"בתקופה ה-{k + 1}"
