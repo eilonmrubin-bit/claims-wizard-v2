@@ -62,7 +62,7 @@ def test_metal_large_exports():
     ssot = client.post("/calculate", json=data).json()["ssot"]
     assert ssot["input"]["industry"] == "metal_large"
     r = client.post("/export/excel", json={"ssot": ssot})
-    assert r.status_code == 200 and r.headers["X-Appendix-Mismatch"] == "0"
+    assert r.status_code == 200
     c = client.post("/export/claim", json={"ssot": ssot})
     assert c.status_code == 200
     xml = zipfile.ZipFile(io.BytesIO(c.content)).read("word/document.xml").decode("utf-8")

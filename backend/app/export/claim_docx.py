@@ -4524,28 +4524,16 @@ def para_text(p: ET.Element) -> str:
 
 
 def build_claim_docx_checked(ssot: dict) -> tuple[bytes, list]:
-    """The claim, and its self-check (claim_check.py, user 21.12.2026): every calculation line
-    multiplies out, every cause comes to the calculation's amount, the counted facts agree.
-    A paragraph with a problem is highlighted yellow; the problems go back to the program,
-    which shows them."""
+    """The claim, and its self-check (claim_check.py): every calculation line multiplies out,
+    every cause comes to the calculation's amount, the counted facts agree. A problem is a bug
+    in the program, never the lawyer's to fix (user, 21.12.2026): the export endpoint refuses
+    the document and logs the problems; nothing is highlighted in the file."""
     from .claim_check import check_claim
     data = Builder(ssot).build()
     try:
-        zin = zipfile.ZipFile(io.BytesIO(data))
-        root, root_tag = _load(zin.read("word/document.xml").decode("utf-8"))
-        paras = doc_paragraphs(root)
-        findings = check_claim([para_text(p) for p in paras], ssot)
-    except Exception as e:  # the check must never stop the claim itself
-        return data, [f"הבדיקה העצמית של כתב התביעה לא הושלמה ({e}). יש לבדוק את החישובים ידנית."]
-    if not findings:
-        return data, []
-    for f in findings:
-        if 0 <= f.index < len(paras):
-            for r in paras[f.index].iter(q("r")):
-                _add_highlight(r)
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
-        for item in zin.infolist():
-            body = _dump(root, root_tag) if item.filename == "word/document.xml" else zin.read(item.filename)
-            zout.writestr(item, body)
-    return out.getvalue(), [f.message for f in findings]
+        with zipfile.ZipFile(io.BytesIO(data)) as zin:
+            root, _ = _load(zin.read("word/document.xml").decode("utf-8"))
+        findings = check_claim([para_text(p) for p in doc_paragraphs(root)], ssot)
+    except Exception as e:  # a check that did not finish is not a passed check
+        return data, [f"הבדיקה העצמית לא הושלמה: {e}"]
+    return data, [f.message for f in findings]

@@ -55,16 +55,13 @@ export const ExcelExportButton: React.FC<Props> = ({
       const source = ssot ? { ssot, input } : await load?.();
       if (!source) return;
       const data = withCurrentDetails(source.ssot, source.input);
-      const r = await exportAndOpen(
+      await exportAndOpen(
         endpoint,
         { ssot: data, case_id: caseId ?? undefined },
         fileName,
         'Excel',
         'הייצוא נכשל',
       );
-      if (r && r.headers.get('X-Appendix-Mismatch') !== '0') {
-        message.warning('בקובץ יש סכום שונה מהתוצאות במסך. יש לבדוק אותו לפני השימוש.');
-      }
     } catch {
       message.error('הייצוא נכשל');
     } finally {

@@ -2111,6 +2111,24 @@ def _calc_stamp() -> str:
     return calc_fingerprint() or f"version:{__version__}"
 
 
+INTERNAL_EXPORT_ERROR = (
+    "תקלה פנימית: מספר במסמך אינו תואם את החישוב, ולכן המסמך לא הופק. "
+    "זו תקלה בתוכנה ולא בנתונים שהוזנו. נא לדווח עליה, והפרטים נשמרו ביומן התוכנה (log.txt).")
+
+
+def _refuse_mismatch(kind: str, ssot: dict, problems: list) -> None:
+    """A document that does not agree with the calculation is a bug in the program: it is not
+    produced (user, 21.12.2026). The details go to the log (log.txt in the Windows program)."""
+    if not problems:
+        return
+    import sys
+    case = ((ssot.get("input") or {}).get("case_metadata") or {}).get("case_id") or ""
+    msg = f"[export {kind}] {len(problems)} mismatch(es) with the calculation, case {case}, version {__version__}:"
+    logger.error(msg)
+    print(msg, *[f"  - {p}" for p in problems], sep="\n", file=sys.stderr, flush=True)
+    raise HTTPException(status_code=500, detail=INTERNAL_EXPORT_ERROR)
+
+
 def _export_ssot(payload: dict[str, Any], alternative: bool = False) -> dict[str, Any]:
     """The SSOT an export is built from. The screen sends the results it shows; when they were
     calculated by another version of the calculation (a case saved before an update, a window
@@ -2141,8 +2159,8 @@ def _export_ssot(payload: dict[str, Any], alternative: bool = False) -> dict[str
 def export_excel_endpoint(payload: dict[str, Any] = Body(...)):
     """Build the Excel appendix from a computed SSOT (as returned by /calculate).
 
-    Body: {"ssot": {...}}. Answers the xlsx file; header X-Appendix-Mismatch counts
-    sheets whose totals did not match claim_summary (0 = all match).
+    Body: {"ssot": {...}}. Answers the xlsx file; a sheet whose total does not match
+    claim_summary refuses the export (_refuse_mismatch).
     """
     from .export.excel_appendix import build_appendix
 
@@ -2151,11 +2169,12 @@ def export_excel_endpoint(payload: dict[str, Any] = Body(...)):
         content, problems = build_appendix(ssot)
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את הנספח: {e}")
+    _refuse_mismatch("excel", ssot, problems)
     return _deliver_export(
         content,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         payload,
-        {"X-Appendix-Mismatch": str(len(problems))},
+        {},
         kind="appendix",
     )
 
@@ -2171,11 +2190,12 @@ def export_detailed_endpoint(payload: dict[str, Any] = Body(...)):
         content, problems = build_appendix(ssot, kind="detailed")
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את הקובץ: {e}")
+    _refuse_mismatch("excel", ssot, problems)
     return _deliver_export(
         content,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         payload,
-        {"X-Appendix-Mismatch": str(len(problems))},
+        {},
         kind="detailed",
     )
 
@@ -2191,11 +2211,12 @@ def export_alternatives_endpoint(payload: dict[str, Any] = Body(...)):
         content, problems = build_appendix(ssot, kind="alternative")
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את הקובץ: {e}")
+    _refuse_mismatch("excel", ssot, problems)
     return _deliver_export(
         content,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         payload,
-        {"X-Appendix-Mismatch": str(len(problems))},
+        {},
         kind="alternatives",
     )
 
@@ -2229,21 +2250,17 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
         content, problems = build_claim_docx_checked(ssot)
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את כתב התביעה: {e}")
+    _refuse_mismatch("claim", ssot, problems)
     try:  # the staffer sees in the client's Drive folder that the claim was prepared
         from . import questionnaire_sync
         questionnaire_sync.claim_prepared(ssot["input"])
     except Exception:
         pass
-    # The self-check (user, 21.12.2026): how many problems, and what they are (a header must be
-    # ASCII: the Hebrew text percent-encoded, at most 12 problems); the program shows them
-    from urllib.parse import quote
-    import json as _json
     return _deliver_export(
         content,
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         payload,
-        {"X-Claim-Check": str(len(problems)),
-         "X-Claim-Check-Details": quote(_json.dumps([m[:300] for m in problems[:12]], ensure_ascii=False))},
+        {},
         kind="claim",
     )
 
