@@ -32,12 +32,3 @@ def test_tool_shelf_and_client_export_are_gone(path):
     assert wizard.get(path).status_code == 404
 
 
-def test_office_tools_open_only_listed_links_and_only_from_the_wizard(monkeypatch):
-    from app.hub import office_tools
-    opened: list[str] = []
-    monkeypatch.setattr(office_tools.webbrowser, "open", opened.append)
-    assert wizard.post("/hub/office-tools/affidavit-editor/open").status_code == 200
-    assert opened == [office_tools.OFFICE_TOOLS["affidavit-editor"]]
-    assert all(u.startswith("https://claude.ai/") for u in office_tools.OFFICE_TOOLS.values())
-    assert wizard.post("/hub/office-tools/https%3A%2F%2Fevil.example/open").status_code == 404
-    assert outsider.post("/hub/office-tools/affidavit-editor/open").status_code == 401

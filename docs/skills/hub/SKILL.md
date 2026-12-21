@@ -17,9 +17,7 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 3. **השרת עונה רק למחשב עצמו** (127.0.0.1, אותו שומר `is_local_request` של כל השרת). דף אינטרנט של אתר אחר מקבל 403.
 4. **רק מסכי האשף.** כל בקשה ל-`/hub` צריכה לבוא ממסכי האשף עצמו (דפדפן מסמן `Sec-Fetch-Site: same-origin`, ואתר אחר
    לא יכול לזייף זאת, `app/hub/access.py`). אחרת = 401. אין מפתחות לכלים ואין ממשק לתוכנות אחרות.
-5. **קישור אחד לכלי Claude:** "הכנת תצהיר" במסך הבית פותח בדפדפן את עמוד עורך התצהירים (`app/hub/office_tools.py`,
-   `POST /hub/office-tools/{id}/open`, רק קישור שרשום בקוד). זה רק פתיחת קישור: שום נתון לא עובר אליו מהאשף.
-6. **פורמטים יציבים.** כל שינוי שובר בקבצים מעלה את `format` / `SCHEMA_VERSION`. הוספת שדה מותרת.
+5. **פורמטים יציבים.** כל שינוי שובר בקבצים מעלה את `format` / `SCHEMA_VERSION`. הוספת שדה מותרת.
 
 ## איפה הכול נמצא
 
@@ -52,6 +50,12 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 - נערך ב: הגדרות › משרד (`PUT /hub/settings`).
 - הערה: כתב התביעה של האשף עדיין משתמש בתבנית שלו (David). חיבור הייצוא להגדרות המשותפות = שלב הבא, באישור המשתמש.
 
+## מסך הבית (המשתמש, 21.12.2026)
+
+במסך הבית רק: לקוח חדש, מנהל התיקים, מדריך (המקור הנורמטיבי בתוך המדריך). אין מדף כלים.
+המשתמש דחה מדף כרטיסים עם כל הכלים (PR 225, גרסה ראשונה), ואחר כך גם "ממיר תצהירים" במסך הבית: התצהיר יופק מתוך כל לקוח,
+בכפתור "ייצא תצהיר" ליד "הפק כתב תביעה" (המחולל עצמו טרם נבנה). חיפוש במאגר ושאלונים חדשים נמצאים במנהל התיקים. "ניתוח תיק" בהמתנה.
+
 ### library.sqlite — המאגר
 טבלאות (לשימוש האשף בלבד):
 
@@ -79,7 +83,6 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 | בקשה | מה עושה |
 |---|---|
 | `GET /hub/settings` / `PUT /hub/settings` | הגדרות משותפות (עדכון חלקי לפי קטע: office / documents / wording_rules) |
-| `POST /hub/office-tools/{id}/open` | פתיחת קישור עורך התצהירים בדפדפן (רק מזהה רשום בקוד) |
 | `GET /hub/search?q=&kind=clients\|documents\|folders&limit=` | חיפוש (`folders` = רק שמות תיקיות, תיק אחד לכל תוצאה); קטע ההתאמה מסומן `[[ ]]` (`marks` בתשובה) |
 | `GET /hub/industries`, `GET /hub/search/industry?industry=` | תיקים לפי ענף: לקוחות האשף עם אותו `industry` + תיקיות תיק (התיקייה הראשונה מתחת לשורש שאינה תיקיית שנה) שיש בהן מסמכים עם מילות הענף (`app/hub/industry_terms.py`, אוצר מילים בלבד, לא כללים משפטיים) |
 | `GET /hub/library/status`, `POST /hub/library/refresh` | מצב המאגר / עדכון ברקע |
@@ -93,7 +96,7 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 
 ## קוד
 
-- `backend/app/hub/`: `paths.py`, `shared_settings.py`, `access.py`, `library.py`, `text_extract.py`, `lawpalace.py`, `defendants.py`, `office_tools.py`, `api.py`. `launcher.py` יוצר את `office.json` ומפעיל עדכון מאגר אחרי שהשרת עלה.
+- `backend/app/hub/`: `paths.py`, `shared_settings.py`, `access.py`, `library.py`, `text_extract.py`, `lawpalace.py`, `defendants.py`, `api.py`. `launcher.py` יוצר את `office.json` ומפעיל עדכון מאגר אחרי שהשרת עלה.
 - `frontend/src/hub/`: `api.ts`, `LibrarySearchDialog.tsx` (מסך הבית › חיפוש במאגר), `OfficeSettings.tsx`, `LibrarySettings.tsx` (הגדרות › משרד / מאגר).
 - בדיקות: `backend/tests/test_hub.py`, `backend/tests/test_hub_access.py`, `backend/tests/test_hub_lawpalace.py`, `backend/tests/test_calc_isolation.py` (החישוב והייצוא לא מייבאים את השער); קבצים לדוגמה (doc, pdf) ב-`backend/tests/data/hub/`.
 
