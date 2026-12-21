@@ -37,7 +37,7 @@ class TestClaimSection:
             assert src not in text
         # user's wording (15.12.2026): the agreement, and the letter of the Excel gross-up sheet
         assert "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע" in text
-        assert "בדרך של גילום, והכל כמפורט בתחשיב התובע המצורף ומסומן א'" in text
+        assert "בדרך של גילום, והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף ומסומן א'" in text
         assert "כמפורט בפרק" not in text
 
     def test_gross_salary_has_no_section(self):

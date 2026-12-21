@@ -41,12 +41,13 @@ def agreement(records: list[dict] | None) -> str:
 
 def calc_ref(letter: str | None = None) -> str:
     """"...והכל כמפורט בתחשיב התובע המצורף ומסומן א'" (the gross-up sheet's letter)."""
-    return f"והכל כמפורט בתחשיב התובע המצורף ומסומן {letter}" if letter else \
-        "והכל כמפורט בתחשיב התובע המצורף לכתב התביעה"
+    # "כמחויב בדין" (user, 21.12.2026)
+    return f"והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף ומסומן {letter}" if letter else \
+        "והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף לכתב התביעה"
 
 
 def net_basis_text(letter: str | None = None, records: list[dict] | None = None) -> str:
-    return (f"{agreement(records) if records is not None else AGREEMENT}, משכך, יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו "
+    return (f"{agreement(records) if records is not None else AGREEMENT}, משכך יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו "
             f"בדרך של גילום, {calc_ref(letter)}")
 
 
