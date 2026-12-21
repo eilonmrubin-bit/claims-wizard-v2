@@ -9,13 +9,16 @@ The page images are in data/official_sources (index.csv: year, kind, file, title
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 
 from openpyxl.drawing.image import Image as XlImage
+from openpyxl.styles import Alignment
 from openpyxl.worksheet.pagebreak import Break
 
 from .layout import A_RIGHT, F_BOLD, F_BODY, F_LINK, F_NOTE, F_TITLE, Ctx, setup_print
 from .net_gross import pct
+from .credit_points_text import credit_acts
 
 SHEET = "מקורות לגילום"
 DATA = Path(__file__).parent.parent.parent / "data" / "official_sources"
@@ -38,8 +41,8 @@ KIND_TITLES = {
 # explain it here with the rulings found in Nevo the same day)
 BASE_TITLE = "בסיס הגילום – הבהרה"
 BASE_TEXT = (
-    "הגילום חושב על שכר הנטו ששולם לתובע בפועל בכל חודש, לרבות השכר הרגיל ששולם בעד שעות העבודה הנוספות. "
-    "הזכויות הנתבעות בתביעה זו, לרבות גמול השעות הנוספות שלא שולם, אינן נכללות בבסיס הגילום: הן נתבעות "
+    "הגילום חושב על שכר הנטו ששולם לתובע בפועל בכל חודש, לרבות שכר הבסיס ששולם בעד שעות העבודה הנוספות. "
+    "הזכויות הנתבעות בתביעה זו, לרבות תוספת השכר בגין העבודה בשעות העבודה הנוספות, אינן נכללות בבסיס הגילום. הן נתבעות "
     "בערכי ברוטו, והמס בגינן ינוכה במקור במועד תשלומן. לא נמצאה פסיקה המורה לצרף סכומים נתבעים להכנסה "
     "לצורך גילום שכר הנטו ששולם. ראו:"
 )
@@ -52,6 +55,78 @@ BASE_RULINGS = (
     "סע\"ש (ת\"א) 46143-08-21 מואס (4.5.2025): גמול שעות נוספות חושב בברוטו בנפרד, ולא נוסף לשכר הנטו "
     "לצורך הגילום.",
 )
+
+
+# The statutes themselves, verbatim (user, 21.12.2026: "לצרפם כלשונם"): the consolidated text and copies of
+# the official publications (Reshumot, the NI law as published by the NI Institute)
+LAW_TITLE = "הוראות החיקוק"
+LAW_INTRO = ("להלן נוסחן המלא של הוראות החיקוק שעליהן מבוסס הגילום: נקודות הזיכוי של התובע, מדרגות המס, דמי "
+             "ביטוח לאומי ודמי ביטוח בריאות. הנוסח המשולב מובא כלשונו, ולצדו העתק הפרסום הרשמי.")
+LINE_CHARS = 100  # David 12 across A:H
+
+
+def _legislation() -> dict:
+    with open(DATA / "legislation.json", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _lines_height(text: str) -> int:
+    return 16 * max(1, -(-len(text) // LINE_CHARS)) + 4
+
+
+def _image(ws, r: int, file: str) -> int:
+    """A page copy at A{r}; returns the next free row (the same row when the image is missing)."""
+    try:
+        img = XlImage(str(DATA / file))
+    except (ImportError, OSError):  # no Pillow / missing file: the link stays, the copy is skipped
+        return r
+    scale = IMG_WIDTH / img.width
+    img.width, img.height = IMG_WIDTH, int(img.height * scale)
+    ws.add_image(img, f"A{r}")
+    return r + img.height // ROW_PX + 2
+
+
+def _act(ws, r: int, act: dict) -> int:
+    """One statute: its title and source, the verbatim provisions, then the official page copies."""
+    _text(ws, r, act["title"], F_BOLD, _lines_height(act["title"]))
+    r += 1
+    _text(ws, r, "מקור הנוסח: " + act["source"] + ".", F_NOTE, _lines_height(act["source"]))
+    r += 1
+    for ind, label, title, text in act["items"]:
+        if title:  # the marginal title above its section, as in the official text
+            main = label.split()[0] if label else ""
+            _text(ws, r, f"{main} {title}".strip(), F_BOLD)
+            r += 1
+            label = label[len(main):].strip()
+        if label.isdigit():  # the database numbers definitions; the official text does not
+            label = ""
+        line = f"{label}  {text}".strip()
+        _text(ws, r, line, F_BODY, _lines_height(line))
+        ws.cell(r, 1).alignment = Alignment(horizontal="right", vertical="center", wrap_text=True, readingOrder=2,
+                                              indent=max(0, ind - 1) * 2)
+        r += 1
+    for page in act["images"]:
+        ws.row_breaks.append(Break(id=r - 1))
+        _text(ws, r, f"{page['caption']} (עמוד {page['page']} בקובץ)", F_BOLD, _lines_height(page["caption"]))
+        r += 1
+        c = ws.cell(r, 1, "קישור למסמך המלא")
+        c.hyperlink = page["url"]
+        c.font = F_LINK
+        r += 1
+        r = _image(ws, r, page["file"])
+    return r + 1
+
+
+def _law_keys(ctx: Ctx, rows) -> list[str]:
+    """The statutes of this case: its credit points (by the worker type), the tax rates, NI and health."""
+    personal = ((ctx.s.get("input") or {}).get("personal_details") or {})
+    residency = rows[0].residency if rows else "resident"
+    keys = credit_acts(personal, residency) + ["ordinance_rates", "ni_law"]
+    if any(r.tax_year >= 2025 for r in rows):
+        keys.append("ni_temp_2025")
+    if residency == "resident":
+        keys.append("health_law")
+    return keys
 
 
 def _index() -> dict[tuple[int, str], dict]:
@@ -84,10 +159,19 @@ def build_sources_sheet(wb, ctx: Ctx, rows) -> None:
     r = 1
     _text(ws, r, "מקורות הנתונים לגילום", F_TITLE, 27)
     r += 1
-    intro = ("לכל שנת מס שבתחשיב: הערכים ששימשו בגיליון \"גילום נטו לברוטו\", והעתק העמודים הרלוונטיים "
-             "מהפרסומים הרשמיים של רשות המסים ושל המוסד לביטוח לאומי, עם הקישור למסמך המלא.")
+    intro = ("בלשונית זו: נוסח הוראות החיקוק שעליהן מבוסס הגילום, ולכל שנת מס שבתחשיב – הערכים ששימשו בגיליון "
+             "\"גילום נטו לברוטו\" והעתק העמודים הרלוונטיים מהפרסומים הרשמיים של רשות המסים ושל המוסד לביטוח "
+             "לאומי, עם הקישור למסמך המלא.")
     _text(ws, r, intro, F_NOTE, 34)
     r += 2
+    _text(ws, r, LAW_TITLE, F_TITLE, 24)
+    r += 1
+    _text(ws, r, LAW_INTRO, F_BODY, _lines_height(LAW_INTRO))
+    r += 2
+    laws = _legislation()
+    for key in _law_keys(ctx, rows):
+        r = _act(ws, r, laws[key])
+    ws.row_breaks.append(Break(id=r - 1))
     _text(ws, r, BASE_TITLE, F_BOLD, 22)
     r += 1
     _text(ws, r, BASE_TEXT, F_BODY, 68)
@@ -136,14 +220,6 @@ def build_sources_sheet(wb, ctx: Ctx, rows) -> None:
             c.hyperlink = doc["url"]
             c.font = F_LINK
             r += 1
-            try:
-                img = XlImage(str(DATA / doc["file"]))
-            except (ImportError, OSError):  # no Pillow / missing file: the link stays, the copy is skipped
-                r += 1
-                continue
-            scale = IMG_WIDTH / img.width
-            img.width, img.height = IMG_WIDTH, int(img.height * scale)
-            ws.add_image(img, f"A{r}")
-            r += img.height // ROW_PX + 2
+            r = _image(ws, r, doc["file"]) if (DATA / doc["file"]).exists() else r + 1
     ws.print_area = f"A1:H{r}"
     setup_print(ws, False, ctx, SHEET, ctx.prefix)

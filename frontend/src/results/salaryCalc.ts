@@ -40,8 +40,19 @@ export function salaryCalcSteps(r: PeriodMonthRecord): string[] {
     // a fixed 12% chosen for the client (user, 13.12.2026)
     steps.push(`שכר נטו בתוספת 12%: ${formatCurrency(r.salary_input_amount)} × 1.12 = ${formatCurrency(r.salary_gross_amount)} ${unit}.`);
   } else if (net) {
-    // grossed up by the month's compulsory deductions (user, 13.12.2026): the "גילום נטו לברוטו" card
-    steps.push(`שכר נטו מגולם לברוטו לפי ניכויי החובה של החודש (ראו "גילום נטו לברוטו"): ${formatCurrency(r.salary_input_amount)} × ${formatCurrency(r.gross_monthly_basis ?? 0)} ÷ ${formatCurrency(r.net_monthly_basis ?? 0)} = ${formatCurrency(r.salary_gross_amount)} ${unit}.`);
+    // grossed up by the month's compulsory deductions (user, 13.12.2026): the "גילום נטו לברוטו" card;
+    // each number named (user, 20.12.2026): monthly net, monthly gross, then wage × gross ÷ net
+    const amt = formatCurrency(r.salary_input_amount);
+    const grossM = formatCurrency(r.gross_monthly_basis ?? 0);
+    const netM = formatCurrency(r.net_monthly_basis ?? 0);
+    const g = r.net_to_gross;
+    const weekly = Number(g?.weekly_hours ?? 0);
+    const per = Number((type === 'daily' ? g?.avg_day_hours : g?.avg_shift_hours) ?? 0);
+    const units = type === 'hourly' ? `${hrs(weekly)} שעות בשבוע`
+      : `${per > 0 ? hrs(weekly / per) : 0} ${type === 'daily' ? 'ימי עבודה' : 'משמרות'} בשבוע`;
+    if (type !== 'monthly') steps.push(`שכר נטו חודשי: ${amt} × ${units} × 52 שבועות ÷ 12 חודשים = ${netM}.`);
+    steps.push(`שכר ברוטו חודשי לאחר גילום (ראו "גילום נטו לברוטו"): ${grossM}.`);
+    if (type !== 'monthly') steps.push(`שכר ברוטו: ${amt} × ${grossM} ÷ ${netM} = ${formatCurrency(r.salary_gross_amount)} ${unit}.`);
   } else {
     steps.push('השכר הוזן בברוטו, ולכן אין המרה.');
   }

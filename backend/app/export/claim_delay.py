@@ -26,7 +26,8 @@ from app.modules.limitation import FreezePeriod, compute_effective_window
 
 # Components that carry wage-delay compensation (see the module docstring)
 WAGE_DELAY_RIGHTS = ("unpaid_wages", "overtime", "salary_completion", "holidays",
-                     "seniority_bonus", "family_allowance")
+                     "seniority_bonus", "family_allowance",
+                     "unlawful_deductions")  # a wage withheld (user, 21.12.2026)
 SEVERANCE_DELAY = "severance"
 WAGE_SUFFIX = " ו/או הלנת שכר"
 SEVERANCE_SUFFIX = " ו/או הלנת פיצויי פיטורים"
@@ -80,6 +81,9 @@ def _months(ssot: dict, rid: str) -> list[tuple[int, int]]:
                 if g and h.get("entitled") and not h.get("excluded") and float(h.get("claim_amount") or 0) > 0:
                     out.append((g.year, g.month))
         return out
+    if rid == "unlawful_deductions":
+        from app.export.claim_deductions import months
+        return months(ssot)
     if rid == "unpaid_wages":  # typed as one amount: the last months of the employment
         last = _d((ssot.get("total_employment") or {}).get("last_day"))
         return [(last.year, last.month)] if last else []

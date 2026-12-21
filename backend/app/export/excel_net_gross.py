@@ -11,6 +11,10 @@ it leaves the net.
 
 from __future__ import annotations
 
+from copy import copy
+
+from openpyxl.worksheet.pagebreak import Break
+
 from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.cell.text import InlineFont
 from openpyxl.styles import Alignment, Font
@@ -18,26 +22,101 @@ from openpyxl.utils import get_column_letter
 
 from .layout import (
     FONT_NAME, A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BODY, F_BOLD, F_HEAD, F_NOTE, F_TITLE,
-    FILL_FINAL, FILL_HEAD, FILL_MISSING, FILL_TOTAL, FMT_MONEY, FMT_PCT, Ctx, parties_cell, setup_print,
+    FILL_FINAL, FILL_HEAD, FILL_TOTAL, FMT_MONEY, FMT_PCT, Ctx, parties_cell, setup_print,
 )
-from .net_gross import MARITAL, RESIDENCY, UNIT, gross_up_rows, pct, span_txt
+from .net_gross import RATES_HEADS, RATES_INTRO, RESIDENCY, credits_sentence, UNIT, gross_up_rows, pct, rate_tables, span_txt
 from .excel_net_gross_sources import SHEET as SOURCES_SHEET, build_sources_sheet
+from .excel_net_gross_table import lines_of, write_table
+from .excel_abbreviations import LRE, PDF
+from .credit_points_text import credit_points_item, credit_points_source
 from .salary_sheet import _claim_start
 
 SHEET = "גילום נטו לברוטו"
 FMT_PCT3 = "0.000%"
 
-WIDTHS = [30, 16, 16, 16, 50]
-NOTE_COL = 5  # the explanations, outside the table (user, 20.12.2026)
+WIDTHS = [5, 30, 18, 22, 22, 16, 42]  # A = row letters; every table spans A:F (user, 20.12.2026); G = notes
+# the wage's kind, for the summary columns and the gross-up line (user, 20.12.2026)
+KIND = {"hourly": "שעתי", "daily": "יומי", "monthly": "חודשי", "per_shift": "למשמרת"}
+NOTE_COL = 7  # the explanations, outside the table (user, 20.12.2026)
 
 
 # The calculation rules, in the user's own wording (15.12.2026); the case's data fill items i, vi-viii
 RULES_HEAD = "הנחות וכללי העבודה באמצעותם בוצע התחשיב:"
 RULE_A = ("ביצוע גילום המס ממשכורת התובע חושב לפי תקנה 3(א) לתקנות מס הכנסה (ניכוי ממשכורת ומשכר עבודה), "
-          "התשנ\"ג-1993, ותוספת א' לתקנות: משכורת החודש מוכפלת ב-12, המס מחושב לפי סעיפים 121 ו-121ב לפקודת מס "
-          "הכנסה (מדרגות המס של שנת המס)")
+          "התשנ\"ג-1993, ותוספת א' לתקנות. לפי שיטה זו, משכורת החודש מוכפלת ב-12, והמס מחושב לפי סעיפים 121 "
+          "ו-121ב לפקודת מס הכנסה (מדרגות המס של שנת המס).")  # a new sentence, not a colon (user, 21.12.2026)
 RULE_B = ("כאשר גילום השכר העביר את השכר למדרגת מס נוספת, חושב המס לכל מדרגה בנפרד (ראו: נ' רטנר וי' רטנר "
           "מיסוי שכר – מס הכנסה וביטוח לאומי (2026), פרק 15: גילום מס).")
+UNIT_WORDS = {"hourly": "שעות עבודה", "daily": "ימי עבודה", "per_shift": "משמרות"}
+
+
+def monthly_units_label(rows) -> tuple[str, dict]:
+    """The basis of the monthly net in the summary table (user, 21.12.2026): "(לפי X שעות עבודה
+    חודשיות)" in the column head when every period has the same units a month, else on each row."""
+    from .claim_periods import num
+    if any(r.input_type not in UNIT_WORDS or not r.units_per_month for r in rows):
+        return "", {}
+    labels = {k: f"לפי {num(r.units_per_month)} {UNIT_WORDS[r.input_type]} חודשיות" for k, r in enumerate(rows)}
+    if len(set(labels.values())) == 1:
+        return f" ({labels[0]})", {}
+    return " (לפי היקף העבודה החודשי בכל תקופה)", labels
+
+
+COUNT_WORDS = {1: "את מדרגת המס הראשונה", 2: "את שתי מדרגות המס הראשונות", 3: "את שלוש מדרגות המס הראשונות",
+               4: "את ארבע מדרגות המס הראשונות", 5: "את חמש מדרגות המס הראשונות", 6: "את שש מדרגות המס הראשונות"}
+
+
+def _amounts(parts) -> str:
+    """"1,035.60 ₪ מ"ה ו-27.84 ₪ ב"ל" (zero amounts left out)."""
+    names = [f"{x:,.2f} ₪ {n}" for n, x in parts if round(x, 2)]
+    if not names:
+        return ""
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " ו-" + names[-1]
+
+
+def _short(text: str) -> str:
+    return text.replace("מס הכנסה", 'מ"ה').replace("ביטוח לאומי", 'ב"ל').replace("ביטוח בריאות", "בריאות") \
+        .replace("חלק העובד בפנסיה", "פנסיה")
+
+
+def period_paragraph(row, nums) -> list[tuple[str, bool]]:
+    """The paragraph above a period's table, in the user's final wording (21.12.2026): four lines, the net
+    paid first and the gross found last (both bold + underlined); the net takes in whole the brackets below
+    the top one, whose deductions are known; the rest of the net is converted in the top bracket."""
+    low, top, rest, add, per = nums["L"], nums["top_rate"], nums["rest"], nums["add"], nums["per"]
+    why = f" ({_short(nums['why'])})" if nums.get("why") else ""
+    top_ded = sum(x for _, x in nums["top_ded"])
+    out = [("שכר הנטו", True), (" החודשי ששולם לתובע בתקופה זו הוא ", False), (f"{row.net_month:,.2f} ₪", True), (".\n", False)]
+    if low <= 0:
+        out.append((f"שכר זה נמצא כולו במדרגת המס הראשונה ({top * 100:g}%), שבה נותרים מכל שקל ברוטו "
+                    f"{per * 100:.2f}% נטו{why} ועל כן שכר הברוטו הוא {add:,.2f} ₪ ({rest:,.2f} ₪ ÷ {per * 100:.2f}%), "
+                    f"והניכויים המחויבים בו הם בשיעור של {top_ded:,.2f} ₪ ({_amounts(nums['top_ded'])}).\n", False))
+        sum_txt = ""
+    else:
+        full = [b for b in row.brackets if b.get("high") is not None and b["high"] / 12 <= low + 0.005]
+        end = full[-1] if full else None
+        if end is not None and abs(end["high"] / 12 - low) < 0.005 and len(full) in COUNT_WORDS:
+            what, them = COUNT_WORDS[len(full)], ("בה" if len(full) == 1 else "בהן")
+            src = f", סוף מדרגת ה-{end['rate'] * 100:g}% בשנת המס {row.tax_year}"
+        else:  # the segment starts at an NI threshold inside a tax bracket
+            what, them = "את מדרגות הניכויים הראשונות", "בהן"
+            th = getattr(row, "ni_threshold", None)
+            src = (f", סף השיעור המופחת בביטוח הלאומי בשנת המס {row.tax_year}"  # user, 21.12.2026
+                   if th and abs(th - low) < 0.005 else "")
+        low_ded = _amounts(nums["low_ded"])
+        out.append((f"שכר זה בולע, בבירור, {what} (עד {low:,.2f} ₪ ברוטו{src}), אשר הניכויים {them} ידועים ומותירים "
+                    f"(מתוך {low:,.2f} ₪) ולאחר הניכויים, סך של {nums['net_L']:,.2f} ₪ נטו"
+                    + (f" ({low_ded})" if low_ded else "") + ".\n", False))
+        out.append((f"יתרת הנטו משכר התובע: {rest:,.2f} ₪ ({row.net_month:,.2f} ₪ - {nums['net_L']:,.2f} ₪), שייכת "
+                    f"למדרגת המס העליונה ({top * 100:g}%), שבה נותרים מכל שקל ברוטו {per * 100:.2f}% נטו{why} ועל כן "
+                    f"שכר הברוטו במדרגה זו הוא {add:,.2f} ₪ ({rest:,.2f} ₪ ÷ {per * 100:.2f}%), והניכויים המחויבים בה "
+                    f"הם בשיעור של {top_ded:,.2f} ₪ ({_amounts(nums['top_ded'])}).\n", False))
+        sum_txt = f" ({low:,.2f} ₪ + {add:,.2f} ₪)"
+    out += [("בהתאם לכך, ", False), ("שכרו החודשי ברוטו", True), (" של התובע בתקופה זו הוא ", False), (f"{nums['gross']:,.2f} ₪", True),
+            (f"{sum_txt}, הכל כמפורט בטבלה שלהלן.", False)]
+    return out
+
+
 ROMAN = ("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x")
 
 
@@ -64,50 +143,90 @@ def basis_sentence(rows) -> str:
             "או משמרות בשבוע × 52 שבועות ÷ 12 חודשים).")
 
 
-def assumption_items(rows, personal: dict) -> list[str]:
+def overtime_kinds(ssot: dict) -> tuple[bool, bool]:
+    """(premium only, full pay) claimed for overtime / rest-day hours: whether the employer paid the
+    regular wage for some of those hours (only the premium is claimed) and whether it paid nothing
+    for some (the whole pay is claimed)."""
+    premium = full = False
+    for sh in ssot.get("shifts") or []:
+        for pb in sh.get("pricing_breakdown") or []:
+            if float(pb.get("claim_amount") or 0) <= 0:
+                continue
+            if float(pb.get("rate_multiplier") or 0) <= 1 + 1e-9 and not pb.get("in_rest"):
+                continue  # regular hours left unpaid: not overtime
+            if pb.get("unpaid_base"):
+                full = True
+            else:
+                premium = True
+    return premium, full
+
+
+def base_item(ot: tuple[bool, bool]) -> str:
+    """Item ii, by the case (user, 21.12.2026): what of the overtime is in the gross-up base. The base
+    is the net actually paid; what was never paid for the overtime hours is claimed in gross, apart."""
+    premium, full = ot
+    head = "בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל"
+    if premium and full:
+        text = (f"{head}, לרבות שכר הבסיס ששולם בעד חלק משעות העבודה הנוספות. תוספת השכר בגין העבודה בשעות העבודה הנוספות, וכן הגמול "
+                "המלא בעד השעות הנוספות שלא שולם בעדן כל שכר, אינם נכללים בבסיס הגילום, שכן לא שולמו לתובע.")
+    elif premium:
+        text = (f"{head}, לרבות שכר הבסיס ששולם בעד שעות העבודה הנוספות. תוספת השכר בגין העבודה בשעות "
+                "העבודה הנוספות לא שולמה לתובע, ולכן אינה נכללת בבסיס הגילום.")
+    elif full:
+        text = (f"{head}. בעד השעות הנוספות לא שולם לתובע כל שכר, ולכן הגמול בעדן אינו נכלל בבסיס הגילום.")
+    else:
+        text = f"{head}."
+    if premium or full:
+        what = ("אלה נתבעים", "בגינם", "תשלומם") if premium and full else \
+            (("התוספת נתבעת", "בגינה", "תשלומה") if premium else ("הגמול נתבע", "בגינו", "תשלומו"))
+        text += (f" {what[0]} בנפרד בערכי ברוטו, לפי השכר השעתי ברוטו שלאחר הגילום, והמס {what[1]} ינוכה "
+                 f"במועד {what[2]}.")
+    rights = "גם יתר הזכויות" if premium or full else "הזכויות הנתבעות"
+    return (text + f" {rights} (כגון פיצויי פיטורים, חופשה והבראה) נתבעות בערכי ברוטו ואינן נכללות "
+            "בבסיס הגילום (הפסיקה בעניין זה מפורטת בלשונית \"מקורות לגילום\");")
+
+
+def assumption_items(rows, personal: dict, ot: tuple[bool, bool] = (False, False),
+                     female: bool = False) -> list[str]:
     """Items i-x of rule ג, in the user's wording; i and vii-ix from the case. Item ii: the base is
     the net actually paid, claimed rights stay out (user, 20.12.2026; the rulings are in the
     sources tab, never in this sheet)."""
-    from .claim_periods import num
-    marital = MARITAL.get(personal.get("marital_status") or "") or "[מצב משפחתי]"
-    pts = {r.credit_points for r in rows}
-    if len(pts) > 1:
-        points = "לפי שנת המס, כמפורט בתחשיב התקופתי"
-    else:
-        p = pts.pop()
-        points = num(p) if p > 0 else "ללא"
+    pension = any(r.employee_pension_rate > 0 for r in rows)
     return [
         basis_sentence(rows),
-        ("בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל, לרבות השכר הרגיל ששולם בעד שעות העבודה הנוספות. "
-         "הזכויות הנתבעות, לרבות גמול השעות הנוספות שלא שולם, אינן נכללות בבסיס הגילום, שכן הן נתבעות "
-         "בערכי ברוטו והמס בגינן ינוכה במועד תשלומן (ראו בלשונית \"מקורות לגילום\");"),
-        "השכר ברוטו כולל את חלק העובד בהפרשות לפנסיה (כחלק משכרו), ואינו כולל הטבות, שווי או רכיבים שאינם שכר;",
-        "הפרשות המעסיק לפנסיה ולפיצויים אינן חלק מהשכר ברוטו;",
-        "מהמס נוכה זיכוי בשיעור 35% מחלק העובד בהפרשות לפנסיה (סעיף 45א לפקודת מס הכנסה).",
+        base_item(ot),
+        # the employee pension share only with fictitious payslips (user, 20.12.2026)
+        # the employee pension share and its tax credit in ONE item (user, 21.12.2026: iii and v repeated
+        # each other, and the employer's contributions too: one item); the share only with fictitious payslips (user, 20.12.2026)
+        ("השכר ברוטו כולל את חלק העובד בהפרשות לפנסיה (כחלק משכרו), ומהמס נוכה זיכוי בשיעור 35% מחלק זה "
+         "(סעיף 45א לפקודת מס הכנסה). השכר ברוטו אינו כולל את הפרשות המעסיק לפנסיה ולפיצויים, הטבות, שווי או "
+         "רכיבים שאינם שכר;"
+         if pension else
+         "השכר ברוטו אינו כולל את חלק העובד בהפרשות לפנסיה (ולכן גם לא נוכה זיכוי בגינו), את הפרשות המעסיק "
+         "לפנסיה ולפיצויים, הטבות, שווי או רכיבים שאינם שכר;"),
         "לתובע לא היו הכנסות נוספות מלבד שכרו מהנתבעת;",
         f"מעמד התובע לעניין ביטוח לאומי – {RESIDENCY.get(rows[0].residency, '')};",
-        f"מצב משפחתי – {marital};",
-        f"נקודות זיכוי – {points};",
+        # per case, with the regulation that gives the points (user, 21.12.2026)
+        credit_points_item(rows, personal, female),
         "לצרכי החישוב חולק שיעור המס שהתקבל ב-12.",
     ]
 
 
-METHOD = (
-    "שיטת החישוב, בכל תקופה: (1) מאתרים שני סכומי ברוטו שביניהם שיעורי הניכוי (מדרגת המס ושיעור דמי הביטוח) "
-    "אינם משתנים, והשכר ברוטו נמצא ביניהם; (2) מחשבים את כל הניכויים ואת הנטו בשני הסכומים; (3) בין שני הסכומים "
-    "הנטו גדל ביחס ישר לברוטו, ולכן מוצאים את הברוטו שהנטו שלו שווה לנטו ששולם; (4) מחשבים את כל הניכויים על "
-    "הברוטו שנמצא, ומראים שנשאר בדיוק הנטו ששולם."
-)
 DATA_SOURCES = (
-    "מקור הנתונים: מדרגות המס ושווי נקודת זיכוי – רשות המסים (כל-זכות); שיעורי דמי ביטוח לאומי ודמי ביטוח "
-    "בריאות ותקרת ההכנסה המופחתת – אגרות המוסד לביטוח לאומי למעסיקים לכל שנה."
+    "מקור הנתונים: מדרגות המס ושווי נקודת זיכוי – חוברות הניכויים של רשות המסים לכל שנת מס; שיעורי דמי ביטוח "
+    "לאומי ודמי ביטוח בריאות ותקרת ההכנסה המופחתת – אגרות וחוזרי המוסד לביטוח לאומי למעסיקים לכל שנה. העתקי "
+    "העמודים הרלוונטיים ונוסח הוראות החיקוק – בלשונית \"מקורות לגילום\"."
 )
 
+
+LINE_CHARS = 108  # characters of David 12 in a line across A:F
 
 
 def _height(text: str) -> int:
-    """Row height for a merged paragraph across the sheet (~95 characters a line)."""
-    return 17 * (len(text) // 95 + 1) + 4
+    """Row height for a paragraph across A:F: the same 16 points a line everywhere, so the spacing
+    between lines is even (user, 20.12.2026)."""
+    lines = sum(-(-len(part) // LINE_CHARS) or 1 for part in str(text).split("\n"))
+    return 16 * lines + 5
 
 
 def _segment(row):
@@ -118,18 +237,6 @@ def _segment(row):
     return segment_of(Decimal(str(row.net_month)), date(row.first[0], row.first[1], 1), row.residency,
                       Decimal(str(row.credit_points)), row.employee_pension_rate > 0)
 
-
-def _point_label(kind: str, ceiling, rate, value) -> str:
-    """Where a bound's gross comes from, short enough for one line (user, 13.12.2026)."""
-    if kind == "bracket":
-        return f"{float(ceiling):,.0f} ÷ 12 ="  # shown left to right (readingOrder), user 20.12.2026
-    if kind == "ni":
-        return "תקרה מופחתת ב\"ל"
-    if kind == "credits":
-        return "סף החיוב במס"
-    if kind == "zero":
-        return "0"
-    return "נקודת עזר"
 
 
 # The normative sources of the notes column, by name only (as in the legal-source map, sources.ts)
@@ -148,9 +255,13 @@ LETTERS = ("א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י", "יא", "
            "כ")
 R_TAX, R_POINTS, R_PCREDIT, R_NI, R_HEALTH, R_PENSION = (f"[{i}]" for i in range(1, len(LEGAL_NOTES) + 1))
 
+_IF_BODY = InlineFont(rFont=FONT_NAME, sz=F_BODY.sz)
+_IF_EMPH = InlineFont(rFont=FONT_NAME, sz=F_BODY.sz, b=True, u="single")
 _IF_CALC = InlineFont(rFont=FONT_NAME, sz=10)
 _IF_SRC = InlineFont(rFont=FONT_NAME, sz=9, i=True, color="666666")
+F_HEADING = Font(name=FONT_NAME, size=12, bold=True, underline="single")
 F_NOTE_HEAD = Font(name=FONT_NAME, size=10, bold=True, color="555555")
+F_NOTE_CELL = Font(name=FONT_NAME, size=9, italic=True, color="666666")
 A_NOTE = Alignment(horizontal="right", vertical="center", wrap_text=True, readingOrder=2, indent=1)
 _NOTE_CHARS = 50  # characters a line of the notes column, at 10pt
 
@@ -168,9 +279,10 @@ def _put_note(ws, r: int, note) -> None:
         return
     c = ws.cell(r, NOTE_COL, note)
     c.alignment = A_NOTE
+    c.font = F_NOTE_CELL  # the cell's own font too, not only the rich text's (user: David everywhere)
     text = str(note)
     lines = sum(len(part) // _NOTE_CHARS + 1 for part in text.split("\n"))
-    label_lines = len(str(ws.cell(r, 1).value or "")) // 26 + 1
+    label_lines = len(str(ws.cell(r, 2).value or "")) // 26 + 1
     ws.row_dimensions[r].height = max(13 * lines + 6, 17 * label_lines + 4)
 
 
@@ -179,43 +291,66 @@ def _paren_break(label: str) -> str:
     return label.replace(" (", "\n(", 1)
 
 
-def _cols(ws, r: int, label: str, values, *, bold=False, fill=None, note=None) -> None:
-    """A row of the three-column table: label, lower bound, upper bound, the gross found."""
-    label = _paren_break(label)
-    for col, val in enumerate([label, *values], start=1):
-        c = ws.cell(r, col, val)
-        c.font = F_BOLD if bold else F_BODY
-        c.border = B_TOTAL if bold else B_CELL
-        c.alignment = A_RIGHT if col == 1 else A_NUM
-        if col > 1 and val is not None:
-            c.number_format = FMT_MONEY
-        if fill is not None:
-            c.fill = fill
-    _put_note(ws, r, note)
+def _put_source(ws, r: int, text: str) -> None:
+    """The notes column of the derivation table: only where the row's numbers come from."""
+    c = ws.cell(r, NOTE_COL, CellRichText([TextBlock(_IF_SRC, "מקור: " + text)]))
+    c.alignment = A_NOTE
+    c.font = F_NOTE_CELL
+
+
+def _heading(ws, r: int, text: str) -> None:
+    """Every heading bold, underlined and ending with a colon (user, 20.12.2026)."""
+    _text_row(ws, r, text if text.endswith(":") else text + ":", F_HEADING)
 
 
 def _text_row(ws, r: int, text: str, font=F_BODY, height: int | None = None) -> None:
-    ws.merge_cells(f"A{r}:E{r}")
+    ws.merge_cells(f"A{r}:F{r}")
     c = ws.cell(r, 1, text)
     c.font = font
     c.alignment = A_RIGHT
-    if height:
-        ws.row_dimensions[r].height = height
+    # a formula's text is unknown here: it keeps the given height
+    ws.row_dimensions[r].height = height if (height and (font is F_TITLE or str(text).startswith("="))) \
+        else _height(text)
+
+
+TABLE_COLS = {4: (1, 3, 4, 5), 5: (1, 3, 4, 5, 6), 6: (1, 2, 3, 4, 5, 6)}  # the first column spans A:B; with 4, the last spans E:F
+
+
+def _table_row(ws, r: int, values, style) -> None:
+    """A row of the summary or rates tables across A:F, like the derivation table (user, 20.12.2026)."""
+    cols = TABLE_COLS[len(values)]
+    if len(values) < 6:  # six values: column A holds the row numbers, nothing merged
+        ws.merge_cells(f"A{r}:B{r}")
+    if len(values) == 4:
+        ws.merge_cells(f"E{r}:F{r}")
+    for k, (col, v) in enumerate(zip(cols, values)):
+        c = ws.cell(r, col, v)
+        style(c, k)
+        twin = {1: 2, 5: 6}.get(col) if ((col == 1 and len(values) < 6) or len(values) == 4) else None
+        if twin:
+            t = ws.cell(r, twin)
+            t.border, t.fill = copy(c.border), copy(c.fill)
+
+
+def _head_style(c, k) -> None:
+    c.font, c.fill, c.border, c.alignment = F_HEAD, FILL_HEAD, B_HEAD, A_CENTER
 
 
 def _line(ws, r: int, label: str, base=None, rate=None, amount=None, *, fmt_base=FMT_MONEY,
           fmt_rate=FMT_PCT, bold=False, fill=None, note=None) -> None:
     label = _paren_break(label)
-    for col, val in enumerate((label, base, rate, amount), start=1):
+    # column A is the letters column of the derivation table: empty here
+    ws.merge_cells(f"D{r}:E{r}")
+    for col, val in zip((1, 2, 3, 4, 5, 6), (None, label, base, rate, None, amount)):
         c = ws.cell(r, col, val)
         c.font = F_BOLD if bold else F_BODY
         c.border = B_TOTAL if bold else B_CELL
-        c.alignment = A_RIGHT if col == 1 else A_NUM
-        if col == 2 and val is not None:
-            c.number_format = fmt_base
+        c.alignment = A_RIGHT if col == 2 else A_NUM
         if col == 3 and val is not None:
-            c.number_format = fmt_rate
+            c.number_format = fmt_base
         if col == 4 and val is not None:
+            c.number_format = fmt_rate
+        if col == 6 and val is not None:
             c.number_format = FMT_MONEY
         if fill is not None:
             c.fill = fill
@@ -235,7 +370,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         ws.column_dimensions[get_column_letter(i)].width = w
     label = f"נספח {ctx.appendix_letter}" if ctx.appendix_letter else ctx.prefix
     _text_row(ws, 1, f"{label} – גילום שכר נטו לשכר ברוטו", F_TITLE, 27)
-    ws.merge_cells("A2:E2")
+    ws.merge_cells("A2:F2")
     parties_cell(ws["A2"], ctx.case_line)
     ws["A2"].alignment = A_RIGHT
     r = 3
@@ -244,27 +379,30 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     for letter, text in (("א", RULE_A), ("ב", RULE_B)):
         _text_row(ws, r, f"{letter}.  {text}", F_BODY, _height(text))
         r += 1
-    _text_row(ws, r, f"ג.  {RULES_HEAD}", F_BODY)
+    _heading(ws, r, f"ג.  {RULES_HEAD}")
     r += 1
-    personal = (ctx.s.get("input") or {}).get("personal_details") or {}
-    for roman, text in zip(ROMAN, assumption_items(rows, personal)):
+    inp = ctx.s.get("input") or {}
+    personal = inp.get("personal_details") or {}
+    female = (inp.get("claim_document") or {}).get("plaintiff_gender") == "female"
+    for roman, text in zip(ROMAN, assumption_items(rows, personal, overtime_kinds(ctx.s), female)):
         _text_row(ws, r, f"{roman}.  {text}", F_BODY, _height(text))
         c = ws.cell(r, 1)
         c.alignment = c.alignment.copy(indent=3)
-        if "[מצב משפחתי]" in text:
-            c.fill = FILL_MISSING
         r += 1
     r += 1
     # Summary table: one line a period, linked to the block below
-    _text_row(ws, r, "ריכוז (לחודש, בש\"ח)", F_BOLD)
+    # title and columns in the user's words (20.12.2026): the wage per unit, net and gross, beside
+    # the monthly net and gross ("השכר שהוזן, בברוטו" was unclear)
+    _heading(ws, r, "שיעור ערכי הנטו והברוטו בנתוני התובע")
     r += 1
-    heads = ["תקופה", "שכר חודשי נטו", "שכר חודשי ברוטו", "השכר שהוזן, בברוטו"]
-    for col, h in enumerate(heads, start=1):
-        c = ws.cell(r, col, h)
-        c.font = F_HEAD
-        c.fill = FILL_HEAD
-        c.border = B_HEAD
-        c.alignment = A_CENTER
+    kinds = {row.input_type for row in rows}
+    kind = KIND.get(next(iter(kinds)), "") if len(kinds) == 1 else ""
+    unit_net, unit_gross = (f"שכר {kind} נטו", f"שכר {kind} ברוטו") if kind else \
+        ("השכר נטו לפי סוג השכר", "השכר ברוטו לפי סוג השכר")
+    # a column of its own for the period numbers, as the derivation table's letters (user, 21.12.2026)
+    units_head, units_rows = monthly_units_label(rows)
+    heads = ["", "תקופה", unit_net, f"שכר חודשי נטו{units_head}", "שכר חודשי ברוטו", unit_gross]
+    _table_row(ws, r, heads, _head_style)
     r += 1
     summary_rows = {}
     for k, row in enumerate(rows):
@@ -272,252 +410,113 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
     r += 1
 
-    _text_row(ws, r, "תחשיב תקופתי", F_BOLD)
+    _heading(ws, r, "שיטת חישוב שכר הברוטו של התובע")  # user, 20.12.2026
     r += 1
-    _text_row(ws, r, METHOD, F_NOTE, _height(METHOD))
-    r += 2
+    # the deduction rates by gross range, the plaintiff's ranges only (user, 20.12.2026), in place of METHOD
+    tables = rate_tables(rows)
+    # the intro and the tables' note in one short paragraph (user, 20.12.2026); credit points that
+    # differ between the years → "בכל שנת מס"
+    notes = list(dict.fromkeys(t.note for t in tables))
+    note = notes[0]
+    if len(notes) > 1:
+        top = rows[-1]
+        note = credits_sentence(None, top.employee_pension_rate > 0, RESIDENCY.get(top.residency, top.residency))
+    end = "הכל כמפורט בטבלה שלהלן:" if len(tables) == 1 else "הכל כמפורט בטבלאות שלהלן:"
+    # a blank line before the tables' sentence, the credit points / NI status on a line of its own (user, 21.12.2026)
+    intro = f"{RATES_INTRO}\n{note}\n{end}"
+    _text_row(ws, r, intro, F_BODY)
+    r += 1
+    r += 1
+    for t in tables:
+        _heading(ws, r, t.title)
+        r += 1
+        heads = RATES_HEADS if t.pension else RATES_HEADS[:-1]
+        _table_row(ws, r, heads, _head_style)
+        r += 1
+        for b in t.bands:
+            rng = f"מעל {b.low:,.0f}" if b.high is None else f"{b.low:,.0f} עד {b.high:,.0f}"
+            health = pct(b.health) if b.health else "אין"
+            vals = (rng, pct(b.tax), pct(b.ni), health) + ((pct(b.pension),) if t.pension else ())
+            # every band shown is one the wage passes through (pale); the top one, where the
+            # wage ends, darker and bold (user, 20.12.2026)
+            def band_style(c, k, top=b.plaintiff):
+                c.font = F_BOLD if top else F_BODY
+                c.border = B_CELL
+                c.alignment = A_CENTER
+                c.fill = FILL_FINAL if top else FILL_TOTAL
+            _table_row(ws, r, vals, band_style)
+            r += 1
+        r += 1
     for k, row in enumerate(rows):
-        _text_row(ws, r, f"{k + 1}. {span_txt(row)} (שנת המס {row.tax_year})", F_BOLD)
+        # Each period starts a printed page, so no table is split between two pages
+        ws.row_breaks.append(Break(id=r - 1))
+        _heading(ws, r, f"{k + 1}. תחשיב הגילום לתקופת {span_txt(row)} (שנת המס {row.tax_year})")  # user, 21.12.2026
         r += 1
         seg = _segment(row)
-        # a whole tax bracket → "מדרגת המס שחלה"; bounded by the NI threshold etc. → "תחום המס שחל" (user, 13.12.2026)
-        bracket = seg.low_kind == "bracket" and seg.high_kind == "bracket"
-        start_w, end_w = ("תחילת המדרגה", "סוף המדרגה") if bracket else ("תחילת התחום", "סוף התחום")
         y = row.tax_year
-        th = row.ni_threshold
-        pen_pct = pct(row.employee_pension_rate)
-        lower, top = row.brackets[:-1], row.brackets[-1]
-        low, high, rate = top["low"], top["high"], top["rate"]
-        pct_txt = f"{rate * 100:g}%"
         # Every row gets a letter, and the notes cite rows by letter (user, 20.12.2026)
-        keys = ["gross", "annual"] + (["lower"] if lower else []) + [
-            "inc", "mtax", "taxsum", "cp", "pc", "itax", "ni", "h", "pen", "net", "paid", "diff",
-            "ratio", "miss", "add", "final"]
-        let = dict(zip(keys, LETTERS))
-
-        # Above the table: a general paragraph, then income tax and national insurance each under its own
-        # "- " heading (user, 20.12.2026: "לא ברור מתי אתה מדבר על ביטוח לאומי ומתי על מס הכנסה")
-        lo_v, hi_v = float(seg.low), float(seg.high)
-
-        def bound_txt(kind, ceiling, value, is_low):
-            edge = "תחילת" if is_low else "סוף"
-            if kind == "bracket":
-                return f"{value:,.2f} ₪ הוא {edge} מדרגת המס של {pct_txt}: {float(ceiling):,.0f} ₪ לשנה ÷ 12 חודשים."
-            if kind == "credits":
-                return (f"{value:,.2f} ₪ הוא השכר שממנו מתחיל תשלום מס: עד סכום זה נקודות הזיכוי והזיכוי על "
-                        f"הפנסיה גדולים מהמס, והמס הוא 0.")
-            if kind == "ni":
-                return (f"{value:,.2f} ₪ הוא תקרת ההכנסה המופחתת לשנת {y}: עד סכום זה דמי הביטוח בשיעור מופחת, "
-                        f"ומעליו בשיעור מלא.")
-            return ""
-
-        tax_b = [bound_txt(k, c, v, lw) for k, c, v, lw in ((seg.low_kind, seg.low_ceiling, lo_v, True),
-                                                             (seg.high_kind, seg.high_ceiling, hi_v, False))
-                 if k in ("bracket", "credits")]
-        ni_b = [bound_txt(k, c, v, lw) for k, c, v, lw in ((seg.low_kind, seg.low_ceiling, lo_v, True),
-                                                            (seg.high_kind, seg.high_ceiling, hi_v, False))
-                if k == "ni"]
-        span = f"{float(low) / 12:,.2f} ₪ עד {float(high) / 12:,.2f} ₪ לחודש" if high is not None else \
-            f"מעל {float(low) / 12:,.2f} ₪ לחודש"
-        tax_txt = (" ".join(tax_b) + " " if tax_b else "") + (
-            f"בכל הטווח ההכנסה נמצאת במדרגת המס של {pct_txt} ({span}, לפי מדרגות המס של רשות המסים לשנת {y}).")
-        if lo_v >= th:
-            ni_state = "מעל התקרה, ולכן בשיעור המלא"
-        elif hi_v <= th:
-            ni_state = "עד התקרה, ולכן בשיעור המופחת"
-        else:
-            ni_state = "בשיעור המופחת עד התקרה ובשיעור המלא מעליה"
-        ni_txt = (" ".join(ni_b) + " " if ni_b else "") + (
-            f"בכל הטווח דמי הביטוח על כל שקל נוסף הם {ni_state} (תקרת ההכנסה המופחתת לשנת {y}: {th:,.0f} ₪, "
-            f"לפי המוסד לביטוח לאומי).")
-        # How the gross itself was reached, in this period's numbers (user, 20.12.2026: "אתה לא מסביר כיצד
-        # הגעת לשכר הברוטו")
-        n_lo, n_hi, paid = float(seg.net_low), float(seg.net_high), float(row.net_month)
-        per = (n_hi - n_lo) / (hi_v - lo_v)
-        miss = paid - n_lo
-        add = miss / per
-        general = (f"השכר ברוטו החודשי בתקופה זו הוא {lo_v + add:,.2f} ₪. כדי למצוא אותו מאתרים תחילה טווח של שכר "
-                   f"ברוטו שבו אף שיעור ניכוי אינו משתנה, לא במס הכנסה ולא בביטוח לאומי. בתקופה זו הטווח הוא "
-                   f"{lo_v:,.2f} ₪ עד {hi_v:,.2f} ₪. בתוך טווח כזה כל שקל ברוטו נוסף מוסיף לנטו אותו סכום, ולכן "
-                   f"אפשר לחשב את הברוטו במדויק. להלן מאיפה באים גבולות הטווח, ואיך חושב השכר ברוטו:")
-        gross_txt = (f"בתחילת הטווח ({lo_v:,.2f} ₪ ברוטו) נשאר נטו של {n_lo:,.2f} ₪, ובסופו ({hi_v:,.2f} ₪ ברוטו) "
-                     f"נשאר נטו של {n_hi:,.2f} ₪ (שורה {let['net']} בטבלה). לכן כל שקל ברוטו מוסיף "
-                     f"({n_hi:,.2f} - {n_lo:,.2f}) ÷ ({hi_v:,.2f} - {lo_v:,.2f}) = {per:.4f} ₪ נטו. "
-                     f"הנטו ששולם, {paid:,.2f} ₪, גבוה ב-{miss:,.2f} ₪ מהנטו בתחילת הטווח, ולכן נדרש ברוטו נוסף של "
-                     f"{miss:,.2f} ÷ {per:.4f} = {add:,.2f} ₪. השכר ברוטו: {lo_v:,.2f} + {add:,.2f} = "
-                     f"{lo_v + add:,.2f} ₪. בעמודה \"השכר ברוטו\" בטבלה מחושבים עליו כל הניכויים, ונשאר בדיוק הנטו "
-                     f"ששולם (שורות {let['ratio']}-{let['final']} מתחת לטבלה מראות את אותו חישוב בנוסחאות).")
-        _text_row(ws, r, general, F_BODY, _height(general) + 10)
-        r += 1
-        for head, txt in (("- מס הכנסה", tax_txt), ("- ביטוח לאומי", ni_txt), ("- חישוב השכר ברוטו", gross_txt)):
-            _text_row(ws, r, head, F_BOLD)
-            r += 1
-            _text_row(ws, r, txt, F_BODY, _height(txt) + 8)
-            ws.cell(r, 1).alignment = ws.cell(r, 1).alignment.copy(indent=2)
-            r += 1
-        heads = (["הרכיב", "תחילת מדרגת המס שחלה", "סוף מדרגת המס שחלה", "השכר ברוטו"] if bracket
-                 else ["הרכיב", "תחילת תחום המס שחל", "סוף תחום המס שחל", "השכר ברוטו"])
-        for col, h in enumerate(heads, start=1):
-            c = ws.cell(r, col, h)
-            c.font = F_HEAD
-            c.fill = FILL_HEAD
-            c.border = B_HEAD
-            c.alignment = A_CENTER
-        c = ws.cell(r, NOTE_COL, "החישוב ומקור הנתונים")
-        c.font = F_NOTE_HEAD
-        c.alignment = A_NOTE
-        r += 1
-        # Column E, outside the table, in small type: each row's formula in words and where its numbers come
-        # from; normative sources as [n], listed at the end of the sheet (user, 20.12.2026)
         src_tax = f"מדרגות המס {y} – רשות המסים, לשונית \"{SOURCES_SHEET}\" {R_TAX}"
-        src_ni = (f"שיעורים ותקרה {y} – המוסד לביטוח לאומי; {RESIDENCY.get(row.residency, '')} – הנחה vi לעיל")
-
-        def n(label, key):
-            return f"{let[key]}. {label}"
-
-        t = len(keys) - 4  # the table rows; the derivation starts after a blank row and its heading
-        R = {k: r + i for i, k in enumerate(keys[:t])}
-        R.update({k: r + t + 2 + i for i, k in enumerate(keys[t:])})
-        gross_r, annual_r, inc_r, tax_r, cp_r, pc_r = R["gross"], R["annual"], R["inc"], R["taxsum"], R["cp"], R["pc"]
-        itax_r, ni_r, h_r, pen_r, check_r, net_r = R["itax"], R["ni"], R["h"], R["pen"], R["net"], R["paid"]
-        ratio_r, miss_r, add_r, interp_r = R["ratio"], R["miss"], R["add"], R["final"]
-
-        assert r == gross_r
-        _cols(ws, r, n("שכר ברוטו חודשי (לפני ניכויים)", "gross"),
-              [float(seg.low), float(seg.high), f"=D{interp_r}"], bold=True, fill=FILL_TOTAL,
-              note=_note(f"{start_w} ו{end_w}: גבולות הטווח, ראו \"מס הכנסה\" ו\"ביטוח לאומי\" מעל הטבלה; "
-                          f"השכר ברוטו: ראו \"חישוב השכר ברוטו\" מעל הטבלה, ושורה {let['final']}"))
+        src_ni = (f"שיעורים ותקרה {y} – המוסד לביטוח לאומי; {RESIDENCY.get(row.residency, '')} – הנחה v לעיל")
+        src = {"paid": "נתוני התובע; הנחה i לעיל", "tax": src_tax,
+               "points": f"{R_POINTS}; שווי נקודה {y} – רשות המסים; מספר הנקודות – הנחה vi לעיל",
+               "pcredit": f"{R_PCREDIT}; הנחה iii לעיל", "ni": f"{R_NI}; {src_ni}", "health": f"{R_HEALTH}; {src_ni}",
+               "pension": f"{R_PENSION}; הנחה iii לעיל"}
+        # The derivation table in the user's layout (20.12.2026), see excel_net_gross_table
+        lines, nums = lines_of(row, seg, src)
+        # the paragraph above the table, four lines (user, 21.12.2026)
+        parts = period_paragraph(row, nums)
+        general = "".join(t for t, _ in parts)
+        _text_row(ws, r, general, F_BODY, _height(general) + 10)
+        # the net and gross amounts bold and underlined (user, 21.12.2026)
+        ws.cell(r, 1).value = CellRichText([TextBlock(_IF_EMPH if em else _IF_BODY, t) for t, em in parts])
         r += 1
-        _cols(ws, r, n("הכנסה שנתית לחישוב המס", "annual"), [f"={x}{gross_r}*12" for x in "BCD"],
-              note=_note(f"שורה {let['gross']} × 12 חודשים (המס מחושב לפי מדרגות שנתיות)", R_TAX))
-        r += 1
-        tax_rows = []
-        if lower:
-            total = "+".join(f"{b['high'] - b['low']:.0f}*{b['rate']}" for b in lower)
-            words = " + ".join(f"{b['high'] - b['low']:,.0f} × {b['rate'] * 100:g}%" for b in lower)
-            spans = "; ".join(f"{b['low']:,.0f}–{b['high']:,.0f} ₪ בשיעור {b['rate'] * 100:g}%" for b in lower)
-            _cols(ws, r, n("מס על המדרגות שמתחת למדרגה העליונה", "lower"), [f"={total}"] * 3,
-                  note=_note(f"המדרגות במלואן ({spans}): {words}", src_tax))
-            tax_rows.append(r)
-            r += 1
-        if high is not None:
-            inc_note = (f"שורה {let['annual']} - {low:,.0f} ₪ (תחילת מדרגת {pct_txt}), ולא יותר מ-{high - low:,.0f} ₪ "
-                        f"(גודל המדרגה, עד {high:,.0f} ₪)")
-        else:
-            inc_note = f"שורה {let['annual']} - {low:,.0f} ₪ (תחילת המדרגה העליונה)"
-        _cols(ws, r, n(f"ההכנסה שבמדרגת {pct_txt}", "inc"),
-              [(f"=MAX(0,MIN({x}{annual_r},{high})-{low})" if high is not None else f"=MAX(0,{x}{annual_r}-{low})")
-               for x in "BCD"], note=_note(inc_note, src_tax))
-        r += 1
-        _cols(ws, r, n(f"המס במדרגת {pct_txt}", "mtax"), [f"={x}{inc_r}*{rate}" for x in "BCD"],
-              note=_note(f"שורה {let['inc']} × {pct_txt}", src_tax))
-        tax_rows.append(r)
-        r += 1
-        _cols(ws, r, n("מס שנתי לפני זיכויים", "taxsum"), ["=" + "+".join(f"{x}{t}" for t in tax_rows) for x in "BCD"],
-              note=_note((f"שורה {let['lower']} + " if lower else "") + f"שורה {let['mtax']}"))
-        r += 1
-        _cols(ws, r, n("זיכוי נקודות זיכוי, לשנה", "cp"), [f"={row.credit_points}*{row.credit_point_value}*12"] * 3,
-              note=_note(f"{row.credit_points:g} נקודות × {row.credit_point_value:,.0f} ₪ (שווי נקודה לחודש) × 12 חודשים",
-                         f"{R_POINTS}; שווי נקודה {y} – רשות המסים; מספר הנקודות – הנחה viii לעיל"))
-        r += 1
-        _cols(ws, r, n("זיכוי על הפרשות העובד לפנסיה, לשנה", "pc"), [f"={x}{pen_r}*12*0.35" for x in "BCD"],
-              note=_note(f"שורה {let['pen']} (חלק העובד בפנסיה לחודש) × 12 חודשים × 35%", f"{R_PCREDIT}; הנחה iv לעיל"))
-        r += 1
-        _cols(ws, r, n("מס הכנסה לחודש", "itax"), [f"=MAX(0,{x}{tax_r}-{x}{cp_r}-{x}{pc_r})/12" for x in "BCD"],
-              bold=True, note=_note(f"(שורה {let['taxsum']} - שורה {let['cp']} - שורה {let['pc']}) ÷ 12 חודשים, "
-                                    f"ולא פחות מאפס", R_TAX))
-        r += 1
-        _cols(ws, r, n("דמי ביטוח לאומי לחודש", "ni"),
-              [f"=MIN({x}{gross_r},{th})*{row.ni_reduced_rate}+MAX(0,{x}{gross_r}-{th})*{row.ni_full_rate}"
-               for x in "BCD"], bold=True,
-              note=_note(f"החלק של שורה {let['gross']} עד {th:,.0f} ₪ × {pct(row.ni_reduced_rate)} + החלק שמעל "
-                         f"{th:,.0f} ₪ × {pct(row.ni_full_rate)}", f"{R_NI}; {src_ni}"))
-        r += 1
-        if row.residency == "resident":
-            h_note = _note(f"החלק של שורה {let['gross']} עד {th:,.0f} ₪ × {pct(row.health_reduced_rate)} + החלק שמעל "
-                           f"{th:,.0f} ₪ × {pct(row.health_full_rate)}", f"{R_HEALTH}; {src_ni}")
-        else:
-            h_note = _note("מי שאינו תושב ישראל אינו חייב בדמי ביטוח בריאות", f"{R_HEALTH}; {src_ni}")
-        _cols(ws, r, n("דמי ביטוח בריאות לחודש", "h"),
-              [f"=MIN({x}{gross_r},{th})*{row.health_reduced_rate}+MAX(0,{x}{gross_r}-{th})*{row.health_full_rate}"
-               for x in "BCD"], bold=True, note=h_note)
-        r += 1
-        _cols(ws, r, n("חלק העובד בפנסיה לחודש", "pen"), [f"={x}{gross_r}*{row.employee_pension_rate}" for x in "BCD"],
-              bold=True, note=_note(f"שורה {let['gross']} × {pen_pct}", f"{R_PENSION}; הנחה ii לעיל"))
-        r += 1
-        _cols(ws, r, n("שכר נטו לחודש (אחרי הניכויים)", "net"),
-              [f"={x}{gross_r}-{x}{itax_r}-{x}{ni_r}-{x}{h_r}-{x}{pen_r}" for x in "BCD"], bold=True, fill=FILL_FINAL,
-              note=_note(f"שורה {let['gross']} - שורה {let['itax']} - שורה {let['ni']} - שורה {let['h']} - "
-                         f"שורה {let['pen']}"))
-        r += 1
-        _cols(ws, r, n("שכר נטו חודשי ששולם", "paid"), [None, None, row.net_month],
-              note=_note("השכר נטו שהוזן, לחודש", "נתוני התובע; הנחה i לעיל"))
-        r += 1
-        _cols(ws, r, n("הפרש", "diff"), [None, None, f"=ROUND(D{check_r}-D{net_r},2)"],
-              note=_note(f"שורה {let['net']} - שורה {let['paid']}; 0 = הגילום מדויק"))
-        r += 2
-        # the derivation of the gross (column D of the table) from the two bounds
-        _text_row(ws, r, "חישוב השכר ברוטו", F_BOLD)
-        r += 1
-        assert r == ratio_r, (r, ratio_r)
-        _line(ws, r, n("נטו נוסף לכל ש\"ח ברוטו", "ratio"), amount=f"=(C{check_r}-B{check_r})/(C{gross_r}-B{gross_r})",
-              note=_note(f"(שורה {let['net']} ב{end_w} - שורה {let['net']} ב{start_w}) ÷ (שורה {let['gross']} ב{end_w} - "
-                         f"שורה {let['gross']} ב{start_w})", "בין שני הגבולות הנטו גדל בקו ישר עם הברוטו"))
-        ws.cell(r, 4).number_format = "0.0000"
-        r += 1
-        _line(ws, r, n(f"נטו חסר מעל {start_w}", "miss"), amount=f"=D{net_r}-B{check_r}",
-              note=_note(f"שורה {let['paid']} - שורה {let['net']} ב{start_w}"))
-        r += 1
-        _line(ws, r, n(f"ברוטו הנדרש מעל {start_w}", "add"), amount=f"=D{miss_r}/D{ratio_r}",
-              note=_note(f"שורה {let['miss']} ÷ שורה {let['ratio']}"))
-        r += 1
-        assert r == interp_r, (r, interp_r)
-        _line(ws, r, n("השכר ברוטו", "final"), amount=f"=B{gross_r}+D{add_r}", bold=True, fill=FILL_TOTAL,
-              note=_note(f"שורה {let['gross']} ב{start_w} + שורה {let['add']}"))
-        r += 1
+        # no separate income-tax / NI paragraphs: they repeated the rates tables above (user, 20.12.2026)
+        r, at = write_table(ws, r, lines, nums, LETTERS, NOTE_COL, "מקור הנתונים",
+                            lambda w, rr, text: _put_source(w, rr, text))
+        gross_r, net_r = at["gross"], at["paid"]
+        ws.cell(min(at.values()) - 1, NOTE_COL).font = F_NOTE_HEAD
         money = lambda ref: f'TEXT({ref},"#,##0.00")'
-        # every component named in parentheses, ASCII minus: the font may lack U+2212 (user, 20.12.2026)
-        parts = [(gross_r, "ברוטו"), (itax_r, "מס הכנסה"), (ni_r, "ביטוח לאומי"), (h_r, "ביטוח בריאות"),
-                 (pen_r, "חלק העובד בפנסיה")]
-        exercise = ' & " - " & '.join(f'{money(f"D{x}")} & " ({name})"' for x, name in parts)
-        _text_row(ws, r, f'="בדיקה: " & {exercise} & " = " & {money(f"D{check_r}")} & " ₪ נטו, '
-                         f'השווה לשכר הנטו ששולם."', F_BOLD, 34)
-        r += 1
         unit = UNIT.get(row.input_type, "")
         # the gross-up as a percentage over the net (user, 13.12.2026)
-        _line(ws, r, f"השכר שהוזן, {unit}, בתוספת שיעור הגילום",
-              base=row.input_amount, rate=f"=D{gross_r}/D{net_r}-1", amount=f"=B{r}*(1+C{r})", fmt_rate=FMT_PCT,
-              bold=True, fill=FILL_TOTAL,
-              note=_note("השכר שהוזן × (1 + שיעור הגילום); שיעור הגילום: השכר ברוטו ÷ השכר נטו - 1"))
+        _line(ws, r, f"שכר {KIND.get(row.input_type, '')} נטו, בתוספת שיעור הגילום",
+              base=row.input_amount, rate=f"=F{gross_r}/F{net_r}-1", amount=f"=C{r}*(1+D{r})", fmt_rate=FMT_PCT,
+              bold=True, fill=FILL_FINAL,
+              note=_note(f"שכר {KIND.get(row.input_type, '')} נטו × (1 + שיעור הגילום); שיעור הגילום: השכר ברוטו ÷ השכר נטו - 1"))
         out_r = r
         r += 1
         # the same on one line, with ÷, × and = (user, 20.12.2026)
-        ratio = f'TEXT(D{gross_r}/D{net_r},"0.0000")'
-        _text_row(ws, r, f'="שיעור הגילום: " & {money(f"D{gross_r}")} & " (ברוטו) ÷ " & {money(f"D{net_r}")} & '
-                         f'" (נטו) = " & {ratio} & ", כלומר השכר ברוטו גבוה מהנטו בשיעור של " & TEXT(C{out_r},"0.00%") & '
-                         f'". השכר ברוטו {unit}: " & {money(f"B{out_r}")} & " (השכר שהוזן) × " & {ratio} & '
-                         f'" = " & {money(f"D{out_r}")} & " ₪."', F_BODY, 34)
+        ratio = f'TEXT(F{gross_r}/F{net_r},"0.0000")'
+        _text_row(ws, r, f'="שיעור הגילום: {LRE}" & {money(f"F{gross_r}")} & " (ברוטו) ÷ " & {money(f"F{net_r}")} & '
+                         f'" (נטו) = " & {ratio} & "{PDF}, כלומר השכר ברוטו גבוה מהנטו בשיעור של " & TEXT(D{out_r},"0.00%") & '
+                         f'". השכר ברוטו {unit}: {LRE}" & {money(f"C{out_r}")} & " (שכר {KIND.get(row.input_type, "")} נטו) × " & {ratio} & '
+                         f'" = " & {money(f"F{out_r}")} & " ₪{PDF}."', F_BODY, 34)
         r += 2
         # summary line
         s = summary_rows[k]
-        vals = [f"{k + 1}. {span_txt(row)}", f"=D{net_r}", f"=D{gross_r}", f"=D{out_r}"]
-        for col, v in enumerate(vals, start=1):
-            c = ws.cell(s, col, v)
+        vals = [f"{k + 1}.", span_txt(row), f"=C{out_r}", f"=F{net_r}", f"=F{gross_r}", f"=F{out_r}"]
+
+        def sum_style(c, i):
             c.font = F_BODY
             c.border = B_CELL
-            c.alignment = A_RIGHT if col == 1 else A_NUM
-            if col > 1:
+            c.alignment = A_CENTER if i == 0 else (A_RIGHT if i == 1 else A_NUM)
+            if i > 1:
                 c.number_format = FMT_MONEY
-        ws.cell(s, 4).number_format = f'#,##0.00 "{unit}"' if unit else FMT_MONEY
-    _text_row(ws, r, "מקורות נורמטיביים (המספרים בסוגריים המרובעים בעמודת ההסבר):", F_NOTE)
+        _table_row(ws, s, vals, sum_style)
+        for col in (3, 6):
+            ws.cell(s, col).number_format = f'#,##0.00 "{unit}"' if unit else FMT_MONEY
+        if k in units_rows:
+            ws.cell(s, 4).number_format = f'#,##0.00 "({units_rows[k]})"'
+    _heading(ws, r, "מקורות נורמטיביים (המספרים בסוגריים המרובעים בעמודת ההסבר):")
     r += 1
-    for i, src in enumerate(LEGAL_NOTES, start=1):
+    notes = [credit_points_source(personal, rows[0].residency) if src == SRC_CREDIT_POINTS else src
+             for src in LEGAL_NOTES]  # the credit points' source by the worker type (user, 21.12.2026)
+    for i, src in enumerate(notes, start=1):
         _text_row(ws, r, f"[{i}]  {src}", F_NOTE, _height(src))
         r += 1
-    _text_row(ws, r, DATA_SOURCES, F_NOTE, 34)
+    _text_row(ws, r, DATA_SOURCES, F_NOTE, _height(DATA_SOURCES))
     r += 1
     _text_row(ws, r, "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.", F_NOTE)
-    ws.print_area = f"A1:E{r}"
+    ws.print_area = f"A1:G{r}"
     setup_print(ws, False, ctx, "גילום נטו לברוטו", ctx.prefix, label if ctx.appendix_letter else None)
     build_sources_sheet(wb, ctx, rows)  # copies of the official tables, next tab (user, 20.12.2026)
     return True

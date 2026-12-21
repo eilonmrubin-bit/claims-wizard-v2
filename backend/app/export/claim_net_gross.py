@@ -19,17 +19,35 @@ def ref(letter: str | None = None) -> str:
 # The user's wording of the salary paragraph (15.12.2026); the letter is the Excel sheet's,
 # from the same numbering (excel_appendix.appendix_letters), never written by hand
 AGREEMENT = ("בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע, לרבות מס הכנסה, "
-             "דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה")
+             "דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה (כדבר שבשגרה הפרישה הנתבעת לקופת "
+             "הפנסיה סכומים חסרים עבור התובע, ובכך גילתה דעתה על הסכמתה לשאת גם בחלק העובד שבהפרשות, ומשכך "
+             "מגולם גם רכיב זה)")
+# The parenthesis: only with fictitious payslips, the employer's routine (partial) deposits show it agreed
+# to bear the employee share too (user, 20.12.2026)
+# Without the employee pension share (user, 20.12.2026): the gross-up includes it only when the
+# payslips were fictitious (net-to-gross SKILL); otherwise the claim does not say the employer took it on
+AGREEMENT_NO_PENSION = ("בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע, "
+                        "לרבות מס הכנסה, דמי ביטוח לאומי ודמי ביטוח בריאות")
+
+
+def with_pension(records: list[dict] | None) -> bool:
+    """True when the case's gross-up included the employee pension share."""
+    return any(float((r.get("net_to_gross") or {}).get("employee_pension_rate") or 0) > 0 for r in records or [])
+
+
+def agreement(records: list[dict] | None) -> str:
+    return AGREEMENT if with_pension(records) else AGREEMENT_NO_PENSION
 
 
 def calc_ref(letter: str | None = None) -> str:
     """"...והכל כמפורט בתחשיב התובע המצורף ומסומן א'" (the gross-up sheet's letter)."""
-    return f"והכל כמפורט בתחשיב התובע המצורף ומסומן {letter}" if letter else \
-        "והכל כמפורט בתחשיב התובע המצורף לכתב התביעה"
+    # "כמחויב בדין" (user, 21.12.2026)
+    return f"והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף ומסומן {letter}" if letter else \
+        "והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף לכתב התביעה"
 
 
-def net_basis_text(letter: str | None = None) -> str:
-    return (f"{AGREEMENT}, משכך, יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו "
+def net_basis_text(letter: str | None = None, records: list[dict] | None = None) -> str:
+    return (f"{agreement(records) if records is not None else AGREEMENT}, משכך יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו "
             f"בדרך של גילום, {calc_ref(letter)}")
 
 
@@ -44,4 +62,4 @@ def is_fixed(records: list[dict] | None) -> bool:
 
 def net_basis(records: list[dict] | None, letter: str | None = None) -> str:
     """The sentence the salary paragraphs open a net wage with, per the case's gross-up method."""
-    return FIXED_NET_BASIS if is_fixed(records) else net_basis_text(letter)
+    return FIXED_NET_BASIS if is_fixed(records) else net_basis_text(letter, records or [])
