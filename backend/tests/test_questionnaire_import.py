@@ -73,6 +73,10 @@ def test_permit_deduction_is_flagged_as_unlawful_deduction():
     flags = build_input(read_questionnaire(message(answers)))["intake"]["flags"]
     text = next(f["text"] for f in flags if "היתר העבודה" in f["text"])
     assert "500.00 ₪ לחודש, מ-07.2022 עד סוף העבודה" in text and "ניכויים שלא כדין" in text
+    inp = build_input(read_questionnaire(message(answers)))
+    end = inp["employment_periods"][0]["end"][:7]
+    assert inp["claim_document"]["permit_deduction"] == {"monthly_amount": 500, "start": "2022-07", "end": end}
+    assert "permit_deduction" not in build_input(read_questionnaire(message(ANSWERS)))["claim_document"]
 
 
 def test_message_is_read_from_pasted_text_and_raw_json():

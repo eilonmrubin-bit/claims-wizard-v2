@@ -302,6 +302,18 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
         claim["job_title"] = a["job_title"].strip()
     if a.get("work_permit") in PERMITS:
         claim["work_permit"] = a["work_permit"]
+    # Permit cost deducted from wages: the "השלמת שכר - ניכויים שלא כדין" cause (user, 21.12.2026).
+    # Shape agreed with the claim-wording thread: {monthly_amount, start "YYYY-MM", end "YYYY-MM"},
+    # period inclusive; an empty bound = the employment's first / last month.
+    if a.get("permit_deducted") is True and claim.get("work_permit") != "without":
+        amount = _number(a, "permit_deduction_amount")
+        d_from = _month(a, "permit_deduction_from", last_day=False) or start
+        d_to = _month(a, "permit_deduction_to", last_day=False) or end
+        if amount and amount > 0 and d_from and d_to and d_from <= d_to:
+            claim["permit_deduction"] = {"monthly_amount": amount, "start": d_from.strftime("%Y-%m"),
+                                         "end": d_to.strftime("%Y-%m")}
+        else:
+            flag("חסר סכום או תקופה לניכוי עלות ההיתר. להשלים בטופס.")
     if claim.get("work_permit") == "without":
         claim["payslips"] = "none"
     elif a.get("payslips") in PAYSLIPS:
