@@ -789,9 +789,13 @@ class Ctx:
         te = ssot.get("total_employment") or {}
         self.first_day = d(te.get("first_day"))
         self.last_day = d(te.get("last_day"))
-        wd = te.get("worked_duration") or {}
-        self.years = float(wd.get("years_decimal") or 0)
-        self.months = int(round(float(wd.get("months_decimal") or 0)))
+        # The length of the employment in the text = the months worked (each calendar month's
+        # employed days ÷ its days, Ctx.worked_months) and the years = those months ÷ 12, so that
+        # the months and the years read as one fact. Not the Duration's days ÷ 30 and days ÷ 365:
+        # "כ-21 חודשים (1.73 שנים)" while 21 ÷ 12 = 1.75 (user's real case צופאן, 21.12.2026).
+        self.months_worked = round(self.worked_months(), 1)
+        self.years = self.months_worked / 12
+        self.months = int(round(self.months_worked))
         ma = ssot.get("month_aggregates") or []
         scopes = [float(m.get("job_scope") or 0) for m in ma if m.get("employed_days")]
         self.avg_scope = sum(scopes) / len(scopes) if scopes else 1.0
@@ -817,16 +821,6 @@ class Ctx:
         for w in (self.s.get("limitation_results") or {}).get("windows") or []:
             if w.get("type_id") == type_id:
                 return d(w.get("effective_window_start"))
-        return None
-
-    def claimable_duration(self) -> tuple[int, float] | None:
-        """(months, years) of the employment inside the general limitation window, as the
-        limitation module measured it."""
-        per = (self.s.get("limitation_results") or {}).get("per_right") or {}
-        for r in per.values():
-            if (r or {}).get("limitation_type_id") == "general" and (r.get("claimable_duration") or {}).get("months_decimal"):
-                dd = r["claimable_duration"]
-                return int(round(float(dd["months_decimal"]))), float(dd.get("years_decimal") or 0)
         return None
 
     def barred(self, type_id: str = "general") -> bool:
@@ -1427,13 +1421,18 @@ class Builder(PeriodSections, FrameworkSections):
                 replace_text_in_para(p, "כ-[מס' חודשים] חודשים", "פחות מחודש")
             elif c.months == 1:
                 replace_text_in_para(p, "כ-[מס' חודשים] חודשים", "כחודש")
-            fill(p, "מס' חודשים", str(c.months) if c.months else None)
+            fill(p, "מס' חודשים", num(c.months_worked, 1) if c.months else None)
+            if num(c.years) == "1":  # "שנה אחת", never "1 שנים" (user, 21.12.2026)
+                replace_text_in_para(p, "([מס' שנים] שנים)", "(שנה אחת)")
             fill(p, "מס' שנים", num(c.years))
-            # how much of it is not time-barred (user, 12.12.2026: "מתוכם, X חודשים (X שנים) שלא התיישנו")
-            dur = c.claimable_duration() if c.barred() else None
-            if dur:
-                m, y = dur
-                replace_text_in_para(p, " שנים).", f" שנים), מתוכם כ-{m} חודשים ({num(y)} שנים) שלא התיישנו.")
+            # how much of it is not time-barred (user, 12.12.2026: "מתוכם, X חודשים (X שנים) שלא התיישנו"),
+            # by the same measure as the whole employment
+            if c.barred():
+                m = round(c.worked_months(c.win_start()), 1)
+                y12 = num(m / 12)
+                yt = "שנה אחת" if y12 == "1" else f"{y12} שנים"
+                end = "(שנה אחת)." if num(c.years) == "1" else " שנים)."
+                replace_text_in_para(p, end, end[:-1] + f", מתוכם כ-{num(m, 1)} חודשים ({yt}) שלא התיישנו.")
         self.min_wage_table()
         self.conditions()
         self.lodging_fact()
@@ -3164,7 +3163,13 @@ class Builder(PeriodSections, FrameworkSections):
                 unit = f"בכל {weeks} שבועות עבודה"
             else:
                 unit = "בשבוע"
-            dates = f"מיום {fmt_date(d(p.get('start')))} ועד יום {fmt_date(d(p.get('end')))}"
+            ls_, le_ = d(p.get('start')), d(p.get('end'))
+            dates = f"מיום {fmt_date(ls_)} ועד יום {fmt_date(le_)}"
+            if ls_ and le_:  # the months of each period (user, 21.12.2026)
+                from app.export.claim_periods import months_or_days
+                eps_ = [(d(e.get("start")), d(e.get("end"))) for e in self.c.inp.get("employment_periods") or []
+                        if e.get("start") and e.get("end")]
+                dates += f" (סה\"כ: {months_or_days(ls_, le_, eps_ or None)})"
             spans.append((dates, f"{nights} {unit}"))
             lodged.append(p)
         if len(spans) == 1:
