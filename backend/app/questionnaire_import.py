@@ -165,6 +165,9 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
     def flag(text: str, severity: str = "yellow", kind: str = "questionnaire") -> None:
         flags.append({"severity": severity, "type": kind, "text": text})
 
+    if data.get("missing"):
+        flag(f"השאלון נשמר חלקי: {len(data['missing'])} שאלות חובה לא נענו. לראות ב\"סיכום בעברית\" ולהשלים.")
+
     # --- personal ---
     name = " ".join((_text(a, "full_name") or "").split())
     words = name.split(" ") if name else []

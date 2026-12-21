@@ -232,6 +232,9 @@ def test_inbox_summary_is_in_hebrew_with_arabic_text_marked(inbox):
     assert any(r["a"] == "ראשון, שישי" for r in rows.values())
     assert any(r["a"] == "לא" for r in rows.values()) and any(r["a"] == "07.2022" for r in rows.values())
     assert [r for r in rows.values() if r["arabic"]][0]["a"] == "اشتغلت كثير"
+    partial = summary({"a": {"full_name": "פלוני"}, "missing": ["birth_year"]})
+    assert partial["missing"] == 1 and partial["sections"][0]["title"] == "חסר בשאלון"
+    assert partial["sections"][0]["rows"][0] == {"q": "שנת לידה", "a": "לא נענתה", "arabic": False}
     api = TestClient(app)
     first = api.put("/questionnaires/inbox", json={"path": str(inbox)}).json()["items"][0]
     out = api.get("/questionnaires/inbox/summary", params={"file": first["file"]}).json()

@@ -68,7 +68,14 @@ def summary(data: dict[str, Any]) -> dict[str, Any]:
             rows.append({"q": q.get("he", q.get("id")), "a": a, "arabic": arabic})
         if rows:
             sections.append({"title": s.get("he", s.get("id")), "rows": rows})
+    # a partial questionnaire saved by the staffer lists the required questions left empty
+    labels = {q.get("id"): q.get("he", q.get("id")) for s in questions().get("sections") or []
+              for q in s.get("questions") or []}
+    missing = [labels.get(i, i) for i in data.get("missing") or [] if isinstance(i, str)]
+    if missing:
+        sections.insert(0, {"title": "חסר בשאלון", "rows": [{"q": m, "a": "לא נענתה", "arabic": False}
+                                                             for m in missing]})
     name = answers.get("full_name") if isinstance(answers.get("full_name"), str) else ""
     return {"name": name.strip(), "filled_at": data.get("at") if isinstance(data.get("at"), str) else None,
             "lang": LANGS.get(data.get("lang"), ""), "staff": bool(data.get("staff")),
-            "sections": sections, "to_translate": to_translate}
+            "sections": sections, "to_translate": to_translate, "missing": len(missing)}

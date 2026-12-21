@@ -28,6 +28,7 @@
       saveDrive: 'إرسال للمكتب', sending: 'عم نبعت...', sent: 'وصلت الأجوبة للمكتب. شكراً',
       sendFailed: 'ما وصلت. جرّب كمان مرة، أو اضغط "نسخ الأجوبة" وابعتها للمكتب.',
       doneTextDrive: 'اضغط على الزر لإرسال الأجوبة للمكتب.',
+      doneTextPick: 'اضغط على الزر، رح يفتح الواتساب. اختار محادثة المكتب واضغط إرسال.',
       other: 'עברית', days: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'] },
     he: { title: 'שאלון קליטה', intro: 'השאלות קצרות. ענה על מה שאתה יודע, ומה שלא ידוע אפשר להשאיר ריק.',
       next: 'הבא', back: 'חזרה', yes: 'כן', no: 'לא', required: 'יש לענות על השאלה הזו',
@@ -36,6 +37,7 @@
       saveDrive: 'שליחה למשרד', sending: 'שולח...', sent: 'התשובות נשמרו בתיקיית הלקוח בדרייב.',
       sendFailed: 'השליחה נכשלה. נסה שוב, או לחץ "העתקת התשובות" ושלח למשרד.',
       doneTextDrive: 'לחץ על הכפתור כדי לשלוח את התשובות למשרד.',
+      doneTextPick: 'לחץ על הכפתור, הוואטסאפ ייפתח. בחר את השיחה עם המשרד ולחץ שליחה.',
       load: 'טעינת שאלון שהלקוח מילא', loadHint: 'הדבק כאן את תוכן קובץ השאלון מהדרייב',
       loadOk: 'טעינה', loadBad: 'לא נמצא שאלון בטקסט שהודבק.',
       other: 'العربية', days: ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'] }
@@ -171,10 +173,20 @@
     window.scrollTo(0, 0);
   }
 
+  // Staff mode (user, 21.12.2026): a required question only warns; a second "הבא" moves on, and
+  // "סיום ושמירה" saves a partial questionnaire at any step. The file lists what is missing.
+  var warned = {};
+  function missingRequired() {
+    var out = [];
+    sections.forEach(function (s) { s.questions.forEach(function (q) { if (visible(q) && q.required && empty(answers[q.id])) out.push(q); }); });
+    return out;
+  }
+  function finishNow() { step = sections.length; render(); window.scrollTo(0, 0); }
   function next() {
     var s = sections[step];
     var missing = s.questions.filter(function (q) { return visible(q) && q.required && empty(answers[q.id]); });
-    if (missing.length) {
+    if (missing.length && !(staff && warned[step])) {
+      if (staff) warned[step] = true;
       render(missing.map(function (q) { return q.id; }));
       var first = document.getElementById('q-' + missing[0].id);
       if (first) first.scrollIntoView({ block: 'center' });
@@ -251,7 +263,8 @@
     });
   }
   function message() {
-    var payload = { q: 1, lang: lang, staff: staff, at: new Date().toISOString(), a: collected() };
+    var payload = { q: 1, lang: lang, staff: staff, at: new Date().toISOString(), a: collected(),
+      missing: missingRequired().map(function (q) { return q.id; }) };
     return 'שאלון קליטה\n' + summary('he') + '\n\n#שאלון:' + b64url(JSON.stringify(payload));
   }
 
@@ -273,16 +286,19 @@
       var driveBtn = el('button', { type: 'button', 'class': 'primary', text: t.saveDrive });
       driveBtn.addEventListener('click', function () { sendToDrive(msg, driveBtn, status); });
       buttons.push(driveBtn);
-    } else if (to) {
+    } else if (to || !staff) {
+      // without an office number (the offline client file) WhatsApp opens and the client picks the office chat
       buttons.push(el('button', { type: 'button', 'class': 'primary', text: t.send, on: { click: function () {
         location.href = 'https://wa.me/' + to + '?text=' + encodeURIComponent(msg);
       } } }));
     }
     buttons.push(copyBtn);
     if (staff) buttons.push(dl);
+    var gaps = staff ? missingRequired() : [];
     return [
       el('h2', { text: t.doneTitle }),
-      el('p', { text: drive && key ? t.doneTextDrive : (to ? t.doneText : '') }),
+      gaps.length ? el('p', { 'class': 'err', text: 'השאלון נשמר חלקי. חסרות תשובות: ' + gaps.map(function (q) { return q.he; }).join('; ') }) : el('span', {}),
+      el('p', { text: drive && key ? t.doneTextDrive : (to ? t.doneText : (staff ? '' : t.doneTextPick)) }),
       el('div', { 'class': 'send' }, buttons),
       status,
       el('div', { 'class': 'summary', text: summary(lang) })
@@ -303,7 +319,7 @@
         var f = field(q);
         if (missing && missing.indexOf(q.id) >= 0) {
           f.classList.add('missing');
-          f.appendChild(el('div', { 'class': 'err', text: t.required }));
+          f.appendChild(el('div', { 'class': 'err', text: staff ? 'לא נענתה. אפשר להמשיך וללחוץ שוב "הבא".' : t.required }));
         }
         app.appendChild(f);
       });
@@ -311,6 +327,7 @@
     var nav = el('div', {}, []);
     if (step > 0) nav.appendChild(el('button', { type: 'button', 'class': 'secondary', text: t.back, on: { click: function () { move(-1); } } }));
     if (step < sections.length) nav.appendChild(el('button', { type: 'button', 'class': 'primary', text: t.next, on: { click: next } }));
+    if (staff && step < sections.length) nav.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'סיום ושמירה', on: { click: finishNow } }));
     app.appendChild(el('div', { 'class': 'nav' }, [nav]));
   }
 
