@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { withTermLinks } from '../guide/termLinks';
 import { Alert, Spin } from 'antd';
-import { ArrowLeftOutlined, ArrowRightOutlined, HomeOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, ArrowRightOutlined, BankOutlined, HomeOutlined } from '@ant-design/icons';
 import { GUIDE_CHAPTERS } from '../guide/guideContent';
 import { GUIDE_GROUPS } from '../guide/chapters/types';
 import { guideAnchor, refAnchor, scrollBehavior } from '../guide/anchors';
@@ -138,6 +138,11 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
   const pageTitle = inLibrary ? BACKGROUND_GROUP : 'מדריך';
   const shown = pages.filter((p) => (p.group === BACKGROUND_GROUP) === inLibrary);
   const groups = GUIDE_GROUPS.filter((g) => (g === BACKGROUND_GROUP) === inLibrary);
+  // Library sub-tabs (user, 21.12.2026): one tab per subject; the index lists only the tab's topics
+  const libraryPages = pages.filter((p) => p.group === BACKGROUND_GROUP);
+  const libraryTabs = libraryPages.filter((p, i) => p.section !== libraryPages[i - 1]?.section);
+  const activeTab = inLibrary ? pages.find((p) => p.id === active)?.section : undefined;
+  const indexPages = inLibrary ? shown.filter((p) => p.section === activeTab) : shown;
   const index = shown.findIndex((p) => p.id === active);
   const prev = index > 0 ? shown[index - 1] : null;
   const next = index >= 0 && index < shown.length - 1 ? shown[index + 1] : null;
@@ -169,18 +174,47 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
               <ArrowRightOutlined /><span>{backLabel ?? 'חזרה'}</span>
             </button>
           </div>
-          <h1 className="guide-page-title">{pageTitle}</h1>
+          {/* The library is reached from the guide (user, 21.12.2026: not on the main screen) */}
+          <div className="guide-page-switch" role="tablist" aria-label="מדריך ורקע נורמטיבי">
+            {[{ label: 'מדריך', lib: false, to: pages.find((p) => p.group !== BACKGROUND_GROUP)!.id },
+              { label: BACKGROUND_GROUP, lib: true, to: libraryPages[0].id }].map((t) => (
+              <button
+                key={t.label}
+                type="button"
+                role="tab"
+                aria-selected={inLibrary === t.lib}
+                className="guide-page-switch-btn"
+                onClick={() => { if (inLibrary !== t.lib) go(t.to); }}
+              >
+                {t.lib && <BankOutlined />}<span>{t.label}</span>
+              </button>
+            ))}
+          </div>
         </header>
+        {inLibrary && (
+          <div className="bg-tabs" role="tablist" aria-label="נושאי הרקע הנורמטיבי">
+            {libraryTabs.map((p) => (
+              <button
+                key={p.section}
+                type="button"
+                role="tab"
+                aria-selected={p.section === activeTab}
+                className="bg-tab"
+                onClick={() => go(p.id)}
+              >
+                {p.section}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="guide-layout">
           <nav className="guide-index" aria-label="תוכן עניינים">
             {groups.map((g) => (
               <div key={g} className="guide-index-group">
                 {!inLibrary && <div className="guide-index-head">{g}</div>}
                 <ul>
-                  {shown.filter((p) => p.group === g).map((p, i, arr) => (
+                  {indexPages.filter((p) => p.group === g).map((p) => (
                     <li key={p.id}>
-                      {/* Library: a heading for each section of related topics */}
-                      {p.section && p.section !== arr[i - 1]?.section && <div className="guide-index-head bg-index-section">{p.section}</div>}
                       {link(p.id, p.title, `guide-index-link${p.caseLaw ? ' has-case-law' : ''}`)}
                       {p.id === active && topics.length > 0 && (
                         <ul className="guide-index-topics">
