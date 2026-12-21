@@ -41,14 +41,14 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 ### office.json — הגדרות משותפות
 ```json
 {"format": 1,
- "office": {"name": "", "address": "", "phone": "", "fax": "", "email": "", "lawyers": [{"name": "", "license": ""}]},
- "documents": {"font": "David", "font_size": 12, "line_spacing": 1.5, "align": "justify", "headings_bold": true},
- "wording_rules": ["..."]}
+ "office": {"name": "", "address": "", "phone": "", "fax": "", "email": "", "lawyers": [{"name": "", "license": ""}]}}
 ```
-- ערכים מותרים: `font` ∈ David, Frank Ruehl, Arial, Times New Roman, Miriam, Narkisim; `font_size` ∈ 10–14; `line_spacing` ∈ 1, 1.15, 1.5, 2; `align` ∈ justify, right.
+- הקטעים `documents` (סגנון מסמכים) ו-`wording_rules` (כללי ניסוח) הוסרו (המשתמש, 21.12.2026): אף חלק בתוכנה לא קרא אותם.
+  קובץ ישן שעוד כולל אותם נקרא בלעדיהם, והם נמחקים בשמירה הבאה.
+- פרטי המשרד ועורכי הדין נשארים: התצהיר המתוכנן ייקח מהם את שם עורך הדין המאמת.
 - ערך חסר או לא חוקי = ברירת המחדל. כל מפתח קיים תמיד בתשובת `GET /hub/settings`.
 - נערך ב: הגדרות › משרד (`PUT /hub/settings`).
-- הערה: כתב התביעה של האשף עדיין משתמש בתבנית שלו (David). חיבור הייצוא להגדרות המשותפות = שלב הבא, באישור המשתמש.
+- כתב התביעה והנספח משתמשים בתבנית שלהם (David), לא בהגדרות האלה.
 
 ## מסך הבית (המשתמש, 21.12.2026)
 
@@ -82,7 +82,7 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 
 | בקשה | מה עושה |
 |---|---|
-| `GET /hub/settings` / `PUT /hub/settings` | הגדרות משותפות (עדכון חלקי לפי קטע: office / documents / wording_rules) |
+| `GET /hub/settings` / `PUT /hub/settings` | הגדרות משותפות (קטע office) |
 | `GET /hub/search?q=&kind=clients\|documents\|folders&limit=` | חיפוש (`folders` = רק שמות תיקיות, תיק אחד לכל תוצאה); קטע ההתאמה מסומן `[[ ]]` (`marks` בתשובה) |
 | `GET /hub/industries`, `GET /hub/search/industry?industry=` | תיקים לפי ענף: לקוחות האשף עם אותו `industry` + תיקיות תיק (התיקייה הראשונה מתחת לשורש שאינה תיקיית שנה) שיש בהן מסמכים עם מילות הענף (`app/hub/industry_terms.py`, אוצר מילים בלבד, לא כללים משפטיים) |
 | `GET /hub/library/status`, `POST /hub/library/refresh` | מצב המאגר / עדכון ברקע |
@@ -132,5 +132,5 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 ## שלבים הבאים (לא מומשו)
 
 - קריאת טקסט מסריקות ותמונות (OCR מקומי בלבד), ומ-rtf.
-- חיבור ייצוא כתב התביעה והנספח להגדרות המשותפות (גופן, פרטי משרד) — שינוי במסמך המופק, באישור המשתמש.
+- חיבור פרטי המשרד ועורכי הדין למסמכים המופקים (תצהיר, כתב תביעה) — שינוי במסמך המופק, באישור המשתמש.
 - שיוך מסמכים ללקוח לפי בחירה ידנית, לא רק לפי שם תיקייה.
