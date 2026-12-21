@@ -1782,7 +1782,7 @@ class TestOvertimeWording1212:
         assert "התוספת החוקית" not in text
         assert "שכר כולל" not in text  # hourly pay is not global
         intro, lines, _ = self._section(ps)
-        assert intro.startswith("השכר ששילמה הנתבעת לתובע כלל עבור השעות הנוספות את השכר הרגיל בלבד")
+        assert intro.startswith("השכר ששילמה הנתבעת לתובע כלל עבור השעות הנוספות את שכר הבסיס בלבד")
         for p in lines:
             m = re.match(r"([\d,.]+) .* \* (\d+)% \* ([\d,.]+) ₪ = ([\d,.]+) ₪;$", p)
             assert m, p
@@ -2322,7 +2322,7 @@ class TestFormulaPerCause:
         assert "2021: 8 ימים * 336.00 ₪ (8.4 שעות * 40.00 ₪) = 2,688.00 ₪;" in ps
 
     def test_overtime_line_per_hourly_wage(self, ps):
-        lines = [p for p in ps if "שעות נוספות ששולם בעדן השכר הרגיל בלבד * 25% * " in p]
+        lines = [p for p in ps if "שעות נוספות ששולם בעדן שכר הבסיס בלבד * 25% * " in p]
         assert [re.search(r"\* ([\d.]+) ₪ =", p)[1] for p in lines] == ["40.00", "45.00"]
         for line in lines:
             self._check(line)

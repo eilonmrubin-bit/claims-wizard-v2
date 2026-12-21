@@ -1729,15 +1729,15 @@ class Builder(PeriodSections, FrameworkSections):
         prem = [k[3] for k in ot if not k[1]]
         parts = []
         if full and prem:
-            parts.append(f"{src} לא כלל כל תוספת עבור שעות נוספות, ועבור חלק מהן לא שולם לתובע אף השכר הרגיל. "
+            parts.append(f"{src} לא כלל כל תוספת עבור שעות נוספות, ועבור חלק מהן לא שולם לתובע אף שכר הבסיס. "
                          f"משכך, זכאי התובע לגמול המלא, בשיעור {self._or_list(full)} משכרו השעתי, עבור השעות "
-                         f"שלא שולם בעדן כל שכר. עבור השעות ששולם בעדן השכר הרגיל בלבד, זכאי התובע להפרש "
+                         f"שלא שולם בעדן כל שכר. עבור השעות ששולם בעדן שכר הבסיס בלבד, זכאי התובע להפרש "
                          f"בשיעור {self._or_list(prem)}.")
         elif full:
-            parts.append(f"{src} לא כלל כל תשלום עבור השעות הנוספות, אף לא השכר הרגיל. משכך, זכאי התובע "
+            parts.append(f"{src} לא כלל כל תשלום עבור השעות הנוספות, אף לא שכר הבסיס. משכך, זכאי התובע "
                          f"לגמול המלא, בשיעור {self._or_list(full)} משכרו השעתי.")
         elif prem:
-            parts.append(f"{src} כלל עבור השעות הנוספות את השכר הרגיל בלבד, ללא כל תוספת. משכך, זכאי התובע "
+            parts.append(f"{src} כלל עבור השעות הנוספות את שכר הבסיס בלבד, ללא כל תוספת. משכך, זכאי התובע "
                          f"להפרש בשיעור {self._or_list(prem)} משכרו השעתי.")
         if regular:
             parts.append("כמו כן, עבור חלק משעות עבודתו הרגילות לא שולם לתובע כל שכר, ולכן זכאי התובע לשכרו "
@@ -1748,11 +1748,11 @@ class Builder(PeriodSections, FrameworkSections):
             t = (f"עבור שעות עבודתו ביום המנוחה השבועית זכאי התובע לגמול בשיעור "
                  f"{self._or_list([k[2] for k in rest])} משכרו השעתי")
             if r_prem and not r_full:
-                t += f". מאחר ששולם לתובע בעדן השכר הרגיל בלבד, זכאי התובע להפרש בשיעור {self._or_list([k[3] for k in r_prem])}"
+                t += f". מאחר ששולם לתובע בעדן שכר הבסיס בלבד, זכאי התובע להפרש בשיעור {self._or_list([k[3] for k in r_prem])}"
             elif r_full and not r_prem:
                 t += ", ומאחר שלא שולם לתובע בעדן כל שכר, זכאי התובע לגמול המלא"
             else:
-                t += f". עבור השעות ששולם בעדן השכר הרגיל בלבד, זכאי התובע להפרש בשיעור {self._or_list([k[3] for k in r_prem])}"
+                t += f". עבור השעות ששולם בעדן שכר הבסיס בלבד, זכאי התובע להפרש בשיעור {self._or_list([k[3] for k in r_prem])}"
             parts.append(t + ".")
         intro = " ".join(parts)[:-1] + ", וכדלהלן:"
         for rr in runs(p)[1:]:
@@ -1772,7 +1772,7 @@ class Builder(PeriodSections, FrameworkSections):
                 label = "שעות עבודה רגילות"
             else:
                 label = "שעות נוספות"
-            status = "שלא שולם בעדן כל שכר" if k[1] else "ששולם בעדן השכר הרגיל בלבד"
+            status = "שלא שולם בעדן כל שכר" if k[1] else "ששולם בעדן שכר הבסיס בלבד"
             if per_wage:
                 rows = sorted(((kw[-1], v) for kw, v in by_wage.items() if kw[:-1] == k and v[1] > 0.005),
                               key=lambda r: first_seen.get(r[0], date.max))
@@ -3925,6 +3925,9 @@ _STYLE_FIXES = (
     (r"החל מ- (?=[א-ת])", "החל מחודש "),
     (r"בשרות", "בשירות"),
     (r"במשך 1 חודשים", "במשך חודש אחד"),
+    # one year in words (user, 21.12.2026: "שנה אחת")
+    (r"(?<![\d.,])1 שנים", "שנה אחת"),
+    (r"(?<![\d.,])1 שנות עבודתו", "שנת עבודתו"),
     (r"(\d) ?ש[\"״]ח", r"\1 ₪"),  # the ₪ sign, not the letters (user, 15.12.2026)
 )
 
