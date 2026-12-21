@@ -709,6 +709,21 @@ API: GET/POST /matters, PUT/DELETE /matters/{id}, POST /matters/{id}/clients/{ca
 API: GET/POST /cases/folder, POST /cases/{id}/lock, POST /cases/{id}/unlock.
 ```
 
+### העברה מהנייד למערכת הראשית (משתמש, 21.12.2026)
+
+```
+נייד שומר לקוחות אצלו. בהגדרות › לקוחות › "תיקיית המערכת הראשית" (רק כשהמחשב לא עובד
+  בעצמו מהתיקייה המשותפת) קובעים את התיקייה המשותפת. אז במנהל התיקים: "העברה למערכת הראשית".
+מצב: %LOCALAPPDATA%\ClaimsWizard\sync_state.json: {main, last_sync, clients: {case_id: hash}}
+  hash = compute_input_hash של הלקוח בהעברה האחרונה (app/case_sync.py).
+לכל לקוח בנייד: חסר בראשית → מועתק; זהה → כלום; השתנה רק בנייד (ראשית = hash אחרון) → מחליף,
+  והקובץ הקודם בראשית נשמר ב"גרסאות קודמות"; השתנה רק בראשית → כלום; השתנה בשניהם או
+  לא הועבר מעולם ושונה → התנגשות: המשתמש בוחר laptop / main (הגרסה מהראשית לנייד) /
+  both (עותק "(עותק מהנייד)" בלי תוצאות) / דילוג. לקוח נעול בראשית → מדולג.
+  לקוח שהועבר ונמחק בראשית לא מוחזר. matters.json ממוזג. בלי ענן.
+API: GET/PUT /cases/sync, POST /cases/sync/preview, POST /cases/sync/apply {choices}.
+```
+
 ---
 
 ## סדר פיתוח מומלץ
