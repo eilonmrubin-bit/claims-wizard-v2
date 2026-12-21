@@ -80,8 +80,7 @@ def period_paragraph(row, nums, rates_list: str) -> str:
     if end is not None and abs(end["high"] / 12 - low) < 0.005 and len(full) in COUNT_WORDS:
         what = COUNT_WORDS[len(full)]
         these = "מדרגה זו" if len(full) == 1 else "מדרגות אלה"
-        why = (f", שהוא סוף מדרגת ה-{end['rate'] * 100:g}% בשנת המס {row.tax_year}: "
-               f"{end['high']:,.0f} ₪ לשנה ÷ 12")
+        why = f", שהוא סוף מדרגת ה-{end['rate'] * 100:g}% בשנת המס {row.tax_year}"  # no annual ÷ 12 (user, 21.12.2026)
     else:  # the segment starts at an NI threshold inside a tax bracket
         what, these, why = "את מדרגות הניכויים הראשונות", "מדרגות אלה", ""
     which = what[3:]  # without "את "
