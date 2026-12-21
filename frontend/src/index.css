@@ -3416,3 +3416,19 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   border-inline-start: 3px solid #C9A44C;
   border-radius: 4px;
 }
+
+/* Defendant details found in earlier cases: yellow until "אשר" (DefendantSuggest.tsx) */
+.ant-input.field-suggested,
+.ant-input.field-suggested-name { background: #FFF4C2 !important; border-color: #E0B400 !important; }
+[data-theme='dark'] .ant-input.field-suggested,
+[data-theme='dark'] .ant-input.field-suggested-name { background: #4A4020 !important; border-color: #B8962E !important; }
+.defendant-suggest { max-width: 440px; direction: rtl; text-align: right; }
+.defendant-suggest-title { font-weight: 700; margin-bottom: 6px; }
+.defendant-suggest-details { margin-bottom: 6px; }
+.defendant-suggest-list { margin-bottom: 6px; }
+.defendant-suggest-sources { color: var(--c-text-2); margin-bottom: 2px; }
+.defendant-suggest-files { list-style: none; margin: 0 0 6px; padding: 0; }
+.defendant-suggest-files .ant-btn-link { padding: 0; height: auto; }
+.defendant-suggest-date { color: var(--c-text-2); }
+.defendant-suggest-other { color: var(--c-text-2); margin-bottom: 6px; }
+.defendant-suggest-actions { margin-top: 4px; }

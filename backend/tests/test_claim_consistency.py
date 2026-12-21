@@ -142,3 +142,18 @@ def test_metal_first_months_at_six_percent():
     """Metal: pension from day one, the first 6 months at 6% (claim used the table rate)."""
     paras = _paras(build_claim_docx_checked(_calc(REGRESSION_CASES[2]))[0])
     assert any("* 6% =" in p for p in paras)
+
+
+def test_employment_length_months_and_years_agree():
+    """צופאן (21.12.2026): the months and the years of the employment are one measure (the months
+    worked, years = months ÷ 12), and each dated period says its months."""
+    import re
+    by = {c["case_metadata"]["case_name"]: c for c in REGRESSION_CASES}
+    paras = _paras(build_claim_docx_checked(_calc(by["employment length: two salary periods"]))[0])
+    text = "\n".join(paras)
+    m = re.search(r"עבד התובע כ-([\d.]+) חודשים בשירות הנתבע\S* \(([\d.]+) שנים\)", text)
+    assert m, text[:2000]
+    assert abs(float(m.group(1)) / 12 - float(m.group(2))) <= 0.0051
+    assert 'בתקופה שמיום 12.01.2022 ועד ליום 31.05.2022 (סה"כ: כ-4.6 חודשים)' in text
+    whole = "\n".join(_paras(build_claim_docx_checked(_calc(by["employment length: a whole year"]))[0]))
+    assert "עבד התובע כ-12 חודשים בשירות הנתבעת (שנה אחת)" in whole and "1 שנים" not in whole
