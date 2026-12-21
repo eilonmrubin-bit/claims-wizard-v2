@@ -92,6 +92,7 @@ time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
 | ot_premium_paid, ot_premium_details | כן = דגל צהוב לבדיקת התוספת ששולמה וניכויה + פרטים בהערות |
 | friday_pay_different, friday_pay | שורה בהערות (שכר שונה ביום שישי) |
 | home_days, lodging_paid, slept_with_unpermitted, driver | בהערות (ימי היציאה הביתה, תשלום על לינה, עובדים בלי היתר שישנו איתו, הנהג) |
+| permit_deducted, permit_deduction_amount, permit_deduction_from, permit_deduction_to | נשאל כשהיה היתר (מהמעסיק או שנקנה). כן = ניכוי שלא כדין (החלטת המשתמש 21.12.2026): דגל צהוב עם הסכום החודשי והתקופה (בלי "עד" = עד סוף העבודה), להוסיף עילה "השלמת שכר - ניכויים שלא כדין". **פתוח**: מיפוי לשדה של העילה כשתיבנה |
 | כל השאר (טקסט חופשי, אופן תשלום, הפסקות, שינויים) | case_metadata.notes + דגל צהוב לבירור |
 
 intake.source = "questionnaire" (ssot/SKILL.md). השכר תמיד נטו, כמו בבוט.

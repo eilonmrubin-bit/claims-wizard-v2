@@ -66,6 +66,15 @@ def test_every_question_is_handled_by_the_importer():
     assert missing == []
 
 
+def test_permit_deduction_is_flagged_as_unlawful_deduction():
+    """User 21.12.2026: permit cost deducted from wages = unlawful deduction, its own cause."""
+    answers = dict(ANSWERS, work_permit="bought", permit_deducted=True, permit_deduction_amount=500,
+                   permit_deduction_from="2022-07")
+    flags = build_input(read_questionnaire(message(answers)))["intake"]["flags"]
+    text = next(f["text"] for f in flags if "היתר העבודה" in f["text"])
+    assert "500.00 ₪ לחודש, מ-07.2022 עד סוף העבודה" in text and "ניכויים שלא כדין" in text
+
+
 def test_message_is_read_from_pasted_text_and_raw_json():
     msg = message(ANSWERS)
     assert read_questionnaire(msg)["a"]["full_name"] == ANSWERS["full_name"]
