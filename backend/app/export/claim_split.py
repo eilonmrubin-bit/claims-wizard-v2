@@ -182,7 +182,7 @@ def insert_lines(b, parties) -> None:
     "סכומים אלה חופפים." when the groups' amounts overlap. Only when the form says that different
     defendants employed in different periods. Runs before the grammar pass (refs are protected)."""
     from .claim_defendants import protect
-    from .claim_docx import HEADINGS, money, ptext, q
+    from .claim_docx import HEADINGS, is_heading, money, ptext, q
 
     rs = ranges(b.c.cd)
     if not rs or len(parties) < 2:
@@ -201,7 +201,7 @@ def insert_lines(b, parties) -> None:
     all_heads = list(HEADINGS.values()) + list(heads.values()) + ["פיצויי פיטורים שלא כדין", "הפרשות לפיצויים:",
                                                                   "חלף הפרשות לפנסיה"]
     head_idx = [i for i, x in enumerate(blocks[:end_i]) if x.tag == q("p")
-                and any(ptext(x).strip().startswith(h) for h in all_heads)]
+                and any(is_heading(ptext(x), h) for h in all_heads)]
     positions = [p.pos for p in parties]
     for rid in b.c.included():
         head = heads.get(rid)
@@ -210,7 +210,7 @@ def insert_lines(b, parties) -> None:
         alts = {"pension": ("חלף הפרשות לפנסיה",), "severance": ("הפרשות לפיצויים:",),
                 "unlawful_dismissal": ("פיצויי פיטורים שלא כדין",)}.get(rid, ())
         blocks = dd.blocks
-        a = next((i for i in head_idx if ptext(blocks[i]).strip().startswith((head,) + alts)), None)
+        a = next((i for i in head_idx if any(is_heading(ptext(blocks[i]), h_) for h_ in (head,) + alts)), None)
         if a is None:
             continue
         nxt = next((i for i in head_idx if i > a), end_i)
