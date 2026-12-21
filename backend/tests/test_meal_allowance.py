@@ -402,3 +402,83 @@ class TestPatternTypeNone:
         # No active periods = not entitled
         assert result.entitled is False
         assert result.not_entitled_reason == "no_lodging_input"
+
+
+# =============================================================================
+# Official rates (user approval 21.12.2026): sum of the 4 meals in the
+# Wage Commissioner's circulars, per תקשי"ר 26.231
+# =============================================================================
+
+@pytest.mark.parametrize("day,rate", [
+    (date(2017, 5, 31), "116.00"),   # 18.00 + 52.00 + 23.00 + 23.00 (from 1.6.2013)
+    (date(2017, 6, 1), "124.20"),    # 19.30 + 55.70 + 24.60 + 24.60 (circular 2017-1-34)
+    (date(2021, 6, 30), "124.20"),
+    (date(2021, 7, 1), "132.90"),    # 20.70 + 59.60 + 26.30 + 26.30 (circular 2021-3-13)
+    (date(2022, 10, 1), "142.80"),   # 22.20 + 64.00 + 28.30 + 28.30 (circular 2023-1-3)
+    (date(2024, 8, 31), "142.80"),
+    (date(2024, 9, 1), "153.00"),    # 23.80 + 68.60 + 30.30 + 30.30 (circular 2024-1-29)
+])
+def test_official_meal_rates(day, rate):
+    from app.utils.static_data import get_static_data
+    assert get_static_data().get_meal_allowance_rate(day, "construction") == Decimal(rate)
+
+
+def test_official_copies_match_csv():
+    """Every circular copy in data/official_sources sums to the CSV rate of its period."""
+    import json
+    from pathlib import Path
+    from app.utils.static_data import get_static_data
+    data = json.loads((Path(__file__).parent.parent / "data" / "official_sources" / "meal_takshir.json")
+                      .read_text(encoding="utf-8"))
+    sd = get_static_data()
+    for c in (d for d in data["docs"] if "meals" in d):
+        for i, day in ((0, c["prev_from"]), (1, c["from"])):
+            total = sum(Decimal(v[i]) for v in c["meals"].values())
+            assert sd.get_meal_allowance_rate(date.fromisoformat(day), "construction") == total, c["number"]
+        for img in c["images"]:
+            assert (Path(__file__).parent.parent / "data" / "official_sources" / img["file"]).exists()
+
+
+# =============================================================================
+# The תקשי"ר group in the numbered normative sources of the appendix (user, 21.12.2026)
+# =============================================================================
+
+def test_meal_docs_only_the_rates_used():
+    from app.export.normative_sources import meal_docs, number_docs
+    docs = number_docs(meal_docs([(2024, 7), (2024, 8), (2024, 9)]))
+    assert [d.key for d in docs] == ["takshir_26", "meal_2023-1-3", "meal_2024-1-29"]
+    assert [d.no for d in docs] == ["1א", "1ב", "1ג"]
+    # before the first circular's date: the 2017 circular (its "previous rate" column)
+    assert [d.key for d in meal_docs([(2016, 3)])] == ["takshir_26", "meal_2017-1-34"]
+    assert meal_docs([]) == []
+
+
+def _lodging_ssot(net: bool):
+    from tests.test_api import create_valid_input
+    from tests.test_claim_export import _computed_ssot
+    base = create_valid_input()
+    tiers = base["salary_tiers"]
+    if net:
+        tiers = [{**tiers[0], "amount": "300", "type": "daily", "net_or_gross": "net"}]
+    period = {"id": "lp1", "start": base["employment_periods"][0]["start"], "end": base["employment_periods"][0]["end"],
+              "snap_to": None, "snap_ref_id": None, "pattern_type": "weekly", "cycle_weeks": 1,
+              "visit_groups": [{"id": "vg1", "nights_per_visit": 4, "count": 1}]}
+    return _computed_ssot(termination_reason="fired", industry="construction", salary_tiers=tiers,
+                          right_toggles={"meal_allowance": {"enabled": True}},
+                          lodging_input={"periods": [period]})
+
+
+@pytest.mark.parametrize("net,sheet,group", [(False, "מקורות נורמטיביים", "1"), (True, "מקורות לגילום", "3")])
+def test_appendix_lists_takshir_sources(net, sheet, group):
+    from tests.test_excel_export import _export as _export_excel
+    response, wb = _export_excel(_lodging_ssot(net))
+    assert response.headers["X-Appendix-Mismatch"] == "0"
+    assert sheet in wb.sheetnames
+    texts = [c.value for row in wb[sheet].iter_rows() for c in row if isinstance(c.value, str)]
+    assert f"{group}.  הוראות התקשי\"ר – אש\"ל ולינה" in texts
+    assert any(t.startswith(f"{group}א  תקנון שירות המדינה") for t in texts)
+    assert any("26.231" in t and "יעודכנו ויפורסמו" in t for t in texts)
+    meal = next(n for n in wb.sheetnames if "אש" in n and "ל" in n and n != sheet and wb[n]["A1"].value
+                and "אש\"ל" in str(wb[n]["A1"].value))
+    notes = [c.value for row in wb[meal].iter_rows() for c in row if isinstance(c.value, str)]
+    assert any("26.231" in t and f"מקורות {group}א–" in t and f"\"{sheet}\"" in t for t in notes)

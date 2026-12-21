@@ -1,5 +1,5 @@
 /**
- * "הכנה לתצהיר" on the home screen: takes only a statement of claim made by the wizard (user,
+ * "ממיר תצהירים" on the home screen (a dialog): takes only a statement of claim made by the wizard (user,
  * 16.12.2026), recognized by the hidden marker in the Word file (backend /affidavit/check, the
  * file is read on this computer only). Then: the affidavit editor (עורך תצהירים, a page in the
  * user's Claude account) and the detailed calculations file for the affidavits stage.

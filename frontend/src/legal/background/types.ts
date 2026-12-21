@@ -5,5 +5,7 @@ export interface BackgroundSection {
   /** Stable id inside the topic: the anchor is guideAnchor(`bg-<topic>-<id>`) */
   id: string;
   title: string;
+  /** The holding in one sentence, shown bold before the details (user, 21.12.2026) */
+  gist?: string;
   body: ReactNode;
 }

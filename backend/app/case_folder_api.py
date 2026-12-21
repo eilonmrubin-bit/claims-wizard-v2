@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from . import case_folder, case_locks, cases
+from . import case_folder, case_locks, case_sync, cases
 
 router = APIRouter()
 
@@ -62,3 +62,43 @@ def post_case_unlock(case_id: str) -> dict[str, bool]:
     except (ValueError, OSError):
         pass
     return {"released": True}
+
+
+# ---- transfer from a laptop to the main system (case_sync) -------------------
+
+
+class MainSystemRequest(BaseModel):
+    path: str | None = None
+
+
+class SyncApplyRequest(BaseModel):
+    choices: dict[str, str] = {}
+
+
+def _sync(fn, *args):
+    try:
+        return fn(*args)
+    except case_sync.SyncError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except OSError as e:
+        raise HTTPException(status_code=503, detail=f"ההעברה נכשלה: {e}")
+
+
+@router.get("/cases/sync")
+def get_sync_settings() -> dict[str, Any]:
+    return case_sync.settings()
+
+
+@router.put("/cases/sync")
+def put_sync_settings(request: MainSystemRequest) -> dict[str, Any]:
+    return _sync(case_sync.set_main, request.path)
+
+
+@router.post("/cases/sync/preview")
+def post_sync_preview() -> dict[str, Any]:
+    return _sync(case_sync.preview)
+
+
+@router.post("/cases/sync/apply")
+def post_sync_apply(request: SyncApplyRequest) -> dict[str, Any]:
+    return _sync(case_sync.apply, request.choices)

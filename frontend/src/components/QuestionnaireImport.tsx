@@ -9,7 +9,7 @@
  * New questionnaires are split (app/questionnaire_waiting.py): ready to prepare (oldest first =
  * the recommended order), waiting for completion (long waits marked), and asleep until the client
  * brings what is missing.
- * variant "home": a home-screen card (שאלונים); "shelf": the button on the tool shelf's קליטת לקוחות card.
+ * variant "home": the card on the home screen (שאלונים), same window.
  */
 import { useEffect, useState } from 'react';
 import { Badge, Button, Collapse, Empty, Input, Modal } from 'antd';
@@ -31,7 +31,7 @@ const shownDate = (item: InboxItem) =>
 
 const waitText = (days: number) => (days === 0 ? 'מהיום' : days === 1 ? 'יום אחד' : `${days} ימים`);
 
-export default function QuestionnaireImport({ onOpen, variant = 'button' }: { onOpen: (caseId: string) => void; variant?: 'button' | 'home' | 'shelf' }) {
+export default function QuestionnaireImport({ onOpen, variant = 'button' }: { onOpen: (caseId: string) => void; variant?: 'button' | 'home' }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<InboxItem[]>([]);
   const [folderSet, setFolderSet] = useState(true);
@@ -99,13 +99,6 @@ export default function QuestionnaireImport({ onOpen, variant = 'button' }: { on
           <span className="home-action-title">שאלונים</span>
           {stale > 0 && <span className="home-action-alert">{stale === 1 ? 'שאלון אחד ממתין זמן רב' : `${stale} ממתינים זמן רב`}</span>}
         </button>
-      ) : variant === 'shelf' ? (
-        <span className="shelf-questionnaires">
-          <Badge count={waiting} size="small" offset={[6, 0]}>
-            <Button icon={<FormOutlined />} onClick={() => setOpen(true)}>שאלונים</Button>
-          </Badge>
-          {stale > 0 && <span className="home-action-alert">{stale === 1 ? 'שאלון אחד ממתין זמן רב' : `${stale} ממתינים זמן רב`}</span>}
-        </span>
       ) : (
         <Badge count={waiting} size="small" offset={[6, 0]} title={stale ? `${stale} ממתינים זמן רב` : undefined}>
           <Button icon={<FormOutlined />} onClick={() => setOpen(true)}>

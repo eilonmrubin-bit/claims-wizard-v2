@@ -38,7 +38,7 @@ CASES_DIR = Path(__file__).parent.parent / "data" / "cases"
 # several MB. Each entry is trusted only while its file's size and modification time
 # are unchanged; anything else is read again. Deleting the index is always safe.
 INDEX_FILENAME = ".index.json"
-_INDEX_FORMAT = 2  # 2: summaries hold the industry (library search by industry)
+_INDEX_FORMAT = 3  # 2: summaries hold the industry (library search by industry); 3: defendants, saved_by
 _index_lock = threading.Lock()
 
 # Marker for stored results that no longer match the input (edited after calculating)
@@ -473,9 +473,22 @@ def _summarize(data: dict[str, Any]) -> dict[str, Any]:
         "has_results": bool(_as_dict(data.get("cache")).get("ssot")),
         "input_hash": compute_input_hash(input_data),
         "industry": _as_str(input_data.get("industry")) or None,
+        "defendants": _defendants(input_data),
         "saved_by": _as_str(data.get("last_modified_by")) or None,
         "saved_by_session": _as_str(data.get("saved_by_session")) or None,
     }
+
+
+def _defendants(input_data: dict[str, Any]) -> list[dict[str, str]]:
+    """Name, id number and address of every defendant (for suggestions in other clients)."""
+    out = []
+    more = input_data.get("additional_defendants")
+    for d in [input_data.get("defendant_details"), *(more if isinstance(more, list) else [])]:
+        d = _as_dict(d)
+        row = {k: _as_str(d.get(k)).strip() for k in ("name", "id_number", "address")}
+        if row["name"]:
+            out.append(row)
+    return out
 
 
 def _read_summary(case_file: Path) -> dict[str, Any] | None:

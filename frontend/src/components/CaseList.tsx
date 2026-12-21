@@ -12,11 +12,13 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Card, List, Input, Button, Space, Modal, Empty, Spin, Typography, message } from 'antd';
-import { PlusOutlined, SearchOutlined, FileOutlined, FolderOpenOutlined, FolderAddOutlined } from '@ant-design/icons';
+import { PlusOutlined, SearchOutlined, FileOutlined, FolderOpenOutlined, FolderAddOutlined, FileSearchOutlined } from '@ant-design/icons';
 import { pickAndImportCase } from '../app/caseTransfer';
 import { loadCaseForExport, type CaseExportSource } from './caseExportSource';
 import ClientListItem from './ClientListItem';
 import QuestionnaireImport from './QuestionnaireImport';
+import LibrarySearchDialog from '../hub/LibrarySearchDialog';
+import SyncButton from './SyncButton';
 import MatterCard from './MatterCard';
 import { caseTitle, matterTitle, type CaseListItem, type Matter } from './clientList';
 import MatterDialog, { type MatterDialogState } from './MatterDialog';
@@ -59,6 +61,7 @@ const CaseList: React.FC<CaseListProps> = ({
   const [matters, setMatters] = useState<Matter[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [librarySearch, setLibrarySearch] = useState(false);
   const [deleteModal, setDeleteModal] = useState<{ visible: boolean; caseId: string; caseName: string }>({
     visible: false,
     caseId: '',
@@ -256,6 +259,8 @@ const CaseList: React.FC<CaseListProps> = ({
                 פתיחת לקוח מקובץ
               </Button>
               <QuestionnaireImport onOpen={handleSelectCase} />
+              <Button icon={<FileSearchOutlined />} onClick={() => setLibrarySearch(true)}>חיפוש במאגר</Button>
+              <SyncButton onDone={() => loadCases()} />
               <Button icon={<FolderAddOutlined />} onClick={() => setDialog({ kind: 'new' })}>
                 תיק חדש
               </Button>
@@ -345,6 +350,7 @@ const CaseList: React.FC<CaseListProps> = ({
           onRename={renameMatter}
           onAdd={addToMatter}
         />
+        <LibrarySearchDialog open={librarySearch} onClose={() => setLibrarySearch(false)} onOpenClient={handleSelectCase} />
       </Card>
       <div className="case-list-logo" aria-hidden="true"><div className="case-list-logo-inner"><AppLogo size={112} /><div className="case-list-title"><AppTitle idPrefix="cw-list" /></div></div></div>
     </div>

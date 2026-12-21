@@ -29,7 +29,7 @@ from .excel_net_gross_sources import SHEET as SOURCES_SHEET, build_sources_sheet
 from .excel_net_gross_table import lines_of, write_table
 from .excel_abbreviations import LRE, PDF
 from .credit_points_text import credit_points_item, credit_points_source
-from .normative_sources import gross_up_docs, note_refs
+from .normative_sources import gross_up_docs, note_refs, number_docs
 from .salary_sheet import _claim_start
 
 SHEET = "גילום נטו לברוטו"
@@ -516,7 +516,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     _heading(ws, r, "מקורות נורמטיביים (המספרים בסוגריים המרובעים בעמודת ההסבר):")
     r += 1
     # the sources numbered for the affidavits (user, 21.12.2026); each note cites their numbers
-    docs = gross_up_docs(personal, rows)
+    docs = number_docs(gross_up_docs(personal, rows) + list(ctx.extra_docs))  # one list for the case
     refs = {"tax": "tax", "points": "points", "pcredit": "pension_credit", "ni": "ni", "health": "health"}
     notes = [(credit_points_source(personal, rows[0].residency) if key == "points" else NOTE_KEYS[key])
              + note_refs(docs, refs.get(key, ""), pension) for key in note_keys]

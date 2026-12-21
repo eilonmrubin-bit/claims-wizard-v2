@@ -2216,7 +2216,7 @@ async def affidavit_check_endpoint(request: Request, name: str = Query("", max_l
     """Whether a Word file dropped on the affidavit card is a claim made by the wizard, and whose.
 
     Body: the file's bytes. Read here only, never kept or sent anywhere. Answers {"wizard": bool,
-    "case_id", "client_name", "worker_name"}. Claims made before the hidden marker (0.20.8) are
+    "case_id", "client_name", "worker_name"}. Claims made before the hidden marker (0.20.9) are
     recognized by their name in the exports list.
     """
     from . import winpaths

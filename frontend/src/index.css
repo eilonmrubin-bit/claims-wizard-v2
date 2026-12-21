@@ -1501,13 +1501,6 @@ html.theme-switching *::after {
 .bg-industry h4 { margin: 14px 0 4px; font-size: 1em; }
 /* Topics easy to tell apart (user, 15.12.2026): section headings in the index, a mark on topics
    with a case-law summary, and each part of a chapter on its own, separated by a rule */
-.guide-index .bg-index-section {
-  margin: 16px 10px 4px;
-  padding-top: 10px;
-  border-top: 1px solid var(--c-border);
-  font-size: 13.5px;
-}
-.guide-index li:first-child > .bg-index-section { margin-top: 0; padding-top: 0; border-top: 0; }
 .guide-index-link.has-case-law::after {
   content: 'פסיקה';
   margin-inline-start: 8px;
@@ -1531,6 +1524,36 @@ html.theme-switching *::after {
   background: var(--c-accent-bg);
   border-inline-start: 3px solid #C9A44C;
 }
+/* Guide / library switch in the guide page's bar, and the library's sub-tabs (user, 21.12.2026) */
+.guide-page-switch { display: flex; gap: 2px; margin-inline-start: 12px; }
+.guide-page-switch-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 32px; padding: 0 14px;
+  border: 0; border-bottom: 2px solid transparent; background: none;
+  font-family: var(--doc-font); font-size: 18px; color: var(--c-text-2, #5A5F66); cursor: pointer;
+}
+.guide-page-switch-btn[aria-selected='true'] { color: var(--c-text); font-weight: 700; border-bottom-color: #C9A44C; }
+.guide-page-switch-btn:hover { color: var(--c-text); }
+.bg-tabs {
+  flex: none;
+  display: flex; flex-wrap: wrap; gap: 4px 2px;
+  width: 100%; max-width: 1180px; margin-inline: auto;
+  padding: 8px 10px 0;
+  border-bottom: 1px solid var(--c-border);
+}
+.bg-tab {
+  padding: 6px 12px; margin-bottom: -1px;
+  border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0;
+  background: none; font: inherit; font-size: 14.5px; color: var(--c-text-2, #5A5F66); cursor: pointer;
+}
+.bg-tab:hover { color: var(--c-text); background: var(--c-accent-bg); }
+.bg-tab[aria-selected='true'] {
+  color: var(--c-text); font-weight: 700;
+  background: var(--c-canvas); border-color: var(--c-border);
+  box-shadow: inset 0 2px 0 #C9A44C;
+}
+.bg-unverified { margin-inline-start: 6px; font-size: 0.9em; color: #9A3412; }
+[data-theme='dark'] .bg-unverified { color: #FDBA74; }
 /* Back from the guide: the "?" it was opened from is marked for a moment */
 .help-tip.help-tip-return { outline: 2px solid #C9A44C; outline-offset: 2px; border-radius: 50%; }
 
@@ -2573,6 +2596,41 @@ textarea,
   color: var(--c-text-2, #5A5F66);
   text-align: center;
 }
+.home-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 16px;
+  width: 100%;
+}
+.home-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 18px 20px;
+  font: inherit;
+  text-align: start;
+  color: inherit;
+  background: var(--c-surface, #fff);
+  border: 1px solid var(--c-border, #D5D8DC);
+  border-top: 3px solid #B08D3C;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.home-action .anticon { font-size: 22px; color: #B08D3C; }
+.home-action-title { font-size: 19px; font-weight: 700; }
+.home-action-sub { font-size: 14px; opacity: 0.75; line-height: 1.45; }
+.home-action:hover { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14); border-color: #C9A44C; }
+.home-action:focus-visible { outline: 2px solid #C9A44C; outline-offset: 2px; }
+.home-action-primary { background: linear-gradient(180deg, #3A3F45, #2A2E33); color: #fff; border-color: #2A2E33; border-top-color: #E0BE63; }
+.home-action-primary .anticon { color: #E0BE63; }
+@media (max-width: 760px) { .home-actions { grid-auto-flow: row; grid-template-columns: 1fr; } }
+/* The office's other tools (Settings › כלים): a row under the main actions */
+.home-tools { margin-top: -4px; }
+.home-tools .home-action { border-top-color: var(--c-border, #D5D8DC); }
+
 /* Home screen fills exactly one window: no page scroll; logo, title and spacing shrink with the window height.
    --hv = 1% of the window height in CSS px: 1vh is scaled by the page zoom (Settings → size), so divide it back. */
 .app-container:has(.app-main.home-view) {
@@ -2602,8 +2660,14 @@ textarea,
 .home-view .home-hero { padding-block: calc(2 * var(--hv)) var(--hv); gap: var(--hv); }
 .home-view .home-logo .app-logo { width: min(144px, calc(15 * var(--hv))) !important; height: min(144px, calc(15 * var(--hv))) !important; }
 .home-view .home-title svg { width: min(640px, 90vw, calc(62 * var(--hv))); }
+.home-view .home-action { padding-block: min(18px, calc(1.8 * var(--hv))); }
 @media (prefers-reduced-motion: no-preference) {
   .home-hero { animation: cw-rise 0.5s ease-out backwards; }
+  .home-actions .home-action { animation: cw-rise 0.45s ease-out backwards; }
+  .home-actions .home-action:nth-child(2) { animation-delay: 0.06s; }
+  .home-actions .home-action:nth-child(3) { animation-delay: 0.12s; }
+  .home-actions .home-action:nth-child(4) { animation-delay: 0.18s; }
+  .home-action:hover { transform: translateY(-2px); }
 }
 
 /* ---- Animations switched off in settings ----
@@ -3343,3 +3407,28 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .questionnaire-changes li { padding: 6px 0; border-bottom: 1px solid var(--ant-color-border-secondary, #eee); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .questionnaire-change-values { display: flex; flex-direction: column; padding-inline-start: 24px; width: 100%; }
 .questionnaire-change-old { color: var(--ant-color-text-secondary, #777); }
+/* The holding of a background topic in one sentence, before the details (user, 21.12.2026) */
+.bg-gist {
+  margin: 2px 0 8px;
+  padding: 6px 12px;
+  font-weight: 700;
+  background: var(--c-accent-bg);
+  border-inline-start: 3px solid #C9A44C;
+  border-radius: 4px;
+}
+
+/* Defendant details found in earlier cases: yellow until "אשר" (DefendantSuggest.tsx) */
+.ant-input.field-suggested,
+.ant-input.field-suggested-name { background: #FFF4C2 !important; border-color: #E0B400 !important; }
+[data-theme='dark'] .ant-input.field-suggested,
+[data-theme='dark'] .ant-input.field-suggested-name { background: #4A4020 !important; border-color: #B8962E !important; }
+.defendant-suggest { max-width: 440px; direction: rtl; text-align: right; }
+.defendant-suggest-title { font-weight: 700; margin-bottom: 6px; }
+.defendant-suggest-details { margin-bottom: 6px; }
+.defendant-suggest-list { margin-bottom: 6px; }
+.defendant-suggest-sources { color: var(--c-text-2); margin-bottom: 2px; }
+.defendant-suggest-files { list-style: none; margin: 0 0 6px; padding: 0; }
+.defendant-suggest-files .ant-btn-link { padding: 0; height: auto; }
+.defendant-suggest-date { color: var(--c-text-2); }
+.defendant-suggest-other { color: var(--c-text-2); margin-bottom: 6px; }
+.defendant-suggest-actions { margin-top: 4px; }

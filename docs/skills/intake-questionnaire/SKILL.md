@@ -107,6 +107,7 @@ time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
 | industry | industry; wood + employer_over_20 → wood_large; metal + employer_over_20 → right_specific_inputs.industry.employer_size = "large" |
 | start_month, end_month, still_working | employment_periods[0]: מהיום הראשון בחודש עד היום האחרון. "עדיין עובד" נשאל רק כשחודש הסיום ריק או החודש הנוכחי, ואז הסיום = יום המילוי |
 | work_days, start_time, end_time, friday_*, break_minutes, friday_break_minutes | work_patterns[0] (weekly_simple, per_day); הפסקה בשישי נשאלת רק כששישי שונה |
+| long_days, long_days_min, long_days_max, long_end_from, long_end_to | ימים ארוכים (המשתמש, 21.12.2026): בטופס נכנס הצד הנמוך: long_days_min הימים הרגילים הראשונים בשבוע (לא שישי ושבת) מסתיימים ב-long_end_from (רק אם מאוחרת משעת הסיום הרגילה). claim_document.hours_full_version = הטווח המלא, משלים את "לגרסת התובע," בלי נושא ובלי נקודה: "לכל הפחות 2-3 ימים בשבוע עבד עד השעה 20:00-21:00" (עבדה לאישה; גבול אחד בלי טווח). דגל צהוב: אילו ימים ושעה הוזנו, לבדיקת המנהל |
 | salary_type, salary_amount | salary_tiers[0], net |
 | long_day_paid | is_global: same → true, extra → false |
 | end_reason | termination_reason (fired / resigned / other_stop) |
