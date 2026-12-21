@@ -6,6 +6,9 @@
  * app/questionnaire_import.py. The folder is set in Settings › מאגר.
  * Clients already taken in from a questionnaire are listed too: with "יש עדכון מנסרין" when the
  * staffer uploaded newer answers, and "בקשת השלמה" (app/questionnaire_sync.py).
+ * New questionnaires are split (app/questionnaire_waiting.py): ready to prepare (oldest first =
+ * the recommended order), waiting for completion (long waits marked), and asleep until the client
+ * brings what is missing.
  * variant "home": the card on the home screen (שאלונים), same window.
  */
 import { useEffect, useState } from 'react';
@@ -13,6 +16,7 @@ import { Badge, Button, Collapse, Empty, Input, Modal } from 'antd';
 import { FormOutlined } from '@ant-design/icons';
 import QuestionnaireUpdate from './QuestionnaireUpdate';
 import QuestionnaireAsk from './QuestionnaireAsk';
+import QuestionnaireSleep from './QuestionnaireSleep';
 import { importCase } from '../app/caseTransfer';
 import { HelpLabel } from './Help';
 import { sectionHelp } from '../helpTexts';
@@ -24,6 +28,8 @@ import type { InboxItem } from './questionnaireInbox';
 
 const shownDate = (item: InboxItem) =>
   new Date(item.filled_at || item.modified * 1000).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '.');
+
+const waitText = (days: number) => (days === 0 ? 'מהיום' : days === 1 ? 'יום אחד' : `${days} ימים`);
 
 export default function QuestionnaireImport({ onOpen, variant = 'button' }: { onOpen: (caseId: string) => void; variant?: 'button' | 'home' }) {
   const [open, setOpen] = useState(false);
@@ -38,6 +44,7 @@ export default function QuestionnaireImport({ onOpen, variant = 'button' }: { on
   const [filling, setFilling] = useState<{ text: string | null; title: string; file?: string } | null>(null);
   const [updating, setUpdating] = useState<InboxItem | null>(null);
   const [asking, setAsking] = useState<InboxItem | null>(null);
+  const [sleeping, setSleeping] = useState<InboxItem | null>(null);
 
   const load = () => questionnaireInbox.list().then((r) => {
     setFolderSet(!!r.path);
@@ -51,7 +58,14 @@ export default function QuestionnaireImport({ onOpen, variant = 'button' }: { on
   const inLawPalace = items.filter((i) => !i.in_wizard && i.in_lawpalace).length;
   const updates = items.filter((i) => i.in_wizard && i.update);
   const taken = items.filter((i) => i.in_wizard && !i.update && i.from_questionnaire && i.case_id);
-  const waiting = fresh.length + updates.length;
+  const byWait = (a: InboxItem, b: InboxItem) => b.waiting_days - a.waiting_days;
+  const ready = fresh.filter((i) => i.ready && !i.asleep).sort(byWait);
+  const pending = fresh.filter((i) => !i.ready && !i.asleep)
+    .sort((a, b) => Number(b.woke) - Number(a.woke) || Number(b.stale) - Number(a.stale) || byWait(a, b));
+  const asleep = [...fresh, ...taken].filter((i) => i.asleep);
+  const awakeTaken = taken.filter((i) => !i.asleep);
+  const stale = pending.filter((i) => i.stale).length;
+  const waiting = ready.length + updates.length;
   const done = (caseId: string) => {
     setOpen(false);
     setText('');
@@ -83,9 +97,10 @@ export default function QuestionnaireImport({ onOpen, variant = 'button' }: { on
         <button type="button" className="home-action" onClick={() => setOpen(true)}>
           <Badge count={waiting} size="small" offset={[8, 0]}><FormOutlined /></Badge>
           <span className="home-action-title">שאלונים</span>
+          {stale > 0 && <span className="home-action-alert">{stale === 1 ? 'שאלון אחד ממתין זמן רב' : `${stale} ממתינים זמן רב`}</span>}
         </button>
       ) : (
-        <Badge count={waiting} size="small" offset={[6, 0]}>
+        <Badge count={waiting} size="small" offset={[6, 0]} title={stale ? `${stale} ממתינים זמן רב` : undefined}>
           <Button icon={<FormOutlined />} onClick={() => setOpen(true)}>
             שאלונים חדשים
           </Button>
@@ -97,7 +112,7 @@ export default function QuestionnaireImport({ onOpen, variant = 'button' }: { on
         footer={null}
         onCancel={() => setOpen(false)}
         destroyOnClose
-        width={560}
+        width={720}
       >
         <p className="questionnaire-inbox-new">
           <Button type="primary" onClick={() => setSending(true)}>
@@ -111,27 +126,60 @@ export default function QuestionnaireImport({ onOpen, variant = 'button' }: { on
         <p className="questionnaire-inbox-meta">"קליטה" פותחת לבד לקוח חדש בשם שבשאלון, עם כל התשובות. אין צורך לפתוח לקוח קודם.</p>
         {!folderSet && <p>תיקיית השאלונים בדרייב עוד לא הוגדרה. מגדירים אותה בהגדרות, בפרק מאגר.</p>}
         {folderSet && !folderFound && <p>תיקיית השאלונים לא נמצאת במחשב. יש לבדוק ש-Google Drive פועל.</p>}
-        {folderSet && folderFound && (fresh.length === 0
-          ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="אין שאלונים חדשים. כל השאלונים שבתיקייה כבר נקלטו או שהלקוח כבר קיים בהיכל המשפט." />
-          : (
+        {folderSet && folderFound && fresh.length === 0 && (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="אין שאלונים חדשים. כל השאלונים שבתיקייה כבר נקלטו או שהלקוח כבר קיים בהיכל המשפט." />
+        )}
+        {ready.length > 0 && (
+          <>
+            <h4 className="questionnaire-inbox-heading">מוכנים להכנה ({ready.length})</h4>
+            <p className="questionnaire-inbox-meta">אין בהם תשובות חסרות ואין דגל אדום. מומלץ להכין לפי הסדר: מי שממתין הכי הרבה זמן ראשון.</p>
             <ul className="questionnaire-inbox">
-              {fresh.map((i) => (
+              {ready.map((i, n) => (
                 <li key={i.file}>
                   <span className="questionnaire-inbox-name">{i.name}</span>
-                  {i.handover && <span className="questionnaire-inbox-handover">להמשך אצל חנוך</span>}
+                  {n === 0 && ready.length > 1 && <span className="questionnaire-inbox-ready">מומלץ ראשון</span>}
                   <span className="questionnaire-inbox-meta">
-                    {i.id_number ? `ת"ז ${i.id_number}. ` : ''}מולא ב-{shownDate(i)}{i.staff ? '. הושלם במשרד' : ''}
-                    {i.missing > 0 ? `. חסרות ${i.missing} תשובות` : ''}
+                    {i.id_number ? `ת"ז ${i.id_number}. ` : ''}הושלם ב-{shownDate(i)}. ממתין {waitText(i.waiting_days)}
                   </span>
                   <Button onClick={() => setViewing(i.file)}>סיכום בעברית</Button>
-                  <Button loading={busy === `resume:${i.file}`} onClick={() => resume(i)}>המשך מילוי</Button>
                   <Button type="primary" loading={busy === i.file} onClick={() => take(i.file, { file: i.file })}>
                     קליטה
                   </Button>
                 </li>
               ))}
             </ul>
-          ))}
+          </>
+        )}
+        {pending.length > 0 && (
+          <>
+            <h4 className="questionnaire-inbox-heading">ממתינים להשלמה ({pending.length})</h4>
+            <ul className="questionnaire-inbox">
+              {pending.map((i) => (
+                <li key={i.file}>
+                  <span className="questionnaire-inbox-name">{i.name}</span>
+                  {i.handover && <span className="questionnaire-inbox-handover">להמשך אצל חנוך</span>}
+                  {i.woke && <span className="questionnaire-inbox-ready">התעורר: נוספו תשובות</span>}
+                  {i.stale && <span className="questionnaire-inbox-stale">ממתין {waitText(i.waiting_days)}</span>}
+                  <span className="questionnaire-inbox-meta">
+                    {i.id_number ? `ת"ז ${i.id_number}. ` : ''}מולא ב-{shownDate(i)}{i.staff ? '. הושלם במשרד' : ''}
+                    {i.missing > 0 ? `. חסרות ${i.missing} תשובות` : ''}
+                  </span>
+                  {i.blocking.length > 0 && (
+                    <span className="questionnaire-inbox-stale" title={i.blocking.join(' ')}>
+                      {i.blocking.length === 1 ? 'דגל אדום' : `${i.blocking.length} דגלים אדומים`}
+                    </span>
+                  )}
+                  <Button onClick={() => setViewing(i.file)}>סיכום בעברית</Button>
+                  <Button loading={busy === `resume:${i.file}`} onClick={() => resume(i)}>המשך מילוי</Button>
+                  <Button onClick={() => setSleeping(i)}>הרדמה</Button>
+                  <Button type="primary" loading={busy === i.file} onClick={() => take(i.file, { file: i.file })}>
+                    קליטה
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         {updates.length > 0 && (
           <>
             <h4 className="questionnaire-inbox-heading">יש עדכון מנסרין</h4>
@@ -147,15 +195,41 @@ export default function QuestionnaireImport({ onOpen, variant = 'button' }: { on
             </ul>
           </>
         )}
-        {taken.length > 0 && (
+        {asleep.length > 0 && (
+          <Collapse
+            ghost
+            items={[{
+              key: 'asleep',
+              label: `מורדמים (${asleep.length})`,
+              children: (
+                <ul className="questionnaire-inbox">
+                  {asleep.map((i) => (
+                    <li key={i.file}>
+                      <span className="questionnaire-inbox-name">{i.name}</span>
+                      <span className="questionnaire-inbox-meta">
+                        {i.asleep?.by === 'staff' ? 'נסרין הרדימה' : 'הורדם'}{i.asleep?.at ? ` ב-${i.asleep.at.split('-').reverse().join('.')}` : ''}
+                        {i.asleep?.reason ? `. מחכים ל: ${i.asleep.reason}` : ''}{i.in_wizard ? '. כבר נקלט לאשף' : ''}
+                      </span>
+                      <Button onClick={() => setViewing(i.file)}>סיכום בעברית</Button>
+                      {i.asleep?.by === 'wizard' && (
+                        <Button onClick={() => questionnaireInbox.wake(i.file).then(load)}>הערה מהשינה</Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ),
+            }]}
+          />
+        )}
+        {awakeTaken.length > 0 && (
           <Collapse
             ghost
             items={[{
               key: 'taken',
-              label: `נקלטו לאשף (${taken.length})`,
+              label: `נקלטו לאשף (${awakeTaken.length})`,
               children: (
                 <ul className="questionnaire-inbox">
-                  {taken.map((i) => (
+                  {awakeTaken.map((i) => (
                     <li key={i.file}>
                       <span className="questionnaire-inbox-name">{i.name}</span>
                       <span className="questionnaire-inbox-meta">
@@ -163,6 +237,7 @@ export default function QuestionnaireImport({ onOpen, variant = 'button' }: { on
                       </span>
                       <Button onClick={() => setViewing(i.file)}>סיכום בעברית</Button>
                       <Button onClick={() => setAsking(i)}>בקשת השלמה מנסרין</Button>
+                      <Button onClick={() => setSleeping(i)}>הרדמה</Button>
                       <Button onClick={() => i.case_id && done(i.case_id)}>פתיחת הלקוח</Button>
                     </li>
                   ))}
@@ -210,6 +285,12 @@ export default function QuestionnaireImport({ onOpen, variant = 'button' }: { on
         name={updating?.name ?? ''}
         onClose={() => setUpdating(null)}
         onApplied={(caseId) => { setUpdating(null); load(); done(caseId); }}
+      />
+      <QuestionnaireSleep
+        key={sleeping?.file ?? 'none'}
+        file={sleeping?.file ?? null}
+        name={sleeping?.name ?? ''}
+        onClose={(changed) => { setSleeping(null); if (changed) load(); }}
       />
       <QuestionnaireAsk caseId={asking?.case_id ?? null} name={asking?.name ?? ''} onClose={() => { setAsking(null); load(); }} />
       <QuestionnaireForm
