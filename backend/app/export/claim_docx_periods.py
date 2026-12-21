@@ -10,16 +10,12 @@ from __future__ import annotations
 import copy
 import xml.etree.ElementTree as ET
 from datetime import date, timedelta
-from typing import TYPE_CHECKING
 
 from app.export.claim_net_gross import calc_ref, is_fixed, net_basis, ref as gross_up_ref
 from app.export.claim_salary import EMPH_CLOSE, EMPH_OPEN, SalarySection, salary_section
 from app.export.claim_periods import (
-    ORDINALS, Run, Timeline, absence_divisor, approx, fmt_date, hours_inline, in_period, money, num, period_name, salary_change, salary_full, salary_short, scope_txt,
+    ORDINALS, Run, Timeline, absence_divisor, approx, fmt_date, hours_inline, in_period, money, months_or_days, num, period_name, salary_change, salary_full, scope_txt,
 )
-
-if TYPE_CHECKING:  # pragma: no cover
-    from app.export.claim_docx import Builder  # noqa: F401
 
 TEXT_WIDTH = 8306  # A4 (11906) less the template's margins (1800 + 1800), twips
 TABLE_INDENT = 0  # margin to margin: room for the hours column
@@ -849,25 +845,26 @@ class PeriodSections:
         """תקופה / מיום / עד יום / שכר / ימי עבודה / שעות [/ היקף משרה], in the min-wage
         table's design, across the full text width (user, 10.12.2026: period names without
         the article, "ראשונה"; short cells centred)."""
-        from app.export.claim_docx import q, _strip_ids, make_run, runs as runs_of
         tl = self.tl
         with_scope = len(self._scope_runs()) > 1
         # gross values only, no net (user, 12.12.2026): the wage as entered (grossed up when net) and
         # the gross hourly wage
-        head = ["תקופה", "מיום", "עד יום", "שכר", "שכר שעתי", "ימי עבודה", "שעות עבודה"] + (["היקף משרה"] if with_scope else [])
-        widths = [700, 1000, 1000, 1300, 900, 600, 0] + ([800] if with_scope else [])
-        widths[6] = TEXT_WIDTH - TABLE_INDENT - sum(widths)
+        # the months of each period (user, 21.12.2026: "לסכם בסוף כל תקופה את מספר החודשים")
+        head = ["תקופה", "מיום", "עד יום", "חודשים", "שכר", "שכר שעתי", "ימי עבודה", "שעות עבודה"] + (["היקף משרה"] if with_scope else [])
+        widths = [700, 1000, 1000, 800, 1300, 900, 600, 0] + ([800] if with_scope else [])
+        widths[7] = TEXT_WIDTH - TABLE_INDENT - sum(widths)
         rows = []
         for k, b in enumerate(tl.blocks, 1):
             t = b.text
             hourly, _, avg = self._block_wage(b)
             rows.append([ORDINALS[k - 1][1:] if k <= len(ORDINALS) else str(k), fmt_date(b.start), fmt_date(b.end),
+                         months_or_days(b.start, b.end, tl.periods).replace(" חודשים", "").replace("חודש אחד", "1"),
                          gross_short(b.tier, [r for r in self.c.s.get("period_month_records") or []
                                               if r.get("effective_period_id") in b.ep_ids]),
                          (("כ-" if avg else "") + f"{hourly:,.3f} ₪") if hourly else "",
                          t.days if t else "[ימים]", t.hours_short if t else "[שעות]"]
                         + ([scope_txt(b.scope) if b.scope is not None else ""] if with_scope else []))
-        return self.build_table(head, widths, rows, right_cols=(5,))
+        return self.build_table(head, widths, rows, right_cols=(6,))
 
     def build_table(self, head: list[str], widths: list[int], rows: list[list[str]],
                     right_cols: tuple[int, ...] = ()) -> ET.Element:

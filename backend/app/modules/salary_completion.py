@@ -3,7 +3,6 @@
 See docs/skills/salary-completion/SKILL.md.
 """
 
-from decimal import Decimal
 
 from app.ssot import (
     PeriodMonthRecord,

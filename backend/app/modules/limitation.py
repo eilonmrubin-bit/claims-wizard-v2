@@ -133,9 +133,6 @@ def compute_duration(start: date, end: date) -> Duration:
 
     # Whole/remainder representations
     years_whole = total_days // 365
-    remaining_after_years = total_days % 365
-    months_whole = remaining_after_years // 30
-    days_remainder = remaining_after_years % 30
 
     # Alternative: total months and remainder
     total_months_whole = total_days // 30
@@ -375,58 +372,6 @@ def filter_period_by_window(
         claimable_amount=claimable_amount,
         excluded_amount=excluded_amount,
         fraction=fraction,
-    )
-
-
-def get_limitation_type_for_right(
-    right_id: str,
-    right_limitation_mapping: dict[str, str],
-    rights_results: dict[str, any] | None = None,
-) -> str:
-    """Get the limitation type for a right, resolving 'dynamic' if needed.
-
-    Args:
-        right_id: The right ID (e.g., "severance", "overtime")
-        right_limitation_mapping: Mapping from right_id to limitation type
-        rights_results: Optional dict of rights results for dynamic resolution
-
-    Returns:
-        The limitation type ID ("general", "vacation", "none", etc.)
-    """
-    limitation_type = right_limitation_mapping.get(right_id, "general")
-
-    if limitation_type == "dynamic":
-        # For dynamic limitation, read from the right's result
-        if rights_results and right_id in rights_results:
-            right_result = rights_results[right_id]
-            if hasattr(right_result, "limitation_type"):
-                # Get the limitation_type value - it may be an enum
-                lt = right_result.limitation_type
-                if hasattr(lt, "value"):
-                    return lt.value
-                return str(lt)
-        # Fallback to general if dynamic can't be resolved
-        return "general"
-
-    return limitation_type
-
-
-def filter_with_none_limitation(
-    full_amount: Decimal,
-) -> FilteredAmount:
-    """Filter amount with 'none' limitation (everything is claimable).
-
-    Args:
-        full_amount: The full calculated amount
-
-    Returns:
-        FilteredAmount where everything is claimable
-    """
-    return FilteredAmount(
-        full_amount=full_amount,
-        claimable_amount=full_amount,
-        excluded_amount=Decimal("0"),
-        fraction=Decimal("1"),
     )
 
 

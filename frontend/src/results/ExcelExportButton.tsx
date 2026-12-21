@@ -29,11 +29,13 @@ interface Props {
   endpoint?: string;
   label?: string;
   filePrefix?: string;
+  /** The home screen's affidavit card shows it beside its main button */
+  secondary?: boolean;
 }
 
 export const ExcelExportButton: React.FC<Props> = ({
   ssot, input, load, workerName, defendantName, caseName, caseId,
-  endpoint = '/export/excel', label = 'נספח חישובים לאקסל', filePrefix = 'נספח חישובים',
+  endpoint = '/export/excel', label = 'נספח חישובים לאקסל', filePrefix = 'נספח חישובים', secondary,
 }) => {
   const [busy, setBusy] = useState(false);
 
@@ -72,7 +74,7 @@ export const ExcelExportButton: React.FC<Props> = ({
 
   return (
     <span className="export-pair">
-      <Button type="primary" icon={<FileExcelOutlined />} loading={busy} onClick={exportExcel}>
+      <Button type={secondary ? 'default' : 'primary'} icon={<FileExcelOutlined />} loading={busy} onClick={exportExcel}>
         {label}
       </Button>
       <ShowInFolderButton fileName={fileName} />

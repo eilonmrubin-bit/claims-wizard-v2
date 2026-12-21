@@ -12,8 +12,6 @@
   "delayed_from": 1
  },
  "claim_docx.py": {
-  "Builder._or_list": 1,
-  "Builder._tier_sentence": 1,
   "Builder.allowance_lines": 6,
   "Builder.appendix_refs": 1,
   "Builder.base_block": 1,
@@ -23,8 +21,9 @@
   "Builder.deduction_section": 1,
   "Builder.delay_lines": 1,
   "Builder.exact_hourly": 5,
-  "Builder.extra_rights": 19,
+  "Builder.extra_rights": 18,
   "Builder.extra_rights.rates_with": 1,
+  "Builder.facts": 1,
   "Builder.header": 1,
   "Builder.holiday_days_sentence": 1,
   "Builder.holiday_year_lines": 6,
@@ -70,7 +69,7 @@
   "Builder.vacation_line": 8,
   "Builder.wage_basis": 5,
   "Builder.years_lines": 3,
-  "Ctx.__init__": 4,
+  "Ctx.__init__": 5,
   "Ctx.daily_salary": 2,
   "Ctx.deduction_total": 2,
   "Ctx.employed_part": 3,
@@ -83,7 +82,6 @@
   "Doc.insert_before": 1,
   "_dump": 1,
   "_emphasize_in": 3,
-  "align_wrapped": 1,
   "approx_duration": 2,
   "bold_rpr": 1,
   "exact_days": 1,
@@ -161,12 +159,12 @@
   "day_type_list": 2,
   "days_group": 1,
   "minutes": 2,
-  "months_or_days": 7,
-  "names_to_end": 1,
+  "months_or_days": 2,
   "salary_full": 2,
   "salary_short": 1,
   "scope_txt": 1,
-  "span_minutes": 3
+  "span_minutes": 3,
+  "worked_months_between": 3
  },
  "claim_salary.py": {
   "_join": 1,
@@ -177,7 +175,6 @@
  },
  "claim_split.py": {
   "_month_range": 2,
-  "_overlap": 1,
   "groups": 1,
   "insert_lines": 7,
   "segments": 1,

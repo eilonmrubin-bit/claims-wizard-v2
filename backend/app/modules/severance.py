@@ -13,7 +13,6 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
 
 from app.utils.ot_pay import full_ot_and_rest_monthly_pay
 from app.utils.pmr_weights import compute_pmr_weights
@@ -43,7 +42,6 @@ from app.ssot import (
     MonthAggregate,
     EffectivePeriod,
     Shift,
-    Duration,
 )
 
 

@@ -11,6 +11,8 @@ export interface InboxItem {
   handover: boolean;
   /** required questions left unanswered */
   missing: number;
+  /** industry and years of work, to tell clients apart */
+  brief: string;
   in_wizard: boolean;
   /** the saved client this questionnaire belongs to (by ID number, else name) */
   case_id: string | null;
@@ -21,6 +23,18 @@ export interface InboxItem {
   /** questions the lawyer asked the staffer to complete */
   asked: number;
   in_lawpalace: boolean;
+  /** nothing missing, not handed over, no red flag: ready for preparing the claim */
+  ready: boolean;
+  /** red flags that block preparing the claim (e.g. employer without ID number) */
+  blocking: string[];
+  /** days since the questionnaire was completed (last saved) */
+  waiting_days: number;
+  /** not ready and waiting a long time */
+  stale: boolean;
+  /** put to sleep until the client brings what is missing (by the lawyer or the staffer) */
+  asleep: { at: string; reason: string; by: 'wizard' | 'staff' } | null;
+  /** was asleep, and new answers arrived since */
+  woke: boolean;
 }
 
 export interface InboxSummary {
@@ -28,7 +42,7 @@ export interface InboxSummary {
   filled_at: string | null;
   lang: string;
   staff: boolean;
-  sections: { title: string; rows: { q: string; a: string; arabic: boolean }[] }[];
+  sections: { id?: string; title: string; rows: { q: string; a: string; arabic: boolean; open?: boolean; mixed?: boolean }[] }[];
   to_translate: number;
   missing: number;
   handover: boolean;
@@ -40,6 +54,17 @@ export interface AskInfo {
   note: string;
   sections: { title: string; items: { id: string; q: string; answer: string; marked: boolean }[] }[];
 }
+
+/** who the client and the defendant are, as the questionnaire says (a proposal to confirm) */
+export interface ClientDetails {
+  first_name: string;
+  last_name: string;
+  id_number: string;
+  defendant_name: string;
+  defendant_id: string;
+  full_name: string;
+}
+export interface Preview { details: ClientDetails; content: string; existing_case_id: string | null }
 
 export interface Inbox {
   path: string;
@@ -113,5 +138,15 @@ export const questionnaireInbox = {
   ask: (body: { case_id: string; ids: string[]; note: string; to: string }) => json<{ text: string; chat: string }>('/questionnaires/ask', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   }),
+  sleep: (file: string, reason: string) => json<{ asleep: unknown }>('/questionnaires/inbox/sleep', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file, reason }),
+  }),
+  wake: (file: string) => json<{ asleep: null }>('/questionnaires/inbox/sleep', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file, wake: true }),
+  }),
+  preview: (source: { file: string } | { content: string }) => json<Preview>('/questionnaires/preview', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(source),
+  }),
+  caseSummary: (caseId: string) => json<InboxSummary>(`/questionnaires/case-summary?case_id=${encodeURIComponent(caseId)}`),
   setPath: (path: string) => call({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) }),
 };

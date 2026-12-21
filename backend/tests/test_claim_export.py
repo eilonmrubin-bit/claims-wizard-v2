@@ -433,9 +433,9 @@ class TestSeveralPatterns:
         text = "\n".join(paras)
         assert "שעות עבודתו של התובע השתנו במהלך תקופת עבודתו, וכדלהלן:" in paras
         # user 12.12.2026: the period's name at the end of the line that defines it
-        assert ('בתקופה שמיום 01.01.2023 ועד ליום 31.03.2023 – ימים א\'-ה\': בין השעה '
+        assert ('בתקופה שמיום 01.01.2023 ועד ליום 31.03.2023 (סה"כ: 3 חודשים) – ימים א\'-ה\': בין השעה '
                 '08:00 לשעה 17:00 (וסה"כ 8.5 שעות עבודה בפועל לאחר ניכוי זמן הפסקות) (להלן: "התקופה הראשונה");') in paras
-        assert ('בתקופה שמיום 01.04.2023 ועד ליום 30.06.2023 – ימים א\'-ד\': בין השעה '
+        assert ('בתקופה שמיום 01.04.2023 ועד ליום 30.06.2023 (סה"כ: 3 חודשים) – ימים א\'-ד\': בין השעה '
                 '08:00 לשעה 17:00 (וסה"כ 8.5 שעות עבודה בפועל לאחר ניכוי זמן הפסקות) (להלן: "התקופה השנייה").') in paras
         assert text.count("כך למעשה ביצע") == 1
         # the holidays section: an average over the claim period (user, 12.12.2026)
@@ -615,10 +615,10 @@ class TestMealAllowance:
         i = paras.index('אש"ל:')
         assert paras[i + 1] == ("במהלך תקופת עבודתו לן התובע [באתר העבודה / בסמוך לאתר העבודה] "
                                 "לבקשת [הנתבעת ו/או מי מטעמה], 4 לילות בשבוע.")
-        assert paras[i + 2] == 'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך 143.50 ₪ לכל לילה שבו לן, וסה"כ:'
+        assert paras[i + 2] == 'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך 142.80 ₪ לכל לילה שבו לן, וסה"כ:'
         nights = float(ssot["rights_results"]["meal_allowance"]["grand_total_nights"])
         assert nights == int(nights)  # whole nights (user 09.12.2026)
-        assert paras[i + 3].startswith(f"כ-{int(nights)} לילות * 143.50 ₪ = ")
+        assert paras[i + 3].startswith(f"כ-{int(nights)} לילות * 142.80 ₪ = ")
 
     def test_gender(self):
         paras, _ = self._paras(plaintiff_gender="female", defendant_gender="male")
@@ -643,18 +643,35 @@ class TestMealAllowance:
         text = "\n".join(_paragraphs(_export(ssot)))
         assert "[לבדוק: צו ההרחבה בענף הבנייה משנת 2025 (סעיף 16) מתנה את תשלום האש\"ל, מיום 1.4.2025" in text
 
+    def test_rate_change_one_line_per_rate(self):
+        """Treasury rate changed 1.9.2024 (142.80 -> 153.00): one calc line per rate, with its months."""
+        data = {"start": "2024-07-01", "end": "2024-12-31"}
+        ssot = _computed_ssot(
+            termination_reason="fired", industry="construction", filing_date="2025-03-01",
+            employment_periods=[{"id": "ep1", **data}],
+            work_patterns=[{**p, **data} for p in create_valid_input()["work_patterns"]],
+            salary_tiers=[{**t, **data} for t in create_valid_input()["salary_tiers"]],
+            right_toggles={"meal_allowance": {"enabled": True}},
+            lodging_input={"periods": [self._period("lp1", "2024-07-01", "2024-12-31", "weekly", 4)]},
+        )
+        paras = _np([p for p in _paragraphs(_export(ssot)) if p.strip()])
+        text = "\n".join(paras)
+        assert "לפי שיעורי קצובת הכלכלה בשירות המדינה בכל תקופה" in text
+        assert any(p.startswith("07/2024–08/2024: כ-") and "* 142.80 ₪ = " in p for p in paras)
+        assert any(p.startswith("09/2024–12/2024: כ-") and "* 153.00 ₪ = " in p for p in paras)
+
     def test_several_periods_listed_by_date(self):
         paras, _ = self._paras([self._period("lp1", "2023-01-01", "2023-02-28", "weekly", 4),
                                 self._period("lp2", "2023-03-01", "2023-06-30", "monthly", 1)])
         i = paras.index('אש"ל:')
         assert paras[i + 1] == "התובע לן [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבעת ו/או מי מטעמה], כדלהלן:"
-        assert paras[i + 2] == "מיום 01.01.2023 ועד יום 28.02.2023: 4 לילות בשבוע."
-        assert paras[i + 3] == "מיום 01.03.2023 ועד יום 30.06.2023: לילה אחד בחודש."
+        assert paras[i + 2] == "מיום 01.01.2023 ועד יום 28.02.2023 (סה\"כ: 2 חודשים): 4 לילות בשבוע."
+        assert paras[i + 3] == "מיום 01.03.2023 ועד יום 30.06.2023 (סה\"כ: 4 חודשים): לילה אחד בחודש."
 
     def test_one_partial_period_gets_dates(self):
         paras, _ = self._paras([self._period("lp1", "2023-02-01", "2023-04-30", "weekly", 3)])
         i = paras.index('אש"ל:')
-        assert paras[i + 1].startswith("מיום 01.02.2023 ועד יום 30.04.2023 לן התובע [באתר העבודה")
+        assert paras[i + 1].startswith("מיום 01.02.2023 ועד יום 30.04.2023 (סה\"כ: 3 חודשים) לן התובע [באתר העבודה")
         assert paras[i + 1].endswith(", 3 לילות בשבוע.")
 
 
@@ -741,9 +758,9 @@ class TestPeriodWording:
         rows = [[("".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", tc))) for tc in re.findall(r"<w:tc>.*?</w:tc>", tr, re.S)]
                 for tr in re.findall(r"<w:tr[ >].*?</w:tr>", next(t for t in tables if "היקף משרה" in t), re.S)]
         # gross values only, with the gross hourly wage (user, 12.12.2026)
-        assert rows[0] == ["תקופה", "מיום", "עד יום", "שכר", "שכר שעתי", "ימי עבודה", "שעות עבודה", "היקף משרה"]
-        assert rows[1] == ["ראשונה", "01.01.2023", "28.02.2023", "50.00 ₪ לשעה", "50.000 ₪", "5", "08:00-17:00, 30 דקות הפסקה", "100%"]
-        assert rows[4] == ["רביעית", "01.05.2023", "30.06.2023", "60.00 ₪ לשעה", "60.000 ₪", "4", "08:00-17:00, 30 דקות הפסקה", "81%"]
+        assert rows[0] == ["תקופה", "מיום", "עד יום", "חודשים", "שכר", "שכר שעתי", "ימי עבודה", "שעות עבודה", "היקף משרה"]
+        assert rows[1] == ["ראשונה", "01.01.2023", "28.02.2023", "2", "50.00 ₪ לשעה", "50.000 ₪", "5", "08:00-17:00, 30 דקות הפסקה", "100%"]
+        assert rows[4] == ["רביעית", "01.05.2023", "30.06.2023", "2", "60.00 ₪ לשעה", "60.000 ₪", "4", "08:00-17:00, 30 דקות הפסקה", "81%"]
         assert any(p.startswith("התובע עבד בממוצע כ-") and p.endswith("ימים בשבוע במהלך כל תקופת עבודתו.")
                    for p in text.split("\n"))
         assert "בהיקף משרה כמפורט בטבלה לעיל." in text
@@ -1187,8 +1204,11 @@ def test_every_cause_bottom_line_adds_interest():
 def test_months_or_days():
     from datetime import date
     from app.export.claim_periods import months_or_days
-    assert months_or_days(date(2023, 1, 1), date(2023, 10, 7)) == "9 חודשים"
-    assert months_or_days(date(2024, 5, 1), date(2025, 7, 11)) == "14 חודשים"
+    # the months worked, as the employment's length (user, 21.12.2026): whole months plain, else "כ-"
+    assert months_or_days(date(2023, 1, 1), date(2023, 9, 30)) == "9 חודשים"
+    assert months_or_days(date(2023, 1, 1), date(2023, 10, 7)) == "כ-9.2 חודשים"
+    assert months_or_days(date(2024, 5, 1), date(2025, 7, 11)) == "כ-14.4 חודשים"
+    assert months_or_days(date(2022, 1, 12), date(2022, 5, 31)) == "כ-4.6 חודשים"  # צופאן
     assert months_or_days(date(2024, 5, 15), date(2024, 6, 14)) == "חודש אחד"
     assert months_or_days(date(2024, 5, 15), date(2024, 5, 20)) == "6 ימים"
 
@@ -1853,7 +1873,7 @@ class TestSalaryValuesOneSentence1212:
         paras = self._paras(tiers)
         text = "\n".join(paras)
         # the net daily and monthly wage in the period's line, "/" between (user, 21.12.2026)
-        assert _has(text, 'בתקופה שמיום 01.01.2023 ועד ליום 31.03.2023 – 400.00 ₪ נטו ליום (לפי יום עבודה מלא בן 8.4 שעות) '
+        assert _has(text, 'בתקופה שמיום 01.01.2023 ועד ליום 31.03.2023 (סה"כ: 3 חודשים) – 400.00 ₪ נטו ליום (לפי יום עבודה מלא בן 8.4 שעות) '
                     '/ {N} ₪ נטו לחודש (400.00 ₪ * {N} ימי עבודה בשבוע * 52 שבועות ÷ 12 חודשים) (להלן: "התקופה הראשונה");')
         # the gross wage by the periods' names, one line each (user, 21.12.2026)
         assert ("לפיכך (ובכפוף לשינויי מדרגות המס הרלוונטיים לתקופת עבודת התובע) עמד שכרו של התובע ברוטו, "
@@ -2480,3 +2500,23 @@ class TestContributionMonthsFollowEligibility:
         amount = float(pension.split(" = ")[1].split(" ₪")[0].replace(",", ""))
         per = next(r for r in ssot["claim_summary"]["per_right"] if r["right_id"] == "pension")
         assert abs(amount - per["after_deductions"]) < 0.01
+
+
+def test_hours_full_version_paragraph():
+    """צופאן (21.12.2026): the client's full version of his hours, entered on its low side, is
+    stated after the hours detail; nothing else changes (and no paragraph when empty)."""
+    from tests.test_claim_consistency import _calc, _paras
+    from tests.qa_cases import REGRESSION_CASES
+    from app.export.claim_docx import build_claim_docx_checked
+    case = dict(next(c for c in REGRESSION_CASES if c["case_metadata"]["case_name"] == "employment length: two salary periods"))
+    plain = _paras(build_claim_docx_checked(_calc(case))[0])
+    assert not any(p.startswith("יצוין, כי לגרסת התובע") for p in plain)
+    case["claim_document"] = {**case["claim_document"],
+                              "hours_full_version": "לכל הפחות 1-2 ימים בשבוע עבד עד השעה 20:00-22:00."}
+    paras = _paras(build_claim_docx_checked(_calc(case))[0])
+    want = ("יצוין, כי לגרסת התובע, לכל הפחות 1-2 ימים בשבוע עבד עד השעה 20:00-22:00. לצרכי התביעה חושבו "
+            "זכויות התובע על הצד הנמוך, על בסיס שעות העבודה המפורטות לעיל.")
+    assert want in paras
+    i = paras.index(want)
+    assert paras[i - 1].startswith(("כך למעשה ביצע התובע", "ככלל, עבד התובע"))
+    assert len(paras) == len(plain) + 1

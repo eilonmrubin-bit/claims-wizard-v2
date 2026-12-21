@@ -24,8 +24,8 @@ from ..modules.limitation import filter_period_by_window
 from .layout import (
     parties_cell,
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BOLD, F_BODY, F_HEAD, F_LINK, F_NOTE,
-    F_SUB, F_TITLE, FILL_FINAL, FILL_HEAD, FILL_MISSING, FMT_MONEY, HAIR, INDUSTRY, TERMINATION, Ctx, RightSheet,
-    SheetResult, d, fmt_d, setup_print,
+    F_TITLE, FILL_FINAL, FILL_HEAD, FILL_MISSING, FMT_MONEY, HAIR, INDUSTRY, TERMINATION, Ctx, RightSheet, SheetResult,
+    d, fmt_d, setup_print,
 )
 from .claim_defendants import defendants
 from .daily_overtime import sheet_overtime_daily
@@ -55,7 +55,6 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     inp = ctx.inp
     te = ctx.s.get("total_employment") or {}
     pd = inp.get("personal_details") or {}
-    dd = inp.get("defendant_details") or {}
     widths = [6, 34, 19, 17, 19]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
@@ -292,9 +291,19 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
     summary_ws.title = "סיכום"
     letters_all = appendix_letters(ssot) if kind == "appendix" else {}
     build_salary_sheet(wb, ctx)
+    # אש"ל: the תקשי"ר and the Treasury meal-rate circulars join the case's numbered sources
+    # (user, 21.12.2026); numbered with the gross-up's when there is one, else on their own
+    from .normative_sources import case_meal_docs, number_docs
+    if "meal_allowance" in appendix_right_ids(ssot):
+        ctx.extra_docs = case_meal_docs(ssot, ctx.frac)
     ctx.appendix_letter = letters_all.get(NET_GROSS)
     build_net_gross_sheet(wb, ctx)  # net wage only (user, 13.12.2026)
     ctx.appendix_letter = None
+    sources_last = bool(ctx.extra_docs) and not ctx.sources_sheet
+    if sources_last:  # no gross-up: the sources get their own tab after the rights
+        from .excel_net_gross_sources import SHEET_GENERAL
+        number_docs(ctx.extra_docs)
+        ctx.sources_sheet = SHEET_GENERAL
     build_hours_sheet(wb, ctx)  # the monthly hours averages the claim states (user, 16.12.2026)
     built: list[tuple[dict, RightSheet]] = []
     problems: list[str] = []
@@ -321,6 +330,9 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
         if abs(full - exp_full) > 0.005 or abs(claim - exp_claim) > 0.005:
             problems.append(f"{pr['name']}: פירוט {full:.4f}/{claim:.4f} מול סיכום {exp_full:.4f}/{exp_claim:.4f}")
         built.append((pr, rs))
+    if sources_last:
+        from .excel_net_gross_sources import build_sources_sheet
+        build_sources_sheet(wb, ctx, [], number_docs(ctx.extra_docs))
     if kind != "detailed" and any(pr["right_id"] == "overtime" for pr, _ in built):
         # the overtime shift by shift, as the file's last sheet; the overtime sheet points to it
         # (user, 21.12.2026). Not a right: no summary row, no letter.

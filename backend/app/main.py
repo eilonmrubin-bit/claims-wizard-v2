@@ -17,7 +17,7 @@ import os
 import sys
 from pathlib import Path
 
-from fastapi import BackgroundTasks, Body, FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, Body, FastAPI, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
@@ -44,9 +44,6 @@ from .cases import (
     list_cases,
     delete_case,
     search_cases,
-    CaseMetaInfo,
-    SaveResult,
-    LoadResult,
 )
 
 
@@ -355,6 +352,7 @@ def _parse_claim_document(raw: Any):
         work_conditions=text("work_conditions"),
         additional_facts=text("additional_facts"),
         termination_details=text("termination_details"),
+        hours_full_version=text("hours_full_version"),
         plaintiff_gender="female" if raw.get("plaintiff_gender") == "female" else "male",
         defendant_gender=raw.get("defendant_gender") if raw.get("defendant_gender") in ("male", "female") else None,
         work_permit=raw.get("work_permit") if raw.get("work_permit") in ("with", "without", "bought") else None,
@@ -455,7 +453,6 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
     from .ssot import (
         CaseMetadata,
         PersonalDetails,
-        DefendantDetails,
         EmploymentPeriod,
         WorkPattern,
         SalaryTier,
@@ -474,7 +471,6 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
         PatternLevelB,
         WeekPatternB,
         TrainingFundTier,
-        AlternativeInput,
     )
 
     def parse_date(val: Any) -> date | None:
@@ -611,7 +607,7 @@ def _reconstruct_ssot_input(data: dict[str, Any]) -> SSOTInput:
         from app.modules.pattern_translator import (
             PatternSource, PatternType, PatternLevelC,
             DayTypeInput, DayType, CountPeriod,
-            NightPlacement, LevelCMode
+            NightPlacement
         )
 
         level_c_data = None
@@ -1177,7 +1173,8 @@ async def calculate(input_data: dict[str, Any]) -> CalculateResponse:
             # encoder walked all of it again (~0.4s on a 15-year case)
             return Response(
                 content=json.dumps(
-                    {"success": True, "ssot": _serialize_calculation_result(result.ssot), "errors": None},
+                    {"success": True, "ssot": _serialize_calculation_result(result.ssot) | {"calc_stamp": _calc_stamp()},
+                     "errors": None},
                     ensure_ascii=False, separators=(",", ":"),
                     default=jsonable_encoder,  # the rare leftovers (time values) as FastAPI encodes them
                 ).encode("utf-8"),
@@ -1687,6 +1684,9 @@ class CaseImportRequest(BaseModel):
     mode: str = Field(default="ask", pattern="^(ask|replace|copy)$")
     # a questionnaire continued in the wizard: its file in the questionnaires folder
     questionnaire_file: str | None = None
+    # client details the user confirmed (questionnaire only): first_name, last_name, id_number,
+    # defendant_name, defendant_id
+    details: dict[str, str] | None = None
 
 
 class CaseStageRequest(BaseModel):
@@ -1719,7 +1719,7 @@ def import_case_endpoint(request: CaseImportRequest) -> dict:
     if content is None:
         return asdict(case_transfer.ImportResult("invalid", message="הקובץ לא נמצא. יש לפתוח אותו שוב."))
     try:
-        result = case_transfer.import_case(content, request.mode, request.questionnaire_file)
+        result = case_transfer.import_case(content, request.mode, request.questionnaire_file, request.details)
         _questionnaire_status(result)
     except OSError:
         return asdict(case_transfer.ImportResult("invalid", message="לא ניתן היה לשמור את התיק בתיקיית התיקים."))
@@ -1811,6 +1811,32 @@ def questionnaire_update_endpoint(body: dict[str, Any] = Body(...)) -> dict:
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+@app.post("/questionnaires/inbox/sleep")
+def questionnaire_sleep_endpoint(body: dict[str, Any] = Body(...)) -> dict:
+    """Put a questionnaire (and the client taken in from it) to sleep until new answers arrive,
+    or wake it ({"file", "reason"} / {"file", "wake": true})."""
+    from . import questionnaire_inbox, questionnaire_sync, questionnaire_waiting
+    file = str(body.get("file") or "")
+    try:
+        data = questionnaire_inbox.read_data(file)
+        if body.get("wake"):
+            questionnaire_waiting.wake(file)
+            entry = None
+        else:
+            entry = questionnaire_waiting.sleep(file, data, body.get("reason"))
+        answers = data.get("a") or {}
+        found = questionnaire_inbox._match(questionnaire_inbox._digits(answers.get("id_number")),
+                                           questionnaire_inbox._name_key(answers.get("full_name")),
+                                           questionnaire_inbox._saved())
+        if found and isinstance((found[1].get("intake") or {}).get("questionnaire"), dict):
+            questionnaire_sync.write_status(found[1])
+        else:
+            questionnaire_sync.write_folder_status(file, questionnaire_inbox._name_key(answers.get("full_name")))
+        return {"asleep": entry}
+    except questionnaire_inbox.InboxError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @app.get("/questionnaires/ask-info")
 def questionnaire_ask_info_endpoint(case_id: str) -> dict:
     from . import questionnaire_sync
@@ -1878,6 +1904,38 @@ def questionnaire_page_endpoint() -> dict:
     if html is None:
         raise HTTPException(status_code=404, detail="דף השאלון לא נמצא בהתקנה.")
     return {"html": html}
+
+
+@app.post("/questionnaires/preview")
+def questionnaire_preview_endpoint(body: dict[str, Any] = Body(...)) -> dict:
+    """Before opening a client from a questionnaire: the proposed name, ID and defendant, and the
+    saved client with the same ID number (if any). {content} or {file} (in the folder)."""
+    from . import questionnaire_inbox
+    from .questionnaire_import import proposed_details
+    try:
+        content = questionnaire_inbox.read_file(str(body["file"])) if body.get("file") else str(body.get("content") or "")
+    except questionnaire_inbox.InboxError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    details = proposed_details(content)
+    if details is None:
+        raise HTTPException(status_code=400, detail="הטקסט אינו שאלון קליטה.")
+    found = questionnaire_inbox._match(questionnaire_inbox._digits(details["id_number"]),
+                                       details["full_name"], questionnaire_inbox._saved())
+    return {"details": details, "content": content, "existing_case_id": found[0] if found else None}
+
+
+@app.get("/questionnaires/case-summary")
+def questionnaire_case_summary_endpoint(case_id: str) -> dict:
+    """The questionnaire a client was made from, in Hebrew (the panel beside the form)."""
+    from . import cases
+    from .questionnaire_summary import summary
+    loaded = cases.load_case(case_id)
+    if not loaded.success:
+        raise HTTPException(status_code=404, detail="הלקוח לא נמצא.")
+    snap = ((loaded.input or {}).get("intake") or {}).get("questionnaire")
+    if not isinstance(snap, dict) or not isinstance(snap.get("data"), dict):
+        raise HTTPException(status_code=404, detail="הלקוח לא נפתח משאלון.")
+    return summary(snap["data"])
 
 
 class QuestionnaireImportRequest(BaseModel):
@@ -2046,6 +2104,39 @@ def export_show_endpoint(payload: dict[str, Any] = Body(...)) -> dict:
     return {"shown": winpaths.show_in_explorer(path)}
 
 
+def _calc_stamp() -> str:
+    """The calculation that produced an SSOT: its fingerprint, or the program version when the
+    fingerprint cannot be known (calc_fingerprint.py)."""
+    from .calc_fingerprint import calc_fingerprint
+    return calc_fingerprint() or f"version:{__version__}"
+
+
+def _export_ssot(payload: dict[str, Any], alternative: bool = False) -> dict[str, Any]:
+    """The SSOT an export is built from. The screen sends the results it shows; when they were
+    calculated by another version of the calculation (a case saved before an update, a window
+    left open), they are calculated again here from their own input, so a court document never
+    holds numbers the current calculation would not give (architecture review, 21.12.2026)."""
+    ssot = payload.get("ssot") if isinstance(payload, dict) else None
+    if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
+        raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
+    if bool(ssot["input"].get("alternative")) != alternative:
+        raise HTTPException(status_code=400, detail="התחשיב החלופי מיוצא לאקסל בלבד." if not alternative
+                            else "לא נבחר תחשיב חלופי.")
+    if ssot.get("calc_stamp") == _calc_stamp():
+        return ssot
+    try:
+        result = run_full_pipeline(_reconstruct_ssot_input(ssot["input"]))
+    except Exception:
+        result = None
+    if result is None or not result.success:
+        raise HTTPException(status_code=400, detail="התוצאות שעל המסך חושבו בגרסה קודמת של התוכנה. "
+                                                    "יש ללחוץ \"חשב\" ולהפיק שוב.")
+    fresh = json.loads(json.dumps(_serialize_calculation_result(result.ssot), ensure_ascii=False,
+                                  default=jsonable_encoder)) | {"calc_stamp": _calc_stamp()}
+    payload["ssot"] = fresh
+    return fresh
+
+
 @app.post("/export/excel")
 def export_excel_endpoint(payload: dict[str, Any] = Body(...)):
     """Build the Excel appendix from a computed SSOT (as returned by /calculate).
@@ -2055,11 +2146,7 @@ def export_excel_endpoint(payload: dict[str, Any] = Body(...)):
     """
     from .export.excel_appendix import build_appendix
 
-    ssot = payload.get("ssot") if isinstance(payload, dict) else None
-    if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
-        raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
-    if ssot["input"].get("alternative"):  # the court documents: the regular calculation only
-        raise HTTPException(status_code=400, detail="התחשיב החלופי מיוצא לאקסל בלבד.")
+    ssot = _export_ssot(payload)  # the court documents: the regular calculation only
     try:
         content, problems = build_appendix(ssot)
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
@@ -2079,11 +2166,7 @@ def export_detailed_endpoint(payload: dict[str, Any] = Body(...)):
     overtime shift by shift. Same totals; a separate file per client (kind "detailed")."""
     from .export.excel_appendix import build_appendix
 
-    ssot = payload.get("ssot") if isinstance(payload, dict) else None
-    if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
-        raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
-    if ssot["input"].get("alternative"):  # the court documents: the regular calculation only
-        raise HTTPException(status_code=400, detail="התחשיב החלופי מיוצא לאקסל בלבד.")
+    ssot = _export_ssot(payload)  # the court documents: the regular calculation only
     try:
         content, problems = build_appendix(ssot, kind="detailed")
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
@@ -2103,11 +2186,7 @@ def export_alternatives_endpoint(payload: dict[str, Any] = Body(...)):
     sheets as the appendix, built from the SSOT computed with SSOTInput.alternative."""
     from .export.excel_appendix import build_appendix
 
-    ssot = payload.get("ssot") if isinstance(payload, dict) else None
-    if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
-        raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
-    if not ssot["input"].get("alternative"):
-        raise HTTPException(status_code=400, detail="לא נבחר תחשיב חלופי.")
+    ssot = _export_ssot(payload, alternative=True)
     try:
         content, problems = build_appendix(ssot, kind="alternative")
     except Exception as e:
@@ -2145,15 +2224,15 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
     """
     from .export.claim_docx import build_claim_docx_checked
 
-    ssot = payload.get("ssot") if isinstance(payload, dict) else None
-    if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
-        raise HTTPException(status_code=400, detail="אין תוצאות חישוב לייצוא. יש לחשב קודם.")
-    if ssot["input"].get("alternative"):  # the court documents: the regular calculation only
-        raise HTTPException(status_code=400, detail="התחשיב החלופי מיוצא לאקסל בלבד.")
+    ssot = _export_ssot(payload)  # the court documents: the regular calculation only
     try:
         content, problems = build_claim_docx_checked(ssot)
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את כתב התביעה: {e}")
+    # Hidden marker: the home screen's affidavit card takes only claims made here
+    from .export.claim_marker import add_marker
+    case_id = payload.get("case_id") if isinstance(payload.get("case_id"), str) else None
+    content = add_marker(content, __version__, case_id)
     try:  # the staffer sees in the client's Drive folder that the claim was prepared
         from . import questionnaire_sync
         questionnaire_sync.claim_prepared(ssot["input"])
@@ -2171,3 +2250,44 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
          "X-Claim-Check-Details": quote(_json.dumps([m[:300] for m in problems[:12]], ensure_ascii=False))},
         kind="claim",
     )
+
+
+# =============================================================================
+# Home screen: "הכנה לתצהיר" (affidavit preparation) takes claims made by the wizard only
+# =============================================================================
+
+_AFFIDAVIT_MAX_BYTES = 25 * 1024 * 1024
+
+
+@app.post("/affidavit/check")
+async def affidavit_check_endpoint(request: Request, name: str = Query("", max_length=260)) -> dict:
+    """Whether a Word file dropped on the affidavit card is a claim made by the wizard, and whose.
+
+    Body: the file's bytes. Read here only, never kept or sent anywhere. Answers {"wizard": bool,
+    "case_id", "client_name", "worker_name"}. Claims made before the hidden marker (0.20.9) are
+    recognized by their name in the exports list.
+    """
+    from . import winpaths
+    from .cases import case_display_names, load_case
+    from .export.claim_marker import read_marker
+
+    data = await request.body()
+    if len(data) > _AFFIDAVIT_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="הקובץ גדול מדי.")
+    marker = read_marker(data)
+    case_id = marker["case_id"] if marker else None
+    if marker is None:
+        if not data.startswith(b"PK"):
+            return {"wizard": False}
+        case_id = winpaths.export_owner(Path(name).name, "claim")
+        if not case_id:
+            return {"wizard": False}
+    client_name = worker_name = None
+    if case_id:
+        loaded = load_case(case_id)
+        if loaded.success and loaded.input:
+            case_name, worker_name, _ = case_display_names(loaded.input)
+            client_name = case_name or worker_name
+        else:
+            case_id = None  # the client was deleted meanwhile: still a wizard claim
+    return {"wizard": True, "case_id": case_id, "client_name": client_name, "worker_name": worker_name}

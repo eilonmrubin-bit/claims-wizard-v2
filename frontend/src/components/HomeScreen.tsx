@@ -1,11 +1,12 @@
-import { AppstoreOutlined, BankOutlined, PlusOutlined, FolderOpenOutlined, ReadOutlined, SearchOutlined } from '@ant-design/icons';
-import { message } from 'antd';
-import { openBackground } from '../legal/background/topics';
+import { AppstoreOutlined, AuditOutlined, PlusOutlined, FolderOpenOutlined, ReadOutlined } from '@ant-design/icons';
+import { Badge, Modal, message } from 'antd';
 import { useEffect, useState } from 'react';
 import AppLogo from './AppLogo';
 import AppTitle from './AppTitle';
-import LibrarySearchDialog from '../hub/LibrarySearchDialog';
-import QuestionnaireImport from './QuestionnaireImport';
+import AffidavitCard from './home/AffidavitCard';
+import './home/affidavit.css';
+import NewClaimDialog from './NewClaimDialog';
+import { useReadyQuestionnaires } from './useReadyQuestionnaires';
 import { TOOLS_CHANGED, hub } from '../hub/api';
 import type { HubTool } from '../hub/api';
 
@@ -18,10 +19,14 @@ interface HomeScreenProps {
 
 /**
  * Home screen: large pixel logo, ornamented two-tier gold title "אשף / התביעות",
- * a one-line description, the main actions, and the office's other tools (Settings › כלים).
+ * a one-line description, the main actions (user, 21.12.2026: לקוח חדש, מנהל התיקים, ממיר תצהירים, מדריך)
+ * and the office's other tools (Settings › כלים).
  */
 export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference, onOpenClient }: HomeScreenProps) {
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [affidavitOpen, setAffidavitOpen] = useState(false);
+  // "לקוח חדש" opens "עריכת תביעה חדשה": the client is opened from a questionnaire (or empty)
+  const [newClaim, setNewClaim] = useState(false);
+  const { ready, load: reloadReady } = useReadyQuestionnaires();
   const [tools, setTools] = useState<HubTool[]>([]);
   // The home screen always opens at the top (scroll from the previous screen must not carry over)
   useEffect(() => { window.scrollTo(0, 0); }, []);
@@ -48,26 +53,24 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference, on
       </div>
 
       <div className="home-actions">
-        <button type="button" className="home-action home-action-primary" onClick={onNewCase}>
-          <PlusOutlined />
+        <button type="button" className="home-action home-action-primary" onClick={() => setNewClaim(true)}>
+          <Badge count={ready.length} size="small" offset={[8, 0]}><PlusOutlined /></Badge>
           <span className="home-action-title">לקוח חדש</span>
+          {ready.length > 0 && (
+            <span className="home-action-sub">{ready.length === 1 ? 'שאלון אחד מוכן להכנה' : `${ready.length} שאלונים מוכנים להכנה`}</span>
+          )}
         </button>
         <button type="button" className="home-action" onClick={onOpenCases}>
           <FolderOpenOutlined />
           <span className="home-action-title">מנהל התיקים</span>
         </button>
-        <QuestionnaireImport variant="home" onOpen={onOpenClient} />
-        <button type="button" className="home-action" onClick={() => setSearchOpen(true)}>
-          <SearchOutlined />
-          <span className="home-action-title">חיפוש במאגר</span>
+        <button type="button" className="home-action" onClick={() => setAffidavitOpen(true)}>
+          <AuditOutlined />
+          <span className="home-action-title">ממיר תצהירים</span>
         </button>
         <button type="button" className="home-action" onClick={onOpenReference}>
           <ReadOutlined />
           <span className="home-action-title">מדריך</span>
-        </button>
-        <button type="button" className="home-action" onClick={openBackground}>
-          <BankOutlined />
-          <span className="home-action-title">רקע נורמטיבי</span>
         </button>
       </div>
 
@@ -82,7 +85,15 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference, on
         </div>
       )}
 
-      <LibrarySearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} onOpenClient={onOpenClient} />
+      <Modal open={affidavitOpen} title="ממיר תצהירים" footer={null} onCancel={() => setAffidavitOpen(false)} width={520} destroyOnHidden>
+        <AffidavitCard />
+      </Modal>
+      <NewClaimDialog
+        open={newClaim}
+        onClose={() => { setNewClaim(false); reloadReady(); }}
+        onOpenClient={onOpenClient}
+        onNewEmpty={onNewCase}
+      />
     </section>
   );
 }

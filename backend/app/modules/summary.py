@@ -7,7 +7,6 @@ Logic: "אגרגציה בלבד. אפס חישובים חדשים."
 (Aggregation only. Zero new calculations.)
 """
 
-from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
@@ -41,17 +40,6 @@ RIGHT_NAMES = {
     "meal_money": "דמי כלכלה",
     "family_allowance": "תוספת משפחה",
 }
-
-
-@dataclass
-class SummaryInput:
-    """Input for summary computation."""
-    limitation_results: LimitationResults
-    deduction_results: dict[str, DeductionResult]
-    total_employment: TotalEmployment
-    personal_details: PersonalDetails
-    defendant_details: DefendantDetails
-    filing_date: date | None
 
 
 def format_date(d: date | None) -> str:

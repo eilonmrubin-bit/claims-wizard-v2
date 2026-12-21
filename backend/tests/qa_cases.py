@@ -263,4 +263,26 @@ REGRESSION_CASES: list[dict] = [
                             {"id": "ep1", "start": "2022-06-01", "end": "2024-05-20"}]},
     _period_case("2022-07-21", "2023-10-07", birth_year=2002, industry="cleaning", wage=38, wage_type="hourly",
                  name="cleaning hourly: pension and severance additions"),
+    # 21.12.2026, צופאן: "כ-21 חודשים (1.73 שנים)" (days ÷ 30 and days ÷ 365; 21 ÷ 12 = 1.75), and
+    # each period's months (user: "לסכם בסוף כל תקופה את מספר החודשים"). Neighbours: two salary
+    # periods (net daily, as the real case), three (the table), a whole year, 360 days, a break,
+    # limitation ("מתוכם ... שלא התיישנו").
+    {**_period_case("2022-01-12", "2023-10-04", name="employment length: two salary periods"),
+     "salary_tiers": [{"id": "st0", "start": "2022-01-12", "end": "2022-05-31", "amount": "500", "type": "daily",
+                       "net_or_gross": "net"},
+                      {"id": "st1", "start": "2022-06-01", "end": "2023-10-04", "amount": "550", "type": "daily",
+                       "net_or_gross": "net"}]},
+    {**_period_case("2022-01-12", "2023-10-04", name="employment length: three salary periods"),
+     "salary_tiers": [{"id": "st0", "start": "2022-01-12", "end": "2022-05-31", "amount": "6500", "type": "monthly",
+                       "net_or_gross": "gross"},
+                      {"id": "st1", "start": "2022-06-01", "end": "2022-12-15", "amount": "7000", "type": "monthly",
+                       "net_or_gross": "gross"},
+                      {"id": "st2", "start": "2022-12-16", "end": "2023-10-04", "amount": "7500", "type": "monthly",
+                       "net_or_gross": "gross"}]},
+    _period_case("2022-03-01", "2023-02-28", name="employment length: a whole year"),
+    _period_case("2022-03-01", "2023-02-23", name="employment length: 360 days"),
+    {**_period_case("2021-02-10", "2024-05-20", name="employment length: a break"),
+     "employment_periods": [{"id": "ep0", "start": "2021-02-10", "end": "2022-03-14"},
+                            {"id": "ep1", "start": "2022-06-01", "end": "2024-05-20"}]},
+    _period_case("2017-05-17", "2023-10-04", filing_date="2026-12-01", name="employment length: limitation"),
 ]

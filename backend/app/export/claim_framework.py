@@ -347,19 +347,6 @@ class FrameworkSections:
             return "על פי סעיף 38 לצו ההרחבה, זכאי היה התובע להפרשת מעסיק לקרן השתלמות בשיעור 1% משכרו."
         return "על פי הסכם העבודה בין הצדדים, [מקור הזכאות לקרן השתלמות]."
 
-    def _fw_claimed_years(self, rid: str, key: str | None = None) -> list[int]:
-        from app.export.claim_docx import d
-        c = self.c
-        ys = []
-        for y in (c.rr.get(rid) or {}).get("years") or []:
-            if not y.get("seniority_years"):
-                continue
-            if c.frac(d(y.get("year_start")) or d(y.get("year_end")), d(y.get("year_end"))) <= 0:
-                continue
-            if key and float(y.get(key) or y.get("entitled_days") or 0) <= 0:
-                continue
-            ys.append(int(y["seniority_years"]))
-        return ys
 
     @staticmethod
     def _fw_num(x: float) -> str:
@@ -490,7 +477,8 @@ class FrameworkSections:
         c = self.c
         rate = float(get_static_data().get_meal_allowance_rate(c.last_day, "construction")) if c.last_day else 0.0
         t = ("על פי סעיף 47 לצו ההרחבה, עובד שנדרש ללון מחוץ לביתו עקב דרישת המעסיק זכאי לארוחות או לתמורתן, "
-             "לפי שיעורי קצובת הכלכלה" + (f", בסך {num(rate)} ₪ ללילה" if rate else "") + ".")
+             "לפי שיעורי קצובת הכלכלה שמעדכן ומפרסם הממונה על השכר והסכמי עבודה במשרד האוצר "
+             "(פסקה 26.231 לתקשי\"ר)" + (f", ובמועד סיום העבודה בסך {num(rate)} ₪ ללילה" if rate else "") + ".")
         if end and end >= date(2025, 4, 1):
             t += " על פי סעיף 16 לצו ההרחבה משנת 2025, התשלום מותנה בהצגת קבלות ובדרישה בכתב בתוך 6 חודשים."
         return t

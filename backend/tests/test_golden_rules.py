@@ -532,9 +532,9 @@ class TestTravelAndLodging:
         lod = LodgingInput(periods=[LodgingPeriod(id="l", start=JUNE["start"], end=JUNE["end"], pattern_type="weekly",
                                                   visit_groups=[VisitGroup(id="g", nights_per_visit=4, count=1)])])
         s = run(km=50, lodging=lod, **JUNE)
-        # max(2 × 1, 5 + 1 − 4) = 2 per week × 4 × 33.90; nights 4 × 4 × 143.50
+        # max(2 × 1, 5 + 1 − 4) = 2 per week × 4 × 33.90; nights 4 × 4 × 142.80 (rate from 1.10.2022)
         assert near(s.rights_results.travel.grand_total_value, "271.20")
-        assert near(s.rights_results.meal_allowance.grand_total_value, 2296)
+        assert near(s.rights_results.meal_allowance.grand_total_value, "2284.80")
 
     @pytest.mark.parametrize("km,rate", [(50, "33.90"), (30, "22.60")])
     def test_no_lodging_distance(self, km, rate):
@@ -550,7 +550,7 @@ class TestTravelAndLodging:
         months = {m.month: m.travel_days for m in s.rights_results.travel.monthly_breakdown}
         # June: max(4, 20 + 2 − 8) = 14; July: max(4, 23 + 2 − 8) = 17
         assert months == {(2024, 6): 14, (2024, 7): 17}
-        assert near(s.rights_results.meal_allowance.grand_total_value, D(16) * D("143.50"))
+        assert near(s.rights_results.meal_allowance.grand_total_value, D(16) * D("142.80"))
 
     def test_monthly_lodging_no_empty_month(self):
         # July only; the week of Sun 30.06 must not create a June travel month

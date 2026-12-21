@@ -225,6 +225,7 @@ export interface ClaimDocumentInput {
   job_title?: string;
   work_conditions?: string;
   additional_facts?: string;
+  hours_full_version?: string;  // גרסת התובע המלאה לשעות העבודה, כשהוזן הצד הנמוך שלה
   termination_details?: string;
   /** Wording of the claim document only: תובע / תובעת (default male) */
   plaintiff_gender?: 'male' | 'female';
@@ -313,8 +314,8 @@ export interface AlternativeOptions {
   net_as_gross: boolean;
   /** the employee pension share in the gross-up: by the payslips fact (fictitious → with), or forced */
   employee_pension: 'auto' | 'with' | 'without';
-  hourly_basis: 'legal' | 'actual_hours';
-  claim_scope: 'legal' | 'premium_only';
+  hourly_basis: HourlyBasis;
+  claim_scope: ClaimScope;
   monthly_ot_cap: number | null;
 }
 
@@ -328,8 +329,3 @@ export interface ApiError {
   }>;
 }
 
-export interface CalculateResponse {
-  success: boolean;
-  ssot?: Record<string, unknown>;
-  errors?: ApiError;
-}

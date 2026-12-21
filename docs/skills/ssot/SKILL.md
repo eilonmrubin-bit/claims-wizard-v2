@@ -204,6 +204,7 @@ SSOT.input {
     work_conditions: string?             // תנאי עבודה (פירוט עובדתי). שורה חדשה = פסקה חדשה
     additional_facts: string?            // פירוט עובדתי נוסף. שורה חדשה = פסקה חדשה
     termination_details: string?         // נסיבות הפסקת העבודה. שורה חדשה = פסקה חדשה
+    hours_full_version: string?          // גרסת התובע המלאה לשעות העבודה, כשהחישוב נעשה על הצד הנמוך (21.12.2026)
     plaintiff_gender: "male" | "female"  // תובע / תובעת (ברירת מחדל male). לשון כתב התביעה בלבד
     defendant_gender: "female" | "male" | null  // בחירה מגרסה קודמת (נתבעת / נתבע). היום: defendant_details.kind
     work_permit: "with" | "bought" | "without" | null  // אישור עבודה. רק "with" (ועם תלושים) מביא לכתב התביעה את

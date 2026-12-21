@@ -48,3 +48,8 @@ button.link { background: none; border: none !important; padding: 0 !important; 
 .handover { display: block; margin: 12px 0; padding: 10px; border: 1px dashed var(--line); border-radius: 8px; cursor: pointer; }
 .q.asked { background: #fdf3c4; border-radius: 8px; padding: 6px; }
 .g-ask { border-inline-start: 5px solid #e0b400; }
+
+.g-stale h2 { color: #8a1f17; }
+.g-sleep { opacity: 0.85; }
+.sleep-box { display: inline-flex; gap: 6px; align-items: center; }
+.sleep-box input { width: 14em; }

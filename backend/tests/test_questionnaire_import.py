@@ -387,3 +387,113 @@ def test_staffer_update_status_file_and_request_to_complete(inbox, monkeypatch):
     # a claim exported for the client: the date goes to the status file
     questionnaire_sync.claim_prepared(cases.load_case(case_id).input)
     assert "כתב תביעה הוכן" in status.read_text(encoding="utf-8")
+
+
+def test_ready_stale_and_asleep_questionnaires(inbox):
+    """User 21.12.2026: signal a questionnaire ready for preparing the claim (no missing answer,
+    no red flag), warn about an incomplete one waiting long, and put one to sleep until the client
+    brings what is missing; new answers wake it."""
+    from app import questionnaire_sync
+    api = TestClient(app)
+    api.put("/questionnaires/inbox", json={"path": str(inbox)})
+    items = {i["name"]: i for i in api.get("/questionnaires/inbox").json()["items"]}
+    full, partial = items["פלוני אלמוני בן דוגמה"], items["לקוח אחר"]
+    assert full["ready"] is True and full["blocking"] == [] and not full["stale"]
+    assert partial["ready"] is False and partial["blocking"]          # no employer ID, no dates
+    assert partial["stale"] is True and partial["waiting_days"] >= 7  # completed 5.10.2025
+
+    out = api.post("/questionnaires/inbox/sleep", json={"file": partial["file"], "reason": "זיהוי הנתבע"}).json()
+    assert out["asleep"]["reason"] == "זיהוי הנתבע"
+    partial = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
+    assert partial["asleep"]["reason"] == "זיהוי הנתבע" and partial["stale"] is False
+    status = inbox / "לקוח אחר" / questionnaire_sync.STATUS_FILE
+    assert "מורדם באשף" in status.read_text(encoding="utf-8")
+
+    # the client brought the employer's ID: the questionnaire wakes by itself
+    (inbox / "לקוח אחר" / "לקוח אחר - שאלון קליטה.txt").write_text(
+        message({"full_name": "לקוח אחר", "employer_id": "510000000"}), encoding="utf-8")
+    partial = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
+    assert partial["asleep"] is None and partial["woke"] is True
+
+    api.post("/questionnaires/inbox/sleep", json={"file": partial["file"], "wake": True})
+    partial = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
+    assert partial["asleep"] is None and partial["woke"] is False
+
+
+def test_staffer_sleep_in_her_file_is_shown():
+    from app.questionnaire_waiting import sleep_of
+    assert sleep_of("x.txt", {"a": {}, "sleep": {"at": "2026-12-21T10:00:00Z", "reason": "תלושים"}}) == {
+        "at": "2026-12-21", "reason": "תלושים", "by": "staff"}
+
+
+def test_intake_folder_is_found_without_settings(tmp_path, monkeypatch):
+    """User 21.12.2026: no trip to Settings; the wizard finds "תיקים חדשים להכנה" in the synced
+    Drive by itself and remembers it."""
+    from app import questionnaire_inbox
+    monkeypatch.setenv("CLAIMS_WIZARD_HUB_DIR", str(tmp_path / "hub"))
+    drive = tmp_path / "G" / "האחסון שלי"
+    folder = drive / "משרד" / "קליטה" / questionnaire_inbox.FOLDER_NAME
+    (folder / "לקוח").mkdir(parents=True)
+    (folder / "לקוח" / "לקוח - שאלון קליטה.txt").write_text(message(ANSWERS), encoding="utf-8")
+    assert questionnaire_inbox.detect([tmp_path / "nothing", drive]) == str(folder)
+    monkeypatch.setattr(questionnaire_inbox, "_drive_roots", lambda: [drive])
+    monkeypatch.setattr(questionnaire_inbox, "_detect_tried", False)
+    listed = TestClient(app).get("/questionnaires/inbox").json()
+    assert listed["path"] == str(folder) and listed["exists"] and questionnaire_inbox.get_path() == str(folder)
+    assert listed["items"][0]["brief"] == "בנייה, 2022 עד 2025"
+
+
+def test_new_client_details_are_proposed_and_confirmed(inbox):
+    """User 21.12.2026: the wizard proposes the client's name, ID and defendant from the
+    questionnaire; the user confirms or corrects them before the client opens. The questionnaire
+    stays visible beside the form (case-summary)."""
+    api = TestClient(app)
+    api.put("/questionnaires/inbox", json={"path": str(inbox)})
+    item = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["id_number"] == "000000018")
+    preview = api.post("/questionnaires/preview", json={"file": item["file"]}).json()
+    d = preview["details"]
+    assert (d["first_name"], d["last_name"], d["id_number"]) == ("פלוני", "דוגמה", "000000018")
+    assert d["defendant_name"] == "בנייה לדוגמה בע\"מ" and d["defendant_id"] == "510000000"
+    assert preview["existing_case_id"] is None and "#שאלון:" in preview["content"]
+
+    corrected = {**d, "last_name": "בן דוגמה", "defendant_name": "בנייה לדוגמה 2020 בע\"מ"}
+    result = api.post("/cases/import", json={"content": preview["content"], "questionnaire_file": item["file"],
+                                             "details": corrected}).json()
+    saved = cases.load_case(result["case_id"]).input
+    assert saved["personal_details"]["last_name"] == "בן דוגמה"
+    assert saved["defendant_details"]["name"] == "בנייה לדוגמה 2020 בע\"מ"
+
+    panel = api.get("/questionnaires/case-summary", params={"case_id": result["case_id"]}).json()
+    assert panel["name"] == "פלוני אלמוני בן דוגמה" and panel["sections"][0]["id"] == "personal"
+    birth = next(r for r in panel["sections"][0]["rows"] if r["q"] == "שנת לידה")
+    assert birth["a"] == "1985" and not birth["open"] and not birth["mixed"]
+    rows = [r for sec in panel["sections"] for r in sec["rows"]]
+    changes = next(r for r in rows if r["a"] == "מינואר 2024 קיבל 450 ליום")
+    assert changes["open"] is True                       # free text: marked for attention
+    ot = next(r for r in rows if "10 ש\"ח לשעה" in r["a"])
+    assert ot["open"] is True
+    again = api.post("/questionnaires/preview", json={"file": item["file"]}).json()
+    assert again["existing_case_id"] == result["case_id"]
+
+
+def test_long_days_enter_the_low_side_and_the_claim_gets_the_full_version():
+    """User 21.12.2026 (צופאן): the form gets the low side (fewest days, earliest end time), the claim
+    states the plaintiff's range ("לגרסת התובע, לכל הפחות 2-3 ימים בשבוע עבד עד השעה 20:00-21:00")."""
+    answers = dict(ANSWERS, long_days=True, long_days_min=2, long_days_max=3,
+                   long_end_from="20:00", long_end_to="21:00")
+    inp = build_input(read_questionnaire(message(answers)))
+    per_day = inp["work_patterns"][0]["per_day"]
+    ends = {d: v["shifts"][0]["end_time"][:5] for d, v in per_day.items()}
+    assert ends == {"0": "20:00", "1": "20:00", "2": "17:00", "3": "17:00", "4": "17:00", "5": "13:00"}
+    assert inp["claim_document"]["hours_full_version"] == "לכל הפחות 2-3 ימים בשבוע עבד עד השעה 20:00-21:00"
+    flag = next(f["text"] for f in inp["intake"]["flags"] if "הצד הנמוך" in f["text"])
+    assert "2 ימים בשבוע (ראשון, שני) עד השעה 20:00" in flag
+    # one bound only, a woman: no range, feminine verb
+    one = dict(answers, long_days_max=None, long_end_to=None, long_days_min=1, gender="female")
+    cd = build_input(read_questionnaire(message(one)))["claim_document"]
+    assert cd["hours_full_version"] == "לכל הפחות יום אחד בשבוע עבדה עד השעה 20:00"
+    # an end time not later than the regular day, or no long days: nothing changes
+    for bad in (dict(answers, long_end_from="16:00"), dict(answers, long_days=False)):
+        inp = build_input(read_questionnaire(message(bad)))
+        assert "hours_full_version" not in inp["claim_document"]
+        assert inp["work_patterns"][0]["per_day"]["0"]["shifts"][0]["end_time"][:5] == "17:00"

@@ -3,7 +3,6 @@
 Determines week type (5/6 day) based on distinct work days.
 """
 
-from datetime import date, timedelta
 from collections import defaultdict
 
 from ...ssot import Shift, Week, WeekType

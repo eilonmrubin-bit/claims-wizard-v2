@@ -75,12 +75,26 @@ time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
 
 ## תיאום בין נסרין לעורך הדין (החלטת המשתמש 21.12.2026)
 
-- **קליטה פותחת לקוח חדש** בשם שבשאלון. אין צורך לפתוח לקוח קודם. כרטיס "שאלונים" במסך הבית (מספר = שאלונים חדשים + עדכונים).
+- **קליטה פותחת לקוח חדש** בשם שבשאלון. אין צורך לפתוח לקוח קודם. כפתור "שאלונים חדשים" במנהל התיקים; במסך הבית מספר השאלונים המוכנים מופיע על "לקוח חדש".
 - **צילום השאלון בלקוח**: בקליטה נשמר `intake.questionnaire = {data, seen, file, imported_at, updated_at?, asked?, asked_at?, note?}` (`app/questionnaire_sync.py`): `seen` = התשובות שנקלטו, `file` = הנתיב היחסי בתיקיית השאלונים.
 - **עדכון לפי ת"ז**: כשהקובץ בדרייב השתנה (תשובות שונות מ-`seen`), השאלון מופיע ב"יש עדכון מנסרין". "הצגת השינויים" (`GET /questionnaires/inbox/changes?file=`) מראה רק שאלות שהשתנו; המשתמש מסמן מה להכניס (`POST /questionnaires/inbox/update {file, accept}`). המיזוג: build_input לפני ואחרי, רק העלים שהשתנו נכתבים על הלקוח, ומה שהמשתמש תיקן בעצמו בשדות אחרים נשאר. דגלים חדשים נוספים.
 - **קובץ סטטוס**: "סטטוס באשף.txt" בתיקיית הלקוח בדרייב (נקלט, עודכן, חסר בשאלון, בקשת השלמה + הערה, כתב תביעה הוכן). נכתב בקליטה, בעדכון, בבקשה ובהפקת כתב תביעה.
 - **בקשת השלמה**: לשונית "קליטה" › "חסר בשאלון" (`GET /questionnaires/ask-info?case_id=`), ומרשימת "נקלטו לאשף". המשתמש מסמן שאלות ומוסיף הערה; `POST /questionnaires/ask` שומר `asked` ופותח וואטסאפ למספר שנבחר עם רשימה בעברית ושורה `#משימה:<base64url {t,name,id,ask,note,at,a}>`. נסרין מדביקה בקובץ המשרד: השאלון נפתח עם השאלות המבוקשות בצהוב, וברשימה שלה קבוצה "בקשות השלמה מחנוך".
 - רשימת "חסר בשאלון" מציגה רק מזהים שקיימים ב-questions.json.
+
+## "לקוח חדש" = עריכת תביעה חדשה (תוכנית המשתמש, 21.12.2026)
+
+- כפתור "לקוח חדש" במסך הבית פותח `NewClaimDialog`: א. שאלונים מוכנים מהדרייב (הממתין הארוך ראשון), ממתינים מקופלים; ב. שאלון אצלי: קובץ ‎.txt, הדבקה, מילוי עכשיו; "לקוח חדש ריק". המספר על הכפתור = מוכנים.
+- "בחירה" → `POST /questionnaires/preview {file|content}` → `details` (first_name, last_name, id_number, defendant_name, defendant_id, full_name) + `existing_case_id`. המשתמש מאשר/מתקן; `/cases/import {content, questionnaire_file, details}` → `questionnaire_import.apply_details`.
+- לוח השאלון משמאל לטופס: `app/intake/QuestionnairePanel.tsx`, `GET /questionnaires/case-summary?case_id=` (מצילום `intake.questionnaire`), סעיף לפי `id` של פרק ב-questions.json, מודגש לפי פרק הטופס שעל המסך.
+- תיקיית השאלונים: `questionnaire_inbox.detect()` מחפש "תיקים חדשים להכנה" בדרייב (G:\האחסון שלי וכו', עומק 3), פעם אחת בכל הרצה, ושומר.
+
+## מוכן להכנה, ממתין, מורדם (בקשת המשתמש 21.12.2026)
+
+`app/questionnaire_waiting.py`, שדות בכל שורה ברשימה: `ready` (אין חסרים, לא הועבר לחנוך, אין דגל אדום מהקליטה), `blocking` (טקסט הדגלים האדומים), `waiting_days` (מ-`at`), `stale` (לא מוכן, לא מורדם, `STALE_DAYS` = 7 ימים ומעלה), `asleep` ({at, reason, by}), `woke`.
+- מוכנים: מהממתין הארוך ביותר, הראשון "מומלץ ראשון". מספר על הכרטיס = מוכנים + עדכונים; ממתינים זמן רב בשורה אדומה בכרטיס.
+- הרדמה באשף: `POST /questionnaires/inbox/sleep {file, reason}` / `{file, wake: true}`; נשמר ב-`questionnaire_sleep.json` בתיקיית השער עם טביעת התשובות. תשובות אחרות בקובץ = התעורר לבד. שורה "מורדם באשף מ-..." בקובץ הסטטוס (גם לשאלון שלא נקלט).
+- הרדמה אצל נסרין: `r.sleep` ברשימה שלה, נכנס ל-payload כ-`sleep`; האשף מציג "נסרין הרדימה". קבוצות אצלה: "ממתינים זמן רב" (חסר ו-7 ימים בלי עדכון), "מורדמים".
 
 ## סיכום בעברית (החלטת המשתמש 21.12.2026)
 - מי שמכין את התביעה קורא את התשובות בעברית: הכפתור "סיכום בעברית" בכל שורה ב"שאלונים חדשים" (`GET /questionnaires/inbox/summary?file=`, `app/questionnaire_summary.py`).
@@ -100,6 +114,7 @@ time = "HH:MM", days = רשימת ימים 0–6 (0 = ראשון).
 | industry | industry; wood + employer_over_20 → wood_large; metal + employer_over_20 → right_specific_inputs.industry.employer_size = "large" |
 | start_month, end_month, still_working | employment_periods[0]: מהיום הראשון בחודש עד היום האחרון. "עדיין עובד" נשאל רק כשחודש הסיום ריק או החודש הנוכחי, ואז הסיום = יום המילוי |
 | work_days, start_time, end_time, friday_*, break_minutes, friday_break_minutes | work_patterns[0] (weekly_simple, per_day); הפסקה בשישי נשאלת רק כששישי שונה |
+| long_days, long_days_min, long_days_max, long_end_from, long_end_to | ימים ארוכים (המשתמש, 21.12.2026): בטופס נכנס הצד הנמוך: long_days_min הימים הרגילים הראשונים בשבוע (לא שישי ושבת) מסתיימים ב-long_end_from (רק אם מאוחרת משעת הסיום הרגילה). claim_document.hours_full_version = הטווח המלא, משלים את "לגרסת התובע," בלי נושא ובלי נקודה: "לכל הפחות 2-3 ימים בשבוע עבד עד השעה 20:00-21:00" (עבדה לאישה; גבול אחד בלי טווח). דגל צהוב: אילו ימים ושעה הוזנו, לבדיקת המנהל |
 | salary_type, salary_amount | salary_tiers[0], net |
 | long_day_paid | is_global: same → true, extra → false |
 | end_reason | termination_reason (fired / resigned / other_stop) |
