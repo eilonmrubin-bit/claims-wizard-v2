@@ -82,6 +82,14 @@ publishers that copy the circulars). A new circular → new CSV row + its copy i
 `data/official_sources/` (group תקשי"ר) + a test row in `test_official_meal_rates`.
 Rates are updated after a change in the CBS restaurant-meals index (120430).
 
+### Normative sources in the appendix (user, 21.12.2026)
+The case's numbered sources (`backend/app/export/normative_sources.py`, group `takshir`,
+"הוראות התקשי"ר – אש"ל ולינה") get: the תקשי"ר provisions (26.222, 26.231, 26.233) and only the
+circulars whose rates the claimed (not time-barred) אש"ל months used (`meal_docs`). Data:
+`data/official_sources/meal_takshir.json` + page copies. With a gross-up they are numbered after
+it in the "מקורות לגילום" tab (group 3); without one they get their own tab "מקורות נורמטיביים"
+(group 1). The אש"ל sheet's explanation cites their numbers ("ראו מקורות 3א–3ג בלשונית ...").
+
 ### Claim wording when the rate changed in the claim period
 One rate → "בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך X ₪ לכל לילה שבו לן, וסה"כ:" + one line.
 Several rates → "בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל לכל לילה שבו לן, לפי שיעורי קצובת

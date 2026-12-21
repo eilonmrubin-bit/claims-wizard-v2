@@ -704,6 +704,8 @@ class Ctx:
         self.appendix_letter: str | None = None  # the claim cites the sheet by it (12.12.2026)
         self.rules_heading = True         # "כללי חישוב זכות" above each sheet's explanation
         self.salary_links: dict[str, str] = {}  # component -> range in "תחשיב שכר" (salary_sheet)
+        self.extra_docs: list = []        # other normative sources of the case (אש"ל: תקשי"ר), numbered with the gross-up's
+        self.sources_sheet: str | None = None  # the sources tab, once built
         self.inp = ssot["input"]
         self.filter_period = filter_period
         pd = self.inp.get("personal_details") or {}

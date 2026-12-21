@@ -760,13 +760,24 @@ def sheet_travel(wb, ctx: Ctx) -> RightSheet | None:
     return rs
 
 
+def meal_rate_note(ctx: Ctx) -> str:
+    """Where the nightly rate comes from, with the numbers of the case's sources (user, 21.12.2026)."""
+    t = ("התעריף ללילה הוא סכום ארבע הארוחות (בוקר, צהריים, ערב ולילה) לפי תעריפי קצובת הכלכלה "
+         "שמפרסם הממונה על השכר והסכמי עבודה במשרד האוצר (פסקה 26.231 לתקשי\"ר)")
+    nos = [d.no for d in ctx.extra_docs if d.group == "takshir" and d.no]
+    if nos and ctx.sources_sheet:
+        span = nos[0] if len(nos) == 1 else f"{nos[0]}–{nos[-1]}"
+        t += f"; ראו מקורות {span} בלשונית \"{ctx.sources_sheet}\""
+    return t + "."
+
+
 def sheet_meal(wb, ctx: Ctx) -> RightSheet | None:
     m = ctx.s["rights_results"].get("meal_allowance")
     mbs = (m or {}).get("monthly_breakdown") or []
     if not mbs:
         return None
     rs = RightSheet(wb, "אשל", "אש\"ל (לינה וכלכלה)", ctx)
-    rs.header(["לכל חודש: מספר הלילות × התעריף ללילה."], ctx.lim_line("general"))
+    rs.header(["לכל חודש: מספר הלילות × התעריף ללילה.", meal_rate_note(ctx)], ctx.lim_line("general"))
     rs.table([Col("month", "חודש", 14, FMT_MONTH), Col("nights", "לילות", 10, FMT_NUM2, total=True),
               Col("rate", "תעריף ללילה (₪)", 11, FMT_MONEY),
               Col("amount", "סכום (₪)", 14, FMT_MONEY, total=True)] + lim_col("general"))

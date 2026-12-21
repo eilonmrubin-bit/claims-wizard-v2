@@ -437,3 +437,48 @@ def test_official_copies_match_csv():
             assert sd.get_meal_allowance_rate(date.fromisoformat(day), "construction") == total, c["number"]
         for img in c["images"]:
             assert (Path(__file__).parent.parent / "data" / "official_sources" / img["file"]).exists()
+
+
+# =============================================================================
+# The תקשי"ר group in the numbered normative sources of the appendix (user, 21.12.2026)
+# =============================================================================
+
+def test_meal_docs_only_the_rates_used():
+    from app.export.normative_sources import meal_docs, number_docs
+    docs = number_docs(meal_docs([(2024, 7), (2024, 8), (2024, 9)]))
+    assert [d.key for d in docs] == ["takshir_26", "meal_2023-1-3", "meal_2024-1-29"]
+    assert [d.no for d in docs] == ["1א", "1ב", "1ג"]
+    # before the first circular's date: the 2017 circular (its "previous rate" column)
+    assert [d.key for d in meal_docs([(2016, 3)])] == ["takshir_26", "meal_2017-1-34"]
+    assert meal_docs([]) == []
+
+
+def _lodging_ssot(net: bool):
+    from tests.test_api import create_valid_input
+    from tests.test_claim_export import _computed_ssot
+    base = create_valid_input()
+    tiers = base["salary_tiers"]
+    if net:
+        tiers = [{**tiers[0], "amount": "300", "type": "daily", "net_or_gross": "net"}]
+    period = {"id": "lp1", "start": base["employment_periods"][0]["start"], "end": base["employment_periods"][0]["end"],
+              "snap_to": None, "snap_ref_id": None, "pattern_type": "weekly", "cycle_weeks": 1,
+              "visit_groups": [{"id": "vg1", "nights_per_visit": 4, "count": 1}]}
+    return _computed_ssot(termination_reason="fired", industry="construction", salary_tiers=tiers,
+                          right_toggles={"meal_allowance": {"enabled": True}},
+                          lodging_input={"periods": [period]})
+
+
+@pytest.mark.parametrize("net,sheet,group", [(False, "מקורות נורמטיביים", "1"), (True, "מקורות לגילום", "3")])
+def test_appendix_lists_takshir_sources(net, sheet, group):
+    from tests.test_excel_export import _export as _export_excel
+    response, wb = _export_excel(_lodging_ssot(net))
+    assert response.headers["X-Appendix-Mismatch"] == "0"
+    assert sheet in wb.sheetnames
+    texts = [c.value for row in wb[sheet].iter_rows() for c in row if isinstance(c.value, str)]
+    assert f"{group}.  הוראות התקשי\"ר – אש\"ל ולינה" in texts
+    assert any(t.startswith(f"{group}א  תקנון שירות המדינה") for t in texts)
+    assert any("26.231" in t and "יעודכנו ויפורסמו" in t for t in texts)
+    meal = next(n for n in wb.sheetnames if "אש" in n and "ל" in n and n != sheet and wb[n]["A1"].value
+                and "אש\"ל" in str(wb[n]["A1"].value))
+    notes = [c.value for row in wb[meal].iter_rows() for c in row if isinstance(c.value, str)]
+    assert any("26.231" in t and f"מקורות {group}א–" in t and f"\"{sheet}\"" in t for t in notes)
