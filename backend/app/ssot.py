@@ -1500,10 +1500,25 @@ class TimelineData:
 
 
 @dataclass
+class MonthFraction:
+    month: tuple[int, int] = (0, 0)
+    fraction: Decimal = Decimal("0")  # 1 = whole month in the window, 0 = time-barred
+
+
+@dataclass
+class WageDelay:
+    window_start: date | None = None  # §17א: one year before filing, freezes included
+    per_right: dict[str, str] = field(default_factory=dict)  # right id → "wage" | "severance"
+
+
+@dataclass
 class LimitationResults:
     windows: list[LimitationWindow] = field(default_factory=list)
     per_right: dict[str, RightLimitationResult] = field(default_factory=dict)
     timeline_data: TimelineData = field(default_factory=TimelineData)
+    # Each month's share in the claim period, per limitation type (ssot/SKILL.md layer 6, 21.12.2026)
+    month_fractions: dict[str, list[MonthFraction]] = field(default_factory=dict)
+    wage_delay: WageDelay = field(default_factory=WageDelay)
     # True when no filing date was entered and the calculation date was used instead
     filing_date_is_calculation_date: bool = False
 
