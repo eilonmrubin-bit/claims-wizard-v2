@@ -276,7 +276,7 @@ export const EXAMPLE_CONSTRUCTION_VACATION = {
 export const EXAMPLE_CONSTRUCTION_LODGING_WEEKLY = {
   case_metadata: {
     case_name: "בניין — לינה שבועית 4 לילות",
-    notes: "עובד א–ה, לן באתר 4 לילות בכל שבוע (יוצא ראשון, חוזר חמישי). צפוי: 2 ימי נסיעה לשבוע, אש\"ל ~52×4×143.5=29,848 ₪"
+    notes: "עובד א–ה, לן באתר 4 לילות בכל שבוע (יוצא ראשון, חוזר חמישי). צפוי: 2 ימי נסיעה לשבוע, אש\"ל ~208 לילות × התעריף ללילה (142.80 ₪, מ-9.2024 153.00 ₪)"
   },
   personal_details: { first_name: "יוסף", last_name: "חמדאן", id_number: "123456789", birth_year: 1985 },
   defendant_details: { name: "חברת בנייה בע\"מ", id_number: "514000001", address: "תל אביב" },
@@ -326,7 +326,7 @@ export const EXAMPLE_CONSTRUCTION_LODGING_WEEKLY = {
 export const EXAMPLE_CONSTRUCTION_LODGING_CYCLIC = {
   case_metadata: {
     case_name: "בניין — מחזור שבועיים עבודה + שבועיים בית",
-    notes: "מחזור 4 שבועות: שבועיים עובד (10 לילות/מחזור), שבועיים בבית. צפוי: 2 ימי נסיעה לכל מחזור (2 שבועות), ~26 שבועות עבודה בשנה. אש\"ל: ~26×5×143.5 = 18,655 ₪"
+    notes: "מחזור 4 שבועות: שבועיים עובד (10 לילות/מחזור), שבועיים בבית. צפוי: 2 ימי נסיעה לכל מחזור (2 שבועות), ~26 שבועות עבודה בשנה. אש\"ל: ~130 לילות × התעריף ללילה"
   },
   personal_details: { first_name: "מוחמד", last_name: "אבו-סלאמה", id_number: "987654321", birth_year: 1980 },
   defendant_details: { name: "קבלן בנייה בע\"מ", id_number: "514000002", address: "חיפה" },
