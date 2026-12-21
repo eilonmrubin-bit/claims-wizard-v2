@@ -97,7 +97,10 @@ def period_paragraph(row, nums) -> list[tuple[str, bool]]:
             what, them = COUNT_WORDS[len(full)], ("בה" if len(full) == 1 else "בהן")
             src = f", סוף מדרגת ה-{end['rate'] * 100:g}% בשנת המס {row.tax_year}"
         else:  # the segment starts at an NI threshold inside a tax bracket
-            what, them, src = "את מדרגות הניכויים הראשונות", "בהן", ""
+            what, them = "את מדרגות הניכויים הראשונות", "בהן"
+            th = getattr(row, "ni_threshold", None)
+            src = (f", סף השיעור המופחת בביטוח הלאומי בשנת המס {row.tax_year}"  # user, 21.12.2026
+                   if th and abs(th - low) < 0.005 else "")
         low_ded = _amounts(nums["low_ded"])
         out.append((f"שכר זה בולע, בבירור, {what} (עד {low:,.2f} ₪ ברוטו{src}), אשר הניכויים {them} ידועים ומותירים "
                     f"(מתוך {low:,.2f} ₪) לאחר ניכויים סך של {nums['net_L']:,.2f} ₪ נטו"
