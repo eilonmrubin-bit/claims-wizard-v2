@@ -64,7 +64,7 @@ COUNT_WORDS = {1: "את מדרגת המס הראשונה", 2: "את שתי מד�
                4: "את ארבע מדרגות המס הראשונות", 5: "את חמש מדרגות המס הראשונות", 6: "את שש מדרגות המס הראשונות"}
 
 
-def lower_brackets_text(row, low: float, top_rate: float) -> str:
+def lower_brackets_text(row, low: float, top_rate: float, net_low: float = 0.0, rest: float = 0.0) -> str:
     """The period paragraph after the rates (user's wording, 21.12.2026): the net wage takes in whole the
     brackets below the top one, so their deductions are known; what is left is the wage in the top bracket."""
     if low <= 0:
@@ -79,9 +79,13 @@ def lower_brackets_text(row, low: float, top_rate: float) -> str:
                f"{end['high']:,.0f} ₪ לשנה ÷ 12")
     else:  # the segment starts at an NI threshold inside a tax bracket
         what, these, why = "את מדרגות הניכויים הראשונות", "מדרגות אלה", ""
+    which = what[3:]  # without "את "
     return (f"גובה שכר התובע (נטו) כולל בתוכו ובולע, בבירור, {what} (עד לשיעור הכנסה של {low:,.2f} ₪{why}), "
             f"ולכן מלוא המס והניכויים החלים על {these} ידועים. לשם השלמת תהליך הגילום יש לחלץ את השיעור המדויק של "
-            f"שכר התובע במדרגת המס העליונה (שמעבר לשכר של {low:,.2f} ₪ ועד לשכרו המדויק ברוטו), כמפורט בטבלה שלהלן.")
+            f"שכר התובע במדרגת המס העליונה (שמעבר לשכר של {low:,.2f} ₪ ועד לשכרו המדויק ברוטו), ואותו מחלצים "
+            f"מיתרת הנטו, קרי מההפרש שבין מלוא שכר הנטו ששולם לתובע בפועל ({row.net_month:,.2f} ₪) לבין ערכי הנטו "
+            f"שנגזרו משכר הברוטו של {which} ({net_low:,.2f} ₪ נטו מתוך {low:,.2f} ₪ ברוטו), ובסך הכל "
+            f"{rest:,.2f} ₪, כמפורט בטבלה שלהלן.")
 
 
 ROMAN = ("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x")
@@ -436,7 +440,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         rates_list = (", ".join(rl[:-1]) + " ו-" + rl[-1]) if len(rl) > 1 else rl[0]
         general = (f"השכר ברוטו החודשי בתקופה זו הוא {nums['gross']:,.2f} ₪. שכר התובע עובר "
                    f"{'במדרגות המס של' if len(rl) > 1 else 'במדרגת המס של'} {rates_list} (כמפורט בטבלה דלעיל). "
-                   + lower_brackets_text(row, nums['L'], nums['top_rate']))
+                   + lower_brackets_text(row, nums['L'], nums['top_rate'], nums['net_L'], nums['rest']))
         _text_row(ws, r, general, F_BODY, _height(general) + 10)
         r += 1
         # no separate income-tax / NI paragraphs: they repeated the rates tables above (user, 20.12.2026)
