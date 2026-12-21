@@ -196,3 +196,51 @@ def test_the_wizards_own_exported_claim_is_read_back(tmp_path):
         {"name": 'אבני הגליל בע"מ', "id_number": "512345678", "address": "רח' התעשייה 5, כרמיאל"},
         {"name": "יוסי לוי", "id_number": "023456789", "address": "רח' הזית 7, נצרת עילית"},
     ]
+
+
+# ---- old Word documents (.doc) -------------------------------------------------------------
+
+FIXTURE_DOC = __import__("pathlib").Path(__file__).parent / "fixtures" / "claim_invented.doc"
+
+
+def test_old_word_doc_text_is_read():
+    """An invented claim saved as Word 97-2003 (.doc): its header is read like a .docx."""
+    from app.hub.text_extract import extract_text
+
+    text = extract_text(FIXTURE_DOC)
+    assert defendants.is_claim(text)
+    assert defendants.claim_defendants(text) == [
+        {"name": 'ברק שירותי כוח אדם בע"מ', "id_number": "513333333", "address": "שד' הנשיא 10, חיפה"},
+        {"name": "יוסי לוי", "id_number": "023456789", "address": "רח' הזית 7, נצרת עילית"},
+    ]
+
+
+def test_old_doc_claims_are_found_and_libraries_built_before_are_read_again(tmp_path, monkeypatch):
+    import shutil
+    import sqlite3
+
+    root = tmp_path / "office" / "DOC00020" / "G"
+    root.mkdir(parents=True)
+    shutil.copy(FIXTURE_DOC, root / "סאלם.doc")
+    assert client.put("/hub/library/roots", json={"roots": [str(tmp_path / "office")]}).status_code == 200
+    # A library built by an older version: the .doc listed by name only, without text
+    real = library.extract_text
+    monkeypatch.setattr(library, "extract_text", lambda p: "" if p.suffix == ".doc" else real(p))
+    library.refresh(hub_api._summaries, hub_api._matters)
+    with sqlite3.connect(library.db_path()) as conn:
+        conn.execute("DELETE FROM meta WHERE key='text_readers'")
+    assert client.get("/hub/defendants", params={"q": "ברק"}).json()["suggestions"] == []
+
+    monkeypatch.setattr(library, "extract_text", real)
+    library.refresh(hub_api._summaries, hub_api._matters)  # same file, unchanged: read once more
+    [s] = client.get("/hub/defendants", params={"q": "ברק כוח אדם"}).json()["suggestions"]
+    assert (s["name"], s["id_number"], s["address"]) == ('ברק שירותי כוח אדם בע"מ', "513333333", "שד' הנשיא 10, חיפה")
+    assert s["sources"][0]["title"] == "סאלם.doc"
+
+
+def test_a_broken_doc_is_listed_by_name_only(tmp_path):
+    from app.hub.text_extract import extract_text
+
+    bad = tmp_path / "x.doc"
+    bad.write_bytes(b"not a word file" * 100)
+    assert extract_text(bad) == ""

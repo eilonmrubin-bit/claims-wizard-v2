@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from .paths import LIBRARY_FILE, ensure_hub_dir, hub_file
-from .text_extract import TEXT_SUFFIXES, extract_text
+from .text_extract import NEW_TEXT_SUFFIXES, TEXT_READERS_VERSION, TEXT_SUFFIXES, extract_text
 
 SCHEMA_VERSION = 2  # 2: clients.industry
 
@@ -275,6 +275,15 @@ def _index_documents(progress: Callable[[int, int], None] | None) -> dict:
     with closing(connect()) as conn:
         known = {r["path"]: (r["id"], r["size"], r["mtime_ns"])
                  for r in conn.execute("SELECT id, path, size, mtime_ns FROM documents")}
+        # Kinds that got a text reader since this library was built: read their documents
+        # once more (e.g. old .doc claims, for the defendant suggestions)
+        row = conn.execute("SELECT value FROM meta WHERE key='text_readers'").fetchone()
+        reread = set()
+        if not row or row[0] != str(TEXT_READERS_VERSION):
+            exts = tuple(x.lstrip(".") for x in NEW_TEXT_SUFFIXES)
+            marks = ",".join("?" * len(exts))
+            reread = {r[0] for r in conn.execute(
+                f"SELECT path FROM documents WHERE has_text = 0 AND ext IN ({marks})", exts)}
         for root in roots:
             for path in _walk(Path(root)):
                 if scanned >= MAX_FILES_PER_RUN:
@@ -287,7 +296,7 @@ def _index_documents(progress: Callable[[int, int], None] | None) -> dict:
                 except OSError:
                     continue
                 old = known.get(key)
-                if old and old[1] == st.st_size and old[2] == st.st_mtime_ns:
+                if old and old[1] == st.st_size and old[2] == st.st_mtime_ns and key not in reread:
                     continue
                 body = ""
                 if path.suffix.lower() in TEXT_SUFFIXES and st.st_size <= MAX_TEXT_FILE_BYTES:
@@ -312,6 +321,8 @@ def _index_documents(progress: Callable[[int, int], None] | None) -> dict:
         with _write_lock, conn:
             _link_documents(conn)
             conn.execute("INSERT OR REPLACE INTO meta VALUES ('last_indexed', ?)", (_now(),))
+            if scanned < MAX_FILES_PER_RUN:
+                conn.execute("INSERT OR REPLACE INTO meta VALUES ('text_readers', ?)", (str(TEXT_READERS_VERSION),))
     return {"scanned": scanned, "updated": updated, "removed": removed}
 
 
