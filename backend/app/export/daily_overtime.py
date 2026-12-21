@@ -68,7 +68,10 @@ def _ym(sh: dict) -> tuple[int, int]:
     return int(day[:4]), int(day[5:7])
 
 
-def sheet_overtime_daily(wb, ctx: Ctx) -> RightSheet | None:
+DAILY_SHEET = "פירוט שעות נוספות יומי"  # its name as the last sheet of the appendix (user, 21.12.2026)
+
+
+def sheet_overtime_daily(wb, ctx: Ctx, name: str = "שעות נוספות") -> RightSheet | None:
     shifts = ctx.s.get("shifts") or []
     rows = _rows(shifts)
     # A month wholly time-barred is not shown, so its shifts add no column (user, 12.12.2026)
@@ -84,7 +87,7 @@ def sheet_overtime_daily(wb, ctx: Ctx) -> RightSheet | None:
     # No breaks in the claim period = no breaks column (no empty column, user 12.12.2026)
     has_breaks = any((_dt(sh["end"]) - _dt(sh["start"])).total_seconds() / 3600 - float(sh["net_hours"]) > 1e-9
                      for sh in shown)
-    rs = RightSheet(wb, "שעות נוספות", "שעות נוספות", ctx)
+    rs = RightSheet(wb, name, "שעות נוספות" if name == "שעות נוספות" else "פירוט שעות נוספות לפי משמרת", ctx)
     rs.header([
         "שורה לכל משמרת: שעות הכניסה והיציאה, " + ("ההפסקות, " if has_breaks else "") + "השעות נטו, הסף היומי, והשעות בכל קטגוריית שעות נוספות.",
         "סכום המשמרת = השכר השעתי × מספר השעות בכל קטגוריית שעות נוספות × השיעור הנתבע.",

@@ -321,6 +321,11 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
         if abs(full - exp_full) > 0.005 or abs(claim - exp_claim) > 0.005:
             problems.append(f"{pr['name']}: פירוט {full:.4f}/{claim:.4f} מול סיכום {exp_full:.4f}/{exp_claim:.4f}")
         built.append((pr, rs))
+    if kind != "detailed" and any(pr["right_id"] == "overtime" for pr, _ in built):
+        # the overtime shift by shift, as the file's last sheet; the overtime sheet points to it
+        # (user, 21.12.2026). Not a right: no summary row, no letter.
+        from .daily_overtime import DAILY_SHEET
+        sheet_overtime_daily(wb, ctx, DAILY_SHEET)
     build_summary(summary_ws, ctx, built, today)
     abbreviate(wb)  # ב"ל and ₪ in the whole file (user, 21.12.2026)
     # The file opens with all its sheets selected (grouped), so one Ctrl+P prints the whole

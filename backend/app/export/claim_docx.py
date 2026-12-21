@@ -30,7 +30,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 from calendar import monthrange
 from collections import OrderedDict
-from datetime import date
+from datetime import date, timedelta
+from app.utils.employment_breaks import add_months
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
@@ -920,6 +921,7 @@ class Builder(PeriodSections, FrameworkSections):
         self.rpr_item_em = copy.deepcopy(rpr_of_placeholder(dd.root, "השלמת פיצויים"))
         calc = dd.find(lambda s: s.startswith("6% *"))
         self.proto_calc = copy.deepcopy(calc)
+        self.unnumbered: set[int] = set()  # lines under an item's text with no numeral (under_item)
         self.rpr_calc = first_rpr(calc)
         self.rpr_calc_em = copy.deepcopy(rpr_of_placeholder(calc, "פנסיה מלאה"))
         self.proto_heading = copy.deepcopy(dd.starts("הבראה:"))
@@ -1007,7 +1009,6 @@ class Builder(PeriodSections, FrameworkSections):
         if not rows:
             return []
         total = sum(r[3] for r in rows)
-        where = PERIOD if self.c.barred() else "במהלך תקופת עבודתו"
         bases = [(basis_fn or (lambda v, m: self.wage_basis(v, "monthly", m)))(sal, ms) for sal, _, _, _, ms in rows]
         out: list[ET.Element] = []
         # how each monthly wage was reached (user, 20.12.2026): its own sub-item above the months lines
@@ -1024,11 +1025,17 @@ class Builder(PeriodSections, FrameworkSections):
             hourly = any("שעות *" in d for d in derived)
             out.append(self.item("השכר החודשי של התובע" + (" (שכר יסוד למשרה מלאה) נגזר משכרו השעתי"
                                                             if hourly else "") +
-                                 ", כמפורט בפירוט שכרו לעיל, " + ("כדלהלן:" if len(derived) > 1 else "היה:")))
+                                 ", כמפורט בפירוט שכרו לעיל, והיה כדלהלן:"))
+            # the derivation on its own line under the item's text, no numeral, only the amount
+            # underlined (user, 21.12.2026, hand edit of a real claim)
             for d in derived:
-                out.append(self.calc_line(d))
-        out.append(self.item(f"חודשי העבודה הרלוונטיים {where}, השכר החודשי והיקף המשרה "
-                             "(חודשים * שכר חודשי * היקף משרה), היו כדלהלן:"))
+                line = under_item(self.calc_line(d))
+                self.unnumbered.add(id(line))  # number_causes leaves it without a numeral
+                out.append(line)
+        # the user's wording (hand edit of a real claim, 21.12.2026)
+        out.append(self.item("שכר היסוד הכולל של התובע "
+                             + ("בכל תקופת עבודתו שטרם התיישנה" if self.c.barred() else "בכל תקופת עבודתו")
+                             + " היה כדלהלן:"))
         for (sal, scope, w, b, _) in rows:
             line = f"{self.months_txt(w)} * {money(sal)} ₪ * {self.scope_txt(scope)} = {money(b)} ₪"
             if len(rows) == 1 and ref:
@@ -1678,14 +1685,10 @@ class Builder(PeriodSections, FrameworkSections):
         mb = [m for m in mb if m["_f"] > 0]
         ot_hours = sum(float(m.get("ot_hours") or 0) for m in mb)
         shifts = round(sum(int(m.get("shifts_count") or 0) * m["_f"] for m in mb))
-        # Monthly average over the months with overtime, a partial month counting in proportion
-        # (user, 16.12.2026): claim_summary.monthly_hours
-        avg_ot = float(c.monthly_hours().get("avg_ot_hours") or 0)
         for p in body:
-            if avg_ot < 0.05:
-                # Only rest-day / holiday premiums, no overtime hours: no "about 0 hours" phrase
-                replace_text_in_para(p, " ([היקף השעות הנוספות])", "")
-            fill(p, "היקף השעות הנוספות", f"בממוצע כ-{num(avg_ot, 1)} שעות נוספות בחודש")
+            # the monthly average and its split by rate are stated once, in the work-hours fact
+            # paragraph (user approved 21.12.2026), not again in the cause's opening sentence
+            replace_text_in_para(p, " ([היקף השעות הנוספות])", "")
             fill(p, "ימי עבודה", f"{shifts:,}" if shifts else None)
         # The מת"ש reports exist only for a worker with a permit who got payslips (user, 10.12.2026)
         p = self.para_in(body, 'מעיון בדו"חות אגף המת"ש')
@@ -2074,9 +2077,15 @@ class Builder(PeriodSections, FrameworkSections):
             if m.get("wage_ceiling") is not None:
                 return float(m["wage_ceiling"]), 1.0
             return float(m.get("salary_monthly") or 0), float(m.get("job_scope") or 0)
+        # the month's share inside the claim period × its entitled share (waiting period, age:
+        # pension_eligibility), as the pension module counts it; without the entitled share the
+        # claim showed whole months before the waiting period ended (user's case, 21.12.2026)
+        def share(m) -> float:
+            ef = m.get("eligible_fraction")
+            return c.mfrac(m["month"]) * (1.0 if ef is None else float(ef))
         rr_ = self.rate_runs([(date(int(m["month"][0]), int(m["month"][1]), 1), float(m.get("pension_rate") or 0),
                                ins(m)[0] * ins(m)[1] * f)
-                              for m in months if (f := c.mfrac(m["month"])) > 0])
+                              for m in months if (f := share(m)) > 0])
         base_total = sum(x[2] for x in rr_)
         p = self.para_in(body, "בהתאם לצו ההרחבה וכאמור לעיל")
         if p is not None and rr_:
@@ -2087,7 +2096,7 @@ class Builder(PeriodSections, FrameworkSections):
             # the base spelled out: salary * months * job scope (user, 16.12.2026); the reference
             # to the pension sheet ends the base (letters by the order of the claim, 12.12.2026)
             entries = [(m["month"], ins(m)[0], ins(m)[1], ins(m)[0] * ins(m)[1] * f)
-                       for m in months if (f := c.mfrac(m["month"])) > 0]
+                       for m in months if (f := share(m)) > 0]
             block = self.base_block(entries, self.appendix_ref("pension"))
             if block:
                 self.doc.insert_after(p, block)
@@ -2373,14 +2382,22 @@ class Builder(PeriodSections, FrameworkSections):
         months = None
         if win and c.first_day and c.last_day:
             start = max(d(win.get("effective_window_start")) or c.first_day, c.first_day)
-            months = (c.last_day.year - start.year) * 12 + (c.last_day.month - start.month) + 1
+            # the months actually worked (21.07.2022-07.10.2023 = about 14.5), not the calendar
+            # months touched (16; user's real case, 21.12.2026)
+            nxt = c.last_day + timedelta(days=1)
+            whole = (nxt.year - start.year) * 12 + nxt.month - start.month - (1 if nxt.day < start.day else 0)
+            anchor = add_months(start, whole)
+            nxt_m = add_months(start, whole + 1)
+            months = whole + (nxt - anchor).days / max((nxt_m - anchor).days, 1)
         p = self.para_in(body, "התובע פוטר מעבודתו")
         if p is not None:
             if c.termination in ("resigned", "other_stop"):
                 replace_text_in_para(p, "התובע פוטר מעבודתו במהלך", "עבודת התובע הסתיימה במהלך")
             if c.last_day:
                 fill(p, "חודש הסיום", month_name(c.last_day))
-            fill(p, "מס' חודשים", str(months) if months else None)
+            if months is not None:
+                months_label = str(round(months)) if abs(months - round(months)) < 0.05 else f"כ-{num(months, 1)}"
+            fill(p, "מס' חודשים", months_label if months else None)
             # by the case (user, 21.12.2026): "בהתאם לפסיקה" only when the claim reaches back more
             # than three years (the case law adds the current year), "ולאחר ניכוי תקופת
             # ההתיישנות" and "האחרונים" only when part of the employment is time-barred
@@ -2392,7 +2409,7 @@ class Builder(PeriodSections, FrameworkSections):
                                      f"ומשכך {words}, " if words else "ומשכך, ")
                 if not barred:
                     replace_text_in_para(p, " עבודתו האחרונים", " עבודתו")
-                if months == 1:
+                if months_label == "1":
                     replace_text_in_para(p, "עבור 1 חודשי עבודתו", "עבור חודש עבודתו")
                 if not ptext(p).rstrip().endswith((".", ":")):
                     plain_tail(p, ".")
@@ -2572,22 +2589,37 @@ class Builder(PeriodSections, FrameworkSections):
                              "יום בחירה" + ("" if share >= 1 - 1e-9 else f" (חלק יחסי: {share:.2f})"), "", ""])
         if not rows:
             return None
-        # inside the text's margins on both sides, centred, every row on one line (user, 21.12.2026)
-        tbl = self.build_table(["שנה", "החג", "תאריך", "יום בשבוע"], [1000, 3000, 1500, 1400], rows)
+        # inside the text's margins, every row on one line (user, 21.12.2026); centred under the
+        # text of the lettered item it belongs to, the same gap on both sides (user, 21.12.2026:
+        # centred on the page it looked shifted to the right of the item's text)
+        widths = [900, 2900, 1450, 1350]
+        tbl = self.build_table(["שנה", "החג", "תאריך", "יום בשבוע"], widths, rows)
         tpr = tbl.find(q("tblPr"))
         if tpr is not None:
-            ti = tpr.find(q("tblInd"))
-            if ti is not None:
-                tpr.remove(ti)
             jc = tpr.find(q("jc"))
-            if jc is None:
-                jc = ET.Element(q("jc"))
+            if jc is not None:
+                tpr.remove(jc)
+            room = self.text_width() - int(ITEM_TEXT_INDENT)
+            ind = int(ITEM_TEXT_INDENT) + max((room - sum(widths)) // 2, 0)
+            ti = tpr.find(q("tblInd"))
+            if ti is None:
+                ti = ET.Element(q("tblInd"))
                 after = [k for k, el in enumerate(tpr) if el.tag in (q("tblStyle"), q("tblpPr"), q("tblOverlap"),
                                                                     q("bidiVisual"), q("tblStyleRowBandSize"),
                                                                     q("tblStyleColBandSize"), q("tblW"))]
-                tpr.insert(after[-1] + 1 if after else 0, jc)
-            jc.set(q("val"), "center")
+                tpr.insert(after[-1] + 1 if after else 0, ti)
+            ti.set(q("w"), str(ind))  # from the start (right) margin: the table is bidiVisual
+            ti.set(q("type"), "dxa")
         return tbl
+
+    def text_width(self) -> int:
+        """The page's text width in twips (page width less both margins, the last section)."""
+        sz = self.doc.root.find(f".//{q('sectPr')}/{q('pgSz')}")
+        mar = self.doc.root.find(f".//{q('sectPr')}/{q('pgMar')}")
+        try:
+            return int(sz.get(q("w"))) - int(mar.get(q("right"))) - int(mar.get(q("left")))
+        except (AttributeError, TypeError, ValueError):
+            return 8306  # A4, 1800 margins: the template's
 
     def holidays_check_sentence(self, per_year: list[dict], due: float) -> str:
         """ "מבדיקה שערך התובע בלוח השנה העברי עולה כי במהלך התקופה הרלוונטית זכאי הוא ל-X ימי חג
@@ -3739,6 +3771,8 @@ class Builder(PeriodSections, FrameworkSections):
                     roman = last >= 2
                     continue
                 t = ptext(b).strip()
+                if id(b) in self.unnumbered:
+                    continue
                 if b.tag == q("p") and roman and "₪" in t and (" = " not in t or t.startswith(('סה"כ', "סה״כ"))):
                     _under_roman(b)  # the total under the text of the calculation lines (user, 16.12.2026)
                     continue
@@ -3769,6 +3803,23 @@ class Builder(PeriodSections, FrameworkSections):
                 if lv is not None and lv.get(q("val")) == "2" and b is not bottom and " = " in t and "₪" in t \
                         and "בתוספת ריבית" not in t:  # a line that claims the amount keeps its emphasis
                     calc_line_style(b)
+            # a step with ONE calculation line: the line has no numeral and starts under the text
+            # of its lettered item (user, 21.12.2026, hand edit of a real claim); several lines
+            # stay i., ii.
+            paras = [b for b in body if b.tag == q("p") and ptext(b).strip()]
+            for k, b in enumerate(paras):
+                lv = lvl_of(b)
+                if lv is None or lv.get(q("val")) != "2":
+                    continue
+                prev = lvl_of(paras[k - 1]) if k else None
+                nxt = paras[k + 1] if k + 1 < len(paras) else None
+                nlv = lvl_of(nxt) if nxt is not None else None
+                if prev is None or prev.get(q("val")) == "2" or (nlv is not None and nlv.get(q("val")) == "2"):
+                    continue
+                if nxt is not None and nlv is None and ptext(nxt).strip().startswith(('סה"כ', "סה״כ")):
+                    continue
+                under_item(b, style=b is not bottom and "בתוספת ריבית" not in ptext(b))
+                self.unnumbered.add(id(b))
 
     def manual_sections(self) -> None:
         c = self.c
@@ -4205,6 +4256,30 @@ _PUNCT_FIXES = (("₪. בתוספת", "₪ בתוספת"), (". ,", ","), (".,", 
 # Where the text of a calculation line (level 2 of the claim's list, i., ii.) starts, from the
 # template's numbering.xml (w:ind w:left of w:ilvl="2")
 ROMAN_TEXT_INDENT = "1800"
+
+
+# Where the text of a lettered item (level 1, א., ב.) starts: w:ind w:left of w:ilvl="1"
+ITEM_TEXT_INDENT = "1440"
+
+
+def under_item(p: ET.Element, style: bool = True) -> ET.Element:
+    """A line with no numeral that starts exactly under the text of its lettered item (user,
+    21.12.2026: the monthly wage derived from the hourly wage, "182 שעות * 41.765 ₪ = 7,601.17 ₪;")."""
+    ppr = p.find(q("pPr"))
+    if ppr is None:
+        return p
+    for tag in ("numPr", "ind", "tabs"):
+        el = ppr.find(q(tag))
+        if el is not None:
+            ppr.remove(el)
+    after = [q(t) for t in ("jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl",
+                            "divId", "cnfStyle", "rPr", "sectPr", "pPrChange")]
+    kids = list(ppr)
+    at = next((i for i, k in enumerate(kids) if k.tag in after), len(kids))
+    ppr.insert(at, ET.Element(q("ind"), {q("left"): ITEM_TEXT_INDENT, q("right"): "0", q("firstLine"): "0"}))
+    if style:
+        calc_line_style(p)
+    return p
 
 
 def _under_roman(p: ET.Element) -> None:
