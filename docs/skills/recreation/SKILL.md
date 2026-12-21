@@ -261,6 +261,7 @@ recreation: {
 
   industry: string                       // "general" | "construction" | "agriculture" | "cleaning" | "metal" | "wood" | "wood_large" | "garages" | "gardening" | "halls"
   seniority_basis: string                // "industry" | "employer" (from recreation_config)
+  industry_fallback_used: boolean        // true = the industry has no table, the general table was used
 
   years: List<{
     year_number: integer                 // 1, 2, 3, ...
@@ -271,7 +272,8 @@ recreation: {
     seniority_years: integer             // הותק בתחילת שנה זו
     base_days: decimal                   // ימי הבראה לפי טבלה (מספר שלם)
     avg_scope: decimal                   // אחוז משרה ממוצע
-    segments: List<{segment_start, segment_end, day_value, weight, segment_value}>  // ערכי יום בשנה, משוקללים לפי ימים
+    segments: List<{segment_start, segment_end, day_value, day_value_effective_date, weight, segment_value}>
+                                         // day_value_effective_date = the date the value took effect in recreation_day_value.csv  // ערכי יום בשנה, משוקללים לפי ימים
     entitled_days: decimal               // base_days × partial_fraction × avg_scope
     entitled_value: decimal              // Σ entitled_days × segment weight × segment day_value
   }>
