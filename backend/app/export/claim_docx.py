@@ -434,6 +434,11 @@ def underline_rpr(rpr: ET.Element | None) -> ET.Element:
 def calc_line_style(p: ET.Element) -> None:
     """A calculation line (i., ii.) in the user's style (16.12.2026): plain text, only the line's
     amount (its last "X ₪") underlined, not bold, and the line ends with ";"."""
+    mark = p.find(f"{q('pPr')}/{q('rPr')}")  # the paragraph mark (and so the numeral) plain too
+    if mark is not None:
+        for tag in ("b", "bCs", "u"):
+            for el in mark.findall(q(tag)):
+                mark.remove(el)
     for r in p.iter(q("r")):
         rpr = r.find(q("rPr"))
         if rpr is not None:
@@ -1780,6 +1785,9 @@ class Builder(PeriodSections, FrameworkSections):
         if regular:
             parts.append("כמו כן, עבור חלק משעות עבודתו הרגילות לא שולם לתובע כל שכר, ולכן זכאי התובע לשכרו "
                          "הרגיל עבורן.")
+        if all_ot:  # where the hours come from (user, 21.12.2026)
+            parts.append("מספר השעות הנוספות בכל תקופה ובכל שיעור תוספת חושב לכל משמרת בנפרד, על בסיס "
+                         "שעות עבודתו של התובע כאמור לעיל, ומפורט לפי חודשים בתחשיב המצורף.")
         intro = " ".join(parts + ([right + ", וכדלהלן:"] if all_ot else []))
         if not all_ot:
             intro = intro[:-1] + ", וכדלהלן:"
@@ -1797,7 +1805,18 @@ class Builder(PeriodSections, FrameworkSections):
         # the Excel sheet prices each month by its wage; past OT_WAGE_LINES wages (a long claim
         # grossed up month by month), one line per category at its average hourly wage
         per_wage = len(wages) <= OT_WAGE_LINES
+        # by period (user, 21.12.2026): each wage's lines together, named as in the gross wage
+        # paragraph ("התקופה הראשונה: ..."), so the three lines of a rate read as three periods
+        names: dict[float, str] = {}
+        if per_wage and len(wages) > 1:
+            for x in self.wage_runs():
+                hw = round(float(x["rec"].get("salary_hourly") or 0), 3)
+                if hw in wages:
+                    names.setdefault(hw, self.run_name(x))
+            if len(names) != len(wages):
+                names = {}
         lines = []
+        keyed: list[tuple] = []
         for k in sorted(cats, key=lambda k: (k[0], not k[1], k[2])):
             if k[0]:
                 label = "שעות נוספות ביום המנוחה" if k[2] > 1.5 + 1e-9 else "שעות עבודה ביום המנוחה"
@@ -1814,12 +1833,17 @@ class Builder(PeriodSections, FrameworkSections):
                     exact = self.exact_hourly(hrs, k[3], amt)  # many hours: a wage like 33.3333
                     if exact and abs(float(num(hrs).replace(",", "")) * float(wt.replace(",", "")) * k[3] - amt) > 0.5:
                         wt = exact
-                    lines.append(self.calc_line(f"{num(hrs)} {label} {status} * {pct(k[3])} * {wt} ₪ = {money(amt)} ₪"))
+                    keyed.append((first_seen.get(w, date.max), len(keyed),
+                                  f"{names[w]}: " if w in names else "",
+                                  f"{num(hrs)} {label} {status} * {pct(k[3])} * {wt} ₪ = {money(amt)} ₪"))
             else:
                 hrs, amt = cats[k]
                 avg = amt / (hrs * k[3]) if hrs > 0 and k[3] > 0 else 0.0
                 lines.append(self.calc_line(f"{num(hrs)} {label} {status} * {pct(k[3])} * {money3(avg)} ₪ "
                                             f"(שכר שעתי ממוצע) = {money(amt)} ₪"))
+        if names:
+            keyed.sort(key=lambda x: (x[0], x[1]))
+        lines = [self.calc_line(pre + text) for _, _, pre, text in keyed] + lines
         lines += self.totals("overtime")
         self.doc.insert_after(p, lines)
 

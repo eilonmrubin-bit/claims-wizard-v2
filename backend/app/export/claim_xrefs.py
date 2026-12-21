@@ -142,6 +142,7 @@ def apply(b) -> None:
     unpaid = fact(lambda t: t.startswith('מעבר לשכר הנ"ל'))
     stop = fact(lambda t: t.rstrip(":") == "הפסקת העבודה")
     deduction = fact(lambda t: "את עלות אישורי העבודה" in t and " ניכ" in t)
+    hours = fact(lambda t: t.startswith(("ככלל, עבד", "תנאי עבודתו של", "תנאי עבודתה של")))
     payslips = fact(lambda t: t.startswith("במהלך כל תקופת העבודה") and "תלושי שכר" in t)
     # the rule on the employer's pension share ("לתגמולים"), else any pension rule
     pension_rule = next((x for x in rules if _numpr(x) and "תגמולים" in cd.ptext(x)), None) \
@@ -164,6 +165,9 @@ def apply(b) -> None:
         elif t.startswith("בהתאם לצו ההרחבה וכאמור לעיל,"):
             if not refs.put(p, "בהתאם לצו ההרחבה וכאמור לעיל,", "בהתאם לאמור בסעיף ", pension_rule, " דלעיל,"):
                 cd.replace_text_in_para(p, "בהתאם לצו ההרחבה וכאמור לעיל,", "בהתאם לצווי ההרחבה,")
+        for old in ("שעות עבודתו של התובע כאמור לעיל", "שעות עבודתה של התובעת כאמור לעיל"):
+            if old in t:
+                refs.put(p, old, old.replace("כאמור לעיל", "כמפורט בסעיף "), hours, " לעיל")
         for old in (", כמפורט בפירוט שכרו לעיל, ", ", כמפורט בפירוט שכרה לעיל, "):
             if old in t:
                 refs.put(p, old, ", כמפורט בסעיף ", salary, " לעיל, ")
