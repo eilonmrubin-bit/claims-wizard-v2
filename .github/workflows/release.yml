@@ -99,6 +99,7 @@ jobs:
             --add-data "$root\backend\data\meal_allowance;data\meal_allowance" `
             --add-data "$root\backend\data\official_sources;data\official_sources" `
             --add-data "$root\backend\app\export\templates;app\export\templates" `
+            --add-data "$root\questionnaire;questionnaire" `
             --hidden-import app._calc_fingerprint `
             --hidden-import olefile `
             --collect-submodules uvicorn `

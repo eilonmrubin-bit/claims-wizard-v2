@@ -1,0 +1,42 @@
+# The client intake questionnaire as a public web page (user, 21.12.2026):
+# https://eilonmrubin-bit.github.io/claims-wizard-v2/
+# Only the page itself is published (index.html, app.js, style.css, questions.json). It holds no
+# client data and no office number: the numbers come in the link the wizard sends (?send=...),
+# and the answers go from the client's phone straight to WhatsApp.
+# One-time setting by the repository owner: Settings › Pages › Source = "GitHub Actions".
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["questionnaire/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect the page
+        run: |
+          mkdir _site
+          cp questionnaire/index.html questionnaire/app.js questionnaire/style.css questionnaire/questions.json _site/
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

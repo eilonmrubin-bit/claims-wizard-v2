@@ -1,7 +1,8 @@
 """Plain text from office documents, for the search index. Local only, read only.
 
-Word (.docx and the old binary .doc), Excel (.xlsx), text (.txt/.md/.csv). Other kinds (PDF,
-mail) are indexed by file name and folder only, for now. Every reader caps what it reads, so a huge
+Word (.docx and the old .doc), PDF (its text layer), Excel (.xlsx), text (.txt/.md/.csv).
+Other kinds (scans and photos without a text layer, mail) are indexed by file name and folder
+only, for now (scans need OCR). Every reader caps what it reads, so a huge
 or broken file costs little and never stops the indexing.
 """
 
@@ -9,7 +10,6 @@ from __future__ import annotations
 
 import html
 import re
-import struct
 import zipfile
 from pathlib import Path
 
@@ -17,11 +17,9 @@ MAX_CHARS = 1_000_000          # text kept per document
 MAX_XML_BYTES = 30_000_000     # uncompressed part of a .docx read at most
 MAX_CELLS = 100_000            # Excel cells read at most
 
-TEXT_SUFFIXES = (".docx", ".doc", ".xlsx", ".txt", ".md", ".csv")
-# Kinds that got a text reader after the first libraries were built: their documents indexed
-# without text are read once more (library.py, meta "text_readers").
-TEXT_READERS_VERSION = 2  # 2: .doc
-NEW_TEXT_SUFFIXES = (".doc",)
+MAX_PDF_PAGES = 200            # PDF pages read at most
+
+TEXT_SUFFIXES = (".docx", ".doc", ".pdf", ".xlsx", ".txt", ".md", ".csv")
 
 _W_TEXT = re.compile(r"<w:t(?:\s[^>]*)?>([^<]*)</w:t>|</w:p>|<w:tab/>|<w:br/>")
 
@@ -68,61 +66,136 @@ def _xlsx(path: Path) -> str:
 
 
 def _doc(path: Path) -> str:
-    """Text of an old Word document (Word 97-2003 .doc): the pieces listed in its piece table.
+    """Text of an old Word file (Word 97-2003 .doc): the pieces listed in its piece table.
 
-    The file is an OLE compound file: the "WordDocument" stream holds the text and the FIB
-    (file information block); the piece table (CLX) is in the "0Table" or "1Table" stream.
-    Each piece is UTF-16 (Hebrew) or, when "compressed", one byte per character (cp1252).
-    Paragraph marks (\\r) become new lines; cell and line-break marks become spaces/new lines.
+    Format: [MS-DOC] (FIB -> Clx in the table stream -> PlcPcd). A piece is either UTF-16LE or
+    "compressed" (one byte per character, Windows-1252). Field codes (between 0x13 and 0x14)
+    are dropped, their shown text (0x14..0x15) is kept. Encrypted files give ''.
     """
     import olefile
 
+    if not olefile.isOleFile(str(path)):
+        return ""
     with olefile.OleFileIO(str(path)) as ole:
         if not ole.exists("WordDocument"):
             return ""
         word = ole.openstream("WordDocument").read()
-        if len(word) < 0x01AA or struct.unpack_from("<H", word, 0)[0] != 0xA5EC:
+        if len(word) < 0x200 or int.from_bytes(word[0:2], "little") != 0xA5EC:
             return ""
-        flags = struct.unpack_from("<H", word, 0x0A)[0]
-        if flags & 0x0100:  # encrypted
+        flags = int.from_bytes(word[0x0A:0x0C], "little")
+        if flags & 0x0100:  # fEncrypted
             return ""
         table_name = "1Table" if flags & 0x0200 else "0Table"
         if not ole.exists(table_name):
             return ""
         table = ole.openstream(table_name).read()
-    fc_clx, lcb_clx = struct.unpack_from("<II", word, 0x01A2)
+    # FIB: base (32 bytes), csw + fibRgW, cslw + fibRgLw, cbRgFcLcb + fibRgFcLcb
+    pos = 32
+    csw = int.from_bytes(word[pos:pos + 2], "little")
+    pos += 2 + csw * 2
+    cslw = int.from_bytes(word[pos:pos + 2], "little")
+    pos += 2 + cslw * 4
+    cb = int.from_bytes(word[pos:pos + 2], "little")
+    pos += 2
+    if cb <= 33:
+        return ""
+    fc_clx = int.from_bytes(word[pos + 33 * 8:pos + 33 * 8 + 4], "little")
+    lcb_clx = int.from_bytes(word[pos + 33 * 8 + 4:pos + 33 * 8 + 8], "little")
     clx = table[fc_clx:fc_clx + lcb_clx]
     i = 0
-    while i < len(clx) and clx[i] == 0x01:  # Prc entries (formatting), skipped
-        i += 3 + struct.unpack_from("<H", clx, i + 1)[0]
+    while i < len(clx) and clx[i] == 0x01:  # Prc: skip
+        i += 3 + int.from_bytes(clx[i + 1:i + 3], "little")
     if i >= len(clx) or clx[i] != 0x02:
         return ""
-    lcb = struct.unpack_from("<I", clx, i + 1)[0]
+    lcb = int.from_bytes(clx[i + 1:i + 5], "little")
     plc = clx[i + 5:i + 5 + lcb]
-    n = (len(plc) - 4) // 12  # (n + 1) CPs of 4 bytes + n PCDs of 8 bytes
-    cps = struct.unpack_from(f"<{n + 1}I", plc, 0)
+    n = (len(plc) - 4) // 12
+    if n <= 0:
+        return ""
+    cps = [int.from_bytes(plc[k * 4:k * 4 + 4], "little") for k in range(n + 1)]
     parts: list[str] = []
     total = 0
     for k in range(n):
-        fc = struct.unpack_from("<I", plc, 4 * (n + 1) + 8 * k + 2)[0]
-        count = cps[k + 1] - cps[k]
-        if count <= 0:
-            continue
+        pcd = plc[(n + 1) * 4 + k * 8:(n + 1) * 4 + k * 8 + 8]
+        fc = int.from_bytes(pcd[2:6], "little")
+        count = max(0, cps[k + 1] - cps[k])
         if fc & 0x40000000:
-            start = (fc & 0x3FFFFFFF) // 2
-            piece = word[start:start + count].decode("cp1252", errors="replace")
+            start = (fc & ~0x40000000) // 2
+            parts.append(word[start:start + count].decode("cp1252", errors="replace"))
         else:
-            piece = word[fc:fc + 2 * count].decode("utf-16-le", errors="replace")
-        parts.append(piece)
-        total += len(piece)
+            parts.append(word[fc:fc + count * 2].decode("utf-16-le", errors="replace"))
+        total += count
         if total > MAX_CHARS:
             break
-    text = "".join(parts)
-    # Field codes (\x13 code \x14 result \x15): keep the result only
-    text = re.sub(r"\x13[^\x13\x14\x15]*\x14", "", text)
-    text = re.sub(r"\x13[^\x13\x14\x15]*\x15", "", text)
-    text = text.replace("\r", "\n").replace("\x07", "\n").replace("\x0b", " ").replace("\x0c", "\n")
-    return re.sub(r"[\x00-\x08\x0e-\x1f]", "", text)
+    return _clean_doc_text("".join(parts))
+
+
+def _clean_doc_text(text: str) -> str:
+    out: list[str] = []
+    depth = 0          # inside a field's code (0x13 .. 0x14)
+    for ch in text:
+        o = ord(ch)
+        if o == 0x13:
+            depth += 1
+        elif o == 0x14:
+            depth = max(0, depth - 1)
+        elif o == 0x15:
+            depth = max(0, depth - 1) if depth else 0
+        elif depth:
+            continue
+        elif ch in "\r\x0b\x0c":
+            out.append("\n")
+        elif ch in "\x07\t":
+            out.append(" ")
+        elif o >= 0x20 or ch == "\n":
+            out.append(ch)
+    return "".join(out)
+
+
+_HEBREW_WORD = re.compile(r"[\u05d0-\u05ea]{2,}")
+_FINALS = "ךםןףץ"
+
+
+def _logical_order(text: str) -> str:
+    """Some PDFs keep Hebrew in visual order (each word reversed: "ןסח" for "חסן"). A line whose
+    Hebrew words mostly start with a final letter is turned back, so the search finds them."""
+    lines = []
+    for line in text.split("\n"):
+        words = _HEBREW_WORD.findall(line)
+        starts = sum(1 for w in words if w[0] in _FINALS and w[-1] not in _FINALS)
+        ends = sum(1 for w in words if w[-1] in _FINALS and w[0] not in _FINALS)
+        if starts >= 2 and starts > ends * 2:
+            line = _HEBREW_WORD.sub(lambda m: m.group(0)[::-1], line)
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _pdf(path: Path) -> str:
+    """The text layer of a PDF (a scan without one gives '')."""
+    import logging
+
+    from pypdf import PdfReader
+
+    logging.getLogger("pypdf").setLevel(logging.ERROR)  # broken files are common; not our log
+    reader = PdfReader(str(path), strict=False)
+    if reader.is_encrypted:
+        try:
+            if not reader.decrypt(""):
+                return ""
+        except Exception:
+            return ""
+    parts: list[str] = []
+    total = 0
+    for page in reader.pages[:MAX_PDF_PAGES]:
+        try:
+            t = page.extract_text() or ""
+        except Exception:
+            continue
+        parts.append(t)
+        total += len(t)
+        if total > MAX_CHARS:
+            break
+    return _logical_order("\n".join(parts))
 
 
 def _plain(path: Path) -> str:
@@ -143,6 +216,8 @@ def extract_text(path: Path) -> str:
             text = _docx(path)
         elif suffix == ".doc":
             text = _doc(path)
+        elif suffix == ".pdf":
+            text = _pdf(path)
         elif suffix == ".xlsx":
             text = _xlsx(path)
         elif suffix in (".txt", ".md", ".csv"):

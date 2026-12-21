@@ -215,24 +215,14 @@ def test_old_word_doc_text_is_read():
     ]
 
 
-def test_old_doc_claims_are_found_and_libraries_built_before_are_read_again(tmp_path, monkeypatch):
+def test_old_doc_claims_are_found(tmp_path):
     import shutil
-    import sqlite3
 
     root = tmp_path / "office" / "DOC00020" / "G"
     root.mkdir(parents=True)
     shutil.copy(FIXTURE_DOC, root / "סאלם.doc")
     assert client.put("/hub/library/roots", json={"roots": [str(tmp_path / "office")]}).status_code == 200
-    # A library built by an older version: the .doc listed by name only, without text
-    real = library.extract_text
-    monkeypatch.setattr(library, "extract_text", lambda p: "" if p.suffix == ".doc" else real(p))
     library.refresh(hub_api._summaries, hub_api._matters)
-    with sqlite3.connect(library.db_path()) as conn:
-        conn.execute("DELETE FROM meta WHERE key='text_readers'")
-    assert client.get("/hub/defendants", params={"q": "ברק"}).json()["suggestions"] == []
-
-    monkeypatch.setattr(library, "extract_text", real)
-    library.refresh(hub_api._summaries, hub_api._matters)  # same file, unchanged: read once more
     [s] = client.get("/hub/defendants", params={"q": "ברק כוח אדם"}).json()["suggestions"]
     assert (s["name"], s["id_number"], s["address"]) == ('ברק שירותי כוח אדם בע"מ', "513333333", "שד' הנשיא 10, חיפה")
     assert s["sources"][0]["title"] == "סאלם.doc"

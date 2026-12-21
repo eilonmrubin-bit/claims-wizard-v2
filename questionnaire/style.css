@@ -32,3 +32,19 @@ textarea { min-height: 96px; }
 .loader textarea { min-height: 64px; margin: 8px 0; }
 .loader button { padding: 10px 16px; font: inherit; border-radius: 8px; border: 1px solid var(--ink); cursor: pointer; }
 .status { font-weight: 600; }
+button.wa { background: #1f8f4e; border-color: #1f8f4e; color: #fff; }
+.send-hint { color: inherit; font-weight: 600; }
+.group { margin: 18px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.group h2 { margin: 0 0 4px; font-size: 1.05em; }
+.g-missing { border-inline-start: 5px solid #b0882a; }
+.g-download { border-inline-start: 5px solid #b3261e; }
+.g-drive { border-inline-start: 5px solid #e0b400; }
+.g-done { border-inline-start: 5px solid #1f8f4e; opacity: .85; }
+.group .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.group .row .meta { color: var(--muted); font-size: .9em; flex: 1; }
+.group .row button { padding: 6px 10px; font: inherit; border-radius: 6px; border: 1px solid var(--ink); cursor: pointer; }
+button.link { background: none; border: none !important; padding: 0 !important; font-weight: 600; text-decoration: underline; color: inherit; cursor: pointer; }
+.restart { display: block; margin: 0 0 12px; font-weight: 400; font-size: .9em; }
+.handover { display: block; margin: 12px 0; padding: 10px; border: 1px dashed var(--line); border-radius: 8px; cursor: pointer; }
+.q.asked { background: #fdf3c4; border-radius: 8px; padding: 6px; }
+.g-ask { border-inline-start: 5px solid #e0b400; }

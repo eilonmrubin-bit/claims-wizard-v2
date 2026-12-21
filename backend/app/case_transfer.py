@@ -122,7 +122,7 @@ def _write_case(case_id: str, data: dict[str, Any]) -> None:
     cases.remember_summary(case_file, data)
 
 
-def import_case(content: str, mode: str = "ask") -> ImportResult:
+def import_case(content: str, mode: str = "ask", questionnaire_file: str | None = None) -> ImportResult:
     """Add a received case file to the cases folder.
 
     mode: "ask" (report a conflict), "replace" (overwrite the existing case with the
@@ -134,7 +134,7 @@ def import_case(content: str, mode: str = "ask") -> ImportResult:
     if data is None:
         # An intake questionnaire (pasted WhatsApp message or its file) becomes a new client
         from .questionnaire_import import questionnaire_case
-        data = questionnaire_case(content)
+        data = questionnaire_case(content, questionnaire_file)
     if data is None:
         return ImportResult("invalid", message="הקובץ אינו לקוח של אשף התביעות או שאלון קליטה, או שהוא פגום.")
 

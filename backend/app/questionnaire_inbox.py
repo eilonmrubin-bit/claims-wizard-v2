@@ -72,18 +72,32 @@ def _questionnaire_files(root: Path) -> list[Path]:
     return found[:MAX_ITEMS]
 
 
-def _saved_clients() -> list[tuple[str, str]]:
-    """(ID number, worker name) of every client saved in the wizard."""
+def _saved() -> list[tuple[str, str, str, dict]]:
+    """(case id, ID number, worker name, input) of every client saved in the wizard."""
     clients = []
     for case_id, summary in cases.case_summaries():
         name = _name_key(summary.get("worker_name"))
         try:
             data = json.loads(cases._case_path(case_id).read_text(encoding="utf-8"))
-            personal = (data.get("input") or {}).get("personal_details") or {}
+            input_data = data.get("input") or {}
+            personal = input_data.get("personal_details") or {}
         except (OSError, ValueError, AttributeError):
-            personal = {}
-        clients.append((_digits(personal.get("id_number")), name))
+            input_data, personal = {}, {}
+        clients.append((case_id, _digits(personal.get("id_number")), name, input_data))
     return clients
+
+
+def _saved_clients() -> list[tuple[str, str]]:
+    """(ID number, worker name) of every client saved in the wizard."""
+    return [(id_number, name) for _, id_number, name, _ in _saved()]
+
+
+def _match(id_number: str, name: str, saved: list[tuple[str, str, str, dict]]) -> tuple[str, dict] | None:
+    """The saved client of a questionnaire (same rule as is_known)."""
+    for case_id, client_id, client_name, input_data in saved:
+        if is_known(id_number, name, [(client_id, client_name)]):
+            return case_id, input_data
+    return None
 
 
 def is_known(id_number: str, name: str, clients: list[tuple[str, str]]) -> bool:
@@ -137,7 +151,8 @@ def scan(path: str | None = None) -> dict[str, Any]:
     if not root.is_dir():
         return {"path": folder, "exists": False, "items": []}
 
-    clients = _saved_clients()
+    saved = _saved()
+    clients = [(i, n) for _, i, n, _ in saved]
     lp_clients = _lawpalace_clients()
     items = []
     for file in _questionnaire_files(root):
@@ -154,11 +169,27 @@ def scan(path: str | None = None) -> dict[str, Any]:
             "filled_at": data.get("at") if isinstance(data.get("at"), str) else None,
             "modified": file.stat().st_mtime,
             "staff": bool(data.get("staff")),
+            "handover": bool(data.get("handover")),
+            "missing": len(data.get("missing") or []),
             "in_wizard": is_known(id_number, name, clients),
+            **_sync_state(data, id_number, name, saved),
             "in_lawpalace": in_lawpalace(id_number, name, lp_clients),
         })
     items.sort(key=lambda x: x["modified"], reverse=True)
     return {"path": folder, "exists": True, "items": items}
+
+
+def _sync_state(data: dict, id_number: str, name: str, saved: list) -> dict[str, Any]:
+    """For a questionnaire already taken in: its client, and whether the file has news for it."""
+    from .questionnaire_sync import has_update
+    found = _match(id_number, name, saved)
+    if not found:
+        return {"case_id": None, "update": False, "from_questionnaire": False, "asked": 0}
+    case_id, input_data = found
+    snap = (input_data.get("intake") or {}).get("questionnaire")
+    return {"case_id": case_id, "update": has_update(input_data, data),
+            "from_questionnaire": isinstance(snap, dict),
+            "asked": len(snap.get("asked") or []) if isinstance(snap, dict) else 0}
 
 
 def read_file(relative: str) -> str:
