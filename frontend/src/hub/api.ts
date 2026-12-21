@@ -35,6 +35,20 @@ export interface SearchHit {
   client_id?: string | null;
 }
 
+/** A defendant found in saved clients and earlier claims (suggestion for the form). */
+export interface DefendantSuggestion {
+  name: string | null;
+  id_number: string | null;
+  address: string | null;
+  other_names: string[];
+  other_addresses: string[];
+  count: number;
+  clients: number;
+  claims: number;
+  last_date: string;
+  sources: { kind: 'client' | 'claim'; title: string; date: string; case_id?: string; path?: string; folder?: string }[];
+}
+
 /** Fired on window when the tool list changes (the home screen shows it). */
 export const TOOLS_CHANGED = 'hub-tools-changed';
 
@@ -75,6 +89,10 @@ export const hub = {
   lawpalace: () => call<{ path: string; exists: boolean }>('/hub/lawpalace'),
   saveLawpalace: (path: string) => call<{ path: string; exists: boolean }>('/hub/lawpalace', json('PUT', { path })),
   checkLawpalace: () => call<{ report: string; databases: number; tables: number; doc_folders: number }>('/hub/lawpalace/check', { method: 'POST' }),
+  defendants: (q: string, exclude?: string) =>
+    call<{ suggestions: DefendantSuggestion[] }>(
+      `/hub/defendants?q=${encodeURIComponent(q)}${exclude ? `&exclude=${encodeURIComponent(exclude)}` : ''}`,
+    ).then((r) => r.suggestions),
   pick: (kind: 'folder' | 'program') => call<{ path: string | null }>('/hub/pick', json('POST', { kind })).then((r) => r.path),
 };
 
