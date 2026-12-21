@@ -7,10 +7,7 @@
   "role_paragraphs": 2,
   "veil_sections": 2
  },
- "claim_delay.py": {
-  "delay_kind": 1,
-  "delayed_from": 1
- },
+ "claim_delay.py": {},
  "claim_docx.py": {
   "Builder.allowance_lines": 6,
   "Builder.appendix_refs": 1,

@@ -699,6 +699,10 @@ class Ctx:
         lim = ssot.get("limitation_results") or {}
         self.windows = {w["type_id"]: w for w in lim.get("windows", [])}
         self.per_right_lim = lim.get("per_right", {})
+        self.month_fractions = {
+            t: {tuple(x["month"]): float(x["fraction"]) for x in rows}
+            for t, rows in (lim.get("month_fractions") or {}).items()
+        }
         self.summary = {p["right_id"]: p for p in ssot["claim_summary"]["per_right"]}
         self.pmr_w = self._pmr_weights()
         # Split periods are divided by employed days only, as in the pipeline
@@ -728,6 +732,12 @@ class Ctx:
     def frac(self, start: date, end: date, type_id: str = "general") -> float:
         if type_id == "none":
             return 1.0
+        # A calendar month: its share as the limitation phase computed it (ssot/SKILL.md layer 6)
+        if start.day == 1 and (start.year, start.month) == (end.year, end.month) \
+                and end.day == calendar.monthrange(end.year, end.month)[1]:
+            f = self.month_fractions.get(type_id, {}).get((start.year, start.month))
+            if f is not None:
+                return f
         ws = self.win_start(type_id)
         r = self.filter_period(start, end, Decimal("1"), ws, self.filing, self.employed)
         return float(r.fraction)

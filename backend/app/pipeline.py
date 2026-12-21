@@ -22,6 +22,8 @@ from .ssot import (
     RightLimitationResult,
     PartialMonth,
     LimitationWindow as SSOTLimitationWindow,
+    MonthFraction,
+    WageDelay,
     FreezePeriodApplied,
     TimelineWorkPeriod,
     TimelineSummary,
@@ -68,7 +70,10 @@ from .modules.limitation import (
     GENERAL_LIMITATION,
     VACATION_LIMITATION,
     DEFAULT_WAR_FREEZE,
+    FreezePeriod as LimFreezePeriod,
+    compute_month_fractions,
 )
+from .modules.wage_delay import compute_wage_delay, permit_deduction_months
 from .modules.deductions import apply_all_deductions
 from .modules.summary import compute_summary
 from .modules.monthly_hours import compute_monthly_hours_average
@@ -474,6 +479,49 @@ def _calendar_duration_display(start: date | None, end: date | None) -> str:
     anchor_day = min(start.day, monthrange(anchor_year, anchor_month)[1])
     days = (stop - date(anchor_year, anchor_month, anchor_day)).days
     return _join_duration_parts(months // 12, months % 12, days)
+
+
+def _months_between(first: date, last: date) -> list[tuple[int, int]]:
+    out, y, m = [], first.year, first.month
+    while (y, m) <= (last.year, last.month):
+        out.append((y, m))
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+def _wage_delay_months(ssot: SSOT) -> dict[str, list[tuple[int, int]]]:
+    """Per component that may carry wage-delay compensation: the months with a claimed amount."""
+    rr = ssot.rights_results
+    out: dict[str, list[tuple[int, int]]] = {}
+    for rid in ("overtime", "salary_completion", "seniority_bonus", "family_allowance"):
+        res = getattr(rr, rid, None)
+        out[rid] = [tuple(m.month) for m in (getattr(res, "monthly_breakdown", None) or [])
+                    if m.month and (m.claim_amount or 0) > 0]
+    hol = []
+    for y in (rr.holidays.per_year if rr.holidays else []):
+        for h in y.holidays:
+            g = h.gregorian_date
+            if g and h.entitled and not h.excluded and (h.claim_amount or 0) > 0:
+                hol.append((g.year, g.month))
+    out["holidays"] = hol
+    last = ssot.total_employment.last_day
+    out["unpaid_wages"] = [(last.year, last.month)] if last else []
+    cd = ssot.input.claim_document
+    pd = (cd.permit_deduction if cd else None) or {}
+    def ym(v):
+        try:
+            y, m = str(v)[:7].split("-")
+            return int(y), int(m)
+        except (ValueError, AttributeError):
+            return None
+    try:
+        amount = max(0.0, float(pd.get("monthly_amount") or 0))
+    except (TypeError, ValueError):
+        amount = 0.0
+    out["unlawful_deductions"] = permit_deduction_months(
+        [(ep.start, ep.end) for ep in ssot.input.employment_periods if ep.start and ep.end],
+        amount, ym(pd.get("start")), ym(pd.get("end")))
+    return out
 
 
 def _month_claim_share(ssot: SSOT, filing_date):
@@ -1950,6 +1998,26 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 excluded_days_vacation=excluded_days_vacation,
                 total_freeze_days=total_freeze_days,
             )
+
+            # Each month's share in the claim period, per limitation type, and the wage-delay
+            # window (ssot/SKILL.md layer 6, user 21.12.2026: exports only read them)
+            if employment_start and employment_end:
+                months = _months_between(employment_start, employment_end)
+                ssot.limitation_results.month_fractions = {
+                    w.type_id: [MonthFraction(month=m, fraction=f) for m, f in compute_month_fractions(
+                        months, w.effective_window_start, filing_date, employed_ranges)]
+                    for w in ssot.limitation_results.windows if w.effective_window_start
+                }
+            delay = compute_wage_delay(
+                filing_date,
+                [LimFreezePeriod(id=f"f{i}", name=fp.name or "", start_date=fp.start_date, end_date=fp.end_date)
+                 for i, fp in enumerate(ssot.limitation_results.timeline_data.freeze_periods)
+                 if fp.start_date and fp.end_date],
+                ssot.total_employment.last_day,
+                _wage_delay_months(ssot),
+            )
+            ssot.limitation_results.wage_delay = WageDelay(window_start=delay.window_start,
+                                                           per_right=delay.per_right)
 
         # Step 2: Deductions
         rights_amounts = {}
