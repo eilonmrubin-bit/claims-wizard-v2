@@ -340,6 +340,8 @@
     var payload = { q: 1, lang: lang, staff: staff, at: new Date().toISOString(), a: collected(),
       missing: missingRequired().map(function (q) { return q.id; }) };
     if (handover) payload.handover = 'lawyer';
+    var rec = staff && current && records[current];
+    if (rec && rec.sleep) payload.sleep = rec.sleep;  // the wizard lists it as asleep too
     return 'שאלון קליטה\n' + (handover ? HANDOVER + '\n' : '') + summary('he') + '\n\n#שאלון:' + b64url(JSON.stringify(payload));
   }
 
@@ -472,19 +474,24 @@
     return n;
   }
   // what is left to do with a record: missing answers / download / Drive / nothing
+  var STALE_DAYS = 7;
+  function daysSince(iso) { var d = new Date(iso); return isNaN(d) ? 0 : Math.floor((Date.now() - d) / 86400000); }
   function stateOf(r) {
+    if (r.sleep) return 'sleep';
     if (r.ask && r.ask.length && (!r.downloaded || r.downloaded < r.askAt)) return 'ask';
-    if (missingOf(r.answers) && !r.handover) return 'missing';
+    if (missingOf(r.answers) && !r.handover) return daysSince(r.updated) >= STALE_DAYS ? 'stale' : 'missing';
     if (!r.downloaded || r.updated > r.downloaded) return 'download';
     if (!r.drive) return 'drive';
     return 'done';
   }
   var GROUPS = [
     ['ask', 'בקשות השלמה מחנוך', 'חנוך ביקש להשלים את השאלות המסומנות. אחרי ההשלמה: "הורדת קובץ" והעלאה לתיקיית הלקוח בדרייב.'],
+    ['stale', 'ממתינים זמן רב', 'חסרות תשובות, והשאלון לא עודכן ' + STALE_DAYS + ' ימים או יותר. כדאי להתקשר ללקוח, או להרדים את השאלון עד שיביא את מה שחסר.'],
     ['missing', 'ממתינים להשלמה', 'חסרות תשובות לשאלות חובה.'],
     ['download', 'הושלמו ולא הורדו', 'יש ללחוץ "הורדת קובץ" בסוף השאלון.'],
     ['drive', 'הורדו ולא סומן שהועלו לדרייב', 'ההעלאה לדרייב לא אוטומטית. הקובץ נמצא בתיקיית ההורדות (בטלפון: "הורדות" או "קבצים"). פותחים את Google Drive, נכנסים לתיקיית הלקוח בתיקיית הקליטה (אין? יוצרים תיקייה בשם הלקוח), לוחצים + ואז "העלאה" ובוחרים את הקובץ. רק אחרי זה לוחצים "העליתי בעצמי לדרייב".'],
-    ['done', 'הועלו לדרייב', '']
+    ['done', 'הועלו לדרייב', ''],
+    ['sleep', 'מורדמים', 'ממתינים שהלקוח יביא פרטים חסרים. כשהלקוח מביא אותם: "הערה מהשינה", השלמה, "הורדת קובץ" והעלאה לדרייב.']
   ];
   function fmt(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('he-IL'); }
   function renderList() {
@@ -506,7 +513,9 @@
         var a = r.answers || {};
         var name = a.full_name || 'ללא שם';
         var info = [a.id_number ? 'ת"ז ' + a.id_number : '', 'עודכן ' + fmt(r.updated)];
-        if (g[0] === 'missing') info.unshift('חסרות ' + missingOf(a) + ' תשובות');
+        if (g[0] === 'missing' || g[0] === 'stale') info.unshift('חסרות ' + missingOf(a) + ' תשובות');
+        if (g[0] === 'stale') info.unshift('ממתין ' + daysSince(r.updated) + ' ימים');
+        if (g[0] === 'sleep') info.unshift('הורדם ' + fmt(r.sleep.at) + (r.sleep.reason ? ': ' + r.sleep.reason : ''));
         if (r.handover) info.unshift('להעברה לחנוך');
         if (g[0] === 'ask') info.unshift(r.ask.length + ' שאלות להשלמה' + (r.note ? ': ' + r.note : ''));
         if (r.downloaded) info.push('הורד ' + fmt(r.downloaded));
@@ -515,7 +524,25 @@
           el('button', { type: 'button', 'class': 'link', text: name, on: { click: function () { open(r.id); } } }),
           el('span', { 'class': 'meta', text: info.filter(Boolean).join(' · ') })
         ]);
-        if (g[0] === 'missing') {
+        if (g[0] === 'missing' || g[0] === 'stale') {
+          var sleepBox = el('span', { 'class': 'sleep-box' });
+          sleepBox.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'הרדמה', on: { click: function () {
+            var reason = el('input', { type: 'text', placeholder: 'למה מחכים? למשל: ח"פ של המעסיק', 'aria-label': 'למה מחכים' });
+            sleepBox.innerHTML = '';
+            sleepBox.appendChild(reason);
+            sleepBox.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'אישור', on: { click: function () {
+              r.sleep = { at: new Date().toISOString(), reason: reason.value.trim() }; storeList(); render();
+            } } }));
+            reason.focus();
+          } } }));
+          row.appendChild(sleepBox);
+        }
+        if (g[0] === 'sleep') {
+          row.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'הערה מהשינה', on: { click: function () {
+            delete r.sleep; storeList(); render();
+          } } }));
+        }
+        if (g[0] === 'missing' || g[0] === 'stale') {
           row.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'העברה לחנוך', on: { click: function () {
             r.handover = true; storeList(); open(r.id); finishNow();
           } } }));

@@ -387,3 +387,40 @@ def test_staffer_update_status_file_and_request_to_complete(inbox, monkeypatch):
     # a claim exported for the client: the date goes to the status file
     questionnaire_sync.claim_prepared(cases.load_case(case_id).input)
     assert "כתב תביעה הוכן" in status.read_text(encoding="utf-8")
+
+
+def test_ready_stale_and_asleep_questionnaires(inbox):
+    """User 21.12.2026: signal a questionnaire ready for preparing the claim (no missing answer,
+    no red flag), warn about an incomplete one waiting long, and put one to sleep until the client
+    brings what is missing; new answers wake it."""
+    from app import questionnaire_sync
+    api = TestClient(app)
+    api.put("/questionnaires/inbox", json={"path": str(inbox)})
+    items = {i["name"]: i for i in api.get("/questionnaires/inbox").json()["items"]}
+    full, partial = items["פלוני אלמוני בן דוגמה"], items["לקוח אחר"]
+    assert full["ready"] is True and full["blocking"] == [] and not full["stale"]
+    assert partial["ready"] is False and partial["blocking"]          # no employer ID, no dates
+    assert partial["stale"] is True and partial["waiting_days"] >= 7  # completed 5.10.2025
+
+    out = api.post("/questionnaires/inbox/sleep", json={"file": partial["file"], "reason": "זיהוי הנתבע"}).json()
+    assert out["asleep"]["reason"] == "זיהוי הנתבע"
+    partial = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
+    assert partial["asleep"]["reason"] == "זיהוי הנתבע" and partial["stale"] is False
+    status = inbox / "לקוח אחר" / questionnaire_sync.STATUS_FILE
+    assert "מורדם באשף" in status.read_text(encoding="utf-8")
+
+    # the client brought the employer's ID: the questionnaire wakes by itself
+    (inbox / "לקוח אחר" / "לקוח אחר - שאלון קליטה.txt").write_text(
+        message({"full_name": "לקוח אחר", "employer_id": "510000000"}), encoding="utf-8")
+    partial = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
+    assert partial["asleep"] is None and partial["woke"] is True
+
+    api.post("/questionnaires/inbox/sleep", json={"file": partial["file"], "wake": True})
+    partial = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
+    assert partial["asleep"] is None and partial["woke"] is False
+
+
+def test_staffer_sleep_in_her_file_is_shown():
+    from app.questionnaire_waiting import sleep_of
+    assert sleep_of("x.txt", {"a": {}, "sleep": {"at": "2026-12-21T10:00:00Z", "reason": "תלושים"}}) == {
+        "at": "2026-12-21", "reason": "תלושים", "by": "staff"}
