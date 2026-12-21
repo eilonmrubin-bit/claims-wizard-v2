@@ -78,19 +78,21 @@ def credit_points_source(personal: dict, residency: str) -> str:
     status = _status(personal, residency)
     base = "סעיפים 34, 36 ו-36א לפקודת מס הכנסה"
     if status in ("foreign_care", "foreign_other", "no_permit") or (status == "manual" and residency != "resident"):
-        return (base + "; סעיף 48א לפקודה; תקנות 2 ו-3 לתקנות מס הכנסה (זיכויים לעובד זר), התשע\"ה-2014 "
-                "(נוסחן המלא בלשונית \"מקורות לגילום\")")
+        return (base + "; סעיף 48א לפקודה; תקנות 2 ו-3 לתקנות מס הכנסה (זיכויים לעובד זר), התשע\"ה-2014")
     if status == "palestinian":
-        return (base + "; סעיף 1 לצו מס הכנסה (זיכויים לתושבי האזור), התשנ\"ה-1995 (נוסחו המלא בלשונית "
-                "\"מקורות לגילום\")")
-    return base + " (נוסחם המלא בלשונית \"מקורות לגילום\")"
+        return (base + "; סעיף 1 לצו מס הכנסה (זיכויים לתושבי האזור), התשנ\"ה-1995")
+    return base
 
 
 def credit_acts(personal: dict, residency: str) -> list[str]:
-    """The provisions on credit points to copy into the sources tab (keys of legislation.json)."""
+    """The credit-point instruments to attach besides the Ordinance (keys of legislation.json)."""
     status = _status(personal, residency)
     if status in ("foreign_care", "foreign_other", "no_permit") or (status == "manual" and residency != "resident"):
-        return ["ordinance_credits", "ordinance_48a", "fw_regs"]
+        return ["fw_regs", "fw_regs_2017"]
     if status == "palestinian":
-        return ["ordinance_credits", "area_order"]
-    return ["ordinance_credits"]
+        return ["area_order"]
+    return []
+
+
+def is_foreign(personal: dict, residency: str) -> bool:
+    return "fw_regs" in credit_acts(personal, residency)
