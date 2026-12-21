@@ -321,6 +321,19 @@ from pathlib import Path  # noqa: E402
 DATA = Path(__file__).parent / "data" / "hub"
 
 
+def test_text_readers_are_installed():
+    """The .doc and PDF readers need olefile and pypdf (pyproject.toml). When they are missing
+    the reader gives '' and the documents are found by name only, so check them first, with a
+    clear message (21.12.2026: an environment without "poetry install" failed only on .doc)."""
+    import importlib
+
+    for module in ("olefile", "pypdf"):
+        try:
+            importlib.import_module(module)
+        except ImportError:
+            pytest.fail(f"{module} is not installed: run 'poetry install' in backend/")
+
+
 def test_text_extract_old_word_and_pdf():
     assert extract_text(DATA / "תצהיר-ישן.doc") == "תצהיר עדות ראשית של התובע\nהתובע עבד כטייח אצל הנתבעת\n"
     assert extract_text(DATA / "english.doc") == "Plain English only file\nsecond line\n"
