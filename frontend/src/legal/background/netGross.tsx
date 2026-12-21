@@ -12,6 +12,7 @@ export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
   {
     id: 'agreement',
     title: 'הסכמה על נטו',
+    gist: 'הסכמה על שכר נטו חוקית: המעסיק נושא בנטל המס ובתשלומי החובה, ומי שטוען להסכמה כזו צריך להוכיח אותה.',
     body: (
       <>
         <p>
@@ -37,6 +38,7 @@ export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
   {
     id: 'real-time',
     title: 'ברוטו בזמן אמת',
+    gist: 'שכר נטו מומר לברוטו לפי שיעורי המס שחלו בכל תקופה ("בזמן אמת"), ופיצוי נפסק בערכי ברוטו.',
     body: (
       <>
         <p>
@@ -58,6 +60,7 @@ export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
   {
     id: 'mechanism',
     title: 'חישוב הברוטו',
+    gist: 'הברוטו הוא השכר שממנו, אחרי כל הניכויים, נותר בדיוק הנטו; המס מחושב לפי מדרגות המס ונקודות הזיכוי ולא במקדם קבוע.',
     body: (
       <>
         <p>
@@ -81,6 +84,7 @@ export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
   {
     id: 'credit-points',
     title: 'נקודות זיכוי',
+    gist: 'נקודות הזיכוי בגילום תלויות במעמד העובד: עובד זר בענף שאינו סיעוד מקבל נקודה אחת (עובדת נקודה וחצי), ותושב האזור כתושב ישראל.',
     body: (
       <>
         <p>
@@ -102,6 +106,7 @@ export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
   {
     id: 'pension',
     title: 'פנסיית העובד',
+    gist: 'אם חלק העובד בפנסיה נכלל בנטו נקבע לפי ההסכם; בלי הסכם בכתב הנטל על המעסיק.',
     body: (
       <>
         <p>
@@ -124,6 +129,7 @@ export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
   {
     id: 'fixed-rate',
     title: 'שיעור קבוע',
+    gist: 'אין פסק דין שאימץ תוספת קבועה (10%, 12% או 15%); הברוטו נגזר מתלושים או מתחשיב.',
     body: (
       <>
         <p>
@@ -147,6 +153,7 @@ export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
   {
     id: 'no-calc',
     title: 'בלי תחשיב',
+    gist: 'בלי תחשיב ברוטו, בתי הדין חישבו לפי הנטו, פסקו בנטו או דחו את טענת הברוטו.',
     body: (
       <>
         <p>כשהעובד לא הציג תחשיב לשכר הברוטו, בתי הדין נהגו באחת משלוש דרכים:</p>
@@ -170,6 +177,7 @@ export const NET_GROSS_BACKGROUND: BackgroundSection[] = [
   {
     id: 'calc-evidence',
     title: 'הוכחת התחשיב',
+    gist: 'אין צורך בחוות דעת רואה חשבון: תחשיב מפורט של העובד מתקבל, וצילום מחשבון בלי נתונים נדחה.',
     body: (
       <>
         <p>
