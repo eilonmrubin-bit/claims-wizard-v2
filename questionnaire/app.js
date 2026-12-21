@@ -12,7 +12,8 @@
 (function () {
   'use strict';
   var params = new URLSearchParams(location.search);
-  var staff = params.get('staff') === '1';
+  // the office's offline copy (build_offline.py) opens in staff mode with the questions inlined
+  var staff = params.get('staff') === '1' || window.QUESTIONNAIRE_STAFF === true;
   var lang = params.get('lang') === 'he' || (staff && params.get('lang') !== 'ar') ? 'he' : 'ar';
   var to = (params.get('to') || '').replace(/\D/g, '');
   var drive = /^https:\/\/script\.google\.com\//.test(params.get('drive') || '') ? params.get('drive') : '';
@@ -263,7 +264,7 @@
     var dl = el('button', { type: 'button', 'class': 'secondary', text: t.download });
     dl.addEventListener('click', function () {
       var a = el('a', { href: URL.createObjectURL(new Blob([msg], { type: 'text/plain;charset=utf-8' })),
-        download: (answers.full_name || 'שאלון') + ' - שאלון.txt' });
+        download: (answers.full_name || 'שאלון') + ' - שאלון קליטה.txt' });  // the name the wizard's inbox reads
       document.body.appendChild(a); a.click(); a.remove();
     });
     var buttons = [];
@@ -313,7 +314,8 @@
     app.appendChild(el('div', { 'class': 'nav' }, [nav]));
   }
 
-  fetch('questions.json').then(function (r) { return r.json(); }).then(function (d) {
+  (window.QUESTIONNAIRE_DATA ? Promise.resolve(window.QUESTIONNAIRE_DATA)
+    : fetch('questions.json').then(function (r) { return r.json(); })).then(function (d) {
     sections = d.sections;
     document.title = t.title;
     render();
