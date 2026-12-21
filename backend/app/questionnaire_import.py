@@ -191,6 +191,16 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
         flag("מי ששילם את השכר אינו מי שאצלו עבד. לבדוק חברת כוח אדם ונתבעים נוספים.")
     if a.get("ot_premium_paid") is True:
         flag("הלקוח אומר שקיבל תוספת על שעות נוספות. לבדוק כמה שולם ולנכות זאת מהתביעה.")
+    if a.get("permit_deducted") is True:
+        amount = _number(a, "permit_deduction_amount")
+        def shown(key: str) -> str | None:
+            m = _month(a, key, last_day=False)
+            return m.strftime("%m.%Y") if m else None
+        frm = shown("permit_deduction_from") or "תחילת העבודה (לא צוין)"
+        to = shown("permit_deduction_to") or "סוף העבודה"
+        amount_txt = f"{amount:,.2f} ₪ לחודש" if amount else "סכום לא צוין"
+        flag(f"המעסיק ניכה משכר העובד את עלות היתר העבודה: {amount_txt}, מ-{frm} עד {to}. "
+             "זה ניכוי שלא כדין: להוסיף עילה \"השלמת שכר - ניכויים שלא כדין\".")
     if a.get("intermediary") is True:
         flag("בין העובד למעסיק בפועל עמד קבלן או חברת כוח אדם. לבדוק נתבעים נוספים (חברת כוח אדם, חברת משתמש).")
 
@@ -292,6 +302,18 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
         claim["job_title"] = a["job_title"].strip()
     if a.get("work_permit") in PERMITS:
         claim["work_permit"] = a["work_permit"]
+    # Permit cost deducted from wages: the "השלמת שכר - ניכויים שלא כדין" cause (user, 21.12.2026).
+    # Shape agreed with the claim-wording thread: {monthly_amount, start "YYYY-MM", end "YYYY-MM"},
+    # period inclusive; an empty bound = the employment's first / last month.
+    if a.get("permit_deducted") is True and claim.get("work_permit") != "without":
+        amount = _number(a, "permit_deduction_amount")
+        d_from = _month(a, "permit_deduction_from", last_day=False) or start
+        d_to = _month(a, "permit_deduction_to", last_day=False) or end
+        if amount and amount > 0 and d_from and d_to and d_from <= d_to:
+            claim["permit_deduction"] = {"monthly_amount": amount, "start": d_from.strftime("%Y-%m"),
+                                         "end": d_to.strftime("%Y-%m")}
+        else:
+            flag("חסר סכום או תקופה לניכוי עלות ההיתר. להשלים בטופס.")
     if claim.get("work_permit") == "without":
         claim["payslips"] = "none"
     elif a.get("payslips") in PAYSLIPS:
