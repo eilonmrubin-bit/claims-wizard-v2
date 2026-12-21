@@ -18,6 +18,8 @@
   var to = (params.get('to') || '').replace(/\D/g, '');
   var drive = /^https:\/\/script\.google\.com\//.test(params.get('drive') || '') ? params.get('drive') : '';
   var key = params.get('key') || '';
+  // the client's offline copy (build_offline.py --send): WhatsApp numbers to send to, one after another
+  var sendTo = (window.QUESTIONNAIRE_SEND || []).filter(function (r) { return /^\d{8,15}$/.test(r.to); });
   var STORE = 'intake-questionnaire-v1';
 
   var UI = {
@@ -29,6 +31,9 @@
       sendFailed: 'ما وصلت. جرّب كمان مرة، أو اضغط "نسخ الأجوبة" وابعتها للمكتب.',
       doneTextDrive: 'اضغط على الزر لإرسال الأجوبة للمكتب.',
       doneTextPick: 'اضغط على الزر، رح يفتح الواتساب. اختار محادثة المكتب واضغط إرسال.',
+      sendHint: 'بآخر الاستبيان اضغط على الزر الأخضر، والأجوبة بتنبعت للمكتب بالواتساب.',
+      sendSeq: 'اضغط على الأزرار الخضرا واحد ورا التاني. كل زر بيفتح الواتساب والأجوبة مكتوبة، وانت بس اضغط إرسال.',
+      sendTo: 'إرسال لـ', sentTo: 'تم الإرسال لـ', allSent: 'شكراً إلك. الأجوبة وصلت للمكتب، ورح نتواصل معك.',
       other: 'עברית', days: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'] },
     he: { title: 'שאלון קליטה', intro: 'השאלות קצרות. ענה על מה שאתה יודע, ומה שלא ידוע אפשר להשאיר ריק.',
       next: 'הבא', back: 'חזרה', yes: 'כן', no: 'לא', required: 'יש לענות על השאלה הזו',
@@ -38,6 +43,9 @@
       sendFailed: 'השליחה נכשלה. נסה שוב, או לחץ "העתקת התשובות" ושלח למשרד.',
       doneTextDrive: 'לחץ על הכפתור כדי לשלוח את התשובות למשרד.',
       doneTextPick: 'לחץ על הכפתור, הוואטסאפ ייפתח. בחר את השיחה עם המשרד ולחץ שליחה.',
+      sendHint: 'בסוף השאלון לחץ על הכפתור הירוק, והתשובות יישלחו למשרד בוואטסאפ.',
+      sendSeq: 'לחץ על הכפתורים הירוקים בזה אחר זה. כל כפתור פותח וואטסאפ עם התשובות, ונשאר רק ללחוץ שליחה.',
+      sendTo: 'שליחה ל', sentTo: 'נשלח ל', allSent: 'תודה. התשובות הגיעו למשרד, ונחזור אליך.',
       load: 'טעינת שאלון שהלקוח מילא', loadHint: 'הדבק כאן את תוכן קובץ השאלון מהדרייב',
       loadOk: 'טעינה', loadBad: 'לא נמצא שאלון בטקסט שהודבק.',
       other: 'العربية', days: ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'] }
@@ -153,7 +161,8 @@
     return [
       el('a', { 'class': 'lang', href: '?' + switchTo.toString(), text: t.other, lang: lang === 'ar' ? 'he' : 'ar' }),
       el('h1', { text: t.title }),
-      el('p', { 'class': 'intro', text: t.intro })
+      el('p', { 'class': 'intro', text: t.intro }),
+      sendTo.length && !staff ? el('p', { 'class': 'intro send-hint', text: t.sendHint }) : el('span', {})
     ];
   }
 
@@ -282,6 +291,7 @@
     });
     var buttons = [];
     var status = el('p', { 'class': 'status' });
+    if (sendTo.length && !staff) return sendSequence(msg, copyBtn);
     if (drive && key) {
       var driveBtn = el('button', { type: 'button', 'class': 'primary', text: t.saveDrive });
       driveBtn.addEventListener('click', function () { sendToDrive(msg, driveBtn, status); });
@@ -301,6 +311,38 @@
       el('p', { text: drive && key ? t.doneTextDrive : (to ? t.doneText : (staff ? '' : t.doneTextPick)) }),
       el('div', { 'class': 'send' }, buttons),
       status,
+      el('div', { 'class': 'summary', text: summary(lang) })
+    ];
+  }
+
+  // one WhatsApp button per office number, shown one after another; the page stays open
+  function sendSequence(msg, copyBtn) {
+    var status = el('p', { 'class': 'status' });
+    var box = el('div', { 'class': 'send' });
+    var i = 0;
+    function show() {
+      box.innerHTML = '';
+      sendTo.forEach(function (r, n) {
+        var name = r[lang] || r.ar || '';
+        if (n < i) box.appendChild(el('p', { 'class': 'status', text: '✓ ' + t.sentTo + name }));
+      });
+      if (i < sendTo.length) {
+        var r = sendTo[i];
+        box.appendChild(el('button', { type: 'button', 'class': 'primary wa', text: t.sendTo + (r[lang] || r.ar || ''), on: { click: function () {
+          window.open('https://wa.me/' + r.to + '?text=' + encodeURIComponent(msg), '_blank');
+          i += 1; show();
+        } } }));
+      } else {
+        status.textContent = t.allSent;
+      }
+    }
+    show();
+    return [
+      el('h2', { text: t.doneTitle }),
+      el('p', { text: t.sendSeq }),
+      box,
+      status,
+      el('div', { 'class': 'send' }, [copyBtn]),
       el('div', { 'class': 'summary', text: summary(lang) })
     ];
   }
