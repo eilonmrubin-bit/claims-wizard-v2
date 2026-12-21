@@ -19,7 +19,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from .. import __version__, cases, matters
 from . import HUB_API_VERSION, access, defendants, lawpalace, library, shared_settings, tools
 from .jsonfile import write_json
-from .paths import DISCOVERY_FILE, LIBRARY_FILE, SETTINGS_FILE, TOOLS_FILE, hub_dir, hub_file
+from .paths import DISCOVERY_FILE, LIBRARY_FILE, TOOLS_FILE, hub_dir, hub_file
 
 router = APIRouter(prefix="/hub", tags=["hub"])
 

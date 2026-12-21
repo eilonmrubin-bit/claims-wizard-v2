@@ -323,5 +323,3 @@ def _rich(text: str, emph: tuple, bold: bool):
     return CellRichText(blocks)
 
 
-def source_rich(text: str, font):
-    return CellRichText([TextBlock(font, "מקור: " + text)])
