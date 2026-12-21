@@ -3010,16 +3010,27 @@ class Builder(PeriodSections, FrameworkSections):
             new.append(self.heading('אש"ל:'))
             ma = c.rr.get("meal_allowance") or {}
             nights: dict[float, float] = OrderedDict()
+            months: dict[float, list] = {}
             for m in sorted(ma.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
                 rate = float(m.get("nightly_rate") or 0)
                 n = c.month_units("meal_allowance", m["month"], float(m.get("nights") or 0))
                 if n > 0:
                     nights[rate] = nights.get(rate, 0.0) + n
+                    months.setdefault(rate, []).append(m["month"])
             new += self.lodging_lines()
-            rates = ", ".join(f"{money(x)} ₪" for x in nights)
-            new.append(self.item(f'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך {rates} לכל לילה שבו לן, וסה"כ:'))
+            several = len(nights) > 1
+            if several:
+                # Several Treasury rates in the claim period (תקשי"ר 26.231): one line per rate period
+                new.append(self.item('בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל לכל לילה שבו לן, לפי שיעורי '
+                                     'קצובת הכלכלה בשירות המדינה בכל תקופה, וסה"כ:'))
+            else:
+                rates = ", ".join(f"{money(x)} ₪" for x in nights)
+                new.append(self.item(f'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך {rates} לכל לילה שבו לן, וסה"כ:'))
             # whole nights from the calc; the claim still says "כ-" (user 09.12.2026)
-            new += [self.calc_line(f"כ-{num(n)} לילות * {money(rate)} ₪ = {money(n * rate)} ₪") for rate, n in nights.items()]
+            for rate, n in nights.items():
+                ms = months[rate]
+                span = (ym(ms[0]) if ms[0] == ms[-1] else f"{ym(ms[0])}–{ym(ms[-1])}") + ": " if several else ""
+                new.append(self.calc_line(f"{span}כ-{num(n)} לילות * {money(rate)} ₪ = {money(n * rate)} ₪"))
             # Construction order 2025: actual expense, receipts, written demand within 6 months
             # (user decision 11.12.2026: the rate stays, a yellow note for the lawyer)
             if any(tuple(m["month"]) >= (2025, 4) and float(m.get("nights") or 0) > 0

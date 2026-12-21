@@ -41,25 +41,54 @@ description: |
 
 ## 2. Rates
 
-| Effective date | Rate per night |
-|----------------|---------------|
-| 1948-01-01     | 124.20 ₪      |
-| 2017-06-01     | 143.50 ₪      |
+The construction order (2015 §47(א)) entitles a worker who must sleep away from home to
+breakfast, lunch, dinner and a night meal, or to their value **per the meal rates of the civil
+service (תקשי"ר)**. The תקשי"ר itself (ch. 26, §26.231) names no amounts: "תעריפי קצובת כלכלה,
+יעודכנו ויפורסמו מעת לעת על-ידי הממונה על השכר והסכמי עבודה במשרד האוצר". So the nightly rate =
+the sum of the 4 meals ("אש"ל ארוחות") in the Wage Commissioner's circulars.
+(User decision 21.12.2026, replacing the former 124.20 / 143.50 table: 143.50 matched no circular.)
+
+| Effective date | Breakfast | Lunch | Dinner | Night | Rate per night | Circular |
+|---|---|---|---|---|---|---|
+| 2013-06-01 | 18.00 | 52.00 | 23.00 | 23.00 | 116.00 ₪ | (previous column of 2017-1-34) |
+| 2017-06-01 | 19.30 | 55.70 | 24.60 | 24.60 | 124.20 ₪ | 2017-1-34, 05.07.2017 |
+| 2021-07-01 | 20.70 | 59.60 | 26.30 | 26.30 | 132.90 ₪ | 2021-3-13, 13.10.2021 |
+| 2022-10-01 | 22.20 | 64.00 | 28.30 | 28.30 | 142.80 ₪ | 2023-1-3, 02.01.2023 |
+| 2024-09-01 | 23.80 | 68.60 | 30.30 | 30.30 | 153.00 ₪ | 2024-1-29, 18.09.2024 |
+
+Rates before 1.6.2013 were not located; the CSV applies 116.00 to earlier dates (effective
+1948-01-01 row). Every circular lists the previous rate beside the new one, so adjacent
+periods are cross-checked. No later update found as of 21.12.2026.
 
 Static data file: `data/meal_allowance/construction.csv`
 
 ```csv
 effective_date,nightly_amount
-1948-01-01,124.20
-2017-06-01,143.50
+1948-01-01,116.00
+2017-06-01,124.20
+2021-07-01,132.90
+2022-10-01,142.80
+2024-09-01,153.00
 ```
 
 Rate lookup: `get_meal_allowance_rate(date) → Decimal`
 Use the rate effective at the **first day of the lodging period** within each month.
-If rate changes mid-month, split that month into two segments.
+All rate changes fall on the 1st of a month; if one ever falls mid-month, split that month.
+
+### Yearly update (user, 21.12.2026)
+In every update session (legal review, docs/legal-review/CHECKLIST.md): look for a new Wage
+Commissioner circular "קצובת אש"ל - עדכון" (sources: hozrimsachar.mof.gov.il, gov.il, payroll
+publishers that copy the circulars). A new circular → new CSV row + its copy in
+`data/official_sources/` (group תקשי"ר) + a test row in `test_official_meal_rates`.
+Rates are updated after a change in the CBS restaurant-meals index (120430).
+
+### Claim wording when the rate changed in the claim period
+One rate → "בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך X ₪ לכל לילה שבו לן, וסה"כ:" + one line.
+Several rates → "בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל לכל לילה שבו לן, לפי שיעורי קצובת
+הכלכלה בשירות המדינה בכל תקופה, וסה"כ:" + one line per rate: "MM/YYYY–MM/YYYY: כ-N לילות * X ₪ = Y ₪".
 
 ### Construction order 2025 — receipts note (user decision, 11.12.2026)
-The 2017 Treasury meal rates (143.50) are the latest found (Nevo AI, 11.12.2026). The 2025 construction extension order (Y.P. 13286, 18.3.2025, in force 1.4.2025) §16 makes אש"ל depend on an actual expense, receipts and a written demand within 6 months. The calculation does NOT change. When any month from 04.2025 has nights:
+The 2025 construction extension order (Y.P. 13286, 18.3.2025, in force 1.4.2025) §16 makes אש"ל depend on an actual expense, receipts and a written demand within 6 months. The calculation does NOT change. When any month from 04.2025 has nights:
 - Results: an info note under the אש"ל card.
 - Claim: a yellow placeholder line after the calculation: "[לבדוק: צו ההרחבה בענף הבנייה משנת 2025 (סעיף 16) מתנה את תשלום האש"ל, מיום 1.4.2025, בהוצאה בפועל, בקבלות ובדרישה בכתב בתוך 6 חודשים]".
 
@@ -438,7 +467,7 @@ No changes needed — module signature and pipeline wiring are unchanged from or
 
 ## 12. Edge Cases
 
-1. **Lodging period spans rate change (2017-06-01):** Split June 2017 into two segments.
+1. **Lodging period spans a rate change:** changes fall on the 1st of a month, so months do not split.
 2. **Partial month at employment boundary:** Pro-rate using fractional weeks / days, then whole nights per Step 1b.
 3. **VisitGroup with count = 0:** Invalid — reject in validation; skip in module.
 4. **Lodging period extends beyond employment end:** Clip to employment end.
@@ -459,10 +488,10 @@ No changes needed — module signature and pipeline wiring are unchanged from or
 ```
 employment: 2024-01-01 - 2024-12-31
 lodging: weekly, visit_groups: [{nights_per_visit:4, count:1}]
-total_nights=4, total_visits=1, rate=143.5
+total_nights=4, total_visits=1, rate=142.80 (Jan-Aug), 153.00 (Sep-Dec)
 
 grand_total_nights ~= 208
-grand_total_value  ~= 29,848
+grand_total_value  ~= 140 x 142.80 + 68 x 153.00
 travel_days/week = work_days + 1 - 4
 ```
 
@@ -472,9 +501,9 @@ travel_days/week = work_days + 1 - 4
 employment: 2017-01-01 - 2017-12-31
 lodging: weekly, visit_groups: [{nights_per_visit:4, count:1}]
 
-Jan-May 2017 (~21 weeks): 21 x 4 x 124.2 = 10,432.8
-Jun-Dec 2017 (~31 weeks): 31 x 4 x 143.5 = 17,794
-Total ~= 28,226.8
+Jan-May 2017 (~21 weeks): 21 x 4 x 116.00 = 9,744
+Jun-Dec 2017 (~31 weeks): 31 x 4 x 124.20 = 15,400.8
+Total ~= 25,144.8
 ```
 
 ### Case 3 — Monthly, multiple visit groups
@@ -485,9 +514,9 @@ lodging: monthly, visit_groups: [
   {nights_per_visit:14, count:1},
   {nights_per_visit:1,  count:6},
 ]
-total_nights=20, total_visits=7, rate=143.5
+total_nights=20, total_visits=7, rate=142.80
 
-meal_allowance: 12 x 20 x 143.5 = 34,440
+meal_allowance: 12 x 20 x 142.80 = 34,272
 travel (work_days=22/month): 22 + 7 - 20 = 9 travel days/month
 ```
 

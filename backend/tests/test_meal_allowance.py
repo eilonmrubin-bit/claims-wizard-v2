@@ -402,3 +402,38 @@ class TestPatternTypeNone:
         # No active periods = not entitled
         assert result.entitled is False
         assert result.not_entitled_reason == "no_lodging_input"
+
+
+# =============================================================================
+# Official rates (user approval 21.12.2026): sum of the 4 meals in the
+# Wage Commissioner's circulars, per תקשי"ר 26.231
+# =============================================================================
+
+@pytest.mark.parametrize("day,rate", [
+    (date(2017, 5, 31), "116.00"),   # 18.00 + 52.00 + 23.00 + 23.00 (from 1.6.2013)
+    (date(2017, 6, 1), "124.20"),    # 19.30 + 55.70 + 24.60 + 24.60 (circular 2017-1-34)
+    (date(2021, 6, 30), "124.20"),
+    (date(2021, 7, 1), "132.90"),    # 20.70 + 59.60 + 26.30 + 26.30 (circular 2021-3-13)
+    (date(2022, 10, 1), "142.80"),   # 22.20 + 64.00 + 28.30 + 28.30 (circular 2023-1-3)
+    (date(2024, 8, 31), "142.80"),
+    (date(2024, 9, 1), "153.00"),    # 23.80 + 68.60 + 30.30 + 30.30 (circular 2024-1-29)
+])
+def test_official_meal_rates(day, rate):
+    from app.utils.static_data import get_static_data
+    assert get_static_data().get_meal_allowance_rate(day, "construction") == Decimal(rate)
+
+
+def test_official_copies_match_csv():
+    """Every circular copy in data/official_sources sums to the CSV rate of its period."""
+    import json
+    from pathlib import Path
+    from app.utils.static_data import get_static_data
+    data = json.loads((Path(__file__).parent.parent / "data" / "official_sources" / "meal_takshir.json")
+                      .read_text(encoding="utf-8"))
+    sd = get_static_data()
+    for c in (d for d in data["docs"] if "meals" in d):
+        for i, day in ((0, c["prev_from"]), (1, c["from"])):
+            total = sum(Decimal(v[i]) for v in c["meals"].values())
+            assert sd.get_meal_allowance_rate(date.fromisoformat(day), "construction") == total, c["number"]
+        for img in c["images"]:
+            assert (Path(__file__).parent.parent / "data" / "official_sources" / img["file"]).exists()

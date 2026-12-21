@@ -615,10 +615,10 @@ class TestMealAllowance:
         i = paras.index('אש"ל:')
         assert paras[i + 1] == ("במהלך תקופת עבודתו לן התובע [באתר העבודה / בסמוך לאתר העבודה] "
                                 "לבקשת [הנתבעת ו/או מי מטעמה], 4 לילות בשבוע.")
-        assert paras[i + 2] == 'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך 143.50 ₪ לכל לילה שבו לן, וסה"כ:'
+        assert paras[i + 2] == 'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך 142.80 ₪ לכל לילה שבו לן, וסה"כ:'
         nights = float(ssot["rights_results"]["meal_allowance"]["grand_total_nights"])
         assert nights == int(nights)  # whole nights (user 09.12.2026)
-        assert paras[i + 3].startswith(f"כ-{int(nights)} לילות * 143.50 ₪ = ")
+        assert paras[i + 3].startswith(f"כ-{int(nights)} לילות * 142.80 ₪ = ")
 
     def test_gender(self):
         paras, _ = self._paras(plaintiff_gender="female", defendant_gender="male")
@@ -642,6 +642,23 @@ class TestMealAllowance:
         )
         text = "\n".join(_paragraphs(_export(ssot)))
         assert "[לבדוק: צו ההרחבה בענף הבנייה משנת 2025 (סעיף 16) מתנה את תשלום האש\"ל, מיום 1.4.2025" in text
+
+    def test_rate_change_one_line_per_rate(self):
+        """Treasury rate changed 1.9.2024 (142.80 -> 153.00): one calc line per rate, with its months."""
+        data = {"start": "2024-07-01", "end": "2024-12-31"}
+        ssot = _computed_ssot(
+            termination_reason="fired", industry="construction", filing_date="2025-03-01",
+            employment_periods=[{"id": "ep1", **data}],
+            work_patterns=[{**p, **data} for p in create_valid_input()["work_patterns"]],
+            salary_tiers=[{**t, **data} for t in create_valid_input()["salary_tiers"]],
+            right_toggles={"meal_allowance": {"enabled": True}},
+            lodging_input={"periods": [self._period("lp1", "2024-07-01", "2024-12-31", "weekly", 4)]},
+        )
+        paras = _np([p for p in _paragraphs(_export(ssot)) if p.strip()])
+        text = "\n".join(paras)
+        assert "לפי שיעורי קצובת הכלכלה בשירות המדינה בכל תקופה" in text
+        assert any(p.startswith("07/2024–08/2024: כ-") and "* 142.80 ₪ = " in p for p in paras)
+        assert any(p.startswith("09/2024–12/2024: כ-") and "* 153.00 ₪ = " in p for p in paras)
 
     def test_several_periods_listed_by_date(self):
         paras, _ = self._paras([self._period("lp1", "2023-01-01", "2023-02-28", "weekly", 4),
