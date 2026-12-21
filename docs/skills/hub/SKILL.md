@@ -87,7 +87,7 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 - **סימון נסתר בכתב התביעה** (`app/export/claim_marker.py`): מאפייני מסמך מותאמים (`docProps/custom.xml`):
   `ClaimsWizardDocument=claim`, `ClaimsWizardVersion`, `ClaimsWizardCaseId`. לא נראה במסמך, ו-Word שומר אותו בעריכה.
   `POST /affidavit/check?name=` (גוף = הקובץ) מחזיר `{wizard, case_id, client_name, worker_name}`; הקובץ נקרא בזיכרון בלבד.
-  כתבי תביעה מלפני הסימון (עד 0.20.3) מזוהים לפי שם הקובץ ברשימת הייצוא (`exports.json`).
+  כתבי תביעה מלפני הסימון (עד 0.20.7) מזוהים לפי שם הקובץ ברשימת הייצוא (`exports.json`).
 - כרטיסים ב-`frontend/src/components/home/` (`ShelfTool`, `AffidavitCard`, `ClientPicker`, `officeTools.ts`, `shelf.css`).
 
 ### library.sqlite — המאגר
@@ -100,11 +100,15 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 | `roots` | התיקיות שהמשתמש בחר (`path, label, added_at`) |
 | `documents_fts` | FTS5 `(name, folder, body)`, `rowid = documents.id` |
 | `clients_fts` | FTS5 `(case_id, text)` |
-| `meta` | `schema_version`, `tokenizer`, `last_indexed` |
+| `lp_folders` | שמות תיקיות היכל המשפט: `path, client, client_number, case_name, case_type, court_case` (תיקיית לקוח: `case_name` ריק) |
+| `meta` | `schema_version` (3), `tokenizer`, `last_indexed`, `text_suffixes`, `lp_root_added` |
 
 - טוקנייזר `trigram` (מוצא "טייח" בתוך "כטייח"); בלי תמיכה — `unicode61`. מילה של פחות מ-3 אותיות נחפשת ב-LIKE.
-- טקסט נקרא מ-docx, xlsx, txt, md, csv. PDF, doc, תמונות, דוא"ל — לפי שם ותיקייה בלבד (קריאת PDF/סריקות = שלב הבא, מקומית בלבד).
-- `client_id`: מסמך משויך ללקוח כששם העובד המלא (5 תווים ומעלה) מופיע בנתיב התיקייה.
+- טקסט נקרא מ-docx, doc (Word 97-2003, טבלת החלקים לפי [MS-DOC], `olefile`), pdf (שכבת הטקסט, עד 200 עמודים, `pypdf`; שורה שהעברית בה בסדר חזותי — רוב המילים מתחילות באות סופית — נהפכת), xlsx, txt, md, csv. סריקות ותמונות, rtf, דוא"ל — לפי שם ותיקייה בלבד (OCR = שלב הבא, מקומית בלבד). קובץ מוצפן או פגום = שם בלבד.
+- סוג קובץ שנוסף לקריאה: מסמכים שלו שנרשמו בעבר בלי טקסט נקראים מחדש בהפעלה הבאה (`meta.text_suffixes`). שדרוג מגרסה 2 מוסיף את `lp_folders` בלבד; התיקיות שנבחרו והמסמכים נשמרים.
+- תיקיות שלא נקראות: שמתחילות ב-`.`, `$`, `~`, ו-`node_modules`, `__pycache__`, `System Volume Information`, `סל מחזור` (המסמכים שנמחקו בהיכל המשפט).
+- `client_id`: מסמך משויך ללקוח כששם העובד המלא (5 תווים ומעלה) מופיע בנתיב התיקייה, או כשהמסמך בתיקיית לקוח של היכל המשפט ששמו אותן מילים (בכל סדר) כשם העובד.
+- תוצאות: תיקייה של היכל המשפט מוצגת בשם הלקוח (`title`), עם `subtitle` (סוג התיק · שם התיק · מספר בבית הדין, או "לקוח מספר N") ו-`source: "lawpalace"`. מסמך מקבל `case` = הלקוח והתיק שאליהם הוא שייך.
 - עדכון: בכל הפעלה של האשף ברקע, ובלחיצה "עדכון המאגר". קובץ נקרא מחדש רק אם גודלו או זמן השינוי השתנו. תיקייה שאינה זמינה כרגע (כונן מנותק) שומרת את המסמכים שלה.
 - מחיקת `library.sqlite` בטוחה תמיד: נבנה מחדש.
 
@@ -152,7 +156,7 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 
 - `backend/app/hub/`: `paths.py`, `shared_settings.py`, `tools.py`, `access.py`, `library.py`, `text_extract.py`, `api.py`. `launcher.py` כותב `hub.json` ומפעיל עדכון מאגר אחרי שהשרת עלה.
 - `frontend/src/hub/`: `api.ts`, `LibrarySearchDialog.tsx` (מסך הבית › חיפוש במאגר), `OfficeSettings.tsx`, `LibrarySettings.tsx`, `ToolsSettings.tsx` + `AccessLog.tsx` (הגדרות › משרד / מאגר / כלים).
-- בדיקות: `backend/tests/test_hub.py`, `backend/tests/test_hub_access.py`.
+- בדיקות: `backend/tests/test_hub.py`, `backend/tests/test_hub_access.py`, `backend/tests/test_hub_lawpalace.py`; קבצים לדוגמה (doc, pdf) ב-`backend/tests/data/hub/`.
 
 ## היכל המשפט (`app/hub/lawpalace.py`)
 
@@ -163,11 +167,18 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
   כמספר תיקיות ה-DOC), ורק העמודות ID (מספר זהות, טקסט עד 10 תווים), F_NAME ו-L_NAME. שמות העמודות אומתו בדוח המבנה של
   המשרד ב-20.12.2026; גם הקוד בפייתון מסנן שוב. מספר זהות = 7-10 ספרות. הערכים נשארים בזיכרון (מטמון עד שהקובץ משתנה),
   לא נכתבים ולא נשלחים; העותק נמחק. מחוץ ל-Windows או בלי OFFICE.MDB: רשימה ריקה.
-- שלב 2 (אחרי שהדוח מגיע): מיפוי מספר לקוח → שם לקוח/תיק לחיפוש "שם תיק" ו"ענף" על מסמכי היכל המשפט.
+- **שמות התיקיות** (`folder_labels()` → `build_labels()`, שלב 2, נבנה 21.12.2026 באישור המשתמש): לפי דוח המבנה של המשרד (20.12.2026):
+  `CLIENT.ClientID` = מספר תיקיית ה-DOC (1,519 מתוך 1,545 תיקיות), `F_NAME` + `L_NAME` = שם הלקוח, `NUM` = מספר הלקוח בהיכל המשפט.
+  `TIK26..TIK32` = התיקים, טבלה לכל סוג: `ClientID`, `NUM` (תת-התיק), `F_NAME` + `L_NAME` (שם התיק), `DOCSDIR` (תיקיית התיק),
+  `CaseDisplayIdentifier` (מספר בבית הדין). `MTIK`: `ID` (קוד הסוג = מספר הטבלה ותיקיית הסוג) ו-`TEUR` (שם הסוג).
+  תיקיית תיק = `DOCSDIR` אם יש בו `DOC<מספר>\<סוג>\<תת-תיק>`, אחרת `DOC<ClientID>\<מספר הטבלה>\<NUM>`. רק תיקיות שקיימות בדיסק נרשמות.
+  נקראות רק העמודות האלה, לפי טבלה (`_LABEL_SPECS`): **לא מספר זהות** (`ID` נקרא רק ב-MTIK), לא כתובת, טלפון או הערות.
+  עותק זמני `hub\lp-labels`, נמחק מיד. השמות נשמרים ב-`library.sqlite` (`lp_folders`) לחיפוש, במחשב בלבד. קריאה שנכשלה (קובץ נעול) — השמות הקודמים נשארים.
+- **תיקיית המסמכים במאגר**: בעדכון המאגר הראשון שבו `<תיקיית היכל המשפט>\Docs` נמצאת, היא נוספת לתיקיות המאגר בשם "היכל המשפט" (`add_lawpalace_root`), פעם אחת. משתמש שהסיר אותה בהגדרות — היא לא חוזרת.
 
 ## שלבים הבאים (לא מומשו)
 
-- קריאת טקסט מ-PDF וסריקות (OCR מקומי בלבד).
+- קריאת טקסט מסריקות ותמונות (OCR מקומי בלבד), ומ-rtf.
 - חיבור ייצוא כתב התביעה והנספח להגדרות המשותפות (גופן, פרטי משרד) — שינוי במסמך המופק, באישור המשתמש.
 - כתובות ישירות לפרויקטים "ניתוח תיק" ו"צ'אט קליטת לקוחות" (מהמשתמש).
 - שיוך מסמכים ללקוח לפי בחירה ידנית, לא רק לפי שם תיקייה.

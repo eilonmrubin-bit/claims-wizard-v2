@@ -29,7 +29,7 @@ from typing import Any, Callable, Iterable
 from .paths import LIBRARY_FILE, ensure_hub_dir, hub_file
 from .text_extract import TEXT_SUFFIXES, extract_text
 
-SCHEMA_VERSION = 2  # 2: clients.industry
+SCHEMA_VERSION = 3  # 2: clients.industry; 3: lp_folders (names of the היכל המשפט folders)
 
 # Files the library lists. Kinds without a text reader are found by name and folder.
 DOC_SUFFIXES = (
@@ -40,7 +40,7 @@ MAX_FILES_PER_RUN = 300_000
 MAX_TEXT_FILE_BYTES = 50_000_000
 MAX_ROOTS = 20
 SKIP_DIR_PREFIXES = (".", "$", "~")
-SKIP_DIR_NAMES = {"node_modules", "__pycache__", "System Volume Information"}
+SKIP_DIR_NAMES = {"node_modules", "__pycache__", "System Volume Information", "סל מחזור"}  # סל מחזור: deleted documents in היכל המשפט
 MIN_LINK_NAME = 5  # a client's name shorter than this is too common to tie folders to it
 
 SNIPPET_OPEN = "[["
@@ -88,8 +88,14 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
     if row and row[0] == str(SCHEMA_VERSION):
         return
     tok = _fts_tokenizer(conn)
+    if row and row[0] == "2":
+        # 2 -> 3 adds a table only: the chosen folders and the indexed documents stay
+        with conn:
+            _create_lp_tables(conn)
+            conn.execute("INSERT OR REPLACE INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
+        return
     with conn:
-        for table in ("documents_fts", "clients_fts", "documents", "clients", "roots"):
+        for table in ("lp_folders", "documents_fts", "clients_fts", "documents", "clients", "roots"):
             conn.execute(f"DROP TABLE IF EXISTS {table}")
         conn.executescript(f"""
             CREATE TABLE roots (
@@ -127,8 +133,25 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
             CREATE VIRTUAL TABLE documents_fts USING fts5(name, folder, body, tokenize='{tok}');
             CREATE VIRTUAL TABLE clients_fts USING fts5(case_id UNINDEXED, text, tokenize='{tok}');
         """)
+        _create_lp_tables(conn)
         conn.execute("INSERT OR REPLACE INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
         conn.execute("INSERT OR REPLACE INTO meta VALUES ('tokenizer', ?)", (tok,))
+
+
+def _create_lp_tables(conn: sqlite3.Connection) -> None:
+    """Names of the היכל המשפט folders (lawpalace.build_labels): the DOC folders are named by
+    number, so a search by name finds them through this table."""
+    conn.executescript("""
+        DROP TABLE IF EXISTS lp_folders;
+        CREATE TABLE lp_folders (
+            path TEXT PRIMARY KEY,
+            client TEXT NOT NULL DEFAULT '',
+            client_number TEXT NOT NULL DEFAULT '',
+            case_name TEXT NOT NULL DEFAULT '',
+            case_type TEXT NOT NULL DEFAULT '',
+            court_case TEXT NOT NULL DEFAULT ''
+        );
+    """)
 
 
 def _now() -> str:
@@ -226,6 +249,123 @@ def _link_documents(conn: sqlite3.Connection) -> None:
             "UPDATE documents SET client_id=? WHERE client_id IS NULL AND folder LIKE ? ESCAPE '\\'",
             (case_id, pattern),
         )
+    _link_lawpalace(conn)
+
+
+# =============================================================================
+# היכל המשפט: names of its numbered folders (lawpalace.build_labels)
+# =============================================================================
+
+LAWPALACE_LABEL = "היכל המשפט"
+
+
+def sync_lawpalace(labels: list[dict]) -> int:
+    """Replace the names of the היכל המשפט folders. Returns how many."""
+    rows = [(str(e.get("path") or ""), e.get("client") or "", e.get("client_number") or "",
+             e.get("case") or "", e.get("case_type") or "", e.get("court_case") or "")
+            for e in labels if isinstance(e, dict) and e.get("path")]
+    with _write_lock, closing(connect()) as conn, conn:
+        conn.execute("DELETE FROM lp_folders")
+        conn.executemany("INSERT OR REPLACE INTO lp_folders VALUES (?, ?, ?, ?, ?, ?)", rows)
+        _link_documents(conn)
+    return len(rows)
+
+
+def add_lawpalace_root(docs: Path | None) -> bool:
+    """Add the היכל המשפט documents folder to the library once, the first time it is found.
+    If the user removes it later in Settings › מאגר, it is not added again. True if added."""
+    if docs is None or not docs.is_dir():
+        return False
+    path = str(docs.resolve())
+    with _write_lock, closing(connect()) as conn, conn:
+        done = conn.execute("SELECT value FROM meta WHERE key='lp_root_added'").fetchone()
+        if done and done[0] == path:
+            return False
+        conn.execute("INSERT OR REPLACE INTO meta VALUES ('lp_root_added', ?)", (path,))
+        have = {os.path.normcase(r[0]) for r in conn.execute("SELECT path FROM roots")}
+        if os.path.normcase(path) in have or len(have) >= MAX_ROOTS:
+            return False
+        conn.execute("INSERT INTO roots VALUES (?, ?, ?)", (path, LAWPALACE_LABEL, _now()))
+    return True
+
+
+def _lp_rows(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    """Deepest folders first, so a case folder wins over its client folder."""
+    return sorted(conn.execute("SELECT * FROM lp_folders").fetchall(), key=lambda r: -len(r["path"]))
+
+
+def _lp_of(rows: list[sqlite3.Row], folder: str) -> sqlite3.Row | None:
+    """The היכל המשפט folder (case, else client) that holds this folder."""
+    f = os.path.normcase(folder.rstrip("\\/"))
+    for r in rows:
+        p = os.path.normcase(r["path"].rstrip("\\/"))
+        if f == p or f.startswith(p + os.sep):
+            return r
+    return None
+
+
+def _lp_title(r: sqlite3.Row) -> str:
+    return r["client"] or r["case_name"] or os.path.basename(r["path"])
+
+
+def _lp_subtitle(r: sqlite3.Row) -> str:
+    parts = [r["case_type"], r["case_name"] if r["client"] else "", r["court_case"]]
+    if not r["case_name"] and r["client_number"]:
+        parts.append(f"לקוח מספר {r['client_number']}")
+    return " · ".join(x for x in parts if x)
+
+
+def _lp_label(r: sqlite3.Row | None) -> str:
+    if r is None:
+        return ""
+    sub = _lp_subtitle(r)
+    return _lp_title(r) + (f" · {sub}" if sub else "")
+
+
+def _search_lawpalace(conn: sqlite3.Connection, words: list[str], limit: int) -> list[dict]:
+    """היכל המשפט folders whose names (client, case, court number, client number) hold every word."""
+    text = "(client || ' ' || client_number || ' ' || case_name || ' ' || case_type || ' ' || court_case)"
+    where = " AND ".join([f"{text} LIKE ? ESCAPE '\\'"] * len(words))
+    rows = conn.execute(f"SELECT * FROM lp_folders WHERE {where} ORDER BY case_name<>'', client, case_name LIMIT ?",
+                        (*[_like(w) for w in words], limit)).fetchall()
+    out = []
+    for r in rows:
+        base, like = _under(r["path"])
+        n, modified = conn.execute(
+            "SELECT COUNT(*), MAX(modified) FROM documents WHERE folder=? OR folder LIKE ? ESCAPE '\\'",
+            (base, like)).fetchone()
+        out.append({
+            "kind": "folder", "path": r["path"], "title": _lp_title(r), "subtitle": _lp_subtitle(r),
+            "folder": r["path"], "documents": n or 0, "modified": modified or "", "source": "lawpalace",
+        })
+    return out
+
+
+def _under(path: str) -> tuple[str, str]:
+    """WHERE fragment + LIKE value: a documents.folder that is path or inside it."""
+    base = path.rstrip("\\/")
+    return base, base.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + os.sep.replace("\\", "\\\\") + "%"
+
+
+def _link_lawpalace(conn: sqlite3.Connection) -> None:
+    """Tie the documents of a היכל המשפט client folder to the wizard client of the same name
+    (the same words, in any order: "חסן אחמד" = "אחמד חסן")."""
+    lp = {}
+    for path, name in conn.execute("SELECT path, client FROM lp_folders WHERE case_name='' AND client<>''"):
+        lp.setdefault(_name_key(name), []).append(path)
+    for case_id, name in conn.execute("SELECT case_id, worker_name FROM clients").fetchall():
+        if len((name or "").strip()) < MIN_LINK_NAME:
+            continue
+        for path in lp.get(_name_key(name), []):
+            base, like = _under(path)
+            conn.execute(
+                "UPDATE documents SET client_id=? WHERE client_id IS NULL AND (folder=? OR folder LIKE ? ESCAPE '\\')",
+                (case_id, base, like),
+            )
+
+
+def _name_key(name: str) -> frozenset[str]:
+    return frozenset(w.casefold() for w in (name or "").replace('"', " ").replace("'", " ").split() if w)
 
 
 def list_clients() -> list[dict]:
@@ -273,6 +413,7 @@ def _index_documents(progress: Callable[[int, int], None] | None) -> dict:
     scanned = updated = removed = 0
     seen: set[str] = set()
     with closing(connect()) as conn:
+        _reread_new_kinds(conn)
         known = {r["path"]: (r["id"], r["size"], r["mtime_ns"])
                  for r in conn.execute("SELECT id, path, size, mtime_ns FROM documents")}
         for root in roots:
@@ -315,6 +456,25 @@ def _index_documents(progress: Callable[[int, int], None] | None) -> dict:
     return {"scanned": scanned, "updated": updated, "removed": removed}
 
 
+_FIRST_TEXT_SUFFIXES = {".docx", ".xlsx", ".txt", ".md", ".csv"}  # what libraries before 0.20.8 read
+
+
+def _reread_new_kinds(conn: sqlite3.Connection) -> None:
+    """When a new kind of file can be read (e.g. old .doc and PDF since 0.20.8), its documents
+    that were listed by name only are read again on this run."""
+    current = ",".join(sorted(TEXT_SUFFIXES))
+    row = conn.execute("SELECT value FROM meta WHERE key='text_suffixes'").fetchone()
+    if row and row[0] == current:
+        return
+    before = set(row[0].split(",")) if row else _FIRST_TEXT_SUFFIXES
+    new = [x.lstrip(".") for x in TEXT_SUFFIXES if x not in before]
+    with _write_lock, conn:
+        if new:
+            marks = ",".join("?" * len(new))
+            conn.execute(f"UPDATE documents SET mtime_ns=-1 WHERE has_text=0 AND ext IN ({marks})", new)
+        conn.execute("INSERT OR REPLACE INTO meta VALUES ('text_suffixes', ?)", (current,))
+
+
 def _store(conn: sqlite3.Connection, root: str, path: Path, st: os.stat_result,
            body: str, doc_id: int | None) -> None:
     folder = str(path.parent)
@@ -344,8 +504,10 @@ def _store(conn: sqlite3.Connection, root: str, path: Path, st: os.stat_result,
 # =============================================================================
 
 
-def refresh(summaries_fn: Callable[[], list], matters_fn: Callable[[], list]) -> dict:
-    """Clients, then documents. Used by the background run and by tests."""
+def refresh(summaries_fn: Callable[[], list], matters_fn: Callable[[], list],
+            lawpalace_fn: Callable[[], list[dict]] | None = None) -> dict:
+    """Clients, the names of the היכל המשפט folders, then documents. Used by the background
+    run and by tests. A failure to read היכל המשפט keeps its last known names."""
     with _state_lock:
         _state.update(running=True, started_at=_now(), scanned=0, updated=0, error=None)
 
@@ -355,6 +517,13 @@ def refresh(summaries_fn: Callable[[], list], matters_fn: Callable[[], list]) ->
 
     try:
         sync_clients(summaries_fn(), matters_fn())
+        if lawpalace_fn is not None:
+            try:
+                labels = lawpalace_fn()
+                if labels:
+                    sync_lawpalace(labels)
+            except Exception:
+                pass
         result = index_documents(progress)
         with _state_lock:
             _state.update(scanned=result["scanned"], updated=result["updated"])
@@ -368,7 +537,8 @@ def refresh(summaries_fn: Callable[[], list], matters_fn: Callable[[], list]) ->
             _state.update(running=False, finished_at=_now())
 
 
-def start_refresh(summaries_fn: Callable[[], list], matters_fn: Callable[[], list]) -> bool:
+def start_refresh(summaries_fn: Callable[[], list], matters_fn: Callable[[], list],
+                  lawpalace_fn: Callable[[], list[dict]] | None = None) -> bool:
     """Run refresh() in a background thread unless one is running. True if started."""
     with _state_lock:
         if _state["running"]:
@@ -377,7 +547,7 @@ def start_refresh(summaries_fn: Callable[[], list], matters_fn: Callable[[], lis
 
     def run() -> None:
         try:
-            refresh(summaries_fn, matters_fn)
+            refresh(summaries_fn, matters_fn, lawpalace_fn)
         except Exception:
             pass
 
@@ -389,6 +559,8 @@ def status() -> dict:
     with closing(connect()) as conn:
         docs = conn.execute("SELECT COUNT(*), SUM(has_text) FROM documents").fetchone()
         clients = conn.execute("SELECT COUNT(*) FROM clients").fetchone()[0]
+        lp_clients = conn.execute("SELECT COUNT(*) FROM lp_folders WHERE case_name=''").fetchone()[0]
+        lp_cases = conn.execute("SELECT COUNT(*) FROM lp_folders WHERE case_name<>''").fetchone()[0]
         last = conn.execute("SELECT value FROM meta WHERE key='last_indexed'").fetchone()
         tok = conn.execute("SELECT value FROM meta WHERE key='tokenizer'").fetchone()
     with _state_lock:
@@ -397,6 +569,8 @@ def status() -> dict:
         "clients": clients,
         "documents": docs[0] or 0,
         "documents_with_text": docs[1] or 0,
+        "lawpalace_clients": lp_clients,
+        "lawpalace_cases": lp_cases,
         "last_indexed": last[0] if last else None,
         "tokenizer": tok[0] if tok else None,
         **state,
@@ -465,11 +639,13 @@ def search(query: str, limit: int = 50, kind: str | None = None) -> list[dict]:
                    + ("bm25(documents_fts, 10.0, 3.0, 1.0)" if match_terms else "0") +
                    " AS rank FROM documents_fts f JOIN documents d ON d.id = f.rowid WHERE "
                    + " AND ".join(where) + " ORDER BY rank, d.modified DESC LIMIT ?")
+            lp = _lp_rows(conn)
             for r in conn.execute(sql, (*params, limit)):
                 results.append({
                     "kind": "document", "path": r["path"], "title": r["name"],
                     "folder": r["folder"], "ext": r["ext"], "modified": r["modified"],
                     "client_id": r["client_id"], "snippet": (r["snip"] or "").strip(),
+                    "case": _lp_label(_lp_of(lp, r["folder"])),
                 })
     return results
 
@@ -501,6 +677,8 @@ def search_folders(query: str, limit: int = 50) -> list[dict]:
             f"SELECT root, folder, COUNT(*) AS n, MAX(modified) AS modified FROM documents "
             f"WHERE {where} GROUP BY root, folder", params,
         ).fetchall()
+        lp_hits = _search_lawpalace(conn, (query or "").replace('"', " ").split(), limit)
+        lp = _lp_rows(conn)
     found: dict[str, dict] = {}
     for r in rows:
         root, folder = r["root"], r["folder"]
@@ -529,7 +707,17 @@ def search_folders(query: str, limit: int = 50) -> list[dict]:
         name = _norm(e["title"])
         return (0 if name == q else 1 if name.startswith(q) else 2, "".join(chr(0x10FFFF - ord(c)) for c in e["modified"]))
 
-    return sorted(found.values(), key=rank)[:limit]
+    # A folder of היכל המשפט is shown by its client's name (its own name is only a number)
+    lp_paths = {os.path.normcase(h["path"]) for h in lp_hits}
+    named = []
+    for e in sorted(found.values(), key=rank):
+        if os.path.normcase(e["path"]) in lp_paths:
+            continue
+        r = _lp_of(lp, e["path"])
+        if r is not None and os.path.normcase(r["path"]) == os.path.normcase(e["path"]):
+            e.update(title=_lp_title(r), subtitle=_lp_subtitle(r), source="lawpalace")
+        named.append(e)
+    return (lp_hits + named)[:limit]
 
 
 def is_known_folder(path: str) -> bool:
@@ -615,5 +803,11 @@ def search_industry(industry: str, limit: int = 50) -> list[dict]:
         for t in found:
             if t not in e["terms"]:
                 e["terms"].append(t)
+    with closing(connect()) as conn:
+        lp = _lp_rows(conn)
+    for e in folders.values():
+        r = _lp_of(lp, e["path"])
+        if r is not None:
+            e.update(title=_lp_title(r), subtitle=_lp_subtitle(r), source="lawpalace")
     ranked = sorted(folders.values(), key=lambda e: (-e["documents"], e["title"]))
     return results + ranked[:limit]

@@ -312,3 +312,115 @@ def test_search_by_industry_lists_cases(tmp_path):
     assert client.get("/hub/search/industry", params={"industry": "nothing"}).status_code == 400
     names = [i["name"] for i in client.get("/hub/industries").json()["industries"]]
     assert "אולמות וגני אירועים" in names
+
+
+# ---- היכל המשפט in the search -----------------------------------------------------
+
+from pathlib import Path  # noqa: E402
+
+DATA = Path(__file__).parent / "data" / "hub"
+
+
+def test_text_extract_old_word_and_pdf():
+    assert extract_text(DATA / "תצהיר-ישן.doc") == "תצהיר עדות ראשית של התובע\nהתובע עבד כטייח אצל הנתבעת\n"
+    assert extract_text(DATA / "english.doc") == "Plain English only file\nsecond line\n"
+    assert "התובע עבד כטייח" in extract_text(DATA / "תצהיר.pdf")
+
+
+def test_text_extract_broken_old_word_and_pdf(tmp_path):
+    (tmp_path / "a.doc").write_bytes(b"not a word file")
+    (tmp_path / "a.pdf").write_bytes(b"%PDF-1.4 broken")
+    assert extract_text(tmp_path / "a.doc") == ""
+    assert extract_text(tmp_path / "a.pdf") == ""
+
+
+def test_pdf_hebrew_in_visual_order_is_turned_back():
+    from app.hub.text_extract import _logical_order
+    assert _logical_order("ןסח דמחא דבע םוקמב") == "חסן אחמד עבד במקום"
+    assert _logical_order("אחמד חסן עבד במקום") == "אחמד חסן עבד במקום"   # already right
+
+
+def _lp_office(tmp_path):
+    docs = tmp_path / "lp" / "Docs"
+    case = docs / "DOC00001" / "27" / "00003"
+    case.mkdir(parents=True)
+    (docs / "DOC00001" / "הודעה.txt").write_text("מכתב ללקוח", encoding="utf-8")
+    (case / "כתב תביעה.txt").write_text("התובע עבד כטייח", encoding="utf-8")
+    (docs / "DOC00001" / "סל מחזור").mkdir()
+    (docs / "DOC00001" / "סל מחזור" / "נמחק.txt").write_text("טייח", encoding="utf-8")
+    labels = [
+        {"path": str(docs / "DOC00001"), "client": "אחמד חסן", "client_number": "00001",
+         "case": "", "case_type": "", "court_case": ""},
+        {"path": str(case), "client": "אחמד חסן", "client_number": "00001",
+         "case": "נ' אבן ובניין", "case_type": "דיני עבודה", "court_case": "12345-01-24"},
+    ]
+    return docs, case, labels
+
+
+def test_lawpalace_folders_found_by_client_name(tmp_path):
+    docs, case, labels = _lp_office(tmp_path)
+    cases.save_case("c1", _input("אחמד"))
+    assert library.add_lawpalace_root(docs) is True
+    library.refresh(hub_api._summaries, hub_api._matters, lambda: labels)
+
+    hits = client.get("/hub/search", params={"q": "חסן אחמד", "kind": "folders"}).json()["results"]
+    folders = [h for h in hits if h["kind"] == "folder"]
+    assert [(h["title"], h["subtitle"], h["documents"]) for h in folders] == [
+        ("אחמד חסן", "לקוח מספר 00001", 2),
+        ("אחמד חסן", "דיני עבודה · נ' אבן ובניין · 12345-01-24", 1),
+    ]
+    # by court number too
+    hits = client.get("/hub/search", params={"q": "12345-01-24", "kind": "folders"}).json()["results"]
+    assert [h["path"] for h in hits] == [str(case)]
+    # a document found by its text shows the client and the case it belongs to
+    doc = client.get("/hub/search", params={"q": "טייח"}).json()["results"]
+    assert [(d["title"], d["case"]) for d in doc] == [
+        ("כתב תביעה.txt", "אחמד חסן · דיני עבודה · נ' אבן ובניין · 12345-01-24")]   # not the recycle bin
+    # the documents of the client's folder are tied to the wizard client of the same name
+    assert sorted(d["name"] for d in client.get("/hub/clients/c1").json()["documents"]) == ["הודעה.txt", "כתב תביעה.txt"]
+    status = client.get("/hub/library/status").json()
+    assert (status["lawpalace_clients"], status["lawpalace_cases"]) == (1, 1)
+
+
+def test_lawpalace_root_added_once(tmp_path):
+    docs, _, _ = _lp_office(tmp_path)
+    assert library.add_lawpalace_root(docs) is True
+    assert [r["label"] for r in library.list_roots()] == ["היכל המשפט"]
+    library.set_roots([])                     # the user removed it in Settings
+    assert library.add_lawpalace_root(docs) is False
+    assert library.list_roots() == []
+    assert library.add_lawpalace_root(None) is False
+
+
+def test_lawpalace_read_failure_keeps_the_last_names(tmp_path):
+    docs, _, labels = _lp_office(tmp_path)
+    library.set_roots([str(docs)])
+    library.refresh(hub_api._summaries, hub_api._matters, lambda: labels)
+
+    def broken():
+        raise OSError("locked")
+    library.refresh(hub_api._summaries, hub_api._matters, broken)
+    library.refresh(hub_api._summaries, hub_api._matters, lambda: [])
+    assert library.status()["lawpalace_clients"] == 1
+
+
+def test_old_library_keeps_folders_and_reads_doc_and_pdf_again(tmp_path):
+    """A library made before 0.20.8 (schema 2): the chosen folders stay, and its .doc/.pdf files,
+    listed then by name only, are read on the next run."""
+    import shutil
+    root = tmp_path / "office"
+    root.mkdir()
+    shutil.copy(DATA / "תצהיר-ישן.doc", root / "ישן.doc")
+    (root / "a.txt").write_text("מסמך", encoding="utf-8")
+    library.set_roots([str(root)])
+    library.index_documents()
+    with sqlite3.connect(library.db_path()) as conn:           # make it look like 0.20.7
+        conn.execute("UPDATE documents SET has_text=0 WHERE ext='doc'")
+        conn.execute("DELETE FROM documents_fts WHERE rowid IN (SELECT id FROM documents WHERE ext='doc')")
+        conn.execute("INSERT INTO documents_fts (rowid, name, folder, body) SELECT id, 'ישן', '', '' FROM documents WHERE ext='doc'")
+        conn.execute("DELETE FROM meta WHERE key='text_suffixes'")
+        conn.execute("DROP TABLE lp_folders")
+        conn.execute("UPDATE meta SET value='2' WHERE key='schema_version'")
+    assert [r["path"] for r in library.list_roots()] == [str(root)]
+    assert library.index_documents()["updated"] == 1            # only the .doc
+    assert [h["title"] for h in client.get("/hub/search", params={"q": "כטייח"}).json()["results"]] == ["ישן.doc"]

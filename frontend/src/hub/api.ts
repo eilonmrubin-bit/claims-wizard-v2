@@ -19,6 +19,8 @@ export interface LibraryRoot { path: string; label: string; exists: boolean }
 export interface LibraryStatus {
   clients: number; documents: number; documents_with_text: number;
   last_indexed: string | null; running: boolean; error: string | null;
+  /** Folders of היכל המשפט named from its database: clients and cases. */
+  lawpalace_clients?: number; lawpalace_cases?: number;
 }
 export interface SearchHit {
   kind: 'client' | 'document' | 'folder';
@@ -33,6 +35,10 @@ export interface SearchHit {
   snippet?: string;
   modified?: string;
   client_id?: string | null;
+  /** Document: the היכל המשפט client and case it is filed under. */
+  case?: string;
+  /** Folder: "lawpalace" when it is a folder of היכל המשפט, shown by its client's name. */
+  source?: string;
 }
 
 /** Fired on window when the tool list changes (the home screen shows it). */

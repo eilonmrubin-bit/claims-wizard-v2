@@ -77,13 +77,31 @@ def approx(x: float, places: int = 1) -> str:
     return f"כ-{num(x, places)}"
 
 
-def months_or_days(s: date, e: date) -> str:
-    """Whole months from s to e inclusive ("9 חודשים", "חודש אחד"); under a month, days."""
-    nxt = e + timedelta(days=1)
-    m = (nxt.year - s.year) * 12 + nxt.month - s.month - (1 if nxt.day < s.day else 0)
+def worked_months_between(s: date, e: date, periods: list[tuple[date, date]] | None = None) -> float:
+    """The months worked from s to e inclusive: each calendar month's days inside s..e (and inside
+    the employment periods, when given: a break counts for nothing) ÷ the month's days. The one
+    measure of "months" in the claim's text, as Ctx.worked_months (user's card, 21.12.2026)."""
+    import calendar
+    spans = [(max(s, a), min(e, b)) for a, b in (periods or [(s, e)])]
+    days: dict[tuple[int, int], int] = {}
+    for a, b in spans:
+        x = a
+        while x <= b:
+            days[(x.year, x.month)] = days.get((x.year, x.month), 0) + 1
+            x += timedelta(days=1)
+    return sum(n / calendar.monthrange(y, m)[1] for (y, m), n in days.items())
+
+
+def months_or_days(s: date, e: date, periods: list[tuple[date, date]] | None = None) -> str:
+    """The months worked from s to e ("9 חודשים", "חודש אחד", "כ-4.6 חודשים"); under a month, days.
+    The same measure as the employment's length (user, 21.12.2026: "לסכם בסוף כל תקופה את מספר
+    החודשים", and the months ÷ 12 = the years)."""
+    m = round(worked_months_between(s, e, periods), 1)
     if m >= 1:
-        return "חודש אחד" if m == 1 else f"{m} חודשים"
-    days = (e - s).days + 1
+        if m == round(m):
+            return "חודש אחד" if m == 1 else f"{int(m)} חודשים"
+        return f"כ-{m:.1f} חודשים"
+    days = sum((min(e, b) - max(s, a)).days + 1 for a, b in (periods or [(s, e)]) if min(e, b) >= max(s, a))
     return "יום אחד" if days == 1 else f"{days} ימים"
 
 
@@ -664,7 +682,10 @@ class Timeline:
             return in_period(k)
         self.defined.add(k)
         b = self.blocks[k]
-        return f'בתקופה שמיום {fmt_date(b.start)} ועד ליום {fmt_date(b.end)} (להלן: "{period_name(k)}")'
+        # the months of the period right after its dates (user, 21.12.2026: "לסכם בסוף כל תקופה את
+        # מספר החודשים ... כך בכל התביעות ובכל הסעיפים")
+        return (f'בתקופה שמיום {fmt_date(b.start)} ועד ליום {fmt_date(b.end)} '
+                f'(סה"כ: {months_or_days(b.start, b.end, self.periods)}) (להלן: "{period_name(k)}")')
 
     def block_index(self, b: "Block") -> int:
         return next(k for k, x in enumerate(self.blocks) if x is b)

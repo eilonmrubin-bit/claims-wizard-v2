@@ -1,3 +1,4 @@
+import re
 """Net → gross gross-up in the claim and the Excel appendix (user, 13.12.2026; net-to-gross SKILL)."""
 
 import io
@@ -21,6 +22,11 @@ def _net_ssot(personal=None):
     return _computed_ssot(termination_reason="fired", salary_tiers=[st], personal_details=pd)
 
 
+
+def _plain(v: str) -> str:
+    """Without the left-to-right embedding marks around arithmetic (user, 21.12.2026)."""
+    return v.replace("\u202a", "").replace("\u202c", "")
+
 class TestClaimSection:
     def test_no_chapter_salary_cites_appendix(self):
         """User, 15.12.2026: the chapter "גילום שכר הנטו לשכר ברוטו" is out of the claim; the
@@ -31,7 +37,7 @@ class TestClaimSection:
             assert src not in text
         # user's wording (15.12.2026): the agreement, and the letter of the Excel gross-up sheet
         assert "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע" in text
-        assert "בדרך של גילום, והכל כמפורט בתחשיב התובע המצורף ומסומן א'" in text
+        assert "בדרך של גילום, והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף ומסומן א'" in text
         assert "כמפורט בפרק" not in text
 
     def test_gross_salary_has_no_section(self):
@@ -47,23 +53,56 @@ class TestExcelSheet:
         _, wb = _export_excel(_computed_ssot())
         assert "גילום נטו לברוטו" not in wb.sheetnames
 
-    def test_bounds_table_and_exercise(self):
-        """Three columns (lower bound, upper bound, the gross) with the full calc in each, the derivation
-        of the gross from the bounds, and the check row spelling out the exercise (user, 13.12.2026)."""
+    def test_derivation_table_in_user_layout(self):
+        """User, 20.12.2026: one amount column, a column naming the bracket, the calc spelled out with the
+        plaintiff's numbers (no row letters), "יתרת הנטו לחישוב", and a check line with the tax per bracket."""
         _, wb = _export_excel(_net_ssot())
         ws = wb["גילום נטו לברוטו"]
-        heads = [r for r in ws.iter_rows(values_only=True) if r[3] == "השכר ברוטו" and str(r[1]).startswith("תחילת ")]
+        heads = [r for r in ws.iter_rows(values_only=True)
+                 if (r[1], r[2], r[3], r[5]) == ("רכיב/פעולה", "שיעור הניכוי במדרגה המחושבת", "החישוב", "סכום")]
         assert heads
-        labels = [c.value for c in ws["A"] if isinstance(c.value, str)]
-        assert any(". ברוטו הנדרש מעל תחילת " in v for v in labels)
-        checks = [v for v in labels if v.startswith('="בדיקה: "')]
-        assert checks and all(v.count("TEXT(D") == 6 for v in checks)
+        # column A holds only the row letters (user, 20.12.2026)
+        # every table spans A:F (user, 20.12.2026): the calc in D:E, the amount in F
+        rows = [(r[1], r[2], r[3], r[5]) for r in ws.iter_rows(values_only=True) if isinstance(r[0], str)
+                and r[0].endswith(".") and len(r[0]) <= 3 and not r[0][0].isdigit() and isinstance(r[1], str)]
+        # the calc reads left to right: every line opens with a left-to-right mark (user, 20.12.2026)
+        assert all(line.startswith("\u200e") for r in rows if isinstance(r[2], str) for line in r[2].split("\n"))
+        rows = [(r[0], r[1], r[2].replace("\u200e", "") if isinstance(r[2], str) else r[2], *r[3:]) for r in rows]
+        rest = [r for r in rows if r[0].startswith("יתרת הנטו להמרה (מדרגה ")]
+        assert rest and all(" - " in r[2] and "שורה" not in r[2] for r in rest)
+        add = [r for r in rows if r[0].startswith("המרת יתרת הנטו (") and r[0].endswith(") לברוטו")]
+        assert add and all(re.search(r" ÷ \d+\.\d\d% \(100% - [\d.]+% מס הכנסה - ", r[2]) for r in add)
+        assert all(not r[1] for r in rest)  # the bracket is named in the label only (user, 20.12.2026)
+        assert all(str(r[1]).startswith('ב"ל - ') or str(r[1]).startswith('מ"ה - ') for r in add)
+        gross = [r for r in rows if r[0] == "שכר ברוטו"]
+        assert gross and all("\nבדיקה: " in r[2] and ' ₪ מ"ה' in r[2] and r[2].endswith("(נטו ששולם)")
+                             for r in gross)
+        assert [r for r in rows if r[0].startswith('ב"ל במדרגה ')]
+
+    def test_every_text_in_david(self):
+        """User, 20.12.2026: all the sheet's text in the David font, never a fallback."""
+        from app.export.layout import FONT_NAME
+        resp, _ = _export_excel(_net_ssot())
+        wb = load_workbook(io.BytesIO(resp.content), rich_text=True)
+        ws = wb["גילום נטו לברוטו"]
+        bad = []
+        for row in ws.iter_rows():
+            for c in row:
+                if c.value in (None, ""):
+                    continue
+                if c.font.name != FONT_NAME:
+                    bad.append(c.coordinate)
+                for block in getattr(c.value, "__iter__", lambda: [])() if not isinstance(c.value, str) else []:
+                    f = getattr(block, "font", None)
+                    if f is not None and f.rFont != FONT_NAME:
+                        bad.append(c.coordinate)
+        assert not bad, bad
 
     def test_rules_in_user_wording(self):
         """User, 15.12.2026: the rules and assumptions above the calculation, in their wording;
-        item i, the NI status, marital status and credit points from the case."""
+        item i, the NI status and credit points from the case; no marital status line (user, 20.12.2026)."""
         _, wb = _export_excel(_net_ssot())
-        texts = [c.value for row in wb["גילום נטו לברוטו"].iter_rows(max_row=20) for c in row if isinstance(c.value, str)]
+        texts = [_plain(c.value) for row in wb["גילום נטו לברוטו"].iter_rows(max_row=20) for c in row if isinstance(c.value, str)]
         joined = "\n".join(texts)
         # the heading once, in item ג (user, 16.12.2026)
         assert joined.count("הנחות וכללי העבודה באמצעותם בוצע התחשיב:") == 1
@@ -73,11 +112,37 @@ class TestExcelSheet:
         assert any(t.startswith("i.  שכר הנטו החודשי של התובע חושב לפי שכרו היומי נטו") and "× 52 שבועות ÷ 12 חודשים" in t
                    for t in texts)
         assert any(t.startswith("ii.  בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל") for t in texts)
-        for line in ("vii.  מעמד התובע לעניין ביטוח לאומי – תושב חוץ;", "viii.  מצב משפחתי – [מצב משפחתי];",
-                     "ix.  נקודות זיכוי – ללא;", "x.  לצרכי החישוב חולק שיעור המס שהתקבל ב-12."):
+        for line in ('v.  מעמד התובע לעניין ביטוח לאומי (להלן: ב"ל) – תושב חוץ;',
+                     "vii.  לצרכי החישוב חולק שיעור המס שהתקבל ב-12."):
             assert line in texts
+        # credit points worded per case (user, 21.12.2026): a foreign worker with 0 points → reg. 3(ד)
+        assert any(t.startswith("vi.  נקודות זיכוי – ללא: התובע עובד זר") and "תקנה 3(ד)" in t for t in texts)
+        # the employee pension share and its credit in one item (user, 21.12.2026)
+        assert sum("חלק העובד בהפרשות לפנסיה" in t for t in texts) == 1
+        assert sum("הפרשות המעסיק" in t for t in texts) == 1
+        assert "מצב משפחתי" not in joined
         # no case law in the sheet (it moved to the in-app library)
         assert "3393-02-17" not in joined
+
+    def test_base_item_by_overtime_kind(self):
+        """User, 21.12.2026: item ii names exactly what of the overtime is not in the gross-up base."""
+        from app.export.excel_net_gross import base_item
+        prem = base_item((True, False))
+        assert "לרבות שכר הבסיס ששולם בעד שעות העבודה הנוספות" in prem and "תוספת השכר בגין העבודה בשעות העבודה הנוספות" in prem
+        full = base_item((False, True))
+        assert "לא שולם לתובע כל שכר" in full and "לרבות שכר הבסיס" not in full
+        assert "חלק משעות העבודה הנוספות" in base_item((True, True))
+        none = base_item((False, False))
+        assert "שעות הנוספות" not in none and none.startswith("בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל.")
+        assert all(t.endswith('"מקורות לגילום");') for t in (prem, full, none))
+
+    def test_summary_numbered_in_own_column(self):
+        """User, 21.12.2026: the summary table numbers its periods in a column of their own."""
+        _, wb = _export_excel(_net_ssot())
+        rows = list(wb["גילום נטו לברוטו"].iter_rows(values_only=True))
+        k = next(i for i, r in enumerate(rows) if r[1] == "תקופה")
+        assert rows[k][0] == "" or rows[k][0] is None
+        assert rows[k + 1][0] == "1." and not str(rows[k + 1][1]).startswith("1.")
 
     def test_segment_brackets_the_net(self):
         from datetime import date
@@ -101,9 +166,12 @@ class TestExcelSheet:
             subprocess.run(["soffice", "--headless", "--convert-to", "xlsx", "--outdir", str(out), str(src)],
                            check=True, capture_output=True, timeout=120)
             ws = load_workbook(out / "in.xlsx", data_only=True)["גילום נטו לברוטו"]
-            diffs = [row[3] for row in ws.iter_rows(values_only=True)
-                     if str(row[0] or "").endswith(". הפרש")]
-            assert diffs and all(abs(v or 0) < 0.005 for v in diffs)
+            rows = list(ws.iter_rows(values_only=True))
+            gross = [row[5] for row in rows if row[1] == "שכר ברוטו"]
+            stated = [float(str(row[3]).replace("\u200e", "").split("בדיקה: ")[1].split(" ")[0].replace(",", "")) for row in rows
+                      if row[1] == "שכר ברוטו"]
+            assert gross and len(gross) == len(stated)
+            assert all(abs(g - s) < 0.006 for g, s in zip(gross, stated))
 
 
 class TestFixed12:
@@ -132,7 +200,7 @@ class TestFixed12:
     def test_excel_has_no_gross_up_sheet(self):
         _, wb = _export_excel(_net_ssot({"net_to_gross_method": "fixed_12"}))
         assert "גילום נטו לברוטו" not in wb.sheetnames
-        texts = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row if isinstance(c.value, str)]
+        texts = [_plain(c.value) for ws in wb.worksheets for row in ws.iter_rows() for c in row if isinstance(c.value, str)]
         assert any("בתוספת 12%" in t for t in texts)
         assert not any("גיליון \"גילום נטו לברוטו\"" in t for t in texts)
 
@@ -145,14 +213,14 @@ class TestAreaResidency:
         recs = [r for r in s["period_month_records"] if r.get("net_to_gross")]
         assert recs and all(r["net_to_gross"]["residency"] == "area" for r in recs)
         _, wb = _export_excel(s)
-        texts = [c.value for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
+        texts = [_plain(c.value) for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
         assert any("תושב שטחים המועסק באזור" in t for t in texts)
 
     def test_sources_tab_explains_the_gross_up_base(self):
         """User, 20.12.2026: claimed rights stay out of the gross-up base; the sources tab says so,
         citing the rulings found in Nevo."""
         _, wb = _export_excel(_net_ssot())
-        texts = [c.value for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
+        texts = [_plain(c.value) for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
         joined = "\n".join(texts)
         assert "בסיס הגילום – הבהרה" in texts
         for ruling in ("3393-02-17", "20040-03-17", "20793-10-23", "46143-08-21"):
@@ -160,3 +228,115 @@ class TestAreaResidency:
         # the gross-up sheet itself still has no case law
         main = "\n".join(c.value for row in wb["גילום נטו לברוטו"].iter_rows() for c in row if isinstance(c.value, str))
         assert "3393-02-17" not in main
+
+
+class TestAbbreviations:
+    """ב"ל and ₪ in the whole Excel appendix (user, 21.12.2026)."""
+
+    def test_ni_defined_once_then_short(self):
+        from openpyxl import Workbook
+        from app.export.excel_abbreviations import abbreviate
+        wb = Workbook()
+        ws = wb.active
+        ws["A1"] = "מעמד התובע לעניין ביטוח לאומי"
+        ws["A2"] = "100% - 20% מס הכנסה - 0.87% ביטוח לאומי, 5 ש\"ח"
+        ws["A3"] = "מקור: שיעורים ותקרה 2022 – המוסד לביטוח לאומי"
+        ws["A4"] = "חוזר – המוסד לביטוח לאומי – שינוי בתשלום דמי ביטוח לאומי"
+        ws["A5"] = "יתרה: 2,667.61 ₪ (10,844.17 ₪ - 8,176.56 ₪), שייכת"
+        abbreviate(wb)
+        assert ws["A5"].value == "יתרה: 2,667.61 ₪ (\u202a10,844.17 ₪ - 8,176.56 ₪\u202c), שייכת"
+        assert ws["A1"].value == 'מעמד התובע לעניין ביטוח לאומי (להלן: ב"ל)'
+        assert ws["A2"].value == '100% - 20% מס הכנסה - 0.87% ב"ל, 5 ₪'  # Hebrew inside: not embedded
+        assert ws["A3"].value == "מקור: שיעורים ותקרה 2022 – המוסד לביטוח לאומי"
+        assert ws["A4"].value == "חוזר – המוסד לביטוח לאומי – שינוי בתשלום דמי ביטוח לאומי"
+
+
+class TestCreditPointsPerCase:
+    """User, 21.12.2026: item "נקודות זיכוי" fits the case (permit, care, area, no permit), cites the
+    regulation, and the regulation itself is copied verbatim into the sources tab."""
+
+    def _texts(self, personal):
+        _, wb = _export_excel(_net_ssot(personal))
+        item = next(c.value for row in wb["גילום נטו לברוטו"].iter_rows(max_row=25) for c in row
+                    if isinstance(c.value, str) and "נקודות זיכוי –" in c.value)
+        src = "\n".join(c.value for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str))
+        return item, src
+
+    def test_legal_foreign_worker_other_sector(self):
+        item, src = self._texts({"worker_status": "foreign_other"})
+        assert "נקודות זיכוי – 1:" in item and "תקנה 3(א1)" in item and "ב/1" in item and "תקנה 3(ג)" in item
+        assert "תקנות מס הכנסה (זיכויים לעובד זר), התשע\"ה-2014" in src
+        assert "תובא בחשבון נקודת זיכוי לפי סעיף 34 לפקודה." in src  # reg. 3(א1) verbatim
+        assert "שר האוצר רשאי לקבוע כי הוראות פרק זה לענין זיכויים" in src  # §48א verbatim
+
+    def test_caregiver_gets_resident_points(self):
+        item, _ = self._texts({"worker_status": "foreign_care"})
+        assert "נקודות זיכוי – 2.25:" in item and "בתחום הסיעוד" in item and "תקנה 3(א)" in item
+
+    def test_no_permit(self):
+        item, src = self._texts({"worker_status": "no_permit"})
+        assert item.startswith("vi.  נקודות זיכוי – ללא: התובע הועסק ללא היתר") and "תקנה 3(ד)" in item
+        assert "לא יחולו בחישוב המס החל על הכנסתו של עובד זר" in src  # reg. 3(ד) verbatim
+
+    def test_palestinian(self):
+        item, src = self._texts({"worker_status": "palestinian"})
+        assert "צו מס הכנסה (זיכויים לתושבי האזור), התשנ\"ה-1995" in item
+        assert "כאילו היו תושבי ישראל" in src
+        assert "תקנות מס הכנסה (זיכויים לעובד זר)" not in src
+
+    def test_resident(self):
+        item, src = self._texts({"worker_status": "resident", "residency": "resident"})
+        assert "שתי נקודות לפי סעיף 34" in item
+        assert "בחישוב המס של יחיד שהיה תושב ישראל בשנת המס יובאו בחשבון שתי נקודות זיכוי." in src
+        assert "חוק ביטוח בריאות ממלכתי" in src and "2.  הוראות הביטוח הלאומי וביטוח הבריאות" in src
+
+    def test_tax_rates_and_ni_law_always_attached(self):
+        _, src = self._texts({})
+        assert "רשימת המקורות הנורמטיביים" in src and "121ב" in src and "חוק הביטוח הלאומי [נוסח משולב]" in src
+
+
+class TestSourcesNumbering:
+    """User, 21.12.2026: a number per group (income tax, NI...), letters by publication date inside it
+    (1א from the earliest), only the claim period's years; the sheet's notes cite the numbers."""
+
+    def test_heb_letters(self):
+        from app.export.normative_sources import heb_letter
+        assert [heb_letter(n) for n in (1, 9, 10, 11, 15, 16, 20, 21)] == ["א", "ט", "י", "יא", "טו", "טז", "כ", "כא"]
+
+    def test_groups_and_chronology(self):
+        from app.export.normative_sources import gross_up_docs
+        s = _net_ssot({"worker_status": "foreign_other"})
+        _, wb = _export_excel(s)
+        src = [c.value for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
+        assert "1.  הוראות מס הכנסה" in src and "2.  הוראות הביטוח הלאומי" in src
+        # no health insurance for a non-resident: not in the title, no health law (user, 21.12.2026)
+        assert not any("ביטוח הבריאות" in t or "חוק ביטוח בריאות ממלכתי" in t for t in src)
+        heads = [t for t in src if t.startswith("מקור 1") and " – " in t]
+        assert heads[0] == "מקור 1 – הוראות מס הכנסה"
+        assert heads[1].startswith("מקור 1א – פקודת מס הכנסה")
+        assert heads[2].startswith("מקור 1ב – תקנות מס הכנסה (זיכויים לעובד זר), התשע\"ה-2014")
+        assert heads[3].startswith("מקור 1ג – תקנות מס הכנסה (זיכויים לעובד זר) (תיקון), התשע\"ז-2017")
+
+    def test_dates_ascend_inside_each_group(self):
+        from types import SimpleNamespace as NS
+        from app.export.normative_sources import gross_up_docs
+        rows = [NS(residency="non_resident", tax_year=y, employee_pension_rate=0) for y in (2020, 2023, 2025, 2026)]
+        docs = gross_up_docs({"worker_status": "foreign_other"}, rows)
+        for g in ("income_tax", "social_security"):
+            dates = [d.date for d in docs if d.group == g]
+            assert dates == sorted(dates)
+        # only the claim's years: no 2021 booklet, the 2026 brackets law is there
+        assert not any(d.years == (2021,) for d in docs)
+        assert any(d.key == "ordinance_288" for d in docs)
+        nos = [d.no for d in docs if d.group == "income_tax"]
+        assert nos[:3] == ["1א", "1ב", "1ג"]
+
+    def test_notes_cite_the_numbers(self):
+        _, wb = _export_excel(_net_ssot())
+        texts = [c.value for row in wb["גילום נטו לברוטו"].iter_rows() for c in row if isinstance(c.value, str)]
+        assert any(t.startswith("[1]") and "מקורות 1א" in t for t in texts)
+        assert any(t.startswith("[2]") and "מקורות 1א–1ד" in t for t in texts)  # a run of sources as a range
+        assert any(t.startswith("[3]") and "בלשונית \"מקורות לגילום\"" in t and "2א" in t for t in texts)
+        # only this case's notes: a non-resident without the pension share has no health / pension notes
+        notes = [t for t in texts if t.startswith("[")]
+        assert len(notes) == 3 and not any("ביטוח בריאות ממלכתי" in t or "45א" in t for t in notes)

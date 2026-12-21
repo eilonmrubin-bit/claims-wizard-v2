@@ -63,7 +63,7 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference, on
           <Button icon={<FolderOpenOutlined />} onClick={onOpenCases}>תיקים שמורים</Button>
         </ShelfTool>
         <ShelfTool icon={<SolutionOutlined />} title="קליטת לקוחות">
-          <QuestionnaireImport onOpen={onOpenClient} />
+          <QuestionnaireImport variant="shelf" onOpen={onOpenClient} />
           <Button icon={<CommentOutlined />} onClick={() => openOfficeTool('intake-chat')}>צ'אט הקליטה</Button>
         </ShelfTool>
         <ShelfTool icon={<FileWordOutlined />} title="כתב תביעה">

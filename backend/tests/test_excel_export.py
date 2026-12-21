@@ -38,7 +38,13 @@ class TestExcelExport:
         assert wb.sheetnames[1] == "תחשיב שכר"
         # then the monthly hours averages the claim states (user, 16.12.2026)
         assert wb.sheetnames[2] == "ממוצע שעות חודשי"
-        assert len(wb.sheetnames) == 3 + len(shown)
+        # the overtime shift by shift as the last sheet (user, 21.12.2026)
+        daily = "שעות נוספות" in shown
+        assert len(wb.sheetnames) == 3 + len(shown) + daily
+        if daily:
+            assert wb.sheetnames[-1] == "פירוט שעות נוספות יומי"
+            assert any("פירוט שעות נוספות יומי" in str(c.value or "") for row in wb["שעות נוספות"].iter_rows()
+                       for c in row)
         # summary table: one row per right, every amount a formula linked to its sheet
         ws = wb["סיכום"]
         names = [r[1] for r in ws.iter_rows(values_only=True) if isinstance(r[0], int)]
@@ -238,7 +244,7 @@ class TestDetailedExport:
         response, wb = _export_detailed(ssot)
         assert response.headers["X-Appendix-Mismatch"] == "0"
         _, appendix = _export(ssot)
-        assert wb.sheetnames == appendix.sheetnames
+        assert wb.sheetnames == [n for n in appendix.sheetnames if n != "פירוט שעות נוספות יומי"]
         assert wb["סיכום"]["A1"].value.startswith("פירוט חישובים")
         rows = lambda w: [r for r in w["סיכום"].iter_rows(values_only=True) if isinstance(r[0], int)]
         assert [r[1] for r in rows(wb)] == [r[1] for r in rows(appendix)]

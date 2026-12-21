@@ -1,0 +1,288 @@
+"""Generated cases for the claim's consistency gate (test_claim_consistency.py).
+
+Random but reproducible: case i with the same seed is always the same case. The cases cover every
+industry, wage type (hourly / daily / per shift / monthly, net or gross, global), pattern type
+(weekly / cyclic / statistical), termination (fired / resigned / resigned as fired / other),
+payslips and work-permit facts, limitation (filing dates near and far from the end), breaks
+between employment periods, the pension waiting period and age (young workers whose age
+condition falls inside the employment, insured at start), deductions and used vacation days.
+
+REGRESSION_CASES (bottom): every bug found on a real case becomes a permanent case here, with the
+situations similar to it (user's standing rule, 21.12.2026). Add, never remove.
+"""
+
+import random
+from datetime import date, timedelta
+
+IND = ["general", "construction", "cleaning", "agriculture"]
+DISTRICTS = ["tel_aviv", "jerusalem", "haifa", "south", "galil"]
+
+SHIFT_SETS = {
+    "day8": ([("08:00", "16:00")], []),
+    "day84": ([("08:00", "16:24")], []),
+    "day9b": ([("08:00", "17:00")], [("12:00", "12:30")]),
+    "long10": ([("07:00", "17:00")], []),
+    "long12": ([("07:00", "19:00")], []),
+    "half": ([("08:00", "12:00")], []),
+    "split": ([("06:00", "10:00"), ("15:00", "20:00")], []),
+    "evening": ([("14:00", "23:00")], []),
+    "night": ([("22:00", "06:00")], []),
+    "night12": ([("19:00", "07:00")], []),
+    "day11b": ([("07:00", "18:00")], [("12:00", "13:00")]),
+}
+
+def iso(d): return d.isoformat()
+
+def tr(a, b): return {"start_time": a + ":00", "end_time": b + ":00"}
+
+def rand_date(r, y0, y1):
+    d0 = date(y0, 1, 1); d1 = date(y1, 12, 31)
+    return d0 + timedelta(days=r.randrange((d1 - d0).days))
+
+def edge_start(r):
+    c = r.random()
+    if c < 0.3:
+        y = r.randint(2009, 2025); m = r.randint(1, 12); return date(y, m, 1)
+    if c < 0.4:
+        return r.choice([date(2016, 2, 29), date(2020, 2, 29), date(2023, 10, 7), date(2024, 4, 6), date(2019, 12, 31)])
+    return rand_date(r, 2009, 2025)
+
+def split_range(r, s, e, k):
+    """Split [s,e] into up to k consecutive pieces at random interior dates."""
+    days = (e - s).days
+    if days < 20 or k <= 1: return [(s, e)]
+    cuts = sorted(set(r.randrange(5, days - 5) for _ in range(k - 1)))
+    pts = [s] + [s + timedelta(days=c) for c in cuts]
+    out = []
+    for i, p in enumerate(pts):
+        q = (pts[i + 1] - timedelta(days=1)) if i + 1 < len(pts) else e
+        out.append((p, q))
+    return out
+
+def work_days_for(r, rest):
+    rest_i = {"saturday": 6, "friday": 5, "sunday": 0}[rest]
+    allowed = [d for d in range(7) if d != rest_i]
+    n = r.choice([5, 5, 5, 6, 6, 4, 3])
+    if n == 6: return sorted(allowed)
+    eve = (rest_i - 1) % 7
+    base = [d for d in allowed if d != eve]
+    return sorted(r.sample(base, min(n, len(base))))
+
+def weekly_pattern(r, pid, s, e, rest, night_ok=True):
+    wd = work_days_for(r, rest)
+    keys = list(SHIFT_SETS) if night_ok else [k for k in SHIFT_SETS if "night" not in k]
+    k = r.choice(keys)
+    shifts, breaks = SHIFT_SETS[k]
+    p = {"id": pid, "start": iso(s), "end": iso(e), "pattern_type": "weekly_simple", "work_days": wd,
+         "default_shifts": [tr(*x) for x in shifts], "default_breaks": [tr(*x) for x in breaks]}
+    if r.random() < 0.3 and len(wd) > 1:  # one day different
+        d = r.choice(wd); k2 = r.choice(keys); sh2, br2 = SHIFT_SETS[k2]
+        p["per_day"] = {str(d): {"shifts": [tr(*x) for x in sh2], "breaks": [tr(*x) for x in br2]}}
+    if r.random() < 0.15:  # works on rest day too
+        rest_i = {"saturday": 6, "friday": 5, "sunday": 0}[rest]
+        sh2, br2 = SHIFT_SETS[r.choice(["day8", "long10", "half"])]
+        p["work_days"] = sorted(set(wd) | {rest_i})
+        p.setdefault("per_day", {})[str(rest_i)] = {"shifts": [tr(*x) for x in sh2], "breaks": [tr(*x) for x in br2]}
+    return p
+
+def cyclic_pattern(r, pid, s, e, rest):
+    weeks = []
+    for _ in range(r.choice([2, 2, 3])):
+        wd = work_days_for(r, rest)
+        sh, br = SHIFT_SETS[r.choice(["day8", "long10", "long12", "night12", "day9b"])]
+        weeks.append({"work_days": wd, "per_day": {str(d): {"shifts": [tr(*x) for x in sh], "breaks": [tr(*x) for x in br]} for d in wd}})
+    cyc = [{"id": pid, "start": iso(s), "end": iso(e), "work_days": w["work_days"], "default_shifts": [], "default_breaks": [], "per_day": w["per_day"]} for w in weeks]
+    p = {"id": pid, "start": iso(s), "end": iso(e), "pattern_type": "cyclic", "work_days": weeks[0]["work_days"],
+         "default_shifts": [], "default_breaks": []}
+    src = {"id": pid, "type": "cyclic", "start": iso(s), "end": iso(e), "level_b_data": {"cycle_length": len(cyc), "cycle": cyc}}
+    return p, src
+
+def statistical_pattern(r, pid, s, e, rest):
+    dts = [{"type_id": "regular", "count": r.choice([3, 4, 4.5, 5]), "count_period": "weekly", "hours": r.choice([8, 9, 10, 12]), "break_minutes": r.choice([0, 30])}]
+    if r.random() < 0.6: dts.append({"type_id": "eve_of_rest", "count": r.choice([0.5, 1]), "count_period": "weekly", "hours": r.choice([5, 7, 8]), "break_minutes": 0})
+    if r.random() < 0.4: dts.append({"type_id": "night", "count": r.choice([1, 2]), "count_period": "weekly", "hours": r.choice([8, 10]), "break_minutes": 0})
+    if r.random() < 0.3: dts.append({"type_id": "rest_day", "count": r.choice([0.25, 0.5, 1]), "count_period": "weekly", "hours": 8, "break_minutes": 0})
+    p = {"id": pid, "start": iso(s), "end": iso(e), "pattern_type": "statistical", "work_days": [], "default_shifts": [], "default_breaks": [],
+         "level_c": {"day_types": dts, "night_placement": r.choice(["average", "employer_favor", "employee_favor"])}}
+    src = {"id": pid, "type": "statistical", "start": iso(s), "end": iso(e), "level_c_data": {"day_types": dts, "night_placement": p["level_c"]["night_placement"]}}
+    return p, src
+
+def _base_case(i, seed=0):
+    r = random.Random(seed * 100003 + i)
+    industry = IND[i % 4] if r.random() < 0.8 else r.choice(IND)
+    rest = "saturday" if r.random() < 0.8 else r.choice(["friday", "sunday"])
+    start = edge_start(r)
+    dur = r.choice([25, 60, 100, 200, 365, 400, 700, 1100, 1500, 2200, 3000, 4500, 5500])
+    dur = int(dur * r.uniform(0.85, 1.15))
+    end = min(start + timedelta(days=dur), date(2026, 11, 30))
+    if r.random() < 0.15: end = end.replace(day=1) - timedelta(days=1) if end.day > 1 else end  # last day of month
+    if end <= start + timedelta(days=10): end = start + timedelta(days=40)
+    # employment periods with gaps
+    eps = [(start, end)]
+    if r.random() < 0.25 and (end - start).days > 200:
+        g0 = start + timedelta(days=r.randrange(60, (end - start).days - 100))
+        g1 = g0 + timedelta(days=r.randrange(20, 90))
+        eps = [(start, g0 - timedelta(days=1)), (g1, end)]
+    # patterns
+    kind = r.choices(["weekly", "cyclic", "statistical"], [0.7, 0.18, 0.12])[0]
+    pieces = split_range(r, start, end, r.choice([1, 1, 1, 2, 3]))
+    patterns, sources = [], []
+    for j, (s, e) in enumerate(pieces):
+        k = kind if j == 0 else r.choice(["weekly", kind])
+        if k == "weekly": patterns.append(weekly_pattern(r, f"wp{j}", s, e, rest))
+        elif k == "cyclic":
+            p, src = cyclic_pattern(r, f"wp{j}", s, e, rest); patterns.append(p); sources.append(src)
+        else:
+            p, src = statistical_pattern(r, f"wp{j}", s, e, rest); patterns.append(p); sources.append(src)
+    # salary tiers
+    stype = r.choice(["hourly", "hourly", "daily", "monthly", "monthly", "per_shift"])
+    tiers = []
+    for j, (s, e) in enumerate(split_range(r, start, end, r.choice([1, 1, 2, 3]))):
+        if stype == "hourly": amt = r.choice([25, 30, 35, 40, 50, 65])
+        elif stype == "daily": amt = r.choice([200, 280, 350, 450])
+        elif stype == "per_shift": amt = r.choice([220, 300, 420])
+        else: amt = r.choice([4000, 5500, 6500, 8000, 12000])
+        t = {"id": f"st{j}", "start": iso(s), "end": iso(e), "amount": str(amt), "type": stype,
+             "net_or_gross": "net" if r.random() < 0.2 else "gross"}
+        if r.random() < 0.2: t["is_global"] = True
+        tiers.append(t)
+    term = r.choice(["fired", "fired", "resigned", "resigned_as_fired", None])
+    fc = r.random()
+    if fc < 0.15: filing = date(2026, 12, 9)  # no filing date: server requires one (finding); use calc date
+    elif fc < 0.6: filing = end + timedelta(days=r.randrange(1, 400))
+    else: filing = end + timedelta(days=r.randrange(400, 3000))
+    if filing and filing > date(2026, 12, 9): filing = date(2026, 12, 1)
+    case = {
+        "case_metadata": {"case_name": f"QA {i:04d}", "notes": ""},
+        "personal_details": {"id_number": "000000018", "first_name": r.choice(["משה", "דנה", "אחמד", "יוסי"]),
+                             "last_name": r.choice(["כהן", "לוי", "חאג'"]), "birth_year": r.choice([1960, 1965, 1970, 1980, 1995])},
+        "defendant_details": {"name": r.choice(["בע\"מ הבונים", "שירותי ניקיון בע\"מ", "משק השרון"]), "id_number": "510000000"},
+        "employment_periods": [{"id": f"ep{j}", "start": iso(s), "end": iso(e)} for j, (s, e) in enumerate(eps)],
+        "work_patterns": patterns,
+        "salary_tiers": tiers,
+        "rest_day": rest, "district": r.choice(DISTRICTS), "industry": industry,
+        "filing_date": iso(filing) if filing else None,
+        "worked_on_holidays": r.random() < 0.6,
+        "termination_reason": term,
+        "seniority_input": ({"method": "prior_plus_pattern", "prior_months": r.choice([0, 0, 0, 14, 40, 75, 130])}
+                            if r.random() < 0.8 else {"method": "total_plus_pattern", "total_industry_months": r.choice([30, 90, 200]) + (end - start).days // 30 + 2}),
+        "right_toggles": {}, "deductions_input": {}, "right_specific_inputs": {},
+        "claim_document": {"plaintiff_gender": r.choice(["male", "female"]), "defendant_gender": r.choice(["female", "male"])},
+    }
+    if sources: case["pattern_sources"] = sources
+    if r.random() < 0.2: case["right_toggles"].setdefault("holidays", {})["include_monthly"] = True
+    if r.random() < 0.08: case["right_toggles"]["pension"] = {"enabled": False}
+    if r.random() < 0.3: case["deductions_input"]["severance"] = r.choice([1000, 5000, 20000, 60000])
+    if r.random() < 0.2: case["deductions_input"]["pension"] = r.choice([500, 5000])
+    if r.random() < 0.1: case["deductions_input"]["recreation"] = 800
+    if r.random() < 0.15: case["right_specific_inputs"]["vacation"] = {"deduct_used_days": True, "used_days_total": r.choice([3, 10, 40]),
+                                                                        "used_days_order": r.choice(["claim_period_only", "oldest_first"])}
+    if industry == "construction":
+        if r.random() < 0.4: case["travel_distance_km"] = r.choice([20, 40, 75])
+        case["is_construction_foreman"] = r.random() < 0.2
+        if r.random() < 0.15:
+            ls = date.fromisoformat(patterns[0]["start"]); le = date.fromisoformat(patterns[0]["end"])
+            case["lodging_input"] = {"periods": [{"id": "lp1", "start": iso(ls), "end": iso(le), "pattern_type": "weekly", "cycle_weeks": r.choice([1, 1, 2]),
+                                                   "visit_groups": [{"id": "vg1", "nights_per_visit": r.choice([2, 4]), "count": 1}]}]}
+    if industry == "general" and r.random() < 0.15:
+        case["training_fund_tiers"] = [{"seniority_type": "employer", "from_months": 0, "to_months": 36, "employer_rate": 0.025},
+                                       {"seniority_type": "employer", "from_months": 36, "to_months": None, "employer_rate": 0.075}]
+    return case
+
+
+
+INDUSTRIES = ["general", "construction", "cleaning", "agriculture", "gardening", "metal", "wood",
+              "garages", "halls"]
+
+
+def make_case(i: int, seed: int = 7) -> dict:
+    """Case i: the base case, then the facts that vary the claim's wording and the pension rules."""
+    c = _base_case(i, seed)
+    r = random.Random(seed * 7919 + i)
+    c["industry"] = INDUSTRIES[i % len(INDUSTRIES)] if r.random() < 0.7 else c["industry"]
+    start = date.fromisoformat(c["employment_periods"][0]["start"])
+    # young workers: the pension age condition (21, a woman 20) falls inside the employment
+    if r.random() < 0.35:
+        c["personal_details"]["birth_year"] = start.year - r.choice([18, 19, 20, 21])
+    if r.random() < 0.2:
+        c["right_specific_inputs"].setdefault("pension", {})["insured_at_start"] = True
+    cd = c["claim_document"]
+    cd["payslips"] = r.choice([None, "received", "none", "fictitious"])
+    cd["work_permit"] = r.choice([None, "with", "without"])
+    if r.random() < 0.3:
+        cd["no_employment_notice"] = True
+    if r.random() < 0.1:
+        c["termination_reason"] = "other_stop"
+    return c
+
+
+def _period_case(start: str, end: str, **kw) -> dict:
+    """A plain case: one employment period, a 5-day week of 8.4 hours, a monthly wage."""
+    c = {
+        "case_metadata": {"case_name": kw.pop("name", "regression"), "notes": ""},
+        "personal_details": {"id_number": "000000018", "first_name": "משה", "last_name": "כהן",
+                             "birth_year": kw.pop("birth_year", 1980)},
+        "defendant_details": {"name": "הנתבעת בע\"מ", "id_number": "510000000"},
+        "employment_periods": [{"id": "ep0", "start": start, "end": end}],
+        "work_patterns": [{"id": "wp0", "start": start, "end": end, "pattern_type": "weekly_simple",
+                           "work_days": [0, 1, 2, 3, 4],
+                           "default_shifts": [{"start_time": "08:00:00", "end_time": "16:24:00"}],
+                           "default_breaks": []}],
+        "salary_tiers": [{"id": "st0", "start": start, "end": end, "amount": str(kw.pop("wage", 7000)),
+                          "type": kw.pop("wage_type", "monthly"), "net_or_gross": "gross"}],
+        "rest_day": "saturday", "district": "tel_aviv", "industry": kw.pop("industry", "general"),
+        "filing_date": kw.pop("filing_date", "2026-12-01"), "worked_on_holidays": False,
+        "termination_reason": kw.pop("termination_reason", "fired"),
+        "seniority_input": {"method": "prior_plus_pattern", "prior_months": 0},
+        "right_toggles": {}, "deductions_input": {}, "right_specific_inputs": {},
+        "claim_document": {"plaintiff_gender": kw.pop("gender", "male"), "defendant_gender": "female"},
+    }
+    c.update(kw)
+    return c
+
+
+# Real-case bugs and their neighbours. 21.12.2026: the pension cause counted months before the
+# 6-month waiting period ended (the age-21 date, from the birth year, fell before it), and the
+# vacation cause said 16 months for 14.6 months worked. Neighbours: the age date after the
+# waiting period, a woman (age 20), the industries with day-one pension and a 6% first half year,
+# an insured worker, a break between periods, limitation cutting the period.
+REGRESSION_CASES: list[dict] = [
+    _period_case("2022-07-21", "2023-10-07", birth_year=2002, name="pension waiting, age 21 before its end"),
+    _period_case("2022-07-21", "2023-10-07", birth_year=2002, industry="cleaning", name="day-one industry"),
+    _period_case("2022-07-21", "2023-10-07", birth_year=2002, industry="metal", name="metal, 6% first months"),
+    _period_case("2022-07-21", "2023-10-07", birth_year=2002, industry="agriculture", name="agriculture"),
+    _period_case("2022-07-21", "2023-10-07", birth_year=2002, industry="garages", name="garages"),
+    _period_case("2022-07-21", "2024-10-07", birth_year=2003, name="age 21 after the waiting period"),
+    _period_case("2022-07-21", "2024-10-07", birth_year=2003, gender="female", name="woman, age 20"),
+    _period_case("2022-07-21", "2023-10-07", birth_year=1990, name="insured at start",
+                 right_specific_inputs={"pension": {"insured_at_start": True}}),
+    _period_case("2016-03-15", "2023-10-07", birth_year=1990, filing_date="2026-12-01", name="limitation cuts the period"),
+    _period_case("2022-07-21", "2023-10-07", birth_year=1990, termination_reason="resigned", name="resigned"),
+    {**_period_case("2021-02-10", "2024-05-20", birth_year=1985, name="a break between periods"),
+     "employment_periods": [{"id": "ep0", "start": "2021-02-10", "end": "2022-03-31"},
+                            {"id": "ep1", "start": "2022-06-01", "end": "2024-05-20"}]},
+    _period_case("2022-07-21", "2023-10-07", birth_year=2002, industry="cleaning", wage=38, wage_type="hourly",
+                 name="cleaning hourly: pension and severance additions"),
+    # 21.12.2026, צופאן: "כ-21 חודשים (1.73 שנים)" (days ÷ 30 and days ÷ 365; 21 ÷ 12 = 1.75), and
+    # each period's months (user: "לסכם בסוף כל תקופה את מספר החודשים"). Neighbours: two salary
+    # periods (net daily, as the real case), three (the table), a whole year, 360 days, a break,
+    # limitation ("מתוכם ... שלא התיישנו").
+    {**_period_case("2022-01-12", "2023-10-04", name="employment length: two salary periods"),
+     "salary_tiers": [{"id": "st0", "start": "2022-01-12", "end": "2022-05-31", "amount": "500", "type": "daily",
+                       "net_or_gross": "net"},
+                      {"id": "st1", "start": "2022-06-01", "end": "2023-10-04", "amount": "550", "type": "daily",
+                       "net_or_gross": "net"}]},
+    {**_period_case("2022-01-12", "2023-10-04", name="employment length: three salary periods"),
+     "salary_tiers": [{"id": "st0", "start": "2022-01-12", "end": "2022-05-31", "amount": "6500", "type": "monthly",
+                       "net_or_gross": "gross"},
+                      {"id": "st1", "start": "2022-06-01", "end": "2022-12-15", "amount": "7000", "type": "monthly",
+                       "net_or_gross": "gross"},
+                      {"id": "st2", "start": "2022-12-16", "end": "2023-10-04", "amount": "7500", "type": "monthly",
+                       "net_or_gross": "gross"}]},
+    _period_case("2022-03-01", "2023-02-28", name="employment length: a whole year"),
+    _period_case("2022-03-01", "2023-02-23", name="employment length: 360 days"),
+    {**_period_case("2021-02-10", "2024-05-20", name="employment length: a break"),
+     "employment_periods": [{"id": "ep0", "start": "2021-02-10", "end": "2022-03-14"},
+                            {"id": "ep1", "start": "2022-06-01", "end": "2024-05-20"}]},
+    _period_case("2017-05-17", "2023-10-04", filing_date="2026-12-01", name="employment length: limitation"),
+]

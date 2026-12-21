@@ -204,6 +204,58 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
           </Col>
         )}
       </Row>
+      {!noPermit && doc.work_permit !== 'bought' && (
+        <Row gutter={16} className="wrap-row">
+          <Col span={10}>
+            <Form.Item>
+              <Checkbox
+                checked={!!doc.permit_deduction}
+                onChange={(e) =>
+                  updateNestedField('claim_document', 'permit_deduction',
+                    e.target.checked ? { monthly_amount: 0, start: '', end: '' } : null)}
+              >
+                <HelpLabel text="הנתבעת ניכתה מהשכר את עלות אישורי העבודה" help={fieldHelp.claimPermitDeduction} />
+              </Checkbox>
+            </Form.Item>
+          </Col>
+          {doc.permit_deduction && (
+            <>
+              <Col span={5}>
+                <Form.Item label="סכום הניכוי לחודש">
+                  <InputNumber
+                    min={0}
+                    value={doc.permit_deduction.monthly_amount || undefined}
+                    onChange={(v) => updateNestedField('claim_document', 'permit_deduction',
+                      { ...doc.permit_deduction!, monthly_amount: Number(v) || 0 })}
+                    addonAfter="₪"
+                    style={{ width: '100%' }}
+                  />
+                </Form.Item>
+              </Col>
+              <Col span={4}>
+                <Form.Item label="מחודש">
+                  <Input
+                    type="month"
+                    value={doc.permit_deduction.start}
+                    onChange={(e) => updateNestedField('claim_document', 'permit_deduction',
+                      { ...doc.permit_deduction!, start: e.target.value })}
+                  />
+                </Form.Item>
+              </Col>
+              <Col span={4}>
+                <Form.Item label="עד חודש">
+                  <Input
+                    type="month"
+                    value={doc.permit_deduction.end}
+                    onChange={(e) => updateNestedField('claim_document', 'permit_deduction',
+                      { ...doc.permit_deduction!, end: e.target.value })}
+                  />
+                </Form.Item>
+              </Col>
+            </>
+          )}
+        </Row>
+      )}
       <Form.Item label={<HelpLabel text="מי ניהל את העובד בשוטף" help={fieldHelp.claimManagers} />} style={{ marginBottom: 8 }}>
         {managers.map((m, i) => (
           <Row gutter={16} className="wrap-row" key={i} style={{ marginBottom: 8 }}>
@@ -375,6 +427,18 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
             </Form.Item>
           </Col>
         ))}
+      </Row>
+      <Row gutter={16} className="wrap-row">
+        <Col span={16}>
+          <Form.Item label={<HelpLabel text="גרסת התובע המלאה לשעות העבודה" help={fieldHelp.claimHoursFullVersion} />}>
+            <Input.TextArea
+              value={doc.hours_full_version || ''}
+              onChange={setText('hours_full_version')}
+              autoSize={{ minRows: 2, maxRows: 6 }}
+              className="bidi-auto"
+            />
+          </Form.Item>
+        </Col>
       </Row>
       <Typography.Text strong>
         <HelpLabel text="רכיבים נוספים" help={{ title: 'רכיבים נוספים', body: 'התוכנה אינה מחשבת רכיבים אלה. סכום שמוזן נכנס לכתב התביעה ולסכום התביעה.' }} />

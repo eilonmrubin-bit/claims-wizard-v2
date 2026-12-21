@@ -73,6 +73,8 @@ export function useCaseSession({
       setError(null);
       setViewMode('editor');
       if (res.version_warning) message.warning(res.version_warning);
+      // Another computer has the client open (shared folder): it opens for viewing only
+      if (res.read_only) modal.info({ title: 'לצפייה בלבד', content: res.read_only_message, okText: 'הבנתי' });
       // Results saved by another version, or before the last change, are recalculated at once
       onCaseLoaded(input, res.cache?.ssot ? 'fresh' : res.version_changed || res.results_outdated ? 'recalculate' : 'none');
       return true;

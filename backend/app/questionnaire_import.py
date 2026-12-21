@@ -165,9 +165,23 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
     def flag(text: str, severity: str = "yellow", kind: str = "questionnaire") -> None:
         flags.append({"severity": severity, "type": kind, "text": text})
 
+    if data.get("handover"):
+        flag("הועבר מנסרין להמשך הקליטה אצל חנוך: לקוח דובר עברית.")
+    if data.get("missing"):
+        flag(f"השאלון נשמר חלקי: {len(data['missing'])} שאלות חובה לא נענו. לראות ב\"סיכום בעברית\" ולהשלים.")
+
     # --- personal ---
-    name = _text(a, "full_name") or ""
-    first, _, last = name.partition(" ")
+    name = " ".join((_text(a, "full_name") or "").split())
+    words = name.split(" ") if name else []
+    if len(words) >= 4:
+        # first name + family name (user, 21.12.2026): a Palestinian full name is "first, father,
+        # grandfather, family", and the claim names the first and the fourth (from the 4th on, so
+        # "אבו X" stays whole)
+        first, last = words[0], " ".join(words[3:])
+        flag(f"השם המלא בשאלון: {name}. נרשמו השם הפרטי והשם הרביעי (שם המשפחה): {first} {last}. "
+             "אם שם המשפחה בן שתי מילים, לבדוק.")
+    else:
+        first, _, last = name.partition(" ")
     personal: dict[str, Any] = {"first_name": first or None, "last_name": last.strip() or None}
     if _text(a, "id_number"):
         personal["id_number"] = re.sub(r"\D", "", a["id_number"]) or a["id_number"]
@@ -191,6 +205,16 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
         flag("מי ששילם את השכר אינו מי שאצלו עבד. לבדוק חברת כוח אדם ונתבעים נוספים.")
     if a.get("ot_premium_paid") is True:
         flag("הלקוח אומר שקיבל תוספת על שעות נוספות. לבדוק כמה שולם ולנכות זאת מהתביעה.")
+    if a.get("permit_deducted") is True:
+        amount = _number(a, "permit_deduction_amount")
+        def shown(key: str) -> str | None:
+            m = _month(a, key, last_day=False)
+            return m.strftime("%m.%Y") if m else None
+        frm = shown("permit_deduction_from") or "תחילת העבודה (לא צוין)"
+        to = shown("permit_deduction_to") or "סוף העבודה"
+        amount_txt = f"{amount:,.2f} ₪ לחודש" if amount else "סכום לא צוין"
+        flag(f"המעסיק ניכה משכר העובד את עלות היתר העבודה: {amount_txt}, מ-{frm} עד {to}. "
+             "זה ניכוי שלא כדין: להוסיף עילה \"השלמת שכר - ניכויים שלא כדין\".")
     if a.get("intermediary") is True:
         flag("בין העובד למעסיק בפועל עמד קבלן או חברת כוח אדם. לבדוק נתבעים נוספים (חברת כוח אדם, חברת משתמש).")
 
@@ -292,10 +316,23 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
         claim["job_title"] = a["job_title"].strip()
     if a.get("work_permit") in PERMITS:
         claim["work_permit"] = a["work_permit"]
-    if claim.get("work_permit") == "without":
-        claim["payslips"] = "none"
-    elif a.get("payslips") in PAYSLIPS:
+    # Permit cost deducted from wages: the "השלמת שכר - ניכויים שלא כדין" cause (user, 21.12.2026).
+    # Shape agreed with the claim-wording thread: {monthly_amount, start "YYYY-MM", end "YYYY-MM"},
+    # period inclusive; an empty bound = the employment's first / last month.
+    if a.get("permit_deducted") is True and claim.get("work_permit") != "without":
+        amount = _number(a, "permit_deduction_amount")
+        d_from = _month(a, "permit_deduction_from", last_day=False) or start
+        d_to = _month(a, "permit_deduction_to", last_day=False) or end
+        if amount and amount > 0 and d_from and d_to and d_from <= d_to:
+            claim["permit_deduction"] = {"monthly_amount": amount, "start": d_from.strftime("%Y-%m"),
+                                         "end": d_to.strftime("%Y-%m")}
+        else:
+            flag("חסר סכום או תקופה לניכוי עלות ההיתר. להשלים בטופס.")
+    # No answer = no payslips (user, 21.12.2026); without a permit there are never payslips
+    if claim.get("work_permit") != "without" and a.get("payslips") in PAYSLIPS:
         claim["payslips"] = a["payslips"]
+    else:
+        claim["payslips"] = "none"
     if a.get("contract") == "none":
         claim["no_employment_notice"] = True
     elif a.get("contract") == "hebrew_only":
@@ -366,9 +403,17 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def questionnaire_case(content: str) -> dict[str, Any] | None:
-    """A client file (same shape as a shared .ashaf) built from a questionnaire, or None."""
+def questionnaire_case(content: str, file: str | None = None) -> dict[str, Any] | None:
+    """A client file (same shape as a shared .ashaf) built from a questionnaire, or None.
+    The client keeps the questionnaire it came from (intake.questionnaire), so a later version
+    of the same questionnaire can be shown as an update (app/questionnaire_sync.py)."""
     data = read_questionnaire(content)
     if data is None:
         return None
-    return {"version": __version__, "input": build_input(data)}
+    from datetime import date
+    from .questionnaire_sync import snapshot
+    built = build_input(data)
+    snap = snapshot(data, file)
+    snap["imported_at"] = date.today().isoformat()
+    built["intake"]["questionnaire"] = snap
+    return {"version": __version__, "input": built}

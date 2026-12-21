@@ -204,12 +204,17 @@ SSOT.input {
     work_conditions: string?             // תנאי עבודה (פירוט עובדתי). שורה חדשה = פסקה חדשה
     additional_facts: string?            // פירוט עובדתי נוסף. שורה חדשה = פסקה חדשה
     termination_details: string?         // נסיבות הפסקת העבודה. שורה חדשה = פסקה חדשה
+    hours_full_version: string?          // גרסת התובע המלאה לשעות העבודה, כשהחישוב נעשה על הצד הנמוך (21.12.2026)
     plaintiff_gender: "male" | "female"  // תובע / תובעת (ברירת מחדל male). לשון כתב התביעה בלבד
     defendant_gender: "female" | "male" | null  // בחירה מגרסה קודמת (נתבעת / נתבע). היום: defendant_details.kind
     work_permit: "with" | "bought" | "without" | null  // אישור עבודה. רק "with" (ועם תלושים) מביא לכתב התביעה את
                                          // הסעיף על דו"חות אגף המת"ש ואת הדיווח החלקי למשרד התמ"ת.
                                          // "bought" = אישור שקנה מצד שלישי: תלושים לפי הבחירה, בלי דו"חות המת"ש
     managers: List<{ role: string, name: string }>  // מי ניהל את התובע בשוטף. ריק = מקום למילוי
+    permit_deduction: { monthly_amount: decimal, start: "YYYY-MM" | "", end: "YYYY-MM" | "" } | null
+                                         // הנתבעת ניכתה מהשכר את עלות אישורי העבודה (21.12.2026): משפט עובדתי אחרי
+                                         // אישור העבודה + עילה "השלמת שכר - ניכויים שלא כדין" (סכום נומינלי לחודש
+                                         // × החודשים שלא התיישנו, הלנת שכר). ריק = תחילת/סוף העבודה. null = לא נוכה
     payslips: "received" | "none" | "fictitious" | null  // תלושי שכר. none / fictitious = נכלל
                                          // רכיב פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר. null = לא צוין.
                                          // work_permit = "without" → תמיד "none" (אין תלושים בהגדרה)
@@ -245,6 +250,7 @@ SSOT.input {
   alternative: {                         // null = החישוב הרגיל (התביעה). נבחר בסרגל הצדדי בתוצאות,
                                          // לא נשמר, לא לכתב התביעה ולא לנספח (overtime-calculation/SKILL.md)
     net_as_gross: bool                   // שכר נטו נחשב כברוטו, בלי גילום (salary-conversion/SKILL.md)
+    employee_pension: "auto" | "with" | "without"  // חלק העובד בפנסיה בגילום: auto = לפי התלושים (פיקטיביים → כולל) (net-to-gross/SKILL.md)
     hourly_basis: "legal" | "actual_hours"
     claim_scope: "legal" | "premium_only"
     monthly_ot_cap: decimal?             // null = כל השעות; 0 < N <= 60
@@ -261,6 +267,8 @@ SSOT.input {
     flags: List<{ severity: "red" | "yellow", type: string, text: string }>
                                          // red = חוסם תביעה, yellow = לברר עם הלקוח
     transcript_he_url: string?
+    questionnaire: { data, seen, file, imported_at, updated_at?, asked?, asked_at?, note? }?
+                                         // צילום השאלון שנקלט, לעדכון ולבקשת השלמה (intake-questionnaire/SKILL.md)
   }?                                     // topic: employer | employment_period | work_hours |
                                          //        salary | salary_change | termination
 }

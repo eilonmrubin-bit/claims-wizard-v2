@@ -71,8 +71,15 @@ def refresh_clients() -> None:
         pass
 
 
+def _lawpalace_labels() -> list[dict]:
+    """The names of the היכל המשפט folders (local, read only). Its documents folder joins the
+    library the first time it is found."""
+    library.add_lawpalace_root(lawpalace.docs_folder())
+    return lawpalace.folder_labels()
+
+
 def refresh_library_in_background() -> bool:
-    return library.start_refresh(_summaries, _matters)
+    return library.start_refresh(_summaries, _matters, _lawpalace_labels)
 
 
 def info(url: str) -> dict[str, Any]:

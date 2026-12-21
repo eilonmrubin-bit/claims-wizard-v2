@@ -90,9 +90,20 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
         steps.append(f"שכר נטו בתוספת 12%: {_money(r.get('salary_input_amount'))} × 1.12 = "
                      f"{_money(r.get('salary_gross_amount'))} {unit}.")
     elif net:
-        steps.append(f"שכר נטו מגולם לברוטו לפי ניכויי החובה של החודש (גיליון \"גילום נטו לברוטו\"): "
-                     f"{_money(r.get('salary_input_amount'))} × {_money(r.get('gross_monthly_basis'))} ÷ "
-                     f"{_money(r.get('net_monthly_basis'))} = {_money(r.get('salary_gross_amount'))} {unit}.")
+        # each number named (user, 20.12.2026): monthly net, monthly gross, then wage × gross ÷ net
+        amt = _money(r.get('salary_input_amount'))
+        g = r.get("net_to_gross") or {}
+        weekly = float(g.get("weekly_hours") or 0)
+        per = float(g.get("avg_day_hours" if typ == "daily" else "avg_shift_hours") or 0)
+        units = (f"{_hrs(weekly)} שעות בשבוע" if typ == "hourly" else
+                 f"{_hrs(weekly / per) if per > 0 else 0} {'ימי עבודה' if typ == 'daily' else 'משמרות'} בשבוע")
+        if typ != "monthly":
+            steps.append(f"שכר נטו חודשי: {amt} × {units} × 52 שבועות ÷ 12 חודשים = "
+                         f"{_money(r.get('net_monthly_basis'))}.")
+        steps.append(f"שכר ברוטו חודשי לאחר גילום (גיליון \"גילום נטו לברוטו\"): {_money(r.get('gross_monthly_basis'))}.")
+        if typ != "monthly":
+            steps.append(f"שכר ברוטו: {amt} × {_money(r.get('gross_monthly_basis'))} ÷ "
+                         f"{_money(r.get('net_monthly_basis'))} = {_money(r.get('salary_gross_amount'))} {unit}.")
     else:
         steps.append("השכר הוזן בברוטו, ולכן אין המרה.")
 

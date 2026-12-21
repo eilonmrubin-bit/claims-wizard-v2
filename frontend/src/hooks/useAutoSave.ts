@@ -8,9 +8,12 @@
  *   only when nothing changed while the request was in flight
  * - Saves run one after another, each with the latest form data
  * - beforeunload warning (optional)
+ * - Shared network folder: an edit lock while the client is open (renewed every minute), and
+ *   "view only" when another computer has it open or saved it meanwhile (nothing is overwritten)
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { Modal } from 'antd';
 import type { SSOTInput } from '../types';
 
 export type SaveStatus = 'saved' | 'saving' | 'unsaved' | 'error';
@@ -26,6 +29,8 @@ interface SaveResult {
   success: boolean;
   saved_at?: string;
   error?: string;
+  /** Refused so as not to overwrite another computer's work */
+  conflict?: boolean;
 }
 
 interface LoadResult {
@@ -39,7 +44,17 @@ interface LoadResult {
   version_changed?: boolean;
   /** The case was edited after its last calculation: the saved results were dropped */
   results_outdated?: boolean;
+  /** Another computer has the client open: opened for viewing only */
+  read_only?: boolean;
+  read_only_message?: string | null;
 }
+
+// The edit lock is renewed this often while a client is open (it lapses after 3 minutes)
+const LOCK_RENEW_MS = 60_000;
+
+const releaseLock = (id: string) => {
+  void fetch(`/cases/${encodeURIComponent(id)}/unlock`, { method: 'POST', keepalive: true }).catch(() => undefined);
+};
 
 interface SaveOptions {
   /** Fresh calculation results to store with the case */
@@ -94,6 +109,15 @@ export function useAutoSave(
   // A new client created inside a matter (תיק): joins it on its first save
   const pendingMatterRef = useRef<string | null>(null);
   const flushedRevRef = useRef(-1);
+  // Last save time of the file as this window knows it: another computer's later save is never overwritten
+  const baseModifiedRef = useRef<string | null>(null);
+  // Set: the client is open for viewing only (another computer has it open or saved it meanwhile)
+  const [readOnlyMessage, setReadOnlyState] = useState<string | null>(null);
+  const readOnlyRef = useRef<string | null>(null);
+  const setReadOnly = useCallback((msg: string | null) => {
+    readOnlyRef.current = msg;
+    setReadOnlyState(msg);
+  }, []);
 
   // Keep formDataRef (and its revision) updated
   useEffect(() => {
@@ -126,6 +150,8 @@ export function useAutoSave(
     if (!id) {
       return { success: false, error: 'No case ID set' };
     }
+    // View only: nothing is saved (the status bar says so); leaving the client is not blocked
+    if (readOnlyRef.current) return { success: true };
     const input = formDataRef.current;
     const rev = formRevRef.current;
 
@@ -144,9 +170,10 @@ export function useAutoSave(
     setSaveStatus('saving');
     try {
       const matter_id = pendingMatterRef.current ?? undefined;
-      let body = JSON.stringify({ case_id: id, input, cache, matter_id });
+      const base_modified = baseModifiedRef.current;
+      let body = JSON.stringify({ case_id: id, input, cache, matter_id, base_modified });
       // Closing: stored results that don't fit a keepalive request are left out (they are recalculated)
-      if (opts?.keepalive && body.length > KEEPALIVE_MAX_BYTES) body = JSON.stringify({ case_id: id, input, cache: null, matter_id });
+      if (opts?.keepalive && body.length > KEEPALIVE_MAX_BYTES) body = JSON.stringify({ case_id: id, input, cache: null, matter_id, base_modified });
       const response = await fetch('/cases/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -160,6 +187,7 @@ export function useAutoSave(
       }
       if (result.success) {
         if (matter_id && pendingMatterRef.current === matter_id) pendingMatterRef.current = null;
+        baseModifiedRef.current = result.saved_at;
         setLastSavedAt(result.saved_at);
         if (rev > savedRevRef.current) savedRevRef.current = rev;
         if (revisionRef.current === savedRevRef.current) {
@@ -171,13 +199,20 @@ export function useAutoSave(
         }
         return { success: true, saved_at: result.saved_at };
       }
+      if (result.conflict) {
+        // Another computer has the client open, or saved it meanwhile: view only from now on
+        setReadOnly(result.error);
+        setSaveStatus('saved');
+        Modal.warning({ title: 'השינויים לא נשמרו', content: result.error, okText: 'הבנתי' });
+        return { success: true };
+      }
       setSaveStatus('error');
       return { success: false, error: result.error };
     } catch (err) {
       if (caseIdRef.current === id) setSaveStatus('error');
       return { success: false, error: String(err) };
     }
-  }, []);
+  }, [setReadOnly]);
 
   // Save the current form (saves are queued, never run in parallel)
   const save = useCallback((opts?: SaveOptions): Promise<SaveResult> => {
@@ -196,9 +231,13 @@ export function useAutoSave(
       });
       const result = await response.json();
       if (result.success) {
+        const previous = caseIdRef.current;
+        if (previous && previous !== loadCaseId) releaseLock(previous);
         setCaseId(loadCaseId);
         pendingMatterRef.current = null;
         resetTracking();
+        baseModifiedRef.current = result.last_modified || null;
+        setReadOnly(result.read_only ? result.read_only_message || 'הלקוח פתוח במחשב אחר.' : null);
         setLastSavedAt(result.last_modified || null);
         cacheRef.current = result.cache ? { cache: result.cache, forInput: null } : null;
       }
@@ -206,11 +245,14 @@ export function useAutoSave(
     } catch (err) {
       return { success: false, needs_recalculation: true, error: String(err) };
     }
-  }, [resetTracking, setCaseId]);
+  }, [resetTracking, setCaseId, setReadOnly]);
 
   // Create new case. It is not written to disk until the first change (or dirty=true)
   const createNewCase = useCallback((dirty = false, matterId: string | null = null): string => {
     const newId = generateCaseId();
+    if (caseIdRef.current) releaseLock(caseIdRef.current);
+    baseModifiedRef.current = null;
+    setReadOnly(null);
     pendingMatterRef.current = matterId;
     setCaseId(newId);
     resetTracking();
@@ -222,14 +264,42 @@ export function useAutoSave(
       setSaveStatus('unsaved');
     }
     return newId;
-  }, [resetTracking, setCaseId]);
+  }, [resetTracking, setCaseId, setReadOnly]);
 
   // Leave the editor: nothing is saved any more until a case is opened
   const closeCase = useCallback(() => {
+    if (caseIdRef.current && !readOnlyRef.current) releaseLock(caseIdRef.current);
     resetTracking();
     setCaseId(null);
+    setReadOnly(null);
     cacheRef.current = null;
-  }, [resetTracking, setCaseId]);
+  }, [resetTracking, setCaseId, setReadOnly]);
+
+  // While a saved client is open for editing, renew its edit lock (another computer then opens it view only).
+  // Closing the window releases it; a computer switched off loses it after 3 minutes.
+  useEffect(() => {
+    if (!caseId || !lastSavedAt || readOnlyMessage) return;
+    const renew = async () => {
+      try {
+        const r = await fetch(`/cases/${encodeURIComponent(caseId)}/lock`, { method: 'POST' });
+        const state = r.ok ? await r.json() : null;
+        if (state?.read_only && caseIdRef.current === caseId) {
+          setReadOnly(state.message);
+          Modal.warning({ title: 'הלקוח נפתח במחשב אחר', content: state.message, okText: 'הבנתי' });
+        }
+      } catch { /* the save check still guards */ }
+    };
+    void renew();
+    const timer = window.setInterval(renew, LOCK_RENEW_MS);
+    const onHide = () => releaseLock(caseId);
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('pagehide', onHide);
+    };
+    // lastSavedAt: only whether the client is on disk yet matters, not each save
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caseId, !!lastSavedAt, readOnlyMessage, setReadOnly]);
 
   // Mark as dirty (called on every form change)
   const [revision, setRevision] = useState(0);
@@ -260,6 +330,7 @@ export function useAutoSave(
   useEffect(() => {
     if (!enabled || !caseId) return;
     const flush = () => {
+      if (readOnlyRef.current) return;
       const rev = revisionRef.current;
       if (rev === savedRevRef.current || rev === flushedRevRef.current) return;
       flushedRevRef.current = rev;
@@ -293,6 +364,7 @@ export function useAutoSave(
   return {
     caseId,
     saveStatus,
+    readOnlyMessage,
     lastSavedAt,
     hasUnsavedChanges,
     save,

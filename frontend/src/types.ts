@@ -225,6 +225,7 @@ export interface ClaimDocumentInput {
   job_title?: string;
   work_conditions?: string;
   additional_facts?: string;
+  hours_full_version?: string;  // גרסת התובע המלאה לשעות העבודה, כשהוזן הצד הנמוך שלה
   termination_details?: string;
   /** Wording of the claim document only: תובע / תובעת (default male) */
   plaintiff_gender?: 'male' | 'female';
@@ -235,6 +236,9 @@ export interface ClaimDocumentInput {
   work_permit?: 'with' | 'bought' | 'without';
   /** Who managed the plaintiff day to day */
   managers?: ClaimManager[];
+  /** The defendant deducted the work-permit cost from the wage: nominal ₪ a month, months "YYYY-MM"
+   *  (empty = the employment's first / last month). Unset = no deduction */
+  permit_deduction?: { monthly_amount: number; start: string; end: string } | null;
   /** none / fictitious → §26 exemplary damages in the claim. Unset = not stated */
   payslips?: 'received' | 'none' | 'fictitious';
   /** Where the plaintiff slept. home = lodging periods not used; only sites reduces travel; own_apartment = no meal allowance. Unset + lodging periods = as sites (saved clients) */
@@ -308,6 +312,8 @@ export type ClaimScope = 'legal' | 'premium_only';
 /** The alternative calculation, chosen in the results side panel (never saved, never the claim) */
 export interface AlternativeOptions {
   net_as_gross: boolean;
+  /** the employee pension share in the gross-up: by the payslips fact (fictitious → with), or forced */
+  employee_pension: 'auto' | 'with' | 'without';
   hourly_basis: 'legal' | 'actual_hours';
   claim_scope: 'legal' | 'premium_only';
   monthly_ot_cap: number | null;
