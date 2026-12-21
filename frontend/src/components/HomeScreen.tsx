@@ -1,6 +1,5 @@
-import { AppstoreOutlined, BankOutlined, PlusOutlined, FolderOpenOutlined, ReadOutlined, SearchOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, PlusOutlined, FolderOpenOutlined, ReadOutlined, SearchOutlined } from '@ant-design/icons';
 import { message } from 'antd';
-import { openBackground } from '../legal/background/topics';
 import { useEffect, useState } from 'react';
 import AppLogo from './AppLogo';
 import AppTitle from './AppTitle';
@@ -62,10 +61,6 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference, on
         <button type="button" className="home-action" onClick={onOpenReference}>
           <ReadOutlined />
           <span className="home-action-title">מדריך</span>
-        </button>
-        <button type="button" className="home-action" onClick={openBackground}>
-          <BankOutlined />
-          <span className="home-action-title">רקע נורמטיבי</span>
         </button>
       </div>
 

@@ -1501,13 +1501,6 @@ html.theme-switching *::after {
 .bg-industry h4 { margin: 14px 0 4px; font-size: 1em; }
 /* Topics easy to tell apart (user, 15.12.2026): section headings in the index, a mark on topics
    with a case-law summary, and each part of a chapter on its own, separated by a rule */
-.guide-index .bg-index-section {
-  margin: 16px 10px 4px;
-  padding-top: 10px;
-  border-top: 1px solid var(--c-border);
-  font-size: 13.5px;
-}
-.guide-index li:first-child > .bg-index-section { margin-top: 0; padding-top: 0; border-top: 0; }
 .guide-index-link.has-case-law::after {
   content: 'פסיקה';
   margin-inline-start: 8px;
@@ -1531,6 +1524,36 @@ html.theme-switching *::after {
   background: var(--c-accent-bg);
   border-inline-start: 3px solid #C9A44C;
 }
+/* Guide / library switch in the guide page's bar, and the library's sub-tabs (user, 21.12.2026) */
+.guide-page-switch { display: flex; gap: 2px; margin-inline-start: 12px; }
+.guide-page-switch-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 32px; padding: 0 14px;
+  border: 0; border-bottom: 2px solid transparent; background: none;
+  font-family: var(--doc-font); font-size: 18px; color: var(--c-text-2, #5A5F66); cursor: pointer;
+}
+.guide-page-switch-btn[aria-selected='true'] { color: var(--c-text); font-weight: 700; border-bottom-color: #C9A44C; }
+.guide-page-switch-btn:hover { color: var(--c-text); }
+.bg-tabs {
+  flex: none;
+  display: flex; flex-wrap: wrap; gap: 4px 2px;
+  width: 100%; max-width: 1180px; margin-inline: auto;
+  padding: 8px 10px 0;
+  border-bottom: 1px solid var(--c-border);
+}
+.bg-tab {
+  padding: 6px 12px; margin-bottom: -1px;
+  border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0;
+  background: none; font: inherit; font-size: 14.5px; color: var(--c-text-2, #5A5F66); cursor: pointer;
+}
+.bg-tab:hover { color: var(--c-text); background: var(--c-accent-bg); }
+.bg-tab[aria-selected='true'] {
+  color: var(--c-text); font-weight: 700;
+  background: var(--c-canvas); border-color: var(--c-border);
+  box-shadow: inset 0 2px 0 #C9A44C;
+}
+.bg-unverified { margin-inline-start: 6px; font-size: 0.9em; color: #9A3412; }
+[data-theme='dark'] .bg-unverified { color: #FDBA74; }
 /* Back from the guide: the "?" it was opened from is marked for a moment */
 .help-tip.help-tip-return { outline: 2px solid #C9A44C; outline-offset: 2px; border-radius: 50%; }
 

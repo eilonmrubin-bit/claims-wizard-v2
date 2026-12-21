@@ -11,14 +11,13 @@ import { FORM_CHAPTERS } from './chapters/formChapters';
 import { RESULTS_CHAPTERS } from './chapters/resultsChapters';
 import { APP_CHAPTERS } from './chapters/appChapters';
 import type { GuideChapter } from './chapters/types';
-import { LEGAL_TOPICS } from '../legal/sources';
-import { BACKGROUND_GROUP, BACKGROUND_TOPICS, CASE_LAW, backgroundChapterId, backgroundSection } from '../legal/background/topics';
+import { BACKGROUND_GROUP, BACKGROUND_TOPICS, CASE_LAW, backgroundChapterId, backgroundSection, backgroundTitle } from '../legal/background/topics';
 import { backgroundBody } from '../legal/background/chapterBody';
 
 /** The normative background library: one chapter per claim component (legal/background). */
 const BACKGROUND_CHAPTERS: GuideChapter[] = BACKGROUND_TOPICS.map((t) => ({
   id: backgroundChapterId(t),
-  title: LEGAL_TOPICS[t].title,
+  title: backgroundTitle(t),
   group: BACKGROUND_GROUP,
   section: backgroundSection(t),
   caseLaw: !!CASE_LAW[t],
