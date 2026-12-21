@@ -24,13 +24,19 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4p
 }
 
 export default function QuestionnaireSummary({ file, onClose }: { file: string | null; onClose: () => void }) {
-  const [data, setData] = useState<InboxSummary | null>(null);
-  const [error, setError] = useState('');
+  // the answer is kept with the file it belongs to, so switching files never shows a stale one
+  const [loaded, setLoaded] = useState<{ file: string; data?: InboxSummary; error?: string } | null>(null);
   useEffect(() => {
-    setData(null);
-    setError('');
-    if (file) questionnaireInbox.summary(file).then(setData).catch((e: Error) => setError(e.message));
+    if (!file) return undefined;
+    let live = true;
+    questionnaireInbox.summary(file)
+      .then((data) => { if (live) setLoaded({ file, data }); })
+      .catch((e: Error) => { if (live) setLoaded({ file, error: e.message }); });
+    return () => { live = false; };
   }, [file]);
+  const current = loaded && loaded.file === file ? loaded : null;
+  const data = current?.data ?? null;
+  const error = current?.error ?? '';
 
   const print = () => {
     if (!data) return;
