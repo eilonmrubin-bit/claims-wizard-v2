@@ -222,6 +222,36 @@ MTSH_REPORT = "mtsh_report"  # not a sheet: the מת"ש report the claim cites i
 NET_GROSS = "net_gross"  # the gross-up sheet: the claim cites it in the salary paragraphs (user, 15.12.2026)
 
 
+PAYSLIPS = "payslips"  # not a sheet: the payslips attached to the claim (real payslips)
+
+
+def _claim_doc(ssot: dict) -> dict:
+    return (ssot.get("input") or {}).get("claim_document") or {}
+
+
+def real_payslips(ssot: dict) -> bool:
+    cd = _claim_doc(ssot)
+    return cd.get("payslips") == "received" and cd.get("work_permit") != "without"
+
+
+def palestinian(ssot: dict) -> bool:
+    pd = (ssot.get("input") or {}).get("personal_details") or {}
+    return pd.get("worker_status") == "palestinian" or pd.get("residency") == "area"
+
+
+def mtsh_cited(ssot: dict, rid: str) -> bool:
+    """The severance / pension cause cites the מת"ש annual earnings report: the defendant paid
+    part (a deduction), or real payslips with the defendant's reports (pension: a Palestinian
+    worker, whose fund is kept at מדור מת"ש)."""
+    pr = next((x for x in ssot.get("claim_summary", {}).get("per_right") or [] if x["right_id"] == rid), None)
+    if not pr or not pr.get("show") or float(pr.get("after_deductions") or 0) <= 0:
+        return False
+    if float(pr.get("deduction_amount") or 0) > 0.005:
+        return True
+    reports = _claim_doc(ssot).get("work_permit") not in ("without", "bought")
+    return real_payslips(ssot) and reports and (rid == "severance" or palestinian(ssot))
+
+
 def appendix_letters(ssot: dict) -> dict[str, str]:
     """Each right's sheet gets a letter, in a row by the order of the components in the claim
     (user, 12.12.2026). The claim cites the same letters ("כמפורט בנספח א'")."""
@@ -233,14 +263,21 @@ def appendix_letters(ssot: dict) -> dict[str, str]:
     # The pension section cites the מת"ש annual earnings report (a document the office attaches)
     # when the employer paid part of the pension; it takes its letter in the claim's order, right
     # after the pension sheet, and the sheets after it move on (user, 12.12.2026)
-    pr = next((x for x in ssot.get("claim_summary", {}).get("per_right") or [] if x["right_id"] == "pension"), None)
-    if ("pension" in ids and pr and pr.get("show") and float(pr.get("after_deductions") or 0) > 0
-            and float(pr.get("deduction_amount") or 0) > 0.005):
-        ids.insert(ids.index("pension") + 1, MTSH_REPORT)
+    # The report takes its letter where the claim first cites it: in the severance or pension
+    # cause, before that cause's own calculation line ("מצ"ב העתק תחשיב"), when the employer's
+    # contributions are deducted or the payslips are real (the claim deducts what the defendant
+    # paid to the fund at מדור מת"ש; pension: a Palestinian worker; user, 21.12.2026)
+    for rid in ("severance", "pension"):
+        if rid in ids and mtsh_cited(ssot, rid):
+            ids.insert(ids.index(rid), MTSH_REPORT)
+            break
     # A net wage: the salary paragraphs (the first the claim cites) send to the gross-up sheet, so it is the first appendix
     from .net_gross import claim_rows
     if claim_rows(ssot):
         ids.insert(0, NET_GROSS)
+    # Real payslips: attached, and cited in the facts before the salary paragraphs (user, 21.12.2026)
+    if real_payslips(ssot):
+        ids.insert(0, PAYSLIPS)
     return {rid: hebrew_letter(i + 1) for i, rid in enumerate(ids)}
 
 

@@ -1663,16 +1663,29 @@ class TestHolidaysAndAppendices1212:
         assert list(letters.values()) == [hebrew_letter_(i + 1) for i in range(len(letters))]
 
     def test_mtsh_report_takes_its_letter(self):
-        """User card 12.12.2026: the מת"ש report cited in the pension section gets the letter after
-        the pension sheet, and the sheets after it move on."""
+        """The מת"ש report gets its letter where the claim first cites it: in the pension cause,
+        before the pension's own calculation line (user, 21.12.2026: letters in the order they
+        appear), and the deduction is stated in the user's wording."""
         ssot = self._ssot(rng=("2014-01-01", "2023-06-30"), deductions_input={"pension": "100"})
         letters = Ctx(ssot).letters
         keys = list(letters)
-        assert keys[keys.index("pension") + 1] == "mtsh_report"
+        assert keys[keys.index("pension") - 1] == "mtsh_report"
         text = _text(_export(ssot))
-        assert f"(נספח {letters['mtsh_report']}) מגלה" in text
-        nxt = keys[keys.index("mtsh_report") + 1]
-        assert f"מסומן באות {letters[nxt]}" in text
+        assert f'מצ"ב העתק ריכוז נתוני השתכרות שנתיים מסומן באות {letters["mtsh_report"]}.' in text
+        assert 'במסגרת תחשיבו ניכה התובע את כל הסכומים שהפרישה הנתבעת עבורו לקופת הפנסיה אצל מדור מת"ש' in text
+        assert text.index(f"מסומן באות {letters['mtsh_report']}") < text.index(f"מסומן באות {letters['pension']}")
+
+    def test_real_payslips_appendix_first_and_severance_deduction(self):
+        """Real payslips (user, 21.12.2026): attached as the first appendix, and the severance cause
+        says the claim deducts what the defendant paid at מדור מת"ש (amount from the form, else a
+        placeholder)."""
+        ssot = self._ssot(claim_document={"payslips": "received", "work_permit": "with"})
+        letters = Ctx(ssot).letters
+        assert list(letters)[0] == "payslips"
+        text = _text(_export(ssot))
+        assert "מצ\"ב העתק תלושי השכר של התובע מסומן באות א'." in text
+        if "severance" in letters:
+            assert "לקופת הפיצויים אצל מדור מת\"ש שברשות האוכלוסין" in text
 
     def test_hebrew_letters(self):
         from app.export.excel_appendix import hebrew_letter

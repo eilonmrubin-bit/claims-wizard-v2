@@ -404,7 +404,7 @@ def _order_rpr(rpr: ET.Element) -> None:
 
 
 # "בנספח ג'", "נספח ג'", "ומסומן א'" (user, 15.12.2026)
-APPENDIX_REF = re.compile(r"(?:ב?נספח|ו?ה?מסומן) [א-ת]['׳]")
+APPENDIX_REF = re.compile(r"(?:ב?נספח|ו?ה?מסומן(?: באות)?) [א-ת]['׳]")
 # a period's defined name: (להלן: "התקופה הראשונה") -> the name in bold (user, 15.12.2026)
 PERIOD_NAME = re.compile(r'(?<=")התקופה [^"]{1,20}(?=")')
 
@@ -1524,6 +1524,8 @@ class Builder(PeriodSections, FrameworkSections):
         elif c.payslips == "fictitious":
             lines.append("במהלך כל תקופת העבודה הנפיקה הנתבעת לתובע תלושי שכר פיקטיביים, שלא נכללו בהם פרטי "
                          "השכר ששולם בפועל.")
+        elif c.payslips == "received":  # attached to the claim (user, 21.12.2026)
+            lines.append("במהלך כל תקופת העבודה הנפיקה הנתבעת לתובע תלושי שכר.")
         elif c.payslips != "received":
             lines.append("במהלך כל תקופת העבודה העסיקה הנתבעת את התובע [מבלי שהונפקו לתובע תלושי שכר / "
                          "תוך הנפקת תלושי שכר פיקטיביים].")
@@ -1542,7 +1544,17 @@ class Builder(PeriodSections, FrameworkSections):
             lines.append("התובע לא הוחתם (ומכל מקום לא קיבל לידיו) כל הסכם עבודה ואף ו/או הודעה על תנאי העבודה "
                          "כנדרש בחוק הודעה על זכויותיו.")
         rpr = first_rpr(proto)
-        dd.insert_before(anchor, [clone_para(proto, [(x, rpr)]) for x in lines])
+        new = [clone_para(proto, [(x, rpr)]) for x in lines]
+        dd.insert_before(anchor, new)
+        letter = c.letters.get("payslips")
+        for p in new:
+            if letter and ptext(p) == "במהלך כל תקופת העבודה הנפיקה הנתבעת לתובע תלושי שכר.":
+                br = ET.Element(q("r"))
+                if rpr is not None:
+                    br.append(copy.deepcopy(rpr))
+                ET.SubElement(br, q("br"))
+                p.append(br)
+                p.append(make_run(rpr, f'מצ"ב העתק תלושי השכר של התובע מסומן באות {letter}.'))
 
     def min_wage_table(self) -> None:
         c, dd = self.c, self.doc
@@ -1927,9 +1939,7 @@ class Builder(PeriodSections, FrameworkSections):
         ded = float(r.get("deduction_amount") or 0)
         p = self.para_in(body, "עיון בטבלת ריכוז הנתונים")
         if p is not None:
-            if ded > 0.005:
-                fill(p, "הפרשות לפיצויים", money(ded))
-            else:
+            if self.mtsh_para(p, "severance", ded) is None:
                 self.doc.remove(p)
         p = self.para_in(body, "משכך, זכאי התובע להשלמת פיצויי פיטורים")
         if p is not None:
@@ -1990,16 +2000,16 @@ class Builder(PeriodSections, FrameworkSections):
                 self.doc.remove(p)
         p_ded = self.para_in(body, "עיון בטבלת ריכוז הנתונים")
         p_top = self.para_in(body, "משכך, זכאי התובע להשלמת פיצויי פיטורים")
+        if p_ded is not None and self.mtsh_para(p_ded, "severance", ded) is None:
+            self.doc.remove(p_ded)
+            p_ded = None
         if ded > 0.005:
-            if p_ded is not None:
-                fill(p_ded, "הפרשות לפיצויים", money(ded))
             if p_top is not None:
                 fill(p_top, "השלמת פיצויים", money(float(r.get("after_deductions") or 0)))
             anchor = p_top if p_top is not None else new[-1]
         else:
-            for p in (p_ded, p_top):
-                if p is not None:
-                    self.doc.remove(p)
+            if p_top is not None:
+                self.doc.remove(p_top)
             anchor = new[-1]
         # In the alternative: the order's contributions, by salary level, claim period only
         rate = float(sv.get("contribution_rate") or 0)
@@ -2112,19 +2122,52 @@ class Builder(PeriodSections, FrameworkSections):
             self.doc.remove(p)
         ded = float(r.get("deduction_amount") or 0)
         p = self.para_in(body, "עיון בריכוז נתוני השתכרות")
-        if p is not None:
-            if ded > 0.005:
-                fill(p, "הפרשות לפנסיה", money(ded))
-                letter = c.letters.get("mtsh_report")
-                if letter:  # its place in the order of the appendices (user, 12.12.2026)
-                    replace_text_in_para(p, "(נספח ד')", f"(נספח {letter})")
-            else:
-                self.doc.remove(p)
+        if p is not None and self.mtsh_para(p, "pension", ded) is None:
+            self.doc.remove(p)
         p = self.para_in(body, "משכך, זכאי התובע להשלמת פנסיה")
         if p is not None:
             fill(p, "השלמת פנסיה", money(float(r.get("after_deductions") or 0)))
             if ded <= 0.005:
                 replace_text_in_para(p, "להשלמת פנסיה בשיעור של", "להפרשות לפנסיה בסך של")
+
+    def mtsh_para(self, p: ET.Element, rid: str, ded: float) -> ET.Element | None:
+        """What the defendant paid to the fund at מדור מת"ש, deducted in the claim (user, 21.12.2026):
+        "עיון בטבלת ריכוז הנתונים ... הפרישה הנתבעת עבורו לקופת X סך כולל של Y ₪. במסגרת תחשיבו
+        ניכה התובע את כל הסכומים ... אצל מדור מת"ש שברשות האוכלוסין." and, at its first mention, the
+        line 'מצ"ב העתק ריכוז נתוני השתכרות שנתיים מסומן באות X\'.'. None: not cited here."""
+        from .excel_appendix import mtsh_cited
+        c = self.c
+        if not mtsh_cited(c.s, rid):
+            return None
+        letter = c.letters.get("mtsh_report")
+        fund = "לקופת הפיצויים" if rid == "severance" else "לקופת הפנסיה"
+        amount = money(ded) if ded > 0.005 else ("[הפרשות לפיצויים]" if rid == "severance" else "[הפרשות לפנסיה]")
+        first = not getattr(self, "_mtsh_cited", False)
+        self._mtsh_cited = True
+        seen = "" if first or not letter else f" (המסומנת באות {letter} לעיל)"
+        text = (f"עיון בטבלת ריכוז הנתונים של התובע{seen} מעלה כי במהלך תקופת עבודתו הפרישה הנתבעת עבורו {fund} "
+                f"סך כולל של {amount} ₪" + (" (עבור הפרשה לפיצויים והשלמת פיצויים)" if rid == "severance" else "")
+                + f". במסגרת תחשיבו ניכה התובע את כל הסכומים שהפרישה הנתבעת עבורו {fund} אצל מדור מת\"ש "
+                "שברשות האוכלוסין.")
+        rpr = first_rpr(p)
+        for rr in runs(p):
+            _parent_of(p, rr).remove(rr)
+        p.append(make_run(rpr, text))
+        if first and letter:
+            br = ET.Element(q("r"))
+            if rpr is not None:
+                br.append(copy.deepcopy(rpr))
+            ET.SubElement(br, q("br"))
+            p.append(br)
+            p.append(make_run(rpr, f'מצ"ב העתק ריכוז נתוני השתכרות שנתיים מסומן באות {letter}.'))
+        if ded <= 0.005:
+            # no amount yet (a placeholder): a fact at the top of the cause, so the cause's bottom
+            # line stays its calculation
+            h = self.doc.starts(HEADINGS[rid])
+            if h is not None and p in self.doc.blocks:
+                self.doc.remove(p)
+                self.doc.insert_after(h, [p])
+        return p
 
     def training_fund(self) -> None:
         c = self.c
@@ -3324,9 +3367,11 @@ class Builder(PeriodSections, FrameworkSections):
             last = next((x for x in reversed(blocks[a + 1:b]) if x.tag == q("p") and "₪" in ptext(x)), None)
             if last is None:
                 continue
-            for r in runs(last):  # the template's line break before "בתוספת ריבית" (vacation)
+            rl = runs(last)
+            for k_, r in enumerate(rl):  # the template's line break before "בתוספת ריבית" (vacation)
                 kids = [k for k in r if k.tag != q("rPr")]
-                if kids and all(k.tag == q("br") for k in kids):
+                after = "".join(x.findtext(q("t")) or "" for x in rl[k_ + 1:]).strip()
+                if kids and all(k.tag == q("br") for k in kids) and after.startswith("בתוספת ריבית"):
                     _parent_of(last, r).remove(r)
             text = ptext(last)
             if "ריבית" in text:
