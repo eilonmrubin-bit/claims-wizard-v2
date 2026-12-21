@@ -13,12 +13,12 @@ import { fieldHelp, sectionHelp } from '../helpTexts';
 // or reaches the claim.
 
 const AMENDMENT_24_CAP = 60;
-const DEFAULTS: AlternativeOptions = { net_as_gross: false, hourly_basis: 'legal', claim_scope: 'legal', monthly_ot_cap: null };
+const DEFAULTS: AlternativeOptions = { net_as_gross: false, employee_pension: 'auto', hourly_basis: 'legal', claim_scope: 'legal', monthly_ot_cap: null };
 
 type Props = React.ComponentProps<typeof ResultsView> & { input: SSOTInput };
 
 const isRegular = (o: AlternativeOptions) =>
-  !o.net_as_gross && o.hourly_basis === 'legal' && o.claim_scope === 'legal' && o.monthly_ot_cap == null;
+  !o.net_as_gross && o.employee_pension === 'auto' && o.hourly_basis === 'legal' && o.claim_scope === 'legal' && o.monthly_ot_cap == null;
 
 export default function AlternativeResults(props: Props) {
   const { ssot, input } = props;
@@ -91,6 +91,19 @@ export default function AlternativeResults(props: Props) {
               <HelpLabel text="שכר נטו כברוטו (בלי גילום)" help={fieldHelp.netAsGross} />
             </Checkbox>
             {!hasNet && <Typography.Paragraph type="secondary" style={{ marginTop: 4 }}>כל השכר הוזן כברוטו.</Typography.Paragraph>}
+          </Form.Item>
+          <Form.Item label={<HelpLabel text="חלק העובד בפנסיה בגילום" help={fieldHelp.altEmployeePension} />}>
+            <Radio.Group
+              disabled={!hasNet || options.net_as_gross}
+              value={options.employee_pension}
+              onChange={(e) => set({ employee_pension: e.target.value })}
+            >
+              <Space direction="vertical">
+                <Radio value="auto">לפי התלושים</Radio>
+                <Radio value="with">לכלול</Radio>
+                <Radio value="without">לא לכלול</Radio>
+              </Space>
+            </Radio.Group>
           </Form.Item>
           <Typography.Title level={5}>שעות נוספות</Typography.Title>
           {!hasOvertime && <Typography.Paragraph type="secondary">אין שעות נוספות בחישוב.</Typography.Paragraph>}

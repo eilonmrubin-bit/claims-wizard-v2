@@ -193,3 +193,87 @@ def detail_lines(r: GrossUpRow) -> list[str]:
 
 def _num(x: float) -> str:
     return f"{x:.2f}".rstrip("0").rstrip(".")
+
+
+# The rates table above the per-period calculation (user, 20.12.2026): for each tax year of the
+# claim, the gross ranges the plaintiff's wage passes through, from 0 to the range it falls in,
+# with the income tax, NI, health and employee pension rate on each shekel inside the range.
+# Only the plaintiff's own ranges; the full tables stay in backend/data (income_tax.csv,
+# national_insurance_employee.csv).
+# The paragraph under "שיטת חישוב שכר הברוטו" in the user's wording (20.12.2026), one sentence a line
+RATES_INTRO = ("לשם חילוץ ערכי הברוטו המדויקים יש לאתר את שיעורי הניכויים המחויבים (מס הכנסה וביטוח לאומי) בכל אחת "
+               "משנות עבודת התובע, כפי שעודכנו על ידי הרשויות.\n"
+               "שיעורי הניכוי מדורגים לפי גובה השכר וכל שיעור חל רק על חלק השכר שבתוך המדרגה שלו.\n\n"
+               "בטבלאות שלהלן מוצגות מדרגות הניכויים שנכללות בשכר התובע, כשהמדרגה העליונה, שבה נכלל "
+               "שכרו, מודגשת בצבע כהה.")
+
+
+def credits_sentence(points: float | None, pension: bool, residency: str) -> str:
+    """Credit points and NI status in the user's wording; points None = they differ between the tax years."""
+    pts = ("לתובע נקודות זיכוי לפי שנת המס" if points is None
+           else f"לתובע {points:g} נקודות זיכוי" if points else "לתובע אין נקודות זיכוי")
+    if pension:
+        pts += " (ומהמס מנוכה גם זיכוי של 35% מחלק העובד בפנסיה)"
+    return f"{pts} ומעמדו לעניין ביטוח לאומי הינו: {residency}."
+
+
+RATES_HEADS = ["שכר ברוטו חודשי (₪)", "מס הכנסה", "ביטוח לאומי", "ביטוח בריאות", "פנסיה (חלק העובד)"]
+
+
+@dataclass
+class RateBand:
+    low: float
+    high: float | None   # None = and above
+    tax: float
+    ni: float
+    health: float
+    pension: float
+    plaintiff: bool      # the plaintiff's gross falls in this band
+
+
+@dataclass
+class RateTable:
+    title: str
+    bands: list[RateBand]
+    note: str
+    pension: bool = True   # the employee pension share is in the gross-up
+
+
+def rate_tables(rows: list[GrossUpRow]) -> list[RateTable]:
+    groups: dict[tuple, list[GrossUpRow]] = {}
+    for r in rows:
+        key = (r.tax_year, r.residency, r.ni_threshold, r.ni_reduced_rate, r.ni_full_rate,
+               r.health_reduced_rate, r.health_full_rate, r.employee_pension_rate)
+        groups.setdefault(key, []).append(r)
+    out = []
+    for key, rs in groups.items():
+        top = max(rs, key=lambda r: r.gross_month)
+        th = top.ni_threshold
+        brackets = [(float(b["low"]) / 12, None if b.get("high") is None else float(b["high"]) / 12, float(b["rate"]))
+                    for b in top.brackets]
+        end = brackets[-1][1]
+        points = sorted({0.0, *(lo for lo, _, _ in brackets), *(hi for _, hi, _ in brackets if hi is not None)}
+                        | ({th} if end is None or th < end else set()))
+        if end is not None:
+            points = [p for p in points if p <= end]
+        edges = list(zip(points, points[1:] + ([None] if end is None else [])))
+        if end is not None:
+            edges = list(zip(points[:-1], points[1:]))
+        grosses = [r.gross_month for r in rs]
+        bands = []
+        for lo, hi in edges:
+            mid = lo + 0.005 if hi is None else (lo + hi) / 2
+            tax = next(rate for blo, bhi, rate in brackets if blo <= mid and (bhi is None or mid < bhi))
+            below = mid < th
+            bands.append(RateBand(lo, hi, tax,
+                                  top.ni_reduced_rate if below else top.ni_full_rate,
+                                  top.health_reduced_rate if below else top.health_full_rate,
+                                  top.employee_pension_rate,
+                                  any(lo <= g and (hi is None or g < hi) for g in grosses)))
+        first, last = min(r.first for r in rs), max(r.last for r in rs)
+        span = month_txt(first) if first == last else f"{month_txt(first)}–{month_txt(last)}"
+        cp = top.credit_points
+        pension = top.employee_pension_rate > 0
+        note = credits_sentence(top.credit_points, pension, RESIDENCY.get(top.residency, top.residency))
+        out.append(RateTable(f"מדרגות הניכויים - שנת המס {key[0]} (לתקופת {span})", bands, note, pension))
+    return out

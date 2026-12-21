@@ -356,9 +356,40 @@ class TestFullPipelineIntegration:
         from app.modules.net_to_gross import gross_up
         for pmr in ssot.period_month_records:
             assert pmr.net_monthly_basis == Decimal("40") * Decimal("45") * Decimal("52") / Decimal("12")
-            gu = gross_up(pmr.net_monthly_basis, date(2023, 1, 1))
+            # no employee pension share unless the payslips were fictitious (user, 20.12.2026)
+            gu = gross_up(pmr.net_monthly_basis, date(2023, 1, 1), include_employee_pension=False)
             assert pmr.salary_gross_amount == Decimal("40") * gu.ratio
-            assert pmr.net_to_gross["employee_pension_rate"] == Decimal("0.06")
+            assert pmr.net_to_gross["employee_pension_rate"] == Decimal("0")
+
+    def _net_input(self, **claim):
+        from app.ssot import AlternativeInput, ClaimDocumentInput
+        alt = claim.pop("alternative", None)
+        return SSOTInput(
+            employment_periods=[EmploymentPeriod(id="ep1", start=date(2023, 1, 1), end=date(2023, 1, 31))],
+            work_patterns=[WorkPattern(id="wp1", start=date(2023, 1, 1), end=date(2023, 1, 31), work_days=[0, 1, 2, 3, 4],
+                                       default_shifts=[TimeRange(start_time=time(8, 0), end_time=time(17, 0))])],
+            salary_tiers=[SalaryTier(id="st1", start=date(2023, 1, 1), end=date(2023, 1, 31), amount=Decimal("40"),
+                                     type=SalaryType.HOURLY, net_or_gross=NetOrGross.NET)],
+            rest_day=RestDay.SATURDAY, district=District.TEL_AVIV, filing_date=date(2024, 1, 15),
+            claim_document=ClaimDocumentInput(**claim),
+            alternative=AlternativeInput(employee_pension=alt) if alt else None,
+        )
+
+    def test_net_gross_up_employee_pension_only_with_fictitious_payslips(self):
+        """User, 20.12.2026: the employee pension share is grossed up only when the payslips
+        were fictitious; the alternative calculation can force it either way."""
+        from app.modules.net_to_gross import gross_up
+        net = Decimal("40") * Decimal("45") * Decimal("52") / Decimal("12")
+        with_p = gross_up(net, date(2023, 1, 1), include_employee_pension=True).ratio
+        without = gross_up(net, date(2023, 1, 1), include_employee_pension=False).ratio
+        assert with_p > without
+        for claim, ratio in ((dict(payslips="fictitious"), with_p), (dict(payslips="received"), without),
+                             (dict(payslips="none"), without), (dict(), without),
+                             (dict(payslips="fictitious", work_permit="without"), without),
+                             (dict(payslips="received", alternative="with"), with_p),
+                             (dict(payslips="fictitious", alternative="without"), without)):
+            ssot = run_full_pipeline(self._net_input(**claim)).ssot
+            assert all(p.salary_gross_amount == Decimal("40") * ratio for p in ssot.period_month_records), claim
 
 
 class TestLimitationBoundaryConsistency:

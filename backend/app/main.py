@@ -11,6 +11,7 @@ from decimal import Decimal
 from typing import Any
 
 import json
+import re
 import logging
 import os
 import sys
@@ -321,6 +322,7 @@ def _parse_alternative(raw: Any):
         cap = None
     return AlternativeInput(
         net_as_gross=raw.get("net_as_gross") is True,
+        employee_pension=raw.get("employee_pension") if raw.get("employee_pension") in ("with", "without") else "auto",
         hourly_basis="actual_hours" if raw.get("hourly_basis") == "actual_hours" else "legal",
         claim_scope="premium_only" if raw.get("claim_scope") == "premium_only" else "legal",
         monthly_ot_cap=min(cap, Decimal("60")) if cap is not None else None,
@@ -360,6 +362,7 @@ def _parse_claim_document(raw: Any):
                   for m in (raw.get("managers") or []) if isinstance(m, dict)
                   and (str(m.get("role") or "").strip() or str(m.get("name") or "").strip())],
         # without a work permit there are by definition no payslips (user, 12.12.2026)
+        permit_deduction=_parse_permit_deduction(raw.get("permit_deduction")),
         payslips="none" if raw.get("work_permit") == "without" else (
             raw.get("payslips") if raw.get("payslips") in ("received", "none", "fictitious") else None),
         no_employment_notice=raw.get("no_employment_notice") is True,
@@ -373,6 +376,23 @@ def _parse_claim_document(raw: Any):
         manual_items=items,
         defendant_periods=_parse_defendant_periods(raw.get("defendant_periods")),
     )
+
+
+def _parse_permit_deduction(raw: Any) -> dict | None:
+    """{monthly_amount > 0, start/end "YYYY-MM" or ""}; anything else = no deduction."""
+    if not isinstance(raw, dict):
+        return None
+    try:
+        amount = float(raw.get("monthly_amount") or 0)
+    except (TypeError, ValueError):
+        return None
+    if amount <= 0:
+        return None
+
+    def ym(v: Any) -> str:
+        t = str(v or "")[:7]
+        return t if re.fullmatch(r"\d{4}-\d{2}", t) else ""
+    return {"monthly_amount": amount, "start": ym(raw.get("start")), "end": ym(raw.get("end"))}
 
 
 def _parse_defendant_periods(raw: Any) -> list[dict]:
@@ -1389,6 +1409,82 @@ def post_open_cases_folder() -> dict:
     return {"opened": True}
 
 
+# ---------------------------------------------------------------------------
+# Weekly backup of the program's code and skills (see source_backup.py)
+# ---------------------------------------------------------------------------
+
+@app.get("/source-backup")
+def get_source_backup() -> dict:
+    from . import source_backup
+    return source_backup.status()
+
+
+@app.post("/source-backup/run")
+def post_source_backup_run() -> dict:
+    from . import source_backup
+    try:
+        return source_backup.run_backup()
+    except source_backup.BackupError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.put("/source-backup/folder")
+def put_source_backup_folder(body: dict = Body(...)) -> dict:
+    from . import source_backup
+    try:
+        return source_backup.set_folder(body.get("path"))
+    except source_backup.BackupError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+_PICK_BACKUP_FOLDER = (
+    "[Console]::OutputEncoding = [Text.Encoding]::UTF8;"
+    "Add-Type -AssemblyName System.Windows.Forms;"
+    "$d = New-Object System.Windows.Forms.FolderBrowserDialog;"
+    "$d.Description = 'בחירת תיקייה לגיבוי קוד התוכנה';"
+    "$d.ShowNewFolderButton = $true;"
+    "$o = New-Object System.Windows.Forms.Form -Property @{TopMost=$true};"
+    "if ($d.ShowDialog($o) -eq 'OK') { [Console]::Out.Write($d.SelectedPath) }"
+)
+
+
+@app.post("/source-backup/pick-folder")
+def post_source_backup_pick_folder() -> dict:
+    """Show the Windows folder dialog; save and return the chosen folder (unchanged when cancelled)."""
+    from . import source_backup
+    import subprocess
+    if sys.platform != "win32":
+        raise HTTPException(status_code=501, detail="בחירה מתיבת דו-שיח זמינה רק ב-Windows.")
+    try:
+        out = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-Command", _PICK_BACKUP_FOLDER],
+            capture_output=True, timeout=600, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        raise HTTPException(status_code=500, detail="פתיחת תיבת הבחירה נכשלה.")
+    path = out.stdout.decode("utf-8", errors="replace").strip()
+    if not path:
+        return source_backup.status()
+    try:
+        return source_backup.set_folder(path)
+    except source_backup.BackupError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/source-backup/open-folder")
+def post_source_backup_open_folder() -> dict:
+    from . import source_backup
+    if sys.platform != "win32":
+        raise HTTPException(status_code=501, detail="האפשרות זמינה רק בתוכנה המותקנת ב-Windows.")
+    folder = source_backup.backup_folder()
+    if folder == source_backup.default_folder():
+        folder.mkdir(parents=True, exist_ok=True)
+    if not folder.is_dir():
+        raise HTTPException(status_code=404, detail="תיקיית הגיבוי לא נמצאה.")
+    os.startfile(str(folder))  # type: ignore[attr-defined]
+    return {"opened": True}
+
+
 @app.get("/reference")
 async def reference() -> dict[str, Any]:
     """Fixed values the calculator uses, for the in-app reference page."""
@@ -1900,7 +1996,7 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
 
     Body: {"ssot": {...}} as returned by /calculate. Answers the docx file.
     """
-    from .export.claim_docx import build_claim_docx
+    from .export.claim_docx import build_claim_docx_checked
 
     ssot = payload.get("ssot") if isinstance(payload, dict) else None
     if not isinstance(ssot, dict) or not ssot.get("claim_summary") or not ssot.get("input"):
@@ -1908,12 +2004,18 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
     if ssot["input"].get("alternative"):  # the court documents: the regular calculation only
         raise HTTPException(status_code=400, detail="התחשיב החלופי מיוצא לאקסל בלבד.")
     try:
-        content = build_claim_docx(ssot)
+        content, problems = build_claim_docx_checked(ssot)
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את כתב התביעה: {e}")
+    # The self-check (user, 21.12.2026): how many problems, and what they are (a header must be
+    # ASCII: the Hebrew text percent-encoded, at most 12 problems); the program shows them
+    from urllib.parse import quote
+    import json as _json
     return _deliver_export(
         content,
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         payload,
+        {"X-Claim-Check": str(len(problems)),
+         "X-Claim-Check-Details": quote(_json.dumps([m[:300] for m in problems[:12]], ensure_ascii=False))},
         kind="claim",
     )
