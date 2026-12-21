@@ -90,7 +90,7 @@ def test_message_is_read_from_pasted_text_and_raw_json():
 def test_regular_path_fills_the_form():
     inp = build_input(read_questionnaire(message(ANSWERS)))
     assert inp["personal_details"] == {
-        "first_name": "פלוני", "last_name": "אלמוני בן דוגמה", "id_number": "000000018",
+        "first_name": "פלוני", "last_name": "דוגמה", "id_number": "000000018",
         "birth_year": 1985, "residency": "area",
     }
     assert inp["defendant_details"]["id_number"] == "510000000"
@@ -246,3 +246,22 @@ def test_inbox_refuses_files_outside_the_folder(inbox, tmp_path):
     for bad in ("../secret - שאלון קליטה.txt", "פלוני אלמוני 000000018/תז פלוני.jpg"):
         r = api.post("/questionnaires/inbox/import", json={"file": bad}).json()
         assert r["status"] == "invalid"
+
+
+def test_four_part_name_keeps_first_and_family_name():
+    """User, 21.12.2026: the claim names the first name and the fourth (family) name."""
+    inp = build_input({"q": 1, "a": {"full_name": "פלוני  בן  אלמוני דוגמה"}})
+    assert (inp["personal_details"]["first_name"], inp["personal_details"]["last_name"]) == ("פלוני", "דוגמה")
+    assert any("השם המלא בשאלון" in f["text"] for f in inp["intake"]["flags"])
+    inp = build_input({"q": 1, "a": {"full_name": "פלוני בן אלמוני אבו דוגמה"}})
+    assert inp["personal_details"]["last_name"] == "אבו דוגמה"
+    inp = build_input({"q": 1, "a": {"full_name": "פלוני אלמוני דוגמה"}})
+    assert (inp["personal_details"]["first_name"], inp["personal_details"]["last_name"]) == ("פלוני", "אלמוני דוגמה")
+    assert not any("השם המלא בשאלון" in f["text"] for f in inp["intake"]["flags"])
+
+
+def test_payslips_default_to_none():
+    """User, 21.12.2026: no answer about payslips = he got none."""
+    for answers in ({"work_permit": "with"}, {"work_permit": "bought"}, {}):
+        assert build_input({"q": 1, "a": answers})["claim_document"]["payslips"] == "none"
+    assert build_input({"q": 1, "a": {"work_permit": "with", "payslips": "received"}})["claim_document"]["payslips"] == "received"
