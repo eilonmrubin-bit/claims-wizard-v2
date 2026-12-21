@@ -20,11 +20,12 @@ from pathlib import Path
 HERE = Path(__file__).parent
 
 
-def build(client: bool = False, send: list[dict] | None = None) -> str:
+def build(client: bool = False, send: list[dict] | None = None, embed: bool = False) -> str:
     """client=True: the copy sent to a client (Arabic, client questions only, WhatsApp send).
 
     send: [{"to": "9725...", "ar": name, "he": name}] = one WhatsApp button per office number.
     The numbers are given at build time only and are never written to the repository.
+    embed=True: the page the wizard shows inside "שאלונים חדשים" (staff, one questionnaire, no list).
     """
     html = (HERE / "index.html").read_text(encoding="utf-8")
     css = (HERE / "style.css").read_text(encoding="utf-8")
@@ -35,6 +36,8 @@ def build(client: bool = False, send: list[dict] | None = None) -> str:
     if not client:
         html = html.replace('<html lang="ar" dir="rtl">', '<html lang="he" dir="rtl">')
     mode = "" if client else "window.QUESTIONNAIRE_STAFF = true;\n"
+    if embed:
+        mode += "window.QUESTIONNAIRE_EMBED = true;\n"
     if send:
         mode += f"window.QUESTIONNAIRE_SEND = {json.dumps(send, ensure_ascii=False)};\n"
     inline = (f"<script>{mode}window.QUESTIONNAIRE_DATA = {data};</script>\n"

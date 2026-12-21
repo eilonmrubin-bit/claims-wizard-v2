@@ -1759,6 +1759,26 @@ def questionnaire_inbox_summary_endpoint(file: str) -> dict:
     return questionnaire_summary.summary(data)
 
 
+@app.get("/questionnaires/inbox/file")
+def questionnaire_inbox_file_endpoint(file: str) -> dict:
+    """Text of one questionnaire in the folder, to continue it in the wizard's questionnaire."""
+    from . import questionnaire_inbox
+    try:
+        return {"text": questionnaire_inbox.read_file(file)}
+    except questionnaire_inbox.InboxError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/questionnaires/page")
+def questionnaire_page_endpoint() -> dict:
+    """The office questionnaire as one HTML page, shown inside the wizard (שאלונים חדשים)."""
+    from . import questionnaire_summary
+    html = questionnaire_summary.page()
+    if html is None:
+        raise HTTPException(status_code=404, detail="דף השאלון לא נמצא בהתקנה.")
+    return {"html": html}
+
+
 class QuestionnaireImportRequest(BaseModel):
     file: str
 

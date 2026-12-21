@@ -268,3 +268,32 @@ def test_payslips_default_to_none():
     for answers in ({"work_permit": "with"}, {"work_permit": "bought"}, {}):
         assert build_input({"q": 1, "a": answers})["claim_document"]["payslips"] == "none"
     assert build_input({"q": 1, "a": {"work_permit": "with", "payslips": "received"}})["claim_document"]["payslips"] == "received"
+
+
+def test_handover_to_the_lawyer_is_listed_flagged_and_can_be_continued(inbox):
+    """User 21.12.2026: the staffer hands a Hebrew-speaking client over to the lawyer through Drive;
+    the wizard lists it as "להמשך אצל חנוך", gives its text to the in-wizard questionnaire, and
+    the import keeps a flag."""
+    payload = {"q": 1, "lang": "he", "staff": True, "at": "2026-12-21T08:00:00.000Z",
+               "a": {"full_name": "לקוח מועבר"}, "missing": ["birth_year", "gender"], "handover": "lawyer"}
+    token = base64.urlsafe_b64encode(json.dumps(payload, ensure_ascii=False).encode("utf-8")).decode().rstrip("=")
+    text = f"שאלון קליטה\nלהמשך אצל חנוך: לקוח דובר עברית\n\n#שאלון:{token}"
+    folder = inbox / "לקוח מועבר"
+    folder.mkdir()
+    (folder / "לקוח מועבר - שאלון קליטה.txt").write_text(text, encoding="utf-8")
+    api = TestClient(app)
+    items = {i["name"]: i for i in api.put("/questionnaires/inbox", json={"path": str(inbox)}).json()["items"]}
+    moved = items["לקוח מועבר"]
+    assert moved["handover"] is True and moved["missing"] == 2
+    assert items["לקוח אחר"]["handover"] is False and items["לקוח אחר"]["missing"] == 0
+    assert api.get("/questionnaires/inbox/file", params={"file": moved["file"]}).json()["text"] == text
+    assert api.get("/questionnaires/inbox/file", params={"file": "../x - שאלון קליטה.txt"}).status_code == 400
+    flags = [f["text"] for f in build_input(read_questionnaire(text))["intake"]["flags"]]
+    assert any("להמשך הקליטה אצל חנוך" in f for f in flags)
+
+
+def test_wizard_questionnaire_page_is_the_embedded_staff_page():
+    html = TestClient(app).get("/questionnaires/page").json()["html"]
+    assert "window.QUESTIONNAIRE_EMBED = true" in html and "window.QUESTIONNAIRE_STAFF = true" in html
+    assert '<script src="app.js">' not in html and "questionnaire-import" in html
+    assert "</script>" not in html.split("window.QUESTIONNAIRE_DATA = ", 1)[1].split(";</script>", 1)[0]

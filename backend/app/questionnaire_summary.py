@@ -19,15 +19,37 @@ LANGS = {"ar": "ערבית", "he": "עברית"}
 _ARABIC = re.compile(r"[\u0600-\u06FF]")
 
 
-@lru_cache(maxsize=1)
-def questions() -> dict:
-    """questionnaire/questions.json: next to app/ in the packaged program, at the repo root in dev."""
+def folder() -> Path | None:
+    """questionnaire/: next to app/ in the packaged program, at the repo root in dev."""
     here = Path(__file__).resolve().parent
     for base in (here.parent, here.parent.parent):
-        path = base / "questionnaire" / "questions.json"
-        if path.is_file():
-            return json.loads(path.read_text(encoding="utf-8"))
-    return {"sections": []}
+        if (base / "questionnaire" / "questions.json").is_file():
+            return base / "questionnaire"
+    return None
+
+
+@lru_cache(maxsize=1)
+def questions() -> dict:
+    base = folder()
+    if base is None:
+        return {"sections": []}
+    return json.loads((base / "questions.json").read_text(encoding="utf-8"))
+
+
+def page() -> str | None:
+    """The questionnaire as one HTML page for the wizard window (staff, embedded, no list)."""
+    base = folder()
+    if base is None or not (base / "app.js").is_file():
+        return None
+    html = (base / "index.html").read_text(encoding="utf-8")
+    css = (base / "style.css").read_text(encoding="utf-8")
+    js = (base / "app.js").read_text(encoding="utf-8")
+    data = json.dumps(questions(), ensure_ascii=False).replace("</", "<\\/")
+    html = html.replace('<link rel="stylesheet" href="style.css">', f"<style>\n{css}\n</style>")
+    html = html.replace('<html lang="ar" dir="rtl">', '<html lang="he" dir="rtl">')
+    inline = ("<script>window.QUESTIONNAIRE_STAFF = true;\nwindow.QUESTIONNAIRE_EMBED = true;\n"
+              f"window.QUESTIONNAIRE_DATA = {data};</script>\n<script>\n{js}\n</script>")
+    return html.replace('<script src="app.js"></script>', inline)
 
 
 def _month(value: str) -> str:
@@ -78,4 +100,5 @@ def summary(data: dict[str, Any]) -> dict[str, Any]:
     name = answers.get("full_name") if isinstance(answers.get("full_name"), str) else ""
     return {"name": name.strip(), "filled_at": data.get("at") if isinstance(data.get("at"), str) else None,
             "lang": LANGS.get(data.get("lang"), ""), "staff": bool(data.get("staff")),
-            "sections": sections, "to_translate": to_translate, "missing": len(missing)}
+            "sections": sections, "to_translate": to_translate, "missing": len(missing),
+            "handover": bool(data.get("handover"))}

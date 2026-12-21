@@ -13,7 +13,10 @@
   'use strict';
   var params = new URLSearchParams(location.search);
   // the office's offline copy (build_offline.py) opens in staff mode with the questions inlined
-  var staff = params.get('staff') === '1' || window.QUESTIONNAIRE_STAFF === true;
+  // embedded in the wizard (שאלונים חדשים › שאלון במשרד): staff mode, one questionnaire, no list;
+  // the answers go to the wizard window ("קליטה לאשף"), nothing is kept in the browser
+  var embed = window.QUESTIONNAIRE_EMBED === true;
+  var staff = params.get('staff') === '1' || window.QUESTIONNAIRE_STAFF === true || embed;
   var lang = params.get('lang') === 'he' || (staff && params.get('lang') !== 'ar') ? 'he' : 'ar';
   var to = (params.get('to') || '').replace(/\D/g, '');
   var drive = /^https:\/\/script\.google\.com\//.test(params.get('drive') || '') ? params.get('drive') : '';
@@ -67,11 +70,13 @@
   var LIST = 'intake-questionnaire-list-v1';
   var records = {};
   var current = null;   // id of the record on screen (staff)
-  var view = staff ? 'list' : 'form';
+  var view = staff && !embed ? 'list' : 'form';
+  var handover = false;  // the questionnaire on screen was handed over to the lawyer (staff)
   try { records = JSON.parse(localStorage.getItem(LIST) || '{}') || {}; } catch (e) { records = {}; }
   var storeList = function () { try { localStorage.setItem(LIST, JSON.stringify(records)); } catch (e) { /* private mode */ } };
   if (staff) { try { localStorage.removeItem(STORE); } catch (e) { /* private mode */ } }
   var save = function () {
+    if (embed) return;
     if (staff && current && records[current]) {
       records[current].answers = answers;
       records[current].updated = new Date().toISOString();
@@ -180,7 +185,7 @@
     var switchTo = new URLSearchParams(location.search);
     switchTo.set('lang', lang === 'ar' ? 'he' : 'ar');
     return [
-      el('a', { 'class': 'lang', href: '?' + switchTo.toString(), text: t.other, lang: lang === 'ar' ? 'he' : 'ar' }),
+      embed ? el('span', {}) : el('a', { 'class': 'lang', href: '?' + switchTo.toString(), text: t.other, lang: lang === 'ar' ? 'he' : 'ar' }),
       el('h1', { text: t.title }),
       el('p', { 'class': 'intro', text: t.intro }),
       sendTo.length && !staff ? el('p', { 'class': 'intro send-hint', text: t.sendHint }) : el('span', {}),
@@ -267,6 +272,7 @@
     try {
       var data = JSON.parse(unb64url(m[1]));
       if (!data || typeof data.a !== 'object') return false;
+      if (embed) { answers = data.a; handover = !!data.handover; step = 0; warned = {}; render(); return true; }
       if (staff) {
         var same = Object.keys(records).filter(function (k) {
           var r = records[k].answers || {};
@@ -303,10 +309,12 @@
       btn.disabled = false;
     });
   }
+  var HANDOVER = 'להמשך אצל חנוך: לקוח דובר עברית';
   function message() {
     var payload = { q: 1, lang: lang, staff: staff, at: new Date().toISOString(), a: collected(),
       missing: missingRequired().map(function (q) { return q.id; }) };
-    return 'שאלון קליטה\n' + summary('he') + '\n\n#שאלון:' + b64url(JSON.stringify(payload));
+    if (handover) payload.handover = 'lawyer';
+    return 'שאלון קליטה\n' + (handover ? HANDOVER + '\n' : '') + summary('he') + '\n\n#שאלון:' + b64url(JSON.stringify(payload));
   }
 
   function done() {
@@ -337,8 +345,25 @@
         location.href = 'https://wa.me/' + to + '?text=' + encodeURIComponent(msg);
       } } }));
     }
+    if (embed) {
+      buttons.push(el('button', { type: 'button', 'class': 'primary', text: 'קליטה לאשף', on: { click: function () {
+        window.parent.postMessage({ type: 'questionnaire-import', text: msg }, '*');
+      } } }));
+    }
     buttons.push(copyBtn);
     if (staff) buttons.push(dl);
+    var handBox = el('span', {});
+    if (staff && !embed) {
+      handBox = el('label', { 'class': 'handover' }, [
+        el('input', { type: 'checkbox', on: { change: function (e) {
+          handover = e.target.checked;
+          if (current && records[current]) { records[current].handover = handover; storeList(); }
+          render();
+        } } }),
+        el('span', { text: ' לקוח דובר עברית: העברה לחנוך להמשך הקליטה, עם מה שכבר נענה ומה שחסר' })
+      ]);
+      if (handover) handBox.firstChild.checked = true;
+    }
     var gaps = staff ? missingRequired() : [];
     if (staff && current && records[current]) {
       var r = records[current];
@@ -357,6 +382,8 @@
       el('h2', { text: t.doneTitle }),
       gaps.length ? el('p', { 'class': 'err', text: 'השאלון נשמר חלקי. חסרות תשובות: ' + gaps.map(function (q) { return q.he; }).join('; ') }) : el('span', {}),
       el('p', { text: drive && key ? t.doneTextDrive : (to ? t.doneText : (staff ? '' : t.doneTextPick)) }),
+      handBox,
+      handover && staff && !embed ? el('p', { 'class': 'intro', text: 'עכשיו "הורדת קובץ" והעלאה לתיקיית הלקוח בדרייב. חנוך יראה את השאלון באשף, ב"שאלונים חדשים", כ"להמשך אצל חנוך".' }) : el('span', {}),
       el('div', { 'class': 'send' }, buttons),
       status,
       el('div', { 'class': 'summary', text: summary(lang) })
@@ -408,9 +435,10 @@
     answers = withAnswers || records[id].answers || {};
     if (withAnswers) save();
     view = 'form'; step = 0; warned = {};
+    handover = !!records[id].handover;
     render(); window.scrollTo(0, 0);
   }
-  function toList() { current = null; view = 'list'; render(); window.scrollTo(0, 0); }
+  function toList() { current = null; handover = false; view = 'list'; render(); window.scrollTo(0, 0); }
   function missingOf(a) {
     var keep = answers; answers = a || {};
     var n = missingRequired().length;
@@ -419,7 +447,7 @@
   }
   // what is left to do with a record: missing answers / download / Drive / nothing
   function stateOf(r) {
-    if (missingOf(r.answers)) return 'missing';
+    if (missingOf(r.answers) && !r.handover) return 'missing';
     if (!r.downloaded || r.updated > r.downloaded) return 'download';
     if (!r.drive) return 'drive';
     return 'done';
@@ -451,12 +479,18 @@
         var name = a.full_name || 'ללא שם';
         var info = [a.id_number ? 'ת"ז ' + a.id_number : '', 'עודכן ' + fmt(r.updated)];
         if (g[0] === 'missing') info.unshift('חסרות ' + missingOf(a) + ' תשובות');
+        if (r.handover) info.unshift('להעברה לחנוך');
         if (r.downloaded) info.push('הורד ' + fmt(r.downloaded));
         if (g[0] === 'missing' && r.downloaded) info.push(r.drive ? 'סומן שהועלה לדרייב' : 'לא סומן שהועלה לדרייב');
         var row = el('div', { 'class': 'row' }, [
           el('button', { type: 'button', 'class': 'link', text: name, on: { click: function () { open(r.id); } } }),
           el('span', { 'class': 'meta', text: info.filter(Boolean).join(' · ') })
         ]);
+        if (g[0] === 'missing') {
+          row.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'העברה לחנוך', on: { click: function () {
+            r.handover = true; storeList(); open(r.id); finishNow();
+          } } }));
+        }
         if (g[0] === 'drive') {
           row.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'העליתי בעצמי לדרייב', on: { click: function () {
             r.drive = new Date().toISOString(); storeList(); render();
@@ -494,7 +528,7 @@
     if (step > 0) nav.appendChild(el('button', { type: 'button', 'class': 'secondary', text: t.back, on: { click: function () { move(-1); } } }));
     if (step < sections.length) nav.appendChild(el('button', { type: 'button', 'class': 'primary', text: t.next, on: { click: next } }));
     if (staff && step < sections.length) nav.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'סיום ושמירה', on: { click: finishNow } }));
-    if (staff) nav.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'לרשימה', on: { click: toList } }));
+    if (staff && !embed) nav.appendChild(el('button', { type: 'button', 'class': 'secondary', text: 'לרשימה', on: { click: toList } }));
     app.appendChild(el('div', { 'class': 'nav' }, [nav]));
   }
 
@@ -503,7 +537,13 @@
     sections = d.sections;
     document.title = t.title;
     render();
+    if (embed) window.parent.postMessage({ type: 'questionnaire-ready' }, '*');
   });
+  if (embed) {
+    window.addEventListener('message', function (e) {
+      if (e.data && e.data.type === 'questionnaire-load' && typeof e.data.text === 'string') loadFrom(e.data.text);
+    });
+  }
   // exposed for tests only
   window.__questionnaire = { message: message, loadFrom: loadFrom, setAnswers: function (a) { answers = a; save(); render(); } };
 })();
