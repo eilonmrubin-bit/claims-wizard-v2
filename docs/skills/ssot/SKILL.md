@@ -194,7 +194,7 @@ SSOT.input {
   //   "family_allowance": { "spouse_status": "not_working" },  // | "working" | null (industry-bonuses/SKILL.md)
   //   "pension": { "insured_at_start": false },   // תקופת המתנה של 6 חודשים (pension/SKILL.md §Waiting Period); משמש גם את הפרשות הפיצויים
   //   "near_year_dismissal": { "recreation": true },  // פוטר אחרי 11 חודשים: הבראה לשנה הראשונה (recreation/SKILL.md)
-  //   "industry": { "employer_size": "small" },   // מתכת: "large" = מעל 20 עובדים → מחושב כענף כללי (ssot_io/read_input.py)
+  //   "industry": { "employer_size": "small" },   // מתכת: "large" = מעל 20 עובדים → industry = "metal_large" (נרמול קלט, PIPELINE.md שלב ⓪א)
   //   "other_right": { "custom_field": "value" }
   // }
 
@@ -220,7 +220,7 @@ SSOT.input {
                                          // × החודשים שלא התיישנו, הלנת שכר). ריק = תחילת/סוף העבודה. null = לא נוכה
     payslips: "received" | "none" | "fictitious" | null  // תלושי שכר. none / fictitious = נכלל
                                          // רכיב פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר. null = לא צוין.
-                                         // work_permit = "without" → תמיד "none" (אין תלושים בהגדרה)
+                                         // work_permit = "without" → תמיד "none" (נרמול קלט, PIPELINE.md שלב ⓪א)
     lodging_place: "home" | "sites" | "employer_apartment" | "own_apartment" | null  // היכן לן התובע. משפיע על
                                          // החישוב (12.12.2026): home = lodging_input לא נכנס לחישוב; רק sites (ו-null
                                          // עם תקופות לינה, לקוחות שמורים) מקטין נסיעות; own_apartment = אין אש"ל.
@@ -280,6 +280,18 @@ SSOT.input {
   }?                                     // topic: employer | employment_period | work_hours |
                                          //        salary | salary_change | termination
 }
+```
+
+### input_normalizations (פאזה 0, שלב ⓪א)
+
+```
+// הכללים שבהם תשובה אחת בטופס קבעה ערך אחר (PIPELINE.md שלב ⓪א). ריק = הקלט חושב כפי שהוזן.
+SSOT.input_normalizations: List<{
+  rule: "metal_large" | "no_permit_no_payslips" | "sleeps_at_home"
+  field: string                          // "industry" | "claim_document.payslips" | "lodging_input"
+  entered: any                           // מה הוזן (בלינה: מספר התקופות שהוזנו)
+  used: any                              // לפי מה חושב
+}>
 ```
 
 ---
