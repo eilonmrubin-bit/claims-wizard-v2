@@ -197,9 +197,34 @@ def status_text(input_data: dict[str, Any]) -> str:
         lines.append(f"חנוך מבקש להשלים ({_he_date(snap.get('asked_at'))}): {names(snap['asked'])}")
         if snap.get("note"):
             lines.append(f"הערה: {snap['note']}")
+    asleep = _asleep(snap.get("file"))
+    if asleep:
+        lines.append(f"מורדם באשף מ-{_he_date(asleep.get('at'))}" + (f": {asleep['reason']}" if asleep.get("reason") else ""))
     if snap.get("claim_at"):
         lines.append(f"כתב תביעה הוכן: {_he_date(snap['claim_at'])}")
     return "\n".join(lines) + "\n"
+
+
+def _asleep(file: Any) -> dict | None:
+    from .questionnaire_waiting import _sleeping
+    entry = _sleeping().get(file) if isinstance(file, str) else None
+    return entry if isinstance(entry, dict) else None
+
+
+def write_folder_status(file: str, name: str) -> bool:
+    """Status file for a questionnaire not taken in yet (only the sleep line)."""
+    folder = _folder({"file": file})
+    asleep = _asleep(file)
+    if folder is None or not folder.is_dir():
+        return False
+    lines = [f"סטטוס באשף התביעות: {name}", "עוד לא נקלט לאשף."]
+    if asleep:
+        lines.append(f"מורדם באשף מ-{_he_date(asleep.get('at'))}" + (f": {asleep['reason']}" if asleep.get("reason") else ""))
+    try:
+        (folder / STATUS_FILE).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return True
+    except OSError:
+        return False
 
 
 def write_status(input_data: dict[str, Any]) -> bool:
