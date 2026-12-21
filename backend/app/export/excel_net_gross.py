@@ -337,7 +337,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
     r += 1
 
-    _heading(ws, r, "שיטת חישוב שכר הברוטו")  # user, 20.12.2026
+    _heading(ws, r, "שיטת חישוב שכר הברוטו של התובע")  # user, 20.12.2026
     r += 1
     # the deduction rates by gross range, the plaintiff's ranges only (user, 20.12.2026), in place of METHOD
     tables = rate_tables(rows)
@@ -349,7 +349,8 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         top = rows[-1]
         note = credits_sentence(None, top.employee_pension_rate > 0, RESIDENCY.get(top.residency, top.residency))
     end = "הכל כמפורט בטבלה שלהלן:" if len(tables) == 1 else "הכל כמפורט בטבלאות שלהלן:"
-    intro = f"{RATES_INTRO} {note}\n{end}"
+    # a blank line before the tables' sentence, the credit points / NI status on a line of its own (user, 21.12.2026)
+    intro = f"{RATES_INTRO}\n{note}\n{end}"
     _text_row(ws, r, intro, F_BODY)
     r += 1
     r += 1
