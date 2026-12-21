@@ -297,3 +297,39 @@ def test_wizard_questionnaire_page_is_the_embedded_staff_page():
     assert "window.QUESTIONNAIRE_EMBED = true" in html and "window.QUESTIONNAIRE_STAFF = true" in html
     assert '<script src="app.js">' not in html and "questionnaire-import" in html
     assert "</script>" not in html.split("window.QUESTIONNAIRE_DATA = ", 1)[1].split(";</script>", 1)[0]
+
+
+def test_send_questionnaire_to_a_client_on_whatsapp(tmp_path, monkeypatch):
+    """User 21.12.2026: from the wizard, send the questionnaire to a client's WhatsApp. The office
+    numbers stay in this computer's settings (never in the public repository)."""
+    from app import questionnaire_send, winpaths
+    monkeypatch.setenv("CLAIMS_WIZARD_HUB_DIR", str(tmp_path / "hub"))
+    monkeypatch.setattr(winpaths, "exports_dir", lambda: tmp_path / "docs")
+    monkeypatch.setattr(winpaths, "show_in_explorer", lambda p: True)
+    opened = []
+    monkeypatch.setattr(questionnaire_send.webbrowser, "open", opened.append)
+    up = {"ok": False}
+    monkeypatch.setattr(questionnaire_send, "page_is_up", lambda url: up["ok"])
+    assert questionnaire_send.international("059-1234567") == "970591234567"   # Palestinian network
+    assert questionnaire_send.international("050-1234567") == "972501234567"
+    assert questionnaire_send.international("+972 50 123 4567") == "972501234567"
+    assert questionnaire_send.international("123") == ""
+    api = TestClient(app)
+    assert api.post("/questionnaires/send", json={"phone": "0501234567"}).status_code == 400  # no office numbers yet
+    assert api.put("/questionnaires/send-settings", json={"send": [{"to": "12"}]}).status_code == 400
+    saved = api.put("/questionnaires/send-settings", json={"send": [{"to": "050-0000000", "ar": "نسرين"}, {"to": ""}]}).json()
+    assert saved == {"send": [{"to": "972500000000", "ar": "نسرين", "he": "نسرين"}],
+                     "page_url": questionnaire_send.DEFAULT_PAGE}
+
+    out = api.post("/questionnaires/send", json={"phone": "059-1234567"}).json()
+    # the web page does not answer (not published yet): the file is prepared instead of a dead link
+    assert out["link"] == "" and out["chat"].startswith("https://wa.me/970591234567?text=") and opened == [out["chat"]]
+    page = Path(out["file"]).read_text(encoding="utf-8")
+    assert '"to": "972500000000"' in page and "window.QUESTIONNAIRE_STAFF = true" not in page and '<html lang="ar"' in page
+
+    up["ok"] = True
+    api.put("/questionnaires/send-settings", json={"send": saved["send"], "page_url": "https://example.org/q/"})
+    out = api.post("/questionnaires/send", json={"phone": "0501234567"}).json()
+    assert out["file"] == "" and out["link"].startswith("https://example.org/q/?send=972500000000~")
+    assert "example.org" in out["chat"]
+    assert api.put("/questionnaires/send-settings", json={"page_url": "http://x"}).status_code == 400

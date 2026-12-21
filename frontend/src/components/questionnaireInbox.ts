@@ -32,6 +32,22 @@ export interface Inbox {
   items: InboxItem[];
 }
 
+export interface SendSettings {
+  /** office WhatsApp numbers the client sends the answers to (international form) + name in Arabic */
+  send: { to: string; ar: string; he?: string }[];
+  /** web address of the client questionnaire, when it is published; empty = send the file */
+  page_url: string;
+}
+
+async function json<T>(url: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(url, init);
+  if (!r.ok) {
+    const body = await r.json().catch(() => null);
+    throw new Error(body?.detail || 'הפעולה נכשלה');
+  }
+  return r.json();
+}
+
 async function call(init?: RequestInit): Promise<Inbox> {
   const r = await fetch('/questionnaires/inbox', init);
   if (!r.ok) {
@@ -66,5 +82,13 @@ export const questionnaireInbox = {
     if (!r.ok) throw new Error('דף השאלון לא נמצא');
     return (await r.json()).html;
   },
+  sendSettings: () => json<SendSettings>('/questionnaires/send-settings'),
+  saveSendSettings: (body: SendSettings) => json<SendSettings>('/questionnaires/send-settings', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  }),
+  /** opens WhatsApp with the client (and, without a web address, shows the questionnaire file) */
+  send: (phone: string) => json<{ chat: string; file: string; link: string }>('/questionnaires/send', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }),
+  }),
   setPath: (path: string) => call({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) }),
 };
