@@ -48,7 +48,7 @@ def _forbidden(name: str) -> bool:
 KNOWN = {("export/claim_docx.py", "app.preferences"), ("export/claim_docx.py", "app.preferences.load_preferences")}
 
 
-def test_calculation_and_export_do_not_import_office_tools():
+def test_calculation_and_export_do_not_import_office_modules():
     bad = {(p.relative_to(APP).as_posix(), m) for p in GUARDED for m in _imported(p) if _forbidden(m)}
     assert bad - KNOWN == set()
 

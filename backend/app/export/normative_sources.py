@@ -145,7 +145,11 @@ def gross_up_docs(personal: dict, rows) -> list[Doc]:
             if all(p["file"] != page["file"] for p in doc.pages):
                 doc.pages.append(page)
             doc.years = tuple(sorted(set(doc.years) | {y}))
+    # the first page of every document, showing what it is and its date (user, 21.12.2026)
     for doc in by_url.values():
+        cover = next((r for r in rows_idx if r["kind"] == "cover" and r["url"] == doc.key), None)
+        if cover and all(p["page"] != 1 for p in doc.pages):
+            doc.pages.append({"file": cover["file"], "caption": cover["title"], "url": cover["url"], "page": 1})
         doc.pages.sort(key=lambda p: p["page"])
     return number_docs(docs + list(by_url.values()))
 
@@ -161,7 +165,7 @@ def claim_years(rows) -> list[int]:
 
 def _doc_title(title: str) -> str:
     """A booklet's title without the chapter ("..., פרק ב: שיעורי מס הכנסה" → the booklet)."""
-    for cut in (", פרק", ", שיעורי מס הכנסה", ", נקודת זיכוי"):
+    for cut in (", פרק", ", שיעורי מס הכנסה", ", נקודת זיכוי", ", עמוד השער"):
         if cut in title:
             title = title[: title.index(cut)]
     return title
