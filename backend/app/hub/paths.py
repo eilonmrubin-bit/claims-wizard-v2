@@ -1,7 +1,6 @@
 """Where the hub's files live: one fixed folder per Windows user, outside OneDrive.
 
-%LOCALAPPDATA%\\ClaimsWizard\\hub (tests and other tools may point CLAIMS_WIZARD_HUB_DIR
-elsewhere). Local AppData is never synced to the cloud, which matters for the search
+%LOCALAPPDATA%\\ClaimsWizard\\hub (tests may point CLAIMS_WIZARD_HUB_DIR elsewhere). Local AppData is never synced to the cloud, which matters for the search
 index: it holds text read from client documents.
 """
 
@@ -10,9 +9,7 @@ from pathlib import Path
 
 ENV_HUB_DIR = "CLAIMS_WIZARD_HUB_DIR"
 
-DISCOVERY_FILE = "hub.json"
 SETTINGS_FILE = "office.json"
-TOOLS_FILE = "tools.json"
 LIBRARY_FILE = "library.sqlite"
 
 

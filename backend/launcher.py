@@ -30,7 +30,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import case_folder, case_transfer, cases, source_backup, updates
 from app.main import app
-from app.hub import api as hub_api
+from app.hub import api as hub_api, shared_settings
 from app.preferences import load_preferences, window_args
 
 PORT = 8765
@@ -633,12 +633,12 @@ def main() -> None:
         _show_error("לא הצלחתי להפעיל את התוכנה.")
         return
 
-    # The hub: tell other office tools where the wizard runs, then bring the library up to date
+    # The hub: the office settings file, then bring the library up to date
     try:
-        hub_api.write_discovery(URL)
+        shared_settings.ensure_settings_file()
         hub_api.refresh_library_in_background()
     except Exception:
-        pass  # the program works without the hub; other tools then find no hub.json
+        pass  # the program works without the hub
 
     # Every Saturday at 22:00 (a Windows scheduled task): a copy of the program's code and
     # skills in a folder on this computer; a missed week is made up now

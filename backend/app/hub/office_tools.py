@@ -3,7 +3,7 @@
 These are not programs on this computer: each is a page in the user's Claude
 account (claude.ai), opened in the default browser. The links open only for the user who is
 signed in to that account. Only the links listed here can be opened (never an address from a
-request). Programs on this computer are registered in Settings › כלים (tools.py) instead.
+request).
 """
 from __future__ import annotations
 

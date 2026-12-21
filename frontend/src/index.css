@@ -2627,9 +2627,6 @@ textarea,
 .home-action-primary { background: linear-gradient(180deg, #3A3F45, #2A2E33); color: #fff; border-color: #2A2E33; border-top-color: #E0BE63; }
 .home-action-primary .anticon { color: #E0BE63; }
 @media (max-width: 760px) { .home-actions { grid-auto-flow: row; grid-template-columns: 1fr; } }
-/* The office's other tools (Settings › כלים): a row under the main actions */
-.home-tools { margin-top: -4px; }
-.home-tools .home-action { border-top-color: var(--c-border, #D5D8DC); }
 
 /* Home screen fills exactly one window: no page scroll; logo, title and spacing shrink with the window height.
    --hv = 1% of the window height in CSS px: 1vh is scaled by the page zoom (Settings → size), so divide it back. */

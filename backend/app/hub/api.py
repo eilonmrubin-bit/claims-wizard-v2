@@ -1,58 +1,32 @@
-"""/hub API: how the wizard's screens and the office's other tools reach the hub.
+"""/hub API: the wizard's own screens reach the shared settings, the library and search.
 
-Same local-only guard as the rest of the server (main.is_local_request), and on top of it the
-hub's protection layer (access.py): only the wizard's own screens and registered tools that
-send their key get an answer; each tool reads only what its permissions allow; every tool
-request is written to the access log.
+Same local-only guard as the rest of the server (main.is_local_request), and on top of it
+access.py: only the wizard's own screens get an answer. No other program reads the wizard's
+clients or library (user, 21.12.2026).
 """
 
 from __future__ import annotations
 
 import os
 import sys
-from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 
-from .. import __version__, cases, matters
-from . import HUB_API_VERSION, access, defendants, lawpalace, library, shared_settings, tools
-from .jsonfile import write_json
-from .paths import DISCOVERY_FILE, LIBRARY_FILE, SETTINGS_FILE, TOOLS_FILE, hub_dir, hub_file
+from .. import cases, matters
+from . import access, defendants, lawpalace, library, shared_settings
 
 router = APIRouter(prefix="/hub", tags=["hub"])
 
 
-def _caller(request: Request) -> tuple[str, list[str]]:
+def _wizard_only(request: Request) -> str:
     try:
-        return access.identify(request.headers, tools.list_tools())
+        return access.identify(request.headers)
     except access.AccessDenied as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message)
 
 
-def _require(permission: str | None):
-    """None = any registered tool (shared settings); "wizard" = the wizard's own screens only."""
-    def check(request: Request) -> str:
-        caller, perms = _caller(request)
-        if caller == access.WIZARD:
-            return caller
-        if permission == access.WIZARD or (permission and permission not in perms):
-            access.log(caller, request.url.path.removeprefix("/hub/"), allowed=False)
-            raise HTTPException(status_code=403, detail="לכלי הזה אין הרשאה לפעולה הזאת.")
-        return caller
-    return check
-
-
-ANY_TOOL = Depends(_require(None))
-WIZARD_ONLY = Depends(_require(access.WIZARD))
-CLIENTS = Depends(_require("clients"))
-LIBRARY = Depends(_require("library"))
-
-
-def _log(caller: str, action: str, **kw) -> None:
-    if caller != access.WIZARD:  # the wizard's own screens are the user himself
-        access.log(caller, action, **kw)
+WIZARD_ONLY = Depends(_wizard_only)
 
 
 def _summaries() -> list[tuple[str, dict]]:
@@ -82,47 +56,11 @@ def refresh_library_in_background() -> bool:
     return library.start_refresh(_summaries, _matters, _lawpalace_labels)
 
 
-def info(url: str) -> dict[str, Any]:
-    folder = hub_dir()
-    return {
-        "hub_api": HUB_API_VERSION,
-        "app": "claims-wizard",
-        "app_version": __version__,
-        "url": url,
-        "hub_dir": str(folder),
-        "files": {
-            # In the shared clients folder when the office uses one (all computers, same settings)
-            "settings": str(shared_settings.settings_path()),
-            "tools": str(folder / TOOLS_FILE),
-            "library": str(folder / LIBRARY_FILE),
-        },
-        "cases_dir": str(Path(cases.CASES_DIR).resolve()),
-    }
-
-
-def write_discovery(url: str) -> None:
-    """hub.json: lets another tool find the running wizard and the hub's files."""
-    shared_settings.ensure_settings_file()
-    data = info(url)
-    data.update(pid=os.getpid(), written_at=datetime.now().isoformat(timespec="seconds"))
-    write_json(hub_file(DISCOVERY_FILE), data)
-
-
-def _base_url(request: Request) -> str:
-    return str(request.base_url).rstrip("/")
-
-
-@router.get("/info")
-def get_info(request: Request) -> dict:
-    return info(_base_url(request))
-
-
 # ---- shared settings ---------------------------------------------------------
 
 
 @router.get("/settings")
-def get_settings(caller: str = ANY_TOOL) -> dict:
-    _log(caller, "settings")
+def get_settings(_: str = WIZARD_ONLY) -> dict:
     return shared_settings.load_settings()
 
 
@@ -134,33 +72,7 @@ def put_settings(changes: dict = Body(...), _: str = WIZARD_ONLY) -> dict:
         raise HTTPException(status_code=400, detail=str(exc))
 
 
-# ---- tools -------------------------------------------------------------------
-
-
-@router.get("/tools")
-def get_tools(_: str = WIZARD_ONLY) -> dict:
-    return {"tools": tools.list_tools()}
-
-
-@router.put("/tools")
-def put_tools(body: dict = Body(...), _: str = WIZARD_ONLY) -> dict:
-    try:
-        return {"tools": tools.save_tools(body.get("tools"))}
-    except tools.ToolError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-
-
-@router.post("/tools/{tool_id}/open")
-def open_tool(tool_id: str, request: Request, body: dict | None = Body(None), _: str = WIZARD_ONLY) -> dict:
-    client_id = (body or {}).get("client_id")
-    if client_id is not None and not (isinstance(client_id, str) and cases._CASE_ID_PATTERN.match(client_id)):
-        raise HTTPException(status_code=400, detail="מזהה לקוח שגוי.")
-    try:
-        tools.launch_tool(tool_id, _base_url(request), client_id)
-    except tools.ToolError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    access.log(tool_id, "opened", client_id=client_id)
-    return {"opened": tool_id}
+# ---- office tools (the affidavit editor link) -------------------------------
 
 
 @router.post("/office-tools/{tool_id}/open")
@@ -177,14 +89,8 @@ def open_office_tool(tool_id: str, _: str = WIZARD_ONLY) -> dict:
 # ---- library -----------------------------------------------------------------
 
 
-@router.get("/access-log")
-def get_access_log(limit: int = Query(200, ge=1, le=1000), _: str = WIZARD_ONLY) -> dict:
-    """What the registered tools read and when (newest first). No content, no search texts."""
-    return {"entries": access.read_log(limit)}
-
-
 @router.get("/library/status")
-def library_status(_: str = LIBRARY) -> dict:
+def library_status(_: str = WIZARD_ONLY) -> dict:
     return library.status()
 
 
@@ -213,7 +119,7 @@ def put_roots(body: dict = Body(...), _: str = WIZARD_ONLY) -> dict:
 
 @router.get("/search")
 def search(q: str = Query("", max_length=200), kind: str | None = Query(None),
-           limit: int = Query(50, ge=1, le=200), caller: str = LIBRARY) -> dict:
+           limit: int = Query(50, ge=1, le=200), _: str = WIZARD_ONLY) -> dict:
     """kind: None (clients + documents, names and text), "clients", "documents", or "folders"
     (folder names only, one result per case folder, never document text)."""
     if kind not in (None, "clients", "documents", "folders"):
@@ -223,7 +129,6 @@ def search(q: str = Query("", max_length=200), kind: str | None = Query(None),
         results = library.search(q, limit=limit, kind="clients") + library.search_folders(q, limit=limit)
     else:
         results = library.search(q, limit=limit, kind=kind)
-    _log(caller, f"search:{kind or 'all'}", results=len(results))
     return {"query": q, "results": results,
             "marks": [library.SNIPPET_OPEN, library.SNIPPET_CLOSE]}
 
@@ -237,7 +142,7 @@ def suggest_defendants(q: str = Query("", max_length=120), exclude: str | None =
 
 
 @router.get("/industries")
-def get_industries(_: str = LIBRARY) -> dict:
+def get_industries(_: str = WIZARD_ONLY) -> dict:
     """Industries that can be searched, with the words that point to each."""
     return {"industries": [{"id": k, "name": v["name"], "terms": v["terms"]}
                            for k, v in library.industry_terms().items()]}
@@ -245,41 +150,13 @@ def get_industries(_: str = LIBRARY) -> dict:
 
 @router.get("/search/industry")
 def search_by_industry(industry: str = Query(..., max_length=40), limit: int = Query(50, ge=1, le=200),
-                       caller: str = LIBRARY) -> dict:
+                       _: str = WIZARD_ONLY) -> dict:
     refresh_clients()
     try:
         results = library.search_industry(industry, limit=limit)
-        _log(caller, f"search:industry:{industry}", results=len(results))
         return {"industry": industry, "results": results}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-
-
-@router.get("/clients")
-def get_clients(caller: str = CLIENTS) -> dict:
-    refresh_clients()
-    clients = library.list_clients()
-    _log(caller, "clients", results=len(clients))
-    return {"clients": clients}
-
-
-@router.get("/clients/{case_id}")
-def get_client(case_id: str, caller: str = CLIENTS) -> dict:
-    """A client's saved input (the SSOT input as saved by the wizard) and its documents."""
-    result = cases.load_case(case_id)
-    if not result.success:
-        raise HTTPException(status_code=404, detail=result.error or "הלקוח לא נמצא.")
-    names = cases.case_display_names(result.input or {})
-    _log(caller, "client", client_id=case_id)
-    return {
-        "case_id": case_id,
-        "case_name": names[0],
-        "worker_name": names[1],
-        "defendant_name": names[2],
-        "last_modified": result.last_modified,
-        "input": result.input,
-        "documents": library.client_documents(case_id),
-    }
 
 
 @router.post("/folders/open")
@@ -343,7 +220,7 @@ def check_lawpalace(_: str = WIZARD_ONLY) -> dict:
             "doc_folders": data["doc_folders"]}
 
 
-# ---- Windows pickers (choose a folder for the library / a program for the shelf) ----
+# ---- Windows folder picker (a folder for the library) -------------------------
 
 _PICK_FOLDER = (
     "Add-Type -AssemblyName System.Windows.Forms;"
@@ -353,28 +230,17 @@ _PICK_FOLDER = (
     "$o = New-Object System.Windows.Forms.Form -Property @{TopMost=$true};"
     "if ($d.ShowDialog($o) -eq 'OK') { [Console]::Out.Write($d.SelectedPath) }"
 )
-_PICK_PROGRAM = (
-    "Add-Type -AssemblyName System.Windows.Forms;"
-    "$d = New-Object System.Windows.Forms.OpenFileDialog;"
-    "$d.Title = 'בחירת תוכנה';"
-    "$d.Filter = 'תוכנות|*.exe;*.bat;*.cmd;*.py;*.lnk';"
-    "$d.DereferenceLinks = $false;"
-    "$o = New-Object System.Windows.Forms.Form -Property @{TopMost=$true};"
-    "if ($d.ShowDialog($o) -eq 'OK') { [Console]::Out.Write($d.FileName) }"
-)
-
-
 @router.post("/pick")
 def pick(body: dict = Body(...), _: str = WIZARD_ONLY) -> dict:
-    """Show the Windows folder / file dialog and return the chosen path (None when cancelled)."""
+    """Show the Windows folder dialog and return the chosen path (None when cancelled)."""
     kind = body.get("kind")
-    if kind not in ("folder", "program"):
-        raise HTTPException(status_code=400, detail="kind must be folder or program")
+    if kind != "folder":
+        raise HTTPException(status_code=400, detail="kind must be folder")
     if sys.platform != "win32":
         raise HTTPException(status_code=501, detail="בחירה מתיבת דו-שיח זמינה רק ב-Windows.")
     import subprocess
 
-    script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8;" + (_PICK_FOLDER if kind == "folder" else _PICK_PROGRAM)
+    script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8;" + _PICK_FOLDER
     try:
         out = subprocess.run(
             ["powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-Command", script],

@@ -1,15 +1,13 @@
-"""The hub (שער הכלים): what every office tool shares with the Claims Wizard.
+"""The hub (שער הכלים): the wizard's office settings, local library and search.
 
-The wizard is the gateway to the office's other tools (affidavit generator, case
-analyzer, future tools). They share three things, all on this computer only:
+All on this computer only:
 
 - shared settings (office details, document style, wording rules): shared_settings.py
 - a local library of clients and documents with a full-text search index: library.py
-- a registry of tools the home screen can launch: tools.py
+- היכל המשפט folder names, read only: lawpalace.py
+- defendant details from earlier cases: defendants.py
 
-Everything sits in one fixed folder (paths.hub_dir()). Other tools read the files there
-directly, or ask the running wizard through the /hub API (api.py). Nothing is ever sent
-off this computer. The contract for other tools: docs/skills/hub/SKILL.md.
+Everything sits in one fixed folder (paths.hub_dir()). Only the wizard's own screens reach it,
+through the /hub API (api.py). Nothing is ever sent off this computer. Contract:
+docs/skills/hub/SKILL.md. No other program reads the wizard's clients (user, 21.12.2026).
 """
-
-HUB_API_VERSION = 1
