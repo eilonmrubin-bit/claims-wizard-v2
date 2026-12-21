@@ -22,7 +22,12 @@
   var drive = /^https:\/\/script\.google\.com\//.test(params.get('drive') || '') ? params.get('drive') : '';
   var key = params.get('key') || '';
   // the client's offline copy (build_offline.py --send): WhatsApp numbers to send to, one after another
-  var sendTo = (window.QUESTIONNAIRE_SEND || []).filter(function (r) { return /^\d{8,15}$/.test(r.to); });
+  // or, on the web page, from the address: ?send=9725...~name,9725...~name (sent by the wizard)
+  var sendParam = (params.get('send') || '').split(',').filter(Boolean).map(function (p) {
+    var parts = p.split('~');
+    return { to: parts[0].replace(/\D/g, ''), ar: (parts[1] || 'المكتب').slice(0, 40), he: (parts[1] || 'המשרד').slice(0, 40) };
+  });
+  var sendTo = (window.QUESTIONNAIRE_SEND || sendParam).filter(function (r) { return /^\d{8,15}$/.test(r.to); });
   // Local files (file://) share one storage in the browser: the client copy keeps its own key, and
   // the staff copy keeps its questionnaires only in the list (never in this key).
   var STORE = staff ? 'intake-questionnaire-v1' : 'intake-questionnaire-client-v1';

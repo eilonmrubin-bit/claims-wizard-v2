@@ -36,8 +36,9 @@ def questions() -> dict:
     return json.loads((base / "questions.json").read_text(encoding="utf-8"))
 
 
-def page() -> str | None:
-    """The questionnaire as one HTML page for the wizard window (staff, embedded, no list)."""
+def page(client: bool = False, send: list[dict] | None = None) -> str | None:
+    """The questionnaire as one HTML page: for the wizard window (staff, embedded, no list), or
+    with client=True the client's copy (Arabic, client questions, WhatsApp buttons to `send`)."""
     base = folder()
     if base is None or not (base / "app.js").is_file():
         return None
@@ -46,8 +47,13 @@ def page() -> str | None:
     js = (base / "app.js").read_text(encoding="utf-8")
     data = json.dumps(questions(), ensure_ascii=False).replace("</", "<\\/")
     html = html.replace('<link rel="stylesheet" href="style.css">', f"<style>\n{css}\n</style>")
-    html = html.replace('<html lang="ar" dir="rtl">', '<html lang="he" dir="rtl">')
-    inline = ("<script>window.QUESTIONNAIRE_STAFF = true;\nwindow.QUESTIONNAIRE_EMBED = true;\n"
+    if client:
+        rows = json.dumps(send or [], ensure_ascii=False).replace("</", "<\\/")
+        mode = f"window.QUESTIONNAIRE_SEND = {rows};\n"
+    else:
+        html = html.replace('<html lang="ar" dir="rtl">', '<html lang="he" dir="rtl">')
+        mode = "window.QUESTIONNAIRE_STAFF = true;\nwindow.QUESTIONNAIRE_EMBED = true;\n"
+    inline = (f"<script>{mode}"
               f"window.QUESTIONNAIRE_DATA = {data};</script>\n<script>\n{js}\n</script>")
     return html.replace('<script src="app.js"></script>', inline)
 

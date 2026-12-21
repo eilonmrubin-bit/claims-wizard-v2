@@ -14,6 +14,7 @@ import { sectionHelp } from '../helpTexts';
 import { questionnaireInbox } from './questionnaireInbox';
 import QuestionnaireSummary from './QuestionnaireSummary';
 import QuestionnaireForm from './QuestionnaireForm';
+import QuestionnaireSend from './QuestionnaireSend';
 import type { InboxItem } from './questionnaireInbox';
 
 const shownDate = (item: InboxItem) =>
@@ -28,6 +29,7 @@ export default function QuestionnaireImport({ onOpen }: { onOpen: (caseId: strin
   const [busy, setBusy] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   // the office questionnaire window: a new one (text null) or one to continue
+  const [sending, setSending] = useState(false);
   const [filling, setFilling] = useState<{ text: string | null; title: string } | null>(null);
 
   const load = () => questionnaireInbox.list().then((r) => {
@@ -80,10 +82,13 @@ export default function QuestionnaireImport({ onOpen }: { onOpen: (caseId: strin
         width={560}
       >
         <p className="questionnaire-inbox-new">
-          <Button type="primary" onClick={() => setFilling({ text: null, title: 'שאלון קליטה במשרד' })}>
+          <Button type="primary" onClick={() => setSending(true)}>
+            שליחת שאלון ללקוח
+          </Button>
+          <Button onClick={() => setFilling({ text: null, title: 'שאלון קליטה במשרד' })}>
             שאלון במשרד
           </Button>
-          <span className="questionnaire-inbox-meta">ממלאים כאן את שאלון הקליטה עם הלקוח, ובסופו "קליטה לאשף".</span>
+          <span className="questionnaire-inbox-meta">שולחים ללקוח בוואטסאפ, או ממלאים כאן עם הלקוח ובסוף "קליטה לאשף".</span>
         </p>
         {!folderSet && <p>תיקיית השאלונים בדרייב עוד לא הוגדרה. מגדירים אותה בהגדרות, בפרק מאגר.</p>}
         {folderSet && !folderFound && <p>תיקיית השאלונים לא נמצאת במחשב. יש לבדוק ש-Google Drive פועל.</p>}
@@ -141,6 +146,7 @@ export default function QuestionnaireImport({ onOpen }: { onOpen: (caseId: strin
         />
       </Modal>
       <QuestionnaireSummary file={viewing} onClose={() => setViewing(null)} />
+      <QuestionnaireSend open={sending} onClose={() => setSending(false)} />
       <QuestionnaireForm
         open={filling !== null}
         text={filling?.text ?? null}

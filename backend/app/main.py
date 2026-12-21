@@ -1769,6 +1769,36 @@ def questionnaire_inbox_file_endpoint(file: str) -> dict:
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+@app.get("/questionnaires/send-settings")
+def questionnaire_send_settings_endpoint() -> dict:
+    """The office WhatsApp numbers (and web address) used when sending the questionnaire."""
+    from . import questionnaire_send
+    return questionnaire_send.get()
+
+
+@app.put("/questionnaires/send-settings")
+def questionnaire_send_settings_put_endpoint(body: dict[str, Any] = Body(...)) -> dict:
+    from . import questionnaire_send
+    from .questionnaire_inbox import InboxError
+    try:
+        return questionnaire_send.put(body)
+    except InboxError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/questionnaires/send")
+def questionnaire_send_endpoint(body: dict[str, Any] = Body(...)) -> dict:
+    """Open WhatsApp with the client and the questionnaire (link, or the file shown in its folder)."""
+    from . import questionnaire_send
+    from .questionnaire_inbox import InboxError
+    try:
+        return questionnaire_send.send(body.get("phone"))
+    except InboxError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except OSError:
+        raise HTTPException(status_code=400, detail="לא ניתן היה לשמור את קובץ השאלון.")
+
+
 @app.get("/questionnaires/page")
 def questionnaire_page_endpoint() -> dict:
     """The office questionnaire as one HTML page, shown inside the wizard (שאלונים חדשים)."""
