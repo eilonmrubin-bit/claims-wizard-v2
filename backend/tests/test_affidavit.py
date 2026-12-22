@@ -218,3 +218,16 @@ def test_endpoint_refuses_a_document_that_does_not_match(ssot, monkeypatch):
     monkeypatch.setattr(ad, "build_affidavit_docx_checked", lambda s, o: (b"docx", ["המספר 5 בתצהיר אינו בכתב התביעה"]))
     r = client.post("/export/affidavit", json={"ssot": ssot, "options": {"language": "arabic"}})
     assert r.status_code == 500 and "תקלה פנימית" in r.json()["detail"]
+
+
+# ---------------------------------------------------------------- the templates in the guide
+@pytest.mark.parametrize("kind,title", [
+    ("main", A.TITLES["main"]), ("discovery", A.TITLES["discovery"]),
+    ("remote_in_israel", A.TITLES["main"]), ("remote_abroad", A.TITLES["main"]), ("claim", None)])
+def test_document_templates(kind, title):
+    r = client.post("/export/template", json={"kind": kind})
+    assert r.status_code == 200
+    lines = _lines(r.content)
+    assert title is None or lines[0] == title
+    assert "[שם התובע]" in "\n".join(lines)
+    assert client.post("/export/template", json={"kind": "x"}).status_code == 404

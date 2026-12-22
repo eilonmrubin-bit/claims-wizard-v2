@@ -607,6 +607,7 @@ POST /export/excel/detailed     — פירוט חישובים לתצהיר (הח
 POST /export/excel/alternatives — תחשיב חלופי (רק SSOT שחושב עם alternative)
 POST /export/claim              — כתב תביעה (החישוב הרגיל בלבד)
 POST /export/affidavit          — תצהיר עדות ראשית / גילוי מסמכים (affidavit/SKILL.md)
+POST /export/template           — תבנית של כתב התביעה או תצהיר, למדריך (affidavit/SKILL.md 9א)
 GET  /export/saved, POST /export/show — קבצים שכבר הופקו, "הצג בתיקייה"
 GET  /update/check, POST /update/apply — עדכון התוכנה
 GET  /health
