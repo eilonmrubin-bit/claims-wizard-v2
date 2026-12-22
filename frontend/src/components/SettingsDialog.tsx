@@ -8,6 +8,7 @@ import {
   BgColorsOutlined,
   FolderOpenOutlined,
   CloudSyncOutlined,
+  ClusterOutlined,
   DesktopOutlined,
   FileProtectOutlined,
   FileTextOutlined,
@@ -18,7 +19,7 @@ import ShortcutTable, { Keys } from './ShortcutTable';
 import { HelpLabel } from './Help';
 import FontPicker from './FontPicker';
 import CasesFolderDialog from './CasesFolderDialog';
-import MainSystemDialog from './MainSystemDialog';
+import NetworkSettings from './NetworkSettings';
 import UpdatesSettings from './UpdatesSettings';
 import { KeyboardGlyph } from './StatusGlyph';
 import OfficeSettings from '../hub/OfficeSettings';
@@ -33,7 +34,7 @@ interface Info {
   can_open_folder: boolean;
 }
 
-type SectionKey = 'look' | 'cases' | 'results' | 'claim' | 'office' | 'library' | 'help' | 'window' | 'keys' | 'updates';
+type SectionKey = 'look' | 'cases' | 'results' | 'claim' | 'office' | 'network' | 'library' | 'help' | 'window' | 'keys' | 'updates';
 
 const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
   { key: 'look', title: 'מראה', icon: <BgColorsOutlined /> },
@@ -41,6 +42,7 @@ const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
   { key: 'results', title: 'תוצאות', icon: <BarChartOutlined /> },
   { key: 'claim', title: 'כתב תביעה', icon: <FileProtectOutlined /> },
   { key: 'office', title: 'משרד', icon: <BankOutlined /> },
+  { key: 'network', title: 'רשת', icon: <ClusterOutlined /> },
   { key: 'library', title: 'מאגר', icon: <DatabaseOutlined /> },
   { key: 'help', title: 'עזרה', icon: <QuestionCircleOutlined /> },
   { key: 'window', title: 'חלון', icon: <DesktopOutlined /> },
@@ -69,13 +71,6 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
   const [section, setSection] = useState<SectionKey>('look');
   const [info, setInfo] = useState<Info | null>(null);
   const [folderOpen, setFolderOpen] = useState(false);
-  // Laptop: the main system's folder for "העברה למערכת הראשית" (null = not loaded yet)
-  const [mainSystem, setMainSystem] = useState<string | null>(null);
-  const [mainOpen, setMainOpen] = useState(false);
-  useEffect(() => {
-    if (!open || mainSystem !== null) return;
-    fetch('/cases/sync').then((r) => r.json()).then((s) => setMainSystem(s.main || '')).catch(() => undefined);
-  }, [open, mainSystem]);
 
   useEffect(() => {
     if (!open || info) return;
@@ -251,21 +246,6 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                 onClose={() => setFolderOpen(false)}
                 onChanged={() => setInfo(null)}
               />
-              {info && !info.cases_dir_shared && (
-                <Row
-                  title="תיקיית המערכת הראשית"
-                  help="למחשב נייד שעובד גם מחוץ למשרד. כאן מקלידים את מיקום התיקייה המשותפת של המשרד. ברשימת הלקוחות יופיע אז הכפתור העברה למערכת הראשית, שמעביר לשם את הלקוחות שנערכו בנייד."
-                  value={<span className="set-path" dir="ltr">{mainSystem || 'לא נקבעה'}</span>}
-                >
-                  <Button onClick={() => setMainOpen(true)}>שינוי</Button>
-                </Row>
-              )}
-              {mainOpen && <MainSystemDialog
-                open
-                current={mainSystem ?? ''}
-                onClose={() => setMainOpen(false)}
-                onChanged={() => setMainSystem(null)}
-              />}
             </>
           )}
 
@@ -315,6 +295,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
           )}
 
           {section === 'office' && <OfficeSettings Row={Row} />}
+          {section === 'network' && <NetworkSettings Row={Row} />}
           {section === 'library' && <LibrarySettings Row={Row} />}
 
           {section === 'help' && (

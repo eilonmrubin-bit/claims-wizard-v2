@@ -14,7 +14,7 @@ export function useStaticPopupTheme(theme: ThemeConfig) {
   useLayoutEffect(() => {
     ConfigProvider.config({
       holderRender: (children) => (
-        <ConfigProvider direction="rtl" locale={heIL} theme={theme}>
+        <ConfigProvider direction="rtl" locale={heIL} theme={theme} modal={{ centered: true }}>
           {children}
         </ConfigProvider>
       ),

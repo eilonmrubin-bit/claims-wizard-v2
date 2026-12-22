@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from . import case_folder, case_locks, case_sync, cases
+from . import case_folder, case_locks, case_sync, case_versions, cases
 
 router = APIRouter()
 
@@ -64,7 +64,33 @@ def post_case_unlock(case_id: str) -> dict[str, bool]:
     return {"released": True}
 
 
-# ---- transfer from a laptop to the main system (case_sync) -------------------
+class ComputerNameRequest(BaseModel):
+    """None/empty = the computer's Windows name."""
+    name: str | None = None
+
+
+@router.get("/cases/computer-name")
+def get_computer_name() -> dict[str, str]:
+    return case_locks.name_settings()
+
+
+@router.put("/cases/computer-name")
+def put_computer_name(request: ComputerNameRequest) -> dict[str, str]:
+    try:
+        return case_locks.set_computer_name(request.name)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except OSError:
+        raise HTTPException(status_code=503, detail="שמירת שם המחשב נכשלה.")
+
+
+@router.get("/cases/versions")
+def get_case_versions() -> dict[str, Any]:
+    """Clients kept in two versions after a sync, with the computer each was written on."""
+    return {"groups": case_versions.list_groups(cases.CASES_DIR) if case_folder.reachable() else []}
+
+
+# ---- sync from a laptop to the office folder, upload only (case_sync) -------------------
 
 
 class MainSystemRequest(BaseModel):
@@ -81,7 +107,7 @@ def _sync(fn, *args):
     except case_sync.SyncError as e:
         raise HTTPException(status_code=409, detail=str(e))
     except OSError as e:
-        raise HTTPException(status_code=503, detail=f"ההעברה נכשלה: {e}")
+        raise HTTPException(status_code=503, detail=f"הסנכרון נכשל: {e}")
 
 
 @router.get("/cases/sync")
@@ -92,6 +118,11 @@ def get_sync_settings() -> dict[str, Any]:
 @router.put("/cases/sync")
 def put_sync_settings(request: MainSystemRequest) -> dict[str, Any]:
     return _sync(case_sync.set_main, request.path)
+
+
+@router.get("/cases/sync/status")
+def get_sync_status() -> dict[str, Any]:
+    return case_sync.status()
 
 
 @router.post("/cases/sync/preview")

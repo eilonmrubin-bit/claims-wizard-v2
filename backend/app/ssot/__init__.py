@@ -143,12 +143,20 @@ from .layer7_summary import (
     MonthlyHoursAverage,
     MonthlyHoursRow,
 )
+from .layer8_presentation import (
+    CalcLine,
+    Factor,
+    LineGroup,
+    Presentation,
+    RightPresentation,
+)
 from .state import (
     SSOT,
 )
 
 __all__ = [
     "AlternativeInput",
+    "CalcLine",
     "CaseMetadata",
     "ClaimDocumentInput",
     "ClaimSummary",
@@ -165,6 +173,7 @@ __all__ = [
     "EmploymentGap",
     "EmploymentPeriod",
     "EmploymentSummary",
+    "Factor",
     "FreezePeriodApplied",
     "FullSeveranceData",
     "HolidayEntry",
@@ -180,6 +189,7 @@ __all__ = [
     "LastSalaryPMRUsed",
     "LimitationResults",
     "LimitationWindow",
+    "LineGroup",
     "LodgingInput",
     "LodgingPeriod",
     "MatashRecord",
@@ -202,6 +212,7 @@ __all__ = [
     "PensionResult",
     "PeriodMonthRecord",
     "PersonalDetails",
+    "Presentation",
     "PricingBreakdown",
     "RecreationAdditionData",
     "RecreationAdditionMonthlyDetail",
@@ -211,6 +222,7 @@ __all__ = [
     "RequiredContributionsData",
     "RestDay",
     "RightLimitationResult",
+    "RightPresentation",
     "RightsResults",
     "SSOT",
     "SSOTInput",

@@ -1,0 +1,189 @@
+"""The presentation module (SSOT layer 8, docs/skills/presentation/SKILL.md).
+
+One main function, compute_presentation: the calculation lines, totals and facts that the
+statement of claim, the Excel appendix and the results screen show. Every legal value comes from
+layers 3 to 7; the module only groups it into lines, splits the lines by wage and job scope, takes
+each month's claimed part (limitation_results.month_fractions) and picks the digits shown.
+"""
+
+from __future__ import annotations
+
+import calendar
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+from ..ssot import ClaimSummary, LimitationResults, RightsResults, SSOTInput
+from ..ssot import CalcLine, Factor, LineGroup, Presentation
+from .limitation import filter_period_by_window
+
+ZERO = Decimal(0)
+ONE = Decimal(1)
+
+
+class PresentationError(ValueError):
+    """The lines do not add up to the right's amount: a calculation error (stop and report)."""
+
+
+@dataclass
+class MonthShare:
+    """The claimed part of each calendar month, by limitation type (layer 6), and the part of the
+    month inside the employment periods."""
+    limitation: LimitationResults
+    inp: SSOTInput
+    filing: date | None
+
+    def __post_init__(self) -> None:
+        self._fr = {t: {tuple(x.month): x.fraction for x in rows}
+                    for t, rows in (self.limitation.month_fractions or {}).items()}
+        self._ws = {w.type_id: w.effective_window_start for w in self.limitation.windows}
+        self._employed = [(ep.start, ep.end) for ep in self.inp.employment_periods if ep.start and ep.end]
+
+    def claimed(self, month, type_id: str = "general") -> Decimal:
+        if type_id == "none":
+            return ONE
+        ym = (int(month[0]), int(month[1]))
+        f = self._fr.get(type_id, {}).get(ym)
+        if f is not None:
+            return f
+        # a month the limitation phase did not list: the same rule, worked out here
+        first = date(ym[0], ym[1], 1)
+        last = date(ym[0], ym[1], calendar.monthrange(*ym)[1])
+        return filter_period_by_window(first, last, ONE, self._ws.get(type_id), self.filing,
+                                       self._employed).fraction
+
+    def period(self, start: date, end: date, type_id: str = "general") -> Decimal:
+        """The claimed part of any range (a work year, a single day): a calendar month by the
+        limitation phase's fraction, any other range by the same rule."""
+        if type_id == "none":
+            return ONE
+        if start.day == 1 and (start.year, start.month) == (end.year, end.month) \
+                and end.day == calendar.monthrange(end.year, end.month)[1]:
+            return self.claimed((start.year, start.month), type_id)
+        return filter_period_by_window(start, end, ONE, self._ws.get(type_id), self.filing,
+                                       self._employed).fraction
+
+    def window_start(self, type_id: str = "general") -> date | None:
+        return self._ws.get(type_id)
+
+    def employed(self, month) -> Decimal:
+        """The share of the calendar month's days inside the employment periods."""
+        y, m = int(month[0]), int(month[1])
+        n = calendar.monthrange(y, m)[1]
+        first, last = date(y, m, 1), date(y, m, n)
+        days = 0
+        for s, e in self._employed:
+            lo, hi = max(first, s), min(last, e)
+            if hi >= lo:
+                days += (hi - lo).days + 1
+        return min(ONE, Decimal(days) / Decimal(n))
+
+
+def month_start(month) -> date:
+    return date(int(month[0]), int(month[1]), 1)
+
+
+def month_end(month) -> date:
+    y, m = int(month[0]), int(month[1])
+    return date(y, m, calendar.monthrange(y, m)[1])
+
+
+def month_rows(entries: Iterable[tuple], share: MonthShare) -> list[list]:
+    """(month, monthly salary, job scope, the month's base) → [salary, scope, months, base,
+    [months]] per run of months with the same salary and job scope. The months a row counts =
+    its base ÷ (salary × scope), so a month cut by limitation or split between periods counts in
+    part. A month worked in part holds the part in its stored job scope, which would read as a
+    smaller job: it is shown as part of a month at the real scope instead."""
+    rows: list[list] = []
+    for month, sal, scope, b in entries:
+        if sal <= 0 or scope <= 0 or b <= 0:
+            continue
+        part = share.employed(month)
+        if 0 < part < 1 and scope / part <= Decimal("1.0001"):
+            scope = min(ONE, scope / part)
+        w = b / (sal * scope)
+        if rows and abs(rows[-1][0] - sal) < Decimal("0.005") and abs(rows[-1][1] - scope) < Decimal("1e-6"):
+            rows[-1][2] += w
+            rows[-1][3] += b
+            rows[-1][4].append(month)
+        else:
+            rows.append([sal, scope, w, b, [month]])
+    return rows
+
+
+def months_lines(entries: Iterable[tuple], share: MonthShare, key: str = "months") -> LineGroup:
+    """The base of a contributions cause: "months × monthly salary × job scope = base", one line
+    per run of months with the same salary and job scope."""
+    lines = [CalcLine(key=key, start=month_start(ms[0]), end=month_end(ms[-1]),
+                      factors=[Factor("months", w, 4), Factor("salary", sal, 2, basis="monthly"),
+                               Factor("scope", scope, 6)],
+                      amount=b)
+             for sal, scope, w, b, ms in month_rows(entries, share)]
+    return group(key, lines)
+
+
+def group(key: str, lines: list[CalcLine], deduction: Decimal | None = None) -> LineGroup:
+    total = sum((ln.amount for ln in lines), ZERO)
+    g = LineGroup(key=key, lines=lines, total=total if len(lines) > 1 else None)
+    if deduction is not None:
+        g.deduction = deduction
+        g.due = total - deduction
+    return g
+
+
+def exact_places(x: Decimal, mult: Decimal, total: Decimal, lo: int = 2, default: int = 5) -> int:
+    """The digits of x (lo to 6) with which "x × mult = total" checks out on a calculator, as the
+    line prints them (the rule of exact_factor in the claim)."""
+    for places in range(lo, 7):
+        shown = round(float(x), places)
+        if round(shown * float(mult), 2) == round(float(total), 2):
+            return places
+    return default
+
+
+def compute_presentation(
+    input: SSOTInput,
+    period_month_records: list,
+    month_aggregates: list,
+    rights_results: RightsResults,
+    limitation_results: LimitationResults,
+    deduction_results: dict,
+    claim_summary: ClaimSummary,
+    settings: object = None,
+    static: object = None,
+) -> Presentation:
+    """SSOT layer 8. The module does not touch the SSOT: pipeline.py passes the layers in and
+    stores the result in SSOT.presentation. The layers that no right reads yet (wages, month
+    aggregates, deductions, settings, static data) are passed already, by the skill's signature."""
+    from .presentation_contributions import pension_lines, severance_lines, training_fund_lines
+    from .presentation_yearly import holidays_lines, recreation_lines, vacation_lines
+
+    filing = input.filing_date or limitation_results.timeline_data.filing_date
+    share = MonthShare(limitation_results, input, filing)
+    claimed = {r.right_id: r for r in claim_summary.per_right}
+    out = Presentation()
+    for rid, build, source in (("pension", pension_lines, rights_results.pension),
+                               ("severance", severance_lines, rights_results.severance),
+                               ("training_fund", training_fund_lines, rights_results.training_fund),
+                               ("recreation", recreation_lines, rights_results.recreation),
+                               ("vacation", vacation_lines, rights_results.vacation),
+                               ("holidays", holidays_lines, rights_results.holidays)):
+        summary = claimed.get(rid)
+        if source is None or summary is None:
+            continue
+        rp = build(source, share, input)
+        rp.right_id = rid
+        rp.claimed = summary.after_deductions
+        out.rights[rid] = rp
+    return out
+
+
+def exact_day_places(days: Decimal, rate: Decimal, total: Decimal) -> int:
+    """The digits of days (2 to 6) with which "days × rate = total" checks out, the rate as the
+    line prints it (a partial year: 1.17 × 378.00 is not 441.00). The rule of exact_days."""
+    r = round(float(rate), 2)
+    for places in range(2, 7):
+        if round(round(float(days), places) * r, 2) == round(float(total), 2):
+            return places
+    return 4

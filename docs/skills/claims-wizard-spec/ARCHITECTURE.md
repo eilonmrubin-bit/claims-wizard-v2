@@ -190,7 +190,7 @@
    Excel: פירוט חישובים לתצהיר (POST /export/excel/detailed) — קובץ נפרד, שעות נוספות לפי משמרת
    Excel: תחשיב חלופי (POST /export/excel/alternatives) — גיליונות הנספח מתוך SSOT שחושב עם alternative
    Word: כתב תביעה (POST /export/claim)
-   Word: תצהיר (POST /export/affidavit, טרם מומש) — עדות ראשית / גילוי מסמכים × אימות פיזי / היוועדות.
+   Word: תצהיר (POST /export/affidavit) — עדות ראשית / גילוי מסמכים × אימות פיזי / היוועדות.
          מאותו SSOT ומאותו קוד נוסח כמו כתב התביעה: כל משפט כתוב פעם אחת בשני קולות (תביעה, תצהיר).
          בלי AI, בלי קריאת טקסט כתב התביעה, בלי חישוב. כפתור "ייצא תצהיר" ליד "הפק כתב תביעה"
          (בתוצאות וברשימת הלקוחות). הפירוט: docs/skills/affidavit/SKILL.md
@@ -228,7 +228,9 @@ backend/app/export/
                       המקורות תואמים ל-frontend/src/legal/sources.ts (legal-sources/SKILL.md).
   claim_salary.py, claim_periods.py, claim_docx_periods.py   סעיף השכר ותנאי העבודה לפי תקופות
   claim_defendants.py, claim_grammar.py   נתבעים, התאמת מין (תובע/תובעת, נתבע/נתבעת)
-  affidavit_docx.py   (טרם מומש) התצהיר: תבנית תצהיר מקורית של המשרד, גרסת התצהיר של כל משפט מכתב התביעה
+  affidavit_docx.py   התצהיר: צעדי כתב התביעה, עם גרסת התצהיר של כל משפט
+  affidavit_wording.py  פתיחה, נושאים להשלמה, גילוי מסמכים, סיום ואימות (זכר ונקבה במלואם)
+  claim_voice.py, claim_wording*.py  כל משפט בשני קולות: כתב תביעה ותצהיר
 ```
 
 כללי כתב התביעה שנקבעו בקוד (החלטות המשתמש):

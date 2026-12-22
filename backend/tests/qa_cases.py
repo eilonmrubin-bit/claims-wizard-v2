@@ -285,4 +285,16 @@ REGRESSION_CASES: list[dict] = [
      "employment_periods": [{"id": "ep0", "start": "2021-02-10", "end": "2022-03-14"},
                             {"id": "ep1", "start": "2022-06-01", "end": "2024-05-20"}]},
     _period_case("2017-05-17", "2023-10-04", filing_date="2026-12-01", name="employment length: limitation"),
+    # 22.12.2026: permit costs deducted from the wage (a cause with no calculation sheet) followed by a
+    # cause with one: the checker read both as one cause and refused a right claim. Neighbours: every
+    # cause that can come next (each industry's additions, the minimum wage, travel, lodging), a woman.
+    *({**_period_case(start, "2025-10-04", birth_year=1990, industry=industry, gender=gender, wage=wage,
+                      name=f"permit costs deducted, {industry}, {gender}, wage {wage}"),
+       "claim_document": {"plaintiff_gender": gender, "defendant_gender": "female",
+                          "permit_deduction": {"monthly_amount": 1500, "start": "", "end": ""}}}
+      for start, industry, gender, wage in (
+          ("2018-01-12", "cleaning", "male", 7000), ("2018-01-12", "metal", "male", 7000),
+          ("2018-01-12", "garages", "female", 7000), ("2018-01-12", "construction", "male", 7000),
+          ("2018-01-12", "halls", "male", 7000), ("2020-01-12", "agriculture", "female", 4000),
+          ("2022-01-12", "general", "male", 4000))),
 ]
