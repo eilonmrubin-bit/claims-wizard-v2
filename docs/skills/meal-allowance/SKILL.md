@@ -192,7 +192,7 @@ Implemented in `modules/input_normalization.py` (home) and `pipeline.NO_TRAVEL_R
 Claim wording: `home` (also no answer and no lodging periods = the form's default) → no lodging
 paragraph; instead, before the work pattern (user, 13.12.2026): "התובע לן בביתו ונסע מדי יום מביתו
 {לאתרי העבודה של הנתבעת (construction) | למקום העבודה} וחזרה[, בעלות יומית של X ₪], על חשבונו."
-(the daily cost only when `travel_daily_fare` is entered, wood/agriculture/gardening); the travel
+(route and daily cost in every industry when travel is claimed, a yellow placeholder when missing: travel/SKILL.md §Daily Cost); the travel
 section refers to it ("כמפורט בסעיף N לעיל"). Otherwise the lodging
 paragraph says "התובע {הולן באתרי הנתבעת | לן בדירה שסופקה לו על ידי הנתבעת | לן בדירה ששכר על
 חשבונו} והיה שב לביתו ..." and the אש"ל section says "לן התובע {באתרי הנתבעת | בדירה שסופקה לו על

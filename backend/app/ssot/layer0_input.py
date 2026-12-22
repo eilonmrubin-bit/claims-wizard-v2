@@ -308,9 +308,11 @@ class SSOTInput:
 
     # Travel allowance (construction)
     travel_distance_km: Decimal | None = None  # One-way distance from home to site
-    # Wood (up to 20 workers) and agriculture/gardening: the orders refund the actual
-    # public-transport fare. Daily fare (all trips of a work day); None → the general rate
+    # What travelling to work and back cost on a work day (travel/SKILL.md §Daily Cost): the lower
+    # of it and the order's daily cap is claimed; None → the cap. Wood (up to 20 workers),
+    # agriculture, gardening: the actual fare is refunded, never below the general rate
     travel_daily_fare: Decimal | None = None
+    travel_route: str = ""  # the legs of the way and what each cost, in the lawyer's words
     lodging_input: 'LodgingInput | None' = None  # Lodging pattern for construction
 
     # Seniority

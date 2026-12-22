@@ -67,6 +67,7 @@ from .modules.pension import compute_pension
 from .utils.pension_eligibility import PensionEligibility, compute_pension_eligibility
 from .modules.training_fund import compute_training_fund
 from .modules.travel import compute_travel
+from .modules.travel_cost import FARE_INDUSTRIES, capped, cost_below_cap, day_costs, missing_details
 from .modules.salary_completion import compute_salary_completion
 from .modules.seniority_bonus import compute_seniority_bonus
 from .modules.industry_allowances import compute_industry_allowance
@@ -155,7 +156,6 @@ def _ot_config_from_settings(industry: str | None = None) -> OTConfig:
         values.update(settings.ot_industry_overrides.get(industry, {}))
     return OTConfig(**values)
 
-FARE_INDUSTRIES = ("wood", "agriculture", "gardening")
 # A split work day (two separate shifts on one date) gets travel twice (halls order §60)
 SPLIT_DAY_TRAVEL_INDUSTRIES = ("halls",)
 # "היכן לן העובד" answers where every work day is a travel day despite lodging periods
@@ -164,17 +164,6 @@ SPLIT_DAY_TRAVEL_INDUSTRIES = ("halls",)
 NO_TRAVEL_REDUCTION_PLACES = ("home", "employer_apartment", "own_apartment")
 # ... and where lodging nights give no אש"ל (user, 12.12.2026: "בלינה בדירת הנתבעת כן, בשלו לא")
 NO_MEAL_ALLOWANCE_PLACES = ("home", "own_apartment")
-
-
-def _travel_rate_getter(ssot, static_data):
-    """Daily travel rate: wood (up to 20 workers) and agriculture/gardening refund the actual
-    public-transport fare (travel/SKILL.md §Actual Fare); with no fare entered, the general rate.
-    A fare below the general rate on a date gives the general rate (user, 13.12.2026)."""
-    fare = ssot.input.travel_daily_fare
-    if ssot.input.industry in FARE_INDUSTRIES and fare is not None and fare > 0:
-        general = static_data.get_travel_rate
-        return lambda industry, distance_km, d: max(fare, general(industry, distance_km, d))
-    return static_data.get_travel_rate
 
 
 def _actual_fare_used(ssot, static_data) -> bool:
@@ -1227,18 +1216,25 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             # or in an apartment every work day is a travel day (user, 12.12.2026). Not stated
             # (saved clients) = as before, the lodging periods reduce travel.
             lodging_place = ssot.input.claim_document.lodging_place
+            travel_lodging = (None if lodging_place in NO_TRAVEL_REDUCTION_PLACES
+                              or ssot.input.industry != "construction" else ssot.input.lodging_input)
+            costs = day_costs(ssot.input.travel_daily_fare, ssot.input.claim_document.home_travel_cost,
+                              on_site=bool(travel_lodging and travel_lodging.periods))
             travel_result = compute_travel(
                 industry=ssot.input.industry,
                 travel_distance_km=ssot.input.travel_distance_km,
-                lodging_input=(None if lodging_place in NO_TRAVEL_REDUCTION_PLACES
-                               else ssot.input.lodging_input),
+                lodging_input=travel_lodging,
                 weeks=ssot.weeks,
                 shifts=ssot.shifts,
-                get_travel_rate=_travel_rate_getter(ssot, static_data),
+                get_travel_rate=capped(static_data.get_travel_rate, costs[0]),
+                get_trip_rate=capped(static_data.get_travel_rate, costs[1]),
                 right_enabled=travel_enabled,
                 split_day_double=ssot.input.industry in SPLIT_DAY_TRAVEL_INDUSTRIES,
             )
             travel_result.actual_fare = _actual_fare_used(ssot, static_data)
+            if travel_enabled:
+                travel_result.missing_details = missing_details(travel_result, *costs, ssot.input.travel_route)
+                travel_result.cost_below_cap = cost_below_cap(travel_result, static_data.get_travel_rate)
             ssot.rights_results.travel = travel_result
 
         # Pension (after travel: cleaning §9(b) adds 5% on the travel allowance)

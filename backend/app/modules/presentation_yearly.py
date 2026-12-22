@@ -103,7 +103,7 @@ def _recreation_terms(y, f: Decimal, start: date | None) -> list[CalcLine]:
 
 def vacation_lines(vc: VacationResult, share: MonthShare, inp: SSOTInput) -> RightPresentation:
     """One group per calendar year with a claimed value ("year:YYYY"). Lines: "floor" (a partial
-    year by the law's §3(ב)-(ג): full-year days × work days ÷ 240 or 200, a part of a day dropped;
+    year by the law's §3(ב)-(ג): full-year days × work days ÷ the year's threshold, a part of a day dropped;
     "floor_whole" when the work days reached a full year), or "term" lines (days by seniority ×
     the share of the year in the claim period; neighbouring parts with the same days are one term),
     "used" (the days used deducted) and "value" (net days × daily wage), or one "days" line when
@@ -152,17 +152,15 @@ def _vacation_floor(y, wage: Factor) -> list[CalcLine] | None:
     if (not y.is_partial or part is None or y.seniority_parts or base <= 0
             or abs((y.claimable_fraction or ZERO) - ONE) > TINY or abs(y.entitled_days - days) > TINY):
         return None
-    for thr in (240, 200):
-        wd = part * thr
-        if abs(wd - round(wd)) < Decimal("1e-6") and math.floor(base * part + TINY) == round(days):
-            if abs(part - ONE) < TINY:
-                return [CalcLine(key="floor_whole", factors=[Factor("days", base, 2), wage], amount=y.claimable_value)]
-            return [CalcLine(key="floor", factors=[
-                Factor("days", base, 2),
-                Factor("fraction", part, 6, numerator=Decimal(round(wd)), denominator=Decimal(thr)),
-                Factor("days", base * part, 2, basis="exact"),
-                Factor("days", Decimal(round(days)), 0, basis="whole"), wage], amount=y.claimable_value)]
-    return None
+    if y.full_year_threshold <= 0 or math.floor(base * part + TINY) != round(days):
+        return None
+    if abs(part - ONE) < TINY:
+        return [CalcLine(key="floor_whole", factors=[Factor("days", base, 2), wage], amount=y.claimable_value)]
+    return [CalcLine(key="floor", factors=[
+        Factor("days", base, 2),
+        Factor("fraction", part, 6, numerator=Decimal(y.work_days), denominator=y.full_year_threshold),
+        Factor("days", base * part, 2, basis="exact"),
+        Factor("days", Decimal(round(days)), 0, basis="whole"), wage], amount=y.claimable_value)]
 
 
 # --------------------------------------------------------------------------------------- holidays

@@ -7,6 +7,7 @@ import { generateId } from '../helpers';
 import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
 import type { LodgingPatternType, VisitGroup } from '../../types';
+import TravelCostFields from './TravelCostFields';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import { LODGING_PLACE_OPTIONS, effectiveLodgingPlace } from '../lodgingPlace';
@@ -67,6 +68,7 @@ export default function LodgingSection({
               ]}
             />
           </Field>
+          <TravelCostFields formData={formData} updateField={updateField} />
           <Field
             label={<HelpLabel text="היכן לן העובד" help={fieldHelp.lodgingPlace} />}
             style={{ marginBottom: place === 'home' ? 0 : 12 }}

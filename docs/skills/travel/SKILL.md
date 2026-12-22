@@ -23,6 +23,7 @@ description: |
 9. **A travel day is a whole day on an actual date.** Never split travel days fractionally between
    weeks or months. Each travel day belongs to the calendar month of its date and is priced at
    the rate on that date (Step 5b). (User decision 09.12.2026.)
+10. **The daily cap is not an automatic amount.** The plaintiff proves the route and what it cost; the value is the lower of the cost and the cap (§Daily Cost, user decision 22.12.2026).
 
 ---
 
@@ -83,9 +84,21 @@ Sources: extension orders 2004, 2008 (gov.il), 2016 (malam). 2009–2010 values 
 Rate source:
 - general/cleaning/agriculture: data/travel_allowance/general.csv
 
+### §Daily Cost (user decision 22.12.2026: "להוסיף עלות")
+
+The order refunds the actual cost up to the daily cap; the plaintiff proves he needed transport and what it cost, and days × cap without cost data is dismissed (בר"ע (ארצי) 65578-06-25 דונייב, 25.9.2025; ע"ע (ארצי) 21590-04-20 עראקי נ' בחארי, 6.12.2020). Code: `modules/travel_cost.py`.
+
+- Inputs, all industries: `travel_daily_fare` (₪ per work day, home to work and back) and `travel_route` (the legs and the cost of each, free text). For a worker who slept at the work sites: `claim_document.home_travel_cost` (home and back).
+- rate(d) = min(cost, cap(d)). No cost: cap(d). Wood ≤20 / agriculture / gardening: §Actual Fare instead (max, unchanged).
+- Slept on site (§3.1 of meal-allowance: "sites" or not stated, with lodging periods): a departure / return day is one way, cost = home_travel_cost ÷ 2; a day travelled from home is both ways, cost = travel_daily_fare, else home_travel_cost. With only travel_daily_fare: the one way is its half. `monthly_breakdown.trip_rate` / `commute_rate` = what each kind of day was worth in the month (null = no such days).
+- The claim when the two rates differ: "בסך A ₪ ליום יציאה לביתו או חזרה לאתר, ו-B ₪ ליום שבו נסע מביתו לעבודה וחזר", and each period's line "N ימי נסיעה * A ₪ + M ימים שנסע מביתו * B ₪ = ...". A month cut by the limitation is claimed at its average, on a line of its own without a product. Excel shows the month's rate as "משתנה".
+- `TravelData.missing_details`: list of "route" | "daily_cost" | "home_cost", what the calculation needed and did not get → yellow warning in the results. `TravelData.cost_below_cap`: some day was priced by the cost → the Excel method line says so.
+- Halls split day: the cost is of one trip home and back; the day is doubled (§Split Day).
+- Claim and affidavit (only when travel is claimed): the slept-at-home sentence carries ", בעלות יומית של X ₪" and then "מסלול הנסיעה: ...". A missing value is a yellow placeholder. In an apartment: "התובע נסע מדי יום ממקום לינתו לעבודה וחזרה, בעלות יומית של X ₪, על חשבונו." The route's own figures are the lawyer's words and are not checked.
+
 ### §Actual Fare (user decision 11.12.2026)
 
-Wood ≤20 workers (§16: up to 4 trips a day at public-transport prices) and agriculture / gardening (agriculture order §39: full refund at public-transport tariffs) refund the actual fare, not a daily cap. Input `travel_daily_fare` (₪ per work day, all trips of the day), shown in the form ONLY for these industries. When entered (> 0) it replaces the daily rate for every travel day, but never below the general rate of that date (user, 13.12.2026: "אם שהוזן/הענפי נמוך מהשווי הכללי הגבוה לוקח"): rate(d) = max(fare, general(d)); when empty, the general rate. `actual_fare` = the fare is the rate of at least one travel day. In the claim (user, 13.12.2026: mention only what is actually used): fare used on all days → the industry section; on part of the days → industry section + the plaintiff's daily cost + the general extension order on employer participation in travel expenses also applies, so the higher of the two; never used → only "בהתאם לצו ההרחבה הכללי במשק בדבר השתתפות המעביד בהוצאות נסיעה לעבודה ...", and the daily cost is not mentioned anywhere (also not in the slept-at-home sentence). `TravelData.actual_fare = true` when used. Claim travel section with an actual fare (user, 13.12.2026): "בהתאם לסעיף 16 לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה במחירי התחבורה הציבורית, עד ארבע נסיעות ביום, בסך X ₪ ליום עבודה" (wood); agriculture/gardening "בהתאם לסעיף 39 לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה מלאות לפי תעריף התחבורה הציבורית, בסך X ₪ ליום עבודה". Sources (user decisions 11.12.2026, official Yalkut HaPirsumim scans in project files new-industries/sources): metal 2004 Y.P. 5332 p.86 (CA 7032/2003); wood 1985 Y.P. 3292 p.1201 (≤20 workers CA 7137/85 = `wood`, default; >20 workers CA 7153/85 = `wood_large`); garages 1995 Y.P. 4364 p.1005 (CA 7064/93); agriculture 2001 Y.P. 4965 p.1759 (CA 7018/99, 7012/2000), whose scope includes "גננות נוי ומשתלות" = `gardening`.
+Wood ≤20 workers (§16: up to 4 trips a day at public-transport prices) and agriculture / gardening (agriculture order §39: full refund at public-transport tariffs) refund the actual fare, not a daily cap. Input `travel_daily_fare` (₪ per work day, all trips of the day), shown in the form in every industry (§Daily Cost). In these industries, when entered (> 0) it replaces the daily rate for every travel day, but never below the general rate of that date (user, 13.12.2026: "אם שהוזן/הענפי נמוך מהשווי הכללי הגבוה לוקח"): rate(d) = max(fare, general(d)); when empty, the general rate. `actual_fare` = the fare is the rate of at least one travel day. In the claim (user, 13.12.2026: mention only what is actually used): fare used on all days → the industry section; on part of the days → industry section + the plaintiff's daily cost + the general extension order on employer participation in travel expenses also applies, so the higher of the two; never used → only "בהתאם לצו ההרחבה הכללי במשק בדבר השתתפות המעביד בהוצאות נסיעה לעבודה ...", and the daily cost is not mentioned anywhere (also not in the slept-at-home sentence). `TravelData.actual_fare = true` when used. Claim travel section with an actual fare (user, 13.12.2026): "בהתאם לסעיף 16 לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה במחירי התחבורה הציבורית, עד ארבע נסיעות ביום, בסך X ₪ ליום עבודה" (wood); agriculture/gardening "בהתאם לסעיף 39 לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה מלאות לפי תעריף התחבורה הציבורית, בסך X ₪ ליום עבודה". Sources (user decisions 11.12.2026, official Yalkut HaPirsumim scans in project files new-industries/sources): metal 2004 Y.P. 5332 p.86 (CA 7032/2003); wood 1985 Y.P. 3292 p.1201 (≤20 workers CA 7137/85 = `wood`, default; >20 workers CA 7153/85 = `wood_large`); garages 1995 Y.P. 4364 p.1005 (CA 7064/93); agriculture 2001 Y.P. 4965 p.1759 (CA 7018/99, 7012/2000), whose scope includes "גננות נוי ומשתלות" = `gardening`.
 - construction <40km: data/travel_allowance/construction_base.csv
 - construction ≥40km: data/travel_allowance/construction_far.csv
 
@@ -94,6 +107,9 @@ Wood ≤20 workers (§16: up to 4 trips a day at public-transport prices) and ag
 ## Step 2 — SSOT Input Fields
 
 ```
+travel_daily_fare: decimal | null   // §Daily Cost
+travel_route: string                // §Daily Cost
+
 travel_distance_km: decimal | null
   // Construction only. <40 → base rate, ≥40 → far rate.
 
@@ -111,6 +127,7 @@ LodgingPeriod.cycle_weeks: int = 1
 
 UI rules:
 - travel_distance_km and lodging_input are shown only when industry = "construction".
+- "עלות נסיעה יומית" and "מסלול הנסיעה": under "דמי נסיעות" in every industry; in construction inside the "לינה ונסיעות" box.
 - Radio for distance: "מתחת 40 ק"מ" (stores 0) / "40 ק"מ ומעלה" (stores 40).
 - The distance radio sits in the always-visible "לינה ונסיעות" box (with "היכן לן העובד"),
   not inside the collapsed travel panel (user, 12.12.2026: it must be easy to find).
@@ -298,6 +315,8 @@ travel: {
   distance_km: decimal | null
   distance_tier: "standard" | "far" | null
   has_lodging: bool
+  missing_details: List<string>   // §Daily Cost
+  cost_below_cap: bool            // §Daily Cost
   lodging_periods_count: int
 
   weekly_detail: List<{
@@ -317,6 +336,8 @@ travel: {
     commute_days: int    // of travel_days: daily trips from home (work days outside lodging
                          // visits; all travel days when there is no lodging). The rest are the
                          // departure / return days of visits. Claim wording only (§Claim Wording).
+    trip_rate: decimal | null      // §Daily Cost
+    commute_rate: decimal | null   // §Daily Cost
     claim_amount: decimal
   }>
 
@@ -396,6 +417,8 @@ def compute_travel(
     whole day on an actual date; it belongs to the week and calendar month of that date and
     is priced at the rate on that date. No "work-day fraction" / "shift fraction"
     distribution (user decision 09.12.2026).
+
+12. **DO NOT claim days × cap silently.** Without a cost the cap is used only together with the warning and the yellow placeholders (§Daily Cost).
 
 ---
 
