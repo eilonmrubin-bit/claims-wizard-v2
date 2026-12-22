@@ -247,6 +247,9 @@ def compute_presentation(
     out.gross_up = gross_up_rows(period_month_records, min(starts) if starts else None)
     out.gross_up_all = gross_up_rows(period_month_records)
     out.limitation_by_right = limitation_by_right(claim_summary, limitation_results)
+    from .presentation_screen import contribution_screens, yearly_screens
+    out.screen.update(contribution_screens(rights_results, limitation_results))
+    out.screen.update(yearly_screens(rights_results, limitation_results))
     _round_for_print(out)
     return out
 

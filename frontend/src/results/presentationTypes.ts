@@ -51,7 +51,32 @@ export interface LimitationByRightData {
   extension_days: Record<string, number>;
 }
 
+export type ClaimStatusData = 'claimable' | 'partial' | 'excluded';
+
+/** A year row of a right's breakdown (backend modules/presentation_screen.py) */
+export interface ScreenYearData {
+  year: number;
+  months: number;
+  status: ClaimStatusData;
+  total: number;
+  claimed: number;
+  averages: Record<string, number>;
+  counts: Record<string, number>;
+  expired_part: number;
+}
+
+export interface RightScreenData {
+  years: ScreenYearData[];
+  active_years: ScreenYearData[];
+  expired_years: ScreenYearData[];
+  expired_total: number;
+  expired_days: number;
+  rates: number[];
+  month_values: Record<string, number>;
+}
+
 export interface PresentationData {
+  screen?: Record<string, RightScreenData>;
   limitation_by_right?: LimitationByRightData;
   facts?: FactsData;
   gross_up?: GrossUpRowData[];

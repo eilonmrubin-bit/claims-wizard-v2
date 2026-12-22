@@ -7,7 +7,8 @@ import {
 import type { PensionMonthData, PensionResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatDate, formatMonth, moneyFormatter } from '../format';
 import { ClaimAmount, ClaimStatusIcon, PartialNotes } from '../ClaimStatus';
-import { claimRowClass, combineClaimStatus, findPartialMonth, monthClaimStatus } from '../limitationStatus';
+import { claimRowClass, findPartialMonth, monthClaimStatus } from '../limitationStatus';
+import { useRightScreen } from '../presentationContext';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange, yearsRange } from '../limitation/expiredRange';
 import { LegalSourceTip } from '../../legal/LegalSourceTip';
@@ -26,6 +27,7 @@ interface PensionBreakdownProps {
 
 export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, limitation, generalWindow, filingDate: _filingDate }) => {
   const [expandedYears, setExpandedYears] = useState<number[]>([]);
+  const screen = useRightScreen('pension');
 
   const industryLabels: Record<string, string> = {
     general: 'כללי',
@@ -74,36 +76,20 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
     if (!monthsByYear[year]) monthsByYear[year] = [];
     monthsByYear[year].push(m);
   }
-  const years = Object.keys(monthsByYear).map(Number).sort((a, b) => a - b);
 
   const windowStart = generalWindow?.effective_window_start;
   const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
-  const isMonthClaimable = (month: [number, number]): boolean => monthStatus(month) !== 'excluded';
-  const yearStatus = (year: number) => combineClaimStatus((monthsByYear[year] || []).map(m => monthStatus(m.month)));
+  const yearStatus = (year: number) => screen.years.find(y => y.year === year)?.status ?? 'claimable';
 
-  // Claimed part of a month (SSOT partial_months for a month cut by the window)
-  const monthClaimed = (m: PensionMonthData): number => {
-    const st = monthStatus(m.month);
-    if (st === 'excluded') return 0;
-    if (st === 'partial') return findPartialMonth(limitation?.partial_months, m.month)?.claimable_amount ?? m.month_value;
-    return m.month_value;
-  };
-
-  // Calculate yearly summaries
-  const yearSummaries = years.map(year => {
-    const yearMonths = monthsByYear[year];
-    const totalValue = yearMonths.reduce((sum, m) => sum + m.month_value, 0);
-    const avgSalary = yearMonths.reduce((sum, m) => sum + m.salary_monthly, 0) / yearMonths.length;
-    const avgRate = yearMonths.reduce((sum, m) => sum + m.pension_rate, 0) / yearMonths.length;
-    return {
-      year,
-      monthsCount: yearMonths.length,
-      totalValue,
-      claimedValue: yearMonths.reduce((sum, m) => sum + monthClaimed(m), 0),
-      avgSalary,
-      avgRate,
-    };
-  });
+  // Yearly summaries: SSOT layer 8 (presentation.screen.pension)
+  const yearSummaries = screen.years.map(y => ({
+    year: y.year,
+    monthsCount: y.months,
+    totalValue: y.total,
+    claimedValue: y.claimed,
+    avgSalary: y.averages.salary ?? 0,
+    avgRate: y.averages.rate ?? 0,
+  }));
 
   // Cleaning order §9(b): pension also on recreation, OT / rest-day pay and travel
   const hasAdditions = pension.months.some(m =>
@@ -264,9 +250,8 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
     );
   };
 
-  // Get unique pension rates from claimable months only
-  const claimableMonths = pension.months.filter(m => isMonthClaimable(m.month));
-  const uniqueRates = [...new Set(claimableMonths.map(m => m.pension_rate))].sort((a, b) => a - b);
+  // The distinct rates of the claimable months (layer 8)
+  const uniqueRates = screen.rates;
   const ratesLabel = uniqueRates.length > 0
     ? uniqueRates.map(r => `${(r * 100).toFixed(1)}%`).join(' / ')
     : '';
@@ -361,7 +346,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
       {expiredYears.length > 0 && (
         <ExpiredDrawer
           range={yearsRange(expiredYears.map(y => y.year))}
-          amount={expiredYears.reduce((sum, y) => sum + y.totalValue, 0)}
+          amount={screen.expired_total}
         >
           {yearTable(expiredYears)}
         </ExpiredDrawer>

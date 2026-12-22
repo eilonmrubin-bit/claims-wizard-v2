@@ -163,6 +163,32 @@ class LimitationByRight:
 
 
 @dataclass
+class ScreenYear:
+    """A year row of a right's breakdown on the results screen: its months' sum, the part claimed
+    (a month cut by the limitation window: its claimable amount) and the averages the row shows."""
+    year: int = 0
+    months: int = 0
+    status: str = "claimable"                    # "claimable" | "partial" | "excluded" (by the window start)
+    total: Decimal = Decimal(0)
+    claimed: Decimal = Decimal(0)
+    averages: dict[str, Decimal] = field(default_factory=dict)   # e.g. "salary", "rate", "scope"
+    counts: dict[str, int] = field(default_factory=dict)         # e.g. "eligible", "split"
+    expired_part: Decimal = Decimal(0)    # a year cut by the window: the sum of its time-barred items (holidays)
+
+
+@dataclass
+class RightScreen:
+    """A right's figures on the results screen (presentation/SKILL.md "מסך התוצאות")."""
+    years: list[ScreenYear] = field(default_factory=list)          # every year, with its status
+    active_years: list[ScreenYear] = field(default_factory=list)   # by month, for a right split at month level
+    expired_years: list[ScreenYear] = field(default_factory=list)
+    expired_total: Decimal = Decimal(0)
+    expired_days: int = 0                                           # holidays: the entitled days of the time-barred years
+    rates: list[Decimal] = field(default_factory=list)             # the distinct rates of the claimable months
+    month_values: dict[str, Decimal] = field(default_factory=dict) # "YYYY-MM" → a month's figure (e.g. its effective rate)
+
+
+@dataclass
 class Presentation:
     # The rights move here one plan step at a time (step 3: pension, severance, training fund).
     # facts (the facts chapter) and gross_up arrive in step 6.
@@ -171,3 +197,4 @@ class Presentation:
     gross_up: list[GrossUpRow] = field(default_factory=list)       # the claim period's months
     gross_up_all: list[GrossUpRow] = field(default_factory=list)   # every month (the alternative calculation)
     limitation_by_right: LimitationByRight = field(default_factory=LimitationByRight)
+    screen: dict[str, RightScreen] = field(default_factory=dict)   # right id → the results screen's figures

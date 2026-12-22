@@ -1,3 +1,4 @@
+import { useRightScreen } from '../presentationContext';
 import { useState } from 'react';
 import VacationUsedDays from '../../components/VacationUsedDays';
 import { sameUsedDays } from '../../utils/vacationUsedDays';
@@ -162,6 +163,7 @@ interface VacationBreakdownProps {
 
 export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, limitation, vacationWindow, employmentEnd, usedDays, appliedUsedDays, onApplyUsedDays, recalculating }) => {
   const [showDaysTable, setShowDaysTable] = useState(false);
+  const screen = useRightScreen('vacation');
   const deducting = !!vacation.deduct_used_days;
   // ISO dates compare as text
   const vacationLapsed = !!(vacationWindow && employmentEnd
@@ -310,10 +312,8 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
       render: (_: unknown, record: VacationYearData) => {
         const excluded = !isYearClaimable(record);
         const partial = isYearPartiallyClaimable(record);
-        // Backend-computed (after limitation and used days); fall back for old cached results
-        const claimableValue = record.claimable_value ?? (record.claimable_fraction != null
-          ? record.year_value * record.claimable_fraction
-          : record.year_value);
+        // after limitation and used days: SSOT (layer 5 claimable_value)
+        const claimableValue = record.claimable_value ?? record.year_value;
         const shownValue = deducting ? (record.net_value ?? record.year_value) : record.year_value;
         return (
           <span>
@@ -475,7 +475,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
       {expiredYears.length > 0 && (
         <ExpiredDrawer
           range={yearsRange(expiredYears.map(y => y.year))}
-          amount={expiredYears.reduce((sum, y) => sum + (deducting ? (y.net_value ?? y.year_value) : y.year_value), 0)}
+          amount={screen.expired_total}
         >
           {yearTable(expiredYears)}
         </ExpiredDrawer>
@@ -485,7 +485,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
         windowStart={vacationWindow?.effective_window_start}
         rows={activeYears.filter(isYearPartiallyClaimable).map(y => ({
           label: `שנת ${y.year}`,
-          claimed: y.claimable_value ?? (deducting ? (y.net_value ?? y.year_value) : y.year_value) * (y.claimable_fraction ?? 1),
+          claimed: y.claimable_value ?? (deducting ? (y.net_value ?? y.year_value) : y.year_value),
           full: deducting ? (y.net_value ?? y.year_value) : y.year_value,
           fraction: y.claimable_fraction,
         }))}
