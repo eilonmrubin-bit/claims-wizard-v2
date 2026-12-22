@@ -52,23 +52,15 @@
   {
    "id": "st0",
    "start": "2021-03-01",
-   "end": "2022-12-31",
-   "amount": "450",
-   "type": "daily",
-   "net_or_gross": "gross"
-  },
-  {
-   "id": "st1",
-   "start": "2023-01-01",
    "end": "2025-09-30",
-   "amount": "520",
-   "type": "daily",
+   "amount": "60",
+   "type": "hourly",
    "net_or_gross": "gross"
   }
  ],
  "rest_day": "saturday",
  "district": "jerusalem",
- "industry": "construction",
+ "industry": "general",
  "filing_date": "2026-12-01",
  "worked_on_holidays": false,
  "termination_reason": "fired",
@@ -82,9 +74,6 @@
  "claim_document": {
   "plaintiff_gender": "male",
   "defendant_gender": "female",
-  "payslips": "none",
-  "work_permit": "with",
-  "no_employment_notice": true,
-  "deponent_language": "arabic"
+  "no_employment_notice": true
  }
 }

@@ -229,5 +229,16 @@ def test_document_templates(kind, title):
     assert r.status_code == 200
     lines = _lines(r.content)
     assert title is None or lines[0] == title
-    assert "[שם התובע]" in "\n".join(lines)
+    text = "\n".join(lines)
+    assert "[שם התובע]" in text
     assert client.post("/export/template", json={"kind": "x"}).status_code == 404
+    # empty (user, 22.12.2026): no detail of the internal case. What may stay is the law's (years,
+    # sections, rates, hours), a cross-reference and the office's own lines.
+    text = re.sub(r"(?m)^(מרח'|טל:).*$", "", text)
+    text = re.sub(r"(?:סעיף|תקנה) \d+", "", text)
+    text = re.sub(r"התש[א-ת]*\"[א-ת]-\d{4}", "", text)
+    left = set(re.findall(r"\d[\d.,:]*\d|\d", text))
+    assert left <= {"25", "125", "150", "6", "6.5", "42", "182", "8.4", "8", "200", "240", "9", "15,000", "1", "2"}, left
+    for detail in ("חמישה ימים בשבוע,", "חצי שעה", "וחצי", "בימים א'", "ראש השנה", "יום כיפור", "ספטמבר", "מרץ",
+                   "ימי שישי", "לעבודה בירושלים"):
+        assert detail not in text, detail

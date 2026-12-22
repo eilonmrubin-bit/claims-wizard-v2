@@ -1,7 +1,8 @@
 """The office's document templates, seen from the guide (affidavit SKILL §9א): the affidavits and the
-statement of claim with the parties' details left as yellow placeholders. They are written by the same
-generators as a client's documents, from one invented case (template_case.json): the Word file the
-claim starts from still holds sentences the generator replaces, so it is not what comes out."""
+statement of claim, empty: every detail is a yellow placeholder. They are written by the same generators
+as a client's documents, from one internal case (template_case.json) whose details are then taken out:
+the Word file the claim starts from still holds sentences the generator replaces, so it is not what
+comes out."""
 
 import json
 from pathlib import Path
@@ -38,6 +39,7 @@ def export_template_endpoint(payload: dict[str, Any] = Body(...)):
         raise HTTPException(status_code=404, detail="התבנית לא נמצאה.")
     from ..export.affidavit_docx import Options, build_affidavit_docx_checked
     from ..export.claim_docx import build_claim_docx_checked
+    from ..export.document_template import empty_template
 
     result = run_full_pipeline(read_ssot_input(json.loads(CASE.read_text(encoding="utf-8"))))
     ssot = json.loads(json.dumps(serialize_calculation_result(result.ssot), ensure_ascii=False, default=jsonable_encoder))
@@ -48,4 +50,4 @@ def export_template_endpoint(payload: dict[str, Any] = Body(...)):
         content, problems = build_affidavit_docx_checked(ssot, Options(**choices))
     _refuse_mismatch(f"template {kind}", ssot, problems)
     request = {k: payload.get(k) for k in ("open", "file_name")} | {"kind": kind, "calc_stamp": calc_stamp()}
-    return _deliver_export(content, DOCX, request, kind=f"template-{kind}")
+    return _deliver_export(empty_template(content), DOCX, request, kind=f"template-{kind}")
