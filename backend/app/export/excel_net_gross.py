@@ -30,7 +30,6 @@ from .excel_net_gross_table import lines_of, write_table
 from .excel_abbreviations import LRE, PDF
 from .credit_points_text import credit_points_item, credit_points_source
 from .normative_sources import gross_up_docs, note_refs, number_docs
-from .salary_sheet import _claim_start
 
 SHEET = "גילום נטו לברוטו"
 FMT_PCT3 = "0.000%"
@@ -86,11 +85,11 @@ def period_paragraph(row, nums) -> list[tuple[str, bool]]:
     the top one, whose deductions are known; the rest of the net is converted in the top bracket."""
     low, top, rest, add, per = nums["L"], nums["top_rate"], nums["rest"], nums["add"], nums["per"]
     why = f" ({_short(nums['why'])})" if nums.get("why") else ""
-    top_ded = sum(x for _, x in nums["top_ded"])
+    top_ded = nums["top_ded_total"]
     out = [("שכר הנטו", True), (" החודשי ששולם לתובע בתקופה זו הוא ", False), (f"{row.net_month:,.2f} ₪", True), (".\n", False)]
     if low <= 0:
         out.append((f"שכר זה נמצא כולו במדרגת המס הראשונה ({top * 100:g}%), שבה נותרים מכל שקל ברוטו "
-                    f"{per * 100:.2f}% נטו{why} ועל כן שכר הברוטו הוא {add:,.2f} ₪ ({rest:,.2f} ₪ ÷ {per * 100:.2f}%), "
+                    f"{nums['per_pct']:.2f}% נטו{why} ועל כן שכר הברוטו הוא {add:,.2f} ₪ ({rest:,.2f} ₪ ÷ {nums['per_pct']:.2f}%), "
                     f"והניכויים המחויבים בו הם בשיעור של {top_ded:,.2f} ₪ ({_amounts(nums['top_ded'])}).\n", False))
         sum_txt = ""
     else:
@@ -109,8 +108,8 @@ def period_paragraph(row, nums) -> list[tuple[str, bool]]:
                     f"(מתוך {low:,.2f} ₪) ולאחר הניכויים, סך של {nums['net_L']:,.2f} ₪ נטו"
                     + (f" ({low_ded})" if low_ded else "") + ".\n", False))
         out.append((f"יתרת הנטו משכר התובע: {rest:,.2f} ₪ ({row.net_month:,.2f} ₪ - {nums['net_L']:,.2f} ₪), שייכת "
-                    f"למדרגת המס העליונה ({top * 100:g}%), שבה נותרים מכל שקל ברוטו {per * 100:.2f}% נטו{why} ועל כן "
-                    f"שכר הברוטו במדרגה זו הוא {add:,.2f} ₪ ({rest:,.2f} ₪ ÷ {per * 100:.2f}%), והניכויים המחויבים בה "
+                    f"למדרגת המס העליונה ({top * 100:g}%), שבה נותרים מכל שקל ברוטו {nums['per_pct']:.2f}% נטו{why} ועל כן "
+                    f"שכר הברוטו במדרגה זו הוא {add:,.2f} ₪ ({rest:,.2f} ₪ ÷ {nums['per_pct']:.2f}%), והניכויים המחויבים בה "
                     f"הם בשיעור של {top_ded:,.2f} ₪ ({_amounts(nums['top_ded'])}).\n", False))
         sum_txt = f" ({low:,.2f} ₪ + {add:,.2f} ₪)"
     out += [("בהתאם לכך, ", False), ("שכרו החודשי ברוטו", True), (" של התובע בתקופה זו הוא ", False), (f"{nums['gross']:,.2f} ₪", True),
@@ -228,16 +227,6 @@ def _height(text: str) -> int:
     between lines is even (user, 20.12.2026)."""
     lines = sum(-(-len(part) // LINE_CHARS) or 1 for part in str(text).split("\n"))
     return 16 * lines + 5
-
-
-def _segment(row):
-    """The stretch of gross wages, between two breakpoints, on which the app solved the row's net."""
-    from datetime import date
-    from decimal import Decimal
-    from ..modules.net_to_gross import segment_of
-    return segment_of(Decimal(str(row.net_month)), date(row.first[0], row.first[1], 1), row.residency,
-                      Decimal(str(row.credit_points)), row.employee_pension_rate > 0)
-
 
 
 # The normative sources of the notes column, by name only (as in docs/legal/LEGAL_TEXT.md)
@@ -360,8 +349,7 @@ def _line(ws, r: int, label: str, base=None, rate=None, amount=None, *, fmt_base
 
 def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     """Add the sheet when a net wage was entered. False when there is none."""
-    start = None if ctx.keep_expired else _claim_start(ctx)
-    rows = gross_up_rows(ctx.s.get("period_month_records") or [], start)
+    rows = gross_up_rows(ctx.s, keep_expired=ctx.keep_expired)
     if not rows:
         return False
     ws = wb.create_sheet(SHEET)
@@ -459,7 +447,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         ws.row_breaks.append(Break(id=r - 1))
         _heading(ws, r, f"{k + 1}. תחשיב הגילום לתקופת {span_txt(row)} (שנת המס {row.tax_year})")  # user, 21.12.2026
         r += 1
-        seg = _segment(row)
+        seg = row.segment
         y = row.tax_year
         # Every row gets a letter, and the notes cite rows by letter (user, 20.12.2026)
         src_tax = f"מדרגות המס {y} – רשות המסים, לשונית \"{SOURCES_SHEET}\" {R['tax']}"

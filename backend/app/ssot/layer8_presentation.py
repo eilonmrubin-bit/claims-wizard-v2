@@ -111,8 +111,33 @@ class Facts:
 
 
 @dataclass
+class GrossUpRow:
+    """A run of consecutive months with the same net wage and gross-up (net-to-gross/SKILL.md
+    §Display): the claim's gross-up section and the Excel sheet. Values from layer 3
+    (period_month_records.net_to_gross); the three last fields are worked out here."""
+    first: tuple[int, int] = (0, 0)
+    last: tuple[int, int] = (0, 0)
+    months: list[tuple[int, int]] = field(default_factory=list)
+    tax_year: int = 0
+    input_amount: Decimal = Decimal(0)
+    input_type: str = ""
+    net_month: Decimal = Decimal(0)
+    gross_month: Decimal = Decimal(0)
+    ratio: Decimal = Decimal(0)
+    residency: str = "non_resident"
+    details: dict = field(default_factory=dict)      # layer 3 net_to_gross, as stored
+    gross_amount: Decimal = Decimal(0)               # the wage as entered × ratio
+    total_deductions: Decimal = Decimal(0)           # income tax + national insurance + health + employee pension
+    units_per_month: Decimal | None = None           # hours / days / shifts a month (weekly × 52 ÷ 12)
+    segment: dict | None = None    # the stretch of gross wages on which the net was solved (net_to_gross.segment_of)
+    derivation: dict | None = None # the figures of the Excel derivation table (modules/presentation_gross_table.py)
+
+
+@dataclass
 class Presentation:
     # The rights move here one plan step at a time (step 3: pension, severance, training fund).
     # facts (the facts chapter) and gross_up arrive in step 6.
     rights: dict[str, RightPresentation] = field(default_factory=dict)
     facts: Facts = field(default_factory=Facts)
+    gross_up: list[GrossUpRow] = field(default_factory=list)       # the claim period's months
+    gross_up_all: list[GrossUpRow] = field(default_factory=list)   # every month (the alternative calculation)

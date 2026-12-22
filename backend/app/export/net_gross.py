@@ -8,7 +8,6 @@ are joined into one row (net-to-gross SKILL §Display).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date
 
 UNIT = {"daily": "ליום", "hourly": "לשעה", "monthly": "לחודש", "per_shift": "למשמרת"}
 RESIDENCY = {"resident": "תושב ישראל", "non_resident": "תושב חוץ",
@@ -53,26 +52,11 @@ class GrossUpRow:
     avg_shift_hours: float
     months: list[tuple[int, int]] = field(default_factory=list)
 
-    @property
-    def gross_amount(self) -> float:
-        """The wage as entered, grossed up."""
-        return self.input_amount * self.ratio
-
-    @property
-    def total_deductions(self) -> float:
-        return self.income_tax + self.national_insurance + self.health + self.employee_pension
-
-    @property
-    def units_per_month(self) -> float | None:
-        """Hours / days / shifts a month of the pattern (weekly × 52 ÷ 12); None for a monthly wage."""
-        w = self.weekly_hours
-        if self.input_type == "hourly":
-            return w * 52 / 12
-        if self.input_type == "daily" and self.avg_day_hours:
-            return w / self.avg_day_hours * 52 / 12
-        if self.input_type == "per_shift" and self.avg_shift_hours:
-            return w / self.avg_shift_hours * 52 / 12
-        return None
+    gross_amount: float = 0.0          # the wage as entered, grossed up (layer 8)
+    total_deductions: float = 0.0
+    units_per_month: float | None = None  # hours / days / shifts a month; None for a monthly wage
+    segment: object = None                # the stretch the net was solved on (layer 8), attributes in float
+    derivation: dict | None = None        # the derivation table's figures (layer 8), in float
 
 
 def _f(x) -> float:
@@ -80,40 +64,43 @@ def _f(x) -> float:
 
 
 def claim_rows(ssot: dict) -> list["GrossUpRow"]:
-    """The gross-up rows of the claim period: from the earliest limitation window start, as the
-    Excel salary sheet. The appendix sheet and its letter go by them."""
-    from datetime import date as _date
-    starts = [w.get("effective_window_start") for w in (ssot.get("limitation_results") or {}).get("windows", [])]
-    starts = [_date.fromisoformat(str(x)[:10]) for x in starts if x]
-    return gross_up_rows(ssot.get("period_month_records") or [], min(starts) if starts else None)
+    """The gross-up rows of the claim period (layer 8 presentation.gross_up): from the earliest
+    limitation window start, as the Excel salary sheet. The appendix sheet and its letter go by them."""
+    return gross_up_rows(ssot, keep_expired=False)
 
 
-def gross_up_rows(pmrs: list[dict], start: date | None = None) -> list[GrossUpRow]:
-    """One row per run of consecutive months with the same net wage and gross-up.
-    `start`: only the months from it (the claim period)."""
-    recs = [r for r in pmrs or [] if r.get("salary_input_net_or_gross") == "net" and r.get("net_to_gross")]
-    if start is not None:
-        recs = [r for r in recs if tuple(r["month"]) >= (start.year, start.month)]
-    recs.sort(key=lambda r: (tuple(r["month"]), str(r.get("effective_period_id"))))
+def _floats(x):
+    """Layer 8 numbers arrive as JSON numbers; keep flags and texts as they are."""
+    if isinstance(x, dict):
+        return {k: _floats(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_floats(v) for v in x]
+    if isinstance(x, (bool, str, int)) or x is None:
+        return x
+    return float(x)
+
+
+def _seg(d: dict | None):
+    from types import SimpleNamespace
+    if not d:
+        return None
+    return SimpleNamespace(**{k: (v if isinstance(v, str) or v is None else float(v)) for k, v in d.items()})
+
+
+def gross_up_rows(ssot: dict, keep_expired: bool = False) -> list[GrossUpRow]:
+    """The rows as layer 8 joined them (modules/presentation_gross.py): the claim period's, or with
+    `keep_expired` every month's."""
+    pres = ssot.get("presentation") or {}
+    items = pres.get("gross_up_all" if keep_expired else "gross_up") or []
     rows: list[GrossUpRow] = []
-    for r in recs:
-        m = (int(r["month"][0]), int(r["month"][1]))
-        g = r["net_to_gross"]
-        key = (round(_f(r.get("salary_input_amount")), 6), r.get("salary_input_type"),
-               round(_f(r.get("net_monthly_basis")), 6), round(_f(r.get("gross_monthly_basis")), 6))
-        prev = rows[-1] if rows else None
-        if prev is not None:
-            pkey = (round(prev.input_amount, 6), prev.input_type, round(prev.net_month, 6), round(prev.gross_month, 6))
-            adjacent = prev.last == m or prev.last[0] * 12 + prev.last[1] + 1 == m[0] * 12 + m[1]
-            if pkey == key and adjacent:
-                prev.last = m
-                if m not in prev.months:
-                    prev.months.append(m)
-                continue
+    for it in items:
+        g = it.get("details") or {}
+        ym = lambda x: (int(x[0]), int(x[1]))
+        upm = it.get("units_per_month")
         rows.append(GrossUpRow(
-            first=m, last=m, tax_year=int(g.get("tax_year") or m[0]),
-            input_amount=_f(r.get("salary_input_amount")), input_type=str(r.get("salary_input_type")),
-            net_month=_f(r.get("net_monthly_basis")),
+            first=ym(it["first"]), last=ym(it["last"]), tax_year=int(it.get("tax_year") or 0),
+            input_amount=_f(it.get("input_amount")), input_type=str(it.get("input_type")),
+            net_month=_f(it.get("net_month")),
             credit_points=_f(g.get("credit_points")), credit_point_value=_f(g.get("credit_point_value")),
             income_tax=_f(g.get("income_tax")), national_insurance=_f(g.get("national_insurance")),
             annual_income=_f(g.get("annual_income")),
@@ -126,10 +113,13 @@ def gross_up_rows(pmrs: list[dict], start: date | None = None) -> list[GrossUpRo
             health=_f(g.get("health")), check_net=_f(g.get("check_net")), other_income=_f(g.get("other_income")),
             ni_threshold=_f(g.get("ni_threshold")), ni_reduced_rate=_f(g.get("ni_reduced_rate")),
             ni_full_rate=_f(g.get("ni_full_rate")), employee_pension=_f(g.get("employee_pension")),
-            employee_pension_rate=_f(g.get("employee_pension_rate")), gross_month=_f(r.get("gross_monthly_basis")),
-            ratio=_f(r.get("net_to_gross_ratio")), residency=str(g.get("residency") or "non_resident"),
+            employee_pension_rate=_f(g.get("employee_pension_rate")), gross_month=_f(it.get("gross_month")),
+            ratio=_f(it.get("ratio")), residency=str(it.get("residency") or "non_resident"),
             weekly_hours=_f(g.get("weekly_hours")), avg_day_hours=_f(g.get("avg_day_hours")),
-            avg_shift_hours=_f(g.get("avg_shift_hours")), months=[m],
+            avg_shift_hours=_f(g.get("avg_shift_hours")), months=[ym(m) for m in it.get("months") or []],
+            gross_amount=_f(it.get("gross_amount")), total_deductions=_f(it.get("total_deductions")),
+            units_per_month=None if upm is None else float(upm),
+            segment=_seg(it.get("segment")), derivation=_floats(it.get("derivation")),
         ))
     return rows
 

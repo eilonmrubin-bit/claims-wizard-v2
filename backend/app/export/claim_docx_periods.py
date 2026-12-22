@@ -77,9 +77,9 @@ def emph_segments(text: str, rpr: ET.Element | None) -> list[tuple[str, ET.Eleme
 
 def wage_input(ssot: dict, tier: dict) -> dict | None:
     """Layer 8 WageInputFacts of a salary tier (by its input type and amount)."""
-    amt = float(tier.get("amount") or 0)
+    amt = round(float(tier.get("amount") or 0), 6)
     for f in ((ssot.get("presentation") or {}).get("facts") or {}).get("wage_inputs") or []:
-        if f.get("input_type") == tier.get("type") and abs(float(f.get("amount") or 0) - amt) < 0.001:
+        if f.get("input_type") == tier.get("type") and round(float(f.get("amount") or 0), 6) == amt:
             return f
     return None
 

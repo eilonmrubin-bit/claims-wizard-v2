@@ -76,8 +76,6 @@
   "replace_text_in_para": 1
  },
  "claim_docx_periods.py": {
-  "PeriodSections._block_wage": 6,
-  "PeriodSections._daily_detail": 1,
   "PeriodSections._net_values": 2,
   "PeriodSections._tier_records": 1,
   "PeriodSections.build_table": 1,
@@ -89,22 +87,18 @@
   "PeriodSections.days_text": 2,
   "PeriodSections.employment_gaps": 1,
   "PeriodSections.gross_up_steps": 2,
-  "PeriodSections.has_overtime": 1,
   "PeriodSections.hours_paras": 1,
   "PeriodSections.hours_text": 1,
-  "PeriodSections.ot_averages": 4,
-  "PeriodSections.ot_salary_sentence": 7,
-  "PeriodSections.ot_salary_sentence.wage": 7,
+  "PeriodSections.ot_salary_sentence": 3,
   "PeriodSections.rate_runs": 2,
   "PeriodSections.run_label": 1,
-  "PeriodSections.salary_list": 11,
-  "PeriodSections.tail_text": 4,
+  "PeriodSections.salary_list": 8,
   "PeriodSections.wage_block": 4,
   "PeriodSections.wage_block.label": 4,
   "PeriodSections.wage_steps": 3,
   "PeriodSections.wage_text": 1,
   "emph_rpr": 1,
-  "gross_short": 6
+  "gross_short": 1
  },
  "claim_framework.py": {
   "FrameworkSections._fw_pension": 1,
@@ -128,8 +122,7 @@
  },
  "claim_periods.py": {
   "<module>": 2,
-  "Timeline.__init__": 1,
-  "Timeline._scopes": 3,
+  "Timeline._scopes": 1,
   "Timeline.leads": 1,
   "_cycle_lead": 4,
   "_cyclic": 7,
@@ -154,7 +147,7 @@
   "_monthly_first": 1,
   "full_day_clause": 1,
   "hourly_txt": 1,
-  "salary_section": 32
+  "salary_section": 16
  },
  "claim_split.py": {
   "_month_range": 2,
