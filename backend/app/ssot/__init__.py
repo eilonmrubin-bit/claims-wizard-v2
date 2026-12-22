@@ -148,6 +148,7 @@ from .layer7_summary import (
 from .layer8_presentation import (
     BlockFacts,
     CalcLine,
+    ClaimItems,
     Factor,
     Facts,
     GrossUpRow,
@@ -240,6 +241,7 @@ __all__ = [
     "RightLimitationResult",
     "RightPresentation",
     "BlockFacts",
+    "ClaimItems",
     "Facts",
     "GrossUpRow",
     "LimitationByRight",

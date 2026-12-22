@@ -193,6 +193,7 @@ def compute_presentation(
     static: object = None,
     shifts: list | None = None,
     effective_periods: list | None = None,
+    total_employment: object = None,
 ) -> Presentation:
     """SSOT layer 8. The module does not touch the SSOT: pipeline.py passes the layers in and
     stores the result in SSOT.presentation. The layers that no right reads yet (wages, month
@@ -252,6 +253,8 @@ def compute_presentation(
     out.screen.update(yearly_screens(rights_results, limitation_results))
     out.screen.update(monthly_screens(rights_results, limitation_results))
     out.summary_cuts = summary_cuts(claim_summary)
+    from .presentation_claim_items import claim_items
+    out.claim_items = claim_items(input, total_employment, rights_results, period_month_records)
     from .presentation_screen_ot import overtime_screen
     out.overtime_screen = overtime_screen(shifts or [], period_month_records, effective_periods or [], limitation_results)
     _round_for_print(out)

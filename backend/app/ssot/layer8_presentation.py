@@ -252,6 +252,18 @@ class OvertimeScreen:
 
 
 @dataclass
+class ClaimItems:
+    """The claim components the calculation does not compute (unpaid wages, prior notice,
+    unlawful dismissal, §26, the notice law): which are included and their amounts, by the form's
+    facts, the typed amounts and the defaults (modules/presentation_claim_items.py)."""
+    amounts: dict[str, Decimal] = field(default_factory=dict)  # included component → amount
+    typed: list[str] = field(default_factory=list)             # the amounts typed in the form
+    notice_days: Decimal | None = None   # prior notice by the law's days (under a year of work)
+    notice_daily: Decimal = Decimal(0)   # a day's wage for it: the last monthly salary ÷ 182 × 8.4
+    notice_law_full: bool = False        # the notice law at its ceiling ("מלוא סמכות ביה"ד")
+
+
+@dataclass
 class Presentation:
     # The rights move here one plan step at a time (step 3: pension, severance, training fund).
     # facts (the facts chapter) and gross_up arrive in step 6.
@@ -264,3 +276,4 @@ class Presentation:
     overtime_screen: OvertimeScreen = field(default_factory=OvertimeScreen)
     # the summary card: what limitation and the deductions cut off the claim total (0 under half an agora)
     summary_cuts: dict[str, Decimal] = field(default_factory=dict)
+    claim_items: ClaimItems = field(default_factory=ClaimItems)
