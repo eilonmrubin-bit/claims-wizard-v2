@@ -214,7 +214,7 @@ def note_refs(docs: list[Doc], note: str, pension: bool = True) -> str:
     for run in runs:  # a range from three sources on
         parts += [f"{docs[run[0]].no}–{docs[run[-1]].no}"] if len(run) > 2 else [docs[i].no for i in run]
     word = "מקור" if len(pos) == 1 else "מקורות"
-    return f" ({word} {', '.join(parts)} בלשונית \"מקורות לגילום\")"
+    return f" ({word} {', '.join(parts)} בגיליון \"מקורות לגילום\")"
 
 
 # ---------------------------------------------------------------------------------------------

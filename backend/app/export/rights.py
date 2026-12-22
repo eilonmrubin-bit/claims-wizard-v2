@@ -439,7 +439,7 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
                       "דמי הבראה; מהחודש השביעי עובד קבוע, ללא שנת המתנה (שנת העבודה הראשונה בחלק היחסי).")
     if rc.get("near_year_presumption"):
         method.append("התובע פוטר לאחר 11 חודשי עבודה ומעלה: חזקה כי פוטר כדי למנוע ממנו את זכויות השנה, "
-                      "ולכן לא הופעלה שנת ההמתנה.")
+                      "ולכן לא הוחלה שנת ההמתנה.")
     rs.header(method + ([rec_note] if rec_note else []), ctx.lim_line("general"))
     if not rc["years"]:
         return _recreation_temp_only(rs, ctx, rc, temp)
@@ -771,7 +771,7 @@ def meal_rate_note(ctx: Ctx) -> str:
     nos = [d.no for d in ctx.extra_docs if d.group == "takshir" and d.no]
     if nos and ctx.sources_sheet:
         span = nos[0] if len(nos) == 1 else f"{nos[0]}–{nos[-1]}"
-        t += f"; ראו מקורות {span} בלשונית \"{ctx.sources_sheet}\""
+        t += f"; ראו מקורות {span} בגיליון \"{ctx.sources_sheet}\""
     return t + "."
 
 
@@ -928,7 +928,7 @@ def sheet_training_fund(wb, ctx: Ctx) -> RightSheet | None:
         return None
     rs = RightSheet(wb, "קרן השתלמות", "קרן השתלמות", ctx)
     rs.header(["לכל חודש: בסיס השכר (כולל רכיב הבראה כשחל) × היקף המשרה × שיעור הפרשת המעסיק לפי הוותק.",
-               "סכום החודש מוצג כפי שחושב בתוכנה (חודש מפוצל לפי שינוי שיעור מחושב לפי ימים)."],
+               "בחודש שבו השתנה השיעור, כל חלק של החודש מחושב לפי ימיו ולפי השיעור שחל בו."],
               ctx.lim_line("general"))
     rs.table([Col("month", "חודש", 14, FMT_MONTH), Col("base", "בסיס שכר (₪)", 12, FMT_MONEY),
               Col("rec", "רכיב הבראה (₪)", 11, FMT_MONEY), Col("scope", "היקף משרה", 10, FMT_PCT),

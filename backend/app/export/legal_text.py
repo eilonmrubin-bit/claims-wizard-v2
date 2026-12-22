@@ -74,7 +74,7 @@ def parse(text: str) -> LegalText:
                 elif not names:
                     raise ValueError(f"LEGAL_TEXT.md:{i}: unknown heading {word}")
                 continue
-            if topic is None or word not in ("כללים", "פסיקה", "כתב התביעה", "הסבר באקסל"):
+            if topic is None or word not in ("כללים", "פסיקה", "כתב התביעה", "הערות פנימיות"):
                 raise ValueError(f"LEGAL_TEXT.md:{i}: unknown heading {word}")
             kind = word
             if kind == "כללים":
@@ -100,7 +100,7 @@ def parse(text: str) -> LegalText:
             rules.append({"key": key, "rule": value})
         elif kind == "כתב התביעה":
             _put(out.claim, key, resolve(value, i), i)
-        elif kind == "הסבר באקסל":
+        elif kind == "הערות פנימיות":
             _put(out.notes, key, resolve(value, i), i)
         else:
             raise ValueError(f"LEGAL_TEXT.md:{i}: unexpected line")
@@ -132,8 +132,3 @@ def claim_text(key: str, **values: str) -> str:
 
 def has_claim_text(key: str) -> bool:
     return key in legal_text().claim
-
-
-def excel_note(key: str) -> str:
-    """A legal explanation under a right's table in the Excel appendix."""
-    return legal_text().notes[key]

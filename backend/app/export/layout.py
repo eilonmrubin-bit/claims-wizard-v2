@@ -55,7 +55,7 @@ FMT_FRAC = '0.0000'  # a share of a year as a decimal (user, 12.12.2026)
 FMT_DATE = 'dd.mm.yyyy'
 FMT_MONTH = '[$-40D]mmmm yyyy'
 
-TERMINATION = {"fired": "פוטר", "resigned_as_fired": "התפטר בדין מפוטר", "resigned": "התפטר", "other_stop": "הפסקת עבודה אחרת"}
+TERMINATION = {"fired": "פוטר", "resigned_as_fired": "התפטר בדין מפוטר", "resigned": "התפטר", "other_stop": "הפסקת העבודה"}
 INDUSTRY = {"general": "כללי", "construction": "בניין", "cleaning": "ניקיון", "agriculture": "חקלאות", "metal": "מתכת, חשמל ואלקטרוניקה", "wood": "עץ (עד 20 עובדים)", "wood_large": "עץ (מעל 20 עובדים)", "garages": "מוסכים", "gardening": "גננות ונוי", "halls": "אולמות וגני אירועים", "metal_large": "מתכת (מעל 20 עובדים)"}
 # right_id -> topic in docs/legal/LEGAL_TEXT.md
 RIGHT_TOPIC = {"salary_completion": "salary", "meal_allowance": "meal_allowance"}
@@ -556,49 +556,9 @@ class RightSheet:
         self.ws.row_dimensions[r].height = max(18, 15 * lines + 4)
         self.row += 1
 
-    # Legal explanations and case-law references: collapsed (hidden) rows under the table, opened
-    # with the outline "+" and then printed with the sheet (user, 17.12.2026: never in the claim)
-    LEGAL_HEADING = "הסברים משפטיים והפניות לפסיקה (להצגה: לחצו על + בשוליים)"
-
-    def legal_notes(self, notes: list[str]) -> None:
-        self._legal = [n for n in notes if n]
-
-    def _place_legal_notes(self) -> None:
-        notes = getattr(self, "_legal", None)
-        if notes is None and self.ctx.current_right:
-            from .legal_notes import notes_for
-            notes = notes_for(self.ctx.current_right, self.ctx.s)
-        if not notes:
-            return
-        ws = self.ws
-        width = max(len(self.cols), 1)
-        last_col = get_column_letter(width)
-        r = self.row + 1
-        h = ws.cell(r, 1, self.LEGAL_HEADING)
-        h.font = F_BOLD
-        h.alignment = A_RIGHT
-        ws.merge_cells(f"A{r}:{last_col}{r}")
-        chars = sum(c.width or 10 for c in self.cols) or 60
-        for note in notes:
-            r += 1
-            c = ws.cell(r, 1, note)
-            c.font = F_BODY
-            c.alignment = Alignment(horizontal="right", vertical="top", wrap_text=True, readingOrder=2)
-            ws.merge_cells(f"A{r}:{last_col}{r}")
-            ws.row_dimensions[r].height = max(18, 16 * math.ceil(len(note) * 1.2 / chars) + 4)
-            ws.row_dimensions[r].outlineLevel = 1
-            ws.row_dimensions[r].hidden = True
-        # the "+" sits on the heading row, above the hidden rows
-        from openpyxl.worksheet.properties import Outline
-        if ws.sheet_properties.outlinePr is None:
-            ws.sheet_properties.outlinePr = Outline()
-        ws.sheet_properties.outlinePr.summaryBelow = False
-        self.row = r + 1
-
     def finish(self, landscape: bool | None = None):
         ws = self.ws
         n = len(self.cols)
-        self._place_legal_notes()
         extra = self.extra_cols + self._place_explanation()
         ws.print_title_rows = f"{self.header_rows[0]}:{self.header_rows[1]}"
         last_row = max(self.row, getattr(self, "explain_end", 0))

@@ -37,14 +37,6 @@ def test_every_claim_text_is_used():
     assert unused == []
 
 
-def test_every_excel_note_is_used_and_exists():
-    whole, built = _keys_in_code("legal_notes.py")
-    unused = [k for k in legal_text().notes if k not in whole and not any(re.fullmatch(b, k) for b in built)]
-    assert unused == []
-    called = re.findall(r'excel_note\("(\w+)"\)', (APP / "export" / "legal_notes.py").read_text(encoding="utf-8"))
-    assert set(called) <= set(legal_text().notes)
-
-
 def test_every_claim_key_in_code_exists():
     src = (APP / "export" / "claim_framework.py").read_text(encoding="utf-8")
     called = re.findall(r'claim_text\(\s*"([\w.]+)"', src)

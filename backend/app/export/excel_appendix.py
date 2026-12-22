@@ -1,7 +1,9 @@
 """Excel calculation appendix (נספח חישובים) built from a computed SSOT.
 
 Input is the serialized SSOT as returned by POST /calculate. Output: xlsx bytes.
-  * Summary sheet ("סיכום"), the salary calculation ("תחשיב שכר"), one sheet per right with an amount.
+  * Summary sheet ("סיכום"), the net to gross calculation (a net wage only), the salary calculation
+    ("תחשיב שכר"), one sheet per right with an amount.
+  * It is served to the court and the other side: no word about the program or its form (user, 22.12.2026).
   * Every amount is an Excel formula over its row, so a reader can audit it.
   * Full-precision values; rounding is display-only (2 decimals).
   * Limitation per row ("חלק בתקופת התביעה") is the limitation phase's own month and year
@@ -13,6 +15,8 @@ No legal rule is computed here: everything comes from the SSOT.
 from __future__ import annotations
 import io
 import math
+import re
+import zipfile
 from datetime import date
 
 from openpyxl import Workbook
@@ -153,7 +157,7 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     total_row = r
     r += 2
     notes = [
-        "כל סכום בטבלה זו מקושר לגיליון החישוב של הרכיב (לחיצה על שם הרכיב פותחת אותו).",
+        "החישוב המלא של כל רכיב מופיע בגיליון הנושא את שמו.",
         "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.",
         "מוצגת תקופת התביעה בלבד. בחודש או בשנה שרק חלקם בתקופת התביעה, מוצג רק החלק שבתוכה.",
         *(["\"ניכוי\" – סכומים ששולמו או הופקדו ע\"י המעסיק ונוכו מהרכיב."] if has_ded else []),
@@ -161,7 +165,7 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
             "ובענף שבו הוותק ענפי לפי כל העבודה בענף, גם לפני תקופת התביעה. לכן בגיליונות הזכויות "
             "מופיעות רק שנות הוותק שחלות בתקופת התביעה, ובטבלה שמשמאל לטבלת החישוב רק הערכים שלהן.")]
           if _worked_before_window(ctx) else []),
-        f"הופק באמצעות אשף התביעות ביום {fmt_d(today)}.",
+        f"נערך ביום {fmt_d(today)}.",
     ]
     for t in notes:
         ws.merge_cells(f"A{r}:E{r}")
@@ -284,6 +288,27 @@ def appendix_letters(ssot: dict) -> dict[str, str]:
     return {rid: hebrew_letter(i + 1) for i, rid in enumerate(ids)}
 
 
+_IGNORED = (b'<ignoredErrors><ignoredError sqref="A1:XFD1048576" evalError="1" twoDigitTextYear="1" '
+            b'numberStoredAsText="1" formula="1" formulaRange="1" unlockedFormula="1" emptyCellReference="1"/>'
+            b'</ignoredErrors>')
+_AFTER_IGNORED = re.compile(rb"<(?:smartTags|drawing|legacyDrawing|legacyDrawingHF|picture|oleObjects|controls|"
+                            rb"webPublishItems|tableParts|extLst)\b|</worksheet>")
+
+
+def _no_green_triangles(data: bytes) -> bytes:
+    """Excel's background error marks (the green triangles in the cells' corners) off in every sheet
+    (user, 22.12.2026). openpyxl cannot write ignoredErrors, so it goes into the sheets' XML."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            body = src.read(item.filename)
+            if item.filename.startswith("xl/worksheets/sheet"):
+                at = _AFTER_IGNORED.search(body)
+                body = body[:at.start()] + _IGNORED + body[at.start():]
+            dst.writestr(item, body)
+    return out.getvalue()
+
+
 def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix") -> tuple[bytes, list[str]]:
     """Return (xlsx bytes, problems). problems lists sheets that do not match claim_summary."""
     today = today or date.today()
@@ -294,15 +319,17 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
     summary_ws = wb.active
     summary_ws.title = "סיכום"
     letters_all = appendix_letters(ssot) if kind == "appendix" else {}
-    build_salary_sheet(wb, ctx)
     # אש"ל: the תקשי"ר and the Treasury meal-rate circulars join the case's numbered sources
     # (user, 21.12.2026); numbered with the gross-up's when there is one, else on their own
     from .normative_sources import case_meal_docs, number_docs
     if "meal_allowance" in appendix_right_ids(ssot):
         ctx.extra_docs = case_meal_docs(ssot, ctx.frac)
     ctx.appendix_letter = letters_all.get(NET_GROSS)
-    build_net_gross_sheet(wb, ctx)  # net wage only (user, 13.12.2026)
+    grossed = build_net_gross_sheet(wb, ctx)  # net wage only (user, 13.12.2026)
     ctx.appendix_letter = None
+    # The salary calculation starts from the gross, so it comes right after the gross-up sheet and
+    # before the gross-up's long sources tab (user, 22.12.2026)
+    build_salary_sheet(wb, ctx, 2 if grossed else None)
     sources_last = bool(ctx.extra_docs) and not ctx.sources_sheet
     if sources_last:  # no gross-up: the sources get their own tab after the rights
         from .excel_net_gross_sources import SHEET_GENERAL
@@ -350,8 +377,8 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
         ws.sheet_view.tabSelected = True
     wb.active = 0
     wb.properties.title = f"{ctx.prefix} – {ctx.case_line}"
-    wb.properties.creator = "אשף התביעות"
+    wb.properties.creator = ""  # the file goes to the other side: no program name (user, 22.12.2026)
     wb.calculation.fullCalcOnLoad = True
     buf = io.BytesIO()
     wb.save(buf)
-    return buf.getvalue(), problems
+    return _no_green_triangles(buf.getvalue()), problems

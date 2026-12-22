@@ -108,14 +108,3 @@ def test_near_year_recreation_toggle_off():
 
 def test_resigned_after_eleven_months_no_recreation():
     assert not run(**NEAR, term="resigned").rights_results.recreation.entitled
-
-
-def test_legal_notes_only_where_applied():
-    from app.export.legal_notes import notes_for
-    from app.export.legal_text import excel_note
-    s = {"input": {"industry": "general", "termination_reason": "fired"},
-         "rights_results": {"severance": {"section_3_presumption": True}, "holidays": {"per_year": []}}}
-    assert excel_note("section_3") in notes_for("severance", s)
-    assert excel_note("holiday_day_off") not in notes_for("holidays", s)
-    s["input"]["industry"] = "construction"
-    assert any("68394-12-24" in n for n in notes_for("pension", s))
