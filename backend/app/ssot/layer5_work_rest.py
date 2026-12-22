@@ -169,6 +169,10 @@ class VacationYearData:
     year_end: date | None = None  # Dec 31 or employment end (partial)
     is_partial: bool = False
     partial_fraction: Decimal | None = None  # None if full year
+    work_days: int = 0  # pattern work days in the year, inside the employment
+    # work days that give the full vacation: 200 / 240, a sixth less in a five-day week (§Partial Year)
+    full_year_threshold: Decimal = Decimal("0")
+    five_day_share: Decimal = Decimal("0")  # share of the year's weeks with exactly 5 work days
     partial_description: str = ""  # e.g. "9 חודשים (אפריל–דצמבר)" for UI
     seniority_years: int = 0
     age_at_year_start: int | None = None  # construction only

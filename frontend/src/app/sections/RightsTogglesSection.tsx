@@ -5,6 +5,7 @@ import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import LodgingSection from './LodgingSection';
 import type { EditorSectionProps } from '../types';
 import { HelpLabel } from '../../components/Help';
+import TravelCostFields from './TravelCostFields';
 import { fieldHelp } from '../../helpTexts';
 import { NO_MEAL_ALLOWANCE_PLACES, effectiveLodgingPlace, type LodgingPlace } from '../lodgingPlace';
 import { SENIORITY_BONUS_INDUSTRIES, industryAllowances } from '../seniorityBonus';
@@ -272,29 +273,14 @@ export default function RightsTogglesSection({
                 <div>
                   {formData.industry !== 'construction' ? (
                     <>
-                      {['wood', 'agriculture', 'gardening'].includes(formData.industry) && (
-                        <Field
-                          label={<HelpLabel text="מחיר נסיעה יומי" help={fieldHelp.travelDailyFare} />}
-                          style={{ marginBottom: 8 }}
-                        >
-                          <InputNumber
-                            min={0}
-                            step={0.5}
-                            value={formData.travel_daily_fare ?? null}
-                            onChange={(v) => updateField('travel_daily_fare', v ?? null)}
-                            addonAfter="₪"
-                            placeholder="לפי התעריף הכללי"
-                            style={{ width: 200 }}
-                          />
-                        </Field>
-                      )}
+                      <TravelCostFields formData={formData} updateField={updateField} />
                       <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
-                        דמי הנסיעות מחושבים לפי ימי העבודה כפול התעריף היומי.
+                        דמי הנסיעות מחושבים לפי ימי העבודה כפול העלות היומית, ועד לתקרה היומית שבצו.
                       </div>
                     </>
                   ) : (
                     <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
-                      בענף הבנייה, המרחק מהבית לאתר והיכן לן העובד נקבעים בתיבה "לינה ונסיעות" למטה.
+                      בענף הבנייה, המרחק מהבית לאתר, עלות הנסיעה והיכן לן העובד נקבעים בתיבה "לינה ונסיעות" למטה.
                     </div>
                   )}
                 </div>

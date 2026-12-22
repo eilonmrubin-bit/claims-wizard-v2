@@ -91,6 +91,20 @@ def slept_at_home(to: str, fare: str) -> str:
                f"לנתי בביתי ונסעתי מדי יום מביתי {to} וחזרה{fare}, על חשבוני.")
 
 
+def at_daily_cost(amount: str) -> str:
+    return f", בעלות יומית של {amount} ₪"
+
+
+def travel_route(route: str) -> str:
+    """route: the lawyer's words, the same in both documents."""
+    return say(f"מסלול הנסיעה: {route}.", f"מסלול הנסיעה: {route}.")
+
+
+def commuted_from_lodging(cost: str) -> str:
+    return say(f"התובע נסע מדי יום ממקום לינתו לעבודה וחזרה{cost}, על חשבונו.",
+               f"נסעתי מדי יום ממקום לינתי לעבודה וחזרה{cost}, על חשבוני.")
+
+
 def slept_away(place: str, freq: str, cost: str) -> str:
     """place: LODGING_PLACE / LODGING_UNKNOWN."""
     say(f"והיה שב לביתו {freq}. עלות נסיעות התובע לביתו עמדה על כ-{cost} ₪ (הלוך ושוב) והוא נדרש לממנם על חשבונו.",

@@ -318,6 +318,7 @@ def read_ssot_input(data: dict[str, Any]) -> SSOTInput:
         ] if data.get("pattern_sources") else None,
         travel_distance_km=Decimal(str(data["travel_distance_km"])) if data.get("travel_distance_km") is not None else None,
         travel_daily_fare=Decimal(str(data["travel_daily_fare"])) if data.get("travel_daily_fare") not in (None, "") else None,
+        travel_route=str(data.get("travel_route") or "").strip(),
         lodging_input=read_lodging(data),
         is_construction_foreman=bool(data.get("is_construction_foreman", False)),
         is_cleaning_supervisor=bool(data.get("is_cleaning_supervisor", False)),

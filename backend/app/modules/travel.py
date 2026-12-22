@@ -215,6 +215,7 @@ def compute_travel(
     get_travel_rate: Callable[[str, Decimal | None, date], Decimal],
     right_enabled: bool,
     split_day_double: bool = False,
+    get_trip_rate: Callable[[str, Decimal | None, date], Decimal] | None = None,
 ) -> TravelData:
     """Compute travel allowance.
 
@@ -228,10 +229,13 @@ def compute_travel(
         right_enabled: Whether travel right is enabled
         split_day_double: The industry order pays a split work day (two separate shifts on
             the same date) twice (halls order §60, travel/SKILL.md §Split Day)
+        get_trip_rate: The rate of a departure / return day of a lodging visit, one way
+            (§Daily Cost); default: as any travel day
 
     Returns:
         TravelData with all calculation results
     """
+    get_trip_rate = get_trip_rate or get_travel_rate
     # Initialize result
     result = TravelData(industry=industry)
 
@@ -277,7 +281,8 @@ def compute_travel(
 
     weekly_details: list[TravelWeekDetail] = []
     monthly_aggregates: dict[tuple[int, int], dict] = defaultdict(
-        lambda: {"travel_days": 0, "value": Decimal("0"), "work_days": 0, "commute_days": 0}
+        lambda: {"travel_days": 0, "value": Decimal("0"), "work_days": 0, "commute_days": 0,
+                 "trip_value": Decimal("0")}
     )
 
     # Rate shown on the card (display only): the rate of the first actual work day. The first
@@ -287,7 +292,9 @@ def compute_travel(
         first_days = [s.assigned_day for s in shifts_by_week.get(first_week.id, ()) if s.assigned_day is not None]
         first_day = min(first_days) if first_days else first_week.start_date
         if first_day:
-            result.daily_rate = get_travel_rate(industry, travel_distance_km, first_day)
+            lodged = find_active_lodging_period(first_week.start_date or first_day, first_week.end_date or first_day,
+                                                lodging_input if has_lodging else None)
+            result.daily_rate = (get_trip_rate if lodged and lodged.pattern_type != "none" else get_travel_rate)(industry, travel_distance_km, first_day)
 
     # Track monthly lodging periods for monthly pattern handling
     monthly_lodging_periods: dict[tuple[int, int], LodgingPeriod | None] = {}
@@ -340,12 +347,12 @@ def compute_travel(
                 shifts_per_date[s.assigned_day] += 1
         split_dates = {d for d, k in shifts_per_date.items() if k >= 2}
 
-    rate_cache: dict[date, Decimal] = {}
+    rate_cache: dict[tuple[date, bool], Decimal] = {}
 
-    def rate_on(d: date) -> Decimal:
-        if d not in rate_cache:
-            rate_cache[d] = get_travel_rate(industry, travel_distance_km, d)
-        return rate_cache[d]
+    def rate_on(d: date, trip: bool) -> Decimal:
+        if (d, trip) not in rate_cache:
+            rate_cache[d, trip] = (get_trip_rate if trip else get_travel_rate)(industry, travel_distance_km, d)
+        return rate_cache[d, trip]
 
     # Group weeks by employment period and lodging period for block processing
     # When cycle_weeks > 1, we need to process weeks in blocks
@@ -416,7 +423,7 @@ def compute_travel(
                 week_pattern = "no_lodging"
 
             # Rate shown for the week = rate on its start date
-            daily_rate = get_travel_rate(industry, travel_distance_km, blk_week.start_date)
+            daily_rate = rate_on(blk_week.start_date, trip=week_pattern != "no_lodging")
 
             if is_monthly:
                 # Temporary; adjusted at month level below
@@ -437,7 +444,9 @@ def compute_travel(
                         commute *= 2
                         result.split_days += 1
                     monthly_aggregates[month_key]["commute_days"] += commute
-                    value = Decimal(n) * rate_on(d)
+                    trip_value = Decimal(n - commute) * rate_on(d, trip=True) if n > commute else Decimal("0")
+                    value = trip_value + (Decimal(commute) * rate_on(d, trip=False) if commute else Decimal("0"))
+                    monthly_aggregates[month_key]["trip_value"] += trip_value
                     week_travel_days += n
                     week_travel_value += value
                     # Each travel day belongs to the calendar month of its date
@@ -483,11 +492,13 @@ def compute_travel(
 
         # Get rate for this month (use first day of month)
         month_date = date(month_key[0], month_key[1], 1)
-        daily_rate = get_travel_rate(industry, travel_distance_km, month_date)
+        trip_value = Decimal(2 * visits) * rate_on(month_date, trip=True)
+        commute_days = travel_days_month - 2 * visits
 
         monthly_aggregates[month_key]["travel_days"] = travel_days_month
-        monthly_aggregates[month_key]["commute_days"] = max(0, travel_days_month - 2 * visits)
-        monthly_aggregates[month_key]["value"] = Decimal(travel_days_month) * daily_rate
+        monthly_aggregates[month_key]["commute_days"] = commute_days
+        monthly_aggregates[month_key]["trip_value"] = trip_value
+        monthly_aggregates[month_key]["value"] = trip_value + Decimal(commute_days) * rate_on(month_date, trip=False)
 
         # Update weekly details for this month to reflect adjusted values
         for detail in weekly_details:
@@ -504,10 +515,14 @@ def compute_travel(
     for month_key in sorted(monthly_aggregates.keys()):
         agg = monthly_aggregates[month_key]
         if agg["travel_days"] > 0 or agg["value"] > 0:
+            commute_days = int(agg["commute_days"])
+            trip_days = int(agg["travel_days"]) - commute_days
             monthly_breakdown.append(TravelMonthlyBreakdown(
                 month=month_key,
                 travel_days=int(agg["travel_days"]),
-                commute_days=int(agg["commute_days"]),
+                commute_days=commute_days,
+                trip_rate=agg["trip_value"] / trip_days if trip_days else None,
+                commute_rate=(agg["value"] - agg["trip_value"]) / commute_days if commute_days else None,
                 claim_amount=agg["value"],
             ))
 

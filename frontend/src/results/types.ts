@@ -386,6 +386,8 @@ export interface PensionResult {
   industry: string;
   months: PensionMonthData[];
   grand_total_value: number;
+  /** Work that started again after a break of more than 6 months, where a waiting period applies */
+  restarts_after_long_break?: string[];
 }
 
 // Training Fund types
@@ -458,6 +460,8 @@ export interface TravelResult {
   distance_tier: string | null;  // "standard" | "far" | null
   /** Halls: split work days (two shifts on one date), paid twice (order §60) */
   split_days?: number;
+  /** What the form lacks for travel: "route" | "daily_cost" | "home_cost" */
+  missing_details?: string[];
   has_lodging: boolean;
   lodging_periods_count: number;
   weekly_detail: TravelWeekDetail[];

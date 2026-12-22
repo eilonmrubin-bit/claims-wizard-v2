@@ -16,7 +16,7 @@ description: |
 3. **Net days only for general industry.** The law tables show gross days — use the net (בפועל) column only.
 4. **Week type is per week, not per year.** Within a mixed year (patterns change mid-year), split proportionally by number of weeks of each type.
 5. **No waiting period.** Entitlement begins from day one of employment.
-6. **Partial year → partial days, by the Annual Leave Law §3(ב)-(ג)** (user decision 17.12.2026). Relationship the whole calendar year: ≥ 200 work days = full days, fewer = work days ÷ 200. Only part of the year: ≥ 240 = full, fewer = work days ÷ 240. A part of a day is dropped (whole days, rounded down).
+6. **Partial year → partial days, by the Annual Leave Law §3(ב)-(ג)** (user decision 17.12.2026). Relationship the whole calendar year: ≥ 200 work days = full days, fewer = work days ÷ 200. Only part of the year: ≥ 240 = full, fewer = work days ÷ 240. In a five-day week the thresholds are a sixth lower (§Five-Day Week). A part of a day is dropped (whole days, rounded down).
 7. **Seniority basis differs by industry.** Construction: industry (ותק ענפי). All others, including cleaning, employer only. Cleaning: order 2014 §15 (Y.P. 6759) counts seniority "אצל המעסיק או במקום העבודה" (user decision 11.12.2026, replacing industry seniority).
 8. **Construction age 55:** Split the year at the birthday — days before and after are computed with different tables.
 9. **Daily salary = the wage on termination (§13 redemption, user decision 17.12.2026).** Every year's days are valued at the daily vacation pay due had the worker gone on vacation on his last day: monthly-paid → the daily salary of the last month (§10(ב)(1)); any other → the average daily salary of the last 3 months worked, weighted by work days (§10(ב)(2)).
@@ -34,7 +34,8 @@ For each calendar year Y covered by employment:
   3. Look up base_days per week type using seniority_years_at_year_start
      Construction only: if worker turns 55 during year Y → split year at birthday
   4. weighted_base_days = Σ (weight × base_days_for_type)
-  5. threshold = 200 if employed Jan 1 – Dec 31 (a break inside = unpaid leave) else 240
+  5. threshold = 200 if employed Jan 1 – Dec 31 (a break inside = unpaid leave) else 240,
+     × (6 − five_day_share) / 6 (§Five-Day Week)
      partial_fraction = 1 if actual_work_days ≥ threshold else actual_work_days / threshold
      (None = full year)
   6. entitled_days = weighted_base_days × partial_fraction, rounded DOWN to whole days when < 1
@@ -136,7 +137,14 @@ threshold = 200 if the year is Jan 1 – Dec 31 inside the employment relationsh
 partial_fraction = 1 if actual_work_days_in_year_Y ≥ threshold else actual_work_days_in_year_Y / threshold
 entitled_days = floor(weighted_base_days × partial_fraction)     // "חלק של יום חופשה לא יובא במנין"
 ```
-A full calendar year with fewer than 200 work days (e.g. 3 days a week) is now proportional too. `actual_work_days` = pattern work days in the year (a holiday that removed a pattern day counts). The results show "X ימי עבודה (מלוא החופשה מ-200/240 ימים)".
+A full calendar year with fewer than 200 work days (e.g. 3 days a week) is now proportional too. `actual_work_days` = pattern work days in the year (a holiday that removed a pattern day counts). The results show "X ימי עבודה (מלוא החופשה מ-Y ימים)", Y = the year's threshold.
+
+**§Five-Day Week** (user decision 22.12.2026, after Nevo: עס"ק (ארצי) 68-09 אלביט; ע"ע (ארצי) 44382-04-13 מנצור, obiter): 200 and 240 were set for a six-day week. In a week of exactly five work days they are reduced by a sixth: 166⅔ and 200. A week of four days or fewer keeps 200 / 240 (the rulings differ; user: "רק ל-5 ימים"), and so does a six-day week.
+```
+five_day_share(Y) = the share of Y's weeks inside employment with exactly 5 work days (0–1)
+full_year_threshold(Y) = (200 or 240) × (6 − five_day_share) / 6       // never rounded; display: 166.67
+```
+A year that changed its week is weighted by its weeks. The claim adds the sentence `vacation.partial_year.five_day` (no case law), the Excel notes add `vacation_five_day`.
 
 **Year part shorter than a week** (user decision 10.12.2026): when the part of year Y inside employment contains no Sunday (e.g. employment ends Wed 03.01), the week it falls in sets the week type, so the worked days still get their share. The results show for every partial year "X ימי עבודה מתוך Y בשנה מלאה".
 
@@ -376,6 +384,9 @@ class VacationYearData:
     year_end: date | None = None      # Dec 31 or employment end (partial)
     is_partial: bool = False
     partial_fraction: Decimal | None = None   # None if full year
+    work_days: int = 0                        # pattern work days in the year
+    full_year_threshold: Decimal = Decimal("0")   # work days that give the whole entitlement (§Five-Day Week)
+    five_day_share: Decimal = Decimal("0")    # share of the year's weeks with exactly 5 work days
     partial_description: str = ""     # e.g. "9 חודשים (אפריל–דצמבר)" for UI
     seniority_years: int = 0
     age_at_year_start: int | None = None      # construction only

@@ -40,7 +40,7 @@ from app.export import claim_layer8 as L8
 from app.export import claim_defendants
 from app.export import claim_wording as W, claim_wording_causes as WC, claim_wording_facts as WF
 from app.export import claim_delay
-from app.export import claim_xrefs
+from app.export import claim_travel, claim_xrefs
 from app.export.claim_grammar import apply_gender
 
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "claim_template.docx"
@@ -1454,17 +1454,13 @@ class Builder(PeriodSections, FrameworkSections):
         if home:
             # user, 13.12.2026; travel section refers to it like the lodging paragraph
             to = "לאתרי העבודה של הנתבעת" if c.industry == "construction" else "למקום העבודה"
-            from app.pipeline import FARE_INDUSTRIES
-            fare = (c.inp.get("travel_daily_fare") if c.industry in FARE_INDUSTRIES
-                    and (c.rr.get("travel") or {}).get("actual_fare") else None)  # only a fare in use
-            fare = f", בעלות יומית של {money(float(fare))} ₪" if fare not in (None, "") and float(fare) > 0 else ""
-            text = WF.slept_at_home(to, fare)
+            text = WF.slept_at_home(to, claim_travel.daily_cost_words(c)) + claim_travel.route_words(c)
             self.lodging_para = clone_para(proto, [(text, first_rpr(proto))])
             dd.insert_before(anchor, [self.lodging_para])
             return
         cost = c.cd.get("home_travel_cost")
         cost = f"{float(cost):,.0f}" if cost and float(cost) > 0 else "[עלות נסיעה]"
-        text = WF.slept_away(place or WF.LODGING_UNKNOWN, freq or "[מדי שבוע / מדי כחודשיים]", cost)
+        text = WF.slept_away(place or WF.LODGING_UNKNOWN, freq or "[מדי שבוע / מדי כחודשיים]", cost) + claim_travel.commute_words(c)
         self.lodging_para = clone_para(proto, [(text, first_rpr(proto))])
         dd.insert_before(anchor, [self.lodging_para])
 
@@ -2328,14 +2324,14 @@ class Builder(PeriodSections, FrameworkSections):
             return self.calc_line(f"{year}: {num(L8.value(yls[0], 'days'))} ימים * {wage} = {money(value)} ₪")
         if kind == "floor":
             # a partial year by the Annual Leave Law §3(ב)-(ג): the full-year days × work days ÷ 240
-            # (or 200), a part of a day dropped; where the work days come from (user, 21.12.2026)
+            # / 200 (less a sixth in a five-day week), a part of a day dropped; where the work days come from (user, 21.12.2026)
             ln = yls[0]
             base, exact, whole = L8.value(ln, "days"), L8.value(ln, "days", 1), L8.value(ln, "days", 2)
             fr = L8.factor(ln, "fraction")
             n = "יום אחד" if round(whole) == 1 else f"{num(whole)} ימים"
             dropped = "" if abs(exact - whole) < 1e-9 else f" = {num(exact, 2)} ימים, ובהשמטת חלק היום: {n}"
             return self.calc_line(f"{year}: ({num(base)} ימים * {int(float(fr['numerator']))} ימי עבודה בפועל בשנת {year} "
-                                  f"÷ {int(float(fr['denominator']))} ימי עבודה בשנה מלאה{dropped}) "
+                                  f"÷ {num(float(fr['denominator']))} ימי עבודה בשנה מלאה{dropped}) "
                                   f"* {wage} = {money(value)} ₪")
         if kind == "days":
             f = L8.factor(yls[0], "days")
@@ -2617,8 +2613,6 @@ class Builder(PeriodSections, FrameworkSections):
             new.append(self.heading("דמי נסיעות:"))
             new.append(self.item(WC.NO_TRAVEL_PAY))
             # how the days were counted, by the plaintiff's pattern (user, 16.12.2026)
-            from app.export.claim_travel import TravelExplainer
-
             def rates_with(unit: str) -> str:
                 return ((f"{money(tr_runs[0][1])} ₪ {unit}" if tr_runs else f"[דמי נסיעה ליום] ₪ {unit}")
                         + "".join(f", ומיום {fmt_date(x[0])} – {money(x[1])} ₪" for x in tr_runs[1:]))
@@ -2639,7 +2633,7 @@ class Builder(PeriodSections, FrameworkSections):
                 head = WC.TRAVEL_BY_GENERAL_ORDER
             else:
                 head = WC.TRAVEL_BY_ORDER
-            plan = TravelExplainer(c, tr).plan(head, rates_with("ליום עבודה"), rates_with("ליום נסיעה"))
+            plan = claim_travel.TravelExplainer(c, tr).plan(head, rates_with("ליום עבודה"), rates_with("ליום נסיעה"))
             if plan:
                 new += [self.item(t) if k == "item" else self.calc_line(t) for k, t in plan]
             else:

@@ -326,6 +326,8 @@ class FrameworkSections:
         # Annual Leave Law §3(ב)-(ג) and §13 (user decision 17.12.2026)
         if any(y.get("partial_fraction") is not None and float(y["partial_fraction"]) < 1 for y in vac):
             parts.append(claim_text("vacation.partial_year"))
+            if any(float(y.get("five_day_share") or 0) > 0 for y in vac):
+                parts.append(claim_text("vacation.partial_year.five_day"))
         parts.append(claim_text("vacation.redemption"))
         return " ".join(parts)
 

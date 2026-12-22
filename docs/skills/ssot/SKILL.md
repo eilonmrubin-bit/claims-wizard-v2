@@ -696,6 +696,8 @@ SSOT.rights_results: {
 
   // ═══ דמי נסיעות ═══
   travel: TravelResult                   // ראה travel/SKILL.md §SSOT Output Schema
+  // קלט: travel_daily_fare (עלות יומית, כל הענפים), travel_route (מסלול, טקסט), claim_document.home_travel_cost.
+  // missing_details ו-cost_below_cap: אזהרה בתוצאות ונוסח באקסל (travel/SKILL.md §Daily Cost).
   // הערה: שינוי תעריף נסיעות (מהמאגר) = גבול תקופה בפירוט הזכות.
   // הזכות שולפת travel_allowance לפי חודש ומקבצת חודשים רצופים עם אותו תעריף.
   // ימי נסיעה הם ימים שלמים בתאריכים בפועל — לא מתחלקים בשברים בין שבועות או חודשים.

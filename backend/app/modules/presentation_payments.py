@@ -112,6 +112,25 @@ def _visits_per_unit(p) -> int:
     return sum(int(g.count or 0) for g in p.visit_groups or [])
 
 
+def _same_travel_rates(seg: dict, rate: Decimal, trip: Decimal | None, commute: Decimal | None, cut: bool) -> bool:
+    """A month continues the segment: the same rate for each kind of its days (travel/SKILL.md
+    §Daily Cost). A month cut by limitation at two rates is a line of its own."""
+    if seg["cut"] or cut:
+        return False
+    if seg["trip"] is None or trip is None:
+        return seg["rate"] == rate
+    return seg["trip"] == trip and (None in (seg["commute_rate"], commute) or seg["commute_rate"] == commute)
+
+
+def _travel_rate_factors(seg: dict) -> list[Factor]:
+    """The two rates of a segment whose days from home are worth another rate than the days of
+    leaving the site or returning to it; the days of each unless the month is cut by limitation."""
+    if seg["trip"] is None or seg["commute_rate"] in (None, seg["trip"]):
+        return []
+    out = [Factor("value", seg["trip"], 2, basis="trip"), Factor("value", seg["commute_rate"], 2, basis="commute")]
+    return out if seg["cut"] else [*out, Factor("days", seg["days"] - seg["commute"], 2, basis="trip")]
+
+
 def travel_lines(tr: TravelData, share: MonthShare, limitation: LimitationResults,
                  inp: SSOTInput) -> RightPresentation:
     """Two groups (claim cause "דמי נסיעות", user 16.12.2026). `runs`: a line per run of months
@@ -170,12 +189,18 @@ def travel_lines(tr: TravelData, share: MonthShare, limitation: LimitationResult
         else:
             runs.append([ms, rate, u])
         seg = segs[-1] if segs else None
-        if not (seg and seg["kind"] == kind and seg["period"] == k and seg["rate"] == rate):
-            seg = {"kind": kind, "period": k, "rate": rate, "months": [], "days": ZERO, "commute": ZERO,
+        # a saved result from before 0.20.9 has no rates by kind of day: one rate for the month
+        cut = u != n and None not in (m.trip_rate, m.commute_rate) and m.trip_rate != m.commute_rate
+        if not (seg and seg["kind"] == kind and seg["period"] == k
+                and _same_travel_rates(seg, rate, m.trip_rate, m.commute_rate, cut)):
+            seg = {"kind": kind, "period": k, "rate": rate, "trip": None, "commute_rate": None, "cut": cut, "amount": ZERO, "months": [], "days": ZERO, "commute": ZERO,
                    "units": [], "start": None, "end": None}
             segs.append(seg)
         seg["months"].append(tuple(m.month))
         seg["days"] += u
+        seg["amount"] += u * rate
+        seg["trip"] = m.trip_rate if seg["trip"] is None else seg["trip"]
+        seg["commute_rate"] = m.commute_rate if seg["commute_rate"] is None else seg["commute_rate"]
         seg["commute"] += commute
         seg["units"].append((u, f))
         seg["start"] = seg["start"] or first or ms
@@ -206,12 +231,13 @@ def travel_lines(tr: TravelData, share: MonthShare, limitation: LimitationResult
                    Factor("months", span_months(seg), 4, basis="span"),
                    Factor("count", Decimal(len(seg["months"])), 0, basis="calendar_months"),
                    Factor("days", per_month, 2 if uniform else 1, basis="per_month" if uniform else "per_month_average")]
+        factors += _travel_rate_factors(seg)
         v2 = seg["days"] - seg["commute"]
         if seg["kind"] == "lodging" and v2 > 0 and v2 == int(v2) and int(v2) % 2 == 0:
             factors.append(Factor("count", Decimal(int(v2) // 2), 0, basis="visits"))
         key = "daily" if seg["kind"] == "daily" else f"lodging:{seg['period']}"
         seg_lines.append(CalcLine(key=key, start=seg["start"], end=seg["end"], factors=factors,
-                                  amount=seg["days"] * seg["rate"]))
+                                  amount=seg["amount"]))
     run_lines = [CalcLine(key="run", start=s, factors=[Factor("days", days, 2), Factor("value", rate, 2)],
                           amount=days * rate) for s, rate, days in runs]
     return RightPresentation(right_id="travel", groups=[group("runs", run_lines), group("segments", seg_lines)])

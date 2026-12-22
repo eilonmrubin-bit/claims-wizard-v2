@@ -297,4 +297,14 @@ REGRESSION_CASES: list[dict] = [
           ("2018-01-12", "garages", "female", 7000), ("2018-01-12", "construction", "male", 7000),
           ("2018-01-12", "halls", "male", 7000), ("2020-01-12", "agriculture", "female", 4000),
           ("2022-01-12", "general", "male", 4000))),
+    # 22.12.2026: the travel cost below the cap, and the vacation threshold of a five-day week
+    {**_period_case("2021-02-10", "2024-05-20", birth_year=1985, name="travel cost below the cap"),
+     "travel_daily_fare": "17.5", "travel_route": "אוטובוס (6.50 ₪) ומונית שירות (11 ₪)"},
+    {**_period_case("2021-02-10", "2024-05-20", birth_year=1985, industry="construction", name="far site, cost between the caps"),
+     "travel_daily_fare": "30", "travel_distance_km": 45},
+    {**_period_case("2015-02-10", "2024-05-20", birth_year=1985, industry="construction", name="sleeping on site, cheap trip home"),
+     "claim_document": {"lodging_place": "sites", "home_travel_cost": "36"},
+     "lodging_input": {"periods": [{"id": "l", "start": "2022-03-10", "end": "2023-06-30", "pattern_type": "weekly",
+                                    "cycle_weeks": 1, "visit_groups": [{"id": "g", "nights_per_visit": 3, "count": 1}]}]},
+     "travel_daily_fare": "15"},
 ]
