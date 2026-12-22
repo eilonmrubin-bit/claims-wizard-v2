@@ -11,6 +11,7 @@ import { findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange } from '../limitation/expiredRange';
 import { LegalSourceTip } from '../../legal/LegalSourceTip';
+import { BackgroundLink } from '../../legal/background/BackgroundLink';
 
 // ====== Meal Allowance Breakdown ======
 
@@ -65,6 +66,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
   if (!mealAllowance.entitled) {
     return (
       <Card
+        extra={<BackgroundLink topic="meal_allowance" />}
         title={
           <span>
             <GiftOutlined style={{ marginLeft: 8 }} />
@@ -114,6 +116,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
 
   return (
     <Card
+      extra={<BackgroundLink topic="meal_allowance" />}
       title={
         <Space>
           <span>

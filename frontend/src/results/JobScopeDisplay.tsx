@@ -9,6 +9,7 @@ import { monthClaimStatus } from './limitationStatus';
 import { ExpiredDrawer } from './limitation/ExpiredDrawer';
 import { monthsRange } from './limitation/expiredRange';
 import { LegalSourceTip } from '../legal/LegalSourceTip';
+import { BackgroundLink } from '../legal/background/BackgroundLink';
 
 // ============================================================================
 // ג2. JobScopeDisplay - היקף משרה — פירוט חודשי
@@ -107,6 +108,7 @@ export const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[]; win
 
   return (
     <Card
+      extra={<BackgroundLink topic="job_scope" />}
       title={
         <Space>
           <PercentageOutlined />

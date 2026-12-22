@@ -1,6 +1,6 @@
 /** The normative background library (user, 15.12.2026). */
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { GUIDE_CHAPTERS } from '../../guide/guideContent';
@@ -45,6 +45,22 @@ describe('normative background', () => {
     for (const h of tips) {
       if (h?.background) expect(ids.has(guideAnchor(`bg-${h.background}`)), h.background).toBe(true);
     }
+  });
+});
+
+describe('results cards', () => {
+  it('every card with a legal-source "?" also shows the "מקור נורמטיבי" link of the same topic (user, 22.12.2026)', () => {
+    const dir = resolve(__dirname, '../../results');
+    const topicsOf = (src: string, tag: string) =>
+      Array.from(src.matchAll(new RegExp(`<${tag} topic=("[^"]+"|\\{[^}]+\\})`, 'g')), (m) => m[1]).sort();
+    let cards = 0;
+    for (const f of readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((x) => x.endsWith('.tsx'))) {
+      const src = readFileSync(resolve(dir, f), 'utf8');
+      const tips = topicsOf(src, 'LegalSourceTip');
+      expect(topicsOf(src, 'BackgroundLink'), f).toEqual(tips);
+      cards += tips.length;
+    }
+    expect(cards).toBeGreaterThan(0);
   });
 });
 

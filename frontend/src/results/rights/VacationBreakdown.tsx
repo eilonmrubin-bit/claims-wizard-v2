@@ -14,6 +14,7 @@ import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
 import { ClaimAmount, ClaimStatusIcon, PartialNotes } from '../ClaimStatus';
 import { LegalSourceTip } from '../../legal/LegalSourceTip';
+import { BackgroundLink } from '../../legal/background/BackgroundLink';
 
 const { Text } = Typography;
 
@@ -217,6 +218,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
   if (!vacation.entitled) {
     return (
       <Card
+        extra={<BackgroundLink topic="vacation" />}
         title={
           <span>
             <CalendarOutlined style={{ marginLeft: 8 }} />
@@ -421,6 +423,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
   return (
     <>
     <Card
+      extra={<BackgroundLink topic="vacation" />}
       title={
         <Space>
           <span>

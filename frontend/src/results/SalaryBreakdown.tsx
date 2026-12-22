@@ -11,6 +11,7 @@ import { ExpiredDrawer } from './limitation/ExpiredDrawer';
 import { monthsRange } from './limitation/expiredRange';
 import { SalaryCalcList, SalaryCalcSteps } from './SalaryCalcSteps';
 import { LegalSourceTip } from '../legal/LegalSourceTip';
+import { BackgroundLink } from '../legal/background/BackgroundLink';
 
 const { Text } = Typography;
 
@@ -144,6 +145,7 @@ export const SalaryBreakdown: React.FC<{
     const row = consolidatedRows[0];
     return (
       <Card
+        extra={<BackgroundLink topic="salary" />}
         title={
           <Space>
             <DollarOutlined />
@@ -289,6 +291,7 @@ export const SalaryBreakdown: React.FC<{
 
   return (
     <Card
+      extra={<BackgroundLink topic="salary" />}
       title={
         <Space>
           <DollarOutlined />
