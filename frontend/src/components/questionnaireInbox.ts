@@ -1,5 +1,7 @@
 /** API of the questionnaires folder (backend/app/questionnaire_inbox.py). */
 
+import type { SSOTInput } from '../types';
+
 export interface InboxItem {
   file: string;
   name: string;
@@ -39,6 +41,27 @@ export interface InboxSummary {
   to_translate: number;
   missing: number;
   handover: boolean;
+}
+
+/** how to enter an answer; null for a question the wizard does not know */
+export interface AnswerInputSpec {
+  type: 'text' | 'number' | 'yesno' | 'choice' | 'month' | 'time' | 'days';
+  options: { v: string; he: string }[];
+}
+
+/** where the questionnaire of an open client stands (backend app/questionnaire_status.py) */
+export interface CaseStatus {
+  state: 'complete' | 'waiting' | 'handover' | 'asleep';
+  /** days since the questionnaire was last saved; null when the file has no date */
+  waiting_days: number | null;
+  stale: boolean;
+  asleep: string | null;
+  update: boolean;
+  filled_at: string | null;
+  /** false: the file is not in the folder, so this is the copy kept in the client */
+  from_folder: boolean;
+  /** question = the question id in questionnaire_format.json */
+  items: { kind: 'blocking' | 'missing' | 'bad_answer'; question: string; text: string; input: AnswerInputSpec | null }[];
 }
 
 export interface Change { id: string; q: string; old: string; new: string; added: boolean }
@@ -83,5 +106,9 @@ export const questionnaireInbox = {
   changes: (file: string) => json<{ case_id: string; changes: Change[] }>(`/questionnaires/inbox/changes?${of(file)}`),
   applyUpdate: (file: string, accept: string[]) =>
     json<{ applied: number; case_id: string }>('/questionnaires/inbox/update', send('POST', { file, accept })),
+  caseStatus: (input: SSOTInput) => json<CaseStatus>('/questionnaires/case-status', send('POST', { input })),
+  /** the form with one more answer entered (nothing is saved on the server) */
+  caseAnswer: (input: SSOTInput, question: string, value: unknown) =>
+    json<{ input: SSOTInput }>('/questionnaires/case-answer', send('POST', { input, question, value })),
   caseSummary: (caseId: string) => json<InboxSummary>(`/questionnaires/case-summary?case_id=${encodeURIComponent(caseId)}`),
 };

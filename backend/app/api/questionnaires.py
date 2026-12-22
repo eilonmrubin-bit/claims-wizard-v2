@@ -4,7 +4,7 @@ from typing import Any
 
 from fastapi import APIRouter, Body, HTTPException
 
-from .. import cases, questionnaire_inbox, questionnaire_summary, questionnaire_sync
+from .. import cases, questionnaire_answer, questionnaire_inbox, questionnaire_status, questionnaire_summary, questionnaire_sync
 from ..questionnaire_import import proposed_details
 from ..questionnaire_inbox import InboxError
 
@@ -92,3 +92,22 @@ def questionnaire_case_summary_endpoint(case_id: str) -> dict:
     if not isinstance(snap, dict) or not isinstance(snap.get("data"), dict):
         raise HTTPException(status_code=404, detail="הלקוח לא נפתח משאלון.")
     return questionnaire_summary.summary(snap["data"])
+
+
+@router.post("/questionnaires/case-status")
+def questionnaire_case_status_endpoint(body: dict[str, Any] = Body(...)) -> dict:
+    """{input}: where the client's questionnaire stands and what is still open ("שאלון קליטה")."""
+    try:
+        return questionnaire_status.status(body.get("input") or {})
+    except InboxError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/questionnaires/case-answer")
+def questionnaire_case_answer_endpoint(body: dict[str, Any] = Body(...)) -> dict:
+    """{input, question, value} → {input} with the answer entered in the form (nothing is saved here)."""
+    try:
+        return {"input": questionnaire_answer.enter(
+            body.get("input") or {}, str(body.get("question") or ""), body.get("value"))}
+    except InboxError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
