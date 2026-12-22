@@ -93,3 +93,13 @@ def test_the_calculation_never_reads_the_legal_text():
 def test_the_file_is_packaged_in_both_builds():
     for build in ("build_exe.bat", ".github/workflows/release.yml"):
         assert r"docs\legal\LEGAL_TEXT.md;docs\legal" in (ROOT / build).read_text(encoding="utf-8")
+
+
+def test_next_review_is_a_half_year_date_after_the_last_full_report():
+    """User 22.12.2026: a full Nevo review every January and July. A saved full report without
+    moving the date (or the opposite: a date in the past of it) fails here."""
+    due = legal_text().next_review
+    assert due is not None and (due.day, due.month) in {(1, 1), (1, 7)}
+    reports = sorted(p.name[:7] for p in (ROOT / "docs" / "legal-review" / "reports").glob("????-??-full.md"))
+    if reports:
+        assert f"{due:%Y-%m}" > reports[-1]
