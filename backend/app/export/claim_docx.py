@@ -792,9 +792,8 @@ class Ctx:
             return 1.0
         if self._lim is None:
             from app.export.layout import Ctx as LimCtx
-            from app.modules.limitation import filter_period_by_window
             try:
-                self._lim = LimCtx(self.s, filter_period_by_window)
+                self._lim = LimCtx(self.s)
             except (KeyError, TypeError, ValueError):
                 self._lim = False
         if self._lim is False:
@@ -2360,7 +2359,7 @@ class Builder(PeriodSections, FrameworkSections):
         for b in self.tl.blocks:
             if b.text is None or b.text.days_num is None or b.start is None or b.end is None:
                 return None
-            w = ((b.end - b.start).days + 1) * c.frac(b.start, b.end)
+            w = float(b.facts.get("claim_days") or 0)
             if w > 0:
                 parts.append((w, b.text.days_num))
         if not parts:
@@ -2447,7 +2446,7 @@ class Builder(PeriodSections, FrameworkSections):
                    if x.get("employed_on_date") and not x.get("before_seniority")]
         eve_out = any("ערב מנוחה" in r for r in reasons)
         days = [b.text.days_num for b in self.tl.blocks if b.text is not None and b.text.days_num is not None
-                and c.frac(b.start, b.end) > 0]
+                and float(b.facts.get("claim_share") or 0) > 0]
         five_only = bool(days) and max(days) <= 5 + 1e-9
         s = f"{WC.HOLIDAYS_CHECKED}{num(due)} ימי חג"
         # an election day in a partly barred year counts by the year's share, so the days in the

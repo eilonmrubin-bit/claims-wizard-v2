@@ -77,7 +77,8 @@ def wage_inputs(pmrs: list) -> list[WageInputFacts]:
     return out
 
 
-def blocks(inp: SSOTInput, effective_periods: list, pmrs: list, month_aggregates: list) -> list[BlockFacts]:
+def blocks(inp: SSOTInput, effective_periods: list, pmrs: list, month_aggregates: list,
+           share=None) -> list[BlockFacts]:
     tiers = {t.id: t for t in inp.salary_tiers or []}
     pats = {p.id: p for p in inp.work_patterns or []}
     out: list[BlockFacts] = []
@@ -95,6 +96,9 @@ def blocks(inp: SSOTInput, effective_periods: list, pmrs: list, month_aggregates
             last_tier, last_pat = tier, pat
     ma = {tuple(m.month): m for m in month_aggregates or []}
     for b in out:
+        if share is not None and b.start is not None and b.end is not None:
+            b.claim_share = share.period(b.start, b.end)
+            b.claim_days = Decimal((b.end - b.start).days + 1) * b.claim_share
         ids = set(b.effective_period_ids)
         recs = [r for r in pmrs if r.effective_period_id in ids]
         rel = [r for r in recs if r.salary_hourly > 0]
@@ -190,9 +194,9 @@ def salary_record_facts(pmrs: list) -> list[SalaryRecordFacts]:
 
 
 def compute_facts(inp: SSOTInput, effective_periods: list, pmrs: list, month_aggregates: list,
-                  shifts: list | None = None, monthly_hours=None) -> Facts:
+                  shifts: list | None = None, monthly_hours=None, share=None) -> Facts:
     scopes = [m.job_scope or ZERO for m in month_aggregates]
-    return Facts(wage_inputs=wage_inputs(pmrs), blocks=blocks(inp, effective_periods, pmrs, month_aggregates),
+    return Facts(wage_inputs=wage_inputs(pmrs), blocks=blocks(inp, effective_periods, pmrs, month_aggregates, share),
                  hours=hours_facts(shifts or [], monthly_hours),
                  job_scope_average=sum(scopes, ZERO) / len(scopes) if scopes else None,
                  salary_records=salary_record_facts(pmrs))

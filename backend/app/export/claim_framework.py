@@ -278,8 +278,7 @@ class FrameworkSections:
         c = self.c
         years = [y for y in (c.rr.get("recreation") or {}).get("years") or []
                  if y.get("seniority_years") and float(y.get("base_days") or 0) > 0
-                 and float(y.get("claimable_fraction") if y.get("claimable_fraction") is not None else 1) > 0
-                 and c.frac(d(y.get("year_start")) or d(y.get("year_end")), d(y.get("year_end"))) > 0]
+                 and float(y.get("claimable_fraction") if y.get("claimable_fraction") is not None else 1) > 0]
         if not years:
             return None
         rows = [(d(y["year_start"]), d(y["year_end"]),
@@ -306,8 +305,7 @@ class FrameworkSections:
         from app.export.claim_docx import d
         vac = [y for y in (c.rr.get("vacation") or {}).get("years") or []
                if y.get("seniority_years") and float(y.get("weighted_base_days") or 0) > 0
-               and float(y.get("claimable_fraction") if y.get("claimable_fraction") is not None else 1) > 0
-               and c.frac(d(y.get("year_start")) or d(y.get("year_end")), d(y.get("year_end"))) > 0]
+               and float(y.get("claimable_fraction") if y.get("claimable_fraction") is not None else 1) > 0]
         if not vac:
             return None
         weeks = {s_.get("week_type") for y in vac for s_ in (y.get("week_type_segments") or [])}

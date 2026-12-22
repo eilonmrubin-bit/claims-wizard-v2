@@ -98,6 +98,8 @@ class BlockFacts:
     job_scope: Decimal | None = None          # the most common scope of the block's full months
     net_to_gross: Decimal | None = None       # a net wage: the one gross-up ratio, or the average by work days
     net_to_gross_uniform: bool = True
+    claim_share: Decimal = Decimal(1)         # the block's part in the claim period (general limitation)
+    claim_days: Decimal = Decimal(0)          # its calendar days × claim_share: the weight of its days a week
 
 
 @dataclass

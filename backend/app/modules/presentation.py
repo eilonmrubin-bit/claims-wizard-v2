@@ -241,7 +241,7 @@ def compute_presentation(
         out.rights[rid] = rp
     from .presentation_facts import compute_facts
     out.facts = compute_facts(input, effective_periods or [], period_month_records or [], month_aggregates or [],
-                              shifts or [], claim_summary.monthly_hours)
+                              shifts or [], claim_summary.monthly_hours, share)
     from .presentation_gross import gross_up_rows
     starts = [w.effective_window_start for w in limitation_results.windows if w.effective_window_start]
     out.gross_up = gross_up_rows(period_month_records, min(starts) if starts else None)

@@ -1293,6 +1293,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             lim = apply_limitation(
                 ssot.input, ssot.total_employment, ssot.effective_periods, ssot.period_month_records,
                 ssot.rights_results, filing_date, used_total, used_order,
+                [tuple(m.month) for m in ssot.month_aggregates or []],
             )
             ssot.limitation_results.windows = lim.limitation_results.windows
             ssot.limitation_results.per_right = lim.limitation_results.per_right
