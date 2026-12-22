@@ -101,7 +101,7 @@ def _open_items(data: dict[str, Any], client: dict[str, Any]) -> list[dict[str, 
             for qid in [d for d in dates if d not in good] or dates:    # both given but in the wrong order
                 add("blocking", qid, label(qid))
         else:
-            add("blocking", str(f.get("type")), f["text"])
+            add("blocking", str(f.get("type")), (by_id().get(f.get("type")) or {}).get("he") or f["text"])
     for qid in data.get("missing") or []:
         if isinstance(qid, str) and answers.get(qid) in (None, "", []):
             add("missing", qid, label(qid))

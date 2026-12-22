@@ -3427,8 +3427,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .q-status.stale .q-status-line { color: var(--c-danger); }
 .q-status li { margin-bottom: 8px; }
 .q-status-text { display: inline-block; margin-inline-end: 10px; }
-.q-answer { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; }
-.q-answer .q-answer-field { width: 200px; }
+.q-status .q-answer-field { width: 200px; }
 .q-status-go { margin-inline-start: 8px; padding: 4px 6px; border: 0; border-radius: 4px; background: none; font-size: 18px; line-height: 1; color: var(--c-accent); cursor: pointer; vertical-align: middle; }
 .q-status-go:hover { background: var(--c-accent-bg); }
 .q-status .q-status-note { margin-top: 10px; color: var(--c-text-2); }
