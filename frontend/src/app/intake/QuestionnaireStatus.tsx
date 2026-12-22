@@ -5,7 +5,7 @@
  * made by the questionnaire project, not here.
  * Backend: app/questionnaire_status.py, app/questionnaire_answer.py.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { message, Tooltip } from 'antd';
 import { FormOutlined } from '@ant-design/icons';
 import { HelpLabel } from '../../components/Help';
@@ -45,10 +45,20 @@ export default function QuestionnaireStatus({ input, onGo, onAnswered }: {
     return () => { live = false; window.removeEventListener('focus', load); };
   }, [input]);
 
+  // Answers are entered one after another, each on top of the one before it
+  const latest = useRef(input);
+  useEffect(() => { latest.current = input; }, [input]);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
   if (!status && !failed) return null;
-  const enter = (question: string, section: string | null) => async (value: unknown) => {
+  const enter = (question: string, section: string | null) => (value: unknown) => {
+    queue.current = queue.current.then(() => enterNow(question, section, value));
+  };
+  const enterNow = async (question: string, section: string | null, value: unknown) => {
     try {
-      onAnswered?.((await questionnaireInbox.caseAnswer(input, question, value)).input);
+      const next = (await questionnaireInbox.caseAnswer(latest.current, question, value)).input;
+      latest.current = next;
+      onAnswered?.(next);
       message.success(section ? `התשובה הוזנה בסעיף "${sectionTitle(section)}"` : 'התשובה הוזנה');
     } catch (e) {
       message.error((e as Error).message);
