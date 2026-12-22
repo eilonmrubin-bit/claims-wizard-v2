@@ -93,7 +93,7 @@ description: קליטת קובץ השאלון מהדרייב - תבנית הקו
 | gender | claim_document.plaintiff_gender |
 | residence, job_title | claim_document.plaintiff_residence, job_title |
 | employer_name / employer_id / employer_address | defendant_details (בלי ח"פ: דגל אדום) |
-| industry | industry; wood + employer_over_20 → wood_large; metal + employer_over_20 → right_specific_inputs.industry.employer_size = "large" |
+| industry | industry; right_toggles.training_fund לפי הענף (training-fund §Toggle); wood + employer_over_20 → wood_large; metal + employer_over_20 → right_specific_inputs.industry.employer_size = "large" |
 | start_month, end_month, still_working | employment_periods[0]: מהיום הראשון בחודש עד היום האחרון. "עדיין עובד" נשאל רק כשחודש הסיום ריק או החודש הנוכחי, ואז הסיום = יום המילוי |
 | work_days, start_time, end_time, friday_*, break_minutes, friday_break_minutes | work_patterns[0] (weekly_simple, per_day); הפסקה בשישי נשאלת רק כששישי שונה |
 | long_days, long_days_min, long_days_max, long_end_from, long_end_to | ימים ארוכים (המשתמש, 21.12.2026): בטופס נכנס הצד הנמוך: long_days_min הימים הרגילים הראשונים בשבוע (לא שישי ושבת) מסתיימים ב-long_end_from (רק אם מאוחרת משעת הסיום הרגילה). claim_document.hours_full_version = הטווח המלא, משלים את "לגרסת התובע," בלי נושא ובלי נקודה: "לכל הפחות 2-3 ימים בשבוע עבד עד השעה 20:00-21:00" (עבדה לאישה; גבול אחד בלי טווח). דגל צהוב: אילו ימים ושעה הוזנו, לבדיקת המנהל |

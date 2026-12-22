@@ -4,7 +4,6 @@ import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
-import { setTerminationReasonConfirmed } from '../../hooks/useFormProgress';
 import { filingBeforeEndError } from '../formValidation';
 import type { RestDay, District, TerminationReason, HolidayEveWork } from '../../types';
 import { nearYearDismissal, pensionWaitingApplies, rsiValue, withRsi } from './conditionFields';
@@ -129,10 +128,7 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
             <Select
               value={formData.termination_reason}
               onChange={(v: TerminationReason) => updateField('termination_reason', v)}
-              onSelect={() => setTerminationReasonConfirmed(true)}
               style={{ width: '100%' }}
-              placeholder="בחר סיבה"
-              allowClear
             >
               <Select.Option value="fired">פוטר</Select.Option>
               <Select.Option value="resigned_as_fired">התפטר בדין מפוטר</Select.Option>

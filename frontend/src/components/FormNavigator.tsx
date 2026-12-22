@@ -7,7 +7,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalculatorOutlined, WarningOutlined } from '@ant-design/icons';
 import { CheckGlyph, ExclamationGlyph } from './StatusGlyph';
-import { setTerminationReasonConfirmed } from '../hooks/useFormProgress';
 import type { ProgressItem, ValidationWarning } from '../hooks/useFormProgress';
 import { computeSectionStatus, scrollToSection } from './formSections';
 import type { FormSection, SectionStatus } from './formSections';
@@ -38,14 +37,8 @@ export default function FormNavigator({
 }: Props) {
   const [current, setCurrent] = useState<string>(sections[0]?.key ?? '');
 
-  // Entering the editor: start at the top of the form (the previous screen's scroll must not carry over),
-  // and treat the termination reason of an existing case (one with employment periods) as already chosen.
-  useEffect(() => {
-    window.scrollTo(0, 0);
-    const ep = items.find((i) => i.key === 'employment_period');
-    setTerminationReasonConfirmed(!!ep && (ep.fulfilled || !!ep.issue));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per editor entry
-  }, []);
+  // Entering the editor: start at the top of the form (the previous screen's scroll must not carry over)
+  useEffect(() => { window.scrollTo(0, 0); }, []);
 
   // Page zoom (Settings → ui_scale is applied as CSS zoom on <html>'s inline style): rects come back in zoomed px.
   // Read the inline style, not the computed one, so this never forces a style recalculation (theme switch).
@@ -110,6 +103,7 @@ export default function FormNavigator({
 
   const go = (key: string) => {
     onOpenSection(key);
+    // eslint-disable-next-line react-hooks/purity -- runs on a click, not while rendering
     clickedRef.current = { key, until: Date.now() + 1200 };
     setCurrent(key);
     // wait a tick so an opened section has its height

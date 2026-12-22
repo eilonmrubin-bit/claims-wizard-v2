@@ -25,10 +25,6 @@ export function birthYearRange(formData: SSOTInput): { min: number; max: number 
   return { min: refYear - MAX_WORKER_AGE, max: refYear - MIN_WORKER_AGE };
 }
 
-/** Rights depend on the age (construction vacation from 55, pension, youth minimum wage), so a
- *  calculation without a birth year must not pass silently (user, 22.12.2026) */
-export const birthYearMissing = (formData: SSOTInput) => !(Number(formData.personal_details?.birth_year) > 0);
-
 export function birthYearError(formData: SSOTInput): string | undefined {
   const year = formData.personal_details?.birth_year;
   if (!year) return undefined;

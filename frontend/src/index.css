@@ -3567,6 +3567,9 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .defendant-suggest-other { color: var(--c-text-2); margin-bottom: 6px; }
 .defendant-suggest-actions { margin-top: 4px; }
 
+/* Missing required data on export: one item per line */
+.export-missing .ant-modal-confirm-content { white-space: pre-line; }
+
 /* ============================================================================
    Windows high contrast (forced colours): the system replaces every background, so what was
    shown only by a background (a switch, the chosen option) gets a border and the system's

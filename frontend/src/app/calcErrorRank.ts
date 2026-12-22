@@ -2,7 +2,7 @@
  * Calculation errors from POST /calculate: ranked by how much they block, and mapped to the
  * form section where they are fixed. Ranking (first = most critical):
  * 0 a whole input axis is missing (employment, then patterns, then salary): nothing can be calculated;
- * 1 missing or invalid dates; 2 overlaps and uncovered periods; 3 invalid amounts, shifts and seniority;
+ * 1 missing required fields, missing or invalid dates; 2 overlaps and uncovered periods; 3 invalid amounts, shifts and seniority;
  * 4 everything else the user can fix; 5 internal errors (not fixable in the form).
  */
 export interface CalcError {
