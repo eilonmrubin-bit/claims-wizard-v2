@@ -77,7 +77,7 @@ export const ExcelExportButton: React.FC<Props> = ({
       <Button type={secondary ? 'default' : 'primary'} icon={<FileExcelOutlined />} loading={busy} onClick={exportExcel}>
         {label}
       </Button>
-      <ShowInFolderButton fileName={fileName} />
+      <ShowInFolderButton fileName={fileName} caseId={caseId} />
     </span>
   );
 };

@@ -505,3 +505,10 @@ export const fieldHelp: Record<string, HelpContent> = {
     example: 'העובד עבד 3 שנים בענף לפני שהגיע לנתבע: בשיטה הראשונה מזינים 3 שנים.',
   },
 };
+
+/** The half-yearly Nevo review: reminder bar and settings, not a form field. */
+export const legalReviewHelp: HelpContent = {
+  guide: 'legal-review',
+  title: 'בדיקה משפטית מול נבו',
+  body: 'פעמיים בשנה, בינואר וביולי, בודקים עם Claude את כל הטקסט המשפטי ואת הערכים שבתוכנה מול נבו AI, כדי שלא יישארו פערים אחרי שינוי בחוק, בצו או בפסיקה. התזכורת מופיעה כשהגיע המועד, ויורדת כשמותקנת גרסה שבה הבדיקה הושלמה.',
+};

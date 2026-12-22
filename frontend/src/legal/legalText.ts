@@ -35,10 +35,12 @@ export interface LegalText {
   topics: Record<string, LegalTopic>;
   caseLaw: Record<string, CaseLawText[]>;
   industryLabels: Record<string, string>;
+  /** ISO date of the next half-yearly full review against Nevo (1 January or 1 July) */
+  nextReview: string;
 }
 
 export function parseLegalText(text: string): LegalText {
-  const out: LegalText = { names: {}, topics: {}, caseLaw: {}, industryLabels: {} };
+  const out: LegalText = { names: {}, topics: {}, caseLaw: {}, industryLabels: {}, nextReview: '' };
   let kind = '';
   let topic: LegalTopic | undefined;
   let topicId = '';
@@ -72,6 +74,9 @@ export function parseLegalText(text: string): LegalText {
           topic = { title, general: [] };
           topicId = id;
           out.topics[id] = topic;
+        } else if (word === 'הבדיקה המלאה הבאה') {
+          const d = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(rest) ?? fail(n, 'bad date');
+          out.nextReview = `${d[3]}-${d[2]}-${d[1]}`;
         } else if (word !== 'שמות') fail(n, `unknown heading ${word}`);
       } else if (word === 'כללים') {
         rules = topic!.general;
