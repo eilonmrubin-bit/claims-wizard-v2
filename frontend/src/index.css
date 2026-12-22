@@ -3228,6 +3228,13 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 
 /* ---------- Narrow windows (small screen or large zoom, e.g. 1024px at 150%) ---------- */
 .tb-btn { white-space: nowrap; }
+/* "שאלון קליטה" makes the toolbar longer: שמור, בטל, בצע שוב keep only their icons first */
+@media (max-width: 1240px) {
+  .app-toolbar:has(.tb-questionnaire) .toolbar-group:nth-child(2) .tb-btn > span:not(.anticon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 1090px) {
+  .app-toolbar:has(.tb-questionnaire) .toolbar-group-end .tb-btn > span:not(.anticon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 
 @media (max-width: 1000px) {
   /* Toolbar: icons only (the name stays for screen readers and in the tooltip); the calculate button keeps its text */

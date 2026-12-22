@@ -97,6 +97,20 @@ export function readIntake(raw: unknown): Required<Pick<IntakeData, 'evidence' |
 /** The client was opened from the intake questionnaire */
 export const hasQuestionnaire = (raw: unknown): boolean => isObject(raw) && isObject(raw.questionnaire);
 
+/** Red flags of the questionnaire not yet settled in the form (same rule as backend questionnaire_status) */
+export function openRedFlags(input: {
+  intake?: unknown;
+  defendant_details?: { id_number?: string | null } | null;
+  employment_periods?: { start?: string | null; end?: string | null }[] | null;
+}): number {
+  const periods = input.employment_periods ?? [];
+  const settled: Record<string, boolean> = {
+    employer_id: !!input.defendant_details?.id_number?.trim(),
+    employment_period: periods.length > 0 && periods.every((p) => !!p.start && !!p.end),
+  };
+  return readIntake(input.intake)?.flags.filter((f) => f.severity === 'red' && !settled[f.type ?? '']).length ?? 0;
+}
+
 /** How many red flags (shown on the tab label) */
 export const redFlagCount = (raw: unknown): number =>
   readIntake(raw)?.flags.filter((f) => f.severity === 'red').length ?? 0;

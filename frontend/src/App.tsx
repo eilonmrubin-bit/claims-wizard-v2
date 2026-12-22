@@ -32,10 +32,7 @@ import { useFormProgress } from './hooks/useFormProgress';
 import { sectionHelp } from './helpTexts';
 import { useAutoSave } from './hooks/useAutoSave';
 import { useUndoRedo } from './hooks/useUndoRedo';
-import type {
-  SSOTInput,
-  PerDayShifts,
-} from './types';
+import type { SSOTInput, PerDayShifts } from './types';
 import { useCaseSession } from './app/useCaseSession';
 import ErrorBoundary from './app/ErrorBoundary';
 import { buildTheme } from './app/theme';
@@ -67,6 +64,8 @@ import RightsTogglesSection from './app/sections/RightsTogglesSection';
 import DeductionsSection from './app/sections/DeductionsSection';
 import JsonTab from './app/sections/JsonTab';
 import { intakeTabItem } from './app/intake/intakeTabItem';
+import { hasQuestionnaire, openRedFlags } from './app/intake/intake';
+import IntakeTab from './app/intake/IntakeTab';
 import QuestionnairePanel from './app/intake/QuestionnairePanel';
 import AppSearch from './search/AppSearch';
 
@@ -127,10 +126,7 @@ function App() {
   const [snapSelections, setSnapSelections] = useState<Record<string, number[]>>({});
 
   // Week-level clipboard for cyclic pattern copy/paste
-  const [copiedWeek, setCopiedWeek] = useState<{
-    workDays: number[];
-    perDay: Record<number, PerDayShifts>;
-  } | null>(null);
+  const [copiedWeek, setCopiedWeek] = useState<{ workDays: number[]; perDay: Record<number, PerDayShifts> } | null>(null);
 
   // View mode: 'home' is the start screen, 'list' shows case list, 'editor' shows the form
   const [viewMode, setViewModeRaw] = useState<'home' | 'list' | 'editor'>(() => cachedPreferences().start_screen);
@@ -188,8 +184,9 @@ function App() {
   const handleBackToList = () => { void session.handleLeaveEditor('list'); };
   const handleGoHome = () => { void session.handleLeaveEditor('home'); };
   // A failed recalculation leaves no results: the form comes back
-  const editorView: EditorView = viewMode === 'editor' && resultsOpen && (result || loading) ? 'results' : 'form';
-  const showEditorView = (v: EditorView) => { setResultsOpen(v === 'results'); window.scrollTo(0, 0); };
+  const editorView: EditorView = viewMode === 'editor' && resultsOpen && (result || loading) ? 'results'
+    : viewMode === 'editor' && editorTab === 'intake' && hasQuestionnaire(formData.intake) ? 'questionnaire' : 'form';
+  const showEditorView = (v: EditorView) => { setResultsOpen(v === 'results'); setEditorTab(v === 'questionnaire' ? 'intake' : 'form'); window.scrollTo(0, 0); };
   // From an error to its form section
   const goToSection = (key: string) => {
     setResultsOpen(false);
@@ -294,6 +291,7 @@ function App() {
           handleGoHome={handleGoHome}
           editorView={editorView}
           setEditorView={showEditorView}
+          questionnaire={hasQuestionnaire(formData.intake) ? { blocking: openRedFlags(formData) } : null}
           hasResult={!!result}
           resultsCurrent={resultsCurrent}
           handleCalculate={handleCalculate}
@@ -314,13 +312,13 @@ function App() {
           target={guideReq?.target}
           request={guideReq?.n ?? 0}
           backLabel={guideReq?.returnTo
-            ? guideReq.returnTo.closest('.ant-modal') ? 'חזרה' : editorView === 'results' ? 'חזרה לתוצאות' : 'חזרה לטופס'
+            ? guideReq.returnTo.closest('.ant-modal') ? 'חזרה' : editorView === 'results' ? 'חזרה לתוצאות' : editorView === 'questionnaire' ? 'חזרה לשאלון' : 'חזרה לטופס'
             : undefined}
           onClose={closeGuide}
           onGoHome={() => { setReferenceOpen(false); setGuideReq(null); if (viewMode === 'editor') handleGoHome(); else setViewMode('home'); }}
         />
         <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
-        <AppSearch screen={viewMode !== 'editor' ? 'guide' : editorView} inEditor={viewMode === 'editor'} hasResult={viewMode === 'editor' && !!result}
+        <AppSearch screen={viewMode !== 'editor' ? 'guide' : editorView === 'results' ? 'results' : 'form'} inEditor={viewMode === 'editor'} hasResult={viewMode === 'editor' && !!result}
           goToSection={goToSection} showResults={() => showEditorView('results')} closeGuide={closeGuide} />
         <CalcErrorsDialog onGo={goToSection} />
 
@@ -554,7 +552,7 @@ function App() {
                 <JsonTab {...sectionProps} />
               ),
             }]),
-            ...intakeTabItem(formData.intake, autoSave.caseId, lastSavedAt),
+            ...intakeTabItem(formData.intake),
           ]}
         />
 
@@ -568,6 +566,7 @@ function App() {
         </>
         )}
 
+        {editorView === 'questionnaire' && <IntakeTab intake={formData.intake} caseId={autoSave.caseId} savedAt={lastSavedAt} />}
         {viewMode === 'editor' && editorView === 'results' && (
         <>
         {/* Results display */}
@@ -589,7 +588,7 @@ function App() {
         )}
         </ErrorBoundary>
         </div>
-        {viewMode === 'editor' && editorView === 'form' && formData.intake?.questionnaire && <QuestionnairePanel caseId={autoSave.caseId} />}
+        {viewMode === 'editor' && editorView !== 'results' && hasQuestionnaire(formData.intake) && <QuestionnairePanel key={editorView} caseId={autoSave.caseId} />}
         </main>
         {modalHolder}
       </div>
