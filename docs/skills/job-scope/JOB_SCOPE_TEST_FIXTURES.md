@@ -41,3 +41,8 @@
 
 **Input:** full-time pattern; a holiday falls on a pattern work day (no shift that day).
 **Expected:** scope = 1.0 — the holiday keeps its pattern hours.
+
+## Test 9: Weekly Pattern Without a Whole Week
+
+**Input:** pattern Sun–Thu, 4.2 net hours a day (21 weekly), used only 02.06.2024 (Sunday) – 06.06.2024 (Thursday).
+**Expected:** weekly hours = 21, pattern scope = 0.5 (not 21 ÷ (5 ÷ 7) = 29.4 → 0.7); June: 5 × 0.5 / 30.

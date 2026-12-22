@@ -200,6 +200,7 @@
   "ltr_math": 2
  },
  "excel_appendix.py": {
+  "_no_green_triangles": 2,
   "_party": 1,
   "build_appendix": 2,
   "build_summary": 4,
@@ -273,7 +274,7 @@
   "sheet_vacation.base_expr": 3
  },
  "salary_sheet.py": {
-  "build_salary_sheet": 5,
+  "build_salary_sheet": 10,
   "calc_steps": 8
  }
 }

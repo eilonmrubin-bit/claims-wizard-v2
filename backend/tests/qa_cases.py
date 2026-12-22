@@ -248,6 +248,21 @@ def _night_case(start: str, end: str, **kw) -> dict:
     return c
 
 
+def _short_pattern_case(start: str, end: str, own_day: bool = False, **kw) -> dict:
+    """Half-time (21 weekly hours, 3,500 a month) from 1.1.2024; from `start` to `end`, the end of the
+    employment, the same hours an hour later (a second pattern)."""
+    c = _period_case("2024-01-01", end, wage=kw.pop("wage", 3500), **kw)
+    first = c["work_patterns"][0]
+    second = {**first, "id": "wp1", "start": start,
+              "default_shifts": [{"start_time": "09:00:00", "end_time": "13:12:00"}]}
+    if own_day:
+        second["per_day"] = {"0": {"shifts": [{"start_time": "09:00:00", "end_time": "13:42:00"}],
+                                   "breaks": [{"start_time": "11:00:00", "end_time": "11:30:00"}]}}
+    c["work_patterns"] = [{**first, "end": iso(date.fromisoformat(start) - timedelta(days=1)),
+                           "default_shifts": [{"start_time": "08:00:00", "end_time": "12:12:00"}]}, second]
+    return c
+
+
 # Real-case bugs and their neighbours. 21.12.2026: the pension cause counted months before the
 # 6-month waiting period ended (the age-21 date, from the birth year, fell before it), and the
 # vacation cause said 16 months for 14.6 months worked. Neighbours: the age date after the
@@ -380,4 +395,14 @@ REGRESSION_CASES: list[dict] = [
      "lodging_input": {"periods": [{"id": "l", "start": "2024-01-01", "end": "2024-04-30", "pattern_type": "monthly",
                                     "cycle_weeks": 1, "visit_groups": [{"id": "v", "nights_per_visit": 4, "count": 4}]}]}},
     _night_case("2017-01-01", "2024-01-31", name="last night of a month, limitation"),
+    # 22.12.2026: a weekly pattern with no whole calendar week had a distorted job scope (half-time
+    # for 5 days = 70%, and a wage completion that is not due). Neighbours: a whole week, two days,
+    # days without a work day, an employment of 5 days, own shifts and breaks per day, a daily wage
+    *(_short_pattern_case(a, b, name=f"short pattern {a} to {b}")
+      for a, b in (("2024-06-02", "2024-06-06"), ("2024-06-02", "2024-06-08"), ("2024-06-05", "2024-06-06"),
+                   ("2024-06-07", "2024-06-08"), ("2024-06-05", "2024-06-14"))),
+    _short_pattern_case("2024-06-02", "2024-06-06", wage=250, wage_type="daily", name="short pattern, daily wage"),
+    _short_pattern_case("2024-06-02", "2024-06-06", name="short pattern, own shifts and breaks", own_day=True),
+    {**_period_case("2024-06-02", "2024-06-06", wage=3500, name="short pattern, the whole employment"),
+     "work_patterns": _short_pattern_case("2024-06-02", "2024-06-06")["work_patterns"][1:]},
 ]
