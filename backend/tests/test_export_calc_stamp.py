@@ -7,7 +7,9 @@ input; when that is impossible the export is refused with a Hebrew message.
 
 from fastapi.testclient import TestClient
 
-from app.main import _calc_stamp, _export_ssot, app
+from app.api.exports import _export_ssot
+from app.calc_fingerprint import calc_stamp
+from app.main import app
 from tests.qa_cases import REGRESSION_CASES
 
 client = TestClient(app)
@@ -20,7 +22,7 @@ def _ssot() -> dict:
 
 
 def test_calculate_stamps_the_ssot():
-    assert _ssot()["calc_stamp"] == _calc_stamp()
+    assert _ssot()["calc_stamp"] == calc_stamp()
 
 
 def test_current_results_are_used_as_sent():
@@ -35,7 +37,7 @@ def test_results_of_another_calculation_are_recalculated():
              "claim_summary": {**s["claim_summary"], "total_after_deductions": "1"}}
     payload = {"ssot": stale}
     fresh = _export_ssot(payload)
-    assert fresh["calc_stamp"] == _calc_stamp()
+    assert fresh["calc_stamp"] == calc_stamp()
     assert fresh["claim_summary"]["total_after_deductions"] == s["claim_summary"]["total_after_deductions"]
     assert payload["ssot"] is fresh
 
@@ -43,7 +45,7 @@ def test_results_of_another_calculation_are_recalculated():
 def test_unstamped_results_are_recalculated():
     s = _ssot()
     s.pop("calc_stamp")
-    assert _export_ssot({"ssot": s})["calc_stamp"] == _calc_stamp()
+    assert _export_ssot({"ssot": s})["calc_stamp"] == calc_stamp()
 
 
 def test_results_that_cannot_be_recalculated_are_refused():
