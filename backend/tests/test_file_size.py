@@ -25,7 +25,6 @@ LEGACY = {
     "app/modules/salary_conversion.py": 700,
     "app/modules/severance.py": 750,
     "app/modules/vacation.py": 900,
-    "app/ssot.py": 1650,
     "app/utils/snapshots.py": 650,
     "app/utils/static_data.py": 750,
     "launcher.py": 700,
