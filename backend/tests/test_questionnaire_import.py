@@ -1,4 +1,4 @@
-"""Intake questionnaire (questionnaire/) → a new client (app/questionnaire_import.py).
+"""Intake questionnaire file in the Drive folder → a new client (app/questionnaire_*.py).
 
 The client is fictitious. Skill: docs/skills/intake-questionnaire/SKILL.md
 """
@@ -13,9 +13,9 @@ from fastapi.testclient import TestClient
 
 from app import case_transfer, cases
 from app.main import app
-from app.questionnaire_import import build_input, questionnaire_case, read_questionnaire
+from app.questionnaire_format import FormatError, by_id, check_answers, read_questionnaire
+from app.questionnaire_import import build_input
 
-QUESTIONS = Path(__file__).resolve().parents[2] / "questionnaire" / "questions.json"
 IMPORTER = Path(__file__).resolve().parents[1] / "app" / "questionnaire_import.py"
 
 ANSWERS = {
@@ -42,7 +42,7 @@ ANSWERS = {
 
 
 def message(answers: dict, lang: str = "ar") -> str:
-    """The WhatsApp message the questionnaire page builds (questionnaire/app.js)."""
+    """The text of the file the questionnaire saves."""
     payload = {"q": 1, "lang": lang, "staff": False, "at": "2025-10-05T08:00:00.000Z", "a": answers}
     token = base64.urlsafe_b64encode(json.dumps(payload, ensure_ascii=False).encode("utf-8")).decode().rstrip("=")
     return f"שאלון קליטה\nשם מלא: {answers.get('full_name', '')}\n\n#שאלון:{token}"
@@ -57,12 +57,9 @@ def cases_dir(tmp_path, monkeypatch):
 
 
 def test_every_question_is_handled_by_the_importer():
-    """The questionnaire and the wizard are one unit: no question the importer ignores."""
-    questions = json.loads(QUESTIONS.read_text(encoding="utf-8"))
+    """No question of the agreed format is ignored by the importer."""
     source = IMPORTER.read_text(encoding="utf-8")
-    ids = [q["id"] for s in questions["sections"] for q in s["questions"]]
-    assert len(ids) == len(set(ids))
-    missing = [i for i in ids if not re.search(rf'["\']{i}["\']', source)]
+    missing = [i for i in by_id() if not re.search(rf'["\']{i}["\']', source)]
     assert missing == []
 
 
@@ -77,14 +74,6 @@ def test_permit_deduction_is_flagged_as_unlawful_deduction():
     end = inp["employment_periods"][0]["end"][:7]
     assert inp["claim_document"]["permit_deduction"] == {"monthly_amount": 500, "start": "2022-07", "end": end}
     assert "permit_deduction" not in build_input(read_questionnaire(message(ANSWERS)))["claim_document"]
-
-
-def test_message_is_read_from_pasted_text_and_raw_json():
-    msg = message(ANSWERS)
-    assert read_questionnaire(msg)["a"]["full_name"] == ANSWERS["full_name"]
-    assert read_questionnaire(json.dumps({"q": 1, "a": {"full_name": "x"}}))["a"] == {"full_name": "x"}
-    assert read_questionnaire("סתם טקסט") is None
-    assert read_questionnaire("#שאלון:not-base64!!") is None
 
 
 def test_regular_path_fills_the_form():
@@ -139,28 +128,7 @@ def test_edge_cases_flag_instead_of_guessing():
     assert any("תושב ישראל" in f for f in flags)
 
 
-def test_import_saves_a_new_client_that_calculates():
-    result = case_transfer.import_case(message(ANSWERS))
-    assert result.status == "imported"
-    saved = json.loads(cases._case_path(result.case_id).read_text(encoding="utf-8"))
-    assert saved["input"]["intake"]["source"] == "questionnaire"
-    # A new client starts with this computer's defaults, saved in the client (user, 21.12.2026)
-    assert saved["input"]["claim_document"]["manual_items"]["notice_law"] == 15000
-    assert saved["input"]["personal_details"]["net_to_gross_method"] == "brackets"
-    # The same message again opens the same client
-    assert case_transfer.import_case(message(ANSWERS)).status == "exists"
-    inp = {**saved["input"], "district": "jerusalem", "filing_date": "2025-12-01"}
-    r = TestClient(app).post("/calculate", json=inp)
-    assert r.status_code == 200, r.text
-    assert r.json().get("success", True) is not False
-
-
-def test_not_a_questionnaire_is_refused():
-    assert questionnaire_case("{}") is None
-    assert case_transfer.import_case("שלום").status == "invalid"
-
-
-# ---- שאלונים חדשים: the synced Drive folder (app/questionnaire_inbox.py) ----
+# ---- the synced Drive folder (app/questionnaire_inbox.py) ----
 
 
 @pytest.fixture
@@ -182,7 +150,7 @@ def inbox(tmp_path, monkeypatch):
 
 def test_inbox_lists_new_questionnaires_and_marks_imported_ones(inbox):
     api = TestClient(app)
-    assert api.get("/questionnaires/inbox").json() == {"path": "", "exists": False, "items": []}
+    assert api.get("/questionnaires/inbox").json() == {"path": "", "exists": False, "items": [], "invalid": []}
     listed = api.put("/questionnaires/inbox", json={"path": str(inbox)}).json()
     assert listed["exists"] is True
     by_name = {i["name"]: i for i in listed["items"]}
@@ -190,7 +158,7 @@ def test_inbox_lists_new_questionnaires_and_marks_imported_ones(inbox):
     assert not any(i["in_wizard"] for i in listed["items"])
 
     first = by_name["פלוני אלמוני בן דוגמה"]
-    r = api.post("/questionnaires/inbox/import", json={"file": first["file"]}).json()
+    r = api.post("/cases/import", json={"questionnaire_file": first["file"]}).json()
     assert r["status"] == "imported"
     after = {i["name"]: i["in_wizard"] for i in api.get("/questionnaires/inbox").json()["items"]}
     assert after == {"פלוני אלמוני בן דוגמה": True, "לקוח אחר": False}
@@ -250,7 +218,7 @@ def test_inbox_refuses_files_outside_the_folder(inbox, tmp_path):
     api.put("/questionnaires/inbox", json={"path": str(inbox)})
     (tmp_path / "secret - שאלון קליטה.txt").write_text(message(ANSWERS), encoding="utf-8")
     for bad in ("../secret - שאלון קליטה.txt", "פלוני אלמוני 000000018/תז פלוני.jpg"):
-        r = api.post("/questionnaires/inbox/import", json={"file": bad}).json()
+        r = api.post("/cases/import", json={"questionnaire_file": bad}).json()
         assert r["status"] == "invalid"
 
 
@@ -273,9 +241,9 @@ def test_payslips_default_to_none():
     assert build_input({"q": 1, "a": {"work_permit": "with", "payslips": "received"}})["claim_document"]["payslips"] == "received"
 
 
-def test_handover_to_the_lawyer_is_listed_flagged_and_can_be_continued(inbox):
+def test_handover_to_the_lawyer_is_listed_and_flagged(inbox):
     """User 21.12.2026: the staffer hands a Hebrew-speaking client over to the lawyer through Drive;
-    the wizard lists it as "להמשך אצל חנוך", gives its text to the in-wizard questionnaire, and
+    the wizard lists it as "להמשך אצל חנוך", and
     the import keeps a flag."""
     payload = {"q": 1, "lang": "he", "staff": True, "at": "2026-12-21T08:00:00.000Z",
                "a": {"full_name": "לקוח מועבר"}, "missing": ["birth_year", "gender"], "handover": "lawyer"}
@@ -289,144 +257,9 @@ def test_handover_to_the_lawyer_is_listed_flagged_and_can_be_continued(inbox):
     moved = items["לקוח מועבר"]
     assert moved["handover"] is True and moved["missing"] == 2
     assert items["לקוח אחר"]["handover"] is False and items["לקוח אחר"]["missing"] == 0
-    assert api.get("/questionnaires/inbox/file", params={"file": moved["file"]}).json()["text"] == text
-    assert api.get("/questionnaires/inbox/file", params={"file": "../x - שאלון קליטה.txt"}).status_code == 400
+    assert moved["ready"] is False
     flags = [f["text"] for f in build_input(read_questionnaire(text))["intake"]["flags"]]
     assert any("להמשך הקליטה אצל חנוך" in f for f in flags)
-
-
-def test_wizard_questionnaire_page_is_the_embedded_staff_page():
-    html = TestClient(app).get("/questionnaires/page").json()["html"]
-    assert "window.QUESTIONNAIRE_EMBED = true" in html and "window.QUESTIONNAIRE_STAFF = true" in html
-    assert '<script src="app.js">' not in html and "questionnaire-import" in html
-    assert "</script>" not in html.split("window.QUESTIONNAIRE_DATA = ", 1)[1].split(";</script>", 1)[0]
-
-
-def test_send_questionnaire_to_a_client_on_whatsapp(tmp_path, monkeypatch):
-    """User 21.12.2026: from the wizard, send the questionnaire to a client's WhatsApp. The office
-    numbers stay in this computer's settings (never in the public repository)."""
-    from app import questionnaire_send, winpaths
-    monkeypatch.setenv("CLAIMS_WIZARD_HUB_DIR", str(tmp_path / "hub"))
-    monkeypatch.setattr(winpaths, "exports_dir", lambda: tmp_path / "docs")
-    monkeypatch.setattr(winpaths, "show_in_explorer", lambda p: True)
-    opened = []
-    monkeypatch.setattr(questionnaire_send.webbrowser, "open", opened.append)
-    up = {"ok": False}
-    monkeypatch.setattr(questionnaire_send, "page_is_up", lambda url: up["ok"])
-    assert questionnaire_send.international("059-1234567") == "970591234567"   # Palestinian network
-    assert questionnaire_send.international("050-1234567") == "972501234567"
-    assert questionnaire_send.international("+972 50 123 4567") == "972501234567"
-    assert questionnaire_send.international("123") == ""
-    api = TestClient(app)
-    assert api.post("/questionnaires/send", json={"phone": "0501234567"}).status_code == 400  # no office numbers yet
-    assert api.put("/questionnaires/send-settings", json={"send": [{"to": "12"}]}).status_code == 400
-    saved = api.put("/questionnaires/send-settings", json={"send": [{"to": "050-0000000", "ar": "نسرين"}, {"to": ""}]}).json()
-    assert saved == {"send": [{"to": "972500000000", "ar": "نسرين", "he": "نسرين"}],
-                     "page_url": questionnaire_send.DEFAULT_PAGE}
-
-    out = api.post("/questionnaires/send", json={"phone": "059-1234567"}).json()
-    # the web page does not answer (not published yet): the file is prepared instead of a dead link
-    assert out["link"] == "" and out["chat"].startswith("https://wa.me/970591234567?text=") and opened == [out["chat"]]
-    page = Path(out["file"]).read_text(encoding="utf-8")
-    assert '"to": "972500000000"' in page and "window.QUESTIONNAIRE_STAFF = true" not in page and '<html lang="ar"' in page
-
-    up["ok"] = True
-    api.put("/questionnaires/send-settings", json={"send": saved["send"], "page_url": "https://example.org/q/"})
-    out = api.post("/questionnaires/send", json={"phone": "0501234567"}).json()
-    assert out["file"] == "" and out["link"].startswith("https://example.org/q/?send=972500000000~")
-    assert "example.org" in out["chat"]
-    assert api.put("/questionnaires/send-settings", json={"page_url": "http://x"}).status_code == 400
-
-
-def test_staffer_update_status_file_and_request_to_complete(inbox, monkeypatch):
-    """User 21.12.2026 (approved plan): a newer questionnaire of a client already taken in is an
-    update the user approves answer by answer (his own edits stay); the wizard writes a status
-    file in the client's Drive folder; a request to complete reaches the staffer."""
-    from app import questionnaire_sync
-    api = TestClient(app)
-    api.put("/questionnaires/inbox", json={"path": str(inbox)})
-    item = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
-    case_id = api.post("/questionnaires/inbox/import", json={"file": item["file"]}).json()["case_id"]
-    status = inbox / "לקוח אחר" / questionnaire_sync.STATUS_FILE
-    assert "נקלט לאשף" in status.read_text(encoding="utf-8")
-    item = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
-    assert item["in_wizard"] and item["case_id"] == case_id and item["from_questionnaire"] and not item["update"]
-
-    # the user fixes something himself
-    loaded = cases.load_case(case_id)
-    own = loaded.input
-    own["claim_document"] = {**(own.get("claim_document") or {}), "plaintiff_residence": "תוקן ע\"י חנוך"}
-    cases.save_case(case_id, own)
-
-    # the staffer uploads a newer version: birth year added, residence added
-    (inbox / "לקוח אחר" / "לקוח אחר - שאלון קליטה.txt").write_text(
-        message({"full_name": "לקוח אחר", "birth_year": 1985, "residence": "שכם"}), encoding="utf-8")
-    item = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
-    assert item["update"] is True
-    changes = api.get("/questionnaires/inbox/changes", params={"file": item["file"]}).json()["changes"]
-    assert {c["id"] for c in changes} == {"birth_year", "residence"} and all(c["added"] for c in changes)
-
-    # only the birth year is approved: the residence the user typed stays
-    api.post("/questionnaires/inbox/update", json={"file": item["file"], "accept": ["birth_year"]})
-    after = cases.load_case(case_id).input
-    assert after["personal_details"]["birth_year"] == 1985
-    assert after["claim_document"]["plaintiff_residence"] == "תוקן ע\"י חנוך"
-    item = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
-    assert item["update"] is False                       # seen: not offered again
-    assert "עודכן מהשאלון" in status.read_text(encoding="utf-8")
-
-    # request to complete: kept on the client, in the status file, and a message her file reads
-    info = api.get("/questionnaires/ask-info", params={"case_id": case_id}).json()
-    assert any(i["id"] == "employer_name" for s in info["sections"] for i in s["items"])
-    monkeypatch.setattr("webbrowser.open", lambda url: True)
-    out = api.post("/questionnaires/ask", json={"case_id": case_id, "ids": ["employer_name"], "note": "דחוף",
-                                                "to": "050-0000000"}).json()
-    assert out["chat"].startswith("https://wa.me/972500000000?text=") and questionnaire_sync.TASK_MARK in out["text"]
-    text = status.read_text(encoding="utf-8")
-    assert "חנוך מבקש להשלים" in text and "הערה: דחוף" in text
-    assert api.get("/questionnaires/inbox").json()["items"]
-    assert next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")["asked"] == 1
-
-    # a claim exported for the client: the date goes to the status file
-    questionnaire_sync.claim_prepared(cases.load_case(case_id).input)
-    assert "כתב תביעה הוכן" in status.read_text(encoding="utf-8")
-
-
-def test_ready_stale_and_asleep_questionnaires(inbox):
-    """User 21.12.2026: signal a questionnaire ready for preparing the claim (no missing answer,
-    no red flag), warn about an incomplete one waiting long, and put one to sleep until the client
-    brings what is missing; new answers wake it."""
-    from app import questionnaire_sync
-    api = TestClient(app)
-    api.put("/questionnaires/inbox", json={"path": str(inbox)})
-    items = {i["name"]: i for i in api.get("/questionnaires/inbox").json()["items"]}
-    full, partial = items["פלוני אלמוני בן דוגמה"], items["לקוח אחר"]
-    assert full["ready"] is True and full["blocking"] == [] and not full["stale"]
-    assert partial["ready"] is False and partial["blocking"]          # no employer ID, no dates
-    assert partial["stale"] is True and partial["waiting_days"] >= 7  # completed 5.10.2025
-
-    out = api.post("/questionnaires/inbox/sleep", json={"file": partial["file"], "reason": "זיהוי הנתבע"}).json()
-    assert out["asleep"]["reason"] == "זיהוי הנתבע"
-    partial = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
-    assert partial["asleep"]["reason"] == "זיהוי הנתבע" and partial["stale"] is False
-    status = inbox / "לקוח אחר" / questionnaire_sync.STATUS_FILE
-    assert "מורדם באשף" in status.read_text(encoding="utf-8")
-
-    # the client brought the employer's ID: the questionnaire wakes by itself
-    (inbox / "לקוח אחר" / "לקוח אחר - שאלון קליטה.txt").write_text(
-        message({"full_name": "לקוח אחר", "employer_id": "510000000"}), encoding="utf-8")
-    partial = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
-    assert partial["asleep"] is None and partial["woke"] is True
-
-    api.post("/questionnaires/inbox/sleep", json={"file": partial["file"], "wake": True})
-    partial = next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == "לקוח אחר")
-    assert partial["asleep"] is None and partial["woke"] is False
-
-
-def test_staffer_sleep_in_her_file_is_shown():
-    from app.questionnaire_waiting import sleep_of
-    assert sleep_of("x.txt", {"a": {}, "sleep": {"at": "2026-12-21T10:00:00Z", "reason": "תלושים"}}) == {
-        "at": "2026-12-21", "reason": "תלושים", "by": "staff"}
 
 
 def test_intake_folder_is_found_without_settings(tmp_path, monkeypatch):
@@ -457,11 +290,10 @@ def test_new_client_details_are_proposed_and_confirmed(inbox):
     d = preview["details"]
     assert (d["first_name"], d["last_name"], d["id_number"]) == ("פלוני", "דוגמה", "000000018")
     assert d["defendant_name"] == "בנייה לדוגמה בע\"מ" and d["defendant_id"] == "510000000"
-    assert preview["existing_case_id"] is None and "#שאלון:" in preview["content"]
+    assert preview["existing_case_id"] is None
 
     corrected = {**d, "last_name": "בן דוגמה", "defendant_name": "בנייה לדוגמה 2020 בע\"מ"}
-    result = api.post("/cases/import", json={"content": preview["content"], "questionnaire_file": item["file"],
-                                             "details": corrected}).json()
+    result = api.post("/cases/import", json={"questionnaire_file": item["file"], "details": corrected}).json()
     saved = cases.load_case(result["case_id"]).input
     assert saved["personal_details"]["last_name"] == "בן דוגמה"
     assert saved["defendant_details"]["name"] == "בנייה לדוגמה 2020 בע\"מ"
@@ -500,3 +332,118 @@ def test_long_days_enter_the_low_side_and_the_claim_gets_the_full_version():
         inp = build_input(read_questionnaire(message(bad)))
         assert "hours_full_version" not in inp["claim_document"]
         assert inp["work_patterns"][0]["per_day"]["0"]["shifts"][0]["end_time"][:5] == "17:00"
+
+
+# ---- the format is enforced (the questionnaire is a separate project; user, 21.12.2026) ----
+
+
+@pytest.mark.parametrize("text, reason", [
+    ("סתם טקסט", "שורת הנתונים"),
+    ("#שאלון:not-base64!!", "פגומה"),
+    ('{"q": 1}', "בתבנית"),
+    ('{"q": 2, "a": {}}', "גרסת"),
+])
+def test_a_file_not_in_the_format_is_refused_with_the_reason(inbox, text, reason):
+    with pytest.raises(FormatError, match=reason):
+        read_questionnaire(text)
+    folder = inbox / "פגום"
+    folder.mkdir()
+    (folder / "פגום - שאלון קליטה.txt").write_text(text, encoding="utf-8")
+    api = TestClient(app)
+    listed = api.put("/questionnaires/inbox", json={"path": str(inbox)}).json()
+    assert len(listed["items"]) == 2 and len(listed["invalid"]) == 1 and reason in listed["invalid"][0]["reason"]
+    r = api.post("/cases/import", json={"questionnaire_file": listed["invalid"][0]["file"]}).json()
+    assert r["status"] == "invalid" and reason in r["message"]
+
+
+def test_the_fixture_answers_are_all_in_the_format():
+    assert check_answers(ANSWERS) == (ANSWERS, [])
+
+
+@pytest.mark.parametrize("qid, value", [
+    ("salary_amount", "400"), ("still_working", "false"), ("industry", "בנייה"), ("start_month", "03/2022"),
+    ("start_time", "6:30"), ("work_days", ["0"]), ("work_days", [7]), ("birth_year", True), ("full_name", 5),
+    ("no_such_question", "x"),
+])
+def test_an_answer_not_in_the_format_is_reported_and_not_entered(qid, value):
+    good, problems = check_answers({**ANSWERS, qid: value})
+    assert qid not in good and len(problems) == 1
+    flags = build_input({"q": 1, "a": {**ANSWERS, qid: value}})["intake"]["flags"]
+    assert [f["severity"] for f in flags if f["type"] == "questionnaire_format"] == ["yellow"]
+
+
+def test_a_questionnaire_is_taken_in_only_from_the_folder():
+    """No pasting or dropping a questionnaire: "לקוח חדש" reads the Drive folder only."""
+    r = TestClient(app).post("/cases/import", json={"content": message(ANSWERS)}).json()
+    assert r["status"] == "invalid"
+    assert case_transfer.import_case("שלום").status == "invalid"
+
+
+def test_a_client_from_the_folder_is_saved_and_calculates(inbox):
+    api = TestClient(app)
+    api.put("/questionnaires/inbox", json={"path": str(inbox)})
+    before = sorted(p.name for p in inbox.rglob("*"))
+    file = str(Path("פלוני אלמוני 000000018") / "פלוני אלמוני - שאלון קליטה.txt")
+    result = api.post("/cases/import", json={"questionnaire_file": file}).json()
+    assert result["status"] == "imported"
+    assert sorted(p.name for p in inbox.rglob("*")) == before      # nothing is written to the Drive folder
+    saved = cases.load_case(result["case_id"]).input
+    assert saved["intake"]["source"] == "questionnaire"
+    # A new client starts with this computer's defaults, saved in the client (user, 21.12.2026)
+    assert saved["claim_document"]["manual_items"]["notice_law"] == 15000
+    assert saved["personal_details"]["net_to_gross_method"] == "brackets"
+    r = api.post("/calculate", json={**saved, "district": "jerusalem", "filing_date": "2025-12-01"})
+    assert r.status_code == 200, r.text
+    assert r.json().get("success", True) is not False
+
+
+def _named(api, name):
+    return next(i for i in api.get("/questionnaires/inbox").json()["items"] if i["name"] == name)
+
+
+def test_update_from_the_staffer_changes_only_what_is_approved(inbox):
+    """User 21.12.2026: a newer questionnaire of a client already taken in is an update the user
+    approves answer by answer; his own edits stay."""
+    api = TestClient(app)
+    api.put("/questionnaires/inbox", json={"path": str(inbox)})
+    file = _named(api, "לקוח אחר")["file"]
+    case_id = api.post("/cases/import", json={"questionnaire_file": file}).json()["case_id"]
+    item = _named(api, "לקוח אחר")
+    assert item["in_wizard"] and not item["update"]
+
+    own = cases.load_case(case_id).input
+    own["claim_document"] = {**(own.get("claim_document") or {}), "plaintiff_residence": "תוקן ידנית"}
+    cases.save_case(case_id, own)
+
+    (inbox / "לקוח אחר" / "לקוח אחר - שאלון קליטה.txt").write_text(
+        message({"full_name": "לקוח אחר", "birth_year": 1985, "residence": "שכם"}), encoding="utf-8")
+    assert _named(api, "לקוח אחר")["update"] is True
+    changes = api.get("/questionnaires/inbox/changes", params={"file": file}).json()["changes"]
+    assert {c["id"] for c in changes} == {"birth_year", "residence"} and all(c["added"] for c in changes)
+
+    api.post("/questionnaires/inbox/update", json={"file": file, "accept": ["birth_year"]})
+    after = cases.load_case(case_id).input
+    assert after["personal_details"]["birth_year"] == 1985
+    assert after["claim_document"]["plaintiff_residence"] == "תוקן ידנית"
+    assert _named(api, "לקוח אחר")["update"] is False     # seen: not offered again
+
+
+def test_ready_waiting_long_and_put_to_sleep_by_the_staffer(inbox):
+    api = TestClient(app)
+    api.put("/questionnaires/inbox", json={"path": str(inbox)})
+    full, partial = _named(api, "פלוני אלמוני בן דוגמה"), _named(api, "לקוח אחר")
+    assert full["ready"] is True and full["blocking"] == [] and not full["stale"] and full["asleep"] is None
+    assert partial["ready"] is False and partial["blocking"]          # no employer ID, no dates
+    assert partial["stale"] is True and partial["waiting_days"] >= 7  # completed 5.10.2025
+    folder = inbox / "ישן"
+    folder.mkdir()
+    payload = {"q": 1, "at": "2025-10-05T08:00:00.000Z", "a": {**ANSWERS, "full_name": "לקוח ישן", "id_number": "111"},
+               "sleep": {"at": "2025-10-05T08:00:00.000Z", "reason": "תלושים"}}
+    (folder / "ישן - שאלון קליטה.txt").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    asleep = _named(api, "לקוח ישן")
+    # an answer that is not in the format: the claim is not ready to prepare
+    payload = {"q": 1, "a": {**ANSWERS, "full_name": "סכום כטקסט", "id_number": "222", "salary_amount": "400"}}
+    (folder / "x - שאלון קליטה.txt").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    bad = _named(api, "סכום כטקסט")
+    assert bad["ready"] is False and len(bad["bad_answers"]) == 1
+    assert asleep["asleep"] == "תלושים" and asleep["ready"] is False and asleep["stale"] is False

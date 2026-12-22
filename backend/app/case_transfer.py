@@ -131,20 +131,21 @@ def import_case(content: str, mode: str = "ask", questionnaire_file: str | None 
     """
     if len(content.encode("utf-8")) > MAX_IMPORT_BYTES:
         return ImportResult("invalid", message="הקובץ גדול מדי ואינו לקוח של אשף התביעות.")
-    data = _parse(content)
+    data = None if questionnaire_file else _parse(content)
+    if questionnaire_file:
+        # A questionnaire file in the Drive folder becomes a new client
+        from .preferences import seed_new_client
+        from .questionnaire_format import FormatError
+        from .questionnaire_import import apply_details, questionnaire_case
+        try:
+            data = questionnaire_case(content, questionnaire_file)
+        except FormatError as exc:
+            return ImportResult("invalid", message=str(exc))
+        # a new client: it starts with this computer's defaults (as one opened by "לקוח חדש")
+        seed_new_client(data["input"])
+        apply_details(data["input"], details or {})
     if data is None:
-        # An intake questionnaire (pasted WhatsApp message or its file) becomes a new client
-        from .questionnaire_import import questionnaire_case
-        data = questionnaire_case(content, questionnaire_file)
-        if data is not None:
-            # a new client: it starts with this computer's defaults (as one opened by "לקוח חדש")
-            from .preferences import seed_new_client
-            seed_new_client(data["input"])
-        if data is not None and details:
-            from .questionnaire_import import apply_details
-            apply_details(data["input"], details)
-    if data is None:
-        return ImportResult("invalid", message="הקובץ אינו לקוח של אשף התביעות או שאלון קליטה, או שהוא פגום.")
+        return ImportResult("invalid", message="הקובץ אינו לקוח של אשף התביעות, או שהוא פגום.")
 
     saved_with = cases.file_app_version(data)
     if saved_with > cases.parse_version(__version__):
