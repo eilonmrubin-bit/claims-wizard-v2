@@ -1,5 +1,4 @@
 {
- "claim_deductions.py": {},
  "claim_defendants.py": {
   "_owner_sections": 1,
   "header": 1,
@@ -14,7 +13,6 @@
   "Builder.case_facts": 1,
   "Builder.cross_refs": 2,
   "Builder.days_per_week": 6,
-  "Builder.deduction_section": 1,
   "Builder.delay_lines": 1,
   "Builder.exact_hourly": 5,
   "Builder.extra_rights": 11,
@@ -57,8 +55,6 @@
   "Builder.wage_basis": 5,
   "Ctx.__init__": 5,
   "Ctx.daily_salary": 2,
-  "Ctx.deduction_total": 2,
-  "Ctx.included": 1,
   "Ctx.prior_notice_days": 4,
   "Ctx.total": 1,
   "Ctx.worked_months": 3,
