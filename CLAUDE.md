@@ -74,6 +74,7 @@
 | מקורות משפטיים בתוצאות | `docs/skills/legal-sources/SKILL.md` |
 | השער: הגדרות המשרד, מאגר וחיפוש (למסכי האשף בלבד) | `docs/skills/hub/SKILL.md` |
 | שאלון קליטה (דף השאלון, שמירה בדרייב, קליטה לאשף) | `docs/skills/intake-questionnaire/SKILL.md` |
+| קליטה מכלי חיצוני (בוט הוואטסאפ): input.intake ודגלים מהלקוח | `docs/skills/intake-bot/SKILL.md` |
 | כתב התביעה: עיצוב, מספור, הפניות ונוסח לפי התיק | `docs/skills/claim-export/SKILL.md` |
 | תצהירים: עדות ראשית וגילוי מסמכים, נוסח בגוף ראשון, אימות | `docs/skills/affidavit/SKILL.md` |
 | שכבת ההצגה (שכבה 8): שורות, סה"כ ועובדות לכתב התביעה, לאקסל ולמסך | `docs/skills/presentation/SKILL.md` |
