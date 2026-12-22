@@ -36,6 +36,7 @@ _NOT_CALC = {
     "case_locks.py",
     "case_sync.py",
     "case_transfer.py",
+    "drive_clients.py",
     "cases.py",
     "matters.py",
     "preferences.py",

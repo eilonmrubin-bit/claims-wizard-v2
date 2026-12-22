@@ -81,7 +81,7 @@ export const ClaimExportButton: React.FC<Props> = ({ ssot: givenSsot, input: giv
       <Button type="primary" icon={<FileWordOutlined />} loading={busy} onClick={exportClaim}>
         הפק כתב תביעה
       </Button>
-      <ShowInFolderButton fileName={fileName} />
+      <ShowInFolderButton fileName={fileName} caseId={caseId} />
     </span>
   );
 };
