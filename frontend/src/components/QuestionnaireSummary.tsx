@@ -53,7 +53,7 @@ export default function QuestionnaireSummary({ file, onClose }: { file: string |
       open={!!file}
       title={data ? `סיכום השאלון: ${data.name}` : 'סיכום השאלון'}
       onCancel={onClose}
-      footer={<Button icon={<PrinterOutlined />} disabled={!data} onClick={print}>הדפסה</Button>}
+      footer={<Button icon={<PrinterOutlined />} disabled={!data} onClick={print}>הדפס</Button>}
       width={720}
       destroyOnClose
     >

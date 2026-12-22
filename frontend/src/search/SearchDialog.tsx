@@ -103,7 +103,7 @@ export default function SearchDialog({ initial, nav, screen, onClose }: Props) {
           />
           {sectionHelp.search && <HelpTip help={sectionHelp.search} />}
           <kbd className="search-kbd" aria-hidden="true">Esc</kbd>
-          <button type="button" className="search-close" aria-label="סגירת החיפוש" onClick={onClose}><CloseOutlined /></button>
+          <button type="button" className="search-close" aria-label="סגור את החיפוש" onClick={onClose}><CloseOutlined /></button>
         </div>
 
         {related.length > 0 && (

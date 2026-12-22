@@ -20,7 +20,7 @@ export function showError(text: string, { key = 'error', onClick }: { key?: stri
         {onClick
           ? <button type="button" className="toast-link" onClick={() => { close(); onClick(); }}>{text}</button>
           : <span>{text}</span>}
-        <button type="button" className="toast-close" aria-label="סגירת ההודעה" onClick={close}><CloseOutlined /></button>
+        <button type="button" className="toast-close" aria-label="סגור את ההודעה" onClick={close}><CloseOutlined /></button>
       </span>
     ),
   });

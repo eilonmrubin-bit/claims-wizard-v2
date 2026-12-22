@@ -23,7 +23,7 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 
 /**
  * The case input inside pasted JSON: a case input itself, or the `case_input` / `input` of an
- * exported file ("ייצוא כל נתוני החישוב" / .case file). A string describing the problem otherwise.
+ * exported file ("ייצא את כל נתוני החישוב" / .case file). A string describing the problem otherwise.
  */
 const extractCaseInput = (parsed: unknown): Record<string, unknown> | string => {
   if (!isObject(parsed)) return 'הקובץ אינו קובץ נתוני לקוח';

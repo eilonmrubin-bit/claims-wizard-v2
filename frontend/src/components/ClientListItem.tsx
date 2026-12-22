@@ -1,16 +1,16 @@
 /**
  * One client (לקוח) in the list: name, worker, defendants, last change, export buttons,
- * and its actions (send, matter, delete). Used on its own and inside a matter (MatterCard).
+ * and its actions (file to send, matter, delete). Used on its own and inside a matter (MatterCard).
  */
 import { Button, List, Space, Tooltip, Typography } from 'antd';
 import {
   CheckCircleFilled,
   ClockCircleOutlined,
   DeleteOutlined,
+  ExportOutlined,
   FolderAddOutlined,
   LaptopOutlined,
   LogoutOutlined,
-  SendOutlined,
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons';
@@ -67,9 +67,9 @@ export default function ClientListItem({
         }
       }}
       actions={[
-        <Button key="share" type="text" icon={<SendOutlined />} onKeyDown={stop}
+        <Button key="share" type="text" icon={<ExportOutlined />} onKeyDown={stop}
           onClick={(e) => { e.stopPropagation(); shareCase(item.case_id); }}>
-          שלח
+          שמור קובץ לשליחה
         </Button>,
         <Button key="matter" type="text" icon={inMatter ? <LogoutOutlined /> : <FolderAddOutlined />} onKeyDown={stop}
           onClick={(e) => { e.stopPropagation(); onMatter(); }}>

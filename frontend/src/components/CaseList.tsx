@@ -279,7 +279,7 @@ const CaseList: React.FC<CaseListProps> = ({
             </Title>
             <Space wrap>
               <Button icon={<FolderOpenOutlined />} onClick={() => pickAndImportCase(handleSelectCase)}>
-                פתיחת לקוח מקובץ
+                פתח לקוח מקובץ
               </Button>
               <Button icon={<FileSearchOutlined />} onClick={() => setLibrarySearch(true)}>חיפוש במאגר</Button>
               {syncOn && <SyncButton onDone={() => loadCases()} />}

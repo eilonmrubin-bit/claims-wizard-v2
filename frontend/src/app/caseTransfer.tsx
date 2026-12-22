@@ -65,7 +65,7 @@ export async function importCase(source: ImportSource, onOpen: (caseId: string) 
       const modal = Modal.confirm({
         title: 'הלקוח כבר קיים אצלך, עם נתונים אחרים',
         content: `${shownName(result.case_name)} נמצא כבר ברשימת הלקוחות, והקובץ שהתקבל שונה ממנו. מה לעשות?`,
-        okText: 'לשמור את שניהם',
+        okText: 'שמור את שניהם',
         cancelText: 'ביטול',
         onOk: () => importCase(source, onOpen, 'copy'),
         footer: (_, { OkBtn, CancelBtn }) => (
@@ -78,7 +78,7 @@ export async function importCase(source: ImportSource, onOpen: (caseId: string) 
                 importCase(source, onOpen, 'replace');
               }}
             >
-              להחליף את הקיים
+              החלף את הקיים
             </Button>
             <OkBtn />
           </>

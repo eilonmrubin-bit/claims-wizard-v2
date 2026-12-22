@@ -54,7 +54,7 @@ export default function OfficeSettings({ Row }: { Row: SettingsRow }) {
           ))}
         </ul>
         <Button icon={<PlusOutlined />} onClick={() => setOffice({ ...office, lawyers: [...lawyers, { name: '', license: '' }] })}>
-          הוספת עורך דין
+          הוסף עורך דין
         </Button>
       </Row>
     </>

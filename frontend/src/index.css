@@ -675,18 +675,18 @@ body {
 }
 
 /* ============================================================================
-   Paper form — ruled fields
+   Paper form — ruled fields. One look everywhere: in the form, in dialogs and in popovers
    ============================================================================ */
 
-.app-content .ant-input,
-.app-content .ant-input-number,
-.app-content .ant-picker,
-.app-content .ant-select:not(.ant-select-customize-input) .ant-select-selector,
-.app-content .ant-select-outlined .ant-select-selector,
-.app-content .ant-input-affix-wrapper,
-.app-content .ant-input-outlined,
-.app-content .ant-input-number-outlined,
-.app-content .ant-picker-outlined {
+:is(.app-content, .ant-modal, .ant-popover) .ant-input,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-number,
+:is(.app-content, .ant-modal, .ant-popover) .ant-picker,
+:is(.app-content, .ant-modal, .ant-popover) .ant-select:not(.ant-select-customize-input) .ant-select-selector,
+:is(.app-content, .ant-modal, .ant-popover) .ant-select-outlined .ant-select-selector,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-affix-wrapper,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-outlined,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-number-outlined,
+:is(.app-content, .ant-modal, .ant-popover) .ant-picker-outlined {
   border-radius: 0 !important;
   border-width: 0 0 1px 0 !important;
   border-style: solid !important;
@@ -696,21 +696,21 @@ body {
 }
 
 /* Error and warning states must stay visible through the ruled-field look */
-.app-content .ant-input-status-error,
-.app-content .ant-input-affix-wrapper-status-error,
-.app-content .ant-input-number-status-error,
-.app-content .ant-picker-status-error,
-.app-content .ant-select-status-error {
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-status-error,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-affix-wrapper-status-error,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-number-status-error,
+:is(.app-content, .ant-modal, .ant-popover) .ant-picker-status-error,
+:is(.app-content, .ant-modal, .ant-popover) .ant-select-status-error {
   border-color: var(--c-danger) !important;
   border-bottom-width: 2px !important;
   background: var(--c-danger-bg) !important;
 }
 
-.app-content .ant-input-status-warning,
-.app-content .ant-input-affix-wrapper-status-warning,
-.app-content .ant-input-number-status-warning,
-.app-content .ant-picker-status-warning,
-.app-content .ant-select-status-warning {
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-status-warning,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-affix-wrapper-status-warning,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-number-status-warning,
+:is(.app-content, .ant-modal, .ant-popover) .ant-picker-status-warning,
+:is(.app-content, .ant-modal, .ant-popover) .ant-select-status-warning {
   border-color: var(--c-warn) !important;
   border-bottom-width: 2px !important;
 }
@@ -723,7 +723,7 @@ body {
 }
 
 /* antd v6 select root element carries the outline itself */
-.app-content .ant-select.ant-select-outlined {
+:is(.app-content, .ant-modal, .ant-popover) .ant-select.ant-select-outlined {
   border-radius: 0 !important;
   border-width: 0 0 1px 0 !important;
   border-color: var(--paper-rule) !important;
@@ -731,20 +731,20 @@ body {
   box-shadow: none !important;
 }
 
-.app-content .ant-select.ant-select-outlined .ant-select-selector {
+:is(.app-content, .ant-modal, .ant-popover) .ant-select.ant-select-outlined .ant-select-selector {
   border: none !important;
   background: transparent !important;
 }
 
 /* Inputs nested inside affix/number wrappers must not double the rule */
-.app-content .ant-input-affix-wrapper .ant-input,
-.app-content .ant-input-number .ant-input-number-input,
-.app-content .ant-picker .ant-picker-input > input {
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-affix-wrapper .ant-input,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-number .ant-input-number-input,
+:is(.app-content, .ant-modal, .ant-popover) .ant-picker .ant-picker-input > input {
   border: none !important;
   background: transparent !important;
 }
 
-.app-content textarea.ant-input {
+:is(.app-content, .ant-modal, .ant-popover) textarea.ant-input {
   border: 1px solid var(--paper-rule-soft) !important;
   background: var(--c-surface) !important;
   background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 25px, var(--c-border) 25px, var(--c-border) 26px) !important;
@@ -752,38 +752,44 @@ body {
   line-height: 26px;
 }
 
-.app-content .ant-input:hover,
-.app-content .ant-input-number:hover,
-.app-content .ant-picker:hover,
-.app-content .ant-select.ant-select-outlined:hover,
-.app-content .ant-input-affix-wrapper:hover {
+:is(.app-content, .ant-modal, .ant-popover) .ant-input:hover,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-number:hover,
+:is(.app-content, .ant-modal, .ant-popover) .ant-picker:hover,
+:is(.app-content, .ant-modal, .ant-popover) .ant-select.ant-select-outlined:hover,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-affix-wrapper:hover {
   background: var(--word-blue-pale) !important;
 }
 
-.app-content .ant-input:focus,
-.app-content .ant-input-focused,
-.app-content .ant-input-number-focused,
-.app-content .ant-picker-focused,
-.app-content .ant-select-focused.ant-select-outlined,
-.app-content .ant-input-affix-wrapper-focused,
-.app-content .ant-input-number:focus-within {
+:is(.app-content, .ant-modal, .ant-popover) .ant-input:focus,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-focused,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-number-focused,
+:is(.app-content, .ant-modal, .ant-popover) .ant-picker-focused,
+:is(.app-content, .ant-modal, .ant-popover) .ant-select-focused.ant-select-outlined,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-affix-wrapper-focused,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-number:focus-within {
   background: var(--c-focus-bg) !important;
   border-bottom: 2px solid var(--word-blue) !important;
 }
 
-.app-content .ant-input-disabled,
-.app-content .ant-input-number-disabled,
-.app-content .ant-picker-disabled,
-.app-content .ant-select-disabled.ant-select-outlined {
+/* The wrapper already shows the focus */
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-affix-wrapper .ant-input:focus {
+  border: none !important;
+  background: transparent !important;
+}
+
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-disabled,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-number-disabled,
+:is(.app-content, .ant-modal, .ant-popover) .ant-picker-disabled,
+:is(.app-content, .ant-modal, .ant-popover) .ant-select-disabled.ant-select-outlined {
   background: var(--c-surface-2) !important;
   border-bottom-style: dotted !important;
   color: var(--c-text-2) !important;
 }
 
 /* ₪ addons look like a printed suffix */
-.app-content .ant-input-number-group-addon,
-.app-content .ant-input-group-addon,
-.app-content .ant-space-addon {
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-number-group-addon,
+:is(.app-content, .ant-modal, .ant-popover) .ant-input-group-addon,
+:is(.app-content, .ant-modal, .ant-popover) .ant-space-addon {
   background: transparent !important;
   border: none !important;
   border-bottom: 1px solid var(--paper-rule) !important;
@@ -793,16 +799,16 @@ body {
 }
 
 /* Checkboxes & radios: square, ink-black */
-.app-content .ant-checkbox-inner,
-.app-content .ant-radio-inner {
+:is(.app-content, .ant-modal, .ant-popover) .ant-checkbox-inner,
+:is(.app-content, .ant-modal, .ant-popover) .ant-radio-inner {
   border-color: var(--paper-rule) !important;
 }
 
-.app-content .ant-checkbox-inner {
+:is(.app-content, .ant-modal, .ant-popover) .ant-checkbox-inner {
   border-radius: 0 !important;
 }
 
-.app-content .ant-radio-button-wrapper {
+:is(.app-content, .ant-modal, .ant-popover) .ant-radio-button-wrapper {
   border-radius: 0 !important;
   font-family: var(--doc-font);
 }
@@ -823,6 +829,21 @@ body {
 .ant-segmented .ant-segmented-thumb {
   background: var(--word-blue) !important;
 }
+/* Segmented and the pattern-type row look like the Radio.Button row: joined outlined boxes, no grey track */
+.ant-segmented {
+  padding: 0;
+  border-radius: 0;
+  background: transparent !important;
+  font-family: var(--doc-font);
+}
+.ant-segmented .ant-segmented-item {
+  border: 1px solid var(--paper-rule);
+  border-radius: 0;
+  background: var(--c-surface);
+}
+.ant-segmented .ant-segmented-item:not(:first-child) { margin-inline-start: -1px; }
+.ant-segmented .ant-segmented-item-selected { z-index: 1; }
+.ant-segmented .ant-segmented-thumb { border-radius: 0; }
 .ant-radio-button-wrapper:not(.ant-radio-button-wrapper-checked):not(.ant-radio-button-wrapper-disabled) {
   color: var(--c-text-2);
 }
@@ -1746,40 +1767,31 @@ html.theme-switching *::after {
   flex-wrap: wrap;
 }
 
-.ptp-segmented {
-  display: inline-flex;
-  padding: 3px;
-  gap: 2px;
-  background: var(--c-surface-2);
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-}
+.ptp-segmented { display: inline-flex; }
 
 .ptp-seg {
-  font-family: var(--ui-font);
-  font-size: 14px;
+  font-family: var(--doc-font);
+  font-size: 16px;
   min-width: 84px;
   height: 32px;
   padding: 0 14px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--c-text);
+  border: 1px solid var(--paper-rule);
+  background: var(--c-surface);
+  color: var(--c-text-2);
   cursor: pointer;
-  transition: background 0.12s, color 0.12s, box-shadow 0.12s;
 }
 
-.ptp-seg:hover:not(.selected) {
-  background: var(--c-accent-bg);
-}
+.ptp-seg:not(:first-child) { margin-inline-start: -1px; }
+.ptp-seg:hover:not(.selected) { color: var(--word-blue); }
 
 .ptp-seg.selected {
-  background: var(--c-surface);
-  color: var(--c-accent);
+  z-index: 1;
+  background: var(--word-blue);
+  border-color: var(--word-blue-dark);
+  color: #FFFFFF;
   font-weight: 700;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  box-shadow: inset 0 -3px 0 var(--c-accent);
 }
-
 
 .help-popover-wide {
   max-width: 420px;
@@ -3569,6 +3581,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 
   .ant-radio-button-wrapper-checked,
   .ant-segmented .ant-segmented-item-selected,
+  .ptp-seg.selected,
   .form-nav-step.current,
   .tb-toggle.is-on,
   .set-nav-item.is-active,

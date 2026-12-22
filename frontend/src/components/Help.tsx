@@ -127,7 +127,7 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
       title={
         <div className="help-title">
           <span>{help.title}</span>
-          <button type="button" className="help-close" aria-label="סגור הסבר" onClick={close}>
+          <button type="button" className="help-close" aria-label="סגור את ההסבר" onClick={close}>
             <CloseOutlined />
           </button>
         </div>
