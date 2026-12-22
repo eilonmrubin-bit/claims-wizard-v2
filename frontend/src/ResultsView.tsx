@@ -44,6 +44,7 @@ import { limitationReason, plainReason } from './results/whyNot';
 import { usePreferences } from './preferences';
 import { EmploymentDetails } from './results/EmploymentDetails';
 import { DETAILED_EXCEL, ExcelExportButton } from './results/ExcelExportButton';
+import { AffidavitExportButton } from './results/AffidavitExportButton';
 import { ClaimExportButton } from './results/ClaimExportButton';
 import { SectionLabel } from './results/SectionLabel';
 import { LegalIndustryContext } from './legal/legalHelp';
@@ -342,6 +343,13 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
       {claim_summary && !alternative && (
         <div className="export-buttons" style={{ marginBottom: 24 }}>
           <ClaimExportButton
+            ssot={ssot}
+            input={input}
+            caseId={caseId}
+            workerName={claim_summary.employment_summary?.worker_name}
+            defendantName={claim_summary.employment_summary?.defendant_name}
+          />
+          <AffidavitExportButton
             ssot={ssot}
             input={input}
             caseId={caseId}

@@ -18,6 +18,7 @@ export default function MatterCard({
   onRename,
   onUngroup,
   exportSource,
+  computers,
 }: {
   matter: Matter;
   /** The matter's clients to show (all, or those found by the search) */
@@ -29,6 +30,8 @@ export default function MatterCard({
   onRename: () => void;
   onUngroup: () => void;
   exportSource: (id: string) => Promise<CaseExportSource | null>;
+  /** Clients kept in two versions: case_id → the computer it was written on */
+  computers: Map<string, string>;
 }) {
   const n = matter.client_ids.length;
   return (
@@ -55,6 +58,7 @@ export default function MatterCard({
             <ClientListItem
               item={item}
               inMatter
+              computer={computers.get(item.case_id)}
               onOpen={() => onOpenClient(item.case_id)}
               onDelete={() => onDeleteClient(item)}
               onMatter={() => onRemoveClient(item.case_id)}

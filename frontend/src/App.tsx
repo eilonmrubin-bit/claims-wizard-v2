@@ -265,7 +265,7 @@ function App() {
   };
 
   return (
-    <ConfigProvider direction="rtl" locale={heIL} theme={antdTheme} modal={{ closable: { 'aria-label': 'סגירה' } }}>
+    <ConfigProvider direction="rtl" locale={heIL} theme={antdTheme} modal={{ centered: true, closable: { 'aria-label': 'סגירה' } }}>
       <AntdDarkVars motion={motionOn} />
       <div className="app-container">
         {/* Loading overlay */}

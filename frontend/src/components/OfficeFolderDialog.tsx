@@ -3,9 +3,8 @@ import { Input, Modal, message } from 'antd';
 import type { InputRef } from 'antd';
 
 /** On a laptop: where the office's shared clients folder is, as seen from the office network.
- *  Mounted only while open, so it starts from the saved value each time.
- *  It turns on the button "העברה למערכת הראשית" in the clients list. Empty = no button. */
-export default function MainSystemDialog({ open, current, onClose, onChanged }: {
+ *  Mounted only while open, so it starts from the saved value each time. Empty = no sync. */
+export default function OfficeFolderDialog({ open, current, onClose, onChanged }: {
   open: boolean;
   current: string;
   onClose: () => void;
@@ -29,14 +28,14 @@ export default function MainSystemDialog({ open, current, onClose, onChanged }: 
   };
 
   return (
-    <Modal open={open} title="תיקיית המערכת הראשית" okText="שמור" cancelText="ביטול" onOk={submit} onCancel={onClose} destroyOnHidden
+    <Modal open={open} title="תיקיית המשרד" okText="שמור" cancelText="ביטול" onOk={submit} onCancel={onClose} destroyOnHidden
       afterOpenChange={(shown) => { if (shown) pathRef.current?.focus({ cursor: 'all' }); }}>
       <Input
         dir="ltr"
         value={path}
         onChange={(e) => setPath(e.target.value)}
         placeholder="\\שם-המחשב\תיקייה\אשף התביעות"
-        aria-label="מיקום תיקיית המערכת הראשית"
+        aria-label="מיקום תיקיית המשרד"
         onPressEnter={submit}
         ref={pathRef}
       />

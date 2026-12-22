@@ -134,7 +134,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
   return (
     <>
       <Row gutter={16} className="wrap-row">
-        <Col span={6}>
+        <Col span={5}>
           <Field label="בית הדין (עיר)">
             <Input
               value={doc.court_city || ''}
@@ -144,19 +144,29 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
             />
           </Field>
         </Col>
-        <Col span={6}>
+        <Col span={5}>
           <Field label="מספר תיק">
             <Input value={doc.case_number || ''} onChange={setText('case_number')} placeholder="ריק עד הגשה" className="bidi-auto" />
           </Field>
         </Col>
-        <Col span={6}>
+        <Col span={5}>
           <Field label="תפקיד העובד">
             <Input value={doc.job_title || ''} onChange={setText('job_title')} placeholder="למשל: מאבטח" className="bidi-auto" />
           </Field>
         </Col>
-        <Col span={6}>
+        <Col span={5}>
           <Field label="מקום מגורים של העובד">
             <Input value={doc.plaintiff_residence || ''} onChange={setText('plaintiff_residence')} placeholder="יישוב" className="bidi-auto" />
+          </Field>
+        </Col>
+        <Col span={4}>
+          <Field label={<HelpLabel text="שפת העובד" help={fieldHelp.claimDeponentLanguage} />}>
+            <Radio.Group
+              value={doc.deponent_language}
+              onChange={(e) => updateNestedField('claim_document', 'deponent_language', e.target.value)}
+              optionType="button"
+              options={[{ value: 'arabic', label: 'ערבית' }, { value: 'hebrew', label: 'עברית' }]}
+            />
           </Field>
         </Col>
       </Row>

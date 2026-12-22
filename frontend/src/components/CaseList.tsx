@@ -19,6 +19,8 @@ import ClientListItem from './ClientListItem';
 import NewClaimDialog from './NewClaimDialog';
 import LibrarySearchDialog from '../hub/LibrarySearchDialog';
 import SyncButton from './SyncButton';
+import { explainNewVersions, fetchVersionGroups, versionComputers } from './clientVersions';
+import { fetchSyncSettings } from './officeSync';
 import MatterCard from './MatterCard';
 import { caseTitle, matterTitle, type CaseListItem, type Matter } from './clientList';
 import MatterDialog, { type MatterDialogState } from './MatterDialog';
@@ -63,6 +65,8 @@ const CaseList: React.FC<CaseListProps> = ({
 }) => {
   const [cases, setCases] = useState<CaseListItem[]>([]);
   const [matters, setMatters] = useState<Matter[]>([]);
+  const [computers, setComputers] = useState<Map<string, string>>(new Map());
+  const [syncOn, setSyncOn] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [librarySearch, setLibrarySearch] = useState(false);
@@ -93,6 +97,7 @@ const CaseList: React.FC<CaseListProps> = ({
   useEffect(() => {
     window.scrollTo(0, 0);
     loadCases();
+    fetchSyncSettings().then((s) => setSyncOn(!!s.main && s.available)).catch(() => undefined);
     return () => window.clearTimeout(searchTimer.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once on mount
   }, []);
@@ -104,7 +109,7 @@ const CaseList: React.FC<CaseListProps> = ({
     setLoading(true);
     try {
       const url = query.trim() ? `/cases/search?q=${encodeURIComponent(query.trim())}` : '/cases/list';
-      const [response, mattersResponse] = await Promise.all([fetch(url), fetch('/matters')]);
+      const [response, mattersResponse, versions] = await Promise.all([fetch(url), fetch('/matters'), fetchVersionGroups()]);
       if (response.status === 503) {
         const detail = (await response.json().catch(() => ({}))).detail;
         throw new FolderError(typeof detail === 'string' ? detail : 'תיקיית הלקוחות לא זמינה.');
@@ -115,6 +120,8 @@ const CaseList: React.FC<CaseListProps> = ({
       if (seq !== requestSeq.current) return;
       setCases(data.cases || []);
       setMatters(mattersData.matters || []);
+      setComputers(versionComputers(versions));
+      explainNewVersions(versions, data.cases || []);
       setLoadError(null);
     } catch (err) {
       if (seq !== requestSeq.current) return;
@@ -241,12 +248,20 @@ const CaseList: React.FC<CaseListProps> = ({
   }, [q, matters]);
   const allById = new Map(allCases.map((c) => [c.case_id, c]));
 
+  // Two versions of one client have the same name: say which one is being deleted
+  const askDelete = (item: CaseListItem) => {
+    const computer = computers.get(item.case_id);
+    const name = caseTitle(item);
+    setDeleteModal({ visible: true, caseId: item.case_id, caseName: computer ? `${name} (נכתב במחשב ${computer})` : name });
+  };
+
   const renderClient = (item: CaseListItem) => (
     <ClientListItem
       item={item}
       inMatter={false}
+      computer={computers.get(item.case_id)}
       onOpen={() => handleSelectCase(item.case_id)}
-      onDelete={() => setDeleteModal({ visible: true, caseId: item.case_id, caseName: caseTitle(item) })}
+      onDelete={() => askDelete(item)}
       onMatter={() => setDialog({ kind: 'add', caseId: item.case_id, clientName: caseTitle(item) })}
       exportSource={() => exportSource(item.case_id)}
     />
@@ -267,7 +282,7 @@ const CaseList: React.FC<CaseListProps> = ({
                 פתיחת לקוח מקובץ
               </Button>
               <Button icon={<FileSearchOutlined />} onClick={() => setLibrarySearch(true)}>חיפוש במאגר</Button>
-              <SyncButton onDone={() => loadCases()} />
+              {syncOn && <SyncButton onDone={() => loadCases()} />}
               <Button icon={<FolderAddOutlined />} onClick={() => setDialog({ kind: 'new' })}>
                 תיק חדש
               </Button>
@@ -320,12 +335,13 @@ const CaseList: React.FC<CaseListProps> = ({
                   ? m.client_ids.map((id) => byId.get(id) ?? allById.get(id)).filter((c): c is CaseListItem => !!c)
                   : clients}
                 onOpenClient={handleSelectCase}
-                onDeleteClient={(item) => setDeleteModal({ visible: true, caseId: item.case_id, caseName: caseTitle(item) })}
+                onDeleteClient={(item) => askDelete(item)}
                 onRemoveClient={removeFromMatter}
                 onNewClient={() => guarded(() => onNewClientInMatter(m.id))}
                 onRename={() => setDialog({ kind: 'rename', matter: m })}
                 onUngroup={() => ungroup(m)}
                 exportSource={exportSource}
+                computers={computers}
               />
             ))}
             {loose.length > 0 && <List dataSource={loose} renderItem={renderClient} />}

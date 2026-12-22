@@ -18,6 +18,7 @@ import shutil
 import tempfile
 import threading
 import uuid
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -172,10 +173,24 @@ def _read_matters(path: Path) -> list[dict[str, Any]]:
     return [m for m in items or [] if isinstance(m, dict) and isinstance(m.get("id"), str)]
 
 
-def _merge_matters(source: Path, target: Path) -> None:
+def _matters_readable(path: Path) -> bool:
+    """False when the file is there but damaged: writing over it would lose its matters."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and isinstance(data.get("matters"), list)
+
+
+def _merge_matters(source: Path, target: Path) -> bool:
+    """Add source's matters to target's. False = target is damaged and was not touched."""
+    if not _matters_readable(target):
+        return False
     incoming = _read_matters(source)
     if not incoming:
-        return
+        return True
     existing = _read_matters(target)
     by_id = {m["id"]: m for m in existing}
     placed = {c for m in existing for c in m.get("client_ids") or []}
@@ -187,9 +202,27 @@ def _merge_matters(source: Path, target: Path) -> None:
             existing.append({**m, "client_ids": new_clients})
         else:
             mine["client_ids"] = list(mine.get("client_ids") or []) + new_clients
+    _write_matters(target, existing)
+    return True
+
+
+def _write_matters(target: Path, matters: list[dict[str, Any]]) -> None:
     tmp = target.with_name(f"matters.{uuid.uuid4().hex}.tmp")
-    tmp.write_text(json.dumps({"format": 1, "matters": existing}, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.write_text(json.dumps({"format": 1, "matters": matters}, ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(tmp, target)
+
+
+def group_with(target: Path, case_id: str, new_id: str, name: str) -> None:
+    """Put a new client in the matter of an existing one (a new matter when it has none)."""
+    matters = _read_matters(target)
+    for m in matters:
+        if case_id in (m.get("client_ids") or []):
+            m["client_ids"].append(new_id)
+            break
+    else:
+        matters.append({"id": uuid.uuid4().hex, "name": name, "client_ids": [case_id, new_id],
+                        "created_at": datetime.now().isoformat()})
+    _write_matters(target, matters)
 
 
 def choose(path_text: str | None, copy_existing: bool) -> dict[str, Any]:
