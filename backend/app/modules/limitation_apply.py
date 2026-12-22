@@ -11,18 +11,15 @@ pipeline.py writes them into the SSOT. Moved here from run_full_pipeline (user, 
 from __future__ import annotations
 
 import copy
-from calendar import monthrange
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
 from ..ssot import (
-    Duration,
     FreezePeriodApplied,
     LimitationResults,
     LimitationWindow as SSOTLimitationWindow,
     MonthFraction,
-    PartialMonth,
     RightLimitationResult,
     SeveranceLimitationType,
     TimelineSummary,
@@ -39,11 +36,9 @@ from .limitation import (
     compute_effective_window,
     compute_limitation_window,
     compute_month_fractions,
-    employed_days_between,
-    filter_monthly_results,
-    filter_period_by_window,
 )
-from .vacation import apply_used_days
+from .limitation_scope import Scope, filter_monthly_right
+from .limitation_yearly import limit_holidays, limit_recreation, limit_vacation
 from .wage_delay import compute_wage_delay, permit_deduction_months
 
 
@@ -53,42 +48,6 @@ class LimitationOutput:
     holidays: object = None    # HolidaysResult with claimable_claim per year
     recreation: object = None  # RecreationResult with claimable_fraction/value per year
     vacation: object = None    # VacationResult with claimable_fraction and used days per year
-
-
-def _partial_months(details, units: dict | None = None) -> list[PartialMonth] | None:
-    """Months cut by the limitation window (0 < fraction < 1), for display (SSOT per_right.partial_months)."""
-    months = [
-        PartialMonth(
-            month=month,
-            full_amount=f.full_amount,
-            fraction=f.fraction,
-            claimable_amount=f.claimable_amount,
-            claimable_units=(units or {}).get(month),
-        )
-        for month, f in details
-        if Decimal("0") < f.fraction < Decimal("1")
-    ]
-    return months or None
-
-
-def _whole_units(details, units_by_month: dict) -> tuple[Decimal, dict]:
-    """Travel days / lodging nights in a month cut by the limitation window: the month's
-    count × the fraction inside the window, rounded DOWN to whole days, × the month's rate
-    (user decision 10.12.2026: no fractional days in the claim). Updates the details in
-    place; returns the new claimable total and the claimed units of each cut month."""
-    import math
-    total = Decimal("0")
-    claimed: dict = {}
-    for month, f in details:
-        n = Decimal(str(units_by_month.get(month) or 0))
-        if Decimal("0") < f.fraction < Decimal("1") and n > 0:
-            whole = Decimal(math.floor(n * f.fraction))
-            f.claimable_amount = f.full_amount / n * whole
-            f.excluded_amount = f.full_amount - f.claimable_amount
-            claimed[month] = whole
-        total += f.claimable_amount
-    return total, claimed
-
 
 
 def _months_between(first: date, last: date) -> list[tuple[int, int]]:
@@ -236,455 +195,63 @@ def apply_limitation(inp, te, eps, pmrs, rights_results, filing_date: date,
     # Filter each right by limitation
     per_right_results = {}
 
-    # Helper to compute durations for a right
-    def compute_right_durations(
-        limitation_type_id: str,
-    ) -> tuple:
-        """Compute claimable and excluded durations for a right."""
-        # Get the window for this limitation type
-        window_start = effective_window_start
+    scope = Scope(effective_window_start, filing_date, employment_start, employment_end, employed_ranges)
 
-        # Claimable period: intersection of [effective_window_start, filing_date]
-        # with [employment_start, employment_end]
-        if employment_start and employment_end:
-            claimable_start = max(window_start, employment_start)
-            claimable_end = min(filing_date, employment_end)
-
-            if claimable_start <= claimable_end:
-                claimable_dur = compute_duration(claimable_start, claimable_end)
-            else:
-                claimable_dur = Duration()  # nothing claimable
-
-            # Excluded period: employment before effective_window_start
-            if employment_start < window_start:
-                excluded_end = min(window_start - timedelta(days=1), employment_end)
-                if employment_start <= excluded_end:
-                    excluded_dur = compute_duration(employment_start, excluded_end)
-                else:
-                    excluded_dur = None
-            else:
-                excluded_dur = None
-        else:
-            claimable_dur = Duration()  # nothing claimable
-            excluded_dur = None
-
-        return claimable_dur, excluded_dur
-
-    # Overtime
     if rr.overtime:
-        ot_monthly: dict[tuple[int, int], Decimal] = {}
-        for mb in rr.overtime.monthly_breakdown:
-            ot_monthly[mb.month] = ot_monthly.get(mb.month, Decimal("0")) + mb.claim_amount
-        total_claimable, total_excluded, month_details = filter_monthly_results(
-            ot_monthly,
-            general_window.effective_window_start,
-            filing_date,
-            employed_ranges=employed_ranges,
-        )
-        claimable_dur, excluded_dur = compute_right_durations("general")
-        per_right_results["overtime"] = RightLimitationResult(
-            limitation_type_id="general",
-            full_amount=rr.overtime.total_claim,
-            claimable_amount=total_claimable,
-            excluded_amount=total_excluded,
-            claimable_duration=claimable_dur,
-            excluded_duration=excluded_dur,
-            partial_months=_partial_months(month_details),
-        )
+        per_right_results["overtime"] = filter_monthly_right(
+            scope, rr.overtime.total_claim, rr.overtime.monthly_breakdown, excluded_by_month=True)
 
-    # Holidays - filter by checking each holiday's gregorian_date
     if rr.holidays:
-        claimable_dur, excluded_dur = compute_right_durations("general")
-
-        # full_amount is ALWAYS grand_total_claim (before limitation)
-        full_amount = rr.holidays.grand_total_claim
-
-        # Filter holidays by date - each holiday is either in or out of the window
-        claimable_amount = Decimal("0")
-
-        for year_result in rr.holidays.per_year:
-            year_claimable_before = claimable_amount
-            # Check individual holidays
-            for holiday in year_result.holidays:
-                if holiday.claim_amount and holiday.gregorian_date:
-                    # Holiday is claimable if its date is within the limitation window
-                    if effective_window_start <= holiday.gregorian_date <= filing_date:
-                        claimable_amount += holiday.claim_amount
-
-            # "Election day" (יום בחירה) has no specific date.
-            # Claimable if any part of the year overlaps with the limitation window.
-            if year_result.election_day_entitled and year_result.election_day_value:
-                # Check if any part of this year is within the limitation window
-                year_start = date(year_result.year, 1, 1)
-                year_end = date(year_result.year, 12, 31)
-                if year_start <= filing_date and year_end >= effective_window_start:
-                    # A year cut by limitation: the choice day is claimed in proportion to
-                    # the employed days of that year inside the window (user decision
-                    # 09.12.2026), at its full value (highest daily salary of the year).
-                    employed_in_year = 0
-                    employed_in_window = 0
-                    for ep in inp.employment_periods:
-                        a_ = max(year_start, ep.start)
-                        b_ = min(year_end, ep.end)
-                        if b_ < a_:
-                            continue
-                        employed_in_year += (b_ - a_).days + 1
-                        w_a = max(a_, effective_window_start)
-                        w_b = min(b_, filing_date)
-                        if w_b >= w_a:
-                            employed_in_window += (w_b - w_a).days + 1
-                    # Value: the highest daily salary among the months of the year that
-                    # are inside the window (limitation/SKILL.md edge case 10).
-                    day_value = year_result.election_day_value
-                    if employed_in_window < employed_in_year:
-                        in_window = [
-                            pmr.salary_daily for pmr in pmrs
-                            if pmr.month[0] == year_result.year
-                            and date(pmr.month[0], pmr.month[1], monthrange(*pmr.month)[1]) >= effective_window_start
-                        ]
-                        if in_window:
-                            day_value = max(in_window)
-                    if employed_in_year > 0:
-                        claimable_amount += (day_value
-                                             * Decimal(employed_in_window) / Decimal(employed_in_year))
-            # Temporary worker's monthly pay instead of holidays (agriculture /
-            # gardening): monthly, boundary month split like pension
-            if year_result.temp_pay_months:
-                temp_claimable, _, _ = filter_monthly_results(
-                    {t.month: t.amount for t in year_result.temp_pay_months},
-                    effective_window_start, filing_date,
-                    employed_ranges=employed_ranges,
-                )
-                claimable_amount += temp_claimable
-            # Display only: the year's claimed part (the same sum, per year)
-            year_result.claimable_claim = claimable_amount - year_claimable_before
-
-        excluded_amount = full_amount - claimable_amount
-
-        per_right_results["holidays"] = RightLimitationResult(
-            limitation_type_id="general",
-            full_amount=full_amount,
-            claimable_amount=claimable_amount,
-            excluded_amount=excluded_amount,
-            claimable_duration=claimable_dur,
-            excluded_duration=excluded_dur,
-        )
+        per_right_results["holidays"] = limit_holidays(rr.holidays, scope, inp.employment_periods, pmrs)
 
     # Severance - limitation type depends on the path
-    if rr.severance and rr.severance.eligible:
-        severance = rr.severance
-        full_amount = severance.total_claim
-
+    severance = rr.severance
+    if severance and severance.eligible:
         if severance.limitation_type == SeveranceLimitationType.NONE:
             # PATH A/B: No limitation - everything is claimable
-            claimable_amount = full_amount
-            excluded_amount = Decimal("0")
-            limitation_type_id = "none"
+            claimable_dur, excluded_dur = scope.durations()
+            per_right_results["severance"] = RightLimitationResult(
+                limitation_type_id="none",
+                full_amount=severance.total_claim,
+                claimable_amount=severance.total_claim,
+                excluded_amount=Decimal("0"),
+                claimable_duration=claimable_dur,
+                excluded_duration=excluded_dur,
+            )
         else:
             # PATH C (resigned): General limitation
-            # A month split into several PMRs has several entries: sum them
-            sev_monthly: dict[tuple[int, int], Decimal] = {}
-            for mb in severance.monthly_breakdown:
-                sev_monthly[mb.month] = sev_monthly.get(mb.month, Decimal("0")) + mb.claim_amount
-            claimable_amount, excluded_amount, _ = filter_monthly_results(
-                sev_monthly,
-                general_window.effective_window_start,
-                filing_date,
-                employed_ranges=employed_ranges,
-            )
-            limitation_type_id = "general"
+            result = filter_monthly_right(
+                scope, severance.total_claim, severance.monthly_breakdown, excluded_by_month=True)
+            result.partial_months = None
+            per_right_results["severance"] = result
 
-        claimable_dur, excluded_dur = compute_right_durations(limitation_type_id)
-        per_right_results["severance"] = RightLimitationResult(
-            limitation_type_id=limitation_type_id,
-            full_amount=full_amount,
-            claimable_amount=claimable_amount,
-            excluded_amount=excluded_amount,
-            claimable_duration=claimable_dur,
-            excluded_duration=excluded_dur,
-        )
-
-    # Recreation - uses general limitation
     if rr.recreation and rr.recreation.entitled:
-        recreation = rr.recreation
-        full_amount = recreation.grand_total_value
+        per_right_results["recreation"] = limit_recreation(rr.recreation, scope)
 
-        # Recreation uses general limitation, per employment year
-        # A year split by the window boundary is included proportionally
-        # (limitation/SKILL.md §Filtering Results)
-        claimable_amount = Decimal("0")
-        for year_data in recreation.years:
-            if not year_data.year_end:
-                continue
-            year_start = year_data.year_start or year_data.year_end
-            filtered = filter_period_by_window(
-                year_start, year_data.year_end, year_data.entitled_value,
-                effective_window_start, filing_date, employed_ranges,
-            )
-            claimable_amount += filtered.claimable_amount
-            # Display only: the year's claimed part
-            year_data.claimable_fraction = filtered.fraction
-            year_data.claimable_value = filtered.claimable_amount
-        # Agriculture/gardening temporary months: monthly, like holidays' temp pay
-        if recreation.temp_pay_months:
-            temp_claimable, _, _ = filter_monthly_results(
-                {t.month: t.amount for t in recreation.temp_pay_months},
-                effective_window_start, filing_date,
-                employed_ranges=employed_ranges,
-            )
-            claimable_amount += temp_claimable
-
-        excluded_amount = full_amount - claimable_amount
-
-        claimable_dur, excluded_dur = compute_right_durations("general")
-        per_right_results["recreation"] = RightLimitationResult(
-            limitation_type_id="general",
-            full_amount=full_amount,
-            claimable_amount=claimable_amount,
-            excluded_amount=excluded_amount,
-            claimable_duration=claimable_dur,
-            excluded_duration=excluded_dur,
-        )
-
-    # Vacation limitation: the window computed above (3 years + the year employment ended)
     if rr.vacation and rr.vacation.entitled:
-        vac = rr.vacation
-        effective_vac_window_start = vacation_window.effective_window_start
+        per_right_results["vacation"] = limit_vacation(
+            rr.vacation, scope, vacation_window.effective_window_start, used_total, used_order)
 
-        for year_data in vac.years:
-            if not year_data.year_end or not year_data.year_start:
-                year_data.claimable_fraction = None
-                continue
-            year_start_d = year_data.year_start if isinstance(year_data.year_start, date) else date.fromisoformat(str(year_data.year_start))
-            year_end_d = year_data.year_end if isinstance(year_data.year_end, date) else date.fromisoformat(str(year_data.year_end))
-
-            # Year is completely outside the window (excluded)
-            if year_end_d < effective_vac_window_start:
-                year_data.claimable_fraction = Decimal("0")
-            # Year is completely inside the window
-            elif year_start_d >= effective_vac_window_start:
-                year_data.claimable_fraction = Decimal("1")
-            # Year is split by the limitation boundary - proportional fraction
-            else:
-                total_days = employed_days_between(year_start_d, year_end_d, employed_ranges)
-                claimable_days = employed_days_between(effective_vac_window_start, year_end_d, employed_ranges)
-                if total_days == 0:
-                    total_days = (year_end_d - year_start_d).days + 1
-                    claimable_days = (year_end_d - effective_vac_window_start).days + 1
-                year_data.claimable_fraction = Decimal(claimable_days) / Decimal(total_days)
-
-        # Optional used-days deduction (vacation/SKILL.md §Used Days) — also fills
-        # per-year net/claimable values and claimable_total_days
-        apply_used_days(vac, used_total, used_order)
-
-        # Amount claimed before limitation = net of used days (gross when off)
-        full_amount = vac.grand_total_net_value
-        claimable_amount = sum((y.claimable_value for y in vac.years), Decimal("0"))
-        excluded_amount = full_amount - claimable_amount
-
-        # vacation claimable duration: effective_vac_window_start → min(filing_date, employment_end)
-        if employment_start and employment_end:
-            vac_claimable_start = max(effective_vac_window_start, employment_start)
-            vac_claimable_end = min(filing_date, employment_end)
-            if vac_claimable_start <= vac_claimable_end:
-                claimable_dur = compute_duration(vac_claimable_start, vac_claimable_end)
-            else:
-                # Employment ended before the vacation window: nothing claimable
-                claimable_dur = Duration()  # nothing claimable
-
-            if employment_start < effective_vac_window_start:
-                excl_end = min(effective_vac_window_start - timedelta(days=1), employment_end)
-                excluded_dur = compute_duration(employment_start, excl_end) if employment_start <= excl_end else None
-            else:
-                excluded_dur = None
-        else:
-            claimable_dur = Duration()  # nothing claimable
-            excluded_dur = None
-
-        per_right_results["vacation"] = RightLimitationResult(
-            limitation_type_id="vacation",
-            full_amount=full_amount,
-            claimable_amount=claimable_amount,
-            excluded_amount=excluded_amount,
-            claimable_duration=claimable_dur,
-            excluded_duration=excluded_dur,
-        )
-
-    # Pension — general limitation, filter monthly
     if rr.pension and rr.pension.entitled:
-        pension = rr.pension
-        full_amount = pension.grand_total_value
+        per_right_results["pension"] = filter_monthly_right(
+            scope, rr.pension.grand_total_value, rr.pension.months, "month_value")
 
-        # Boundary month is split proportionally (limitation/SKILL.md §Filtering Results)
-        monthly_amounts: dict[tuple[int, int], Decimal] = {}
-        for m in pension.months:
-            monthly_amounts[m.month] = monthly_amounts.get(m.month, Decimal("0")) + m.month_value
-        claimable_amount, _, month_details = filter_monthly_results(
-            monthly_amounts, effective_window_start, filing_date,
-            employed_ranges=employed_ranges,
-        )
-
-        excluded_amount = full_amount - claimable_amount
-        claimable_dur, excluded_dur = compute_right_durations("general")
-        per_right_results["pension"] = RightLimitationResult(
-            limitation_type_id="general",
-            full_amount=full_amount,
-            claimable_amount=claimable_amount,
-            excluded_amount=excluded_amount,
-            claimable_duration=claimable_dur,
-            excluded_duration=excluded_dur,
-            partial_months=_partial_months(month_details),
-        )
-
-    # Training Fund — general limitation, filter monthly
     if rr.training_fund and rr.training_fund.eligible:
-        tf = rr.training_fund
-        full_amount = tf.claim_before_deductions
+        per_right_results["training_fund"] = filter_monthly_right(
+            scope, rr.training_fund.claim_before_deductions, rr.training_fund.monthly_breakdown)
 
-        # Boundary month is split proportionally (limitation/SKILL.md §Filtering Results)
-        monthly_amounts: dict[tuple[int, int], Decimal] = {}
-        for mb in tf.monthly_breakdown:
-            monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
-        claimable_amount, _, month_details = filter_monthly_results(
-            monthly_amounts, effective_window_start, filing_date,
-            employed_ranges=employed_ranges,
-        )
+    for right_id in ("salary_completion", "seniority_bonus", "annual_grant", "meal_money", "family_allowance"):
+        right = getattr(rr, right_id)
+        if right and right.entitled:
+            per_right_results[right_id] = filter_monthly_right(scope, right.grand_total, right.monthly_breakdown)
 
-        excluded_amount = full_amount - claimable_amount
-        claimable_dur, excluded_dur = compute_right_durations("general")
-        per_right_results["training_fund"] = RightLimitationResult(
-            limitation_type_id="general",
-            full_amount=full_amount,
-            claimable_amount=claimable_amount,
-            excluded_amount=excluded_amount,
-            claimable_duration=claimable_dur,
-            excluded_duration=excluded_dur,
-            partial_months=_partial_months(month_details),
-        )
-
-    # Salary completion — general limitation, filter monthly
-    if rr.salary_completion and rr.salary_completion.entitled:
-        sc = rr.salary_completion
-        full_amount = sc.grand_total
-        monthly_amounts: dict[tuple[int, int], Decimal] = {}
-        for mb in sc.monthly_breakdown:
-            monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
-        claimable_amount, _, month_details = filter_monthly_results(
-            monthly_amounts, effective_window_start, filing_date,
-            employed_ranges=employed_ranges,
-        )
-        claimable_dur, excluded_dur = compute_right_durations("general")
-        per_right_results["salary_completion"] = RightLimitationResult(
-            limitation_type_id="general",
-            full_amount=full_amount,
-            claimable_amount=claimable_amount,
-            excluded_amount=full_amount - claimable_amount,
-            claimable_duration=claimable_dur,
-            excluded_duration=excluded_dur,
-            partial_months=_partial_months(month_details),
-        )
-
-    # Seniority bonus — general limitation, filter monthly
-    if rr.seniority_bonus and rr.seniority_bonus.entitled:
-        sb = rr.seniority_bonus
-        monthly_amounts = {}
-        for mb in sb.monthly_breakdown:
-            monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
-        claimable_amount, _, month_details = filter_monthly_results(
-            monthly_amounts, effective_window_start, filing_date,
-            employed_ranges=employed_ranges,
-        )
-        claimable_dur, excluded_dur = compute_right_durations("general")
-        per_right_results["seniority_bonus"] = RightLimitationResult(
-            limitation_type_id="general",
-            full_amount=sb.grand_total,
-            claimable_amount=claimable_amount,
-            excluded_amount=sb.grand_total - claimable_amount,
-            claimable_duration=claimable_dur,
-            excluded_duration=excluded_dur,
-            partial_months=_partial_months(month_details),
-        )
-
-    # Industry allowances — general limitation, filter monthly
-    for right_id in ("annual_grant", "meal_money", "family_allowance"):
-        ar = getattr(rr, right_id)
-        if not ar or not ar.entitled:
-            continue
-        monthly_amounts = {}
-        for mb in ar.monthly_breakdown:
-            monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
-        claimable_amount, _, month_details = filter_monthly_results(
-            monthly_amounts, effective_window_start, filing_date,
-            employed_ranges=employed_ranges,
-        )
-        claimable_dur, excluded_dur = compute_right_durations("general")
-        per_right_results[right_id] = RightLimitationResult(
-            limitation_type_id="general",
-            full_amount=ar.grand_total,
-            claimable_amount=claimable_amount,
-            excluded_amount=ar.grand_total - claimable_amount,
-            claimable_duration=claimable_dur,
-            excluded_duration=excluded_dur,
-            partial_months=_partial_months(month_details),
-        )
-
-    # Travel — general limitation, filter monthly
     if rr.travel and rr.travel.grand_total_value > Decimal("0"):
-        travel = rr.travel
-        full_amount = travel.claim_before_deductions
+        per_right_results["travel"] = filter_monthly_right(
+            scope, rr.travel.claim_before_deductions, rr.travel.monthly_breakdown, units="travel_days")
 
-        # Boundary month is split proportionally (limitation/SKILL.md §Filtering Results)
-        monthly_amounts: dict[tuple[int, int], Decimal] = {}
-        travel_days: dict[tuple[int, int], Decimal] = {}
-        for mb in travel.monthly_breakdown:
-            monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
-            travel_days[mb.month] = travel_days.get(mb.month, Decimal("0")) + Decimal(mb.travel_days)
-        claimable_amount, _, month_details = filter_monthly_results(
-            monthly_amounts, effective_window_start, filing_date,
-            employed_ranges=employed_ranges,
-        )
-        claimable_amount, travel_units = _whole_units(month_details, travel_days)
-
-        excluded_amount = full_amount - claimable_amount
-        claimable_dur, excluded_dur = compute_right_durations("general")
-        per_right_results["travel"] = RightLimitationResult(
-            limitation_type_id="general",
-            full_amount=full_amount,
-            claimable_amount=claimable_amount,
-            excluded_amount=excluded_amount,
-            claimable_duration=claimable_dur,
-            excluded_duration=excluded_dur,
-            partial_months=_partial_months(month_details, travel_units),
-        )
-
-    # Meal Allowance (אש"ל) — general limitation, filter monthly
     if rr.meal_allowance and rr.meal_allowance.entitled:
-        meal = rr.meal_allowance
-        full_amount = meal.claim_before_deductions
-
-        # Boundary month is split proportionally (limitation/SKILL.md §Filtering Results)
-        monthly_amounts: dict[tuple[int, int], Decimal] = {}
-        meal_nights: dict[tuple[int, int], Decimal] = {}
-        for mb in meal.monthly_breakdown:
-            monthly_amounts[mb.month] = monthly_amounts.get(mb.month, Decimal("0")) + mb.claim_amount
-            meal_nights[mb.month] = meal_nights.get(mb.month, Decimal("0")) + mb.nights
-        claimable_amount, _, month_details = filter_monthly_results(
-            monthly_amounts, effective_window_start, filing_date,
-            employed_ranges=employed_ranges,
-        )
-        claimable_amount, meal_units = _whole_units(month_details, meal_nights)
-
-        excluded_amount = full_amount - claimable_amount
-        claimable_dur, excluded_dur = compute_right_durations("general")
-        per_right_results["meal_allowance"] = RightLimitationResult(
-            limitation_type_id="general",
-            full_amount=full_amount,
-            claimable_amount=claimable_amount,
-            excluded_amount=excluded_amount,
-            claimable_duration=claimable_dur,
-            excluded_duration=excluded_dur,
-            partial_months=_partial_months(month_details, meal_units),
-        )
+        per_right_results["meal_allowance"] = filter_monthly_right(
+            scope, rr.meal_allowance.claim_before_deductions, rr.meal_allowance.monthly_breakdown, units="nights")
 
     lr.per_right = per_right_results
 

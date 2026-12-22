@@ -8,54 +8,14 @@ translating free text is the staffer's job (no cloud translation of client data)
 
 from __future__ import annotations
 
-import json
 import re
-from functools import lru_cache
-from pathlib import Path
 from typing import Any
+
+from .questionnaire_format import by_id, questions
 
 DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"]
 LANGS = {"ar": "ערבית", "he": "עברית"}
 _ARABIC = re.compile(r"[\u0600-\u06FF]")
-
-
-def folder() -> Path | None:
-    """questionnaire/: next to app/ in the packaged program, at the repo root in dev."""
-    here = Path(__file__).resolve().parent
-    for base in (here.parent, here.parent.parent):
-        if (base / "questionnaire" / "questions.json").is_file():
-            return base / "questionnaire"
-    return None
-
-
-@lru_cache(maxsize=1)
-def questions() -> dict:
-    base = folder()
-    if base is None:
-        return {"sections": []}
-    return json.loads((base / "questions.json").read_text(encoding="utf-8"))
-
-
-def page(client: bool = False, send: list[dict] | None = None) -> str | None:
-    """The questionnaire as one HTML page: for the wizard window (staff, embedded, no list), or
-    with client=True the client's copy (Arabic, client questions, WhatsApp buttons to `send`)."""
-    base = folder()
-    if base is None or not (base / "app.js").is_file():
-        return None
-    html = (base / "index.html").read_text(encoding="utf-8")
-    css = (base / "style.css").read_text(encoding="utf-8")
-    js = (base / "app.js").read_text(encoding="utf-8")
-    data = json.dumps(questions(), ensure_ascii=False).replace("</", "<\\/")
-    html = html.replace('<link rel="stylesheet" href="style.css">', f"<style>\n{css}\n</style>")
-    if client:
-        rows = json.dumps(send or [], ensure_ascii=False).replace("</", "<\\/")
-        mode = f"window.QUESTIONNAIRE_SEND = {rows};\n"
-    else:
-        html = html.replace('<html lang="ar" dir="rtl">', '<html lang="he" dir="rtl">')
-        mode = "window.QUESTIONNAIRE_STAFF = true;\nwindow.QUESTIONNAIRE_EMBED = true;\n"
-    inline = (f"<script>{mode}"
-              f"window.QUESTIONNAIRE_DATA = {data};</script>\n<script>\n{js}\n</script>")
-    return html.replace('<script src="app.js"></script>', inline)
 
 
 def _month(value: str) -> str:
@@ -106,9 +66,7 @@ def summary(data: dict[str, Any]) -> dict[str, Any]:
         if rows:
             sections.append({"id": s.get("id"), "title": s.get("he", s.get("id")), "rows": rows})
     # a partial questionnaire saved by the staffer lists the required questions left empty
-    labels = {q.get("id"): q.get("he", q.get("id")) for s in questions().get("sections") or []
-              for q in s.get("questions") or []}
-    missing = [labels.get(i, i) for i in data.get("missing") or [] if isinstance(i, str)]
+    missing = [by_id().get(i, {}).get("he", i) for i in data.get("missing") or [] if isinstance(i, str)]
     if missing:
         sections.insert(0, {"id": "missing", "title": "חסר בשאלון", "rows": [{"q": m, "a": "לא נענתה", "arabic": False}
                                                              for m in missing]})

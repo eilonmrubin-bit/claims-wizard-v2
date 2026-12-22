@@ -1,9 +1,9 @@
-"""Questionnaires waiting in the office Drive folder (שאלונים חדשים).
+"""Questionnaires waiting in the office Drive folder ("לקוח חדש").
 
-The questionnaire page saves each client's answers as "<name> - שאלון קליטה.txt" in that
-client's sub-folder of the office intake folder in Google Drive (questionnaire/drive/Code.gs).
-Google Drive for desktop keeps a copy of the folder on this computer; the wizard only reads
-that local copy. Nothing is sent anywhere.
+The questionnaire (a separate project) saves each client's answers as "<name> - שאלון קליטה.txt"
+in that client's sub-folder of the office intake folder in Google Drive; a group of workers has one
+more folder level. Google Drive for desktop keeps a copy of the folder on this computer; the wizard
+only reads that local copy: it writes nothing there and sends nothing anywhere.
 
 A questionnaire is "new" until a client matches it: a client saved in the wizard, or a client
 in היכל המשפט (every client whose claim the office prepared has one there). Same ID number;
@@ -23,12 +23,12 @@ from . import cases
 from .hub import lawpalace
 from .hub.jsonfile import read_json, write_json
 from .hub.paths import hub_file
-from .questionnaire_import import read_questionnaire
+from .questionnaire_format import FormatError, by_id, read_questionnaire
 from .questionnaire_waiting import state
 
 SETTINGS_FILE = "questionnaire_inbox.json"
 FILE_SUFFIX = "שאלון קליטה.txt"
-MAX_DEPTH = 2            # intake folder / client folder / file
+MAX_DEPTH = 2            # intake folder / client folder / file, or intake folder / group / client / file
 MAX_FILE_BYTES = 200_000
 MAX_ITEMS = 500
 
@@ -179,15 +179,6 @@ def in_lawpalace(id_number: str, name: str,
     return False
 
 
-def _read(path: Path) -> dict[str, Any] | None:
-    try:
-        if path.stat().st_size > MAX_FILE_BYTES:
-            return None
-        return read_questionnaire(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError):
-        return None
-
-
 def scan(path: str | None = None) -> dict[str, Any]:
     """The questionnaires in the folder, newest first, each marked new or already a client."""
     folder = path if path is not None else get_path()
@@ -198,24 +189,28 @@ def scan(path: str | None = None) -> dict[str, Any]:
         if folder:
             set_path(folder)
     if not folder:
-        return {"path": "", "exists": False, "items": []}
+        return {"path": "", "exists": False, "items": [], "invalid": []}
     root = Path(folder)
     if not root.is_dir():
-        return {"path": folder, "exists": False, "items": []}
+        return {"path": folder, "exists": False, "items": [], "invalid": []}
 
     saved = _saved()
     clients = [(i, n) for _, i, n, _ in saved]
     lp_clients = _lawpalace_clients()
-    items = []
+    items: list[dict] = []
+    invalid: list[dict] = []
     for file in _questionnaire_files(root):
-        data = _read(file)
-        if data is None:
+        relative = str(file.relative_to(root))
+        try:
+            data = _parse(file)
+        except InboxError as exc:
+            invalid.append({"file": relative, "reason": str(exc)})
             continue
         answers = data.get("a") or {}
         name = _name_key(answers.get("full_name"))
         id_number = _digits(answers.get("id_number"))
         items.append({
-            "file": str(file.relative_to(root)),
+            "file": relative,
             "name": name or file.stem,
             "id_number": id_number,
             "filled_at": data.get("at") if isinstance(data.get("at"), str) else None,
@@ -227,15 +222,10 @@ def scan(path: str | None = None) -> dict[str, Any]:
             "in_wizard": is_known(id_number, name, clients),
             **_sync_state(data, id_number, name, saved),
             "in_lawpalace": in_lawpalace(id_number, name, lp_clients),
-            **state(str(file.relative_to(root)), data, file.stat().st_mtime),
+            **state(data, file.stat().st_mtime),
         })
     items.sort(key=lambda x: x["modified"], reverse=True)
-    return {"path": folder, "exists": True, "items": items}
-
-
-_INDUSTRIES = {"construction": "בנייה", "agriculture": "חקלאות", "cleaning": "ניקיון", "general": "אחר",
-               "gardening": "גינון", "metal": "מתכת", "wood": "נגרות ועץ", "garages": "מוסך",
-               "halls": "אולם אירועים"}  # as in questions.json
+    return {"path": folder, "exists": True, "items": items, "invalid": invalid}
 
 
 def brief(answers: dict[str, Any]) -> str:
@@ -245,8 +235,7 @@ def brief(answers: dict[str, Any]) -> str:
         return v[:4] if isinstance(v, str) and len(v) >= 4 else ""
     parts = []
     industry = answers.get("industry")
-    if isinstance(industry, str) and industry:
-        parts.append(_INDUSTRIES.get(industry, industry))
+    parts += [o["he"] for o in by_id()["industry"]["options"] if o["v"] == industry]
     start = year("start_month")
     if start:
         end = "היום" if answers.get("still_working") is True else year("end_month")
@@ -255,28 +244,25 @@ def brief(answers: dict[str, Any]) -> str:
 
 
 def _sync_state(data: dict, id_number: str, name: str, saved: list) -> dict[str, Any]:
-    """For a questionnaire already taken in: its client, and whether the file has news for it."""
+    """The client already made from this questionnaire, and whether the file has news for it."""
     from .questionnaire_sync import has_update
     found = _match(id_number, name, saved)
-    if not found:
-        return {"case_id": None, "update": False, "from_questionnaire": False, "asked": 0}
-    case_id, input_data = found
-    snap = (input_data.get("intake") or {}).get("questionnaire")
-    return {"case_id": case_id, "update": has_update(input_data, data),
-            "from_questionnaire": isinstance(snap, dict),
-            "asked": len(snap.get("asked") or []) if isinstance(snap, dict) else 0}
+    return {"update": bool(found) and has_update(found[1], data)}
 
 
-def read_data(relative: str) -> dict[str, Any]:
-    """The payload of one questionnaire file in the folder."""
-    data = read_questionnaire(read_file(relative))
-    if data is None:
-        raise InboxError("הקובץ אינו שאלון תקין.")
-    return data
+def _parse(file: Path) -> dict[str, Any]:
+    try:
+        if file.stat().st_size > MAX_FILE_BYTES:
+            raise InboxError("הקובץ גדול מדי.")
+        return read_questionnaire(file.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        raise InboxError("לא ניתן לקרוא את הקובץ.")
+    except FormatError as exc:
+        raise InboxError(str(exc))
 
 
-def read_file(relative: str) -> str:
-    """Text of one questionnaire file in the folder (refuses anything outside it)."""
+def _target(relative: str) -> Path:
+    """One questionnaire file in the folder (refuses anything outside it)."""
     folder = get_path()
     if not folder or not isinstance(relative, str):
         raise InboxError("לא הוגדרה תיקיית שאלונים.")
@@ -284,9 +270,16 @@ def read_file(relative: str) -> str:
     target = (root / relative).resolve()
     if root not in target.parents or not target.name.endswith(FILE_SUFFIX):
         raise InboxError("הקובץ אינו שאלון בתיקיית השאלונים.")
-    try:
-        if target.stat().st_size > MAX_FILE_BYTES:
-            raise InboxError("הקובץ גדול מדי.")
-        return target.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        raise InboxError("לא ניתן לקרוא את הקובץ.")
+    return target
+
+
+def read_data(relative: str) -> dict[str, Any]:
+    """The payload of one questionnaire file in the folder."""
+    return _parse(_target(relative))
+
+
+def read_file(relative: str) -> str:
+    """The text of one questionnaire file in the folder, checked to be in the format."""
+    target = _target(relative)
+    _parse(target)
+    return target.read_text(encoding="utf-8")

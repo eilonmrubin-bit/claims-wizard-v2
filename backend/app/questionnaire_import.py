@@ -1,26 +1,22 @@
 """Intake questionnaire (שאלון קליטה) → a new client.
 
-The questionnaire page (questionnaire/index.html) saves a text file in the client's folder in
-the office Drive (or, as a fallback, a WhatsApp message / copied text) whose last line is
-"#שאלון:<base64url JSON>". This module reads that line (or the raw JSON) and builds
-a client file in the same shape as a shared .ashaf file, so case_transfer.import_case can
-save it. The question ids are those of questionnaire/questions.json; the rules are in
-docs/skills/intake-questionnaire/SKILL.md.
+The questionnaire is a separate project; the wizard only takes in the file it saves in the
+client's Drive folder (format: app/questionnaire_format.py). This module builds from it a client
+file in the same shape as a shared .ashaf file, so case_transfer.import_case can save it. The rules
+are in docs/skills/intake-questionnaire/SKILL.md.
 
 Nothing here guesses: an answer that does not fit a form field goes to the client's notes,
 and what the office still has to check is listed as yellow flags in the "קליטה" tab.
 """
 
-import base64
 import calendar
-import json
 import re
 from datetime import date, datetime
 from typing import Any
 
 from . import __version__
+from .questionnaire_format import check_answers, read_questionnaire
 
-MARKER = "#שאלון:"
 SOURCE = "questionnaire"
 
 INDUSTRIES = {"general", "construction", "cleaning", "agriculture", "gardening", "metal", "wood", "garages", "halls"}
@@ -65,40 +61,6 @@ YESNO_NOTES = [
     ("slept_with_unpermitted", "ישנו איתו עובדים מהשטחים בלי היתר", None),
     ("friday_pay_different", None, "ביום שישי קיבל את השכר הרגיל"),  # yes: the friday_pay line
 ]
-
-
-# =============================================================================
-# Reading the message
-# =============================================================================
-
-
-def _decode(token: str) -> dict[str, Any] | None:
-    token = re.sub(r"\s+", "", token)
-    try:
-        raw = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
-        data = json.loads(raw.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError):
-        return None
-    return data if isinstance(data, dict) else None
-
-
-def read_questionnaire(content: str) -> dict[str, Any] | None:
-    """The questionnaire payload {q, lang, staff, at, a} in a pasted message or file, or None."""
-    if not isinstance(content, str):
-        return None
-    data = None
-    if MARKER in content:
-        data = _decode(content.rsplit(MARKER, 1)[1].strip().split("\n")[0])
-    else:
-        try:
-            parsed = json.loads(content)
-        except (json.JSONDecodeError, TypeError):
-            parsed = None
-        if isinstance(parsed, dict) and "q" in parsed and "a" in parsed:
-            data = parsed
-    if not data or not isinstance(data.get("a"), dict):
-        return None
-    return data
 
 
 # =============================================================================
@@ -194,12 +156,14 @@ def _collected_on(data: dict) -> date:
 
 def build_input(data: dict[str, Any]) -> dict[str, Any]:
     """Questionnaire payload → client input (SSOT layer 0) with its intake flags."""
-    a = data["a"]
+    a, problems = check_answers(data["a"])
     flags: list[dict[str, str]] = []
 
     def flag(text: str, severity: str = "yellow", kind: str = "questionnaire") -> None:
         flags.append({"severity": severity, "type": kind, "text": text})
 
+    for problem in problems:
+        flag(f"תשובה שאינה בתבנית של האשף, ולא נכנסה לטופס. להזין ידנית. {problem}", kind="questionnaire_format")
     if data.get("handover"):
         flag("הועבר מנסרין להמשך הקליטה אצל חנוך: לקוח דובר עברית.")
     if data.get("missing"):
@@ -449,14 +413,11 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def questionnaire_case(content: str, file: str | None = None) -> dict[str, Any] | None:
-    """A client file (same shape as a shared .ashaf) built from a questionnaire, or None.
+def questionnaire_case(content: str, file: str) -> dict[str, Any]:
+    """A client file (same shape as a shared .ashaf) built from a questionnaire file in the folder.
     The client keeps the questionnaire it came from (intake.questionnaire), so a later version
     of the same questionnaire can be shown as an update (app/questionnaire_sync.py)."""
     data = read_questionnaire(content)
-    if data is None:
-        return None
-    from datetime import date
     from .questionnaire_sync import snapshot
     built = build_input(data)
     snap = snapshot(data, file)
@@ -472,11 +433,8 @@ _DETAIL_FIELDS = {"first_name": ("personal_details", "first_name"), "last_name":
                   "defendant_name": ("defendant_details", "name"), "defendant_id": ("defendant_details", "id_number")}
 
 
-def proposed_details(content: str) -> dict[str, Any] | None:
+def proposed_details(data: dict[str, Any]) -> dict[str, Any]:
     """What the questionnaire says about who the client and the defendant are, as a proposal."""
-    data = read_questionnaire(content)
-    if data is None:
-        return None
     built = build_input(data)
     out: dict[str, Any] = {k: (built.get(section) or {}).get(key) or "" for k, (section, key) in _DETAIL_FIELDS.items()}
     full = (data.get("a") or {}).get("full_name")
