@@ -70,6 +70,7 @@ def test_new_client_in_matter_gets_shared_fields_only():
     assert data["industry"] == "construction" and data["district"] == "haifa"
     assert data["claim_document"] == {"defendant_gender": "female"}
     assert "personal_details" not in data and "employment_periods" not in data
+    assert data["right_toggles"]["training_fund"] == {"enabled": True}
 
 
 def test_first_save_puts_new_client_in_its_matter():

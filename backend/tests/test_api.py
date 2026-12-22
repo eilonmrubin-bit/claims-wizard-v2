@@ -138,7 +138,7 @@ class TestCalculateEndpoint:
         assert len(ssot["weeks"]) > 0
 
     def test_calculate_with_missing_employment_periods(self):
-        """Calculate with empty axes returns 400 with one Hebrew error per missing axis."""
+        """An empty form returns 400 with everything that is missing: the birth year and the three axes."""
         input_data = {
             "employment_periods": [],
             "work_patterns": [],
@@ -152,8 +152,9 @@ class TestCalculateEndpoint:
 
         assert response.status_code == 400
         data = response.json()
-        assert data["detail"]["phase"] == "weaver"
-        assert len(data["detail"]["errors"]) == 3
+        assert data["detail"]["phase"] == "input_validation"
+        types = [e["type"] for e in data["detail"]["errors"]]
+        assert types == ["missing_field", "missing_axis", "missing_axis", "missing_axis"]
 
     def test_calculate_with_invalid_rest_day_returns_400(self):
         """Calculate with invalid rest_day should return 400."""

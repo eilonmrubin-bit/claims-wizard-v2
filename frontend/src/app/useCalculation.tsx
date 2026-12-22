@@ -5,18 +5,13 @@ import type { AutoSave } from './types';
 import type { SSOTInput } from '../types';
 import { openCalcErrors, rankErrors } from './calcErrorRank';
 import type { CalcError } from './calcErrorRank';
-import { birthYearMissing } from './formValidation';
+import { closeEmptyFields } from './closeEmptyFields';
 import { TRY_AGAIN, showError } from './notify';
 
 const INTERNAL = `תקלה פנימית בחישוב. הנתונים לא נפגעו. ${TRY_AGAIN}`;
 
 /** Show a calculation error: a toast with the most critical message; a click on it lists them all.
  *  The page does not move (the full list is also under the form). */
-/** Required fields the server does not check, listed together with its own errors */
-const missingFields = (input: SSOTInput): CalcError[] => (birthYearMissing(input)
-  ? [{ type: 'missing_field', message: 'לא הוזנה שנת לידה. חלק מהזכויות תלויות בגיל העובד.' }]
-  : []);
-
 function announceError(errors: CalcError[]) {
   const ranked = rankErrors(errors);
   const first = ranked[0]?.message ?? INTERNAL;
@@ -30,7 +25,7 @@ const afterPaint = () => new Promise<void>(resolve => {
   setTimeout(resolve, 250);
 });
 
-export function useCalculation({ formData, save, setLoading, setError, setResult, showResults, onCalculated }: {
+export function useCalculation({ formData, save, setLoading, setError, setResult, showResults, onCalculated, onFieldsClosed }: {
   formData: SSOTInput;
   save: AutoSave['save'];
   setLoading: Dispatch<SetStateAction<boolean>>;
@@ -40,14 +35,18 @@ export function useCalculation({ formData, save, setLoading, setError, setResult
   showResults: () => void;
   /** The input the shown results were calculated from */
   onCalculated: (input: SSOTInput) => void;
+  /** Fields that were ticked without a number were closed: the form takes this input */
+  onFieldsClosed: (input: SSOTInput) => void;
 }) {
   // Submit handler
   // dataOverride: calculate with this input (used by the results screen); keepResult: don't blank the results while recalculating;
   // silent: no messages (results of a saved case, recalculated on opening after a program update)
   const handleCalculate = async (dataOverride?: SSOTInput, keepResult = false, silent = false) => {
-    const formData_ = dataOverride ?? formData;
-    // Only a calculation the user asked for: opening a saved client still shows its results
-    const missing = silent || keepResult ? [] : missingFields(formData_);
+    const { input: formData_, closed } = closeEmptyFields(dataOverride ?? formData);
+    if (closed.length) {
+      onFieldsClosed(formData_);
+      message.info({ content: `${closed.join(', ')}: לא הוזן מספר, ולכן הסימון בוטל.`, key: 'fields-closed', duration: 8 });
+    }
     setLoading(true);
     setError(null);
     if (!keepResult) setResult(null);
@@ -71,11 +70,9 @@ export function useCalculation({ formData, save, setLoading, setError, setResult
         const errors: CalcError[] = errorDetail?.errors?.length
           ? errorDetail.errors
           : [{ type: 'internal_error', message: INTERNAL }];
-        setError([...missing, ...errors]);
-        if (!silent) announceError([...missing, ...errors]);
-      } else if (missing.length) {
-        setError(missing);
-        announceError(missing);
+        setError(errors);
+        // A saved client that opens without its results says why, also when nothing was pressed
+        if (!silent || errors.some((e) => e.type === 'missing_field')) announceError(errors);
       } else {
         setResult(data.ssot);
         onCalculated(formData_);

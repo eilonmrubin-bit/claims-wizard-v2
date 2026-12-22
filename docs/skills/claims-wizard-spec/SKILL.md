@@ -131,6 +131,8 @@ claims-wizard-v2/
 │   │   │                                #   state.py = המחלקה SSOT. מייבאים תמיד מ-app.ssot
 │   │   ├── errors.py                    # PipelineError, מבנה שגיאות
 │   │   ├── request_validation.py        # בדיקת קלט לפני החישוב (שגיאות בעברית)
+│   │   ├── new_client.py                # מתגי הזכויות של לקוח חדש לפי הענף (שאלון, לקוח בתוך תיק)
+│   │   ├── required_inputs.py           # נתוני חובה: בלעדיהם לא מחשבים ולא מפיקים
 │   │   ├── cases.py                     # שמירה/טעינה/חיפוש של קבצי .case, מיזוג כפולים
 │   │   ├── case_transfer.py             # שליחה וקליטה של תיקים (.ashaf)
 │   │   ├── updates.py                   # בדיקת גרסה חדשה והחלפת קובץ ההפעלה
