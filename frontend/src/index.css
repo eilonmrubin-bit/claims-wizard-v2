@@ -3597,9 +3597,17 @@ body:has(.guide-page) .ant-float-btn { display: none; }
     color: HighlightText !important;
     background: transparent !important;
   }
-  .ant-segmented { border: 1px solid ButtonText; }
-  .ant-radio-checked .ant-radio-inner,
-  .ant-checkbox-checked .ant-checkbox-inner { forced-color-adjust: none; background: Highlight !important; border-color: Highlight !important; }
+  /* The system removes shadows: windows need a frame to stand out from what is behind them */
+  .ant-modal-container,
+  .ant-popover-container,
+  .ant-tooltip-container,
+  .ant-dropdown-menu,
+  .ant-select-dropdown,
+  .ant-message-notice-content,
+  .search-dialog,
+  .loading-panel { outline: 2px solid CanvasText !important; outline-offset: -1px; }
+  .ant-radio-checked,
+  .ant-checkbox-checked { forced-color-adjust: none; background: Highlight !important; border-color: Highlight !important; }
   .tb-btn-primary,
   .form-nav-calc,
   .ant-btn,
