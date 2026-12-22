@@ -6,7 +6,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from app import case_folder, case_locks, case_sync, case_versions, cases, matters
+from app import case_folder, case_locks, case_sync, case_transfer, case_versions, cases, matters
 from app.main import app
 
 
@@ -57,7 +57,7 @@ def test_change_on_laptop_only_replaces_and_keeps_old_version(setup):
     assert _statuses(case_sync.preview()) == {"a1": "updated"}
     assert case_sync.apply()["updated"] == 1
     assert json.loads((main / "a1.case").read_text(encoding="utf-8"))["input"]["x"] == 2
-    assert len(list((main / case_sync.PREVIOUS_DIRNAME).glob("a1 *.case"))) == 1
+    assert len(list((main / case_sync.PREVIOUS_DIRNAME).glob("אחמד *.case"))) == 1
 
 
 def test_change_on_main_only_is_left_alone(setup):
@@ -72,7 +72,7 @@ def test_change_on_main_only_is_left_alone(setup):
     assert cases.load_case("a1").input["x"] == 1  # upload only: the laptop is not changed
 
 
-def test_changed_on_both_is_a_conflict_the_user_decides(setup):
+def test_changed_on_both_is_a_conflict_the_user_decides(setup, monkeypatch):
     laptop, main = setup
     cases.save_case("a1", _inp("אחמד"))
     case_sync.apply()
@@ -87,8 +87,14 @@ def test_changed_on_both_is_a_conflict_the_user_decides(setup):
         assert cases.load_case("a1").input["x"] == 2
     # "laptop": replaces, and the office's version is kept
     assert case_sync.apply({"a1": "laptop"})["updated"] == 1
-    kept = list((main / case_sync.PREVIOUS_DIRNAME).glob("a1 *.case"))
+    kept = list((main / case_sync.PREVIOUS_DIRNAME).glob("אחמד *.case"))
     assert [json.loads(p.read_text(encoding="utf-8"))["input"]["x"] for p in kept] == [5]
+    # it is not in the clients list, and "פתיחת לקוח מקובץ" brings it back beside the new version
+    monkeypatch.setattr(cases, "CASES_DIR", main)
+    assert [c.case_id for c in cases.list_cases()] == ["a1"]
+    back = case_transfer.import_case(kept[0].read_text(encoding="utf-8"))
+    assert back.status == "imported" and back.case_id != "a1"
+    assert cases.load_case(back.case_id).input["x"] == 5 and cases.load_case("a1").input["x"] == 2
 
 
 def _conflict(main, monkeypatch):

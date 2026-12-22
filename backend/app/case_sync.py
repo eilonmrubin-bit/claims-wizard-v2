@@ -34,7 +34,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import case_folder, case_locks, case_versions, cases
+from . import case_folder, case_locks, case_transfer, case_versions, cases
 from .hub.jsonfile import read_json, write_json
 
 STATE_FILE = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ClaimsWizard" / "sync_state.json"
@@ -278,13 +278,12 @@ def _write_checked(target: Path, raw: bytes) -> Path:
     return tmp
 
 
-def _backup(office: Path, case_id: str, raw: bytes) -> None:
+def _backup(office: Path, raw: bytes, data: dict[str, Any]) -> None:
+    """Keep the replaced file for good, named so that a person can find it: "<client> <when>.case"."""
     folder = office / PREVIOUS_DIRNAME
     folder.mkdir(exist_ok=True)
-    stamp = datetime.now().strftime("%Y-%m-%d %H-%M-%S")
-    target, n = folder / f"{case_id} {stamp}.case", 2
-    while target.exists():
-        target, n = folder / f"{case_id} {stamp} ({n}).case", n + 1
+    stem = f"{case_transfer.share_file_stem(data['input'])} {datetime.now():%d.%m.%Y %H-%M}"
+    target = case_transfer._free_path(folder, stem, ".case")
     os.replace(_write_checked(target, raw), target)
 
 
@@ -302,7 +301,7 @@ def _upload(office: Path, case_id: str, raw: bytes, expected: str | None) -> Non
         if not unchanged or _locked_in_office(office, case_id):
             raise _ChangedMeanwhile
         if expected is not None:
-            _backup(office, case_id, office_raw)
+            _backup(office, office_raw, data)
         os.replace(tmp, target)
     finally:
         tmp.unlink(missing_ok=True)
