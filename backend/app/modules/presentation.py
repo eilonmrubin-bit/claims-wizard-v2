@@ -169,6 +169,7 @@ def compute_presentation(
     claim_summary: ClaimSummary,
     settings: object = None,
     static: object = None,
+    shifts: list | None = None,
 ) -> Presentation:
     """SSOT layer 8. The module does not touch the SSOT: pipeline.py passes the layers in and
     stores the result in SSOT.presentation. The layers that no right reads yet (wages, month
@@ -191,6 +192,26 @@ def compute_presentation(
             continue
         rp = build(source, share, input)
         rp.right_id = rid
+        rp.claimed = summary.after_deductions
+        out.rights[rid] = rp
+    from .presentation_hourly import overtime_lines
+    from .presentation_payments import (allowance_lines, meal_allowance_lines, salary_completion_lines,
+                                        seniority_bonus_lines, travel_lines)
+    lim = limitation_results
+    for rid, source, build in (
+            ("overtime", rights_results.overtime, lambda r: overtime_lines(r, shifts or [], share)),
+            ("travel", rights_results.travel, lambda r: travel_lines(r, share, lim, input)),
+            ("salary_completion", rights_results.salary_completion, lambda r: salary_completion_lines(r, share, lim)),
+            ("meal_allowance", rights_results.meal_allowance, lambda r: meal_allowance_lines(r, share, lim)),
+            ("seniority_bonus", rights_results.seniority_bonus, lambda r: seniority_bonus_lines(r, share, lim)),
+            ("annual_grant", rights_results.annual_grant, lambda r: allowance_lines(r, share, lim, "annual_grant")),
+            ("meal_money", rights_results.meal_money, lambda r: allowance_lines(r, share, lim, "meal_money")),
+            ("family_allowance", rights_results.family_allowance,
+             lambda r: allowance_lines(r, share, lim, "family_allowance"))):
+        summary = claimed.get(rid)
+        if source is None or summary is None:
+            continue
+        rp = build(source)
         rp.claimed = summary.after_deductions
         out.rights[rid] = rp
     _round_for_print(out)
