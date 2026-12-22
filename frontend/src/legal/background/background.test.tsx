@@ -66,7 +66,7 @@ describe('library sections', () => {
 
   it('the rulings checked while the skills were built are in the library', () => {
     const html = markup;
-    for (const ruling of ['547/06', '5601-03-18', '38313-03-18', '122/03', '25181-03-19', '52022-11-24',
+    for (const ruling of ['547/06', '300175/97', '38313-03-18', '122/03', '25181-03-19', '52022-11-24',
       '26706-05-11', '1697-07-12', '11521-02-22', '731/07', '402/07', '43694-12-11', '26ב', '20880-07-20', '10940-10-15']) {
       expect(html, ruling).toContain(ruling);
     }
