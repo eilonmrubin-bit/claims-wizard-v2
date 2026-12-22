@@ -157,7 +157,7 @@ FARE_INDUSTRIES = ("wood", "agriculture", "gardening")
 SPLIT_DAY_TRAVEL_INDUSTRIES = ("halls",)
 # "היכן לן העובד" answers where every work day is a travel day despite lodging periods
 # (user, 12.12.2026: "כל עוד לא לן באתר העבודה - יש לשלם נסיעות"). "home" also drops the
-# lodging periods from the calculation altogether (main._sleeps_at_home).
+# lodging periods from the calculation altogether (ssot_io/read_input.py).
 NO_TRAVEL_REDUCTION_PLACES = ("home", "employer_apartment", "own_apartment")
 # ... and where lodging nights give no אש"ל (user, 12.12.2026: "בלינה בדירת הנתבעת כן, בשלו לא")
 NO_MEAL_ALLOWANCE_PLACES = ("home", "own_apartment")
