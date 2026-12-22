@@ -4,7 +4,7 @@ import type { CaseStatus } from '../../components/questionnaireInbox';
 export const KIND_TITLES: Record<CaseStatus['items'][number]['kind'], string> = {
   blocking: 'חוסם תביעה',
   missing: 'שאלות חובה שלא נענו',
-  bad_answer: 'תשובות שלא נקלטו, להזין ידנית',
+  bad_answer: 'תשובות שלא נכנסו לטופס, להזין ידנית',
 };
 
 const waited = (days: number | null) =>
