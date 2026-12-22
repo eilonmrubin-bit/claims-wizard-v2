@@ -54,7 +54,7 @@
   --c-border: #D0D5DD;
   --c-rule: #262626;
   --c-rule-soft: #8C8C8C;
-  --c-accent: #8A6D24;
+  --c-accent: #77601B;
   --c-accent-bg: #F5EFE1;
   --c-danger: #C4320A;
   --c-danger-bg: #FEF3F2;
@@ -99,7 +99,7 @@
   --c-rule-soft: #555B66;
   --c-accent: #D4B25E;
   --c-accent-bg: #3A3322;
-  --c-danger: #F97066;
+  --c-danger: #FF8A80;
   --c-danger-bg: #3A1F1E;
   --c-warn: #FDB022;
   --c-warn-bg: #3A2E17;
@@ -186,7 +186,7 @@ body {
   border-radius: 6px;
   background: transparent;
   color: var(--word-text);
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   transition: background 0.12s, border-color 0.12s;
 }
@@ -295,7 +295,7 @@ body {
 .app-content {
   min-width: 0;
   font-family: var(--doc-font);
-  font-size: 15px;
+  font-size: 16px;
   color: var(--c-text);
 }
 
@@ -308,7 +308,13 @@ body {
   border-radius: 10px;
   padding: 14px 10px 12px;
   max-height: calc(100vh - 150px);
-  overflow-y: auto;
+  /* Only the list of steps scrolls: the progress and the calculate button are always in view */
+  display: flex;
+  flex-direction: column;
+}
+
+.form-nav > :not(.form-nav-steps) {
+  flex: none;
 }
 
 .form-nav-progress {
@@ -318,7 +324,7 @@ body {
 }
 
 .form-nav-progress-text {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-text-2);
   margin-bottom: 6px;
   font-weight: 600;
@@ -347,6 +353,9 @@ body {
   margin: 0;
   padding: 0;
   position: relative;
+  flex: 0 1 auto;
+  min-height: 92px;
+  overflow-y: auto;
 }
 
 /* Every step is the same height, the circle and the text centred in it: an even vertical rhythm */
@@ -450,7 +459,7 @@ body {
   background: var(--c-warn-bg);
   color: var(--c-warn);
   font-family: var(--ui-font);
-  font-size: 12.5px;
+  font-size: 12px;
   border-radius: 6px;
   padding: 6px 8px;
   cursor: pointer;
@@ -466,7 +475,7 @@ body {
   background: var(--word-blue);
   color: #FFFFFF;
   font-family: var(--ui-font);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -528,7 +537,7 @@ body {
 
 .doc-tabs .ant-tabs-tab {
   font-family: var(--ui-font);
-  font-size: 13px;
+  font-size: 14px;
   padding: 6px 4px !important;
 }
 
@@ -1120,7 +1129,7 @@ body {
 }
 .loading-text {
   color: #FFFFFF;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   font-family: var(--doc-font);
 }
@@ -1367,19 +1376,42 @@ html.theme-switching *::after {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #7F8FA6;
+  color: var(--c-text-2);
   font-size: 14px;
   font-weight: 400;
   cursor: help;
   line-height: 1;
   border-radius: 50%;
   transition: color 0.15s;
+  position: relative;
+}
+
+/* Small buttons: at least 24px to click on */
+.app-container .ant-btn-sm.ant-btn-icon-only { min-width: 24px; min-height: 24px; }
+.app-container .ant-table-row-expand-icon { width: 24px; height: 24px; transform: none; }
+.app-container .ant-table-row-expand-icon::before { top: 10.5px; inset-inline: 6px; }
+.app-container .ant-table-row-expand-icon::after { inset-block: 6px; inset-inline-start: 10.5px; }
+
+/* A switch and its name on one line: a click on the name switches too */
+.inline-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+
+/* 24px to click on, without a bigger mark */
+.help-tip::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
 }
 
 .help-tip:hover,
 .help-tip:focus-visible {
   color: var(--c-accent);
   outline: none;
+}
+
+.help-tip:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
 }
 
 .help-popover {
@@ -1413,7 +1445,7 @@ html.theme-switching *::after {
 
 .help-popover .ant-popover-title {
   font-family: var(--doc-font);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   margin-bottom: 4px !important;
 }
@@ -1441,7 +1473,7 @@ html.theme-switching *::after {
 
 /* The source under each rule: smaller and muted */
 .legal-source {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--c-text-2);
 }
 
@@ -1454,7 +1486,7 @@ html.theme-switching *::after {
   padding: 6px 10px;
   background: var(--c-surface-2);
   border-inline-start: 3px solid #BF9000;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .help-example-label {
@@ -1472,7 +1504,7 @@ html.theme-switching *::after {
   background: none;
   color: #9C7424;
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -1490,7 +1522,7 @@ html.theme-switching *::after {
   background: none;
   color: #9C7424;
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -1508,7 +1540,7 @@ html.theme-switching *::after {
   margin-inline-start: 8px;
   padding: 0 6px;
   border-radius: 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: #7A5A1A;
   background: #F3E7C8;
@@ -1518,8 +1550,8 @@ html.theme-switching *::after {
 .bg-chapter .guide-topic + .guide-topic:not(.guide-subtopic) { border-top: 1px solid var(--c-border); padding-top: 16px; }
 /* Sub-headings inside a main heading (user, 16.12.2026) */
 .guide-subtopic { margin-top: 12px; }
-.guide-index-subtopic { padding-inline-start: 34px !important; font-size: 12.5px; }
-.guide-subtopic h4 { font-size: 15.5px; margin: 0 0 4px; color: var(--c-accent); }
+.guide-index-subtopic { padding-inline-start: 34px !important; font-size: 12px; }
+.guide-subtopic h4 { font-size: 16px; margin: 0 0 4px; color: var(--c-accent); }
 .bg-rules-box {
   padding: 10px 14px;
   border-radius: 6px;
@@ -1546,7 +1578,7 @@ html.theme-switching *::after {
 .bg-tab {
   padding: 6px 12px; margin-bottom: -1px;
   border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0;
-  background: none; font: inherit; font-size: 14.5px; color: var(--c-text-2, #5A5F66); cursor: pointer;
+  background: none; font: inherit; font-size: 14px; color: var(--c-text-2, #5A5F66); cursor: pointer;
 }
 .bg-tab:hover { color: var(--c-text); background: var(--c-accent-bg); }
 .bg-tab[aria-selected='true'] {
@@ -1601,7 +1633,7 @@ html.theme-switching *::after {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 700;
 }
 
@@ -1630,7 +1662,7 @@ html.theme-switching *::after {
 }
 
 .ptp-example {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-text-2);
   line-height: 1.4;
   border-top: 1px dotted var(--c-text-2);
@@ -1652,13 +1684,13 @@ html.theme-switching *::after {
 }
 
 .ptp-caption {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-text-2);
   white-space: nowrap;
 }
 
 .ptp-day-letter {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-text-2);
   text-align: center;
 }
@@ -1696,7 +1728,7 @@ html.theme-switching *::after {
   background: rgba(255, 255, 255, 0.08);
   color: #FFFFFF;
   font-family: var(--ui-font);
-  font-size: 12.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -1766,7 +1798,7 @@ html.theme-switching *::after {
 
 .ptp-guide-title {
   font-weight: 700;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--c-accent);
   margin-bottom: 2px;
 }
@@ -1893,7 +1925,7 @@ html.theme-switching *::after {
 .wp-row-actions kbd {
   margin-inline-start: 6px;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-text-2);
 }
 
@@ -1946,9 +1978,9 @@ html.theme-switching *::after {
 }
 
 .wp-day-menu.ant-btn {
-  width: 22px !important;
-  height: 22px !important;
-  min-width: 22px !important;
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
   padding: 0 !important;
   border-radius: 50% !important;
   color: var(--c-text-2) !important;
@@ -1972,7 +2004,7 @@ html.theme-switching *::after {
 }
 
 .wp-tag {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   padding: 0 8px;
   border-radius: 999px;
@@ -2022,7 +2054,7 @@ html.theme-switching *::after {
 
 .wp-shift-time {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: #FFFFFF;
   direction: ltr;
@@ -2036,7 +2068,7 @@ html.theme-switching *::after {
 }
 
 .wp-shift-break {
-  font-size: 11px;
+  font-size: 12px;
   color: rgba(255, 255, 255, 0.85);
 }
 
@@ -2090,7 +2122,7 @@ body.wp-copy-mode .week-panel {
   border-inline-start: 3px solid var(--c-warn);
   background: var(--c-warn-bg);
   color: var(--c-text);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .wp-duration-range {
@@ -2105,7 +2137,7 @@ body.wp-copy-mode .week-panel {
   align-items: center;
   gap: 8px;
   margin: 8px 0 16px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* Day menu: action on the right, its shortcut on the left */
@@ -2120,7 +2152,7 @@ body.wp-copy-mode .week-panel {
 .wp-menu-item kbd,
 .wp-multi-bar kbd {
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-text-2);
 }
 
@@ -2189,7 +2221,7 @@ body.wp-copy-mode .week-panel {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-accent);
   opacity: 0;
   transition: opacity 0.12s;
@@ -2253,6 +2285,24 @@ html[data-theme='dark'] .ant-message {
   background: #D8B65E !important;
 }
 
+/* Results up to date: a quiet grey button that says so, readable in light and dark */
+.tb-btn-primary:disabled,
+.form-nav-calc:disabled,
+[data-theme='dark'] .tb-btn-primary:disabled,
+[data-theme='dark'] .form-nav-calc:disabled,
+.doc-form .ant-btn-primary:disabled,
+[data-theme='dark'] .doc-form .ant-btn-primary:disabled {
+  background: var(--c-ok-bg) !important;
+  border: 1px solid var(--c-border) !important;
+  color: var(--c-ok) !important;
+  cursor: default;
+}
+.tb-btn-primary:disabled .anticon,
+[data-theme='dark'] .tb-btn-primary:disabled .anticon,
+[data-theme='dark'] .doc-form .ant-btn-primary:disabled .anticon {
+  color: var(--c-ok) !important;
+}
+
 /* Off day: visible "+ add shift" so it is obvious a day can become a work day */
 .wp-add-work {
   align-self: center;
@@ -2270,13 +2320,8 @@ html[data-theme='dark'] .ant-message {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  opacity: 0.75;
-  transition: opacity 0.12s, background 0.12s;
-}
-
-.wp-day:hover .wp-add-work,
-.wp-add-work:focus-visible {
-  opacity: 1;
+  min-height: 24px;
+  transition: background 0.12s;
 }
 
 .wp-add-work:hover {
@@ -2319,7 +2364,7 @@ html[data-theme='dark'] .ant-message {
   border-radius: 4px;
   background: transparent;
   color: var(--c-text-2);
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -2469,7 +2514,7 @@ textarea,
   cursor: not-allowed !important;
 }
 .ant-form-item-extra {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--c-text-2);
   margin-top: 2px;
 }
@@ -2541,7 +2586,7 @@ textarea,
   padding: 10px 12px;
   background: var(--c-surface-2);
   border-inline-start: 3px solid var(--c-accent);
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.6;
   color: var(--c-text-2);
 }
@@ -2594,7 +2639,7 @@ textarea,
 .home-title svg { width: min(640px, 90vw); height: auto; display: block; overflow: visible; }
 .home-tagline {
   margin: 0;
-  font-size: 17px;
+  font-size: 18px;
   color: var(--c-text-2, #5A5F66);
   text-align: center;
 }
@@ -2621,8 +2666,8 @@ textarea,
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
-.home-action .anticon { font-size: 22px; color: #B08D3C; }
-.home-action-title { font-size: 19px; font-weight: 700; }
+.home-action .anticon { font-size: 20px; color: #B08D3C; }
+.home-action-title { font-size: 20px; font-weight: 700; }
 .home-action-sub { font-size: 14px; opacity: 0.75; line-height: 1.45; }
 .home-action:hover { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14); border-color: #C9A44C; }
 .home-action:focus-visible { outline: 2px solid #C9A44C; outline-offset: 2px; }
@@ -2699,7 +2744,7 @@ html.motion-off { scroll-behavior: auto !important; }
   gap: 10px;
   padding: 9px 12px;
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   text-align: start;
   color: inherit;
   background: none;
@@ -2723,7 +2768,7 @@ html.motion-off { scroll-behavior: auto !important; }
 }
 .set-row:last-child { border-bottom: none; }
 .set-row.is-stacked { flex-direction: column; align-items: stretch; gap: 10px; }
-.set-help .sc-key { height: 20px; min-width: 24px; padding: 0 5px; font-size: 11px; vertical-align: middle; }
+.set-help .sc-key { height: 20px; min-width: 24px; padding: 0 5px; font-size: 12px; vertical-align: middle; }
 .set-help .sc-combo { vertical-align: middle; margin-inline: 2px; }
 
 /* Settings › מראה › גופן: each card drawn in its own font */
@@ -2746,17 +2791,17 @@ html.motion-off { scroll-behavior: auto !important; }
 .font-card:hover { border-color: #B08D3C; }
 .font-card:focus-visible { outline: 2px solid #C9A44C; outline-offset: 2px; }
 .font-card.is-active { border-color: #B08D3C; background: var(--c-accent-bg); box-shadow: inset 0 0 0 1px #B08D3C; }
-.font-card-name { font-size: 17px; font-weight: 700; line-height: 1.3; }
-.font-card-sample { font-size: 13px; color: var(--c-text-2); line-height: 1.4; white-space: nowrap; }
-.font-card-default { font-size: 11px; color: var(--c-accent); line-height: 1.3; }
+.font-card-name { font-size: 18px; font-weight: 700; line-height: 1.3; }
+.font-card-sample { font-size: 12px; color: var(--c-text-2); line-height: 1.4; white-space: nowrap; }
+.font-card-default { font-size: 12px; color: var(--c-accent); line-height: 1.3; }
 .set-text { min-width: 0; }
-.set-title { font-weight: 600; font-size: 15px; }
-.set-help { font-size: 13px; color: var(--c-text-2); margin-top: 3px; line-height: 1.45; }
+.set-title { font-weight: 600; font-size: 16px; }
+.set-help { font-size: 14px; color: var(--c-text-2); margin-top: 3px; line-height: 1.45; }
 .set-control { flex: none; }
 .set-path { font-family: Consolas, monospace; font-size: 12px; word-break: break-all; user-select: text; }
 .set-value { font-size: 14px; color: var(--c-text-2); user-select: text; }
 .set-footer { display: flex; align-items: center; gap: 12px; }
-.set-footer-note { flex: 1; font-size: 13px; color: var(--c-text-2); text-align: center; }
+.set-footer-note { flex: 1; font-size: 14px; color: var(--c-text-2); text-align: center; }
 @media (prefers-reduced-motion: no-preference) {
   .set-panel { animation: cw-fade 0.2s ease-out backwards; }
 }
@@ -2799,10 +2844,10 @@ html.motion-off { scroll-behavior: auto !important; }
   overflow-y: auto;
   background: var(--c-surface-2);
   border-inline-end: 1px solid var(--c-border);
-  font-size: 15px;
+  font-size: 16px;
 }
 .guide-index-group + .guide-index-group { margin-top: 14px; }
-.guide-index-head { font-size: 13px; font-weight: 700; color: var(--c-accent); margin: 0 10px 4px; }
+.guide-index-head { font-size: 14px; font-weight: 700; color: var(--c-accent); margin: 0 10px 4px; }
 .guide-index ul { list-style: none; margin: 0; padding: 0; }
 .guide-index a { display: block; color: inherit; border-radius: 4px; text-decoration: none; }
 .guide-index-link { padding: 5px 10px; border-inline-start: 3px solid transparent; }
@@ -2819,7 +2864,7 @@ html.motion-off { scroll-behavior: auto !important; }
 /* One chapter at a time, on a readable column */
 .guide-body { flex: 1; min-width: 0; overflow-y: auto; padding: 20px 32px 40px; }
 .guide-sheet { max-width: 680px; }
-.guide-crumb { font-size: 13px; color: var(--c-text-2); margin-bottom: 2px; }
+.guide-crumb { font-size: 14px; color: var(--c-text-2); margin-bottom: 2px; }
 .guide-chapter h2 {
   font-size: 24px;
   margin: 0 0 14px;
@@ -2867,7 +2912,7 @@ html.motion-off { scroll-behavior: auto !important; }
   background: var(--c-surface);
   color: var(--c-text);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   cursor: pointer;
   text-align: start;
 }
@@ -2887,7 +2932,7 @@ html.motion-off { scroll-behavior: auto !important; }
 /* Floating buttons of the screen underneath (back to top) stay under the guide */
 body:has(.guide-page) .ant-float-btn { display: none; }
 
-.guide-link { color: #9C7424; text-decoration: underline; text-underline-offset: 2px; }
+.guide-link { color: var(--c-accent); text-decoration: underline; text-underline-offset: 2px; }
 [data-theme='dark'] .guide-link { color: #E0BE63; }
 
 /* Mixed Hebrew/English names: each line takes its direction from its own text, aligned to the right */
@@ -2944,7 +2989,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
     padding: 3px 2px;
   }
   .wp-shift-time {
-    font-size: 11px;
+    font-size: 12px;
   }
   .wp-t-sep {
     display: none;
@@ -2953,7 +2998,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
     display: block;
   }
   .wp-shift-break {
-    font-size: 10px;
+    font-size: 12px;
   }
   .wp-break-long {
     display: none;
@@ -2967,19 +3012,19 @@ body:has(.guide-page) .ant-float-btn { display: none; }
     height: 28px;
   }
   .wp-tag {
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.15;
     padding: 1px 4px;
     border-radius: 6px;
     text-align: center;
   }
   .wp-off-label {
-    font-size: 11px;
+    font-size: 12px;
     white-space: nowrap;
   }
   .wp-add-work {
     padding: 2px 6px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .wp-add-work .anticon {
     display: none;
@@ -3099,7 +3144,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   caption-side: top;
   text-align: start;
   font-weight: 700;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--c-text);
   padding-bottom: 6px;
 }
@@ -3134,7 +3179,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   white-space: nowrap;
 }
 .sc-plus { font-size: 12px; color: var(--c-text-2); }
-.sc-or { font-size: 13px; color: var(--c-text-2); }
+.sc-or { font-size: 14px; color: var(--c-text-2); }
 
 /* Glossary (guide › מונחים) */
 .terms { margin: 0 0 12px; }
@@ -3144,10 +3189,10 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 
 /* Claim summary totals: muted steps (before limitation, limitation, deductions) → the claim total */
 .sum-totals { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; flex-wrap: wrap; }
-.sum-steps { display: flex; flex-direction: column; gap: 4px; min-width: 240px; font-size: 13px; color: var(--c-text-2); }
+.sum-steps { display: flex; flex-direction: column; gap: 4px; min-width: 240px; font-size: 14px; color: var(--c-text-2); }
 .sum-step { display: flex; justify-content: space-between; gap: 24px; }
 .sum-num { font-variant-numeric: lining-nums tabular-nums; }
-.sum-notes { margin: 0; padding-inline-start: 18px; font-size: 13px; color: var(--c-text-2); }
+.sum-notes { margin: 0; padding-inline-start: 18px; font-size: 14px; color: var(--c-text-2); }
 .sum-final { text-align: end; }
 .sum-final-label { font-size: 14px; color: var(--c-text-2); }
 .sum-final-num { font-size: 32px; font-weight: 700; line-height: 1.2; color: var(--c-text); font-variant-numeric: lining-nums tabular-nums; }
@@ -3192,18 +3237,42 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .calc-error-go {
   flex: none;
   font-family: var(--ui-font);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-accent);
   background: none;
   border: none;
-  padding: 0 2px;
+  padding: 2px 4px;
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
   line-height: 1.5;
 }
-.toast-link { cursor: pointer; }
-.ant-message-notice-content:has(.toast-link) { cursor: pointer; }
+.toast-error { display: inline-flex; align-items: center; gap: 10px; max-width: min(640px, 80vw); text-align: start; }
+.toast-link { cursor: pointer; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; }
+.toast-link:hover { text-decoration: underline; }
+/* ✕ of a failure message and of the update bar */
+.toast-close,
+.update-banner-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--c-text-2);
+  font-size: 14px;
+  cursor: pointer;
+}
+.toast-close:hover,
+.update-banner-close:hover { background: var(--c-surface-2); color: var(--c-text); }
+.update-banner-close:hover { background: var(--c-surface); }
+.toast-link:focus-visible,
+.toast-close:focus-visible,
+.update-banner-close:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 1px; }
 .help-shot { display: block; width: 100%; max-width: 370px; height: auto; border: 1px solid var(--c-border); border-radius: 4px; margin-bottom: 8px; }
 .sc-table caption .help-tip { margin-inline-start: 6px; vertical-align: middle; }
 
@@ -3219,7 +3288,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .rights-row-link:hover > td { background: var(--c-accent-bg, rgba(201, 162, 39, 0.10)) !important; }
 .rights-row-link:hover > td:first-child span { color: var(--c-accent) !important; }
 .right-section { scroll-margin-top: 64px; }
-.rights-not-due { margin: 12px 0 0; padding-inline-start: 18px; font-size: 13px; color: var(--c-text-2); }
+.rights-not-due { margin: 12px 0 0; padding-inline-start: 18px; font-size: 14px; color: var(--c-text-2); }
 .rights-not-due b { font-weight: 600; color: var(--c-text); }
 .export-pair { display: inline-flex; gap: 6px; align-items: center; }
 /* Word + Excel export buttons: the same pair, in the same order, on the results screen and in the saved-cases list */
@@ -3230,28 +3299,20 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 
 /* ---------- Narrow windows (small screen or large zoom, e.g. 1024px at 150%) ---------- */
 .tb-btn { white-space: nowrap; }
-/* "שאלון קליטה" makes the toolbar longer: שמור, בטל, בצע שוב keep only their icons first */
-@media (max-width: 1240px) {
-  .app-toolbar:has(.tb-questionnaire) .toolbar-group:nth-child(2) .tb-btn > span:not(.anticon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* data-fit is set by measuring (hooks/useToolbarFit.ts): names leave one group after another until the
+   toolbar fits. The names stay for screen readers; the calculate button keeps its text. */
+.app-toolbar:is([data-fit='1'], [data-fit='2'], [data-fit='3']) .toolbar-group:nth-child(2) .tb-btn > span:not(.anticon),
+.app-toolbar:is([data-fit='2'], [data-fit='3']) .toolbar-group-end .tb-btn > span:not(.anticon),
+.app-toolbar[data-fit='3'] .tb-btn:not(.tb-btn-primary) > span:not(.anticon) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
-@media (max-width: 1090px) {
-  .app-toolbar:has(.tb-questionnaire) .toolbar-group-end .tb-btn > span:not(.anticon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
-
-@media (max-width: 1000px) {
-  /* Toolbar: icons only (the name stays for screen readers and in the tooltip); the calculate button keeps its text */
-  .tb-btn:not(.tb-btn-primary) > span:not(.anticon) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .tb-btn:not(.tb-btn-primary) { padding: 0 8px; }
-  .app-toolbar { padding: 0 4px; }
-  .toolbar-group { padding: 0 3px; }
-}
+.app-toolbar[data-fit='3'] { padding: 0 4px; }
+.app-toolbar[data-fit='3'] .tb-btn:not(.tb-btn-primary) { padding: 0 8px; }
+.app-toolbar[data-fit='3'] .toolbar-group { padding: 0 3px; }
 
 @media (max-width: 860px) {
   /* The step navigator would squeeze the form: hide it, the section headers still show what is missing */
@@ -3305,7 +3366,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   background: var(--c-surface);
   color: var(--c-text);
   font-weight: 700;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.3;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
   pointer-events: none;
@@ -3358,12 +3419,12 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   background-color: rgba(154, 123, 47, 0.08);
 }
 .matter-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-.matter-title { font-size: 17px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
+.matter-title { font-size: 18px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
 .matter-title .anticon { color: var(--c-accent); }
-.matter-count { font-size: 13px; color: var(--c-text-2); font-weight: 400; }
+.matter-count { font-size: 14px; color: var(--c-text-2); font-weight: 400; }
 .version-tag {
   display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 4px;
-  font-size: 13px; color: var(--c-accent); background: var(--c-accent-bg); border: 1px solid currentColor;
+  font-size: 12px; color: var(--c-accent); background: var(--c-accent-bg); border: 1px solid currentColor;
 }
 .net-status::before {
   content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
@@ -3377,7 +3438,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .sync-item .ant-radio-group { margin-top: 8px; }
 .sync-summary { max-height: 50vh; overflow-y: auto; }
 .matter-clients { padding-inline-start: 18px; }
-.matter-empty { color: var(--c-text-2); font-size: 13px; margin: 0 18px 10px 0; }
+.matter-empty { color: var(--c-text-2); font-size: 14px; margin: 0 18px 10px 0; }
 /* Several defendants: a thin line between them */
 .defendant-row + .defendant-row { border-top: 1px dashed var(--c-border, rgba(0, 0, 0, 0.12)); padding-top: 12px; }
 .defendant-periods { margin-top: 20px; padding-top: 12px; border-top: 1px dashed var(--c-border, rgba(0, 0, 0, 0.12)); }
@@ -3401,7 +3462,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 }
 
 /* Credit points reference table (personal details popover): compact rows */
-.credit-points-table .ant-table-cell { padding: 3px 8px !important; font-size: 13px; }
+.credit-points-table .ant-table-cell { padding: 3px 8px !important; font-size: 14px; }
 
 /* questionnaires from the Drive folder (components/NewClaimDialog.tsx) */
 .questionnaire-inbox { list-style: none; margin: 0 0 12px; padding: 0; }
@@ -3452,12 +3513,12 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 /* the questionnaire beside the form (app/intake/QuestionnairePanel) */
 .q-panel { position: fixed; left: 12px; top: 96px; bottom: 40px; width: 320px; overflow-y: auto; z-index: 20;
   background: var(--ant-color-bg-container, #fff); border: 1px solid var(--ant-color-border-secondary, #e5e5e5);
-  border-right: 3px solid #b08a2e; border-radius: 8px; padding: 10px 12px; font-size: 13px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  border-right: 3px solid #b08a2e; border-radius: 8px; padding: 10px 12px; font-size: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
 .q-panel-folded { bottom: auto; width: auto; writing-mode: vertical-rl; padding: 12px 6px; cursor: pointer; font-weight: 700; }
 .q-panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; position: sticky; top: -10px; background: inherit; padding: 4px 0; }
 .q-panel-fold { border: 1px solid var(--ant-color-border, #ccc); border-radius: 5px; background: none; cursor: pointer; font-size: 12px; color: inherit; }
 .q-panel-note { color: var(--ant-color-text-secondary, #777); margin: 0 0 6px; }
-.q-panel-sec h4 { color: #b08a2e; margin: 8px 0 2px; font-size: 13px; }
+.q-panel-sec h4 { color: #b08a2e; margin: 8px 0 2px; font-size: 14px; }
 .q-panel-sec.current { background: rgba(176, 138, 46, 0.08); border-radius: 6px; padding: 0 6px 4px; }
 .q-panel-row { padding: 2px 0; border-bottom: 1px dotted var(--ant-color-border-secondary, #e5e5e5); }
 .q-panel-row .q { color: var(--ant-color-text-secondary, #777); }
@@ -3496,3 +3557,44 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 
 /* Missing required data on export: one item per line */
 .export-missing .ant-modal-confirm-content { white-space: pre-line; }
+
+/* ============================================================================
+   Windows high contrast (forced colours): the system replaces every background, so what was
+   shown only by a background (a switch, the chosen option) gets a border and the system's
+   highlight colour.
+   ============================================================================ */
+@media (forced-colors: active) {
+  .ant-switch { border: 1px solid ButtonText !important; forced-color-adjust: none; background: Canvas !important; }
+  .ant-switch .ant-switch-handle::before { background: ButtonText !important; }
+  .ant-switch.ant-switch-checked { background: Highlight !important; border-color: Highlight !important; }
+  .ant-switch.ant-switch-checked .ant-switch-handle::before { background: HighlightText !important; }
+  .ant-switch.ant-switch-disabled { border-color: GrayText !important; }
+
+  .ant-radio-button-wrapper-checked,
+  .ant-segmented .ant-segmented-item-selected,
+  .form-nav-step.current,
+  .tb-toggle.is-on,
+  .set-nav-item.is-active,
+  .font-card.is-active,
+  .guide-page-switch-btn[aria-selected='true'],
+  .bg-tab[aria-selected='true'],
+  .search-item.is-active {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+  :is(.form-nav-step.current, .tb-toggle.is-on, .set-nav-item.is-active, .font-card.is-active, .search-item.is-active) * {
+    color: HighlightText !important;
+    background: transparent !important;
+  }
+  .ant-segmented { border: 1px solid ButtonText; }
+  .ant-radio-checked .ant-radio-inner,
+  .ant-checkbox-checked .ant-checkbox-inner { forced-color-adjust: none; background: Highlight !important; border-color: Highlight !important; }
+  .tb-btn-primary,
+  .form-nav-calc,
+  .ant-btn,
+  .section-chip,
+  .wp-shift,
+  .ant-tag { border: 1px solid currentColor !important; }
+  :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
+}

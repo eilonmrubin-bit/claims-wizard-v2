@@ -14,7 +14,7 @@ export interface ProgressItem {
   label: string;         // Hebrew label
   type: 'required' | 'recommended';
   fulfilled: boolean;    // Is filled?
-  issue?: string;        // Filled but invalid / needs confirming: full message shown instead of "חסר: label"
+  issue?: string;        // Filled but invalid / needs confirming: full message shown instead of "יש להזין label"
 }
 
 export interface ValidationWarning {
@@ -104,7 +104,7 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
     const coverageIssue = (list: { start?: string; end?: string }[] | undefined, what: string) => {
       if (!employmentItem.fulfilled) return undefined;
       const gap = firstUncovered(formData.employment_periods, list);
-      return gap ? `חסר ${what} ${gap}` : undefined;
+      return gap ? `אין ${what} ${gap}` : undefined;
     };
 
     // 3. Work patterns: every pattern has valid dates and at least one work day
@@ -114,7 +114,7 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
           (p) => dateRangeError(p.start, p.end) ?? (patternHasWorkDays(p) ? undefined : 'אין ימי עבודה')),
         overlapIssue(firstOverlap(formData.work_patterns), 'דפוסים', 'חופפים'),
       ),
-      coverageIssue(formData.work_patterns, 'דפוס'),
+      coverageIssue(formData.work_patterns, 'דפוס עבודה'),
     );
     items.push(patternsItem);
     const hasWorkPattern = patternsItem.fulfilled;
@@ -126,7 +126,7 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
           (t) => salaryAmountError(t.amount) ?? dateRangeError(t.start, t.end)),
         overlapIssue(firstOverlap(formData.salary_tiers), 'מדרגות', 'חופפות'),
       ),
-      coverageIssue(formData.salary_tiers, 'שכר'),
+      coverageIssue(formData.salary_tiers, 'מדרגת שכר'),
     ));
 
     // 4b. Training fund in the general industry: no industry default, so a switched-on

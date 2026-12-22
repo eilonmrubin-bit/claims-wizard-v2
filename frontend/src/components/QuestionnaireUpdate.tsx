@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Checkbox, Modal, Spin, message } from 'antd';
 import { questionnaireInbox } from './questionnaireInbox';
 import type { Change } from './questionnaireInbox';
+import { NOT_DONE, errorText, showError } from '../app/notify';
 
 interface Props {
   file: string | null;
@@ -38,7 +39,7 @@ export default function QuestionnaireUpdate({ file, name, onClose, onApplied }: 
       message.success(chosen.length ? `עודכנו ${chosen.length} תשובות בטופס הלקוח.` : 'העדכון סומן כנבדק. הטופס לא השתנה.');
       onApplied(r.case_id);
     } catch (e) {
-      message.error((e as Error).message);
+      showError(errorText(e, NOT_DONE));
     }
     setBusy(false);
   };

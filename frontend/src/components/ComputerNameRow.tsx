@@ -1,4 +1,5 @@
 /** Settings › רשת › שם המחשב: how this computer is called in the sync, the locks and the versions. */
+import { TRY_AGAIN, showError } from '../app/notify';
 import { useEffect, useState } from 'react';
 import { Button, Input, Space, message } from 'antd';
 
@@ -23,7 +24,7 @@ export default function ComputerNameRow({ Row }: {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: text }),
     }).catch(() => null);
-    if (!r?.ok) { message.error('השמירה נכשלה'); return; }
+    if (!r?.ok) { showError(`שם המחשב לא נשמר. ${TRY_AGAIN}`); return; }
     show(await r.json());
     message.success('נשמר');
   };

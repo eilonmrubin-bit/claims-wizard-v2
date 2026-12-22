@@ -7,6 +7,7 @@ import { GUIDE_GROUPS } from '../guide/chapters/types';
 import { guideAnchor, refAnchor, scrollBehavior } from '../guide/anchors';
 import { GuideNavContext, InGuideContext } from '../guide/navigation';
 import { BACKGROUND_GROUP } from '../legal/background/topics';
+import { useReturnFocus } from '../hooks/useReturnFocus';
 
 interface RefRow {
   value: string;
@@ -60,6 +61,7 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
   const [topics, setTopics] = useState<{ id: string; title: string; sub: boolean }[]>([]);
   const bodyRef = useRef<HTMLDivElement>(null);
   const waiting = useRef<string | null>(null);
+  useReturnFocus(open);
 
   useEffect(() => {
     if (!open || data) return;
@@ -255,7 +257,7 @@ export default function GuidePage({ open, target, request, backLabel, onClose, o
                   {s.key === 'current' && <p className="ref-note">{data.tables_note}</p>}
                 </section>
               ))}
-              {error && active.startsWith('ref-') && <Alert type="error" showIcon title="שגיאה בטעינת נתוני היסוד" />}
+              {error && active.startsWith('ref-') && <Alert type="error" showIcon title="נתוני היסוד לא נטענו. יש לסגור את המדריך ולפתוח אותו שוב." />}
               {!data && !error && active.startsWith('ref-') && <div className="ref-loading"><Spin /></div>}
 
               <div className="guide-pager">

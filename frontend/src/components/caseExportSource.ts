@@ -4,18 +4,19 @@
  * The saved results are used when they are current (same program version, same input).
  * Otherwise the case is recalculated here, exactly as opening it would (the file is not changed).
  */
-import { Modal, message } from 'antd';
+import { Modal } from 'antd';
 import { rankErrors, type CalcError } from '../app/calcErrorRank';
 import { buildCalculateRequest } from '../app/calcRequest';
 import { normalizeInput } from '../app/helpers';
 import type { SSOTInput } from '../types';
+import { showError } from '../app/notify';
 
 export interface CaseExportSource {
   ssot: { input?: object } & object;
   input: SSOTInput;
 }
 
-const FAIL = 'לא ניתן היה להכין את הקובץ. יש לפתוח את הלקוח ולחשב אותו מחדש.';
+const FAIL = 'הקובץ לא הוכן. יש לפתוח את הלקוח ולחשב אותו מחדש.';
 
 /** Required data is missing: what to fill in, and a button that opens the client */
 function askToComplete(errors: CalcError[], openClient: () => void) {
@@ -37,7 +38,7 @@ export async function loadCaseForExport(caseId: string, openClient: () => void):
       body: JSON.stringify({ case_id: caseId }),
     }).then(r => r.json());
     if (!res?.success || !res.input) {
-      message.error(res?.error || FAIL);
+      showError(res?.error || FAIL);
       return null;
     }
     const input = normalizeInput(res.input);
@@ -55,12 +56,12 @@ export async function loadCaseForExport(caseId: string, openClient: () => void):
       return null;
     }
     if (!r.ok || !data?.ssot) {
-      message.error(FAIL);
+      showError(FAIL);
       return null;
     }
     return { ssot: data.ssot, input };
   } catch {
-    message.error(FAIL);
+    showError(FAIL);
     return null;
   }
 }

@@ -110,6 +110,17 @@ export default function FormNavigator({
     window.setTimeout(() => scrollToSection(key), 30);
   };
 
+  // The list scrolls inside the rail: keep the current step in view
+  const stepsRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const list = stepsRef.current;
+    const step = list?.querySelector<HTMLElement>('.current');
+    if (!list || !step) return;
+    const top = step.offsetTop - list.offsetTop;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (top + step.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + step.offsetHeight - list.clientHeight;
+  }, [current]);
+
   const allRequired = requiredFilled === requiredTotal;
   const percent = requiredTotal ? Math.round((requiredFilled / requiredTotal) * 100) : 0;
 
@@ -124,7 +135,7 @@ export default function FormNavigator({
         </div>
       </div>
 
-      <ol className="form-nav-steps">
+      <ol className="form-nav-steps" ref={stepsRef}>
         {sections.map((s, i) => {
           const st = computeSectionStatus(s.key, items);
           return (
@@ -161,9 +172,9 @@ export default function FormNavigator({
         </div>
       )}
 
-      <button type="button" className="form-nav-calc" onClick={onCalculate} disabled={isCalculating || resultsCurrent} title={resultsCurrent ? 'התוצאות מעודכנות' : undefined}>
+      <button type="button" className="form-nav-calc" onClick={onCalculate} disabled={isCalculating || resultsCurrent}>
         <CalculatorOutlined />
-        <span>חשב זכויות</span>
+        <span>{resultsCurrent ? 'התוצאות מעודכנות' : 'חשב זכויות'}</span>
       </button>
       {!allRequired && <div className="form-nav-calc-hint">מומלץ להשלים קודם את השלבים המסומנים באדום</div>}
     </nav>

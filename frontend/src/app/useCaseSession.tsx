@@ -10,6 +10,9 @@ import type { AutoSave, ViewMode } from './types';
 import type { SSOTInput } from '../types';
 import { createEmptyInput, normalizeInput } from './helpers';
 import { newClientDefaults } from '../preferences';
+import { TRY_AGAIN, showError } from './notify';
+
+const SAVE_FAILED = 'השינויים לא נשמרו, ולכן הלקוח נשאר פתוח. יש לנסות לשמור שוב ב-Ctrl+S.';
 
 const OPEN_CASE_KEY = 'cw.openCase';
 
@@ -79,7 +82,7 @@ export function useCaseSession({
       onCaseLoaded(input, res.cache?.ssot ? 'fresh' : res.version_changed || res.results_outdated ? 'recalculate' : 'none');
       return true;
     }
-    message.error(res.error || 'שגיאה בטעינת הלקוח');
+    showError(res.error || `הלקוח לא נפתח. ${TRY_AGAIN}`);
     return false;
   };
 
@@ -90,6 +93,8 @@ export function useCaseSession({
     setResult(null);
     setError(null);
     setViewMode('editor');
+    // Ready to type: the cursor stands in the first field
+    window.setTimeout(() => document.querySelector<HTMLElement>('.form-section-case input')?.focus({ preventScroll: true }), 100);
   };
 
   // A new client inside a matter (תיק): starts with the matter's defendants, industry and
@@ -129,7 +134,7 @@ export function useCaseSession({
     if (autosaveOn) {
       const r = await save();
       if (r.success) leave(target);
-      else message.error({ content: 'שגיאה בשמירה', key: 'save-error' });
+      else showError(SAVE_FAILED);
       return;
     }
     if (!confirmUnsaved) { leave(target); return; }
@@ -142,7 +147,7 @@ export function useCaseSession({
       onOk: async () => {
         const r = await save();
         if (r.success) leave(target);
-        else message.error({ content: 'שגיאה בשמירה', key: 'save-error' });
+        else showError(SAVE_FAILED);
       },
       footer: (_, { OkBtn, CancelBtn }) => (
         <>

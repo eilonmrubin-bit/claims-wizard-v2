@@ -195,7 +195,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
 
       {/* Halls: split work days paid twice (order §60) */}
       {(travel.split_days ?? 0) > 0 && (
-        <div style={{ padding: '8px 12px', background: 'rgba(154, 123, 47, 0.1)', borderRadius: 6, marginBottom: 16, fontSize: 13 }}>
+        <div style={{ padding: '8px 12px', background: 'rgba(154, 123, 47, 0.1)', borderRadius: 6, marginBottom: 16, fontSize: 14 }}>
           {formatNumber(travel.split_days ?? 0, 0)} ימי עבודה מפוצלים (שתי משמרות באותו יום) חושבו בדמי נסיעה כפולים, לפי סעיף 60 לצו ההרחבה.
         </div>
       )}
@@ -207,7 +207,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
           background: 'rgba(154, 123, 47, 0.1)',
           borderRadius: 6,
           marginBottom: 16,
-          fontSize: 13,
+          fontSize: 14,
         }}>
           <Space split={<Divider type="vertical" />}>
             <span>תעריף: <strong>{formatCurrency(travel.daily_rate)}</strong>/יום</span>

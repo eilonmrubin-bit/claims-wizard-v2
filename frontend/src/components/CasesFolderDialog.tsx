@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Checkbox, Input, Modal, Radio, Space, message } from 'antd';
 
+const FOLDER_FAILED = 'התיקייה לא הוחלפה. יש לבדוק שהמיקום נכון ושהמחשב מחובר לרשת, ולנסות שוב.';
+
 /** Where the clients are saved: this computer, or a shared folder on the office network that
  *  several computers use together (each computer chooses it once). */
 export default function CasesFolderDialog({
@@ -41,13 +43,13 @@ export default function CasesFolderDialog({
         body: JSON.stringify({ path: where === 'shared' ? path.trim() : null, copy_existing: copy }),
       });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) { setError(typeof data.detail === 'string' ? data.detail : 'החלפת התיקייה נכשלה.'); return; }
+      if (!r.ok) { setError(typeof data.detail === 'string' ? data.detail : FOLDER_FAILED); return; }
       const copied = copy && data.copied ? ` הועתקו ${data.copied} לקוחות.` : '';
       message.success(`תיקיית הלקוחות הוחלפה.${copied}`);
       onChanged();
       onClose();
     } catch {
-      setError('החלפת התיקייה נכשלה.');
+      setError(FOLDER_FAILED);
     } finally {
       setBusy(false);
     }

@@ -1,4 +1,5 @@
-import { Form, InputNumber, Button, Radio, Space, Row, Col, message, Tooltip, Dropdown } from 'antd';
+import { InputNumber, Button, Radio, Space, Row, Col, message, Tooltip, Dropdown } from 'antd';
+import Field from '../../components/Field';
 import { PlusOutlined, DeleteOutlined, PushpinOutlined } from '@ant-design/icons';
 import { DeleteItemButton } from './listItemControls';
 import dayjs from 'dayjs';
@@ -52,7 +53,7 @@ export default function LodgingSection({
           border: '1px solid rgba(154, 123, 47, 0.2)',
         }}>
           <div style={{ fontWeight: 500, marginBottom: 8 }}>לינה ונסיעות</div>
-          <Form.Item
+          <Field
             label={<HelpLabel text="מרחק מהבית לאתר" help={fieldHelp.travelDistance} />}
             style={{ marginBottom: 12 }}
           >
@@ -65,8 +66,8 @@ export default function LodgingSection({
                 { value: 'above', label: '40 ק״מ ומעלה' },
               ]}
             />
-          </Form.Item>
-          <Form.Item
+          </Field>
+          <Field
             label={<HelpLabel text="היכן לן העובד" help={fieldHelp.lodgingPlace} />}
             style={{ marginBottom: place === 'home' ? 0 : 12 }}
           >
@@ -76,7 +77,7 @@ export default function LodgingSection({
               optionType="button"
               options={LODGING_PLACE_OPTIONS}
             />
-          </Form.Item>
+          </Field>
           {place === 'home' ? (
             <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
               העובד לן בביתו: דמי נסיעות לכל יום עבודה, ואין אש״ל.
@@ -163,37 +164,37 @@ export default function LodgingSection({
                 </Row>
                 <Row gutter={8} align="middle" style={{ marginBottom: 8 }}>
                   <Col>
-                    <Form.Item label="תאריך התחלה" style={{ marginBottom: 0 }}>
+                    <Field label="תאריך התחלה" style={{ marginBottom: 0 }}>
                       <DateInput
                         value={period.start || ''}
                         onChange={(v) => updateLodgingPeriod(idx, 'start', v || null)}
                       />
-                    </Form.Item>
+                    </Field>
                   </Col>
                   <Col>
-                    <Form.Item label="תאריך סיום" style={{ marginBottom: 0 }}>
+                    <Field label="תאריך סיום" style={{ marginBottom: 0 }}>
                       <DateInput
                         value={period.end || ''}
                         onChange={(v) => updateLodgingPeriod(idx, 'end', v || null)}
                       />
-                    </Form.Item>
+                    </Field>
                   </Col>
                   <Col>
-                    <Form.Item label=" " style={{ marginBottom: 0 }}>
+                    <Field label=" " style={{ marginBottom: 0 }}>
                       <Tooltip title="התאם לתקופת העסקה או דפוס עבודה">
                         <Dropdown
                           menu={{ items: snapMenuItems }}
                           trigger={['click']}
                           disabled={snapMenuItems.length === 0}
                         >
-                          <Button size="small" icon={<PushpinOutlined />} />
+                          <Button size="small" icon={<PushpinOutlined />} aria-label="העתקת תאריכים מתקופת העסקה" />
                         </Dropdown>
                       </Tooltip>
-                    </Form.Item>
+                    </Field>
                   </Col>
                 </Row>
                 {overlaps.map(({ other, j }) => (
-                  <div key={other.id} role="alert" style={{ color: 'var(--c-danger)', fontSize: 13, marginBottom: 8 }}>
+                  <div key={other.id} role="alert" style={{ color: 'var(--c-danger)', fontSize: 14, marginBottom: 8 }}>
                     חופפת לתקופת לינה {j + 1} ({formatDate(other.start)}–{formatDate(other.end)})
                   </div>
                 ))}
@@ -242,7 +243,7 @@ export default function LodgingSection({
                 {period.pattern_type === 'weekly' && (
                   <Row gutter={8} align="middle" style={{ marginBottom: 8 }}>
                     <Col>
-                      <Form.Item label="שבועות במחזור" style={{ marginBottom: 0 }}>
+                      <Field label="שבועות במחזור" style={{ marginBottom: 0 }}>
                         <InputNumber
                           min={1}
                           max={8}
@@ -270,7 +271,7 @@ export default function LodgingSection({
                           }}
                           style={{ width: 80 }}
                         />
-                      </Form.Item>
+                      </Field>
                     </Col>
                     <Col style={{ paddingTop: 22, color: 'var(--c-text-2)', fontSize: 12 }}>
                       {(period.cycle_weeks ?? 1) === 1
@@ -360,7 +361,7 @@ export default function LodgingSection({
                       {isOverLimit && ` (מקסימום ${maxNights} לילות ל${unitLabel})`}
                     </div>
                     {maxWorkNights !== null && totalNights > maxWorkNights && (
-                      <div role="alert" style={{ fontSize: 13, color: 'var(--c-danger)', marginTop: 4 }}>
+                      <div role="alert" style={{ fontSize: 14, color: 'var(--c-danger)', marginTop: 4 }}>
                         יש יותר לילות מימי העבודה בדפוס ({maxWorkNights} ל{unitLabel}).
                       </div>
                     )}

@@ -1,10 +1,13 @@
+import { useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { Tooltip } from 'antd';
-import { CalculatorOutlined, SaveOutlined, UnorderedListOutlined, HomeOutlined, SettingOutlined, UndoOutlined, RedoOutlined, MoonOutlined, ReadOutlined, SearchOutlined, SunOutlined, FormOutlined, BarChartOutlined, FileTextOutlined } from '@ant-design/icons';
+import { CalculatorOutlined, SaveOutlined, UnorderedListOutlined, HomeOutlined, SettingOutlined, MoonOutlined, ReadOutlined, SearchOutlined, SunOutlined, FormOutlined, BarChartOutlined, FileTextOutlined } from '@ant-design/icons';
 import { useEffectiveTheme, usePreferences } from '../preferences';
 import type { AutoSave, EditorView, ViewMode } from './types';
 import type { Calculation } from './useCalculation';
 import { openSearch } from '../search/openSearch';
+import { RedoGlyph, UndoGlyph } from '../components/ArrowGlyphs';
+import { useToolbarFit } from '../hooks/useToolbarFit';
 
 type AppChromeProps = {
   viewMode: ViewMode;
@@ -53,13 +56,15 @@ export default function AppChrome({
   setSettingsOpen,
   setReferenceOpen,
 }: AppChromeProps) {
+  const barRef = useRef<HTMLDivElement>(null);
+  useToolbarFit(barRef);
   // Read here, not in App: a theme switch re-renders only the toolbar
   const colorMode = useEffectiveTheme();
   const { update: updatePrefs } = usePreferences();
   const setColorMode = (m: 'light' | 'dark') => { void updatePrefs({ theme: m }); };
   return (
     <header className="app-chrome">
-      <div className="app-toolbar" role="toolbar" aria-label="סרגל כלים">
+      <div className="app-toolbar" ref={barRef} role="toolbar" aria-label="סרגל כלים">
       {/* Navigation: the same buttons in the same place on every screen (home is always first) */}
       {viewMode !== 'home' && (
         <div className="toolbar-group">
@@ -87,12 +92,12 @@ export default function AppChrome({
             </button>
             <Tooltip title="Ctrl+Z">
               <button type="button" className="tb-btn" onClick={undo} disabled={!canUndo}>
-                <UndoOutlined /><span>בטל</span>
+                <UndoGlyph /><span>בטל</span>
               </button>
             </Tooltip>
             <Tooltip title="Ctrl+Y / Ctrl+Shift+Z">
               <button type="button" className="tb-btn" onClick={redo} disabled={!canRedo}>
-                <RedoOutlined /><span>בצע שוב</span>
+                <RedoGlyph /><span>בצע שוב</span>
               </button>
             </Tooltip>
           </div>
@@ -130,11 +135,9 @@ export default function AppChrome({
             </Tooltip>
           </div>
           <div className="toolbar-group">
-            <Tooltip title={resultsCurrent ? 'התוצאות מעודכנות' : ''}>
-              <button type="button" className="tb-btn tb-btn-primary" onClick={() => handleCalculate()} disabled={loading || resultsCurrent}>
-                <CalculatorOutlined /><span>חשב זכויות</span>
-              </button>
-            </Tooltip>
+            <button type="button" className="tb-btn tb-btn-primary" onClick={() => handleCalculate()} disabled={loading || resultsCurrent}>
+              <CalculatorOutlined /><span>{resultsCurrent ? 'התוצאות מעודכנות' : 'חשב זכויות'}</span>
+            </button>
           </div>
         </>
       )}

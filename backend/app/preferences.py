@@ -16,7 +16,7 @@ SCHEMA: dict[str, tuple] = {
     "ui_scale": tuple(range(80, 155, 5)),   # 80%–150% in steps of 5 (slider, Ctrl + wheel)
     "motion": ("on", "off"),
     # Font of the program's screens (the exported claim keeps David)
-    "ui_font": ("frank", "david", "arial", "heebo", "assistant", "rubik", "alef", "noto_serif"),
+    "ui_font": ("frank", "david", "arial", "segoe", "heebo", "assistant", "rubik", "alef", "noto_serif"),
     "start_screen": ("home", "list"),
     "help_mode": ("hover", "click"),
     "autosave": (True, False),

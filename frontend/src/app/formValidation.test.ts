@@ -6,9 +6,9 @@ import {
 
 describe('dateRangeError', () => {
   it('names what is missing', () => {
-    expect(dateRangeError(undefined, undefined)).toBe('חסרים תאריכים');
-    expect(dateRangeError(undefined, '2020-01-01')).toBe('חסר תאריך התחלה');
-    expect(dateRangeError('2020-01-01', '')).toBe('חסר תאריך סיום');
+    expect(dateRangeError(undefined, undefined)).toBe('יש להזין תאריכים');
+    expect(dateRangeError(undefined, '2020-01-01')).toBe('יש להזין תאריך התחלה');
+    expect(dateRangeError('2020-01-01', '')).toBe('יש להזין תאריך סיום');
   });
   it('flags end before start, accepts a one-day range', () => {
     expect(dateRangeError('2020-02-01', '2020-01-31')).toBe('תאריך הסיום לפני תאריך ההתחלה');
@@ -65,11 +65,14 @@ describe('field parsers and checks', () => {
     expect(parseInteger('שנת 1985')).toBe(1985);
     expect(parseDecimal('₪ 5,000.50')).toBe(5000.5);
     expect(parseDecimal('-3')).toBe(-3);
-    expect(Number.isNaN(parseInteger(''))).toBe(true);
+    // Emptying the field really empties it (it used to bring the old year back)
+    expect(parseInteger('')).toBe('');
+    expect(parseDecimal('')).toBe('');
+    expect(parseInteger('abc')).toBeNaN();
   });
   it('salary amount', () => {
-    expect(salaryAmountError('')).toBe('חסר סכום');
-    expect(salaryAmountError('0')).toBe('חסר סכום');
+    expect(salaryAmountError('')).toBe('יש להזין סכום');
+    expect(salaryAmountError('0')).toBe('יש להזין סכום');
     expect(salaryAmountError('-5')).toBe('סכום שלילי');
     expect(salaryAmountError('35.5')).toBeUndefined();
   });

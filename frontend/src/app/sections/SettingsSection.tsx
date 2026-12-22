@@ -1,4 +1,5 @@
-import { Form, Select, Row, Col, Switch, Radio } from 'antd';
+import { Select, Row, Col, Switch, Radio } from 'antd';
+import Field from '../../components/Field';
 import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
 import { HelpLabel } from '../../components/Help';
@@ -21,7 +22,7 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
     <>
       <Row gutter={16} className="wrap-row">
         <Col span={6}>
-          <Form.Item label={<HelpLabel text="יום מנוחה" help={fieldHelp.restDay} />}>
+          <Field label={<HelpLabel text="יום מנוחה" help={fieldHelp.restDay} />}>
             <Select
               value={formData.rest_day}
               onChange={(v: RestDay) => updateField('rest_day', v)}
@@ -31,10 +32,10 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               <Select.Option value="friday">שישי</Select.Option>
               <Select.Option value="sunday">ראשון</Select.Option>
             </Select>
-          </Form.Item>
+          </Field>
         </Col>
         <Col span={6}>
-          <Form.Item label={<HelpLabel text="מחוז" help={fieldHelp.district} />}>
+          <Field label={<HelpLabel text="מחוז" help={fieldHelp.district} />}>
             <Select
               value={formData.district}
               onChange={(v: District) => updateField('district', v)}
@@ -46,10 +47,10 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               <Select.Option value="south">דרום</Select.Option>
               <Select.Option value="galil">גליל</Select.Option>
             </Select>
-          </Form.Item>
+          </Field>
         </Col>
         <Col span={6}>
-          <Form.Item label={<HelpLabel text="ענף" help={fieldHelp.industry} />}>
+          <Field label={<HelpLabel text="ענף" help={fieldHelp.industry} />}>
             <Select
               value={formData.industry === 'wood_large' ? 'wood' : formData.industry}
               onChange={(v) => {
@@ -73,7 +74,7 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               <Select.Option value="garages">מוסכים</Select.Option>
               <Select.Option value="halls">אולמות וגני אירועים</Select.Option>
             </Select>
-          </Form.Item>
+          </Field>
           {formData.industry === 'cleaning' && (
             <label className="rights-toggle" style={{ marginBottom: 12 }}>
               <Switch
@@ -84,7 +85,7 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
             </label>
           )}
           {(formData.industry === 'wood' || formData.industry === 'wood_large') && (
-            <Form.Item label={<HelpLabel text="גודל המעסיק" help={fieldHelp.woodEmployerSize} />}>
+            <Field label={<HelpLabel text="גודל המעסיק" help={fieldHelp.woodEmployerSize} />}>
               <Radio.Group
                 value={formData.industry}
                 onChange={(e) => updateField('industry', e.target.value)}
@@ -92,10 +93,10 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
                 <Radio.Button value="wood">עד 20 עובדים</Radio.Button>
                 <Radio.Button value="wood_large">מעל 20 עובדים</Radio.Button>
               </Radio.Group>
-            </Form.Item>
+            </Field>
           )}
           {formData.industry === 'metal' && (
-            <Form.Item label={<HelpLabel text="גודל המעסיק" help={fieldHelp.metalEmployerSize} />}>
+            <Field label={<HelpLabel text="גודל המעסיק" help={fieldHelp.metalEmployerSize} />}>
               <Radio.Group
                 value={rsiValue(formData, 'industry', 'employer_size') === 'large' ? 'large' : 'small'}
                 onChange={(e) => updateField('right_specific_inputs',
@@ -104,11 +105,11 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
                 <Radio.Button value="small">עד 20 עובדים</Radio.Button>
                 <Radio.Button value="large">מעל 20 עובדים</Radio.Button>
               </Radio.Group>
-            </Form.Item>
+            </Field>
           )}
         </Col>
         <Col span={6}>
-          <Form.Item
+          <Field
             label={<HelpLabel text="תאריך הגשת תביעה" help={fieldHelp.filingDate} />}
             validateStatus={filingError ? 'error' : undefined}
             help={filingError}
@@ -118,12 +119,12 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               onChange={(v) => updateField('filing_date', v || undefined)}
               style={{ width: '100%' }}
             />
-          </Form.Item>
+          </Field>
         </Col>
       </Row>
       <Row gutter={16} className="wrap-row">
         <Col span={6}>
-          <Form.Item label={<HelpLabel text="סיבת סיום העסקה" help={fieldHelp.terminationReason} />}>
+          <Field label={<HelpLabel text="סיבת סיום העסקה" help={fieldHelp.terminationReason} />} required>
             <Select
               value={formData.termination_reason}
               onChange={(v: TerminationReason) => updateField('termination_reason', v)}
@@ -134,7 +135,7 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               <Select.Option value="resigned">התפטר</Select.Option>
               <Select.Option value="other_stop">הפסקת עבודה אחרת</Select.Option>
             </Select>
-          </Form.Item>
+          </Field>
           {nearYearDismissal(formData) && (
             <label className="rights-toggle" style={{ marginBottom: 12 }}>
               <Switch
@@ -147,15 +148,15 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
           )}
         </Col>
         <Col span={6}>
-          <Form.Item label={<HelpLabel text="העובד עבד בחגים" help={fieldHelp.workedOnHolidays} />}>
+          <Field label={<HelpLabel text="העובד עבד בחגים" help={fieldHelp.workedOnHolidays} />}>
             <Switch
               checked={formData.worked_on_holidays === true}
               onChange={(checked) => updateField('worked_on_holidays', checked)}
             />
-          </Form.Item>
+          </Field>
         </Col>
         <Col span={6}>
-          <Form.Item label={<HelpLabel text="עבודה בערב חג" help={fieldHelp.holidayEveWork} />}>
+          <Field label={<HelpLabel text="עבודה בערב חג" help={fieldHelp.holidayEveWork} />}>
             <Select
               value={formData.holiday_eve_work ?? 'as_eve_of_rest'}
               onChange={(v: HolidayEveWork) => updateField('holiday_eve_work', v)}
@@ -165,17 +166,17 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               <Select.Option value="regular">לפי הדפוס</Select.Option>
               <Select.Option value="none">לא עבד</Select.Option>
             </Select>
-          </Form.Item>
+          </Field>
         </Col>
         {pensionWaitingApplies(formData) && (
           <Col span={6}>
-            <Form.Item label={<HelpLabel text="מבוטח בפנסיה בתחילת העבודה" help={fieldHelp.insuredAtStart} />}>
+            <Field label={<HelpLabel text="מבוטח בפנסיה בתחילת העבודה" help={fieldHelp.insuredAtStart} />}>
               <Switch
                 checked={rsiValue(formData, 'pension', 'insured_at_start') === true}
                 onChange={(checked) => updateField('right_specific_inputs',
                   withRsi(formData, 'pension', 'insured_at_start', checked))}
               />
-            </Form.Item>
+            </Field>
           </Col>
         )}
       </Row>

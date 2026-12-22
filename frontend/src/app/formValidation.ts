@@ -62,7 +62,7 @@ export function salaryAmountInvalid(amount: string | undefined): string | undefi
 }
 
 export function salaryAmountError(amount: string | undefined): string | undefined {
-  if (amount === undefined || amount === '' || Number(amount) === 0) return 'חסר סכום';
+  if (amount === undefined || amount === '' || Number(amount) === 0) return 'יש להזין סכום';
   return salaryAmountInvalid(amount);
 }
 
@@ -73,21 +73,24 @@ export function endBeforeStartError(start: string | undefined, end: string | und
 
 /** Date range problem of one item (empty dates, end before start), or undefined */
 export function dateRangeError(start: string | undefined, end: string | undefined): string | undefined {
-  if (!isIsoDate(start) && !isIsoDate(end)) return 'חסרים תאריכים';
-  if (!isIsoDate(start)) return 'חסר תאריך התחלה';
-  if (!isIsoDate(end)) return 'חסר תאריך סיום';
+  if (!isIsoDate(start) && !isIsoDate(end)) return 'יש להזין תאריכים';
+  if (!isIsoDate(start)) return 'יש להזין תאריך התחלה';
+  if (!isIsoDate(end)) return 'יש להזין תאריך סיום';
   if (end < start) return 'תאריך הסיום לפני תאריך ההתחלה';
   return undefined;
 }
 
 /** Keep the first number found in pasted/typed text ("שנת 1985" -> "1985", "1985.7" -> "1985") */
-export const parseInteger = (text: string | undefined): number => {
+// An emptied field is empty ('' for InputNumber); NaN means "not a number" and brings the last value back
+export const parseInteger = (text: string | undefined): number | '' => {
+  if (!text?.trim()) return '';
   const match = text?.match(/\d+/)?.[0];
   return match ? Number(match) : NaN;
 };
 
 /** Keep a decimal number from text ("₪ 5,000.50" -> "5000.50"); a leading minus is kept so it can be flagged */
-export const parseDecimal = (text: string | undefined): number => {
+export const parseDecimal = (text: string | undefined): number | '' => {
+  if (!text?.trim()) return '';
   const match = text?.replace(/,/g, '').match(/-?\d+(\.\d*)?(e[+-]?\d+)?/i);
   return match ? Number(match[0]) : NaN;
 };

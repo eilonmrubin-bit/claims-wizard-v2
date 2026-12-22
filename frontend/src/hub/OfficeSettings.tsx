@@ -1,24 +1,25 @@
 /** Settings › משרד: the office's lawyers (office.json, shared by the office's computers), for the affidavit. */
 import { useEffect, useState } from 'react';
-import { Button, Input, message } from 'antd';
+import { Button, Input } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { DeleteItemButton } from '../app/sections/listItemControls';
 import { hub } from './api';
 import type { SharedSettings } from './api';
 import type { SettingsRow } from './SettingsRow';
 import './hub.css';
+import { TRY_AGAIN, showError } from '../app/notify';
 
 export default function OfficeSettings({ Row }: { Row: SettingsRow }) {
   const [s, setS] = useState<SharedSettings | null>(null);
 
   useEffect(() => {
-    hub.settings().then(setS).catch(() => message.error('טעינת ההגדרות נכשלה'));
+    hub.settings().then(setS).catch(() => showError('רשימת עורכי הדין לא נטענה. יש לסגור את ההגדרות ולפתוח אותן שוב.'));
   }, []);
 
   if (!s) return <h3>משרד</h3>;
 
   const save = async (changes: Partial<SharedSettings>) => {
-    try { setS(await hub.saveSettings(changes)); } catch { message.error('השמירה נכשלה'); }
+    try { setS(await hub.saveSettings(changes)); } catch { showError(`השינוי לא נשמר. ${TRY_AGAIN}`); }
   };
   const office = s.office;
   const setOffice = (o: SharedSettings['office']) => setS({ ...s, office: o });

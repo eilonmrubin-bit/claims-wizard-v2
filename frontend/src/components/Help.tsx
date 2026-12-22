@@ -5,6 +5,7 @@ import { BankOutlined, CloseOutlined, QuestionCircleOutlined, ReadOutlined } fro
 import { usePreferences } from '../preferences';
 import { guideAnchor } from '../guide/anchors';
 import { InGuideContext, openGuide } from '../guide/navigation';
+import { LabelIdContext } from './fieldLabel';
 
 export interface HelpContent {
   title: string;
@@ -29,6 +30,8 @@ let pinnedOwner: string | null = null;
  * Hover opens it (after a short delay) and it stays open while the mouse is
  * over the "?" or the bubble. A click pins it open; a second click does not
  * close it. A pinned bubble closes on Esc, a click outside, or its ✕ button.
+ * Keyboard: Enter on the "?", or F1 inside the field (app/useFieldHelpKey.ts); passing over it
+ * with Tab does not open it, so it never covers the next fields.
  */
 export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -181,7 +184,6 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
         aria-expanded={open}
         onMouseEnter={hoverIn}
         onMouseLeave={hoverOut}
-        onFocus={() => { if (!pinnedOwner || pinnedOwner === popupClass) show(); }}
         onBlur={() => { if (!pinned) setOpen(false); }}
         onClick={(e) => { e.stopPropagation(); e.preventDefault(); pin(); }}
         onKeyDown={(e) => {
@@ -199,9 +201,10 @@ export function HelpTip({ help, wide = false }: { help: HelpContent; wide?: bool
 /** A label (field or section) followed by an optional help "?" */
 /** `tool`: an icon placed to the left of the "?" (e.g. a reference table), never a note under the field */
 export function HelpLabel({ text, help, tool }: { text: ReactNode; help?: HelpContent; tool?: ReactNode }) {
+  const labelId = useContext(LabelIdContext);
   return (
     <span className="help-label">
-      <span>{text}</span>
+      <span id={labelId}>{text}</span>
       {help && <HelpTip help={help} />}
       {tool}
     </span>

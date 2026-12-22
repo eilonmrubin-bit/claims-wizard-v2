@@ -128,7 +128,7 @@ const VacationUsedDaysPanel: React.FC<{
                 </Button>
               )}
               {deducting && !usedDraftChanged && (
-                <span style={{ color: 'var(--c-text-2)', fontSize: 13 }}>
+                <span style={{ color: 'var(--c-text-2)', fontSize: 14 }}>
                   נוכו <span className="ltr-number">{formatNumber(vacation.grand_total_used_days ?? 0, 2)}</span> ימים
                   {' '}בשווי <span className="ltr-number">{formatCurrency(vacation.grand_total_used_value)}</span>
                   {' '}({vacation.used_days_order === 'oldest_first' ? 'מכל השנים, מהישנה' : 'משנות התביעה בלבד'})
@@ -511,7 +511,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
           background: 'rgba(154, 123, 47,0.06)',
           borderRadius: 8, border: '1px solid rgba(154, 123, 47,0.2)',
         }}>
-          <Text strong style={{ color: 'var(--c-text-2)', display: 'block', marginBottom: 12, fontSize: 15 }}>
+          <Text strong style={{ color: 'var(--c-text-2)', display: 'block', marginBottom: 12, fontSize: 16 }}>
             התיישנות חופשה: שלוש השנים הקלנדריות שלפני שנת סיום העבודה, ושנת הסיום עצמה
           </Text>
 
@@ -519,7 +519,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
           <Row gutter={[16, 8]} style={{ marginBottom: 12 }}>
             <Col span={12}>
               <div style={{ padding: '8px 12px', background: 'var(--c-surface)', borderRadius: 6, border: '1px solid var(--c-border)' }}>
-                <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>סיום העבודה</Text>
+                <Text type="secondary" style={{ fontSize: 12, display: 'block' }}>סיום העבודה</Text>
                 <Text strong className="ltr-number" style={{ fontSize: 14 }}>
                   {employmentEnd ? formatDate(employmentEnd) : '—'}
                 </Text>
@@ -532,13 +532,13 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
                     התביעה לחופשה התיישנה, כי הוגשה יותר משלוש שנים לאחר סיום העבודה.
                   </Text>
                 ) : (<>
-                <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>ניתן לתבוע חופשה החל מתאריך:</Text>
+                <Text type="secondary" style={{ fontSize: 12, display: 'block' }}>ניתן לתבוע חופשה החל מתאריך:</Text>
                 <Text strong className="ltr-number" style={{ fontSize: 16, color: 'var(--c-accent)' }}>
                   {formatDate(vacationWindow.effective_window_start)}
                 </Text>
                 </>)}
                 {!vacationLapsed && vacationWindow.base_window_start !== vacationWindow.effective_window_start && (
-                  <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>
+                  <Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
                     בלי הקפאת ההתיישנות היה התאריך {formatDate(vacationWindow.base_window_start)}. ההקפאה הקדימה אותו.
                   </Text>
                 )}
@@ -552,7 +552,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
               <Statistic
                 title="תקופת התביעה"
                 value={formatDurationDisplay(limitation.claimable_duration?.display) || '—'}
-                valueStyle={{ color: 'var(--c-accent)', fontSize: 13 }}
+                valueStyle={{ color: 'var(--c-accent)', fontSize: 14 }}
               />
             </Col>
             <Col span={6}>
@@ -564,7 +564,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
                     {val} מתוך {vacation.years.length}
                   </span>
                 )}
-                valueStyle={{ fontSize: 13 }}
+                valueStyle={{ fontSize: 14 }}
               />
             </Col>
             <Col span={6}>
@@ -573,7 +573,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
                 value={limitation.excluded_amount ?? 0}
                 formatter={moneyFormatter}
                 suffix="₪"
-                valueStyle={{ color: 'var(--c-danger)', fontSize: 13 }}
+                valueStyle={{ color: 'var(--c-danger)', fontSize: 14 }}
               />
             </Col>
             <Col span={6}>
@@ -582,7 +582,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
                 value={limitation.claimable_amount ?? vacation.grand_total_value}
                 formatter={moneyFormatter}
                 suffix="₪"
-                valueStyle={{ color: 'var(--c-ok)', fontSize: 13 }}
+                valueStyle={{ color: 'var(--c-ok)', fontSize: 14 }}
               />
             </Col>
           </Row>
@@ -646,7 +646,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
               return seniorityInRange(sen, row.range) ? 'highlighted-row' : '';
             }}
           />
-          <Text type="secondary" style={{ fontSize: 11, marginTop: 4, display: 'block' }}>
+          <Text type="secondary" style={{ fontSize: 12, marginTop: 4, display: 'block' }}>
             * הטבלה חלה על עובדי בנייה שהגיעו לגיל 55 ויש להם ותק ענפי של 11 שנים ומעלה.
           </Text>
         </>

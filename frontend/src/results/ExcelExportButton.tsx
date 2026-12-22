@@ -7,11 +7,14 @@
  */
 
 import { useState } from 'react';
-import { Button, message } from 'antd';
+import { Button } from 'antd';
 import { FileExcelOutlined } from '@ant-design/icons';
 import type { SSOTInput } from '../types';
 import { exportAndOpen, partiesTitle, safeFileName, withCurrentDetails, formNames } from './exportDelivery';
 import { ShowInFolderButton } from './ShowInFolderButton';
+import { showError } from '../app/notify';
+
+const FAILED = 'קובץ האקסל לא הופק. אם הוא פתוח באקסל, יש לסגור אותו ולנסות שוב.';
 
 interface Props {
   /** The results; or `load`, which fetches them on click (the saved-cases list) */
@@ -60,10 +63,10 @@ export const ExcelExportButton: React.FC<Props> = ({
         { ssot: data, case_id: caseId ?? undefined },
         fileName,
         'Excel',
-        'הייצוא נכשל',
+        FAILED,
       );
     } catch {
-      message.error('הייצוא נכשל');
+      showError(FAILED);
     } finally {
       setBusy(false);
     }

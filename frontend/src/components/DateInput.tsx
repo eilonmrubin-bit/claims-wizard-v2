@@ -8,6 +8,10 @@ interface DateInputProps {
   onChange: (value: string) => void;
   placeholder?: string;
   style?: React.CSSProperties;
+  /** Set by Field: links the label to the text box */
+  id?: string;
+  'aria-labelledby'?: string;
+  'aria-required'?: boolean;
 }
 
 // Holiday and calendar data start in 1948, so earlier dates can't be calculated
@@ -89,7 +93,7 @@ const expandYear = (display: string): string => {
   return display;
 };
 
-const DateInput: React.FC<DateInputProps> = ({ value, onChange, placeholder, style }) => {
+const DateInput: React.FC<DateInputProps> = ({ value, onChange, placeholder, style, ...link }) => {
   const [displayValue, setDisplayValue] = useState(isoToDisplay(value || ''));
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -168,6 +172,9 @@ const DateInput: React.FC<DateInputProps> = ({ value, onChange, placeholder, sty
   return (
     <div className="date-input" style={{ position: 'relative', display: 'inline-block', ...style }}>
       <Input
+        id={link.id}
+        aria-labelledby={link['aria-labelledby']}
+        aria-required={link['aria-required']}
         value={displayValue}
         onChange={handleInputChange}
         onBlur={handleBlur}

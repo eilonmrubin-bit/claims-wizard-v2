@@ -1,5 +1,5 @@
 import { usePreferences } from '../preferences';
-import { TITLE_LAYOUTS } from './titleLayouts';
+import { titleLayout } from './titleLayouts';
 
 /**
  * The two-tier gold title "אשף / התביעות" (home screen, saved cases), drawn in the font chosen in Settings
@@ -7,7 +7,7 @@ import { TITLE_LAYOUTS } from './titleLayouts';
  */
 export default function AppTitle({ idPrefix }: { idPrefix: string }) {
   const { prefs } = usePreferences();
-  const L = TITLE_LAYOUTS[prefs.ui_font] ?? TITLE_LAYOUTS.frank;
+  const L = titleLayout(prefs.ui_font);
   const c = 360;
   const tl = c - L.topRuleOuter, tr = c + L.topRuleInner, tw = L.topRuleOuter - L.topRuleInner;
   const my = L.topRuleY + 4; // middle of the top rules (they are 7 high), where the end diamonds sit

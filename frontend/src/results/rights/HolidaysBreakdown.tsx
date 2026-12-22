@@ -206,7 +206,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
           )}
           {(activeRows.length > 0 || expiredRows.length === 0) && holidayTable(activeRows)}
           {(year.temp_pay_months?.length ?? 0) > 0 && (
-            <div style={{ marginTop: 12, fontSize: 13 }}>
+            <div style={{ marginTop: 12, fontSize: 14 }}>
               <div style={{ fontWeight: 500, marginBottom: 4 }}>
                 עובד זמני (לפני תום {holidays.gate_count ?? 6} חודשים): 2% מהשכר החודשי במקום ימי חג
               </div>

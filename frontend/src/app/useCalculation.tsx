@@ -6,19 +6,17 @@ import type { SSOTInput } from '../types';
 import { openCalcErrors, rankErrors } from './calcErrorRank';
 import type { CalcError } from './calcErrorRank';
 import { closeEmptyFields } from './closeEmptyFields';
+import { TRY_AGAIN, showError } from './notify';
+
+const INTERNAL = `תקלה פנימית בחישוב. הנתונים לא נפגעו. ${TRY_AGAIN}`;
 
 /** Show a calculation error: a toast with the most critical message; a click on it lists them all.
  *  The page does not move (the full list is also under the form). */
 function announceError(errors: CalcError[]) {
   const ranked = rankErrors(errors);
-  const first = ranked[0]?.message ?? 'שגיאה בחישוב';
+  const first = ranked[0]?.message ?? INTERNAL;
   const more = ranked.length > 1 ? ` (ועוד ${ranked.length - 1}, לחצו לפירוט)` : '';
-  message.error({
-    content: <span className="toast-link">{`החישוב לא בוצע: ${first}${more}`}</span>,
-    key: 'calc-error',
-    duration: 8,
-    onClick: () => { message.destroy('calc-error'); openCalcErrors(ranked); },
-  });
+  showError(`החישוב לא בוצע: ${first}${more}`, { key: 'calc-error', onClick: () => openCalcErrors(ranked) });
 }
 
 /** Resolves once the browser has drawn the pending updates (at most 250 ms: a hidden window draws nothing). */
@@ -71,13 +69,14 @@ export function useCalculation({ formData, save, setLoading, setError, setResult
         const errorDetail = data.detail;
         const errors: CalcError[] = errorDetail?.errors?.length
           ? errorDetail.errors
-          : [{ type: 'internal_error', message: 'שגיאה בחישוב' }];
+          : [{ type: 'internal_error', message: INTERNAL }];
         setError(errors);
         // A saved client that opens without its results says why, also when nothing was pressed
         if (!silent || errors.some((e) => e.type === 'missing_field')) announceError(errors);
       } else {
         setResult(data.ssot);
         onCalculated(formData_);
+        message.destroy('calc-error');
         if (!silent) message.success({ content: 'החישוב הושלם בהצלחה', key: 'calc-done' });
         // A new calculation from the form opens the results screen (recalculation in place stays put)
         if (!keepResult) showResults();

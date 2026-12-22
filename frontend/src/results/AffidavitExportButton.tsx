@@ -6,13 +6,15 @@
  */
 
 import { useState } from 'react';
-import { Alert, Button, DatePicker, Form, Modal, Radio, Select, message } from 'antd';
+import { Alert, Button, DatePicker, Form, Modal, Radio, Select } from 'antd';
 import { FileProtectOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import type { SSOTInput } from '../types';
+import Field from '../components/Field';
 import { HelpLabel } from '../components/Help';
 import { fieldHelp } from '../helpTexts';
+import { TRY_AGAIN, showError } from '../app/notify';
 import { hub } from '../hub/api';
 import { ShowInFolderButton } from './ShowInFolderButton';
 import { exportAndOpen, formNames, partiesTitle, safeFileName, withCurrentDetails } from './exportDelivery';
@@ -39,6 +41,8 @@ interface Choices {
   inIsrael?: boolean;
   lawyer?: string;
 }
+
+const FAILED = `התצהיר לא הופק. ${TRY_AGAIN}`;
 
 const TITLES = { main: 'תצהיר עדות ראשית', discovery: 'תצהיר גילוי מסמכים' } as const;
 
@@ -67,7 +71,7 @@ export const AffidavitExportButton: React.FC<Props> = (props) => {
         language: doc?.deponent_language ?? undefined, lawyer: names[0],
       });
     } catch {
-      message.error('הפקת התצהיר נכשלה');
+      showError(FAILED);
     } finally {
       setBusy(false);
     }
@@ -103,14 +107,14 @@ export const AffidavitExportButton: React.FC<Props> = (props) => {
         },
         fileName,
         'Word',
-        'הפקת התצהיר נכשלה',
+        FAILED,
       );
       if (done) {
         setMade(fileName);
         setC(null);
       }
     } catch {
-      message.error('הפקת התצהיר נכשלה');
+      showError(FAILED);
     } finally {
       setBusy(false);
     }
@@ -133,31 +137,31 @@ export const AffidavitExportButton: React.FC<Props> = (props) => {
       >
         {c && (
           <Form layout="vertical">
-            <Form.Item label="סוג התצהיר">
+            <Field label="סוג התצהיר">
               <Radio.Group
                 optionType="button"
                 value={c.document}
                 onChange={(e) => set({ document: e.target.value })}
                 options={[{ value: 'main', label: 'עדות ראשית' }, { value: 'discovery', label: 'גילוי מסמכים' }]}
               />
-            </Form.Item>
-            <Form.Item label="אימות החתימה">
+            </Field>
+            <Field label="אימות החתימה">
               <Radio.Group
                 optionType="button"
                 value={c.verification}
                 onChange={(e) => set({ verification: e.target.value })}
                 options={[{ value: 'physical', label: 'בפני עורך הדין' }, { value: 'remote', label: 'מרחוק, בשיחת וידאו' }]}
               />
-            </Form.Item>
+            </Field>
             {c.verification === 'remote' && (
-              <Form.Item label="העובד יימצא בישראל בזמן החתימה">
+              <Field label="העובד יימצא בישראל בזמן החתימה">
                 <Radio.Group
                   optionType="button"
                   value={c.inIsrael}
                   onChange={(e) => set({ inIsrael: e.target.value })}
                   options={[{ value: true, label: 'כן' }, { value: false, label: 'לא' }]}
                 />
-              </Form.Item>
+              </Field>
             )}
             {c.verification === 'remote' && c.inIsrael === false && (
               <Alert
@@ -167,7 +171,7 @@ export const AffidavitExportButton: React.FC<Props> = (props) => {
                 message="בית הדין עלול לפסול תצהיר שאומת מרחוק כשהעובד אינו בישראל. התצהיר יופק בלי השורות על הימצאות העובד בישראל ועל הזיהוי הממשלתי."
               />
             )}
-            <Form.Item label="תאריך החתימה">
+            <Field label="תאריך החתימה">
               <Radio.Group
                 optionType="button"
                 value={c.dateKind}
@@ -183,19 +187,19 @@ export const AffidavitExportButton: React.FC<Props> = (props) => {
                   style={{ marginInlineStart: 12 }}
                 />
               )}
-            </Form.Item>
-            <Form.Item label="שפת העובד">
+            </Field>
+            <Field label="שפת העובד">
               <Radio.Group
                 optionType="button"
                 value={c.language}
                 onChange={(e) => set({ language: e.target.value })}
                 options={[{ value: 'arabic', label: 'ערבית' }, { value: 'hebrew', label: 'עברית' }]}
               />
-            </Form.Item>
+            </Field>
             {lawyers.length > 1 && (
-              <Form.Item label="עורך הדין המאמת">
+              <Field label="עורך הדין המאמת">
                 <Select value={c.lawyer} onChange={(v) => set({ lawyer: v })} options={lawyers.map((n) => ({ value: n, label: n }))} />
-              </Form.Item>
+              </Field>
             )}
           </Form>
         )}

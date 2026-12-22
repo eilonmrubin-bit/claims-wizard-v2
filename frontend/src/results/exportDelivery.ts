@@ -9,6 +9,7 @@
  */
 import { Modal, message } from 'antd';
 import type { SSOTInput } from '../types';
+import { showError } from '../app/notify';
 
 /** Window event after an export was saved in the exports folder: { requested, saved } file names */
 export const EXPORT_SAVED = 'claims-wizard:export-saved';
@@ -88,7 +89,7 @@ export async function exportAndOpen(
     if (r.status === 500 && detail.startsWith('תקלה פנימית')) {
       Modal.error({ title: 'המסמך לא הופק', content: detail, okText: 'הבנתי' });
     } else {
-      message.error(detail);
+      showError(detail);
     }
     return null;
   }

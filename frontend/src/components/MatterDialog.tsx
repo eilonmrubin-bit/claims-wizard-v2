@@ -2,8 +2,9 @@
  * Dialogs for matters (תיקים): a new matter, renaming one, and putting a client in a matter
  * (an existing one or a new one).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Input, Modal, Radio, Space } from 'antd';
+import type { InputRef } from 'antd';
 import { matterTitle, type Matter } from './clientList';
 
 export type MatterDialogState =
@@ -32,6 +33,7 @@ export default function MatterDialog({
   const [name, setName] = useState('');
   const [choice, setChoice] = useState<string>(NEW);
   const [busy, setBusy] = useState(false);
+  const nameRef = useRef<InputRef>(null);
 
   useEffect(() => {
     if (!state) return;
@@ -60,7 +62,7 @@ export default function MatterDialog({
 
   const nameField = (
     <Input
-      autoFocus
+      ref={nameRef}
       value={name}
       onChange={(e) => setName(e.target.value)}
       onPressEnter={ok}
@@ -78,6 +80,8 @@ export default function MatterDialog({
       cancelText="ביטול"
       onOk={ok}
       onCancel={onClose}
+      // autoFocus loses to the dialog, which puts the focus on its ✕
+      afterOpenChange={(open) => { if (open) nameRef.current?.focus({ cursor: 'all' }); }}
       confirmLoading={busy}
       destroyOnHidden
     >

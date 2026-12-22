@@ -1,4 +1,5 @@
 /** The hub (/hub API): shared settings, the local library + search. */
+import { NOT_DONE } from '../app/notify';
 
 export interface Lawyer { name: string; license: string }
 export interface SharedSettings {
@@ -47,9 +48,9 @@ export interface DefendantSuggestion {
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init);
   if (!r.ok) {
-    let detail = 'הפעולה נכשלה';
+    let detail = NOT_DONE;
     try { detail = (await r.json()).detail ?? detail; } catch { /* keep the general message */ }
-    throw new Error(typeof detail === 'string' ? detail : 'הפעולה נכשלה');
+    throw new Error(typeof detail === 'string' ? detail : NOT_DONE);
   }
   return r.json() as Promise<T>;
 }

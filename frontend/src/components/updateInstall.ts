@@ -12,6 +12,8 @@ export interface UpdateInfo {
 
 export const RELEASES_PAGE = 'https://github.com/eilonmrubin-bit/claims-wizard-v2/releases/latest';
 
+export const UPDATE_FAILED = 'העדכון לא הותקן, והתוכנה ממשיכה לפעול בגרסה הנוכחית. יש לבדוק את החיבור לאינטרנט ולנסות שוב.';
+
 export async function checkForUpdate(): Promise<UpdateInfo | null> {
   try {
     const r = await fetch('/update/check', { cache: 'no-store' });
@@ -44,7 +46,7 @@ async function waitForVersion(version: string) {
 export async function installUpdate(onRestarting: () => void): Promise<void> {
   const r = await fetch('/update/apply', { method: 'POST' });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.detail || 'העדכון נכשל');
+  if (!r.ok) throw new Error(data.detail || UPDATE_FAILED);
   onRestarting();
   await waitForVersion(data.version);
 }

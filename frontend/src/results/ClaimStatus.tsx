@@ -30,7 +30,7 @@ export const ClaimAmount: React.FC<{ amount: number; status: ClaimStatus; partia
     return (
       <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.3 }}>
         <span className="ltr-number" style={claimValueStyle('claimable')}>{formatCurrency(claimedPart)}</span>
-        <span style={{ fontSize: '0.8em', color: 'var(--c-text-2)' }}>
+        <span style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
           מתוך <span className="ltr-number">{formatCurrency(amount)}</span>
         </span>
       </span>
