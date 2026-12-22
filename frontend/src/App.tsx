@@ -554,7 +554,7 @@ function App() {
                 <JsonTab {...sectionProps} />
               ),
             }]),
-            ...intakeTabItem(formData.intake),
+            ...intakeTabItem(formData.intake, autoSave.caseId, lastSavedAt),
           ]}
         />
 

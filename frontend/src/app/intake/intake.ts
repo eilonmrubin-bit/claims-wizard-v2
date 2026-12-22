@@ -94,6 +94,9 @@ export function readIntake(raw: unknown): Required<Pick<IntakeData, 'evidence' |
   return { source, collected_at, evidence, unproven_claims, flags, transcript_he_url };
 }
 
+/** The client was opened from the intake questionnaire */
+export const hasQuestionnaire = (raw: unknown): boolean => isObject(raw) && isObject(raw.questionnaire);
+
 /** How many red flags (shown on the tab label) */
 export const redFlagCount = (raw: unknown): number =>
   readIntake(raw)?.flags.filter((f) => f.severity === 'red').length ?? 0;

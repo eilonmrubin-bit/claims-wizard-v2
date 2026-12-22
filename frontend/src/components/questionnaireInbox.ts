@@ -41,6 +41,20 @@ export interface InboxSummary {
   handover: boolean;
 }
 
+/** where the questionnaire of an open client stands (backend app/questionnaire_status.py) */
+export interface CaseStatus {
+  state: 'complete' | 'waiting' | 'handover' | 'asleep';
+  /** days since the questionnaire was last saved; null when the file has no date */
+  waiting_days: number | null;
+  stale: boolean;
+  asleep: string | null;
+  update: boolean;
+  filled_at: string | null;
+  /** false: the file is not in the folder, so this is the copy kept in the client */
+  from_folder: boolean;
+  items: { kind: 'blocking' | 'missing' | 'bad_answer'; text: string }[];
+}
+
 export interface Change { id: string; q: string; old: string; new: string; added: boolean }
 
 /** who the client and the defendant are, as the questionnaire says (a proposal to confirm) */
@@ -83,5 +97,6 @@ export const questionnaireInbox = {
   changes: (file: string) => json<{ case_id: string; changes: Change[] }>(`/questionnaires/inbox/changes?${of(file)}`),
   applyUpdate: (file: string, accept: string[]) =>
     json<{ applied: number; case_id: string }>('/questionnaires/inbox/update', send('POST', { file, accept })),
+  caseStatus: (caseId: string) => json<CaseStatus>(`/questionnaires/case-status?case_id=${encodeURIComponent(caseId)}`),
   caseSummary: (caseId: string) => json<InboxSummary>(`/questionnaires/case-summary?case_id=${encodeURIComponent(caseId)}`),
 };

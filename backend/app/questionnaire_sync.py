@@ -19,7 +19,7 @@ from .questionnaire_import import build_input
 from .questionnaire_inbox import InboxError, read_data
 from .questionnaire_summary import _answer
 
-_KEEP = ("q", "lang", "staff", "at", "a", "missing", "handover")
+_KEEP = ("q", "lang", "staff", "at", "a", "missing", "handover", "sleep")
 
 
 def snapshot(data: dict[str, Any], file: str | None = None) -> dict[str, Any]:
@@ -111,7 +111,7 @@ def apply(case_id: str, file: str, accept: list[str]) -> dict[str, Any]:
         else:
             merged.pop(qid, None)
     after = {**base, "a": merged, "missing": data.get("missing") or [], "at": data.get("at"),
-             "handover": data.get("handover")}
+             "handover": data.get("handover"), "sleep": data.get("sleep")}
     before_input, after_input = build_input(base), build_input(after)
     updated = copy.deepcopy(current)
     for path, value in _leaves({k: v for k, v in before_input.items() if k != "intake"},
