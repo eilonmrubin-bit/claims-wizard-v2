@@ -9,6 +9,7 @@ import { findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange } from '../limitation/expiredRange';
 import { LegalSourceTip } from '../../legal/LegalSourceTip';
+import { BackgroundLink } from '../../legal/background/BackgroundLink';
 import type { LegalTopicId } from '../../legal/sources';
 import { ALLOWANCE_TITLES } from '../allowanceTitles';
 
@@ -76,6 +77,7 @@ export const IndustryAllowanceBreakdown: React.FC<Props> = ({ allowance, limitat
 
   return (
     <Card
+      extra={<BackgroundLink topic={allowance.right_id as LegalTopicId} />}
       title={<span><GiftOutlined style={{ marginLeft: 8 }} />{title}<LegalSourceTip topic={allowance.right_id as LegalTopicId} /></span>}
       size="small"
       style={{ borderRadius: 8, boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)', background: 'var(--c-surface-2)' }}

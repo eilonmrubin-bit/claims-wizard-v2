@@ -10,6 +10,7 @@ import { dayToDisplay, mergeWorkPeriods, toDay, type Span } from './limitation/t
 import './limitation/limitation.css';
 import { countText, formatCurrency, formatMonth } from './format';
 import { LegalSourceTip } from '../legal/LegalSourceTip';
+import { BackgroundLink } from '../legal/background/BackgroundLink';
 
 const { Title, Text } = Typography;
 
@@ -76,7 +77,7 @@ export const LimitationTimeline: React.FC<{
     <Card
       title={<Space><StopOutlined /><span>התיישנות</span><LegalSourceTip topic="limitation" /></Space>}
       className="results-card lim"
-      extra={extra}
+      extra={<Space size="middle">{extra}<BackgroundLink topic="limitation" /></Space>}
     >
       <p className="lim-lead">
         ניתן לתבוע מ-<strong><bdi>{dayToDisplay(generalEff)}</bdi></strong> עד יום ההגשה <bdi>{dayToDisplay(filingDay)}</bdi>.
@@ -182,7 +183,7 @@ export const LimitationNoteCard: React.FC<{ reason: string; limitation?: Limitat
       title={<Space><StopOutlined /><span>התיישנות</span><LegalSourceTip topic="limitation" /></Space>}
       className="results-card lim"
       size="small"
-      extra={canOpen ? toggle('הצג גרף', <DownOutlined />) : undefined}
+      extra={<Space size="middle">{canOpen && toggle('הצג גרף', <DownOutlined />)}<BackgroundLink topic="limitation" /></Space>}
     >
       <p className="lim-lead" style={{ margin: 0 }}>לא חלה התיישנות: {reason}.</p>
     </Card>
