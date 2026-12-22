@@ -726,7 +726,7 @@ class Ctx:
         # §26 when there were no payslips or fictitious ones, the notice law when there was no
         # notice to the employee. The amount is the typed one, else the default.
         # without a work permit there are by definition no payslips (user, 12.12.2026)
-        self.payslips = "none" if self.cd.get("work_permit") == "without" else self.cd.get("payslips")
+        self.payslips = self.cd.get("payslips")  # input normalization already set "none" without a permit
         self.work_permit = self.cd.get("work_permit") == "with"
         self.hebrew_contract = self.cd.get("contract_hebrew_only") is True
         # a contract in Hebrew only is not a notice to the employee (user, 11.12.2026)
@@ -812,15 +812,6 @@ class Ctx:
         """Part of the employment is time-barred for this limitation type."""
         ws = self.win_start(type_id)
         return bool(ws and self.first_day and ws > self.first_day)
-
-    def month_units(self, rid: str, month, units: float) -> float:
-        """Travel days / lodging nights of a month inside the claim period: whole days in a
-        month cut by the window (limitation phase, user decision 10.12.2026)."""
-        lim = ((self.s.get("limitation_results") or {}).get("per_right") or {}).get(rid) or {}
-        for pm in lim.get("partial_months") or []:
-            if tuple(pm.get("month") or ()) == tuple(month) and pm.get("claimable_units") is not None:
-                return float(pm["claimable_units"])
-        return units * self.mfrac(month)
 
     def worked_months(self, start: date | None = None) -> float:
         """The months worked from start on (None: from the first day): each calendar month's days
@@ -1647,10 +1638,9 @@ class Builder(PeriodSections, FrameworkSections):
         if not c.claimed("overtime"):
             self.drop_section("overtime")
             return
-        mb = [{**m, "_f": c.mfrac(m["month"])} for m in (c.rr.get("overtime") or {}).get("monthly_breakdown") or []]
-        mb = [m for m in mb if m["_f"] > 0]
-        ot_hours = sum(float(m.get("ot_hours") or 0) for m in mb)
-        shifts = round(sum(int(m.get("shifts_count") or 0) * m["_f"] for m in mb))
+        rp = L8.right(c.s, "overtime")
+        ot_hours = L8.fact(rp, "ot_hours")
+        shifts = int(L8.fact(rp, "shifts"))
         for p in body:
             # the monthly average and its split by rate are stated once, in the work-hours fact
             # paragraph (user approved 21.12.2026), not again in the cause's opening sentence
@@ -1701,39 +1691,15 @@ class Builder(PeriodSections, FrameworkSections):
         p = self.para_in(body, "משכך, זכאי התובע לתוספת שכר")
         if p is None:
             return
-        cats: dict[tuple, list[float]] = {}
-        by_wage: dict[tuple, list[float]] = {}
-        first_seen: dict[float, date] = {}
-        wages: set[float] = set()
-        for sh in c.s.get("shifts") or []:
-            day = d(sh.get("assigned_day") or sh.get("date"))
-            if day is None:
-                continue
-            f = c.mfrac((day.year, day.month))
-            if f <= 0:
-                continue
-            for pb in sh.get("pricing_breakdown") or []:
-                amt = float(pb.get("claim_amount") or 0)
-                if amt <= 0:
-                    continue
-                key = (bool(pb.get("in_rest")), bool(pb.get("unpaid_base")),
-                       round(float(pb.get("rate_multiplier") or 0), 4), round(float(pb.get("claim_multiplier") or 0), 4))
-                v = cats.setdefault(key, [0.0, 0.0])
-                v[0] += float(pb.get("hours") or 0) * f
-                v[1] += amt * f
-                w_ = round(float(pb.get("hourly_wage") or 0), 3)
-                wages.add(w_)
-                first_seen.setdefault(w_, day)
-                v = by_wage.setdefault(key + (w_,), [0.0, 0.0])
-                v[0] += float(pb.get("hours") or 0) * f
-                v[1] += amt * f
-        cats = {k: v for k, v in cats.items() if v[1] > 0.005}
-        if not cats:
+        rp = L8.right(c.s, "overtime")
+        average = L8.lines(rp, "average")
+        if not average:
             return
+        kinds = [(ln["key"].split(":")[0], ln["key"].endswith(":unpaid")) for ln in average]
         src = WC.GLOBAL_WAGE_PAID if is_global else WC.WAGE_PAID
-        regular = [k for k in cats if not k[0] and k[2] <= 1 + 1e-9]
-        ot = [k for k in cats if not k[0] and k[2] > 1 + 1e-9]
-        rest = [k for k in cats if k[0]]
+        regular = [k for k in kinds if k[0] == "regular"]
+        ot = [k for k in kinds if k[0] == "ot"]
+        rest = [k for k in kinds if k[0] in ("rest", "rest_ot")]
         # The entitlement in the user's wording (21.12.2026): "משכך, זכאי התובע להפרשי שכר בשיעור
         # תוספת התשלום המחויבת בחוק שעות עבודה ומנוחה (בין היתר גם בגין עבודה ביום המנוחה
         # השבועית)", "תוספת התשלום" underlined; where the base was not paid either, "שכר הבסיס"
@@ -1776,46 +1742,40 @@ class Builder(PeriodSections, FrameworkSections):
         # Every line with its hourly wage (user, 17.12.2026): one line per category and wage, as
         # the Excel sheet prices each month by its wage; past OT_WAGE_LINES wages (a long claim
         # grossed up month by month), one line per category at its average hourly wage
-        per_wage = len(wages) <= OT_WAGE_LINES
+        per_wage = L8.fact(rp, "wages") <= OT_WAGE_LINES
+        by_wage = L8.lines(rp, "wages")
+        wage_of = lambda ln: float(L8.factor(ln, "salary").get("numerator") or 0)  # the period's wage
+        wages = {wage_of(ln) for ln in by_wage}
         # by period (user, 21.12.2026): each wage's lines together, named as in the gross wage
         # paragraph ("התקופה הראשונה: ..."), so the three lines of a rate read as three periods
         names: dict[float, str] = {}
-        if per_wage and len(wages) > 1:
+        if per_wage and L8.fact(rp, "wages") > 1:
             for x in self.wage_runs():
                 hw = round(float(x["rec"].get("salary_hourly") or 0), 3)
                 if hw in wages:
                     names.setdefault(hw, self.run_name(x))
-            if len(names) != len(wages):
+            if len(names) != L8.fact(rp, "wages"):
                 names = {}
-        lines = []
-        keyed: list[tuple] = []
-        for k in sorted(cats, key=lambda k: (k[0], not k[1], k[2])):
-            if k[0]:
-                label = "שעות נוספות ביום המנוחה" if k[2] > 1.5 + 1e-9 else "שעות עבודה ביום המנוחה"
-            elif k[2] <= 1 + 1e-9:
-                label = "שעות עבודה רגילות"
-            else:
-                label = "שעות נוספות"
-            status = "שלא שולם בעדן כל שכר" if k[1] else "ששולם בעדן שכר הבסיס בלבד"
-            if per_wage:
-                rows = sorted(((kw[-1], v) for kw, v in by_wage.items() if kw[:-1] == k and v[1] > 0.005),
-                              key=lambda r: first_seen.get(r[0], date.max))
-                for w, (hrs, amt) in rows:
-                    wt = money3(w)
-                    exact = self.exact_hourly(hrs, k[3], amt)  # many hours: a wage like 33.3333
-                    if exact and abs(float(num(hrs).replace(",", "")) * float(wt.replace(",", "")) * k[3] - amt) > 0.5:
-                        wt = exact
-                    keyed.append((first_seen.get(w, date.max), len(keyed),
-                                  f"{names[w]}: " if w in names else "",
-                                  f"{num(hrs)} {label} {status} * {pct(k[3])} * {wt} ₪ = {money(amt)} ₪"))
-            else:
-                hrs, amt = cats[k]
-                avg = amt / (hrs * k[3]) if hrs > 0 and k[3] > 0 else 0.0
-                lines.append(self.calc_line(f"{num(hrs)} {label} {status} * {pct(k[3])} * {money3(avg)} ₪ "
-                                            f"(שכר שעתי ממוצע) = {money(amt)} ₪"))
-        if names:
-            keyed.sort(key=lambda x: (x[0], x[1]))
-        lines = [self.calc_line(pre + text) for _, _, pre, text in keyed] + lines
+        labels = {"rest_ot": "שעות נוספות ביום המנוחה", "rest": "שעות עבודה ביום המנוחה",
+                  "regular": "שעות עבודה רגילות", "ot": "שעות נוספות"}
+
+        def text(ln: dict) -> str:
+            kind, status = ln["key"].split(":")
+            status = "שלא שולם בעדן כל שכר" if status == "unpaid" else "ששולם בעדן שכר הבסיס בלבד"
+            w, places = L8.value(ln, "salary"), L8.places(ln, "salary")
+            wt = money3(w) if places == 3 else f"{w:,.{places}f}"
+            tail = " (שכר שעתי ממוצע)" if L8.factor(ln, "salary").get("basis") == "hourly_average" else ""
+            return (f"{num(L8.value(ln, 'hours'))} {labels[kind]} {status} * {pct(L8.value(ln, 'rate'))} * {wt} ₪"
+                    f"{tail} = {money(L8.amount(ln))} ₪")
+
+        if per_wage:
+            rows = list(enumerate(by_wage))
+            if names:
+                rows.sort(key=lambda r: (L8.day(r[1].get("start")) or date.max, r[0]))
+            lines = [self.calc_line((f"{names[wage_of(ln)]}: " if wage_of(ln) in names else "") + text(ln))
+                     for _, ln in rows]
+        else:
+            lines = [self.calc_line(text(ln)) for ln in average]
         lines += self.totals("overtime")
         self.doc.insert_after(p, lines)
 
@@ -2652,11 +2612,8 @@ class Builder(PeriodSections, FrameworkSections):
             tr = c.rr.get("travel") or {}
             # rates by date (user 09.12.2026)
             # by month, as the limitation phase splits it (user, 10.12.2026: the claim period only)
-            tr_runs = self.rate_runs([(date(int(m["month"][0]), int(m["month"][1]), 1),
-                                       round(float(m.get("claim_amount") or 0) / float(m["travel_days"]), 4),
-                                       n)
-                                      for m in tr.get("monthly_breakdown") or [] if float(m.get("travel_days") or 0) > 0
-                                      and (n := c.month_units("travel", m["month"], float(m["travel_days"]))) > 0])
+            run_lines = L8.lines(L8.right(c.s, "travel"), "runs")
+            tr_runs = [(L8.day(ln["start"]), L8.value(ln, "value"), L8.value(ln, "days")) for ln in run_lines]
             new.append(self.heading("דמי נסיעות:"))
             new.append(self.item(WC.NO_TRAVEL_PAY))
             # how the days were counted, by the plaintiff's pattern (user, 16.12.2026)
@@ -2688,11 +2645,10 @@ class Builder(PeriodSections, FrameworkSections):
             else:
                 new.append(self.item(f"{head} {rates}, וסה\"כ:"))
                 new += [self.calc_line((f"{self.run_label(tr_runs, k)}: " if len(tr_runs) > 1 else "")
-                                       + f"{num(days)} ימים * {money(rate)} ₪ = {money(days * rate)} ₪")
+                                       + f"{num(days)} ימים * {money(rate)} ₪ = {money(L8.amount(run_lines[k]))} ₪")
                         for k, (_, rate, days) in enumerate(tr_runs)]
             new += self.totals("travel", suffix=" בתוספת ריבית והצמדה כדין.")
         if c.claimed("salary_completion"):
-            sc = c.rr.get("salary_completion") or {}
             new.append(self.heading("השלמה לשכר מינימום:"))
             sources = {r.get("minimum_source") for r in c.s.get("period_month_records") or []
                        if r.get("minimum_applied")}
@@ -2703,39 +2659,30 @@ class Builder(PeriodSections, FrameworkSections):
                      else "משכר המינימום (ובתקופה שבה טרם מלאו לו 18 שנה, משכר המינימום לנער עובד)"
                      if "youth" in sources else "משכר המינימום")
             new.append(self.item(WC.below_minimum(below)))
-            for m in sorted(sc.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
-                f = c.mfrac(m["month"])
-                if f <= 0 or float(m.get("claim_amount") or 0) * f < 0.005:
-                    continue
-                new.append(self.calc_line(f"{ym(m['month'])}: {num(float(m.get('hours') or 0) * f)} שעות * "
-                                          f"{money(float(m.get('hourly_gap') or 0))} ₪ = {money(float(m.get('claim_amount') or 0) * f)} ₪"))
+            for ln in L8.lines(L8.right(c.s, "salary_completion"), "months"):
+                new.append(self.calc_line(f"{ym(L8.months_of(ln)[0])}: {num(L8.value(ln, 'hours'))} שעות * "
+                                          f"{L8.text(ln, 'value')} ₪ = {money(L8.amount(ln))} ₪"))
             new += self.totals("salary_completion", suffix=" בתוספת ריבית והצמדה כדין.")
         new += self.deduction_section()
         if c.claimed("meal_allowance"):
             new.append(self.heading('אש"ל:'))
             ma = c.rr.get("meal_allowance") or {}
-            nights: dict[float, float] = OrderedDict()
-            months: dict[float, list] = {}
-            for m in sorted(ma.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
-                rate = float(m.get("nightly_rate") or 0)
-                n = c.month_units("meal_allowance", m["month"], float(m.get("nights") or 0))
-                if n > 0:
-                    nights[rate] = nights.get(rate, 0.0) + n
-                    months.setdefault(rate, []).append(m["month"])
+            rate_lines = L8.lines(L8.right(c.s, "meal_allowance"), "rates")
             new += self.lodging_lines()
-            several = len(nights) > 1
+            several = len(rate_lines) > 1
             if several:
                 # Several Treasury rates in the claim period (תקשי"ר 26.231): one line per rate period
                 new.append(self.item(f'{WC.MEAL_ALLOWANCE} {WC.EACH_NIGHT}, לפי שיעורי '
                                      'קצובת הכלכלה בשירות המדינה בכל תקופה, וסה"כ:'))
             else:
-                rates = ", ".join(f"{money(x)} ₪" for x in nights)
+                rates = ", ".join(f"{money(L8.value(ln, 'value'))} ₪" for ln in rate_lines)
                 new.append(self.item(f'{WC.MEAL_ALLOWANCE} בסך {rates} {WC.EACH_NIGHT}, וסה"כ:'))
             # whole nights from the calc; the claim still says "כ-" (user 09.12.2026)
-            for rate, n in nights.items():
-                ms = months[rate]
+            for ln in rate_lines:
+                ms = L8.months_of(ln)
                 span = (ym(ms[0]) if ms[0] == ms[-1] else f"{ym(ms[0])}–{ym(ms[-1])}") + ": " if several else ""
-                new.append(self.calc_line(f"{span}כ-{num(n)} לילות * {money(rate)} ₪ = {money(n * rate)} ₪"))
+                new.append(self.calc_line(f"{span}כ-{num(L8.value(ln, 'count'))} לילות * {money(L8.value(ln, 'value'))} ₪"
+                                          f" = {money(L8.amount(ln))} ₪"))
             # Construction order 2025: actual expense, receipts, written demand within 6 months
             # (user decision 11.12.2026: the rate stays, a yellow note for the lawyer)
             if any(tuple(m["month"]) >= (2025, 4) and float(m.get("nights") or 0) > 0
@@ -2757,6 +2704,7 @@ class Builder(PeriodSections, FrameworkSections):
         from app.utils.static_data import get_static_data
         c = self.c
         sb = c.rr.get("seniority_bonus") or {}
+        rp = L8.right(c.s, "seniority_bonus")
         cfg = get_static_data().settings.seniority_bonus_config.get(c.industry) or {}
         lines = [self.heading("תוספת ותק:")]
         if sb.get("unit") == "hour":
@@ -2766,13 +2714,8 @@ class Builder(PeriodSections, FrameworkSections):
                                f"{ordinal.get(int(t['from_year']), str(t['from_year']))} {WC.TO_HIS_WORK}" for t in tiers)
             src = cfg.get("claim_source", "צו ההרחבה")
             lines.append(self.item(WC.by_order(src, f"לתוספת ותק {rates}", "תוספת ותק")))
-            hours: dict[float, float] = OrderedDict()
-            for m in sorted(sb.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
-                f = c.mfrac(m["month"])
-                if f > 0:
-                    rate = float(m.get("rate") or 0)
-                    hours[rate] = hours.get(rate, 0.0) + float(m.get("base") or 0) * f
-            lines += [self.calc_line(f"כ-{num(h)} שעות * {money(rate)} ₪ = {money(h * rate)} ₪") for rate, h in hours.items()]
+            lines += [self.calc_line(f"כ-{num(L8.value(ln, 'hours'))} שעות * {money(L8.value(ln, 'value'))} ₪"
+                                     f" = {money(L8.amount(ln))} ₪") for ln in L8.lines(rp, "hours")]
         else:
             # Per-year units (new industries, user 11.12.2026): the order's rule, then a line per year
             src = cfg.get("claim_source", "צו ההרחבה")
@@ -2793,13 +2736,7 @@ class Builder(PeriodSections, FrameworkSections):
             else:
                 rule = ""
             lines.append(self.item(WC.by_order(src, "לתוספת ותק" + (f" {rule}" if rule else ""), "תוספת ותק")))
-            per_year: dict[int, float] = OrderedDict()
-            for m in sorted(sb.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"])):
-                f = c.mfrac(m["month"])
-                if f > 0:
-                    yy = int(m["month"][0])
-                    per_year[yy] = per_year.get(yy, 0.0) + float(m.get("claim_amount") or 0) * f
-            lines += [self.calc_line(f"{yy}: {money(v)} ₪") for yy, v in per_year.items() if v > 0.005]
+            lines += [self.calc_line(f"{L8.day(ln['start']).year}: {money(L8.amount(ln))} ₪") for ln in L8.lines(rp, "years")]
         lines += self.totals("seniority_bonus", suffix=" בתוספת ריבית והצמדה כדין.")
         return lines
 
@@ -2833,23 +2770,15 @@ class Builder(PeriodSections, FrameworkSections):
                 rule.append(WC.HALF_MONTHLY_WAGE)
         noun = {"annual_grant": "למענק שנתי", "meal_money": "לדמי כלכלה", "family_allowance": "לתוספת משפחה"}[rid]
         lines.append(self.item(WC.by_order(src, f"{noun} {' ובתקופת השכר החודשי '.join(rule)}", name)))
-        per_year: dict[tuple[int, str], list[float]] = OrderedDict()
-        for m in rows:
-            f = c.mfrac(m["month"])
-            if f <= 0:
-                continue
-            key = (int(m["month"][0]), m.get("basis") or "")
-            acc = per_year.setdefault(key, [0.0, 0.0, float(m.get("rate") or 0)])
-            acc[0] += float(m.get("base") or 0) * f
-            acc[1] += float(m.get("claim_amount") or 0) * f
-        for (yy, basis), (base, amount, rate) in per_year.items():
-            if amount < 0.005:
-                continue
-            if basis == "work_days":
+        for ln in L8.lines(L8.right(c.s, rid), "years"):
+            yy = L8.day(ln["start"]).year
+            if ln["key"] == "work_days":
+                base = L8.exact(ln, "days")
                 about = "" if abs(base - round(base)) < 1e-9 else "כ-"
-                lines.append(self.calc_line(f"{yy}: {about}{num(base)} ימי עבודה * {money(rate)} ₪ = {money(amount)} ₪"))
+                lines.append(self.calc_line(f"{yy}: {about}{num(L8.value(ln, 'days'))} ימי עבודה * "
+                                            f"{money(L8.value(ln, 'value'))} ₪ = {money(L8.amount(ln))} ₪"))
             else:
-                lines.append(self.calc_line(f"{yy}: {money(amount)} ₪"))
+                lines.append(self.calc_line(f"{yy}: {money(L8.amount(ln))} ₪"))
         lines += self.totals(rid, suffix=" בתוספת ריבית והצמדה כדין.")
         return lines
 

@@ -15,48 +15,60 @@ Pure functions: the caller (claim_docx.ClaimBuilder) adds the paragraphs.
 
 from __future__ import annotations
 
-from calendar import monthrange
-from dataclasses import dataclass, field
-from datetime import date, timedelta
+from dataclasses import dataclass
+from datetime import date
 
 from app.export import claim_wording as W
+from app.export import claim_layer8 as L8
 from app.export import claim_wording_causes as WC
 from app.export.claim_periods import fmt_date, money, num
 
 
-def _d(s) -> date | None:
-    try:
-        return date.fromisoformat(str(s)[:10]) if s else None
-    except ValueError:
-        return None
-
-
 @dataclass
 class Segment:
-    """Consecutive claim months with the same pattern (daily / one lodging period) and rate."""
+    """Consecutive claim months with the same pattern (daily / one lodging period) and rate: a
+    line of layer 8 group "segments" (presentation_payments.travel_lines)."""
     kind: str                     # "daily" | "lodging"
     period: dict | None           # the lodging period (input) of a lodging segment
-    rate: float
-    months: list = field(default_factory=list)
-    days: float = 0.0             # travel days in the claim period
-    commute: float = 0.0          # of them: daily trips from home (outside lodging visits)
-    month_units: list = field(default_factory=list)  # (month, days, employed fraction)
-    start: date | None = None
-    end: date | None = None
+    line: dict
+
+    def f(self, kind: str, basis: str | None = None) -> float:
+        for x in self.line.get("factors") or []:
+            if x.get("kind") == kind and x.get("basis") == basis:
+                return float(x["value"])  # exact: the wording rounds it once (num)
+        return 0.0
 
     @property
-    def visit_days(self) -> float:
-        return self.days - self.commute
+    def rate(self) -> float:
+        return L8.value(self.line, "value")
+
+    @property
+    def days(self) -> float:
+        return self.f("days")
+
+    @property
+    def commute(self) -> float:
+        return self.f("days", "commute")
+
+    @property
+    def months(self) -> int:
+        return int(self.f("count", "calendar_months"))
+
+    @property
+    def start(self) -> date | None:
+        return L8.day(self.line.get("start"))
+
+    @property
+    def end(self) -> date | None:
+        return L8.day(self.line.get("end"))
 
     def visits(self) -> int | None:
         """Lodging visits (each = 2 travel days), when the days add up to whole visits."""
-        v2 = self.visit_days
-        if self.kind != "lodging" or v2 <= 0 or v2 != int(v2) or int(v2) % 2:
-            return None
-        return int(v2) // 2
+        has = any(x.get("basis") == "visits" for x in self.line.get("factors") or [])
+        return int(self.f("count", "visits")) if has else None
 
     def employed_months(self) -> float:
-        return sum(f for _, _, f in self.month_units)
+        return self.f("months", "employed")
 
 
 def _visits_per_unit(p: dict) -> int:
@@ -93,62 +105,11 @@ class TravelExplainer:
     def __init__(self, ctx, tr: dict):
         self.c = ctx
         self.tr = tr
-        self.periods = [p for p in ((ctx.inp.get("lodging_input") or {}).get("periods") or [])
-                        if p.get("pattern_type") in ("weekly", "monthly") and _visits_per_unit(p) > 0]
-        self.emp = [(_d(e.get("start")), _d(e.get("end"))) for e in ctx.inp.get("employment_periods") or []]
-        self.win = ctx.win_start("general")
-        self.segments = self._segments()
-
-    # --- data -------------------------------------------------------------------------------
-    def _employed(self, ms: date, me: date) -> tuple[date | None, date | None, float]:
-        """First / last employed day of a month inside the claim period, and the month's share."""
-        first = last = None
-        n = 0
-        for s, e in self.emp:
-            a = max(x for x in (ms, s, self.win) if x)
-            b = min(x for x in (me, e) if x)
-            if a <= b:
-                n += (b - a).days + 1
-                first = a if first is None else min(first, a)
-                last = b if last is None else max(last, b)
-        return first, last, n / monthrange(ms.year, ms.month)[1]
-
-    def _period_of(self, ms: date, me: date) -> dict | None:
-        for p in self.periods:
-            s, e = _d(p.get("start")), _d(p.get("end"))
-            if (s is None or s <= me) and (e is None or e >= ms):
-                return p
-        return None
-
-    def _segments(self) -> list[Segment]:
-        out: list[Segment] = []
-        rows = sorted(self.tr.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"]))
-        for m in rows:
-            n = float(m.get("travel_days") or 0)
-            if n <= 0:
-                continue
-            u = self.c.month_units("travel", m["month"], n)
-            if u <= 0:
-                continue
-            rate = round(float(m.get("claim_amount") or 0) / n, 4)
-            commute = float(m.get("commute_days") or 0)
-            commute = commute if u == n else min(commute, round(commute * u / n))
-            ms = date(int(m["month"][0]), int(m["month"][1]), 1)
-            me = date(ms.year, ms.month, monthrange(ms.year, ms.month)[1])
-            period = None if commute >= u else self._period_of(ms, me)
-            kind = "lodging" if period else "daily"
-            first, last, f = self._employed(ms, me)
-            seg = out[-1] if out else None
-            if not (seg and seg.kind == kind and seg.period is period and abs(seg.rate - rate) < 1e-9):
-                seg = Segment(kind, period, rate)
-                out.append(seg)
-            seg.months.append(tuple(m["month"]))
-            seg.days += u
-            seg.commute += commute
-            seg.month_units.append((tuple(m["month"]), u, f))
-            seg.start = seg.start or first or ms
-            seg.end = last or me
-        return out
+        lodging = (ctx.inp.get("lodging_input") or {}).get("periods") or []
+        self.segments = []
+        for ln in L8.lines(L8.right(ctx.s, "travel"), "segments"):
+            k = int(ln["key"].split(":")[1]) if ln["key"].startswith("lodging:") else None
+            self.segments.append(Segment("daily" if k is None else "lodging", lodging[k] if k is not None else None, ln))
 
     def weekly_days(self) -> int | None:
         """Work days a week, when every work pattern is a plain week with the same number of days."""
@@ -159,28 +120,13 @@ class TravelExplainer:
             counts.add(len(p.get("work_days") or []))
         return counts.pop() if len(counts) == 1 and 0 not in counts else None
 
-    def span_months(self, seg: Segment) -> float:
-        """Employed months from the segment's first to last day (months without travel days, in
-        the middle of a long lodging cycle, included)."""
-        total, ms = 0.0, date(seg.start.year, seg.start.month, 1)
-        while ms <= seg.end:
-            me = date(ms.year, ms.month, monthrange(ms.year, ms.month)[1])
-            first, last, f = self._employed(ms, me)
-            if first and last:
-                a, b = max(first, seg.start), min(last, seg.end)
-                total += max(0, (b - a).days + 1) / ((me - ms).days + 1)
-            ms = me + timedelta(days=1)
-        return total
-
     # --- wording ----------------------------------------------------------------------------
     def _average(self, seg: Segment) -> tuple[str, str]:
         """(months, days a month): exact when every full month has the same days, else "כ-"."""
         m = seg.employed_months()
-        full = {u for _, u, f in seg.month_units if f > 0.999}
-        partial = any(f <= 0.999 for _, _, f in seg.month_units)
-        if len(full) == 1 and not partial:
-            return _count(m), num(next(iter(full)))
-        return _count(m), f"כ-{num(seg.days / m, 1)}" if m else "",
+        if seg.f("days", "per_month"):
+            return _count(m), num(seg.f("days", "per_month"))
+        return _count(m), f"כ-{num(seg.f('days', 'per_month_average'), 1)}" if m else "",
 
     def _lodging_formula(self, seg: Segment) -> tuple[str, float] | None:
         """(formula up to "= N ימים", N) for the lodging visits of a segment, or None."""
@@ -190,14 +136,14 @@ class TravelExplainer:
         p = seg.period
         v = _visits_per_unit(p)
         base = 2 * visits
-        if p["pattern_type"] == "monthly" and visits == v * len(seg.months) and seg.employed_months() > len(seg.months) - 0.05:
-            return f"{2 * v} ימי נסיעה * {len(seg.months)} חודשים = {num(base)} ימים", base
+        if p["pattern_type"] == "monthly" and visits == v * seg.months and seg.employed_months() > seg.months - 0.05:
+            return f"{2 * v} ימי נסיעה * {seg.months} חודשים = {num(base)} ימים", base
         if p["pattern_type"] == "weekly" and int(p.get("cycle_weeks") or 1) == 1 and visits % v == 0:
             return f"{2 * v} ימי נסיעה * {visits // v} שבועות = {num(base)} ימים", base
         return f"{visits} יציאות * 2 ימי נסיעה = {num(base)} ימים", base
 
     def _line_tail(self, seg: Segment) -> str:
-        return f" * {money(seg.rate)} ₪ = {money(seg.days * seg.rate)} ₪"
+        return f" * {money(seg.rate)} ₪ = {money(L8.amount(seg.line))} ₪"
 
     def plan(self, head: str, rates_daily: str, rates_trip: str) -> list[tuple[str, str]] | None:
         """[("item" | "calc", text)] for the cause, after its first ("לא שילמה") paragraph.
@@ -249,7 +195,7 @@ class TravelExplainer:
         k = int(p.get("cycle_weeks") or 1)
         if p["pattern_type"] == "weekly" and k > 1 or lf[0].startswith(f"{s.visits()} יציאות"):
             about = months_word(k) if p["pattern_type"] == "weekly" else None
-            months = _count(self.span_months(s))
+            months = _count(s.f("months", "span"))
             out = [("item", f"{WC.STAYED_ON_SITES} {frequency(p)}{f' ({about})' if about else ''}, ובמשך "
                             f"{months} חודשי תקופת התביעה – {s.visits()} יציאות. {head} {rate} בעד יום הנסיעה "
                             f"לאתר {WC.AND_BACK_HOME}, וסה\"כ:")]

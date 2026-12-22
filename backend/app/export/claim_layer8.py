@@ -41,6 +41,17 @@ def exact(line: dict, kind: str, k: int = 0) -> float:
     return float(factor(line, kind, k).get("value") or 0)
 
 
+def places(line: dict, kind: str, k: int = 0) -> int:
+    """How many digits the line prints the factor with."""
+    return int(factor(line, kind, k).get("places") or 2)
+
+
+def text(line: dict, kind: str, k: int = 0) -> str:
+    """A shekel factor as the line prints it: two digits, or more where the line needs them."""
+    p = max(2, places(line, kind, k))
+    return f"{value(line, kind, k):,.{p}f}"
+
+
 def amount(line: dict) -> float:
     """The line's amount as printed (rounded half up by the presentation module)."""
     return float(line.get("amount_shown") if line.get("amount_shown") is not None else line.get("amount") or 0)

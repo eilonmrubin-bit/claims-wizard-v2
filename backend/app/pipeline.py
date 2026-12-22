@@ -1346,6 +1346,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         ssot.presentation = compute_presentation(
             ssot.input, ssot.period_month_records, ssot.month_aggregates, ssot.rights_results,
             ssot.limitation_results, ssot.deduction_results, ssot.claim_summary,
+            shifts=ssot.shifts,
         )
 
         # =====================================================================
