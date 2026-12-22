@@ -4,7 +4,7 @@ The architecture alignment plan (user, 21.12.2026) moves every number of the cla
 and the results screen into SSOT layer 8. Each step must leave the output identical; a difference is
 fixed but flagged and reported to the user at once (case, line before, line after).
 
-    python -m tests.compare_exports dump before.json [--cases 400]
+    python -m tests.compare_exports dump before.json [--cases 400] [--jobs 4]
     python -m tests.compare_exports diff before.json after.json
 
 dump: for every case, the calculation's claim_summary, the claim's paragraphs, and the cell values of
@@ -62,16 +62,30 @@ def _one(client, case: dict) -> dict | None:
     }
 
 
-def dump(path: str, n_cases: int) -> None:
+def _all_cases(n_cases: int) -> dict[str, dict]:
+    from tests.qa_cases import REGRESSION_CASES, make_case
+    cases = {f"generated:{i}": make_case(i) for i in range(n_cases)}
+    return cases | {f"regression:{c['case_metadata']['case_name']}": c for c in REGRESSION_CASES}
+
+
+def _dump_part(args: tuple[int, int, int]) -> dict[str, dict | None]:
+    """Every jobs-th case, starting at part (runs in its own process)."""
     from fastapi.testclient import TestClient
     from app.main import app
-    from tests.qa_cases import REGRESSION_CASES, make_case
+    n_cases, part, jobs = args
     client = TestClient(app)
-    cases = {f"generated:{i}": make_case(i) for i in range(n_cases)}
-    cases |= {f"regression:{c['case_metadata']['case_name']}": c for c in REGRESSION_CASES}
-    out = {}
-    for k, case in cases.items():
-        out[k] = _one(client, case)
+    return {k: _one(client, case) for k, case in list(_all_cases(n_cases).items())[part::jobs]}
+
+
+def dump(path: str, n_cases: int, jobs: int = 1) -> None:
+    if jobs > 1:
+        from multiprocessing import get_context
+        with get_context("spawn").Pool(jobs) as pool:
+            parts = pool.map(_dump_part, [(n_cases, i, jobs) for i in range(jobs)])
+    else:
+        parts = [_dump_part((n_cases, 0, 1))]
+    done = {k: v for p in parts for k, v in p.items()}
+    out = {k: done[k] for k in _all_cases(n_cases)}
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, default=str)
     print(f"{len(out)} cases → {path}")
@@ -130,12 +144,13 @@ def main(argv: list[str] | None = None) -> int:
     d = sub.add_parser("dump")
     d.add_argument("out")
     d.add_argument("--cases", type=int, default=400)
+    d.add_argument("--jobs", type=int, default=1, help="processes to run side by side")
     c = sub.add_parser("diff")
     c.add_argument("a")
     c.add_argument("b")
     args = p.parse_args(argv)
     if args.cmd == "dump":
-        dump(args.out, args.cases)
+        dump(args.out, args.cases, args.jobs)
         return 0
     return diff(args.a, args.b)
 
