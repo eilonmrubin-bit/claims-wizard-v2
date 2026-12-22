@@ -7,6 +7,8 @@ chapter "גילום שכר הנטו לשכר ברוטו" before the causes was r
 
 from __future__ import annotations
 
+from .claim_voice import ADVICE, fixed, say
+from .claim_wording import CLAIM_BASIS_GROSS, MAIN_PATTERN, TO_GROSS_FIXED, WORK_PATTERN
 
 # The claim chapter "גילום שכר הנטו לשכר ברוטו" was removed (user, 15.12.2026): the salary
 # paragraphs cite the gross-up sheet of the Excel appendix, and the case law moved to the
@@ -18,15 +20,18 @@ def ref(letter: str | None = None) -> str:
 
 # The user's wording of the salary paragraph (15.12.2026); the letter is the Excel sheet's,
 # from the same numbering (excel_appendix.appendix_letters), never written by hand
-AGREEMENT = ("בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע, לרבות מס הכנסה, "
+AGREED_NET = fixed("בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע",
+                   "ביני לבין הנתבעת הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכרי")
+MISSING_SUMS = fixed("סכומים חסרים עבור התובע", "סכומים חסרים עבורי")
+AGREEMENT = (f"{AGREED_NET}, לרבות מס הכנסה, "
              "דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה (כדבר שבשגרה הפרישה הנתבעת לקופת "
-             "הפנסיה סכומים חסרים עבור התובע, ובכך גילתה דעתה על הסכמתה לשאת גם בחלק העובד שבהפרשות, ומשכך "
+             f"הפנסיה {MISSING_SUMS}, ובכך גילתה דעתה על הסכמתה לשאת גם בחלק העובד שבהפרשות, ומשכך "
              "מגולם גם רכיב זה)")
 # The parenthesis: only with fictitious payslips, the employer's routine (partial) deposits show it agreed
 # to bear the employee share too (user, 20.12.2026)
 # Without the employee pension share (user, 20.12.2026): the gross-up includes it only when the
 # payslips were fictitious (net-to-gross SKILL); otherwise the claim does not say the employer took it on
-AGREEMENT_NO_PENSION = ("בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע, "
+AGREEMENT_NO_PENSION = (f"{AGREED_NET}, "
                         "לרבות מס הכנסה, דמי ביטוח לאומי ודמי ביטוח בריאות")
 
 
@@ -42,17 +47,39 @@ def agreement(records: list[dict] | None) -> str:
 def calc_ref(letter: str | None = None) -> str:
     """"...והכל כמפורט בתחשיב התובע המצורף ומסומן א'" (the gross-up sheet's letter)."""
     # "כמחויב בדין" (user, 21.12.2026)
-    return f"והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף ומסומן {letter}" if letter else \
-        "והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף לכתב התביעה"
+    return say("והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף "
+               + (f"ומסומן {letter}" if letter else "לכתב התביעה"), f"והכול כמפורט {_my_calc(letter)}")
+
+
+def _my_calc(letter: str | None = None) -> str:
+    """The affidavit's version of calc_ref: the calculation is the lawyer's."""
+    return "בתחשיב שערך עורך הדין שלי" + (f", המצורף ומסומן {letter}" if letter else ", המצורף לתצהיר")
+
+
+def _mine(clause: str) -> str:
+    """The day's basis in the first person: its only words about the plaintiff are his work pattern."""
+    return clause.replace(WORK_PATTERN, "בדפוס עבודתי").replace(MAIN_PATTERN, "דפוס העבודה העיקרי בו עבדתי")
 
 
 def net_basis_text(letter: str | None = None, records: list[dict] | None = None) -> str:
-    return (f"{agreement(records) if records is not None else AGREEMENT}, משכך יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו "
-            f"בדרך של גילום, {calc_ref(letter)}")
+    agreed = agreement(records) if records is not None else AGREEMENT
+    return agreed + say(
+        f", משכך יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך של גילום, {calc_ref(letter)}",
+        f". משכך, ו{ADVICE}, אבסס את תביעתי על ערכי ברוטו, ושכר הנטו שקיבלתי הומר לשכר ברוטו {_my_calc(letter)}")
+
+
+def net_with_basis(clause: str, records: list[dict], letter: str | None = None) -> str:
+    """The same sentence where the day's basis is stated in it too (a pattern with days of
+    different lengths)."""
+    return agreement(records) + say(
+        f", משכך לצרכי התביעה יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך של גילום, "
+        f"וכן {clause}, {calc_ref(letter)}.",
+        f". משכך, ו{ADVICE}, אבסס את תביעתי על ערכי ברוטו, ושכר הנטו שקיבלתי הומר לשכר ברוטו, "
+        f"{_mine(clause)}, {_my_calc(letter)}.")
 
 
 # A fixed 12% chosen for the case (user, 13.12.2026): the office's former wording, no gross-up sheet
-FIXED_NET_BASIS = "התובע יבסס תביעתו על ערכי ברוטו וימיר שכר הנטו שקיבל לשכר ברוטו על דרך הוספת 12% משכר זה"
+FIXED_NET_BASIS = f"{CLAIM_BASIS_GROSS} {TO_GROSS_FIXED} הוספת 12% משכר זה"
 
 
 def is_fixed(records: list[dict] | None) -> bool:

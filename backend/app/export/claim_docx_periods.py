@@ -12,6 +12,8 @@ import xml.etree.ElementTree as ET
 from datetime import date, timedelta
 
 from app.export.claim_net_gross import calc_ref, is_fixed, net_basis, ref as gross_up_ref
+from app.export import claim_wording as W
+from app.export.claim_voice import say
 from app.export.claim_salary import EMPH_CLOSE, EMPH_OPEN, SalarySection, salary_section
 from app.export.claim_periods import (
     ORDINALS, Run, Timeline, absence_divisor, approx, fmt_date, hours_inline, in_period, money, months_or_days, num, period_name, salary_change, salary_full, scope_txt,
@@ -20,19 +22,12 @@ from app.export.claim_periods import (
 TEXT_WIDTH = 8306  # A4 (11906) less the template's margins (1800 + 1800), twips
 TABLE_INDENT = 0  # margin to margin: room for the hours column
 # User's wording, 12.12.2026: "רבות" only above 5 overtime hours a week on average (not inclusive)
-TAIL = "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות{many} במהלך חודשי עבודתו{avgs} {paid}."
 # the overtime hours a month and their split by rate, between dashes after "במהלך חודשי עבודתו"
 # (user approved 21.12.2026; moved here from the overtime cause's opening sentence)
 OT_RATES = (("non_rest_ot_tier1_hours", "שעות בשיעור 125%"), ("non_rest_ot_tier2_hours", "שעות בשיעור 150%"),
             ("rest_window_ot_tier1_hours", "שעות נוספות ביום המנוחה בשיעור 175%"),
             ("rest_window_ot_tier2_hours", "שעות נוספות ביום המנוחה בשיעור 200%"))
-# what was not paid for the overtime hours, by how the wage was set (user, 21.12.2026): an hourly
-# wage paid every hour at the base rate; a global (monthly, or daily / per shift marked global) wage
-# paid neither the base nor the premium for the hours beyond it
-OT_NOT_PAID = {"hourly": "עבורן לא קיבל תוספת שכר כדין",
-               "global": "עבורן לא קיבל כל תשלום (לא את שכר הבסיס ולא את התוספת בגין העבודה בשעות הנוספות)",
-               "mixed": "עבורן לא קיבל תוספת שכר כדין (ובתקופות שבהן שולם לו שכר גלובלי אף לא את שכר הבסיס)"}
-TAIL_START = "כך למעשה ביצע התובע כעניין שבשגרה"
+TAIL_START = W.ROUTINE
 MANY_OT_WEEKLY = 5.0
 BY_TABLE = "כמפורט בטבלה לעיל"
 
@@ -124,9 +119,9 @@ class PeriodSections:
         # numbered item like the user's sample ("5."), its periods א., ב. under it
         num = self.doc.starts("התובע, יליד")
         proto = num if num is not None and num.find(f"{q('pPr')}/{q('numPr')}") is not None else p
-        lead = clone_para(proto, [('עקב ', rpr), ("[סיבת ההפסקה]", rpr), (' הוצא התובע לחל"ת.', rpr)])
+        lead = clone_para(proto, [('עקב ', rpr), ("[סיבת ההפסקה]", rpr), (say(' הוצא התובע לחל"ת.', ' הוצאתי לחל"ת.'), rpr)])
         # a separate paragraph, not a line break: a justified line before a break is stretched
-        then = clone_para(p, [("בפועל, עבד התובע בשירות הנתבעת לסירוגין (בעקבות ", rpr), ("[סיבת ההפסקה]", rpr),
+        then = clone_para(p, [(f"בפועל, {W.WORKED} בשירות הנתבעת לסירוגין (בעקבות ", rpr), ("[סיבת ההפסקה]", rpr),
                               (") וזאת בתקופות שלהלן:", rpr)])
         new = [lead, then]
         for k, x in enumerate(items):
@@ -182,9 +177,9 @@ class PeriodSections:
             return None
         t0 = runs[0].blocks[0].tier
         if len(runs) == 1:
-            return f"בפועל, השתכר התובע {salary_full(t0, *self._daily_detail(t0))}."
+            return f"בפועל, {W.EARNED} {salary_full(t0, *self._daily_detail(t0))}."
         leads = tl.leads(runs)
-        s = f"{leads[0]} השתכר התובע {salary_full(t0, *self._daily_detail(t0))}"
+        s = f"{leads[0]} {W.EARNED} {salary_full(t0, *self._daily_detail(t0))}"
         for k in range(1, len(runs)):
             s += f", {_and(leads[k])} – {salary_change(runs[k - 1].blocks[0].tier, runs[k].blocks[0].tier)}"
         return s + "."
@@ -197,12 +192,12 @@ class PeriodSections:
         if len(runs) == 1:
             if runs[0].blocks[0].text is None:
                 return None
-            return f"ככלל, עבד התובע {runs[0].blocks[0].text.body}." + self._tail()
+            return f"ככלל, {W.WORKED} {runs[0].blocks[0].text.body}." + self._tail()
         leads = tl.leads(runs)
         parts = []
         for lead, r in zip(leads, runs):
             body = r.blocks[0].text.body if r.blocks[0].text else "[שעות העבודה]"
-            parts.append(f"{lead} עבד התובע {body}.")
+            parts.append(f"{lead} {W.WORKED} {body}.")
         return " ".join(parts) + self._tail()
 
     def hours_block(self) -> tuple[str, list[str], str] | None:
@@ -218,9 +213,9 @@ class PeriodSections:
         וכעניין שבשגרה (למעט חריגים) שעות נוספות רבות במהלך חודשי עבודתו, עבורן לא קיבל תוספת
         שכר כדין." Without routine overtime, only the weekly total."""
         if not self.has_overtime():
-            return f"כך למעשה ביצע התובע {week_total}."
+            return f"{W.PERFORMED} {week_total}."
         rest = self.tail_text()[len(TAIL_START):].lstrip()
-        return f"כך למעשה ביצע התובע {week_total} וכעניין שבשגרה {rest}"
+        return f"{W.PERFORMED} {week_total} וכעניין שבשגרה {rest}"
 
     def hours_paras(self, proto: ET.Element, block: tuple[str, list[str], str]) -> list[ET.Element]:
         """The lead-in at the paragraph's level, the items one level down (א., ב.), each ending
@@ -261,8 +256,7 @@ class PeriodSections:
             hours += float(sh.get("ot_tier1_hours") or 0) + float(sh.get("ot_tier2_hours") or 0)
         many = bool(worked) and hours / len(worked) > MANY_OT_WEEKLY + 1e-9
         avgs = self.ot_averages()
-        return TAIL.format(many=" רבות" if many else "", avgs=f" – {avgs} –" if avgs else ",",
-                           paid=OT_NOT_PAID[self.wage_kind()])
+        return W.routine_overtime(many, avgs, self.wage_kind())
 
     def ot_averages(self) -> str:
         """"בממוצע כ-121.4 שעות נוספות בחודש, מתוכן כ-50.67 שעות בשיעור 125%, כ-65.82 שעות בשיעור
@@ -361,9 +355,9 @@ class PeriodSections:
         if len(types) == 1:
             typ = types.pop()
             glob = " גלובלי" if typ in ("daily", "per_shift") and all(b.tier.get("is_global") for b in tl.blocks) else ""
-            lead = f"שכרו של התובע נקבע על בסיס {word.get(typ, '')}{glob}{in_kind} והשתנה במהלך תקופת עבודתו, וכדלהלן:"
+            lead = f"{W.WAGE} נקבע על בסיס {word.get(typ, '')}{glob}{in_kind} ו{W.CHANGED}, וכדלהלן:"
         else:
-            lead = "שכרו של התובע השתנה במהלך תקופת עבודתו, וכדלהלן:"
+            lead = f"{W.WAGE} {W.CHANGED}, וכדלהלן:"
         items, hourlies = [], []
         for k, b in enumerate(tl.blocks):
             t = b.tier
@@ -401,16 +395,16 @@ class PeriodSections:
             vals = []
             if t.get("net_or_gross") == "net" and typ in ("daily", "per_shift") and unit_h:
                 vals.append(f"{float(t.get('amount') or 0) / unit_h:,.3f} ₪ נטו לשעה")
-            vals.append(f"שכרו השעתי (ברוטו) על {E(pre(avg) + f'{hourly:,.3f} ₪')}")
+            vals.append(f"{W.HOURLY} (ברוטו) על {E(pre(avg) + f'{hourly:,.3f} ₪')}")
             if typ in ("daily", "per_shift") and unit_h:
                 unit = "עבודה" if typ == "daily" else "למשמרת"
-                vals.append(f"שכרו היומי (לפי {num(unit_h)} שעות {unit}) על {E(pre(avg) + money(hourly * unit_h) + ' ₪')} (ברוטו)")
+                vals.append(f"{W.DAILY} (לפי {num(unit_h)} שעות {unit}) על {E(pre(avg) + money(hourly * unit_h) + ' ₪')} (ברוטו)")
             vals.append(f"שכר יסוד חודשי (לפי 182 שעות) על {E(pre(avg) + money(hourly * 182) + ' ₪')} (ברוטו)")
             if vals[0].startswith("שכרו השעתי"):
                 vals[0] = vals[0].replace("שכרו השעתי (ברוטו) על ", "", 1) + " לשעה (ברוטו)"
             body = ", ".join(vals[:-1]) + " ו" + vals[-1]
             per.append(f"{in_period(k)} על {body}")
-        text = "משכך, עמד שכרו של התובע " + per[0] + "; ו" + per[1] + "."
+        text = f"משכך, עמד {W.WAGE} " + per[0] + "; ו" + per[1] + "."
         pmr = self.c.s.get("period_month_records")
         if any_net and not is_fixed(pmr):  # the net-basis sentence already says "משכך" (user, 15.12.2026)
             text = "לפיכך" + text[len("משכך"):]
@@ -427,9 +421,9 @@ class PeriodSections:
         for k, b in enumerate(tl.blocks):
             line = hours_inline(b.pattern)
             if line is None:
-                line = f"עבד התובע {b.text.body}" if b.text else "[שעות העבודה]"
+                line = f"{W.WORKED} {b.text.body}" if b.text else "[שעות העבודה]"
             items.append(f"{tl.lead(k)} – {line}" + (";" if k == 0 else "."))
-        return "שעות עבודתו של התובע השתנו במהלך תקופת עבודתו, וכדלהלן:", items
+        return f"{W.HOURS_CHANGED}, וכדלהלן:", items
 
     def conditions(self) -> None:
         """The salary and work-hours sentences, or one table when there are more than two changes."""
@@ -513,12 +507,12 @@ class PeriodSections:
             # an introduction to the table (user, 12.12.2026); the table shows gross values only
             # no parentheses (user, 12.12.2026)
             fixed = is_fixed(self.c.s.get("period_month_records"))
-            net_txt = ((", ובתקופות בהן השתכר שכר נטו הוסיף התובע 12% לשכר זה. בטבלה" if fixed else
-                        f", ובתקופות בהן השתכר שכר נטו גולם השכר לשכר ברוטו, "
+            net_txt = ((f", {W.NET_PERIODS_FIXED}. בטבלה" if fixed else
+                        f", {W.NET_PERIODS} השכר לשכר ברוטו, "
                         f"{calc_ref(self.c.letters.get('net_gross'))}. בטבלה")
                        if any(b.tier.get("net_or_gross") == "net" for b in tl.blocks) else ", ובטבלה")
-            text = ("תנאי עבודתו של התובע השתנו במהלך תקופת עבודתו. התובע יבסס תביעתו על ערכי ברוטו"
-                    f"{net_txt} שלהלן מפורטים, לכל תקופה, מועדיה, שכרו ברוטו כפי שנקבע, שכרו השעתי "
+            text = (f"{W.CONDITIONS_CHANGED}. {W.CLAIM_BASIS_GROSS}"
+                    f"{net_txt} שלהלן מפורטים, לכל תקופה, מועדיה, {W.WAGE_GROSS} כפי שנקבע, {W.HOURLY} "
                     "ברוטו, מספר ימי העבודה בשבוע ושעות העבודה:")
             # the appendix reference ends its paragraph; the table's introduction is a new one (user, 16.12.2026)
             cut = text.find(". בטבלה") if not fixed and "בטבלה" in net_txt else -1
@@ -536,7 +530,7 @@ class PeriodSections:
                         or ("ושכרו ברוטו בכל שנת מס" in x and x.startswith(("משכך", "לפיכך"))):
                     hit = True
                     continue
-                if x.startswith("לצרכי התביעה יבסס התובע תביעתו") and " משכך, " in x:
+                if x.startswith(W.CLAIM_BASIS) and " משכך, " in x:
                     x, hit = x.split(" משכך, ")[0], True
                 out.append(x)
             return out, hit
@@ -758,11 +752,10 @@ class PeriodSections:
             n = (int(b[0]) - int(a[0])) * 12 + int(b[1]) - int(a[1]) + 1
             # "(סה"כ: 5 חודשים)" in the gross-up layout (user, 20.12.2026)
             return f"בחודש {fa}" if fa == fb else f"בחודשים {fa}–{fb}" + (f' (סה"כ: {n} חודשים)' if count else "")
-        lead = "לפיכך, עמד שכרו של התובע ברוטו, שעליו מבוססת התביעה, כדלהלן:"
+        lead = W.GROSS_LEAD
         if getattr(self, "_compact_wages", False) and all(self.compact_gross(x["rec"]) for x in runs):
             # grossed up by tax brackets (user, 21.12.2026)
-            lead = ("לפיכך (ובכפוף לשינויי מדרגות המס הרלוונטיים לתקופת עבודת התובע) עמד שכרו של התובע ברוטו, "
-                    "שעליו מבוססת התביעה, כדלהלן:")
+            lead = W.GROSS_LEAD_BRACKETS
             # the period's name bold + underlined, then ":" (user, 21.12.2026, on a real claim)
             return lead, [f"{E(self.run_name(x))}: {self.compact_gross(x['rec'])}" + (";" if k < len(runs) - 1 else ".")
                           for k, x in enumerate(runs)]
@@ -963,12 +956,12 @@ class PeriodSections:
         if not runs or any(r.value is None for r in runs):
             return None, None
         if tl.use_table and len(runs) > 1:
-            return None, f"ימי העבודה של התובע בשבוע {BY_TABLE}."
+            return None, say(f"ימי העבודה של התובע בשבוע {BY_TABLE}.", f"ימי העבודה שלי בשבוע {BY_TABLE}.")
         if len(runs) == 1:
             return runs[0].blocks[0].text.days_word, None
         leads = tl.leads(runs)
         parts = [f"{r.value} ימים בשבוע {lead}" for lead, r in zip(leads, runs)]
-        return None, "התובע עבד " + parts[0] + "".join(f", ו-{x}" for x in parts[1:]) + "."
+        return None, W.WORKED_ + " " + parts[0] + "".join(f", ו-{x}" for x in parts[1:]) + "."
 
     def scope_sentence(self) -> str | None:
         """None = full time throughout (the template's sentence stays)."""
@@ -979,11 +972,11 @@ class PeriodSections:
         if len(runs) == 1:
             if runs[0].value >= 0.9995:
                 return None
-            return f"התובע עבד בשירות הנתבעת בהיקף משרה של {scope_txt(runs[0].value)}."
+            return f"{W.WORKED_} בשירות הנתבעת בהיקף משרה של {scope_txt(runs[0].value)}."
         if tl.use_table:
-            return f"התובע עבד בשירות הנתבעת בהיקף משרה {BY_TABLE}."
+            return f"{W.WORKED_} בשירות הנתבעת בהיקף משרה {BY_TABLE}."
         leads = tl.leads(runs)
-        s = f"התובע עבד בשירות הנתבעת בהיקף משרה של {scope_txt(runs[0].value)} {leads[0]}"
+        s = f"{W.WORKED_} בשירות הנתבעת בהיקף משרה של {scope_txt(runs[0].value)} {leads[0]}"
         for lead, r in zip(leads[1:], runs[1:]):
             s += f", {_and(lead)} – {scope_txt(r.value)}"
         return s + "."
@@ -1026,7 +1019,7 @@ class PeriodSections:
                 fa, fb = f"{int(a[1]):02d}.{int(a[0])}", f"{int(b[1]):02d}.{int(b[0])}"
                 return f"בחודש {fa}" if fa == fb else f"בחודשים {fa}–{fb}"
             parts = [f"{money3(float(x['rec']['salary_hourly']))} ₪ {when(x)}" for x in wr]
-            text = (f"כאמור, עמד שכרו השעתי של התובע (בניגוד לנרשם בתלוש השכר) על " + ", ".join(parts[:-1])
+            text = (f"כאמור, עמד {W.HOURLY_WAGE} (בניגוד לנרשם בתלוש השכר) על " + ", ".join(parts[:-1])
                     + f" ו-{parts[-1]}, והתוספת החוקית עבור כל שעה נוספת שביצע (וסה\"כ בממוצע "
                     f"{approx(per_day or 0, 1)} שעות בשבוע) הינה 25% משכרו השעתי.")
             rs = runs_of(p)
@@ -1044,7 +1037,7 @@ class PeriodSections:
             fill(p, "תוספת לשעה", pre + money(hrl * 0.25) if hrl else None)
             return
         if tl.use_table:
-            text = (f"כאמור, עמד שכרו של התובע (בניגוד לנרשם בתלוש השכר) {BY_TABLE}, והתוספת החוקית עבור כל שעה "
+            text = (f"כאמור, עמד {W.WAGE} (בניגוד לנרשם בתלוש השכר) {BY_TABLE}, והתוספת החוקית עבור כל שעה "
                     f"נוספת שביצע (וסה\"כ בממוצע {approx(per_day or 0, 1)} שעות בשבוע) היא 25% משכרו השעתי.")
         else:
             leads = tl.leads(runs)
@@ -1057,7 +1050,7 @@ class PeriodSections:
             else:
                 hpart = ", ".join(f"{money3(h)} ₪" for h in hours[:-1]) + f" ו-{money3(hours[-1])} ₪ בהתאמה"
                 add = ", ".join(f"{money(h * 0.25)} ₪" for h in hours[:-1]) + f" ו-{money(hours[-1] * 0.25)} ₪ בהתאמה"
-            text = (f"כאמור, עמד שכרו היומי של התובע (בניגוד לנרשם בתלוש השכר) {dpart}, כששכרו השעתי עומד על "
+            text = (f"כאמור, עמד {W.DAILY_WAGE} (בניגוד לנרשם בתלוש השכר) {dpart}, כש{W.HOURLY} עומד על "
                     f"{hpart} וכשהתוספת החוקית עבור כל שעה נוספת שביצע (וסה\"כ בממוצע "
                     f"{approx(per_day or 0, 1)} שעות בשבוע) הינה {add}.")
         rs = runs_of(p)

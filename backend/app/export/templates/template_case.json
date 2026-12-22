@@ -1,0 +1,79 @@
+{
+ "case_metadata": {
+  "case_name": "תבנית",
+  "notes": ""
+ },
+ "personal_details": {
+  "birth_year": 1988,
+  "id_number": "",
+  "first_name": "",
+  "last_name": ""
+ },
+ "defendant_details": {
+  "name": "",
+  "id_number": "",
+  "address": ""
+ },
+ "employment_periods": [
+  {
+   "id": "ep0",
+   "start": "2021-03-01",
+   "end": "2025-09-30"
+  }
+ ],
+ "work_patterns": [
+  {
+   "id": "wp0",
+   "start": "2021-03-01",
+   "end": "2025-09-30",
+   "pattern_type": "weekly_simple",
+   "work_days": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "default_shifts": [
+    {
+     "start_time": "06:30:00",
+     "end_time": "17:00:00"
+    }
+   ],
+   "default_breaks": [
+    {
+     "start_time": "12:00:00",
+     "end_time": "12:30:00"
+    }
+   ]
+  }
+ ],
+ "salary_tiers": [
+  {
+   "id": "st0",
+   "start": "2021-03-01",
+   "end": "2025-09-30",
+   "amount": "60",
+   "type": "hourly",
+   "net_or_gross": "gross"
+  }
+ ],
+ "rest_day": "saturday",
+ "district": "jerusalem",
+ "industry": "general",
+ "filing_date": "2026-12-01",
+ "worked_on_holidays": false,
+ "termination_reason": "fired",
+ "seniority_input": {
+  "method": "prior_plus_pattern",
+  "prior_months": 0
+ },
+ "right_toggles": {},
+ "deductions_input": {},
+ "right_specific_inputs": {},
+ "claim_document": {
+  "plaintiff_gender": "male",
+  "defendant_gender": "female",
+  "no_employment_notice": true
+ }
+}

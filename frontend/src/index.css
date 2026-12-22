@@ -854,6 +854,8 @@ body {
   color: #FFFFFF !important;
 }
 
+/* A primary button that can't be used now looks it (light and dark) */
+.ant-btn-primary:not(.ant-btn-dangerous):disabled { opacity: 0.4; }
 .ant-btn-primary:not(.ant-btn-dangerous):hover:not(:disabled) {
   background: var(--word-blue-hover) !important;
 }
@@ -3359,6 +3361,21 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .matter-title { font-size: 17px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
 .matter-title .anticon { color: var(--c-accent); }
 .matter-count { font-size: 13px; color: var(--c-text-2); font-weight: 400; }
+.version-tag {
+  display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 4px;
+  font-size: 13px; color: var(--c-accent); background: var(--c-accent-bg); border: 1px solid currentColor;
+}
+.net-status::before {
+  content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+  margin-inline-end: 7px; background: var(--c-rule-soft);
+}
+.net-status.is-connected::before, .net-status.is-direct::before { background: var(--c-ok); }
+.net-status.is-disconnected::before { background: var(--c-danger); }
+.net-status.is-read_only::before { background: var(--c-warn); }
+.net-status.is-checking::before { display: none; }
+.sync-item + .sync-item { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--c-border); }
+.sync-item .ant-radio-group { margin-top: 8px; }
+.sync-summary { max-height: 50vh; overflow-y: auto; }
 .matter-clients { padding-inline-start: 18px; }
 .matter-empty { color: var(--c-text-2); font-size: 13px; margin: 0 18px 10px 0; }
 /* Several defendants: a thin line between them */
@@ -3427,8 +3444,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .q-status.stale .q-status-line { color: var(--c-danger); }
 .q-status li { margin-bottom: 8px; }
 .q-status-text { display: inline-block; margin-inline-end: 10px; }
-.q-answer { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; }
-.q-answer .q-answer-field { width: 200px; }
+.q-status .q-answer-field { width: 200px; }
 .q-status-go { margin-inline-start: 8px; padding: 4px 6px; border: 0; border-radius: 4px; background: none; font-size: 18px; line-height: 1; color: var(--c-accent); cursor: pointer; vertical-align: middle; }
 .q-status-go:hover { background: var(--c-accent-bg); }
 .q-status .q-status-note { margin-top: 10px; color: var(--c-text-2); }

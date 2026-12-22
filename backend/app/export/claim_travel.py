@@ -19,9 +19,9 @@ from calendar import monthrange
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from app.export import claim_wording as W
+from app.export import claim_wording_causes as WC
 from app.export.claim_periods import fmt_date, money, num
-
-PLACE_SITES = "הולן באתרי הנתבעת"
 
 
 def _d(s) -> date | None:
@@ -214,19 +214,19 @@ class TravelExplainer:
             label = f"מיום {fmt_date(s.start)} ועד יום {fmt_date(s.end)}"
             if s.kind == "daily":
                 months, avg = self._average(s)
-                desc = f"נסע מביתו מדי יום, {avg} ימי עבודה בחודש" if avg else "נסע מביתו מדי יום"
+                desc = f"{WC.WENT_DAILY}, {avg} ימי עבודה בחודש" if avg else WC.WENT_DAILY
                 # an average ("כ-19") does not multiply out to the days counted: the days are
                 # stated as counted, the average stays in the description (21.12.2026 audit:
                 # "25 חודשים * כ-19 ימים = 474 ימים")
                 formula = (f"{months} חודשים * {avg} ימים = {num(s.days)} ימים"
                            if avg and not avg.startswith("כ-") else f"{num(s.days)} ימים")
             else:
-                desc = f"הולן באתר, יצא לביתו {frequency(s.period)}"
+                desc = f"{WC.STAYED_ON_SITE} {frequency(s.period)}"
                 lf = self._lodging_formula(s)
                 if lf is None:
                     formula = f"{num(s.days)} ימים"
                 elif s.commute > 0:
-                    formula = f"{lf[0]} + {num(s.commute)} ימים שנסע מביתו = {num(s.days)} ימים"
+                    formula = f"{lf[0]} + {num(s.commute)} ימים {WC.FROM_HOME} = {num(s.days)} ימים"
                 else:
                     formula = lf[0]
             out.append(("calc", f"{label} ({desc}): {formula}{self._line_tail(s)}"))
@@ -239,7 +239,7 @@ class TravelExplainer:
             wd = self.weekly_days()
             week = f"{wd} ימים בשבוע, ובסה\"כ " if wd else ""
             per = f"{avg} ימים בכל חודש" if not avg.startswith("כ-") else f"{avg} ימים בחודש בממוצע"
-            return [("item", f"{head} {rate} לכל יום עבודה. בתקופת התביעה ({months} חודשים) עבד התובע "
+            return [("item", f"{head} {rate} לכל יום עבודה. בתקופת התביעה ({months} חודשים) {W.WORKED} "
                              f"{week}{num(s.days)} ימי עבודה ({per}), וסה\"כ:"),
                     ("calc", f"{num(s.days)} ימים{self._line_tail(s)}")]
         lf = self._lodging_formula(s)
@@ -248,20 +248,19 @@ class TravelExplainer:
         p = s.period
         k = int(p.get("cycle_weeks") or 1)
         if p["pattern_type"] == "weekly" and k > 1 or lf[0].startswith(f"{s.visits()} יציאות"):
-            place = {"sites": PLACE_SITES}.get(self.c.cd.get("lodging_place") or "", PLACE_SITES)
             about = months_word(k) if p["pattern_type"] == "weekly" else None
             months = _count(self.span_months(s))
-            out = [("item", f"התובע {place} ויצא לביתו {frequency(p)}{f' ({about})' if about else ''}, ובמשך "
+            out = [("item", f"{WC.STAYED_ON_SITES} {frequency(p)}{f' ({about})' if about else ''}, ובמשך "
                             f"{months} חודשי תקופת התביעה – {s.visits()} יציאות. {head} {rate} בעד יום הנסיעה "
-                            f"לאתר ויום החזרה לביתו, וסה\"כ:")]
+                            f"לאתר {WC.AND_BACK_HOME}, וסה\"כ:")]
         else:
             unit = "בחודש" if p["pattern_type"] == "monthly" else "בשבוע"
             n = 2 * _visits_per_unit(p)
-            out = [("item", f"{head} {rate} ליום נסיעה, בעד {n} ימי נסיעה {unit} (יציאה לביתו וחזרה לאתר, "
+            out = [("item", f"{head} {rate} ליום נסיעה, בעד {n} ימי נסיעה {unit} ({WC.TRIP_HOME} וחזרה לאתר, "
                             f"{frequency(p)}), וסה\"כ:")]
         if s.commute > 0:
             out += [("calc", lf[0]),
-                    ("item", f"ובנוסף, {num(s.commute)} ימי עבודה שבהם לא לן התובע באתר ונסע מביתו, וסה\"כ:"),
+                    ("item", f"ובנוסף, {num(s.commute)} ימי עבודה {WC.DAYS_NOT_ON_SITE}, וסה\"כ:"),
                     ("calc", f"{num(lf[1])} ימים + {num(s.commute)} ימים = {num(s.days)} ימים{self._line_tail(s)}")]
         else:
             out.append(("calc", lf[0] + self._line_tail(s)))
