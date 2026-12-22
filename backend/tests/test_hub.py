@@ -56,31 +56,30 @@ def _input(first, last="חסן", defendant="אבן ובניין בע\"מ"):
 # ---- shared settings ---------------------------------------------------------
 
 
-def test_settings_hold_only_the_office_details():
+def test_settings_hold_only_the_lawyers():
     # document style and wording rules were removed (user, 21.12.2026: nothing read them)
     s = shared_settings.load_settings()
-    assert set(s) == {"format", "office"}
-    assert s["office"]["lawyers"] == []
+    assert s == {"format": 1, "office": {"lawyers": []}}
 
 
 def test_old_file_with_removed_sections_still_opens(tmp_path):
     path = shared_settings.settings_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"format": 1, "office": {"name": "משרד"}, "documents": {"font": "Arial"},
+    path.write_text(json.dumps({"format": 1, "office": {"name": "משרד", "lawyers": [{"name": "דנה"}]}, "documents": {"font": "Arial"},
                                 "wording_rules": ["x"]}), encoding="utf-8")
     s = shared_settings.load_settings()
-    assert set(s) == {"format", "office"} and s["office"]["name"] == "משרד"
+    assert s == {"format": 1, "office": {"lawyers": [{"name": "דנה", "license": ""}]}}
 
 
 def test_settings_partial_update_keeps_the_rest():
-    r = client.put("/hub/settings", json={"office": {"name": "משרד רובין", "phone": "04-1234567"}})
+    r = client.put("/hub/settings", json={"office": {"lawyers": [{"name": "דנה", "license": "123"}]}})
     assert r.status_code == 200
     s = client.get("/hub/settings").json()
-    assert s["office"]["name"] == "משרד רובין"
+    assert s["office"]["lawyers"] == [{"name": "דנה", "license": "123"}]
     assert client.put("/hub/settings", json={"documents": {"font": "Arial"}}).status_code == 400
     # The file on disk holds the same
     on_disk = json.loads((hub_dir() / "office.json").read_text(encoding="utf-8"))
-    assert on_disk["office"]["phone"] == "04-1234567"
+    assert on_disk["office"]["lawyers"][0]["license"] == "123"
 
 
 def test_settings_unknown_section_is_refused():

@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from .layer0_input import SSOTInput
+from .layer0_input import InputNormalization, SSOTInput
 from .layer1_periods import EffectivePeriod, EmploymentGap, TotalEmployment
 from .layer2_days import DailyRecord, PatternHoliday, Shift, Week
 from .layer3_period_months import PeriodMonthRecord
@@ -19,6 +19,7 @@ class SSOT:
 
     # Layer 0 - Input
     input: SSOTInput = field(default_factory=SSOTInput)
+    input_normalizations: list[InputNormalization] = field(default_factory=list)
 
     # Layer 1 - Weaver output
     effective_periods: list[EffectivePeriod] = field(default_factory=list)
