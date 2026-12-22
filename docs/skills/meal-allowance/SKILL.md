@@ -186,7 +186,7 @@ The answer to "היכן לן העובד" decides how the lodging periods are use
 | null + lodging periods (saved clients from before 12.12.2026) | lodging formula | per night | used (unchanged behaviour) |
 
 User's words: "כל עוד לא לן באתר העבודה - יש לשלם נסיעות"; "בלינה בדירת הנתבעת כן, בשלו לא" (אש"ל).
-Implemented in `ssot_io/read_input.py` (home) and `pipeline.NO_TRAVEL_REDUCTION_PLACES` /
+Implemented in `modules/input_normalization.py` (home) and `pipeline.NO_TRAVEL_REDUCTION_PLACES` /
 `pipeline.NO_MEAL_ALLOWANCE_PLACES`; the travel and אש"ל modules themselves are unchanged.
 
 Claim wording: `home` (also no answer and no lodging periods = the form's default) → no lodging

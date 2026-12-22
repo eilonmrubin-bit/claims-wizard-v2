@@ -25,6 +25,7 @@ from .ssot import (
 )
 from .errors import PipelineError, PipelineResult, ValidationError
 
+from .modules.input_normalization import normalize as normalize_input
 from .modules.pattern_translator import translate as translate_patterns
 from .modules.weaver.orchestrator import run_weaver
 from .modules.overtime.config import OTConfig
@@ -157,7 +158,7 @@ FARE_INDUSTRIES = ("wood", "agriculture", "gardening")
 SPLIT_DAY_TRAVEL_INDUSTRIES = ("halls",)
 # "היכן לן העובד" answers where every work day is a travel day despite lodging periods
 # (user, 12.12.2026: "כל עוד לא לן באתר העבודה - יש לשלם נסיעות"). "home" also drops the
-# lodging periods from the calculation altogether (ssot_io/read_input.py).
+# lodging periods from the calculation altogether (modules/input_normalization.py).
 NO_TRAVEL_REDUCTION_PLACES = ("home", "employer_apartment", "own_apartment")
 # ... and where lodging nights give no אש"ל (user, 12.12.2026: "בלינה בדירת הנתבעת כן, בשלו לא")
 NO_MEAL_ALLOWANCE_PLACES = ("home", "own_apartment")
@@ -591,6 +592,9 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         # =====================================================================
         # Phase 1 - Initial Processing
         # =====================================================================
+
+        # Step 0a: Input normalization
+        ssot.input, ssot.input_normalizations = normalize_input(ssot.input)
 
         # Step 0: Pattern Translator
         if ssot.input.work_patterns:
@@ -1370,6 +1374,4 @@ def include_employee_pension_for(inp) -> bool:
     choice = alt.employee_pension if alt else "auto"
     if choice in ("with", "without"):
         return choice == "with"
-    cd = inp.claim_document
-    payslips = "none" if cd.work_permit == "without" else cd.payslips
-    return payslips == "fictitious"
+    return inp.claim_document.payslips == "fictitious"
