@@ -40,8 +40,6 @@
 .hub-list .is-missing { color: var(--c-danger); }
 .hub-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .hub-add .ant-input { flex: 1; min-width: 140px; }
-.hub-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; width: 100%; }
-.hub-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--c-text-2); }
 
 /* Tool permissions + access log */
 .hub-perms { display: flex; gap: 14px; margin-top: 4px; font-size: 14px; }

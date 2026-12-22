@@ -1,13 +1,14 @@
-"""Shared settings (הגדרות משותפות): the office details the wizard keeps.
+"""Shared settings (הגדרות משותפות): the office's lawyers.
 
 office.json in the hub folder:
 {
   "format": 1,
-  "office":    {"name", "address", "phone", "fax", "email", "lawyers": [{"name", "license"}]}
+  "office":    {"lawyers": [{"name", "license"}]}
 }
 
-The document style and wording rules sections were removed (user, 21.12.2026: nothing read
-them). Old files that still have them are read without them and lose them on the next save.
+The document style and wording rules (user, 21.12.2026) and the office name, address, phone,
+fax and email (user, 22.12.2026) were removed: nothing read them. The lawyers stay, for the
+verifying lawyer of the affidavit (affidavit/SKILL.md). Old files that still have them are read without them and lose them on the next save.
 
 With a shared clients folder on the office network (case_folder), office.json lives there, in
 the sub-folder ".office", so every office computer uses the same settings (user, 21.12.2026).
@@ -30,18 +31,12 @@ from .paths import SETTINGS_FILE, hub_file
 
 FORMAT = 1
 
-OFFICE_TEXT_FIELDS = ("name", "address", "phone", "fax", "email")
 MAX_TEXT = 300
 MAX_LAWYERS = 20
 
 DEFAULTS: dict[str, Any] = {
     "format": FORMAT,
     "office": {
-        "name": "",
-        "address": "",
-        "phone": "",
-        "fax": "",
-        "email": "",
         "lawyers": [],
     },
 }
@@ -101,11 +96,6 @@ def _clean_office(raw: Any, base: dict) -> dict:
     office = copy.deepcopy(base)
     if not isinstance(raw, dict):
         return office
-    for key in OFFICE_TEXT_FIELDS:
-        if key in raw:
-            text = _text(raw[key])
-            if text is not None:
-                office[key] = text
     if isinstance(raw.get("lawyers"), list):
         lawyers = []
         for item in raw["lawyers"][:MAX_LAWYERS]:

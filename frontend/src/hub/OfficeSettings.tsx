@@ -1,4 +1,4 @@
-/** Settings › משרד: the office details and its lawyers (office.json, shared by the office's computers). */
+/** Settings › משרד: the office's lawyers (office.json, shared by the office's computers), for the affidavit. */
 import { useEffect, useState } from 'react';
 import { Button, Input, message } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
@@ -7,10 +7,6 @@ import { hub } from './api';
 import type { SharedSettings } from './api';
 import type { SettingsRow } from './SettingsRow';
 import './hub.css';
-
-const OFFICE_FIELDS: [keyof SharedSettings['office'], string][] = [
-  ['name', 'שם המשרד'], ['address', 'כתובת'], ['phone', 'טלפון'], ['fax', 'פקס'], ['email', 'דואר אלקטרוני'],
-];
 
 export default function OfficeSettings({ Row }: { Row: SettingsRow }) {
   const [s, setS] = useState<SharedSettings | null>(null);
@@ -31,22 +27,7 @@ export default function OfficeSettings({ Row }: { Row: SettingsRow }) {
   return (
     <>
       <h3>משרד</h3>
-      <Row title="פרטי המשרד" help="פרטי המשרד ועורכי הדין. כשהלקוחות נשמרים בתיקייה משותפת, הפרטים משותפים לכל מחשבי המשרד." stacked>
-        <div className="hub-fields">
-          {OFFICE_FIELDS.map(([key, label]) => (
-            <label key={key}>
-              {label}
-              <Input
-                value={office[key] as string}
-                dir={key === 'email' || key === 'phone' || key === 'fax' ? 'ltr' : undefined}
-                onChange={(e) => setOffice({ ...office, [key]: e.target.value })}
-                onBlur={() => save({ office })}
-              />
-            </label>
-          ))}
-        </div>
-      </Row>
-      <Row title="עורכי הדין" stacked>
+      <Row title="עורכי הדין" help="עורכי הדין של המשרד. מכאן ייבחר עורך הדין המאמת בתצהיר. כשהלקוחות נשמרים בתיקייה משותפת, הרשימה משותפת לכל מחשבי המשרד." stacked>
         <ul className="hub-list">
           {lawyers.map((l, i) => (
             <li key={i}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readIntake, redFlagCount, topicLabel } from './intake';
+import { hasQuestionnaire, openRedFlags, readIntake, redFlagCount, topicLabel } from './intake';
 
 // The example from the intake bot's request
 const SAMPLE = {
@@ -43,5 +43,17 @@ describe('readIntake', () => {
     expect(topicLabel('work_hours')).toBe('שעות עבודה');
     expect(topicLabel('other')).toBe('other');
     expect(topicLabel(undefined)).toBe('');
+  });
+});
+
+describe('questionnaire client', () => {
+  const intake = { questionnaire: { data: {} }, flags: [{ severity: 'red', type: 'employer_id', text: 'x' }, { severity: 'yellow', text: 'y' }] };
+  it('is told apart from other intake tools', () => {
+    expect(hasQuestionnaire(intake)).toBe(true);
+    expect(hasQuestionnaire({ source: 'whatsapp_bot' })).toBe(false);
+  });
+  it('a blocking flag stops counting once the form has the detail', () => {
+    expect(openRedFlags({ intake })).toBe(1);
+    expect(openRedFlags({ intake, defendant_details: { id_number: '510000000' } })).toBe(0);
   });
 });

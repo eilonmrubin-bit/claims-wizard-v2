@@ -194,7 +194,7 @@ SSOT.input {
   //   "family_allowance": { "spouse_status": "not_working" },  // | "working" | null (industry-bonuses/SKILL.md)
   //   "pension": { "insured_at_start": false },   // תקופת המתנה של 6 חודשים (pension/SKILL.md §Waiting Period); משמש גם את הפרשות הפיצויים
   //   "near_year_dismissal": { "recreation": true },  // פוטר אחרי 11 חודשים: הבראה לשנה הראשונה (recreation/SKILL.md)
-  //   "industry": { "employer_size": "small" },   // מתכת: "large" = מעל 20 עובדים → מחושב כענף כללי (ssot_io/read_input.py)
+  //   "industry": { "employer_size": "small" },   // מתכת: "large" = מעל 20 עובדים → industry = "metal_large" (נרמול קלט, PIPELINE.md שלב ⓪א)
   //   "other_right": { "custom_field": "value" }
   // }
 
@@ -220,7 +220,7 @@ SSOT.input {
                                          // × החודשים שלא התיישנו, הלנת שכר). ריק = תחילת/סוף העבודה. null = לא נוכה
     payslips: "received" | "none" | "fictitious" | null  // תלושי שכר. none / fictitious = נכלל
                                          // רכיב פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר. null = לא צוין.
-                                         // work_permit = "without" → תמיד "none" (אין תלושים בהגדרה)
+                                         // work_permit = "without" → תמיד "none" (נרמול קלט, PIPELINE.md שלב ⓪א)
     lodging_place: "home" | "sites" | "employer_apartment" | "own_apartment" | null  // היכן לן התובע. משפיע על
                                          // החישוב (12.12.2026): home = lodging_input לא נכנס לחישוב; רק sites (ו-null
                                          // עם תקופות לינה, לקוחות שמורים) מקטין נסיעות; own_apartment = אין אש"ל.
@@ -266,7 +266,7 @@ SSOT.input {
 
   // ═══ קליטה מכלי חיצוני (בוט ווטסאפ, שאלון הקליטה). אופציונלי. נשמר ומוצג בלבד ═══
   // לא נכנס ל-SSOTInput בצד השרת ולא משפיע על החישוב. נשמר כפי שהוא בקובץ הלקוח
-  // (ובקובץ .ashaf), ומוצג בלשונית "קליטה" רק כשיש בו תוכן.
+  // (ובקובץ .ashaf), ומוצג בלשונית "קליטה" (בדף "שאלון קליטה" שבסרגל העליון, כשנפתח משאלון) רק כשיש בו תוכן.
   intake: {
     source: string?                      // "whatsapp_bot" | "questionnaire" (intake-questionnaire/SKILL.md)
     collected_at: string?                // ISO 8601
@@ -275,11 +275,23 @@ SSOT.input {
     flags: List<{ severity: "red" | "yellow", type: string, text: string }>
                                          // red = חוסם תביעה, yellow = לברר עם הלקוח
     transcript_he_url: string?
-    questionnaire: { data, seen, file, imported_at, updated_at? }?
-                                         // צילום השאלון שנקלט, לתצוגה ליד הטופס ולעדכון (intake-questionnaire/SKILL.md)
+    questionnaire: { data, seen, file, imported_at, updated_at?, answered? }?
+                                         // צילום השאלון שנקלט, לתצוגה ליד הטופס ולעדכון. answered = תשובות שהמשתמש הזין בדף "שאלון קליטה" (intake-questionnaire/SKILL.md)
   }?                                     // topic: employer | employment_period | work_hours |
                                          //        salary | salary_change | termination
 }
+```
+
+### input_normalizations (פאזה 0, שלב ⓪א)
+
+```
+// הכללים שבהם תשובה אחת בטופס קבעה ערך אחר (PIPELINE.md שלב ⓪א). ריק = הקלט חושב כפי שהוזן.
+SSOT.input_normalizations: List<{
+  rule: "metal_large" | "no_permit_no_payslips" | "sleeps_at_home"
+  field: string                          // "industry" | "claim_document.payslips" | "lodging_input"
+  entered: any                           // מה הוזן (בלינה: מספר התקופות שהוזנו)
+  used: any                              // לפי מה חושב
+}>
 ```
 
 ---

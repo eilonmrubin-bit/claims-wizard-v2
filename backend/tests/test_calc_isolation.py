@@ -15,7 +15,8 @@ GUARDED = [APP / "pipeline.py", *sorted((APP / "ssot").rglob("*.py")), *sorted((
            *sorted((APP / "export").rglob("*.py"))]
 
 FORBIDDEN = ("hub", "questionnaire_import", "questionnaire_inbox", "questionnaire_format",
-             "questionnaire_summary", "questionnaire_sync", "questionnaire_waiting",
+             "questionnaire_summary", "questionnaire_sync", "questionnaire_waiting", "questionnaire_status",
+             "questionnaire_answer",
              "case_sync", "case_folder", "case_folder_api", "case_transfer", "case_locks",
              "updates", "backup_removal", "preferences", "api", "main")
 
