@@ -1,13 +1,11 @@
 """Layout building blocks for the Excel appendix: styles, table sheet, context."""
 
 import calendar
-import json
 import math
 import re
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from pathlib import Path
 from typing import Any, Callable
 
 
@@ -16,6 +14,8 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.hyperlink import Hyperlink
 from openpyxl.worksheet.properties import PageSetupProperties
+
+from app.export.legal_text import legal_text
 
 # ---------------------------------------------------------------------------
 # Style
@@ -58,23 +58,16 @@ FMT_MONTH = '[$-40D]mmmm yyyy'
 
 TERMINATION = {"fired": "פוטר", "resigned_as_fired": "התפטר בדין מפוטר", "resigned": "התפטר", "other_stop": "הפסקת עבודה אחרת"}
 INDUSTRY = {"general": "כללי", "construction": "בניין", "cleaning": "ניקיון", "agriculture": "חקלאות", "metal": "מתכת, חשמל ואלקטרוניקה", "wood": "עץ (עד 20 עובדים)", "wood_large": "עץ (מעל 20 עובדים)", "garages": "מוסכים", "gardening": "גננות ונוי", "halls": "אולמות וגני אירועים", "metal_large": "מתכת (מעל 20 עובדים)"}
-# The law / extension order of every right: a JSON copy of the results' legal-source map
-# (frontend/src/legal/sources.ts; frontend test sourcesExport.test.ts keeps them identical)
-_LEGAL_JSON = Path(__file__).parent / "templates" / "legal_sources.json"
-_LEGAL_CACHE: dict = {}
-
-# right_id -> topic in the map
+# right_id -> topic in docs/legal/LEGAL_TEXT.md
 RIGHT_TOPIC = {"salary_completion": "salary", "meal_allowance": "meal_allowance"}
 
 
 def legal_line(topic: str, industry: str | None) -> str | None:
     """'הזכות מחושבת מכוח: <sources>.' for a topic and industry; None when the map has none."""
-    if not _LEGAL_CACHE:
-        _LEGAL_CACHE.update(json.loads(_LEGAL_JSON.read_text(encoding="utf-8")))
-    t = _LEGAL_CACHE.get(topic)
+    t = legal_text().topics.get(topic)
     if not t:
         return None
-    extra = (t.get("byIndustry") or {}).get(industry or "general") or []
+    extra = t["byIndustry"].get(industry or "general") or []
     keys = {x["key"] for x in extra}
     items = [x for x in t["general"] if x["key"] not in keys] + extra
     # Sections of the same statute or order are listed together: "סעיפים 2(א), 16(א) לחוק ..."
@@ -99,10 +92,8 @@ def legal_line(topic: str, industry: str | None) -> str | None:
 
 
 def legal_rule(topic: str, key: str) -> str | None:
-    """'<rule> (<source>).' of one entry in the legal-source map."""
-    if not _LEGAL_CACHE:
-        _LEGAL_CACHE.update(json.loads(_LEGAL_JSON.read_text(encoding="utf-8")))
-    for x in (_LEGAL_CACHE.get(topic) or {}).get("general") or []:
+    """'<rule> (<source>).' of one general rule in docs/legal/LEGAL_TEXT.md."""
+    for x in (legal_text().topics.get(topic) or {}).get("general") or []:
         if x["key"] == key:
             return f"{x['rule'].rstrip('.')} ({x['source']})."
     return None

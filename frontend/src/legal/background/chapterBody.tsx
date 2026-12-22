@@ -1,23 +1,10 @@
 import type { ReactNode } from 'react';
 import { Topic } from '../../guide/Topic';
+import { LEGAL_TEXT } from '../legalText';
 import { LEGAL_TOPICS } from '../sources';
 import type { LegalSource, LegalTopicId } from '../sources';
 import { CASE_LAW, backgroundChapterId } from './topics';
 import type { BackgroundTopicId } from './topics';
-
-/** Industry names, as in the form's industry field. */
-const INDUSTRY_LABELS: Record<string, string> = {
-  construction: 'בנייה',
-  cleaning: 'ניקיון',
-  agriculture: 'חקלאות',
-  gardening: 'גננות ונוי',
-  metal: 'מתכת, חשמל ואלקטרוניקה',
-  wood: 'עץ (עד 20 עובדים)',
-  wood_large: 'עץ (מעל 20 עובדים)',
-  metal_large: 'מתכת (מעל 20 עובדים)',
-  garages: 'מוסכים',
-  halls: 'אולמות וגני אירועים',
-};
 
 const ruleList = (items: LegalSource[]) => (
   <ul className="bg-rules">
@@ -32,7 +19,7 @@ const ruleList = (items: LegalSource[]) => (
 
 /**
  * One topic of the normative background: two main headings, "פסיקה" (the case-law summary, when
- * there is one) and "כללים ומקורות" (sources.ts, general and by industry), each holding only sub-headings
+ * there is one) and "כללים ומקורות" (general and by industry), each holding only sub-headings
  * (user, 16.12.2026: one main heading with sub-headings inside, headings as short as possible).
  * No tables: sources are never shown inside tables (user, 13.12.2026).
  * Plain JSX, not a component: the Ctrl+F search reads the guide's text and topics without rendering.
@@ -60,7 +47,7 @@ export function backgroundBody(topic: BackgroundTopicId): ReactNode {
             </Topic>
           )}
           {industries.map(([ind, items]) => (
-            <Topic key={ind} id={`${id}-rules-${ind}`} title={INDUSTRY_LABELS[ind] ?? ind} sub>
+            <Topic key={ind} id={`${id}-rules-${ind}`} title={LEGAL_TEXT.industryLabels[ind] ?? ind} sub>
               <div className="bg-rules-box">
                 {t.general.length > 0 && <p>במקום הכלל הכללי באותו עניין או בנוסף לו:</p>}
                 {ruleList(items)}

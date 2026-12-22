@@ -71,7 +71,7 @@
 | קרן השתלמות | `docs/skills/training-fund/SKILL.md` |
 | דמי נסיעות | `docs/skills/travel/SKILL.md` |
 | אש"ל (לינה) | `docs/skills/meal-allowance/SKILL.md` |
-| מקורות משפטיים בתוצאות | `docs/skills/legal-sources/SKILL.md` |
+| הטקסט המשפטי (קובץ אחד: `docs/legal/LEGAL_TEXT.md`): תוצאות, מדריך, מסגרת נורמטיבית, הסברי האקסל | `docs/skills/legal-sources/SKILL.md` |
 | השער: הגדרות המשרד, מאגר וחיפוש (למסכי האשף בלבד) | `docs/skills/hub/SKILL.md` |
 | קליטת שאלון מהדרייב (תבנית הקובץ והמיפוי לטופס; השאלון עצמו בפרויקט נפרד) | `docs/skills/intake-questionnaire/SKILL.md` |
 | קליטה מכלי חיצוני (בוט הוואטסאפ): input.intake ודגלים מהלקוח | `docs/skills/intake-bot/SKILL.md` |
