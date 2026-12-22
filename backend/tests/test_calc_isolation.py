@@ -10,7 +10,7 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent / "app"
 
-GUARDED = [APP / "pipeline.py", APP / "ssot.py", *sorted((APP / "modules").rglob("*.py")),
+GUARDED = [APP / "pipeline.py", *sorted((APP / "ssot").rglob("*.py")), *sorted((APP / "modules").rglob("*.py")),
            *sorted((APP / "ssot_io").rglob("*.py")),
            *sorted((APP / "export").rglob("*.py"))]
 
