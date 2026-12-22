@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import sys
 from dataclasses import dataclass, field
+from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
 
@@ -33,6 +34,7 @@ class LegalText:
     topics: dict[str, dict] = field(default_factory=dict)
     claim: dict[str, str] = field(default_factory=dict)
     notes: dict[str, str] = field(default_factory=dict)
+    next_review: date | None = None  # the half-yearly full review against Nevo (1.1 / 1.7)
 
 
 def _put(target: dict, key: str, value, line: int) -> None:
@@ -67,6 +69,8 @@ def parse(text: str) -> LegalText:
                 if word == "נושא":
                     topic = {"title": title, "general": [], "byIndustry": {}}
                     _put(out.topics, ident, topic, i)
+                elif word == "הבדיקה המלאה הבאה":
+                    out.next_review = datetime.strptime(rest or "", "%d.%m.%Y").date()
                 elif not names:
                     raise ValueError(f"LEGAL_TEXT.md:{i}: unknown heading {word}")
                 continue

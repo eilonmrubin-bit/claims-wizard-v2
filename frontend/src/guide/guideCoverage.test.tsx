@@ -1,7 +1,7 @@
 /** Every "?" help tip links to the guide, and the guide holds that topic. */
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { fieldHelp, sectionHelp } from '../helpTexts';
+import { fieldHelp, legalReviewHelp, sectionHelp } from '../helpTexts';
 import { GUIDE_CHAPTERS } from './guideContent';
 import { guideAnchor } from './anchors';
 import { FORM_SECTIONS } from '../app/constants';
@@ -12,7 +12,7 @@ const markup = renderToStaticMarkup(
 const ids = new Set(Array.from(markup.matchAll(/ id="([^"]+)"/g), (m) => m[1]));
 
 describe('guide covers the help tips', () => {
-  const tips = { ...sectionHelp, ...fieldHelp };
+  const tips = { ...sectionHelp, ...fieldHelp, legal_review: legalReviewHelp };
   for (const [key, help] of Object.entries(tips)) {
     it(`${key} → guide`, () => {
       expect(help.guide, `${key} has no guide link`).toBeTruthy();
