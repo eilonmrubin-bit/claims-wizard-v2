@@ -61,7 +61,9 @@ def test_an_item_goes_away_when_the_answer_arrives(client):
 def test_a_red_flag_goes_away_when_the_form_has_the_detail(client):
     _, take_in, _ = client
     case_id = take_in(_without("employer_id", "end_month"))
-    assert _kinds(status(case_id)) == ["blocking", "blocking"]
+    s = status(case_id)
+    assert _kinds(s) == ["blocking", "blocking"]
+    assert [i["question"] for i in s["items"]] == ["employer_id", "start_month"]
     data = cases.load_case(case_id).input
     data["defendant_details"]["id_number"] = "510000000"
     data["employment_periods"] = [{"id": "ep1", "start": "2022-03-01", "end": "2025-09-30"}]
@@ -71,7 +73,8 @@ def test_a_red_flag_goes_away_when_the_form_has_the_detail(client):
 
 def test_a_bad_answer_stays_open(client):
     _, take_in, _ = client
-    assert _kinds(status(take_in({**ANSWERS, "salary_amount": "400"}))) == ["bad_answer"]
+    items = status(take_in({**ANSWERS, "salary_amount": "400"}))["items"]
+    assert [(i["kind"], i["question"]) for i in items] == [("bad_answer", "salary_amount")]
 
 
 def test_asleep_and_handover(client):

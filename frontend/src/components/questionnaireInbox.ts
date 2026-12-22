@@ -52,7 +52,8 @@ export interface CaseStatus {
   filled_at: string | null;
   /** false: the file is not in the folder, so this is the copy kept in the client */
   from_folder: boolean;
-  items: { kind: 'blocking' | 'missing' | 'bad_answer'; text: string }[];
+  /** question = the question id in questionnaire_format.json */
+  items: { kind: 'blocking' | 'missing' | 'bad_answer'; question: string | null; text: string }[];
 }
 
 export interface Change { id: string; q: string; old: string; new: string; added: boolean }

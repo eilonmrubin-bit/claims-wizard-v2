@@ -566,7 +566,7 @@ function App() {
         </>
         )}
 
-        {editorView === 'questionnaire' && <IntakeTab intake={formData.intake} caseId={autoSave.caseId} savedAt={lastSavedAt} />}
+        {editorView === 'questionnaire' && <IntakeTab intake={formData.intake} caseId={autoSave.caseId} savedAt={lastSavedAt} onGo={goToSection} />}
         {viewMode === 'editor' && editorView === 'results' && (
         <>
         {/* Results display */}

@@ -25,7 +25,12 @@ function Section({ title, empty, children }: { title: string; empty: string; chi
 const Topic = ({ topic }: { topic?: string }) =>
   topic ? <b>{topicLabel(topic)}: </b> : null;
 
-export default function IntakeTab({ intake, caseId, savedAt }: { intake: unknown; caseId: string | null; savedAt?: unknown }) {
+export default function IntakeTab({ intake, caseId, savedAt, onGo }: {
+  intake: unknown;
+  caseId: string | null;
+  savedAt?: unknown;
+  onGo?: (section: string) => void;
+}) {
   const data = readIntake(intake);
   if (!data) return null;
   const collected = data.collected_at ? formatDate(data.collected_at.slice(0, 10)) : null;
@@ -43,7 +48,7 @@ export default function IntakeTab({ intake, caseId, savedAt }: { intake: unknown
         </p>
       )}
 
-      {hasQuestionnaire(intake) && <QuestionnaireStatus caseId={caseId} savedAt={savedAt} />}
+      {hasQuestionnaire(intake) && <QuestionnaireStatus caseId={caseId} savedAt={savedAt} onGo={onGo} />}
 
       <Section title="דגלים" empty="אין דגלים.">
         {data.flags.map((f, i) => {

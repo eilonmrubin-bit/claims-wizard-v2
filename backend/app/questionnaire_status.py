@@ -42,6 +42,10 @@ def _newest(snap: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     return snap["data"], False
 
 
+# the question behind each red flag of the import
+_FLAG_QUESTION = {"employer_id": "employer_id", "employment_period": "start_month"}
+
+
 def _filled_in_form(kind: str | None, client: dict[str, Any]) -> bool:
     """A red flag the lawyer already settled in the form."""
     if kind == "employer_id":
@@ -52,21 +56,23 @@ def _filled_in_form(kind: str | None, client: dict[str, Any]) -> bool:
     return False
 
 
-def _open_items(data: dict[str, Any], client: dict[str, Any]) -> list[dict[str, str]]:
+def _open_items(data: dict[str, Any], client: dict[str, Any]) -> list[dict[str, Any]]:
     answers = data["a"]
     items = []
     for f in (build_input(data).get("intake") or {}).get("flags") or []:
         if f.get("severity") == "red" and not _filled_in_form(f.get("type"), client):
-            items.append({"kind": "blocking", "text": f["text"]})
+            items.append({"kind": "blocking", "question": _FLAG_QUESTION.get(f.get("type")), "text": f["text"]})
     for qid in data.get("missing") or []:
         if isinstance(qid, str) and answers.get(qid) in (None, "", []):
-            items.append({"kind": "missing", "text": (by_id().get(qid) or {}).get("he", qid)})
-    items += [{"kind": "bad_answer", "text": p} for p in check_answers(answers)[1]]
+            items.append({"kind": "missing", "question": qid, "text": (by_id().get(qid) or {}).get("he", qid)})
+    for qid, value in answers.items():
+        items += [{"kind": "bad_answer", "question": qid, "text": p} for p in check_answers({qid: value})[1]]
     return items
 
 
 def status(case_id: str) -> dict[str, Any]:
-    """{state, waiting_days, stale, asleep, update, filled_at, from_folder, items: [{kind, text}]}."""
+    """{state, waiting_days, stale, asleep, update, filled_at, from_folder, items: [{kind, question, text}]}.
+    `question` = the question id, from which the screen links to the form section."""
     client = _client(case_id)
     snap = _snap(client)
     if not snap:

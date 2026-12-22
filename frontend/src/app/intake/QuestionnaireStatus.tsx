@@ -10,12 +10,21 @@ import { questionnaireInbox } from '../../components/questionnaireInbox';
 import type { CaseStatus } from '../../components/questionnaireInbox';
 import { sectionHelp } from '../../helpTexts';
 import { formatDate } from '../../results/format';
+import { FORM_SECTIONS } from '../constants';
+import { questionSection } from './questionSection';
 import { KIND_TITLES, statusLine } from './statusText';
 
 const KINDS = ['blocking', 'missing', 'bad_answer'] as const;
 
+const sectionTitle = (key: string) => FORM_SECTIONS.find((s) => s.key === key)?.title;
+
 /** `savedAt` changes with every save, so a detail filled in the form drops off the list */
-export default function QuestionnaireStatus({ caseId, savedAt }: { caseId: string | null; savedAt?: unknown }) {
+export default function QuestionnaireStatus({ caseId, savedAt, onGo }: {
+  caseId: string | null;
+  savedAt?: unknown;
+  /** Go to a form section (its key) */
+  onGo?: (section: string) => void;
+}) {
   const [status, setStatus] = useState<CaseStatus | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -45,7 +54,19 @@ export default function QuestionnaireStatus({ caseId, savedAt }: { caseId: strin
             return items.length > 0 && (
               <div key={kind}>
                 <h4>{KIND_TITLES[kind]}</h4>
-                <ul>{items.map((i, n) => <li key={n} dir="auto">{i.text}</li>)}</ul>
+                <ul>
+                  {items.map((i, n) => {
+                    const section = questionSection(i.question);
+                    return (
+                      <li key={n}>
+                        <span dir="auto">{i.text}</span>
+                        {section && onGo && (
+                          <button type="button" className="q-status-go" onClick={() => onGo(section)}>לסעיף "{sectionTitle(section)}"</button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             );
           })}
