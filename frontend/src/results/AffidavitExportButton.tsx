@@ -2,7 +2,7 @@
  * AffidavitExportButton - הפקת תצהיר בוורד (docs/skills/affidavit).
  *
  * חלון הבחירות של ההפקה: סוג התצהיר, האימות, תאריך החתימה, עורך הדין המאמת, ושפת העובד.
- * הבחירות לא נשמרות בלקוח; השפה ו"תושב ישראל" מתחילות ממה שנבחר בטופס.
+ * הבחירות לא נשמרות בלקוח; השפה מתחילה ממה שנבחר בטופס.
  */
 
 import { useState } from 'react';
@@ -64,7 +64,7 @@ export const AffidavitExportButton: React.FC<Props> = (props) => {
       setSource(src);
       setC({
         document: 'main', verification: 'physical', dateKind: 'today', date: null,
-        language: doc?.deponent_language ?? undefined, inIsrael: doc?.resident_in_israel ?? undefined, lawyer: names[0],
+        language: doc?.deponent_language ?? undefined, lawyer: names[0],
       });
     } catch {
       message.error('הפקת התצהיר נכשלה');

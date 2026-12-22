@@ -133,7 +133,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
   return (
     <>
       <Row gutter={16} className="wrap-row">
-        <Col span={6}>
+        <Col span={5}>
           <Form.Item label="בית הדין (עיר)">
             <Input
               value={doc.court_city || ''}
@@ -143,32 +143,22 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
             />
           </Form.Item>
         </Col>
-        <Col span={6}>
+        <Col span={5}>
           <Form.Item label="מספר תיק">
             <Input value={doc.case_number || ''} onChange={setText('case_number')} placeholder="ריק עד הגשה" className="bidi-auto" />
           </Form.Item>
         </Col>
-        <Col span={6}>
+        <Col span={5}>
           <Form.Item label="תפקיד העובד">
             <Input value={doc.job_title || ''} onChange={setText('job_title')} placeholder="למשל: מאבטח" className="bidi-auto" />
           </Form.Item>
         </Col>
-        <Col span={6}>
+        <Col span={5}>
           <Form.Item label="מקום מגורים של העובד">
             <Input value={doc.plaintiff_residence || ''} onChange={setText('plaintiff_residence')} placeholder="יישוב" className="bidi-auto" />
           </Form.Item>
         </Col>
-        <Col span={6}>
-          <Form.Item label={<HelpLabel text="תושב ישראל" help={fieldHelp.claimResidentInIsrael} />}>
-            <Radio.Group
-              value={doc.resident_in_israel}
-              onChange={(e) => updateNestedField('claim_document', 'resident_in_israel', e.target.value)}
-              optionType="button"
-              options={[{ value: true, label: 'כן' }, { value: false, label: 'לא' }]}
-            />
-          </Form.Item>
-        </Col>
-        <Col span={6}>
+        <Col span={4}>
           <Form.Item label={<HelpLabel text="שפת העובד" help={fieldHelp.claimDeponentLanguage} />}>
             <Radio.Group
               value={doc.deponent_language}

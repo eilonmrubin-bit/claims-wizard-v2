@@ -44,6 +44,8 @@ STYLE = (  # after the first person: the claim's style rules, for the affidavit'
     (r"\(בניגוד לנרשם בתלוש השכר\) ", ""),
 )
 
+KEEP_WITH_NEXT = (A.LAST_ITEM, A.IN_WITNESS, A.CERTIFICATION)
+
 
 @dataclass
 class Options:
@@ -58,7 +60,7 @@ class Options:
 
 
 def parse_options(raw: dict | None, ssot: dict, office: dict) -> Options:
-    """The choices of the export window. A language or a residence not chosen there is the form's
+    """The choices of the export window. A language not chosen there is the form's
     (claim_document); the attorney is one of the office's (office.json), never typed in the code."""
     raw = raw if isinstance(raw, dict) else {}
     cd = (ssot.get("input") or {}).get("claim_document") or {}
@@ -68,7 +70,7 @@ def parse_options(raw: dict | None, ssot: dict, office: dict) -> Options:
         if v not in allowed:
             raise ValueError({"language": "לא נבחרה שפת העובד"}.get(key, f"בחירה לא תקינה: {key}"))
         return v
-    in_israel = raw.get("in_israel") if isinstance(raw.get("in_israel"), bool) else cd.get("resident_in_israel")
+    in_israel = raw.get("in_israel") if isinstance(raw.get("in_israel"), bool) else None
     verification = one_of("verification", ("physical", "remote"), "physical")
     if verification == "remote" and in_israel is None:
         raise ValueError("לא נבחר אם העובד יימצא בישראל בזמן החתימה")
@@ -357,7 +359,10 @@ class AffidavitBuilder(Builder):
                 tc = ET.SubElement(tr, q("tc"))
                 ET.SubElement(ET.SubElement(tc, q("tcPr")), q("tcW"), {q("w"): "2768", q("type"): "dxa"})
                 rpr = bold_rpr(self.rpr_body) if row else self.rpr_body
-                tc.append(self.para(cell[row] if cell else "", rpr=rpr, center=True))
+                p = self.para(cell[row] if cell else "", rpr=rpr, center=True)
+                if row == 0:  # the line never parts from the name under it
+                    _keep_next(p.find(q("pPr")))
+                tc.append(p)
         return tbl
 
     # ---------- layout: the office's affidavit (user, 22.12.2026) ----------
@@ -375,6 +380,8 @@ class AffidavitBuilder(Builder):
             head = _is_head(b) and len(text) <= 80 and level in (None, "0") and text not in (A.CERTIFICATION, A.LAST_ITEM)
             _put(ppr, "spacing", {"before": "120" if head or level == "0" else "0", "after": "120" if head else "0",
                                   "line": "360", "lineRule": "auto"})
+            if head or text in KEEP_WITH_NEXT:
+                _keep_next(ppr)
             if level in ("0", "1"):
                 for el in ppr.findall(q("ind")) + ppr.findall(q("tabs")):
                     ppr.remove(el)
@@ -419,6 +426,12 @@ def _put(ppr: ET.Element, tag: str, attrs: dict[str, str]) -> None:
     later = {q(t) for t in (*_PPR_AFTER[tag], *_PPR_TAIL)}
     i = next((k for k, el in enumerate(ppr) if el.tag in later), len(ppr))
     ppr.insert(i, ET.Element(q(tag), {q(k): v for k, v in attrs.items()}))
+
+
+def _keep_next(ppr: ET.Element) -> None:
+    """On the page of the paragraph after it: a heading, the signature."""
+    if ppr.find(q("keepNext")) is None:
+        ppr.insert(1 if ppr.find(q("pStyle")) is not None else 0, ET.Element(q("keepNext")))
 
 
 def _sized(rpr: ET.Element, half_points: int) -> ET.Element:

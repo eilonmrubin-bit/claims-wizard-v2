@@ -138,11 +138,6 @@ export const fieldHelp: Record<string, HelpContent> = {
       </>
     ),
   },
-  claimResidentInIsrael: {
-    guide: 'affidavit-export',
-    title: 'תושב ישראל',
-    body: 'משמש רק את התצהיר. כשמאמתים תצהיר מרחוק, האישור מציין שהעובד נמצא בישראל בזמן החתימה ושזוהה במערכת ההזדהות הממשלתית. "לא" משמיט את שתי השורות ומציג אזהרה. אפשר לשנות את הבחירה בחלון של "ייצא תצהיר", למשל כשתושב השטחים חותם בישראל. החישוב וכתב התביעה לא משתנים.',
-  },
   claimDeponentLanguage: {
     guide: 'affidavit-export',
     title: 'שפת העובד',

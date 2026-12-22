@@ -222,8 +222,6 @@ export interface ClaimDocumentInput {
   court_city?: string;
   case_number?: string;
   plaintiff_residence?: string;
-  /** תושב ישראל: starts the affidavit window's "in Israel at signing" (remote certification). Unset = asked there */
-  resident_in_israel?: boolean;
   /** The language of the affidavit's opening. Unset = asked at export */
   deponent_language?: 'arabic' | 'hebrew';
   job_title?: string;

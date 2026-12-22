@@ -203,6 +203,7 @@ SSOT.input {
     court_city: string?                  // בית הדין (עיר). ריק = לפי district
     case_number: string?                 // מספר תיק (סע"ש)
     plaintiff_residence: string?         // מקום מגורים של התובע
+    deponent_language: "arabic" | "hebrew" | null  // שפת העובד. רק לתצהיר: נוסח הפתיחה (affidavit §3)
     job_title: string?                   // תפקיד
     work_conditions: string?             // תנאי עבודה (פירוט עובדתי). שורה חדשה = פסקה חדשה
     additional_facts: string?            // פירוט עובדתי נוסף. שורה חדשה = פסקה חדשה
