@@ -580,6 +580,7 @@ class Block:
     ep_ids: list[str] = field(default_factory=list)
     scope: float | None = None
     text: PatternText | None = None
+    facts: dict = field(default_factory=dict)  # layer 8 BlockFacts
 
 
 @dataclass
@@ -589,15 +590,6 @@ class Run:
     end: date
     value: Any
     blocks: list[Block] = field(default_factory=list)
-
-
-def _same(a: dict, b: dict) -> bool:
-    """The same salary tier / work pattern, or one with the same content (a new row with
-    nothing changed is not a new period)."""
-    if a.get("id") == b.get("id"):
-        return True
-    skip = ("id", "start", "end", "duration")
-    return {k: v for k, v in a.items() if k not in skip} == {k: v for k, v in b.items() if k not in skip}
 
 
 class Timeline:
@@ -611,18 +603,12 @@ class Timeline:
         pats = {p.get("id"): p for p in inp.get("work_patterns") or []}
         sources = {s.get("id"): s for s in inp.get("pattern_sources") or []}
         self.sources = sources
+        # the periods of the facts chapter, as layer 8 groups them (presentation_facts.blocks)
         self.blocks: list[Block] = []
-        for ep in sorted(ssot.get("effective_periods") or [], key=lambda e: str(e.get("start"))):
-            tier = tiers.get(ep.get("salary_tier_id")) or {}
-            pat = pats.get(ep.get("work_pattern_id")) or {}
-            b = self.blocks[-1] if self.blocks else None
-            start = d(ep.get("start"))
-            if (b is not None and _same(b.tier, tier) and _same(b.pattern, pat)
-                    and start is not None and b.end is not None and start == b.end + timedelta(days=1)):
-                b.end = d(ep.get("end"))
-                b.ep_ids.append(ep.get("id"))
-            else:
-                self.blocks.append(Block(d(ep.get("start")), d(ep.get("end")), tier, pat, [ep.get("id")]))
+        for f in ((ssot.get("presentation") or {}).get("facts") or {}).get("blocks") or []:
+            self.blocks.append(Block(d(f.get("start")), d(f.get("end")), tiers.get(f.get("salary_tier_id")) or {},
+                                     pats.get(f.get("work_pattern_id")) or {}, list(f.get("effective_period_ids") or []),
+                                     facts=f))
         cache: dict[str, PatternText | None] = {}
         for b in self.blocks:
             pid = b.pattern.get("id") or ""
@@ -638,16 +624,9 @@ class Timeline:
 
     # ---------- job scope per block ----------
     def _scopes(self, ssot: dict) -> None:
-        ma = {tuple(m["month"]): m for m in ssot.get("month_aggregates") or []}
         for b in self.blocks:
-            full = []
-            for key, m in ma.items():
-                first = date(key[0], key[1], 1)
-                last = (date(key[0] + (key[1] == 12), key[1] % 12 + 1, 1) - timedelta(days=1))
-                if b.start <= first and last <= b.end and m.get("employed_days") == m.get("days_in_month"):
-                    full.append(float(m.get("job_scope") or 0))
-            if full:
-                b.scope = max(set(full), key=full.count)
+            if b.facts.get("job_scope") is not None:  # the block's full months (layer 8)
+                b.scope = float(b.facts["job_scope"])
             elif b.text is not None:
                 b.scope = min(1.0, b.text.weekly_hours / FULL_TIME_WEEKLY)
 

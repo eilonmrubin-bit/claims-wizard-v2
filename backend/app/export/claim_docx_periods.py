@@ -76,22 +76,27 @@ def emph_segments(text: str, rpr: ET.Element | None) -> list[tuple[str, ET.Eleme
         text = text[b + 1:]
     return out
 
-def gross_short(tier: dict, records: list[dict] | None = None) -> str:
+def wage_input(ssot: dict, tier: dict) -> dict | None:
+    """Layer 8 WageInputFacts of a salary tier (by its input type and amount)."""
+    amt = float(tier.get("amount") or 0)
+    for f in ((ssot.get("presentation") or {}).get("facts") or {}).get("wage_inputs") or []:
+        if f.get("input_type") == tier.get("type") and abs(float(f.get("amount") or 0) - amt) < 0.001:
+            return f
+    return None
+
+
+def gross_short(tier: dict, facts: dict | None = None) -> str:
     """The wage as entered, in gross: "448.00 ₪ ליום" (user 12.12.2026). A net wage is grossed
     up per tax year (claim_net_gross): one gross value, or "כ-" and the average by work days
     when the period spans years with different gross-ups."""
     unit = {"daily": "ליום", "hourly": "לשעה", "monthly": "לחודש", "per_shift": "למשמרת"}
     amt = float(tier.get("amount") or 0)
     pre = ""
-    if tier.get("net_or_gross") == "net":
-        recs = [r for r in records or [] if r.get("net_to_gross_ratio")]
-        ratios = {round(float(r["net_to_gross_ratio"]), 9) for r in recs}
-        if len(ratios) == 1:
-            amt *= ratios.pop()
-        elif recs:
-            w = sum(int(r.get("work_days_count") or 0) for r in recs) or 1
-            amt *= sum(float(r["net_to_gross_ratio"]) * int(r.get("work_days_count") or 0) for r in recs) / w
-            pre = "כ-"
+    if tier.get("net_or_gross") == "net" and facts:
+        f = facts  # layer 8 BlockFacts: the gross-up ratio over the period's months
+        if f.get("net_to_gross") is not None:
+            amt *= float(f["net_to_gross"])
+            pre = "" if f.get("net_to_gross_uniform", True) else "כ-"
     return f"{pre}{money(amt)} ₪ {unit.get(tier.get('type'), '')}".strip()
 
 
@@ -151,12 +156,14 @@ class PeriodSections:
         regular hours, so the sentence agrees with the hourly wage it states."""
         if tier.get("type") != "daily":
             return None, None
-        rel = [r for r in self._tier_records(tier) if float(r.get("salary_hourly") or 0) > 0]
-        hours = {round(float(r["salary_daily"]) / float(r["salary_hourly"]), 4) for r in rel}
-        hourly = {round(float(r.get("salary_hourly") or 0), 4) for r in rel}
-        if len(hours) == 1 and len(hourly) == 1:
-            return hours.pop() or None, hourly.pop() or None
+        f = self._wage_input(tier)
+        if f and f.get("day_hours") is not None:
+            return float(f["day_hours"]) or None, float(f["hourly"]) or None
         return None, None
+
+    def _wage_input(self, tier: dict) -> dict | None:
+        """Layer 8 WageInputFacts of the wage as entered."""
+        return wage_input(self.c.s, tier)
 
     def salary_section(self) -> SalarySection | None:
         """The detailed salary paragraphs (claim_salary.py): one salary tier and one
@@ -294,21 +301,11 @@ class PeriodSections:
 
     # ------------------------------------------------------------------ two periods
     def _block_wage(self, b) -> tuple[float, float, bool]:
-        """(gross hourly, the hours of a day / shift the input is divided by, averaged)."""
-        rel = [r for r in self.c.s.get("period_month_records") or []
-               if r.get("effective_period_id") in b.ep_ids and float(r.get("salary_hourly") or 0) > 0]
-        if not rel:
+        """(gross hourly, the hours of a day / shift the input is divided by, averaged): layer 8."""
+        f = b.facts
+        if not float(f.get("hourly") or 0):
             return 0.0, 0.0, False
-        hr = {round(float(r["salary_hourly"]), 6) for r in rel}
-        w = sum(int(r.get("work_days_count") or 0) for r in rel) or 1
-        hourly = hr.pop() if len(hr) == 1 else sum(
-            float(r["salary_hourly"]) * int(r.get("work_days_count") or 0) for r in rel) / w
-        r0 = rel[0]
-        if b.tier.get("type") == "per_shift":
-            unit_h = float(r0.get("effective_amount") or 0) / float(r0["salary_hourly"])
-        else:
-            unit_h = float(r0["salary_daily"]) / float(r0["salary_hourly"])
-        return hourly, unit_h, len(hr) > 0
+        return float(f["hourly"]), float(f.get("unit_hours") or 0), not f.get("hourly_uniform", True)
 
     def _net_values(self, b) -> str:
         """The period's daily and monthly net wage, each with its calculation in brackets
@@ -852,8 +849,7 @@ class PeriodSections:
             hourly, _, avg = self._block_wage(b)
             rows.append([ORDINALS[k - 1][1:] if k <= len(ORDINALS) else str(k), fmt_date(b.start), fmt_date(b.end),
                          months_or_days(b.start, b.end, tl.periods).replace(" חודשים", "").replace("חודש אחד", "1"),
-                         gross_short(b.tier, [r for r in self.c.s.get("period_month_records") or []
-                                              if r.get("effective_period_id") in b.ep_ids]),
+                         gross_short(b.tier, b.facts),
                          (("כ-" if avg else "") + f"{hourly:,.3f} ₪") if hourly else "",
                          t.days if t else "[ימים]", t.hours_short if t else "[שעות]"]
                         + ([scope_txt(b.scope) if b.scope is not None else ""] if with_scope else []))
@@ -997,14 +993,9 @@ class PeriodSections:
             replace_text_in_para(p, " (וסה\"כ [שעות נוספות ליום] שעות מדי יום)", "")
         pmrs = self.c.s.get("period_month_records") or []
 
-        def wage(b) -> tuple[float, float, bool]:
-            rel = [r for r in pmrs if r.get("effective_period_id") in b.ep_ids]
-            w = sum(int(r.get("work_days_count") or 0) for r in rel) or 1
-            dl = {round(float(r.get("salary_daily") or 0), 2) for r in rel}
-            hr = {round(float(r.get("salary_hourly") or 0), 3) for r in rel}
-            avg_d = sum(float(r.get("salary_daily") or 0) * int(r.get("work_days_count") or 0) for r in rel) / w
-            avg_h = sum(float(r.get("salary_hourly") or 0) * int(r.get("work_days_count") or 0) for r in rel) / w
-            return (dl.pop() if len(dl) == 1 else avg_d), (hr.pop() if len(hr) == 1 else avg_h), len(dl) > 1 or len(hr) > 1
+        def wage(b) -> tuple[float, float, bool]:  # layer 8 BlockFacts
+            f = b.facts
+            return float(f.get("daily") or 0), float(f.get("hourly") or 0), bool(f.get("wage_varies"))
 
         runs = tl.runs(lambda b: wage(b)[:2])
         if not runs:

@@ -146,11 +146,14 @@ from .layer7_summary import (
     MonthlyHoursRow,
 )
 from .layer8_presentation import (
+    BlockFacts,
     CalcLine,
     Factor,
+    Facts,
     LineGroup,
     Presentation,
     RightPresentation,
+    WageInputFacts,
 )
 from .state import (
     SSOT,
@@ -227,6 +230,9 @@ __all__ = [
     "RestDay",
     "RightLimitationResult",
     "RightPresentation",
+    "BlockFacts",
+    "Facts",
+    "WageInputFacts",
     "RightsResults",
     "SSOT",
     "SSOTInput",

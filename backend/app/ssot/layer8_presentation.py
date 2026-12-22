@@ -55,7 +55,44 @@ class RightPresentation:
 
 
 @dataclass
+class WageInputFacts:
+    """The wage as entered (salary input type and amount) over all the months it was paid:
+    the facts chapter states it once (presentation/SKILL.md §facts)."""
+    input_type: str = ""
+    amount: Decimal = Decimal(0)
+    day_hours: Decimal | None = None          # gross daily ÷ gross hourly, when one value
+    hourly: Decimal | None = None             # gross hourly, when one value
+
+
+@dataclass
+class BlockFacts:
+    """A period of the facts chapter: consecutive effective periods with the same salary tier
+    and work pattern (by content)."""
+    start: date | None = None
+    end: date | None = None
+    salary_tier_id: str = ""
+    work_pattern_id: str = ""
+    effective_period_ids: list[str] = field(default_factory=list)
+    hourly: Decimal = Decimal(0)              # gross hourly: the one value, or the average by work days
+    hourly_uniform: bool = True
+    daily: Decimal = Decimal(0)               # gross daily, likewise
+    daily_uniform: bool = True
+    wage_varies: bool = False                 # the daily (2 digits) or hourly (3 digits) wage changes in the block
+    unit_hours: Decimal = Decimal(0)          # the hours of a day (a shift for per-shift pay) the wage is divided by
+    job_scope: Decimal | None = None          # the most common scope of the block's full months
+    net_to_gross: Decimal | None = None       # a net wage: the one gross-up ratio, or the average by work days
+    net_to_gross_uniform: bool = True
+
+
+@dataclass
+class Facts:
+    wage_inputs: list[WageInputFacts] = field(default_factory=list)
+    blocks: list[BlockFacts] = field(default_factory=list)
+
+
+@dataclass
 class Presentation:
     # The rights move here one plan step at a time (step 3: pension, severance, training fund).
     # facts (the facts chapter) and gross_up arrive in step 6.
     rights: dict[str, RightPresentation] = field(default_factory=dict)
+    facts: Facts = field(default_factory=Facts)

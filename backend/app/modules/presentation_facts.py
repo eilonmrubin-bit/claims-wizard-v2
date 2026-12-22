@@ -1,0 +1,108 @@
+"""Layer 8 facts of the facts chapter (presentation/SKILL.md §facts, plan step 6).
+
+The periods of the facts chapter (consecutive effective periods with the same salary tier and
+work pattern, by content), the wage of each, and the wage as entered over all its months: the
+figures the claim states about the wage, worked out once here and not in the export.
+"""
+
+from __future__ import annotations
+
+import calendar
+from dataclasses import asdict, is_dataclass
+from datetime import date, timedelta
+from decimal import Decimal
+
+from ..ssot import BlockFacts, Facts, SSOTInput, WageInputFacts
+
+ZERO = Decimal(0)
+
+
+def _content(x) -> dict:
+    d = asdict(x) if is_dataclass(x) else dict(x or {})
+    return {k: v for k, v in d.items() if k not in ("id", "start", "end", "duration")}
+
+
+def _same(a, b) -> bool:
+    if a is None or b is None:
+        return a is b
+    return getattr(a, "id", None) == getattr(b, "id", None) or _content(a) == _content(b)
+
+
+def _q(x: Decimal, places: int) -> Decimal:
+    return x.quantize(Decimal(1).scaleb(-places))
+
+
+def _weighted(recs: list, value) -> Decimal:
+    w = sum((r.work_days_count or 0) for r in recs) or 1
+    return sum((value(r) * (r.work_days_count or 0) for r in recs), ZERO) / w
+
+
+def wage_inputs(pmrs: list) -> list[WageInputFacts]:
+    groups: dict[tuple, list] = {}
+    for r in pmrs:
+        groups.setdefault((r.salary_input_type, r.salary_input_amount), []).append(r)
+    out = []
+    for (typ, amt), recs in groups.items():
+        f = WageInputFacts(input_type=str(getattr(typ, "value", typ) or ""), amount=amt or ZERO)
+        rel = [r for r in recs if r.salary_hourly > 0]
+        hours = {_q(r.salary_daily / r.salary_hourly, 4) for r in rel}
+        hourly = {_q(r.salary_hourly, 4) for r in rel}
+        if len(hours) == 1 and len(hourly) == 1:
+            f.day_hours, f.hourly = hours.pop(), hourly.pop()
+        out.append(f)
+    return out
+
+
+def blocks(inp: SSOTInput, effective_periods: list, pmrs: list, month_aggregates: list) -> list[BlockFacts]:
+    tiers = {t.id: t for t in inp.salary_tiers or []}
+    pats = {p.id: p for p in inp.work_patterns or []}
+    out: list[BlockFacts] = []
+    last_tier = last_pat = None
+    for ep in sorted(effective_periods or [], key=lambda e: str(e.start)):
+        tier, pat = tiers.get(ep.salary_tier_id), pats.get(ep.work_pattern_id)
+        b = out[-1] if out else None
+        if (b is not None and _same(last_tier, tier) and _same(last_pat, pat)
+                and ep.start is not None and b.end is not None and ep.start == b.end + timedelta(days=1)):
+            b.end = ep.end
+            b.effective_period_ids.append(ep.id)
+        else:
+            out.append(BlockFacts(start=ep.start, end=ep.end, salary_tier_id=ep.salary_tier_id or "",
+                                  work_pattern_id=ep.work_pattern_id or "", effective_period_ids=[ep.id]))
+            last_tier, last_pat = tier, pat
+    ma = {tuple(m.month): m for m in month_aggregates or []}
+    for b in out:
+        ids = set(b.effective_period_ids)
+        recs = [r for r in pmrs if r.effective_period_id in ids]
+        rel = [r for r in recs if r.salary_hourly > 0]
+        if rel:
+            hr = {_q(r.salary_hourly, 6) for r in rel}
+            b.hourly_uniform = len(hr) == 1
+            b.hourly = hr.pop() if b.hourly_uniform else _weighted(rel, lambda r: r.salary_hourly)
+            r0 = rel[0]
+            per_shift = str(getattr(r0.salary_input_type, "value", r0.salary_input_type)) == "per_shift"
+            b.unit_hours = (r0.effective_amount if per_shift else r0.salary_daily) / r0.salary_hourly
+        if recs:
+            dl = {_q(r.salary_daily or ZERO, 2) for r in recs}
+            h3 = {_q(r.salary_hourly or ZERO, 3) for r in recs}
+            b.daily_uniform = len(dl) == 1
+            b.daily = dl.pop() if b.daily_uniform else _weighted(recs, lambda r: r.salary_daily or ZERO)
+            b.wage_varies = len(dl) > 1 or len(h3) > 1
+        rated = [r for r in recs if r.net_to_gross_ratio]
+        ratios = {_q(r.net_to_gross_ratio, 9) for r in rated}
+        if len(ratios) == 1:
+            b.net_to_gross = rated[0].net_to_gross_ratio
+        elif rated:
+            b.net_to_gross, b.net_to_gross_uniform = _weighted(rated, lambda r: r.net_to_gross_ratio), False
+        full = []
+        for key, m in ma.items():
+            first = date(key[0], key[1], 1)
+            last = date(key[0], key[1], calendar.monthrange(key[0], key[1])[1])
+            if b.start <= first and last <= b.end and m.employed_days == m.days_in_month:
+                full.append(m.job_scope or ZERO)
+        if full:
+            b.job_scope = max(set(full), key=full.count)
+    return out
+
+
+def compute_facts(inp: SSOTInput, effective_periods: list, pmrs: list, month_aggregates: list) -> Facts:
+    return Facts(wage_inputs=wage_inputs(pmrs), blocks=blocks(inp, effective_periods, pmrs, month_aggregates))
