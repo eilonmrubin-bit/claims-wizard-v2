@@ -30,7 +30,7 @@ export default function JsonTab({
           value={jsonInput}
           onChange={(e) => setJsonInput(e.target.value)}
           rows={22}
-          style={{ fontFamily: 'monospace', fontSize: 13 }}
+          style={{ fontFamily: 'monospace', fontSize: 14 }}
           placeholder='הדבק כאן SSOT input בפורמט JSON...'
         />
       </div>

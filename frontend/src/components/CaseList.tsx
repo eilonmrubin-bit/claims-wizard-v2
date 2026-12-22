@@ -26,6 +26,10 @@ import { caseTitle, matterTitle, type CaseListItem, type Matter } from './client
 import MatterDialog, { type MatterDialogState } from './MatterDialog';
 import AppLogo from './AppLogo';
 import AppTitle from './AppTitle';
+import { TRY_AGAIN, showError } from '../app/notify';
+import { useReturnFocus } from '../hooks/useReturnFocus';
+
+const DELETE_FAILED = `הלקוח לא נמחק. ${TRY_AGAIN}`;
 
 const { Title } = Typography;
 const { Search } = Input;
@@ -123,12 +127,14 @@ const CaseList: React.FC<CaseListProps> = ({
       if (seq !== requestSeq.current) return;
       setCases([]);
       setMatters([]);
-      setLoadError(err instanceof FolderError ? err.message : 'שגיאה בטעינת רשימת הלקוחות');
+      setLoadError(err instanceof FolderError ? err.message : 'רשימת הלקוחות לא נטענה. יש לנסות שוב.');
       console.error('Error loading cases:', err);
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
   };
+
+  useReturnFocus(deleteModal.visible, '.case-list-card input');
 
   const loadCases = () => fetchCases(searchQuery);
 
@@ -156,10 +162,10 @@ const CaseList: React.FC<CaseListProps> = ({
         message.success('הלקוח נמחק');
         loadCases();
       } else {
-        message.error(data.error || 'שגיאה במחיקת הלקוח');
+        showError(data.error || DELETE_FAILED);
       }
     } catch (err) {
-      message.error('שגיאה במחיקת הלקוח');
+      showError(DELETE_FAILED);
       console.error('Error deleting case:', err);
     } finally {
       setDeleteModal({ visible: false, caseId: '', caseName: '' });
@@ -188,7 +194,7 @@ const CaseList: React.FC<CaseListProps> = ({
   const handleNewCase = () => setNewClaim(true);
 
   // ---------- matters ----------
-  const failed = () => message.error('הפעולה נכשלה. נסו שוב.');
+  const failed = () => showError(`השינוי בתיק לא נשמר. ${TRY_AGAIN}`);
 
   const createMatter = async (name: string, clientIds: string[]) => {
     if (await send('/matters', 'POST', { name, client_ids: clientIds })) loadCases();
@@ -291,7 +297,7 @@ const CaseList: React.FC<CaseListProps> = ({
         <Search
           placeholder="חיפוש לפי שם לקוח, שם תיק, שם עובד או שם נתבע..."
           allowClear
-          enterButton={<SearchOutlined />}
+          enterButton={<Button type="default" icon={<SearchOutlined />} aria-label="חיפוש" />}
           size="large"
           value={searchQuery}
           onSearch={handleSearch}
@@ -350,7 +356,8 @@ const CaseList: React.FC<CaseListProps> = ({
           okText="מחק"
           cancelText="ביטול"
           okType="danger"
-          okButtonProps={{ autoFocus: true }}
+          // Enter must not delete: the safe button has the focus
+          cancelButtonProps={{ autoFocus: true }}
         >
           <p>
             האם למחוק את הלקוח "<bdi>{deleteModal.caseName}</bdi>"?

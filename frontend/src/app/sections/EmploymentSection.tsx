@@ -1,4 +1,5 @@
-import { Form, Button, Row, Col } from 'antd';
+import { Button, Row, Col } from 'antd';
+import Field from '../../components/Field';
 import { PlusOutlined } from '@ant-design/icons';
 import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
@@ -24,22 +25,22 @@ export default function EmploymentSection({ formData, addEmploymentPeriod, updat
         <div key={period.id} className="dynamic-list-item">
           <Row gutter={16} align="middle">
             <Col span={10}>
-              <Form.Item label="תאריך התחלה">
+              <Field label="תאריך התחלה" required>
                 <DateInput
                   value={period.start}
                   onChange={(v) => updateEmploymentPeriod(index, 'start', v)}
                   style={{ width: '100%' }}
                 />
-              </Form.Item>
+              </Field>
             </Col>
             <Col span={10}>
-              <Form.Item label="תאריך סיום" validateStatus={rangeError ? 'error' : undefined} help={rangeError}>
+              <Field label="תאריך סיום" required validateStatus={rangeError ? 'error' : undefined} help={rangeError}>
                 <DateInput
                   value={period.end}
                   onChange={(v) => updateEmploymentPeriod(index, 'end', v)}
                   style={{ width: '100%' }}
                 />
-              </Form.Item>
+              </Field>
             </Col>
             <Col span={4}>
               <DeleteItemButton

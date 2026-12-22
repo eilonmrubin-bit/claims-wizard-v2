@@ -7,14 +7,17 @@
  */
 
 import { useState } from 'react';
-import { Button, Modal, message } from 'antd';
+import { Button, Modal } from 'antd';
 import { FileWordOutlined } from '@ant-design/icons';
 import type { SSOTInput } from '../types';
 import { exportAndOpen, partiesTitle, safeFileName, withCurrentDetails, formNames } from './exportDelivery';
 import { ShowInFolderButton } from './ShowInFolderButton';
+import { showError } from '../app/notify';
 import { endedOverSevenYearsAgo, SEVEN_YEARS_WARNING } from './claimWarnings';
 
 type ClaimSource = { ssot: { input?: object } & object; input?: SSOTInput };
+
+const FAILED = 'כתב התביעה לא הופק. אם הוא פתוח בוורד, יש לסגור אותו ולנסות שוב.';
 
 interface Props {
   /** The results and the form; or `load`, which fetches both on click (the saved-cases list) */
@@ -67,10 +70,10 @@ export const ClaimExportButton: React.FC<Props> = ({ ssot: givenSsot, input: giv
         { ssot: merged, case_id: caseId ?? undefined },
         fileName,
         'Word',
-        'הפקת כתב התביעה נכשלה',
+        FAILED,
       );
     } catch {
-      message.error('הפקת כתב התביעה נכשלה');
+      showError(FAILED);
     } finally {
       setBusy(false);
     }

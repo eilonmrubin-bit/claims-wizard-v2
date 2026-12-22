@@ -60,7 +60,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
       >
         {/* Not a warning: a plain grey note that says why there is nothing to claim */}
         <div className="partial-notes" style={{ marginTop: 0 }}>
-          {trainingFund.ineligible_reason ? `${plainReason(trainingFund.ineligible_reason)}.` : 'העובד אינו זכאי לקרן השתלמות.'}
+          {trainingFund.ineligible_reason ? plainReason(trainingFund.ineligible_reason) : 'העובד אינו זכאי לקרן השתלמות.'}
         </div>
       </Card>
     );
@@ -124,7 +124,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
       render: (_: unknown, record: TrainingFundMonthDetail) => (
         <Space>
           {formatMonth(record.month)}
-          {record.is_split_month && <Tag color="orange" style={{ fontSize: 10 }}>חצוי</Tag>}
+          {record.is_split_month && <Tag color="orange" style={{ fontSize: 12 }}>חצוי</Tag>}
         </Space>
       ),
     },
@@ -152,7 +152,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
         if (record.is_split_month && record.segments.length > 1) {
           // Show both rates for split months
           return (
-            <Space direction="vertical" size={0} style={{ fontSize: 11 }}>
+            <Space direction="vertical" size={0} style={{ fontSize: 12 }}>
               {record.segments.map((seg, i) => (
                 <span key={i}>
                   {seg.days}י׳: {(seg.employer_rate * 100).toFixed(1)}%

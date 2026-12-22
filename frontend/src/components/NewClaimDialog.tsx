@@ -8,7 +8,7 @@
  * Backend: /questionnaires/inbox, /questionnaires/preview, /cases/import (questionnaire_file).
  */
 import { useEffect, useState } from 'react';
-import { Alert, Button, Collapse, Empty, Input, Modal, message } from 'antd';
+import { Alert, Button, Collapse, Empty, Input, Modal } from 'antd';
 import { FolderOutlined } from '@ant-design/icons';
 import { importCase } from '../app/caseTransfer';
 import { hub } from '../hub/api';
@@ -19,6 +19,7 @@ import QuestionnaireSummary from './QuestionnaireSummary';
 import QuestionnaireUpdate from './QuestionnaireUpdate';
 import { useReadyQuestionnaires } from './useReadyQuestionnaires';
 import type { ClientDetails, InboxItem, Preview } from './questionnaireInbox';
+import { NOT_DONE, errorText, showError } from '../app/notify';
 
 const shownDate = (item: InboxItem) =>
   new Date(item.filled_at || item.modified * 1000).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '.');
@@ -51,7 +52,7 @@ export default function NewClaimDialog({ open, onClose, onOpenClient, onNewEmpty
       setPreview({ ...p, file });
       setDetails(p.details);
     } catch (e) {
-      message.error((e as Error).message);
+      showError(errorText(e, NOT_DONE));
     }
     setBusy(null);
   };
@@ -69,7 +70,7 @@ export default function NewClaimDialog({ open, onClose, onOpenClient, onNewEmpty
     try {
       const p = await hub.pick('folder');
       if (p) { await questionnaireInbox.setPath(p); load(); }
-    } catch (e) { message.error((e as Error).message); }
+    } catch (e) { showError(errorText(e, NOT_DONE)); }
   };
   const row = (i: InboxItem, n: number, primary: boolean) => (
     <li key={i.file}>

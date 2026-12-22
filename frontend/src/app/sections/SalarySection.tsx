@@ -1,4 +1,5 @@
-import { Form, InputNumber, Button, Select, Space, Row, Col, Tooltip, Popover, Switch } from 'antd';
+import { InputNumber, Button, Select, Space, Row, Col, Tooltip, Popover, Switch } from 'antd';
+import Field from '../../components/Field';
 import { PlusOutlined, PushpinOutlined } from '@ant-design/icons';
 import { getSalaryAmountWarning } from '../helpers';
 import type { EditorSectionProps } from '../types';
@@ -41,24 +42,24 @@ export default function SalarySection({
         <div key={tier.id} className="dynamic-list-item">
           <Row gutter={16} align="middle" className="fields-row">
             <Col className="fc-main" span={3}>
-              <Form.Item
+              <Field
                 label="סכום"
                 required
                 validateStatus={amountError ? 'error' : getSalaryAmountWarning(tier) ? 'warning' : undefined}
                 help={amountError ?? getSalaryAmountWarning(tier)}
               >
                 <InputNumber
-                  value={parseFloat(tier.amount) || undefined}
+                  value={parseFloat(tier.amount) || null}
                   onChange={(v) => updateSalaryTier(index, 'amount', typeof v === 'number' ? String(v) : '0')}
                   parser={parseDecimal}
                   controls={false}
                   style={{ width: '100%' }}
                   placeholder="0"
                 />
-              </Form.Item>
+              </Field>
             </Col>
             <Col className="fc-main" span={3}>
-              <Form.Item label={<HelpLabel text="סוג שכר" help={fieldHelp.salaryType} />}>
+              <Field label={<HelpLabel text="סוג שכר" help={fieldHelp.salaryType} />}>
                 <Select
                   value={tier.type}
                   onChange={(v) => updateSalaryTier(index, 'type', v)}
@@ -69,10 +70,10 @@ export default function SalarySection({
                   <Select.Option value="monthly">חודשי</Select.Option>
                   <Select.Option value="per_shift">למשמרת</Select.Option>
                 </Select>
-              </Form.Item>
+              </Field>
             </Col>
             <Col className="fc-main" span={3}>
-              <Form.Item label={<HelpLabel text="ברוטו / נטו" help={fieldHelp.netOrGross} />}>
+              <Field label={<HelpLabel text="ברוטו / נטו" help={fieldHelp.netOrGross} />}>
                 <Select
                   value={tier.net_or_gross}
                   onChange={(v) => updateSalaryTier(index, 'net_or_gross', v)}
@@ -81,25 +82,25 @@ export default function SalarySection({
                   <Select.Option value="gross">ברוטו</Select.Option>
                   <Select.Option value="net">נטו</Select.Option>
                 </Select>
-              </Form.Item>
+              </Field>
             </Col>
             <Col className="fc-date" span={5}>
-              <Form.Item label="תאריך התחלה">
+              <Field label="תאריך התחלה" required>
                 <DateInput
                   value={tier.start}
                   onChange={(v) => updateSalaryTier(index, 'start', v)}
                   style={{ width: '100%' }}
                 />
-              </Form.Item>
+              </Field>
             </Col>
             <Col className="fc-date" span={5}>
-              <Form.Item label="תאריך סיום" validateStatus={rangeError ? 'error' : undefined} help={rangeError}>
+              <Field label="תאריך סיום" required validateStatus={rangeError ? 'error' : undefined} help={rangeError}>
                 <DateInput
                   value={tier.end}
                   onChange={(v) => updateSalaryTier(index, 'end', v)}
                   style={{ width: '100%' }}
                 />
-              </Form.Item>
+              </Field>
             </Col>
             <Col span={3} className="field-aside fc-tool">
               <Popover
@@ -115,7 +116,7 @@ export default function SalarySection({
                   <Button
                     type="default"
                     size="small"
-                    icon={<PushpinOutlined />}
+                    icon={<PushpinOutlined />} aria-label="העתקת תאריכים מתקופת העסקה"
                   />
                 </Tooltip>
               </Popover>
@@ -130,14 +131,14 @@ export default function SalarySection({
           </Row>
           {tier.type !== 'hourly' && (
             <Space style={{ marginBottom: 8 }} wrap size={24}>
-              <Space>
+              <label className="inline-switch">
                 <Switch
                   size="small"
                   checked={tier.type === 'monthly' ? tier.is_global !== false : tier.is_global === true}
                   onChange={(checked) => updateSalaryTier(index, 'is_global', checked)}
                 />
                 <HelpLabel text="שכר גלובלי" help={fieldHelp.globalSalary} />
-              </Space>
+              </label>
               {(tier.type === 'daily' || tier.type === 'per_shift') && (
                 <Space>
                   <HelpLabel text="שעות ליום לחישוב שכר שעתי" help={fieldHelp.dayHoursBasis} />
@@ -154,14 +155,14 @@ export default function SalarySection({
                 </Space>
               )}
               {tier.type === 'monthly' && (
-                <Space>
+                <label className="inline-switch">
                   <Switch
                     size="small"
                     checked={tier.absence_deduction === true}
                     onChange={(checked) => updateSalaryTier(index, 'absence_deduction', checked)}
                   />
                   <HelpLabel text="ניכוי על ימי היעדרות" help={fieldHelp.absenceDeduction} />
-                </Space>
+                </label>
               )}
               {tier.type === 'monthly' && tier.absence_deduction === true && (
                 <Space>
@@ -171,7 +172,7 @@ export default function SalarySection({
                     min={1}
                     max={31}
                     controls={false}
-                    value={parseFloat(tier.absence_divisor_days ?? '') || undefined}
+                    value={parseFloat(tier.absence_divisor_days ?? '') || null}
                     onChange={(v) => updateSalaryTier(index, 'absence_divisor_days', typeof v === 'number' ? String(v) : undefined)}
                     status={parseFloat(tier.absence_divisor_days ?? '') > 0 ? undefined : 'error'}
                     style={{ width: 64 }}
@@ -190,13 +191,13 @@ export default function SalarySection({
       </Button>
       {formData.salary_tiers.some((t) => t.type === 'monthly') && (
         <div style={{ marginTop: 16 }}>
-          <Space>
+          <label className="inline-switch">
             <Switch
               checked={formData.right_toggles.holidays?.include_monthly === true}
               onChange={(checked) => updateRightToggle('holidays', 'include_monthly', checked)}
             />
             <HelpLabel text="לתבוע דמי חגים גם על תקופות בשכר חודשי" help={fieldHelp.monthlyHolidays} />
-          </Space>
+          </label>
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 /** The document templates (POST /export/template), opened from the last chapter of the guide. */
+import { TRY_AGAIN } from '../app/notify';
 import { useState } from 'react';
 import { Button, Space } from 'antd';
 import { FileWordOutlined } from '@ant-design/icons';
@@ -16,7 +17,7 @@ export function DocumentTemplates() {
   const [busy, setBusy] = useState<string | null>(null);
   const open = async (kind: string, file: string) => {
     setBusy(kind);
-    await exportAndOpen('/export/template', { kind }, file, 'Word', 'פתיחת התבנית נכשלה').catch(() => null);
+    await exportAndOpen('/export/template', { kind }, file, 'Word', `התבנית לא נפתחה. ${TRY_AGAIN}`).catch(() => null);
     setBusy(null);
   };
   return (

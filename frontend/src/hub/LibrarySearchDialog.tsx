@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Input, Modal, Segmented, Select, Spin, message } from 'antd';
+import { Button, Input, Modal, Segmented, Select, Spin } from 'antd';
 import type { InputRef } from 'antd';
 import { FileOutlined, FolderOutlined, ReloadOutlined, SearchOutlined, UserOutlined } from '@ant-design/icons';
 import { displayDate, hub, snippetParts } from './api';
 import type { LibraryRoot, LibraryStatus, SearchHit } from './api';
 import './hub.css';
+import { NOT_DONE, errorText, showError } from '../app/notify';
 
 interface Props {
   open: boolean;
@@ -88,7 +89,7 @@ export default function LibrarySearchDialog({ open, onClose, onOpenClient }: Pro
       return;
     }
     if (hit.path) {
-      try { await (hit.kind === 'folder' ? hub.openFolder(hit.path) : hub.openDocument(hit.path)); } catch (e) { message.error((e as Error).message); }
+      try { await (hit.kind === 'folder' ? hub.openFolder(hit.path) : hub.openDocument(hit.path)); } catch (e) { showError(errorText(e, NOT_DONE)); }
     }
   };
 

@@ -3,6 +3,7 @@
  * Google Drive, sub-folder "כתב תביעה" or "תחשיב" (backend app/drive_clients.py, hub/SKILL.md).
  * Shown only when the Drive client folders are on this computer.
  */
+import { TRY_AGAIN, showError } from '../app/notify';
 import { useEffect, useState } from 'react';
 import { Button, message } from 'antd';
 import { CloudUploadOutlined } from '@ant-design/icons';
@@ -39,7 +40,7 @@ export const DriveSaveButton: React.FC<{ fileName: string; caseId: string }> = (
     setBusy(false);
     const d = await r?.json().catch(() => null);
     if (!r?.ok) {
-      message.error(typeof d?.detail === 'string' ? d.detail : 'השמירה בדרייב נכשלה.');
+      showError(typeof d?.detail === 'string' ? d.detail : `הקובץ לא נשמר בדרייב. ${TRY_AGAIN}`);
       return;
     }
     message.success(d?.status === 'same'

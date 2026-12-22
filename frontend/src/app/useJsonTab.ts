@@ -75,7 +75,7 @@ export function useJsonTab({ formData, jsonInput, setJsonInput, setJsonError, se
       const data = await response.json();
       if (!response.ok) {
         const errorDetail = data.detail;
-        setError(errorDetail?.errors?.length ? errorDetail.errors : [{ type: 'internal_error', message: 'שגיאה בחישוב' }]);
+        setError(errorDetail?.errors?.length ? errorDetail.errors : [{ type: 'internal_error', message: 'תקלה פנימית בחישוב. יש לנסות שוב.' }]);
       } else {
         setResult(data.ssot);
         message.success({ content: 'החישוב הושלם בהצלחה', key: 'calc-done' });

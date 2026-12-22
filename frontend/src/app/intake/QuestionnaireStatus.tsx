@@ -18,6 +18,7 @@ import { FORM_SECTIONS } from '../constants';
 import AnswerInput from './AnswerInput';
 import { questionSection } from './questionSection';
 import { KIND_TITLES, statusLine } from './statusText';
+import { NOT_DONE, errorText, showError } from '../notify';
 
 const KINDS = ['blocking', 'missing', 'bad_answer'] as const;
 const sectionTitle = (key: string) => FORM_SECTIONS.find((s) => s.key === key)?.title;
@@ -61,7 +62,7 @@ export default function QuestionnaireStatus({ input, onGo, onAnswered }: {
       onAnswered?.(next);
       message.success(section ? `התשובה הוזנה בסעיף "${sectionTitle(section)}"` : 'התשובה הוזנה');
     } catch (e) {
-      message.error((e as Error).message);
+      showError(errorText(e, NOT_DONE));
     }
   };
   return (

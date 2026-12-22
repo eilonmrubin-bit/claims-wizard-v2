@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Form, InputNumber, Button, Select, Radio, Collapse, Space, Row, Col, Switch } from 'antd';
+import { InputNumber, Button, Select, Radio, Collapse, Space, Row, Col, Switch } from 'antd';
+import Field from '../../components/Field';
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import LodgingSection from './LodgingSection';
 import type { EditorSectionProps } from '../types';
@@ -82,7 +83,7 @@ export default function RightsTogglesSection({
     </div>
     {industryAllowances(formData.industry).some(a => a.right === 'family_allowance')
       && formData.right_toggles.family_allowance?.enabled !== false && (
-      <Form.Item
+      <Field
         label={<HelpLabel text="בן/בת זוג" help={fieldHelp.familySpouse} />}
         style={{ marginTop: 12, marginBottom: 0 }}
       >
@@ -103,7 +104,7 @@ export default function RightsTogglesSection({
             באולמות וגני אירועים תוספת המשפחה משולמת רק כשבן/בת הזוג לא עובד/ת, ולכן היא לא תיתבע.
           </div>
         )}
-      </Form.Item>
+      </Field>
     )}
     {/* Row 3: Training fund Collapse with toggle in header */}
     <Row gutter={24} style={{ marginTop: 16 }}>
@@ -120,6 +121,7 @@ export default function RightsTogglesSection({
                   {/* The switch turns the right on/off; a click on the title opens/closes the panel */}
                   <span onClick={(e) => e.stopPropagation()}>
                     <Switch
+                      aria-label="קרן השתלמות"
                       checked={tfEnabled}
                       onChange={(checked) => {
                         updateRightToggle('training_fund', 'enabled', checked);
@@ -157,7 +159,7 @@ export default function RightsTogglesSection({
                   {(formData.training_fund_tiers || []).map((tier, index) => (
                     <Row gutter={16} align="middle" key={index} style={{ marginBottom: 8 }} className="fields-row fields-row-4">
                       <Col span={5} className="fc-main">
-                        <Form.Item label="סוג ותק" style={{ marginBottom: 0 }}>
+                        <Field label="סוג ותק" style={{ marginBottom: 0 }}>
                           <Select
                             value={tier.seniority_type}
                             onChange={(v) => updateTrainingFundTier(index, 'seniority_type', v)}
@@ -166,20 +168,20 @@ export default function RightsTogglesSection({
                             <Select.Option value="industry">ותק ענפי</Select.Option>
                             <Select.Option value="employer">ותק אצל מעסיק</Select.Option>
                           </Select>
-                        </Form.Item>
+                        </Field>
                       </Col>
                       <Col span={5} className="fc-main">
-                        <Form.Item label="מ-ותק (חודשים)" style={{ marginBottom: 0 }}>
+                        <Field label="מ-ותק (חודשים)" style={{ marginBottom: 0 }}>
                           <InputNumber
                             value={tier.from_months}
                             onChange={(v) => updateTrainingFundTier(index, 'from_months', v ?? 0)}
                             min={0}
                             style={{ width: '100%' }}
                           />
-                        </Form.Item>
+                        </Field>
                       </Col>
                       <Col span={5} className="fc-main">
-                        <Form.Item label="עד ותק (חודשים)" style={{ marginBottom: 0 }}>
+                        <Field label="עד ותק (חודשים)" style={{ marginBottom: 0 }}>
                           <Space.Compact style={{ width: '100%' }}>
                             <div
                               style={{ width: 'calc(100% - 32px)', cursor: tier.to_months === null ? 'pointer' : 'default' }}
@@ -202,12 +204,12 @@ export default function RightsTogglesSection({
                               ∞
                             </Button>
                           </Space.Compact>
-                        </Form.Item>
+                        </Field>
                       </Col>
                       <Col span={5} className="fc-main">
-                        <Form.Item label="אחוז הפרשה" style={{ marginBottom: 0 }}>
+                        <Field label="אחוז הפרשה" style={{ marginBottom: 0 }}>
                           <InputNumber
-                            value={parseFloat(tier.employer_rate) * 100 || undefined}
+                            value={parseFloat(tier.employer_rate) * 100 || null}
                             onChange={(v) => updateTrainingFundTier(index, 'employer_rate', String((v || 0) / 100))}
                             min={0}
                             max={100}
@@ -215,7 +217,7 @@ export default function RightsTogglesSection({
                             addonAfter="%"
                             style={{ width: '100%' }}
                           />
-                        </Form.Item>
+                        </Field>
                       </Col>
                       <Col span={2} className="field-aside fc-tool">
                         <Button danger icon={<DeleteOutlined />} onClick={() => removeTrainingFundTier(index)} />
@@ -258,6 +260,7 @@ export default function RightsTogglesSection({
                   {/* The switch turns the right on/off; a click on the title opens/closes the panel */}
                   <span onClick={(e) => e.stopPropagation()}>
                     <Switch
+                      aria-label="דמי נסיעות"
                       checked={formData.right_toggles.travel?.enabled !== false}
                       onChange={(checked) => updateRightToggle('travel', 'enabled', checked)}
                     />
@@ -270,7 +273,7 @@ export default function RightsTogglesSection({
                   {formData.industry !== 'construction' ? (
                     <>
                       {['wood', 'agriculture', 'gardening'].includes(formData.industry) && (
-                        <Form.Item
+                        <Field
                           label={<HelpLabel text="מחיר נסיעה יומי" help={fieldHelp.travelDailyFare} />}
                           style={{ marginBottom: 8 }}
                         >
@@ -283,7 +286,7 @@ export default function RightsTogglesSection({
                             placeholder="לפי התעריף הכללי"
                             style={{ width: 200 }}
                           />
-                        </Form.Item>
+                        </Field>
                       )}
                       <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
                         דמי הנסיעות מחושבים לפי ימי העבודה כפול התעריף היומי.
@@ -328,13 +331,13 @@ export default function RightsTogglesSection({
             borderRadius: 8,
             border: '1px solid rgba(154, 123, 47, 0.2)',
           }}>
-            <Space>
+            <label className="inline-switch">
               <Switch
                 checked={formData.right_toggles.meal_allowance?.enabled !== false}
                 onChange={(checked) => updateRightToggle('meal_allowance', 'enabled', checked)}
               />
               <span style={{ fontWeight: 500 }}>אש״ל (לינה מחוץ לבית)</span>
-            </Space>
+            </label>
             {formData.right_toggles.meal_allowance?.enabled !== false && (
               <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 8 }}>
                 אש״ל מחושב לפי הלילות שהעובד לן באתר. את תקופות הלינה מגדירים כאן למטה.

@@ -3,6 +3,8 @@ import { Button, Modal, Radio, Space, message } from 'antd';
 import { CloudUploadOutlined } from '@ant-design/icons';
 import { formatWhen } from './officeSync';
 
+const SYNC_FAILED = 'הלקוחות לא סונכרנו. יש לבדוק שהנייד מחובר לרשת המשרד, ולנסות שוב.';
+
 type Status = 'new' | 'updated' | 'conflict' | 'locked' | 'office_newer' | 'deleted' | 'office_unreadable' | 'laptop_unreadable';
 
 /** One client in the sync (backend app/case_sync.py) */
@@ -51,7 +53,7 @@ async function post(url: string, body?: unknown) {
     body: body ? JSON.stringify(body) : undefined,
   }).catch(() => null);
   const data = r ? await r.json().catch(() => ({})) : {};
-  if (!r?.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'הסנכרון נכשל.');
+  if (!r?.ok) throw new Error(typeof data.detail === 'string' ? data.detail : SYNC_FAILED);
   return data;
 }
 
@@ -64,7 +66,7 @@ export default function SyncButton({ onDone, disabled, primary }: { onDone: () =
   const [choices, setChoices] = useState<Record<string, Choice>>({});
 
   const failed = (e: unknown) =>
-    Modal.error({ title: 'סנכרון', content: e instanceof Error ? e.message : 'הסנכרון נכשל.', okText: 'סגור' });
+    Modal.error({ title: 'סנכרון', content: e instanceof Error ? e.message : SYNC_FAILED, okText: 'סגור' });
 
   const upload = async (picked: Record<string, Choice>) => {
     setBusy(true);

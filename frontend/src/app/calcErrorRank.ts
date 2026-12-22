@@ -16,7 +16,7 @@ const AXIS_ORDER = ['employment_periods', 'work_patterns', 'salary_tiers'];
 function rank(e: CalcError): number {
   const t = e.type || '';
   if (t === 'missing_axis') return 0;
-  if (t === 'missing_date' || t === 'invalid_date' || t === 'invalid_range') return 1;
+  if (t === 'missing_date' || t === 'missing_field' || t === 'invalid_date' || t === 'invalid_range') return 1;
   if (/overlap|gap|coverage|uncovered/.test(t) || /חפיפה|לא מכוסה/.test(e.message)) return 2;
   if (/^(invalid|negative)_/.test(t)) return 3;
   if (t === 'internal_error' || t === 'parse_error' || t === 'connection') return 5;

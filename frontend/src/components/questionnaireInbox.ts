@@ -1,6 +1,7 @@
 /** API of the questionnaires folder (backend/app/questionnaire_inbox.py). */
 
 import type { SSOTInput } from '../types';
+import { NOT_DONE } from '../app/notify';
 
 export interface InboxItem {
   file: string;
@@ -89,7 +90,7 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init);
   if (!r.ok) {
     const body = await r.json().catch(() => null);
-    throw new Error(body?.detail || 'הפעולה נכשלה');
+    throw new Error(body?.detail || NOT_DONE);
   }
   return r.json();
 }

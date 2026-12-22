@@ -1,4 +1,5 @@
-import { Form, Input, InputNumber, Radio, Row, Col, Select } from 'antd';
+import { Input, InputNumber, Radio, Row, Col, Select } from 'antd';
+import Field from '../../components/Field';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import type { EditorSectionProps } from '../types';
@@ -23,7 +24,7 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
   return (
     <Row gutter={16} className="wrap-row">
       <Col span={6}>
-        <Form.Item
+        <Field
           label="שנת לידה"
           required
           extra={`בין ${range.min} ל-${range.max}`}
@@ -31,7 +32,7 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
           help={yearError}
         >
           <InputNumber
-            value={formData.personal_details.birth_year || undefined}
+            value={formData.personal_details.birth_year || null}
             onChange={(v) => updateNestedField('personal_details', 'birth_year', typeof v === 'number' ? v : 0)}
             precision={0}
             controls={false}
@@ -39,40 +40,40 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
             style={{ width: '100%' }}
             placeholder="לדוגמה: 1980"
           />
-        </Form.Item>
+        </Field>
       </Col>
       <Col span={6}>
-        <Form.Item label="שם פרטי">
+        <Field label="שם פרטי">
           <Input
             value={formData.personal_details.first_name || ''}
             onChange={(e) => updateNestedField('personal_details', 'first_name', e.target.value)}
             placeholder="שם פרטי"
             className="bidi-auto"
           />
-        </Form.Item>
+        </Field>
       </Col>
       <Col span={6}>
-        <Form.Item label="שם משפחה">
+        <Field label="שם משפחה">
           <Input
             value={formData.personal_details.last_name || ''}
             onChange={(e) => updateNestedField('personal_details', 'last_name', e.target.value)}
             placeholder="שם משפחה"
             className="bidi-auto"
           />
-        </Form.Item>
+        </Field>
       </Col>
       <Col span={6}>
-        <Form.Item label="בכתב התביעה">
+        <Field label="בכתב התביעה">
           <Radio.Group
             value={formData.claim_document?.plaintiff_gender === 'female' ? 'female' : 'male'}
             onChange={(e) => updateNestedField('claim_document', 'plaintiff_gender', e.target.value)}
             optionType="button"
             options={[{ value: 'male', label: 'תובע' }, { value: 'female', label: 'תובעת' }]}
           />
-        </Form.Item>
+        </Field>
       </Col>
       <Col span={6}>
-        <Form.Item
+        <Field
           label="תעודת זהות"
           validateStatus={idWarning ? 'warning' : undefined}
           help={idWarning}
@@ -83,11 +84,11 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
             placeholder="מספר ת״ז"
             inputMode="numeric"
           />
-        </Form.Item>
+        </Field>
       </Col>
       {hasNet && (
         <Col span={6}>
-          <Form.Item
+          <Field
             label={<HelpLabel text="גילום לברוטו" help={fieldHelp.netToGrossMethod} />}
           >
             <Radio.Group
@@ -96,13 +97,13 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
               optionType="button"
               options={[{ value: 'brackets', label: 'לפי מדרגות המס' }, { value: 'fixed_12', label: '12% קבוע' }]}
             />
-          </Form.Item>
+          </Field>
         </Col>
       )}
       {hasNet && !fixed12 && (
         <>
           <Col span={6}>
-            <Form.Item label={<HelpLabel text="מעמד לעניין ביטוח לאומי" help={fieldHelp.residency} />}>
+            <Field label={<HelpLabel text="מעמד לעניין ביטוח לאומי" help={fieldHelp.residency} />}>
               <Select
                 value={pd.residency === 'resident' || pd.residency === 'area' ? pd.residency : 'non_resident'}
                 onChange={(v) => updateNestedField('personal_details', 'residency', v)}
@@ -112,20 +113,20 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
                   { value: 'resident', label: 'תושב ישראל' },
                 ]}
               />
-            </Form.Item>
+            </Field>
           </Col>
           <Col span={6}>
-            <Form.Item label={<HelpLabel text="נקודות זיכוי" help={fieldHelp.taxCreditPoints} tool={<PointsTableButton />} />}>
+            <Field label={<HelpLabel text="נקודות זיכוי" help={fieldHelp.taxCreditPoints} tool={<PointsTableButton />} />}>
               <CreditPointsField
                 status={pd.worker_status}
                 points={pd.tax_credit_points}
                 onStatus={(st) => updateNestedField('personal_details', 'worker_status', st)}
                 onPoints={(p) => updateNestedField('personal_details', 'tax_credit_points', p)}
               />
-            </Form.Item>
+            </Field>
           </Col>
           <Col span={6}>
-            <Form.Item label={<HelpLabel text="מצב משפחתי" help={fieldHelp.maritalStatus} />}>
+            <Field label={<HelpLabel text="מצב משפחתי" help={fieldHelp.maritalStatus} />}>
               <Select
                 value={pd.marital_status ?? undefined}
                 onChange={(v) => updateNestedField('personal_details', 'marital_status', v ?? null)}
@@ -138,7 +139,7 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
                   { value: 'widowed', label: 'אלמן' },
                 ]}
               />
-            </Form.Item>
+            </Field>
           </Col>
         </>
       )}
