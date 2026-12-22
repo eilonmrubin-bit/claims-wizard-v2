@@ -22,7 +22,7 @@ interface SyncResult {
   matters_unreadable: boolean;
 }
 
-type Choice = 'both' | 'laptop' | 'skip';
+type Choice = 'both' | 'laptop';
 
 const uploadedText = (n: number) =>
   n === 0 ? 'לא היו לקוחות להעלות.' : n === 1 ? 'לקוח אחד הועלה לתיקיית המשרד.' : `${n} לקוחות הועלו לתיקיית המשרד.`;
@@ -143,7 +143,6 @@ export default function SyncButton({ onDone, disabled, primary }: { onDone: () =
               <Space direction="vertical">
                 <Radio value="both">לשמור את שתי הגרסאות</Radio>
                 <Radio value="laptop">להחליף את הגרסה שבמשרד (הקודמת תישמר בתיקייה "גרסאות קודמות")</Radio>
-                <Radio value="skip">לא להעלות עכשיו</Radio>
               </Space>
             </Radio.Group>
           </div>
