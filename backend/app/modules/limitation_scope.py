@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from ..ssot import Duration, PartialMonth, RightLimitationResult
+from ..utils.whole_days import whole_days
 from .limitation import compute_duration, filter_monthly_results
 
 
@@ -58,13 +59,12 @@ def _whole_units(details, units_by_month: dict) -> tuple[Decimal, dict]:
     count × the fraction inside the window, rounded DOWN to whole days, × the month's rate
     (user decision 10.12.2026: no fractional days in the claim). Updates the details in
     place; returns the new claimable total and the claimed units of each cut month."""
-    import math
     total = Decimal("0")
     claimed: dict = {}
     for month, f in details:
         n = Decimal(str(units_by_month.get(month) or 0))
         if Decimal("0") < f.fraction < Decimal("1") and n > 0:
-            whole = Decimal(math.floor(n * f.fraction))
+            whole = whole_days(n * f.fraction)
             f.claimable_amount = f.full_amount / n * whole
             f.excluded_amount = f.full_amount - f.claimable_amount
             claimed[month] = whole

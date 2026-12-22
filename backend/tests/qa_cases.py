@@ -307,6 +307,36 @@ REGRESSION_CASES: list[dict] = [
      "lodging_input": {"periods": [{"id": "l", "start": "2022-03-10", "end": "2023-06-30", "pattern_type": "weekly",
                                     "cycle_weeks": 1, "visit_groups": [{"id": "g", "nights_per_visit": 3, "count": 1}]}]},
      "travel_daily_fare": "15"},
+    # 22.12.2026: a whole vacation day lost in the digits (125 of 166.67 days × 12 = 8.99999...).
+    # Neighbours: a day more and a day less, a six-day week
+    *({**_period_case("2023-01-01", "2025-12-31", wage=50, wage_type="hourly", filing_date="2026-01-15",
+                      name=f"vacation, exactly 9 days: break from {end}, week of {len(days)}"),
+       "employment_periods": [{"id": "ep0", "start": "2023-01-01", "end": end},
+                              {"id": "ep1", "start": "2024-08-14", "end": "2025-12-31"}],
+       "work_patterns": [{"id": "wp0", "start": "2023-01-01", "end": "2025-12-31", "pattern_type": "weekly_simple",
+                          "work_days": days, "default_shifts": [{"start_time": "08:00:00", "end_time": "16:24:00"}],
+                          "default_breaks": [], "per_day": {}}]}
+      for end, days in (("2024-02-04", [0, 1, 2, 3, 4]), ("2024-02-05", [0, 1, 2, 3, 4]),
+                        ("2024-02-01", [0, 1, 2, 3, 4]), ("2024-02-04", [0, 1, 2, 3, 4, 5]))),
+    # 22.12.2026: fired near a year (recreation). Neighbours: both edges, an earlier employment
+    # before a break of more than 6 months
+    *(_period_case("2023-03-01", end, wage=50, wage_type="hourly", name=f"fired near a year: {end}")
+      for end in ("2024-01-24", "2024-01-25", "2024-02-22", "2024-02-24", "2024-02-28", "2024-02-29")),
+    *({**_period_case(a, d, wage=50, wage_type="hourly", name=f"fired near a year after a long break: {a}"),
+       "employment_periods": [{"id": "ep0", "start": a, "end": b}, {"id": "ep1", "start": c, "end": d}]}
+      for a, b, c, d in (("2021-01-01", "2022-12-31", "2023-09-01", "2024-08-10"),
+                         ("2022-01-01", "2022-05-31", "2023-02-01", "2023-08-15"))),
+    # 22.12.2026: monthly lodging that ends or starts in the middle of a week
+    *({**_period_case("2024-01-01", "2024-04-30", industry="construction", wage=60, wage_type="hourly",
+                      name=f"monthly lodging {start} to {end}"),
+       "claim_document": {"lodging_place": "sites"},
+       "lodging_input": {"periods": [{"id": "l", "start": start, "end": end, "pattern_type": "monthly",
+                                      "cycle_weeks": 1, "visit_groups": [{"id": "v", "nights_per_visit": 4, "count": 4}]}]}}
+      for start, end in (("2024-01-01", "2024-01-30"), ("2024-02-01", "2024-02-29"), ("2024-01-01", "2024-03-31"))),
+    # 22.12.2026: cleaning, a right that is not claimed stays in the pension base
+    *({**_period_case("2020-01-01", "2026-10-31", industry="cleaning", wage=40, wage_type="hourly",
+                      name=f"cleaning, {off} not claimed"), "right_toggles": {off: {"enabled": False}}}
+      for off in ("travel", "seniority_bonus", "recreation", "overtime")),
     # 22.12.2026: a worker under 18 below the youth minimum: the claim's minimum-wage table named the
     # construction order as its source ("שכר תעריפי, דרגה youth"). Neighbours: monthly pay, construction.
     {**_period_case("2022-02-10", "2024-05-20", birth_year=2007, name="youth below the minimum, hourly"),

@@ -38,7 +38,7 @@ For each calendar year Y covered by employment:
      × (6 − five_day_share) / 6 (§Five-Day Week)
      partial_fraction = 1 if actual_work_days ≥ threshold else actual_work_days / threshold
      (None = full year)
-  6. entitled_days = weighted_base_days × partial_fraction, rounded DOWN to whole days when < 1
+  6. entitled_days = weighted_base_days × partial_fraction, rounded DOWN to whole days when < 1 (`utils/whole_days`: a product that is exactly whole, e.g. 12 × 125 ÷ 166.67 = 9, keeps its last day)
   7. avg_daily_salary = termination daily salary (§Daily Salary), the same for every year
   8. year_value = entitled_days × avg_daily_salary
 ```

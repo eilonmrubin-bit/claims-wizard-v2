@@ -185,6 +185,8 @@ claims-wizard-v2/
 │       ├── test_deductions.py
 │       ├── test_summary.py
 │       ├── test_golden_rules.py         # בדיקות זהב מול "הכללים המשפטיים"
+│       ├── test_empty_fields.py         # כל שדה קלט מרוקן: חסימה, או ברירת מחדל מוצהרת ברשימה
+│       ├── test_sanity_rules.py         # כללי היגיון על תיקים אקראיים (עוד חודש עבודה לא מוריד זכות)
 │       ├── test_<זכות>.py               # בדיקה לכל זכות
 │       └── test_pipeline.py             # אינטגרציה — קלט → SSOT מלא
 ├── frontend/

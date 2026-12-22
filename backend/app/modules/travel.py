@@ -429,6 +429,17 @@ def compute_travel(
                 # Temporary; adjusted at month level below
                 week_travel_days = blk_work_days
                 week_travel_value = Decimal(blk_work_days) * daily_rate
+                # A day of this week in a month without the monthly lodging (the lodging ended
+                # or starts mid-week): that month is counted by dates, a day from home
+                for d in week_dates.get(blk_week.id, []):
+                    month_key = (d.year, d.month)
+                    if month_key not in monthly_lodging_periods:
+                        n = 2 if d in split_dates else 1
+                        agg = monthly_aggregates[month_key]
+                        agg["work_days"] += 1
+                        agg["travel_days"] += n
+                        agg["commute_days"] += n
+                        agg["value"] += n * rate_on(d, trip=False)
             else:
                 week_travel_days = 0
                 week_travel_value = Decimal("0")
