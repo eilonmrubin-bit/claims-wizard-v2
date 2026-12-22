@@ -5,7 +5,7 @@
  * Does NOT perform any calculations - just checks if fields are empty or not.
  */
 
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo } from 'react';
 import type { SSOTInput, WorkPattern } from '../types';
 import { birthYearError, dateRangeError, filingBeforeEndError, firstOverlap, firstUncovered, salaryAmountError } from '../app/formValidation';
 
@@ -31,22 +31,6 @@ interface UseFormProgressReturn {
   requiredFilled: number;
   requiredTotal: number;
 }
-
-// --- Termination reason confirmation ---
-// A new case starts with a default reason; it counts as filled only after the user picks it.
-// Session-only flag (not saved): set by the field, reset when the editor opens.
-let terminationConfirmed = false;
-const listeners = new Set<() => void>();
-export function setTerminationReasonConfirmed(value: boolean) {
-  if (terminationConfirmed === value) return;
-  terminationConfirmed = value;
-  listeners.forEach((l) => l());
-}
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => { listeners.delete(l); };
-};
-const getConfirmed = () => terminationConfirmed;
 
 /** Does the pattern define at least one work day? (per pattern type) */
 function patternHasWorkDays(p: WorkPattern): boolean {
@@ -92,7 +76,6 @@ const withoutEmptyItems = (formData: SSOTInput): SSOTInput => ({
 });
 
 export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
-  const confirmed = useSyncExternalStore(subscribe, getConfirmed);
   return useMemo(() => {
     const formData = withoutEmptyItems(rawFormData);
     const items: ProgressItem[] = [];
@@ -169,14 +152,13 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
       issue: filingError ? `תאריך הגשה ${filingError}` : undefined,
     });
 
-    // 6. Termination reason: chosen explicitly (the new-case default needs confirming)
+    // 6. Termination reason: filled in advance with "fired" (user, 22.12.2026)
     const hasTerminationReason = !!formData.termination_reason;
     items.push({
       key: 'termination_reason',
       label: 'סיבת סיום',
       type: 'required',
-      fulfilled: hasTerminationReason && confirmed,
-      issue: hasTerminationReason && !confirmed ? 'יש לאשר סיבת סיום' : undefined,
+      fulfilled: hasTerminationReason,
     });
 
     // === Recommended fields ===
@@ -259,5 +241,5 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
       requiredFilled,
       requiredTotal,
     };
-  }, [rawFormData, confirmed]);
+  }, [rawFormData]);
 }

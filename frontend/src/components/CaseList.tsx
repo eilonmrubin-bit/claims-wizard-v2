@@ -82,7 +82,7 @@ const CaseList: React.FC<CaseListProps> = ({
   const exportSource = (caseId: string) => {
     let p = exportSources.current.get(caseId);
     if (!p) {
-      p = loadCaseForExport(caseId);
+      p = loadCaseForExport(caseId, () => handleSelectCase(caseId));
       exportSources.current.set(caseId, p);
       p.then(r => { if (!r) exportSources.current.delete(caseId); });
     }

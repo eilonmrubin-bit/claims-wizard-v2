@@ -68,6 +68,8 @@ def enter(client: dict[str, Any], question: str, value: Any) -> dict[str, Any]:
             known = _get(before, NOTES).split("\n")
             lines = [line for line in new.split("\n") if line not in known]
             new = "\n".join([*([current] if current else []), *lines])
+        elif path[0] == "right_toggles" and current not in (_get(before, path), new):
+            continue                             # the user's own choice of rights stays
         elif not _empty(current) and current not in (_get(before, path), new):
             raise InboxError("הפרט הזה כבר מולא בטופס ולא הוחלף. אפשר לשנות אותו בסעיף עצמו.")
         _put(updated, path, new)

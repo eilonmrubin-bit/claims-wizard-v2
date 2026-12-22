@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse, Response
 from .. import __version__, winpaths
 from ..calc_fingerprint import calc_stamp
 from ..pipeline import run_full_pipeline
+from ..required_inputs import missing_required
 from ..ssot_io.read_input import read_ssot_input
 from ..ssot_io.serialize import serialize_calculation_result
 
@@ -126,6 +127,10 @@ def _export_ssot(payload: dict[str, Any], alternative: bool = False) -> dict[str
     if bool(ssot["input"].get("alternative")) != alternative:
         raise HTTPException(status_code=400, detail="התחשיב החלופי מיוצא לאקסל בלבד." if not alternative
                             else "לא נבחר תחשיב חלופי.")
+    # Before the stamp: results that were calculated without a required value are not exported either
+    missing = missing_required(ssot["input"])
+    if missing:
+        raise HTTPException(status_code=400, detail="המסמך לא הופק. " + " ".join(e["message"] for e in missing))
     if ssot.get("calc_stamp") == calc_stamp():
         return ssot
     try:

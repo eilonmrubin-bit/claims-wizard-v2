@@ -34,6 +34,12 @@ description: |
 
 ---
 
+## Toggle
+
+`right_toggles.training_fund.enabled` of a new client follows the industry: on where the order sets a personal rate (`construction`, `cleaning`, `agriculture`, `gardening`), off elsewhere (personal contract only). The rule is the same when the industry is chosen in the form, comes from the intake questionnaire, or comes from the matter of a new client (`app/new_client.py`; user, 22.12.2026). The user can always switch it. Saved clients are not changed.
+
+---
+
 ## New SSOT Input Fields
 
 Add to `SSOT.input`:

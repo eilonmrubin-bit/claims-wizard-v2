@@ -15,6 +15,7 @@ from datetime import date, datetime
 from typing import Any
 
 from . import __version__
+from .new_client import right_toggles
 from .questionnaire_format import check_answers, read_questionnaire
 
 SOURCE = "questionnaire"
@@ -401,6 +402,7 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
         "salary_tiers": tiers,
         "rest_day": "saturday",
         "industry": industry,
+        "right_toggles": right_toggles(industry),
         "worked_on_holidays": a.get("holidays_worked") is True,
         "termination_reason": termination,
         "is_cleaning_supervisor": industry == "cleaning" and a.get("cleaning_supervisor") is True,
