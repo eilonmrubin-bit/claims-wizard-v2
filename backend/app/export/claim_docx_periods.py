@@ -366,12 +366,12 @@ class PeriodSections:
             hourly, unit_h, avg = hourlies[k][0], self._block_wage(b)[1], hourlies[k][1]
             vals = []
             if t.get("net_or_gross") == "net" and typ in ("daily", "per_shift") and unit_h:
-                vals.append(f"{float(t.get('amount') or 0) / unit_h:,.3f} ₪ נטו לשעה")
+                vals.append(f"{float(b.facts.get('net_hourly') or 0):,.3f} ₪ נטו לשעה")
             vals.append(f"{W.HOURLY} (ברוטו) על {E(pre(avg) + f'{hourly:,.3f} ₪')}")
             if typ in ("daily", "per_shift") and unit_h:
                 unit = "עבודה" if typ == "daily" else "למשמרת"
-                vals.append(f"{W.DAILY} (לפי {num(unit_h)} שעות {unit}) על {E(pre(avg) + money(hourly * unit_h) + ' ₪')} (ברוטו)")
-            vals.append(f"שכר יסוד חודשי (לפי 182 שעות) על {E(pre(avg) + money(hourly * 182) + ' ₪')} (ברוטו)")
+                vals.append(f"{W.DAILY} (לפי {num(unit_h)} שעות {unit}) על {E(pre(avg) + money(float(b.facts.get('day_value') or 0)) + ' ₪')} (ברוטו)")
+            vals.append(f"שכר יסוד חודשי (לפי 182 שעות) על {E(pre(avg) + money(float(b.facts.get('month_value') or 0)) + ' ₪')} (ברוטו)")
             if vals[0].startswith("שכרו השעתי"):
                 vals[0] = vals[0].replace("שכרו השעתי (ברוטו) על ", "", 1) + " לשעה (ברוטו)"
             body = ", ".join(vals[:-1]) + " ו" + vals[-1]
@@ -997,10 +997,11 @@ class PeriodSections:
             return
         if len(runs) == 1:
             dly, hrl, avg = wage(runs[0].blocks[0])
+            prem = float(runs[0].blocks[0].facts.get("ot_premium") or 0)
             pre = "כ-" if avg else ""   # "על כ-X ₪" (not "על בממוצע כ-X ₪")
             fill(p, "שכר יומי", pre + money(dly) if dly else None)
             fill(p, "שכר שעתי", pre + money3(hrl) if hrl else None)  # as in the salary section
-            fill(p, "תוספת לשעה", pre + money(hrl * 0.25) if hrl else None)
+            fill(p, "תוספת לשעה", pre + money(prem) if hrl else None)
             return
         if tl.use_table:
             text = (f"כאמור, עמד {W.WAGE} (בניגוד לנרשם בתלוש השכר) {BY_TABLE}, והתוספת החוקית עבור כל שעה "
@@ -1011,11 +1012,12 @@ class PeriodSections:
             dpart = f"{leads[0]} על {money(vals[0][0])} ₪" + "".join(
                 f" {_and(lead)} על {money(v[0])} ₪" for lead, v in zip(leads[1:], vals[1:]))
             hours = [v[1] for v in vals]
+            prems = [float(r.blocks[0].facts.get("ot_premium") or 0) for r in runs]
             if len({round(h, 2) for h in hours}) == 1:
-                hpart, add = f"{money3(hours[0])} ₪", f"{money(hours[0] * 0.25)} ₪"
+                hpart, add = f"{money3(hours[0])} ₪", f"{money(prems[0])} ₪"
             else:
                 hpart = ", ".join(f"{money3(h)} ₪" for h in hours[:-1]) + f" ו-{money3(hours[-1])} ₪ בהתאמה"
-                add = ", ".join(f"{money(h * 0.25)} ₪" for h in hours[:-1]) + f" ו-{money(hours[-1] * 0.25)} ₪ בהתאמה"
+                add = ", ".join(f"{money(h)} ₪" for h in prems[:-1]) + f" ו-{money(prems[-1])} ₪ בהתאמה"
             text = (f"כאמור, עמד {W.DAILY_WAGE} (בניגוד לנרשם בתלוש השכר) {dpart}, כש{W.HOURLY} עומד על "
                     f"{hpart} וכשהתוספת החוקית עבור כל שעה נוספת שביצע (וסה\"כ בממוצע "
                     f"{approx(per_day or 0, 1)} שעות בשבוע) הינה {add}.")

@@ -15,6 +15,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from ..ssot import BlockFacts, Facts, SSOTInput, WageInputFacts
 
 ZERO = Decimal(0)
+FULL_TIME_HOURS = Decimal(182)   # salary_conversion.DEFAULT_FULL_TIME_HOURS_BASE
+OT_PREMIUM = Decimal("0.25")     # the premium of the first overtime hours (overtime-calculation/SKILL.md)
 
 
 def _content(x) -> dict:
@@ -102,12 +104,20 @@ def blocks(inp: SSOTInput, effective_periods: list, pmrs: list, month_aggregates
             r0 = rel[0]
             per_shift = str(getattr(r0.salary_input_type, "value", r0.salary_input_type)) == "per_shift"
             b.unit_hours = (r0.effective_amount if per_shift else r0.salary_daily) / r0.salary_hourly
+            b.day_value = b.hourly * b.unit_hours
+            b.month_value = b.hourly * FULL_TIME_HOURS
+            tier = tiers.get(b.salary_tier_id)
+            if tier is not None and str(getattr(tier.net_or_gross, "value", tier.net_or_gross)) == "net" and b.unit_hours:
+                b.net_hourly = (tier.amount or ZERO) / b.unit_hours
         if recs:
             dl = {_q(r.salary_daily or ZERO, 2) for r in recs}
             h3 = {_q(r.salary_hourly or ZERO, 3) for r in recs}
             b.daily_uniform = len(dl) == 1
             b.daily = dl.pop() if b.daily_uniform else _weighted(recs, lambda r: r.salary_daily or ZERO)
             b.wage_varies = len(dl) > 1 or len(h3) > 1
+            # the overtime sentence's hourly (daily wage ÷ day): 25% of it per overtime hour
+            hourly3 = h3.pop() if len(h3) == 1 else _weighted(recs, lambda r: r.salary_hourly or ZERO)
+            b.ot_premium = hourly3 * OT_PREMIUM
         rated = [r for r in recs if r.net_to_gross_ratio]
         ratios = {_q(r.net_to_gross_ratio, 9) for r in rated}
         if len(ratios) == 1:
