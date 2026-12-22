@@ -21,8 +21,19 @@ def test_vacation_table_work_days_one_column():
 def test_recreation_table():
     s = _s()
     days = [y.base_days for y in s.rights_results.recreation.years]
-    # 1-2: 5, 3-5: 6
-    assert days[:2] == [5, 5] and days[2] == 6
+    # Clause 18 (1-2: 5, 3-5: 6), never below the general order (2: 6, 4-5: 7; user, 22.12.2026)
+    assert days == [5, 6, 6, 7, 7]
+
+
+def test_no_industry_below_the_general_recreation_table():
+    """The general order is a floor in every industry (recreation/SKILL.md, רצפה)."""
+    from app.utils.static_data import get_static_data
+    data = get_static_data()
+    industries = {row.industry for row in data._recreation_days}
+    assert "metal_large" in industries
+    for industry in industries:
+        for year in range(1, 41):
+            assert data.get_recreation_days(industry, year) >= data.get_recreation_days("general", year), (industry, year)
 
 
 def test_holidays_paid_on_shabbat():
