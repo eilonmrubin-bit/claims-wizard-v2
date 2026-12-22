@@ -101,6 +101,20 @@ class BlockFacts:
 
 
 @dataclass
+class SalaryRecordFacts:
+    """A period × month's figures for the results' "איך חושב השכר" steps."""
+    effective_period_id: str = ""
+    month: tuple[int, int] = (0, 0)
+    pattern_days: int = 0                    # the days of the pattern's day lengths
+    regular_days: int | None = None          # of them, the days of the regular day's length
+    regular_share: Decimal | None = None     # regular_days ÷ pattern_days
+    weekly_units: Decimal = Decimal(0)       # a net daily / per-shift wage: days or shifts a week (weekly hours ÷ their length)
+    full_time_hours: Decimal = Decimal(0)    # the statutory monthly hours (182)
+    monthly_scope: Decimal = Decimal(0)      # a monthly wage: the hours it is divided by ÷ 182
+    net_as_gross: bool = False               # a net wage taken as gross (the alternative calculation)
+
+
+@dataclass
 class Facts:
     wage_inputs: list[WageInputFacts] = field(default_factory=list)
     blocks: list[BlockFacts] = field(default_factory=list)
@@ -108,6 +122,8 @@ class Facts:
     # worked have overtime), "many_ot" (1 when they average more than 5 overtime hours a week),
     # and the monthly average of each rate's hours in the claim period (key = the shift field)
     hours: dict[str, Decimal] = field(default_factory=dict)
+    job_scope_average: Decimal | None = None   # the mean of every month's job scope (results screen)
+    salary_records: list[SalaryRecordFacts] = field(default_factory=list)
 
 
 @dataclass
@@ -134,6 +150,19 @@ class GrossUpRow:
 
 
 @dataclass
+class LimitationByRight:
+    """The results screen's "השפעת ההתיישנות על כל זכות": the rights shown with an amount, largest
+    first, each one's share left to claim and its bar's length, and the totals of those rows."""
+    rows: list[dict] = field(default_factory=list)   # right_id, claim_share, bar_share (full ÷ the largest full)
+    total_full: Decimal = Decimal(0)
+    total_after: Decimal = Decimal(0)
+    total_expired: Decimal = Decimal(0)
+    excluded_by_type: dict[str, Decimal] = field(default_factory=dict)   # limitation type → time-barred amount
+    freeze_days: dict[str, int] = field(default_factory=dict)            # limitation type → days of freezes applied
+    extension_days: dict[str, int] = field(default_factory=dict)         # limitation type → base − effective window start
+
+
+@dataclass
 class Presentation:
     # The rights move here one plan step at a time (step 3: pension, severance, training fund).
     # facts (the facts chapter) and gross_up arrive in step 6.
@@ -141,3 +170,4 @@ class Presentation:
     facts: Facts = field(default_factory=Facts)
     gross_up: list[GrossUpRow] = field(default_factory=list)       # the claim period's months
     gross_up_all: list[GrossUpRow] = field(default_factory=list)   # every month (the alternative calculation)
+    limitation_by_right: LimitationByRight = field(default_factory=LimitationByRight)

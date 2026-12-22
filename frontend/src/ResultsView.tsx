@@ -24,6 +24,8 @@ import { SummaryCard } from './results/SummaryCard';
 import { RightsTable } from './results/RightsTable';
 import { SalaryBreakdown } from './results/SalaryBreakdown';
 import { NetGrossCard } from './results/NetGrossCard';
+import type { PresentationData } from './results/presentationTypes';
+import { PresentationContext } from './results/presentationContext';
 import { JobScopeDisplay } from './results/JobScopeDisplay';
 import { MonthlyHoursCard } from './results/MonthlyHoursCard';
 import { OvertimeBreakdown } from './results/overtime/OvertimeBreakdown';
@@ -79,6 +81,7 @@ interface ResultsViewProps {
     pattern_holidays?: { date: string; name: string; effective_period_id: string; pattern_hours: number }[];
     period_month_records?: PeriodMonthRecord[];
     month_aggregates?: MonthAggregate[];
+    presentation?: PresentationData;
     input?: {
       case_metadata?: { case_name?: string };
       personal_details?: { marital_status?: string | null };
@@ -301,6 +304,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
 
   return (
     <LegalIndustryContext.Provider value={input?.industry ?? ssot.input?.industry}>
+    <PresentationContext.Provider value={ssot.presentation}>
     <div className="results-view">
       <SectionLabel />
       <FloatButton.BackTop
@@ -414,8 +418,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
       {period_month_records?.some(r => r.net_to_gross) && (
         <div data-nav-label="גילום נטו לברוטו" style={{ marginBottom: 24 }}>
           <NetGrossCard
-            periodMonthRecords={period_month_records}
-            windowStart={generalWindow?.effective_window_start}
+            grossUp={ssot.presentation?.gross_up}
             personal={ssot.input?.personal_details}
           />
         </div>
@@ -424,7 +427,8 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
       {/* ג2. Job Scope Display */}
       {month_aggregates && month_aggregates.length > 0 && (
         <div data-nav-label="היקף משרה" style={{ marginBottom: 24 }}>
-          <JobScopeDisplay monthAggregates={month_aggregates} windowStart={generalWindow?.effective_window_start} />
+          <JobScopeDisplay monthAggregates={month_aggregates} windowStart={generalWindow?.effective_window_start}
+            average={ssot.presentation?.facts?.job_scope_average} />
         </div>
       )}
 
@@ -470,6 +474,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
         </Button>
       </div>}
     </div>
+    </PresentationContext.Provider>
     </LegalIndustryContext.Provider>
   );
 };

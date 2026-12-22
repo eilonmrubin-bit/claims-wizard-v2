@@ -14,17 +14,17 @@ import { LegalSourceTip } from '../legal/LegalSourceTip';
 // ג2. JobScopeDisplay - היקף משרה — פירוט חודשי
 // ============================================================================
 
-export const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[]; windowStart?: string }> = ({
+export const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[]; windowStart?: string; average?: number | null }> = ({
   monthAggregates = [],
   windowStart,
+  average,
 }) => {
   if (!monthAggregates.length) {
     return null;
   }
 
-  // Calculate average job_scope
-  const avgJobScope = monthAggregates.reduce((sum, m) => sum + m.job_scope, 0) / monthAggregates.length;
-  const avgPercent = (avgJobScope * 100).toFixed(1);
+  // The average comes from SSOT layer 8 (presentation.facts.job_scope_average)
+  const avgPercent = ((average ?? 0) * 100).toFixed(1);
 
   // Sort by month (ascending chronological order)
   const sorted = [...monthAggregates].sort((a, b) => {

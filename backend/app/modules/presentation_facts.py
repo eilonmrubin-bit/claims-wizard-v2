@@ -12,10 +12,11 @@ from dataclasses import asdict, is_dataclass
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from ..ssot import BlockFacts, Facts, SSOTInput, WageInputFacts
+from ..ssot import BlockFacts, Facts, SalaryRecordFacts, SSOTInput, WageInputFacts
+from .salary_conversion import DEFAULT_FULL_TIME_HOURS_BASE
 
 ZERO = Decimal(0)
-FULL_TIME_HOURS = Decimal(182)   # salary_conversion.DEFAULT_FULL_TIME_HOURS_BASE
+FULL_TIME_HOURS = DEFAULT_FULL_TIME_HOURS_BASE   # the statutory monthly hours (182)
 OT_PREMIUM = Decimal("0.25")     # the premium of the first overtime hours (overtime-calculation/SKILL.md)
 
 
@@ -167,7 +168,31 @@ def hours_facts(shifts: list, monthly_hours) -> dict[str, Decimal]:
     return out
 
 
+def salary_record_facts(pmrs: list) -> list[SalaryRecordFacts]:
+    """The figures of each period × month's "איך חושב השכר" steps on the results screen."""
+    out = []
+    for r in pmrs:
+        lengths = [(Decimal(str(h)), int(c)) for h, c in (r.pattern_day_lengths or [])]
+        total = sum(c for _, c in lengths)
+        regular = next((c for h, c in lengths if abs(h - (r.salary_day_hours or ZERO)) < Decimal("1e-6")), None)
+        g = r.net_to_gross or {}
+        typ = str(getattr(r.salary_input_type, "value", r.salary_input_type))
+        weekly = Decimal(str(g.get("weekly_hours") or 0))
+        per = Decimal(str((g.get("avg_day_hours") if typ == "daily" else g.get("avg_shift_hours")) or 0))
+        out.append(SalaryRecordFacts(
+            effective_period_id=r.effective_period_id, month=tuple(r.month), pattern_days=total,
+            regular_days=regular, regular_share=(Decimal(regular) / total) if regular and total else None,
+            weekly_units=weekly / per if per > 0 else ZERO, full_time_hours=FULL_TIME_HOURS,
+            monthly_scope=(r.salary_unit_hours or ZERO) / FULL_TIME_HOURS,
+            net_as_gross=str(getattr(r.salary_input_net_or_gross, "value", r.salary_input_net_or_gross)) == "net"
+            and r.salary_gross_amount == r.salary_input_amount))
+    return out
+
+
 def compute_facts(inp: SSOTInput, effective_periods: list, pmrs: list, month_aggregates: list,
                   shifts: list | None = None, monthly_hours=None) -> Facts:
+    scopes = [m.job_scope or ZERO for m in month_aggregates]
     return Facts(wage_inputs=wage_inputs(pmrs), blocks=blocks(inp, effective_periods, pmrs, month_aggregates),
-                 hours=hours_facts(shifts or [], monthly_hours))
+                 hours=hours_facts(shifts or [], monthly_hours),
+                 job_scope_average=sum(scopes, ZERO) / len(scopes) if scopes else None,
+                 salary_records=salary_record_facts(pmrs))

@@ -15,7 +15,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from ..ssot import ClaimSummary, LimitationResults, RightsResults, SSOTInput
-from ..ssot import CalcLine, Factor, LineGroup, Presentation
+from ..ssot import CalcLine, Factor, LimitationByRight, LineGroup, Presentation
 from .limitation import filter_period_by_window
 
 ZERO = Decimal(0)
@@ -159,6 +159,28 @@ def exact_places(x: Decimal, mult, total: Decimal, lo: int = 2, default: int = 5
     return default
 
 
+def limitation_by_right(summary: ClaimSummary, lim: LimitationResults) -> LimitationByRight:
+    out = LimitationByRight()
+    windows = lim.timeline_data.limitation_windows or lim.windows
+    for w in windows:
+        out.excluded_by_type[w.type_id] = sum((r.limitation_excluded for r in summary.per_right
+                                               if r.limitation_type == w.type_id), ZERO)
+        out.freeze_days[w.type_id] = sum(f.days for f in w.freeze_periods_applied)
+        if w.base_window_start and w.effective_window_start:
+            out.extension_days[w.type_id] = (w.base_window_start - w.effective_window_start).days
+    rows = sorted((r for r in summary.per_right if r.show and r.full_amount > 0), key=lambda r: -r.full_amount)
+    if not rows:
+        return out
+    top = rows[0].full_amount
+    for r in rows:
+        out.rows.append({"right_id": r.right_id, "claim_share": r.after_limitation / r.full_amount,
+                         "bar_share": r.full_amount / top})
+        out.total_full += r.full_amount
+        out.total_after += r.after_limitation
+    out.total_expired = out.total_full - out.total_after
+    return out
+
+
 def compute_presentation(
     input: SSOTInput,
     period_month_records: list,
@@ -224,6 +246,7 @@ def compute_presentation(
     starts = [w.effective_window_start for w in limitation_results.windows if w.effective_window_start]
     out.gross_up = gross_up_rows(period_month_records, min(starts) if starts else None)
     out.gross_up_all = gross_up_rows(period_month_records)
+    out.limitation_by_right = limitation_by_right(claim_summary, limitation_results)
     _round_for_print(out)
     return out
 

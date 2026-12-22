@@ -4,6 +4,7 @@ import { usePreferences } from '../preferences';
 import { StopOutlined, HourglassOutlined, DownOutlined, UpOutlined } from '@ant-design/icons';
 import type { ClaimSummaryRight, LimitationResults, PartialMonth } from './types';
 import { DualBarTimeline } from './limitation/DualBarTimeline';
+import { usePresentation } from './presentationContext';
 import { LimitationByRight } from './limitation/LimitationByRight';
 import { dayToDisplay, mergeWorkPeriods, toDay, type Span } from './limitation/timeline';
 import './limitation/limitation.css';
@@ -29,6 +30,7 @@ export const LimitationTimeline: React.FC<{
   extra?: React.ReactNode;
 }> = ({ limitation, rights = [], extra }) => {
   const showBase = usePreferences().prefs.show_base_limitation;
+  const byRight = usePresentation().limitation_by_right;
   const { timeline_data: td, per_right } = limitation;
   const windows = (td?.limitation_windows?.length ? td.limitation_windows : limitation.windows) ?? [];
   if (!td?.filing_date || windows.length === 0) return null;
@@ -64,12 +66,11 @@ export const LimitationTimeline: React.FC<{
     return [rule, appliesTo].filter(Boolean).map(t => `${t}.`).join(' ');
   };
 
-  const excludedFor = (typeId: string) =>
-    rights.filter(r => r.limitation_type === typeId).reduce((sum, r) => sum + r.limitation_excluded, 0);
+  const excludedFor = (typeId: string) => byRight?.excluded_by_type?.[typeId] ?? 0;
   const excludedDurationFor = (typeId: string) =>
     Object.values(per_right ?? {}).find(p => p.limitation_type_id === typeId && p.excluded_duration)?.excluded_duration?.display;
 
-  const freezeDays = (general.freeze_periods_applied ?? []).reduce((sum, f) => sum + f.days, 0);
+  const freezeDays = byRight?.freeze_days?.[general.type_id] ?? 0;
 
   return (
     <Card
