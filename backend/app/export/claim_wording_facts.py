@@ -126,3 +126,11 @@ def nothing_beyond_wage(items: str) -> str:
 SCOPE_LEAD = fixed("על בסיס היקף עבודתו זה ועל בסיס חוק שעות עבודה ומנוחה ביצע התובע",
                    f"{ADVICE}, ועל בסיס חוק שעות עבודה ומנוחה, ביצעתי")
 SCOPE_IS = fixed("עמד היקף המשרה של התובע", "עמד היקף משרתי")
+
+
+def hours_full_version(text: str) -> str:
+    """The plaintiff's full version of the hours, when the low side was entered (user, 21.12.2026)."""
+    return say(f"יצוין, כי לגרסת התובע, {text}. לצרכי התביעה חושבו זכויות התובע על הצד הנמוך, "
+               "על בסיס שעות העבודה המפורטות לעיל.",
+               f"יצוין, כי {text}. {ADVICE}, לצרכי התביעה חושבו זכויותיי על הצד הנמוך, "
+               "על בסיס שעות העבודה המפורטות לעיל.")

@@ -348,6 +348,8 @@ def _parse_claim_document(raw: Any):
         court_city=text("court_city"),
         case_number=text("case_number"),
         plaintiff_residence=text("plaintiff_residence"),
+        resident_in_israel=raw.get("resident_in_israel") if isinstance(raw.get("resident_in_israel"), bool) else None,
+        deponent_language=raw.get("deponent_language") if raw.get("deponent_language") in ("arabic", "hebrew") else None,
         job_title=text("job_title"),
         work_conditions=text("work_conditions"),
         additional_facts=text("additional_facts"),
@@ -2114,6 +2116,25 @@ def _calc_stamp() -> str:
 INTERNAL_EXPORT_ERROR = (
     "תקלה פנימית: מספר במסמך אינו תואם את החישוב, ולכן המסמך לא הופק. "
     "זו תקלה בתוכנה ולא בנתונים שהוזנו. נא לדווח עליה, והפרטים נשמרו ביומן התוכנה (log.txt).")
+
+
+@app.post("/export/affidavit")
+def export_affidavit_endpoint(payload: dict[str, Any] = Body(...)):
+    """The plaintiff's affidavit (docs/skills/affidavit): {"ssot": {...}, "options": {document,
+    verification, signed_on, language, in_israel, lawyer}}. Answers the docx file."""
+    from .export.affidavit_docx import build_affidavit_docx_checked, parse_options
+    from .hub.shared_settings import load_settings
+
+    ssot = _export_ssot(payload)  # the court documents: the regular calculation only
+    try:
+        opts = parse_options(payload.get("options"), ssot, load_settings()["office"])
+        content, problems = build_affidavit_docx_checked(ssot, opts)
+    except Exception as e:  # malformed SSOT or choices: answer in Hebrew instead of a 500
+        raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את התצהיר: {e}")
+    _refuse_mismatch("affidavit", ssot, problems)
+    return _deliver_export(
+        content, "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        payload, {}, kind=f"affidavit-{opts.document}")
 
 
 def _refuse_mismatch(kind: str, ssot: dict, problems: list) -> None:

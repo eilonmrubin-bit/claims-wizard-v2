@@ -160,7 +160,7 @@ def temp_pay_line(rate: float, amount: float) -> str:
     head = "תקופת עובד זמני (ששת החודשים הראשונים): "
     if rate <= 0:
         return head + f"{money(amount)} ₪"
-    return head + f"{pct(rate)} * {money(amount / rate)} ₪ (שכרו הרגיל בתקופה זו) = {money(amount)} ₪"
+    return head + f"{pct(rate)} * {money(amount / rate)} ₪ {WC.REGULAR_WAGE_THEN} = {money(amount)} ₪"
 
 
 def months_label_txt(months: float) -> str:
@@ -1423,8 +1423,7 @@ class Builder(PeriodSections, FrameworkSections):
         stop = ("כך למעשה ביצע התובע", "על בסיס היקף עבודתו", "[פירוט עובדתי", "הפסקת העבודה")
         x = dd.find(lambda t: t.startswith(stop), start=proto)
         anchor = x if x is not None and ptext(x).strip().startswith(stop[0]) else proto
-        sentence = (f"יצוין, כי לגרסת התובע, {text}. לצרכי התביעה חושבו זכויות התובע על הצד הנמוך, "
-                    "על בסיס שעות העבודה המפורטות לעיל.")
+        sentence = WF.hours_full_version(text)
         para = clone_para(proto, [(sentence, first_rpr(proto))])
         lvl = para.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
         if lvl is not None:
@@ -2477,7 +2476,7 @@ class Builder(PeriodSections, FrameworkSections):
                 if not barred:
                     replace_text_in_para(p, " עבודתו האחרונים", " עבודתו")
                 if months_label == "1":
-                    replace_text_in_para(p, "עבור 1 חודשי עבודתו", "עבור חודש עבודתו")
+                    replace_text_in_para(p, "1 חודשי עבודתו", WC.ONE_MONTH_OF_WORK)
                 if not ptext(p).rstrip().endswith((".", ":")):
                     plain_tail(p, ".")
         self.fix_scope_paras(body)
@@ -4138,7 +4137,7 @@ class Builder(PeriodSections, FrameworkSections):
             if t.startswith('עפ"י אישור התמ"ת, '):
                 replace_text_in_para(p, 'עפ"י אישור התמ"ת, ', "")
             elif t.startswith("עיון בריכוזי נתוני ההשתכרות של התובע מלמד כי היה זכאי"):
-                replace_text_in_para(p, "עיון בריכוזי נתוני ההשתכרות של התובע מלמד כי היה זכאי", "התובע היה זכאי")
+                replace_text_in_para(p, "עיון בריכוזי נתוני ההשתכרות של התובע מלמד כי היה זכאי", WC.WAS_ENTITLED)
             elif t.startswith("עיון בטבלת ריכוז הנתונים של התובע מעלה כי במהלך תקופת עבודתו והפרישה"):
                 replace_text_in_para(p, "עיון בטבלת ריכוז הנתונים של התובע מעלה כי במהלך תקופת עבודתו והפרישה",
                                      "במהלך תקופת עבודתו הפרישה")
@@ -4149,7 +4148,9 @@ class Builder(PeriodSections, FrameworkSections):
                 if m:
                     replace_text_in_para(p, m.group(0), "")
 
-    def build(self) -> bytes:
+    def compose(self) -> list:
+        """The document's paragraphs and numbers, shared by the claim and the affidavit
+        (affidavit_docx.py): everything up to the references, the names and the grammar."""
         self.header()
         self.facts()
         self.overtime()
@@ -4167,18 +4168,18 @@ class Builder(PeriodSections, FrameworkSections):
         self.move_dismissal_last()
         self.move_framework()
         parties = claim_defendants.defendants(self.c.inp)
-        several = len(parties) > 1
-        if several:
+        if len(parties) > 1:
             claim_defendants.insert_roles(self, parties)
         self.merge_single_totals()
         self.interest_lines()
         self.appendix_refs()
         self.delay_lines()
-        if several:  # different defendants in different periods (user, 15.12.2026)
+        if len(parties) > 1:  # different defendants in different periods (user, 15.12.2026)
             claim_split.insert_lines(self, parties)
-        self.summary()
-        self.refs = claim_xrefs.Refs(self.doc)
-        self.cross_refs()
+        return parties
+
+    def fit_wording(self) -> None:
+        """The headings and sentences that follow the case (shared with the affidavit)."""
         if self.c.industry != "construction":  # the office's heading outside construction (user, 11.12.2026)
             h = self.doc.starts("הפרשה לקרן פנסיה")
             if h is not None:
@@ -4193,6 +4194,14 @@ class Builder(PeriodSections, FrameworkSections):
         self.payslip_remarks()
         self.period_names()
         self.fit_facts()
+
+    def build(self) -> bytes:
+        parties = self.compose()
+        several = len(parties) > 1
+        self.summary()
+        self.refs = claim_xrefs.Refs(self.doc)
+        self.cross_refs()
+        self.fit_wording()
         fix_style(self.doc.root, self.c.termination == "fired")
         tidy_punctuation(self.doc.root)
         if several:
@@ -4211,6 +4220,11 @@ class Builder(PeriodSections, FrameworkSections):
         claim_xrefs.apply(self)  # every back-reference by substance (user, 21.12.2026)
         emphasize_appendix_refs(self.doc.root)
         highlight_placeholders(self.doc.root)
+        return self.package()
+
+    def package(self, numbering: Callable[[bytes], bytes] | None = None) -> bytes:
+        """The Word file: the template's parts with this document. numbering: a last change to
+        the list levels (the affidavit's indents)."""
         out = io.BytesIO()
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
             for item in self.zin.infolist():
@@ -4224,6 +4238,8 @@ class Builder(PeriodSections, FrameworkSections):
                     data = david_fonts(data, numbering=item.filename == "word/numbering.xml")
                 if item.filename == "word/numbering.xml":
                     data = align_roman(data)
+                    if numbering is not None:
+                        data = numbering(data)
                 zout.writestr(item, data)
         return out.getvalue()
 

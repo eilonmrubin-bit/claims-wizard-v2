@@ -15,6 +15,9 @@ THEREFORE = fixed("לפיכך, זכאי התובע", f"לפיכך, ו{ADVICE}, �
 ALSO_BY_ORDER = fixed("בנוסף, בהתאם לצו ההרחבה זכאי התובע", f"בנוסף, {ADVICE} ולצו ההרחבה, אני זכאי")
 ALSO_BY_SECTION_9 = fixed("בנוסף, בהתאם לסעיף 9 לצו ההרחבה זכאי התובע",
                           f"בנוסף, {ADVICE} ולסעיף 9 לצו ההרחבה, אני זכאי")
+WAS_ENTITLED = fixed("התובע היה זכאי", f"{ADVICE}, הייתי זכאי")
+ONE_MONTH_OF_WORK = fixed("חודש עבודתו", "חודש עבודתי")
+REGULAR_WAGE_THEN = fixed("(שכרו הרגיל בתקופה זו)", "(שכרי הרגיל בתקופה זו)")
 PAID_BY_DEFENDANT = fixed("ששילמה הנתבעת", "ששילמה לי הנתבעת")
 FICTITIOUS_COMPONENT = fixed("(למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)", "(למרות שרשמה רכיב זה בתלושי השכר)")
 
@@ -118,6 +121,9 @@ def paid_to_training_fund(amount: str) -> str:
 
 # ---------------------------------------------------------------- recreation, vacation, holidays
 def seniority_at_end(years: str) -> str:
+    # with no work permit the claim leaves the opening words out (claim_docx.fit_facts)
+    say(f"במועד סיום עבודתו בשירות הנתבעת היה התובע בעל ותק של {years} שנים בענף הבניה.",
+        f"במועד סיום עבודתי בשירות הנתבעת הייתי בעל ותק של {years} שנים בענף הבניה.")
     return say(f'עפ"י אישור התמ"ת, במועד סיום עבודתו בשירות הנתבעת היה התובע בעל ותק של {years} שנים בענף הבניה.',
                f'עפ"י אישור התמ"ת, במועד סיום עבודתי בשירות הנתבעת הייתי בעל ותק של {years} שנים בענף הבניה.')
 
@@ -161,7 +167,7 @@ HOLIDAYS_CHECKED = fixed(
 def holiday_years(years: str) -> str:
     """years: "1" / "3.5": "במהלך 3.5 שנות עבודתו בשירות הנתבעת"."""
     span = "שנת" if years == "1" else f"{years} שנות"
-    return say(f"במהלך {span} עבודתו בשירות הנתבעת", f"במהלך {span} עבודתי בשירות הנתבעת")
+    return say(f"במהלך {span} עבודתו בשירות הנתבעת", f"{ADVICE}, במהלך {span} עבודתי בשירות הנתבעת")
 
 
 # ---------------------------------------------------------------- travel, lodging, seniority, allowances

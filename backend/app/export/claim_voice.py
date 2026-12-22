@@ -29,6 +29,12 @@ def _plain(text: str) -> str:
     return _MARKS.sub("", text).strip()
 
 
+def _pair(claim: str, affidavit: str) -> tuple[str, str]:
+    """Without the full stop both end with: the claim may go on after it ("בתוספת ריבית")."""
+    a, b = _plain(claim), _plain(affidavit)
+    return (a[:-1], b[:-1]) if a.endswith(".") and b.endswith(".") else (a, b)
+
+
 def start() -> None:
     """A new document: forget the sentences of the one before."""
     _noted.set({})
@@ -38,12 +44,14 @@ def say(claim: str, affidavit: str) -> str:
     """The claim's sentence (or part of one), noting how the affidavit says it."""
     noted = _noted.get()
     if noted is not None:
-        noted[_plain(claim)] = _plain(affidavit)
+        a, b = _pair(claim, affidavit)
+        noted[a] = b
     return claim
 
 
 def fixed(claim: str, affidavit: str) -> str:
-    _FIXED[_plain(claim)] = _plain(affidavit)
+    a, b = _pair(claim, affidavit)
+    _FIXED[a] = b
     return claim
 
 

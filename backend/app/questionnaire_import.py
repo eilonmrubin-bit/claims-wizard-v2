@@ -355,6 +355,9 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
     # --- documents, lodging, money ---
     if _text(a, "residence"):
         claim["plaintiff_residence"] = a["residence"].strip()
+    # the affidavit's opening (affidavit skill §2): the deponent's language
+    if isinstance(a.get("speaks_hebrew"), bool):
+        claim["deponent_language"] = "hebrew" if a["speaks_hebrew"] else "arabic"
     if _text(a, "job_title"):
         claim["job_title"] = a["job_title"].strip()
     if a.get("work_permit") in PERMITS:

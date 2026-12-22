@@ -158,6 +158,26 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
             <Input value={doc.plaintiff_residence || ''} onChange={setText('plaintiff_residence')} placeholder="יישוב" className="bidi-auto" />
           </Form.Item>
         </Col>
+        <Col span={6}>
+          <Form.Item label={<HelpLabel text="תושב ישראל" help={fieldHelp.claimResidentInIsrael} />}>
+            <Radio.Group
+              value={doc.resident_in_israel}
+              onChange={(e) => updateNestedField('claim_document', 'resident_in_israel', e.target.value)}
+              optionType="button"
+              options={[{ value: true, label: 'כן' }, { value: false, label: 'לא' }]}
+            />
+          </Form.Item>
+        </Col>
+        <Col span={6}>
+          <Form.Item label={<HelpLabel text="שפת העובד" help={fieldHelp.claimDeponentLanguage} />}>
+            <Radio.Group
+              value={doc.deponent_language}
+              onChange={(e) => updateNestedField('claim_document', 'deponent_language', e.target.value)}
+              optionType="button"
+              options={[{ value: 'arabic', label: 'ערבית' }, { value: 'hebrew', label: 'עברית' }]}
+            />
+          </Form.Item>
+        </Col>
       </Row>
       <Typography.Text strong>
         <HelpLabel text="עובדות" help={{ title: 'עובדות', body: 'העובדות נכנסות לכתב התביעה לפי הסדר שכאן. עובדה שלא מולאה מסומנת בכתב התביעה בצהוב.', guide: 'claim-facts' }} />
