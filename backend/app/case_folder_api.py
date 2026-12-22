@@ -64,6 +64,26 @@ def post_case_unlock(case_id: str) -> dict[str, bool]:
     return {"released": True}
 
 
+class ComputerNameRequest(BaseModel):
+    """None/empty = the computer's Windows name."""
+    name: str | None = None
+
+
+@router.get("/cases/computer-name")
+def get_computer_name() -> dict[str, str]:
+    return case_locks.name_settings()
+
+
+@router.put("/cases/computer-name")
+def put_computer_name(request: ComputerNameRequest) -> dict[str, str]:
+    try:
+        return case_locks.set_computer_name(request.name)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except OSError:
+        raise HTTPException(status_code=503, detail="שמירת שם המחשב נכשלה.")
+
+
 @router.get("/cases/versions")
 def get_case_versions() -> dict[str, Any]:
     """Clients kept in two versions after a sync, with the computer each was written on."""

@@ -1,6 +1,7 @@
 /** Settings › רשת: the connection to the office's shared folder, and the sync (upload only). */
 import { useEffect, useState } from 'react';
 import { Button, Spin } from 'antd';
+import ComputerNameRow from './ComputerNameRow';
 import OfficeFolderDialog from './OfficeFolderDialog';
 import SyncButton from './SyncButton';
 import { CONNECTION_TEXT, fetchSyncSettings, lastSyncText } from './officeSync';
@@ -43,6 +44,7 @@ export default function NetworkSettings({ Row }: {
       >
         <Button onClick={recheck} disabled={!status}>בדיקה</Button>
       </Row>
+      <ComputerNameRow Row={Row} />
       {settings && !settings.available && (
         <Row
           title="תיקיית המשרד"
@@ -63,7 +65,7 @@ export default function NetworkSettings({ Row }: {
           </Row>
           <Row
             title="סנכרון לקוחות"
-            help="מעלה לתיקיית המשרד את הלקוחות החדשים ואת הלקוחות שהשתנו בנייד. הסנכרון רק מעלה: הלקוחות שבנייד לא משתנים ולא נמחקים. כשלקוח מוחלף במשרד, הגרסה הקודמת שלו נשמרת בתיקייה גרסאות קודמות."
+            help="מעלה לתיקיית המשרד את הלקוחות החדשים ואת הלקוחות שהשתנו במחשב הזה. הסנכרון רק מעלה: הלקוחות שבמחשב הזה לא משתנים ולא נמחקים. כשלקוח מוחלף במשרד, הגרסה הקודמת שלו נשמרת בתיקייה גרסאות קודמות."
             value={lastSyncText(settings)}
           >
             <SyncButton primary disabled={status !== 'connected'} onDone={load} />

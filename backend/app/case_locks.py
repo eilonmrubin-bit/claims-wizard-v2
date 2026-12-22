@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from . import cases
+from .hub.jsonfile import write_json
 
 SESSION_ID = uuid.uuid4().hex
 LOCKS_DIRNAME = ".locks"
@@ -27,8 +28,41 @@ STALE_SECONDS = 180
 _current: str | None = None
 
 
-def computer_name() -> str:
+# The name chosen for this computer in Settings › רשת, instead of its Windows name (user, 22.12.2026)
+NAME_FILE = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ClaimsWizard" / "computer_name.json"
+NAME_MAX = 30
+
+
+def _windows_name() -> str:
     return os.environ.get("COMPUTERNAME") or socket.gethostname() or "מחשב אחר"
+
+
+def _chosen_name() -> str:
+    data = _read(NAME_FILE)
+    return _clean_name(data.get("name")) if data else ""
+
+
+def _clean_name(name: Any) -> str:
+    text = name if isinstance(name, str) else ""
+    return " ".join("".join(c if c.isprintable() else " " for c in text).split())
+
+
+def computer_name() -> str:
+    """How this computer is called in the program: on saved clients, locks and versions."""
+    return _chosen_name() or _windows_name()
+
+
+def name_settings() -> dict[str, str]:
+    return {"name": computer_name(), "windows_name": _windows_name()}
+
+
+def set_computer_name(name: str | None) -> dict[str, str]:
+    """Empty = back to the Windows name. Clients already saved keep the name they were saved with."""
+    text = _clean_name(name)
+    if len(text) > NAME_MAX:
+        raise ValueError(f"שם המחשב יכול להכיל עד {NAME_MAX} תווים.")
+    write_json(NAME_FILE, {"name": text})
+    return name_settings()
 
 
 def _lock_path(case_id: str) -> Path:

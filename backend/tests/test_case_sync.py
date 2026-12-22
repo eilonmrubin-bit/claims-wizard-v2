@@ -6,7 +6,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from app import case_folder, case_sync, case_versions, cases, matters
+from app import case_folder, case_locks, case_sync, case_versions, cases, matters
 from app.main import app
 
 
@@ -19,6 +19,7 @@ def setup(tmp_path, monkeypatch):
     monkeypatch.setattr(case_folder, "DEFAULT_DIR", laptop)
     monkeypatch.setattr(cases, "CASES_DIR", laptop)
     monkeypatch.setattr(case_sync, "STATE_FILE", tmp_path / "sync_state.json")
+    monkeypatch.setattr(case_locks, "NAME_FILE", tmp_path / "computer_name.json")
     case_sync.set_main(str(main))
     return laptop, main
 
@@ -224,6 +225,23 @@ def test_connection_status(setup, tmp_path, monkeypatch):
     assert case_sync.status()["status"] == "disconnected"  # a folder that doesn't answer
     case_sync.set_main(None)
     assert case_sync.status()["status"] == "not_set"
+
+
+def test_chosen_computer_name_is_used_everywhere(setup, monkeypatch):
+    laptop, main = setup
+    client = TestClient(app)
+    monkeypatch.setenv("COMPUTERNAME", "DESKTOP-7Q2")
+    assert client.get("/cases/computer-name").json() == {"name": "DESKTOP-7Q2", "windows_name": "DESKTOP-7Q2"}
+    assert client.put("/cases/computer-name", json={"name": "  הנייד \n של אילון "}).json()["name"] == "הנייד של אילון"
+    assert client.put("/cases/computer-name", json={"name": "x" * 31}).status_code == 422
+    cases.save_case("a1", _inp("אחמד"))
+    case_sync.apply()
+    cases.save_case("a1", _inp("אחמד", 2))
+    _main_edit(main, "a1", "אחמד", 5)
+    assert case_sync.preview()["computer"] == "הנייד של אילון"
+    case_sync.apply({"a1": "both"})
+    assert {c["computer"] for c in case_versions.list_groups(main)[0]["clients"]} == {"הנייד של אילון", "OFFICE"}
+    assert client.put("/cases/computer-name", json={"name": ""}).json()["name"] == "DESKTOP-7Q2"
 
 
 def test_own_folder_is_refused(setup):

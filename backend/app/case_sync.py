@@ -256,6 +256,7 @@ def preview() -> dict[str, Any]:
     items = _plan(office, synced)
     return {
         "main": str(office),
+        "computer": case_locks.computer_name(),
         "items": [{k: v for k, v in i.items() if k != "there"} for i in items if i["status"] != "same"],
         "unchanged": sum(1 for i in items if i["status"] == "same"),
     }
@@ -321,7 +322,8 @@ def _upload_copy(office: Path, case_id: str, data: dict[str, Any]) -> bool:
     try:
         # Grouped before the file appears: a client listed there without a file is not shown
         case_folder.group_with(office / "matters.json", case_id, copy_id, case_name or worker or "")
-        case_versions.record(office, case_id, original, copy_id, data)
+        case_versions.record(office, case_id, original, copy_id,
+                             {**data, "last_modified_by": case_locks.computer_name()})
         os.replace(tmp, target)
     finally:
         tmp.unlink(missing_ok=True)
@@ -353,7 +355,7 @@ def _apply(choices: dict[str, str]) -> dict[str, Any]:
                 write_json(STATE_FILE, state)
             elif outcome != "same":
                 left.append({"case_id": item["case_id"], "name": item["name"], "status": outcome,
-                             "computer": item.get("computer")})
+                             "computer": item.get("computer"), "main_by": item.get("main_by")})
     except OSError as e:
         raise SyncError(
             f"הסנכרון נעצר באמצע. עד העצירה הועלו {sum(done.values())} לקוחות, ושום דבר לא אבד. "
@@ -362,7 +364,8 @@ def _apply(choices: dict[str, str]) -> dict[str, Any]:
     state["last_sync"] = datetime.now().isoformat(timespec="seconds")
     state["last_result"] = {"uploaded": sum(done.values()), "left": len(left)}
     write_json(STATE_FILE, state)
-    return {**done, "uploaded": sum(done.values()), "left": left, "matters_unreadable": not matters_ok}
+    return {**done, "uploaded": sum(done.values()), "left": left,
+            "computer": case_locks.computer_name(), "matters_unreadable": not matters_ok}
 
 
 def _sync_client(office: Path, item: dict[str, Any], choice: str | None, synced: dict[str, str]) -> str:

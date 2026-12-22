@@ -17,6 +17,7 @@ interface SyncItem {
 }
 
 interface SyncResult {
+  computer: string;
   uploaded: number;
   left: SyncItem[];
   matters_unreadable: boolean;
@@ -27,15 +28,19 @@ type Choice = 'both' | 'laptop';
 const uploadedText = (n: number) =>
   n === 0 ? 'לא היו לקוחות להעלות.' : n === 1 ? 'לקוח אחד הועלה לתיקיית המשרד.' : `${n} לקוחות הועלו לתיקיית המשרד.`;
 
-/** Why a client was left as it is, for the summary */
-function reason(i: SyncItem) {
+/** The version in the office folder: the computer that saved it, when it is another known one */
+const officeSide = (i: SyncItem, here: string) =>
+  i.main_by && i.main_by !== here ? <>במחשב <bdi>{i.main_by}</bdi></> : <>בתיקיית המשרד</>;
+
+/** Why a client was left as it is, for the summary. here: this computer's name */
+function reason(i: SyncItem, here: string) {
   switch (i.status) {
     case 'locked': return <>פתוח כרגע לעריכה במחשב <bdi>{i.computer}</bdi>. הוא יועלה בסנכרון הבא.</>;
-    case 'office_newer': return 'במשרד יש גרסה חדשה יותר. הגרסה שבנייד לא השתנתה.';
-    case 'deleted': return 'נמחק במשרד אחרי הסנכרון הקודם, ולכן לא הועלה שוב. הוא עדיין שמור בנייד.';
-    case 'office_unreadable': return 'הקובץ שבמשרד פגום, ולכן לא הוחלף. הגרסה שבנייד שמורה.';
-    case 'laptop_unreadable': return 'הקובץ שבנייד פגום, ולכן לא הועלה.';
-    default: return 'השתנה גם בנייד וגם במשרד, ולא הועלה הפעם.';
+    case 'office_newer': return <>הגרסה שנשמרה {officeSide(i, here)} חדשה יותר. הגרסה שבמחשב <bdi>{here}</bdi> לא השתנתה.</>;
+    case 'deleted': return <>נמחק מתיקיית המשרד אחרי הסנכרון הקודם, ולכן לא הועלה שוב. הוא עדיין שמור במחשב <bdi>{here}</bdi>.</>;
+    case 'office_unreadable': return <>הקובץ שבתיקיית המשרד פגום, ולכן לא הוחלף. הגרסה שבמחשב <bdi>{here}</bdi> שמורה.</>;
+    case 'laptop_unreadable': return <>הקובץ שבמחשב <bdi>{here}</bdi> פגום, ולכן לא הועלה.</>;
+    default: return <>השתנה גם במחשב <bdi>{here}</bdi> וגם {officeSide(i, here)}, ולא הועלה הפעם.</>;
   }
 }
 
@@ -55,6 +60,7 @@ async function post(url: string, body?: unknown) {
 export default function SyncButton({ onDone, disabled, primary }: { onDone: () => void; disabled?: boolean; primary?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [conflicts, setConflicts] = useState<SyncItem[] | null>(null);
+  const [here, setHere] = useState('');
   const [choices, setChoices] = useState<Record<string, Choice>>({});
 
   const failed = (e: unknown) =>
@@ -77,9 +83,9 @@ export default function SyncButton({ onDone, disabled, primary }: { onDone: () =
             <div className="sync-summary">
               <p>{uploadedText(result.uploaded)}</p>
               {result.left.map((i) => (
-                <div key={i.case_id} className="sync-item"><b><bdi>{i.name}</bdi></b><div>{reason(i)}</div></div>
+                <div key={i.case_id} className="sync-item"><b><bdi>{i.name}</bdi></b><div>{reason(i, result.computer)}</div></div>
               ))}
-              {result.matters_unreadable && <p>הקובץ שבו שמור השיוך של הלקוחות לתיקים במשרד פגום, ולכן השיוך לא עודכן.</p>}
+              {result.matters_unreadable && <p>הקובץ שבו שמור השיוך של הלקוחות לתיקים בתיקיית המשרד פגום, ולכן השיוך לא עודכן.</p>}
             </div>
           ),
         });
@@ -100,6 +106,7 @@ export default function SyncButton({ onDone, disabled, primary }: { onDone: () =
       const found = ((data.items ?? []) as SyncItem[]).filter((i) => i.status === 'conflict');
       if (found.length) {
         setChoices(Object.fromEntries(found.map((i) => [i.case_id, 'both' as Choice])));
+        setHere(data.computer ?? '');
         setConflicts(found);
         setBusy(false);
         return;
@@ -130,19 +137,16 @@ export default function SyncButton({ onDone, disabled, primary }: { onDone: () =
         {conflicts?.map((i) => (
           <div key={i.case_id} className="sync-item">
             <b><bdi>{i.name}</bdi></b>
-            <div>הלקוח השתנה גם בנייד וגם במשרד.</div>
-            <div>
-              בנייד נשמר ב-<bdi>{formatWhen(i.laptop_modified)}</bdi>.
-              {i.main_modified && <> במשרד נשמר ב-<bdi>{formatWhen(i.main_modified)}</bdi>
-                {i.main_by && <>, במחשב <bdi>{i.main_by}</bdi></>}.</>}
-            </div>
+            <div>הלקוח השתנה גם במחשב <bdi>{here}</bdi> וגם {officeSide(i, here)}.</div>
+            <div>במחשב <bdi>{here}</bdi> נשמר ב-<bdi>{formatWhen(i.laptop_modified)}</bdi>.</div>
+            {i.main_modified && <div>{officeSide(i, here)} נשמר ב-<bdi>{formatWhen(i.main_modified)}</bdi>.</div>}
             <Radio.Group
               value={choices[i.case_id]}
               onChange={(e) => setChoices((c) => ({ ...c, [i.case_id]: e.target.value }))}
             >
               <Space direction="vertical">
                 <Radio value="both">לשמור את שתי הגרסאות</Radio>
-                <Radio value="laptop">להחליף את הגרסה שבמשרד (הקודמת תישמר בתיקייה "גרסאות קודמות")</Radio>
+                <Radio value="laptop">להחליף את הגרסה שנשמרה {officeSide(i, here)} (היא תישמר בתיקייה "גרסאות קודמות")</Radio>
               </Space>
             </Radio.Group>
           </div>
