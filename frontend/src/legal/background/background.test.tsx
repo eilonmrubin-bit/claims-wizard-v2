@@ -1,11 +1,14 @@
 /** The normative background library (user, 15.12.2026). */
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { GUIDE_CHAPTERS } from '../../guide/guideContent';
 import { guideAnchor } from '../../guide/anchors';
 import { fieldHelp, sectionHelp } from '../../helpTexts';
 import { LEGAL_TOPICS } from '../sources';
 import type { LegalTopicId } from '../sources';
+import { LEGAL_TEXT } from '../legalText';
 import { legalSourceHelp } from '../legalHelp';
 import { BACKGROUND_GROUP, backgroundChapterId } from './topics';
 
@@ -51,7 +54,7 @@ describe('library sections', () => {
     const all = BACKGROUND_SECTIONS.flatMap((s) => s.topics);
     expect(new Set(all).size).toBe(all.length);
     const { EXTRA_TOPICS } = await import('./topics');
-    expect(new Set(all)).toEqual(new Set([...Object.keys(LEGAL_TOPICS), ...Object.keys(EXTRA_TOPICS)]));
+    expect(new Set(all)).toEqual(new Set([...Object.keys(LEGAL_TOPICS), ...EXTRA_TOPICS]));
   });
 
   it('every subject of the claim has case law or sources in its tab (user, 21.12.2026)', async () => {
@@ -63,15 +66,18 @@ describe('library sections', () => {
 
   it('the rulings checked while the skills were built are in the library', () => {
     const html = markup;
-    for (const ruling of ['547/06', '5601-03-18', '38313-03-18', '122/03', '25181-03-19', '52022-11-24',
+    for (const ruling of ['547/06', '300175/97', '38313-03-18', '122/03', '25181-03-19', '52022-11-24',
       '26706-05-11', '1697-07-12', '11521-02-22', '731/07', '402/07', '43694-12-11', '26ב', '20880-07-20', '10940-10-15']) {
       expect(html, ruling).toContain(ruling);
     }
   });
 
-  it('every ruling in the citation list is cited somewhere', async () => {
-    const { CASES } = await import('./cases');
-    const text = markup.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
-    for (const [k, v] of Object.entries(CASES)) expect(text, k).toContain(v);
+  it('every ruling in the citation list is cited somewhere', () => {
+    const file = readFileSync(resolve(__dirname, '../../../../docs/legal/LEGAL_TEXT.md'), 'utf8');
+    for (const k of Object.keys(LEGAL_TEXT.names).filter((x) => x.startsWith('case.'))) expect(file, k).toContain(`{${k}}`);
+  });
+
+  it('no file mark is left in the text the guide shows', () => {
+    for (const mark of ['{case.', '{law.', '{order.', '[מקור', '**']) expect(markup, mark).not.toContain(mark);
   });
 });

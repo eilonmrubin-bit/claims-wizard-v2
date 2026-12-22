@@ -11,7 +11,7 @@ from fastapi import APIRouter, Body, HTTPException
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, Response
 
-from .. import __version__, winpaths
+from .. import __version__, cases, drive_clients, winpaths
 from ..calc_fingerprint import calc_stamp
 from ..pipeline import run_full_pipeline
 from ..required_inputs import missing_required
@@ -97,6 +97,30 @@ def export_show_endpoint(payload: dict[str, Any] = Body(...)) -> dict:
     if path is None:
         raise HTTPException(status_code=404, detail="הקובץ לא נמצא בתיקייה.")
     return {"shown": winpaths.show_in_explorer(path)}
+
+
+@router.get("/export/drive")
+def export_drive_endpoint() -> dict:
+    """Whether the client folders in Drive are on this computer (the "שמור בדרייב" button)."""
+    return {"available": drive_clients.root() is not None}
+
+
+@router.post("/export/drive")
+def export_drive_save_endpoint(payload: dict[str, Any] = Body(...)) -> dict:
+    """Copy an exported file to the client's folder in Drive (drive_clients.py)."""
+    path = _saved_export(str(payload.get("file_name") or ""))
+    if path is None:
+        raise HTTPException(status_code=404, detail="הקובץ לא נמצא בתיקייה מסמכים › אשף התביעות. יש להפיק אותו קודם.")
+    case_id = str(payload.get("case_id") or "")
+    loaded = cases.load_case(case_id) if case_id else None
+    if loaded is None or not loaded.success:
+        raise HTTPException(status_code=400, detail="כדי לשמור בדרייב צריך לשמור קודם את הלקוח.")
+    try:
+        return drive_clients.save(path, case_id, loaded.input or {})
+    except drive_clients.DriveError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except OSError:
+        raise HTTPException(status_code=500, detail="השמירה בדרייב נכשלה. יש לבדוק ש-Google Drive פועל.")
 
 
 INTERNAL_EXPORT_ERROR = (

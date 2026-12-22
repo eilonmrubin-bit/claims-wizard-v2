@@ -1,13 +1,14 @@
 /**
  * "הצג בתיקייה": shown once the exported file exists in Documents\אשף התביעות (Windows program),
- * opens Explorer with the file selected.
+ * opens Explorer with the file selected. Next to it, "שמור בדרייב" (DriveSaveButton) for a saved client.
  */
 import { useEffect, useState } from 'react';
 import { Button, message } from 'antd';
 import { FolderOpenOutlined } from '@ant-design/icons';
 import { EXPORT_SAVED } from './exportDelivery';
+import { DriveSaveButton } from './DriveSaveButton';
 
-export const ShowInFolderButton: React.FC<{ fileName: string }> = ({ fileName }) => {
+export const ShowInFolderButton: React.FC<{ fileName: string; caseId?: string | null }> = ({ fileName, caseId }) => {
   const [saved, setSaved] = useState<string | null>(null);
 
   useEffect(() => {
@@ -39,5 +40,10 @@ export const ShowInFolderButton: React.FC<{ fileName: string }> = ({ fileName })
     }
   };
 
-  return <Button icon={<FolderOpenOutlined />} onClick={show}>הצג בתיקייה</Button>;
+  return (
+    <>
+      <Button icon={<FolderOpenOutlined />} onClick={show}>הצג בתיקייה</Button>
+      {caseId && <DriveSaveButton fileName={saved} caseId={caseId} />}
+    </>
+  );
 };

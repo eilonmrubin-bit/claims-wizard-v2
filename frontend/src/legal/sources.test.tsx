@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LEGAL_TOPICS, sourcesFor } from './sources';
 import type { LegalTopicId } from './sources';
+import { LEGAL_TEXT, parseLegalText } from './legalText';
 import { legalSourceHelp } from './legalHelp';
 import { GUIDE_CHAPTERS } from '../guide/guideContent';
 import { guideAnchor } from '../guide/anchors';
@@ -14,6 +15,17 @@ const industries = new Set(Object.keys(settings.severance_config.industries));
 const topics = Object.keys(LEGAL_TOPICS) as LegalTopicId[];
 
 describe('legal sources', () => {
+  it('the topics of LEGAL_TEXT.md with rules are the results sections, and none is missing', () => {
+    const withRules = Object.entries(LEGAL_TEXT.topics)
+      .filter(([, t]) => t.general.length || t.byIndustry).map(([id]) => id);
+    expect(new Set(withRules)).toEqual(new Set(topics));
+  });
+
+  it('a broken legal-text file is refused, not shown with a gap', () => {
+    expect(() => parseLegalText('# נושא: x | y\n\n## כללים: כללי\n\n- [a] כלל\n  מקור: {law.nope}')).toThrow('law.nope');
+    expect(() => parseLegalText('# נושא: x | y\n\n## כותרת אחרת')).toThrow('unknown heading');
+  });
+
   it('the guide holds the "legal-sources" topic', () => {
     const markup = renderToStaticMarkup(
       <>{GUIDE_CHAPTERS.map((c) => <section key={c.id} id={guideAnchor(c.id)}>{c.body}</section>)}</>,
