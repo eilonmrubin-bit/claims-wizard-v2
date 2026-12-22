@@ -23,6 +23,15 @@ def _empty(value: Any) -> bool:
     return value is not False and not value
 
 
+def _implausible(question: str, value: Any) -> bool:
+    """A value the import would drop (cut off while typing): it must not close the item."""
+    if question == "birth_year":
+        return not 1900 < value < 2100
+    if question == "salary_amount":
+        return value <= 0
+    return by_id()[question]["type"] == "month" and not "1950" < value[:4] < "2100"
+
+
 def _get(target: Any, path: tuple) -> Any:
     for k in path:
         target = target.get(k) if isinstance(target, dict) else None
@@ -44,6 +53,8 @@ def enter(client: dict[str, Any], question: str, value: Any) -> dict[str, Any]:
         value = value.strip()
     if question not in check_answers({question: value})[0]:
         raise InboxError("התשובה חסרה או אינה בסוג הנכון.")
+    if _implausible(question, value):
+        raise InboxError("הערך לא סביר ולא הוכנס לטופס. לבדוק ולתקן.")
     base = snap["data"]
     entered = {**base, "a": {**(base.get("a") or {}), question: copy.deepcopy(value)},
                "missing": [q for q in base.get("missing") or [] if q != question]}

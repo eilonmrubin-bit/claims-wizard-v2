@@ -240,7 +240,7 @@ def _segment(row):
 
 
 
-# The normative sources of the notes column, by name only (as in the legal-source map, sources.ts)
+# The normative sources of the notes column, by name only (as in docs/legal/LEGAL_TEXT.md)
 SRC_MONTHLY_TAX = ("תקנה 3(א) לתקנות מס הכנסה (ניכוי ממשכורת ומשכר עבודה), התשנ\"ג-1993, ותוספת א' לתקנות; "
                    "סעיפים 121 ו-121ב לפקודת מס הכנסה")
 SRC_PENSION_CREDIT = "סעיף 45א לפקודת מס הכנסה"

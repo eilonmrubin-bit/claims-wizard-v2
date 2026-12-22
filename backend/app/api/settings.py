@@ -1,14 +1,13 @@
 """Program settings, the weekly code backup, updates, and the fixed values page."""
 
 import os
-import subprocess
 import sys
 from dataclasses import asdict
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Body, HTTPException
 
-from .. import __version__, case_folder, cases, source_backup, updates
+from .. import __version__, case_folder, cases, updates
 from ..preferences import load_preferences, reset_preferences, save_preferences
 from ..reference import build_reference
 
@@ -52,76 +51,6 @@ def post_open_cases_folder() -> dict:
         raise HTTPException(status_code=501, detail="האפשרות זמינה רק בתוכנה המותקנת ב-Windows.")
     cases.ensure_cases_dir()
     os.startfile(cases.CASES_DIR)  # type: ignore[attr-defined]
-    return {"opened": True}
-
-
-# ---------------------------------------------------------------------------
-# Weekly backup of the program's code and skills (see source_backup.py)
-# ---------------------------------------------------------------------------
-
-@router.get("/source-backup")
-def get_source_backup() -> dict:
-    return source_backup.status()
-
-
-@router.post("/source-backup/run")
-def post_source_backup_run() -> dict:
-    try:
-        return source_backup.run_backup()
-    except source_backup.BackupError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
-
-
-@router.put("/source-backup/folder")
-def put_source_backup_folder(body: dict = Body(...)) -> dict:
-    try:
-        return source_backup.set_folder(body.get("path"))
-    except source_backup.BackupError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-
-
-_PICK_BACKUP_FOLDER = (
-    "[Console]::OutputEncoding = [Text.Encoding]::UTF8;"
-    "Add-Type -AssemblyName System.Windows.Forms;"
-    "$d = New-Object System.Windows.Forms.FolderBrowserDialog;"
-    "$d.Description = 'בחירת תיקייה לגיבוי קוד התוכנה';"
-    "$d.ShowNewFolderButton = $true;"
-    "$o = New-Object System.Windows.Forms.Form -Property @{TopMost=$true};"
-    "if ($d.ShowDialog($o) -eq 'OK') { [Console]::Out.Write($d.SelectedPath) }"
-)
-
-
-@router.post("/source-backup/pick-folder")
-def post_source_backup_pick_folder() -> dict:
-    """Show the Windows folder dialog; save and return the chosen folder (unchanged when cancelled)."""
-    if sys.platform != "win32":
-        raise HTTPException(status_code=501, detail="בחירה מתיבת דו-שיח זמינה רק ב-Windows.")
-    try:
-        out = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-Command", _PICK_BACKUP_FOLDER],
-            capture_output=True, timeout=600, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        raise HTTPException(status_code=500, detail="פתיחת תיבת הבחירה נכשלה.")
-    path = out.stdout.decode("utf-8", errors="replace").strip()
-    if not path:
-        return source_backup.status()
-    try:
-        return source_backup.set_folder(path)
-    except source_backup.BackupError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-
-
-@router.post("/source-backup/open-folder")
-def post_source_backup_open_folder() -> dict:
-    if sys.platform != "win32":
-        raise HTTPException(status_code=501, detail="האפשרות זמינה רק בתוכנה המותקנת ב-Windows.")
-    folder = source_backup.backup_folder()
-    if folder == source_backup.default_folder():
-        folder.mkdir(parents=True, exist_ok=True)
-    if not folder.is_dir():
-        raise HTTPException(status_code=404, detail="תיקיית הגיבוי לא נמצאה.")
-    os.startfile(str(folder))  # type: ignore[attr-defined]
     return {"opened": True}
 
 

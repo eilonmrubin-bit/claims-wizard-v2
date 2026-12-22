@@ -7,8 +7,8 @@ build_exe.bat and .github/workflows/release.yml), built without a console window
 
 Also: opens a case file given on the command line (double-click on a .ashaf file),
 registers that file type for the current user, merges duplicate cases on start,
-restarts into a downloaded update ("--after-update"), backs up the program's code every
-Saturday night (source_backup.py, "--backup" from a scheduled task), and gives the window a sharp icon.
+restarts into a downloaded update ("--after-update"), removes the old weekly code-backup task
+(backup_removal.py), and gives the window a sharp icon.
 """
 
 import ctypes
@@ -28,7 +28,7 @@ from pathlib import Path
 import uvicorn
 from fastapi.staticfiles import StaticFiles
 
-from app import case_folder, case_transfer, cases, source_backup, updates
+from app import backup_removal, case_folder, case_transfer, cases, updates
 from app.main import app
 from app.hub import api as hub_api, shared_settings
 from app.preferences import load_preferences, window_args
@@ -562,9 +562,9 @@ def _opt_out_of_power_throttling() -> None:
 
 
 def main() -> None:
-    if source_backup.BACKUP_ARG in sys.argv:
-        # Started by the weekly scheduled task: back up the code, no window, no server
-        source_backup.run_scheduled()
+    if backup_removal.BACKUP_ARG in sys.argv:
+        # Started by the old weekly backup task (removed 22.12.2026): delete the task and exit
+        backup_removal.remove_scheduled_task()
         return
     _opt_out_of_power_throttling()
     after_update = "--after-update" in sys.argv
@@ -640,9 +640,8 @@ def main() -> None:
     except Exception:
         pass  # the program works without the hub
 
-    # Every Saturday at 22:00 (a Windows scheduled task): a copy of the program's code and
-    # skills in a folder on this computer; a missed week is made up now
-    source_backup.on_start(updates.program_path() if getattr(sys, "frozen", False) else None)
+    # The weekly code backup was removed (user, 22.12.2026): delete its old scheduled task
+    backup_removal.on_start()
 
     if after_update and _window_open():
         pass  # the window from before the update is still open and reloads itself
@@ -672,7 +671,7 @@ def _log_file():
         folder = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ClaimsWizard"
         folder.mkdir(parents=True, exist_ok=True)
         name = ("log-update.txt" if "--after-update" in sys.argv
-                else "log-backup.txt" if "--backup" in sys.argv else "log.txt")
+                else "log.txt")
         return open(folder / name, "w", encoding="utf-8", buffering=1)
     except OSError:
         return open(os.devnull, "w")

@@ -22,7 +22,6 @@ import FontPicker from './FontPicker';
 import CasesFolderDialog from './CasesFolderDialog';
 import NetworkSettings from './NetworkSettings';
 import UpdatesSettings from './UpdatesSettings';
-import SourceBackupSettings from './SourceBackupSettings';
 import { KeyboardGlyph } from './StatusGlyph';
 import OfficeSettings from '../hub/OfficeSettings';
 import LibrarySettings from '../hub/LibrarySettings';
@@ -349,7 +348,6 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
           {section === 'updates' && (
             <>
               <UpdatesSettings version={info?.app_version} Row={Row} />
-              <SourceBackupSettings Row={Row} canOpenFolder={!!info?.can_open_folder} />
             </>
           )}
         </div>

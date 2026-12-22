@@ -5,7 +5,6 @@ The checklist is that review's scope, so a new skill, legal topic, industry, dat
 settings block without a checklist line fails here.
 """
 import json
-import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,9 +27,8 @@ def test_every_skill_listed():
 
 
 def test_every_legal_topic_listed():
-    src = (ROOT / "frontend" / "src" / "legal" / "sources.ts").read_text(encoding="utf-8")
-    body = src[src.index("const TOPICS = {"):]
-    topics = re.findall(r"^  (\w+): \{", body, flags=re.M)
+    from app.export.legal_text import legal_text
+    topics = [t for t in legal_text().topics if t != "opening"]  # the claim framework's opening sentences
     assert "limitation" in topics and "pension" in topics
     assert _missing(topics) == []
 
