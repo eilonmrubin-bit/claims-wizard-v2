@@ -117,7 +117,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
       className="settings-dialog"
       footer={
         <div className="set-footer">
-          <Button icon={<UndoOutlined />} onClick={confirmReset}>שחזור ברירות מחדל</Button>
+          <Button icon={<UndoOutlined />} onClick={confirmReset}>שחזר ברירות מחדל</Button>
           <span className="set-footer-note" />
           <Button type="primary" onClick={onClose}>סגור</Button>
         </div>
@@ -236,14 +236,14 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
               </Row>
               <Row
                 title="תיקיית הלקוחות"
-                help="כאן נשמרים כל הלקוחות. כדי ששני מחשבים במשרד יראו את אותם לקוחות, בוחרים בכל אחד מהם בכפתור שינוי את אותה תיקייה משותפת ברשת. לקוח שפתוח לעריכה במחשב אחד נפתח במחשב השני לצפייה בלבד."
+                help="כאן נשמרים כל הלקוחות. כדי ששני מחשבים במשרד יראו את אותם לקוחות, בוחרים בכל אחד מהם בכפתור שנה את אותה תיקייה משותפת ברשת. לקוח שפתוח לעריכה במחשב אחד נפתח במחשב השני לצפייה בלבד."
                 value={<span className="set-path" dir="ltr">{info?.cases_dir ?? '…'}</span>}
               >
                 <Space>
                   <Button icon={<FolderOpenOutlined />} onClick={openFolder} disabled={!info?.can_open_folder}>
                     פתח תיקייה
                   </Button>
-                  <Button onClick={() => setFolderOpen(true)} disabled={!info}>שינוי</Button>
+                  <Button onClick={() => setFolderOpen(true)} disabled={!info}>שנה</Button>
                 </Space>
               </Row>
               <CasesFolderDialog

@@ -89,7 +89,7 @@ def test_changed_on_both_is_a_conflict_the_user_decides(setup, monkeypatch):
     assert case_sync.apply({"a1": "laptop"})["updated"] == 1
     kept = list((main / case_sync.PREVIOUS_DIRNAME).glob("אחמד *.case"))
     assert [json.loads(p.read_text(encoding="utf-8"))["input"]["x"] for p in kept] == [5]
-    # it is not in the clients list, and "פתיחת לקוח מקובץ" brings it back beside the new version
+    # it is not in the clients list, and "פתח לקוח מקובץ" brings it back beside the new version
     monkeypatch.setattr(cases, "CASES_DIR", main)
     assert [c.case_id for c in cases.list_cases()] == ["a1"]
     back = case_transfer.import_case(kept[0].read_text(encoding="utf-8"))

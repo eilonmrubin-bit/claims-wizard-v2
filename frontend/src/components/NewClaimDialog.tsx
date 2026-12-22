@@ -1,5 +1,5 @@
 /**
- * "עריכת תביעה חדשה": what "לקוח חדש" opens. The questionnaire is a separate project; the wizard only
+ * The "לקוח חדש" window. The questionnaire is a separate project; the wizard only
  * takes in the files it saves in the Drive folder (user, 21.12.2026), so there is one source.
  * Step 1 (choose): ready questionnaires, the longest waiting first (recommended), those waiting for
  * completion, and updates to clients already taken in. Or an empty client.
@@ -84,7 +84,7 @@ export default function NewClaimDialog({ open, onClose, onOpenClient, onNewEmpty
       </span>
       <Button onClick={() => setViewing(i.file)}>סיכום בעברית</Button>
       <Button type={primary ? 'primary' : 'default'} loading={busy === i.file} onClick={() => choose(i.file)}>
-        בחירה
+        בחר
       </Button>
     </li>
   );
@@ -93,7 +93,7 @@ export default function NewClaimDialog({ open, onClose, onOpenClient, onNewEmpty
     <>
       <Modal
         open={open}
-        title={<HelpLabel text="עריכת תביעה חדשה" help={sectionHelp.questionnaire} />}
+        title={<HelpLabel text="לקוח חדש" help={sectionHelp.questionnaire} />}
         footer={null}
         onCancel={close}
         destroyOnClose
@@ -131,7 +131,7 @@ export default function NewClaimDialog({ open, onClose, onOpenClient, onNewEmpty
                     <li key={i.file}>
                       <span className="questionnaire-inbox-name">{i.name}</span>
                       <span className="questionnaire-inbox-meta">עודכן ב-{shownDate(i)}</span>
-                      <Button onClick={() => setUpdating(i)}>הצגת השינויים</Button>
+                      <Button onClick={() => setUpdating(i)}>הצג את השינויים</Button>
                     </li>
                   ))}
                 </ul>
@@ -176,13 +176,13 @@ export default function NewClaimDialog({ open, onClose, onOpenClient, onNewEmpty
                 showIcon
                 message="כבר יש באשף לקוח עם מספר הזהות הזה."
                 description={"אפשר לפתוח אותו, או לפתוח לקוח חדש בכל זאת."}
-                action={<Button onClick={() => { const id = preview.existing_case_id as string; close(); onOpenClient(id); }}>פתיחת הלקוח הקיים</Button>}
+                action={<Button onClick={() => { const id = preview.existing_case_id as string; close(); onOpenClient(id); }}>פתח את הלקוח הקיים</Button>}
               />
             )}
             <div className="new-claim-actions">
               <Button onClick={() => { setPreview(null); setDetails(null); }}>חזרה</Button>
               <Button type="primary" loading={busy === 'open'} disabled={!details.first_name.trim()} onClick={openClient}>
-                פתיחת הלקוח
+                פתח את הלקוח
               </Button>
             </div>
           </>

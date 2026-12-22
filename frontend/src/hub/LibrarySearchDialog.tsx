@@ -232,7 +232,7 @@ export default function LibrarySearchDialog({ open, onClose, onOpenClient }: Pro
           </span>
         ) : <span />}
         <Button size="small" icon={<ReloadOutlined />} onClick={refresh} disabled={status?.running}>
-          עדכון המאגר
+          עדכן את המאגר
         </Button>
       </div>
     </Modal>

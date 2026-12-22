@@ -51,8 +51,8 @@ export default function QuestionnaireUpdate({ file, name, onClose, onApplied }: 
       onCancel={onClose}
       destroyOnClose
       width={640}
-      okText="עדכון הלקוח"
-      cancelText="סגירה"
+      okText="עדכן את הלקוח"
+      cancelText="סגור"
       onOk={apply}
       okButtonProps={{ loading: busy, disabled: !current || 'error' in current }}
     >

@@ -18,7 +18,7 @@ interface HomeScreenProps {
  * a one-line description and the main actions (user, 21.12.2026: לקוח חדש, מנהל התיקים, מדריך; the affidavit is exported from inside each client).
  */
 export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference, onOpenClient }: HomeScreenProps) {
-  // "לקוח חדש" opens "עריכת תביעה חדשה": the client is opened from a questionnaire (or empty)
+  // "לקוח חדש" opens a window: the client is opened from a questionnaire (or empty)
   const [newClaim, setNewClaim] = useState(false);
   const { ready, updates, load: reloadReady } = useReadyQuestionnaires();
   // The home screen always opens at the top (scroll from the previous screen must not carry over)

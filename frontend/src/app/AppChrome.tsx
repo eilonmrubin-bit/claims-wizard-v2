@@ -7,6 +7,7 @@ import type { AutoSave, EditorView, ViewMode } from './types';
 import type { Calculation } from './useCalculation';
 import { openSearch } from '../search/openSearch';
 import { RedoGlyph, UndoGlyph } from '../components/ArrowGlyphs';
+import ToolbarTip from '../components/ToolbarTip';
 import { useToolbarFit } from '../hooks/useToolbarFit';
 
 type AppChromeProps = {
@@ -68,61 +69,68 @@ export default function AppChrome({
       {/* Navigation: the same buttons in the same place on every screen (home is always first) */}
       {viewMode !== 'home' && (
         <div className="toolbar-group">
-          <button type="button" className="tb-btn" title="מסך הבית" onClick={viewMode === 'editor' ? handleGoHome : () => setViewMode('home')}>
-            <HomeOutlined /><span>מסך הבית</span>
-          </button>
-          {viewMode === 'editor' && (
-            <button type="button" className="tb-btn" title="מנהל התיקים" onClick={handleBackToList}>
-              <UnorderedListOutlined /><span>מנהל התיקים</span>
+          <ToolbarTip name="מסך הבית">
+            <button type="button" className="tb-btn" onClick={viewMode === 'editor' ? handleGoHome : () => setViewMode('home')}>
+              <HomeOutlined /><span>מסך הבית</span>
             </button>
+          </ToolbarTip>
+          {viewMode === 'editor' && (
+            <ToolbarTip name="מנהל התיקים">
+              <button type="button" className="tb-btn" onClick={handleBackToList}>
+                <UnorderedListOutlined /><span>מנהל התיקים</span>
+              </button>
+            </ToolbarTip>
           )}
         </div>
       )}
       {viewMode === 'editor' && (
         <>
           <div className="toolbar-group">
-            <button
-              type="button"
-              className="tb-btn"
-              title="שמור (Ctrl+S)"
-              onClick={onSave}
-              disabled={!hasUnsavedChanges || saveStatus === 'saving'}
-            >
-              <SaveOutlined /><span>שמור</span>
-            </button>
-            <Tooltip title="Ctrl+Z">
+            <ToolbarTip name="שמור" keys="Ctrl+S">
+              <button
+                type="button"
+                className="tb-btn"
+                onClick={onSave}
+                disabled={!hasUnsavedChanges || saveStatus === 'saving'}
+              >
+                <SaveOutlined /><span>שמור</span>
+              </button>
+            </ToolbarTip>
+            <ToolbarTip name="בטל" keys="Ctrl+Z">
               <button type="button" className="tb-btn" onClick={undo} disabled={!canUndo}>
                 <UndoGlyph /><span>בטל</span>
               </button>
-            </Tooltip>
-            <Tooltip title="Ctrl+Y / Ctrl+Shift+Z">
+            </ToolbarTip>
+            <ToolbarTip name="בצע שוב" keys="Ctrl+Y">
               <button type="button" className="tb-btn" onClick={redo} disabled={!canRedo}>
                 <RedoGlyph /><span>בצע שוב</span>
               </button>
-            </Tooltip>
+            </ToolbarTip>
           </div>
           <div className="toolbar-group" role="group" aria-label="תצוגה">
-            <button
-              type="button"
-              className={`tb-btn tb-toggle${editorView === 'form' ? ' is-on' : ''}`}
-              aria-pressed={editorView === 'form'}
-              title="טופס"
-              onClick={() => setEditorView('form')}
-            >
-              <FormOutlined /><span>טופס</span>
-            </button>
-            {questionnaire && (
+            <ToolbarTip name="טופס">
               <button
                 type="button"
-                className={`tb-btn tb-toggle tb-questionnaire${editorView === 'questionnaire' ? ' is-on' : ''}`}
-                aria-pressed={editorView === 'questionnaire'}
-                title={questionnaire.blocking ? `שאלון קליטה, ${questionnaire.blocking === 1 ? 'דגל חוסם אחד' : `${questionnaire.blocking} דגלים חוסמים`}` : 'שאלון קליטה'}
-                onClick={() => setEditorView('questionnaire')}
+                className={`tb-btn tb-toggle${editorView === 'form' ? ' is-on' : ''}`}
+                aria-pressed={editorView === 'form'}
+                onClick={() => setEditorView('form')}
               >
-                <FileTextOutlined /><span>שאלון קליטה{questionnaire.blocking > 0 && <span style={{ color: 'var(--c-danger)' }}> ({questionnaire.blocking})</span>}</span>
+                <FormOutlined /><span>טופס</span>
               </button>
+            </ToolbarTip>
+            {questionnaire && (
+              <ToolbarTip name="שאלון קליטה" text={questionnaire.blocking ? `שאלון קליטה, ${questionnaire.blocking === 1 ? 'דגל חוסם אחד' : `${questionnaire.blocking} דגלים חוסמים`}` : undefined}>
+                <button
+                  type="button"
+                  className={`tb-btn tb-toggle tb-questionnaire${editorView === 'questionnaire' ? ' is-on' : ''}`}
+                  aria-pressed={editorView === 'questionnaire'}
+                  onClick={() => setEditorView('questionnaire')}
+                >
+                  <FileTextOutlined /><span>שאלון קליטה{questionnaire.blocking > 0 && <span style={{ color: 'var(--c-danger)' }}> ({questionnaire.blocking})</span>}</span>
+                </button>
+              </ToolbarTip>
             )}
-            <Tooltip title={hasResult ? '' : 'עדיין אין תוצאות. כדי לחשב, לוחצים "חשב זכויות".'}>
+            <ToolbarTip name="תוצאות" text={hasResult ? undefined : 'עדיין אין תוצאות. כדי לחשב, לוחצים "חשב זכויות".'}>
               <button
                 type="button"
                 className={`tb-btn tb-toggle${editorView === 'results' ? ' is-on' : ''}`}
@@ -132,7 +140,7 @@ export default function AppChrome({
               >
                 <BarChartOutlined /><span>תוצאות</span>
               </button>
-            </Tooltip>
+            </ToolbarTip>
           </div>
           <div className="toolbar-group">
             <button type="button" className="tb-btn tb-btn-primary" onClick={() => handleCalculate()} disabled={loading || resultsCurrent}>
@@ -142,19 +150,21 @@ export default function AppChrome({
         </>
       )}
         <div className="toolbar-group toolbar-group-end">
-        <Tooltip title="Ctrl+F">
+        <ToolbarTip name="חיפוש" keys="Ctrl+F">
           <button type="button" className="tb-btn" onClick={openSearch}>
             <SearchOutlined /><span>חיפוש</span>
           </button>
-        </Tooltip>
-        <button type="button" className="tb-btn" title="הגדרות" onClick={() => setSettingsOpen(true)}>
-          <SettingOutlined /><span>הגדרות</span>
-        </button>
-        <Tooltip title="מדריך ונתוני יסוד">
+        </ToolbarTip>
+        <ToolbarTip name="הגדרות">
+          <button type="button" className="tb-btn" onClick={() => setSettingsOpen(true)}>
+            <SettingOutlined /><span>הגדרות</span>
+          </button>
+        </ToolbarTip>
+        <ToolbarTip name="מדריך" text="מדריך ונתוני יסוד">
           <button type="button" className="tb-btn" onClick={() => setReferenceOpen(true)}>
             <ReadOutlined /><span>מדריך</span>
           </button>
-        </Tooltip>
+        </ToolbarTip>
         <Tooltip title={colorMode === 'dark' ? 'מצב בהיר' : 'מצב כהה'}>
           <button
             type="button"

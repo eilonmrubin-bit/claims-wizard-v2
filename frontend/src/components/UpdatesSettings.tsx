@@ -47,7 +47,7 @@ export default function UpdatesSettings({ version, Row }: {
           <CloudDownloadOutlined /> גרסה <b><bdi>{result.latest}</bdi></b> זמינה{' '}
           {result.can_install
             ? <Button type="primary" size="small" onClick={install}>עדכן</Button>
-            : <Button type="primary" size="small" href={RELEASES_PAGE} target="_blank">הורדה</Button>}
+            : <Button type="primary" size="small" href={RELEASES_PAGE} target="_blank">הורד</Button>}
         </span>
       );
     } else {

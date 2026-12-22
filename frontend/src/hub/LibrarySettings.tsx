@@ -110,7 +110,7 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
           </ul>
         )}
         <div className="hub-add">
-          <Button icon={<FolderAddOutlined />} onClick={pick}>בחירת תיקייה</Button>
+          <Button icon={<FolderAddOutlined />} onClick={pick}>בחר תיקייה</Button>
           <Input
             dir="ltr"
             placeholder="או הדבקת נתיב תיקייה"
@@ -128,7 +128,7 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
           : `לקוחות: ${status.clients.toLocaleString('he-IL')}. מסמכים: ${status.documents.toLocaleString('he-IL')}${status.last_indexed ? `. עודכן ב-${displayDate(status.last_indexed)}` : ''}.`)}
       >
         <Button icon={<ReloadOutlined />} disabled={status?.running} onClick={async () => { await hub.refresh().catch(() => null); loadStatus(); }}>
-          עדכון המאגר
+          עדכן את המאגר
         </Button>
       </Row>
       <Row
@@ -143,7 +143,7 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
         stacked
       >
         <div className="hub-add">
-          <Button icon={<FolderOutlined />} onClick={pickQ}>בחירת תיקייה</Button>
+          <Button icon={<FolderOutlined />} onClick={pickQ}>בחר תיקייה</Button>
           <Input
             dir="ltr"
             value={qPath}
@@ -152,7 +152,7 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
             onChange={(e) => setQPath(e.target.value)}
             onPressEnter={() => saveQPath(qPath)}
           />
-          <Button disabled={qPath.trim() === (qState?.path ?? '')} onClick={() => saveQPath(qPath)}>שמירה</Button>
+          <Button disabled={qPath.trim() === (qState?.path ?? '')} onClick={() => saveQPath(qPath)}>שמור</Button>
         </div>
       </Row>
       <Row
@@ -161,7 +161,7 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
           <>
             זו התיקייה שבה מותקן היכל המשפט. תיקיית המסמכים שלו נכנסת למאגר מעצמה, והאשף קורא ממסד הנתונים שלו את שמות
             הלקוחות והתיקים כדי שהחיפוש ימצא אותם. הקריאה נעשית במחשב בלבד ובקריאה בלבד, והיכל המשפט לא משתנה.{' '}
-            <b>בדיקת מבנה</b> שומרת בשולחן העבודה את הקובץ "בדיקת היכל המשפט", ובו רק שמות של טבלאות ועמודות וספירות,
+            <b>בדוק מבנה</b> שומרת בשולחן העבודה את הקובץ "בדיקת היכל המשפט", ובו רק שמות של טבלאות ועמודות וספירות,
             בלי שום פרט של לקוח.
           </>
         )}
@@ -175,7 +175,7 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
             onChange={(e) => setLpPath(e.target.value)}
           />
           <Button icon={<SearchOutlined />} loading={checking} disabled={!lpPath.trim()} onClick={checkLp}>
-            בדיקת מבנה
+            בדוק מבנה
           </Button>
         </div>
       </Row>

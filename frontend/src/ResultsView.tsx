@@ -466,7 +466,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
           icon={<DownloadOutlined />}
           onClick={() => downloadJson(input ? { ...ssot, case_input: input } : ssot, exportName('כל נתוני החישוב'))}
         >
-          ייצוא כל נתוני החישוב (למפתחים)
+          ייצא את כל נתוני החישוב (למפתחים)
         </Button>
       </div>}
     </div>

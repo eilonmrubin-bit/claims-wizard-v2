@@ -42,7 +42,7 @@ export default function UpdateBanner() {
           {info.can_install ? (
             <Button type="primary" size="small" onClick={install}>עדכן</Button>
           ) : (
-            <Button type="primary" size="small" href={RELEASES_PAGE} target="_blank">הורדה</Button>
+            <Button type="primary" size="small" href={RELEASES_PAGE} target="_blank">הורד</Button>
           )}
         </>
       )}
@@ -59,7 +59,7 @@ export default function UpdateBanner() {
         </>
       )}
       {(phase === 'offer' || phase === 'failed') && (
-        <button type="button" className="update-banner-close" aria-label="סגירת הודעת העדכון" onClick={() => setClosed(true)}><CloseOutlined /></button>
+        <button type="button" className="update-banner-close" aria-label="סגור את הודעת העדכון" onClick={() => setClosed(true)}><CloseOutlined /></button>
       )}
     </div>
   );

@@ -35,14 +35,14 @@ export default function NetworkSettings({ Row }: {
       <h3>רשת</h3>
       <Row
         title="חיבור לרשת המשרד"
-        help="מראה אם המחשב מגיע עכשיו לתיקיית המשרד. כשכתוב לא מחובר, יש לבדוק שהמחשב מחובר לרשת המשרד ושהמחשב שבו נמצאת התיקייה דלוק, וללחוץ על בדיקה."
+        help="מראה אם המחשב מגיע עכשיו לתיקיית המשרד. כשכתוב לא מחובר, יש לבדוק שהמחשב מחובר לרשת המשרד ושהמחשב שבו נמצאת התיקייה דלוק, וללחוץ על בדוק."
         value={
           <span role="status" className={`net-status is-${status ?? 'checking'}`}>
             {status ? CONNECTION_TEXT[status] : <><Spin size="small" /> בודק…</>}
           </span>
         }
       >
-        <Button onClick={recheck} disabled={!status}>בדיקה</Button>
+        <Button onClick={recheck} disabled={!status}>בדוק</Button>
       </Row>
       <ComputerNameRow Row={Row} />
       {settings && !settings.available && (
@@ -61,7 +61,7 @@ export default function NetworkSettings({ Row }: {
             help="למחשב נייד שעובד גם מחוץ למשרד. כאן קובעים את מיקום התיקייה המשותפת שבה המשרד שומר את הלקוחות. אם התיקייה האחרונה במיקום עדיין לא קיימת, התוכנה יוצרת אותה."
             value={<span className="set-path" dir={settings.main ? 'ltr' : undefined}>{settings.main || 'לא נקבעה'}</span>}
           >
-            <Button onClick={() => setDialog(true)}>שינוי</Button>
+            <Button onClick={() => setDialog(true)}>שנה</Button>
           </Row>
           <Row
             title="סנכרון לקוחות"
