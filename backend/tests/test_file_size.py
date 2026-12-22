@@ -21,7 +21,7 @@ LEGACY = {
     "app/export/layout.py": 850,
     "app/export/rights.py": 1000,
     "app/hub/library.py": 800,
-    "app/main.py": 2300,
+    "app/main.py": 2150,
     "app/modules/pattern_translator.py": 1000,
     "app/modules/salary_conversion.py": 700,
     "app/modules/severance.py": 750,

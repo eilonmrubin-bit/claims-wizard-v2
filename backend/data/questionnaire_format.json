@@ -1,0 +1,103 @@
+{"version": 1, "sections": [
+  {"id": "personal", "he": "פרטים אישיים", "questions": [
+    {"id": "full_name", "type": "text", "he": "שם מלא", "required": true},
+    {"id": "id_number", "type": "text", "he": "מספר תעודת זהות"},
+    {"id": "birth_year", "type": "number", "he": "שנת לידה", "required": true},
+    {"id": "gender", "type": "choice", "he": "מין", "required": true, "options": [{"v": "male", "he": "גבר"}, {"v": "female", "he": "אישה"}]},
+    {"id": "residence", "type": "text", "he": "יישוב מגורים"},
+    {"id": "phone", "type": "text", "he": "טלפון נייד"},
+    {"id": "work_phone", "type": "text", "he": "מאיזה מספר טלפון דיברת עם המעסיק בזמן העבודה, ומאיזו חברה (סלקום, פלאפון וכו')"},
+    {"id": "speaks_hebrew", "type": "yesno", "he": "אתה מדבר עברית?"}
+  ]},
+  {"id": "employer", "he": "המעסיק", "questions": [
+    {"id": "employer_name", "type": "text", "he": "שם העסק או החברה", "required": true},
+    {"id": "employer_id", "type": "text", "he": "מספר החברה (ח\"פ) או ת\"ז של המעסיק, אם ידוע. מופיע בתלוש, בהיתר, או בחשבונית או קבלה של העסק"},
+    {"id": "employer_owner", "type": "text", "he": "שם בעל העסק או המנהל"},
+    {"id": "owner_father", "type": "text", "he": "אם אין לך את מספר החברה: מה שם האב של בעל העסק? זה עוזר לנו לאתר אותו"},
+    {"id": "employer_proof", "type": "text", "he": "יש לך משהו שכתוב עליו שם העסק? חשבונית או קבלה, צילום של השלט, או תלוש או היתר של חבר שעובד שם כדין. כתוב מה יש לך ושלח לנו"},
+    {"id": "managers", "type": "text", "he": "מי נתן לך הוראות בשוטף (מנהל ישיר: שם ותפקיד)"},
+    {"id": "employer_address", "type": "text", "he": "כתובת העסק"},
+    {"id": "employer_phone", "type": "text", "he": "טלפון של המעסיק"},
+    {"id": "work_place", "type": "text", "he": "איפה עבדת בפועל (יישוב או אתר). אם עבדת בכמה מקומות, כתוב כל מקום וכמה זמן בערך עבדת בו"},
+    {"id": "settlement", "type": "yesno", "he": "האם עבדת בהתנחלות (יישוב או אתר צבאי ביהודה ושומרון), ולא בתוך ישראל?"},
+    {"id": "same_payer", "type": "yesno", "he": "מי ששילם לך את השכר הוא אותו אחד שאצלו עבדת?"},
+    {"id": "payer_details", "type": "text", "he": "מי שילם לך את השכר (שם החברה, מספר אם ידוע) ובאילו תאריכים"},
+    {"id": "intermediary", "type": "yesno", "he": "האם בינך לבין מי שאצלו עבדת בפועל עמד גורם נוסף, כמו קבלן או חברת כוח אדם?"},
+    {"id": "intermediary_details", "type": "text", "he": "מי היה הגורם הנוסף (שם, מספר אם ידוע) ומה היה תפקידו"},
+    {"id": "industry", "type": "choice", "he": "תחום העבודה", "required": true, "options": [{"v": "construction", "he": "בנייה"}, {"v": "cleaning", "he": "ניקיון"}, {"v": "agriculture", "he": "חקלאות"}, {"v": "gardening", "he": "גינון"}, {"v": "metal", "he": "מתכת"}, {"v": "wood", "he": "נגרות ועץ"}, {"v": "garages", "he": "מוסך"}, {"v": "halls", "he": "אולם אירועים"}, {"v": "general", "he": "אחר"}]},
+    {"id": "job_title", "type": "text", "he": "מה עשית בעבודה (תפקיד)"}
+  ]},
+  {"id": "period", "he": "תקופת העבודה", "questions": [
+    {"id": "start_month", "type": "month", "he": "מתי התחלת לעבוד (חודש ושנה)", "required": true},
+    {"id": "end_month", "type": "month", "he": "מתי סיימת (חודש ושנה). אם אתה עדיין עובד שם, השאר ריק"},
+    {"id": "still_working", "type": "yesno", "he": "אתה עדיין עובד שם?"},
+    {"id": "long_break", "type": "yesno", "he": "הייתה הפסקה של יותר מחודש באמצע?"},
+    {"id": "long_break_details", "type": "text", "he": "מתי הייתה ההפסקה (ממתי עד מתי)"}
+  ]},
+  {"id": "hours", "he": "ימים ושעות", "questions": [
+    {"id": "work_days", "type": "days", "he": "באילו ימים עבדת", "required": true},
+    {"id": "start_time", "type": "time", "he": "באיזו שעה התחלת יום רגיל", "required": true},
+    {"id": "end_time", "type": "time", "he": "באיזו שעה סיימת יום רגיל", "required": true},
+    {"id": "friday_different", "type": "yesno", "he": "ביום שישי עבדת בשעות אחרות?"},
+    {"id": "friday_start", "type": "time", "he": "שישי: שעת התחלה"},
+    {"id": "friday_end", "type": "time", "he": "שישי: שעת סיום"},
+    {"id": "friday_break_minutes", "type": "number", "he": "כמה דקות הפסקה היו ביום שישי"},
+    {"id": "friday_pay_different", "type": "yesno", "he": "על יום שישי קיבלת שכר אחר מהרגיל?"},
+    {"id": "friday_pay", "type": "text", "he": "כמה קיבלת על יום שישי"},
+    {"id": "break_minutes", "type": "number", "he": "כמה דקות הפסקה היו ביום"},
+    {"id": "long_days", "type": "yesno", "he": "היו ימים שעבדת בהם עד שעה מאוחרת יותר מהרגיל?"},
+    {"id": "long_days_min", "type": "number", "he": "בכמה ימים בשבוע, לכל הפחות?"},
+    {"id": "long_days_max", "type": "number", "he": "ובכמה ימים בשבוע, לכל היותר?"},
+    {"id": "long_end_from", "type": "time", "he": "בימים האלה סיימת לכל המוקדם בשעה"},
+    {"id": "long_end_to", "type": "time", "he": "ולכל המאוחר בשעה"},
+    {"id": "nights", "type": "yesno", "he": "עבדת גם בלילות?"},
+    {"id": "nights_per_month", "type": "number", "he": "כמה לילות בחודש בערך"},
+    {"id": "hours_changed", "type": "yesno", "he": "הימים או השעות השתנו במהלך התקופה?"},
+    {"id": "hours_changed_details", "type": "text", "he": "מה השתנה ומתי"}
+  ]},
+  {"id": "salary", "he": "שכר", "questions": [
+    {"id": "salary_type", "type": "choice", "he": "איך קיבלת את השכר", "required": true, "options": [{"v": "hourly", "he": "לפי שעה"}, {"v": "daily", "he": "לפי יום"}, {"v": "monthly", "he": "לפי חודש"}]},
+    {"id": "salary_amount", "type": "number", "he": "כמה שקלים קיבלת ביד (לשעה, ליום או לחודש)", "required": true},
+    {"id": "long_day_paid", "type": "choice", "he": "ביום ארוך קיבלת יותר?", "options": [{"v": "same", "he": "לא, אותו סכום"}, {"v": "extra", "he": "כן, תוספת"}]},
+    {"id": "ot_premium_paid", "type": "yesno", "he": "קיבלת תוספת כסף על שעות נוספות?"},
+    {"id": "ot_premium_details", "type": "text", "he": "מאיזו שעה התחילה התוספת וכמה קיבלת על כל שעה נוספת"},
+    {"id": "salary_changed", "type": "yesno", "he": "השכר השתנה במהלך התקופה?"},
+    {"id": "salary_changes", "type": "text", "he": "מתי השתנה ולכמה. כתוב לכל שכר מאיזה חודש עד איזה חודש קיבלת אותו"},
+    {"id": "payment_method", "type": "choice", "he": "איך שולם השכר", "options": [{"v": "cash", "he": "מזומן"}, {"v": "check", "he": "צ'ק"}, {"v": "transfer", "he": "העברה לבנק"}]},
+    {"id": "unpaid", "type": "yesno", "he": "המעסיק נשאר חייב לך שכר?"},
+    {"id": "unpaid_amount", "type": "number", "he": "כמה שקלים בערך"}
+  ]},
+  {"id": "travel", "he": "נסיעות ולינה", "questions": [
+    {"id": "home_daily", "type": "yesno", "he": "חזרת הביתה כל יום?", "required": true},
+    {"id": "lodging_place", "type": "choice", "he": "איפה ישנת", "options": [{"v": "sites", "he": "באתר העבודה"}, {"v": "employer_apartment", "he": "בדירה של המעסיק"}, {"v": "own_apartment", "he": "בדירה ששכרתי"}]},
+    {"id": "return_frequency", "type": "choice", "he": "כל כמה זמן חזרת הביתה", "options": [{"v": "weekly", "he": "כל שבוע"}, {"v": "biweekly", "he": "כל שבועיים"}, {"v": "monthly", "he": "כל חודש"}, {"v": "other", "he": "אחר"}]},
+    {"id": "home_days", "type": "text", "he": "כשיצאת הביתה, לכמה ימים ובאילו ימים (שישי ושבת או באמצע השבוע)"},
+    {"id": "lodging_paid", "type": "number", "he": "כמה שילמת על הלינה בכל חודש (אם לא שילמת, השאר ריק)"},
+    {"id": "slept_with_unpermitted", "type": "yesno", "he": "ישנו איתך עובדים מהשטחים בלי היתר?"},
+    {"id": "travel_cost", "type": "number", "he": "כמה עלתה נסיעה הביתה, הלוך ושוב"},
+    {"id": "driver", "type": "text", "he": "מי הסיע אתכם לעבודה (שם הנהג), אם היה מישהו כזה"}
+  ]},
+  {"id": "documents", "he": "מסמכים וסיום העבודה", "questions": [
+    {"id": "work_permit", "type": "choice", "he": "היה לך היתר עבודה?", "options": [{"v": "with", "he": "כן, מהמעסיק"}, {"v": "bought", "he": "קניתי היתר"}, {"v": "without", "he": "לא"}]},
+    {"id": "payslips", "type": "choice", "he": "קיבלת תלושי שכר?", "options": [{"v": "received", "he": "כן, והם נכונים"}, {"v": "fictitious", "he": "כן, אבל לא כל הימים או לא הסכום הנכון"}, {"v": "none", "he": "לא"}]},
+    {"id": "contract", "type": "choice", "he": "חתמת על חוזה או מסמך עם תנאי העבודה?", "options": [{"v": "signed", "he": "כן, והבנתי אותו"}, {"v": "hebrew_only", "he": "כן, בעברית בלבד ולא הבנתי"}, {"v": "none", "he": "לא"}]},
+    {"id": "end_reason", "type": "choice", "he": "איך הסתיימה העבודה", "options": [{"v": "fired", "he": "פיטרו אותי"}, {"v": "resigned", "he": "עזבתי"}, {"v": "other_stop", "he": "העבודה נפסקה (מלחמה, סגירת מעברים)"}]},
+    {"id": "end_payment", "type": "yesno", "he": "קיבלת כסף בסוף העבודה (פיצויים)?"},
+    {"id": "end_payment_amount", "type": "number", "he": "כמה שקלים"},
+    {"id": "holidays_worked", "type": "yesno", "he": "עבדת בחגים היהודיים?"}
+  ]},
+  {"id": "more", "he": "עוד כמה שאלות", "questions": [
+    {"id": "resign_reason", "type": "choice", "he": "למה עזבת", "options": [{"v": "wage_withholding", "he": "לא שילמו בזמן"}, {"v": "pay_cut", "he": "הורידו לי את השכר"}, {"v": "no_payslips", "he": "לא נתנו תלושים"}, {"v": "humiliation", "he": "יחס משפיל"}, {"v": "other", "he": "סיבה אחרת"}]},
+    {"id": "notice_given", "type": "yesno", "he": "הודיעו לך מראש שיפטרו אותך?"},
+    {"id": "hearing", "type": "yesno", "he": "ישבו איתך ושמעו אותך לפני הפיטורים?"},
+    {"id": "permit_cost", "type": "text", "he": "כמה שילמת על ההיתר ולמי"},
+    {"id": "permit_deducted", "type": "yesno", "he": "הורידו לך מהשכר כסף על היתר העבודה?"},
+    {"id": "permit_deduction_amount", "type": "number", "he": "כמה הורידו כל חודש (בשקלים)"},
+    {"id": "permit_deduction_from", "type": "month", "he": "מאיזה חודש התחילו להוריד"},
+    {"id": "permit_deduction_to", "type": "month", "he": "עד איזה חודש הורידו. אם עד סוף העבודה, השאר ריק"},
+    {"id": "cleaning_supervisor", "type": "yesno", "he": "היית אחראי ניקיון?"},
+    {"id": "employer_over_20", "type": "yesno", "he": "עבדו אצל המעסיק יותר מ-20 עובדים?"},
+    {"id": "pension_before", "type": "yesno", "he": "היה לך ביטוח פנסיה לפני שהתחלת לעבוד שם?"},
+    {"id": "notes", "type": "text", "he": "עוד משהו שחשוב שעורך הדין ידע"}
+  ]}
+]}

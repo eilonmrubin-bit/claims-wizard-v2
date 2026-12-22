@@ -20,7 +20,7 @@ interface HomeScreenProps {
 export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference, onOpenClient }: HomeScreenProps) {
   // "לקוח חדש" opens "עריכת תביעה חדשה": the client is opened from a questionnaire (or empty)
   const [newClaim, setNewClaim] = useState(false);
-  const { ready, load: reloadReady } = useReadyQuestionnaires();
+  const { ready, updates, load: reloadReady } = useReadyQuestionnaires();
   // The home screen always opens at the top (scroll from the previous screen must not carry over)
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
@@ -37,10 +37,13 @@ export default function HomeScreen({ onNewCase, onOpenCases, onOpenReference, on
 
       <div className="home-actions">
         <button type="button" className="home-action home-action-primary" onClick={() => setNewClaim(true)}>
-          <Badge count={ready.length} size="small" offset={[8, 0]}><PlusOutlined /></Badge>
+          <Badge count={ready.length + updates.length} size="small" offset={[8, 0]}><PlusOutlined /></Badge>
           <span className="home-action-title">לקוח חדש</span>
           {ready.length > 0 && (
             <span className="home-action-sub">{ready.length === 1 ? 'שאלון אחד מוכן להכנה' : `${ready.length} שאלונים מוכנים להכנה`}</span>
+          )}
+          {updates.length > 0 && (
+            <span className="home-action-sub">{updates.length === 1 ? 'עדכון אחד מנסרין' : `${updates.length} עדכונים מנסרין`}</span>
           )}
         </button>
         <button type="button" className="home-action" onClick={onOpenCases}>

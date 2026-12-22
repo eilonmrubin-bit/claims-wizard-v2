@@ -554,7 +554,7 @@ function App() {
                 <JsonTab {...sectionProps} />
               ),
             }]),
-            ...intakeTabItem(formData.intake, autoSave.caseId, [formData.personal_details?.first_name, formData.personal_details?.last_name].filter(Boolean).join(' ')),
+            ...intakeTabItem(formData.intake),
           ]}
         />
 
