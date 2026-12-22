@@ -3,7 +3,7 @@ import { LegalSourceTip } from '../legal/LegalSourceTip';
 import { BackgroundLink } from '../legal/background/BackgroundLink';
 import { CalculatorOutlined } from '@ant-design/icons';
 import { ResultTable as Table } from './ResultTable';
-import type { PeriodMonthRecord } from './types';
+import type { GrossUpRowData } from './presentationTypes';
 import { formatCurrency } from './format';
 import { detailLines, grossUpRows, spanText, type GrossUpRow } from './netGross';
 
@@ -19,11 +19,10 @@ const UNIT: Record<string, string> = { daily: 'ליום', hourly: 'לשעה', mo
  * deduction and the reverse check; the full calculation opens under each row.
  */
 export const NetGrossCard: React.FC<{
-  periodMonthRecords?: PeriodMonthRecord[];
-  windowStart?: string;
+  grossUp?: GrossUpRowData[];
   personal?: { marital_status?: string | null };
-}> = ({ periodMonthRecords, windowStart, personal }) => {
-  const rows = grossUpRows(periodMonthRecords, windowStart);
+}> = ({ grossUp, personal }) => {
+  const rows = grossUpRows(grossUp);
   if (rows.length === 0) return null;
   const g0 = rows[0].g;
   // Points can change by tax year (worker type in the helper table, 16.12.2026)
@@ -51,7 +50,7 @@ export const NetGrossCard: React.FC<{
       title: 'השכר שהוזן, בברוטו',
       key: 'unit',
       render: (_: unknown, r: GrossUpRow) => (
-        <span className="ltr-number">{formatCurrency(r.inputAmount * r.ratio)} {UNIT[r.inputType] ?? ''}</span>
+        <span className="ltr-number">{formatCurrency(r.grossAmount)} {UNIT[r.inputType] ?? ''}</span>
       ),
     },
   ];

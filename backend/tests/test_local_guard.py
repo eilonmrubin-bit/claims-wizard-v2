@@ -45,7 +45,7 @@ def _ctx(eff: str, end: str, filing: str):
             "effective_window_start": eff, "freeze_periods_applied": [],
         }]},
     }
-    return Ctx(ssot, lambda *a: None)
+    return Ctx(ssot)
 
 
 def test_excel_vacation_period_ends_with_the_work():

@@ -78,10 +78,13 @@ def _wage_delay_months(rr, te, inp) -> dict[str, list[tuple[int, int]]]:
 
 
 def apply_limitation(inp, te, eps, pmrs, rights_results, filing_date: date,
-                     used_total: Decimal | None, used_order: str) -> LimitationOutput:
+                     used_total: Decimal | None, used_order: str,
+                     data_months: list[tuple[int, int]] | None = None) -> LimitationOutput:
     """The limitation phase. inp = SSOT.input, te = total_employment, eps = effective_periods,
     pmrs = period_month_records, rights_results = layer 5 (not changed: the years that get
-    display fields are copies, returned in the output)."""
+    display fields are copies, returned in the output). data_months = the months of
+    month_aggregates: a shift past the last day of work falls in a month after it, and that month
+    too gets its fraction (ssot/SKILL.md layer 6: the exports never filter by the window)."""
     lr = LimitationResults()
     rr = copy.copy(rights_results)
     rr.holidays = copy.deepcopy(rights_results.holidays)
@@ -316,7 +319,8 @@ def apply_limitation(inp, te, eps, pmrs, rights_results, filing_date: date,
     # Each month's share in the claim period, per limitation type, and the wage-delay
     # window (ssot/SKILL.md layer 6, user 21.12.2026: exports only read them)
     if employment_start and employment_end:
-        months = _months_between(employment_start, employment_end)
+        months = sorted(set(_months_between(employment_start, employment_end))
+                        | {(int(m[0]), int(m[1])) for m in data_months or []})
         lr.month_fractions = {
             w.type_id: [MonthFraction(month=m, fraction=f) for m, f in compute_month_fractions(
                 months, w.effective_window_start, filing_date, employed_ranges)]

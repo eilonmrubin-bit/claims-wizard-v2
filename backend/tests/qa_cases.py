@@ -337,4 +337,13 @@ REGRESSION_CASES: list[dict] = [
     *({**_period_case("2020-01-01", "2026-10-31", industry="cleaning", wage=40, wage_type="hourly",
                       name=f"cleaning, {off} not claimed"), "right_toggles": {off: {"enabled": False}}}
       for off in ("travel", "seniority_bonus", "recreation", "overtime")),
+    # 22.12.2026: a worker under 18 below the youth minimum: the claim's minimum-wage table named the
+    # construction order as its source ("שכר תעריפי, דרגה youth"). Neighbours: monthly pay, construction.
+    {**_period_case("2022-02-10", "2024-05-20", birth_year=2007, name="youth below the minimum, hourly"),
+     "salary_tiers": [{"id": "st0", "start": "2022-02-10", "end": "2024-05-20", "amount": "18", "type": "hourly",
+                       "net_or_gross": "gross"}]},
+    _period_case("2022-02-10", "2024-05-20", birth_year=2007, wage=3000, name="youth below the minimum, monthly"),
+    {**_period_case("2022-02-10", "2024-05-20", birth_year=2007, industry="construction", name="youth, construction"),
+     "salary_tiers": [{"id": "st0", "start": "2022-02-10", "end": "2024-05-20", "amount": "18", "type": "hourly",
+                       "net_or_gross": "gross"}]},
 ]

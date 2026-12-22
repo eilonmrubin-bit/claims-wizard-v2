@@ -4,8 +4,8 @@ Input is the serialized SSOT as returned by POST /calculate. Output: xlsx bytes.
   * Summary sheet ("סיכום"), the salary calculation ("תחשיב שכר"), one sheet per right with an amount.
   * Every amount is an Excel formula over its row, so a reader can audit it.
   * Full-precision values; rounding is display-only (2 decimals).
-  * Limitation per row ("חלק בתקופת התביעה") uses the limitation module's own
-    filter_period_by_window; each sheet is checked against claim_summary.
+  * Limitation per row ("חלק בתקופת התביעה") is the limitation phase's own month and year
+    fractions (layer 6); each sheet is checked against claim_summary.
   * RTL, David 12, A4 fit-to-width, repeated header rows, page numbers.
 No legal rule is computed here: everything comes from the SSOT.
 """
@@ -20,7 +20,6 @@ from openpyxl.styles import Border
 from openpyxl.utils import get_column_letter
 
 from .excel_abbreviations import abbreviate
-from ..modules.limitation import filter_period_by_window
 from .layout import (
     parties_cell,
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BOLD, F_BODY, F_HEAD, F_LINK, F_NOTE,
@@ -289,7 +288,7 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
     """Return (xlsx bytes, problems). problems lists sheets that do not match claim_summary."""
     today = today or date.today()
     spec = KINDS[kind]
-    ctx = Ctx(ssot, filter_period_by_window, prefix=spec["prefix"])
+    ctx = Ctx(ssot, prefix=spec["prefix"])
     builders = {**BUILDERS, **spec["builders"]}
     wb = Workbook()
     summary_ws = wb.active

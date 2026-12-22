@@ -9,45 +9,17 @@ Excel formula. Display only: the numbers come from claim_summary.monthly_hours (
 
 from __future__ import annotations
 
-from dataclasses import asdict
-from decimal import Decimal
-from typing import Callable
-
 from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 
 from .layout import (
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BODY, F_BOLD, F_HEAD, F_NOTE, F_TITLE, FILL_HEAD,
-    FILL_TOTAL, FMT_MONEY, Ctx, month_bounds, parties_cell, setup_print,
+    FILL_TOTAL, FMT_MONEY, Ctx, parties_cell, setup_print,
 )
 
 SHEET = "ממוצע שעות חודשי"
 MONTHS_HE = ["", "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר",
              "אוקטובר", "נובמבר", "דצמבר"]
-
-
-def _plain(x):
-    return float(x) if isinstance(x, Decimal) else x
-
-
-def monthly_hours_data(ssot: dict, month_share: Callable[[tuple[int, int]], float]) -> dict:
-    """claim_summary.monthly_hours; for a client calculated before it existed, computed here by
-    the same module (modules/monthly_hours.py) with the export's own claim-period share."""
-    mh = (ssot.get("claim_summary") or {}).get("monthly_hours")
-    if mh and mh.get("months"):
-        return mh
-    from app.modules.monthly_hours import compute_monthly_hours_average
-    from app.ssot import MonthAggregate
-    aggs = [MonthAggregate(month=tuple(m["month"]),
-                           total_regular_hours=Decimal(str(m.get("total_regular_hours") or 0)),
-                           total_ot_hours=Decimal(str(m.get("total_ot_hours") or 0)),
-                           employed_days=int(m.get("employed_days") or 0),
-                           days_in_month=int(m.get("days_in_month") or 0))
-            for m in ssot.get("month_aggregates") or []]
-    res = compute_monthly_hours_average(aggs, lambda month: Decimal(str(month_share(month))))
-    out = {k: _plain(v) for k, v in asdict(res).items() if k != "months"}
-    out["months"] = [{k: _plain(v) for k, v in asdict(r).items()} for r in res.months]
-    return out
 
 
 COLS = [  # key, label, width
@@ -65,7 +37,7 @@ F_NOTE_PLAIN = Font(name=F_BODY.name, size=F_BODY.size, color="808080")  # grey:
 
 
 def build_hours_sheet(wb, ctx: Ctx) -> bool:
-    mh = monthly_hours_data(ctx.s, lambda m: ctx.frac(*month_bounds(m), "general"))
+    mh = (ctx.s.get("claim_summary") or {}).get("monthly_hours") or {}
     rows = mh.get("months") or []
     if not rows or not mh.get("weight_total"):
         return False

@@ -2,6 +2,7 @@ import { usePreferences } from '../../preferences';
 import { Tooltip } from 'antd';
 import type { FreezePeriodApplied, LimitationWindow } from '../types';
 import { formatCurrency } from '../format';
+import { usePresentation } from '../presentationContext';
 import {
   DAY_MS,
   dayToDisplay,
@@ -71,7 +72,7 @@ export const DualBarTimeline: React.FC<Props> = ({
   const eff = toDay(w.effective_window_start);
   const base = toDay(w.base_window_start);
   const showBase = usePreferences().prefs.show_base_limitation;
-  const extensionDays = Math.round((base - eff) / DAY_MS);
+  const extensionDays = usePresentation().limitation_by_right?.extension_days?.[w.type_id] ?? 0;
   const claimDisplay = w.claimable_duration?.display;
 
   const ticks = yearTicks(span);

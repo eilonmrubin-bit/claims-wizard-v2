@@ -1,4 +1,5 @@
 import type { ShiftData } from '../types';
+import type { OtTierData } from '../presentationTypes';
 import { formatDate, isoDayOfWeek } from '../format';
 
 // Helper: format datetime to time only ('YYYY-MM-DDTHH:MM[:SS]', no timezone conversion)
@@ -74,20 +75,6 @@ export const translateThresholdReason = (reason: string): string => {
   return reason;
 };
 
-/** Calculate hours summary from array of shifts */
-export const calcHoursSummary = (shifts: ShiftData[]) => {
-  const regular = shifts.reduce((s, sh) => s + sh.regular_hours, 0);
-  const ot1 = shifts.reduce((s, sh) => s + sh.ot_tier1_hours, 0);
-  const ot2 = shifts.reduce((s, sh) => s + sh.ot_tier2_hours, 0);
-  const total = shifts.reduce((s, sh) => s + sh.net_hours, 0);
-  const claim = shifts.reduce((s, sh) => s + (sh.claim_amount || 0), 0);
-  // Hours inside a rest window (weekly rest or holiday): priced 150%/175%/200%, not "regular"
-  const restRegular = shifts.reduce((s, sh) => s + (sh.rest_window_regular_hours || 0), 0);
-  const restOt1 = shifts.reduce((s, sh) => s + (sh.rest_window_ot_tier1_hours || 0), 0);
-  const restOt2 = shifts.reduce((s, sh) => s + (sh.rest_window_ot_tier2_hours || 0), 0);
-  return { regular, ot1, ot2, total, claim, restRegular, restOt1, restOt2 };
-};
-
 // Aggregate hours by tier across all shifts
 export interface TierSummary {
   /** Row key: the tier, split by what is claimed for it */
@@ -100,12 +87,12 @@ export interface TierSummary {
   fullHour: boolean;
   hours: number;
   amount: number;
+  /** What is claimed per hour (the claimed share × the period's hourly wage) */
+  hourClaim: number;
+  hoursAfter: number;
+  amountAfter: number;
   color: string;
 }
-
-const RATE_PCT: Record<string, number> = {
-  '100%': 100, '125%': 125, '150%': 150, '150% (מנוחה)': 150, '175% (מנוחה)': 175, '200% (מנוחה)': 200,
-};
 
 /** What is claimed for each hour of a tier row: nothing (paid), the premium only, or the hour and the premium */
 export const claimText = (row: Pick<TierSummary, 'tier' | 'ratePct' | 'fullHour'>): string => {
@@ -113,36 +100,16 @@ export const claimText = (row: Pick<TierSummary, 'tier' | 'ratePct' | 'fullHour'
   return row.fullHour ? `השעה והתוספת (${row.ratePct}%)` : `התוספת בלבד (${row.ratePct - 100}%)`;
 };
 
-/** The claimed share of the hourly wage for a tier row (1.25 for the hour and the premium, 0.25 for the premium) */
-export const claimMultiplier = (row: Pick<TierSummary, 'tier' | 'ratePct' | 'fullHour'>): number =>
-  row.tier === '100%' ? 0 : (row.fullHour ? row.ratePct : row.ratePct - 100) / 100;
-
-export const aggregateByTier = (shifts: ShiftData[]): TierSummary[] => {
-  const tierMap: Record<string, TierSummary> = {};
-
-  shifts.forEach((shift) => {
-    if (shift.pricing_breakdown) {
-      shift.pricing_breakdown.forEach((item) => {
-        const label = getTierLabel(item.tier, item.in_rest);
-        // Global pay: the hour was never paid, so the whole rate is claimed (backend marks it)
-        const fullHour = !!item.unpaid_base;
-        const key = `${label}|${fullHour ? 'full' : 'premium'}`;
-        if (!tierMap[key]) {
-          tierMap[key] = {
-            key, tier: label, ratePct: RATE_PCT[label] ?? 100, fullHour,
-            hours: 0, amount: 0, color: getTierColor(item.tier, item.in_rest),
-          };
-        }
-        tierMap[key].hours += item.hours;
-        tierMap[key].amount += item.claim_amount;
-      });
-    }
+/** Tier rows of SSOT layer 8 (presentation.overtime_screen), in its order, with the screen's labels. */
+export const tierRows = (tiers: OtTierData[]): TierSummary[] =>
+  tiers.map((t) => {
+    const tier = getTierLabel(t.tier, t.in_rest);
+    return {
+      key: `${tier}|${t.full_hour ? 'full' : 'premium'}`, tier, ratePct: t.rate_pct, fullHour: t.full_hour,
+      hours: t.hours, amount: t.amount, hourClaim: t.hour_claim, hoursAfter: t.hours_after,
+      amountAfter: t.amount_after, color: getTierColor(t.tier, t.in_rest),
+    };
   });
-
-  // Sort by percentage (regular first, then rest); in each tier the premium-only row first
-  const order = ['100%', '125%', '150%', '150% (מנוחה)', '175% (מנוחה)', '200% (מנוחה)'];
-  return order.flatMap((tier) => [tierMap[`${tier}|premium`], tierMap[`${tier}|full`]].filter(Boolean));
-};
 
 // Period summary for overtime
 export interface PeriodOvertimeSummary {
@@ -157,7 +124,12 @@ export interface PeriodOvertimeSummary {
   regularHours: number;
   otHours: number;
   totalClaim: number;
-  completionAmount: number; // (hourly_wage - salary_input) * regular_hours if minimum_applied
+  completionAmount: number; // layer 8: (hourly_wage - salary_input) * regular_hours if minimum_applied
+  shiftsCount: number;
+  /** Σ of the tier rows' hours (layer 8) */
+  tierHours: number;
+  status: string;
+  lastYear: number;
   /** Global pay: a sentence on why the hour itself is claimed too (empty when not global) */
   globalNote: string;
 }
