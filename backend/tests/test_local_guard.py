@@ -56,3 +56,12 @@ def test_excel_vacation_period_ends_with_the_work():
 def test_excel_vacation_lapsed_is_said_plainly():
     line = _ctx("2022-01-01", "2021-12-31", "2026-06-01").lim_line("vacation")
     assert "התיישנה" in line and "01.01.2022" not in line
+
+
+def test_every_endpoint_is_behind_the_guard():
+    """All the routers (app/api, the hub, the cases folder), not only those in main.py."""
+    operations = [(m, p) for p, ms in app.openapi()["paths"].items() for m in ms]
+    assert len(operations) > 60  # all the routers are loaded (67 after the code backup endpoints went, 22.12.2026)
+    for method, path in operations:
+        r = client.request(method, path.replace("{", "").replace("}", ""), headers={"Host": "evil.example"})
+        assert r.status_code == 403, (method, path)

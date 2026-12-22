@@ -272,12 +272,12 @@ class TestDetailedExport:
 
     def test_detailed_file_is_its_own_kind(self, monkeypatch):
         """A client keeps one file of each kind: the detailed file never replaces the appendix."""
-        import app.main as main
+        import app.api.exports as exports
         seen = []
-        monkeypatch.setattr(main, "_deliver_export", lambda *a, **k: seen.append(k.get("kind")) or {})
+        monkeypatch.setattr(exports, "_deliver_export", lambda *a, **k: seen.append(k.get("kind")) or {})
         ssot = _computed_ssot(termination_reason="fired")
-        main.export_detailed_endpoint({"ssot": ssot})
-        main.export_excel_endpoint({"ssot": ssot})
+        exports.export_detailed_endpoint({"ssot": ssot})
+        exports.export_excel_endpoint({"ssot": ssot})
         assert seen == ["detailed", "appendix"]
 
 

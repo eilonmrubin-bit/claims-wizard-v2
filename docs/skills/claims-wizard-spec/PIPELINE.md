@@ -91,7 +91,7 @@ SSOT.input
 
 כבר קיים ב-`SSOT.input`. אין מה להריץ. המתזמר קורא ממנו.
 
-בבניית הקלט (`main._reconstruct_ssot_input`): כש-`claim_document.lodging_place = "home"` (בביתו)
+בבניית הקלט (`ssot_io/read_input.py`): כש-`claim_document.lodging_place = "home"` (בביתו)
 `lodging_input = null` — תקופות הלינה נשמרות בטופס אבל לא נכנסות לחישוב (meal-allowance/SKILL.md §3.1).
 כש-`work_permit = "without"` → `payslips = "none"`.
 

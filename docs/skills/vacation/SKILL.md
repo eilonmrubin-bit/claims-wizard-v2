@@ -341,7 +341,7 @@ vacation.claimable_total_days          = Σ claimable_days
 
 ## §SSOT Schema
 
-Add to `backend/app/ssot.py`:
+Add to `backend/app/ssot/`:
 
 ```python
 @dataclass
