@@ -726,7 +726,7 @@ class Ctx:
         # §26 when there were no payslips or fictitious ones, the notice law when there was no
         # notice to the employee. The amount is the typed one, else the default.
         # without a work permit there are by definition no payslips (user, 12.12.2026)
-        self.payslips = "none" if self.cd.get("work_permit") == "without" else self.cd.get("payslips")
+        self.payslips = self.cd.get("payslips")  # input normalization already set "none" without a permit
         self.work_permit = self.cd.get("work_permit") == "with"
         self.hebrew_contract = self.cd.get("contract_hebrew_only") is True
         # a contract in Hebrew only is not a notice to the employee (user, 11.12.2026)
