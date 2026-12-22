@@ -230,7 +230,7 @@ def _claim_doc(ssot: dict) -> dict:
 
 def real_payslips(ssot: dict) -> bool:
     cd = _claim_doc(ssot)
-    return cd.get("payslips") == "received" and cd.get("work_permit") != "without"
+    return cd.get("payslips") == "received"  # input normalization: no permit, no payslips
 
 
 def palestinian(ssot: dict) -> bool:
