@@ -66,9 +66,9 @@ const RECREATION_DAYS_TABLES: Record<string, { range: string; days: number }[]> 
     { range: '20+', days: 10 },
   ],
   metal_large: [
-    { range: '1–2', days: 5 },
-    { range: '3–5', days: 6 },
-    { range: '6–8', days: 7 },
+    { range: '1', days: 5 },
+    { range: '2–3', days: 6 },
+    { range: '4–8', days: 7 },
     { range: '9–10', days: 8 },
     { range: '11', days: 9 },
     { range: '12+', days: 10 },

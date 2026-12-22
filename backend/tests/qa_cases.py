@@ -346,4 +346,7 @@ REGRESSION_CASES: list[dict] = [
     {**_period_case("2022-02-10", "2024-05-20", birth_year=2007, industry="construction", name="youth, construction"),
      "salary_tiers": [{"id": "st0", "start": "2022-02-10", "end": "2024-05-20", "amount": "18", "type": "hourly",
                        "net_or_gross": "gross"}]},
+    # 22.12.2026: recreation in metal with more than 20 workers, never below the general table
+    _period_case("2018-01-01", "2025-12-31", industry="metal", name="metal, more than 20 workers",
+                 right_specific_inputs={"industry": {"employer_size": "large"}}),
 ]
