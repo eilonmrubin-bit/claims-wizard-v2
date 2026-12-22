@@ -884,14 +884,21 @@ class TestDroppedSectionsKeepTheRest:
 
 
 GROSS_REF = ("לפיכך (ובכפוף לשינויי מדרגות המס הרלוונטיים לתקופת עבודת התובע) עמד שכרו של התובע ברוטו, "
-             "שעליו מבוססת התביעה, בכל שנת מס כמפורט בנספח א'.")
+             "שעליו מבוססת התביעה, בכל שנת מס, כמפורט בנספח א', וכדלהלן:")
+# one line per tax year, gross values only (user, 22.12.2026)
+GROSS_LINE = re.compile(r"(?:התקופה \S+|בחודשי?ם? [\d.–]+)(?: \(בחודשי?ם? [\d.–]+\))?: [\d,]+\.\d\d ₪ ברוטו לחודש לאחר גילום(?:, ונוכח שכר המינימום:)? ")
 
 
 def _no_gross_steps(text: str) -> None:
-    """A net wage grossed up by brackets: the net once in the fact line, the gross-up only in the
-    appendix (user, 22.12.2026), so no net/gross breakdown in the claim."""
+    """A net wage grossed up by brackets, one wage or several (user, 22.12.2026, חמאיל): the net
+    once, in the fact line; the gross-up itself only in the appendix, so no net/gross
+    breakdown and no calculation in brackets; one line of gross values per tax year."""
+    start = text.index("תנאי עבודה")  # the facts on the wage and the hours, not the causes
+    text = text[start:min(k for k in (text.find(m, start) for m in ("[פירוט עובדתי נוסף]", "העילות")) if k > 0)]
     assert "שכר נטו:" not in text and "שכר ברוטו:" not in text and "בדיקה:" not in text
-    assert "שכר חודשי לאחר גילום" not in text
+    assert "₪ נטו)" not in text and "(182 שעות *" not in text
+    lines = [p for p in text.split("\n") if GROSS_LINE.match(p)]
+    assert lines, "no gross line"
 
 
 class TestDailySalaryWording:
@@ -945,7 +952,7 @@ class TestDailySalaryWording:
         text = "\n".join(self._paras(plaintiff_gender="female"))
         assert "משכך תבסס התובעת את תביעתה על ערכי ברוטו ותמיר את שכר הנטו שקיבלה" in text
         assert ("לפיכך (ובכפוף לשינויי מדרגות המס הרלוונטיים לתקופת עבודת התובעת) עמד שכרה של התובעת ברוטו, "
-                "שעליו מבוססת התביעה, בכל שנת מס כמפורט בנספח א'.") in text
+                "שעליו מבוססת התביעה, בכל שנת מס, כמפורט בנספח א', וכדלהלן:") in text
 
     def test_no_minimum_wage_section_above_minimum(self):
         above = "\n".join(self._paras())
@@ -1898,11 +1905,11 @@ class TestSalaryValuesOneSentence1212:
         assert _has(text, 'בתקופה שמיום 01.01.2023 ועד ליום 31.03.2023 (סה"כ: 3 חודשים) – 400.00 ₪ נטו ליום (לפי יום עבודה מלא בן 8.4 שעות) '
                     '/ {N} ₪ נטו לחודש (400.00 ₪ * {N} ימי עבודה בשבוע * 52 שבועות ÷ 12 חודשים) (להלן: "התקופה הראשונה");')
         # the gross wage by the periods' names, one line each (user, 21.12.2026)
-        assert ("לפיכך (ובכפוף לשינויי מדרגות המס הרלוונטיים לתקופת עבודת התובע) עמד שכרו של התובע ברוטו, "
-                "שעליו מבוססת התביעה, כדלהלן:") in paras
-        assert _has(text, "התקופה הראשונה: {N} ₪ ברוטו לחודש לאחר גילום ({N} ₪ - {N} ₪ מס הכנסה - {N} ₪ ביטוח לאומי = {N} ₪ נטו) "
-                    "/ {N} ₪ ברוטו ליום (400.00 ₪ * {N} ₪ ÷ {N} ₪) / {N} ₪ ברוטו לשעה ({N} ₪ ÷ 8.4 שעות) "
-                    "/ {N} ₪ שכר יסוד חודשי ברוטו (182 שעות * {N} ₪);")
+        assert GROSS_REF in paras
+        # gross values only, the calculation in the appendix (user, 22.12.2026)
+        assert _has(text, "התקופה הראשונה: {N} ₪ ברוטו לחודש לאחר גילום / {N} ₪ ברוטו ליום / {N} ₪ ברוטו לשעה "
+                    "/ {N} ₪ שכר יסוד חודשי ברוטו;")
+        _no_gross_steps(text)
         assert "שכר נטו:" not in paras
 
     def test_table_gross_with_intro(self):
@@ -2550,3 +2557,20 @@ def test_hours_full_version_paragraph():
     i = paras.index(want)
     assert paras[i - 1].startswith(("כך למעשה ביצע התובע", "ככלל, עבד התובע"))
     assert len(paras) == len(plain) + 1
+
+
+@pytest.mark.parametrize("case", [c for c in __import__("tests.qa_cases", fromlist=["x"]).REGRESSION_CASES
+                                  if c["case_metadata"]["case_name"].startswith("net wage grossed up")],
+                         ids=lambda c: c["case_metadata"]["case_name"])
+def test_net_gross_up_one_layout(case):
+    """22.12.2026, חמאיל: one layout for a net wage grossed up by brackets, whatever the number of
+    wages: the net in the facts, one sentence to the appendix, gross values per tax year."""
+    ssot = client.post("/calculate", json=case).json()["ssot"]
+    paras = [p for p in _paragraphs(_export(ssot)) if p.strip()]
+    text = "\n".join(paras)
+    assert any(p.startswith("לפיכך (ובכפוף לשינויי מדרגות המס") and p.endswith(", וכדלהלן:") for p in paras)
+    _no_gross_steps(text)
+    # a wage's tax years are not named after periods the facts never defined
+    if len(case["salary_tiers"]) == 1:
+        assert not any(GROSS_LINE.match(p) and p.startswith("התקופה") for p in paras)
+

@@ -241,6 +241,17 @@ def _period_case(start: str, end: str, **kw) -> dict:
     return c
 
 
+def _net_case(start: str, end: str, **kw) -> dict:
+    """A net daily wage, a six-day week of 8.5 hours (as חמאיל, 22.12.2026)."""
+    wage, wage_type = str(kw.pop("wage", 500)), kw.pop("wage_type", "daily")
+    c = _period_case(start, end, filing_date=kw.pop("filing_date", "2025-03-01"), **kw)
+    c["work_patterns"][0].update({"work_days": [0, 1, 2, 3, 4, 5],
+                                  "default_shifts": [{"start_time": "07:00:00", "end_time": "16:00:00"}],
+                                  "default_breaks": [{"start_time": "12:00:00", "end_time": "12:30:00"}]})
+    c["salary_tiers"][0].update({"amount": wage, "type": wage_type, "net_or_gross": "net"})
+    return c
+
+
 def _night_case(start: str, end: str, **kw) -> dict:
     """_period_case with night shifts: most of the hours of each fall on the next day."""
     c = _period_case(start, end, **kw)
@@ -405,4 +416,22 @@ REGRESSION_CASES: list[dict] = [
     _short_pattern_case("2024-06-02", "2024-06-06", name="short pattern, own shifts and breaks", own_day=True),
     {**_period_case("2024-06-02", "2024-06-06", wage=3500, name="short pattern, the whole employment"),
      "work_patterns": _short_pattern_case("2024-06-02", "2024-06-06")["work_patterns"][1:]},
+    # 22.12.2026, חמאיל: the gross wage layout the user approved on 21.12 (one line per tax year,
+    # gross values only) reached only a net wage with several salary periods; one net wage got the
+    # whole gross-up step by step, the net repeated in every tax year. Neighbours: every wage type,
+    # a net wage below the minimum, two periods, a break, limitation, the employee pension share
+    *(_net_case(start, end, wage=w, wage_type=t, name=f"net wage grossed up, {t} {w}, {start}")
+      for start, end, t, w in (("2019-07-01", "2024-12-31", "daily", 500), ("2021-03-01", "2024-06-30", "hourly", 40),
+                               ("2021-03-01", "2024-06-30", "monthly", 9000), ("2022-01-01", "2024-06-30", "per_shift", 450),
+                               ("2019-07-01", "2024-12-31", "daily", 200), ("2016-01-01", "2024-12-31", "daily", 500))),
+    {**_net_case("2019-07-01", "2024-12-31", name="net wage grossed up, two periods"),
+     "salary_tiers": [{"id": "st0", "start": "2019-07-01", "end": "2022-06-30", "amount": "450", "type": "daily",
+                       "net_or_gross": "net"},
+                      {"id": "st1", "start": "2022-07-01", "end": "2024-12-31", "amount": "500", "type": "daily",
+                       "net_or_gross": "net"}]},
+    {**_net_case("2019-07-01", "2024-12-31", name="net wage grossed up, a break"),
+     "employment_periods": [{"id": "ep0", "start": "2019-07-01", "end": "2021-03-31"},
+                            {"id": "ep1", "start": "2021-07-01", "end": "2024-12-31"}]},
+    {**_net_case("2021-03-01", "2024-06-30", name="net wage grossed up, fictitious payslips"),
+     "claim_document": {"plaintiff_gender": "male", "defendant_gender": "female", "payslips": "fictitious"}},
 ]

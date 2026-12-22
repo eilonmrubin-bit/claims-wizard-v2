@@ -725,18 +725,14 @@ class PeriodSections:
             # "(סה"כ: 5 חודשים)" in the gross-up layout (user, 20.12.2026)
             return f"בחודש {fa}" if fa == fb else f"בחודשים {fa}–{fb}" + (f' (סה"כ: {n} חודשים)' if count else "")
         lead = W.GROSS_LEAD
-        if getattr(self, "_compact_wages", False) and all(self.compact_gross(x["rec"]) for x in runs):
-            # grossed up by tax brackets (user, 21.12.2026)
-            lead = W.GROSS_LEAD_BRACKETS
-            # the period's name bold + underlined, then ":" (user, 21.12.2026, on a real claim)
-            return lead, [f"{E(self.run_name(x))}: {self.compact_gross(x['rec'])}" + (";" if k < len(runs) - 1 else ".")
-                          for k, x in enumerate(runs)]
-        if all(self.compact_gross(x["rec"]) for x in runs):
-            # a net wage grossed up by tax brackets: the net is stated once, in the fact line
-            # above, and the gross-up itself is only in the appendix sheet (user, 22.12.2026:
-            # "מציין מאה פעם את שכר הנטו... במקומו צריכה להיות פסקה שמפנה לאקסל"; the wording
-            # approved 15.12.2026 with the brackets clause approved 21.12.2026)
-            return f"{W.GROSS_BY_TAX_YEAR} {gross_up_ref(self.c.letters.get('net_gross'))}.", []
+        if all(self.compact_gross(x["rec"], calc=False) for x in runs):
+            # a net wage grossed up by tax brackets, the same for one wage and for several (user,
+            # 22.12.2026, חמאיל): the net is stated once, in the facts above; one sentence sends to
+            # the appendix for the gross-up, and one line per tax year gives only the gross values
+            # the causes use, the period's name bold + underlined, then ":" (21.12.2026)
+            lead = f"{W.GROSS_BY_TAX_YEAR}, {gross_up_ref(self.c.letters.get('net_gross'))}, וכדלהלן:"
+            return lead, [f"{E(self.run_name(x))}: {self.compact_gross(x['rec'], calc=False)}"
+                          + (";" if k < len(runs) - 1 else ".") for k, x in enumerate(runs)]
         if len(runs) == 1:
             return lead[:-len("כדלהלן:")] + "כדלהלן:" + (lambda t: t if t.startswith("\n") else " " + t)(self.wage_text(runs[0]["rec"])) + ".", []
         items = [(lambda t: label(x['first'], x['last'], True) + ":" + t if t.startswith("\n")
@@ -748,6 +744,10 @@ class PeriodSections:
         """A run of months by its period's name (user, 21.12.2026): "התקופה הראשונה"; a period
         split between tax years (the gross differs) adds the run's months in brackets."""
         a, b = x["first"], x["last"]
+        if not getattr(self, "_compact_wages", False):
+            # one wage, or periods the facts don't name: the months only (user, 22.12.2026, חמאיל)
+            fa, fb = f"{int(a[1]):02d}.{a[0]}", f"{int(b[1]):02d}.{b[0]}"
+            return f"בחודש {fa}" if fa == fb else f"בחודשים {fa}–{fb}"
         first = date(int(a[0]), int(a[1]), 1)
         k = next((k for k, bl in enumerate(self.tl.blocks) if bl.start <= first <= bl.end
                   or (bl.start.year, bl.start.month) == (first.year, first.month)), None)
@@ -762,20 +762,25 @@ class PeriodSections:
         fa, fb = f"{int(a[1]):02d}.{a[0]}", f"{int(b[1]):02d}.{b[0]}"
         return f"{name} ({'בחודש ' + fa if fa == fb else f'בחודשים {fa}–{fb}'})"
 
-    def compact_gross(self, r: dict) -> str | None:
+    def compact_gross(self, r: dict, calc: bool = True) -> str | None:
         """One period's gross wage in the periods list's style (user, 21.12.2026): the values
         joined by "/", each with its calculation in brackets after it; the hourly, daily and
         monthly results bold + underlined, the brackets plain. Only for a net wage grossed up
-        by tax brackets (the net values are in the periods list above); else None."""
+        by tax brackets (the net values are in the periods list above); else None. calc=False:
+        the values only, the calculation being in the appendix (user, 22.12.2026)."""
         from app.export.claim_salary import E, hourly_txt
         from app.export.salary_sheet import MONTHLY_HOURS
-        if (r.get("salary_input_net_or_gross") != "net" or r.get("minimum_applied")
+        low = bool(r.get("minimum_applied"))  # the gross-up fell below the minimum wage
+        if (r.get("salary_input_net_or_gross") != "net" or (low and calc)
                 or r.get("net_to_gross_method") == "fixed_12" or not float(r.get("net_monthly_basis") or 0) > 0
                 or (self.c.inp.get("alternative") or {}).get("net_as_gross")):
             return None
+        br = (lambda t: f" ({t})") if calc else (lambda t: "")
         typ = r.get("salary_input_type")
         amt = float(r.get("salary_input_amount") or 0)
         gross = float(r.get("salary_gross_amount") or amt)
+        if low:  # the values the causes use are the minimum wage's (user, 22.12.2026)
+            gross = float(r.get("effective_amount") or gross)
         net_m, gross_m = float(r["net_monthly_basis"]), float(r["gross_monthly_basis"])
         hourly = float(r["salary_hourly"])
         unit_h = float(r.get("salary_unit_hours") or 0)
@@ -786,27 +791,29 @@ class PeriodSections:
                  (g.get("health"), "ביטוח בריאות"), (g.get("employee_pension"), "חלק העובד בפנסיה")]
         cuts = "".join(f" - {money(float(v))} ₪ {w}" for v, w in parts if v is not None and float(v) > 0)
         # the monthly gross right after the period's name, bold + underlined (user, 21.12.2026)
-        vals = [f"{E(money(gross_m) + ' ₪ ברוטו')} לחודש לאחר גילום ({money(gross_m)} ₪{cuts} = {money(net_m)} ₪ נטו)"]
+        vals = [f"{E(money(gross_m) + ' ₪ ברוטו')} לחודש לאחר גילום" + br(f"{money(gross_m)} ₪{cuts} = {money(net_m)} ₪ נטו")]
         ratio = f"{money(gross_m)} ₪ ÷ {money(net_m)} ₪"
         if typ == "hourly":
-            vals.append(f"{E(h + ' ₪')} ברוטו לשעה ({hourly_txt(amt)} ₪ * {ratio})")
+            vals.append(f"{E(h + ' ₪')} ברוטו לשעה" + br(f"{hourly_txt(amt)} ₪ * {ratio}"))
         elif typ in ("daily", "per_shift"):
             unit = "ליום" if typ == "daily" else "למשמרת"
-            vals.append(f"{money(gross)} ₪ ברוטו {unit} ({money(amt)} ₪ * {ratio})")
-            vals.append(f"{E(h + ' ₪')} ברוטו לשעה ({money(gross)} ₪ ÷ {num(unit_h, 4)} שעות)")
+            vals.append(f"{money(gross)} ₪ ברוטו {unit}" + br(f"{money(amt)} ₪ * {ratio}"))
+            vals.append(f"{E(h + ' ₪')} ברוטו לשעה" + br(f"{money(gross)} ₪ ÷ {num(unit_h, 4)} שעות"))
         elif typ == "monthly":
             if unit_h <= 0:
                 return None
-            vals.append(f"{E(h + ' ₪')} ברוטו לשעה ({money(gross_m)} ₪ ÷ {num(unit_h, 4)} שעות)")
+            vals.append(f"{E(h + ' ₪')} ברוטו לשעה" + br(f"{money(gross_m)} ₪ ÷ {num(unit_h, 4)} שעות"))
         else:
             return None
         if day_h > 0 and (typ != "daily" or abs(day_h - unit_h) > 1e-6):
-            vals.append(f"{E(money(float(r.get('salary_daily') or 0)) + ' ₪')} ברוטו ליום ({num(day_h, 4)} שעות * {h} ₪)")
+            vals.append(f"{E(money(float(r.get('salary_daily') or 0)) + ' ₪')} ברוטו ליום" + br(f"{num(day_h, 4)} שעות * {h} ₪"))
         elif typ == "daily":
             vals[1] = vals[1].replace(f"{money(gross)} ₪ ברוטו ליום", f"{E(money(gross) + ' ₪')} ברוטו ליום", 1)
         if typ != "monthly" or unit_h < MONTHLY_HOURS - 1e-6:
             what = "שכר יסוד חודשי ברוטו" if typ != "monthly" else "שכר יסוד חודשי ברוטו למשרה מלאה"
-            vals.append(f"{E(money(float(r.get('salary_monthly') or 0)) + ' ₪')} {what} ({MONTHLY_HOURS} שעות * {h} ₪)")
+            vals.append(f"{E(money(float(r.get('salary_monthly') or 0)) + ' ₪')} {what}" + br(f"{MONTHLY_HOURS} שעות * {h} ₪"))
+        if low:
+            return f"{vals[0]}, ונוכח שכר המינימום: " + " / ".join(vals[1:])
         return " / ".join(vals)
 
     def _scope_runs(self) -> list[Run]:
