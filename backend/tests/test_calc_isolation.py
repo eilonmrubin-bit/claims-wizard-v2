@@ -18,7 +18,7 @@ FORBIDDEN = ("hub", "questionnaire_import", "questionnaire_inbox", "questionnair
              "questionnaire_summary", "questionnaire_sync", "questionnaire_waiting", "questionnaire_status",
              "questionnaire_answer",
              "case_sync", "case_versions", "case_folder", "drive_clients", "case_folder_api", "case_transfer", "case_locks",
-             "updates", "source_backup", "preferences", "api", "main")
+             "updates", "backup_removal", "preferences", "api", "main")
 
 
 def _imported(path: Path) -> list[str]:

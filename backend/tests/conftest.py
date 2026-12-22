@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from app import preferences, source_backup, winpaths
+from app import backup_removal, preferences, winpaths
 
 
 @pytest.fixture(autouse=True)
@@ -31,7 +31,6 @@ def _isolated_hub(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _isolated_source_backup(tmp_path, monkeypatch):
-    """The weekly code backup keeps its state and copies in a temp folder, never in AppData/Documents."""
-    monkeypatch.setattr(source_backup, "STATE_FILE", tmp_path / "source_backup.json")
-    monkeypatch.setattr(source_backup, "default_folder", lambda: tmp_path / "code-backup")
+def _isolated_backup_marker(tmp_path, monkeypatch):
+    """The removed code backup's cleanup marker lives in a temp folder, never in AppData."""
+    monkeypatch.setattr(backup_removal, "MARKER", tmp_path / "backup_task_removed")
