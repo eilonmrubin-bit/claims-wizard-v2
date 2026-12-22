@@ -31,7 +31,7 @@ export const OvertimeBreakdown: React.FC<{
   /** Start of the general limitation window: earlier periods go into a greyed drawer */
   windowStart?: string;
   partialMonths?: PartialMonth[] | null;
-}> = ({ overtime, shifts = [], weeks = [], effectivePeriods = [], periodMonthRecords = [], claimAmount, afterLimitation, windowStart, partialMonths }) => {
+}> = ({ overtime, shifts = [], weeks = [], effectivePeriods = [], periodMonthRecords = [], claimAmount, afterLimitation, windowStart, partialMonths: _partialMonths }) => {
   const tabItems = [
     {
       key: 'summary',
@@ -48,8 +48,6 @@ export const OvertimeBreakdown: React.FC<{
           afterLimitation={afterLimitation}
           effectivePeriods={effectivePeriods}
           periodMonthRecords={periodMonthRecords}
-          windowStart={windowStart}
-          partialMonths={partialMonths}
         />
       ),
     },

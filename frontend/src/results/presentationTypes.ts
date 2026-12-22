@@ -75,7 +75,60 @@ export interface RightScreenData {
   month_values: Record<string, number>;
 }
 
+/** Overtime breakdown (backend modules/presentation_screen_ot.py) */
+export interface OtTierData {
+  tier: number;
+  in_rest: boolean;
+  full_hour: boolean;
+  rate_pct: number;
+  hours: number;
+  amount: number;
+  hour_claim: number;
+  hours_after: number;
+  amount_after: number;
+}
+
+export interface OtHoursData {
+  shifts: number;
+  regular: number;
+  rest_regular: number;
+  ot1: number;
+  rest_ot1: number;
+  ot2: number;
+  rest_ot2: number;
+  claim: number;
+}
+
+export interface OtPeriodData {
+  period_id: string;
+  first_month: [number, number] | null;
+  last_month: [number, number] | null;
+  last_shift_month: [number, number] | null;
+  hourly_wage: number;
+  salary_input: number;
+  minimum_applied: boolean;
+  completion_amount: number;
+  shifts: number;
+  total_hours: number;
+  regular_hours: number;
+  ot_hours: number;
+  total_claim: number;
+  status: ClaimStatusData;
+  tiers: OtTierData[];
+  tier_hours: number;
+  tier_hours_after: number;
+}
+
+export interface OvertimeScreenData {
+  total: OtPeriodData;
+  periods: OtPeriodData[];
+  expired_total: number;
+  expired_shifts_total: number;
+  hours: Record<string, OtHoursData>;
+}
+
 export interface PresentationData {
+  overtime_screen?: OvertimeScreenData;
   screen?: Record<string, RightScreenData>;
   limitation_by_right?: LimitationByRightData;
   facts?: FactsData;

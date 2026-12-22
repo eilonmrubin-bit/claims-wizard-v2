@@ -189,6 +189,66 @@ class RightScreen:
 
 
 @dataclass
+class OtTier:
+    """A tier row of the overtime breakdown: the hours of one rate, split by what is claimed for them."""
+    tier: int = 0                 # 0, 1, 2 (pricing_breakdown.tier)
+    in_rest: bool = False
+    full_hour: bool = False       # the hour itself was not paid (global pay): the whole rate is claimed
+    rate_pct: Decimal = Decimal(0)
+    hours: Decimal = Decimal(0)
+    amount: Decimal = Decimal(0)
+    hour_claim: Decimal = Decimal(0)   # what is claimed per hour: the claimed share × the period's hourly wage
+    hours_after: Decimal = Decimal(0)  # in the claim period (a month cut by the window: by its fraction)
+    amount_after: Decimal = Decimal(0)
+
+
+@dataclass
+class OtHours:
+    """Hours of a group of shifts, by kind, as the detailed tab tags them."""
+    shifts: int = 0
+    regular: Decimal = Decimal(0)       # outside a rest window
+    rest_regular: Decimal = Decimal(0)  # 150%
+    ot1: Decimal = Decimal(0)           # 125%
+    rest_ot1: Decimal = Decimal(0)      # 175%
+    ot2: Decimal = Decimal(0)           # 150%
+    rest_ot2: Decimal = Decimal(0)      # 200%
+    claim: Decimal = Decimal(0)
+
+
+@dataclass
+class OtPeriod:
+    """An effective period of the overtime breakdown."""
+    period_id: str = ""
+    first_month: tuple[int, int] | None = None
+    last_month: tuple[int, int] | None = None
+    last_shift_month: tuple[int, int] | None = None
+    hourly_wage: Decimal = Decimal(0)
+    salary_input: Decimal = Decimal(0)
+    minimum_applied: bool = False
+    completion_amount: Decimal = Decimal(0)   # (hourly − the wage entered) × regular hours, when the minimum applied
+    shifts: int = 0
+    total_hours: Decimal = Decimal(0)
+    regular_hours: Decimal = Decimal(0)
+    ot_hours: Decimal = Decimal(0)
+    total_claim: Decimal = Decimal(0)
+    status: str = "claimable"                 # by its last shift's month
+    tiers: list[OtTier] = field(default_factory=list)
+    tier_hours: Decimal = Decimal(0)          # Σ tiers.hours (the table's total row)
+    tier_hours_after: Decimal = Decimal(0)    # Σ tiers.hours_after
+
+
+@dataclass
+class OvertimeScreen:
+    total: OtPeriod = field(default_factory=OtPeriod)          # every shift (tiers with hours_after)
+    periods: list[OtPeriod] = field(default_factory=list)      # in order of their first shift
+    expired_total: Decimal = Decimal(0)                         # the periods wholly time-barred
+    expired_shifts_total: Decimal = Decimal(0)                  # the shifts of the months wholly time-barred (detailed tab)
+    # "year:2024:active" / "year:2024:expired" (a year's months split by the window start),
+    # "month:2024-03", "week:2024-03:<week id>", "day:2024-03-05"
+    hours: dict[str, OtHours] = field(default_factory=dict)
+
+
+@dataclass
 class Presentation:
     # The rights move here one plan step at a time (step 3: pension, severance, training fund).
     # facts (the facts chapter) and gross_up arrive in step 6.
@@ -198,3 +258,4 @@ class Presentation:
     gross_up_all: list[GrossUpRow] = field(default_factory=list)   # every month (the alternative calculation)
     limitation_by_right: LimitationByRight = field(default_factory=LimitationByRight)
     screen: dict[str, RightScreen] = field(default_factory=dict)   # right id → the results screen's figures
+    overtime_screen: OvertimeScreen = field(default_factory=OvertimeScreen)

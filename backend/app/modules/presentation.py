@@ -250,6 +250,8 @@ def compute_presentation(
     from .presentation_screen import contribution_screens, yearly_screens
     out.screen.update(contribution_screens(rights_results, limitation_results))
     out.screen.update(yearly_screens(rights_results, limitation_results))
+    from .presentation_screen_ot import overtime_screen
+    out.overtime_screen = overtime_screen(shifts or [], period_month_records, effective_periods or [], limitation_results)
     _round_for_print(out)
     return out
 

@@ -64,3 +64,46 @@ def test_limitation_by_right_totals():
     assert lbr["total_expired"] == pytest.approx(lbr["total_full"] - lbr["total_after"])
     assert [r["right_id"] for r in lbr["rows"]] == [r["right_id"] for r in sorted(shown, key=lambda r: -r["full_amount"])]
     assert lbr["rows"][0]["bar_share"] == pytest.approx(1)
+
+
+def _shift(day: str, hours125: float, amount: float):
+    from app.ssot import PricingBreakdown, Shift
+    d = date.fromisoformat(day)
+    return Shift(id=day, date=d, assigned_day=d, effective_period_id="ep1", claim_amount=Decimal(str(amount)),
+                 pricing_breakdown=[PricingBreakdown(hours=Decimal(str(hours125)), tier=1,
+                                                     claim_amount=Decimal(str(amount)))])
+
+
+def test_tier_hours_after_limitation_by_the_month_fraction():
+    """Moved from the screen (overtime/tierLimitation.test.ts): months before the window are dropped,
+    the month cut by it scaled by the limitation's fraction."""
+    from app.modules.presentation_screen_ot import overtime_screen
+    from app.ssot import LimitationResults, LimitationWindow, PartialMonth, RightLimitationResult
+    shifts = [_shift("2017-10-10", 2, 20), _shift("2017-11-20", 2, 20), _shift("2017-12-05", 2, 20)]
+    none = overtime_screen(shifts, [], [], LimitationResults())
+    [row] = none.total.tiers
+    assert (row.hours, row.amount, row.hours_after, row.amount_after) == (6, 60, 6, 60)
+    lim = LimitationResults(windows=[LimitationWindow(type_id="general", effective_window_start=date(2017, 11, 23))],
+                            per_right={"overtime": RightLimitationResult(partial_months=[
+                                PartialMonth(month=(2017, 11), full_amount=Decimal(20), fraction=Decimal("0.25"),
+                                             claimable_amount=Decimal(5))])})
+    cut = overtime_screen(shifts, [], [], lim)
+    [row] = cut.total.tiers
+    assert row.hours == 6 and row.amount == 60
+    assert row.hours_after == Decimal("2.5") and row.amount_after == Decimal(25)
+    assert cut.expired_shifts_total == 20
+    assert cut.hours["year:2017:expired"].claim == 20 and cut.hours["year:2017:active"].claim == 40
+
+
+@pytest.mark.parametrize("i", range(1, 60, 6))
+def test_overtime_screen_adds_up(i):
+    ssot = client.post("/calculate", json=make_case(i)).json()
+    ssot = ssot.get("ssot", ssot)
+    ot = ssot["presentation"]["overtime_screen"]
+    if not ot["periods"]:
+        return
+    total = ssot["rights_results"]["overtime"]["total_claim"]
+    assert ot["total"]["total_claim"] == pytest.approx(total, abs=1e-6)
+    assert sum(p["total_claim"] for p in ot["periods"]) == pytest.approx(total, abs=1e-6)
+    years = sum(v["claim"] for k, v in ot["hours"].items() if k.startswith("year:"))
+    assert years == pytest.approx(total, abs=1e-6)
