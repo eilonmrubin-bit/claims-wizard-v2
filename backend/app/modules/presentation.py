@@ -12,7 +12,7 @@ import calendar
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from ..ssot import ClaimSummary, LimitationResults, RightsResults, SSOTInput
 from ..ssot import CalcLine, Factor, LineGroup, Presentation
@@ -132,12 +132,29 @@ def group(key: str, lines: list[CalcLine], deduction: Decimal | None = None) -> 
     return g
 
 
-def exact_places(x: Decimal, mult: Decimal, total: Decimal, lo: int = 2, default: int = 5) -> int:
+def shown(x, places: int) -> Decimal:
+    """A figure as the documents print it: the exact value rounded half up (933.125 → 933.13).
+    Only here, at the end: the values themselves are never rounded."""
+    return Decimal(x).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+
+
+def _round_for_print(p: Presentation) -> None:
+    """Every factor and amount gets the figure the documents print (Factor.shown,
+    CalcLine.amount_shown). Rounding the exact value here, and not a float in the export, keeps
+    a half (3.675) from printing as 3.67 (22.12.2026 before/after comparison)."""
+    for rp in p.rights.values():
+        for g in rp.groups:
+            for ln in g.lines:
+                ln.amount_shown = shown(ln.amount, ln.amount_places)
+                for f in ln.factors:
+                    f.shown = shown(f.value, f.places)
+
+
+def exact_places(x: Decimal, mult, total: Decimal, lo: int = 2, default: int = 5) -> int:
     """The digits of x (lo to 6) with which "x × mult = total" checks out on a calculator, as the
-    line prints them (the rule of exact_factor in the claim)."""
+    line prints them (the rule of exact_factor in the claim). mult as the line prints it."""
     for places in range(lo, 7):
-        shown = round(float(x), places)
-        if round(shown * float(mult), 2) == round(float(total), 2):
+        if shown(shown(x, places) * Decimal(mult), 2) == shown(total, 2):
             return places
     return default
 
@@ -176,14 +193,15 @@ def compute_presentation(
         rp.right_id = rid
         rp.claimed = summary.after_deductions
         out.rights[rid] = rp
+    _round_for_print(out)
     return out
 
 
 def exact_day_places(days: Decimal, rate: Decimal, total: Decimal) -> int:
     """The digits of days (2 to 6) with which "days × rate = total" checks out, the rate as the
     line prints it (a partial year: 1.17 × 378.00 is not 441.00). The rule of exact_days."""
-    r = round(float(rate), 2)
+    r = shown(rate, 2)
     for places in range(2, 7):
-        if round(round(float(days), places) * r, 2) == round(float(total), 2):
+        if shown(shown(days, places) * r, 2) == shown(total, 2):
             return places
     return 4

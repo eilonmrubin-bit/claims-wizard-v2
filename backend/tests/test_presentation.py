@@ -237,3 +237,20 @@ class TestHolidays:
         assert rp.facts["single_value"] == D(400)
         (line,) = rp.group("year:2023").lines
         assert line.factors[0].value == 2 and line.amount == D(800)
+
+
+def test_printed_figures_are_the_exact_values_rounded_half_up():
+    """22.12.2026 before/after comparison: a float in the export put some halves down (3.675 is
+    stored as 3.67499...). The module rounds the exact value, half up, for print."""
+    from app.modules.presentation import shown
+    assert shown(D("933.125"), 2) == D("933.13")
+    assert shown(D(14) * D(63) / D(240), 2) == D("3.68")
+    sh = share_of({(2023, 1): "1"})
+    m = pmonth((2023, 1), salary="1617", rate="0.075")
+    rp = pension_lines(PensionResult(entitled=True, months=[m]), sh, SSOTInput())
+    out = compute_presentation(SSOTInput(), [], [], RightsResults(pension=PensionResult(entitled=True, months=[m])),
+                               share_of({(2023, 1): "1"}).limitation, {},
+                               ClaimSummary(per_right=[ClaimSummaryRight(right_id="pension")]))
+    (line,) = out.rights["pension"].group("rates").lines
+    assert line.amount == D("121.275") and line.amount_shown == D("121.28")
+    assert rp.group("rates").lines[0].amount == D("121.275")
