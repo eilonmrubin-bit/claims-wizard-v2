@@ -12,6 +12,7 @@ import { ClaimTag } from '../ClaimStatus';
 import { OvertimeSummaryTab } from './OvertimeSummaryTab';
 import { OvertimeDetailedTab } from './OvertimeDetailedTab';
 import { LegalSourceTip } from '../../legal/LegalSourceTip';
+import { BackgroundLink } from '../../legal/background/BackgroundLink';
 
 // ============================================================================
 // ד. OvertimeBreakdown - פירוט שעות נוספות (משופר)
@@ -65,6 +66,7 @@ export const OvertimeBreakdown: React.FC<{
 
   return (
     <Card
+      extra={<BackgroundLink topic="overtime" />}
       title={
         <Space>
           <ClockCircleOutlined />

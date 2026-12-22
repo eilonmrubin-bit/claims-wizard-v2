@@ -14,6 +14,7 @@ import type { ClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
 import { LegalSourceTip } from '../../legal/LegalSourceTip';
+import { BackgroundLink } from '../../legal/background/BackgroundLink';
 
 // ============================================================================
 // ו. RecreationBreakdown - פירוט דמי הבראה
@@ -134,6 +135,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
   if (!recreation.entitled) {
     return (
       <Card
+        extra={<BackgroundLink topic="recreation" />}
         title={
           <span>
             <GiftOutlined style={{ marginLeft: 8 }} />
@@ -283,6 +285,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
   return (
     <>
     <Card
+      extra={<BackgroundLink topic="recreation" />}
       title={
         <Space>
           <span>

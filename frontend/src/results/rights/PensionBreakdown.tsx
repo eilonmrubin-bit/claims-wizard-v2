@@ -12,6 +12,7 @@ import { useRightScreen } from '../presentationContext';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange, yearsRange } from '../limitation/expiredRange';
 import { LegalSourceTip } from '../../legal/LegalSourceTip';
+import { BackgroundLink } from '../../legal/background/BackgroundLink';
 
 // ============================================================================
 // ז. PensionBreakdown - פירוט פנסיה
@@ -46,6 +47,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
   if (!pension.entitled) {
     return (
       <Card
+        extra={<BackgroundLink topic="pension" />}
         title={
           <span>
             <SafetyOutlined style={{ marginLeft: 8 }} />
@@ -282,6 +284,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
 
   return (
     <Card
+      extra={<BackgroundLink topic="pension" />}
       title={
         <Space>
           <span>

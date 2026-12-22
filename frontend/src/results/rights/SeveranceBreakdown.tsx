@@ -12,6 +12,7 @@ import { monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
 import { LegalSourceTip } from '../../legal/LegalSourceTip';
+import { BackgroundLink } from '../../legal/background/BackgroundLink';
 
 // ============================================================================
 // ה. SeveranceBreakdown - פירוט פיצויי פיטורין
@@ -244,6 +245,7 @@ export const SeveranceBreakdown: React.FC<{
 
   return (
     <Card
+      extra={<BackgroundLink topic="severance" />}
       title={
         <Space>
           <SafetyOutlined />
