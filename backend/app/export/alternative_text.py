@@ -16,7 +16,7 @@ def describe_alternative(alt: dict | None) -> list[str]:
         return []
     lines = []
     if alt.get("net_as_gross"):
-        lines.append("שכר שהוזן כנטו נחשב כברוטו, בלי גילום לברוטו.")
+        lines.append("השכר ששולם בנטו נחשב כברוטו, בלי גילום לברוטו.")
     elif alt.get("employee_pension") == "with":
         lines.append("הגילום לברוטו כולל את חלק העובד בהפרשות לפנסיה.")
     elif alt.get("employee_pension") == "without":

@@ -1,4 +1,4 @@
-"""The "מקורות לגילום" sheet: right after "גילום נטו לברוטו" (user, 20.12.2026).
+"""The "מקורות לגילום" sheet: after "גילום נטו לברוטו" (user, 20.12.2026) and "תחשיב שכר" (22.12.2026).
 
 The case's normative sources, numbered for the affidavits (user, 21.12.2026): a list first, then
 every source under its number (1א, 1ב...: a number per group, letters by publication date) with its
@@ -33,8 +33,7 @@ BASE_TITLE = "בסיס הגילום – הבהרה"
 BASE_TEXT = (
     "הגילום חושב על שכר הנטו ששולם לתובע בפועל בכל חודש, לרבות שכר הבסיס ששולם בעד שעות העבודה הנוספות. "
     "הזכויות הנתבעות בתביעה זו, לרבות תוספת השכר בגין העבודה בשעות העבודה הנוספות, אינן נכללות בבסיס הגילום. הן נתבעות "
-    "בערכי ברוטו, והמס בגינן ינוכה במקור במועד תשלומן. לא נמצאה פסיקה המורה לצרף סכומים נתבעים להכנסה "
-    "לצורך גילום שכר הנטו ששולם. ראו:"
+    "בערכי ברוטו, והמס בגינן ינוכה במקור במועד תשלומן. ראו:"
 )
 BASE_RULINGS = (
     "ע\"ע (ארצי) 3393-02-17 יונתן גב נ' ג.מ. מעיין אלפיים (07) בע\"מ (24.6.2018): דרך המלך היא לפסוק את "
@@ -205,7 +204,7 @@ def build_sources_sheet(wb, ctx: Ctx, rows, docs: list[Doc]) -> None:
         if v["residency"] == "resident":
             values.append(f"דמי ביטוח בריאות: {pct(v['health'][0])} עד התקרה, {pct(v['health'][1])} מעליה{ni}.")
         if not tax:
-            values.append(f"לשנת המס {y} לא נמצא באתר רשות המסים לוח ניכויים; הערכים שלעיל הם הערכים שפורסמו "
+            values.append(f"לשנת המס {y} לא צורף לוח ניכויים של רשות המסים; הערכים שלעיל הם הערכים שפורסמו "
                           "לשנה זו.")
         for line in values:
             _text(ws, r, "•  " + line, F_BODY, _lines_height(line))
