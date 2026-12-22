@@ -208,7 +208,8 @@ class TestVacation:
         # 12 days × 100 work days ÷ 240 = 5 days (a part of a day dropped)
         y = VacationYearData(year=2023, is_partial=True, partial_fraction=D(100) / D(240), weighted_base_days=D(12),
                              entitled_days=D(5), claimable_days=D(5), claimable_fraction=D(1),
-                             avg_daily_salary=D(300), claimable_value=D(1500))
+                             avg_daily_salary=D(300), claimable_value=D(1500),
+                             work_days=100, full_year_threshold=D(240))
         (line,) = vacation_lines(VacationResult(years=[y]), share_of({}), SSOTInput()).group("year:2023").lines
         assert line.key == "floor"
         frac = next(f for f in line.factors if f.kind == "fraction")

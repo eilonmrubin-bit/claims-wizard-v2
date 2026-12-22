@@ -184,6 +184,7 @@ def compute_pension(
         grand_total_value=grand_total,
         insured_at_start=eligibility.insured_at_start if eligibility else False,
         waiting_end=eligibility.waiting_end if eligibility else None,
+        restarts_after_long_break=eligibility.restarts_after_long_break if eligibility else [],
         age_from=eligibility.age_from if eligibility else None,
         first_months_end=eligibility.first_months_end if eligibility else None,
     )

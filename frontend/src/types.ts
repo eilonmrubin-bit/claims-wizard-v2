@@ -302,8 +302,10 @@ export interface SSOTInput {
   training_fund_tiers?: TrainingFundTier[];
   // Travel allowance (construction only)
   travel_distance_km?: number | null;
-  /** Wood (up to 20 workers), agriculture, gardening: actual public-transport fare per work day */
+  /** Actual cost of a work day's travel, home to work and back; the calculation takes the lower of it and the cap */
   travel_daily_fare?: number | null;
+  /** The legs of the way to work and the cost of each, as written in the claim */
+  travel_route?: string;
   lodging_input?: LodgingInput | null;
   /** Intake data from an external intake tool (e.g. WhatsApp bot): saved and shown, never calculated */
   intake?: IntakeData;

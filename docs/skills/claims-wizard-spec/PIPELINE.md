@@ -417,7 +417,7 @@ SSOT.input
 | השלמת שכר | salary-completion | כולל פער לשכר התעריפי בבנייה |
 | תוספת ותק | seniority-bonus | — |
 | תוספות ענפיות (מענק שנתי, דמי כלכלה, תוספת משפחה) | industry-bonuses | — |
-| דמי נסיעות | travel | לפני פנסיה. lodging_input מועבר רק כשלן באתרי הנתבעת (או לא צוין); מחיר יומי = max(שהוזן, כללי) |
+| דמי נסיעות | travel | לפני פנסיה. lodging_input מועבר רק כשלן באתרי הנתבעת (או לא צוין); תעריף יומי = הנמוך מהעלות שהוזנה ומהתקרה; בעץ עד 20 עובדים, חקלאות וגננות = הגבוה מהעלות ומהתעריף הכללי (`modules/travel_cost.py`, travel §Daily Cost) |
 | פנסיה | pension | אחרי הבראה, תמחור OT ונסיעות (ניקיון §9(ב)) |
 | אש"ל | meal-allowance | לא רץ כש-lodging_place = home / own_apartment (meal-allowance §3.1) |
 

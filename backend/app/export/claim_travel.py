@@ -21,7 +21,9 @@ from datetime import date, timedelta
 
 from app.export import claim_wording as W
 from app.export import claim_wording_causes as WC
+from app.export import claim_wording_facts as WF
 from app.export.claim_periods import fmt_date, money, num
+from app.modules.travel_cost import FARE_INDUSTRIES
 
 
 def _d(s) -> date | None:
@@ -29,6 +31,35 @@ def _d(s) -> date | None:
         return date.fromisoformat(str(s)[:10]) if s else None
     except ValueError:
         return None
+
+
+# --- the way to work and its cost, in the facts (travel/SKILL.md §Daily Cost, 22.12.2026) -----------
+def daily_cost_words(c) -> str:
+    """", בעלות יומית של X ₪" after "נסע מדי יום ... וחזרה"; a cost that is claimed but not entered
+    stays a [placeholder]. Wood / agriculture / gardening: a fare that is never the rate used is not
+    mentioned (user, 13.12.2026)."""
+    fare = c.inp.get("travel_daily_fare")
+    if fare not in (None, "") and float(fare) > 0:
+        if c.industry in FARE_INDUSTRIES and not (c.rr.get("travel") or {}).get("actual_fare"):
+            return ""
+        return WF.at_daily_cost(money(float(fare)))
+    return WF.at_daily_cost("[עלות הנסיעה היומית]") if c.claimed("travel") else ""
+
+
+def route_words(c) -> str:
+    """" מסלול הנסיעה: ..." at the end of the fact, when travel is claimed."""
+    route = str(c.inp.get("travel_route") or "").strip().rstrip(".")
+    if not c.claimed("travel"):
+        return ""
+    return " " + WF.travel_route(" ".join(route.split()) or "[קטעי הדרך והעלות של כל קטע]")
+
+
+def commute_words(c) -> str:
+    """After the paragraph on lodging away from home: slept in an apartment, he travelled to work
+    every day; slept on site, the route is of the trip home."""
+    if c.claimed("travel") and c.cd.get("lodging_place") in ("employer_apartment", "own_apartment"):
+        return " " + WF.commuted_from_lodging(daily_cost_words(c)) + route_words(c)
+    return route_words(c)
 
 
 @dataclass
@@ -43,6 +74,23 @@ class Segment:
     month_units: list = field(default_factory=list)  # (month, days, employed fraction)
     start: date | None = None
     end: date | None = None
+    # a day of leaving the site or returning to it is one way and may cost less than a day
+    # travelled from home (§Daily Cost); 0 = the segment has no such days
+    trip_rate: float = 0.0
+    commute_rate: float = 0.0
+    average: bool = False
+
+    @property
+    def two_rates(self) -> bool:
+        return bool(self.trip_rate and self.commute_rate) and self.trip_rate != self.commute_rate
+
+    def same_rates(self, other: "Segment") -> bool:
+        if self.average or other.average:
+            return False
+        if not (self.trip_rate and other.trip_rate):
+            return self.rate == other.rate
+        return self.trip_rate == other.trip_rate and (
+            not self.commute_rate or not other.commute_rate or self.commute_rate == other.commute_rate)
 
     @property
     def visit_days(self) -> float:
@@ -131,6 +179,7 @@ class TravelExplainer:
             if u <= 0:
                 continue
             rate = round(float(m.get("claim_amount") or 0) / n, 4)
+            trip_rate, commute_rate = (round(float(m.get(k) or 0), 4) for k in ("trip_rate", "commute_rate"))
             commute = float(m.get("commute_days") or 0)
             commute = commute if u == n else min(commute, round(commute * u / n))
             ms = date(int(m["month"][0]), int(m["month"][1]), 1)
@@ -139,8 +188,13 @@ class TravelExplainer:
             kind = "lodging" if period else "daily"
             first, last, f = self._employed(ms, me)
             seg = out[-1] if out else None
-            if not (seg and seg.kind == kind and seg.period is period and abs(seg.rate - rate) < 1e-9):
-                seg = Segment(kind, period, rate)
+            new = Segment(kind, period, rate, trip_rate=trip_rate, commute_rate=commute_rate)
+            # a month cut by the limitation at two rates is claimed at its average: a line of its own
+            new.average = new.two_rates and u != n
+            if seg and seg.kind == kind and seg.period is period and seg.same_rates(new):
+                seg.trip_rate, seg.commute_rate = seg.trip_rate or trip_rate, seg.commute_rate or commute_rate
+            else:
+                seg = new
                 out.append(seg)
             seg.months.append(tuple(m["month"]))
             seg.days += u
@@ -196,6 +250,15 @@ class TravelExplainer:
             return f"{2 * v} ימי נסיעה * {visits // v} שבועות = {num(base)} ימים", base
         return f"{visits} יציאות * 2 ימי נסיעה = {num(base)} ימים", base
 
+    def _two_rates(self, seg: Segment) -> str:
+        """The segment's calculation when a day travelled from home costs more than a day of
+        leaving the site or returning to it (§Daily Cost)."""
+        if seg.average:
+            return f"{num(seg.days)} ימי נסיעה, ובסה\"כ {money(seg.days * seg.rate)} ₪"
+        total = seg.visit_days * seg.trip_rate + seg.commute * seg.commute_rate
+        return (f"{num(seg.visit_days)} ימי נסיעה * {money(seg.trip_rate)} ₪ + {num(seg.commute)} ימים "
+                f"{WC.FROM_HOME} * {money(seg.commute_rate)} ₪ = {money(total)} ₪")
+
     def _line_tail(self, seg: Segment) -> str:
         return f" * {money(seg.rate)} ₪ = {money(seg.days * seg.rate)} ₪"
 
@@ -206,10 +269,14 @@ class TravelExplainer:
         segs = self.segments
         if not segs or int(self.tr.get("split_days") or 0) > 0:
             return None
-        if len(segs) == 1:
+        two = next((s for s in segs if s.two_rates and not s.average), None) or next((s for s in segs if s.two_rates), None)
+        if len(segs) == 1 and not two:
             return self._single(segs[0], head)
         any_lodging = any(s.kind == "lodging" for s in segs)
-        out = [("item", f"{head} {rates_trip if any_lodging else rates_daily}, וסה\"כ:")]
+        rates = rates_trip if any_lodging else rates_daily
+        if two:
+            rates = WC.two_travel_rates(money(two.trip_rate), money(two.commute_rate))
+        out = [("item", f"{head} {rates}, וסה\"כ:")]
         for s in segs:
             label = f"מיום {fmt_date(s.start)} ועד יום {fmt_date(s.end)}"
             if s.kind == "daily":
@@ -222,6 +289,9 @@ class TravelExplainer:
                            if avg and not avg.startswith("כ-") else f"{num(s.days)} ימים")
             else:
                 desc = f"{WC.STAYED_ON_SITE} {frequency(s.period)}"
+                if s.two_rates:
+                    out.append(("calc", f"{label} ({desc}): {self._two_rates(s)}"))
+                    continue
                 lf = self._lodging_formula(s)
                 if lf is None:
                     formula = f"{num(s.days)} ימים"

@@ -196,6 +196,39 @@ def _get_pattern_for_date(
     return None
 
 
+def _week_work_days(sunday: date, work_patterns: list[WorkPattern]) -> int:
+    """Distinct work days in the calendar week (Sunday-Saturday) by the patterns active in it."""
+    indices: set[int] = set()
+    for offset in range(7):
+        day = sunday + timedelta(days=offset)
+        pattern = _get_pattern_for_date(day, work_patterns)
+        if pattern and _is_override_pattern(pattern):
+            # cyclic/statistical: the days actually worked in this week
+            if _is_pattern_work_date(pattern, day):
+                indices.add((day.weekday() + 1) % 7)
+        elif pattern:
+            indices.update(pattern.work_days)
+    return len(indices)
+
+
+def _five_day_share(year_start: date, year_end: date, work_patterns: list[WorkPattern]) -> Decimal:
+    """Share of the year part's weeks with exactly 5 work days (§Partial Year, five-day week).
+    Only weeks wholly inside the patterns count: a cut week at the edge of the employment is not
+    a shorter work week. A part with no such week is judged by the weeks it touches."""
+    sunday = year_start - timedelta(days=(year_start.weekday() + 1) % 7)
+    touched, whole = [], []
+    while sunday <= year_end:
+        days = [sunday + timedelta(days=k) for k in range(7)]
+        n = _week_work_days(sunday, work_patterns)
+        touched.append(n)
+        if days[0] >= year_start and days[6] <= year_end and all(
+                _get_pattern_for_date(x, work_patterns) for x in days):
+            whole.append(n)
+        sunday += timedelta(days=7)
+    counts = whole or touched
+    return Decimal(sum(1 for n in counts if n == 5)) / Decimal(len(counts)) if counts else Decimal("0")
+
+
 def _compute_week_type_segments(
     year: int,
     year_start: date,
@@ -227,20 +260,7 @@ def _compute_week_type_segments(
     current = first_sunday
     while current <= year_end:
         if current >= year_start:  # only weeks whose Sunday is in the year
-            # Collect all distinct work day indices across the full week (Sun–Sat)
-            work_day_indices: set[int] = set()
-            for day_offset in range(7):
-                day = current + timedelta(days=day_offset)
-                pattern = _get_pattern_for_date(day, work_patterns)
-                if pattern and _is_override_pattern(pattern):
-                    # cyclic/statistical: the days actually worked in this week
-                    if _is_pattern_work_date(pattern, day):
-                        work_day_indices.add((day.weekday() + 1) % 7)
-                elif pattern:
-                    for wd in pattern.work_days:
-                        work_day_indices.add(wd)
-
-            wt = "six_day" if len(work_day_indices) > 5 else "five_day"
+            wt = "six_day" if _week_work_days(current, work_patterns) > 5 else "five_day"
             week_counts[wt] += 1
             week_sundays[wt].append(current)
 
@@ -250,17 +270,7 @@ def _compute_week_type_segments(
         # The year part has no Sunday (less than a week, e.g. employment ended on a
         # Wednesday of the first week of January): classify the week it falls in, so the
         # worked days still get their share (user decision 10.12.2026).
-        work_day_indices = set()
-        for day_offset in range(7):
-            day = first_sunday + timedelta(days=day_offset)
-            pattern = _get_pattern_for_date(day, work_patterns)
-            if pattern and _is_override_pattern(pattern):
-                if _is_pattern_work_date(pattern, day):
-                    work_day_indices.add((day.weekday() + 1) % 7)
-            elif pattern:
-                for wd in pattern.work_days:
-                    work_day_indices.add(wd)
-        wt = "six_day" if len(work_day_indices) > 5 else "five_day"
+        wt = "six_day" if _week_work_days(first_sunday, work_patterns) > 5 else "five_day"
         base_days = _lookup_base_days(
             industry, seniority_years, wt, is_55_plus, employer_seniority_years,
         )
@@ -283,18 +293,7 @@ def _compute_week_type_segments(
     current = first_sunday
     while current <= year_end:
         if current >= year_start:
-            work_day_indices = set()
-            for day_offset in range(7):
-                day = current + timedelta(days=day_offset)
-                pattern = _get_pattern_for_date(day, work_patterns)
-                if pattern and _is_override_pattern(pattern):
-                    # cyclic/statistical: the days actually worked in this week
-                    if _is_pattern_work_date(pattern, day):
-                        work_day_indices.add((day.weekday() + 1) % 7)
-                elif pattern:
-                    for wd in pattern.work_days:
-                        work_day_indices.add(wd)
-            wt = "six_day" if len(work_day_indices) > 5 else "five_day"
+            wt = "six_day" if _week_work_days(current, work_patterns) > 5 else "five_day"
             if wt not in seen_order:
                 seen_order.append(wt)
         current += timedelta(days=7)
@@ -372,6 +371,11 @@ def _seniority_starts(
         elif not merged or merged[-1][1:] != st[1:]:
             merged.append(st)
     return merged
+
+
+def _days_text(days: Decimal) -> str:
+    """For display only: 200, 166.67."""
+    return f"{days:.2f}".rstrip("0").rstrip(".")
 
 
 def _compute_partial_description(year: int, year_start: date, year_end: date) -> str:
@@ -502,6 +506,14 @@ def _count_work_days_in_year(
 # Annual Leave Law §3(ב)-(ג): work days that give the full vacation of a year
 LAW_FULL_YEAR_DAYS = 200   # the relationship lasted the whole year
 LAW_PART_YEAR_DAYS = 240   # the relationship lasted part of the year
+# Both thresholds assume a six-day week: a five-day week takes off a sixth (user decision
+# 22.12.2026; עס"ק 68-09, ע"ע 44382-04-13). A shorter work week keeps them as they are.
+
+
+def _full_year_threshold(whole_year: bool, five_day_share: Decimal) -> Decimal:
+    """Work days that give the full vacation of the year. Never rounded (200 less a sixth = 166.67)."""
+    days = Decimal(LAW_FULL_YEAR_DAYS if whole_year else LAW_PART_YEAR_DAYS)
+    return days * (6 - five_day_share) / 6
 
 
 def _termination_daily_salary(period_month_records: list[PeriodMonthRecord]) -> Decimal:
@@ -681,9 +693,11 @@ def compute_vacation(
         # Annual Leave Law §3(ב)-(ג) (user decision 17.12.2026, "לפי החוק"): the employment
         # relationship lasted the whole year (a break inside it is unpaid leave) → 200 work days
         # give the full days, fewer a share of days ÷ 200; only part of the year → 240.
-        threshold = LAW_FULL_YEAR_DAYS if (year_start == jan1 and year_end == dec31) else LAW_PART_YEAR_DAYS
+        # In a five-day week a sixth less (user decision 22.12.2026), by the share of such weeks.
+        five_day_share = _five_day_share(year_start, year_end, work_patterns)
+        threshold = _full_year_threshold(year_start == jan1 and year_end == dec31, five_day_share)
         law_fraction = (Decimal("1") if actual_days >= threshold
-                        else Decimal(actual_days) / Decimal(threshold))
+                        else Decimal(actual_days) / threshold)
         partial_fraction = law_fraction if (is_partial or law_fraction < 1) else None
         if partial_fraction is not None:
             is_partial = True
@@ -744,9 +758,12 @@ def compute_vacation(
             year_end=year_end,
             is_partial=is_partial,
             partial_fraction=partial_fraction,
+            work_days=actual_days,
+            full_year_threshold=threshold,
+            five_day_share=five_day_share,
             partial_description=(
                 f"{_compute_partial_description(year, year_start, year_end)}: "
-                f"{actual_days} ימי עבודה (מלוא החופשה מ-{threshold} ימים)"
+                f"{actual_days} ימי עבודה (מלוא החופשה מ-{_days_text(threshold)} ימים)"
                 if is_partial else ""
             ),
             seniority_years=seniority_years,

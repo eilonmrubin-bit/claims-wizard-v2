@@ -99,7 +99,7 @@ pension_M = (base_value + additions) × eligible_fraction(M)
 | cleaning | day one | cleaning order 2014 §9 (Kol Zchut: "מהיום הראשון לעבודתם, גם אם לא היו מבוטחים") |
 | agriculture, gardening | day one | agriculture order 2001 §43: a temporary worker (first 6 months) gets 6% "פנסיה יסוד" from the employer |
 | metal | day one | metal order 2004 ch.ו §ב(1): "המעסיק יבטח את עובדיו בקרן פנסיה מקיפה", 6% employer תגמולים + 6% severance, no waiting stated |
-| garages | day one | garages order 1995: the garage insures its workers (6% employer + 6% severance), no waiting stated |
+| garages | day one | garages order 1995: the garage insures its workers (6% employer + 6% severance), no waiting stated; סע"ש (ת"א) 64938-01-19 טאהא, סע"ש (ת"א) 23548-09-22 טויל, ד"מ (ב"ש) 57190-07-25 דזבצ'וק. Disputed: סע"ש (ב"ש) 10302-08-24 חמד §98 gave contributions only after 6 months. No national ruling (Nevo 22.12.2026) |
 
 **Rate in the first 6 months for agriculture, gardening, metal and garages (uninsured worker):** the general order does not apply yet, so the industry order's employer rate applies: **6%**. From waiting_end (or from day one when insured at start): the usual rate table (§Pension Rates, 6.5% general). Construction and cleaning: their own rate from day one.
 
@@ -110,12 +110,12 @@ pension_M = (base_value + additions) × eligible_fraction(M)
 - Results: months in the waiting period show 0 with the note "תקופת המתנה (6 חודשים ראשונים)".
 - Claim wording (general rule, uninsured): the pension claim starts from waiting_end. Insured at start: one sentence that the plaintiff was insured in a pension plan when he started working and is therefore entitled from his first day.
 
-### Open (not decided)
-- Several employment periods with a break: counted once from the first day at the employer (not restarted). Not decided by the user.
+### Several employment periods (user decision 22.12.2026: "אזהרה בלבד")
+Counted once, from the first day at the employer; a break never restarts it. One regional ruling restarted it after a real break of more than 6 months (סע"ש (ב"ש) 65703-12-18 זכרוב, 27.2.2023), so where a waiting period applies, `PensionResult.restarts_after_long_break` lists the first day after each such break (`employment_breaks.reset_dates`) and the results show a yellow warning. Never in day-one industries or for a worker insured at start. No change in the calculation, nothing in the claim.
 
 ## §Age (גיל) — user decision 17.12.2026, verified in Nevo
 
-The general order covers a worker from **age 21 (a woman from 20)**. That age is only the general order's own scope: an industry order that insures "every worker" with no age condition gives pension before 21 (Nevo 17.12.2026: construction סע"ש ב"ש 68394-12-24; cleaning בר"ע 43036-12-17 פוירמן, סע"ש ת"א 11259-02-19; agriculture from 17, ד"מ חי' 16297-06-22 ג'ומעה; garages סע"ש ב"ש 10302-08-24). User 17.12.2026: "הענפים המיטיבים – מחודש ראשון וללא הגבלת גיל; ברגיל – 6 חודשי המתנה והגבלת גיל 21".
+The general order covers a worker from **age 21 (a woman from 20)**. That age is only the general order's own scope: an industry order that insures "every worker" with no age condition gives pension before 21 (Nevo 17.12.2026: construction סע"ש ב"ש 68394-12-24; cleaning בר"ע 43036-12-17 פוירמן, סע"ש ת"א 11259-02-19; agriculture from 17, ד"מ חי' 16297-06-22 ג'ומעה; garages סע"ש ב"ש 10302-08-24 חמד §§96–97, a source for the age only). User 17.12.2026: "הענפים המיטיבים – מחודש ראשון וללא הגבלת גיל; ברגיל – 6 חודשי המתנה והגבלת גיל 21".
 
 | Industry | Minimum age |
 |---|---|
@@ -222,6 +222,7 @@ class PensionResult:
     industry: str = ""
     insured_at_start: bool = False           # §Waiting Period input
     waiting_end: date | None = None          # None = no waiting period (day-one industry or insured at start)
+    restarts_after_long_break: list[date] = field(default_factory=list)  # warning only (§Several employment periods)
     months: list[PensionMonthData] = field(default_factory=list)
     grand_total_value: Decimal = Decimal("0")
 ```
