@@ -22,6 +22,9 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
+from app.export import claim_wording as W
+from app.export.claim_voice import say
+
 ORDINALS = ["הראשונה", "השנייה", "השלישית", "הרביעית", "החמישית", "השישית", "השביעית",
             "השמינית", "התשיעית", "העשירית"]
 COUNT_F = {2: "שתי", 3: "שלוש", 4: "ארבע", 5: "חמש", 6: "שש", 7: "שבע", 8: "שמונה", 9: "תשע", 10: "עשר"}
@@ -208,7 +211,7 @@ def _shift_words(shifts: list[tuple[str, str, int]], with_break: bool = True, n_
     for st, en, brk in shifts:
         s = f"מהשעה {st} ועד לשעה {en}"
         if brk and with_break:
-            s += f" כשבאמצע קיבל הפסקת אוכל בת {break_words(brk)}"
+            s += f" {W.MEAL_BREAK} בת {break_words(brk)}"
         parts.append(s)
     # the day's total net of breaks after every hours detail (user, 15.12.2026)
     per = " בכל יום" if n_days > 1 else ""
@@ -241,12 +244,12 @@ def _weekly(wp: dict) -> PatternText | None:
     word = DAY_WORDS.get(n, f"{n} ימים")
     weekly_hours = sum(_net_hours(sh) * len(ds) for ds, sh in groups)
     distinct = {tuple(sh) for _, sh in groups}
-    lead = f"ככלל, עבד התובע {word} בשבוע וכדלהלן:"
+    lead = f"ככלל, {W.WORKED} {word} בשבוע וכדלהלן:"
     items = [f"{E(days_group(ds))} - {_shift_words(sh, n_days=len(ds))}" for ds, sh in groups]
     total = f"{num(weekly_hours)} שעות נטו בשבוע"
     if len(distinct) == 1:
         sh = groups[0][1]
-        body = f"{word} בשבוע ושעות העבודה הרגילות של התובע היו {_shift_words(sh)}"
+        body = f"{word} בשבוע {W.REGULAR_HOURS} היו {_shift_words(sh)}"
         short = _short_shift(sh)
     else:
         parts = [f"{days_group(ds)} {_shift_words(sh, n_days=len(ds))}" for ds, sh in groups]
@@ -266,8 +269,8 @@ def _cyclic(src: dict) -> PatternText | None:
         days = sorted(wk.get("work_days") or [])
         lead = f"בשבוע {WEEK_ORDINALS[k] if k < len(WEEK_ORDINALS) else f'ה-{k + 1}'}"
         if not days:
-            descs.append(f"{lead} לא עבד")
-            items.append(f"{E(lead)} - לא עבד")
+            descs.append(f"{lead} {W.NOT_WORKED}")
+            items.append(f"{E(lead)} - {W.NOT_WORKED}")
             continue
         groups = _week_groups(wk)
         if not groups:
@@ -279,6 +282,7 @@ def _cyclic(src: dict) -> PatternText | None:
             rest = f"עבד {word}, {days_group(days)}, {_shift_words(groups[0][1], n_days=len(days))}"
         else:
             rest = f"עבד {word}: " + ", ו".join(f"{days_group(ds)} {_shift_words(sh, n_days=len(ds))}" for ds, sh in groups)
+        say(rest, "עבדתי" + rest[len("עבד"):])
         descs.append(f"{lead} {rest}")
         items.append(f"{E(lead)} - {rest}")
     n = len(weeks)
@@ -289,7 +293,7 @@ def _cyclic(src: dict) -> PatternText | None:
     days_txt = str(round(avg_days)) if exact else f"בממוצע {approx(avg_days)}"
     word = DAY_WORDS.get(round(avg_days), "").replace(" ימים", "").replace("יום אחד", "אחד") if exact else days_txt
     short = f"מחזור של {WEEK_WORDS.get(n, f'{n} שבועות')}, בממוצע {approx(avg_hours)} שעות בשבוע"
-    cycle_lead = f"ככלל, עבד התובע במחזור של {WEEK_WORDS.get(n, f'{n} שבועות')} וכדלהלן:"
+    cycle_lead = f"ככלל, {W.WORKED} במחזור של {WEEK_WORDS.get(n, f'{n} שבועות')} וכדלהלן:"
     return PatternText(body, days_txt, word or days_txt, short, avg_hours, averaged=not exact, days_num=avg_days,
                        lead=cycle_lead, items=items, week_total=f"בממוצע {approx(avg_hours)} שעות נטו בשבוע")
 
@@ -364,11 +368,11 @@ def _cycle_lead(counts: list[int], n_weeks: int) -> str:
         common = sizes[0] if rare == sizes[1] else sizes[1]
         per_month = round(freq[rare] / n_weeks * 52 / 12)
         times = {1: "כפעם בחודש", 2: "כפעמיים בחודש"}.get(per_month, f"כ-{per_month} פעמים בחודש")
-        return (f"ככלל, עבד התובע עפ\"י דפוס קבוע במסגרתו עבד {times} שבוע של {_work_days_words(rare)}, "
+        return (f"ככלל, {W.WORKED} עפ\"י דפוס קבוע {W.IN_WHICH} {times} שבוע של {_work_days_words(rare)}, "
                 f"ובשאר השבועות {_work_days_words(common)} בשבוע, וכדלהלן:")
     parts = [f"בשבוע {WEEK_ORDINALS[k] if k < len(WEEK_ORDINALS) else f'ה-{k + 1}'} {_work_days_words(c)}"
              for k, c in enumerate(counts)]
-    return (f"ככלל, עבד התובע עפ\"י דפוס קבוע במחזור של {WEEK_WORDS.get(n_weeks, f'{n_weeks} שבועות')}: "
+    return (f"ככלל, {W.WORKED} עפ\"י דפוס קבוע במחזור של {WEEK_WORDS.get(n_weeks, f'{n_weeks} שבועות')}: "
             + ", ".join(parts[:-1]) + " ו" + parts[-1] + ", וכדלהלן:")
 
 
@@ -464,7 +468,7 @@ def day_type_list(wp: dict, sources: dict[str, dict]) -> tuple[str, list[str], s
         return None
     week_hours = sum(_net_hours(_day_shifts(wk, wd)) for wk in weeks for wd in wk.get("work_days") or []) / len(weeks)
     if len(weeks) == 1:
-        lead = f"ככלל, עבד התובע {DAY_WORDS.get(counts[0], f'{counts[0]} ימים')} בשבוע וכדלהלן:"
+        lead = f"ככלל, {W.WORKED} {DAY_WORDS.get(counts[0], f'{counts[0]} ימים')} בשבוע וכדלהלן:"
         total = f"{num(week_hours)} שעות נטו בשבוע"
     else:
         lead = _cycle_lead(counts, len(weeks))
@@ -540,7 +544,7 @@ def absence_clause(t: dict) -> str:
         return ""
     net = " נטו" if t.get("net_or_gross") == "net" else ""
     amt = float(t.get("amount") or 0)
-    return (f", כאשר בגין כל יום היעדרות הפחיתה הנתבעת משכרו 1/{num(n)} מהשכר החודשי "
+    return (f", כאשר בגין כל יום היעדרות {W.REDUCED} 1/{num(n)} מהשכר החודשי "
             f"(קרי, {money(amt / n)} ₪{net} ליום)")
 
 
