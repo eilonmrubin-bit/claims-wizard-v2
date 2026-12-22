@@ -1,18 +1,24 @@
 import { useEffect, useState } from 'react';
 import { questionnaireInbox } from './questionnaireInbox';
-import type { InboxItem } from './questionnaireInbox';
+import type { Inbox } from './questionnaireInbox';
 
-/** Ready questionnaires in the Drive folder (the home card's number). */
+const EMPTY: Inbox = { path: '', exists: false, items: [], invalid: [] };
+
+/** The questionnaires in the Drive folder, as "לקוח חדש" shows them. */
 export function useReadyQuestionnaires() {
-  const [items, setItems] = useState<InboxItem[]>([]);
-  const [folder, setFolder] = useState<{ set: boolean; found: boolean }>({ set: true, found: true });
-  const load = () => questionnaireInbox.list().then((r) => {
-    setFolder({ set: !!r.path, found: r.exists });
-    setItems(r.items);
-  }).catch(() => setItems([]));
+  const [inbox, setInbox] = useState<Inbox | null>(null);
+  const load = () => questionnaireInbox.list().then(setInbox).catch(() => setInbox(EMPTY));
   useEffect(() => { load(); }, []);
+  const { path, exists, items, invalid } = inbox ?? EMPTY;
   const fresh = items.filter((i) => !i.in_wizard && !i.in_lawpalace);
-  const ready = fresh.filter((i) => i.ready && !i.asleep).sort((a, b) => b.waiting_days - a.waiting_days);
-  const pending = fresh.filter((i) => !i.ready && !i.asleep);
-  return { ready, pending, folder, load };
+  return {
+    ready: fresh.filter((i) => i.ready).sort((a, b) => b.waiting_days - a.waiting_days),
+    pending: fresh.filter((i) => !i.ready),
+    updates: items.filter((i) => i.in_wizard && i.update),
+    inLawPalace: items.filter((i) => !i.in_wizard && i.in_lawpalace).length,
+    invalid,
+    /** until the list arrives the folder counts as fine, so no warning flashes */
+    folder: { set: !inbox || !!path, found: !inbox || exists },
+    load,
+  };
 }

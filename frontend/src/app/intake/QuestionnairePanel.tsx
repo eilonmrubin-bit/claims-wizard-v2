@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { questionnaireInbox } from '../../components/questionnaireInbox';
 import type { InboxSummary } from '../../components/questionnaireInbox';
 
-// form section (app/constants FORM_SECTIONS) → questionnaire section (questions.json)
+// form section (app/constants FORM_SECTIONS) → questionnaire section (questionnaire_format.json)
 const MATCH: Record<string, string> = {
   case: 'personal', personal: 'personal', defendant: 'employer', employment: 'period', seniority: 'period',
   patterns: 'hours', salary: 'salary', settings: 'travel', toggles: 'documents', deductions: 'documents',
