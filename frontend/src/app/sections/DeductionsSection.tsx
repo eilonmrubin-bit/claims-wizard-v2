@@ -1,4 +1,5 @@
-import { Form, InputNumber, Row, Col } from 'antd';
+import { InputNumber, Row, Col } from 'antd';
+import Field from '../../components/Field';
 import type { EditorSectionProps } from '../types';
 import VacationUsedDays from '../../components/VacationUsedDays';
 import { readUsedDays } from '../../utils/vacationUsedDays';
@@ -40,16 +41,16 @@ export default function DeductionsSection({ formData, updateDeduction, updateVac
           || industryAllowances(formData.industry).some(a => a.right === f.right))
         .map(f => (
           <Col span={8} key={f.right}>
-            <Form.Item label={f.label}>
+            <Field label={f.label}>
               <InputNumber
-                value={parseFloat(formData.deductions_input[f.right]) || undefined}
+                value={parseFloat(formData.deductions_input[f.right]) || null}
                 onChange={(v) => updateDeduction(f.right, String(v || 0))}
                 min={0}
                 style={{ width: '100%' }}
                 placeholder="סכום בש״ח"
                 addonAfter="₪"
               />
-            </Form.Item>
+            </Field>
           </Col>
         ))}
       {formData.right_toggles.vacation?.enabled !== false && (

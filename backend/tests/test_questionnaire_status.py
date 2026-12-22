@@ -171,7 +171,8 @@ def test_an_answer_without_a_field_is_added_to_the_notes(client):
 
 
 @pytest.mark.parametrize("question, value", [
-    ("salary_amount", "400"), ("birth_year", None), ("full_name", "  "), ("gender", "x"), ("no_such_question", "x")])
+    ("salary_amount", "400"), ("birth_year", None), ("full_name", "  "), ("gender", "x"), ("no_such_question", "x"),
+    ("birth_year", 19), ("salary_amount", 0), ("end_month", "0202-05")])
 def test_an_answer_not_in_the_format_is_refused(client, question, value):
     _, take_in, _ = client
     data = _load(take_in(_without("birth_year")))

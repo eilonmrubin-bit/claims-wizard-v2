@@ -19,7 +19,7 @@ import CaseList from './components/CaseList';
 import { HelpLabel } from './components/Help';
 import { readUsedDays } from './utils/vacationUsedDays';
 import HomeScreen from './components/HomeScreen';
-import UpdateBanner from './components/UpdateBanner';
+import TopBanners from './components/TopBanners';
 import CaseDropZone from './app/CaseDropZone';
 import FormNavigator, { SectionStatusChip } from './components/FormNavigator';
 import GuidePage from './components/GuidePage';
@@ -49,6 +49,7 @@ import { useSnapHandlers } from './app/useSnapHandlers';
 import { useListHandlers } from './app/useListHandlers';
 import { useCalculation } from './app/useCalculation';
 import { useJsonTab } from './app/useJsonTab';
+import { useFieldHelpKey } from './app/useFieldHelpKey';
 import AppChrome from './app/AppChrome';
 import StatusBar from './app/StatusBar';
 import CaseSection from './app/sections/CaseSection';
@@ -103,6 +104,7 @@ function App() {
       window.setTimeout(() => tip.classList.remove('help-tip-return'), 1800);
     }
   }, [guideReq]);
+  useFieldHelpKey(useCallback(() => setReferenceOpen(true), []));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const motionOn = prefs.motion === 'on';
   // The Ant Design theme is always the light one: dark mode only switches CSS variables
@@ -263,7 +265,7 @@ function App() {
   };
 
   return (
-    <ConfigProvider direction="rtl" locale={heIL} theme={antdTheme}>
+    <ConfigProvider direction="rtl" locale={heIL} theme={antdTheme} modal={{ centered: true, closable: { 'aria-label': 'סגירה' } }}>
       <AntdDarkVars motion={motionOn} />
       <div className="app-container">
         {/* Loading overlay */}
@@ -300,7 +302,7 @@ function App() {
           setReferenceOpen={setReferenceOpen}
         />
 
-        <UpdateBanner />
+        <TopBanners />
         {/* A received case file: double-click or drag onto the window. Unsaved edits are saved first */}
         <CaseDropZone onOpen={async (id) => { if (hasUnsavedChanges && viewMode === 'editor') await save(); handleLoadCase(id); }} />
 
@@ -532,11 +534,8 @@ function App() {
                       onClick={() => handleCalculate()}
                       loading={loading}
                       disabled={resultsCurrent}
-                      title={resultsCurrent ? 'התוצאות מעודכנות' : undefined}
                       style={{ minWidth: 200, height: 48, fontSize: 18 }}
-                    >
-                      חשב זכויות
-                    </Button>
+                    >{resultsCurrent ? 'התוצאות מעודכנות' : 'חשב זכויות'}</Button>
                   </div>
                 </Form>
               ),

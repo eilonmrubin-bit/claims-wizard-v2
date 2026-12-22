@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Form, Input, Popover, Radio, Row, Col, Select } from 'antd';
+import { Button, Input, Popover, Radio, Row, Col, Select } from 'antd';
+import Field from '../../components/Field';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import type { DefendantDetails, DefendantKind, DefendantRole } from '../../types';
 import type { EditorSectionProps } from '../types';
@@ -73,9 +74,10 @@ function DefendantRow({
     <div className="defendant-row">
       <Row gutter={16} className="wrap-row">
         <Col span={5}>
-          <Form.Item label={numbered ? `שם הנתבע ${n}` : 'שם הנתבע'}>
+          <Field label={numbered ? `שם הנתבע ${n}` : 'שם הנתבע'}>
             <Popover
               open={pending}
+              zIndex={900} // under every window (settings, guide, dialogs: 1000), so they cover it while open
               placement="bottomRight"
               content={(
                 <SuggestionCard
@@ -94,52 +96,52 @@ function DefendantRow({
                 className={pending && proposal.name ? 'bidi-auto field-suggested-name' : 'bidi-auto'}
               />
             </Popover>
-          </Form.Item>
+          </Field>
         </Col>
         <Col span={4}>
-          <Form.Item label="ח.פ. / ע.מ. / ת.ז.">
+          <Field label="ח.פ. / ע.מ. / ת.ז.">
             <Input
               {...shown('id_number')}
               onChange={(e) => onChange('id_number', e.target.value)}
               placeholder="מספר"
             />
-          </Form.Item>
+          </Field>
         </Col>
         <Col span={4}>
-          <Form.Item label="כתובת">
+          <Field label="כתובת">
             <Input
               {...shown('address')}
               onChange={(e) => onChange('address', e.target.value)}
               placeholder="כתובת הנתבע"
               className={['bidi-auto', shown('address').className].filter(Boolean).join(' ')}
             />
-          </Form.Item>
+          </Field>
         </Col>
         <Col span={4}>
-          <Form.Item label={<HelpLabel text="תפקיד" help={fieldHelp.defendantRole} />}>
+          <Field label={<HelpLabel text="תפקיד" help={fieldHelp.defendantRole} />}>
             <Select
               value={value.role || 'employer'}
               onChange={(v) => onChange('role', v)}
               options={ROLE_OPTIONS}
             />
-          </Form.Item>
+          </Field>
         </Col>
         <Col span={6}>
-          <Form.Item label={<HelpLabel text="סוג הנתבע" help={fieldHelp.defendantKind} />} extra={note}>
+          <Field label={<HelpLabel text="סוג הנתבע" help={fieldHelp.defendantKind} />} extra={note}>
             <Radio.Group
               value={kind}
               onChange={(e) => onKind(e.target.value)}
               optionType="button"
               options={KIND_OPTIONS}
             />
-          </Form.Item>
+          </Field>
         </Col>
         {onRemove && (
           <Col span={1}>
-            <Form.Item label=" ">
+            <Field label=" ">
               <Button type="text" icon={<DeleteOutlined />} onClick={onRemove}
                 aria-label={`הסר את הנתבע ${n}`} title={`הסר את הנתבע ${n}`} />
-            </Form.Item>
+            </Field>
           </Col>
         )}
       </Row>

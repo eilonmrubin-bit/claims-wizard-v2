@@ -1,4 +1,5 @@
-import { Form, InputNumber, Button, Select, TimePicker, Radio, Card, Divider, Row, Col, Tooltip, Popover } from 'antd';
+import { InputNumber, Button, Select, TimePicker, Radio, Card, Divider, Row, Col, Tooltip, Popover } from 'antd';
+import Field from '../../components/Field';
 import { PlusOutlined, PushpinOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { BREAK_LAW_NOTE } from '../constants';
@@ -79,22 +80,22 @@ export default function PatternsSection({
         >
           <Row gutter={16}>
             <Col span={11}>
-              <Form.Item label="תאריך התחלה">
+              <Field label="תאריך התחלה" required>
                 <DateInput
                   value={pattern.start}
                   onChange={(v) => updateWorkPattern(pIndex, 'start', v)}
                   style={{ width: '100%' }}
                 />
-              </Form.Item>
+              </Field>
             </Col>
             <Col span={11}>
-              <Form.Item label="תאריך סיום" validateStatus={rangeError ? 'error' : undefined} help={rangeError}>
+              <Field label="תאריך סיום" required validateStatus={rangeError ? 'error' : undefined} help={rangeError}>
                 <DateInput
                   value={pattern.end}
                   onChange={(v) => updateWorkPattern(pIndex, 'end', v)}
                   style={{ width: '100%' }}
                 />
-              </Form.Item>
+              </Field>
             </Col>
             <Col span={2} className="field-aside">
               <Popover
@@ -110,25 +111,25 @@ export default function PatternsSection({
                   <Button
                     type="default"
                     size="small"
-                    icon={<PushpinOutlined />}
+                    icon={<PushpinOutlined />} aria-label="העתקת תאריכים מתקופת העסקה"
                   />
                 </Tooltip>
               </Popover>
             </Col>
           </Row>
 
-          <Form.Item label="סוג דפוס">
+          <Field group label="סוג דפוס">
             <PatternTypePicker
               value={pattern.pattern_type || 'weekly_simple'}
               onChange={(v) => switchPatternType(pIndex, v)}
             />
-          </Form.Item>
+          </Field>
 
           {/* Level C (Statistical) Form */}
           {pattern.pattern_type === 'statistical' && pattern.level_c && (
             <>
               {/* Input mode selector */}
-              <Form.Item label={<HelpLabel text="אופן הזנה" help={fieldHelp.inputMode} />} style={{ marginBottom: 8 }}>
+              <Field label={<HelpLabel text="אופן הזנה" help={fieldHelp.inputMode} />} style={{ marginBottom: 8 }}>
                 <Radio.Group
                   value={pattern.level_c.input_mode || 'duration'}
                   onChange={(e) => updateLevelCInputMode(pIndex, e.target.value as ShiftInputMode)}
@@ -137,7 +138,7 @@ export default function PatternsSection({
                   <Radio value="time_range">טווח (שעה-שעה)</Radio>
                   <Radio value="duration">אורך (שעות)</Radio>
                 </Radio.Group>
-              </Form.Item>
+              </Field>
 
               <Divider>סוגי משמרות</Divider>
               {pattern.level_c.day_types.map((dayType, dtIndex) => {
@@ -235,7 +236,7 @@ export default function PatternsSection({
 
               {/* Night placement - only show if night count > 0 */}
               {(pattern.level_c?.day_types.find(dt => dt.type_id === 'night')?.count ?? 0) > 0 && (
-                <Form.Item label={<HelpLabel text="שיבוץ לילות" help={fieldHelp.nightPlacement} />} style={{ marginTop: 16 }}>
+                <Field label={<HelpLabel text="שיבוץ לילות" help={fieldHelp.nightPlacement} />} style={{ marginTop: 16 }}>
                   <Radio.Group
                     value={pattern.level_c.night_placement}
                     onChange={(e) => updateNightPlacement(pIndex, e.target.value as NightPlacement)}
@@ -244,7 +245,7 @@ export default function PatternsSection({
                     <Radio value="employee_favor">לטובת עובד</Radio>
                     <Radio value="average">ממוצע</Radio>
                   </Radio.Group>
-                </Form.Item>
+                </Field>
               )}
             </>
           )}

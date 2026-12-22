@@ -4,17 +4,17 @@
  * The saved results are used when they are current (same program version, same input).
  * Otherwise the case is recalculated here, exactly as opening it would (the file is not changed).
  */
-import { message } from 'antd';
 import { buildCalculateRequest } from '../app/calcRequest';
 import { normalizeInput } from '../app/helpers';
 import type { SSOTInput } from '../types';
+import { showError } from '../app/notify';
 
 export interface CaseExportSource {
   ssot: { input?: object } & object;
   input: SSOTInput;
 }
 
-const FAIL = 'לא ניתן היה להכין את הקובץ. יש לפתוח את הלקוח ולחשב אותו מחדש.';
+const FAIL = 'הקובץ לא הוכן. יש לפתוח את הלקוח ולחשב אותו מחדש.';
 
 export async function loadCaseForExport(caseId: string): Promise<CaseExportSource | null> {
   try {
@@ -24,7 +24,7 @@ export async function loadCaseForExport(caseId: string): Promise<CaseExportSourc
       body: JSON.stringify({ case_id: caseId }),
     }).then(r => r.json());
     if (!res?.success || !res.input) {
-      message.error(res?.error || FAIL);
+      showError(res?.error || FAIL);
       return null;
     }
     const input = normalizeInput(res.input);
@@ -37,12 +37,12 @@ export async function loadCaseForExport(caseId: string): Promise<CaseExportSourc
     });
     const data = await r.json().catch(() => null);
     if (!r.ok || !data?.ssot) {
-      message.error(FAIL);
+      showError(FAIL);
       return null;
     }
     return { ssot: data.ssot, input };
   } catch {
-    message.error(FAIL);
+    showError(FAIL);
     return null;
   }
 }

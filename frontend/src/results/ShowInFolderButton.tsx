@@ -1,13 +1,15 @@
 /**
  * "הצג בתיקייה": shown once the exported file exists in Documents\אשף התביעות (Windows program),
- * opens Explorer with the file selected.
+ * opens Explorer with the file selected. Next to it, "שמור בדרייב" (DriveSaveButton) for a saved client.
  */
 import { useEffect, useState } from 'react';
-import { Button, message } from 'antd';
+import { Button } from 'antd';
 import { FolderOpenOutlined } from '@ant-design/icons';
 import { EXPORT_SAVED } from './exportDelivery';
+import { showError } from '../app/notify';
+import { DriveSaveButton } from './DriveSaveButton';
 
-export const ShowInFolderButton: React.FC<{ fileName: string }> = ({ fileName }) => {
+export const ShowInFolderButton: React.FC<{ fileName: string; caseId?: string | null }> = ({ fileName, caseId }) => {
   const [saved, setSaved] = useState<string | null>(null);
 
   useEffect(() => {
@@ -34,10 +36,15 @@ export const ShowInFolderButton: React.FC<{ fileName: string }> = ({ fileName })
     }).catch(() => null);
     if (!r?.ok) {
       const err = await r?.json().catch(() => null);
-      message.error(typeof err?.detail === 'string' ? err.detail : 'לא ניתן היה לפתוח את התיקייה.');
+      showError(typeof err?.detail === 'string' ? err.detail : 'התיקייה לא נפתחה. אפשר למצוא את הקובץ בתיקייה מסמכים › אשף התביעות.');
       if (r?.status === 404) setSaved(null);
     }
   };
 
-  return <Button icon={<FolderOpenOutlined />} onClick={show}>הצג בתיקייה</Button>;
+  return (
+    <>
+      <Button icon={<FolderOpenOutlined />} onClick={show}>הצג בתיקייה</Button>
+      {caseId && <DriveSaveButton fileName={saved} caseId={caseId} />}
+    </>
+  );
 };

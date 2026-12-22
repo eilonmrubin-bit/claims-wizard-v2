@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   server: {
+    // docs/legal/LEGAL_TEXT.md is read from the repository root
+    fs: { allow: ['..'] },
     proxy: {
       '/calculate': {
         target: 'http://127.0.0.1:8000',

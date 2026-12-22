@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Drawer, Form, InputNumber, Radio, Space, Typography } from 'antd';
+import Field from '../components/Field';
 import { SwapOutlined } from '@ant-design/icons';
 import ResultsView from '../ResultsView';
 import type { AlternativeOptions, SSOTInput } from '../types';
@@ -82,7 +83,7 @@ export default function AlternativeResults(props: Props) {
       >
         <Form layout="vertical">
           <Typography.Title level={5} style={{ marginTop: 0 }}>שכר</Typography.Title>
-          <Form.Item>
+          <Field>
             <Checkbox
               checked={options.net_as_gross}
               disabled={!hasNet}
@@ -91,8 +92,8 @@ export default function AlternativeResults(props: Props) {
               <HelpLabel text="שכר נטו כברוטו (בלי גילום)" help={fieldHelp.netAsGross} />
             </Checkbox>
             {!hasNet && <Typography.Paragraph type="secondary" style={{ marginTop: 4 }}>כל השכר הוזן כברוטו.</Typography.Paragraph>}
-          </Form.Item>
-          <Form.Item label={<HelpLabel text="חלק העובד בפנסיה בגילום" help={fieldHelp.altEmployeePension} />}>
+          </Field>
+          <Field label={<HelpLabel text="חלק העובד בפנסיה בגילום" help={fieldHelp.altEmployeePension} />}>
             <Radio.Group
               disabled={!hasNet || options.net_as_gross}
               value={options.employee_pension}
@@ -104,10 +105,10 @@ export default function AlternativeResults(props: Props) {
                 <Radio value="without">לא לכלול</Radio>
               </Space>
             </Radio.Group>
-          </Form.Item>
+          </Field>
           <Typography.Title level={5}>שעות נוספות</Typography.Title>
           {!hasOvertime && <Typography.Paragraph type="secondary">אין שעות נוספות בחישוב.</Typography.Paragraph>}
-          <Form.Item label={<HelpLabel text="ערך שעתי" help={fieldHelp.altHourlyBasis} />}>
+          <Field label={<HelpLabel text="ערך שעתי" help={fieldHelp.altHourlyBasis} />}>
             <Radio.Group
               disabled={!hasOvertime}
               value={options.hourly_basis}
@@ -118,8 +119,8 @@ export default function AlternativeResults(props: Props) {
                 <Radio value="actual_hours">לפי השעות בפועל</Radio>
               </Space>
             </Radio.Group>
-          </Form.Item>
-          <Form.Item label={<HelpLabel text="מה נתבע" help={fieldHelp.altClaimScope} />}>
+          </Field>
+          <Field label={<HelpLabel text="מה נתבע" help={fieldHelp.altClaimScope} />}>
             <Radio.Group
               disabled={!hasOvertime}
               value={options.claim_scope}
@@ -130,8 +131,8 @@ export default function AlternativeResults(props: Props) {
                 <Radio value="premium_only">תוספות בלבד</Radio>
               </Space>
             </Radio.Group>
-          </Form.Item>
-          <Form.Item label={<HelpLabel text="שעות נוספות בחודש" help={fieldHelp.altCap} />}>
+          </Field>
+          <Field label={<HelpLabel text="שעות נוספות בחודש" help={fieldHelp.altCap} />}>
             <Radio.Group
               disabled={!hasOvertime}
               value={options.monthly_ot_cap == null ? 'all' : 'cap'}
@@ -155,7 +156,7 @@ export default function AlternativeResults(props: Props) {
                 </Radio>
               </Space>
             </Radio.Group>
-          </Form.Item>
+          </Field>
           {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />}
           <Space>
             <Button type="primary" loading={loading} disabled={isRegular(options)} onClick={calculate}>

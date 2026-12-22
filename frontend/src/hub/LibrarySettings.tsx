@@ -8,6 +8,7 @@ import type { LibraryRoot, LibraryStatus } from './api';
 import type { SettingsRow } from './SettingsRow';
 import { questionnaireInbox } from '../components/questionnaireInbox';
 import './hub.css';
+import { NOT_DONE, errorText, showError } from '../app/notify';
 
 export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
   const [roots, setRoots] = useState<LibraryRoot[]>([]);
@@ -21,7 +22,7 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
 
   const loadStatus = () => hub.status().then(setStatus).catch(() => setStatus(null));
   useEffect(() => {
-    hub.roots().then(setRoots).catch(() => message.error('טעינת התיקיות נכשלה'));
+    hub.roots().then(setRoots).catch(() => showError('תיקיות המאגר לא נטענו. יש לסגור את ההגדרות ולפתוח אותן שוב.'));
     loadStatus();
     hub.lawpalace().then((r) => { setLp(r); setLpPath(r.path); }).catch(() => setLp(null));
     questionnaireInbox.list().then((r) => { setQState(r); setQPath(r.path); }).catch(() => setQState(null));
@@ -38,7 +39,7 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
       setTyped('');
       setTimeout(loadStatus, 300);
     } catch (e) {
-      message.error((e as Error).message);
+      showError(errorText(e, NOT_DONE));
     }
   };
   const add = (path: string | null) => {
@@ -46,7 +47,7 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
     if (p && !roots.some((r) => r.path === p)) save([...roots.map((r) => r.path), p]);
   };
   const pick = async () => {
-    try { add(await hub.pick('folder')); } catch (e) { message.error((e as Error).message); }
+    try { add(await hub.pick('folder')); } catch (e) { showError(errorText(e, NOT_DONE)); }
   };
 
   const saveQPath = async (path: string) => {
@@ -57,14 +58,14 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
       if (r.path && !r.exists) message.warning('התיקייה לא נמצאת במחשב.');
       else if (r.path) message.success(`התיקייה נשמרה. נמצאו בה ${r.items.length} שאלונים.`);
     } catch (e) {
-      message.error((e as Error).message);
+      showError(errorText(e, NOT_DONE));
     }
   };
   const pickQ = async () => {
     try {
       const p = await hub.pick('folder');
       if (p) saveQPath(p);
-    } catch (e) { message.error((e as Error).message); }
+    } catch (e) { showError(errorText(e, NOT_DONE)); }
   };
 
   const checkLp = async () => {
@@ -74,7 +75,7 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
       const r = await hub.checkLawpalace();
       message.success(`הבדיקה הסתיימה: ${r.tables} טבלאות. הדוח נשמר בשולחן העבודה.`);
     } catch (e) {
-      message.error((e as Error).message);
+      showError(errorText(e, NOT_DONE));
     } finally {
       setChecking(false);
     }

@@ -12,7 +12,7 @@ export interface SectionStatus {
   state: SectionState;
   missingRequired: string[];
   missingRecommended: string[];
-  /** Short text for the chip / navigator: "חסר: x, y" and any invalid-input messages */
+  /** Short text for the chip / navigator: "יש להזין x, y" and any invalid-input messages */
   summary: string;
 }
 
@@ -38,7 +38,7 @@ export function computeSectionStatus(sectionKey: string, items: ProgressItem[]):
   const missingRecommended = own.filter((i) => i.type === 'recommended' && !i.fulfilled).map((i) => i.label);
   const plainMissing = unmet.filter((i) => !i.issue).map((i) => i.label);
   const issues = unmet.filter((i) => i.issue).map((i) => i.issue as string);
-  const summary = [...(plainMissing.length ? [`חסר: ${plainMissing.join(', ')}`] : []), ...issues].join(' · ');
+  const summary = [...(plainMissing.length ? [`יש להזין ${plainMissing.join(', ')}`] : []), ...issues].join(' · ');
   const hasRequired = own.some((i) => i.type === 'required');
   if (own.length === 0) return { state: 'none', missingRequired, missingRecommended, summary };
   let state: SectionState = 'optional';

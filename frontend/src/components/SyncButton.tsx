@@ -1,144 +1,159 @@
-import { useEffect, useState } from 'react';
-import { Button, Modal, Radio, Space, Spin, message } from 'antd';
+import { useState } from 'react';
+import { Button, Modal, Radio, Space, message } from 'antd';
 import { CloudUploadOutlined } from '@ant-design/icons';
+import { formatWhen } from './officeSync';
 
-/** One client in the transfer preview (backend app/case_sync.py) */
+const SYNC_FAILED = 'הלקוחות לא סונכרנו. יש לבדוק שהנייד מחובר לרשת המשרד, ולנסות שוב.';
+
+type Status = 'new' | 'updated' | 'conflict' | 'locked' | 'office_newer' | 'deleted' | 'office_unreadable' | 'laptop_unreadable';
+
+/** One client in the sync (backend app/case_sync.py) */
 interface SyncItem {
   case_id: string;
   name: string;
-  status: 'new' | 'updated' | 'conflict' | 'locked';
+  status: Status;
   laptop_modified?: string;
   main_modified?: string;
   main_by?: string;
-  computer?: string;
+  computer?: string | null;
 }
 
-type Choice = 'laptop' | 'main' | 'both' | 'skip';
+interface SyncResult {
+  computer: string;
+  uploaded: number;
+  left: SyncItem[];
+  matters_unreadable: boolean;
+}
 
-const when = (iso?: string) => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} בשעה ${p(d.getHours())}:${p(d.getMinutes())}`;
-};
+type Choice = 'both' | 'laptop';
 
-const STATUS_TEXT: Record<SyncItem['status'], string> = {
-  new: 'לקוח חדש, יועתק למערכת הראשית.',
-  updated: 'השתנה בנייד, יעודכן במערכת הראשית.',
-  conflict: 'השתנה גם בנייד וגם במערכת הראשית.',
-  locked: 'פתוח כרגע לעריכה במערכת הראשית, ולכן לא יועבר הפעם.',
-};
+const uploadedText = (n: number) =>
+  n === 0 ? 'לא היו לקוחות להעלות.' : n === 1 ? 'לקוח אחד הועלה לתיקיית המשרד.' : `${n} לקוחות הועלו לתיקיית המשרד.`;
 
-/** "העברה למערכת הראשית": on a laptop that saves clients on its own disk, copies to the office's
- *  shared folder every client changed on the laptop. Shown only when the main system's folder is set. */
-export default function SyncButton({ onDone }: { onDone: () => void }) {
-  const [enabled, setEnabled] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+/** The version in the office folder: the computer that saved it, when it is another known one */
+const officeSide = (i: SyncItem, here: string) =>
+  i.main_by && i.main_by !== here ? <>במחשב <bdi>{i.main_by}</bdi></> : <>בתיקיית המשרד</>;
+
+/** Why a client was left as it is, for the summary. here: this computer's name */
+function reason(i: SyncItem, here: string) {
+  switch (i.status) {
+    case 'locked': return <>פתוח כרגע לעריכה במחשב <bdi>{i.computer}</bdi>. הוא יועלה בסנכרון הבא.</>;
+    case 'office_newer': return <>הגרסה שנשמרה {officeSide(i, here)} חדשה יותר. הגרסה שבמחשב <bdi>{here}</bdi> לא השתנתה.</>;
+    case 'deleted': return <>נמחק מתיקיית המשרד אחרי הסנכרון הקודם, ולכן לא הועלה שוב. הוא עדיין שמור במחשב <bdi>{here}</bdi>.</>;
+    case 'office_unreadable': return <>הקובץ שבתיקיית המשרד פגום, ולכן לא הוחלף. הגרסה שבמחשב <bdi>{here}</bdi> שמורה.</>;
+    case 'laptop_unreadable': return <>הקובץ שבמחשב <bdi>{here}</bdi> פגום, ולכן לא הועלה.</>;
+    default: return <>השתנה גם במחשב <bdi>{here}</bdi> וגם {officeSide(i, here)}, ולא הועלה הפעם.</>;
+  }
+}
+
+async function post(url: string, body?: unknown) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  }).catch(() => null);
+  const data = r ? await r.json().catch(() => ({})) : {};
+  if (!r?.ok) throw new Error(typeof data.detail === 'string' ? data.detail : SYNC_FAILED);
+  return data;
+}
+
+/** "סנכרון": uploads to the office folder every client changed on this laptop. Asks only about
+ *  clients that changed on both sides; "both versions" is chosen in advance, so nothing is lost. */
+export default function SyncButton({ onDone, disabled, primary }: { onDone: () => void; disabled?: boolean; primary?: boolean }) {
   const [busy, setBusy] = useState(false);
-  const [items, setItems] = useState<SyncItem[]>([]);
-  const [unchanged, setUnchanged] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [conflicts, setConflicts] = useState<SyncItem[] | null>(null);
+  const [here, setHere] = useState('');
   const [choices, setChoices] = useState<Record<string, Choice>>({});
 
-  useEffect(() => {
-    fetch('/cases/sync').then((r) => r.json()).then((s) => setEnabled(!!s.main && !!s.available)).catch(() => undefined);
-  }, []);
+  const failed = (e: unknown) =>
+    Modal.error({ title: 'סנכרון', content: e instanceof Error ? e.message : SYNC_FAILED, okText: 'סגור' });
 
-  const start = async () => {
-    setOpen(true);
-    setLoading(true);
-    setError(null);
-    setChoices({});
-    try {
-      const r = await fetch('/cases/sync/preview', { method: 'POST' });
-      const data = await r.json();
-      if (!r.ok) { setError(typeof data.detail === 'string' ? data.detail : 'ההעברה נכשלה.'); return; }
-      setItems(data.items || []);
-      setUnchanged(data.unchanged || 0);
-    } catch {
-      setError('ההעברה נכשלה.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const transfer = async () => {
+  const upload = async (picked: Record<string, Choice>) => {
     setBusy(true);
     try {
-      const sent = Object.fromEntries(Object.entries(choices).filter(([, v]) => v !== 'skip'));
-      const r = await fetch('/cases/sync/apply', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ choices: sent }),
-      });
-      const data = await r.json();
-      if (!r.ok) { setError(typeof data.detail === 'string' ? data.detail : 'ההעברה נכשלה.'); return; }
-      const moved = data.copied + data.updated + data.both;
-      message.success(`הועברו ${moved} לקוחות למערכת הראשית.${data.from_main ? ` ${data.from_main} עודכנו בנייד מהמערכת הראשית.` : ''}`);
-      setOpen(false);
-      onDone();
-    } catch {
-      setError('ההעברה נכשלה.');
+      const result: SyncResult = await post('/cases/sync/apply', { choices: picked });
+      setConflicts(null);
+      if (result.left.length === 0 && !result.matters_unreadable) {
+        message.success(result.uploaded ? uploadedText(result.uploaded) : 'הכול מסונכרן. אין מה להעלות.');
+      } else {
+        Modal.info({
+          icon: null,
+          title: 'סיכום הסנכרון',
+          okText: 'סגור',
+          width: 600,
+          content: (
+            <div className="sync-summary">
+              <p>{uploadedText(result.uploaded)}</p>
+              {result.left.map((i) => (
+                <div key={i.case_id} className="sync-item"><b><bdi>{i.name}</bdi></b><div>{reason(i, result.computer)}</div></div>
+              ))}
+              {result.matters_unreadable && <p>הקובץ שבו שמור השיוך של הלקוחות לתיקים בתיקיית המשרד פגום, ולכן השיוך לא עודכן.</p>}
+            </div>
+          ),
+        });
+      }
+    } catch (e) {
+      setConflicts(null);
+      failed(e);
     } finally {
       setBusy(false);
+      onDone();
     }
   };
 
-  if (!enabled) return null;
-  const work = items.filter((i) => i.status !== 'locked').length;
+  const start = async () => {
+    message.destroy(); // the previous result must not cover the window that opens now
+    setBusy(true);
+    try {
+      const data = await post('/cases/sync/preview');
+      const found = ((data.items ?? []) as SyncItem[]).filter((i) => i.status === 'conflict');
+      if (found.length) {
+        setChoices(Object.fromEntries(found.map((i) => [i.case_id, 'both' as Choice])));
+        setHere(data.computer ?? '');
+        setConflicts(found);
+        setBusy(false);
+        return;
+      }
+    } catch (e) {
+      setBusy(false);
+      failed(e);
+      return;
+    }
+    await upload({});
+  };
+
   return (
     <>
-      <Button icon={<CloudUploadOutlined />} onClick={start}>העברה למערכת הראשית</Button>
+      <Button icon={<CloudUploadOutlined />} type={primary ? 'primary' : 'default'} disabled={disabled}
+        loading={busy && !conflicts} onClick={start}>סנכרון</Button>
       <Modal
-        open={open}
-        title="העברה למערכת הראשית"
-        okText="העבר"
-        cancelText="סגור"
-        onOk={transfer}
-        onCancel={() => setOpen(false)}
-        okButtonProps={{ disabled: loading || !!error || work === 0 }}
+        open={!!conflicts}
+        title="סנכרון"
+        okText="סנכרון"
+        cancelText="ביטול"
+        onOk={() => upload(choices)}
+        onCancel={() => setConflicts(null)}
         confirmLoading={busy}
         width={620}
         destroyOnHidden
       >
-        {loading ? (
-          <div style={{ textAlign: 'center', padding: 24 }}><Spin /></div>
-        ) : error ? (
-          <div role="alert">{error}</div>
-        ) : items.length === 0 ? (
-          <p>אין מה להעביר. כל הלקוחות שבנייד כבר נמצאים במערכת הראשית{unchanged ? ` (${unchanged} לקוחות)` : ''}.</p>
-        ) : (
-          <Space direction="vertical" style={{ width: '100%' }} size="middle">
-            {items.map((i) => (
-              <div key={i.case_id} className="sync-item">
-                <div><b>{i.name}</b></div>
-                <div>{i.status === 'locked' ? <>פתוח כרגע לעריכה במחשב <bdi>{i.computer}</bdi>, ולכן לא יועבר הפעם.</> : STATUS_TEXT[i.status]}</div>
-                {i.status === 'conflict' && (
-                  <>
-                    <div>
-                      בנייד נשמר ב-<bdi>{when(i.laptop_modified)}</bdi>. במערכת הראשית נשמר ב-<bdi>{when(i.main_modified)}</bdi>
-                      {i.main_by && <>, במחשב <bdi>{i.main_by}</bdi></>}.
-                    </div>
-                    <Radio.Group
-                      value={choices[i.case_id] ?? 'skip'}
-                      onChange={(e) => setChoices((c) => ({ ...c, [i.case_id]: e.target.value }))}
-                    >
-                      <Space direction="vertical">
-                        <Radio value="laptop">לשמור את מה שבנייד</Radio>
-                        <Radio value="main">לשמור את מה שבמערכת הראשית</Radio>
-                        <Radio value="both">לשמור את שניהם</Radio>
-                        <Radio value="skip">לא להעביר עכשיו</Radio>
-                      </Space>
-                    </Radio.Group>
-                  </>
-                )}
-              </div>
-            ))}
-            {unchanged > 0 && <div>{unchanged} לקוחות נוספים כבר זהים במערכת הראשית.</div>}
-          </Space>
-        )}
+        {conflicts?.map((i) => (
+          <div key={i.case_id} className="sync-item">
+            <b><bdi>{i.name}</bdi></b>
+            <div>הלקוח השתנה גם במחשב <bdi>{here}</bdi> וגם {officeSide(i, here)}.</div>
+            <div>במחשב <bdi>{here}</bdi> נשמר ב-<bdi>{formatWhen(i.laptop_modified)}</bdi>.</div>
+            {i.main_modified && <div>{officeSide(i, here)} נשמר ב-<bdi>{formatWhen(i.main_modified)}</bdi>.</div>}
+            <Radio.Group
+              value={choices[i.case_id]}
+              onChange={(e) => setChoices((c) => ({ ...c, [i.case_id]: e.target.value }))}
+            >
+              <Space direction="vertical">
+                <Radio value="both">לשמור את שתי הגרסאות</Radio>
+                <Radio value="laptop">להחליף את הגרסה שנשמרה {officeSide(i, here)} (היא תישמר בתיקייה "גרסאות קודמות")</Radio>
+              </Space>
+            </Radio.Group>
+          </div>
+        ))}
       </Modal>
     </>
   );

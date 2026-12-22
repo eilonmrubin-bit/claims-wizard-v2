@@ -34,6 +34,11 @@ def test_save_partial_and_flags():
     assert preferences.window_args({"window_mode": "fullscreen"}) == ["--start-fullscreen"]
 
 
+def test_segoe_font_allowed():
+    preferences.save_preferences({"ui_font": "segoe"})
+    assert preferences.load_preferences()["ui_font"] == "segoe"
+
+
 def test_invalid_values_rejected():
     with pytest.raises(ValueError):
         preferences.save_preferences({"window_mode": "huge"})

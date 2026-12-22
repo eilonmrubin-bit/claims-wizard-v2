@@ -5,7 +5,7 @@
  */
 import './fonts.css';
 
-export type UiFont = 'frank' | 'david' | 'arial' | 'heebo' | 'assistant' | 'rubik' | 'alef' | 'noto_serif';
+export type UiFont = 'frank' | 'david' | 'arial' | 'segoe' | 'heebo' | 'assistant' | 'rubik' | 'alef' | 'noto_serif';
 
 export interface FontOption {
   value: UiFont;
@@ -21,6 +21,8 @@ export const FONT_OPTIONS: FontOption[] = [
   { value: 'frank', label: 'פרנק רוהל', stack: `${SHEKEL}, 'Frank Ruhl Libre', 'David', 'Times New Roman', serif` },
   { value: 'david', label: 'דוד', stack: `${SHEKEL}, 'David', 'David CLM', 'Frank Ruhl Libre', serif` },
   { value: 'arial', label: 'אריאל', stack: `${SHEKEL}, 'Arial', 'Liberation Sans', 'Heebo', sans-serif` },
+  // Installed with Windows (its licence does not allow bundling it)
+  { value: 'segoe', label: 'Segoe UI', stack: `${SHEKEL}, 'Segoe UI', 'Arial', 'Liberation Sans', 'Heebo', sans-serif` },
   { value: 'heebo', label: 'היבו', stack: `${SHEKEL}, 'Heebo', 'Arial', sans-serif` },
   { value: 'assistant', label: 'אסיסטנט', stack: `${SHEKEL}, 'Assistant', 'Arial', sans-serif` },
   { value: 'rubik', label: 'רוביק', stack: `${SHEKEL}, 'Rubik', 'Arial', sans-serif` },

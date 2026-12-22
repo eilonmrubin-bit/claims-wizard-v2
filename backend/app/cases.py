@@ -4,7 +4,7 @@ Handles saving, loading, listing, and deleting case files (.case).
 
 Each case file contains:
 - version: Version of the program that saved the file (see app.__version__)
-- last_modified_by: The computer that saved it last (its Windows name)
+- last_modified_by: The computer that saved it last (case_locks.computer_name)
 - saved_by_session: The running program that saved it last (see case_locks)
 - last_modified_at: When last modified (ISO 8601)
 - input: SSOT.input (source of truth)

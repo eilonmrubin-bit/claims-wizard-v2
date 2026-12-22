@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, InputNumber, Modal, Segmented, Slider, Space, Switch, message } from 'antd';
 import {
@@ -8,6 +8,7 @@ import {
   BgColorsOutlined,
   FolderOpenOutlined,
   CloudSyncOutlined,
+  ClusterOutlined,
   DesktopOutlined,
   FileProtectOutlined,
   FileTextOutlined,
@@ -16,16 +17,17 @@ import {
 } from '@ant-design/icons';
 import ShortcutTable, { Keys } from './ShortcutTable';
 import { HelpLabel } from './Help';
+import { LabelIdContext, linkControl } from './fieldLabel';
 import FontPicker from './FontPicker';
 import CasesFolderDialog from './CasesFolderDialog';
-import MainSystemDialog from './MainSystemDialog';
+import NetworkSettings from './NetworkSettings';
 import UpdatesSettings from './UpdatesSettings';
-import SourceBackupSettings from './SourceBackupSettings';
 import { KeyboardGlyph } from './StatusGlyph';
 import OfficeSettings from '../hub/OfficeSettings';
 import LibrarySettings from '../hub/LibrarySettings';
 import { UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_STEP, usePreferences, useThemePreference } from '../preferences';
 import type { Preferences } from '../preferences';
+import { TRY_AGAIN, showError } from '../app/notify';
 
 interface Info {
   app_version: string;
@@ -34,7 +36,7 @@ interface Info {
   can_open_folder: boolean;
 }
 
-type SectionKey = 'look' | 'cases' | 'results' | 'claim' | 'office' | 'library' | 'help' | 'window' | 'keys' | 'updates';
+type SectionKey = 'look' | 'cases' | 'results' | 'claim' | 'office' | 'network' | 'library' | 'help' | 'window' | 'keys' | 'updates';
 
 const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
   { key: 'look', title: 'מראה', icon: <BgColorsOutlined /> },
@@ -42,6 +44,7 @@ const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
   { key: 'results', title: 'תוצאות', icon: <BarChartOutlined /> },
   { key: 'claim', title: 'כתב תביעה', icon: <FileProtectOutlined /> },
   { key: 'office', title: 'משרד', icon: <BankOutlined /> },
+  { key: 'network', title: 'רשת', icon: <ClusterOutlined /> },
   { key: 'library', title: 'מאגר', icon: <DatabaseOutlined /> },
   { key: 'help', title: 'עזרה', icon: <QuestionCircleOutlined /> },
   { key: 'window', title: 'חלון', icon: <DesktopOutlined /> },
@@ -52,13 +55,18 @@ const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
 /** One setting: name with its "?" on the start side, the control on the end side. Explanations only inside
  *  the "?", never as a note under the name (user, 16.12.2026). `value`: a value shown under the name (a path). */
 function Row({ title, help, value, stacked, children }: { title: string; help?: ReactNode; value?: ReactNode; stacked?: boolean; children: ReactNode }) {
+  const id = useId();
   return (
     <div className={`set-row${stacked ? ' is-stacked' : ''}`}>
       <div className="set-text">
-        <div className="set-title"><HelpLabel text={title} help={help ? { title, body: help } : undefined} /></div>
+        <div className="set-title">
+          <LabelIdContext.Provider value={`${id}label`}>
+            <HelpLabel text={title} help={help ? { title, body: help } : undefined} />
+          </LabelIdContext.Provider>
+        </div>
         {value && <div className="set-help">{value}</div>}
       </div>
-      <div className="set-control">{children}</div>
+      <div className="set-control">{linkControl(children, id, `${id}label`)}</div>
     </div>
   );
 }
@@ -70,13 +78,6 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
   const [section, setSection] = useState<SectionKey>('look');
   const [info, setInfo] = useState<Info | null>(null);
   const [folderOpen, setFolderOpen] = useState(false);
-  // Laptop: the main system's folder for "העברה למערכת הראשית" (null = not loaded yet)
-  const [mainSystem, setMainSystem] = useState<string | null>(null);
-  const [mainOpen, setMainOpen] = useState(false);
-  useEffect(() => {
-    if (!open || mainSystem !== null) return;
-    fetch('/cases/sync').then((r) => r.json()).then((s) => setMainSystem(s.main || '')).catch(() => undefined);
-  }, [open, mainSystem]);
 
   useEffect(() => {
     if (!open || info) return;
@@ -87,12 +88,12 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
   }, [open, info]);
 
   const set = async (changes: Partial<Preferences>) => {
-    if (!(await update(changes))) message.error('השמירה נכשלה');
+    if (!(await update(changes))) showError(`ההגדרה לא נשמרה. ${TRY_AGAIN}`);
   };
 
   const openFolder = async () => {
     const r = await fetch('/preferences/open-cases-folder', { method: 'POST' }).catch(() => null);
-    if (!r?.ok) message.error('פתיחת התיקייה נכשלה');
+    if (!r?.ok) showError('התיקייה לא נפתחה. יש לבדוק שהיא עדיין קיימת, ושהמחשב מחובר לרשת אם היא משותפת.');
   };
 
   const confirmReset = () =>
@@ -102,7 +103,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
       cancelText: 'ביטול',
       onOk: async () => {
         if (await reset()) message.success('שוחזר');
-        else message.error('השחזור נכשל');
+        else showError(`ברירות המחדל לא שוחזרו. ${TRY_AGAIN}`);
       },
     });
 
@@ -252,21 +253,6 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                 onClose={() => setFolderOpen(false)}
                 onChanged={() => setInfo(null)}
               />
-              {info && !info.cases_dir_shared && (
-                <Row
-                  title="תיקיית המערכת הראשית"
-                  help="למחשב נייד שעובד גם מחוץ למשרד. כאן מקלידים את מיקום התיקייה המשותפת של המשרד. ברשימת הלקוחות יופיע אז הכפתור העברה למערכת הראשית, שמעביר לשם את הלקוחות שנערכו בנייד."
-                  value={<span className="set-path" dir="ltr">{mainSystem || 'לא נקבעה'}</span>}
-                >
-                  <Button onClick={() => setMainOpen(true)}>שינוי</Button>
-                </Row>
-              )}
-              {mainOpen && <MainSystemDialog
-                open
-                current={mainSystem ?? ''}
-                onClose={() => setMainOpen(false)}
-                onChanged={() => setMainSystem(null)}
-              />}
             </>
           )}
 
@@ -316,6 +302,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
           )}
 
           {section === 'office' && <OfficeSettings Row={Row} />}
+          {section === 'network' && <NetworkSettings Row={Row} />}
           {section === 'library' && <LibrarySettings Row={Row} />}
 
           {section === 'help' && (
@@ -361,7 +348,6 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
           {section === 'updates' && (
             <>
               <UpdatesSettings version={info?.app_version} Row={Row} />
-              <SourceBackupSettings Row={Row} canOpenFolder={!!info?.can_open_folder} />
             </>
           )}
         </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Checkbox, Col, Form, Row } from 'antd';
+import { Button, Checkbox, Col, Row } from 'antd';
+import Field from '../../components/Field';
 import { PlusOutlined } from '@ant-design/icons';
 import DateInput from '../../components/DateInput';
 import { DeleteItemButton } from './listItemControls';
@@ -42,32 +43,32 @@ export default function DefendantPeriods({
           {periods.map((p, i) => (
             <Row key={i} gutter={16} className="wrap-row" align="bottom">
               <Col>
-                <Form.Item label="מיום">
+                <Field label="מיום">
                   <DateInput value={p.start} onChange={(v) => setOne(i, { start: v })} />
-                </Form.Item>
+                </Field>
               </Col>
               <Col>
-                <Form.Item label="עד יום">
+                <Field label="עד יום">
                   <DateInput value={p.end} onChange={(v) => setOne(i, { end: v })} />
-                </Form.Item>
+                </Field>
               </Col>
               <Col flex="auto">
-                <Form.Item label="הנתבעים בתקופה זו">
+                <Field label="הנתבעים בתקופה זו">
                   <Checkbox.Group
                     value={p.defendants}
                     options={options}
                     onChange={(v) => setOne(i, { defendants: (v as number[]).slice().sort((a, b) => a - b) })}
                   />
-                </Form.Item>
+                </Field>
               </Col>
               <Col>
-                <Form.Item label=" ">
+                <Field label=" ">
                   <DeleteItemButton
                     onDelete={() => onChange(periods.filter((_, k) => k !== i))}
                     confirm={!!(p.start || p.end || p.defendants.length)}
                     ariaLabel={`מחיקת תקופה ${i + 1}`}
                   />
-                </Form.Item>
+                </Field>
               </Col>
             </Row>
           ))}

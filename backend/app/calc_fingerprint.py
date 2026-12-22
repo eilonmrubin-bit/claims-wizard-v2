@@ -35,12 +35,14 @@ _NOT_CALC = {
     "case_folder_api.py",
     "case_locks.py",
     "case_sync.py",
+    "case_versions.py",
     "case_transfer.py",
+    "drive_clients.py",
     "cases.py",
     "matters.py",
     "preferences.py",
     "updates.py",
-    "source_backup.py",
+    "backup_removal.py",
     "winpaths.py",
 }
 _NOT_CALC_DIRS = {"export", "__pycache__"}

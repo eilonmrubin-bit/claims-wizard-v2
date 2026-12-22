@@ -111,10 +111,10 @@
   "gross_short": 6
  },
  "claim_framework.py": {
-  "FrameworkSections._fw_pension": 3,
+  "FrameworkSections._fw_pension": 1,
   "FrameworkSections._fw_per_year": 1,
   "FrameworkSections._fw_shift_flags": 1,
-  "FrameworkSections.framework_texts": 5,
+  "FrameworkSections.framework_texts": 3,
   "_pct": 1
  },
  "claim_grammar.py": {

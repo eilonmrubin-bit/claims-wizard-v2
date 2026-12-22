@@ -2,7 +2,9 @@
 import { useState } from 'react';
 import { Button, Spin } from 'antd';
 import { CheckCircleOutlined, CloudDownloadOutlined, SyncOutlined, WarningOutlined } from '@ant-design/icons';
-import { RELEASES_PAGE, checkForUpdate, installUpdate } from './updateInstall';
+import { legalReviewHelp } from '../helpTexts';
+import { nextReviewText } from '../legal/legalReview';
+import { RELEASES_PAGE, UPDATE_FAILED, checkForUpdate, installUpdate } from './updateInstall';
 import type { UpdateInfo } from './updateInstall';
 
 type Phase = 'idle' | 'checking' | 'done' | 'downloading' | 'restarting' | 'failed';
@@ -26,7 +28,7 @@ export default function UpdatesSettings({ version, Row }: {
     try {
       await installUpdate(() => setPhase('restarting'));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'העדכון נכשל');
+      setError(e instanceof Error ? e.message : UPDATE_FAILED);
       setPhase('failed');
     }
   };
@@ -65,6 +67,9 @@ export default function UpdatesSettings({ version, Row }: {
       </Row>
       <Row title="בדיקת עדכונים" help="התוכנה בודקת אם יש עדכון גם בכל הפעלה.">
         <Button icon={<SyncOutlined />} onClick={check} disabled={busy}>בדוק עדכונים</Button>
+      </Row>
+      <Row title="הבדיקה הבאה מול נבו" help={legalReviewHelp.body}>
+        <span className="set-value"><bdi>{nextReviewText}</bdi></span>
       </Row>
       {status && <div className="upd-result" role="status">{status}</div>}
     </>

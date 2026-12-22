@@ -33,6 +33,7 @@ call poetry run pyinstaller --noconfirm --clean --onefile --noconsole ^
   --add-data "%~dp0backend\data\official_sources;data\official_sources" ^
   --add-data "%~dp0backend\app\export\templates;app\export\templates" ^
   --add-data "%~dp0backend\data\questionnaire_format.json;data" ^
+  --add-data "%~dp0docs\legal\LEGAL_TEXT.md;docs\legal" ^
   --hidden-import app._calc_fingerprint ^
   --hidden-import olefile ^
   --hidden-import pypdf ^
