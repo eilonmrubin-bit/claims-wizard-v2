@@ -731,6 +731,12 @@ class PeriodSections:
             # the period's name bold + underlined, then ":" (user, 21.12.2026, on a real claim)
             return lead, [f"{E(self.run_name(x))}: {self.compact_gross(x['rec'])}" + (";" if k < len(runs) - 1 else ".")
                           for k, x in enumerate(runs)]
+        if all(self.compact_gross(x["rec"]) for x in runs):
+            # a net wage grossed up by tax brackets: the net is stated once, in the fact line
+            # above, and the gross-up itself is only in the appendix sheet (user, 22.12.2026:
+            # "מציין מאה פעם את שכר הנטו... במקומו צריכה להיות פסקה שמפנה לאקסל"; the wording
+            # approved 15.12.2026 with the brackets clause approved 21.12.2026)
+            return f"{W.GROSS_BY_TAX_YEAR} {gross_up_ref(self.c.letters.get('net_gross'))}.", []
         if len(runs) == 1:
             return lead[:-len("כדלהלן:")] + "כדלהלן:" + (lambda t: t if t.startswith("\n") else " " + t)(self.wage_text(runs[0]["rec"])) + ".", []
         items = [(lambda t: label(x['first'], x['last'], True) + ":" + t if t.startswith("\n")

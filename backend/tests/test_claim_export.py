@@ -883,6 +883,17 @@ class TestDroppedSectionsKeepTheRest:
         assert "דמי חגים:" in paras
 
 
+GROSS_REF = ("לפיכך (ובכפוף לשינויי מדרגות המס הרלוונטיים לתקופת עבודת התובע) עמד שכרו של התובע ברוטו, "
+             "שעליו מבוססת התביעה, בכל שנת מס כמפורט בנספח א'.")
+
+
+def _no_gross_steps(text: str) -> None:
+    """A net wage grossed up by brackets: the net once in the fact line, the gross-up only in the
+    appendix (user, 22.12.2026), so no net/gross breakdown in the claim."""
+    assert "שכר נטו:" not in text and "שכר ברוטו:" not in text and "בדיקה:" not in text
+    assert "שכר חודשי לאחר גילום" not in text
+
+
 class TestDailySalaryWording:
     """Daily wage above the minimum: net → hourly → +12% gross (user wording, 10.12.2026).
     The values are the case's own; the hours are the salary conversion's divisor."""
@@ -904,9 +915,10 @@ class TestDailySalaryWording:
         # the net is grossed up per tax year (user, 13.12.2026), not by adding 12%
         # user's wording, 15.12.2026; the letter is the Excel gross-up sheet's
         assert _has(text, "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע, לרבות מס הכנסה, דמי ביטוח לאומי ודמי ביטוח בריאות, משכך יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך של גילום, "
-                    "והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף ומסומן א'.\nלפיכך, עמד שכרו של התובע ברוטו, שעליו מבוססת התביעה, כדלהלן:\nשכר נטו:\nשכר יומי: 500.00 ₪ ליום;\nשכר חודשי: 500.00 ₪ * {N} ימי עבודה בשבוע * 52 שבועות ÷ 12 חודשים = {N} ₪;\n"
-                    "שכר ברוטו:\nשכר חודשי לאחר גילום, כמפורט בנספח א': {N} ₪;\nבדיקה: {N} ₪ (ברוטו) - {N} ₪ (מס הכנסה) - {N} ₪ (ביטוח לאומי) = {N} ₪ (נטו);\nשכר יומי: 500.00 ₪ * {N} ₪ ÷ {N} ₪ = {N} ₪ ליום;\nשכר שעתי: {N} ₪ ÷ 7.75 שעות = {N} ₪;\n"
-                    "שכר יסוד חודשי: 182 שעות * {N} ₪ = {N} ₪.")
+                    "והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף ומסומן א'.\n" + GROSS_REF)
+        # the net once, the gross-up only in the appendix (user, 22.12.2026)
+        _no_gross_steps(text)
+        assert text.count("500.00 ₪") == 1
         # the chapter "גילום שכר הנטו לשכר ברוטו" was removed (user, 15.12.2026)
         assert "גילום שכר הנטו לשכר ברוטו:" not in text and "12%" not in text
 
@@ -914,8 +926,8 @@ class TestDailySalaryWording:
         text = "\n".join(self._paras(amount="400", end="15:30:00",
                                      breaks=[{"start_time": "12:00:00", "end_time": "12:30:00"}]))
         assert "ליום עבודה בן 8 שעות עבודה." in text
-        assert _has(text, "שכר ברוטו:\nשכר חודשי לאחר גילום, כמפורט בנספח א': {N} ₪;\nבדיקה: {N} ₪ (ברוטו) - {N} ₪ (מס הכנסה) - {N} ₪ (ביטוח לאומי) = {N} ₪ (נטו);\nשכר יומי: 400.00 ₪ * {N} ₪ ÷ {N} ₪ = {N} ₪ ליום;\n"
-                    "שכר שעתי: {N} ₪ ÷ 8 שעות = {N} ₪")
+        assert GROSS_REF in text
+        _no_gross_steps(text)
 
     def test_gross_daily_wage_one_paragraph(self):
         text = "\n".join(self._paras(net_or_gross="gross"))
@@ -932,7 +944,8 @@ class TestDailySalaryWording:
     def test_female_plaintiff(self):
         text = "\n".join(self._paras(plaintiff_gender="female"))
         assert "משכך תבסס התובעת את תביעתה על ערכי ברוטו ותמיר את שכר הנטו שקיבלה" in text
-        assert "לפיכך, עמד שכרה של התובעת ברוטו, שעליו מבוססת התביעה, כדלהלן:\nשכר נטו:\nשכר יומי: 500.00 ₪ ליום;" in text
+        assert ("לפיכך (ובכפוף לשינויי מדרגות המס הרלוונטיים לתקופת עבודת התובעת) עמד שכרה של התובעת ברוטו, "
+                "שעליו מבוססת התביעה, בכל שנת מס כמפורט בנספח א'.") in text
 
     def test_no_minimum_wage_section_above_minimum(self):
         above = "\n".join(self._paras())
@@ -952,11 +965,9 @@ class TestDailySalaryWording:
         for run in re.findall(r"<w:r>(.*?)</w:r>", xml, re.S):
             if re.search(r"<w:b\s*/>", run) and re.search(r'<w:u w:val="single"\s*/>', run):
                 marked.append("".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", run)))
-        # user 12.12.2026 (Yasser): only the gross values are emphasised
-        # gross hourly, daily, monthly (grossed up per tax year, 13.12.2026), first in the claim
-        gross = [v for v in marked if re.fullmatch(r"[\d,]+\.\d+ ₪", v)]
-        # the gross daily wage, the hourly wage (3 decimals) and the monthly wage (17.12.2026)
-        assert len(gross) >= 3 and re.fullmatch(r"\d+\.\d{3} ₪", gross[1]) and "," in gross[2]
+        # user 12.12.2026 (Yasser): only the gross values are emphasised; since 22.12.2026 the
+        # gross-up of a net wage is only in the appendix, so the net wage is never emphasised
+        assert "500.00 ₪" not in marked
         assert "⟦" not in xml and "⟧" not in xml
 
     def test_short_friday_regular_day(self):
@@ -970,7 +981,8 @@ class TestDailySalaryWording:
         assert "בפועל, השתכר התובע שכר יומי נטו של 500.00 ₪ ליום עבודה." in text
         assert "ביום ו' - מהשעה 07:00 ועד לשעה 12:00 (וסה\"כ 5 שעות);" in text
         assert "(קרי, עבודה בהיקף של 7.75 שעות ביום), והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף ומסומן א'." in text
-        assert _has(text, "לפיכך, עמד שכרו של התובע ברוטו, שעליו מבוססת התביעה, כדלהלן:\nשכר נטו:\nשכר יומי: 500.00 ₪ ליום;\nשכר חודשי: 500.00 ₪ * {N} ימי עבודה בשבוע * 52 שבועות ÷ 12 חודשים = {N} ₪;")
+        assert GROSS_REF in text
+        _no_gross_steps(text)
 
     def test_global_varying_hours_lists_day_kinds(self):
         """Global net daily wage, short Friday: the pattern is listed by kind of day (10.12.2026)."""
@@ -996,11 +1008,9 @@ class TestDailySalaryWording:
             "בהיקף של 7.75 שעות ביום), והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף ומסומן א'.",
             paras[k + 6],
         ]
-        # net and gross on lines of their own (user, 20.12.2026)
-        assert paras[k + 6] == "לפיכך, עמד שכרו של התובע ברוטו, שעליו מבוססת התביעה, כדלהלן:"
-        assert _has("\n".join(paras[k + 7:k + 10]), "שכר נטו:\nשכר יומי: 500.00 ₪ ליום;\nשכר חודשי: 500.00 ₪ * {N} ימי עבודה בשבוע * 52 שבועות ÷ 12 חודשים = {N} ₪;")
-        assert _has("\n".join(paras[k + 10:k + 16]), "שכר ברוטו:\nשכר חודשי לאחר גילום, כמפורט בנספח א': {N} ₪;\nבדיקה: {N} ₪ (ברוטו) - {N} ₪ (מס הכנסה) - {N} ₪ (ביטוח לאומי) = {N} ₪ (נטו);\nשכר יומי: 500.00 ₪ * {N} ₪ ÷ {N} ₪ = {N} ₪ ליום;\n"
-                    "שכר שעתי: {N} ₪ ÷ 7.75 שעות = {N} ₪;\nשכר יסוד חודשי: 182 שעות * {N} ₪ = {N} ₪.")
+        # one sentence that sends to the appendix, in place of the gross-up step by step (user, 22.12.2026)
+        assert paras[k + 6] == GROSS_REF
+        _no_gross_steps("\n".join(paras))
         assert re.search(r'<w:ilvl w:val="1"\s*/>', xml)
 
     def test_cycle_lead_by_frequency(self):
@@ -1029,9 +1039,9 @@ class TestSalaryWordingAllTypes:
     def test_hourly_net(self):
         text = "\n".join(self._paras(dict(amount="40", type="hourly", net_or_gross="net")))
         assert "בפועל, השתכר התובע, בשירות הנתבעת, שכר שעתי נטו של 40.00 ₪ לשעה." in text
-        assert _has(text, "לפיכך, עמד שכרו של התובע ברוטו, שעליו מבוססת התביעה, כדלהלן:\nשכר נטו:\nשכר שעתי: 40.00 ₪;\nשכר יומי: 8 שעות * 40.00 ₪ = 320.00 ₪;\nשכר חודשי: 40.00 ₪ * 40 שעות בשבוע * 52 שבועות ÷ 12 חודשים = {N} ₪;\n"
-                    "שכר ברוטו:\nשכר חודשי לאחר גילום, כמפורט בנספח א': {N} ₪;\nבדיקה: {N} ₪ (ברוטו) - {N} ₪ (מס הכנסה) - {N} ₪ (ביטוח לאומי) = {N} ₪ (נטו);\nשכר שעתי: 40.00 ₪ * {N} ₪ ÷ {N} ₪ = {N} ₪;\n"
-                    "שכר יומי: 8 שעות * {N} ₪ = {N} ₪;\nשכר יסוד חודשי: 182 שעות * {N} ₪ = {N} ₪.")
+        assert GROSS_REF in text
+        _no_gross_steps(text)
+        assert text.count("40.00 ₪") == 1  # the net once, in the fact line (user, 22.12.2026)
 
     def test_hourly_net_fictitious_payslips_grosses_up_employee_pension(self):
         """User, 20.12.2026: only with fictitious payslips does the gross-up include the employee
@@ -1046,7 +1056,8 @@ class TestSalaryWordingAllTypes:
         assert ("לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה (כדבר שבשגרה "
                 "הפרישה הנתבעת לקופת הפנסיה סכומים חסרים עבור התובע, ובכך גילתה דעתה על הסכמתה לשאת גם בחלק "
                 "העובד שבהפרשות, ומשכך מגולם גם רכיב זה), משכך" in text)
-        assert _has(text, "בדיקה: {N} ₪ (ברוטו) - {N} ₪ (מס הכנסה) - {N} ₪ (ביטוח לאומי) - {N} ₪ (חלק העובד בפנסיה) = {N} ₪ (נטו);")
+        assert GROSS_REF in text
+        _no_gross_steps(text)
 
     # 45 hours a week = 3 overtime hours: not "רבות" (user, 12.12.2026: only above 5 a week)
     OT_SENTENCE = "כך למעשה ביצע התובע 45 שעות נטו בשבוע וכעניין שבשגרה (למעט חריגים) שעות נוספות במהלך חודשי עבודתו, עבורן לא קיבל תוספת שכר כדין."
@@ -1107,7 +1118,8 @@ class TestSalaryWordingAllTypes:
         text = "\n".join(self._paras(dict(amount="500", type="daily", net_or_gross="net"), days=(0, 1, 2, 3),
                                      per_day=per_day))
         assert "(קרי, עבודה בהיקף של 8 שעות ביום), והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף ומסומן א'." in text
-        assert "שכר נטו:\nשכר יומי: 500.00 ₪ ליום;" in text and "÷ 8 שעות = " in text
+        assert GROSS_REF in text
+        _no_gross_steps(text)
 
     def test_minimum_wage_table_only_in_claim_period(self):
         base = create_valid_input()
