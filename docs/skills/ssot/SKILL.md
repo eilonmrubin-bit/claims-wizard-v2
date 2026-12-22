@@ -266,7 +266,7 @@ SSOT.input {
 
   // ═══ קליטה מכלי חיצוני (בוט ווטסאפ, שאלון הקליטה). אופציונלי. נשמר ומוצג בלבד ═══
   // לא נכנס ל-SSOTInput בצד השרת ולא משפיע על החישוב. נשמר כפי שהוא בקובץ הלקוח
-  // (ובקובץ .ashaf), ומוצג בלשונית "קליטה" רק כשיש בו תוכן.
+  // (ובקובץ .ashaf), ומוצג בלשונית "קליטה" (בדף "שאלון קליטה" שבסרגל העליון, כשנפתח משאלון) רק כשיש בו תוכן.
   intake: {
     source: string?                      // "whatsapp_bot" | "questionnaire" (intake-questionnaire/SKILL.md)
     collected_at: string?                // ISO 8601
@@ -275,8 +275,8 @@ SSOT.input {
     flags: List<{ severity: "red" | "yellow", type: string, text: string }>
                                          // red = חוסם תביעה, yellow = לברר עם הלקוח
     transcript_he_url: string?
-    questionnaire: { data, seen, file, imported_at, updated_at? }?
-                                         // צילום השאלון שנקלט, לתצוגה ליד הטופס ולעדכון (intake-questionnaire/SKILL.md)
+    questionnaire: { data, seen, file, imported_at, updated_at?, answered? }?
+                                         // צילום השאלון שנקלט, לתצוגה ליד הטופס ולעדכון. answered = תשובות שהמשתמש הזין בדף "שאלון קליטה" (intake-questionnaire/SKILL.md)
   }?                                     // topic: employer | employment_period | work_hours |
                                          //        salary | salary_change | termination
 }

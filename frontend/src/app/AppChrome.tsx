@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { Tooltip } from 'antd';
-import { CalculatorOutlined, SaveOutlined, UnorderedListOutlined, HomeOutlined, SettingOutlined, UndoOutlined, RedoOutlined, MoonOutlined, ReadOutlined, SearchOutlined, SunOutlined, FormOutlined, BarChartOutlined } from '@ant-design/icons';
+import { CalculatorOutlined, SaveOutlined, UnorderedListOutlined, HomeOutlined, SettingOutlined, UndoOutlined, RedoOutlined, MoonOutlined, ReadOutlined, SearchOutlined, SunOutlined, FormOutlined, BarChartOutlined, FileTextOutlined } from '@ant-design/icons';
 import { useEffectiveTheme, usePreferences } from '../preferences';
 import type { AutoSave, EditorView, ViewMode } from './types';
 import type { Calculation } from './useCalculation';
@@ -20,6 +20,8 @@ type AppChromeProps = {
   handleGoHome: () => void;
   editorView: EditorView;
   setEditorView: (v: EditorView) => void;
+  /** the client was opened from the intake questionnaire: how many blocking flags are still open */
+  questionnaire: { blocking: number } | null;
   hasResult: boolean;
   /** Results match the form: nothing to recalculate */
   resultsCurrent: boolean;
@@ -43,6 +45,7 @@ export default function AppChrome({
   handleGoHome,
   editorView,
   setEditorView,
+  questionnaire,
   hasResult,
   resultsCurrent,
   handleCalculate,
@@ -103,6 +106,17 @@ export default function AppChrome({
             >
               <FormOutlined /><span>טופס</span>
             </button>
+            {questionnaire && (
+              <button
+                type="button"
+                className={`tb-btn tb-toggle tb-questionnaire${editorView === 'questionnaire' ? ' is-on' : ''}`}
+                aria-pressed={editorView === 'questionnaire'}
+                title={questionnaire.blocking ? `שאלון קליטה, ${questionnaire.blocking === 1 ? 'דגל חוסם אחד' : `${questionnaire.blocking} דגלים חוסמים`}` : 'שאלון קליטה'}
+                onClick={() => setEditorView('questionnaire')}
+              >
+                <FileTextOutlined /><span>שאלון קליטה{questionnaire.blocking > 0 && <span style={{ color: 'var(--c-danger)' }}> ({questionnaire.blocking})</span>}</span>
+              </button>
+            )}
             <Tooltip title={hasResult ? '' : 'עדיין אין תוצאות. כדי לחשב, לוחצים "חשב זכויות".'}>
               <button
                 type="button"

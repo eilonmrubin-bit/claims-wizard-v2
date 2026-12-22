@@ -1,9 +1,10 @@
-/** The "קליטה" tab of the editor, present only when the case carries intake data */
+/** The "קליטה" tab of the editor, present only when the case carries intake data. A client opened from the
+ * questionnaire has "שאלון קליטה" in the toolbar instead (user, 22.12.2026) */
 import IntakeTab from './IntakeTab';
-import { readIntake, redFlagCount } from './intake';
+import { hasQuestionnaire, readIntake, redFlagCount } from './intake';
 
 export function intakeTabItem(intake: unknown) {
-  if (!readIntake(intake)) return [];
+  if (!readIntake(intake) || hasQuestionnaire(intake)) return [];
   const red = redFlagCount(intake);
   return [{
     key: 'intake',
