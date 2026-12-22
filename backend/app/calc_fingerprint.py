@@ -20,6 +20,8 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
+from . import __version__
+
 _BACKEND = Path(__file__).resolve().parent.parent
 _REPO = _BACKEND.parent
 
@@ -90,3 +92,9 @@ def calc_fingerprint() -> str | None:
         return FINGERPRINT or None
     # Running from the sources: always from the files themselves (a generated file may be stale)
     return compute_from_sources()
+
+
+def calc_stamp() -> str:
+    """The calculation that produced an SSOT: its fingerprint, or the program version when the
+    fingerprint cannot be known."""
+    return calc_fingerprint() or f"version:{__version__}"

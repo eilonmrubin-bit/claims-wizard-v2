@@ -80,11 +80,11 @@ def test_claim_without_periods_has_no_split_lines():
 
 
 def test_parse_defendant_periods_drops_bad_rows():
-    from app.main import _parse_defendant_periods
-    assert _parse_defendant_periods([
+    from app.ssot_io.read_claim import parse_defendant_periods
+    assert parse_defendant_periods([
         {"start": "2022-01-01", "end": "2021-01-01", "defendants": [0]},  # reversed
         {"start": "x", "end": "2021-01-01", "defendants": [0]},  # bad date
         {"start": "2020-01-01", "end": "2021-01-01", "defendants": []},  # nobody
         {"start": "2020-01-01", "end": "2021-01-01", "defendants": [1, 0, 1]},
     ]) == [{"start": "2020-01-01", "end": "2021-01-01", "defendants": [0, 1]}]
-    assert _parse_defendant_periods(None) == []
+    assert parse_defendant_periods(None) == []
