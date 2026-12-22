@@ -10,7 +10,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from ..calc_fingerprint import calc_stamp
+from ..calc_fingerprint import calc_stamp, input_key
 from ..errors import PipelineError
 from ..pipeline import run_full_pipeline
 from ..request_validation import humanize_pipeline_errors, validate_calculate_request
@@ -63,6 +63,11 @@ class SnapshotResponse(BaseModel):
     error: str | None = None
 
 
+def _stamped(ssot: dict) -> dict:
+    """The calculation's stamp and the key of the input it was calculated from (exports.py)."""
+    return ssot | {"calc_stamp": calc_stamp(), "input_key": input_key(ssot.get("input") or {})}
+
+
 @router.post("/calculate", response_model=CalculateResponse)
 async def calculate(input_data: dict[str, Any]) -> CalculateResponse:
     """Run the full calculation pipeline.
@@ -95,7 +100,7 @@ async def calculate(input_data: dict[str, Any]) -> CalculateResponse:
             # encoder walked all of it again (~0.4s on a 15-year case)
             return Response(
                 content=json.dumps(
-                    {"success": True, "ssot": serialize_calculation_result(result.ssot) | {"calc_stamp": calc_stamp()},
+                    {"success": True, "ssot": _stamped(serialize_calculation_result(result.ssot)),
                      "errors": None},
                     ensure_ascii=False, separators=(",", ":"),
                     default=jsonable_encoder,  # the rare leftovers (time values) as FastAPI encodes them

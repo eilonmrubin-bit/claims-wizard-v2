@@ -54,3 +54,26 @@ def test_results_that_cannot_be_recalculated_are_refused():
     r = client.post("/export/claim", json={"ssot": bad})
     assert r.status_code == 400
     assert "גרסה קודמת" in r.json()["detail"]
+
+
+def test_a_form_change_the_calculation_reads_is_recalculated():
+    """The screen sends the form's claim_document as it is now (withCurrentDetails) without
+    calculating again. The permit deduction there is a calculated right (unlawful-deductions
+    SKILL): an export with a deduction added after the calculation must include it."""
+    s = _ssot()
+    assert "unlawful_deductions" not in {p["right_id"] for p in s["claim_summary"]["per_right"]
+                                         if float(p.get("after_deductions") or 0) > 0}
+    cd = {**(s["input"].get("claim_document") or {}),
+          "permit_deduction": {"monthly_amount": 300, "start": "", "end": ""}}
+    payload = {"ssot": {**s, "input": {**s["input"], "claim_document": cd}}}
+    fresh = _export_ssot(payload)
+    assert fresh is not s and fresh["input_key"] != s["input_key"]
+    rows = {p["right_id"]: p for p in fresh["claim_summary"]["per_right"]}
+    assert float(rows["unlawful_deductions"]["after_deductions"]) > 0
+
+
+def test_the_input_key_survives_the_round_trip():
+    """Results sent back unchanged (through JSON, as the screen keeps them) are not calculated again."""
+    import json
+    s = json.loads(json.dumps(_ssot()))
+    assert _export_ssot({"ssot": s}) is s

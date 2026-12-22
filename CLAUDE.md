@@ -63,6 +63,7 @@
 | התיישנות | `docs/skills/limitation/SKILL.md` |
 | ניכויים | `docs/skills/employer-deductions/SKILL.md` |
 | השלמת שכר | `docs/skills/salary-completion/SKILL.md` |
+| ניכויים שלא כדין (עלות אישורי העבודה) | `docs/skills/unlawful-deductions/SKILL.md` |
 | נתונים סטטיים | `docs/skills/static-data/SKILL.md` |
 | חופשה שנתית | `docs/skills/vacation/SKILL.md` |
 | פיצויי פיטורים | `docs/skills/severance/SKILL.md` |

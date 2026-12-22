@@ -12,7 +12,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, Response
 
 from .. import __version__, cases, drive_clients, winpaths
-from ..calc_fingerprint import calc_stamp
+from ..calc_fingerprint import calc_stamp, input_key
 from ..pipeline import run_full_pipeline
 from ..required_inputs import missing_required
 from ..ssot_io.read_input import read_ssot_input
@@ -155,7 +155,11 @@ def _export_ssot(payload: dict[str, Any], alternative: bool = False) -> dict[str
     missing = missing_required(ssot["input"])
     if missing:
         raise HTTPException(status_code=400, detail="המסמך לא הופק. " + " ".join(e["message"] for e in missing))
-    if ssot.get("calc_stamp") == calc_stamp():
+    # The same calculation and the same input: the results stand. Otherwise (another version
+    # of the calculation, or a form part the screen replaced that the calculation reads, such
+    # as the permit deduction) they are calculated again from the input as it is now.
+    if ssot.get("calc_stamp") == calc_stamp() and ssot.get("input_key") \
+            and ssot.get("input_key") == input_key(ssot["input"]):
         return ssot
     try:
         result = run_full_pipeline(read_ssot_input(ssot["input"]))
@@ -165,7 +169,8 @@ def _export_ssot(payload: dict[str, Any], alternative: bool = False) -> dict[str
         raise HTTPException(status_code=400, detail="התוצאות שעל המסך חושבו בגרסה קודמת של התוכנה. "
                                                     "יש ללחוץ \"חשב\" ולהפיק שוב.")
     fresh = json.loads(json.dumps(serialize_calculation_result(result.ssot), ensure_ascii=False,
-                                  default=jsonable_encoder)) | {"calc_stamp": calc_stamp()}
+                                  default=jsonable_encoder))
+    fresh |= {"calc_stamp": calc_stamp(), "input_key": input_key(fresh["input"])}
     payload["ssot"] = fresh
     return fresh
 

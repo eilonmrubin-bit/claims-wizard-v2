@@ -64,6 +64,7 @@ SSOT.input
     ├─→ השלמת שכר (minimum / שכר תעריפי בבנייה)
     ├─→ תוספת ותק (seniority-bonus)
     ├─→ תוספות ענפיות (מענק שנתי, דמי כלכלה, תוספת משפחה)
+    ├─→ ניכויים שלא כדין (עלות אישורי העבודה, מהקלט)
     ├─→ דמי נסיעות ─────────────┐ (ניקיון: לבסיס הפנסיה)
     ├─→ פנסיה ←─────────────────┘ ←── הבראה, תמחור OT (ניקיון)
     └─→ אש"ל (meal-allowance)
@@ -341,7 +342,7 @@ SSOT.input
 
 ### פאזה 2 — חישוב זכויות
 
-הזכויות כמעט מקביליות. סדר ההרצה בקוד: תמחור שעות נוספות → דמי חגים → הבראה → פיצויים → חופשה → קרן השתלמות → השלמת שכר → תוספת ותק → תוספות ענפיות → נסיעות → פנסיה → אש"ל. התלויות היחידות (ענף הניקיון): הבראה → פיצויים, קרן השתלמות, פנסיה; תמחור OT → פיצויים, פנסיה; נסיעות → פנסיה.
+הזכויות כמעט מקביליות. סדר ההרצה בקוד: תמחור שעות נוספות → דמי חגים → הבראה → פיצויים → חופשה → קרן השתלמות → השלמת שכר → תוספת ותק → תוספות ענפיות → ניכויים שלא כדין → נסיעות → פנסיה → אש"ל. התלויות היחידות (ענף הניקיון): הבראה → פיצויים, קרן השתלמות, פנסיה; תמחור OT → פיצויים, פנסיה; נסיעות → פנסיה.
 
 #### שעות נוספות (OT stage 8 — תמחור)
 
@@ -417,6 +418,7 @@ SSOT.input
 | השלמת שכר | salary-completion | כולל פער לשכר התעריפי בבנייה |
 | תוספת ותק | seniority-bonus | — |
 | תוספות ענפיות (מענק שנתי, דמי כלכלה, תוספת משפחה) | industry-bonuses | — |
+| ניכויים שלא כדין | unlawful-deductions | — |
 | דמי נסיעות | travel | לפני פנסיה. lodging_input מועבר רק כשלן באתרי הנתבעת (או לא צוין); תעריף יומי = הנמוך מהעלות שהוזנה ומהתקרה; בעץ עד 20 עובדים, חקלאות וגננות = הגבוה מהעלות ומהתעריף הכללי (`modules/travel_cost.py`, travel §Daily Cost) |
 | פנסיה | pension | אחרי הבראה, תמחור OT ונסיעות (ניקיון §9(ב)) |
 | אש"ל | meal-allowance | לא רץ כש-lodging_place = home / own_apartment (meal-allowance §3.1) |
@@ -604,7 +606,7 @@ run_full_pipeline
   ├── ot_pipeline.run_stage_8()       → משלים שדות ב-shifts + כותב rights_results
   ├── holidays.compute()              → כותב rights_results
   ├── recreation → severance → vacation → training_fund → salary_completion
-  │   → seniority_bonus → industry_allowances → travel → pension → meal_allowance
+  │   → seniority_bonus → industry_allowances → unlawful_deductions → travel → pension → meal_allowance
   ├── limitation.compute()            → כותב limitation_results
   ├── deductions.compute()            → כותב deduction_results
   ├── duration_formatter.fill_all()   → משלים display בכל Duration

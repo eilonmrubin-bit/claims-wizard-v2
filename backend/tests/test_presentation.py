@@ -169,7 +169,7 @@ def test_lines_add_up_to_the_claim_summary(i):
         elif rid == "travel":
             got = lines("runs")
             assert got == pytest.approx(lines("segments"), abs=0.011)
-        elif rid in ("salary_completion", "meal_allowance", "seniority_bonus", "annual_grant", "meal_money",
+        elif rid in ("salary_completion", "unlawful_deductions", "meal_allowance", "seniority_bonus", "annual_grant", "meal_money",
                      "family_allowance"):
             got = sum(float(ln["amount"]) for x in rp["groups"] for ln in x["lines"])
         elif rid in ("recreation", "vacation", "holidays"):

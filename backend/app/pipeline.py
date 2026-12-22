@@ -29,6 +29,7 @@ from .modules.input_normalization import normalize as normalize_input
 from .modules.pattern_translator import translate as translate_patterns
 from .modules.weaver.orchestrator import run_weaver
 from .modules.presentation import compute_presentation
+from .modules.unlawful_deductions import compute_unlawful_deductions
 from .modules.overtime.config import OTConfig
 from .modules.overtime.orchestrator import run_overtime_stages_1_to_7
 from .modules.overtime.holiday_times import get_holiday_windows
@@ -1200,6 +1201,11 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     spouse_status=spouse,
                     right_enabled=_right_enabled(ssot, right_id),
                 ))
+
+        # Unlawful deductions: the permit cost deducted from the wage (unlawful-deductions/SKILL.md)
+        ssot.rights_results.unlawful_deductions = compute_unlawful_deductions(
+            ssot.input.claim_document.permit_deduction if ssot.input.claim_document else None,
+            [(ep.start, ep.end) for ep in ssot.input.employment_periods if ep.start and ep.end])
 
         # Travel
         if ssot.weeks and ssot.shifts:

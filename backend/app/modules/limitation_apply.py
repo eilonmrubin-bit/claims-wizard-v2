@@ -39,7 +39,7 @@ from .limitation import (
 )
 from .limitation_scope import Scope, filter_monthly_right
 from .limitation_yearly import limit_holidays, limit_recreation, limit_vacation
-from .wage_delay import compute_wage_delay, permit_deduction_months
+from .wage_delay import compute_wage_delay
 
 
 @dataclass
@@ -61,7 +61,7 @@ def _months_between(first: date, last: date) -> list[tuple[int, int]]:
 def _wage_delay_months(rr, te, inp) -> dict[str, list[tuple[int, int]]]:
     """Per component that may carry wage-delay compensation: the months with a claimed amount."""
     out: dict[str, list[tuple[int, int]]] = {}
-    for rid in ("overtime", "salary_completion", "seniority_bonus", "family_allowance"):
+    for rid in ("overtime", "salary_completion", "seniority_bonus", "family_allowance", "unlawful_deductions"):
         res = getattr(rr, rid, None)
         out[rid] = [tuple(m.month) for m in (getattr(res, "monthly_breakdown", None) or [])
                     if m.month and (m.claim_amount or 0) > 0]
@@ -74,21 +74,6 @@ def _wage_delay_months(rr, te, inp) -> dict[str, list[tuple[int, int]]]:
     out["holidays"] = hol
     last = te.last_day
     out["unpaid_wages"] = [(last.year, last.month)] if last else []
-    cd = inp.claim_document
-    pd = (cd.permit_deduction if cd else None) or {}
-    def ym(v):
-        try:
-            y, m = str(v)[:7].split("-")
-            return int(y), int(m)
-        except (ValueError, AttributeError):
-            return None
-    try:
-        amount = max(0.0, float(pd.get("monthly_amount") or 0))
-    except (TypeError, ValueError):
-        amount = 0.0
-    out["unlawful_deductions"] = permit_deduction_months(
-        [(ep.start, ep.end) for ep in inp.employment_periods if ep.start and ep.end],
-        amount, ym(pd.get("start")), ym(pd.get("end")))
     return out
 
 
@@ -240,7 +225,8 @@ def apply_limitation(inp, te, eps, pmrs, rights_results, filing_date: date,
         per_right_results["training_fund"] = filter_monthly_right(
             scope, rr.training_fund.claim_before_deductions, rr.training_fund.monthly_breakdown)
 
-    for right_id in ("salary_completion", "seniority_bonus", "annual_grant", "meal_money", "family_allowance"):
+    for right_id in ("salary_completion", "seniority_bonus", "annual_grant", "meal_money", "family_allowance",
+                     "unlawful_deductions"):
         right = getattr(rr, right_id)
         if right and right.entitled:
             per_right_results[right_id] = filter_monthly_right(scope, right.grand_total, right.monthly_breakdown)

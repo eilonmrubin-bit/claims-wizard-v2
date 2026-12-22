@@ -17,7 +17,7 @@ description: |
 4. **דיוק יומי בכל מקום, דיוק לדקה במשמרות.**
 5. **3 שכבות אגרגציה:** יום/משמרת → תקופה×חודש → חודש.
 6. **אפס חישובים בפרונטאנד ובייצוא.** כל ערך נגזר (duration, אחוז, display string, שורת חישוב, סה"כ) מחושב ב-backend בצינור ונשמר ב-SSOT. פורמטר Duration (פאזה 4) יוצר display strings. כל מספר שכתב התביעה, נספח האקסל או מסך התוצאות מציגים נלקח משכבה 8 (presentation/SKILL.md). קוד הייצוא והמסך רק בוחרים, מעצבים ומשבצים (החלטת המשתמש 21.12.2026).
-7. **חותמת חישוב.** תשובת `/calculate` כוללת `calc_stamp` (טביעת קוד החישוב). הפקה עם חותמת שאינה של הקוד הנוכחי מחשבת מחדש מ-`input` (`api/exports._export_ssot`).
+7. **חותמת חישוב.** תשובת `/calculate` כוללת `calc_stamp` (טביעת קוד החישוב). הפקה עם חותמת שאינה של הקוד הנוכחי, או עם `input` שמפתחו (`input_key`) שונה מזה שחושב, מחשבת מחדש מ-`input` (`api/exports._export_ssot`).
 
 ---
 
@@ -723,6 +723,11 @@ SSOT.rights_results: {
   // IndustryAllowanceResult: {entitled, right_id, industry, source, spouse_status,
   //   monthly_breakdown: List<{month, effective_period_id, basis ("work_days"|"monthly_wage"|"job_scope"),
   //   base, rate, claim_amount}>, grand_total}
+
+  // ═══ ניכויים שלא כדין (עלות אישורי העבודה) ═══
+  unlawful_deductions: UnlawfulDeductionsResult?  // ראה unlawful-deductions/SKILL.md
+  // UnlawfulDeductionsResult: {entitled, monthly_amount, monthly_breakdown: List<{month, claim_amount}>,
+  //   grand_total}. מקור: input.claim_document.permit_deduction. נכלל בהתיישנות, בהלנה ובסיכום.
 
   // ═══ זכויות נוספות ═══
   // הוספת זכות חדשה:

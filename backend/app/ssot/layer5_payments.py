@@ -156,3 +156,18 @@ class IndustryAllowanceResult:
     spouse_status: str = ""  # family allowance only: "not_working" | "working"
     monthly_breakdown: list[IndustryAllowanceMonthDetail] = field(default_factory=list)
     grand_total: Decimal = Decimal("0")
+
+
+@dataclass
+class UnlawfulDeductionsMonthDetail:
+    month: tuple[int, int] = (0, 0)
+    claim_amount: Decimal = Decimal("0")  # the nominal amount deducted that month
+
+
+@dataclass
+class UnlawfulDeductionsResult:
+    """The permit cost the employer deducted from the wage (unlawful-deductions/SKILL.md)."""
+    entitled: bool = False
+    monthly_amount: Decimal = Decimal("0")
+    monthly_breakdown: list[UnlawfulDeductionsMonthDetail] = field(default_factory=list)
+    grand_total: Decimal = Decimal("0")

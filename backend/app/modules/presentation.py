@@ -196,12 +196,14 @@ def compute_presentation(
         out.rights[rid] = rp
     from .presentation_hourly import overtime_lines
     from .presentation_payments import (allowance_lines, meal_allowance_lines, salary_completion_lines,
-                                        seniority_bonus_lines, travel_lines)
+                                        seniority_bonus_lines, travel_lines, unlawful_deductions_lines)
     lim = limitation_results
     for rid, source, build in (
             ("overtime", rights_results.overtime, lambda r: overtime_lines(r, shifts or [], share)),
             ("travel", rights_results.travel, lambda r: travel_lines(r, share, lim, input)),
             ("salary_completion", rights_results.salary_completion, lambda r: salary_completion_lines(r, share, lim)),
+            ("unlawful_deductions", rights_results.unlawful_deductions,
+             lambda r: unlawful_deductions_lines(r, share, lim)),
             ("meal_allowance", rights_results.meal_allowance, lambda r: meal_allowance_lines(r, share, lim)),
             ("seniority_bonus", rights_results.seniority_bonus, lambda r: seniority_bonus_lines(r, share, lim)),
             ("annual_grant", rights_results.annual_grant, lambda r: allowance_lines(r, share, lim, "annual_grant")),
