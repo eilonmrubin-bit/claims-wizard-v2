@@ -28,6 +28,7 @@ from .errors import PipelineError, PipelineResult, ValidationError
 from .modules.input_normalization import normalize as normalize_input
 from .modules.pattern_translator import translate as translate_patterns
 from .modules.weaver.orchestrator import run_weaver
+from .modules.presentation import compute_presentation
 from .modules.overtime.config import OTConfig
 from .modules.overtime.orchestrator import run_overtime_stages_1_to_7
 from .modules.overtime.holiday_times import get_holiday_windows
@@ -1338,6 +1339,13 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         # Monthly hours average stated in the claim (partial month in proportion, 16.12.2026)
         ssot.claim_summary.monthly_hours = compute_monthly_hours_average(
             ssot.month_aggregates, _month_claim_share(ssot, filing_date),
+        )
+
+        # Step 4: Presentation (layer 8): the lines and facts the claim, the appendix and the
+        # results show (docs/skills/presentation/SKILL.md)
+        ssot.presentation = compute_presentation(
+            ssot.input, ssot.period_month_records, ssot.month_aggregates, ssot.rights_results,
+            ssot.limitation_results, ssot.deduction_results, ssot.claim_summary,
         )
 
         # =====================================================================
