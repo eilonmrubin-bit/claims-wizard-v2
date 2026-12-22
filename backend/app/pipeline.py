@@ -21,6 +21,8 @@ from .ssot import (
     WeekType,
     SalaryType,
     SeniorityMonthly,
+    SeniorityBonusResult,
+    TravelData,
     NetOrGross,
 )
 from .errors import PipelineError, PipelineResult, ValidationError
@@ -43,7 +45,7 @@ from .modules.aggregator import run_aggregator
 from .modules.salary_conversion import process_period_month_record
 from .modules.net_to_gross import status_credit_points
 from .modules.job_scope import run_job_scope, compute_pattern_scopes
-from .utils.employment_breaks import reset_dates
+from .utils.employment_breaks import is_near_year, reset_dates
 from .modules.seniority import (
     apply_employer_seniority_resets,
     compute_seniority_method_a,
@@ -102,17 +104,13 @@ def _monthly_wages(ssot: SSOT) -> dict[tuple[int, int], Decimal]:
             for m, w in wage.items()}
 
 
-NEAR_YEAR_MONTHS = Decimal("11")
-
-
 def _near_year_dismissal(ssot: SSOT) -> bool:
     """Fired after 11 months or more but less than a year in the last continuous employment:
     the §3 presumption (dismissed to avoid the rights of a full year; user, 17.12.2026)."""
     from .ssot import TerminationReason
     if ssot.input.termination_reason != TerminationReason.FIRED or not ssot.input.employment_periods:
         return False
-    months = ssot.total_employment.worked_duration.months_decimal if ssot.total_employment else Decimal("0")
-    return NEAR_YEAR_MONTHS <= Decimal(str(months)) < Decimal("12")
+    return is_near_year(ssot.input.employment_periods)
 
 
 def _near_year_toggle(ssot: SSOT, right: str) -> bool:
@@ -1179,15 +1177,19 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
 
         # Seniority bonus by the industry order (seniority-bonus/SKILL.md)
         if ssot.period_month_records and ssot.month_aggregates:
-            ssot.rights_results.seniority_bonus = compute_seniority_bonus(
+            # Computed also when the claim is switched off: due and paid, it is still in the
+            # cleaning pension base (pension/SKILL.md §9(b))
+            seniority_bonus_due = compute_seniority_bonus(
                 industry=ssot.input.industry,
                 config=get_static_data().settings.seniority_bonus_config.get(ssot.input.industry),
                 period_month_records=ssot.period_month_records,
                 month_aggregates=ssot.month_aggregates,
                 seniority_at_month_start=_seniority_at_month_start(ssot.seniority_monthly or []),
-                right_enabled=_right_enabled(ssot, "seniority_bonus"),
                 minimum_wage_monthly=lambda m: get_static_data().get_minimum_wage(m).monthly,
             )
+            ssot.rights_results.seniority_bonus = (
+                seniority_bonus_due if _right_enabled(ssot, "seniority_bonus")
+                else SeniorityBonusResult(industry=ssot.input.industry))
             # Industry allowances: annual grant, meal money, family allowance (industry-bonuses/SKILL.md)
             allow_cfg = get_static_data().settings.industry_allowances_config
             spouse = ((ssot.input.right_specific_inputs or {}).get("family_allowance") or {}).get("spouse_status")
@@ -1208,6 +1210,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             [(ep.start, ep.end) for ep in ssot.input.employment_periods if ep.start and ep.end])
 
         # Travel
+        travel_due_by_month = None  # what is due, claimed or not
         if ssot.weeks and ssot.shifts:
             static_data = get_static_data()
             travel_enabled = ssot.input.right_toggles.get("travel", {}).get("enabled", True)
@@ -1228,9 +1231,12 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 shifts=ssot.shifts,
                 get_travel_rate=capped(static_data.get_travel_rate, costs[0]),
                 get_trip_rate=capped(static_data.get_travel_rate, costs[1]),
-                right_enabled=travel_enabled,
+                right_enabled=True,
                 split_day_double=ssot.input.industry in SPLIT_DAY_TRAVEL_INDUSTRIES,
             )
+            travel_due_by_month = {mb.month: mb.claim_amount for mb in travel_result.monthly_breakdown}
+            if not travel_enabled:  # due and paid: only the cleaning pension base needs it
+                travel_result = TravelData(industry=ssot.input.industry)
             travel_result.actual_fare = _actual_fare_used(ssot, static_data)
             if travel_enabled:
                 travel_result.missing_details = missing_details(travel_result, *costs, ssot.input.travel_route)
@@ -1239,7 +1245,6 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
 
         # Pension (after travel: cleaning §9(b) adds 5% on the travel allowance)
         if ssot.period_month_records and ssot.month_aggregates:
-            travel_res = ssot.rights_results.travel
             pension_result = compute_pension(
                 period_month_records=ssot.period_month_records,
                 month_aggregates=ssot.month_aggregates,
@@ -1247,9 +1252,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 right_toggles=ssot.input.right_toggles or {},
                 shifts=ssot.shifts,
                 recreation_annual_by_month=_recreation_annual_by_month(ssot, recreation_for_other_rights),
-                travel_by_month=({mb.month: mb.claim_amount for mb in travel_res.monthly_breakdown}
-                                 if travel_res else None),
-                seniority_bonus_by_month=_seniority_bonus_by_month(ssot.rights_results.seniority_bonus),
+                travel_by_month=travel_due_by_month,
+                seniority_bonus_by_month=_seniority_bonus_by_month(seniority_bonus_due),
                 eligibility=pension_eligibility,
             )
             ssot.rights_results.pension = pension_result

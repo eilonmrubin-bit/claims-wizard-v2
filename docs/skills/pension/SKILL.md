@@ -175,7 +175,7 @@ Source: cleaning extension order 2014 (Y.P. 6759 p.3942) §9(b), periods from 1.
 | Travel allowance due for the month (`travel.monthly_breakdown[].claim_amount`) | 5% | `travel_base` → `travel_addition` |
 | Seniority bonus due for the month (`seniority_bonus.monthly_breakdown[].claim_amount`, §9(b)(1) lists תוספת ותק; user decision 11.12.2026) | 7.5% | `seniority_bonus_base` → `seniority_bonus_addition` |
 
-`month_value = base_value + recreation_addition + ot_addition + travel_addition + seniority_bonus_addition` (limitation and deductions work on month_value as before). Pension therefore runs AFTER travel in the pipeline. The 7% rate for periods up to 30.6.2015 is not modelled (no open case reaches back before 2018). Employee shares are never claimed. Other industries: the additions are 0.
+`month_value = base_value + recreation_addition + ot_addition + travel_addition + seniority_bonus_addition` (limitation and deductions work on month_value as before). Pension therefore runs AFTER travel in the pipeline. The four amounts are what is **due**, whether or not the right is claimed: switching one off in `right_toggles` does not change the pension. The 7% rate for periods up to 30.6.2015 is not modelled (no open case reaches back before 2018). Employee shares are never claimed. Other industries: the additions are 0.
 
 ---
 

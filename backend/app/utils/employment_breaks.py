@@ -6,6 +6,7 @@ See docs/skills/seniority/SKILL.md §Break Between Employment Periods.
 """
 
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Sequence, TypeVar
 
 T = TypeVar("T")
@@ -48,3 +49,17 @@ def split_continuous(periods: Sequence[T]) -> list[list[T]]:
 def reset_dates(periods: Sequence[T]) -> list[date]:
     """First day of every continuous employment that started from 0 (not the first one)."""
     return [g[0].start for g in split_continuous(periods)[1:]]  # type: ignore[attr-defined]
+
+
+NEAR_YEAR_MONTHS = Decimal("11")
+
+
+def is_near_year(periods: Sequence[T]) -> bool:
+    """The last continuous employment lasted 11 months or more (employed days ÷ 30, like the
+    severance gate) but not a whole calendar year (recreation/SKILL.md §Fired after 11 months).
+    A break inside it counts for nothing."""
+    group = split_continuous(periods)[-1]
+    days = {p.start + timedelta(days=i) for p in group  # type: ignore[attr-defined]
+            for i in range((p.end - p.start).days + 1)}  # type: ignore[attr-defined]
+    whole_year = (add_months(min(days), 12) - min(days)).days
+    return Decimal(len(days)) / 30 >= NEAR_YEAR_MONTHS and len(days) < whole_year

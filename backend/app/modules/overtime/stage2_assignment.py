@@ -40,19 +40,22 @@ def get_week_start_end(week_id: str) -> tuple[date, date]:
     return sunday, saturday
 
 
+def _net_hours_between(shift: Shift, start: datetime, end: datetime) -> Decimal:
+    """Net hours of the shift inside [start, end): its breaks are not worked hours."""
+    def overlap(a: datetime, b: datetime) -> Decimal:
+        seconds = (min(b, end) - max(a, start)).total_seconds()
+        return Decimal(str(seconds)) / Decimal("3600") if seconds > 0 else Decimal("0")
+
+    return overlap(shift.start, shift.end) - sum(
+        (overlap(b.start, b.end) for b in shift.breaks or []), Decimal("0"))
+
+
 def calculate_hours_in_day(shift: Shift, target_date: date) -> Decimal:
-    """Calculate hours of shift that fall within a specific calendar day."""
+    """Net hours of the shift that fall within a specific calendar day."""
     day_start = datetime.combine(target_date, datetime.min.time())
     day_end = datetime.combine(target_date + timedelta(days=1), datetime.min.time())
 
-    overlap_start = max(shift.start, day_start)
-    overlap_end = min(shift.end, day_end)
-
-    if overlap_end > overlap_start:
-        diff = overlap_end - overlap_start
-        return Decimal(str(diff.total_seconds())) / Decimal("3600")
-
-    return Decimal("0")
+    return _net_hours_between(shift, day_start, day_end)
 
 
 def assign_shift_to_day(shift: Shift) -> date:
@@ -88,19 +91,12 @@ def assign_shift_to_day(shift: Shift) -> date:
 
 
 def calculate_hours_in_week(shift: Shift, week_id: str) -> Decimal:
-    """Calculate hours of shift that fall within a specific week."""
+    """Net hours of the shift that fall within a specific week."""
     week_start, week_end = get_week_start_end(week_id)
     week_start_dt = datetime.combine(week_start, datetime.min.time())
     week_end_dt = datetime.combine(week_end + timedelta(days=1), datetime.min.time())
 
-    overlap_start = max(shift.start, week_start_dt)
-    overlap_end = min(shift.end, week_end_dt)
-
-    if overlap_end > overlap_start:
-        diff = overlap_end - overlap_start
-        return Decimal(str(diff.total_seconds())) / Decimal("3600")
-
-    return Decimal("0")
+    return _net_hours_between(shift, week_start_dt, week_end_dt)
 
 
 def assign_shift_to_week(shift: Shift, assigned_day: date) -> str:

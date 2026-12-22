@@ -214,6 +214,9 @@ for each lodging period:
 User decision 09.12.2026: a travel day is always a whole day on an actual
 date. It is never split between weeks or between calendar months.
 
+Monthly lodging that ends or starts in the middle of a week: the week's days in a month without that
+lodging are ordinary commute days, each on its own date.
+
 ```python
 def assign_block_travel_days(block_dates, period) -> dict[date, int]:
     # block_dates: the block's distinct work dates, chronological

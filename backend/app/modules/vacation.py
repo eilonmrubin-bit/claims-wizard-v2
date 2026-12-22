@@ -24,6 +24,7 @@ from ..ssot import (
     SalaryType,
     SeniorityTotals,
 )
+from ..utils.whole_days import whole_days
 
 
 # =============================================================================
@@ -741,7 +742,7 @@ def compute_vacation(
         # "חלק של יום חופשה לא יובא במנין")
         entitled_days = weighted_base_days * (partial_fraction if partial_fraction else Decimal("1"))
         if partial_fraction is not None and partial_fraction < 1:
-            entitled_days = Decimal(int(entitled_days))
+            entitled_days = whole_days(entitled_days)
 
         # Redemption (§13, user decision 17.12.2026): every unused day is worth the vacation pay
         # due had the worker gone on vacation on the day he stopped working: the daily salary at
