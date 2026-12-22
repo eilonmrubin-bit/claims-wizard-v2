@@ -30,6 +30,8 @@
 ```
 SSOT.input
     │
+    ├─→ ⓪א נרמול קלט (SSOT.input_normalizations)
+    │
     ├─→ ⓪ מתרגם הדפוסים
     │       │
     │       ▼
@@ -91,9 +93,38 @@ SSOT.input
 
 כבר קיים ב-`SSOT.input`. אין מה להריץ. המתזמר קורא ממנו.
 
-בבניית הקלט (`ssot_io/read_input.py`): כש-`claim_document.lodging_place = "home"` (בביתו)
-`lodging_input = null` — תקופות הלינה נשמרות בטופס אבל לא נכנסות לחישוב (meal-allowance/SKILL.md §3.1).
-כש-`work_permit = "without"` → `payslips = "none"`.
+קריאת הקלט (`ssot_io/read_input.py`) רק ממירה את הטופס ל-`SSOT.input`, בלי שום כלל משפטי. הכללים
+שבהם תשובה אחת בטופס קובעת אחרת מרוכזים בשלב הבא.
+
+#### שלב ⓪א: נרמול קלט (`modules/input_normalization.py`)
+
+```
+קלט:
+  SSOT.input (כפי שהוזן בטופס)
+
+פלט → SSOT:
+  SSOT.input — הערכים שלפיהם מחשבים
+  SSOT.input_normalizations — רשימה: איזה כלל הופעל, על איזה שדה, מה הוזן ומה נקבע
+
+הכללים (שלושה, ורק הם):
+  1. metal_large — industry = "metal" ו-right_specific_inputs.industry.employer_size = "large"
+       → industry = "metal_large". צו המתכת 2004 חל על מפעל של עד 20 עובדים; מעל זה חלים צו 1979
+       וצו הפנסיה הענפי 2006 (המשתמש, 20.12.2026).
+  2. no_permit_no_payslips — claim_document.work_permit = "without" → claim_document.payslips = "none".
+       בלי אישור עבודה אין תלושים בהגדרה (המשתמש, 12.12.2026).
+  3. sleeps_at_home — claim_document.lodging_place = "home" → lodging_input = null. תקופות הלינה נשארות
+       בטופס ולא נכנסות לחישוב: נסיעות בכל יום עבודה, אין אש"ל (המשתמש, 12.12.2026; meal-allowance §3.1).
+
+לוגיקה:
+  פונקציה טהורה אחת, normalize(). הכללים אינם תלויים זה בזה, והפעלה חוזרת לא משנה דבר.
+  כלל שלא הופעל, או שהערך כבר היה כזה, לא נרשם ברשימה.
+
+מה לא נכנס לכאן: ערך לא תקין (request_validation.py), ברירת מחדל לשדה ריק (ssot_io), או כלל של
+  זכות מסוימת (מודול הזכות). כלל נוסף = קודם שורה כאן, באישור המשתמש.
+
+הטופס השמור (קובץ הלקוח) לא משתנה. אף מודול, ייצוא או מסך לא בודק שוב את התנאים האלה: קוראים את
+  הערך המנורמל מ-SSOT.input.
+```
 
 ---
 
@@ -553,6 +584,7 @@ SSOT.input
 
 ```
 run_full_pipeline
+  ├── input_normalization.normalize() → כותב את SSOT.input המנורמל ו-input_normalizations
   ├── pattern_translator.translate()
   ├── weaver.run()                    → כותב 4 שדות ל-SSOT
   ├── ot_pipeline.run_stages_1_7()    → כותב 2 שדות ל-SSOT

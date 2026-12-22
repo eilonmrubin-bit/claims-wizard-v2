@@ -1,4 +1,7 @@
-"""The /calculate request (the form's JSON) → SSOTInput."""
+"""The /calculate request (the form's JSON) → SSOTInput, as entered.
+
+No legal rule here: those are the pipeline's first step (modules/input_normalization.py).
+"""
 
 from decimal import Decimal
 from typing import Any
@@ -38,13 +41,6 @@ from .values import (
 )
 
 
-def _sleeps_at_home(data: dict[str, Any]) -> bool:
-    """The form says the worker slept at home (user, 12.12.2026): the lodging periods, kept
-    on the form, are not part of the calculation, so travel is every work day and no אש"ל."""
-    cd = data.get("claim_document")
-    return isinstance(cd, dict) and cd.get("lodging_place") == "home"
-
-
 def _credit_points(raw: Any) -> Decimal:
     """Tax credit points for the net → gross gross-up: none by default (user 13.12.2026)."""
     try:
@@ -72,17 +68,6 @@ def _parse_alternative(raw: Any):
         claim_scope="premium_only" if raw.get("claim_scope") == "premium_only" else "legal",
         monthly_ot_cap=min(cap, Decimal("60")) if cap is not None else None,
     )
-
-
-def _effective_industry(data: dict) -> str:
-    """The metal order 2004 covers a plant of up to 20 workers only. With more, the metal order
-    1979 and the industry pension order 2006 apply = "metal_large" (user, 20.12.2026; the form
-    keeps "metal" with right_specific_inputs.industry.employer_size = "large")."""
-    industry = data.get("industry", "general")
-    size = ((data.get("right_specific_inputs") or {}).get("industry") or {}).get("employer_size")
-    if industry == "metal" and size == "large":
-        return "metal_large"
-    return industry
 
 
 def parse_employment_period(d: dict) -> EmploymentPeriod:
@@ -250,6 +235,21 @@ def parse_lodging_input(d: dict | None):
     return LodgingInput(periods=periods)
 
 
+def read_lodging(data: dict[str, Any]) -> LodgingInput | None:
+    """The lodging periods as entered. Half-filled periods may stay on the form when the worker
+    slept at home (request_validation.py lets them pass, and input normalization drops them):
+    those are kept without their details. Anywhere else an unreadable period is an error."""
+    raw = data.get("lodging_input")
+    try:
+        return parse_lodging_input(raw)
+    except (TypeError, ValueError, AttributeError):
+        claim = data.get("claim_document")
+        if not (isinstance(claim, dict) and claim.get("lodging_place") == "home"):
+            raise
+        periods = raw.get("periods") if isinstance(raw, dict) else None
+        return LodgingInput(periods=[LodgingPeriod() for _ in (periods if isinstance(periods, list) else [])])
+
+
 def read_ssot_input(data: dict[str, Any]) -> SSOTInput:
     """SSOTInput from the request. Values are already validated (request_validation.py)."""
     # Parse main structure
@@ -297,7 +297,7 @@ def read_ssot_input(data: dict[str, Any]) -> SSOTInput:
         ],
         rest_day=RestDay(data.get("rest_day", "saturday")),
         district=District(data.get("district", "tel_aviv")),
-        industry=_effective_industry(data),
+        industry=data.get("industry", "general"),
         filing_date=parse_date(data.get("filing_date") or None),
         worked_on_holidays=bool(data.get("worked_on_holidays", False)),
         holiday_eve_work=HolidayEveWork(data.get("holiday_eve_work") or "as_eve_of_rest"),
@@ -318,7 +318,7 @@ def read_ssot_input(data: dict[str, Any]) -> SSOTInput:
         ] if data.get("pattern_sources") else None,
         travel_distance_km=Decimal(str(data["travel_distance_km"])) if data.get("travel_distance_km") is not None else None,
         travel_daily_fare=Decimal(str(data["travel_daily_fare"])) if data.get("travel_daily_fare") not in (None, "") else None,
-        lodging_input=None if _sleeps_at_home(data) else parse_lodging_input(data.get("lodging_input")),
+        lodging_input=read_lodging(data),
         is_construction_foreman=bool(data.get("is_construction_foreman", False)),
         is_cleaning_supervisor=bool(data.get("is_cleaning_supervisor", False)),
         alternative=_parse_alternative(data.get("alternative")),
