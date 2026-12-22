@@ -1,4 +1,5 @@
 /** Guide chapters: "התוכנה". Every label quoted here must match the screen text. Style: full sentences. */
+import { DocumentTemplates } from '../DocumentTemplates';
 import { GuideLink } from '../RefLink';
 import { Topic } from '../Topic';
 import type { GuideChapter } from './types';
@@ -282,6 +283,24 @@ export const APP_CHAPTERS: GuideChapter[] = [
           <li>ב<b>עדכונים</b> מופיע מספר הגרסה, ואפשר לבדוק אם יש גרסה חדשה בלחיצה על <b>בדוק עדכונים</b>. שם גם מופיע הגיבוי השבועי של קוד התוכנה.</li>
         </ul>
         <p><b>שחזור ברירות מחדל</b> מחזיר את כל ההגדרות למצבן המקורי.</p>
+      </>
+    ),
+  },
+  {
+    id: 'document-templates',
+    title: 'תבניות המסמכים',
+    group: G,
+    body: (
+      <>
+        <p>
+          כאן אפשר לראות את התבניות של כתב התביעה ושל התצהירים, בנוסח העדכני. לחיצה פותחת את התבנית בוורד.
+          התבנית ריקה: במקום הפרטים, הסכומים, התאריכים ושעות העבודה מופיעים סוגריים מרובעים בצהוב.
+        </p>
+        <DocumentTemplates />
+        <p>
+          שינוי בקובץ שנפתח אינו משנה את המסמכים שהתוכנה מפיקה. ההפקה ללקוח מוסברת
+          ב<GuideLink to="documents">כתב תביעה ונספח חישובים</GuideLink>.
+        </p>
       </>
     ),
   },

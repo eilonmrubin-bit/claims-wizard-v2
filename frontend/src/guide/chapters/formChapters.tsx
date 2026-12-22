@@ -444,6 +444,9 @@ export const FORM_CHAPTERS: GuideChapter[] = [
             ממלאים <b>בית הדין (עיר)</b>, <b>מספר תיק</b>, <b>תפקיד העובד</b> ו<b>מקום מגורים של העובד</b>.
             אם בית הדין נשאר ריק, הוא נקבע לפי המחוז.
           </p>
+          <p>
+            <b>שפת העובד</b> משמשת רק את <GuideLink to="affidavit-export">התצהיר</GuideLink>, ואינה משנה את החישוב או את כתב התביעה.
+          </p>
         </Topic>
         <Topic id="claim-facts" title="עובדות">
           <p>

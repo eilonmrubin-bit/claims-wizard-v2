@@ -122,6 +122,7 @@ class ClaimDocumentInput:
     court_city: str | None = None            # בית הדין (עיר). ריק = לפי המחוז
     case_number: str | None = None           # מספר תיק (סע"ש)
     plaintiff_residence: str | None = None   # מקום מגורים של התובע
+    deponent_language: str | None = None     # שפת המצהיר בתצהיר: "arabic" | "hebrew" | None = נשאל בהפקה
     job_title: str | None = None             # תפקיד
     work_conditions: str | None = None       # תנאי עבודה (פירוט עובדתי)
     additional_facts: str | None = None      # פירוט עובדתי נוסף

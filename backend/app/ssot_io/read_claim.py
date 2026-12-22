@@ -38,6 +38,7 @@ def parse_claim_document(raw: Any):
         court_city=text("court_city"),
         case_number=text("case_number"),
         plaintiff_residence=text("plaintiff_residence"),
+        deponent_language=raw.get("deponent_language") if raw.get("deponent_language") in ("arabic", "hebrew") else None,
         job_title=text("job_title"),
         work_conditions=text("work_conditions"),
         additional_facts=text("additional_facts"),

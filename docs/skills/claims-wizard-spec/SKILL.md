@@ -608,7 +608,8 @@ POST /export/excel              — נספח חישובים (החישוב הרג
 POST /export/excel/detailed     — פירוט חישובים לתצהיר (החישוב הרגיל בלבד)
 POST /export/excel/alternatives — תחשיב חלופי (רק SSOT שחושב עם alternative)
 POST /export/claim              — כתב תביעה (החישוב הרגיל בלבד)
-POST /export/affidavit          — תצהיר עדות ראשית / גילוי מסמכים (טרם מומש; affidavit/SKILL.md)
+POST /export/affidavit          — תצהיר עדות ראשית / גילוי מסמכים (affidavit/SKILL.md)
+POST /export/template           — תבנית של כתב התביעה או תצהיר, למדריך (affidavit/SKILL.md 9א)
 GET  /export/saved, POST /export/show — קבצים שכבר הופקו, "הצג בתיקייה"
 GET  /update/check, POST /update/apply — עדכון התוכנה
 GET  /health
@@ -899,7 +900,7 @@ API: GET/POST /cases/folder, POST /cases/{id}/lock, POST /cases/{id}/unlock.
 | תוספות ענפיות (מענק, כלכלה, משפחה) | industry-bonuses | מוגדר |
 | מקורות משפטיים (תוצאות + מסגרת נורמטיבית) | legal-sources | מוגדר |
 | כתב התביעה (עיצוב ונוסח) | claim-export | מוגדר |
-| תצהירים (עדות ראשית, גילוי מסמכים) | affidavit | מוגדר (21.12.2026), טרם מומש |
+| תצהירים (עדות ראשית, גילוי מסמכים) | affidavit | מומש (22.12.2026) |
 | נתונים סטטיים | static-data | מוגדר |
 
 **זכות שמסומנת "טרם הוגדר" — אסור לפתח אותה. יש לבקש מהמשתמש להכין סקיל.**

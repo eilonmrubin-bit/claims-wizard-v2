@@ -70,6 +70,9 @@ AMOUNT_RE = re.compile(r"(" + NUM + r")\s*₪")
 CAUSES_START = "העילות:"
 CAUSES_END = ("סעדים כספיים", "סך חובותי")
 APPENDIX_RE = re.compile(r'^מצ"ב העתק תחשיב מתאים מסומן באות (\S+?)\.?$')
+# the causes that may follow one with no calculation sheet ("השלמת שכר - ניכויים שלא כדין")
+HEADS_AFTER_UNLETTERED = {"תוספת ותק:", "מענק שנתי:", "דמי כלכלה:", "תוספת משפחה:", 'אש"ל:',
+                          "השלמה לשכר מינימום:", "דמי נסיעות:"}
 SUMMARY_START = "סך חובות"
 
 
@@ -124,6 +127,8 @@ def sections(paras: list[str], ssot: dict) -> dict[str, list[Para]]:
                 out[rid] = cur
             cur = []
             continue
+        if t in HEADS_AFTER_UNLETTERED:
+            cur = []  # the cause before it cites no sheet of its own (the permit-cost deductions)
         cur.append((i, t))
     return out
 
