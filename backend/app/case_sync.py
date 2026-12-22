@@ -71,7 +71,7 @@ def _state() -> dict[str, Any]:
     main = data.get("main") if isinstance(data.get("main"), str) else None
     folders = data.get("folders")
     folders = {k: v for k, v in folders.items() if isinstance(v, dict)} if isinstance(folders, dict) else {}
-    # Before 0.20.9 there was one record for all folders: it belongs to the folder set now
+    # Before 0.21.0 there was one record for all folders: it belongs to the folder set now
     if main and isinstance(data.get("clients"), dict):
         folders.setdefault(_folder_key(main), data["clients"])
     return {
