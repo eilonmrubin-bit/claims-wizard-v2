@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Button, Modal, Radio, Space, Spin, message } from 'antd';
 import { CloudUploadOutlined } from '@ant-design/icons';
 
+const SYNC_FAILED = 'הלקוחות לא הועברו. יש לבדוק שהנייד מחובר לרשת המשרד, ולנסות שוב.';
+
 /** One client in the transfer preview (backend app/case_sync.py) */
 interface SyncItem {
   case_id: string;
@@ -54,11 +56,11 @@ export default function SyncButton({ onDone }: { onDone: () => void }) {
     try {
       const r = await fetch('/cases/sync/preview', { method: 'POST' });
       const data = await r.json();
-      if (!r.ok) { setError(typeof data.detail === 'string' ? data.detail : 'ההעברה נכשלה.'); return; }
+      if (!r.ok) { setError(typeof data.detail === 'string' ? data.detail : SYNC_FAILED); return; }
       setItems(data.items || []);
       setUnchanged(data.unchanged || 0);
     } catch {
-      setError('ההעברה נכשלה.');
+      setError(SYNC_FAILED);
     } finally {
       setLoading(false);
     }
@@ -74,13 +76,13 @@ export default function SyncButton({ onDone }: { onDone: () => void }) {
         body: JSON.stringify({ choices: sent }),
       });
       const data = await r.json();
-      if (!r.ok) { setError(typeof data.detail === 'string' ? data.detail : 'ההעברה נכשלה.'); return; }
+      if (!r.ok) { setError(typeof data.detail === 'string' ? data.detail : SYNC_FAILED); return; }
       const moved = data.copied + data.updated + data.both;
       message.success(`הועברו ${moved} לקוחות למערכת הראשית.${data.from_main ? ` ${data.from_main} עודכנו בנייד מהמערכת הראשית.` : ''}`);
       setOpen(false);
       onDone();
     } catch {
-      setError('ההעברה נכשלה.');
+      setError(SYNC_FAILED);
     } finally {
       setBusy(false);
     }

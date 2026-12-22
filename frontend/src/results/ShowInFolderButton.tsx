@@ -3,9 +3,10 @@
  * opens Explorer with the file selected.
  */
 import { useEffect, useState } from 'react';
-import { Button, message } from 'antd';
+import { Button } from 'antd';
 import { FolderOpenOutlined } from '@ant-design/icons';
 import { EXPORT_SAVED } from './exportDelivery';
+import { showError } from '../app/notify';
 
 export const ShowInFolderButton: React.FC<{ fileName: string }> = ({ fileName }) => {
   const [saved, setSaved] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export const ShowInFolderButton: React.FC<{ fileName: string }> = ({ fileName })
     }).catch(() => null);
     if (!r?.ok) {
       const err = await r?.json().catch(() => null);
-      message.error(typeof err?.detail === 'string' ? err.detail : 'לא ניתן היה לפתוח את התיקייה.');
+      showError(typeof err?.detail === 'string' ? err.detail : 'התיקייה לא נפתחה. אפשר למצוא את הקובץ בתיקייה מסמכים › אשף התביעות.');
       if (r?.status === 404) setSaved(null);
     }
   };

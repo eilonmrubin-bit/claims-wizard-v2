@@ -41,13 +41,18 @@ interface Props {
   points: number | null | undefined;
   onStatus: (s: WorkerStatus | null) => void;
   onPoints: (p: number) => void;
+  /** Set by Field: links the label to the choice */
+  id?: string;
+  'aria-labelledby'?: string;
 }
 
 /** Credit points: a worker type (points per tax year from the table) or a number entered by hand */
-export default function CreditPointsField({ status, points, onStatus, onPoints }: Props) {
+export default function CreditPointsField({ status, points, onStatus, onPoints, id, 'aria-labelledby': labelledBy }: Props) {
   return (
     <Space.Compact style={{ width: '100%' }}>
         <Select
+          id={id}
+          aria-labelledby={labelledBy}
           value={status ?? MANUAL}
           onChange={(v) => onStatus(v === MANUAL ? null : (v as WorkerStatus))}
           popupMatchSelectWidth={false}
@@ -59,6 +64,7 @@ export default function CreditPointsField({ status, points, onStatus, onPoints }
         />
         {!status && (
           <InputNumber
+            aria-labelledby={labelledBy}
             value={points ?? 0}
             onChange={(v) => onPoints(typeof v === 'number' ? v : 0)}
             min={0}

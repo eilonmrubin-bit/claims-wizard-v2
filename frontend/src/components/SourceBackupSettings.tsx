@@ -4,6 +4,7 @@ import { Button, Space, Spin } from 'antd';
 import { CheckCircleOutlined, FolderOpenOutlined, FolderOutlined, SaveOutlined, WarningOutlined } from '@ant-design/icons';
 import { displayDate } from '../hub/api';
 import type { SettingsRow } from '../hub/SettingsRow';
+import { NOT_DONE } from '../app/notify';
 
 interface BackupStatus {
   folder: string;
@@ -22,9 +23,9 @@ interface BackupStatus {
 async function call(url: string, method = 'GET'): Promise<BackupStatus> {
   const r = await fetch(url, { method });
   if (!r.ok) {
-    let detail = 'הפעולה נכשלה';
+    let detail = NOT_DONE;
     try { detail = (await r.json()).detail ?? detail; } catch { /* keep the general message */ }
-    throw new Error(typeof detail === 'string' ? detail : 'הפעולה נכשלה');
+    throw new Error(typeof detail === 'string' ? detail : NOT_DONE);
   }
   return r.json() as Promise<BackupStatus>;
 }
@@ -49,7 +50,7 @@ export default function SourceBackupSettings({ Row, canOpenFolder }: { Row: Sett
     try {
       setStatus(await call(url, 'POST'));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'הפעולה נכשלה');
+      setError(e instanceof Error ? e.message : NOT_DONE);
       call('/source-backup').then(setStatus).catch(() => undefined);
     } finally {
       setBusy(null);

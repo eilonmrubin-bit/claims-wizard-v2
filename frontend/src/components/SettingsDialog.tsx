@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, InputNumber, Modal, Segmented, Slider, Space, Switch, message } from 'antd';
 import {
@@ -16,6 +16,7 @@ import {
 } from '@ant-design/icons';
 import ShortcutTable, { Keys } from './ShortcutTable';
 import { HelpLabel } from './Help';
+import { LabelIdContext, linkControl } from './fieldLabel';
 import FontPicker from './FontPicker';
 import CasesFolderDialog from './CasesFolderDialog';
 import MainSystemDialog from './MainSystemDialog';
@@ -26,6 +27,7 @@ import OfficeSettings from '../hub/OfficeSettings';
 import LibrarySettings from '../hub/LibrarySettings';
 import { UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_STEP, usePreferences, useThemePreference } from '../preferences';
 import type { Preferences } from '../preferences';
+import { TRY_AGAIN, showError } from '../app/notify';
 
 interface Info {
   app_version: string;
@@ -52,13 +54,18 @@ const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
 /** One setting: name with its "?" on the start side, the control on the end side. Explanations only inside
  *  the "?", never as a note under the name (user, 16.12.2026). `value`: a value shown under the name (a path). */
 function Row({ title, help, value, stacked, children }: { title: string; help?: ReactNode; value?: ReactNode; stacked?: boolean; children: ReactNode }) {
+  const id = useId();
   return (
     <div className={`set-row${stacked ? ' is-stacked' : ''}`}>
       <div className="set-text">
-        <div className="set-title"><HelpLabel text={title} help={help ? { title, body: help } : undefined} /></div>
+        <div className="set-title">
+          <LabelIdContext.Provider value={`${id}label`}>
+            <HelpLabel text={title} help={help ? { title, body: help } : undefined} />
+          </LabelIdContext.Provider>
+        </div>
         {value && <div className="set-help">{value}</div>}
       </div>
-      <div className="set-control">{children}</div>
+      <div className="set-control">{linkControl(children, id, `${id}label`)}</div>
     </div>
   );
 }
@@ -87,12 +94,12 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
   }, [open, info]);
 
   const set = async (changes: Partial<Preferences>) => {
-    if (!(await update(changes))) message.error('השמירה נכשלה');
+    if (!(await update(changes))) showError(`ההגדרה לא נשמרה. ${TRY_AGAIN}`);
   };
 
   const openFolder = async () => {
     const r = await fetch('/preferences/open-cases-folder', { method: 'POST' }).catch(() => null);
-    if (!r?.ok) message.error('פתיחת התיקייה נכשלה');
+    if (!r?.ok) showError('התיקייה לא נפתחה. יש לבדוק שהיא עדיין קיימת, ושהמחשב מחובר לרשת אם היא משותפת.');
   };
 
   const confirmReset = () =>
@@ -102,7 +109,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
       cancelText: 'ביטול',
       onOk: async () => {
         if (await reset()) message.success('שוחזר');
-        else message.error('השחזור נכשל');
+        else showError(`ברירות המחדל לא שוחזרו. ${TRY_AGAIN}`);
       },
     });
 

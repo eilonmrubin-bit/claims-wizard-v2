@@ -1,11 +1,12 @@
 /**
  * "There is a new version" bar. Checks once on start (backend/app/updates.py);
- * offline or up to date shows nothing. No dismiss: updating is the only choice (user, 9.12).
+ * offline or up to date shows nothing. ✕ hides it until the program is opened again (user, 22.12.2026);
+ * the update stays available in Settings › עדכונים.
  */
 import { useEffect, useState } from 'react';
 import { Button, Spin } from 'antd';
-import { CloudDownloadOutlined } from '@ant-design/icons';
-import { RELEASES_PAGE, checkForUpdate, installUpdate } from './updateInstall';
+import { CloseOutlined, CloudDownloadOutlined } from '@ant-design/icons';
+import { RELEASES_PAGE, UPDATE_FAILED, checkForUpdate, installUpdate } from './updateInstall';
 import type { UpdateInfo } from './updateInstall';
 
 type Phase = 'offer' | 'downloading' | 'restarting' | 'failed';
@@ -14,19 +15,20 @@ export default function UpdateBanner() {
   const [info, setInfo] = useState<UpdateInfo | null>(null);
   const [phase, setPhase] = useState<Phase>('offer');
   const [error, setError] = useState('');
+  const [closed, setClosed] = useState(false);
 
   useEffect(() => {
     checkForUpdate().then((d) => { if (d?.available) setInfo(d); });
   }, []);
 
-  if (!info) return null;
+  if (!info || closed) return null;
 
   const install = async () => {
     setPhase('downloading');
     try {
       await installUpdate(() => setPhase('restarting'));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'העדכון נכשל');
+      setError(e instanceof Error ? e.message : UPDATE_FAILED);
       setPhase('failed');
     }
   };
@@ -55,6 +57,9 @@ export default function UpdateBanner() {
           <span className="update-banner-text">{error}</span>
           <Button type="primary" size="small" onClick={install}>נסה שוב</Button>
         </>
+      )}
+      {(phase === 'offer' || phase === 'failed') && (
+        <button type="button" className="update-banner-close" aria-label="סגירת הודעת העדכון" onClick={() => setClosed(true)}><CloseOutlined /></button>
       )}
     </div>
   );

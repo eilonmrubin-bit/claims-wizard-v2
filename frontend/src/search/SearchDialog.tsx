@@ -14,6 +14,7 @@ import type { SearchNav } from './navigate';
 import type { SearchGroup } from './types';
 import SearchPreview from './SearchPreview';
 import './search.css';
+import { useReturnFocus } from '../hooks/useReturnFocus';
 
 const GROUP_TITLE: Record<SearchGroup, string> = { form: 'בטופס', results: 'בתוצאות', guide: 'במדריך' };
 const PER_GROUP = 7;
@@ -37,6 +38,7 @@ export default function SearchDialog({ initial, nav, screen, onClose }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
+  useReturnFocus(true);
   useEffect(() => { inputRef.current?.focus(); inputRef.current?.select(); }, []);
   useEffect(() => { lastQuery = query; }, [query]);
 

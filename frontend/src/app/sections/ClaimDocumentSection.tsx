@@ -1,4 +1,5 @@
-import { Form, Input, InputNumber, Row, Col, Typography, Radio, Checkbox, Button, Select } from 'antd';
+import { Input, InputNumber, Row, Col, Typography, Radio, Checkbox, Button, Select } from 'antd';
+import Field from '../../components/Field';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
@@ -134,29 +135,29 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
     <>
       <Row gutter={16} className="wrap-row">
         <Col span={6}>
-          <Form.Item label="בית הדין (עיר)">
+          <Field label="בית הדין (עיר)">
             <Input
               value={doc.court_city || ''}
               onChange={setText('court_city')}
               placeholder={COURT_BY_DISTRICT[formData.district] || 'עיר'}
               className="bidi-auto"
             />
-          </Form.Item>
+          </Field>
         </Col>
         <Col span={6}>
-          <Form.Item label="מספר תיק">
+          <Field label="מספר תיק">
             <Input value={doc.case_number || ''} onChange={setText('case_number')} placeholder="ריק עד הגשה" className="bidi-auto" />
-          </Form.Item>
+          </Field>
         </Col>
         <Col span={6}>
-          <Form.Item label="תפקיד העובד">
+          <Field label="תפקיד העובד">
             <Input value={doc.job_title || ''} onChange={setText('job_title')} placeholder="למשל: מאבטח" className="bidi-auto" />
-          </Form.Item>
+          </Field>
         </Col>
         <Col span={6}>
-          <Form.Item label="מקום מגורים של העובד">
+          <Field label="מקום מגורים של העובד">
             <Input value={doc.plaintiff_residence || ''} onChange={setText('plaintiff_residence')} placeholder="יישוב" className="bidi-auto" />
-          </Form.Item>
+          </Field>
         </Col>
       </Row>
       <Typography.Text strong>
@@ -164,7 +165,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
       </Typography.Text>
       <Row gutter={16} className="wrap-row" style={{ marginTop: 8 }}>
         <Col span={10}>
-          <Form.Item label={<HelpLabel text="אישור עבודה" help={fieldHelp.claimWorkPermit} />}>
+          <Field label={<HelpLabel text="אישור עבודה" help={fieldHelp.claimWorkPermit} />}>
             <Radio.Group
               value={doc.work_permit}
               onChange={(e) => updateNestedField('claim_document', 'work_permit', e.target.value)}
@@ -175,10 +176,10 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
                 { value: 'without', label: 'עבד ללא אישור' },
               ]}
             />
-          </Form.Item>
+          </Field>
         </Col>
         <Col span={7}>
-          <Form.Item
+          <Field
             label={<HelpLabel text="תלושי שכר" help={fieldHelp.claimPayslips} />}
           >
             <Radio.Group
@@ -192,20 +193,20 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
                 { value: 'fictitious', label: 'פיקטיביים' },
               ]}
             />
-          </Form.Item>
+          </Field>
         </Col>
         {damagesOn('section_26') && (
           <Col span={7}>
-            <Form.Item label="פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר" extra={rangeNote('section_26')}>
+            <Field label="פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר" extra={rangeNote('section_26')}>
               {amountInput('section_26')}
-            </Form.Item>
+            </Field>
           </Col>
         )}
       </Row>
       {!noPermit && doc.work_permit !== 'bought' && (
         <Row gutter={16} className="wrap-row">
           <Col span={10}>
-            <Form.Item>
+            <Field>
               <Checkbox
                 checked={!!doc.permit_deduction}
                 onChange={(e) =>
@@ -214,51 +215,52 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
               >
                 <HelpLabel text="הנתבעת ניכתה מהשכר את עלות אישורי העבודה" help={fieldHelp.claimPermitDeduction} />
               </Checkbox>
-            </Form.Item>
+            </Field>
           </Col>
           {doc.permit_deduction && (
             <>
               <Col span={5}>
-                <Form.Item label="סכום הניכוי לחודש">
+                <Field label="סכום הניכוי לחודש">
                   <InputNumber
                     min={0}
-                    value={doc.permit_deduction.monthly_amount || undefined}
+                    value={doc.permit_deduction.monthly_amount || null}
                     onChange={(v) => updateNestedField('claim_document', 'permit_deduction',
                       { ...doc.permit_deduction!, monthly_amount: Number(v) || 0 })}
                     addonAfter="₪"
                     style={{ width: '100%' }}
                   />
-                </Form.Item>
+                </Field>
               </Col>
               <Col span={4}>
-                <Form.Item label="מחודש">
+                <Field label="מחודש">
                   <Input
                     type="month"
                     value={doc.permit_deduction.start}
                     onChange={(e) => updateNestedField('claim_document', 'permit_deduction',
                       { ...doc.permit_deduction!, start: e.target.value })}
                   />
-                </Form.Item>
+                </Field>
               </Col>
               <Col span={4}>
-                <Form.Item label="עד חודש">
+                <Field label="עד חודש">
                   <Input
                     type="month"
                     value={doc.permit_deduction.end}
                     onChange={(e) => updateNestedField('claim_document', 'permit_deduction',
                       { ...doc.permit_deduction!, end: e.target.value })}
                   />
-                </Form.Item>
+                </Field>
               </Col>
             </>
           )}
         </Row>
       )}
-      <Form.Item label={<HelpLabel text="מי ניהל את העובד בשוטף" help={fieldHelp.claimManagers} />} style={{ marginBottom: 8 }}>
+      <Field label={<HelpLabel text="מי ניהל את העובד בשוטף" help={fieldHelp.claimManagers} />} style={{ marginBottom: 8 }}>
         {managers.map((m, i) => (
           <Row gutter={16} className="wrap-row" key={i} style={{ marginBottom: 8 }}>
             <Col span={8}>
               <Input
+                aria-label="תפקיד המנהל"
                 value={m.role}
                 onChange={(e) => setManager(i, 'role', e.target.value)}
                 placeholder="תפקיד, למשל: מנהל המחסן"
@@ -267,6 +269,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
             </Col>
             <Col span={8}>
               <Input
+                aria-label="שם המנהל"
                 value={m.name}
                 onChange={(e) => setManager(i, 'name', e.target.value)}
                 placeholder="שם, למשל: מר ישראל ישראלי"
@@ -283,10 +286,10 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         <Button icon={<PlusOutlined />} onClick={addManager}>
           הוסף מנהל
         </Button>
-      </Form.Item>
+      </Field>
       <Row gutter={16} className="wrap-row">
         <Col span={16}>
-          <Form.Item>
+          <Field>
             <Checkbox
               checked={doc.no_employment_notice === true}
               onChange={(e) => updateNestedField('claim_document', 'no_employment_notice', e.target.checked)}
@@ -296,10 +299,10 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
                 help={fieldHelp.claimNotice}
               />
             </Checkbox>
-          </Form.Item>
+          </Field>
         </Col>
         <Col span={16}>
-          <Form.Item>
+          <Field>
             <Checkbox
               checked={doc.contract_hebrew_only === true}
               onChange={(e) => updateNestedField('claim_document', 'contract_hebrew_only', e.target.checked)}
@@ -309,20 +312,20 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
                 help={fieldHelp.claimHebrewContract}
               />
             </Checkbox>
-          </Form.Item>
+          </Field>
         </Col>
         {damagesOn('notice_law') && (
           <Col span={8}>
-            <Form.Item label="פיצויים לפי חוק הודעה לעובד" extra={rangeNote('notice_law')}>
+            <Field label="פיצויים לפי חוק הודעה לעובד" extra={rangeNote('notice_law')}>
               {amountInput('notice_law')}
-            </Form.Item>
+            </Field>
           </Col>
         )}
       </Row>
       {formData.termination_reason === 'resigned_as_fired' && (
         <Row gutter={16} className="wrap-row">
           <Col span={16}>
-            <Form.Item label={<HelpLabel text="סיבת ההתפטרות" help={fieldHelp.claimResignationReason} />}>
+            <Field label={<HelpLabel text="סיבת ההתפטרות" help={fieldHelp.claimResignationReason} />}>
               <Select
                 allowClear
                 value={doc.resignation_reason}
@@ -335,7 +338,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
                   { value: 'humiliation', label: 'יחס מבזה' },
                 ]}
               />
-            </Form.Item>
+            </Field>
           </Col>
         </Row>
       )}
@@ -343,44 +346,44 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         <>
           <Row gutter={16} className="wrap-row">
             <Col span={16}>
-              <Form.Item>
+              <Field>
                 <Checkbox
                   checked={doc.no_prior_notice !== false}
                   onChange={(e) => updateNestedField('claim_document', 'no_prior_notice', e.target.checked)}
                 >
                   <HelpLabel text="העובד פוטר ללא הודעה מוקדמת" help={fieldHelp.claimPriorNotice} />
                 </Checkbox>
-              </Form.Item>
+              </Field>
             </Col>
             {doc.no_prior_notice !== false && (
               <Col span={8}>
-                <Form.Item label="דמי הודעה מוקדמת">
+                <Field label="דמי הודעה מוקדמת">
                   <InputNumber
-                    value={items.prior_notice || undefined}
+                    value={items.prior_notice || null}
                     onChange={(v) => setItem('prior_notice', typeof v === 'number' ? v : null)}
                     min={0}
                     style={{ width: '100%' }}
                     placeholder="לפי החוק"
                     addonAfter="₪"
                   />
-                </Form.Item>
+                </Field>
               </Col>
             )}
           </Row>
           <Row gutter={16} className="wrap-row">
             <Col span={16}>
-              <Form.Item>
+              <Field>
                 <Checkbox
                   checked={doc.no_hearing !== false}
                   onChange={(e) => updateNestedField('claim_document', 'no_hearing', e.target.checked)}
                 >
                   <HelpLabel text="העובד פוטר בלי שימוע" help={fieldHelp.claimHearing} />
                 </Checkbox>
-              </Form.Item>
+              </Field>
             </Col>
             {doc.no_hearing !== false && (
               <Col span={8}>
-                <Form.Item label="פיצויים בגין פיטורים שלא כדין">{amountInput('unlawful_dismissal')}</Form.Item>
+                <Field label="פיצויים בגין פיטורים שלא כדין">{amountInput('unlawful_dismissal')}</Field>
               </Col>
             )}
           </Row>
@@ -388,54 +391,54 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
       )}
       <Row gutter={16} className="wrap-row">
         <Col span={12}>
-          <Form.Item label={<HelpLabel text="היכן לן העובד" help={fieldHelp.claimLodging} />}>
+          <Field label={<HelpLabel text="היכן לן העובד" help={fieldHelp.claimLodging} />}>
             <Radio.Group
               value={lodgingPlace}
               onChange={(e) => updateNestedField('claim_document', 'lodging_place', e.target.value)}
               optionType="button"
               options={LODGING_PLACE_OPTIONS}
             />
-          </Form.Item>
+          </Field>
         </Col>
         {lodgingPlace !== 'home' && (
         <Col span={8}>
-          <Form.Item label="עלות נסיעה הביתה, הלוך ושוב">
+          <Field label="עלות נסיעה הביתה, הלוך ושוב">
             <InputNumber
-              value={doc.home_travel_cost || undefined}
+              value={doc.home_travel_cost || null}
               onChange={(v) => updateNestedField('claim_document', 'home_travel_cost', typeof v === 'number' && v > 0 ? v : undefined)}
               min={0}
               style={{ width: '100%' }}
               placeholder="סכום בש״ח"
               addonAfter="₪"
             />
-          </Form.Item>
+          </Field>
         </Col>
         )}
       </Row>
       <Row gutter={16} className="wrap-row">
         {FACTS.map((f) => (
           <Col span={8} key={f.key}>
-            <Form.Item label={f.label}>
+            <Field label={f.label}>
               <Input.TextArea
                 value={(doc[f.key] as string | undefined) || ''}
                 onChange={setText(f.key)}
                 autoSize={{ minRows: 3, maxRows: 10 }}
                 className="bidi-auto"
               />
-            </Form.Item>
+            </Field>
           </Col>
         ))}
       </Row>
       <Row gutter={16} className="wrap-row">
         <Col span={16}>
-          <Form.Item label={<HelpLabel text="גרסת התובע המלאה לשעות העבודה" help={fieldHelp.claimHoursFullVersion} />}>
+          <Field label={<HelpLabel text="גרסת התובע המלאה לשעות העבודה" help={fieldHelp.claimHoursFullVersion} />}>
             <Input.TextArea
               value={doc.hours_full_version || ''}
               onChange={setText('hours_full_version')}
               autoSize={{ minRows: 2, maxRows: 6 }}
               className="bidi-auto"
             />
-          </Form.Item>
+          </Field>
         </Col>
       </Row>
       <Typography.Text strong>
@@ -444,16 +447,16 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
       <Row gutter={16} className="wrap-row" style={{ marginTop: 8 }}>
         {MANUAL_ITEMS.map((m) => (
           <Col span={8} key={m.key}>
-            <Form.Item label={m.label}>
+            <Field label={m.label}>
               <InputNumber
-                value={items[m.key] || undefined}
+                value={items[m.key] || null}
                 onChange={(v) => setItem(m.key, typeof v === 'number' ? v : null)}
                 min={0}
                 style={{ width: '100%' }}
                 placeholder="סכום בש״ח"
                 addonAfter="₪"
               />
-            </Form.Item>
+            </Field>
           </Col>
         ))}
       </Row>

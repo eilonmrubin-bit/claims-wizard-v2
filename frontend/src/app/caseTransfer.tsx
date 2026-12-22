@@ -3,6 +3,9 @@
  * The backend side is backend/app/case_transfer.py.
  */
 import { Button, Modal, message } from 'antd';
+import { TRY_AGAIN, showError } from './notify';
+
+const SHARE_FAILED = `הקובץ לשליחה לא נשמר. ${TRY_AGAIN}`;
 
 /** Extensions of files that hold a case: shared (.ashaf) or saved (.case). */
 export const CASE_FILE_ACCEPT = '.ashaf,.case';
@@ -44,7 +47,7 @@ async function postImport(source: ImportSource, mode: 'ask' | 'replace' | 'copy'
 export async function importCase(source: ImportSource, onOpen: (caseId: string) => void, mode: 'ask' | 'replace' | 'copy' = 'ask'): Promise<void> {
   const result = await postImport(source, mode);
   if (!result) {
-    message.error('קליטת הלקוח נכשלה');
+    showError(`הלקוח לא נקלט. ${TRY_AGAIN}`);
     return;
   }
   switch (result.status) {
@@ -106,7 +109,7 @@ export async function shareCase(caseId: string): Promise<void> {
     const r = await fetch(`/cases/${encodeURIComponent(caseId)}/share`, { method: 'POST' });
     const data = await r.json();
     if (!r.ok) {
-      message.error(data.detail || 'שמירת הקובץ נכשלה');
+      showError(data.detail || SHARE_FAILED);
       return;
     }
     Modal.success({
@@ -124,6 +127,6 @@ export async function shareCase(caseId: string): Promise<void> {
       okText: 'הבנתי',
     });
   } catch {
-    message.error('שמירת הקובץ נכשלה');
+    showError(SHARE_FAILED);
   }
 }

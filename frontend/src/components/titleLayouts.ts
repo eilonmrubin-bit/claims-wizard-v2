@@ -32,7 +32,7 @@ export interface TitleLayout {
   bottomStroke: number;
 }
 
-export const TITLE_LAYOUTS: Record<UiFont, TitleLayout> = {
+export const TITLE_LAYOUTS: Record<Exclude<UiFont, 'segoe'>, TitleLayout> = {
   frank: {
     family: "'Frank Ruhl Libre', serif", weight: 900,
     topSize: 54, topY: 106, bottomSize: 128, bottomY: 205,
@@ -82,3 +82,37 @@ export const TITLE_LAYOUTS: Record<UiFont, TitleLayout> = {
     topStroke: 2, bottomStroke: 3,
   },
 };
+
+/** Ink of the two words in the Arial layout, in the title's units: Segoe UI fills the same box */
+const TARGET = { bottomWidth: 504, bottomHeight: 79, topHeight: 34 };
+let segoe: TitleLayout | null = null;
+
+/**
+ * Segoe UI comes with Windows and its licence does not allow bundling it, so its letters are
+ * measured on the user's computer: the same box as Arial's, whatever version is installed.
+ */
+function segoeLayout(): TitleLayout {
+  const base: TitleLayout = { ...TITLE_LAYOUTS.arial, family: "'Segoe UI', 'Arial', 'Liberation Sans', 'Heebo', sans-serif" };
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) return base;
+  ctx.font = `${base.weight} 100px ${base.family}`;
+  const word = ctx.measureText('התביעות');
+  const letter = ctx.measureText('ה').actualBoundingBoxAscent;
+  const width = word.actualBoundingBoxLeft + word.actualBoundingBoxRight;
+  if (!(width > 0 && letter > 0)) return base;
+  const bottomSize = (TARGET.bottomWidth / width) * 100;
+  // Lower letters than Arial's: the top word and its rules come down by the difference
+  const down = TARGET.bottomHeight - (letter * bottomSize) / 100;
+  return {
+    ...base,
+    bottomSize,
+    topSize: (TARGET.topHeight / letter) * 100,
+    topY: base.topY + down,
+    topRuleY: base.topRuleY + down,
+  };
+}
+
+export function titleLayout(font: UiFont): TitleLayout {
+  if (font === 'segoe') return (segoe ??= segoeLayout());
+  return TITLE_LAYOUTS[font] ?? TITLE_LAYOUTS.frank;
+}

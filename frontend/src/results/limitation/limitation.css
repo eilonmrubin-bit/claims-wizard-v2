@@ -4,7 +4,7 @@
   --lim-claim: #B8913A;
   --lim-claim-ink: #FFFFFF;
   --lim-expired: #C9CDD4;
-  --lim-expired-ink: #5A6170;
+  --lim-expired-ink: #4A5160;
   --lim-worked: #2F3437;
   --lim-worked-ink: #FFFFFF;
   --lim-freeze: #2F3437;
@@ -14,14 +14,14 @@
   --lim-claim: #C9A54E;
   --lim-claim-ink: #1F2228;
   --lim-expired: #3F444D;
-  --lim-expired-ink: #A3AAB6;
+  --lim-expired-ink: #C0C6D0;
   --lim-worked: #E6E8EB;
   --lim-worked-ink: #1F2228;
   --lim-freeze: #E6E8EB;
 }
 
 .lim-lead {
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.7;
   margin: 0 0 8px;
 }
@@ -37,7 +37,7 @@
 }
 
 .lim-section-sub {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-text-2);
 }
 
@@ -93,7 +93,7 @@
   justify-content: center;
   overflow: hidden;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .lim-seg-claim { background: var(--lim-claim); color: var(--lim-claim-ink); font-weight: 700; }
@@ -138,7 +138,7 @@
 
 .lim-mlabel {
   position: absolute;
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.3;
   white-space: nowrap;
   text-align: center;
@@ -152,7 +152,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px 22px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-text-2);
   margin-top: 16px;
 }
@@ -198,14 +198,14 @@
 .lim-money-expired { background: var(--lim-expired); border-radius: 3px 0 0 3px; }
 
 .lim-right-nums {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--c-text-2);
   text-align: left;
 }
 
 .lim-right-nums strong {
   color: var(--c-text);
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .lim-right-total {
