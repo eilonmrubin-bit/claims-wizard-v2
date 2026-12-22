@@ -15,7 +15,7 @@ from datetime import datetime
 from .layout import (
     OT_CLAIM_PARAM, OT_GLOBAL_LINE, ot_column_label, ot_full_hour,
     A_NUM, A_RIGHT, B_CELL, B_TOTAL, F_BODY, F_BOLD, FILL_OUT, FILL_TOTAL, FMT_DATE, FMT_MONEY,
-    FMT_NUM2, FMT_PCT0, Col, Ctx, RightSheet, month_bounds,
+    FMT_NUM2, FMT_PCT0, Col, Ctx, RightSheet, month_bounds, shift_month,
 )
 _DOW = ["שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת", "ראשון"]  # date.weekday()
 _MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר",
@@ -63,11 +63,6 @@ def _rows(shifts: list[dict]) -> list[dict]:
     return rows
 
 
-def _ym(sh: dict) -> tuple[int, int]:
-    day = sh.get("assigned_day") or sh["date"]
-    return int(day[:4]), int(day[5:7])
-
-
 DAILY_SHEET = "פירוט שעות נוספות יומי"  # its name as the last sheet of the appendix (user, 21.12.2026)
 
 
@@ -75,7 +70,7 @@ def sheet_overtime_daily(wb, ctx: Ctx, name: str = "שעות נוספות") -> R
     shifts = ctx.s.get("shifts") or []
     rows = _rows(shifts)
     # A month wholly time-barred is not shown, so its shifts add no column (user, 12.12.2026)
-    shown = [sh for sh in shifts if ctx.keep_expired or ctx.frac(*month_bounds(_ym(sh))) > 0]
+    shown = [sh for sh in shifts if ctx.keep_expired or ctx.frac(*month_bounds(shift_month(sh))) > 0]
     shown_ids = {id(sh) for sh in shown}
     combos = sorted({(bool(pb["in_rest"]), pb["rate_multiplier"], pb["claim_multiplier"])
                      for r in rows if id(r["shift"]) in shown_ids for pb in r["pbs"] if pb["claim_multiplier"]},
@@ -142,11 +137,10 @@ def sheet_overtime_daily(wb, ctx: Ctx, name: str = "שעות נוספות") -> R
             if fill is not None:
                 cell.fill = fill
 
-    # months, in order, by the day each shift is assigned to (as the app's monthly breakdown)
+    # months, in order, by each shift's month (as the app's monthly breakdown)
     months: dict[tuple, list[dict]] = {}
     for row in rows:
-        day = row["shift"].get("assigned_day") or row["shift"]["date"]
-        months.setdefault((int(day[:4]), int(day[5:7])), []).append(row)
+        months.setdefault(shift_month(row["shift"]), []).append(row)
 
     full = claim = 0.0
     month_rows: list[int] = []
@@ -166,6 +160,8 @@ def sheet_overtime_daily(wb, ctx: Ctx, name: str = "שעות נוספות") -> R
             sh = row["shift"]
             r = rs.row
             day = _dt(sh.get("assigned_day") or sh["date"]).date()
+            if (day.year, day.month) != ym:  # the last night of a period: listed on the day it started
+                day = _dt(sh["date"]).date()
             start, end = _dt(sh["start"]), _dt(sh["end"])
             hours = {k: 0.0 for k, _ in hkeys}
             for pb in row["pbs"]:

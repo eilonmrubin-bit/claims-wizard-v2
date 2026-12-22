@@ -46,6 +46,7 @@ description: |
 shifts — רשימת משמרות מצינור OT. כל משמרת כוללת:
   effective_period_id   → לאיזו תקופה אטומית שייכת
   assigned_day          → באיזה יום קלנדרי
+  assigned_month        → באיזה חודש היא נספרת
   regular_hours         → שעות רגילות (דרגה 0, אחרי שלבים 5+6)
   ot_tier1_hours        → שעות נוספות 125%
   ot_tier2_hours        → שעות נוספות 150%
@@ -102,7 +103,7 @@ function aggregateByPeriodMonth(shifts):
 
   // שלב 1: קיבוץ
   for shift in shifts:
-    key = (shift.effective_period_id, shift.assigned_day.year, shift.assigned_day.month)
+    key = (shift.effective_period_id, shift.assigned_month)
     buckets[key].append(shift)
 
   // שלב 2: סיכום
@@ -226,7 +227,16 @@ function runAggregator(shifts, effective_periods):
 צינור OT שייך אותה ל-01.04 (כלל הרוב).
 
 → המשמרת נספרת באפריל, לא במרץ
-→ האגרגטור משתמש ב-assigned_day, לא בתאריך ההתחלה
+→ האגרגטור משתמש ב-assigned_month, לא בתאריך ההתחלה
+```
+
+### 6. משמרת הלילה האחרונה של תקופה
+
+```
+העסקה (או מדרגת שכר, או דפוס) מסתיימת ב-31.03, ומשמרת הלילה של 31.03 שויכה ל-01.04.
+
+→ assigned_month = מרץ: באפריל אין לתקופה הזו ימי העסקה (overtime-calculation/SKILL.md, Stage 2)
+→ אין רשומה לתקופה בחודש אפריל, והמשמרת ויום העבודה שלה נספרים במרץ
 ```
 
 ---
@@ -278,4 +288,4 @@ avg_ot_hours       = Σ ot ÷ Σ weight של החודשים שיש בהם שעו
 2. **לא לספור ימי עבודה מ-daily_records.** is_work_day הוא הדפוס התיאורטי. ימי עבודה בפועל = ימים שבהם יש משמרת ב-shifts.
 3. **לא ליצור רשומות לחודשים ריקים.** אין משמרות = אין רשומה.
 4. **לא לעגל.** כל הערכים עשרוניים, בלי עיגול.
-5. **לא להשתמש ב-shift.date.** להשתמש ב-shift.assigned_day (שיוך לפי כלל הרוב מצינור OT).
+5. **לא להשתמש ב-shift.date.** להשתמש ב-shift.assigned_day לספירת ימים וב-shift.assigned_month לחודש (שניהם מצינור OT, Stage 2).

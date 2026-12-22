@@ -272,6 +272,13 @@ def compute_travel(
     for s in shifts:
         shifts_by_week[s.assigned_week].append(s)
 
+    # The month each work day is counted in: the shift's month (a last night shift assigned to the
+    # day after its period stays in the period's month); a day two periods share is in the later
+    month_of: dict[date, tuple[int, int]] = {}
+    for s in shifts:
+        if s.assigned_day is not None:
+            month_of[s.assigned_day] = max(s.month, month_of.get(s.assigned_day, s.month))
+
     # Filter to weeks with actual work
     work_weeks = []
     for week in weeks:
@@ -307,9 +314,7 @@ def compute_travel(
             continue
         for shift in shifts_by_week.get(week.id, ()):
             if shift.assigned_day is not None:
-                day = shift.assigned_day
-                month_key = (day.year, day.month)
-                monthly_work_days_by_calendar[month_key].add(day)
+                monthly_work_days_by_calendar[month_of[shift.assigned_day]].add(shift.assigned_day)
 
     # Pre-populate monthly_lodging_periods for all months with calendar work days
     # This handles cross-month weeks (e.g., week starting Jan 30 with shifts in Feb)
@@ -432,7 +437,7 @@ def compute_travel(
                 # A day of this week in a month without the monthly lodging (the lodging ended
                 # or starts mid-week): that month is counted by dates, a day from home
                 for d in week_dates.get(blk_week.id, []):
-                    month_key = (d.year, d.month)
+                    month_key = month_of[d]
                     if month_key not in monthly_lodging_periods:
                         n = 2 if d in split_dates else 1
                         agg = monthly_aggregates[month_key]
@@ -445,7 +450,7 @@ def compute_travel(
                 week_travel_value = Decimal("0")
                 for d in week_dates.get(blk_week.id, []):
                     n = day_travel.get(d, 0)
-                    month_key = (d.year, d.month)
+                    month_key = month_of[d]
                     monthly_aggregates[month_key]["work_days"] += 1
                     if n == 0:
                         continue
@@ -460,7 +465,7 @@ def compute_travel(
                     monthly_aggregates[month_key]["trip_value"] += trip_value
                     week_travel_days += n
                     week_travel_value += value
-                    # Each travel day belongs to the calendar month of its date
+                    # Each travel day belongs to the month of its shift
                     monthly_aggregates[month_key]["travel_days"] += n
                     monthly_aggregates[month_key]["value"] += value
 

@@ -89,6 +89,9 @@ class Shift:
     # Stage 2 - Assignment
     assigned_day: date | None = None
     assigned_week: str = ""
+    # The month the shift is counted in: of assigned_day, or of `date` when assigned_day is
+    # already outside the shift's effective period (read it through `month`)
+    assigned_month: tuple[int, int] | None = None
 
     # Stage 4 - Threshold
     threshold: Decimal = Decimal("0")
@@ -114,6 +117,20 @@ class Shift:
     # Stage 8 - Pricing (filled in Phase 2)
     claim_amount: Decimal | None = None
     pricing_breakdown: list[PricingBreakdown] | None = None
+
+    @property
+    def month(self) -> tuple[int, int] | None:
+        """The (year, month) every monthly figure counts this shift in; None when unassigned."""
+        if self.assigned_month is not None:
+            return self.assigned_month
+        return (self.assigned_day.year, self.assigned_day.month) if self.assigned_day else None
+
+    @property
+    def listed_day(self) -> date | None:
+        """The day the shift is listed on: its assigned day, or the day it started when the
+        assigned day is outside its month."""
+        day = self.assigned_day
+        return day if day is None or (day.year, day.month) == self.month else self.date
 
 
 @dataclass

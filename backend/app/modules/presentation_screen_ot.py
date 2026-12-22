@@ -6,7 +6,6 @@ detailed tab. Everything is summed here, once, in Decimal, from the shifts' pric
 
 from __future__ import annotations
 
-from datetime import date
 from decimal import Decimal
 
 from ..ssot import LimitationResults, OtHours, OtPeriod, OtTier, OvertimeScreen
@@ -15,10 +14,6 @@ from .presentation_screen import _general_start, month_status
 ZERO = Decimal(0)
 ORDER = [(0, False), (1, False), (2, False), (0, True), (1, True), (2, True)]
 RATE = {(0, False): 100, (1, False): 125, (2, False): 150, (0, True): 150, (1, True): 175, (2, True): 200}
-
-
-def _month(d: date) -> tuple[int, int]:
-    return (d.year, d.month)
 
 
 def tiers_of(shifts: list, share=None, hourly: Decimal = ZERO) -> list[OtTier]:
@@ -75,7 +70,7 @@ def overtime_screen(shifts: list, pmrs: list, effective_periods: list, lim: Limi
     fractions = {tuple(pm.month): pm.fraction for pm in (pr.partial_months or [])} if pr else {}
 
     def share(sh) -> Decimal:
-        m = _month(sh.assigned_day)
+        m = sh.month
         st = month_status(m, ws)
         return ZERO if st == "excluded" else Decimal(1) if st == "claimable" else fractions.get(m, Decimal(1))
 
@@ -101,16 +96,16 @@ def overtime_screen(shifts: list, pmrs: list, effective_periods: list, lim: Limi
                               tiers=tiers_of(ps, hourly=hourly)), ps)
         if minimum and hourly > salary_input:
             p.completion_amount = (hourly - salary_input) * p.regular_hours
-        p.last_shift_month = _month(max(s.assigned_day for s in ps))
+        p.last_shift_month = max(s.month for s in ps)
         p.status = "excluded" if month_status(p.last_shift_month, ws) == "excluded" else "claimable"
         out.periods.append(p)
     out.expired_total = sum((p.total_claim for p in out.periods if p.status == "excluded"), ZERO)
     for sh in shifts:
-        d = sh.assigned_day
-        ym = f"{d.year:04d}-{d.month:02d}"
-        group = "expired" if month_status(_month(d), ws) == "excluded" else "active"
+        year, month = sh.month
+        ym = f"{year:04d}-{month:02d}"
+        group = "expired" if month_status(sh.month, ws) == "excluded" else "active"
         if group == "expired":
             out.expired_shifts_total += sh.claim_amount or ZERO
-        for key in (f"year:{d.year:04d}:{group}", f"month:{ym}", f"week:{ym}:{sh.assigned_week}", f"day:{d.isoformat()}"):
+        for key in (f"year:{year:04d}:{group}", f"month:{ym}", f"week:{ym}:{sh.assigned_week}", f"day:{sh.listed_day.isoformat()}"):
             _add(out.hours.setdefault(key, OtHours()), sh)
     return out

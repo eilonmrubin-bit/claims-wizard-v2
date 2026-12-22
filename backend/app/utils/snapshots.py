@@ -492,7 +492,7 @@ def get_month_snapshot(ssot: "SSOT", year: int, month: int) -> MonthSnapshot:
 
     # Find shifts
     for shift in ssot.shifts:
-        if shift.assigned_day and shift.assigned_day.year == year and shift.assigned_day.month == month:
+        if shift.month == (year, month):
             snapshot.shifts.append(shift)
             snapshot.shifts_count += 1
             snapshot.total_hours += shift.net_hours

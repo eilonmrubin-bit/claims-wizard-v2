@@ -126,6 +126,14 @@ def fmt_d(x: date | None) -> str:
     return x.strftime("%d.%m.%Y") if x else ""
 
 
+def shift_month(sh: dict) -> tuple[int, int]:
+    """The month a shift is counted in (Shift.month); a file saved before the field: its assigned day's."""
+    if sh.get("assigned_month"):
+        return tuple(sh["assigned_month"])
+    day = sh.get("assigned_day") or sh["date"]
+    return int(day[:4]), int(day[5:7])
+
+
 def month_bounds(ym) -> tuple[date, date]:
     y, m = int(ym[0]), int(ym[1])
     return date(y, m, 1), date(y, m, calendar.monthrange(y, m)[1])

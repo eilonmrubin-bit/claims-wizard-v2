@@ -46,7 +46,7 @@ def overtime_lines(ot: OvertimeResult, shifts: list, share: MonthShare) -> Right
         day = sh.assigned_day or sh.date
         if day is None:
             continue
-        f = share.claimed((day.year, day.month))
+        f = share.claimed(sh.month or (day.year, day.month))
         if f <= 0:
             continue
         for pb in sh.pricing_breakdown or []:

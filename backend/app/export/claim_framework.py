@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from app.export.layout import shift_month
 from app.export.legal_text import claim_text, has_claim_text, legal_text, name
 
 # Gardening is under the agriculture order: the same sections and the same text
@@ -66,12 +67,10 @@ class FrameworkSections:
 
     def _fw_shift_flags(self) -> tuple[bool, bool, bool]:
         """(a 7-hour night/eve day, rest-day hours claimed, overtime on the rest day) in the claim period."""
-        from app.export.claim_docx import d
         c = self.c
         short = rest = rest_ot = False
         for sh in c.s.get("shifts") or []:
-            day = d(sh.get("assigned_day") or sh.get("date"))
-            if day is None or c.mfrac((day.year, day.month)) <= 0:
+            if c.mfrac(shift_month(sh)) <= 0:
                 continue
             reason = str(sh.get("threshold_reason") or "")
             if ("night" in reason or "eve" in reason) and any(

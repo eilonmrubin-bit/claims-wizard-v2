@@ -13,7 +13,7 @@ import {
 } from '@ant-design/icons';
 import type { ShiftData, WeekData } from '../types';
 import { countText, formatCurrency, formatDate, formatHours, formatMonth, formatNumber } from '../format';
-import { formatTime, formatDateTime, getClaimLabel, getTierColor, dayOfWeekFromDate, thresholdReasonText, restText } from './helpers';
+import { formatTime, formatDateTime, getClaimLabel, getTierColor, dayOfWeekFromDate, thresholdReasonText, restText, shiftDay, shiftMonthKey } from './helpers';
 import { usePresentation } from '../presentationContext';
 import type { OtHoursData } from '../presentationTypes';
 
@@ -162,26 +162,26 @@ const WeekCollapseContent: React.FC<{
   allWeekShifts?: ShiftData[];
   currentMonth?: string;
 }> = ({ week, shifts, allWeekShifts, currentMonth }) => {
-  // Group shifts by assigned_day (current month shifts)
+  // Group shifts by the day they are listed on (current month shifts)
   const shiftsByDate: Record<string, ShiftData[]> = {};
   shifts.forEach((shift) => {
-    if (!shiftsByDate[shift.assigned_day]) shiftsByDate[shift.assigned_day] = [];
-    shiftsByDate[shift.assigned_day].push(shift);
+    if (!shiftsByDate[shiftDay(shift)]) shiftsByDate[shiftDay(shift)] = [];
+    shiftsByDate[shiftDay(shift)].push(shift);
   });
 
   // Find ghost days (shifts from other months in the same week)
   const ghostDays: Record<string, { shifts: ShiftData[]; monthName: string }> = {};
   if (allWeekShifts && currentMonth) {
     allWeekShifts.forEach((shift) => {
-      const shiftMonth = shift.assigned_day.slice(0, 7);
+      const shiftMonth = shiftMonthKey(shift);
       if (shiftMonth !== currentMonth) {
-        if (!ghostDays[shift.assigned_day]) {
-          ghostDays[shift.assigned_day] = {
+        if (!ghostDays[shiftDay(shift)]) {
+          ghostDays[shiftDay(shift)] = {
             shifts: [],
             monthName: formatMonth([Number(shiftMonth.slice(0, 4)), Number(shiftMonth.slice(5, 7))]),
           };
         }
-        ghostDays[shift.assigned_day].shifts.push(shift);
+        ghostDays[shiftDay(shift)].shifts.push(shift);
       }
     });
   }
@@ -402,12 +402,13 @@ export const OvertimeDetailedTab: React.FC<{ shifts: ShiftData[]; weeks: WeekDat
     const ex: ShiftData[] = [];
     const ac: ShiftData[] = [];
     shifts.forEach((sh) => {
-      const month: [number, number] = [Number(sh.assigned_day.slice(0, 4)), Number(sh.assigned_day.slice(5, 7))];
+      const key = shiftMonthKey(sh);
+      const month: [number, number] = [Number(key.slice(0, 4)), Number(key.slice(5, 7))];
       (monthClaimStatus(month, windowStart) === 'excluded' ? ex : ac).push(sh);
     });
     return { expired: ex, active: ac };
   }, [shifts, windowStart]);
-  const expiredYears = [...new Set(expired.map((sh) => Number(sh.assigned_day.slice(0, 4))))];
+  const expiredYears = [...new Set(expired.map((sh) => Number(shiftMonthKey(sh).slice(0, 4))))];
   const expiredTotal = usePresentation().overtime_screen?.expired_shifts_total ?? 0;
   return (
     <>
@@ -438,8 +439,8 @@ const ShiftsByYear: React.FC<{ shifts: ShiftData[]; weeks: WeekData[]; group: 'a
     const ys: Record<string, ShiftData[]> = {};
     const sbw = new Map<string, ShiftData[]>();
     shifts.forEach((shift) => {
-      const year = shift.assigned_day.slice(0, 4);
-      const month = shift.assigned_day.slice(0, 7);
+      const month = shiftMonthKey(shift);
+      const year = month.slice(0, 4);
       const weekId = shift.assigned_week || shift.week_id;
       if (!h[year]) h[year] = {};
       if (!h[year][month]) h[year][month] = {};
