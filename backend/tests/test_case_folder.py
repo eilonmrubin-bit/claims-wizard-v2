@@ -178,21 +178,21 @@ def hub(tmp_path, monkeypatch):
 def test_office_settings_follow_the_shared_folder(folders, hub):
     from app.hub import shared_settings
     _, shared = folders
-    shared_settings.save_settings({"office": {"name": "משרד רובין"}})
+    shared_settings.save_settings({"office": {"lawyers": [{"name": "משרד רובין"}]}})
     assert (hub / "office.json").exists()
     case_folder.choose(str(shared), copy_existing=True)
     # this computer's settings are copied to the shared folder the first time
-    assert shared_settings.load_settings()["office"]["name"] == "משרד רובין"
+    assert shared_settings.load_settings()["office"]["lawyers"][0]["name"] == "משרד רובין"
     assert (shared / ".office" / "office.json").exists()
     # the other computer changed them: this one sees the change
     other = json.loads((shared / ".office" / "office.json").read_text(encoding="utf-8"))
-    other["office"]["name"] = "משרד רובין ושות'"
+    other["office"]["lawyers"][0]["name"] = "משרד רובין ושות'"
     (shared / ".office" / "office.json").write_text(json.dumps(other, ensure_ascii=False), encoding="utf-8")
-    assert shared_settings.load_settings()["office"]["name"] == "משרד רובין ושות'"
+    assert shared_settings.load_settings()["office"]["lawyers"][0]["name"] == "משרד רובין ושות'"
     # a change here is saved there and in this computer's copy
-    shared_settings.save_settings({"office": {"name": "חדש"}})
+    shared_settings.save_settings({"office": {"lawyers": [{"name": "חדש"}]}})
     for path in (shared / ".office" / "office.json", hub / "office.json"):
-        assert json.loads(path.read_text(encoding="utf-8"))["office"]["name"] == "חדש"
+        assert json.loads(path.read_text(encoding="utf-8"))["office"]["lawyers"][0]["name"] == "חדש"
 
 
 def test_office_settings_when_the_shared_folder_is_down(folders, hub, tmp_path):
@@ -200,10 +200,10 @@ def test_office_settings_when_the_shared_folder_is_down(folders, hub, tmp_path):
     gone = tmp_path / "gone"
     gone.mkdir()
     case_folder.choose(str(gone), copy_existing=False)
-    shared_settings.save_settings({"office": {"name": "משרד"}})
+    shared_settings.save_settings({"office": {"lawyers": [{"name": "משרד"}]}})
     import shutil
     shutil.rmtree(gone)
     # reading falls back to this computer's copy; a change is refused (it would be lost for the others)
-    assert shared_settings.load_settings()["office"]["name"] == "משרד"
+    assert shared_settings.load_settings()["office"]["lawyers"][0]["name"] == "משרד"
     with pytest.raises(case_folder.FolderUnavailable):
-        shared_settings.save_settings({"office": {"name": "אחר"}})
+        shared_settings.save_settings({"office": {"lawyers": [{"name": "אחר"}]}})
