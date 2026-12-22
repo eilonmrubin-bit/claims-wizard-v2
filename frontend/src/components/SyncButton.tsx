@@ -100,6 +100,7 @@ export default function SyncButton({ onDone, disabled, primary }: { onDone: () =
   };
 
   const start = async () => {
+    message.destroy(); // the previous result must not cover the window that opens now
     setBusy(true);
     try {
       const data = await post('/cases/sync/preview');

@@ -266,7 +266,7 @@ function App() {
   };
 
   return (
-    <ConfigProvider direction="rtl" locale={heIL} theme={antdTheme}>
+    <ConfigProvider direction="rtl" locale={heIL} theme={antdTheme} modal={{ centered: true }}>
       <AntdDarkVars motion={motionOn} />
       <div className="app-container">
         {/* Loading overlay */}
