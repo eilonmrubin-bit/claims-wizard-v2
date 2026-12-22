@@ -1,55 +1,32 @@
 /**
  * The normative background library ("מקור נורמטיבי", formerly "רקע נורמטיבי", user 15.12.2026; sub-tabs per subject, user
  * 21.12.2026): one guide chapter per claim component, grouped into sub-tabs (BACKGROUND_SECTIONS).
- * Each chapter holds the case-law summary of the topic (when there is one) and the rules and
- * sources of the central map (sources.ts).
+ * Each chapter holds the case-law summary of the topic (when there is one) and its rules and
+ * sources, all read from docs/legal/LEGAL_TEXT.md.
  *
- * Adding background to a topic: write its sections in a file of its own here and list it in
- * CASE_LAW. A new claim component gets a chapter by itself once it is in LEGAL_TOPICS; a subject
- * with case law but no results section (wage delay, proof) is listed in EXTRA_TOPICS.
+ * Adding background to a topic: write a "פסיקה" part under the topic in that file. A subject with
+ * case law but no results section (wage delay, proof) is also listed in EXTRA_TOPICS.
  */
 import { guideAnchor } from '../../guide/anchors';
 import { openGuide } from '../../guide/navigation';
 import { LEGAL_TOPICS } from '../sources';
 import type { LegalTopicId } from '../sources';
 import type { BackgroundSection } from './types';
-import { NET_GROSS_BACKGROUND } from './netGross';
-import {
-  SALARY_BACKGROUND, OVERTIME_BACKGROUND, HOLIDAYS_BACKGROUND, VACATION_BACKGROUND, RECREATION_BACKGROUND,
-} from './wageRights';
-import { PENSION_BACKGROUND, SEVERANCE_BACKGROUND } from './endOfWork';
-import {
-  TRAVEL_BACKGROUND, SENIORITY_BONUS_BACKGROUND, LIMITATION_BACKGROUND, WAGE_DELAY_BACKGROUND, PROOF_BACKGROUND,
-} from './otherTopics';
+import { caseLawOf } from './caseLaw';
+import { LEGAL_TEXT } from '../legalText';
 
 export const BACKGROUND_GROUP = 'מקור נורמטיבי' as const;
 
 /** Subjects of the library that are not a results section (no entry in LEGAL_TOPICS). */
-export const EXTRA_TOPICS = {
-  wage_delay: 'הלנת שכר',
-  proof: 'נטל ההוכחה ותלושי שכר',
-} as const;
-export type BackgroundTopicId = LegalTopicId | keyof typeof EXTRA_TOPICS;
+export const EXTRA_TOPICS = ['wage_delay', 'proof'] as const;
+export type BackgroundTopicId = LegalTopicId | (typeof EXTRA_TOPICS)[number];
 
-export const backgroundTitle = (t: BackgroundTopicId) =>
-  t in EXTRA_TOPICS ? EXTRA_TOPICS[t as keyof typeof EXTRA_TOPICS] : LEGAL_TOPICS[t as LegalTopicId].title;
+export const backgroundTitle = (t: BackgroundTopicId) => LEGAL_TEXT.topics[t].title;
 
 /** Case-law summaries by topic. */
-export const CASE_LAW: Partial<Record<BackgroundTopicId, BackgroundSection[]>> = {
-  net_gross: NET_GROSS_BACKGROUND,
-  salary: SALARY_BACKGROUND,
-  overtime: OVERTIME_BACKGROUND,
-  holidays: HOLIDAYS_BACKGROUND,
-  vacation: VACATION_BACKGROUND,
-  recreation: RECREATION_BACKGROUND,
-  pension: PENSION_BACKGROUND,
-  severance: SEVERANCE_BACKGROUND,
-  travel: TRAVEL_BACKGROUND,
-  seniority_bonus: SENIORITY_BONUS_BACKGROUND,
-  limitation: LIMITATION_BACKGROUND,
-  wage_delay: WAGE_DELAY_BACKGROUND,
-  proof: PROOF_BACKGROUND,
-};
+export const CASE_LAW: Partial<Record<BackgroundTopicId, BackgroundSection[]>> = Object.fromEntries(
+  Object.keys(LEGAL_TEXT.caseLaw).map((t) => [t, caseLawOf(t)]),
+);
 
 /**
  * The library's sub-tabs (user, 21.12.2026): one tab per subject of the claim, short labels;

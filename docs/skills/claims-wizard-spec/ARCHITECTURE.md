@@ -225,7 +225,7 @@ backend/app/export/
   claim_framework.py  "המסגרת הנורמטיבית": מאגר פסקאות מאומת (13.12.2026) לכל הענפים —
                       פסקת פתיחה לפי ענף, פסקה לכל זכות שנתבעת ורק לה, שיעורים של התקופה שלא
                       התיישנה בלבד, טבלאות ותק רק עד הוותק של התובע. נטל הראיה בסוף.
-                      המקורות תואמים ל-frontend/src/legal/sources.ts (legal-sources/SKILL.md).
+                      הטקסט עצמו ב-docs/legal/LEGAL_TEXT.md, דרך legal_text.py (legal-sources/SKILL.md).
   claim_salary.py, claim_periods.py, claim_docx_periods.py   סעיף השכר ותנאי העבודה לפי תקופות
   claim_defendants.py, claim_grammar.py   נתבעים, התאמת מין (תובע/תובעת, נתבע/נתבעת)
   affidavit_docx.py   (טרם מומש) התצהיר: תבנית תצהיר מקורית של המשרד, גרסת התצהיר של כל משפט מכתב התביעה
