@@ -67,8 +67,8 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
     top_stage = f"מדרגה {ordinal(top_i)}"  # the stretch being solved (user, 20.12.2026)
     out: list[Line] = [Line("paid", "שכר נטו ששולם", "", "לפי נתוני התובע", paid, src["paid"])]
     tax_parts = d["tax_parts"]
-    cp, pc, raw = d["cp"], d["pc"], d["raw"]
-    tax_L, ni_L, h_L, pen_L, net_L = d["tax_L"], d["ni_L"], d["h_L"], d["pen_L"], d["net_L"]
+    cp, pc = d["cp"], d["pc"]
+    ni_L, h_L, pen_L, net_L = d["ni_L"], d["h_L"], d["pen_L"], d["net_L"]
     credits = d["credits"]
     if L > 0:  # from a gross of 0 nothing is known in advance: the whole net is still to reach
         # income tax at L: every full bracket below the top one, then the top one's part up to L

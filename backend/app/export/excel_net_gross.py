@@ -83,7 +83,7 @@ def period_paragraph(row, nums) -> list[tuple[str, bool]]:
     """The paragraph above a period's table, in the user's final wording (21.12.2026): four lines, the net
     paid first and the gross found last (both bold + underlined); the net takes in whole the brackets below
     the top one, whose deductions are known; the rest of the net is converted in the top bracket."""
-    low, top, rest, add, per = nums["L"], nums["top_rate"], nums["rest"], nums["add"], nums["per"]
+    low, top, rest, add = nums["L"], nums["top_rate"], nums["rest"], nums["add"]
     why = f" ({_short(nums['why'])})" if nums.get("why") else ""
     top_ded = nums["top_ded_total"]
     out = [("שכר הנטו", True), (" החודשי ששולם לתובע בתקופה זו הוא ", False), (f"{row.net_month:,.2f} ₪", True), (".\n", False)]

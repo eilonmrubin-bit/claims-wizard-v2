@@ -966,7 +966,6 @@ class PeriodSections:
         else:
             # No overtime hours (only rest-day / holiday premiums): drop the hours-per-day remark
             replace_text_in_para(p, " (וסה\"כ [שעות נוספות ליום] שעות מדי יום)", "")
-        pmrs = self.c.s.get("period_month_records") or []
 
         def wage(b) -> tuple[float, float, bool]:  # layer 8 BlockFacts
             f = b.facts

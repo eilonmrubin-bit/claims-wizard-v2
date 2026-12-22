@@ -254,6 +254,8 @@ def compute_presentation(
     out.screen.update(monthly_screens(rights_results, limitation_results))
     out.summary_cuts = summary_cuts(claim_summary)
     from .presentation_claim_items import claim_items
+    from .presentation_minwage import minimum_wage_rows
+    out.minimum_wages = minimum_wage_rows(period_month_records, share.window_start())
     out.claim_items = claim_items(input, total_employment, rights_results, period_month_records)
     from .presentation_screen_ot import overtime_screen
     out.overtime_screen = overtime_screen(shifts or [], period_month_records, effective_periods or [], limitation_results)

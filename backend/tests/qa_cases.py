@@ -307,4 +307,13 @@ REGRESSION_CASES: list[dict] = [
      "lodging_input": {"periods": [{"id": "l", "start": "2022-03-10", "end": "2023-06-30", "pattern_type": "weekly",
                                     "cycle_weeks": 1, "visit_groups": [{"id": "g", "nights_per_visit": 3, "count": 1}]}]},
      "travel_daily_fare": "15"},
+    # 22.12.2026: a worker under 18 below the youth minimum: the claim's minimum-wage table named the
+    # construction order as its source ("שכר תעריפי, דרגה youth"). Neighbours: monthly pay, construction.
+    {**_period_case("2022-02-10", "2024-05-20", birth_year=2007, name="youth below the minimum, hourly"),
+     "salary_tiers": [{"id": "st0", "start": "2022-02-10", "end": "2024-05-20", "amount": "18", "type": "hourly",
+                       "net_or_gross": "gross"}]},
+    _period_case("2022-02-10", "2024-05-20", birth_year=2007, wage=3000, name="youth below the minimum, monthly"),
+    {**_period_case("2022-02-10", "2024-05-20", birth_year=2007, industry="construction", name="youth, construction"),
+     "salary_tiers": [{"id": "st0", "start": "2022-02-10", "end": "2024-05-20", "amount": "18", "type": "hourly",
+                       "net_or_gross": "gross"}]},
 ]

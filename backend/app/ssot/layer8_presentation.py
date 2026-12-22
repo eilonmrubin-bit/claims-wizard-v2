@@ -252,6 +252,18 @@ class OvertimeScreen:
 
 
 @dataclass
+class MinimumWageRow:
+    """A row of the claim's minimum-wage table: consecutive months with the same legal minimum."""
+    first: tuple[int, int] = (0, 0)
+    last: tuple[int, int] = (0, 0)
+    months: int = 0
+    unit: str = "hourly"                 # "hourly" | "monthly"
+    value: Decimal = Decimal(0)          # the full-time minimum of the law or the order
+    source: str = "national"             # "national" | "youth" | "tariff" | "cleaning"
+    grade: int | None = None             # construction tariff grade
+
+
+@dataclass
 class ClaimItems:
     """The claim components the calculation does not compute (unpaid wages, prior notice,
     unlawful dismissal, §26, the notice law): which are included and their amounts, by the form's
@@ -277,3 +289,4 @@ class Presentation:
     # the summary card: what limitation and the deductions cut off the claim total (0 under half an agora)
     summary_cuts: dict[str, Decimal] = field(default_factory=dict)
     claim_items: ClaimItems = field(default_factory=ClaimItems)
+    minimum_wages: list[MinimumWageRow] = field(default_factory=list)  # the claim period, below the minimum

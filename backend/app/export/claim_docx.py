@@ -34,7 +34,6 @@ from typing import Any, Callable, Iterable
 from app.export import claim_split
 from app.export.claim_docx_periods import PeriodSections
 from app.export.claim_framework import FrameworkSections
-from app.modules.salary_conversion import get_minimum_wage
 from app.export import claim_layer8 as L8
 from app.export import claim_defendants
 from app.export import claim_wording as W, claim_wording_causes as WC, claim_wording_facts as WF
@@ -786,8 +785,7 @@ class Ctx:
 
     def monthly_hours(self) -> dict:
         """claim_summary.monthly_hours: the monthly averages, a partial month in proportion (16.12.2026)."""
-        from app.export.hours_sheet import monthly_hours_data
-        return monthly_hours_data(self.s, self.mfrac)
+        return self.cs.get("monthly_hours") or {}
 
     def claimed(self, rid: str) -> bool:
         r = self.per_right.get(rid)
@@ -1429,55 +1427,15 @@ class Builder(PeriodSections, FrameworkSections):
 
     def min_wage_table(self) -> None:
         c, dd = self.c, self.doc
-        pmrs = sorted(c.s.get("period_month_records") or [], key=lambda r: tuple(r["month"]))
-        # Only the months not barred by limitation (user, 10.12.2026)
-        win = next((w for w in (c.s.get("limitation_results") or {}).get("windows", [])
-                    if w.get("type_id") == "general"), None)
-        start = d(win.get("effective_window_start")) if win else None
-        if start:
-            pmrs = [r for r in pmrs if tuple(r["month"]) >= (start.year, start.month)]
-        if not any(r.get("minimum_applied") for r in pmrs):
+        # layer 8 (presentation_minwage): the claim period's months below the minimum, by legal value
+        rows_ = (c.s.get("presentation") or {}).get("minimum_wages") or []
+        if not rows_:
             # The salary was above the minimum in the claim period: no minimum-wage section (user, 10.12.2026)
             h, end = dd.starts("שכר מינימום ענפי"), dd.starts("תנאי עבודה")
             if h is not None and end is not None:
                 blocks = dd.blocks
                 dd.remove(*blocks[blocks.index(h):blocks.index(end)])
             return
-        # One row per run of consecutive months with the same legal minimum. The value is
-        # the law's full-time minimum for the month (the PMR value is scaled by job scope
-        # or by the hours of a day), each month once even when it has several PMRs, and a
-        # break in employment starts a new row.
-        groups: list[dict] = []
-        seen: set = set()
-        # rows: only the months the salary was below the minimum (user, 10.12.2026)
-        for r in (x for x in pmrs if x.get("minimum_applied")):
-            m = tuple(r["month"])
-            if m in seen:
-                continue
-            seen.add(m)
-            typ = "monthly" if r.get("minimum_wage_type") == "monthly" else "hourly"
-            if r.get("minimum_source") == "tariff" and r.get("tariff_monthly"):
-                # construction tariff (industry minimum, §18; an hour = 1/182, §19(b))
-                tm = float(r["tariff_monthly"])
-                key = (typ, tm if typ == "monthly" else tm / 182, int(r.get("tariff_grade") or 1))
-            elif r.get("minimum_source") == "cleaning" and r.get("industry_min_monthly"):
-                # cleaning industry minimum (cleaning-minimum-wage SKILL), only when above the national one
-                key = (typ, float(r["industry_min_monthly"]) if typ == "monthly"
-                       else float(r.get("industry_min_hourly") or 0), "cleaning")
-            elif r.get("minimum_source") == "youth" and r.get("minimum_youth_factor"):
-                # youth minimum (regs §4-§5א): % of the monthly minimum; an hour = 1/173
-                yf = float(r["minimum_youth_factor"])
-                mm = float(get_minimum_wage(date(m[0], m[1], 1), "monthly")) * yf
-                key = (typ, mm if typ == "monthly" else mm / 173, "youth")
-            else:
-                key = (typ, get_minimum_wage(date(m[0], m[1], 1), typ), None)
-            prev = groups[-1] if groups else None
-            consecutive = prev is not None and (
-                (prev["months"][-1][0] * 12 + prev["months"][-1][1]) + 1 == m[0] * 12 + m[1])
-            if prev and prev["key"] == key and consecutive:
-                prev["months"].append(m)
-            else:
-                groups.append({"key": key, "months": [m]})
         table = None
         for b in dd.blocks:
             if b.tag == q("tbl") and placeholder_runs(b, "תקופה"):
@@ -1496,25 +1454,22 @@ class Builder(PeriodSections, FrameworkSections):
             for t in table.iter(q("t")):
                 if t.text and "שכר מינימום ענפי" in t.text:
                     t.text = t.text.replace("שכר מינימום ענפי", "שכר מינימום")
-        if not groups:
-            return
         rows = [tr for tr in table.findall(q("tr")) if placeholder_runs(tr, "תקופה")]
         if not rows:
             return
         proto = rows[0]
         idx = list(table).index(proto)
-        unit = {"hourly": "לשעה", "daily": "ליום", "monthly": "לחודש"}
-        for k, g in enumerate(groups):
+        unit = {"hourly": "לשעה", "monthly": "לחודש"}
+        for k, g in enumerate(rows_):
             tr = copy.deepcopy(proto)
             _strip_ids(tr)
-            ms = g["months"]
-            fill(tr, "תקופה", f"{ym(ms[0])}-{ym(ms[-1])}" if len(ms) > 1 else ym(ms[0]))
-            fill(tr, "מס' חודשים", str(len(ms)))
-            typ, val, grade = g["key"]
-            fill(tr, "שכר מינימום יומי/שעתי", f"{money(float(val or 0))} ₪ {unit.get(typ or '', '')}".strip())
+            first, last, source = tuple(g["first"]), tuple(g["last"]), g["source"]
+            fill(tr, "תקופה", ym(first) if first == last else f"{ym(first)}-{ym(last)}")
+            fill(tr, "מס' חודשים", str(g["months"]))
+            fill(tr, "שכר מינימום יומי/שעתי", f"{money(float(g['value']))} ₪ {unit[g['unit']]}")
             fill(tr, "מקור נורמטיבי",
-                 "צו ההרחבה בענף הניקיון (שכר מינימום ענפי, סעיף 5)" if grade == "cleaning"
-                 else f"צו ההרחבה בענף הבנייה (שכר תעריפי, דרגה {grade})" if grade
+                 "צו ההרחבה בענף הניקיון (שכר מינימום ענפי, סעיף 5)" if source == "cleaning"
+                 else f"צו ההרחבה בענף הבנייה (שכר תעריפי, דרגה {g['grade']})" if source == "tariff"
                  else "חוק שכר מינימום, התשמ\"ז-1987")
             table.insert(idx + k, tr)
         table.remove(proto)
@@ -2282,7 +2237,6 @@ class Builder(PeriodSections, FrameworkSections):
     def days_per_week(self) -> tuple[float, bool] | None:
         """(work days a week by the pattern, averaged over the claim period; whether it is the
         same in every period). None when a pattern can't be read."""
-        c = self.c
         parts = []
         for b in self.tl.blocks:
             if b.text is None or b.text.days_num is None or b.start is None or b.end is None:

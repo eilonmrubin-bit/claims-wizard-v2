@@ -480,7 +480,6 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
         full += t["amount"]
         claim += t["amount"] * fr
     for y in rc["years"]:
-        ys, ye = d(y["year_start"]), d(y["year_end"])
         fr = year_share(y)
         part = y["partial_fraction"] if y.get("is_partial") and y.get("partial_fraction") is not None else 1.0
         base = (st and st.ref(int(y.get("seniority_years") or 0), 0, y["base_days"])) or repr(float(y["base_days"]))
