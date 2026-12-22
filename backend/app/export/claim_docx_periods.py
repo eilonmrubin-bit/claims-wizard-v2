@@ -28,7 +28,6 @@ OT_RATES = (("non_rest_ot_tier1_hours", "שעות בשיעור 125%"), ("non_res
             ("rest_window_ot_tier1_hours", "שעות נוספות ביום המנוחה בשיעור 175%"),
             ("rest_window_ot_tier2_hours", "שעות נוספות ביום המנוחה בשיעור 200%"))
 TAIL_START = W.ROUTINE
-MANY_OT_WEEKLY = 5.0
 BY_TABLE = "כמפורט בטבלה לעיל"
 
 
@@ -239,52 +238,28 @@ class PeriodSections:
             out.append(item)
         return out
 
+    def _hours_fact(self, key: str) -> float:
+        return float((((self.c.s.get("presentation") or {}).get("facts") or {}).get("hours") or {}).get(key) or 0)
+
     def has_overtime(self) -> bool:
         """Overtime "as a matter of routine" (user, 10.12.2026: the overtime sentence only when
-        the work pattern has overtime): at least half of the weeks worked have overtime hours.
-        A holiday eve's shorter day alone does not make it routine."""
-        if hasattr(self, "_has_ot"):
-            return self._has_ot
-        worked, ot = set(), set()
-        for sh in self.c.s.get("shifts") or []:
-            wk = sh.get("assigned_week")
-            worked.add(wk)
-            if float(sh.get("ot_tier1_hours") or 0) + float(sh.get("ot_tier2_hours") or 0) > 0:
-                ot.add(wk)
-        self._has_ot = bool(worked) and 2 * len(ot) >= len(worked)
-        return self._has_ot
+        the work pattern has overtime): at least half of the weeks worked have overtime hours
+        (layer 8 facts.hours). A holiday eve's shorter day alone does not make it routine."""
+        return self._hours_fact("routine_ot") > 0
 
     def tail_text(self) -> str:
         """The overtime sentence; "רבות" when the weeks worked average more than 5 overtime hours."""
-        worked: set = set()
-        hours = 0.0
-        for sh in self.c.s.get("shifts") or []:
-            worked.add(sh.get("assigned_week"))
-            hours += float(sh.get("ot_tier1_hours") or 0) + float(sh.get("ot_tier2_hours") or 0)
-        many = bool(worked) and hours / len(worked) > MANY_OT_WEEKLY + 1e-9
-        avgs = self.ot_averages()
-        return W.routine_overtime(many, avgs, self.wage_kind())
+        return W.routine_overtime(self._hours_fact("many_ot") > 0, self.ot_averages(), self.wage_kind())
 
     def ot_averages(self) -> str:
         """"בממוצע כ-121.4 שעות נוספות בחודש, מתוכן כ-50.67 שעות בשיעור 125%, כ-65.82 שעות בשיעור
         150% וכ-4.88 שעות נוספות ביום המנוחה בשיעור 200%" (user approved 21.12.2026). The same
-        average as the Excel's "ממוצע שעות חודשי" sheet: each month's hours × its share inside
-        the claim period, over the weight of the months that have overtime. Each rate the same way."""
+        average as the Excel's "ממוצע שעות חודשי" sheet; each rate's average from layer 8."""
         mh = self.c.monthly_hours()
         avg, weight = float(mh.get("avg_ot_hours") or 0), float(mh.get("ot_weight_total") or 0)
         if avg < 0.05 or weight <= 0:
             return ""
-        share = {tuple(r["month"]): float(r.get("claim_share") or 0) for r in mh.get("months") or []}
-        tot = {k: 0.0 for k, _ in OT_RATES}
-        for sh in self.c.s.get("shifts") or []:
-            day = sh.get("assigned_day")
-            if not day:
-                continue
-            day = day if isinstance(day, date) else date.fromisoformat(str(day)[:10])
-            f = share.get((day.year, day.month), 0.0)
-            for k in tot:
-                tot[k] += float(sh.get(k) or 0) * f
-        parts = [f"{approx(v / weight, 2)} {label}" for k, label in OT_RATES if (v := tot[k]) / weight >= 0.005]
+        parts = [f"{approx(v, 2)} {label}" for k, label in OT_RATES if (v := self._hours_fact(k)) >= 0.005]
         head = f"בממוצע {approx(avg, 1)} שעות נוספות בחודש"
         if len(parts) < 2:
             return head

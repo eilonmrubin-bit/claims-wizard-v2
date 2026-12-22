@@ -218,7 +218,8 @@ def compute_presentation(
         rp.claimed = summary.after_deductions
         out.rights[rid] = rp
     from .presentation_facts import compute_facts
-    out.facts = compute_facts(input, effective_periods or [], period_month_records or [], month_aggregates or [])
+    out.facts = compute_facts(input, effective_periods or [], period_month_records or [], month_aggregates or [],
+                              shifts or [], claim_summary.monthly_hours)
     _round_for_print(out)
     return out
 

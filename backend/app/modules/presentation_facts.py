@@ -10,7 +10,7 @@ from __future__ import annotations
 import calendar
 from dataclasses import asdict, is_dataclass
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from ..ssot import BlockFacts, Facts, SSOTInput, WageInputFacts
 
@@ -125,5 +125,39 @@ def blocks(inp: SSOTInput, effective_periods: list, pmrs: list, month_aggregates
     return out
 
 
-def compute_facts(inp: SSOTInput, effective_periods: list, pmrs: list, month_aggregates: list) -> Facts:
-    return Facts(wage_inputs=wage_inputs(pmrs), blocks=blocks(inp, effective_periods, pmrs, month_aggregates))
+OT_RATE_FIELDS = ("non_rest_ot_tier1_hours", "non_rest_ot_tier2_hours",
+                  "rest_window_ot_tier1_hours", "rest_window_ot_tier2_hours")
+MANY_OT_WEEKLY = Decimal(5)
+
+
+def hours_facts(shifts: list, monthly_hours) -> dict[str, Decimal]:
+    worked, ot = set(), set()
+    total = ZERO
+    for sh in shifts or []:
+        worked.add(sh.assigned_week)
+        h = (sh.ot_tier1_hours or ZERO) + (sh.ot_tier2_hours or ZERO)
+        total += h
+        if h > 0:
+            ot.add(sh.assigned_week)
+    out = {"routine_ot": Decimal(int(bool(worked) and 2 * len(ot) >= len(worked))),
+           "many_ot": Decimal(int(bool(worked) and total / len(worked) > MANY_OT_WEEKLY))}
+    weight = (monthly_hours.ot_weight_total if monthly_hours else None) or ZERO
+    if weight > 0:
+        share = {tuple(r.month): r.claim_share for r in monthly_hours.months}
+        tot = {k: ZERO for k in OT_RATE_FIELDS}
+        for sh in shifts or []:
+            day = sh.assigned_day
+            if day is None:
+                continue
+            f = share.get((day.year, day.month), ZERO)
+            for k in tot:
+                tot[k] += (getattr(sh, k, None) or ZERO) * f
+        # stated with 2 digits ("כ-50.67 שעות"): the exact average rounded half up, once, here
+        out.update({k: (v / weight).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) for k, v in tot.items()})
+    return out
+
+
+def compute_facts(inp: SSOTInput, effective_periods: list, pmrs: list, month_aggregates: list,
+                  shifts: list | None = None, monthly_hours=None) -> Facts:
+    return Facts(wage_inputs=wage_inputs(pmrs), blocks=blocks(inp, effective_periods, pmrs, month_aggregates),
+                 hours=hours_facts(shifts or [], monthly_hours))

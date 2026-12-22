@@ -100,6 +100,10 @@ class BlockFacts:
 class Facts:
     wage_inputs: list[WageInputFacts] = field(default_factory=list)
     blocks: list[BlockFacts] = field(default_factory=list)
+    # The overtime sentence of the facts chapter: "routine_ot" (1 when at least half the weeks
+    # worked have overtime), "many_ot" (1 when they average more than 5 overtime hours a week),
+    # and the monthly average of each rate's hours in the claim period (key = the shift field)
+    hours: dict[str, Decimal] = field(default_factory=dict)
 
 
 @dataclass
