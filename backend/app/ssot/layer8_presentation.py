@@ -21,6 +21,7 @@ class Factor:
     basis: str | None = None   # what the value is: "monthly", "last_salary" ...
     numerator: Decimal | None = None
     denominator: Decimal | None = None
+    shown: Decimal | None = None  # the value as printed: rounded half up to `places`
 
 
 @dataclass

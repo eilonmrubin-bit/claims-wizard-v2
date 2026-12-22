@@ -168,7 +168,8 @@ def _vacation_floor(y, wage: Factor) -> list[CalcLine] | None:
 # --------------------------------------------------------------------------------------- holidays
 
 def holidays_lines(hd: HolidaysResult, share: MonthShare, inp: SSOTInput) -> RightPresentation:
-    """One group per year with holidays in the claim period ("year:YYYY"): "days_value" lines per
+    """One group per year with holidays in the claim period ("year:YYYY"), and "dates:YYYY" (a
+    "holiday" line per holiday dated inside the period, for the table). Lines: "days_value" per
     daily wage (holidays valued by their month's wage, the election day by the year's claimed
     share), or one "days" line when they do not add up to the year. Group "temp". Facts:
     "considered" (holidays in the period, entitled or on a rest day), "fell" (on a rest day),
@@ -202,6 +203,9 @@ def holidays_lines(hd: HolidaysResult, share: MonthShare, inp: SSOTInput) -> Rig
             values.add(round(y.election_day_value or ZERO, 2))
         yt = sum((t.amount * share.period(month_start(t.month), month_end(t.month)) for t in y.temp_pay_months), ZERO)
         rp.groups.append(LineGroup(key=f"year:{yy}", lines=_holiday_year(y, hs, ef, amt - yt), total=amt - yt))
+        # the holidays dated inside the claim period, for the table of holidays
+        rp.groups.append(group(f"dates:{yy}", [CalcLine(key="holiday", start=x.gregorian_date, end=x.gregorian_date,
+                                                         amount=x.claim_amount or ZERO) for x in hs]))
         rp.facts[f"election_share:{yy}"] = ef
     t = _temp_line([t for y in hd.per_year for t in y.temp_pay_months], share)
     rp.groups.append(group("temp", [t] if t else []))

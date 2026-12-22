@@ -10,7 +10,7 @@ from ..ssot import PensionResult, SeveranceData, SSOTInput, TrainingFundData
 from ..ssot import CalcLine, Factor, RightPresentation
 from ..utils.pension_eligibility import FIRST_MONTHS_RATE
 from .pension import CLEANING_PENSION_ADDITIONS
-from .presentation import ZERO, MonthShare, exact_places, group, month_rows, month_start, months_lines
+from .presentation import ZERO, MonthShare, exact_places, shown, group, month_rows, month_start, months_lines
 
 PENSION_ADDITIONS = (  # cleaning order §9(b): (line key, the month's field, rate)
     ("recreation", "recreation_addition", CLEANING_PENSION_ADDITIONS["recreation"]),
@@ -124,7 +124,7 @@ def severance_lines(sv: SeveranceData, share: MonthShare, inp: SSOTInput) -> Rig
             yrs = w * rate
             lines.append(CalcLine(key="years", start=month_start(ms[0]), factors=[
                 Factor("salary", sal, 2, basis="last_salary"),
-                Factor("years", yrs, exact_places(yrs, round(float(sal), 2) * float(scope), amount)),
+                Factor("years", yrs, exact_places(yrs, shown(sal, 2) * scope, amount)),
                 Factor("scope", scope, 6)], amount=amount))
         return group(key, lines)
 
