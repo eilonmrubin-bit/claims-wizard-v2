@@ -1,4 +1,4 @@
-"""The "מקורות לגילום" sheet: right after "גילום נטו לברוטו" (user, 20.12.2026).
+"""The "מקורות לגילום" sheet: after "גילום נטו לברוטו" (user, 20.12.2026) and "תחשיב שכר" (22.12.2026).
 
 The case's normative sources, numbered for the affidavits (user, 21.12.2026): a list first, then
 every source under its number (1א, 1ב...: a number per group, letters by publication date) with its
@@ -205,7 +205,7 @@ def build_sources_sheet(wb, ctx: Ctx, rows, docs: list[Doc]) -> None:
         if v["residency"] == "resident":
             values.append(f"דמי ביטוח בריאות: {pct(v['health'][0])} עד התקרה, {pct(v['health'][1])} מעליה{ni}.")
         if not tax:
-            values.append(f"לשנת המס {y} לא נמצא באתר רשות המסים לוח ניכויים; הערכים שלעיל הם הערכים שפורסמו "
+            values.append(f"לשנת המס {y} לא צורף לוח ניכויים של רשות המסים; הערכים שלעיל הם הערכים שפורסמו "
                           "לשנה זו.")
         for line in values:
             _text(ws, r, "•  " + line, F_BODY, _lines_height(line))

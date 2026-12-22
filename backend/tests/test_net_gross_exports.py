@@ -112,9 +112,10 @@ class TestExcelSheet:
         assert any(t.startswith("i.  שכר הנטו החודשי של התובע חושב לפי שכרו היומי נטו") and "× 52 שבועות ÷ 12 חודשים" in t
                    for t in texts)
         assert any(t.startswith("ii.  בסיס הגילום הוא שכר הנטו ששולם לתובע בפועל") for t in texts)
-        for line in ('v.  מעמד התובע לעניין ביטוח לאומי (להלן: ב"ל) – תושב חוץ;',
-                     "vii.  לצרכי החישוב חולק שיעור המס שהתקבל ב-12."):
+        for line in ('v.  מעמד התובע לעניין ביטוח לאומי (להלן: ב"ל) – תושב זר;',):
             assert line in texts
+        # the division by 12 is a step of the method in item א, with its source, not an assumption (user, 22.12.2026)
+        assert "והמס המתקבל מחולק ב-12" in joined and not any(t.startswith("vii.") for t in texts)
         # credit points worded per case (user, 21.12.2026): a foreign worker with 0 points → reg. 3(ד)
         assert any(t.startswith("vi.  נקודות זיכוי – ללא: התובע עובד זר") and "תקנה 3(ד)" in t for t in texts)
         # the employee pension share and its credit in one item (user, 21.12.2026)
@@ -336,7 +337,7 @@ class TestSourcesNumbering:
         texts = [c.value for row in wb["גילום נטו לברוטו"].iter_rows() for c in row if isinstance(c.value, str)]
         assert any(t.startswith("[1]") and "מקורות 1א" in t for t in texts)
         assert any(t.startswith("[2]") and "מקורות 1א–1ד" in t for t in texts)  # a run of sources as a range
-        assert any(t.startswith("[3]") and "בלשונית \"מקורות לגילום\"" in t and "2א" in t for t in texts)
+        assert any(t.startswith("[3]") and "בגיליון \"מקורות לגילום\"" in t and "2א" in t for t in texts)
         # only this case's notes: a non-resident without the pension share has no health / pension notes
         notes = [t for t in texts if t.startswith("[")]
         assert len(notes) == 3 and not any("ביטוח בריאות ממלכתי" in t or "45א" in t for t in notes)

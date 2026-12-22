@@ -418,3 +418,46 @@ def test_pension_wage_ceiling_matches_and_noted():
     assert resp.status_code == 200
     texts = [str(c.value) for row in wb["פנסיה"].iter_rows() for c in row if c.value]
     assert any("השכר הממוצע במשק" in t for t in texts)
+
+
+class TestCourtReady:
+    """User, 22.12.2026: the file is served to the court and the other side. No word about the program
+    or its form, the gross-up before the salary built on it, no Excel warning marks."""
+
+    PROGRAM_WORDS = ("שהוזן", "הוזן", "בתוכנה", "אשף התביעות", "לחיצה על", "נבחר", "vii.")
+
+    @staticmethod
+    def _cases():
+        from tests.qa_cases import make_case
+        from tests.test_claim_consistency import _calc
+        ssots = [_calc(make_case(i)) for i in range(18)]  # every industry twice, net and gross wages
+        return [s for s in ssots if s]
+
+    def test_no_program_words(self):
+        from app.export.excel_appendix import build_appendix
+        for ssot in self._cases():
+            for kind in ("appendix", "detailed"):
+                wb = load_workbook(io.BytesIO(build_appendix(ssot, kind=kind)[0]))
+                assert not wb.properties.creator
+                texts = [c.value for ws in wb for row in ws.iter_rows() for c in row if isinstance(c.value, str)]
+                assert not [t for t in texts if any(w in t for w in self.PROGRAM_WORDS)]
+
+    def test_gross_up_before_salary(self):
+        from app.export.excel_appendix import build_appendix
+        seen = 0
+        for ssot in self._cases():
+            wb = load_workbook(io.BytesIO(build_appendix(ssot)[0]))
+            if "גילום נטו לברוטו" not in wb.sheetnames:
+                continue
+            seen += 1
+            assert wb.sheetnames[:4] == ["סיכום", "גילום נטו לברוטו", "תחשיב שכר", "מקורות לגילום"]
+            heads = [c.value for c in wb["תחשיב שכר"][5]]
+            assert "השכר ששולם" in heads and "השכר ברוטו (₪)" in heads
+        assert seen
+
+    def test_no_warning_triangles(self):
+        import zipfile
+        from app.export.excel_appendix import build_appendix
+        with zipfile.ZipFile(io.BytesIO(build_appendix(self._cases()[0])[0])) as z:
+            sheets = [z.read(n) for n in z.namelist() if n.startswith("xl/worksheets/sheet")]
+        assert sheets and all(s.count(b"<ignoredErrors>") == 1 for s in sheets)

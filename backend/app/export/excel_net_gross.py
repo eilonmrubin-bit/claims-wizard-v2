@@ -1,6 +1,6 @@
 """The "גילום נטו לברוטו" sheet of the Excel files (user decisions 13.12.2026).
 
-Right after "תחשיב שכר", only when a net wage was entered. A reproducible accounting
+Right after "סיכום" and before "תחשיב שכר" (user, 22.12.2026), only when a net wage was entered. A reproducible accounting
 calculation: the worker's data and the assumptions, a summary table, and for every period in
 which the wage and the tax data did not change a block of Excel formulas from the gross to the
 net (reg. 3(a) + First Schedule: the month × 12, the tax of each bracket, credit points, ÷ 12; national insurance;
@@ -40,11 +40,11 @@ KIND = {"hourly": "שעתי", "daily": "יומי", "monthly": "חודשי", "per
 NOTE_COL = 7  # the explanations, outside the table (user, 20.12.2026)
 
 
-# The calculation rules, in the user's own wording (15.12.2026); the case's data fill items i, vi-viii
+# The calculation rules, in the user's own wording (15.12.2026); the case's data fill items i, v, vi
 RULES_HEAD = "הנחות וכללי העבודה באמצעותם בוצע התחשיב:"
 RULE_A = ("ביצוע גילום המס ממשכורת התובע חושב לפי תקנה 3(א) לתקנות מס הכנסה (ניכוי ממשכורת ומשכר עבודה), "
-          "התשנ\"ג-1993, ותוספת א' לתקנות. לפי שיטה זו, משכורת החודש מוכפלת ב-12, והמס מחושב לפי סעיפים 121 "
-          "ו-121ב לפקודת מס הכנסה (מדרגות המס של שנת המס).")  # a new sentence, not a colon (user, 21.12.2026)
+          "התשנ\"ג-1993, ותוספת א' לתקנות. לפי שיטה זו, משכורת החודש מוכפלת ב-12, המס השנתי מחושב לפי "
+          "סעיפים 121 ו-121ב לפקודת מס הכנסה (מדרגות המס של שנת המס), והמס המתקבל מחולק ב-12, וזהו המס לחודש.")  # a new sentence, not a colon (user, 21.12.2026)
 RULE_B = ("כאשר גילום השכר העביר את השכר למדרגת מס נוספת, חושב המס לכל מדרגה בנפרד (ראו: נ' רטנר וי' רטנר "
           "מיסוי שכר – מס הכנסה וביטוח לאומי (2026), פרק 15: גילום מס).")
 UNIT_WORDS = {"hourly": "שעות עבודה", "daily": "ימי עבודה", "per_shift": "משמרות"}
@@ -183,16 +183,16 @@ def base_item(ot: tuple[bool, bool]) -> str:
                  f"במועד {what[2]}.")
     rights = "גם יתר הזכויות" if premium or full else "הזכויות הנתבעות"
     return (text + f" {rights} (כגון פיצויי פיטורים, חופשה והבראה) נתבעות בערכי ברוטו ואינן נכללות "
-            "בבסיס הגילום (הפסיקה בעניין זה מפורטת בלשונית \"מקורות לגילום\");")
+            "בבסיס הגילום (הפסיקה בעניין זה מפורטת בגיליון \"מקורות לגילום\");")
 
 
 def assumption_items(rows, personal: dict, ot: tuple[bool, bool] = (False, False),
                      female: bool = False) -> list[str]:
-    """Items i-x of rule ג, in the user's wording; i and vii-ix from the case. Item ii: the base is
+    """Items i-vi of rule ג, in the user's wording; i, v and vi from the case. Item ii: the base is
     the net actually paid, claimed rights stay out (user, 20.12.2026; the rulings are in the
     sources tab, never in this sheet)."""
     pension = any(r.employee_pension_rate > 0 for r in rows)
-    return [
+    items = [
         basis_sentence(rows),
         base_item(ot),
         # the employee pension share only with fictitious payslips (user, 20.12.2026)
@@ -208,14 +208,15 @@ def assumption_items(rows, personal: dict, ot: tuple[bool, bool] = (False, False
         f"מעמד התובע לעניין ביטוח לאומי – {RESIDENCY.get(rows[0].residency, '')};",
         # per case, with the regulation that gives the points (user, 21.12.2026)
         credit_points_item(rows, personal, female),
-        "לצרכי החישוב חולק שיעור המס שהתקבל ב-12.",
     ]
+    items[-1] = items[-1].rstrip(";.") + "."  # the list ends with a full stop
+    return items
 
 
 DATA_SOURCES = (
     "מקור הנתונים: מדרגות המס ושווי נקודת זיכוי – חוברות הניכויים של רשות המסים לכל שנת מס; שיעורי דמי ביטוח "
     "לאומי ודמי ביטוח בריאות ותקרת ההכנסה המופחתת – אגרות וחוזרי המוסד לביטוח לאומי למעסיקים לכל שנה. העתקי "
-    "העמודים הרלוונטיים ונוסח הוראות החיקוק – בלשונית \"מקורות לגילום\"."
+    "העמודים הרלוונטיים ונוסח הוראות החיקוק – בגיליון \"מקורות לגילום\"."
 )
 
 
@@ -424,15 +425,17 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
         for b in t.bands:
             rng = f"מעל {b.low:,.0f}" if b.high is None else f"{b.low:,.0f} עד {b.high:,.0f}"
-            health = pct(b.health) if b.health else "אין"
-            vals = (rng, pct(b.tax), pct(b.ni), health) + ((pct(b.pension),) if t.pension else ())
-            # every band shown is one the wage passes through (pale); the top one, where the
-            # wage ends, darker and bold (user, 20.12.2026)
+            vals = (rng, b.tax, b.ni, b.health or "אין") + ((b.pension,) if t.pension else ())
+            # the band where the wage ends has a pale fill only: bold on gold read as a total (user, 22.12.2026)
             def band_style(c, k, top=b.plaintiff):
-                c.font = F_BOLD if top else F_BODY
+                c.font = F_BODY
                 c.border = B_CELL
                 c.alignment = A_CENTER
-                c.fill = FILL_FINAL if top else FILL_TOTAL
+                if top:
+                    c.fill = FILL_TOTAL
+                if isinstance(c.value, float):  # a real percentage, not text, with the digits it has
+                    digits = pct(c.value).rstrip("%").partition(".")[2]
+                    c.number_format = "0" + ("." + "0" * len(digits) if digits else "") + "%"
             _table_row(ws, r, vals, band_style)
             r += 1
         r += 1
@@ -450,7 +453,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         seg = row.segment
         y = row.tax_year
         # Every row gets a letter, and the notes cite rows by letter (user, 20.12.2026)
-        src_tax = f"מדרגות המס {y} – רשות המסים, לשונית \"{SOURCES_SHEET}\" {R['tax']}"
+        src_tax = f"מדרגות המס {y} – רשות המסים, גיליון \"{SOURCES_SHEET}\" {R['tax']}"
         src_ni = (f"שיעורים ותקרה {y} – המוסד לביטוח לאומי; {RESIDENCY.get(row.residency, '')} – הנחה v לעיל")
         src = {"paid": "נתוני התובע; הנחה i לעיל", "tax": src_tax,
                "points": f"{R['points']}; שווי נקודה {y} – רשות המסים; מספר הנקודות – הנחה vi לעיל",
