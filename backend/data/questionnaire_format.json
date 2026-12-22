@@ -35,7 +35,7 @@
     {"id": "long_break_details", "type": "text", "he": "תקופת ההפסקה"}
   ]},
   {"id": "hours", "he": "ימים ושעות", "questions": [
-    {"id": "work_days", "type": "days", "he": "ימי העבודה בשבוע", "required": true},
+    {"id": "work_days", "type": "days", "he": "ימי עבודה שבועיים", "required": true},
     {"id": "start_time", "type": "time", "he": "שעת תחילת יום העבודה", "required": true},
     {"id": "end_time", "type": "time", "he": "שעת סיום יום העבודה", "required": true},
     {"id": "friday_different", "type": "yesno", "he": "שעות שונות בשישי"},
