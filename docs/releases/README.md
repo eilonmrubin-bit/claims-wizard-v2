@@ -2,15 +2,13 @@
 
 ## מספור
 
-מספר גרסה אחד לכל התוכנה, בפורמט `X.Y.Z` (ראו "גרסאות" ב-`docs/skills/claims-wizard-spec/SKILL.md`).
-המספר נמצא ב-`backend/app/__init__.py` (`__version__`), ומשוכפל ב-`backend/pyproject.toml` וב-`frontend/package.json`.
-כל עוד X הוא 0 — התוכנה בבטא ("גרסה 0.10.0 (בטא)"). ההשקה הרשמית: 1.0.0.
+הכללים (איזה חלק במספר עולה, איך כותבים הערות גרסה ומה נדרש לפני פרסום): `docs/skills/releases/SKILL.md`.
 
 ## הוצאת גרסה
 
 0. בדיקה משפטית ממוקדת מול נבו של מה שהגרסה משנה, ודוח ב-`docs/legal-review/reports/vX.Y.Z.md` (הנוהל: "בדיקה משפטית מול נבו" ב-`docs/skills/claims-wizard-spec/SKILL.md`). שינוי משפטי שלא אושר ע"י המשתמש לא נכנס לגרסה.
-1. מעלים את מספר הגרסה בשלושת הקבצים.
-2. כותבים את `docs/releases/vX.Y.Z.md`: מה השתנה, בעברית פשוטה. הטקסט מוצג למשתמשים בפס העדכון.
+1. מעלים את מספר הגרסה ב-`backend/app/__init__.py`, ב-`backend/pyproject.toml`, ב-`frontend/package.json` וב-`frontend/package-lock.json` (בשני מקומות).
+2. עוברים על `docs/releases/vX.Y.Z.md`, שנכתב במהלך העבודה: מאחדים כפילויות ומסדרים. הטקסט מוצג למשתמשים בפס העדכון.
 3. ממזגים ל-main ודוחפים תג `vX.Y.Z` על main. בלי גיט: ב-GitHub, Actions ← release ← "Run workflow" (על main). התג נוצר לפי מספר הגרסה.
 4. GitHub Actions (`.github/workflows/release.yml`) מריץ את הבדיקות, בונה את `ClaimsWizard.exe` על Windows ומפרסם אותו בעמוד ה-Releases.
 
