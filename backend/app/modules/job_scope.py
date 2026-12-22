@@ -39,6 +39,25 @@ def _day_pattern_hours(dr: DailyRecord) -> Decimal:
     return max(gross - breaks, Decimal("0"))
 
 
+def _own_week_hours(ep: EffectivePeriod) -> Decimal | None:
+    """Net hours of the week a weekly pattern defines; None for a cyclic / statistical pattern
+    (translated to dates, with no weekly definition)."""
+    per_day = ep.pattern_per_day or {}
+    if not ep.pattern_default_shifts and not any(d.shifts for d in per_day.values()):
+        return None
+    total = Decimal("0")
+    for dow in ep.pattern_work_days:
+        day = per_day.get(dow)
+        # A day with no shifts of its own has the default ones, as in the daily records (weaver)
+        own = day if day and day.shifts else None
+        shifts = own.shifts if own else ep.pattern_default_shifts
+        breaks = (own.breaks or []) if own else ep.pattern_default_breaks
+        net = sum((_hours(t.start_time, t.end_time) for t in shifts), Decimal("0"))
+        net -= sum((_hours(t.start_time, t.end_time) for t in breaks), Decimal("0"))
+        total += max(net, Decimal("0"))
+    return total
+
+
 def compute_pattern_scopes(
     daily_records: list[DailyRecord],
     effective_periods: list[EffectivePeriod],
@@ -47,8 +66,9 @@ def compute_pattern_scopes(
     """Per work pattern: (average weekly pattern hours, scope = min(1, weekly ÷ full week)).
 
     Weekly hours = average pattern hours of the pattern's whole calendar weeks (Sunday–Saturday),
-    so cyclic and statistical patterns are averaged over their whole span. A pattern shorter than
-    one whole week falls back to its hours ÷ (its calendar days ÷ 7).
+    so cyclic and statistical patterns are averaged over their whole span. A pattern with
+    no whole week in it: the week it defines; a cyclic / statistical one, which defines none, its
+    hours ÷ (its calendar days ÷ 7).
     """
     pattern_of_ep = {ep.id: ep.work_pattern_id for ep in effective_periods}
     hours: dict[str, Decimal] = {}
@@ -75,10 +95,13 @@ def compute_pattern_scopes(
             full_hours[pid] = full_hours.get(pid, Decimal("0")) + week_hours[(pid, _sunday)]
             full_weeks[pid] = full_weeks.get(pid, 0) + 1
 
+    own_week = {ep.work_pattern_id: _own_week_hours(ep) for ep in effective_periods}
     result = {}
     for pid, n in days.items():
         if full_weeks.get(pid):
             weekly = full_hours[pid] / Decimal(full_weeks[pid])
+        elif own_week.get(pid) is not None:
+            weekly = own_week[pid]
         else:
             weekly = hours[pid] / (Decimal(n) / Decimal("7")) if n else Decimal("0")
         scope = min(weekly / full_time_weekly_hours, Decimal("1")) if full_time_weekly_hours > 0 else Decimal("0")
