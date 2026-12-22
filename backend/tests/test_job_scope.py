@@ -2,8 +2,13 @@
 from datetime import date, time, timedelta
 from decimal import Decimal
 
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
 from app.modules.job_scope import compute_pattern_scopes, run_job_scope
 from app.ssot import DailyRecord, EffectivePeriod, MonthAggregate, TimeRange
+from tests.qa_cases import REGRESSION_CASES
 
 
 def _ep(ep_id, pattern_id):
@@ -95,3 +100,40 @@ def test_8_holiday_keeps_scope():
     recs = _records(*YEAR, "ep1", SUN_THU, 8.4, holidays=hol)
     ma, _ = _scope(recs, [_ep("ep1", "p1")], (2024, 4))
     assert ma.job_scope == Decimal("1")
+
+
+def _weekly_ep(ep_id="ep1", pattern_id="p1"):
+    return EffectivePeriod(id=ep_id, start=YEAR[0], end=YEAR[1], work_pattern_id=pattern_id,
+                           pattern_work_days=[0, 1, 2, 3, 4],
+                           pattern_default_shifts=[TimeRange(start_time=time(8), end_time=time(12, 12))])
+
+
+def test_9_weekly_pattern_without_a_whole_week():
+    recs = _records(date(2024, 6, 2), date(2024, 6, 6), "ep1", SUN_THU, 4.2)
+    ma, scopes = _scope(recs, [_weekly_ep()], (2024, 6))
+    assert scopes["p1"] == (Decimal("21"), Decimal("0.5"))
+    assert ma.job_scope == Decimal("2.5") / Decimal("30")
+
+
+def test_cyclic_pattern_without_a_whole_week_is_by_its_days():
+    recs = _records(date(2024, 6, 2), date(2024, 6, 6), "ep1", SUN_THU, 4.2)
+    _, scopes = _scope(recs, [_ep("ep1", "p1")], (2024, 6))
+    assert abs(scopes["p1"][0] - Decimal("29.4")) < Decimal("0.0001")
+
+
+SHORT = [c for c in REGRESSION_CASES if c["case_metadata"]["case_name"].startswith("short pattern")]
+
+
+@pytest.mark.parametrize("case", SHORT, ids=lambda c: c["case_metadata"]["case_name"])
+def test_a_short_pattern_keeps_the_scope(case):
+    """The same 21 weekly hours all along: every month is half-time by its employed days, one hourly
+    wage, and no wage completion."""
+    r = TestClient(app).post("/calculate", json=case)
+    assert r.status_code == 200, r.text[:300]
+    s = r.json()["ssot"]
+    for m in s["month_aggregates"]:
+        assert m["pattern_weekly_hours"] == pytest.approx(21)
+        assert m["job_scope"] == pytest.approx(0.5 * m["employed_days"] / m["days_in_month"])
+    assert len({round(p["salary_hourly"], 6) for p in s["period_month_records"]}) == 1
+    completion = [float(p["full_amount"]) for p in s["claim_summary"]["per_right"] if p["right_id"] == "salary_completion"]
+    assert sum(completion) == 0
