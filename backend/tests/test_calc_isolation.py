@@ -10,12 +10,13 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent / "app"
 
-GUARDED = [APP / "pipeline.py", APP / "ssot.py", *sorted((APP / "modules").rglob("*.py")),
+GUARDED = [APP / "pipeline.py", *sorted((APP / "ssot").rglob("*.py")), *sorted((APP / "modules").rglob("*.py")),
            *sorted((APP / "ssot_io").rglob("*.py")),
            *sorted((APP / "export").rglob("*.py"))]
 
 FORBIDDEN = ("hub", "questionnaire_import", "questionnaire_inbox", "questionnaire_format",
-             "questionnaire_summary", "questionnaire_sync", "questionnaire_waiting",
+             "questionnaire_summary", "questionnaire_sync", "questionnaire_waiting", "questionnaire_status",
+             "questionnaire_answer",
              "case_sync", "case_folder", "case_folder_api", "case_transfer", "case_locks",
              "updates", "source_backup", "preferences", "api", "main")
 

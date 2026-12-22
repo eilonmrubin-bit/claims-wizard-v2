@@ -19,7 +19,7 @@ from .questionnaire_import import build_input
 from .questionnaire_inbox import InboxError, read_data
 from .questionnaire_summary import _answer
 
-_KEEP = ("q", "lang", "staff", "at", "a", "missing", "handover")
+_KEEP = ("q", "lang", "staff", "at", "a", "missing", "handover", "sleep")
 
 
 def snapshot(data: dict[str, Any], file: str | None = None) -> dict[str, Any]:
@@ -111,7 +111,7 @@ def apply(case_id: str, file: str, accept: list[str]) -> dict[str, Any]:
         else:
             merged.pop(qid, None)
     after = {**base, "a": merged, "missing": data.get("missing") or [], "at": data.get("at"),
-             "handover": data.get("handover")}
+             "handover": data.get("handover"), "sleep": data.get("sleep")}
     before_input, after_input = build_input(base), build_input(after)
     updated = copy.deepcopy(current)
     for path, value in _leaves({k: v for k, v in before_input.items() if k != "intake"},
@@ -123,6 +123,9 @@ def apply(case_id: str, file: str, accept: list[str]) -> dict[str, Any]:
         f for f in (after_input.get("intake") or {}).get("flags") or [] if f.get("text") not in known]
     new_snap = snapshot(after, snap.get("file") or file)
     new_snap["seen"] = copy.deepcopy(new)
+    answered = {q: v for q, v in (snap.get("answered") or {}).items() if q not in accept}
+    if answered:                                 # entered by the lawyer (questionnaire_answer.py)
+        new_snap["answered"] = answered
     if "imported_at" in snap:
         new_snap["imported_at"] = snap["imported_at"]
     new_snap["updated_at"] = date.today().isoformat()

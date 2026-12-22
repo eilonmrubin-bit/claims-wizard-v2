@@ -12,7 +12,7 @@ export type SeniorityUnit = 'months' | 'years';
 
 export type ViewMode = 'home' | 'list' | 'editor';
 /** Inside the editor: the input form or the results screen */
-export type EditorView = 'form' | 'results';
+export type EditorView = 'form' | 'questionnaire' | 'results';
 
 export type AutoSave = ReturnType<typeof useAutoSave>;
 

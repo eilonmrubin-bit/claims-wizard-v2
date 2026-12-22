@@ -24,7 +24,11 @@ function Section({ title, empty, children }: { title: string; empty: string; chi
 const Topic = ({ topic }: { topic?: string }) =>
   topic ? <b>{topicLabel(topic)}: </b> : null;
 
-export default function IntakeTab({ intake }: { intake: unknown }) {
+export default function IntakeTab({ intake, status }: {
+  intake: unknown;
+  /** The questionnaire status panel, for a client opened from the questionnaire */
+  status?: ReactNode;
+}) {
   const data = readIntake(intake);
   if (!data) return null;
   const collected = data.collected_at ? formatDate(data.collected_at.slice(0, 10)) : null;
@@ -41,6 +45,8 @@ export default function IntakeTab({ intake }: { intake: unknown }) {
           {collected && <>תאריך האיסוף: {collected}</>}
         </p>
       )}
+
+      {status}
 
       <Section title="דגלים" empty="אין דגלים.">
         {data.flags.map((f, i) => {
