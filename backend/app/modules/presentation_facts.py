@@ -37,6 +37,25 @@ def _weighted(recs: list, value) -> Decimal:
     return sum((value(r) * (r.work_days_count or 0) for r in recs), ZERO) / w
 
 
+def _salary_paragraph_facts(f: WageInputFacts, rel: list) -> None:
+    ratio = lambda r: r.net_to_gross_ratio or Decimal(1)
+    f.by_year = len({_q(ratio(r), 9) for r in rel}) > 1
+    base = ratio(min(rel, key=lambda r: tuple(r.month))) if f.by_year else None
+    norm = (lambda r, x: x / ratio(r) * base) if f.by_year else (lambda r, x: x)
+    f.one_wage = (len({_q(norm(r, r.salary_hourly), 6) for r in rel}) == 1
+                  and len({_q(r.salary_daily / r.salary_hourly, 6) for r in rel}) == 1)
+    r0 = rel[0]
+    f.gross_hourly, f.gross_daily = norm(r0, r0.salary_hourly), norm(r0, r0.salary_daily)
+    f.gross_monthly, effective = norm(r0, r0.salary_monthly), norm(r0, r0.effective_amount or ZERO)
+    f.month_hours = f.gross_monthly / f.gross_hourly
+    f.day_length = f.gross_daily / f.gross_hourly
+    per_shift = f.input_type == "per_shift"
+    f.unit_hours = effective / f.gross_hourly if per_shift else f.gross_daily / f.gross_hourly
+    if f.input_type == "monthly" and f.gross_monthly:
+        f.job_scope = effective / f.gross_monthly
+    f.net_hourly = f.amount / f.unit_hours if f.unit_hours else ZERO
+
+
 def wage_inputs(pmrs: list) -> list[WageInputFacts]:
     groups: dict[tuple, list] = {}
     for r in pmrs:
@@ -49,6 +68,8 @@ def wage_inputs(pmrs: list) -> list[WageInputFacts]:
         hourly = {_q(r.salary_hourly, 4) for r in rel}
         if len(hours) == 1 and len(hourly) == 1:
             f.day_hours, f.hourly = hours.pop(), hourly.pop()
+        if rel:
+            _salary_paragraph_facts(f, rel)
         out.append(f)
     return out
 

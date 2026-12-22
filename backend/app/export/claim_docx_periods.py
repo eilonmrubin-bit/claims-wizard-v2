@@ -175,7 +175,7 @@ class PeriodSections:
             return None
         b = runs[0].blocks[0]
         return salary_section(b.tier, self._tier_records(b.tier), b.pattern, tl.sources,
-                              self.c.letters.get("net_gross"))
+                              self.c.letters.get("net_gross"), self._wage_input(b.tier))
 
     def salary_text(self) -> str | None:
         tl = self.tl

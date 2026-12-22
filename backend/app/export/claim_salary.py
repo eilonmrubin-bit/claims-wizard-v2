@@ -96,7 +96,7 @@ def full_day_clause(day_h: float) -> str:
 
 
 def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict,
-                   gross_up_letter: str | None = None) -> SalarySection | None:
+                   gross_up_letter: str | None = None, facts: dict | None = None) -> SalarySection | None:
     typ = tier.get("type")
     if typ not in ("daily", "per_shift", "hourly", "monthly"):
         return None
@@ -111,30 +111,20 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
     THEN = "משכך, " if is_fixed(rel) else "לפיכך, "
 
     fixed = is_fixed(rel)
-    ratios = {round(float(r.get("net_to_gross_ratio") or 1), 9) for r in rel}
-    by_year = len(ratios) > 1
-    if by_year:
-        r_min = min(rel, key=lambda r: tuple(r["month"]))
-        base = float(r_min.get("net_to_gross_ratio") or 1)
-        rel = [{**r, "salary_hourly": float(r["salary_hourly"]) / float(r.get("net_to_gross_ratio") or 1) * base,
-                "salary_daily": float(r["salary_daily"]) / float(r.get("net_to_gross_ratio") or 1) * base,
-                "salary_monthly": float(r["salary_monthly"]) / float(r.get("net_to_gross_ratio") or 1) * base,
-                "effective_amount": float(r.get("effective_amount") or 0) / float(r.get("net_to_gross_ratio") or 1) * base}
-               for r in rel]
-    hourly_set = {round(float(r["salary_hourly"]), 6) for r in rel}
-    day_set = {round(float(r["salary_daily"]) / float(r["salary_hourly"]), 6) for r in rel}
-    if len(hourly_set) != 1 or len(day_set) != 1:
+    f = facts or {}  # layer 8 WageInputFacts (presentation_facts)
+    by_year = bool(f.get("by_year"))
+    if not f.get("one_wage"):
         return None
     lengths = day_lengths(pattern, sources)
     if not lengths:
         return None
     r0 = rel[0]
-    hourly = float(r0["salary_hourly"])
-    daily = float(r0["salary_daily"])
-    monthly = float(r0["salary_monthly"])
-    effective = float(r0.get("effective_amount") or 0)
-    base_hours = monthly / hourly
-    day_h = daily / hourly
+    hourly = float(f["gross_hourly"])
+    daily = float(f["gross_daily"])
+    monthly = float(f["gross_monthly"])
+    base_hours = float(f["month_hours"])
+    day_h = float(f["day_length"])
+    net_hourly = float(f.get("net_hourly") or 0)
     covers = r0.get("daily_pay_covers_hours")
     if typ in ("daily", "per_shift") and covers is not None and day_h >= float(covers) - 0.005 \
             and max(lengths) > float(covers) + 0.005:
@@ -154,8 +144,8 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
     n = " נטו" if net else ""
     glob = " גלובלי" if tier.get("is_global") and typ in ("daily", "per_shift") else ""
     amt = float(tier.get("amount") or 0)
-    scope = effective / monthly if typ == "monthly" and monthly else 1.0
-    shift_h = effective / hourly if typ == "per_shift" else None
+    scope = float(f.get("job_scope") or 1) if typ == "monthly" else 1.0
+    shift_h = float(f["unit_hours"]) if typ == "per_shift" else None
     h = f"כ-{num(day_h)}" if by_average else num(day_h)
 
     # The gross values: hourly, daily, monthly
@@ -194,13 +184,12 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         # (user, 16.12.2026)
         before = [first]
         if typ in ("daily", "per_shift"):
-            unit_h = shift_h if typ == "per_shift" else day_h
             if net and by_year:
-                before += [f"{NET_TO_GROSS}.", f"{THEN}עמד {W.HOURLY_WAGE} על {money3(amt / unit_h)} ₪ נטו "
+                before += [f"{NET_TO_GROSS}.", f"{THEN}עמד {W.HOURLY_WAGE} על {money3(net_hourly)} ₪ נטו "
                               f"לשעה, ו{W.WAGE_GROSS} בכל שנת מס {GROSS_UP_REF}."]
             elif net:
                 before += [f"{NET_TO_GROSS}.", THEN + _all_values(
-                    f"עמד {W.HOURLY_WAGE} על {money3(amt / unit_h)} ₪ נטו לשעה",
+                    f"עמד {W.HOURLY_WAGE} על {money3(net_hourly)} ₪ נטו לשעה",
                     _gross_values(hourly, daily, monthly, base_hours, scope, typ, day_basis)) + "."]
             else:
                 before.append("משכך, " + _join(
@@ -235,14 +224,13 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         clause = f"על בסיס {W.MAIN_PATTERN} (קרי, משמרת בהיקף של {num(shift_h)} שעות)"
     else:
         clause = f"על בסיס {W.MAIN_PATTERN} (קרי, עבודה בהיקף של {h} שעות ביום)"
-    unit_h = shift_h if typ == "per_shift" else day_h
     if net:
         # User's wording (12.12.2026, Yasser): the basis, then ONE sentence with the net hourly
         # wage and the gross values; only the gross values are emphasised
         basis = (f"{W.CLAIM_BASIS} על ערכי ברוטו {W.TO_GROSS_FIXED} "
                  f"הוספת 12% משכר זה וכן {clause}." if fixed else
                  net_with_basis(clause, records, gross_up_letter))
-        lead_net = ([f"עמד {W.HOURLY_WAGE} על {money3(amt / unit_h)} ₪ נטו לשעה"]
+        lead_net = ([f"עמד {W.HOURLY_WAGE} על {money3(net_hourly)} ₪ נטו לשעה"]
                     if typ in ("daily", "per_shift") else [])
         if by_year:
             if lead_net:

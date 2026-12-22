@@ -60,8 +60,20 @@ class WageInputFacts:
     the facts chapter states it once (presentation/SKILL.md §facts)."""
     input_type: str = ""
     amount: Decimal = Decimal(0)
-    day_hours: Decimal | None = None          # gross daily ÷ gross hourly, when one value
-    hourly: Decimal | None = None             # gross hourly, when one value
+    day_hours: Decimal | None = None          # gross daily ÷ gross hourly, when one value (4 digits)
+    hourly: Decimal | None = None             # gross hourly, when one value (4 digits)
+    # The salary paragraphs (claim_salary): the months with an hourly wage, a net wage's values
+    # brought to the gross-up of its first month (by_year: the gross-up changes between years)
+    by_year: bool = False
+    one_wage: bool = False                    # one hourly wage and one day length (6 digits)
+    gross_hourly: Decimal = Decimal(0)
+    gross_daily: Decimal = Decimal(0)
+    gross_monthly: Decimal = Decimal(0)
+    month_hours: Decimal = Decimal(0)         # gross monthly ÷ gross hourly
+    day_length: Decimal = Decimal(0)          # gross daily ÷ gross hourly
+    unit_hours: Decimal = Decimal(0)          # a shift's hours (per-shift pay), else a day's
+    job_scope: Decimal = Decimal(1)           # monthly pay: effective ÷ full-time monthly
+    net_hourly: Decimal = Decimal(0)          # the amount entered ÷ unit_hours
 
 
 @dataclass
