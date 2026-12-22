@@ -28,7 +28,6 @@ OT_RATES = (("non_rest_ot_tier1_hours", "שעות בשיעור 125%"), ("non_res
             ("rest_window_ot_tier1_hours", "שעות נוספות ביום המנוחה בשיעור 175%"),
             ("rest_window_ot_tier2_hours", "שעות נוספות ביום המנוחה בשיעור 200%"))
 TAIL_START = W.ROUTINE
-MANY_OT_WEEKLY = 5.0
 BY_TABLE = "כמפורט בטבלה לעיל"
 
 
@@ -76,22 +75,27 @@ def emph_segments(text: str, rpr: ET.Element | None) -> list[tuple[str, ET.Eleme
         text = text[b + 1:]
     return out
 
-def gross_short(tier: dict, records: list[dict] | None = None) -> str:
+def wage_input(ssot: dict, tier: dict) -> dict | None:
+    """Layer 8 WageInputFacts of a salary tier (by its input type and amount)."""
+    amt = round(float(tier.get("amount") or 0), 6)
+    for f in ((ssot.get("presentation") or {}).get("facts") or {}).get("wage_inputs") or []:
+        if f.get("input_type") == tier.get("type") and round(float(f.get("amount") or 0), 6) == amt:
+            return f
+    return None
+
+
+def gross_short(tier: dict, facts: dict | None = None) -> str:
     """The wage as entered, in gross: "448.00 ₪ ליום" (user 12.12.2026). A net wage is grossed
     up per tax year (claim_net_gross): one gross value, or "כ-" and the average by work days
     when the period spans years with different gross-ups."""
     unit = {"daily": "ליום", "hourly": "לשעה", "monthly": "לחודש", "per_shift": "למשמרת"}
     amt = float(tier.get("amount") or 0)
     pre = ""
-    if tier.get("net_or_gross") == "net":
-        recs = [r for r in records or [] if r.get("net_to_gross_ratio")]
-        ratios = {round(float(r["net_to_gross_ratio"]), 9) for r in recs}
-        if len(ratios) == 1:
-            amt *= ratios.pop()
-        elif recs:
-            w = sum(int(r.get("work_days_count") or 0) for r in recs) or 1
-            amt *= sum(float(r["net_to_gross_ratio"]) * int(r.get("work_days_count") or 0) for r in recs) / w
-            pre = "כ-"
+    if tier.get("net_or_gross") == "net" and facts:
+        f = facts  # layer 8 BlockFacts: the gross-up ratio over the period's months
+        if f.get("net_to_gross") is not None:
+            amt *= float(f["net_to_gross"])
+            pre = "" if f.get("net_to_gross_uniform", True) else "כ-"
     return f"{pre}{money(amt)} ₪ {unit.get(tier.get('type'), '')}".strip()
 
 
@@ -151,12 +155,14 @@ class PeriodSections:
         regular hours, so the sentence agrees with the hourly wage it states."""
         if tier.get("type") != "daily":
             return None, None
-        rel = [r for r in self._tier_records(tier) if float(r.get("salary_hourly") or 0) > 0]
-        hours = {round(float(r["salary_daily"]) / float(r["salary_hourly"]), 4) for r in rel}
-        hourly = {round(float(r.get("salary_hourly") or 0), 4) for r in rel}
-        if len(hours) == 1 and len(hourly) == 1:
-            return hours.pop() or None, hourly.pop() or None
+        f = self._wage_input(tier)
+        if f and f.get("day_hours") is not None:
+            return float(f["day_hours"]) or None, float(f["hourly"]) or None
         return None, None
+
+    def _wage_input(self, tier: dict) -> dict | None:
+        """Layer 8 WageInputFacts of the wage as entered."""
+        return wage_input(self.c.s, tier)
 
     def salary_section(self) -> SalarySection | None:
         """The detailed salary paragraphs (claim_salary.py): one salary tier and one
@@ -168,7 +174,7 @@ class PeriodSections:
             return None
         b = runs[0].blocks[0]
         return salary_section(b.tier, self._tier_records(b.tier), b.pattern, tl.sources,
-                              self.c.letters.get("net_gross"))
+                              self.c.letters.get("net_gross"), self._wage_input(b.tier))
 
     def salary_text(self) -> str | None:
         tl = self.tl
@@ -232,52 +238,28 @@ class PeriodSections:
             out.append(item)
         return out
 
+    def _hours_fact(self, key: str) -> float:
+        return float((((self.c.s.get("presentation") or {}).get("facts") or {}).get("hours") or {}).get(key) or 0)
+
     def has_overtime(self) -> bool:
         """Overtime "as a matter of routine" (user, 10.12.2026: the overtime sentence only when
-        the work pattern has overtime): at least half of the weeks worked have overtime hours.
-        A holiday eve's shorter day alone does not make it routine."""
-        if hasattr(self, "_has_ot"):
-            return self._has_ot
-        worked, ot = set(), set()
-        for sh in self.c.s.get("shifts") or []:
-            wk = sh.get("assigned_week")
-            worked.add(wk)
-            if float(sh.get("ot_tier1_hours") or 0) + float(sh.get("ot_tier2_hours") or 0) > 0:
-                ot.add(wk)
-        self._has_ot = bool(worked) and 2 * len(ot) >= len(worked)
-        return self._has_ot
+        the work pattern has overtime): at least half of the weeks worked have overtime hours
+        (layer 8 facts.hours). A holiday eve's shorter day alone does not make it routine."""
+        return self._hours_fact("routine_ot") > 0
 
     def tail_text(self) -> str:
         """The overtime sentence; "רבות" when the weeks worked average more than 5 overtime hours."""
-        worked: set = set()
-        hours = 0.0
-        for sh in self.c.s.get("shifts") or []:
-            worked.add(sh.get("assigned_week"))
-            hours += float(sh.get("ot_tier1_hours") or 0) + float(sh.get("ot_tier2_hours") or 0)
-        many = bool(worked) and hours / len(worked) > MANY_OT_WEEKLY + 1e-9
-        avgs = self.ot_averages()
-        return W.routine_overtime(many, avgs, self.wage_kind())
+        return W.routine_overtime(self._hours_fact("many_ot") > 0, self.ot_averages(), self.wage_kind())
 
     def ot_averages(self) -> str:
         """"בממוצע כ-121.4 שעות נוספות בחודש, מתוכן כ-50.67 שעות בשיעור 125%, כ-65.82 שעות בשיעור
         150% וכ-4.88 שעות נוספות ביום המנוחה בשיעור 200%" (user approved 21.12.2026). The same
-        average as the Excel's "ממוצע שעות חודשי" sheet: each month's hours × its share inside
-        the claim period, over the weight of the months that have overtime. Each rate the same way."""
+        average as the Excel's "ממוצע שעות חודשי" sheet; each rate's average from layer 8."""
         mh = self.c.monthly_hours()
         avg, weight = float(mh.get("avg_ot_hours") or 0), float(mh.get("ot_weight_total") or 0)
         if avg < 0.05 or weight <= 0:
             return ""
-        share = {tuple(r["month"]): float(r.get("claim_share") or 0) for r in mh.get("months") or []}
-        tot = {k: 0.0 for k, _ in OT_RATES}
-        for sh in self.c.s.get("shifts") or []:
-            day = sh.get("assigned_day")
-            if not day:
-                continue
-            day = day if isinstance(day, date) else date.fromisoformat(str(day)[:10])
-            f = share.get((day.year, day.month), 0.0)
-            for k in tot:
-                tot[k] += float(sh.get(k) or 0) * f
-        parts = [f"{approx(v / weight, 2)} {label}" for k, label in OT_RATES if (v := tot[k]) / weight >= 0.005]
+        parts = [f"{approx(v, 2)} {label}" for k, label in OT_RATES if (v := self._hours_fact(k)) >= 0.005]
         head = f"בממוצע {approx(avg, 1)} שעות נוספות בחודש"
         if len(parts) < 2:
             return head
@@ -294,21 +276,11 @@ class PeriodSections:
 
     # ------------------------------------------------------------------ two periods
     def _block_wage(self, b) -> tuple[float, float, bool]:
-        """(gross hourly, the hours of a day / shift the input is divided by, averaged)."""
-        rel = [r for r in self.c.s.get("period_month_records") or []
-               if r.get("effective_period_id") in b.ep_ids and float(r.get("salary_hourly") or 0) > 0]
-        if not rel:
+        """(gross hourly, the hours of a day / shift the input is divided by, averaged): layer 8."""
+        f = b.facts
+        if not float(f.get("hourly") or 0):
             return 0.0, 0.0, False
-        hr = {round(float(r["salary_hourly"]), 6) for r in rel}
-        w = sum(int(r.get("work_days_count") or 0) for r in rel) or 1
-        hourly = hr.pop() if len(hr) == 1 else sum(
-            float(r["salary_hourly"]) * int(r.get("work_days_count") or 0) for r in rel) / w
-        r0 = rel[0]
-        if b.tier.get("type") == "per_shift":
-            unit_h = float(r0.get("effective_amount") or 0) / float(r0["salary_hourly"])
-        else:
-            unit_h = float(r0["salary_daily"]) / float(r0["salary_hourly"])
-        return hourly, unit_h, len(hr) > 0
+        return float(f["hourly"]), float(f.get("unit_hours") or 0), not f.get("hourly_uniform", True)
 
     def _net_values(self, b) -> str:
         """The period's daily and monthly net wage, each with its calculation in brackets
@@ -394,12 +366,12 @@ class PeriodSections:
             hourly, unit_h, avg = hourlies[k][0], self._block_wage(b)[1], hourlies[k][1]
             vals = []
             if t.get("net_or_gross") == "net" and typ in ("daily", "per_shift") and unit_h:
-                vals.append(f"{float(t.get('amount') or 0) / unit_h:,.3f} ₪ נטו לשעה")
+                vals.append(f"{float(b.facts.get('net_hourly') or 0):,.3f} ₪ נטו לשעה")
             vals.append(f"{W.HOURLY} (ברוטו) על {E(pre(avg) + f'{hourly:,.3f} ₪')}")
             if typ in ("daily", "per_shift") and unit_h:
                 unit = "עבודה" if typ == "daily" else "למשמרת"
-                vals.append(f"{W.DAILY} (לפי {num(unit_h)} שעות {unit}) על {E(pre(avg) + money(hourly * unit_h) + ' ₪')} (ברוטו)")
-            vals.append(f"שכר יסוד חודשי (לפי 182 שעות) על {E(pre(avg) + money(hourly * 182) + ' ₪')} (ברוטו)")
+                vals.append(f"{W.DAILY} (לפי {num(unit_h)} שעות {unit}) על {E(pre(avg) + money(float(b.facts.get('day_value') or 0)) + ' ₪')} (ברוטו)")
+            vals.append(f"שכר יסוד חודשי (לפי 182 שעות) על {E(pre(avg) + money(float(b.facts.get('month_value') or 0)) + ' ₪')} (ברוטו)")
             if vals[0].startswith("שכרו השעתי"):
                 vals[0] = vals[0].replace("שכרו השעתי (ברוטו) על ", "", 1) + " לשעה (ברוטו)"
             body = ", ".join(vals[:-1]) + " ו" + vals[-1]
@@ -852,8 +824,7 @@ class PeriodSections:
             hourly, _, avg = self._block_wage(b)
             rows.append([ORDINALS[k - 1][1:] if k <= len(ORDINALS) else str(k), fmt_date(b.start), fmt_date(b.end),
                          months_or_days(b.start, b.end, tl.periods).replace(" חודשים", "").replace("חודש אחד", "1"),
-                         gross_short(b.tier, [r for r in self.c.s.get("period_month_records") or []
-                                              if r.get("effective_period_id") in b.ep_ids]),
+                         gross_short(b.tier, b.facts),
                          (("כ-" if avg else "") + f"{hourly:,.3f} ₪") if hourly else "",
                          t.days if t else "[ימים]", t.hours_short if t else "[שעות]"]
                         + ([scope_txt(b.scope) if b.scope is not None else ""] if with_scope else []))
@@ -995,16 +966,10 @@ class PeriodSections:
         else:
             # No overtime hours (only rest-day / holiday premiums): drop the hours-per-day remark
             replace_text_in_para(p, " (וסה\"כ [שעות נוספות ליום] שעות מדי יום)", "")
-        pmrs = self.c.s.get("period_month_records") or []
 
-        def wage(b) -> tuple[float, float, bool]:
-            rel = [r for r in pmrs if r.get("effective_period_id") in b.ep_ids]
-            w = sum(int(r.get("work_days_count") or 0) for r in rel) or 1
-            dl = {round(float(r.get("salary_daily") or 0), 2) for r in rel}
-            hr = {round(float(r.get("salary_hourly") or 0), 3) for r in rel}
-            avg_d = sum(float(r.get("salary_daily") or 0) * int(r.get("work_days_count") or 0) for r in rel) / w
-            avg_h = sum(float(r.get("salary_hourly") or 0) * int(r.get("work_days_count") or 0) for r in rel) / w
-            return (dl.pop() if len(dl) == 1 else avg_d), (hr.pop() if len(hr) == 1 else avg_h), len(dl) > 1 or len(hr) > 1
+        def wage(b) -> tuple[float, float, bool]:  # layer 8 BlockFacts
+            f = b.facts
+            return float(f.get("daily") or 0), float(f.get("hourly") or 0), bool(f.get("wage_varies"))
 
         runs = tl.runs(lambda b: wage(b)[:2])
         if not runs:
@@ -1031,10 +996,11 @@ class PeriodSections:
             return
         if len(runs) == 1:
             dly, hrl, avg = wage(runs[0].blocks[0])
+            prem = float(runs[0].blocks[0].facts.get("ot_premium") or 0)
             pre = "כ-" if avg else ""   # "על כ-X ₪" (not "על בממוצע כ-X ₪")
             fill(p, "שכר יומי", pre + money(dly) if dly else None)
             fill(p, "שכר שעתי", pre + money3(hrl) if hrl else None)  # as in the salary section
-            fill(p, "תוספת לשעה", pre + money(hrl * 0.25) if hrl else None)
+            fill(p, "תוספת לשעה", pre + money(prem) if hrl else None)
             return
         if tl.use_table:
             text = (f"כאמור, עמד {W.WAGE} (בניגוד לנרשם בתלוש השכר) {BY_TABLE}, והתוספת החוקית עבור כל שעה "
@@ -1045,11 +1011,12 @@ class PeriodSections:
             dpart = f"{leads[0]} על {money(vals[0][0])} ₪" + "".join(
                 f" {_and(lead)} על {money(v[0])} ₪" for lead, v in zip(leads[1:], vals[1:]))
             hours = [v[1] for v in vals]
+            prems = [float(r.blocks[0].facts.get("ot_premium") or 0) for r in runs]
             if len({round(h, 2) for h in hours}) == 1:
-                hpart, add = f"{money3(hours[0])} ₪", f"{money(hours[0] * 0.25)} ₪"
+                hpart, add = f"{money3(hours[0])} ₪", f"{money(prems[0])} ₪"
             else:
                 hpart = ", ".join(f"{money3(h)} ₪" for h in hours[:-1]) + f" ו-{money3(hours[-1])} ₪ בהתאמה"
-                add = ", ".join(f"{money(h * 0.25)} ₪" for h in hours[:-1]) + f" ו-{money(hours[-1] * 0.25)} ₪ בהתאמה"
+                add = ", ".join(f"{money(h)} ₪" for h in prems[:-1]) + f" ו-{money(prems[-1])} ₪ בהתאמה"
             text = (f"כאמור, עמד {W.DAILY_WAGE} (בניגוד לנרשם בתלוש השכר) {dpart}, כש{W.HOURLY} עומד על "
                     f"{hpart} וכשהתוספת החוקית עבור כל שעה נוספת שביצע (וסה\"כ בממוצע "
                     f"{approx(per_day or 0, 1)} שעות בשבוע) הינה {add}.")

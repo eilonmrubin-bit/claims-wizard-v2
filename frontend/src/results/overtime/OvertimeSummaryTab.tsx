@@ -3,12 +3,12 @@ import { Statistic, Tag, Row, Col, Typography, Collapse, Pagination, Space } fro
 import { ResultTable as Table } from '../ResultTable';
 import type { ShiftData, EffectivePeriodData, PeriodMonthRecord } from '../types';
 import { formatCurrency, formatHours, formatMonth, numberFormatter } from '../format';
-import { type TierSummary, aggregateByTier, claimMultiplier, claimText, globalPayNote, type PeriodOvertimeSummary } from './helpers';
-import { monthClaimStatus } from '../limitationStatus';
+import { type TierSummary, claimText, globalPayNote, tierRows, type PeriodOvertimeSummary } from './helpers';
+import { usePresentation } from '../presentationContext';
+import type { OtPeriodData } from '../presentationTypes';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
 import { TierLimitationTable } from './TierLimitationTable';
-import type { PartialMonth } from '../types';
 
 const { Title } = Typography;
 
@@ -88,7 +88,7 @@ const PeriodContent: React.FC<{ summary: PeriodOvertimeSummary; shiftsCount: num
           key: 'rate',
           render: (_: unknown, record: TierSummary) => {
             if (record.tier === '100%') return null;
-            return <span className="ltr-number">{formatCurrency(claimMultiplier(record) * summary.hourlyWage)}</span>;
+            return <span className="ltr-number">{formatCurrency(record.hourClaim)}</span>;
           },
         },
         amountColumn,
@@ -102,7 +102,7 @@ const PeriodContent: React.FC<{ summary: PeriodOvertimeSummary; shiftsCount: num
             <Table.Summary.Cell index={0}><strong>סה״כ תקופה</strong></Table.Summary.Cell>
             <Table.Summary.Cell index={1}></Table.Summary.Cell>
             <Table.Summary.Cell index={2}>
-              <strong className="ltr-number">{formatHours(summary.tierSummary.reduce((sum, t) => sum + t.hours, 0))}</strong>
+              <strong className="ltr-number">{formatHours(summary.tierHours)}</strong>
             </Table.Summary.Cell>
             <Table.Summary.Cell index={3}></Table.Summary.Cell>
             <Table.Summary.Cell index={4}>
@@ -123,88 +123,60 @@ export const OvertimeSummaryTab: React.FC<{
   afterLimitation?: number;
   effectivePeriods?: EffectivePeriodData[];
   periodMonthRecords?: PeriodMonthRecord[];
-  /** Start of the general limitation window: periods wholly before it go into a greyed drawer */
-  windowStart?: string;
-  /** SSOT fractions of the month cut by the window start */
-  partialMonths?: PartialMonth[] | null;
 }> = ({
   shifts,
   totalClaim,
   afterLimitation,
-  effectivePeriods = [],
+  effectivePeriods: _effectivePeriods,
   periodMonthRecords = [],
-  windowStart,
-  partialMonths,
 }) => {
   const [page, setPage] = useState(1);
 
-  const { shiftsByPeriod, periodSummaries } = useMemo(() => {
-    // Group shifts by effective_period_id
+  // Every figure from SSOT layer 8 (presentation.overtime_screen); the shifts only for the global-pay note
+  const ot = usePresentation().overtime_screen;
+  const { periodSummaries } = useMemo(() => {
     const byPeriod: Record<string, ShiftData[]> = {};
     shifts.forEach((shift) => {
-      const epId = shift.effective_period_id;
-      if (!byPeriod[epId]) byPeriod[epId] = [];
-      byPeriod[epId].push(shift);
+      (byPeriod[shift.effective_period_id] ??= []).push(shift);
     });
-    const epById = new Map(effectivePeriods.map((p) => [p.id, p]));
     const pmrsByPeriod = new Map<string, PeriodMonthRecord[]>();
     periodMonthRecords.forEach((pmr) => {
       const list = pmrsByPeriod.get(pmr.effective_period_id);
       if (list) list.push(pmr);
       else pmrsByPeriod.set(pmr.effective_period_id, [pmr]);
     });
-
-    // Chronological order: by the earliest shift of each period
-    const firstDay = (id: string) => byPeriod[id].reduce((m, sh) => (sh.assigned_day < m ? sh.assigned_day : m), byPeriod[id][0].assigned_day);
-    const periodIds = Object.keys(byPeriod).sort((a, b) => firstDay(a).localeCompare(firstDay(b)) || a.localeCompare(b));
-    const summaries: PeriodOvertimeSummary[] = periodIds.map((periodId) => {
-      const periodShifts = byPeriod[periodId];
-      const ep = epById.get(periodId);
-      const pmrs = pmrsByPeriod.get(periodId) ?? [];
-
-      // Hourly wage from first shift's pricing_breakdown
-      const hourlyWage = periodShifts[0]?.pricing_breakdown?.[0]?.hourly_wage || 0;
-      const salaryInputAmount = ep?.salary_amount || 0;
-      const minimumApplied = pmrs.some((pmr) => pmr.minimum_applied);
-
-      const tierSummary = aggregateByTier(periodShifts);
-      const totalHours = periodShifts.reduce((sum, s) => sum + s.net_hours, 0);
-      const regularHours = periodShifts.reduce((sum, s) => sum + s.regular_hours, 0);
-      const otHours = periodShifts.reduce((sum, s) => sum + s.ot_tier1_hours + s.ot_tier2_hours, 0);
-      const periodClaim = periodShifts.reduce((sum, s) => sum + (s.claim_amount || 0), 0);
-
-      let completionAmount = 0;
-      if (minimumApplied && hourlyWage > salaryInputAmount) {
-        completionAmount = (hourlyWage - salaryInputAmount) * regularHours;
-      }
-
-      const months = pmrs.map((pmr) => pmr.month).sort((a, b) => a[0] * 100 + a[1] - (b[0] * 100 + b[1]));
+    const summaries: PeriodOvertimeSummary[] = (ot?.periods ?? []).map((p: OtPeriodData) => {
+      const pmrs = pmrsByPeriod.get(p.period_id) ?? [];
       return {
-        periodId,
-        firstMonth: months.length > 0 ? formatMonth(months[0]) : '',
-        lastMonth: months.length > 0 ? formatMonth(months[months.length - 1]) : '',
-        hourlyWage,
-        salaryInputAmount,
-        minimumApplied,
-        tierSummary,
-        totalHours,
-        regularHours,
-        otHours,
-        totalClaim: periodClaim,
-        completionAmount,
-        globalNote: globalPayNote(periodShifts, pmrs[0]?.salary_input_type, pmrs[0]?.daily_pay_covers_hours),
+        periodId: p.period_id,
+        firstMonth: p.first_month ? formatMonth(p.first_month) : '',
+        lastMonth: p.last_month ? formatMonth(p.last_month) : '',
+        hourlyWage: p.hourly_wage,
+        salaryInputAmount: p.salary_input,
+        minimumApplied: p.minimum_applied,
+        tierSummary: tierRows(p.tiers),
+        totalHours: p.total_hours,
+        regularHours: p.regular_hours,
+        otHours: p.ot_hours,
+        totalClaim: p.total_claim,
+        completionAmount: p.completion_amount,
+        shiftsCount: p.shifts,
+        tierHours: p.tier_hours,
+        status: p.status,
+        lastYear: p.last_shift_month?.[0] ?? 0,
+        globalNote: globalPayNote(byPeriod[p.period_id] ?? [], pmrs[0]?.salary_input_type, pmrs[0]?.daily_pay_covers_hours),
       };
     });
-    return { shiftsByPeriod: byPeriod, periodSummaries: summaries };
-  }, [shifts, effectivePeriods, periodMonthRecords]);
+    return { periodSummaries: summaries };
+  }, [shifts, periodMonthRecords, ot]);
 
   const limitationCut = afterLimitation !== undefined && Math.abs(afterLimitation - totalClaim) >= 0.005;
   /** Limitation cut something: per tier, hours and amounts before and after it, side by side */
   const tierLimitation = limitationCut ? (
     <TierLimitationTable
-      shifts={shifts}
-      windowStart={windowStart}
-      partialMonths={partialMonths}
+      rows={tierRows(ot?.total.tiers ?? [])}
+      totalHours={ot?.total.tier_hours ?? 0}
+      hoursAfter={ot?.total.tier_hours_after ?? 0}
       totalClaim={totalClaim}
       afterLimitation={afterLimitation}
     />
@@ -213,10 +185,11 @@ export const OvertimeSummaryTab: React.FC<{
   // Single period - simple display
   if (periodSummaries.length <= 1) {
     const summary = periodSummaries[0] || {
-      tierSummary: aggregateByTier(shifts),
-      totalHours: shifts.reduce((sum, s) => sum + s.net_hours, 0),
-      regularHours: shifts.reduce((sum, s) => sum + s.regular_hours, 0),
-      otHours: shifts.reduce((sum, s) => sum + s.ot_tier1_hours + s.ot_tier2_hours, 0),
+      tierSummary: tierRows(ot?.total.tiers ?? []),
+      totalHours: ot?.total.total_hours ?? 0,
+      regularHours: ot?.total.regular_hours ?? 0,
+      otHours: ot?.total.ot_hours ?? 0,
+      tierHours: ot?.total.tier_hours ?? 0,
       globalNote: globalPayNote(shifts, periodMonthRecords[0]?.salary_input_type, periodMonthRecords[0]?.daily_pay_covers_hours),
     };
 
@@ -239,7 +212,7 @@ export const OvertimeSummaryTab: React.FC<{
                   <Table.Summary.Cell index={0}><strong>סה״כ</strong></Table.Summary.Cell>
                   <Table.Summary.Cell index={1}></Table.Summary.Cell>
                   <Table.Summary.Cell index={2}>
-                    <strong className="ltr-number">{formatHours(summary.tierSummary.reduce((sum, t) => sum + t.hours, 0))}</strong>
+                    <strong className="ltr-number">{formatHours(summary.tierHours)}</strong>
                   </Table.Summary.Cell>
                   <Table.Summary.Cell index={3}>
                     <strong className="ltr-number" style={{ color: 'var(--c-accent)' }}>{formatCurrency(totalClaim)}</strong>
@@ -255,11 +228,7 @@ export const OvertimeSummaryTab: React.FC<{
 
   // Multiple periods - one collapsed panel per period; content is rendered only when opened.
   // Periods whose last month is wholly before the limitation window go into a greyed drawer.
-  const lastMonthOf = (periodId: string): [number, number] => {
-    const last = shiftsByPeriod[periodId].reduce((m, sh) => (sh.assigned_day > m ? sh.assigned_day : m), '');
-    return [Number(last.slice(0, 4)), Number(last.slice(5, 7))];
-  };
-  const isExpired = (summary: PeriodOvertimeSummary) => monthClaimStatus(lastMonthOf(summary.periodId), windowStart) === 'excluded';
+  const isExpired = (summary: PeriodOvertimeSummary) => summary.status === 'excluded';
   const expiredSummaries = periodSummaries.filter(isExpired);
   const activeSummaries = periodSummaries.filter((p) => !isExpired(p));
   const periodItems = (list: PeriodOvertimeSummary[]) => list.map((summary) => {
@@ -278,7 +247,7 @@ export const OvertimeSummaryTab: React.FC<{
           <strong className="ltr-number" style={{ color: 'var(--c-accent)' }}>{formatCurrency(summary.totalClaim)}</strong>
         </Space>
       ),
-      children: <PeriodContent summary={summary} shiftsCount={shiftsByPeriod[summary.periodId].length} />,
+      children: <PeriodContent summary={summary} shiftsCount={summary.shiftsCount} />,
     };
   });
   const pageStart = (page - 1) * PERIODS_PAGE_SIZE;
@@ -295,7 +264,7 @@ export const OvertimeSummaryTab: React.FC<{
       )}
     </Space>
   );
-  const expiredYears = expiredSummaries.flatMap((p) => [Number(p.firstMonth.slice(-4)), lastMonthOf(p.periodId)[0]]);
+  const expiredYears = expiredSummaries.flatMap((p) => [Number(p.firstMonth.slice(-4)), p.lastYear]);
   return (
     <div>
       {tierLimitation && (
@@ -307,7 +276,7 @@ export const OvertimeSummaryTab: React.FC<{
       {expiredSummaries.length > 0 && (
         <ExpiredDrawer
           range={yearsRange(expiredYears)}
-          amount={expiredSummaries.reduce((sum, p) => sum + p.totalClaim, 0)}
+          amount={ot?.expired_total ?? 0}
         >
           <Collapse items={periodItems(expiredSummaries)} />
         </ExpiredDrawer>

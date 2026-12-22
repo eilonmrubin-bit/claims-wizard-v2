@@ -5,7 +5,6 @@ import math
 import re
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal
 from typing import Any, Callable
 
 
@@ -661,7 +660,7 @@ def setup_print(ws, landscape: bool, ctx: "Ctx", title: str, prefix: str = "נס
 # ---------------------------------------------------------------------------
 
 class Ctx:
-    def __init__(self, ssot: dict, filter_period: Callable, prefix: str = "נספח חישובים",
+    def __init__(self, ssot: dict, prefix: str = "נספח חישובים",
                  keep_expired: bool = False):
         self.s = ssot
         self.prefix = prefix              # title of every sheet: "נספח חישובים – שעות נוספות"
@@ -673,7 +672,6 @@ class Ctx:
         self.extra_docs: list = []        # other normative sources of the case (אש"ל: תקשי"ר), numbered with the gross-up's
         self.sources_sheet: str | None = None  # the sources tab, once built
         self.inp = ssot["input"]
-        self.filter_period = filter_period
         pd = self.inp.get("personal_details") or {}
         dd = self.inp.get("defendant_details") or {}
         # A name not filled is the claim's placeholder (yellow in the summary sheet)
@@ -721,17 +719,18 @@ class Ctx:
         return d(w["effective_window_start"]) if w else None
 
     def frac(self, start: date, end: date, type_id: str = "general") -> float:
+        """A calendar month's part in the claim period, as the limitation phase computed it
+        (ssot/SKILL.md layer 6, month_fractions). A work year's part is on the year
+        (claimable_fraction) and a period's on its layer-8 block: the export never filters by
+        the window itself."""
         if type_id == "none":
             return 1.0
-        # A calendar month: its share as the limitation phase computed it (ssot/SKILL.md layer 6)
-        if start.day == 1 and (start.year, start.month) == (end.year, end.month) \
-                and end.day == calendar.monthrange(end.year, end.month)[1]:
-            f = self.month_fractions.get(type_id, {}).get((start.year, start.month))
-            if f is not None:
-                return f
-        ws = self.win_start(type_id)
-        r = self.filter_period(start, end, Decimal("1"), ws, self.filing, self.employed)
-        return float(r.fraction)
+        if not (start.day == 1 and (start.year, start.month) == (end.year, end.month)
+                and end.day == calendar.monthrange(end.year, end.month)[1]):
+            raise ValueError(f"not a calendar month: {start}..{end}")
+        if type_id not in self.month_fractions:
+            return 1.0  # no window of this type: nothing is time-barred
+        return self.month_fractions[type_id].get((start.year, start.month), 0.0)
 
     def lim_line(self, type_id: str) -> str | None:
         if type_id == "none":

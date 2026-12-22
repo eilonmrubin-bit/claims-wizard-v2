@@ -92,9 +92,14 @@ def seniority_note(ctx: Ctx, yrs: list[int], basis: str | None, lim_type: str) -
             "רק אותן (ראו הסבר בגיליון \"סיכום\").")
 
 
+def year_share(y: dict) -> float:
+    """A work year's part in the claim period, as the limitation phase stored it on the year."""
+    f = y.get("claimable_fraction")
+    return 1.0 if f is None else float(f)
+
+
 def _claimed_seniority(ctx: Ctx, years: list[dict], lim_type: str) -> list[int]:
-    return [int(y["seniority_years"]) for y in years if y.get("seniority_years")
-            and ctx.frac(d(y.get("year_start")) or d(y.get("year_end")), d(y.get("year_end")), lim_type) > 0]
+    return [int(y["seniority_years"]) for y in years if y.get("seniority_years") and year_share(y) > 0]
 
 
 def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
@@ -339,7 +344,7 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
     wcols = (["five_day"] if five else []) + (["six_day"] if six else [])
     yrs = _claimed_seniority(ctx, v["years"], "vacation") + [
         int(p["seniority_years"]) for y in v["years"] for p in (y.get("seniority_parts") or [])
-        if ctx.frac(d(y.get("year_start")) or d(y.get("year_end")), d(y.get("year_end")), "vacation") > 0]
+        if year_share(y) > 0]
     st = None
     if yrs:
         table = VACATION_DAYS_TABLES.get(ctx.inp.get("industry") or "general", VACATION_DAYS_TABLES["general"])
@@ -475,8 +480,7 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
         full += t["amount"]
         claim += t["amount"] * fr
     for y in rc["years"]:
-        ys, ye = d(y["year_start"]), d(y["year_end"])
-        fr = ctx.frac(ys or ye, ye)
+        fr = year_share(y)
         part = y["partial_fraction"] if y.get("is_partial") and y.get("partial_fraction") is not None else 1.0
         base = (st and st.ref(int(y.get("seniority_years") or 0), 0, y["base_days"])) or repr(float(y["base_days"]))
         for sg in y["segments"]:

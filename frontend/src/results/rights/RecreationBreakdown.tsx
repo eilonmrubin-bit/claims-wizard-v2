@@ -1,3 +1,4 @@
+import { useRightScreen } from '../presentationContext';
 import { useState } from 'react';
 import { plainReason } from '../whyNot';
 import { Card, Statistic, Tag, Row, Col, Space, Alert, Button, Modal } from 'antd';
@@ -8,7 +9,7 @@ import {
 import type { RecreationDayValueSegment, RecreationYearData, RecreationResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatDate, formatNumber, moneyFormatter, numberFormatter } from '../format';
 import { ClaimAmount, ClaimStatusIcon, PartialNotes } from '../ClaimStatus';
-import { claimRowClass, rangeClaimStatus } from '../limitationStatus';
+import { claimRowClass } from '../limitationStatus';
 import type { ClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
@@ -103,13 +104,12 @@ interface RecreationBreakdownProps {
 
 export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recreation, limitation, generalWindow, filingDate: _filingDate }) => {
   const [showDaysTable, setShowDaysTable] = useState(false);
+  const screen = useRightScreen('recreation');
 
   // The SSOT fraction (by employed days) decides; dates are only a fallback for old results
-  const yearStatus = (record: RecreationYearData): ClaimStatus => {
-    const f = record.claimable_fraction;
-    if (f != null) return f <= 0 ? 'excluded' : f >= 1 ? 'claimable' : 'partial';
-    return rangeClaimStatus(record.year_start, record.year_end, generalWindow?.effective_window_start);
-  };
+  // a year's status: SSOT layer 8 (presentation.screen.recreation, in the order of recreation.years)
+  const yearStatus = (record: RecreationYearData): ClaimStatus =>
+    screen.years[recreation.years.findIndex(y => y.year_start === record.year_start)]?.status ?? 'claimable';
 
   const industryLabels: Record<string, string> = {
     general: 'כללי',
@@ -341,7 +341,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
       {expiredYears.length > 0 && (
         <ExpiredDrawer
           range={yearsRange(expiredYears.flatMap(y => [Number(y.year_start.slice(0, 4)), Number(y.year_end.slice(0, 4))]))}
-          amount={expiredYears.reduce((sum, y) => sum + y.entitled_value, 0)}
+          amount={screen.expired_total}
         >
           {yearTable(expiredYears)}
         </ExpiredDrawer>

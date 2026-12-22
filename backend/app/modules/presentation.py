@@ -15,7 +15,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from ..ssot import ClaimSummary, LimitationResults, RightsResults, SSOTInput
-from ..ssot import CalcLine, Factor, LineGroup, Presentation
+from ..ssot import CalcLine, Factor, LimitationByRight, LineGroup, Presentation
 from .limitation import filter_period_by_window
 
 ZERO = Decimal(0)
@@ -159,6 +159,28 @@ def exact_places(x: Decimal, mult, total: Decimal, lo: int = 2, default: int = 5
     return default
 
 
+def limitation_by_right(summary: ClaimSummary, lim: LimitationResults) -> LimitationByRight:
+    out = LimitationByRight()
+    windows = lim.timeline_data.limitation_windows or lim.windows
+    for w in windows:
+        out.excluded_by_type[w.type_id] = sum((r.limitation_excluded for r in summary.per_right
+                                               if r.limitation_type == w.type_id), ZERO)
+        out.freeze_days[w.type_id] = sum(f.days for f in w.freeze_periods_applied)
+        if w.base_window_start and w.effective_window_start:
+            out.extension_days[w.type_id] = (w.base_window_start - w.effective_window_start).days
+    rows = sorted((r for r in summary.per_right if r.show and r.full_amount > 0), key=lambda r: -r.full_amount)
+    if not rows:
+        return out
+    top = rows[0].full_amount
+    for r in rows:
+        out.rows.append({"right_id": r.right_id, "claim_share": r.after_limitation / r.full_amount,
+                         "bar_share": r.full_amount / top})
+        out.total_full += r.full_amount
+        out.total_after += r.after_limitation
+    out.total_expired = out.total_full - out.total_after
+    return out
+
+
 def compute_presentation(
     input: SSOTInput,
     period_month_records: list,
@@ -170,6 +192,8 @@ def compute_presentation(
     settings: object = None,
     static: object = None,
     shifts: list | None = None,
+    effective_periods: list | None = None,
+    total_employment: object = None,
 ) -> Presentation:
     """SSOT layer 8. The module does not touch the SSOT: pipeline.py passes the layers in and
     stores the result in SSOT.presentation. The layers that no right reads yet (wages, month
@@ -216,6 +240,25 @@ def compute_presentation(
         rp = build(source)
         rp.claimed = summary.after_deductions
         out.rights[rid] = rp
+    from .presentation_facts import compute_facts
+    out.facts = compute_facts(input, effective_periods or [], period_month_records or [], month_aggregates or [],
+                              shifts or [], claim_summary.monthly_hours, share)
+    from .presentation_gross import gross_up_rows
+    starts = [w.effective_window_start for w in limitation_results.windows if w.effective_window_start]
+    out.gross_up = gross_up_rows(period_month_records, min(starts) if starts else None)
+    out.gross_up_all = gross_up_rows(period_month_records)
+    out.limitation_by_right = limitation_by_right(claim_summary, limitation_results)
+    from .presentation_screen import contribution_screens, monthly_screens, summary_cuts, yearly_screens
+    out.screen.update(contribution_screens(rights_results, limitation_results))
+    out.screen.update(yearly_screens(rights_results, limitation_results))
+    out.screen.update(monthly_screens(rights_results, limitation_results))
+    out.summary_cuts = summary_cuts(claim_summary)
+    from .presentation_claim_items import claim_items
+    from .presentation_minwage import minimum_wage_rows
+    out.minimum_wages = minimum_wage_rows(period_month_records, share.window_start())
+    out.claim_items = claim_items(input, total_employment, rights_results, period_month_records)
+    from .presentation_screen_ot import overtime_screen
+    out.overtime_screen = overtime_screen(shifts or [], period_month_records, effective_periods or [], limitation_results)
     _round_for_print(out)
     return out
 

@@ -8,7 +8,8 @@ import {
 import type { TrainingFundMonthDetail, TrainingFundResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatMonth, moneyFormatter } from '../format';
 import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
-import { claimRowClass, combineClaimStatus, findPartialMonth, monthClaimStatus } from '../limitationStatus';
+import { claimRowClass, findPartialMonth, monthClaimStatus } from '../limitationStatus';
+import { useRightScreen } from '../presentationContext';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange, yearsRange } from '../limitation/expiredRange';
 import { LegalSourceTip } from '../../legal/LegalSourceTip';
@@ -40,6 +41,7 @@ interface TrainingFundBreakdownProps {
 
 export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ trainingFund, limitation, generalWindow, filingDate: _filingDate }) => {
   const [expandedYears, setExpandedYears] = useState<number[]>([]);
+  const screen = useRightScreen('training_fund');
 
   if (!trainingFund.eligible) {
     return (
@@ -73,41 +75,22 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
     if (!monthsByYear[year]) monthsByYear[year] = [];
     monthsByYear[year].push(m);
   }
-  const years = Object.keys(monthsByYear).map(Number).sort((a, b) => a - b);
 
   const windowStart = generalWindow?.effective_window_start;
   const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
 
-  const yearStatus = (year: number) => combineClaimStatus((monthsByYear[year] || []).map(m => monthStatus(m.month)));
+  const yearStatus = (year: number) => screen.years.find(y => y.year === year)?.status ?? 'claimable';
 
-  // Helper to get effective rate from segments (weighted average)
-  const getEffectiveRate = (m: TrainingFundMonthDetail): number => {
-    if (!m.segments || m.segments.length === 0) return 0;
-    if (m.segments.length === 1) return m.segments[0].employer_rate;
-    // Weighted average by days
-    const totalDays = m.segments.reduce((sum, s) => sum + s.days, 0);
-    if (totalDays === 0) return 0;
-    return m.segments.reduce((sum, s) => sum + s.employer_rate * s.days, 0) / totalDays;
-  };
-
-  // Calculate yearly summaries
-  const yearSummaries = years.map(year => {
-    const yearMonths = monthsByYear[year];
-    const totalValue = yearMonths.reduce((sum, m) => sum + m.month_required, 0);
-    const avgSalary = yearMonths.reduce((sum, m) => sum + m.salary_base, 0) / yearMonths.length;
-    const avgRate = yearMonths.reduce((sum, m) => sum + getEffectiveRate(m), 0) / yearMonths.length;
-    const eligibleCount = yearMonths.filter(m => m.eligible_this_month).length;
-    const splitMonthCount = yearMonths.filter(m => m.is_split_month).length;
-    return {
-      year,
-      monthsCount: yearMonths.length,
-      eligibleCount,
-      totalValue,
-      avgSalary,
-      avgRate,
-      splitMonthCount,
-    };
-  });
+  // Yearly summaries: SSOT layer 8 (presentation.screen.training_fund)
+  const yearSummaries = screen.years.map(y => ({
+    year: y.year,
+    monthsCount: y.months,
+    eligibleCount: y.counts.eligible ?? 0,
+    totalValue: y.total,
+    avgSalary: y.averages.salary ?? 0,
+    avgRate: y.averages.rate ?? 0,
+    splitMonthCount: y.counts.split ?? 0,
+  }));
 
   // Month columns for expanded view
   const monthColumns = [
@@ -358,7 +341,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
       {expiredYears.length > 0 && (
         <ExpiredDrawer
           range={yearsRange(expiredYears.map(y => y.year))}
-          amount={expiredYears.reduce((sum, y) => sum + y.totalValue, 0)}
+          amount={screen.expired_total}
         >
           {yearTable(expiredYears)}
         </ExpiredDrawer>

@@ -1,3 +1,5 @@
+import { useRightScreen } from '../presentationContext';
+import type { ScreenYearData } from '../presentationTypes';
 import { Card, Collapse, Tag, Space, Alert, Descriptions } from 'antd';
 import { ResultTable as Table } from '../ResultTable';
 import {
@@ -25,6 +27,7 @@ export const SeveranceBreakdown: React.FC<{
   /** Amount after limitation (SSOT limitation_results.per_right.severance) */
   afterLimitation?: number;
 }> = ({ severance, recreation, claimAmount, windowStart, afterLimitation }) => {
+  const screen = useRightScreen('severance');
   // Translate path to Hebrew
   const pathLabels: Record<string, string> = {
     contributions: 'הפרשות לפי צו ההרחבה',
@@ -123,7 +126,7 @@ export const SeveranceBreakdown: React.FC<{
   const expiredDetails = allMonthlyDetails.filter(isExpired);
   const activeDetails = allMonthlyDetails.filter(d => !isExpired(d));
 
-  const yearItems = (details: SeveranceMonthlyDetail[]) => {
+  const yearItems = (details: SeveranceMonthlyDetail[], sums: ScreenYearData[]) => {
     const byYear: Record<number, SeveranceMonthlyDetail[]> = {};
     for (const detail of details) {
       const yr = detail.month[0];
@@ -134,8 +137,10 @@ export const SeveranceBreakdown: React.FC<{
       .sort(([a], [b]) => Number(a) - Number(b))
       .map(([yearStr, yearDetails]) => {
         const year = Number(yearStr);
-        const yearTotal = yearDetails.reduce((sum, d) => sum + d.amount, 0);
-        const avgScope = yearDetails.reduce((sum, d) => sum + d.job_scope, 0) / yearDetails.length;
+        // the year's sum and average scope: SSOT layer 8 (presentation.screen.severance)
+        const sum = sums.find(y => y.year === year);
+        const yearTotal = sum?.total ?? 0;
+        const avgScope = sum?.averages.scope ?? 0;
 
         return {
           key: String(year),
@@ -303,12 +308,12 @@ export const SeveranceBreakdown: React.FC<{
       {expiredDetails.length > 0 && (
         <ExpiredDrawer
           range={yearsRange(expiredDetails.map(d => d.month[0]))}
-          amount={expiredDetails.reduce((sum, d) => sum + d.amount, 0)}
+          amount={screen.expired_total}
         >
-          <Collapse defaultActiveKey={[]} items={yearItems(expiredDetails)} />
+          <Collapse defaultActiveKey={[]} items={yearItems(expiredDetails, screen.expired_years)} />
         </ExpiredDrawer>
       )}
-      <Collapse defaultActiveKey={[]} items={yearItems(activeDetails)} style={{ marginBottom: 16 }} />
+      <Collapse defaultActiveKey={[]} items={yearItems(activeDetails, screen.active_years)} style={{ marginBottom: 16 }} />
 
       {/* Summary table */}
       <Table

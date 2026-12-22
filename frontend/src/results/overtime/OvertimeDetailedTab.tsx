@@ -13,7 +13,9 @@ import {
 } from '@ant-design/icons';
 import type { ShiftData, WeekData } from '../types';
 import { countText, formatCurrency, formatDate, formatHours, formatMonth, formatNumber } from '../format';
-import { formatTime, formatDateTime, getClaimLabel, getTierColor, dayOfWeekFromDate, thresholdReasonText, restText, calcHoursSummary } from './helpers';
+import { formatTime, formatDateTime, getClaimLabel, getTierColor, dayOfWeekFromDate, thresholdReasonText, restText } from './helpers';
+import { usePresentation } from '../presentationContext';
+import type { OtHoursData } from '../presentationTypes';
 
 import { monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
@@ -22,17 +24,23 @@ import { yearsRange } from '../limitation/expiredRange';
 const { Text } = Typography;
 
 /** Display Tags for hours summary */
-const HoursSummaryTags: React.FC<{ summary: ReturnType<typeof calcHoursSummary>; compact?: boolean }> = ({ summary, compact }) => (
-  <Space size={6} wrap>
-    {summary.regular - summary.restRegular > 0.005 && <Tag>{formatHours(summary.regular - summary.restRegular)} שעות רגילות</Tag>}
-    {summary.restRegular > 0.005 && <Tag color="gold">{formatHours(summary.restRegular)} שעות מנוחה רגילות (150%)</Tag>}
-    {summary.ot1 - summary.restOt1 > 0.005 && <Tag color="gold">{formatHours(summary.ot1 - summary.restOt1)} ב-125%</Tag>}
-    {summary.restOt1 > 0.005 && <Tag color="gold">{formatHours(summary.restOt1)} שעות מנוחה נוספות (175%)</Tag>}
-    {summary.ot2 - summary.restOt2 > 0.005 && <Tag color="gold">{formatHours(summary.ot2 - summary.restOt2)} ב-150%</Tag>}
-    {summary.restOt2 > 0.005 && <Tag color="gold">{formatHours(summary.restOt2)} שעות מנוחה נוספות (200%)</Tag>}
-    {!compact && <Tag color="gold">{formatCurrency(summary.claim)}</Tag>}
-  </Space>
-);
+const EMPTY_HOURS: OtHoursData = { shifts: 0, regular: 0, rest_regular: 0, ot1: 0, rest_ot1: 0, ot2: 0, rest_ot2: 0, claim: 0 };
+
+/** Display Tags for the hours of a year, month, week or day: SSOT layer 8 (presentation.overtime_screen.hours) */
+const HoursSummaryTags: React.FC<{ hoursKey: string; compact?: boolean }> = ({ hoursKey, compact }) => {
+  const h = usePresentation().overtime_screen?.hours?.[hoursKey] ?? EMPTY_HOURS;
+  return (
+    <Space size={6} wrap>
+      {h.regular > 0.005 && <Tag>{formatHours(h.regular)} שעות רגילות</Tag>}
+      {h.rest_regular > 0.005 && <Tag color="gold">{formatHours(h.rest_regular)} שעות מנוחה רגילות (150%)</Tag>}
+      {h.ot1 > 0.005 && <Tag color="gold">{formatHours(h.ot1)} ב-125%</Tag>}
+      {h.rest_ot1 > 0.005 && <Tag color="gold">{formatHours(h.rest_ot1)} שעות מנוחה נוספות (175%)</Tag>}
+      {h.ot2 > 0.005 && <Tag color="gold">{formatHours(h.ot2)} ב-150%</Tag>}
+      {h.rest_ot2 > 0.005 && <Tag color="gold">{formatHours(h.rest_ot2)} שעות מנוחה נוספות (200%)</Tag>}
+      {!compact && <Tag color="gold">{formatCurrency(h.claim)}</Tag>}
+    </Space>
+  );
+};
 
 // Single shift detail component
 const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
@@ -206,7 +214,7 @@ const WeekCollapseContent: React.FC<{
             <Tag key={name} color="gold">{name}</Tag>
           ))}
           <Tag>{countText(dayShifts.length, 'משמרת אחת', 'משמרות')}</Tag>
-          <HoursSummaryTags summary={calcHoursSummary(dayShifts)} />
+          <HoursSummaryTags hoursKey={`day:${date}`} />
         </Space>
       ),
       children: <DayCollapseItem date={date} shifts={dayShifts} />,
@@ -344,7 +352,7 @@ const MonthContent: React.FC<{
               {(shiftsByWeek.get(weekId)?.length ?? weekShifts.length) > weekShifts.length ? 'בחודש זה: ' : ''}
               {countText(weekShifts.length, 'משמרת אחת', 'משמרות')}
             </Tag>
-            <HoursSummaryTags summary={calcHoursSummary(weekShifts)} />
+            <HoursSummaryTags hoursKey={`week:${month}:${weekId}`} />
           </Space>
         ),
         children: week ? (
@@ -375,7 +383,7 @@ const YearContent: React.FC<{
           <Space>
             <span>{monthName}</span>
             <Tag>{countText(monthShifts.length, 'משמרת אחת', 'משמרות')}</Tag>
-            <HoursSummaryTags summary={calcHoursSummary(monthShifts)} />
+            <HoursSummaryTags hoursKey={`month:${month}`} />
           </Space>
         ),
         children: <MonthContent month={month} monthData={monthData} weekMap={weekMap} shiftsByWeek={shiftsByWeek} />,
@@ -400,25 +408,27 @@ export const OvertimeDetailedTab: React.FC<{ shifts: ShiftData[]; weeks: WeekDat
     return { expired: ex, active: ac };
   }, [shifts, windowStart]);
   const expiredYears = [...new Set(expired.map((sh) => Number(sh.assigned_day.slice(0, 4))))];
+  const expiredTotal = usePresentation().overtime_screen?.expired_shifts_total ?? 0;
   return (
     <>
       {expired.length > 0 && (
         <ExpiredDrawer
           range={yearsRange(expiredYears)}
-          amount={expired.reduce((sum, sh) => sum + (sh.claim_amount || 0), 0)}
+          amount={expiredTotal}
         >
-          <ShiftsByYear shifts={expired} weeks={weeks} />
+          <ShiftsByYear shifts={expired} weeks={weeks} group="expired" />
         </ExpiredDrawer>
       )}
-      <ShiftsByYear shifts={active} weeks={weeks} />
+      <ShiftsByYear shifts={active} weeks={weeks} group="active" />
     </>
   );
 };
 
 /** Year → month → week → day panels of a list of shifts */
-const ShiftsByYear: React.FC<{ shifts: ShiftData[]; weeks: WeekData[] }> = ({
+const ShiftsByYear: React.FC<{ shifts: ShiftData[]; weeks: WeekData[]; group: 'active' | 'expired' }> = ({
   shifts,
   weeks,
+  group,
 }) => {
   // Index everything once: year -> month -> week, all shifts per week, week lookup
   const { hierarchy, yearShifts, weekMap, shiftsByWeek } = useMemo(() => {
@@ -451,7 +461,7 @@ const ShiftsByYear: React.FC<{ shifts: ShiftData[]; weeks: WeekData[] }> = ({
         <Space>
           <span style={{ fontWeight: 'bold', fontSize: '1.1em' }}>{year}</span>
           <Tag>{countText(yearShifts[year].length, 'משמרת אחת', 'משמרות')}</Tag>
-          <HoursSummaryTags summary={calcHoursSummary(yearShifts[year])} />
+          <HoursSummaryTags hoursKey={`year:${year}:${group}`} />
         </Space>
       ),
       children: <YearContent yearData={hierarchy[year]} weekMap={weekMap} shiftsByWeek={shiftsByWeek} />,

@@ -1,3 +1,4 @@
+import { useRightScreen } from '../presentationContext';
 import { Card, Collapse, Tag, Tooltip, Space, Alert, Row, Col, Statistic } from 'antd';
 import { ResultTable as Table } from '../ResultTable';
 import {
@@ -7,7 +8,6 @@ import {
 import type { HolidayEntry, HolidayYearResult, HolidaysResult, LimitationWindow, LimitationRightResult } from '../types';
 import { countText, formatCurrency, formatDate, moneyFormatter, translateDayOfWeek, PATTERN_HOLIDAY_NOTE } from '../format';
 import { ClaimAmount, ClaimStatusIcon, ClaimTag, PartialNotes } from '../ClaimStatus';
-import { rangeClaimStatus } from '../limitationStatus';
 import type { ClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
@@ -27,6 +27,7 @@ interface HolidaysBreakdownProps {
 }
 
 export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, limitation, generalWindow, filingDate: _filingDate, claimAmount }) => {
+  const screen = useRightScreen('holidays');
   // Not entitled: the reason is written out, not hidden in a tooltip
   const renderEntitlement = (entry: HolidayEntry) => {
     if (entry.entitled && !entry.excluded) {
@@ -107,16 +108,9 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
   ];
 
   const windowStart = generalWindow?.effective_window_start;
-  const yearStatus = (year: HolidayYearResult): ClaimStatus => {
-    const byDate = windowStart ? rangeClaimStatus(`${year.year}-01-01`, `${year.year}-12-31`, windowStart) : 'claimable';
-    if (byDate !== 'partial') return byDate;
-    // A year cut by the window: the SSOT claimed part decides (no holiday after the window = excluded)
-    const claimed = year.claimable_claim;
-    if (claimed == null) return 'partial';
-    if (claimed <= 0.005 && year.total_claim > 0) return 'excluded';
-    if (Math.abs(claimed - year.total_claim) < 0.005) return 'claimable';
-    return 'partial';
-  };
+  // a year's status: SSOT layer 8 (a year cut by the window: its claimed part decides)
+  const yearStatus = (year: HolidayYearResult): ClaimStatus =>
+    screen.years.find(y => y.year === year.year)?.status ?? 'claimable';
   const isHolidayExpired = (h: HolidayEntry) => !!windowStart && !!h.gregorian_date && h.gregorian_date < windowStart;
 
   // Separate years into excluded (expired) and claimable
@@ -124,7 +118,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
   const claimableYears = holidays.per_year.filter((year) => yearStatus(year) !== 'excluded');
 
   // Calculate total excluded amount for the drawer header
-  const totalExcludedAmount = excludedYears.reduce((sum, y) => sum + y.total_claim, 0);
+  const totalExcludedAmount = screen.expired_total;
 
   const excludedYearsRange = yearsRange(excludedYears.map((y) => y.year));
 
@@ -200,7 +194,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
           )}
           {expiredRows.length > 0 && (
             <ExpiredDrawer range={`לפני ${formatDate(windowStart)}`}
-              amount={expiredRows.reduce((sum, h) => sum + (h.claim_amount ?? 0), 0)}>
+              amount={screen.years.find(y => y.year === year.year)?.expired_part ?? 0}>
               {holidayTable(expiredRows)}
             </ExpiredDrawer>
           )}
@@ -259,7 +253,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
         <ExpiredDrawer
           range={excludedYearsRange}
           amount={totalExcludedAmount}
-          extra={<Tag color="default">{countText(excludedYears.reduce((s, y) => s + y.total_entitled_days, 0), 'יום זכאות אחד', 'ימי זכאות')}</Tag>}
+          extra={<Tag color="default">{countText(screen.expired_days, 'יום זכאות אחד', 'ימי זכאות')}</Tag>}
         >
           <Collapse items={excludedYearItems} />
         </ExpiredDrawer>

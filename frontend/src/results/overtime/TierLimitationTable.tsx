@@ -1,9 +1,9 @@
 import { Tag } from 'antd';
 import { ResultTable as Table } from '../ResultTable';
-import type { PartialMonth, ShiftData } from '../types';
 import { formatCurrency, formatHours } from '../format';
-import { type TierLimitationRow, tierLimitationRows } from './tierLimitation';
-import { claimText } from './helpers';
+import { claimText, type TierSummary } from './helpers';
+
+type TierLimitationRow = TierSummary;
 
 const hours = (v: number) => <span className="ltr-number">{formatHours(v)}</span>;
 const amount = (v: number, record: TierLimitationRow, strong: boolean) =>
@@ -13,16 +13,17 @@ const amount = (v: number, record: TierLimitationRow, strong: boolean) =>
 
 /** Tier table with hours and amounts before and after limitation, side by side. */
 export const TierLimitationTable: React.FC<{
-  shifts: ShiftData[];
-  windowStart?: string;
-  partialMonths?: PartialMonth[] | null;
+  /** Tier rows of SSOT layer 8, with their hours and amounts in the claim period */
+  rows: TierSummary[];
+  /** Hours of every shift (layer 8) */
+  totalHours: number;
   /** Overtime total before limitation (SSOT) */
   totalClaim: number;
   /** Overtime total after limitation (SSOT) */
   afterLimitation: number;
-}> = ({ shifts, windowStart, partialMonths, totalClaim, afterLimitation }) => {
-  const rows = tierLimitationRows(shifts, windowStart, partialMonths);
-  const sum = (key: 'hoursBefore' | 'hoursAfter') => rows.reduce((s, r) => s + r[key], 0);
+  /** Hours in the claim period (layer 8) */
+  hoursAfter: number;
+}> = ({ rows, totalHours, totalClaim, afterLimitation, hoursAfter }) => {
   const muted = { color: 'var(--c-text-2)' };
   return (
     <Table<TierLimitationRow>
@@ -49,8 +50,8 @@ export const TierLimitationTable: React.FC<{
           title: 'לפני התיישנות',
           key: 'before',
           children: [
-            { title: 'שעות', dataIndex: 'hoursBefore', key: 'hoursBefore', render: (v: number) => <span style={muted}>{hours(v)}</span> },
-            { title: 'סכום', dataIndex: 'amountBefore', key: 'amountBefore', render: (v: number, r: TierLimitationRow) => <span style={muted}>{amount(v, r, false)}</span> },
+            { title: 'שעות', dataIndex: 'hours', key: 'hoursBefore', render: (v: number) => <span style={muted}>{hours(v)}</span> },
+            { title: 'סכום', dataIndex: 'amount', key: 'amountBefore', render: (v: number, r: TierLimitationRow) => <span style={muted}>{amount(v, r, false)}</span> },
           ],
         },
         {
@@ -67,9 +68,9 @@ export const TierLimitationTable: React.FC<{
           <Table.Summary.Row style={{ background: 'rgba(154, 123, 47, 0.1)' }}>
             <Table.Summary.Cell index={0}><strong>סה״כ</strong></Table.Summary.Cell>
             <Table.Summary.Cell index={1}></Table.Summary.Cell>
-            <Table.Summary.Cell index={2}><strong className="ltr-number" style={muted}>{formatHours(sum('hoursBefore'))}</strong></Table.Summary.Cell>
+            <Table.Summary.Cell index={2}><strong className="ltr-number" style={muted}>{formatHours(totalHours)}</strong></Table.Summary.Cell>
             <Table.Summary.Cell index={3}><strong className="ltr-number" style={muted}>{formatCurrency(totalClaim)}</strong></Table.Summary.Cell>
-            <Table.Summary.Cell index={4}><strong className="ltr-number">{formatHours(sum('hoursAfter'))}</strong></Table.Summary.Cell>
+            <Table.Summary.Cell index={4}><strong className="ltr-number">{formatHours(hoursAfter)}</strong></Table.Summary.Cell>
             <Table.Summary.Cell index={5}><strong className="ltr-number" style={{ color: 'var(--c-accent)' }}>{formatCurrency(afterLimitation)}</strong></Table.Summary.Cell>
           </Table.Summary.Row>
         </Table.Summary>

@@ -1,12 +1,12 @@
 import type { PeriodMonthRecord } from './types';
+import type { SalaryRecordFactsData } from './presentationTypes';
 import { formatCurrency, formatNumber } from './format';
 
 /**
  * The salary calculation steps in full sentences (user, 10.12.2026), for the results'
- * "איך חושב השכר" drawer. Display only: every number comes from the SSOT record.
+ * "איך חושב השכר" drawer. Display only: every number comes from the SSOT record and its
+ * layer 8 figures (presentation.facts.salary_records).
  */
-
-const MONTHLY_HOURS = 182;
 
 /** Hours: up to two decimals, no trailing zeros ("7.75", "8", "8.4"). */
 const hrs = (h: number): string => formatNumber(h, 2).replace(/\.?0+$/, '');
@@ -16,13 +16,12 @@ const daysWord = (n: number): string => (n === 1 ? 'יום אחד' : `${n} ימ�
 const UNIT: Record<string, string> = { daily: 'ליום', hourly: 'לשעה', monthly: 'לחודש', per_shift: 'למשמרת' };
 
 /** "(10 ימים × 7.75 שעות + יום אחד × 4.75 שעות) ÷ 11 ימים" */
-const averageExplained = (lengths: [number, number][]): string => {
-  const total = lengths.reduce((s, [, c]) => s + c, 0);
+const averageExplained = (lengths: [number, number][], total: number): string => {
   const parts = lengths.map(([h, c]) => `${daysWord(c)} × ${hrs(h)} שעות`);
   return `(${parts.join(' + ')}) ÷ ${daysWord(total)}`;
 };
 
-export function salaryCalcSteps(r: PeriodMonthRecord): string[] {
+export function salaryCalcSteps(r: PeriodMonthRecord, f?: SalaryRecordFactsData): string[] {
   const type = r.salary_input_type;
   const net = r.salary_input_net_or_gross === 'net';
   const unit = UNIT[type] ?? '';
@@ -30,10 +29,11 @@ export function salaryCalcSteps(r: PeriodMonthRecord): string[] {
   const unitHours = r.salary_unit_hours ?? 0;
   const dayHours = r.salary_day_hours ?? 0;
   const lengths = r.pattern_day_lengths ?? [];
-  const daysTotal = lengths.reduce((s, [, c]) => s + c, 0);
+  const daysTotal = f?.pattern_days ?? 0;
+  const MONTHLY_HOURS = f?.full_time_hours ?? 0;
 
   steps.push(`השכר שהוזן: ${formatCurrency(r.salary_input_amount)} ${net ? 'נטו ' : ''}${unit}.`);
-  if (net && Math.abs(Number(r.salary_gross_amount) - Number(r.salary_input_amount)) < 1e-9) {
+  if (net && f?.net_as_gross) {
     // the alternative calculation, net as gross (results side panel)
     steps.push('שכר הנטו נחשב כברוטו, בלי גילום.');
   } else if (net && r.net_to_gross_method === 'fixed_12') {
@@ -45,11 +45,9 @@ export function salaryCalcSteps(r: PeriodMonthRecord): string[] {
     const amt = formatCurrency(r.salary_input_amount);
     const grossM = formatCurrency(r.gross_monthly_basis ?? 0);
     const netM = formatCurrency(r.net_monthly_basis ?? 0);
-    const g = r.net_to_gross;
-    const weekly = Number(g?.weekly_hours ?? 0);
-    const per = Number((type === 'daily' ? g?.avg_day_hours : g?.avg_shift_hours) ?? 0);
+    const weekly = Number(r.net_to_gross?.weekly_hours ?? 0);
     const units = type === 'hourly' ? `${hrs(weekly)} שעות בשבוע`
-      : `${per > 0 ? hrs(weekly / per) : 0} ${type === 'daily' ? 'ימי עבודה' : 'משמרות'} בשבוע`;
+      : `${hrs(f?.weekly_units ?? 0)} ${type === 'daily' ? 'ימי עבודה' : 'משמרות'} בשבוע`;
     if (type !== 'monthly') steps.push(`שכר נטו חודשי: ${amt} × ${units} × 52 שבועות ÷ 12 חודשים = ${netM}.`);
     steps.push(`שכר ברוטו חודשי לאחר גילום (ראו "גילום נטו לברוטו"): ${grossM}.`);
     if (type !== 'monthly') steps.push(`שכר ברוטו: ${amt} × ${grossM} ÷ ${netM} = ${formatCurrency(r.salary_gross_amount)} ${unit}.`);
@@ -62,12 +60,12 @@ export function salaryCalcSteps(r: PeriodMonthRecord): string[] {
     const what = type === 'daily' ? 'ביום' : 'במשמרת';
     const basis = r.salary_hours_basis;
     if (basis === 'regular') {
-      const regular = lengths.find(([h]) => Math.abs(h - dayHours) < 1e-6);
+      const regular = f?.regular_days;
       // A weekly pattern counts its days; a cyclic / statistical one counts every date it was
       // translated into, so it gets a percentage
       const share = !regular || !daysTotal ? ''
-        : daysTotal <= 14 ? ` (${regular[1]} מתוך ${daysWord(daysTotal)} בדפוס)`
-          : ` (${Math.round((regular[1] / daysTotal) * 100)}% מימי הדפוס)`;
+        : daysTotal <= 14 ? ` (${regular} מתוך ${daysWord(daysTotal)} בדפוס)`
+          : ` (${formatNumber((f?.regular_share ?? 0) * 100, 0)}% מימי הדפוס)`;
       steps.push(`השכר מחולק בשעות יום העבודה הרגיל, כלומר אורך היום שחל ברוב ימי הדפוס${share}: ${hrs(unitHours)} שעות ${what}.`);
     } else if (basis === 'full_day') {
       steps.push(type === 'daily'
@@ -79,11 +77,11 @@ export function salaryCalcSteps(r: PeriodMonthRecord): string[] {
       const why = basis === 'no_regular_day' // cases calculated before 20.12.2026
         ? 'אין יום עבודה רגיל (אף אורך יום לא חל ברוב ימי הדפוס), ולכן השכר מחולק בממוצע השעות של הדפוס'
         : 'נבחר "ממוצע הדפוס", ולכן השכר מחולק בממוצע השעות של הדפוס';
-      const how = lengths.length > 1 && type === 'daily' ? `: ${averageExplained(lengths)} = ${hrs(unitHours)} שעות ביום` : `: ${hrs(unitHours)} שעות ${what}`;
+      const how = lengths.length > 1 && type === 'daily' ? `: ${averageExplained(lengths, daysTotal)} = ${hrs(unitHours)} שעות ביום` : `: ${hrs(unitHours)} שעות ${what}`;
       steps.push(`${why}${how}.`);
     }
   } else if (type === 'monthly') {
-    const scope = unitHours / MONTHLY_HOURS;
+    const scope = f?.monthly_scope ?? 1;
     steps.push(scope < 0.9995
       ? `שכר חודשי משלם על ${MONTHLY_HOURS} שעות במשרה מלאה. היקף המשרה לפי הדפוס הוא ${formatNumber(scope * 100, 1)}%, ולכן השכר מחולק ב-${hrs(unitHours)} שעות.`
       : `שכר חודשי משלם על ${MONTHLY_HOURS} שעות במשרה מלאה, ולכן השכר מחולק ב-${MONTHLY_HOURS} שעות.`);

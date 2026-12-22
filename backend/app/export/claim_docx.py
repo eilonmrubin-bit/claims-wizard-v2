@@ -34,7 +34,6 @@ from typing import Any, Callable, Iterable
 from app.export import claim_split
 from app.export.claim_docx_periods import PeriodSections
 from app.export.claim_framework import FrameworkSections
-from app.modules.salary_conversion import get_minimum_wage
 from app.export import claim_layer8 as L8
 from app.export import claim_defendants
 from app.export import claim_wording as W, claim_wording_causes as WC, claim_wording_facts as WF
@@ -108,27 +107,6 @@ SUMMARY_ORDER = RIGHTS_ORDER
 # Wage completions: one line in the summary (user, 21.12.2026)
 WAGE_COMPLETION = ("unpaid_wages", "salary_completion", "unlawful_deductions")
 MANUAL_IDS = ["unpaid_wages", "prior_notice", "unlawful_dismissal", "section_26", "notice_law"]
-# Default amounts when the component is included and no amount was typed (user, 10.12.2026)
-MANUAL_DEFAULTS = {"section_26": 5000.0, "notice_law": 15000.0, "unlawful_dismissal": 5000.0}
-# The ceiling of exemplary damages under the employee-notice law, section 5(b)(2): "full power"
-NOTICE_LAW_CEILING = 15000.0
-# Wage Protection Law §26א(ב)(3): up to 5,000 ₪ for each payslip (one per month of work)
-SECTION_26_PER_PAYSLIP = 5000.0
-
-
-def payslip_months(periods: list[dict]) -> int:
-    """Calendar months touched by the employment periods: one payslip per month."""
-    months: set[tuple[int, int]] = set()
-    for p in periods or []:
-        try:
-            a, b = date.fromisoformat(p["start"]), date.fromisoformat(p["end"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        y, m = a.year, a.month
-        while (y, m) <= (b.year, b.month):
-            months.add((y, m))
-            y, m = (y + 1, 1) if m == 12 else (y, m + 1)
-    return len(months)
 
 
 def approx_duration(months: int) -> str:
@@ -719,57 +697,28 @@ class Ctx:
         self.cs = ssot.get("claim_summary") or {}
         self.per_right = {r["right_id"]: r for r in self.cs.get("per_right", [])}
         self.cd = self.inp.get("claim_document") or {}
-        manual = self.cd.get("manual_items") or {}
-        self.manual = {k: float(v) for k, v in manual.items() if k in MANUAL_IDS and v and float(v) > 0}
-        # §26 and the notice law follow the facts on the form, not a typed amount (user, 10.12.2026):
-        # §26 when there were no payslips or fictitious ones, the notice law when there was no
-        # notice to the employee. The amount is the typed one, else the default.
+        # The components the calculation does not compute: included and their amounts by
+        # layer 8 (presentation_claim_items: the form's facts, the typed amounts, the defaults)
+        ci = (ssot.get("presentation") or {}).get("claim_items") or {}
+        self.manual = {k: float(v) for k, v in (ci.get("amounts") or {}).items()}
+        self.notice_typed = "prior_notice" in (ci.get("typed") or [])
+        self.notice_days: float | None = None if ci.get("notice_days") is None else float(ci["notice_days"])
+        self.notice_daily = float(ci.get("notice_daily") or 0)
+        self.notice_law_full = bool(ci.get("notice_law_full"))
         # without a work permit there are by definition no payslips (user, 12.12.2026)
         self.payslips = self.cd.get("payslips")  # input normalization already set "none" without a permit
         self.work_permit = self.cd.get("work_permit") == "with"
         self.hebrew_contract = self.cd.get("contract_hebrew_only") is True
         # a contract in Hebrew only is not a notice to the employee (user, 11.12.2026)
         self.no_notice = self.cd.get("no_employment_notice") is True or self.hebrew_contract
-        for key, on in (("section_26", self.payslips in ("none", "fictitious")), ("notice_law", self.no_notice)):
-            if on:
-                # the amount is the client's own (seeded from the settings when the client was
-                # created, user 21.12.2026); a client saved without one gets the fixed default
-                self.manual.setdefault(key, MANUAL_DEFAULTS[key])
-            else:
-                self.manual.pop(key, None)
-        # the legal ceilings, also on amounts saved before the form enforced them (user, 12.12.2026)
-        if "notice_law" in self.manual:
-            self.manual["notice_law"] = min(self.manual["notice_law"], NOTICE_LAW_CEILING)
-        if "section_26" in self.manual:
-            cap = SECTION_26_PER_PAYSLIP * max(1, payslip_months(self.inp.get("employment_periods") or []))
-            self.manual["section_26"] = min(self.manual["section_26"], cap)
         self.industry = self.inp.get("industry") or "general"
         self.termination = self.inp.get("termination_reason")
         # Each right's Excel sheet is "נספח א'", "נספח ב'"... by the order of the claim; the claim
         # cites the same letters (user, 12.12.2026). Same list as the Excel file builds.
         from .excel_appendix import appendix_letters
         self.letters = appendix_letters(ssot) if self.cs else {}
-        # Dismissal (user's father, 10.12.2026): notice = the monthly salary, unless typed;
-        # unlawful dismissal when there was no hearing, 5,000 ₪ unless typed. Only when fired.
         self.no_prior_notice = self.cd.get("no_prior_notice") is not False
         self.no_hearing = self.cd.get("no_hearing") is not False
-        self.notice_typed = "prior_notice" in self.manual
-        fired = self.termination == "fired"
-        te = ssot.get("total_employment") or {}
-        self.months_exact = float((te.get("worked_duration") or {}).get("months_decimal") or 0)
-        self.notice_days: float | None = None
-        if fired and self.no_prior_notice:
-            if not self.notice_typed and self.monthly_salary() > 0:
-                # Short employment: notice days by the law (user, 11.12.2026); else a month's salary
-                self.notice_days = self.prior_notice_days()
-                self.manual["prior_notice"] = (self.monthly_salary() if self.notice_days is None
-                                               else self.notice_days * self.daily_salary())
-        else:
-            self.manual.pop("prior_notice", None)
-        if fired and self.no_hearing:
-            self.manual.setdefault("unlawful_dismissal", MANUAL_DEFAULTS["unlawful_dismissal"])
-        else:
-            self.manual.pop("unlawful_dismissal", None)
         te = ssot.get("total_employment") or {}
         self.first_day = d(te.get("first_day"))
         self.last_day = d(te.get("last_day"))
@@ -792,9 +741,8 @@ class Ctx:
             return 1.0
         if self._lim is None:
             from app.export.layout import Ctx as LimCtx
-            from app.modules.limitation import filter_period_by_window
             try:
-                self._lim = LimCtx(self.s, filter_period_by_window)
+                self._lim = LimCtx(self.s)
             except (KeyError, TypeError, ValueError):
                 self._lim = False
         if self._lim is False:
@@ -837,8 +785,7 @@ class Ctx:
 
     def monthly_hours(self) -> dict:
         """claim_summary.monthly_hours: the monthly averages, a partial month in proportion (16.12.2026)."""
-        from app.export.hours_sheet import monthly_hours_data
-        return monthly_hours_data(self.s, self.mfrac)
+        return self.cs.get("monthly_hours") or {}
 
     def claimed(self, rid: str) -> bool:
         r = self.per_right.get(rid)
@@ -849,28 +796,6 @@ class Ctx:
             return self.manual[rid]
         return float(self.per_right.get(rid, {}).get("after_deductions") or 0)
 
-
-    def prior_notice_days(self) -> float | None:
-        """Notice days by the Prior Notice Law 2001, section 3 (monthly worker), by completed
-        months of work; None after a year: a month's salary."""
-        # every worker by the monthly-worker schedule; after a year, a month (user, 11.12.2026)
-        m = int(self.months_exact + 1e-9)
-        if m >= 12:
-            return None
-        return float(m) if m <= 6 else 6 + 2.5 * (m - 6)
-
-    def daily_salary(self) -> float:
-        """A day's wage: the monthly salary ÷ 182 hours × 8.4 hours (the office's usual day)."""
-        return self.monthly_salary() / 182 * 8.4
-
-    def monthly_salary(self) -> float:
-        """The last monthly salary (gross): the severance module's, else the last month's."""
-        sv = (self.rr.get("severance") or {}).get("last_salary_info") or {}
-        v = float(sv.get("last_salary") or 0)
-        if v > 0:
-            return v
-        pm = sorted(self.s.get("period_month_records") or [], key=lambda r: tuple(r["month"]))
-        return float(pm[-1].get("salary_monthly") or 0) if pm else 0.0
 
     def included(self) -> list[str]:
         out = [rid for rid in SUMMARY_ORDER if (rid in self.manual) or (rid not in MANUAL_IDS and self.claimed(rid))]
@@ -1502,55 +1427,15 @@ class Builder(PeriodSections, FrameworkSections):
 
     def min_wage_table(self) -> None:
         c, dd = self.c, self.doc
-        pmrs = sorted(c.s.get("period_month_records") or [], key=lambda r: tuple(r["month"]))
-        # Only the months not barred by limitation (user, 10.12.2026)
-        win = next((w for w in (c.s.get("limitation_results") or {}).get("windows", [])
-                    if w.get("type_id") == "general"), None)
-        start = d(win.get("effective_window_start")) if win else None
-        if start:
-            pmrs = [r for r in pmrs if tuple(r["month"]) >= (start.year, start.month)]
-        if not any(r.get("minimum_applied") for r in pmrs):
+        # layer 8 (presentation_minwage): the claim period's months below the minimum, by legal value
+        rows_ = (c.s.get("presentation") or {}).get("minimum_wages") or []
+        if not rows_:
             # The salary was above the minimum in the claim period: no minimum-wage section (user, 10.12.2026)
             h, end = dd.starts("שכר מינימום ענפי"), dd.starts("תנאי עבודה")
             if h is not None and end is not None:
                 blocks = dd.blocks
                 dd.remove(*blocks[blocks.index(h):blocks.index(end)])
             return
-        # One row per run of consecutive months with the same legal minimum. The value is
-        # the law's full-time minimum for the month (the PMR value is scaled by job scope
-        # or by the hours of a day), each month once even when it has several PMRs, and a
-        # break in employment starts a new row.
-        groups: list[dict] = []
-        seen: set = set()
-        # rows: only the months the salary was below the minimum (user, 10.12.2026)
-        for r in (x for x in pmrs if x.get("minimum_applied")):
-            m = tuple(r["month"])
-            if m in seen:
-                continue
-            seen.add(m)
-            typ = "monthly" if r.get("minimum_wage_type") == "monthly" else "hourly"
-            if r.get("minimum_source") == "tariff" and r.get("tariff_monthly"):
-                # construction tariff (industry minimum, §18; an hour = 1/182, §19(b))
-                tm = float(r["tariff_monthly"])
-                key = (typ, tm if typ == "monthly" else tm / 182, int(r.get("tariff_grade") or 1))
-            elif r.get("minimum_source") == "cleaning" and r.get("industry_min_monthly"):
-                # cleaning industry minimum (cleaning-minimum-wage SKILL), only when above the national one
-                key = (typ, float(r["industry_min_monthly"]) if typ == "monthly"
-                       else float(r.get("industry_min_hourly") or 0), "cleaning")
-            elif r.get("minimum_source") == "youth" and r.get("minimum_youth_factor"):
-                # youth minimum (regs §4-§5א): % of the monthly minimum; an hour = 1/173
-                yf = float(r["minimum_youth_factor"])
-                mm = float(get_minimum_wage(date(m[0], m[1], 1), "monthly")) * yf
-                key = (typ, mm if typ == "monthly" else mm / 173, "youth")
-            else:
-                key = (typ, get_minimum_wage(date(m[0], m[1], 1), typ), None)
-            prev = groups[-1] if groups else None
-            consecutive = prev is not None and (
-                (prev["months"][-1][0] * 12 + prev["months"][-1][1]) + 1 == m[0] * 12 + m[1])
-            if prev and prev["key"] == key and consecutive:
-                prev["months"].append(m)
-            else:
-                groups.append({"key": key, "months": [m]})
         table = None
         for b in dd.blocks:
             if b.tag == q("tbl") and placeholder_runs(b, "תקופה"):
@@ -1569,25 +1454,22 @@ class Builder(PeriodSections, FrameworkSections):
             for t in table.iter(q("t")):
                 if t.text and "שכר מינימום ענפי" in t.text:
                     t.text = t.text.replace("שכר מינימום ענפי", "שכר מינימום")
-        if not groups:
-            return
         rows = [tr for tr in table.findall(q("tr")) if placeholder_runs(tr, "תקופה")]
         if not rows:
             return
         proto = rows[0]
         idx = list(table).index(proto)
-        unit = {"hourly": "לשעה", "daily": "ליום", "monthly": "לחודש"}
-        for k, g in enumerate(groups):
+        unit = {"hourly": "לשעה", "monthly": "לחודש"}
+        for k, g in enumerate(rows_):
             tr = copy.deepcopy(proto)
             _strip_ids(tr)
-            ms = g["months"]
-            fill(tr, "תקופה", f"{ym(ms[0])}-{ym(ms[-1])}" if len(ms) > 1 else ym(ms[0]))
-            fill(tr, "מס' חודשים", str(len(ms)))
-            typ, val, grade = g["key"]
-            fill(tr, "שכר מינימום יומי/שעתי", f"{money(float(val or 0))} ₪ {unit.get(typ or '', '')}".strip())
+            first, last, source = tuple(g["first"]), tuple(g["last"]), g["source"]
+            fill(tr, "תקופה", ym(first) if first == last else f"{ym(first)}-{ym(last)}")
+            fill(tr, "מס' חודשים", str(g["months"]))
+            fill(tr, "שכר מינימום יומי/שעתי", f"{money(float(g['value']))} ₪ {unit[g['unit']]}")
             fill(tr, "מקור נורמטיבי",
-                 "צו ההרחבה בענף הניקיון (שכר מינימום ענפי, סעיף 5)" if grade == "cleaning"
-                 else f"צו ההרחבה בענף הבנייה (שכר תעריפי, דרגה {grade})" if grade
+                 "צו ההרחבה בענף הניקיון (שכר מינימום ענפי, סעיף 5)" if source == "cleaning"
+                 else f"צו ההרחבה בענף הבנייה (שכר תעריפי, דרגה {g['grade']})" if source == "tariff"
                  else "חוק שכר מינימום, התשמ\"ז-1987")
             table.insert(idx + k, tr)
         table.remove(proto)
@@ -2355,12 +2237,11 @@ class Builder(PeriodSections, FrameworkSections):
     def days_per_week(self) -> tuple[float, bool] | None:
         """(work days a week by the pattern, averaged over the claim period; whether it is the
         same in every period). None when a pattern can't be read."""
-        c = self.c
         parts = []
         for b in self.tl.blocks:
             if b.text is None or b.text.days_num is None or b.start is None or b.end is None:
                 return None
-            w = ((b.end - b.start).days + 1) * c.frac(b.start, b.end)
+            w = float(b.facts.get("claim_days") or 0)
             if w > 0:
                 parts.append((w, b.text.days_num))
         if not parts:
@@ -2447,7 +2328,7 @@ class Builder(PeriodSections, FrameworkSections):
                    if x.get("employed_on_date") and not x.get("before_seniority")]
         eve_out = any("ערב מנוחה" in r for r in reasons)
         days = [b.text.days_num for b in self.tl.blocks if b.text is not None and b.text.days_num is not None
-                and c.frac(b.start, b.end) > 0]
+                and float(b.facts.get("claim_share") or 0) > 0]
         five_only = bool(days) and max(days) <= 5 + 1e-9
         s = f"{WC.HOLIDAYS_CHECKED}{num(due)} ימי חג"
         # an election day in a partly barred year counts by the year's share, so the days in the
@@ -3576,7 +3457,7 @@ class Builder(PeriodSections, FrameworkSections):
                 self.unlawful_dismissal_text(body)
             if key == "section_26":
                 self.section_26_reason(body)
-            if key == "notice_law" and c.manual[key] < NOTICE_LAW_CEILING:
+            if key == "notice_law" and not c.notice_law_full:
                 # below the ceiling it is not "the court's full power" (user, 10.12.2026)
                 p = self.para_in(body, "נוכח נסיבות התיק")
                 if p is not None:
@@ -3621,7 +3502,7 @@ class Builder(PeriodSections, FrameworkSections):
             if c.notice_days is not None:
                 days = "יום אחד" if c.notice_days == 1 else f"{num(c.notice_days)} ימים"
                 self._set_text(p, f"{WC.NOTICE_BY_LAW} השווים לשכר עבודה של {days} וסה\"כ: "
-                                  f"{num(c.notice_days)} * {money(c.daily_salary())} ₪ = {money(c.manual['prior_notice'])} ₪ "
+                                  f"{num(c.notice_days)} * {money(c.notice_daily)} ₪ = {money(c.manual['prior_notice'])} ₪ "
                                   "ברוטו, בתוספת ריבית והצמדה כדין.")
                 return
             what = "לדמי הודעה מוקדמת" if c.notice_typed else WC.MONTHLY_WAGE_AS_NOTICE

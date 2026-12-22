@@ -5,8 +5,9 @@ instead of reading them from the calculation (SSOT). The rule: the claim code ta
 from the SSOT; arithmetic there only lays them out (rows by salary and job scope, a month's share
 inside the claim period, totals of printed lines).
 
-This module counts the arithmetic (* / + - //, +=, sum()) in every function of
-app/export/claim_*.py, leaving out string building and the checker itself. The counts are frozen
+This module counts the arithmetic (* / + - //, +=, sum()) in every function of app/export (the
+claim, the affidavit and the Excel files; since 22.12.2026, architecture plan step 8), leaving out
+string building and the checker itself. The counts are frozen
 in tests/data/claim_arith_baseline.json. test_claim_arith_guard fails when a function gains
 arithmetic or a new function does arithmetic: the change must then be reviewed (does the figure
 come from the SSOT?) and the baseline updated on purpose with
@@ -64,7 +65,7 @@ def _counts(path: Path) -> dict[str, int]:
 
 
 def current() -> dict[str, dict[str, int]]:
-    return {p.name: _counts(p) for p in sorted(EXPORT.glob("claim_*.py")) if p.name not in SKIP}
+    return {p.name: _counts(p) for p in sorted(EXPORT.glob("*.py")) if p.name not in SKIP}
 
 
 def new_arithmetic(base: dict, now: dict) -> list[str]:

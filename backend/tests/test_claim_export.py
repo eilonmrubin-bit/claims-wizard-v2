@@ -1372,8 +1372,8 @@ class TestDismissalComponents:
         # six months of hourly work: six days by the notice law (user, 11.12.2026)
         assert c.notice_days == 6
         assert paras[i + 2] == ("משכך, ובהתאם לוותקו ולחוק הודעה מוקדמת לפיטורים ולהתפטרות, התשס\"א-2001, זכאי התובע "
-                                f"לדמי הודעה מוקדמת השווים לשכר עבודה של 6 ימים וסה\"כ: 6 * {money(c.daily_salary())} ₪ = "
-                                f"{money(6 * c.daily_salary())} ₪ ברוטו, בתוספת ריבית והצמדה כדין.")
+                                f"לדמי הודעה מוקדמת השווים לשכר עבודה של 6 ימים וסה\"כ: 6 * {money(c.notice_daily)} ₪ = "
+                                f"{money(c.manual['prior_notice'])} ₪ ברוטו, בתוספת ריבית והצמדה כדין.")
         j = paras.index("פיצויים בגין פיטורים שלא כדין:")
         assert j > i
         assert re.match(r"כמפורט בסעיף \d+ לעיל, פוטר התובע ללא הודעה מוקדמת ובהיעדר שימוע כנדרש בחוק וזאת לאחר כ", paras[j + 1])
@@ -1388,10 +1388,10 @@ class TestDismissalComponents:
         (3, False, 3), (6, False, 6), (8, False, 11), (11, False, 18.5), (12, False, None), (30, False, None),
         (3, True, 3), (11, True, 18.5), (12, True, None)])
     def test_notice_days_by_law(self, months, monthly, days):
-        c = Ctx.__new__(Ctx)
-        c.months_exact = months + 0.4
-        c.inp = {"salary_tiers": [{"start": "2020-01-01", "type": "monthly" if monthly else "hourly"}]}
-        assert c.prior_notice_days() == days
+        from decimal import Decimal
+        from app.modules.presentation_claim_items import notice_days
+        got = notice_days(Decimal(months) + Decimal("0.4"))
+        assert (got if got is None else float(got)) == days
 
     def test_long_employment_gets_a_month(self):
         base = create_valid_input()
@@ -1402,7 +1402,9 @@ class TestDismissalComponents:
                               salary_tiers=[{**t, **rng} for t in base["salary_tiers"]])
         paras = _paragraphs(_export(ssot))
         i = paras.index("הודעה מוקדמת:")
-        salary = money(Ctx(ssot).monthly_salary())
+        c = Ctx(ssot)
+        assert c.notice_days is None
+        salary = money(c.manual["prior_notice"])
         assert paras[i + 2] == f'משכך זכאי התובע לתשלום בערך שכרו החודשי וסה"כ: {salary} ₪ ברוטו, בתוספת ריבית והצמדה כדין.'
 
     def test_resigned_gets_neither(self):
@@ -1580,20 +1582,24 @@ class TestFactsLimits:
         assert "פיצויים לדוגמא לפי סעיף 26" in text
 
     def test_ceilings(self):
-        from app.export.claim_docx import Ctx, payslip_months
+        from app.export.claim_docx import Ctx
+        from app.modules.presentation_claim_items import payslip_months
+        from app.ssot_io.read_input import read_ssot_input
         ssot = _computed_ssot(termination_reason="fired", claim_document={
             "payslips": "none", "no_employment_notice": True,
             "manual_items": {"section_26": 20000111, "notice_law": 99999}})
         c = Ctx(ssot)
-        months = payslip_months(ssot["input"]["employment_periods"])
+        months = payslip_months(read_ssot_input(ssot["input"]).employment_periods)
         assert c.manual["notice_law"] == 15000
         assert c.manual["section_26"] == 5000 * months
 
     def test_payslip_months(self):
-        from app.export.claim_docx import payslip_months
-        assert payslip_months([{"start": "2023-01-31", "end": "2023-03-01"}]) == 3
-        assert payslip_months([{"start": "2023-01-01", "end": "2023-02-10"},
-                               {"start": "2023-02-20", "end": "2023-04-01"}]) == 4
+        from datetime import date
+        from app.modules.presentation_claim_items import payslip_months
+        from app.ssot import EmploymentPeriod as P
+        assert payslip_months([P(id="p", start=date(2023, 1, 31), end=date(2023, 3, 1))]) == 3
+        assert payslip_months([P(id="p", start=date(2023, 1, 1), end=date(2023, 2, 10)),
+                               P(id="p", start=date(2023, 2, 20), end=date(2023, 4, 1))]) == 4
 
 
 def hebrew_letter_(n: int) -> str:

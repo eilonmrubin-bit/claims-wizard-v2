@@ -1,3 +1,4 @@
+import { useRightScreen } from '../presentationContext';
 import { Card, Collapse, Statistic, Row, Col } from 'antd';
 import { RiseOutlined } from '@ant-design/icons';
 import { ResultTable as Table } from '../ResultTable';
@@ -30,6 +31,7 @@ const NOTE: Record<string, string> = {
 const MONEY_BASE = new Set(['percent', 'tariff_gap']);
 
 export const SeniorityBonusBreakdown: React.FC<SeniorityBonusBreakdownProps> = ({ seniorityBonus, limitation, generalWindow }) => {
+  const screen = useRightScreen('seniority_bonus');
   const windowStart = generalWindow?.effective_window_start;
   const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
   const unit = seniorityBonus.unit;
@@ -115,7 +117,7 @@ export const SeniorityBonusBreakdown: React.FC<SeniorityBonusBreakdownProps> = (
           children: (
             <>
               {expired.length > 0 && (
-                <ExpiredDrawer range={monthsRange(expired.map(m => m.month))} amount={expired.reduce((s, m) => s + m.claim_amount, 0)}>
+                <ExpiredDrawer range={monthsRange(expired.map(m => m.month))} amount={screen.expired_total}>
                   {table(expired)}
                 </ExpiredDrawer>
               )}

@@ -781,7 +781,8 @@ SSOT.limitation_results: {
   }>
 
   // ═══ חלק כל חודש בתקופת התביעה (21.12.2026) ═══
-  month_fractions: Map<type_id, List<{   // לכל סוג התיישנות, כל חודש עבודה
+  month_fractions: Map<type_id, List<{   // לכל סוג התיישנות, כל חודש עבודה, וגם כל חודש של month_aggregates
+                                         // (משמרת שגולשת אחרי היום האחרון לעבודה)
     month: (integer, integer)
     fraction: decimal                    // 1 = כל החודש בחלון, 0 = התיישן, ביניהם = חודש חצוי (ימים)
   }>>

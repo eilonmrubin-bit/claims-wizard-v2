@@ -1,10 +1,11 @@
-import type { NetToGrossData, PeriodMonthRecord } from './types';
+import type { NetToGrossData } from './types';
+import type { GrossUpRowData } from './presentationTypes';
 import { formatNumber } from './format';
 
 /**
- * The net → gross gross-up for the results (user, 13.12.2026). Display only: every number
- * comes from the SSOT record (backend modules/net_to_gross.py). Same rows and wording as the
- * claim and the Excel sheet (backend export/net_gross.py).
+ * The net → gross gross-up for the results (user, 13.12.2026). Display only: the rows and every
+ * number come from SSOT layer 8 (backend modules/presentation_gross.py). Same rows and wording as
+ * the claim and the Excel sheet (backend export/net_gross.py).
  */
 
 export interface GrossUpRow {
@@ -15,39 +16,17 @@ export interface GrossUpRow {
   net: number;
   gross: number;
   ratio: number;
+  /** The wage as entered, grossed up */
+  grossAmount: number;
   g: NetToGrossData;
 }
 
-const key = (r: PeriodMonthRecord) =>
-  [r.salary_input_amount, r.salary_input_type, (r.net_monthly_basis ?? 0).toFixed(6), (r.gross_monthly_basis ?? 0).toFixed(6)].join('|');
-
-/** One row per run of consecutive months with the same net wage and gross-up, from `start` (YYYY-MM-DD). */
-export function grossUpRows(records: PeriodMonthRecord[] | undefined, start?: string): GrossUpRow[] {
-  const from = start ? [Number(start.slice(0, 4)), Number(start.slice(5, 7))] : null;
-  const recs = (records ?? [])
-    .filter((r) => r.salary_input_net_or_gross === 'net' && r.net_to_gross)
-    .filter((r) => !from || r.month[0] > from[0] || (r.month[0] === from[0] && r.month[1] >= from[1]))
-    .sort((a, b) => a.month[0] - b.month[0] || a.month[1] - b.month[1] || a.effective_period_id.localeCompare(b.effective_period_id));
-  const rows: (GrossUpRow & { k: string })[] = [];
-  for (const r of recs) {
-    const m = r.month as [number, number];
-    const k = key(r);
-    const prev = rows[rows.length - 1];
-    if (prev && prev.k === k) {
-      const pi = prev.last[0] * 12 + prev.last[1];
-      const mi = m[0] * 12 + m[1];
-      if (mi === pi || mi === pi + 1) {
-        prev.last = m;
-        continue;
-      }
-    }
-    rows.push({
-      k, first: m, last: m, inputAmount: r.salary_input_amount, inputType: r.salary_input_type,
-      net: r.net_monthly_basis ?? 0, gross: r.gross_monthly_basis ?? 0, ratio: r.net_to_gross_ratio ?? 1,
-      g: r.net_to_gross as NetToGrossData,
-    });
-  }
-  return rows;
+/** The rows of the claim period, as layer 8 joined them (same rows as the claim and the Excel sheet). */
+export function grossUpRows(rows: GrossUpRowData[] | undefined): GrossUpRow[] {
+  return (rows ?? []).map((r) => ({
+    first: r.first, last: r.last, inputAmount: r.input_amount, inputType: r.input_type,
+    net: r.net_month, gross: r.gross_month, ratio: r.ratio, grossAmount: r.gross_amount, g: r.details,
+  }));
 }
 
 const mm = (m: [number, number]) => `${String(m[1]).padStart(2, '0')}/${m[0]}`;
