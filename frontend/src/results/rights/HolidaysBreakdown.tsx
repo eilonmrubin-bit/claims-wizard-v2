@@ -12,6 +12,7 @@ import type { ClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
 import { LegalSourceTip } from '../../legal/LegalSourceTip';
+import { BackgroundLink } from '../../legal/background/BackgroundLink';
 
 // ============================================================================
 // ד. HolidaysBreakdown - פירוט דמי חגים
@@ -225,6 +226,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
 
   return (
     <Card
+      extra={<BackgroundLink topic="holidays" />}
       title={
         <Space>
           <GiftOutlined />

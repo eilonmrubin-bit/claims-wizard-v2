@@ -12,6 +12,7 @@ import type { ClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange, yearsRange } from '../limitation/expiredRange';
 import { LegalSourceTip } from '../../legal/LegalSourceTip';
+import { BackgroundLink } from '../../legal/background/BackgroundLink';
 
 // ====== Travel Breakdown ======
 
@@ -134,6 +135,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
 
   return (
     <Card
+      extra={<BackgroundLink topic="travel" />}
       title={
         <Space>
           <span>

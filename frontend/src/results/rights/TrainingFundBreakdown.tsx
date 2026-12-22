@@ -13,6 +13,7 @@ import { useRightScreen } from '../presentationContext';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange, yearsRange } from '../limitation/expiredRange';
 import { LegalSourceTip } from '../../legal/LegalSourceTip';
+import { BackgroundLink } from '../../legal/background/BackgroundLink';
 
 // ============================================================================
 // ז2. TrainingFundBreakdown - פירוט קרן השתלמות
@@ -46,6 +47,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
   if (!trainingFund.eligible) {
     return (
       <Card
+        extra={<BackgroundLink topic="training_fund" />}
         title={
           <span>
             <BankOutlined style={{ marginLeft: 8 }} />
@@ -278,6 +280,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
 
   return (
     <Card
+      extra={<BackgroundLink topic="training_fund" />}
       title={
         <Space>
           <span>
