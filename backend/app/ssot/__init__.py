@@ -110,6 +110,8 @@ from .layer5_contributions import (
 from .layer5_payments import (
     IndustryAllowanceMonthDetail,
     IndustryAllowanceResult,
+    UnlawfulDeductionsMonthDetail,
+    UnlawfulDeductionsResult,
     MealAllowanceData,
     MealAllowanceMonthlyBreakdown,
     SalaryCompletionMonthDetail,
@@ -183,6 +185,8 @@ __all__ = [
     "HolidaysResult",
     "IndustryAllowanceMonthDetail",
     "IndustryAllowanceResult",
+    "UnlawfulDeductionsMonthDetail",
+    "UnlawfulDeductionsResult",
     "InputNormalization",
     "LastSalaryInfo",
     "LastSalaryMethod",

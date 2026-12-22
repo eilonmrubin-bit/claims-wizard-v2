@@ -39,6 +39,7 @@ RIGHT_NAMES = {
     "annual_grant": "מענק שנתי",
     "meal_money": "דמי כלכלה",
     "family_allowance": "תוספת משפחה",
+    "unlawful_deductions": "ניכויים שלא כדין",
 }
 
 

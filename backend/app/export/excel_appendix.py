@@ -200,9 +200,14 @@ def appendix_right_ids(ssot: dict) -> list[str]:
             and abs(pr.get("after_limitation") or 0) >= 0.005]
 
 
+# Rights the claim states without a calculation sheet (one line: months × the monthly amount;
+# the claim's cause cites no appendix, user 21.12.2026)
+NO_SHEET = {"unlawful_deductions"}
+
+
 def unbuilt_rights(ssot: dict) -> list[str]:
     return [pr["right_id"] for pr in ssot.get("claim_summary", {}).get("per_right") or []
-            if pr["right_id"] not in BUILDERS]
+            if pr["right_id"] not in BUILDERS and pr["right_id"] not in NO_SHEET]
 
 
 _UNITS = "אבגדהוזחט"

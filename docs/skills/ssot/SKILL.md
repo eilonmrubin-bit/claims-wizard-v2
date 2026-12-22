@@ -722,6 +722,11 @@ SSOT.rights_results: {
   //   monthly_breakdown: List<{month, effective_period_id, basis ("work_days"|"monthly_wage"|"job_scope"),
   //   base, rate, claim_amount}>, grand_total}
 
+  // ═══ ניכויים שלא כדין (עלות אישורי העבודה) ═══
+  unlawful_deductions: UnlawfulDeductionsResult?  // ראה unlawful-deductions/SKILL.md
+  // UnlawfulDeductionsResult: {entitled, monthly_amount, monthly_breakdown: List<{month, claim_amount}>,
+  //   grand_total}. מקור: input.claim_document.permit_deduction. נכלל בהתיישנות, בהלנה ובסיכום.
+
   // ═══ זכויות נוספות ═══
   // הוספת זכות חדשה:
   // 1. הוסף null placeholder כאן (e.g., "new_right: null")

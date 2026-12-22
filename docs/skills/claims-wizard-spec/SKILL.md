@@ -934,6 +934,7 @@ API: GET/POST /cases/folder, POST /cases/{id}/lock, POST /cases/{id}/unlock.
 | דמי נסיעות | travel | מוגדר |
 | אש"ל | meal-allowance | מוגדר |
 | השלמת שכר | salary-completion | מוגדר (08.12.2026) |
+| ניכויים שלא כדין | unlawful-deductions | מוגדר (22.12.2026) |
 | תוספת ותק לפי צו ענפי | seniority-bonus | מוגדר (11.12.2026, ניקיון) |
 | שכר תעריפי בבנייה | construction-tariff | מוגדר (11.12.2026) |
 | שכר מינימום ענפי בניקיון | cleaning-minimum-wage | מוגדר (12.12.2026) |

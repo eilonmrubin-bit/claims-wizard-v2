@@ -11,6 +11,7 @@ from .layer5_payments import (
     SalaryCompletionResult,
     SeniorityBonusResult,
     TravelData,
+    UnlawfulDeductionsResult,
 )
 
 
@@ -31,3 +32,4 @@ class RightsResults:
     annual_grant: 'IndustryAllowanceResult | None' = None
     meal_money: 'IndustryAllowanceResult | None' = None
     family_allowance: 'IndustryAllowanceResult | None' = None
+    unlawful_deductions: 'UnlawfulDeductionsResult | None' = None

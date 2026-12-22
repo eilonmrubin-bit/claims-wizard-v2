@@ -11,7 +11,8 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
 
 from ..ssot import (CalcLine, Factor, IndustryAllowanceResult, LimitationResults, MealAllowanceData,
-                    RightPresentation, SalaryCompletionResult, SeniorityBonusResult, SSOTInput, TravelData)
+                    RightPresentation, SalaryCompletionResult, SeniorityBonusResult, SSOTInput, TravelData,
+                    UnlawfulDeductionsResult)
 from .presentation import ZERO, MonthShare, exact_places, group, month_end, month_start, shown
 
 CENT_HALF = Decimal("0.005")
@@ -215,3 +216,19 @@ def travel_lines(tr: TravelData, share: MonthShare, limitation: LimitationResult
     run_lines = [CalcLine(key="run", start=s, factors=[Factor("days", days, 2), Factor("value", rate, 2)],
                           amount=days * rate) for s, rate, days in runs]
     return RightPresentation(right_id="travel", groups=[group("runs", run_lines), group("segments", seg_lines)])
+
+
+def unlawful_deductions_lines(ud: UnlawfulDeductionsResult, share: MonthShare,
+                              limitation: LimitationResults) -> RightPresentation:
+    """One line: the months not time-barred (a month cut by limitation in part) × the monthly
+    amount. start / end = the first and last month of the line."""
+    t = _type(limitation, "unlawful_deductions")
+    months = [(m, share.claimed(m.month, t)) for m in ud.monthly_breakdown]
+    months = [(m, f) for m, f in months if f > 0]
+    lines = []
+    if months:
+        count = sum((f for _, f in months), ZERO)
+        lines.append(CalcLine(key="months", start=month_start(months[0][0].month), end=month_end(months[-1][0].month),
+                              factors=[Factor("months", count, 4), Factor("value", ud.monthly_amount, 2)],
+                              amount=sum((m.claim_amount * f for m, f in months), ZERO)))
+    return RightPresentation(right_id="unlawful_deductions", groups=[group("months", lines)])

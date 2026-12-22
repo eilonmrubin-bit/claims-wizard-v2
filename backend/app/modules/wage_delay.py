@@ -51,25 +51,6 @@ def delayed_from(month: tuple[int, int]) -> date:
     return date(y + (m == 12), m % 12 + 1, 10)
 
 
-def permit_deduction_months(employed: list[tuple[date, date]], monthly_amount, start_ym, end_ym
-                            ) -> list[tuple[int, int]]:
-    """Calendar months in which the permit cost was deducted from the wage (inside the
-    employment; an empty start/end = the employment's first/last month)."""
-    if not monthly_amount or monthly_amount <= 0:
-        return []
-    worked: set[tuple[int, int]] = set()
-    for a, b in employed:
-        y, m = a.year, a.month
-        while (y, m) <= (b.year, b.month):
-            worked.add((y, m))
-            y, m = (y + 1, 1) if m == 12 else (y, m + 1)
-    if not worked:
-        return []
-    lo = start_ym or min(worked)
-    hi = end_ym or max(worked)
-    return sorted(x for x in worked if lo <= x <= hi)
-
-
 def compute_wage_delay(filing_date: date | None, freezes: list[FreezePeriod], last_day: date | None,
                        months_by_right: dict[str, list[tuple[int, int]]]) -> WageDelayResult:
     """The one-year delay window (freezes included) and the components whose delay is not

@@ -19,7 +19,6 @@
 
 from __future__ import annotations
 from ..rights_order import RIGHTS_ORDER
-from . import claim_deductions
 
 
 import copy
@@ -846,8 +845,6 @@ class Ctx:
         return bool(r and r.get("show") and float(r.get("after_deductions") or 0) > 0)
 
     def amount(self, rid: str) -> float:
-        if rid == claim_deductions.RID:
-            return self.deduction_total()
         if rid in self.manual:
             return self.manual[rid]
         return float(self.per_right.get(rid, {}).get("after_deductions") or 0)
@@ -877,21 +874,7 @@ class Ctx:
 
     def included(self) -> list[str]:
         out = [rid for rid in SUMMARY_ORDER if (rid in self.manual) or (rid not in MANUAL_IDS and self.claimed(rid))]
-        if self.deduction_total() > 0.005:  # after the minimum-wage completion (user, 21.12.2026)
-            rank = RIGHTS_ORDER.index("salary_completion")
-            at = sum(1 for r in out if RIGHTS_ORDER.index(r) <= rank)
-            out.insert(at, claim_deductions.RID)
         return out
-
-    def deduction_months(self) -> list[tuple[tuple[int, int], float]]:
-        """The months of the unlawful deduction (permit cost) and the share of each that is not
-        time-barred; the barred months are left out (the claim speaks only of the rest)."""
-        if not hasattr(self, "_ded_months"):
-            self._ded_months = [(m, f) for m in claim_deductions.months(self.s) if (f := self.mfrac(m)) > 0]
-        return self._ded_months
-
-    def deduction_total(self) -> float:
-        return claim_deductions.monthly_amount(self.s) * sum(f for _, f in self.deduction_months())
 
     def total(self) -> float:
         return sum(self.amount(rid) for rid in self.included())
@@ -1481,11 +1464,12 @@ class Builder(PeriodSections, FrameworkSections):
         permit = c.cd.get("work_permit")
         lines = [f"{WF.EMPLOYED_THROUGHOUT} "
                  + WF.WORK_PERMIT.get(permit or "", "[באישור עבודה מטעם הנתבעת / ללא אישור עבודה]") + "."]
-        ded = claim_deductions.months(c.s)
+        ud = c.rr.get("unlawful_deductions") or {}
+        ded = [tuple(m["month"]) for m in ud.get("monthly_breakdown") or []]
         if ded:  # the permit cost taken from the wage (user, 21.12.2026); the cause cites it
             span = (f"בחודש {ym(ded[0])}" if len(ded) == 1 else
                     f"במהלך התקופה שמחודש {ym(ded[0])} ועד לחודש {ym(ded[-1])}")
-            lines.append(WF.permit_deducted(span, money(claim_deductions.monthly_amount(c.s))))
+            lines.append(WF.permit_deducted(span, money(float(ud.get("monthly_amount") or 0))))
         if c.payslips == "none":
             lines.append(f"{WF.NO_PAYSLIPS}.")
             # user, 11.12.2026
@@ -3736,15 +3720,14 @@ class Builder(PeriodSections, FrameworkSections):
         """"השלמת שכר - ניכויים שלא כדין" (user's wording, 21.12.2026): the permit cost the
         defendant deducted from the wage, the non-barred months at the nominal monthly amount."""
         c = self.c
-        total = c.deduction_total()
-        if total <= 0.005:
+        if not c.claimed("unlawful_deductions"):
             return []
-        ms = c.deduction_months()
-        amt = claim_deductions.monthly_amount(c.s)
-        count = sum(f for _, f in ms)
-        n = self.months_txt(count)
-        span = (f"בחודש {ym(ms[0][0])}" if len(ms) == 1 else
-                f"בתקופה שמחודש {ym(ms[0][0])} ועד לחודש {ym(ms[-1][0])} (סה\"כ {n})")
+        ln = L8.lines(L8.right(c.s, "unlawful_deductions"), "months")[0]
+        ms = L8.months_of(ln)
+        amt, total = L8.value(ln, "value"), L8.amount(ln)
+        n = self.months_txt(L8.exact(ln, "months"))
+        span = (f"בחודש {ym(ms[0])}" if len(ms) == 1 else
+                f"בתקופה שמחודש {ym(ms[0])} ועד לחודש {ym(ms[-1])} (סה\"כ {n})")
         return [self.heading("השלמת שכר - ניכויים שלא כדין:"),
                 self.item(WC.permit_deduction(span, money(amt))),
                 self.item(WC.PERMIT_REFUND),
