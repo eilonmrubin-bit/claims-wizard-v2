@@ -99,3 +99,20 @@ def calc_stamp() -> str:
     """The calculation that produced an SSOT: its fingerprint, or the program version when the
     fingerprint cannot be known."""
     return calc_fingerprint() or f"version:{__version__}"
+
+
+def input_key(inp: dict) -> str | None:
+    """The input that produced an SSOT, read the way the calculation reads it. The screen
+    replaces the form's descriptive parts before an export (withCurrentDetails), and some of
+    them feed the calculation (claim_document: the permit deduction, the lodging place): an
+    export whose input no longer has this key is calculated again from that input."""
+    import json
+
+    from .ssot_io.read_input import read_ssot_input
+    from .ssot_io.serialize import serialize_dataclass
+    try:
+        data = serialize_dataclass(read_ssot_input(inp))
+    except Exception:
+        return None
+    text = json.dumps(data, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
