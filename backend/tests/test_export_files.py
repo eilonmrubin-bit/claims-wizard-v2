@@ -48,6 +48,6 @@ def test_two_clients_with_same_names_never_share_a_file(tmp_path, monkeypatch):
 
 
 def test_fingerprint_includes_the_client():
-    from app.main import _export_fingerprint
+    from app.api.exports import _export_fingerprint
     body = {"ssot": {"x": 1}, "open": True, "file_name": "a.xlsx"}
     assert _export_fingerprint({**body, "case_id": "1"}, "a.xlsx") != _export_fingerprint({**body, "case_id": "2"}, "a.xlsx")

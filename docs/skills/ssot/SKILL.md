@@ -17,7 +17,7 @@ description: |
 4. **דיוק יומי בכל מקום, דיוק לדקה במשמרות.**
 5. **3 שכבות אגרגציה:** יום/משמרת → תקופה×חודש → חודש.
 6. **אפס חישובים בפרונטאנד ובייצוא.** כל ערך נגזר (duration, אחוז, display string, שורת חישוב, סה"כ) מחושב ב-backend בצינור ונשמר ב-SSOT. פורמטר Duration (פאזה 4) יוצר display strings. כל מספר שכתב התביעה, נספח האקסל או מסך התוצאות מציגים נלקח משכבה 8 (presentation/SKILL.md). קוד הייצוא והמסך רק בוחרים, מעצבים ומשבצים (החלטת המשתמש 21.12.2026).
-7. **חותמת חישוב.** תשובת `/calculate` כוללת `calc_stamp` (טביעת קוד החישוב). הפקה עם חותמת שאינה של הקוד הנוכחי מחשבת מחדש מ-`input` (`main._export_ssot`).
+7. **חותמת חישוב.** תשובת `/calculate` כוללת `calc_stamp` (טביעת קוד החישוב). הפקה עם חותמת שאינה של הקוד הנוכחי מחשבת מחדש מ-`input` (`api/exports._export_ssot`).
 
 ---
 
@@ -194,7 +194,7 @@ SSOT.input {
   //   "family_allowance": { "spouse_status": "not_working" },  // | "working" | null (industry-bonuses/SKILL.md)
   //   "pension": { "insured_at_start": false },   // תקופת המתנה של 6 חודשים (pension/SKILL.md §Waiting Period); משמש גם את הפרשות הפיצויים
   //   "near_year_dismissal": { "recreation": true },  // פוטר אחרי 11 חודשים: הבראה לשנה הראשונה (recreation/SKILL.md)
-  //   "industry": { "employer_size": "small" },   // מתכת: "large" = מעל 20 עובדים → מחושב כענף כללי (main._effective_industry)
+  //   "industry": { "employer_size": "small" },   // מתכת: "large" = מעל 20 עובדים → מחושב כענף כללי (ssot_io/read_input.py)
   //   "other_right": { "custom_field": "value" }
   // }
 
