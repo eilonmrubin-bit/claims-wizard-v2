@@ -22,7 +22,7 @@ def _cap_factors(shifts: list[Shift], cap: Decimal | None) -> tuple[dict[Month, 
     for sh in shifts:
         if sh.assigned_day is None:
             continue
-        key = (sh.assigned_day.year, sh.assigned_day.month)
+        key = sh.month
         for row in sh.pricing_breakdown or []:
             if row.tier in (1, 2):
                 ot_hours[key] = ot_hours.get(key, Decimal("0")) + row.hours
@@ -50,7 +50,7 @@ def _hourly_ratios(
     for sh in shifts:
         if sh.assigned_day is None:
             continue
-        month = (sh.assigned_day.year, sh.assigned_day.month)
+        month = sh.month
         key = (sh.effective_period_id, month)
         for row in sh.pricing_breakdown or []:
             if row.unpaid_base:
@@ -82,7 +82,7 @@ def apply_alternative_pricing(alternative: AlternativeInput, shifts: list[Shift]
     for sh in shifts:
         if sh.assigned_day is None or not sh.pricing_breakdown:
             continue
-        month = (sh.assigned_day.year, sh.assigned_day.month)
+        month = sh.month
         factor = factors.get(month, Decimal("1"))
         ratio = ratios.get((sh.effective_period_id, month), Decimal("1"))
         total = Decimal("0")

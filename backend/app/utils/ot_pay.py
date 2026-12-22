@@ -16,10 +16,8 @@ def full_ot_and_rest_monthly_pay(shifts: list[Shift], month: tuple[int, int]) ->
     "בעד עבודה בשעות נוספות או ביום המנוחה").
     """
     total = Decimal("0")
-    year, mon = month
     for shift in shifts:
-        day = shift.assigned_day
-        if day is None or day.year != year or day.month != mon or shift.pricing_breakdown is None:
+        if shift.month != month or shift.pricing_breakdown is None:
             continue
         for pb in shift.pricing_breakdown:
             if pb.tier > 0 or pb.in_rest:

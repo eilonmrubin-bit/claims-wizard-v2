@@ -151,6 +151,7 @@ def parse_shift(d: dict) -> Shift:
         net_hours=Decimal(str(d.get("net_hours", 0))),
         assigned_day=parse_date(d.get("assigned_day")),
         assigned_week=d.get("assigned_week", ""),
+        assigned_month=tuple(d["assigned_month"]) if d.get("assigned_month") else None,
         threshold=Decimal(str(d.get("threshold", 0))),
         threshold_reason=d.get("threshold_reason", ""),
         regular_hours=Decimal(str(d.get("regular_hours", 0))),

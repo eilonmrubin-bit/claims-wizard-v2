@@ -89,6 +89,8 @@ export interface ShiftData {
   id: string;
   date: string;
   assigned_day: string;
+  /** The month the shift is counted in (a last night shift stays in its period's month) */
+  assigned_month?: [number, number] | null;
   shift_index: number;
   effective_period_id: string;
   week_id: string;

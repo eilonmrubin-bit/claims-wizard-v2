@@ -63,7 +63,7 @@ def _get_hourly_wage(
 
     key = (
         shift.effective_period_id,
-        (shift.assigned_day.year, shift.assigned_day.month),
+        shift.month,
     )
 
     record = period_month_records.get(key)
@@ -175,9 +175,9 @@ def run_pricing(
     for shift in shifts:
         if shift.assigned_day is not None:
             by_day.setdefault(shift.assigned_day, []).append(shift)
-    for day, day_shifts in by_day.items():
+    for day_shifts in by_day.values():
         first = day_shifts[0]
-        record = period_month_records.get((first.effective_period_id, (day.year, day.month)))
+        record = period_month_records.get((first.effective_period_id, first.month))
         cap = getattr(record, "daily_pay_covers_hours", None) if record else None
         if cap is None:
             continue
@@ -197,7 +197,7 @@ def run_pricing(
         if shift.assigned_day is None:
             continue
         record = period_month_records.get(
-            (shift.effective_period_id, (shift.assigned_day.year, shift.assigned_day.month)))
+            (shift.effective_period_id, shift.month))
         if record is not None and getattr(record, "overtime_base_unpaid", False):
             unpaid_per_shift[id(shift)] = (shift.ot_tier1_hours or Decimal("0")) + (shift.ot_tier2_hours or Decimal("0"))
 
@@ -230,7 +230,7 @@ def calculate_monthly_totals(
         if shift.assigned_day is None or shift.claim_amount is None:
             continue
 
-        month = (shift.assigned_day.year, shift.assigned_day.month)
+        month = shift.month
         if month not in totals:
             totals[month] = Decimal("0")
 

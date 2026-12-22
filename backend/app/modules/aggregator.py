@@ -34,12 +34,11 @@ def _aggregate_by_period_month(shifts: list[Shift]) -> list[PeriodMonthRecord]:
     buckets: dict[tuple[str, int, int], list[Shift]] = defaultdict(list)
 
     for shift in shifts:
-        if shift.assigned_day is None:
+        if shift.month is None:
             continue
         key = (
             shift.effective_period_id,
-            shift.assigned_day.year,
-            shift.assigned_day.month,
+            *shift.month,
         )
         buckets[key].append(shift)
 

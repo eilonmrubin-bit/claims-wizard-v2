@@ -2,6 +2,14 @@ import type { ShiftData } from '../types';
 import type { OtTierData } from '../presentationTypes';
 import { formatDate, isoDayOfWeek } from '../format';
 
+/** The month a shift is counted in, 'YYYY-MM' (SSOT assigned_month; older results: its assigned day's) */
+export const shiftMonthKey = (sh: ShiftData): string =>
+  sh.assigned_month ? `${sh.assigned_month[0]}-${String(sh.assigned_month[1]).padStart(2, '0')}` : sh.assigned_day.slice(0, 7);
+
+/** The day a shift is listed on: its assigned day, or the day it started when that day is outside its month */
+export const shiftDay = (sh: ShiftData): string =>
+  sh.assigned_day.slice(0, 7) === shiftMonthKey(sh) ? sh.assigned_day : sh.date;
+
 // Helper: format datetime to time only ('YYYY-MM-DDTHH:MM[:SS]', no timezone conversion)
 export const formatTime = (datetime: string | undefined): string => {
   if (!datetime) return '-';

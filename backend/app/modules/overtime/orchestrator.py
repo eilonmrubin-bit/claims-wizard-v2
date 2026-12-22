@@ -71,7 +71,7 @@ def run_overtime_stages_1_to_7(
             return OvertimeResult(shifts=[], weeks=[], daily_records=daily_records, success=True)
 
         # Stage 2: Shift Assignment
-        shifts = assign_shifts(shifts)
+        shifts = assign_shifts(shifts, daily_records)
 
         # Stage 3: Week Classification
         weeks = classify_weeks(shifts)

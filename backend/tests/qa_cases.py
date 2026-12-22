@@ -241,6 +241,13 @@ def _period_case(start: str, end: str, **kw) -> dict:
     return c
 
 
+def _night_case(start: str, end: str, **kw) -> dict:
+    """_period_case with night shifts: most of the hours of each fall on the next day."""
+    c = _period_case(start, end, **kw)
+    c["work_patterns"][0]["default_shifts"] = [{"start_time": "22:00:00", "end_time": "06:00:00"}]
+    return c
+
+
 # Real-case bugs and their neighbours. 21.12.2026: the pension cause counted months before the
 # 6-month waiting period ended (the age-21 date, from the birth year, fell before it), and the
 # vacation cause said 16 months for 14.6 months worked. Neighbours: the age date after the
@@ -349,4 +356,28 @@ REGRESSION_CASES: list[dict] = [
     # 22.12.2026: recreation in metal with more than 20 workers, never below the general table
     _period_case("2018-01-01", "2025-12-31", industry="metal", name="metal, more than 20 workers",
                  right_specific_inputs={"industry": {"employer_size": "large"}}),
+    # 22.12.2026: the last night shift of a period that ends with its month, assigned to the next day,
+    # made a row for a month the period does not have. Neighbours: every wage type, an end in the middle
+    # of a month, a break, a wage rise and a new pattern on the 1st, monthly lodging, limitation
+    *(_night_case("2023-01-01", "2024-01-31", wage=w, wage_type=t, name=f"last night of a month, {t}")
+      for t, w in (("monthly", 7000), ("hourly", 40), ("daily", 400), ("per_shift", 400))),
+    _night_case("2023-01-01", "2024-01-31", industry="cleaning", name="last night of a month, cleaning"),
+    _night_case("2023-01-01", "2024-01-17", name="last night in the middle of a month"),
+    *({**_night_case("2022-01-02", "2024-06-30", name=f"last night before a break until {b}"),
+       "employment_periods": [{"id": "ep0", "start": "2022-01-02", "end": "2024-01-31"},
+                              {"id": "ep1", "start": b, "end": "2024-06-30"}]}
+      for b in ("2024-02-15", "2024-03-03")),
+    {**_night_case("2023-01-01", "2024-06-30", name="last night before a wage rise"),
+     "salary_tiers": [{"id": "st0", "start": "2023-01-01", "end": "2024-01-31", "amount": "7000", "type": "monthly",
+                       "net_or_gross": "gross"},
+                      {"id": "st1", "start": "2024-02-01", "end": "2024-06-30", "amount": "9000", "type": "monthly",
+                       "net_or_gross": "gross"}]},
+    {**_night_case("2023-01-01", "2024-06-30", name="last night before a day pattern"),
+     "work_patterns": [_night_case("2023-01-01", "2024-01-31")["work_patterns"][0],
+                       {**_period_case("2024-02-01", "2024-06-30")["work_patterns"][0], "id": "wp1"}]},
+    {**_night_case("2024-01-01", "2024-04-30", industry="construction", name="last night of a month, monthly lodging"),
+     "claim_document": {"lodging_place": "sites"},
+     "lodging_input": {"periods": [{"id": "l", "start": "2024-01-01", "end": "2024-04-30", "pattern_type": "monthly",
+                                    "cycle_weeks": 1, "visit_groups": [{"id": "v", "nights_per_visit": 4, "count": 4}]}]}},
+    _night_case("2017-01-01", "2024-01-31", name="last night of a month, limitation"),
 ]

@@ -544,12 +544,12 @@ def _overtime_result(shifts) -> OvertimeResult:
     """The overtime right from the priced shifts: per month, the claim and the hours."""
     monthly_totals = calculate_monthly_totals(shifts)
     grand_total = calculate_grand_total(shifts)
-    # Hours and shift counts per month, keyed like the claim totals (assigned day)
+    # Hours and shift counts per month, keyed like the claim totals (the shift's month)
     month_hours: dict[tuple[int, int], list] = {}
     for sh in shifts:
         if sh.assigned_day is None or sh.claim_amount is None:
             continue
-        key = (sh.assigned_day.year, sh.assigned_day.month)
+        key = sh.month
         acc = month_hours.setdefault(key, [Decimal("0"), Decimal("0"), 0])
         acc[0] += sh.regular_hours or Decimal("0")
         acc[1] += (sh.ot_tier1_hours or Decimal("0")) + (sh.ot_tier2_hours or Decimal("0"))

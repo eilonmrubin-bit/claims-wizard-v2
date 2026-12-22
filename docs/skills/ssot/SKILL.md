@@ -431,6 +431,7 @@ SSOT.shifts: List<{
   // ═══ Stage 2 — שיוך ═══
   assigned_day: date                     // היום שאליו שויכה (majority rule)
   assigned_week: string                  // (year, week_number) → weeks[].id
+  assigned_month: (year, month)          // החודש שבו המשמרת נספרת: החודש של assigned_day; כש-assigned_day כבר מחוץ לתקופה האפקטיבית של המשמרת, החודש של date
 
   // ═══ Stage 4 — סף ═══
   threshold: decimal                     // 7.0 | 8.0 | 8.4

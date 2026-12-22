@@ -161,10 +161,7 @@ def hours_facts(shifts: list, monthly_hours) -> dict[str, Decimal]:
         share = {tuple(r.month): r.claim_share for r in monthly_hours.months}
         tot = {k: ZERO for k in OT_RATE_FIELDS}
         for sh in shifts or []:
-            day = sh.assigned_day
-            if day is None:
-                continue
-            f = share.get((day.year, day.month), ZERO)
+            f = share.get(sh.month, ZERO)
             for k in tot:
                 tot[k] += (getattr(sh, k, None) or ZERO) * f
         # stated with 2 digits ("כ-50.67 שעות"): the exact average rounded half up, once, here

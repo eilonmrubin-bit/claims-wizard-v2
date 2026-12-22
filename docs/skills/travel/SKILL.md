@@ -22,7 +22,9 @@ description: |
 8. **The travel formula floor is 2 × visits, NOT 0.** Every visit has departure + return = minimum 2 travel days.
 9. **A travel day is a whole day on an actual date.** Never split travel days fractionally between
    weeks or months. Each travel day belongs to the calendar month of its date and is priced at
-   the rate on that date (Step 5b). (User decision 09.12.2026.)
+   the rate on that date (Step 5b). (User decision 09.12.2026.) The one exception: the last night
+   shift of an effective period, assigned to the day after it, keeps its travel day but is counted
+   in the shift's own month (`assigned_month`, overtime-calculation/SKILL.md Stage 2).
 10. **The daily cap is not an automatic amount.** The plaintiff proves the route and what it cost; the value is the lower of the cost and the cap (§Daily Cost, user decision 22.12.2026).
 
 ---
@@ -147,8 +149,7 @@ work_days(W) = len({ shift.assigned_day
 # For monthly pattern: per month M — MUST use calendar dates, not week attribution
 work_days(M) = len({ shift.assigned_day
                      for shift in all_shifts
-                     if shift.assigned_day.month == M.month
-                     and shift.assigned_day.year == M.year })
+                     if shift.assigned_month == (M.year, M.month) })
 ```
 
 ---

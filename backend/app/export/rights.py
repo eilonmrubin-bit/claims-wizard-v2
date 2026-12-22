@@ -10,7 +10,7 @@ from .layout import (
     INDUSTRY,
     A_NUM, A_RIGHT, F_BODY, FMT_DATE, FMT_INT, FMT_MONEY, FMT_MONTH, FMT_NUM2, FMT_FRAC, FMT_PCT, FMT_PCT0,
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
-    month_bounds, order_name,
+    month_bounds, order_name, shift_month,
 )
 from ..modules.overtime.day_names import WEEKLY_REST_NAMES
 
@@ -109,8 +109,7 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
     for sh in shifts:
         # Month of the day the shift is assigned to (majority of its hours), as in the
         # pipeline's monthly breakdown, so a night shift crossing a month end matches
-        day = sh.get("assigned_day") or sh["date"]
-        ym = (int(day[:4]), int(day[5:7]))
+        ym = shift_month(sh)
         # a month wholly time-barred is not shown, so it adds no column (user, 12.12.2026)
         shown = ctx.keep_expired or ctx.frac(*month_bounds(ym)) > 0
         seen = set()

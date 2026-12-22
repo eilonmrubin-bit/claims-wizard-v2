@@ -7,7 +7,7 @@ Tie -> assign to earlier day/week.
 from datetime import datetime, date, timedelta
 from decimal import Decimal
 
-from ...ssot import Shift
+from ...ssot import DailyRecord, Shift
 
 
 def get_week_id(d: date) -> str:
@@ -128,19 +128,33 @@ def assign_shift_to_week(shift: Shift, assigned_day: date) -> str:
         return end_week
 
 
-def assign_shifts(shifts: list[Shift]) -> list[Shift]:
-    """Assign all shifts to days and weeks.
+def assign_shift_to_month(shift: Shift, period_of_day: dict[date, str]) -> tuple[int, int]:
+    """The month of the assigned day. A night shift that started on the last day of its effective
+    period and is assigned to the next day stays in the month it started in: the period (or the
+    whole employment) has no such month."""
+    day = shift.assigned_day
+    if period_of_day.get(day) != shift.effective_period_id:
+        day = shift.date
+    return (day.year, day.month)
 
-    Updates each shift's assigned_day and assigned_week fields.
+
+def assign_shifts(shifts: list[Shift], daily_records: list[DailyRecord] | None = None) -> list[Shift]:
+    """Assign all shifts to days, weeks and months.
+
+    Updates each shift's assigned_day, assigned_week and assigned_month fields.
 
     Args:
         shifts: List of shifts from Stage 1
+        daily_records: Which effective period each employed day belongs to (none: by the assigned day)
 
     Returns:
-        Same shifts with assigned_day and assigned_week populated
+        Same shifts with the three fields populated
     """
+    period_of_day = {dr.date: dr.effective_period_id for dr in daily_records or []}
     for shift in shifts:
         shift.assigned_day = assign_shift_to_day(shift)
         shift.assigned_week = assign_shift_to_week(shift, shift.assigned_day)
+        if daily_records:
+            shift.assigned_month = assign_shift_to_month(shift, period_of_day)
 
     return shifts

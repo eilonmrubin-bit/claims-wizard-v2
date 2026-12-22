@@ -146,7 +146,14 @@ Stage 8 needs `salary_hourly` which only exists after salary conversion runs. Th
 - Week = Sunday 00:00 to Saturday 24:00
 - Tie → assign to EARLIER week
 
-**Output:** `List<AssignedShift>` — each shift now has `assigned_day: date` and `assigned_week: (year, week_number)`
+**Rule for the month (22.12.2026):**
+- `assigned_month` = the month of `assigned_day`
+- A night shift that starts on the last day of its effective period (end of employment, a break, a change of wage or pattern) can be assigned to the next day, which is no longer in that period. Its `assigned_month` is then the month of `shift.date`, the day it started. Otherwise a period ending on the last day of a month gets a row for a month it does not have.
+- Only the month changes: `assigned_day` (thresholds, travel day) and `assigned_week` stay by the majority rule.
+- Day lists (the detailed tab and the daily Excel sheet) show such a shift on `shift.date`, inside its month (`Shift.listed_day`).
+- Every monthly figure (aggregator, pricing, monthly breakdown, travel, limitation, screen, Excel) reads the shift's month from here (`Shift.month`), never from `assigned_day`.
+
+**Output:** `List<AssignedShift>` — each shift now has `assigned_day: date`, `assigned_week: (year, week_number)` and `assigned_month: (year, month)`
 
 ### Stage 3: Week Classification
 
@@ -495,7 +502,7 @@ Only for a salary tier marked global (`is_global`, salary-conversion/SKILL.md). 
 **Algorithm (deterministic, per stage-8 pricing row of every shift; applied after every other right was computed, so only overtime changes):**
 
 ```
-month(shift) = (assigned_day.year, assigned_day.month)
+month(shift) = shift.assigned_month
 
 // 1. Hours cap — per calendar month, across all effective periods
 ot_hours(month) = Σ row.hours where row.tier ∈ {1, 2}           // incl. rest-window tier 1/2
