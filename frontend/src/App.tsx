@@ -66,6 +66,7 @@ import JsonTab from './app/sections/JsonTab';
 import { intakeTabItem } from './app/intake/intakeTabItem';
 import { hasQuestionnaire, openRedFlags } from './app/intake/intake';
 import IntakeTab from './app/intake/IntakeTab';
+import QuestionnaireStatus from './app/intake/QuestionnaireStatus';
 import QuestionnairePanel from './app/intake/QuestionnairePanel';
 import AppSearch from './search/AppSearch';
 
@@ -193,13 +194,12 @@ function App() {
     setEditorTab('form');
     openSection(key);
     window.setTimeout(() => scrollToSection(key), 60);
+    // A form that has just opened still grows above the section: land on it once it settled
+    if (editorView !== 'form') window.setTimeout(() => scrollToSection(key), 800);
   };
 
   // Update nested fields
-  const updateField = useCallback(<K extends keyof SSOTInput>(
-    key: K,
-    value: SSOTInput[K]
-  ) => {
+  const updateField = useCallback(<K extends keyof SSOTInput>(key: K, value: SSOTInput[K]) => {
     setFormData((prev) => ({ ...prev, [key]: value }));
     markDirty();
   }, [markDirty, setFormData]);
@@ -566,7 +566,8 @@ function App() {
         </>
         )}
 
-        {editorView === 'questionnaire' && <IntakeTab intake={formData.intake} caseId={autoSave.caseId} savedAt={lastSavedAt} onGo={goToSection} />}
+        {editorView === 'questionnaire' && <IntakeTab intake={formData.intake} status={<QuestionnaireStatus input={formData} onGo={goToSection}
+          onAnswered={autoSave.readOnlyMessage ? undefined : (next) => { setFormData(next); markDirty(); }} />} />}
         {viewMode === 'editor' && editorView === 'results' && (
         <>
         {/* Results display */}

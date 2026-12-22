@@ -6,8 +6,7 @@ import type { ReactNode } from 'react';
 import { HelpLabel } from '../../components/Help';
 import { sectionHelp } from '../../helpTexts';
 import { formatDate } from '../../results/format';
-import QuestionnaireStatus from './QuestionnaireStatus';
-import { hasQuestionnaire, readIntake, SOURCE_LABELS, topicLabel } from './intake';
+import { readIntake, SOURCE_LABELS, topicLabel } from './intake';
 
 const box = (bg: string, border: string) => ({
   background: bg, borderInlineStart: `4px solid ${border}`, borderRadius: 4, padding: '8px 12px', marginBottom: 8,
@@ -25,11 +24,10 @@ function Section({ title, empty, children }: { title: string; empty: string; chi
 const Topic = ({ topic }: { topic?: string }) =>
   topic ? <b>{topicLabel(topic)}: </b> : null;
 
-export default function IntakeTab({ intake, caseId, savedAt, onGo }: {
+export default function IntakeTab({ intake, status }: {
   intake: unknown;
-  caseId: string | null;
-  savedAt?: unknown;
-  onGo?: (section: string) => void;
+  /** The questionnaire status panel, for a client opened from the questionnaire */
+  status?: ReactNode;
 }) {
   const data = readIntake(intake);
   if (!data) return null;
@@ -48,7 +46,7 @@ export default function IntakeTab({ intake, caseId, savedAt, onGo }: {
         </p>
       )}
 
-      {hasQuestionnaire(intake) && <QuestionnaireStatus caseId={caseId} savedAt={savedAt} onGo={onGo} />}
+      {status}
 
       <Section title="דגלים" empty="אין דגלים.">
         {data.flags.map((f, i) => {

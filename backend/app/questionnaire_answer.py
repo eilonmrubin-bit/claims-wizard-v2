@@ -1,0 +1,70 @@
+"""An answer the lawyer enters beside an open item of the questionnaire (user, 22.12.2026).
+
+The answer fills the same form fields the questionnaire would have filled (questionnaire_import), so
+there is one mapping and no second set of rules. It changes only the client in the form: the file in the
+Drive folder stays as the staffer saved it. A field that was already filled by hand is never overwritten.
+"""
+
+from __future__ import annotations
+
+import copy
+from typing import Any
+
+from .questionnaire_format import by_id, check_answers
+from .questionnaire_import import build_input
+from .questionnaire_inbox import InboxError
+from .questionnaire_sync import _leaves, _put, _snap
+
+NOTES = ("case_metadata", "notes")
+
+
+def _empty(value: Any) -> bool:
+    """Nothing entered yet (the form keeps an empty number as 0)."""
+    return value is not False and not value
+
+
+def _get(target: Any, path: tuple) -> Any:
+    for k in path:
+        target = target.get(k) if isinstance(target, dict) else None
+    return target
+
+
+def _flags(built: dict[str, Any]) -> list[dict[str, Any]]:
+    return (built.get("intake") or {}).get("flags") or []
+
+
+def enter(client: dict[str, Any], question: str, value: Any) -> dict[str, Any]:
+    """The client with the answer entered in its form fields (the client passed in is not changed)."""
+    snap = _snap(client)
+    if not snap:
+        raise InboxError("הלקוח לא נפתח משאלון.")
+    if question not in by_id():
+        raise InboxError("האשף לא מכיר את השאלה הזאת, ולכן אין לה מקום בטופס.")
+    if isinstance(value, str):
+        value = value.strip()
+    if question not in check_answers({question: value})[0]:
+        raise InboxError("התשובה חסרה או אינה בסוג הנכון.")
+    base = snap["data"]
+    entered = {**base, "a": {**(base.get("a") or {}), question: copy.deepcopy(value)},
+               "missing": [q for q in base.get("missing") or [] if q != question]}
+    before, after = build_input(base), build_input(entered)
+
+    updated = copy.deepcopy(client)
+    for path, new in _leaves({k: v for k, v in before.items() if k != "intake"},
+                             {k: v for k, v in after.items() if k != "intake"}):
+        current = _get(client, path)
+        if path == NOTES:                        # the notes are a list of lines: only add the new ones
+            known = _get(before, NOTES).split("\n")
+            lines = [line for line in new.split("\n") if line not in known]
+            new = "\n".join([*([current] if current else []), *lines])
+        elif not _empty(current) and current not in (_get(before, path), new):
+            raise InboxError("הפרט הזה כבר מולא בטופס ולא הוחלף. אפשר לשנות אותו בסעיף עצמו.")
+        _put(updated, path, new)
+
+    intake = updated["intake"]
+    old_flags, new_flags = _flags(before), _flags(after)
+    kept = [f for f in intake.get("flags") or [] if f not in old_flags or f in new_flags]
+    intake["flags"] = kept + [f for f in new_flags if f not in old_flags and f not in kept]
+    intake["questionnaire"] = {**snap, "data": entered,
+                               "answered": {**(snap.get("answered") or {}), question: value}}
+    return updated

@@ -123,6 +123,9 @@ def apply(case_id: str, file: str, accept: list[str]) -> dict[str, Any]:
         f for f in (after_input.get("intake") or {}).get("flags") or [] if f.get("text") not in known]
     new_snap = snapshot(after, snap.get("file") or file)
     new_snap["seen"] = copy.deepcopy(new)
+    answered = {q: v for q, v in (snap.get("answered") or {}).items() if q not in accept}
+    if answered:                                 # entered by the lawyer (questionnaire_answer.py)
+        new_snap["answered"] = answered
     if "imported_at" in snap:
         new_snap["imported_at"] = snap["imported_at"]
     new_snap["updated_at"] = date.today().isoformat()

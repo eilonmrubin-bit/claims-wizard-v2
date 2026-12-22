@@ -16,6 +16,6 @@ export function intakeTabItem(intake: unknown) {
         )}
       </span>
     ),
-    children: <IntakeTab intake={intake} caseId={null} />,
+    children: <IntakeTab intake={intake} />,
   }];
 }
