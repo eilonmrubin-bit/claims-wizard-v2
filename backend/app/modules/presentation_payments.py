@@ -189,7 +189,7 @@ def travel_lines(tr: TravelData, share: MonthShare, limitation: LimitationResult
         else:
             runs.append([ms, rate, u])
         seg = segs[-1] if segs else None
-        # a saved result from before 0.20.9 has no rates by kind of day: one rate for the month
+        # a saved result from before 0.21.0 has no rates by kind of day: one rate for the month
         cut = u != n and None not in (m.trip_rate, m.commute_rate) and m.trip_rate != m.commute_rate
         if not (seg and seg["kind"] == kind and seg["period"] == k
                 and _same_travel_rates(seg, rate, m.trip_rate, m.commute_rate, cut)):
