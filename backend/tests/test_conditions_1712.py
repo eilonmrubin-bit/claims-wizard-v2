@@ -89,7 +89,7 @@ def test_resigned_after_eleven_months_no_recreation():
 
 
 def test_metal_more_than_20_workers_is_metal_large():
-    from app.main import _effective_industry
+    from app.ssot_io.read_input import _effective_industry
     assert _effective_industry({"industry": "metal"}) == "metal"
     assert _effective_industry({"industry": "metal", "right_specific_inputs": {
         "industry": {"employer_size": "large"}}}) == "metal_large"
