@@ -73,6 +73,7 @@ export interface RightScreenData {
   expired_days: number;
   rates: number[];
   month_values: Record<string, number>;
+  flags: Record<string, boolean>;
 }
 
 /** Overtime breakdown (backend modules/presentation_screen_ot.py) */
@@ -128,6 +129,7 @@ export interface OvertimeScreenData {
 }
 
 export interface PresentationData {
+  summary_cuts?: { limitation: number; deductions: number };
   overtime_screen?: OvertimeScreenData;
   screen?: Record<string, RightScreenData>;
   limitation_by_right?: LimitationByRightData;

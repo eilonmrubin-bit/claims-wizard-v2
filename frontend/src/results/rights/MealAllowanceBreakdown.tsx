@@ -1,3 +1,4 @@
+import { useRightScreen } from '../presentationContext';
 import { Card, Collapse, Statistic, Row, Col, Space, Alert } from 'antd';
 import { ResultTable as Table } from '../ResultTable';
 import {
@@ -20,6 +21,7 @@ interface MealAllowanceBreakdownProps {
 }
 
 export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ mealAllowance, limitation, generalWindow }) => {
+  const screen = useRightScreen('meal_allowance');
   const windowStart = generalWindow?.effective_window_start;
   const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
 
@@ -186,7 +188,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
                 {expiredMonths.length > 0 && (
                   <ExpiredDrawer
                     range={monthsRange(expiredMonths.map(m => m.month))}
-                    amount={expiredMonths.reduce((sum, m) => sum + m.claim_amount, 0)}
+                    amount={screen.expired_total}
                   >
                     {monthTable(expiredMonths)}
                   </ExpiredDrawer>

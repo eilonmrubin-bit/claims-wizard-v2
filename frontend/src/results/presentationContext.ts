@@ -7,7 +7,7 @@ export const PresentationContext = createContext<PresentationData | undefined>(u
 export const usePresentation = (): PresentationData => useContext(PresentationContext) ?? {};
 
 const EMPTY_SCREEN: RightScreenData = {
-  years: [], active_years: [], expired_years: [], expired_total: 0, expired_days: 0, rates: [], month_values: {},
+  years: [], active_years: [], expired_years: [], expired_total: 0, expired_days: 0, rates: [], month_values: {}, flags: {},
 };
 
 /** A right's results-screen figures from layer 8 (presentation.screen). */

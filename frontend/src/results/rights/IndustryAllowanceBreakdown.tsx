@@ -1,3 +1,4 @@
+import { useRightScreen } from '../presentationContext';
 import { Card, Collapse, Statistic, Row, Col } from 'antd';
 import { GiftOutlined } from '@ant-design/icons';
 import { ResultTable as Table } from '../ResultTable';
@@ -23,6 +24,7 @@ interface Props {
 }
 
 export const IndustryAllowanceBreakdown: React.FC<Props> = ({ allowance, limitation, generalWindow }) => {
+  const screen = useRightScreen(allowance.right_id);
   const windowStart = generalWindow?.effective_window_start;
   const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
   const title = ALLOWANCE_TITLES[allowance.right_id] ?? allowance.right_id;
@@ -104,7 +106,7 @@ export const IndustryAllowanceBreakdown: React.FC<Props> = ({ allowance, limitat
           children: (
             <>
               {expired.length > 0 && (
-                <ExpiredDrawer range={monthsRange(expired.map(m => m.month))} amount={expired.reduce((s, m) => s + m.claim_amount, 0)}>
+                <ExpiredDrawer range={monthsRange(expired.map(m => m.month))} amount={screen.expired_total}>
                   {table(expired)}
                 </ExpiredDrawer>
               )}

@@ -247,9 +247,11 @@ def compute_presentation(
     out.gross_up = gross_up_rows(period_month_records, min(starts) if starts else None)
     out.gross_up_all = gross_up_rows(period_month_records)
     out.limitation_by_right = limitation_by_right(claim_summary, limitation_results)
-    from .presentation_screen import contribution_screens, yearly_screens
+    from .presentation_screen import contribution_screens, monthly_screens, summary_cuts, yearly_screens
     out.screen.update(contribution_screens(rights_results, limitation_results))
     out.screen.update(yearly_screens(rights_results, limitation_results))
+    out.screen.update(monthly_screens(rights_results, limitation_results))
+    out.summary_cuts = summary_cuts(claim_summary)
     from .presentation_screen_ot import overtime_screen
     out.overtime_screen = overtime_screen(shifts or [], period_month_records, effective_periods or [], limitation_results)
     _round_for_print(out)

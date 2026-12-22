@@ -189,3 +189,34 @@ def yearly_screens(rr: RightsResults, lim: LimitationResults) -> dict[str, Right
         out["holidays"] = RightScreen(years=years, expired_total=sum((y.total for y in ex), ZERO),
                                       expired_days=sum(y.counts["entitled_days"] for y in ex))
     return out
+
+
+def monthly_screens(rr: RightsResults, lim: LimitationResults) -> dict[str, RightScreen]:
+    """Rights with a monthly breakdown: the time-barred total of the grey drawer; travel also its
+    year rows (days, sum, claimed part) and whether the rate per day changed."""
+    ws = _general_start(lim)
+    out: dict[str, RightScreen] = {}
+    for rid in ("travel", "meal_allowance", "seniority_bonus", "annual_grant", "meal_money", "family_allowance"):
+        res = getattr(rr, rid, None)
+        months = getattr(res, "monthly_breakdown", None) or [] if res is not None else []
+        if not months:
+            continue
+        screen = RightScreen(expired_total=sum((m.claim_amount for m in months
+                                                if month_status(tuple(m.month), ws) == "excluded"), ZERO))
+        if rid == "travel":
+            screen.years = years_of(months, lambda m: m.month, lambda m: m.claim_amount, ws, _partial(lim, "travel"))
+            for y in screen.years:
+                y.counts["days"] = int(sum((Decimal(str(m.travel_days)) for m in months if m.month[0] == y.year), ZERO))
+            screen.expired_total = sum((y.total for y in screen.years if y.status == "excluded"), ZERO)
+            rates = {(m.claim_amount / Decimal(str(m.travel_days))).quantize(Decimal("0.01"))
+                     for m in months if m.travel_days > 0}
+            screen.flags["rate_changed"] = len(rates) > 1
+        out[rid] = screen
+    return out
+
+
+def summary_cuts(summary) -> dict[str, Decimal]:
+    def cut(a: Decimal, b: Decimal) -> Decimal:
+        return a - b if a - b > Decimal("0.005") else ZERO
+    return {"limitation": cut(summary.total_before_limitation, summary.total_after_limitation),
+            "deductions": cut(summary.total_after_limitation, summary.total_after_deductions)}

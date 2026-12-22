@@ -186,6 +186,7 @@ class RightScreen:
     expired_days: int = 0                                           # holidays: the entitled days of the time-barred years
     rates: list[Decimal] = field(default_factory=list)             # the distinct rates of the claimable months
     month_values: dict[str, Decimal] = field(default_factory=dict) # "YYYY-MM" → a month's figure (e.g. its effective rate)
+    flags: dict[str, bool] = field(default_factory=dict)           # e.g. travel "rate_changed"
 
 
 @dataclass
@@ -259,3 +260,5 @@ class Presentation:
     limitation_by_right: LimitationByRight = field(default_factory=LimitationByRight)
     screen: dict[str, RightScreen] = field(default_factory=dict)   # right id → the results screen's figures
     overtime_screen: OvertimeScreen = field(default_factory=OvertimeScreen)
+    # the summary card: what limitation and the deductions cut off the claim total (0 under half an agora)
+    summary_cuts: dict[str, Decimal] = field(default_factory=dict)

@@ -1,3 +1,4 @@
+import { usePresentation } from './presentationContext';
 import {
   Card,
   Row,
@@ -20,10 +21,10 @@ const { Text } = Typography;
 
 export const SummaryCard: React.FC<{ summary: ClaimSummary }> = ({ summary }) => {
   const { employment_summary } = summary;
-  // Amounts cut off on the way to the claim total (under half an agora = nothing)
-  const cut = (from: number, to: number) => (from - to > 0.005 ? from - to : 0);
-  const limitationCut = cut(summary.total_before_limitation, summary.total_after_limitation);
-  const deductionCut = cut(summary.total_after_limitation, summary.total_after_deductions);
+  // Amounts cut off on the way to the claim total (under half an agora = nothing): SSOT layer 8
+  const cuts = usePresentation().summary_cuts;
+  const limitationCut = cuts?.limitation ?? 0;
+  const deductionCut = cuts?.deductions ?? 0;
   const allTotals = usePreferences().prefs.show_all_totals;
 
   return (

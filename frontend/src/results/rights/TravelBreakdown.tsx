@@ -1,3 +1,4 @@
+import { useRightScreen } from '../presentationContext';
 import { Alert, Card, Collapse, Statistic, Row, Col, Space, Divider } from 'antd';
 import { ResultTable as Table } from '../ResultTable';
 import {
@@ -6,7 +7,7 @@ import {
 import type { TravelMonthlyBreakdown, TravelResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatMonth, formatNumber, moneyFormatter } from '../format';
 import { ClaimAmount, ClaimStatusIcon, PartialNotes } from '../ClaimStatus';
-import { claimRowClass, combineClaimStatus, findPartialMonth, monthClaimStatus } from '../limitationStatus';
+import { claimRowClass, findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import type { ClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange, yearsRange } from '../limitation/expiredRange';
@@ -27,6 +28,7 @@ interface TravelBreakdownProps {
 }
 
 export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limitation, generalWindow }) => {
+  const screen = useRightScreen('travel');
   const industryLabels: Record<string, string> = {
     general: 'כללי',
     construction: 'בנייה',
@@ -79,12 +81,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
     },
   ];
 
-  const monthClaimed = (m: TravelMonthlyBreakdown): number => {
-    const st = monthStatus(m.month);
-    if (st === 'excluded') return 0;
-    if (st === 'partial') return findPartialMonth(limitation?.partial_months, m.month)?.claimable_amount ?? m.claim_amount;
-    return m.claim_amount;
-  };
+
   const monthTable = (rows: TravelMonthlyBreakdown[]) => (
       <Table
         dataSource={rows.map((m, i) => ({ ...m, key: i }))}
@@ -95,16 +92,12 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
       />
   );
 
-  // Months grouped by calendar year, like the other rights
+  // Months grouped by calendar year, like the other rights; the year figures from SSOT layer 8
   type TravelYear = { year: number; months: TravelMonthlyBreakdown[]; days: number; total: number; claimed: number; status: ClaimStatus };
-  const travelYears: TravelYear[] = [];
-  for (const m of travel.monthly_breakdown) {
-    let y = travelYears.find(t => t.year === m.month[0]);
-    if (!y) { y = { year: m.month[0], months: [], days: 0, total: 0, claimed: 0, status: 'claimable' }; travelYears.push(y); }
-    y.months.push(m); y.days += m.travel_days; y.total += m.claim_amount; y.claimed += monthClaimed(m);
-  }
-  travelYears.sort((x, y) => x.year - y.year);
-  for (const y of travelYears) y.status = combineClaimStatus(y.months.map(m => monthStatus(m.month)));
+  const travelYears: TravelYear[] = screen.years.map(y => ({
+    year: y.year, months: travel.monthly_breakdown.filter(m => m.month[0] === y.year),
+    days: y.counts.days ?? 0, total: y.total, claimed: y.claimed, status: y.status,
+  }));
 
   const yearColumns = [
     { title: '', key: 'status', width: 32, render: (_: unknown, r: TravelYear) => <ClaimStatusIcon status={r.status} /> },
@@ -135,8 +128,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
     />
   );
   // The rate table changed during the employment: the card's single rate is the first one
-  const rateChanged = new Set(travel.monthly_breakdown.filter(m => m.travel_days > 0)
-    .map(m => (m.claim_amount / m.travel_days).toFixed(2))).size > 1;
+  const rateChanged = !!screen.flags.rate_changed;
   const expiredYears = travelYears.filter(y => y.status === 'excluded');
   const activeYears = travelYears.filter(y => y.status !== 'excluded');
 
@@ -249,7 +241,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
                 {expiredYears.length > 0 && (
                   <ExpiredDrawer
                     range={yearsRange(expiredYears.map(y => y.year))}
-                    amount={expiredYears.reduce((sum, y) => sum + y.total, 0)}
+                    amount={screen.expired_total}
                   >
                     {yearTable(expiredYears)}
                   </ExpiredDrawer>
