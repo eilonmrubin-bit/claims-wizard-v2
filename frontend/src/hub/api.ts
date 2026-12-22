@@ -2,7 +2,7 @@
 
 export interface Lawyer { name: string; license: string }
 export interface SharedSettings {
-  office: { name: string; address: string; phone: string; fax: string; email: string; lawyers: Lawyer[] };
+  office: { lawyers: Lawyer[] };
 }
 export interface LibraryRoot { path: string; label: string; exists: boolean }
 export interface LibraryStatus {

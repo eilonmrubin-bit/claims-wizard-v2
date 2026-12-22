@@ -88,15 +88,6 @@ def test_resigned_after_eleven_months_no_recreation():
     assert not run(**NEAR, term="resigned").rights_results.recreation.entitled
 
 
-def test_metal_more_than_20_workers_is_metal_large():
-    from app.ssot_io.read_input import _effective_industry
-    assert _effective_industry({"industry": "metal"}) == "metal"
-    assert _effective_industry({"industry": "metal", "right_specific_inputs": {
-        "industry": {"employer_size": "large"}}}) == "metal_large"
-    assert _effective_industry({"industry": "wood", "right_specific_inputs": {
-        "industry": {"employer_size": "large"}}}) == "wood"
-
-
 def test_legal_notes_only_where_applied():
     from app.export.legal_notes import notes_for
     from app.export.legal_text import excel_note

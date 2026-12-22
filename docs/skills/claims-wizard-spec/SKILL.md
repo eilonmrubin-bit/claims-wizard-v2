@@ -138,6 +138,7 @@ claims-wizard-v2/
 │   │   ├── reference.py                 # נתוני יסוד לתצוגה (GET /reference)
 │   │   ├── winpaths.py                  # נתיבי Windows (שולחן עבודה, תיקיית התיקים)
 │   │   ├── modules/
+│   │   │   ├── input_normalization.py   # ⓪א נרמול קלט
 │   │   │   ├── pattern_translator.py    # ⓪ מתרגם הדפוסים
 │   │   │   ├── weaver/                  # ① מארג
 │   │   │   │   ├── orchestrator.py
