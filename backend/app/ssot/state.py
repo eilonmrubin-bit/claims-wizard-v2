@@ -10,6 +10,7 @@ from .layer4_months import MonthAggregate, SeniorityMonthly, SeniorityTotals
 from .layer5_rights import RightsResults
 from .layer6_limitation import LimitationResults
 from .layer7_summary import ClaimSummary, DeductionResult
+from .layer8_presentation import Presentation
 
 
 @dataclass
@@ -47,3 +48,6 @@ class SSOT:
     # Layer 7 - Deductions and claim summary
     deduction_results: dict[str, DeductionResult] = field(default_factory=dict)
     claim_summary: ClaimSummary = field(default_factory=ClaimSummary)
+
+    # Layer 8 - Presentation (docs/skills/presentation/SKILL.md)
+    presentation: Presentation = field(default_factory=Presentation)
