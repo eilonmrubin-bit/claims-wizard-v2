@@ -1,4 +1,4 @@
-import { Card, Collapse, Statistic, Row, Col, Space, Divider } from 'antd';
+import { Alert, Card, Collapse, Statistic, Row, Col, Space, Divider } from 'antd';
 import { ResultTable as Table } from '../ResultTable';
 import {
   CarOutlined,
@@ -13,6 +13,12 @@ import { monthsRange, yearsRange } from '../limitation/expiredRange';
 import { LegalSourceTip } from '../../legal/LegalSourceTip';
 
 // ====== Travel Breakdown ======
+
+const MISSING_LABELS: Record<string, string> = {
+  route: 'מסלול הנסיעה',
+  daily_cost: 'עלות נסיעה יומית',
+  home_cost: 'עלות נסיעה הביתה, הלוך ושוב',
+};
 
 interface TravelBreakdownProps {
   travel: TravelResult;
@@ -152,6 +158,18 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
         background: 'var(--c-surface-2)',
       }}
     >
+      {(travel.missing_details ?? []).length > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={`לא הוזנו: ${travel.missing_details!.map(k => MISSING_LABELS[k] ?? k).join('; ')}`}
+          description={travel.missing_details!.some(k => k !== 'route')
+            ? 'התעריף שבצו הוא תקרה, והתובע צריך להוכיח כמה שילם. בלי העלות, החישוב הוא לפי התעריף שבצו.'
+            : 'התובע צריך להוכיח באילו קטעי דרך נסע ומה עלה כל קטע.'}
+        />
+      )}
+
       {/* Summary Statistics */}
       <Row gutter={16} style={{ marginBottom: 16 }}>
         <Col span={8}>

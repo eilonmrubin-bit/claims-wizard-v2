@@ -172,7 +172,7 @@ class TestClaimExport:
         xml = _export(_computed_ssot(**data))
         paras = _paragraphs(xml)
         line = ("התובע הולן באתרי הנתבעת והיה שב לביתו מדי כחודשיים. עלות נסיעות התובע לביתו עמדה על כ-1,700 ₪ "
-                "(הלוך ושוב) והוא נדרש לממנם על חשבונו.")
+                "(הלוך ושוב) והוא נדרש לממנם על חשבונו. מסלול הנסיעה: [קטעי הדרך והעלות של כל קטע].")
         i = paras.index(line)
         assert paras[i + 1].startswith("ככלל, עבד התובע")
         numbered = [_paragraphs(p)[0] for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)
@@ -209,7 +209,7 @@ class TestClaimExport:
         assert "התובע לן בדירה ששכר על חשבונו והיה שב לביתו מדי שבוע." in text["own"]
         assert 'אש"ל:' not in text["own"]
         assert "שב לביתו" not in text["home"] and 'אש"ל' not in text["home"] and "לן התובע" not in text["home"]
-        assert "התובע לן בביתו ונסע מדי יום מביתו לאתרי העבודה של הנתבעת וחזרה, על חשבונו." in text["home"]
+        assert "התובע לן בביתו ונסע מדי יום מביתו לאתרי העבודה של הנתבעת וחזרה, בעלות יומית של [עלות הנסיעה היומית] ₪, על חשבונו." in text["home"]
         travel = _paragraphs(_export(home))
         assert travel[travel.index("דמי נסיעות:") + 1].startswith("כמפורט בסעיף ")
 
@@ -217,7 +217,8 @@ class TestClaimExport:
         text = _text(_export(_computed_ssot(termination_reason="fired")))
         assert "שב לביתו" not in text
         # the form's default answer is "בביתו" (user, 13.12.2026)
-        assert "התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, על חשבונו." in text
+        assert ("התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, בעלות יומית של [עלות הנסיעה היומית] ₪, על חשבונו."
+                " מסלול הנסיעה: [קטעי הדרך והעלות של כל קטע]." in text)
         # a daily fare entered on the form (user, 13.12.2026)
         text = _text(_export(_computed_ssot(termination_reason="fired", industry="wood", travel_daily_fare=28.5)))
         assert ("התובע לן בביתו ונסע מדי יום מביתו למקום העבודה וחזרה, בעלות יומית של 28.50 ₪, על חשבונו."

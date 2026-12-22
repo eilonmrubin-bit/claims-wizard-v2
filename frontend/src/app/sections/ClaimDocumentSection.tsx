@@ -412,7 +412,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         </Col>
         {lodgingPlace !== 'home' && (
         <Col span={8}>
-          <Field label="עלות נסיעה הביתה, הלוך ושוב">
+          <Field label={<HelpLabel text="עלות נסיעה הביתה, הלוך ושוב" help={fieldHelp.homeTravelCost} />}>
             <InputNumber
               value={doc.home_travel_cost || null}
               onChange={(v) => updateNestedField('claim_document', 'home_travel_cost', typeof v === 'number' && v > 0 ? v : undefined)}

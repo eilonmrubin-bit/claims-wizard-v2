@@ -26,6 +26,10 @@ class TravelMonthlyBreakdown:
     # of travel_days: daily commutes from home (work days outside lodging visits); the rest
     # are departure / return days of lodging visits. Claim wording only (user 16.12.2026).
     commute_days: int = 0
+    # what a departure / return day and a commute day are worth in this month (a commute is both
+    # ways and may cost more, travel/SKILL.md §Daily Cost); None = no such days
+    trip_rate: Decimal | None = None
+    commute_rate: Decimal | None = None
     claim_amount: Decimal = Decimal("0")
 
 
@@ -38,6 +42,10 @@ class TravelData:
     distance_km: Decimal | None = None  # from input, construction only
     distance_tier: str | None = None  # "standard" | "far" | null
     actual_fare: bool = False  # wood / agriculture / gardening: the daily fare entered in the form
+    # what the form does not say of what the plaintiff has to prove (travel/SKILL.md §Daily Cost):
+    # "route" | "daily_cost" | "home_cost". With no cost the rate is the order's daily cap.
+    missing_details: list[str] = field(default_factory=list)
+    cost_below_cap: bool = False  # the cost, lower than the cap, is the rate of at least one month
     split_days: int = 0  # halls: split work days (two shifts on one date) paid twice
 
     # Lodging Summary

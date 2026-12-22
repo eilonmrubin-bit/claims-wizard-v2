@@ -5,7 +5,7 @@ import {
   SafetyOutlined,
 } from '@ant-design/icons';
 import type { PensionMonthData, PensionResult, LimitationWindow, LimitationRightResult } from '../types';
-import { formatCurrency, formatMonth, moneyFormatter } from '../format';
+import { formatCurrency, formatDate, formatMonth, moneyFormatter } from '../format';
 import { ClaimAmount, ClaimStatusIcon, PartialNotes } from '../ClaimStatus';
 import { claimRowClass, combineClaimStatus, findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
@@ -314,6 +314,16 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
         background: 'var(--c-surface-2)',
       }}
     >
+      {(pension.restarts_after_long_break ?? []).length > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={`הפסקה של יותר מ-6 חודשים לפני ${pension.restarts_after_long_break!.map(d => formatDate(d)).join(', ')}`}
+          description="הנתבעת עשויה לטעון שהחלה תקופת המתנה חדשה לפנסיה. החישוב סופר תקופת המתנה אחת, מתחילת העבודה הראשונה."
+        />
+      )}
+
       <Row gutter={16} style={{ marginBottom: 16 }}>
         <Col span={8}>
           <Statistic

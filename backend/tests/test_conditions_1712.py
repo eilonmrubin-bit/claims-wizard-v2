@@ -17,6 +17,28 @@ def test_vacation_full_year_under_200_days_is_proportional():
     assert y.partial_fraction == D(158) / D(200) and y.entitled_days == 9
 
 
+def _y2024(**kw):
+    s = run(date(2023, 1, 1), kw.pop("end", date(2024, 12, 31)), filing=date(2025, 6, 1), **kw)
+    return next(y for y in s.rights_results.vacation.years if y.year == 2024)
+
+
+def test_vacation_thresholds_by_the_work_week():
+    """A five-day week takes a sixth off 200 / 240 (user, 22.12.2026); six days and a shorter
+    week keep them; nothing is rounded."""
+    end = date(2024, 6, 30)
+    six, five, four = [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4], [0, 1, 2, 3]
+    assert [_y2024(days=x, end=end).full_year_threshold for x in (six, five, four)] == [240, 200, 240]
+    assert _y2024(days=six).full_year_threshold == 200
+    assert _y2024(days=four).full_year_threshold == 200
+    assert _y2024(days=five).full_year_threshold == D(200) * 5 / 6
+
+
+def test_vacation_threshold_of_a_mixed_year_is_weighted_by_weeks():
+    from app.modules.vacation import _full_year_threshold
+    assert _full_year_threshold(True, D("0.5")) == D(200) * D("5.5") / 6
+    assert _full_year_threshold(False, D(0)) == 240
+
+
 def test_vacation_full_year_200_days_or_more_is_full():
     s = run(date(2023, 1, 1), date(2024, 12, 31), filing=date(2025, 6, 1))
     y = next(y for y in s.rights_results.vacation.years if y.year == 2024)

@@ -41,6 +41,8 @@ class PensionResult:
     insured_at_start: bool = False           # §Waiting Period input
     waiting_end: date | None = None          # None = no waiting period (day-one industry or insured)
     age_from: date | None = None             # None = no age condition
+    # restarts after a break of more than 6 months: a new waiting period may be claimed (warning only)
+    restarts_after_long_break: list[date] = field(default_factory=list)
     first_months_end: date | None = None     # 6% by the industry order until this day
     months: list[PensionMonthData] = field(default_factory=list)
     grand_total_value: Decimal = Decimal("0")

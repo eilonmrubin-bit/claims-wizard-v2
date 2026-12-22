@@ -190,11 +190,11 @@ def test_case_2_cleaning_partial_years_employer_seniority():
     assert result.years[0].year == 2021
     assert result.years[0].seniority_years == 1
     assert result.years[0].is_partial is True
-    # Annual Leave Law §3(ג) (user 17.12.2026): part of the year → work days ÷ 240
-    # Apr-Dec in a 5-day week: 196 work days ÷ 240
-    assert result.years[0].partial_fraction == Decimal(196) / Decimal(240)
-    # base_days = max(cleaning 10, law 12) = 12 × 0.8167 = 9.8 → part of a day dropped → 9
-    assert result.years[0].entitled_days == 9
+    # Annual Leave Law §3(ג) (user 17.12.2026): part of the year → work days ÷ 240,
+    # in a 5-day week a sixth less (user 22.12.2026): 196 work days ÷ 200
+    assert result.years[0].partial_fraction == Decimal(196) / Decimal(200)
+    # base_days = max(cleaning 10, law 12) = 12 × 0.98 = 11.76 → part of a day dropped → 11
+    assert result.years[0].entitled_days == 11
 
     # Year 2022: full year, seniority=2 (still in range)
     assert result.years[1].year == 2022
@@ -207,10 +207,10 @@ def test_case_2_cleaning_partial_years_employer_seniority():
     assert result.years[2].year == 2023
     assert result.years[2].seniority_years == 3  # third calendar year
     assert result.years[2].is_partial is True
-    # Jan-Sep: work days ÷ 240, whole days only
+    # Jan-Sep: work days ÷ 200 (5-day week), whole days only
     assert result.years[2].partial_fraction is not None
-    assert Decimal("0.75") < result.years[2].partial_fraction < Decimal("0.85")
-    assert result.years[2].entitled_days == 9
+    assert Decimal("0.95") < result.years[2].partial_fraction < Decimal("1")
+    assert result.years[2].entitled_days == 11
 
 
 # =============================================================================
@@ -451,9 +451,8 @@ def test_partial_year_prorated_by_work_days():
     assert result.entitled is True
     assert len(result.years) == 1
     assert result.years[0].is_partial is True
-    # partial_fraction should be close to 0.5 (about half year)
-    assert result.years[0].partial_fraction is not None
-    assert Decimal("0.4") < result.years[0].partial_fraction < Decimal("0.6")
+    # Jan-Jun in a 5-day week: 130 work days ÷ 200
+    assert result.years[0].partial_fraction == Decimal(130) / Decimal(200)
 
 
 def test_no_intermediate_rounding():

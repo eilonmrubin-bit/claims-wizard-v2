@@ -59,6 +59,8 @@ def notes_for(right: str, s: dict) -> list[str]:
         v = rr.get("vacation") or {}
         if any(y.get("partial_fraction") is not None for y in v.get("years") or []):
             out.append(excel_note("vacation_partial"))
+            if any(float(y.get("five_day_share") or 0) > 0 for y in v.get("years") or []):
+                out.append(excel_note("vacation_five_day"))
         out.append(excel_note("vacation_redemption"))
         if fired:
             out.append(excel_note("notice"))

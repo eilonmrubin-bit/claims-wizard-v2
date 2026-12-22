@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
+from app.utils.employment_breaks import reset_dates
+
 # Industries whose own order gives pension from the first day of work
 DAY_ONE_INDUSTRIES = {"construction", "cleaning", "agriculture", "gardening", "metal", "garages",
                       "metal_large"}
@@ -77,6 +79,9 @@ class PensionEligibility:
     waiting_end: date | None = None      # None = no waiting period
     age_from: date | None = None         # None = no age condition (or birth year unknown)
     eligible_from: date | None = None    # the later of waiting_end and age_from
+    # employment that started again after a break of more than 6 months, in an industry with a waiting
+    # period: the defendant may claim a new one (warning only, user 22.12.2026)
+    restarts_after_long_break: list[date] = field(default_factory=list)
     first_months_end: date | None = None  # agriculture/gardening/metal/garages: 6% until this day
     # (year, month) → share of the month's employed days that are entitled
     fraction_by_month: dict[tuple[int, int], Decimal] = field(default_factory=dict)
@@ -121,6 +126,7 @@ def compute_pension_eligibility(
     day_one = industry in DAY_ONE_INDUSTRIES
     if not day_one and not insured_at_start:
         el.waiting_end = _add_months(start, WAITING_MONTHS)
+        el.restarts_after_long_break = reset_dates(periods)
     if day_one and industry in SIX_PERCENT_FIRST_MONTHS and not insured_at_start:
         el.first_months_end = _add_months(start, WAITING_MONTHS)
 
