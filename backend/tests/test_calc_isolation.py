@@ -16,7 +16,7 @@ GUARDED = [APP / "pipeline.py", APP / "ssot.py", *sorted((APP / "modules").rglob
 FORBIDDEN = ("hub", "questionnaire_import", "questionnaire_inbox", "questionnaire_send",
              "questionnaire_summary", "questionnaire_sync", "questionnaire_waiting",
              "case_sync", "case_folder", "case_folder_api", "case_transfer", "case_locks",
-             "updates", "source_backup", "preferences", "main")
+             "updates", "backup_removal", "preferences", "main")
 
 
 def _imported(path: Path) -> list[str]:
