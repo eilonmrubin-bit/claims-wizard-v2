@@ -3230,6 +3230,13 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 
 /* ---------- Narrow windows (small screen or large zoom, e.g. 1024px at 150%) ---------- */
 .tb-btn { white-space: nowrap; }
+/* "שאלון קליטה" makes the toolbar longer: שמור, בטל, בצע שוב keep only their icons first */
+@media (max-width: 1240px) {
+  .app-toolbar:has(.tb-questionnaire) .toolbar-group:nth-child(2) .tb-btn > span:not(.anticon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 1090px) {
+  .app-toolbar:has(.tb-questionnaire) .toolbar-group-end .tb-btn > span:not(.anticon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 
 @media (max-width: 1000px) {
   /* Toolbar: icons only (the name stays for screen readers and in the tooltip); the calculate button keeps its text */
@@ -3423,6 +3430,25 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .new-claim-field { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
 .new-claim-field > span { width: 10em; color: var(--ant-color-text-secondary, #777); }
 .new-claim-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+/* the questionnaire status panel in the "קליטה" tab (app/intake/QuestionnaireStatus) */
+.q-status { margin-bottom: 24px; padding: 12px 16px; border-radius: 4px; background: var(--c-surface); border-inline-start: 4px solid var(--c-border); }
+.q-status.complete { border-inline-start-color: var(--c-ok); }
+.q-status.waiting, .q-status.handover { border-inline-start-color: var(--c-warn); }
+.q-status.stale { border-inline-start-color: var(--c-danger); }
+.q-status h3, .q-status h4 { margin: 0 0 6px; }
+.q-status h4 { margin-top: 12px; }
+.q-status p { margin: 0 0 6px; }
+.q-status ul { margin: 0; padding-inline-start: 20px; }
+.q-status-line { font-weight: 700; }
+.q-status.stale .q-status-line { color: var(--c-danger); }
+.q-status li { margin-bottom: 8px; }
+.q-status-text { display: inline-block; margin-inline-end: 10px; }
+.q-answer { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; }
+.q-answer .q-answer-field { width: 200px; }
+.q-status-go { margin-inline-start: 8px; padding: 4px 6px; border: 0; border-radius: 4px; background: none; font-size: 18px; line-height: 1; color: var(--c-accent); cursor: pointer; vertical-align: middle; }
+.q-status-go:hover { background: var(--c-accent-bg); }
+.q-status .q-status-note { margin-top: 10px; color: var(--c-text-2); }
 
 /* the questionnaire beside the form (app/intake/QuestionnairePanel) */
 .q-panel { position: fixed; left: 12px; top: 96px; bottom: 40px; width: 320px; overflow-y: auto; z-index: 20;
