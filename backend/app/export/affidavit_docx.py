@@ -56,7 +56,6 @@ class Options:
     language: str = "arabic"          # arabic | hebrew
     in_israel: bool = True            # remote only
     lawyer: dict = field(default_factory=dict)  # {"name", "license"} from the office settings
-    office_address: str = ""
 
 
 def parse_options(raw: dict | None, ssot: dict, office: dict) -> Options:
@@ -80,7 +79,7 @@ def parse_options(raw: dict | None, ssot: dict, office: dict) -> Options:
         document=one_of("document", ("main", "discovery"), "main"), verification=verification,
         signed_on=date.fromisoformat(raw["signed_on"]) if raw.get("signed_on") else None,
         language=one_of("language", ("arabic", "hebrew"), cd.get("deponent_language")),
-        in_israel=bool(in_israel), lawyer=lawyer, office_address=office.get("address") or "")
+        in_israel=bool(in_israel), lawyer=lawyer)
 
 
 class AffidavitBuilder(Builder):
@@ -138,6 +137,9 @@ class AffidavitBuilder(Builder):
         self.number_causes()
         body = self.testimony() if self.o.document == "main" else self.disclosure()
         dd = self.doc
+        # the office's address is the one on the claim's first page
+        self.office_address = next((m.group(1) for p in doc_paragraphs(dd.root)
+                                    if (m := re.match(r"מרח' (.+)", para_text(p).strip()))), None)
         for b in dd.blocks:
             if b.tag != q("sectPr"):
                 dd.remove(b)
@@ -326,7 +328,7 @@ class AffidavitBuilder(Builder):
             "day": str(day.day) if day else "____", "month": MONTHS_HE[day.month - 1] if day else "________",
             "year": str(day.year) if day else "______", "hour": "[להשלמה: שעה]",
             "license": o.lawyer.get("license") or "[להשלמה: מספר רישיון]",
-            "address": o.office_address or "[להשלמה: כתובת המשרד]",
+            "address": self.office_address or "[להשלמה: כתובת המשרד]",
         }
         text = A.PHYSICAL if o.verification == "physical" else A.REMOTE_IN_ISRAEL if o.in_israel else A.REMOTE_ABROAD
         cert = text[g]

@@ -19,7 +19,7 @@ from tests.qa_cases import REGRESSION_CASES, _period_case, make_case
 client = TestClient(app)
 DAY = date(2026, 12, 22)
 LAWYER = {"name": "ישראל ישראלי", "license": "00000"}
-OFFICE = {"lawyers": [LAWYER, {"name": "רות כהן", "license": "11111"}], "address": "רחוב הדוגמה 1"}
+OFFICE = {"lawyers": [LAWYER, {"name": "רות כהן", "license": "11111"}]}
 
 
 def _calc(case: dict) -> dict | None:
@@ -28,7 +28,7 @@ def _calc(case: dict) -> dict | None:
 
 
 def _options(**kw) -> Options:
-    return Options(**{"signed_on": DAY, "lawyer": LAWYER, "office_address": OFFICE["address"], **kw})
+    return Options(**{"signed_on": DAY, "lawyer": LAWYER, **kw})
 
 
 def _root(data: bytes):
@@ -229,6 +229,8 @@ def test_document_templates(kind, title):
     assert r.status_code == 200
     lines = _lines(r.content)
     assert title is None or lines[0] == title
+    if kind == "remote_in_israel":
+        assert "[להשלמה: כתובת המשרד]" not in "\n".join(lines)  # the claim's own address line
     text = "\n".join(lines)
     assert "[שם התובע]" in text
     assert client.post("/export/template", json={"kind": "x"}).status_code == 404

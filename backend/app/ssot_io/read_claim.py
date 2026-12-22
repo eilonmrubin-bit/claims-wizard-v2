@@ -50,10 +50,8 @@ def parse_claim_document(raw: Any):
         managers=[{"role": str(m.get("role") or "").strip(), "name": str(m.get("name") or "").strip()}
                   for m in (raw.get("managers") or []) if isinstance(m, dict)
                   and (str(m.get("role") or "").strip() or str(m.get("name") or "").strip())],
-        # without a work permit there are by definition no payslips (user, 12.12.2026)
         permit_deduction=_parse_permit_deduction(raw.get("permit_deduction")),
-        payslips="none" if raw.get("work_permit") == "without" else (
-            raw.get("payslips") if raw.get("payslips") in ("received", "none", "fictitious") else None),
+        payslips=raw.get("payslips") if raw.get("payslips") in ("received", "none", "fictitious") else None,
         no_employment_notice=raw.get("no_employment_notice") is True,
         contract_hebrew_only=raw.get("contract_hebrew_only") is True,
         resignation_reason=raw.get("resignation_reason") if raw.get("resignation_reason") in (
