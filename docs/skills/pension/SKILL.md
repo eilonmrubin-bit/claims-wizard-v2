@@ -136,7 +136,7 @@ base_value = salary × job_scope × (rate × (eligible_fraction − first_months
 Code: `backend/app/utils/pension_eligibility.py` (computed once in the pipeline, passed to severance and pension). Results: `PensionResult.insured_at_start / waiting_end / age_from / first_months_end`, `PensionMonthData.eligible_fraction / first_months_share`.
 
 ### Legal explanations
-The claim does not cite case law (user, 17.12.2026). The principle and the rulings are written in the Excel appendix, in collapsed rows under the table that can be opened and printed (`docs/legal/LEGAL_TEXT.md`, "הסבר באקסל").
+The claim does not cite case law (user, 17.12.2026). The principle and the rulings are kept in `docs/legal/LEGAL_TEXT.md`, "הערות פנימיות", and are in no file served to the court: the collapsed rows in the Excel were removed (user, 22.12.2026).
 
 ---
 

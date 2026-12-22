@@ -424,7 +424,7 @@ class TestCourtReady:
     """User, 22.12.2026: the file is served to the court and the other side. No word about the program
     or its form, the gross-up before the salary built on it, no Excel warning marks."""
 
-    PROGRAM_WORDS = ("שהוזן", "הוזן", "בתוכנה", "אשף התביעות", "לחיצה על", "נבחר", "vii.")
+    PROGRAM_WORDS = ("שהוזן", "הוזן", "בתוכנה", "אשף התביעות", "לחיצה על", "נבחר", "vii.", "הסברים משפטיים", "לא נמצאה פסיקה")
 
     @staticmethod
     def _cases():
@@ -439,6 +439,9 @@ class TestCourtReady:
             for kind in ("appendix", "detailed"):
                 wb = load_workbook(io.BytesIO(build_appendix(ssot, kind=kind)[0]))
                 assert not wb.properties.creator
+                # nothing hidden travels with the file (the collapsed legal notes, removed 22.12.2026)
+                assert not [ws.title for ws in wb if ws.sheet_state != "visible"
+                            or any(d.hidden for d in [*ws.row_dimensions.values(), *ws.column_dimensions.values()])]
                 texts = [c.value for ws in wb for row in ws.iter_rows() for c in row if isinstance(c.value, str)]
                 assert not [t for t in texts if any(w in t for w in self.PROGRAM_WORDS)]
 

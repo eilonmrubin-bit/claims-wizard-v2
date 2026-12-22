@@ -228,7 +228,6 @@
  "layout.py": {
   "Ctx._pmr_weights": 2,
   "RightSheet._place_explanation": 9,
-  "RightSheet._place_legal_notes": 5,
   "RightSheet.finish": 3,
   "RightSheet.left_table": 11,
   "RightSheet.note": 5,
@@ -238,9 +237,6 @@
   "legal_line": 1,
   "ot_column_label": 2,
   "ot_full_hour": 1
- },
- "legal_notes.py": {
-  "notes_for": 1
  },
  "legal_text.py": {},
  "net_gross.py": {
