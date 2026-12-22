@@ -8,6 +8,7 @@ import {
   ClockCircleOutlined,
   DeleteOutlined,
   FolderAddOutlined,
+  LaptopOutlined,
   LogoutOutlined,
   SendOutlined,
   TeamOutlined,
@@ -38,6 +39,7 @@ export default function ClientListItem({
   onDelete,
   onMatter,
   exportSource,
+  computer,
 }: {
   item: CaseListItem;
   /** Shown inside a matter: the matter button takes the client out of it */
@@ -47,6 +49,8 @@ export default function ClientListItem({
   /** Not in a matter: "הוסף לתיק"; in a matter: "הוצא מהתיק" */
   onMatter: () => void;
   exportSource: () => Promise<CaseExportSource | null>;
+  /** Kept in two versions after a sync: the computer this one was written on */
+  computer?: string;
 }) {
   const title = caseTitle(item);
   return (
@@ -54,7 +58,7 @@ export default function ClientListItem({
       className={`case-list-item${inMatter ? ' case-list-item-nested' : ''}`}
       tabIndex={0}
       role="button"
-      aria-label={`פתיחת ${title}`}
+      aria-label={`פתיחת ${title}${computer ? `, נכתב במחשב ${computer}` : ''}`}
       onClick={onOpen}
       onKeyDown={(e) => {
         if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
@@ -81,6 +85,7 @@ export default function ClientListItem({
         title={
           <Space>
             <Text strong style={{ fontSize: 16 }} className="bidi-auto">{title}</Text>
+            {computer && <span className="version-tag"><LaptopOutlined /> נכתב במחשב <bdi>{computer}</bdi></span>}
             {item.has_results && (
               <Tooltip title="הלקוח חושב.">
                 <CheckCircleFilled className="case-calculated" aria-label="הלקוח חושב" />
