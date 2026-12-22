@@ -109,7 +109,7 @@ description: קליטת קובץ השאלון מהדרייב - תבנית הקו
 | owner_father | נשאל רק כשאין ח"פ; בהערות, לאיתור המעסיק |
 | employer_proof | נשאל רק כשאין ח"פ (חשבונית, קבלה, צילום שלט, תלוש או היתר של חבר שעובד שם כדין); בהערות |
 | work_phone, employer_phone | בהערות (הטלפון שממנו דיבר עם המעסיק וחברת הסלולר משמש ראיה לקשר) |
-| speaks_hebrew | שורה בהערות ("לא דובר עברית" = לבדוק צורך במתורגמן) |
+| speaks_hebrew | claim_document.deponent_language (כן = hebrew, לא = arabic), ושורה בהערות ("לא דובר עברית" = לבדוק צורך במתורגמן) |
 | ot_premium_paid, ot_premium_details | כן = דגל צהוב לבדיקת התוספת ששולמה וניכויה + פרטים בהערות |
 | friday_pay_different, friday_pay | שורה בהערות (שכר שונה ביום שישי) |
 | home_days, lodging_paid, slept_with_unpermitted, driver | בהערות (ימי היציאה הביתה, תשלום על לינה, עובדים בלי היתר שישנו איתו, הנהג) |

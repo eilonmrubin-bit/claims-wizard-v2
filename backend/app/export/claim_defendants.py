@@ -18,10 +18,12 @@ The wording follows the office's own claims (survey of 79 claims on the user's d
 from __future__ import annotations
 
 import copy
+import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from .claim_voice import ADVICE, say
 from .defendant_type import resolve
 
 
@@ -141,15 +143,24 @@ def role_paragraphs(parties: list[Party]) -> list[str]:
         via = join_refs([m] + mo) if mo else m.ref
         many = len([m] + mo) > 1
         verbs = ("קבעו ושילמו" if many else ("קבעה ושילמה" if m.female else "קבע ושילם"))
-        out.append(f"התובע הופנה והושם אצל {u.ref} באמצעות {via}, "
-                   f"אשר אף {verbs} את שכר עבודתו מדי חודש. "
-                   f"{u.ref} {'ניהלה' if u.female else 'ניהל'} את עבודת התובע בפועל.")
-        out.append(f"התובע יטען להעסקתו המשותפת, ביחד ולחוד, אצל {plural_word(parties)}.")
+        ran = "ניהלה" if u.female else "ניהל"
+        out.append(_say(f"התובע הופנה והושם אצל {u.ref} באמצעות {via}, "
+                        f"אשר אף {verbs} את שכר עבודתו מדי חודש. {u.ref} {ran} את עבודת התובע בפועל.",
+                        f"הופניתי והושמתי אצל {u.ref} באמצעות {via}, "
+                        f"אשר אף {verbs} את שכר עבודתי מדי חודש. {u.ref} {ran} את עבודתי בפועל."))
+        out.append(_say(f"התובע יטען להעסקתו המשותפת, ביחד ולחוד, אצל {plural_word(parties)}.",
+                        f"{ADVICE}, אטען להעסקתי המשותפת, ביחד ולחוד, אצל {plural_word(parties)}."))
     else:
         employers = [p for p in parties if p.role != "owner"]
         if len(employers) > 1:
-            out.append(f"התובע יטען להעסקתו במשותף על ידי {plural_word(parties)} אשר העסיקוהו ביחד ולחוד.")
+            out.append(_say(f"התובע יטען להעסקתו במשותף על ידי {plural_word(parties)} אשר העסיקוהו ביחד ולחוד.",
+                            f"{ADVICE}, אטען להעסקתי במשותף על ידי {plural_word(parties)} אשר העסיקו אותי ביחד ולחוד."))
     return out
+
+
+def _say(claim: str, affidavit: str) -> str:
+    """claim_voice.say, for sentences that name "הנתבעת 1" (protected in the document)."""
+    return say(protect(claim), protect(affidavit))
 
 
 class _Forms:
@@ -292,7 +303,7 @@ WJ = "\u2060"  # word joiner: keeps "הנתבעת 1" out of the plural pass; rem
 def protect(text: str) -> str:
     """"הנתבעת 1" stays as written through the grammar pass (the plaintiff's gender still
     applies to the rest of the sentence)."""
-    return text.replace("נתבע", WJ + "נתבע")
+    return re.sub(f"(?<!{WJ})נתבע", WJ + "נתבע", text)
 
 
 def unprotect(root: ET.Element) -> None:
