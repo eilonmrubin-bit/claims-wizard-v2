@@ -265,16 +265,13 @@ def _dump(root: ET.Element, root_tag: str) -> bytes:
     return ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + s).encode("utf-8")
 
 
+_T = q("t")
+_BREAKS = {q("tab"): "\t", q("br"): "\n", q("cr"): "\n"}
+
+
 def ptext(p: ET.Element) -> str:
-    out = []
-    for el in p.iter():
-        if el.tag == q("t"):
-            out.append(el.text or "")
-        elif el.tag in (q("tab"),):
-            out.append("\t")
-        elif el.tag in (q("br"), q("cr")):
-            out.append("\n")
-    return "".join(out)
+    # called tens of thousands of times in one export, so the tag names are built once
+    return "".join((el.text or "") if el.tag == _T else _BREAKS.get(el.tag, "") for el in p.iter())
 
 
 def ptext_all(el: ET.Element) -> str:
