@@ -127,7 +127,8 @@ claims-wizard-v2/
 │   │   │   └── settings.py              #   הגדרות, גיבוי קוד, עדכון גרסה, נתוני יסוד
 │   │   ├── ssot_io/                     # JSON ↔ SSOT: קריאת הקלט (read_input, read_claim), קריאת תוצאות (read_ssot), כתיבה (serialize)
 │   │   ├── pipeline.py                  # המתזמר — run_full_pipeline
-│   │   ├── ssot.py                      # מבנה נתונים SSOT
+│   │   ├── ssot/                        # מבנה נתונים SSOT, קובץ לכל שכבה (layer0_input … layer7_summary);
+│   │   │                                #   state.py = המחלקה SSOT. מייבאים תמיד מ-app.ssot
 │   │   ├── errors.py                    # PipelineError, מבנה שגיאות
 │   │   ├── request_validation.py        # בדיקת קלט לפני החישוב (שגיאות בעברית)
 │   │   ├── cases.py                     # שמירה/טעינה/חיפוש של קבצי .case, מיזוג כפולים
@@ -772,7 +773,7 @@ API: GET/PUT /cases/sync, POST /cases/sync/preview, POST /cases/sync/apply {choi
 ### שלב 1: תשתית
 
 ```
-1. מבנה SSOT (ssot.py + types)
+1. מבנה SSOT (app/ssot/ + types)
 2. טעינת נתונים סטטיים (CSV)
 3. מתזמר ריק (pipeline.py — שלד בלבד)
 4. טיפול בשגיאות (errors.py)
