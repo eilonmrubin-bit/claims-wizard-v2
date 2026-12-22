@@ -230,7 +230,7 @@ function App() {
   const calculation = useCalculation({
     formData, save, setLoading, setError, setResult,
     showResults: () => showEditorView('results'),
-    onCalculated: (input) => setCalcKey(JSON.stringify(input)),
+    onCalculated: (input) => setCalcKey(JSON.stringify(input)), onFieldsClosed: (input) => { setFormData(input); markDirty(); },
   });
   const resultsCurrent = useMemo(() => !!result && calcKey === JSON.stringify(formData), [result, calcKey, formData]);
   const { handleCalculate } = calculation;

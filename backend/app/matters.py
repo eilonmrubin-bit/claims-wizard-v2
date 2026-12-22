@@ -18,6 +18,7 @@ from datetime import datetime
 from typing import Any
 
 from . import cases
+from .new_client import right_toggles
 
 MATTERS_FILENAME = "matters.json"
 _FORMAT = 1
@@ -144,6 +145,8 @@ def new_client_input(matter_id: str) -> dict[str, Any]:
     loaded = cases.load_case(latest)
     src = loaded.input if loaded.success and isinstance(loaded.input, dict) else {}
     out = {k: src[k] for k in SHARED_FIELDS if k in src}
+    if out.get("industry"):
+        out["right_toggles"] = right_toggles(out["industry"])
     gender = (src.get("claim_document") or {}).get("defendant_gender")
     if gender:
         out["claim_document"] = {"defendant_gender": gender}

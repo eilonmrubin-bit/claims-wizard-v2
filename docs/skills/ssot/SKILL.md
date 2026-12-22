@@ -61,7 +61,7 @@ SSOT.input {
     id_number: string?                   // ת"ז — רשות
     first_name: string?                  // שם פרטי — רשות
     last_name: string?                   // שם משפחה — רשות
-    birth_year: integer                  // שנת לידה — חובה (זכויות תלויות גיל)
+    birth_year: integer                  // שנת לידה — חובה (זכויות תלויות גיל). חסרה = לא מחשבים ולא מפיקים (PIPELINE.md, נתוני חובה)
     // גילום נטו לברוטו בלבד (net-to-gross, משתמש 13.12.2026)
     residency: "resident" | "non_resident" | "area"   // ברירת מחדל: non_resident; area = תושב שטחים שהועסק באזור (התנחלות/אתר צבאי), משתמש 20.12.2026
     tax_credit_points: decimal           // ברירת מחדל: 0
@@ -209,7 +209,8 @@ SSOT.input {
     additional_facts: string?            // פירוט עובדתי נוסף. שורה חדשה = פסקה חדשה
     termination_details: string?         // נסיבות הפסקת העבודה. שורה חדשה = פסקה חדשה
     hours_full_version: string?          // גרסת התובע המלאה לשעות העבודה, כשהחישוב נעשה על הצד הנמוך (21.12.2026)
-    plaintiff_gender: "male" | "female"  // תובע / תובעת (ברירת מחדל male). לשון כתב התביעה בלבד
+    plaintiff_gender: "male" | "female"  // מין העובד (ברירת מחדל male, המשתמש 22.12.2026). לשון כתב התביעה והתצהיר,
+                                         // גיל הזכאות לפנסיה (pension) ונקודות הזיכוי בגילום (net-to-gross)
     defendant_gender: "female" | "male" | null  // בחירה מגרסה קודמת (נתבעת / נתבע). היום: defendant_details.kind
     work_permit: "with" | "bought" | "without" | null  // אישור עבודה. רק "with" (ועם תלושים) מביא לכתב התביעה את
                                          // הסעיף על דו"חות אגף המת"ש ואת הדיווח החלקי למשרד התמ"ת.

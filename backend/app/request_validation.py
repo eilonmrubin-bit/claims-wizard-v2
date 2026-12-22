@@ -16,6 +16,8 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from .required_inputs import missing_required
+
 # Earliest date the calculation accepts (earlier years fail in the static-data lookups)
 MIN_SUPPORTED_DATE = date(1948, 1, 1)
 MAX_SUPPORTED_YEAR = 2100
@@ -211,6 +213,8 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
             "filing_before_end",
             f"תאריך הגשת התביעה ({fmt_date(filing)}) הוא לפני סיום העבודה ({fmt_date(work_end)}).",
         ))
+
+    errors.extend(missing_required(data))
 
     for axis in _AXES:
         _validate_ranges(data.get(axis), axis, errors)

@@ -4,6 +4,8 @@
  * The saved results are used when they are current (same program version, same input).
  * Otherwise the case is recalculated here, exactly as opening it would (the file is not changed).
  */
+import { Modal } from 'antd';
+import { rankErrors, type CalcError } from '../app/calcErrorRank';
 import { buildCalculateRequest } from '../app/calcRequest';
 import { normalizeInput } from '../app/helpers';
 import type { SSOTInput } from '../types';
@@ -16,7 +18,19 @@ export interface CaseExportSource {
 
 const FAIL = 'הקובץ לא הוכן. יש לפתוח את הלקוח ולחשב אותו מחדש.';
 
-export async function loadCaseForExport(caseId: string): Promise<CaseExportSource | null> {
+/** Required data is missing: what to fill in, and a button that opens the client */
+function askToComplete(errors: CalcError[], openClient: () => void) {
+  Modal.confirm({
+    title: 'המסמך לא הופק',
+    content: rankErrors(errors).map((e) => e.message).join('\n'),
+    className: 'export-missing',
+    okText: 'פתיחת הלקוח',
+    cancelText: 'ביטול',
+    onOk: openClient,
+  });
+}
+
+export async function loadCaseForExport(caseId: string, openClient: () => void): Promise<CaseExportSource | null> {
   try {
     const res = await fetch('/cases/load', {
       method: 'POST',
@@ -36,6 +50,11 @@ export async function loadCaseForExport(caseId: string): Promise<CaseExportSourc
       body: JSON.stringify(buildCalculateRequest(input)),
     });
     const data = await r.json().catch(() => null);
+    const errors: CalcError[] = data?.detail?.errors ?? [];
+    if (errors.some((e) => e.type === 'missing_field')) {
+      askToComplete(errors, openClient);
+      return null;
+    }
     if (!r.ok || !data?.ssot) {
       showError(FAIL);
       return null;

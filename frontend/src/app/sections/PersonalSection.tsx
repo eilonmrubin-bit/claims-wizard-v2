@@ -63,12 +63,12 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
         </Field>
       </Col>
       <Col span={6}>
-        <Field label="בכתב התביעה">
+        <Field label={<HelpLabel text="מין" help={fieldHelp.plaintiffGender} />}>
           <Radio.Group
             value={formData.claim_document?.plaintiff_gender === 'female' ? 'female' : 'male'}
             onChange={(e) => updateNestedField('claim_document', 'plaintiff_gender', e.target.value)}
             optionType="button"
-            options={[{ value: 'male', label: 'תובע' }, { value: 'female', label: 'תובעת' }]}
+            options={[{ value: 'male', label: 'זכר' }, { value: 'female', label: 'נקבה' }]}
           />
         </Field>
       </Col>
