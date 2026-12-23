@@ -17,7 +17,6 @@ import { fieldHelp } from '../helpTexts';
 import { TRY_AGAIN, showError } from '../app/notify';
 import { hub } from '../hub/api';
 import { ShowInFolderButton } from './ShowInFolderButton';
-import { wordingNote } from './wordingNote';
 import { exportAndOpen, formNames, partiesTitle, safeFileName, withCurrentDetails } from './exportDelivery';
 
 type Source = { ssot: { input?: object } & object; input?: SSOTInput };
@@ -111,7 +110,6 @@ export const AffidavitExportButton: React.FC<Props> = (props) => {
         FAILED,
       );
       if (done) {
-        wordingNote(done, 'התצהיר');
         setMade(fileName);
         setC(null);
       }
