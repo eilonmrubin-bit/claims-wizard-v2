@@ -11,7 +11,7 @@ from fastapi import APIRouter, Body, HTTPException
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, Response
 
-from .. import __version__, cases, drive_clients, winpaths
+from .. import __version__, cases, drive_clients, winpaths, wording_store
 from ..calc_fingerprint import calc_stamp, input_key
 from ..pipeline import run_full_pipeline
 from ..required_inputs import missing_required
@@ -274,13 +274,13 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את כתב התביעה: {e}")
     _refuse_mismatch("claim", ssot, problems)
     # the manager's wording, last: the document was already checked against the calculation
-    content, wording, failed = in_office_wording(content, ssot)
+    content, wording, note = in_office_wording(content, ssot)
     payload["wording"] = stamp(wording)  # another wording = another file (_export_fingerprint)
     return _deliver_export(
         content,
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         payload,
-        {"X-Wording": "not-applied"} if failed else {},
+        {"X-Wording": note} if note else {},
         kind="claim",
     )
 
@@ -289,16 +289,20 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
 def export_affidavit_endpoint(payload: dict[str, Any] = Body(...)):
     """The plaintiff's affidavit (docs/skills/affidavit): {"ssot": {...}, "options": {document,
     verification, signed_on, language, in_israel, lawyer}}. Answers the docx file."""
-    from ..export.affidavit_docx import build_affidavit_docx_checked, parse_options
+    from ..export.affidavit_docx import build_affidavit_in_wording, parse_options
     from ..hub.shared_settings import load_settings
 
     ssot = _export_ssot(payload)  # the court documents: the regular calculation only
     try:
         opts = parse_options(payload.get("options"), ssot, load_settings()["office"])
-        content, problems = build_affidavit_docx_checked(ssot, opts)
+        wording = wording_store.load()
+        content, problems, left = build_affidavit_in_wording(ssot, opts, wording)
     except Exception as e:  # malformed SSOT or choices: answer in Hebrew instead of a 500
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את התצהיר: {e}")
     _refuse_mismatch("affidavit", ssot, problems)
+    # one wording in both documents; what can't be said in the first person is left yellow
+    payload["wording"] = stamp(wording if left is not None else None)
+    note = "not-applied" if left is None else f"affidavit-{left}" if left else ""
     return _deliver_export(
         content, "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        payload, {}, kind=f"affidavit-{opts.document}")
+        payload, {"X-Wording": note} if note else {}, kind=f"affidavit-{opts.document}")

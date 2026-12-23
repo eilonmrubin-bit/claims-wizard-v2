@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import APIRouter, Body, HTTPException
 
 from .. import case_folder, wording_store
+from ..export.claim_rewording import gender_of, outdated, reword
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -20,6 +21,7 @@ def _status(data: dict | None, refused: list[dict] | None = None) -> dict:
         "phrases": len(data["phrases"]) if data else 0,
         "law": sum(1 for s in sentences if s["law"]),
         "refused": refused or [],
+        "outdated": outdated(data) if data else [],
     }
 
 
@@ -52,15 +54,14 @@ def delete_wording() -> dict:
     return _status(None)
 
 
-def in_office_wording(content: bytes, ssot: dict) -> tuple[bytes, dict | None, bool]:
-    """The checked claim in the manager's wording: (file, the wording used, whether it failed).
+def in_office_wording(content: bytes, ssot: dict) -> tuple[bytes, dict | None, str]:
+    """The checked claim in the manager's wording: (file, the wording used, X-Wording for the screen).
     Whatever goes wrong here, the claim is delivered in the program's own wording."""
     data = wording_store.load()
     if data is None:
-        return content, None, False
-    from ..export.claim_rewording import gender_of, reword
+        return content, None, ""
     try:
-        return reword(content, data, gender_of(ssot.get("input") or {}))[0], data, False
+        return reword(content, data, gender_of(ssot.get("input") or {}))[0], data, "outdated" if outdated(data) else ""
     except Exception:
         logger.exception("the office's wording was not applied")
-        return content, None, True
+        return content, None, "not-applied"

@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from .export.claim_design import DEFAULTS, LINES, SIZES
-from .export.claim_rewording import fields, fixed_numbers, words
+from .export.claim_rewording import fields, fixed_numbers, is_law, words
 from .hub.jsonfile import read_json, write_json
 from .hub.paths import hub_file
 from .hub.shared_settings import SHARED_SUBDIR
@@ -82,7 +82,7 @@ def clean(raw: Any) -> tuple[dict, list[dict]]:
             refused.append({"text": new[:160], "reason": why})
             continue
         chapter = [c for c in map(_text, s.get("chapter") or []) if c] if isinstance(s.get("chapter"), list) else []
-        out["sentences"].append({"old": old, "new": new, "law": s.get("law") is True, "chapter": chapter,
+        out["sentences"].append({"old": old, "new": new, "law": s.get("law") is True or is_law(old), "chapter": chapter,
                                  "marks": _marks(s.get("marks"), len(new.split()))})
     for r in (raw.get("phrases") or [])[:MAX_ITEMS] if isinstance(raw.get("phrases"), list) else []:
         f, t = (_text(r.get("f")), _text(r.get("t"))) if isinstance(r, dict) else ("", "")

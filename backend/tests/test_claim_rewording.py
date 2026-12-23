@@ -119,25 +119,56 @@ def test_load_export_and_back():
     s = client.post("/wording", json=json.loads(FILE.read_text(encoding="utf-8"))).json()
     assert s["loaded"] and s["sentences"] and s["refused"] == []
     r = client.post("/export/claim", json={"ssot": ssot})
-    assert "X-Wording" not in r.headers and _paras(r.content) != plain
-    affidavit = client.post("/export/affidavit", json={"ssot": ssot, "options": {}}).content
+    assert _paras(r.content) != plain
     assert client.request("DELETE", "/wording").json()["loaded"] is False
     assert _paras(client.post("/export/claim", json={"ssot": ssot}).content) == plain
-    if affidavit[:2] == b"PK":
-        assert _paras(client.post("/export/affidavit", json={"ssot": ssot, "options": {}}).content) == _paras(affidavit)
 
 
 def test_a_wording_that_fails_leaves_the_programs_own(monkeypatch):
-    import app.export.claim_rewording as cr
+    from app.api import wording
 
     def broken(*a):
         raise WordingError("x")
     ssot = _ssot(3)
     plain = _paras(client.post("/export/claim", json={"ssot": ssot}).content)
     client.post("/wording", json=json.loads(FILE.read_text(encoding="utf-8")))
-    monkeypatch.setattr(cr, "reword", broken)
+    monkeypatch.setattr(wording, "reword", broken)
     r = client.post("/export/claim", json={"ssot": ssot})
     assert r.headers["X-Wording"] == "not-applied" and _paras(r.content) == plain
+
+
+LAW_HELD = "ודוק, עפ\"י סעיף 26א(ב)(4) אין בפסיקת פיצויים לדוגמא"
+
+
+def test_law_inside_a_cause_is_locked():
+    """A sentence that states the law, in a cause and not in the framework: neither the file's sentence
+    nor a phrase of another paragraph changes it."""
+    ssot = _ssot(3, payslips="none")
+    data, _ = build_claim_docx_checked(ssot)
+    law = next(t for t in _paras(data) if t.startswith(LAW_HELD))
+    before, after = _apply(ssot, _file(sentences=[{"old": law, "new": law.replace("ודוק", "ויודגש")}],
+                                       phrases=[{"f": "אין בפסיקת", "t": "לא יהיה בפסיקת"}]))
+    assert law in before and law in after
+    assert wording_store.clean(_file(sentences=[{"old": law, "new": law + " כאמור"}]))[0]["sentences"][0]["law"] is True
+
+
+def test_a_sentence_with_a_line_break_inside():
+    """"...את התובע.<break>סה\"כ עבד...": a break in Word is no character, and the sentence is still found."""
+    ssot = _ssot(3)
+    data, _ = build_claim_docx_checked(ssot)
+    joined = [t for t in _paras(data) if re.search(r'\.סה"כ עבד', t)]
+    assert joined
+    old = " ".join(re.sub(r"([.:])(?=[א-ת])", r"\1 ", joined[0]).split())
+    before, after = _apply(ssot, _file(sentences=[{"old": old, "new": old.replace(old.split()[0], "אכן", 1)}]))
+    assert [b for a, b in zip(before, after) if a == joined[0]][0].startswith("אכן")
+
+
+def test_a_sentence_the_program_no_longer_writes_is_told():
+    ssot = _ssot(3)
+    s = client.post("/wording", json=_file(sentences=[{"old": "משפט שהתוכנה כבר לא כותבת.", "new": "נוסח של המנהל."}])).json()
+    assert s["outdated"] == ["נוסח של המנהל."]
+    assert client.get("/wording").json()["outdated"] == s["outdated"]
+    assert client.post("/export/claim", json={"ssot": ssot}).headers["X-Wording"] == "outdated"
 
 
 def test_design_only():

@@ -8,8 +8,9 @@ What it never does: it does not see the calculation, and it does not change a fi
 wording file holds [placeholders] where the case's own data stands; the data already printed in the
 document is kept where it is. After the replacement every paragraph must hold exactly the figures it held
 before, or the export fails (WordingError) and the caller delivers the document in the program's wording.
-Not touched: calculation lines, quotations of the law, the normative framework (legal text is changed only
-in LEGAL_TEXT.md, after it was verified) and the affidavits.
+Not touched: calculation lines, quotations of the law, sentences that state the law (is_law) and the
+normative framework: legal text is changed only after it was verified. The affidavit takes the same
+changes from the claim's paragraphs (affidavit_rewording.py).
 
 Two steps per paragraph:
 1. a sentence of the file: the paragraph matches the sentence's original wording → the new wording;
@@ -21,14 +22,17 @@ from __future__ import annotations
 
 import copy
 import io
+import json
 import re
 import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
+from functools import lru_cache
 
-from .claim_docx import _dump, _load, _order_rpr, para_text, q, replace_span
+from .claim_docx import TEMPLATE_PATH, _dump, _load, _order_rpr, para_text, q, replace_span
 from .claim_grammar import apply_gender
+from .claim_wording_template import DROPPED
 
 FIELD = re.compile(r"\[[^\[\]]*\]")
 TOKEN = re.compile(r"(?:\[[^\[\]]*\]|\S)+")
@@ -78,6 +82,25 @@ def is_quotation(text: str) -> bool:
     return bool(re.match(r'^"?\(\d\)', text.strip()))
 
 
+def is_law(text: str) -> bool:
+    """A sentence of a cause that states the law itself. DROPPED: the law that does not enter an affidavit."""
+    return text.strip().startswith((*DROPPED, "בצו ההרחבה לשנת", "בצו ההרחבה משנת"))
+
+
+# the program's sentences as the editor shows them; tests/test_claim_sentences.py keeps the list true
+SENTENCES = TEMPLATE_PATH.parent / "claim_sentences.json"
+
+
+@lru_cache(maxsize=1)
+def program_sentences() -> frozenset[str]:
+    return frozenset(json.loads(SENTENCES.read_text(encoding="utf-8")))
+
+
+def outdated(wording: dict) -> list[str]:
+    """The manager's sentences that can no longer apply: the program's own sentence has changed since."""
+    return [s["new"] for s in wording.get("sentences") or [] if not s.get("law") and s["old"] not in program_sentences()]
+
+
 # ---------------------------------------------------------------------- one replacement
 def _token_pattern(token: str) -> str:
     out, pos = "", 0
@@ -99,13 +122,15 @@ class Change:
 
     def __post_init__(self) -> None:
         a = words(self.old)
-        body = r"\s+".join(f"(?P<t{i}>{_token_pattern(w)})" for i, w in enumerate(a))
+        # after a full stop or a colon the document may hold a line break, which is no character
+        body = "".join(f"(?P<t{i}>{_token_pattern(w)})" + ("" if i == len(a) - 1 else r"\s*" if w[-1] in ".:" else r"\s+")
+                       for i, w in enumerate(a))
         self._rx = re.compile(rf"\s*{body}\s*" if self.whole else rf"(?<!\S){body}(?!\S)", re.S)
-        self._pieces = [p for p in (" ".join(x.split()) for x in FIELD.split(self.old)) if p]
+        self._pieces = [p for p in ("".join(x.split()) for x in FIELD.split(self.old)) if p]
 
     def _may_match(self, text: str) -> bool:
         """The sentence's own words, in order: a cheap look before the full comparison."""
-        flat, pos = " ".join(text.split()), 0
+        flat, pos = "".join(text.split()), 0
         for piece in self._pieces:
             pos = flat.find(piece, pos)
             if pos < 0:
@@ -289,10 +314,8 @@ def _literal(change: Change) -> int:
     return sum(len(x) for x in change._pieces)
 
 
-def reword(content: bytes, wording: dict, gender: dict) -> tuple[bytes, Report]:
-    """The claim's Word file in the manager's wording. wording: wording_store.clean()."""
-    from .claim_design import apply_design
-
+def reword_tree(root: ET.Element, wording: dict, gender: dict) -> Report:
+    """The claim's document, in place. wording: wording_store.clean()."""
     sentences = [s for s in wording.get("sentences") or [] if not s.get("law")]
     phrases, styles = wording.get("phrases") or [], wording.get("emphasis") or []
     agreed = iter(_agree([x for s in sentences for x in (s["old"], s["new"])]
@@ -301,8 +324,6 @@ def reword(content: bytes, wording: dict, gender: dict) -> tuple[bytes, Report]:
     loose = [Change(next(agreed), next(agreed), whole=False) for _ in phrases]
     marked = [(Change(p := next(agreed), p, whole=False), s["v"]) for s in styles]
 
-    zin = zipfile.ZipFile(io.BytesIO(content))
-    root, root_tag = _load(zin.read("word/document.xml").decode("utf-8"))
     everything = [para_text(p) for p in root.iter(q("p"))]
     report, chapter, started = Report(), "", False
     in_table = {p for t in root.iter(q("tbl")) for p in t.iter(q("p"))}
@@ -318,7 +339,7 @@ def reword(content: bytes, wording: dict, gender: dict) -> tuple[bytes, Report]:
         head = _headings(p)
         if head:
             chapter = head.rstrip(":").strip()
-        if is_calculation(text) or is_quotation(text) or (chapter.startswith(LAW) and not head):
+        if is_calculation(text) or is_quotation(text) or is_law(text) or (chapter.startswith(LAW) and not head):
             continue
         for change, s in exact:
             if s.get("chapter") and head is None and not chapter.startswith(tuple(s["chapter"])):
@@ -341,10 +362,20 @@ def reword(content: bytes, wording: dict, gender: dict) -> tuple[bytes, Report]:
                     emphasize(p, m.start(), m.end(), style)
                     hit = True
             report.phrases += hit
-    apply_design(root, wording.get("design") or {}, _headings)
     after = [para_text(p) for p in root.iter(q("p"))]
     if [sorted(numbers(t)) for t in everything] != [sorted(numbers(t)) for t in after]:
         raise WordingError("המספרים במסמך השתנו")
+    return report
+
+
+def reword(content: bytes, wording: dict, gender: dict) -> tuple[bytes, Report]:
+    """The claim's Word file in the manager's wording."""
+    from .claim_design import apply_design
+
+    zin = zipfile.ZipFile(io.BytesIO(content))
+    root, root_tag = _load(zin.read("word/document.xml").decode("utf-8"))
+    report = reword_tree(root, wording, gender)
+    apply_design(root, wording.get("design") or {}, _headings)
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
         for item in zin.infolist():
