@@ -215,7 +215,7 @@ def test_endpoint(ssot):
 
 def test_endpoint_refuses_a_document_that_does_not_match(ssot, monkeypatch):
     import app.export.affidavit_docx as ad
-    monkeypatch.setattr(ad, "build_affidavit_in_wording", lambda s, o, w: (b"docx", ["המספר 5 בתצהיר אינו בכתב התביעה"], 0))
+    monkeypatch.setattr(ad, "build_affidavit_docx_checked", lambda s, o: (b"docx", ["המספר 5 בתצהיר אינו בכתב התביעה"]))
     r = client.post("/export/affidavit", json={"ssot": ssot, "options": {"language": "arabic"}})
     assert r.status_code == 500 and "תקלה פנימית" in r.json()["detail"]
 
