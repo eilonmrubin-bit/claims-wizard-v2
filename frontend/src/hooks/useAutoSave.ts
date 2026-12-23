@@ -85,6 +85,15 @@ const sameInput = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === J
 // Marks a stored cache as not matching the saved input (the backend fills an empty hash itself)
 const STALE_HASH = 'stale';
 
+/** The marker kept in place of results that no longer match the input: with it, the client is
+ *  recalculated when it is next opened. A client that ever had results must never lose it. */
+export const staleCache = (computed_at: string): CaseCache => ({ input_hash: STALE_HASH, computed_at, ssot: null });
+
+/** What is stored with a client just opened: its valid results, or the marker when the program
+ *  dropped them (another version, or edited since). Null: it was never calculated. */
+export const cacheOfLoaded = (r: Pick<LoadResult, 'cache' | 'version_changed' | 'results_outdated' | 'last_modified'>): CaseCache | null =>
+  r.cache ?? (r.version_changed || r.results_outdated ? staleCache(r.last_modified || new Date().toISOString()) : null);
+
 export function useAutoSave(
   formData: SSOTInput,
   options: UseAutoSaveOptions = {}
@@ -164,7 +173,7 @@ export function useAutoSave(
       cache = forInput === null || sameInput(forInput, input)
         ? c
         // Results of an earlier input: only the marker is sent, not the (large) results
-        : { input_hash: STALE_HASH, computed_at: c.computed_at, ssot: null };
+        : staleCache(c.computed_at);
     }
 
     setSaveStatus('saving');
@@ -172,8 +181,11 @@ export function useAutoSave(
       const matter_id = pendingMatterRef.current ?? undefined;
       const base_modified = baseModifiedRef.current;
       let body = JSON.stringify({ case_id: id, input, cache, matter_id, base_modified });
-      // Closing: stored results that don't fit a keepalive request are left out (they are recalculated)
-      if (opts?.keepalive && body.length > KEEPALIVE_MAX_BYTES) body = JSON.stringify({ case_id: id, input, cache: null, matter_id, base_modified });
+      // Closing: stored results that don't fit a keepalive request are left out, and the marker
+      // stays in their place (they are recalculated when the client is next opened)
+      if (opts?.keepalive && body.length > KEEPALIVE_MAX_BYTES) {
+        body = JSON.stringify({ case_id: id, input, cache: cache && staleCache(cache.computed_at), matter_id, base_modified });
+      }
       const response = await fetch('/cases/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -239,7 +251,8 @@ export function useAutoSave(
         baseModifiedRef.current = result.last_modified || null;
         setReadOnly(result.read_only ? result.read_only_message || 'הלקוח פתוח במחשב אחר.' : null);
         setLastSavedAt(result.last_modified || null);
-        cacheRef.current = result.cache ? { cache: result.cache, forInput: null } : null;
+        const cache = cacheOfLoaded(result);
+        cacheRef.current = cache ? { cache, forInput: null } : null;
       }
       return result;
     } catch (err) {
