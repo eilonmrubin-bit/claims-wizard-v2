@@ -22,6 +22,7 @@ import FontPicker from './FontPicker';
 import CasesFolderDialog from './CasesFolderDialog';
 import NetworkSettings from './NetworkSettings';
 import UpdatesSettings from './UpdatesSettings';
+import WordingSettings from './WordingSettings';
 import { KeyboardGlyph } from './StatusGlyph';
 import OfficeSettings from '../hub/OfficeSettings';
 import LibrarySettings from '../hub/LibrarySettings';
@@ -280,6 +281,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
           {section === 'claim' && (
             <>
               <h3>כתב תביעה</h3>
+              <WordingSettings Row={Row} />
               <Row
                 title="פיצויים לפי חוק הודעה לעובד"
                 help="הסכום שכל לקוח חדש מקבל. אחר כך הסכום שייך ללקוח, ומשנים אותו רק בלקוח עצמו: שינוי כאן לא משנה לקוחות שכבר קיימים. עד 15,000 ₪, תקרת החוק. ככל שהסכום גבוה יותר, סכום התביעה גבוה יותר, וכך גם האגרה שמשלמים בהגשה."

@@ -3795,7 +3795,7 @@ class Builder(PeriodSections, FrameworkSections):
                     data = align_roman(data)
                     if numbering is not None:
                         data = numbering(data)
-                zout.writestr(item, data)
+                zout.writestr(copy.copy(item), data)  # writestr changes the entry: the template is read again
         return out.getvalue()
 
 

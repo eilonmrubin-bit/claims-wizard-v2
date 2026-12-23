@@ -13,6 +13,7 @@ import type { SSOTInput } from '../types';
 import { exportAndOpen, partiesTitle, safeFileName, withCurrentDetails, formNames } from './exportDelivery';
 import { ShowInFolderButton } from './ShowInFolderButton';
 import { showError } from '../app/notify';
+import { wordingNote } from './wordingNote';
 import { endedOverSevenYearsAgo, SEVEN_YEARS_WARNING } from './claimWarnings';
 
 type ClaimSource = { ssot: { input?: object } & object; input?: SSOTInput };
@@ -65,13 +66,14 @@ export const ClaimExportButton: React.FC<Props> = ({ ssot: givenSsot, input: giv
         if (!go) return;
       }
       const merged = withCurrentDetails(ssot, input);
-      await exportAndOpen(
+      const answer = await exportAndOpen(
         '/export/claim',
         { ssot: merged, case_id: caseId ?? undefined },
         fileName,
         'Word',
         FAILED,
       );
+      wordingNote(answer, 'כתב התביעה');
     } catch {
       showError(FAILED);
     } finally {

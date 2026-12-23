@@ -15,6 +15,7 @@ from __future__ import annotations
 import copy
 import difflib
 import io
+import logging
 import re
 import xml.etree.ElementTree as ET
 import zipfile
@@ -22,15 +23,17 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from . import affidavit_wording as A
-from . import claim_defendants, claim_voice
+from . import affidavit_rewording, claim_defendants, claim_voice
 from .claim_docx import (MONTHS_HE, RIGHT_LABELS, Builder, _add_highlight, _load, _mark_like_text,
                          _numbering_id, _order_rpr, bold_rpr, clone_para, doc_paragraphs,
                          emphasize_appendix_refs, fix_style, highlight_placeholders, para_text, ptext, ptext_all, q,
                          replace_span, runs, tidy_punctuation, underline_rpr)
 from .claim_grammar import _compile, _rewrite_para, apply_gender
+from .claim_rewording import WordingError, gender_of, reword_tree
 from .claim_wording_template import DROPPED
 from .excel_appendix import MTSH_REPORT, NET_GROSS, PAYSLIPS, hebrew_letter
 
+logger = logging.getLogger(__name__)
 _HE = "א-ת"
 # the claim's third person left in an affidavit's sentence: it has no affidavit version yet
 THIRD_PERSON = re.compile(rf"(?<![{_HE}])(?:[ושלמבכה]{{0,3}}תובעת?|(?:[ושמבלכ]|כש|לפי)?(?:שכרו|עבודתו|ותקו|תביעתו|זכויותיו|"
@@ -43,6 +46,8 @@ STYLE = (  # after the first person: the claim's style rules, for the affidavit'
     (r"המצורף לכתב התביעה", "המצורף לתצהיר"),
     (r"\(בניגוד לנרשם בתלוש השכר\) ", ""),
 )
+
+CLAIM_CHANGED = 'בכתב התביעה תוקן הנוסח: "{old}" ← "{new}"'
 
 KEEP_WITH_NEXT = (A.LAST_ITEM, A.IN_WITNESS, A.CERTIFICATION)
 
@@ -82,7 +87,16 @@ def parse_options(raw: dict | None, ssot: dict, office: dict) -> Options:
         in_israel=bool(in_israel), lawyer=lawyer)
 
 
-class AffidavitBuilder(Builder):
+class _ClaimSide(Builder):
+    """The claim of the same calculation, keeping hold of the paragraphs it shares with the affidavit."""
+
+    def compose(self) -> list:
+        parties = super().compose()
+        self.shared = list(self.doc.root.iter(q("p")))
+        return parties
+
+
+class AffidavitBuilder(_ClaimSide):
     def __init__(self, ssot: dict, opts: Options):
         super().__init__(ssot)
         self.o = opts
@@ -178,6 +192,31 @@ class AffidavitBuilder(Builder):
             for r in runs(p):
                 _add_highlight(r)
         return self.package(numbering=_indents)
+
+    def reword(self, wording: dict) -> tuple[bytes, int]:
+        """The built affidavit with the manager's changes to the claim (affidavit_rewording.py), and how
+        many paragraphs are left for the lawyer: yellow, with a note."""
+        side = _ClaimSide(self.c.s)
+        side.build()
+        before = [ptext(p) for p in side.shared]
+        reword_tree(side.doc.root, wording, gender_of(self.c.inp))
+        mine = {id(p) for p in self.doc.root.iter(q("p"))}
+        if len(before) != len(self.shared):
+            raise WordingError("פסקאות התצהיר אינן תואמות לכתב התביעה")
+        left = 0
+        for p, was, twin in zip(self.shared, before, side.shared):
+            now = ptext(twin)
+            if id(p) not in mine or was == now or id(p) in self.free:
+                continue
+            note = affidavit_rewording.carry(p, was, now)
+            if note is None:
+                continue
+            left += 1
+            text = CLAIM_CHANGED.format(old=note[0], new=note[1])
+            p.append(clone_para(p, [(f" [להשלמה: {text}]", self.rpr_body)]).find(q("r")))
+            for r in runs(p):
+                _add_highlight(r)
+        return self.package(numbering=_indents), left
 
     def testimony(self) -> list[ET.Element]:
         """The claim's facts and causes, without the parties, the law and the remedies (SKILL §4.4)."""
@@ -493,9 +532,16 @@ def _numbers(lines: list[str]) -> set[str]:
 
 
 def build_affidavit_docx_checked(ssot: dict, opts: Options) -> tuple[bytes, list[str]]:
+    data, problems, _ = build_affidavit_in_wording(ssot, opts, None)
+    return data, problems
+
+
+def build_affidavit_in_wording(ssot: dict, opts: Options, wording: dict | None) -> tuple[bytes, list[str], int | None]:
     """The affidavit, and what does not agree with the claim of the same calculation: the claim's own
     check (claim_check.py), every calculation line of the affidavit, and every figure in it, which must
-    stand in the claim too. A problem is a bug in the program (SKILL §0.6)."""
+    stand in the claim too. A problem is a bug in the program (SKILL §0.6).
+    wording: the manager's, put on last, on the checked document. The third answer: the paragraphs left for
+    the lawyer; None = the wording could not be put, and the affidavit is in the program's own."""
     from .claim_check import check_lines
     from .claim_docx import build_claim_docx_checked
     b = AffidavitBuilder(ssot, opts)
@@ -509,5 +555,12 @@ def build_affidavit_docx_checked(ssot: dict, opts: Options) -> tuple[bytes, list
             problems += [f.message for f in check_lines(b.body_text)]
             problems += [f"המספר {n} בתצהיר אינו בכתב התביעה" for n in sorted(_numbers(b.body_text) - _numbers(lines))]
     except Exception as e:  # a check that did not finish is not a passed check
-        return data, [f"הבדיקה העצמית לא הושלמה: {e}"]
-    return data, problems
+        return data, [f"הבדיקה העצמית לא הושלמה: {e}"], 0
+    if wording is None or problems or opts.document != "main":
+        return data, problems, 0
+    try:
+        reworded, left = b.reword(wording)
+        return reworded, problems, left
+    except Exception:
+        logger.exception("the office's wording was not applied to the affidavit")
+        return data, problems, None
