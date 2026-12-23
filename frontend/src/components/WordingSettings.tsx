@@ -35,7 +35,10 @@ function Outdated({ texts }: { texts: string[] }) {
   if (!texts.length) return null;
   return (
     <>
-      <p>{texts.length} תיקונים לא חלים, כי התוכנה כבר כותבת את המשפט אחרת. יש לתקן אותם מחדש בעורך הנוסחים:</p>
+      <p>
+        {texts.length === 1 ? 'תיקון אחד לא חל' : `${texts.length} תיקונים לא חלים`}, כי התוכנה כבר כותבת את המשפט אחרת.
+        יש לתקן מחדש בעורך הנוסחים:
+      </p>
       <ul>{texts.slice(0, 10).map((t) => <li key={t}>{t}</li>)}</ul>
     </>
   );
