@@ -4,6 +4,7 @@
  */
 import { Button, List, Space, Tooltip, Typography } from 'antd';
 import {
+  CalculatorOutlined,
   CheckCircleFilled,
   ClockCircleOutlined,
   DeleteOutlined,
@@ -107,6 +108,12 @@ export default function ClientListItem({
               <ClockCircleOutlined style={{ marginLeft: 4 }} />
               עודכן: {formatDate(item.last_modified)}
             </Text>
+            {!item.has_results && (
+              <Text type="secondary" style={{ fontSize: 13 }}>
+                <CalculatorOutlined style={{ marginLeft: 4 }} />
+                אין תוצאות מעודכנות, ולכן אי אפשר להפיק מסמכים. יש לפתוח את הלקוח ולחשב אותו.
+              </Text>
+            )}
             {item.has_results && (
               // The buttons act on their own: a click or a key on them does not open the client
               <div className="export-buttons case-list-exports" onClick={stop} onKeyDown={stop}>
