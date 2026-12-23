@@ -3751,6 +3751,7 @@ class Builder(PeriodSections, FrameworkSections):
     def build(self) -> bytes:
         parties = self.compose()
         several = len(parties) > 1
+        self.gross_up_ref_lines()  # the gross-up sheet's line under its paragraph (23.12.2026)
         self.summary()
         self.refs = claim_xrefs.Refs(self.doc)
         self.cross_refs()
