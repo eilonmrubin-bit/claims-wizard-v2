@@ -65,13 +65,16 @@ export const ClaimExportButton: React.FC<Props> = ({ ssot: givenSsot, input: giv
         if (!go) return;
       }
       const merged = withCurrentDetails(ssot, input);
-      await exportAndOpen(
+      const answer = await exportAndOpen(
         '/export/claim',
         { ssot: merged, case_id: caseId ?? undefined },
         fileName,
         'Word',
         FAILED,
       );
+      if (answer?.headers.get('X-Wording') === 'not-applied') {
+        showError('כתב התביעה הופק בנוסח הרגיל של התוכנה, כי הנוסחים שנטענו לא התאימו לתיק הזה. הסכומים תקינים.');
+      }
     } catch {
       showError(FAILED);
     } finally {

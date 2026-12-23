@@ -17,6 +17,8 @@ from ..pipeline import run_full_pipeline
 from ..required_inputs import missing_required
 from ..ssot_io.read_input import read_ssot_input
 from ..ssot_io.serialize import serialize_calculation_result
+from ..wording_store import stamp
+from .wording import in_office_wording
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -271,11 +273,14 @@ def export_claim_endpoint(payload: dict[str, Any] = Body(...)):
     except Exception as e:  # malformed SSOT: answer in Hebrew instead of a 500
         raise HTTPException(status_code=400, detail=f"לא ניתן להפיק את כתב התביעה: {e}")
     _refuse_mismatch("claim", ssot, problems)
+    # the manager's wording, last: the document was already checked against the calculation
+    content, wording, failed = in_office_wording(content, ssot)
+    payload["wording"] = stamp(wording)  # another wording = another file (_export_fingerprint)
     return _deliver_export(
         content,
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         payload,
-        {},
+        {"X-Wording": "not-applied"} if failed else {},
         kind="claim",
     )
 
