@@ -97,7 +97,6 @@
   "PeriodSections.conditions_table": 6,
   "PeriodSections.days_text": 2,
   "PeriodSections.employment_gaps": 1,
-  "PeriodSections.gross_up_ref_lines": 1,
   "PeriodSections.gross_up_steps": 2,
   "PeriodSections.hours_paras": 1,
   "PeriodSections.hours_text": 1,
@@ -126,6 +125,9 @@
   "_replace_span": 5,
   "defendant_rules": 2,
   "plaintiff_rules": 2
+ },
+ "claim_gross_ref.py": {
+  "ref_lines": 1
  },
  "claim_layer8.py": {},
  "claim_net_gross.py": {

@@ -36,6 +36,7 @@ from app.export.claim_docx_periods import PeriodSections
 from app.export.claim_framework import FrameworkSections
 from app.export import claim_layer8 as L8
 from app.export import claim_defendants
+from app.export import claim_gross_ref
 from app.export import claim_wording as W, claim_wording_causes as WC, claim_wording_facts as WF
 from app.export import claim_delay
 from app.export import claim_travel, claim_xrefs
@@ -3751,7 +3752,7 @@ class Builder(PeriodSections, FrameworkSections):
     def build(self) -> bytes:
         parties = self.compose()
         several = len(parties) > 1
-        self.gross_up_ref_lines()  # the gross-up sheet's line under its paragraph (23.12.2026)
+        claim_gross_ref.ref_lines(self)  # the gross-up sheet's line under its paragraph (23.12.2026)
         self.summary()
         self.refs = claim_xrefs.Refs(self.doc)
         self.cross_refs()
