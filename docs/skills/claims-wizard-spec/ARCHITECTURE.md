@@ -233,6 +233,8 @@ backend/app/export/
   affidavit_docx.py   התצהיר: צעדי כתב התביעה, עם גרסת התצהיר של כל משפט
   affidavit_wording.py  פתיחה, נושאים להשלמה, גילוי מסמכים, סיום ואימות (זכר ונקבה במלואם)
   claim_voice.py, claim_wording*.py  כל משפט בשני קולות: כתב תביעה ותצהיר
+  claim_rewording.py, claim_design.py, affidavit_rewording.py   נוסחי המנהל ("עורך הנוסחים"), אחרי
+                      הבנייה והבדיקה: מילים בלבד (claim-export/SKILL.md). templates/claim_sentences.json
 ```
 
 כללי כתב התביעה שנקבעו בקוד (החלטות המשתמש):

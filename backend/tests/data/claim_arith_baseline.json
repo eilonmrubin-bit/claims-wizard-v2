@@ -8,7 +8,11 @@
   "AffidavitBuilder.testimony": 7,
   "_indents": 2,
   "_reword": 5,
-  "build_affidavit_docx_checked": 3
+  "build_affidavit_in_wording": 3
+ },
+ "affidavit_rewording.py": {
+  "<module>": 2,
+  "merge": 8
  },
  "affidavit_wording.py": {},
  "alternative_text.py": {},
@@ -167,7 +171,7 @@
   "_literal": 1,
   "_token_pattern": 2,
   "emphasize": 4,
-  "reword": 3
+  "reword_tree": 3
  },
  "claim_salary.py": {
   "_join": 1,

@@ -13,6 +13,7 @@ import type { SSOTInput } from '../types';
 import { exportAndOpen, partiesTitle, safeFileName, withCurrentDetails, formNames } from './exportDelivery';
 import { ShowInFolderButton } from './ShowInFolderButton';
 import { showError } from '../app/notify';
+import { wordingNote } from './wordingNote';
 import { endedOverSevenYearsAgo, SEVEN_YEARS_WARNING } from './claimWarnings';
 
 type ClaimSource = { ssot: { input?: object } & object; input?: SSOTInput };
@@ -72,9 +73,7 @@ export const ClaimExportButton: React.FC<Props> = ({ ssot: givenSsot, input: giv
         'Word',
         FAILED,
       );
-      if (answer?.headers.get('X-Wording') === 'not-applied') {
-        showError('כתב התביעה הופק בנוסח הרגיל של התוכנה, כי הנוסחים שנטענו לא התאימו לתיק הזה. הסכומים תקינים.');
-      }
+      wordingNote(answer, 'כתב התביעה');
     } catch {
       showError(FAILED);
     } finally {
