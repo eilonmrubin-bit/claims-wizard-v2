@@ -15,7 +15,9 @@ from ..calc_fingerprint import calc_stamp
 from ..pipeline import run_full_pipeline
 from ..ssot_io.read_input import read_ssot_input
 from ..ssot_io.serialize import serialize_calculation_result
+from ..wording_store import stamp
 from .exports import _deliver_export, _refuse_mismatch
+from .wording import in_office_wording
 
 router = APIRouter()
 
@@ -49,5 +51,10 @@ def export_template_endpoint(payload: dict[str, Any] = Body(...)):
     else:
         content, problems = build_affidavit_docx_checked(ssot, Options(**choices))
     _refuse_mismatch(f"template {kind}", ssot, problems)
-    request = {k: payload.get(k) for k in ("open", "file_name")} | {"kind": kind, "calc_stamp": calc_stamp()}
+    if choices is None:
+        content, wording, _ = in_office_wording(content, ssot)
+    else:
+        wording = None
+    request = {k: payload.get(k) for k in ("open", "file_name")} | {"kind": kind, "calc_stamp": calc_stamp(),
+                                                               "wording": stamp(wording)}
     return _deliver_export(empty_template(content), DOCX, request, kind=f"template-{kind}")
