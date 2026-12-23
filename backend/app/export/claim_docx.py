@@ -41,6 +41,7 @@ from app.export import claim_wording as W, claim_wording_causes as WC, claim_wor
 from app.export import claim_delay
 from app.export import claim_travel, claim_xrefs
 from app.export.claim_grammar import apply_gender
+from app.export.claim_style import STYLE_FIXES
 
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "claim_template.docx"
 
@@ -1409,7 +1410,7 @@ class Builder(PeriodSections, FrameworkSections):
         if c.industry == "construction" and prior > 0:
             ytxt = f"{num(prior / 12)} שנים" if prior >= 12 else f"{prior} חודשים"
             lines.insert(0, WF.seniority_at_start(ytxt))
-        if c.hebrew_contract and self.c.cd.get("no_employment_notice") is not True:
+        if self.hebrew_contract_only():
             lines.append(WF.HEBREW_CONTRACT)
         elif c.no_notice:
             lines.append(WF.NO_CONTRACT)
@@ -1819,7 +1820,7 @@ class Builder(PeriodSections, FrameworkSections):
             alt.append(roman(f"{num(w, 4)} חוד'{note} * {wage} = {money(b)} ₪."))
         # the total as a roman line of its own, then "משכך" as a lettered item (user, 21.12.2026)
         alt.append(roman(f'סה"כ: {money(total)} ₪.'))
-        alt.append(clone_para(p_years, [(f"{WC.ENTITLED} להשלמת הפרשות לפיצויי פיטורים כדלהלן:", rpr)]))
+        alt.append(clone_para(p_years, [(f"{WC.ENTITLED} {'להשלמת הפרשות' if ded > 0.005 else 'להפרשות'} לפיצויי פיטורים כדלהלן:", rpr)]))
         alt.append(self.calc_line(f"{money(total)} ₪ * {pct(rate)} = {money(L8.amount(alt_line))} ₪ בתוספת ריבית והצמדה כדין."))
         self.doc.insert_after(anchor, alt)
         return True
@@ -2064,6 +2065,9 @@ class Builder(PeriodSections, FrameworkSections):
             lead = self.para_in(body, "אשר על כן, ובכפוף להוראות ההתיישנות")
             if lead is not None and any_terms:
                 replace_text_in_para(lead, "כדלקמן:", "כדלקמן (ימי הבראה לפי ותק * חלק השנה * היקף משרה * ערך יום):")
+            if lead is not None and not c.barred():  # nothing time-barred: no limitation words (23.12.2026)
+                replace_text_in_para(lead, "אשר על כן, ובכפוף להוראות ההתיישנות ברכיב זה, זכאי התובע",
+                                     WC.RECREATION_ENTITLED)
 
     def recreation_terms(self, yls: list[dict]) -> str:
         """"6 ימים * 0.94521 * 100% * 378.00 ₪ + 6 ימים * 0.05479 * 100% * 418.00 ₪": the Excel
@@ -2221,6 +2225,14 @@ class Builder(PeriodSections, FrameworkSections):
         runs_ = self.tl.runs(lambda b: b.text.days if b.text else None)
         return bool(runs_) and all(str(r.value) in ("7", "שבעה") for r in runs_)
 
+    def no_contract(self) -> bool:
+        """The form says there was no agreement. A contract in Hebrew only is an agreement, and an
+        unanswered question says nothing (23.12.2026)."""
+        return self.c.no_notice and not self.hebrew_contract_only()
+
+    def hebrew_contract_only(self) -> bool:
+        return self.c.hebrew_contract and self.c.cd.get("no_employment_notice") is not True
+
     def holidays_basis(self, body: list[ET.Element]) -> None:
         """Why holidays are claimed (user, 12.12.2026): every industry, construction included, claims by
         the Hebrew calendar for want of an agreement (the "forced leave" sentence is gone), and a
@@ -2228,7 +2240,7 @@ class Builder(PeriodSections, FrameworkSections):
         p = self.para_in(body, "פעילות הנתבעת נעשתה על פי לוח החגים")
         if p is None:
             return
-        self._set_text(p, WC.HOLIDAYS_BASIS)
+        self._set_text(p, WC.HOLIDAYS_BASIS if self.no_contract() else WC.HOLIDAYS_BASIS_ONLY)
         extra = []
         if self.seven_day_week():
             extra.append(WC.SEVEN_DAYS_A_WEEK)
@@ -2648,8 +2660,7 @@ class Builder(PeriodSections, FrameworkSections):
         Several lodging periods are listed by dates (dates only where the period has no name).
         """
         # where, by "היכן לן העובד" on the form (user, 12.12.2026)
-        where = {"sites": "באתרי הנתבעת", "employer_apartment": "בדירה שסופקה לו על ידי הנתבעת",
-                 "own_apartment": "בדירה ששכר על חשבונו"}.get(self.c.cd.get("lodging_place") or "",
+        where = {"sites": "באתרי הנתבעת", "employer_apartment": WC.IN_EMPLOYER_APARTMENT, "own_apartment": WC.IN_OWN_APARTMENT}.get(self.c.cd.get("lodging_place") or "",
                                                               "[באתר העבודה / בסמוך לאתר העבודה]")
         where += " לבקשת [הנתבעת ו/או מי מטעמה]"
         spans, lodged = [], []
@@ -2710,7 +2721,8 @@ class Builder(PeriodSections, FrameworkSections):
             full = "".join(t.text for t in ts)
             moves = []  # (start, end, sentence end)
             for m in _NAME_RE.finditer(full):
-                e = re.search(r"[.;](?= |$)", full[m.end():])
+                # a two-week cycle is one period: its name follows the last week (23.12.2026)
+                e = re.search(r"[.;](?= |$)(?! ובשבוע )", full[m.end():])
                 moves.append((m.start(), m.end(), m.end() + e.start() if e else len(full)))
             if not moves:
                 continue
@@ -2748,15 +2760,13 @@ class Builder(PeriodSections, FrameworkSections):
     def payslip_component(self) -> bool:
         """"(למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" only when payslips were issued
         (user, 10.12.2026: by the form's payslips answer), and only when they were fictitious: real
-        payslips record no fictitious component (user, 21.12.2026). Unknown: as the template."""
+        payslips record no fictitious component (user, 21.12.2026). Unknown: the claim does not say it."""
         v = self.c.payslips
         if isinstance(v, str):
-            return v not in ("none", "no", "not_issued", "received")
+            return v == "fictitious"
         if isinstance(v, bool):
             return v
-        if self.c.cd.get("no_payslips") is True:
-            return False
-        return True
+        return False
 
     def no_payment_lines(self) -> None:
         """User wording, 10.12.2026: after the salary section 'מעבר לשכר הנ"ל לא קיבל התובע כל
@@ -2827,7 +2837,7 @@ class Builder(PeriodSections, FrameworkSections):
 
     def scope_section(self) -> None:
         """After the work pattern (user wording, 10.12.2026): 'על בסיס היקף עבודתו זה ועל בסיס חוק
-        שעות עבודה ומנוחה ביצע התובע ממוצע של כ-X שעות חודשיות, מתוכם כ-Y שעות המזכות בשכר
+        שעות עבודה ומנוחה ביצע התובע בממוצע כ-X שעות חודשיות, מתוכן כ-Y שעות המזכות בשכר
         רגיל,' and the job scope as the app computes it: weekly pattern hours ÷ 42 (job-scope
         SKILL). Months of the claim period, a partial month in proportion."""
         from app.export.claim_docx_periods import TAIL_START, emph_segments
@@ -2878,8 +2888,8 @@ class Builder(PeriodSections, FrameworkSections):
                 return head + f"{num(ratio * 100, 4)}%, ובהגבלה למשרה מלאה: " + E("100%")
             return head + E(num(min(1.0, ratio) * 100, 4) + "%")
 
-        lead = (f"{WF.SCOPE_LEAD} ממוצע של "
-                f"{E('כ-' + num(total) + ' שעות חודשיות')}, מתוכם {E('כ-' + num(regular) + ' שעות')} המזכות בשכר רגיל, ")
+        lead = (f"{WF.SCOPE_LEAD} בממוצע "
+                f"{E('כ-' + num(total) + ' שעות חודשיות')}, מתוכן {E('כ-' + num(regular) + ' שעות')} המזכות בשכר רגיל, ")
         proto = next((b for b in area if b.tag == q("p") and ptext(b).strip().startswith(heads)))
         rpr = first_rpr(proto)
         if len(runs_) == 1:
@@ -3458,6 +3468,11 @@ class Builder(PeriodSections, FrameworkSections):
                 self.unlawful_dismissal_text(body)
             if key == "section_26":
                 self.section_26_reason(body)
+            if key == "notice_law" and self.hebrew_contract_only():
+                # the facts say a contract in Hebrew was signed (23.12.2026)
+                p = self.para_in(body, "בין הצדדים אף לא נחתם כל הסכם עבודה")
+                if p is not None:
+                    self.doc.remove(p)
             if key == "notice_law" and not c.notice_law_full:
                 # below the ceiling it is not "the court's full power" (user, 10.12.2026)
                 p = self.para_in(body, "נוכח נסיבות התיק")
@@ -3663,7 +3678,7 @@ class Builder(PeriodSections, FrameworkSections):
         case's facts (user, 12.12.2026):
         - a right with a deduction (the defendant paid part): not "לא שילמה ... כל תשלום",
           but "לא שילמה ... את מלוא התשלום";
-        - no payslips: no "(למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)";
+        - no fictitious payslips: no "(למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)";
         - no work permit or no payslips (no מת"ש reports): the sentences do not cite them.
         An unanswered question (None) keeps the template's text."""
         c, dd = self.c, self.doc
@@ -3684,7 +3699,7 @@ class Builder(PeriodSections, FrameworkSections):
         no_reports = no_slips or c.cd.get("work_permit") in ("without", "bought")
         for p in list(dd.root.iter(q("p"))):
             t = ptext(p).lstrip()
-            if (no_slips or c.payslips == "received") and "(למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" in t:
+            if not self.payslip_component() and "(למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" in t:
                 replace_text_in_para(p, " (למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)", "")
             if not no_reports:
                 continue
@@ -3799,29 +3814,6 @@ class Builder(PeriodSections, FrameworkSections):
         return out.getvalue()
 
 
-# =============================================================================
-# Typos and style in the template and the generated text (user approved all 16, 12.12.2026).
-# Text only: the runs keep their formatting. Runs before the gender pass (masculine plaintiff,
-# feminine defendant, as in the template).
-_STYLE_FIXES = (
-    (r"משרה מלא(?!ה)", "משרה מלאה"),
-    (r"לשנים, 2010", "לשנים 2010"),
-    (r"17א ב'\)", "17א(ב)"),
-    (r"26 ?א'? ?\(?\(ב\) ?\((\d)\)", r"26א(ב)(\1)"),
-    (r"יכול שיעמדו על", "יכולים לעמוד על"),
-    (r"לא הפרישה או שילמה הנתבעת", "לא הפרישה ולא שילמה"),
-    (r"(נטו של [\d,.]+ ₪) נטו", r"\1"),
-    (r"ביצע התובע ([\d,]+) יום(?= |\.|$)", r"ביצע התובע \1 ימי עבודה"),
-    (r"החל מ- (?=[א-ת])", "החל מחודש "),
-    (r"בשרות", "בשירות"),
-    (r"במשך 1 חודשים", "במשך חודש אחד"),
-    # one year in words (user, 21.12.2026: "שנה אחת")
-    (r"(?<![\d.,])1 שנים", "שנה אחת"),
-    (r"(?<![\d.,])1 שנות עבודתו", "שנת עבודתו"),
-    (r"(\d) ?ש[\"״]ח", r"\1 ₪"),  # the ₪ sign, not the letters (user, 15.12.2026)
-)
-
-
 def align_roman(data: bytes) -> bytes:
     """The calculation lines (i., ii., ... = level 2 of the claim's list) start exactly under the
     text of their lettered item (user, 21.12.2026): the numeral at the start side, from the
@@ -3852,7 +3844,7 @@ def finish_sentence(line: str) -> str:
 
 
 def fix_style(root: ET.Element, fired: bool) -> None:
-    fixes = list(_STYLE_FIXES)
+    fixes = list(STYLE_FIXES)
     if not fired:  # "עד לפיטוריו" only when the plaintiff was fired
         fixes.append((r"עד לפיטוריו", "עד לסיום עבודתו"))
     for p in root.iter(q("p")):
