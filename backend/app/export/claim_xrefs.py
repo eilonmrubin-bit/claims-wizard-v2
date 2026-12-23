@@ -136,6 +136,8 @@ def apply(b) -> None:
 
     # the texts are already in the plaintiff's / defendant's gender here
     salary = fact(lambda t: t.startswith(("לפיכך (ובכפוף", "לפיכך, עמד שכר")),
+                  # the gross lead merged into the net agreement (user, 23.12.2026)
+                  lambda t: t.startswith("בין הצדדים הוסכם על שכר נטו") and "בכל שנת מס כמפורט בתחשיב" in t,
                   lambda t: t.startswith(("בפועל, השתכר", "תנאי עבודתו של", "תנאי עבודתה של", "שכרו של", "שכרה של",
                                           "שכרו היומי", "שכרה היומי", "שכרו השעתי", "שכרה השעתי",
                                           "שכרו החודשי", "שכרה החודשי")))

@@ -883,6 +883,29 @@ class TestDroppedSectionsKeepTheRest:
         assert "דמי חגים:" in paras
 
 
+GROSS_REF = ("לפיכך (ובכפוף לשינויי מדרגות המס הרלוונטיים לתקופת עבודת התובע) עמד שכרו של התובע ברוטו, "
+             "שעליו מבוססת התביעה, בכל שנת מס, כמפורט בנספח א', וכדלהלן:")
+# the lead joined to the net agreement paragraph above it, one reference to the appendix (user, 23.12.2026)
+GROSS_MERGED = ("המצורף. לפיכך (ובכפוף לשינויי מדרגות המס הרלוונטיים לתקופת עבודת התובע) עמד שכרו של התובע "
+                "ברוטו, שעליו מבוססת התביעה, בכל שנת מס כמפורט בתחשיב התובע.\nמצ\"ב תחשיב רלוונטי מסומן א'.")
+# one line per tax year, gross values only (user, 22.12.2026)
+GROSS_LINE = re.compile(r"(?:התקופה \S+|בחודשי?ם? [\d.–]+)(?: \(בחודשי?ם? [\d.–]+\))?: [\d,]+\.\d\d ₪ ברוטו לחודש לאחר גילום(?:, ונוכח שכר המינימום:)? ")
+
+
+def _no_gross_steps(text: str) -> None:
+    """A net wage grossed up by brackets, one wage or several (user, 22.12.2026, חמאיל): the net
+    once, in the fact line; the gross-up itself only in the appendix, so no net/gross
+    breakdown and no calculation in brackets; one line of gross values per tax year."""
+    start = text.index("תנאי עבודה")  # the facts on the wage and the hours, not the causes
+    text = text[start:min(k for k in (text.find(m, start) for m in ("[פירוט עובדתי נוסף]", "העילות")) if k > 0)]
+    assert "שכר נטו:" not in text and "שכר ברוטו:" not in text and "בדיקה:" not in text
+    assert "₪ נטו)" not in text and "(182 שעות *" not in text
+    # no gross line either: the claim sends to the appendix (user, 23.12.2026: "השמט")
+    assert not any(GROSS_LINE.match(p) for p in text.split("\n"))
+    refs = text.count("מסומן א'") + text.count("בנספח א'")
+    assert refs == 1, f"{refs} references to the gross-up appendix in the facts"
+
+
 class TestDailySalaryWording:
     """Daily wage above the minimum: net → hourly → +12% gross (user wording, 10.12.2026).
     The values are the case's own; the hours are the salary conversion's divisor."""
@@ -904,9 +927,10 @@ class TestDailySalaryWording:
         # the net is grossed up per tax year (user, 13.12.2026), not by adding 12%
         # user's wording, 15.12.2026; the letter is the Excel gross-up sheet's
         assert _has(text, "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע, לרבות מס הכנסה, דמי ביטוח לאומי ודמי ביטוח בריאות, משכך יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו שקיבל לשכר ברוטו בדרך של גילום, "
-                    "והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף ומסומן א'.\nלפיכך, עמד שכרו של התובע ברוטו, שעליו מבוססת התביעה, כדלהלן:\nשכר נטו:\nשכר יומי: 500.00 ₪ ליום;\nשכר חודשי: 500.00 ₪ * {N} ימי עבודה בשבוע * 52 שבועות ÷ 12 חודשים = {N} ₪;\n"
-                    "שכר ברוטו:\nשכר חודשי לאחר גילום, כמפורט בנספח א': {N} ₪;\nבדיקה: {N} ₪ (ברוטו) - {N} ₪ (מס הכנסה) - {N} ₪ (ביטוח לאומי) = {N} ₪ (נטו);\nשכר יומי: 500.00 ₪ * {N} ₪ ÷ {N} ₪ = {N} ₪ ליום;\nשכר שעתי: {N} ₪ ÷ 7.75 שעות = {N} ₪;\n"
-                    "שכר יסוד חודשי: 182 שעות * {N} ₪ = {N} ₪.")
+                    "והכל כמחויב בדין וכמפורט בתחשיב התובע " + GROSS_MERGED)
+        # the net once, the gross-up only in the appendix (user, 22.12.2026)
+        _no_gross_steps(text)
+        assert text.count("500.00 ₪") == 1
         # the chapter "גילום שכר הנטו לשכר ברוטו" was removed (user, 15.12.2026)
         assert "גילום שכר הנטו לשכר ברוטו:" not in text and "12%" not in text
 
@@ -914,8 +938,8 @@ class TestDailySalaryWording:
         text = "\n".join(self._paras(amount="400", end="15:30:00",
                                      breaks=[{"start_time": "12:00:00", "end_time": "12:30:00"}]))
         assert "ליום עבודה בן 8 שעות עבודה." in text
-        assert _has(text, "שכר ברוטו:\nשכר חודשי לאחר גילום, כמפורט בנספח א': {N} ₪;\nבדיקה: {N} ₪ (ברוטו) - {N} ₪ (מס הכנסה) - {N} ₪ (ביטוח לאומי) = {N} ₪ (נטו);\nשכר יומי: 400.00 ₪ * {N} ₪ ÷ {N} ₪ = {N} ₪ ליום;\n"
-                    "שכר שעתי: {N} ₪ ÷ 8 שעות = {N} ₪")
+        assert GROSS_MERGED in text
+        _no_gross_steps(text)
 
     def test_gross_daily_wage_one_paragraph(self):
         text = "\n".join(self._paras(net_or_gross="gross"))
@@ -932,7 +956,8 @@ class TestDailySalaryWording:
     def test_female_plaintiff(self):
         text = "\n".join(self._paras(plaintiff_gender="female"))
         assert "משכך תבסס התובעת את תביעתה על ערכי ברוטו ותמיר את שכר הנטו שקיבלה" in text
-        assert "לפיכך, עמד שכרה של התובעת ברוטו, שעליו מבוססת התביעה, כדלהלן:\nשכר נטו:\nשכר יומי: 500.00 ₪ ליום;" in text
+        assert ("המצורף. לפיכך (ובכפוף לשינויי מדרגות המס הרלוונטיים לתקופת עבודת התובעת) עמד שכרה של התובעת "
+                "ברוטו, שעליו מבוססת התביעה, בכל שנת מס כמפורט בתחשיב התובעת.\nמצ\"ב תחשיב רלוונטי מסומן א'.") in text
 
     def test_no_minimum_wage_section_above_minimum(self):
         above = "\n".join(self._paras())
@@ -952,11 +977,9 @@ class TestDailySalaryWording:
         for run in re.findall(r"<w:r>(.*?)</w:r>", xml, re.S):
             if re.search(r"<w:b\s*/>", run) and re.search(r'<w:u w:val="single"\s*/>', run):
                 marked.append("".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", run)))
-        # user 12.12.2026 (Yasser): only the gross values are emphasised
-        # gross hourly, daily, monthly (grossed up per tax year, 13.12.2026), first in the claim
-        gross = [v for v in marked if re.fullmatch(r"[\d,]+\.\d+ ₪", v)]
-        # the gross daily wage, the hourly wage (3 decimals) and the monthly wage (17.12.2026)
-        assert len(gross) >= 3 and re.fullmatch(r"\d+\.\d{3} ₪", gross[1]) and "," in gross[2]
+        # user 12.12.2026 (Yasser): only the gross values are emphasised; since 22.12.2026 the
+        # gross-up of a net wage is only in the appendix, so the net wage is never emphasised
+        assert "500.00 ₪" not in marked
         assert "⟦" not in xml and "⟧" not in xml
 
     def test_short_friday_regular_day(self):
@@ -969,8 +992,9 @@ class TestDailySalaryWording:
         # not global: the same detailed wording without "גלובלי" (user, 10.12.2026)
         assert "בפועל, השתכר התובע שכר יומי נטו של 500.00 ₪ ליום עבודה." in text
         assert "ביום ו' - מהשעה 07:00 ועד לשעה 12:00 (וסה\"כ 5 שעות);" in text
-        assert "(קרי, עבודה בהיקף של 7.75 שעות ביום), והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף ומסומן א'." in text
-        assert _has(text, "לפיכך, עמד שכרו של התובע ברוטו, שעליו מבוססת התביעה, כדלהלן:\nשכר נטו:\nשכר יומי: 500.00 ₪ ליום;\nשכר חודשי: 500.00 ₪ * {N} ימי עבודה בשבוע * 52 שבועות ÷ 12 חודשים = {N} ₪;")
+        assert "(קרי, עבודה בהיקף של 7.75 שעות ביום), והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף." in text
+        assert GROSS_MERGED in text
+        _no_gross_steps(text)
 
     def test_global_varying_hours_lists_day_kinds(self):
         """Global net daily wage, short Friday: the pattern is listed by kind of day (10.12.2026)."""
@@ -993,14 +1017,12 @@ class TestDailySalaryWording:
             "כך למעשה ביצע התובע 43.5 שעות נטו בשבוע וכעניין שבשגרה (למעט חריגים) שעות נוספות במהלך חודשי עבודתו, עבורן לא קיבל כל תשלום (לא את שכר הבסיס ולא את התוספת בגין העבודה בשעות הנוספות).",
             "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע, לרבות מס הכנסה, דמי ביטוח לאומי ודמי ביטוח בריאות, משכך לצרכי התביעה יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו "
             "שקיבל לשכר ברוטו בדרך של גילום, וכן על בסיס דפוס העבודה העיקרי בו עבד (קרי, עבודה "
-            "בהיקף של 7.75 שעות ביום), והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף ומסומן א'.",
-            paras[k + 6],
+            "בהיקף של 7.75 שעות ביום), והכל כמחויב בדין וכמפורט בתחשיב התובע " + GROSS_MERGED.split("\n")[0],
+            GROSS_MERGED.split("\n")[1],
         ]
-        # net and gross on lines of their own (user, 20.12.2026)
-        assert paras[k + 6] == "לפיכך, עמד שכרו של התובע ברוטו, שעליו מבוססת התביעה, כדלהלן:"
-        assert _has("\n".join(paras[k + 7:k + 10]), "שכר נטו:\nשכר יומי: 500.00 ₪ ליום;\nשכר חודשי: 500.00 ₪ * {N} ימי עבודה בשבוע * 52 שבועות ÷ 12 חודשים = {N} ₪;")
-        assert _has("\n".join(paras[k + 10:k + 16]), "שכר ברוטו:\nשכר חודשי לאחר גילום, כמפורט בנספח א': {N} ₪;\nבדיקה: {N} ₪ (ברוטו) - {N} ₪ (מס הכנסה) - {N} ₪ (ביטוח לאומי) = {N} ₪ (נטו);\nשכר יומי: 500.00 ₪ * {N} ₪ ÷ {N} ₪ = {N} ₪ ליום;\n"
-                    "שכר שעתי: {N} ₪ ÷ 7.75 שעות = {N} ₪;\nשכר יסוד חודשי: 182 שעות * {N} ₪ = {N} ₪.")
+        # one sentence that sends to the appendix, in place of the gross-up step by step (user, 22.12.2026)
+        assert not GROSS_LINE.match(paras[k + 6])
+        _no_gross_steps("\n".join(paras))
         assert re.search(r'<w:ilvl w:val="1"\s*/>', xml)
 
     def test_cycle_lead_by_frequency(self):
@@ -1029,9 +1051,9 @@ class TestSalaryWordingAllTypes:
     def test_hourly_net(self):
         text = "\n".join(self._paras(dict(amount="40", type="hourly", net_or_gross="net")))
         assert "בפועל, השתכר התובע, בשירות הנתבעת, שכר שעתי נטו של 40.00 ₪ לשעה." in text
-        assert _has(text, "לפיכך, עמד שכרו של התובע ברוטו, שעליו מבוססת התביעה, כדלהלן:\nשכר נטו:\nשכר שעתי: 40.00 ₪;\nשכר יומי: 8 שעות * 40.00 ₪ = 320.00 ₪;\nשכר חודשי: 40.00 ₪ * 40 שעות בשבוע * 52 שבועות ÷ 12 חודשים = {N} ₪;\n"
-                    "שכר ברוטו:\nשכר חודשי לאחר גילום, כמפורט בנספח א': {N} ₪;\nבדיקה: {N} ₪ (ברוטו) - {N} ₪ (מס הכנסה) - {N} ₪ (ביטוח לאומי) = {N} ₪ (נטו);\nשכר שעתי: 40.00 ₪ * {N} ₪ ÷ {N} ₪ = {N} ₪;\n"
-                    "שכר יומי: 8 שעות * {N} ₪ = {N} ₪;\nשכר יסוד חודשי: 182 שעות * {N} ₪ = {N} ₪.")
+        assert GROSS_MERGED in text
+        _no_gross_steps(text)
+        assert text.count("40.00 ₪") == 1  # the net once, in the fact line (user, 22.12.2026)
 
     def test_hourly_net_fictitious_payslips_grosses_up_employee_pension(self):
         """User, 20.12.2026: only with fictitious payslips does the gross-up include the employee
@@ -1046,7 +1068,8 @@ class TestSalaryWordingAllTypes:
         assert ("לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה (כדבר שבשגרה "
                 "הפרישה הנתבעת לקופת הפנסיה סכומים חסרים עבור התובע, ובכך גילתה דעתה על הסכמתה לשאת גם בחלק "
                 "העובד שבהפרשות, ומשכך מגולם גם רכיב זה), משכך" in text)
-        assert _has(text, "בדיקה: {N} ₪ (ברוטו) - {N} ₪ (מס הכנסה) - {N} ₪ (ביטוח לאומי) - {N} ₪ (חלק העובד בפנסיה) = {N} ₪ (נטו);")
+        assert GROSS_MERGED in text
+        _no_gross_steps(text)
 
     # 45 hours a week = 3 overtime hours: not "רבות" (user, 12.12.2026: only above 5 a week)
     OT_SENTENCE = "כך למעשה ביצע התובע 45 שעות נטו בשבוע וכעניין שבשגרה (למעט חריגים) שעות נוספות במהלך חודשי עבודתו, עבורן לא קיבל תוספת שכר כדין."
@@ -1106,8 +1129,9 @@ class TestSalaryWordingAllTypes:
                    "3": {"shifts": [{"start_time": "08:00:00", "end_time": "14:00:00"}]}}
         text = "\n".join(self._paras(dict(amount="500", type="daily", net_or_gross="net"), days=(0, 1, 2, 3),
                                      per_day=per_day))
-        assert "(קרי, עבודה בהיקף של 8 שעות ביום), והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף ומסומן א'." in text
-        assert "שכר נטו:\nשכר יומי: 500.00 ₪ ליום;" in text and "÷ 8 שעות = " in text
+        assert "(קרי, עבודה בהיקף של 8 שעות ביום), והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף." in text
+        assert GROSS_MERGED in text
+        _no_gross_steps(text)
 
     def test_minimum_wage_table_only_in_claim_period(self):
         base = create_valid_input()
@@ -1886,11 +1910,8 @@ class TestSalaryValuesOneSentence1212:
         assert _has(text, 'בתקופה שמיום 01.01.2023 ועד ליום 31.03.2023 (סה"כ: 3 חודשים) – 400.00 ₪ נטו ליום (לפי יום עבודה מלא בן 8.4 שעות) '
                     '/ {N} ₪ נטו לחודש (400.00 ₪ * {N} ימי עבודה בשבוע * 52 שבועות ÷ 12 חודשים) (להלן: "התקופה הראשונה");')
         # the gross wage by the periods' names, one line each (user, 21.12.2026)
-        assert ("לפיכך (ובכפוף לשינויי מדרגות המס הרלוונטיים לתקופת עבודת התובע) עמד שכרו של התובע ברוטו, "
-                "שעליו מבוססת התביעה, כדלהלן:") in paras
-        assert _has(text, "התקופה הראשונה: {N} ₪ ברוטו לחודש לאחר גילום ({N} ₪ - {N} ₪ מס הכנסה - {N} ₪ ביטוח לאומי = {N} ₪ נטו) "
-                    "/ {N} ₪ ברוטו ליום (400.00 ₪ * {N} ₪ ÷ {N} ₪) / {N} ₪ ברוטו לשעה ({N} ₪ ÷ 8.4 שעות) "
-                    "/ {N} ₪ שכר יסוד חודשי ברוטו (182 שעות * {N} ₪);")
+        assert GROSS_MERGED in text
+        _no_gross_steps(text)
         assert "שכר נטו:" not in paras
 
     def test_table_gross_with_intro(self):
@@ -1904,7 +1925,7 @@ class TestSalaryValuesOneSentence1212:
         text = "\n".join(paras)
         # the appendix reference ends its paragraph (user, 16.12.2026)
         assert ("על ערכי ברוטו, ובתקופות בהן השתכר שכר נטו גולם השכר לשכר ברוטו, והכל כמחויב בדין וכמפורט בתחשיב התובע "
-                "המצורף ומסומן א'.\nבטבלה שלהלן מפורטים") in text
+                "המצורף.\nמצ\"ב תחשיב רלוונטי מסומן א'.\nבטבלה שלהלן מפורטים") in text
         # gross values per period: the wage as entered, grossed up (2023: one gross-up a period)
         assert sum(1 for p in paras if re.fullmatch(r"[\d,]+\.\d\d ₪ ליום", p)) >= 2
         assert "400.00 ₪ ליום נטו" not in paras
@@ -2305,23 +2326,18 @@ class TestUserLayout1612:
         assert m and abs(float(m[1]) - float(m[2]) - float(m[3])) < 0.06
         assert not any("(בממוצע כ-" in p and "שעות נוספות בחודש" in p for p in ps)
 
-    def test_gross_period_label_and_monthly_gross_emphasized(self, xml):
-        """"התקופה הראשונה: 12,611.17 ₪ ברוטו לחודש..." the name and the monthly gross bold +
-        underlined, ":" after the name (user, 21.12.2026)."""
-        for start in ("התקופה הראשונה: ", "התקופה השנייה (בחודש 12.2022): "):
-            p = self._p(xml, start)
-            rs = re.findall(r"<w:r>.*?</w:r>", p, re.S)
-            txt = lambda r: "".join(re.findall(r"<w:t[^>]*>([^<]*)", r))  # noqa: E731
-            emph = lambda r: bool(re.search(r"<w:b\s*/>", r)) and 'w:u w:val="single"' in r  # noqa: E731
-            assert txt(rs[0]) == start[:-2] and emph(rs[0])
-            assert txt(rs[1]) == ": " and not emph(rs[1])
-            assert txt(rs[2]).endswith(" ₪ ברוטו") and emph(rs[2])
-            assert txt(rs[3]).startswith(" לחודש לאחר גילום") and not emph(rs[3])
+    def test_no_gross_lines(self, xml):
+        """The gross lines per period (21.12.2026) are out: the claim sends to the appendix (user,
+        23.12.2026, "השמט כפי שביקשתי")."""
+        ps = [p for p in _paragraphs(xml) if p.strip()]
+        assert not any(GROSS_LINE.match(p) for p in ps)
 
     def test_appendix_reference_ends_its_paragraph(self, xml):
         ps = [p for p in _paragraphs(xml) if p.strip()]
         k = next(i for i, p in enumerate(ps) if p.startswith("בין הצדדים הוסכם על שכר נטו"))
-        assert ps[k].endswith("ומסומן א'.") and ps[k + 1].startswith("לפיכך")
+        # one paragraph, the reference on its own line at its end (user, 23.12.2026)
+        assert ps[k].endswith("בכל שנת מס כמפורט בתחשיב התובע.")
+        assert ps[k + 1] == 'מצ"ב תחשיב רלוונטי מסומן א\'.'
 
     def test_calc_lines_and_total(self, xml):
         # the line opens with its period's name (user, 21.12.2026)
@@ -2538,3 +2554,21 @@ def test_hours_full_version_paragraph():
     i = paras.index(want)
     assert paras[i - 1].startswith(("כך למעשה ביצע התובע", "ככלל, עבד התובע"))
     assert len(paras) == len(plain) + 1
+
+
+@pytest.mark.parametrize("case", [c for c in __import__("tests.qa_cases", fromlist=["x"]).REGRESSION_CASES
+                                  if c["case_metadata"]["case_name"].startswith("net wage grossed up")],
+                         ids=lambda c: c["case_metadata"]["case_name"])
+def test_net_gross_up_one_layout(case):
+    """22.12.2026, חמאיל: one layout for a net wage grossed up by brackets, whatever the number of
+    wages: the net in the facts, one sentence to the appendix, gross values per tax year."""
+    ssot = client.post("/calculate", json=case).json()["ssot"]
+    paras = [p for p in _paragraphs(_export(ssot)) if p.strip()]
+    text = "\n".join(paras)
+    # the lead in the net agreement paragraph (23.12.2026), or its own paragraph below the minimum
+    assert any(p.endswith("בכל שנת מס כמפורט בתחשיב התובע.") for p in paras)
+    _no_gross_steps(text)
+    # a wage's tax years are not named after periods the facts never defined
+    if len(case["salary_tiers"]) == 1:
+        assert not any(GROSS_LINE.match(p) and p.startswith("התקופה") for p in paras)
+

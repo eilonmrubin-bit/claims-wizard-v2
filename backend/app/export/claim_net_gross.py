@@ -45,15 +45,23 @@ def agreement(records: list[dict] | None) -> str:
 
 
 def calc_ref(letter: str | None = None) -> str:
-    """"...והכל כמפורט בתחשיב התובע המצורף ומסומן א'" (the gross-up sheet's letter)."""
+    """"...והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף". The appendix's letter is never inline:
+    the paragraph ends with its own line 'מצ"ב תחשיב רלוונטי מסומן א\'.' (user, 23.12.2026: "למחוק
+    את המילים ומסומן א'... ולהוסיף בסוף הפסקה בשורה חדשה כמו בהפניות האחרות", "תמיד"), added by
+    PeriodSections.gross_up_ref_lines."""
     # "כמחויב בדין" (user, 21.12.2026)
-    return say("והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף "
-               + (f"ומסומן {letter}" if letter else "לכתב התביעה"), f"והכול כמפורט {_my_calc(letter)}")
+    return say("והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף" + ("" if letter else " לכתב התביעה"),
+               f"והכול כמפורט {_my_calc(letter)}")
 
 
 def _my_calc(letter: str | None = None) -> str:
     """The affidavit's version of calc_ref: the calculation is the lawyer's."""
-    return "בתחשיב שערך עורך הדין שלי" + (f", המצורף ומסומן {letter}" if letter else ", המצורף לתצהיר")
+    return "בתחשיב שערך עורך הדין שלי, " + ("המצורף" if letter else "המצורף לתצהיר")
+
+
+# the line that ends a paragraph citing the gross-up sheet (user, 23.12.2026)
+def ref_line(letter: str) -> str:
+    return f'מצ"ב תחשיב רלוונטי מסומן {letter}.'
 
 
 def _mine(clause: str) -> str:
