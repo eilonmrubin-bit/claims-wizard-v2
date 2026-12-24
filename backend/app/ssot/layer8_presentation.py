@@ -271,8 +271,10 @@ class ClaimItems:
     facts, the typed amounts and the defaults (modules/presentation_claim_items.py)."""
     amounts: dict[str, Decimal] = field(default_factory=dict)  # included component → amount
     typed: list[str] = field(default_factory=list)             # the amounts typed in the form
-    notice_days: Decimal | None = None   # prior notice by the law's days (under a year of work)
+    notice_days: Decimal | None = None   # prior notice by the law's days (None = a month's wage)
     notice_daily: Decimal = Decimal(0)   # a day's wage for it: the last monthly salary ÷ 182 × 8.4
+                                         # (monthly wage, §3) or ÷ 30 (hourly / daily wage, §4)
+    notice_monthly_paid: bool = True     # the wage at the end was monthly: §3 of the law, else §4
     notice_law_full: bool = False        # the notice law at its ceiling ("מלוא סמכות ביה"ד")
 
 
