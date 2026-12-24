@@ -817,9 +817,9 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         if ssot.period_month_records and ssot.effective_periods:
             # Build lookup for effective_period by id
             ep_lookup = {ep.id: ep for ep in ssot.effective_periods}
-            ot_cfg = _ot_config_from_settings(ssot.input.industry)
-
             birthday = worker_birthday(ssot.input.personal_details.birth_year, ssot.input.personal_details.birth_date)
+            ot_cfg = _ot_config_from_settings(ssot.input.industry, birthday)
+            youth_full_day = ot_cfg.youth.threshold_5day if ot_cfg.youth else None
             tariff_of = _construction_tariff_getter(ssot)
             cleaning_of = _cleaning_minimum_getter(ssot)
             for pmr in ssot.period_month_records:
@@ -853,6 +853,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         credit_points=_credit_points_for(ssot, pmr.month[0]),
                         net_to_gross_method=ssot.input.personal_details.net_to_gross_method,
                         birthday=birthday,
+                        youth_full_day=youth_full_day,
                     )
                     pmr.salary_input_net_or_gross = ep.salary_net_or_gross  # as entered
 
@@ -878,6 +879,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 period_month_records=pmr_lookup,
                 week_full_day={w.id: (ot_cfg.threshold_6day if w.week_type == WeekType.SIX_DAY
                                       else ot_cfg.threshold_5day) for w in ssot.weeks},
+                youth_full_day=youth_full_day,
+                adult_from=ot_cfg.adult_from,
             )
 
             # Claim switched off: the shifts stay priced (cleaning severance reads the

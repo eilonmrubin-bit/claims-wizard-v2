@@ -3,7 +3,7 @@ import { Statistic, Tag, Row, Col, Typography, Collapse, Pagination, Space } fro
 import { ResultTable as Table } from '../ResultTable';
 import type { ShiftData, EffectivePeriodData, PeriodMonthRecord } from '../types';
 import { formatCurrency, formatHours, formatMonth, numberFormatter } from '../format';
-import { type TierSummary, claimText, globalPayNote, youthNote, tierRows, type PeriodOvertimeSummary } from './helpers';
+import { type TierSummary, claimText, globalPayNote, oneDayCover, youthNote, tierRows, type PeriodOvertimeSummary } from './helpers';
 import { usePresentation } from '../presentationContext';
 import type { OtPeriodData } from '../presentationTypes';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
@@ -164,7 +164,7 @@ export const OvertimeSummaryTab: React.FC<{
         tierHours: p.tier_hours,
         status: p.status,
         lastYear: p.last_shift_month?.[0] ?? 0,
-        globalNote: globalPayNote(byPeriod[p.period_id] ?? [], pmrs[0]?.salary_input_type, pmrs[0]?.daily_pay_covers_hours),
+        globalNote: globalPayNote(byPeriod[p.period_id] ?? [], pmrs[0]?.salary_input_type, oneDayCover(pmrs)),
       };
     });
     return { periodSummaries: summaries };
@@ -190,7 +190,7 @@ export const OvertimeSummaryTab: React.FC<{
       regularHours: ot?.total.regular_hours ?? 0,
       otHours: ot?.total.ot_hours ?? 0,
       tierHours: ot?.total.tier_hours ?? 0,
-      globalNote: globalPayNote(shifts, periodMonthRecords[0]?.salary_input_type, periodMonthRecords[0]?.daily_pay_covers_hours),
+      globalNote: globalPayNote(shifts, periodMonthRecords[0]?.salary_input_type, oneDayCover(periodMonthRecords)),
     };
 
     return (

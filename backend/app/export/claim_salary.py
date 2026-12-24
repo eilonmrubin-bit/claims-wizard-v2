@@ -89,8 +89,10 @@ class SalarySection:
     after: list[str]                          # after the pattern paragraph(s)
 
 
-def full_day_clause(day_h: float) -> str:
-    """The basis of a day's value: a legal full day (user decision 20.12.2026)."""
+def full_day_clause(day_h: float, minor: bool = False) -> str:
+    """The basis of a day's value: a legal full day (user decision 20.12.2026); a minor's is 8 hours."""
+    if minor:
+        return f"על בסיס יום עבודה מלא בן {num(day_h)} שעות לעובד שטרם מלאו לו 18 שנה"
     week = "6 ימים" if abs(day_h - 8) < 0.005 else "5 ימים"
     return f"על בסיס יום עבודה מלא בן {num(day_h)} שעות (בשבוע עבודה בן {week})"
 
@@ -132,7 +134,7 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
     basis = r0.get("salary_hours_basis") or ""
     # A day's value from a legal full day (user decision 20.12.2026): daily / per-shift wage
     # ÷ 8 or 8.4, hourly wage × 8 or 8.4, whatever the pattern's day lengths
-    by_full_day = typ != "monthly" and basis in ("full_day", "hourly_full_day", "longest_day",
+    by_full_day = typ != "monthly" and basis in ("full_day", "full_day_youth", "hourly_full_day", "longest_day",
                                                  "hourly_longest_day")
     varying = len({round(h, 4) for h in lengths}) > 1
     # one day length that is not the full day the wage was divided by (e.g. 9 h days ÷ 8.4)
@@ -172,7 +174,7 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         if typ == "daily" and day_differs:
             first = (f"בפועל, {W.EARNED} שכר יומי{glob}{n} של {money(amt)} ₪{n} ליום עבודה בן "
                      f"{num(lengths[0])} שעות עבודה. {W.CLAIM_BASIS} "
-                     f"{full_day_clause(day_h)}.")
+                     f"{full_day_clause(day_h, basis == 'full_day_youth')}.")
         elif typ == "daily":
             first = f"בפועל, {W.EARNED} שכר יומי{glob}{n} של {money(amt)} ₪{n} ליום עבודה בן {h} שעות עבודה."
         elif typ == "per_shift":
@@ -217,7 +219,7 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
     else:
         first = _monthly_first(tier, pattern, amt, n, scope)
     if by_full_day and not basis.endswith("longest_day"):
-        clause = full_day_clause(day_h)
+        clause = full_day_clause(day_h, basis == "full_day_youth")
     elif by_average:
         clause = (f"על בסיס ממוצע שעות העבודה {W.WORK_PATTERN} (קרי, עבודה בהיקף ממוצע של {h} שעות ביום: "
                   f"{average_explained(lengths)})")
