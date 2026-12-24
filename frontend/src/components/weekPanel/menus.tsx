@@ -1,9 +1,16 @@
-/** Right-click menus of the pattern editor: joining two menus, asking before a delete, the week's menu. */
+/** Right-click menus of the pattern editor: joining two menus, asking before a delete, the menus of a week and a day. */
 import type React from 'react';
 import { Modal } from 'antd';
 import type { MenuProps } from 'antd';
-import { ClearOutlined, CopyOutlined, DeleteOutlined, SnippetsOutlined } from '@ant-design/icons';
-import { menuLabel } from './useWeekEditor';
+import { ClearOutlined, CopyOutlined, DeleteOutlined, PlusOutlined, SnippetsOutlined } from '@ant-design/icons';
+
+/** Menu label with its keyboard shortcut */
+export const menuLabel = (text: string, keys: string) => (
+  <span className="wp-menu-item">
+    <span>{text}</span>
+    <kbd dir="ltr">{keys}</kbd>
+  </span>
+);
 
 type Items = NonNullable<MenuProps['items']>;
 
@@ -68,6 +75,40 @@ export function weekMenu(week: {
         if (week.hasWorkDays) confirmRemoval(`למחוק את שבוע ${week.number}?`, 'מחק', onDelete);
         else onDelete();
       },
+    }),
+  });
+}
+
+/** Same actions as the week's menu. A day off offers to become a work day instead of copy and clear */
+export function dayMenu(day: {
+  /** "שבוע 2, יום שני" */
+  title: string;
+  name: string;
+  isWorkDay: boolean;
+  /** Days the actions apply to: 1, or the number of selected days */
+  count: number;
+  canPaste: boolean;
+  hasWorkDays: boolean;
+  onAdd: () => void;
+  onCopy: () => void;
+  onPaste: () => void;
+  onClear: () => void;
+}): MenuProps {
+  const many = day.count > 1;
+  const items: Items = [];
+  if (day.isWorkDay) {
+    items.push({ key: 'day-copy', label: menuLabel(many ? `העתק את יום ${day.name}` : 'העתק יום', 'Ctrl+C'), icon: <CopyOutlined /> });
+  } else if (!many) {
+    items.push({ key: 'day-add', label: 'הוסף יום עבודה', icon: <PlusOutlined /> });
+  }
+  items.push({ key: 'day-paste', label: menuLabel(many ? `הדבק ב-${day.count} ימים` : 'הדבק יום', 'Ctrl+V'), icon: <SnippetsOutlined />, disabled: !day.canPaste });
+  if (day.isWorkDay || many) {
+    items.push({ key: 'day-clear', label: menuLabel(many ? `נקה ${day.count} ימים` : 'נקה את היום', 'Delete'), icon: <ClearOutlined />, disabled: !day.hasWorkDays });
+  }
+  return titledMenu(many ? `נבחרו ${day.count} ימים` : day.title, {
+    items,
+    onClick: menuActions({
+      'day-add': day.onAdd, 'day-copy': day.onCopy, 'day-paste': day.onPaste, 'day-clear': day.onClear,
     }),
   });
 }

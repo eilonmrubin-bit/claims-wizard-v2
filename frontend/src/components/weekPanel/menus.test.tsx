@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MenuProps } from 'antd';
 import { patternMenu } from '../../app/sections/patternMenuItems';
-import { joinMenus, weekMenu } from './menus';
+import { dayMenu, joinMenus, weekMenu } from './menus';
 
 const actions = () => ({ onCopy: vi.fn(), onPaste: vi.fn(), onClear: vi.fn(), onReplace: vi.fn(), onAddBreak: vi.fn(), onDelete: vi.fn() });
 const click = (menu: MenuProps, key: string) => menu.onClick?.({ key, domEvent: { stopPropagation: () => {} } } as Parameters<NonNullable<MenuProps['onClick']>>[0]);
@@ -24,5 +24,28 @@ describe('menu of a week inside a pattern', () => {
     expect([week.onCopy.mock.calls.length, pattern.onCopy.mock.calls.length]).toEqual([1, 0]);
     click(menu, 'pattern-copy');
     expect([week.onCopy.mock.calls.length, pattern.onCopy.mock.calls.length]).toEqual([1, 1]);
+  });
+});
+
+describe('menu of a day', () => {
+  const keys = (over: Partial<Parameters<typeof dayMenu>[0]>) => {
+    const menu = dayMenu({
+      title: 'יום שני', name: 'שני', isWorkDay: true, count: 1, canPaste: false, hasWorkDays: true,
+      onAdd: vi.fn(), onCopy: vi.fn(), onPaste: vi.fn(), onClear: vi.fn(), ...over,
+    });
+    const group = menu.items![0] as { label: string; children: { key: string; disabled?: boolean }[] };
+    return [group.label, ...group.children.map((i) => i.key + (i.disabled ? ' off' : ''))];
+  };
+
+  it('a work day: copy, paste, clear', () => {
+    expect(keys({})).toEqual(['יום שני', 'day-copy', 'day-paste off', 'day-clear']);
+  });
+
+  it('a day off: make it a work day, or paste', () => {
+    expect(keys({ isWorkDay: false, hasWorkDays: false, canPaste: true })).toEqual(['יום שני', 'day-add', 'day-paste']);
+  });
+
+  it('several selected days', () => {
+    expect(keys({ isWorkDay: false, count: 3, canPaste: true })).toEqual(['נבחרו 3 ימים', 'day-paste', 'day-clear']);
   });
 });

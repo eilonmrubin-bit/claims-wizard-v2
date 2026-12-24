@@ -10,7 +10,7 @@ import type { MenuProps } from 'antd';
 import { PlusOutlined, EllipsisOutlined, EditOutlined } from '@ant-design/icons';
 import type { RestDay } from '../../types';
 import type { WeekEditor } from './useWeekEditor';
-import { joinMenus, titledMenu } from './menus';
+import { dayMenu, joinMenus } from './menus';
 import { DAY_NAMES, dayWarnings, getStatusTag, isOvernightShift } from './weekUtils';
 
 interface DayCellProps {
@@ -26,7 +26,7 @@ interface DayCellProps {
 }
 
 export const DayCell: React.FC<DayCellProps> = ({ day, restDay, weekLabel, editor, patternMenu, editPanel }) => {
-  const { isWorkDay, dayData, selection, copiedDay, copySourceDay, startWorkDay, handleCellClick } = editor;
+  const { isWorkDay, dayData, selection, copiedDay, copySourceDay, startWorkDay, handleCellClick, actionDays } = editor;
   const active = isWorkDay(day);
   const statusTag = getStatusTag(day, restDay);
   const data = dayData(day);
@@ -35,7 +35,19 @@ export const DayCell: React.FC<DayCellProps> = ({ day, restDay, weekLabel, edito
   const isTarget = copiedDay !== null && day !== copySourceDay;
   const warn = active ? dayWarnings(data.shifts) : null;
   const title = `${weekLabel ? `${weekLabel}, ` : ''}יום ${DAY_NAMES[day]}`;
-  const menu = joinMenus(titledMenu(title, editor.dayContextMenu(day)), patternMenu);
+  const days = actionDays(day);
+  const menu = joinMenus(dayMenu({
+    title,
+    name: DAY_NAMES[day],
+    isWorkDay: active,
+    count: days.length,
+    canPaste: copiedDay !== null && days.some((d) => d !== copySourceDay),
+    hasWorkDays: days.some(isWorkDay),
+    onAdd: () => startWorkDay(day),
+    onCopy: () => editor.copyDay(day),
+    onPaste: () => editor.pasteToDays(days),
+    onClear: () => editor.clearDays(days),
+  }), patternMenu);
 
   const cellClass = [
     'wp-day',
