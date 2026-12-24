@@ -8,6 +8,7 @@ Key concepts:
 - Week type affects base days (5-day vs 6-day)
 - Partial years are prorated by actual work days
 - Construction has special age-55 rules
+- A worker under 18 gets at least 18 calendar days (Youth Labour Law §27)
 """
 
 from datetime import date, timedelta
@@ -24,131 +25,16 @@ from ..ssot import (
     SalaryType,
     SeniorityTotals,
 )
+from ..utils.age import date_of_age
 from ..utils.whole_days import whole_days
+from .vacation_tables import VACATION_DAYS_TABLES, _lookup_base_days  # noqa: F401  (the table is quoted by the export)
 
-
-# =============================================================================
-# Entitlement Tables (from SKILL.md)
-# =============================================================================
-
-# Format: (min_seniority_years, max_seniority_years_inclusive, days_6day, days_5day)
-VACATION_DAYS_TABLES: dict[str, list[tuple[int, int, int, int]]] = {
-    "general": [
-        (1, 5, 14, 12), (6, 6, 16, 14), (7, 7, 18, 15),
-        (8, 8, 19, 16), (9, 9, 20, 17), (10, 10, 21, 18),
-        (11, 11, 22, 19), (12, 12, 23, 20), (13, 999, 24, 20),
-    ],
-    "construction": [
-        (1, 2, 12, 10), (3, 3, 13, 11), (4, 4, 16, 14),
-        (5, 5, 18, 15), (6, 7, 19, 17), (8, 8, 19, 17),
-        (9, 999, 26, 23),
-    ],
-    "construction_55plus": [
-        # Replaces "construction" rows for seniority >= 11 when worker is age 55+
-        (11, 999, 28, 24),
-    ],
-    "agriculture": [
-        (1, 3, 12, 12), (4, 6, 16, 16), (7, 9, 20, 20),
-        (10, 10, 24, 24), (11, 999, 26, 26),
-    ],
-    "cleaning": [
-        (1, 2, 12, 10), (3, 4, 13, 11), (5, 5, 15, 13),
-        (6, 6, 20, 18), (7, 8, 21, 19), (9, 999, 26, 23),
-    ],
-    # Metal 2004 (Y.P. 5332, ch. 6 D) and garages 1995 (Y.P. 4364, ch. 11): plant seniority
-    "metal": [
-        (1, 2, 12, 10), (3, 4, 13, 11), (5, 5, 14, 12),
-        (6, 8, 19, 17), (9, 999, 26, 23),
-    ],
-    "garages": [
-        (1, 2, 12, 10), (3, 4, 13, 11), (5, 5, 14, 12),
-        (6, 8, 19, 17), (9, 999, 26, 23),
-    ],
-    # Wood 1985 (Y.P. 3292): both orders give one column (no week-type split)
-    "wood": [
-        (1, 2, 12, 12), (3, 4, 13, 13), (5, 5, 14, 14),
-        (6, 8, 19, 19), (9, 999, 26, 26),
-    ],
-    "wood_large": [
-        (1, 2, 12, 12), (3, 4, 13, 13), (5, 5, 14, 14),
-        (6, 8, 19, 19), (9, 999, 26, 26),
-    ],
-    # Metal >20 workers: order 1979 (CA 7052/78, Y.P. 1640) §3, work days, one column
-    # (user 20.12.2026, Nevo)
-    "metal_large": [
-        (1, 2, 12, 12), (3, 4, 13, 13), (5, 5, 14, 14),
-        (6, 8, 19, 19), (9, 999, 26, 26),
-    ],
-    # Halls 2008 (order to CA 7014/2006, §36): the metal table, by seniority at the employer
-    "halls": [
-        (1, 2, 12, 10), (3, 4, 13, 11), (5, 5, 14, 12),
-        (6, 8, 19, 17), (9, 999, 26, 23),
-    ],
-    # Gardening: the agriculture order 2001 covers "גננות נוי ומשתלות"
-    "gardening": [
-        (1, 3, 12, 12), (4, 6, 16, 16), (7, 9, 20, 20),
-        (10, 10, 24, 24), (11, 999, 26, 26),
-    ],
-}
 
 # Hebrew month names for partial_description
 HEBREW_MONTHS = [
     "", "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני",
     "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"
 ]
-
-
-def _lookup_base_days(
-    industry: str,
-    seniority_years: int,
-    week_type: str,
-    is_55_plus: bool = False,
-    employer_seniority_years: int | None = None,
-) -> int:
-    """Look up base vacation days: the higher of the industry table and the law.
-
-    The annual leave law (general table, seniority at this employer) is a floor:
-    an industry table never gives fewer days than the law (vacation/SKILL.md §Statutory Floor).
-
-    Args:
-        industry: general | construction | agriculture | cleaning | metal | wood | wood_large | garages | gardening | halls
-        seniority_years: Years of seniority for the industry table (1-based)
-        week_type: "five_day" | "six_day"
-        is_55_plus: For construction, whether worker is 55+ and seniority >= 11
-        employer_seniority_years: Years at this employer (1-based) for the statutory
-            table; defaults to seniority_years
-    """
-    industry_days = _lookup_table_days(industry, seniority_years, week_type, is_55_plus)
-    if industry == "general":
-        return industry_days
-    law_years = employer_seniority_years if employer_seniority_years is not None else seniority_years
-    statutory_days = _lookup_table_days("general", law_years, week_type, False)
-    return max(industry_days, statutory_days)
-
-
-def _lookup_table_days(
-    industry: str,
-    seniority_years: int,
-    week_type: str,
-    is_55_plus: bool = False,
-) -> int:
-    """Look up base vacation days from a single industry table."""
-    # Determine which table to use
-    if industry == "construction" and is_55_plus and seniority_years >= 11:
-        table = VACATION_DAYS_TABLES.get("construction_55plus", [])
-    else:
-        table = VACATION_DAYS_TABLES.get(industry, VACATION_DAYS_TABLES["general"])
-
-    for min_y, max_y, days_6, days_5 in table:
-        if min_y <= seniority_years <= max_y:
-            return days_6 if week_type == "six_day" else days_5
-
-    # Fallback to last row
-    if table:
-        _, _, days_6, days_5 = table[-1]
-        return days_6 if week_type == "six_day" else days_5
-
-    return 12  # Default fallback
 
 
 def _is_six_day_week(work_days: list[int]) -> bool:
@@ -239,6 +125,7 @@ def _compute_week_type_segments(
     seniority_years: int,
     is_55_plus: bool,
     employer_seniority_years: int | None = None,
+    is_minor: bool = False,
 ) -> list[VacationWeekTypeSegment]:
     """Compute week type segments.
 
@@ -273,7 +160,7 @@ def _compute_week_type_segments(
         # worked days still get their share (user decision 10.12.2026).
         wt = "six_day" if _week_work_days(first_sunday, work_patterns) > 5 else "five_day"
         base_days = _lookup_base_days(
-            industry, seniority_years, wt, is_55_plus, employer_seniority_years,
+            industry, seniority_years, wt, is_55_plus, employer_seniority_years, is_minor,
         )
         return [VacationWeekTypeSegment(
             segment_start=year_start,
@@ -307,7 +194,7 @@ def _compute_week_type_segments(
         seg_end = min(sundays[-1] + timedelta(days=6), year_end)
         weight = Decimal(str(count)) / total_dec
         base_days = _lookup_base_days(
-            industry, seniority_years, wt, is_55_plus, employer_seniority_years,
+            industry, seniority_years, wt, is_55_plus, employer_seniority_years, is_minor,
         )
         segments.append(VacationWeekTypeSegment(
             segment_start=seg_start,
@@ -545,6 +432,7 @@ def compute_vacation(
     birth_year: int | None = None,
     right_toggles: dict | None = None,
     employer_resets: list[date] | None = None,
+    birthday: date | None = None,
 ) -> VacationResult:
     """Compute annual vacation entitlement.
 
@@ -585,6 +473,7 @@ def compute_vacation(
     employer_months_before_year = 0
     resets = sorted(employer_resets or [])
     termination_daily = _termination_daily_salary(period_month_records)
+    adult_from = date_of_age(birthday, 18)
 
     for year in range(emp_start.year, emp_end.year + 1):
         jan1 = date(year, 1, 1)
@@ -647,10 +536,19 @@ def compute_vacation(
                     is_55_plus = True
                     age_55_split = False
 
+        # Under 18 (§Under 18): the higher of the youth days and the ordinary days, until the day
+        # the worker turns 18; a year with that day inside it is split there (seniority_parts)
+        is_minor = adult_from is not None and year_start < adult_from
+
         # Compute week type segments
         week_type_segments = _compute_week_type_segments(
             year, year_start, year_end, work_patterns,
-            industry, seniority_years, is_55_plus, employer_seniority_years,
+            industry, seniority_years, is_55_plus, employer_seniority_years, is_minor,
+        )
+        youth_days_apply = is_minor and any(
+            seg.base_days > _lookup_base_days(
+                industry, seniority_years, seg.week_type, is_55_plus, employer_seniority_years)
+            for seg in week_type_segments
         )
 
         # Compute weighted base days
@@ -712,6 +610,10 @@ def compute_vacation(
             year_start, year_end, year_months, prior_months + defendant_months_before_year,
             employer_months_before_year, reset_in_year if split_at_reset else None, uses_industry_seniority,
         )
+        turns_18 = adult_from if is_minor and adult_from <= year_end else None
+        if turns_18 and youth_days_apply and all(st[0] != turns_18 for st in starts):
+            active = max((st for st in starts if st[0] <= turns_18), key=lambda st: st[0])
+            starts = sorted(starts + [(turns_18, active[1], active[2])], key=lambda st: st[0])
         seniority_parts: list[VacationSeniorityPart] = []
         if len(starts) > 1:
             age_55_date = date(birth_year + 55, 1, 1) if age_55_split and birth_year else None
@@ -725,7 +627,8 @@ def compute_vacation(
                 wd = _count_work_days_in_year(year, p_start, p_end, work_patterns, employment_periods)[0]
                 p55 = is_55_plus or bool(age_55_date and p_start >= age_55_date)
                 base = sum((g.weighted_days for g in _compute_week_type_segments(
-                    year, p_start, p_end, work_patterns, industry, sen, p55, emp_sen)), Decimal("0"))
+                    year, p_start, p_end, work_patterns, industry, sen, p55, emp_sen,
+                    adult_from is not None and p_start < adult_from)), Decimal("0"))
                 rows.append((p_start, p_end, sen, wd, base))
             total_wd = sum(r[3] for r in rows)
             if total_wd > 0:
@@ -771,6 +674,8 @@ def compute_vacation(
             age_at_year_start=age_at_year_start,
             age_55_split=age_55_split,
             is_55_plus=is_55_plus,
+            youth_days=youth_days_apply,
+            turned_18=turns_18 if youth_days_apply else None,
             week_type_segments=week_type_segments,
             seniority_parts=seniority_parts,
             weighted_base_days=weighted_base_days,

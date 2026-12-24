@@ -15,14 +15,15 @@ export function earliestEmploymentStart(formData: SSOTInput): string | undefined
   return starts[0];
 }
 
-export const MIN_WORKER_AGE = 18;
+export const ADULT_AGE = 18;
 export const MAX_WORKER_AGE = 100;
 
-/** Allowed birth years: at least 18 and at most 100 at employment start (or today when no period yet) */
+/** Allowed birth years: before the employment start (or today when no period yet), at most 100 years.
+ *  Workers under 18 are allowed (user, 24.12.2026). */
 export function birthYearRange(formData: SSOTInput): { min: number; max: number } {
   const start = earliestEmploymentStart(formData);
   const refYear = start ? Number(start.slice(0, 4)) : new Date().getFullYear();
-  return { min: refYear - MAX_WORKER_AGE, max: refYear - MIN_WORKER_AGE };
+  return { min: refYear - MAX_WORKER_AGE, max: refYear - 1 };
 }
 
 export function birthYearError(formData: SSOTInput): string | undefined {
@@ -30,9 +31,29 @@ export function birthYearError(formData: SSOTInput): string | undefined {
   if (!year) return undefined;
   if (!Number.isInteger(year)) return 'שנה לא תקינה';
   const { min, max } = birthYearRange(formData);
-  if (year > max) return `גיל פחות מ-${MIN_WORKER_AGE} ${earliestEmploymentStart(formData) ? 'בתחילת העבודה' : ''}`.trim();
+  if (year > max) return earliestEmploymentStart(formData) ? 'צריכה להיות לפני תחילת העבודה' : 'שנה מאוחרת מדי';
   if (year < min) return 'שנה מוקדמת מדי';
   return undefined;
+}
+
+/** Age at the first employment start, when it is under 18. Without a full birth date the birthday is
+ *  1 January of the birth year, as in the calculation (backend app/utils/age.py). */
+export function minorAgeAtStart(formData: SSOTInput): number | undefined {
+  const start = earliestEmploymentStart(formData);
+  const year = formData.personal_details?.birth_year;
+  if (!start || !year || birthYearError(formData)) return undefined;
+  const date = formData.personal_details.birth_date;
+  const birthday = isIsoDate(date) ? date : `${year}-01-01`;
+  const age = Number(start.slice(0, 4)) - Number(birthday.slice(0, 4)) - (start.slice(5) < birthday.slice(5) ? 1 : 0);
+  return age < ADULT_AGE ? age : undefined;
+}
+
+/** Ask for the full birth date: the worker may have been under 18 at the start, judging by the year alone */
+export function asksBirthDate(formData: SSOTInput): boolean {
+  if (formData.personal_details?.birth_date) return true;
+  const start = earliestEmploymentStart(formData);
+  const year = formData.personal_details?.birth_year;
+  return !!start && !!year && !birthYearError(formData) && Number(start.slice(0, 4)) - year <= ADULT_AGE;
 }
 
 /** Israeli ID number check digit (warning only) */

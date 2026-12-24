@@ -45,6 +45,7 @@ from .modules.aggregator import run_aggregator
 from .modules.salary_conversion import process_period_month_record
 from .modules.net_to_gross import status_credit_points
 from .modules.job_scope import run_job_scope, compute_pattern_scopes
+from .utils.age import worker_birthday
 from .utils.employment_breaks import is_near_year, reset_dates
 from .modules.seniority import (
     apply_employer_seniority_resets,
@@ -1153,6 +1154,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 birth_year=ssot.input.personal_details.birth_year if ssot.input.personal_details else None,
                 right_toggles=ssot.input.right_toggles,
                 employer_resets=ssot.seniority_totals.employer_seniority_resets if ssot.seniority_totals else None,
+                birthday=worker_birthday(ssot.input.personal_details.birth_year, ssot.input.personal_details.birth_date)
+                if ssot.input.personal_details else None,
             )
             ssot.rights_results.vacation = vacation_result
 

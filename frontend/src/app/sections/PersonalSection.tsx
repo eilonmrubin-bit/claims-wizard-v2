@@ -1,9 +1,10 @@
-import { Input, InputNumber, Radio, Row, Col, Select } from 'antd';
+import { Input, InputNumber, Radio, Row, Col, Select, Tag } from 'antd';
+import DateInput from '../../components/DateInput';
 import Field from '../../components/Field';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import type { EditorSectionProps } from '../types';
-import { birthYearError, birthYearRange, israeliIdWarning, parseInteger } from '../formValidation';
+import { asksBirthDate, birthYearError, birthYearRange, israeliIdWarning, minorAgeAtStart, parseInteger } from '../formValidation';
 import CreditPointsField, { PointsTableButton } from './CreditPointsField';
 
 export type PersonalSectionProps = Pick<
@@ -15,12 +16,22 @@ export type PersonalSectionProps = Pick<
 export default function PersonalSection({ formData, updateNestedField }: PersonalSectionProps) {
   const range = birthYearRange(formData);
   const yearError = birthYearError(formData);
+  const minorAge = minorAgeAtStart(formData);
   const idWarning = israeliIdWarning(formData.personal_details.id_number);
   // Gross-up data: only when a net wage was entered (user, 13.12.2026)
   const hasNet = (formData.salary_tiers || []).some((t) => t.net_or_gross === 'net');
   // A fixed 12% needs no tax data (user, 13.12.2026)
   const fixed12 = formData.personal_details?.net_to_gross_method === 'fixed_12';
   const pd = formData.personal_details;
+  // The year and the full date always agree: a date sets the year, another year clears the date
+  const setBirthYear = (year: number) => {
+    updateNestedField('personal_details', 'birth_year', year);
+    if (pd.birth_date && Number(pd.birth_date.slice(0, 4)) !== year) updateNestedField('personal_details', 'birth_date', null);
+  };
+  const setBirthDate = (iso: string) => {
+    updateNestedField('personal_details', 'birth_date', iso || null);
+    if (iso) updateNestedField('personal_details', 'birth_year', Number(iso.slice(0, 4)));
+  };
   return (
     <Row gutter={16} className="wrap-row">
       <Col span={6}>
@@ -33,7 +44,7 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
         >
           <InputNumber
             value={formData.personal_details.birth_year || null}
-            onChange={(v) => updateNestedField('personal_details', 'birth_year', typeof v === 'number' ? v : 0)}
+            onChange={(v) => setBirthYear(typeof v === 'number' ? v : 0)}
             precision={0}
             controls={false}
             parser={parseInteger}
@@ -42,6 +53,18 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
           />
         </Field>
       </Col>
+      {asksBirthDate(formData) && (
+        <Col span={6}>
+          <Field
+            label={<>
+              <HelpLabel text="תאריך לידה" help={fieldHelp.birthDate} />
+              {minorAge !== undefined && <Tag color="gold" style={{ marginInlineStart: 8 }}>גיל {minorAge} בתחילת העבודה</Tag>}
+            </>}
+          >
+            <DateInput value={pd.birth_date ?? ''} onChange={setBirthDate} style={{ width: '100%' }} />
+          </Field>
+        </Col>
+      )}
       <Col span={6}>
         <Field label="שם פרטי">
           <Input
