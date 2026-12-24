@@ -9,7 +9,8 @@ from fastapi import APIRouter, BackgroundTasks, Body, HTTPException
 
 from .. import __version__, case_folder, cases, updates
 from ..preferences import load_preferences, reset_preferences, save_preferences
-from ..reference import build_reference
+from ..reference import build_reference, holiday_dates
+from ..request_validation import MAX_SUPPORTED_YEAR, MIN_SUPPORTED_DATE
 
 router = APIRouter()
 
@@ -58,6 +59,14 @@ def post_open_cases_folder() -> dict:
 async def reference() -> dict[str, Any]:
     """Fixed values the calculator uses, for the in-app reference page."""
     return build_reference()
+
+
+@router.get("/reference/holidays")
+def get_holiday_dates(from_year: int, to_year: int) -> list[dict[str, Any]]:
+    """The paid holidays with their dates in these years, for marking the ones worked."""
+    if not MIN_SUPPORTED_DATE.year <= from_year <= to_year <= MAX_SUPPORTED_YEAR:
+        raise HTTPException(status_code=422, detail="השנים אינן תקינות.")
+    return holiday_dates(from_year, to_year)
 
 
 @router.get("/health")
