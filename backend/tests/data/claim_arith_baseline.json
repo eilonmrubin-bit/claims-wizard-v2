@@ -134,6 +134,10 @@
   "net_basis_text": 1,
   "net_with_basis": 1
  },
+ "claim_ot_wage.py": {
+  "_values": 3,
+  "gross_lines": 1
+ },
  "claim_periods.py": {
   "<module>": 2,
   "Timeline._scopes": 1,

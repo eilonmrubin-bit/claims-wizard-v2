@@ -597,9 +597,9 @@ class PeriodSections:
         runs: list[dict] = []
         for r in shown:
             if runs and runs[-1]["key"] == key(r) and tuple(runs[-1]["last"]) != tuple(r["month"]):
-                runs[-1]["last"] = r["month"]
+                runs[-1].update(last=r["month"], last_rec=r)
             elif not (runs and runs[-1]["key"] == key(r)):
-                runs.append({"key": key(r), "rec": r, "first": r["month"], "last": r["month"]})
+                runs.append({"key": key(r), "rec": r, "first": r["month"], "last": r["month"], "last_rec": r})
         return runs
 
     # A line of its own in a wage item, one level (SUB) or two levels (ITEM) below the item:

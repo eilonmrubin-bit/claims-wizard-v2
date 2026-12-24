@@ -1532,6 +1532,7 @@ class Builder(PeriodSections, FrameworkSections):
         all are claimed in full (125% / 150%), the hours whose regular pay was paid only the premium
         (25% / 50%), and the rest-day hours on lines of their own, so that every line checks out on
         a calculator. Replaces "התוספת החוקית עבור כל שעה נוספת... הינה X ₪"."""
+        from app.export.claim_ot_wage import list_gross
         from app.export.claim_salary import hourly_txt as money3
         c = self.c
         tiers = c.inp.get("salary_tiers") or []
@@ -1545,12 +1546,14 @@ class Builder(PeriodSections, FrameworkSections):
             t = ptext_all(p)
             m = re.search(r",? ?ו(?:כש)?התוספת החוקית עבור כל שעה נוספת שביצע \(וסה\"כ בממוצע (כ-[\d.,]+) שעות בשבוע\) "
                           r"(?:הינה|היא) .*$", t)
+            week = m.group(1) if m else None
             if m:
-                replace_span(p, m.start(), len(t), WC.overtime_a_week(m.group(1)))
+                replace_span(p, m.start(), len(t), WC.overtime_a_week(week))
             else:
                 m = re.search(r",? ?ו(?:כש)?התוספת החוקית עבור כל שעה נוספת שביצע (?:הינה|היא) .*$", t)
                 if m:
                     replace_span(p, m.start(), len(t), ".")
+            list_gross(self, p, week)  # a net wage: its gross values, as the net ones in the facts
         p = self.para_in(body, "משכך, זכאי התובע לתוספת שכר")
         if p is None:
             return

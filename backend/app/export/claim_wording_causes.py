@@ -79,6 +79,12 @@ def overtime_a_week(hours: str) -> str:
     return say(f". בממוצע, ביצע התובע {hours} שעות נוספות בשבוע.", f". בממוצע, ביצעתי {hours} שעות נוספות בשבוע.")
 
 
+def gross_hourly_lead(letter: str) -> str:
+    """The user's wording (24.12.2026), before the gross values of a net wage."""
+    return say(f"כמפורט בתחשיב התובע (נספח {letter} לעיל) עמד שכרו השעתי ברוטו של התובע, כדלהלן:",
+               f"כמפורט בתחשיב שערך עורך הדין שלי (נספח {letter} לעיל) עמד שכרי השעתי ברוטו, כדלהלן:")
+
+
 # ---------------------------------------------------------------- severance, pension, training fund
 def determining_wage(amount: str) -> str:
     return say(f"שכרו הקובע של התובע עמד על {amount} ₪.", f"שכרי הקובע עמד על {amount} ₪.")
