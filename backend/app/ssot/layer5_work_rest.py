@@ -178,6 +178,8 @@ class VacationYearData:
     age_at_year_start: int | None = None  # construction only
     age_55_split: bool = False  # construction: turned 55 this year
     is_55_plus: bool = False  # construction: entire year computed with 55+ table
+    youth_days: bool = False  # under 18: the Youth Labour Law §27 gave more days this year (§Under 18)
+    turned_18: date | None = None  # the day inside this year on which youth_days stop (split in seniority_parts)
     week_type_segments: list[VacationWeekTypeSegment] = field(default_factory=list)
     # Seniority changes inside the year: one part per seniority (empty = one seniority all year)
     seniority_parts: list[VacationSeniorityPart] = field(default_factory=list)
