@@ -3,7 +3,10 @@
 All thresholds are configurable per the skill requirement.
 """
 
+from __future__ import annotations
+
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
 
@@ -32,6 +35,16 @@ class OTConfig:
     night_start_hour: int = 22  # Start of night band
     night_end_hour: int = 6  # End of night band
     night_min_hours: Decimal = Decimal("2")  # Minimum hours in band to qualify
+
+    # A worker under 18 (SKILL §Under 18): the thresholds of every day before the 18th birthday
+    youth: OTConfig | None = None
+    adult_from: date | None = None
+
+    def on(self, day: date | None) -> OTConfig:
+        """The thresholds that apply on a day: the youth ones before the 18th birthday."""
+        if self.youth is None or self.adult_from is None or day is None or day >= self.adult_from:
+            return self
+        return self.youth
 
 
 # Default configuration

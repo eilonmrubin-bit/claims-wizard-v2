@@ -438,7 +438,7 @@ SSOT.shifts: List<{
 
   // ═══ Stage 4 — סף ═══
   threshold: decimal                     // 7.0 | 8.0 | 8.4
-  threshold_reason: string               // "5day" | "6day" | "eve_rest" | "night" | "eve_rest+night"
+  threshold_reason: string               // "5-day week" | "6-day week" | "eve of rest" | "night shift" | "eve of rest + night shift"; מתחת לגיל 18 נוסף " + under 18"
   eve_name: string                       // תצוגה בלבד: איזה ערב מנוחה ("ערב שבת", "ערב יום כיפור"); ריק אם אינו ערב מנוחה
 
   // ═══ Stage 5 — OT יומי ═══
@@ -489,7 +489,7 @@ SSOT.weeks: List<{
   // ═══ Stage 6 — OT שבועי ═══
   total_regular_hours: decimal           // סה"כ regular hours בשבוע (לפני weekly OT)
   weekly_ot_hours: decimal               // שעות שהפכו ל-OT שבועי
-  weekly_threshold: decimal              // תמיד 42
+  weekly_threshold: decimal              // 42; מתחת לגיל 18: 40 (לפי המשמרת האחרונה בשבוע)
 
   // ═══ Stage 7 — חלון מנוחה ═══
   rest_window_start: datetime?           // תחילת חלון 36h
@@ -1051,7 +1051,9 @@ pmr = SSOT.period_month_records[ep.id, (2024,4)]
     "threshold_6day": 8.0,
     "threshold_eve_rest": 7.0,
     "threshold_night": 7.0,
-    "tier1_max_hours": 2
+    "tier1_max_hours": 2,
+    "industry_overrides": { "halls": { "threshold_night": 6 } },
+    "youth": { "weekly_cap": 40, "threshold_5day": 8, "threshold_6day": 8, "threshold_eve_rest": 7, "threshold_night": 8 }
   },
   "full_time_hours_base": 182,
   "limitation_config": {

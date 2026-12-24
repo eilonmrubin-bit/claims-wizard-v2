@@ -65,6 +65,7 @@ export const translateThresholdReason = (reason: string): string => {
     'night_shift': 'משמרת לילה',
     'night shift': 'משמרת לילה',
     'night': 'משמרת לילה',
+    'under 18': 'עובד מתחת לגיל 18',
     'eve_of_rest_5day': 'ערב מנוחה (5 ימים)',
     'eve_rest+night': 'ערב מנוחה + לילה',
   };

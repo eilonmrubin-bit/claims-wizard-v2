@@ -6,7 +6,7 @@ from openpyxl.utils import get_column_letter
 
 from .claim_periods import REST_NAME as REST_DAY_NAME
 from .layout import (
-    OT_CLAIM_PARAM, OT_GLOBAL_LINE, ot_column_label, ot_full_hour,
+    OT_CLAIM_PARAM, OT_GLOBAL_LINE, OT_YOUTH_LINE, is_youth_shift, ot_column_label, ot_full_hour,
     INDUSTRY,
     A_NUM, A_RIGHT, F_BODY, FMT_DATE, FMT_INT, FMT_MONEY, FMT_MONTH, FMT_NUM2, FMT_FRAC, FMT_PCT, FMT_PCT0,
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
@@ -155,6 +155,8 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
         *(["ימי חג וערבי חג שעבד בהם מפורטים בעמודה האחרונה: בערב חג הסף היומי הוא 7 שעות, ועבודה בחג "
            "מתומחרת כעבודה ביום המנוחה."]
           if any(g["notes"] for g in groups.values()) else []),
+        *([OT_YOUTH_LINE] if any(is_youth_shift(sh) and (ctx.keep_expired or ctx.frac(*month_bounds(shift_month(sh))) > 0)
+                                 for sh in shifts) else []),
         *([OT_GLOBAL_LINE] if any_full else []),
     ], ctx.lim_line("general"))
     cols = [Col("month", "חודש", 14, FMT_MONTH, param=OT_CLAIM_PARAM),
