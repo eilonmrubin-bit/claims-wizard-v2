@@ -288,6 +288,11 @@ class PeriodSections:
             return 0.0, 0.0, False
         return float(f["hourly"]), float(f.get("unit_hours") or 0), not f.get("hourly_uniform", True)
 
+    def _month_basis(self, b) -> str:
+        """" (לפי 182 שעות)", 173 for a minor's monthly wage; empty when they vary in the period."""
+        hours = b.facts.get("month_hours", 182)
+        return f" (לפי {num(float(hours))} שעות)" if hours else ""
+
     def _net_values(self, b) -> str:
         """The period's daily and monthly net wage, each with its calculation in brackets
         (user, 21.12.2026), the same numbers as the net items of the wage step by step:
@@ -353,7 +358,7 @@ class PeriodSections:
             elif typ == "per_shift" and unit_h:
                 basis = f" (לפי {num(unit_h)} שעות למשמרת)"
             elif typ == "monthly":
-                basis = " (לפי 182 שעות)"
+                basis = self._month_basis(b)
             from app.export.claim_salary import E as _E  # the wage bold + underlined (user, 15.12.2026)
             extra = self._net_values(b) if net else ""
             items.append(f"{tl.lead(k)} – {_E(money(float(t.get('amount') or 0)) + ' ₪' + net)} {unit.get(typ, '')}{basis}"
@@ -377,7 +382,7 @@ class PeriodSections:
             if typ in ("daily", "per_shift") and unit_h:
                 unit = "עבודה" if typ == "daily" else "למשמרת"
                 vals.append(f"{W.DAILY} (לפי {num(unit_h)} שעות {unit}) על {E(pre(avg) + money(float(b.facts.get('day_value') or 0)) + ' ₪')} (ברוטו)")
-            vals.append(f"שכר יסוד חודשי (לפי 182 שעות) על {E(pre(avg) + money(float(b.facts.get('month_value') or 0)) + ' ₪')} (ברוטו)")
+            vals.append(f"שכר יסוד חודשי{self._month_basis(b)} על {E(pre(avg) + money(float(b.facts.get('month_value') or 0)) + ' ₪')} (ברוטו)")
             if vals[0].startswith("שכרו השעתי"):
                 vals[0] = vals[0].replace("שכרו השעתי (ברוטו) על ", "", 1) + " לשעה (ברוטו)"
             body = ", ".join(vals[:-1]) + " ו" + vals[-1]
@@ -629,7 +634,7 @@ class PeriodSections:
         (grossed up when net, raised to the minimum when below it), the hourly wage, then
         hours × hourly wage = the daily and the monthly wage."""
         from app.export.claim_salary import E, hourly_txt
-        from app.export.salary_sheet import MONTHLY_HOURS
+        from app.export.salary_sheet import month_hours
         typ = r.get("salary_input_type")
         unit = {"daily": "ליום", "hourly": "לשעה", "monthly": "לחודש", "per_shift": "למשמרת"}.get(typ, "")
         name = {"daily": "שכר יומי", "hourly": "שכר שעתי", "monthly": "שכר חודשי", "per_shift": "שכר למשמרת"}.get(typ, "שכר")
@@ -675,9 +680,9 @@ class PeriodSections:
                 steps.append(f"שכר שעתי: {money(eff)} ₪ ÷ {num(unit_h, 4)} שעות = {E(h + ' ₪')}")
         if day_h > 0 and (typ != "daily" or abs(day_h - unit_h) > 1e-6):
             steps.append(f"שכר יומי: {num(day_h, 4)} שעות * {h} ₪ = {E(money(float(r.get('salary_daily') or 0)) + ' ₪')}")
-        if typ != "monthly" or unit_h < MONTHLY_HOURS - 1e-6:
+        if typ != "monthly" or unit_h < month_hours(r) - 1e-6:
             what = "שכר יסוד חודשי" if typ != "monthly" else "שכר יסוד חודשי למשרה מלאה"
-            steps.append(f"{what}: {MONTHLY_HOURS} שעות * {h} ₪ = {E(money(float(r.get('salary_monthly') or 0)) + ' ₪')}")
+            steps.append(f"{what}: {num(month_hours(r), 4)} שעות * {h} ₪ = {E(money(float(r.get('salary_monthly') or 0)) + ' ₪')}")
         return net_steps, steps
 
     def gross_up_steps(self, r: dict, name: str, unit: str, fmt) -> tuple[list[str], list[str]]:
@@ -753,7 +758,7 @@ class PeriodSections:
         by tax brackets (the net values are in the periods list above); else None. calc=False:
         the values only, the calculation being in the appendix (user, 22.12.2026)."""
         from app.export.claim_salary import E, hourly_txt
-        from app.export.salary_sheet import MONTHLY_HOURS
+        from app.export.salary_sheet import month_hours
         low = bool(r.get("minimum_applied"))  # the gross-up fell below the minimum wage
         if (r.get("salary_input_net_or_gross") != "net" or (low and calc)
                 or r.get("net_to_gross_method") == "fixed_12" or not float(r.get("net_monthly_basis") or 0) > 0
@@ -793,9 +798,9 @@ class PeriodSections:
             vals.append(f"{E(money(float(r.get('salary_daily') or 0)) + ' ₪')} ברוטו ליום" + br(f"{num(day_h, 4)} שעות * {h} ₪"))
         elif typ == "daily":
             vals[1] = vals[1].replace(f"{money(gross)} ₪ ברוטו ליום", f"{E(money(gross) + ' ₪')} ברוטו ליום", 1)
-        if typ != "monthly" or unit_h < MONTHLY_HOURS - 1e-6:
+        if typ != "monthly" or unit_h < month_hours(r) - 1e-6:
             what = "שכר יסוד חודשי ברוטו" if typ != "monthly" else "שכר יסוד חודשי ברוטו למשרה מלאה"
-            vals.append(f"{E(money(float(r.get('salary_monthly') or 0)) + ' ₪')} {what}" + br(f"{MONTHLY_HOURS} שעות * {h} ₪"))
+            vals.append(f"{E(money(float(r.get('salary_monthly') or 0)) + ' ₪')} {what}" + br(f"{num(month_hours(r), 4)} שעות * {h} ₪"))
         if low:
             return f"{vals[0]}, ונוכח שכר המינימום: " + " / ".join(vals[1:])
         return " / ".join(vals)

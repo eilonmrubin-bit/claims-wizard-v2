@@ -325,7 +325,7 @@ export default function RightsTogglesSection({
             </label>
             {formData.right_toggles.meal_allowance?.enabled !== false && (
               <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginTop: 8 }}>
-                אש״ל מחושב לפי הלילות שהעובד לן באתר. את תקופות הלינה מגדירים כאן למטה.
+                אש״ל מחושב לפי הלילות שהעובד לן באתר. את תקופות הלינה מגדירים למעלה, בתיבה "לינה ונסיעות".
               </div>
             )}
           </div>

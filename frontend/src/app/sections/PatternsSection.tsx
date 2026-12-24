@@ -156,7 +156,8 @@ export default function PatternsSection({
                     </Col>
                     <Col span={3}>
                       <InputNumber
-                        value={dayType.count}
+                        aria-label={`${labels[dayType.type_id]}: ימים`}
+                            value={dayType.count}
                         onChange={(v) => updateDayType(pIndex, dtIndex, 'count', v || 0)}
                         min={0}
                         max={dayType.count_period === 'weekly' ? 7 : 31}
@@ -168,7 +169,8 @@ export default function PatternsSection({
                     </Col>
                     <Col span={3}>
                       <Select
-                        value={dayType.count_period}
+                        aria-label={`${labels[dayType.type_id]}: לשבוע או לחודש`}
+                            value={dayType.count_period}
                         onChange={(v) => updateDayType(pIndex, dtIndex, 'count_period', v as CountPeriod)}
                         style={{ width: '100%' }}
                         size="small"
@@ -180,11 +182,11 @@ export default function PatternsSection({
                     {levelCMode === 'duration' ? (
                       <Col span={4}>
                         <InputNumber
-                          value={dayType.hours}
+                          aria-label={`${labels[dayType.type_id]}: שעות ביום`}
+                            value={dayType.hours}
                           onChange={(v) => updateDayType(pIndex, dtIndex, 'hours', v || 0)}
                           min={0}
                           max={dayType.type_id === 'night' ? 12 : 14}
-                          precision={1}
                           step={0.5}
                           style={{ width: '100%' }}
                           addonAfter="שעות"
@@ -194,6 +196,7 @@ export default function PatternsSection({
                       <>
                         <Col span={3}>
                           <TimePicker
+                            aria-label={`${labels[dayType.type_id]}: שעת התחלה`}
                             value={dayType.shift_start ? dayjs(dayType.shift_start, 'HH:mm:ss') : null}
                             onChange={(d) => updateDayType(pIndex, dtIndex, 'shift_start', d ? d.format('HH:mm:ss') : '')}
                             format="HH:mm"
@@ -205,6 +208,7 @@ export default function PatternsSection({
                         <Col span={1} style={{ textAlign: 'center' }}>-</Col>
                         <Col span={3}>
                           <TimePicker
+                            aria-label={`${labels[dayType.type_id]}: שעת סיום`}
                             value={dayType.shift_end ? dayjs(dayType.shift_end, 'HH:mm:ss') : null}
                             onChange={(d) => updateDayType(pIndex, dtIndex, 'shift_end', d ? d.format('HH:mm:ss') : '')}
                             format="HH:mm"
@@ -218,7 +222,8 @@ export default function PatternsSection({
                     <Col span={5}>
                       <Tooltip title={BREAK_LAW_NOTE}>
                       <InputNumber
-                        value={dayType.break_minutes}
+                        aria-label={`${labels[dayType.type_id]}: הפסקה בדקות`}
+                            value={dayType.break_minutes}
                         onChange={(v) => updateDayType(pIndex, dtIndex, 'break_minutes', v || 0)}
                         min={0}
                         max={180}
@@ -296,6 +301,7 @@ export default function PatternsSection({
                         <span className="wp-row-repeats">
                           <span>חוזר</span>
                           <InputNumber
+                            aria-label={`שבוע ${wIndex + 1}: כמה פעמים הוא חוזר`}
                             value={week.repeats || 1}
                             onChange={(v) => updateWeekRepeats(pIndex, wIndex, v || 1)}
                             min={1}

@@ -69,6 +69,7 @@ import { hasQuestionnaire, openRedFlags, openYellowFlags } from './app/intake/in
 import QuestionnairePage from './app/intake/QuestionnairePage';
 import QuestionnairePanel from './app/intake/QuestionnairePanel';
 import AppSearch from './search/AppSearch';
+import { collapseIcon } from './app/collapseIcon';
 
 dayjs.locale('he');
 
@@ -221,8 +222,8 @@ function App() {
   }, [markDirty, setFormData]);
 
   // Form handlers, grouped by area (see src/app/use*.ts)
-  const lodgingHandlers = useLodgingHandlers({ formData, updateField });
   const patternHandlers = usePatternHandlers({ formData, updateField, copiedWeek, setCopiedWeek });
+  const lodgingHandlers = useLodgingHandlers({ formData, updateField, getDefaultSpan: patternHandlers.getDefaultSpan });
   const snapHandlers = useSnapHandlers({ formData, updateField, snapSelections, setSnapSelections });
   const listHandlers = useListHandlers({ formData, updateField, getDefaultSpan: patternHandlers.getDefaultSpan });
   const { withVacationUsedDays } = listHandlers;
@@ -264,7 +265,7 @@ function App() {
   };
 
   return (
-    <ConfigProvider direction="rtl" locale={heIL} theme={antdTheme} modal={{ centered: true, closable: { 'aria-label': 'סגור' } }}>
+    <ConfigProvider direction="rtl" locale={heIL} theme={antdTheme} modal={{ centered: true, closable: { 'aria-label': 'סגור' } }} collapse={{ expandIcon: collapseIcon }}>
       <AntdDarkVars motion={motionOn} />
       <div className="app-container">
         {/* Loading overlay */}

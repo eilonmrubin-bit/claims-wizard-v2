@@ -48,7 +48,7 @@ def _error(type_: str, message: str, **details: Any) -> dict[str, Any]:
 def _parse_date_field(value: Any, label: str, field_name: str, errors: list[dict]) -> date | None:
     """Parse an ISO date; append a Hebrew error and return None when missing or invalid."""
     if value is None or (isinstance(value, str) and not value.strip()):
-        errors.append(_error("missing_date", f"ב{label} חסר {field_name}."))
+        errors.append(_error("missing_date", f"ב{label} יש להזין {field_name}."))
         return None
     if not isinstance(value, str):
         errors.append(_error("invalid_date", f"ב{label} {field_name} אינו תקין."))
@@ -212,10 +212,10 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
         filing = None
     else:
         filing = _parse_date_field(raw_filing, "תאריך הגשת התביעה", "תאריך", errors)
-    # Re-word the filing-date messages: "תאריך הגשת התביעה: חסר תאריך" -> clearer wording
+    # Re-word the filing-date messages: "תאריך הגשת התביעה: יש להזין תאריך" -> clearer wording
     for e in errors:
         if e["type"] == "missing_date":
-            e["message"] = "חסר תאריך הגשת התביעה."
+            e["message"] = "יש להזין את תאריך הגשת התביעה."
         else:
             e["message"] = e["message"].replace("בתאריך הגשת התביעה תאריך", "תאריך הגשת התביעה")
     # The claim is filed after the work ended, never before (user decision 10.12.2026)
@@ -247,7 +247,7 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
                 if days is None or days <= 0:
                     errors.append(_error(
                         "missing_absence_divisor",
-                        f"במדרגת שכר {index} סומן ניכוי על ימי היעדרות, אבל חסר מספר הימים שהשכר החודשי מחולק בהם.",
+                        f"במדרגת שכר {index} סומן ניכוי על ימי היעדרות, אבל לא הוזן מספר הימים שהשכר החודשי מחולק בהם.",
                     ))
 
     lodging = data.get("lodging_input")

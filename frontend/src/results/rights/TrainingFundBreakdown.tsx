@@ -7,7 +7,7 @@ import {
 } from '@ant-design/icons';
 import type { TrainingFundMonthDetail, TrainingFundResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatMonth, moneyFormatter } from '../format';
-import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
+import { ClaimAmount, ClaimStatusIcon, RightClaimTag } from '../ClaimStatus';
 import { claimRowClass, findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { useRightScreen } from '../presentationContext';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
@@ -288,6 +288,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
             קרן השתלמות — {TRAINING_FUND_INDUSTRY_LABELS[trainingFund.industry] || trainingFund.industry}
           </span>
           <LegalSourceTip topic="training_fund" />
+          <RightClaimTag right="training_fund" />
           {titleTags}
         </Space>
       }
@@ -332,7 +333,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
         </Col>
         <Col span={6}>
           <Statistic
-            title="אחרי התיישנות"
+            title="שווי אחרי התיישנות"
             value={limitation?.claimable_amount ?? trainingFund.claim_before_deductions}
             formatter={moneyFormatter}
             suffix="₪"

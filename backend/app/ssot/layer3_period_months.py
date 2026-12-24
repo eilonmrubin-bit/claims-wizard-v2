@@ -73,10 +73,12 @@ class PeriodMonthRecord:
     # Display only (the results' calculation drawer): the hours the input was divided by,
     # the hours of a day's pay, how they were chosen ("full_day" | "longest_day" | "average" |
     # "average_paid" for daily / per-shift, "hourly_full_day" | "hourly_longest_day" for
-    # hourly, else the salary type) and the
+    # hourly, "monthly_youth" | "monthly_youth_18" for a minor's monthly wage divided by 173, the
+    # latter in the month of the 18th birthday; else the salary type) and the
     # pattern's day lengths [[net hours, number of days], ...] (daily / per-shift).
     salary_unit_hours: Decimal = Decimal("0")
     salary_day_hours: Decimal = Decimal("0")
+    salary_month_hours: Decimal = Decimal("182")  # hourly × these = salary_monthly
     salary_hours_basis: str = ""
     pattern_day_lengths: list = field(default_factory=list)
     # Monthly (global) salary pays for 182 × scope regular hours only: every overtime

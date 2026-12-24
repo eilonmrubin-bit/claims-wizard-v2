@@ -1,6 +1,6 @@
 import type { NetToGrossData } from './types';
 import type { GrossUpRowData } from './presentationTypes';
-import { formatNumber } from './format';
+import { formatNumber, monthSpan } from './format';
 
 /**
  * The net → gross gross-up for the results (user, 13.12.2026). Display only: the rows and every
@@ -29,9 +29,7 @@ export function grossUpRows(rows: GrossUpRowData[] | undefined): GrossUpRow[] {
   }));
 }
 
-const mm = (m: [number, number]) => `${String(m[1]).padStart(2, '0')}/${m[0]}`;
-export const spanText = (r: GrossUpRow) =>
-  (r.first[0] === r.last[0] && r.first[1] === r.last[1] ? mm(r.first) : `${mm(r.first)}–${mm(r.last)}`);
+export const spanText = (r: GrossUpRow) => monthSpan(r.first, r.last);
 
 const money = (x: number) => formatNumber(x, 2);
 const pct = (x: number, d = 2) => `${formatNumber(x * 100, d).replace(/\.?0+$/, '')}%`;

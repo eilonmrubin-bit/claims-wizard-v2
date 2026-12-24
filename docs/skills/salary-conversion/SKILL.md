@@ -17,7 +17,7 @@ description: |
 3. **Minimum wage comparison (user decision 08.12.2026, Step 2):** monthly input → monthly minimum × job scope. Hourly, daily and per-shift input → per hour, against the hourly minimum.
 4. **Net → Gross is a gross-up per month, never a fixed coefficient** (user decision 13.12.2026, replacing the former ×1.12). The gross is the wage that leaves exactly the net after that month's compulsory deductions. The rules are in net-to-gross/SKILL.md.
 5. **Never invent minimum wage values.** Use the historical table. If a date is not covered, ASK.
-6. **salary_monthly = hourly × full_time_hours_base (182).** Monthly salary is ALWAYS hourly × 182. It does NOT vary by actual hours worked in a given month. The adjustment for actual hours is done via job_scope (היקף משרה), not via salary_monthly.
+6. **salary_monthly = hourly × full_time_hours_base (182).** Monthly salary is ALWAYS hourly × 182 (one exception: a minor's monthly wage, "A minor's monthly wage" below). It does NOT vary by actual hours worked in a given month. The adjustment for actual hours is done via job_scope (היקף משרה), not via salary_monthly.
 
 ---
 
@@ -116,6 +116,8 @@ else:
 
 **Youth minimum (user decision 17.12.2026):** a worker under 18 gets the youth minimum (תקנות שכר מינימום (נוער עובד וחניכים), התשמ"ח-1987, regs 4-6): under 16 = 70%, age 16 = 75%, age 17 = 83% of the monthly minimum. Full time = 40 weekly hours, so the youth hourly minimum = youth monthly ÷ 173, and a monthly wage is compared to youth monthly × min(1, scope × 182 ÷ 173). The birthday is `utils/age.worker_birthday`: `birth_date` when entered, else 1 January of `birth_year` (the worker-favourable reading). The new share applies from the birthday itself ("מלאו לו"); from the 18th birthday the regular minimum. **Month of a birthday that changes the share (24.12.2026):** each part of the month has the minimum of its age, by the calendar days the period covers (Kol Zchut, "תשלום שכר לבני נוער": "ישולם לו שכר באופן יחסי לפי גילו בכל אחד מחלקי החודש"). In each part the higher of the wage paid and its minimum; the parts are averaged by days → `effective_amount`, `minimum_gap`; `minimum_wage_value` is then the wage due for the month, and `minimum_youth_parts` holds the parts. An industry minimum that is higher still wins. `minimum_source` = "youth", `minimum_youth_factor` = the share. Apprentices (חניך, 60%) are not modelled.
 
+**A minor's monthly wage (24.12.2026):** a minor's full time is 40 weekly hours, 173 a month (youth regs 5א, 6; Youth Labour Law §20), so his monthly wage pays for `paid_hours = min(182 × pattern_scope, 173)` hours, whether it is below or above the minimum. Hours beyond 40 a week are overtime (overtime-calculation/SKILL.md) and are not in the wage. `hourly = effective ÷ paid_hours`, so a wage raised to the youth minimum gives exactly the youth hourly minimum. `salary_monthly = effective ÷ pattern_scope`, as for an adult: the base of pension and severance (× job scope) stays the wage itself. `salary_month_hours = salary_monthly ÷ salary_hourly` (182 for every other record), `salary_hours_basis` = "monthly_youth". In the month of the 18th birthday the days before it are divided by 173 and the rest by 182, averaged by days ("monthly_youth_18", `salary_unit_hours` = effective ÷ hourly). Hourly, daily and per-shift wages are not affected.
+
 Why daily and per-shift go per hour: the hourly minimum is compared with the hourly wage the claim is built on. A 12-hour shift paid 300 ₪ in a 5-day week = 300 ÷ 8.4 = 35.71 ₪/h (≥ 34.32, no completion; user decision 20.12.2026). Global: the other 3.6 h are claimed in full at 125%/150%; not global: their premium only. A monthly salary pays for the month at the job scope, so it is compared to the monthly minimum × scope.
 
 ---
@@ -213,7 +215,7 @@ monthly = hourly × full_time_hours_base            // 182
 ### From Monthly (חודשי):
 
 ```
-hourly = effective / full_time_hours_base           // 182, NOT actual monthly hours
+hourly = effective / full_time_hours_base           // 182 (× pattern_scope), NOT actual monthly hours; a minor: 173 at most
 monthly = effective
 daily = hourly × pattern_avg_hours_per_day
 ```

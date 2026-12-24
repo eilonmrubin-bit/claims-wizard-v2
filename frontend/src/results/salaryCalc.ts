@@ -21,6 +21,9 @@ const averageExplained = (lengths: [number, number][], total: number): string =>
   return `(${parts.join(' + ')}) ÷ ${daysWord(total)}`;
 };
 
+/** A minor's monthly wage divided by 173 hours (salary_hours_basis "monthly_youth") */
+const YOUTH_MONTH = 'משרה מלאה של עובד שטרם מלאו לו 18 שנה היא 40 שעות בשבוע, שהן 173 שעות בחודש';
+
 export function salaryCalcSteps(r: PeriodMonthRecord, f?: SalaryRecordFactsData): string[] {
   const type = r.salary_input_type;
   const net = r.salary_input_net_or_gross === 'net';
@@ -31,6 +34,8 @@ export function salaryCalcSteps(r: PeriodMonthRecord, f?: SalaryRecordFactsData)
   const lengths = r.pattern_day_lengths ?? [];
   const daysTotal = f?.pattern_days ?? 0;
   const MONTHLY_HOURS = f?.full_time_hours ?? 0;
+  // hourly × these = the monthly wage: 182, fewer for a minor's monthly wage (SSOT salary_month_hours)
+  const monthHours = r.salary_month_hours ?? MONTHLY_HOURS;
 
   steps.push(`השכר שהוזן: ${formatCurrency(r.salary_input_amount)} ${net ? 'נטו ' : ''}${unit}.`);
   if (net && f?.net_as_gross) {
@@ -80,6 +85,10 @@ export function salaryCalcSteps(r: PeriodMonthRecord, f?: SalaryRecordFactsData)
       const how = lengths.length > 1 && type === 'daily' ? `: ${averageExplained(lengths, daysTotal)} = ${hrs(unitHours)} שעות ביום` : `: ${hrs(unitHours)} שעות ${what}`;
       steps.push(`${why}${how}.`);
     }
+  } else if (r.salary_hours_basis === 'monthly_youth') {
+    steps.push(`${YOUTH_MONTH}, ולכן השכר מחולק ב-${hrs(unitHours)} שעות.`);
+  } else if (r.salary_hours_basis === 'monthly_youth_18') {
+    steps.push(`${YOUTH_MONTH}, ומגיל 18 היא ${MONTHLY_HOURS} שעות. בחודש זה מלאו לתובע 18 שנה, ולכן השכר מחולק לפי ימים, ב-${hrs(unitHours)} שעות.`);
   } else if (type === 'monthly') {
     const scope = f?.monthly_scope ?? 1;
     steps.push(scope < 0.9995
@@ -120,6 +129,6 @@ export function salaryCalcSteps(r: PeriodMonthRecord, f?: SalaryRecordFactsData)
   if (dayHours > 0) {
     steps.push(`שכר יומי: ${formatCurrency(r.salary_hourly)} × ${hrs(dayHours)} שעות = ${formatCurrency(r.salary_daily)}.`);
   }
-  steps.push(`שכר חודשי למשרה מלאה: ${formatCurrency(r.salary_hourly)} × ${MONTHLY_HOURS} שעות = ${formatCurrency(r.salary_monthly)}.`);
+  steps.push(`שכר חודשי למשרה מלאה: ${formatCurrency(r.salary_hourly)} × ${hrs(monthHours)} שעות = ${formatCurrency(r.salary_monthly)}.`);
   return steps;
 }

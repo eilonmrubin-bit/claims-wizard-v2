@@ -3,7 +3,7 @@ import { FieldTimeOutlined } from '@ant-design/icons';
 import { ResultTable as Table } from './ResultTable';
 import type { MonthlyHoursAverage, MonthlyHoursRow } from './types';
 import { formatMonth, formatNumber } from './format';
-import { weightText } from './monthlyHours';
+import { monthsNumber, weightText } from './monthlyHours';
 
 // ============================================================================
 // ממוצע שעות חודשי — the averages the claim states, and how they were computed
@@ -26,12 +26,10 @@ export const MonthlyHoursCard: React.FC<{ monthlyHours?: MonthlyHoursAverage }> 
       title: 'משקל החודש',
       key: 'weight',
       render: (_: unknown, r: MonthlyHoursRow) => (
-        <span className="ltr-number">
-          {/* a full month says so; only a partial month shows its weight (user, 16.12.2026) */}
-          {r.weight < 0.999999
-            ? `${weightText(r)} = ${formatNumber(r.weight, 3)}`
-            : <span style={{ color: 'var(--c-text-2)' }}>חודש מלא</span>}
-        </span>
+        // a full month says so; only a partial month shows its weight (user, 16.12.2026)
+        r.weight < 0.999999
+          ? <span className="ltr-number">{`${weightText(r)} = ${formatNumber(r.weight, 3)}`}</span>
+          : <span style={{ color: 'var(--c-text-2)' }}>חודש מלא</span>
       ),
     },
     { title: 'שעות רגילות', key: 'regular', render: (_: unknown, r: MonthlyHoursRow) => hours(r.regular_hours) },
@@ -41,7 +39,7 @@ export const MonthlyHoursCard: React.FC<{ monthlyHours?: MonthlyHoursAverage }> 
 
   const line = (label: string, calc: string, result: number) => (
     <div style={{ marginBottom: 6 }}>
-      <b>{label}:</b> <span className="ltr-number">{calc} = <b>{formatNumber(result)}</b></span>
+      <b>{label}:</b> {calc} = <b>{hours(result)}</b>
     </div>
   );
 
@@ -60,12 +58,12 @@ export const MonthlyHoursCard: React.FC<{ monthlyHours?: MonthlyHoursAverage }> 
         {partial && ' חודש מלא נספר כחודש אחד. חודש שבו העובד הועסק רק בחלק מהימים נספר לפי החלק שבו הועסק: ימי העסקה בחודש ÷ ימים בחודש.'}
         {cut && ' בחודש שרק חלקו בתקופת התביעה, השעות הן של החלק שבתוכה, והמשקל מוכפל באותו חלק.'}
       </div>
-      {line('שעות חודשיות', `${formatNumber(mh.total_hours)} שעות ÷ ${formatNumber(mh.weight_total, 3)} חודשים`, mh.avg_total_hours)}
-      {line('מתוכן שעות רגילות', `${formatNumber(mh.regular_hours)} שעות ÷ ${formatNumber(mh.weight_total, 3)} חודשים`, mh.avg_regular_hours)}
+      {line('שעות חודשיות', `${formatNumber(mh.total_hours)} שעות ÷ ${monthsNumber(mh.weight_total)} חודשים`, mh.avg_total_hours)}
+      {line('מתוכן שעות רגילות', `${formatNumber(mh.regular_hours)} שעות ÷ ${monthsNumber(mh.weight_total)} חודשים`, mh.avg_regular_hours)}
       {mh.ot_weight_total > 0 &&
         line(
           'שעות נוספות בחודש',
-          `${formatNumber(mh.ot_hours)} שעות ÷ ${formatNumber(mh.ot_weight_total, 3)} חודשים שבהם היו שעות נוספות`,
+          `${formatNumber(mh.ot_hours)} שעות ÷ ${monthsNumber(mh.ot_weight_total)} חודשים שבהם היו שעות נוספות`,
           mh.avg_ot_hours,
         )}
       <Collapse
