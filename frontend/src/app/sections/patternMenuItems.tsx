@@ -22,7 +22,7 @@ export function patternMenu(pattern: {
       { key: 'pattern-paste', label: 'הדבק כדפוס חדש', icon: <SnippetsOutlined />, disabled: !pattern.canPaste },
       { key: 'pattern-replace', label: 'החלף בדפוס שהועתק', icon: <SwapOutlined />, disabled: !pattern.canPaste },
       { type: 'divider', key: 'pattern-line-1' },
-      { key: 'pattern-break', label: 'הוסף הפסקה', icon: <PauseCircleOutlined /> },
+      { key: 'pattern-break', label: 'הוסף הפסקת עבודה', icon: <PauseCircleOutlined /> },
       { type: 'divider', key: 'pattern-line-2' },
       { key: 'pattern-delete', label: 'מחק דפוס', icon: <DeleteOutlined />, danger: true },
     ],

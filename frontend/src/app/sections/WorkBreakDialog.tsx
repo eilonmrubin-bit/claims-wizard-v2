@@ -1,4 +1,4 @@
-/** "הוסף הפסקה": the break's dates, and what it changes in the form (app/workBreak.ts). */
+/** "הוסף הפסקת עבודה": the break's dates, and what it changes in the form (app/workBreak.ts). */
 import { useState } from 'react';
 import { Button, Col, Modal, Row } from 'antd';
 import { PauseCircleOutlined } from '@ant-design/icons';
@@ -11,7 +11,7 @@ import { planWorkBreak } from '../workBreak';
 import type { WorkBreakPlan } from '../workBreak';
 import type { SSOTInput } from '../../types';
 
-const TITLE = 'הוסף הפסקה';
+const TITLE = 'הוסף הפסקת עבודה';
 
 export function WorkBreakDialog({ formData, onApply, onClose }: {
   formData: SSOTInput;

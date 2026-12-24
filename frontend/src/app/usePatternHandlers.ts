@@ -6,7 +6,7 @@ import { displayIso, firstUncoveredRange } from './formValidation';
 import { getPatternClip, setPatternClip } from './patternClipboard';
 import { deepClone } from '../components/weekPanel/weekUtils';
 import { cycleFromWeek, enteredWeek, statisticsFromWeeks } from './patternConvert';
-import type { UpdateField, CopiedWeek } from './types';
+import type { DefaultSpan, UpdateField, CopiedWeek } from './types';
 import type { SSOTInput, WorkPattern, PatternType, DayTypeInput, PatternLevelC, CountPeriod, NightPlacement, PerDayShifts, ShiftInputMode, WeekPattern } from '../types';
 
 export function usePatternHandlers({ formData, updateField, copiedWeek, setCopiedWeek }: {
@@ -27,13 +27,14 @@ export function usePatternHandlers({ formData, updateField, copiedWeek, setCopie
   });
 
   // Work patterns handlers
-  // The first pattern/tier defaults to the whole employment span (first start → last end)
-  const getDefaultSpan = (existingCount: number): { start: string; end: string } => {
+  // The first pattern/tier defaults to the whole employment span (first start → last end), and follows it
+  const getDefaultSpan = (existingCount: number): DefaultSpan => {
     const periods = formData.employment_periods.filter(p => p.start && p.end);
     if (existingCount > 0 || periods.length === 0) return { start: '', end: '' };
     return {
       start: periods.map(p => p.start).sort()[0],
       end: periods.map(p => p.end).sort().slice(-1)[0],
+      snap_ids: periods.map(p => p.id),
     };
   };
 
@@ -85,8 +86,8 @@ export function usePatternHandlers({ formData, updateField, copiedWeek, setCopie
   const replacePattern = (index: number) => {
     const clip = getPatternClip();
     if (!clip) return;
-    const { id, start, end } = formData.work_patterns[index];
-    updateField('work_patterns', formData.work_patterns.map((p, i) => (i === index ? { ...deepClone(clip), id, start, end } : p)));
+    const { id, start, end, snap_ids } = formData.work_patterns[index];
+    updateField('work_patterns', formData.work_patterns.map((p, i) => (i === index ? { ...deepClone(clip), id, start, end, snap_ids } : p)));
     message.success(`הימים והשעות בדפוס עבודה ${index + 1} הוחלפו. התאריכים שלו לא השתנו.`);
   };
 

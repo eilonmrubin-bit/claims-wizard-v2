@@ -225,7 +225,7 @@ Each period card contains:
 
 **Row 1 — תאריכים:**
 - DatePicker start / end.
-- [SNAP] dropdown: snap to any employment period or work pattern (fills dates automatically).
+- [SNAP] dropdown: snap to any employment period or work pattern (fills the dates and keeps them attached: they follow the source until another date is typed, user 24.12.2026).
 
 **Row 2 — דפוס לינה (Radio):**
 - שבועי | חודשי | ללא לינה

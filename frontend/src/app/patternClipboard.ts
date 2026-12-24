@@ -6,13 +6,13 @@ import { useSyncExternalStore } from 'react';
 import { deepClone } from '../components/weekPanel/weekUtils';
 import type { WorkPattern } from '../types';
 
-export type PatternClip = Omit<WorkPattern, 'id' | 'start' | 'end'>;
+export type PatternClip = Omit<WorkPattern, 'id' | 'start' | 'end' | 'snap_ids'>;
 
 let clip: PatternClip | null = null;
 const listeners = new Set<() => void>();
 
 export function setPatternClip(pattern: WorkPattern) {
-  const { id: _id, start: _start, end: _end, ...content } = deepClone(pattern);
+  const { id: _id, start: _start, end: _end, snap_ids: _snap, ...content } = deepClone(pattern);
   clip = content;
   listeners.forEach((l) => l());
 }

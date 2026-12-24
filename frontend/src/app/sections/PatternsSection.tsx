@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { InputNumber, Button, Select, TimePicker, Radio, Card, Divider, Row, Col, Tooltip, Popover } from 'antd';
+import { InputNumber, Button, Select, TimePicker, Radio, Card, Divider, Row, Col, Tooltip } from 'antd';
 import Field from '../../components/Field';
-import { PlusOutlined, PushpinOutlined, SnippetsOutlined } from '@ant-design/icons';
+import { PlusOutlined, SnippetsOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { BREAK_LAW_NOTE } from '../constants';
 import type { EditorSectionProps } from '../types';
+import SnapButton from './SnapButton';
 import DateInput from '../../components/DateInput';
 import { endBeforeStartError } from '../formValidation';
 import { weekUsesDefaults } from '../helpers';
@@ -42,9 +43,7 @@ export type PatternsSectionProps = Pick<
   | 'copyWeek'
   | 'pasteWeek'
   | 'addCycleWeek'
-  | 'snapWorkPatternToMultiple'
-  | 'snapWorkPatternToAll'
-  | 'renderSnapContent'
+  | 'snapWorkPattern'
 >;
 
 export default function PatternsSection({
@@ -68,9 +67,7 @@ export default function PatternsSection({
   copyWeek,
   pasteWeek,
   addCycleWeek,
-  snapWorkPatternToMultiple,
-  snapWorkPatternToAll,
-  renderSnapContent,
+  snapWorkPattern,
 }: PatternsSectionProps) {
   const addGuarded = useClickGuard(addWorkPattern);
   const addWeekGuarded = useClickGuard(addCycleWeek);
@@ -127,23 +124,7 @@ export default function PatternsSection({
               </Field>
             </Col>
             <Col span={2} className="field-aside">
-              <Popover
-                content={renderSnapContent(
-                  pattern.id,
-                  (indices) => snapWorkPatternToMultiple(pIndex, indices),
-                  () => snapWorkPatternToAll(pIndex)
-                )}
-                trigger="click"
-                placement="bottomRight"
-              >
-                <Tooltip title="לחיצה מעתיקה לכאן את התאריכים של תקופת העסקה אחת או יותר.">
-                  <Button
-                    type="default"
-                    size="small"
-                    icon={<PushpinOutlined />} aria-label="העתקת תאריכים מתקופת העסקה"
-                  />
-                </Tooltip>
-              </Popover>
+              <SnapButton formData={formData} item={pattern} onSnap={(ids) => snapWorkPattern(pIndex, ids)} />
             </Col>
           </Row>
 

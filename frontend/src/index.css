@@ -2046,7 +2046,7 @@ html.theme-switching *::after {
   align-items: center;
   gap: 2px 4px;
   min-height: 20px;
-  margin-bottom: 4px;
+  margin-bottom: 10px;
 }
 
 .wp-tag {
@@ -2405,6 +2405,30 @@ html[data-theme='dark'] .ant-message {
 
 .field-aside .ant-btn-sm {
   height: 24px;
+}
+
+/* Pin next to the dates (app/sections/SnapButton.tsx): filled and gold while they are attached */
+.snap-pin.is-on.ant-btn {
+  color: var(--c-accent) !important;
+  border-color: var(--c-accent) !important;
+  background: var(--c-accent-bg) !important;
+}
+
+.snap-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 260px;
+  max-width: 320px;
+}
+
+.snap-title {
+  font-weight: 700;
+}
+
+.snap-status {
+  color: var(--c-text-2);
 }
 
 /* ============================================================================

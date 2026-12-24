@@ -66,4 +66,16 @@ describe('planWorkBreak', () => {
     }
     expect(planWorkBreak(form({ employment_periods: [] }), '2020-03-01', '2020-05-31')).toHaveProperty('error');
   });
+
+  it('attached dates: each part follows its own side, and the salary tier stays whole and follows both', () => {
+    const p = plan(form({
+      work_patterns: [{ ...pattern('p1', '2019-01-01', '2021-12-31'), snap_ids: ['e1'] }],
+      salary_tiers: [{ id: 's1', start: '2019-01-01', end: '2021-12-31', amount: '45', type: 'hourly', net_or_gross: 'gross', snap_ids: ['e1'] }],
+      lodging_input: { periods: [{ id: 'l1', start: '2019-01-01', end: '2021-12-31', snap_to: 'work_pattern', snap_ref_id: 'p1', pattern_type: 'weekly', cycle_weeks: 1, visit_groups: [] }] },
+    }), '2020-03-01', '2020-05-31');
+    const [e1, e2] = p.employment_periods.map((e) => e.id);
+    expect(p.work_patterns.map((w) => w.snap_ids)).toEqual([[e1], [e2]]);
+    expect(p.lodging_periods!.map((l) => l.snap_ref_id)).toEqual(p.work_patterns.map((w) => w.id));
+    expect(p.salary_tiers).toMatchObject([{ start: '2019-01-01', end: '2021-12-31', snap_ids: [e1, e2] }]);
+  });
 });

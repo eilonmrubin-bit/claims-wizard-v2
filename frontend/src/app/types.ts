@@ -37,3 +37,6 @@ export type EditorSectionProps = {
   jsonError: string | null;
   loading: boolean;
 } & LodgingHandlers & PatternHandlers & SnapHandlers & ListHandlers & Calculation & JsonTabHandlers;
+
+/** Dates offered to a first pattern, tier or lodging period, and the employment periods they come from */
+export interface DefaultSpan { start: string; end: string; snap_ids?: string[] }

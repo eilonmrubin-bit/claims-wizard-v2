@@ -1,5 +1,5 @@
 import { generateId } from './helpers';
-import type { UpdateField } from './types';
+import type { DefaultSpan, UpdateField } from './types';
 import type { WorkBreakPlan } from './workBreak';
 import type { SSOTInput, EmploymentPeriod, SalaryTier } from '../types';
 import type { VacationUsedDaysValue } from '../utils/vacationUsedDays';
@@ -7,7 +7,7 @@ import type { VacationUsedDaysValue } from '../utils/vacationUsedDays';
 export function useListHandlers({ formData, updateField, getDefaultSpan }: {
   formData: SSOTInput;
   updateField: UpdateField;
-  getDefaultSpan: (existingCount: number) => { start: string; end: string };
+  getDefaultSpan: (existingCount: number) => DefaultSpan;
 }) {
   // Employment periods handlers
   const addEmploymentPeriod = () => {
@@ -34,6 +34,7 @@ export function useListHandlers({ formData, updateField, getDefaultSpan }: {
   const applyWorkBreak = (plan: WorkBreakPlan) => {
     updateField('employment_periods', plan.employment_periods);
     updateField('work_patterns', plan.work_patterns);
+    updateField('salary_tiers', plan.salary_tiers);
     if (plan.lodging_periods) updateField('lodging_input', plan.lodging_periods.length ? { periods: plan.lodging_periods } : null);
   };
 

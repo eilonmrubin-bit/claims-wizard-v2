@@ -132,6 +132,8 @@ export interface WorkPattern {
   id: string;
   start: string;
   end: string;
+  /** Employment periods these dates follow (app/snapDates.ts). Form only: the calculation reads the dates */
+  snap_ids?: string[];
   pattern_type?: PatternType;     // default 'weekly_simple'
   work_days: number[];            // 0=Sunday..6=Saturday
   default_shifts: TimeRange[];
@@ -149,6 +151,8 @@ export interface SalaryTier {
   id: string;
   start: string;
   end: string;
+  /** Employment periods these dates follow (app/snapDates.ts). Form only: the calculation reads the dates */
+  snap_ids?: string[];
   amount: string;
   type: 'hourly' | 'daily' | 'monthly' | 'per_shift';
   net_or_gross: 'net' | 'gross';
