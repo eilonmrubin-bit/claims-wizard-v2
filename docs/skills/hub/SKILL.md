@@ -98,7 +98,7 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 ## קוד
 
 - `backend/app/hub/`: `paths.py`, `shared_settings.py`, `access.py`, `library.py`, `text_extract.py`, `lawpalace.py`, `defendants.py`, `api.py`. `launcher.py` יוצר את `office.json` ומפעיל עדכון מאגר אחרי שהשרת עלה.
-- `frontend/src/hub/`: `api.ts`, `LibrarySearchDialog.tsx` (מסך הבית › חיפוש במאגר), `OfficeSettings.tsx`, `LibrarySettings.tsx` (הגדרות › משרד / מאגר).
+- `frontend/src/hub/`: `api.ts`, `LibrarySearchDialog.tsx` (מסך הבית › חיפוש במאגר), `OfficeSettings.tsx`, `LibrarySettings.tsx` (הגדרות › משרד / מאגר מקומי).
 - בדיקות: `backend/tests/test_hub.py`, `backend/tests/test_hub_access.py`, `backend/tests/test_hub_lawpalace.py`, `backend/tests/test_calc_isolation.py` (החישוב והייצוא לא מייבאים את השער); קבצים לדוגמה (doc, pdf) ב-`backend/tests/data/hub/`.
 
 ## היכל המשפט (`app/hub/lawpalace.py`)
@@ -132,7 +132,7 @@ description: The hub (שער הכלים) of the Claims Wizard (אשף התביע
 
 ## תיקיית הלקוח בדרייב (`app/drive_clients.py`, המשתמש 22.12.2026)
 
-המשרד מחזיק בדרייב תיקייה לכל לקוח, באותה תיקייה שממנה נקלטים השאלונים (`questionnaire_inbox.get_path()`, הגדרות › מאגר › תיקיית השאלונים):
+המשרד מחזיק בדרייב תיקייה לכל לקוח, באותה תיקייה שממנה נקלטים השאלונים (`questionnaire_inbox.get_path()`, הגדרות › מאגר מקומי › תיקיית השאלונים):
 
 ```
 <תיקיית השאלונים>\<לקוח>\
