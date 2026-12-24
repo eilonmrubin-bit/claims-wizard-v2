@@ -270,6 +270,14 @@ def _night_case(start: str, end: str, **kw) -> dict:
     return c
 
 
+def _night_break_case(shift: tuple[str, str], brk: tuple[str, str], **kw) -> dict:
+    """_period_case with one shift a day and one break, both as clock times."""
+    c = _period_case("2023-01-01", "2024-06-30", **kw)
+    c["work_patterns"][0]["default_shifts"] = [{"start_time": f"{shift[0]}:00", "end_time": f"{shift[1]}:00"}]
+    c["work_patterns"][0]["default_breaks"] = [{"start_time": f"{brk[0]}:00", "end_time": f"{brk[1]}:00"}]
+    return c
+
+
 def _short_pattern_case(start: str, end: str, own_day: bool = False, **kw) -> dict:
     """Half-time (21 weekly hours, 3,500 a month) from 1.1.2024; from `start` to `end`, the end of the
     employment, the same hours an hour later (a second pattern)."""
@@ -473,4 +481,14 @@ REGRESSION_CASES: list[dict] = [
                             {"id": "ep1", "start": "2021-07-01", "end": "2024-12-31"}]},
     {**_net_case("2021-03-01", "2024-06-30", name="net wage grossed up, fictitious payslips"),
      "claim_document": {"plaintiff_gender": "male", "defendant_gender": "female", "payslips": "fictitious"}},
+    # 24.12.2026: a break after midnight was placed on the day the shift started, outside the shift,
+    # and was never subtracted. Neighbours: every wage type, a break before / across midnight, a
+    # break late in the night, a shift that starts after midnight, industries
+    *(_night_break_case(("18:00", "06:30"), ("00:00", "00:30"), wage=w, wage_type=t, name=f"break after midnight, {t}")
+      for t, w in (("monthly", 9000), ("hourly", 45), ("daily", 450), ("per_shift", 450))),
+    *(_night_break_case(shift, brk, wage=9000, name=f"night break {brk[0]} in {shift[0]}-{shift[1]}")
+      for shift, brk in ((("18:00", "06:30"), ("22:00", "22:30")), (("18:00", "06:30"), ("23:45", "00:15")),
+                         (("22:00", "07:00"), ("02:15", "02:45")), (("00:30", "10:00"), ("05:00", "05:30")))),
+    *(_night_break_case(("19:00", "07:00"), ("00:45", "01:15"), wage=9000, industry=ind,
+                        name=f"break after midnight, {ind}") for ind in ("construction", "cleaning", "halls")),
 ]
