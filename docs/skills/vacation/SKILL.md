@@ -33,6 +33,7 @@ For each calendar year Y covered by employment:
   2. Determine week_type distribution for year Y (see §Week Type)
   3. Look up base_days per week type using seniority_years_at_year_start
      Construction only: if worker turns 55 during year Y → split year at birthday
+     Under 18: at least 16 / 14 work days, until the 18th birthday (§Under 18)
   4. weighted_base_days = Σ (weight × base_days_for_type)
   5. threshold = 200 if employed Jan 1 – Dec 31 (a break inside = unpaid leave) else 240,
      × (6 − five_day_share) / 6 (§Five-Day Week)
@@ -183,6 +184,19 @@ weighted_base_days = (days_A/total_days) × base_days_under55
 Why: the construction, cleaning and agriculture tables were written under the old law (14 calendar days in the first years = 12/10 work days). Amendment in force from 01.01.2017 raised years 1–5 to 16 calendar days = 14/12 work days. The industry orders were not updated, and חוק חופשה שנתית is protective (חוק מגן), so the higher value wins. Sources: https://protocol.co.il/number-vacation-days/ ; https://www.kolzchut.org.il/he/חופשה_שנתית_לעובדי_בניין_ושיפוצים
 
 Examples (5-day week): construction years 1–2 → max(10, 12) = 12; cleaning seniority 3 → max(11, 12) = 12; agriculture years 1–3 in a 6-day week → max(12, 14) = 14. Higher industry values (e.g. cleaning 9+ → 23) stay.
+
+---
+
+## §Under 18
+
+**נער עובד** (המשתמש אישר 24.12.2026, אחרי אימות בנבו): סעיף 27(א) לחוק עבודת הנוער, התשי"ג-1953: לגבי נער קוראים בסעיף 3(א) לחוק חופשה שנתית "18 יום" במקום "14 יום". נוסח הסעיף לא תוקן כשסעיף 3(א) עלה ל-16 ימים, והוא עדיין בתוקף.
+
+- 18 ימים קלנדריים = **16 ימי עבודה** בשבוע של 6 ימים, **14** בשבוע של 5 ימים (אותו תרגום כמו שנה 6 בטבלת החוק).
+- זו רצפה: `max(ימי הטבלה הענפית, ימי החוק לפי הוותק, 16 / 14)`, בכל הענפים. צו ענפי נמוך אינו גובר על החוק.
+- חל עד יום ההולדת ה-18 ולא מעבר לו (סע"ש 37409-07-18 פלוני נ' ששון; ד"מ (חי') 16683/99 ח'לאילה). גם על מי שהועסק מתחת לגיל המותר (סעיף 40א).
+- **השנה שבה מלאו 18:** לא נמצאה פסיקה על אופן החלוקה. מפצלים ביום ההולדת, כל חלק לפי ימי העבודה שבו (`seniority_parts`, כמו איפוס ותק). יום ההולדת: `utils/age.py: worker_birthday` (בלי תאריך מלא: 1 בינואר, ולכן אין פיצול).
+- `youth_days` = הרצפה העלתה את ימי השנה; `turned_18` = יום הפיצול. כשהרצפה אינה מעלה דבר, אין סימון ואין פיצול.
+- הסף לשנה חלקית (200 / 240) אינו משתנה.
 
 ---
 
@@ -392,6 +406,8 @@ class VacationYearData:
     age_at_year_start: int | None = None      # construction only
     age_55_split: bool = False                # construction: turned 55 this year
     is_55_plus: bool = False                  # construction: the whole year computed with the 55+ table (55+ at year start, seniority >= 11)
+    youth_days: bool = False  # under 18: the Youth Labour Law §27 gave more days this year (§Under 18)
+    turned_18: date | None = None  # the day inside this year on which youth_days stop (split in seniority_parts)
     week_type_segments: list[VacationWeekTypeSegment] = field(default_factory=list)
     seniority_parts: list[VacationSeniorityPart] = field(default_factory=list)  # §Seniority Change Within a Year
     weighted_base_days: Decimal = Decimal("0")

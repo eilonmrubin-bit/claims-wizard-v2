@@ -186,6 +186,10 @@ industry (user, 24.12.2026: only trips actually made are due); the אש"ל colum
 | `own_apartment` (בדירה ששכר) | every work day | none | used only for how often he went home (claim wording) |
 | null + lodging periods (saved clients from before 12.12.2026) | lodging formula | per night | used (unchanged behaviour) |
 
+Quarters supplied by the employer inside or next to the workplace, with no daily trip needed: the user picks
+`sites`, not `employer_apartment` (help text and guide only, no calculation change; user, 24.12.2026, after the
+Nevo check: דויכאת 39935-10-19, צאלח 37497-04-22; report `docs/legal-review/reports/v0.23.0.md`).
+
 User's words: "כל עוד לא לן באתר העבודה - יש לשלם נסיעות"; "בלינה בדירת הנתבעת כן, בשלו לא" (אש"ל).
 Implemented in `modules/input_normalization.py` (home) and `pipeline.NO_TRAVEL_REDUCTION_PLACES` /
 `pipeline.NO_MEAL_ALLOWANCE_PLACES`; the travel and אש"ל modules themselves are unchanged.

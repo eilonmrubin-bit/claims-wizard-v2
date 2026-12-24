@@ -12,6 +12,7 @@ from .layout import (
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
     month_bounds, order_name, shift_month,
 )
+from .claim_framework import youth_days_words
 from ..modules.overtime.day_names import WEEKLY_REST_NAMES
 
 _WEEKLY = set(WEEKLY_REST_NAMES.values())
@@ -306,6 +307,10 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
               "ימי זכאות × השכר היומי הממוצע של השנה.",
               "ימי החופשה לשנה מלאה נקבעים לפי הוותק וסוג שבוע העבודה (5/6 ימים). הוותק נספר לפי "
               "שנות לוח: שנת תחילת העבודה היא השנה הראשונה (סעיפים 1 ו-3(א) לחוק חופשה שנתית)."]
+    young = [y for y in v["years"] if y.get("youth_days") and year_share(y) > 0]
+    if young:
+        method.append(f"עד שמלאו לתובע 18 שנים: 18 ימים קלנדריים לשנה מלאה לפחות, שהם {youth_days_words(young)} "
+                      '(סעיף 27(א) לחוק עבודת הנוער, התשי"ג-1953).')
     if used:
         order = "מהשנה הישנה לחדשה, מתוך תקופת התביעה בלבד" if v.get("used_days_order") != "oldest_first" \
             else "מהשנה הישנה לחדשה, כולל שנים שהתיישנו"

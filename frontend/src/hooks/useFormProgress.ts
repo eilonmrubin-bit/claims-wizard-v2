@@ -7,7 +7,7 @@
 
 import { useMemo } from 'react';
 import type { SSOTInput, WorkPattern } from '../types';
-import { birthYearError, dateRangeError, filingBeforeEndError, firstOverlap, firstUncovered, salaryAmountError } from '../app/formValidation';
+import { birthYearError, dateRangeError, filingBeforeEndError, firstOverlap, firstUncovered, minorAgeAtStart, salaryAmountError } from '../app/formValidation';
 
 export interface ProgressItem {
   key: string;           // Collapse panel key
@@ -202,6 +202,15 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
     });
 
     // === Validation warnings ===
+
+    const minorAge = minorAgeAtStart(formData);
+    if (minorAge !== undefined) {
+      warnings.push({
+        key: 'minor_at_start',
+        message: `העובד היה מתחת לגיל 18 בתחילת העבודה (גיל ${minorAge})`,
+        panelKey: 'personal',
+      });
+    }
 
     // Check if work patterns have shifts with hours
     if (hasWorkPattern) {
