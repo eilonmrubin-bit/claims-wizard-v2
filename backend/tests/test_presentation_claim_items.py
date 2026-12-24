@@ -9,12 +9,15 @@ import pytest
 from app.modules.presentation_claim_items import claim_items, payslip_months
 from app.modules.presentation_minwage import minimum_wage_rows
 from app.modules.salary_conversion import get_minimum_wage
-from app.ssot import EmploymentPeriod, PeriodMonthRecord, RightsResults, SSOTInput, TotalEmployment
+from app.ssot import SalaryTier, SalaryType, EmploymentPeriod, PeriodMonthRecord, RightsResults, SSOTInput, TotalEmployment
 
 
-def _items(months="5.4", salary="6000", reason="fired", end=date(2024, 5, 31), **cd):
+def _items(months="5.4", salary="6000", reason="fired", end=date(2024, 5, 31), wage=None, **cd):
     inp = SSOTInput()
     inp.termination_reason = reason
+    if wage:
+        inp.salary_tiers = [SalaryTier(id="old", start=date(2023, 1, 1), end=date(2023, 12, 31), type=SalaryType.MONTHLY),
+                            SalaryTier(id="last", start=date(2024, 1, 1), end=end, type=wage)]
     inp.employment_periods = [EmploymentPeriod(id="p", start=date(2024, 1, 1), end=end)]
     for k, v in cd.items():
         setattr(inp.claim_document, k, v)
@@ -36,6 +39,24 @@ def test_short_employment_notice_by_the_law_days():
 def test_a_year_or_more_is_a_month():
     ci = _items(months="12")
     assert ci.notice_days is None and ci.amounts["prior_notice"] == 6000
+
+
+@pytest.mark.parametrize("wage", [SalaryType.HOURLY, SalaryType.DAILY])
+def test_hourly_or_daily_wage_follows_section_4(wage):
+    """Prior Notice Law §4 ("עובד בשכר"), by the wage at the end of the work: 2 years and 5 months
+    = 21 + 2 days (בר"ע (ארצי) 33485-07-11 אורזך), each 1/30 of the monthly wage."""
+    ci = _items(months="29.3", wage=wage)
+    assert ci.notice_monthly_paid is False and ci.notice_days == 23
+    assert ci.notice_daily == D(6000) / 30 and ci.amounts["prior_notice"] == D(6000) * 23 / 30
+    assert _items(months="11.9", wage=wage).notice_days == 11        # first year: a day per month
+    assert _items(months="16", wage=wage).notice_days == 16          # second year: 14 + 2
+    assert _items(months="36", wage=wage).amounts["prior_notice"] == 6000  # after three years: a month
+
+
+def test_monthly_wage_follows_section_3():
+    ci = _items(months="11.9", wage=SalaryType.MONTHLY)
+    assert ci.notice_monthly_paid is True and ci.notice_days == D("18.5")
+    assert _items(months="12", wage=SalaryType.MONTHLY).notice_days is None
 
 
 def test_a_typed_notice_stays():
