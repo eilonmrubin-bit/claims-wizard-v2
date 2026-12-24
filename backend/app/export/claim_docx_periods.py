@@ -1018,6 +1018,7 @@ class PeriodSections:
             prem = float(runs[0].blocks[0].facts.get("ot_premium") or 0)
             pre = "כ-" if avg else ""   # "על כ-X ₪" (not "על בממוצע כ-X ₪")
             fill(p, "שכר יומי", pre + money(dly) if dly else None)
+            replace_text_in_para(p, "עמד שכרו של התובע", f"עמד {W.DAILY_WAGE}")
             fill(p, "שכר שעתי", pre + money3(hrl) if hrl else None)  # as in the salary section
             fill(p, "תוספת לשעה", pre + money(prem) if hrl else None)
             return

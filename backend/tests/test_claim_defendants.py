@@ -55,7 +55,7 @@ class TestCompanyAndOwner:
         h = ps.index("עילות תביעה אישיות כנגד הנתבע 2:")
         v = ps.index("הרמת מסך ההתאגדות של הנתבעת 1:")
         assert h < v < ps.index("העילות:")
-        assert ps[h + 2].startswith("היות הנתבע 2 היה מעסיקו הישיר של התובע")
+        assert ps[h + 2].startswith("היות שהנתבע 2 היה מעסיקו הישיר של התובע")
         assert ps[h + 3].startswith("מכוח אחריותו האישית כנושא משרה בתאגיד (הנתבעת 1)")
         assert "להרים את מסך ההתאגדות של הנתבעת 1 כנגד הנתבע 2 ולחייבו" in ps[v + 1]
         assert not any("\u2060" in p for p in ps)
@@ -104,7 +104,7 @@ class TestTwoCompaniesWithOwners:
     def test_plural_owners(self):
         ps = _ps(**TWO_COMPANIES)
         text = "\n".join(ps)
-        assert "היות הנתבעים 4 ו-5 היו מעסיקיו הישירים של התובע ומי שהתחייבו" in text
+        assert "היות שהנתבעים 4 ו-5 היו מעסיקיו הישירים של התובע ומי שהתחייבו" in text
         assert "בכך נהגו הנתבעים 4 ו-5 בחוסר תום לב מובהק כלפי התובע, תוך הפרה בוטה של חובת האמון המוטלת עליהם ביחסיהם עימו" in text
         assert "כבעלי מניותיה" in text
 
@@ -116,7 +116,7 @@ class TestTwoCompaniesWithOwners:
         ps = _ps(**TWO_COMPANIES, claim_document={"plaintiff_gender": "female"})
         text = "\n".join(ps)
         assert "התובעת תטען להעסקתה במשותף על ידי הנתבעים אשר העסיקוה ביחד ולחוד." in ps
-        assert "היות הנתבע 2 היה מעסיקה הישיר של התובעת" in text
+        assert "היות שהנתבע 2 היה מעסיקה הישיר של התובעת" in text
         assert "ביחסיהם עימה" in text and "עימו" not in text
 
 
