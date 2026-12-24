@@ -663,4 +663,9 @@ REGRESSION_CASES: list[dict] = [
     {**_on_site_case("construction", "monthly", 20, name="one month of lodging"),
      "lodging_input": {"periods": [{"id": "l", "start": "2023-02-01", "end": "2023-02-28", "pattern_type": "monthly",
                                     "cycle_weeks": 1, "visit_groups": [{"id": "g", "nights_per_visit": 5, "count": 4}]}]}},
+    # 24.12.2026: prior notice gave every worker the monthly-wage table (§3). An hourly / daily worker is
+    # under §4 of the law. Neighbours: every wage type, each year of §4, under and over a year for §3
+    *[_period_case("2022-01-01", end, wage=wage, wage_type=kind, name=f"prior notice, {kind} until {end}")
+      for kind, wage in (("hourly", 45), ("daily", 400), ("per_shift", 400), ("monthly", 9000))
+      for end in ("2022-08-31", "2023-05-31", "2024-06-30", "2025-03-31")],
 ]

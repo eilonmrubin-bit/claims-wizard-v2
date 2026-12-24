@@ -8,9 +8,11 @@ set. The rules (user's decisions, 10.12-12.12.2026, kept as they were in the cla
   15,000; §26 at most 5,000 per payslip (a month of work), the notice law at most 15,000.
 - Prior notice and unlawful dismissal only when fired: notice without notice (no_prior_notice),
   unlawful dismissal without a hearing (no_hearing, default 5,000).
-- Prior notice not typed: under a year of work, the days of the Prior Notice Law 2001 §3
-  (monthly worker) by completed months, × a day's wage (the last monthly salary ÷ 182 × 8.4);
-  a year or more, the last monthly salary.
+- Prior notice not typed: the days of the Prior Notice Law 2001 by completed months and by the
+  kind of wage at the end of the work (verified in Nevo, 24.12.2026): §3 for a worker paid by
+  the month ("עובד במשכורת"), §4 for an hourly / daily / per-shift worker ("עובד בשכר"). The days
+  × a day's wage (the last monthly salary ÷ 182 × 8.4), never more than the monthly salary; when
+  the law gives a month, the last monthly salary.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ NOTICE_LAW_CEILING = Decimal(15000)
 SECTION_26_PER_PAYSLIP = Decimal(5000)
 MONTH_HOURS = Decimal(182)
 DAY_HOURS = Decimal("8.4")
+CALENDAR_MONTH_DAYS = Decimal(30)  # §4 days are calendar days: a day = 1/30 of the monthly wage
 
 
 def payslip_months(periods: list) -> int:
@@ -42,12 +45,33 @@ def payslip_months(periods: list) -> int:
     return len(months)
 
 
-def notice_days(months_decimal: Decimal) -> Decimal | None:
-    """Prior Notice Law 2001 §3 (monthly worker), by completed months; None from a year on."""
+def notice_days(months_decimal: Decimal, monthly_paid: bool = True) -> Decimal | None:
+    """The days of prior notice by completed months of work; None when the law gives a month.
+
+    Prior Notice Law 2001. §3, a worker paid by the month ("עובד במשכורת"): a day per month in
+    the first 6 months, then 6 days + 2.5 per month, a month after one year. §4, any other worker
+    ("עובד בשכר", Severance Pay Law §12: the main pay is not on a monthly basis): a day per month
+    in the first year; 14 days + a day per two months of the second year; 21 days + a day per two
+    months of the third year; a month after three years (בר"ע (ארצי) 33485-07-11 אורזך: 2 years
+    and 5 months = 23 days)."""
     m = int(months_decimal + Decimal("1e-9"))
-    if m >= 12:
+    if monthly_paid:
+        if m >= 12:
+            return None
+        return Decimal(m) if m <= 6 else Decimal(6) + Decimal("2.5") * (m - 6)
+    if m >= 36:
         return None
-    return Decimal(m) if m <= 6 else Decimal(6) + Decimal("2.5") * (m - 6)
+    if m < 12:
+        return Decimal(m)
+    return Decimal(14 + (m - 12) // 2) if m < 24 else Decimal(21 + (m - 24) // 2)
+
+
+def paid_by_month(salary_tiers: list) -> bool:
+    """True when the wage at the end of the work was a monthly one ("עובד במשכורת")."""
+    tiers = [t for t in salary_tiers or [] if isinstance(getattr(t, "end", None), date)]
+    if not tiers:
+        return True
+    return _value(max(tiers, key=lambda t: t.end).type) == "monthly"
 
 
 def last_monthly_salary(rights_results, pmrs: list) -> Decimal:
@@ -93,8 +117,10 @@ def claim_items(inp, total_employment, rights_results, pmrs: list) -> ClaimItems
         monthly = last_monthly_salary(rights_results, pmrs)
         if "prior_notice" not in out.typed and monthly > 0:
             months = Decimal((total_employment.worked_duration.months_decimal if total_employment else 0) or 0)
-            out.notice_days = notice_days(months)
-            out.notice_daily = monthly / MONTH_HOURS * DAY_HOURS
+            out.notice_monthly_paid = paid_by_month(inp.salary_tiers)
+            out.notice_days = notice_days(months, out.notice_monthly_paid)
+            out.notice_daily = (monthly / MONTH_HOURS * DAY_HOURS if out.notice_monthly_paid
+                                else monthly / CALENDAR_MONTH_DAYS)
             out.amounts["prior_notice"] = monthly if out.notice_days is None else out.notice_days * out.notice_daily
             if out.notice_days == 0:  # under a month of work the law gives no day of notice
                 out.amounts.pop("prior_notice")
