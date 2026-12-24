@@ -68,7 +68,7 @@ def total_visits(p: LodgingPeriod) -> int:
 
 @dataclass
 class LodgingInput:
-    """Lodging input for construction workers."""
+    """Lodging periods: travel days in every industry, אש"ל in construction."""
     periods: list[LodgingPeriod] = field(default_factory=list)
     # Empty list = no lodging at all.
     # Periods must not overlap. Gaps between periods = no lodging.
@@ -313,7 +313,7 @@ class SSOTInput:
     # agriculture, gardening: the actual fare is refunded, never below the general rate
     travel_daily_fare: Decimal | None = None
     travel_route: str = ""  # the legs of the way and what each cost, in the lawyer's words
-    lodging_input: 'LodgingInput | None' = None  # Lodging pattern for construction
+    lodging_input: 'LodgingInput | None' = None  # Lodging pattern, every industry (אש"ל: construction only)
 
     # Seniority
     seniority_input: SeniorityInput = field(default_factory=SeniorityInput)

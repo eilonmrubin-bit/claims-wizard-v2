@@ -225,7 +225,7 @@ SSOT.input {
                                          // work_permit = "without" → תמיד "none" (נרמול קלט, PIPELINE.md שלב ⓪א)
     lodging_place: "home" | "sites" | "employer_apartment" | "own_apartment" | null  // היכן לן התובע. משפיע על
                                          // החישוב (12.12.2026): home = lodging_input לא נכנס לחישוב; רק sites (ו-null
-                                         // עם תקופות לינה, לקוחות שמורים) מקטין נסיעות; own_apartment = אין אש"ל.
+                                         // עם תקופות לינה, לקוחות שמורים) מקטין נסיעות, בכל הענפים; own_apartment = אין אש"ל.
                                          // ראו meal-allowance/SKILL.md §3.1. (סעיף
                                          // עובדות לפני דפוס העבודה; תדירות החזרה הביתה נגזרת מ-lodging_input)
     home_travel_cost: decimal?           // עלות נסיעה הביתה הלוך ושוב. סעיף הנסיעות מפנה לסעיף הזה
@@ -699,6 +699,7 @@ SSOT.rights_results: {
   travel: TravelResult                   // ראה travel/SKILL.md §SSOT Output Schema
   // קלט: travel_daily_fare (עלות יומית, כל הענפים), travel_route (מסלול, טקסט), claim_document.home_travel_cost.
   // missing_details ו-cost_below_cap: אזהרה בתוצאות ונוסח באקסל (travel/SKILL.md §Daily Cost).
+  // cost_day, cost_one_way: עלות יום נסיעה מהבית ועלות יום יציאה/חזרה (דרך אחת), לנוסח כתב התביעה.
   // הערה: שינוי תעריף נסיעות (מהמאגר) = גבול תקופה בפירוט הזכות.
   // הזכות שולפת travel_allowance לפי חודש ומקבצת חודשים רצופים עם אותו תעריף.
   // ימי נסיעה הם ימים שלמים בתאריכים בפועל — לא מתחלקים בשברים בין שבועות או חודשים.

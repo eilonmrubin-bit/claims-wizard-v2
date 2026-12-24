@@ -7,7 +7,7 @@ import type { EditorSectionProps } from '../types';
 /** The order refunds the fare itself; without one the general rate is used (travel/SKILL.md §Actual Fare). */
 const FARE_INDUSTRIES = ['wood', 'agriculture', 'gardening'];
 
-/** Daily travel cost and route: in the lodging box in construction, under "דמי נסיעות" elsewhere. */
+/** Daily travel cost and route: in the lodging box in construction, in the travel panel elsewhere. */
 export default function TravelCostFields({ formData, updateField }: Pick<EditorSectionProps, 'formData' | 'updateField'>) {
   return (
     <>

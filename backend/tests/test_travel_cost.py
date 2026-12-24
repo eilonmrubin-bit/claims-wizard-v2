@@ -8,7 +8,7 @@ import pytest
 
 from app.modules.travel_cost import capped, day_costs
 from app.pipeline import run_full_pipeline
-from tests.qa_cases import _period_case
+from tests.qa_cases import _on_site_case, _period_case
 from tests.test_claim_consistency import _calc, _paras, build_claim_docx_checked
 from tests.test_claim_export import _computed_ssot, _export, _text
 from tests.test_golden_rules import run
@@ -118,3 +118,44 @@ def test_pension_warns_after_a_long_break_without_changing_the_amount():
     assert next(m for m in long.months if m.month == (2022, 9)).month_value > 0
     assert pension(date(2022, 6, 1)).restarts_after_long_break == []
     assert pension(date(2022, 9, 1), "construction").restarts_after_long_break == []
+
+
+# --- slept at the work place, every industry (user, 24.12.2026) ---------------------------------------
+def test_home_once_a_month_outside_construction():
+    """The reported case: two travel days a month, not every work day; no אש"ל outside construction."""
+    case = _on_site_case("general", "monthly", 22)
+    s = _calc(case)
+    t = s["rights_results"]["travel"]
+    assert {(m["travel_days"], m["commute_days"]) for m in t["monthly_breakdown"]} == {(2, 0)}
+    assert not (s["rights_results"].get("meal_allowance") or {}).get("grand_total_value")
+    text = "\n".join(_paras(build_claim_docx_checked(s)[0]))
+    assert "הולן באתרי הנתבעת" in text and 'אש"ל' not in text
+    every_day = _calc(case | {"claim_document": case["claim_document"] | {"lodging_place": "employer_apartment"}})
+    assert every_day["rights_results"]["travel"]["grand_total_travel_days"] > 800
+
+
+def test_slept_on_site_without_lodging_periods_is_reported():
+    case = _on_site_case("general", "monthly", 22) | {"lodging_input": None}
+    assert "lodging_periods" in _calc(case)["rights_results"]["travel"]["missing_details"]
+    case["claim_document"]["lodging_place"] = "home"
+    assert "lodging_periods" not in _calc(case)["rights_results"]["travel"]["missing_details"]
+
+
+@pytest.mark.parametrize("cost, head", [
+    ("80", "בהתאם לסעיף 39 לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה מלאות לפי תעריף התחבורה הציבורית, בסך 40.00 ₪ ליום יציאה"),
+    ("36", "ובחלק מימי הנסיעה הסכום הקבוע בו גבוה מעלות הנסיעה באותם ימים. "),
+    ("20", "בהתאם לצו ההרחבה הכללי במשק"),
+])
+def test_actual_fare_of_a_worker_who_slept_on_site(cost, head):
+    s = _calc(_on_site_case("agriculture", "weekly", 3, cost=cost))
+    assert any(head in p for p in _paras(build_claim_docx_checked(s)[0]))
+    assert s["rights_results"]["travel"]["actual_fare"] == (cost != "20")
+
+
+def test_split_day_is_doubled_only_when_travelled_from_home():
+    case = _on_site_case("halls", "weekly", 3)
+    case["work_patterns"][0]["default_shifts"] = [{"start_time": "08:00:00", "end_time": "12:00:00"},
+                                                  {"start_time": "17:00:00", "end_time": "21:00:00"}]
+    t = _calc(case)["rights_results"]["travel"]
+    full = next(w for w in t["weekly_detail"] if w["work_days"] == 5)
+    assert full["travel_days"] == 4  # leaving, returning, and one day from home twice

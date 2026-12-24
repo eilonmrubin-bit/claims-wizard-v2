@@ -44,12 +44,16 @@ def capped(cap: Rate, cost: Decimal | None) -> Rate:
     return rate
 
 
-def missing_details(travel: TravelData, daily: Decimal | None, one_way: Decimal | None, route: str) -> list[str]:
+def missing_details(travel: TravelData, daily: Decimal | None, one_way: Decimal | None, route: str,
+                    lodging_missing: bool = False) -> list[str]:
     """What the form does not say of what the plaintiff has to prove: "route", "home_cost" (the
-    trip home from the site), "daily_cost" (a day travelled from home)."""
+    trip home from the site), "daily_cost" (a day travelled from home). "lodging_periods": slept on
+    site but no lodging periods, so every work day was counted as a travel day."""
     trips = any(m.travel_days > m.commute_days for m in travel.monthly_breakdown)
     commutes = any(m.commute_days for m in travel.monthly_breakdown)
-    out = [] if route.strip() else ["route"]
+    out = ["lodging_periods"] if lodging_missing else []
+    if not route.strip():
+        out.append("route")
     if trips and one_way is None:
         out.append("home_cost")
     elif commutes and daily is None:

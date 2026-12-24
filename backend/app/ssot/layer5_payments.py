@@ -43,8 +43,12 @@ class TravelData:
     distance_tier: str | None = None  # "standard" | "far" | null
     actual_fare: bool = False  # wood / agriculture / gardening: the daily fare entered in the form
     # what the form does not say of what the plaintiff has to prove (travel/SKILL.md §Daily Cost):
-    # "route" | "daily_cost" | "home_cost". With no cost the rate is the order's daily cap.
+    # "lodging_periods" | "route" | "daily_cost" | "home_cost". With no cost the rate is the order's daily cap.
     missing_details: list[str] = field(default_factory=list)
+    # The plaintiff's cost of a day travelled from home, and of a day of leaving the site or
+    # returning to it (one way); None = not entered (travel/SKILL.md §Daily Cost)
+    cost_day: Decimal | None = None
+    cost_one_way: Decimal | None = None
     cost_below_cap: bool = False  # the cost, lower than the cap, is the rate of at least one month
     split_days: int = 0  # halls: split work days (two shifts on one date) paid twice
 

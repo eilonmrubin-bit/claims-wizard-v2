@@ -464,6 +464,8 @@ export interface TravelResult {
   split_days?: number;
   /** What the form lacks for travel: "route" | "daily_cost" | "home_cost" */
   missing_details?: string[];
+  cost_day?: number | null;
+  cost_one_way?: number | null;
   has_lodging: boolean;
   lodging_periods_count: number;
   weekly_detail: TravelWeekDetail[];

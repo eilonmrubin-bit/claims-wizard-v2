@@ -156,6 +156,29 @@ class TravelExplainer:
         return counts.pop() if len(counts) == 1 and 0 not in counts else None
 
     # --- wording ----------------------------------------------------------------------------
+    def entitlement(self, source: tuple[str, str] | None) -> str:
+        """The entitlement sentence up to "בסך". source = the section of an order that refunds the
+        actual fare (wood / agriculture / gardening; user, 13.12.2026): cited when the fare is the
+        rate of the claimed days, with the general order when that is higher on part of them; a
+        fare that is never the rate is not mentioned ("לא לציין מה שלא בשימוש")."""
+        on_site = any(s.kind == "lodging" for s in self.segments)
+
+        day = self.tr.get("cost_day")
+        if not source or day is None:
+            return WC.TRAVEL_BY_ORDER
+        costs = [float(day), float(self.tr["cost_one_way"])] if on_site else [float(day)]
+        values = [v for s in self.segments
+                  for v in ((s.f("value", "trip"), s.f("value", "commute")) if s.two_rates else (s.rate,))]
+        used = [any(abs(v - x) < 0.005 for x in costs) for v in values]
+        if used and all(used):
+            return f"{WC.travel_by_section(*source)}, בסך"
+        if not any(used):
+            return WC.TRAVEL_BY_GENERAL_ORDER
+        part = ("ובחלק מימי הנסיעה הסכום הקבוע בו גבוה מעלות הנסיעה באותם ימים" if on_site
+                else "ובחלק מתקופת התביעה הסכום הקבוע בו גבוה מעלות זו")
+        return (f"{WC.travel_by_section(*source)}. {WC.my_daily_fare(money(float(day)))} ואולם, על הצדדים חל גם צו ההרחבה הכללי במשק בדבר "
+                f"השתתפות המעביד בהוצאות נסיעה לעבודה, {part}. {WC.ENTITLED} לגבוה מבין השניים, בסך")
+
     def _average(self, seg: Segment) -> tuple[str, str]:
         """(months, days a month): exact when every full month has the same days, else "כ-"."""
         m = seg.employed_months()

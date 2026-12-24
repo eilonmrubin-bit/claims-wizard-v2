@@ -241,6 +241,17 @@ def _period_case(start: str, end: str, **kw) -> dict:
     return c
 
 
+def _on_site_case(industry: str, pattern: str, nights: int, cost: str = "80", cycle: int = 1,
+                  place: str | None = "sites", **kw) -> dict:
+    """Slept away from home for the whole employment, one return home every week / month / cycle."""
+    start, end = "2021-02-01", "2024-05-31"
+    c = _period_case(start, end, industry=industry, birth_year=1985, **kw)
+    c["claim_document"] |= {"home_travel_cost": cost} | ({"lodging_place": place} if place else {})
+    c["lodging_input"] = {"periods": [{"id": "l", "start": start, "end": end, "pattern_type": pattern, "cycle_weeks": cycle,
+                                       "visit_groups": [{"id": "g", "nights_per_visit": nights, "count": 1}]}]}
+    return c
+
+
 def _net_case(start: str, end: str, **kw) -> dict:
     """A net daily wage, a six-day week of 8.5 hours (as חמאיל, 22.12.2026)."""
     wage, wage_type = str(kw.pop("wage", 500)), kw.pop("wage_type", "daily")
@@ -340,6 +351,17 @@ REGRESSION_CASES: list[dict] = [
      "lodging_input": {"periods": [{"id": "l", "start": "2022-03-10", "end": "2023-06-30", "pattern_type": "weekly",
                                     "cycle_weeks": 1, "visit_groups": [{"id": "g", "nights_per_visit": 3, "count": 1}]}]},
      "travel_daily_fare": "15"},
+    # 24.12.2026: slept on site outside construction, the travel was counted for every work day. The
+    # reported case (general, home once a month) and its neighbours: every industry, weekly visits
+    # with days travelled from home, a cycle, an apartment, a fare above the general rate, limitation
+    *(_on_site_case(ind, "monthly", 22, name=f"sleeping on site, home once a month, {ind}")
+      for ind in ("general", "cleaning", "agriculture", "gardening", "metal", "garages", "wood", "wood_large", "halls")),
+    *(_on_site_case(ind, "weekly", 3, cost=cost, name=f"sleeping on site, home every week, {ind}, {cost}")
+      for ind in ("general", "cleaning", "agriculture", "wood") for cost in ("36", "80")),
+    _on_site_case("general", "weekly", 20, cycle=4, name="sleeping on site, a cycle of 4 weeks"),
+    _on_site_case("general", "monthly", 22, place="employer_apartment", name="an apartment of the employer, general"),
+    _on_site_case("general", "monthly", 22, place=None, name="lodging periods, place not stated, general"),
+    _on_site_case("general", "monthly", 22, filing_date="2029-01-17", name="sleeping on site, general, limitation"),
     # 22.12.2026: a whole vacation day lost in the digits (125 of 166.67 days × 12 = 8.99999...).
     # Neighbours: a day more and a day less, a six-day week
     *({**_period_case("2023-01-01", "2025-12-31", wage=50, wage_type="hourly", filing_date="2026-01-15",

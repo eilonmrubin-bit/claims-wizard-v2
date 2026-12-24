@@ -276,6 +276,7 @@ export default function RightsTogglesSection({
                       <TravelCostFields formData={formData} updateField={updateField} />
                       <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
                         דמי הנסיעות מחושבים לפי ימי העבודה כפול העלות היומית, ועד לתקרה היומית שבצו.
+                        היכן לן העובד נקבע בתיבה "לינה ונסיעות" למטה.
                       </div>
                     </>
                   ) : (
@@ -290,23 +291,21 @@ export default function RightsTogglesSection({
         />
       </Col>
     </Row>
-    {/* Row 4.6: Lodging section (construction only) */}
-    {formData.industry === 'construction' && (
-      <LodgingSection
-        formData={formData}
-        updateField={updateField}
-        addLodgingPeriod={addLodgingPeriod}
-        updateLodgingPeriod={updateLodgingPeriod}
-        removeLodgingPeriod={removeLodgingPeriod}
-        snapLodgingPeriod={snapLodgingPeriod}
-        addVisitGroup={addVisitGroup}
-        updateVisitGroup={updateVisitGroup}
-        removeVisitGroup={removeVisitGroup}
-        computeLodgingTotals={computeLodgingTotals}
-        lodgingOverlapsCyclicPattern={lodgingOverlapsCyclicPattern}
-        updateNestedField={updateNestedField}
-      />
-    )}
+    {/* Row 4.6: Lodging section (every industry: it decides the travel days) */}
+    <LodgingSection
+      formData={formData}
+      updateField={updateField}
+      addLodgingPeriod={addLodgingPeriod}
+      updateLodgingPeriod={updateLodgingPeriod}
+      removeLodgingPeriod={removeLodgingPeriod}
+      snapLodgingPeriod={snapLodgingPeriod}
+      addVisitGroup={addVisitGroup}
+      updateVisitGroup={updateVisitGroup}
+      removeVisitGroup={removeVisitGroup}
+      computeLodgingTotals={computeLodgingTotals}
+      lodgingOverlapsCyclicPattern={lodgingOverlapsCyclicPattern}
+      updateNestedField={updateNestedField}
+    />
     {/* Row 4.5: Meal Allowance toggle (construction only) */}
     {formData.industry === 'construction' && !NO_MEAL_ALLOWANCE_PLACES.includes(effectiveLodgingPlace(formData) as LodgingPlace) && (
       <Row gutter={24} style={{ marginTop: 16 }}>
