@@ -223,7 +223,7 @@ class TestSeveranceAndTables:
             assert "התיישנות כללית" in text
 
     def test_entitlement_tables_only_relevant_rows(self):
-        from app.export.rights import seniority_rows
+        from app.export.rights_seniority import seniority_rows
         table = [(1, 5, 14, 12), (6, 6, 16, 14), (7, 7, 18, 15), (8, 8, 19, 16), (13, 999, 24, 20)]
         assert seniority_rows([(a, b, d5) for a, b, d6, d5 in table], 6, 7) == [("6", 14), ("7", 15)]
         assert seniority_rows([(1, 1, 5), (2, 3, 6), (4, 10, 7), (11, 15, 8)], 2, 12) == [("2–3", 6), ("4–10", 7), ("11–15", 8)]

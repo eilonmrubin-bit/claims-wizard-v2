@@ -618,6 +618,12 @@ class StaticDataLoader:
         row = lookup_by_date(table, target_date)
         return row["data"].daily_amount
 
+    def travel_rate_rows(self) -> list[TravelAllowance]:
+        """Every row of the travel rates, to list the changes inside a period."""
+        if not self._loaded:
+            self.load_all()
+        return [row for rows in self._travel_allowance.values() for row in rows]
+
     def get_travel_rate(
         self,
         industry: str,

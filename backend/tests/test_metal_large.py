@@ -43,11 +43,12 @@ def test_holidays_paid_on_shabbat():
     assert sat and all(hd.entitled for hd in sat)
 
 
-def test_pension_day_one_no_waiting_and_6pct_first_months():
+def test_pension_day_one_no_waiting_and_the_usual_rate():
     s = _s()
     p = s.rights_results.pension
     first = next(m for m in p.months if m.month == (2020, 1))
-    assert first.eligible_fraction == 1 and first.first_months_share == 1   # 6% in the first 6 months
+    assert first.eligible_fraction == 1 and first.first_months_share == 0
+    assert first.pension_rate == D("0.065")  # from 2017 in the first 6 months too (user, 24.12.2026)
     assert p.waiting_end is None
 
 

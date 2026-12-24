@@ -561,6 +561,7 @@ SSOT.period_month_records: List<{
   daily_pay_covers_hours: decimal?       // שכר גלובלי יומי/למשמרת, בכל סוגי הדפוס: היום המלא שהשכר משלם (8.4 / 8 לפי הדפוס, ולקטין 8 לכל היותר; שלב 8 לפי סוג כל שבוע והגיל ביום המשמרת). אחרת null
   no_regular_day: boolean                // רק בתיקים שחושבו לפני 20.12.2026 (כלל יום העבודה הרגיל הוחלף ביום מלא): חושב לפי ממוצע הדפוס. היום תמיד false
   salary_unit_hours: decimal             // לתצוגה: השעות שבהן חולק הקלט (שעות יום/משמרת, 182 × היקף ולקטין 173 לכל היותר, 1 לשעתי)
+  salary_full_day_hours: decimal         // לתצוגה: יום עבודה מלא לפי דפוס השבוע (8.4, ו-8 בשבוע של שישה ימים ולעובד מתחת לגיל 18). לפיו נקבע אם יום הוא "יום עבודה מלא"
   salary_month_hours: decimal            // לתצוגה: שעתי × השעות האלה = salary_monthly. 182, ופחות בשכר חודשי, יומי ולמשמרת של קטין
   salary_day_hours: decimal              // לתצוגה: שעות היום שמהן נבנה השכר היומי
   salary_hours_basis: string             // לתצוגה: full_day | full_day_youth | full_day_youth_18 (קטין: יום מלא של 8 שעות גם בשבוע של 5 ימים; השני בחודש שבו מלאו 18) | longest_day | average | average_paid (יומי/למשמרת), hourly_full_day | hourly_longest_day (שעתי), monthly_youth | monthly_youth_18 (שכר חודשי של קטין שחולק ב-173; השני בחודש שבו מלאו 18), אחרת סוג השכר
@@ -875,7 +876,7 @@ SSOT.claim_summary: {
     after_deductions: decimal            // אחרי ניכויים
     deduction_amount: decimal            // סכום הניכוי
     show: boolean                        // net > 0?
-    limitation_type: string              // "general" | "vacation"
+    limitation_type: string              // "general" | "vacation" | "dynamic" (פיצויים) | "none"
     limitation_excluded: decimal         // סכום שהתיישן
   }>
 
@@ -1077,11 +1078,17 @@ pmr = SSOT.period_month_records[ep.id, (2024,4)]
       "overtime": "general",
       "holidays": "general",
       "vacation": "vacation",
-      "severance": "general",
+      "severance": "dynamic",
       "pension": "general",
       "recreation": "general",
+      "training_fund": "general",
       "salary_completion": "general",
-      "travel": "general"
+      "travel": "general",
+      "meal_allowance": "general",
+      "seniority_bonus": "general",
+      "annual_grant": "general",
+      "meal_money": "general",
+      "family_allowance": "general"
     }
   }
 }

@@ -158,7 +158,10 @@ MANY_OT_WEEKLY = Decimal(5)
 def hours_facts(shifts: list, monthly_hours) -> dict[str, Decimal]:
     worked, ot = set(), set()
     total = ZERO
+    share = {tuple(r.month): r.claim_share for r in monthly_hours.months} if monthly_hours else {}
     for sh in shifts or []:
+        if share and share.get(sh.month, ZERO) <= 0:
+            continue  # time-barred: the sentence speaks of the claim period
         worked.add(sh.assigned_week)
         h = (sh.ot_tier1_hours or ZERO) + (sh.ot_tier2_hours or ZERO)
         total += h
@@ -168,7 +171,6 @@ def hours_facts(shifts: list, monthly_hours) -> dict[str, Decimal]:
            "many_ot": Decimal(int(bool(worked) and total / len(worked) > MANY_OT_WEEKLY))}
     weight = (monthly_hours.ot_weight_total if monthly_hours else None) or ZERO
     if weight > 0:
-        share = {tuple(r.month): r.claim_share for r in monthly_hours.months}
         tot = {k: ZERO for k in OT_RATE_FIELDS}
         for sh in shifts or []:
             f = share.get(sh.month, ZERO)

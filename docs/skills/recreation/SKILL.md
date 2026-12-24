@@ -314,7 +314,8 @@ construction,20,999,12
 agriculture,1,7,7
 agriculture,8,8,8
 agriculture,9,9,9
-agriculture,10,999,10
+agriculture,10,14,10
+agriculture,15,999,16
 ```
 
 ### 2. `recreation_day_value.csv` — נדרש שינוי סכמה
@@ -323,7 +324,7 @@ agriculture,10,999,10
 
 ```csv
 industry,effective_date,value
-general,2018-07-01,378.00
+general,1990-01-01,378.00
 general,2023-07-01,418.00
 general,2026-07-01,451.50
 construction,...,...

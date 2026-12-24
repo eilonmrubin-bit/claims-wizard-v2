@@ -32,6 +32,8 @@ from app.export.claim_periods import (  # noqa: F401  (E, EMPH_* re-exported)
 
 from app.export.claim_net_gross import is_fixed, net_basis, net_with_basis, ref as gross_up_ref  # noqa: E402
 
+from app.export.salary_sheet import is_full_day  # noqa: E402
+
 
 def money3(x: float) -> str:
     """An hourly wage derived from a daily one: three decimals, as in the office's claims."""
@@ -219,12 +221,16 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         first = f"בפועל, {W.EARNED}, בשירות הנתבעת, שכר שעתי{n} של {money(amt)} ₪{n} לשעה."
     else:
         first = _monthly_first(tier, pattern, amt, n, scope)
-    longest = min(abs(day_h - 8), abs(day_h - 8.4)) > 0.005 if typ == "monthly" else basis.endswith("longest_day")
+    longest = not is_full_day(r0, day_h) if typ == "monthly" else basis.endswith("longest_day")
     if by_full_day and not longest:
         clause = full_day_clause(day_h, basis in ("full_day_youth", "monthly_youth"))
     elif by_average:
-        clause = (f"על בסיס ממוצע שעות העבודה {W.WORK_PATTERN} (קרי, עבודה בהיקף ממוצע של {h} שעות ביום: "
-                  f"{average_explained(lengths)})")
+        # a global daily wage pays for a full day at most, so the average is of the capped hours
+        cap = float(covers) if basis == "average_paid" and covers is not None else None
+        over = cap is not None and max(lengths) > cap + 0.005
+        most = f", עד {num(cap)} שעות ביום" if over else ""
+        clause = (f"על בסיס ממוצע שעות העבודה {W.WORK_PATTERN}{most} (קרי, עבודה בהיקף ממוצע של {h} שעות ביום: "
+                  f"{average_explained([min(x, cap) for x in lengths] if over else lengths)})")
     elif typ == "per_shift":
         clause = f"על בסיס {W.MAIN_PATTERN} (קרי, משמרת בהיקף של {num(shift_h)} שעות)"
     else:

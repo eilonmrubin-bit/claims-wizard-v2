@@ -173,6 +173,10 @@ class SeveranceData:
     # Required Contributions
     required_contributions: RequiredContributionsData = field(default_factory=RequiredContributionsData)
 
+    # Path B after a break of more than 6 months: the order's contributions for the continuous
+    # employments short of a year, claimed besides the statutory severance (user, 24.12.2026)
+    short_period_contributions: RequiredContributionsData | None = None
+
     # Cleaning Additions (shared between full and required)
     ot_addition: OTAdditionData | None = None
     recreation_addition: RecreationAdditionData | None = None

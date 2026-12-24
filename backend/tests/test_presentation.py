@@ -81,15 +81,15 @@ class TestMonthRows:
 
 
 class TestPension:
-    def test_lines_by_rate_and_first_months_at_6_percent(self):
-        sh = share_of({(2023, m): "1" for m in range(1, 13)})
-        pn = PensionResult(entitled=True, first_months_end=date(2023, 3, 1), months=[
-            pmonth((2023, 1), rate="0.071", low="1"), pmonth((2023, 2), rate="0.071", low="1"),
-            pmonth((2023, 3), rate="0.071", low="0"), pmonth((2023, 4), rate="0.071")])
+    def test_lines_by_rate_and_first_months_before_2017(self):
+        sh = share_of({(2016, m): "1" for m in range(1, 13)})
+        pn = PensionResult(entitled=True, first_months_end=date(2016, 7, 1), months=[
+            pmonth((2016, 5), rate="0.071", low="1"), pmonth((2016, 6), rate="0.071", low="1"),
+            pmonth((2016, 7), rate="0.071", low="0"), pmonth((2016, 8), rate="0.071")])
         rp = pension_lines(pn, sh, SSOTInput())
         rates = rp.group("rates").lines
         assert [(ln.start, ln.factors[1].value) for ln in rates] == [
-            (date(2023, 1, 1), D("0.06")), (date(2023, 3, 1), D("0.071"))]
+            (date(2016, 5, 1), D("0.06")), (date(2016, 7, 1), D("0.071"))]
         assert rates[0].amount == D("720.00") and rates[1].amount == D("852.000")
         assert rp.group("base").lines[0].factors[0].value == 4
 
