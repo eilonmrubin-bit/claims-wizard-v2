@@ -651,7 +651,8 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
                  "ההפרשות כפופות להתיישנות הכללית.")
     else:
         basis = (f"{who} {status}, ולכן נתבעים פיצויים על פי חוק (חוק פיצויי פיטורים). "
-                 "הזכות נולדה בסיום העבודה, ולכן אינה מתיישנת.")
+                 "הזכות נולדה בסיום העבודה, ולכן היא מחושבת על כל תקופת העבודה, "
+                 "ותקופת ההתיישנות שלה (7 שנים) נמנית מיום סיום העבודה.")
     if path == "contributions":
         block, rate = req_b, sv["contribution_rate"]
         salary_label, salary_key = "שכר חודשי (₪)", "salary_used"
