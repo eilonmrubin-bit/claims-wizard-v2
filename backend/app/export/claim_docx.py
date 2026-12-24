@@ -1659,7 +1659,10 @@ class Builder(PeriodSections, FrameworkSections):
                     break
             fill(p, "ותק בשנים", num(sev_years))
         p = self.para_in(body, "שכר היסוד של התובע")
-        if p is not None:
+        if p is not None and path == "contributions":  # its lines multiply each month's own wage (user, 24.12.2026)
+            self.doc.remove(p)
+            body.remove(p)
+        elif p is not None:
             for rr in runs(p)[1:]:
                 _parent_of(p, rr).remove(rr)
             runs(p)[0].find(q("t")).text = WC.determining_wage(money(last_salary))
@@ -1840,9 +1843,6 @@ class Builder(PeriodSections, FrameworkSections):
             rate_txt = f"{pct(rr_[0][1])} כחלק מעביד" + "".join(f", ומיום {fmt_date(x[0])} – {pct(x[1])}" for x in rr_[1:])
             replace_text_in_para(p, "6% כחלק מעביד", rate_txt)
             worked = self.worked_uninsured(p, rp, "פנסיה")
-            wage = float(((c.rr.get("severance") or {}).get("last_salary_info") or {}).get("last_salary") or 0)
-            if worked and wage > 0:  # the cause in the user's wording, 24.12.2026
-                worked.append(clone_para(p, [(WC.determining_wage(money(wage)), first_rpr(p))]))
             self.doc.insert_after(p, worked)
         p = self.para_in(body, "כעולה מהטבלה")
         if p is not None:
