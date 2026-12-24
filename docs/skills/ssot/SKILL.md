@@ -555,12 +555,12 @@ SSOT.period_month_records: List<{
   salary_hourly: decimal                 // שעתי (pivot)
   salary_daily: decimal                  // יומי
   salary_monthly: decimal                // חודשי
-  daily_pay_covers_hours: decimal?       // שכר גלובלי יומי/למשמרת, בכל סוגי הדפוס: היום המלא שהשכר משלם (8.4 / 8 לפי הדפוס; שלב 8 לפי סוג כל שבוע). אחרת null
+  daily_pay_covers_hours: decimal?       // שכר גלובלי יומי/למשמרת, בכל סוגי הדפוס: היום המלא שהשכר משלם (8.4 / 8 לפי הדפוס, ולקטין 8 לכל היותר; שלב 8 לפי סוג כל שבוע והגיל ביום המשמרת). אחרת null
   no_regular_day: boolean                // רק בתיקים שחושבו לפני 20.12.2026 (כלל יום העבודה הרגיל הוחלף ביום מלא): חושב לפי ממוצע הדפוס. היום תמיד false
   salary_unit_hours: decimal             // לתצוגה: השעות שבהן חולק הקלט (שעות יום/משמרת, 182 × היקף ולקטין 173 לכל היותר, 1 לשעתי)
-  salary_month_hours: decimal            // לתצוגה: שעתי × השעות האלה = salary_monthly. 182, ופחות בשכר חודשי של קטין
+  salary_month_hours: decimal            // לתצוגה: שעתי × השעות האלה = salary_monthly. 182, ופחות בשכר חודשי, יומי ולמשמרת של קטין
   salary_day_hours: decimal              // לתצוגה: שעות היום שמהן נבנה השכר היומי
-  salary_hours_basis: string             // לתצוגה: full_day | longest_day | average | average_paid (יומי/למשמרת), hourly_full_day | hourly_longest_day (שעתי), monthly_youth | monthly_youth_18 (שכר חודשי של קטין שחולק ב-173; השני בחודש שבו מלאו 18), אחרת סוג השכר
+  salary_hours_basis: string             // לתצוגה: full_day | full_day_youth | full_day_youth_18 (קטין: יום מלא של 8 שעות גם בשבוע של 5 ימים; השני בחודש שבו מלאו 18) | longest_day | average | average_paid (יומי/למשמרת), hourly_full_day | hourly_longest_day (שעתי), monthly_youth | monthly_youth_18 (שכר חודשי של קטין שחולק ב-173; השני בחודש שבו מלאו 18), אחרת סוג השכר
   pattern_day_lengths: List<[decimal, int]>  // לתצוגה: אורכי ימי הדפוס וכמה ימים מכל אורך (יומי/למשמרת)
   overtime_base_unpaid: boolean          // שכר גלובלי חודשי: כל שעה נוספת נתבעת במלואה (בסיס + תוספת)
 }>

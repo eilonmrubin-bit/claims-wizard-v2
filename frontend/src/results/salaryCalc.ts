@@ -22,6 +22,7 @@ const averageExplained = (lengths: [number, number][], total: number): string =>
 };
 
 /** A minor's monthly wage divided by 173 hours (salary_hours_basis "monthly_youth") */
+const YOUTH_DAY = 'יום עבודה מלא של עובד שטרם מלאו לו 18 שנה הוא 8 שעות';
 const YOUTH_MONTH = 'משרה מלאה של עובד שטרם מלאו לו 18 שנה היא 40 שעות בשבוע, שהן 173 שעות בחודש';
 
 export function salaryCalcSteps(r: PeriodMonthRecord, f?: SalaryRecordFactsData): string[] {
@@ -76,6 +77,12 @@ export function salaryCalcSteps(r: PeriodMonthRecord, f?: SalaryRecordFactsData)
       steps.push(type === 'daily'
         ? `השכר מחולק ביום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי קשר לאורך הימים בדפוס: ${hrs(unitHours)} שעות ביום.`
         : `השכר מחולק ביום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות) חלקי מספר המשמרות ביום: ${hrs(unitHours)} שעות במשמרת.`);
+    } else if (basis === 'full_day_youth') {
+      steps.push(type === 'daily'
+        ? `${YOUTH_DAY}, ולכן השכר מחולק ב-${hrs(unitHours)} שעות ביום.`
+        : `${YOUTH_DAY}. השכר מחולק בו חלקי מספר המשמרות ביום: ${hrs(unitHours)} שעות במשמרת.`);
+    } else if (basis === 'full_day_youth_18') {
+      steps.push(`${YOUTH_DAY}. בחודש זה מלאו לתובע 18 שנה, ולכן השכר מחולק לפי ימים, ב-${hrs(unitHours)} שעות ${what}.`);
     } else if (basis === 'longest_day') {
       steps.push(`אף יום בדפוס אינו מגיע ליום עבודה מלא, ולכן השכר מחולק באורך היום הארוך ביותר בדפוס: ${hrs(unitHours)} שעות ${what}.`);
     } else {

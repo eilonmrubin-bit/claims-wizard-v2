@@ -111,6 +111,11 @@ def blocks(inp: SSOTInput, effective_periods: list, pmrs: list, month_aggregates
             per_shift = str(getattr(r0.salary_input_type, "value", r0.salary_input_type)) == "per_shift"
             b.unit_hours = (r0.effective_amount if per_shift else r0.salary_daily) / r0.salary_hourly
             b.day_value = b.hourly * b.unit_hours
+            by_day = str(getattr(r0.salary_input_type, "value", r0.salary_input_type)) in ("daily", "per_shift")
+            if by_day and len({_q(r.salary_unit_hours, 6) for r in rel}) > 1:
+                # a wage divided by 8 h before the 18th birthday and by 8.4 after it: no one divisor
+                b.unit_hours = ZERO
+                b.day_value = _weighted(rel, lambda r: r.effective_amount if per_shift else r.salary_daily)
             mh = {_q(r.salary_month_hours, 6) for r in rel}
             b.month_hours = mh.pop() if len(mh) == 1 else None
             b.month_value = (b.hourly * b.month_hours if b.month_hours is not None

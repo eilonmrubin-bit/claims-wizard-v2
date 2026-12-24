@@ -45,7 +45,7 @@ def test_uninsured_worker_contributions_for_the_months_the_order_covers():
     for head, what, rate in (("הפרשות לפיצויים:", "פיצויים", "6%"), ("חלף הפרשות לפנסיה:", "פנסיה", "6.5%")):
         sec = _section(paras, head)
         assert sum("להפקיד לקרן פנסיה" in p for p in sec) == 1
-        assert any(f"בשיעור של {rate} כחלק מעביד" in p for p in sec)
+        assert any(f"בשיעור של {rate} כחלק המעסיק" in p for p in sec)
         # 21.01.2023 (after six months) to 07.10.2023 = 11/31 + 8 + 7/31
         assert any("לא היה מבוטח" in p and f"הפרשות ל{what} בגין תקופה של 8.5806 חודשים בלבד" in p for p in sec), sec
 

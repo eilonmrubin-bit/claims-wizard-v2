@@ -293,6 +293,11 @@ def _short_pattern_case(start: str, end: str, own_day: bool = False, **kw) -> di
     return c
 
 
+WEEK5, DAY10 = [0, 1, 2, 3, 4], [("08:00", "18:00")]
+ONE_TIER = [("2022-02-10", "2024-05-20")]
+TWO_TIERS = [("2022-02-10", "2023-06-30"), ("2023-07-01", "2024-05-20")]
+
+
 MONTHLY_DAY_CASES = [
     ("6 days, 9-16 h", (9, 9, 9, 16, 16, 12), {}),
     ("6 days, 9-16 h, net", (9, 9, 9, 16, 16, 12), {"net": True}),
@@ -316,7 +321,6 @@ def _monthly_day_case(name: str, days: tuple, net: bool = False, absence: int | 
     if absence:
         c["salary_tiers"][0].update(absence_deduction=True, absence_divisor_days=str(absence))
     return c
-
 
 # Real-case bugs and their neighbours. 21.12.2026: the pension cause counted months before the
 # 6-month waiting period ended (the age-21 date, from the birth year, fell before it), and the
@@ -485,6 +489,35 @@ REGRESSION_CASES: list[dict] = [
           (4700, "gross", "16:24", [0, 1, 2, 3, 4], "general", None), (9000, "gross", "18:00", [0, 1, 2, 3, 4], "general", None),
           (9000, "net", "18:00", [0, 1, 2, 3, 4], "general", None), (9000, "gross", "16:00", [0, 1, 2, 3, 4, 5], "general", False),
           (1500, "gross", "12:00", [0, 1, 2, 3, 4], "general", None), (9000, "gross", "18:00", [0, 1, 2, 3, 4], "construction", None))),
+    # 24.12.2026: a minor's daily / per-shift wage was divided by 8.4 hours in a 5-day week although his full
+    # day is 8. Neighbours: global, net, below the minimum, two shifts a day, the pattern average, six days,
+    # part time, a minor throughout, turning 18 inside a month, two wage tiers
+    *({**_period_case("2022-02-10", "2024-05-20", birth_year=int(born[:4]), wage=w, industry=ind,
+                      name=f"minor, {t} {w} {ng}, {len(days)} days, {'+'.join(a + '-' + b for a, b in shifts)}, "
+                           f"{ind}, global {glob}, {basis}, born {born}, {len(tiers)} tiers"),
+       "personal_details": {"id_number": "000000018", "first_name": "משה", "last_name": "כהן",
+                            "birth_year": int(born[:4]), "birth_date": born},
+       "work_patterns": [{"id": "wp0", "start": "2022-02-10", "end": "2024-05-20", "pattern_type": "weekly_simple",
+                          "work_days": days, "default_breaks": [],
+                          "default_shifts": [{"start_time": f"{a}:00", "end_time": f"{b}:00"} for a, b in shifts]}],
+       "salary_tiers": [{"id": f"st{k}", "start": a, "end": b, "amount": str(w + 50 * k), "type": t,
+                         "net_or_gross": ng, "is_global": glob, "day_hours_basis": basis}
+                        for k, (a, b) in enumerate(tiers)]}
+      for w, t, ng, days, shifts, ind, glob, basis, born, tiers in (
+          (400, "daily", "gross", WEEK5, DAY10, "general", False, None, "2006-03-12", ONE_TIER),
+          (400, "daily", "gross", WEEK5, DAY10, "general", True, None, "2006-03-12", ONE_TIER),
+          (400, "daily", "gross", WEEK5, DAY10, "general", False, None, "2006-12-12", ONE_TIER),
+          (400, "daily", "gross", WEEK5, DAY10, "general", True, None, "2006-12-12", ONE_TIER),
+          (400, "daily", "net", WEEK5, DAY10, "general", True, None, "2006-03-12", ONE_TIER),
+          (400, "daily", "net", WEEK5, DAY10, "general", False, None, "2006-12-12", TWO_TIERS),
+          (400, "daily", "gross", WEEK5, DAY10, "construction", True, None, "2006-03-12", TWO_TIERS),
+          (150, "daily", "gross", WEEK5, DAY10, "general", False, None, "2006-03-12", ONE_TIER),
+          (400, "daily", "gross", WEEK5, DAY10, "general", True, "average", "2006-03-12", ONE_TIER),
+          (400, "daily", "gross", [0, 1, 2, 3, 4, 5], DAY10, "general", True, None, "2006-03-12", ONE_TIER),
+          (250, "daily", "gross", WEEK5, [("08:00", "13:00")], "general", False, None, "2006-03-12", ONE_TIER),
+          (400, "per_shift", "gross", WEEK5, DAY10, "general", True, None, "2006-03-12", ONE_TIER),
+          (220, "per_shift", "gross", WEEK5, [("06:00", "11:00"), ("13:00", "18:00")], "general", True, None,
+           "2006-03-12", ONE_TIER))),
     # 24.12.2026: overtime under 18 counts from 8 hours a day and 40 a week. He turns 18 on a Tuesday
     # inside the period; every wage type, five and six days, night shifts, halls (night day of 6 hours)
     *({**(_night_case if night else _period_case)("2023-01-01", "2024-12-31", wage=w, wage_type=t, industry=ind,

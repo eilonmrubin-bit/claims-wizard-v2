@@ -48,7 +48,8 @@ All calculation logic reads from this config object, never from inline constants
 - **Per day:** a shift's thresholds are by the age on its `assigned_day`; the birthday itself is already adult. The birthday comes from `utils/age.py: worker_birthday` (year only: 1 January). `threshold_reason` gets ` + under 18`.
 - **The birthday's week:** the weekly cap is the one of each shift's day (stage 6): regular hours are counted up to 40 before the birthday, and up to 42 from it on.
 - An industry order that shortens the day still applies to a minor (halls night: 6).
-- Unchanged: job scope (÷ 42) and the full day a daily wage pays for (8 / 8.4).
+- The full day a daily / per-shift wage pays for is 8 hours too (salary-conversion/SKILL.md, "A minor's daily / per-shift wage").
+- Unchanged: job scope (÷ 42).
 
 ---
 
@@ -492,7 +493,7 @@ shabbat_cache = loadShabbatTimes(district, start_date, end_date)
 **Global pay — unpaid hours (החלטת המשתמש, 09.12.2026):**
 Only for a salary tier marked global (`is_global`, salary-conversion/SKILL.md). Unmarked pay = a fixed hourly rate → premium only.
 - Monthly global (`overtime_base_unpaid`): every tier 1/2 hour is claimed at 100% + the premium.
-- Daily / per-shift global: a daily or per-shift wage pays for a legal full day only, on every pattern kind (user decisions 09.12 + 20.12.2026; `period_month_records.daily_pay_covers_hours` marks it, salary-conversion/SKILL.md). The full day is that of the shift's WEEK by stage 3: 8 h in a 6-day week, 8.4 h in a 5-day week (`run_pricing(week_full_day=...)`). In each day, every minute beyond it (day's net hours − full day) was never paid, so their claim is **100% + the premium** (e.g. 125% / 150% / 175% / 200%) instead of the premium only. They are the day's last hours: taken from the latest shift of the day, and within a shift from the highest tier first (rest tier 2, tier 2, rest tier 1, tier 1, rest tier 0, tier 0). The breakdown row is marked `unpaid_base = true`.
+- Daily / per-shift global: a daily or per-shift wage pays for a legal full day only, on every pattern kind (user decisions 09.12 + 20.12.2026; `period_month_records.daily_pay_covers_hours` marks it, salary-conversion/SKILL.md). The full day is that of the shift's WEEK by stage 3: 8 h in a 6-day week, 8.4 h in a 5-day week (`run_pricing(week_full_day=...)`), and 8 h before the 18th birthday (`youth_full_day`, `adult_from`). In each day, every minute beyond it (day's net hours − full day) was never paid, so their claim is **100% + the premium** (e.g. 125% / 150% / 175% / 200%) instead of the premium only. They are the day's last hours: taken from the latest shift of the day, and within a shift from the highest tier first (rest tier 2, tier 2, rest tier 1, tier 1, rest tier 0, tier 0). The breakdown row is marked `unpaid_base = true`.
 
 **No "employer paid rest premium" option** (user decision 09.12.2026): an employer who paid the rest premium but not the overtime premium does not occur in practice. The rest premium is always claimed (rest window: 50% / 75% / 100%).
 

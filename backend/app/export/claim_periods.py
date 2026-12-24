@@ -282,7 +282,7 @@ def _cyclic(src: dict) -> PatternText | None:
             rest = f"עבד {word}, {days_group(days)}, {_shift_words(groups[0][1], n_days=len(days))}"
         else:
             rest = f"עבד {word}: " + ", ו".join(f"{days_group(ds)} {_shift_words(sh, n_days=len(ds))}" for ds, sh in groups)
-        say(rest, "עבדתי" + rest[len("עבד"):])
+        say(rest, "עבדתי" + rest[len("עבד"):].replace(W.MEAL_BREAK, W.MEAL_BREAK_ME))
         descs.append(f"{lead} {rest}")
         items.append(f"{E(lead)} - {rest}")
     n = len(weeks)
@@ -514,11 +514,11 @@ def salary_full(t: dict, daily_hours: float | None = None, daily_hourly: float |
             # divided by a legal full day, whatever the day's length (user decision 20.12.2026)
             s += f" (לפי יום עבודה מלא בן {num(daily_hours)} שעות)"
             if daily_hourly:
-                s += f" ו- {money(daily_hourly)} ₪ לשעה"
+                s += f" ו-{money(daily_hourly)} ₪ לשעה"
         elif daily_hours:
             s += f" בן {num(daily_hours)} שעות"
             if daily_hourly:
-                s += f" ו- {money(daily_hourly)} ₪ לשעה"
+                s += f" ו-{money(daily_hourly)} ₪ לשעה"
         return s
     if typ == "monthly":
         return f"שכר חודשי{net} של {amt} ₪" + absence_clause(t)
@@ -684,7 +684,7 @@ class Timeline:
     # ---------- §2 ----------
     def gap_items(self) -> list[str] | None:
         """Employment with real gaps (user, 10.12.2026), one item per period:
-        'מחודש 01/2023 ועד ליום 07/10/2023 (סה"כ: 9 חודשים, להלן: "התקופה הראשונה")'.
+        'מחודש 01.2023 ועד ליום 07.10.2023 (סה"כ: 9 חודשים, להלן: "התקופה הראשונה")'.
         The names are given here only when every employment period is one period of the
         claim (nothing else changed); otherwise they are named where the salary / hours
         first mention them."""
@@ -692,10 +692,10 @@ class Timeline:
             return None
         out = []
         for k, (s, e) in enumerate(self.periods):
-            start = f"מחודש {s:%m/%Y}" if s.day == 1 else f"מיום {s:%d/%m/%Y}"
+            start = f"מחודש {s:%m.%Y}" if s.day == 1 else f"מיום {fmt_date(s)}"
             total = f"סה\"כ: {months_or_days(s, e)}"
             name = f', להלן: "{period_name(k)}"' if self.aligned else ""
-            out.append(f"{start} ועד ליום {e:%d/%m/%Y} ({total}{name})")
+            out.append(f"{start} ועד ליום {fmt_date(e)} ({total}{name})")
         if self.aligned:
             self.defined.update(range(len(self.periods)))
         return out
