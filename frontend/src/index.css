@@ -1032,6 +1032,16 @@ body {
   border: 1px solid var(--c-border);
 }
 
+/* Names what the actions under it work on (a week, a day, a pattern) */
+.wp-day-dropdown .ant-dropdown-menu-item-group-title {
+  color: var(--c-text) !important;
+  font-weight: 700;
+}
+
+.wp-day-dropdown .ant-dropdown-menu-item-group-list {
+  margin: 0 !important;
+}
+
 .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
   background: var(--word-blue-tint) !important;
 }

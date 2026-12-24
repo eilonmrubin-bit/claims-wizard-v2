@@ -10,12 +10,14 @@ import type { MenuProps } from 'antd';
 import { PlusOutlined, EllipsisOutlined, EditOutlined } from '@ant-design/icons';
 import type { RestDay } from '../../types';
 import type { WeekEditor } from './useWeekEditor';
-import { joinMenus } from './menus';
+import { joinMenus, titledMenu } from './menus';
 import { DAY_NAMES, dayWarnings, getStatusTag, isOvernightShift } from './weekUtils';
 
 interface DayCellProps {
   day: number;
   restDay: RestDay;
+  /** In a cyclic pattern: the day's week, named in its menu */
+  weekLabel?: string;
   editor: WeekEditor;
   /** Actions on the whole pattern, shown under the day's own actions */
   patternMenu?: MenuProps;
@@ -23,7 +25,7 @@ interface DayCellProps {
   editPanel?: React.ReactNode;
 }
 
-export const DayCell: React.FC<DayCellProps> = ({ day, restDay, editor, patternMenu, editPanel }) => {
+export const DayCell: React.FC<DayCellProps> = ({ day, restDay, weekLabel, editor, patternMenu, editPanel }) => {
   const { isWorkDay, dayData, selection, copiedDay, copySourceDay, startWorkDay, handleCellClick } = editor;
   const active = isWorkDay(day);
   const statusTag = getStatusTag(day, restDay);
@@ -32,7 +34,8 @@ export const DayCell: React.FC<DayCellProps> = ({ day, restDay, editor, patternM
   const isSource = copySourceDay === day;
   const isTarget = copiedDay !== null && day !== copySourceDay;
   const warn = active ? dayWarnings(data.shifts) : null;
-  const menu = joinMenus(editor.dayContextMenu(day), patternMenu);
+  const title = `${weekLabel ? `${weekLabel}, ` : ''}יום ${DAY_NAMES[day]}`;
+  const menu = joinMenus(titledMenu(title, editor.dayContextMenu(day)), patternMenu);
 
   const cellClass = [
     'wp-day',

@@ -1,7 +1,7 @@
 /** What the menu of a whole work pattern offers (shown by PatternMenu.tsx, and under the menus of a day and a week). */
 import type { MenuProps } from 'antd';
 import { CopyOutlined, DeleteOutlined, PauseCircleOutlined, SnippetsOutlined, SwapOutlined } from '@ant-design/icons';
-import { confirmRemoval, menuActions } from '../../components/weekPanel/menus';
+import { confirmRemoval, menuActions, titledMenu } from '../../components/weekPanel/menus';
 
 export function patternMenu(pattern: {
   /** 1-based, as in the pattern's title */
@@ -16,13 +16,13 @@ export function patternMenu(pattern: {
   onAddBreak: () => void;
   onDelete: () => void;
 }): MenuProps {
-  return {
+  return titledMenu(`דפוס עבודה ${pattern.number}`, {
     items: [
       { key: 'pattern-copy', label: 'העתק דפוס', icon: <CopyOutlined /> },
       { key: 'pattern-paste', label: 'הדבק כדפוס חדש', icon: <SnippetsOutlined />, disabled: !pattern.canPaste },
       { key: 'pattern-replace', label: 'החלף בדפוס שהועתק', icon: <SwapOutlined />, disabled: !pattern.canPaste },
       { type: 'divider', key: 'pattern-line-1' },
-      { key: 'pattern-break', label: 'הוסף הפסקה בתקופת העבודה', icon: <PauseCircleOutlined /> },
+      { key: 'pattern-break', label: 'הוסף הפסקה', icon: <PauseCircleOutlined /> },
       { type: 'divider', key: 'pattern-line-2' },
       { key: 'pattern-delete', label: 'מחק דפוס', icon: <DeleteOutlined />, danger: true },
     ],
@@ -36,5 +36,5 @@ export function patternMenu(pattern: {
         else pattern.onDelete();
       },
     }),
-  };
+  });
 }

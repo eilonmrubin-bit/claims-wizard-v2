@@ -1,5 +1,5 @@
 /**
- * "הוסף הפסקה בתקופת העבודה": a stretch in which the worker did not work, cut out of the form.
+ * "הוסף הפסקה": a stretch in which the worker did not work, cut out of the form.
  * The employment period, the work patterns and the lodging periods are split around it; both parts keep
  * the same data. Salary tiers stay whole: a tier may run over a gap (weaver/SKILL.md, full example).
  * Only edits the form's dates; the calculation reads the result as if it was typed.

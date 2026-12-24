@@ -78,6 +78,8 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
     }
   };
 
+  const weekLabel = weekIndex !== undefined ? `שבוע ${weekIndex + 1}` : undefined;
+
   const weekActions = (variant: 'bar' | 'row') => (
     <WeekActions
       variant={variant}
@@ -129,7 +131,7 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
               className="wp-row-label"
               tabIndex={onCopyWeek ? 0 : undefined}
               role={onCopyWeek ? 'group' : undefined}
-              aria-label={weekIndex !== undefined ? `שבוע ${weekIndex + 1}` : undefined}
+              aria-label={weekLabel}
               onKeyDown={onCopyWeek ? handleRowLabelKeyDown : undefined}
               // The week opens its own menu: the pattern's menu around it must not open too
               onContextMenu={(e) => e.stopPropagation()}
@@ -147,12 +149,13 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
             key={day}
             day={day}
             restDay={restDay}
+            weekLabel={weekLabel}
             editor={editor}
             patternMenu={patternMenu}
             editPanel={selectedDay === day ? (
               <DayEditPanel
                 day={day}
-                weekLabel={weekIndex !== undefined ? `שבוע ${weekIndex + 1}` : undefined}
+                weekLabel={weekLabel}
                 inputMode={inputMode}
                 onInputModeChange={onInputModeChange}
                 editor={editor}
