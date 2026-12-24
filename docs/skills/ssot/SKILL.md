@@ -57,6 +57,7 @@ SSOT.input {
     section_notes: { <section>: string } // הערות חופשיות לכל סעיף אחר בטופס (המשתמש, 24.12.2026). המפתח = מפתח הסעיף:
                                          // personal | defendant | employment | patterns | salary | settings | seniority |
                                          // toggles | deductions | claim_document. סעיף בלי הערה לא נשמר. לא משתתף בחישוב.
+                                         // notes ו-section_notes נכנסות לתצהיר עדות ראשית, בסוגריים מרובעים ובצהוב (סקיל affidavit, 4א).
   }
 
   // ═══ פרטים אישיים (רשות חוץ משנת לידה) ═══
