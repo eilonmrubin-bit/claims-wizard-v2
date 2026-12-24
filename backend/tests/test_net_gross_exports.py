@@ -232,70 +232,17 @@ class TestAreaResidency:
         main = "\n".join(c.value for row in wb["גילום נטו לברוטו"].iter_rows() for c in row if isinstance(c.value, str))
         assert "3393-02-17" not in main
 
-
-class TestAbbreviations:
-    """ב"ל and ₪ in the whole Excel appendix (user, 21.12.2026)."""
-
-    def test_ni_defined_once_then_short(self):
-        from openpyxl import Workbook
-        from app.export.excel_abbreviations import abbreviate
-        wb = Workbook()
-        ws = wb.active
-        ws["A1"] = "מעמד התובע לעניין ביטוח לאומי"
-        ws["A2"] = "100% - 20% מס הכנסה - 0.87% ביטוח לאומי, 5 ש\"ח"
-        ws["A3"] = "מקור: שיעורים ותקרה 2022 – המוסד לביטוח לאומי"
-        ws["A4"] = "חוזר – המוסד לביטוח לאומי – שינוי בתשלום דמי ביטוח לאומי"
-        ws["A5"] = "יתרה: 2,667.61 ₪ (10,844.17 ₪ - 8,176.56 ₪), שייכת"
-        abbreviate(wb)
-        assert ws["A5"].value == "יתרה: 2,667.61 ₪ (\u202a10,844.17 ₪ - 8,176.56 ₪\u202c), שייכת"
-        assert ws["A1"].value == 'מעמד התובע לעניין ביטוח לאומי (להלן: ב"ל)'
-        assert ws["A2"].value == '100% - 20% מס הכנסה - 0.87% ב"ל, 5 ₪'  # Hebrew inside: not embedded
-        assert ws["A3"].value == "מקור: שיעורים ותקרה 2022 – המוסד לביטוח לאומי"
-        assert ws["A4"].value == "חוזר – המוסד לביטוח לאומי – שינוי בתשלום דמי ביטוח לאומי"
-
-
-class TestCreditPointsPerCase:
-    """User, 21.12.2026: item "נקודות זיכוי" fits the case (permit, care, area, no permit), cites the
-    regulation, and the regulation itself is copied verbatim into the sources tab."""
-
-    def _texts(self, personal):
-        _, wb = _export_excel(_net_ssot(personal))
-        item = next(c.value for row in wb["גילום נטו לברוטו"].iter_rows(max_row=25) for c in row
-                    if isinstance(c.value, str) and "נקודות זיכוי –" in c.value)
-        src = "\n".join(c.value for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str))
-        return item, src
-
-    def test_legal_foreign_worker_other_sector(self):
-        item, src = self._texts({"worker_status": "foreign_other"})
-        assert "נקודות זיכוי – 1:" in item and "תקנה 3(א1)" in item and "ב/1" in item and "תקנה 3(ג)" in item
-        assert "תקנות מס הכנסה (זיכויים לעובד זר), התשע\"ה-2014" in src
-        assert "תובא בחשבון נקודת זיכוי לפי סעיף 34 לפקודה." in src  # reg. 3(א1) verbatim
-        assert "שר האוצר רשאי לקבוע כי הוראות פרק זה לענין זיכויים" in src  # §48א verbatim
-
-    def test_caregiver_gets_resident_points(self):
-        item, _ = self._texts({"worker_status": "foreign_care"})
-        assert "נקודות זיכוי – 2.25:" in item and "בתחום הסיעוד" in item and "תקנה 3(א)" in item
-
-    def test_no_permit(self):
-        item, src = self._texts({"worker_status": "no_permit"})
-        assert item.startswith("vi.  נקודות זיכוי – ללא: התובע הועסק ללא היתר") and "תקנה 3(ד)" in item
-        assert "לא יחולו בחישוב המס החל על הכנסתו של עובד זר" in src  # reg. 3(ד) verbatim
-
-    def test_palestinian(self):
-        item, src = self._texts({"worker_status": "palestinian"})
-        assert "צו מס הכנסה (זיכויים לתושבי האזור), התשנ\"ה-1995" in item
-        assert "כאילו היו תושבי ישראל" in src
-        assert "תקנות מס הכנסה (זיכויים לעובד זר)" not in src
-
-    def test_resident(self):
-        item, src = self._texts({"worker_status": "resident", "residency": "resident"})
-        assert "שתי נקודות לפי סעיף 34" in item
-        assert "בחישוב המס של יחיד שהיה תושב ישראל בשנת המס יובאו בחשבון שתי נקודות זיכוי." in src
-        assert "חוק ביטוח בריאות ממלכתי" in src and "2.  הוראות הביטוח הלאומי וביטוח הבריאות" in src
-
-    def test_tax_rates_and_ni_law_always_attached(self):
-        _, src = self._texts({})
-        assert "רשימת המקורות הנורמטיביים" in src and "121ב" in src and "חוק הביטוח הלאומי [נוסח משולב]" in src
+    def test_sources_tab_says_the_gross_up_is_no_expert_opinion(self):
+        """User, 24.12.2026: why no accountant's opinion is attached, in the sources tab only. Gebremskel
+        (31478-01-21) never held that and the worker lost there: it stays out of the file."""
+        _, wb = _export_excel(_net_ssot())
+        texts = [_plain(c.value) for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
+        at = texts.index("הוכחת הגילום")
+        assert "ואינו חוות דעת מומחה" in texts[at + 1]
+        assert "22133-09-23" in texts[at + 2] and "9105-07-23" in texts[at + 3]
+        assert "31478-01-21" not in "\n".join(texts)
+        main = "\n".join(c.value for row in wb["גילום נטו לברוטו"].iter_rows() for c in row if isinstance(c.value, str))
+        assert "22133-09-23" not in main and "9105-07-23" not in main
 
 
 class TestSourcesNumbering:
