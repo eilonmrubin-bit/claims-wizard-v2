@@ -533,5 +533,5 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
     _text_row(ws, r, "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.", F_NOTE)
     ws.print_area = f"A1:G{r}"
     setup_print(ws, False, ctx, "גילום נטו לברוטו", ctx.prefix, label if ctx.appendix_letter else None)
-    build_sources_sheet(wb, ctx, rows, docs)  # copies of the official tables, next tab (user, 20.12.2026)
+    build_sources_sheet(wb, ctx, rows, docs, overtime_kinds(ctx.s))  # copies of the official tables, next tab (user, 20.12.2026)
     return True

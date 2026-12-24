@@ -12,8 +12,9 @@ from tests.test_calc_isolation import APP, _imported
 CALC = ("modules", "utils", "pipeline", "ssot", "ssot_io")
 
 QUOTED_TABLES = {
+    ("claim_allowances.py", "app.utils.static_data.get_static_data"),
     ("claim_docx.py", "app.modules.holidays.get_industry_rules"),
-    ("claim_docx.py", "app.utils.static_data.get_static_data"),
+    ("claim_docx_causes.py", "app.modules.holidays.get_industry_rules"),
     ("claim_framework.py", "app.modules.pension.PENSION_RATES"),
     ("claim_framework.py", "app.utils.pension_eligibility.DAY_ONE_INDUSTRIES"),
     ("claim_framework.py", "app.utils.static_data.get_static_data"),
@@ -21,8 +22,11 @@ QUOTED_TABLES = {
     ("excel_net_gross_sources.py", "app.modules.net_to_gross.ni_rates"),
     ("excel_net_gross_sources.py", "app.modules.net_to_gross.tax_year"),
     ("rights.py", "app.modules.overtime.day_names.WEEKLY_REST_NAMES"),
-    ("rights.py", "app.modules.vacation.VACATION_DAYS_TABLES"),
+    ("rights.py", "app.modules.holidays.get_industry_rules"),
     ("rights.py", "app.utils.static_data.get_static_data"),
+    # the days tables as they stand in the law and the orders (moved out of rights.py)
+    ("rights_vacation.py", "app.modules.vacation_tables.VACATION_DAYS_TABLES"),
+    ("rights_vacation.py", "app.modules.vacation_tables._lookup_table_days"),
 }
 
 

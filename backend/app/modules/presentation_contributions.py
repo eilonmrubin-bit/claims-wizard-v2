@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from ..ssot import PensionResult, SeveranceData, SSOTInput, TrainingFundData
 from ..ssot import CalcLine, Factor, RightPresentation
-from ..utils.pension_eligibility import FIRST_MONTHS_RATE
+from ..utils.pension_eligibility import LOW_FIRST_MONTHS, WAITING_MONTHS, _add_months, first_months_rate
 from .pension import CLEANING_PENSION_ADDITIONS
 from .presentation import ZERO, MonthShare, exact_places, shown, group, month_rows, month_start, months_lines
 
@@ -41,7 +41,7 @@ def rate_runs(items: list[tuple[date, Decimal, Decimal]]) -> list[list]:
 
 def pension_lines(pn: PensionResult, share: MonthShare, inp: SSOTInput) -> RightPresentation:
     """Groups: "base" (months × insured wage × job scope, the entitled share of each claimed month),
-    "rates" (base × rate per run of the same rate: the first months at the industry order's 6%,
+    "rates" (base × rate per run of the same rate: an uninsured worker's first months before 2017,
     then the table rate) and "additions" (cleaning order §9(b): component × rate)."""
     rp = RightPresentation()
     if not pn.entitled:
@@ -66,7 +66,7 @@ def pension_lines(pn: PensionResult, share: MonthShare, inp: SSOTInput) -> Right
         low = m.first_months_share
         y_, mo_ = int(m.month[0]), int(m.month[1])
         if low > 0:
-            items.append((date(y_, mo_, 1), FIRST_MONTHS_RATE, wage * scope * low * f))
+            items.append((date(y_, mo_, 1), first_months_rate((y_, mo_)), wage * scope * low * f))
         if ef - low > Decimal("1e-12"):
             start = first_end if (low > 0 and first_end and first_end.year == y_ and first_end.month == mo_) \
                 else date(y_, mo_, 1)
@@ -79,6 +79,11 @@ def pension_lines(pn: PensionResult, share: MonthShare, inp: SSOTInput) -> Right
     rp.facts["months"] = _months_of(base)
     six_months = pn.waiting_end if pn.age_from is None or (pn.waiting_end and pn.age_from <= pn.waiting_end) else None
     rp.facts["waiting"] = _waited(six_months, share)
+    # an uninsured worker's first six months, by an industry order that insures from the first day
+    # and had a lower rate for them: 1 when some of them are claimed (the framework explains the rate)
+    first = min((p.start for p in inp.employment_periods if p.start), default=None)
+    if inp.industry in LOW_FIRST_MONTHS and not pn.insured_at_start and first and entries:
+        rp.facts["first_months"] = Decimal(date(*entries[0][0], 1) < _add_months(first, WAITING_MONTHS))
     rp.groups.append(group("rates", [rate_line("rate", b, rate, start) for start, rate, b in runs]))
     extra = []
     for key, field_, rate in PENSION_ADDITIONS:
@@ -125,7 +130,8 @@ def severance_lines(sv: SeveranceData, share: MonthShare, inp: SSOTInput) -> Rig
     """Groups: "years" (determining wage × years × job scope per job scope, the claim period's
     part), "years_law" (the same over the whole employment, for the general order's wording, or one
     line "last wage × years" when the rows do not add up to the base), "additions" (cleaning:
-    component × rate), "contributions_base" / "contributions" (the order's contributions:
+    component × rate), "short" (the contributions of an employment short of a year, after a long
+    break), "contributions_base" / "contributions" (the order's contributions:
     months × wage × scope, base × rate), "alt_base" / "alt" (in the alternative, the general
     pension order's contributions over the claim period). Facts: "years" (the years the lines
     multiply), "section_14" (the required contributions deducted), "alt_cut" (1 when part of the
@@ -197,15 +203,31 @@ def severance_lines(sv: SeveranceData, share: MonthShare, inp: SSOTInput) -> Rig
             rp.groups.append(gl)
     rp.groups.append(group("additions", extra))
 
+    # after a break of more than six months: the order's contributions for an employment short of a
+    # year, months × wage × scope × rate, the months not time-barred
+    short = sv.short_period_contributions
+    if short is not None and cr > 0:
+        months = months_lines(entries(short, cr, "general"), share, "short")
+        rp.groups.append(group("short", [
+            CalcLine(key="short", start=ln.start, end=ln.end, factors=[*ln.factors, Factor("rate", cr, 5)],
+                     amount=ln.amount * cr) for ln in months.lines]))
+        rp.facts["with_short"] = rp.facts["main"] + add_total + sum((ln.amount * cr for ln in months.lines), ZERO)
+
     # in the alternative: the general pension order's contributions, claim period only
     if cr > 0:
-        alt_entries = entries(req, cr, "general")
+        parts = [req, short] if short is not None else [req]  # the order covers the short employment too
+        alt_entries = sorted((e for part in parts for e in entries(part, cr, "general")), key=lambda e: e[0])
         rp.facts["alt_cut"] = Decimal(int(any(share.claimed(m.month, "general") < Decimal("0.9999")
-                                              for m in req.base_monthly_detail)))
+                                              for part in parts for m in part.base_monthly_detail)))
         alt = months_lines(alt_entries, share, "alt_base")
         rp.groups.append(alt)
         total = sum((ln.amount for ln in alt.lines), ZERO)
-        rp.groups.append(group("alt", [rate_line("rate", total, cr)] if alt.lines else []))
+        # the deposits are on account of the contributions too (PATH C: required − actual deposits)
+        paid = sv.section_14_comparison.actual_deposits if sv.section_14_comparison else ZERO
+        g = group("alt", [rate_line("rate", total, cr)] if alt.lines else [], paid if paid > 0 else None)
+        if g.due is not None:
+            g.due = max(ZERO, g.due)
+        rp.groups.append(g)
     return rp
 
 

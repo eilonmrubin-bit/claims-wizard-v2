@@ -327,6 +327,31 @@ export const SeveranceBreakdown: React.FC<{
         style={{ background: 'rgba(154, 123, 47, 0.05)' }}
       />
 
+      {/* The order's contributions of a continuous employment short of a year (path B, after a break) */}
+      {severance.short_period_contributions && (
+        <Collapse
+          defaultActiveKey={[]}
+          style={{ marginTop: 12 }}
+          items={[{
+            key: 'short',
+            label: (
+              <Space>
+                <span>הפרשות לפי צו ההרחבה לתקופת עבודה של פחות משנה (לפני התיישנות)</span>
+                <Tag color="gold">{formatCurrency(severance.short_period_contributions.grand_total)}</Tag>
+              </Space>
+            ),
+            children: (
+              <Table
+                dataSource={severance.short_period_contributions.base_monthly_detail.map((d, i) => ({ ...d, key: i }))}
+                columns={detailColumns}
+                pagination={false}
+                size="small"
+              />
+            ),
+          }]}
+        />
+      )}
+
       {/* OT Addition Collapse (cleaning industry only) */}
       {severance.ot_addition && (
         <Collapse

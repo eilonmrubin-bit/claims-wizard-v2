@@ -24,7 +24,8 @@ def days_used(c) -> bool:
 
 
 def in_part(c, rid: str) -> bool:
-    return sum_paid(c, rid) or (rid == "vacation" and days_used(c))
+    # deposited: also the severance deposits that section 14 keeps in the fund, not deducted here
+    return c.deposited(rid) > CENT or (rid == "vacation" and days_used(c))
 
 
 def except_deducted(c) -> str:

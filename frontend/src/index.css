@@ -1036,6 +1036,16 @@ body {
   border: 1px solid var(--c-border);
 }
 
+/* Names what the actions under it work on (a week, a day, a pattern) */
+.wp-day-dropdown .ant-dropdown-menu-item-group-title {
+  color: var(--c-text) !important;
+  font-weight: 700;
+}
+
+.wp-day-dropdown .ant-dropdown-menu-item-group-list {
+  margin: 0 !important;
+}
+
 .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
   background: var(--word-blue-tint) !important;
 }
@@ -2040,7 +2050,7 @@ html.theme-switching *::after {
   align-items: center;
   gap: 2px 4px;
   min-height: 20px;
-  margin-bottom: 4px;
+  margin-bottom: 10px;
 }
 
 .wp-tag {
@@ -2160,6 +2170,21 @@ html.theme-switching *::after {
 .wp-day.is-target {
   box-shadow: inset 0 0 0 2px var(--c-ok);
   cursor: copy;
+}
+
+/* Copy mode: the days a click pastes into sway a little, each at its own moment.
+   The day under the mouse stands still */
+@keyframes wp-sway {
+  from { transform: rotate(-0.9deg); }
+  to { transform: rotate(0.9deg); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wp-day.is-target:not(:hover) :is(.wp-shift, .wp-off-label) {
+    animation: wp-sway 0.34s ease-in-out infinite alternate;
+  }
+  .wp-day.is-target:nth-child(2n) :is(.wp-shift, .wp-off-label) { animation-delay: -0.12s; }
+  .wp-day.is-target:nth-child(3n) :is(.wp-shift, .wp-off-label) { animation-delay: -0.23s; }
 }
 
 .wp-tag-warn {
@@ -2399,6 +2424,30 @@ html[data-theme='dark'] .ant-message {
 
 .field-aside .ant-btn-sm {
   height: 24px;
+}
+
+/* Pin next to the dates (app/sections/SnapButton.tsx): filled and gold while they are attached */
+.snap-pin.is-on.ant-btn {
+  color: var(--c-accent) !important;
+  border-color: var(--c-accent) !important;
+  background: var(--c-accent-bg) !important;
+}
+
+.snap-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 260px;
+  max-width: 320px;
+}
+
+.snap-title {
+  font-weight: 700;
+}
+
+.snap-status {
+  color: var(--c-text-2);
 }
 
 /* ============================================================================
@@ -3687,3 +3736,8 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   .ant-tag { border: 1px solid currentColor !important; }
   :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
 }
+
+/* Under "הוסף ..." of a form list: the less common actions (break in the work period, paste a pattern) */
+.list-extra-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.work-break-lines { margin: 0; padding-inline-start: 20px; }
+.wp-row-label-body { display: contents; }

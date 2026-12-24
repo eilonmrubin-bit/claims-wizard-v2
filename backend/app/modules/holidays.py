@@ -228,6 +228,7 @@ def calculate_year_entitlement(
     may_day: bool = False,
     gate_reason: str = "טרם השלמת 3 חודשי ותק",
     is_pattern_work_date: Callable[[date], bool] | None = None,
+    is_seven_day_week: Callable[[date], bool] | None = None,
 ) -> HolidayYearResult:
     """Calculate holiday entitlement for a single calendar year.
 
@@ -297,7 +298,9 @@ def calculate_year_entitlement(
         elif before_seniority:
             excluded = True
             exclude_reason = gate_reason
-        elif is_rest and not pay_on_rest_day:
+        elif is_rest and not pay_on_rest_day and not (is_seven_day_week and is_seven_day_week(h.gregorian_date)):
+            # a seven-day worker works on his rest day too, whichever day it is, so a holiday on it
+            # is a work day he lost (user, 24.12.2026)
             excluded = True
             exclude_reason = "חג שחל ביום המנוחה"
         elif week_type == WeekType.FIVE_DAY and is_eve and not pay_on_rest_day:
@@ -385,6 +388,7 @@ def calculate_all_years(
     may_day: bool = False,
     gate_reason: str = "טרם השלמת 3 חודשי ותק",
     is_pattern_work_date: Callable[[date], bool] | None = None,
+    is_seven_day_week: Callable[[date], bool] | None = None,
 ) -> HolidaysResult:
     """Calculate holiday entitlement for all years in employment period.
 
@@ -428,6 +432,7 @@ def calculate_all_years(
             may_day=may_day,
             gate_reason=gate_reason,
             is_pattern_work_date=is_pattern_work_date,
+            is_seven_day_week=is_seven_day_week,
         )
         result.per_year.append(year_result)
         result.grand_total_days += year_result.total_entitled_days

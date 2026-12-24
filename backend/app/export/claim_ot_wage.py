@@ -29,6 +29,8 @@ def _values(r: dict) -> str:
     if r.get("minimum_applied"):  # the grossed-up wage is below the minimum: the causes use the minimum
         src = MINIMUM.get(r.get("minimum_source"), "שכר המינימום")
         return " / ".join([f"{E(h + ' ₪')} ברוטו לשעה (לפי {src})"] + ([daily] if day_h > 0 else []))
+    if r.get("salary_input_net_or_gross") != "net":
+        return _gross_paid(r, typ, h, daily if day_h > 0 else "", unit_h)
     gross, gross_m = float(r.get("salary_gross_amount") or 0), float(r["gross_monthly_basis"])
     g = r.get("net_to_gross") or {}
     weekly = float(g.get("weekly_hours") or 0)
@@ -50,6 +52,15 @@ def _values(r: dict) -> str:
     return " / ".join(vals)
 
 
+def _gross_paid(r: dict, typ: str, h: str, daily: str, unit_h: float) -> str:
+    """A wage set in gross: "45.00 ₪ ברוטו לשעה / 360.00 ₪ ברוטו ליום (8 שעות * 45.00 ₪)"."""
+    amt = money(float(r.get("salary_input_amount") or 0))
+    if typ == "hourly":
+        return " / ".join([f"{E(h + ' ₪')} ברוטו לשעה"] + ([daily] if daily else []))
+    unit = {"daily": "ליום", "monthly": "לחודש"}.get(typ, "למשמרת")
+    return f"{E(h + ' ₪')} ברוטו לשעה ({amt} ₪ ÷ {num(unit_h, 4)} שעות) / {amt} ₪ ברוטו {unit}"
+
+
 def _span(b, x: dict) -> tuple[date, date]:
     """A run's first and last day, inside the periods it starts and ends in."""
     s, e = month_bounds(x["first"])[0], month_bounds(x["last"])[1]
@@ -59,9 +70,10 @@ def _span(b, x: dict) -> tuple[date, date]:
 
 
 def gross_lines(b) -> list[str]:
-    """One line a gross wage; none when the wage was not net grossed up by tax brackets."""
+    """One line a gross wage; none when no wage was net grossed up by tax brackets. A period paid in
+    gross is listed too, with the hourly wage its own amount gives."""
     runs = b.wage_runs()
-    if not runs or not b.c.letters.get("net_gross") or not all(b.compact_gross(x["rec"], calc=False) for x in runs):
+    if not runs or not b.c.letters.get("net_gross") or not b.net_by_brackets(runs):
         return []
     spans = [_span(b, x) for x in runs]
     net = lambda x: (x["rec"].get("salary_input_type"), x["rec"].get("salary_input_amount"))

@@ -154,10 +154,11 @@ def test_real_case_vacation_months_are_months_worked():
     assert "14.6" in text
 
 
-def test_metal_first_months_at_six_percent():
-    """Metal: pension from day one, the first 6 months at 6% (claim used the table rate)."""
+def test_metal_first_months_at_the_usual_rate():
+    """Metal: pension from day one, 6.5% from 1.1.2017 in the first 6 months too (user, 24.12.2026)."""
     paras = _paras(build_claim_docx_checked(_calc(REGRESSION_CASES[2]))[0])
-    assert any("* 6% =" in p for p in paras)
+    pension = paras[paras.index("חלף הפרשות לפנסיה:"):]
+    assert any("* 6.5% =" in p for p in pension) and not any("* 6% =" in p for p in pension)
 
 
 def test_employment_length_months_and_years_agree():

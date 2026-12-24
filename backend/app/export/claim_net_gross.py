@@ -22,13 +22,15 @@ def ref(letter: str | None = None) -> str:
 # from the same numbering (excel_appendix.appendix_letters), never written by hand
 AGREED_NET = fixed("בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע",
                    "ביני לבין הנתבעת הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכרי")
-MISSING_SUMS = fixed("סכומים חסרים עבור התובע", "סכומים חסרים עבורי")
-AGREEMENT = (f"{AGREED_NET}, לרבות מס הכנסה, "
-             "דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה (כדבר שבשגרה הפרישה הנתבעת לקופת "
-             f"הפנסיה {MISSING_SUMS}, ובכך גילתה דעתה על הסכמתה לשאת גם בחלק העובד שבהפרשות, ומשכך "
-             "מגולם גם רכיב זה)")
-# The parenthesis: only with fictitious payslips, the employer's routine (partial) deposits show it agreed
-# to bear the employee share too (user, 20.12.2026)
+# net in some of the periods only: the agreement is not said of the others
+AGREED_NET_PART = fixed("בין הצדדים הוסכם על שכר נטו בחלק מתקופות העבודה, כך שבתקופות אלה הנתבעת נטלה על עצמה לשאת בכל "
+                        "הניכויים משכר התובע",
+                        "ביני לבין הנתבעת הוסכם על שכר נטו בחלק מתקופות העבודה, כך שבתקופות אלה הנתבעת נטלה על עצמה לשאת "
+                        "בכל הניכויים משכרי")
+# The employee pension share is named with the other deductions and nothing more (user, 24.12.2026: "עדיף לתת
+# כמה שפחות מידע, הנושא מאוד תקדימי"): no reason, and no payslip entry, which the claim calls fictitious
+AGREEMENT = (f"{AGREED_NET}, "
+             "לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה")
 # Without the employee pension share (user, 20.12.2026): the gross-up includes it only when the
 # payslips were fictitious (net-to-gross SKILL); otherwise the claim does not say the employer took it on
 AGREEMENT_NO_PENSION = (f"{AGREED_NET}, "
@@ -41,7 +43,9 @@ def with_pension(records: list[dict] | None) -> bool:
 
 
 def agreement(records: list[dict] | None) -> str:
-    return AGREEMENT if with_pension(records) else AGREEMENT_NO_PENSION
+    text = AGREEMENT if with_pension(records) else AGREEMENT_NO_PENSION
+    kinds = {r.get("salary_input_net_or_gross") for r in records or [] if float(r.get("salary_hourly") or 0) > 0}
+    return text.replace(AGREED_NET, AGREED_NET_PART) if {"net", "gross"} <= kinds else text
 
 
 def calc_ref(letter: str | None = None) -> str:
@@ -98,3 +102,28 @@ def is_fixed(records: list[dict] | None) -> bool:
 def net_basis(records: list[dict] | None, letter: str | None = None) -> str:
     """The sentence the salary paragraphs open a net wage with, per the case's gross-up method."""
     return FIXED_NET_BASIS if is_fixed(records) else net_basis_text(letter, records or [])
+
+
+def wage_input(ssot: dict, tier: dict) -> dict | None:
+    """Layer 8 WageInputFacts of a salary tier (by its input type and amount)."""
+    amt = round(float(tier.get("amount") or 0), 6)
+    for f in ((ssot.get("presentation") or {}).get("facts") or {}).get("wage_inputs") or []:
+        if f.get("input_type") == tier.get("type") and round(float(f.get("amount") or 0), 6) == amt:
+            return f
+    return None
+
+
+def gross_short(tier: dict, facts: dict | None = None) -> str:
+    """The wage as entered, in gross: "448.00 ₪ ליום" (user 12.12.2026). A net wage is grossed
+    up per tax year (claim_net_gross): one gross value, or "כ-" and the average by work days
+    when the period spans years with different gross-ups."""
+    from .claim_periods import money
+    unit = {"daily": "ליום", "hourly": "לשעה", "monthly": "לחודש", "per_shift": "למשמרת"}
+    amt = float(tier.get("amount") or 0)
+    pre = ""
+    if tier.get("net_or_gross") == "net" and facts:
+        f = facts  # layer 8 BlockFacts: the gross-up ratio over the period's months
+        if f.get("net_to_gross") is not None:
+            amt *= float(f["net_to_gross"])
+            pre = "" if f.get("net_to_gross_uniform", True) else "כ-"
+    return f"{pre}{money(amt)} ₪ {unit.get(tier.get('type'), '')}".strip()

@@ -25,6 +25,7 @@ const FIELD_SECTION: Record<string, string | null> = {
   defendantPeriods: 'defendant',
   defendantKind: 'defendant',
   birthDate: 'personal', plaintiffGender: 'personal', maritalStatus: 'personal', residency: 'personal', taxCreditPoints: 'personal', netToGrossMethod: 'personal',
+  workBreak: 'employment',
   inputMode: 'patterns', nightPlacement: 'patterns',
   salaryType: 'salary', netOrGross: 'salary', globalSalary: 'salary', monthlyHolidays: 'salary',
   absenceDeduction: 'salary', absenceDivisorDays: 'salary', dayHoursBasis: 'salary',

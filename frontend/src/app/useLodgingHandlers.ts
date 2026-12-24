@@ -1,13 +1,13 @@
 import { message } from 'antd';
 import { generateId } from './helpers';
-import type { UpdateField } from './types';
+import type { DefaultSpan, UpdateField } from './types';
 import type { SSOTInput, LodgingPeriod, LodgingPatternType, VisitGroup } from '../types';
 
 export function useLodgingHandlers({ formData, updateField, getDefaultSpan }: {
   formData: SSOTInput;
   updateField: UpdateField;
   /** The first item defaults to the whole employment span */
-  getDefaultSpan: (existingCount: number) => { start: string; end: string };
+  getDefaultSpan: (existingCount: number) => DefaultSpan;
 }) {
   // Lodging period handlers
   const addLodgingPeriod = () => {
@@ -17,8 +17,9 @@ export function useLodgingHandlers({ formData, updateField, getDefaultSpan }: {
       id: generateId(),
       start: span.start || null,
       end: span.end || null,
-      snap_to: null,
-      snap_ref_id: null,
+      // A lodging period follows one period at most
+      snap_to: span.snap_ids?.length === 1 ? 'employment_period' : null,
+      snap_ref_id: span.snap_ids?.length === 1 ? span.snap_ids[0] : null,
       pattern_type: 'weekly',
       cycle_weeks: 1,
       visit_groups: [{ id: generateId(), nights_per_visit: 4, count: 1 }],
@@ -51,6 +52,11 @@ export function useLodgingHandlers({ formData, updateField, getDefaultSpan }: {
     };
     updateField('lodging_input', { periods: updated });
   };
+
+  /** Stop following; the dates stay */
+  const detachLodgingPeriod = (index: number) => updateField('lodging_input', {
+    periods: (formData.lodging_input?.periods || []).map((p, i) => (i === index ? { ...p, snap_to: null, snap_ref_id: null } : p)),
+  });
 
   // Visit group handlers
   const addVisitGroup = (periodIndex: number) => {
@@ -203,6 +209,7 @@ export function useLodgingHandlers({ formData, updateField, getDefaultSpan }: {
     updateLodgingPeriod,
     removeLodgingPeriod,
     snapLodgingPeriod,
+    detachLodgingPeriod,
     addVisitGroup,
     updateVisitGroup,
     removeVisitGroup,

@@ -192,7 +192,8 @@ The general pension order's waiting period (pension/SKILL.md §Waiting Period, o
 
 ## Break Longer Than 6 Months (החלטת המשתמש, 10.12.2026)
 A break of more than 6 months between employment periods resets seniority at this employer (seniority/SKILL.md §Break Between Employment Periods). Each continuous employment is then a severance period of its own, and all of them are claimed together in the same claim:
-- **Minimum period** (`min_months`) is checked per continuous employment (its employed days ÷ 30). A period that does not reach it is left out entirely (full and required).
+- **Minimum period** (`min_months`) is checked per continuous employment (its employed days ÷ 30). A period that does not reach it gets no statutory severance.
+- **A short period among longer ones (user decision 24.12.2026; replaces "left out entirely"):** where `min_months = 12`, the pension order's severance contributions are still claimed for it, by the rule of 20.12.2026 for a single short employment (§Eligibility). On resignation / other stop the short period simply joins the required contributions. When statutory severance is claimed (paths A, B) they are added to the claim as `short_period_contributions`: required contributions of the short periods only (own salaries; the waiting period is counted once, from the first day at the employer, pension/SKILL.md §Several employment periods), general limitation month by month, no הלנה (contributions are not פיצויי פיטורים), and no "§1 of the law" in their sentence. The pleading "in the alternative" (contributions for the whole employment) includes them too. Sources: Severance Pay Law §2(9); pension order 2011 §§6(ה), 7; ע"ע 3393-02-17 גב.
 - **Last salary** is determined per continuous employment, from its own last 12 months. Each month's `salary_used` is the last salary of its period; `last_salary_info` shows the latest period.
 - Required contributions, cleaning additions, Section 14 comparison and the path are computed over all the periods that are claimed, as before.
 - A break of up to 6 months does not split: one period, one last salary.
@@ -468,6 +469,7 @@ SeveranceData {
   }
 
   // ═══ Required Contributions ═══
+  short_period_contributions: same structure as required_contributions | null   // §Break, 24.12.2026
   required_contributions: {
     base_total: decimal
     ot_total: decimal                   // same as full_severance.ot_total

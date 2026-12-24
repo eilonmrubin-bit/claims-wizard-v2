@@ -7,6 +7,7 @@ here. The affidavit side: "כאמור לעיל" → "כמפורט לעיל", an 
 
 from __future__ import annotations
 
+import re
 from calendar import monthrange
 
 from .claim_voice import ADVICE, fixed, say
@@ -38,6 +39,8 @@ def monthly_base(hourly: bool) -> str:
 
 
 AVERAGE_WAGE_CEILING = "השכר הממוצע במשק, תקרת ההפרשה לפי צו ההרחבה"
+# metal, more than 20 workers: the industry pension order of 2006
+DOUBLE_WAGE_CEILING = "פעמיים השכר הממוצע במשק, תקרת ההפרשה לפי צו ההרחבה הענפי"
 
 
 def ceiling_parts(capped: list[dict]) -> str:
@@ -53,9 +56,9 @@ def ceiling_parts(capped: list[dict]) -> str:
     return ", ".join(out)
 
 
-def ceiling_note(capped: list[dict]) -> str:
+def ceiling_note(capped: list[dict], double: bool = False) -> str:
     parts = ceiling_parts(capped)
-    return f" ({AVERAGE_WAGE_CEILING}" + (f"; בחודש עבודה חלקי התקרה יחסית: {parts}" if parts else "") + ")"
+    return f" ({DOUBLE_WAGE_CEILING if double else AVERAGE_WAGE_CEILING}" + (f"; בחודש עבודה חלקי התקרה יחסית: {parts}" if parts else "") + ")"
 
 
 def total_base(barred: bool, for_cause: bool = False) -> str:
@@ -177,6 +180,20 @@ def severance_by_law(wage: str) -> str:
                "לקבלת פיצויי פיטורים מלאים בשיעור ")
 
 
+IN_THE_ALTERNATIVE = "לחילופין"
+SHORT_PERIOD = fixed("בנוסף, בגין תקופת עבודת התובע", "בנוסף, בגין תקופת עבודתי")
+
+
+def short_period(spans: str, cut: bool) -> str:
+    """After a break of more than six months, an employment short of a year: no statutory severance, the
+    order's contributions (severance SKILL §Break, user 24.12.2026). spans: "מיום X ועד יום Y"."""
+    left = " ושלא התיישנו" if cut else ""
+    return say(f"בנוסף, בגין תקופת עבודת התובע {spans}, שבה לא הושלמה שנת עבודה, זכאי התובע להפרשות לפיצויים "
+               f"לפי צו ההרחבה, עבור החודשים שבהם חלה חובת ההפרשה{left}, כדלהלן:",
+               f"בנוסף, בגין תקופת עבודתי {spans}, שבה לא הושלמה שנת עבודה, ו{ADVICE}, אני זכאי להפרשות לפיצויים "
+               f"לפי צו ההרחבה, עבור החודשים שבהם חלה חובת ההפרשה{left}, כדלהלן:")
+
+
 def pension_order_alternative(rate: str) -> str:
     return say("לחלופין יתבע התובע את זכויותיו בהתאם לצו הפנסיה הכללי במסגרתו חויבה הנתבעת "
                f"להפריש סך השווה ל-{rate} משכר היסוד של התובע אל קופת פיצויים מתאימה.",
@@ -184,14 +201,47 @@ def pension_order_alternative(rate: str) -> str:
                f"להפריש עבורי סך השווה ל-{rate} משכר היסוד שלי אל קופת פיצויים מתאימה.")
 
 
-def paid_to_fund(seen: str, fund: str, amount: str, note: str) -> str:
-    """What the defendant paid at מדור מת"ש, deducted in the claim (user, 21.12.2026)."""
+def paid_to_fund(seen: str, fund: str, amount: str, note: str, deducted: bool = True) -> str:
+    """What the defendant paid at מדור מת"ש, deducted in the claim (user, 21.12.2026). Not deducted
+    (section 14 holds, severance SKILL): the fact alone; the calculation deducts the required sum."""
+    if not deducted:
+        return say(f"עיון בטבלת ריכוז הנתונים של התובע{seen} מעלה כי במהלך תקופת עבודתו הפרישה הנתבעת עבורו {fund} "
+                   f"סך כולל של {amount} ₪{note}.",
+                   f"מעיון שערך עורך הדין שלי בטבלת ריכוז הנתונים שלי{seen} עולה כי במהלך תקופת עבודתי הפרישה "
+                   f"הנתבעת עבורי {fund} סך כולל של {amount} ₪{note}.")
     return say(f"עיון בטבלת ריכוז הנתונים של התובע{seen} מעלה כי במהלך תקופת עבודתו הפרישה הנתבעת עבורו {fund} "
                f"סך כולל של {amount} ₪{note}. במסגרת תחשיבו ניכה התובע את כל הסכומים שהפרישה הנתבעת עבורו {fund} "
                "אצל מדור מת\"ש שברשות האוכלוסין.",
                f"מעיון שערך עורך הדין שלי בטבלת ריכוז הנתונים שלי{seen} עולה כי במהלך תקופת עבודתי הפרישה הנתבעת עבורי "
                f"{fund} סך כולל של {amount} ₪{note}. במסגרת התחשיב ניכה עורך הדין שלי את כל הסכומים שהפרישה הנתבעת "
                f"עבורי {fund} אצל מדור מת\"ש שברשות האוכלוסין.")
+
+
+def _fixed_pair(section: str, rate: str, of: str) -> str:
+    me = of.replace("משכרו", "משכרי").replace("עבודתו", "עבודתי")
+    return fixed(f'על פי {section}, זכאי היה התובע לקרן השתלמות בשיעור {rate} ע"ח המעסיק{of}.',
+                 f'{ADVICE}, הייתי זכאי לקרן השתלמות בשיעור {rate} ע"ח המעסיק{me}.')
+
+
+# the order's section for the training fund, by industry (training-fund SKILL)
+TRAINING_FUND_SOURCE = {
+    "cleaning": _fixed_pair("סעיף 10 לצו ההרחבה", "7.5%", ", משכרו בתוספת דמי ההבראה"),
+    "agriculture": _fixed_pair("סעיף 38 לצו ההרחבה", "1%", " משכרו"),
+    "gardening": _fixed_pair("סעיף 38 לצו ההרחבה", "1%", " משכרו"),
+    "foreman": _fixed_pair("סעיף 35 לצו ההרחבה", "7.5%", " משכרו, כמנהל עבודה מוסמך, מיום עבודתו הראשון"),
+}
+
+
+def construction_training_fund(six_years: bool) -> str:
+    """The workers' tiers of the construction order (the template's sentence), and the second one when reached."""
+    more = 'ולאחר צבירת ותק ענפי של 6 שנים להפרשה בשיעור 5% ע"ח המעסיק'
+    a = ("בצו ההרחבה לשנת 2010 נקבעה זכותו של עובד בעל ותק של 3 שנים בענף הבנייה הישראלי (וזאת החל מיום תחולת הצו "
+         'החדש) יהיה זכאי לקרן השתלמות בשיעור של 2.5% ע"ח המעסיק')
+    b = f'{ADVICE}, עובד בעל ותק של 3 שנים בענף הבנייה זכאי לקרן השתלמות בשיעור של 2.5% ע"ח המעסיק'
+    return say(f"{a}, {more}.", f"{b}, {more}.") if six_years else say(f"{a}.", f"{b}.")
+
+
+TRAINING_FUND_AGREEMENT = "[מקור הזכאות לקרן השתלמות]"
 
 
 def paid_to_fund_no_report(fund: str, amount: str, note: str) -> str:
@@ -268,6 +318,23 @@ HOLIDAYS_BASIS = fixed(
 SEVEN_DAYS_A_WEEK = fixed(
     "התובע הועסק על בסיס יומיומי שבעה ימים בשבוע ומשכך היה זכאי לתשלום בגין כל ימי החג שבתקופה הרלוונטית.",
     f"הועסקתי על בסיס יומיומי שבעה ימים בשבוע, ומשכך, ו{ADVICE}, הייתי זכאי לתשלום בגין כל ימי החג שבתקופה הרלוונטית.")
+
+
+def holidays_cut(always: bool) -> str:
+    """A monthly wage cut for every day not worked, the holidays too: the order gives a monthly worker no
+    separate holiday pay, and the sums cut are due back (user, 24.12.2026; holidays SKILL §Monthly).
+    always: all the wages claimed were so, else some of the periods only."""
+    when, me = ("הנתבעת ניכתה",) * 2 if always else ("בתקופות שבהן שולם לתובע שכר חודשי, ניכתה הנתבעת",
+                                                     "בתקופות שבהן שולם לי שכר חודשי, ניכתה הנתבעת")
+    law = 'סעיף 25 לחוק הגנת השכר, התשי"ח-1958'
+    return say(f"{when} משכרו החודשי של התובע את ימי החג בהם לא עבד, אף שעובד במשכורת חודשית זכאי למלוא "
+               f"משכורתו גם בחודש שחלו בו חגים. ניכוי זה נעשה בניגוד להוראות {law}, ומשכך תביעתו בגין ימים אלה היא "
+               "להשבת הסכומים שנוכו משכרו.",
+               f"{me} משכרי החודשי את ימי החג בהם לא עבדתי. {ADVICE}, עובד במשכורת חודשית זכאי למלוא "
+               f"משכורתו גם בחודש שחלו בו חגים, ניכוי זה נעשה בניגוד להוראות {law}, ותביעתי בגין ימים אלה היא "
+               "להשבת הסכומים שנוכו משכרי.")
+
+
 DAYS_AROUND_HOLIDAY = fixed(
     "התובע יטען כי נוכח מאפייני עבודתו יש לראות אף חגים בהם לא עבד לפני ו/או אחרי החגים כימים "
     "המזכים לקבלת זכות זו וזאת לאור הפסיקה הרואה בהיעדרות זו כהיעדרות בהסכמת המעסיק.",
@@ -346,7 +413,12 @@ def by_order(source: str, right: str, unpaid: str) -> str:
                         (BY_JOB_SCOPE, "בהתאם להיקף משרתי"), (HALF_MONTHLY_WAGE, "בגובה מחצית משכרי החודשי בכל שנה")):
         me = me.replace(claim, mine)
     return say(f"בהתאם ל{source} זכאי התובע {right}. הנתבעת לא שילמה לתובע {unpaid}, וסה\"כ:",
-               f"הנתבעת לא שילמה לי {unpaid}. {ADVICE} ול{source}, אני זכאי {me}, וסה\"כ:")
+               f"הנתבעת לא שילמה לי {unpaid}. {ADVICE} ול{_no_case_law(source)}, אני זכאי {me}, וסה\"כ:")
+
+
+def _no_case_law(source: str) -> str:
+    """The affidavit names the order's section without the judgment that reads it (affidavit SKILL §4.4)."""
+    return re.sub(r",? כפי שפורש ב.*$", "", source).rstrip(",")
 
 
 # ---------------------------------------------------------------- not paid at all / in part
