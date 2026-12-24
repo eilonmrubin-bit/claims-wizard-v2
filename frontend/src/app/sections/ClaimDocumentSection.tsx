@@ -300,7 +300,10 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
           <Field>
             <Checkbox
               checked={doc.no_employment_notice === true}
-              onChange={(e) => updateNestedField('claim_document', 'no_employment_notice', e.target.checked)}
+              onChange={(e) => {
+                updateNestedField('claim_document', 'no_employment_notice', e.target.checked);
+                if (e.target.checked) updateNestedField('claim_document', 'contract_hebrew_only', false);
+              }}
             >
               <HelpLabel
                 text="העובד לא קיבל בכלל הסכם עבודה ו/או הודעה לעובד ו/או לא חתם"
@@ -313,7 +316,10 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
           <Field>
             <Checkbox
               checked={doc.contract_hebrew_only === true}
-              onChange={(e) => updateNestedField('claim_document', 'contract_hebrew_only', e.target.checked)}
+              onChange={(e) => {
+                updateNestedField('claim_document', 'contract_hebrew_only', e.target.checked);
+                if (e.target.checked) updateNestedField('claim_document', 'no_employment_notice', false);
+              }}
             >
               <HelpLabel
                 text="העובד חתם על הסכם בעברית בלבד, שהוא אינו קורא"

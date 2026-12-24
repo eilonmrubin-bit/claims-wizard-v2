@@ -131,7 +131,7 @@ description: קליטת קובץ השאלון מהדרייב - תבנית הקו
 | end_reason | termination_reason (fired / resigned / other_stop) |
 | notice_given, hearing = כן | claim_document.no_prior_notice / no_hearing = false |
 | work_permit, payslips | claim_document; בלי היתר, או בלי תשובה על תלושים → payslips = none (ברירת המחדל: לא קיבל תלושים, המשתמש 21.12.2026) |
-| contract | none → no_employment_notice; hebrew_only → contract_hebrew_only |
+| contract | none → no_employment_notice = true; hebrew_only → contract_hebrew_only (ו-no_employment_notice = false); signed → no_employment_notice = false; בלי תשובה → true, ברירת המחדל של לקוח חדש (המשתמש, 24.12.2026) |
 | home_daily, lodging_place, travel_cost | claim_document.lodging_place, home_travel_cost |
 | return_frequency + lodging_nights | lodging_input: תקופת לינה לכל תקופת עבודה, שהייה אחת של lodging_nights לילות לשבוע / לשבועיים (cycle_weeks = 2) / לחודש. בלי מספר, תדירות "אחר" או מספר שלא נכנס ביחידה: דגל צהוב |
 | unpaid_amount | claim_document.manual_items.unpaid_wages |

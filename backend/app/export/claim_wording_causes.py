@@ -7,6 +7,8 @@ here. The affidavit side: "כאמור לעיל" → "כמפורט לעיל", an 
 
 from __future__ import annotations
 
+from calendar import monthrange
+
 from .claim_voice import ADVICE, fixed, say
 
 ENTITLED = fixed("משכך, זכאי התובע", f"משכך, ו{ADVICE}, אני זכאי")
@@ -29,15 +31,39 @@ LAST_MONTHS_OF_WORK = fixed("החודשים האחרונים לעבודתו", "�
 
 
 def monthly_base(hourly: bool) -> str:
-    was = "והיה" if hourly else "היה"
-    return say("השכר החודשי של התובע" + (" (שכר יסוד למשרה מלאה) נגזר משכרו השעתי" if hourly else "")
-               + f", כמפורט בפירוט שכרו לעיל, {was} כדלהלן:",
-               "השכר החודשי שלי" + (" (שכר יסוד למשרה מלאה) נגזר משכרי השעתי" if hourly else "")
-               + f", כמפורט בפירוט שכרי לעיל, {was} כדלהלן:")
+    """User's wording, 24.12.2026; claim_xrefs puts the number of the wage paragraph."""
+    full = " (שכר יסוד למשרה מלאה)" if hourly else ""
+    return say(f"כמפורט בפירוט שכרו לעיל, היה שכרו החודשי של התובע{full} כדלהלן:",
+               f"כמפורט בפירוט שכרי לעיל, היה שכרי החודשי{full} כדלהלן:")
 
 
-def total_base(barred: bool) -> str:
+AVERAGE_WAGE_CEILING = "השכר הממוצע במשק, תקרת ההפרשה לפי צו ההרחבה"
+
+
+def ceiling_parts(capped: list[dict]) -> str:
+    """The months employed in part whose ceiling is the same part (user, 24.12.2026: with the
+    detail): "חודש 10.2023 – 7 ימים מתוך 31". "" when every capped month is a whole one."""
+    out = []
+    for it in capped:
+        y, m = (int(x) for x in it["month"])
+        days, n = it.get("wage_ceiling_days") or 0, monthrange(y, m)[1]
+        text = f"חודש {m:02d}.{y} – {'יום אחד' if days == 1 else f'{days} ימים'} מתוך {n}"
+        if 0 < days < n and text not in out:
+            out.append(text)
+    return ", ".join(out)
+
+
+def ceiling_note(capped: list[dict]) -> str:
+    parts = ceiling_parts(capped)
+    return f" ({AVERAGE_WAGE_CEILING}" + (f"; בחודש עבודה חלקי התקרה יחסית: {parts}" if parts else "") + ")"
+
+
+def total_base(barred: bool, for_cause: bool = False) -> str:
+    """for_cause: the severance contributions (user's wording, 24.12.2026)."""
     left = " שטרם התיישנה" if barred else ""
+    if for_cause:
+        return say(f"משכך, שכר היסוד הכולל של התובע בכל תקופת עבודתו{left}, הרלוונטית לרכיב תביעה זה, היה כדלהלן:",
+                   f"משכך, שכר היסוד הכולל שלי בכל תקופת עבודתי{left}, הרלוונטית לרכיב תביעה זה, היה כדלהלן:")
     return say(f"שכר היסוד הכולל של התובע בכל תקופת עבודתו{left} היה כדלהלן:",
                f"שכר היסוד הכולל שלי בכל תקופת עבודתי{left} היה כדלהלן:")
 
@@ -65,6 +91,32 @@ PERMIT_REFUND = fixed("משכך, זכאי התובע להשלמת שכר ולה�
 # ---------------------------------------------------------------- overtime
 WAGE_PAID = fixed("השכר ששילמה הנתבעת לתובע", "השכר ששילמה לי הנתבעת")
 GLOBAL_WAGE_PAID = fixed("השכר הגלובלי ששילמה הנתבעת לתובע", "השכר הגלובלי ששילמה לי הנתבעת")
+# a global wage without proper payslips, and nothing paid for the overtime hours (user's wording, 24.12.2026); claim_xrefs puts the
+# number of the wage paragraph
+GLOBAL_NO_OVERTIME = fixed(
+    "הנתבעת, אשר שילמה לתובע שכר גלובלי, כמפורט לעיל, לא שילמה לתובע כל תשלום עבור השעות הנוספות "
+    "(בסיס + תוספת), וזאת בניגוד להוראות סעיף 5 לחוק הגנת השכר האוסר תשלום שכר כולל.",
+    "הנתבעת, אשר שילמה לי שכר גלובלי, כמפורט לעיל, לא שילמה לי כל תשלום עבור השעות הנוספות "
+    f"(בסיס + תוספת), וזאת, {ADVICE}, בניגוד להוראות סעיף 5 לחוק הגנת השכר האוסר תשלום שכר כולל.")
+GLOBAL_NO_OVERTIME_YOUTH = fixed(
+    "הנתבעת, אשר שילמה לתובע שכר גלובלי, כמפורט לעיל, לא שילמה לתובע כל תשלום עבור השעות הנוספות (בסיס + תוספת).",
+    "הנתבעת, אשר שילמה לי שכר גלובלי, כמפורט לעיל, לא שילמה לי כל תשלום עבור השעות הנוספות (בסיס + תוספת).")
+# whose rest the hours priced as rest fell in (layer 8, basis of the "hours" factor); a holiday is
+# named (24.12.2026): its hours are paid as the weekly rest day's
+REST_WHEN = {"holiday": "בחג", "weekly_holiday": "ביום המנוחה ובחג"}
+REST_WHEN_RIGHT = {"holiday": "בחג", "weekly_holiday": "ביום המנוחה השבועית ובחג"}
+
+
+def rest_when(basis: str | None) -> str:
+    return REST_WHEN.get(basis or "", "ביום המנוחה")
+
+
+def rest_of_lines(bases: list[str | None]) -> str:
+    """The basis of several lines together."""
+    days = {x for b in bases for x in (b or "weekly").split("_")}
+    return "weekly_holiday" if len(days) > 1 else "".join(days) or "weekly"
+
+
 NOT_PAID_TO = fixed("לא שולם לתובע", "לא שולם לי")
 REGULAR_HOURS_UNPAID = fixed(
     "כמו כן, עבור חלק משעות עבודתו הרגילות לא שולם לתובע כל שכר, ולכן זכאי התובע לשכרו הרגיל עבורן.",
@@ -76,16 +128,40 @@ HOURS_PER_SHIFT = fixed(
     "והוא מפורט לפי חודשים בתחשיב המצורף.")
 
 
-DAILY_WAGE_WAS = fixed("כאמור, עמד שכרו היומי של התובע", "כמפורט לעיל, עמד שכרי היומי")
+def overtime_a_month(hours: str, in_facts: bool) -> str:
+    """in_facts: the hours paragraph states the same average; claim_xrefs puts its number."""
+    if in_facts:
+        return say(f"כאמור לעיל, ביצע התובע {hours} שעות נוספות בחודש.", f"כאמור לעיל, ביצעתי {hours} שעות נוספות בחודש.")
+    return say(f"ככלל, ביצע התובע {hours} שעות נוספות בחודש.", f"ככלל, ביצעתי {hours} שעות נוספות בחודש.")
 
 
-def overtime_a_week(hours: str) -> str:
-    return say(f". בממוצע, ביצע התובע {hours} שעות נוספות בשבוע.", f". בממוצע, ביצעתי {hours} שעות נוספות בשבוע.")
+# The user's wording (24.12.2026), before the gross values of a net wage, in the facts
+GROSS_HOURLY_LEAD = fixed(
+    'כמפורט בתחשיב הנ"ל (ובהתחשב במדרגות המס המשתנות) עמד שכרו השעתי ברוטו של התובע, כדלהלן:',
+    "בהתאם לתחשיב שערך עורך הדין שלי (ובהתחשב במדרגות המס המשתנות) עמד שכרי השעתי ברוטו, כדלהלן:")
 
 
 # ---------------------------------------------------------------- severance, pension, training fund
 def determining_wage(amount: str) -> str:
     return say(f"שכרו הקובע של התובע עמד על {amount} ₪.", f"שכרי הקובע עמד על {amount} ₪.")
+
+
+def worked_uninsured(years: str, months: str, what: str, in_part: bool) -> str:
+    """The general order, a worker not insured when he started (user's wording, 24.12.2026): the claim is
+    for the months after the first six. what: "פיצויים" / "פנסיה"; months: "8.5806 חודשים".
+    in_part: something was paid for it (claim_paid.py), so a completion is claimed."""
+    pay = "השלמת הפרשות" if in_part else "הפרשות"
+    return say(f"התובע עבד בשירות הנתבעת במשך {years} שנים וקודם לתחילת עבודתו בשירותה לא היה מבוטח בביטוח פנסיוני "
+               f"כלשהו. משכך, זכאי התובע לתשלום {pay} ל{what} בגין תקופה של {months} בלבד.",
+               f"עבדתי בשירות הנתבעת במשך {years} שנים וקודם לתחילת עבודתי בשירותה לא הייתי מבוטח בביטוח פנסיוני "
+               f"כלשהו. משכך, ו{ADVICE}, אני זכאי לתשלום {pay} ל{what} בגין תקופה של {months} בלבד.")
+
+
+def severance_deposits(rate: str) -> str:
+    """As the pension cause's sentence, at the severance rate (user, 24.12.2026); claim_xrefs puts the
+    number of the framework item."""
+    return say(f"בהתאם לצו ההרחבה וכאמור לעיל, היה על הנתבעת להפקיד לקרן פנסיה מדי חודש כספים בשיעור של {rate} כחלק מעביד.",
+               f"{ADVICE}, היה על הנתבעת להפקיד עבורי לקרן פנסיה מדי חודש כספים בשיעור של {rate} כחלק מעביד.")
 
 
 def full_severance(fired: bool) -> str:
@@ -227,8 +303,15 @@ def my_daily_fare(amount: str) -> str:
 
 
 WENT_DAILY = fixed("נסע מביתו מדי יום", "נסעתי מביתי מדי יום")
+# user, 24.12.2026: an item of the travel cause of a worker who slept at work; every option is yellow,
+# and the lawyer leaves the one that fits
+LODGED_AT_WORK = fixed(
+    "התובע הולן [בחצרי הנתבעת / במדור אשר ניתן לו על ידי הנתבעת] והיה שב לביתו "
+    "[מדי שבוע (בימי חמישי) / מדי שבועיים / מדי חודש / מדי חודשיים].",
+    "הולנתי [בחצרי הנתבעת / במדור אשר ניתן לי על ידי הנתבעת] והייתי שב לביתי "
+    "[מדי שבוע (בימי חמישי) / מדי שבועיים / מדי חודש / מדי חודשיים].")
+WENT_HOME = fixed("יצא התובע לביתו", "יצאתי לביתי")
 STAYED_ON_SITE = fixed("הולן באתר, יצא לביתו", "הולנתי באתר, יצאתי לביתי")
-STAYED_ON_SITES = fixed("התובע הולן באתרי הנתבעת ויצא לביתו", "הולנתי באתרי הנתבעת ויצאתי לביתי")
 FROM_HOME = fixed("שנסע מביתו", "שנסעתי מביתי")
 AND_BACK_HOME = fixed("ויום החזרה לביתו", "ויום החזרה לביתי")
 def two_travel_rates(trip: str, commute: str) -> str:
@@ -301,14 +384,29 @@ def dismissal_damages(amount: str) -> str:
                f"משכך, ו{ADVICE}, אעתור לקבלת פיצויים בשיעור של {amount} ₪.")
 
 
-SECTION_26_NO_PAYSLIPS = fixed("כאמור לעיל, הנתבעת לא מסרה לתובע תלושי שכר, בניגוד להוראות סעיף 24(א) לחוק.",
-                               "כמפורט לעיל, הנתבעת לא מסרה לי תלושי שכר.")
+# user, 24.12.2026: the ground is yellow (in brackets), for the lawyer to check before filing
+SECTION_26_NO_PAYSLIPS = fixed(
+    "כאמור לעיל, [הנתבעת לא מסרה לתובע תלושי שכר במהלך כל תקופת עבודתו], בניגוד להוראות סעיף 24(א) לחוק.",
+    "כמפורט לעיל, [הנתבעת לא מסרה לי תלושי שכר במהלך כל תקופת עבודתי].")
 SECTION_26_FICTITIOUS = fixed(
-    "כאמור לעיל, הנתבעת מסרה לתובע תלושי שכר פיקטיביים, שלא נכללו בהם פרטי השכר ששולם "
-    "בפועל, בניגוד להוראות סעיף 24(א) לחוק.",
-    "כמפורט לעיל, הנתבעת מסרה לי תלושי שכר פיקטיביים, שלא נכללו בהם פרטי השכר ששולם בפועל.")
+    "כאמור לעיל, [הנתבעת מסרה לתובע תלושי שכר פיקטיביים אשר לא שיקפו את שכרו ו/או את תקופת עבודתו "
+    "בשירותה], בניגוד להוראות סעיף 24(א) לחוק.",
+    "כמפורט לעיל, [הנתבעת מסרה לי תלושי שכר פיקטיביים אשר לא שיקפו את שכרי ו/או את תקופת עבודתי בשירותה].")
 PARTIAL_REPORT = fixed(
     'הנתבעת דיווחה למשרד התמ"ת דיווח חלקי וזאת הן באשר לשכר היסוד האמיתי שקיבל התובע '
     "והן בקשר למספר הימים שביצע בפועל בשירותה.",
     f'{ADVICE}, דיווחה הנתבעת למשרד התמ"ת דיווח חלקי, הן באשר לשכר היסוד האמיתי שקיבלתי והן בקשר למספר '
     "הימים שעבדתי בפועל.")
+
+
+# The source of the extra pay for overtime. חוק שעות עבודה ומנוחה does not apply under 18 (§44 of the
+# youth law); there the rulings give a similar "שכר ראוי" (24.12.2026)
+EXTRA_BY_LAW = "המחויבת בחוק שעות עבודה ומנוחה"
+EXTRA_UNDER_18 = "שנקבעה בפסיקה כשכר ראוי לעובד שטרם מלאו לו 18 שנה, בשיעור דומה לקבוע בחוק שעות עבודה ומנוחה"
+EXTRA_BOTH = fixed(
+    f"{EXTRA_BY_LAW}, ועד שמלאו לתובע 18 שנה – בתוספת בשיעור דומה, שנקבעה בפסיקה כשכר ראוי",
+    f"{EXTRA_BY_LAW}, ועד שמלאו לי 18 שנה – בתוספת בשיעור דומה, שנקבעה בפסיקה כשכר ראוי")
+
+
+def extra_source(youth: bool, adult: bool) -> str:
+    return EXTRA_BY_LAW if not youth else EXTRA_BOTH if adult else EXTRA_UNDER_18

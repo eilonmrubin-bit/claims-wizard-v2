@@ -118,3 +118,19 @@ def test_wage_ceiling_caps_general_pension():
             industry="construction", filing=date(2026, 1, 1))
     cj = next(m for m in c.rights_results.pension.months if m.month == (2025, 6))
     assert cj.wage_ceiling is None and cj.base_value > D("13316") * cj.pension_rate
+
+
+def test_ceiling_of_a_month_employed_in_part():
+    """A break inside a month, a start and an end inside a month, a whole month (user, 24.12.2026)."""
+    from decimal import Decimal
+    from types import SimpleNamespace as NS
+
+    from app.utils.pension_eligibility import compute_pension_eligibility
+    p = [NS(start=date(2025, 3, 17), end=date(2025, 5, 10)), NS(start=date(2025, 5, 22), end=date(2025, 7, 1))]
+    for industry, times in (("general", 1), ("halls", 1), ("metal_large", 2)):
+        el = compute_pension_eligibility(industry, p, insured_at_start=True)
+        for month, days, n in (((2025, 3), 15, 31), ((2025, 4), 30, 30), ((2025, 5), 20, 31), ((2025, 7), 1, 31)):
+            cap = el.cap(month, Decimal("99999"))
+            assert (cap.ceiling, cap.share, cap.days) == (Decimal("13316") * times, Decimal(days) / Decimal(n), days)
+            assert el.cap(month, cap.ceiling * cap.share) is None
+    assert compute_pension_eligibility("construction", p).cap((2025, 3), Decimal("99999")) is None

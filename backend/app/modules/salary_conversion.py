@@ -199,9 +199,9 @@ def convert_salary(
         pattern_avg_hours_per_day = paid_hours_per_day
     if input_type == SalaryType.PER_SHIFT and paid_hours_per_shift is not None:
         pattern_avg_hours_per_shift = paid_hours_per_shift
-    if input_type != SalaryType.MONTHLY and paid_hours_per_day is not None:
-        # daily / per-shift: the hours the day's pay covers; hourly: the day's value is
-        # the hourly wage × a legal full day (user decision 20.12.2026)
+    if paid_hours_per_day is not None:
+        # daily / per-shift: the hours the day's pay covers; hourly and monthly: the day's value
+        # is the hourly wage × a legal full day (user decisions 20.12.2026, 24.12.2026)
         day_hours_for_daily = paid_hours_per_day
 
     # Step 2: Minimum wage check (user decision 08.12.2026).
@@ -265,8 +265,8 @@ def convert_salary(
         minimum_gap = Decimal("0")
 
     # Step 3: Convert to all types (through hourly pivot)
-    # IMPORTANT: daily↔hourly uses pattern average hours (constant per EP),
-    # not computed from monthly actuals.
+    # IMPORTANT: daily↔hourly uses constant hours per EP (the legal full day, or the pattern
+    # average when the tier chose it), not computed from monthly actuals.
     if input_type == SalaryType.HOURLY:
         hourly = effective_amount
     elif input_type == SalaryType.DAILY:
@@ -386,19 +386,18 @@ def process_period_month_record(
     # whatever the pattern's day lengths. Only when no pattern day reaches it (part time),
     # the longest pattern day. The tier can still choose the pattern average.
     # An hourly wage is kept as entered; a day of it is worth the hourly wage × the same
-    # legal full day (8 / 8.4), whatever the monthly or weekly hours (20.12.2026).
+    # legal full day (8 / 8.4), whatever the monthly or weekly hours (20.12.2026). The same for a
+    # day of a monthly wage (user, 24.12.2026; it was × the pattern average).
     unit_paid = input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT)
 
     def full_day_at(minor: bool) -> Decimal:
-        # A minor's full day is 8 h in a 5-day week too (24.12.2026, daily / per-shift only)
-        return min(full_day, youth_full_day) if minor and unit_paid and youth_full_day else full_day
+        # A minor's full day is 8 h in a 5-day week too (24.12.2026; an hourly wage keeps its 8.4)
+        return min(full_day, youth_full_day) if minor and input_type != SalaryType.HOURLY and youth_full_day else full_day
 
     def paid_hours(minor: bool) -> tuple | None:
         day_h = full_day_at(minor)
         if unit_paid and day_hours_basis == "average":
             return compute_pattern_paid_hours(ep, min(full_day_5, day_h), min(full_day_6, day_h)) if global_pay else None
-        if input_type == SalaryType.MONTHLY:
-            return None
         return compute_full_day_hours(ep, day_h)
 
     no_regular_day = False
@@ -421,7 +420,8 @@ def process_period_month_record(
         monthly_scope=monthly_scope if input_type == SalaryType.MONTHLY else Decimal("1"),
         paid_hours_per_day=part_paid[0] if part_paid else None,
         paid_hours_per_shift=part_paid[1] if part_paid else None,
-        month_hours_ratio=(part_paid[0] / adult_paid[0] if part_paid and adult_paid and part_paid != adult_paid
+        month_hours_ratio=(part_paid[0] / adult_paid[0]
+                           if unit_paid and part_paid and adult_paid and part_paid != adult_paid
                            else Decimal("1")),
         industry_min_monthly=industry_min_monthly,
         industry_min_hourly=industry_min_hourly,

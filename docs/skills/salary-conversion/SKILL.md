@@ -12,8 +12,8 @@ description: |
 ## CRITICAL WARNINGS
 
 1. **All conversions go through hourly.** Hourly is the pivot. Convert input → hourly first, then hourly → other types.
-2. **A day = a legal full day: 8 h in a 6-day week, 8.4 h in a 5-day week** (user decision 20.12.2026, "Daily / per-shift wage: hours basis" below), whatever the lengths of the pattern's days and the monthly or weekly hours. A daily wage is divided by it (per-shift: ÷ the shifts of a day); an hourly wage is kept as entered and a day of it = hourly × the full day. Only when no pattern day reaches the full day (part time): the longest pattern day. The user can switch a daily / per-shift tier to the pattern average.
-2a. **"Pattern average hours" for monthly→daily only.** Computed from the EffectivePeriod's pattern definition (constant per EP), not from monthly actuals. **A daily or per-shift wage marked global pays for the legal full day only**, on every pattern kind; every minute beyond it was unpaid (user decisions 09.12 + 20.12.2026, see "Global pay" below).
+2. **A day = a legal full day: 8 h in a 6-day week, 8.4 h in a 5-day week** (user decision 20.12.2026, "Daily / per-shift wage: hours basis" below), whatever the lengths of the pattern's days and the monthly or weekly hours. A daily wage is divided by it (per-shift: ÷ the shifts of a day); an hourly wage is kept as entered and a day of it = hourly × the full day. A day of a monthly wage = hourly (÷ 182) × the full day too (user decision 24.12.2026; it was the pattern average). Only when no pattern day reaches the full day (part time): the longest pattern day. The user can switch a daily / per-shift tier to the pattern average.
+2a. **"Pattern average hours" only when a daily / per-shift tier chose `average`.** Computed from the EffectivePeriod's pattern definition (constant per EP), not from monthly actuals. **A daily or per-shift wage marked global pays for the legal full day only**, on every pattern kind; every minute beyond it was unpaid (user decisions 09.12 + 20.12.2026, see "Global pay" below).
 3. **Minimum wage comparison (user decision 08.12.2026, Step 2):** monthly input → monthly minimum × job scope. Hourly, daily and per-shift input → per hour, against the hourly minimum.
 4. **Net → Gross is a gross-up per month, never a fixed coefficient** (user decision 13.12.2026, replacing the former ×1.12). The gross is the wage that leaves exactly the net after that month's compulsory deductions. The rules are in net-to-gross/SKILL.md.
 5. **Never invent minimum wage values.** Use the historical table. If a date is not covered, ASK.
@@ -126,7 +126,7 @@ Why daily and per-shift go per hour: the hourly minimum is compared with the hou
 
 ## Step 3: Conversion to All Types
 
-All conversions use **weekly pattern average hours** for hourly↔daily conversion. The salary conversion module computes this from the EffectivePeriod's pattern definition:
+Hourly↔daily conversion uses the legal full day (above); the **weekly pattern average** only when a daily / per-shift tier chose `average`. The salary conversion module computes this from the EffectivePeriod's pattern definition:
 
 - **pattern_avg_hours_per_day**: For each work day in the pattern, compute gross shift hours minus breaks. Sum weekly hours ÷ number of work days in pattern = constant average. This value is the same for every month in the EP.
 - **full_time_hours_base**: 182 hours (from system settings, configurable). Used for hourly↔monthly conversion.
@@ -176,7 +176,7 @@ Each daily / per-shift tier has a user choice `day_hours_basis` (form label "ש�
 - Hourly input: `hourly = input`, `salary_daily = hourly × day_hours` (holidays, vacation and every day value), whatever the pattern's day lengths.
 - `salary_daily = hourly × the day hours used` (= the daily input itself for daily input). The minimum-wage check divides by the same hours.
 - `salary_hours_basis` (display): `full_day` / `full_day_youth` / `full_day_youth_18` / `longest_day` / `average` / `average_paid`; hourly `hourly_full_day` / `hourly_longest_day`. `no_regular_day` is always false now (kept for cases calculated before 20.12.2026).
-- Monthly tiers ignore the choice (÷ 182 × scope; their day = hourly × pattern average).
+- Monthly tiers ignore the choice: ÷ 182 × scope, and their day = hourly × `day_hours` (user decision 24.12.2026). Example: 12,745.47 ₪ gross, 6-day week with days of 9, 16 and 12.5 h: 70.03 × 8 = 560.24 ₪ a day (was × 11.92 = 834.52, against 12,745.47 ÷ 26 days = 490). A minor's day is 8 hours at most, as his 173 monthly hours are 40 a week.
 
 Example (user's case, 20.12.2026): Sun 16 h, Mon–Wed 9 h, Thu 16 h, Fri 12.5 h (6-day week, average 11.92 h). Hourly 42.813 → a day 42.813 × 8 = 342.50 (was × 11.92 = 510.19). Daily 510.19 → 510.19 ÷ 8 = 63.774 ₪/h (was ÷ 11.92 = 42.81).
 Example (Yasser, 10.12.2026): 5-day weeks of 7.75 h days + a 4.75 h Friday every other week: no day reaches 8.4 → the longest day, 7.75 h (same result as the former regular day).
@@ -219,7 +219,7 @@ monthly = hourly × full_time_hours_base            // 182
 ```
 hourly = effective / full_time_hours_base           // 182 (× pattern_scope), NOT actual monthly hours; a minor: 173 at most
 monthly = effective
-daily = hourly × pattern_avg_hours_per_day
+daily = hourly × day_hours                         // the legal full day 8 / 8.4 (24.12.2026), not the pattern average
 ```
 
 ### From Per-Shift (לפי משמרת):
