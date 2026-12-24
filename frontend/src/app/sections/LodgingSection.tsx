@@ -43,6 +43,8 @@ export default function LodgingSection({
   updateNestedField,
 }: LodgingSectionProps) {
   const place = effectiveLodgingPlace(formData);
+  // Outside construction only travel depends on the lodging (no אש"ל, no far tier)
+  const construction = formData.industry === 'construction';
   const hasPeriods = (formData.lodging_input?.periods || []).length > 0;
   return (
     <Row gutter={24} style={{ marginTop: 16 }}>
@@ -54,6 +56,8 @@ export default function LodgingSection({
           border: '1px solid rgba(154, 123, 47, 0.2)',
         }}>
           <div style={{ fontWeight: 500, marginBottom: 8 }}>לינה ונסיעות</div>
+          {construction && (
+          <>
           <Field
             label={<HelpLabel text="מרחק מהבית לאתר" help={fieldHelp.travelDistance} />}
             style={{ marginBottom: 12 }}
@@ -69,6 +73,8 @@ export default function LodgingSection({
             />
           </Field>
           <TravelCostFields formData={formData} updateField={updateField} />
+          </>
+          )}
           <Field
             label={<HelpLabel text="היכן לן העובד" help={fieldHelp.lodgingPlace} />}
             style={{ marginBottom: place === 'home' ? 0 : 12 }}
@@ -82,16 +88,25 @@ export default function LodgingSection({
           </Field>
           {place === 'home' ? (
             <div style={{ fontSize: 12, color: 'var(--c-text-2)' }}>
-              העובד לן בביתו: דמי נסיעות לכל יום עבודה, ואין אש״ל.
+              {construction
+                ? 'העובד לן בביתו: דמי נסיעות לכל יום עבודה, ואין אש״ל.'
+                : 'העובד לן בביתו: דמי נסיעות לכל יום עבודה.'}
               {hasPeriods && ' תקופות הלינה שהוזנו נשמרות, אבל אינן נכנסות לחישוב.'}
             </div>
           ) : (
           <>
           {place && place !== 'sites' && (
             <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginBottom: 12 }}>
-              {place === 'own_apartment'
+              {!construction
+                ? 'בדירה: דמי נסיעות לכל יום עבודה. תקופות הלינה קובעות רק כל כמה זמן חזר הביתה.'
+                : place === 'own_apartment'
                 ? 'בדירה ששכר העובד: דמי נסיעות לכל יום עבודה, ואין אש״ל. תקופות הלינה קובעות רק כל כמה זמן חזר הביתה.'
                 : 'בדירה שסיפקה הנתבעת: דמי נסיעות לכל יום עבודה, ואש״ל לפי תקופות הלינה.'}
+            </div>
+          )}
+          {place === 'sites' && !hasPeriods && (
+            <div role="alert" style={{ fontSize: 14, color: 'var(--c-danger)', marginBottom: 12 }}>
+              בלי תקופות לינה, דמי הנסיעות מחושבים לכל יום עבודה. יש להזין את תקופות הלינה.
             </div>
           )}
           <Row justify="space-between" align="middle" style={{ marginBottom: 12 }}>

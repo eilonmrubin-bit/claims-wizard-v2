@@ -719,8 +719,7 @@ def sheet_travel(wb, ctx: Ctx) -> RightSheet | None:
         return None
     rs = RightSheet(wb, "נסיעות", "דמי נסיעות", ctx)
     # How the travel days were counted (user, 12.12.2026)
-    lodging = [p for p in ((ctx.inp.get("lodging_input") or {}).get("periods") or [])
-               if (p.get("pattern_type") or "none") != "none"]
+    lodging = t.get("has_lodging")  # not in an apartment: every work day is a travel day there
     method = ["לכל חודש: ימי הנסיעה × התעריף היומי שחל באותה תקופה."
               + (" התעריף היומי הוא הנמוך מבין עלות הנסיעה בפועל לבין התקרה היומית שבצו." if t.get("cost_below_cap") else "")
               + (" ביום יציאה לבית או חזרה לאתר העלות היא של דרך אחת." if t.get("cost_below_cap") and lodging else "")]

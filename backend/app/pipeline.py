@@ -164,14 +164,11 @@ NO_TRAVEL_REDUCTION_PLACES = ("home", "employer_apartment", "own_apartment")
 NO_MEAL_ALLOWANCE_PLACES = ("home", "own_apartment")
 
 
-def _actual_fare_used(ssot, static_data) -> bool:
+def _actual_fare_used(travel: TravelData, static_data) -> bool:
     """The entered fare is the rate of at least one travel day (above the general rate then)."""
-    fare = ssot.input.travel_daily_fare
-    if ssot.input.industry not in FARE_INDUSTRIES or fare is None or fare <= 0:
-        return False
-    dates = {s.assigned_day for s in ssot.shifts or [] if getattr(s, "assigned_day", None)}
-    return any(fare > static_data.get_travel_rate(ssot.input.industry, ssot.input.travel_distance_km, d)
-               for d in dates)
+    return travel.industry in FARE_INDUSTRIES and any(
+        m.claim_amount > m.travel_days * static_data.get_travel_rate(travel.industry, travel.distance_km, date(*m.month, 1))
+        for m in travel.monthly_breakdown)
 
 
 def _remove_holidays_from_pattern(daily_records) -> list:
@@ -1217,10 +1214,10 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
 
             # Travel is reduced by lodging only when the worker slept at the work site; at home
             # or in an apartment every work day is a travel day (user, 12.12.2026). Not stated
-            # (saved clients) = as before, the lodging periods reduce travel.
+            # (saved clients) = as before, the lodging periods reduce travel. Every industry: only
+            # trips actually made are due (user, 24.12.2026).
             lodging_place = ssot.input.claim_document.lodging_place
-            travel_lodging = (None if lodging_place in NO_TRAVEL_REDUCTION_PLACES
-                              or ssot.input.industry != "construction" else ssot.input.lodging_input)
+            travel_lodging = None if lodging_place in NO_TRAVEL_REDUCTION_PLACES else ssot.input.lodging_input
             costs = day_costs(ssot.input.travel_daily_fare, ssot.input.claim_document.home_travel_cost,
                               on_site=bool(travel_lodging and travel_lodging.periods))
             travel_result = compute_travel(
@@ -1237,9 +1234,12 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             travel_due_by_month = {mb.month: mb.claim_amount for mb in travel_result.monthly_breakdown}
             if not travel_enabled:  # due and paid: only the cleaning pension base needs it
                 travel_result = TravelData(industry=ssot.input.industry)
-            travel_result.actual_fare = _actual_fare_used(ssot, static_data)
+            travel_result.actual_fare = _actual_fare_used(travel_result, static_data)
             if travel_enabled:
-                travel_result.missing_details = missing_details(travel_result, *costs, ssot.input.travel_route)
+                travel_result.cost_day, travel_result.cost_one_way = costs
+                travel_result.missing_details = missing_details(
+                    travel_result, *costs, ssot.input.travel_route,
+                    lodging_missing=lodging_place == "sites" and not (travel_lodging and travel_lodging.periods))
                 travel_result.cost_below_cap = cost_below_cap(travel_result, static_data.get_travel_rate)
             ssot.rights_results.travel = travel_result
 

@@ -222,7 +222,7 @@ def compute_travel(
     Args:
         industry: Industry identifier
         travel_distance_km: Distance in km (construction only)
-        lodging_input: Lodging pattern input (construction only)
+        lodging_input: Lodging pattern input, any industry (user, 24.12.2026)
         weeks: List of Week objects from OT pipeline
         shifts: List of Shift objects from OT pipeline
         get_travel_rate: Function to look up travel rate
@@ -254,11 +254,11 @@ def compute_travel(
         result.distance_tier = None
 
     # Handle lodging input
-    # Lodging only applies to construction workers
+    # Every industry: only trips actually made are due (user, 24.12.2026)
     has_lodging = False
     lodging_periods_count = 0
 
-    if industry == "construction" and lodging_input is not None and lodging_input.periods:
+    if lodging_input is not None and lodging_input.periods:
         # Count periods with pattern_type != "none"
         active_periods = [p for p in lodging_input.periods if p.pattern_type != "none"]
         lodging_periods_count = len(active_periods)
@@ -455,8 +455,10 @@ def compute_travel(
                     if n == 0:
                         continue
                     commute = day_commute.get(d, 0)
-                    if d in split_dates:
-                        n *= 2
+                    if d in split_dates and commute:
+                        # only a day travelled from home: a day of leaving the site or returning
+                        # to it is one way, also with two shifts
+                        n += commute
                         commute *= 2
                         result.split_days += 1
                     monthly_aggregates[month_key]["commute_days"] += commute

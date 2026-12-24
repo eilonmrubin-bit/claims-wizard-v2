@@ -28,7 +28,7 @@
   "Builder.days_per_week": 4,
   "Builder.delay_lines": 1,
   "Builder.exact_hourly": 5,
-  "Builder.extra_rights": 11,
+  "Builder.extra_rights": 9,
   "Builder.extra_rights.rates_with": 1,
   "Builder.facts": 2,
   "Builder.header": 1,
@@ -174,6 +174,7 @@
  "claim_travel.py": {
   "TravelExplainer._lodging_formula": 3,
   "TravelExplainer._single": 2,
+  "TravelExplainer.entitlement": 1,
   "_count": 1,
   "_visits_per_unit": 1,
   "commute_words": 1,

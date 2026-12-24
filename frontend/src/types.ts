@@ -300,7 +300,7 @@ export interface SSOTInput {
   claim_document?: ClaimDocumentInput;
   pattern_sources?: PatternSource[];
   training_fund_tiers?: TrainingFundTier[];
-  // Travel allowance (construction only)
+  // Travel allowance (the distance: construction only)
   travel_distance_km?: number | null;
   /** Actual cost of a work day's travel, home to work and back; the calculation takes the lower of it and the cap */
   travel_daily_fare?: number | null;

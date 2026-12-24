@@ -826,11 +826,12 @@ class TestDistanceThreshold:
         assert result.daily_rate == Decimal("22.60")
 
 
-class TestNonConstructionIgnoresLodging:
-    """Tests that non-construction industries ignore lodging input."""
+class TestLodgingInEveryIndustry:
+    """Only trips actually made are due, in every industry (user, 24.12.2026)."""
 
-    def test_general_ignores_lodging_input(self):
-        """General industry should ignore lodging_input even if provided."""
+    @pytest.mark.parametrize("industry", ["general", "cleaning", "agriculture", "gardening", "metal", "garages",
+                                          "wood", "wood_large", "halls", "construction"])
+    def test_lodging_reduces_travel(self, industry):
         week = make_week("w1", date(2024, 1, 1), date(2024, 1, 7))
         shifts = [
             make_shift("s1", "w1", date(2024, 1, 1)),
@@ -840,7 +841,6 @@ class TestNonConstructionIgnoresLodging:
             make_shift("s5", "w1", date(2024, 1, 5)),
         ]
 
-        # Lodging input is provided but should be ignored for general
         lodging_input = LodgingInput(
             periods=[
                 make_lodging_period(
@@ -855,19 +855,19 @@ class TestNonConstructionIgnoresLodging:
         )
 
         result = compute_travel(
-            industry="general",  # Not construction
+            industry=industry,
             travel_distance_km=None,
-            lodging_input=lodging_input,  # Should be ignored
+            lodging_input=lodging_input,
             weeks=[week],
             shifts=shifts,
             get_travel_rate=mock_travel_rate,
             right_enabled=True,
         )
 
-        # Should NOT apply lodging logic - all 5 days are travel days
-        assert result.has_lodging is False
-        assert result.weekly_detail[0].travel_days == 5  # NOT 2
-        assert result.weekly_detail[0].week_pattern == "no_lodging"
+        # the day of leaving home and the day of returning, not all 5 work days
+        assert result.has_lodging is True
+        assert result.weekly_detail[0].travel_days == 2
+        assert result.weekly_detail[0].week_pattern == "weekly_lodging"
 
 
 class TestMonthlyLodgingCalendarDayCounting:

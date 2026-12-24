@@ -17,6 +17,7 @@ import { BackgroundLink } from '../../legal/background/BackgroundLink';
 // ====== Travel Breakdown ======
 
 const MISSING_LABELS: Record<string, string> = {
+  lodging_periods: 'תקופות לינה',
   route: 'מסלול הנסיעה',
   daily_cost: 'עלות נסיעה יומית',
   home_cost: 'עלות נסיעה הביתה, הלוך ושוב',
@@ -158,7 +159,9 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
           showIcon
           style={{ marginBottom: 16 }}
           message={`לא הוזנו: ${travel.missing_details!.map(k => MISSING_LABELS[k] ?? k).join('; ')}`}
-          description={travel.missing_details!.some(k => k !== 'route')
+          description={travel.missing_details!.includes('lodging_periods')
+            ? 'צוין שהעובד לן באתרי הנתבעת, אבל לא הוזנו תקופות לינה, ולכן דמי הנסיעות חושבו לכל יום עבודה. מזינים אותן בתיבה "לינה ונסיעות".'
+            : travel.missing_details!.some(k => k !== 'route')
             ? 'התעריף שבצו הוא תקרה, והתובע צריך להוכיח כמה שילם. בלי העלות, החישוב הוא לפי התעריף שבצו.'
             : 'התובע צריך להוכיח באילו קטעי דרך נסע ומה עלה כל קטע.'}
         />

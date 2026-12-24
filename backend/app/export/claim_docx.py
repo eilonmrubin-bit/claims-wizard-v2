@@ -2483,23 +2483,9 @@ class Builder(PeriodSections, FrameworkSections):
                 return ((f"{money(tr_runs[0][1])} ₪ {unit}" if tr_runs else f"[דמי נסיעה ליום] ₪ {unit}")
                         + "".join(f", ומיום {fmt_date(x[0])} – {money(x[1])} ₪" for x in tr_runs[1:]))
             rates = rates_with("ליום עבודה")
-            # actual fare entered (wood / agriculture / gardening): the order's section (user, 13.12.2026)
-            fare = c.inp.get("travel_daily_fare")
-            fare = float(fare) if fare not in (None, "") and float(fare) > 0 else None
-            source = self.ACTUAL_FARE_SOURCE.get(c.industry) if fare else None
-            if source and tr_runs and all(abs(x[1] - fare) < 0.005 for x in tr_runs):
-                head = f"{WC.travel_by_section(*source)}, בסך"
-            elif source and any(abs(x[1] - fare) < 0.005 for x in tr_runs):
-                # the general order's rate is higher on part of the claim period (user, 13.12.2026)
-                head = (f"{WC.travel_by_section(*source)}. {WC.my_daily_fare(money(fare))} ואולם, על הצדדים חל גם צו ההרחבה הכללי במשק בדבר "
-                        f"השתתפות המעביד בהוצאות נסיעה לעבודה, ובחלק מתקופת התביעה הסכום הקבוע בו גבוה מעלות זו. "
-                        f"{WC.ENTITLED} לגבוה מבין השניים, בסך")
-            elif source:
-                # the fare is never used: only the general order (user, 13.12.2026: "לא לציין מה שלא בשימוש")
-                head = WC.TRAVEL_BY_GENERAL_ORDER
-            else:
-                head = WC.TRAVEL_BY_ORDER
-            plan = claim_travel.TravelExplainer(c, tr).plan(head, rates_with("ליום עבודה"), rates_with("ליום נסיעה"))
+            explainer = claim_travel.TravelExplainer(c, tr)
+            head = explainer.entitlement(self.ACTUAL_FARE_SOURCE.get(c.industry))
+            plan = explainer.plan(head, rates_with("ליום עבודה"), rates_with("ליום נסיעה"))
             if plan:
                 new += [self.item(t) if k == "item" else self.calc_line(t) for k, t in plan]
             else:
