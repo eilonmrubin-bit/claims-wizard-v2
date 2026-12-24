@@ -1,11 +1,12 @@
-import { Alert, InputNumber, Button, Select, Space, Row, Col, Tooltip, Popover, Switch } from 'antd';
+import { Alert, InputNumber, Button, Select, Space, Row, Col, Switch } from 'antd';
 import Field from '../../components/Field';
-import { PlusOutlined, PushpinOutlined } from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import { getSalaryAmountWarning } from '../helpers';
 import type { EditorSectionProps } from '../types';
 import { DeleteItemButton } from './listItemControls';
 import { useClickGuard } from '../useClickGuard';
 import { endBeforeStartError, parseDecimal, salaryAmountInvalid } from '../formValidation';
+import SnapButton from './SnapButton';
 import DateInput from '../../components/DateInput';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
@@ -13,9 +14,7 @@ import { fieldHelp } from '../../helpTexts';
 export type SalarySectionProps = Pick<
   EditorSectionProps,
   | 'formData'
-  | 'snapSalaryTierToMultiple'
-  | 'snapSalaryTierToAll'
-  | 'renderSnapContent'
+  | 'snapSalaryTier'
   | 'addSalaryTier'
   | 'updateSalaryTier'
   | 'removeSalaryTier'
@@ -24,9 +23,7 @@ export type SalarySectionProps = Pick<
 
 export default function SalarySection({
   formData,
-  snapSalaryTierToMultiple,
-  snapSalaryTierToAll,
-  renderSnapContent,
+  snapSalaryTier,
   addSalaryTier,
   updateSalaryTier,
   removeSalaryTier,
@@ -104,23 +101,7 @@ export default function SalarySection({
               </Field>
             </Col>
             <Col span={3} className="field-aside fc-tool">
-              <Popover
-                content={renderSnapContent(
-                  tier.id,
-                  (indices) => snapSalaryTierToMultiple(index, indices),
-                  () => snapSalaryTierToAll(index)
-                )}
-                trigger="click"
-                placement="bottomRight"
-              >
-                <Tooltip title="לחיצה מעתיקה לכאן את התאריכים של תקופת העסקה אחת או יותר.">
-                  <Button
-                    type="default"
-                    size="small"
-                    icon={<PushpinOutlined />} aria-label="העתקת תאריכים מתקופת העסקה"
-                  />
-                </Tooltip>
-              </Popover>
+              <SnapButton formData={formData} item={tier} onSnap={(ids) => snapSalaryTier(index, ids)} />
             </Col>
             <Col span={2} className="fc-tool">
               <DeleteItemButton

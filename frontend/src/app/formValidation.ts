@@ -116,11 +116,11 @@ export const parseDecimal = (text: string | undefined): number | '' => {
   return match ? Number(match[0]) : NaN;
 };
 
-interface DateRange { start?: string; end?: string }
+export interface DateRange { start?: string; end?: string }
 
-const displayIso = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+export const displayIso = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 
-const addDays = (iso: string, days: number): string => {
+export const addDays = (iso: string, days: number): string => {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
@@ -147,11 +147,9 @@ export function firstOverlap(items: DateRange[] | undefined): [number, number] |
   return undefined;
 }
 
-/**
- * First stretch of an employment period not covered by any of `covering` (patterns or salary tiers),
- * as "מ-DD.MM.YYYY עד DD.MM.YYYY". Same rule as the server's coverage check.
- */
-export function firstUncovered(periods: DateRange[] | undefined, covering: DateRange[] | undefined): string | undefined {
+/** First stretch of an employment period not covered by any of `covering` (patterns or salary tiers).
+ *  Same rule as the server's coverage check. */
+export function firstUncoveredRange(periods: DateRange[] | undefined, covering: DateRange[] | undefined): { start: string; end: string } | undefined {
   const cover = (covering ?? [])
     .filter((c): c is { start: string; end: string } => isIsoDate(c?.start) && isIsoDate(c?.end) && c.start <= c.end)
     .sort((a, b) => (a.start < b.start ? -1 : 1));
@@ -160,13 +158,19 @@ export function firstUncovered(periods: DateRange[] | undefined, covering: DateR
     let pos = p.start;
     for (const c of cover) {
       if (c.end < pos || c.start > p.end) continue;
-      if (c.start > pos) return `מ-${displayIso(pos)} עד ${displayIso(addDays(c.start, -1))}`;
+      if (c.start > pos) return { start: pos, end: addDays(c.start, -1) };
       pos = addDays(c.end, 1);
       if (pos > p.end) break;
     }
-    if (pos <= p.end) return `מ-${displayIso(pos)} עד ${displayIso(p.end)}`;
+    if (pos <= p.end) return { start: pos, end: p.end };
   }
   return undefined;
+}
+
+/** The same stretch as "מ-DD.MM.YYYY עד DD.MM.YYYY" */
+export function firstUncovered(periods: DateRange[] | undefined, covering: DateRange[] | undefined): string | undefined {
+  const range = firstUncoveredRange(periods, covering);
+  return range && `מ-${displayIso(range.start)} עד ${displayIso(range.end)}`;
 }
 
 /** Latest employment-period end (ISO), or undefined when none is filled */

@@ -43,6 +43,7 @@ import CalcErrorsDialog, { CalcErrorList } from './app/CalcErrors';
 import type { CalcError } from './app/calcErrorRank';
 import { useLodgingHandlers } from './app/useLodgingHandlers';
 import { usePatternHandlers } from './app/usePatternHandlers';
+import { settleSnaps } from './app/snapDates';
 import { useSnapHandlers } from './app/useSnapHandlers';
 import { useListHandlers } from './app/useListHandlers';
 import { useCalculation } from './app/useCalculation';
@@ -124,8 +125,6 @@ function App() {
 
   const [jsonInput, setJsonInput] = useState('');
   const [jsonError, setJsonError] = useState<string | null>(null);
-  // SNAP selection state: keyed by pattern/tier ID
-  const [snapSelections, setSnapSelections] = useState<Record<string, number[]>>({});
 
   // Week-level clipboard for cyclic pattern copy/paste
   const [copiedWeek, setCopiedWeek] = useState<{ workDays: number[]; perDay: Record<number, PerDayShifts> } | null>(null);
@@ -201,7 +200,7 @@ function App() {
 
   // Update nested fields
   const updateField = useCallback(<K extends keyof SSOTInput>(key: K, value: SSOTInput[K]) => {
-    setFormData((prev) => ({ ...prev, [key]: value }));
+    setFormData((prev) => settleSnaps(prev, { ...prev, [key]: value }));
     markDirty();
   }, [markDirty, setFormData]);
 
@@ -225,7 +224,7 @@ function App() {
   // Form handlers, grouped by area (see src/app/use*.ts)
   const patternHandlers = usePatternHandlers({ formData, updateField, copiedWeek, setCopiedWeek });
   const lodgingHandlers = useLodgingHandlers({ formData, updateField, getDefaultSpan: patternHandlers.getDefaultSpan });
-  const snapHandlers = useSnapHandlers({ formData, updateField, snapSelections, setSnapSelections });
+  const snapHandlers = useSnapHandlers({ formData, updateField });
   const listHandlers = useListHandlers({ formData, updateField, getDefaultSpan: patternHandlers.getDefaultSpan });
   const { withVacationUsedDays } = listHandlers;
   const calculation = useCalculation({

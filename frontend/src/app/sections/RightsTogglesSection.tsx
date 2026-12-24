@@ -18,6 +18,7 @@ export type RightsTogglesSectionProps = Pick<
   | 'updateLodgingPeriod'
   | 'removeLodgingPeriod'
   | 'snapLodgingPeriod'
+  | 'detachLodgingPeriod'
   | 'addVisitGroup'
   | 'updateVisitGroup'
   | 'removeVisitGroup'
@@ -47,6 +48,7 @@ export default function RightsTogglesSection({
   updateLodgingPeriod,
   removeLodgingPeriod,
   snapLodgingPeriod,
+  detachLodgingPeriod,
   addVisitGroup,
   updateVisitGroup,
   removeVisitGroup,
@@ -299,6 +301,7 @@ export default function RightsTogglesSection({
       updateLodgingPeriod={updateLodgingPeriod}
       removeLodgingPeriod={removeLodgingPeriod}
       snapLodgingPeriod={snapLodgingPeriod}
+      detachLodgingPeriod={detachLodgingPeriod}
       addVisitGroup={addVisitGroup}
       updateVisitGroup={updateVisitGroup}
       removeVisitGroup={removeVisitGroup}

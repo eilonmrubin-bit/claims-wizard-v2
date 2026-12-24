@@ -1,11 +1,9 @@
 /**
  * Week editor state: the selected days, the shared day clipboard, the edits
- * to days and shifts, keyboard shortcuts and the day menu.
+ * to days and shifts, and keyboard shortcuts.
  */
 
 import React, { useState, useRef, useEffect, useId, useMemo } from 'react';
-import type { MenuProps } from 'antd';
-import { DeleteOutlined, CopyOutlined, SnippetsOutlined } from '@ant-design/icons';
 import { setDayClip, useDayClip } from '../dayClipboard';
 import { materializeWeek } from '../../app/helpers';
 import type { PerDayShifts, ShiftType, ShiftEntry, TimeRange } from '../../types';
@@ -17,14 +15,6 @@ import {
   durationView,
   isTyping,
 } from './weekUtils';
-
-/** Menu label with its keyboard shortcut */
-export const menuLabel = (text: string, keys: string) => (
-  <span className="wp-menu-item">
-    <span>{text}</span>
-    <kbd dir="ltr">{keys}</kbd>
-  </span>
-);
 
 interface WeekEditorArgs {
   rawWorkDays: number[];
@@ -284,30 +274,6 @@ export function useWeekEditor({
     }
   };
 
-  // Menu for a day cell (the "⋯" button and right-click)
-  const dayContextMenu = (day: number): MenuProps => {
-    const days = actionDays(day);
-    const items: MenuProps['items'] = [];
-    if (isWorkDay(day)) items.push({ key: 'copy', label: menuLabel('העתק', 'Ctrl+C'), icon: <CopyOutlined /> });
-    if (copiedDay && day !== copySourceDay) {
-      items.push({ key: 'paste', label: menuLabel(days.length > 1 ? `הדבק (${days.length} ימים)` : 'הדבק', 'Ctrl+V'), icon: <SnippetsOutlined /> });
-    }
-    if (days.some(isWorkDay)) {
-      items.push({ key: 'clear', label: menuLabel(days.length > 1 ? `נקה (${days.length} ימים)` : 'נקה', 'Delete'), icon: <DeleteOutlined />, danger: true });
-    }
-    return {
-      items,
-      onClick: ({ key, domEvent }) => {
-        // The menu is rendered in the page body, but React still bubbles its
-        // click to the day cell: stop it so the cell doesn't react too.
-        domEvent.stopPropagation();
-        if (key === 'copy') copyDay(day);
-        if (key === 'paste') pasteToDays(days);
-        if (key === 'clear') clearDays(days);
-      },
-    };
-  };
-
   return {
     workDays,
     selection,
@@ -332,7 +298,7 @@ export function useWeekEditor({
     startWorkDay,
     handleCellClick,
     handleWeekKeyDown,
-    dayContextMenu,
+    actionDays,
   };
 }
 
