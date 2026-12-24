@@ -44,26 +44,34 @@ def handle_overnight_shift(d: date, start_time: time, end_time: time) -> tuple[d
     return start_dt, end_dt
 
 
-def calculate_break_hours(
-    breaks: list[TimeRange],
-    shift_start: datetime,
-    shift_end: datetime,
-    d: date,
-) -> Decimal:
-    """Calculate total break hours that fall within the shift."""
-    total = Decimal("0")
+def _overlap(start: datetime, end: datetime, segments: list[ShiftSegment]) -> timedelta:
+    """Time of start..end that falls inside the worked segments."""
+    return sum((max(min(end, seg.end) - max(start, seg.start), timedelta(0)) for seg in segments), timedelta(0))
 
+
+def place_breaks(d: date, breaks: list[TimeRange], segments: list[ShiftSegment]) -> list[ShiftSegment]:
+    """Put the day's breaks on the timeline, against all the worked segments of that day.
+
+    A break is a clock time without a date. In a shift that crosses midnight, a break after
+    midnight (00:00-00:30 in an 18:00-06:30 shift) is on the next calendar day. Each break goes
+    where it overlaps the day's work more; a tie goes to the day itself. A slot already taken by
+    another break of the same day is not used twice.
+    """
+    placed: list[ShiftSegment] = []
     for brk in breaks:
-        brk_start, brk_end = handle_overnight_shift(d, brk.start_time, brk.end_time)
-
-        # Clamp break to shift bounds
-        effective_start = max(brk_start, shift_start)
-        effective_end = min(brk_end, shift_end)
-
-        if effective_end > effective_start:
-            total += datetime_diff_hours(effective_start, effective_end)
-
-    return total
+        start, end = handle_overnight_shift(d, brk.start_time, brk.end_time)
+        best: ShiftSegment | None = None
+        best_overlap = timedelta(0)
+        for offset in (timedelta(0), timedelta(days=1)):
+            candidate = ShiftSegment(start=start + offset, end=end + offset)
+            if any(p.start == candidate.start and p.end == candidate.end for p in placed):
+                continue
+            overlap = _overlap(candidate.start, candidate.end, segments)
+            if overlap > best_overlap:
+                best, best_overlap = candidate, overlap
+        if best is not None:
+            placed.append(best)
+    return placed
 
 
 def assemble_shifts(daily_records: list[DailyRecord]) -> list[Shift]:
@@ -88,6 +96,13 @@ def assemble_shifts(daily_records: list[DailyRecord]) -> list[Shift]:
         # Sort shift templates by start time
         templates = sorted(record.shift_templates, key=lambda t: t.start_time)
 
+        # The day's breaks are placed once, against all its segments, before the split into shifts
+        placed_breaks = place_breaks(
+            record.date,
+            record.break_templates,
+            [ShiftSegment(*handle_overnight_shift(record.date, t.start_time, t.end_time)) for t in templates],
+        )
+
         # Group templates into shifts based on gap rule
         current_segments: list[ShiftSegment] = []
         current_start: datetime | None = None
@@ -110,6 +125,7 @@ def assemble_shifts(daily_records: list[DailyRecord]) -> list[Shift]:
                         current_segments,
                         current_start,
                         current_end,
+                        placed_breaks,
                     )
                     shifts.append(shift)
                     shift_counter += 1
@@ -132,6 +148,7 @@ def assemble_shifts(daily_records: list[DailyRecord]) -> list[Shift]:
                 current_segments,
                 current_start,
                 current_end,
+                placed_breaks,
             )
             shifts.append(shift)
             shift_counter += 1
@@ -145,25 +162,23 @@ def _create_shift(
     segments: list[ShiftSegment],
     start: datetime,
     end: datetime,
+    placed_breaks: list[ShiftSegment],
 ) -> Shift:
     """Create a Shift object from segments."""
-    # Net hours = worked segments minus breaks inside them. A gap of up to 3 hours
-    # between segments is a break of the same shift, not worked time (skill, stage 1).
-    net_hours = Decimal("0")
-    for seg in segments:
-        net_hours += datetime_diff_hours(seg.start, seg.end) - calculate_break_hours(
-            record.break_templates, seg.start, seg.end, record.date,
-        )
-
-    # Build break segments: pattern breaks (the part inside worked segments) + gaps
+    # Pattern breaks: the part inside the worked segments
     ordered = sorted(segments, key=lambda x: x.start)
     break_segments = []
-    for brk in record.break_templates:
-        brk_start, brk_end = handle_overnight_shift(record.date, brk.start_time, brk.end_time)
+    for brk in placed_breaks:
         for seg in ordered:
-            b0, b1 = max(brk_start, seg.start), min(brk_end, seg.end)
+            b0, b1 = max(brk.start, seg.start), min(brk.end, seg.end)
             if b1 > b0:
                 break_segments.append(ShiftSegment(start=b0, end=b1))
+
+    # Net hours = worked segments minus the breaks inside them. A gap of up to 3 hours
+    # between segments is a break of the same shift, not worked time (skill, stage 1).
+    net_hours = sum((datetime_diff_hours(seg.start, seg.end) for seg in segments), Decimal("0"))
+    net_hours -= sum((datetime_diff_hours(b.start, b.end) for b in break_segments), Decimal("0"))
+
     for prev, nxt in zip(ordered, ordered[1:]):
         if nxt.start > prev.end:
             break_segments.append(ShiftSegment(start=prev.end, end=nxt.start))
