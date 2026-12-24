@@ -79,7 +79,8 @@ const consolidateRecords = (records: PeriodMonthRecord[]): SalaryPeriodRow[] => 
       || rec.minimum_applied !== current.minimumApplied
       || rec.minimum_source !== current.minimumSource
       || (rec.minimum_applied && rec.minimum_wage_value !== current.minimumWageValue)
-      || rec.effective_amount !== current.effectiveAmount;
+      || rec.effective_amount !== current.effectiveAmount
+      || rec.salary_hours_basis !== current.record.salary_hours_basis;
 
     if (shouldSplit) {
       if (current) rows.push(current);

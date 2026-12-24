@@ -945,19 +945,19 @@ class Builder(PeriodSections, FrameworkSections):
         " (182 שעות * 41.869 ₪)" after a monthly wage, " (9.5 שעות * 41.869 ₪)" after a daily
         one; " (שכר חודשי ברוטו)" when it is the wage as paid. Empty when the value is not a
         month's wage (an average: see termination_daily_basis / last_salary_basis)."""
-        from app.export.salary_sheet import MONTHLY_HOURS
+        from app.export.salary_sheet import month_hours
         from app.export.claim_salary import hourly_txt
         for r in self._pmrs(months) or self._pmrs():
             typ = r.get("salary_input_type")
             if unit == "monthly":
-                hours, v = float(MONTHLY_HOURS), float(r.get("salary_monthly") or 0)
+                hours, v = month_hours(r), float(r.get("salary_monthly") or 0)
             else:
                 hours, v = float(r.get("salary_day_hours") or 0), float(r.get("salary_daily") or 0)
             hourly = float(r.get("salary_hourly") or 0)
             if hours <= 0 or hourly <= 0 or abs(v - value) > 0.005 or abs(hours * hourly - value) > 0.005:
                 continue
             unit_h = float(r.get("salary_unit_hours") or 0)
-            if unit == "monthly" and typ == "monthly" and unit_h >= MONTHLY_HOURS - 1e-6:
+            if unit == "monthly" and typ == "monthly" and unit_h >= month_hours(r) - 1e-6:
                 return " (שכר חודשי ברוטו)"
             if unit == "daily" and typ == "daily" and abs(unit_h - hours) < 1e-6:
                 return " (שכר יומי ברוטו)"

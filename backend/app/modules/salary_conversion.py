@@ -20,7 +20,7 @@ from app.ssot import (
     NetOrGross,
 )
 DEFAULT_FULL_TIME_HOURS_BASE = Decimal("182")  # Statutory monthly hours (hourly ↔ monthly)
-from app.modules.youth_minimum import YOUTH_MONTHLY_HOURS, combine_month_parts, youth_month_parts
+from app.modules.youth_minimum import YOUTH_MONTHLY_HOURS, combine_month_parts, monthly_paid_hours, period_month_youth_parts
 from app.modules.net_to_gross import gross_up, monthly_net_basis, to_record
 from app.utils.age import under_18
 
@@ -279,6 +279,8 @@ class SalaryConversionResult:
     # and the hours a day's pay is built from (hourly × these = salary_daily)
     unit_hours: Decimal = Decimal("0")
     day_hours: Decimal = Decimal("0")
+    # hourly × these = salary_monthly: 182, fewer for a minor's monthly wage of 40+ weekly hours
+    month_hours: Decimal = DEFAULT_FULL_TIME_HOURS_BASE
     minimum_source: str = "national"  # "youth" (under 18) / "tariff" / "cleaning" when an industry minimum was higher
 
 
@@ -420,7 +422,7 @@ def convert_salary(
     elif input_type == SalaryType.DAILY:
         hours_per_unit = pattern_avg_hours_per_day
     elif input_type == SalaryType.MONTHLY:
-        hours_per_unit = full_time_hours_base * monthly_scope
+        hours_per_unit = monthly_paid_hours(full_time_hours_base, monthly_scope, youth_factor is not None)
     elif input_type == SalaryType.PER_SHIFT:
         hours_per_unit = pattern_avg_hours_per_shift or Decimal("0")
     else:
@@ -484,8 +486,8 @@ def convert_salary(
         if full_time_hours_base == 0 or monthly_scope <= 0:
             hourly = Decimal("0")
         else:
-            # Pay for monthly_scope of a full-time month (182 hours)
-            hourly = effective_amount / (full_time_hours_base * monthly_scope)
+            # Pay for monthly_scope of a full-time month (182 hours; a minor's: 173 at most)
+            hourly = effective_amount / hours_per_unit
     elif input_type == SalaryType.PER_SHIFT:
         if pattern_avg_hours_per_shift is None or pattern_avg_hours_per_shift == 0:
             hourly = Decimal("0")
@@ -496,7 +498,11 @@ def convert_salary(
 
     # Convert hourly to other types
     daily = hourly * day_hours_for_daily
-    monthly = hourly * full_time_hours_base
+    month_hours = full_time_hours_base
+    if input_type == SalaryType.MONTHLY and 0 < hours_per_unit < full_time_hours_base * monthly_scope:
+        # A minor's: the monthly wage × job scope stays the wage itself (pension, severance base)
+        month_hours = hours_per_unit / monthly_scope
+    monthly = hourly * month_hours
 
     return SalaryConversionResult(
         minimum_source=minimum_source,
@@ -510,6 +516,7 @@ def convert_salary(
         salary_monthly=monthly,
         unit_hours=hours_per_unit,
         day_hours=day_hours_for_daily,
+        month_hours=month_hours,
     )
 
 
@@ -599,11 +606,7 @@ def process_period_month_record(
     no_regular_day = False
 
     # A month with a birthday that changes the youth share has two parts (days the period covers)
-    month_end = date(year + month // 12, month % 12 + 1, 1) - timedelta(days=1)
-    first, last = max(target_date, ep.start), min(month_end, ep.end)
-    if last < first:  # a last night shift assigned to a month after the period
-        first = last = target_date
-    youth_parts = youth_month_parts(birthday, first, last)
+    youth_parts = period_month_youth_parts(birthday, target_date, ep.start, ep.end)
 
     part_results = [(days, convert_salary(
         input_amount=input_amount,
@@ -634,6 +637,7 @@ def process_period_month_record(
     # How the hourly wage was reached, for the results' calculation drawer (display only)
     pmr.salary_unit_hours = result.unit_hours
     pmr.salary_day_hours = result.day_hours
+    pmr.salary_month_hours = result.month_hours
     if input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
         if day_hours_basis == "average":
             pmr.salary_hours_basis = "average_paid" if paid is not None else "average"
@@ -649,6 +653,8 @@ def process_period_month_record(
         pmr.salary_hours_basis = "hourly_longest_day" if paid[0] < full_day else "hourly_full_day"
     else:
         pmr.salary_hours_basis = input_type.value
+        if result.month_hours < DEFAULT_FULL_TIME_HOURS_BASE:
+            pmr.salary_hours_basis = "monthly_youth_18" if youth_parts[-1][1] is None else "monthly_youth"
     pmr.overtime_base_unpaid = global_pay and input_type == SalaryType.MONTHLY
 
     # Update the record

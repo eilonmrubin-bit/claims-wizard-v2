@@ -31,6 +31,13 @@ def youth_factor_on(birthday: date | None, day: date) -> Decimal | None:
     return YOUTH_FACTORS[max(age, 15)]
 
 
+def monthly_paid_hours(full_time_hours: Decimal, scope: Decimal, minor: bool) -> Decimal:
+    """The hours a monthly wage pays for: 182 × job scope; for a minor 173 at most, the
+    full-time month of 40 weekly hours (regs §5א, §6). Hours beyond them are not in the wage."""
+    hours = full_time_hours * scope
+    return min(hours, YOUTH_MONTHLY_HOURS) if minor else hours
+
+
 def youth_month_parts(birthday: date | None, first: date, last: date) -> list[tuple[int, Decimal | None]]:
     """[(calendar days, share)] of the days first..last of one month: one part, or two when the
     share changes at a birthday inside them. Each part of the month has the minimum of its age."""
@@ -42,6 +49,16 @@ def youth_month_parts(birthday: date | None, first: date, last: date) -> list[tu
         else:
             parts.append((1, factor))
     return parts
+
+
+def period_month_youth_parts(birthday: date | None, month_start: date, start: date,
+                             end: date) -> list[tuple[int, Decimal | None]]:
+    """youth_month_parts of the days of a month that the period start..end covers."""
+    month_end = date(month_start.year + month_start.month // 12, month_start.month % 12 + 1, 1) - timedelta(days=1)
+    first, last = max(month_start, start), min(month_end, end)
+    if last < first:  # a last night shift assigned to a month after the period
+        first = last = month_start
+    return youth_month_parts(birthday, first, last)
 
 
 def combine_month_parts(parts: list[tuple[int, SalaryConversionResult]]) -> SalaryConversionResult:
@@ -57,7 +74,10 @@ def combine_month_parts(parts: list[tuple[int, SalaryConversionResult]]) -> Sala
 
     applied = [r for _, r in parts if r.minimum_applied]
     sources = [r.minimum_source for _, r in parts]
-    effective = avg("effective_amount")
+    effective, hourly, monthly = avg("effective_amount"), avg("salary_hourly"), avg("salary_monthly")
+    # A monthly wage is divided by fewer hours before the 18th birthday: the month's divisor is
+    # the one that gives its average hourly wage
+    mixed = hourly > 0 and len({r.unit_hours for _, r in parts}) > 1
     return replace(
         parts[0][1],
         minimum_wage_value=effective if applied else avg("minimum_wage_value"),
@@ -65,7 +85,9 @@ def combine_month_parts(parts: list[tuple[int, SalaryConversionResult]]) -> Sala
         minimum_gap=avg("minimum_gap"),
         minimum_source="youth" if "youth" in sources else sources[0],
         effective_amount=effective,
-        salary_hourly=avg("salary_hourly"),
+        salary_hourly=hourly,
         salary_daily=avg("salary_daily"),
-        salary_monthly=avg("salary_monthly"),
+        salary_monthly=monthly,
+        unit_hours=effective / hourly if mixed else parts[0][1].unit_hours,
+        month_hours=monthly / hourly if mixed else parts[0][1].month_hours,
     )
