@@ -18,8 +18,7 @@ from datetime import date
 from app.export.layout import is_youth_shift, shift_month
 from app.export import claim_layer8 as L8
 from app.export.legal_text import claim_text, has_claim_text, legal_text, name
-from app.utils.pension_eligibility import DAY_ONE_INDUSTRIES, LOW_FIRST_MONTHS, WAITING_MONTHS
-from app.utils.employment_breaks import add_months
+from app.utils.pension_eligibility import DAY_ONE_INDUSTRIES
 
 # Gardening is under the agriculture order: the same sections and the same text
 def meal_receipts(ma: dict, frac) -> bool:
@@ -200,7 +199,9 @@ class FrameworkSections:
                 out.append(t)
         # 7. holidays
         if c.claimed("holidays"):
-            out.append(claim_text(_by_industry("holidays", ind) or "holidays.general"))
+            # a monthly wage cut for the holidays: the sums cut are claimed, not the order's holiday pay
+            out.append(claim_text("holidays.cut" if self.holidays_cut() == "all"
+                                  else _by_industry("holidays", ind) or "holidays.general"))
         # 8. travel
         if c.claimed("travel"):
             out.append(self._fw_travel(ind))
@@ -271,10 +272,7 @@ class FrameworkSections:
         rate = _pct(float(first)) + "".join(f", ומיום {fmt_date(d0)} – {_pct(float(r))}" for d0, r in later)
         if ind == "construction":
             return claim_text("pension.construction", rate=rate)
-        pin = (self.c.inp.get("right_specific_inputs") or {}).get("pension") or {}
-        first_day = self.c.first_day
-        if (ind in LOW_FIRST_MONTHS and pin.get("insured_at_start") is not True and first_day
-                and add_months(first_day, WAITING_MONTHS) > (self.c.win_start() or first_day)):
+        if L8.fact(L8.right(self.c.s, "pension"), "first_months") > 0:
             # an uninsured worker's first six months are claimed: the duty is the industry order's, the
             # rate not lower than the general order's (pension SKILL, user 24.12.2026); each rate of the lines
             runs_ = [(L8.day(ln.get("start")), L8.value(ln, "rate")) for ln in L8.lines(L8.right(self.c.s, "pension"), "rates")]

@@ -33,6 +33,7 @@ from typing import Any, Callable, Iterable
 
 from app.export import claim_split
 from app.export.claim_allowances import AllowanceSections
+from app.export.claim_docx_causes import CauseSentences
 from app.export.claim_docx_periods import PeriodSections
 from app.modules.holidays import get_industry_rules
 from app.export.claim_framework import FrameworkSections, meal_receipts
@@ -41,7 +42,6 @@ from app.export import claim_defendants
 from app.export import claim_gross_ref
 from app.export import claim_wording as W, claim_wording_causes as WC, claim_wording_facts as WF
 from app.export import claim_delay
-from app.export.claim_periods import absence_divisor
 from app.export import claim_facts_style, claim_ot_wage, claim_travel, claim_xrefs
 from app.export.claim_grammar import apply_gender
 from app.export.claim_highlight import _add_highlight, highlight_placeholders  # noqa: F401
@@ -847,7 +847,7 @@ class Ctx:
 # Builders
 # =============================================================================
 
-class Builder(PeriodSections, FrameworkSections, AllowanceSections):
+class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentences):
     def __init__(self, ssot: dict):
         data = TEMPLATE_PATH.read_bytes()
         self.zin = zipfile.ZipFile(io.BytesIO(data))
@@ -1724,7 +1724,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
                 out.append(self.calc_line(f'סה"כ: {money(main + sum(L8.amount(ln) for ln in add_rows))} ₪'))
                 return out
 
-            lines = []
+            lines, short = [], []
             # the base spelled out, then "לפיכך" as a paragraph of its own (user, 16.12.2026)
             if path == "contributions":
                 t.text = f"{WC.THEREFORE} להפרשות לפיצויים כדלהלן:"
@@ -1754,7 +1754,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
                                                           for_cause=True))
             elif lines:
                 lines[-2 if section_14 else -1].append(make_run(self.rpr_calc, f" ({ref})"))
-            self.doc.insert_after(p, lines)
+            self.doc.insert_after(p, lines + short)
         ded = float(r.get("deduction_amount") or 0)
         p = self.para_in(body, "עיון בטבלת ריכוז הנתונים")
         if p is not None:
@@ -1772,22 +1772,6 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
         if c.termination in ("resigned", "other_stop"):
             p = self.para_in(body, "נוכח נסיבות הפיטורין")
             self.doc.remove(p)
-
-    def short_period_lines(self, rp: dict, sv: dict, interest: bool) -> list[ET.Element]:
-        """After a break of more than six months, the order's contributions for an employment short of a
-        year (layer 8 "short"), and the total with the statutory severance above it."""
-        rows = L8.lines(rp, "short")
-        if not rows:
-            return []
-        spans = " ו".join(f"מיום {fmt_date(d(s['start']))} ועד יום {fmt_date(d(s['end']))}"
-                          for s in sv["short_period_contributions"]["period_summaries"])
-        out = [self.item(WC.short_period(spans, self.c.barred()))]
-        out += [self.calc_line(f"{self.months_txt(L8.value(ln, 'months'))} * {money(L8.value(ln, 'salary'))} ₪ * "
-                               f"{self.scope_txt(L8.value(ln, 'scope'))} * {pct(L8.value(ln, 'rate'))} = {money(L8.amount(ln))} ₪")
-                for ln in rows]
-        out.append(self.calc_line(f'סה"כ: {money(L8.fact(rp, "with_short"))} ₪'
-                                  + (", בתוספת ריבית והצמדה כדין." if interest else ".")))
-        return out
 
     def worked_uninsured(self, p: ET.Element, rp: dict, what: str) -> list[ET.Element]:
         """The general order, a worker not insured when he started: how long he worked and the months
@@ -2303,25 +2287,6 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
         runs_ = self.tl.runs(lambda b: b.text.days if b.text else None)
         return bool(runs_) and all(str(r.value) in ("7", "שבעה") for r in runs_)
 
-    def holidays_basis(self, body: list[ET.Element]) -> None:
-        """Why holidays are claimed (user, 12.12.2026): every industry, construction included, claims by
-        the Hebrew calendar for want of an agreement (the "forced leave" sentence is gone), and a
-        seven-day worker for every holiday. The days around a holiday always follow."""
-        p = self.para_in(body, "פעילות הנתבעת נעשתה על פי לוח החגים")
-        if p is None:
-            return
-        self._set_text(p, WC.HOLIDAYS_BASIS)
-        extra = []
-        # a monthly wage cut for the holidays: the claim is for the sums cut (user, 24.12.2026)
-        tiers = self.c.claimed_tiers()
-        cut = [t for t in tiers if absence_divisor(t)]
-        if cut:
-            extra.append(WC.holidays_cut(len(cut) == len(tiers)))
-        if self.seven_day_week():
-            extra.append(WC.SEVEN_DAYS_A_WEEK)
-        extra.append(WC.DAYS_AROUND_HOLIDAY)
-        self.doc.insert_after(p, [clone_para(p, [(t, first_rpr(p))]) for t in extra])
-
     def days_per_week(self) -> tuple[float, bool] | None:
         """(work days a week by the pattern, averaged over the claim period; whether it is the
         same in every period). None when a pattern can't be read."""
@@ -2336,20 +2301,6 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
             return None
         avg = sum(w * v for w, v in parts) / sum(w for w, _ in parts)
         return avg, len({round(v, 6) for _, v in parts}) == 1
-
-    def holiday_days_sentence(self) -> str | None:
-        """"התובע עבד כ-5.5 ימים בשבוע במהלך התקופה שלא התיישנה" (user, 12.12.2026):
-        the pattern's days a week, averaged over the claim period. Constant whole days keep the
-        template's sentence (None)."""
-        c = self.c
-        got = self.days_per_week()
-        if got is None:
-            return None
-        avg, constant = got
-        if constant and abs(avg - round(avg)) < 1e-9:
-            return None
-        when = PERIOD if c.barred() else WC.ALL_EMPLOYMENT
-        return f"{W.WORKED_} כ-{num(avg, 1)} ימים בשבוע {when}."
 
     DAY_NAMES = {"Sunday": "ראשון", "Monday": "שני", "Tuesday": "שלישי", "Wednesday": "רביעי",
                  "Thursday": "חמישי", "Friday": "שישי", "Saturday": "שבת"}
@@ -2401,40 +2352,6 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
             return int(sz.get(q("w"))) - int(mar.get(q("right"))) - int(mar.get(q("left")))
         except (AttributeError, TypeError, ValueError):
             return 8306  # A4, 1800 margins: the template's
-
-    def holidays_check_sentence(self, per_year: list[dict], due: float) -> str:
-        """ "מבדיקה שערך התובע בלוח השנה העברי עולה כי במהלך התקופה הרלוונטית זכאי הוא ל-X ימי חג
-        אשר לא חלו בימי המנוחה (ימי שישי ושבת) וכמפורט בנספח X" (user, 12.12.2026). The rest
-        days are the form's rest day, and its eve when a holiday there was not due because the
-        week had five work days (holidays/SKILL.md)."""
-        from app.export.claim_periods import EVE_NAME, REST_NAME
-        c = self.c
-        rest_day = c.inp.get("rest_day") or "saturday"
-        rest, eve = REST_NAME.get(rest_day, "שבת"), EVE_NAME.get(rest_day, "שישי")
-        reasons = [x.get("exclude_reason") or "" for y in per_year for x in y.get("holidays") or []
-                   if x.get("employed_on_date") and not x.get("before_seniority")]
-        eve_out = any("ערב מנוחה" in r for r in reasons)
-        days = [b.text.days_num for b in self.tl.blocks if b.text is not None and b.text.days_num is not None
-                and float(b.facts.get("claim_share") or 0) > 0]
-        five_only = bool(days) and max(days) <= 5 + 1e-9
-        s = f"{WC.HOLIDAYS_CHECKED}{num(due)} ימי חג"
-        # an election day in a partly barred year counts by the year's share, so the days in the
-        # sum below differ from this count (user, 12.12.2026: explain it here)
-        if any(0 < float(y.get("_ef") or 0) < 1 - 1e-9 for y in per_year):
-            s += " (מתוכם יום בחירה, שחושב לפי החלק היחסי של השנה שלא התיישן)"
-        # a seven-day worker is paid for a holiday on his rest day too (user, 24.12.2026)
-        on_rest = any(x.get("entitled") and x.get("is_rest_day") for y in per_year for x in y.get("holidays") or [])
-        rest_out = any(r == "חג שחל ביום המנוחה" for r in reasons)
-        if on_rest and rest_out and not get_industry_rules(c.industry).pay_on_rest_day:
-            s += f" אשר לא חלו ביום המנוחה (ימי {rest}), ובשבועות של שבעה ימי עבודה גם ימי חג שחלו ביום זה"
-        elif not get_industry_rules(c.industry).pay_on_rest_day and not self.seven_day_week() and not on_rest:
-            if five_only:
-                s += f" אשר לא חלו בימי המנוחה (ימי {eve} ו{rest})"
-            elif eve_out:
-                s += f" אשר לא חלו בימי המנוחה (ימי {rest}, וימי {eve} בשבועות של חמישה ימי עבודה)"
-            else:
-                s += f" אשר לא חלו ביום המנוחה (ימי {rest})"
-        return s + "."  # the appendix: a line of its own at the section's end (appendix_refs)
 
     def temporary_worker_only(self, body: list[ET.Element], keep: str, lead: str, temp: list[dict], rid: str) -> None:
         """Agriculture / gardening, no longer than the order's temporary months: a share of the wage
@@ -2555,6 +2472,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
                 lines += self.totals("holidays")
             if lines:
                 self.doc.insert_after(p, lines)
+        self.holidays_by_deduction(body)
 
     def holiday_year_lines(self, y: dict) -> list[ET.Element]:
         """A year's holidays, one line per daily wage (user, 17.12.2026): "שנת 2022: 3 ימים * 397.76 ₪

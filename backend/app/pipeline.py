@@ -1258,6 +1258,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 get_trip_rate=capped(static_data.get_travel_rate, costs[1]),
                 right_enabled=True,
                 split_day_double=ssot.input.industry in SPLIT_DAY_TRAVEL_INDUSTRIES,
+                is_employed=lambda d: any(p.start <= d <= p.end for p in ssot.input.employment_periods if p.start and p.end),
             )
             travel_due_by_month = {mb.month: mb.claim_amount for mb in travel_result.monthly_breakdown}
             if not travel_enabled:  # due and paid: only the cleaning pension base needs it

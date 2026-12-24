@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from ..ssot import PensionResult, SeveranceData, SSOTInput, TrainingFundData
 from ..ssot import CalcLine, Factor, RightPresentation
-from ..utils.pension_eligibility import first_months_rate
+from ..utils.pension_eligibility import LOW_FIRST_MONTHS, WAITING_MONTHS, _add_months, first_months_rate
 from .pension import CLEANING_PENSION_ADDITIONS
 from .presentation import ZERO, MonthShare, exact_places, shown, group, month_rows, month_start, months_lines
 
@@ -79,6 +79,11 @@ def pension_lines(pn: PensionResult, share: MonthShare, inp: SSOTInput) -> Right
     rp.facts["months"] = _months_of(base)
     six_months = pn.waiting_end if pn.age_from is None or (pn.waiting_end and pn.age_from <= pn.waiting_end) else None
     rp.facts["waiting"] = _waited(six_months, share)
+    # an uninsured worker's first six months, by an industry order that insures from the first day
+    # and had a lower rate for them: 1 when some of them are claimed (the framework explains the rate)
+    first = min((p.start for p in inp.employment_periods if p.start), default=None)
+    if inp.industry in LOW_FIRST_MONTHS and not pn.insured_at_start and first and entries:
+        rp.facts["first_months"] = Decimal(date(*entries[0][0], 1) < _add_months(first, WAITING_MONTHS))
     rp.groups.append(group("rates", [rate_line("rate", b, rate, start) for start, rate, b in runs]))
     extra = []
     for key, field_, rate in PENSION_ADDITIONS:
@@ -210,9 +215,10 @@ def severance_lines(sv: SeveranceData, share: MonthShare, inp: SSOTInput) -> Rig
 
     # in the alternative: the general pension order's contributions, claim period only
     if cr > 0:
-        alt_entries = entries(req, cr, "general")
+        parts = [req, short] if short is not None else [req]  # the order covers the short employment too
+        alt_entries = sorted((e for part in parts for e in entries(part, cr, "general")), key=lambda e: e[0])
         rp.facts["alt_cut"] = Decimal(int(any(share.claimed(m.month, "general") < Decimal("0.9999")
-                                              for m in req.base_monthly_detail)))
+                                              for part in parts for m in part.base_monthly_detail)))
         alt = months_lines(alt_entries, share, "alt_base")
         rp.groups.append(alt)
         total = sum((ln.amount for ln in alt.lines), ZERO)

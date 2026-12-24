@@ -44,7 +44,7 @@ def _docs(name: str) -> tuple[dict, str, str]:
 
 # ---- the appendix's own formulas ----
 
-@pytest.mark.parametrize("name", SURVEY + ["pension waiting, age 21 before its end", "metal, 6% first months",
+@pytest.mark.parametrize("name", SURVEY + ["pension waiting, age 21 before its end", "metal, first months",
                                            "agriculture", "limitation cuts the period"])
 def test_the_sheets_formulas_give_the_claims_amounts(name):
     assert build_appendix(_docs(name)[0], today=date(2026, 12, 24))[1] == []

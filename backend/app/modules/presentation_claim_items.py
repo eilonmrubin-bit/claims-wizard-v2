@@ -64,10 +64,15 @@ def notice_months(periods: list, total_employment) -> Decimal:
 
 
 def last_monthly_salary(rights_results, pmrs: list) -> Decimal:
-    """The last monthly salary (gross): the severance module's, else the last month's."""
+    """The last monthly salary (gross): the severance module's, else the last month's. Severance
+    leaves out a last employment short of a year (after a long break): then the last month's."""
     sv = getattr(rights_results, "severance", None)
     v = Decimal(getattr(getattr(sv, "last_salary_info", None), "last_salary", 0) or 0) if sv else Decimal(0)
-    if v > 0:
+    short = getattr(sv, "short_period_contributions", None)
+    full = getattr(sv, "full_severance", None)
+    left_out = bool(short and full and full.period_summaries and
+                    max(x.end for x in short.period_summaries) > max(x.end for x in full.period_summaries))
+    if v > 0 and not left_out:
         return v
     pm = sorted(pmrs or [], key=lambda r: tuple(r.month))
     return Decimal(pm[-1].salary_monthly or 0) if pm else Decimal(0)

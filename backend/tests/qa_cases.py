@@ -325,15 +325,29 @@ def _monthly_day_case(name: str, days: tuple, net: bool = False, absence: int | 
     return c
 
 
+def _two_jobs_case(first: tuple, second: tuple, reason: str = "fired", **kw) -> dict:
+    """Two employments at the same employer; with more than six months between them, not continuous."""
+    c = _long_day_case(first[0], second[1], birth_year=1985, termination_reason=reason, **kw)
+    c["employment_periods"] = [{"id": f"ep{i}", "start": a, "end": b} for i, (a, b) in enumerate((first, second))]
+    return c
+
+
+def _seven_day_case(rest_day: str, work_days: tuple = (0, 1, 2, 3, 4, 5, 6), **kw) -> dict:
+    c = _period_case("2021-06-01", "2024-08-31", birth_year=1985, **{"wage": 45, "wage_type": "hourly", **kw})
+    c["rest_day"] = rest_day
+    c["work_patterns"][0]["work_days"] = list(work_days)
+    return c
+
+
 # Real-case bugs and their neighbours. 21.12.2026: the pension cause counted months before the
 # 6-month waiting period ended (the age-21 date, from the birth year, fell before it), and the
 # vacation cause said 16 months for 14.6 months worked. Neighbours: the age date after the
-# waiting period, a woman (age 20), the industries with day-one pension and a 6% first half year,
+# waiting period, a woman (age 20), the industries with day-one pension,
 # an insured worker, a break between periods, limitation cutting the period.
 REGRESSION_CASES: list[dict] = [
     _period_case("2022-07-21", "2023-10-07", birth_year=2002, name="pension waiting, age 21 before its end"),
     _period_case("2022-07-21", "2023-10-07", birth_year=2002, industry="cleaning", name="day-one industry"),
-    _period_case("2022-07-21", "2023-10-07", birth_year=2002, industry="metal", name="metal, 6% first months"),
+    _period_case("2022-07-21", "2023-10-07", birth_year=2002, industry="metal", name="metal, first months"),
     _period_case("2022-07-21", "2023-10-07", birth_year=2002, industry="agriculture", name="agriculture"),
     _period_case("2022-07-21", "2023-10-07", birth_year=2002, industry="garages", name="garages"),
     _period_case("2022-07-21", "2024-10-07", birth_year=2003, name="age 21 after the waiting period"),
@@ -600,4 +614,44 @@ REGRESSION_CASES: list[dict] = [
     {**_on_site_case("construction", "monthly", 20, name="one month of lodging"),
      "lodging_input": {"periods": [{"id": "l", "start": "2023-02-01", "end": "2023-02-28", "pattern_type": "monthly",
                                     "cycle_weeks": 1, "visit_groups": [{"id": "g", "nights_per_visit": 5, "count": 4}]}]}},
+    # 24.12.2026, the conflicts decided after Nevo. A break of more than six months: the order's severance
+    # contributions for the short employment, notice by the last employment only, no severance delay on
+    # contributions. Neighbours: the short one first or last, resigned, a short break, limitation
+    *(_two_jobs_case(a, b, reason, name=f"two employments, {name}", **kw) for name, a, b, reason, kw in (
+        ("short second", ("2020-01-01", "2022-06-30"), ("2023-03-01", "2023-10-31"), "fired", {}),
+        ("short first", ("2021-01-01", "2021-09-30"), ("2022-06-01", "2024-05-31"), "fired", {}),
+        ("short second, resigned", ("2020-01-01", "2022-06-30"), ("2023-03-01", "2023-10-31"), "resigned", {}),
+        ("short second, construction", ("2020-01-01", "2022-06-30"), ("2023-03-01", "2023-10-31"), "fired",
+         {"industry": "construction", "wage": 9000}),
+        ("short second, metal", ("2020-01-01", "2022-06-30"), ("2023-03-01", "2023-10-31"), "fired", {"industry": "metal"}),
+        ("short second, cleaning", ("2020-01-01", "2022-06-30"), ("2023-03-01", "2023-10-31"), "fired", {"industry": "cleaning"}),
+        ("short first, partly barred", ("2019-06-01", "2020-04-30"), ("2021-01-01", "2024-05-31"), "fired", {}),
+        ("a short break", ("2020-01-01", "2022-06-30"), ("2022-10-01", "2023-05-31"), "fired", {}))),
+    # an uninsured worker's first six months, a duty of the industry order from the first day
+    *(_period_case("2016-04-01", "2018-06-30", birth_year=1985, industry=ind, filing_date="2022-12-01",
+                   name=f"first months in 2016, {ind}") for ind in ("metal", "garages", "agriculture", "gardening")),
+    # a seven-day worker is paid for a holiday on his own rest day, whichever day it is
+    *(_seven_day_case(rest, name=f"seven days, rest day {rest}") for rest in ("saturday", "friday", "sunday")),
+    _seven_day_case("friday", (0, 1, 2, 3, 4, 6), name="six days, rest day friday"),
+    _seven_day_case("saturday", industry="construction", wage=400, wage_type="daily", name="seven days, construction"),
+    # a global daily wage with long days: some overtime at the base rate, some not paid at all
+    {**_seven_day_case("saturday", (0, 1, 2, 3, 4, 5), name="global daily wage, some overtime at the base rate"),
+     "work_patterns": [{"id": "wp0", "start": "2021-06-01", "end": "2024-08-31", "pattern_type": "weekly_simple",
+                        "work_days": [0, 1, 2, 3, 4, 5], "default_breaks": [],
+                        "default_shifts": [{"start_time": "07:00:00", "end_time": "17:00:00"}]}],
+     "salary_tiers": [{"id": "st0", "start": "2021-06-01", "end": "2024-08-31", "amount": "450", "type": "daily",
+                       "net_or_gross": "gross", "is_global": True}]},
+    # the whole work ended more than seven years before the claim
+    _long_day_case("2014-01-01", "2017-06-30", birth_year=1980, name="wholly time-barred"),
+    # a monthly wage cut for the holidays, with holiday pay claimed
+    {**_period_case("2021-03-01", "2024-07-31", birth_year=1985, name="monthly wage cut for absences"),
+     "salary_tiers": [{"id": "st0", "start": "2021-03-01", "end": "2024-07-31", "amount": "9000", "type": "monthly",
+                       "net_or_gross": "gross", "absence_deduction": True, "absence_divisor_days": "21"}]},
+    # monthly lodging in a part of a month: only the trips made, the other days from home
+    *({**_on_site_case(ind, "monthly", n, name=f"lodging in a part of a month, {name}"),
+       "lodging_input": {"periods": [{"id": "l", "start": a, "end": b, "pattern_type": "monthly", "cycle_weeks": 1,
+                                      "visit_groups": [{"id": "g", "nights_per_visit": n, "count": k}]}]}}
+      for name, ind, a, b, n, k in (
+          ("construction", "construction", "2022-03-10", "2022-05-20", 5, 4), ("general", "general", "2022-03-10", "2022-05-20", 22, 1),
+          ("halls", "halls", "2022-03-01", "2022-04-12", 5, 2), ("two weeks", "construction", "2022-03-06", "2022-03-19", 5, 4))),
 ]

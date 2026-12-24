@@ -572,7 +572,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
     short = sv.get("short_period_contributions")
     if short:
         due = sum(it["amount"] * ctx.frac(*month_bounds(it["month"]), "general") for it in short["base_monthly_detail"])
-        spans = ", ".join(f"{date.fromisoformat(s['start']):%d.%m.%Y}–{date.fromisoformat(s['end']):%d.%m.%Y}" for s in short["period_summaries"])
+        spans = ", ".join(f"{fmt_d(d(s['start']))}–{fmt_d(d(s['end']))}" for s in short["period_summaries"])
         if due > 0.005 or ctx.keep_expired:
             extra.append((f"הפרשות לפיצויים ({sv['contribution_rate']:.0%}) בגין תקופת עבודה קצרה משנה: {spans}",
                           short["grand_total"], due))

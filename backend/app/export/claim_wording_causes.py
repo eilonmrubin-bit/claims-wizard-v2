@@ -264,12 +264,13 @@ def holidays_cut(always: bool) -> str:
     """A monthly wage cut for every day not worked, the holidays too: the order gives a monthly worker no
     separate holiday pay, and the sums cut are due back (user, 24.12.2026; holidays SKILL §Monthly).
     always: all the wages claimed were so, else some of the periods only."""
-    when = "" if always else "בתקופות שבהן שולם שכר חודשי "
+    when, me = ("הנתבעת ניכתה",) * 2 if always else ("בתקופות שבהן שולם לתובע שכר חודשי, ניכתה הנתבעת",
+                                                     "בתקופות שבהן שולם לי שכר חודשי, ניכתה הנתבעת")
     law = 'סעיף 25 לחוק הגנת השכר, התשי"ח-1958'
-    return say(f"{when}ניכתה הנתבעת משכרו החודשי של התובע את ימי החג בהם לא עבד, אף שעובד במשכורת חודשית זכאי למלוא "
+    return say(f"{when} משכרו החודשי של התובע את ימי החג בהם לא עבד, אף שעובד במשכורת חודשית זכאי למלוא "
                f"משכורתו גם בחודש שחלו בו חגים. ניכוי זה נעשה בניגוד להוראות {law}, ומשכך תביעתו בגין ימים אלה היא "
                "להשבת הסכומים שנוכו משכרו.",
-               f"{when}ניכתה הנתבעת משכרי החודשי את ימי החג בהם לא עבדתי. {ADVICE}, עובד במשכורת חודשית זכאי למלוא "
+               f"{me} משכרי החודשי את ימי החג בהם לא עבדתי. {ADVICE}, עובד במשכורת חודשית זכאי למלוא "
                f"משכורתו גם בחודש שחלו בו חגים, ניכוי זה נעשה בניגוד להוראות {law}, ותביעתי בגין ימים אלה היא "
                "להשבת הסכומים שנוכו משכרי.")
 

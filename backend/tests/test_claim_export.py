@@ -2380,7 +2380,8 @@ class TestUserLayout1612:
         total = sec[i + 1 + len(rows)]
         assert re.fullmatch(r'סה"כ: ([\d,.]+) ₪\.', total)
         assert sec[i + 2 + len(rows)] == "לפיכך, זכאי התובע להפרשות לפיצויים כדלהלן:"
-        assert re.fullmatch(r"[\d,.]+ ₪ \* 6% = [\d,.]+ ₪, בתוספת ריבית והצמדה כדין ו/או הלנת פיצויי פיטורים\.", sec[i + 3 + len(rows)])
+        # contributions only: interest and linkage, no severance delay (user, 24.12.2026)
+        assert re.fullmatch(r"[\d,.]+ ₪ \* 6% = [\d,.]+ ₪, בתוספת ריבית והצמדה כדין\.", sec[i + 3 + len(rows)])
 
     def test_recreation_days_times_day_value_each_year(self, xml):
         lines = [p for p in _paragraphs(xml) if p.startswith("שנת עבודה")]

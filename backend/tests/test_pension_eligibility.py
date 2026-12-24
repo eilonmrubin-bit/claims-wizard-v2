@@ -54,9 +54,23 @@ def test_favourable_orders_day_one_no_age(industry):
     assert all(m.eligible_fraction == 1 for m in s.rights_results.pension.months)
 
 
-def test_agriculture_first_six_months_at_six_percent():
-    # uninsured: Jan–Jun 6%, Jul–Dec 6.5% → 10,000 × (0.06 × 6 + 0.065 × 6) = 7,500
-    assert near(_pension(insured=False, birth=2006, industry="agriculture"), 7500)
+@pytest.mark.parametrize("industry", ["agriculture", "gardening", "metal", "garages"])
+def test_first_six_months_of_an_uninsured_worker(industry):
+    """The general order's floor raises the industry order's 6% (user, 24.12.2026): 6.25% from
+    1.7.2016, 6.5% from 1.1.2017, in the first months too."""
+    # 2024: 10,000 × 6.5% × 12 = 7,800, insured or not
+    assert near(_pension(insured=False, birth=2004, industry=industry), 7800)
+    assert near(_pension(insured=True, birth=2004, industry=industry), 7800)
+    from types import SimpleNamespace as NS
+    from app.utils.pension_eligibility import compute_pension_eligibility, first_months_rate
+    el = compute_pension_eligibility(industry, [NS(start=date(2016, 9, 1), end=date(2018, 12, 31))])
+    assert el.first_months_end == date(2017, 1, 1)
+    assert el.low_rate_share((2016, 12)) == 1 and el.low_rate_share((2017, 1)) == 0
+    assert [first_months_rate(m) for m in ((2015, 1), (2016, 6), (2016, 7), (2016, 12))] == [
+        D("0.06"), D("0.06"), D("0.0625"), D("0.0625")]
+    el = compute_pension_eligibility(industry, [NS(start=date(2016, 1, 1), end=date(2018, 12, 31))])
+    assert el.first_months_end == date(2016, 7, 1)  # then the usual rate table
+    assert compute_pension_eligibility(industry, [NS(start=date(2020, 1, 1), end=date(2021, 1, 1))]).first_months_end is None
 
 
 def test_metal_age_18():

@@ -23,7 +23,7 @@ LEGACY = {
     "app/hub/library.py": 800,
     "app/modules/pattern_translator.py": 1000,
     "app/modules/salary_conversion.py": 700,
-    "app/modules/severance.py": 750,
+    "app/modules/severance.py": 650,
     "app/modules/vacation.py": 790,
     "app/utils/snapshots.py": 650,
     "app/utils/static_data.py": 750,

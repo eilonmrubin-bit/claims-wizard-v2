@@ -219,6 +219,12 @@ date. It is never split between weeks or between calendar months.
 Monthly lodging that ends or starts in the middle of a week: the week's days in a month without that
 lodging are ordinary commute days, each on its own date.
 
+**Monthly lodging in a part of a month (user decision 24.12.2026, "רק נסיעות שנעשו"):** when the lodging period
+or the employment covers only a part of a calendar month, the month's formula is not used. The period's work dates of that month are laid out like a weekly block
+(visits in order from the first date): only the departures and returns that fall inside them are travel
+days, and dates after the last visit are commutes. Every other work date of the month is one ordinary
+commute day. No 2 × visits floor, and no visits that the period did not reach. A month that both cover wholly keeps the formula. Code: `split_monthly_lodging` in `modules/travel.py`.
+
 ```python
 def assign_block_travel_days(block_dates, period) -> dict[date, int]:
     # block_dates: the block's distinct work dates, chronological
@@ -243,7 +249,7 @@ Then for each travel date d (weekly lodging and no lodging):
 - the calendar month of d gets the day (monthly_breakdown.travel_days, int);
 - value = Σ daily_rate(d) over travel dates (rate by the travel date itself).
 
-Monthly lodging is unchanged: counted per calendar month by calendar date (Step 3).
+Monthly lodging over a whole month: counted per calendar month by calendar date (Step 3).
 
 Example: Sun 29.01–Thu 02.02, 1 visit × 4 nights → departure Sun 29.01 (January),
 return Thu 02.02 (February) → 1 day January + 1 day February (not 1.2 / 0.8).
@@ -279,7 +285,7 @@ OR return, not both → returns 1, not the floor of 2×visits.
 ```python
 # weekly lodging / no lodging: rate by each travel date
 travel_value = Σ get_travel_rate(industry, travel_distance_km, d) for each travel date d
-# monthly lodging: travel_days(M) × rate on the 1st of M
+# monthly lodging, whole month: travel_days(M) × rate on the 1st of M; a part of a month: by each date
 ```
 weekly_detail.daily_rate is for display: the rate on the week's start date.
 
@@ -433,6 +439,8 @@ def compute_travel(
 6. **right_toggles["travel"] = false:** return empty result, grand_total_value = 0.
 7. **Partial block at end of period:** When employment ends mid-cycle (cycle_weeks=2 but only
    1 week remains), process that single week as its own block. Formula still applies normally.
+8. **Monthly lodging that starts or ends mid-month:** only the trips made (Step 5b). Example: construction, 5 nights × 4 a month, lodging
+   6.3–19.3: two departures and two returns = 4 travel days, and the other work days of March are commutes.
 
 ---
 
