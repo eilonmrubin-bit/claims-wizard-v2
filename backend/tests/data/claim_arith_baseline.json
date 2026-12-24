@@ -281,7 +281,11 @@
   "sheet_vacation.base_expr": 3
  },
  "salary_sheet.py": {
-  "build_salary_sheet": 10,
-  "calc_steps": 10
+  "build_salary_sheet": 11,
+  "calc_steps": 11
+ },
+ "youth_sources.py": {
+  "_fix_heights": 4,
+  "write_youth_sources.line": 4
  }
 }

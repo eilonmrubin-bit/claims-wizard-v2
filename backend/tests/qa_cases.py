@@ -527,7 +527,14 @@ REGRESSION_CASES: list[dict] = [
           (250, "daily", "gross", WEEK5, [("08:00", "13:00")], "general", False, None, "2006-03-12", ONE_TIER),
           (400, "per_shift", "gross", WEEK5, DAY10, "general", True, None, "2006-03-12", ONE_TIER),
           (220, "per_shift", "gross", WEEK5, [("06:00", "11:00"), ("13:00", "18:00")], "general", True, None,
-           "2006-03-12", ONE_TIER))),
+           "2006-03-12", ONE_TIER),
+          # a day of an hourly wage (vacation, holidays) too: 8 hours, not 8.4
+          (40, "hourly", "gross", WEEK5, DAY10, "general", None, None, "2006-03-12", ONE_TIER),
+          (40, "hourly", "gross", WEEK5, DAY10, "general", None, None, "2006-12-12", TWO_TIERS),
+          (40, "hourly", "net", WEEK5, DAY10, "general", None, None, "2006-03-12", ONE_TIER),
+          (18, "hourly", "gross", WEEK5, DAY10, "cleaning", None, None, "2006-12-12", ONE_TIER),
+          (40, "hourly", "gross", [0, 1, 2, 3, 4, 5], DAY10, "general", None, None, "2006-03-12", ONE_TIER),
+          (40, "hourly", "gross", WEEK5, [("08:00", "13:00")], "general", None, None, "2006-03-12", ONE_TIER))),
     # 24.12.2026: overtime under 18 counts from 8 hours a day and 40 a week. He turns 18 on a Tuesday
     # inside the period; every wage type, five and six days, night shifts, halls (night day of 6 hours)
     *({**(_night_case if night else _period_case)("2023-01-01", "2024-12-31", wage=w, wage_type=t, industry=ind,

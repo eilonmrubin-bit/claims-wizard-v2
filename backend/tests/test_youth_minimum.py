@@ -156,11 +156,27 @@ def test_minors_daily_and_shift_wage_is_divided_by_8():
     r = _unit("100", minor)
     youth_hourly = get_minimum_wage(date(2025, 6, 1), "monthly") * Decimal("0.83") / 173
     assert abs(r.salary_hourly - youth_hourly) < Decimal("1e-20") and abs(r.minimum_gap - (youth_hourly * 8 - 100)) < Decimal("1e-20")
-    # unchanged: a six-day week, a day shorter than 8 hours, an hourly wage
+    # unchanged: a six-day week, a day shorter than 8 hours
     assert _unit("400", minor, days=range(6)).salary_hours_basis == "full_day"
     r = _unit("400", minor, end=13)
     assert r.salary_unit_hours == 5 and r.salary_hours_basis == "longest_day"
-    assert _unit("40", minor, SalaryType.HOURLY).salary_day_hours == Decimal("8.4")
+
+
+def test_a_day_of_a_minors_hourly_wage_is_8_hours():
+    """User, 24.12.2026: vacation and holiday days of an hourly wage too; the wage itself is as entered."""
+    minor, adult = date(2008, 1, 15), date(2000, 1, 1)
+    r, a = _unit("40", minor, SalaryType.HOURLY), _unit("40", adult, SalaryType.HOURLY)
+    assert (r.salary_hourly, r.salary_daily, r.salary_hours_basis) == (40, 320, "hourly_full_day_youth")
+    assert (a.salary_daily, a.salary_hours_basis) == (336, "hourly_full_day")
+    assert r.salary_monthly == a.salary_monthly == 40 * 182
+    # turning 18: 10 days of 8 hours, 20 of 8.4
+    r = _unit("40", date(2007, 6, 11), SalaryType.HOURLY)
+    assert abs(r.salary_daily - Decimal(320 * 10 + 336 * 20) / 30) < Decimal("1e-20")
+    assert r.salary_hourly == 40 and r.salary_hours_basis == "hourly_full_day_youth_18"
+    # a six-day week, and a day shorter than 8 hours, do not change
+    assert _unit("40", minor, SalaryType.HOURLY, days=range(6)).salary_hours_basis == "hourly_full_day"
+    r = _unit("40", minor, SalaryType.HOURLY, end=13)
+    assert r.salary_day_hours == 5 and r.salary_hours_basis == "hourly_longest_day"
 
 
 def test_minors_daily_wage_in_the_month_he_turns_18():

@@ -58,4 +58,13 @@ describe('salaryCalcSteps', () => {
     expect(steps).toContain('שכר יום הוא השכר השעתי כפול יום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי קשר לאורך הימים בדפוס: 8 שעות.');
     expect(steps).toContain('שכר יומי: 42.81 ₪ × 8 שעות = 342.50 ₪.');
   });
+
+  it('hourly, under 18: a day is 8 hours', () => {
+    const r = { ...yasser, salary_input_type: 'hourly', salary_input_net_or_gross: 'gross', salary_input_amount: 40,
+      salary_gross_amount: 40, effective_amount: 40, salary_hourly: 40, salary_daily: 320,
+      salary_unit_hours: 1, salary_day_hours: 8, salary_hours_basis: 'hourly_full_day_youth' } as PeriodMonthRecord;
+    const steps = salaryCalcSteps(r, facts).map(clean);
+    expect(steps.some((s) => s.endsWith('ולכן שכר יום הוא השכר השעתי כפול 8 שעות.'))).toBe(true);
+    expect(steps.some((s) => s.includes('8.4'))).toBe(false);
+  });
 });

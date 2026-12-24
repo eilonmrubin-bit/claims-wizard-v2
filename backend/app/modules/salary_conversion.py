@@ -391,8 +391,8 @@ def process_period_month_record(
     unit_paid = input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT)
 
     def full_day_at(minor: bool) -> Decimal:
-        # A minor's full day is 8 h in a 5-day week too (24.12.2026; an hourly wage keeps its 8.4)
-        return min(full_day, youth_full_day) if minor and input_type != SalaryType.HOURLY and youth_full_day else full_day
+        # A minor's full day is 8 h in a 5-day week too, for every salary type (24.12.2026)
+        return min(full_day, youth_full_day) if minor and youth_full_day else full_day
 
     def paid_hours(minor: bool) -> tuple | None:
         day_h = full_day_at(minor)
@@ -457,7 +457,12 @@ def process_period_month_record(
             lengths[net] = lengths.get(net, 0) + 1
         pmr.pattern_day_lengths = sorted(([h, c] for h, c in lengths.items()), key=lambda x: (-x[1], -x[0]))
     elif input_type == SalaryType.HOURLY and paid is not None:
-        pmr.salary_hours_basis = "hourly_longest_day" if paid[0] < full_day else "hourly_full_day"
+        if len(set(paid_by_part)) > 1:
+            pmr.salary_hours_basis = "hourly_full_day_youth_18"
+        elif paid[0] < last_full_day:
+            pmr.salary_hours_basis = "hourly_longest_day"
+        else:
+            pmr.salary_hours_basis = "hourly_full_day_youth" if last_full_day < full_day else "hourly_full_day"
     else:
         pmr.salary_hours_basis = input_type.value
         if result.month_hours < DEFAULT_FULL_TIME_HOURS_BASE:

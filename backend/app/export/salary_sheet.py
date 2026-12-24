@@ -16,6 +16,7 @@ from .layout import (
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, F_BODY, F_BOLD, F_HEAD, F_NOTE, F_TITLE, FILL_HEAD,
     FILL_TOTAL, FMT_MONEY, Ctx, d, month_bounds, parties_cell, setup_print,
 )
+from .youth_sources import SEE, write_youth_sources, youth_rules
 
 SHEET = "תחשיב שכר"
 MONTHLY_HOURS = 182
@@ -99,6 +100,14 @@ def youth_parts_step(r: dict, unit: str) -> str:
             f"{_money(r.get('minimum_wage_value'))} {unit}.")
 
 
+def _youth_day_value(r: dict, day_hours: float) -> str:
+    """A day of a minor's hourly / monthly wage: 8 hours (user, 24.12.2026)."""
+    if str(r.get("salary_hours_basis")).endswith("_18"):
+        return (f"{YOUTH_DAY}. בחודש זה מלאו לתובע 18 שנה, ולכן שכר יום הוא השכר השעתי כפול שעות היום "
+                f"לפי ימים: {_hrs(day_hours)} שעות.")
+    return f"{YOUTH_DAY}, ולכן שכר יום הוא השכר השעתי כפול {_hrs(day_hours)} שעות."
+
+
 def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
     """The salary calculation in full sentences (the steps of the app's salaryCalc.ts, worded for the court)."""
     typ = r.get("salary_input_type")
@@ -167,6 +176,8 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
             else:
                 how = f": {_hrs(unit_hours)} שעות {what}"
             steps.append(f"{why}{how}.")
+    elif str(r.get("salary_hours_basis")).startswith("hourly_full_day_youth"):
+        steps.append(_youth_day_value(r, day_hours))
     elif typ == "hourly" and r.get("salary_hours_basis") in ("hourly_full_day", "hourly_longest_day"):
         steps.append("שכר יום הוא השכר השעתי כפול יום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי "
                      f"קשר לאורך הימים בפועל: {_hrs(day_hours)} שעות." if r.get("salary_hours_basis") == "hourly_full_day"
@@ -184,7 +195,10 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
             f"ולכן השכר מחולק ב-{_hrs(unit_hours)} שעות." if scope < 0.9995 else
             f"שכר חודשי משלם על {MONTHLY_HOURS} שעות במשרה מלאה, ולכן השכר מחולק ב-{MONTHLY_HOURS} שעות.")
 
-    if typ == "monthly" and day_hours > 0:  # user, 24.12.2026
+    basis = str(r.get("salary_hours_basis"))
+    if basis.startswith("monthly_youth") and (day_hours > 8 - 1e-6 or basis.endswith("_18")):
+        steps.append(_youth_day_value(r, day_hours))
+    elif typ == "monthly" and day_hours > 0:  # user, 24.12.2026
         full = min(abs(day_hours - 8), abs(day_hours - 8.4)) < 1e-6
         steps.append("שכר יום הוא השכר השעתי כפול יום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי "
                      f"קשר לאורך הימים בפועל: {_hrs(day_hours)} שעות." if full else
@@ -300,8 +314,11 @@ def build_salary_sheet(wb, ctx: Ctx, index: int | None = None) -> bool:
     parties_cell(ws["A2"], ctx.case_line)
     ws["A2"].alignment = A_RIGHT
     ws.merge_cells(f"A3:{last}3")
+    records = [row["rec"] for row in rows]
+    youth = youth_rules(records)
     intro = ("השכר שעליו מחושבות הזכויות, לכל תקופה בתקופת התביעה. חודשים רצופים עם אותו שכר מוצגים "
-             "בשורה אחת, ואופן החישוב של כל תקופה מפורט מתחת לטבלה." + ("" if as_gross else _net_gross_note(rows)))
+             "בשורה אחת, ואופן החישוב של כל תקופה מפורט מתחת לטבלה."
+             + (f" {SEE}" if youth else "") + ("" if as_gross else _net_gross_note(rows)))
     ws["A3"] = intro
     ws["A3"].font = F_BODY
     ws["A3"].alignment = A_RIGHT
@@ -372,6 +389,8 @@ def build_salary_sheet(wb, ctx: Ctx, index: int | None = None) -> bool:
     ws.cell(r, 1, "חודש חלקי מופיע לפי השכר שחל בו. החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.")
     ws.cell(r, 1).font = F_NOTE
     ws.cell(r, 1).alignment = A_RIGHT
+    if youth:
+        r = write_youth_sources(ws, r + 2, last, width, records)
     ws.print_title_rows = f"{head}:{head}"
     ws.print_area = f"A1:{last}{r}"
     setup_print(ws, True, ctx, "תחשיב שכר", ctx.prefix)
