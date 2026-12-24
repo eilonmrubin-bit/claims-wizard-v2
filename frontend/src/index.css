@@ -1863,6 +1863,9 @@ html.theme-switching *::after {
 }
 
 .wp-week {
+  /* Menu, tags and shifts are shared rows of the whole week: the tag row grows to its tallest tag,
+     so no tag is cut and the shifts still start at the same height on every day */
+  grid-template-rows: auto auto 1fr;
   border: 1px solid var(--c-border);
   border-top: none;
   border-radius: 0 0 10px 10px;
@@ -1890,6 +1893,7 @@ html.theme-switching *::after {
 }
 
 .wp-row-label {
+  grid-row: span 3;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1954,8 +1958,10 @@ html.theme-switching *::after {
 
 .wp-day {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 96px;
   padding: 6px;
   background: var(--c-surface);
@@ -2006,20 +2012,21 @@ html.theme-switching *::after {
 
 .wp-day-tags {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   justify-content: center;
+  align-content: center;
   align-items: center;
-  gap: 4px;
-  height: 20px;
+  gap: 2px 4px;
+  min-height: 20px;
   margin-bottom: 4px;
-  overflow: hidden;
 }
 
 .wp-tag {
   font-size: 12px;
-  line-height: 1.6;
-  padding: 0 8px;
-  border-radius: 999px;
+  line-height: 1.3;
+  padding: 2px 8px;
+  border-radius: 10px;
+  text-align: center;
   font-weight: 600;
 }
 
@@ -2039,7 +2046,8 @@ html.theme-switching *::after {
 }
 
 .wp-day-body {
-  flex: 1;
+  /* The shift's layout follows the width of its own day (window, zoom and week title all change it) */
+  container: wp-day / inline-size;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -2070,8 +2078,7 @@ html.theme-switching *::after {
   font-weight: 700;
   color: #FFFFFF;
   direction: ltr;
-  /* A narrow cell breaks after the dash instead of cutting the end time */
-  white-space: normal;
+  white-space: nowrap;
 }
 
 .wp-shift.is-night .wp-shift-time::before {
@@ -2086,6 +2093,17 @@ html.theme-switching *::after {
 
 .wp-break-short {
   display: none;
+}
+
+/* Start and end do not fit on one line: end under start, without a dash hanging at the line end.
+   The limits fit the widest font in Settings; a night shift also has its moon. */
+@container wp-day (max-width: 102px) {
+  .wp-t-sep { display: none; }
+  .wp-t-end { display: block; }
+}
+@container wp-day (max-width: 118px) {
+  .wp-shift.is-night .wp-t-sep { display: none; }
+  .wp-shift.is-night .wp-t-end { display: block; }
 }
 
 .wp-off-label {
@@ -2971,11 +2989,15 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   .wp-week.has-label {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
+  .wp-week.has-label {
+    grid-template-rows: auto auto auto 1fr;
+  }
   .wp-cal-corner {
     display: none;
   }
   .wp-row-label {
     grid-column: 1 / -1;
+    grid-row: auto;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
@@ -2992,24 +3014,24 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   }
 }
 
-/* Narrow days: start and end time stacked, shorter break, tighter padding */
 @container wp (max-width: 480px) {
   .wp-day {
     padding: 4px 3px;
   }
+}
+
+@container wp (max-width: 380px) {
+  .wp-tag {
+    padding: 2px 0;
+  }
+}
+
+/* Narrow day: smaller time, short break, tighter padding */
+@container wp-day (max-width: 68px) {
   .wp-shift {
     padding: 3px 2px;
   }
   .wp-shift-time {
-    font-size: 12px;
-  }
-  .wp-t-sep {
-    display: none;
-  }
-  .wp-t-end {
-    display: block;
-  }
-  .wp-shift-break {
     font-size: 12px;
   }
   .wp-break-long {
@@ -3018,28 +3040,23 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   .wp-break-short {
     display: inline;
   }
-  /* A long tag ("ערב מנוחה") takes two lines; the row keeps one height so times line up */
-  .wp-day-tags {
-    gap: 2px;
-    height: 28px;
-  }
-  .wp-tag {
-    font-size: 12px;
-    line-height: 1.15;
-    padding: 1px 4px;
-    border-radius: 6px;
-    text-align: center;
-  }
   .wp-off-label {
-    font-size: 12px;
     white-space: nowrap;
   }
   .wp-add-work {
     padding: 2px 6px;
-    font-size: 12px;
   }
   .wp-add-work .anticon {
     display: none;
+  }
+}
+
+/* No room for the moon beside the start time: it goes above it */
+@container wp-day (max-width: 50px) {
+  .wp-shift.is-night .wp-shift-time::before {
+    content: '☾';
+    display: block;
+    line-height: 1;
   }
 }
 
