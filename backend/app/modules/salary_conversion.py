@@ -20,7 +20,7 @@ from app.ssot import (
     NetOrGross,
 )
 DEFAULT_FULL_TIME_HOURS_BASE = Decimal("182")  # Statutory monthly hours (hourly ↔ monthly)
-from app.modules.youth_minimum import YOUTH_MONTHLY_HOURS, combine_month_parts, monthly_paid_hours, youth_month_parts
+from app.modules.youth_minimum import YOUTH_MONTHLY_HOURS, combine_month_parts, monthly_paid_hours, period_month_youth_parts
 from app.modules.net_to_gross import gross_up, monthly_net_basis, to_record
 from app.utils.age import under_18
 
@@ -606,11 +606,7 @@ def process_period_month_record(
     no_regular_day = False
 
     # A month with a birthday that changes the youth share has two parts (days the period covers)
-    month_end = date(year + month // 12, month % 12 + 1, 1) - timedelta(days=1)
-    first, last = max(target_date, ep.start), min(month_end, ep.end)
-    if last < first:  # a last night shift assigned to a month after the period
-        first = last = target_date
-    youth_parts = youth_month_parts(birthday, first, last)
+    youth_parts = period_month_youth_parts(birthday, target_date, ep.start, ep.end)
 
     part_results = [(days, convert_salary(
         input_amount=input_amount,
