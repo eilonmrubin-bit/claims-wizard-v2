@@ -139,6 +139,7 @@
  "claim_ot_wage.py": {
   "_values": 3
  },
+ "claim_paid.py": {},
  "claim_periods.py": {
   "<module>": 2,
   "Timeline._scopes": 1,
@@ -176,6 +177,7 @@
   "segments.monthly": 1,
   "shares": 7
  },
+ "claim_style.py": {},
  "claim_travel.py": {
   "TravelExplainer._lodging_formula": 3,
   "TravelExplainer._single": 2,

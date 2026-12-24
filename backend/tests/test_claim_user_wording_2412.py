@@ -135,3 +135,13 @@ def test_yearly_lines_brackets_only_for_two_calculations_and_the_year_underlined
     assert years and all(("): [(" in p) == (p.count("ימים *") > 1) for p in years)
     label = next(r for r in re.findall(r"<w:r[ >].*?</w:r>", xml, re.S) if "שנת עבודה 2 (" in r)
     assert "<w:u " in label
+
+
+@pytest.mark.parametrize("gender", ["female", "male"])
+def test_every_unpaid_right_refers_to_its_paragraph(gender):
+    """A man as the defendant: "לא שילם" kept the bare "כאמור לעיל"."""
+    c = _case()
+    c["claim_document"]["defendant_gender"] = gender
+    lines = [p for p in _docs(c)[0] if "כל תשלום עבור" in p and not p.startswith("מעבר לשכר")]
+    assert len(lines) > 4
+    assert all(re.match(r"(כמפורט בסעיף \d+ לעיל|הנתבע)", p) for p in lines), lines
