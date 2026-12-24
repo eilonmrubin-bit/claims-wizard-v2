@@ -118,6 +118,32 @@ def paid_to_fund(seen: str, fund: str, amount: str, note: str) -> str:
                f"עבורי {fund} אצל מדור מת\"ש שברשות האוכלוסין.")
 
 
+def paid_to_fund_no_report(fund: str, amount: str, note: str) -> str:
+    """The same with no report of מדור מת"ש to cite: no work permit, or an Israeli resident (user, 24.12.2026)."""
+    return say(f"במהלך תקופת עבודתו של התובע הפרישה הנתבעת עבורו {fund} סך כולל של {amount} ₪{note}. "
+               f"במסגרת תחשיבו ניכה התובע את כל הסכומים שהפרישה הנתבעת עבורו {fund}.",
+               f"במהלך תקופת עבודתי הפרישה הנתבעת עבורי {fund} סך כולל של {amount} ₪{note}. "
+               f"במסגרת התחשיב ניכה עורך הדין שלי את כל הסכומים שהפרישה הנתבעת עבורי {fund}.")
+
+
+def paid_for_vacation(amount: str) -> str:
+    return say(f"מסכום זה יש לנכות את הסכומים ששילמה הנתבעת לתובע עבור ימי חופשה, בסך של {amount} ₪.",
+               f"מסכום זה יש לנכות את הסכומים ששילמה לי הנתבעת עבור ימי חופשה, בסך של {amount} ₪.")
+
+
+def except_deducted(sums: bool, days: bool) -> str:
+    """After "לא קיבל כל תשלום מעבר לשכר": what the claim itself deducts (user, 24.12.2026)."""
+    if not (sums or days):
+        return ""
+    what = ("הסכומים וימי החופשה שנוכו" if sums and days else "הסכומים שנוכו" if sums else "ימי החופשה שנוכו")
+    return f", למעט {what} בתחשיב המצורף"
+
+
+# "הנתבעת לא שילמה לתובע ...": the right when part of it was paid
+WHOLE_RIGHT = {"תוספת ותק": "את מלוא תוספת הוותק", "מענק שנתי": "את מלוא המענק השנתי",
+               "דמי כלכלה": "את מלוא דמי הכלכלה", "תוספת משפחה": "את מלוא תוספת המשפחה"}
+
+
 def paid_to_training_fund(amount: str) -> str:
     return say(f"הנתבעת הפרישה לתובע לקרן השתלמות סך של {amount} ₪ בלבד.",
                f"הנתבעת הפרישה עבורי לקרן השתלמות סך של {amount} ₪ בלבד.")
@@ -247,8 +273,8 @@ def nothing_paid(what: str, note: str) -> str:
 
 
 def paid_in_part(what: str, note: str) -> str:
-    return say(f"כאמור לעיל, לא שילמה הנתבעת לתובע את מלוא התשלום עבור {what}{note}.",
-               f"כמפורט לעיל, לא שילמה לי הנתבעת את מלוא התשלום עבור {what}{_mine(note)}.")
+    return say(f"הנתבעת לא שילמה לתובע את מלוא התשלום עבור {what}{note}.",
+               f"הנתבעת לא שילמה לי את מלוא התשלום עבור {what}{_mine(note)}.")
 
 
 def _mine(note: str) -> str:

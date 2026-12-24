@@ -5,6 +5,7 @@
 #   2. Write docs/releases/vX.Y.Z.md (what changed, in Hebrew; shown in the update banner)
 #   3. Push the tag vX.Y.Z on main, or (no git needed) on GitHub: Actions → release →
 #      "Run workflow" on main. The tag is then taken from __version__ and created on publish.
+#   An urgent patch (next Z of the last release) may run from a branch that starts at that release's tag.
 #   This workflow builds, tests and publishes.
 # The installed programs see the new release on their next start and offer "עדכן עכשיו".
 #
@@ -28,6 +29,8 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the patch check below reads the last release's tag
 
       - name: Tag must match the program version
         env:
@@ -36,7 +39,17 @@ jobs:
           $line = Select-String -Path backend/app/__init__.py -Pattern '__version__ = "(.+)"'
           $version = $line.Matches[0].Groups[1].Value
           if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            if ("${{ github.ref_name }}" -ne "main") { throw "Run the release from main" }
+            if ("${{ github.ref_name }}" -ne "main") {
+              # An urgent patch: another branch is allowed only for the next Z of the last release,
+              # built on top of that release
+              $last = (gh release view --repo "${{ github.repository }}" --json tagName --jq .tagName).TrimStart("v")
+              $v = [version]$version; $l = [version]$last
+              if ($v.Major -ne $l.Major -or $v.Minor -ne $l.Minor -or $v.Build -ne $l.Build + 1) {
+                throw "Run the release from main (only the next patch of v$last may come from another branch)"
+              }
+              git merge-base --is-ancestor "v$last" HEAD
+              if ($LASTEXITCODE -ne 0) { throw "The patch branch is not built on v$last" }
+            }
             $tag = $version
             gh release view "v$version" --repo "${{ github.repository }}" 2>$null
             if ($LASTEXITCODE -eq 0) { throw "Release v$version already exists. Raise __version__ first." }

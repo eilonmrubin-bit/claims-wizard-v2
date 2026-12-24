@@ -60,11 +60,19 @@ def _load_settings() -> dict[str, Any]:
         return json.load(f)
 
 
+def holiday_dates(from_year: int, to_year: int) -> list[dict[str, Any]]:
+    """The 9 paid holidays of each year: id and ISO date."""
+    data = get_static_data()
+    return [{"holiday_id": h.holiday_id, "date": h.gregorian_date.isoformat()}
+            for y in range(from_year, to_year + 1) for h in data.get_holiday_dates(y)]
+
+
 def build_reference() -> dict[str, Any]:
     raw = _load_settings()
     static = get_static_data()
     settings = static.settings
     ot = settings.ot_config
+    youth = settings.ot_youth_overrides
     monthly_base = settings.full_time_hours_base or DEFAULT_FULL_TIME_HOURS_BASE
 
     # --- Hours and job scope ---------------------------------------------
@@ -117,6 +125,11 @@ def build_reference() -> dict[str, Any]:
         _row(f"{_num(ot.threshold_6day)} שעות", "הסף היומי לשעות נוספות בשבוע עבודה של 6 ימים.", "הגדרות"),
         _row(f"{_num(ot.threshold_eve_rest)} שעות", "הסף היומי במשמרת של ערב יום מנוחה.", "הגדרות"),
         _row(f"{_num(ot.threshold_night)} שעות", "הסף היומי במשמרת לילה.", "הגדרות"),
+        *([_row(
+            f"{_num(youth['threshold_6day'])} / {_num(youth['threshold_eve_rest'])} / {_num(youth['weekly_cap'])} שעות",
+            "עובד מתחת לגיל 18: הסף ליום / לערב יום מנוחה או חג / לשבוע, עד יום ההולדת ה-18. אין סף מקוצר במשמרת לילה.",
+            "הגדרות",
+        )] if youth else []),
         _row(
             f"{OT_DEFAULTS.night_start_hour:02d}:00–{OT_DEFAULTS.night_end_hour:02d}:00",
             f"משמרת לילה: משמרת שלפחות {_num(OT_DEFAULTS.night_min_hours)} שעות ממנה בטווח הזה.",

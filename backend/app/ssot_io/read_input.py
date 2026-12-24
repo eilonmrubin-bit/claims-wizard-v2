@@ -13,6 +13,7 @@ from ..ssot import (
     District,
     EmploymentPeriod,
     HolidayEveWork,
+    HolidayWorkException,
     LodgingInput,
     LodgingPeriod,
     NetOrGross,
@@ -257,6 +258,7 @@ def read_ssot_input(data: dict[str, Any]) -> SSOTInput:
     personal = data.get("personal_details", {})
     defendant = data.get("defendant_details", {})
     seniority = data.get("seniority_input", {})
+    birth_date = parse_date(personal.get("birth_date") or None)
 
     return SSOTInput(
         case_metadata=CaseMetadata(
@@ -268,7 +270,8 @@ def read_ssot_input(data: dict[str, Any]) -> SSOTInput:
             id_number=personal.get("id_number"),
             first_name=personal.get("first_name"),
             last_name=personal.get("last_name"),
-            birth_year=personal.get("birth_year", 0),
+            birth_year=birth_date.year if birth_date else personal.get("birth_year", 0),
+            birth_date=birth_date,
             residency=(personal.get("residency") if personal.get("residency") in ("resident", "area")
                        else "non_resident"),
             tax_credit_points=_credit_points(personal.get("tax_credit_points")),
@@ -300,6 +303,11 @@ def read_ssot_input(data: dict[str, Any]) -> SSOTInput:
         industry=data.get("industry", "general"),
         filing_date=parse_date(data.get("filing_date") or None),
         worked_on_holidays=bool(data.get("worked_on_holidays", False)),
+        worked_holidays=(data["worked_holidays"] if isinstance(data.get("worked_holidays"), list) else None),
+        worked_holiday_exceptions=[
+            HolidayWorkException(year=int(x["year"]), holiday_id=x["holiday_id"], worked=bool(x["worked"]))
+            for x in (data.get("worked_holiday_exceptions") or [])
+        ],
         holiday_eve_work=HolidayEveWork(data.get("holiday_eve_work") or "as_eve_of_rest"),
         termination_reason=TerminationReason(data["termination_reason"]) if data.get("termination_reason") else None,
         seniority_input=SeniorityInput(

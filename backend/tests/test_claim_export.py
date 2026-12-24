@@ -105,7 +105,7 @@ class TestClaimExport:
         total = ssot["claim_summary"]["total_after_deductions"] + 25600 + 5000
         assert f"סכום התביעה: {money(total)} ₪" in text
         assert "הודעה מוקדמת:" in text
-        assert "פיצויים לדוגמה לפי סעיף 26" in text
+        assert "פיצויים לדוגמא לפי סעיף 26" in text
         assert "כמאבטח" in text
         # sections without an amount are removed
         assert "השלמת שכר - שכר החודשים" not in text
@@ -118,7 +118,7 @@ class TestClaimExport:
         total = base["claim_summary"]["total_after_deductions"] + _dismissal(base)
         text = _text(_export(_computed_ssot(termination_reason="fired",
                                             claim_document={"manual_items": {"section_26": 7000, "notice_law": 9000}})))
-        assert "פיצויים לדוגמה לפי סעיף 26" not in text
+        assert "פיצויים לדוגמא לפי סעיף 26" not in text
         assert "פיצויים בגין אי מסירת הודעה לעובד" not in text
         assert f'ובסה"כ: {money(total)} ₪' in text
         text = _text(_export(_computed_ssot(termination_reason="fired",
@@ -1604,7 +1604,7 @@ class TestFactsLimits:
         text = _text(_export(_computed_ssot(termination_reason="fired", claim_document={
             "work_permit": "without", "payslips": "received"})))
         assert "מבלי שהונפקו לתובע תלושי שכר" in text
-        assert "פיצויים לדוגמה לפי סעיף 26" in text
+        assert "פיצויים לדוגמא לפי סעיף 26" in text
 
     def test_ceilings(self):
         from app.export.claim_docx import Ctx
@@ -1758,7 +1758,8 @@ class TestHolidaysAndAppendices1212:
         none = _text(_export(self._ssot(claim_document={"payslips": "none"})))
         got = _text(_export(self._ssot(claim_document={"payslips": "received"})))
         assert "(בניגוד לנרשם בתלוש השכר)" not in none and "(בהתאם לתלושי השכר)" not in none
-        assert "(בניגוד לנרשם בתלוש השכר)" in got
+        assert "(בניגוד לנרשם בתלוש השכר)" not in got  # real payslips record the wage (user, 24.12.2026)
+        assert "(בניגוד לנרשם בתלוש השכר)" in _text(_export(self._ssot(claim_document={"payslips": "fictitious"})))
 
     def test_months_not_time_barred(self):
         text = _text(_export(self._ssot(rng=("2014-01-01", "2023-06-30"))))
@@ -1992,7 +1993,7 @@ class TestClaimReview1512:
         assert "הודעה מוקדמת:" not in text and "פיטורים שלא כדין" not in text
         assert "פוטר התובע" not in text and "נסיבות הפיטורין" not in text
         assert "הופסקה עבודתו של התובע" in text
-        assert "עובד שעבד ברציפות שנה אחת לפחות אצל מעביד אחד ופוטר" not in text
+        assert "עובד שעבד ברציפות שנה אחת לפחות אצל מעסיק אחד ופוטר" not in text
 
 
 class TestWageDelay:

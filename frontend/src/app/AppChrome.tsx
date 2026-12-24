@@ -24,8 +24,9 @@ type AppChromeProps = {
   handleGoHome: () => void;
   editorView: EditorView;
   setEditorView: (v: EditorView) => void;
-  /** the client was opened from the intake questionnaire: how many blocking flags are still open */
-  questionnaire: { blocking: number } | null;
+  /** the client was opened from the intake questionnaire: how many blocking flags are still open,
+   * and how many yellow ones were not marked as handled */
+  questionnaire: { blocking: number; open: number } | null;
   hasResult: boolean;
   /** Results match the form: nothing to recalculate */
   resultsCurrent: boolean;
@@ -119,14 +120,16 @@ export default function AppChrome({
               </button>
             </ToolbarTip>
             {questionnaire && (
-              <ToolbarTip name="שאלון קליטה" text={questionnaire.blocking ? `שאלון קליטה, ${questionnaire.blocking === 1 ? 'דגל חוסם אחד' : `${questionnaire.blocking} דגלים חוסמים`}` : undefined}>
+              <ToolbarTip name="שאלון קליטה" text={questionnaire.blocking ? `שאלון קליטה, ${questionnaire.blocking === 1 ? 'דגל חוסם אחד' : `${questionnaire.blocking} דגלים חוסמים`}` : questionnaire.open ? `שאלון קליטה, ${questionnaire.open === 1 ? 'אזהרה אחת לטיפול' : `${questionnaire.open} אזהרות לטיפול`}` : undefined}>
                 <button
                   type="button"
                   className={`tb-btn tb-toggle tb-questionnaire${editorView === 'questionnaire' ? ' is-on' : ''}`}
                   aria-pressed={editorView === 'questionnaire'}
                   onClick={() => setEditorView('questionnaire')}
                 >
-                  <FileTextOutlined /><span>שאלון קליטה{questionnaire.blocking > 0 && <span style={{ color: 'var(--c-danger)' }}> ({questionnaire.blocking})</span>}</span>
+                  <FileTextOutlined /><span>שאלון קליטה{questionnaire.blocking > 0
+                    ? <span style={{ color: 'var(--c-danger)' }}> ({questionnaire.blocking})</span>
+                    : questionnaire.open > 0 && <span style={{ color: 'var(--c-warn)' }}> ({questionnaire.open})</span>}</span>
                 </button>
               </ToolbarTip>
             )}

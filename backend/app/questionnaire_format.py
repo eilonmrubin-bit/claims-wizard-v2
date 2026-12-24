@@ -62,6 +62,35 @@ def read_questionnaire(content: str) -> dict[str, Any]:
     return data
 
 
+_OPTIONAL = {"break_minutes": "number", "friday_start": "time", "friday_end": "time", "friday_break_minutes": "number"}
+# Tables of whole months: type → ({required column: type}, {optional column: type})
+TABLES: dict[str, tuple[dict[str, str], dict[str, str]]] = {
+    "hours_periods": ({"from": "month", "to": "month", "days": "days", "start": "time", "end": "time"}, _OPTIONAL),
+    "salary_periods": ({"from": "month", "to": "month", "type": "salary_type", "amount": "number"}, {}),
+    "month_ranges": ({"from": "month", "to": "month"}, {}),
+}
+
+
+def _valid_table(kind: str, rows: Any) -> bool:
+    """Every row is whole, and the rows are in order without an overlap."""
+    required, optional = TABLES[kind]
+    if not isinstance(rows, list):
+        return False
+    last = ""
+    for row in rows:
+        if not isinstance(row, dict) or set(row) - set(required) - set(optional):
+            return False
+        cells = {k: v for k, v in row.items() if v is not None}
+        if set(required) - set(cells) or not all(_valid({"type": {**required, **optional}[k]}, v) for k, v in cells.items()):
+            return False
+        if row["from"] > row["to"] or row["from"] <= last or row.get("days") == [] or row.get("amount", 1) <= 0:
+            return False
+        if ("friday_start" in cells) != ("friday_end" in cells):
+            return False
+        last = row["to"]
+    return True
+
+
 def _valid(q: dict, v: Any) -> bool:
     t = q["type"]
     if t == "text":
@@ -76,6 +105,10 @@ def _valid(q: dict, v: Any) -> bool:
         return isinstance(v, str) and bool(re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", v))
     if t == "time":
         return isinstance(v, str) and bool(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v))
+    if t == "salary_type":
+        return v in ("hourly", "daily", "monthly")
+    if t in TABLES:
+        return _valid_table(t, v)
     if t == "days":
         return isinstance(v, list) and all(type(d) is int and 0 <= d <= 6 for d in v)
     return False
@@ -91,6 +124,8 @@ def check_answers(answers: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
         q = by_id().get(qid)
         if q is None:
             problems.append(f"שאלה שהאשף לא מכיר ({qid}): {str(v)[:200]}")
+        elif not _valid(q, v) and q["type"] in TABLES:
+            problems.append(f"{q['he']}: הטבלה לא תקינה (פרט חסר, חפיפה או סדר שגוי)")
         elif not _valid(q, v):
             problems.append(f"{q['he']}: {str(v)[:200]}")
         else:

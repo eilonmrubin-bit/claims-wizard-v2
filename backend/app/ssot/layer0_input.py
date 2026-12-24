@@ -67,8 +67,16 @@ def total_visits(p: LodgingPeriod) -> int:
 
 
 @dataclass
+class HolidayWorkException:
+    """One holiday in one calendar year that differs from SSOTInput.worked_holidays."""
+    year: int = 0
+    holiday_id: str = ""
+    worked: bool = False
+
+
+@dataclass
 class LodgingInput:
-    """Lodging input for construction workers."""
+    """Lodging periods: travel days in every industry, אש"ל in construction."""
     periods: list[LodgingPeriod] = field(default_factory=list)
     # Empty list = no lodging at all.
     # Periods must not overlap. Gaps between periods = no lodging.
@@ -87,6 +95,9 @@ class PersonalDetails:
     first_name: str | None = None
     last_name: str | None = None
     birth_year: int = 0  # Required - rights depend on age
+    # Optional full birth date (user, 24.12.2026: workers who started under 18). When given, its
+    # year is birth_year. Read through utils/age.py worker_birthday, never directly.
+    birth_date: date | None = None
     # Net → gross gross-up (net-to-gross SKILL, user decision 13.12.2026): the worker's
     # national-insurance status, credit points (default none: most clients are foreign
     # workers) and marital status (shown with the gross-up)
@@ -296,6 +307,10 @@ class SSOTInput:
     # decision 12.12.2026; until then yes): when yes the shifts stay and their hours are
     # priced like the rest day.
     worked_on_holidays: bool = False
+    # Which holidays he worked (user, 24.12.2026): a list replaces worked_on_holidays, and an
+    # exception changes one holiday in one year. None = all or none, by worked_on_holidays.
+    worked_holidays: list[str] | None = None
+    worked_holiday_exceptions: list[HolidayWorkException] = field(default_factory=list)
     # Work on a holiday eve (user decision 12.12.2026, holidays/SKILL.md)
     holiday_eve_work: HolidayEveWork = HolidayEveWork.AS_EVE_OF_REST
     termination_reason: TerminationReason | None = None  # Required for severance
@@ -313,7 +328,7 @@ class SSOTInput:
     # agriculture, gardening: the actual fare is refunded, never below the general rate
     travel_daily_fare: Decimal | None = None
     travel_route: str = ""  # the legs of the way and what each cost, in the lawyer's words
-    lodging_input: 'LodgingInput | None' = None  # Lodging pattern for construction
+    lodging_input: 'LodgingInput | None' = None  # Lodging pattern, every industry (אש"ל: construction only)
 
     # Seniority
     seniority_input: SeniorityInput = field(default_factory=SeniorityInput)

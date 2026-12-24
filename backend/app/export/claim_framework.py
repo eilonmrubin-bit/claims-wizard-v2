@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from app.export.layout import shift_month
+from app.export.layout import is_youth_shift, shift_month
 from app.export.legal_text import claim_text, has_claim_text, legal_text, name
 
 # Gardening is under the agriculture order: the same sections and the same text
@@ -55,6 +55,12 @@ def _values_in(rows: list[tuple[date, float]], start: date | None, end: date | N
     return t
 
 
+def youth_days_words(years: list[dict]) -> str:
+    """The youth vacation days as work days, for the week types of these years (vacation SKILL, §Under 18)."""
+    kinds = {sg.get("week_type") for y in years for sg in y.get("week_type_segments") or []}
+    return " ו-".join(claim_text(f"vacation.youth.{k}") for k in ("six_day", "five_day") if k in kinds)
+
+
 class FrameworkSections:
     """Mixin of the claim Builder: the framework paragraphs (texts only)."""
 
@@ -84,11 +90,19 @@ class FrameworkSections:
                         rest_ot = True
         return short, rest, rest_ot
 
+    def _fw_youth_shifts(self) -> tuple[bool, bool]:
+        """(shifts before the 18th birthday, shifts from it on) in the claim period."""
+        c = self.c
+        young = [is_youth_shift(sh) for sh in c.s.get("shifts") or [] if c.mfrac(shift_month(sh)) > 0]
+        return any(young), not all(young)
+
     def _fw_laws(self) -> list[str]:
         c = self.c
         laws = []
         if c.claimed("overtime"):
             laws.append(name("law.hours"))
+            if self._fw_youth_shifts()[0]:
+                laws.append(name("law.youth"))
         if c.claimed("vacation"):
             laws.append(name("law.vacation"))
         if c.claimed("severance"):
@@ -121,8 +135,12 @@ class FrameworkSections:
         # 2. overtime and the weekly rest
         short, rest, rest_ot = self._fw_shift_flags()
         if c.claimed("overtime"):
-            short_key = _by_industry("overtime.short_day", ind) or "overtime.short_day.general"
-            out.append(claim_text("overtime.day", short_day=claim_text(short_key) if short else ""))
+            youth, adult = self._fw_youth_shifts()
+            if adult or not youth:
+                short_key = _by_industry("overtime.short_day", ind) or "overtime.short_day.general"
+                out.append(claim_text("overtime.day", short_day=claim_text(short_key) if short else ""))
+            if youth:
+                out.append(claim_text("overtime.youth"))
             if rest:
                 out.append(claim_text("overtime.rest",
                                       rest_overtime=claim_text("overtime.rest_overtime") if rest_ot else ""))
@@ -301,7 +319,7 @@ class FrameworkSections:
 
     def _fw_vacation(self, ind: str) -> str | None:
         c = self.c
-        from app.export.claim_docx import d
+        from app.export.claim_docx import d, fmt_date
         vac = [y for y in (c.rr.get("vacation") or {}).get("years") or []
                if y.get("seniority_years") and float(y.get("weighted_base_days") or 0) > 0
                and float(y.get("claimable_fraction") if y.get("claimable_fraction") is not None else 1) > 0]
@@ -320,6 +338,12 @@ class FrameworkSections:
         else:
             parts = [claim_text("vacation.general")]
         parts.append(claim_text(f"vacation.days.{week}" if week else "vacation.days", when=self._fw_when(), days=per))
+        # Youth Labour Law §27 (user, 24.12.2026): only when it gave more days in a claimed year
+        young = [y for y in vac if y.get("youth_days")]
+        if young:
+            parts.append(claim_text("vacation.youth", days=youth_days_words(young)))
+            parts.extend(claim_text("vacation.youth.turned_18", date=fmt_date(d(y["turned_18"])))
+                         for y in young if y.get("turned_18"))
         # Annual Leave Law §3(ב)-(ג) and §13 (user decision 17.12.2026)
         if any(y.get("partial_fraction") is not None and float(y["partial_fraction"]) < 1 for y in vac):
             parts.append(claim_text("vacation.partial_year"))
@@ -366,6 +390,8 @@ class FrameworkSections:
         vals = _values_in([(m.effective_date, float(m.hourly)) for m in get_static_data()._minimum_wage], start, end)
         if vals:
             parts.append(claim_text("min_wage.hourly", values=vals))
+        if any(g["source"] == "youth" for g in (self.c.s.get("presentation") or {}).get("minimum_wages") or []):
+            parts.append(claim_text("min_wage.youth"))
         if ind == "construction":
             in_2025 = end and end >= date(2025, 4, 1)
             parts.append(claim_text("min_wage.construction",

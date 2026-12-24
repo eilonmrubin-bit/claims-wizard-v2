@@ -29,7 +29,7 @@ def _has_birth_year(data: dict[str, Any]) -> bool:
         return False
 
 
-def _week_has_hours(week: Any) -> bool:
+def week_has_hours(week: Any) -> bool:
     """A weekly pattern (or one week of a cycle) with at least one work day that has a shift."""
     if not isinstance(week, dict):
         return False
@@ -47,8 +47,8 @@ def _pattern_has_hours(pattern: dict[str, Any], source: dict[str, Any] | None) -
     if kind == "statistical" and source:
         return True  # the pattern translator refuses a day type without hours
     if kind == "cyclic" and source:
-        return any(_week_has_hours(w) for w in (source.get("level_b_data") or {}).get("cycle") or [])
-    return _week_has_hours(pattern)
+        return any(week_has_hours(w) for w in (source.get("level_b_data") or {}).get("cycle") or [])
+    return week_has_hours(pattern)
 
 
 def missing_required(data: dict[str, Any]) -> list[dict[str, Any]]:

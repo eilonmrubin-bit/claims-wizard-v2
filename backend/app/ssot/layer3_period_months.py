@@ -30,7 +30,8 @@ class PeriodMonthRecord:
     # the gross that leaves it after that tax year's deductions, gross ÷ net, and the
     # deductions (tax_year, income_tax, tax_before_credits, credit_points,
     # credit_point_value, pension_credit, national_insurance, ni_threshold,
-    # ni_reduced_rate, ni_full_rate, employee_pension, employee_pension_rate, residency)
+    # ni_reduced_rate, ni_full_rate, employee_pension, employee_pension_rate, residency,
+    # ni_minor: a resident under 18, no national insurance and no health tax)
     net_monthly_basis: Decimal | None = None
     gross_monthly_basis: Decimal | None = None
     net_to_gross_ratio: Decimal | None = None
@@ -48,6 +49,9 @@ class PeriodMonthRecord:
     # 12.12.2026), "cleaning" only when it is higher than the national minimum.
     minimum_source: str = "national"  # "national" | "youth" | "tariff" | "cleaning"
     minimum_youth_factor: Decimal | None = None  # youth minimum share (70/75/83%) when the worker was under 18
+    # Only in a month whose youth share changes at a birthday: [{"days", "factor" (None from 18),
+    # "minimum" (in the input's unit)}]. minimum_wage_value is then the wage due for the month.
+    minimum_youth_parts: list[dict] | None = None
     tariff_grade: int | None = None
     tariff_monthly: Decimal | None = None  # full-time monthly tariff of the month
     # Cleaning industry minimum of the month (full-time monthly and hourly), None elsewhere
@@ -69,10 +73,12 @@ class PeriodMonthRecord:
     # Display only (the results' calculation drawer): the hours the input was divided by,
     # the hours of a day's pay, how they were chosen ("full_day" | "longest_day" | "average" |
     # "average_paid" for daily / per-shift, "hourly_full_day" | "hourly_longest_day" for
-    # hourly, else the salary type) and the
+    # hourly, "monthly_youth" | "monthly_youth_18" for a minor's monthly wage divided by 173, the
+    # latter in the month of the 18th birthday; else the salary type) and the
     # pattern's day lengths [[net hours, number of days], ...] (daily / per-shift).
     salary_unit_hours: Decimal = Decimal("0")
     salary_day_hours: Decimal = Decimal("0")
+    salary_month_hours: Decimal = Decimal("182")  # hourly × these = salary_monthly
     salary_hours_basis: str = ""
     pattern_day_lengths: list = field(default_factory=list)
     # Monthly (global) salary pays for 182 × scope regular hours only: every overtime

@@ -32,7 +32,8 @@
     {"id": "end_month", "type": "month", "he": "תאריך סיום העבודה"},
     {"id": "still_working", "type": "yesno", "he": "עדיין עובד"},
     {"id": "long_break", "type": "yesno", "he": "הפסקה של יותר מחודש"},
-    {"id": "long_break_details", "type": "text", "he": "תקופת ההפסקה"}
+    {"id": "long_break_details", "type": "text", "he": "תקופת ההפסקה"},
+    {"id": "work_breaks", "type": "month_ranges", "he": "חודשים בלי עבודה"}
   ]},
   {"id": "hours", "he": "ימים ושעות", "questions": [
     {"id": "work_days", "type": "days", "he": "ימי עבודה שבועיים", "required": true},
@@ -53,7 +54,8 @@
     {"id": "nights", "type": "yesno", "he": "עבודה בלילות"},
     {"id": "nights_per_month", "type": "number", "he": "לילות בחודש"},
     {"id": "hours_changed", "type": "yesno", "he": "שינוי בימים או בשעות"},
-    {"id": "hours_changed_details", "type": "text", "he": "פירוט השינוי בימים או בשעות"}
+    {"id": "hours_changed_details", "type": "text", "he": "פירוט השינוי בימים או בשעות"},
+    {"id": "hours_periods", "type": "hours_periods", "he": "ימים ושעות לפי תקופות"}
   ]},
   {"id": "salary", "he": "שכר", "questions": [
     {"id": "salary_type", "type": "choice", "he": "סוג השכר", "required": true, "options": [{"v": "hourly", "he": "לפי שעה"}, {"v": "daily", "he": "לפי יום"}, {"v": "monthly", "he": "לפי חודש"}]},
@@ -63,6 +65,7 @@
     {"id": "ot_premium_details", "type": "text", "he": "פירוט התוספת על שעות נוספות"},
     {"id": "salary_changed", "type": "yesno", "he": "שינוי בשכר"},
     {"id": "salary_changes", "type": "text", "he": "פירוט השינויים בשכר"},
+    {"id": "salary_periods", "type": "salary_periods", "he": "שכר לפי תקופות"},
     {"id": "payment_method", "type": "choice", "he": "אופן תשלום השכר", "options": [{"v": "cash", "he": "מזומן"}, {"v": "check", "he": "צ'ק"}, {"v": "transfer", "he": "העברה לבנק"}]},
     {"id": "unpaid", "type": "yesno", "he": "חוב שכר"},
     {"id": "unpaid_amount", "type": "number", "he": "סכום חוב השכר"}
@@ -71,6 +74,7 @@
     {"id": "home_daily", "type": "yesno", "he": "חזרה הביתה כל יום", "required": true},
     {"id": "lodging_place", "type": "choice", "he": "מקום הלינה", "options": [{"v": "sites", "he": "באתר העבודה"}, {"v": "employer_apartment", "he": "בדירה של המעסיק"}, {"v": "own_apartment", "he": "בדירה שכורה"}]},
     {"id": "return_frequency", "type": "choice", "he": "תדירות החזרה הביתה", "options": [{"v": "weekly", "he": "כל שבוע"}, {"v": "biweekly", "he": "כל שבועיים"}, {"v": "monthly", "he": "כל חודש"}, {"v": "other", "he": "אחר"}]},
+    {"id": "lodging_nights", "type": "number", "he": "לילות ברצף מחוץ לבית בכל פעם"},
     {"id": "home_days", "type": "text", "he": "ימי היציאה הביתה"},
     {"id": "lodging_paid", "type": "number", "he": "תשלום על לינה לחודש"},
     {"id": "slept_with_unpermitted", "type": "yesno", "he": "לינה עם עובדים בלי היתר"},

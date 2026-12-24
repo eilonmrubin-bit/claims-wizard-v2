@@ -62,6 +62,9 @@ SSOT.input {
     first_name: string?                  // שם פרטי — רשות
     last_name: string?                   // שם משפחה — רשות
     birth_year: integer                  // שנת לידה — חובה (זכויות תלויות גיל). חסרה = לא מחשבים ולא מפיקים (PIPELINE.md, נתוני חובה)
+    birth_date: date | null              // תאריך לידה מלא — רשות (משתמש 24.12.2026: אפשר להזין לקוח שהחל לעבוד לפני גיל 18, בלי גיל מינימום).
+                                         // השדה מופיע בטופס כשלפי השנה ייתכן שהעובד היה מתחת ל-18 בתחילת העבודה. כשהוזן, birth_year = השנה שלו.
+                                         // יום ההולדת נקרא רק דרך worker_birthday (utils/age.py): התאריך המלא, ובלעדיו 1 בינואר של שנת הלידה
     // גילום נטו לברוטו בלבד (net-to-gross, משתמש 13.12.2026)
     residency: "resident" | "non_resident" | "area"   // ברירת מחדל: non_resident; area = תושב שטחים שהועסק באזור (התנחלות/אתר צבאי), משתמש 20.12.2026
     tax_credit_points: decimal           // ברירת מחדל: 0
@@ -153,6 +156,10 @@ SSOT.input {
   is_cleaning_supervisor: boolean        // ניקיון: אחראי ניקיון (שכר מינימום ענפי גבוה יותר, cleaning-minimum-wage). ברירת מחדל false
   filing_date: date?                     // תאריך הגשת תביעה. לא הוזן → תאריך ביצוע החישוב (limitation/SKILL.md)
   worked_on_holidays: boolean            // העובד עבד בחגים שחלו בימי עבודה לפי הדפוס (ברירת מחדל false מ-12.12.2026, holidays/SKILL.md)
+  worked_holidays: List<holiday_id>?     // החגים שעבד בהם. null = הכול או כלום לפי worked_on_holidays (המשתמש, 24.12.2026, holidays/SKILL.md §Which Holidays)
+  worked_holiday_exceptions: List<{      // חג בשנה קלנדרית אחת ששונה מהרשימה. חל רק כשיש רשימה
+    year: integer, holiday_id: string, worked: boolean
+  }>
   holiday_eve_work: "as_eve_of_rest" | "regular" | "none"  // עבודה בערב חג: כמו ביום שישי (ברירת מחדל) / לפי הדפוס / לא עבד (holidays/SKILL.md)
 
   // ═══ קלט ותק ═══
@@ -225,7 +232,7 @@ SSOT.input {
                                          // work_permit = "without" → תמיד "none" (נרמול קלט, PIPELINE.md שלב ⓪א)
     lodging_place: "home" | "sites" | "employer_apartment" | "own_apartment" | null  // היכן לן התובע. משפיע על
                                          // החישוב (12.12.2026): home = lodging_input לא נכנס לחישוב; רק sites (ו-null
-                                         // עם תקופות לינה, לקוחות שמורים) מקטין נסיעות; own_apartment = אין אש"ל.
+                                         // עם תקופות לינה, לקוחות שמורים) מקטין נסיעות, בכל הענפים; own_apartment = אין אש"ל.
                                          // ראו meal-allowance/SKILL.md §3.1. (סעיף
                                          // עובדות לפני דפוס העבודה; תדירות החזרה הביתה נגזרת מ-lodging_input)
     home_travel_cost: decimal?           // עלות נסיעה הביתה הלוך ושוב. סעיף הנסיעות מפנה לסעיף הזה
@@ -274,8 +281,8 @@ SSOT.input {
     collected_at: string?                // ISO 8601
     evidence: List<{ topic, description, file_name, covers_from: date?, covers_to: date? }>
     unproven_claims: List<{ topic, claim, reason }>
-    flags: List<{ severity: "red" | "yellow", type: string, text: string }>
-                                         // red = חוסם תביעה, yellow = לברר עם הלקוח
+    flags: List<{ severity: "red" | "yellow", type: string, text: string, handled: bool? }>
+                                         // red = חוסם תביעה, yellow = לברר עם הלקוח. handled = המשתמש סימן "טופל" (רק בלקוח משאלון)
     transcript_he_url: string?
     questionnaire: { data, seen, file, imported_at, updated_at?, answered? }?
                                          // צילום השאלון שנקלט, לתצוגה ליד הטופס ולעדכון. answered = תשובות שהמשתמש הזין בדף "שאלון קליטה" (intake-questionnaire/SKILL.md)
@@ -435,7 +442,7 @@ SSOT.shifts: List<{
 
   // ═══ Stage 4 — סף ═══
   threshold: decimal                     // 7.0 | 8.0 | 8.4
-  threshold_reason: string               // "5day" | "6day" | "eve_rest" | "night" | "eve_rest+night"
+  threshold_reason: string               // "5-day week" | "6-day week" | "eve of rest" | "night shift" | "eve of rest + night shift"; מתחת לגיל 18 נוסף " + under 18"
   eve_name: string                       // תצוגה בלבד: איזה ערב מנוחה ("ערב שבת", "ערב יום כיפור"); ריק אם אינו ערב מנוחה
 
   // ═══ Stage 5 — OT יומי ═══
@@ -486,7 +493,7 @@ SSOT.weeks: List<{
   // ═══ Stage 6 — OT שבועי ═══
   total_regular_hours: decimal           // סה"כ regular hours בשבוע (לפני weekly OT)
   weekly_ot_hours: decimal               // שעות שהפכו ל-OT שבועי
-  weekly_threshold: decimal              // תמיד 42
+  weekly_threshold: decimal              // 42; מתחת לגיל 18: 40 (לפי המשמרת האחרונה בשבוע)
 
   // ═══ Stage 7 — חלון מנוחה ═══
   rest_window_start: datetime?           // תחילת חלון 36h
@@ -526,7 +533,7 @@ SSOT.period_month_records: List<{
   net_monthly_basis: decimal?
   gross_monthly_basis: decimal?
   net_to_gross_ratio: decimal?
-  net_to_gross: dict?                    // modules/net_to_gross.to_record + weekly_hours, avg_day_hours, avg_shift_hours
+  net_to_gross: dict?                    // modules/net_to_gross.to_record + weekly_hours, avg_day_hours, avg_shift_hours; ni_minor = תושב ישראל מתחת לגיל 18: בלי ביטוח לאומי ובריאות
   net_to_gross_method: string?           // "brackets" | "fixed_12"; None לשכר ברוטו. ב-fixed_12: ratio = 1.12, net_to_gross = None
 
   // ═══ בדיקת מינימום — המרת שכר (④) כותבת ═══
@@ -534,7 +541,9 @@ SSOT.period_month_records: List<{
   minimum_wage_type: string              // "hourly" | "daily" | "monthly"
   minimum_applied: boolean               // האם הושלם למינימום?
   minimum_gap: decimal                   // הפרש (0 אם לא הושלם)
-  minimum_source: string                 // "national" | "tariff" (בנייה) | "cleaning" (ניקיון) — מי קבע את הרצפה
+  minimum_source: string                 // "national" | "youth" (מתחת לגיל 18) | "tariff" (בנייה) | "cleaning" (ניקיון) — מי קבע את הרצפה
+  minimum_youth_factor: decimal?         // נער: החלק משכר המינימום (0.70 / 0.75 / 0.83), בחודש של יום הולדת: של תחילת החודש
+  minimum_youth_parts: List<{days, factor, minimum}>?  // רק בחודש שבו יום הולדת משנה את החלק; factor ריק = מגיל 18
   tariff_grade: int?                     // בנייה: דרגת השכר התעריפי
   tariff_monthly: decimal?               // בנייה: שכר תעריפי חודשי למשרה מלאה
   industry_min_monthly: decimal?         // ניקיון: שכר מינימום ענפי חודשי למשרה מלאה (cleaning-minimum-wage)
@@ -547,9 +556,10 @@ SSOT.period_month_records: List<{
   salary_monthly: decimal                // חודשי
   daily_pay_covers_hours: decimal?       // שכר גלובלי יומי/למשמרת, בכל סוגי הדפוס: היום המלא שהשכר משלם (8.4 / 8 לפי הדפוס; שלב 8 לפי סוג כל שבוע). אחרת null
   no_regular_day: boolean                // רק בתיקים שחושבו לפני 20.12.2026 (כלל יום העבודה הרגיל הוחלף ביום מלא): חושב לפי ממוצע הדפוס. היום תמיד false
-  salary_unit_hours: decimal             // לתצוגה: השעות שבהן חולק הקלט (שעות יום/משמרת, 182 × היקף, 1 לשעתי)
+  salary_unit_hours: decimal             // לתצוגה: השעות שבהן חולק הקלט (שעות יום/משמרת, 182 × היקף ולקטין 173 לכל היותר, 1 לשעתי)
+  salary_month_hours: decimal            // לתצוגה: שעתי × השעות האלה = salary_monthly. 182, ופחות בשכר חודשי של קטין
   salary_day_hours: decimal              // לתצוגה: שעות היום שמהן נבנה השכר היומי
-  salary_hours_basis: string             // לתצוגה: full_day | longest_day | average | average_paid (יומי/למשמרת), hourly_full_day | hourly_longest_day (שעתי), אחרת סוג השכר
+  salary_hours_basis: string             // לתצוגה: full_day | longest_day | average | average_paid (יומי/למשמרת), hourly_full_day | hourly_longest_day (שעתי), monthly_youth | monthly_youth_18 (שכר חודשי של קטין שחולק ב-173; השני בחודש שבו מלאו 18), אחרת סוג השכר
   pattern_day_lengths: List<[decimal, int]>  // לתצוגה: אורכי ימי הדפוס וכמה ימים מכל אורך (יומי/למשמרת)
   overtime_base_unpaid: boolean          // שכר גלובלי חודשי: כל שעה נוספת נתבעת במלואה (בסיס + תוספת)
 }>
@@ -699,6 +709,7 @@ SSOT.rights_results: {
   travel: TravelResult                   // ראה travel/SKILL.md §SSOT Output Schema
   // קלט: travel_daily_fare (עלות יומית, כל הענפים), travel_route (מסלול, טקסט), claim_document.home_travel_cost.
   // missing_details ו-cost_below_cap: אזהרה בתוצאות ונוסח באקסל (travel/SKILL.md §Daily Cost).
+  // cost_day, cost_one_way: עלות יום נסיעה מהבית ועלות יום יציאה/חזרה (דרך אחת), לנוסח כתב התביעה.
   // הערה: שינוי תעריף נסיעות (מהמאגר) = גבול תקופה בפירוט הזכות.
   // הזכות שולפת travel_allowance לפי חודש ומקבצת חודשים רצופים עם אותו תעריף.
   // ימי נסיעה הם ימים שלמים בתאריכים בפועל — לא מתחלקים בשברים בין שבועות או חודשים.
@@ -1045,7 +1056,9 @@ pmr = SSOT.period_month_records[ep.id, (2024,4)]
     "threshold_6day": 8.0,
     "threshold_eve_rest": 7.0,
     "threshold_night": 7.0,
-    "tier1_max_hours": 2
+    "tier1_max_hours": 2,
+    "industry_overrides": { "halls": { "threshold_night": 6 } },
+    "youth": { "weekly_cap": 40, "threshold_5day": 8, "threshold_6day": 8, "threshold_eve_rest": 7, "threshold_night": 8 }
   },
   "full_time_hours_base": 182,
   "limitation_config": {

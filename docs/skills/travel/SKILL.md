@@ -14,7 +14,7 @@ description: |
 
 1. **Never invent legal rules.** All rates, thresholds, and rules come from this skill only.
 2. **The unit of travel entitlement is the work day, not the shift.** Multiple shifts on the same calendar day = 1 travel day.
-3. **Lodging workers get travel only for departure/return days.** Intermediate lodging days are NOT travel days — they are אש"ל days. This applies only when the worker slept at the work site (`claim_document.lodging_place` = "sites", or not stated on a saved client). At home or in an apartment every work day is a travel day (user, 12.12.2026) — see meal-allowance/SKILL.md §3.1.
+3. **Only trips actually made are due, in every industry (user, 24.12.2026). Lodging workers get travel only for departure/return days.** Intermediate lodging days are NOT travel days — they are אש"ל days. This applies only when the worker slept at the work site (`claim_document.lodging_place` = "sites", or not stated on a saved client). At home or in an apartment every work day is a travel day (user, 12.12.2026) — see meal-allowance/SKILL.md §3.1.
 4. **Construction uses the general rate; only the far tier differs.** Construction <40 km = general rate (22.6 ₪). Construction ≥40 km (no employer transport) = up to 1.5 × general (33.9 ₪). Source: https://www.kolzchut.org.il/he/החזר_הוצאות_נסיעה_לעובדי_בניין_ושיפוצים (26.4 ₪ was the general rate 01.2014–01.2016, not a construction rate).
 5. **Do not compute אש"ל here.** אש"ל is a fully separate right.
 6. **Rates are time-varying.** Always look up travel_allowance.csv by effective date, never hardcode.
@@ -94,13 +94,13 @@ The order refunds the actual cost up to the daily cap; the plaintiff proves he n
 - rate(d) = min(cost, cap(d)). No cost: cap(d). Wood ≤20 / agriculture / gardening: §Actual Fare instead (max, unchanged).
 - Slept on site (§3.1 of meal-allowance: "sites" or not stated, with lodging periods): a departure / return day is one way, cost = home_travel_cost ÷ 2; a day travelled from home is both ways, cost = travel_daily_fare, else home_travel_cost. With only travel_daily_fare: the one way is its half. `monthly_breakdown.trip_rate` / `commute_rate` = what each kind of day was worth in the month (null = no such days).
 - The claim when the two rates differ: "בסך A ₪ ליום יציאה לביתו או חזרה לאתר, ו-B ₪ ליום שבו נסע מביתו לעבודה וחזר", and each period's line "N ימי נסיעה * A ₪ + M ימים שנסע מביתו * B ₪ = ...". A month cut by the limitation is claimed at its average, on a line of its own without a product. Excel shows the month's rate as "משתנה".
-- `TravelData.missing_details`: list of "route" | "daily_cost" | "home_cost", what the calculation needed and did not get → yellow warning in the results. `TravelData.cost_below_cap`: some day was priced by the cost → the Excel method line says so.
+- `TravelData.missing_details`: list of "lodging_periods" | "route" | "daily_cost" | "home_cost", what the calculation needed and did not get → yellow warning in the results. "lodging_periods" = "היכן לן העובד" is "באתרי הנתבעת" and no lodging periods were entered, so every work day was counted (also a red line in the form). `TravelData.cost_below_cap`: some day was priced by the cost → the Excel method line says so.
 - Halls split day: the cost is of one trip home and back; the day is doubled (§Split Day).
 - Claim and affidavit (only when travel is claimed): the slept-at-home sentence carries ", בעלות יומית של X ₪" and then "מסלול הנסיעה: ...". A missing value is a yellow placeholder. In an apartment: "התובע נסע מדי יום ממקום לינתו לעבודה וחזרה, בעלות יומית של X ₪, על חשבונו." The route's own figures are the lawyer's words and are not checked.
 
 ### §Actual Fare (user decision 11.12.2026)
 
-Wood ≤20 workers (§16: up to 4 trips a day at public-transport prices) and agriculture / gardening (agriculture order §39: full refund at public-transport tariffs) refund the actual fare, not a daily cap. Input `travel_daily_fare` (₪ per work day, all trips of the day), shown in the form in every industry (§Daily Cost). In these industries, when entered (> 0) it replaces the daily rate for every travel day, but never below the general rate of that date (user, 13.12.2026: "אם שהוזן/הענפי נמוך מהשווי הכללי הגבוה לוקח"): rate(d) = max(fare, general(d)); when empty, the general rate. `actual_fare` = the fare is the rate of at least one travel day. In the claim (user, 13.12.2026: mention only what is actually used): fare used on all days → the industry section; on part of the days → industry section + the plaintiff's daily cost + the general extension order on employer participation in travel expenses also applies, so the higher of the two; never used → only "בהתאם לצו ההרחבה הכללי במשק בדבר השתתפות המעביד בהוצאות נסיעה לעבודה ...", and the daily cost is not mentioned anywhere (also not in the slept-at-home sentence). `TravelData.actual_fare = true` when used. Claim travel section with an actual fare (user, 13.12.2026): "בהתאם לסעיף 16 לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה במחירי התחבורה הציבורית, עד ארבע נסיעות ביום, בסך X ₪ ליום עבודה" (wood); agriculture/gardening "בהתאם לסעיף 39 לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה מלאות לפי תעריף התחבורה הציבורית, בסך X ₪ ליום עבודה". Sources (user decisions 11.12.2026, official Yalkut HaPirsumim scans in project files new-industries/sources): metal 2004 Y.P. 5332 p.86 (CA 7032/2003); wood 1985 Y.P. 3292 p.1201 (≤20 workers CA 7137/85 = `wood`, default; >20 workers CA 7153/85 = `wood_large`); garages 1995 Y.P. 4364 p.1005 (CA 7064/93); agriculture 2001 Y.P. 4965 p.1759 (CA 7018/99, 7012/2000), whose scope includes "גננות נוי ומשתלות" = `gardening`.
+Wood ≤20 workers (§16: up to 4 trips a day at public-transport prices) and agriculture / gardening (agriculture order §39: full refund at public-transport tariffs) refund the actual fare, not a daily cap. Input `travel_daily_fare` (₪ per work day, all trips of the day), shown in the form in every industry (§Daily Cost). In these industries, when entered (> 0) it replaces the daily rate for every travel day, but never below the general rate of that date (user, 13.12.2026: "אם שהוזן/הענפי נמוך מהשווי הכללי הגבוה לוקח"): rate(d) = max(fare, general(d)); when empty, the general rate. `actual_fare` = the fare is the rate of at least one travel day. In the claim (user, 13.12.2026: mention only what is actually used): fare used on all days → the industry section; on part of the days → industry section + the plaintiff's daily cost + the general extension order on employer participation in travel expenses also applies, so the higher of the two; never used → only "בהתאם לצו ההרחבה הכללי במשק בדבר השתתפות המעביד בהוצאות נסיעה לעבודה ...", and the daily cost is not mentioned anywhere (also not in the slept-at-home sentence). `TravelData.actual_fare = true` when used. Claim travel section with an actual fare (user, 13.12.2026): "בהתאם לסעיף 16 לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה במחירי התחבורה הציבורית, עד ארבע נסיעות ביום, בסך X ₪ ליום עבודה" (wood); agriculture/gardening "בהתאם לסעיף 39 לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה מלאות לפי תעריף התחבורה הציבורית, בסך X ₪ ליום עבודה". Slept on site in these industries: rate of a departure / return day = max(one-way cost, general). The claim cites the industry section when the plaintiff's cost is the rate of all the claimed days; when only of some, the two-orders sentence says "ובחלק מימי הנסיעה הסכום הקבוע בו גבוה מעלות הנסיעה באותם ימים". Sources (user decisions 11.12.2026, official Yalkut HaPirsumim scans in project files new-industries/sources): metal 2004 Y.P. 5332 p.86 (CA 7032/2003); wood 1985 Y.P. 3292 p.1201 (≤20 workers CA 7137/85 = `wood`, default; >20 workers CA 7153/85 = `wood_large`); garages 1995 Y.P. 4364 p.1005 (CA 7064/93); agriculture 2001 Y.P. 4965 p.1759 (CA 7018/99, 7012/2000), whose scope includes "גננות נוי ומשתלות" = `gardening`.
 - construction <40km: data/travel_allowance/construction_base.csv
 - construction ≥40km: data/travel_allowance/construction_far.csv
 
@@ -128,7 +128,8 @@ LodgingPeriod.cycle_weeks: int = 1
 ```
 
 UI rules:
-- travel_distance_km and lodging_input are shown only when industry = "construction".
+- travel_distance_km is shown only when industry = "construction". lodging_input is shown and used in every industry (user, 24.12.2026).
+- Nights of a monthly visit: construction up to ⌊work days a week × 4.33⌋ − visits; other industries, where the nights only decide the travel days, up to the most work days a month can have (5 a week = 23, 6 = 27) − visits. So "home once a month" = 22 (26) nights = 2 travel days in every month.
 - "עלות נסיעה יומית" and "מסלול הנסיעה": under "דמי נסיעות" in every industry; in construction inside the "לינה ונסיעות" box.
 - Radio for distance: "מתחת 40 ק"מ" (stores 0) / "40 ק"מ ומעלה" (stores 40).
 - The distance radio sits in the always-visible "לינה ונסיעות" box (with "היכן לן העובד"),
@@ -321,6 +322,8 @@ travel: {
   has_lodging: bool
   missing_details: List<string>   // §Daily Cost
   cost_below_cap: bool            // §Daily Cost
+  cost_day: decimal | null        // the plaintiff's cost of a day travelled from home
+  cost_one_way: decimal | null    // ... and of a departure / return day. The claim quotes them, never computes them
   lodging_periods_count: int
 
   weekly_detail: List<{
@@ -435,7 +438,7 @@ def compute_travel(
 4. **Rate change mid-employment:** weekly lodging / no lodging — each travel day uses the rate
    on its own date (a rate change inside a week splits the week's value by date);
    monthly lodging — rate on the 1st of the month.
-5. **Non-construction with lodging_input set:** ignore lodging_input, treat as no lodging. Log warning.
+5. **Non-construction with lodging_input set:** same formula as construction (user, 24.12.2026; before that it was ignored). Only אש"ל and the far tier are construction only.
 6. **right_toggles["travel"] = false:** return empty result, grand_total_value = 0.
 7. **Partial block at end of period:** When employment ends mid-cycle (cycle_weeks=2 but only
    1 week remains), process that single week as its own block. Formula still applies normally.
@@ -539,4 +542,4 @@ Weekly lodging 1 × 4 nights: Sun 26.40 (January) + Thu 22.60 (February) = 49.00
 
 ## §Split Day
 
-Halls order §60 (halls 2008: the extension order (signed 16.3.2008) to the general collective agreement 7014/2006 of 19.2.2006, gov.il BlobFolder extension-order-halls-2008; user decision 11.12.2026): a split work day gets the travel allowance twice. A split work day = a date with **two or more separate shifts** in the daily records (a break inside one shift is not a split). Implemented in `compute_travel(split_day_double=True)` for industries in `pipeline.SPLIT_DAY_TRAVEL_INDUSTRIES` (`halls`): the date's travel days are doubled (no lodging in halls), `TravelData.split_days` = number of such dates (display). §61 (monthly pass instead) is the employer's option and not modeled.
+Halls order §60 (halls 2008: the extension order (signed 16.3.2008) to the general collective agreement 7014/2006 of 19.2.2006, gov.il BlobFolder extension-order-halls-2008; user decision 11.12.2026): a split work day gets the travel allowance twice. A split work day = a date with **two or more separate shifts** in the daily records (a break inside one shift is not a split). Implemented in `compute_travel(split_day_double=True)` for industries in `pipeline.SPLIT_DAY_TRAVEL_INDUSTRIES` (`halls`): the date's travel days from home are doubled (a day of leaving the site or returning to it is one way and is not doubled; under monthly lodging the days from home have no dates and are not doubled), `TravelData.split_days` = number of such dates (display). §61 (monthly pass instead) is the employer's option and not modeled.

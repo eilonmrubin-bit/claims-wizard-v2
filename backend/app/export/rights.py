@@ -6,12 +6,13 @@ from openpyxl.utils import get_column_letter
 
 from .claim_periods import REST_NAME as REST_DAY_NAME
 from .layout import (
-    OT_CLAIM_PARAM, OT_GLOBAL_LINE, ot_column_label, ot_full_hour,
+    OT_CLAIM_PARAM, OT_GLOBAL_LINE, OT_YOUTH_LINE, is_youth_shift, ot_column_label, ot_full_hour,
     INDUSTRY,
     A_NUM, A_RIGHT, F_BODY, FMT_DATE, FMT_INT, FMT_MONEY, FMT_MONTH, FMT_NUM2, FMT_FRAC, FMT_PCT, FMT_PCT0,
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
     month_bounds, order_name, shift_month,
 )
+from .claim_framework import youth_days_words
 from ..modules.overtime.day_names import WEEKLY_REST_NAMES
 
 _WEEKLY = set(WEEKLY_REST_NAMES.values())
@@ -155,6 +156,8 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
         *(["ימי חג וערבי חג שעבד בהם מפורטים בעמודה האחרונה: בערב חג הסף היומי הוא 7 שעות, ועבודה בחג "
            "מתומחרת כעבודה ביום המנוחה."]
           if any(g["notes"] for g in groups.values()) else []),
+        *([OT_YOUTH_LINE] if any(is_youth_shift(sh) and (ctx.keep_expired or ctx.frac(*month_bounds(shift_month(sh))) > 0)
+                                 for sh in shifts) else []),
         *([OT_GLOBAL_LINE] if any_full else []),
     ], ctx.lim_line("general"))
     cols = [Col("month", "חודש", 14, FMT_MONTH, param=OT_CLAIM_PARAM),
@@ -306,6 +309,10 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
               "ימי זכאות × השכר היומי הממוצע של השנה.",
               "ימי החופשה לשנה מלאה נקבעים לפי הוותק וסוג שבוע העבודה (5/6 ימים). הוותק נספר לפי "
               "שנות לוח: שנת תחילת העבודה היא השנה הראשונה (סעיפים 1 ו-3(א) לחוק חופשה שנתית)."]
+    young = [y for y in v["years"] if y.get("youth_days") and year_share(y) > 0]
+    if young:
+        method.append(f"עד שמלאו לתובע 18 שנים: 18 ימים קלנדריים לשנה מלאה לפחות, שהם {youth_days_words(young)} "
+                      '(סעיף 27(א) לחוק עבודת הנוער, התשי"ג-1953).')
     if used:
         order = "מהשנה הישנה לחדשה, מתוך תקופת התביעה בלבד" if v.get("used_days_order") != "oldest_first" \
             else "מהשנה הישנה לחדשה, כולל שנים שהתיישנו"
@@ -719,8 +726,7 @@ def sheet_travel(wb, ctx: Ctx) -> RightSheet | None:
         return None
     rs = RightSheet(wb, "נסיעות", "דמי נסיעות", ctx)
     # How the travel days were counted (user, 12.12.2026)
-    lodging = [p for p in ((ctx.inp.get("lodging_input") or {}).get("periods") or [])
-               if (p.get("pattern_type") or "none") != "none"]
+    lodging = t.get("has_lodging")  # not in an apartment: every work day is a travel day there
     method = ["לכל חודש: ימי הנסיעה × התעריף היומי שחל באותה תקופה."
               + (" התעריף היומי הוא הנמוך מבין עלות הנסיעה בפועל לבין התקרה היומית שבצו." if t.get("cost_below_cap") else "")
               + (" ביום יציאה לבית או חזרה לאתר העלות היא של דרך אחת." if t.get("cost_below_cap") and lodging else "")]

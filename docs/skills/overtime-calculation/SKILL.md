@@ -33,6 +33,23 @@ All calculation logic reads from this config object, never from inline constants
 
 **§Industry Overrides.** An industry order can change a threshold: `settings.json → ot_config.industry_overrides = {industry: {field: value}}`, applied on top of the config when the case's industry matches. Today: `halls` → `threshold_night: 6` (halls order §16: a night shift of 6 hours counts as a full work day; §22: the OT premiums are paid after 6 hours; user decision 11.12.2026). Everything else (weekly cap 42, tiers) stays by law.
 
+**§Under 18 (approved by the user, 24.12.2026; checked in Nevo).** Before the 18th birthday the thresholds are those of חוק עבודת הנוער §20, not of חוק שעות עבודה ומנוחה (which does not apply to a minor, §44): `settings.json → ot_config.youth`.
+
+| | Adult | Under 18 |
+|---|---|---|
+| Week | 42 | **40** |
+| Day, 5-day / 6-day week | 8.4 / 8 | **8 / 8** |
+| Eve of rest or holiday (§20(ב)) | 7 | 7 |
+| Night shift | 7 | **8** (no shorter night day for a minor; night work is forbidden, §24, but gives no premium of its own) |
+
+- **Why a premium at all:** a minor employed beyond §20 or in the weekly rest gets a "שכר ראוי" at a rate similar to חוק שעות עבודה ומנוחה (סע"ש (חי') 16566-10-18 ואניו איאנאו נ' סבריה, 11.4.2021; §40א). So the tiers, the rest window and the rates (125 / 150, rest 150 / 175 / 200) do not change.
+- **Ages 16-18:** §20(א1) allows up to 9 hours a day in some workplaces when the week does not exceed 40. The threshold stays 8: the ruling that calculated it for a worker who had turned 16 counted from 8 hours and 40 a week (סע"ש (י-ם) 17270-10-19 אבו שאקרה נ' שרפלר, 1.8.2021).
+- Both rulings are of regional courts; no National Court ruling was found.
+- **Per day:** a shift's thresholds are by the age on its `assigned_day`; the birthday itself is already adult. The birthday comes from `utils/age.py: worker_birthday` (year only: 1 January). `threshold_reason` gets ` + under 18`.
+- **The birthday's week:** the weekly cap is the one of each shift's day (stage 6): regular hours are counted up to 40 before the birthday, and up to 42 from it on.
+- An industry order that shortens the day still applies to a minor (halls night: 6).
+- Unchanged: job scope (÷ 42) and the full day a daily wage pays for (8 / 8.4).
+
 ---
 
 ## Conceptual Model
@@ -124,6 +141,7 @@ Stage 8 needs `salary_hourly` which only exists after salary conversion runs. Th
 - If gap between two work segments ≤ 3 hours → they are ONE shift with a break
 - If gap > 3 hours → two separate shifts
 - Shift net hours = total time minus break time (breaks are not worked hours)
+- A break is a clock time without a date. In a shift that crosses midnight, a break after midnight (00:00–00:30 in an 18:00–06:30 shift) is on the next calendar day and is subtracted like any other break. Each break is placed on the day (the shift's date or the next) where it overlaps the day's worked segments more; a tie goes to the shift's date
 
 **Output:** `List<Shift>` where each Shift has:
 - `segments: List<{start: datetime, end: datetime}>` (the actual work parts)
@@ -176,7 +194,7 @@ Stage 8 needs `salary_hourly` which only exists after salary conversion runs. Th
 | 5         | 8.4 hours              |
 | 6         | 8.0 hours              |
 
-**Weekly threshold:** Always 42 hours (regardless of week type)
+**Weekly threshold:** Always 42 hours (regardless of week type); 40 under 18 (§Under 18)
 
 **Exception 1 — Eve of Rest (ערב מנוחה):**
 - Threshold = **7.0 hours** (always)

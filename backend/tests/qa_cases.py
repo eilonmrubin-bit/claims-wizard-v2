@@ -241,6 +241,17 @@ def _period_case(start: str, end: str, **kw) -> dict:
     return c
 
 
+def _on_site_case(industry: str, pattern: str, nights: int, cost: str = "80", cycle: int = 1,
+                  place: str | None = "sites", **kw) -> dict:
+    """Slept away from home for the whole employment, one return home every week / month / cycle."""
+    start, end = "2021-02-01", "2024-05-31"
+    c = _period_case(start, end, industry=industry, birth_year=1985, **kw)
+    c["claim_document"] |= {"home_travel_cost": cost} | ({"lodging_place": place} if place else {})
+    c["lodging_input"] = {"periods": [{"id": "l", "start": start, "end": end, "pattern_type": pattern, "cycle_weeks": cycle,
+                                       "visit_groups": [{"id": "g", "nights_per_visit": nights, "count": 1}]}]}
+    return c
+
+
 def _net_case(start: str, end: str, **kw) -> dict:
     """A net daily wage, a six-day week of 8.5 hours (as חמאיל, 22.12.2026)."""
     wage, wage_type = str(kw.pop("wage", 500)), kw.pop("wage_type", "daily")
@@ -256,6 +267,14 @@ def _night_case(start: str, end: str, **kw) -> dict:
     """_period_case with night shifts: most of the hours of each fall on the next day."""
     c = _period_case(start, end, **kw)
     c["work_patterns"][0]["default_shifts"] = [{"start_time": "22:00:00", "end_time": "06:00:00"}]
+    return c
+
+
+def _night_break_case(shift: tuple[str, str], brk: tuple[str, str], **kw) -> dict:
+    """_period_case with one shift a day and one break, both as clock times."""
+    c = _period_case("2023-01-01", "2024-06-30", **kw)
+    c["work_patterns"][0]["default_shifts"] = [{"start_time": f"{shift[0]}:00", "end_time": f"{shift[1]}:00"}]
+    c["work_patterns"][0]["default_breaks"] = [{"start_time": f"{brk[0]}:00", "end_time": f"{brk[1]}:00"}]
     return c
 
 
@@ -340,6 +359,17 @@ REGRESSION_CASES: list[dict] = [
      "lodging_input": {"periods": [{"id": "l", "start": "2022-03-10", "end": "2023-06-30", "pattern_type": "weekly",
                                     "cycle_weeks": 1, "visit_groups": [{"id": "g", "nights_per_visit": 3, "count": 1}]}]},
      "travel_daily_fare": "15"},
+    # 24.12.2026: slept on site outside construction, the travel was counted for every work day. The
+    # reported case (general, home once a month) and its neighbours: every industry, weekly visits
+    # with days travelled from home, a cycle, an apartment, a fare above the general rate, limitation
+    *(_on_site_case(ind, "monthly", 22, name=f"sleeping on site, home once a month, {ind}")
+      for ind in ("general", "cleaning", "agriculture", "gardening", "metal", "garages", "wood", "wood_large", "halls")),
+    *(_on_site_case(ind, "weekly", 3, cost=cost, name=f"sleeping on site, home every week, {ind}, {cost}")
+      for ind in ("general", "cleaning", "agriculture", "wood") for cost in ("36", "80")),
+    _on_site_case("general", "weekly", 20, cycle=4, name="sleeping on site, a cycle of 4 weeks"),
+    _on_site_case("general", "monthly", 22, place="employer_apartment", name="an apartment of the employer, general"),
+    _on_site_case("general", "monthly", 22, place=None, name="lodging periods, place not stated, general"),
+    _on_site_case("general", "monthly", 22, filing_date="2029-01-17", name="sleeping on site, general, limitation"),
     # 22.12.2026: a whole vacation day lost in the digits (125 of 166.67 days × 12 = 8.99999...).
     # Neighbours: a day more and a day less, a six-day week
     *({**_period_case("2023-01-01", "2025-12-31", wage=50, wage_type="hourly", filing_date="2026-01-15",
@@ -376,9 +406,73 @@ REGRESSION_CASES: list[dict] = [
      "salary_tiers": [{"id": "st0", "start": "2022-02-10", "end": "2024-05-20", "amount": "18", "type": "hourly",
                        "net_or_gross": "gross"}]},
     _period_case("2022-02-10", "2024-05-20", birth_year=2007, wage=3000, name="youth below the minimum, monthly"),
+    # 24.12.2026: the form refused a worker who started under 18, so such a case was never calculated.
+    # He starts at 13-14 and passes 16, 17, 18 and the pension age (21) within one employment.
+    _period_case("2020-01-15", "2026-10-31", birth_year=2006, wage=200, wage_type="daily",
+                 name="started at 13-14, birth year only"),
+    # Vacation under 18 (§27, 24.12.2026): the claim period holds minor years, the split year and adult years
+    *({**_period_case("2022-02-10", "2025-05-20", birth_year=2006, wage=250, wage_type="daily", industry=ind,
+                      name=f"turned 18 inside the claim period, {ind}"),
+       "personal_details": {"id_number": "000000018", "first_name": "משה", "last_name": "כהן",
+                            "birth_year": 2006, "birth_date": "2006-06-15"}} for ind in ("general", "construction")),
     {**_period_case("2022-02-10", "2024-05-20", birth_year=2007, industry="construction", name="youth, construction"),
      "salary_tiers": [{"id": "st0", "start": "2022-02-10", "end": "2024-05-20", "amount": "18", "type": "hourly",
                        "net_or_gross": "gross"}]},
+    # 24.12.2026: the gross-up deducted national insurance and health tax from a resident under 18.
+    # Neighbours: every residency (the others pay at any age), wage types, credit points that cover
+    # the tax (nothing is deducted), fictitious payslips (pension share), birth year only
+    *({**_period_case("2021-06-01", "2024-05-20", birth_year=2005, wage_type=t,
+                      name=f"net wage, turned 18 in 09/2023, {res}, {t} {w}, {pts} points, {slips}, {born}"),
+       "personal_details": {"id_number": "000000018", "first_name": "משה", "last_name": "כהן", "birth_year": 2005,
+                            "birth_date": born, "residency": res, "tax_credit_points": pts},
+       "salary_tiers": [{"id": "st0", "start": "2021-06-01", "end": "2024-05-20", "amount": str(w), "type": t,
+                         "net_or_gross": "net"}],
+       "claim_document": {"plaintiff_gender": "male", "defendant_gender": "female", "payslips": slips}}
+      for res, t, w, pts, slips, born in (
+          ("resident", "monthly", 9000, 0, "none", "2005-09-14"),
+          ("resident", "daily", 450, 2.25, "fictitious", "2005-09-14"),
+          ("resident", "monthly", 4000, 3.25, "none", "2005-09-14"),
+          ("resident", "hourly", 45, 2.25, "none", None),
+          ("non_resident", "monthly", 9000, 0, "none", "2005-09-14"),
+          ("area", "monthly", 9000, 0, "none", "2005-09-14"))),
+    # 24.12.2026: a full birth date: the youth share changes in the middle of a month (16, 17 and 18),
+    # with every wage type, a wage between two shares, and an industry minimum
+    *({**_period_case("2022-02-10", "2024-05-20", birth_year=2006, wage=w, wage_type=t, industry=ind,
+                      name=f"birthday in the middle of a month, {ind}, {t} {w}"),
+       "personal_details": {"id_number": "000000018", "first_name": "משה", "last_name": "כהן",
+                            "birth_year": 2006, "birth_date": "2006-03-11"}}
+      for w, t, ind in ((18, "hourly", "general"), (24, "hourly", "general"), (150, "daily", "general"),
+                        (3000, "monthly", "general"), (18, "hourly", "construction"), (18, "hourly", "cleaning"))),
+    # 24.12.2026: a minor's monthly wage was divided by 182 hours, so his hourly wage was up to 5% below
+    # the youth hourly minimum (1/173). Neighbours: 40 / 42 / 48 weekly hours and part time, a wage below,
+    # just above and far above the minimum, net, not global, turning 18 inside a month, construction
+    *({**_period_case("2022-02-10", "2024-05-20", birth_year=2006, wage=w, industry=ind,
+                      name=f"minor, monthly {w} {ng}, {len(days)} days to {end}, {ind}, global {glob}"),
+       "personal_details": {"id_number": "000000018", "first_name": "משה", "last_name": "כהן",
+                            "birth_year": 2006, "birth_date": "2006-03-11"},
+       "work_patterns": [{"id": "wp0", "start": "2022-02-10", "end": "2024-05-20", "pattern_type": "weekly_simple",
+                          "work_days": days, "default_shifts": [{"start_time": "08:00:00", "end_time": f"{end}:00"}],
+                          "default_breaks": []}],
+       "salary_tiers": [{"id": "st0", "start": "2022-02-10", "end": "2024-05-20", "amount": str(w), "type": "monthly",
+                         "net_or_gross": ng, "is_global": glob}]}
+      for w, ng, end, days, ind, glob in (
+          (3000, "gross", "16:00", [0, 1, 2, 3, 4], "general", None), (3000, "gross", "18:00", [0, 1, 2, 3, 4], "general", None),
+          (4700, "gross", "16:24", [0, 1, 2, 3, 4], "general", None), (9000, "gross", "18:00", [0, 1, 2, 3, 4], "general", None),
+          (9000, "net", "18:00", [0, 1, 2, 3, 4], "general", None), (9000, "gross", "16:00", [0, 1, 2, 3, 4, 5], "general", False),
+          (1500, "gross", "12:00", [0, 1, 2, 3, 4], "general", None), (9000, "gross", "18:00", [0, 1, 2, 3, 4], "construction", None))),
+    # 24.12.2026: overtime under 18 counts from 8 hours a day and 40 a week. He turns 18 on a Tuesday
+    # inside the period; every wage type, five and six days, night shifts, halls (night day of 6 hours)
+    *({**(_night_case if night else _period_case)("2023-01-01", "2024-12-31", wage=w, wage_type=t, industry=ind,
+                                                  name=f"overtime under 18, {ind}, {t}, {len(days)} days, night {night}"),
+       "personal_details": {"id_number": "000000018", "first_name": "משה", "last_name": "כהן",
+                            "birth_year": 2006, "birth_date": "2006-03-12"},
+       **({} if night else {"work_patterns": [{
+           "id": "wp0", "start": "2023-01-01", "end": "2024-12-31", "pattern_type": "weekly_simple", "work_days": days,
+           "default_shifts": [{"start_time": "07:00:00", "end_time": "16:30:00"}], "default_breaks": [], "per_day": {}}]})}
+      for w, t, ind, days, night in (
+          (40, "hourly", "general", [0, 1, 2, 3, 4], False), (400, "daily", "general", [0, 1, 2, 3, 4], False),
+          (7000, "monthly", "general", [0, 1, 2, 3, 4, 5], False), (40, "hourly", "construction", [0, 1, 2, 3, 4, 5], False),
+          (40, "hourly", "general", [0, 1, 2, 3, 4], True), (40, "hourly", "halls", [0, 1, 2, 3, 4], True))),
     # 22.12.2026: recreation in metal with more than 20 workers, never below the general table
     _period_case("2018-01-01", "2025-12-31", industry="metal", name="metal, more than 20 workers",
                  right_specific_inputs={"industry": {"employer_size": "large"}}),
@@ -434,4 +528,20 @@ REGRESSION_CASES: list[dict] = [
                             {"id": "ep1", "start": "2021-07-01", "end": "2024-12-31"}]},
     {**_net_case("2021-03-01", "2024-06-30", name="net wage grossed up, fictitious payslips"),
      "claim_document": {"plaintiff_gender": "male", "defendant_gender": "female", "payslips": "fictitious"}},
+    # 24.12.2026: a break after midnight was placed on the day the shift started, outside the shift,
+    # and was never subtracted. Neighbours: every wage type, a break before / across midnight, a
+    # break late in the night, a shift that starts after midnight, industries
+    *(_night_break_case(("18:00", "06:30"), ("00:00", "00:30"), wage=w, wage_type=t, name=f"break after midnight, {t}")
+      for t, w in (("monthly", 9000), ("hourly", 45), ("daily", 450), ("per_shift", 450))),
+    *(_night_break_case(shift, brk, wage=9000, name=f"night break {brk[0]} in {shift[0]}-{shift[1]}")
+      for shift, brk in ((("18:00", "06:30"), ("22:00", "22:30")), (("18:00", "06:30"), ("23:45", "00:15")),
+                         (("22:00", "07:00"), ("02:15", "02:45")), (("00:30", "10:00"), ("05:00", "05:30")))),
+    *(_night_break_case(("19:00", "07:00"), ("00:45", "01:15"), wage=9000, industry=ind,
+                        name=f"break after midnight, {ind}") for ind in ("construction", "cleaning", "halls")),
+    # worked on some of the holidays, one of them in one year only (user, 24.12.2026)
+    *[_period_case("2021-06-01", "2024-08-31", birth_year=1985, industry=ind, wage=wage, wage_type=kind,
+                   name=f"some holidays worked, {ind} {kind}", worked_holidays=["pesach", "yom_haatzmaut"],
+                   worked_holiday_exceptions=[{"year": 2023, "holiday_id": "pesach", "worked": False},
+                                              {"year": 2024, "holiday_id": "shavuot", "worked": True}])
+      for ind, wage, kind in (("general", 40, "hourly"), ("construction", 400, "daily"), ("garages", 9000, "monthly"))],
 ]

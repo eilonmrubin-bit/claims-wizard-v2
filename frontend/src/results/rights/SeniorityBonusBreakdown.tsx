@@ -1,10 +1,10 @@
 import { useRightScreen } from '../presentationContext';
-import { Card, Collapse, Statistic, Row, Col } from 'antd';
+import { Card, Collapse, Space, Statistic, Row, Col } from 'antd';
 import { RiseOutlined } from '@ant-design/icons';
 import { ResultTable as Table } from '../ResultTable';
 import type { SeniorityBonusMonthDetail, SeniorityBonusResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatMonth, formatNumber, moneyFormatter } from '../format';
-import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
+import { ClaimAmount, ClaimStatusIcon, RightClaimTag } from '../ClaimStatus';
 import { findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange } from '../limitation/expiredRange';
@@ -90,7 +90,7 @@ export const SeniorityBonusBreakdown: React.FC<SeniorityBonusBreakdownProps> = (
   return (
     <Card
       extra={<BackgroundLink topic="seniority_bonus" />}
-      title={<span><RiseOutlined style={{ marginLeft: 8 }} />תוספת ותק<LegalSourceTip topic="seniority_bonus" /></span>}
+      title={<Space><span><RiseOutlined style={{ marginLeft: 8 }} />תוספת ותק</span><LegalSourceTip topic="seniority_bonus" /><RightClaimTag right="seniority_bonus" /></Space>}
       size="small"
       style={{ borderRadius: 8, boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)', background: 'var(--c-surface-2)' }}
     >

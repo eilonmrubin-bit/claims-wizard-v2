@@ -10,6 +10,7 @@
 1. מעלים את מספר הגרסה ב-`backend/app/__init__.py`, ב-`backend/pyproject.toml`, ב-`frontend/package.json` וב-`frontend/package-lock.json` (בשני מקומות).
 2. עוברים על `docs/releases/vX.Y.Z.md`, שנכתב במהלך העבודה: מאחדים כפילויות ומסדרים. הטקסט מוצג למשתמשים בפס העדכון.
 3. ממזגים ל-main ודוחפים תג `vX.Y.Z` על main. בלי גיט: ב-GitHub, Actions ← release ← "Run workflow" (על main). התג נוצר לפי מספר הגרסה.
+   **תיקון דחוף:** כש-main כבר כולל שינויים לגרסה הבאה, יוצאים בענף מהתג של הגרסה האחרונה, עם התיקון בלבד ומספר Z הבא, ומריצים את release על הענף. אחר כך ממזגים אותו ל-main.
 4. GitHub Actions (`.github/workflows/release.yml`) מריץ את הבדיקות, בונה את `ClaimsWizard.exe` על Windows ומפרסם אותו בעמוד ה-Releases.
 
 ## מה קורה אצל המשתמשים

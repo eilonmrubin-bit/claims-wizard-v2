@@ -85,6 +85,12 @@ export const formatMonth = (month: [number, number]): string => {
   return `${monthNames[month[1] - 1]} ${month[0]}`;
 };
 
+/** "03/2020" or "03/2020–12/2020": the months a row covers, the same in every table */
+export const monthSpan = (first: [number, number], last: [number, number]): string => {
+  const text = (m: [number, number]) => `${String(m[1]).padStart(2, '0')}/${m[0]}`;
+  return first[0] === last[0] && first[1] === last[1] ? text(first) : `${text(first)}–${text(last)}`;
+};
+
 // Helper: translate day of week
 export const translateDayOfWeek = (day: string): string => {
   const days: Record<string, string> = {

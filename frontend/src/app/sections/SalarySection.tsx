@@ -37,16 +37,17 @@ export default function SalarySection({
     <div>
       {formData.salary_tiers.map((tier, index) => {
         const amountError = salaryAmountInvalid(tier.amount);
+        const amountNote = amountError ?? getSalaryAmountWarning(tier);
         const rangeError = endBeforeStartError(tier.start, tier.end);
         return (
         <div key={tier.id} className="dynamic-list-item">
+          <div className="list-item-title">מדרגת שכר {index + 1}</div>
           <Row gutter={16} align="middle" className="fields-row">
             <Col className="fc-main" span={3}>
               <Field
                 label="סכום"
                 required
-                validateStatus={amountError ? 'error' : getSalaryAmountWarning(tier) ? 'warning' : undefined}
-                help={amountError ?? getSalaryAmountWarning(tier)}
+                validateStatus={amountError ? 'error' : amountNote ? 'warning' : undefined}
               >
                 <InputNumber
                   value={parseFloat(tier.amount) || null}
@@ -129,6 +130,12 @@ export default function SalarySection({
               />
             </Col>
           </Row>
+          {/* Under the whole row: the amount's own column is too narrow for a sentence */}
+          {amountNote && (
+            <div role="alert" className="row-note" style={{ color: amountError ? 'var(--c-danger)' : 'var(--c-warn)' }}>
+              סכום: {amountNote}
+            </div>
+          )}
           {tier.type !== 'hourly' && (
             <Space style={{ marginBottom: 8 }} wrap size={24}>
               <label className="inline-switch">

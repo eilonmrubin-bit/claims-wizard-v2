@@ -7,7 +7,8 @@
 
 import { useMemo } from 'react';
 import type { SSOTInput, WorkPattern } from '../types';
-import { birthYearError, dateRangeError, filingBeforeEndError, firstOverlap, firstUncovered, salaryAmountError } from '../app/formValidation';
+import { effectiveLodgingPlace } from '../app/lodgingPlace';
+import { birthYearError, dateRangeError, filingBeforeEndError, firstOverlap, firstUncovered, minorAgeAtStart, salaryAmountError } from '../app/formValidation';
 
 export interface ProgressItem {
   key: string;           // Collapse panel key
@@ -140,6 +141,16 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
       });
     }
 
+    // 4c. Lodging periods: without dates the calculation stops. At home they are not used
+    const lodgingPeriods = (formData.lodging_input?.periods ?? []).filter(Boolean);
+    if (lodgingPeriods.length > 0 && effectiveLodgingPlace(formData) !== 'home') {
+      const lodging = listItem('lodging_period', 'תקופת לינה', 'תקופת לינה', lodgingPeriods,
+        (p) => dateRangeError(p.start ?? undefined, p.end ?? undefined));
+      items.push(lodgingPeriods.length === 1 && lodging.issue
+        ? { ...lodging, issue: `תקופת לינה: ${lodging.issue}` }
+        : lodging);
+    }
+
     // 5. Filing date
     const hasFilingDate = !!formData.filing_date;
     const filingError = filingBeforeEndError(formData);
@@ -202,6 +213,15 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
     });
 
     // === Validation warnings ===
+
+    const minorAge = minorAgeAtStart(formData);
+    if (minorAge !== undefined) {
+      warnings.push({
+        key: 'minor_at_start',
+        message: `העובד היה מתחת לגיל 18 בתחילת העבודה (גיל ${minorAge})`,
+        panelKey: 'personal',
+      });
+    }
 
     // Check if work patterns have shifts with hours
     if (hasWorkPattern) {

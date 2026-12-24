@@ -21,7 +21,7 @@ def test_defaults():
 
 def test_every_default_is_allowed():
     for key, value in preferences.DEFAULTS.items():
-        assert value in preferences.SCHEMA[key]
+        assert preferences._valid(key, value), key
     assert set(preferences.DEFAULTS) == set(preferences.SCHEMA)
 
 
@@ -119,3 +119,13 @@ def test_new_client_is_seeded_from_the_settings(tmp_path, monkeypatch):
                                         "claim_document": {"manual_items": {"notice_law": 3000}}})
     assert kept["claim_document"]["manual_items"]["notice_law"] == 3000
     assert kept["personal_details"]["net_to_gross_method"] == "brackets"
+
+
+def test_worked_holidays_default_is_a_list_of_holidays(tmp_path, monkeypatch):
+    monkeypatch.setattr(preferences, "PREFS_FILE", tmp_path / "preferences.json")
+    assert preferences.load_preferences()["worked_holidays_default"] == []
+    preferences.save_preferences({"worked_holidays_default": ["pesach", "shavuot"]})
+    for bad in ("pesach", ["purim"], ["pesach", "pesach"], [["pesach"]]):
+        with pytest.raises(ValueError):
+            preferences.save_preferences({"worked_holidays_default": bad})
+    assert preferences.load_preferences()["worked_holidays_default"] == ["pesach", "shavuot"]

@@ -3,23 +3,26 @@ import { generateId } from './helpers';
 import type { UpdateField } from './types';
 import type { SSOTInput, LodgingPeriod, LodgingPatternType, VisitGroup } from '../types';
 
-export function useLodgingHandlers({ formData, updateField }: {
+export function useLodgingHandlers({ formData, updateField, getDefaultSpan }: {
   formData: SSOTInput;
   updateField: UpdateField;
+  /** The first item defaults to the whole employment span */
+  getDefaultSpan: (existingCount: number) => { start: string; end: string };
 }) {
   // Lodging period handlers
   const addLodgingPeriod = () => {
+    const currentPeriods = formData.lodging_input?.periods || [];
+    const span = getDefaultSpan(currentPeriods.length);
     const newPeriod: LodgingPeriod = {
       id: generateId(),
-      start: null,
-      end: null,
+      start: span.start || null,
+      end: span.end || null,
       snap_to: null,
       snap_ref_id: null,
       pattern_type: 'weekly',
       cycle_weeks: 1,
       visit_groups: [{ id: generateId(), nights_per_visit: 4, count: 1 }],
     };
-    const currentPeriods = formData.lodging_input?.periods || [];
     updateField('lodging_input', { periods: [...currentPeriods, newPeriod] });
   };
 
@@ -159,18 +162,17 @@ export function useLodgingHandlers({ formData, updateField }: {
       return wpStart <= periodEnd && wpEnd >= periodStart;
     });
 
-    if (overlappingPatterns.length === 0) {
-      // No work patterns, assume 5 days/week default
-      return patternType === 'weekly' ? 5 * cw : Math.floor(5 * 4.33);
-    }
-
-    // Get minimum work days from overlapping patterns
-    const workDaysPerWeek = overlappingPatterns.map(wp => wp.work_days?.length || 5);
+    // Get minimum work days from overlapping patterns (none: 5 days a week)
+    const workDaysPerWeek = overlappingPatterns.length ? overlappingPatterns.map(wp => wp.work_days?.length || 5) : [5];
     const minWorkDaysPerWeek = Math.min(...workDaysPerWeek);
 
     if (patternType === 'weekly') {
       return minWorkDaysPerWeek * cw;
     } else {
+      // Outside construction the nights only decide the travel days: up to the most work days a
+      // month can have (5 a week = 23, 6 = 27), so that a worker who went home once a month gets
+      // two travel days in the long months as well (travel/SKILL.md Step 2)
+      if (formData.industry !== 'construction') return minWorkDaysPerWeek * 4 + Math.min(minWorkDaysPerWeek, 3);
       // Monthly: multiply by 4.33 and floor
       return Math.floor(minWorkDaysPerWeek * 4.33);
     }

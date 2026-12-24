@@ -7,7 +7,8 @@ sent: the completion requests to the staffer are made by the questionnaire proje
 - asleep   = the staffer put the questionnaire to sleep
 - handover = passed on to the lawyer to complete
 - waiting  = something in `items` is still open
-- complete = nothing is open
+- review   = every answer is there, and a yellow flag was not marked as handled in the form yet
+- complete = nothing is open and every flag was handled (user, 24.12.2026)
 An item goes away by itself once its answer arrives, is entered beside it (questionnaire_answer.py),
 or its detail is filled in the form. See docs/skills/intake-questionnaire.
 """
@@ -16,11 +17,13 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from .questionnaire_format import by_id, check_answers
+from .questionnaire_compare import differences
+from .questionnaire_format import TABLES, by_id, check_answers
 from .questionnaire_import import build_input
 from .questionnaire_inbox import InboxError, _digits, _name_key, read_data
 from .questionnaire_sync import _snap, has_update
 from .questionnaire_waiting import STALE_DAYS, state
+from .required_inputs import week_has_hours
 
 
 def _same_client(data: dict[str, Any], snap: dict[str, Any]) -> bool:
@@ -51,6 +54,25 @@ def _all(client: dict[str, Any], section: str, *fields: str) -> bool:
     return bool(rows) and all(r.get(f) for r in rows for f in fields)
 
 
+def _hours_entered(client: dict[str, Any]) -> bool:
+    """Every work pattern of the form has hours (a cyclic or statistical one is entered only by hand)."""
+    rows = client.get("work_patterns") or []
+    return bool(rows) and all(r.get("pattern_type") in ("cyclic", "statistical") or week_has_hours(r) for r in rows)
+
+
+def _breaks_seen_to(client: dict[str, Any]) -> bool:
+    """The employment was split, or the user marked the flag about the break as handled."""
+    flags = (client.get("intake") or {}).get("flags") or []
+    return len(client.get("employment_periods") or []) > 1 or any(
+        isinstance(f, dict) and f.get("type") == "work_breaks" and f.get("handled") is True for f in flags)
+
+
+def open_flags(client: dict[str, Any]) -> int:
+    """Yellow flags the user has not marked as handled (`handled` in intake.flags)."""
+    flags = (client.get("intake") or {}).get("flags") or []
+    return sum(1 for f in flags if isinstance(f, dict) and f.get("severity") == "yellow" and f.get("handled") is not True)
+
+
 # Questions whose detail can be seen in the form. Only fields that are empty until someone fills
 # them: a field with a default value (industry, gender) can't tell whether it was filled.
 _IN_FORM: dict[str, Callable[[dict[str, Any]], bool]] = {
@@ -65,6 +87,9 @@ _IN_FORM: dict[str, Callable[[dict[str, Any]], bool]] = {
     "work_days": lambda c: _all(c, "work_patterns"),
     "start_time": lambda c: _all(c, "work_patterns"),
     "end_time": lambda c: _all(c, "work_patterns"),
+    "hours_periods": _hours_entered,
+    "salary_periods": lambda c: _all(c, "salary_tiers", "type", "amount"),
+    "work_breaks": _breaks_seen_to,
     "salary_type": lambda c: _all(c, "salary_tiers", "type", "amount"),
     "salary_amount": lambda c: _all(c, "salary_tiers", "amount"),
     "travel_cost": lambda c: _has(c, "claim_document", "home_travel_cost"),
@@ -76,9 +101,10 @@ def _in_form(qid: str, client: dict[str, Any]) -> bool:
 
 
 def _answer_input(qid: str) -> dict[str, Any] | None:
-    """What to show for entering the answer; None for a question the wizard does not know."""
+    """What to show for entering the answer; None for a question the wizard does not know, and
+    for a table, which is entered in the form itself."""
     q = by_id().get(qid)
-    return {"type": q["type"], "options": q.get("options") or []} if q else None
+    return {"type": q["type"], "options": q.get("options") or []} if q and q["type"] not in TABLES else None
 
 
 def _open_items(data: dict[str, Any], client: dict[str, Any]) -> list[dict[str, Any]]:
@@ -113,7 +139,8 @@ def _open_items(data: dict[str, Any], client: dict[str, Any]) -> list[dict[str, 
 
 def status(client: dict[str, Any]) -> dict[str, Any]:
     """The client as it is in the form → {state, waiting_days, stale, asleep, update, filled_at,
-    from_folder, items: [{kind, question, text, input: {type, options} | null}]}."""
+    from_folder, items: [{kind, question, text, input: {type, options} | null}], open_flags,
+    differences: [{label, questionnaire, form, section}]}."""
     snap = _snap(client)
     if not snap:
         raise InboxError("הלקוח לא נפתח משאלון.")
@@ -123,8 +150,10 @@ def status(client: dict[str, Any]) -> dict[str, Any]:
     waiting = state(data, 0)
     items = _open_items(data, client)
     asleep = waiting["asleep"]
+    flags = open_flags(client)
+    taken_in = {**snap["data"], "a": {**(snap["data"].get("a") or {}), **(snap.get("answered") or {})}}
     name = ("asleep" if asleep is not None else "handover" if data.get("handover") else
-            "waiting" if items else "complete")
+            "waiting" if items else "review" if flags else "complete")
     has_date = isinstance(data.get("at"), str)
     return {
         "state": name,
@@ -135,4 +164,6 @@ def status(client: dict[str, Any]) -> dict[str, Any]:
         "filled_at": data["at"] if has_date else None,
         "from_folder": from_folder,
         "items": items,
+        "open_flags": flags,
+        "differences": differences(client, build_input(taken_in)),
     }

@@ -8,7 +8,7 @@ import {
 } from '@ant-design/icons';
 import type { RecreationDayValueSegment, RecreationYearData, RecreationResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatDate, formatNumber, moneyFormatter, numberFormatter } from '../format';
-import { ClaimAmount, ClaimStatusIcon, PartialNotes } from '../ClaimStatus';
+import { ClaimAmount, ClaimStatusIcon, PartialNotes, RightClaimTag } from '../ClaimStatus';
 import { claimRowClass } from '../limitationStatus';
 import type { ClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
@@ -293,6 +293,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
             דמי הבראה — {industryLabels[recreation.industry] || recreation.industry}
           </span>
           <LegalSourceTip topic="recreation" />
+          <RightClaimTag right="recreation" />
           <Button size="small" onClick={() => setShowDaysTable(true)}>
             טבלת ימי הבראה ▾
           </Button>

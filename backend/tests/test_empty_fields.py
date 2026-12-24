@@ -42,6 +42,8 @@ DEFAULTS = {
     "industry": "כללי",
     "filing_date": "תאריך החישוב, עם הערה בתוצאות (limitation)",
     "worked_on_holidays": "לא עבד בחגים (המשתמש, 12.12.2026)",
+    "worked_holidays": "הכול או כלום, לפי worked_on_holidays (holidays)",
+    "worked_holiday_exceptions": "אין שנה חריגה: הסימון לכל השנים (holidays)",
     "holiday_eve_work": "ערב חג כמו ערב מנוחה (המשתמש, 12.12.2026)",
     "termination_reason": "אין פיצויים, רק הפרשות (severance); הטופס ממלא \"פוטר\"",
     "is_construction_foreman": "עובד, לא מנהל עבודה",
@@ -122,6 +124,8 @@ def _cleaning() -> dict:
 def _general() -> dict:
     c = _period_case(*SPAN, wage=40, wage_type="hourly", filing_date="2025-06-01")
     c["personal_details"]["worker_status"] = "palestinian"
+    c.update(worked_holidays=["shavuot", "pesach"],
+             worked_holiday_exceptions=[{"year": 2024, "holiday_id": "shavuot", "worked": False}])
     c["training_fund_tiers"] = [{"seniority_type": "industry", "from_months": 12, "to_months": 20,
                                  "employer_rate": 0.05}]
     c["seniority_input"] = {"method": "prior_plus_pattern", "prior_months": 10}

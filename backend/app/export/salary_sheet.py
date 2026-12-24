@@ -20,6 +20,15 @@ from .layout import (
 SHEET = "תחשיב שכר"
 MONTHLY_HOURS = 182
 
+
+def month_hours(r: dict) -> float:
+    """hourly wage × these = the record's monthly wage: 182, fewer for a minor's monthly wage."""
+    return float(r.get("salary_month_hours") or MONTHLY_HOURS)
+
+
+# A minor's monthly wage divided by 173 hours (salary_hours_basis "monthly_youth", ssot SKILL)
+YOUTH_MONTH = "משרה מלאה של עובד שטרם מלאו לו 18 שנה היא 40 שעות בשבוע, שהן 173 שעות בחודש"
+
 MONTHS_HE = ["", "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר",
              "אוקטובר", "נובמבר", "דצמבר"]
 UNIT = {"daily": "ליום", "hourly": "לשעה", "monthly": "לחודש", "per_shift": "למשמרת"}
@@ -74,6 +83,19 @@ def _period(first, last, n: int) -> str:
     if tuple(first) == tuple(last):
         return _month(first)
     return f"{_month(first)} – {_month(last)} ({n} חודשים)"
+
+
+def youth_parts_step(r: dict, unit: str) -> str:
+    """The minimum of a month in which a worker under 18 had a birthday: one part for each age."""
+    parts = " ו-".join(
+        f"{_days(int(p['days']))} לפי "
+        + ("שכר המינימום הרגיל" if p.get("factor") is None
+           else f"{float(p['factor']):.0%} משכר המינימום")
+        + f" ({_money(p['minimum'])})"
+        for p in r["minimum_youth_parts"])
+    return (f"בחודש זה חל יום ההולדת של התובע, ולכן שכר המינימום חושב לכל חלק של החודש לפי גילו: {parts}. "
+            "בכל חלק נלקח הגבוה מבין השכר ששולם לשכר המינימום, והממוצע לפי ימים הוא "
+            f"{_money(r.get('minimum_wage_value'))} {unit}.")
 
 
 def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
@@ -143,6 +165,11 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
                      f"קשר לאורך הימים בפועל: {_hrs(day_hours)} שעות." if r.get("salary_hours_basis") == "hourly_full_day"
                      else "אף יום בשבוע אינו מגיע ליום עבודה מלא, ולכן שכר יום הוא השכר השעתי כפול היום הארוך "
                      f"ביותר: {_hrs(day_hours)} שעות.")
+    elif r.get("salary_hours_basis") == "monthly_youth":
+        steps.append(f"{YOUTH_MONTH}, ולכן השכר מחולק ב-{_hrs(unit_hours)} שעות.")
+    elif r.get("salary_hours_basis") == "monthly_youth_18":
+        steps.append(f"{YOUTH_MONTH}, ומגיל 18 היא {MONTHLY_HOURS} שעות. בחודש זה מלאו לתובע 18 שנה, ולכן השכר "
+                     f"מחולק לפי ימים, ב-{_hrs(unit_hours)} שעות.")
     elif typ == "monthly":
         scope = unit_hours / MONTHLY_HOURS
         steps.append(
@@ -157,6 +184,8 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
     elif r.get("minimum_applied") and src == "cleaning":
         steps.append(f"השכר נמוך משכר המינימום הענפי בענף הניקיון ({_money(r.get('minimum_wage_value'))} {unit}), "
                      "ולכן החישוב נעשה לפיו.")
+    elif r.get("minimum_applied") and src == "youth" and r.get("minimum_youth_parts"):
+        steps.append(youth_parts_step(r, unit))
     elif r.get("minimum_applied") and src == "youth":
         pct = round(float(r.get("minimum_youth_factor") or 0) * 100)
         steps.append(f"התובע טרם מלאו לו 18 שנה, ולכן חל עליו שכר המינימום לנער עובד ({pct}% משכר המינימום): "
@@ -174,7 +203,7 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
         steps.append(f"שכר שעתי: {_money(r.get('effective_amount'))} ÷ {_hrs(unit_hours)} שעות = {_money(hourly)}.")
     if day_hours > 0:
         steps.append(f"שכר יומי: {_money(hourly)} × {_hrs(day_hours)} שעות = {_money(r.get('salary_daily'))}.")
-    steps.append(f"שכר חודשי למשרה מלאה: {_money(hourly)} × {MONTHLY_HOURS} שעות = {_money(r.get('salary_monthly'))}.")
+    steps.append(f"שכר חודשי למשרה מלאה: {_money(hourly)} × {_hrs(month_hours(r))} שעות = {_money(r.get('salary_monthly'))}.")
     return steps
 
 
@@ -184,7 +213,7 @@ def _consolidate(records: list[dict]) -> list[dict]:
     for rec in sorted(records, key=lambda r: (tuple(r["month"]), r["effective_period_id"])):
         cur = rows[-1] if rows else None
         same = cur is not None and all(rec.get(k) == cur["rec"].get(k) for k in (
-            "effective_period_id", "salary_input_amount", "minimum_applied", "effective_amount"))
+            "effective_period_id", "salary_input_amount", "minimum_applied", "effective_amount", "salary_hours_basis"))
         # which minimum was compared matters only when it applied: else two rows looked the same
         if same and rec.get("minimum_applied"):
             same = all(rec.get(k) == cur["rec"].get(k) for k in ("minimum_wage_value", "minimum_source"))

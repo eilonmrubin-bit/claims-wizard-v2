@@ -272,7 +272,7 @@ def sync_lawpalace(labels: list[dict]) -> int:
 
 def add_lawpalace_root(docs: Path | None) -> bool:
     """Add the היכל המשפט documents folder to the library once, the first time it is found.
-    If the user removes it later in Settings › מאגר, it is not added again. True if added."""
+    If the user removes it later in Settings › מאגר מקומי, it is not added again. True if added."""
     if docs is None or not docs.is_dir():
         return False
     path = str(docs.resolve())

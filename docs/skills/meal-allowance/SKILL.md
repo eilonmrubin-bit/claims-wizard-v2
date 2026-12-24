@@ -175,7 +175,8 @@ class LodgingInput:
 
 ### 3.1 Where the worker slept — `claim_document.lodging_place` (user decision, 12.12.2026)
 
-The answer to "היכן לן העובד" decides how the lodging periods are used:
+The answer to "היכן לן העובד" decides how the lodging periods are used. The travel column applies in every
+industry (user, 24.12.2026: only trips actually made are due); the אש"ל column in construction only:
 
 | lodging_place | Travel | אש"ל | Lodging periods |
 |---|---|---|---|
@@ -184,6 +185,10 @@ The answer to "היכן לן העובד" decides how the lodging periods are use
 | `employer_apartment` (בדירה שסיפקה הנתבעת) | every work day | per night | used for אש"ל and for how often he went home |
 | `own_apartment` (בדירה ששכר) | every work day | none | used only for how often he went home (claim wording) |
 | null + lodging periods (saved clients from before 12.12.2026) | lodging formula | per night | used (unchanged behaviour) |
+
+Quarters supplied by the employer inside or next to the workplace, with no daily trip needed: the user picks
+`sites`, not `employer_apartment` (help text and guide only, no calculation change; user, 24.12.2026, after the
+Nevo check: דויכאת 39935-10-19, צאלח 37497-04-22; report `docs/legal-review/reports/v0.23.0.md`).
 
 User's words: "כל עוד לא לן באתר העבודה - יש לשלם נסיעות"; "בלינה בדירת הנתבעת כן, בשלו לא" (אש"ל).
 Implemented in `modules/input_normalization.py` (home) and `pipeline.NO_TRAVEL_REDUCTION_PLACES` /
@@ -203,7 +208,8 @@ paragraph says "התובע {הולן באתרי הנתבעת | לן בדירה �
 ## 4. UI / Lodging Input UX
 
 The lodging input UI is a **standalone section** in the form, **separate from the travel
-section**. It is shown only when `industry = "construction"`.
+section**. It is shown in every industry, because it decides the travel days (user, 24.12.2026). Outside
+construction the distance is not shown, and the texts do not mention אש"ל.
 
 ### Section header: "לינה ונסיעות"
 

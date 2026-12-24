@@ -123,14 +123,19 @@ def _year_values(rows) -> list[tuple[int, dict]]:
     from ..modules.net_to_gross import ni_rates, tax_year
     out = []
     for y in claim_years(rows):
-        row = next((x for x in rows if x.tax_year == y), None)
+        # a year in which the worker turned 18 has rows of both kinds: the rates come from an adult row
+        of_year = [x for x in rows if x.tax_year == y or any(m[0] == y for m in x.months)]
+        minors, adults = [x for x in of_year if x.ni_minor], [x for x in of_year if not x.ni_minor]
+        flags = {"minor": bool(minors), "adult": bool(adults)}
+        rows_y = adults or minors
+        row = next((x for x in rows_y if x.tax_year == y), None)
         if row is not None:
             out.append((y, {"brackets": [(b["low"], b["high"], b["rate"]) for b in row.brackets],
                             "point": row.credit_point_value, "threshold": row.ni_threshold,
                             "ni": (row.ni_reduced_rate, row.ni_full_rate),
-                            "health": (row.health_reduced_rate, row.health_full_rate), "residency": row.residency}))
+                            "health": (row.health_reduced_rate, row.health_full_rate), "residency": row.residency, **flags}))
             continue
-        row = next(x for x in rows if any(m[0] == y for m in x.months))
+        row = next(x for x in rows_y if any(m[0] == y for m in x.months))
         month = min(m for m in row.months if m[0] == y)
         ty, ni = tax_year(y), ni_rates(date(month[0], month[1], 1))
         brackets, low = [], 0.0
@@ -140,10 +145,10 @@ def _year_values(rows) -> list[tuple[int, dict]]:
             if hi is None or hi >= row.annual_income:
                 break
             low = hi
-        ni_r, ni_f, h_r, h_f = ni.rates(row.residency)
+        ni_r, ni_f, h_r, h_f = ni.rates(row.residency, row.ni_minor)
         out.append((y, {"brackets": brackets, "point": float(ty.credit_point), "threshold": float(ni.threshold),
                         "ni": (float(ni_r), float(ni_f)), "health": (float(h_r), float(h_f)),
-                        "residency": row.residency}))
+                        "residency": row.residency, **flags}))
     return out
 
 
@@ -197,11 +202,16 @@ def build_sources_sheet(wb, ctx: Ctx, rows, docs: list[Doc]) -> None:
         values = [
             "מדרגות המס (לשנה) שבהן נמצאת ההכנסה: " + "; ".join(top) + tax + ".",
             f"שווי נקודת זיכוי: {v['point']:,.0f} ₪ לחודש{tax}.",
-            f"תקרת ההכנסה המופחתת בביטוח לאומי: {v['threshold']:,.0f} ₪ לחודש{ni}.",
-            f"דמי ביטוח לאומי (חלק העובד, {STATUS.get(v['residency'], 'תושב זר')}): "
-            f"{pct(v['ni'][0])} עד התקרה, {pct(v['ni'][1])} מעליה{ni}.",
         ]
-        if v["residency"] == "resident":
+        if v["minor"]:
+            values.append(f"דמי ביטוח לאומי ודמי ביטוח בריאות, בחודשים שבהם טרם מלאו לתובע 18 שנים: אין ניכוי משכר העובד{ni}.")
+        if v["adult"]:
+            values.extend([
+                f"תקרת ההכנסה המופחתת בביטוח לאומי: {v['threshold']:,.0f} ₪ לחודש{ni}.",
+                f"דמי ביטוח לאומי (חלק העובד, {STATUS.get(v['residency'], 'תושב זר')}): "
+                f"{pct(v['ni'][0])} עד התקרה, {pct(v['ni'][1])} מעליה{ni}.",
+            ])
+        if v["residency"] == "resident" and v["adult"]:
             values.append(f"דמי ביטוח בריאות: {pct(v['health'][0])} עד התקרה, {pct(v['health'][1])} מעליה{ni}.")
         if not tax:
             values.append(f"לשנת המס {y} לא צורף לוח ניכויים של רשות המסים; הערכים שלעיל הם הערכים שפורסמו "

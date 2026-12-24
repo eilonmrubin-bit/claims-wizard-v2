@@ -302,8 +302,8 @@ WJ = "\u2060"  # word joiner: keeps "הנתבעת 1" out of the plural pass; rem
 
 def protect(text: str) -> str:
     """"הנתבעת 1" stays as written through the grammar pass (the plaintiff's gender still
-    applies to the rest of the sentence)."""
-    return re.sub(f"(?<!{WJ})נתבע", WJ + "נתבע", text)
+    applies to the rest of the sentence), and so does the verb that speaks of her alone."""
+    return re.sub(f"(?<!{WJ})נתבע", WJ + "נתבע", text).replace("ולחייבה", f"ו{WJ}לחייבה")
 
 
 def unprotect(root: ET.Element) -> None:

@@ -335,6 +335,8 @@ export interface VacationYearData {
   age_at_year_start: number | null;
   age_55_split: boolean;
   is_55_plus?: boolean;
+  youth_days?: boolean;  // under 18: at least 18 calendar days (Youth Labour Law §27)
+  turned_18?: string | null;  // the day inside the year on which youth_days stop
   week_type_segments: VacationWeekTypeSegment[];
   weighted_base_days: number;
   entitled_days: number;
@@ -464,6 +466,8 @@ export interface TravelResult {
   split_days?: number;
   /** What the form lacks for travel: "route" | "daily_cost" | "home_cost" */
   missing_details?: string[];
+  cost_day?: number | null;
+  cost_one_way?: number | null;
   has_lodging: boolean;
   lodging_periods_count: number;
   weekly_detail: TravelWeekDetail[];
@@ -652,6 +656,8 @@ export interface PeriodMonthRecord {
   /** Construction: "tariff" when the order's tariff wage (industry minimum) was higher */
   minimum_source?: string;
   minimum_youth_factor?: number | string | null;
+  /** Only in a month whose youth share changes at a birthday (factor null = from age 18) */
+  minimum_youth_parts?: { days: number; factor: number | string | null; minimum: number }[] | null;
   tariff_grade?: number | null;
   tariff_monthly?: number | null;
   industry_min_monthly?: number | null;
@@ -667,6 +673,8 @@ export interface PeriodMonthRecord {
   salary_monthly: number;
   /** The hours the input was divided by (day / shift hours, 182 × scope, 1 for hourly) */
   salary_unit_hours?: number;
+  /** hourly × these = salary_monthly: 182, fewer for a minor's monthly wage */
+  salary_month_hours?: number;
   /** The hours of a day's pay (hourly × these = salary_daily) */
   salary_day_hours?: number;
   /** How the hours were chosen: full_day | longest_day | average | average_paid (daily / per shift; regular / no_regular_day in cases calculated before 20.12.2026), hourly_full_day | hourly_longest_day (hourly), else the salary type */
@@ -693,6 +701,8 @@ export interface MonthAggregate {
 export interface NetToGrossData {
   tax_year: number;
   residency: 'resident' | 'non_resident' | 'area';
+  /** A resident under 18: no national insurance and no health tax were deducted */
+  ni_minor?: boolean;
   credit_points: number;
   credit_point_value: number;
   other_income: number;

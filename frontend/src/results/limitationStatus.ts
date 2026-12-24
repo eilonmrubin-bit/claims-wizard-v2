@@ -70,9 +70,10 @@ export interface PartialRow {
 /** One plain sentence per partly time-barred row, under the table. */
 export const partialSentence = (row: PartialRow, windowStart: string | undefined, unit: 'year' | 'month' = 'year'): string => {
   const part = unit === 'year' ? 'השנה' : 'החודש';
+  const inPart = unit === 'year' ? 'בשנה זו' : 'בחודש זה';
   const from = windowStart ? `תקופת התביעה מתחילה ב-${formatDate(windowStart)}, ולכן` : 'לכן';
   const pct = row.fraction != null && row.fraction > 0 && row.fraction < 1
-    ? ` (${formatNumber(row.fraction * 100, 1)}% מימי ההעסקה ב${part})`
+    ? ` (${formatNumber(row.fraction * 100, 1)}% מימי ההעסקה ${inPart})`
     : '';
   const what = row.claimedWhat ?? `נתבע רק החלק שמתאריך זה ואילך${pct}`;
   return `${row.label}: חלק מ${part} התיישן. ${from} ${what}: ${formatCurrency(row.claimed)} מתוך ${formatCurrency(row.full)}.`;

@@ -110,7 +110,10 @@ def blocks(inp: SSOTInput, effective_periods: list, pmrs: list, month_aggregates
             per_shift = str(getattr(r0.salary_input_type, "value", r0.salary_input_type)) == "per_shift"
             b.unit_hours = (r0.effective_amount if per_shift else r0.salary_daily) / r0.salary_hourly
             b.day_value = b.hourly * b.unit_hours
-            b.month_value = b.hourly * FULL_TIME_HOURS
+            mh = {_q(r.salary_month_hours, 6) for r in rel}
+            b.month_hours = mh.pop() if len(mh) == 1 else None
+            b.month_value = (b.hourly * b.month_hours if b.month_hours is not None
+                             else _weighted(rel, lambda r: r.salary_monthly))
             tier = tiers.get(b.salary_tier_id)
             if tier is not None and str(getattr(tier.net_or_gross, "value", tier.net_or_gross)) == "net" and b.unit_hours:
                 b.net_hourly = (tier.amount or ZERO) / b.unit_hours

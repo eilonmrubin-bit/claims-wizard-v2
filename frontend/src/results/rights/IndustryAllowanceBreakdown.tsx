@@ -1,10 +1,10 @@
 import { useRightScreen } from '../presentationContext';
-import { Card, Collapse, Statistic, Row, Col } from 'antd';
+import { Card, Collapse, Space, Statistic, Row, Col } from 'antd';
 import { GiftOutlined } from '@ant-design/icons';
 import { ResultTable as Table } from '../ResultTable';
 import type { IndustryAllowanceMonthDetail, IndustryAllowanceResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatMonth, formatNumber, moneyFormatter } from '../format';
-import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
+import { ClaimAmount, ClaimStatusIcon, RightClaimTag } from '../ClaimStatus';
 import { findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange } from '../limitation/expiredRange';
@@ -78,7 +78,7 @@ export const IndustryAllowanceBreakdown: React.FC<Props> = ({ allowance, limitat
   return (
     <Card
       extra={<BackgroundLink topic={allowance.right_id as LegalTopicId} />}
-      title={<span><GiftOutlined style={{ marginLeft: 8 }} />{title}<LegalSourceTip topic={allowance.right_id as LegalTopicId} /></span>}
+      title={<Space><span><GiftOutlined style={{ marginLeft: 8 }} />{title}</span><LegalSourceTip topic={allowance.right_id as LegalTopicId} /><RightClaimTag right={allowance.right_id} /></Space>}
       size="small"
       style={{ borderRadius: 8, boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)', background: 'var(--c-surface-2)' }}
     >

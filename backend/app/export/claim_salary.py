@@ -153,7 +153,8 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         v_hourly = f"{W.HOURLY_WAGE_GROSS} (לפי {num(base_hours * scope)} שעות בחודש) על {E(money3(hourly) + ' ₪')}"
         v_monthly = f"שכר יסוד חודשי ברוטו למשרה מלאה (לפי {num(base_hours)} שעות) על {E(money(monthly) + ' ₪ ברוטו')}"
     else:
-        v_hourly = f"{W.HOURLY_WAGE_GROSS} על {E(money3(hourly) + ' ₪')}"
+        youth = f" (לפי {num(base_hours)} שעות בחודש)" if basis == "monthly_youth" else ""
+        v_hourly = f"{W.HOURLY_WAGE_GROSS}{youth} על {E(money3(hourly) + ' ₪')}"
         v_monthly = f"שכר יסוד חודשי ברוטו (לפי {num(base_hours)} שעות) על {E(money(monthly) + ' ₪ ברוטו')}"
     day_basis = (f"לפי ממוצע של {h} שעות עבודה" if by_average else
                  f"לפי יום עבודה מלא בן {h} שעות" if day_differs else f"לפי {h} שעות עבודה")

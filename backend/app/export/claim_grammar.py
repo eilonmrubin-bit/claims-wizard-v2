@@ -106,6 +106,8 @@ def _compile(rules: Rules) -> list[tuple[re.Pattern, str]]:
 
 # The template once says "לתובעת" for the (male) plaintiff: normalised first.
 _BASE_FIXES = _compile([("לתובעת", "לתובע")])
+# The plaintiff's own wage in a line that calls him "עובד זמני" (a general-rule sentence otherwise)
+_OWN_WAGE_FEMALE = _compile([("שכרו הרגיל בתקופה זו", "שכרה הרגיל בתקופה זו")])
 # A sentence that states a general rule: speaks of "עובד" and not of the plaintiff.
 _EMPLOYEE_RE = re.compile(_B + r"(?:ו|ה|ל|ש|של|לה)?עובד" + _E)
 _SENTENCE_END = re.compile(r"(?<!\d)\.(?!\d)")
@@ -156,3 +158,5 @@ def apply_gender(root: ET.Element, plaintiff_female: bool, defendant_male: bool,
         _rewrite_para(p, _BASE_FIXES, scoped=False)
         _rewrite_para(p, defendant, scoped=False)
         _rewrite_para(p, plaintiff, scoped=True)
+        if plaintiff_female:
+            _rewrite_para(p, _OWN_WAGE_FEMALE, scoped=False)
