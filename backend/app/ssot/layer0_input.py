@@ -87,6 +87,9 @@ class PersonalDetails:
     first_name: str | None = None
     last_name: str | None = None
     birth_year: int = 0  # Required - rights depend on age
+    # Optional full birth date (user, 24.12.2026: workers who started under 18). When given, its
+    # year is birth_year. Read through utils/age.py worker_birthday, never directly.
+    birth_date: date | None = None
     # Net → gross gross-up (net-to-gross SKILL, user decision 13.12.2026): the worker's
     # national-insurance status, credit points (default none: most clients are foreign
     # workers) and marital status (shown with the gross-up)

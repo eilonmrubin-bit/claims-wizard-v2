@@ -351,6 +351,11 @@ export const fieldHelp: Record<string, HelpContent> = {
     ),
     example: 'נטו 300 ₪ ליום, 12% קבוע: ברוטו 336 ₪ ליום.',
   },
+  birthDate: {
+    guide: 'personal',
+    title: 'תאריך לידה',
+    body: 'השדה מופיע כשלפי שנת הלידה ייתכן שהעובד היה מתחת לגיל 18 בתחילת העבודה. הוא אינו חובה. בלי תאריך מלא, הגיל נקבע כאילו העובד נולד ב-1 בינואר של שנת הלידה.',
+  },
   plaintiffGender: {
     guide: 'personal',
     title: 'מין',

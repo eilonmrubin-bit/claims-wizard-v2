@@ -55,6 +55,12 @@ def _values_in(rows: list[tuple[date, float]], start: date | None, end: date | N
     return t
 
 
+def youth_days_words(years: list[dict]) -> str:
+    """The youth vacation days as work days, for the week types of these years (vacation SKILL, §Under 18)."""
+    kinds = {sg.get("week_type") for y in years for sg in y.get("week_type_segments") or []}
+    return " ו-".join(claim_text(f"vacation.youth.{k}") for k in ("six_day", "five_day") if k in kinds)
+
+
 class FrameworkSections:
     """Mixin of the claim Builder: the framework paragraphs (texts only)."""
 
@@ -301,7 +307,7 @@ class FrameworkSections:
 
     def _fw_vacation(self, ind: str) -> str | None:
         c = self.c
-        from app.export.claim_docx import d
+        from app.export.claim_docx import d, fmt_date
         vac = [y for y in (c.rr.get("vacation") or {}).get("years") or []
                if y.get("seniority_years") and float(y.get("weighted_base_days") or 0) > 0
                and float(y.get("claimable_fraction") if y.get("claimable_fraction") is not None else 1) > 0]
@@ -320,6 +326,12 @@ class FrameworkSections:
         else:
             parts = [claim_text("vacation.general")]
         parts.append(claim_text(f"vacation.days.{week}" if week else "vacation.days", when=self._fw_when(), days=per))
+        # Youth Labour Law §27 (user, 24.12.2026): only when it gave more days in a claimed year
+        young = [y for y in vac if y.get("youth_days")]
+        if young:
+            parts.append(claim_text("vacation.youth", days=youth_days_words(young)))
+            parts.extend(claim_text("vacation.youth.turned_18", date=fmt_date(d(y["turned_18"])))
+                         for y in young if y.get("turned_18"))
         # Annual Leave Law §3(ב)-(ג) and §13 (user decision 17.12.2026)
         if any(y.get("partial_fraction") is not None and float(y["partial_fraction"]) < 1 for y in vac):
             parts.append(claim_text("vacation.partial_year"))
