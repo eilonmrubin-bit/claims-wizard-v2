@@ -47,14 +47,18 @@ export function detailLines(r: GrossUpRow): string[] {
     `בניכוי נקודות זיכוי: ${points(g.credit_points)} × ${money(g.credit_point_value)} ₪ × 12 = ${money(g.annual_credit_points)} ₪, ובניכוי זיכוי של 35% מחלק העובד בהפרשות לפנסיה: ${money(g.annual_pension_credit)} ₪ לשנה.`,
     `מס הכנסה לחודש: (${money(g.annual_tax_before_credits)} − ${money(g.annual_credit_points)} − ${money(g.annual_pension_credit)}) ÷ 12 = ${money(g.income_tax)} ₪.`,
   ];
-  let ni = `${money(g.ni_reduced_part)} × ${pct(g.ni_reduced_rate, 3)}`;
-  if (g.ni_full_part > 0) ni += ` + ${money(g.ni_full_part)} × ${pct(g.ni_full_rate, 3)}`;
-  lines.push(`דמי ביטוח לאומי (עד ${money(g.ni_threshold)} ₪ בשיעור מופחת): ${ni} = ${money(g.national_insurance)} ₪.`);
-  if (g.residency === 'resident') {
+  if (g.ni_minor) {
+    lines.push('דמי ביטוח לאומי ודמי ביטוח בריאות: אין (טרם מלאו לתובע 18 שנים).');
+  } else {
+    let ni = `${money(g.ni_reduced_part)} × ${pct(g.ni_reduced_rate, 3)}`;
+    if (g.ni_full_part > 0) ni += ` + ${money(g.ni_full_part)} × ${pct(g.ni_full_rate, 3)}`;
+    lines.push(`דמי ביטוח לאומי (עד ${money(g.ni_threshold)} ₪ בשיעור מופחת): ${ni} = ${money(g.national_insurance)} ₪.`);
+  }
+  if (!g.ni_minor && g.residency === 'resident') {
     let h = `${money(g.ni_reduced_part)} × ${pct(g.health_reduced_rate, 3)}`;
     if (g.ni_full_part > 0) h += ` + ${money(g.ni_full_part)} × ${pct(g.health_full_rate, 3)}`;
     lines.push(`דמי ביטוח בריאות: ${h} = ${money(g.health)} ₪.`);
-  } else {
+  } else if (!g.ni_minor) {
     lines.push('דמי ביטוח בריאות: אין (התובע אינו תושב ישראל).');
   }
   lines.push(`חלק העובד בהפרשות לפנסיה: ${money(r.gross)} × ${pct(g.employee_pension_rate)} = ${money(g.employee_pension)} ₪.`);

@@ -699,6 +699,8 @@ export interface MonthAggregate {
 export interface NetToGrossData {
   tax_year: number;
   residency: 'resident' | 'non_resident' | 'area';
+  /** A resident under 18: no national insurance and no health tax were deducted */
+  ni_minor?: boolean;
   credit_points: number;
   credit_point_value: number;
   other_income: number;

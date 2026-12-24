@@ -53,7 +53,7 @@ from .modules.seniority import (
     compute_seniority_method_b,
     SeniorityMethod,
 )
-from .modules.holidays import calculate_all_years, get_industry_rules, add_temp_worker_pay
+from .modules.holidays import add_temp_worker_pay, calculate_all_years, get_industry_rules, is_worked_holiday
 from .utils.pmr_weights import compute_pmr_weights
 from .modules.limitation import (
     filter_period_by_window,
@@ -177,8 +177,9 @@ def _actual_fare_used(travel: TravelData, static_data) -> bool:
         for m in travel.monthly_breakdown)
 
 
-def _remove_holidays_from_pattern(daily_records) -> list:
-    """Holidays that fall on a pattern work day are not worked.
+def _remove_holidays_from_pattern(daily_records, is_worked=None) -> list:
+    """Holidays that fall on a pattern work day are not worked, except those that
+    is_worked(holiday_id, year) names: a worked holiday keeps its shifts.
 
     The day keeps is_work_day (the weekly pattern, weaver/SKILL.md) but loses its shift
     templates, so no shift, overtime or travel day is created for it. Its net pattern hours
@@ -196,6 +197,7 @@ def _remove_holidays_from_pattern(daily_records) -> list:
     holiday_by_date = {
         h.gregorian_date: HOLIDAY_NAMES.get(h.holiday_id, h.holiday_id)
         for y in years for h in static_data.get_holiday_dates(y)
+        if is_worked is None or not is_worked(h.holiday_id, h.gregorian_date.year)
     }
     removed = []
     for dr in daily_records:
@@ -643,9 +645,13 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             _apply_holiday_eve_work(ssot.daily_records, ssot.input.holiday_eve_work, ssot.input.rest_day)
 
             # Step 1b: a holiday on a pattern work day is not worked, unless the worker worked
-            # on holidays (default no, user decision 12.12.2026)
-            if not ssot.input.worked_on_holidays:
-                ssot.pattern_holidays = _remove_holidays_from_pattern(ssot.daily_records)
+            # on it (default no, user decision 12.12.2026; by holiday and year, 24.12.2026)
+            inp = ssot.input
+            ssot.pattern_holidays = _remove_holidays_from_pattern(
+                ssot.daily_records,
+                lambda holiday_id, year: is_worked_holiday(
+                    holiday_id, year, inp.worked_on_holidays, inp.worked_holidays, inp.worked_holiday_exceptions),
+            )
 
         # Step 2: OT stages 1-7
         if ssot.daily_records:

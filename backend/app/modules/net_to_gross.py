@@ -9,6 +9,7 @@ that was paid. The deductions:
 - national insurance and health tax, employee share (resident or non-resident), each on the
   part up to the reduced-rate threshold and on the part above it;
 - the employee's pension contribution, as part of the wage (user decision 13.12.2026).
+A resident under 18 pays neither national insurance nor health tax (net-to-gross SKILL §Under 18).
 
 net(gross) is piecewise linear and strictly increasing, so it is inverted exactly: the
 segment between two breakpoints (bracket ceilings, NI threshold, the point where the tax
@@ -52,11 +53,14 @@ class NiRates:
     area_ni_reduced: Decimal = ZERO   # a Palestinian employed in the Area (settlements, military sites)
     area_ni_full: Decimal = ZERO
 
-    def rates(self, residency: bool | str) -> tuple[Decimal, Decimal, Decimal, Decimal]:
+    def rates(self, residency: bool | str, minor: bool = False) -> tuple[Decimal, Decimal, Decimal, Decimal]:
         """(NI reduced, NI full, health reduced, health full) for "resident" (or True), "area" (a resident
         of the territories employed in the Area: BTL's own table, user 20.12.2026) or a non-resident.
-        Only a resident pays health tax."""
+        Only a resident pays health tax. minor (under 18): a resident pays nothing; the others' share is
+        maternity insurance, which the law charges at any age (National Insurance Law §335(a), §342(c))."""
         if residency is True or residency == "resident":
+            if minor:
+                return ZERO, ZERO, ZERO, ZERO
             return (self.resident_ni_reduced, self.resident_ni_full,
                     self.resident_health_reduced, self.resident_health_full)
         if residency == "area":
@@ -112,6 +116,7 @@ class GrossUp:
     employee_pension_rate: Decimal
     residency: str                # "resident" | "non_resident" | "area"
     check_net: Decimal            # gross − deductions, = net
+    ni_minor: bool = False        # a resident under 18: no national insurance and no health tax
 
 
 _tax_cache: dict[int, TaxYear] | None = None
@@ -207,7 +212,7 @@ def employee_pension_rate(target: date) -> Decimal:
 
 
 def deductions(g: Decimal, ty: TaxYear, ni: NiRates, resident: bool | str, points: Decimal,
-               pension_rate: Decimal) -> Deductions:
+               pension_rate: Decimal, minor: bool = False) -> Deductions:
     """Every compulsory deduction from the monthly gross g."""
     annual = g * TWELVE
     parts = []
@@ -225,7 +230,7 @@ def deductions(g: Decimal, ty: TaxYear, ni: NiRates, resident: bool | str, point
     credit_points = points * ty.credit_point * TWELVE
     pension_credit = pension * PENSION_CREDIT_RATE * TWELVE
     tax = max(ZERO, raw - credit_points - pension_credit) / TWELVE
-    nr, nf, hr, hf = ni.rates(resident)
+    nr, nf, hr, hf = ni.rates(resident, minor)
     reduced = min(g, ni.threshold)
     full = max(ZERO, g - ni.threshold)
     return Deductions(
@@ -258,11 +263,13 @@ class Segment:
         return (self.net_high - self.net_low) / (self.high - self.low)
 
 
-def _segment(net: Decimal, ded, ty: TaxYear, ni: NiRates) -> Segment:
+def _segment(net: Decimal, ded, ty: TaxYear, ni: NiRates, ni_applies: bool = True) -> Segment:
     """Monthly breakpoints of net(g): bracket ceilings ÷ 12 and the NI threshold, plus the point
-    where the tax before credits passes the credits (the tax stops being 0)."""
+    where the tax before credits passes the credits (the tax stops being 0). ni_applies False: no
+    national insurance is deducted, so its threshold is not a breakpoint."""
     kinds: dict[Decimal, tuple] = {ZERO: ("zero", None, None)}
-    kinds.setdefault(ni.threshold, ("ni", None, None))
+    if ni_applies:
+        kinds.setdefault(ni.threshold, ("ni", None, None))
     for c, rate in ty.brackets:
         if c is not None:
             kinds[c / TWELVE] = ("bracket", c, rate)
@@ -285,7 +292,7 @@ def _segment(net: Decimal, ded, ty: TaxYear, ni: NiRates) -> Segment:
 
 
 def segment_of(net: Decimal, target: date, residency: str = "non_resident", credit_points: Decimal = ZERO,
-               include_employee_pension: bool = True) -> Segment | None:
+               include_employee_pension: bool = True, minor: bool = False) -> Segment | None:
     """The segment on which gross_up solved `net` (for the displays: how the gross was found)."""
     if net <= 0:
         return None
@@ -293,31 +300,33 @@ def segment_of(net: Decimal, target: date, residency: str = "non_resident", cred
     ni = ni_rates(target)
     p_rate = employee_pension_rate(target) if include_employee_pension else ZERO
     resident = residency if residency in ("resident", "area") else False
-    return _segment(net, lambda g: deductions(g, ty, ni, resident, credit_points, p_rate), ty, ni)
+    return _segment(net, lambda g: deductions(g, ty, ni, resident, credit_points, p_rate, minor), ty, ni,
+                    any(ni.rates(resident, minor)))
 
 
 def gross_up(net: Decimal, target: date, residency: str = "non_resident",
-             credit_points: Decimal = ZERO, include_employee_pension: bool = True) -> GrossUp:
-    """The monthly gross that leaves `net` after the deductions of `target`'s month."""
+             credit_points: Decimal = ZERO, include_employee_pension: bool = True, minor: bool = False) -> GrossUp:
+    """The monthly gross that leaves `net` after the deductions of `target`'s month.
+    minor: the worker was under 18 in that month."""
     ty = tax_year(target.year)
     ni = ni_rates(target)
     resident = residency if residency in ("resident", "area") else False
     p_rate = employee_pension_rate(target) if include_employee_pension else ZERO
 
     def ded(g: Decimal) -> Deductions:
-        return deductions(g, ty, ni, resident, credit_points, p_rate)
+        return deductions(g, ty, ni, resident, credit_points, p_rate, minor)
 
     if net <= 0:
         gross = ZERO
     else:
-        seg = _segment(net, ded, ty, ni)
+        seg = _segment(net, ded, ty, ni, any(ni.rates(resident, minor)))
         gross = seg.low + (net - seg.net_low) * (seg.high - seg.low) / (seg.net_high - seg.net_low)
     final = ded(gross)
     return GrossUp(
         net=net, gross=gross, ratio=(gross / net if net > 0 else Decimal("1")), tax_year=ty.year,
         deductions=final, credit_points=credit_points, credit_point_value=ty.credit_point,
-        ni_threshold=ni.threshold, ni_rates=ni.rates(resident), employee_pension_rate=p_rate,
-        residency=residency, check_net=final.net,
+        ni_threshold=ni.threshold, ni_rates=ni.rates(resident, minor), employee_pension_rate=p_rate,
+        residency=residency, check_net=final.net, ni_minor=minor and residency == "resident",
     )
 
 
@@ -343,7 +352,7 @@ def to_record(gu: GrossUp) -> dict:
     dd = gu.deductions
     nr, nf, hr, hf = gu.ni_rates
     return {
-        "tax_year": gu.tax_year, "residency": gu.residency,
+        "tax_year": gu.tax_year, "residency": gu.residency, "ni_minor": gu.ni_minor,
         "credit_points": gu.credit_points, "credit_point_value": gu.credit_point_value,
         "other_income": ZERO,  # assumption: the worker had no other income (skill §Assumptions)
         "annual_income": dd.annual_income,

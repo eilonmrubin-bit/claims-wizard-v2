@@ -45,7 +45,7 @@ description: קליטת קובץ השאלון מהדרייב - תבנית הקו
   full_name) + `existing_case_id`. המשתמש מאשר או מתקן, ורק אז הלקוח נפתח (`questionnaire_import.apply_details`).
 - לוח השאלון משמאל לטופס: `app/intake/QuestionnairePanel.tsx`, `GET /questionnaires/case-summary?case_id=`.
 - תיקיית השאלונים: `questionnaire_inbox.detect()` מחפש "תיקים חדשים להכנה" בדרייב המסונכרן (עומק 3), פעם אחת בכל הרצה,
-  ושומר ב-`questionnaire_inbox.json` בתיקיית השער. שינוי: הגדרות › מאגר › תיקיית השאלונים. קובץ מחוץ לתיקייה נדחה.
+  ושומר ב-`questionnaire_inbox.json` בתיקיית השער. שינוי: הגדרות › מאגר מקומי › תיקיית השאלונים. קובץ מחוץ לתיקייה נדחה.
 
 ## מה מוצג (`app/questionnaire_inbox.py`, `app/questionnaire_waiting.py`)
 
@@ -107,7 +107,8 @@ description: קליטת קובץ השאלון מהדרייב - תבנית הקו
 | unpaid_amount | claim_document.manual_items.unpaid_wages |
 | end_payment_amount | deductions_input.severance |
 | pension_before | pension insured_at_start |
-| holidays_worked, cleaning_supervisor | השדות המקבילים באשף |
+| holidays_worked | worked_on_holidays (כל החגים או אף אחד; תשובה חדשה מחליפה סימון לפי חג) |
+| cleaning_supervisor | השדה המקביל באשף |
 | same_payer = לא, intermediary = כן | דגל צהוב לבדיקת נתבעים נוספים (חברת כוח אדם / חברת משתמש) + פרטים בהערות |
 | owner_father | נשאל רק כשאין ח"פ; בהערות, לאיתור המעסיק |
 | employer_proof | נשאל רק כשאין ח"פ (חשבונית, קבלה, צילום שלט, תלוש או היתר של חבר שעובד שם כדין); בהערות |
