@@ -50,15 +50,38 @@ def test_uninsured_worker_contributions_for_the_months_the_order_covers():
         assert any("לא היה מבוטח" in p and f"הפרשות ל{what} בגין תקופה של 8.5806 חודשים בלבד" in p for p in sec), sec
 
 
-def test_a_wage_above_the_average_wage_shows_the_ceiling_and_the_months_worked():
-    paras, _, _ = _docs(_case(wage=("16000", "monthly", "gross")))
-    for head in ("הפרשות לפיצויים:", "חלף הפרשות לפנסיה:"):
-        sec = _section(paras, head)
-        lines = [p for p in sec if re.match(r"[\d.]+ חודשים \*", p)]
-        # the last month, a part of a month, is below the ceiling
-        assert len(lines) == 2 and "(השכר הממוצע במשק, תקרת ההפרשה לפי צו ההרחבה)" in lines[0]
-        assert abs(sum(float(p.split()[0]) for p in lines) - 8.5806) < 0.001
-        assert any("8.5806 חודשים בלבד" in p for p in sec)
+@pytest.mark.parametrize("wage", ["12000", "16000", "40000"])
+@pytest.mark.parametrize("reason", ["resigned", "fired"])
+def test_a_wage_above_the_average_wage_shows_the_ceiling_and_the_months_worked(wage, reason):
+    """The ceiling of a month worked in part is the same part, with the detail (user, 24.12.2026)."""
+    c = _case(wage=(wage, "monthly", "gross"))
+    c["termination_reason"] = reason
+    paras, _, ssot = _docs(c)
+    lines = [p for p in paras if re.match(r"8\.5806 (חודשים|חוד') \* 11,870\.00 ₪ \* 100% = 101,852\.26 ₪", p)]
+    assert len(lines) == 2  # pension, and severance (fired: in the alternative)
+    note = ("(השכר הממוצע במשק, תקרת ההפרשה לפי צו ההרחבה; בחודש עבודה חלקי התקרה יחסית: "
+            "חודש 10.2023 – 7 ימים מתוך 31)")
+    assert all(note in p for p in lines)
+    last = ssot["rights_results"]["pension"]["months"][-1]
+    assert last["wage_ceiling"] == 11870 and last["wage_ceiling_days"] == 7
+    assert last["base_value"] == pytest.approx(11870 * 7 / 31 * 0.065)
+    # the Excel appendix: the month in part on a row of its own; its sums are checked in the export
+    x = client.post("/export/excel", json={"ssot": ssot})
+    assert x.status_code == 200, x.text
+    import io
+
+    from openpyxl import load_workbook
+    wb = load_workbook(io.BytesIO(x.content))
+    for name in ("פנסיה", "פיצויי פיטורין") if reason == "resigned" else ("פנסיה",):
+        rows = [[v for v in r if v is not None] for r in wb[name].iter_rows(values_only=True)]
+        assert any(11870 in r and any(isinstance(v, float) and abs(v - 7 / 31) < 1e-9 for v in r) for r in rows), name
+        assert any("10.2023 – 7 ימים מתוך 31" in str(v) for r in rows for v in r), name
+
+
+def test_a_part_of_a_month_below_its_ceiling_is_not_capped():
+    paras, _, ssot = _docs(_case(wage=("11000", "monthly", "gross")))
+    assert not any("תקרת ההפרשה" in p for p in paras)
+    assert all(m["wage_ceiling"] is None for m in ssot["rights_results"]["pension"]["months"])
 
 
 @pytest.mark.parametrize("industry", ["construction", "agriculture"])

@@ -146,11 +146,16 @@ The general pension order insures the wage up to the average wage in the economy
 
 ```
 insured = salary_monthly × job_scope
-if general-order industry and insured > average_wage(month): insured = average_wage(month)
+ceiling = average_wage(month) × (calendar days employed in the month ÷ days of the month)
+if general-order industry and insured > ceiling: insured = ceiling
 base_value = insured × rate (× eligibility shares)
 ```
 
-The same cap applies to the employer's severance contributions under the order (severance required contributions). `PensionMonthData.wage_ceiling` (and `SeveranceMonthlyDetail.wage_ceiling`) = the average wage when it capped the month (None otherwise). Excel/claim show the capped wage at full scope.
+The same cap applies to the employer's severance contributions under the order (severance required contributions). `PensionMonthData.wage_ceiling` (and `SeveranceMonthlyDetail.wage_ceiling`) = the average wage when it capped the month (None otherwise); `wage_ceiling_share` / `wage_ceiling_days` = the employed part of the month and its days.
+
+**A month employed in part** (user decision 24.12.2026, card "כן, תקרה יחסית"): the ceiling is the same part of the average wage. Before, the pay of part of a month was compared with a whole month's ceiling and could stay uncapped. The part is by calendar days inside the employment periods (a break counts nowhere), never by limitation or by the entitled share, which multiply the result.
+
+Excel/claim show the capped wage at full scope; a month in part, at its part. The user asked for the detail: the claim and affidavit line ends "(השכר הממוצע במשק, תקרת ההפרשה לפי צו ההרחבה; בחודש עבודה חלקי התקרה יחסית: חודש 10.2023 – 7 ימים מתוך 31)", and the Excel gives that month its own row and an explanation line.
 
 ## §Salary Basis
 

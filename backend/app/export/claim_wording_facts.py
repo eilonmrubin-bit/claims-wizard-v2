@@ -142,8 +142,17 @@ def nothing_beyond_wage(items: str) -> str:
                f"כך למעשה לא קיבלתי כל תשלום עבור {items}.")
 
 
-SCOPE_LEAD = fixed("על בסיס היקף עבודתו זה ועל בסיס חוק שעות עבודה ומנוחה ביצע התובע",
-                   f"{ADVICE}, ועל בסיס חוק שעות עבודה ומנוחה, ביצעתי")
+def scope_lead(youth: bool, adult: bool) -> str:
+    """The law the regular hours were counted by: a worker under 18 is under the youth law (24.12.2026)."""
+    if youth and adult:
+        return say("על בסיס היקף עבודתו זה, על בסיס חוק עבודת הנוער עד שמלאו לתובע 18 שנה ועל בסיס חוק שעות "
+                   "עבודה ומנוחה לאחר מכן, ביצע התובע",
+                   f"{ADVICE}, על בסיס חוק עבודת הנוער עד שמלאו לי 18 שנה ועל בסיס חוק שעות עבודה ומנוחה "
+                   "לאחר מכן, ביצעתי")
+    law = "חוק עבודת הנוער" if youth else "חוק שעות עבודה ומנוחה"
+    return say(f"על בסיס היקף עבודתו זה ועל בסיס {law} ביצע התובע", f"{ADVICE}, ועל בסיס {law}, ביצעתי")
+
+
 SCOPE_IS = fixed("עמד היקף המשרה של התובע", "עמד היקף משרתי")
 
 

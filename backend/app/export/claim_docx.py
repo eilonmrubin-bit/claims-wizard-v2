@@ -778,11 +778,14 @@ class Ctx:
         ws = self.win_start()
         return [t for t in tiers if not ws or not d(t.get("end")) or d(t.get("end")) >= ws] or tiers
 
-    def wage_ceilings(self) -> set[float]:
-        """The average wages that capped the insured wage of a month (general pension order)."""
+    def ceiling_note(self, wage: float, months: list) -> str:
+        """Beside a base line whose wage is the average wage that capped its months (general order)."""
+        want = {tuple(m) for m in months}
         sv, pn = self.rr.get("severance") or {}, self.rr.get("pension") or {}
         rows = [*(pn.get("months") or []), *((sv.get("required_contributions") or {}).get("base_monthly_detail") or [])]
-        return {float(m["wage_ceiling"]) for m in rows if m.get("wage_ceiling") is not None}
+        capped = [m for m in rows if m.get("wage_ceiling") is not None and tuple(m["month"]) in want
+                  and abs(float(m["wage_ceiling"]) - wage) < 0.005]
+        return WC.ceiling_note(capped, self.industry == "metal_large") if capped else ""
 
     def barred(self, type_id: str = "general") -> bool:
         """Part of the employment is time-barred for this limitation type."""
@@ -949,10 +952,9 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
                 out.append(line)
         # the user's wording (hand edit of a real claim, 21.12.2026)
         out.append(self.item(WC.total_base(self.c.barred(), for_cause)))
-        for (sal, scope, w, b, *_) in rows:
+        for (sal, scope, w, b, ms, _) in rows:
             line = f"{self.months_txt(w)} * {money(sal)} ₪ * {self.scope_txt(scope)} = {money(b)} ₪"
-            if any(abs(sal - x) < 0.005 for x in self.c.wage_ceilings()):
-                line += f" ({WC.DOUBLE_WAGE_CEILING if self.c.industry == 'metal_large' else WC.AVERAGE_WAGE_CEILING})"
+            line += self.c.ceiling_note(sal, ms)
             if len(rows) == 1 and ref:
                 line += f" ({ref})"
             out.append(self.calc_line(line))
@@ -1618,24 +1620,27 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
         no_base, base_paid = any(k[1] for k in all_ot), any(not k[1] for k in all_ot)
         # The entitlement in the user's wording (21.12.2026): "תוספת התשלום" underlined; where the
         # base was not paid either, "שכר הבסיס" is claimed and underlined too.
+        youth, adult = self._fw_youth_shifts()
+        extra = WC.extra_source(youth, adult)
         U = lambda t: "\u0001" + t + "\u0002"  # underlined (only) in the paragraph
         in_rest = f" (בין היתר גם בגין עבודה {self.rest_when(right=True)})" if rest else ""
         if no_base and base_paid:
             fact = f"{src} לא כלל כל תוספת עבור השעות הנוספות, ועבור חלק מהן {WC.NOT_PAID_TO} אף שכר הבסיס."
-            right = (f"{WC.ENTITLED} להפרשי שכר בשיעור {U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה{in_rest}"
+            right = (f"{WC.ENTITLED} להפרשי שכר בשיעור {U('תוספת התשלום')} {extra}{in_rest}"
                      f", ועבור השעות שלא שולם בעדן כל שכר – גם ל{U('שכר הבסיס')}")
         elif no_base:
             fact = f"{src} לא כלל כל תשלום עבור השעות הנוספות, אף לא שכר הבסיס."
-            right = (f"{WC.ENTITLED} ל{U('שכר הבסיס')} ול{U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה{in_rest}")
+            right = (f"{WC.ENTITLED} ל{U('שכר הבסיס')} ול{U('תוספת התשלום')} {extra}{in_rest}")
         else:
             # user's wording, 24.12.2026
             fact = f"{src} עבור השעות הנוספות כלל את שכר הבסיס בלבד, ללא תוספת השכר המחויבת בדין."
-            right = f"{WC.ENTITLED} להפרשי שכר בשיעור {U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה{in_rest}"
+            right = f"{WC.ENTITLED} להפרשי שכר בשיעור {U('תוספת התשלום')} {extra}{in_rest}"
         ot_unpaid = {k[1] for k in all_ot if k[0] == "ot"}
         if is_global and c.payslips in ("none", "fictitious") and ot_unpaid == {True}:
             # the user's wording for a global wage without proper payslips (24.12.2026); hours of the
             # rest day inside the scope the wage paid for are not overtime, and do not change it
-            fact = WC.GLOBAL_NO_OVERTIME
+            # (section 5 applies only to a worker under חוק שעות עבודה ומנוחה, not under 18)
+            fact = WC.GLOBAL_NO_OVERTIME if adult or not youth else WC.GLOBAL_NO_OVERTIME_YOUTH
         items = [fact] if all_ot else []
         if any(k[0] == "regular" for k in kinds):
             items.append(WC.REGULAR_HOURS_UNPAID)
@@ -1855,8 +1860,9 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
         for k, (w, b, sal, scope, ms, ex) in enumerate(rows):
             note = " (לאחר ניכוי תקופת ההתיישנות)" if k == 0 and cut else ""
             # the month's salary with its hours × hourly wage, and the job scope (user, 17.12.2026)
-            wage = f"{money(sal)} ₪{self.wage_basis(ex, 'monthly', ms)} * {self.scope_txt(scope)}"
-            alt.append(roman(f"{num(w, 4)} חוד'{note} * {wage} = {money(b)} ₪."))
+            capped = self.c.ceiling_note(sal, ms)
+            wage = f"{money(sal)} ₪{'' if capped else self.wage_basis(ex, 'monthly', ms)} * {self.scope_txt(scope)}"
+            alt.append(roman(f"{num(w, 4)} חוד'{note} * {wage} = {money(b)} ₪{capped}."))
         # the total as a roman line of its own, then "משכך" as a lettered item (user, 21.12.2026)
         alt.append(roman(f'סה"כ: {money(total)} ₪.'))
         alt.append(clone_para(p_years, [(f"{WC.ENTITLED} להשלמת הפרשות לפיצויי פיטורים כדלהלן:", rpr)]))
@@ -2856,7 +2862,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
             # the scope alone, without its division (user, 24.12.2026)
             return E(num(share * 100, 4) + "%")
 
-        lead = (f"{WF.SCOPE_LEAD} "
+        lead = (f"{WF.scope_lead(*self._fw_youth_shifts())} "
                 f"{E('כ-' + num(total) + ' שעות חודשיות')}, מתוכם {E('כ-' + num(regular) + ' שעות')} המזכות בשכר רגיל ")
         proto = next((b for b in area if b.tag == q("p") and ptext(b).strip().startswith(heads)))
         rpr = first_rpr(proto)

@@ -1,6 +1,7 @@
 """One sheet builder per right. Each returns a RightSheet (or None when the right has no amount)."""
 
 import math
+from functools import partial
 
 from openpyxl.styles import Alignment
 from openpyxl.utils import get_column_letter
@@ -13,6 +14,7 @@ from .layout import (
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
     month_bounds, order_name, shift_month,
 )
+from .rights_ceiling import ceiling_method, insured_wage
 from .rights_seniority import (
     SeniorityTable, _claimed_seniority, seniority_note, seniority_tiers, year_share,
 )
@@ -359,14 +361,6 @@ def eligible_from_lines(right: dict, column: bool) -> list[str]:
     return out
 
 
-def wage_ceiling_line(ctx: Ctx) -> str:
-    """The ceiling of the insured wage: the average wage, or twice it by the metal order of 2006."""
-    double = ctx.inp.get("industry") == "metal_large"
-    order, cap = ("צו הפנסיה הענפי במתכת", "פעמיים השכר הממוצע במשק") if double else ("צו ההרחבה הכללי", "השכר הממוצע במשק")
-    return (f"{order}: ההפרשה היא על השכר עד גובה {cap}. בחודשים שבהם השכר (לפי היקף המשרה) עלה על התקרה, "
-            "מוצגת התקרה בעמודת השכר, בהיקף משרה מלא.")
-
-
 def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
     p = ctx.s["rights_results"].get("pension")
     if not p or not p.get("entitled") or not p.get("grand_total_value"):
@@ -377,12 +371,7 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
     method = ["לכל חודש: שכר חודשי × היקף המשרה × שיעור הפרשת המעסיק. חודשים רצופים זהים מוצגים בשורה אחת.",
               "בחודש חלקי היקף המשרה משקף את ימי ההעסקה בחודש."]
 
-    def insured(it):
-        # general order: a wage above the average wage is insured up to it (shown as the
-        # month's salary at full scope, so salary × scope × rate stays the month's value)
-        if it.get("wage_ceiling") is not None:
-            return it["wage_ceiling"], 1
-        return it["salary_monthly"], it["job_scope"]
+    insured = partial(insured_wage, "salary_monthly")
 
     def eligible(it) -> float:
         """0 in the waiting period or before the order's age, a part in the month it ends."""
@@ -445,8 +434,7 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
                 f += f"+{L['n']}{r}*(" + "+".join(f"{L[c]}{r}" for c, _ in shown_adds) + ")"
         return f
 
-    if any(it.get("wage_ceiling") is not None for it in p["months"]):
-        method.append(wage_ceiling_line(ctx))
+    method += ceiling_method(p["months"], ctx)
 
     def row_values(it):
         sal, scope = insured(it)
@@ -505,7 +493,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
         salary_label, salary_key = "שכר חודשי (₪)", "salary_used"
         method = [basis,
                   f"לכל חודש: שכר החודש × היקף המשרה × {rate:.3%}. חודשים רצופים זהים מוצגים בשורה אחת; "
-                  "בחודש חלקי היקף המשרה משקף את ימי ההעסקה."]
+                  "בחודש חלקי היקף המשרה משקף את ימי ההעסקה.", *ceiling_method(block["base_monthly_detail"])]
     else:
         block, rate = full_b, sv["severance_rate"]
         salary_label, salary_key = "שכר קובע (₪)", "salary_used"
@@ -517,10 +505,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
         elif path == "section_14_holds":
             method.append("סעיף 14 חל: נתבע ההפרש בין הפיצויים המלאים לבין ההפרשות שהמעסיק היה חייב להפקיד.")
     detail = block["base_monthly_detail"]
-
-    def insured(it):
-        # the general order's ceiling, as in the pension sheet: the average wage at full scope
-        return (it["wage_ceiling"], 1) if it.get("wage_ceiling") is not None else (it[salary_key], it["job_scope"])
+    insured = partial(insured_wage, salary_key)
 
     for it in detail:
         it["_w"] = ctx.pmr_w.get((it["effective_period_id"], tuple(it["month"])), 1.0)
@@ -532,8 +517,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
     if any(it["_elig"] < 1 for it in claimed):
         method += eligible_from_lines(sv if sv.get("waiting_end") else ctx.s["rights_results"].get("pension") or {},
                                       show_elig)
-    if any(it.get("wage_ceiling") is not None for it in claimed):
-        method.append(wage_ceiling_line(ctx))
+    method += ceiling_method(claimed, ctx)
     value_cols = [Col("salary", salary_label, 12, FMT_MONEY), Col("scope", "היקף משרה", 10, FMT_PCT)]
     if show_w:
         value_cols.append(Col("w", "חלק החודש בתקופה זו", 10, FMT_PCT))

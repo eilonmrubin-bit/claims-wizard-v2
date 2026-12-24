@@ -8,6 +8,7 @@ here. The affidavit side: "כאמור לעיל" → "כמפורט לעיל", an 
 from __future__ import annotations
 
 import re
+from calendar import monthrange
 
 from .claim_voice import ADVICE, fixed, say
 
@@ -40,6 +41,24 @@ def monthly_base(hourly: bool) -> str:
 AVERAGE_WAGE_CEILING = "השכר הממוצע במשק, תקרת ההפרשה לפי צו ההרחבה"
 # metal, more than 20 workers: the industry pension order of 2006
 DOUBLE_WAGE_CEILING = "פעמיים השכר הממוצע במשק, תקרת ההפרשה לפי צו ההרחבה הענפי"
+
+
+def ceiling_parts(capped: list[dict]) -> str:
+    """The months employed in part whose ceiling is the same part (user, 24.12.2026: with the
+    detail): "חודש 10.2023 – 7 ימים מתוך 31". "" when every capped month is a whole one."""
+    out = []
+    for it in capped:
+        y, m = (int(x) for x in it["month"])
+        days, n = it.get("wage_ceiling_days") or 0, monthrange(y, m)[1]
+        text = f"חודש {m:02d}.{y} – {'יום אחד' if days == 1 else f'{days} ימים'} מתוך {n}"
+        if 0 < days < n and text not in out:
+            out.append(text)
+    return ", ".join(out)
+
+
+def ceiling_note(capped: list[dict], double: bool = False) -> str:
+    parts = ceiling_parts(capped)
+    return f" ({DOUBLE_WAGE_CEILING if double else AVERAGE_WAGE_CEILING}" + (f"; בחודש עבודה חלקי התקרה יחסית: {parts}" if parts else "") + ")"
 
 
 def total_base(barred: bool, for_cause: bool = False) -> str:
@@ -82,6 +101,9 @@ GLOBAL_NO_OVERTIME = fixed(
     "(בסיס + תוספת), וזאת בניגוד להוראות סעיף 5 לחוק הגנת השכר האוסר תשלום שכר כולל.",
     "הנתבעת, אשר שילמה לי שכר גלובלי, כמפורט לעיל, לא שילמה לי כל תשלום עבור השעות הנוספות "
     f"(בסיס + תוספת), וזאת, {ADVICE}, בניגוד להוראות סעיף 5 לחוק הגנת השכר האוסר תשלום שכר כולל.")
+GLOBAL_NO_OVERTIME_YOUTH = fixed(
+    "הנתבעת, אשר שילמה לתובע שכר גלובלי, כמפורט לעיל, לא שילמה לתובע כל תשלום עבור השעות הנוספות (בסיס + תוספת).",
+    "הנתבעת, אשר שילמה לי שכר גלובלי, כמפורט לעיל, לא שילמה לי כל תשלום עבור השעות הנוספות (בסיס + תוספת).")
 # whose rest the hours priced as rest fell in (layer 8, basis of the "hours" factor); a holiday is
 # named (24.12.2026): its hours are paid as the weekly rest day's
 REST_WHEN = {"holiday": "בחג", "weekly_holiday": "ביום המנוחה ובחג"}
@@ -376,3 +398,16 @@ PARTIAL_REPORT = fixed(
     "והן בקשר למספר הימים שביצע בפועל בשירותה.",
     f'{ADVICE}, דיווחה הנתבעת למשרד התמ"ת דיווח חלקי, הן באשר לשכר היסוד האמיתי שקיבלתי והן בקשר למספר '
     "הימים שעבדתי בפועל.")
+
+
+# The source of the extra pay for overtime. חוק שעות עבודה ומנוחה does not apply under 18 (§44 of the
+# youth law); there the rulings give a similar "שכר ראוי" (24.12.2026)
+EXTRA_BY_LAW = "המחויבת בחוק שעות עבודה ומנוחה"
+EXTRA_UNDER_18 = "שנקבעה בפסיקה כשכר ראוי לעובד שטרם מלאו לו 18 שנה, בשיעור דומה לקבוע בחוק שעות עבודה ומנוחה"
+EXTRA_BOTH = fixed(
+    f"{EXTRA_BY_LAW}, ועד שמלאו לתובע 18 שנה – בתוספת בשיעור דומה, שנקבעה בפסיקה כשכר ראוי",
+    f"{EXTRA_BY_LAW}, ועד שמלאו לי 18 שנה – בתוספת בשיעור דומה, שנקבעה בפסיקה כשכר ראוי")
+
+
+def extra_source(youth: bool, adult: bool) -> str:
+    return EXTRA_BY_LAW if not youth else EXTRA_BOTH if adult else EXTRA_UNDER_18
