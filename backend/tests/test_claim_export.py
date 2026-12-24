@@ -1396,14 +1396,16 @@ class TestDismissalComponents:
         assert next(k for k, p in enumerate(paras) if p.startswith("פיצויים בגין אי מסירת הודעה לעובד")) < i
         assert paras[j + 3] == "סעדים כספיים:"
 
-    # every worker by the monthly-worker schedule; a month after a year (user, 11.12.2026)
+    # Prior Notice Law 2001: §3 for a monthly wage, §4 for an hourly / daily wage (Nevo, 24.12.2026;
+    # replaces "every worker by the monthly-worker schedule", 11.12.2026)
     @pytest.mark.parametrize("months,monthly,days", [
-        (3, False, 3), (6, False, 6), (8, False, 11), (11, False, 18.5), (12, False, None), (30, False, None),
-        (3, True, 3), (11, True, 18.5), (12, True, None)])
+        (3, False, 3), (6, False, 6), (8, False, 8), (11, False, 11), (12, False, 14), (16, False, 16),
+        (23, False, 19), (24, False, 21), (29, False, 23), (35, False, 26), (36, False, None),
+        (3, True, 3), (8, True, 11), (11, True, 18.5), (12, True, None)])
     def test_notice_days_by_law(self, months, monthly, days):
         from decimal import Decimal
         from app.modules.presentation_claim_items import notice_days
-        got = notice_days(Decimal(months) + Decimal("0.4"))
+        got = notice_days(Decimal(months) + Decimal("0.4"), monthly)
         assert (got if got is None else float(got)) == days
 
     def test_long_employment_gets_a_month(self):

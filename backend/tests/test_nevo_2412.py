@@ -1,6 +1,7 @@
 """The decisions of 24.12.2026 on the conflicts checked in Nevo
 (docs/legal-review/reports/2026-12-24-nevo-conflicts.md): the figures, by hand."""
 
+import copy
 from datetime import date
 from decimal import Decimal as D
 from functools import lru_cache
@@ -94,3 +95,12 @@ def test_a_wholly_barred_employment_has_no_zero_months_sentence():
 
 def test_the_monthly_worker_claims_the_deduction_back():
     assert "להשבת הניכוי בגין ימי החג" in claim("monthly wage cut for absences")
+
+
+def test_the_break_and_the_wage_type_both_decide_the_notice():
+    # hourly (section 4): eight months since the break = 8 days, not the 21 days and more of all the work
+    case = copy.deepcopy(next(c for c in REGRESSION_CASES
+                              if c["case_metadata"]["case_name"] == "two employments, short second"))
+    case["salary_tiers"] = [{**t, "type": "hourly", "amount": "45", "net_or_gross": "gross"} for t in case["salary_tiers"]]
+    items = _calc(case)["presentation"]["claim_items"]
+    assert items["notice_monthly_paid"] is False and D(items["notice_days"]) == 8

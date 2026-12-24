@@ -53,7 +53,10 @@ SSOT.input {
   case_metadata: {
     case_name: string                    // שם התיק (חופשי)
     created_at: datetime                 // תאריך יצירת התיק
-    notes: string?                       // הערות חופשיות
+    notes: string?                       // הערות חופשיות (סעיף "פרטי לקוח")
+    section_notes: { <section>: string } // הערות חופשיות לכל סעיף אחר בטופס (המשתמש, 24.12.2026). המפתח = מפתח הסעיף:
+                                         // personal | defendant | employment | patterns | salary | settings | seniority |
+                                         // toggles | deductions | claim_document. סעיף בלי הערה לא נשמר. לא משתתף בחישוב.
   }
 
   // ═══ פרטים אישיים (רשות חוץ משנת לידה) ═══
@@ -242,7 +245,7 @@ SSOT.input {
                                          // פיצויים לפי חוק הודעה לעובד. לקוח חדש: true, אלא אם צוין שנמסר
                                          // הסכם או הודעה (המשתמש, 24.12.2026); לקוח שמור לא משתנה
     no_prior_notice: bool                // ברירת מחדל true. רק כשפוטר: רכיב הודעה מוקדמת בסוף העילות,
-                                         // סכום = השכר החודשי האחרון (או prior_notice שהוקלד)
+                                         // סכום = לפי ימי החוק וסוג השכר, presentation/SKILL.md (או prior_notice שהוקלד)
     no_hearing: bool                     // ברירת מחדל true. רק כשפוטר: רכיב פיצויים בגין פיטורים שלא כדין,
                                          // סכום = 5,000 (או unlawful_dismissal שהוקלד)
     manual_items: Map<string, decimal>   // רכיבים שהתוכנה לא מחשבת, סכום לכל רכיב:
