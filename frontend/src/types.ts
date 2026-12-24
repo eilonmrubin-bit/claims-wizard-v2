@@ -8,6 +8,8 @@ import type { IntakeData } from './app/intake/intake';
 export interface CaseMetadata {
   case_name: string;
   notes: string;
+  /** Free notes of the other form sections, by section key (app/constants.ts FORM_SECTIONS) */
+  section_notes?: Record<string, string>;
 }
 
 export type WorkerStatus = 'resident' | 'foreign_care' | 'foreign_other' | 'palestinian' | 'no_permit';

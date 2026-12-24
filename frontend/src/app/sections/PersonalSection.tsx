@@ -1,6 +1,7 @@
-import { Input, InputNumber, Radio, Row, Col, Select, Tag } from 'antd';
+import { InputNumber, Radio, Row, Col, Select, Tag } from 'antd';
 import DateInput from '../../components/DateInput';
 import Field from '../../components/Field';
+import { DraftInput } from '../../components/DraftText';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import type { EditorSectionProps } from '../types';
@@ -67,9 +68,9 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
       )}
       <Col span={6}>
         <Field label="שם פרטי">
-          <Input
+          <DraftInput
             value={formData.personal_details.first_name || ''}
-            onChange={(e) => updateNestedField('personal_details', 'first_name', e.target.value)}
+            onText={(v) => updateNestedField('personal_details', 'first_name', v)}
             placeholder="שם פרטי"
             className="bidi-auto"
           />
@@ -77,9 +78,9 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
       </Col>
       <Col span={6}>
         <Field label="שם משפחה">
-          <Input
+          <DraftInput
             value={formData.personal_details.last_name || ''}
-            onChange={(e) => updateNestedField('personal_details', 'last_name', e.target.value)}
+            onText={(v) => updateNestedField('personal_details', 'last_name', v)}
             placeholder="שם משפחה"
             className="bidi-auto"
           />
@@ -101,9 +102,9 @@ export default function PersonalSection({ formData, updateNestedField }: Persona
           validateStatus={idWarning ? 'warning' : undefined}
           help={idWarning}
         >
-          <Input
+          <DraftInput
             value={formData.personal_details.id_number || ''}
-            onChange={(e) => updateNestedField('personal_details', 'id_number', e.target.value)}
+            onText={(v) => updateNestedField('personal_details', 'id_number', v)}
             placeholder="מספר ת״ז"
             inputMode="numeric"
           />

@@ -1,5 +1,6 @@
-import { Input, InputNumber, Row, Col, Typography, Radio, Checkbox, Button, Select } from 'antd';
+import { InputNumber, Row, Col, Typography, Radio, Checkbox, Button, Select } from 'antd';
 import Field from '../../components/Field';
+import { DraftInput, DraftTextArea } from '../../components/DraftText';
 import AmountInput from '../../components/AmountInput';
 import MonthInput from '../../components/MonthInput';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
@@ -70,8 +71,8 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
   const doc: ClaimDocumentInput = formData.claim_document || {};
   const lodgingPlace = effectiveLodgingPlace(formData);
   const items = doc.manual_items || {};
-  const setText = (key: keyof ClaimDocumentInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-    updateNestedField('claim_document', key, e.target.value);
+  const setText = (key: keyof ClaimDocumentInput) => (text: string) =>
+    updateNestedField('claim_document', key, text);
   const setItem = (key: string, value: number | null) => {
     const next = { ...items };
     if (value && value > 0) next[key] = value;
@@ -135,9 +136,9 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
       <Row gutter={16} className="wrap-row">
         <Col span={5}>
           <Field label="בית הדין (עיר)">
-            <Input
+            <DraftInput
               value={doc.court_city || ''}
-              onChange={setText('court_city')}
+              onText={setText('court_city')}
               placeholder={COURT_BY_DISTRICT[formData.district] || 'עיר'}
               className="bidi-auto"
             />
@@ -145,17 +146,17 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         </Col>
         <Col span={5}>
           <Field label="מספר תיק">
-            <Input value={doc.case_number || ''} onChange={setText('case_number')} placeholder="ריק עד הגשה" className="bidi-auto" />
+            <DraftInput value={doc.case_number || ''} onText={setText('case_number')} placeholder="ריק עד הגשה" className="bidi-auto" />
           </Field>
         </Col>
         <Col span={5}>
           <Field label="תפקיד העובד">
-            <Input value={doc.job_title || ''} onChange={setText('job_title')} placeholder="למשל: מאבטח" className="bidi-auto" />
+            <DraftInput value={doc.job_title || ''} onText={setText('job_title')} placeholder="למשל: מאבטח" className="bidi-auto" />
           </Field>
         </Col>
         <Col span={5}>
           <Field label="מקום מגורים של העובד">
-            <Input value={doc.plaintiff_residence || ''} onChange={setText('plaintiff_residence')} placeholder="יישוב" className="bidi-auto" />
+            <DraftInput value={doc.plaintiff_residence || ''} onText={setText('plaintiff_residence')} placeholder="יישוב" className="bidi-auto" />
           </Field>
         </Col>
         <Col span={4}>
@@ -266,19 +267,19 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         {managers.map((m, i) => (
           <Row gutter={16} className="wrap-row" key={i} style={{ marginBottom: 8 }}>
             <Col span={8}>
-              <Input
+              <DraftInput
                 aria-label="תפקיד המנהל"
                 value={m.role}
-                onChange={(e) => setManager(i, 'role', e.target.value)}
+                onText={(v) => setManager(i, 'role', v)}
                 placeholder="תפקיד, למשל: מנהל המחסן"
                 className="bidi-auto"
               />
             </Col>
             <Col span={8}>
-              <Input
+              <DraftInput
                 aria-label="שם המנהל"
                 value={m.name}
-                onChange={(e) => setManager(i, 'name', e.target.value)}
+                onText={(v) => setManager(i, 'name', v)}
                 placeholder="שם, למשל: מר ישראל ישראלי"
                 className="bidi-auto"
               />
@@ -432,9 +433,9 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         {FACTS.map((f) => (
           <Col span={8} key={f.key}>
             <Field label={f.label}>
-              <Input.TextArea
+              <DraftTextArea
                 value={(doc[f.key] as string | undefined) || ''}
-                onChange={setText(f.key)}
+                onText={setText(f.key)}
                 autoSize={{ minRows: 3, maxRows: 10 }}
                 className="bidi-auto"
               />
@@ -445,9 +446,9 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
       <Row gutter={16} className="wrap-row">
         <Col span={16}>
           <Field label={<HelpLabel text="גרסת התובע המלאה לשעות העבודה" help={fieldHelp.claimHoursFullVersion} />}>
-            <Input.TextArea
+            <DraftTextArea
               value={doc.hours_full_version || ''}
-              onChange={setText('hours_full_version')}
+              onText={setText('hours_full_version')}
               autoSize={{ minRows: 2, maxRows: 6 }}
               className="bidi-auto"
             />

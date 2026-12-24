@@ -251,6 +251,13 @@ def read_lodging(data: dict[str, Any]) -> LodgingInput | None:
         return LodgingInput(periods=[LodgingPeriod() for _ in (periods if isinstance(periods, list) else [])])
 
 
+def _section_notes(raw: Any) -> dict[str, str]:
+    """The written notes of the form sections; anything else in their place is ignored."""
+    if not isinstance(raw, dict):
+        return {}
+    return {key: text for key, text in raw.items() if isinstance(text, str) and text.strip()}
+
+
 def read_ssot_input(data: dict[str, Any]) -> SSOTInput:
     """SSOTInput from the request. Values are already validated (request_validation.py)."""
     # Parse main structure
@@ -265,6 +272,7 @@ def read_ssot_input(data: dict[str, Any]) -> SSOTInput:
             case_name=case_meta.get("case_name", ""),
             created_at=parse_datetime(case_meta.get("created_at")),
             notes=case_meta.get("notes", ""),
+            section_notes=_section_notes(case_meta.get("section_notes")),
         ),
         personal_details=PersonalDetails(
             id_number=personal.get("id_number"),
