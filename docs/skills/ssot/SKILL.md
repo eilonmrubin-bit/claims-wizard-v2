@@ -244,7 +244,7 @@ SSOT.input {
     no_employment_notice: bool           // לא נחתם הסכם עבודה ולא נמסרה הודעה לעובד = סעיף עובדתי ורכיב
                                          // פיצויים לפי חוק הודעה לעובד
     no_prior_notice: bool                // ברירת מחדל true. רק כשפוטר: רכיב הודעה מוקדמת בסוף העילות,
-                                         // סכום = השכר החודשי האחרון (או prior_notice שהוקלד)
+                                         // סכום = לפי ימי החוק וסוג השכר, presentation/SKILL.md (או prior_notice שהוקלד)
     no_hearing: bool                     // ברירת מחדל true. רק כשפוטר: רכיב פיצויים בגין פיטורים שלא כדין,
                                          // סכום = 5,000 (או unlawful_dismissal שהוקלד)
     manual_items: Map<string, decimal>   // רכיבים שהתוכנה לא מחשבת, סכום לכל רכיב:
