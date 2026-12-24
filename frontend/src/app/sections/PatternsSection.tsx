@@ -78,16 +78,18 @@ export default function PatternsSection({
       {formData.work_patterns.map((pattern, pIndex) => {
         const rangeError = endBeforeStartError(pattern.start, pattern.end);
         const hasData = !!(pattern.start || pattern.end || pattern.work_days?.length || pattern.level_b || pattern.level_c);
-        const menu = patternMenu({
+        const actions = {
           number: pIndex + 1,
           hasData,
           canPaste,
           onCopy: () => copyPattern(pIndex),
           onPaste: () => pastePattern(pIndex),
           onReplace: () => replacePattern(pIndex),
-          onAddBreak: () => setBreakOpen(true),
           onDelete: () => removeWorkPattern(pIndex),
-        });
+        };
+        const menu = patternMenu({ ...actions, onAddBreak: () => setBreakOpen(true) });
+        // Under the menu of a day or a week: a break in the work is not theirs (user, 24.12.2026)
+        const innerMenu = patternMenu(actions);
         return (
         <PatternMenuArea key={pattern.id} menu={menu}>
         <Card
@@ -268,7 +270,7 @@ export default function PatternsSection({
           {/* Level A (Weekly Simple) Form - WeekPanel */}
           {(pattern.pattern_type === 'weekly_simple' || !pattern.pattern_type) && (
             <WeekPanel
-              patternMenu={menu}
+              patternMenu={innerMenu}
               workDays={pattern.work_days}
               perDay={pattern.per_day || {}}
               defaultShifts={pattern.default_shifts}
@@ -292,7 +294,7 @@ export default function PatternsSection({
                 {pattern.level_b.cycle.map((week, wIndex) => (
                   <WeekPanel
                     key={wIndex}
-                    patternMenu={menu}
+                    patternMenu={innerMenu}
                     workDays={week.work_days}
                     perDay={week.per_day || {}}
                     defaultShifts={weekUsesDefaults(week.work_days, week.per_day) ? pattern.default_shifts : undefined}
@@ -324,19 +326,6 @@ export default function PatternsSection({
                           />
                           <span>פעמים</span>
                         </span>
-                        {pattern.level_b!.cycle.length > 2 && (
-                          <Tooltip title="מחק שבוע">
-                            <span>
-                              <DeleteItemButton
-                                onDelete={() => removeCycleWeek(pIndex, wIndex)}
-                                confirm={week.work_days.length > 0}
-                                size="small"
-                                iconOnly
-                                ariaLabel={`מחק שבוע ${wIndex + 1}`}
-                              />
-                            </span>
-                          </Tooltip>
-                        )}
                       </div>
                     }
                   />

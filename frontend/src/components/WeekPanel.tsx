@@ -88,6 +88,7 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
       hasCopiedWeek={hasCopiedWeek}
       hasWorkDays={workDays.length > 0}
       onClearAll={clearAllDays}
+      onDeleteWeek={onDeleteWeek}
     />
   );
 

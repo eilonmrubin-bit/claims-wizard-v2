@@ -16,20 +16,18 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/he';
 import AlternativeResults from './results/AlternativeResults';
 import CaseList from './components/CaseList';
-import { HelpLabel } from './components/Help';
 import { readUsedDays } from './utils/vacationUsedDays';
 import HomeScreen from './components/HomeScreen';
 import TopBanners from './components/TopBanners';
 import CaseDropZone from './app/CaseDropZone';
-import FormNavigator, { SectionStatusChip } from './components/FormNavigator';
+import FormNavigator from './components/FormNavigator';
 import GuidePage from './components/GuidePage';
 import { onGuideRequest } from './guide/navigation';
 import type { GuideRequest } from './guide/navigation';
 import SettingsDialog from './components/SettingsDialog';
 import { cachedPreferences, newClientDefaults, usePreferences } from './preferences';
-import { computeSectionStatus, scrollToSection } from './components/formSections';
+import { scrollToSection } from './components/formSections';
 import { useFormProgress } from './hooks/useFormProgress';
-import { sectionHelp } from './helpTexts';
 import { useAutoSave } from './hooks/useAutoSave';
 import { useUndoRedo } from './hooks/useUndoRedo';
 import type { SSOTInput, PerDayShifts } from './types';
@@ -70,6 +68,7 @@ import { hasQuestionnaire, openRedFlags, openYellowFlags } from './app/intake/in
 import QuestionnairePage from './app/intake/QuestionnairePage';
 import QuestionnairePanel from './app/intake/QuestionnairePanel';
 import AppSearch from './search/AppSearch';
+import { formSectionItem } from './app/formSectionItem';
 import { collapseIcon } from './app/collapseIcon';
 
 dayjs.locale('he');
@@ -219,6 +218,8 @@ function App() {
     }));
     markDirty();
   }, [markDirty, setFormData]);
+
+  const sectionInfo = { items: progress.items, formData, updateNestedField };
 
   // Form handlers, grouped by area (see src/app/use*.ts)
   const patternHandlers = usePatternHandlers({ formData, updateField, copiedWeek, setCopiedWeek });
@@ -379,148 +380,17 @@ function App() {
             activeKey={openSections}
             onChange={(keys) => setOpenSections(Array.isArray(keys) ? keys : [keys])}
             items={[
-              {
-                key: 'case',
-                className: 'form-section form-section-case',
-                label: (
-                  <span className="section-label">
-                    <HelpLabel text={'פרטי לקוח'} help={sectionHelp.case} />
-                    <SectionStatusChip status={computeSectionStatus('case', progress.items)} />
-                  </span>
-                ),
-                children: (
-                  <CaseSection {...sectionProps} />
-                ),
-              },
-              {
-                key: 'personal',
-                className: 'form-section form-section-personal',
-                label: (
-                  <span className="section-label">
-                    <HelpLabel text={'פרטי עובד'} help={sectionHelp.personal} />
-                    <SectionStatusChip status={computeSectionStatus('personal', progress.items)} />
-                  </span>
-                ),
-                children: (
-                  <PersonalSection {...sectionProps} />
-                ),
-              },
-              {
-                key: 'defendant',
-                className: 'form-section form-section-defendant',
-                label: (
-                  <span className="section-label">
-                    <HelpLabel text={'נתבעים'} help={sectionHelp.defendant} />
-                    <SectionStatusChip status={computeSectionStatus('defendant', progress.items)} />
-                  </span>
-                ),
-                children: (
-                  <DefendantSection {...sectionProps} caseId={autoSave.caseId} />
-                ),
-              },
-              {
-                key: 'employment',
-                className: 'form-section form-section-employment',
-                label: (
-                  <span className="section-label">
-                    <HelpLabel text={`תקופות העסקה (${formData.employment_periods.length})`} help={sectionHelp.employment} />
-                    <SectionStatusChip status={computeSectionStatus('employment', progress.items)} />
-                  </span>
-                ),
-                children: (
-                  <EmploymentSection {...sectionProps} />
-                ),
-              },
-              {
-                key: 'patterns',
-                className: 'form-section form-section-patterns',
-                label: (
-                  <span className="section-label">
-                    <HelpLabel text={`דפוסי עבודה (${formData.work_patterns.length})`} help={sectionHelp.patterns} />
-                    <SectionStatusChip status={computeSectionStatus('patterns', progress.items)} />
-                  </span>
-                ),
-                children: (
-                  <PatternsSection {...sectionProps} />
-                ),
-              },
-              {
-                key: 'salary',
-                className: 'form-section form-section-salary',
-                label: (
-                  <span className="section-label">
-                    <HelpLabel text={`מדרגות שכר (${formData.salary_tiers.length})`} help={sectionHelp.salary} />
-                    <SectionStatusChip status={computeSectionStatus('salary', progress.items)} />
-                  </span>
-                ),
-                children: (
-                  <SalarySection {...sectionProps} />
-                ),
-              },
-              {
-                key: 'settings',
-                className: 'form-section form-section-settings',
-                label: (
-                  <span className="section-label">
-                    <HelpLabel text={'הגדרות כלליות'} help={sectionHelp.settings} />
-                    <SectionStatusChip status={computeSectionStatus('settings', progress.items)} />
-                  </span>
-                ),
-                children: (
-                  <SettingsSection {...sectionProps} />
-                ),
-              },
-              {
-                key: 'seniority',
-                className: 'form-section form-section-seniority',
-                label: (
-                  <span className="section-label">
-                    <HelpLabel text={'ותק ענפי'} help={sectionHelp.seniority} />
-                    <SectionStatusChip status={computeSectionStatus('seniority', progress.items)} />
-                  </span>
-                ),
-                children: (
-                  <SenioritySection {...sectionProps} />
-                ),
-              },
-              {
-                key: 'toggles',
-                className: 'form-section form-section-toggles',
-                label: (
-                  <span className="section-label">
-                    <HelpLabel text={'זכויות נתבעות'} help={sectionHelp.toggles} />
-                    <SectionStatusChip status={computeSectionStatus('toggles', progress.items)} />
-                  </span>
-                ),
-                children: (
-                  <RightsTogglesSection {...sectionProps} />
-                ),
-              },
-              {
-                key: 'deductions',
-                className: 'form-section form-section-deductions',
-                label: (
-                  <span className="section-label">
-                    <HelpLabel text={'הפרשות מעסיק'} help={sectionHelp.deductions} />
-                    <SectionStatusChip status={computeSectionStatus('deductions', progress.items)} />
-                  </span>
-                ),
-                children: (
-                  <DeductionsSection {...sectionProps} />
-                ),
-              },
-              {
-                key: 'claim_document',
-                className: 'form-section form-section-claim_document',
-                label: (
-                  <span className="section-label">
-                    <HelpLabel text={'כתב תביעה'} help={sectionHelp.claim_document} />
-                  </span>
-                ),
-                children: (
-                  <ClaimDocumentSection {...sectionProps} />
-                ),
-              },
+              formSectionItem('case', <CaseSection {...sectionProps} />, sectionInfo),
+              formSectionItem('personal', <PersonalSection {...sectionProps} />, sectionInfo),
+              formSectionItem('defendant', <DefendantSection {...sectionProps} caseId={autoSave.caseId} />, sectionInfo),
+              formSectionItem('employment', <EmploymentSection {...sectionProps} />, { ...sectionInfo, count: formData.employment_periods.length }),
+              formSectionItem('patterns', <PatternsSection {...sectionProps} />, { ...sectionInfo, count: formData.work_patterns.length }),
+              formSectionItem('salary', <SalarySection {...sectionProps} />, { ...sectionInfo, count: formData.salary_tiers.length }),
+              formSectionItem('settings', <SettingsSection {...sectionProps} />, sectionInfo),
+              formSectionItem('seniority', <SenioritySection {...sectionProps} />, sectionInfo),
+              formSectionItem('toggles', <RightsTogglesSection {...sectionProps} />, sectionInfo),
+              formSectionItem('deductions', <DeductionsSection {...sectionProps} />, sectionInfo),
+              formSectionItem('claim_document', <ClaimDocumentSection {...sectionProps} />, sectionInfo),
             ]}
           />
 

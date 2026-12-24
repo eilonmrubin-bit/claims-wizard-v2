@@ -19,6 +19,12 @@ describe('menu of a week inside a pattern', () => {
     expect(titles).toEqual(['שבוע 2', 'דפוס עבודה 3']);
   });
 
+  it('offers a break in the work only in the menu of the pattern itself', () => {
+    const keys = (over: object) => JSON.stringify(patternMenu({ number: 1, hasData: false, canPaste: true, ...actions(), ...over }).items);
+    expect(keys({})).toContain('pattern-break');
+    expect(keys({ onAddBreak: undefined })).not.toContain('pattern-break');
+  });
+
   it('sends each action to the part it is listed under', () => {
     click(menu, 'week-copy');
     expect([week.onCopy.mock.calls.length, pattern.onCopy.mock.calls.length]).toEqual([1, 0]);

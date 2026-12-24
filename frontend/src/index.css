@@ -659,6 +659,10 @@ body {
   font-weight: 500;
 }
 
+/* Notes of a section, in the free end of its header */
+.section-note { width: 100%; padding-inline-start: 16px; text-align: end; font-family: var(--ui-font); font-weight: 400; }
+.doc-form > .ant-collapse .ant-collapse-extra:has(> .section-note textarea) { flex: 0 0 44%; }
+
 /* Nested collapses inside the form */
 .doc-form .ant-collapse .ant-collapse {
   border-radius: 8px;
@@ -2166,6 +2170,21 @@ html.theme-switching *::after {
 .wp-day.is-target {
   box-shadow: inset 0 0 0 2px var(--c-ok);
   cursor: copy;
+}
+
+/* Copy mode: the days a click pastes into sway a little, each at its own moment.
+   The day under the mouse stands still */
+@keyframes wp-sway {
+  from { transform: rotate(-0.9deg); }
+  to { transform: rotate(0.9deg); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wp-day.is-target:not(:hover) :is(.wp-shift, .wp-off-label) {
+    animation: wp-sway 0.34s ease-in-out infinite alternate;
+  }
+  .wp-day.is-target:nth-child(2n) :is(.wp-shift, .wp-off-label) { animation-delay: -0.12s; }
+  .wp-day.is-target:nth-child(3n) :is(.wp-shift, .wp-off-label) { animation-delay: -0.23s; }
 }
 
 .wp-tag-warn {

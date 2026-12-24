@@ -87,6 +87,8 @@ class CaseMetadata:
     case_name: str = ""
     created_at: datetime | None = None
     notes: str = ""
+    # Free notes of the other form sections, by section key (user, 24.12.2026). Never calculated on
+    section_notes: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass

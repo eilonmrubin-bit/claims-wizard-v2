@@ -63,7 +63,7 @@ export function weekMenu(week: {
     items: [
       { key: 'week-copy', label: menuLabel('העתק שבוע', 'Ctrl+C'), icon: <CopyOutlined /> },
       { key: 'week-paste', label: menuLabel('הדבק שבוע', 'Ctrl+V'), icon: <SnippetsOutlined />, disabled: !week.canPaste },
-      { key: 'week-clear', label: 'נקה את ימי השבוע', icon: <ClearOutlined />, disabled: !week.hasWorkDays },
+      { key: 'week-clear', label: 'נקה שבוע', icon: <ClearOutlined />, disabled: !week.hasWorkDays },
       { key: 'week-delete', label: 'מחק שבוע', icon: <DeleteOutlined />, danger: true, disabled: !onDelete },
     ],
     onClick: menuActions({
@@ -103,7 +103,7 @@ export function dayMenu(day: {
   }
   items.push({ key: 'day-paste', label: menuLabel(many ? `הדבק ב-${day.count} ימים` : 'הדבק יום', 'Ctrl+V'), icon: <SnippetsOutlined />, disabled: !day.canPaste });
   if (day.isWorkDay || many) {
-    items.push({ key: 'day-clear', label: menuLabel(many ? `נקה ${day.count} ימים` : 'נקה את היום', 'Delete'), icon: <ClearOutlined />, disabled: !day.hasWorkDays });
+    items.push({ key: 'day-clear', label: menuLabel(many ? `נקה ${day.count} ימים` : 'נקה יום', 'Delete'), icon: <ClearOutlined />, disabled: !day.hasWorkDays });
   }
   return titledMenu(many ? `נבחרו ${day.count} ימים` : day.title, {
     items,
