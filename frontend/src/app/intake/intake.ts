@@ -4,6 +4,8 @@
  * Saved with the case, shown in the "קליטה" tab, never used by the calculation.
  * The data comes from outside, so every part is read defensively.
  */
+import type { WorkPattern } from '../../types';
+
 
 export type IntakeTopic =
   | 'employer' | 'employment_period' | 'work_hours' | 'salary' | 'salary_change' | 'termination';
@@ -27,6 +29,8 @@ export interface IntakeFlag {
   severity?: 'red' | 'yellow' | string;
   type?: string;
   text?: string;
+  /** yellow, in a client opened from the questionnaire: the user marked it as seen to */
+  handled?: boolean;
 }
 
 export interface IntakeData {
@@ -81,7 +85,7 @@ export function readIntake(raw: unknown): Required<Pick<IntakeData, 'evidence' |
   }));
   // Red flags first, then yellow, then any other; order within each kept
   const rank = (s?: string) => (s === 'red' ? 0 : s === 'yellow' ? 1 : 2);
-  const flags = list(raw.flags, (o) => ({ severity: str(o.severity), type: str(o.type), text: str(o.text) }))
+  const flags = list(raw.flags, (o) => ({ severity: str(o.severity), type: str(o.type), text: str(o.text), ...(o.handled === true ? { handled: true } : {}) }))
     .map((f, i) => ({ f, i }))
     .sort((a, b) => rank(a.f.severity) - rank(b.f.severity) || a.i - b.i)
     .map(({ f }) => f);
@@ -102,13 +106,33 @@ export function openRedFlags(input: {
   intake?: unknown;
   defendant_details?: { id_number?: string | null } | null;
   employment_periods?: { start?: string | null; end?: string | null }[] | null;
+  work_patterns?: WorkPattern[] | null;
 }): number {
   const periods = input.employment_periods ?? [];
+  const patterns = input.work_patterns ?? [];
   const settled: Record<string, boolean> = {
     employer_id: !!input.defendant_details?.id_number?.trim(),
     employment_period: periods.length > 0 && periods.every((p) => !!p.start && !!p.end),
+    hours_periods: patterns.length > 0 && patterns.every((p) => (p.pattern_type ?? 'weekly_simple') !== 'weekly_simple' || !!p.work_days?.length),
   };
   return readIntake(input.intake)?.flags.filter((f) => f.severity === 'red' && !settled[f.type ?? '']).length ?? 0;
+}
+
+/** Yellow flags of the questionnaire the user has not marked as handled (only a client opened from one) */
+export const openYellowFlags = (raw: unknown): number =>
+  hasQuestionnaire(raw) ? readIntake(raw)?.flags.filter((f) => f.severity === 'yellow' && !f.handled).length ?? 0 : 0;
+
+/** The intake with one flag marked as handled, or opened again */
+export function withFlagHandled(raw: unknown, flag: IntakeFlag, handled: boolean): unknown {
+  if (!isObject(raw) || !Array.isArray(raw.flags)) return raw;
+  return {
+    ...raw,
+    flags: raw.flags.map((f) => {
+      if (!isObject(f) || f.type !== flag.type || f.text !== flag.text) return f;
+      const { handled: _, ...rest } = f;
+      return handled ? { ...rest, handled: true } : rest;
+    }),
+  };
 }
 
 /** How many red flags (shown on the tab label) */

@@ -16,6 +16,7 @@ import { HelpLabel } from '../components/Help';
 import { fieldHelp } from '../helpTexts';
 import { TRY_AGAIN, showError } from '../app/notify';
 import { hub } from '../hub/api';
+import { confirmOpenQuestionnaire } from './openQuestionnaire';
 import { ShowInFolderButton } from './ShowInFolderButton';
 import { exportAndOpen, formNames, partiesTitle, safeFileName, withCurrentDetails } from './exportDelivery';
 
@@ -60,6 +61,7 @@ export const AffidavitExportButton: React.FC<Props> = (props) => {
     try {
       const src = givenSsot ? { ssot: givenSsot, input: givenInput } : await load?.();
       if (!src) return;
+      if (!await confirmOpenQuestionnaire(src.input)) return;
       const names = await hub.settings()
         .then((s) => s.office.lawyers.map((l) => l.name).filter(Boolean))
         .catch(() => [] as string[]);

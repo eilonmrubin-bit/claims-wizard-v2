@@ -11,6 +11,7 @@ import { Button } from 'antd';
 import { FileExcelOutlined } from '@ant-design/icons';
 import type { SSOTInput } from '../types';
 import { exportAndOpen, partiesTitle, safeFileName, withCurrentDetails, formNames } from './exportDelivery';
+import { confirmOpenQuestionnaire } from './openQuestionnaire';
 import { ShowInFolderButton } from './ShowInFolderButton';
 import { showError } from '../app/notify';
 
@@ -57,6 +58,7 @@ export const ExcelExportButton: React.FC<Props> = ({
     try {
       const source = ssot ? { ssot, input } : await load?.();
       if (!source) return;
+      if (!await confirmOpenQuestionnaire(source.input)) return;
       const data = withCurrentDetails(source.ssot, source.input);
       await exportAndOpen(
         endpoint,

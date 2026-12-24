@@ -89,7 +89,9 @@ def test_regular_path_fills_the_form():
     assert wp["per_day"]["5"]["shifts"] == [{"start_time": "06:30:00", "end_time": "13:00:00", "break_minutes": 15}]
     assert wp["per_day"]["0"]["shifts"][0]["end_time"] == "17:00:00"
     assert inp["salary_tiers"] == [{"id": "st1", "start": "2022-03-01", "end": "2025-09-30", "amount": "400",
-                                    "type": "daily", "net_or_gross": "net", "is_global": True}]
+                                    "type": "daily", "net_or_gross": "net"}]
+    # the same sum for a long day: the lawyer decides whether the pay is global (user, 24.12.2026)
+    assert any("לא סומן כגלובלי" in f["text"] for f in inp["intake"]["flags"])
     assert inp["industry"] == "construction"
     assert inp["termination_reason"] == "fired"
     assert inp["seniority_input"]["prior_months"] == 0
