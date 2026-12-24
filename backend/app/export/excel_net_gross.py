@@ -87,7 +87,11 @@ def period_paragraph(row, nums) -> list[tuple[str, bool]]:
     why = f" ({_short(nums['why'])})" if nums.get("why") else ""
     top_ded = nums["top_ded_total"]
     out = [("שכר הנטו", True), (" החודשי ששולם לתובע בתקופה זו הוא ", False), (f"{row.net_month:,.2f} ₪", True), (".\n", False)]
-    if low <= 0:
+    if row.ni_minor and round(row.total_deductions, 2) == 0:  # under 18 and the credits cover the tax
+        out.append(("משכר זה לא נוכו דמי ביטוח לאומי ודמי ביטוח בריאות, כי טרם מלאו לתובע 18 שנים, ומס ההכנסה "
+                    "עליו מתקזז במלואו בזיכויים.\n", False))
+        sum_txt = ", בגובה הנטו ששולם"
+    elif low <= 0:
         out.append((f"שכר זה נמצא כולו במדרגת המס הראשונה ({top * 100:g}%), שבה נותרים מכל שקל ברוטו "
                     f"{nums['per_pct']:.2f}% נטו{why} ועל כן שכר הברוטו הוא {add:,.2f} ₪ ({rest:,.2f} ₪ ÷ {nums['per_pct']:.2f}%), "
                     f"והניכויים המחויבים בו הם בשיעור של {top_ded:,.2f} ₪ ({_amounts(nums['top_ded'])}).\n", False))
@@ -186,6 +190,16 @@ def base_item(ot: tuple[bool, bool]) -> str:
             "בבסיס הגילום (הפסיקה בעניין זה מפורטת בגיליון \"מקורות לגילום\");")
 
 
+def minor_note(rows) -> str:
+    """Item v, only when a resident was under 18 in some month of the claim (net-to-gross SKILL §Under 18)."""
+    if not any(r.ni_minor for r in rows):
+        return ""
+    when = ("בתקופת התחשיב טרם מלאו לתובע 18 שנים, ולכן" if all(r.ni_minor for r in rows)
+            else "בחודשים שבהם טרם מלאו לתובע 18 שנים")
+    return (f"; {when} לא נוכו משכרו דמי ביטוח לאומי ודמי ביטוח בריאות (סעיפים 240(א), 335(ט) ו-342(ג) לחוק "
+            "הביטוח הלאומי וסעיף 14(ז) לחוק ביטוח בריאות ממלכתי)")
+
+
 def assumption_items(rows, personal: dict, ot: tuple[bool, bool] = (False, False),
                      female: bool = False) -> list[str]:
     """Items i-vi of rule ג, in the user's wording; i, v and vi from the case. Item ii: the base is
@@ -205,7 +219,7 @@ def assumption_items(rows, personal: dict, ot: tuple[bool, bool] = (False, False
          "השכר ברוטו אינו כולל את חלק העובד בהפרשות לפנסיה (ולכן גם לא נוכה זיכוי בגינו), את הפרשות המעסיק "
          "לפנסיה ולפיצויים, הטבות, שווי או רכיבים שאינם שכר;"),
         "לתובע לא היו הכנסות נוספות מלבד שכרו מהנתבעת;",
-        f"מעמד התובע לעניין ביטוח לאומי – {RESIDENCY.get(rows[0].residency, '')};",
+        f"מעמד התובע לעניין ביטוח לאומי – {RESIDENCY.get(rows[0].residency, '')}{minor_note(rows)};",
         # per case, with the regulation that gives the points (user, 21.12.2026)
         credit_points_item(rows, personal, female),
     ]
@@ -425,7 +439,7 @@ def build_net_gross_sheet(wb, ctx: Ctx) -> bool:
         r += 1
         for b in t.bands:
             rng = f"מעל {b.low:,.0f}" if b.high is None else f"{b.low:,.0f} עד {b.high:,.0f}"
-            vals = (rng, b.tax, b.ni, b.health or "אין") + ((b.pension,) if t.pension else ())
+            vals = (rng, b.tax, b.ni or "אין", b.health or "אין") + ((b.pension,) if t.pension else ())
             # the band where the wage ends has a pale fill only: bold on gold read as a total (user, 22.12.2026)
             def band_style(c, k, top=b.plaintiff):
                 c.font = F_BODY

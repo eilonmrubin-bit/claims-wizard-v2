@@ -22,6 +22,7 @@ from app.ssot import (
 DEFAULT_FULL_TIME_HOURS_BASE = Decimal("182")  # Statutory monthly hours (hourly ↔ monthly)
 from app.modules.youth_minimum import YOUTH_MONTHLY_HOURS, combine_month_parts, monthly_paid_hours, youth_month_parts
 from app.modules.net_to_gross import gross_up, monthly_net_basis, to_record
+from app.utils.age import under_18
 
 # Net → gross: the employee pension contribution is part of the gross-up
 # as if it were part of the wage, shown in the calculation (user decision 13.12.2026)
@@ -571,7 +572,9 @@ def process_period_month_record(
     elif input_net_or_gross == NetOrGross.NET:
         net_month = monthly_net_basis(input_amount, input_type.value, pattern_weekly_hours,
                                       avg_per_day, avg_per_shift)
-        gu = gross_up(net_month, target_date, residency, credit_points, include_employee_pension)
+        # under 18 on the 1st of the month: the month of the 18th birthday has no deduction
+        gu = gross_up(net_month, target_date, residency, credit_points, include_employee_pension,
+                      minor=under_18(birthday, target_date))
         ratio = gu.ratio
         gross_amount = input_amount * ratio
     else:

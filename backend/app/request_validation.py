@@ -16,6 +16,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from .modules.holidays import HOLIDAY_NAMES
 from .required_inputs import missing_required
 
 # Earliest date the calculation accepts (earlier years fail in the static-data lookups)
@@ -189,6 +190,17 @@ def _latest_employment_end(periods: Any) -> date | None:
     return max(ends) if ends else None
 
 
+def _validate_worked_holidays(data: dict[str, Any], errors: list[dict]) -> None:
+    """Which holidays were worked: known holidays only, each exception with its year and answer."""
+    listed, exceptions = data.get("worked_holidays"), data.get("worked_holiday_exceptions")
+    ok = listed in (None, "") or (isinstance(listed, list) and all(h in HOLIDAY_NAMES for h in listed))
+    ok = ok and (exceptions in (None, "") or (isinstance(exceptions, list) and all(
+        isinstance(x, dict) and type(x.get("year")) is int and isinstance(x.get("worked"), bool)
+        and x.get("holiday_id") in HOLIDAY_NAMES for x in exceptions)))
+    if not ok:
+        errors.append(_error("invalid_worked_holidays", "סימון החגים שהעובד עבד בהם אינו תקין. יש לסמן אותם מחדש."))
+
+
 def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
     """Return a list of Hebrew validation errors for a /calculate request (empty = OK)."""
     errors: list[dict[str, Any]] = []
@@ -215,6 +227,7 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
         ))
 
     errors.extend(missing_required(data))
+    _validate_worked_holidays(data, errors)
 
     for axis in _AXES:
         _validate_ranges(data.get(axis), axis, errors)

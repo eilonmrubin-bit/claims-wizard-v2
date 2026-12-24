@@ -38,7 +38,7 @@ SSOT.input
     ├─→ ① מארג ←── employment_periods, salary_tiers, rest_day
     │       │
     │       ├─→ ①ג עבודה בערב חג (holiday_eve_work; לפני ①ב)
-    │       ├─→ ①ב הורדת חגים מימי הדפוס (רק אם worked_on_holidays = לא)
+    │       ├─→ ①ב הורדת חגים מימי הדפוס (רק חגים שלא עבד בהם)
     │       │
     │       ├─→ ② OT stages 1–7 ←── rest_day, district, shabbat_times, ot_config
     │       │       │
@@ -199,7 +199,8 @@ SSOT.input
 #### שלב ①ב: הורדת חגים מימי הדפוס
 
 ```
-רק כש-SSOT.input.worked_on_holidays = לא (ברירת המחדל מ-12.12.2026: לא עבד בחגים; עד אז: עבד).
+רק חגים שהעובד לא עבד בהם: לפי worked_holidays ו-worked_holiday_exceptions (חג ושנה), ובלעדיהם לפי
+  worked_on_holidays (ברירת המחדל מ-12.12.2026: לא עבד בחגים; עד אז: עבד). holidays/SKILL.md §Which Holidays.
 חג שנופל ביום עבודה לפי הדפוס — המשמרת שלו יורדת מ-daily_records לפני ספירת השעות.
 פלט → SSOT: pattern_holidays (הימים שהורדו).
 דמי חגים ממשיכים לקבוע week_type לפי הדפוס, לא לפי מה שנשאר אחרי ההורדה.

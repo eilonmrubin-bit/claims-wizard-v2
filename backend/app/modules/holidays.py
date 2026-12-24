@@ -35,6 +35,21 @@ HOLIDAY_NAMES = {
     "shavuot": "שבועות",
 }
 
+
+def is_worked_holiday(holiday_id: str, year: int, worked_all: bool,
+                      worked_holidays: list[str] | None, exceptions: list) -> bool:
+    """The worker worked on this holiday in this calendar year (holidays/SKILL.md §Which Holidays).
+
+    With a list of holidays: the year's exception, else the list. Without one: all or none.
+    """
+    if worked_holidays is None:
+        return worked_all
+    for x in exceptions:
+        if x.year == year and x.holiday_id == holiday_id:
+            return x.worked
+    return holiday_id in worked_holidays
+
+
 # Day of week names
 DAY_NAMES = {
     0: "Sunday",

@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, InputNumber, Modal, Segmented, Slider, Space, Switch, message } from 'antd';
+import { Button, InputNumber, Modal, Segmented, Select, Slider, Space, Switch, message } from 'antd';
 import {
   BankOutlined,
   BarChartOutlined,
@@ -27,6 +27,8 @@ import OfficeSettings from '../hub/OfficeSettings';
 import LibrarySettings from '../hub/LibrarySettings';
 import { UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_STEP, usePreferences, useThemePreference } from '../preferences';
 import type { Preferences } from '../preferences';
+import { HOLIDAYS } from '../app/holidayWork';
+import type { HolidayId } from '../types';
 import { TRY_AGAIN, showError } from '../app/notify';
 
 interface Info {
@@ -45,7 +47,7 @@ const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
   { key: 'claim', title: 'כתב תביעה', icon: <FileProtectOutlined /> },
   { key: 'office', title: 'משרד', icon: <BankOutlined /> },
   { key: 'network', title: 'רשת', icon: <ClusterOutlined /> },
-  { key: 'library', title: 'מאגר', icon: <DatabaseOutlined /> },
+  { key: 'library', title: 'מאגר מקומי', icon: <DatabaseOutlined /> },
   { key: 'help', title: 'עזרה', icon: <QuestionCircleOutlined /> },
   { key: 'window', title: 'חלון', icon: <DesktopOutlined /> },
   { key: 'keys', title: 'קיצורי מקלדת', icon: <KeyboardGlyph /> },
@@ -232,6 +234,34 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                     { value: 'brackets', label: 'לפי מדרגות המס' },
                     { value: 'fixed_12', label: '12% קבוע' },
                   ]}
+                />
+              </Row>
+              <Row
+                title="עבודה בחגים בלקוח חדש"
+                help="החגים שיסומנו בכל לקוח חדש כחגים שהעובד עבד בהם. בלי סימון: לא עבד בחגים. בכל לקוח אפשר לשנות בשדה עבודה בחגים, בהגדרות כלליות. לקוחות קיימים לא משתנים, ובלקוח שנקלט משאלון קובעת התשובה של העובד."
+              >
+                <Select
+                  mode="multiple"
+                  aria-label="עבודה בחגים בלקוח חדש"
+                  value={prefs.worked_holidays_default}
+                  onChange={(v: HolidayId[]) => set({ worked_holidays_default: HOLIDAYS.map((h) => h.id).filter((h) => v.includes(h)) })}
+                  options={HOLIDAYS.map((h) => ({ value: h.id, label: h.name }))}
+                  placeholder="לא עבד"
+                  maxTagCount={0}
+                  maxTagPlaceholder={(omitted) => (omitted.length === HOLIDAYS.length ? 'עבד בכל החגים'
+                    : omitted.length === 1 ? 'עבד בחג אחד' : `עבד ב-${omitted.length} חגים`)}
+                  listHeight={320}
+                  showSearch={false}
+                  popupRender={(menu) => (
+                    <>
+                      <div className="set-select-all">
+                        <Button size="small" type="text" onClick={() => set({ worked_holidays_default: HOLIDAYS.map((h) => h.id) })}>סמן הכול</Button>
+                        <Button size="small" type="text" onClick={() => set({ worked_holidays_default: [] })}>נקה הכול</Button>
+                      </div>
+                      {menu}
+                    </>
+                  )}
+                  style={{ width: 200 }}
                 />
               </Row>
               <Row
