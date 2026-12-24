@@ -76,6 +76,19 @@ def _period(first, last, n: int) -> str:
     return f"{_month(first)} – {_month(last)} ({n} חודשים)"
 
 
+def youth_parts_step(r: dict, unit: str) -> str:
+    """The minimum of a month in which a worker under 18 had a birthday: one part for each age."""
+    parts = " ו-".join(
+        f"{_days(int(p['days']))} לפי "
+        + ("שכר המינימום הרגיל" if p.get("factor") is None
+           else f"{float(p['factor']):.0%} משכר המינימום")
+        + f" ({_money(p['minimum'])})"
+        for p in r["minimum_youth_parts"])
+    return (f"בחודש זה חל יום ההולדת של התובע, ולכן שכר המינימום חושב לכל חלק של החודש לפי גילו: {parts}. "
+            "בכל חלק נלקח הגבוה מבין השכר ששולם לשכר המינימום, והממוצע לפי ימים הוא "
+            f"{_money(r.get('minimum_wage_value'))} {unit}.")
+
+
 def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
     """The salary calculation in full sentences (the steps of the app's salaryCalc.ts, worded for the court)."""
     typ = r.get("salary_input_type")
@@ -157,6 +170,8 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
     elif r.get("minimum_applied") and src == "cleaning":
         steps.append(f"השכר נמוך משכר המינימום הענפי בענף הניקיון ({_money(r.get('minimum_wage_value'))} {unit}), "
                      "ולכן החישוב נעשה לפיו.")
+    elif r.get("minimum_applied") and src == "youth" and r.get("minimum_youth_parts"):
+        steps.append(youth_parts_step(r, unit))
     elif r.get("minimum_applied") and src == "youth":
         pct = round(float(r.get("minimum_youth_factor") or 0) * 100)
         steps.append(f"התובע טרם מלאו לו 18 שנה, ולכן חל עליו שכר המינימום לנער עובד ({pct}% משכר המינימום): "

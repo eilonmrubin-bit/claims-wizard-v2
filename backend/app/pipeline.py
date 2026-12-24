@@ -812,6 +812,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             ep_lookup = {ep.id: ep for ep in ssot.effective_periods}
             ot_cfg = _ot_config_from_settings(ssot.input.industry)
 
+            birthday = worker_birthday(ssot.input.personal_details.birth_year, ssot.input.personal_details.birth_date)
             tariff_of = _construction_tariff_getter(ssot)
             cleaning_of = _cleaning_minimum_getter(ssot)
             for pmr in ssot.period_month_records:
@@ -844,7 +845,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         include_employee_pension=with_pension,
                         credit_points=_credit_points_for(ssot, pmr.month[0]),
                         net_to_gross_method=ssot.input.personal_details.net_to_gross_method,
-                        birth_year=ssot.input.personal_details.birth_year or None,
+                        birthday=birthday,
                     )
                     pmr.salary_input_net_or_gross = ep.salary_net_or_gross  # as entered
 

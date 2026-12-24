@@ -541,7 +541,9 @@ SSOT.period_month_records: List<{
   minimum_wage_type: string              // "hourly" | "daily" | "monthly"
   minimum_applied: boolean               // האם הושלם למינימום?
   minimum_gap: decimal                   // הפרש (0 אם לא הושלם)
-  minimum_source: string                 // "national" | "tariff" (בנייה) | "cleaning" (ניקיון) — מי קבע את הרצפה
+  minimum_source: string                 // "national" | "youth" (מתחת לגיל 18) | "tariff" (בנייה) | "cleaning" (ניקיון) — מי קבע את הרצפה
+  minimum_youth_factor: decimal?         // נער: החלק משכר המינימום (0.70 / 0.75 / 0.83), בחודש של יום הולדת: של תחילת החודש
+  minimum_youth_parts: List<{days, factor, minimum}>?  // רק בחודש שבו יום הולדת משנה את החלק; factor ריק = מגיל 18
   tariff_grade: int?                     // בנייה: דרגת השכר התעריפי
   tariff_monthly: decimal?               // בנייה: שכר תעריפי חודשי למשרה מלאה
   industry_min_monthly: decimal?         // ניקיון: שכר מינימום ענפי חודשי למשרה מלאה (cleaning-minimum-wage)
