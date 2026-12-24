@@ -494,6 +494,8 @@ Only for a salary tier marked global (`is_global`, salary-conversion/SKILL.md). 
 - Monthly global (`overtime_base_unpaid`): every tier 1/2 hour is claimed at 100% + the premium.
 - Daily / per-shift global: a daily or per-shift wage pays for a legal full day only, on every pattern kind (user decisions 09.12 + 20.12.2026; `period_month_records.daily_pay_covers_hours` marks it, salary-conversion/SKILL.md). The full day is that of the shift's WEEK by stage 3: 8 h in a 6-day week, 8.4 h in a 5-day week (`run_pricing(week_full_day=...)`). In each day, every minute beyond it (day's net hours − full day) was never paid, so their claim is **100% + the premium** (e.g. 125% / 150% / 175% / 200%) instead of the premium only. They are the day's last hours: taken from the latest shift of the day, and within a shift from the highest tier first (rest tier 2, tier 2, rest tier 1, tier 1, rest tier 0, tier 0). The breakdown row is marked `unpaid_base = true`.
 
+**Global pay below the minimum wage (correction 24.12.2026):** the full claim of an `unpaid_base` hour is on the minimum-based hourly wage, so it already holds the minimum-wage gap. Salary completion therefore leaves these hours out (salary-completion/SKILL.md).
+
 **No "employer paid rest premium" option** (user decision 09.12.2026): an employer who paid the rest premium but not the overtime premium does not occur in practice. The rest premium is always claimed (rest window: 50% / 75% / 100%).
 
 **Toggle: "Employer paid base salary"** — If OFF:
@@ -543,6 +545,8 @@ if claim_scope == "premium_only" and row.unpaid_base: row.claim_multiplier −= 
 row.claim_amount = row.hourly_wage × row.claim_multiplier × row.hours
 shift.claim_amount = Σ row.claim_amount
 ```
+
+Only overtime is re-priced. Salary completion is the same as in the claim, except with `premium_only`: the base is treated as paid, so the minimum-wage gap is due on every hour (salary-completion/SKILL.md).
 
 The overtime result is rebuilt from the re-priced shifts; limitation, deductions (overtime already paid) and the summary follow as in the claim.
 

@@ -809,7 +809,14 @@ def sheet_salary_completion(wb, ctx: Ctx) -> RightSheet | None:
     if not sc or not sc.get("entitled") or not sc.get("grand_total"):
         return None
     rs = RightSheet(wb, "השלמת שכר", "השלמת שכר מינימום", ctx)
-    rs.header(["לכל חודש: הפער בין שכר המינימום לשעה לבין השכר ששולם לשעה × כל שעות העבודה (כולל שעות נוספות)."],
+    # global pay: the hours claimed in full in overtime are not counted here again
+    in_full = any(mb.get("unpaid_hours") for mb in sc["monthly_breakdown"])
+    which = "כל שעות העבודה (כולל שעות נוספות)."
+    if in_full:
+        which = "השעות שהשכר הגלובלי שילם עליהן."
+        if ctx.s["rights_results"].get("overtime"):
+            which += ' שעות שהשכר לא שילם עליהן נתבעות במלואן בגיליון "שעות נוספות", ולכן אינן נכללות כאן.'
+    rs.header([f"לכל חודש: הפער בין שכר המינימום לשעה לבין השכר ששולם לשעה × {which}"],
               ctx.lim_line("general"))
     rs.table([Col("month", "חודש", 14, FMT_MONTH), Col("gap", "פער לשעה (₪)", 11, FMT_MONEY),
               Col("hours", "שעות", 10, FMT_NUM2, total=True),
