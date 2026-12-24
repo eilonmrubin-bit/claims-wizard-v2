@@ -367,6 +367,28 @@ Input `worked_on_holidays` (default **false**, user decision 12.12.2026; from 09
 
 When `worked_on_holidays = false`, a holiday that falls on a pattern work day is not a work day: pipeline step 1b empties its shift templates (no shift, overtime or travel day). Its net pattern hours are kept, so job scope (from the pattern) is not reduced. The holiday entry is flagged `removed_from_pattern`, and the results show an explanation in the holidays table and under the claim summary.
 
+## Which Holidays (החלטת המשתמש, 24.12.2026)
+
+The worker may have worked on some holidays only. The form's field "עבודה בחגים" has three answers:
+
+| UI label | Input |
+|---|---|
+| "לא עבד" (**default**) | `worked_on_holidays = false`, `worked_holidays = null` |
+| "עבד בכל החגים" | `worked_on_holidays = true`, `worked_holidays = null` |
+| "עבד בחלק מהחגים" | `worked_holidays` = list of `holiday_id`; `worked_holiday_exceptions` = single years that differ |
+
+Whether a holiday was worked is decided per holiday and calendar year (`is_worked_holiday` in `modules/holidays.py`):
+
+1. `worked_holidays = null` → `worked_on_holidays` decides for every holiday (a case file from before 24.12.2026: the same amounts).
+2. Otherwise an exception `{year, holiday_id, worked}` for that holiday in that year decides.
+3. Otherwise: worked if the holiday is in `worked_holidays`.
+
+- Each holiday is then treated exactly by the **true** / **false** rules of the section above. Pipeline step 1b removes the shifts of the holidays that were not worked and keeps the others.
+- Holiday pay itself does not depend on the mark: it is due for a worked and an unworked holiday alike.
+- It applies only to a holiday on a pattern work day: a mark never adds a shift to a day off. The holiday eve follows `holiday_eve_work` only.
+- An unknown holiday, or an exception without a year or an answer, is refused (request_validation), never ignored.
+- **Default of a new client:** Settings › לקוחות › "עבודה בחגים בלקוח חדש" (`worked_holidays_default`, empty list = did not work). It is written into a client opened in the form and belongs to it from then on; existing clients don't change. A client imported from a questionnaire follows the worker's own answer, and a new answer (`worked_on_holidays`) replaces the marks.
+
 ## Work on a Holiday Eve (החלטת המשתמש, 12.12.2026)
 
 Input `holiday_eve_work`. The holiday eve = the calendar day before a holiday (including Yom HaAtzmaut), unless that day is itself a holiday (e.g. the eve of Rosh Hashana 2). It applies only when the eve is a pattern work day (has shifts after the weaver). Pipeline step 1c, which runs **before** step 1b (so a Friday that is a holiday still has its shifts to copy):

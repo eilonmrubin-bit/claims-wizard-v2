@@ -418,6 +418,14 @@ REGRESSION_CASES: list[dict] = [
     {**_period_case("2022-02-10", "2024-05-20", birth_year=2007, industry="construction", name="youth, construction"),
      "salary_tiers": [{"id": "st0", "start": "2022-02-10", "end": "2024-05-20", "amount": "18", "type": "hourly",
                        "net_or_gross": "gross"}]},
+    # 24.12.2026: a full birth date: the youth share changes in the middle of a month (16, 17 and 18),
+    # with every wage type, a wage between two shares, and an industry minimum
+    *({**_period_case("2022-02-10", "2024-05-20", birth_year=2006, wage=w, wage_type=t, industry=ind,
+                      name=f"birthday in the middle of a month, {ind}, {t} {w}"),
+       "personal_details": {"id_number": "000000018", "first_name": "משה", "last_name": "כהן",
+                            "birth_year": 2006, "birth_date": "2006-03-11"}}
+      for w, t, ind in ((18, "hourly", "general"), (24, "hourly", "general"), (150, "daily", "general"),
+                        (3000, "monthly", "general"), (18, "hourly", "construction"), (18, "hourly", "cleaning"))),
     # 22.12.2026: recreation in metal with more than 20 workers, never below the general table
     _period_case("2018-01-01", "2025-12-31", industry="metal", name="metal, more than 20 workers",
                  right_specific_inputs={"industry": {"employer_size": "large"}}),
@@ -483,4 +491,10 @@ REGRESSION_CASES: list[dict] = [
                          (("22:00", "07:00"), ("02:15", "02:45")), (("00:30", "10:00"), ("05:00", "05:30")))),
     *(_night_break_case(("19:00", "07:00"), ("00:45", "01:15"), wage=9000, industry=ind,
                         name=f"break after midnight, {ind}") for ind in ("construction", "cleaning", "halls")),
+    # worked on some of the holidays, one of them in one year only (user, 24.12.2026)
+    *[_period_case("2021-06-01", "2024-08-31", birth_year=1985, industry=ind, wage=wage, wage_type=kind,
+                   name=f"some holidays worked, {ind} {kind}", worked_holidays=["pesach", "yom_haatzmaut"],
+                   worked_holiday_exceptions=[{"year": 2023, "holiday_id": "pesach", "worked": False},
+                                              {"year": 2024, "holiday_id": "shavuot", "worked": True}])
+      for ind, wage, kind in (("general", 40, "hourly"), ("construction", 400, "daily"), ("garages", 9000, "monthly"))],
 ]

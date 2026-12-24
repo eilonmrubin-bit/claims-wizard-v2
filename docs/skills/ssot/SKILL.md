@@ -156,6 +156,10 @@ SSOT.input {
   is_cleaning_supervisor: boolean        // ניקיון: אחראי ניקיון (שכר מינימום ענפי גבוה יותר, cleaning-minimum-wage). ברירת מחדל false
   filing_date: date?                     // תאריך הגשת תביעה. לא הוזן → תאריך ביצוע החישוב (limitation/SKILL.md)
   worked_on_holidays: boolean            // העובד עבד בחגים שחלו בימי עבודה לפי הדפוס (ברירת מחדל false מ-12.12.2026, holidays/SKILL.md)
+  worked_holidays: List<holiday_id>?     // החגים שעבד בהם. null = הכול או כלום לפי worked_on_holidays (המשתמש, 24.12.2026, holidays/SKILL.md §Which Holidays)
+  worked_holiday_exceptions: List<{      // חג בשנה קלנדרית אחת ששונה מהרשימה. חל רק כשיש רשימה
+    year: integer, holiday_id: string, worked: boolean
+  }>
   holiday_eve_work: "as_eve_of_rest" | "regular" | "none"  // עבודה בערב חג: כמו ביום שישי (ברירת מחדל) / לפי הדפוס / לא עבד (holidays/SKILL.md)
 
   // ═══ קלט ותק ═══
@@ -537,7 +541,9 @@ SSOT.period_month_records: List<{
   minimum_wage_type: string              // "hourly" | "daily" | "monthly"
   minimum_applied: boolean               // האם הושלם למינימום?
   minimum_gap: decimal                   // הפרש (0 אם לא הושלם)
-  minimum_source: string                 // "national" | "tariff" (בנייה) | "cleaning" (ניקיון) — מי קבע את הרצפה
+  minimum_source: string                 // "national" | "youth" (מתחת לגיל 18) | "tariff" (בנייה) | "cleaning" (ניקיון) — מי קבע את הרצפה
+  minimum_youth_factor: decimal?         // נער: החלק משכר המינימום (0.70 / 0.75 / 0.83), בחודש של יום הולדת: של תחילת החודש
+  minimum_youth_parts: List<{days, factor, minimum}>?  // רק בחודש שבו יום הולדת משנה את החלק; factor ריק = מגיל 18
   tariff_grade: int?                     // בנייה: דרגת השכר התעריפי
   tariff_monthly: decimal?               // בנייה: שכר תעריפי חודשי למשרה מלאה
   industry_min_monthly: decimal?         // ניקיון: שכר מינימום ענפי חודשי למשרה מלאה (cleaning-minimum-wage)

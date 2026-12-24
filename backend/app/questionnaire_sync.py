@@ -85,6 +85,9 @@ def _leaves(old: Any, new: Any, path: tuple = ()) -> list[tuple[tuple, Any]]:
 
 
 def _put(target: dict, path: tuple, value: Any) -> None:
+    if path == ("worked_on_holidays",):          # a new answer replaces the holidays marked one by one
+        target.pop("worked_holidays", None)
+        target.pop("worked_holiday_exceptions", None)
     for k in path[:-1]:
         if not isinstance(target.get(k), dict):
             target[k] = {}
