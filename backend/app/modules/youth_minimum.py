@@ -75,9 +75,14 @@ def combine_month_parts(parts: list[tuple[int, SalaryConversionResult]]) -> Sala
     applied = [r for _, r in parts if r.minimum_applied]
     sources = [r.minimum_source for _, r in parts]
     effective, hourly, monthly = avg("effective_amount"), avg("salary_hourly"), avg("salary_monthly")
-    # A monthly wage is divided by fewer hours before the 18th birthday: the month's divisor is
-    # the one that gives its average hourly wage
-    mixed = hourly > 0 and len({r.unit_hours for _, r in parts}) > 1
+
+    # A monthly, daily or per-shift wage is divided by fewer hours before the 18th birthday: the
+    # month's divisor is the one that gives its average hourly wage
+    def divisor(name: str, amount: Decimal) -> Decimal:
+        same = hourly <= 0 or len({getattr(r, name) for _, r in parts}) == 1
+        return getattr(parts[0][1], name) if same else amount / hourly
+
+    daily = avg("salary_daily")
     return replace(
         parts[0][1],
         minimum_wage_value=effective if applied else avg("minimum_wage_value"),
@@ -86,8 +91,9 @@ def combine_month_parts(parts: list[tuple[int, SalaryConversionResult]]) -> Sala
         minimum_source="youth" if "youth" in sources else sources[0],
         effective_amount=effective,
         salary_hourly=hourly,
-        salary_daily=avg("salary_daily"),
+        salary_daily=daily,
         salary_monthly=monthly,
-        unit_hours=effective / hourly if mixed else parts[0][1].unit_hours,
-        month_hours=monthly / hourly if mixed else parts[0][1].month_hours,
+        unit_hours=divisor("unit_hours", effective),
+        day_hours=divisor("day_hours", daily),
+        month_hours=divisor("month_hours", monthly),
     )
