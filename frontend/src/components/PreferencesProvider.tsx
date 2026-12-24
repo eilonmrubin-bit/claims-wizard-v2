@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { ReactNode } from 'react';
 import { PreferencesContext, UI_SCALE_STEP, cache, cachedPreferences, clampScale, themeStore, useEffectiveTheme } from '../preferences';
 import type { Preferences } from '../preferences';
-import { fontStack } from '../fonts';
+import { applyFont } from '../fonts';
 
 /** Same values apart from the theme (the theme lives in themeStore) */
 const sameExceptTheme = (a: Preferences, b: Preferences) =>
@@ -53,13 +53,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     root.classList.toggle('motion-off', prefs.motion === 'off');
   }, [prefs.ui_scale, prefs.motion]);
 
-  // Font of the whole program: index.css reads both variables everywhere
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    const stack = fontStack(prefs.ui_font);
-    root.style.setProperty('--ui-font', stack);
-    root.style.setProperty('--doc-font', stack);
-  }, [prefs.ui_font]);
+  // Font of the whole program: index.css reads its variables everywhere
+  useLayoutEffect(() => applyFont(prefs.ui_font), [prefs.ui_font]);
 
   // Light/dark switch: turn transitions off for the frame in which the colours
   // change. The observer runs before the browser restyles, whatever changed the theme
