@@ -105,7 +105,7 @@ def test_the_template_sentences_stand_in_the_word_template():
     """claim_wording_template.py repeats sentences of the Word file: one changed there must change here."""
     text = "\n".join(_lines(TEMPLATE_PATH.read_bytes()))
     # the claim writes these itself, beside or instead of a template sentence
-    own = {"כששכרו השעתי", "משכך, ובהתאם להוראות צו ההרחבה זכאי התובע", "על פי סעיף"}
+    own = {"כששכרו השעתי", "משכך, ובהתאם להוראות צו ההרחבה זכאי התובע", "על פי סעיף", "[לבדוק: צו ההרחבה"}
     assert [s for s in (*TEMPLATE_SENTENCES, *DROPPED) if s not in own and s.rstrip(".") not in text] == []
 
 

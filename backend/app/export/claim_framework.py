@@ -18,7 +18,7 @@ from datetime import date
 from app.export.layout import is_youth_shift, shift_month
 from app.export import claim_layer8 as L8
 from app.export.legal_text import claim_text, has_claim_text, legal_text, name
-from app.utils.pension_eligibility import DAY_ONE_INDUSTRIES, FIRST_MONTHS_RATE
+from app.utils.pension_eligibility import DAY_ONE_INDUSTRIES
 
 # Gardening is under the agriculture order: the same sections and the same text
 def meal_receipts(ma: dict, frac) -> bool:
@@ -270,11 +270,12 @@ class FrameworkSections:
         rate = _pct(float(first)) + "".join(f", ומיום {fmt_date(d0)} – {_pct(float(r))}" for d0, r in later)
         if ind == "construction":
             return claim_text("pension.construction", rate=rate)
-        if ind in DAY_ONE_INDUSTRIES and any(
-                abs(L8.value(ln, "rate") - float(FIRST_MONTHS_RATE)) < 1e-9
-                for ln in L8.lines(L8.right(self.c.s, "pension"), "rates")):
-            # an uninsured worker's first six months, by the industry order (pension SKILL)
-            return claim_text("pension.first_months", rate=rate, low=_pct(float(FIRST_MONTHS_RATE)))
+        months = (self.c.rr.get("pension") or {}).get("months") or []
+        if any(float(m.get("first_months_share") or 0) > 0 and self.c.mfrac(m["month"]) > 0 for m in months):
+            # an uninsured worker's first six months, by the industry order (pension SKILL): the
+            # rate as calculated, on the earliest line of the claim period
+            low = min(L8.lines(L8.right(self.c.s, "pension"), "rates"), key=lambda ln: str(ln["start"]))
+            return claim_text("pension.first_months", rate=rate, low=_pct(L8.value(low, "rate")))
         return claim_text("pension.general", rate=rate, start=self._fw_pension_start(ind))
 
     def _fw_additions(self, right: str) -> set[str]:
