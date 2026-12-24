@@ -141,6 +141,7 @@ Stage 8 needs `salary_hourly` which only exists after salary conversion runs. Th
 - If gap between two work segments ≤ 3 hours → they are ONE shift with a break
 - If gap > 3 hours → two separate shifts
 - Shift net hours = total time minus break time (breaks are not worked hours)
+- A break is a clock time without a date. In a shift that crosses midnight, a break after midnight (00:00–00:30 in an 18:00–06:30 shift) is on the next calendar day and is subtracted like any other break. Each break is placed on the day (the shift's date or the next) where it overlaps the day's worked segments more; a tie goes to the shift's date
 
 **Output:** `List<Shift>` where each Shift has:
 - `segments: List<{start: datetime, end: datetime}>` (the actual work parts)
