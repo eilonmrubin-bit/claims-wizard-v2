@@ -33,7 +33,7 @@ All calculation logic reads from this config object, never from inline constants
 
 **§Industry Overrides.** An industry order can change a threshold: `settings.json → ot_config.industry_overrides = {industry: {field: value}}`, applied on top of the config when the case's industry matches. Today: `halls` → `threshold_night: 6` (halls order §16: a night shift of 6 hours counts as a full work day; §22: the OT premiums are paid after 6 hours; user decision 11.12.2026). Everything else (weekly cap 42, tiers) stays by law.
 
-**§Under 18 (user approval pending, 24.12.2026; checked in Nevo).** Before the 18th birthday the thresholds are those of חוק עבודת הנוער §20, not of חוק שעות עבודה ומנוחה (which does not apply to a minor, §44): `settings.json → ot_config.youth`.
+**§Under 18 (approved by the user, 24.12.2026; checked in Nevo).** Before the 18th birthday the thresholds are those of חוק עבודת הנוער §20, not of חוק שעות עבודה ומנוחה (which does not apply to a minor, §44): `settings.json → ot_config.youth`.
 
 | | Adult | Under 18 |
 |---|---|---|
