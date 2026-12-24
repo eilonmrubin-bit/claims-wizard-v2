@@ -214,7 +214,7 @@ A break of more than 6 months between employment periods resets seniority at thi
 
 ### Election Day
 
-**Construction industry only.** For any other industry `election_day_entitled = false` in every year.
+**Only in an industry whose order grants it** (§Industry Rules). In every other industry `election_day_entitled = false` in every year.
 
 The same seniority prerequisite applies to election day. Once the seniority gate is passed, the worker is entitled to 1 election day in **every calendar year** in which they were employed at least 1 day (i.e., at least one `daily_record` exists in that year). No further per-year threshold applies.
 
@@ -287,7 +287,7 @@ function calculateHolidayEntitlement(year, rest_day, seniority_eligibility_date)
 
   // Also check: was the seniority gate passed before the end of this year?
   // (If eligibility_date is in 2025, election day for 2024 is NOT entitled)
-  election_day_entitled = industry == "construction" AND employed_in_year AND
+  election_day_entitled = industry_rules.extra_day AND employed_in_year AND
     seniority_eligibility_date <= last_day_of_year(year)
 
   // Step 5: Calculate per-holiday value

@@ -873,7 +873,7 @@ SSOT.claim_summary: {
     after_deductions: decimal            // אחרי ניכויים
     deduction_amount: decimal            // סכום הניכוי
     show: boolean                        // net > 0?
-    limitation_type: string              // "general" | "vacation"
+    limitation_type: string              // "general" | "vacation" | "dynamic" (פיצויים) | "none"
     limitation_excluded: decimal         // סכום שהתיישן
   }>
 
@@ -1075,11 +1075,17 @@ pmr = SSOT.period_month_records[ep.id, (2024,4)]
       "overtime": "general",
       "holidays": "general",
       "vacation": "vacation",
-      "severance": "general",
+      "severance": "dynamic",
       "pension": "general",
       "recreation": "general",
+      "training_fund": "general",
       "salary_completion": "general",
-      "travel": "general"
+      "travel": "general",
+      "meal_allowance": "general",
+      "seniority_bonus": "general",
+      "annual_grant": "general",
+      "meal_money": "general",
+      "family_allowance": "general"
     }
   }
 }
