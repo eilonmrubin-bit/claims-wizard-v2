@@ -1870,7 +1870,7 @@ class TestOvertimeWording1212:
         ps = self._ps(salary_tiers=[st], claim_document={"plaintiff_gender": "female", "payslips": "none"})
         # user's wording, 24.12.2026: a global wage without proper payslips; not said when not known
         assert any(re.fullmatch(r"הנתבעת, אשר שילמה לתובעת שכר גלובלי, כמפורט בסעיף \d+ לעיל, לא שילמה לתובעת כל תשלום "
-                                r"עבור השעות הנוספות \(בסיס \+ תוספת\), וזאת בהתאם להוראות סעיף 5 לחוק הגנת השכר "
+                                r"עבור השעות הנוספות \(בסיס \+ תוספת\), וזאת בניגוד להוראות סעיף 5 לחוק הגנת השכר "
                                 r"האוסר תשלום שכר כולל\.", p) for p in ps)
         ps = self._ps(salary_tiers=[st], claim_document={"payslips": "received", "work_permit": "company"})
         assert "השכר הגלובלי ששילמה הנתבעת לתובע לא כלל כל תשלום עבור השעות הנוספות, אף לא שכר הבסיס." in ps
