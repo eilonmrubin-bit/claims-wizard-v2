@@ -130,3 +130,57 @@ def test_minors_monthly_wage_in_the_month_he_turns_18():
     assert abs(r.salary_monthly - 9000) < Decimal("1e-20") and r.salary_hours_basis == "monthly_youth_18"
     assert abs(r.effective_amount / r.salary_unit_hours - r.salary_hourly) < Decimal("1e-20")
     assert _monthly("9000", "1", date(2007, 6, 11), (2025, 7)).salary_unit_hours == 182
+
+
+def _unit(amount: str, birthday: date, wage_type=SalaryType.DAILY, days=(0, 1, 2, 3, 4), end=18, month=(2025, 6), **kw):
+    ep = EffectivePeriod(id="ep", start=date(2025, 1, 1), end=date(2025, 12, 31), pattern_work_days=list(days),
+                         pattern_default_shifts=[TimeRange(time(8), time(end))])
+    return process_period_month_record(PeriodMonthRecord(effective_period_id="ep", month=month), ep, Decimal(amount),
+                                       wage_type, NetOrGross.GROSS, birthday=birthday, youth_full_day=Decimal("8"), **kw)
+
+
+def test_minors_daily_and_shift_wage_is_divided_by_8():
+    """24.12.2026: a minor's full day is 8 hours in a 5-day week too (Youth Labour Law §20)."""
+    minor, adult = date(2008, 1, 15), date(2000, 1, 1)
+    for wage_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
+        r = _unit("400", minor, wage_type, is_global=True)
+        assert (r.salary_hourly, r.salary_daily, r.daily_pay_covers_hours) == (50, 400, 8)
+        assert r.salary_hours_basis == "full_day_youth"
+        # the pension / severance base stays the days' pay: 400 a day of 21.67 a month
+        assert abs(r.salary_monthly - 400 / Decimal("8.4") * 182) < Decimal("1e-20")
+        assert abs(r.salary_hourly * r.salary_month_hours - r.salary_monthly) < Decimal("1e-20")
+        r = _unit("400", adult, wage_type, is_global=True)
+        assert (r.salary_unit_hours, r.daily_pay_covers_hours) == (Decimal("8.4"), Decimal("8.4"))
+        assert r.salary_hours_basis == "full_day"
+    # below the minimum: exactly the youth hourly minimum, for 8 hours
+    r = _unit("100", minor)
+    youth_hourly = get_minimum_wage(date(2025, 6, 1), "monthly") * Decimal("0.83") / 173
+    assert abs(r.salary_hourly - youth_hourly) < Decimal("1e-20") and abs(r.minimum_gap - (youth_hourly * 8 - 100)) < Decimal("1e-20")
+    # unchanged: a six-day week, a day shorter than 8 hours, an hourly wage
+    assert _unit("400", minor, days=range(6)).salary_hours_basis == "full_day"
+    r = _unit("400", minor, end=13)
+    assert r.salary_unit_hours == 5 and r.salary_hours_basis == "longest_day"
+    assert _unit("40", minor, SalaryType.HOURLY).salary_day_hours == Decimal("8.4")
+
+
+def test_minors_daily_wage_in_the_month_he_turns_18():
+    r = _unit("400", date(2007, 6, 11))   # 10 days as a minor, 20 as an adult
+    assert abs(r.salary_hourly - (Decimal(50) * 10 + 400 / Decimal("8.4") * 20) / 30) < Decimal("1e-20")
+    assert r.salary_daily == 400 and r.salary_hours_basis == "full_day_youth_18"
+    assert abs(r.salary_monthly - 400 / Decimal("8.4") * 182) < Decimal("1e-20")
+    assert abs(400 / r.salary_unit_hours - r.salary_hourly) < Decimal("1e-20")
+    assert _unit("400", date(2007, 6, 11), month=(2025, 7)).salary_hours_basis == "full_day"
+
+
+def test_global_daily_wage_pays_for_8_hours_until_the_18th_birthday():
+    """Each shift by the age on its day: 10 hours a day, 2 unpaid before the birthday and 1.6 from it on."""
+    from app.modules.overtime.stage8_pricing import run_pricing
+    from app.ssot import Shift
+    r = _unit("400", date(2007, 6, 11), is_global=True)
+    shifts = [Shift(id=str(d), date=date(2025, 6, d), effective_period_id="ep", assigned_day=date(2025, 6, d), assigned_week="w",
+                    net_hours=Decimal("10"), regular_hours=Decimal("8"), ot_tier1_hours=Decimal("2"),
+                    ot_tier2_hours=Decimal("0"), non_rest_regular_hours=Decimal("8"),
+                    non_rest_ot_tier1_hours=Decimal("2")) for d in (10, 11)]
+    run_pricing(shifts, {("ep", (2025, 6)): r}, {"w": Decimal("8.4")}, Decimal("8"), date(2025, 6, 11))
+    unpaid = [sum(b.hours for b in s.pricing_breakdown if b.unpaid_base) for s in shifts]
+    assert unpaid == [2, Decimal("1.6")]
