@@ -11,3 +11,11 @@ def worker_birthday(birth_year: int | None, birth_date: date | None = None) -> d
     if birth_date is not None:
         return birth_date
     return date(birth_year, 1, 1) if birth_year else None
+
+
+def date_of_age(birthday: date, age: int) -> date:
+    """The day the worker reaches an age (born on 29 February: 1 March in a common year)."""
+    try:
+        return birthday.replace(year=birthday.year + age)
+    except ValueError:
+        return date(birthday.year + age, 3, 1)

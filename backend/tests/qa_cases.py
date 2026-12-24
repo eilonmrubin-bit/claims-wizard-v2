@@ -438,6 +438,19 @@ REGRESSION_CASES: list[dict] = [
           (4700, "gross", "16:24", [0, 1, 2, 3, 4], "general", None), (9000, "gross", "18:00", [0, 1, 2, 3, 4], "general", None),
           (9000, "net", "18:00", [0, 1, 2, 3, 4], "general", None), (9000, "gross", "16:00", [0, 1, 2, 3, 4, 5], "general", False),
           (1500, "gross", "12:00", [0, 1, 2, 3, 4], "general", None), (9000, "gross", "18:00", [0, 1, 2, 3, 4], "construction", None))),
+    # 24.12.2026: overtime under 18 counts from 8 hours a day and 40 a week. He turns 18 on a Tuesday
+    # inside the period; every wage type, five and six days, night shifts, halls (night day of 6 hours)
+    *({**(_night_case if night else _period_case)("2023-01-01", "2024-12-31", wage=w, wage_type=t, industry=ind,
+                                                  name=f"overtime under 18, {ind}, {t}, {len(days)} days, night {night}"),
+       "personal_details": {"id_number": "000000018", "first_name": "משה", "last_name": "כהן",
+                            "birth_year": 2006, "birth_date": "2006-03-12"},
+       **({} if night else {"work_patterns": [{
+           "id": "wp0", "start": "2023-01-01", "end": "2024-12-31", "pattern_type": "weekly_simple", "work_days": days,
+           "default_shifts": [{"start_time": "07:00:00", "end_time": "16:30:00"}], "default_breaks": [], "per_day": {}}]})}
+      for w, t, ind, days, night in (
+          (40, "hourly", "general", [0, 1, 2, 3, 4], False), (400, "daily", "general", [0, 1, 2, 3, 4], False),
+          (7000, "monthly", "general", [0, 1, 2, 3, 4, 5], False), (40, "hourly", "construction", [0, 1, 2, 3, 4, 5], False),
+          (40, "hourly", "general", [0, 1, 2, 3, 4], True), (40, "hourly", "halls", [0, 1, 2, 3, 4], True))),
     # 22.12.2026: recreation in metal with more than 20 workers, never below the general table
     _period_case("2018-01-01", "2025-12-31", industry="metal", name="metal, more than 20 workers",
                  right_specific_inputs={"industry": {"employer_size": "large"}}),

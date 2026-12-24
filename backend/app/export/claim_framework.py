@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from app.export.layout import shift_month
+from app.export.layout import is_youth_shift, shift_month
 from app.export.legal_text import claim_text, has_claim_text, legal_text, name
 
 # Gardening is under the agriculture order: the same sections and the same text
@@ -84,11 +84,19 @@ class FrameworkSections:
                         rest_ot = True
         return short, rest, rest_ot
 
+    def _fw_youth_shifts(self) -> tuple[bool, bool]:
+        """(shifts before the 18th birthday, shifts from it on) in the claim period."""
+        c = self.c
+        young = [is_youth_shift(sh) for sh in c.s.get("shifts") or [] if c.mfrac(shift_month(sh)) > 0]
+        return any(young), not all(young)
+
     def _fw_laws(self) -> list[str]:
         c = self.c
         laws = []
         if c.claimed("overtime"):
             laws.append(name("law.hours"))
+            if self._fw_youth_shifts()[0]:
+                laws.append(name("law.youth"))
         if c.claimed("vacation"):
             laws.append(name("law.vacation"))
         if c.claimed("severance"):
@@ -121,8 +129,12 @@ class FrameworkSections:
         # 2. overtime and the weekly rest
         short, rest, rest_ot = self._fw_shift_flags()
         if c.claimed("overtime"):
-            short_key = _by_industry("overtime.short_day", ind) or "overtime.short_day.general"
-            out.append(claim_text("overtime.day", short_day=claim_text(short_key) if short else ""))
+            youth, adult = self._fw_youth_shifts()
+            if adult or not youth:
+                short_key = _by_industry("overtime.short_day", ind) or "overtime.short_day.general"
+                out.append(claim_text("overtime.day", short_day=claim_text(short_key) if short else ""))
+            if youth:
+                out.append(claim_text("overtime.youth"))
             if rest:
                 out.append(claim_text("overtime.rest",
                                       rest_overtime=claim_text("overtime.rest_overtime") if rest_ot else ""))

@@ -1,6 +1,6 @@
 """Stage 6: Weekly Overtime Detection.
 
-Detects weekly OT when sum of regular hours > 42.
+Detects weekly OT when sum of regular hours > 42 (40 for a worker under 18).
 Attributes weekly OT to shifts chronologically.
 Applies unified tier assignment per shift.
 """
@@ -57,54 +57,23 @@ def detect_weekly_ot(
         if week:
             week.total_regular_hours = total_regular
 
-        if total_regular <= config.weekly_cap:
-            # No weekly OT
-            if week:
-                week.weekly_ot_hours = Decimal("0")
-            for shift in week_shifts:
-                shift.weekly_ot_hours = Decimal("0")
-            continue
-
-        # Weekly OT = excess over cap
-        weekly_ot_total = total_regular - config.weekly_cap
+        # Attribute to shifts chronologically: once the week's regular hours reach the cap, the
+        # rest are weekly OT. The cap is the one of the shift's day (40 before the 18th
+        # birthday, SKILL §Under 18), so in the birthday's week it can rise from 40 to 42.
+        kept_regular = Decimal("0")
+        weekly_ot_total = Decimal("0")
+        for shift in week_shifts:
+            cap = config.on(shift.assigned_day).weekly_cap
+            regular = min(shift.regular_hours, max(cap - kept_regular, Decimal("0")))
+            shift.weekly_ot_hours = shift.regular_hours - regular
+            shift.regular_hours = regular
+            kept_regular += regular
+            weekly_ot_total += shift.weekly_ot_hours
         if week:
             week.weekly_ot_hours = weekly_ot_total
-
-        # Attribute to shifts chronologically
-        # Walk through shifts accumulating regular hours
-        accumulated_regular = Decimal("0")
-        remaining_ot = weekly_ot_total
-
-        for shift in week_shifts:
-            if remaining_ot <= 0:
-                shift.weekly_ot_hours = Decimal("0")
-                continue
-
-            prev_accumulated = accumulated_regular
-            accumulated_regular += shift.regular_hours
-
-            if accumulated_regular <= config.weekly_cap:
-                # Haven't crossed threshold yet
-                shift.weekly_ot_hours = Decimal("0")
-            else:
-                # This is a crossover shift or beyond
-                if prev_accumulated >= config.weekly_cap:
-                    # Already past threshold - all regular becomes weekly OT
-                    ot_from_this_shift = min(shift.regular_hours, remaining_ot)
-                else:
-                    # Crossover shift
-                    # How much regular reaches exactly 42?
-                    regular_to_cap = config.weekly_cap - prev_accumulated
-                    # Rest becomes weekly OT
-                    ot_from_this_shift = min(
-                        shift.regular_hours - regular_to_cap,
-                        remaining_ot
-                    )
-
-                shift.weekly_ot_hours = ot_from_this_shift
-                # Reduce regular_hours by weekly OT amount
-                shift.regular_hours -= ot_from_this_shift
-                remaining_ot -= ot_from_this_shift
+            week.weekly_threshold = config.on(week_shifts[-1].assigned_day).weekly_cap
+        if weekly_ot_total == 0:
+            continue
 
         # Now apply unified tier assignment per shift
         # Total OT = daily_ot + weekly_ot
