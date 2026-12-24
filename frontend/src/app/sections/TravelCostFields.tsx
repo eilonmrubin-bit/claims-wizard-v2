@@ -1,5 +1,6 @@
-import { Input, InputNumber } from 'antd';
+import { InputNumber } from 'antd';
 import Field from '../../components/Field';
+import { DraftTextArea } from '../../components/DraftText';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import type { EditorSectionProps } from '../types';
@@ -23,9 +24,9 @@ export default function TravelCostFields({ formData, updateField }: Pick<EditorS
         />
       </Field>
       <Field label={<HelpLabel text="מסלול הנסיעה" help={fieldHelp.travelRoute} />} style={{ marginBottom: 12 }}>
-        <Input.TextArea
+        <DraftTextArea
           value={formData.travel_route ?? ''}
-          onChange={(e) => updateField('travel_route', e.target.value)}
+          onText={(v) => updateField('travel_route', v)}
           autoSize={{ minRows: 2, maxRows: 6 }}
           placeholder="קטעי הדרך ועלות כל קטע"
           className="bidi-auto"

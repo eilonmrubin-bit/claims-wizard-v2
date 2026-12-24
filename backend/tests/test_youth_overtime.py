@@ -74,13 +74,11 @@ def test_the_weekly_cap_in_the_birthday_week():
 
 # --- the claim and the affidavit (24.12.2026): חוק שעות עבודה ומנוחה does not apply under 18
 def _documents(birth_date: str) -> tuple[str, str]:
-    import io
-
-    from docx import Document
     from fastapi.testclient import TestClient
 
     from app.main import app
     from tests.qa_cases import _period_case
+    from tests.test_affidavit import _lines
 
     client = TestClient(app)
     c = _period_case("2022-03-01", "2023-12-31", wage=45, wage_type="hourly")
@@ -92,7 +90,7 @@ def _documents(birth_date: str) -> tuple[str, str]:
     for path, body in (("claim", {}), ("affidavit", {"options": {"language": "arabic"}})):
         r = client.post(f"/export/{path}", json={"ssot": ssot, **body})
         assert r.status_code == 200, r.text
-        out.append("\n".join(p.text for p in Document(io.BytesIO(r.content)).paragraphs))
+        out.append("\n".join(_lines(r.content)))
     return out[0], out[1]
 
 
