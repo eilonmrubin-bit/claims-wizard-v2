@@ -274,8 +274,8 @@ SSOT.input {
     collected_at: string?                // ISO 8601
     evidence: List<{ topic, description, file_name, covers_from: date?, covers_to: date? }>
     unproven_claims: List<{ topic, claim, reason }>
-    flags: List<{ severity: "red" | "yellow", type: string, text: string }>
-                                         // red = חוסם תביעה, yellow = לברר עם הלקוח
+    flags: List<{ severity: "red" | "yellow", type: string, text: string, handled: bool? }>
+                                         // red = חוסם תביעה, yellow = לברר עם הלקוח. handled = המשתמש סימן "טופל" (רק בלקוח משאלון)
     transcript_he_url: string?
     questionnaire: { data, seen, file, imported_at, updated_at?, answered? }?
                                          // צילום השאלון שנקלט, לתצוגה ליד הטופס ולעדכון. answered = תשובות שהמשתמש הזין בדף "שאלון קליטה" (intake-questionnaire/SKILL.md)

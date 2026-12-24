@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { hasQuestionnaire, openRedFlags, readIntake, redFlagCount, topicLabel } from './intake';
+import { hasQuestionnaire, openRedFlags, openYellowFlags, readIntake, redFlagCount, topicLabel, withFlagHandled } from './intake';
+import { openFlagsText, openQuestionnaireFlags } from '../../results/openQuestionnaire';
+import type { SSOTInput, WorkPattern } from '../../types';
 
 // The example from the intake bot's request
 const SAMPLE = {
@@ -55,5 +57,29 @@ describe('questionnaire client', () => {
   it('a blocking flag stops counting once the form has the detail', () => {
     expect(openRedFlags({ intake })).toBe(1);
     expect(openRedFlags({ intake, defendant_details: { id_number: '510000000' } })).toBe(0);
+  });
+});
+
+describe('flags of the questionnaire (user, 24.12.2026)', () => {
+  const intake = {
+    questionnaire: { data: {} },
+    flags: [{ severity: 'red', type: 'hours_periods', text: 'h' }, { severity: 'yellow', type: 'q', text: 'a' }, { severity: 'yellow', type: 'q', text: 'b' }],
+  };
+  it('a yellow flag is open until it is marked as handled, and can be opened again', () => {
+    expect(openYellowFlags(intake)).toBe(2);
+    const done = withFlagHandled(intake, { type: 'q', text: 'a' }, true);
+    expect(openYellowFlags(done)).toBe(1);
+    expect(withFlagHandled(done, { type: 'q', text: 'a' }, false)).toEqual(intake);
+    expect(openYellowFlags({ ...intake, questionnaire: undefined })).toBe(0);
+  });
+  it('the blocked hours are settled once every pattern has work days', () => {
+    const wp = (work_days: number[]) => [{ id: 'wp1', start: '', end: '', pattern_type: 'weekly_simple', work_days }] as unknown as WorkPattern[];
+    expect(openRedFlags({ intake, work_patterns: wp([]) })).toBe(1);
+    expect(openRedFlags({ intake, work_patterns: wp([0, 1]) })).toBe(0);
+  });
+  it('the warning before a document counts what is open', () => {
+    expect(openQuestionnaireFlags({ intake } as unknown as SSOTInput)).toBe(3);
+    expect(openQuestionnaireFlags(undefined)).toBe(0);
+    expect(openFlagsText(1)).toContain('אזהרה אחת');
   });
 });
