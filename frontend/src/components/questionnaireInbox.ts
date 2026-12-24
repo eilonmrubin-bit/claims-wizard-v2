@@ -52,7 +52,7 @@ export interface AnswerInputSpec {
 
 /** where the questionnaire of an open client stands (backend app/questionnaire_status.py) */
 export interface CaseStatus {
-  state: 'complete' | 'waiting' | 'handover' | 'asleep';
+  state: 'complete' | 'review' | 'waiting' | 'handover' | 'asleep';
   /** days since the questionnaire was last saved; null when the file has no date */
   waiting_days: number | null;
   stale: boolean;
@@ -63,6 +63,10 @@ export interface CaseStatus {
   from_folder: boolean;
   /** question = the question id in questionnaire_format.json */
   items: { kind: 'blocking' | 'missing' | 'bad_answer'; question: string; text: string; input: AnswerInputSpec | null }[];
+  /** yellow flags not marked as handled yet */
+  open_flags: number;
+  /** details that are not in the form as the questionnaire filled them; section = form section key */
+  differences: { label: string; questionnaire: string; form: string; section: string }[];
 }
 
 export interface Change { id: string; q: string; old: string; new: string; added: boolean }

@@ -126,6 +126,16 @@ def fmt_d(x: date | None) -> str:
     return x.strftime("%d.%m.%Y") if x else ""
 
 
+# Only when the claim period has shifts before the 18th birthday
+OT_YOUTH_LINE = ("עד שמלאו לעובד 18 שנה: שעות נוספות הן השעות שמעבר ל-8 שעות ביום, ל-7 שעות בערב מנוחה או ערב חג "
+                 "ול-40 שעות בשבוע, לפי סעיף 20 לחוק עבודת הנוער, התשי\"ג-1953.")
+
+
+def is_youth_shift(sh: dict) -> bool:
+    """A shift before the worker's 18th birthday (overtime/SKILL.md §Under 18)."""
+    return "under 18" in str(sh.get("threshold_reason") or "")
+
+
 def shift_month(sh: dict) -> tuple[int, int]:
     """The month a shift is counted in (Shift.month); a file saved before the field: its assigned day's."""
     if sh.get("assigned_month"):

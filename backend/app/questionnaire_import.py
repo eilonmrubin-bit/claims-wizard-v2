@@ -17,6 +17,7 @@ from typing import Any
 from . import __version__
 from .new_client import right_toggles
 from .questionnaire_format import check_answers, read_questionnaire
+from .questionnaire_periods import hours_answers, lodging_input, spans, split_employment
 
 SOURCE = "questionnaire"
 
@@ -148,6 +149,39 @@ def _time(a: dict, key: str) -> str | None:
     return f"{int(m.group(1)):02d}:{m.group(2)}:00"
 
 
+def _overnight(start: str | None, end: str | None) -> bool:
+    return bool(start and end and end <= start)
+
+
+def _weekly_pattern(a: dict, n: int, s: str, e: str) -> tuple[dict[str, Any], tuple[str, list[int]] | None] | None:
+    """(one weekly pattern from the hours answers, the long days in it); None when an answer is missing."""
+    days = sorted({d for d in a.get("work_days") or [] if isinstance(d, int) and 0 <= d <= 6})
+    start_t, end_t = _time(a, "start_time"), _time(a, "end_time")
+    if not (days and start_t and end_t):
+        return None
+    brk, fri_brk = _number(a, "break_minutes"), _number(a, "friday_break_minutes")
+
+    def shift(st: str, en: str, minutes: float | None = brk) -> dict:
+        sh: dict[str, Any] = {"start_time": st, "end_time": en}
+        if minutes:
+            sh["break_minutes"] = int(minutes)
+        return sh
+
+    fri_start, fri_end = _time(a, "friday_start"), _time(a, "friday_end")
+    per_day = {}
+    for d in days:
+        if d == 5 and a.get("friday_different") is True and fri_start and fri_end:
+            per_day[str(d)] = {"shifts": [shift(fri_start, fri_end, fri_brk if fri_brk is not None else brk)]}
+        else:
+            per_day[str(d)] = {"shifts": [shift(start_t, end_t)]}
+    long_days = _long_days(a, per_day, end_t, shift, start_t)
+    return {
+        "id": f"wp{n}", "start": s, "end": e, "pattern_type": "weekly_simple", "work_days": days,
+        "default_shifts": [{"start_time": start_t, "end_time": end_t}],
+        "default_breaks": [], "per_day": per_day, "input_mode": "time_range",
+    }, long_days
+
+
 def _collected_on(data: dict) -> date:
     try:
         return datetime.fromisoformat(str(data.get("at", "")).replace("Z", "+00:00")).date()
@@ -231,8 +265,9 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
     end = _month(a, "end_month", last_day=True)
     if a.get("still_working") is True:
         end = collected_on
-    if a.get("long_break") is True:
-        flag("הייתה הפסקה של יותר מחודש. לפצל את תקופת העבודה לפי הפרטים בהערות.")
+    breaks = a.get("work_breaks") or []
+    if a.get("long_break") is True and not breaks:
+        flag("הייתה הפסקה של יותר מחודש. לפצל את תקופת העבודה לפי הפרטים בהערות.", kind="work_breaks")
 
     hours_full_version: str | None = None
     periods: list[dict] = []
@@ -240,63 +275,76 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
     tiers: list[dict] = []
     if start and end and start <= end:
         s, e = start.isoformat(), end.isoformat()
-        periods.append({"id": "ep1", "start": s, "end": e})
+        periods = split_employment(start, end, breaks)
+        if not periods:
+            flag("לפי השאלון לא הייתה עבודה באף חודש בתקופה. לבדוק את תקופת העבודה ואת ההפסקות.")
 
-        # --- hours: one weekly pattern for the whole period ---
-        days = [d for d in a.get("work_days") or [] if isinstance(d, int) and 0 <= d <= 6]
-        start_t, end_t = _time(a, "start_time"), _time(a, "end_time")
-        brk = _number(a, "break_minutes")
-        fri_brk = _number(a, "friday_break_minutes")
-        if days and start_t and end_t:
-            def shift(st: str, en: str, minutes: float | None = brk) -> dict:
-                sh: dict[str, Any] = {"start_time": st, "end_time": en}
-                if minutes:
-                    sh["break_minutes"] = int(minutes)
-                return sh
-
-            fri_start, fri_end = _time(a, "friday_start"), _time(a, "friday_end")
-            per_day = {}
-            for d in sorted(set(days)):
-                if d == 5 and a.get("friday_different") is True and fri_start and fri_end:
-                    per_day[str(d)] = {"shifts": [shift(fri_start, fri_end, fri_brk if fri_brk is not None else brk)]}
-                else:
-                    per_day[str(d)] = {"shifts": [shift(start_t, end_t)]}
-            long_days = _long_days(a, per_day, end_t, shift, start_t)
-            if long_days:
-                hours_full_version, chosen = long_days
-                flag("לגרסת הלקוח, " + hours_full_version + ". הוזן הצד הנמוך: "
-                     f"{len(chosen)} ימים בשבוע ({', '.join(DAY_HE[d] for d in chosen)}) עד השעה "
-                     f"{_time(a, 'long_end_from')[:5]}. לבדוק ולשנות לפי שיקול דעתך.")
-            patterns.append({
-                "id": "wp1", "start": s, "end": e, "pattern_type": "weekly_simple",
-                "work_days": sorted(set(days)),
-                "default_shifts": [{"start_time": start_t, "end_time": end_t}],
-                "default_breaks": [], "per_day": per_day, "input_mode": "time_range",
-            })
+        # --- hours: a pattern for each period, or one for the whole employment when nothing changed ---
+        if a.get("hours_periods"):
+            rows, outside = spans(a["hours_periods"], start, end)
+            for n, (row, r_start, r_end) in enumerate(rows, 1):
+                pattern, _ = _weekly_pattern(hours_answers(row), n, r_start, r_end)
+                patterns.append(pattern)
+            if outside:
+                flag("בטבלת השעות יש תקופה שמחוץ לתקופת העבודה, והיא לא הוזנה. לבדוק את התאריכים.")
+            if _text(a, "hours_changed_details"):
+                flag("דפוסי העבודה הוזנו לפי הטבלה, ובהערות יש פירוט נוסף על שינוי השעות. לבדוק שהכול הוזן.")
+        elif a.get("hours_changed") is True:
+            # The hours of one period are never spread over the others (user, 24.12.2026): the pattern
+            # stays empty, and required_inputs.py stops the calculation until the hours are entered
+            patterns.append({"id": "wp1", "start": s, "end": e, "pattern_type": "weekly_simple", "work_days": [],
+                             "default_shifts": [], "default_breaks": [], "per_day": {}, "input_mode": "time_range"})
+            flag("הימים או השעות השתנו במהלך התקופה, ואין בשאלון פירוט לפי תקופות. השעות לא הוזנו, ולא יהיה חישוב "
+                 "עד שיוזן דפוס עבודה לכל תקופה, לפי הפרטים בהערות.", "red", "hours_periods")
         else:
-            flag("חסרים ימי העבודה או שעות היום הרגיל.")
-        if a.get("hours_changed") is True:
-            flag("הימים או השעות השתנו במהלך התקופה. לפצל את דפוס העבודה לפי הפרטים בהערות.")
+            weekly = _weekly_pattern(a, 1, s, e)
+            if weekly:
+                pattern, long_days = weekly
+                patterns.append(pattern)
+                if long_days:
+                    hours_full_version, chosen = long_days
+                    flag("לגרסת הלקוח, " + hours_full_version + ". הוזן הצד הנמוך: "
+                         f"{len(chosen)} ימים בשבוע ({', '.join(DAY_HE[d] for d in chosen)}) עד השעה "
+                         f"{_time(a, 'long_end_from')[:5]}. לבדוק ולשנות לפי שיקול דעתך.")
+                elif a.get("long_days") is True:
+                    flag("הלקוח מסר שהיו ימים ארוכים מהרגיל, אבל מספר הימים או שעת הסיום חסרים או לא מתאימים לשעות "
+                         "הרגילות. הימים הארוכים לא הוזנו. לברר ולהזין בדפוס העבודה.")
+            else:
+                flag("חסרים ימי העבודה או שעות היום הרגיל.")
+        if a.get("long_days") is True and (a.get("hours_periods") or a.get("hours_changed") is True):
+            flag("הלקוח מסר שהיו גם ימים ארוכים מהרגיל. הם לא הוזנו, כי השעות השתנו בין תקופות. להזין בדפוס המתאים.")
         if a.get("nights") is True:
             n = _number(a, "nights_per_month")
-            flag(f"עבד גם בלילות ({_amount(n)} לילות בחודש בערך). להוסיף משמרות לילה לדפוס." if n
-                 else "עבד גם בלילות. להוסיף משמרות לילה לדפוס.")
+            count = f" ({_amount(n)} לילות בחודש בערך)" if n else ""
+            entered = [sh for p in patterns for d in p["per_day"].values() for sh in d["shifts"]]
+            if any(_overnight(sh["start_time"], sh["end_time"]) for sh in entered):
+                flag(f"עבד בלילות{count}, ובשעות שהוזנו כבר יש משמרת לילה. לבדוק שכל הלילות הוזנו, ולא להוסיף אותם פעמיים.")
+            elif not entered:
+                flag(f"עבד בלילות{count}. לכלול אותם כשמזינים את דפוסי העבודה.")
+            else:
+                flag(f"עבד גם בלילות{count}. להוסיף משמרות לילה לדפוס.")
 
-        # --- salary: one tier; changes are in the notes ---
-        amount = _number(a, "salary_amount")
-        stype = a.get("salary_type")
-        if amount and amount > 0 and stype in SALARY_TYPES:
-            tier: dict[str, Any] = {
-                "id": "st1", "start": s, "end": e, "amount": _amount(amount),
-                "type": stype, "net_or_gross": "net",
-            }
-            if stype in ("daily", "monthly") and a.get("long_day_paid") in ("same", "extra"):
-                tier["is_global"] = a["long_day_paid"] == "same"
-            tiers.append(tier)
+        # --- salary: a tier for each period; without a table, one tier and the changes are in the notes ---
+        if a.get("salary_periods"):
+            rows, outside = spans(a["salary_periods"], start, end)
+            tiers = [{"id": f"st{n}", "start": r_start, "end": r_end, "amount": _amount(row["amount"]),
+                      "type": row["type"], "net_or_gross": "net"} for n, (row, r_start, r_end) in enumerate(rows, 1)]
+            if outside:
+                flag("בטבלת השכר יש תקופה שמחוץ לתקופת העבודה, והיא לא הוזנה. לבדוק את התאריכים.")
         else:
-            flag("חסרים סוג השכר או הסכום.")
-        if a.get("salary_changed") is True:
-            flag("השכר השתנה במהלך התקופה. להוסיף מדרגות שכר לפי הפרטים בהערות.")
+            amount = _number(a, "salary_amount")
+            stype = a.get("salary_type")
+            if amount and amount > 0 and stype in SALARY_TYPES:
+                tiers.append({"id": "st1", "start": s, "end": e, "amount": _amount(amount),
+                              "type": stype, "net_or_gross": "net"})
+            else:
+                flag("חסרים סוג השכר או הסכום.")
+            if a.get("salary_changed") is True:
+                flag("השכר השתנה במהלך התקופה. להוסיף מדרגות שכר לפי הפרטים בהערות.")
+        if a.get("long_day_paid") == "same" and any(t["type"] in ("daily", "monthly") for t in tiers):
+            # Whether the pay is global is the lawyer's decision (user, 24.12.2026)
+            flag("הלקוח מסר שקיבל אותו סכום גם ביום ארוך. השכר לא סומן כגלובלי. אם הוא גלובלי, לסמן זאת במדרגת השכר: "
+                 "הסימון משנה מאוד את סכום השעות הנוספות.")
     else:
         flag("חסרים תאריך התחלה או תאריך סיום, או שהם לא תקינים.", "red", "employment_period")
 
@@ -304,6 +352,7 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
     termination = None if a.get("still_working") is True else END_REASONS.get(a.get("end_reason"))
     if a.get("still_working") is not True and not termination:
         flag("לא ידוע איך הסתיימה העבודה.")
+    lodging: dict[str, Any] | None = None
     claim: dict[str, Any] = {
         **({"hours_full_version": hours_full_version} if hours_full_version else {}),
         "plaintiff_gender": "female" if a.get("gender") == "female" else "male",
@@ -361,7 +410,9 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
         if a.get("lodging_place") in LODGING_PLACES:
             claim["lodging_place"] = a["lodging_place"]
         freq = FREQUENCY_HE.get(a.get("return_frequency"), "")
-        flag(f"לן מחוץ לביתו{f' וחזר הביתה {freq}' if freq else ''}. להזין את תקופות הלינה בסעיף הלינה.")
+        lodging = lodging_input(a.get("return_frequency"), _number(a, "lodging_nights"), periods)
+        if not lodging:
+            flag(f"לן מחוץ לביתו{f' וחזר הביתה {freq}' if freq else ''}. להזין את תקופות הלינה בסעיף הלינה.")
     cost = _number(a, "travel_cost")
     if cost:
         claim["home_travel_cost"] = _amount(cost)
@@ -414,6 +465,7 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
         "deductions_input": deductions,
         "right_specific_inputs": specific,
         "claim_document": claim,
+        **({"lodging_input": lodging} if lodging else {}),
         "intake": {"source": SOURCE, "collected_at": data.get("at"), "evidence": [], "unproven_claims": [], "flags": flags},
     }
     return result

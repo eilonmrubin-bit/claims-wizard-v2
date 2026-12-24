@@ -20,11 +20,12 @@ describe('holiday settings', () => {
 // User decision 21.12.2026: the settings seed a new client; the amounts then belong to the client
 describe('new-client defaults', () => {
   it('a new client gets the settings, saved in the client', () => {
-    const fresh = createEmptyInput({ netToGross: 'fixed_12', noticeLaw: 7500 });
+    const fresh = createEmptyInput({ netToGross: 'fixed_12', noticeLaw: 7500, workedHolidays: ['yom_kippur'] });
     expect(fresh.personal_details.net_to_gross_method).toBe('fixed_12');
     expect(fresh.claim_document?.manual_items?.notice_law).toBe(7500);
     // user, 24.12.2026: claimed unless a contract or a notice was given
     expect(fresh.claim_document?.no_employment_notice).toBe(true);
+    expect(fresh.worked_holidays).toEqual(['yom_kippur']);
   });
 
   it('opening a saved client never adds this computer\'s settings', () => {

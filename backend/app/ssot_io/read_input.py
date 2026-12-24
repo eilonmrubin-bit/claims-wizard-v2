@@ -13,6 +13,7 @@ from ..ssot import (
     District,
     EmploymentPeriod,
     HolidayEveWork,
+    HolidayWorkException,
     LodgingInput,
     LodgingPeriod,
     NetOrGross,
@@ -302,6 +303,11 @@ def read_ssot_input(data: dict[str, Any]) -> SSOTInput:
         industry=data.get("industry", "general"),
         filing_date=parse_date(data.get("filing_date") or None),
         worked_on_holidays=bool(data.get("worked_on_holidays", False)),
+        worked_holidays=(data["worked_holidays"] if isinstance(data.get("worked_holidays"), list) else None),
+        worked_holiday_exceptions=[
+            HolidayWorkException(year=int(x["year"]), holiday_id=x["holiday_id"], worked=bool(x["worked"]))
+            for x in (data.get("worked_holiday_exceptions") or [])
+        ],
         holiday_eve_work=HolidayEveWork(data.get("holiday_eve_work") or "as_eve_of_rest"),
         termination_reason=TerminationReason(data["termination_reason"]) if data.get("termination_reason") else None,
         seniority_input=SeniorityInput(

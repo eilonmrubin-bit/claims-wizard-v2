@@ -1494,6 +1494,7 @@ class Builder(PeriodSections, FrameworkSections):
             fill(tr, "מקור נורמטיבי",
                  "צו ההרחבה בענף הניקיון (שכר מינימום ענפי, סעיף 5)" if source == "cleaning"
                  else f"צו ההרחבה בענף הבנייה (שכר תעריפי, דרגה {g['grade']})" if source == "tariff"
+                 else WF.YOUTH_MINIMUM_SOURCE if source == "youth"
                  else "חוק שכר מינימום, התשמ\"ז-1987")
             table.insert(idx + k, tr)
         table.remove(proto)

@@ -29,7 +29,7 @@ def derivation(g: dict, net_month: Decimal, gross_month: Decimal, seg: dict | No
     L, H = seg["low"], seg["high"]
     th = _d(g.get("ni_threshold"))
     p = _d(g.get("employee_pension_rate"))
-    resident = str(g.get("residency")) == "resident"
+    resident = str(g.get("residency")) == "resident" and not g.get("ni_minor")  # health tax is deducted
     brackets = [{k: (None if v is None else _d(v)) for k, v in b.items()} for b in g.get("brackets") or []]
     lower, top = brackets[:-1], brackets[-1]
     top_rate = top["rate"]

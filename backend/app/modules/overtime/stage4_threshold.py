@@ -148,7 +148,9 @@ def resolve_thresholds(
     else:
         shabbat_times = {}
 
+    adult_config = config
     for shift in shifts:
+        config = adult_config.on(shift.assigned_day)
         week = week_lookup.get(shift.assigned_week)
         if not week:
             # Shouldn't happen, but default to 5-day threshold
@@ -167,7 +169,8 @@ def resolve_thresholds(
         # Check exceptions (both reduce to 7.0; an industry order can lower the night one)
         is_eve = (is_eve_of_rest(shift, rest_day, district, shabbat_times)
                   or _starts_on_holiday_eve(shift.start, holiday_entries))
-        is_night = is_night_shift(shift, config)
+        # The night threshold counts only where it shortens the day (not for a minor: §Under 18)
+        is_night = config.threshold_night < threshold and is_night_shift(shift, config)
 
         if is_eve and is_night:
             # Both reduce the day; an industry night threshold below 7 (halls: 6) wins
@@ -179,6 +182,9 @@ def resolve_thresholds(
         elif is_night:
             threshold = config.threshold_night
             reason = "night shift"
+
+        if config is not adult_config:
+            reason += " + under 18"
 
         shift.threshold = threshold
         shift.threshold_reason = reason

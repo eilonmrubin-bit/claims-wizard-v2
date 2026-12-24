@@ -13,7 +13,7 @@ import {
 } from '@ant-design/icons';
 import type { ShiftData, WeekData } from '../types';
 import { countText, formatCurrency, formatDate, formatHours, formatMonth, formatNumber } from '../format';
-import { formatTime, formatDateTime, getClaimLabel, getTierColor, dayOfWeekFromDate, thresholdReasonText, restText, shiftDay, shiftMonthKey } from './helpers';
+import { formatTime, formatDateTime, getClaimLabel, getTierColor, dayOfWeekFromDate, thresholdReasonText, isYouthShift, restText, shiftDay, shiftMonthKey } from './helpers';
 import { usePresentation } from '../presentationContext';
 import type { OtHoursData } from '../presentationTypes';
 
@@ -106,8 +106,11 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
       </Row>
 
       {/* Why: a named eve of rest lowers the threshold; a holiday is priced as the rest day */}
-      {(shift.eve_name || shift.rest_name) && (
+      {(shift.eve_name || shift.rest_name || isYouthShift(shift)) && (
         <div style={{ marginTop: 6, color: 'var(--c-text-2)' }}>
+          {isYouthShift(shift) && !shift.eve_name && (
+            <div>טרם מלאו לעובד 18 שנה, ולכן הסף הוא {shift.threshold} שעות ביום ו-40 שעות בשבוע, לפי חוק עבודת הנוער.</div>
+          )}
           {shift.eve_name && <div>{shift.eve_name}: ערב מנוחה, ולכן הסף הוא {shift.threshold} שעות.</div>}
           {shift.rest_name && (
             <div>
@@ -210,6 +213,7 @@ const WeekCollapseContent: React.FC<{
           <CalendarOutlined />
           <span style={{ fontWeight: 500 }}>{dayOfWeek}</span>
           <span className="ltr-number">{formatDate(date)}</span>
+          {dayShifts.some(isYouthShift) && <Tag color="gold">מתחת לגיל 18</Tag>}
           {[...new Set(dayShifts.flatMap((sh) => [sh.rest_name, sh.eve_name]).filter(Boolean))].map((name) => (
             <Tag key={name} color="gold">{name}</Tag>
           ))}
@@ -242,7 +246,7 @@ const WeekCollapseContent: React.FC<{
             </div>
             <div>
               השעות הנוספות השבועיות נספרות על השבוע כולו: {week.distinct_work_days} ימי עבודה (שבוע של {week.week_type} ימים),
-              {' '}{formatHours(week.total_regular_hours)} שעות רגילות ו-{formatHours(week.weekly_ot_hours)} שעות נוספות שבועיות.
+              {' '}{formatHours(week.total_regular_hours)} שעות רגילות ו-{formatHours(week.weekly_ot_hours)} שעות נוספות שבועיות (מעל {week.weekly_threshold} שעות).
             </div>
           </div>
         )}
@@ -264,7 +268,7 @@ const WeekCollapseContent: React.FC<{
             <div>{formatHours(week.total_regular_hours)}</div>
           </Col>
           <Col span={6}>
-            <Text type="secondary">שעות נוספות שבועיות: </Text>
+            <Text type="secondary">שעות נוספות שבועיות (מעל {week.weekly_threshold}): </Text>
             <div style={{ color: week.weekly_ot_hours > 0 ? 'var(--c-accent)' : undefined }}>
               {formatHours(week.weekly_ot_hours)}
             </div>

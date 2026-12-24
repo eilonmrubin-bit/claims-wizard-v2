@@ -5,6 +5,7 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { DEFAULT_FONT } from './fonts';
 import type { UiFont } from './fonts';
+import type { HolidayId } from './types';
 
 export interface Preferences {
   theme: 'light' | 'dark' | 'system';
@@ -33,6 +34,8 @@ export interface Preferences {
   notice_law_default: number;
   /** New clients: how a net wage is grossed up (each client can change it in the form) */
   net_to_gross_default: 'brackets' | 'fixed_12';
+  /** New clients: the holidays the worker worked on (each client can change them in the form) */
+  worked_holidays_default: HolidayId[];
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -53,6 +56,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   show_dev_tools: false,
   notice_law_default: 15000,
   net_to_gross_default: 'brackets',
+  worked_holidays_default: [],
 };
 
 const CACHE_KEY = 'claims-wizard-preferences';
@@ -72,9 +76,9 @@ export function cachedPreferences(): Preferences {
 }
 
 /** What a new client starts with (helpers.createEmptyInput): written into the client, then its own. */
-export function newClientDefaults(): { netToGross: Preferences['net_to_gross_default']; noticeLaw: number } {
+export function newClientDefaults(): { netToGross: Preferences['net_to_gross_default']; noticeLaw: number; workedHolidays: HolidayId[] } {
   const p = cachedPreferences();
-  return { netToGross: p.net_to_gross_default, noticeLaw: p.notice_law_default };
+  return { netToGross: p.net_to_gross_default, noticeLaw: p.notice_law_default, workedHolidays: p.worked_holidays_default };
 }
 
 export function cache(p: Preferences) {

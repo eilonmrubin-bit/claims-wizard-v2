@@ -3,10 +3,12 @@
  * Display only: nothing here changes the form or the calculation.
  */
 import type { ReactNode } from 'react';
+import { Checkbox } from 'antd';
 import { HelpLabel } from '../../components/Help';
 import { sectionHelp } from '../../helpTexts';
 import { formatDate } from '../../results/format';
 import { readIntake, SOURCE_LABELS, topicLabel } from './intake';
+import type { IntakeFlag } from './intake';
 
 const box = (bg: string, border: string) => ({
   background: bg, borderInlineStart: `4px solid ${border}`, borderRadius: 4, padding: '8px 12px', marginBottom: 8,
@@ -24,10 +26,12 @@ function Section({ title, empty, children }: { title: string; empty: string; chi
 const Topic = ({ topic }: { topic?: string }) =>
   topic ? <b>{topicLabel(topic)}: </b> : null;
 
-export default function IntakeTab({ intake, status }: {
+export default function IntakeTab({ intake, status, onHandled }: {
   intake: unknown;
   /** The questionnaire status panel, for a client opened from the questionnaire */
   status?: ReactNode;
+  /** Marks a yellow flag as handled (a client opened from the questionnaire) */
+  onHandled?: (flag: IntakeFlag, handled: boolean) => void;
 }) {
   const data = readIntake(intake);
   if (!data) return null;
@@ -53,9 +57,12 @@ export default function IntakeTab({ intake, status }: {
           const red = f.severity === 'red';
           const yellow = f.severity === 'yellow';
           return (
-            <div key={i} style={red ? box('var(--c-danger-bg)', 'var(--c-danger)') : yellow ? box('var(--c-warn-bg)', 'var(--c-warn)') : box('var(--c-surface)', 'var(--c-border)')}>
+            <div key={i} style={red ? box('var(--c-danger-bg)', 'var(--c-danger)') : yellow && !f.handled ? box('var(--c-warn-bg)', 'var(--c-warn)') : box('var(--c-surface)', 'var(--c-border)')}>
               <b>{red ? 'חוסם תביעה' : yellow ? 'לברר עם הלקוח' : 'לתשומת לב'}: </b>
               {f.text ?? f.type}
+              {yellow && status && (
+                <div><Checkbox checked={!!f.handled} disabled={!onHandled} onChange={(e) => onHandled?.(f, e.target.checked)}>טופל</Checkbox></div>
+              )}
             </div>
           );
         })}

@@ -45,7 +45,7 @@ from .modules.aggregator import run_aggregator
 from .modules.salary_conversion import process_period_month_record
 from .modules.net_to_gross import status_credit_points
 from .modules.job_scope import run_job_scope, compute_pattern_scopes
-from .utils.age import worker_birthday
+from .utils.age import date_of_age, worker_birthday
 from .utils.employment_breaks import is_near_year, reset_dates
 from .modules.seniority import (
     apply_employer_seniority_resets,
@@ -53,7 +53,7 @@ from .modules.seniority import (
     compute_seniority_method_b,
     SeniorityMethod,
 )
-from .modules.holidays import calculate_all_years, get_industry_rules, add_temp_worker_pay
+from .modules.holidays import add_temp_worker_pay, calculate_all_years, get_industry_rules, is_worked_holiday
 from .utils.pmr_weights import compute_pmr_weights
 from .modules.limitation import (
     filter_period_by_window,
@@ -135,7 +135,7 @@ def _pension_eligibility(ssot: SSOT) -> PensionEligibility:
     )
 
 
-def _ot_config_from_settings(industry: str | None = None) -> OTConfig:
+def _ot_config_from_settings(industry: str | None = None, birthday: date | None = None) -> OTConfig:
     """Build the OT config from settings.json (ot_config section).
 
     An industry order can change a threshold (ot_config.industry_overrides,
@@ -151,9 +151,14 @@ def _ot_config_from_settings(industry: str | None = None) -> OTConfig:
         threshold_night=cfg.threshold_night,
         tier1_max_hours=cfg.tier1_max_hours,
     )
-    if industry:
-        values.update(settings.ot_industry_overrides.get(industry, {}))
-    return OTConfig(**values)
+    order = settings.ot_industry_overrides.get(industry, {}) if industry else {}
+    adult = OTConfig(**{**values, **order})
+    if birthday is None or not settings.ot_youth_overrides:
+        return adult
+    # A worker under 18 (overtime/SKILL.md §Under 18); an order that shortens the day still applies
+    youth = {**values, **settings.ot_youth_overrides}
+    youth.update({k: min(v, youth[k]) for k, v in order.items()})
+    return dataclass_replace(adult, youth=OTConfig(**youth), adult_from=date_of_age(birthday, 18))
 
 # A split work day (two separate shifts on one date) gets travel twice (halls order §60)
 SPLIT_DAY_TRAVEL_INDUSTRIES = ("halls",)
@@ -172,8 +177,9 @@ def _actual_fare_used(travel: TravelData, static_data) -> bool:
         for m in travel.monthly_breakdown)
 
 
-def _remove_holidays_from_pattern(daily_records) -> list:
-    """Holidays that fall on a pattern work day are not worked.
+def _remove_holidays_from_pattern(daily_records, is_worked=None) -> list:
+    """Holidays that fall on a pattern work day are not worked, except those that
+    is_worked(holiday_id, year) names: a worked holiday keeps its shifts.
 
     The day keeps is_work_day (the weekly pattern, weaver/SKILL.md) but loses its shift
     templates, so no shift, overtime or travel day is created for it. Its net pattern hours
@@ -191,6 +197,7 @@ def _remove_holidays_from_pattern(daily_records) -> list:
     holiday_by_date = {
         h.gregorian_date: HOLIDAY_NAMES.get(h.holiday_id, h.holiday_id)
         for y in years for h in static_data.get_holiday_dates(y)
+        if is_worked is None or not is_worked(h.holiday_id, h.gregorian_date.year)
     }
     removed = []
     for dr in daily_records:
@@ -638,9 +645,13 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             _apply_holiday_eve_work(ssot.daily_records, ssot.input.holiday_eve_work, ssot.input.rest_day)
 
             # Step 1b: a holiday on a pattern work day is not worked, unless the worker worked
-            # on holidays (default no, user decision 12.12.2026)
-            if not ssot.input.worked_on_holidays:
-                ssot.pattern_holidays = _remove_holidays_from_pattern(ssot.daily_records)
+            # on it (default no, user decision 12.12.2026; by holiday and year, 24.12.2026)
+            inp = ssot.input
+            ssot.pattern_holidays = _remove_holidays_from_pattern(
+                ssot.daily_records,
+                lambda holiday_id, year: is_worked_holiday(
+                    holiday_id, year, inp.worked_on_holidays, inp.worked_holidays, inp.worked_holiday_exceptions),
+            )
 
         # Step 2: OT stages 1-7
         if ssot.daily_records:
@@ -648,7 +659,9 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 daily_records=ssot.daily_records,
                 rest_day=ssot.input.rest_day,
                 district=ssot.input.district,
-                config=_ot_config_from_settings(ssot.input.industry),
+                config=_ot_config_from_settings(ssot.input.industry, worker_birthday(
+                    ssot.input.personal_details.birth_year, ssot.input.personal_details.birth_date)
+                    if ssot.input.personal_details else None),
                 holiday_windows=get_holiday_windows(
                     min(dr.date for dr in ssot.daily_records),
                     max(dr.date for dr in ssot.daily_records),
@@ -806,6 +819,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             ep_lookup = {ep.id: ep for ep in ssot.effective_periods}
             ot_cfg = _ot_config_from_settings(ssot.input.industry)
 
+            birthday = worker_birthday(ssot.input.personal_details.birth_year, ssot.input.personal_details.birth_date)
             tariff_of = _construction_tariff_getter(ssot)
             cleaning_of = _cleaning_minimum_getter(ssot)
             for pmr in ssot.period_month_records:
@@ -838,7 +852,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                         include_employee_pension=with_pension,
                         credit_points=_credit_points_for(ssot, pmr.month[0]),
                         net_to_gross_method=ssot.input.personal_details.net_to_gross_method,
-                        birth_year=ssot.input.personal_details.birth_year or None,
+                        birthday=birthday,
                     )
                     pmr.salary_input_net_or_gross = ep.salary_net_or_gross  # as entered
 

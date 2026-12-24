@@ -20,7 +20,9 @@ from app.ssot import (
     NetOrGross,
 )
 DEFAULT_FULL_TIME_HOURS_BASE = Decimal("182")  # Statutory monthly hours (hourly ↔ monthly)
+from app.modules.youth_minimum import YOUTH_MONTHLY_HOURS, combine_month_parts, youth_month_parts
 from app.modules.net_to_gross import gross_up, monthly_net_basis, to_record
+from app.utils.age import under_18
 
 # Net → gross: the employee pension contribution is part of the gross-up
 # as if it were part of the wage, shown in the calculation (user decision 13.12.2026)
@@ -280,24 +282,6 @@ class SalaryConversionResult:
     minimum_source: str = "national"  # "youth" (under 18) / "tariff" / "cleaning" when an industry minimum was higher
 
 
-# Youth minimum wage (תקנות שכר מינימום (נוער עובד וחניכים), התשמ"ח-1987, §4-§6):
-# under 16 = 70%, 16 = 75%, 17 = 83% of the minimum; full time = 40 weekly hours.
-# Only the birth YEAR is known, so the birthday is taken as 1 January (the
-# worker-favourable reading: he reaches each higher rate as early as possible).
-YOUTH_MONTHLY_HOURS = Decimal("173")
-YOUTH_FACTORS = {15: Decimal("0.70"), 16: Decimal("0.75"), 17: Decimal("0.83")}
-
-
-def youth_factor_for(birth_year: int | None, year: int) -> Decimal | None:
-    """The youth minimum-wage share for a worker in a calendar year, None from age 18."""
-    if not birth_year:
-        return None
-    age = year - birth_year
-    if age >= 18:
-        return None
-    return YOUTH_FACTORS.get(min(max(age, 15), 17))
-
-
 # Module-level cache for minimum wage data
 _minimum_wage_cache: list[MinimumWageEntry] | None = None
 
@@ -549,7 +533,7 @@ def process_period_month_record(
     include_employee_pension: bool = False,
     credit_points: Decimal = Decimal("0"),
     net_to_gross_method: str = "brackets",
-    birth_year: int | None = None,
+    birthday: date | None = None,
 ) -> PeriodMonthRecord:
     """Process a PeriodMonthRecord and fill in salary fields.
 
@@ -581,7 +565,9 @@ def process_period_month_record(
     elif input_net_or_gross == NetOrGross.NET:
         net_month = monthly_net_basis(input_amount, input_type.value, pattern_weekly_hours,
                                       avg_per_day, avg_per_shift)
-        gu = gross_up(net_month, target_date, residency, credit_points, include_employee_pension)
+        # under 18 on the 1st of the month: the month of the 18th birthday has no deduction
+        gu = gross_up(net_month, target_date, residency, credit_points, include_employee_pension,
+                      minor=under_18(birthday, target_date))
         ratio = gu.ratio
         gross_amount = input_amount * ratio
     else:
@@ -612,7 +598,14 @@ def process_period_month_record(
                 paid = (day[0], day[1], None)
     no_regular_day = False
 
-    result = convert_salary(
+    # A month with a birthday that changes the youth share has two parts (days the period covers)
+    month_end = date(year + month // 12, month % 12 + 1, 1) - timedelta(days=1)
+    first, last = max(target_date, ep.start), min(month_end, ep.end)
+    if last < first:  # a last night shift assigned to a month after the period
+        first = last = target_date
+    youth_parts = youth_month_parts(birthday, first, last)
+
+    part_results = [(days, convert_salary(
         input_amount=input_amount,
         input_type=input_type,
         input_net_or_gross=input_net_or_gross,
@@ -628,8 +621,9 @@ def process_period_month_record(
         industry_min_hourly=industry_min_hourly,
         industry_min_source=industry_min_source,
         net_to_gross_ratio=ratio,
-        youth_factor=youth_factor_for(birth_year, year),
-    )
+        youth_factor=factor,
+    )) for days, factor in youth_parts]
+    result = combine_month_parts(part_results)
     # Daily / per-shift global pay: the base of every minute beyond the legal full day
     # (8 / 8.4 by the week's type, overtime stage 8) was never paid (user decision
     # 20.12.2026, any pattern kind). The value written is the pattern's full day.
@@ -684,7 +678,12 @@ def process_period_month_record(
     pmr.minimum_applied = result.minimum_applied
     pmr.minimum_gap = result.minimum_gap
     pmr.minimum_source = result.minimum_source
-    pmr.minimum_youth_factor = youth_factor_for(birth_year, year)
+    # The share of the month's first days (every part of a birthday month: minimum_youth_parts)
+    pmr.minimum_youth_factor = youth_parts[0][1]
+    pmr.minimum_youth_parts = [
+        {"days": days, "factor": factor, "minimum": r.minimum_wage_value}
+        for (days, r), (_, factor) in zip(part_results, youth_parts)
+    ] if len(youth_parts) > 1 else None
     pmr.effective_amount = result.effective_amount
 
     pmr.salary_hourly = result.salary_hourly

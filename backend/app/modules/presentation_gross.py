@@ -41,7 +41,8 @@ def _units_per_month(typ: str, g: dict) -> Decimal | None:
 
 def _segment(net: Decimal, m: tuple[int, int], g: dict) -> dict | None:
     seg = segment_of(net, date(m[0], m[1], 1), str(g.get("residency") or "non_resident"),
-                     _d(g.get("credit_points")), _d(g.get("employee_pension_rate")) > 0)
+                     _d(g.get("credit_points")), _d(g.get("employee_pension_rate")) > 0,
+                     bool(g.get("ni_minor")))
     if seg is None:
         return None
     out = {k: getattr(seg, k) for k in ("low", "high", "net_low", "net_high", "low_kind", "high_kind",
