@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from . import affidavit_wording as A
-from . import affidavit_notes, claim_defendants, claim_voice
+from . import affidavit_notes, claim_defendants, claim_paid, claim_voice
 from .claim_docx import (MONTHS_HE, RIGHT_LABELS, Builder, _add_highlight, _load, _mark_like_text,
                          _numbering_id, _order_rpr, bold_rpr, clone_para, doc_paragraphs,
                          emphasize_appendix_refs, fix_style, highlight_placeholders, para_text, ptext, ptext_all, q,
@@ -147,7 +147,7 @@ class AffidavitBuilder(Builder):
         for i, b in enumerate(body):
             dd.body.insert(i, b)
         self.first_person(body)
-        fix_style(dd.root, self.c.termination == "fired")
+        fix_style(dd.root, self.c.termination == "fired", claim_paid.sum_paid(self.c, "overtime"))
         self.restyle(body)
         tidy_punctuation(dd.root)
         apply_gender(dd.root, False, not parties[0].female, defendants_plural=len(parties) > 1,
