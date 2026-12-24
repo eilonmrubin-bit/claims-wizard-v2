@@ -56,8 +56,9 @@ def anchors(facts: list[ET.Element], topics: list[ET.Element], conditions: list[
     work = upto(facts, "התובע עבד בש", born)
     head = [*facts, *topics]
     wage = upto(conditions, WAGE, [*head, *conditions[:1]])
-    hours = [*head, *conditions]
-    everything = [*hours, *causes]
+    law = next((i for i, b in enumerate(conditions) if ptext(b).strip().startswith("שכר מינימום")), len(conditions))
+    hours = [*head, *conditions[:law]]  # not after the minimum wage, which stands last
+    everything = [*head, *conditions, *causes]
     return {CASE: [], "personal": born, "defendant": [*facts, *topics[:1]], "employment": work, "seniority": work,
             "claim_document": facts, "salary": wage, "deductions": upto(conditions, NOTHING_PAID, wage),
             "patterns": hours, "settings": hours, "toggles": everything}

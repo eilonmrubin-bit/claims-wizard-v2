@@ -48,6 +48,11 @@ def test_each_note_stands_beside_the_facts_of_its_section():
     assert lines[lines.index(f"[{NOTES['toggles']}]") + 1] == "[להשלמה: נספחים נוספים]"
 
 
+def test_the_hours_note_stands_before_the_minimum_wage():
+    lines = _lines(build_affidavit_docx_checked(_calc(_with_notes(_varied(7), NOTES)), _options())[0])
+    assert lines.index(f"[{NOTES['settings']}]") + 1 == lines.index("שכר מינימום:")
+
+
 def test_a_note_is_wholly_yellow_keeps_its_lines_and_takes_no_number():
     text = "נקלט משאלון הקליטה.\nשורה ראשונה [בסוגריים]\n\nשורה שנייה"
     data = build_affidavit_docx_checked(_calc(_with_notes(_case(), {CASE: text})), _options())[0]
