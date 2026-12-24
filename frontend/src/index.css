@@ -659,6 +659,10 @@ body {
   font-weight: 500;
 }
 
+/* Notes of a section, in the free end of its header */
+.section-note { width: 100%; padding-inline-start: 16px; text-align: end; font-family: var(--ui-font); font-weight: 400; }
+.doc-form > .ant-collapse .ant-collapse-extra:has(> .section-note textarea) { flex: 0 0 44%; }
+
 /* Nested collapses inside the form */
 .doc-form .ant-collapse .ant-collapse {
   border-radius: 8px;

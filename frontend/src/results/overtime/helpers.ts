@@ -164,6 +164,13 @@ export const globalPayNote = (
   return 'השכר בתקופה זו גלובלי. השכר החודשי שילם רק על השעות הרגילות, ולכן על כל שעה נוספת נתבע מלוא ערך השעה ועוד התוספת, ולא התוספת בלבד.';
 };
 
+/** The hours a global daily / per-shift wage pays for, when they are the same in every month: a
+ * minor's full day is 8 hours and grows to 8.4 at 18 */
+export const oneDayCover = (records: { daily_pay_covers_hours?: number | null }[]): number | null => {
+  const hours = new Set(records.map((r) => r.daily_pay_covers_hours ?? null));
+  return hours.size === 1 ? [...hours][0] : null;
+};
+
 /** A shift before the worker's 18th birthday (overtime SKILL §Under 18) */
 export const isYouthShift = (shift: ShiftData): boolean => (shift.threshold_reason || '').includes('under 18');
 

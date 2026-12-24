@@ -252,6 +252,16 @@ def _on_site_case(industry: str, pattern: str, nights: int, cost: str = "80", cy
     return c
 
 
+def _global_low_case(name: str, *, days=(0, 1, 2, 3, 4), shifts=(("08:00", "18:00"),), ng="gross", **kw) -> dict:
+    """Global pay below the minimum wage, days of 10 hours."""
+    kw.setdefault("wage", 3000)
+    c = _period_case("2022-07-01", "2023-12-31", name=f"global below the minimum, {name}", **kw)
+    c["work_patterns"][0].update({"work_days": list(days),
+                                  "default_shifts": [{"start_time": f"{a}:00", "end_time": f"{b}:00"} for a, b in shifts]})
+    c["salary_tiers"][0].update({"is_global": True, "net_or_gross": ng})
+    return c
+
+
 def _net_case(start: str, end: str, **kw) -> dict:
     """A net daily wage, a six-day week of 8.5 hours (as חמאיל, 22.12.2026)."""
     wage, wage_type = str(kw.pop("wage", 500)), kw.pop("wage_type", "daily")
@@ -292,6 +302,10 @@ def _short_pattern_case(start: str, end: str, own_day: bool = False, **kw) -> di
                            "default_shifts": [{"start_time": "08:00:00", "end_time": "12:12:00"}]}, second]
     return c
 
+
+WEEK5, DAY10 = [0, 1, 2, 3, 4], [("08:00", "18:00")]
+ONE_TIER = [("2022-02-10", "2024-05-20")]
+TWO_TIERS = [("2022-02-10", "2023-06-30"), ("2023-07-01", "2024-05-20")]
 
 # Real-case bugs and their neighbours. 21.12.2026: the pension cause counted months before the
 # 6-month waiting period ended (the age-21 date, from the birth year, fell before it), and the
@@ -460,6 +474,35 @@ REGRESSION_CASES: list[dict] = [
           (4700, "gross", "16:24", [0, 1, 2, 3, 4], "general", None), (9000, "gross", "18:00", [0, 1, 2, 3, 4], "general", None),
           (9000, "net", "18:00", [0, 1, 2, 3, 4], "general", None), (9000, "gross", "16:00", [0, 1, 2, 3, 4, 5], "general", False),
           (1500, "gross", "12:00", [0, 1, 2, 3, 4], "general", None), (9000, "gross", "18:00", [0, 1, 2, 3, 4], "construction", None))),
+    # 24.12.2026: a minor's daily / per-shift wage was divided by 8.4 hours in a 5-day week although his full
+    # day is 8. Neighbours: global, net, below the minimum, two shifts a day, the pattern average, six days,
+    # part time, a minor throughout, turning 18 inside a month, two wage tiers
+    *({**_period_case("2022-02-10", "2024-05-20", birth_year=int(born[:4]), wage=w, industry=ind,
+                      name=f"minor, {t} {w} {ng}, {len(days)} days, {'+'.join(a + '-' + b for a, b in shifts)}, "
+                           f"{ind}, global {glob}, {basis}, born {born}, {len(tiers)} tiers"),
+       "personal_details": {"id_number": "000000018", "first_name": "משה", "last_name": "כהן",
+                            "birth_year": int(born[:4]), "birth_date": born},
+       "work_patterns": [{"id": "wp0", "start": "2022-02-10", "end": "2024-05-20", "pattern_type": "weekly_simple",
+                          "work_days": days, "default_breaks": [],
+                          "default_shifts": [{"start_time": f"{a}:00", "end_time": f"{b}:00"} for a, b in shifts]}],
+       "salary_tiers": [{"id": f"st{k}", "start": a, "end": b, "amount": str(w + 50 * k), "type": t,
+                         "net_or_gross": ng, "is_global": glob, "day_hours_basis": basis}
+                        for k, (a, b) in enumerate(tiers)]}
+      for w, t, ng, days, shifts, ind, glob, basis, born, tiers in (
+          (400, "daily", "gross", WEEK5, DAY10, "general", False, None, "2006-03-12", ONE_TIER),
+          (400, "daily", "gross", WEEK5, DAY10, "general", True, None, "2006-03-12", ONE_TIER),
+          (400, "daily", "gross", WEEK5, DAY10, "general", False, None, "2006-12-12", ONE_TIER),
+          (400, "daily", "gross", WEEK5, DAY10, "general", True, None, "2006-12-12", ONE_TIER),
+          (400, "daily", "net", WEEK5, DAY10, "general", True, None, "2006-03-12", ONE_TIER),
+          (400, "daily", "net", WEEK5, DAY10, "general", False, None, "2006-12-12", TWO_TIERS),
+          (400, "daily", "gross", WEEK5, DAY10, "construction", True, None, "2006-03-12", TWO_TIERS),
+          (150, "daily", "gross", WEEK5, DAY10, "general", False, None, "2006-03-12", ONE_TIER),
+          (400, "daily", "gross", WEEK5, DAY10, "general", True, "average", "2006-03-12", ONE_TIER),
+          (400, "daily", "gross", [0, 1, 2, 3, 4, 5], DAY10, "general", True, None, "2006-03-12", ONE_TIER),
+          (250, "daily", "gross", WEEK5, [("08:00", "13:00")], "general", False, None, "2006-03-12", ONE_TIER),
+          (400, "per_shift", "gross", WEEK5, DAY10, "general", True, None, "2006-03-12", ONE_TIER),
+          (220, "per_shift", "gross", WEEK5, [("06:00", "11:00"), ("13:00", "18:00")], "general", True, None,
+           "2006-03-12", ONE_TIER))),
     # 24.12.2026: overtime under 18 counts from 8 hours a day and 40 a week. He turns 18 on a Tuesday
     # inside the period; every wage type, five and six days, night shifts, halls (night day of 6 hours)
     *({**(_night_case if night else _period_case)("2023-01-01", "2024-12-31", wage=w, wage_type=t, industry=ind,
@@ -538,6 +581,26 @@ REGRESSION_CASES: list[dict] = [
                          (("22:00", "07:00"), ("02:15", "02:45")), (("00:30", "10:00"), ("05:00", "05:30")))),
     *(_night_break_case(("19:00", "07:00"), ("00:45", "01:15"), wage=9000, industry=ind,
                         name=f"break after midnight, {ind}") for ind in ("construction", "cleaning", "halls")),
+    # 24.12.2026: global pay below the minimum: overtime hours claimed in full on the minimum-based wage
+    # were also in the salary completion, so their gap was claimed twice. Neighbours: every wage type,
+    # five and six days, work on the rest day, two shifts a day, net, a tariff and an industry minimum,
+    # a minor, part time with a long day, limitation
+    *(_global_low_case(name, **kw) for name, kw in (
+        ("monthly 3000, 5 days", {}),
+        ("monthly 3000, 6 days", {"days": [0, 1, 2, 3, 4, 5]}),
+        ("monthly 3000, rest day", {"days": [0, 1, 2, 3, 4, 6]}),
+        ("daily 200, 5 days", {"wage": 200, "wage_type": "daily"}),
+        ("daily 180, 6 days", {"wage": 180, "wage_type": "daily", "days": [0, 1, 2, 3, 4, 5]}),
+        ("daily 180, rest day", {"wage": 180, "wage_type": "daily", "days": [0, 1, 2, 3, 4, 6]}),
+        ("per shift 200", {"wage": 200, "wage_type": "per_shift"}),
+        ("per shift 100, two a day", {"wage": 100, "wage_type": "per_shift", "shifts": [("06:00", "11:00"), ("14:00", "19:00")]}),
+        ("monthly 2500 net", {"wage": 2500, "ng": "net"}),
+        ("monthly 5000, construction tariff", {"wage": 5000, "industry": "construction"}),
+        ("monthly 3000, cleaning", {"industry": "cleaning"}),
+        ("monthly 2000, minor", {"wage": 2000, "birth_year": 2006}),
+        ("monthly 1500, three long days", {"wage": 1500, "days": [0, 2, 4], "shifts": [("07:00", "19:00")]}),
+        ("monthly 3000, limitation", {"filing_date": "2029-12-01"}),
+    )),
     # worked on some of the holidays, one of them in one year only (user, 24.12.2026)
     *[_period_case("2021-06-01", "2024-08-31", birth_year=1985, industry=ind, wage=wage, wage_type=kind,
                    name=f"some holidays worked, {ind} {kind}", worked_holidays=["pesach", "yom_haatzmaut"],
