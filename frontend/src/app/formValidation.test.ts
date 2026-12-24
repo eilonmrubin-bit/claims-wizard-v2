@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { SSOTInput } from '../types';
 import {
-  dateRangeError, endBeforeStartError, filingBeforeEndError, firstOverlap, firstUncovered, israeliIdWarning,
+  asksBirthDate, birthYearError, dateRangeError, endBeforeStartError, filingBeforeEndError, firstOverlap, firstUncovered, israeliIdWarning, minorAgeAtStart,
   parseDecimal, parseInteger, salaryAmountError,
 } from './formValidation';
 
@@ -92,5 +93,30 @@ describe('filingBeforeEndError', () => {
     expect(filingBeforeEndError({ ...base, filing_date: '2024-12-31' })).toBeUndefined();
     expect(filingBeforeEndError({ ...base, filing_date: '2025-03-01' })).toBeUndefined();
     expect(filingBeforeEndError(base)).toBeUndefined();
+  });
+});
+
+describe('birth year and workers under 18', () => {
+  const form = (birth_year: number, start = '2020-01-15', birth_date?: string) => ({
+    personal_details: { birth_year, birth_date }, employment_periods: [{ start, end: '2023-01-01' }],
+  }) as unknown as SSOTInput;
+  it('accepts a worker who started under 18, refuses a birth year that is not before the start', () => {
+    expect(birthYearError(form(2006))).toBeUndefined();
+    expect(birthYearError(form(2020))).toBe('צריכה להיות לפני תחילת העבודה');
+    expect(birthYearError(form(1919))).toBe('שנה מוקדמת מדי');
+  });
+  it('gives the age at the first start: by 1 January without a full date, by the date with one', () => {
+    expect(minorAgeAtStart(form(2006))).toBe(14);
+    expect(minorAgeAtStart(form(2006, '2020-01-15', '2006-06-01'))).toBe(13);
+    expect(minorAgeAtStart(form(2006, '2020-01-15', '2006-01-15'))).toBe(14);
+    expect(minorAgeAtStart(form(2002))).toBeUndefined();
+    expect(minorAgeAtStart(form(2002, '2020-01-15', '2002-01-16'))).toBe(17);
+    expect(minorAgeAtStart(form(1980))).toBeUndefined();
+  });
+  it('asks for the full date only when the worker may have been under 18', () => {
+    expect(asksBirthDate(form(2006))).toBe(true);
+    expect(asksBirthDate(form(2002))).toBe(true);
+    expect(asksBirthDate(form(2001))).toBe(false);
+    expect(asksBirthDate(form(2001, '2020-01-15', '2001-05-05'))).toBe(true);
   });
 });

@@ -19,6 +19,8 @@ export interface PersonalDetails {
   first_name?: string;
   last_name?: string;
   birth_year: number;
+  /** Full birth date (ISO), optional: asked for when the worker may have started under 18. Its year = birth_year */
+  birth_date?: string | null;
   /** Net → gross gross-up only (user, 13.12.2026). Default: non-resident, no credit points */
   residency?: 'resident' | 'non_resident' | 'area';
   tax_credit_points?: number | null;
