@@ -96,8 +96,11 @@ export function salaryCalcSteps(r: PeriodMonthRecord, f?: SalaryRecordFactsData)
       : `שכר חודשי משלם על ${MONTHLY_HOURS} שעות במשרה מלאה, ולכן השכר מחולק ב-${MONTHLY_HOURS} שעות.`);
   }
 
-  if (type === 'hourly' && (r.salary_hours_basis === 'hourly_full_day' || r.salary_hours_basis === 'hourly_longest_day')) {
-    steps.push(r.salary_hours_basis === 'hourly_full_day'
+  // A day of a monthly wage: the same full day (user, 24.12.2026)
+  const monthlyDay = type === 'monthly' && dayHours > 0;
+  const fullDay = monthlyDay ? [8, 8.4].some((h) => Math.abs(dayHours - h) < 1e-6) : r.salary_hours_basis === 'hourly_full_day';
+  if (monthlyDay || (type === 'hourly' && (fullDay || r.salary_hours_basis === 'hourly_longest_day'))) {
+    steps.push(fullDay
       ? `שכר יום הוא השכר השעתי כפול יום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי קשר לאורך הימים בדפוס: ${hrs(dayHours)} שעות.`
       : `אף יום בדפוס אינו מגיע ליום עבודה מלא, ולכן שכר יום הוא השכר השעתי כפול היום הארוך ביותר בדפוס: ${hrs(dayHours)} שעות.`);
   }

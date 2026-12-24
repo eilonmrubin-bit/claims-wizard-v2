@@ -407,9 +407,9 @@ def convert_salary(
         pattern_avg_hours_per_day = paid_hours_per_day
     if input_type == SalaryType.PER_SHIFT and paid_hours_per_shift is not None:
         pattern_avg_hours_per_shift = paid_hours_per_shift
-    if input_type != SalaryType.MONTHLY and paid_hours_per_day is not None:
-        # daily / per-shift: the hours the day's pay covers; hourly: the day's value is
-        # the hourly wage × a legal full day (user decision 20.12.2026)
+    if paid_hours_per_day is not None:
+        # daily / per-shift: the hours the day's pay covers; hourly and monthly: the day's value
+        # is the hourly wage × a legal full day (user decisions 20.12.2026, 24.12.2026)
         day_hours_for_daily = paid_hours_per_day
 
     # Step 2: Minimum wage check (user decision 08.12.2026).
@@ -473,8 +473,8 @@ def convert_salary(
         minimum_gap = Decimal("0")
 
     # Step 3: Convert to all types (through hourly pivot)
-    # IMPORTANT: daily↔hourly uses pattern average hours (constant per EP),
-    # not computed from monthly actuals.
+    # IMPORTANT: daily↔hourly uses constant hours per EP (the legal full day, or the pattern
+    # average when the tier chose it), not computed from monthly actuals.
     if input_type == SalaryType.HOURLY:
         hourly = effective_amount
     elif input_type == SalaryType.DAILY:
@@ -589,9 +589,10 @@ def process_period_month_record(
     # whatever the pattern's day lengths. Only when no pattern day reaches it (part time),
     # the longest pattern day. The tier can still choose the pattern average.
     # An hourly wage is kept as entered; a day of it is worth the hourly wage × the same
-    # legal full day (8 / 8.4), whatever the monthly or weekly hours (20.12.2026).
+    # legal full day (8 / 8.4), whatever the monthly or weekly hours (20.12.2026). The same for a
+    # day of a monthly wage (user, 24.12.2026; it was × the pattern average).
     paid = None
-    if input_type == SalaryType.HOURLY:
+    if input_type in (SalaryType.HOURLY, SalaryType.MONTHLY):
         day = compute_full_day_hours(ep, full_day)
         if day is not None:
             paid = (day[0], day[1], None)
