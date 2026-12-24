@@ -1,4 +1,4 @@
-/** Settings › מאגר: the folders the library reads (e.g. the office's client folders), and its state. */
+/** Settings › מאגר מקומי: the folders the library reads (e.g. the office's client folders), and its state. */
 import { useEffect, useState } from 'react';
 import { Button, Input, message } from 'antd';
 import { FolderAddOutlined, FolderOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
@@ -83,7 +83,7 @@ export default function LibrarySettings({ Row }: { Row: SettingsRow }) {
 
   return (
     <>
-      <h3>מאגר</h3>
+      <h3>מאגר מקומי</h3>
       <Row
         title="תיקיות המאגר"
         help="המאגר קורא את המסמכים שבתיקיות האלה ובכל תיקיות המשנה שלהן, כדי שאפשר יהיה לחפש בהם. הקבצים לא זזים ולא משתנים, ושום דבר לא יוצא מהמחשב. הלקוחות של אשף התביעות נכללים תמיד."

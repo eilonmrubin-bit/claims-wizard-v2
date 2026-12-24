@@ -128,7 +128,7 @@ def save(source: Path, case_id: str, input_data: dict[str, Any], now: datetime |
     base = root()
     if base is None:
         raise DriveError("תיקיית הלקוחות בדרייב לא נמצאת במחשב. יש לבדוק ש-Google Drive פועל, "
-                         "ושתיקיית השאלונים מוגדרת בהגדרות › מאגר.")
+                         "ושתיקיית השאלונים מוגדרת בהגדרות › מאגר מקומי.")
     target_dir = client_folder(base, case_id, input_data) / sub
     target_dir.mkdir(parents=True, exist_ok=True)
     target = target_dir / source.name

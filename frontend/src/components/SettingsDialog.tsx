@@ -45,7 +45,7 @@ const SECTIONS: { key: SectionKey; title: string; icon: ReactNode }[] = [
   { key: 'claim', title: 'כתב תביעה', icon: <FileProtectOutlined /> },
   { key: 'office', title: 'משרד', icon: <BankOutlined /> },
   { key: 'network', title: 'רשת', icon: <ClusterOutlined /> },
-  { key: 'library', title: 'מאגר', icon: <DatabaseOutlined /> },
+  { key: 'library', title: 'מאגר מקומי', icon: <DatabaseOutlined /> },
   { key: 'help', title: 'עזרה', icon: <QuestionCircleOutlined /> },
   { key: 'window', title: 'חלון', icon: <DesktopOutlined /> },
   { key: 'keys', title: 'קיצורי מקלדת', icon: <KeyboardGlyph /> },

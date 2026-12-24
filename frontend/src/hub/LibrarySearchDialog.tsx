@@ -18,7 +18,7 @@ const DEFAULT_MARKS: [string, string] = ['[[', ']]'];
 /** Case names: folder names only, one result per case. Content: also the text inside documents. */
 type Scope = 'folders' | 'content' | 'industry';
 
-/** Search the local library: the wizard's clients and the documents in the folders chosen in Settings › מאגר. */
+/** Search the local library: the wizard's clients and the documents in the folders chosen in Settings › מאגר מקומי. */
 export default function LibrarySearchDialog({ open, onClose, onOpenClient }: Props) {
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<SearchHit[]>([]);
@@ -221,7 +221,7 @@ export default function LibrarySearchDialog({ open, onClose, onOpenClient }: Pro
 
       <div className="library-status">
         {roots && roots.length === 0 ? (
-          <span>לא נבחרו תיקיות למאגר. בוחרים אותן בהגדרות, בקטגוריה מאגר.</span>
+          <span>לא נבחרו תיקיות למאגר. בוחרים אותן בהגדרות, בקטגוריה מאגר מקומי.</span>
         ) : status ? (
           <span>
             {status.running

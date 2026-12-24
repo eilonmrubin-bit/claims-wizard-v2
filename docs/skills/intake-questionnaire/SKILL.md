@@ -45,7 +45,7 @@ description: קליטת קובץ השאלון מהדרייב - תבנית הקו
   full_name) + `existing_case_id`. המשתמש מאשר או מתקן, ורק אז הלקוח נפתח (`questionnaire_import.apply_details`).
 - לוח השאלון משמאל לטופס: `app/intake/QuestionnairePanel.tsx`, `GET /questionnaires/case-summary?case_id=`.
 - תיקיית השאלונים: `questionnaire_inbox.detect()` מחפש "תיקים חדשים להכנה" בדרייב המסונכרן (עומק 3), פעם אחת בכל הרצה,
-  ושומר ב-`questionnaire_inbox.json` בתיקיית השער. שינוי: הגדרות › מאגר › תיקיית השאלונים. קובץ מחוץ לתיקייה נדחה.
+  ושומר ב-`questionnaire_inbox.json` בתיקיית השער. שינוי: הגדרות › מאגר מקומי › תיקיית השאלונים. קובץ מחוץ לתיקייה נדחה.
 
 ## מה מוצג (`app/questionnaire_inbox.py`, `app/questionnaire_waiting.py`)
 
