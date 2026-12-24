@@ -205,7 +205,12 @@ def severance_lines(sv: SeveranceData, share: MonthShare, inp: SSOTInput) -> Rig
         alt = months_lines(alt_entries, share, "alt_base")
         rp.groups.append(alt)
         total = sum((ln.amount for ln in alt.lines), ZERO)
-        rp.groups.append(group("alt", [rate_line("rate", total, cr)] if alt.lines else []))
+        # the deposits are on account of the contributions too (PATH C: required − actual deposits)
+        paid = sv.section_14_comparison.actual_deposits if sv.section_14_comparison else ZERO
+        g = group("alt", [rate_line("rate", total, cr)] if alt.lines else [], paid if paid > 0 else None)
+        if g.due is not None:
+            g.due = max(ZERO, g.due)
+        rp.groups.append(g)
     return rp
 
 

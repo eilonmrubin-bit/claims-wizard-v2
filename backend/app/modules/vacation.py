@@ -84,8 +84,12 @@ def _get_pattern_for_date(
 
 
 def _week_work_days(sunday: date, work_patterns: list[WorkPattern]) -> int:
-    """Distinct work days in the calendar week (Sunday-Saturday) by the patterns active in it."""
+    """Distinct work days in the calendar week (Sunday-Saturday): each day by the pattern active on
+    it, so a week in which the pattern changes is not the union of both. A day outside every
+    pattern (before the employment or after it) follows the week's own pattern."""
     indices: set[int] = set()
+    outside: list[int] = []
+    nearest: WorkPattern | None = None
     for offset in range(7):
         day = sunday + timedelta(days=offset)
         pattern = _get_pattern_for_date(day, work_patterns)
@@ -94,7 +98,14 @@ def _week_work_days(sunday: date, work_patterns: list[WorkPattern]) -> int:
             if _is_pattern_work_date(pattern, day):
                 indices.add((day.weekday() + 1) % 7)
         elif pattern:
-            indices.update(pattern.work_days)
+            index = (day.weekday() + 1) % 7
+            if index in pattern.work_days:
+                indices.add(index)
+            nearest = pattern
+        else:
+            outside.append((day.weekday() + 1) % 7)
+    if nearest is not None:
+        indices.update(x for x in outside if x in nearest.work_days)
     return len(indices)
 
 

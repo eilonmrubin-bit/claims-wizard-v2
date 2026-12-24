@@ -1795,7 +1795,8 @@ class Builder(PeriodSections, FrameworkSections):
         # part of a month at its real job scope (not a whole month at a smaller one)
         cut = L8.fact(rp, "alt_cut") > 0
         rows = [[w, b, sal, scope, ms, ex] for sal, scope, w, b, ms, ex in L8.month_rows(rp, "alt_base")] if rate > 0 else []
-        if rate <= 0 or not rows:
+        due = L8.group(rp, "alt").get("due")  # after the deposits; None when there are none
+        if rate <= 0 or not rows or (due is not None and float(due) <= 0.005):
             return True
         alt = [clone_para(p_years, [(WC.pension_order_alternative(pct(rate)), rpr)]),
                clone_para(p_years, [(f"{W.WAGE} ברוטו {PERIOD if cut else WC.DURING_EMPLOYMENT} היה כדלהלן:", rpr)])]
@@ -1817,7 +1818,14 @@ class Builder(PeriodSections, FrameworkSections):
         # the total as a roman line of its own, then "משכך" as a lettered item (user, 21.12.2026)
         alt.append(roman(f'סה"כ: {money(total)} ₪.'))
         alt.append(clone_para(p_years, [(f"{WC.ENTITLED} להשלמת הפרשות לפיצויי פיטורים כדלהלן:", rpr)]))
-        alt.append(self.calc_line(f"{money(total)} ₪ * {pct(rate)} = {money(L8.amount(alt_line))} ₪ בתוספת ריבית והצמדה כדין."))
+        line = f"{money(total)} ₪ * {pct(rate)} = {money(L8.amount(alt_line))} ₪"
+        tail = " בתוספת ריבית והצמדה כדין."
+        if due is None:
+            alt.append(self.calc_line(line + tail))
+        else:
+            paid = float(L8.group(rp, "alt").get("deduction") or 0)
+            alt += [self.calc_line(line), self.calc_line(f"בניכוי סכומים {WC.PAID_BY_DEFENDANT}: {money(paid)} ₪"),
+                    self.calc_line(f'סה"כ: {money(float(due))} ₪' + tail)]
         self.doc.insert_after(anchor, alt)
         return True
 
