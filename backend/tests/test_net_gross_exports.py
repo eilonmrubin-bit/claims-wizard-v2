@@ -360,9 +360,9 @@ class TestSourcesFirstPage:
 
 
 class TestOvertimeGrossWage:
-    """The overtime cause lists a net wage's gross values as the facts list the net ones (user, 24.12.2026)."""
+    """The facts list a net wage's gross values after the net agreement (user, 24.12.2026)."""
 
-    LEAD = "כמפורט בתחשיב התובע (נספח א' לעיל) עמד שכרו השעתי ברוטו של התובע, כדלהלן:"
+    LEAD = "כמפורט בתחשיב הנ\"ל (ובהתחשב במדרגות המס המשתנות) עמד שכרו השעתי ברוטו של התובע, כדלהלן:"
 
     def _case(self, second: str | None = "36", **kw):
         from tests.qa_cases import _net_case
@@ -387,14 +387,15 @@ class TestOvertimeGrossWage:
         assert lines[1].startswith("בתקופה השנייה, בשנת המס 2022, מיום 01.12.2022 ועד ליום 31.12.2022 (סה\"כ: חודש אחד) – ")
         assert lines[2].startswith("בתקופה השנייה, בשנת המס 2023, מיום 01.01.2023 ועד ליום 07.10.2023 (")
         assert [x[-1] for x in lines] == [";", ";", "."]
-        assert re.fullmatch(r"בממוצע, ביצע התובע כ-[\d.]+ שעות נוספות בשבוע\.", paras[i + 4])
+        assert paras[i - 1] == "מצ\"ב תחשיב רלוונטי מסומן א'."
         # the calculation's own values, as in the Excel's gross-up sheet
         by_month = {tuple(r["month"]): r for r in ssot["period_month_records"]}
         for line, month in zip(lines, ((2022, 9), (2022, 12), (2023, 5))):
             r = by_month[month]
             assert f"{float(r['salary_hourly']):,.3f}".rstrip("0") in line
             assert f"{float(r['salary_daily']):,.2f} ₪ ברוטו ליום (8 שעות * " in line
-            assert f"{float(r['gross_monthly_basis']):,.2f} ₪ ברוטו לחודש (" in line
+            assert f"{float(r['gross_monthly_basis']):,.2f} ₪ ברוטו לחודש (גילום של " in line
+            assert f"ברוטו לשעה ({float(r['gross_monthly_basis']):,.2f} ₪ ברוטו לחודש ÷ (" in line
         assert not any("כאמור, עמד שכרו" in p for p in paras)
 
     def test_one_net_wage_in_one_year_is_one_line(self):
@@ -402,9 +403,7 @@ class TestOvertimeGrossWage:
         for key in ("employment_periods", "work_patterns", "salary_tiers"):
             case[key][0]["end"] = "2022-12-15"
         _, paras = self._run(case)
-        i = paras.index(self.LEAD)
-        assert paras[i + 1].startswith("בתקופה שמיום 21.07.2022 ועד ליום 15.12.2022 (")
-        assert paras[i + 2].startswith("בממוצע, ביצע התובע")
+        assert any(p.startswith(f"{self.LEAD} בתקופה שמיום 21.07.2022 ועד ליום 15.12.2022 (") for p in paras)
 
     def test_below_the_minimum_wage_the_minimum_is_stated(self):
         case = self._case(second=None)
@@ -414,7 +413,7 @@ class TestOvertimeGrossWage:
         assert "ברוטו לשעה (לפי שכר המינימום) / " in paras[i + 1] and "ברוטו לחודש" not in paras[i + 1]
 
     @pytest.mark.parametrize("change", ["gross", "fixed_12"])
-    def test_without_a_gross_up_sheet_the_sentence_stays(self, change):
+    def test_without_a_gross_up_sheet_no_gross_lines(self, change):
         case = self._case()
         if change == "gross":
             for t in case["salary_tiers"]:
@@ -422,7 +421,7 @@ class TestOvertimeGrossWage:
         else:
             case["personal_details"]["net_to_gross_method"] = "fixed_12"
         _, paras = self._run(case)
-        assert self.LEAD not in paras and any("עמד שכרו היומי של התובע" in p for p in paras)
+        assert self.LEAD not in "\n".join(paras)
 
     def test_the_affidavit_says_it_in_the_first_person(self):
         from tests.test_affidavit import _lines, _options, build_affidavit_docx_checked
@@ -430,5 +429,5 @@ class TestOvertimeGrossWage:
         data, problems = build_affidavit_docx_checked(ssot, _options())
         assert problems == []
         text = "\n".join(_lines(data))
-        assert "כמפורט בתחשיב שערך עורך הדין שלי (נספח א' לעיל) עמד שכרי השעתי ברוטו, כדלהלן:" in text
-        assert re.search(r"^בממוצע, ביצעתי כ-[\d.]+ שעות נוספות בשבוע", text, re.M)
+        assert "בהתאם לתחשיב שערך עורך הדין שלי (ובהתחשב במדרגות המס המשתנות) עמד שכרי השעתי ברוטו, כדלהלן:" in text
+        assert re.search(r"^כמפורט לעיל, ביצעתי כ-[\d.]+ שעות נוספות בשבוע", text, re.M)

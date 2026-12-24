@@ -123,7 +123,7 @@ def apply(b) -> None:
     i_causes = blocks.index(causes)
     i_fw = blocks.index(fw) if fw is not None else i_causes
     paras = [x for x in blocks if x.tag == cd.q("p")]
-    facts = [x for x in paras if blocks.index(x) < min(i_fw, i_causes)]
+    facts = [x for x in paras if blocks.index(x) < min(i_fw, i_causes) and dd.own(x)]
     rules = [x for x in paras if i_fw < blocks.index(x) < i_causes] if fw is not None else []
     tail = [x for x in paras if blocks.index(x) > i_causes]
 
@@ -135,7 +135,8 @@ def apply(b) -> None:
         return None
 
     # the texts are already in the plaintiff's / defendant's gender here
-    salary = fact(lambda t: t.startswith(("לפיכך (ובכפוף", "לפיכך, עמד שכר")),
+    salary = fact(lambda t: t.startswith('כמפורט בתחשיב הנ"ל') and "ברוטו" in t,  # the gross hourly wage
+                  lambda t: t.startswith(("לפיכך (ובכפוף", "לפיכך, עמד שכר")),
                   # the gross lead merged into the net agreement (user, 23.12.2026)
                   lambda t: t.startswith("בין הצדדים הוסכם על שכר נטו") and "בכל שנת מס כמפורט בתחשיב" in t,
                   lambda t: t.startswith(("בפועל, השתכר", "תנאי עבודתו של", "תנאי עבודתה של", "שכרו של", "שכרה של",
@@ -145,6 +146,7 @@ def apply(b) -> None:
     stop = fact(lambda t: t.rstrip(":") == "הפסקת העבודה")
     deduction = fact(lambda t: "את עלות אישורי העבודה" in t and " ניכ" in t)
     hours = fact(lambda t: t.startswith(("ככלל, עבד", "תנאי עבודתו של", "תנאי עבודתה של")))
+    done = fact(lambda t: t.startswith("כך למעשה ביצע")) or hours
     payslips = fact(lambda t: t.startswith("במהלך כל תקופת העבודה") and "תלושי שכר" in t)
     # the rule on the employer's pension share ("לתגמולים"), else any pension rule
     pension_rule = next((x for x in rules if _numpr(x) and "תגמולים" in cd.ptext(x)), None) \
@@ -162,8 +164,8 @@ def apply(b) -> None:
             refs.put(p, "כמפורט לעיל", "כמפורט בסעיף ", deduction, " לעיל")
         elif t.startswith("כאמור לעיל, הנתבע") and "תלושי שכר" in t:
             refs.put(p, "כאמור לעיל", "כמפורט בסעיף ", payslips, " לעיל")
-        elif t.startswith("כאמור, עמד שכר"):
-            refs.put(p, "כאמור,", "כמפורט בסעיף ", salary, " לעיל,")
+        elif t.startswith("כאמור לעיל, ביצע") and "שעות נוספות בשבוע" in t:
+            refs.put(p, "כאמור לעיל,", "כמפורט בסעיף ", done, " לעיל,")
         elif t.startswith("בהתאם לצו ההרחבה וכאמור לעיל,"):
             if not refs.put(p, "בהתאם לצו ההרחבה וכאמור לעיל,", "בהתאם לאמור בסעיף ", pension_rule, " דלעיל,"):
                 cd.replace_text_in_para(p, "בהתאם לצו ההרחבה וכאמור לעיל,", "בהתאם לצווי ההרחבה,")

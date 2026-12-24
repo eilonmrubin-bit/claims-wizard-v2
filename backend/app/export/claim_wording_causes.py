@@ -74,21 +74,6 @@ def rest_when(basis: str | None) -> str:
     return REST_WHEN.get(basis or "", "ביום המנוחה")
 
 
-def priced_hours(kind: str, hours: str, basis: str | None, unpaid: bool) -> str:
-    """The hours of a calculation line: "24 שעות נוספות בחג ששולם בעדן שכר הבסיס בלבד"; one hour is
-    "שעה אחת", never "1 שעות"."""
-    one = hours == "1"
-    at = f" {rest_when(basis)}" if kind.startswith("rest") else ""
-    if kind == "rest":
-        what = "שעת עבודה אחת" if one else f"{hours} שעות עבודה"
-    elif kind == "regular":
-        what = "שעת עבודה רגילה אחת" if one else f"{hours} שעות עבודה רגילות"
-    else:
-        what = "שעה נוספת אחת" if one else f"{hours} שעות נוספות"
-    them = "בעדה" if one else "בעדן"
-    return f"{what}{at} " + (f"שלא שולם {them} כל שכר" if unpaid else f"ששולם {them} שכר הבסיס בלבד")
-
-
 def rest_of_lines(bases: list[str | None]) -> str:
     """The basis of several lines together."""
     days = {x for b in bases for x in (b or "weekly").split("_")}
@@ -107,13 +92,14 @@ HOURS_PER_SHIFT = fixed(
 
 
 def overtime_a_week(hours: str) -> str:
-    return say(f". בממוצע, ביצע התובע {hours} שעות נוספות בשבוע.", f". בממוצע, ביצעתי {hours} שעות נוספות בשבוע.")
+    """The reference to the hours paragraph is put by claim_xrefs."""
+    return say(f"כאמור לעיל, ביצע התובע {hours} שעות נוספות בשבוע.", f"כאמור לעיל, ביצעתי {hours} שעות נוספות בשבוע.")
 
 
-def gross_hourly_lead(letter: str) -> str:
-    """The user's wording (24.12.2026), before the gross values of a net wage."""
-    return say(f"כמפורט בתחשיב התובע (נספח {letter} לעיל) עמד שכרו השעתי ברוטו של התובע, כדלהלן:",
-               f"כמפורט בתחשיב שערך עורך הדין שלי (נספח {letter} לעיל) עמד שכרי השעתי ברוטו, כדלהלן:")
+# The user's wording (24.12.2026), before the gross values of a net wage, in the facts
+GROSS_HOURLY_LEAD = fixed(
+    'כמפורט בתחשיב הנ"ל (ובהתחשב במדרגות המס המשתנות) עמד שכרו השעתי ברוטו של התובע, כדלהלן:',
+    "בהתאם לתחשיב שערך עורך הדין שלי (ובהתחשב במדרגות המס המשתנות) עמד שכרי השעתי ברוטו, כדלהלן:")
 
 
 # ---------------------------------------------------------------- severance, pension, training fund

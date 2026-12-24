@@ -2,6 +2,7 @@
 
 import io
 import re
+import xml.etree.ElementTree as ET
 import zipfile
 from datetime import date
 
@@ -261,7 +262,7 @@ class TestClaimExport:
                     if re.search(r'<w:ilvl w:val="0" ?/>\s*<w:numId w:val="1" ?/>', p)]
         n = next((k for k, p in enumerate(numbered, 1) if p.startswith('מעבר לשכר הנ"ל')), None) or \
             next(k for k, p in enumerate(numbered, 1) if p.startswith("בפועל, השתכר"))
-        assert f"כמפורט בסעיף {n} לעיל, שילמה הנתבעת לתובע שכר ללא תוספת" in _text(xml)
+        assert f"כמפורט בסעיף {n} לעיל, שילמה הנתבעת לתובע שכר (בניגוד לנרשם בתלוש השכר) ללא תוספת" in _text(xml)
         assert "REF _RefItem" in xml
 
     def test_document_is_well_formed_with_the_notice_text_box(self):
@@ -453,7 +454,7 @@ class TestSeveralPatterns:
         text = _text(_export(_computed_ssot(termination_reason="fired", work_patterns=pats)))
         # the work hours as a list (user's layout, 16.12.2026)
         assert "ככלל, עבד התובע חמישה ימים בשבוע וכדלהלן:\nבימים א'-ה' - מהשעה 08:00 ועד לשעה 17:00 " \
-               "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (וסה\"כ 8.5 שעות בכל יום);\nכך למעשה ביצע התובע 42.5 שעות נטו בשבוע" in text
+               "כשבאמצע קיבל הפסקת אוכל בת חצי שעה (וסה\"כ 8.5 שעות בכל יום).\nכך למעשה ביצע התובע 42.5 שעות נטו בשבוע" in text
         assert "[שעת התחלה]" not in text
 
 
@@ -722,9 +723,7 @@ class TestPeriodWording:
         assert 'מחודש 04/2023 ועד ליום 30/06/2023 (סה"כ: 3 חודשים, להלן: "התקופה השנייה").' in paras
         assert "שכרו של התובע נקבע על בסיס שעתי ובברוטו והשתנה במהלך תקופת עבודתו, וכדלהלן:" in text
         assert "בתקופה הראשונה – 50.00 ₪ לשעה;" in text and "בתקופה השנייה – 55.00 ₪ לשעה." in text
-        # a day = the hourly wage × a legal full day of 8.4 h (5-day week; user 20.12.2026)
-        assert "בתקופה הראשונה על 420.00 ₪ ובתקופה השנייה על 462.00 ₪" in text
-        assert "כששכרו השעתי עומד על 50.00 ₪ ו-55.00 ₪ בהתאמה" in text
+        assert "כאמור, עמד שכרו" not in text  # the wage is stated once, in the facts (user, 24.12.2026)
         assert "[סיבת ההפסקה]" in text and "[הסבר להפסקה בעבודה]" not in text
         # "מעבר לשכר הנ\"ל..." comes after the salary items and their closing line (user, 15.12.2026)
         lead = paras.index("שכרו של התובע נקבע על בסיס שעתי ובברוטו והשתנה במהלך תקופת עבודתו, וכדלהלן:")
@@ -768,8 +767,8 @@ class TestPeriodWording:
         assert any(p.startswith("התובע עבד בממוצע כ-") and p.endswith("ימים בשבוע במהלך כל תקופת עבודתו.")
                    for p in text.split("\n"))
         assert "בהיקף משרה כמפורט בטבלה לעיל." in text
-        # no payslips stated on the form: no "(בניגוד לנרשם בתלוש השכר)" (user, 12.12.2026)
-        assert re.search(r"(כאמור|כמפורט בסעיף \d+ לעיל), עמד שכרו של התובע כמפורט בטבלה לעיל", text)
+        # no payslips stated on the form (user, 12.12.2026)
+        assert "(בניגוד לנרשם בתלוש השכר)" not in text
         assert "בפועל, השתכר" not in text and "ככלל, עבד" not in text
 
     def test_statistical_pattern_averages(self):
@@ -793,7 +792,7 @@ class TestPeriodWording:
         text = "\n".join(self._paras(work_patterns=[wp], pattern_sources=ps))
         assert ("ככלל, עבד התובע במחזור של שבועיים וכדלהלן:\n"
                 "בשבוע הראשון - עבד חמישה ימים, בימים א'-ה', מהשעה 07:00 ועד לשעה 16:00 (וסה\"כ 9 שעות בכל יום);\n"
-                "בשבוע השני - עבד שישה ימים, בימים א'-ו', מהשעה 07:00 ועד לשעה 16:00 (וסה\"כ 9 שעות בכל יום);\n"
+                "בשבוע השני - עבד שישה ימים, בימים א'-ו', מהשעה 07:00 ועד לשעה 16:00 (וסה\"כ 9 שעות בכל יום).\n"
                 "כך למעשה ביצע התובע בממוצע כ-49.5 שעות נטו בשבוע") in text
         assert "התובע עבד בממוצע כ-5.5 ימים בשבוע" in text
 
@@ -827,8 +826,9 @@ class TestPeriodWording:
         text = "\n".join(self._paras())
         # the monthly average moved to the work-hours paragraph (user, 21.12.2026)
         assert not re.search(r"\(בממוצע כ-[\d.]+ שעות נוספות בחודש\)", text)
-        assert re.search(r"בממוצע, ביצע התובע כ-[\d.]+ שעות נוספות בשבוע\.", text)
-        assert "כששכרו השעתי עומד על" in text and "כששכרו היומי עומד על" not in text
+        # an item of its own, which cites the hours paragraph (user, 24.12.2026)
+        n = re.search(r"^כמפורט בסעיף (\d+) לעיל, ביצע התובע כ-[\d.]+ שעות נוספות בשבוע\.$", text, re.M)[1]
+        assert int(n) > 0 and "כששכרו השעתי עומד על" not in text
 
     def test_pension_rate_by_date(self):
         base = create_valid_input()
@@ -991,7 +991,7 @@ class TestDailySalaryWording:
         text = _text(_export(_computed_ssot(termination_reason="fired", work_patterns=[wp], salary_tiers=[st])))
         # not global: the same detailed wording without "גלובלי" (user, 10.12.2026)
         assert "בפועל, השתכר התובע שכר יומי נטו של 500.00 ₪ ליום עבודה." in text
-        assert "ביום ו' - מהשעה 07:00 ועד לשעה 12:00 (וסה\"כ 5 שעות);" in text
+        assert "ביום ו' - מהשעה 07:00 ועד לשעה 12:00 (וסה\"כ 5 שעות)." in text
         assert "(קרי, עבודה בהיקף של 7.75 שעות ביום), והכל כמחויב בדין וכמפורט בתחשיב התובע המצורף." in text
         assert GROSS_MERGED in text
         _no_gross_steps(text)
@@ -1012,7 +1012,7 @@ class TestDailySalaryWording:
             # the user's layout, 16.12.2026 (עאטף סלימאן): lead-in, a lettered item per kind of day, the total last
             "ככלל, עבד התובע שישה ימים בשבוע וכדלהלן:",
             "בימים א'-ה' - מהשעה 08:30 ועד לשעה 17:00 כשבאמצע קיבל הפסקת אוכל בת 45 דקות (וסה\"כ 7.75 שעות בכל יום);",
-            "ביום ו' - מהשעה 08:30 ועד לשעה 14:00 כשבאמצע קיבל הפסקת אוכל בת 45 דקות (וסה\"כ 4.75 שעות);",
+            "ביום ו' - מהשעה 08:30 ועד לשעה 14:00 כשבאמצע קיבל הפסקת אוכל בת 45 דקות (וסה\"כ 4.75 שעות).",
             # user's corrections, 12.12.2026: "רבות" only above 5 overtime hours a week (here 1.5)
             "כך למעשה ביצע התובע 43.5 שעות נטו בשבוע וכעניין שבשגרה (למעט חריגים) שעות נוספות במהלך חודשי עבודתו, עבורן לא קיבל כל תשלום (לא את שכר הבסיס ולא את התוספת בגין העבודה בשעות הנוספות).",
             "בין הצדדים הוסכם על שכר נטו, כך שהנתבעת נטלה על עצמה לשאת בכל הניכויים משכר התובע, לרבות מס הכנסה, דמי ביטוח לאומי ודמי ביטוח בריאות, משכך לצרכי התביעה יבסס התובע את תביעתו על ערכי ברוטו וימיר את שכר הנטו "
@@ -1079,7 +1079,7 @@ class TestSalaryWordingAllTypes:
         paras = self._paras(dict(amount="40", type="hourly", net_or_gross="net"))
         k = paras.index("ככלל, עבד התובע חמישה ימים בשבוע וכדלהלן:")
         assert paras[k + 1:k + 3] == ["בימים א'-ה' - מהשעה 08:00 ועד לשעה 16:30 כשבאמצע קיבל הפסקת אוכל בת חצי שעה "
-                                      "(וסה\"כ 8 שעות בכל יום);", "כך למעשה ביצע התובע 40 שעות נטו בשבוע."]
+                                      "(וסה\"כ 8 שעות בכל יום).", "כך למעשה ביצע התובע 40 שעות נטו בשבוע."]
         assert not any("שעות נוספות במהלך חודשי עבודתו" in p for p in paras)
 
     def test_overtime_sentence_after_day_kinds(self):
@@ -1181,14 +1181,7 @@ class TestClaimPeriodOnly:
         paras, ssot = self._paras()
         assert not any("שהתיישן" in p for p in paras)
         per = {r["right_id"]: r for r in ssot["claim_summary"]["per_right"]}
-        k = next(i for i, p in enumerate(paras) if p.endswith(", וכדלהלן:") and "המחויבת בחוק שעות עבודה ומנוחה" in p)
-        years = []
-        for p in paras[k + 1:]:
-            if p.startswith('סה"כ'):
-                total = self._amount(p)
-                break
-            years.append(p)
-        assert abs(sum(self._amount(y) for y in years) - total) < 0.05
+        total = self._amount(next(p for p in paras if "המחויבת בחוק שעות עבודה ומנוחה" in p))
         assert abs(total - float(per["overtime"]["after_limitation"])) < 0.01
 
     def test_travel_and_recreation_claim_period(self):
@@ -1366,19 +1359,11 @@ class TestScopeTiersHolidays:
         assert re.match(r"בהתאם לאמור בסעיף \d+ [א-ת]+' דלעיל, ", pension), pension
 
     def test_overtime_by_rate_adds_up(self):
-        """User 12.12.2026: one line per kind of hour (not paid at all / regular pay paid, rest day)."""
+        """The cause states the amount in the entitlement; the lines are in the appendix (user, 24.12.2026)."""
         ps = self._ps()
-        k = next(i for i, p in enumerate(ps) if p.endswith(", וכדלהלן:") and "המחויבת בחוק שעות עבודה ומנוחה" in p)
-        tiers = []
-        for p in ps[k + 1:]:
-            if p.startswith('סה"כ'):
-                total = float(re.findall(r"([\d,]+\.\d\d) ₪", p)[0].replace(",", ""))
-                break
-            tiers.append(float(re.findall(r"= ([\d,]+\.\d\d) ₪", p)[0].replace(",", "")))
-            if "בתוספת ריבית" in p:  # a single line carries the amount itself (user, 21.12.2026)
-                total = tiers[-1]
-                break
-        assert abs(sum(tiers) - total) < 0.05 and all("שולם בעדן" in p for p in ps[k + 1:k + 1 + len(tiers)])
+        (p,) = [p for p in ps if "המחויבת בחוק שעות עבודה ומנוחה" in p]
+        assert re.search(r', וסה"כ: [\d,]+\.\d\d ₪ בתוספת ריבית והצמדה כדין( ו/או הלנת שכר)?\.$', p)
+        assert not any("שולם בעדן שכר הבסיס בלבד" in x for x in ps)
 
     def test_vacation_daily_salary_sentence(self):
         assert any(p.startswith("שכרו היומי של התובע במועד סיום עבודתו עמד על ") for p in self._ps())
@@ -1873,23 +1858,15 @@ class TestOvertimeWording1212:
         text = "\n".join(ps)
         assert "התוספת החוקית" not in text
         assert "שכר כולל" not in text  # hourly pay is not global
-        intro, lines, _ = self._section(ps)
-        assert intro.startswith("השכר ששילמה הנתבעת לתובע כלל עבור השעות הנוספות את שכר הבסיס בלבד")
-        for p in lines:
-            m = re.match(r"([\d,.]+) .* \* (\d+)% \* ([\d,.]+) ₪ = ([\d,.]+) ₪(?:;| בתוספת ריבית.*)$", p)
-            assert m, p
-            h, r, w, a = (float(x.replace(",", "")) for x in m.groups())
-            assert abs(h * r / 100 * w - a) < 0.05, p
+        assert "השכר ששילמה הנתבעת לתובע כלל עבור השעות הנוספות את שכר הבסיס בלבד, ללא כל תוספת." in ps
 
     def test_monthly_global_unpaid_full_rate_feminine(self):
         base = create_valid_input()
         st = {**base["salary_tiers"][0], "type": "monthly", "amount": "9000"}
         ps = self._ps(salary_tiers=[st], claim_document={"plaintiff_gender": "female"})
-        intro, lines, _ = self._section(ps)
-        assert intro.startswith("השכר הגלובלי ששילמה הנתבעת לתובעת")
+        assert "השכר הגלובלי ששילמה הנתבעת לתובעת לא כלל כל תשלום עבור השעות הנוספות, אף לא שכר הבסיס." in ps
         # the base and the premium both claimed (user, 21.12.2026)
-        assert "זכאית התובעת לשכר הבסיס ולתוספת התשלום" in intro
-        assert any("שלא שולם בעדן כל שכר * 125%" in p for p in lines)
+        assert any("זכאית התובעת לשכר הבסיס ולתוספת התשלום" in p and 'וסה"כ: ' in p for p in ps)
 
 
 class TestSalaryValuesOneSentence1212:
@@ -1908,7 +1885,7 @@ class TestSalaryValuesOneSentence1212:
         text = "\n".join(paras)
         # the net daily and monthly wage in the period's line, "/" between (user, 21.12.2026)
         assert _has(text, 'בתקופה שמיום 01.01.2023 ועד ליום 31.03.2023 (סה"כ: 3 חודשים) – 400.00 ₪ נטו ליום (לפי יום עבודה מלא בן 8.4 שעות) '
-                    '/ {N} ₪ נטו לחודש (400.00 ₪ * {N} ימי עבודה בשבוע * 52 שבועות ÷ 12 חודשים) (להלן: "התקופה הראשונה");')
+                    '/ {N} ₪ נטו לחודש (400.00 ₪ * {N} ימי עבודה בשבוע * 52 שבועות ÷ 12 חודשים);')
         # the gross wage by the periods' names, one line each (user, 21.12.2026)
         assert GROSS_MERGED in text
         _no_gross_steps(text)
@@ -2307,7 +2284,7 @@ class TestUserLayout1612:
             "ביום א' - מהשעה 04:30 ועד לשעה 21:00 כשבאמצע קיבל הפסקת אוכל בת חצי שעה (וסה\"כ 16 שעות);",
             "בימים ב'-ד' - מהשעה 07:00 ועד לשעה 16:00 (וסה\"כ 9 שעות בכל יום);",
             "ביום ה' - מהשעה 04:30 ועד לשעה 21:00 כשבאמצע קיבל הפסקת אוכל בת חצי שעה (וסה\"כ 16 שעות);",
-            "ביום ו' - מהשעה 03:00 ועד לשעה 16:00 כשבאמצע קיבל הפסקת אוכל בת חצי שעה (וסה\"כ 12.5 שעות);",
+            "ביום ו' - מהשעה 03:00 ועד לשעה 16:00 כשבאמצע קיבל הפסקת אוכל בת חצי שעה (וסה\"כ 12.5 שעות).",
             "כך למעשה ביצע התובע 71.5 שעות נטו בשבוע וכעניין שבשגרה (למעט חריגים) שעות נוספות רבות במהלך "
             "חודשי עבודתו, עבורן לא קיבל תוספת שכר כדין.",
         ]
@@ -2339,17 +2316,13 @@ class TestUserLayout1612:
         assert ps[k].endswith("בכל שנת מס כמפורט בתחשיב התובע.")
         assert ps[k + 1] == 'מצ"ב תחשיב רלוונטי מסומן א\'.'
 
-    def test_calc_lines_and_total(self, xml):
-        # the line opens with its period's name (user, 21.12.2026)
-        p = next(x for x in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)
-                 if "164.6 שעות נוספות" in "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", x)))
-        assert not re.search(r"<w:r>(?:(?!</w:r>).)*<w:b\s*/>", p, re.S) and "1,674.93 ₪</w:t>" in p
-        amount = re.search(r"<w:r>(?:(?!</w:r>).)*1,674\.93 ₪</w:t></w:r>", p, re.S).group(0)
-        assert 'w:u w:val="single"' in amount
-        assert "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", p)).endswith("₪;")
-        # employee pension not grossed up (payslips not fictitious, user 20.12.2026)
-        total = self._p(xml, 'סה"כ: 31,356.77')
-        assert re.search(r'<w:ind w:left="1800" w:right="0"\s*/>', total)
+    def test_the_amount_ends_the_entitlement(self, xml):
+        """No calculation lines in the cause; "תוספת התשלום" underlined, the amount bold (user, 24.12.2026)."""
+        p = self._p(xml, "משכך, זכאי התובע להפרשי שכר בשיעור ")
+        assert "31,356.77 ₪" in p and "w:right=" not in p
+        amount = re.search(r"<w:r>(?:(?!</w:r>).)*31,356\.77 ₪</w:t></w:r>", p, re.S).group(0)
+        assert re.search(r"<w:b\s*/>", amount) and 'w:u w:val="single"' in amount
+        assert "164.6 שעות נוספות" not in xml
 
     def test_contributions_base_spelled_out(self, xml):
         ps = [p for p in _paragraphs(xml) if p.strip()]
@@ -2448,17 +2421,6 @@ class TestFormulaPerCause:
 
     def test_holidays_days_daily_wage(self, ps):
         assert "2021: 8 ימים * 336.00 ₪ (8.4 שעות * 40.00 ₪) = 2,688.00 ₪;" in ps
-
-    def test_overtime_line_per_hourly_wage(self, ps):
-        lines = [p for p in ps if "שעות נוספות ששולם בעדן שכר הבסיס בלבד * 25% * " in p]
-        assert [re.search(r"\* ([\d.]+) ₪ =", p)[1] for p in lines] == ["40.00", "45.00"]
-        for line in lines:
-            self._check(line)
-
-
-class TestCrossReferencesBySubstance:
-    """User, 21.12.2026: "מדאיג אותי שמפנים לסעיפים שלא רלוונטים" – every "בסעיף N לעיל" is a REF
-    field to the paragraph that states the fact or rule, and its shown number is that paragraph's."""
 
     @staticmethod
     def _doc(**kw):
@@ -2587,24 +2549,47 @@ class TestHolidayHours:
 
     def test_holidays_only(self):
         text = self._text([0, 1, 2, 3, 4], True, "cleaning")
-        assert re.search(r"שעות עבודה בחג ששולם בעדן שכר הבסיס בלבד \* 50%", text)
         assert re.search(r"שעות נוספות בחג בשיעור 175% וכ-[\d.]+ שעות נוספות בחג בשיעור 200%", text)
         assert "(בין היתר גם בגין עבודה בחג)" in text
         assert "תשלום בעד שעות נוספות ועבודה בחג: " in text
-        assert "ביום המנוחה ששולם" not in text and "ביום המנוחה ובחג" not in text
+        assert "ביום המנוחה ובחג" not in text
 
     def test_rest_days_and_holidays(self):
         text = self._text([0, 1, 2, 3, 4, 6], True)
-        assert "שעות עבודה ביום המנוחה ובחג ששולם בעדן" in text
+        assert "שעות נוספות ביום המנוחה ובחג בשיעור" in text
         assert "(בין היתר גם בגין עבודה ביום המנוחה השבועית ובחג)" in text
 
     def test_rest_days_only_stay_as_they_were(self):
         text = self._text([0, 1, 2, 3, 4, 6], False)
-        assert "שעות עבודה ביום המנוחה ששולם בעדן" in text
+        assert "שעות נוספות ביום המנוחה בשיעור" in text
         assert "(בין היתר גם בגין עבודה ביום המנוחה השבועית)" in text and "ובחג" not in text
 
-    def test_one_hour_is_not_a_plural(self):
-        from app.export.claim_wording_causes import priced_hours
-        assert priced_hours("rest", "1", "weekly", False) == "שעת עבודה אחת ביום המנוחה ששולם בעדה שכר הבסיס בלבד"
-        assert priced_hours("rest_ot", "1", "holiday", True) == "שעה נוספת אחת בחג שלא שולם בעדה כל שכר"
-        assert priced_hours("ot", "2", None, False) == "2 שעות נוספות ששולם בעדן שכר הבסיס בלבד"
+
+class TestFreeTextAndReferences:
+    """Free text that starts like the claim's own paragraphs never becomes a reference's target, and
+    every number counts it (user, 24.12.2026)."""
+
+    TEXT = ("התובע עבד באתרי בנייה.\nשכרו של התובע שולם במזומן.\nככלל, עבד התובע גם בשטח.\n"
+            "כך למעשה ביצע התובע עבודות קשות.\nמעבר לשכר הנ\"ל לא קיבל התובע ארוחות.")
+
+    @pytest.mark.parametrize("net", ["net", "gross"])
+    def test_every_reference(self, net):
+        from tests.qa_cases import _period_case
+        c = _period_case("2022-03-01", "2023-12-31", wage=45, wage_type="hourly", net_or_gross=net)
+        c["work_patterns"][0]["default_shifts"] = [{"start_time": "07:00:00", "end_time": "18:00:00"}]
+        c.setdefault("claim_document", {}).update(work_conditions=self.TEXT, additional_facts="התובע נפגע בעבודה.\nהתובע פנה לנתבעת.")
+        root = ET.fromstring(_export(client.post("/calculate", json=c).json()["ssot"]))
+        W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+        of = lambda p: "".join(t.text or "" for t in p.iter(W + "t")).strip()
+        n, at, refs = 0, {}, []
+        for p in root.iter(W + "p"):
+            lvl, num = p.find(f"{W}pPr/{W}numPr/{W}ilvl"), p.find(f"{W}pPr/{W}numPr/{W}numId")
+            if num is not None and num.get(W + "val") == "1" and (lvl is None or lvl.get(W + "val") == "0"):
+                n += 1
+            at.update({b.get(W + "name"): (n, of(p)) for b in p.iter(W + "bookmarkStart")})
+            refs += [(f.get(W + "instr").split()[1], of(f), of(p)) for f in p.iter(W + "fldSimple")]
+        assert len(refs) > 6
+        for name, shown, _ in refs:
+            assert str(at[name][0]) == shown and at[name][1] not in self.TEXT.split("\n")
+        (hours,) = [at[name][1] for name, _, t in refs if t.endswith("שעות נוספות בשבוע.")]
+        assert re.match(r"כך למעשה ביצע התובע [\d.]+ שעות", hours)

@@ -15,8 +15,8 @@ SLACK = 100
 EXEMPT = {"app/pipeline.py"}
 
 LEGACY = {
-    "app/export/claim_docx.py": 4050,
-    "app/export/claim_docx_periods.py": 1100,
+    "app/export/claim_docx.py": 4000,
+    "app/export/claim_docx_periods.py": 980,
     "app/export/claim_periods.py": 750,
     "app/export/layout.py": 850,
     "app/export/rights.py": 1000,

@@ -39,7 +39,7 @@ from app.export import claim_defendants
 from app.export import claim_gross_ref
 from app.export import claim_wording as W, claim_wording_causes as WC, claim_wording_facts as WF
 from app.export import claim_delay
-from app.export import claim_travel, claim_xrefs
+from app.export import claim_facts_style, claim_ot_wage, claim_travel, claim_xrefs
 from app.export.claim_grammar import apply_gender
 
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "claim_template.docx"
@@ -162,7 +162,6 @@ def exact_days(days: float, rate: float, total: float) -> str:
     return num(days, 4)
 
 
-OT_WAGE_LINES = 6  # most hourly wages listed line by line in the overtime cause
 
 
 def exact_factor(x: float, mult: float, total: float, lo: int = 2) -> str:
@@ -624,6 +623,12 @@ class Doc:
     def __init__(self, root: ET.Element):
         self.root = root
         self.body = root.find(q("body"))
+        self.free: list[ET.Element] = []  # the user's free text, never found by its words
+
+    def own(self, b: ET.Element) -> bool:
+        """The claim's own paragraph, not one typed as free text in the form: free text that starts
+        like it ("שכרו של התובע ...") is not the paragraph that a reference means (24.12.2026)."""
+        return b.tag == q("p") and not any(b is x for x in self.free)
 
     @property
     def blocks(self) -> list[ET.Element]:
@@ -633,7 +638,7 @@ class Doc:
         blocks = self.blocks
         i0 = blocks.index(start) + 1 if start is not None else 0
         for b in blocks[i0:]:
-            if b.tag == q("p") and pred(ptext(b).strip()):
+            if self.own(b) and pred(ptext(b).strip()):
                 return b
         return None
 
@@ -1487,6 +1492,7 @@ class Builder(PeriodSections, FrameworkSections):
             _strip_ids(q_)
             fill(q_, label, ln)
             new.append(q_)
+        self.doc.free.extend(new)
         self.doc.insert_after(p, new)
         self.doc.remove(p)
 
@@ -1516,44 +1522,32 @@ class Builder(PeriodSections, FrameworkSections):
         elif p is not None and c.barred():
             # the claim speaks of the part that is not time-barred only (user, 10.12.2026)
             replace_text_in_para(p, "במהלך כל תקופת עבודתו", PERIOD)
-        p = self.para_in(body, "כאמור, עמד שכרו")
-        if p is not None and c.barred():
-            replace_text_in_para(p, "במהלך כל תקופת עבודתו", PERIOD)
-        if p is not None:
-            # a weekly average (user, 12.12.2026): hours a day × the pattern's days a week
-            dpw = self.days_per_week()
-            per_week = ot_hours / shifts * (dpw[0] if dpw else 0) if shifts and dpw else None
-            self.ot_salary_sentence(p, per_week)
-        self.ot_wording(body)
+        # a weekly average (user, 12.12.2026): hours a day × the pattern's days a week
+        dpw = self.days_per_week()
+        per_week = ot_hours / shifts * (dpw[0] if dpw else 0) if shifts and dpw else 0
+        self.ot_wording(body, per_week)
 
 
-    def ot_wording(self, body: list) -> None:
-        """Overtime wording (user approved 12.12.2026 for every salary type): the hours not paid at
-        all are claimed in full (125% / 150%), the hours whose regular pay was paid only the premium
-        (25% / 50%), and the rest-day hours on lines of their own, so that every line checks out on
-        a calculator. Replaces "התוספת החוקית עבור כל שעה נוספת... הינה X ₪"."""
-        from app.export.claim_ot_wage import list_gross
-        from app.export.claim_salary import hourly_txt as money3
+    def ot_wording(self, body: list, per_week: float) -> None:
+        """The overtime cause in the user's layout (24.12.2026, every claim): a lettered item for each
+        statement and the amount at the end of the entitlement ("משכך, זכאי התובע להפרשי שכר ...,
+        וסה"כ: X ₪ בתוספת ריבית והצמדה כדין"). The wage and the hours are stated in the facts, and the
+        lines by rate and wage in the calculation appendix. The hours not paid at all are claimed in
+        full (125% / 150%), the hours whose regular pay was paid only the premium (25% / 50%)."""
+        from app.export.claim_periods import approx
         c = self.c
         tiers = c.inp.get("salary_tiers") or []
         is_global = any(t.get("type") == "monthly" or t.get("is_global") for t in tiers)
-        if not is_global:  # "שכר כולל" only when the pay was global
-            for p in body:
-                if "שכר כולל ללא תוספת" in ptext(p):
-                    replace_text_in_para(p, "שכר כולל ללא תוספת", "שכר ללא תוספת")
+        kind = " נטו" if tiers and all(t.get("net_or_gross") == "net" for t in tiers) else ""
+        pay = " כולל" if is_global else ""  # "שכר כולל" only when the pay was global
+        for p in body:
+            if "שכר כולל ללא תוספת" in ptext(p):
+                replace_text_in_para(p, "שכר כולל ללא תוספת", f"שכר{pay}{kind} (בניגוד לנרשם בתלוש השכר) ללא תוספת")
         p = self.para_in(body, "כאמור, עמד שכרו")
         if p is not None:
-            t = ptext_all(p)
-            m = re.search(r",? ?ו(?:כש)?התוספת החוקית עבור כל שעה נוספת שביצע \(וסה\"כ בממוצע (כ-[\d.,]+) שעות בשבוע\) "
-                          r"(?:הינה|היא) .*$", t)
-            week = m.group(1) if m else None
-            if m:
-                replace_span(p, m.start(), len(t), WC.overtime_a_week(week))
-            else:
-                m = re.search(r",? ?ו(?:כש)?התוספת החוקית עבור כל שעה נוספת שביצע (?:הינה|היא) .*$", t)
-                if m:
-                    replace_span(p, m.start(), len(t), ".")
-            list_gross(self, p, week)  # a net wage: its gross values, as the net ones in the facts
+            if round(per_week, 1) > 0:
+                self.doc.insert_after(p, [clone_para(p, [(WC.overtime_a_week(approx(per_week, 1)), first_rpr(p))])])
+            self.doc.remove(p)
         p = self.para_in(body, "משכך, זכאי התובע לתוספת שכר")
         if p is None:
             return
@@ -1561,106 +1555,53 @@ class Builder(PeriodSections, FrameworkSections):
         average = L8.lines(rp, "average")
         if not average:
             return
-        kinds = [(ln["key"].split(":")[0], ln["key"].endswith(":unpaid")) for ln in average]
-        when = WC.rest_of_lines([L8.factor(ln, "hours").get("basis") for ln in average if ln["key"].startswith("rest")])
         src = WC.GLOBAL_WAGE_PAID if is_global else WC.WAGE_PAID
-        regular = [k for k in kinds if k[0] == "regular"]
-        ot = [k for k in kinds if k[0] == "ot"]
-        rest = [k for k in kinds if k[0] in ("rest", "rest_ot")]
-        # The entitlement in the user's wording (21.12.2026): "משכך, זכאי התובע להפרשי שכר בשיעור
-        # תוספת התשלום המחויבת בחוק שעות עבודה ומנוחה (בין היתר גם בגין עבודה ביום המנוחה
-        # השבועית)", "תוספת התשלום" underlined; where the base was not paid either, "שכר הבסיס"
-        # is claimed and underlined too.
-        in_rest = f" (בין היתר גם בגין עבודה {WC.REST_WHEN_RIGHT.get(when, 'ביום המנוחה השבועית')})" if rest else ""
-        all_ot = ot + rest
-        no_base = [k for k in all_ot if k[1]]
-        base_paid = [k for k in all_ot if not k[1]]
+        kinds = [(ln["key"].split(":")[0], ln["key"].endswith(":unpaid")) for ln in average]
+        all_ot = [k for k in kinds if k[0] != "regular"]
+        rest = any(k[0].startswith("rest") for k in all_ot)
+        no_base, base_paid = any(k[1] for k in all_ot), any(not k[1] for k in all_ot)
+        # The entitlement in the user's wording (21.12.2026): "תוספת התשלום" underlined; where the
+        # base was not paid either, "שכר הבסיס" is claimed and underlined too.
         U = lambda t: "\u0001" + t + "\u0002"  # underlined (only) in the paragraph
+        in_rest = f" (בין היתר גם בגין עבודה {self.rest_when(right=True)})" if rest else ""
         if no_base and base_paid:
-            fact = (f"{src} לא כלל כל תוספת עבור השעות הנוספות, ועבור חלק מהן {WC.NOT_PAID_TO} אף שכר הבסיס.")
-            right = (f"{WC.ENTITLED} להפרשי שכר בשיעור {U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה"
-                     + in_rest
-                     + f", ועבור השעות שלא שולם בעדן כל שכר – גם ל{U('שכר הבסיס')}")
+            fact = f"{src} לא כלל כל תוספת עבור השעות הנוספות, ועבור חלק מהן {WC.NOT_PAID_TO} אף שכר הבסיס."
+            right = (f"{WC.ENTITLED} להפרשי שכר בשיעור {U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה{in_rest}"
+                     f", ועבור השעות שלא שולם בעדן כל שכר – גם ל{U('שכר הבסיס')}")
         elif no_base:
             fact = f"{src} לא כלל כל תשלום עבור השעות הנוספות, אף לא שכר הבסיס."
-            right = (f"{WC.ENTITLED} ל{U('שכר הבסיס')} ול{U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה"
-                     + in_rest)
+            right = (f"{WC.ENTITLED} ל{U('שכר הבסיס')} ול{U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה{in_rest}")
         else:
             fact = f"{src} כלל עבור השעות הנוספות את שכר הבסיס בלבד, ללא כל תוספת."
-            right = (f"{WC.ENTITLED} להפרשי שכר בשיעור {U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה"
-                     + in_rest)
-        parts = [fact] if all_ot else []
-        if regular:
-            parts.append(WC.REGULAR_HOURS_UNPAID)
+            right = f"{WC.ENTITLED} להפרשי שכר בשיעור {U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה{in_rest}"
+        items = [fact] if all_ot else []
+        if any(k[0] == "regular" for k in kinds):
+            items.append(WC.REGULAR_HOURS_UNPAID)
         if all_ot:  # where the hours come from (user, 21.12.2026)
-            parts.append(WC.HOURS_PER_SHIFT)
-        intro = " ".join(parts + ([right + ", וכדלהלן:"] if all_ot else []))
-        if not all_ot:
-            intro = intro[:-1] + ", וכדלהלן:"
-        rpr0 = runs(p)[0].find(q("rPr"))
-        for rr in runs(p):
-            _parent_of(p, rr).remove(rr)
-        under = copy.deepcopy(rpr0) if rpr0 is not None else ET.Element(q("rPr"))
+            items.append(WC.HOURS_PER_SHIFT)
+        else:
+            right = items.pop()[:-1]  # only regular hours not paid: their sentence is the entitlement
+        rpr = first_rpr(p)
+        under = copy.deepcopy(rpr) if rpr is not None else ET.Element(q("rPr"))
         for old in under.findall(q("u")):
             under.remove(old)
         under.append(ET.Element(q("u"), {q("val"): "single"}))
-        for k, seg in enumerate(re.split("[\u0001\u0002]", intro)):
-            if seg:
-                p.append(make_run(under if k % 2 else rpr0, seg))
-        # Every line with its hourly wage (user, 17.12.2026): one line per category and wage, as
-        # the Excel sheet prices each month by its wage; past OT_WAGE_LINES wages (a long claim
-        # grossed up month by month), one line per category at its average hourly wage
-        per_wage = L8.fact(rp, "wages") <= OT_WAGE_LINES
-        by_wage = L8.lines(rp, "wages")
-        wage_of = lambda ln: float(L8.factor(ln, "salary").get("numerator") or 0)  # the period's wage
-        wages = {wage_of(ln) for ln in by_wage}
-        # by period (user, 21.12.2026): each wage's lines together, named as in the gross wage
-        # paragraph ("התקופה הראשונה: ..."), so the three lines of a rate read as three periods
-        names: dict[float, str] = {}
-        if per_wage and L8.fact(rp, "wages") > 1:
-            for x in self.wage_runs():
-                hw = round(float(x["rec"].get("salary_hourly") or 0), 3)
-                if hw in wages:
-                    names.setdefault(hw, self.run_name(x))
-            if len(names) != L8.fact(rp, "wages"):
-                names = {}
-        def text(ln: dict) -> str:
-            kind, status = ln["key"].split(":")
-            w, places = L8.value(ln, "salary"), L8.places(ln, "salary")
-            wt = money3(w) if places == 3 else f"{w:,.{places}f}"
-            what = WC.priced_hours(kind, num(L8.value(ln, "hours")), L8.factor(ln, "hours").get("basis"), status == "unpaid")
-            tail = " (שכר שעתי ממוצע)" if L8.factor(ln, "salary").get("basis") == "hourly_average" else ""
-            return (f"{what} * {pct(L8.value(ln, 'rate'))} * {wt} ₪"
-                    f"{tail} = {money(L8.amount(ln))} ₪")
-
-        if per_wage:
-            rows = list(enumerate(by_wage))
-            if names:
-                rows.sort(key=lambda r: (L8.day(r[1].get("start")) or date.max, r[0]))
-            lines = [self.calc_line((f"{names[wage_of(ln)]}: " if wage_of(ln) in names else "") + text(ln))
-                     for _, ln in rows]
+        segs = [(seg, under if k % 2 else rpr) for k, seg in enumerate(re.split("[\u0001\u0002]", right)) if seg]
+        totals = self.totals("overtime")
+        if len(totals) == 1:  # nothing deducted: the amount ends the sentence
+            amount = f"{money(float(c.per_right['overtime'].get('after_deductions') or 0))} ₪"
+            segs += [(', וסה"כ: ', rpr), (amount, self.rpr_item_em), (" בתוספת ריבית והצמדה כדין.", rpr)]
+            totals = []
         else:
-            lines = [self.calc_line(text(ln)) for ln in average]
-        lines += self.totals("overtime")
-        self.doc.insert_after(p, lines)
+            segs.append((", וכדלהלן:", rpr))
+        self.doc.insert_after(p, [*(clone_para(p, [(x, rpr)]) for x in items), clone_para(p, segs), *totals])
+        self.doc.remove(p)
 
-    @staticmethod
-    def exact_hourly(hrs: float, rate: float, amt: float) -> str | None:
-        """The hourly wage with 4 or 5 decimals when 3 are not enough for "hours * rate * wage"
-        to come within half a shekel of the amount (thousands of hours)."""
-        h = float(num(hrs).replace(",", ""))
-        if h <= 0 or rate <= 0:
-            return None
-        w = amt / (hrs * rate)
-        for places in (4, 5):
-            if abs(h * round(w, places) * rate - amt) <= 0.5:
-                return f"{w:,.{places}f}"
-        return None
-
-    def rest_when(self) -> str:
+    def rest_when(self, right: bool = False) -> str:
         """"ביום המנוחה" / "בחג" / both, by the overtime hours claimed (layer 8)."""
         rows = [ln for ln in L8.lines(L8.right(self.c.s, "overtime"), "average") if ln["key"].startswith("rest")]
-        return WC.rest_when(WC.rest_of_lines([L8.factor(ln, "hours").get("basis") for ln in rows]))
+        basis = WC.rest_of_lines([L8.factor(ln, "hours").get("basis") for ln in rows])
+        return WC.REST_WHEN_RIGHT.get(basis, "ביום המנוחה השבועית") if right else WC.rest_when(basis)
 
     def severance(self) -> None:
         c = self.c
@@ -2832,14 +2773,14 @@ class Builder(PeriodSections, FrameworkSections):
         blocks = dd.blocks
         area = blocks[blocks.index(start) + 1: blocks.index(causes)]
         heads = ("ככלל, עבד", "שעות עבודתו של התובע השתנו", "תנאי עבודתו של התובע השתנו")
-        anchor = next((b for b in area if b.tag == q("p") and ptext(b).strip().startswith(heads)), None)
+        anchor = next((b for b in area if dd.own(b) and ptext(b).strip().startswith(heads)), None)
         if anchor is None:
             return
         k = area.index(anchor)
         for b in area[k + 1:]:
             lvl = b.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}") if b.tag == q("p") else None
             if b.tag == q("tbl") or (lvl is not None and lvl.get(q("val")) != "0") \
-                    or ptext(b).strip().startswith((TAIL_START, "בטבלה שלהלן")):
+                    or ptext(b).strip().startswith((W.PERFORMED, TAIL_START, "בטבלה שלהלן")):
                 anchor = b
                 continue
             break
@@ -3553,7 +3494,7 @@ class Builder(PeriodSections, FrameworkSections):
             blocks = dd.blocks
             heads = ("בפועל, השתכר", "תנאי עבודתו של התובע השתנו", "שכרו של התובע", "שכרו היומי של התובע",
                      "שכרו השעתי של התובע", "שכרו החודשי של התובע")
-            facts = [b for b in blocks[blocks.index(start) + 1: blocks.index(end)] if b.tag == q("p")]
+            facts = [b for b in blocks[blocks.index(start) + 1: blocks.index(end)] if dd.own(b)]
             # the paragraph that says no premium was paid, when there is one (user, 21.12.2026:
             # the reference follows the substance, not a fixed paragraph), else the salary paragraph
             target = next((b for b in facts if ptext(b).strip().startswith('מעבר לשכר הנ"ל')
@@ -3714,6 +3655,7 @@ class Builder(PeriodSections, FrameworkSections):
         self.hours_version()  # after the job scope, which is also inserted right after the hours detail
         self.move_dismissal_last()
         self.move_framework()
+        claim_ot_wage.gross_facts(self)  # a net wage: its gross values, under the net agreement
         parties = claim_defendants.defendants(self.c.inp)
         if len(parties) > 1:
             claim_defendants.insert_roles(self, parties)
@@ -3739,6 +3681,7 @@ class Builder(PeriodSections, FrameworkSections):
         if h is not None:  # the father's heading (user chose it, 11.12.2026)
             replace_text_in_para(h, "פיצויי פיטורים שלא כדין", "פיצויים בגין פיטורים שלא כדין")
         self.payslip_remarks()
+        claim_facts_style.apply(self)
         self.period_names()
         self.fit_facts()
 

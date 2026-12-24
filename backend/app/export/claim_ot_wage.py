@@ -1,5 +1,5 @@
-"""The gross hourly wage in the overtime cause (user, 24.12.2026): a net wage grossed up by tax
-brackets has its gross values listed here, laid out as the net values are in the facts ("בתקופה
+"""The gross hourly wage in the claim's facts (user, 24.12.2026): a net wage grossed up by tax
+brackets has its gross values listed after the net agreement and its appendix line, laid out as the net values are in the facts ("בתקופה
 שמיום ... – 35.00 ₪ נטו לשעה / ... נטו ליום (...) / ... נטו לחודש (...)"). A period that crosses tax
 years is listed once a tax year, which the line names: the same net wage has another gross in each.
 
@@ -7,9 +7,9 @@ Every value is the calculation's own (period_month_records, as in the Excel's gr
 
 from __future__ import annotations
 
-import xml.etree.ElementTree as ET
 from datetime import date
 
+from app.export import claim_wording as W
 from app.export import claim_wording_causes as WC
 from app.export.claim_periods import fmt_date, in_period, money, months_or_days, num
 from app.export.claim_salary import E, hourly_txt
@@ -19,8 +19,9 @@ MINIMUM = {"tariff": "השכר התעריפי בענף", "cleaning": "שכר ה�
 
 
 def _values(r: dict) -> str:
-    """"40.703 ₪ ברוטו לשעה / 325.62 ₪ ברוטו ליום (8 שעות * 40.703 ₪) / 12,611.17 ₪ ברוטו לחודש
-    (40.703 ₪ * 71.5 שעות בשבוע * 52 שבועות ÷ 12 חודשים)", as the net values' units."""
+    """"40.703 ₪ ברוטו לשעה (12,611.17 ₪ ברוטו לחודש ÷ (71.5 שעות בשבוע * 52 שבועות ÷ 12 חודשים)) /
+    325.62 ₪ ברוטו ליום (8 שעות * 40.703 ₪) / 12,611.17 ₪ ברוטו לחודש (גילום של 10,844.17 ₪ נטו
+    לחודש)": the monthly net is what is grossed up, and the hourly wage is derived from it."""
     typ = r.get("salary_input_type")
     h = hourly_txt(float(r["salary_hourly"]))
     day_h, unit_h = float(r.get("salary_day_hours") or 0), float(r.get("salary_unit_hours") or 0)
@@ -31,18 +32,21 @@ def _values(r: dict) -> str:
     gross, gross_m = float(r.get("salary_gross_amount") or 0), float(r["gross_monthly_basis"])
     g = r.get("net_to_gross") or {}
     weekly = float(g.get("weekly_hours") or 0)
+    month = f"{money(gross_m)} ₪ ברוטו לחודש"
+    up = f"{month} (גילום של {money(float(r['net_monthly_basis']))} ₪ נטו לחודש)"
     if typ == "monthly":
-        return f"{E(h + ' ₪')} ברוטו לשעה ({money(gross_m)} ₪ ÷ {num(unit_h, 4)} שעות) / {money(gross_m)} ₪ ברוטו לחודש"
+        return f"{E(h + ' ₪')} ברוטו לשעה ({month} ÷ {num(unit_h, 4)} שעות) / {up}"
     if typ == "hourly":
-        vals = [f"{E(h + ' ₪')} ברוטו לשעה"] + ([daily] if day_h > 0 else [])
-        wage, units = h, f"{num(weekly, 4)} שעות בשבוע"
+        vals = [f"{E(h + ' ₪')} ברוטו לשעה ({month} ÷ ({num(weekly, 4)} שעות בשבוע * 52 שבועות ÷ 12 חודשים))"]
+        vals += [daily] if day_h > 0 else []
     else:
         unit, what, per = (("ליום", "ימי עבודה", "avg_day_hours") if typ == "daily"
                            else ("למשמרת", "משמרות", "avg_shift_hours"))
-        vals = [f"{E(h + ' ₪')} ברוטו לשעה ({money(gross)} ₪ ÷ {num(unit_h, 4)} שעות)", f"{money(gross)} ₪ ברוטו {unit}"]
         hours = float(g.get(per) or 0)
-        wage, units = money(gross), f"{num(weekly / hours, 4) if hours > 0 else 0} {what} בשבוע"
-    vals.append(f"{money(gross_m)} ₪ ברוטו לחודש ({wage} ₪ * {units} * 52 שבועות ÷ 12 חודשים)")
+        units = f"{num(weekly / hours, 4) if hours > 0 else 0} {what} בשבוע"
+        vals = [f"{E(h + ' ₪')} ברוטו לשעה ({money(gross)} ₪ ÷ {num(unit_h, 4)} שעות)",
+                f"{money(gross)} ₪ ברוטו {unit} ({month} ÷ ({units} * 52 שבועות ÷ 12 חודשים))"]
+    vals.append(up)
     return " / ".join(vals)
 
 
@@ -77,28 +81,24 @@ def gross_lines(b) -> list[str]:
     return out
 
 
-def list_gross(b, p: ET.Element, per_week: str | None) -> None:
-    """In place of the cause's wage sentence: the lead (a lettered item), the gross lines (roman;
-    a single one has no numeral) and the weekly overtime average as an item of its own."""
-    from app.export.claim_docx import clone_para, first_rpr, q, under_item
+def gross_facts(b) -> None:
+    """After the paragraph on the net agreement: the lead (an item of the facts) and a lettered line a
+    gross wage; a single wage is stated in the lead's own sentence."""
+    from app.export.claim_docx import clone_para, first_rpr, ptext, q
     from app.export.claim_docx_periods import emph_segments
     lines = gross_lines(b)
-    if not lines:
+    p = next((x for x in b.doc.blocks if b.doc.own(x) and W.GROSS_BY_TAX_YEAR in ptext(x)), None)
+    if not lines or p is None:
         return
     rpr = first_rpr(p)
-    new = [clone_para(p, [(WC.gross_hourly_lead(b.c.letters["net_gross"]), rpr)])]
+    if len(lines) == 1:
+        b.doc.insert_after(p, [clone_para(p, emph_segments(f"{WC.GROSS_HOURLY_LEAD} {lines[0]}", rpr))])
+        return
+    new = [clone_para(p, [(WC.GROSS_HOURLY_LEAD, rpr)])]
     for x in lines:
         line = clone_para(p, emph_segments(x, rpr))
-        if len(lines) == 1:
-            under_item(line, style=False)
-        else:  # one level under the lead (i., ii.), at the list's own indent (align_roman)
-            ppr = line.find(q("pPr"))
-            level = ppr.find(f"{q('numPr')}/{q('ilvl')}")
-            level.set(q("val"), str(int(level.get(q("val"))) + 1))
-            for el in ppr.findall(q("ind")):
-                ppr.remove(el)
+        lvl = line.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
+        if lvl is not None:
+            lvl.set(q("val"), "1")
         new.append(line)
-    if per_week:
-        new.append(clone_para(p, [(WC.overtime_a_week(per_week).removeprefix(". "), rpr)]))
     b.doc.insert_after(p, new)
-    b.doc.remove(p)

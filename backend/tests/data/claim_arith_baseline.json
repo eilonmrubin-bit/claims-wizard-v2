@@ -27,7 +27,6 @@
   "Builder.cross_refs": 2,
   "Builder.days_per_week": 4,
   "Builder.delay_lines": 1,
-  "Builder.exact_hourly": 5,
   "Builder.extra_rights": 9,
   "Builder.extra_rights.rates_with": 1,
   "Builder.facts": 2,
@@ -47,7 +46,7 @@
   "Builder.move_dismissal_last": 2,
   "Builder.no_payment_lines": 1,
   "Builder.notice_law_quote": 2,
-  "Builder.ot_wording": 4,
+  "Builder.ot_wording": 1,
   "Builder.overtime": 2,
   "Builder.pension": 2,
   "Builder.period_names": 16,
@@ -100,7 +99,6 @@
   "PeriodSections.gross_up_steps": 2,
   "PeriodSections.hours_paras": 1,
   "PeriodSections.hours_text": 1,
-  "PeriodSections.ot_salary_sentence": 3,
   "PeriodSections.rate_runs": 2,
   "PeriodSections.run_label": 1,
   "PeriodSections.salary_list": 8,
@@ -111,6 +109,7 @@
   "emph_rpr": 1,
   "gross_short": 1
  },
+ "claim_facts_style.py": {},
  "claim_framework.py": {
   "FrameworkSections._fw_pension": 1,
   "FrameworkSections._fw_per_year": 1,
