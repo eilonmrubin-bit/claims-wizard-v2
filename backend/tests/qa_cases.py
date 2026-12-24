@@ -252,6 +252,16 @@ def _on_site_case(industry: str, pattern: str, nights: int, cost: str = "80", cy
     return c
 
 
+def _global_low_case(name: str, *, days=(0, 1, 2, 3, 4), shifts=(("08:00", "18:00"),), ng="gross", **kw) -> dict:
+    """Global pay below the minimum wage, days of 10 hours."""
+    kw.setdefault("wage", 3000)
+    c = _period_case("2022-07-01", "2023-12-31", name=f"global below the minimum, {name}", **kw)
+    c["work_patterns"][0].update({"work_days": list(days),
+                                  "default_shifts": [{"start_time": f"{a}:00", "end_time": f"{b}:00"} for a, b in shifts]})
+    c["salary_tiers"][0].update({"is_global": True, "net_or_gross": ng})
+    return c
+
+
 def _net_case(start: str, end: str, **kw) -> dict:
     """A net daily wage, a six-day week of 8.5 hours (as חמאיל, 22.12.2026)."""
     wage, wage_type = str(kw.pop("wage", 500)), kw.pop("wage_type", "daily")
@@ -596,6 +606,26 @@ REGRESSION_CASES: list[dict] = [
                          (("22:00", "07:00"), ("02:15", "02:45")), (("00:30", "10:00"), ("05:00", "05:30")))),
     *(_night_break_case(("19:00", "07:00"), ("00:45", "01:15"), wage=9000, industry=ind,
                         name=f"break after midnight, {ind}") for ind in ("construction", "cleaning", "halls")),
+    # 24.12.2026: global pay below the minimum: overtime hours claimed in full on the minimum-based wage
+    # were also in the salary completion, so their gap was claimed twice. Neighbours: every wage type,
+    # five and six days, work on the rest day, two shifts a day, net, a tariff and an industry minimum,
+    # a minor, part time with a long day, limitation
+    *(_global_low_case(name, **kw) for name, kw in (
+        ("monthly 3000, 5 days", {}),
+        ("monthly 3000, 6 days", {"days": [0, 1, 2, 3, 4, 5]}),
+        ("monthly 3000, rest day", {"days": [0, 1, 2, 3, 4, 6]}),
+        ("daily 200, 5 days", {"wage": 200, "wage_type": "daily"}),
+        ("daily 180, 6 days", {"wage": 180, "wage_type": "daily", "days": [0, 1, 2, 3, 4, 5]}),
+        ("daily 180, rest day", {"wage": 180, "wage_type": "daily", "days": [0, 1, 2, 3, 4, 6]}),
+        ("per shift 200", {"wage": 200, "wage_type": "per_shift"}),
+        ("per shift 100, two a day", {"wage": 100, "wage_type": "per_shift", "shifts": [("06:00", "11:00"), ("14:00", "19:00")]}),
+        ("monthly 2500 net", {"wage": 2500, "ng": "net"}),
+        ("monthly 5000, construction tariff", {"wage": 5000, "industry": "construction"}),
+        ("monthly 3000, cleaning", {"industry": "cleaning"}),
+        ("monthly 2000, minor", {"wage": 2000, "birth_year": 2006}),
+        ("monthly 1500, three long days", {"wage": 1500, "days": [0, 2, 4], "shifts": [("07:00", "19:00")]}),
+        ("monthly 3000, limitation", {"filing_date": "2029-12-01"}),
+    )),
     # worked on some of the holidays, one of them in one year only (user, 24.12.2026)
     *[_period_case("2021-06-01", "2024-08-31", birth_year=1985, industry=ind, wage=wage, wage_type=kind,
                    name=f"some holidays worked, {ind} {kind}", worked_holidays=["pesach", "yom_haatzmaut"],
