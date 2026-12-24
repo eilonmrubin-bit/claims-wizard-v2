@@ -6,7 +6,9 @@ An industry order that insures "every worker" from the start of work is more fav
 wins (user decision 17.12.2026, after Nevo): construction, cleaning, agriculture, gardening,
 garages from the first day with no age; metal from the first day, workers aged 18+ (the order's
 definition of "עובד"). In agriculture, gardening, metal and garages the first 6 months of an
-uninsured worker are paid at the industry order's 6%; from then on the usual rate table.
+uninsured worker were paid at the industry order's 6% until 30.6.2016; the general order's floor
+raises a lower industry rate in those months too: 6.25% from 1.7.2016 and, from 1.1.2017, the
+usual rate table (user decision 24.12.2026, after Nevo: order 2011 §5(א), order 2016 §3(2)).
 
 The same fraction applies to the employer's severance contributions (severance/SKILL.md
 §Waiting Period for Required Contributions).
@@ -24,9 +26,10 @@ from app.utils.employment_breaks import reset_dates
 # Industries whose own order gives pension from the first day of work
 DAY_ONE_INDUSTRIES = {"construction", "cleaning", "agriculture", "gardening", "metal", "garages",
                       "metal_large"}
-# Industries whose first 6 months (uninsured worker) use the order's own 6% employer rate
-SIX_PERCENT_FIRST_MONTHS = {"agriculture", "gardening", "metal", "garages", "metal_large"}
-FIRST_MONTHS_RATE = Decimal("0.06")
+# Industries whose first 6 months (uninsured worker) had a lower employer rate until the end of 2016
+LOW_FIRST_MONTHS = {"agriculture", "gardening", "metal", "garages", "metal_large"}
+FIRST_MONTHS_RATES = [(date(1900, 1, 1), Decimal("0.06")), (date(2016, 7, 1), Decimal("0.0625"))]
+FIRST_MONTHS_UNTIL = date(2017, 1, 1)  # from this day the usual rate applies from the first day
 # Minimum age by industry: (men, women). None = no age condition.
 GENERAL_AGE = (21, 20)
 AGE_BY_INDUSTRY: dict[str, tuple[int, int] | None] = {
@@ -61,6 +64,12 @@ def average_wage(on: date) -> Decimal | None:
     return value
 
 
+def first_months_rate(month: tuple[int, int]) -> Decimal:
+    """The employer rate of an uninsured worker's first months, in a month before 2017."""
+    on = date(month[0], month[1], 1)
+    return next(r for d, r in reversed(FIRST_MONTHS_RATES) if d <= on)
+
+
 def _add_months(d: date, months: int) -> date:
     y, m = divmod(d.month - 1 + months, 12)
     year, month = d.year + y, m + 1
@@ -91,10 +100,11 @@ class PensionEligibility:
     # employment that started again after a break of more than 6 months, in an industry with a waiting
     # period: the defendant may claim a new one (warning only, user 22.12.2026)
     restarts_after_long_break: list[date] = field(default_factory=list)
-    first_months_end: date | None = None  # agriculture/gardening/metal/garages: 6% until this day
+    # agriculture/gardening/metal/garages: the lower first-months rate until this day (before 2017)
+    first_months_end: date | None = None
     # (year, month) → share of the month's employed days that are entitled
     fraction_by_month: dict[tuple[int, int], Decimal] = field(default_factory=dict)
-    # (year, month) → share of the month's employed days at the industry's 6% (first months)
+    # (year, month) → share of the month's employed days at the first-months rate
     first_months_share: dict[tuple[int, int], Decimal] = field(default_factory=dict)
 
     # general-order industries: the insured wage is capped at the average wage
@@ -155,8 +165,8 @@ def compute_pension_eligibility(
     if not day_one and not insured_at_start:
         el.waiting_end = _add_months(start, WAITING_MONTHS)
         el.restarts_after_long_break = reset_dates(periods)
-    if day_one and industry in SIX_PERCENT_FIRST_MONTHS and not insured_at_start:
-        el.first_months_end = _add_months(start, WAITING_MONTHS)
+    if industry in LOW_FIRST_MONTHS and not insured_at_start and start < FIRST_MONTHS_UNTIL:
+        el.first_months_end = min(_add_months(start, WAITING_MONTHS), FIRST_MONTHS_UNTIL)
 
     ages = AGE_BY_INDUSTRY.get(industry, GENERAL_AGE)
     if ages and birth_year and birth_year > 1900:

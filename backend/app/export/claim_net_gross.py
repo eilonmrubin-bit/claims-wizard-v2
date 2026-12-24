@@ -27,13 +27,10 @@ AGREED_NET_PART = fixed("בין הצדדים הוסכם על שכר נטו בח�
                         "הניכויים משכר התובע",
                         "ביני לבין הנתבעת הוסכם על שכר נטו בחלק מתקופות העבודה, כך שבתקופות אלה הנתבעת נטלה על עצמה לשאת "
                         "בכל הניכויים משכרי")
-MISSING_SUMS = fixed("סכומים חסרים עבור התובע", "סכומים חסרים עבורי")
-AGREEMENT = (f"{AGREED_NET}, לרבות מס הכנסה, "
-             "דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה (כדבר שבשגרה הפרישה הנתבעת לקופת "
-             f"הפנסיה {MISSING_SUMS}, ובכך גילתה דעתה על הסכמתה לשאת גם בחלק העובד שבהפרשות, ומשכך "
-             "מגולם גם רכיב זה)")
-# The parenthesis: only with fictitious payslips, the employer's routine (partial) deposits show it agreed
-# to bear the employee share too (user, 20.12.2026)
+# The employee pension share is named with the other deductions and nothing more (user, 24.12.2026: "עדיף לתת
+# כמה שפחות מידע, הנושא מאוד תקדימי"): no reason, and no payslip entry, which the claim calls fictitious
+AGREEMENT = (f"{AGREED_NET}, "
+             "לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה")
 # Without the employee pension share (user, 20.12.2026): the gross-up includes it only when the
 # payslips were fictitious (net-to-gross SKILL); otherwise the claim does not say the employer took it on
 AGREEMENT_NO_PENSION = (f"{AGREED_NET}, "

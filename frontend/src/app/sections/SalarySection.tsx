@@ -1,4 +1,4 @@
-import { InputNumber, Button, Select, Space, Row, Col, Tooltip, Popover, Switch } from 'antd';
+import { Alert, InputNumber, Button, Select, Space, Row, Col, Tooltip, Popover, Switch } from 'antd';
 import Field from '../../components/Field';
 import { PlusOutlined, PushpinOutlined } from '@ant-design/icons';
 import { getSalaryAmountWarning } from '../helpers';
@@ -205,6 +205,15 @@ export default function SalarySection({
             />
             <HelpLabel text="לתבוע דמי חגים גם על תקופות בשכר חודשי" help={fieldHelp.monthlyHolidays} />
           </label>
+          {formData.right_toggles.holidays?.include_monthly === true
+            && formData.salary_tiers.some((t) => t.type === 'monthly' && !t.absence_deduction) && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginTop: 8 }}
+              message="בשכר חודשי אפשר לתבוע רק ימי חג שנוכו מהשכר. אם השכר לא נוכה, דמי החגים כבר כלולים בו."
+            />
+          )}
         </div>
       )}
     </div>

@@ -14,6 +14,7 @@ CALC = ("modules", "utils", "pipeline", "ssot", "ssot_io")
 QUOTED_TABLES = {
     ("claim_allowances.py", "app.utils.static_data.get_static_data"),
     ("claim_docx.py", "app.modules.holidays.get_industry_rules"),
+    ("claim_docx_causes.py", "app.modules.holidays.get_industry_rules"),
     ("claim_framework.py", "app.modules.pension.PENSION_RATES"),
     ("claim_framework.py", "app.utils.pension_eligibility.DAY_ONE_INDUSTRIES"),
     ("claim_framework.py", "app.utils.static_data.get_static_data"),

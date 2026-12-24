@@ -111,6 +111,8 @@ def segments(ctx, rid: str) -> list[tuple[date, date, float]]:
         by_order = rr.get("path") == "contributions"
         part = rr.get("required_contributions" if by_order else "full_severance") or {}
         monthly(part.get("base_monthly_detail"), "amount")
+        lim = "general"  # the contributions of an employment short of a year lapse by month
+        monthly((rr.get("short_period_contributions") or {}).get("base_monthly_detail"), "amount")
     # clip to the employment
     if ctx.first_day and ctx.last_day:
         out = [(max(a, ctx.first_day), min(b, ctx.last_day), v) for a, b, v in out

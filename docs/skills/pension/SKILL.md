@@ -93,15 +93,15 @@ pension_M = (base_value + additions) × eligible_fraction(M)
 | Industry | Pension from | Source |
 |---|---|---|
 | general, wood, wood_large | general rule (6 months; day one if insured at start) | general order §6(ה); wood orders have no pension clause |
-| metal_large | day one; first 6 months of an uninsured worker at 6% | industry pension order 2006 §12(ה) (CA 7035/2005, Y.P. 5525 p.3105), user 20.12.2026 |
+| metal_large | day one; first 6 months of an uninsured worker at the general order's employer rate (below) | industry pension order 2006 §12(ה) (CA 7035/2005, Y.P. 5525 p.3105), user 20.12.2026 |
 | halls | general rule | halls order §50: 12-month waiting (immediately if insured) → the general order is better |
 | construction | day one | construction order 2015 (Y.P. 7134) "מיום תחילת עבודתו", also under 21 |
 | cleaning | day one | cleaning order 2014 §9 (Kol Zchut: "מהיום הראשון לעבודתם, גם אם לא היו מבוטחים") |
-| agriculture, gardening | day one | agriculture order 2001 §43: a temporary worker (first 6 months) gets 6% "פנסיה יסוד" from the employer |
+| agriculture, gardening | day one | agriculture order 2001 §43: a temporary worker (first 6 months) gets 6% "פנסיה יסוד" from the employer; the general order raises it (below) |
 | metal | day one | metal order 2004 ch.ו §ב(1): "המעסיק יבטח את עובדיו בקרן פנסיה מקיפה", 6% employer תגמולים + 6% severance, no waiting stated |
-| garages | day one | garages order 1995: the garage insures its workers (6% employer + 6% severance), no waiting stated; סע"ש (ת"א) 64938-01-19 טאהא, סע"ש (ת"א) 23548-09-22 טויל, ד"מ (ב"ש) 57190-07-25 דזבצ'וק. Disputed: סע"ש (ב"ש) 10302-08-24 חמד §98 gave contributions only after 6 months. No national ruling (Nevo 22.12.2026) |
+| garages | day one | garages order 1995: the garage insures its workers (6% employer + 6% severance), no waiting stated; סע"ש (ת"א) 64938-01-19 טאהא, סע"ש (ת"א) 23548-09-22 טויל, סע"ש (נצ') 60082-12-19 סאפיה. Disputed: סע"ש (ב"ש) 10302-08-24 חמד §98 and ד"מ (ב"ש) 57190-07-25 דזבצ'וק §§7, 9 gave contributions only after 6 months (the second was cited here for day one by mistake, corrected 24.12.2026). No national ruling (Nevo 24.12.2026) |
 
-**Rate in the first 6 months for agriculture, gardening, metal and garages (uninsured worker):** the general order does not apply yet, so the industry order's employer rate applies: **6%**. From waiting_end (or from day one when insured at start): the usual rate table (§Pension Rates, 6.5% general). Construction and cleaning: their own rate from day one.
+**Rate in the first 6 months for agriculture, gardening, metal, metal_large and garages (uninsured worker), user decision 24.12.2026 ("לתקן ל-6.5%"):** the duty comes from the industry order, and the general order raises an industry rate that is lower than its own: **6% until 30.6.2016, 6.25% from 1.7.2016, 6.5% from 1.1.2017**. Until 24.12.2026 it was 6% for all dates. Sources: general order 2011 §5(א); increase order 2016 §§3(2), 4; סע"ש (ת"א) 64938-01-19 טאהא §32. Against: סע"ש 10302-08-24 חמד and סע"ש 46904-07-21 דואנגקאן gave 6%. From waiting_end (or from day one when insured at start): the usual rate table (§Pension Rates, 6.5% general). Construction and cleaning: their own rate from day one. Severance contributions stay 6%.
 
 ### Input
 `right_specific_inputs.pension.insured_at_start: bool` — default **false** (the worker must show he had an active plan). UI: checkbox in the pension right: "היה מבוטח בביטוח פנסיוני כשהתחיל לעבוד". Shown only for industries with a waiting period.
@@ -129,8 +129,9 @@ Only the birth year is known: the birthday is taken as 1 January (`age_from = da
 ```
 eligible_from = max(waiting_end, age_from)    // either may be absent
 eligible_fraction(M) = employed days of M on/after eligible_from ÷ employed days of M
-first_months_share(M) = employed days of M before first_months_end (6% industries, uninsured) ÷ employed days of M
-base_value = salary × job_scope × (rate × (eligible_fraction − first_months_share) + 6% × first_months_share)
+first_months_share(M) = employed days of M before first_months_end (the industries above, uninsured) ÷ employed days of M
+first_rate(M) = 6% / 6.25% / 6.5% by the month (above)
+base_value = salary × job_scope × (rate × (eligible_fraction − first_months_share) + first_rate × first_months_share)
 ```
 
 Code: `backend/app/utils/pension_eligibility.py` (computed once in the pipeline, passed to severance and pension). Results: `PensionResult.insured_at_start / waiting_end / age_from / first_months_end`, `PensionMonthData.eligible_fraction / first_months_share`.
@@ -282,7 +283,7 @@ class PensionResult:
 - Start 20.11.2023, general, not insured: waiting_end = 20.05.2024. May 2024 eligible_fraction = 12 ÷ 31.
 
 ### Case 8 — Metal, not insured, 10,000₪
-- Months 1–6: 10,000 × 0.06 = 600₪ each. From month 7: 650₪.
+- Start in 2017 or later: 650₪ every month, from the first one. Start in 1.2016: months 1–6 600₪ each; start in 7.2016: months 1–6 625₪ each.
 
 ---
 

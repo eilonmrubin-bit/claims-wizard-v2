@@ -14,7 +14,7 @@ import { exportAndOpen, partiesTitle, safeFileName, withCurrentDetails, formName
 import { ShowInFolderButton } from './ShowInFolderButton';
 import { showError } from '../app/notify';
 import { confirmOpenQuestionnaire } from './openQuestionnaire';
-import { endedOverSevenYearsAgo, SEVEN_YEARS_WARNING } from './claimWarnings';
+import { claimWarnings, type ClaimInput } from './claimWarnings';
 
 type ClaimSource = { ssot: { input?: object } & object; input?: SSOTInput };
 
@@ -54,11 +54,11 @@ export const ClaimExportButton: React.FC<Props> = ({ ssot: givenSsot, input: giv
       if (!source) return;
       const { ssot, input } = source;
       if (!await confirmOpenQuestionnaire(input)) return;
-      // Work that ended more than 7 years before filing: warn, then export as asked (user, 12.12.2026)
-      if (endedOverSevenYearsAgo((input ?? ssot.input) as Parameters<typeof endedOverSevenYearsAgo>[0])) {
+      // Causes that may be time-barred: warn, then export as asked (user, 12.12.2026 and 24.12.2026)
+      for (const warning of claimWarnings((input ?? ssot.input) as ClaimInput | undefined)) {
         const go = await new Promise<boolean>(resolve => Modal.confirm({
-          title: 'העבודה הסתיימה לפני יותר מ-7 שנים',
-          content: SEVEN_YEARS_WARNING,
+          title: warning.title,
+          content: warning.text,
           okText: 'הפק בכל זאת',
           cancelText: 'ביטול',
           onOk: () => resolve(true),

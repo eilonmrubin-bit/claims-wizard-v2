@@ -12,6 +12,7 @@ each travel day belongs to the week and calendar month of its date and is priced
 rate on that date. Never split fractionally between weeks or months.
 """
 
+from calendar import monthrange
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
@@ -133,6 +134,51 @@ def assign_block_travel_days(
     return layout_block_travel_days(block_dates, active_period)[0]
 
 
+def _place_visits(count: int, period: LodgingPeriod) -> tuple[list[int], int]:
+    """(1 for each work date that is a departure or a return day, the index after the last visit):
+    the visits in order from the first of `count` work dates; the last date returns a cut visit."""
+    marks, cursor = [0] * count, 0
+    for vg in period.visit_groups:
+        for _ in range(vg.count):
+            if cursor >= count:
+                break
+            ret = min(cursor + vg.nights_per_visit, count - 1)
+            marks[cursor] = marks[ret] = 1
+            cursor = ret + 1
+    return marks, cursor
+
+
+def split_monthly_lodging(
+    month_dates: dict[tuple[int, int], set[date]],
+    lodging_input: LodgingInput,
+    is_employed: Callable[[date], bool] | None,
+) -> tuple[dict[tuple[int, int], LodgingPeriod], dict[date, bool | None]]:
+    """Monthly lodging by how much of the calendar month it covers (travel/SKILL.md §Partial Month,
+    user 24.12.2026: only trips actually made).
+
+    Returns:
+        ({month: period} for a month the lodging and the employment cover whole,
+         {work date in the lodging part of any other month: True on a day of leaving the site or
+          returning to it, False on a day travelled from home, None on a day between them}).
+    """
+    whole: dict[tuple[int, int], LodgingPeriod] = {}
+    partial: dict[date, bool | None] = {}
+    for key, dates in month_dates.items():
+        first = date(key[0], key[1], 1)
+        last = date(key[0], key[1], monthrange(*key)[1])
+        for p in lodging_input.periods:
+            if p.pattern_type != "monthly" or p.start is None or p.end is None or p.start > last or p.end < first:
+                continue
+            if p.start <= first and p.end >= last and (
+                    is_employed is None or all(is_employed(date(*key, k)) for k in range(1, last.day + 1))):
+                whole[key] = p
+                break
+            inside = sorted(d for d in dates if p.start <= d <= p.end and d not in partial)
+            marks, cursor = _place_visits(len(inside), p)
+            partial.update({d: False if i >= cursor else True if marks[i] else None for i, d in enumerate(inside)})
+    return whole, partial
+
+
 def layout_block_travel_days(
     block_dates: list[date],
     active_period: LodgingPeriod | None,
@@ -154,17 +200,7 @@ def layout_block_travel_days(
 
     total = compute_block_travel_days(count, active_period)
 
-    marks = [0] * count
-    cursor = 0
-    for vg in active_period.visit_groups:
-        for _ in range(vg.count):
-            if cursor >= count:
-                break
-            departure = cursor
-            ret = min(cursor + vg.nights_per_visit, count - 1)
-            marks[departure] = 1
-            marks[ret] = 1
-            cursor = ret + 1
+    marks, cursor = _place_visits(count, active_period)
     for i in range(cursor, count):
         marks[i] = 1
     commute = {dates[i]: 1 for i in range(cursor, count)}
@@ -216,6 +252,7 @@ def compute_travel(
     right_enabled: bool,
     split_day_double: bool = False,
     get_trip_rate: Callable[[str, Decimal | None, date], Decimal] | None = None,
+    is_employed: Callable[[date], bool] | None = None,
 ) -> TravelData:
     """Compute travel allowance.
 
@@ -231,6 +268,8 @@ def compute_travel(
             the same date) twice (halls order §60, travel/SKILL.md §Split Day)
         get_trip_rate: The rate of a departure / return day of a lodging visit, one way
             (§Daily Cost); default: as any travel day
+        is_employed: Whether a calendar day is in the employment (a month employed in part has a
+            part of the monthly lodging too); default: every day
 
     Returns:
         TravelData with all calculation results
@@ -303,9 +342,6 @@ def compute_travel(
                                                 lodging_input if has_lodging else None)
             result.daily_rate = (get_trip_rate if lodged and lodged.pattern_type != "none" else get_travel_rate)(industry, travel_distance_km, first_day)
 
-    # Track monthly lodging periods for monthly pattern handling
-    monthly_lodging_periods: dict[tuple[int, int], LodgingPeriod | None] = {}
-
     # For monthly lodging patterns: count work days by calendar date, NOT by week attribution
     # Build a mapping of month -> set of distinct work days (for monthly pattern only)
     monthly_work_days_by_calendar: dict[tuple[int, int], set[date]] = defaultdict(set)
@@ -316,22 +352,10 @@ def compute_travel(
             if shift.assigned_day is not None:
                 monthly_work_days_by_calendar[month_of[shift.assigned_day]].add(shift.assigned_day)
 
-    # Pre-populate monthly_lodging_periods for all months with calendar work days
-    # This handles cross-month weeks (e.g., week starting Jan 30 with shifts in Feb)
-    if has_lodging and lodging_input is not None:
-        from calendar import monthrange
-        for month_key in monthly_work_days_by_calendar.keys():
-            month_start = date(month_key[0], month_key[1], 1)
-            _, last_day = monthrange(month_key[0], month_key[1])
-            month_end = date(month_key[0], month_key[1], last_day)
-            active_period = find_active_lodging_period(month_start, month_end, lodging_input)
-            if active_period is not None and active_period.pattern_type == "monthly":
-                monthly_lodging_periods[month_key] = active_period
-                # Initialize monthly aggregates for this month
-                if month_key not in monthly_aggregates:
-                    monthly_aggregates[month_key]["travel_days"] = 0
-                    monthly_aggregates[month_key]["value"] = Decimal("0")
-                    monthly_aggregates[month_key]["work_days"] = 0
+    # Whole months of monthly lodging are counted by the month's formula, the days of a month it
+    # covers in part one by one (by calendar date, also in a week of two months)
+    monthly_lodging_periods, partial_lodging = split_monthly_lodging(
+        monthly_work_days_by_calendar, lodging_input, is_employed) if has_lodging else ({}, {})
 
     # Distinct work dates per week, chronological. A travel day is always a whole day on
     # an actual date (user decision 09.12.2026): never split fractionally between weeks
@@ -410,7 +434,8 @@ def compute_travel(
         day_travel: dict[date, int] = {}
         day_commute: dict[date, int] = {}
         if not is_monthly:
-            block_dates = sorted(d for blk_week, _ in block_weeks for d in week_dates.get(blk_week.id, []))
+            block_dates = sorted(d for blk_week, _ in block_weeks for d in week_dates.get(blk_week.id, [])
+                                 if d not in partial_lodging)
             day_travel, day_commute = layout_block_travel_days(block_dates, active_period)
 
         for blk_week, blk_work_days in block_weeks:
@@ -430,46 +455,40 @@ def compute_travel(
             # Rate shown for the week = rate on its start date
             daily_rate = rate_on(blk_week.start_date, trip=week_pattern != "no_lodging")
 
-            if is_monthly:
-                # Temporary; adjusted at month level below
-                week_travel_days = blk_work_days
-                week_travel_value = Decimal(blk_work_days) * daily_rate
-                # A day of this week in a month without the monthly lodging (the lodging ended
-                # or starts mid-week): that month is counted by dates, a day from home
-                for d in week_dates.get(blk_week.id, []):
-                    month_key = month_of[d]
-                    if month_key not in monthly_lodging_periods:
-                        n = 2 if d in split_dates else 1
-                        agg = monthly_aggregates[month_key]
-                        agg["work_days"] += 1
-                        agg["travel_days"] += n
-                        agg["commute_days"] += n
-                        agg["value"] += n * rate_on(d, trip=False)
-            else:
-                week_travel_days = 0
-                week_travel_value = Decimal("0")
-                for d in week_dates.get(blk_week.id, []):
-                    n = day_travel.get(d, 0)
-                    month_key = month_of[d]
-                    monthly_aggregates[month_key]["work_days"] += 1
-                    if n == 0:
-                        continue
-                    commute = day_commute.get(d, 0)
-                    if d in split_dates and commute:
-                        # only a day travelled from home: a day of leaving the site or returning
-                        # to it is one way, also with two shifts
-                        n += commute
-                        commute *= 2
-                        result.split_days += 1
-                    monthly_aggregates[month_key]["commute_days"] += commute
-                    trip_value = Decimal(n - commute) * rate_on(d, trip=True) if n > commute else Decimal("0")
-                    value = trip_value + (Decimal(commute) * rate_on(d, trip=False) if commute else Decimal("0"))
-                    monthly_aggregates[month_key]["trip_value"] += trip_value
-                    week_travel_days += n
-                    week_travel_value += value
-                    # Each travel day belongs to the month of its shift
-                    monthly_aggregates[month_key]["travel_days"] += n
-                    monthly_aggregates[month_key]["value"] += value
+            week_travel_days = 0
+            week_travel_value = Decimal("0")
+            for d in week_dates.get(blk_week.id, []):
+                month_key = month_of[d]
+                if month_key in monthly_lodging_periods:
+                    # Temporary; the whole month is counted by its formula below
+                    week_travel_days += 1
+                    week_travel_value += daily_rate
+                    continue
+                monthly_aggregates[month_key]["work_days"] += 1
+                if d in partial_lodging:
+                    n = 0 if partial_lodging[d] is None else 1
+                    commute = 1 if partial_lodging[d] is False else 0
+                elif is_monthly:  # the lodging ended or starts in this week: a day from home
+                    n = commute = 1
+                else:
+                    n, commute = day_travel.get(d, 0), day_commute.get(d, 0)
+                if n == 0:
+                    continue
+                if d in split_dates and commute:
+                    # only a day travelled from home: a day of leaving the site or returning
+                    # to it is one way, also with two shifts
+                    n += commute
+                    commute *= 2
+                    result.split_days += 1
+                monthly_aggregates[month_key]["commute_days"] += commute
+                trip_value = Decimal(n - commute) * rate_on(d, trip=True) if n > commute else Decimal("0")
+                value = trip_value + (Decimal(commute) * rate_on(d, trip=False) if commute else Decimal("0"))
+                monthly_aggregates[month_key]["trip_value"] += trip_value
+                week_travel_days += n
+                week_travel_value += value
+                # Each travel day belongs to the month of its shift
+                monthly_aggregates[month_key]["travel_days"] += n
+                monthly_aggregates[month_key]["value"] += value
 
             # Get effective period from first shift of this week
             week_shifts = shifts_by_week.get(blk_week.id, [])
@@ -496,8 +515,6 @@ def compute_travel(
 
     # Now handle monthly pattern adjustments
     for month_key, period in monthly_lodging_periods.items():
-        if period is None:
-            continue
         # CRITICAL: Use calendar-based work days, NOT week-attributed work days
         # A day belongs to month M if its calendar date falls within M, regardless of week attribution
         month_work_days = len(monthly_work_days_by_calendar.get(month_key, set()))

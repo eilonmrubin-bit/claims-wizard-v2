@@ -2,8 +2,13 @@
  * Warnings shown before the claim is exported (the export itself is not changed).
  */
 
-type Period = { end?: string | null };
-type ClaimInput = { employment_periods?: Period[]; filing_date?: string | null };
+type Period = { start?: string | null; end?: string | null };
+type ClaimDocument = { no_employment_notice?: boolean | null; contract_hebrew_only?: boolean | null };
+export type ClaimInput = { employment_periods?: Period[]; filing_date?: string | null; claim_document?: ClaimDocument | null };
+
+const SEVEN_YEARS = 7;
+/** Days from the start of work within which the employer had to give the notice (Notice to Worker Law §1) */
+const NOTICE_DUTY_DAYS = 30;
 
 /**
  * The work ended more than 7 years before the filing date (user, 12.12.2026: warning only).
@@ -15,10 +20,38 @@ export function endedOverSevenYearsAgo(input: ClaimInput | undefined | null): bo
   const filing = input?.filing_date;
   if (!ends.length || !filing) return false;
   const last = ends[ends.length - 1];
-  const limit = `${Number(last.slice(0, 4)) + 7}${last.slice(4, 10)}`;
+  const limit = `${Number(last.slice(0, 4)) + SEVEN_YEARS}${last.slice(4, 10)}`;
   return filing.slice(0, 10) > limit;
 }
 
 export const SEVEN_YEARS_WARNING =
   'התביעה מוגשת יותר מ-7 שנים אחרי סיום העבודה. כתב התביעה עדיין תובע פיצויי פיטורים ואת הרכיבים שהוזנו ידנית ' +
   '(סעיף 26 לחוק הגנת השכר, חוק הודעה לעובד, הודעה מוקדמת ופיטורים שלא כדין). כדאי לבדוק אם הם התיישנו לפני ההגשה.';
+
+/**
+ * The compensation of the notice-to-worker law is claimed, and more than 7 years passed since the
+ * notice was due: 30 days after the START of work, also when the work itself ended later
+ * (user, 24.12.2026: warning only, the amount stays).
+ */
+export function noticeLawMayBeBarred(input: ClaimInput | undefined | null): boolean {
+  const cd = input?.claim_document;
+  if (!cd?.no_employment_notice && !cd?.contract_hebrew_only) return false;
+  const starts = (input?.employment_periods ?? []).map(p => p.start).filter((s): s is string => !!s).sort();
+  const filing = input?.filing_date;
+  if (!starts.length || !filing) return false;
+  const [y, m, d] = starts[0].slice(0, 10).split('-').map(Number);
+  const due = new Date(Date.UTC(y, m - 1, d + NOTICE_DUTY_DAYS)).toISOString();
+  return filing.slice(0, 10) > `${Number(due.slice(0, 4)) + SEVEN_YEARS}${due.slice(4, 10)}`;
+}
+
+export const NOTICE_LAW_WARNING =
+  'חלפו יותר מ-7 שנים מהמועד שבו היה על המעסיק למסור הודעה על תנאי העבודה (30 ימים מתחילת העבודה). ' +
+  'כתב התביעה עדיין תובע את הפיצוי לפי חוק הודעה לעובד, והנתבעת עשויה לטעון שהוא התיישן. כדאי לבדוק זאת לפני ההגשה.';
+
+/** The warnings of a client, in the order shown before the export */
+export function claimWarnings(input: ClaimInput | undefined | null): { title: string; text: string }[] {
+  if (endedOverSevenYearsAgo(input)) {
+    return [{ title: 'העבודה הסתיימה לפני יותר מ-7 שנים', text: SEVEN_YEARS_WARNING }];
+  }
+  return noticeLawMayBeBarred(input) ? [{ title: 'הפיצוי לפי חוק הודעה לעובד', text: NOTICE_LAW_WARNING }] : [];
+}

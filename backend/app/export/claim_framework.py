@@ -202,7 +202,9 @@ class FrameworkSections:
                 out.append(t)
         # 7. holidays
         if c.claimed("holidays"):
-            out.append(claim_text(_by_industry("holidays", ind) or "holidays.general"))
+            # a monthly wage cut for the holidays: the sums cut are claimed, not the order's holiday pay
+            out.append(claim_text("holidays.cut" if self.holidays_cut() == "all"
+                                  else _by_industry("holidays", ind) or "holidays.general"))
         # 8. travel
         if c.claimed("travel"):
             out.append(self._fw_travel(ind))
@@ -273,12 +275,13 @@ class FrameworkSections:
         rate = _pct(float(first)) + "".join(f", ומיום {fmt_date(d0)} – {_pct(float(r))}" for d0, r in later)
         if ind == "construction":
             return claim_text("pension.construction", rate=rate)
-        months = (self.c.rr.get("pension") or {}).get("months") or []
-        if any(float(m.get("first_months_share") or 0) > 0 and self.c.mfrac(m["month"]) > 0 for m in months):
-            # an uninsured worker's first six months, by the industry order (pension SKILL): the
-            # rate as calculated, on the earliest line of the claim period
-            low = min(L8.lines(L8.right(self.c.s, "pension"), "rates"), key=lambda ln: str(ln["start"]))
-            return claim_text("pension.first_months", rate=rate, low=_pct(L8.value(low, "rate")))
+        if L8.fact(L8.right(self.c.s, "pension"), "first_months") > 0:
+            # an uninsured worker's first six months are claimed: the duty is the industry order's, the
+            # rate not lower than the general order's (pension SKILL, user 24.12.2026); each rate of the lines
+            runs_ = [(L8.day(ln.get("start")), L8.value(ln, "rate")) for ln in L8.lines(L8.right(self.c.s, "pension"), "rates")]
+            if runs_:
+                rate = _pct(runs_[0][1]) + "".join(f", ומיום {fmt_date(d0)} – {_pct(r)}" for d0, r in runs_[1:])
+            return claim_text("pension.first_months", rate=rate)
         return claim_text("pension.general", rate=rate, start=self._fw_pension_start(ind))
 
     def _fw_additions(self, right: str) -> set[str]:

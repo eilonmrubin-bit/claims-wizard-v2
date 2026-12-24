@@ -1067,9 +1067,8 @@ class TestSalaryWordingAllTypes:
         text = "\n".join(p for p in _paragraphs(_export(_computed_ssot(
             termination_reason="fired", work_patterns=[wp], salary_tiers=[st],
             claim_document={"payslips": "fictitious"}))) if p.strip())
-        assert ("לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה (כדבר שבשגרה "
-                "הפרישה הנתבעת לקופת הפנסיה סכומים חסרים עבור התובע, ובכך גילתה דעתה על הסכמתה לשאת גם בחלק "
-                "העובד שבהפרשות, ומשכך מגולם גם רכיב זה), משכך" in text)
+        assert ("לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה, משכך" in text)
+        assert "גילתה דעתה" not in text and "מגולם גם רכיב" not in text  # no reason (user, 24.12.2026)
         assert GROSS_MERGED in text
         _no_gross_steps(text)
 
@@ -2384,7 +2383,8 @@ class TestUserLayout1612:
         total = sec[i + 1 + len(rows)]
         assert re.fullmatch(r'סה"כ: ([\d,.]+) ₪\.', total)
         assert sec[i + 2 + len(rows)] == "לפיכך, זכאי התובע להפרשות לפיצויים כדלהלן:"
-        assert re.fullmatch(r"[\d,.]+ ₪ \* 6% = [\d,.]+ ₪, בתוספת ריבית והצמדה כדין ו/או הלנת פיצויי פיטורים\.", sec[i + 3 + len(rows)])
+        # contributions only: interest and linkage, no severance delay (user, 24.12.2026)
+        assert re.fullmatch(r"[\d,.]+ ₪ \* 6% = [\d,.]+ ₪, בתוספת ריבית והצמדה כדין\.", sec[i + 3 + len(rows)])
 
     def test_recreation_days_times_day_value_each_year(self, xml):
         lines = [p for p in _paragraphs(xml) if p.startswith("שנת עבודה")]

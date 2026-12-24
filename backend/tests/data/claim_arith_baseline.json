@@ -36,9 +36,7 @@
   "Builder.extra_rights.rates_with": 1,
   "Builder.facts": 2,
   "Builder.header": 1,
-  "Builder.holiday_days_sentence": 1,
   "Builder.holidays": 4,
-  "Builder.holidays_check_sentence": 1,
   "Builder.holidays_table": 4,
   "Builder.home_frequency": 4,
   "Builder.interest_lines": 1,
@@ -58,7 +56,7 @@
   "Builder.scope_section": 2,
   "Builder.scope_section.percent": 1,
   "Builder.scope_txt": 1,
-  "Builder.severance": 3,
+  "Builder.severance": 4,
   "Builder.severance.add_lines": 3,
   "Builder.severance_general": 2,
   "Builder.summary": 3,
@@ -90,6 +88,12 @@
   "replace_span": 5,
   "replace_text_in_para": 1
  },
+ "claim_docx_causes.py": {
+  "CauseSentences.holiday_days_sentence": 1,
+  "CauseSentences.holidays_check_sentence": 1,
+  "CauseSentences.holidays_cut": 1,
+  "CauseSentences.short_period_lines": 1
+ },
  "claim_docx_periods.py": {
   "PeriodSections._conditions": 17,
   "PeriodSections._conditions.lines_apart": 2,
@@ -115,7 +119,7 @@
  },
  "claim_facts_style.py": {},
  "claim_framework.py": {
-  "FrameworkSections._fw_pension": 1,
+  "FrameworkSections._fw_pension": 2,
   "FrameworkSections._fw_pension_start": 1,
   "FrameworkSections._fw_per_year": 1,
   "FrameworkSections._fw_shift_flags": 1,
@@ -280,7 +284,7 @@
   "sheet_recreation": 13,
   "sheet_salary_completion": 6,
   "sheet_seniority_bonus": 10,
-  "sheet_severance": 4,
+  "sheet_severance": 6,
   "sheet_severance.limited": 2,
   "sheet_training_fund": 5,
   "sheet_travel": 10

@@ -13,7 +13,7 @@ from datetime import date, timedelta
 
 from app.export.claim_net_gross import calc_ref, gross_short, is_fixed, wage_input, net_basis, ref as gross_up_ref
 from app.export import claim_gross_ref, claim_wording as W
-from app.export import claim_wording_causes as WC
+from app.export import claim_layer8 as L8, claim_wording_causes as WC
 from app.export.claim_voice import say
 from app.export.claim_salary import EMPH_CLOSE, EMPH_OPEN, SalarySection, salary_section
 from app.export.claim_periods import (
@@ -254,8 +254,12 @@ class PeriodSections:
 
     def wage_kind(self) -> str:
         """"global" when every salary tier is global (monthly, or daily / per shift marked
-        global), "hourly" when none is, else "mixed"."""
+        global), "global_part" when a part of its overtime hours was paid at the base rate
+        (layer 8 averages), "hourly" when none is, else "mixed"."""
         flags = {W.global_wage(t) for t in self.c.claimed_tiers()}
+        paid = {ln["key"].rsplit(":", 1)[-1] for ln in L8.lines(L8.right(self.c.s, "overtime"), "average")}
+        if flags == {True} and paid >= {"unpaid", "base_paid"}:
+            return "global_part"
         return "global" if flags == {True} else "mixed" if flags == {True, False} else "hourly"
 
     # ------------------------------------------------------------------ two periods

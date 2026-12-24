@@ -180,6 +180,20 @@ def severance_by_law(wage: str) -> str:
                "לקבלת פיצויי פיטורים מלאים בשיעור ")
 
 
+IN_THE_ALTERNATIVE = "לחילופין"
+SHORT_PERIOD = fixed("בנוסף, בגין תקופת עבודת התובע", "בנוסף, בגין תקופת עבודתי")
+
+
+def short_period(spans: str, cut: bool) -> str:
+    """After a break of more than six months, an employment short of a year: no statutory severance, the
+    order's contributions (severance SKILL §Break, user 24.12.2026). spans: "מיום X ועד יום Y"."""
+    left = " ושלא התיישנו" if cut else ""
+    return say(f"בנוסף, בגין תקופת עבודת התובע {spans}, שבה לא הושלמה שנת עבודה, זכאי התובע להפרשות לפיצויים "
+               f"לפי צו ההרחבה, עבור החודשים שבהם חלה חובת ההפרשה{left}, כדלהלן:",
+               f"בנוסף, בגין תקופת עבודתי {spans}, שבה לא הושלמה שנת עבודה, ו{ADVICE}, אני זכאי להפרשות לפיצויים "
+               f"לפי צו ההרחבה, עבור החודשים שבהם חלה חובת ההפרשה{left}, כדלהלן:")
+
+
 def pension_order_alternative(rate: str) -> str:
     return say("לחלופין יתבע התובע את זכויותיו בהתאם לצו הפנסיה הכללי במסגרתו חויבה הנתבעת "
                f"להפריש סך השווה ל-{rate} משכר היסוד של התובע אל קופת פיצויים מתאימה.",
@@ -304,6 +318,23 @@ HOLIDAYS_BASIS = fixed(
 SEVEN_DAYS_A_WEEK = fixed(
     "התובע הועסק על בסיס יומיומי שבעה ימים בשבוע ומשכך היה זכאי לתשלום בגין כל ימי החג שבתקופה הרלוונטית.",
     f"הועסקתי על בסיס יומיומי שבעה ימים בשבוע, ומשכך, ו{ADVICE}, הייתי זכאי לתשלום בגין כל ימי החג שבתקופה הרלוונטית.")
+
+
+def holidays_cut(always: bool) -> str:
+    """A monthly wage cut for every day not worked, the holidays too: the order gives a monthly worker no
+    separate holiday pay, and the sums cut are due back (user, 24.12.2026; holidays SKILL §Monthly).
+    always: all the wages claimed were so, else some of the periods only."""
+    when, me = ("הנתבעת ניכתה",) * 2 if always else ("בתקופות שבהן שולם לתובע שכר חודשי, ניכתה הנתבעת",
+                                                     "בתקופות שבהן שולם לי שכר חודשי, ניכתה הנתבעת")
+    law = 'סעיף 25 לחוק הגנת השכר, התשי"ח-1958'
+    return say(f"{when} משכרו החודשי של התובע את ימי החג בהם לא עבד, אף שעובד במשכורת חודשית זכאי למלוא "
+               f"משכורתו גם בחודש שחלו בו חגים. ניכוי זה נעשה בניגוד להוראות {law}, ומשכך תביעתו בגין ימים אלה היא "
+               "להשבת הסכומים שנוכו משכרו.",
+               f"{me} משכרי החודשי את ימי החג בהם לא עבדתי. {ADVICE}, עובד במשכורת חודשית זכאי למלוא "
+               f"משכורתו גם בחודש שחלו בו חגים, ניכוי זה נעשה בניגוד להוראות {law}, ותביעתי בגין ימים אלה היא "
+               "להשבת הסכומים שנוכו משכרי.")
+
+
 DAYS_AROUND_HOLIDAY = fixed(
     "התובע יטען כי נוכח מאפייני עבודתו יש לראות אף חגים בהם לא עבד לפני ו/או אחרי החגים כימים "
     "המזכים לקבלת זכות זו וזאת לאור הפסיקה הרואה בהיעדרות זו כהיעדרות בהסכמת המעסיק.",
