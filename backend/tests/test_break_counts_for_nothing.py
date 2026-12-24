@@ -32,7 +32,13 @@ def test_one_piece_across_the_break_is_the_same_as_two(pattern, back, nights):
     whole, split = _calc(case), _calc(_split(case, back))
     a, b = ({r["right_id"]: r for r in s["claim_summary"]["per_right"]} for s in (whole, split))
     assert a.keys() == b.keys()
-    for right in a.keys() - {"meal_allowance"}:
+    same = a.keys() - {"meal_allowance"}
+    if (pattern, back) == ("monthly", "2022-03-20"):
+        # A break inside one calendar month: travel lays the visits of a partial month over all its work
+        # days (travel/SKILL.md §Partial Month), so the trip home at the break and the one back are counted
+        # only when the lodging is entered in two parts. Open question to the user, 25.12.2026
+        same -= {"travel"}
+    for right in same:
         assert a[right] == b[right], right
     meal, meal_split = (s["rights_results"]["meal_allowance"] for s in (whole, split))
     # Each lodging period is rounded down to whole nights by itself: two parts may lose one more
