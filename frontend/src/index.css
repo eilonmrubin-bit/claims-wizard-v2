@@ -2095,15 +2095,23 @@ html.theme-switching *::after {
   display: none;
 }
 
-/* Start and end do not fit on one line: end under start, without a dash hanging at the line end.
-   The limits fit the widest font in Settings; a night shift also has its moon. */
-@container wp-day (max-width: 102px) {
-  .wp-t-sep { display: none; }
-  .wp-t-end { display: block; }
-}
-@container wp-day (max-width: 118px) {
-  .wp-shift.is-night .wp-t-sep { display: none; }
-  .wp-shift.is-night .wp-t-end { display: block; }
+/* The hours stay on one line in a day of any normal width: the text shrinks a little and the moon
+   of a night shift moves above it. --time-em = width of the hours in em in the chosen font (fonts.ts). */
+@container wp-day (max-width: 120px) {
+  .wp-shift {
+    padding: 4px 1px;
+  }
+  .wp-shift-time {
+    font-size: clamp(11px, calc((100cqi - 6px) / var(--time-em, 5.55)), 14px);
+  }
+  .wp-shift-break {
+    font-size: clamp(11px, calc((100cqi - 4px) / 6.3), 12px);
+  }
+  .wp-shift.is-night .wp-shift-time::before {
+    content: '☾';
+    display: block;
+    line-height: 1.1;
+  }
 }
 
 .wp-off-label {
@@ -2984,7 +2992,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 }
 
 /* Cyclic weeks: the week's title and buttons move above its days, so the days get the full width */
-@container wp (max-width: 560px) {
+@container wp (max-width: 760px) {
   .wp-cal-head.has-label,
   .wp-week.has-label {
     grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -3014,9 +3022,9 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   }
 }
 
-@container wp (max-width: 480px) {
+@container wp (max-width: 760px) {
   .wp-day {
-    padding: 4px 3px;
+    padding: 4px 2px;
   }
 }
 
@@ -3026,20 +3034,22 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   }
 }
 
-/* Narrow day: smaller time, short break, tighter padding */
+/* Very narrow day: end time under start time (no dash hanging at the line end), short break */
+@container wp-day (max-width: 77px) {
+  [data-font-width='wide'] .wp-t-sep { display: none; }
+  [data-font-width='wide'] .wp-t-end { display: block; }
+  [data-font-width='wide'] .wp-break-long { display: none; }
+  [data-font-width='wide'] .wp-break-short { display: inline; }
+}
 @container wp-day (max-width: 68px) {
-  .wp-shift {
-    padding: 3px 2px;
-  }
-  .wp-shift-time {
-    font-size: 12px;
-  }
-  .wp-break-long {
-    display: none;
-  }
-  .wp-break-short {
-    display: inline;
-  }
+  [data-font-width='regular'] .wp-break-long { display: none; }
+  [data-font-width='regular'] .wp-break-short { display: inline; }
+}
+@container wp-day (max-width: 63.5px) {
+  .wp-t-sep { display: none; }
+  .wp-t-end { display: block; }
+  .wp-break-long { display: none; }
+  .wp-break-short { display: inline; }
   .wp-off-label {
     white-space: nowrap;
   }
@@ -3048,15 +3058,6 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   }
   .wp-add-work .anticon {
     display: none;
-  }
-}
-
-/* No room for the moon beside the start time: it goes above it */
-@container wp-day (max-width: 50px) {
-  .wp-shift.is-night .wp-shift-time::before {
-    content: '☾';
-    display: block;
-    line-height: 1;
   }
 }
 
