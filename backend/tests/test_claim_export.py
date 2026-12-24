@@ -1067,9 +1067,8 @@ class TestSalaryWordingAllTypes:
         text = "\n".join(p for p in _paragraphs(_export(_computed_ssot(
             termination_reason="fired", work_patterns=[wp], salary_tiers=[st],
             claim_document={"payslips": "fictitious"}))) if p.strip())
-        assert ("לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה (כדבר שבשגרה "
-                "הפרישה הנתבעת לקופת הפנסיה סכומים חסרים עבור התובע, ובכך גילתה דעתה על הסכמתה לשאת גם בחלק "
-                "העובד שבהפרשות, ומשכך מגולם גם רכיב זה), משכך" in text)
+        assert ("לרבות מס הכנסה, דמי ביטוח לאומי, דמי ביטוח בריאות וחלק העובד בהפרשות לפנסיה, משכך" in text)
+        assert "גילתה דעתה" not in text and "מגולם גם רכיב" not in text  # no reason (user, 24.12.2026)
         assert GROSS_MERGED in text
         _no_gross_steps(text)
 
