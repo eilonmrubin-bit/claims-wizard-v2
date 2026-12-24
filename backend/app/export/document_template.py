@@ -15,7 +15,7 @@ _COUNT = "(?:יומיים|שלושה|ארבעה|חמישה|שישה|שבעה)"
 
 # Not the case's: a law's year and sections, a cross-reference, statutory rates and hours, the office.
 _KEEP = re.compile("|".join((
-    r"\[[^\[\]]*\]",
+    r"\[(?!\()[^\[\]]*\]",  # not "[(a) * b]", a yearly calculation
     r"^\"?\([12]\) .*",  # the notice law, quoted
     r"^(?:מרח'|טל:).*",
     r"(?<=מהכתובת )[^,]+,",
@@ -37,7 +37,7 @@ _MASKS = tuple((re.compile(pattern), new) for pattern, new in (
     (_DATE, "[תאריך]"),
     (_MONTH + r" \d{4}", "[חודש ושנה]"),
     (r"(?<![\d.,])\d{1,2}:\d{2}", "[שעה]"),
-    (r"^\d{4}(?=:)|(?<=בשנת )\d{4}", "[שנה]"),
+    (r"^\d{4}(?=:)|(?<=^שנת )\d{4}(?=:)|(?<=בשנת )\d{4}", "[שנה]"),
     (_NUM + " ₪", "[סכום] ₪"),
     (r"(?<=שנת עבודה )\d+", "[מספר]"),
     (_NUM + " שנים(?: וחצי)? עבודה", "[מספר] שנות עבודה"),
@@ -49,7 +49,7 @@ _MASKS = tuple((re.compile(pattern), new) for pattern, new in (
     (_NUM, "[מספר]"),
 ))
 # Lines that repeat once a year, a wage or a period: the template shows one.
-_REPEATED = re.compile(r"^(שנת עבודה \[|\[שנה\]:|\[מספר\] חודשים \*|\[מספר\] חוד' \*)")
+_REPEATED = re.compile(r"^(שנת עבודה \[|שנת \[שנה\]:|\[שנה\]:|\[מספר\] חודשים \*|\[מספר\] חוד' \*)")
 _HOLIDAY_ROW = ("[שנה]", "[שם החג]", "[תאריך]", "[יום]")
 
 

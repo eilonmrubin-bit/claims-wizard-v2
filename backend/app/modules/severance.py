@@ -276,6 +276,8 @@ def compute_severance(
         severance_rate=config.severance_rate,
         contribution_rate=config.contribution_rate,
     )
+    if eligibility is not None and eligibility.eligible_from == eligibility.waiting_end:
+        result.waiting_end = eligibility.waiting_end
 
     # Set industry-specific rates
     if config.ot_addition:
@@ -457,7 +459,8 @@ def compute_severance(
         # (job_scope already reflects partial months naturally)
         insured = pmr.salary_monthly * job_scope
         ceiling = eligibility.wage_ceiling(month) if eligibility is not None else None
-        if ceiling is not None and insured > ceiling:
+        capped = ceiling is not None and insured > ceiling
+        if capped:
             insured = ceiling  # general pension order: up to the average wage in the economy
         amount = insured * config.contribution_rate * pmr_weights[(pmr.effective_period_id, month)]
         if eligibility is not None:
@@ -472,6 +475,7 @@ def compute_severance(
             partial_fraction=partial_fraction,
             job_scope=job_scope,
             salary_used=pmr.salary_monthly,  # Actual salary
+            wage_ceiling=ceiling if capped else None,
             amount=amount,
         )
         req_monthly_details.append(detail)

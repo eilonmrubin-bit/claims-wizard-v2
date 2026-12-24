@@ -86,8 +86,10 @@ class Refs:
             out.append(cd.make_run(rpr, f" {letter}"))
         return out
 
-    def put(self, p: ET.Element, old: str, before: str, target: ET.Element | None, after: str) -> bool:
-        """Replace `old` (inside one run of p) by before + <number> + after."""
+    def put(self, p: ET.Element, old: str, before: str, target: ET.Element | None, after: str,
+            also: ET.Element | None = None) -> bool:
+        """Replace `old` (inside one run of p) by before + <number> + after; with a second target of
+        another number (also), "בסעיף " in before becomes "בסעיפים " and the numbers "13 ו-15"."""
         cd = _cd()
         if p is None or target is None:
             return False
@@ -99,6 +101,10 @@ class Refs:
             nums = self.number_runs(target, rpr)
             if nums is None:
                 return False
+            one, two = self.locate(target), self.locate(also)
+            if one and two and one[1:] != two[1:]:
+                nums += [cd.make_run(rpr, " ו-")] + self.number_runs(also, rpr)
+                before = before.replace("בסעיף ", "בסעיפים ")
             head, tail = t.text.split(old, 1)
             t.text = head + before
             t.set(f"{{{cd.XML_NS}}}space", "preserve")
@@ -142,6 +148,8 @@ def apply(b) -> None:
                   lambda t: t.startswith(("בפועל, השתכר", "תנאי עבודתו של", "תנאי עבודתה של", "שכרו של", "שכרה של",
                                           "שכרו היומי", "שכרה היומי", "שכרו השעתי", "שכרה השעתי",
                                           "שכרו החודשי", "שכרה החודשי")))
+    # the wage as agreed, before its gross value
+    wage = fact(lambda t: t.startswith(("בפועל, השתכר", "שכרו של", "שכרה של", "תנאי עבודתו של", "תנאי עבודתה של"))) or salary
     unpaid = fact(lambda t: t.startswith('מעבר לשכר הנ"ל'))
     stop = fact(lambda t: t.rstrip(":") == "הפסקת העבודה")
     deduction = fact(lambda t: "את עלות אישורי העבודה" in t and " ניכ" in t)
@@ -152,8 +160,13 @@ def apply(b) -> None:
     pension_rule = next((x for x in rules if _numpr(x) and "תגמולים" in cd.ptext(x)), None) \
         or next((x for x in rules if _numpr(x) and "פנסי" in cd.ptext(x)), None)
 
+    severance_rule = next((x for x in rules if _numpr(x) and "לרכיב הפיצויים" in cd.ptext(x)), None) or pension_rule
+    order_rule = pension_rule
+
     for p in tail:
         t = cd.ptext(p).strip()
+        if t.startswith(("הפרשות לפיצויים", "פיצויי פיטור", "חלף הפרשות לפנסיה", "הפרשות לפנסיה", "הפרשה לקרן פנסיה", "פנסיה")) and len(t) < 40:
+            order_rule = pension_rule if "פנסיה" in t else severance_rule
         if t.startswith("כאמור לעיל, לא שילמ"):
             refs.put(p, "כאמור לעיל", "כמפורט בסעיף ", unpaid, " לעיל")
         elif t.startswith("כמפורט לעיל, ") and ("פוטר" in t[:40] or "התפטר" in t[:40] or "הפסיק" in t[:40]):
@@ -162,16 +175,19 @@ def apply(b) -> None:
             refs.put(p, "כאמור לעיל ", "כמפורט בסעיף ", stop, " לעיל, ")
         elif t.startswith("כמפורט לעיל, ניכ"):
             refs.put(p, "כמפורט לעיל", "כמפורט בסעיף ", deduction, " לעיל")
-        elif t.startswith("כאמור לעיל, הנתבע") and "תלושי שכר" in t:
+        elif t.startswith(("כאמור לעיל, הנתבע", "כאמור לעיל, [הנתבע")) and "תלושי שכר" in t:
             refs.put(p, "כאמור לעיל", "כמפורט בסעיף ", payslips, " לעיל")
         elif t.startswith("כאמור לעיל, ביצע") and "שעות נוספות בחודש" in t:
-            refs.put(p, "כאמור לעיל,", "כמפורט בסעיף ", done, " לעיל,")
+            # the hours list and the overtime of a month (user, 24.12.2026)
+            refs.put(p, "כאמור לעיל,", "כמפורט בסעיף ", hours, " לעיל,", also=done)
+        elif "שכר גלובלי, כמפורט לעיל, לא שיל" in t:
+            refs.put(p, "כמפורט לעיל,", "כמפורט בסעיף ", wage, " לעיל,")
         elif t.startswith("בהתאם לצו ההרחבה וכאמור לעיל,"):
-            if not refs.put(p, "בהתאם לצו ההרחבה וכאמור לעיל,", "בהתאם לאמור בסעיף ", pension_rule, " דלעיל,"):
+            if not refs.put(p, "בהתאם לצו ההרחבה וכאמור לעיל,", "בהתאם לאמור בסעיף ", order_rule, " דלעיל,"):
                 cd.replace_text_in_para(p, "בהתאם לצו ההרחבה וכאמור לעיל,", "בהתאם לצווי ההרחבה,")
         for old in ("שעות עבודתו של התובע כאמור לעיל", "שעות עבודתה של התובעת כאמור לעיל"):
             if old in t:
                 refs.put(p, old, old.replace("כאמור לעיל", "כמפורט בסעיף "), hours, " לעיל")
-        for old in (", כמפורט בפירוט שכרו לעיל, ", ", כמפורט בפירוט שכרה לעיל, "):
+        for old in ("כמפורט בפירוט שכרו לעיל, ", "כמפורט בפירוט שכרה לעיל, "):
             if old in t:
-                refs.put(p, old, ", כמפורט בסעיף ", salary, " לעיל, ")
+                refs.put(p, old, "כמפורט בסעיף ", salary, " לעיל, ")

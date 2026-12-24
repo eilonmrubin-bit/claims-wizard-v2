@@ -150,7 +150,7 @@ if general-order industry and insured > average_wage(month): insured = average_w
 base_value = insured × rate (× eligibility shares)
 ```
 
-The same cap applies to the employer's severance contributions under the order (severance required contributions). `PensionMonthData.wage_ceiling` = the average wage when it capped the month (None otherwise). Excel/claim show the capped wage at full scope.
+The same cap applies to the employer's severance contributions under the order (severance required contributions). `PensionMonthData.wage_ceiling` (and `SeveranceMonthlyDetail.wage_ceiling`) = the average wage when it capped the month (None otherwise). Excel/claim show the capped wage at full scope.
 
 ## §Salary Basis
 

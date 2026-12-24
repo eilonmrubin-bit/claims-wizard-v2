@@ -129,6 +129,8 @@ def seed_new_client(input_data: dict) -> dict:
     personal = input_data.setdefault("personal_details", {})
     personal.setdefault("net_to_gross_method", prefs["net_to_gross_default"])
     claim = input_data.setdefault("claim_document", {})
+    # claimed unless the lawyer states that a contract or a notice was given (user, 24.12.2026)
+    claim.setdefault("no_employment_notice", claim.get("contract_hebrew_only") is not True)
     items = claim.get("manual_items")
     if not isinstance(items, dict):
         items = claim["manual_items"] = {}

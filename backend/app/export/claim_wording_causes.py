@@ -29,14 +29,21 @@ LAST_MONTHS_OF_WORK = fixed("החודשים האחרונים לעבודתו", "�
 
 
 def monthly_base(hourly: bool) -> str:
-    return say("השכר החודשי של התובע" + (" (שכר יסוד למשרה מלאה) נגזר משכרו השעתי" if hourly else "")
-               + ", כמפורט בפירוט שכרו לעיל, והיה כדלהלן:",
-               "השכר החודשי שלי" + (" (שכר יסוד למשרה מלאה) נגזר משכרי השעתי" if hourly else "")
-               + ", כמפורט בפירוט שכרי לעיל, והיה כדלהלן:")
+    """User's wording, 24.12.2026; claim_xrefs puts the number of the wage paragraph."""
+    full = " (שכר יסוד למשרה מלאה)" if hourly else ""
+    return say(f"כמפורט בפירוט שכרו לעיל, היה שכרו החודשי של התובע{full} כדלהלן:",
+               f"כמפורט בפירוט שכרי לעיל, היה שכרי החודשי{full} כדלהלן:")
 
 
-def total_base(barred: bool) -> str:
+AVERAGE_WAGE_CEILING = "השכר הממוצע במשק, תקרת ההפרשה לפי צו ההרחבה"
+
+
+def total_base(barred: bool, for_cause: bool = False) -> str:
+    """for_cause: the severance contributions (user's wording, 24.12.2026)."""
     left = " שטרם התיישנה" if barred else ""
+    if for_cause:
+        return say(f"משכך, שכר היסוד הכולל של התובע בכל תקופת עבודתו{left}, הרלוונטית לרכיב תביעה זה, היה כדלהלן:",
+                   f"משכך, שכר היסוד הכולל שלי בכל תקופת עבודתי{left}, הרלוונטית לרכיב תביעה זה, היה כדלהלן:")
     return say(f"שכר היסוד הכולל של התובע בכל תקופת עבודתו{left} היה כדלהלן:",
                f"שכר היסוד הכולל שלי בכל תקופת עבודתי{left} היה כדלהלן:")
 
@@ -64,6 +71,13 @@ PERMIT_REFUND = fixed("משכך, זכאי התובע להשלמת שכר ולה�
 # ---------------------------------------------------------------- overtime
 WAGE_PAID = fixed("השכר ששילמה הנתבעת לתובע", "השכר ששילמה לי הנתבעת")
 GLOBAL_WAGE_PAID = fixed("השכר הגלובלי ששילמה הנתבעת לתובע", "השכר הגלובלי ששילמה לי הנתבעת")
+# a global wage without proper payslips, and nothing paid for the overtime hours (user's wording, 24.12.2026); claim_xrefs puts the
+# number of the wage paragraph
+GLOBAL_NO_OVERTIME = fixed(
+    "הנתבעת, אשר שילמה לתובע שכר גלובלי, כמפורט לעיל, לא שילמה לתובע כל תשלום עבור השעות הנוספות "
+    "(בסיס + תוספת), וזאת בהתאם להוראות סעיף 5 לחוק הגנת השכר האוסר תשלום שכר כולל.",
+    "הנתבעת, אשר שילמה לי שכר גלובלי, כמפורט לעיל, לא שילמה לי כל תשלום עבור השעות הנוספות "
+    f"(בסיס + תוספת), וזאת, {ADVICE} ולהוראות סעיף 5 לחוק הגנת השכר האוסר תשלום שכר כולל.")
 # whose rest the hours priced as rest fell in (layer 8, basis of the "hours" factor); a holiday is
 # named (24.12.2026): its hours are paid as the weekly rest day's
 REST_WHEN = {"holiday": "בחג", "weekly_holiday": "ביום המנוחה ובחג"}
@@ -95,7 +109,7 @@ def overtime_a_month(hours: str, in_facts: bool) -> str:
     """in_facts: the hours paragraph states the same average; claim_xrefs puts its number."""
     if in_facts:
         return say(f"כאמור לעיל, ביצע התובע {hours} שעות נוספות בחודש.", f"כאמור לעיל, ביצעתי {hours} שעות נוספות בחודש.")
-    return say(f"בממוצע, ביצע התובע {hours} שעות נוספות בחודש.", f"בממוצע, ביצעתי {hours} שעות נוספות בחודש.")
+    return say(f"ככלל, ביצע התובע {hours} שעות נוספות בחודש.", f"ככלל, ביצעתי {hours} שעות נוספות בחודש.")
 
 
 # The user's wording (24.12.2026), before the gross values of a net wage, in the facts
@@ -107,6 +121,22 @@ GROSS_HOURLY_LEAD = fixed(
 # ---------------------------------------------------------------- severance, pension, training fund
 def determining_wage(amount: str) -> str:
     return say(f"שכרו הקובע של התובע עמד על {amount} ₪.", f"שכרי הקובע עמד על {amount} ₪.")
+
+
+def worked_uninsured(years: str, months: str, what: str) -> str:
+    """The general order, a worker not insured when he started (user's wording, 24.12.2026): the claim is
+    for the months after the first six. what: "פיצויים" / "פנסיה"; months: "8.5806 חודשים"."""
+    return say(f"התובע עבד בשירות הנתבעת במשך {years} שנים וקודם לתחילת עבודתו בשירותה לא היה מבוטח בביטוח פנסיוני "
+               f"כלשהו. משכך, זכאי התובע לתשלום השלמת הפרשות ל{what} בגין תקופה של {months} בלבד.",
+               f"עבדתי בשירות הנתבעת במשך {years} שנים וקודם לתחילת עבודתי בשירותה לא הייתי מבוטח בביטוח פנסיוני "
+               f"כלשהו. משכך, ו{ADVICE}, אני זכאי לתשלום השלמת הפרשות ל{what} בגין תקופה של {months} בלבד.")
+
+
+def severance_deposits(rate: str) -> str:
+    """As the pension cause's sentence, at the severance rate (user, 24.12.2026); claim_xrefs puts the
+    number of the framework item."""
+    return say(f"בהתאם לצו ההרחבה וכאמור לעיל, היה על הנתבעת להפקיד לקרן פנסיה מדי חודש כספים בשיעור של {rate} כחלק מעביד.",
+               f"{ADVICE}, היה על הנתבעת להפקיד עבורי לקרן פנסיה מדי חודש כספים בשיעור של {rate} כחלק מעביד.")
 
 
 def full_severance(fired: bool) -> str:
@@ -214,8 +244,15 @@ def my_daily_fare(amount: str) -> str:
 
 
 WENT_DAILY = fixed("נסע מביתו מדי יום", "נסעתי מביתי מדי יום")
+# user, 24.12.2026: an item of the travel cause of a worker who slept at work; every option is yellow,
+# and the lawyer leaves the one that fits
+LODGED_AT_WORK = fixed(
+    "התובע הולן [בחצרי הנתבעת / במדור אשר ניתן לו על ידי הנתבעת] והיה שב לביתו "
+    "[מדי שבוע (בימי חמישי) / מדי שבועיים / מדי חודש / מדי חודשיים].",
+    "הולנתי [בחצרי הנתבעת / במדור אשר ניתן לי על ידי הנתבעת] והייתי שב לביתי "
+    "[מדי שבוע (בימי חמישי) / מדי שבועיים / מדי חודש / מדי חודשיים].")
+WENT_HOME = fixed("יצא התובע לביתו", "יצאתי לביתי")
 STAYED_ON_SITE = fixed("הולן באתר, יצא לביתו", "הולנתי באתר, יצאתי לביתי")
-STAYED_ON_SITES = fixed("התובע הולן באתרי הנתבעת ויצא לביתו", "הולנתי באתרי הנתבעת ויצאתי לביתי")
 FROM_HOME = fixed("שנסע מביתו", "שנסעתי מביתי")
 AND_BACK_HOME = fixed("ויום החזרה לביתו", "ויום החזרה לביתי")
 def two_travel_rates(trip: str, commute: str) -> str:
@@ -286,12 +323,14 @@ def dismissal_damages(amount: str) -> str:
                f"משכך, ו{ADVICE}, אעתור לקבלת פיצויים בשיעור של {amount} ₪.")
 
 
-SECTION_26_NO_PAYSLIPS = fixed("כאמור לעיל, הנתבעת לא מסרה לתובע תלושי שכר, בניגוד להוראות סעיף 24(א) לחוק.",
-                               "כמפורט לעיל, הנתבעת לא מסרה לי תלושי שכר.")
+# user, 24.12.2026: the ground is yellow (in brackets), for the lawyer to check before filing
+SECTION_26_NO_PAYSLIPS = fixed(
+    "כאמור לעיל, [הנתבעת לא מסרה לתובע תלושי שכר במהלך כל תקופת עבודתו], בניגוד להוראות סעיף 24(א) לחוק.",
+    "כמפורט לעיל, [הנתבעת לא מסרה לי תלושי שכר במהלך כל תקופת עבודתי].")
 SECTION_26_FICTITIOUS = fixed(
-    "כאמור לעיל, הנתבעת מסרה לתובע תלושי שכר פיקטיביים, שלא נכללו בהם פרטי השכר ששולם "
-    "בפועל, בניגוד להוראות סעיף 24(א) לחוק.",
-    "כמפורט לעיל, הנתבעת מסרה לי תלושי שכר פיקטיביים, שלא נכללו בהם פרטי השכר ששולם בפועל.")
+    "כאמור לעיל, [הנתבעת מסרה לתובע תלושי שכר פיקטיביים אשר לא שיקפו את שכרו ו/או את תקופת עבודתו "
+    "בשירותה], בניגוד להוראות סעיף 24(א) לחוק.",
+    "כמפורט לעיל, [הנתבעת מסרה לי תלושי שכר פיקטיביים אשר לא שיקפו את שכרי ו/או את תקופת עבודתי בשירותה].")
 PARTIAL_REPORT = fixed(
     'הנתבעת דיווחה למשרד התמ"ת דיווח חלקי וזאת הן באשר לשכר היסוד האמיתי שקיבל התובע '
     "והן בקשר למספר הימים שביצע בפועל בשירותה.",

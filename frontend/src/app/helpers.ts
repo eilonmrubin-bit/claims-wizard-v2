@@ -271,7 +271,11 @@ export const createEmptyInput = (defaults?: NewClientDefaults): SSOTInput => ({
   training_fund_tiers: [],
   travel_distance_km: null,
   lodging_input: null,
-  ...(defaults ? { claim_document: { manual_items: { notice_law: defaults.noticeLaw } } } : {}),
+  ...(defaults ? { claim_document: {
+    // claimed unless the lawyer states that a contract or a notice was given (user, 24.12.2026)
+    no_employment_notice: true,
+    manual_items: { notice_law: defaults.noticeLaw },
+  } } : {}),
 });
 
 // Format months as "X שנים ו-Y חודשים"

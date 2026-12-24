@@ -22,13 +22,9 @@ from app.export.claim_periods import (
 
 TEXT_WIDTH = 8306  # A4 (11906) less the template's margins (1800 + 1800), twips
 TABLE_INDENT = 0  # margin to margin: room for the hours column
-# User's wording, 12.12.2026: "רבות" only above 5 overtime hours a week on average (not inclusive)
-# the overtime hours a month and their split by rate, between dashes after "במהלך חודשי עבודתו"
-# (user approved 21.12.2026; moved here from the overtime cause's opening sentence)
-OT_RATES = (("non_rest_ot_tier1_hours", "שעות בשיעור 125%"), ("non_rest_ot_tier2_hours", "שעות בשיעור 150%"),
-            ("rest_window_ot_tier1_hours", "שעות נוספות {when} בשיעור 175%"),
-            ("rest_window_ot_tier2_hours", "שעות נוספות {when} בשיעור 200%"))
-TAIL_START = W.ROUTINE
+# the overtime hours of a month by rate, a lettered item each (user, 24.12.2026): (fact, rate, rest day)
+OT_RATES = (("non_rest_ot_tier1_hours", "125%", False), ("non_rest_ot_tier2_hours", "150%", False),
+            ("rest_window_ot_tier1_hours", "175%", True), ("rest_window_ot_tier2_hours", "200%", True))
 BY_TABLE = "כמפורט בטבלה לעיל"
 
 
@@ -199,13 +195,13 @@ class PeriodSections:
         if len(runs) == 1:
             if runs[0].blocks[0].text is None:
                 return None
-            return f"ככלל, {W.WORKED} {runs[0].blocks[0].text.body}." + self._tail()
+            return f"ככלל, {W.WORKED} {runs[0].blocks[0].text.body}."
         leads = tl.leads(runs)
         parts = []
         for lead, r in zip(leads, runs):
             body = r.blocks[0].text.body if r.blocks[0].text else "[שעות העבודה]"
             parts.append(f"{lead} {W.WORKED} {body}.")
-        return " ".join(parts) + self._tail()
+        return " ".join(parts)
 
     def hours_block(self) -> tuple[str, list[str], str] | None:
         """One work pattern for the whole claim, as a list (lead-in, items, weekly total)."""
@@ -215,18 +211,10 @@ class PeriodSections:
         t = runs[0].blocks[0].text
         return (t.lead, t.items, t.week_total) if t.lead and t.items else None
 
-    def last_item(self, week_total: str) -> str:
-        """The list's last item (user, 16.12.2026): "כך למעשה ביצע התובע 71.5 שעות נטו בשבוע
-        וכעניין שבשגרה (למעט חריגים) שעות נוספות רבות במהלך חודשי עבודתו, עבורן לא קיבל תוספת
-        שכר כדין." Without routine overtime, only the weekly total."""
-        if not self.has_overtime():
-            return f"{W.PERFORMED} {week_total}."
-        rest = self.tail_text()[len(TAIL_START):].lstrip()
-        return f"{W.PERFORMED} {week_total} וכעניין שבשגרה {rest}"
-
     def hours_paras(self, proto: ET.Element, block: tuple[str, list[str], str]) -> list[ET.Element]:
         """The lead-in at the paragraph's level, the items one level down (א., ב.), each ending
-        ";", the day labels bold + underlined, and the total at the paragraph's level."""
+        ";", the day labels bold + underlined, and at the paragraph's level what follows them: the
+        overtime, or without routine overtime the hours a week."""
         from app.export.claim_docx import clone_para, first_rpr, q
         lead, items, total = block
         rpr = first_rpr(proto)
@@ -237,8 +225,8 @@ class PeriodSections:
             if lvl is not None:
                 lvl.set(q("val"), "1")
             out.append(item)
-        # the total, an item of its own level (user, 24.12.2026), which the overtime cause cites
-        out.append(clone_para(proto, emph_segments(self.last_item(total), rpr)))
+        out += self.overtime_paras(proto) or [
+            clone_para(proto, emph_segments(f"{W.PERFORMED} {total}.", rpr))]
         return out
 
     def _hours_fact(self, key: str) -> float:
@@ -250,34 +238,47 @@ class PeriodSections:
         (layer 8 facts.hours). A holiday eve's shorter day alone does not make it routine."""
         return self._hours_fact("routine_ot") > 0
 
-    def tail_text(self) -> str:
-        """The overtime sentence; "רבות" when the weeks worked average more than 5 overtime hours."""
-        return W.routine_overtime(self._hours_fact("many_ot") > 0, self.ot_averages(), self.wage_kind())
+    def overtime_paras(self, proto: ET.Element) -> list[ET.Element]:
+        """User's wording, 24.12.2026: "כך למעשה ביצע התובע כעניין שבשגרה (למעט חריגים) שעות נוספות
+        רבות מדי חודש (כ-122.4 שעות נוספות) עבורן לא קיבל תוספת שכר כדין וכדלהלן:", an item of its
+        own, and under it a lettered item for each rate. "רבות" when the weeks worked average more
+        than 5 overtime hours; one rate only: no list. Empty without routine overtime."""
+        from app.export.claim_docx import clone_para, first_rpr, q
+        if not self.has_overtime():
+            return []
+        average, rates = self.ot_averages()
+        rpr = first_rpr(proto)
+        text = W.routine_overtime(self._hours_fact("many_ot") > 0, average, self.wage_kind(), bool(rates))
+        out = [clone_para(proto, [(text, rpr)])]
+        for k, x in enumerate(rates):
+            item = clone_para(proto, [(x + (";" if k < len(rates) - 1 else "."), rpr)])
+            lvl = item.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
+            if lvl is not None:
+                lvl.set(q("val"), "1")
+            out.append(item)
+        return out
 
-    def ot_averages(self) -> str:
-        """"בממוצע כ-121.4 שעות נוספות בחודש, מתוכן כ-50.67 שעות בשיעור 125%, כ-65.82 שעות בשיעור
-        150% וכ-4.88 שעות נוספות ביום המנוחה בשיעור 200%" (user approved 21.12.2026). The same
-        average as the Excel's "ממוצע שעות חודשי" sheet; each rate's average from layer 8."""
+    def ot_averages(self) -> tuple[str, list[str]]:
+        """("כ-122.4", ["שעות עבודתו המזכות בשכר בשיעור 125%: כ-37.98", ...]): the same average as the
+        Excel's "ממוצע שעות חודשי" sheet, each rate's from layer 8; no items when there is one rate."""
         mh = self.c.monthly_hours()
         avg, weight = float(mh.get("avg_ot_hours") or 0), float(mh.get("ot_weight_total") or 0)
         if avg < 0.05 or weight <= 0:
-            return ""
-        def when(k: str) -> str:
-            return WC.rest_when(WC.rest_of_lines([b for b in ("weekly", "holiday") if self._hours_fact(f"{k}:{b}")]))
-        parts = [f"{approx(v, 2)} {label.format(when=when(k))}" for k, label in OT_RATES if (v := self._hours_fact(k)) >= 0.005]
-        head = f"בממוצע {approx(avg, 1)} שעות נוספות בחודש"
-        if len(parts) < 2:
-            return head
-        return f"{head}, מתוכן {', '.join(parts[:-1])} ו{parts[-1]}"
+            return "", []
+        rates = []
+        for k, rate, rest in OT_RATES:
+            if (v := self._hours_fact(k)) < 0.005:
+                continue
+            when = WC.rest_when(WC.rest_of_lines([b for b in ("weekly", "holiday") if self._hours_fact(f"{k}:{b}")])) \
+                if rest else ""
+            rates.append(W.hours_at_rate(when, rate, approx(v, 2)))
+        return approx(avg, 1), rates if len(rates) > 1 else []
 
     def wage_kind(self) -> str:
         """"global" when every salary tier is global (monthly, or daily / per shift marked
         global), "hourly" when none is, else "mixed"."""
         flags = {t.get("type") == "monthly" or bool(t.get("is_global")) for t in self.c.inp.get("salary_tiers") or []}
         return "global" if flags == {True} else "mixed" if flags == {True, False} else "hourly"
-
-    def _tail(self) -> str:
-        return " " + self.tail_text() if self.has_overtime() else ""
 
     # ------------------------------------------------------------------ two periods
     def _block_wage(self, b) -> tuple[float, float, bool]:
@@ -499,8 +500,7 @@ class PeriodSections:
             cut = text.find(". בטבלה") if not fixed and "בטבלה" in net_txt else -1
             parts = [text[:cut + 1], text[cut + 2:]] if cut > 0 else [text]
             intro = [clone_para(sal, [(x, rpr)]) for x in parts]
-            tail = [clone_para(pat, [(self.tail_text(), first_rpr(pat))])] if self.has_overtime() else []
-            dd.insert_after(sal, intro + [self.conditions_table()] + wage_paras(sal) + tail)
+            dd.insert_after(sal, intro + [self.conditions_table()] + wage_paras(sal) + self.overtime_paras(pat))
             dd.remove(sal, pat)
             return
         def strip_values(lines: list[str]) -> tuple[list[str], bool]:
@@ -534,7 +534,7 @@ class PeriodSections:
                 new = self.hours_paras(pat, block)
             else:
                 ht = self.hours_text()
-                new = [clone_para(pat, [(ht, prpr)])] if ht else [copy.deepcopy(pat)]
+                new = ([clone_para(pat, [(ht, prpr)])] if ht else [copy.deepcopy(pat)]) + self.overtime_paras(pat)
             new += [clone_para(pat, emph_segments(x, prpr)) for x in sec.after]
             if wage_after_pattern:
                 new += wage_paras(pat)
@@ -565,7 +565,7 @@ class PeriodSections:
             lead, items = hl
             prpr = first_rpr(pat)
             dd.insert_after(pat, [clone_para(pat, [(lead, prpr)])] + sub_items(pat, items)
-                            + ([clone_para(pat, [(self.tail_text(), prpr)])] if self.has_overtime() else []))
+                            + self.overtime_paras(pat))
             dd.remove(pat)
             pat = None
         st = [self.salary_text()] if sal is not None and self.salary_text() else []
@@ -579,7 +579,7 @@ class PeriodSections:
             return
         ht = self.hours_text() if pat is not None else None
         if ht:
-            dd.insert_after(pat, [clone_para(pat, [(ht, first_rpr(pat))])])
+            dd.insert_after(pat, [clone_para(pat, [(ht, first_rpr(pat))])] + self.overtime_paras(pat))
             dd.remove(pat)
 
     # ------------------------------------------------------------------ the wage, step by step

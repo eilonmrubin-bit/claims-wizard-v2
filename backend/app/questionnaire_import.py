@@ -348,6 +348,10 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
         claim["no_employment_notice"] = True
     elif a.get("contract") == "hebrew_only":
         claim["contract_hebrew_only"] = True
+        claim["no_employment_notice"] = False
+    elif a.get("contract") == "signed":
+        # unanswered: a new client starts with "no notice was given" (user, 24.12.2026)
+        claim["no_employment_notice"] = False
     if _text(a, "managers"):
         claim["managers"] = [{"role": "", "name": line.strip()} for line in a["managers"].splitlines() if line.strip()]
 

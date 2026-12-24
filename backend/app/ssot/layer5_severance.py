@@ -39,6 +39,9 @@ class SeveranceMonthlyDetail:
     partial_fraction: Decimal = Decimal("0")
     job_scope: Decimal = Decimal("0")
     salary_used: Decimal = Decimal("0")
+    # required contributions, general order: the average wage, when it capped the insured wage
+    # (as PensionMonthData.wage_ceiling)
+    wage_ceiling: Decimal | None = None
     amount: Decimal = Decimal("0")
 
 
@@ -141,6 +144,9 @@ class SeveranceData:
     # Less than the minimum year (general rule, 12 months): only the pension order's severance
     # contributions are claimed, as in PATH C (user, 20.12.2026)
     contributions_only: bool = False
+    # The end of the pension order's six months, when they set the start of the contributions (a worker
+    # not insured when he started, general order); None: insured, a day-one industry, or a later age
+    waiting_end: date | None = None
 
     # Path & Status
     termination_reason: TerminationReason | None = None

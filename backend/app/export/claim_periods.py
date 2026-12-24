@@ -9,8 +9,8 @@ Rules the user approved:
 - Up to two changes: sentences. More than two: one table of the work conditions
   (מס' / מיום / עד יום / שכר / ימי עבודה בשבוע / שעות [/ היקף משרה]), later
   references say "כמפורט בטבלה לעיל".
-- Every average is written "בממוצע כ-X" (not the job scope, which is split, never averaged).
-- Statistical pattern: "בממוצע כ-5 ימים בשבוע, כ-9 שעות ביום (סה"כ כ-45 שעות בשבוע)";
+- Every average is written "כ-X", never "בממוצע" (user, 24.12.2026) (not the job scope, which is split, never averaged).
+- Statistical pattern: "כ-5 ימים בשבוע, כ-9 שעות ביום (סה"כ כ-45 שעות בשבוע)";
   the eve of rest is named by its weekday (rest Saturday → "שישי").
 """
 
@@ -76,7 +76,7 @@ def money(x: float) -> str:
 
 
 def approx(x: float, places: int = 1) -> str:
-    """An average: "כ-X" (the caller adds "בממוצע")."""
+    """An average: "כ-X"."""
     return f"כ-{num(x, places)}"
 
 
@@ -170,7 +170,7 @@ def days_short(days: list[int]) -> str:
 @dataclass
 class PatternText:
     body: str                 # after "עבד התובע " (no final period)
-    days: str                 # days a week, for the holidays sentence and the table ("5", "בממוצע כ-5.5")
+    days: str                 # days a week, for the holidays sentence and the table ("5", "כ-5.5")
     days_word: str            # days a week as words when exact ("חמישה"), else = days
     hours_short: str          # the table's hours column
     weekly_hours: float       # net hours a week (average for cyclic / statistical)
@@ -288,14 +288,14 @@ def _cyclic(src: dict) -> PatternText | None:
     n = len(weeks)
     avg_days, avg_hours = total_days / n, total_hours / n
     body = (f"במחזור של {WEEK_WORDS.get(n, f'{n} שבועות')}: " + "; ו".join(descs)
-            + f" (סה\"כ בממוצע {approx(avg_hours)} שעות נטו בשבוע)")
+            + f" (סה\"כ {approx(avg_hours)} שעות נטו בשבוע)")
     exact = abs(avg_days - round(avg_days)) < 1e-9
-    days_txt = str(round(avg_days)) if exact else f"בממוצע {approx(avg_days)}"
+    days_txt = str(round(avg_days)) if exact else f"{approx(avg_days)}"
     word = DAY_WORDS.get(round(avg_days), "").replace(" ימים", "").replace("יום אחד", "אחד") if exact else days_txt
-    short = f"מחזור של {WEEK_WORDS.get(n, f'{n} שבועות')}, בממוצע {approx(avg_hours)} שעות בשבוע"
+    short = f"מחזור של {WEEK_WORDS.get(n, f'{n} שבועות')}, {approx(avg_hours)} שעות בשבוע"
     cycle_lead = f"ככלל, {W.WORKED} במחזור של {WEEK_WORDS.get(n, f'{n} שבועות')} וכדלהלן:"
     return PatternText(body, days_txt, word or days_txt, short, avg_hours, averaged=not exact, days_num=avg_days,
-                       lead=cycle_lead, items=items, week_total=f"בממוצע {approx(avg_hours)} שעות נטו בשבוע")
+                       lead=cycle_lead, items=items, week_total=f"{approx(avg_hours)} שעות נטו בשבוע")
 
 
 def _statistical(src: dict, rest_day: str) -> PatternText | None:
@@ -338,14 +338,14 @@ def _statistical(src: dict, rest_day: str) -> PatternText | None:
             parts.append(f"{cnt} {per}, {approx(net)} שעות כל אחת")
     if not parts:
         return None
-    body = "בממוצע " + parts[0]
+    body = parts[0]
     rest_parts = parts[1:]
     if rest_parts:
         body += ", וכן " + (rest_parts[0] if len(rest_parts) == 1
                             else ", ".join(rest_parts[:-1]) + " ו" + rest_parts[-1])
     body +=f" (סה\"כ {approx(week_hours)} שעות בשבוע)"
-    days_txt = f"בממוצע {approx(week_days)}"
-    short = f"בממוצע {approx(week_hours)} שעות בשבוע"
+    days_txt = f"{approx(week_days)}"
+    short = f"{approx(week_hours)} שעות בשבוע"
     return PatternText(body, days_txt, days_txt, short, week_hours, averaged=True, days_num=week_days)
 
 
@@ -472,7 +472,7 @@ def day_type_list(wp: dict, sources: dict[str, dict]) -> tuple[str, list[str], s
         total = f"{num(week_hours)} שעות נטו בשבוע"
     else:
         lead = _cycle_lead(counts, len(weeks))
-        total = f"בממוצע {approx(week_hours)} שעות נטו בשבוע"
+        total = f"{approx(week_hours)} שעות נטו בשבוע"
     items = []
     for shape in sorted(shapes, key=lambda x: min(days_of[x])):
         days = sorted(days_of[shape])

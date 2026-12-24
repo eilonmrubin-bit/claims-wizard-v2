@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from ..ssot import PensionResult, SeveranceData, SSOTInput, TrainingFundData
@@ -74,7 +74,11 @@ def pension_lines(pn: PensionResult, share: MonthShare, inp: SSOTInput) -> Right
         if f * ef > 0:
             entries.append((m.month, wage, scope, wage * scope * f * ef))
     runs = rate_runs(items)
-    rp.groups.append(months_lines(entries, share, "base"))
+    base = months_lines(entries, share, "base")
+    rp.groups.append(base)
+    rp.facts["months"] = _months_of(base)
+    six_months = pn.waiting_end if pn.age_from is None or (pn.waiting_end and pn.age_from <= pn.waiting_end) else None
+    rp.facts["waiting"] = _waited(six_months, share)
     rp.groups.append(group("rates", [rate_line("rate", b, rate, start) for start, rate, b in runs]))
     extra = []
     for key, field_, rate in PENSION_ADDITIONS:
@@ -88,10 +92,32 @@ def pension_lines(pn: PensionResult, share: MonthShare, inp: SSOTInput) -> Right
 
 # -------------------------------------------------------------------------------------- severance
 
+def _insured(x) -> tuple[Decimal, Decimal]:
+    """(wage, job scope) of a severance month row: capped at the average wage when the general order
+    capped it, as in the pension lines, so that the months of a line stay the months worked."""
+    if x.wage_ceiling is not None:
+        return x.wage_ceiling, Decimal(1)
+    return x.salary_used, x.job_scope
+
+
+def _waited(waiting_end: date | None, share: MonthShare) -> Decimal:
+    """Fact "waiting": 1 when the end of the six months is in the claim period, so the lines start
+    there (when the months before it are time-barred, they do not shorten the claim)."""
+    if waiting_end is None:
+        return ZERO
+    last = waiting_end - timedelta(days=1)
+    return Decimal(int(share.claimed((last.year, last.month)) > 0))
+
+
+def _months_of(g) -> Decimal:
+    return sum((f.value for ln in g.lines for f in ln.factors if f.kind == "months"), ZERO)
+
+
 def _month_share(x, rate: Decimal) -> Decimal:
     """A severance month row's share of its month: 1, or less when the month is split into several
     periods (app/utils/pmr_weights.py). The row's amount = salary × rate × job scope × share."""
-    b = x.salary_used * x.job_scope * rate
+    wage, scope = _insured(x)
+    b = wage * scope * rate
     return x.amount / b if b > 0 else ZERO
 
 
@@ -113,9 +139,8 @@ def severance_lines(sv: SeveranceData, share: MonthShare, inp: SSOTInput) -> Rig
     sr, cr = sv.severance_rate, sv.contribution_rate
 
     def entries(part, rate: Decimal, type_id: str) -> list[tuple]:
-        return [(x.month, x.salary_used, x.job_scope,
-                 x.salary_used * x.job_scope * _month_share(x, rate) * share.claimed(x.month, type_id))
-                for x in part.base_monthly_detail]
+        return [(x.month, *_insured(x), _insured(x)[0] * _insured(x)[1] * _month_share(x, rate)
+                 * share.claimed(x.month, type_id)) for x in part.base_monthly_detail]
 
     def years_group(key: str, ents: list[tuple], rate: Decimal):
         lines = []
@@ -149,6 +174,8 @@ def severance_lines(sv: SeveranceData, share: MonthShare, inp: SSOTInput) -> Rig
         base_sum = sum((ln.amount for ln in base.lines), ZERO)
         rp.groups.append(group("contributions", [rate_line("rate", base_sum, cr)]))
         rp.facts["main"] = cr * base_sum
+        rp.facts["months"] = _months_of(base)
+        rp.facts["waiting"] = _waited(sv.waiting_end, share)
     elif path is not None:
         g = years_group("years", entries(full, sr, lim), sr)
         rp.groups.append(g)
@@ -172,9 +199,7 @@ def severance_lines(sv: SeveranceData, share: MonthShare, inp: SSOTInput) -> Rig
 
     # in the alternative: the general pension order's contributions, claim period only
     if cr > 0:
-        alt_entries = [(m.month, m.salary_used, m.job_scope,
-                        m.salary_used * m.job_scope * _month_share(m, cr) * share.claimed(m.month, "general"))
-                       for m in req.base_monthly_detail]
+        alt_entries = entries(req, cr, "general")
         rp.facts["alt_cut"] = Decimal(int(any(share.claimed(m.month, "general") < Decimal("0.9999")
                                               for m in req.base_monthly_detail)))
         alt = months_lines(alt_entries, share, "alt_base")
