@@ -45,6 +45,20 @@ BASE_RULINGS = (
     "לצורך הגילום.",
 )
 
+# Why no accountant's opinion is attached (user, 24.12.2026). Nevo, same day: no National Labour Court
+# ruling says so in terms, so only what these two rulings really held is written here
+PROOF_TITLE = "הוכחת הגילום"
+PROOF_TEXT = (
+    "הגילום הוא תחשיב אריתמטי, הנערך על בסיס נתוני התובע ושיעורי הניכוי הרשמיים שפורסמו לכל שנת מס, ואינו חוות "
+    "דעת מומחה. התחשיב המלא מפורט בגיליון \"גילום נטו לברוטו\", ומקורות הנתונים מצורפים בגיליון זה, כך שניתן "
+    "לבדוק כל שלב בו. ראו:"
+)
+PROOF_RULINGS = (
+    "סע\"ש (ת\"א) 22133-09-23 WOLDEGERGIS נ' באסיק אדריכלות ובנייה בע\"מ (15.6.2026), פסקה 46: בית הדין קיבל את "
+    "תחשיב התובע, שגילם את שכר הנטו לשכר ברוטו, בהיעדר תחשיב נגדי מטעם הנתבעים.",
+    "סע\"ש (ת\"א) 9105-07-23 מחאמיד נ' ג.מ. גרנוליט בע\"מ (14.7.2026), פסקה 20: תחשיב זכויות המוגש מטעם התובעים "
+    "אינו חוות דעת מומחה הטעונה עמידה בדרישות פקודת הראיות, אלא סיכום חישובי של טענותיהם.",
+)
 
 LIST_TITLE = "רשימת המקורות הנורמטיביים"
 LIST_INTRO = ("המקורות ממוספרים לפי קבוצות: לכל קבוצת מקורות מספר משלה, ובתוך כל קבוצה מסומנים המסמכים "
@@ -232,15 +246,15 @@ def build_sources_sheet(wb, ctx: Ctx, rows, docs: list[Doc], ot: tuple[bool, boo
             r += 1
     r += 1
     if rows:
-        _text(ws, r, BASE_TITLE, F_BOLD, 22)
-        r += 1
-        text = base_text(ot)
-        _text(ws, r, text, F_BODY, _lines_height(text))
-        r += 1
-        for ruling in BASE_RULINGS:
-            _text(ws, r, "•  " + ruling, F_BODY, _lines_height(ruling))
+        for title, text, rulings in ((BASE_TITLE, base_text(ot), BASE_RULINGS), (PROOF_TITLE, PROOF_TEXT, PROOF_RULINGS)):
+            _text(ws, r, title, F_BOLD, 22)
             r += 1
-        r += 1
+            _text(ws, r, text, F_BODY, _lines_height(text))
+            r += 1
+            for ruling in rulings:
+                _text(ws, r, "•  " + ruling, F_BODY, _lines_height(ruling))
+                r += 1
+            r += 1
     # every source under its number
     group = None
     for d in docs:
