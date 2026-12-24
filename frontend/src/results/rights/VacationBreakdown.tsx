@@ -264,6 +264,14 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
               <Tag color="orange" style={{ marginRight: 4 }}>שנה חלקית</Tag>
             </Tooltip>
           )}
+          {record.youth_days && (
+            <Tooltip title={record.turned_18
+              ? `עד ${formatDate(record.turned_18)}, היום שבו מלאו לעובד 18, מכסת החופשה היא 18 ימים קלנדריים לפחות. השנה חולקה ביום הזה.`
+              : 'מכסת החופשה לעובד מתחת לגיל 18 היא 18 ימים קלנדריים לשנה לפחות.'}
+            >
+              <Tag color="gold" style={{ marginRight: 4 }}>מתחת לגיל 18</Tag>
+            </Tooltip>
+          )}
           {(record.is_55_plus || record.age_55_split) && (
             <Tooltip title={record.age_55_split ? 'פיצול לפי גיל 55 באמצע השנה' : 'כל השנה חושבה לפי טבלת גיל 55+'}>
               <Tag color="purple" style={{ marginRight: 4 }}>גיל 55+</Tag>

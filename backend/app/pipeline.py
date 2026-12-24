@@ -1149,6 +1149,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 birth_year=ssot.input.personal_details.birth_year if ssot.input.personal_details else None,
                 right_toggles=ssot.input.right_toggles,
                 employer_resets=ssot.seniority_totals.employer_seniority_resets if ssot.seniority_totals else None,
+                birthday=worker_birthday(ssot.input.personal_details.birth_year, ssot.input.personal_details.birth_date)
+                if ssot.input.personal_details else None,
             )
             ssot.rights_results.vacation = vacation_result
 

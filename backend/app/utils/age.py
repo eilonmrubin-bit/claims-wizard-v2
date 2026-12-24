@@ -13,8 +13,16 @@ def worker_birthday(birth_year: int | None, birth_date: date | None = None) -> d
     return date(birth_year, 1, 1) if birth_year else None
 
 
+def date_of_age(birthday: date | None, age: int) -> date | None:
+    """The day the worker turns `age` (born on 29 February: 1 March in a common year)."""
+    if birthday is None:
+        return None
+    try:
+        return birthday.replace(year=birthday.year + age)
+    except ValueError:
+        return date(birthday.year + age, 3, 1)
+
+
 def under_18(birthday: date | None, day: date) -> bool:
     """Not yet 18 on the day; from the 18th birthday (that day included), or with no birthday, False."""
-    if birthday is None:
-        return False
-    return day.year - birthday.year - ((day.month, day.day) < (birthday.month, birthday.day)) < 18
+    return birthday is not None and day < date_of_age(birthday, 18)

@@ -410,6 +410,11 @@ REGRESSION_CASES: list[dict] = [
     # He starts at 13-14 and passes 16, 17, 18 and the pension age (21) within one employment.
     _period_case("2020-01-15", "2026-10-31", birth_year=2006, wage=200, wage_type="daily",
                  name="started at 13-14, birth year only"),
+    # Vacation under 18 (§27, 24.12.2026): the claim period holds minor years, the split year and adult years
+    *({**_period_case("2022-02-10", "2025-05-20", birth_year=2006, wage=250, wage_type="daily", industry=ind,
+                      name=f"turned 18 inside the claim period, {ind}"),
+       "personal_details": {"id_number": "000000018", "first_name": "משה", "last_name": "כהן",
+                            "birth_year": 2006, "birth_date": "2006-06-15"}} for ind in ("general", "construction")),
     {**_period_case("2022-02-10", "2024-05-20", birth_year=2007, industry="construction", name="youth, construction"),
      "salary_tiers": [{"id": "st0", "start": "2022-02-10", "end": "2024-05-20", "amount": "18", "type": "hourly",
                        "net_or_gross": "gross"}]},
