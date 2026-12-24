@@ -164,7 +164,7 @@ def apply(b) -> None:
             refs.put(p, "כמפורט לעיל", "כמפורט בסעיף ", deduction, " לעיל")
         elif t.startswith("כאמור לעיל, הנתבע") and "תלושי שכר" in t:
             refs.put(p, "כאמור לעיל", "כמפורט בסעיף ", payslips, " לעיל")
-        elif t.startswith("כאמור לעיל, ביצע") and "שעות נוספות בשבוע" in t:
+        elif t.startswith("כאמור לעיל, ביצע") and "שעות נוספות בחודש" in t:
             refs.put(p, "כאמור לעיל,", "כמפורט בסעיף ", done, " לעיל,")
         elif t.startswith("בהתאם לצו ההרחבה וכאמור לעיל,"):
             if not refs.put(p, "בהתאם לצו ההרחבה וכאמור לעיל,", "בהתאם לאמור בסעיף ", pension_rule, " דלעיל,"):

@@ -823,12 +823,13 @@ class TestPeriodWording:
         assert re.match(r"כ-[\d,.]+ שעות \* 0\.35 ₪ = [\d,.]+ ₪", paras[i + 2])
 
     def test_overtime_averages_say_so(self):
-        text = "\n".join(self._paras())
+        text = "\n".join(_paragraphs(_export(_computed_ssot(termination_reason="fired")), avgs=True))
         # the monthly average moved to the work-hours paragraph (user, 21.12.2026)
         assert not re.search(r"\(בממוצע כ-[\d.]+ שעות נוספות בחודש\)", text)
         # an item of its own, which cites the hours paragraph (user, 24.12.2026)
-        n = re.search(r"^כמפורט בסעיף (\d+) לעיל, ביצע התובע כ-[\d.]+ שעות נוספות בשבוע\.$", text, re.M)[1]
-        assert int(n) > 0 and "כששכרו השעתי עומד על" not in text
+        n = re.search(r"^כמפורט בסעיף (\d+) לעיל, ביצע התובע (כ-[\d.]+) שעות נוספות בחודש\.$", text, re.M)
+        assert f"בממוצע {n[2]} שעות נוספות בחודש" in text  # the same number in the paragraph it cites
+        assert int(n[1]) > 0 and "כששכרו השעתי עומד על" not in text
 
     def test_pension_rate_by_date(self):
         base = create_valid_input()
@@ -2591,5 +2592,5 @@ class TestFreeTextAndReferences:
         assert len(refs) > 6
         for name, shown, _ in refs:
             assert str(at[name][0]) == shown and at[name][1] not in self.TEXT.split("\n")
-        (hours,) = [at[name][1] for name, _, t in refs if t.endswith("שעות נוספות בשבוע.")]
+        (hours,) = [at[name][1] for name, _, t in refs if t.endswith("שעות נוספות בחודש.")]
         assert re.match(r"כך למעשה ביצע התובע [\d.]+ שעות", hours)

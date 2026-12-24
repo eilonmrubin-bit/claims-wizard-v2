@@ -383,10 +383,11 @@ class TestOvertimeGrossWage:
         ssot, paras = self._run(self._case())
         i = paras.index(self.LEAD)
         lines = paras[i + 1:i + 4]
-        assert lines[0].startswith("בתקופה הראשונה, מיום 21.07.2022 ועד ליום 30.11.2022 (סה\"כ: ")
-        assert lines[1].startswith("בתקופה השנייה, בשנת המס 2022, מיום 01.12.2022 ועד ליום 31.12.2022 (סה\"כ: חודש אחד) – ")
-        assert lines[2].startswith("בתקופה השנייה, בשנת המס 2023, מיום 01.01.2023 ועד ליום 07.10.2023 (")
+        assert lines[0].startswith("בתקופה שמיום 21.07.2022 ועד ליום 30.11.2022 (סה\"כ: ")
+        assert lines[1].startswith("בתקופה שמיום 01.12.2022 ועד ליום 31.12.2022, בשנת המס 2022 (סה\"כ: חודש אחד) – ")
+        assert lines[2].startswith("בתקופה שמיום 01.01.2023 ועד ליום 07.10.2023, בשנת המס 2023 (")
         assert [x[-1] for x in lines] == [";", ";", "."]
+        assert not any("התקופה הראשונה" in p or "התקופה השנייה" in p for p in paras)
         assert paras[i - 1] == "מצ\"ב תחשיב רלוונטי מסומן א'."
         # the calculation's own values, as in the Excel's gross-up sheet
         by_month = {tuple(r["month"]): r for r in ssot["period_month_records"]}
@@ -430,4 +431,4 @@ class TestOvertimeGrossWage:
         assert problems == []
         text = "\n".join(_lines(data))
         assert "בהתאם לתחשיב שערך עורך הדין שלי (ובהתחשב במדרגות המס המשתנות) עמד שכרי השעתי ברוטו, כדלהלן:" in text
-        assert re.search(r"^כמפורט לעיל, ביצעתי כ-[\d.]+ שעות נוספות בשבוע", text, re.M)
+        assert re.search(r"^כמפורט לעיל, ביצעתי כ-[\d.]+ שעות נוספות בחודש", text, re.M)

@@ -47,7 +47,6 @@
   "Builder.no_payment_lines": 1,
   "Builder.notice_law_quote": 2,
   "Builder.ot_wording": 1,
-  "Builder.overtime": 2,
   "Builder.pension": 2,
   "Builder.period_names": 16,
   "Builder.recreation": 2,
@@ -134,8 +133,7 @@
   "net_with_basis": 1
  },
  "claim_ot_wage.py": {
-  "_values": 3,
-  "gross_lines": 1
+  "_values": 3
  },
  "claim_periods.py": {
   "<module>": 2,

@@ -39,11 +39,9 @@ def underline(p: ET.Element, word: str) -> None:
 
 
 def drop_unused_names(paras: list[ET.Element]) -> None:
-    """(להלן: "התקופה הראשונה") is dropped when no other sentence uses the name; the gross wage's
-    lines give the period's dates themselves."""
+    """(להלן: "התקופה הראשונה") is dropped when no other sentence uses the name."""
     from app.export.claim_docx import ptext, replace_span
     texts = [_NAME_RE.sub("", ptext(p)) for p in paras]
-    texts = [re.sub(r'^בתקופה ה[^,]+, (?=מיום|בשנת המס)', "", t.strip()) for t in texts]
     for p in paras:
         for m in reversed(list(_NAME_RE.finditer(ptext(p)))):
             name = re.search(r'"ה(תקופה [^"]+)"', m.group(0))

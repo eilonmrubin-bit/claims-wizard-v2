@@ -1508,7 +1508,6 @@ class Builder(PeriodSections, FrameworkSections):
             self.drop_section("overtime")
             return
         rp = L8.right(c.s, "overtime")
-        ot_hours = L8.fact(rp, "ot_hours")
         shifts = int(L8.fact(rp, "shifts"))
         for p in body:
             # the monthly average and its split by rate are stated once, in the work-hours fact
@@ -1522,13 +1521,10 @@ class Builder(PeriodSections, FrameworkSections):
         elif p is not None and c.barred():
             # the claim speaks of the part that is not time-barred only (user, 10.12.2026)
             replace_text_in_para(p, "במהלך כל תקופת עבודתו", PERIOD)
-        # a weekly average (user, 12.12.2026): hours a day × the pattern's days a week
-        dpw = self.days_per_week()
-        per_week = ot_hours / shifts * (dpw[0] if dpw else 0) if shifts and dpw else 0
-        self.ot_wording(body, per_week)
+        self.ot_wording(body)
 
 
-    def ot_wording(self, body: list, per_week: float) -> None:
+    def ot_wording(self, body: list) -> None:
         """The overtime cause in the user's layout (24.12.2026, every claim): a lettered item for each
         statement and the amount at the end of the entitlement ("משכך, זכאי התובע להפרשי שכר ...,
         וסה"כ: X ₪ בתוספת ריבית והצמדה כדין"). The wage and the hours are stated in the facts, and the
@@ -1545,8 +1541,11 @@ class Builder(PeriodSections, FrameworkSections):
                 replace_text_in_para(p, "שכר כולל ללא תוספת", f"שכר{pay}{kind} (בניגוד לנרשם בתלוש השכר) ללא תוספת")
         p = self.para_in(body, "כאמור, עמד שכרו")
         if p is not None:
-            if round(per_week, 1) > 0:
-                self.doc.insert_after(p, [clone_para(p, [(WC.overtime_a_week(approx(per_week, 1)), first_rpr(p))])])
+            # the monthly average of the hours paragraph, which the item cites (user, 24.12.2026)
+            avg = float(c.monthly_hours().get("avg_ot_hours") or 0)
+            if avg >= 0.05:
+                text = WC.overtime_a_month(approx(avg, 1), self.has_overtime())
+                self.doc.insert_after(p, [clone_para(p, [(text, first_rpr(p))])])
             self.doc.remove(p)
         p = self.para_in(body, "משכך, זכאי התובע לתוספת שכר")
         if p is None:

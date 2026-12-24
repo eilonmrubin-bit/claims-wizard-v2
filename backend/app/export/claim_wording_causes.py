@@ -91,9 +91,11 @@ HOURS_PER_SHIFT = fixed(
     "והוא מפורט לפי חודשים בתחשיב המצורף.")
 
 
-def overtime_a_week(hours: str) -> str:
-    """The reference to the hours paragraph is put by claim_xrefs."""
-    return say(f"כאמור לעיל, ביצע התובע {hours} שעות נוספות בשבוע.", f"כאמור לעיל, ביצעתי {hours} שעות נוספות בשבוע.")
+def overtime_a_month(hours: str, in_facts: bool) -> str:
+    """in_facts: the hours paragraph states the same average; claim_xrefs puts its number."""
+    if in_facts:
+        return say(f"כאמור לעיל, ביצע התובע {hours} שעות נוספות בחודש.", f"כאמור לעיל, ביצעתי {hours} שעות נוספות בחודש.")
+    return say(f"בממוצע, ביצע התובע {hours} שעות נוספות בחודש.", f"בממוצע, ביצעתי {hours} שעות נוספות בחודש.")
 
 
 # The user's wording (24.12.2026), before the gross values of a net wage, in the facts

@@ -11,7 +11,7 @@ from datetime import date
 
 from app.export import claim_wording as W
 from app.export import claim_wording_causes as WC
-from app.export.claim_periods import fmt_date, in_period, money, months_or_days, num
+from app.export.claim_periods import fmt_date, money, months_or_days, num
 from app.export.claim_salary import E, hourly_txt
 from app.export.layout import month_bounds
 
@@ -50,16 +50,12 @@ def _values(r: dict) -> str:
     return " / ".join(vals)
 
 
-def _span(b, x: dict) -> tuple[date, date, int | None]:
-    """A run's first and last day, and its period's place when it lies in one period."""
+def _span(b, x: dict) -> tuple[date, date]:
+    """A run's first and last day, inside the periods it starts and ends in."""
     s, e = month_bounds(x["first"])[0], month_bounds(x["last"])[1]
-    at = lambda r: next((k for k, bl in enumerate(b.tl.blocks) if r.get("effective_period_id") in bl.ep_ids), None)
-    i, j = at(x["rec"]), at(x["last_rec"])
-    if i is not None:
-        s = max(s, b.tl.blocks[i].start)
-    if j is not None:
-        e = min(e, b.tl.blocks[j].end)
-    return s, e, i if i == j else None
+    at = lambda r: next((bl for bl in b.tl.blocks if r.get("effective_period_id") in bl.ep_ids), None)
+    first, last = at(x["rec"]), at(x["last_rec"])
+    return max(s, first.start) if first else s, min(e, last.end) if last else e
 
 
 def gross_lines(b) -> list[str]:
@@ -68,15 +64,14 @@ def gross_lines(b) -> list[str]:
     if not runs or not b.c.letters.get("net_gross") or not all(b.compact_gross(x["rec"], calc=False) for x in runs):
         return []
     spans = [_span(b, x) for x in runs]
-    named = getattr(b, "_compact_wages", False)  # the facts name the periods ("התקופה הראשונה")
     net = lambda x: (x["rec"].get("salary_input_type"), x["rec"].get("salary_input_amount"))
     out = []
-    for k, (x, (s, e, i)) in enumerate(zip(runs, spans)):
+    for k, (x, (s, e)) in enumerate(zip(runs, spans)):
         # the same net wage in another tax year: what changed is the tax, so the line names the year
         by_year = s.year == e.year and any(net(y) == net(x) and t[0].year != s.year for y, t in zip(runs, spans))
-        parts = ([in_period(i)] if named and i is not None else []) + ([f"בשנת המס {s.year}"] if by_year else [])
-        head = ", ".join(parts) + ", מיום" if parts else "בתקופה שמיום"
-        out.append(f"{head} {fmt_date(s)} ועד ליום {fmt_date(e)} (סה\"כ: {months_or_days(s, e, b.tl.periods)}) – "
+        # the dates, not the period's name, as the net wage's own lines (user, 24.12.2026)
+        out.append(f"בתקופה שמיום {fmt_date(s)} ועד ליום {fmt_date(e)}{f', בשנת המס {s.year}' if by_year else ''} "
+                   f"(סה\"כ: {months_or_days(s, e, b.tl.periods)}) – "
                    f"{_values(x['rec'])}" + (";" if k < len(runs) - 1 else "."))
     return out
 
