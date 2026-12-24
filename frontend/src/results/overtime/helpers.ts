@@ -1,6 +1,6 @@
 import type { ShiftData } from '../types';
 import type { OtTierData } from '../presentationTypes';
-import { formatDate, isoDayOfWeek } from '../format';
+import { countText, formatDate, isoDayOfWeek } from '../format';
 
 /** The month a shift is counted in, 'YYYY-MM' (SSOT assigned_month; older results: its assigned day's) */
 export const shiftMonthKey = (sh: ShiftData): string =>
@@ -162,6 +162,21 @@ export const globalPayNote = (
     return `השכר בתקופה זו גלובלי. ${what} שילם לכל היותר על יום עבודה מלא${day}, ולכן על כל שעה שמעבר לכך נתבע מלוא ערך השעה ועוד התוספת, ולא התוספת בלבד.`;
   }
   return 'השכר בתקופה זו גלובלי. השכר החודשי שילם רק על השעות הרגילות, ולכן על כל שעה נוספת נתבע מלוא ערך השעה ועוד התוספת, ולא התוספת בלבד.';
+};
+
+/** A shift before the worker's 18th birthday (overtime SKILL §Under 18) */
+export const isYouthShift = (shift: ShiftData): boolean => (shift.threshold_reason || '').includes('under 18');
+
+/** Under 18: until when, how many shifts, and how their overtime is counted. Empty when there are none. */
+export const youthNote = (shifts: ShiftData[]): string => {
+  const young = shifts.filter(isYouthShift);
+  if (!young.length) return '';
+  const all = young.length === shifts.length;
+  const which = all
+    ? 'בכל המשמרות טרם מלאו לעובד 18 שנה.'
+    : `${countText(young.length, 'משמרת אחת', 'משמרות')} (עד ${formatDate(young.map(shiftDay).sort()[young.length - 1])}) נעשו לפני שמלאו לעובד 18 שנה.`;
+  const rule = 'השעות הנוספות נספרות מעל 8 שעות ביום, מעל 7 שעות בערב מנוחה או חג ומעל 40 שעות בשבוע, לפי חוק עבודת הנוער.';
+  return all ? `${which} ${rule}` : `${which} בהן ${rule} ביתר המשמרות חל הסף הרגיל.`;
 };
 
 /** Threshold reason with the eve's name: "ערב מנוחה – ערב יום כיפור" */
