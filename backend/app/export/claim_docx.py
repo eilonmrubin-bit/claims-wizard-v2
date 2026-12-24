@@ -1582,24 +1582,27 @@ class Builder(PeriodSections, FrameworkSections):
         no_base, base_paid = any(k[1] for k in all_ot), any(not k[1] for k in all_ot)
         # The entitlement in the user's wording (21.12.2026): "תוספת התשלום" underlined; where the
         # base was not paid either, "שכר הבסיס" is claimed and underlined too.
+        youth, adult = self._fw_youth_shifts()
+        extra = WC.extra_source(youth, adult)
         U = lambda t: "\u0001" + t + "\u0002"  # underlined (only) in the paragraph
         in_rest = f" (בין היתר גם בגין עבודה {self.rest_when(right=True)})" if rest else ""
         if no_base and base_paid:
             fact = f"{src} לא כלל כל תוספת עבור השעות הנוספות, ועבור חלק מהן {WC.NOT_PAID_TO} אף שכר הבסיס."
-            right = (f"{WC.ENTITLED} להפרשי שכר בשיעור {U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה{in_rest}"
+            right = (f"{WC.ENTITLED} להפרשי שכר בשיעור {U('תוספת התשלום')} {extra}{in_rest}"
                      f", ועבור השעות שלא שולם בעדן כל שכר – גם ל{U('שכר הבסיס')}")
         elif no_base:
             fact = f"{src} לא כלל כל תשלום עבור השעות הנוספות, אף לא שכר הבסיס."
-            right = (f"{WC.ENTITLED} ל{U('שכר הבסיס')} ול{U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה{in_rest}")
+            right = (f"{WC.ENTITLED} ל{U('שכר הבסיס')} ול{U('תוספת התשלום')} {extra}{in_rest}")
         else:
             # user's wording, 24.12.2026
             fact = f"{src} עבור השעות הנוספות כלל את שכר הבסיס בלבד, ללא תוספת השכר המחויבת בדין."
-            right = f"{WC.ENTITLED} להפרשי שכר בשיעור {U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה{in_rest}"
+            right = f"{WC.ENTITLED} להפרשי שכר בשיעור {U('תוספת התשלום')} {extra}{in_rest}"
         ot_unpaid = {k[1] for k in all_ot if k[0] == "ot"}
         if is_global and c.payslips != "received" and ot_unpaid == {True}:
             # the user's wording for a global wage without proper payslips (24.12.2026); hours of the
             # rest day inside the scope the wage paid for are not overtime, and do not change it
-            fact = WC.GLOBAL_NO_OVERTIME
+            # (section 5 applies only to a worker under חוק שעות עבודה ומנוחה, not under 18)
+            fact = WC.GLOBAL_NO_OVERTIME if adult or not youth else WC.GLOBAL_NO_OVERTIME_YOUTH
         items = [fact] if all_ot else []
         if any(k[0] == "regular" for k in kinds):
             items.append(WC.REGULAR_HOURS_UNPAID)
@@ -2870,7 +2873,7 @@ class Builder(PeriodSections, FrameworkSections):
             # the scope alone, without its division (user, 24.12.2026)
             return E(num(share * 100, 4) + "%")
 
-        lead = (f"{WF.SCOPE_LEAD} "
+        lead = (f"{WF.scope_lead(*self._fw_youth_shifts())} "
                 f"{E('כ-' + num(total) + ' שעות חודשיות')}, מתוכם {E('כ-' + num(regular) + ' שעות')} המזכות בשכר רגיל ")
         proto = next((b for b in area if b.tag == q("p") and ptext(b).strip().startswith(heads)))
         rpr = first_rpr(proto)

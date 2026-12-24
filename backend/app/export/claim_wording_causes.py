@@ -98,6 +98,9 @@ GLOBAL_NO_OVERTIME = fixed(
     "(בסיס + תוספת), וזאת בניגוד להוראות סעיף 5 לחוק הגנת השכר האוסר תשלום שכר כולל.",
     "הנתבעת, אשר שילמה לי שכר גלובלי, כמפורט לעיל, לא שילמה לי כל תשלום עבור השעות הנוספות "
     f"(בסיס + תוספת), וזאת, {ADVICE}, בניגוד להוראות סעיף 5 לחוק הגנת השכר האוסר תשלום שכר כולל.")
+GLOBAL_NO_OVERTIME_YOUTH = fixed(
+    "הנתבעת, אשר שילמה לתובע שכר גלובלי, כמפורט לעיל, לא שילמה לתובע כל תשלום עבור השעות הנוספות (בסיס + תוספת).",
+    "הנתבעת, אשר שילמה לי שכר גלובלי, כמפורט לעיל, לא שילמה לי כל תשלום עבור השעות הנוספות (בסיס + תוספת).")
 # whose rest the hours priced as rest fell in (layer 8, basis of the "hours" factor); a holiday is
 # named (24.12.2026): its hours are paid as the weekly rest day's
 REST_WHEN = {"holiday": "בחג", "weekly_holiday": "ביום המנוחה ובחג"}
@@ -356,3 +359,16 @@ PARTIAL_REPORT = fixed(
     "והן בקשר למספר הימים שביצע בפועל בשירותה.",
     f'{ADVICE}, דיווחה הנתבעת למשרד התמ"ת דיווח חלקי, הן באשר לשכר היסוד האמיתי שקיבלתי והן בקשר למספר '
     "הימים שעבדתי בפועל.")
+
+
+# The source of the extra pay for overtime. חוק שעות עבודה ומנוחה does not apply under 18 (§44 of the
+# youth law); there the rulings give a similar "שכר ראוי" (24.12.2026)
+EXTRA_BY_LAW = "המחויבת בחוק שעות עבודה ומנוחה"
+EXTRA_UNDER_18 = "שנקבעה בפסיקה כשכר ראוי לעובד שטרם מלאו לו 18 שנה, בשיעור דומה לקבוע בחוק שעות עבודה ומנוחה"
+EXTRA_BOTH = fixed(
+    f"{EXTRA_BY_LAW}, ועד שמלאו לתובע 18 שנה – בתוספת בשיעור דומה, שנקבעה בפסיקה כשכר ראוי",
+    f"{EXTRA_BY_LAW}, ועד שמלאו לי 18 שנה – בתוספת בשיעור דומה, שנקבעה בפסיקה כשכר ראוי")
+
+
+def extra_source(youth: bool, adult: bool) -> str:
+    return EXTRA_BY_LAW if not youth else EXTRA_BOTH if adult else EXTRA_UNDER_18
