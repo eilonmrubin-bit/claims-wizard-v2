@@ -30,6 +30,9 @@ class PensionMonthData:
     eligible_fraction: Decimal = Decimal("1")
     first_months_share: Decimal = Decimal("0")
     wage_ceiling: Decimal | None = None  # general order: the average wage, when it capped the insured wage
+    # the employed part of that month, and its calendar days (user, 24.12.2026): the ceiling × the part
+    wage_ceiling_share: Decimal = Decimal("1")
+    wage_ceiling_days: int = 0
     month_value: Decimal = Decimal("0")  # base_value + the additions (both already × eligible_fraction)
 
 

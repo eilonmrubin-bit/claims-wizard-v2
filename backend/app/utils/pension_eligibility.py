@@ -16,6 +16,7 @@ The same fraction applies to the employer's severance contributions (severance/S
 
 from __future__ import annotations
 
+import calendar
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
@@ -81,6 +82,14 @@ def _add_months(d: date, months: int) -> date:
 
 
 @dataclass
+class WageCap:
+    """The ceiling that capped a month: the full month's, the month's employed part, its days."""
+    ceiling: Decimal
+    share: Decimal
+    days: int
+
+
+@dataclass
 class PensionEligibility:
     industry: str = "general"
     insured_at_start: bool = False
@@ -101,12 +110,30 @@ class PensionEligibility:
     # general-order industries: the insured wage is capped at the average wage
     wage_ceiling_applies: bool = False
     ceiling_multiplier: Decimal = Decimal("1")
+    employed: list[tuple[date, date]] = field(default_factory=list)  # the employment periods
 
     def wage_ceiling(self, month: tuple[int, int]) -> Decimal | None:
         if not self.wage_ceiling_applies:
             return None
         avg = average_wage(date(month[0], month[1], 1))
         return avg * self.ceiling_multiplier if avg is not None else None
+
+    def employed_days(self, month: tuple[int, int]) -> tuple[int, int]:
+        """The calendar days of a month inside the employment periods, and the month's days."""
+        n = calendar.monthrange(month[0], month[1])[1]
+        first, last = date(month[0], month[1], 1), date(month[0], month[1], n)
+        days = sum((min(e, last) - max(s, first)).days + 1 for s, e in self.employed if s <= last and e >= first)
+        return min(days, n), n
+
+    def cap(self, month: tuple[int, int], insured: Decimal) -> WageCap | None:
+        """The ceiling, when a month's wage (× job scope) is above it; None when it is not. A month
+        employed in part has the same part of the ceiling (user, 24.12.2026)."""
+        ceiling = self.wage_ceiling(month)
+        if ceiling is None:
+            return None
+        days, n = self.employed_days(month)
+        share = Decimal(days) / Decimal(n) if days else Decimal("1")
+        return WageCap(ceiling, share, days) if insured > ceiling * share else None
 
     def fraction(self, month: tuple[int, int]) -> Decimal:
         return self.fraction_by_month.get(month, Decimal("1"))
@@ -132,6 +159,7 @@ def compute_pension_eligibility(
         return el
     start = periods[0].start
     el.employment_start = start
+    el.employed = [(p.start, p.end) for p in periods]
 
     day_one = industry in DAY_ONE_INDUSTRIES
     if not day_one and not insured_at_start:

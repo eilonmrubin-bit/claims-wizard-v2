@@ -19,7 +19,7 @@ from app.main import app
 from app.modules.vacation_weeks import _week_work_days
 from app.ssot import WorkPattern
 from tests.compare_exports import _paras
-from tests.qa_cases import REGRESSION_CASES
+from tests.qa_cases import REGRESSION_CASES, _period_case
 
 client = TestClient(app)
 CASES = {c["case_metadata"]["case_name"]: c for c in REGRESSION_CASES}
@@ -141,3 +141,32 @@ def test_the_gross_up_base_by_what_was_paid(ot, has, lacks):
     text = base_text(ot)
     assert has in text and lacks not in text
     assert (", אינן" in text) == any(ot)  # the comma closes the added clause only
+
+
+# ---- the construction wage orders: the claim period decides which one is stated (user, 24.12.2026) ----
+
+@pytest.mark.parametrize("start, end, old, new", [("2022-01-01", "2025-03-31", True, False),
+                                                  ("2022-01-01", "2025-04-01", True, True),
+                                                  ("2025-04-01", "2026-06-30", False, True)])
+def test_the_construction_wage_order_by_the_claim_period(start, end, old, new):
+    r = client.post("/calculate", json=_period_case(start, end, industry="construction", wage=5000))
+    text = "\n".join(_paras(build_claim_docx_checked(r.json()["ssot"])[0]))
+    assert ("כל 3 שנות ותק בענף, עד דרגה 3" in text) is old
+    assert ("סעיפים 8–10 ו-16 לצו ההרחבה מ-2025" in text) is new
+    assert ("עד ליום 31.03.2025 לא יפחת" in text) is (old and new)
+    orders = {(True, False): "צו ההרחבה לשנת 2015", (True, True): "צווי ההרחבה לשנת 2015 ולשנת 2025",
+              (False, True): "צו ההרחבה לשנת 2025"}[old, new]
+    assert f"בהתאם להוראות {orders}, וכדלהלן" in text
+
+
+@pytest.mark.parametrize("permit, said", [(None, False), ("without", False), ("bought", False), ("with", True)])
+def test_the_permit_is_named_only_when_there_was_one(permit, said):
+    case = _period_case("2021-01-01", "2024-06-30", industry="construction")
+    case["claim_document"]["work_permit"] = permit
+    s = client.post("/calculate", json=case).json()["ssot"]
+    claim = "\n".join(_paras(build_claim_docx_checked(s)[0]))
+    aff = "\n".join(_paras(build_affidavit_docx_checked(
+        s, parse_options({"document": "main", "language": "arabic"}, s, {}))[0]))
+    for text in (claim, aff):
+        assert "שנים בענף הבנייה" in text
+        assert ('עפ"י אישור מדור מת"ש שברשות האוכלוסין' in text) is said and 'אישור התמ"ת' not in text

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
-from app.export import claim_layer8 as L8
+from app.export import claim_layer8 as L8, claim_paid as CP
 from app.export import claim_wording_causes as WC
 from app.export.claim_periods import money, num
 
@@ -30,7 +30,7 @@ class AllowanceSections:
             rates = ", ו".join(f"בסך {money(float(t['amount']))} ₪ לכל שעת עבודה החל מהשנה "
                                f"{ordinal.get(int(t['from_year']), str(t['from_year']))} {WC.TO_HIS_WORK}" for t in tiers)
             src = cfg.get("claim_source", "צו ההרחבה")
-            lines.append(self.item(WC.by_order(src, f"לתוספת ותק {rates}", "תוספת ותק")))
+            lines.append(self.item(WC.by_order(src, f"לתוספת ותק {rates}", CP.unpaid_name(c, "seniority_bonus", "תוספת ותק"))))
             lines += [self.calc_line(f"כ-{num(L8.value(ln, 'hours'))} שעות * {money(L8.value(ln, 'value'))} ₪"
                                      f" = {money(L8.amount(ln))} ₪") for ln in L8.lines(rp, "hours")]
         else:
@@ -52,7 +52,7 @@ class AllowanceSections:
                         + ", וזאת מעבר לשכר המינימום")
             else:
                 rule = ""
-            lines.append(self.item(WC.by_order(src, "לתוספת ותק" + (f" {rule}" if rule else ""), "תוספת ותק")))
+            lines.append(self.item(WC.by_order(src, "לתוספת ותק" + (f" {rule}" if rule else ""), CP.unpaid_name(c, "seniority_bonus", "תוספת ותק"))))
             lines += [self.calc_line(f"{L8.day(ln['start']).year}: {money(L8.amount(ln))} ₪") for ln in L8.lines(rp, "years")]
         lines += self.totals("seniority_bonus", suffix=" בתוספת ריבית והצמדה כדין.")
         return lines
@@ -86,7 +86,7 @@ class AllowanceSections:
             if "monthly_wage" in bases:
                 rule.append(WC.HALF_MONTHLY_WAGE)
         noun = {"annual_grant": "למענק שנתי", "meal_money": "לדמי כלכלה", "family_allowance": "לתוספת משפחה"}[rid]
-        lines.append(self.item(WC.by_order(src, f"{noun} {' ובתקופת השכר החודשי '.join(rule)}", name)))
+        lines.append(self.item(WC.by_order(src, f"{noun} {' ובתקופת השכר החודשי '.join(rule)}", CP.unpaid_name(c, rid, name))))
         for ln in L8.lines(L8.right(c.s, rid), "years"):
             yy = L8.day(ln["start"]).year
             if ln["key"] == "work_days":

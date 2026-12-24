@@ -167,7 +167,7 @@ def apply(b) -> None:
         t = cd.ptext(p).strip()
         if t.startswith(("הפרשות לפיצויים", "פיצויי פיטור", "חלף הפרשות לפנסיה", "הפרשות לפנסיה", "הפרשה לקרן פנסיה", "פנסיה")) and len(t) < 40:
             order_rule = pension_rule if "פנסיה" in t else severance_rule
-        if t.startswith("כאמור לעיל, לא שילמ"):
+        if t.startswith("כאמור לעיל, לא שיל"):  # שילמה, שילמו, שילם
             refs.put(p, "כאמור לעיל", "כמפורט בסעיף ", unpaid, " לעיל")
         elif t.startswith("כמפורט לעיל, ") and ("פוטר" in t[:40] or "התפטר" in t[:40] or "הפסיק" in t[:40]):
             refs.put(p, "כמפורט לעיל", "כמפורט בסעיף ", stop, " לעיל")

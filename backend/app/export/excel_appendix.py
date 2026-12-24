@@ -247,17 +247,23 @@ def palestinian(ssot: dict) -> bool:
     return pd.get("worker_status") == "palestinian" or pd.get("residency") == "area"
 
 
+def mtsh_reports(ssot: dict) -> bool:
+    """מדור מת"ש holds reports of the defendant's contributions: not for a worker without a permit or
+    with a bought one (registered to someone else), nor for an Israeli resident."""
+    pd = (ssot.get("input") or {}).get("personal_details") or {}
+    return _claim_doc(ssot).get("work_permit") not in ("without", "bought") and pd.get("residency") != "resident"
+
+
 def mtsh_cited(ssot: dict, rid: str) -> bool:
     """The severance / pension cause cites the מת"ש annual earnings report: the defendant paid
     part (a deduction), or real payslips with the defendant's reports (pension: a Palestinian
     worker, whose fund is kept at מדור מת"ש)."""
     pr = next((x for x in ssot.get("claim_summary", {}).get("per_right") or [] if x["right_id"] == rid), None)
-    if not pr or not pr.get("show") or float(pr.get("after_deductions") or 0) <= 0:
+    if not pr or not pr.get("show") or float(pr.get("after_deductions") or 0) <= 0 or not mtsh_reports(ssot):
         return False
     if float(pr.get("deduction_amount") or 0) > 0.005:
         return True
-    reports = _claim_doc(ssot).get("work_permit") not in ("without", "bought")
-    return real_payslips(ssot) and reports and (rid == "severance" or palestinian(ssot))
+    return real_payslips(ssot) and (rid == "severance" or palestinian(ssot))
 
 
 def appendix_letters(ssot: dict) -> dict[str, str]:

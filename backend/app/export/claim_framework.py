@@ -108,8 +108,10 @@ class FrameworkSections:
         c = self.c
         laws = []
         if c.claimed("overtime"):
-            laws.append(name("law.hours"))
-            if self._fw_youth_shifts()[0]:
+            youth, adult = self._fw_youth_shifts()
+            if adult or not youth:  # does not apply under 18 (§44 of the youth law)
+                laws.append(name("law.hours"))
+            if youth:
                 laws.append(name("law.youth"))
         if c.claimed("vacation"):
             laws.append(name("law.vacation"))
@@ -153,8 +155,9 @@ class FrameworkSections:
                     out.append(claim_text("overtime.youth_night.halls"))
             if rest:
                 holiday = " או בחג" if "חג" in self.rest_when() else ""
-                out.append(claim_text("overtime.rest", holiday=holiday, rest_overtime=claim_text(
-                    "overtime.rest_overtime", holiday=holiday) if rest_ot else ""))
+                out.append(claim_text("overtime.rest" if adult or not youth else "overtime.rest_youth",
+                                      holiday=holiday, rest_overtime=claim_text(
+                                          "overtime.rest_overtime", holiday=holiday) if rest_ot else ""))
         # 3. severance
         if c.claimed("severance"):
             # resigned / work stopped otherwise: no severance under the law, the order's
@@ -443,12 +446,12 @@ class FrameworkSections:
             parts.append(claim_text("min_wage.hourly", values=vals))
         if any(g["source"] == "youth" for g in (self.c.s.get("presentation") or {}).get("minimum_wages") or []):
             parts.append(claim_text("min_wage.youth"))
-        if ind == "construction" and start and start >= date(2025, 4, 1):
-            parts.append(claim_text("min_wage.construction_from_2025"))
-        elif ind == "construction":
-            in_2025 = end and end >= date(2025, 4, 1)
-            parts.append(claim_text("min_wage.construction",
-                                    order_2025=claim_text("min_wage.construction_2025") if in_2025 else ""))
+        if ind == "construction":
+            # the order of 2025 replaced the wage tables on 1.4.2025 (construction-tariff SKILL): a claim
+            # period on both sides of that day states both rules, each with its dates
+            new = date(2025, 4, 1)
+            key = "_from_2025" if start and start >= new else "_both" if end and end >= new else ""
+            parts.append(claim_text("min_wage.construction" + key))
         elif ind == "cleaning":
             parts.append(claim_text("min_wage.cleaning"))
         return " ".join(parts)

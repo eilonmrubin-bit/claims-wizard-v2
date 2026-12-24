@@ -27,3 +27,16 @@ def test_day_of_a_monthly_wage(name, days, kw):
         assert not re.search(r"לפי ממוצע של כ-", text)
         if full in (8.0, 8.4) and len(set(days)) > 1:
             assert f"על בסיס יום עבודה מלא בן {full:g} שעות" in text or name.endswith("absence deduction")
+
+
+def test_day_of_a_minors_monthly_wage():
+    """173 hours a month = 40 a week, so a day is 8 hours in a 5-day week too; 8.4 from the 18th birthday."""
+    case = _monthly_day_case("minor", (9,) * 5, wage=7000)
+    case["personal_details"].update(birth_date="2005-07-01", birth_year=2005)
+    ssot = client.post("/calculate", json=case).json()["ssot"]
+    for rec in ssot["period_month_records"]:
+        minor = tuple(rec["month"]) < (2023, 7)
+        assert rec["salary_day_hours"] == pytest.approx(8 if minor else 8.4)
+        assert rec["salary_daily"] == pytest.approx(7000 / (173 if minor else 182) * (8 if minor else 8.4))
+    for path, body in (("claim", {}), ("affidavit", {"options": {"language": "arabic"}})):
+        assert client.post(f"/export/{path}", json={"ssot": ssot, **body}).status_code == 200

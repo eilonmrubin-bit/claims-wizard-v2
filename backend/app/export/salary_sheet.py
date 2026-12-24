@@ -27,6 +27,7 @@ def month_hours(r: dict) -> float:
 
 
 # A minor's monthly wage divided by 173 hours (salary_hours_basis "monthly_youth", ssot SKILL)
+YOUTH_DAY = "יום עבודה מלא של עובד שטרם מלאו לו 18 שנה הוא 8 שעות"
 YOUTH_MONTH = "משרה מלאה של עובד שטרם מלאו לו 18 שנה היא 40 שעות בשבוע, שהן 173 שעות בחודש"
 
 MONTHS_HE = ["", "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר",
@@ -154,6 +155,12 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
                          f"הימים בפועל: {_hrs(unit_hours)} שעות ביום." if typ == "daily" else
                          "השכר מחולק ביום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות) חלקי מספר המשמרות "
                          f"ביום: {_hrs(unit_hours)} שעות במשמרת.")
+        elif basis == "full_day_youth":
+            steps.append(f"{YOUTH_DAY}, ולכן השכר מחולק ב-{_hrs(unit_hours)} שעות {what}." if typ == "daily" else
+                         f"{YOUTH_DAY}. השכר מחולק בו חלקי מספר המשמרות ביום: {_hrs(unit_hours)} שעות {what}.")
+        elif basis == "full_day_youth_18":
+            steps.append(f"{YOUTH_DAY}. בחודש זה מלאו לתובע 18 שנה, ולכן השכר מחולק לפי ימים, "
+                         f"ב-{_hrs(unit_hours)} שעות {what}.")
         elif basis == "longest_day":
             steps.append("אף יום בשבוע אינו מגיע ליום עבודה מלא, ולכן השכר מחולק באורך היום הארוך ביותר "
                          f"בשבוע העבודה: {_hrs(unit_hours)} שעות {what}.")

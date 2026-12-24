@@ -137,10 +137,9 @@ def compute_pension(
             continue
         # the entitled share of the month at the table rate, its first-months part at the lower rate (before 2017)
         insured = salary * job_scope
-        ceiling = eligibility.wage_ceiling(m) if eligibility else None
-        capped = ceiling is not None and insured > ceiling
-        if capped:
-            insured = ceiling  # general order: up to the average wage in the economy
+        cap = eligibility.cap(m, insured) if eligibility is not None else None
+        if cap:
+            insured = cap.ceiling * cap.share  # general order: up to the average wage in the economy
         base_value = insured * (rate * (frac - low) + first_months_rate(m) * low)
         md = PensionMonthData(
             month=m,
@@ -151,7 +150,9 @@ def compute_pension(
             base_value=base_value,
             eligible_fraction=frac,
             first_months_share=low,
-            wage_ceiling=ceiling if capped else None,
+            wage_ceiling=cap.ceiling if cap else None,
+            wage_ceiling_share=cap.share if cap else Decimal("1"),
+            wage_ceiling_days=cap.days if cap else 0,
         )
         if industry == "cleaning":
             add = CLEANING_PENSION_ADDITIONS

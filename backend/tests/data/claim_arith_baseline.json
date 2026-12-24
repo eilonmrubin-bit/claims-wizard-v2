@@ -70,6 +70,7 @@
   "Builder.vacation_line": 1,
   "Builder.wage_basis": 5,
   "Ctx.__init__": 3,
+  "Ctx.ceiling_note": 1,
   "Ctx.total": 1,
   "Ctx.worked_months": 3,
   "Doc.insert_after": 1,
@@ -149,6 +150,7 @@
   "_gross_paid": 1,
   "_values": 3
  },
+ "claim_paid.py": {},
  "claim_periods.py": {
   "<module>": 2,
   "Timeline._scopes": 1,
@@ -185,6 +187,7 @@
   "segments.monthly": 1,
   "shares": 7
  },
+ "claim_style.py": {},
  "claim_travel.py": {
   "TravelExplainer._lodging_formula": 3,
   "TravelExplainer._single": 2,
@@ -276,7 +279,7 @@
   "sheet_holidays": 16,
   "sheet_meal": 7,
   "sheet_overtime": 12,
-  "sheet_pension": 7,
+  "sheet_pension": 8,
   "sheet_pension.amount_formula": 1,
   "sheet_recreation": 13,
   "sheet_salary_completion": 6,
@@ -286,6 +289,7 @@
   "sheet_training_fund": 5,
   "sheet_travel": 10
  },
+ "rights_ceiling.py": {},
  "rights_seniority.py": {
   "SeniorityTable.ref": 1
  },

@@ -52,7 +52,7 @@ def pension_lines(pn: PensionResult, share: MonthShare, inp: SSOTInput) -> Right
     def insured(m) -> tuple[Decimal, Decimal]:
         # the general order caps the insured wage at the average wage (17.12.2026)
         if m.wage_ceiling is not None:
-            return m.wage_ceiling, Decimal(1)
+            return m.wage_ceiling, m.wage_ceiling_share
         return m.salary_monthly, m.job_scope
 
     items: list[tuple[date, Decimal, Decimal]] = []
@@ -101,7 +101,7 @@ def _insured(x) -> tuple[Decimal, Decimal]:
     """(wage, job scope) of a severance month row: capped at the average wage when the general order
     capped it, as in the pension lines, so that the months of a line stay the months worked."""
     if x.wage_ceiling is not None:
-        return x.wage_ceiling, Decimal(1)
+        return x.wage_ceiling, x.wage_ceiling_share
     return x.salary_used, x.job_scope
 
 

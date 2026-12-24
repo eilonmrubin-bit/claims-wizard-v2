@@ -55,7 +55,7 @@ class CauseSentences:
         p = self.para_in(body, "פעילות הנתבעת נעשתה על פי לוח החגים")
         if p is None:
             return
-        self._set_text(p, WC.HOLIDAYS_BASIS)
+        self._set_text(p, WC.HOLIDAYS_BASIS if self.no_contract() else WC.HOLIDAYS_BASIS_ONLY)
         extra = []
         cut = self.holidays_cut()
         if cut:
