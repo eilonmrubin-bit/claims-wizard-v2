@@ -30,7 +30,8 @@ class PeriodMonthRecord:
     # the gross that leaves it after that tax year's deductions, gross ÷ net, and the
     # deductions (tax_year, income_tax, tax_before_credits, credit_points,
     # credit_point_value, pension_credit, national_insurance, ni_threshold,
-    # ni_reduced_rate, ni_full_rate, employee_pension, employee_pension_rate, residency)
+    # ni_reduced_rate, ni_full_rate, employee_pension, employee_pension_rate, residency,
+    # ni_minor: a resident under 18, no national insurance and no health tax)
     net_monthly_basis: Decimal | None = None
     gross_monthly_basis: Decimal | None = None
     net_to_gross_ratio: Decimal | None = None

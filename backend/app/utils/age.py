@@ -21,3 +21,8 @@ def date_of_age(birthday: date | None, age: int) -> date | None:
         return birthday.replace(year=birthday.year + age)
     except ValueError:
         return date(birthday.year + age, 3, 1)
+
+
+def under_18(birthday: date | None, day: date) -> bool:
+    """Not yet 18 on the day; from the 18th birthday (that day included), or with no birthday, False."""
+    return birthday is not None and day < date_of_age(birthday, 18)

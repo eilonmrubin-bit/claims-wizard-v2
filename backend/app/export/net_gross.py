@@ -47,6 +47,7 @@ class GrossUpRow:
     gross_month: float
     ratio: float
     residency: str
+    ni_minor: bool        # a resident under 18: no national insurance and no health tax
     weekly_hours: float
     avg_day_hours: float
     avg_shift_hours: float
@@ -115,6 +116,7 @@ def gross_up_rows(ssot: dict, keep_expired: bool = False) -> list[GrossUpRow]:
             ni_full_rate=_f(g.get("ni_full_rate")), employee_pension=_f(g.get("employee_pension")),
             employee_pension_rate=_f(g.get("employee_pension_rate")), gross_month=_f(it.get("gross_month")),
             ratio=_f(it.get("ratio")), residency=str(it.get("residency") or "non_resident"),
+            ni_minor=bool(g.get("ni_minor")),
             weekly_hours=_f(g.get("weekly_hours")), avg_day_hours=_f(g.get("avg_day_hours")),
             avg_shift_hours=_f(g.get("avg_shift_hours")), months=[ym(m) for m in it.get("months") or []],
             gross_amount=_f(it.get("gross_amount")), total_deductions=_f(it.get("total_deductions")),
@@ -199,11 +201,12 @@ def rate_tables(rows: list[GrossUpRow]) -> list[RateTable]:
     for key, rs in groups.items():
         top = max(rs, key=lambda r: r.gross_month)
         th = top.ni_threshold
+        by_th = not top.ni_minor   # nothing is deducted under 18, so the threshold splits no band
         brackets = [(float(b["low"]) / 12, None if b.get("high") is None else float(b["high"]) / 12, float(b["rate"]))
                     for b in top.brackets]
         end = brackets[-1][1]
         points = sorted({0.0, *(lo for lo, _, _ in brackets), *(hi for _, hi, _ in brackets if hi is not None)}
-                        | ({th} if end is None or th < end else set()))
+                        | ({th} if by_th and (end is None or th < end) else set()))
         if end is not None:
             points = [p for p in points if p <= end]
         edges = list(zip(points, points[1:] + ([None] if end is None else [])))
