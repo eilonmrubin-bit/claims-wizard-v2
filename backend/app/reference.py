@@ -60,6 +60,13 @@ def _load_settings() -> dict[str, Any]:
         return json.load(f)
 
 
+def holiday_dates(from_year: int, to_year: int) -> list[dict[str, Any]]:
+    """The 9 paid holidays of each year: id and ISO date."""
+    data = get_static_data()
+    return [{"holiday_id": h.holiday_id, "date": h.gregorian_date.isoformat()}
+            for y in range(from_year, to_year + 1) for h in data.get_holiday_dates(y)]
+
+
 def build_reference() -> dict[str, Any]:
     raw = _load_settings()
     static = get_static_data()

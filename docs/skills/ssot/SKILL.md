@@ -156,6 +156,10 @@ SSOT.input {
   is_cleaning_supervisor: boolean        // ניקיון: אחראי ניקיון (שכר מינימום ענפי גבוה יותר, cleaning-minimum-wage). ברירת מחדל false
   filing_date: date?                     // תאריך הגשת תביעה. לא הוזן → תאריך ביצוע החישוב (limitation/SKILL.md)
   worked_on_holidays: boolean            // העובד עבד בחגים שחלו בימי עבודה לפי הדפוס (ברירת מחדל false מ-12.12.2026, holidays/SKILL.md)
+  worked_holidays: List<holiday_id>?     // החגים שעבד בהם. null = הכול או כלום לפי worked_on_holidays (המשתמש, 24.12.2026, holidays/SKILL.md §Which Holidays)
+  worked_holiday_exceptions: List<{      // חג בשנה קלנדרית אחת ששונה מהרשימה. חל רק כשיש רשימה
+    year: integer, holiday_id: string, worked: boolean
+  }>
   holiday_eve_work: "as_eve_of_rest" | "regular" | "none"  // עבודה בערב חג: כמו ביום שישי (ברירת מחדל) / לפי הדפוס / לא עבד (holidays/SKILL.md)
 
   // ═══ קלט ותק ═══

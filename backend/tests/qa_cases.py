@@ -491,4 +491,10 @@ REGRESSION_CASES: list[dict] = [
                          (("22:00", "07:00"), ("02:15", "02:45")), (("00:30", "10:00"), ("05:00", "05:30")))),
     *(_night_break_case(("19:00", "07:00"), ("00:45", "01:15"), wage=9000, industry=ind,
                         name=f"break after midnight, {ind}") for ind in ("construction", "cleaning", "halls")),
+    # worked on some of the holidays, one of them in one year only (user, 24.12.2026)
+    *[_period_case("2021-06-01", "2024-08-31", birth_year=1985, industry=ind, wage=wage, wage_type=kind,
+                   name=f"some holidays worked, {ind} {kind}", worked_holidays=["pesach", "yom_haatzmaut"],
+                   worked_holiday_exceptions=[{"year": 2023, "holiday_id": "pesach", "worked": False},
+                                              {"year": 2024, "holiday_id": "shavuot", "worked": True}])
+      for ind, wage, kind in (("general", 40, "hourly"), ("construction", 400, "daily"), ("garages", 9000, "monthly"))],
 ]

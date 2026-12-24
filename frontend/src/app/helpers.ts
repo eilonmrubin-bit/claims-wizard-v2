@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import { SALARY_PLAUSIBLE_RANGE } from './constants';
-import type { NetToGrossMethod, SSOTInput, SalaryTier, TimeRange, PerDayShifts, ShiftEntry } from '../types';
+import { holidayWorkFromList } from './holidayWork';
+import type { HolidayId, NetToGrossMethod, SSOTInput, SalaryTier, TimeRange, PerDayShifts, ShiftEntry } from '../types';
 
 // Helper: generate unique ID
 export const generateId = (): string => {
@@ -241,6 +242,7 @@ export const getEndOfCurrentMonth = (): string => {
 export interface NewClientDefaults {
   netToGross: NetToGrossMethod;
   noticeLaw: number;
+  workedHolidays: HolidayId[];
 }
 
 // Initial empty data (with the new-client defaults when given; without them for filling an old file)
@@ -271,7 +273,10 @@ export const createEmptyInput = (defaults?: NewClientDefaults): SSOTInput => ({
   training_fund_tiers: [],
   travel_distance_km: null,
   lodging_input: null,
-  ...(defaults ? { claim_document: { manual_items: { notice_law: defaults.noticeLaw } } } : {}),
+  ...(defaults ? {
+    ...holidayWorkFromList(defaults.workedHolidays),
+    claim_document: { manual_items: { notice_law: defaults.noticeLaw } },
+  } : {}),
 });
 
 // Format months as "X שנים ו-Y חודשים"
