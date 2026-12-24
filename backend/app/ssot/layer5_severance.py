@@ -42,6 +42,9 @@ class SeveranceMonthlyDetail:
     # required contributions, general order: the average wage, when it capped the insured wage
     # (as PensionMonthData.wage_ceiling)
     wage_ceiling: Decimal | None = None
+    # the employed part of that month, and its calendar days (user, 24.12.2026): the ceiling × the part
+    wage_ceiling_share: Decimal = Decimal("1")
+    wage_ceiling_days: int = 0
     amount: Decimal = Decimal("0")
 
 

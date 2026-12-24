@@ -763,11 +763,14 @@ class Ctx:
                 return d(w.get("effective_window_start"))
         return None
 
-    def wage_ceilings(self) -> set[float]:
-        """The average wages that capped the insured wage of a month (general pension order)."""
+    def ceiling_note(self, wage: float, months: list) -> str:
+        """Beside a base line whose wage is the average wage that capped its months (general order)."""
+        want = {tuple(m) for m in months}
         sv, pn = self.rr.get("severance") or {}, self.rr.get("pension") or {}
         rows = [*(pn.get("months") or []), *((sv.get("required_contributions") or {}).get("base_monthly_detail") or [])]
-        return {float(m["wage_ceiling"]) for m in rows if m.get("wage_ceiling") is not None}
+        capped = [m for m in rows if m.get("wage_ceiling") is not None and tuple(m["month"]) in want
+                  and abs(float(m["wage_ceiling"]) - wage) < 0.005]
+        return WC.ceiling_note(capped) if capped else ""
 
     def barred(self, type_id: str = "general") -> bool:
         """Part of the employment is time-barred for this limitation type."""
@@ -934,10 +937,9 @@ class Builder(PeriodSections, FrameworkSections):
                 out.append(line)
         # the user's wording (hand edit of a real claim, 21.12.2026)
         out.append(self.item(WC.total_base(self.c.barred(), for_cause)))
-        for (sal, scope, w, b, *_) in rows:
+        for (sal, scope, w, b, ms, _) in rows:
             line = f"{self.months_txt(w)} * {money(sal)} ₪ * {self.scope_txt(scope)} = {money(b)} ₪"
-            if any(abs(sal - x) < 0.005 for x in self.c.wage_ceilings()):
-                line += f" ({WC.AVERAGE_WAGE_CEILING})"
+            line += self.c.ceiling_note(sal, ms)
             if len(rows) == 1 and ref:
                 line += f" ({ref})"
             out.append(self.calc_line(line))
@@ -1815,8 +1817,9 @@ class Builder(PeriodSections, FrameworkSections):
         for k, (w, b, sal, scope, ms, ex) in enumerate(rows):
             note = " (לאחר ניכוי תקופת ההתיישנות)" if k == 0 and cut else ""
             # the month's salary with its hours × hourly wage, and the job scope (user, 17.12.2026)
-            wage = f"{money(sal)} ₪{self.wage_basis(ex, 'monthly', ms)} * {self.scope_txt(scope)}"
-            alt.append(roman(f"{num(w, 4)} חוד'{note} * {wage} = {money(b)} ₪."))
+            capped = self.c.ceiling_note(sal, ms)
+            wage = f"{money(sal)} ₪{'' if capped else self.wage_basis(ex, 'monthly', ms)} * {self.scope_txt(scope)}"
+            alt.append(roman(f"{num(w, 4)} חוד'{note} * {wage} = {money(b)} ₪{capped}."))
         # the total as a roman line of its own, then "משכך" as a lettered item (user, 21.12.2026)
         alt.append(roman(f'סה"כ: {money(total)} ₪.'))
         alt.append(clone_para(p_years, [(f"{WC.ENTITLED} להשלמת הפרשות לפיצויי פיטורים כדלהלן:", rpr)]))

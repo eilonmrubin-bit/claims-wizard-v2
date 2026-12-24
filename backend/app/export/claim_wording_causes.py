@@ -7,6 +7,8 @@ here. The affidavit side: "כאמור לעיל" → "כמפורט לעיל", an 
 
 from __future__ import annotations
 
+from calendar import monthrange
+
 from .claim_voice import ADVICE, fixed, say
 
 ENTITLED = fixed("משכך, זכאי התובע", f"משכך, ו{ADVICE}, אני זכאי")
@@ -36,6 +38,24 @@ def monthly_base(hourly: bool) -> str:
 
 
 AVERAGE_WAGE_CEILING = "השכר הממוצע במשק, תקרת ההפרשה לפי צו ההרחבה"
+
+
+def ceiling_parts(capped: list[dict]) -> str:
+    """The months employed in part whose ceiling is the same part (user, 24.12.2026: with the
+    detail): "חודש 10.2023 – 7 ימים מתוך 31". "" when every capped month is a whole one."""
+    out = []
+    for it in capped:
+        y, m = (int(x) for x in it["month"])
+        days, n = it.get("wage_ceiling_days") or 0, monthrange(y, m)[1]
+        text = f"חודש {m:02d}.{y} – {'יום אחד' if days == 1 else f'{days} ימים'} מתוך {n}"
+        if 0 < days < n and text not in out:
+            out.append(text)
+    return ", ".join(out)
+
+
+def ceiling_note(capped: list[dict]) -> str:
+    parts = ceiling_parts(capped)
+    return f" ({AVERAGE_WAGE_CEILING}" + (f"; בחודש עבודה חלקי התקרה יחסית: {parts}" if parts else "") + ")"
 
 
 def total_base(barred: bool, for_cause: bool = False) -> str:
