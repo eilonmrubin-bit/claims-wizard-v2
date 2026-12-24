@@ -66,6 +66,15 @@ OT_NOT_PAID = {
 }
 
 
+def global_wage(tier: dict) -> bool:
+    """A global wage, as the calculation reads the tier (salary-conversion SKILL, "Global pay"): a
+    monthly wage unless it was turned off, a daily or per-shift wage only when marked. The mark means
+    nothing on an hourly wage (it can stay there from a wage type chosen before)."""
+    if tier.get("type") == "monthly":
+        return tier.get("is_global") is not False
+    return tier.get("type") in ("daily", "per_shift") and bool(tier.get("is_global"))
+
+
 def routine_overtime(many: bool, average: str, kind: str, by_rate: bool) -> str:
     """The overtime sentence in the user's words (24.12.2026): the hours a month in brackets, always
     "כ-X" and never "בממוצע"; by_rate: the hours at each rate follow as items. "רבות" above 5

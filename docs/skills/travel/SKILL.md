@@ -362,23 +362,14 @@ The claim's travel cause explains how the days were counted (export/claim_travel
 months are grouped into segments: consecutive months with the same pattern (daily = every travel
 day is a commute; or one lodging period) and the same rate.
 
-- One segment, daily from home: "בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך 22.60 ₪ לכל
-  יום עבודה. בתקופת התביעה (22 חודשים) עבד התובע 6 ימים בשבוע, ובסה"כ 559 ימי עבודה (כ-25.4 ימים
-  בחודש בממוצע), וסה"כ:" + "559 ימים * 22.60 ₪ = ...". Days a week only when every work pattern is a
-  plain week with the same number of days. Same days in every full month → "(24 ימים בכל חודש)".
-  No "בניכוי ימי חג" (user: sounds like slop).
-- One segment, monthly / weekly visits: "... בסך 22.60 ₪ ליום נסיעה, בעד 4 ימי נסיעה בחודש (יציאה
-  לביתו וחזרה לאתר, פעמיים בחודש), וסה"כ:" + "4 ימי נסיעה * 22 חודשים = 88 ימים * 22.60 ₪ = ...".
-  Weekly: "2 ימי נסיעה בשבוע ... * 96 שבועות".
-- One segment, a visit every several weeks (cycle_weeks > 1), or visits that do not fit the
-  per-month / per-week product: "התובע הולן באתרי הנתבעת ויצא לביתו אחת ל-9 שבועות עבודה (כחודשיים),
-  ובמשך 22 חודשי תקופת התביעה – 11 יציאות. בהתאם לצו ההרחבה זכאי התובע להחזר הוצאות נסיעה בסך
-  22.60 ₪ בעד יום הנסיעה לאתר ויום החזרה לביתו, וסה"כ:" + "11 יציאות * 2 ימי נסיעה = 22 ימים * ...".
-- Commute days inside a lodging segment: the visits line, then "ובנוסף, 5 ימי עבודה שבהם לא לן התובע
-  באתר ונסע מביתו, וסה"כ:" + "88 ימים + 5 ימים = 93 ימים * 22.60 ₪ = ...".
-- Several segments: the entitlement sentence, then one line each: "מיום X ועד יום Y (הולן באתר, יצא
-  לביתו פעמיים בחודש): 4 ימי נסיעה * 12 חודשים = 48 ימים * 22.60 ₪ = ..." / "(נסע מביתו מדי יום,
-  כ-25 ימי עבודה בחודש): 10 חודשים * כ-25 ימים = 250 ימים * ...".
+- The layout and the sentences (user, 24.12.2026): claim-export SKILL. A commute segment and a lodging
+  segment are separate items, each with its own calculation line, and never "בממוצע".
+- Days a week only when every work pattern is a plain week with the same number of days. Same days in
+  every full month → "(24 ימים בכל חודש)". No "בניכוי ימי חג" (user: sounds like slop).
+- One of a thing is written in the singular: "חודש אחד", "יציאה אחת", "יום אחד", never "1 חודשים".
+- A segment whose days are all lodging trips carries the lodging period's own dates.
+- The trips home in the facts: one phrase when the frequency is the same in the whole claim period,
+  otherwise one per lodging period, with its dates.
 - No appendix reference inside the cause: only the total line has one.
 - Halls split days (×2) keep the plain "N ימים * rate" lines.
 

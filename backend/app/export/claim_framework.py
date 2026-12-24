@@ -16,9 +16,17 @@ from __future__ import annotations
 from datetime import date
 
 from app.export.layout import is_youth_shift, shift_month
+from app.export import claim_layer8 as L8
 from app.export.legal_text import claim_text, has_claim_text, legal_text, name
+from app.utils.pension_eligibility import DAY_ONE_INDUSTRIES
 
 # Gardening is under the agriculture order: the same sections and the same text
+def meal_receipts(ma: dict, frac) -> bool:
+    """A claimed night from 01.04.2025 on, when the construction order of 2025 asks for receipts."""
+    return any(tuple(m["month"]) >= (2025, 4) and float(m.get("nights") or 0) > 0 and frac(tuple(m["month"])) > 0
+               for m in ma.get("monthly_breakdown") or [])
+
+
 _SAME_ORDER = {"gardening": "agriculture"}
 
 
@@ -143,9 +151,13 @@ class FrameworkSections:
                 out.append(claim_text("overtime.day", short_day=claim_text(short_key) if short else ""))
             if youth:
                 out.append(claim_text("overtime.youth"))
+                if short and ind == "halls" and not adult:  # the order's shorter night holds for a minor too
+                    out.append(claim_text("overtime.youth_night.halls"))
             if rest:
+                holiday = " או בחג" if "חג" in self.rest_when() else ""
                 out.append(claim_text("overtime.rest" if adult or not youth else "overtime.rest_youth",
-                                      rest_overtime=claim_text("overtime.rest_overtime") if rest_ot else ""))
+                                      holiday=holiday, rest_overtime=claim_text(
+                                          "overtime.rest_overtime", holiday=holiday) if rest_ot else ""))
         # 3. severance
         if c.claimed("severance"):
             # resigned / work stopped otherwise: no severance under the law, the order's
@@ -160,15 +172,19 @@ class FrameworkSections:
             if ind == "construction":
                 out.append(claim_text("severance.contributions.construction"))
             elif ind == "cleaning":
-                adds = []
-                if c.claimed("overtime"):
+                # what the calculation adds, claimed on its own or not (pension SKILL, cleaning)
+                keys, adds = self._fw_additions("severance"), []
+                if "ot" in keys:
                     adds.append(claim_text("severance.cleaning_overtime"))
-                if c.claimed("recreation"):
+                if "recreation" in keys:
                     adds.append(claim_text("severance.cleaning_recreation"))
                 out.append(claim_text("severance.contributions.cleaning",
                                       additions=", וכן " + " ו-".join(adds) if adds else ""))
             elif self._fw_severance_alternative() or not by_law:
-                out.append(claim_text("severance.contributions.general", start=self._fw_pension_start(ind)))
+                if ind in DAY_ONE_INDUSTRIES:
+                    out.append(claim_text("severance.contributions.day_one"))
+                else:
+                    out.append(claim_text("severance.contributions.general", start=self._fw_pension_start(ind)))
         # 4. pension
         if c.claimed("pension"):
             out.append(self._fw_pension(ind, start, end))
@@ -192,8 +208,10 @@ class FrameworkSections:
             out.append(self._fw_travel(ind))
         # 9. lodging (construction)
         if c.claimed("meal_allowance") and ind == "construction":
-            out.append(self._fw_meal(end))
+            out.append(self._fw_meal())
         # 10. industry additions
+        if ind == "wood":  # not calculated: a placeholder for the lawyer (industry-bonuses SKILL)
+            out.append(claim_text("seniority_bonus.wood"))
         if c.claimed("seniority_bonus") and ind == "cleaning":
             under_six = c.first_day and end and (end - c.first_day).days < 5 * 365
             out.append(claim_text("seniority_bonus.cleaning",
@@ -217,23 +235,30 @@ class FrameworkSections:
         pension/SKILL.md §Waiting Period): a worker not insured in a pension fund when he
         started, from the end of six months of work; insured, or an industry order that insures
         from the first day, from his first day."""
-        from app.utils.pension_eligibility import DAY_ONE_INDUSTRIES
+        from app.export.claim_docx import d
         pin = ((self.c.inp.get("right_specific_inputs") or {}).get("pension") or {})
         day_one = ind in DAY_ONE_INDUSTRIES or pin.get("insured_at_start") is True
+        pn = self.c.rr.get("pension") or {}
+        age_from, waiting_end = d(pn.get("age_from")), d(pn.get("waiting_end"))
+        born = d(self.c.inp.get("personal_details", {}).get("birth_date"))
+        year = born.year if born else self.c.inp.get("personal_details", {}).get("birth_year")
+        if age_from and year and self.c.first_day and age_from > max(waiting_end or self.c.first_day, self.c.first_day):
+            # the order's minimum age came after the start and after the waiting period
+            return claim_text("pension.start.age", age=str(age_from.year - int(year)))
         return claim_text("pension.start.day_one" if day_one else "pension.start.waiting")
 
     def _fw_pension(self, ind: str, start: date | None, end: date | None) -> str:
         from app.modules.pension import PENSION_RATES
         if ind == "cleaning":
-            included = []
-            if self.c.claimed("seniority_bonus"):
+            keys, included = self._fw_additions("pension"), []
+            if "seniority_bonus" in keys:
                 included.append(claim_text("pension.cleaning_seniority_bonus"))
-            if self.c.claimed("recreation"):
+            if "recreation" in keys:
                 included.append(claim_text("pension.cleaning_recreation"))
             more = []
-            if self.c.claimed("overtime"):
+            if "ot" in keys:
                 more.append(claim_text("pension.cleaning_overtime"))
-            if self.c.claimed("travel"):
+            if "travel" in keys:
                 more.append(claim_text("pension.cleaning_travel"))
             return claim_text("pension.cleaning",
                               included=", לרבות " + " ו".join(included) if included else "",
@@ -248,7 +273,17 @@ class FrameworkSections:
         rate = _pct(float(first)) + "".join(f", ומיום {fmt_date(d0)} – {_pct(float(r))}" for d0, r in later)
         if ind == "construction":
             return claim_text("pension.construction", rate=rate)
+        months = (self.c.rr.get("pension") or {}).get("months") or []
+        if any(float(m.get("first_months_share") or 0) > 0 and self.c.mfrac(m["month"]) > 0 for m in months):
+            # an uninsured worker's first six months, by the industry order (pension SKILL): the
+            # rate as calculated, on the earliest line of the claim period
+            low = min(L8.lines(L8.right(self.c.s, "pension"), "rates"), key=lambda ln: str(ln["start"]))
+            return claim_text("pension.first_months", rate=rate, low=_pct(L8.value(low, "rate")))
         return claim_text("pension.general", rate=rate, start=self._fw_pension_start(ind))
+
+    def _fw_additions(self, right: str) -> set[str]:
+        """The cleaning order's components (section 9(b)) that the calculation adds to the right."""
+        return {ln["key"] for ln in L8.lines(L8.right(self.c.s, right), "additions")}
 
     def _fw_training_fund(self, ind: str) -> str:
         c = self.c
@@ -299,6 +334,9 @@ class FrameworkSections:
                  if y.get("seniority_years") and float(y.get("base_days") or 0) > 0
                  and float(y.get("claimable_fraction") if y.get("claimable_fraction") is not None else 1) > 0]
         if not years:
+            # agriculture / gardening, temporary work only: 3% of the wage and no days
+            if L8.lines(L8.right(c.s, "recreation"), "temp") and _by_industry("recreation", ind):
+                return claim_text("recreation.agriculture_temporary", section=claim_text(f"recreation.section.{ind}"))
             return None
         rows = [(d(y["year_start"]), d(y["year_end"]),
                  f"בשנת העבודה שמיום {fmt_date(d(y['year_start']))} ועד ליום {fmt_date(d(y['year_end']))}",
@@ -309,12 +347,18 @@ class FrameworkSections:
             own = _by_industry("recreation", ind)  # agriculture: order 2001 §32(ד) (user, 17.12.2026)
             if own:
                 return claim_text(own, section=section, when=self._fw_when(), days=per)
-            return claim_text("recreation.industry", section=section, basis=_basis(ind), when=self._fw_when(), days=per)
+            # the general order is the floor (recreation SKILL): said when it sets a claimed year's days
+            floor = any(float(y["base_days"]) == get_static_data().get_recreation_days("general", int(y["seniority_years"]))
+                        for y in years) and ind not in ("construction", "cleaning")
+            return claim_text("recreation.industry", section=section, basis=_basis(ind), when=self._fw_when(), days=per,
+                              minimum=claim_text("recreation.minimum") if floor else "")
         sd = get_static_data()
         start, end = self._fw_window()
         vals = _values_in([(r.effective_date, float(r.value)) for r in sd._recreation_day_value
                            if r.industry == "general"], start, end)
-        parts = [claim_text("recreation.general", when=self._fw_when(), days=per)]
+        near_year = (c.rr.get("recreation") or {}).get("near_year_presumption") is True
+        parts = [claim_text("recreation.general", when=self._fw_when(), days=per,
+                            near_year=claim_text("recreation.near_year") if near_year else "")]
         if vals:
             parts.append(claim_text("recreation.day_value", values=vals))
         return " ".join(parts)
@@ -330,13 +374,16 @@ class FrameworkSections:
         weeks = {s_.get("week_type") for y in vac for s_ in (y.get("week_type_segments") or [])}
         # the week changed: each year's days already weigh both (vacation module)
         week = next(iter(weeks)) if weeks in ({"six_day"}, {"five_day"}) else None
+        # "worked five / six days a week" is a fact: only when every week had exactly that many
+        days_ = {b.text.days_num for b in self.tl.blocks if b.text is not None}
+        if days_ != {5.0 if week == "five_day" else 6.0}:
+            week = None
         rows = [(d(y.get("year_start")), d(y.get("year_end")), f"בשנת {y['year']}", int(y["seniority_years"]),
                  float(y.get("weighted_base_days") or 0)) for y in vac]
         per = self._fw_per_year(rows, "ימי חופשה", lambda a, b: f"בשנים {a[0].year}–{b[0].year}")
         if has_claim_text(f"vacation.section.{ind}"):
-            minimum = "" if ind in ("construction", "cleaning") else claim_text("vacation.minimum")
             parts = [claim_text("vacation.industry", section=claim_text(f"vacation.section.{ind}"),
-                                basis=_basis(ind), minimum=minimum)]
+                                basis=_basis(ind), minimum=claim_text("vacation.minimum"))]
         else:
             parts = [claim_text("vacation.general")]
         parts.append(claim_text(f"vacation.days.{week}" if week else "vacation.days", when=self._fw_when(), days=per))
@@ -356,33 +403,35 @@ class FrameworkSections:
 
     def _fw_travel(self, ind: str) -> str:
         from decimal import Decimal
-        from app.export.claim_docx import money
         from app.utils.static_data import get_static_data
         c = self.c
         tr = c.rr.get("travel") or {}
-        if _by_industry("travel", ind):
+        # the order's own section refunds the fare: only when a fare is the rate (user, 13.12.2026)
+        if _by_industry("travel", ind) and tr.get("actual_fare"):
             return claim_text(_by_industry("travel", ind))
         sd = get_static_data()
         rate_ind = "construction" if ind == "construction" else "general"
-        try:
-            base = float(sd.get_travel_rate(rate_ind, None, c.last_day))
-        except Exception:  # noqa: BLE001 - no rate table: the order's text without the value
-            base = 0.0
-        far = ""
+
+        def ceilings(km) -> str:
+            """The ceiling at the start of the claim period and each change in it."""
+            start, end = self._fw_window()
+            dates = sorted({r.effective_date for r in sd.travel_rate_rows()})
+            return _values_in([(x, float(sd.get_travel_rate(rate_ind, km, x))) for x in dates], start, end).removesuffix(" ₪")
+        base, far = ceilings(None), ""
         if ind == "construction" and tr.get("distance_tier") == "far":
-            far = claim_text("travel.far", amount=money(float(sd.get_travel_rate("construction", Decimal(40), c.last_day))))
+            far = claim_text("travel.far", amount=ceilings(Decimal(40)))
         split = claim_text("travel.split") if ind == "halls" and tr.get("split_days") else ""
-        return claim_text("travel.general", ceiling=claim_text("travel.ceiling", amount=money(base)) if base else "",
+        return claim_text("travel.general", ceiling=claim_text("travel.ceiling", amount=base) if base else "",
                           far=far, split=split)
 
-    def _fw_meal(self, end: date | None) -> str:
+    def _fw_meal(self) -> str:
         from app.export.claim_docx import num
         from app.utils.static_data import get_static_data
         c = self.c
         rate = float(get_static_data().get_meal_allowance_rate(c.last_day, "construction")) if c.last_day else 0.0
         parts = [claim_text("meal_allowance.rate",
                             amount=claim_text("meal_allowance.amount", amount=num(rate)) if rate else "")]
-        if end and end >= date(2025, 4, 1):
+        if meal_receipts(c.rr.get("meal_allowance") or {}, c.mfrac):
             parts.append(claim_text("meal_allowance.receipts"))
         return " ".join(parts)
 
@@ -395,9 +444,11 @@ class FrameworkSections:
         if any(g["source"] == "youth" for g in (self.c.s.get("presentation") or {}).get("minimum_wages") or []):
             parts.append(claim_text("min_wage.youth"))
         if ind == "construction":
-            in_2025 = end and end >= date(2025, 4, 1)
-            parts.append(claim_text("min_wage.construction",
-                                    order_2025=claim_text("min_wage.construction_2025") if in_2025 else ""))
+            # the order of 2025 replaced the wage tables on 1.4.2025 (construction-tariff SKILL): a claim
+            # period on both sides of that day states both rules, each with its dates
+            new = date(2025, 4, 1)
+            key = "_from_2025" if start and start >= new else "_both" if end and end >= new else ""
+            parts.append(claim_text("min_wage.construction" + key))
         elif ind == "cleaning":
             parts.append(claim_text("min_wage.cleaning"))
         return " ".join(parts)

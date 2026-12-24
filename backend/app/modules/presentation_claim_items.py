@@ -122,6 +122,8 @@ def claim_items(inp, total_employment, rights_results, pmrs: list) -> ClaimItems
             out.notice_daily = (monthly / MONTH_HOURS * DAY_HOURS if out.notice_monthly_paid
                                 else monthly / CALENDAR_MONTH_DAYS)
             out.amounts["prior_notice"] = monthly if out.notice_days is None else out.notice_days * out.notice_daily
+            if out.notice_days == 0:  # under a month of work the law gives no day of notice
+                out.amounts.pop("prior_notice")
     else:
         out.amounts.pop("prior_notice", None)
     if fired and cd.no_hearing is not False:

@@ -21,6 +21,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from . import claim_layer8 as L8
+
+ALTERNATIVE = "לחילופין"
 LAST_DAY_RIGHTS = ("prior_notice", "unlawful_dismissal")
 ALL_RIGHTS = ("section_26", "notice_law", "unpaid_wages")
 
@@ -92,15 +95,22 @@ def segments(ctx, rid: str) -> list[tuple[date, date, float]]:
     elif rid == "holidays":
         for y in rr.get("per_year") or []:
             yr = int(y.get("year"))
-            out.append((date(yr, 1, 1), date(yr, 12, 31), float(y.get("claimable_claim") or y.get("total_claim") or 0)))
+            total = float(y.get("claimable_claim") if y.get("claimable_claim") is not None else y.get("total_claim") or 0)
+            # each holiday belongs to whoever employed on its date (layer 8 "dates:YYYY"), a
+            # temporary worker's share to its month; the election day is spread over the year
+            before = len(out)
+            for ln in L8.lines(L8.right(ctx.s, rid), f"dates:{yr}"):
+                out.append((_d(ln["start"]), _d(ln["end"]), float(ln["amount"])))
+            monthly(y.get("temp_pay_months"), "amount")
+            rest = total - sum(v for _, _, v in out[before:])
+            if rest > 0.005:
+                out.append((date(yr, 1, 1), date(yr, 12, 31), rest))
     elif rid == "severance":
-        part = rr.get("full_severance") if rr.get("path") in ("full", "full_severance") else None
-        part = part or rr.get("required_contributions") or rr.get("full_severance") or {}
-        for m in part.get("base_monthly_detail") or []:
-            if m.get("month") is None:
-                continue
-            a, b = _month_range(m["month"])
-            out.append((a, b, float(m.get("amount") or 0)))
+        # statutory severance counts the whole employment; only the order's contributions leave out
+        # the waiting period and what is time-barred (severance SKILL, §Waiting Period)
+        by_order = rr.get("path") == "contributions"
+        part = rr.get("required_contributions" if by_order else "full_severance") or {}
+        monthly(part.get("base_monthly_detail"), "amount")
     # clip to the employment
     if ctx.first_day and ctx.last_day:
         out = [(max(a, ctx.first_day), min(b, ctx.last_day), v) for a, b, v in out
@@ -209,6 +219,9 @@ def insert_lines(b, parties) -> None:
         if a is None:
             continue
         nxt = next((i for i in head_idx if i > a), end_i)
+        # severance: the amounts are of the main claim, so before "לחילופין" (the contributions)
+        if rid == "severance":
+            nxt = next((i for i in range(a + 1, nxt) if ptext(blocks[i]).lstrip().startswith(ALTERNATIVE)), nxt)
         last = next((x for x in reversed(blocks[a + 1:nxt]) if x.tag == q("p") and "₪" in ptext(x)), None)
         if last is None:
             continue

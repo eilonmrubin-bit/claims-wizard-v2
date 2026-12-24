@@ -338,19 +338,22 @@ general,4,10,7
 general,11,15,8
 general,16,19,9
 general,20,999,10
-construction,1,3,6
-construction,4,10,8
-construction,11,15,9
-construction,16,19,10
-construction,20,24,11
-construction,25,999,12
+construction,1,2,6
+construction,3,4,8
+construction,5,10,9
+construction,11,15,10
+construction,16,19,11
+construction,20,999,12
 cleaning,1,3,7
 cleaning,4,10,9
 cleaning,11,15,10
 cleaning,16,19,11
 cleaning,20,24,12
 cleaning,25,999,13
+...
 ```
+
+שאר הענפים (חקלאות, גינון, מתכת, מוסכים, עץ, אולמות) בקובץ עצמו; הטבלאות ומקורותיהן בסקיל ההבראה.
 
 | עמודה | סוג | תיאור |
 |-------|------|-------|
@@ -483,11 +486,17 @@ backend/settings.json
       "overtime": "general",
       "holidays": "general",
       "vacation": "vacation",
-      "severance": "general",
+      "severance": "dynamic",
       "pension": "general",
       "recreation": "general",
+      "training_fund": "general",
       "salary_completion": "general",
-      "travel": "general"
+      "travel": "general",
+      "meal_allowance": "general",
+      "seniority_bonus": "general",
+      "annual_grant": "general",
+      "meal_money": "general",
+      "family_allowance": "general"
     }
   }
 }
@@ -579,7 +588,7 @@ def lookup_by_date(table: list[dict], target_date: date, date_field: str = "effe
     return max(candidates, key=lambda r: r[date_field])
 ```
 
-אם אין שורה כזו (תאריך לפני תחילת הטבלה) — שגיאה, לא ניחוש.
+תאריך לפני תחילת הטבלה: השורה הראשונה (כמו בכללי טבלאות ה-effective_date לעיל).
 
 ---
 
@@ -609,6 +618,6 @@ category,min_value,max_value,result_field,...
 
 1. **לא טוענים CSV בזמן חישוב.** כל הנתונים נטענים פעם אחת בעליית המערכת ונשמרים ב-cache בזיכרון.
 2. **לא כותבים לקבצי CSV בזמן ריצה.** הם read-only.
-3. **לא ממציאים ערכים.** אם תאריך לא מכוסה — שגיאה, לא ניחוש.
+3. **לא ממציאים ערכים.** תאריך שלפני השורה הראשונה מקבל את השורה הראשונה, ולא ערך משוער.
 4. **לא שמים לוגיקה בטבלה.** הטבלה = נתון. הלוגיקה = בזכות/במודול.
 5. **לא hardcoding ערכי settings.** כל מודול קורא מ-settings.json, לא משתמש בקבועים.

@@ -241,6 +241,13 @@ def _period_case(start: str, end: str, **kw) -> dict:
     return c
 
 
+def _long_day_case(start: str, end: str, **kw) -> dict:
+    """A plain case with ten-hour days, so that there is overtime."""
+    c = _period_case(start, end, **kw)
+    c["work_patterns"][0]["default_shifts"] = [{"start_time": "07:00:00", "end_time": "17:00:00"}]
+    return c
+
+
 def _on_site_case(industry: str, pattern: str, nights: int, cost: str = "80", cycle: int = 1,
                   place: str | None = "sites", **kw) -> dict:
     """Slept away from home for the whole employment, one return home every week / month / cycle."""
@@ -636,6 +643,26 @@ REGRESSION_CASES: list[dict] = [
     # Neighbours: net / gross, days of different lengths, one long length, part time, 5 and 6 days,
     # industries, a wage cut for absences
     *[_monthly_day_case(name, days, **kw) for name, days, kw in MONTHLY_DAY_CASES],
+    # 24.12.2026, survey of the templates against the skills. The vacation week in which the pattern
+    # changed was the union of both patterns; the wording read time-barred or irrelevant data
+    {**_period_case("2021-03-01", "2024-07-31", name="the pattern changes in mid-week"),
+     "work_patterns": [{"id": f"wp{i}", "start": a, "end": b, "pattern_type": "weekly_simple", "work_days": days,
+                        "default_shifts": [{"start_time": "08:00:00", "end_time": "16:24:00"}], "default_breaks": []}
+                       for i, (a, b, days) in enumerate((("2021-03-01", "2022-06-14", [0, 1, 2, 3, 4]),
+                                                         ("2022-06-15", "2024-07-31", [1, 2, 3, 4, 5])))]},
+    {**_long_day_case("2021-03-01", "2024-07-31", name="monthly wage marked not global"),
+     "salary_tiers": [{"id": "st0", "start": "2021-03-01", "end": "2024-07-31", "amount": "9000", "type": "monthly",
+                       "net_or_gross": "gross", "is_global": False}]},
+    *({**_long_day_case("2021-03-01", "2024-07-31", name=f"net wage in the {name} period only", gender=gender),
+       "salary_tiers": [{"id": f"st{i}", "start": a, "end": b, "amount": "480", "type": "daily", "net_or_gross": kind}
+                        for i, (a, b, kind) in enumerate((("2021-03-01", "2022-06-30", kinds[0]),
+                                                          ("2022-07-01", "2024-07-31", kinds[1])))]}
+      for name, gender, kinds in (("first", "male", ("net", "gross")), ("second", "female", ("gross", "net")))),
+    _long_day_case("2022-01-10", "2023-08-20", birth_year=1985, gender="female", termination_reason="resigned",
+                   name="a woman who resigned"),
+    {**_on_site_case("construction", "monthly", 20, name="one month of lodging"),
+     "lodging_input": {"periods": [{"id": "l", "start": "2023-02-01", "end": "2023-02-28", "pattern_type": "monthly",
+                                    "cycle_weeks": 1, "visit_groups": [{"id": "g", "nights_per_visit": 5, "count": 4}]}]}},
     # 24.12.2026: prior notice gave every worker the monthly-wage table (§3). An hourly / daily worker is
     # under §4 of the law. Neighbours: every wage type, each year of §4, under and over a year for §3
     *[_period_case("2022-01-01", end, wage=wage, wage_type=kind, name=f"prior notice, {kind} until {end}")

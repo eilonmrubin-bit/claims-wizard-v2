@@ -1,6 +1,7 @@
+"""One sheet builder per right. Each returns a RightSheet (or None when the right has no amount)."""
+
 import math
 from functools import partial
-"""One sheet builder per right. Each returns a RightSheet (or None when the right has no amount)."""
 
 from openpyxl.styles import Alignment
 from openpyxl.utils import get_column_letter
@@ -13,8 +14,12 @@ from .layout import (
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
     month_bounds, order_name, shift_month,
 )
-from . import claim_wording_causes as WC
-from .claim_framework import youth_days_words
+from .rights_ceiling import ceiling_method, insured_wage
+from .rights_seniority import (
+    SeniorityTable, _claimed_seniority, seniority_note, seniority_tiers, year_share,
+)
+from .rights_vacation import sheet_vacation
+from ..modules.holidays import get_industry_rules
 from ..modules.overtime.day_names import WEEKLY_REST_NAMES
 
 _WEEKLY = set(WEEKLY_REST_NAMES.values())
@@ -33,76 +38,6 @@ def _holiday_notes(sh: dict) -> list[str]:
     if eve and eve.removeprefix("ערב ") not in _WEEKLY:
         out.append(f"{day} – {eve}: סף {float(sh['threshold']):g} שעות")
     return out
-
-
-# ---------------------------------------------------------------------------
-# Entitlement tables by seniority (user, 11.12.2026): only the rows the worker's seniority
-# reaches in the claim period, neighbouring rows with the same days merged. Same rule as the
-# normative framework in the statement of claim.
-# ---------------------------------------------------------------------------
-
-def _years_txt(a: int, b: int) -> str:
-    if b >= 999:
-        return f"{a} ומעלה"
-    return str(a) if a == b else f"{a}–{b}"
-
-
-def seniority_tiers(table: list[tuple], lo: int, hi: int) -> list[tuple]:
-    """table rows (min, max, days...) → the rows for seniority lo..hi, neighbours with the same days merged."""
-    rows = [r for r in table if r[1] >= lo and r[0] <= hi]
-    merged: list[list] = []
-    for a, b, *days in rows:
-        if merged and merged[-1][2:] == days and merged[-1][1] + 1 == a:
-            merged[-1][1] = b
-        else:
-            merged.append([a, b, *days])
-    return [tuple(m) for m in merged]
-
-
-def seniority_rows(table: list[tuple], lo: int, hi: int) -> list[tuple]:
-    """table rows (min, max, days...) → [(years text, days...)] for seniority lo..hi."""
-    return [(_years_txt(a, b), *days) for a, b, *days in seniority_tiers(table, lo, hi)]
-
-
-class SeniorityTable:
-    """The days-by-seniority table left of a sheet's main table; formulas refer to its cells."""
-
-    def __init__(self, rs: RightSheet, title: str, heads: tuple[str, ...], tiers: list[tuple]):
-        self.tiers = tiers
-        self.refs = rs.left_table(title, heads, [(_years_txt(a, b), *days) for a, b, *days in tiers])
-
-    def ref(self, seniority: int, col: int, value: float) -> str | None:
-        """The cell of this seniority in column col, when it holds value (else None)."""
-        for (a, b, *days), refs in zip(self.tiers, self.refs):
-            if a <= seniority <= b and col < len(days) and abs(float(days[col]) - float(value)) < 1e-9:
-                return refs[col]
-        return None
-
-
-def seniority_note(ctx: Ctx, yrs: list[int], basis: str | None, lim_type: str) -> str | None:
-    """Why only some seniority years appear (user, 12.12.2026): the seniority counts from the start
-    of the work (or in the industry), also before the claim period, which shows only its own years."""
-    if not yrs:
-        return None
-    win = ctx.win_start(lim_type)
-    starts = [s for s, _ in ctx.employed if s]
-    if not (win and starts and min(starts) < win) and basis != "industry":
-        return None
-    lo, hi = min(yrs), max(yrs)
-    span = f"שנת הוותק ה-{lo}" if lo == hi else f"שנות הוותק {lo}–{hi}"
-    who = "הוותק הענפי נספר בכל העבודה בענף" if basis == "industry" else "הוותק נספר מתחילת העבודה אצל המעסיק"
-    return (f"{who}, גם לפני תקופת התביעה, ולכן בתקופת התביעה חלות {span} בלבד, והטבלה משמאל מציגה "
-            "רק אותן (ראו הסבר בגיליון \"סיכום\").")
-
-
-def year_share(y: dict) -> float:
-    """A work year's part in the claim period, as the limitation phase stored it on the year."""
-    f = y.get("claimable_fraction")
-    return 1.0 if f is None else float(f)
-
-
-def _claimed_seniority(ctx: Ctx, years: list[dict], lim_type: str) -> list[int]:
-    return [int(y["seniority_years"]) for y in years if y.get("seniority_years") and year_share(y) > 0]
 
 
 def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
@@ -136,17 +71,21 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
     combos_sorted = sorted(combos, key=lambda c: (c[0], c[1], c[2]))
     any_full = any(ot_full_hour(rate, claim) for _, rate, claim in combos_sorted)
     rs = RightSheet(wb, "שעות נוספות", "שעות נוספות", ctx)
+    shown = [sh for sh in shifts if ctx.keep_expired or ctx.frac(*month_bounds(shift_month(sh))) > 0]
+    young = any(is_youth_shift(sh) for sh in shown)
+    youth_only = young and all(is_youth_shift(sh) for sh in shown)  # the adult thresholds never applied
     rs.header([
         # a detailed explanation that cites the base table (user, 21.12.2026)
         "לכל חודש: מספר השעות בכל קטגוריית שעות נוספות × השכר השעתי × השיעור הנתבע.",
         'בסיס החישוב: השעות שביצע התובע בכל חודש, כמפורט בגיליון "ממוצע שעות חודשי" (עמודת "שעות נוספות"). '
         'הטבלה שלהלן מפרטת את אותן שעות נוספות לפי שיעור התוספת, ולצדן השכר השעתי שחל באותו חודש '
         '(גיליון "תחשיב שכר").',
-        "חלוקת השעות: כל משמרת נבדקת בנפרד. השעות שמעבר ליום העבודה הרגיל (8.4 שעות בשבוע של חמישה ימים, "
-        f"8 שעות בשבוע של שישה ימים, {6 if ctx.inp.get('industry') == 'halls' else 7} שעות במשמרת לילה ו-7 "
-        "שעות בערב מנוחה או ערב חג) הן שעות נוספות: השעתיים "
-        "הראשונות בשיעור 125% והשעות שאחריהן בשיעור 150%. שעות רגילות שמעבר ל-42 שעות בשבוע נוספות "
-        "לשעות הנוספות לפי סדר ביצוען.",
+        *([] if youth_only else [
+            "חלוקת השעות: כל משמרת נבדקת בנפרד. השעות שמעבר ליום העבודה הרגיל (8.4 שעות בשבוע של חמישה ימים, "
+            f"8 שעות בשבוע של שישה ימים, {6 if ctx.inp.get('industry') == 'halls' else 7} שעות במשמרת לילה ו-7 "
+            "שעות בערב מנוחה או ערב חג) הן שעות נוספות: השעתיים "
+            "הראשונות בשיעור 125% והשעות שאחריהן בשיעור 150%. שעות רגילות שמעבר ל-42 שעות בשבוע נוספות "
+            "לשעות הנוספות לפי סדר ביצוען."]),
         "שעות שבתוך חלון המנוחה השבועית מתומחרות בשיעור 150%, והשעות הנוספות שבתוכו בשיעור 175% ו-200%.",
         'השיעור הנתבע (שורת "שיעור נתבע" שמעל הטבלה): כששכר הבסיס שולם, נתבע ההפרש בלבד (25%, 50%, 75%, '
         "100%); כששכר הבסיס לא שולם, נתבע השיעור המלא.",
@@ -158,8 +97,8 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
         *(["ימי חג וערבי חג שעבד בהם מפורטים בעמודה האחרונה: בערב חג הסף היומי הוא 7 שעות, ועבודה בחג "
            "מתומחרת כעבודה ביום המנוחה."]
           if any(g["notes"] for g in groups.values()) else []),
-        *([OT_YOUTH_LINE] if any(is_youth_shift(sh) and (ctx.keep_expired or ctx.frac(*month_bounds(shift_month(sh))) > 0)
-                                 for sh in shifts) else []),
+        *([OT_YOUTH_LINE + (" השעתיים הנוספות הראשונות בשיעור 125% והשעות שאחריהן בשיעור 150%." if youth_only else "")]
+          if young else []),
         *([OT_GLOBAL_LINE] if any_full else []),
     ], ctx.lim_line("general"))
     cols = [Col("month", "חודש", 14, FMT_MONTH, param=OT_CLAIM_PARAM),
@@ -216,15 +155,17 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
         return None
     rs = RightSheet(wb, "דמי חגים", "דמי חגים", ctx)
     elig = d(h.get("seniority_eligibility_date"))
+    paid_rest = get_industry_rules(ctx.inp.get("industry") or "general").pay_on_rest_day
+    rest = f"חג שחל ביום המנוחה השבועי ({REST_DAY_NAME.get(ctx.inp.get('rest_day') or 'saturday', 'שבת')})"
     method = ["לכל חג שבגינו קמה זכאות: שווי יום עבודה (השכר היומי בחודש החג).",
-              f"חג שחל ביום המנוחה השבועי ({REST_DAY_NAME.get(ctx.inp.get('rest_day') or 'saturday', 'שבת')})"
-              " אינו נכלל."]
+              f"{rest} נכלל, כקבוע בצו ההרחבה." if paid_rest else f"{rest} אינו נכלל."]
     # The qualifying period only when it ends inside the claim period: nothing time-barred is
     # shown (user, 12.12.2026)
     win = ctx.win_start("general")
     if elig and (win is None or elig > win):
-        method[1] = method[1].removesuffix(" אינו נכלל.") + \
-            f", או לפני השלמת תקופת הזכאות, אינו נכלל. תחילת הזכאות: {fmt_d(elig)}."
+        since = f"אינו נכלל. תחילת הזכאות: {fmt_d(elig)}."
+        method[1] = (f"{method[1]} חג שחל לפני השלמת תקופת הזכאות {since}" if paid_rest else
+                     method[1].removesuffix(" אינו נכלל.") + f", או לפני השלמת תקופת הזכאות, {since}")
     for t in (ctx.s.get("input") or {}).get("salary_tiers") or []:
         if t.get("type") == "monthly" and t.get("absence_deduction") and t.get("absence_divisor_days"):
             n = float(t["absence_divisor_days"])
@@ -301,136 +242,6 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
     return rs
 
 
-def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
-    v = ctx.s["rights_results"].get("vacation")
-    if not v or not v.get("entitled") or not v.get("grand_total_value"):
-        return None
-    used = bool(v.get("deduct_used_days"))
-    rs = RightSheet(wb, "חופשה", "פדיון חופשה", ctx)
-    method = ["לכל שנה: ימי החופשה לשנה מלאה (בטבלה משמאל) × חלק השנה היחסי = ימי זכאות; "
-              "ימי זכאות × השכר היומי הממוצע של השנה.",
-              "ימי החופשה לשנה מלאה נקבעים לפי הוותק וסוג שבוע העבודה (5/6 ימים). הוותק נספר לפי "
-              "שנות לוח: שנת תחילת העבודה היא השנה הראשונה (סעיפים 1 ו-3(א) לחוק חופשה שנתית)."]
-    young = [y for y in v["years"] if y.get("youth_days") and year_share(y) > 0]
-    if young:
-        method.append(f"עד שמלאו לתובע 18 שנים: 18 ימים קלנדריים לשנה מלאה לפחות, שהם {youth_days_words(young)} "
-                      '(סעיף 27(א) לחוק עבודת הנוער, התשי"ג-1953).')
-    if used:
-        order = "מהשנה הישנה לחדשה, מתוך תקופת התביעה בלבד" if v.get("used_days_order") != "oldest_first" \
-            else "מהשנה הישנה לחדשה, כולל שנים שהתיישנו"
-        method.append(f"נוכו {v.get('used_days_input', 0):g} ימי חופשה שנוצלו ({order}).")
-    note = seniority_note(ctx, _claimed_seniority(ctx, v["years"], "vacation"), v.get("seniority_basis"), "vacation")
-    if note:
-        method.append(note)
-    rs.header(method, ctx.lim_line("vacation"))
-    # No column stays empty (user, 12.12.2026): the used-days columns only when some used days
-    # fall on the claim period
-    used = used and any(abs(y["entitled_days"] * (y.get("claimable_fraction") or 0.0) - y["claimable_days"]) > 1e-12
-                        for y in v["years"])
-    cols = [Col("year", "שנה", 8), Col("from", "מיום", 13, FMT_DATE), Col("to", "עד יום", 13, FMT_DATE),
-            Col("sen", "ותק ענפי" if v.get("seniority_basis") == "industry" else "שנת ותק", 7, FMT_INT),
-            Col("part", "חלק שנה יחסי", 11, FMT_FRAC),
-            Col("days", "ימי זכאות", 10, FMT_NUM2, total=True),
-            Col("daily", "שכר יומי ממוצע (₪)", 12, FMT_MONEY)]
-    if used:
-        # only the claim period (user, 11.12.2026): days of the claim period, the used days
-        # charged to it, the rest
-        cols += [Col("usedc", "ימים שנוצלו", 10, FMT_NUM2, total=True),
-                 Col("cdays", "ימים לתביעה", 10, FMT_NUM2, total=True),
-                 Col("claim", "שווי (₪)", 14, FMT_MONEY, total=True)]
-    else:
-        cols += [Col("amount", "שווי (₪)", 13, FMT_MONEY, total=True)] + lim_col("vacation")
-    rs.table(cols)
-
-    # Days by seniority: a table left of the main one, only the rows of the worker's seniority in
-    # the claim period and only his week types (user, 11.12.2026); each row's days refer to its cells
-    from ..modules.vacation import VACATION_DAYS_TABLES
-    single = (ctx.inp.get("industry") or "general") in ("agriculture", "gardening", "wood", "wood_large", "metal_large")
-    kinds = {sg.get("week_type") for y in v["years"] for sg in (y.get("week_type_segments") or [])}
-    five = not single and ("five_day" in kinds or not kinds)
-    six = single or "six_day" in kinds
-    wcols = (["five_day"] if five else []) + (["six_day"] if six else [])
-    yrs = _claimed_seniority(ctx, v["years"], "vacation") + [
-        int(p["seniority_years"]) for y in v["years"] for p in (y.get("seniority_parts") or [])
-        if year_share(y) > 0]
-    st = None
-    if yrs:
-        table = VACATION_DAYS_TABLES.get(ctx.inp.get("industry") or "general", VACATION_DAYS_TABLES["general"])
-        heads = ("ותק ענפי (שנים)" if v.get("seniority_basis") == "industry" else "ותק (שנים)",) + tuple("ימים בשנה" if single else ("שבוע 5 ימים" if w == "five_day" else "שבוע 6 ימים")
-                                       for w in wcols)
-        ind_v = ctx.inp.get("industry") or "general"
-        src = "חוק חופשה שנתית" if ind_v == "general" or ind_v not in VACATION_DAYS_TABLES else order_name(ind_v)
-        st = SeniorityTable(rs, f"ימי חופשה לשנה מלאה לפי ותק – {src}", heads, seniority_tiers(
-            [(a, b) + tuple(d5 if w == "five_day" else d6 for w in wcols) for a, b, d6, d5 in table],
-            min(yrs), max(yrs)))
-
-    def base_expr(y: dict, seniority: int, expected: float) -> str:
-        """Days for a full year as a formula over the table's cells (week types weighted); the
-        number itself when the app's days are not the table's (e.g. the statutory floor)."""
-        terms = []
-        for sg in y.get("week_type_segments") or []:
-            kind = "six_day" if single else sg.get("week_type")
-            cell = None
-            if st and kind in wcols:
-                col = wcols.index(kind)
-                for (a, b, *days), refs in zip(st.tiers, st.refs):
-                    if a <= seniority <= b:
-                        cell = (refs[col], float(days[col]))
-            if cell is None:
-                return repr(float(expected))
-            terms.append((float(sg.get("weight") or 0), *cell))
-        if not terms or abs(sum(w * val for w, _, val in terms) - float(expected)) > 1e-9:
-            return repr(float(expected))
-        if len(terms) == 1 and abs(terms[0][0] - 1) < 1e-12:
-            return terms[0][1]
-        return "(" + "+".join(f"{w!r}*{ref}" for w, ref, _ in terms) + ")"
-
-    full = claim = 0.0
-    for y in v["years"]:
-        part = y["partial_fraction"] if y.get("is_partial") and y.get("partial_fraction") is not None else 1.0
-        fr = y.get("claimable_fraction")
-        fr = 0.0 if fr is None else fr
-        parts = y.get("seniority_parts") or [{
-            "part_start": y["year_start"], "part_end": y["year_end"], "seniority_years": y.get("seniority_years"),
-            "fraction": part, "weighted_base_days": y["weighted_base_days"]}]
-        # One row per number of days: neighbouring parts with the same days are one row ("1–2")
-        rows_ = []
-        for p in parts:
-            if rows_ and abs(float(rows_[-1]["weighted_base_days"]) - float(p["weighted_base_days"])) < 1e-9:
-                rows_[-1] = {**rows_[-1], "part_end": p["part_end"], "sen_to": p["seniority_years"],
-                             "fraction": rows_[-1]["fraction"] + p["fraction"]}
-            else:
-                rows_.append(dict(p))
-        for i, p in enumerate(rows_):
-            last = i == len(rows_) - 1
-            base = base_expr(y, int(p["seniority_years"] or 0), p["weighted_base_days"])
-            sen = p.get("seniority_years")
-            if p.get("sen_to") and p["sen_to"] != sen:
-                sen = f"{sen}–{p['sen_to']}"
-            # only the claim period: the share of the year inside it (user, 11.12.2026)
-            row = {"year": y["year"], "from": d(p["part_start"]), "to": d(p["part_end"]),
-                   "sen": sen, "part": p["fraction"] * fr,
-                   "days": lambda r, L, b=base: f"={b}*{L['part']}{r}",
-                   "daily": y["avg_daily_salary"], "frac": 1.0}
-            if used:
-                # the used days charged to the claim period, on the year's last row
-                used_c = y["entitled_days"] * fr - y["claimable_days"]
-                row["usedc"] = used_c if last and abs(used_c) > 1e-12 else None
-                row["cdays"] = lambda r, L: f"={L['days']}{r}-{L['usedc']}{r}"
-                row["claim"] = lambda r, L: f"={L['cdays']}{r}*{L['daily']}{r}"
-            else:
-                row["amount"] = lambda r, L: f"={L['days']}{r}*{L['daily']}{r}"
-                row["claim"] = claim_formula("amount")
-            rs.add(row, shade=fr == 0)
-        full += y["net_value"]
-        claim += y["claimable_value"]
-    rs.totals("year")
-    rs.result = rs.summary_block(rs.tcell("claim"), rs.tcell("claim"), ctx.deduction("vacation"))
-    rs.check = ("vacation", full, claim)
-    rs.finish(landscape=True)
-    return rs
-
-
 def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
     rc = ctx.s["rights_results"].get("recreation")
     if not rc or not rc.get("entitled") or not rc.get("grand_total_value"):
@@ -447,7 +258,8 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
         method.append(f"עובד זמני (ששת החודשים הראשונים): {rate * 100:g}% מהשכר החודשי הרגיל לכל חודש, במקום "
                       "דמי הבראה; מהחודש השביעי עובד קבוע, ללא שנת המתנה (שנת העבודה הראשונה בחלק היחסי).")
     if rc.get("near_year_presumption"):
-        method.append("התובע פוטר לאחר 11 חודשי עבודה ומעלה: חזקה כי פוטר כדי למנוע ממנו את זכויות השנה, "
+        who, me = ("התובעת פוטרה", "פוטרה כדי למנוע ממנה") if ctx.female else ("התובע פוטר", "פוטר כדי למנוע ממנו")
+        method.append(f"{who} לאחר 11 חודשי עבודה ומעלה: חזקה כי {me} את זכויות השנה, "
                       "ולכן לא הוחלה שנת ההמתנה.")
     rs.header(method + ([rec_note] if rec_note else []), ctx.lim_line("general"))
     if not rc["years"]:
@@ -529,6 +341,26 @@ def _recreation_temp_only(rs: RightSheet, ctx: Ctx, rc: dict, temp: list) -> Rig
     return rs
 
 
+ELIGIBLE_COL = Col("elig", "החלק המזכה בחודש", 9, FMT_PCT)
+
+
+def month_factor(amount, *factors) -> float:
+    """What the calculation multiplied a month's other factors by, read back from its stored amount
+    (the share of the month after the waiting period; the 6% of the first months)."""
+    base = math.prod(float(f) for f in factors)
+    return round(float(amount) / base, 10) if base > 0 else 0.0
+
+
+def eligible_from_lines(right: dict, column: bool) -> list[str]:
+    """From which day the order's contributions are due (pension SKILL, §Waiting Period and §Age),
+    and what the month of that day holds when the sheet shows its share."""
+    days = [x for x in (d(right.get("waiting_end")), d(right.get("age_from"))) if x]
+    out = [f"ההפרשות מחושבות מיום {fmt_d(max(days))}, שבו החלה חובת ההפרשה לפי הצו."] if days else []
+    if column:
+        out.append("בחודש שבו החלה חובת ההפרשה נכלל רק החלק שמאותו יום ואילך (העמודה \"החלק המזכה בחודש\").")
+    return out
+
+
 def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
     p = ctx.s["rights_results"].get("pension")
     if not p or not p.get("entitled") or not p.get("grand_total_value"):
@@ -538,17 +370,37 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
     has_adds = any(float(it.get(k) or 0) > 0 for it in p["months"] for k in adds)
     method = ["לכל חודש: שכר חודשי × היקף המשרה × שיעור הפרשת המעסיק. חודשים רצופים זהים מוצגים בשורה אחת.",
               "בחודש חלקי היקף המשרה משקף את ימי ההעסקה בחודש."]
+
+    insured = partial(insured_wage, "salary_monthly")
+
+    def eligible(it) -> float:
+        """0 in the waiting period or before the order's age, a part in the month it ends."""
+        return float(it["eligible_fraction"]) if it.get("eligible_fraction") is not None else 1.0
+
+    def rate_of(it) -> float:
+        """The month's rate: 6% in the first months where the industry order says so, weighted by
+        days in the month they end (pension SKILL: first_months_share)."""
+        if not float(it.get("first_months_share") or 0):
+            return float(it["pension_rate"])
+        return month_factor(it["base_value"], *insured(it), eligible(it))
+
     # The exact employer rate in the claim period, next to its source (user, 12.12.2026)
     segs: list[list] = []
     for it in sorted(p["months"], key=lambda x: tuple(x["month"])):
         s0, e0 = month_bounds(it["month"])
-        if ctx.frac(s0, e0) <= 0:
+        if ctx.frac(s0, e0) <= 0 or eligible(it) <= 0:
             continue
-        rate = float(it["pension_rate"])
-        if segs and abs(segs[-1][0] - rate) < 1e-12:
-            segs[-1][2] = s0
-        else:
-            segs.append([rate, s0, s0])
+        low = float(it.get("first_months_share") or 0)
+        # the month in which the first months end has both rates
+        rates = ([rate_of(it)] if low >= 1 else [segs[-1][0] if segs else None, float(it["pension_rate"])]
+                 if low else [float(it["pension_rate"])])
+        for rate in rates:
+            if rate is None:
+                continue
+            if segs and abs(segs[-1][0] - rate) < 1e-9:
+                segs[-1][2] = s0
+            else:
+                segs.append([rate, s0, s0])
     if segs:
         if len(segs) == 1:
             method.append(f"שיעור הפרשת המעסיק לתגמולים: {segs[0][0] * 100:g}%.")
@@ -557,6 +409,12 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
             method.append("שיעור הפרשת המעסיק לתגמולים: " + ", ".join(parts) + ".")
     value_cols = [Col("salary", "שכר חודשי (₪)", 12, FMT_MONEY), Col("scope", "היקף משרה", 10, FMT_PCT),
                   Col("rate", "שיעור הפרשה", 9, FMT_PCT)]
+    claimed = [it for it in p["months"] if ctx.keep_expired or ctx.frac(*month_bounds(it["month"])) > 0]
+    show_elig = any(0 < eligible(it) < 1 for it in claimed)
+    if show_elig:
+        value_cols.append(ELIGIBLE_COL)
+    if any(eligible(it) < 1 for it in claimed):
+        method += eligible_from_lines(p, show_elig)
     if has_adds:
         method.append("ניקיון (סעיף 9 לצו ההרחבה): בנוסף, לכל חודש 7.5% מדמי ההבראה, 7.5% מהתשלום בעד שעות "
                       "נוספות ועבודה ביום המנוחה ו-5% מדמי הנסיעה, ו-7.5% מתוספת הוותק (הסכומים החודשיים בעמודות).")
@@ -569,18 +427,18 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
 
     def amount_formula(r, L):
         f = f"={L['n']}{r}*{L['salary']}{r}*{L['scope']}{r}*{L['rate']}{r}"
+        if show_elig:
+            f += f"*{L['elig']}{r}"
         if has_adds:
             if shown_adds:
                 f += f"+{L['n']}{r}*(" + "+".join(f"{L[c]}{r}" for c, _ in shown_adds) + ")"
         return f
 
-    insured = partial(insured_wage, "salary_monthly")
-
-    method += ceiling_method(p["months"])
+    method += ceiling_method(claimed, ctx)
 
     def row_values(it):
         sal, scope = insured(it)
-        v = {"salary": sal, "scope": scope, "rate": it["pension_rate"]}
+        v = {"salary": sal, "scope": scope, "rate": rate_of(it), "elig": eligible(it)}
         if has_adds:
             v.update({c: it.get(k) or 0 for c, k in shown_adds})
         return v
@@ -588,36 +446,14 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
     rs, full, claim = _monthly_grouped_sheet(
         wb, ctx, right_id="pension", name="פנסיה", title="הפרשות לפנסיה",
         method=method, items=p["months"], lim_type="general", value_cols=value_cols,
-        key=lambda it: insured(it) + (it["pension_rate"],)
+        key=lambda it: insured(it) + (rate_of(it), eligible(it))
         + tuple(it.get(k) or 0 for k in adds),
         amount_formula=amount_formula, row_values=row_values,
-        full_of=lambda it: it["month_value"])
+        full_of=lambda it: it["month_value"], due=lambda it: eligible(it) > 0)
     rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction("pension"))
     rs.check = ("pension", full, claim)
     rs.finish(landscape=True)
     return rs
-
-
-def insured_wage(salary_key: str, it: dict) -> tuple[float, float]:
-    """A month's insured wage and job scope. General order: a wage above the average wage is insured
-    up to it, shown as the month's salary at full scope (a month employed in part: that part), so
-    that salary × scope × rate stays the month's value."""
-    if it.get("wage_ceiling") is not None:
-        return it["wage_ceiling"], it.get("wage_ceiling_share", 1)
-    return it[salary_key], it["job_scope"]
-
-
-def ceiling_method(months: list[dict]) -> list[str]:
-    """The explanation lines on the wage ceiling, when it capped a month."""
-    capped = [it for it in months if it.get("wage_ceiling") is not None]
-    if not capped:
-        return []
-    out = ["צו ההרחבה הכללי: ההפרשה היא על השכר עד גובה השכר הממוצע במשק. בחודשים שבהם השכר "
-           "(לפי היקף המשרה) עלה עליו, מוצג בעמודת השכר השכר הממוצע במשק, בהיקף משרה מלא."]
-    parts = WC.ceiling_parts(capped)
-    if parts:
-        out.append(f"בחודש עבודה חלקי התקרה יחסית לימי ההעסקה בחודש, והחלק היחסי מוצג בעמודת היקף המשרה: {parts}.")
-    return out
 
 
 def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
@@ -658,7 +494,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
         salary_label, salary_key = "שכר חודשי (₪)", "salary_used"
         method = [basis,
                   f"לכל חודש: שכר החודש × היקף המשרה × {rate:.3%}. חודשים רצופים זהים מוצגים בשורה אחת; "
-                  "בחודש חלקי היקף המשרה משקף את ימי ההעסקה.", *ceiling_method(block["base_monthly_detail"])]
+                  "בחודש חלקי היקף המשרה משקף את ימי ההעסקה."]
     else:
         block, rate = full_b, sv["severance_rate"]
         salary_label, salary_key = "שכר קובע (₪)", "salary_used"
@@ -671,21 +507,33 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
             method.append("סעיף 14 חל: נתבע ההפרש בין הפיצויים המלאים לבין ההפרשות שהמעסיק היה חייב להפקיד.")
     detail = block["base_monthly_detail"]
     insured = partial(insured_wage, salary_key)
+
     for it in detail:
         it["_w"] = ctx.pmr_w.get((it["effective_period_id"], tuple(it["month"])), 1.0)
+        # the order's contributions are due only after its waiting period (0, or a part of a month)
+        it["_elig"] = month_factor(it["amount"], *insured(it), rate, it["_w"]) if path == "contributions" else 1.0
     show_w = any(abs(it["_w"] - 1) > 1e-12 for it in detail)
+    claimed = [it for it in detail if ctx.keep_expired or ctx.frac(*month_bounds(it["month"]), lim_type) > 0]
+    show_elig = any(0 < it["_elig"] < 1 for it in claimed)
+    if any(it["_elig"] < 1 for it in claimed):
+        method += eligible_from_lines(sv if sv.get("waiting_end") else ctx.s["rights_results"].get("pension") or {},
+                                      show_elig)
+    method += ceiling_method(claimed, ctx)
     value_cols = [Col("salary", salary_label, 12, FMT_MONEY), Col("scope", "היקף משרה", 10, FMT_PCT)]
     if show_w:
         value_cols.append(Col("w", "חלק החודש בתקופה זו", 10, FMT_PCT))
     value_cols.append(Col("rate", "שיעור", 9, FMT_PCT))
-    wterm = (lambda r, L: f"*{L['w']}{r}") if show_w else (lambda r, L: "")
+    if show_elig:
+        value_cols.append(ELIGIBLE_COL)
+    wterm = lambda r, L: "".join(f"*{L[k]}{r}" for k, on in (("w", show_w), ("elig", show_elig)) if on)
     rs, full, claim = _monthly_grouped_sheet(
         wb, ctx, right_id="severance", name="פיצויי פיטורין", title="פיצויי פיטורין",
         method=method, items=detail, lim_type=lim_type, value_cols=value_cols,
-        key=lambda it: (*insured(it), it["_w"]),
+        key=lambda it: (*insured(it), it["_w"], it["_elig"]),
         amount_formula=lambda r, L: f"={L['n']}{r}*{L['salary']}{r}*{L['scope']}{r}*{L['rate']}{r}" + wterm(r, L),
-        row_values=lambda it: {**dict(zip(("salary", "scope"), insured(it))), "w": it["_w"], "rate": rate},
-        full_of=lambda it: it["amount"])
+        row_values=lambda it: {"salary": insured(it)[0], "scope": insured(it)[1], "w": it["_w"],
+                               "elig": it["_elig"], "rate": rate},
+        full_of=lambda it: it["amount"], due=lambda it: it["_elig"] > 0)
     # additions (OT / recreation components in some industries); Section 14 holds → minus required
     # each addition: (label, full value, value inside the claim period). The additions are
     # monthly, so limitation keeps the months inside the window (like the base rows)

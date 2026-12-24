@@ -32,8 +32,10 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from app.export import claim_split
+from app.export.claim_allowances import AllowanceSections
 from app.export.claim_docx_periods import PeriodSections
-from app.export.claim_framework import FrameworkSections
+from app.modules.holidays import get_industry_rules
+from app.export.claim_framework import FrameworkSections, meal_receipts
 from app.export import claim_layer8 as L8
 from app.export import claim_defendants, claim_paid as CP
 from app.export.excel_appendix import mtsh_reports
@@ -74,8 +76,6 @@ MONTHS_HE = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "י
              "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
 DAY_WORDS = {1: "יום אחד", 2: "יומיים", 3: "שלושה ימים", 4: "ארבעה ימים", 5: "חמישה ימים",
              6: "שישה ימים", 7: "שבעה ימים"}
-TRAINING_FUND_SOURCE_CLEANING = ('על פי סעיף 10 לצו ההרחבה, זכאי היה התובע לקרן השתלמות בשיעור 7.5% ע"ח המעסיק, '
-                                 'משכרו בתוספת דמי ההבראה.')
 # The claim speaks only of the part that is not time-barred (user, 10.12.2026)
 PERIOD = "במהלך התקופה שלא התיישנה"
 
@@ -765,6 +765,21 @@ class Ctx:
                 return d(w.get("effective_window_start"))
         return None
 
+    def deposited(self, rid: str) -> float:
+        """What the defendant paid toward a right: its deduction, or (section 14 holds) the severance
+        deposits, which are paid out from the fund and so are not deducted in the claim."""
+        sv = self.rr.get("severance") or {}
+        if rid == "severance" and sv.get("path") == "section_14_holds":
+            return float((sv.get("section_14_comparison") or {}).get("actual_deposits") or 0)
+        return float(self.per_right.get(rid, {}).get("deduction_amount") or 0)
+
+    def claimed_tiers(self) -> list[dict]:
+        """The salary tiers of the claim period: the claim speaks of nothing before it (overtime
+        SKILL: "Claim period only")."""
+        tiers = self.inp.get("salary_tiers") or []
+        ws = self.win_start()
+        return [t for t in tiers if not ws or not d(t.get("end")) or d(t.get("end")) >= ws] or tiers
+
     def ceiling_note(self, wage: float, months: list) -> str:
         """Beside a base line whose wage is the average wage that capped its months (general order)."""
         want = {tuple(m) for m in months}
@@ -772,7 +787,7 @@ class Ctx:
         rows = [*(pn.get("months") or []), *((sv.get("required_contributions") or {}).get("base_monthly_detail") or [])]
         capped = [m for m in rows if m.get("wage_ceiling") is not None and tuple(m["month"]) in want
                   and abs(float(m["wage_ceiling"]) - wage) < 0.005]
-        return WC.ceiling_note(capped) if capped else ""
+        return WC.ceiling_note(capped, self.industry == "metal_large") if capped else ""
 
     def barred(self, type_id: str = "general") -> bool:
         """Part of the employment is time-barred for this limitation type."""
@@ -836,7 +851,7 @@ class Ctx:
 # Builders
 # =============================================================================
 
-class Builder(PeriodSections, FrameworkSections):
+class Builder(PeriodSections, FrameworkSections, AllowanceSections):
     def __init__(self, ssot: dict):
         data = TEMPLATE_PATH.read_bytes()
         self.zin = zipfile.ZipFile(io.BytesIO(data))
@@ -1320,12 +1335,13 @@ class Builder(PeriodSections, FrameworkSections):
         if c.termination == "other_stop" and c.last_day and (c.last_day.year, c.last_day.month) == (2023, 10):
             # stopped by the war, not dismissed (user, 15.12.2026)
             lines.append(f"{WF.WORK_STOPPED_BY_WAR}, {WF.WAR_NOT_MINE}.")
+        permit = c.cd.get("work_permit")
         if c.termination == "fired" and c.last_day and (c.last_day.year, c.last_day.month) == (2023, 10):
             how = [x for x, on in (("ללא הודעה מוקדמת", c.no_prior_notice), (WF.NO_HEARING, c.no_hearing)) if on]
             how = " " + " ו".join(how) if how else ""
             # a bought permit is not the defendant's to stop (user, 15.12.2026)
             lines += [f"{WF.WORK_STOPPED_BY_WAR}.",
-                      (WF.PERMIT_CANCELLED if c.cd.get("work_permit") == "bought" else WF.PERMIT_STOPPED) + f"{how}."]
+                      {"bought": WF.PERMIT_CANCELLED, "without": WF.FIRED_BY_DEFENDANT}.get(permit, WF.PERMIT_STOPPED) + f"{how}."]
         reason = (WF.RESIGNATION_REASONS.get(c.cd.get("resignation_reason") or "")
                   if c.termination == "resigned_as_fired" else None)
         if reason:
@@ -1345,14 +1361,33 @@ class Builder(PeriodSections, FrameworkSections):
     }
 
     def home_frequency(self) -> str | None:
-        """How often the plaintiff went home, from the lodging periods (the longest one):
-        one trip home per lodging visit."""
+        """How often the plaintiff went home, one trip home per lodging visit. Several periods with
+        different frequencies, or lodging in a part of the claim period only: each with its dates."""
+        c = self.c
+        ws, spans = c.win_start(), []
         periods = [p for p in ((self.c.inp.get("lodging_input") or {}).get("periods") or [])
                    if p.get("pattern_type") in ("weekly", "monthly")
                    and sum(int(g.get("count") or 0) for g in p.get("visit_groups") or []) > 0]
         if not periods:
             return None
-        p = max(periods, key=lambda p: ((d(p.get("end")) or date.min) - (d(p.get("start")) or date.min)).days)
+        start = max(x for x in (ws, c.first_day, date.min) if x)
+        for p in sorted(periods, key=lambda p: str(p.get("start"))):
+            a, b = max(d(p.get("start")) or start, start), min(d(p.get("end")) or date.max, c.last_day or date.max)
+            if a <= b:  # inside the claim period
+                f = self._home_frequency(p)
+                if spans and spans[-1][2] == f and (a - spans[-1][1]).days <= 1:
+                    spans[-1][1] = b
+                else:
+                    spans.append([a, b, f])
+        if not spans:
+            return self._home_frequency(max(periods, key=lambda p: str(p.get("end"))))
+        if len(spans) == 1 and spans[0][0] <= start and spans[0][1] >= (c.last_day or date.min):
+            return spans[0][2]
+        words = [f"{f} (בתקופת הלינה שמיום {fmt_date(a)} ועד יום {fmt_date(b)})" for a, b, f in spans]
+        return ", ".join(words[:-1]) + (" ו" if len(words) > 1 else "") + words[-1]
+
+    @staticmethod
+    def _home_frequency(p: dict) -> str:
         visits = sum(int(g.get("count") or 0) for g in p.get("visit_groups") or [])
         if p["pattern_type"] == "monthly":
             return {1: "מדי חודש", 2: "פעמיים בחודש"}.get(visits, f"כ-{visits} פעמים בחודש")
@@ -1395,7 +1430,7 @@ class Builder(PeriodSections, FrameworkSections):
             dd.insert_before(anchor, [self.lodging_para])
             return
         cost = c.cd.get("home_travel_cost")
-        cost = f"{float(cost):,.0f}" if cost and float(cost) > 0 else "[עלות נסיעה]"
+        cost = money(float(cost)).removesuffix(".00") if cost and float(cost) > 0 else "[עלות נסיעה]"
         text = WF.slept_away(place or WF.LODGING_UNKNOWN, freq or "[מדי שבוע / מדי כחודשיים]", cost) + claim_travel.commute_words(c)
         self.lodging_para = clone_para(proto, [(text, first_rpr(proto))])
         dd.insert_before(anchor, [self.lodging_para])
@@ -1486,6 +1521,9 @@ class Builder(PeriodSections, FrameworkSections):
         if not rows:
             return
         proto = rows[0]
+        if intro is not None and c.industry == "construction":  # the orders of the claim period (user, 24.12.2026)
+            replace_text_in_para(intro, "צווי ההרחבה לשנת 2010 ולשנת 2015",
+                                 WF.construction_orders(max(filter(None, (c.first_day, c.win_start()))), c.last_day))
         idx = list(table).index(proto)
         unit = {"hourly": "לשעה", "monthly": "לחודש"}
         for k, g in enumerate(rows_):
@@ -1555,8 +1593,8 @@ class Builder(PeriodSections, FrameworkSections):
         full (125% / 150%), the hours whose regular pay was paid only the premium (25% / 50%)."""
         from app.export.claim_periods import approx
         c = self.c
-        tiers = c.inp.get("salary_tiers") or []
-        is_global = any(t.get("type") == "monthly" or t.get("is_global") for t in tiers)
+        tiers = c.claimed_tiers()
+        is_global = any(W.global_wage(t) for t in tiers)
         kind = " נטו" if tiers and all(t.get("net_or_gross") == "net" for t in tiers) else ""
         pay = " כולל" if is_global else ""  # "שכר כולל" only when the pay was global
         for p in body:
@@ -1600,7 +1638,7 @@ class Builder(PeriodSections, FrameworkSections):
             fact = f"{src} עבור השעות הנוספות כלל את שכר הבסיס בלבד, ללא תוספת השכר המחויבת בדין."
             right = f"{WC.ENTITLED} להפרשי שכר בשיעור {U('תוספת התשלום')} {extra}{in_rest}"
         ot_unpaid = {k[1] for k in all_ot if k[0] == "ot"}
-        if is_global and c.payslips != "received" and ot_unpaid == {True}:
+        if is_global and c.payslips in ("none", "fictitious") and ot_unpaid == {True}:
             # the user's wording for a global wage without proper payslips (24.12.2026); hours of the
             # rest day inside the scope the wage paid for are not overtime, and do not change it
             # (section 5 applies only to a worker under חוק שעות עבודה ומנוחה, not under 18)
@@ -1711,7 +1749,8 @@ class Builder(PeriodSections, FrameworkSections):
                 t.text = f"{WC.THEREFORE} לפיצויי פיטורין כדלהלן (שכר קובע * שנות עבודה * היקף משרה):"
                 lines += self.years_lines(L8.lines(rp, "years"))
                 lines += add_lines()
-                if path == "section_14_holds":
+                section_14 = path == "section_14_holds" and L8.fact(rp, "section_14") > 0.005
+                if section_14:
                     # the required contributions as the module counts them: base + the additions
                     lines.append(self.calc_line(f"בניכוי ההפרשות הנדרשות לפיצויים (סעיף 14): {money(L8.fact(rp, 'section_14'))} ₪"))
             ref = self.appendix_ref("severance") or "כמפורט בנספח החישובים"
@@ -1720,7 +1759,7 @@ class Builder(PeriodSections, FrameworkSections):
                                                           L8.group(rp, "contributions_base").get("total"), ref,
                                                           for_cause=True))
             elif lines:
-                lines[-1 if path != "section_14_holds" else -2].append(make_run(self.rpr_calc, f" ({ref})"))
+                lines[-2 if section_14 else -1].append(make_run(self.rpr_calc, f" ({ref})"))
             self.doc.insert_after(p, lines)
         ded = float(r.get("deduction_amount") or 0)
         p = self.para_in(body, "עיון בטבלת ריכוז הנתונים")
@@ -1806,7 +1845,8 @@ class Builder(PeriodSections, FrameworkSections):
         # part of a month at its real job scope (not a whole month at a smaller one)
         cut = L8.fact(rp, "alt_cut") > 0
         rows = [[w, b, sal, scope, ms, ex] for sal, scope, w, b, ms, ex in L8.month_rows(rp, "alt_base")] if rate > 0 else []
-        if rate <= 0 or not rows:
+        due = L8.group(rp, "alt").get("due")  # after the deposits; None when there are none
+        if rate <= 0 or not rows or (due is not None and float(due) <= 0.005):
             return True
         alt = [clone_para(p_years, [(WC.pension_order_alternative(pct(rate)), rpr)]),
                clone_para(p_years, [(f"{W.WAGE} ברוטו {PERIOD if cut else WC.DURING_EMPLOYMENT} היה כדלהלן:", rpr)])]
@@ -1828,8 +1868,16 @@ class Builder(PeriodSections, FrameworkSections):
             alt.append(roman(f"{num(w, 4)} חוד'{note} * {wage} = {money(b)} ₪{capped}."))
         # the total as a roman line of its own, then "משכך" as a lettered item (user, 21.12.2026)
         alt.append(roman(f'סה"כ: {money(total)} ₪.'))
-        alt.append(clone_para(p_years, [(f"{WC.ENTITLED} {'להשלמת הפרשות' if ded > 0.005 else 'להפרשות'} לפיצויי פיטורים כדלהלן:", rpr)]))
-        alt.append(self.calc_line(f"{money(total)} ₪ * {pct(rate)} = {money(L8.amount(alt_line))} ₪ בתוספת ריבית והצמדה כדין."))
+        name = "להפרשות" if due is None else "להשלמת הפרשות"
+        alt.append(clone_para(p_years, [(f"{WC.ENTITLED} {name} לפיצויי פיטורים כדלהלן:", rpr)]))
+        line = f"{money(total)} ₪ * {pct(rate)} = {money(L8.amount(alt_line))} ₪"
+        tail = " בתוספת ריבית והצמדה כדין."
+        if due is None:
+            alt.append(self.calc_line(line + tail))
+        else:
+            paid = float(L8.group(rp, "alt").get("deduction") or 0)
+            alt += [self.calc_line(line), self.calc_line(f"בניכוי סכומים {WC.PAID_BY_DEFENDANT}: {money(paid)} ₪"),
+                    self.calc_line(f'סה"כ: {money(float(due))} ₪' + tail)]
         self.doc.insert_after(anchor, alt)
         return True
 
@@ -1916,7 +1964,11 @@ class Builder(PeriodSections, FrameworkSections):
         first = not getattr(self, "_mtsh_cited", False)
         self._mtsh_cited = True
         seen = "" if first or not letter else f" (המסומנת באות {letter} לעיל)"
-        text = WC.paid_to_fund(seen, fund, amount, note)
+        # section 14 holds: the deposits stay in the fund, and the claim deducts the required ones
+        kept = ded <= 0.005 and rid == "severance" and c.deposited(rid) > 0.005
+        if kept:
+            amount = money(c.deposited(rid))
+        text = WC.paid_to_fund(seen, fund, amount, note, deducted=not kept)
         rpr = first_rpr(p)
         for rr in runs(p):
             _parent_of(p, rr).remove(rr)
@@ -1957,15 +2009,20 @@ class Builder(PeriodSections, FrameworkSections):
             if p is not None:
                 for rr in runs(p)[1:]:
                     _parent_of(p, rr).remove(rr)
-                # cleaning: the source of the right as approved for the normative framework (09.12.2026);
-                # other industries (a personal agreement) stay for the lawyer
-                cleaning = c.industry == "cleaning" and not c.inp.get("training_fund_tiers")
-                runs(p)[0].find(q("t")).text = TRAINING_FUND_SOURCE_CLEANING if cleaning else "[מקור הזכאות לקרן השתלמות]"
-        elif self.training_6y_clause():
+                # the source of the right as in the normative framework (09.12.2026); a personal
+                # agreement stays for the lawyer
+                src = None if c.inp.get("training_fund_tiers") else c.industry
+                runs(p)[0].find(q("t")).text = WC.TRAINING_FUND_SOURCE.get(src, WC.TRAINING_FUND_AGREEMENT)
+        elif c.inp.get("training_fund_tiers") or c.inp.get("is_construction_foreman"):
+            # the agreement's tiers, or a certified foreman's rate, in place of the workers' tiers
             p = self.para_in(body, "בצו ההרחבה לשנת 2010")
             if p is not None:
-                replace_text_in_para(p, '2.5% ע"ח המעביד', '2.5% ע"ח המעביד, ולאחר צבירת ותק ענפי של 6 שנים '
-                                                            'להפרשה בשיעור 5% ע"ח המעביד')
+                self._set_text(p, WC.TRAINING_FUND_AGREEMENT if c.inp.get("training_fund_tiers")
+                               else WC.TRAINING_FUND_SOURCE["foreman"])
+        else:
+            p = self.para_in(body, "בצו ההרחבה לשנת 2010")
+            if p is not None:
+                self._set_text(p, WC.construction_training_fund(self.training_6y_clause()))
         first = int(L8.fact(rp, "first_month"))
         for p in body:
             if first:
@@ -2035,7 +2092,9 @@ class Builder(PeriodSections, FrameworkSections):
             if p is not None and tot > 0:
                 self._set_text(p, WC.seniority_at_end(num(tot)))
         p = self.para_in(body, "משכך, ובהתאם להוראות צו ההרחבה")
-        if p is not None:
+        if p is not None and L8.fact(rp, "days") <= 0:  # temporary work only: a share of the wage, no days
+            self.doc.remove(p)
+        elif p is not None:
             fill(p, "ימי הבראה", num(L8.fact(rp, "days")))
             replace_text_in_para(p, " בשנתיים האחרונות לעבודתו",
                                  " " + (PERIOD if c.barred() else WC.DURING_EMPLOYMENT))
@@ -2129,7 +2188,7 @@ class Builder(PeriodSections, FrameworkSections):
             months = c.worked_months(start)
         p = self.para_in(body, "התובע פוטר מעבודתו")
         if p is not None:
-            if c.termination in ("resigned", "other_stop"):
+            if c.termination != "fired":  # resigned as dismissed and an unanswered reason too
                 replace_text_in_para(p, "התובע פוטר מעבודתו במהלך", WC.EMPLOYMENT_ENDED)
             if c.last_day:
                 fill(p, "חודש הסיום", month_name(c.last_day))
@@ -2353,7 +2412,6 @@ class Builder(PeriodSections, FrameworkSections):
         days are the form's rest day, and its eve when a holiday there was not due because the
         week had five work days (holidays/SKILL.md)."""
         from app.export.claim_periods import EVE_NAME, REST_NAME
-        from app.modules.holidays import get_industry_rules
         c = self.c
         rest_day = c.inp.get("rest_day") or "saturday"
         rest, eve = REST_NAME.get(rest_day, "שבת"), EVE_NAME.get(rest_day, "שישי")
@@ -2376,6 +2434,17 @@ class Builder(PeriodSections, FrameworkSections):
             else:
                 s += f" אשר לא חלו ביום המנוחה (ימי {rest})"
         return s + "."  # the appendix: a line of its own at the section's end (appendix_refs)
+
+    def temporary_worker_only(self, body: list[ET.Element], keep: str, lead: str, temp: list[dict], rid: str) -> None:
+        """Agriculture / gardening, no longer than the order's temporary months: a share of the wage
+        instead of the right, so the cause has no days, years or holidays to speak of."""
+        kept = self.para_in(body, keep)
+        for p in body:
+            if p is not kept and not ptext(p).strip().startswith("כאמור לעיל, לא שילמה"):
+                self.doc.remove(p)
+        self._set_text(kept, lead)
+        self.doc.insert_after(kept, [self.calc_line(temp_pay_line(t)) for t in temp]
+                              + self.totals(rid, suffix=" בתוספת ריבית והצמדה כדין."))
 
     def holidays(self) -> None:
         c = self.c
@@ -2403,9 +2472,14 @@ class Builder(PeriodSections, FrameworkSections):
         considered, fell_count = int(L8.fact(rp, "considered")), int(L8.fact(rp, "fell"))
         elections = int(L8.fact(rp, "election_years"))
         any_election = elections > 0
+        tenth_day = get_industry_rules(c.industry).may_day  # wood: nine holidays and 1 May
         total_days = L8.fact(rp, "days")
+        if total_days <= 0 and L8.lines(rp, "temp"):
+            self.temporary_worker_only(body, "משכך זכאי התובע לדמי חגים",
+                                       f"{WC.ENTITLED_} לדמי חגים כדלהלן:", L8.lines(rp, "temp"), "holidays")
+            return
         for p in body:
-            fill(p, "ימי חג בשנה", "10" if any_election else "9")
+            fill(p, "ימי חג בשנה", "10" if any_election or tenth_day else "9")
             if c.barred():
                 replace_text_in_para(p, "במהלך [שנות עבודה] שנות עבודתו", PERIOD)
             else:  # "במהלך שנת עבודתו בשירות הנתבעת זכאי..." (user, 21.12.2026)
@@ -2529,7 +2603,7 @@ class Builder(PeriodSections, FrameworkSections):
         if c.claimed("salary_completion"):
             new.append(self.heading("השלמה לשכר מינימום:"))
             sources = {r.get("minimum_source") for r in c.s.get("period_month_records") or []
-                       if r.get("minimum_applied")}
+                       if r.get("minimum_applied") and c.mfrac(tuple(r["month"])) > 0}
             below = ("משכר המינימום או מהשכר התעריפי לפי צו ההרחבה בענף הבנייה" if "tariff" in sources
                      else "משכר המינימום או משכר המינימום הענפי לפי צו ההרחבה בענף הניקיון"
                      if "cleaning" in sources
@@ -2563,8 +2637,7 @@ class Builder(PeriodSections, FrameworkSections):
                                           f" = {money(L8.amount(ln))} ₪"))
             # Construction order 2025: actual expense, receipts, written demand within 6 months
             # (user decision 11.12.2026: the rate stays, a yellow note for the lawyer)
-            if any(tuple(m["month"]) >= (2025, 4) and float(m.get("nights") or 0) > 0
-                   for m in ma.get("monthly_breakdown") or []):
+            if meal_receipts(ma, c.mfrac):
                 new.append(self.item("[לבדוק: צו ההרחבה בענף הבנייה משנת 2025 (סעיף 16) מתנה את תשלום האש\"ל, "
                                      "מיום 1.4.2025, בהוצאה בפועל, בקבלות ובדרישה בכתב בתוך 6 חודשים]"))
             new += self.totals("meal_allowance", suffix=" בתוספת ריבית והצמדה כדין.")
@@ -2575,91 +2648,6 @@ class Builder(PeriodSections, FrameworkSections):
                 new += self.allowance_lines(rid)
         if new and anchor is not None:
             self.doc.insert_before(anchor, new)
-
-    def seniority_bonus_lines(self) -> list[ET.Element]:
-        """Seniority bonus by the industry order (seniority-bonus/SKILL.md, cleaning §7:
-        user decision 11.12.2026). Per-hour bonus: hours × rate, grouped by rate."""
-        from app.utils.static_data import get_static_data
-        c = self.c
-        sb = c.rr.get("seniority_bonus") or {}
-        rp = L8.right(c.s, "seniority_bonus")
-        cfg = get_static_data().settings.seniority_bonus_config.get(c.industry) or {}
-        lines = [self.heading("תוספת ותק:")]
-        unpaid = CP.unpaid_name(c, "seniority_bonus", "תוספת ותק")
-        if sb.get("unit") == "hour":
-            tiers = cfg.get("tiers") or []
-            ordinal = {2: "השנייה", 3: "השלישית", 4: "הרביעית", 5: "החמישית", 6: "השישית"}
-            rates = ", ו".join(f"בסך {money(float(t['amount']))} ₪ לכל שעת עבודה החל מהשנה "
-                               f"{ordinal.get(int(t['from_year']), str(t['from_year']))} {WC.TO_HIS_WORK}" for t in tiers)
-            src = cfg.get("claim_source", "צו ההרחבה")
-            lines.append(self.item(WC.by_order(src, f"לתוספת ותק {rates}", unpaid)))
-            lines += [self.calc_line(f"כ-{num(L8.value(ln, 'hours'))} שעות * {money(L8.value(ln, 'value'))} ₪"
-                                     f" = {money(L8.amount(ln))} ₪") for ln in L8.lines(rp, "hours")]
-        else:
-            # Per-year units (new industries, user 11.12.2026): the order's rule, then a line per year
-            src = cfg.get("claim_source", "צו ההרחבה")
-            unit = sb.get("unit")
-            amount = float(cfg.get("amount") or 0)
-            cap = int(cfg.get("max_years") or 0)
-            if unit == "percent":
-                rule = (f"בשיעור של {num(amount * 100)}% {WC.OF_HIS_WAGE} אצל הנתבעת"
-                        + (f", עד {cap} שנות ותק" if cap else ""))
-            elif unit == "month_fixed":
-                rule = (f"בסך {money(amount)} ₪ לחודש בגין כל שנת ותק אצל הנתבעת, החל מהשנה השנייה {WC.TO_HIS_WORK}"
-                        + (f" ועד לסך של {money(amount * cap)} ₪ לחודש" if cap else "")
-                        + f", {WC.BY_JOB_SCOPE}")
-            elif unit == "tariff_gap":
-                rule = (f"בשיעור של {num(amount * 100)}% מהשכר התעריפי בגין כל שנת ותק, החל מהשנה השנייה {WC.TO_HIS_WORK}"
-                        + (f" ועד {num(amount * cap * 100)}%" if cap else "")
-                        + ", וזאת מעבר לשכר המינימום")
-            else:
-                rule = ""
-            lines.append(self.item(WC.by_order(src, "לתוספת ותק" + (f" {rule}" if rule else ""), unpaid)))
-            lines += [self.calc_line(f"{L8.day(ln['start']).year}: {money(L8.amount(ln))} ₪") for ln in L8.lines(rp, "years")]
-        lines += self.totals("seniority_bonus", suffix=" בתוספת ריבית והצמדה כדין.")
-        return lines
-
-    ALLOWANCE_NAMES = {"annual_grant": "מענק שנתי", "meal_money": "דמי כלכלה", "family_allowance": "תוספת משפחה"}
-
-    def allowance_lines(self, rid: str) -> list[ET.Element]:
-        """Annual grant / meal money / family allowance by the industry order
-        (industry-bonuses/SKILL.md, user 11.12.2026): the rule, a line per year, the total."""
-        from app.utils.static_data import get_static_data
-        c = self.c
-        ar = c.rr.get(rid) or {}
-        cfg = (get_static_data().settings.industry_allowances_config.get(rid) or {}).get(c.industry) or {}
-        name = self.ALLOWANCE_NAMES[rid]
-        src = cfg.get("claim_source", "צו ההרחבה")
-        rows = sorted(ar.get("monthly_breakdown") or [], key=lambda m: tuple(m["month"]))
-        bases = {m.get("basis") for m in rows}
-        lines = [self.heading(f"{name}:")]
-        rule = []
-        if rid == "family_allowance":
-            status = ar.get("spouse_status")
-            amounts = cfg.get(status) or {}
-            lines.append(self.item(WC.SPOUSE["not_working" if status == "not_working" else "working"]))
-            if "work_days" in bases:
-                rule.append(f"בסך {money(float(amounts.get('daily') or 0))} ₪ לכל יום עבודה")
-            if "job_scope" in bases:
-                rule.append(f"בסך {money(float(amounts.get('monthly') or 0))} ₪ לחודש, {WC.BY_JOB_SCOPE}")
-        else:
-            if "work_days" in bases:
-                rule.append(f"בסך {money(float(cfg.get('per_work_day') or 0))} ₪ לכל יום עבודה")
-            if "monthly_wage" in bases:
-                rule.append(WC.HALF_MONTHLY_WAGE)
-        noun = {"annual_grant": "למענק שנתי", "meal_money": "לדמי כלכלה", "family_allowance": "לתוספת משפחה"}[rid]
-        lines.append(self.item(WC.by_order(src, f"{noun} {' ובתקופת השכר החודשי '.join(rule)}", CP.unpaid_name(c, rid, name))))
-        for ln in L8.lines(L8.right(c.s, rid), "years"):
-            yy = L8.day(ln["start"]).year
-            if ln["key"] == "work_days":
-                base = L8.exact(ln, "days")
-                about = "" if abs(base - round(base)) < 1e-9 else "כ-"
-                lines.append(self.calc_line(f"{yy}: {about}{num(L8.value(ln, 'days'))} ימי עבודה * "
-                                            f"{money(L8.value(ln, 'value'))} ₪ = {money(L8.amount(ln))} ₪"))
-            else:
-                lines.append(self.calc_line(f"{yy}: {money(L8.amount(ln))} ₪"))
-        lines += self.totals(rid, suffix=" בתוספת ריבית והצמדה כדין.")
-        return lines
 
     def lodging_lines(self) -> list[ET.Element]:
         """Where, at whose request, when and how many nights (user, 09.12.2026).
@@ -2902,13 +2890,14 @@ class Builder(PeriodSections, FrameworkSections):
             new = [clone_para(proto, emph_segments(lead + f"ומשכך {WF.SCOPE_IS} על:", rpr))]
             for i, (a, b, share) in enumerate(runs_):
                 from app.export.layout import month_bounds
-                s0, _ = month_bounds(a)
-                _, e1 = month_bounds(b)
+                # inside the employment: the first and last months are not always whole
+                s0, e1 = max(month_bounds(a)[0], c.first_day or date.min), min(month_bounds(b)[1], c.last_day or date.max)
                 # a period already named in the claim is referred to by its name
-                from app.export.claim_periods import in_period
+                from app.export.claim_periods import in_period, months_or_days
                 named = next((k for k, bl in enumerate(self.tl.blocks) if k in self.tl.defined
                               and bl.start and (bl.start.year, bl.start.month) == (s0.year, s0.month)), None)
-                label = in_period(named) if named is not None else f"מיום {fmt_date(s0)} ועד יום {fmt_date(e1)}"
+                label = in_period(named) if named is not None else (
+                    f"מיום {fmt_date(s0)} ועד יום {fmt_date(e1)} (סה\"כ: {months_or_days(s0, e1, self.tl.periods)})")
                 item = clone_para(proto, emph_segments(
                     f"{label}: {percent(share)}" + (";" if i < len(runs_) - 1 else "."), rpr))
                 lvl = item.find(f"{q('pPr')}/{q('numPr')}/{q('ilvl')}")
@@ -3707,15 +3696,17 @@ class Builder(PeriodSections, FrameworkSections):
         no_slips = c.payslips == "none"
         # a bought permit is registered to someone else: no reports of the defendant (user, 15.12.2026)
         no_reports = no_slips or not mtsh_reports(c.s)
+        # the permit's own words only when the form says there was one (user, 24.12.2026)
+        permit = c.work_permit and not no_reports
         for p in list(dd.root.iter(q("p"))):
             t = ptext(p).lstrip()
             if not self.payslip_component() and "(למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" in t:
                 replace_text_in_para(p, " (למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)", "")
+            if not permit and t.startswith('עפ"י אישור התמ"ת, '):
+                replace_text_in_para(p, 'עפ"י אישור התמ"ת, ', "")
             if not no_reports:
                 continue
-            if t.startswith('עפ"י אישור התמ"ת, '):
-                replace_text_in_para(p, 'עפ"י אישור התמ"ת, ', "")
-            elif t.startswith("עיון בריכוזי נתוני ההשתכרות של התובע מלמד כי היה זכאי"):
+            if t.startswith("עיון בריכוזי נתוני ההשתכרות של התובע מלמד כי היה זכאי"):
                 replace_text_in_para(p, "עיון בריכוזי נתוני ההשתכרות של התובע מלמד כי היה זכאי", WC.WAS_ENTITLED)
             elif t.startswith("עיון בטבלת ריכוז הנתונים של התובע מעלה כי במהלך תקופת עבודתו והפרישה"):
                 replace_text_in_para(p, "עיון בטבלת ריכוז הנתונים של התובע מעלה כי במהלך תקופת עבודתו והפרישה",

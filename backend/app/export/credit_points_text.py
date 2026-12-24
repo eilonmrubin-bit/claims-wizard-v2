@@ -41,6 +41,8 @@ def credit_points_item(rows, personal: dict, female: bool) -> str:
     pts = _points(rows)
     woman = " ו-½ נקודה לתובעת לפי סעיף 36א " + ORD if female else ""
     who = "התובעת" if female else "התובע"
+    if pts == "ללא" and (status in ("resident", "palestinian") or (status == "manual" and residency == "resident")):
+        return "נקודות זיכוי – ללא: בחישוב לא הובאו בחשבון נקודות זיכוי;"
     if status == "resident":
         return (f"נקודות זיכוי – {pts}: שתי נקודות לפי סעיף 34 {ORD}, ¼ נקודה לפי סעיף 36 {ORD}{woman} "
                 "(ללא נקודות זיכוי בעד ילדים או בעד נסיבות אישיות אחרות);")
@@ -49,15 +51,23 @@ def credit_points_item(rows, personal: dict, female: bool) -> str:
                 f"בתחום הסיעוד, ולכן הובאו בחשבון נקודות הזיכוי לפי סעיפים 34, 36 ו-36א {ORD}, כאמור בתקנה 3(א) "
                 f"{FW_REGS}. {PRO_RATA};")
     if status == "foreign_other":
+        years = {r.tax_year for r in rows}
         extra = (f", ½ נקודה לפי סעיף 36א {ORD} (תקנה 3(ב) לתקנות)" if female else "")
         early = ""
-        if any(r.tax_year < 2018 for r in rows):
-            early = (" בשנות המס 2015–2017 הובאו בחשבון הנקודות לפי נוסח התקנות שחל באותן שנים (בשנת 2017 – "
-                     "חצי נקודה לפי הוראת השעה שבתקנה 3 לתקנות התיקון, התשע\"ז-2017).")
+        if any(2015 <= y < 2018 for y in years):  # only the claim's own years, each by the rule it had
+            early = (" בשנות המס 2015–2017 הובאו בחשבון הנקודות לפי נוסח התקנות שחל באותן שנים"
+                     + (" (בשנת 2017 – חצי נקודה לפי הוראת השעה שבתקנה 3 לתקנות התיקון, התשע\"ז-2017)" if 2017 in years else "")
+                     + ".")
+        if min(years) < 2015:
+            early += f" עד שנת המס 2014, לפני תחולת התקנות, הובאו בחשבון נקודות הזיכוי לפי סעיפים 34 ו-36 {ORD}."
+        if max(years) < 2018:
+            one = ""
+        else:
+            since = "" if min(years) >= 2018 else "משנת המס 2018 "
+            one = f", ולכן {since}הובאה בחשבון נקודת זיכוי אחת לפי סעיף 34 {ORD} (תקנה 3(א1) לתקנות){extra}"
         return (f"נקודות זיכוי – {pts}: {who} עובד{'ת' if female else ''} זר{'ה' if female else ''} חוקי{'ת' if female else ''} "
                 f"כהגדרתו בתקנה 2 {FW_REGS} (בעל{'ת' if female else ''} אשרה ורישיון מסוג ב/1), שאינ{'ה' if female else 'ו'} "
-                f"מועסק{'ת' if female else ''} בתחום הסיעוד, ולכן הובאה בחשבון נקודת זיכוי אחת לפי סעיף 34 {ORD} "
-                f"(תקנה 3(א1) לתקנות){extra}.{early} {PRO_RATA};")
+                f"מועסק{'ת' if female else ''} בתחום הסיעוד{one}.{early} {PRO_RATA};")
     if status == "palestinian":
         return (f"נקודות זיכוי – {pts}: {who} תושב{'ת' if female else ''} האזור שאינ{'ה' if female else 'ו'} "
                 f"אזרח{'ית' if female else ''} ישראלי{'ת' if female else ''}, ולכן הובאו בחשבון נקודות הזיכוי לפי סעיפים "

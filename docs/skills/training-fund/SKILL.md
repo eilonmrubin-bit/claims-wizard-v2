@@ -510,9 +510,8 @@ Input:
   industry: "agriculture"
 
 Expected:
-  eligible: false
-  ineligible_reason: "ענף חקלאות — אין זכות אישית לעובד רגיל"
-  No calculation.
+  eligible: true
+  employer_rate = 1% for all months
 ```
 
 ### Fixture 6: General without custom tiers — ineligible

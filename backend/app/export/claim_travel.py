@@ -15,6 +15,7 @@ Pure functions: the caller (claim_docx.ClaimBuilder) adds the paragraphs.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date
 
@@ -131,6 +132,15 @@ def months_word(k: int) -> str | None:
     return {1: "כחודש", 2: "כחודשיים", 3: "כשלושה חודשים"}.get(months, f"כ-{months} חודשים")
 
 
+_ONE = {"חודשים": "חודש אחד", "שבועות": "שבוע אחד", "יציאות": "יציאה אחת", "ימי נסיעה": "יום נסיעה אחד",
+        "ימי עבודה": "יום עבודה אחד", "ימים": "יום אחד"}
+
+
+def singular(text: str) -> str:
+    """"1 חודשים" → "חודש אחד": one of a thing is never written with its plural."""
+    return re.sub(rf"(?<![\d.,\-])1 ({'|'.join(_ONE)})(?![א-ת])", lambda m: _ONE[m.group(1)], text)
+
+
 def _count(x: float) -> str:
     """A count of months: whole when it is (to a tenth), else one decimal."""
     return num(round(x)) if abs(x - round(x)) < 0.05 else num(x, 1)
@@ -213,6 +223,10 @@ class TravelExplainer:
         return f" * {money(seg.rate)} ₪ = {money(L8.amount(seg.line))} ₪"
 
     def plan(self, head: str, rates_daily: str, rates_trip: str) -> list[tuple[str, str]] | None:
+        out = self._plan(head, rates_daily, rates_trip)
+        return out and [(kind, singular(text)) for kind, text in out]
+
+    def _plan(self, head: str, rates_daily: str, rates_trip: str) -> list[tuple[str, str]] | None:
         """[("item" | "calc", text)] for the cause, after its first ("לא שילמה") paragraph.
         head = the entitlement sentence up to "בסך"; rates_* = the rate(s) with their unit.
         None: no explanation (the caller keeps the plain "N ימים * rate" lines)."""
@@ -230,7 +244,10 @@ class TravelExplainer:
                 ("item", f"{WC.ENTITLED} לדמי נסיעות כדלהלן:")] if any_lodging
                else [("item", f"{head} {rates}, וסה\"כ:")])
         for s in segs:
-            label = f"מיום {fmt_date(s.start)} ועד יום {fmt_date(s.end)}"
+            a, b = s.start, s.end
+            if s.period and not s.commute:  # all its days are lodging trips: the lodging's own dates
+                a, b = max(a, L8.day(s.period.get("start")) or a), min(b, L8.day(s.period.get("end")) or b)
+            label = f"מיום {fmt_date(a)} ועד יום {fmt_date(b)}"
             if s.kind == "daily":
                 months, avg = self._average(s)
                 desc = f"{WC.WENT_DAILY}, {avg} ימי עבודה בחודש" if avg else WC.WENT_DAILY

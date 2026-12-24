@@ -11,7 +11,7 @@ import copy
 import xml.etree.ElementTree as ET
 from datetime import date, timedelta
 
-from app.export.claim_net_gross import calc_ref, is_fixed, net_basis, ref as gross_up_ref
+from app.export.claim_net_gross import calc_ref, gross_short, is_fixed, wage_input, net_basis, ref as gross_up_ref
 from app.export import claim_gross_ref, claim_wording as W
 from app.export import claim_wording_causes as WC
 from app.export.claim_voice import say
@@ -72,29 +72,6 @@ def emph_segments(text: str, rpr: ET.Element | None) -> list[tuple[str, ET.Eleme
         text = text[b + 1:]
     return out
 
-def wage_input(ssot: dict, tier: dict) -> dict | None:
-    """Layer 8 WageInputFacts of a salary tier (by its input type and amount)."""
-    amt = round(float(tier.get("amount") or 0), 6)
-    for f in ((ssot.get("presentation") or {}).get("facts") or {}).get("wage_inputs") or []:
-        if f.get("input_type") == tier.get("type") and round(float(f.get("amount") or 0), 6) == amt:
-            return f
-    return None
-
-
-def gross_short(tier: dict, facts: dict | None = None) -> str:
-    """The wage as entered, in gross: "448.00 ₪ ליום" (user 12.12.2026). A net wage is grossed
-    up per tax year (claim_net_gross): one gross value, or "כ-" and the average by work days
-    when the period spans years with different gross-ups."""
-    unit = {"daily": "ליום", "hourly": "לשעה", "monthly": "לחודש", "per_shift": "למשמרת"}
-    amt = float(tier.get("amount") or 0)
-    pre = ""
-    if tier.get("net_or_gross") == "net" and facts:
-        f = facts  # layer 8 BlockFacts: the gross-up ratio over the period's months
-        if f.get("net_to_gross") is not None:
-            amt *= float(f["net_to_gross"])
-            pre = "" if f.get("net_to_gross_uniform", True) else "כ-"
-    return f"{pre}{money(amt)} ₪ {unit.get(tier.get('type'), '')}".strip()
-
 
 class PeriodSections:
     """Mixin: needs self.doc, self.c and the claim_docx helpers (imported lazily)."""
@@ -145,17 +122,18 @@ class PeriodSections:
                 if r.get("salary_input_type") == tier.get("type")
                 and abs(float(r.get("salary_input_amount") or 0) - amt) < 0.001]
 
-    def _daily_detail(self, tier: dict) -> tuple[float | None, float | None]:
+    def _daily_detail(self, tier: dict) -> tuple[float | None, float | None, bool]:
         """Daily wage: the hours the day's pay is divided by and the gross hourly wage,
         when the same in all its months. The hours are the salary conversion's own divisor
         (gross daily ÷ gross hourly, from the weekly pattern), not the month's actual
         regular hours, so the sentence agrees with the hourly wage it states."""
         if tier.get("type") != "daily":
-            return None, None
+            return None, None, False
         f = self._wage_input(tier)
         if f and f.get("day_hours") is not None:
-            return float(f["day_hours"]) or None, float(f["hourly"]) or None
-        return None, None
+            full = any(self._full_day(b) for b in self.tl.blocks if b.tier is tier or b.tier.get("id") == tier.get("id"))
+            return float(f["day_hours"]) or None, float(f["hourly"]) or None, full
+        return None, None, False
 
     def _wage_input(self, tier: dict) -> dict | None:
         """Layer 8 WageInputFacts of the wage as entered."""
@@ -277,7 +255,7 @@ class PeriodSections:
     def wage_kind(self) -> str:
         """"global" when every salary tier is global (monthly, or daily / per shift marked
         global), "hourly" when none is, else "mixed"."""
-        flags = {t.get("type") == "monthly" or bool(t.get("is_global")) for t in self.c.inp.get("salary_tiers") or []}
+        flags = {W.global_wage(t) for t in self.c.claimed_tiers()}
         return "global" if flags == {True} else "mixed" if flags == {True, False} else "hourly"
 
     # ------------------------------------------------------------------ two periods
@@ -287,6 +265,11 @@ class PeriodSections:
         if not float(f.get("hourly") or 0):
             return 0.0, 0.0, False
         return float(f["hourly"]), float(f.get("unit_hours") or 0), not f.get("hourly_uniform", True)
+
+    def _full_day(self, b) -> bool:
+        """The period's daily wage was divided by a legal full day, by the calculation's own basis."""
+        return any(r.get("salary_hours_basis") == "full_day" for r in self.c.s.get("period_month_records") or []
+                   if r.get("effective_period_id") in b.ep_ids)
 
     def _month_basis(self, b) -> str:
         """" (לפי 182 שעות)", 173 for a minor's monthly wage; empty when they vary in the period."""
@@ -349,7 +332,7 @@ class PeriodSections:
             hourly, unit_h, avg = self._block_wage(b)
             hourlies.append((hourly, avg))
             basis = ""
-            full = typ == "daily" and unit_h and min(abs(float(unit_h) - 8), abs(float(unit_h) - 8.4)) < 0.005
+            full = typ == "daily" and unit_h and self._full_day(b)
             if full:
                 # a daily wage ÷ a legal full day (user decision 20.12.2026)
                 basis = f" (לפי יום עבודה מלא בן {num(unit_h)} שעות)"
@@ -494,7 +477,8 @@ class PeriodSections:
             # an introduction to the table (user, 12.12.2026); the table shows gross values only
             # no parentheses (user, 12.12.2026)
             fixed = is_fixed(self.c.s.get("period_month_records"))
-            net_txt = ((f", {W.NET_PERIODS_FIXED}. בטבלה" if fixed else
+            nets = self.net_by_brackets(self.wage_runs())
+            net_txt = ", ובטבלה" if nets else ((f", {W.NET_PERIODS_FIXED}. בטבלה" if fixed else
                         f", {W.NET_PERIODS} השכר לשכר ברוטו, "
                         f"{calc_ref(self.c.letters.get('net_gross'))}. בטבלה")
                        if any(b.tier.get("net_or_gross") == "net" for b in tl.blocks) else ", ובטבלה")
@@ -505,7 +489,13 @@ class PeriodSections:
             cut = text.find(". בטבלה") if not fixed and "בטבלה" in net_txt else -1
             parts = [text[:cut + 1], text[cut + 2:]] if cut > 0 else [text]
             intro = [clone_para(sal, [(x, rpr)]) for x in parts]
-            dd.insert_after(sal, intro + [self.conditions_table()] + wage_paras(sal) + self.overtime_paras(pat))
+            table = intro + [self.conditions_table()]
+            if nets:  # the net agreement, once, as with one wage or two; the gross values follow it
+                pmr = self.c.s.get("period_month_records")
+                agreed = clone_para(sal, [(net_basis(pmr, self.c.letters.get("net_gross")) + ".", rpr)])
+                dd.insert_after(sal, [agreed] + wage_paras(sal) + table + self.overtime_paras(pat))
+            else:
+                dd.insert_after(sal, table + wage_paras(sal) + self.overtime_paras(pat))
             dd.remove(sal, pat)
             return
         def strip_values(lines: list[str]) -> tuple[list[str], bool]:
@@ -728,7 +718,6 @@ class PeriodSections:
     def wage_block(self) -> tuple[str, list[str]] | None:
         """The lead-in and one item per run of months: "בחודשים 07.2022–11.2022 – שכר שעתי: ...;
         שכר יומי: 9.5 שעות * 41.869 ₪ = 397.76 ₪; שכר יסוד חודשי: 182 שעות * 41.869 ₪ = 7,620.19 ₪"."""
-        from app.export.claim_salary import E
         runs = self.wage_runs()
         if not runs:
             return None
@@ -739,7 +728,7 @@ class PeriodSections:
             # "(סה"כ: 5 חודשים)" in the gross-up layout (user, 20.12.2026)
             return f"בחודש {fa}" if fa == fb else f"בחודשים {fa}–{fb}" + (f' (סה"כ: {n} חודשים)' if count else "")
         lead = W.GROSS_LEAD
-        if all(self.compact_gross(x["rec"], calc=False) for x in runs):
+        if self.net_by_brackets(runs):
             # a net wage grossed up by tax brackets, the same for one wage and for several (user,
             # 22-23.12.2026, חמאיל): the net is stated once, in the facts above; one sentence sends
             # to the appendix, with no gross-up and no gross lines in the claim ("השמט כפי שביקשתי")
@@ -750,6 +739,12 @@ class PeriodSections:
                   else label(x['first'], x['last']) + " – " + t)(self.wage_text(x["rec"]))
                  + (";" if k < len(runs) - 1 else ".") for k, x in enumerate(runs)]
         return lead, items
+
+    def net_by_brackets(self, runs: list[dict]) -> bool:
+        """Some of the wages were net, and all of those were grossed up by tax brackets: the claim has
+        no gross-up in it, whatever the other periods' wage was (claim-export SKILL)."""
+        nets = [x["rec"] for x in runs if x["rec"].get("salary_input_net_or_gross") == "net"]
+        return bool(nets) and all(self.compact_gross(r, calc=False) for r in nets)
 
     def compact_gross(self, r: dict, calc: bool = True) -> str | None:
         """One period's gross wage in the periods list's style (user, 21.12.2026): the values
