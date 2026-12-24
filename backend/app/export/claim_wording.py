@@ -47,7 +47,8 @@ WORKED_ = fixed("התובע עבד", "עבדתי")  # the other word order
 IN_WHICH = fixed("במסגרתו עבד", "במסגרתו עבדתי")
 HOURS_CHANGED = fixed("שעות עבודתו של התובע השתנו במהלך תקופת עבודתו", "שעות עבודתי השתנו במהלך תקופת עבודתי")
 REGULAR_HOURS = fixed("ושעות העבודה הרגילות של התובע", "ושעות העבודה הרגילות שלי")
-MEAL_BREAK = fixed("כשבאמצע קיבל הפסקת אוכל", "כשבאמצע קיבלתי הפסקת אוכל")
+MEAL_BREAK_MINE = "כשבאמצע קיבלתי הפסקת אוכל"
+MEAL_BREAK = fixed("כשבאמצע קיבל הפסקת אוכל", MEAL_BREAK_MINE)
 NOT_WORKED = fixed("לא עבד", "לא עבדתי")
 WORK_PATTERN = fixed("בדפוס עבודתו", "בדפוס עבודתי")
 MAIN_PATTERN = fixed("דפוס העבודה העיקרי בו עבד", "דפוס העבודה העיקרי בו עבדתי")
@@ -63,6 +64,15 @@ OT_NOT_PAID = {
     "mixed": ("עבורן לא קיבל תוספת שכר כדין (ובתקופות שבהן שולם לו שכר גלובלי אף לא את שכר הבסיס)",
               "עבורן לא קיבלתי תוספת שכר (ובתקופות שבהן שולם לי שכר גלובלי אף לא את שכר הבסיס)"),
 }
+
+
+def global_wage(tier: dict) -> bool:
+    """A global wage, as the calculation reads the tier (salary-conversion SKILL, "Global pay"): a
+    monthly wage unless it was turned off, a daily or per-shift wage only when marked. The mark means
+    nothing on an hourly wage (it can stay there from a wage type chosen before)."""
+    if tier.get("type") == "monthly":
+        return tier.get("is_global") is not False
+    return tier.get("type") in ("daily", "per_shift") and bool(tier.get("is_global"))
 
 
 def routine_overtime(many: bool, average: str, kind: str, by_rate: bool) -> str:

@@ -19,7 +19,7 @@ LEGACY = {
     "app/export/claim_docx_periods.py": 980,
     "app/export/claim_periods.py": 750,
     "app/export/layout.py": 850,
-    "app/export/rights.py": 1000,
+    "app/export/rights.py": 870,
     "app/hub/library.py": 800,
     "app/modules/pattern_translator.py": 1000,
     "app/modules/salary_conversion.py": 700,

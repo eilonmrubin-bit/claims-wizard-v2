@@ -282,7 +282,7 @@ def _cyclic(src: dict) -> PatternText | None:
             rest = f"עבד {word}, {days_group(days)}, {_shift_words(groups[0][1], n_days=len(days))}"
         else:
             rest = f"עבד {word}: " + ", ו".join(f"{days_group(ds)} {_shift_words(sh, n_days=len(ds))}" for ds, sh in groups)
-        say(rest, "עבדתי" + rest[len("עבד"):])
+        say(rest, "עבדתי" + rest[len("עבד"):].replace(W.MEAL_BREAK, W.MEAL_BREAK_MINE))
         descs.append(f"{lead} {rest}")
         items.append(f"{E(lead)} - {rest}")
     n = len(weeks)
@@ -500,7 +500,10 @@ def describe_pattern(wp: dict, sources: dict[str, dict], rest_day: str) -> Patte
 UNIT = {"hourly": "לשעה", "daily": "ליום עבודה", "monthly": "לחודש", "per_shift": "למשמרת"}
 
 
-def salary_full(t: dict, daily_hours: float | None = None, daily_hourly: float | None = None) -> str:
+def salary_full(t: dict, daily_hours: float | None = None, daily_hourly: float | None = None,
+                full_day: bool = False) -> str:
+    """full_day: the daily wage was divided by a legal full day (the calculation's own basis: a day of
+    8 hours is a full one only in a six-day week)."""
     amt = money(float(t.get("amount") or 0))
     net = " נטו" if t.get("net_or_gross") == "net" else ""
     typ = t.get("type")
@@ -510,7 +513,7 @@ def salary_full(t: dict, daily_hours: float | None = None, daily_hourly: float |
         return f"שכר שעתי{glob}{net} של {amt} ₪ לשעה"
     if typ == "daily":
         s = f"שכר יומי{glob}{net} של {amt} ₪ ליום עבודה"
-        if daily_hours and min(abs(daily_hours - 8), abs(daily_hours - 8.4)) < 0.005:
+        if daily_hours and full_day:
             # divided by a legal full day, whatever the day's length (user decision 20.12.2026)
             s += f" (לפי יום עבודה מלא בן {num(daily_hours)} שעות)"
             if daily_hourly:

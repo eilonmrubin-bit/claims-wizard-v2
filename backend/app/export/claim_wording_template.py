@@ -67,5 +67,6 @@ DROPPED: tuple[str, ...] = (
     "בצו ההרחבה לשנת 2010 נקבעה זכותו", "על פי סעיף",
     "סעיף 24 א' לחוק הגנת השכר", "סעיף 26", "ודוק,",
     'עפ"י הוראת סעיף 5', '"(1)', "(1)", "(2)", "בנוסף, יעתור התובע ליישום הוראת סעיף 5",
+    "[לבדוק: צו ההרחבה",  # a note to the lawyer on the law
     "[פירוט עובדתי",  # an empty free-text field: the affidavit has its own topics to complete
 )

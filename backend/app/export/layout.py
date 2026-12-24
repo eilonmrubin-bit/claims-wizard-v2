@@ -651,6 +651,7 @@ class Ctx:
         self.sources_sheet: str | None = None  # the sources tab, once built
         self.inp = ssot["input"]
         pd = self.inp.get("personal_details") or {}
+        self.female = (self.inp.get("claim_document") or {}).get("plaintiff_gender") == "female"
         dd = self.inp.get("defendant_details") or {}
         # A name not filled is the claim's placeholder (yellow in the summary sheet)
         self.worker = " ".join(x.strip() for x in [pd.get("first_name"), pd.get("last_name")]

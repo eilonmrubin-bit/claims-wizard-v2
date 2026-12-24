@@ -7,6 +7,8 @@ here. The affidavit side: "כאמור לעיל" → "כמפורט לעיל", an 
 
 from __future__ import annotations
 
+import re
+
 from .claim_voice import ADVICE, fixed, say
 
 ENTITLED = fixed("משכך, זכאי התובע", f"משכך, ו{ADVICE}, אני זכאי")
@@ -36,6 +38,8 @@ def monthly_base(hourly: bool) -> str:
 
 
 AVERAGE_WAGE_CEILING = "השכר הממוצע במשק, תקרת ההפרשה לפי צו ההרחבה"
+# metal, more than 20 workers: the industry pension order of 2006
+DOUBLE_WAGE_CEILING = "פעמיים השכר הממוצע במשק, תקרת ההפרשה לפי צו ההרחבה הענפי"
 
 
 def total_base(barred: bool, for_cause: bool = False) -> str:
@@ -159,14 +163,45 @@ def pension_order_alternative(rate: str) -> str:
                f"להפריש עבורי סך השווה ל-{rate} משכר היסוד שלי אל קופת פיצויים מתאימה.")
 
 
-def paid_to_fund(seen: str, fund: str, amount: str, note: str) -> str:
-    """What the defendant paid at מדור מת"ש, deducted in the claim (user, 21.12.2026)."""
+def paid_to_fund(seen: str, fund: str, amount: str, note: str, deducted: bool = True) -> str:
+    """What the defendant paid at מדור מת"ש, deducted in the claim (user, 21.12.2026). Not deducted
+    (section 14 holds, severance SKILL): the fact alone; the calculation deducts the required sum."""
+    if not deducted:
+        return say(f"עיון בטבלת ריכוז הנתונים של התובע{seen} מעלה כי במהלך תקופת עבודתו הפרישה הנתבעת עבורו {fund} "
+                   f"סך כולל של {amount} ₪{note}.",
+                   f"מעיון שערך עורך הדין שלי בטבלת ריכוז הנתונים שלי{seen} עולה כי במהלך תקופת עבודתי הפרישה "
+                   f"הנתבעת עבורי {fund} סך כולל של {amount} ₪{note}.")
     return say(f"עיון בטבלת ריכוז הנתונים של התובע{seen} מעלה כי במהלך תקופת עבודתו הפרישה הנתבעת עבורו {fund} "
                f"סך כולל של {amount} ₪{note}. במסגרת תחשיבו ניכה התובע את כל הסכומים שהפרישה הנתבעת עבורו {fund} "
                "אצל מדור מת\"ש שברשות האוכלוסין.",
                f"מעיון שערך עורך הדין שלי בטבלת ריכוז הנתונים שלי{seen} עולה כי במהלך תקופת עבודתי הפרישה הנתבעת עבורי "
                f"{fund} סך כולל של {amount} ₪{note}. במסגרת התחשיב ניכה עורך הדין שלי את כל הסכומים שהפרישה הנתבעת "
                f"עבורי {fund} אצל מדור מת\"ש שברשות האוכלוסין.")
+
+
+def _fixed_pair(section: str, rate: str, of: str) -> str:
+    me = of.replace("משכרו", "משכרי").replace("עבודתו", "עבודתי")
+    return fixed(f'על פי {section}, זכאי היה התובע לקרן השתלמות בשיעור {rate} ע"ח המעסיק{of}.',
+                 f'{ADVICE}, הייתי זכאי לקרן השתלמות בשיעור {rate} ע"ח המעסיק{me}.')
+
+
+# the order's section for the training fund, by industry (training-fund SKILL)
+TRAINING_FUND_SOURCE = {
+    "cleaning": _fixed_pair("סעיף 10 לצו ההרחבה", "7.5%", ", משכרו בתוספת דמי ההבראה"),
+    "agriculture": _fixed_pair("סעיף 38 לצו ההרחבה", "1%", " משכרו"),
+    "gardening": _fixed_pair("סעיף 38 לצו ההרחבה", "1%", " משכרו"),
+    "foreman": _fixed_pair("סעיף 35 לצו ההרחבה", "7.5%", " משכרו, כמנהל עבודה מוסמך, מיום עבודתו הראשון"),
+}
+def construction_training_fund(six_years: bool) -> str:
+    """The workers' tiers of the construction order (the template's sentence), and the second one when reached."""
+    more = 'ולאחר צבירת ותק ענפי של 6 שנים להפרשה בשיעור 5% ע"ח המעביד'
+    a = ("בצו ההרחבה לשנת 2010 נקבעה זכותו של עובד בעל ותק של 3 שנים בענף הבנייה הישראלי (וזאת החל מיום תחולת הצו "
+         'החדש) יהיה זכאי לקרן השתלמות בשיעור של 2.5% ע"ח המעביד')
+    b = f'{ADVICE}, עובד בעל ותק של 3 שנים בענף הבנייה זכאי לקרן השתלמות בשיעור של 2.5% ע"ח המעביד'
+    return say(f"{a}, {more}.", f"{b}, {more}.") if six_years else say(f"{a}.", f"{b}.")
+
+
+TRAINING_FUND_AGREEMENT = "[מקור הזכאות לקרן השתלמות]"
 
 
 def paid_to_training_fund(amount: str) -> str:
@@ -285,7 +320,12 @@ def by_order(source: str, right: str, unpaid: str) -> str:
                         (BY_JOB_SCOPE, "בהתאם להיקף משרתי"), (HALF_MONTHLY_WAGE, "בגובה מחצית משכרי החודשי בכל שנה")):
         me = me.replace(claim, mine)
     return say(f"בהתאם ל{source} זכאי התובע {right}. הנתבעת לא שילמה לתובע {unpaid}, וסה\"כ:",
-               f"הנתבעת לא שילמה לי {unpaid}. {ADVICE} ול{source}, אני זכאי {me}, וסה\"כ:")
+               f"הנתבעת לא שילמה לי {unpaid}. {ADVICE} ול{_no_case_law(source)}, אני זכאי {me}, וסה\"כ:")
+
+
+def _no_case_law(source: str) -> str:
+    """The affidavit names the order's section without the judgment that reads it (affidavit SKILL §4.4)."""
+    return re.sub(r",? כפי שפורש ב.*$", "", source).rstrip(",")
 
 
 # ---------------------------------------------------------------- not paid at all / in part

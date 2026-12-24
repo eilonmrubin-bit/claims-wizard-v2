@@ -8,6 +8,7 @@ See docs/skills/salary-conversion/SKILL.md for complete documentation.
 
 import csv
 from dataclasses import dataclass
+from collections import Counter
 from datetime import date, time, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -639,6 +640,7 @@ def process_period_month_record(
     pmr.salary_unit_hours = result.unit_hours
     pmr.salary_day_hours = result.day_hours
     pmr.salary_month_hours = result.month_hours
+    pmr.salary_full_day_hours = full_day
     if input_type in (SalaryType.DAILY, SalaryType.PER_SHIFT):
         if day_hours_basis == "average":
             pmr.salary_hours_basis = "average_paid" if paid is not None else "average"
@@ -646,9 +648,7 @@ def process_period_month_record(
             pmr.salary_hours_basis = "longest_day"
         else:
             pmr.salary_hours_basis = "full_day"
-        lengths: dict[Decimal, int] = {}
-        for net, _ in _pattern_days(ep):
-            lengths[net] = lengths.get(net, 0) + 1
+        lengths = Counter(net for net, _ in _pattern_days(ep))
         pmr.pattern_day_lengths = sorted(([h, c] for h, c in lengths.items()), key=lambda x: (-x[1], -x[0]))
     elif input_type == SalaryType.HOURLY and paid is not None:
         pmr.salary_hours_basis = "hourly_longest_day" if paid[0] < full_day else "hourly_full_day"

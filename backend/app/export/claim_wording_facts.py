@@ -33,6 +33,8 @@ PERMIT_CANCELLED = fixed("אישור העבודה של התובע בוטל, וה
                          "אישור העבודה שלי בוטל, והנתבעת פיטרה אותי")
 PERMIT_STOPPED = fixed("הנתבעת הפסיקה את אישור העבודה של התובע ובכך פיטרה את התובע",
                        "הנתבעת הפסיקה את אישור העבודה שלי ובכך פיטרה אותי")
+# without a permit there is none to stop or cancel
+FIRED_BY_DEFENDANT = fixed("הנתבעת פיטרה את התובע", "הנתבעת פיטרה אותי")
 
 LODGING_PLACE = {
     "sites": fixed("התובע הולן באתרי הנתבעת", "הולנתי באתרי הנתבעת"),
