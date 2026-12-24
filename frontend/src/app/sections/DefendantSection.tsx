@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Button, Input, Popover, Radio, Row, Col, Select } from 'antd';
+import { Button, Popover, Radio, Row, Col, Select } from 'antd';
 import Field from '../../components/Field';
+import { DraftInput } from '../../components/DraftText';
 import { PlusOutlined } from '@ant-design/icons';
 import type { DefendantDetails, DefendantKind, DefendantRole } from '../../types';
 import type { EditorSectionProps } from '../types';
@@ -90,9 +91,9 @@ function DefendantRow({
                 />
               )}
             >
-              <Input
+              <DraftInput
                 value={value.name || ''}
-                onChange={(e) => onChange('name', e.target.value)}
+                onText={(v) => onChange('name', v)}
                 placeholder="שם החברה או האדם"
                 className={pending && proposal.name ? 'bidi-auto field-suggested-name' : 'bidi-auto'}
               />
@@ -101,18 +102,18 @@ function DefendantRow({
         </Col>
         <Col span={4}>
           <Field label="ח.פ. / ע.מ. / ת.ז.">
-            <Input
+            <DraftInput
               {...shown('id_number')}
-              onChange={(e) => onChange('id_number', e.target.value)}
+              onText={(v) => onChange('id_number', v)}
               placeholder="מספר"
             />
           </Field>
         </Col>
         <Col span={4}>
           <Field label="כתובת">
-            <Input
+            <DraftInput
               {...shown('address')}
-              onChange={(e) => onChange('address', e.target.value)}
+              onText={(v) => onChange('address', v)}
               placeholder="כתובת הנתבע"
               className={['bidi-auto', shown('address').className].filter(Boolean).join(' ')}
             />

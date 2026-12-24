@@ -1,5 +1,6 @@
-import { Input, Row, Col } from 'antd';
+import { Row, Col } from 'antd';
 import Field from '../../components/Field';
+import { DraftInput, DraftTextArea } from '../../components/DraftText';
 import type { EditorSectionProps } from '../types';
 
 export type CaseSectionProps = Pick<
@@ -13,9 +14,9 @@ export default function CaseSection({ formData, updateNestedField }: CaseSection
     <Row gutter={16} className="wrap-row">
       <Col span={12}>
         <Field label="שם הלקוח">
-          <Input
+          <DraftInput
             value={formData.case_metadata.case_name}
-            onChange={(e) => updateNestedField('case_metadata', 'case_name', e.target.value)}
+            onText={(v) => updateNestedField('case_metadata', 'case_name', v)}
             placeholder="לדוגמה: אחמד נגד חברה בע״מ"
             className="bidi-auto"
           />
@@ -23,9 +24,9 @@ export default function CaseSection({ formData, updateNestedField }: CaseSection
       </Col>
       <Col span={12}>
         <Field label="הערות">
-          <Input.TextArea
+          <DraftTextArea
             value={formData.case_metadata.notes}
-            onChange={(e) => updateNestedField('case_metadata', 'notes', e.target.value)}
+            onText={(v) => updateNestedField('case_metadata', 'notes', v)}
             placeholder="הערות נוספות..."
             className="bidi-auto"
             rows={2}

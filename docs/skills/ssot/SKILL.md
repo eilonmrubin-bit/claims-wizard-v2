@@ -53,7 +53,10 @@ SSOT.input {
   case_metadata: {
     case_name: string                    // שם התיק (חופשי)
     created_at: datetime                 // תאריך יצירת התיק
-    notes: string?                       // הערות חופשיות
+    notes: string?                       // הערות חופשיות (סעיף "פרטי לקוח")
+    section_notes: { <section>: string } // הערות חופשיות לכל סעיף אחר בטופס (המשתמש, 24.12.2026). המפתח = מפתח הסעיף:
+                                         // personal | defendant | employment | patterns | salary | settings | seniority |
+                                         // toggles | deductions | claim_document. סעיף בלי הערה לא נשמר. לא משתתף בחישוב.
   }
 
   // ═══ פרטים אישיים (רשות חוץ משנת לידה) ═══
