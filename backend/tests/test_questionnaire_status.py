@@ -37,8 +37,16 @@ def client(tmp_path, monkeypatch):
     return write, take_in, file
 
 
+def _handled(client_input):
+    """The client after the user marked every yellow flag as handled."""
+    for f in (client_input.get("intake") or {}).get("flags") or []:
+        if f["severity"] == "yellow":
+            f["handled"] = True
+    return client_input
+
+
 def status(case_id):
-    return questionnaire_status.status(cases.load_case(case_id).input)
+    return questionnaire_status.status(_handled(cases.load_case(case_id).input))
 
 
 def _without(*ids):
@@ -138,7 +146,7 @@ def test_an_entered_answer_fills_the_same_fields_as_the_questionnaire(client):
     for qid in (*gone, "travel_cost"):
         data = enter(data, qid, ANSWERS[qid])
         assert qid not in _open(data)
-    assert questionnaire_status.status(data)["state"] == "complete"
+    assert questionnaire_status.status(_handled(data))["state"] == "complete"
     assert file.read_bytes() == before
     full = build_input({"q": 1, "at": OLD, "a": ANSWERS})
     for key in ("personal_details", "defendant_details", "employment_periods", "work_patterns", "salary_tiers"):
@@ -188,7 +196,7 @@ def test_a_later_update_from_the_staffer_keeps_what_the_lawyer_entered(client):
     questionnaire_sync.apply(case_id, "לקוח/לקוח - שאלון קליטה.txt", ["residence"])
     data = _load(case_id)
     assert data["personal_details"]["birth_year"] == 1985 and data["claim_document"]["plaintiff_residence"] == "חברון"
-    assert questionnaire_status.status(data)["state"] == "complete"
+    assert questionnaire_status.status(_handled(data))["state"] == "complete"
 
 
 def test_status_and_answer_endpoints(client):
