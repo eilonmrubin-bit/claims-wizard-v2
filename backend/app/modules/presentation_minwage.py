@@ -13,8 +13,15 @@ from decimal import Decimal
 
 from ..ssot import MinimumWageRow
 from .salary_conversion import DEFAULT_FULL_TIME_HOURS_BASE, get_minimum_wage
+from .youth_minimum import YOUTH_MONTHLY_HOURS
 
-YOUTH_HOURS = Decimal(173)  # youth minimum (regs §4-§5א): an hour = 1/173 of the month
+
+def _age_minimum(month: date, unit: str, factor: Decimal | None) -> Decimal:
+    """The full-time minimum for a youth share; the regular one from age 18 (factor None)."""
+    if factor is None:
+        return get_minimum_wage(month, unit)
+    monthly = get_minimum_wage(month, "monthly") * factor
+    return monthly if unit == "monthly" else monthly / YOUTH_MONTHLY_HOURS
 
 
 def _legal_minimum(r) -> tuple[str, Decimal, str, int | None]:
@@ -30,8 +37,9 @@ def _legal_minimum(r) -> tuple[str, Decimal, str, int | None]:
         value = r.industry_min_monthly if unit == "monthly" else (r.industry_min_hourly or Decimal(0))
         return unit, value, "cleaning", None
     if r.minimum_source == "youth" and r.minimum_youth_factor:
-        monthly = get_minimum_wage(month, "monthly") * r.minimum_youth_factor
-        return unit, monthly if unit == "monthly" else monthly / YOUTH_HOURS, "youth", None
+        parts = r.minimum_youth_parts or [{"days": 1, "factor": r.minimum_youth_factor}]
+        total = sum((_age_minimum(month, unit, p["factor"]) * p["days"] for p in parts), Decimal(0))
+        return unit, total / sum(p["days"] for p in parts), "youth", None
     return unit, get_minimum_wage(month, unit), "national", None
 
 
