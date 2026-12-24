@@ -371,7 +371,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
                     onChange={(v) => setItem('prior_notice', typeof v === 'number' ? v : null)}
                     min={0}
                     style={{ width: '100%' }}
-                    placeholder="לפי החוק"
+                    placeholder="יחושב אוטומטית לפי החוק"
                     addonAfter="₪"
                   />
                 </Field>
