@@ -529,7 +529,7 @@ SSOT.period_month_records: List<{
   net_monthly_basis: decimal?
   gross_monthly_basis: decimal?
   net_to_gross_ratio: decimal?
-  net_to_gross: dict?                    // modules/net_to_gross.to_record + weekly_hours, avg_day_hours, avg_shift_hours
+  net_to_gross: dict?                    // modules/net_to_gross.to_record + weekly_hours, avg_day_hours, avg_shift_hours; ni_minor = תושב ישראל מתחת לגיל 18: בלי ביטוח לאומי ובריאות
   net_to_gross_method: string?           // "brackets" | "fixed_12"; None לשכר ברוטו. ב-fixed_12: ratio = 1.12, net_to_gross = None
 
   // ═══ בדיקת מינימום — המרת שכר (④) כותבת ═══
