@@ -398,6 +398,10 @@ REGRESSION_CASES: list[dict] = [
      "salary_tiers": [{"id": "st0", "start": "2022-02-10", "end": "2024-05-20", "amount": "18", "type": "hourly",
                        "net_or_gross": "gross"}]},
     _period_case("2022-02-10", "2024-05-20", birth_year=2007, wage=3000, name="youth below the minimum, monthly"),
+    # 24.12.2026: the form refused a worker who started under 18, so such a case was never calculated.
+    # He starts at 13-14 and passes 16, 17, 18 and the pension age (21) within one employment.
+    _period_case("2020-01-15", "2026-10-31", birth_year=2006, wage=200, wage_type="daily",
+                 name="started at 13-14, birth year only"),
     {**_period_case("2022-02-10", "2024-05-20", birth_year=2007, industry="construction", name="youth, construction"),
      "salary_tiers": [{"id": "st0", "start": "2022-02-10", "end": "2024-05-20", "amount": "18", "type": "hourly",
                        "net_or_gross": "gross"}]},
