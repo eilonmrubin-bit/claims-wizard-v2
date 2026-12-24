@@ -7,7 +7,7 @@ See docs/skills/overtime-calculation/SKILL.md for complete documentation.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from app.ssot import Shift, PricingBreakdown, PeriodMonthRecord
@@ -155,6 +155,8 @@ def run_pricing(
     shifts: list[Shift],
     period_month_records: dict[tuple[str, tuple[int, int]], PeriodMonthRecord],
     week_full_day: dict[str, Decimal] | None = None,
+    youth_full_day: Decimal | None = None,
+    adult_from: date | None = None,
 ) -> list[Shift]:
     """Run pricing on all shifts.
 
@@ -163,6 +165,8 @@ def run_pricing(
         period_month_records: Map of (effective_period_id, month) -> record
         week_full_day: week id -> the legal full day of that week (8 in a 6-day week,
             8.4 in a 5-day week, by stage 3). Missing: the record's daily_pay_covers_hours.
+        youth_full_day: the full day of a worker under 18 (8 in every week, SKILL §Under 18),
+            for the days before adult_from, the 18th birthday
 
     Returns:
         List of shifts with claim_amount and pricing_breakdown filled
@@ -183,6 +187,8 @@ def run_pricing(
             continue
         if week_full_day and first.assigned_week in week_full_day:
             cap = week_full_day[first.assigned_week]
+        if youth_full_day is not None and adult_from is not None and first.assigned_day < adult_from:
+            cap = min(cap, youth_full_day)
         excess = sum((sh.net_hours for sh in day_shifts), Decimal("0")) - cap
         for sh in sorted(day_shifts, key=lambda x: x.start or datetime.min, reverse=True):
             if excess <= 0:

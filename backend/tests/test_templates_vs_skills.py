@@ -168,5 +168,5 @@ def test_the_permit_is_named_only_when_there_was_one(permit, said):
     aff = "\n".join(_paras(build_affidavit_docx_checked(
         s, parse_options({"document": "main", "language": "arabic"}, s, {}))[0]))
     for text in (claim, aff):
-        assert "שנים בענף הבניה" in text
-        assert ('עפ"י אישור התמ"ת' in text) is said
+        assert "שנים בענף הבנייה" in text
+        assert ('עפ"י אישור מדור מת"ש שברשות האוכלוסין' in text) is said and 'אישור התמ"ת' not in text

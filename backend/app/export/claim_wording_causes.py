@@ -149,13 +149,15 @@ def determining_wage(amount: str) -> str:
     return say(f"שכרו הקובע של התובע עמד על {amount} ₪.", f"שכרי הקובע עמד על {amount} ₪.")
 
 
-def worked_uninsured(years: str, months: str, what: str) -> str:
+def worked_uninsured(years: str, months: str, what: str, in_part: bool) -> str:
     """The general order, a worker not insured when he started (user's wording, 24.12.2026): the claim is
-    for the months after the first six. what: "פיצויים" / "פנסיה"; months: "8.5806 חודשים"."""
+    for the months after the first six. what: "פיצויים" / "פנסיה"; months: "8.5806 חודשים".
+    in_part: something was paid for it (claim_paid.py), so a completion is claimed."""
+    pay = "השלמת הפרשות" if in_part else "הפרשות"
     return say(f"התובע עבד בשירות הנתבעת במשך {years} שנים וקודם לתחילת עבודתו בשירותה לא היה מבוטח בביטוח פנסיוני "
-               f"כלשהו. משכך, זכאי התובע לתשלום השלמת הפרשות ל{what} בגין תקופה של {months} בלבד.",
+               f"כלשהו. משכך, זכאי התובע לתשלום {pay} ל{what} בגין תקופה של {months} בלבד.",
                f"עבדתי בשירות הנתבעת במשך {years} שנים וקודם לתחילת עבודתי בשירותה לא הייתי מבוטח בביטוח פנסיוני "
-               f"כלשהו. משכך, ו{ADVICE}, אני זכאי לתשלום השלמת הפרשות ל{what} בגין תקופה של {months} בלבד.")
+               f"כלשהו. משכך, ו{ADVICE}, אני זכאי לתשלום {pay} ל{what} בגין תקופה של {months} בלבד.")
 
 
 def severance_deposits(rate: str) -> str:
@@ -179,9 +181,9 @@ def severance_by_law(wage: str) -> str:
 
 
 def pension_order_alternative(rate: str) -> str:
-    return say("לחילופין יתבע התובע את זכויותיו בהתאם לצו הפנסיה הכללי במסגרתו חוייבה הנתבעת "
-               f"להפריש סך השווה ל- {rate} משכר היסוד של התובע אל קופת פיצויים מתאימה.",
-               f"לחילופין, ו{ADVICE}, אתבע את זכויותיי בהתאם לצו הפנסיה הכללי, במסגרתו חוייבה הנתבעת "
+    return say("לחלופין יתבע התובע את זכויותיו בהתאם לצו הפנסיה הכללי במסגרתו חויבה הנתבעת "
+               f"להפריש סך השווה ל-{rate} משכר היסוד של התובע אל קופת פיצויים מתאימה.",
+               f"לחלופין, ו{ADVICE}, אתבע את זכויותיי בהתאם לצו הפנסיה הכללי, במסגרתו חויבה הנתבעת "
                f"להפריש עבורי סך השווה ל-{rate} משכר היסוד שלי אל קופת פיצויים מתאימה.")
 
 
@@ -214,16 +216,44 @@ TRAINING_FUND_SOURCE = {
     "gardening": _fixed_pair("סעיף 38 לצו ההרחבה", "1%", " משכרו"),
     "foreman": _fixed_pair("סעיף 35 לצו ההרחבה", "7.5%", " משכרו, כמנהל עבודה מוסמך, מיום עבודתו הראשון"),
 }
+
+
 def construction_training_fund(six_years: bool) -> str:
     """The workers' tiers of the construction order (the template's sentence), and the second one when reached."""
-    more = 'ולאחר צבירת ותק ענפי של 6 שנים להפרשה בשיעור 5% ע"ח המעביד'
+    more = 'ולאחר צבירת ותק ענפי של 6 שנים להפרשה בשיעור 5% ע"ח המעסיק'
     a = ("בצו ההרחבה לשנת 2010 נקבעה זכותו של עובד בעל ותק של 3 שנים בענף הבנייה הישראלי (וזאת החל מיום תחולת הצו "
-         'החדש) יהיה זכאי לקרן השתלמות בשיעור של 2.5% ע"ח המעביד')
-    b = f'{ADVICE}, עובד בעל ותק של 3 שנים בענף הבנייה זכאי לקרן השתלמות בשיעור של 2.5% ע"ח המעביד'
+         'החדש) יהיה זכאי לקרן השתלמות בשיעור של 2.5% ע"ח המעסיק')
+    b = f'{ADVICE}, עובד בעל ותק של 3 שנים בענף הבנייה זכאי לקרן השתלמות בשיעור של 2.5% ע"ח המעסיק'
     return say(f"{a}, {more}.", f"{b}, {more}.") if six_years else say(f"{a}.", f"{b}.")
 
 
 TRAINING_FUND_AGREEMENT = "[מקור הזכאות לקרן השתלמות]"
+
+
+def paid_to_fund_no_report(fund: str, amount: str, note: str) -> str:
+    """The same with no report of מדור מת"ש to cite: no work permit, or an Israeli resident (user, 24.12.2026)."""
+    return say(f"במהלך תקופת עבודתו של התובע הפרישה הנתבעת עבורו {fund} סך כולל של {amount} ₪{note}. "
+               f"במסגרת תחשיבו ניכה התובע את כל הסכומים שהפרישה הנתבעת עבורו {fund}.",
+               f"במהלך תקופת עבודתי הפרישה הנתבעת עבורי {fund} סך כולל של {amount} ₪{note}. "
+               f"במסגרת התחשיב ניכה עורך הדין שלי את כל הסכומים שהפרישה הנתבעת עבורי {fund}.")
+
+
+def paid_for_vacation(amount: str) -> str:
+    return say(f"מסכום זה יש לנכות את הסכומים ששילמה הנתבעת לתובע עבור ימי חופשה, בסך של {amount} ₪.",
+               f"מסכום זה יש לנכות את הסכומים ששילמה לי הנתבעת עבור ימי חופשה, בסך של {amount} ₪.")
+
+
+def except_deducted(sums: bool, days: bool) -> str:
+    """After "לא קיבל כל תשלום מעבר לשכר": what the claim itself deducts (user, 24.12.2026)."""
+    if not (sums or days):
+        return ""
+    what = ("הסכומים וימי החופשה שנוכו" if sums and days else "הסכומים שנוכו" if sums else "ימי החופשה שנוכו")
+    return f", למעט {what} בתחשיב המצורף"
+
+
+# "הנתבעת לא שילמה לתובע ...": the right when part of it was paid
+WHOLE_RIGHT = {"תוספת ותק": "את מלוא תוספת הוותק", "מענק שנתי": "את מלוא המענק השנתי",
+               "דמי כלכלה": "את מלוא דמי הכלכלה", "תוספת משפחה": "את מלוא תוספת המשפחה"}
 
 
 def paid_to_training_fund(amount: str) -> str:
@@ -234,10 +264,10 @@ def paid_to_training_fund(amount: str) -> str:
 # ---------------------------------------------------------------- recreation, vacation, holidays
 def seniority_at_end(years: str) -> str:
     # with no work permit the claim leaves the opening words out (claim_docx.fit_facts)
-    say(f"במועד סיום עבודתו בשירות הנתבעת היה התובע בעל ותק של {years} שנים בענף הבניה.",
-        f"במועד סיום עבודתי בשירות הנתבעת הייתי בעל ותק של {years} שנים בענף הבניה.")
-    return say(f'עפ"י אישור התמ"ת, במועד סיום עבודתו בשירות הנתבעת היה התובע בעל ותק של {years} שנים בענף הבניה.',
-               f'עפ"י אישור התמ"ת, במועד סיום עבודתי בשירות הנתבעת הייתי בעל ותק של {years} שנים בענף הבניה.')
+    say(f"במועד סיום עבודתו בשירות הנתבעת היה התובע בעל ותק של {years} שנים בענף הבנייה.",
+        f"במועד סיום עבודתי בשירות הנתבעת הייתי בעל ותק של {years} שנים בענף הבנייה.")
+    return say(f'עפ"י אישור התמ"ת, במועד סיום עבודתו בשירות הנתבעת היה התובע בעל ותק של {years} שנים בענף הבנייה.',
+               f'עפ"י אישור התמ"ת, במועד סיום עבודתי בשירות הנתבעת הייתי בעל ותק של {years} שנים בענף הבנייה.')
 
 
 EMPLOYMENT_ENDED = fixed("עבודת התובע הסתיימה במהלך", "עבודתי הסתיימה במהלך")
@@ -245,7 +275,7 @@ EMPLOYMENT_ENDED = fixed("עבודת התובע הסתיימה במהלך", "ע�
 
 def vacation_months(why: str) -> str:
     """After "במהלך חודש X": why the months before are left out, in the claim only."""
-    return say(f"ומשכך {why}, זכאי לפדיון חופשה עבור" if why else "ומשכך, זכאי לפדיון חופשה עבור",
+    return say(f"ומשכך, {why}, זכאי הוא לפדיון חופשה עבור" if why else "ומשכך זכאי הוא לפדיון חופשה עבור",
                f"ומשכך, ו{ADVICE}, אני זכאי לפדיון חופשה עבור")
 
 
@@ -259,6 +289,14 @@ def vacation_days(source: str, days: str) -> str:
                f"{ADVICE}, ובהתאם לתקופת ולהיקף עבודתי, אני זכאי ל-{days} ימי חופשה וכדלהלן:")
 
 
+# nothing in the recreation cause is time-barred (else the template's "ובכפוף להוראות ההתיישנות")
+RECREATION_ENTITLED = fixed("אשר על כן, זכאי התובע", f"משכך, ו{ADVICE}, אני זכאי")
+IN_UNBARRED_PERIOD = fixed("במהלך התקופה שלא התיישנה זכאי התובע",
+                           f"{ADVICE}, במהלך התקופה שלא התיישנה אני זכאי")
+# the holidays' basis when the form does not say that there was no agreement
+HOLIDAYS_BASIS_ONLY = fixed(
+    "לצרכי התביעה יחשב התובע את רכיב תביעה זה על בסיס לוח השנה העברי על פיו פעלה הנתבעת.",
+    f"לצרכי התביעה, ו{ADVICE}, חישב עורך הדין שלי את רכיב תביעה זה על בסיס לוח השנה העברי על פיו פעלה הנתבעת.")
 HOLIDAYS_BASIS = fixed(
     "לצרכי התביעה ובהיעדר כל הסכם עבודה יחשב התובע את רכיב תביעה זה על בסיס לוח השנה העברי על פיו פעלה הנתבעת.",
     f"לצרכי התביעה, בהיעדר כל הסכם עבודה ו{ADVICE}, חישב עורך הדין שלי את רכיב תביעה זה על בסיס לוח השנה העברי "
@@ -322,6 +360,8 @@ DAYS_NOT_ON_SITE = fixed("שבהם לא לן התובע באתר ונסע מבי
 
 MEAL_ALLOWANCE = fixed('בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל', f'{ADVICE} ולצו ההרחבה, אני זכאי לתשלום אש"ל')
 EACH_NIGHT = fixed("לכל לילה שבו לן", "לכל לילה שבו לנתי")
+IN_EMPLOYER_APARTMENT = fixed("בדירה שסופקה לו על ידי הנתבעת", "בדירה שסופקה לי על ידי הנתבעת")
+IN_OWN_APARTMENT = fixed("בדירה ששכר על חשבונו", "בדירה ששכרתי על חשבוני")
 STAYED = fixed("לן התובע", "לנתי")
 STAYED_ = fixed("התובע לן", "לנתי")
 TO_HIS_WORK = fixed("לעבודתו", "לעבודתי")
@@ -357,8 +397,8 @@ def nothing_paid(what: str, note: str) -> str:
 
 
 def paid_in_part(what: str, note: str) -> str:
-    return say(f"כאמור לעיל, לא שילמה הנתבעת לתובע את מלוא התשלום עבור {what}{note}.",
-               f"כמפורט לעיל, לא שילמה לי הנתבעת את מלוא התשלום עבור {what}{_mine(note)}.")
+    return say(f"הנתבעת לא שילמה לתובע את מלוא התשלום עבור {what}{note}.",
+               f"הנתבעת לא שילמה לי את מלוא התשלום עבור {what}{_mine(note)}.")
 
 
 def _mine(note: str) -> str:
