@@ -1,6 +1,10 @@
 import { useRef } from 'react';
+import { message } from 'antd';
 import type { Dispatch, SetStateAction } from 'react';
 import { generateId } from './helpers';
+import { displayIso, firstUncoveredRange } from './formValidation';
+import { getPatternClip, setPatternClip } from './patternClipboard';
+import { deepClone } from '../components/weekPanel/weekUtils';
 import { cycleFromWeek, enteredWeek, statisticsFromWeeks } from './patternConvert';
 import type { UpdateField, CopiedWeek } from './types';
 import type { SSOTInput, WorkPattern, PatternType, DayTypeInput, PatternLevelC, CountPeriod, NightPlacement, PerDayShifts, ShiftInputMode, WeekPattern } from '../types';
@@ -56,6 +60,34 @@ export function usePatternHandlers({ formData, updateField, copiedWeek, setCopie
   const removeWorkPattern = (index: number) => {
     const updated = formData.work_patterns.filter((_, i) => i !== index);
     updateField('work_patterns', updated);
+  };
+
+  // Whole-pattern copy and paste (right-click menu)
+  const copyPattern = (index: number) => {
+    setPatternClip(formData.work_patterns[index]);
+    message.success(`דפוס עבודה ${index + 1} הועתק`);
+  };
+
+  /** Paste as a new pattern after `index` (default: last). Its dates: the first part of the employment
+   *  that has no pattern yet; with none, the dates stay empty, since two patterns can't overlap */
+  const pastePattern = (index = formData.work_patterns.length - 1) => {
+    const clip = getPatternClip();
+    if (!clip) return;
+    const free = firstUncoveredRange(formData.employment_periods, formData.work_patterns);
+    const pasted: WorkPattern = { ...deepClone(clip), id: generateId(), start: free?.start ?? '', end: free?.end ?? '' };
+    updateField('work_patterns', [...formData.work_patterns.slice(0, index + 1), pasted, ...formData.work_patterns.slice(index + 1)]);
+    message.success(free
+      ? `נוסף דפוס עבודה ${index + 2}, מ-${displayIso(free.start)} עד ${displayIso(free.end)}`
+      : `נוסף דפוס עבודה ${index + 2}. יש להזין לו תאריכים.`);
+  };
+
+  /** The copied days and hours instead of this pattern's; its own dates stay */
+  const replacePattern = (index: number) => {
+    const clip = getPatternClip();
+    if (!clip) return;
+    const { id, start, end } = formData.work_patterns[index];
+    updateField('work_patterns', formData.work_patterns.map((p, i) => (i === index ? { ...deepClone(clip), id, start, end } : p)));
+    message.success(`הימים והשעות בדפוס עבודה ${index + 1} הוחלפו. התאריכים שלו לא השתנו.`);
   };
 
   // Level C handlers
@@ -237,6 +269,9 @@ export function usePatternHandlers({ formData, updateField, copiedWeek, setCopie
     addWorkPattern,
     updateWorkPattern,
     removeWorkPattern,
+    copyPattern,
+    pastePattern,
+    replacePattern,
     updateDayType,
     updateNightPlacement,
     updateLevelCInputMode,

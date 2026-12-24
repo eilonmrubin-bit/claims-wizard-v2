@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { InputNumber, Button, Select, TimePicker, Radio, Card, Divider, Row, Col, Tooltip, Popover } from 'antd';
 import Field from '../../components/Field';
-import { PlusOutlined, PushpinOutlined } from '@ant-design/icons';
+import { PlusOutlined, PushpinOutlined, SnippetsOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { BREAK_LAW_NOTE } from '../constants';
 import type { EditorSectionProps } from '../types';
@@ -8,6 +9,10 @@ import DateInput from '../../components/DateInput';
 import { endBeforeStartError } from '../formValidation';
 import { weekUsesDefaults } from '../helpers';
 import { DeleteItemButton } from './listItemControls';
+import { PatternMenuArea, PatternMenuButton } from './PatternMenu';
+import { patternMenu } from './patternMenuItems';
+import { WorkBreakButton, WorkBreakDialog } from './WorkBreakDialog';
+import { usePatternClip } from '../patternClipboard';
 import { useClickGuard } from '../useClickGuard';
 import { HelpLabel } from '../../components/Help';
 import PatternTypePicker from '../../components/PatternTypePicker';
@@ -23,6 +28,10 @@ export type PatternsSectionProps = Pick<
   | 'addWorkPattern'
   | 'updateWorkPattern'
   | 'removeWorkPattern'
+  | 'copyPattern'
+  | 'pastePattern'
+  | 'replacePattern'
+  | 'applyWorkBreak'
   | 'updateDayType'
   | 'updateNightPlacement'
   | 'updateLevelCInputMode'
@@ -45,6 +54,10 @@ export default function PatternsSection({
   addWorkPattern,
   updateWorkPattern,
   removeWorkPattern,
+  copyPattern,
+  pastePattern,
+  replacePattern,
+  applyWorkBreak,
   updateDayType,
   updateNightPlacement,
   updateLevelCInputMode,
@@ -61,20 +74,36 @@ export default function PatternsSection({
 }: PatternsSectionProps) {
   const addGuarded = useClickGuard(addWorkPattern);
   const addWeekGuarded = useClickGuard(addCycleWeek);
+  const canPaste = usePatternClip() !== null;
+  const [breakOpen, setBreakOpen] = useState(false);
   return (
     <div>
       {formData.work_patterns.map((pattern, pIndex) => {
         const rangeError = endBeforeStartError(pattern.start, pattern.end);
+        const hasData = !!(pattern.start || pattern.end || pattern.work_days?.length || pattern.level_b || pattern.level_c);
+        const menu = patternMenu({
+          number: pIndex + 1,
+          hasData,
+          canPaste,
+          onCopy: () => copyPattern(pIndex),
+          onPaste: () => pastePattern(pIndex),
+          onReplace: () => replacePattern(pIndex),
+          onAddBreak: () => setBreakOpen(true),
+          onDelete: () => removeWorkPattern(pIndex),
+        });
         return (
+        <PatternMenuArea key={pattern.id} menu={menu}>
         <Card
-          key={pattern.id}
           title={`דפוס עבודה ${pIndex + 1}`}
           extra={
-            <DeleteItemButton
-              onDelete={() => removeWorkPattern(pIndex)}
-              confirm={!!(pattern.start || pattern.end || pattern.work_days?.length || pattern.level_b || pattern.level_c)}
-              ariaLabel={`מחיקת דפוס ${pIndex + 1}`}
-            />
+            <>
+              <PatternMenuButton menu={menu} number={pIndex + 1} />
+              <DeleteItemButton
+                onDelete={() => removeWorkPattern(pIndex)}
+                confirm={hasData}
+                ariaLabel={`מחיקת דפוס ${pIndex + 1}`}
+              />
+            </>
           }
           style={{ marginBottom: 16 }}
         >
@@ -258,6 +287,7 @@ export default function PatternsSection({
           {/* Level A (Weekly Simple) Form - WeekPanel */}
           {(pattern.pattern_type === 'weekly_simple' || !pattern.pattern_type) && (
             <WeekPanel
+              patternMenu={menu}
               workDays={pattern.work_days}
               perDay={pattern.per_day || {}}
               defaultShifts={pattern.default_shifts}
@@ -281,6 +311,7 @@ export default function PatternsSection({
                 {pattern.level_b.cycle.map((week, wIndex) => (
                   <WeekPanel
                     key={wIndex}
+                    patternMenu={menu}
                     workDays={week.work_days}
                     perDay={week.per_day || {}}
                     defaultShifts={weekUsesDefaults(week.work_days, week.per_day) ? pattern.default_shifts : undefined}
@@ -294,6 +325,7 @@ export default function PatternsSection({
                     onCopyWeek={() => copyWeek(pIndex, wIndex)}
                     onPasteWeek={() => pasteWeek(pIndex, wIndex)}
                     hasCopiedWeek={copiedWeek !== null}
+                    onDeleteWeek={pattern.level_b!.cycle.length > 2 ? () => removeCycleWeek(pIndex, wIndex) : undefined}
                     showDayHeader={wIndex === 0}
                     rowLabel={
                       <div className="wp-row-title">
@@ -343,11 +375,21 @@ export default function PatternsSection({
             </>
           )}
         </Card>
+        </PatternMenuArea>
         );
       })}
       <Button type="dashed" onClick={() => addGuarded()} icon={<PlusOutlined />} block>
         הוסף דפוס עבודה
       </Button>
+      <div className="list-extra-actions">
+        {canPaste && (
+          <Button type="dashed" onClick={() => pastePattern()} icon={<SnippetsOutlined />}>
+            הדבק דפוס
+          </Button>
+        )}
+        <WorkBreakButton onClick={() => setBreakOpen(true)} />
+      </div>
+      {breakOpen && <WorkBreakDialog formData={formData} onApply={applyWorkBreak} onClose={() => setBreakOpen(false)} />}
     </div>
   );
 }

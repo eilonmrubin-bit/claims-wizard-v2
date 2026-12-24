@@ -6,20 +6,24 @@
 
 import React from 'react';
 import { Button, Tooltip, Dropdown, Popover } from 'antd';
+import type { MenuProps } from 'antd';
 import { PlusOutlined, EllipsisOutlined, EditOutlined } from '@ant-design/icons';
 import type { RestDay } from '../../types';
 import type { WeekEditor } from './useWeekEditor';
+import { joinMenus } from './menus';
 import { DAY_NAMES, dayWarnings, getStatusTag, isOvernightShift } from './weekUtils';
 
 interface DayCellProps {
   day: number;
   restDay: RestDay;
   editor: WeekEditor;
+  /** Actions on the whole pattern, shown under the day's own actions */
+  patternMenu?: MenuProps;
   /** The day's editor, when this day is the one selected */
   editPanel?: React.ReactNode;
 }
 
-export const DayCell: React.FC<DayCellProps> = ({ day, restDay, editor, editPanel }) => {
+export const DayCell: React.FC<DayCellProps> = ({ day, restDay, editor, patternMenu, editPanel }) => {
   const { isWorkDay, dayData, selection, copiedDay, copySourceDay, startWorkDay, handleCellClick } = editor;
   const active = isWorkDay(day);
   const statusTag = getStatusTag(day, restDay);
@@ -28,7 +32,7 @@ export const DayCell: React.FC<DayCellProps> = ({ day, restDay, editor, editPane
   const isSource = copySourceDay === day;
   const isTarget = copiedDay !== null && day !== copySourceDay;
   const warn = active ? dayWarnings(data.shifts) : null;
-  const menu = editor.dayContextMenu(day);
+  const menu = joinMenus(editor.dayContextMenu(day), patternMenu);
 
   const cellClass = [
     'wp-day',
@@ -62,6 +66,8 @@ export const DayCell: React.FC<DayCellProps> = ({ day, restDay, editor, editPane
           data-day={day}
           aria-label={DAY_NAMES[day]}
           aria-pressed={isSelected}
+          // The day opens its own menu: the pattern's menu around it must not open too
+          onContextMenu={(e) => e.stopPropagation()}
           onClick={(e) => handleCellClick(day, e)}
           onKeyDown={(e) => {
             if (e.target !== e.currentTarget) return;

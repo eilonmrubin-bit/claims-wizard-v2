@@ -3683,3 +3683,8 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   .ant-tag { border: 1px solid currentColor !important; }
   :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
 }
+
+/* Under "הוסף ..." of a form list: the less common actions (break in the work period, paste a pattern) */
+.list-extra-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.work-break-lines { margin: 0; padding-inline-start: 20px; }
+.wp-row-label-body { display: contents; }
