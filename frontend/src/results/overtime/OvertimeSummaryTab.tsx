@@ -21,7 +21,7 @@ const amountColumn = {
   key: 'amount',
   render: (v: number, record: TierSummary) => {
     if (record.tier === '100%') {
-      return <span className="ltr-number">{formatCurrency(v)} (לא נתבע)</span>;
+      return <span>{formatCurrency(v)} (לא נתבע)</span>;
     }
     return <span className="ltr-number" style={{ fontWeight: 'bold' }}>{formatCurrency(v)}</span>;
   },

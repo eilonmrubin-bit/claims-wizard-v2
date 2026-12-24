@@ -46,6 +46,9 @@ const FAILED = `התצהיר לא הופק. ${TRY_AGAIN}`;
 
 const TITLES = { main: 'תצהיר עדות ראשית', discovery: 'תצהיר גילוי מסמכים' } as const;
 
+const joinAnd = (parts: string[]) =>
+  parts.length > 1 ? `${parts.slice(0, -1).join(', ')} ו${parts[parts.length - 1]}` : parts[0];
+
 export const AffidavitExportButton: React.FC<Props> = (props) => {
   const { ssot: givenSsot, input: givenInput, load, workerName, defendantName, caseName, caseId } = props;
   const [busy, setBusy] = useState(false);
@@ -77,8 +80,12 @@ export const AffidavitExportButton: React.FC<Props> = (props) => {
     }
   };
 
-  const missing = !c || !c.language || (c.verification === 'remote' && c.inIsrael === undefined)
-    || (c.dateKind === 'other' && !c.date);
+  // What is still to be chosen, said beside the disabled button
+  const missing = !c ? [] : [
+    ...(c.verification === 'remote' && c.inIsrael === undefined ? ['אם העובד יימצא בישראל בזמן החתימה'] : []),
+    ...(c.dateKind === 'other' && !c.date ? ['את תאריך החתימה'] : []),
+    ...(!c.language ? ['את שפת העובד'] : []),
+  ];
 
   const produce = async () => {
     if (!c || !source) return;
@@ -129,7 +136,13 @@ export const AffidavitExportButton: React.FC<Props> = (props) => {
         title={<HelpLabel text="ייצוא תצהיר" help={fieldHelp.affidavitExport} />}
         okText="הפק תצהיר"
         cancelText="ביטול"
-        okButtonProps={{ disabled: missing }}
+        okButtonProps={{ disabled: missing.length > 0 }}
+        footer={(buttons) => (
+          <div className="modal-footer-note">
+            <span role="status">{missing.length > 0 && `כדי להפיק, יש לבחור ${joinAnd(missing)}.`}</span>
+            <span>{buttons}</span>
+          </div>
+        )}
         confirmLoading={busy}
         onOk={produce}
         onCancel={() => setC(null)}

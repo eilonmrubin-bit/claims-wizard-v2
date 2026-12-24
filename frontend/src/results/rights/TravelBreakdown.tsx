@@ -6,7 +6,7 @@ import {
 } from '@ant-design/icons';
 import type { TravelMonthlyBreakdown, TravelResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatMonth, formatNumber, moneyFormatter } from '../format';
-import { ClaimAmount, ClaimStatusIcon, PartialNotes } from '../ClaimStatus';
+import { ClaimAmount, ClaimStatusIcon, PartialNotes, RightClaimTag } from '../ClaimStatus';
 import { claimRowClass, findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import type { ClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
@@ -144,6 +144,7 @@ export const TravelBreakdown: React.FC<TravelBreakdownProps> = ({ travel, limita
             דמי נסיעות — {industryLabels[travel.industry] || travel.industry}
           </span>
           <LegalSourceTip topic="travel" />
+          <RightClaimTag right="travel" />
         </Space>
       }
       size="small"

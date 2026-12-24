@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, InputNumber, Modal, Segmented, Select, Slider, Space, Switch, message } from 'antd';
+import { Button, Modal, Segmented, Select, Slider, Space, Switch, message } from 'antd';
 import {
   BankOutlined,
   BarChartOutlined,
@@ -16,6 +16,7 @@ import {
   UndoOutlined,
 } from '@ant-design/icons';
 import ShortcutTable, { Keys } from './ShortcutTable';
+import AmountInput from './AmountInput';
 import { HelpLabel } from './Help';
 import { LabelIdContext, linkControl } from './fieldLabel';
 import FontPicker from './FontPicker';
@@ -25,7 +26,7 @@ import UpdatesSettings from './UpdatesSettings';
 import { KeyboardGlyph } from './StatusGlyph';
 import OfficeSettings from '../hub/OfficeSettings';
 import LibrarySettings from '../hub/LibrarySettings';
-import { UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_STEP, usePreferences, useThemePreference } from '../preferences';
+import { UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_STEP, DEFAULT_PREFERENCES, usePreferences, useThemePreference } from '../preferences';
 import type { Preferences } from '../preferences';
 import { HOLIDAYS } from '../app/holidayWork';
 import type { HolidayId } from '../types';
@@ -101,6 +102,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
   const confirmReset = () =>
     Modal.confirm({
       title: 'לשחזר את ברירות המחדל?',
+      content: 'ההגדרות בקטגוריות מראה, לקוחות, תוצאות, כתב תביעה, עזרה וחלון יחזרו לברירת המחדל. הלקוחות, התיקים, פרטי המשרד והתיקיות לא משתנים.',
       okText: 'שחזר',
       cancelText: 'ביטול',
       onOk: async () => {
@@ -314,16 +316,15 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                 title="פיצויים לפי חוק הודעה לעובד"
                 help="הסכום שכל לקוח חדש מקבל. אחר כך הסכום שייך ללקוח, ומשנים אותו רק בלקוח עצמו: שינוי כאן לא משנה לקוחות שכבר קיימים. עד 15,000 ₪, תקרת החוק. ככל שהסכום גבוה יותר, סכום התביעה גבוה יותר, וכך גם האגרה שמשלמים בהגשה."
               >
-                <InputNumber
+                <AmountInput
                   value={prefs.notice_law_default}
+                  defaultAmount={DEFAULT_PREFERENCES.notice_law_default}
                   min={500}
                   max={15000}
                   step={500}
-                  addonAfter="₪"
-                  formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                  parser={(v) => Number((v ?? '').replace(/,/g, ''))}
                   onChange={(v) => {
-                    if (typeof v === 'number' && v >= 500 && v <= 15000 && v % 500 === 0) set({ notice_law_default: v });
+                    const amount = v ?? DEFAULT_PREFERENCES.notice_law_default;
+                    if (amount >= 500 && amount <= 15000 && amount % 500 === 0) set({ notice_law_default: amount });
                   }}
                   style={{ width: 150 }}
                 />

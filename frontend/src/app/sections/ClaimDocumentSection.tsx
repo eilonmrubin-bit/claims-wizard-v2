@@ -1,5 +1,7 @@
 import { Input, InputNumber, Row, Col, Typography, Radio, Checkbox, Button, Select } from 'antd';
 import Field from '../../components/Field';
+import AmountInput from '../../components/AmountInput';
+import MonthInput from '../../components/MonthInput';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
@@ -55,7 +57,6 @@ function payslipMonths(periods: { start: string; end: string }[]): number {
 }
 
 const thousands = (v: number | string | undefined) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-const parseAmount = (v: string | undefined) => Number((v ?? '').replace(/[^\d.]/g, ''));
 
 // Free-text facts: each fills a [..] placeholder in the claim document
 const FACTS: { key: 'work_conditions' | 'additional_facts' | 'termination_details'; label: string }[] = [
@@ -101,28 +102,26 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
   const amountInput = (key: 'section_26' | 'notice_law' | 'unlawful_dismissal') => {
     if (key === 'unlawful_dismissal') {
       return (
-        <InputNumber
+        <AmountInput
           value={items[key] || defaultAmount(key)}
-          onChange={(v) => setItem(key, typeof v === 'number' ? v : null)}
+          defaultAmount={defaultAmount(key)}
+          onChange={(v) => setItem(key, v)}
           min={0}
           style={{ width: '100%' }}
-          addonAfter="₪"
         />
       );
     }
     const max = ceiling(key);
-    const value = Math.min(Math.max(items[key] || defaultAmount(key), AMOUNT_FLOOR), max);
+    const inRange = (v: number) => Math.min(Math.max(v, AMOUNT_FLOOR), max);
     return (
-      <InputNumber
-        value={value}
-        onChange={(v) => setItem(key, typeof v === 'number' ? Math.min(Math.max(v, AMOUNT_FLOOR), max) : null)}
+      <AmountInput
+        value={inRange(items[key] || defaultAmount(key))}
+        defaultAmount={inRange(defaultAmount(key))}
+        onChange={(v) => setItem(key, v === null ? null : inRange(v))}
         min={AMOUNT_FLOOR}
         max={max}
         step={500}
-        formatter={thousands}
-        parser={parseAmount}
         style={{ width: '100%' }}
-        addonAfter="₪"
       />
     );
   };
@@ -243,21 +242,19 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
               </Col>
               <Col span={4}>
                 <Field label="מחודש">
-                  <Input
-                    type="month"
+                  <MonthInput
                     value={doc.permit_deduction.start}
-                    onChange={(e) => updateNestedField('claim_document', 'permit_deduction',
-                      { ...doc.permit_deduction!, start: e.target.value })}
+                    onChange={(v) => updateNestedField('claim_document', 'permit_deduction',
+                      { ...doc.permit_deduction!, start: v })}
                   />
                 </Field>
               </Col>
               <Col span={4}>
                 <Field label="עד חודש">
-                  <Input
-                    type="month"
+                  <MonthInput
                     value={doc.permit_deduction.end}
-                    onChange={(e) => updateNestedField('claim_document', 'permit_deduction',
-                      { ...doc.permit_deduction!, end: e.target.value })}
+                    onChange={(v) => updateNestedField('claim_document', 'permit_deduction',
+                      { ...doc.permit_deduction!, end: v })}
                   />
                 </Field>
               </Col>

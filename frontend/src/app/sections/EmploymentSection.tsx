@@ -23,6 +23,7 @@ export default function EmploymentSection({ formData, addEmploymentPeriod, updat
         const rangeError = endBeforeStartError(period.start, period.end);
         return (
         <div key={period.id} className="dynamic-list-item">
+          <div className="list-item-title">תקופת העסקה {index + 1}</div>
           <Row gutter={16} align="middle">
             <Col span={10}>
               <Field label="תאריך התחלה" required>

@@ -46,7 +46,7 @@ export const JobScopeDisplay: React.FC<{ monthAggregates?: MonthAggregate[]; win
       ),
     },
     {
-      title: <span style={{ color: 'var(--c-text-2)' }}>חישוב</span>,
+      title: <span style={{ color: 'var(--c-text-2)' }}>תחשיב</span>,
       key: 'calc',
       render: (_: unknown, r: MonthAggregate) => {
         const weekly = r.pattern_weekly_hours.toFixed(1);

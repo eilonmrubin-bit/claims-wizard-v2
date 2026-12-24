@@ -6,7 +6,7 @@ import {
 } from '@ant-design/icons';
 import type { PensionMonthData, PensionResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatDate, formatMonth, moneyFormatter } from '../format';
-import { ClaimAmount, ClaimStatusIcon, PartialNotes } from '../ClaimStatus';
+import { ClaimAmount, ClaimStatusIcon, PartialNotes, RightClaimTag } from '../ClaimStatus';
 import { claimRowClass, findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { useRightScreen } from '../presentationContext';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
@@ -292,6 +292,7 @@ export const PensionBreakdown: React.FC<PensionBreakdownProps> = ({ pension, lim
             פנסיה — {industryLabels[pension.industry] || pension.industry}
           </span>
           <LegalSourceTip topic="pension" />
+          <RightClaimTag right="pension" />
           {ratesLabel && <Tag color="gold">{ratesLabel}</Tag>}
         </Space>
       }

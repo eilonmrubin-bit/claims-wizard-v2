@@ -6,6 +6,11 @@ export const PresentationContext = createContext<PresentationData | undefined>(u
 
 export const usePresentation = (): PresentationData => useContext(PresentationContext) ?? {};
 
+/** The amount claimed for each right (after limitation and deductions), as in the rights table */
+export const ClaimAmountsContext = createContext<Record<string, number>>({});
+
+export const useClaimAmount = (rightId: string): number | undefined => useContext(ClaimAmountsContext)[rightId];
+
 const EMPTY_SCREEN: RightScreenData = {
   years: [], active_years: [], expired_years: [], expired_total: 0, expired_days: 0, rates: [], month_values: {}, flags: {},
 };

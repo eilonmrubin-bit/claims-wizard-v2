@@ -5,7 +5,7 @@ import {
   DollarOutlined,
 } from '@ant-design/icons';
 import type { EffectivePeriodData, PeriodMonthRecord } from './types';
-import { formatCurrency, translateSalaryType, translateNetGross } from './format';
+import { formatCurrency, translateSalaryType, translateNetGross, monthSpan } from './format';
 import { monthClaimStatus } from './limitationStatus';
 import { ExpiredDrawer } from './limitation/ExpiredDrawer';
 import { monthsRange } from './limitation/expiredRange';
@@ -22,19 +22,9 @@ const SALARY_PAGE_SIZE = 24;
 // ג. SalaryBreakdown - פירוט שכר (מאוחד)
 // ============================================================================
 
-// Helper: short month name
-const shortMonthName = (month: number): string => {
-  const names = ['', 'ינו', 'פבר', 'מרץ', 'אפר', 'מאי', 'יוני', 'יולי', 'אוג', 'ספט', 'אוק', 'נוב', 'דצמ'];
-  return names[month] || '';
-};
-
-// Helper: format period range
-const formatPeriodRange = (first: [number, number], last: [number, number], count: number): string => {
-  const f = `${shortMonthName(first[1])} ${first[0]}`;
-  if (first[0] === last[0] && first[1] === last[1]) return f;
-  const l = `${shortMonthName(last[1])} ${last[0]}`;
-  return `${f} — ${l} (${count} ח׳)`;
-};
+// Helper: the months of a row and how many they are
+const formatPeriodRange = (first: [number, number], last: [number, number], count: number): string =>
+  count === 1 ? monthSpan(first, last) : `${monthSpan(first, last)} (${count} חודשים)`;
 
 // Consolidated salary row
 interface SalaryPeriodRow {
@@ -281,7 +271,7 @@ export const SalaryBreakdown: React.FC<{
       size="small"
       expandable={{
         expandedRowRender: (record) => <SalaryCalcList record={record.record} />,
-        columnTitle: <span style={{ color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>חישוב</span>,
+        columnTitle: <span style={{ color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>תחשיב</span>,
       }}
       rowClassName={(record) =>
         record.minimumApplied ? 'minimum-applied-row' : ''
