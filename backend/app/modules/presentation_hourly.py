@@ -13,9 +13,12 @@ from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal
 
 from ..ssot import CalcLine, Factor, OvertimeResult, RightPresentation
+from .overtime.day_names import is_holiday_rest
 from .presentation import ZERO, MonthShare, group, shown
 
 ONE = Decimal(1)
+# basis of the "hours" factor of a rest line: whose rest the hours fell in (the claim names it)
+REST_OF = {(True, False): "weekly", (False, True): "holiday", (True, True): "weekly_holiday"}
 HALF_SHEKEL = Decimal("0.5")
 
 
@@ -41,6 +44,7 @@ def _wage_places(hours: Decimal, wage: Decimal, claim: Decimal, amount: Decimal)
 def overtime_lines(ot: OvertimeResult, shifts: list, share: MonthShare) -> RightPresentation:
     cats: dict[tuple, list[Decimal]] = {}
     by_wage: dict[tuple, list[Decimal]] = {}
+    rests: dict[tuple, set[bool]] = {}  # of a rest category: a weekly rest day's (False), a holiday's (True)
     first_seen: dict[Decimal, date] = {}
     for sh in shifts or []:
         day = sh.assigned_day or sh.date
@@ -49,6 +53,7 @@ def overtime_lines(ot: OvertimeResult, shifts: list, share: MonthShare) -> Right
         f = share.claimed(sh.month or (day.year, day.month))
         if f <= 0:
             continue
+        holiday = is_holiday_rest(sh)
         for pb in sh.pricing_breakdown or []:
             if pb.claim_amount <= 0:
                 continue
@@ -59,16 +64,19 @@ def overtime_lines(ot: OvertimeResult, shifts: list, share: MonthShare) -> Right
                 v = (cats if len(k) == 4 else by_wage).setdefault(k, [ZERO, ZERO])
                 v[0] += pb.hours * f
                 v[1] += pb.claim_amount * f
+                if pb.in_rest:
+                    rests.setdefault(k, set()).add(holiday)
             first_seen.setdefault(wage, day)
     cats = {k: v for k, v in cats.items() if v[1] > Decimal("0.005")}
     order = sorted(cats, key=lambda k: (k[0], not k[1], k[2]))
 
     def line(k: tuple, hours: Decimal, amount: Decimal, wage: Decimal, basis: str, places: int,
-             start: date | None = None, period_wage: Decimal | None = None) -> CalcLine:
+             start: date | None = None, period_wage: Decimal | None = None, seen: set[bool] | None = None) -> CalcLine:
         status = "unpaid" if k[1] else "base_paid"
         # numerator: the period's hourly wage, when the line prints the exact wage instead
         return CalcLine(key=f"{_kind(k[0], k[2])}:{status}", start=start, end=start,
-                        factors=[Factor("hours", hours, 2), Factor("rate", k[3], 4),
+                        factors=[Factor("hours", hours, 2, basis=REST_OF.get((False in (seen or ()), True in (seen or ())))),
+                                 Factor("rate", k[3], 4),
                                  Factor("salary", wage, places, basis=basis, numerator=period_wage)],
                         amount=amount)
 
@@ -82,10 +90,10 @@ def overtime_lines(ot: OvertimeResult, shifts: list, share: MonthShare) -> Right
             places = _wage_places(hrs, w, k[3], amt)
             if places > 3:
                 wage = amt / (hrs * k[3])
-            wages_lines.append(line(k, hrs, amt, wage, "hourly", places, first_seen.get(w), w))
+            wages_lines.append(line(k, hrs, amt, wage, "hourly", places, first_seen.get(w), w, rests.get(k + (w,))))
         hrs, amt = cats[k]
         avg = amt / (hrs * k[3]) if hrs > 0 and k[3] > 0 else ZERO
-        average.append(line(k, hrs, amt, avg, "hourly_average", 3))
+        average.append(line(k, hrs, amt, avg, "hourly_average", 3, seen=rests.get(k)))
 
     # the facts sentence: the days worked in the claim period (a month cut by limitation in
     # part, rounded to whole days) and the overtime hours of those months

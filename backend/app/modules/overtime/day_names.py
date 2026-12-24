@@ -30,6 +30,11 @@ WEEKLY_REST_NAMES = {
 }
 
 
+def is_holiday_rest(shift: Shift) -> bool:
+    """The shift's hours in a rest window are a holiday's, not the weekly rest day's (rest_name)."""
+    return bool(shift.rest_name) and shift.rest_name not in (*WEEKLY_REST_NAMES.values(), "יום המנוחה")
+
+
 def _has_rest_hours(shift: Shift) -> bool:
     return (shift.rest_window_regular_hours + shift.rest_window_ot_tier1_hours
             + shift.rest_window_ot_tier2_hours) > 0

@@ -284,7 +284,7 @@ def check_note(fig: Iv, inner: str) -> str | None:
 # Causes, totals and the summary
 # -----------------------------------------------------------------------------
 
-TOTAL_RE = re.compile(r'^סה"כ[^:]*:\s*(' + NUM + r")\s*₪")
+TOTAL_RE = re.compile(r'^ו?סה"כ[^:]*:\s*(' + NUM + r")\s*₪")
 AMOUNT_RE = re.compile(r"(" + NUM + r")\s*₪")
 
 

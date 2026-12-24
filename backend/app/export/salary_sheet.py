@@ -185,6 +185,13 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
             f"ולכן השכר מחולק ב-{_hrs(unit_hours)} שעות." if scope < 0.9995 else
             f"שכר חודשי משלם על {MONTHLY_HOURS} שעות במשרה מלאה, ולכן השכר מחולק ב-{MONTHLY_HOURS} שעות.")
 
+    if typ == "monthly" and day_hours > 0:  # user, 24.12.2026
+        full = min(abs(day_hours - 8), abs(day_hours - 8.4)) < 1e-6
+        steps.append("שכר יום הוא השכר השעתי כפול יום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי "
+                     f"קשר לאורך הימים בפועל: {_hrs(day_hours)} שעות." if full else
+                     "אף יום בשבוע אינו מגיע ליום עבודה מלא, ולכן שכר יום הוא השכר השעתי כפול היום הארוך "
+                     f"ביותר: {_hrs(day_hours)} שעות.")
+
     src = r.get("minimum_source")
     if r.get("minimum_applied") and src == "tariff":
         steps.append(f"השכר נמוך מהשכר התעריפי בצו ההרחבה בענף הבנייה (דרגה {r.get('tariff_grade') or 1}: "

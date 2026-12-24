@@ -66,7 +66,7 @@ def test_sleeping_on_site_prices_each_kind_of_day(pattern, nights):
 def test_claim_with_two_travel_rates(filing):
     """The claim check adds up every line, also with a month cut by the limitation."""
     paras = _paras(build_claim_docx_checked(_on_site("36", filing=filing))[0])
-    assert any("בסך 18.00 ₪ ליום יציאה לביתו או חזרה לאתר, ו-22.60 ₪ ליום שבו נסע מביתו לעבודה וחזר, וסה\"כ:" in p
+    assert any("בסך 18.00 ₪ ליום יציאה לביתו או חזרה לאתר, ו-22.60 ₪ ליום שבו נסע מביתו לעבודה וחזר." in p
                for p in paras)
     assert any(" ימי נסיעה * 18.00 ₪ + " in p for p in paras)
     assert any("ימי נסיעה, ובסה\"כ" in p for p in paras) == (filing != "2026-12-01")

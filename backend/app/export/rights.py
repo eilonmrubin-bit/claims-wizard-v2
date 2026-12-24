@@ -1,4 +1,5 @@
 import math
+from functools import partial
 """One sheet builder per right. Each returns a RightSheet (or None when the right has no amount)."""
 
 from openpyxl.styles import Alignment
@@ -12,6 +13,7 @@ from .layout import (
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
     month_bounds, order_name, shift_month,
 )
+from . import claim_wording_causes as WC
 from .claim_framework import youth_days_words
 from ..modules.overtime.day_names import WEEKLY_REST_NAMES
 
@@ -572,16 +574,9 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
                 f += f"+{L['n']}{r}*(" + "+".join(f"{L[c]}{r}" for c, _ in shown_adds) + ")"
         return f
 
-    def insured(it):
-        # general order: a wage above the average wage is insured up to it (shown as the
-        # month's salary at full scope, so salary × scope × rate stays the month's value)
-        if it.get("wage_ceiling") is not None:
-            return it["wage_ceiling"], 1
-        return it["salary_monthly"], it["job_scope"]
+    insured = partial(insured_wage, "salary_monthly")
 
-    if any(it.get("wage_ceiling") is not None for it in p["months"]):
-        method.append("צו ההרחבה הכללי: ההפרשה היא על השכר עד גובה השכר הממוצע במשק. בחודשים שבהם השכר "
-                      "(לפי היקף המשרה) עלה עליו, מוצג בעמודת השכר השכר הממוצע במשק, בהיקף משרה מלא.")
+    method += ceiling_method(p["months"])
 
     def row_values(it):
         sal, scope = insured(it)
@@ -601,6 +596,28 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
     rs.check = ("pension", full, claim)
     rs.finish(landscape=True)
     return rs
+
+
+def insured_wage(salary_key: str, it: dict) -> tuple[float, float]:
+    """A month's insured wage and job scope. General order: a wage above the average wage is insured
+    up to it, shown as the month's salary at full scope (a month employed in part: that part), so
+    that salary × scope × rate stays the month's value."""
+    if it.get("wage_ceiling") is not None:
+        return it["wage_ceiling"], it.get("wage_ceiling_share", 1)
+    return it[salary_key], it["job_scope"]
+
+
+def ceiling_method(months: list[dict]) -> list[str]:
+    """The explanation lines on the wage ceiling, when it capped a month."""
+    capped = [it for it in months if it.get("wage_ceiling") is not None]
+    if not capped:
+        return []
+    out = ["צו ההרחבה הכללי: ההפרשה היא על השכר עד גובה השכר הממוצע במשק. בחודשים שבהם השכר "
+           "(לפי היקף המשרה) עלה עליו, מוצג בעמודת השכר השכר הממוצע במשק, בהיקף משרה מלא."]
+    parts = WC.ceiling_parts(capped)
+    if parts:
+        out.append(f"בחודש עבודה חלקי התקרה יחסית לימי ההעסקה בחודש, והחלק היחסי מוצג בעמודת היקף המשרה: {parts}.")
+    return out
 
 
 def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
@@ -641,7 +658,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
         salary_label, salary_key = "שכר חודשי (₪)", "salary_used"
         method = [basis,
                   f"לכל חודש: שכר החודש × היקף המשרה × {rate:.3%}. חודשים רצופים זהים מוצגים בשורה אחת; "
-                  "בחודש חלקי היקף המשרה משקף את ימי ההעסקה."]
+                  "בחודש חלקי היקף המשרה משקף את ימי ההעסקה.", *ceiling_method(block["base_monthly_detail"])]
     else:
         block, rate = full_b, sv["severance_rate"]
         salary_label, salary_key = "שכר קובע (₪)", "salary_used"
@@ -653,6 +670,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
         elif path == "section_14_holds":
             method.append("סעיף 14 חל: נתבע ההפרש בין הפיצויים המלאים לבין ההפרשות שהמעסיק היה חייב להפקיד.")
     detail = block["base_monthly_detail"]
+    insured = partial(insured_wage, salary_key)
     for it in detail:
         it["_w"] = ctx.pmr_w.get((it["effective_period_id"], tuple(it["month"])), 1.0)
     show_w = any(abs(it["_w"] - 1) > 1e-12 for it in detail)
@@ -664,9 +682,9 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
     rs, full, claim = _monthly_grouped_sheet(
         wb, ctx, right_id="severance", name="פיצויי פיטורין", title="פיצויי פיטורין",
         method=method, items=detail, lim_type=lim_type, value_cols=value_cols,
-        key=lambda it: (it[salary_key], it["job_scope"], it["_w"]),
+        key=lambda it: (*insured(it), it["_w"]),
         amount_formula=lambda r, L: f"={L['n']}{r}*{L['salary']}{r}*{L['scope']}{r}*{L['rate']}{r}" + wterm(r, L),
-        row_values=lambda it: {"salary": it[salary_key], "scope": it["job_scope"], "w": it["_w"], "rate": rate},
+        row_values=lambda it: {**dict(zip(("salary", "scope"), insured(it))), "w": it["_w"], "rate": rate},
         full_of=lambda it: it["amount"])
     # additions (OT / recreation components in some industries); Section 14 holds → minus required
     # each addition: (label, full value, value inside the claim period). The additions are

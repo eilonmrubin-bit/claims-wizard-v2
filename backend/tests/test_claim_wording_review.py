@@ -10,7 +10,7 @@ import pytest
 
 from app.export.affidavit_docx import build_affidavit_docx_checked
 from app.export.claim_docx import build_claim_docx_checked
-from tests.qa_cases import REGRESSION_CASES
+from tests.qa_cases import REGRESSION_CASES, _period_case
 from tests.test_affidavit import _calc, _lines, _options, _varied
 
 BAD = re.compile(r"פיטורין|לדוגמה(?! כאמור)(?!\);)|חוייב|הבניה|לחילופי|בצרוף|תמ\"ת|(?<![\d.,])1 (?:ימים|חודשים|שעות|שנים)"
@@ -48,7 +48,8 @@ def test_no_contract_only_when_the_form_says_so():
 def test_a_two_week_cycle_is_named_after_its_last_week():
     for text in _both(_varied(8)):
         line = next(ln for ln in text.split("\n") if "ובשבוע השני" in ln)
-        assert line.index("ובשבוע השני") < line.index('(להלן: "התקופה')
+        # the period's name is written only when another sentence uses it (user, 24.12.2026)
+        assert "(להלן:" not in line or line.index("ובשבוע השני") < line.index('(להלן: "התקופה')
 
 
 def test_the_affidavit_speaks_in_the_first_person():
@@ -143,3 +144,18 @@ def test_every_person_in_both_documents(plaintiff, first, second):
         them = "הנתבעים" if second == "male" else "הנתבעות"
         assert them in claim and them in affidavit
         assert ("ולחייבו בכל" if second == "male" else "ולחייבה בכל") in claim
+
+
+@pytest.mark.parametrize("wage_type, wage", [("monthly", 9000), ("hourly", 45), ("daily", 450)])
+@pytest.mark.parametrize("payslips", ["none", "fictitious", "received"])
+def test_overtime_wording_of_24_12_follows_what_was_paid(wage_type, wage, payslips):
+    case = _period_case("2022-07-21", "2024-06-30", wage=wage, wage_type=wage_type, industry="general")
+    case["work_patterns"][0]["default_shifts"] = [{"start_time": "07:00:00", "end_time": "18:00:00"}]
+    for paid in (True, False):
+        case["deductions_input"] = {"overtime": 300, "pension": 300, "severance": 300} if paid else {}
+        for text in _both(case, payslips=payslips):
+            i = text.index("השלמת שכר - שעות נוספות")
+            cause = text[i:text.index("זכאי", i)]
+            assert ("מלוא" in cause) == paid, cause
+            assert ("בלבד, ללא" in cause or "כל תשלום" in cause) == (not paid), cause
+            assert ("לתשלום השלמת הפרשות לפנסיה" in text) == paid and ("לתשלום הפרשות לפנסיה" in text) == (not paid)
