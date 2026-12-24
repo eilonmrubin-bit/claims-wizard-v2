@@ -24,6 +24,7 @@ from openpyxl.styles import Border
 from openpyxl.utils import get_column_letter
 
 from .excel_abbreviations import abbreviate
+from .excel_check import FormulaError, Sheets
 from .layout import (
     parties_cell,
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, B_TOTAL, F_BOLD, F_BODY, F_HEAD, F_LINK, F_NOTE,
@@ -309,6 +310,20 @@ def _no_green_triangles(data: bytes) -> bytes:
     return out.getvalue()
 
 
+def _formula_problems(cells: Sheets, pr: dict, rs: RightSheet) -> list[str]:
+    """What the sheet's own formulas give (as Excel works them out) against claim_summary."""
+    out = []
+    for what, ref, expected in (("לפני ניכויים", rs.result.claimable_cell, pr["after_limitation"]),
+                                ("לתביעה", rs.result.final_cell, pr["after_deductions"])):
+        try:
+            got = cells.formula(rs.name, ref)
+        except FormulaError as e:
+            return [f"{pr['name']}: נוסחה שאינה ניתנת לבדיקה ({e})"]
+        if abs(got - float(expected)) > 0.005:
+            out.append(f"{pr['name']}: הנוסחאות בגיליון נותנות {got:.4f} {what}, בסיכום {float(expected):.4f}")
+    return out
+
+
 def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix") -> tuple[bytes, list[str]]:
     """Return (xlsx bytes, problems). problems lists sheets that do not match claim_summary."""
     today = today or date.today()
@@ -344,6 +359,7 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
         problems.append(f"אין תבנית גיליון לרכיב {rid}")
     letters = letters_all
     by_id = {pr["right_id"]: pr for pr in ssot["claim_summary"]["per_right"]}
+    cells = Sheets(wb)
     for rid in appendix_right_ids(ssot):
         pr = by_id[rid]
         fn = builders.get(rid)
@@ -360,6 +376,7 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
         exp_claim = pr["after_limitation"]
         if abs(full - exp_full) > 0.005 or abs(claim - exp_claim) > 0.005:
             problems.append(f"{pr['name']}: פירוט {full:.4f}/{claim:.4f} מול סיכום {exp_full:.4f}/{exp_claim:.4f}")
+        problems += _formula_problems(cells, pr, rs)
         built.append((pr, rs))
     if sources_last:
         from .excel_net_gross_sources import build_sources_sheet

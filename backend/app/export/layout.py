@@ -770,7 +770,8 @@ def group_consecutive(items: list[dict], key: Callable[[dict], tuple]) -> list[l
 
 def _monthly_grouped_sheet(wb, ctx, *, right_id, name, title, method, items, lim_type,
                            value_cols: list[Col], key, amount_formula, row_values, full_of,
-                           extra_rows: Callable | None = None, landscape=None):
+                           extra_rows: Callable | None = None, landscape=None, due: Callable | None = None):
+    """due: False for a month in which nothing is due (the waiting period): it gets no row."""
     rs = RightSheet(wb, name, title, ctx)
     rs.header(method, ctx.lim_line(lim_type))
     cols = [Col("from", "מחודש", 15, FMT_MONTH), Col("to", "עד חודש", 15, FMT_MONTH),
@@ -778,7 +779,7 @@ def _monthly_grouped_sheet(wb, ctx, *, right_id, name, title, method, items, lim
            [Col("amount", "סכום (₪)", 14, FMT_MONEY, total=True)] + lim_col(lim_type)
     rs.table(cols)
     full = claim = 0.0
-    items = sorted(items, key=lambda x: tuple(x["month"]))
+    items = sorted((it for it in items if due is None or due(it)), key=lambda x: tuple(x["month"]))
     fr_of = lambda it: ctx.frac(*month_bounds(it["month"]), lim_type)
     for grp in group_consecutive(items, lambda it: key(it) + (fr_of(it),)):
         fr = fr_of(grp[0])

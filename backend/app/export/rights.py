@@ -1,5 +1,6 @@
-import math
 """One sheet builder per right. Each returns a RightSheet (or None when the right has no amount)."""
+
+import math
 
 from openpyxl.styles import Alignment
 from openpyxl.utils import get_column_letter
@@ -305,8 +306,12 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
         return None
     used = bool(v.get("deduct_used_days"))
     rs = RightSheet(wb, "חופשה", "פדיון חופשה", ctx)
+
+    def cut(y: dict) -> bool:
+        """A proportional share of the year's days: a part of a day is dropped (vacation SKILL, step 6)."""
+        return bool(y.get("is_partial")) and float(y.get("partial_fraction") or 1) < 1
     method = ["לכל שנה: ימי החופשה לשנה מלאה (בטבלה משמאל) × חלק השנה היחסי = ימי זכאות; "
-              "ימי זכאות × השכר היומי הממוצע של השנה.",
+              "ימי זכאות × השכר היומי במועד סיום העבודה.",
               "ימי החופשה לשנה מלאה נקבעים לפי הוותק וסוג שבוע העבודה (5/6 ימים). הוותק נספר לפי "
               "שנות לוח: שנת תחילת העבודה היא השנה הראשונה (סעיפים 1 ו-3(א) לחוק חופשה שנתית)."]
     young = [y for y in v["years"] if y.get("youth_days") and year_share(y) > 0]
@@ -320,6 +325,9 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
     note = seniority_note(ctx, _claimed_seniority(ctx, v["years"], "vacation"), v.get("seniority_basis"), "vacation")
     if note:
         method.append(note)
+    if any(cut(y) for y in v["years"]):
+        method.append("בשנה שבה ימי העבודה אינם מזכים במלוא החופשה, חלק של יום אינו בא במניין, ולכן ימי הזכאות של "
+                      "השנה הם ימים שלמים (סעיף 3(ב)-(ג) לחוק חופשה שנתית).")
     rs.header(method, ctx.lim_line("vacation"))
     # No column stays empty (user, 12.12.2026): the used-days columns only when some used days
     # fall on the claim period
@@ -327,9 +335,14 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
                         for y in v["years"])
     cols = [Col("year", "שנה", 8), Col("from", "מיום", 13, FMT_DATE), Col("to", "עד יום", 13, FMT_DATE),
             Col("sen", "ותק ענפי" if v.get("seniority_basis") == "industry" else "שנת ותק", 7, FMT_INT),
-            Col("part", "חלק שנה יחסי", 11, FMT_FRAC),
+            Col("part", "חלק שנה יחסי", 11, FMT_FRAC)]
+    # a year only partly in the claim period (a freeze): its whole days are counted first
+    in_claim = any(0 < year_share(y) < 1 for y in v["years"])
+    if in_claim:
+        cols.append(Col("inside", "חלק השנה בתקופת התביעה", 11, FMT_FRAC))
+    cols += [
             Col("days", "ימי זכאות", 10, FMT_NUM2, total=True),
-            Col("daily", "שכר יומי ממוצע (₪)", 12, FMT_MONEY)]
+            Col("daily", "שכר יומי (₪)", 12, FMT_MONEY)]
     if used:
         # only the claim period (user, 11.12.2026): days of the claim period, the used days
         # charged to it, the rest
@@ -399,16 +412,26 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
                              "fraction": rows_[-1]["fraction"] + p["fraction"]}
             else:
                 rows_.append(dict(p))
+        first_row = rs.row
+        bases = [base_expr(y, int(p["seniority_years"] or 0), p["weighted_base_days"]) for p in rows_]
         for i, p in enumerate(rows_):
             last = i == len(rows_) - 1
-            base = base_expr(y, int(p["seniority_years"] or 0), p["weighted_base_days"])
             sen = p.get("seniority_years")
             if p.get("sen_to") and p["sen_to"] != sen:
                 sen = f"{sen}–{p['sen_to']}"
-            # only the claim period: the share of the year inside it (user, 11.12.2026)
+
+            def days(r, L, b=bases[i], bases=bases, last=last, y=y, first=first_row):
+                """The year's days, whole when it is a proportional share: rounded once for the whole
+                year, so the last row of a split year completes the year's whole days."""
+                f = f"{b}*{L['part']}{r}"
+                inside = f"*{L['inside']}{r}" if in_claim else ""
+                if not (cut(y) and last):
+                    return f"={f}{inside}"
+                above = [f"{bk}*{L['part']}{k}" for k, bk in enumerate(bases[:-1], start=first)]
+                whole = f"ROUNDDOWN(ROUND({'+'.join(above + [f])},8),0)"
+                return f"=({'-'.join([whole] + above)}){inside}" if above else f"={whole}{inside}"
             row = {"year": y["year"], "from": d(p["part_start"]), "to": d(p["part_end"]),
-                   "sen": sen, "part": p["fraction"] * fr,
-                   "days": lambda r, L, b=base: f"={b}*{L['part']}{r}",
+                   "sen": sen, "part": p["fraction"], "inside": fr, "days": days,
                    "daily": y["avg_daily_salary"], "frac": 1.0}
             if used:
                 # the used days charged to the claim period, on the year's last row
@@ -527,6 +550,26 @@ def _recreation_temp_only(rs: RightSheet, ctx: Ctx, rc: dict, temp: list) -> Rig
     return rs
 
 
+ELIGIBLE_COL = Col("elig", "החלק המזכה בחודש", 9, FMT_PCT)
+
+
+def month_factor(amount, *factors) -> float:
+    """What the calculation multiplied a month's other factors by, read back from its stored amount
+    (the share of the month after the waiting period; the 6% of the first months)."""
+    base = math.prod(float(f) for f in factors)
+    return round(float(amount) / base, 10) if base > 0 else 0.0
+
+
+def eligible_from_lines(right: dict, column: bool) -> list[str]:
+    """From which day the order's contributions are due (pension SKILL, §Waiting Period and §Age),
+    and what the month of that day holds when the sheet shows its share."""
+    days = [x for x in (d(right.get("waiting_end")), d(right.get("age_from"))) if x]
+    out = [f"ההפרשות מחושבות מיום {fmt_d(max(days))}, שבו החלה חובת ההפרשה לפי הצו."] if days else []
+    if column:
+        out.append("בחודש שבו החלה חובת ההפרשה נכלל רק החלק שמאותו יום ואילך (העמודה \"החלק המזכה בחודש\").")
+    return out
+
+
 def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
     p = ctx.s["rights_results"].get("pension")
     if not p or not p.get("entitled") or not p.get("grand_total_value"):
@@ -536,17 +579,42 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
     has_adds = any(float(it.get(k) or 0) > 0 for it in p["months"] for k in adds)
     method = ["לכל חודש: שכר חודשי × היקף המשרה × שיעור הפרשת המעסיק. חודשים רצופים זהים מוצגים בשורה אחת.",
               "בחודש חלקי היקף המשרה משקף את ימי ההעסקה בחודש."]
+
+    def insured(it):
+        # general order: a wage above the average wage is insured up to it (shown as the
+        # month's salary at full scope, so salary × scope × rate stays the month's value)
+        if it.get("wage_ceiling") is not None:
+            return it["wage_ceiling"], 1
+        return it["salary_monthly"], it["job_scope"]
+
+    def eligible(it) -> float:
+        """0 in the waiting period or before the order's age, a part in the month it ends."""
+        return float(it["eligible_fraction"]) if it.get("eligible_fraction") is not None else 1.0
+
+    def rate_of(it) -> float:
+        """The month's rate: 6% in the first months where the industry order says so, weighted by
+        days in the month they end (pension SKILL: first_months_share)."""
+        if not float(it.get("first_months_share") or 0):
+            return float(it["pension_rate"])
+        return month_factor(it["base_value"], *insured(it), eligible(it))
+
     # The exact employer rate in the claim period, next to its source (user, 12.12.2026)
     segs: list[list] = []
     for it in sorted(p["months"], key=lambda x: tuple(x["month"])):
         s0, e0 = month_bounds(it["month"])
-        if ctx.frac(s0, e0) <= 0:
+        if ctx.frac(s0, e0) <= 0 or eligible(it) <= 0:
             continue
-        rate = float(it["pension_rate"])
-        if segs and abs(segs[-1][0] - rate) < 1e-12:
-            segs[-1][2] = s0
-        else:
-            segs.append([rate, s0, s0])
+        low = float(it.get("first_months_share") or 0)
+        # the month in which the first months end has both rates
+        rates = ([rate_of(it)] if low >= 1 else [segs[-1][0] if segs else None, float(it["pension_rate"])]
+                 if low else [float(it["pension_rate"])])
+        for rate in rates:
+            if rate is None:
+                continue
+            if segs and abs(segs[-1][0] - rate) < 1e-9:
+                segs[-1][2] = s0
+            else:
+                segs.append([rate, s0, s0])
     if segs:
         if len(segs) == 1:
             method.append(f"שיעור הפרשת המעסיק לתגמולים: {segs[0][0] * 100:g}%.")
@@ -555,6 +623,12 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
             method.append("שיעור הפרשת המעסיק לתגמולים: " + ", ".join(parts) + ".")
     value_cols = [Col("salary", "שכר חודשי (₪)", 12, FMT_MONEY), Col("scope", "היקף משרה", 10, FMT_PCT),
                   Col("rate", "שיעור הפרשה", 9, FMT_PCT)]
+    claimed = [it for it in p["months"] if ctx.keep_expired or ctx.frac(*month_bounds(it["month"])) > 0]
+    show_elig = any(0 < eligible(it) < 1 for it in claimed)
+    if show_elig:
+        value_cols.append(ELIGIBLE_COL)
+    if any(eligible(it) < 1 for it in claimed):
+        method += eligible_from_lines(p, show_elig)
     if has_adds:
         method.append("ניקיון (סעיף 9 לצו ההרחבה): בנוסף, לכל חודש 7.5% מדמי ההבראה, 7.5% מהתשלום בעד שעות "
                       "נוספות ועבודה ביום המנוחה ו-5% מדמי הנסיעה, ו-7.5% מתוספת הוותק (הסכומים החודשיים בעמודות).")
@@ -567,17 +641,12 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
 
     def amount_formula(r, L):
         f = f"={L['n']}{r}*{L['salary']}{r}*{L['scope']}{r}*{L['rate']}{r}"
+        if show_elig:
+            f += f"*{L['elig']}{r}"
         if has_adds:
             if shown_adds:
                 f += f"+{L['n']}{r}*(" + "+".join(f"{L[c]}{r}" for c, _ in shown_adds) + ")"
         return f
-
-    def insured(it):
-        # general order: a wage above the average wage is insured up to it (shown as the
-        # month's salary at full scope, so salary × scope × rate stays the month's value)
-        if it.get("wage_ceiling") is not None:
-            return it["wage_ceiling"], 1
-        return it["salary_monthly"], it["job_scope"]
 
     if any(it.get("wage_ceiling") is not None for it in p["months"]):
         method.append("צו ההרחבה הכללי: ההפרשה היא על השכר עד גובה השכר הממוצע במשק. בחודשים שבהם השכר "
@@ -585,7 +654,7 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
 
     def row_values(it):
         sal, scope = insured(it)
-        v = {"salary": sal, "scope": scope, "rate": it["pension_rate"]}
+        v = {"salary": sal, "scope": scope, "rate": rate_of(it), "elig": eligible(it)}
         if has_adds:
             v.update({c: it.get(k) or 0 for c, k in shown_adds})
         return v
@@ -593,10 +662,10 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
     rs, full, claim = _monthly_grouped_sheet(
         wb, ctx, right_id="pension", name="פנסיה", title="הפרשות לפנסיה",
         method=method, items=p["months"], lim_type="general", value_cols=value_cols,
-        key=lambda it: insured(it) + (it["pension_rate"],)
+        key=lambda it: insured(it) + (rate_of(it), eligible(it))
         + tuple(it.get(k) or 0 for k in adds),
         amount_formula=amount_formula, row_values=row_values,
-        full_of=lambda it: it["month_value"])
+        full_of=lambda it: it["month_value"], due=lambda it: eligible(it) > 0)
     rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction("pension"))
     rs.check = ("pension", full, claim)
     rs.finish(landscape=True)
@@ -652,21 +721,39 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
         elif path == "section_14_holds":
             method.append("סעיף 14 חל: נתבע ההפרש בין הפיצויים המלאים לבין ההפרשות שהמעסיק היה חייב להפקיד.")
     detail = block["base_monthly_detail"]
+
+    def insured(it):
+        # the general order's ceiling, as in the pension sheet: the average wage at full scope
+        return (it["wage_ceiling"], 1) if it.get("wage_ceiling") is not None else (it[salary_key], it["job_scope"])
+
     for it in detail:
         it["_w"] = ctx.pmr_w.get((it["effective_period_id"], tuple(it["month"])), 1.0)
+        # the order's contributions are due only after its waiting period (0, or a part of a month)
+        it["_elig"] = month_factor(it["amount"], *insured(it), rate, it["_w"]) if path == "contributions" else 1.0
     show_w = any(abs(it["_w"] - 1) > 1e-12 for it in detail)
+    claimed = [it for it in detail if ctx.keep_expired or ctx.frac(*month_bounds(it["month"]), lim_type) > 0]
+    show_elig = any(0 < it["_elig"] < 1 for it in claimed)
+    if any(it["_elig"] < 1 for it in claimed):
+        method += eligible_from_lines(sv if sv.get("waiting_end") else ctx.s["rights_results"].get("pension") or {},
+                                      show_elig)
+    if any(it.get("wage_ceiling") is not None for it in claimed):
+        method.append("צו ההרחבה הכללי: ההפרשה היא על השכר עד גובה השכר הממוצע במשק. בחודשים שבהם השכר "
+                      "(לפי היקף המשרה) עלה עליו, מוצג בעמודת השכר השכר הממוצע במשק, בהיקף משרה מלא.")
     value_cols = [Col("salary", salary_label, 12, FMT_MONEY), Col("scope", "היקף משרה", 10, FMT_PCT)]
     if show_w:
         value_cols.append(Col("w", "חלק החודש בתקופה זו", 10, FMT_PCT))
     value_cols.append(Col("rate", "שיעור", 9, FMT_PCT))
-    wterm = (lambda r, L: f"*{L['w']}{r}") if show_w else (lambda r, L: "")
+    if show_elig:
+        value_cols.append(ELIGIBLE_COL)
+    wterm = lambda r, L: "".join(f"*{L[k]}{r}" for k, on in (("w", show_w), ("elig", show_elig)) if on)
     rs, full, claim = _monthly_grouped_sheet(
         wb, ctx, right_id="severance", name="פיצויי פיטורין", title="פיצויי פיטורין",
         method=method, items=detail, lim_type=lim_type, value_cols=value_cols,
-        key=lambda it: (it[salary_key], it["job_scope"], it["_w"]),
+        key=lambda it: (*insured(it), it["_w"], it["_elig"]),
         amount_formula=lambda r, L: f"={L['n']}{r}*{L['salary']}{r}*{L['scope']}{r}*{L['rate']}{r}" + wterm(r, L),
-        row_values=lambda it: {"salary": it[salary_key], "scope": it["job_scope"], "w": it["_w"], "rate": rate},
-        full_of=lambda it: it["amount"])
+        row_values=lambda it: {"salary": insured(it)[0], "scope": insured(it)[1], "w": it["_w"],
+                               "elig": it["_elig"], "rate": rate},
+        full_of=lambda it: it["amount"], due=lambda it: it["_elig"] > 0)
     # additions (OT / recreation components in some industries); Section 14 holds → minus required
     # each addition: (label, full value, value inside the claim period). The additions are
     # monthly, so limitation keeps the months inside the window (like the base rows)

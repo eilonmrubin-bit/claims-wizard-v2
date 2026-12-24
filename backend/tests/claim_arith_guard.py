@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 EXPORT = ROOT / "app" / "export"
 BASELINE = Path(__file__).resolve().parent / "data" / "claim_arith_baseline.json"
-SKIP = {"claim_check.py", "claim_check_arith.py"}  # the checker computes by design
+SKIP = {"claim_check.py", "claim_check_arith.py", "excel_check.py"}  # the checkers compute by design
 OPS = (ast.Mult, ast.Div, ast.Add, ast.Sub, ast.FloorDiv)
 
 
