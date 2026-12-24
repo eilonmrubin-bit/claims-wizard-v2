@@ -13,8 +13,10 @@ def worker_birthday(birth_year: int | None, birth_date: date | None = None) -> d
     return date(birth_year, 1, 1) if birth_year else None
 
 
-def date_of_age(birthday: date, age: int) -> date:
-    """The day the worker reaches an age (born on 29 February: 1 March in a common year)."""
+def date_of_age(birthday: date | None, age: int) -> date | None:
+    """The day the worker turns `age` (born on 29 February: 1 March in a common year)."""
+    if birthday is None:
+        return None
     try:
         return birthday.replace(year=birthday.year + age)
     except ValueError:

@@ -335,6 +335,8 @@ export interface VacationYearData {
   age_at_year_start: number | null;
   age_55_split: boolean;
   is_55_plus?: boolean;
+  youth_days?: boolean;  // under 18: at least 18 calendar days (Youth Labour Law §27)
+  turned_18?: string | null;  // the day inside the year on which youth_days stop
   week_type_segments: VacationWeekTypeSegment[];
   weighted_base_days: number;
   entitled_days: number;
