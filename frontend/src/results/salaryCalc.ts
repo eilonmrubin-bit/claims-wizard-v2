@@ -98,6 +98,10 @@ export function salaryCalcSteps(r: PeriodMonthRecord, f?: SalaryRecordFactsData)
     steps.push(`השכר נמוך מהשכר התעריפי בצו ההרחבה בענף הבנייה (דרגה ${r.tariff_grade ?? 1}: ${formatCurrency(r.minimum_wage_value)} ${unit}), ולכן החישוב נעשה לפי השכר התעריפי.`);
   } else if (r.minimum_applied && r.minimum_source === 'cleaning') {
     steps.push(`השכר נמוך משכר המינימום הענפי בענף הניקיון (${formatCurrency(r.minimum_wage_value)} ${unit}), ולכן החישוב נעשה לפיו.`);
+  } else if (r.minimum_applied && r.minimum_source === 'youth' && r.minimum_youth_parts?.length) {
+    const parts = r.minimum_youth_parts.map((p) =>
+      `${p.days === 1 ? 'יום אחד' : `${p.days} ימים`} לפי ${p.factor == null ? 'שכר המינימום הרגיל' : `${Math.round(Number(p.factor) * 100)}% משכר המינימום`} (${formatCurrency(p.minimum)})`);
+    steps.push(`בחודש זה חל יום ההולדת של התובע, ולכן שכר המינימום חושב לכל חלק של החודש לפי גילו: ${parts.join(' ו-')}. בכל חלק נלקח הגבוה מבין השכר ששולם לשכר המינימום, והממוצע לפי ימים הוא ${formatCurrency(r.minimum_wage_value)} ${unit}.`);
   } else if (r.minimum_applied && r.minimum_source === 'youth') {
     steps.push(`התובע טרם מלאו לו 18 שנה, ולכן חל עליו שכר המינימום לנער עובד (${Math.round(Number(r.minimum_youth_factor ?? 0) * 100)}% משכר המינימום): ${formatCurrency(r.minimum_wage_value)} ${unit}. השכר נמוך ממנו, ולכן החישוב נעשה לפיו.`);
   } else if (r.minimum_applied) {

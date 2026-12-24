@@ -366,6 +366,8 @@ class FrameworkSections:
         vals = _values_in([(m.effective_date, float(m.hourly)) for m in get_static_data()._minimum_wage], start, end)
         if vals:
             parts.append(claim_text("min_wage.hourly", values=vals))
+        if any(g["source"] == "youth" for g in (self.c.s.get("presentation") or {}).get("minimum_wages") or []):
+            parts.append(claim_text("min_wage.youth"))
         if ind == "construction":
             in_2025 = end and end >= date(2025, 4, 1)
             parts.append(claim_text("min_wage.construction",

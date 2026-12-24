@@ -405,6 +405,14 @@ REGRESSION_CASES: list[dict] = [
     {**_period_case("2022-02-10", "2024-05-20", birth_year=2007, industry="construction", name="youth, construction"),
      "salary_tiers": [{"id": "st0", "start": "2022-02-10", "end": "2024-05-20", "amount": "18", "type": "hourly",
                        "net_or_gross": "gross"}]},
+    # 24.12.2026: a full birth date: the youth share changes in the middle of a month (16, 17 and 18),
+    # with every wage type, a wage between two shares, and an industry minimum
+    *({**_period_case("2022-02-10", "2024-05-20", birth_year=2006, wage=w, wage_type=t, industry=ind,
+                      name=f"birthday in the middle of a month, {ind}, {t} {w}"),
+       "personal_details": {"id_number": "000000018", "first_name": "משה", "last_name": "כהן",
+                            "birth_year": 2006, "birth_date": "2006-03-11"}}
+      for w, t, ind in ((18, "hourly", "general"), (24, "hourly", "general"), (150, "daily", "general"),
+                        (3000, "monthly", "general"), (18, "hourly", "construction"), (18, "hourly", "cleaning"))),
     # 22.12.2026: recreation in metal with more than 20 workers, never below the general table
     _period_case("2018-01-01", "2025-12-31", industry="metal", name="metal, more than 20 workers",
                  right_specific_inputs={"industry": {"employer_size": "large"}}),
