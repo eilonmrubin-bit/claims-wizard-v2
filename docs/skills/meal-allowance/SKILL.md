@@ -291,9 +291,12 @@ For each LodgingPeriod P where pattern_type != "none":
 ```python
 nights_per_unit = total_nights(P)   # per week or per month, depending on pattern_type
 
-for each calendar month M that overlaps with P:
-    month_start = max(P.start, first_day_of(M))
-    month_end   = min(P.end,   last_day_of(M))
+# Only days inside the employment (user decision, 24.12.2026): P is cut to the employment periods.
+# A break between them has no nights, exactly as if P had been entered in separate parts.
+# Employment periods with no day between them are one part.
+for each part Q of P inside the employment, for each calendar month M that overlaps with Q:
+    month_start = max(Q.start, first_day_of(M))
+    month_end   = min(Q.end,   last_day_of(M))
     days_in_clip = (month_end - month_start).days + 1
 
     if P.pattern_type == "monthly":
@@ -476,6 +479,8 @@ No changes needed — module signature and pipeline wiring are unchanged from or
    naturally with work weeks in the cycle.
 11. **DO NOT multiply per-block nights by every week.** With `cycle_weeks = N`, the
    entered nights cover N work weeks: divide by N before multiplying by work weeks.
+12. **DO NOT count nights in a break between employment periods.** Clipping to the first start
+   and the last end of the employment is not enough.
 
 ---
 

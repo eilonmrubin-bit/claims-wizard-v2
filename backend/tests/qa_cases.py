@@ -302,6 +302,18 @@ TWO_TIERS = [("2022-02-10", "2023-06-30"), ("2023-07-01", "2024-05-20")]
 # vacation cause said 16 months for 14.6 months worked. Neighbours: the age date after the
 # waiting period, a woman (age 20), the industries with day-one pension and a 6% first half year,
 # an insured worker, a break between periods, limitation cutting the period.
+def _lodging_break_case(pattern: str, back: str, nights: int, cycle: int, name: str = "") -> dict:
+    """Construction, slept on site; off from 2022-03-08 until `back`. The pattern, the wage and the
+    lodging are entered as one period across the break."""
+    return {**_period_case("2021-01-01", "2023-12-31", industry="construction", name=name),
+            "employment_periods": [{"id": "ep0", "start": "2021-01-01", "end": "2022-03-07"},
+                                   {"id": "ep1", "start": back, "end": "2023-12-31"}],
+            "claim_document": {"lodging_place": "sites"},
+            "lodging_input": {"periods": [{"id": "l", "start": "2021-01-01", "end": "2023-12-31",
+                                           "pattern_type": pattern, "cycle_weeks": cycle,
+                                           "visit_groups": [{"id": "v", "nights_per_visit": nights, "count": 1}]}]}}
+
+
 REGRESSION_CASES: list[dict] = [
     _period_case("2022-07-21", "2023-10-07", birth_year=2002, name="pension waiting, age 21 before its end"),
     _period_case("2022-07-21", "2023-10-07", birth_year=2002, industry="cleaning", name="day-one industry"),
@@ -577,4 +589,10 @@ REGRESSION_CASES: list[dict] = [
                    worked_holiday_exceptions=[{"year": 2023, "holiday_id": "pesach", "worked": False},
                                               {"year": 2024, "holiday_id": "shavuot", "worked": True}])
       for ind, wage, kind in (("general", 40, "hourly"), ("construction", 400, "daily"), ("garages", 9000, "monthly"))],
+    # 24.12.2026: monthly lodging entered across a break got nights inside the break. Neighbours:
+    # weekly lodging, two weeks a cycle, a break inside one month, a break of over 6 months
+    *(_lodging_break_case(pat, back, nights, cycle, name=f"{pat} lodging over a break until {back}, cycle {cycle}")
+      for pat, back, nights, cycle in (("monthly", "2022-06-01", 15, 1), ("monthly", "2022-03-20", 15, 1),
+                                       ("monthly", "2022-12-01", 15, 1), ("weekly", "2022-06-01", 3, 1),
+                                       ("weekly", "2022-03-20", 8, 2))),
 ]

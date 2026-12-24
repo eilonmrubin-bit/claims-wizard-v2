@@ -175,6 +175,25 @@ def clip_period_to_month(
     return clipped_start, clipped_end, days_in_clip
 
 
+def employed_ranges(
+    start: date,
+    end: date,
+    employment_periods: list[EmploymentPeriod],
+) -> list[tuple[date, date]]:
+    """The parts of [start, end] inside the employment, in order. A break between employment
+    periods counts for nothing; periods with no day between them are one part."""
+    parts: list[tuple[date, date]] = []
+    for ep in sorted((e for e in employment_periods if e.start and e.end), key=lambda e: e.start):
+        a, b = max(start, ep.start), min(end, ep.end)
+        if a > b:
+            continue
+        if parts and a <= parts[-1][1] + timedelta(days=1):
+            parts[-1] = (parts[-1][0], max(parts[-1][1], b))
+        else:
+            parts.append((a, b))
+    return parts
+
+
 def compute_meal_allowance(
     industry: str,
     lodging_input: LodgingInput | None,
@@ -224,14 +243,10 @@ def compute_meal_allowance(
         result.not_entitled_reason = "no_lodging_input"
         return result
 
-    # Get employment date range for clipping
     if not employment_periods:
         result.entitled = False
         result.not_entitled_reason = "no_lodging_input"
         return result
-
-    emp_start = min(ep.start for ep in employment_periods if ep.start)
-    emp_end = max(ep.end for ep in employment_periods if ep.end)
 
     # Monthly aggregation
     monthly_nights: dict[tuple[int, int], Decimal] = defaultdict(Decimal)
@@ -241,23 +256,21 @@ def compute_meal_allowance(
         if period.start is None or period.end is None:
             continue
 
-        # Clip period to employment range
-        period_start = max(period.start, emp_start) if emp_start else period.start
-        period_end = min(period.end, emp_end) if emp_end else period.end
-
-        if period_start > period_end:
-            continue
-
-        # Get all months that overlap with this period
-        months = get_months_in_range(period_start, period_end)
+        # Only days inside the employment, month by month (user decision 24.12.2026: no nights
+        # in a break between employment periods)
+        clips = [
+            (part_start, part_end, year, month)
+            for part_start, part_end in employed_ranges(period.start, period.end, employment_periods)
+            for year, month in get_months_in_range(part_start, part_end)
+        ]
         # Whole nights (user decision 09.12.2026): fractions are carried in chronological order
         # and a night is counted in the month where it completes; the period total is rounded down.
         cumulative = Decimal("0")
         counted = 0
 
-        for year, month in months:
+        for part_start, part_end, year, month in clips:
             clipped_start, clipped_end, days_in_clip = clip_period_to_month(
-                period_start, period_end, year, month
+                part_start, part_end, year, month
             )
 
             if days_in_clip <= 0:
