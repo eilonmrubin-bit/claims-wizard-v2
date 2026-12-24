@@ -65,9 +65,8 @@ import RightsTogglesSection from './app/sections/RightsTogglesSection';
 import DeductionsSection from './app/sections/DeductionsSection';
 import JsonTab from './app/sections/JsonTab';
 import { intakeTabItem } from './app/intake/intakeTabItem';
-import { hasQuestionnaire, openRedFlags } from './app/intake/intake';
-import IntakeTab from './app/intake/IntakeTab';
-import QuestionnaireStatus from './app/intake/QuestionnaireStatus';
+import { hasQuestionnaire, openRedFlags, openYellowFlags } from './app/intake/intake';
+import QuestionnairePage from './app/intake/QuestionnairePage';
 import QuestionnairePanel from './app/intake/QuestionnairePanel';
 import AppSearch from './search/AppSearch';
 import { collapseIcon } from './app/collapseIcon';
@@ -294,7 +293,7 @@ function App() {
           handleGoHome={handleGoHome}
           editorView={editorView}
           setEditorView={showEditorView}
-          questionnaire={hasQuestionnaire(formData.intake) ? { blocking: openRedFlags(formData) } : null}
+          questionnaire={hasQuestionnaire(formData.intake) ? { blocking: openRedFlags(formData), open: openYellowFlags(formData.intake) } : null}
           hasResult={!!result}
           resultsCurrent={resultsCurrent}
           handleCalculate={handleCalculate}
@@ -566,8 +565,8 @@ function App() {
         </>
         )}
 
-        {editorView === 'questionnaire' && <IntakeTab intake={formData.intake} status={<QuestionnaireStatus input={formData} onGo={goToSection}
-          onAnswered={autoSave.readOnlyMessage ? undefined : (next) => { setFormData(next); markDirty(); }} />} />}
+        {editorView === 'questionnaire' && <QuestionnairePage input={formData} onGo={goToSection}
+          onChange={autoSave.readOnlyMessage ? undefined : (next) => { setFormData(next); markDirty(); }} />}
         {viewMode === 'editor' && editorView === 'results' && (
         <>
         {/* Results display */}

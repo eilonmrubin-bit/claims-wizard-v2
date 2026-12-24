@@ -451,7 +451,9 @@ backend/settings.json
     "threshold_6day": 8.0,
     "threshold_eve_rest": 7.0,
     "threshold_night": 7.0,
-    "tier1_max_hours": 2
+    "tier1_max_hours": 2,
+    "industry_overrides": { "halls": { "threshold_night": 6 } },
+    "youth": { "weekly_cap": 40, "threshold_5day": 8, "threshold_6day": 8, "threshold_eve_rest": 7, "threshold_night": 8 }
   },
   "full_time_hours_base": 182,
   "full_time_weekly_hours": 42,
@@ -503,6 +505,8 @@ backend/settings.json
 | `threshold_eve_rest` | decimal | 7.0 | סף ערב מנוחה |
 | `threshold_night` | decimal | 7.0 | סף משמרת לילה |
 | `tier1_max_hours` | decimal | 2 | שעות מקסימום ב-Tier 1 |
+| `industry_overrides` | object | — | סף שצו ענפי משנה |
+| `youth` | object | — | הספים עד גיל 18 (overtime-calculation, §Under 18) |
 
 #### full_time_hours_base
 

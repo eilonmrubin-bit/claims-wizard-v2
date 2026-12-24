@@ -3,7 +3,7 @@ import { Statistic, Tag, Row, Col, Typography, Collapse, Pagination, Space } fro
 import { ResultTable as Table } from '../ResultTable';
 import type { ShiftData, EffectivePeriodData, PeriodMonthRecord } from '../types';
 import { formatCurrency, formatHours, formatMonth, numberFormatter } from '../format';
-import { type TierSummary, claimText, globalPayNote, tierRows, type PeriodOvertimeSummary } from './helpers';
+import { type TierSummary, claimText, globalPayNote, youthNote, tierRows, type PeriodOvertimeSummary } from './helpers';
 import { usePresentation } from '../presentationContext';
 import type { OtPeriodData } from '../presentationTypes';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
@@ -198,6 +198,7 @@ export const OvertimeSummaryTab: React.FC<{
         <HoursStats shiftsCount={shifts.length} summary={summary} prefix />
 
         <Title level={5} style={{ color: 'var(--c-text-2)', marginBottom: 16 }}>פירוט לפי דרגה</Title>
+        <GlobalNote text={youthNote(shifts)} />
         <GlobalNote text={summary.globalNote} />
         {tierLimitation ?? (
           <Table
@@ -267,6 +268,7 @@ export const OvertimeSummaryTab: React.FC<{
   const expiredYears = expiredSummaries.flatMap((p) => [Number(p.firstMonth.slice(-4)), p.lastYear]);
   return (
     <div>
+      <GlobalNote text={youthNote(shifts)} />
       {tierLimitation && (
         <>
           <Title level={5} style={{ color: 'var(--c-text-2)', marginBottom: 16 }}>פירוט לפי דרגה, כל התקופות</Title>
