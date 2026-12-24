@@ -434,7 +434,7 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
                 f += f"+{L['n']}{r}*(" + "+".join(f"{L[c]}{r}" for c, _ in shown_adds) + ")"
         return f
 
-    method += ceiling_method(p["months"], ctx)
+    method += ceiling_method(claimed, ctx)
 
     def row_values(it):
         sal, scope = insured(it)
@@ -493,7 +493,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
         salary_label, salary_key = "שכר חודשי (₪)", "salary_used"
         method = [basis,
                   f"לכל חודש: שכר החודש × היקף המשרה × {rate:.3%}. חודשים רצופים זהים מוצגים בשורה אחת; "
-                  "בחודש חלקי היקף המשרה משקף את ימי ההעסקה.", *ceiling_method(block["base_monthly_detail"])]
+                  "בחודש חלקי היקף המשרה משקף את ימי ההעסקה."]
     else:
         block, rate = full_b, sv["severance_rate"]
         salary_label, salary_key = "שכר קובע (₪)", "salary_used"
