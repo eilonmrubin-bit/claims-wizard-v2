@@ -1189,7 +1189,9 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         if ssot.period_month_records:
             ssot.rights_results.salary_completion = compute_salary_completion(
                 period_month_records=ssot.period_month_records,
+                shifts=ssot.shifts or [],
                 right_enabled=ssot.input.right_toggles.get("salary_completion", {}).get("enabled", True),
+                base_treated_as_paid=bool(alt and alt.claim_scope == "premium_only"),
             )
 
         # Seniority bonus by the industry order (seniority-bonus/SKILL.md)
@@ -1297,7 +1299,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             ssot.rights_results.meal_allowance = meal_result
 
         # The alternative calculation: overtime re-priced by the chosen options, after every
-        # other right read the legal pricing (cleaning severance), so only overtime changes
+        # other right read the legal pricing (cleaning severance, salary completion)
         if alt and ssot.rights_results.overtime and (
                 alt.hourly_basis != "legal" or alt.claim_scope != "legal" or alt.monthly_ot_cap is not None):
             apply_alternative_pricing(alt, ssot.shifts)
