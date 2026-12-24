@@ -970,6 +970,16 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 )
                 return WeekType.SIX_DAY if days > 5 else WeekType.FIVE_DAY
 
+            def is_seven_day_week(d: date) -> bool:
+                """All seven days of the holiday's week are work days by the pattern. A week cut by
+                the start or the end of the employment: the nearest whole week, next first."""
+                sunday = d - timedelta(days=(d.weekday() + 1) % 7)
+                for shift in (0, 7, -7):
+                    week = [daily_lookup.get(sunday + timedelta(days=shift + i)) for i in range(7)]
+                    if all(week):
+                        return all(is_pattern_work_day(dr) for dr in week)
+                return False
+
             # Monthly-salaried worker: holiday pay is included in the salary unless the
             # user turns on right_toggles.holidays.include_monthly (default off)
             include_monthly = ssot.input.right_toggles.get("holidays", {}).get("include_monthly", False)
@@ -1047,6 +1057,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 may_day=hol_rules.may_day,
                 gate_reason=gate_reason,
                 is_pattern_work_date=lambda d: bool((dr := daily_lookup.get(d)) and is_pattern_work_day(dr)),
+                is_seven_day_week=is_seven_day_week,
             )
             holidays_result.industry = ssot.input.industry
             holidays_result.extra_day_kind = (

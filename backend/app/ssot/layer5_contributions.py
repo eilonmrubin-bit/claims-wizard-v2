@@ -26,7 +26,7 @@ class PensionMonthData:
     seniority_bonus_addition: Decimal = Decimal("0")  # × 7.5% (§9(b)(1), user 11.12.2026)
     # §Waiting Period / §Age (user 17.12.2026): share of the month's employed days that are
     # entitled (0 in the waiting period or under age, partial in the boundary month), and the
-    # share paid at the industry order's 6% (agriculture, gardening, metal, garages, first 6 months)
+    # share paid at the lower rate of the first 6 months before 2017 (agriculture, gardening, metal, garages)
     eligible_fraction: Decimal = Decimal("1")
     first_months_share: Decimal = Decimal("0")
     wage_ceiling: Decimal | None = None  # general order: the average wage, when it capped the insured wage
@@ -43,7 +43,7 @@ class PensionResult:
     age_from: date | None = None             # None = no age condition
     # restarts after a break of more than 6 months: a new waiting period may be claimed (warning only)
     restarts_after_long_break: list[date] = field(default_factory=list)
-    first_months_end: date | None = None     # 6% by the industry order until this day
+    first_months_end: date | None = None     # the lower first-months rate until this day (before 2017)
     months: list[PensionMonthData] = field(default_factory=list)
     grand_total_value: Decimal = Decimal("0")
 

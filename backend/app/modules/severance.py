@@ -337,6 +337,29 @@ def compute_severance(
         eligible_groups = set(ep_group.values()) or {0}
 
     result.eligible = True
+    short_groups = set(ep_group.values()) - eligible_groups
+    by_order = termination_reason in (TerminationReason.RESIGNED, TerminationReason.OTHER_STOP)
+    if short_groups and config.min_months == 12:
+        # A continuous employment short of the year gives no statutory severance, but the general
+        # pension order's contributions are owed for it too (SKILL §Break, user 24.12.2026)
+        if by_order:
+            eligible_groups = eligible_groups | short_groups
+        else:
+            short_ids = {ep.id for ep in effective_periods if ep_group[ep.id] in short_groups}
+            short = compute_severance(
+                termination_reason=TerminationReason.RESIGNED,
+                industry=industry,
+                period_month_records=[p for p in period_month_records if p.effective_period_id in short_ids],
+                month_aggregates=month_aggregates,
+                effective_periods=[ep for ep in effective_periods if ep.id in short_ids],
+                total_employment_months=total_employment_months,
+                actual_deposits=Decimal("0"),
+                settings_path=settings_path,
+                employer_resets=employer_resets,
+                eligibility=eligibility,
+            )
+            if short.eligible:
+                result.short_period_contributions = short.required_contributions
     if len(eligible_groups) < len(set(ep_group.values())):
         # Drop the continuous employments that did not reach the minimum period
         effective_periods = [ep for ep in effective_periods if ep_group[ep.id] in eligible_groups]
@@ -635,7 +658,7 @@ def compute_severance(
         result.ineligible_reason = "לא השלים את תקופת העבודה המינימלית"
         return result
 
-    if result.contributions_only or termination_reason in (TerminationReason.RESIGNED, TerminationReason.OTHER_STOP):
+    if result.contributions_only or by_order:
         # PATH C - Required contributions shortfall
         result.path = SeverancePath.CONTRIBUTIONS
         result.section_14_status = None
@@ -644,11 +667,14 @@ def compute_severance(
         result.deduction_override = None  # Normal deduction
     else:
         # Fired or resigned_as_fired - check Section 14
-        s14_difference = actual_deposits - required_contributions.grand_total
+        short_total = (result.short_period_contributions.grand_total
+                       if result.short_period_contributions else Decimal("0"))
+        required_total = required_contributions.grand_total + short_total
+        s14_difference = actual_deposits - required_total
 
         result.section_14_comparison = Section14Comparison(
             actual_deposits=actual_deposits,
-            required_contributions_total=required_contributions.grand_total,
+            required_contributions_total=required_total,
             difference=s14_difference,
             status=Section14Status.HOLDS if s14_difference >= 0 else Section14Status.FALLS,
         )
@@ -665,12 +691,13 @@ def compute_severance(
                 full_severance.grand_total - required_contributions.grand_total,
             )
             result.deduction_override = Decimal("0")  # Fund belongs to worker
+            result.short_period_contributions = None  # deposited in full: nothing more is owed for them
         else:
             # PATH B - Section 14 falls
             result.path = SeverancePath.SECTION_14_FALLS
             result.section_14_status = Section14Status.FALLS
             result.limitation_type = SeveranceLimitationType.NONE
-            result.claim_before_deductions = full_severance.grand_total
+            result.claim_before_deductions = full_severance.grand_total + short_total
             result.deduction_override = None  # Normal deduction
 
     result.total_claim = result.claim_before_deductions

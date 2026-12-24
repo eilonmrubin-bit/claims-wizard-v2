@@ -157,6 +157,8 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
     rest = f"חג שחל ביום המנוחה השבועי ({REST_DAY_NAME.get(ctx.inp.get('rest_day') or 'saturday', 'שבת')})"
     method = ["לכל חג שבגינו קמה זכאות: שווי יום עבודה (השכר היומי בחודש החג).",
               f"{rest} נכלל, כקבוע בצו ההרחבה." if paid_rest else f"{rest} אינו נכלל."]
+    if not paid_rest and any(x.get("entitled") and x.get("is_rest_day") for y in h["per_year"] for x in y["holidays"]):
+        method.append("בשבוע של שבעה ימי עבודה נכלל גם חג שחל ביום המנוחה.")
     # The qualifying period only when it ends inside the claim period: nothing time-barred is
     # shown (user, 12.12.2026)
     win = ctx.win_start("general")
@@ -516,6 +518,10 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
             method.append("סעיף 14 אינו חל (ההפקדות בפועל נמוכות מהנדרש), ולכן הפיצויים נתבעים במלואם.")
         elif path == "section_14_holds":
             method.append("סעיף 14 חל: נתבע ההפרש בין הפיצויים המלאים לבין ההפרשות שהמעסיק היה חייב להפקיד.")
+    if sv.get("short_period_contributions"):
+        method.append(f"בין תקופות העבודה הייתה הפסקה של יותר משישה חודשים. בגין תקופה שלא הושלמה בה שנת עבודה "
+                      f"אין זכאות לפיצויים על פי חוק, ונתבעות הפרשות לפיצויים לפי {order}: שכר החודש × היקף המשרה × "
+                      f"{sv['contribution_rate']:.0%}, לחודשים שבהם חלה חובת ההפרשה ושלא התיישנו.")
     detail = block["base_monthly_detail"]
 
     def insured(it):
@@ -563,6 +569,13 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
                          ("recreation_total", "תוספת בגין דמי הבראה", "recreation_addition")):
         if block.get(k):
             extra.append((label, block[k], limited(dk, block[k])))
+    short = sv.get("short_period_contributions")
+    if short:
+        due = sum(it["amount"] * ctx.frac(*month_bounds(it["month"]), "general") for it in short["base_monthly_detail"])
+        spans = ", ".join(f"{date.fromisoformat(s['start']):%d.%m.%Y}–{date.fromisoformat(s['end']):%d.%m.%Y}" for s in short["period_summaries"])
+        if due > 0.005 or ctx.keep_expired:
+            extra.append((f"הפרשות לפיצויים ({sv['contribution_rate']:.0%}) בגין תקופת עבודה קצרה משנה: {spans}",
+                          short["grand_total"], due))
     if path == "section_14_holds":
         extra.append(("בניכוי ההפרשות שהמעסיק היה חייב להפקיד (סעיף 14)", -req_b["grand_total"],
                       -req_b["grand_total"]))

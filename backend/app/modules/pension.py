@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from ..utils.ot_pay import full_ot_and_rest_monthly_pay
 from ..utils.pmr_weights import compute_pmr_weights
-from ..utils.pension_eligibility import FIRST_MONTHS_RATE, PensionEligibility
+from ..utils.pension_eligibility import PensionEligibility, first_months_rate
 from ..ssot import (
     PensionResult,
     PensionMonthData,
@@ -96,7 +96,7 @@ def compute_pension(
         right_toggles: Toggle settings (check pension.enabled)
         shifts, recreation_annual_by_month, travel_by_month: cleaning only, the bases of
             the §9(b) additions (OT/rest-day pay, annual recreation, travel due)
-        eligibility: waiting period / age / first-months 6% (SKILL §Waiting Period, §Age);
+        eligibility: waiting period / age / first-months rate (SKILL §Waiting Period, §Age);
             None = every employed day entitled at the table rate
 
     Returns:
@@ -135,13 +135,13 @@ def compute_pension(
         low = eligibility.low_rate_share(m) if eligibility else Decimal("0")
         if frac <= 0:
             continue
-        # the entitled share of the month at the table rate, its first-months part at 6%
+        # the entitled share of the month at the table rate, its first-months part at the lower rate (before 2017)
         insured = salary * job_scope
         ceiling = eligibility.wage_ceiling(m) if eligibility else None
         capped = ceiling is not None and insured > ceiling
         if capped:
             insured = ceiling  # general order: up to the average wage in the economy
-        base_value = insured * (rate * (frac - low) + FIRST_MONTHS_RATE * low)
+        base_value = insured * (rate * (frac - low) + first_months_rate(m) * low)
         md = PensionMonthData(
             month=m,
             month_start=date(year, month, 1),

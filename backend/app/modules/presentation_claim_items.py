@@ -10,7 +10,9 @@ set. The rules (user's decisions, 10.12-12.12.2026, kept as they were in the cla
   unlawful dismissal without a hearing (no_hearing, default 5,000).
 - Prior notice not typed: under a year of work, the days of the Prior Notice Law 2001 §3
   (monthly worker) by completed months, × a day's wage (the last monthly salary ÷ 182 × 8.4);
-  a year or more, the last monthly salary.
+  a year or more, the last monthly salary. After a break of more than six months only the last
+  continuous employment counts (user, 24.12.2026; severance continuity gives none for notice,
+  ד"מ (ב"ש) 69240-09-25).
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from datetime import date
 from decimal import Decimal
 
 from ..ssot import ClaimItems
+from ..utils.employment_breaks import split_continuous
 
 MANUAL_IDS = ("unpaid_wages", "prior_notice", "unlawful_dismissal", "section_26", "notice_law")
 DEFAULTS = {"section_26": Decimal(5000), "notice_law": Decimal(15000), "unlawful_dismissal": Decimal(5000)}
@@ -48,6 +51,16 @@ def notice_days(months_decimal: Decimal) -> Decimal | None:
     if m >= 12:
         return None
     return Decimal(m) if m <= 6 else Decimal(6) + Decimal("2.5") * (m - 6)
+
+
+def notice_months(periods: list, total_employment) -> Decimal:
+    """The months of work the notice is counted by: the employment since the last break of more
+    than six months, else all of it (employed days ÷ 30, as total_employment counts them)."""
+    groups = split_continuous([p for p in periods or [] if p.start and p.end])
+    if len(groups) > 1:
+        days = {date.fromordinal(n) for p in groups[-1] for n in range(p.start.toordinal(), p.end.toordinal() + 1)}
+        return Decimal(len(days)) / 30
+    return Decimal((total_employment.worked_duration.months_decimal if total_employment else 0) or 0)
 
 
 def last_monthly_salary(rights_results, pmrs: list) -> Decimal:
@@ -92,8 +105,7 @@ def claim_items(inp, total_employment, rights_results, pmrs: list) -> ClaimItems
     if fired and cd.no_prior_notice is not False:
         monthly = last_monthly_salary(rights_results, pmrs)
         if "prior_notice" not in out.typed and monthly > 0:
-            months = Decimal((total_employment.worked_duration.months_decimal if total_employment else 0) or 0)
-            out.notice_days = notice_days(months)
+            out.notice_days = notice_days(notice_months(inp.employment_periods, total_employment))
             out.notice_daily = monthly / MONTH_HOURS * DAY_HOURS
             out.amounts["prior_notice"] = monthly if out.notice_days is None else out.notice_days * out.notice_daily
             if out.notice_days == 0:  # under a month of work the law gives no day of notice

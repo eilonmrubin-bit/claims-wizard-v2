@@ -41,6 +41,7 @@ from app.export import claim_defendants
 from app.export import claim_gross_ref
 from app.export import claim_wording as W, claim_wording_causes as WC, claim_wording_facts as WF
 from app.export import claim_delay
+from app.export.claim_periods import absence_divisor
 from app.export import claim_facts_style, claim_ot_wage, claim_travel, claim_xrefs
 from app.export.claim_grammar import apply_gender
 from app.export.claim_highlight import _add_highlight, highlight_placeholders  # noqa: F401
@@ -1276,9 +1277,11 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
             if c.barred():
                 m = round(c.worked_months(c.win_start()), 1)
                 y12 = num(m / 12)
+                nothing_left = m < 0.05  # the whole work is time-barred: no "כ-0 חודשים" (user, 24.12.2026)
                 yt = "שנה אחת" if y12 == "1" else f"{y12} שנים"
                 end = "(שנה אחת)." if num(c.years) == "1" else " שנים)."
-                replace_text_in_para(p, end, end[:-1] + WF.not_barred(num(m, 1), yt))
+                if not nothing_left:
+                    replace_text_in_para(p, end, end[:-1] + WF.not_barred(num(m, 1), yt))
         self.min_wage_table()
         self.conditions()
         self.lodging_fact()
@@ -1736,6 +1739,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
                 t.text = f"{WC.THEREFORE} לפיצויי פיטורין כדלהלן (שכר קובע * שנות עבודה * היקף משרה):"
                 lines += self.years_lines(L8.lines(rp, "years"))
                 lines += add_lines()
+                short = self.short_period_lines(rp, sv, False)
                 section_14 = path == "section_14_holds" and L8.fact(rp, "section_14") > 0.005
                 if section_14:
                     # the required contributions as the module counts them: base + the additions
@@ -1765,6 +1769,22 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
         if c.termination in ("resigned", "other_stop"):
             p = self.para_in(body, "נוכח נסיבות הפיטורין")
             self.doc.remove(p)
+
+    def short_period_lines(self, rp: dict, sv: dict, interest: bool) -> list[ET.Element]:
+        """After a break of more than six months, the order's contributions for an employment short of a
+        year (layer 8 "short"), and the total with the statutory severance above it."""
+        rows = L8.lines(rp, "short")
+        if not rows:
+            return []
+        spans = " ו".join(f"מיום {fmt_date(d(s['start']))} ועד יום {fmt_date(d(s['end']))}"
+                          for s in sv["short_period_contributions"]["period_summaries"])
+        out = [self.item(WC.short_period(spans, self.c.barred()))]
+        out += [self.calc_line(f"{self.months_txt(L8.value(ln, 'months'))} * {money(L8.value(ln, 'salary'))} ₪ * "
+                               f"{self.scope_txt(L8.value(ln, 'scope'))} * {pct(L8.value(ln, 'rate'))} = {money(L8.amount(ln))} ₪")
+                for ln in rows]
+        out.append(self.calc_line(f'סה"כ: {money(L8.fact(rp, "with_short"))} ₪'
+                                  + (", בתוספת ריבית והצמדה כדין." if interest else ".")))
+        return out
 
     def worked_uninsured(self, p: ET.Element, rp: dict, what: str) -> list[ET.Element]:
         """The general order, a worker not insured when he started: how long he worked and the months
@@ -1807,7 +1827,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
                # the amount, then the calculation below (user, 21.12.2026)
                clone_para(p_years, [(WC.severance_by_law(money(last)), rpr), (f"{money(full_total)} ₪", self.rpr_item_em),
                                     (" כדלהלן:", rpr)]),
-               *ylines]
+               *ylines, *self.short_period_lines(rp, sv, ded <= 0.005)]
         self.doc.insert_after(p_full, new)
         for p in (p_years, p_base, p_full):
             if p is not None:
@@ -2292,6 +2312,11 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
             return
         self._set_text(p, WC.HOLIDAYS_BASIS)
         extra = []
+        # a monthly wage cut for the holidays: the claim is for the sums cut (user, 24.12.2026)
+        tiers = self.c.claimed_tiers()
+        cut = [t for t in tiers if absence_divisor(t)]
+        if cut:
+            extra.append(WC.holidays_cut(len(cut) == len(tiers)))
         if self.seven_day_week():
             extra.append(WC.SEVEN_DAYS_A_WEEK)
         extra.append(WC.DAYS_AROUND_HOLIDAY)
@@ -2397,7 +2422,12 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
         # sum below differ from this count (user, 12.12.2026: explain it here)
         if any(0 < float(y.get("_ef") or 0) < 1 - 1e-9 for y in per_year):
             s += " (מתוכם יום בחירה, שחושב לפי החלק היחסי של השנה שלא התיישן)"
-        if not get_industry_rules(c.industry).pay_on_rest_day:
+        # a seven-day worker is paid for a holiday on his rest day too (user, 24.12.2026)
+        on_rest = any(x.get("entitled") and x.get("is_rest_day") for y in per_year for x in y.get("holidays") or [])
+        rest_out = any(r == "חג שחל ביום המנוחה" for r in reasons)
+        if on_rest and rest_out and not get_industry_rules(c.industry).pay_on_rest_day:
+            s += f" אשר לא חלו ביום המנוחה (ימי {rest}), ובשבועות של שבעה ימי עבודה גם ימי חג שחלו ביום זה"
+        elif not get_industry_rules(c.industry).pay_on_rest_day and not self.seven_day_week() and not on_rest:
             if five_only:
                 s += f" אשר לא חלו בימי המנוחה (ימי {eve} ו{rest})"
             elif eve_out:
@@ -3102,7 +3132,15 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
                 continue
             b = next((i for i in heads if i > a), end_i)
             suffix = claim_delay.SEVERANCE_SUFFIX if kind == "severance" else claim_delay.WAGE_SUFFIX
+            by_order = False  # the order's contributions carry no severance delay (user, 24.12.2026)
             for x in blocks[a + 1:b]:  # severance may have two amounts (full / contributions)
+                if kind == "severance" and x.tag == q("p"):
+                    if ptext(x).startswith((WC.IN_THE_ALTERNATIVE, WC.SHORT_PERIOD)):
+                        by_order = True
+                    elif "להשלמת פיצויי פיטורים" in ptext(x):
+                        by_order = False
+                    if by_order:
+                        continue
                 if x.tag == q("p") and "בתוספת ריבית והצמדה כדין" in ptext(x):
                     replace_text_in_para(x, "בתוספת ריבית והצמדה כדין", "בתוספת ריבית והצמדה כדין" + suffix)
         self.delay_remedies(set(delays.values()))
