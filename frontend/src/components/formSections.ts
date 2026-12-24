@@ -23,6 +23,7 @@ export const ITEM_SECTION: Record<string, string> = {
   work_pattern: 'patterns',
   salary_tier: 'salary',
   training_fund_tiers: 'toggles',
+  lodging_period: 'toggles',
   filing_date: 'settings',
   termination_reason: 'settings',
   case_name: 'case',

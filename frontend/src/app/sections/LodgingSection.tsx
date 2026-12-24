@@ -6,6 +6,8 @@ import dayjs from 'dayjs';
 import { generateId } from '../helpers';
 import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
+import { dateRangeError, endBeforeStartError } from '../formValidation';
+import { countText } from '../../results/format';
 import type { LodgingPatternType, VisitGroup } from '../../types';
 import TravelCostFields from './TravelCostFields';
 import { HelpLabel } from '../../components/Help';
@@ -138,6 +140,7 @@ export default function LodgingSection({
                 onClick: () => snapLodgingPeriod(idx, 'work_pattern', wp.id, wp.start, wp.end),
               })),
             ];
+            const rangeError = endBeforeStartError(period.start ?? undefined, period.end ?? undefined);
             const { totalNights, totalVisits } = computeLodgingTotals(period.visit_groups);
             const cw = period.pattern_type === 'weekly' ? (period.cycle_weeks ?? 1) : 1;
             const unitLabel = period.pattern_type === 'weekly'
@@ -181,7 +184,7 @@ export default function LodgingSection({
                 </Row>
                 <Row gutter={8} align="middle" style={{ marginBottom: 8 }}>
                   <Col>
-                    <Field label="תאריך התחלה" style={{ marginBottom: 0 }}>
+                    <Field label="תאריך התחלה" required style={{ marginBottom: 0 }}>
                       <DateInput
                         value={period.start || ''}
                         onChange={(v) => updateLodgingPeriod(idx, 'start', v || null)}
@@ -189,7 +192,7 @@ export default function LodgingSection({
                     </Field>
                   </Col>
                   <Col>
-                    <Field label="תאריך סיום" style={{ marginBottom: 0 }}>
+                    <Field label="תאריך סיום" required style={{ marginBottom: 0 }} validateStatus={rangeError ? 'error' : undefined} help={rangeError}>
                       <DateInput
                         value={period.end || ''}
                         onChange={(v) => updateLodgingPeriod(idx, 'end', v || null)}
@@ -210,6 +213,11 @@ export default function LodgingSection({
                     </Field>
                   </Col>
                 </Row>
+                {(!period.start || !period.end) && (
+                  <div role="alert" style={{ color: 'var(--c-danger)', fontSize: 14, marginBottom: 8 }}>
+                    {dateRangeError(period.start ?? undefined, period.end ?? undefined)}
+                  </div>
+                )}
                 {overlaps.map(({ other, j }) => (
                   <div key={other.id} role="alert" style={{ color: 'var(--c-danger)', fontSize: 14, marginBottom: 8 }}>
                     חופפת לתקופת לינה {j + 1} ({formatDate(other.start)}–{formatDate(other.end)})
@@ -313,6 +321,7 @@ export default function LodgingSection({
                           <Col>
                             <Space size={4}>
                               <InputNumber
+                                aria-label={`תקופת לינה ${idx + 1}, רצף ${vgIdx + 1}: לילות לרצף`}
                                 value={vg.nights_per_visit}
                                 onChange={(v) => {
                                   const newNights = v ?? 1;
@@ -332,6 +341,7 @@ export default function LodgingSection({
                           <Col>
                             <Space size={4}>
                               <InputNumber
+                                aria-label={`תקופת לינה ${idx + 1}, רצף ${vgIdx + 1}: מספר הרצפים ל${unitLabel}`}
                                 value={vg.count}
                                 onChange={(v) => {
                                   const newCount = v ?? 1;
@@ -353,6 +363,7 @@ export default function LodgingSection({
                               danger
                               size="small"
                               icon={<DeleteOutlined />}
+                              aria-label={`מחיקת רצף ${vgIdx + 1} בתקופת לינה ${idx + 1}`}
                               onClick={() => removeVisitGroup(idx, vgIdx)}
                               disabled={period.visit_groups.length <= 1}
                             />
@@ -374,7 +385,7 @@ export default function LodgingSection({
                       </Col>
                     </Row>
                     <div style={{ fontSize: 12, color: isOverLimit ? 'var(--c-danger)' : 'var(--c-text-2)' }}>
-                      סה״כ: {totalNights} לילות, {totalVisits} רצפים ל{unitLabel}
+                      סה״כ: {countText(totalNights, 'לילה אחד', 'לילות')}, {countText(totalVisits, 'רצף אחד', 'רצפים')} ל{unitLabel}
                       {isOverLimit && ` (מקסימום ${maxNights} לילות ל${unitLabel})`}
                     </div>
                     {maxWorkNights !== null && totalNights > maxWorkNights && (

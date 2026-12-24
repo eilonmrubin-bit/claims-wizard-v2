@@ -6,7 +6,7 @@ import {
 } from '@ant-design/icons';
 import type { MealAllowanceMonthlyBreakdown, MealAllowanceResult, LimitationWindow, LimitationRightResult } from '../types';
 import { formatCurrency, formatMonth, formatNumber, moneyFormatter, numberFormatter } from '../format';
-import { ClaimAmount, ClaimStatusIcon } from '../ClaimStatus';
+import { ClaimAmount, ClaimStatusIcon, RightClaimTag } from '../ClaimStatus';
 import { findPartialMonth, monthClaimStatus } from '../limitationStatus';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { monthsRange } from '../limitation/expiredRange';
@@ -124,6 +124,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
             אש״ל (לינה מחוץ לבית)
           </span>
           <LegalSourceTip topic="meal_allowance" />
+          <RightClaimTag right="meal_allowance" />
         </Space>
       }
       size="small"
@@ -155,7 +156,7 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
         {limitation && (
           <Col span={8}>
             <Statistic
-              title={<span style={{ color: 'var(--c-text-2)' }}>לאחר התיישנות</span>}
+              title={<span style={{ color: 'var(--c-text-2)' }}>שווי אחרי התיישנות</span>}
               value={limitation.claimable_amount || 0}
               formatter={moneyFormatter}
               suffix="₪"

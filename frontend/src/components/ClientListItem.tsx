@@ -67,6 +67,16 @@ export default function ClientListItem({
           onOpen();
         }
       }}
+      // The export buttons get a row of their own, under the details and the actions
+      extra={item.has_results && (
+        // They act on their own: a click or a key on them does not open the client
+        <div className="export-buttons case-list-exports" onClick={stop} onKeyDown={stop}>
+          <ClaimExportButton load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} caseName={item.case_name} caseId={item.case_id} />
+          <AffidavitExportButton load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} caseName={item.case_name} caseId={item.case_id} />
+          <ExcelExportButton load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} caseName={item.case_name} caseId={item.case_id} />
+          <ExcelExportButton {...DETAILED_EXCEL} load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} caseName={item.case_name} caseId={item.case_id} />
+        </div>
+      )}
       actions={[
         <Button key="share" type="text" icon={<ExportOutlined />} onKeyDown={stop}
           onClick={(e) => { e.stopPropagation(); shareCase(item.case_id); }}>
@@ -113,15 +123,6 @@ export default function ClientListItem({
                 <CalculatorOutlined style={{ marginLeft: 4 }} />
                 אין תוצאות מעודכנות, ולכן אי אפשר להפיק מסמכים. יש לפתוח את הלקוח ולחשב אותו.
               </Text>
-            )}
-            {item.has_results && (
-              // The buttons act on their own: a click or a key on them does not open the client
-              <div className="export-buttons case-list-exports" onClick={stop} onKeyDown={stop}>
-                <ClaimExportButton load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} caseName={item.case_name} caseId={item.case_id} />
-                <AffidavitExportButton load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} caseName={item.case_name} caseId={item.case_id} />
-                <ExcelExportButton load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} caseName={item.case_name} caseId={item.case_id} />
-                <ExcelExportButton {...DETAILED_EXCEL} load={exportSource} workerName={item.worker_name} defendantName={item.defendant_name} caseName={item.case_name} caseId={item.case_id} />
-              </div>
             )}
           </Space>
         }

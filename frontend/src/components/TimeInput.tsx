@@ -13,6 +13,7 @@ interface TimeInputProps {
   onChange: (value: string) => void;
   placeholder?: string;
   style?: React.CSSProperties;
+  'aria-label'?: string;
   size?: 'small' | 'middle' | 'large';
 }
 
@@ -41,7 +42,7 @@ const displayFromValue = (val: string): string => {
   return val.substring(0, 5);  // "HH:mm:ss" → "HH:mm"
 };
 
-const TimeInput: React.FC<TimeInputProps> = ({ value, onChange, placeholder, style, size }) => {
+const TimeInput: React.FC<TimeInputProps> = ({ value, onChange, placeholder, style, size, 'aria-label': ariaLabel }) => {
   const [display, setDisplay] = useState(displayFromValue(value || ''));
   const [invalid, setInvalid] = useState(false);
   const [syncedValue, setSyncedValue] = useState(value || '');
@@ -90,10 +91,11 @@ const TimeInput: React.FC<TimeInputProps> = ({ value, onChange, placeholder, sty
   return (
     <Tooltip open={invalid} title="שעה לא תקינה (00:00–23:59)" color="var(--c-danger)">
       <Input
+        aria-label={ariaLabel}
         value={display}
         onChange={handleChange}
         onBlur={handleBlur}
-        placeholder={placeholder || 'HH:MM'}
+        placeholder={placeholder || 'שש:דד'}
         status={invalid ? 'error' : undefined}
         aria-invalid={invalid || undefined}
         style={{ width: 80, textAlign: 'center', ...style }}

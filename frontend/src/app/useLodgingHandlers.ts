@@ -3,23 +3,26 @@ import { generateId } from './helpers';
 import type { UpdateField } from './types';
 import type { SSOTInput, LodgingPeriod, LodgingPatternType, VisitGroup } from '../types';
 
-export function useLodgingHandlers({ formData, updateField }: {
+export function useLodgingHandlers({ formData, updateField, getDefaultSpan }: {
   formData: SSOTInput;
   updateField: UpdateField;
+  /** The first item defaults to the whole employment span */
+  getDefaultSpan: (existingCount: number) => { start: string; end: string };
 }) {
   // Lodging period handlers
   const addLodgingPeriod = () => {
+    const currentPeriods = formData.lodging_input?.periods || [];
+    const span = getDefaultSpan(currentPeriods.length);
     const newPeriod: LodgingPeriod = {
       id: generateId(),
-      start: null,
-      end: null,
+      start: span.start || null,
+      end: span.end || null,
       snap_to: null,
       snap_ref_id: null,
       pattern_type: 'weekly',
       cycle_weeks: 1,
       visit_groups: [{ id: generateId(), nights_per_visit: 4, count: 1 }],
     };
-    const currentPeriods = formData.lodging_input?.periods || [];
     updateField('lodging_input', { periods: [...currentPeriods, newPeriod] });
   };
 

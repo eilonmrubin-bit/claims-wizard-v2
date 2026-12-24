@@ -6,6 +6,7 @@ import {
 } from '@ant-design/icons';
 import type { ClaimSummaryRight, DeductionResult } from './types';
 import { formatCurrency } from './format';
+import { scrollBehavior } from '../guide/anchors';
 import { usePreferences } from '../preferences';
 
 // ============================================================================
@@ -26,7 +27,8 @@ const rightNameTranslations: Record<string, string> = {
 };
 
 /** The right's detailed section on the results screen (ResultsView: id="right-<right_id>"), if shown */
-const SECTION_RIGHTS = new Set(['overtime', 'holidays', 'severance', 'recreation', 'pension', 'training_fund', 'travel', 'meal_allowance', 'vacation']);
+const SECTION_RIGHTS = new Set(['overtime', 'holidays', 'severance', 'recreation', 'pension', 'training_fund', 'travel', 'meal_allowance', 'vacation',
+  'seniority_bonus', 'annual_grant', 'meal_money', 'family_allowance']);
 const sectionOf = (rightId: string) => document.getElementById(`right-${rightId}`);
 
 const translateRightName = (name: string): string => {
@@ -126,9 +128,21 @@ export const RightsTable: React.FC<{
         pagination={false}
         size="small"
         rowClassName={(record) => [!record.show && 'dimmed-row', SECTION_RIGHTS.has(record.right_id) && 'rights-row-link'].filter(Boolean).join(' ')}
-        onRow={(record) => ({
-          onClick: () => sectionOf(record.right_id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-        })}
+        onRow={(record) => {
+          if (!SECTION_RIGHTS.has(record.right_id)) return {};
+          const go = () => sectionOf(record.right_id)?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+          return {
+            onClick: go,
+            tabIndex: 0,
+            // The row keeps its table role (the amounts are read as a table); the hint says what Enter does
+            'aria-description': 'Enter עובר לפירוט הזכות',
+            onKeyDown: (e: React.KeyboardEvent) => {
+              if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+              e.preventDefault();
+              go();
+            },
+          };
+        }}
       />
       {notDue.length > 0 && (
         <ul className="rights-not-due">

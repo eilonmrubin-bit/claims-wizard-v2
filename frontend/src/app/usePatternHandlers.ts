@@ -1,7 +1,9 @@
+import { useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { generateId } from './helpers';
+import { cycleFromWeek, enteredWeek, statisticsFromWeeks } from './patternConvert';
 import type { UpdateField, CopiedWeek } from './types';
-import type { SSOTInput, WorkPattern, PatternType, DayTypeInput, PatternLevelC, CountPeriod, NightPlacement, PerDayShifts, ShiftInputMode, WeekPattern, PatternLevelB } from '../types';
+import type { SSOTInput, WorkPattern, PatternType, DayTypeInput, PatternLevelC, CountPeriod, NightPlacement, PerDayShifts, ShiftInputMode, WeekPattern } from '../types';
 
 export function usePatternHandlers({ formData, updateField, copiedWeek, setCopiedWeek }: {
   formData: SSOTInput;
@@ -112,26 +114,51 @@ export function usePatternHandlers({ formData, updateField, copiedWeek, setCopie
     per_day: createDefaultPerDay(),
   });
 
-  // Create default level_b structure for cyclic patterns
-  const createDefaultLevelB = (): PatternLevelB => ({
-    cycle_length: 2,
-    cycle: [createDefaultWeek(), createDefaultWeek()],
-  });
+  // What a type switch filled in by itself, per pattern and type: while it is untouched, the next
+  // switch fills it again, so hours entered after a look at another type are not left behind
+  const filledIn = useRef(new Map<string, string>());
 
-  // Switch pattern type and initialize appropriate data
+  // Switch pattern type: the new type starts from the hours already entered, and data entered
+  // earlier in that type comes back
   const switchPatternType = (patternIndex: number, newType: PatternType) => {
-    const updated = [...formData.work_patterns];
-    const pattern = updated[patternIndex];
-    updated[patternIndex] = {
-      ...pattern,
-      pattern_type: newType,
-      level_c: newType === 'statistical' && !pattern.level_c ? createDefaultLevelC() : pattern.level_c,
-      level_b: newType === 'cyclic' && !pattern.level_b ? createDefaultLevelB() : pattern.level_b,
-      per_day: newType === 'weekly_simple' && !pattern.per_day ? createDefaultPerDay() : pattern.per_day,
-      work_days: newType === 'weekly_simple' && (!pattern.work_days || pattern.work_days.length === 0) ? [0, 1, 2, 3, 4] : pattern.work_days,
-      input_mode: (newType === 'weekly_simple' || newType === 'cyclic') && !pattern.input_mode ? 'time_range' : pattern.input_mode,
+    const pattern = formData.work_patterns[patternIndex];
+    const oldType = pattern.pattern_type || 'weekly_simple';
+    if (newType === oldType) return;
+    const next: WorkPattern = { ...pattern, pattern_type: newType };
+    const untouched = (type: PatternType, data: unknown) =>
+      !data || filledIn.current.get(`${pattern.id}:${type}`) === JSON.stringify(data);
+    const fill = <T,>(type: PatternType, data: T): T => {
+      filledIn.current.set(`${pattern.id}:${type}`, JSON.stringify(data));
+      return data;
     };
-    updateField('work_patterns', updated);
+
+    if (newType === 'cyclic') {
+      if (untouched('cyclic', pattern.level_b)) {
+        // From the statistical form there are no days to copy: the weekly pattern is still there
+        next.level_b = fill('cyclic', cycleFromWeek(pattern));
+      }
+      next.input_mode = pattern.input_mode ?? 'time_range';
+    } else if (newType === 'statistical') {
+      if (untouched('statistical', pattern.level_c)) {
+        const weeks = oldType === 'cyclic' && pattern.level_b ? pattern.level_b.cycle : [enteredWeek(pattern)];
+        next.level_c = fill('statistical', statisticsFromWeeks(weeks, formData.rest_day, createDefaultLevelC()));
+      }
+    } else {
+      const week = { work_days: pattern.work_days ?? [], per_day: pattern.per_day };
+      const firstWeek = oldType === 'cyclic' ? pattern.level_b?.cycle[0] : undefined;
+      const isDefault = JSON.stringify(week) === JSON.stringify(createDefaultWeek());
+      if (firstWeek?.work_days.length && (isDefault || week.work_days.length === 0)) {
+        next.work_days = [...firstWeek.work_days];
+        next.per_day = JSON.parse(JSON.stringify(firstWeek.per_day));
+      } else if (week.work_days.length === 0) {
+        next.work_days = [0, 1, 2, 3, 4];
+        next.per_day = pattern.per_day ?? createDefaultPerDay();
+      } else if (!pattern.per_day) {
+        next.per_day = enteredWeek(pattern).per_day;
+      }
+      next.input_mode = pattern.input_mode ?? 'time_range';
+    }
+    updateField('work_patterns', formData.work_patterns.map((p, i) => (i === patternIndex ? next : p)));
   };
 
   // Update a week in the cyclic pattern
@@ -215,7 +242,6 @@ export function usePatternHandlers({ formData, updateField, copiedWeek, setCopie
     updateLevelCInputMode,
     createDefaultPerDay,
     createDefaultWeek,
-    createDefaultLevelB,
     switchPatternType,
     updateCycleWeek,
     updateWeekRepeats,

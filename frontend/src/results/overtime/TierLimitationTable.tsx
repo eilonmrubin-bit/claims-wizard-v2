@@ -8,7 +8,7 @@ type TierLimitationRow = TierSummary;
 const hours = (v: number) => <span className="ltr-number">{formatHours(v)}</span>;
 const amount = (v: number, record: TierLimitationRow, strong: boolean) =>
   record.tier === '100%'
-    ? <span className="ltr-number" style={{ color: 'var(--c-text-2)' }}>לא נתבע</span>
+    ? <span style={{ color: 'var(--c-text-2)' }}>לא נתבע</span>
     : <span className="ltr-number" style={{ fontWeight: strong ? 'bold' : undefined }}>{formatCurrency(v)}</span>;
 
 /** Tier table with hours and amounts before and after limitation, side by side. */

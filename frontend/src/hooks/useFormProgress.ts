@@ -7,6 +7,7 @@
 
 import { useMemo } from 'react';
 import type { SSOTInput, WorkPattern } from '../types';
+import { effectiveLodgingPlace } from '../app/lodgingPlace';
 import { birthYearError, dateRangeError, filingBeforeEndError, firstOverlap, firstUncovered, minorAgeAtStart, salaryAmountError } from '../app/formValidation';
 
 export interface ProgressItem {
@@ -138,6 +139,16 @@ export function useFormProgress(rawFormData: SSOTInput): UseFormProgressReturn {
         type: 'required',
         fulfilled: (formData.training_fund_tiers ?? []).length > 0,
       });
+    }
+
+    // 4c. Lodging periods: without dates the calculation stops. At home they are not used
+    const lodgingPeriods = (formData.lodging_input?.periods ?? []).filter(Boolean);
+    if (lodgingPeriods.length > 0 && effectiveLodgingPlace(formData) !== 'home') {
+      const lodging = listItem('lodging_period', 'תקופת לינה', 'תקופת לינה', lodgingPeriods,
+        (p) => dateRangeError(p.start ?? undefined, p.end ?? undefined));
+      items.push(lodgingPeriods.length === 1 && lodging.issue
+        ? { ...lodging, issue: `תקופת לינה: ${lodging.issue}` }
+        : lodging);
     }
 
     // 5. Filing date
