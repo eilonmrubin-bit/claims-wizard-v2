@@ -1,6 +1,6 @@
 import type { NetToGrossData } from './types';
 import type { GrossUpRowData } from './presentationTypes';
-import { formatNumber } from './format';
+import { formatNumber, monthSpan } from './format';
 
 /**
  * The net → gross gross-up for the results (user, 13.12.2026). Display only: the rows and every
@@ -29,9 +29,7 @@ export function grossUpRows(rows: GrossUpRowData[] | undefined): GrossUpRow[] {
   }));
 }
 
-const mm = (m: [number, number]) => `${String(m[1]).padStart(2, '0')}/${m[0]}`;
-export const spanText = (r: GrossUpRow) =>
-  (r.first[0] === r.last[0] && r.first[1] === r.last[1] ? mm(r.first) : `${mm(r.first)}–${mm(r.last)}`);
+export const spanText = (r: GrossUpRow) => monthSpan(r.first, r.last);
 
 const money = (x: number) => formatNumber(x, 2);
 const pct = (x: number, d = 2) => `${formatNumber(x * 100, d).replace(/\.?0+$/, '')}%`;
@@ -47,14 +45,18 @@ export function detailLines(r: GrossUpRow): string[] {
     `בניכוי נקודות זיכוי: ${points(g.credit_points)} × ${money(g.credit_point_value)} ₪ × 12 = ${money(g.annual_credit_points)} ₪, ובניכוי זיכוי של 35% מחלק העובד בהפרשות לפנסיה: ${money(g.annual_pension_credit)} ₪ לשנה.`,
     `מס הכנסה לחודש: (${money(g.annual_tax_before_credits)} − ${money(g.annual_credit_points)} − ${money(g.annual_pension_credit)}) ÷ 12 = ${money(g.income_tax)} ₪.`,
   ];
-  let ni = `${money(g.ni_reduced_part)} × ${pct(g.ni_reduced_rate, 3)}`;
-  if (g.ni_full_part > 0) ni += ` + ${money(g.ni_full_part)} × ${pct(g.ni_full_rate, 3)}`;
-  lines.push(`דמי ביטוח לאומי (עד ${money(g.ni_threshold)} ₪ בשיעור מופחת): ${ni} = ${money(g.national_insurance)} ₪.`);
-  if (g.residency === 'resident') {
+  if (g.ni_minor) {
+    lines.push('דמי ביטוח לאומי ודמי ביטוח בריאות: אין (טרם מלאו לתובע 18 שנים).');
+  } else {
+    let ni = `${money(g.ni_reduced_part)} × ${pct(g.ni_reduced_rate, 3)}`;
+    if (g.ni_full_part > 0) ni += ` + ${money(g.ni_full_part)} × ${pct(g.ni_full_rate, 3)}`;
+    lines.push(`דמי ביטוח לאומי (עד ${money(g.ni_threshold)} ₪ בשיעור מופחת): ${ni} = ${money(g.national_insurance)} ₪.`);
+  }
+  if (!g.ni_minor && g.residency === 'resident') {
     let h = `${money(g.ni_reduced_part)} × ${pct(g.health_reduced_rate, 3)}`;
     if (g.ni_full_part > 0) h += ` + ${money(g.ni_full_part)} × ${pct(g.health_full_rate, 3)}`;
     lines.push(`דמי ביטוח בריאות: ${h} = ${money(g.health)} ₪.`);
-  } else {
+  } else if (!g.ni_minor) {
     lines.push('דמי ביטוח בריאות: אין (התובע אינו תושב ישראל).');
   }
   lines.push(`חלק העובד בהפרשות לפנסיה: ${money(r.gross)} × ${pct(g.employee_pension_rate)} = ${money(g.employee_pension)} ₪.`);

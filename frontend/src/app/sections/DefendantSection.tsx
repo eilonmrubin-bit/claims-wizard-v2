@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Button, Input, Popover, Radio, Row, Col, Select } from 'antd';
 import Field from '../../components/Field';
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import type { DefendantDetails, DefendantKind, DefendantRole } from '../../types';
 import type { EditorSectionProps } from '../types';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import { detectedNote, shownKind, useDetected } from './defendantKind';
+import { DeleteItemButton } from './listItemControls';
 import DefendantPeriods from './DefendantPeriods';
 import { withoutDefendant } from './defendantPeriodList';
 import { proposalFor, useDefendantSuggestions, type SuggestedField } from './defendantSuggestions';
@@ -137,10 +138,13 @@ function DefendantRow({
           </Field>
         </Col>
         {onRemove && (
-          <Col span={1}>
+          <Col>
             <Field label=" ">
-              <Button type="text" icon={<DeleteOutlined />} onClick={onRemove}
-                aria-label={`הסר את הנתבע ${n}`} title={`הסר את הנתבע ${n}`} />
+              <DeleteItemButton
+                onDelete={onRemove}
+                confirm={!!(value.name?.trim() || value.id_number?.trim() || value.address?.trim())}
+                ariaLabel={`מחיקת נתבע ${n}`}
+              />
             </Field>
           </Col>
         )}

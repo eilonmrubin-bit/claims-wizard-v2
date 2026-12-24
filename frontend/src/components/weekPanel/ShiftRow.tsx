@@ -9,7 +9,7 @@ import { DeleteOutlined } from '@ant-design/icons';
 import TimeInput from '../TimeInput';
 import type { ShiftEntry, ShiftInputMode } from '../../types';
 import type { WeekEditor } from './useWeekEditor';
-import { durationView, isOvernightShift } from './weekUtils';
+import { DAY_NAMES, durationView, isOvernightShift } from './weekUtils';
 
 interface ShiftRowProps {
   day: number;
@@ -24,6 +24,7 @@ interface ShiftRowProps {
 export const ShiftRow: React.FC<ShiftRowProps> = ({ day: selectedDay, shift, sIndex, shiftCount, inputMode, fullDay, editor }) => {
   const { updateDayShift, updateDayBreak, updateShiftAnchor, updateDayDuration, removeShiftFromDay } = editor;
   const view = durationView(shift);
+  const name = `יום ${DAY_NAMES[selectedDay]}, משמרת ${sIndex + 1}`;
   return (
     <>
       <Row gutter={8} align="middle" style={{ marginBottom: 8 }}>
@@ -34,6 +35,7 @@ export const ShiftRow: React.FC<ShiftRowProps> = ({ day: selectedDay, shift, sIn
           <>
             <Col>
               <TimeInput
+                aria-label={`${name}: שעת התחלה`}
                 value={shift.start_time}
                 onChange={(v) => updateDayShift(selectedDay, sIndex, 'start_time', v)}
                 size="small"
@@ -42,6 +44,7 @@ export const ShiftRow: React.FC<ShiftRowProps> = ({ day: selectedDay, shift, sIn
             <Col style={{ textAlign: 'center' }}>-</Col>
             <Col>
               <TimeInput
+                aria-label={`${name}: שעת סיום`}
                 value={shift.end_time}
                 onChange={(v) => updateDayShift(selectedDay, sIndex, 'end_time', v)}
                 size="small"
@@ -52,6 +55,7 @@ export const ShiftRow: React.FC<ShiftRowProps> = ({ day: selectedDay, shift, sIn
           <>
             <Col>
               <Select
+                aria-label={`${name}: יום או לילה`}
                 value={view.type}
                 onChange={(v) => updateDayDuration(selectedDay, sIndex, 'shift_type', v)}
                 size="small"
@@ -63,6 +67,7 @@ export const ShiftRow: React.FC<ShiftRowProps> = ({ day: selectedDay, shift, sIn
             </Col>
             <Col>
               <InputNumber
+                aria-label={`${name}: מספר שעות`}
                 value={view.hours}
                 onChange={(v) => {
                   if (typeof v === 'number' && v > 0) updateDayDuration(selectedDay, sIndex, 'duration_hours', v);
@@ -84,6 +89,7 @@ export const ShiftRow: React.FC<ShiftRowProps> = ({ day: selectedDay, shift, sIn
         )}
         <Col>
           <InputNumber
+            aria-label={`${name}: הפסקה בדקות`}
             value={shift.break_minutes}
             onChange={(v) => updateDayBreak(selectedDay, sIndex, v ?? 0)}
             min={0}

@@ -6,6 +6,7 @@ import {
 } from '@ant-design/icons';
 import type { PartialMonth } from './types';
 import { formatCurrency } from './format';
+import { useClaimAmount } from './presentationContext';
 import { claimValueStyle, partialSentence } from './limitationStatus';
 import type { PartialRow } from './limitationStatus';
 import type { ClaimStatus } from './limitationStatus';
@@ -55,6 +56,12 @@ export const PartialNotes: React.FC<{ rows: PartialRow[]; windowStart?: string; 
       ))}
     </div>
   );
+};
+
+/** The same amount in the title of every right's section, read from the rights table's data */
+export const RightClaimTag: React.FC<{ right: string }> = ({ right }) => {
+  const amount = useClaimAmount(right);
+  return amount === undefined ? null : <ClaimTag amount={amount} />;
 };
 
 /** Card-header amount: the claimed amount (after limitation and deductions), as in the rights table. */

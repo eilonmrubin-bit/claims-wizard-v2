@@ -50,7 +50,7 @@ export const NetGrossCard: React.FC<{
       title: 'השכר שהוזן, בברוטו',
       key: 'unit',
       render: (_: unknown, r: GrossUpRow) => (
-        <span className="ltr-number">{formatCurrency(r.grossAmount)} {UNIT[r.inputType] ?? ''}</span>
+        <span>{formatCurrency(r.grossAmount)} {UNIT[r.inputType] ?? ''}</span>
       ),
     },
   ];

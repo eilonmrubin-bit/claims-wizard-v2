@@ -62,6 +62,7 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
     th = d["th"]
     p = d["p"]
     resident = d["resident"]
+    ni = not row.ni_minor  # a resident under 18 has no national insurance rows
     top_i = d["top_i"]
     top_rate = d["top_rate"]
     top_stage = f"מדרגה {ordinal(top_i)}"  # the stretch being solved (user, 20.12.2026)
@@ -100,8 +101,9 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
                    f"({money(th)} × {rate_txt(row.ni_reduced_rate)}) + ({money(d['L_above_th'])} × {rate_txt(row.ni_full_rate)})")
         ni_stage = (rate_txt(row.ni_reduced_rate) if below else
                     f"{rate_txt(row.ni_reduced_rate)} ו-{rate_txt(row.ni_full_rate)}")
-        out.append(Line("ni", f"ביטוח לאומי עד {money(L)}", ni_stage, ni_calc,
-                        f"=MIN({L!r},{th!r})*{row.ni_reduced_rate!r}+MAX(0,{L!r}-{th!r})*{row.ni_full_rate!r}", src["ni"]))
+        if ni:
+            out.append(Line("ni", f"ביטוח לאומי עד {money(L)}", ni_stage, ni_calc,
+                            f"=MIN({L!r},{th!r})*{row.ni_reduced_rate!r}+MAX(0,{L!r}-{th!r})*{row.ni_full_rate!r}", src["ni"]))
         if resident:
             h_calc = (f"{money(L)} × {rate_txt(row.health_reduced_rate)}" if below else
                       f"({money(th)} × {rate_txt(row.health_reduced_rate)}) + ({money(d['L_above_th'])} × "
@@ -114,7 +116,7 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
         if p:
             out.append(Line("pen", f"חלק העובד בפנסיה עד {money(L)}", rate_txt(p), f"{money(L)} × {rate_txt(p)}",
                             f"={L!r}*{p!r}", src["pension"]))
-        minus = [d["tax_shown"], ni_L] + ([h_L] if resident else []) + ([pen_L] if p else [])
+        minus = [d["tax_shown"], *([ni_L] if ni else [])] + ([h_L] if resident else []) + ([pen_L] if p else [])
         if not credits:
             minus = tax_parts + minus[1:]
         # "המרת ערכי ברוטו המדרגה השנייה לנטו" (user, 20.12.2026)
@@ -131,8 +133,9 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
     if taxed:
         terms.append(f"{top_rate * 100:g}% מס הכנסה")
         expr.append(f"-{top_rate!r}")
-    terms.append(f"{rate_txt(ni_m)} ביטוח לאומי")
-    expr.append(f"-{ni_m!r}")
+    if ni:
+        terms.append(f"{rate_txt(ni_m)} ביטוח לאומי")
+        expr.append(f"-{ni_m!r}")
     if resident:
         terms.append(f"{rate_txt(h_m)} ביטוח בריאות")
         expr.append(f"-{h_m!r}")
@@ -155,7 +158,7 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
         why = " - ".join(terms) + plus
         per_expr = "".join(expr)
     add = d["add"]
-    ded = ([f"מ\"ה - {top_rate * 100:g}%"] if taxed else []) + [f"ב\"ל - {rate_txt(ni_m)}"] + (
+    ded = ([f"מ\"ה - {top_rate * 100:g}%"] if taxed else []) + ([f"ב\"ל - {rate_txt(ni_m)}"] if ni else []) + (
         [f"בריאות - {rate_txt(h_m)}"] if resident else []) + ([f"פנסיה - {rate_txt(p)}"] if p else [])
     out.append(Line("add", f"המרת יתרת הנטו ({top_stage.split(' (')[0]}) לברוטו", ", ".join(ded), f"{money(rest)} ÷ {d['per_pct_shown']:.2f}% ({why})", None))
     # the deductions on the gross found in the top stretch, one row each (user, 20.12.2026: "מ\"ה במדרגה
@@ -166,8 +169,9 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
             f" - 35% × {rate_txt(p)} × {money(add)} (זיכוי על הפנסיה)" if p else "")
         out.append(Line("tax_top", f"מ\"ה {name}", f"{top_rate * 100:g}%", calc,
                         f"=__ADD__*{top_rate!r}" + (f"-__ADD__*{p!r}*{PENSION_CREDIT!r}" if p else ""), src["tax"]))
-    out.append(Line("ni_top", f"ב\"ל {name}", rate_txt(ni_m), f"{rate_txt(ni_m)} × {money(add)}",
-                    f"=__ADD__*{ni_m!r}", src["ni"]))
+    if ni:
+        out.append(Line("ni_top", f"ב\"ל {name}", rate_txt(ni_m), f"{rate_txt(ni_m)} × {money(add)}",
+                        f"=__ADD__*{ni_m!r}", src["ni"]))
     if resident:
         out.append(Line("h_top", f"ביטוח בריאות {name}", rate_txt(h_m), f"{rate_txt(h_m)} × {money(add)}",
                         f"=__ADD__*{h_m!r}", src["health"]))
@@ -184,8 +188,9 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
         return f"{money(whole)} {label}" + (" (" + " + ".join(money(x) for x in parts) + ")" if len(parts) > 1 else "")
 
     tax_lower = d["tax_lower"]
-    pieces = [total("מ\"ה", row.income_tax, ([tax_lower] if credits else tax_parts) + [d["tax_rest"]]),
-              total("ב\"ל", row.national_insurance, [ni_L, d["ni_rest"]])]
+    pieces = [total("מ\"ה", row.income_tax, ([tax_lower] if credits else tax_parts) + [d["tax_rest"]])]
+    if ni:
+        pieces.append(total("ב\"ל", row.national_insurance, [ni_L, d["ni_rest"]]))
     if row.health:
         pieces.append(total("בריאות", row.health, [h_L, d["h_rest"]]))
     if row.employee_pension:
@@ -198,9 +203,9 @@ def lines_of(row, seg, src: dict) -> tuple[list[Line], dict]:
             "taxed": taxed, "top_stage": top_stage, "top_rate": top_rate,
             # for the paragraph above the table: the rate's terms and the deductions in the top stretch
             "why": why if not why.startswith("(") else "",
-            "low_ded": [("מ\"ה", tax_lower), ("ב\"ל", ni_L)] + ([("בריאות", h_L)] if row.health else [])
+            "low_ded": [("מ\"ה", tax_lower), *([("ב\"ל", ni_L)] if ni else [])] + ([("בריאות", h_L)] if row.health else [])
             + ([("פנסיה", pen_L)] if row.employee_pension else []),
-            "top_ded": ([("מ\"ה", d["tax_top"])] if taxed else []) + [("ב\"ל", d["ni_top"])]
+            "top_ded": ([("מ\"ה", d["tax_top"])] if taxed else []) + ([("ב\"ל", d["ni_top"])] if ni else [])
             + ([("בריאות", d["h_top"])] if resident else []) + ([("פנסיה", d["pen_top"])] if p else []),
             "top_ded_total": d["top_ded_total"]}
     return out, nums

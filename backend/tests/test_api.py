@@ -459,7 +459,7 @@ class TestErrorHandling:
     def test_empty_date_names_the_item_by_number(self):
         input_data = create_valid_input()
         input_data["employment_periods"].append({"id": "ep2", "start": "", "end": "2023-12-31"})
-        assert self._messages(input_data) == ["בתקופת העסקה 2 חסר תאריך התחלה."]
+        assert self._messages(input_data) == ["בתקופת העסקה 2 יש להזין תאריך התחלה."]
 
     def test_negative_salary_rejected(self):
         input_data = create_valid_input()

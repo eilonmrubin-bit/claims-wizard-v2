@@ -97,6 +97,21 @@ export default function QuestionnaireStatus({ input, onGo, onAnswered }: {
               </div>
             );
           })}
+          {status.differences.length > 0 && (
+            <div>
+              <h4>הבדלים בין השאלון לטופס</h4>
+              <ul>
+                {status.differences.map((d) => (
+                  <li key={d.label}>
+                    <b>{d.label}</b>. בשאלון: <bdi>{d.questionnaire}</bdi>. בטופס: <bdi>{d.form}</bdi>.
+                    <Tooltip title={`פתיחת הסעיף "${sectionTitle(d.section)}" בטופס`}>
+                      <button type="button" className="q-status-go" aria-label={`פתיחת הסעיף "${sectionTitle(d.section)}" בטופס: ${d.label}`} onClick={() => onGo(d.section)}><FormOutlined /></button>
+                    </Tooltip>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <p className="q-status-note">
             {status.filled_at && <>השאלון נשמר לאחרונה ב-{formatDate(status.filled_at.slice(0, 10))}. </>}
             {!status.from_folder && 'קובץ השאלון לא נמצא בתיקיית השאלונים, ולכן המצב הוא לפי מה שנקלט ללקוח.'}

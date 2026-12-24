@@ -25,7 +25,7 @@ import { RightsTable } from './results/RightsTable';
 import { SalaryBreakdown } from './results/SalaryBreakdown';
 import { NetGrossCard } from './results/NetGrossCard';
 import type { PresentationData } from './results/presentationTypes';
-import { PresentationContext } from './results/presentationContext';
+import { ClaimAmountsContext, PresentationContext } from './results/presentationContext';
 import { JobScopeDisplay } from './results/JobScopeDisplay';
 import { MonthlyHoursCard } from './results/MonthlyHoursCard';
 import { OvertimeBreakdown } from './results/overtime/OvertimeBreakdown';
@@ -125,8 +125,8 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
   const generalWindow = limitation_results?.windows?.find(w => w.type_id === 'general');
 
   // Claimed amount per right (after limitation and deductions), as in the rights table
-  const claimFor = (rightId: string): number | undefined =>
-    claim_summary?.per_right?.find(r => r.right_id === rightId)?.after_deductions;
+  const claimAmounts = Object.fromEntries((claim_summary?.per_right ?? []).map(r => [r.right_id, r.after_deductions]));
+  const claimFor = (rightId: string): number | undefined => claimAmounts[rightId];
 
   // Export file names carry the case name (sanitized for file systems)
   const caseName = ssot.input?.case_metadata?.case_name?.trim() || '';
@@ -305,10 +305,12 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
   return (
     <LegalIndustryContext.Provider value={input?.industry ?? ssot.input?.industry}>
     <PresentationContext.Provider value={ssot.presentation}>
+    <ClaimAmountsContext.Provider value={claimAmounts}>
     <div className="results-view">
       <SectionLabel />
       <FloatButton.BackTop
         className="back-top"
+        aria-label="חזרה למעלה"
         icon={<ArrowUpOutlined />}
         tooltip={{ title: 'חזרה למעלה', placement: 'left' }}
         style={{ right: 24, left: 'auto', insetInlineEnd: 'auto' }}
@@ -474,6 +476,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
         </Button>
       </div>}
     </div>
+    </ClaimAmountsContext.Provider>
     </PresentationContext.Provider>
     </LegalIndustryContext.Provider>
   );

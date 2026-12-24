@@ -12,7 +12,7 @@ import type { VacationWeekTypeSegment, VacationYearData, VacationResult, Limitat
 import { formatCurrency, formatDate, formatDurationDisplay, formatNumber, moneyFormatter, numberFormatter } from '../format';
 import { ExpiredDrawer } from '../limitation/ExpiredDrawer';
 import { yearsRange } from '../limitation/expiredRange';
-import { ClaimAmount, ClaimStatusIcon, PartialNotes } from '../ClaimStatus';
+import { ClaimAmount, ClaimStatusIcon, PartialNotes, RightClaimTag } from '../ClaimStatus';
 import { LegalSourceTip } from '../../legal/LegalSourceTip';
 import { BackgroundLink } from '../../legal/background/BackgroundLink';
 
@@ -444,6 +444,7 @@ export const VacationBreakdown: React.FC<VacationBreakdownProps> = ({ vacation, 
             )}
           </span>
           <LegalSourceTip topic="vacation" />
+          <RightClaimTag right="vacation" />
           <Button size="small" onClick={() => setShowDaysTable(true)}>
             טבלת ימי חופשה ▾
           </Button>

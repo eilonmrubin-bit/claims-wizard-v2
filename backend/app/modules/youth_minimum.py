@@ -51,6 +51,16 @@ def youth_month_parts(birthday: date | None, first: date, last: date) -> list[tu
     return parts
 
 
+def period_month_youth_parts(birthday: date | None, month_start: date, start: date,
+                             end: date) -> list[tuple[int, Decimal | None]]:
+    """youth_month_parts of the days of a month that the period start..end covers."""
+    month_end = date(month_start.year + month_start.month // 12, month_start.month % 12 + 1, 1) - timedelta(days=1)
+    first, last = max(month_start, start), min(month_end, end)
+    if last < first:  # a last night shift assigned to a month after the period
+        first = last = month_start
+    return youth_month_parts(birthday, first, last)
+
+
 def combine_month_parts(parts: list[tuple[int, SalaryConversionResult]]) -> SalaryConversionResult:
     """One result for a month in which the minimum changed at a birthday: every part has its own
     minimum, weighted by its calendar days. minimum_wage_value is then the wage due for the month

@@ -11,9 +11,10 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .questionnaire_format import by_id, questions
+from .questionnaire_format import TABLES, by_id, questions
 
 DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"]
+_PER = {"hourly": "לשעה", "daily": "ליום", "monthly": "לחודש"}
 LANGS = {"ar": "ערבית", "he": "עברית"}
 _ARABIC = re.compile(r"[\u0600-\u06FF]")
 
@@ -29,6 +30,21 @@ _MIXED = re.compile(r"\d\s*[-–]\s*\d|לפעמים|בערך|בדרך כלל|ל�
                     r"أحيان|تقريب|يمكن|حوالي|مش متأكد|او |أو ")
 
 
+def _row(kind: str, r: dict[str, Any]) -> str:
+    """One row of a table of periods (questionnaire_format.TABLES)."""
+    text = f"{_month(str(r.get('from')))} עד {_month(str(r.get('to')))}"
+    if kind == "hours_periods":
+        days = ", ".join(DAYS[d] for d in r.get("days") or [] if isinstance(d, int) and 0 <= d <= 6)
+        text += f": {days}, {r.get('start')} עד {r.get('end')}"
+        if r.get("friday_start"):
+            text += f", בשישי {r['friday_start']} עד {r.get('friday_end')}"
+        if r.get("break_minutes"):
+            text += f", הפסקה {r['break_minutes']} דקות"
+    elif kind == "salary_periods":
+        text += f": {r.get('amount'):,} ₪ {_PER.get(r.get('type'), '')}"
+    return text
+
+
 def _answer(q: dict, v: Any) -> str:
     t = q.get("type")
     if t == "yesno":
@@ -38,6 +54,8 @@ def _answer(q: dict, v: Any) -> str:
         return opt["he"] if opt else str(v)
     if t == "days" and isinstance(v, list):
         return ", ".join(DAYS[d] for d in v if isinstance(d, int) and 0 <= d <= 6)
+    if t in TABLES and isinstance(v, list):
+        return "; ".join(_row(t, r) for r in v if isinstance(r, dict))
     if t == "month" and isinstance(v, str):
         return _month(v)
     if t == "number" and isinstance(v, (int, float)):

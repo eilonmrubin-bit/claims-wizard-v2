@@ -6,6 +6,9 @@ import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import { filingBeforeEndError } from '../formValidation';
 import type { RestDay, District, TerminationReason, HolidayEveWork } from '../../types';
+import { holidayWorkMode, setHolidayWorkMode } from '../holidayWork';
+import type { HolidayWork, HolidayWorkMode } from '../holidayWork';
+import HolidayWorkTable from './HolidayWorkTable';
 import { nearYearDismissal, pensionWaitingApplies, rsiValue, withRsi } from './conditionFields';
 
 
@@ -18,6 +21,16 @@ export type SettingsSectionProps = Pick<
 
 export default function SettingsSection({ formData, updateField, updateRightToggle }: SettingsSectionProps) {
   const filingError = filingBeforeEndError(formData);
+  const holidayWork: HolidayWork = {
+    worked_on_holidays: formData.worked_on_holidays,
+    worked_holidays: formData.worked_holidays,
+    worked_holiday_exceptions: formData.worked_holiday_exceptions,
+  };
+  const updateHolidayWork = (w: HolidayWork) => {
+    updateField('worked_on_holidays', w.worked_on_holidays);
+    updateField('worked_holidays', w.worked_holidays);
+    updateField('worked_holiday_exceptions', w.worked_holiday_exceptions);
+  };
   return (
     <>
       <Row gutter={16} className="wrap-row">
@@ -148,11 +161,16 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
           )}
         </Col>
         <Col span={6}>
-          <Field label={<HelpLabel text="העובד עבד בחגים" help={fieldHelp.workedOnHolidays} />}>
-            <Switch
-              checked={formData.worked_on_holidays === true}
-              onChange={(checked) => updateField('worked_on_holidays', checked)}
-            />
+          <Field label={<HelpLabel text="עבודה בחגים" help={fieldHelp.workedOnHolidays} />}>
+            <Select
+              value={holidayWorkMode(formData)}
+              onChange={(mode: HolidayWorkMode) => updateHolidayWork(setHolidayWorkMode(holidayWork, mode))}
+              style={{ width: '100%' }}
+            >
+              <Select.Option value="none">לא עבד</Select.Option>
+              <Select.Option value="all">עבד בכל החגים</Select.Option>
+              <Select.Option value="some">עבד בחלק מהחגים</Select.Option>
+            </Select>
           </Field>
         </Col>
         <Col span={6}>
@@ -180,6 +198,11 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
           </Col>
         )}
       </Row>
+      {holidayWorkMode(formData) === 'some' && (
+        <Field group label="החגים שהעובד עבד בהם">
+          <HolidayWorkTable work={holidayWork} periods={formData.employment_periods} onChange={updateHolidayWork} />
+        </Field>
+      )}
     </>
   );
 }

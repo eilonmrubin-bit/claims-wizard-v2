@@ -156,6 +156,10 @@ SSOT.input {
   is_cleaning_supervisor: boolean        // ניקיון: אחראי ניקיון (שכר מינימום ענפי גבוה יותר, cleaning-minimum-wage). ברירת מחדל false
   filing_date: date?                     // תאריך הגשת תביעה. לא הוזן → תאריך ביצוע החישוב (limitation/SKILL.md)
   worked_on_holidays: boolean            // העובד עבד בחגים שחלו בימי עבודה לפי הדפוס (ברירת מחדל false מ-12.12.2026, holidays/SKILL.md)
+  worked_holidays: List<holiday_id>?     // החגים שעבד בהם. null = הכול או כלום לפי worked_on_holidays (המשתמש, 24.12.2026, holidays/SKILL.md §Which Holidays)
+  worked_holiday_exceptions: List<{      // חג בשנה קלנדרית אחת ששונה מהרשימה. חל רק כשיש רשימה
+    year: integer, holiday_id: string, worked: boolean
+  }>
   holiday_eve_work: "as_eve_of_rest" | "regular" | "none"  // עבודה בערב חג: כמו ביום שישי (ברירת מחדל) / לפי הדפוס / לא עבד (holidays/SKILL.md)
 
   // ═══ קלט ותק ═══
@@ -277,8 +281,8 @@ SSOT.input {
     collected_at: string?                // ISO 8601
     evidence: List<{ topic, description, file_name, covers_from: date?, covers_to: date? }>
     unproven_claims: List<{ topic, claim, reason }>
-    flags: List<{ severity: "red" | "yellow", type: string, text: string }>
-                                         // red = חוסם תביעה, yellow = לברר עם הלקוח
+    flags: List<{ severity: "red" | "yellow", type: string, text: string, handled: bool? }>
+                                         // red = חוסם תביעה, yellow = לברר עם הלקוח. handled = המשתמש סימן "טופל" (רק בלקוח משאלון)
     transcript_he_url: string?
     questionnaire: { data, seen, file, imported_at, updated_at?, answered? }?
                                          // צילום השאלון שנקלט, לתצוגה ליד הטופס ולעדכון. answered = תשובות שהמשתמש הזין בדף "שאלון קליטה" (intake-questionnaire/SKILL.md)
@@ -529,7 +533,7 @@ SSOT.period_month_records: List<{
   net_monthly_basis: decimal?
   gross_monthly_basis: decimal?
   net_to_gross_ratio: decimal?
-  net_to_gross: dict?                    // modules/net_to_gross.to_record + weekly_hours, avg_day_hours, avg_shift_hours
+  net_to_gross: dict?                    // modules/net_to_gross.to_record + weekly_hours, avg_day_hours, avg_shift_hours; ni_minor = תושב ישראל מתחת לגיל 18: בלי ביטוח לאומי ובריאות
   net_to_gross_method: string?           // "brackets" | "fixed_12"; None לשכר ברוטו. ב-fixed_12: ratio = 1.12, net_to_gross = None
 
   // ═══ בדיקת מינימום — המרת שכר (④) כותבת ═══

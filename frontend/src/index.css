@@ -376,6 +376,14 @@ body {
   color: var(--c-text-2);
 }
 
+/* Not enough height for all the steps: closer steps, so that all of them show */
+.form-nav.is-compact { padding-block: 10px 8px; }
+.form-nav.is-compact .form-nav-progress { padding-bottom: 8px; margin-bottom: 4px; }
+.form-nav.is-compact .form-nav-step { height: 37px; }
+.form-nav.is-compact .form-nav-title { line-height: 18px; }
+.form-nav.is-compact .form-nav-calc { margin-top: 8px; height: 36px; }
+.form-nav.is-compact .form-nav-calc-hint { margin-top: 2px; }
+
 .form-nav-step:hover {
   background: var(--c-surface-2);
 }
@@ -1051,6 +1059,14 @@ body {
   font-size: 14px;
 }
 
+/* A window's footer with a sentence on the right (what is missing) and the buttons on the left */
+.modal-footer-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: start; }
+.modal-footer-note > span:last-child { display: inline-flex; gap: 8px; flex: none; }
+
+/* The "?" on the dark title bar of a window */
+.ant-modal .ant-modal-header .help-tip { color: #FFFFFF; }
+.ant-modal .ant-modal-header .help-tip:focus-visible { outline-color: #FFFFFF; }
+
 .ant-modal .ant-modal-close {
   color: #FFFFFF !important;
   top: 4px !important;
@@ -1523,7 +1539,8 @@ html.theme-switching *::after {
   padding: 0;
   border: 0;
   background: none;
-  color: #9C7424;
+  color: #7A5A1A;
+  min-height: 24px;
   font: inherit;
   font-size: 14px;
   text-decoration: underline;
@@ -1541,14 +1558,15 @@ html.theme-switching *::after {
   padding: 0;
   border: 0;
   background: none;
-  color: #9C7424;
+  color: #7A5A1A;
+  min-height: 24px;
   font: inherit;
   font-size: 14px;
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.bg-link:hover { color: #7A5A1A; }
+.bg-link:hover { color: #5C430F; }
 [data-theme='dark'] .bg-link { color: #E0BE63; }
 .bg-cite { color: var(--c-text-2, #5A5F66); }
 .bg-rules { padding-inline-start: 20px; }
@@ -3070,6 +3088,10 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .dynamic-list-item {
   container-type: inline-size;
 }
+/* "מדרגת שכר 2": the number the messages refer to */
+.list-item-title { font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+/* A message about a field, under its whole row */
+.row-note { font-size: 14px; margin: -12px 0 12px; }
 
 /* Salary tier / training-fund tier: main fields on one line, dates and buttons on the next */
 @container (max-width: 860px) {
@@ -3106,6 +3128,18 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   gap: 8px;
   cursor: pointer;
 }
+
+/* The holidays the worker worked on: a row per holiday, a column per year */
+.holiday-work { overflow-x: auto; max-width: 100%; }
+.holiday-work table { border-collapse: collapse; font-family: var(--ui-font); font-size: 14px; color: var(--c-text); }
+.holiday-work th { font-weight: normal; text-align: center; white-space: nowrap; padding: 4px 12px; }
+.holiday-work td { text-align: center; padding: 2px 12px; min-width: 56px; height: 32px; }
+.holiday-work thead th { color: var(--c-text-2); border-bottom: 1px solid var(--c-border); }
+.holiday-work tbody tr { border-bottom: 1px solid var(--c-border); }
+.holiday-work th:first-child { text-align: start; padding-inline-start: 0; position: sticky; inset-inline-start: 0; background: var(--c-surface); }
+.holiday-work td:nth-child(2) { border-inline-end: 1px solid var(--c-border); }
+.holiday-work-out { color: var(--c-text-2); }
+.set-select-all { display: flex; gap: 4px; padding-bottom: 4px; }
 
 /* ============================================================================
    Update bar + dropping a case file onto the window
@@ -3315,15 +3349,22 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 
 /* Rights table: a row jumps to the right's detailed section */
 .rights-row-link { cursor: pointer; }
-.rights-row-link:hover > td { background: var(--c-accent-bg, rgba(201, 162, 39, 0.10)) !important; }
-.rights-row-link:hover > td:first-child span { color: var(--c-accent) !important; }
+/* A row of the rights table that goes to the right's section: also from the keyboard */
+.rights-row-link { cursor: pointer; }
+.rights-row-link:focus-visible { outline: 2px solid var(--c-accent); outline-offset: -2px; }
+.rights-row-link:is(:hover, :focus-visible) > td { background: var(--c-accent-bg, rgba(201, 162, 39, 0.10)) !important; }
+.rights-row-link:is(:hover, :focus-visible) > td:first-child span { color: var(--c-accent) !important; }
 .right-section { scroll-margin-top: 64px; }
 .rights-not-due { margin: 12px 0 0; padding-inline-start: 18px; font-size: 14px; color: var(--c-text-2); }
 .rights-not-due b { font-weight: 600; color: var(--c-text); }
 .export-pair { display: inline-flex; gap: 6px; align-items: center; }
 /* Word + Excel export buttons: the same pair, in the same order, on the results screen and in the saved-cases list */
 .export-buttons { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-.case-list-exports { margin-top: 6px; cursor: default; }
+.case-list-exports { cursor: default; }
+/* The row of export buttons takes the client's whole width, so the buttons stay on one line */
+.case-list-item.ant-list-item { flex-wrap: wrap; row-gap: 10px; }
+.case-list-item .ant-list-item-meta { min-width: 0; }
+.case-list-item > .case-list-exports, .case-list-item > .ant-list-item-extra { flex: 0 0 100%; margin: 0; }
 /* Saved-cases list: a calculated case is marked with a check (in place of a "מחושב" tag) */
 .case-calculated { color: var(--c-accent); font-size: 16px; }
 
@@ -3408,7 +3449,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   .results-section-label { max-width: 132px; }
 }
 @media (max-width: 859px) {
-  .app-main:has(.results-view) { padding-right: 24px; }
+  .app-main:has(.results-view) { padding-right: 36px; }
   .results-section-label { display: none; }
 }
 @media print {
@@ -3487,6 +3528,11 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   font-weight: 700;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
+/* No free margin beside the results: only the icon, so that the tab covers no text */
+@media (max-width: 859px) {
+  .ant-btn.alternative-tab { padding: 8px 6px; }
+  .ant-btn.alternative-tab > span:not(.ant-btn-icon) { display: none; }
+}
 @media print {
   .ant-btn.alternative-tab { display: none; }
 }
@@ -3525,7 +3571,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 /* the questionnaire status panel in the "קליטה" tab (app/intake/QuestionnaireStatus) */
 .q-status { margin-bottom: 24px; padding: 12px 16px; border-radius: 4px; background: var(--c-surface); border-inline-start: 4px solid var(--c-border); }
 .q-status.complete { border-inline-start-color: var(--c-ok); }
-.q-status.waiting, .q-status.handover { border-inline-start-color: var(--c-warn); }
+.q-status.waiting, .q-status.handover, .q-status.review { border-inline-start-color: var(--c-warn); }
 .q-status.stale { border-inline-start-color: var(--c-danger); }
 .q-status h3, .q-status h4 { margin: 0 0 6px; }
 .q-status h4 { margin-top: 12px; }

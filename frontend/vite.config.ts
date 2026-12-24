@@ -1,9 +1,22 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+
+/** The arrows of number fields have a fixed English name in Ant Design, with no setting for it */
+function hebrewNumberSteps(): Plugin {
+  return {
+    name: 'hebrew-number-steps',
+    transform(code, id) {
+      if (!/input-number[\\/].*StepHandler\.js/.test(id)) return null
+      const out = code.replace("'Increase Value'", "'הגדלה'").replace("'Decrease Value'", "'הקטנה'")
+      if (out === code) this.error('The arrow names in @rc-component/input-number have changed: update hebrewNumberSteps')
+      return { code: out, map: null }
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), hebrewNumberSteps()],
   server: {
     // docs/legal/LEGAL_TEXT.md is read from the repository root
     fs: { allow: ['..'] },

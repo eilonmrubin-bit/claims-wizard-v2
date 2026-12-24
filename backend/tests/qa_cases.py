@@ -428,6 +428,23 @@ REGRESSION_CASES: list[dict] = [
     {**_period_case("2022-02-10", "2024-05-20", birth_year=2007, industry="construction", name="youth, construction"),
      "salary_tiers": [{"id": "st0", "start": "2022-02-10", "end": "2024-05-20", "amount": "18", "type": "hourly",
                        "net_or_gross": "gross"}]},
+    # 24.12.2026: the gross-up deducted national insurance and health tax from a resident under 18.
+    # Neighbours: every residency (the others pay at any age), wage types, credit points that cover
+    # the tax (nothing is deducted), fictitious payslips (pension share), birth year only
+    *({**_period_case("2021-06-01", "2024-05-20", birth_year=2005, wage_type=t,
+                      name=f"net wage, turned 18 in 09/2023, {res}, {t} {w}, {pts} points, {slips}, {born}"),
+       "personal_details": {"id_number": "000000018", "first_name": "משה", "last_name": "כהן", "birth_year": 2005,
+                            "birth_date": born, "residency": res, "tax_credit_points": pts},
+       "salary_tiers": [{"id": "st0", "start": "2021-06-01", "end": "2024-05-20", "amount": str(w), "type": t,
+                         "net_or_gross": "net"}],
+       "claim_document": {"plaintiff_gender": "male", "defendant_gender": "female", "payslips": slips}}
+      for res, t, w, pts, slips, born in (
+          ("resident", "monthly", 9000, 0, "none", "2005-09-14"),
+          ("resident", "daily", 450, 2.25, "fictitious", "2005-09-14"),
+          ("resident", "monthly", 4000, 3.25, "none", "2005-09-14"),
+          ("resident", "hourly", 45, 2.25, "none", None),
+          ("non_resident", "monthly", 9000, 0, "none", "2005-09-14"),
+          ("area", "monthly", 9000, 0, "none", "2005-09-14"))),
     # 24.12.2026: a full birth date: the youth share changes in the middle of a month (16, 17 and 18),
     # with every wage type, a wage between two shares, and an industry minimum
     *({**_period_case("2022-02-10", "2024-05-20", birth_year=2006, wage=w, wage_type=t, industry=ind,
@@ -551,4 +568,10 @@ REGRESSION_CASES: list[dict] = [
         ("monthly 1500, three long days", {"wage": 1500, "days": [0, 2, 4], "shifts": [("07:00", "19:00")]}),
         ("monthly 3000, limitation", {"filing_date": "2029-12-01"}),
     )),
+    # worked on some of the holidays, one of them in one year only (user, 24.12.2026)
+    *[_period_case("2021-06-01", "2024-08-31", birth_year=1985, industry=ind, wage=wage, wage_type=kind,
+                   name=f"some holidays worked, {ind} {kind}", worked_holidays=["pesach", "yom_haatzmaut"],
+                   worked_holiday_exceptions=[{"year": 2023, "holiday_id": "pesach", "worked": False},
+                                              {"year": 2024, "holiday_id": "shavuot", "worked": True}])
+      for ind, wage, kind in (("general", 40, "hourly"), ("construction", 400, "daily"), ("garages", 9000, "monthly"))],
 ]

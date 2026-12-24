@@ -121,11 +121,13 @@ export default function FormNavigator({
     else if (top + step.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + step.offsetHeight - list.clientHeight;
   }, [current]);
 
+  // All 11 steps need about 670px at their full height
+  const compact = maxHeight !== undefined && maxHeight < 680;
   const allRequired = requiredFilled === requiredTotal;
   const percent = requiredTotal ? Math.round((requiredFilled / requiredTotal) * 100) : 0;
 
   return (
-    <nav className="form-nav" aria-label="שלבי הטופס" style={maxHeight ? { maxHeight } : undefined}>
+    <nav className={`form-nav${compact ? ' is-compact' : ''}`} aria-label="שלבי הטופס" style={maxHeight ? { maxHeight } : undefined}>
       <div className="form-nav-progress">
         <div className="form-nav-progress-text">
           {allRequired ? 'כל שדות החובה מולאו' : `מולאו ${requiredFilled} מתוך ${requiredTotal} שדות חובה`}
