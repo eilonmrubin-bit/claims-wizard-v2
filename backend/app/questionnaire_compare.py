@@ -147,6 +147,8 @@ def differences(client: dict[str, Any], built: dict[str, Any]) -> list[dict[str,
             continue
         before = show(asked)
         after = show(now) if now not in (None, "", [], {}) else "לא הוזן"
+        if path == ("worked_on_holidays",) and isinstance(client.get("worked_holidays"), list):
+            after = "בחלק מהחגים"                # chosen one by one: the flag itself is then false
         if before != after:
             out.append({"label": label, "questionnaire": before, "form": after, "section": section})
     for right, toggle in (built.get("right_toggles") or {}).items():

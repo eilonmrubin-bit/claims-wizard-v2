@@ -162,6 +162,12 @@ def test_what_was_changed_in_the_form_is_shown_beside_the_questionnaire():
     assert "שני 18:00 עד 07:00" in got["ימים ושעות"]["form"]
 
 
+def test_holidays_chosen_one_by_one_are_not_shown_as_no_work():
+    c = client(hours_periods=HOURS, holidays_worked=True)
+    c.update(worked_on_holidays=False, worked_holidays=["pesach_1"])
+    assert [(d["questionnaire"], d["form"]) for d in status(c)["differences"]] == [("כן", "בחלק מהחגים")]
+
+
 def test_hours_the_questionnaire_left_empty_are_not_a_difference():
     c = client()
     c["work_patterns"] = build(hours_periods=HOURS)["work_patterns"]
