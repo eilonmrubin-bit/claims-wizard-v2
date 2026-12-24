@@ -13,6 +13,7 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from ..ssot import BlockFacts, Facts, SalaryRecordFacts, SSOTInput, WageInputFacts
+from .overtime.day_names import is_holiday_rest
 from .salary_conversion import DEFAULT_FULL_TIME_HOURS_BASE
 
 ZERO = Decimal(0)
@@ -142,6 +143,7 @@ def blocks(inp: SSOTInput, effective_periods: list, pmrs: list, month_aggregates
 
 OT_RATE_FIELDS = ("non_rest_ot_tier1_hours", "non_rest_ot_tier2_hours",
                   "rest_window_ot_tier1_hours", "rest_window_ot_tier2_hours")
+REST_OT_FIELDS = OT_RATE_FIELDS[2:]
 MANY_OT_WEEKLY = Decimal(5)
 
 
@@ -163,7 +165,10 @@ def hours_facts(shifts: list, monthly_hours) -> dict[str, Decimal]:
         for sh in shifts or []:
             f = share.get(sh.month, ZERO)
             for k in tot:
-                tot[k] += (getattr(sh, k, None) or ZERO) * f
+                hours = (getattr(sh, k, None) or ZERO) * f
+                tot[k] += hours
+                if hours > 0 and k in REST_OT_FIELDS:  # whose rest: the claim names a holiday
+                    out[f"{k}:{'holiday' if is_holiday_rest(sh) else 'weekly'}"] = Decimal(1)
         # stated with 2 digits ("כ-50.67 שעות"): the exact average rounded half up, once, here
         out.update({k: (v / weight).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) for k, v in tot.items()})
     return out

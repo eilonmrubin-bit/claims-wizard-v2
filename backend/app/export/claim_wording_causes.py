@@ -64,6 +64,37 @@ PERMIT_REFUND = fixed("משכך, זכאי התובע להשלמת שכר ולה�
 # ---------------------------------------------------------------- overtime
 WAGE_PAID = fixed("השכר ששילמה הנתבעת לתובע", "השכר ששילמה לי הנתבעת")
 GLOBAL_WAGE_PAID = fixed("השכר הגלובלי ששילמה הנתבעת לתובע", "השכר הגלובלי ששילמה לי הנתבעת")
+# whose rest the hours priced as rest fell in (layer 8, basis of the "hours" factor); a holiday is
+# named (24.12.2026): its hours are paid as the weekly rest day's
+REST_WHEN = {"holiday": "בחג", "weekly_holiday": "ביום המנוחה ובחג"}
+REST_WHEN_RIGHT = {"holiday": "בחג", "weekly_holiday": "ביום המנוחה השבועית ובחג"}
+
+
+def rest_when(basis: str | None) -> str:
+    return REST_WHEN.get(basis or "", "ביום המנוחה")
+
+
+def priced_hours(kind: str, hours: str, basis: str | None, unpaid: bool) -> str:
+    """The hours of a calculation line: "24 שעות נוספות בחג ששולם בעדן שכר הבסיס בלבד"; one hour is
+    "שעה אחת", never "1 שעות"."""
+    one = hours == "1"
+    at = f" {rest_when(basis)}" if kind.startswith("rest") else ""
+    if kind == "rest":
+        what = "שעת עבודה אחת" if one else f"{hours} שעות עבודה"
+    elif kind == "regular":
+        what = "שעת עבודה רגילה אחת" if one else f"{hours} שעות עבודה רגילות"
+    else:
+        what = "שעה נוספת אחת" if one else f"{hours} שעות נוספות"
+    them = "בעדה" if one else "בעדן"
+    return f"{what}{at} " + (f"שלא שולם {them} כל שכר" if unpaid else f"ששולם {them} שכר הבסיס בלבד")
+
+
+def rest_of_lines(bases: list[str | None]) -> str:
+    """The basis of several lines together."""
+    days = {x for b in bases for x in (b or "weekly").split("_")}
+    return "weekly_holiday" if len(days) > 1 else "".join(days) or "weekly"
+
+
 NOT_PAID_TO = fixed("לא שולם לתובע", "לא שולם לי")
 REGULAR_HOURS_UNPAID = fixed(
     "כמו כן, עבור חלק משעות עבודתו הרגילות לא שולם לתובע כל שכר, ולכן זכאי התובע לשכרו הרגיל עבורן.",

@@ -13,6 +13,7 @@ from datetime import date, timedelta
 
 from app.export.claim_net_gross import calc_ref, is_fixed, net_basis, ref as gross_up_ref
 from app.export import claim_gross_ref, claim_wording as W
+from app.export import claim_wording_causes as WC
 from app.export.claim_voice import say
 from app.export.claim_salary import EMPH_CLOSE, EMPH_OPEN, SalarySection, salary_section
 from app.export.claim_periods import (
@@ -25,8 +26,8 @@ TABLE_INDENT = 0  # margin to margin: room for the hours column
 # the overtime hours a month and their split by rate, between dashes after "במהלך חודשי עבודתו"
 # (user approved 21.12.2026; moved here from the overtime cause's opening sentence)
 OT_RATES = (("non_rest_ot_tier1_hours", "שעות בשיעור 125%"), ("non_rest_ot_tier2_hours", "שעות בשיעור 150%"),
-            ("rest_window_ot_tier1_hours", "שעות נוספות ביום המנוחה בשיעור 175%"),
-            ("rest_window_ot_tier2_hours", "שעות נוספות ביום המנוחה בשיעור 200%"))
+            ("rest_window_ot_tier1_hours", "שעות נוספות {when} בשיעור 175%"),
+            ("rest_window_ot_tier2_hours", "שעות נוספות {when} בשיעור 200%"))
 TAIL_START = W.ROUTINE
 BY_TABLE = "כמפורט בטבלה לעיל"
 
@@ -259,7 +260,9 @@ class PeriodSections:
         avg, weight = float(mh.get("avg_ot_hours") or 0), float(mh.get("ot_weight_total") or 0)
         if avg < 0.05 or weight <= 0:
             return ""
-        parts = [f"{approx(v, 2)} {label}" for k, label in OT_RATES if (v := self._hours_fact(k)) >= 0.005]
+        def when(k: str) -> str:
+            return WC.rest_when(WC.rest_of_lines([b for b in ("weekly", "holiday") if self._hours_fact(f"{k}:{b}")]))
+        parts = [f"{approx(v, 2)} {label.format(when=when(k))}" for k, label in OT_RATES if (v := self._hours_fact(k)) >= 0.005]
         head = f"בממוצע {approx(avg, 1)} שעות נוספות בחודש"
         if len(parts) < 2:
             return head

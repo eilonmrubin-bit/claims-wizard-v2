@@ -1562,6 +1562,7 @@ class Builder(PeriodSections, FrameworkSections):
         if not average:
             return
         kinds = [(ln["key"].split(":")[0], ln["key"].endswith(":unpaid")) for ln in average]
+        when = WC.rest_of_lines([L8.factor(ln, "hours").get("basis") for ln in average if ln["key"].startswith("rest")])
         src = WC.GLOBAL_WAGE_PAID if is_global else WC.WAGE_PAID
         regular = [k for k in kinds if k[0] == "regular"]
         ot = [k for k in kinds if k[0] == "ot"]
@@ -1570,6 +1571,7 @@ class Builder(PeriodSections, FrameworkSections):
         # תוספת התשלום המחויבת בחוק שעות עבודה ומנוחה (בין היתר גם בגין עבודה ביום המנוחה
         # השבועית)", "תוספת התשלום" underlined; where the base was not paid either, "שכר הבסיס"
         # is claimed and underlined too.
+        in_rest = f" (בין היתר גם בגין עבודה {WC.REST_WHEN_RIGHT.get(when, 'ביום המנוחה השבועית')})" if rest else ""
         all_ot = ot + rest
         no_base = [k for k in all_ot if k[1]]
         base_paid = [k for k in all_ot if not k[1]]
@@ -1577,16 +1579,16 @@ class Builder(PeriodSections, FrameworkSections):
         if no_base and base_paid:
             fact = (f"{src} לא כלל כל תוספת עבור השעות הנוספות, ועבור חלק מהן {WC.NOT_PAID_TO} אף שכר הבסיס.")
             right = (f"{WC.ENTITLED} להפרשי שכר בשיעור {U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה"
-                     + (" (בין היתר גם בגין עבודה ביום המנוחה השבועית)" if rest else "")
+                     + in_rest
                      + f", ועבור השעות שלא שולם בעדן כל שכר – גם ל{U('שכר הבסיס')}")
         elif no_base:
             fact = f"{src} לא כלל כל תשלום עבור השעות הנוספות, אף לא שכר הבסיס."
             right = (f"{WC.ENTITLED} ל{U('שכר הבסיס')} ול{U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה"
-                     + (" (בין היתר גם בגין עבודה ביום המנוחה השבועית)" if rest else ""))
+                     + in_rest)
         else:
             fact = f"{src} כלל עבור השעות הנוספות את שכר הבסיס בלבד, ללא כל תוספת."
             right = (f"{WC.ENTITLED} להפרשי שכר בשיעור {U('תוספת התשלום')} המחויבת בחוק שעות עבודה ומנוחה"
-                     + (" (בין היתר גם בגין עבודה ביום המנוחה השבועית)" if rest else ""))
+                     + in_rest)
         parts = [fact] if all_ot else []
         if regular:
             parts.append(WC.REGULAR_HOURS_UNPAID)
@@ -1622,16 +1624,13 @@ class Builder(PeriodSections, FrameworkSections):
                     names.setdefault(hw, self.run_name(x))
             if len(names) != L8.fact(rp, "wages"):
                 names = {}
-        labels = {"rest_ot": "שעות נוספות ביום המנוחה", "rest": "שעות עבודה ביום המנוחה",
-                  "regular": "שעות עבודה רגילות", "ot": "שעות נוספות"}
-
         def text(ln: dict) -> str:
             kind, status = ln["key"].split(":")
-            status = "שלא שולם בעדן כל שכר" if status == "unpaid" else "ששולם בעדן שכר הבסיס בלבד"
             w, places = L8.value(ln, "salary"), L8.places(ln, "salary")
             wt = money3(w) if places == 3 else f"{w:,.{places}f}"
+            what = WC.priced_hours(kind, num(L8.value(ln, "hours")), L8.factor(ln, "hours").get("basis"), status == "unpaid")
             tail = " (שכר שעתי ממוצע)" if L8.factor(ln, "salary").get("basis") == "hourly_average" else ""
-            return (f"{num(L8.value(ln, 'hours'))} {labels[kind]} {status} * {pct(L8.value(ln, 'rate'))} * {wt} ₪"
+            return (f"{what} * {pct(L8.value(ln, 'rate'))} * {wt} ₪"
                     f"{tail} = {money(L8.amount(ln))} ₪")
 
         if per_wage:
@@ -1657,6 +1656,11 @@ class Builder(PeriodSections, FrameworkSections):
             if abs(h * round(w, places) * rate - amt) <= 0.5:
                 return f"{w:,.{places}f}"
         return None
+
+    def rest_when(self) -> str:
+        """"ביום המנוחה" / "בחג" / both, by the overtime hours claimed (layer 8)."""
+        rows = [ln for ln in L8.lines(L8.right(self.c.s, "overtime"), "average") if ln["key"].startswith("rest")]
+        return WC.rest_when(WC.rest_of_lines([L8.factor(ln, "hours").get("basis") for ln in rows]))
 
     def severance(self) -> None:
         c = self.c
@@ -1691,7 +1695,7 @@ class Builder(PeriodSections, FrameworkSections):
             t = runs(p)[0].find(q("t"))
             # Cleaning order: 6% of the OT / rest-day pay and 8.333% of the recreation pay, part of
             # the amount, so lines of their own (21.12.2026 audit)
-            labels = {"ot": "תשלום בעד שעות נוספות ועבודה ביום המנוחה", "recreation": "דמי הבראה"}
+            labels = {"ot": f"תשלום בעד שעות נוספות ועבודה {self.rest_when()}", "recreation": "דמי הבראה"}
             add_rows = L8.lines(rp, "additions")
             main = L8.fact(rp, "main")
 
@@ -1868,7 +1872,7 @@ class Builder(PeriodSections, FrameworkSections):
                                     + f"{money(L8.value(ln, 'value'))} ₪ * {pct(L8.value(ln, 'rate'))} = {money(L8.amount(ln))} ₪")
                      for k, ln in enumerate(L8.lines(rp, "rates"))]
             # Cleaning order §9(b) (user decision 11.12.2026): recreation, OT / rest-day pay, travel
-            labels = {"recreation": "דמי הבראה", "ot": "תשלום בעד שעות נוספות ועבודה ביום המנוחה",
+            labels = {"recreation": "דמי הבראה", "ot": f"תשלום בעד שעות נוספות ועבודה {self.rest_when()}",
                       "travel": "קצובת נסיעה", "seniority_bonus": "תוספת ותק"}
             extra = L8.lines(rp, "additions")
             if extra:

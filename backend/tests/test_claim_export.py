@@ -2572,3 +2572,39 @@ def test_net_gross_up_one_layout(case):
     if len(case["salary_tiers"]) == 1:
         assert not any(GROSS_LINE.match(p) and p.startswith("התקופה") for p in paras)
 
+
+
+class TestHolidayHours:
+    """Hours worked on a holiday are named as such, not only "ביום המנוחה" (24.12.2026)."""
+
+    def _text(self, work_days, on_holidays, industry="general"):
+        from tests.qa_cases import _period_case
+        c = _period_case("2022-03-01", "2023-12-31", wage=45, wage_type="hourly", industry=industry, worked_on_holidays=on_holidays)
+        c["work_patterns"][0].update(work_days=work_days, default_shifts=[{"start_time": "07:00:00", "end_time": "18:00:00"}])
+        r = client.post("/calculate", json=c)
+        assert r.status_code == 200
+        return "\n".join(_paragraphs(_export(r.json()["ssot"]), avgs=True))
+
+    def test_holidays_only(self):
+        text = self._text([0, 1, 2, 3, 4], True, "cleaning")
+        assert re.search(r"שעות עבודה בחג ששולם בעדן שכר הבסיס בלבד \* 50%", text)
+        assert re.search(r"שעות נוספות בחג בשיעור 175% וכ-[\d.]+ שעות נוספות בחג בשיעור 200%", text)
+        assert "(בין היתר גם בגין עבודה בחג)" in text
+        assert "תשלום בעד שעות נוספות ועבודה בחג: " in text
+        assert "ביום המנוחה ששולם" not in text and "ביום המנוחה ובחג" not in text
+
+    def test_rest_days_and_holidays(self):
+        text = self._text([0, 1, 2, 3, 4, 6], True)
+        assert "שעות עבודה ביום המנוחה ובחג ששולם בעדן" in text
+        assert "(בין היתר גם בגין עבודה ביום המנוחה השבועית ובחג)" in text
+
+    def test_rest_days_only_stay_as_they_were(self):
+        text = self._text([0, 1, 2, 3, 4, 6], False)
+        assert "שעות עבודה ביום המנוחה ששולם בעדן" in text
+        assert "(בין היתר גם בגין עבודה ביום המנוחה השבועית)" in text and "ובחג" not in text
+
+    def test_one_hour_is_not_a_plural(self):
+        from app.export.claim_wording_causes import priced_hours
+        assert priced_hours("rest", "1", "weekly", False) == "שעת עבודה אחת ביום המנוחה ששולם בעדה שכר הבסיס בלבד"
+        assert priced_hours("rest_ot", "1", "holiday", True) == "שעה נוספת אחת בחג שלא שולם בעדה כל שכר"
+        assert priced_hours("ot", "2", None, False) == "2 שעות נוספות ששולם בעדן שכר הבסיס בלבד"
