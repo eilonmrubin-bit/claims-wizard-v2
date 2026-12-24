@@ -671,6 +671,8 @@ export interface PeriodMonthRecord {
   salary_monthly: number;
   /** The hours the input was divided by (day / shift hours, 182 × scope, 1 for hourly) */
   salary_unit_hours?: number;
+  /** hourly × these = salary_monthly: 182, fewer for a minor's monthly wage */
+  salary_month_hours?: number;
   /** The hours of a day's pay (hourly × these = salary_daily) */
   salary_day_hours?: number;
   /** How the hours were chosen: full_day | longest_day | average | average_paid (daily / per shift; regular / no_regular_day in cases calculated before 20.12.2026), hourly_full_day | hourly_longest_day (hourly), else the salary type */

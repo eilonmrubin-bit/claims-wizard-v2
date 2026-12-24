@@ -92,7 +92,8 @@ class BlockFacts:
     wage_varies: bool = False                 # the daily (2 digits) or hourly (3 digits) wage changes in the block
     unit_hours: Decimal = Decimal(0)          # the hours of a day (a shift for per-shift pay) the wage is divided by
     day_value: Decimal = Decimal(0)           # hourly × unit_hours
-    month_value: Decimal = Decimal(0)         # hourly × 182 (the statutory monthly hours)
+    month_value: Decimal = Decimal(0)         # hourly × month_hours
+    month_hours: Decimal | None = Decimal(182)  # the statutory monthly hours, 173 for a minor's monthly wage; None = they vary in the block
     ot_premium: Decimal = Decimal(0)          # the 25% premium of an overtime hour, on the daily-wage hourly
     net_hourly: Decimal | None = None         # a net daily / per-shift wage ÷ unit_hours
     job_scope: Decimal | None = None          # the most common scope of the block's full months
