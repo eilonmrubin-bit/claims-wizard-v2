@@ -307,6 +307,31 @@ WEEK5, DAY10 = [0, 1, 2, 3, 4], [("08:00", "18:00")]
 ONE_TIER = [("2022-02-10", "2024-05-20")]
 TWO_TIERS = [("2022-02-10", "2023-06-30"), ("2023-07-01", "2024-05-20")]
 
+
+MONTHLY_DAY_CASES = [
+    ("6 days, 9-16 h", (9, 9, 9, 16, 16, 12), {}),
+    ("6 days, 9-16 h, net", (9, 9, 9, 16, 16, 12), {"net": True}),
+    ("5 days, 8-12 h", (8, 8, 8, 12, 12), {}),
+    ("5 days of 11 h", (11,) * 5, {}),
+    ("part time, 4-6 h", (6, 6, 4, 4, 6), {"wage": 5000}),
+    ("6 days, construction", (9, 9, 9, 12, 12, 7), {"industry": "construction", "wage": 12000}),
+    ("6 days, cleaning", (9, 9, 9, 12, 12, 7), {"industry": "cleaning", "wage": 9000}),
+    ("6 days, absence deduction", (9, 9, 9, 12, 12, 7), {"absence": 24}),
+]
+
+
+def _monthly_day_case(name: str, days: tuple, net: bool = False, absence: int | None = None, **kw) -> dict:
+    """A monthly wage; days = the hours of each work day from Sunday (no breaks)."""
+    c = _period_case("2022-07-21", "2024-06-30", name=f"monthly wage day, {name}", **{"wage": 11000, **kw})
+    c["work_patterns"][0].update(work_days=list(range(len(days))), per_day={
+        str(i): {"shifts": [{"start_time": "06:00:00", "end_time": f"{6 + h:02d}:00:00"}], "breaks": []}
+        for i, h in enumerate(days)})
+    if net:
+        c["salary_tiers"][0]["net_or_gross"] = "net"
+    if absence:
+        c["salary_tiers"][0].update(absence_deduction=True, absence_divisor_days=str(absence))
+    return c
+
 # Real-case bugs and their neighbours. 21.12.2026: the pension cause counted months before the
 # 6-month waiting period ended (the age-21 date, from the birth year, fell before it), and the
 # vacation cause said 16 months for 14.6 months worked. Neighbours: the age date after the
@@ -607,6 +632,10 @@ REGRESSION_CASES: list[dict] = [
                    worked_holiday_exceptions=[{"year": 2023, "holiday_id": "pesach", "worked": False},
                                               {"year": 2024, "holiday_id": "shavuot", "worked": True}])
       for ind, wage, kind in (("general", 40, "hourly"), ("construction", 400, "daily"), ("garages", 9000, "monthly"))],
+    # a day of a monthly wage is a legal full day, not the pattern average (user, 24.12.2026).
+    # Neighbours: net / gross, days of different lengths, one long length, part time, 5 and 6 days,
+    # industries, a wage cut for absences
+    *[_monthly_day_case(name, days, **kw) for name, days, kw in MONTHLY_DAY_CASES],
     # 24.12.2026: prior notice gave every worker the monthly-wage table (§3). An hourly / daily worker is
     # under §4 of the law. Neighbours: every wage type, each year of §4, under and over a year for §3
     *[_period_case("2022-01-01", end, wage=wage, wage_type=kind, name=f"prior notice, {kind} until {end}")

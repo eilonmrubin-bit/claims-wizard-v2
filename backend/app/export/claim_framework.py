@@ -100,8 +100,10 @@ class FrameworkSections:
         c = self.c
         laws = []
         if c.claimed("overtime"):
-            laws.append(name("law.hours"))
-            if self._fw_youth_shifts()[0]:
+            youth, adult = self._fw_youth_shifts()
+            if adult or not youth:  # does not apply under 18 (§44 of the youth law)
+                laws.append(name("law.hours"))
+            if youth:
                 laws.append(name("law.youth"))
         if c.claimed("vacation"):
             laws.append(name("law.vacation"))
@@ -142,7 +144,7 @@ class FrameworkSections:
             if youth:
                 out.append(claim_text("overtime.youth"))
             if rest:
-                out.append(claim_text("overtime.rest",
+                out.append(claim_text("overtime.rest" if adult or not youth else "overtime.rest_youth",
                                       rest_overtime=claim_text("overtime.rest_overtime") if rest_ot else ""))
         # 3. severance
         if c.claimed("severance"):

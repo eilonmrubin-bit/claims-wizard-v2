@@ -64,7 +64,7 @@ class Finding:
 
 Para = tuple[int, str]
 
-TOTAL_RE = re.compile(r'^סה"כ[^:]*:\s*(' + NUM + r")\s*₪")
+TOTAL_RE = re.compile(r'^ו?סה"כ[^:]*:\s*(' + NUM + r")\s*₪")
 DEDUCT_RE = re.compile(r"^בניכוי[^:]*:\s*(" + NUM + r")\s*₪")
 AMOUNT_RE = re.compile(r"(" + NUM + r")\s*₪")
 CAUSES_START = "העילות:"
@@ -391,6 +391,15 @@ def check_facts(paras: list[str], ssot: dict) -> list[Finding]:
         if yrs and line and abs(yrs[0][2] - sum(line)) > 0.0051 + 0.000005 * len(line):
             out.append(Finding(yrs[0][0], "fact", f"בעילת הפיצויים כתוב {fmt(yrs[0][2])} שנים, ובשורות החישוב "
                                                   f"{fmt(sum(line))} שנים", yrs[0][1]))
+    # "בגין תקופה של N חודשים בלבד" (the general order, after the first six months) = the months of the base lines
+    for rid in ("severance", "pension"):
+        body = secs.get(rid)
+        if body and claimed(rid):
+            fact = next(((i, p, x) for i, p in body if (x := _num_after(r"בגין תקופה של (" + NUM + r") חודש", p)) is not None), None)
+            ms = [x for _, p in body if (x := _num_after(r"^(" + NUM + r") חודש(?:ים)? \*", p)) is not None]
+            if fact and ms and abs(fact[2] - sum(ms)) > 0.00005 * (len(ms) + 1) + 1e-9:
+                out.append(Finding(fact[0], "fact", f"כתוב תקופה של {fmt(fact[2])} חודשים, ובשורות הבסיס {fmt(sum(ms))} חודשים",
+                                   fact[1]))
     # training fund: "במשך N חודשים" = the months of the base lines
     body = secs.get("training_fund")
     if body and claimed("training_fund"):

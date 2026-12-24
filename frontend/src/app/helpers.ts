@@ -275,7 +275,11 @@ export const createEmptyInput = (defaults?: NewClientDefaults): SSOTInput => ({
   lodging_input: null,
   ...(defaults ? {
     ...holidayWorkFromList(defaults.workedHolidays),
-    claim_document: { manual_items: { notice_law: defaults.noticeLaw } },
+    claim_document: {
+      // claimed unless the lawyer states that a contract or a notice was given (user, 24.12.2026)
+      no_employment_notice: true,
+      manual_items: { notice_law: defaults.noticeLaw },
+    },
   } : {}),
 });
 

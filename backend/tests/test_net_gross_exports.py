@@ -11,7 +11,7 @@ import pytest
 from openpyxl import load_workbook
 
 from tests.test_api import create_valid_input
-from tests.test_claim_export import _computed_ssot, _export, _paragraphs
+from tests.test_claim_export import _computed_ssot, _export, _paragraphs, client
 from tests.test_excel_export import _export as _export_excel
 
 
@@ -369,3 +369,78 @@ class TestSourcesFirstPage:
                 if d.pages:  # the Ordinance is the consolidated text only
                     assert d.pages[0]["page"] == 1, d.title
                     assert all((DATA / p["file"]).exists() for p in d.pages), d.title
+
+
+class TestOvertimeGrossWage:
+    """The facts list a net wage's gross values after the net agreement (user, 24.12.2026)."""
+
+    LEAD = "כמפורט בתחשיב הנ\"ל (ובהתחשב במדרגות המס המשתנות) עמד שכרו השעתי ברוטו של התובע, כדלהלן:"
+
+    def _case(self, second: str | None = "36", **kw):
+        from tests.qa_cases import _net_case
+        c = _net_case("2022-07-21", "2023-10-07", wage=35, wage_type="hourly", **kw)
+        c["work_patterns"][0]["default_shifts"] = [{"start_time": "07:00:00", "end_time": "18:00:00"}]
+        if second:
+            t = c["salary_tiers"][0]
+            c["salary_tiers"] = [{**t, "end": "2022-11-30"}, {**t, "id": "st1", "start": "2022-12-01", "amount": second}]
+        return c
+
+    def _run(self, case):
+        r = client.post("/calculate", json=case)
+        assert r.status_code == 200, r.text
+        ssot = r.json()["ssot"]
+        return ssot, [p for p in _paragraphs(_export(ssot)) if p.strip()]
+
+    def test_a_period_crossing_tax_years_has_a_line_a_year(self):
+        ssot, paras = self._run(self._case())
+        i = paras.index(self.LEAD)
+        lines = paras[i + 1:i + 4]
+        assert lines[0].startswith("בתקופה שמיום 21.07.2022 ועד ליום 30.11.2022 (סה\"כ: ")
+        assert lines[1].startswith("בתקופה שמיום 01.12.2022 ועד ליום 31.12.2022, בשנת המס 2022 (סה\"כ: חודש אחד) – ")
+        assert lines[2].startswith("בתקופה שמיום 01.01.2023 ועד ליום 07.10.2023, בשנת המס 2023 (")
+        assert [x[-1] for x in lines] == [";", ";", "."]
+        assert not any("התקופה הראשונה" in p or "התקופה השנייה" in p for p in paras)
+        assert paras[i - 1] == "מצ\"ב תחשיב רלוונטי מסומן א'."
+        # the calculation's own values, as in the Excel's gross-up sheet
+        by_month = {tuple(r["month"]): r for r in ssot["period_month_records"]}
+        for line, month in zip(lines, ((2022, 9), (2022, 12), (2023, 5))):
+            r = by_month[month]
+            assert f"{float(r['salary_hourly']):,.3f}".rstrip("0") in line
+            assert f"{float(r['salary_daily']):,.2f} ₪ ברוטו ליום (8 שעות * " in line
+            assert f"{float(r['gross_monthly_basis']):,.2f} ₪ ברוטו לחודש (גילום של " in line
+            assert f"ברוטו לשעה ({float(r['gross_monthly_basis']):,.2f} ₪ ברוטו לחודש ÷ (" in line
+        assert not any("כאמור, עמד שכרו" in p for p in paras)
+
+    def test_one_net_wage_in_one_year_is_one_line(self):
+        case = self._case(second=None)
+        for key in ("employment_periods", "work_patterns", "salary_tiers"):
+            case[key][0]["end"] = "2022-12-15"
+        _, paras = self._run(case)
+        assert any(p.startswith(f"{self.LEAD} בתקופה שמיום 21.07.2022 ועד ליום 15.12.2022 (") for p in paras)
+
+    def test_below_the_minimum_wage_the_minimum_is_stated(self):
+        case = self._case(second=None)
+        case["salary_tiers"][0]["amount"] = "20"
+        _, paras = self._run(case)
+        i = paras.index(self.LEAD)
+        assert "ברוטו לשעה (לפי שכר המינימום) / " in paras[i + 1] and "ברוטו לחודש" not in paras[i + 1]
+
+    @pytest.mark.parametrize("change", ["gross", "fixed_12"])
+    def test_without_a_gross_up_sheet_no_gross_lines(self, change):
+        case = self._case()
+        if change == "gross":
+            for t in case["salary_tiers"]:
+                t["net_or_gross"] = "gross"
+        else:
+            case["personal_details"]["net_to_gross_method"] = "fixed_12"
+        _, paras = self._run(case)
+        assert self.LEAD not in "\n".join(paras)
+
+    def test_the_affidavit_says_it_in_the_first_person(self):
+        from tests.test_affidavit import _lines, _options, build_affidavit_docx_checked
+        ssot, _ = self._run(self._case())
+        data, problems = build_affidavit_docx_checked(ssot, _options())
+        assert problems == []
+        text = "\n".join(_lines(data))
+        assert "בהתאם לתחשיב שערך עורך הדין שלי (ובהתחשב במדרגות המס המשתנות) עמד שכרי השעתי ברוטו, כדלהלן:" in text
+        assert re.search(r"^כמפורט לעיל, ביצעתי כ-[\d.]+ שעות נוספות בחודש", text, re.M)

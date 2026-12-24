@@ -66,13 +66,21 @@ OT_NOT_PAID = {
 }
 
 
-def routine_overtime(many: bool, averages: str, kind: str) -> str:
-    """The overtime sentence: "רבות" above 5 overtime hours a week (user, 12.12.2026); the averages a
-    month and their split by rate between dashes (user, 21.12.2026). In the affidavit the averages
-    and the rates are the lawyer's, in a sentence of their own."""
+def routine_overtime(many: bool, average: str, kind: str, by_rate: bool) -> str:
+    """The overtime sentence in the user's words (24.12.2026): the hours a month in brackets, always
+    "כ-X" and never "בממוצע"; by_rate: the hours at each rate follow as items. "רבות" above 5
+    overtime hours a week (user, 12.12.2026). In the affidavit the numbers are the lawyer's."""
     lot = " רבות" if many else ""
     unpaid, unpaid_me = OT_NOT_PAID[kind]
-    say(f"שעות נוספות{lot} במהלך חודשי עבודתו{f' – {averages} –' if averages else ','} {unpaid}.",
-        f"שעות נוספות{lot} במהלך חודשי עבודתי, {unpaid_me}." + (f" {ADVICE}, ביצעתי {averages}." if averages else ""))
-    return (f"{ROUTINE} (למעט חריגים) שעות נוספות{lot} במהלך חודשי עבודתו"
-            f"{f' – {averages} –' if averages else ','} {unpaid}.")
+    hours = f" ({average} שעות נוספות)" if average else ""
+    what = f"(למעט חריגים) שעות נוספות{lot} מדי חודש{hours}"
+    me = f"{unpaid_me}, ו{ADVICE}, כדלהלן:" if by_rate else f"{unpaid_me}."
+    return say(f"{ROUTINE} {what} {unpaid}{' וכדלהלן:' if by_rate else '.'}",
+               f"כך למעשה ביצעתי כעניין שבשגרה {what} {me}")
+
+
+def hours_at_rate(when: str, rate: str, hours: str) -> str:
+    """when: "ביום המנוחה" / "בחג" for the hours of the rest day, else ""."""
+    extra = f" הנוספות {when}" if when else ""
+    return say(f"שעות עבודתו{extra} המזכות בשכר בשיעור {rate}: {hours}",
+               f"שעות עבודתי{extra} המזכות בשכר בשיעור {rate}: {hours}")

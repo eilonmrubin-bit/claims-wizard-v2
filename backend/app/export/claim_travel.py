@@ -226,7 +226,9 @@ class TravelExplainer:
         rates = rates_trip if any_lodging else rates_daily
         if two:
             rates = WC.two_travel_rates(money(two.f("value", "trip")), money(two.f("value", "commute")))
-        out = [("item", f"{head} {rates}, וסה\"כ:")]
+        out = ([("item", f"{head} {rates}."), ("item", WC.LODGED_AT_WORK),
+                ("item", f"{WC.ENTITLED} לדמי נסיעות כדלהלן:")] if any_lodging
+               else [("item", f"{head} {rates}, וסה\"כ:")])
         for s in segs:
             label = f"מיום {fmt_date(s.start)} ועד יום {fmt_date(s.end)}"
             if s.kind == "daily":
@@ -258,8 +260,10 @@ class TravelExplainer:
             months, avg = self._average(s)
             wd = self.weekly_days()
             week = f"{wd} ימים בשבוע, ובסה\"כ " if wd else ""
-            per = f"{avg} ימים בכל חודש" if not avg.startswith("כ-") else f"{avg} ימים בחודש בממוצע"
-            return [("item", f"{head} {rate} לכל יום עבודה. בתקופת התביעה ({months} חודשים) {W.WORKED} "
+            per = f"{avg} ימים בכל חודש" if not avg.startswith("כ-") else f"{avg} ימים בחודש"
+            # two items (user, 24.12.2026)
+            return [("item", f"{head} {rate} לכל יום עבודה."),
+                    ("item", f"בתקופת התביעה ({months} חודשים) {W.WORKED} "
                              f"{week}{num(s.days)} ימי עבודה ({per}), וסה\"כ:"),
                     ("calc", f"{num(s.days)} ימים{self._line_tail(s)}")]
         lf = self._lodging_formula(s)
@@ -270,14 +274,16 @@ class TravelExplainer:
         if p["pattern_type"] == "weekly" and k > 1 or lf[0].startswith(f"{s.visits()} יציאות"):
             about = months_word(k) if p["pattern_type"] == "weekly" else None
             months = _count(s.f("months", "span"))
-            out = [("item", f"{WC.STAYED_ON_SITES} {frequency(p)}{f' ({about})' if about else ''}, ובמשך "
-                            f"{months} חודשי תקופת התביעה – {s.visits()} יציאות. {head} {rate} בעד יום הנסיעה "
-                            f"לאתר {WC.AND_BACK_HOME}, וסה\"כ:")]
+            out = [("item", f"{head} {rate} בעד יום הנסיעה לאתר {WC.AND_BACK_HOME}."),
+                   ("item", WC.LODGED_AT_WORK),
+                   ("item", f"בתקופת התביעה ({months} חודשים) {WC.WENT_HOME} {frequency(p)}"
+                            f"{f' ({about})' if about else ''}, ובסה\"כ {s.visits()} יציאות, וסה\"כ:")]
         else:
             unit = "בחודש" if p["pattern_type"] == "monthly" else "בשבוע"
             n = 2 * _visits_per_unit(p)
-            out = [("item", f"{head} {rate} ליום נסיעה, בעד {n} ימי נסיעה {unit} ({WC.TRIP_HOME} וחזרה לאתר, "
-                            f"{frequency(p)}), וסה\"כ:")]
+            out = [("item", f"{head} {rate} ליום נסיעה."), ("item", WC.LODGED_AT_WORK),
+                   ("item", f"בתקופת התביעה {WC.WENT_HOME} {frequency(p)}, קרי {n} ימי נסיעה {unit} "
+                            f"({WC.TRIP_HOME} וחזרה לאתר), וסה\"כ:")]
         if s.commute > 0:
             out += [("calc", lf[0]),
                     ("item", f"ובנוסף, {num(s.commute)} ימי עבודה {WC.DAYS_NOT_ON_SITE}, וסה\"כ:"),
