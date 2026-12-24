@@ -107,7 +107,8 @@ description: קליטת קובץ השאלון מהדרייב - תבנית הקו
 | unpaid_amount | claim_document.manual_items.unpaid_wages |
 | end_payment_amount | deductions_input.severance |
 | pension_before | pension insured_at_start |
-| holidays_worked, cleaning_supervisor | השדות המקבילים באשף |
+| holidays_worked | worked_on_holidays (כל החגים או אף אחד; תשובה חדשה מחליפה סימון לפי חג) |
+| cleaning_supervisor | השדה המקביל באשף |
 | same_payer = לא, intermediary = כן | דגל צהוב לבדיקת נתבעים נוספים (חברת כוח אדם / חברת משתמש) + פרטים בהערות |
 | owner_father | נשאל רק כשאין ח"פ; בהערות, לאיתור המעסיק |
 | employer_proof | נשאל רק כשאין ח"פ (חשבונית, קבלה, צילום שלט, תלוש או היתר של חבר שעובד שם כדין); בהערות |

@@ -11,6 +11,8 @@ import tempfile
 import threading
 from pathlib import Path
 
+from .modules.holidays import HOLIDAY_NAMES
+
 SCHEMA: dict[str, tuple] = {
     "theme": ("light", "dark", "system"),
     "ui_scale": tuple(range(80, 155, 5)),   # 80%–150% in steps of 5 (slider, Ctrl + wheel)
@@ -36,7 +38,12 @@ SCHEMA: dict[str, tuple] = {
     "notice_law_default": tuple(range(500, 15001, 500)),
     # New clients: net wage grossed up by the tax brackets or by a fixed 12% (user, 13.12.2026)
     "net_to_gross_default": ("brackets", "fixed_12"),
+    # New clients: the holidays the worker worked on (user, 24.12.2026). A list of any of these
+    "worked_holidays_default": tuple(HOLIDAY_NAMES),
 }
+
+# Keys whose value is a list of any of the allowed values, without repeats
+LIST_KEYS = {"worked_holidays_default"}
 
 DEFAULTS: dict = {
     "theme": "light",
@@ -56,6 +63,7 @@ DEFAULTS: dict = {
     "show_dev_tools": False,
     "notice_law_default": 15000,
     "net_to_gross_default": "brackets",
+    "worked_holidays_default": [],
 }
 
 # Kept for callers that only need the window modes
@@ -66,6 +74,8 @@ PREFS_FILE = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ClaimsWizard" 
 
 def _valid(key: str, value) -> bool:
     allowed = SCHEMA[key]
+    if key in LIST_KEYS:
+        return isinstance(value, list) and all(v in allowed for v in value) and len(set(value)) == len(value)
     # bool is an int subclass: keep True/1 apart
     return any(value == a and type(value) is type(a) for a in allowed)
 
@@ -123,7 +133,8 @@ def seed_new_client(input_data: dict) -> dict:
 
     The settings only seed a client when it is created; from then on the value belongs to the
     client, so the same client gives the same claim on every computer and at every later date.
-    A value the client already has is kept. Same defaults as createEmptyInput in the screens.
+    A value the client already has is kept. Same defaults as createEmptyInput in the screens, except
+    worked_holidays_default: a questionnaire client is seeded here, and its own answer decides that.
     """
     prefs = load_preferences()
     personal = input_data.setdefault("personal_details", {})

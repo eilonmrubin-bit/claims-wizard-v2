@@ -272,6 +272,16 @@ export interface DefendantPeriod {
   defendants: number[];
 }
 
+export type HolidayId =
+  | 'rosh_hashana_1' | 'rosh_hashana_2' | 'yom_kippur' | 'sukkot' | 'shmini_atzeret'
+  | 'pesach' | 'pesach_7' | 'yom_haatzmaut' | 'shavuot';
+
+export interface HolidayWorkException {
+  year: number;
+  holiday_id: HolidayId;
+  worked: boolean;
+}
+
 export interface SSOTInput {
   case_metadata: CaseMetadata;
   personal_details: PersonalDetails;
@@ -290,6 +300,10 @@ export interface SSOTInput {
   filing_date?: string;
   /** Worked on holidays that fell on pattern work days (default false since 12.12.2026) */
   worked_on_holidays?: boolean;
+  /** The holidays he worked, one by one (user, 24.12.2026). Missing = all or none, by worked_on_holidays */
+  worked_holidays?: HolidayId[] | null;
+  /** One holiday in one year that differs from worked_holidays */
+  worked_holiday_exceptions?: HolidayWorkException[];
   /** Work on a holiday eve: as on the eve of the rest day (default), as the pattern, or not worked */
   holiday_eve_work?: HolidayEveWork;
   termination_reason?: TerminationReason;

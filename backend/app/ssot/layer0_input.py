@@ -67,6 +67,14 @@ def total_visits(p: LodgingPeriod) -> int:
 
 
 @dataclass
+class HolidayWorkException:
+    """One holiday in one calendar year that differs from SSOTInput.worked_holidays."""
+    year: int = 0
+    holiday_id: str = ""
+    worked: bool = False
+
+
+@dataclass
 class LodgingInput:
     """Lodging periods: travel days in every industry, אש"ל in construction."""
     periods: list[LodgingPeriod] = field(default_factory=list)
@@ -296,6 +304,10 @@ class SSOTInput:
     # decision 12.12.2026; until then yes): when yes the shifts stay and their hours are
     # priced like the rest day.
     worked_on_holidays: bool = False
+    # Which holidays he worked (user, 24.12.2026): a list replaces worked_on_holidays, and an
+    # exception changes one holiday in one year. None = all or none, by worked_on_holidays.
+    worked_holidays: list[str] | None = None
+    worked_holiday_exceptions: list[HolidayWorkException] = field(default_factory=list)
     # Work on a holiday eve (user decision 12.12.2026, holidays/SKILL.md)
     holiday_eve_work: HolidayEveWork = HolidayEveWork.AS_EVE_OF_REST
     termination_reason: TerminationReason | None = None  # Required for severance
