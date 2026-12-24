@@ -232,6 +232,18 @@ class TestAreaResidency:
         main = "\n".join(c.value for row in wb["גילום נטו לברוטו"].iter_rows() for c in row if isinstance(c.value, str))
         assert "3393-02-17" not in main
 
+    def test_sources_tab_says_the_gross_up_is_no_expert_opinion(self):
+        """User, 24.12.2026: why no accountant's opinion is attached, in the sources tab only. Gebremskel
+        (31478-01-21) never held that and the worker lost there: it stays out of the file."""
+        _, wb = _export_excel(_net_ssot())
+        texts = [_plain(c.value) for row in wb["מקורות לגילום"].iter_rows() for c in row if isinstance(c.value, str)]
+        at = texts.index("הוכחת הגילום")
+        assert "ואינו חוות דעת מומחה" in texts[at + 1]
+        assert "22133-09-23" in texts[at + 2] and "9105-07-23" in texts[at + 3]
+        assert "31478-01-21" not in "\n".join(texts)
+        main = "\n".join(c.value for row in wb["גילום נטו לברוטו"].iter_rows() for c in row if isinstance(c.value, str))
+        assert "22133-09-23" not in main and "9105-07-23" not in main
+
 
 class TestAbbreviations:
     """ב"ל and ₪ in the whole Excel appendix (user, 21.12.2026)."""

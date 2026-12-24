@@ -662,7 +662,7 @@ export interface PeriodMonthRecord {
   tariff_monthly?: number | null;
   industry_min_monthly?: number | null;
   industry_min_hourly?: number | null;
-  /** Global daily / per-shift wage: the hours of a full day it pays for (8.4 / 8) */
+  /** Global daily / per-shift wage: the hours of a full day it pays for (8.4 / 8; 8 for a minor) */
   daily_pay_covers_hours?: number | null;
   /** Daily / per-shift wage by the regular day, but no day length holds a majority of the pattern's days */
   no_regular_day?: boolean;
@@ -677,7 +677,7 @@ export interface PeriodMonthRecord {
   salary_month_hours?: number;
   /** The hours of a day's pay (hourly × these = salary_daily) */
   salary_day_hours?: number;
-  /** How the hours were chosen: full_day | longest_day | average | average_paid (daily / per shift; regular / no_regular_day in cases calculated before 20.12.2026), hourly_full_day | hourly_longest_day (hourly), else the salary type */
+  /** How the hours were chosen: full_day | full_day_youth | full_day_youth_18 (a minor's 8-hour day; the month of the 18th birthday) | longest_day | average | average_paid (daily / per shift; regular / no_regular_day in cases calculated before 20.12.2026), hourly_full_day | hourly_longest_day (hourly), else the salary type */
   salary_hours_basis?: string;
   /** The pattern's day lengths: [net hours, number of days] (daily / per shift) */
   pattern_day_lengths?: [number, number][];
