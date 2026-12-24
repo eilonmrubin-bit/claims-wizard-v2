@@ -1517,6 +1517,9 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
         if not rows:
             return
         proto = rows[0]
+        if intro is not None and c.industry == "construction":  # the orders of the claim period (user, 24.12.2026)
+            replace_text_in_para(intro, "צווי ההרחבה לשנת 2010 ולשנת 2015",
+                                 WF.construction_orders(max(filter(None, (c.first_day, c.win_start()))), c.last_day))
         idx = list(table).index(proto)
         unit = {"hourly": "לשעה", "monthly": "לחודש"}
         for k, g in enumerate(rows_):
@@ -3667,15 +3670,17 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections):
         no_slips = c.payslips == "none"
         # a bought permit is registered to someone else: no reports of the defendant (user, 15.12.2026)
         no_reports = no_slips or c.cd.get("work_permit") in ("without", "bought")
+        # the permit's own words only when the form says there was one (user, 24.12.2026)
+        permit = c.work_permit and not no_reports
         for p in list(dd.root.iter(q("p"))):
             t = ptext(p).lstrip()
             if (no_slips or c.payslips == "received") and "(למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)" in t:
                 replace_text_in_para(p, " (למרות שרשמה רכיב פיקטיבי זה בתלושי השכר)", "")
+            if not permit and t.startswith('עפ"י אישור התמ"ת, '):
+                replace_text_in_para(p, 'עפ"י אישור התמ"ת, ', "")
             if not no_reports:
                 continue
-            if t.startswith('עפ"י אישור התמ"ת, '):
-                replace_text_in_para(p, 'עפ"י אישור התמ"ת, ', "")
-            elif t.startswith("עיון בריכוזי נתוני ההשתכרות של התובע מלמד כי היה זכאי"):
+            if t.startswith("עיון בריכוזי נתוני ההשתכרות של התובע מלמד כי היה זכאי"):
                 replace_text_in_para(p, "עיון בריכוזי נתוני ההשתכרות של התובע מלמד כי היה זכאי", WC.WAS_ENTITLED)
             elif t.startswith("עיון בטבלת ריכוז הנתונים של התובע מעלה כי במהלך תקופת עבודתו והפרישה"):
                 replace_text_in_para(p, "עיון בטבלת ריכוז הנתונים של התובע מעלה כי במהלך תקופת עבודתו והפרישה",

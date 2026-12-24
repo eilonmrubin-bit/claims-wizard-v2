@@ -6,6 +6,8 @@ conclusion opens "בהתאם לייעוץ משפטי שקיבלתי" (table appr
 
 from __future__ import annotations
 
+from datetime import date
+
 from .claim_voice import ADVICE, fixed, say
 
 # how the employment ended, after "ועד לחודש X אז"
@@ -151,3 +153,12 @@ def hours_full_version(text: str) -> str:
                "על בסיס שעות העבודה המפורטות לעיל.",
                f"יצוין, כי {text}. {ADVICE}, לצרכי התביעה חושבו זכויותיי על הצד הנמוך, "
                "על בסיס שעות העבודה המפורטות לעיל.")
+
+
+def construction_orders(start, end) -> str:
+    """The construction orders whose wage tables applied in the claim period: 2015, and from 1.4.2025
+    the order of 2025 (user, 24.12.2026; construction-tariff SKILL)."""
+    new = date(2025, 4, 1)
+    if start and start >= new:
+        return "צו ההרחבה לשנת 2025"
+    return "צווי ההרחבה לשנת 2015 ולשנת 2025" if end and end >= new else "צו ההרחבה לשנת 2015"
