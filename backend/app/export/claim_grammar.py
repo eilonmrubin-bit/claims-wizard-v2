@@ -148,13 +148,15 @@ def _replace_span(p: ET.Element, a: int, b: int, new: str) -> None:
 
 
 def _general_rule_spans(text: str) -> list[tuple[int, int]]:
-    """Sentences that speak of "עובד" and not of the plaintiff."""
-    spans, start = [], 0
+    """Sentences that speak of "עובד" and not of the plaintiff, and the sentences that go on from one
+    ("זמן הנסיעה העולה על כך נחשב כחלק ממניין שעות עבודתו")."""
+    spans, start, rule = [], 0, False
     for m in list(_SENTENCE_END.finditer(text)) + [None]:
         end = m.end() if m else len(text)
         s = text[start:end]
         # "תקופת עובד זמני" names a period of the plaintiff, not a rule about employees
-        if _EMPLOYEE_RE.search(s.replace("עובד זמני", "")) and "תובע" not in s:
+        rule = "תובע" not in s and (rule or bool(_EMPLOYEE_RE.search(s.replace("עובד זמני", ""))))
+        if rule:
             spans.append((start, end))
         elif m2 := _RULE_CLAUSE.search(s):
             # "..., ועובד שמקום עבודתו מרוחק ..." in a sentence that opens with the plaintiff

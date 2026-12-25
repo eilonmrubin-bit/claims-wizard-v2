@@ -969,7 +969,9 @@ Expected:
   full_severance = 10,000 × 0.08333 × 30 = 24,999.00
   required = (8,000 × 0.06 × 24) + (10,000 × 0.06 × 6) = 11,520 + 3,600 = 15,120
   actual (20,000) >= required (15,120) → PATH A
-  claim = 24,999.00 − 15,120 = 9,879.00
+  section_14_covered = 10,000 × 0.06 × 30 = 18,000, and the top-up = 6,999.00
+  section_14_excess = min(20,000 − 15,120, 6,999.00) = 4,880
+  claim = 24,999.00 − 18,000 − 4,880 = 2,119.00
 ```
 
 ### Fixture 6b: Wage reduced (reg 8)

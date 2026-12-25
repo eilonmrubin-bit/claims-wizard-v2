@@ -516,12 +516,14 @@ def compute_travel(
         # Floor is 2 × visits: every visit has departure + return = 2 travel days minimum
         nights = total_nights(period)
         visits = total_visits(period)
-        travel_days_month = max(2 * visits, month_work_days + visits - nights)
+        # A single work day is a departure or a return, not both, as in a week (compute_block_travel_days)
+        travel_days_month = 1 if month_work_days == 1 else max(2 * visits, month_work_days + visits - nights)
+        visit_trips = min(2 * visits, travel_days_month)
 
         # Get rate for this month (use first day of month)
         month_date = date(month_key[0], month_key[1], 1)
-        trip_value = Decimal(2 * visits) * rate_on(month_date, trip=True)
-        commute_days = travel_days_month - 2 * visits
+        trip_value = Decimal(visit_trips) * rate_on(month_date, trip=True)
+        commute_days = travel_days_month - visit_trips
 
         monthly_aggregates[month_key]["travel_days"] = travel_days_month
         monthly_aggregates[month_key]["commute_days"] = commute_days
