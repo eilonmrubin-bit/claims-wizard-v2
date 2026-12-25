@@ -217,6 +217,8 @@ after it a new cycle starts from its first week. The same rule as in monthly lod
 
 ### Step 5b — Placing travel days on dates (no fractions)
 
+Code: `app/modules/travel_layout.py`.
+
 User decision 09.12.2026: a travel day is always a whole day on an actual
 date. It is never split between weeks or between calendar months.
 
@@ -233,6 +235,12 @@ for the break and came back after it, so the work dates before the break and aft
 from its own first date. A break = a day outside the employment before the later of two work dates; the day after a period, on which its last
 night shift is counted, belongs to the part before the break. The result is the same whether
 the lodging was entered in one piece across the break or in two parts. A month that both cover wholly keeps the formula. Code: `split_monthly_lodging` in `modules/travel.py`.
+
+**Weekly lodging in a part of a week (user decision 25.12.2026):** when the lodging period covers only some of the block's
+work dates, the block's formula is not used. The dates inside the period are laid out as below, and only the departures and
+returns that fall inside them are travel days. Dates after the last visit and dates outside the period are ordinary commute days.
+A date that belongs to another weekly lodging period is laid out with that period. Example: lodging 07.01–14.01.2024, five work
+days a week: the week of Sunday 14.01 has 5 travel days (one of the lodging, four commutes), not 2. Code: `layout_cut_block`.
 
 ```python
 def assign_block_travel_days(block_dates, period) -> dict[date, int]:

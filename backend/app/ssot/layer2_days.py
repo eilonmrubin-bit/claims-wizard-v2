@@ -158,6 +158,8 @@ class Week:
     rest_window_start: datetime | None = None
     rest_window_end: datetime | None = None
     rest_window_work_hours: Decimal = Decimal("0")
+    # Saturday rest: the hours worked from havdalah to midnight, rest hours when no notice was given
+    saturday_night_hours: Decimal = Decimal("0")
 
     # Partial week
     is_partial: bool = False

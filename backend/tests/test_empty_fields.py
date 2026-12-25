@@ -38,6 +38,7 @@ DEFAULTS = {
     "salary_tiers.*.day_hours_basis": "יום עבודה מלא לפי החוק (salary-conversion)",
     "salary_tiers.*.absence_deduction": "לא נוכו ימי היעדרות",
     "rest_day": "שבת. ריק נחסם; רק שדה שאינו בקובץ",
+    "rest_hours_notice": "לא נמסרה הודעה ברורה על שעות המנוחה (המשתמש, 25.12.2026)",
     "district": "תל אביב. ריק נחסם; רק שדה שאינו בקובץ",
     "industry": "כללי",
     "filing_date": "תאריך החישוב, עם הערה בתוצאות (limitation)",
@@ -113,7 +114,7 @@ def _construction() -> dict:
     c.update(travel_distance_km=60, travel_daily_fare=20, travel_route="א", is_construction_foreman=True, is_renovation_worker=True, employer_meal_days=2,
              work_sites=[{"place": "חיפה", "start": "2023-07-01", "end": "2023-12-31", "days": 2, "days_unit": "month", "origin": "pickup",
                           "distance_km": 120, "travel_minutes": 90, "estimated": True}],
-             worked_on_holidays=True, holiday_eve_work="regular", district="haifa", rest_day="friday",
+             worked_on_holidays=True, holiday_eve_work="regular", district="haifa", rest_day="friday", rest_hours_notice=True,
              deductions_input={"pension": 500}, right_toggles={"holidays": {"include_monthly": True}},
              seniority_input={"method": "prior_plus_pattern", "prior_months": 50},
              lodging_input={"periods": [{

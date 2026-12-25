@@ -263,7 +263,9 @@ def compute_presentation(
     from .presentation_claim_items import claim_items
     from .presentation_minwage import minimum_wage_rows
     out.minimum_wages = minimum_wage_rows(period_month_records, share.window_start(), share.claimed)
-    out.claim_items = claim_items(input, total_employment, rights_results, period_month_records)
+    ci = out.claim_items = claim_items(input, rights_results, period_month_records)
+    if ci.notice_days is not None and "prior_notice" in ci.amounts:
+        ci.notice_days_places = exact_day_places(ci.notice_days, ci.notice_daily, ci.amounts["prior_notice"])
     from .presentation_screen_ot import overtime_screen
     out.overtime_screen = overtime_screen(shifts or [], period_month_records, effective_periods or [], limitation_results)
     _round_for_print(out)

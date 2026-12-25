@@ -70,6 +70,8 @@ def _parse_alternative(raw: Any):
         hourly_basis="actual_hours" if raw.get("hourly_basis") == "actual_hours" else "legal",
         claim_scope="premium_only" if raw.get("claim_scope") == "premium_only" else "legal",
         monthly_ot_cap=min(cap, Decimal("60")) if cap is not None else None,
+        daily_threshold="nine" if raw.get("daily_threshold") == "nine" else "legal",
+        gardening_general_law=raw.get("gardening_general_law") is True,
     )
 
 
@@ -347,6 +349,7 @@ def read_ssot_input(data: dict[str, Any]) -> SSOTInput:
             for st in data.get("salary_tiers", [])
         ],
         rest_day=RestDay(data.get("rest_day", "saturday")),
+        rest_hours_notice=bool(data.get("rest_hours_notice", False)),
         district=District(data.get("district", "tel_aviv")),
         industry=data.get("industry", "general"),
         filing_date=parse_date(data.get("filing_date") or None),

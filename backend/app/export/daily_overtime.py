@@ -96,7 +96,7 @@ def sheet_overtime_daily(wb, ctx: Ctx, name: str = "שעות נוספות") -> R
         *([OT_YOUTH_LINE] if any(map(is_youth_shift, shown)) else []),
         "אחרי כל חודש מופיע סיכום החודש והסכום לתביעה.",
         *([OT_GLOBAL_LINE] if any_full else []),
-        *overtime_method_notes(ctx.inp, shown),
+        *overtime_method_notes(ctx.inp, shown, ctx.s.get("weeks") or []),
     ], ctx.lim_line("general"))
 
     has_weekly = any(float(s.get("weekly_ot_hours") or 0) for s in shown)

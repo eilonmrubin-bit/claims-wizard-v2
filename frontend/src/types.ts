@@ -325,6 +325,8 @@ export interface SSOTInput {
   work_patterns: WorkPattern[];
   salary_tiers: SalaryTier[];
   rest_day: RestDay;
+  /** The employer gave a clear notice of the weekly rest hours (user, 25.12.2026). Missing = no */
+  rest_hours_notice?: boolean;
   district: District;
   industry: string;
   /** Certified construction foreman (training fund, construction only) */
@@ -375,6 +377,10 @@ export interface AlternativeOptions {
   hourly_basis: HourlyBasis;
   claim_scope: ClaimScope;
   monthly_ot_cap: number | null;
+  /** overtime in a 5-day week: above the law's 8.4 hours a day, or above 9 */
+  daily_threshold: 'legal' | 'nine';
+  /** gardening by the general law, without the agriculture order */
+  gardening_general_law: boolean;
 }
 
 export interface ApiError {
