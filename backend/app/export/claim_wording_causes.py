@@ -11,6 +11,7 @@ import re
 from calendar import monthrange
 
 from .claim_voice import ADVICE, fixed, say
+from .legal_text import legal_text
 
 ENTITLED = fixed("משכך, זכאי התובע", f"משכך, ו{ADVICE}, אני זכאי")
 ENTITLED_ = fixed("משכך זכאי התובע", f"משכך, ו{ADVICE}, אני זכאי")
@@ -76,9 +77,13 @@ UNPAID_WAGES = fixed("כאמור לעיל, הלינה הנתבעת את שכר �
                      "כמפורט לעיל, הנתבעת לא שילמה לי את שכר עבודתי.")
 
 
+UNTIL_18 = "עד שמלאו לתובע 18 שנה"
+
+
 def below_minimum(below: str) -> str:
+    mine = below.replace(UNTIL_18, "עד שמלאו לי 18 שנה")
     return say(f"שכרו של התובע נפל {below} בחודשים המפורטים להלן, ולכן זכאי הוא להשלמת שכרו, כדלהלן:",
-               f"{ADVICE}, נפל שכרי {below} בחודשים המפורטים להלן, ולכן אני זכאי להשלמת שכרי, כדלהלן:")
+               f"{ADVICE}, נפל שכרי {mine} בחודשים המפורטים להלן, ולכן אני זכאי להשלמת שכרי, כדלהלן:")
 
 
 def permit_deduction(span: str, amount: str) -> str:
@@ -178,6 +183,19 @@ def severance_by_law(wage: str) -> str:
                "לקבלת פיצויים בשיעור ",
                f"שכרי החודשי האחרון עמד על {wage} ₪ ברוטו. משכך, ו{ADVICE}, אני זכאי בהתאם לחוק פיצויי פיטורים "
                "לקבלת פיצויי פיטורים מלאים בשיעור ")
+
+
+def wage_cut(cuts: list[tuple[str, str]]) -> str:
+    """Severance by the law after a reduction of the wage (severance SKILL §Last Salary, 25.12.2026).
+    cuts: (the last day of the wage before the reduction, that wage)."""
+    many = len(cuts) > 1
+    spans = " ו-".join(f"{wage} ₪ עד יום {day}" for day, wage in cuts)
+    regs = legal_text().names["law.severance_regs"]
+    what = "ההפחתות" if many else "ההפחתה"
+    return say(f"שכרו של התובע הופחת במהלך עבודתו. בהתאם לתקנה 8 ל{regs}, התקופה שלפני {what} מחושבת לפי שכרו "
+               f"ערב {'כל הפחתה' if many else 'ההפחתה'}: {spans}.",
+               f"שכרי הופחת במהלך עבודתי. {ADVICE}, התקופה שלפני {what} מחושבת לפי שכרי "
+               f"ערב {'כל הפחתה' if many else 'ההפחתה'}: {spans}.")
 
 
 IN_THE_ALTERNATIVE = "לחילופין"

@@ -350,7 +350,9 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
 
     # --- termination ---
     termination = None if a.get("still_working") is True else END_REASONS.get(a.get("end_reason"))
-    if a.get("still_working") is not True and not termination:
+    if a.get("still_working") is True:
+        flag("הלקוח מסר שהוא עדיין עובד אצל הנתבע. סיבת הסיום נשארה ריקה, ויש לבחור אותה לפני החישוב.")
+    elif not termination:
         flag("לא ידוע איך הסתיימה העבודה.")
     lodging: dict[str, Any] | None = None
     claim: dict[str, Any] = {
@@ -478,6 +480,9 @@ def questionnaire_case(content: str, file: str) -> dict[str, Any]:
     data = read_questionnaire(content)
     from .questionnaire_sync import snapshot
     built = build_input(data)
+    # An unanswered reason opens as "fired" (user, 22.12.2026); of who still works there it stays empty
+    if not built["termination_reason"] and (data.get("a") or {}).get("still_working") is not True:
+        built["termination_reason"] = "fired"
     snap = snapshot(data, file)
     snap["imported_at"] = date.today().isoformat()
     built["intake"]["questionnaire"] = snap

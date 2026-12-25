@@ -265,7 +265,9 @@ export interface SeveranceResult {
   last_salary_info: {
     last_salary: number;
     method: string;
-    salary_changed_in_last_year: boolean;
+    wage_rose?: boolean;
+    /** [0] = the last wage; then going back: the eve of each reduction, the wages of an earlier employment */
+    pmrs_used?: { month: [number, number]; salary_monthly: number; period_end?: string | null; before_reduction?: boolean }[];
   };
   full_severance: SeveranceSectionData;
   required_contributions: SeveranceSectionData;

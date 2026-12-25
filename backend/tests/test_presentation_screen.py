@@ -78,15 +78,13 @@ def test_tier_hours_after_limitation_by_the_month_fraction():
     """Moved from the screen (overtime/tierLimitation.test.ts): months before the window are dropped,
     the month cut by it scaled by the limitation's fraction."""
     from app.modules.presentation_screen_ot import overtime_screen
-    from app.ssot import LimitationResults, LimitationWindow, PartialMonth, RightLimitationResult
+    from app.ssot import LimitationResults, LimitationWindow, MonthFraction
     shifts = [_shift("2017-10-10", 2, 20), _shift("2017-11-20", 2, 20), _shift("2017-12-05", 2, 20)]
     none = overtime_screen(shifts, [], [], LimitationResults())
     [row] = none.total.tiers
     assert (row.hours, row.amount, row.hours_after, row.amount_after) == (6, 60, 6, 60)
     lim = LimitationResults(windows=[LimitationWindow(type_id="general", effective_window_start=date(2017, 11, 23))],
-                            per_right={"overtime": RightLimitationResult(partial_months=[
-                                PartialMonth(month=(2017, 11), full_amount=Decimal(20), fraction=Decimal("0.25"),
-                                             claimable_amount=Decimal(5))])})
+                            month_fractions={"general": [MonthFraction(month=(2017, 11), fraction=Decimal("0.25"))]})
     cut = overtime_screen(shifts, [], [], lim)
     [row] = cut.total.tiers
     assert row.hours == 6 and row.amount == 60

@@ -42,6 +42,12 @@ def _get_pattern_for_date(
     return None
 
 
+def in_patterns(sunday: date, work_patterns: list[WorkPattern]) -> bool:
+    """A day of the week is inside a pattern. A week of a break in the employment is not, and it is
+    neither a five-day nor a six-day week."""
+    return any(_get_pattern_for_date(sunday + timedelta(days=k), work_patterns) for k in range(7))
+
+
 def _week_work_days(sunday: date, work_patterns: list[WorkPattern]) -> int:
     """Distinct work days in the calendar week (Sunday-Saturday): each day by the pattern active on
     it, so a week in which the pattern changes is not the union of both. A day outside every
@@ -68,6 +74,22 @@ def _week_work_days(sunday: date, work_patterns: list[WorkPattern]) -> int:
     return len(indices)
 
 
+def week_types(year_start: date, year_end: date, work_patterns: list[WorkPattern]) -> list[tuple[date, str]]:
+    """(Sunday, "six_day" / "five_day") of the year part's weeks in which the worker was employed.
+    A week cut by the start, a break or the end of the employment goes by most of the year's whole
+    weeks (user decision 25.12.2026, "רובו ככולו"); as many of each = a six-day week."""
+    sunday = year_start + timedelta(days=(6 - year_start.weekday()) % 7)
+    weeks: list[tuple[date, str, bool]] = []
+    while sunday <= year_end:
+        if in_patterns(sunday, work_patterns):
+            whole = all(_get_pattern_for_date(sunday + timedelta(days=k), work_patterns) for k in range(7))
+            weeks.append((sunday, "six_day" if _week_work_days(sunday, work_patterns) > 5 else "five_day", whole))
+        sunday += timedelta(days=7)
+    kinds = [kind for _, kind, whole in weeks if whole]
+    usual = ("six_day" if 2 * kinds.count("six_day") >= len(kinds) else "five_day") if kinds else None
+    return [(day, kind if whole or usual is None else usual) for day, kind, whole in weeks]
+
+
 def _five_day_share(year_start: date, year_end: date, work_patterns: list[WorkPattern]) -> Decimal:
     """Share of the year part's weeks with exactly 5 work days (§Partial Year, five-day week).
     Only weeks wholly inside the patterns count: a cut week at the edge of the employment is not
@@ -77,7 +99,8 @@ def _five_day_share(year_start: date, year_end: date, work_patterns: list[WorkPa
     while sunday <= year_end:
         days = [sunday + timedelta(days=k) for k in range(7)]
         n = _week_work_days(sunday, work_patterns)
-        touched.append(n)
+        if in_patterns(sunday, work_patterns):
+            touched.append(n)
         if days[0] >= year_start and days[6] <= year_end and all(
                 _get_pattern_for_date(x, work_patterns) for x in days):
             whole.append(n)

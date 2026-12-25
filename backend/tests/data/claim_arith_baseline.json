@@ -292,9 +292,9 @@
   "sheet_recreation": 13,
   "sheet_salary_completion": 6,
   "sheet_seniority_bonus": 10,
-  "sheet_severance": 6,
+  "sheet_severance": 7,
   "sheet_severance.limited": 2,
-  "sheet_training_fund": 5,
+  "sheet_training_fund": 4,
   "sheet_travel": 10
  },
  "rights_ceiling.py": {},

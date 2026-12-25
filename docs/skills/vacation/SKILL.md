@@ -96,6 +96,8 @@ Work days per week determine week type (user decision 10.12.2026, same rule as h
 
 Not "includes Friday": the rest day can be Friday or Sunday (a Sat–Thu worker works 6 days without Friday; a Mon–Fri worker works 5 days with Friday). Weekly patterns: the pattern's work days; cyclic/statistical patterns: the days actually worked that week. A week belongs to year Y when its Sunday falls in Y.
 
+**Break weeks and cut weeks** (user decision 25.12.2026, "רובו ככולו"): a week wholly inside a break in the employment is not counted at all. A week cut by the start, a break or the end of the employment goes by most of the year's whole weeks (as many of each = 6-day); a year without a whole week: by the week's own work days. Whole weeks keep their own type, so a real change of pattern still splits the year.
+
 When patterns change mid-year, count weeks:
 ```
 weeks_6day = count of weeks in year Y where the active pattern is 6-day

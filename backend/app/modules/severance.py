@@ -24,7 +24,6 @@ from app.ssot import (
     Section14Status,
     SeveranceLimitationType,
     SeveranceData,
-    LastSalaryInfo,
     SeveranceMonthlyDetail,
     SeverancePeriodSummary,
     FullSeveranceData,
@@ -43,7 +42,7 @@ from app.ssot import (
 
 
 from .severance_salary import (
-    _compute_partial_fraction, _determine_last_salary,
+    _compute_partial_fraction, determining_wages,
 )
 
 
@@ -251,21 +250,11 @@ def compute_severance(
     # Share of each PMR in its month (several PMRs when something changes mid-month)
     pmr_weights = compute_pmr_weights(period_month_records, month_aggregates)
 
-    # Determine last salary, per continuous employment
-    last_salary_by_group: dict[int, LastSalaryInfo] = {}
-    for g in sorted(eligible_groups):
-        g_eps = [ep for ep in effective_periods if ep_group[ep.id] == g]
-        g_ids = {ep.id for ep in g_eps}
-        g_pmrs = [p for p in period_month_records if p.effective_period_id in g_ids]
-        if g_pmrs:
-            last_salary_by_group[g] = _determine_last_salary(g_pmrs, g_eps, pmr_weights)
-    # The result shows the last salary of the latest period; each month's salary_used shows its own
-    last_salary_info = last_salary_by_group[max(last_salary_by_group)] if last_salary_by_group else LastSalaryInfo()
-    result.last_salary_info = last_salary_info
+    # The determining wage of each month, set per continuous employment
+    result.last_salary_info, salary_used = determining_wages(period_month_records, effective_periods, ep_group)
 
     def last_salary_of(pmr: PeriodMonthRecord) -> Decimal:
-        info = last_salary_by_group.get(ep_group.get(pmr.effective_period_id, 0))
-        return info.last_salary if info else last_salary_info.last_salary
+        return salary_used.get((pmr.effective_period_id, pmr.month), Decimal("0"))
 
     # Build month_aggregate lookup
     ma_lookup = {ma.month: ma for ma in month_aggregates}
@@ -288,7 +277,7 @@ def compute_severance(
             month, effective_periods, pmr.effective_period_id
         )
 
-        # month_full_base = last_salary × severance_rate × job_scope
+        # month_full_base = salary_used × severance_rate × job_scope
         # (job_scope already reflects partial months naturally)
         amount = (
             last_salary_of(pmr) * config.severance_rate * job_scope
@@ -347,6 +336,13 @@ def compute_severance(
     req_monthly_details = []
     req_period_subtotals: dict[str, list[SeveranceMonthlyDetail]] = {}
 
+    # the ceiling applies to the whole month, as in the pension (pension/SKILL.md §Wage Ceiling): in a
+    # month with two wages, both records together
+    month_wage: dict = {}
+    for pmr in period_month_records:
+        month_wage[pmr.month] = (month_wage.get(pmr.month, Decimal("0"))
+                                 + pmr.salary_monthly * pmr_weights[(pmr.effective_period_id, pmr.month)])
+
     for pmr in period_month_records:
         month = pmr.month
         ma = ma_lookup.get(month)
@@ -361,7 +357,7 @@ def compute_severance(
         # Note: uses actual salary_monthly, NOT last_salary
         # (job_scope already reflects partial months naturally)
         insured = pmr.salary_monthly * job_scope
-        cap = eligibility.cap(month, insured) if eligibility is not None else None
+        cap = eligibility.cap(month, month_wage[month] * job_scope) if eligibility is not None else None
         if cap:
             insured = cap.ceiling * cap.share  # general pension order: up to the average wage
         amount = insured * config.contribution_rate * pmr_weights[(pmr.effective_period_id, month)]

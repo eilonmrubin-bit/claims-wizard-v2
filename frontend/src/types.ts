@@ -305,7 +305,7 @@ export interface SSOTInput {
   /** Certified construction foreman (training fund, construction only) */
   is_construction_foreman?: boolean;
   is_cleaning_supervisor?: boolean;
-  filing_date?: string;
+  filing_date?: string | null;
   /** Worked on holidays that fell on pattern work days (default false since 12.12.2026) */
   worked_on_holidays?: boolean;
   /** The holidays he worked, one by one (user, 24.12.2026). Missing = all or none, by worked_on_holidays */
@@ -314,7 +314,7 @@ export interface SSOTInput {
   worked_holiday_exceptions?: HolidayWorkException[];
   /** Work on a holiday eve: as on the eve of the rest day (default), as the pattern, or not worked */
   holiday_eve_work?: HolidayEveWork;
-  termination_reason?: TerminationReason;
+  termination_reason?: TerminationReason | null;
   seniority_input: SeniorityInput;
   right_toggles: Record<string, Record<string, boolean>>;
   deductions_input: Record<string, string>;

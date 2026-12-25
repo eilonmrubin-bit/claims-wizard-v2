@@ -129,7 +129,7 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
           >
             <DateInput
               value={formData.filing_date || ''}
-              onChange={(v) => updateField('filing_date', v || undefined)}
+              onChange={(v) => updateField('filing_date', v || null)}
               style={{ width: '100%' }}
             />
           </Field>
@@ -139,7 +139,8 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
         <Col span={6}>
           <Field label={<HelpLabel text="סיבת סיום העסקה" help={fieldHelp.terminationReason} />} required>
             <Select
-              value={formData.termination_reason}
+              value={formData.termination_reason ?? undefined}
+              placeholder="יש לבחור"
               onChange={(v: TerminationReason) => updateField('termination_reason', v)}
               style={{ width: '100%' }}
             >

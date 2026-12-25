@@ -194,7 +194,7 @@ The general pension order's waiting period (pension/SKILL.md §Waiting Period, o
 A break of more than 6 months between employment periods resets seniority at this employer (seniority/SKILL.md §Break Between Employment Periods). Each continuous employment is then a severance period of its own, and all of them are claimed together in the same claim:
 - **Minimum period** (`min_months`) is checked per continuous employment (its employed days ÷ 30). A period that does not reach it gets no statutory severance.
 - **A short period among longer ones (user decision 24.12.2026; replaces "left out entirely"):** where `min_months = 12`, the pension order's severance contributions are still claimed for it, by the rule of 20.12.2026 for a single short employment (§Eligibility). On resignation / other stop the short period simply joins the required contributions. When statutory severance is claimed (paths A, B) they are added to the claim as `short_period_contributions`: required contributions of the short periods only (own salaries; the waiting period is counted once, from the first day at the employer, pension/SKILL.md §Several employment periods), general limitation month by month, no הלנה (contributions are not פיצויי פיטורים), and no "§1 of the law" in their sentence. The pleading "in the alternative" (contributions for the whole employment) includes them too. Sources: Severance Pay Law §2(9); pension order 2011 §§6(ה), 7; ע"ע 3393-02-17 גב.
-- **Last salary** is determined per continuous employment, from its own last 12 months. Each month's `salary_used` is the last salary of its period; `last_salary_info` shows the latest period.
+- **Last salary** is determined per continuous employment, from its own months. Each month's `salary_used` is the last salary of its period; `last_salary_info` shows the latest period.
 - Required contributions, cleaning additions, Section 14 comparison and the path are computed over all the periods that are claimed, as before.
 - A break of up to 6 months does not split: one period, one last salary.
 
@@ -206,39 +206,31 @@ These two values are always computed, regardless of path. The path determines ho
 
 #### Last Salary Determination
 
-"Last salary" (`last_salary`) = monthly salary used as base for the **entire** full severance calculation.
+**User decision 25.12.2026 (replaces the average of the last 12 months, used until 0.23.0 whenever the wage changed in the last year):** the determining wage is the worker's **last wage, for the whole employment**.
+
+**Sources:** תקנות פיצויי פיטורים (חישוב הפיצויים והתפטרות שרואים אותה כפיטורים), התשכ"ד-1964, regs 2, 4(1) (שכרו האחרון של העובד), 7 (part time), 8 (reduction) and 9 (piecework); read in full, 25.12.2026. ע"ע (ארצי) 42463-09-11 גולן נ' נגריית שירן (18.3.2013): the wage rose from 10,000 ₪ to 22,022 ₪ in the last months, and the last wage was applied to the whole employment.
 
 **Rule:**
-0. **One data point per calendar month** (user decision 10.12.2026): a month split by a mid-month change of salary or pattern holds several PMRs, but each part counts proportionally: the month's salary = Σ `salary_monthly × pmr_weight` (`app/utils/pmr_weights.py`). It is a full month if employment covers all of it.
-1. From the last 12 months, filter to **full months only** (`partial_fraction == 1.0`).
-2. If no full months exist → fall back to all months in the last 12 months (full and partial alike).
-3. Salary did NOT change across the filtered set → `salary_monthly` from the **last full month** in the filtered set.
-4. Salary DID change across the filtered set → simple average of `salary_monthly` across the filtered set.
+1. **Last wage** = `salary_monthly` of the last PMR of the continuous employment (by month, then by the start of its effective period). A raise in the last months, in the middle of a month or in a partial last month counts in full: `salary_monthly` is a full-time monthly value, so a partial month does not lower it.
+2. **Rise** (also of the minimum wage or of an industry minimum): the last wage applies to every month, also before the rise.
+3. **Reduction (reg 8):** when the wage was reduced and the last wage is lower as a result, the months **before** the reduction use the wage on its eve; the months after it use the last wage. A reduction that a later rise made up for (last wage ≥ the wage before it) changes nothing.
+4. **What counts as a reduction:** the full-time monthly value fell (to the agora) **and** the wage as entered fell: a lower amount of the same type (hourly / daily / per shift / monthly) and net/gross, or a different type or net/gross. So these are NOT reductions: another gross-up of the same net wage (tax brackets by year), another pattern with the same daily wage, and a monthly wage reduced only in proportion to the job scope (reg 7: the part-time months are handled by `job_scope`).
+5. **Average of 12 months: only for piecework / commission (reg 9).** The app has no such salary type, so no average is ever computed.
 
-**"Last 12 months"** = 12 calendar months ending with last month of employment.
-**"Full month"** = `partial_fraction == 1.0` (worker was employed for the entire calendar month). A month is partial only if employment started or ended mid-month (or a break falls in it); a mid-month change of salary or pattern does NOT make it partial.
-**"Salary changed"** = any difference (to the agora) in the monthly salaries of the filtered set.
-
-**Multiple PMRs in same month** = one data point, weighted by the PMRs' share of the month (user decision 10.12.2026).
+**Not detected (needs the user's judgement):** a temporary change of wage (reg 6) and a temporary reduction by collective agreement (§13א) are ignored by law. The app cannot know that a change is temporary: the user enters the regular wage for those months.
 
 ```
-function determine_last_salary(period_month_records):
-  all_pmrs = sorted by month descending
-  last_month = all_pmrs[0].month
-  twelve_months_ago = last_month - 11 months
-
-  recent_pmrs = filter(pmr.month >= twelve_months_ago)
-
-  full_pmrs = filter(pmr.partial_fraction == 1.0 for pmr in recent_pmrs)
-  working_pmrs = full_pmrs if len(full_pmrs) > 0 else recent_pmrs
-
-  salary_values = unique(month_salary(m) for m in working_months)   // change detection only
-  last_full_pmr = working_pmrs sorted by month descending [0]
-
-  if len(salary_values) == 1:
-    return { last_salary: last_full_pmr.salary_monthly, method: "last_full_pmr", salary_changed: false }
-  else:
-    return { last_salary: avg(month_salary(m) for m in working_months), method: "avg_12_months", salary_changed: true }   // average of the MONTHS, not of the distinct values
+function determine_last_salary(period_month_records):      // one continuous employment
+  pmrs = those with salary_monthly > 0, sorted by (month, start of effective period)
+  ref = pmrs[-1]
+  used = [ref]
+  for pmr in reversed(pmrs):
+    if is_reduction(from=pmr, to=ref):                      // rule 4
+      ref = pmr; used.append(ref)
+    salary_used[pmr] = ref.salary_monthly
+  return { last_salary: pmrs[-1].salary_monthly,
+           method: "last_salary" if len(used) == 1 else "before_reduction",
+           pmrs_used: used }                                // the last wage, then the eve of each reduction going back
 ```
 
 #### Base Component
@@ -246,10 +238,10 @@ function determine_last_salary(period_month_records):
 Per calendar month of employment:
 
 ```
-month_full_base = last_salary × severance_rate × month_job_scope
+month_full_base = salary_used × severance_rate × month_job_scope
 ```
 
-- `last_salary` = from above (one value)
+- `salary_used` = the last wage; before a reduction, the wage on its eve (from above)
 - `severance_rate` = always 0.08333
 - `month_job_scope` = `SSOT.month_aggregates[month].job_scope`
 - No `partial_fraction` — job_scope already reflects partial months naturally (fewer hours worked = lower scope).
@@ -431,11 +423,14 @@ SeveranceData {
   // ═══ Last Salary ═══
   last_salary_info: {
     last_salary: decimal
-    method: "last_full_pmr" | "avg_12_months"
-    salary_changed_in_last_year: boolean
-    pmrs_used: List<{
+    method: "last_salary" | "before_reduction"   // before_reduction: some months use the wage on the eve of a reduction
+    wage_rose: boolean                            // some month was paid less than its determining wage
+    pmrs_used: List<{                             // [0] = the last wage; then going back: the eve of each reduction, and the wages of each earlier employment (break > 6 months)
       month: (integer, integer)
       salary_monthly: decimal
+      effective_period_id: string
+      period_end: date                            // the last day of that wage's effective period
+      before_reduction: boolean                   // the wage on the eve of a reduction
     }>
   }
 
@@ -454,7 +449,7 @@ SeveranceData {
       total_calendar_days: integer      // display only — not used in calculation
       partial_fraction: decimal         // display only — not used in calculation (job_scope absorbs this)
       job_scope: decimal
-      salary_used: decimal              // last_salary (same every month)
+      salary_used: decimal              // the last wage; before a reduction, the wage on its eve
       amount: decimal
     }>
 
@@ -661,8 +656,9 @@ function compute_severance(ssot, settings):
   full_base_monthly = []
   for wm in work_months:
     job_scope = ssot.month_aggregates[wm.month].job_scope
-    amount = last_salary × config.severance_rate × job_scope × pmr_weight
-    full_base_monthly.append({ ..., salary_used: last_salary, amount })
+    salary_used = last_salary_info.salary_used[wm]          // last_salary, or the wage on the eve of a reduction
+    amount = salary_used × config.severance_rate × job_scope × pmr_weight
+    full_base_monthly.append({ ..., salary_used, amount })
   full_base_total = sum(amounts)
 
   // B. Required contributions
@@ -770,9 +766,9 @@ function compute_ot_addition(ssot, work_months, rate):
 
 1. **Employment shorter than minimum period.** Not eligible. Return early (12-month gate: contributions only, see §Waiting Period for Required Contributions). Note: construction and cleaning have min_months=0, so this only applies to general (12) and agriculture (6).
 
-2. **Salary changed in last year.** Simple average of salary_monthly across **full months** in last 12 months. Not weighted by days. Partial months (partial_fraction < 1.0) excluded from the average. If all months are partial → fall back to using all months.
+2. **Wage changed.** The last wage for the whole employment; after a reduction, §Last Salary Determination rule 3. Never an average.
 
-3. **Multiple PMRs in same month.** One data point: the PMRs' salaries weighted by their share of the month (user decision 10.12.2026). The month is not partial because of the split.
+3. **Multiple PMRs in same month.** The last PMR gives the last wage; the two parts of the month are never averaged.
 
 4. **Gap in employment.** Gap months excluded. `get_work_months` only includes months with effective_period coverage.
 
@@ -805,13 +801,13 @@ function compute_ot_addition(ssot, work_months, rate):
 3. **DO NOT** deduct actual deposits in Path A. Fund belongs to worker separately.
 4. **DO NOT** apply limitation to Paths A/B (fired/resigned_as_fired).
 5. **DO NOT** use last_salary in required contributions calc. Each month uses its own salary_monthly.
-6. **DO NOT** include partial months (partial_fraction < 1.0) in the last salary average, unless all months in the last 12 are partial (fallback).
-7. **DO NOT** use the last PMR unconditionally as the "no change" result — use the last **full** PMR (or last overall if fallback).
+6. **DO NOT** average the wage over months, whatever changed in it (user decision 25.12.2026).
+7. **DO NOT** treat a lower gross of the same net wage, or a new pattern with the same wage, as a reduction.
 6. **DO NOT** apply partial_fraction to OT addition. OT already reflects actual shifts.
 7. **DO NOT** skip Section 14 comparison. It determines the path.
 8. **DO NOT** treat Section 14 as user input. It is computed automatically.
 9. **DO NOT** forget cleaning additions are identical in both full_severance and required_contributions.
-10. **DO NOT** compute severance without termination_reason. Required input. The form shows it filled in advance with "fired" (new client, questionnaire without an answer) and it can be changed but not emptied (user, 22.12.2026).
+10. **DO NOT** compute severance without termination_reason. Required input. The form shows it filled in advance with "fired" (new client, questionnaire without an answer) and it can be changed but not emptied (user, 22.12.2026). Exception: a questionnaire client who **still works** at the defendant opens with an empty reason, and the lawyer chooses it before the calculation (user, 25.12.2026).
 
 ---
 
@@ -923,25 +919,35 @@ Expected:
   net = 1,818.76
 ```
 
-### Fixture 6: Salary changed in last year
+### Fixture 6: Wage rose in the last year
 
 ```
 Input:
   termination_reason: "fired"
   industry: "general"
   employment: 2022-01-01 to 2024-06-30 (30 months)
-  salary: 8,000 (months 1–18), 10,000 (months 19–30)
+  salary: 8,000 (months 1–24), 10,000 (months 25–30)
   job_scope: 1.0
   actual_deposits: 20,000
 
 Expected:
-  last 12 months: 2023-07 to 2024-06
-  salary_monthly: 8,000 × 6 + 10,000 × 6
-  last_salary = avg = 9,000
-  full_severance = 9,000 × 0.08333 × 30 = 22,499.10
-  required = (8,000 × 0.06 × 18) + (10,000 × 0.06 × 12) = 8,640 + 7,200 = 15,840
-  actual (20,000) >= required (15,840) → PATH A
-  claim = 22,499.10 − 15,840 = 6,659.10
+  last_salary = 10,000, method: "last_salary"
+  full_severance = 10,000 × 0.08333 × 30 = 24,999.00
+  required = (8,000 × 0.06 × 24) + (10,000 × 0.06 × 6) = 11,520 + 3,600 = 15,120
+  actual (20,000) >= required (15,120) → PATH A
+  claim = 24,999.00 − 15,120 = 9,879.00
+```
+
+### Fixture 6b: Wage reduced (reg 8)
+
+```
+Input: as Fixture 6, but salary: 10,000 (months 1–24), 8,000 (months 25–30), actual_deposits: 0
+
+Expected:
+  last_salary = 8,000, method: "before_reduction"
+  months 1–24: salary_used = 10,000; months 25–30: 8,000
+  full_severance = (24 × 10,000 + 6 × 8,000) × 0.08333 = 23,999.04
+  months 25–30 at 8,000 and then 10,500 for a last month: no reduction left, 10,500 for all months
 ```
 
 ### Fixture 7: Less than a year — contributions only (user decision 20.12.2026)
@@ -960,71 +966,21 @@ Expected:
   employment 2024-01-01 to 2024-05-31, not insured: eligible: false (all inside the waiting period)
 ```
 
-### Fixture 9: Partial month excluded from last salary average
-
-```
-Input:
-  termination_reason: "fired"
-  industry: "general"
-  employment: 2023-01-15 to 2024-06-30
-  salary: 8,000 (Jan 2023–Jun 2023), 10,000 (Jul 2023–Jun 2024)
-  job_scope: 1.0
-  actual_deposits: 20,000
-
-Last 12 months: 2023-07 to 2024-06
-  2024-06: partial (ends 30 Jun = last day, but starts 01 Jun → full)
-  2023-07: full, salary 10,000
-  ... all months 2023-07 to 2024-05: full, salary 10,000
-  2024-06: full, salary 10,000
-  → all full months have salary 10,000 → no change
-  last_salary = 10,000, method: "last_full_pmr"
-
-Note: 2023-01 is partial (starts 15 Jan) but is outside the last-12-months window anyway.
-```
-
-### Fixture 10: Partial first month excluded from last salary average
+### Fixture 9: Rise in a partial last month
 
 ```
 Input:
   termination_reason: "fired"
   industry: "general"
   employment: 2023-06-15 to 2024-06-14
-  salary: 8,000 throughout
+  salary: 8,000 until 2024-05-31, 9,000 from 2024-06-01
   job_scope: 1.0
-  actual_deposits: 5,000
-
-Last 12 months: 2023-06 to 2024-06
-  2023-06: partial (starts 15 Jun) → excluded
-  2024-06: partial (ends 14 Jun) → excluded
-  2023-07 to 2024-05: 11 full months, salary 8,000
-
-  full_pmrs exist → use them
-  salary_values = {8,000} → no change
-  last_salary = 8,000 from last full month (2024-05)
 
 Expected:
-  last_salary = 8,000, method: "last_full_pmr"
+  last_salary = 9,000 (the partial last month counts), method: "last_salary"
 ```
 
-### Fixture 11: All months partial — fallback to all
-
-```
-Input:
-  termination_reason: "fired"
-  industry: "construction"
-  employment: 2024-01-15 to 2024-02-14
-  salary: 10,000
-  job_scope: 1.0
-  actual_deposits: 1,500
-
-Last 12 months: 2024-01 to 2024-02
-  2024-01: partial (starts 15 Jan)
-  2024-02: partial (ends 14 Feb)
-
-  full_pmrs = [] → fallback to recent_pmrs (all)
-  salary_values = {10,000} → no change
-  last_salary = 10,000 from all_pmrs[0] (2024-02, partial), method: "last_full_pmr"
-```
+### Fixture 11: All months partial
 
 ```
 Input:
