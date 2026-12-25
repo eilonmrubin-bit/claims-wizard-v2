@@ -785,4 +785,38 @@ REGRESSION_CASES: list[dict] = [
                     ("2022-01-01", "2024-06-30", 7500, "monthly")], name="last wage, a break of seven months"),
      "employment_periods": [{"id": "ep0", "start": "2018-01-01", "end": "2021-05-31"},
                             {"id": "ep1", "start": "2022-01-01", "end": "2024-06-30"}]},
+    # 25.12.2026, the edge bank (edge_bank.py). A training fund deposit was taken off twice in the Excel,
+    # so the file was refused. Neighbours: every industry with a fund
+    *({**_period_case("2021-01-01", "2022-12-31", industry=ind, wage=10000, birth_year=1985, name=f"training fund deposit, {ind}"),
+       "seniority_input": {"method": "prior_plus_pattern", "prior_months": 40},
+       "right_toggles": {"training_fund": {"enabled": True}}, "deductions_input": {"training_fund": 500}}
+      for ind in ("construction", "cleaning", "agriculture", "gardening")),
+    # a short employment before a long break, its severance contributions partly or wholly time-barred:
+    # the Excel's total was the full sum. Neighbours: a woman, construction (its own rate)
+    *({**_period_case(a, d, wage=10000, birth_year=1985, filing_date=filed, name=f"short employment barred, {name}", **kw),
+       "employment_periods": [{"id": "ep0", "start": a, "end": b}, {"id": "ep1", "start": c, "end": d}]}
+      for name, a, b, c, d, filed, kw in (
+          ("partly", "2018-09-01", "2019-07-31", "2020-03-01", "2022-02-28", "2026-12-01", {}),
+          ("partly, a woman", "2018-09-01", "2019-07-31", "2020-03-01", "2022-02-28", "2026-12-01", {"gender": "female"}),
+          ("partly, construction", "2018-09-01", "2019-07-31", "2020-03-01", "2022-02-28", "2026-12-01", {"industry": "construction"}),
+          ("wholly", "2021-01-01", "2021-09-30", "2022-05-01", "2024-04-30", "2029-06-10", {}))),
+    # yearly additions, a year of a monthly wage beside a year paid by work days: the claim's own check
+    # left out the first kind of line and refused a right claim. Neighbours: the order, the industries
+    *({**_period_case("2021-03-01", "2024-06-30", industry=ind, birth_year=1985, name=f"additions by month and by day, {ind}, {x[2]} first"),
+       "salary_tiers": [{"id": f"st{i}", "start": s, "end": e, "amount": amount, "type": kind, "net_or_gross": "gross"}
+                        for i, (s, e, amount, kind) in enumerate((("2021-03-01", "2022-08-15", *x[1:3]), ("2022-08-16", "2024-06-30", *x[3:5])))]}
+      for ind in ("agriculture", "gardening")
+      for x in ((0, "7000", "monthly", "45", "hourly"), (0, "400", "daily", "7500", "monthly"))),
+    # a woman: who resigned as dismissed ("ממנה כי ימשיך"), whose net wage is grossed up, who was paid for
+    # a part of the overtime of a global daily wage ("לא קיבל כל תשלום" beside a payment)
+    _long_day_case("2021-02-10", "2024-05-20", gender="female", birth_year=1985, termination_reason="resigned_as_fired",
+                   name="a woman who resigned as dismissed", claim_document={
+                       "plaintiff_gender": "female", "defendant_gender": "female", "resignation_reason": "wage_withholding"}),
+    *({**_period_case("2021-06-01", "2024-08-31", gender=gender, birth_year=1985, name=f"global daily wage, overtime paid in part, {gender}"),
+       "work_patterns": [{"id": "wp0", "start": "2021-06-01", "end": "2024-08-31", "pattern_type": "weekly_simple",
+                          "work_days": [0, 1, 2, 3, 4, 5], "default_breaks": [],
+                          "default_shifts": [{"start_time": "07:00:00", "end_time": "17:00:00"}]}],
+       "salary_tiers": [{"id": "st0", "start": "2021-06-01", "end": "2024-08-31", "amount": "450", "type": "daily",
+                         "net_or_gross": "gross", "is_global": True}],
+       "deductions_input": {"overtime": 3000}} for gender in ("male", "female")),
 ]

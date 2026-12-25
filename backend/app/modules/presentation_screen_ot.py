@@ -9,7 +9,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from ..ssot import LimitationResults, OtHours, OtPeriod, OtTier, OvertimeScreen
-from .presentation_screen import _general_start, month_status
+from .presentation_screen import _general_start, month_fractions, month_status
 
 ZERO = Decimal(0)
 ORDER = [(0, False), (1, False), (2, False), (0, True), (1, True), (2, True)]
@@ -66,8 +66,7 @@ def overtime_screen(shifts: list, pmrs: list, effective_periods: list, lim: Limi
     if not shifts:
         return out
     ws = _general_start(lim)
-    pr = lim.per_right.get("overtime")
-    fractions = {tuple(pm.month): pm.fraction for pm in (pr.partial_months or [])} if pr else {}
+    fractions = month_fractions(lim)
 
     def share(sh) -> Decimal:
         m = sh.month

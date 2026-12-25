@@ -74,6 +74,9 @@ APPENDIX_RE = re.compile(r'^מצ"ב העתק תחשיב מתאים מסומן ב
 HEADS_AFTER_UNLETTERED = {"תוספת ותק:", "מענק שנתי:", "דמי כלכלה:", "תוספת משפחה:", 'אש"ל:',
                           "השלמה לשכר מינימום:", "דמי נסיעות:"}
 SUMMARY_START = "סך חובות"
+# a year's amount with no multiplication to show ("2023: 962.48 ₪": a yearly grant in the months of a
+# monthly wage), beside the lines that do show one
+YEAR_AMOUNT_RE = re.compile(r"^\d{4}:\s*(" + NUM + r")\s*₪[;.]?$")
 
 
 def calc_result(line: str) -> float | None:
@@ -138,7 +141,7 @@ def calc_runs(body: list[Para]) -> list[list[Para]]:
     runs: list[list[Para]] = []
     cur: list[Para] = []
     for i, p in body:
-        is_calc = calc_result(normalize(p)) is not None and "₪" in p.split("=")[-1]
+        is_calc = (calc_result(normalize(p)) is not None and "₪" in p.split("=")[-1]) or YEAR_AMOUNT_RE.match(p)
         if is_calc or (cur and (TOTAL_RE.match(p) or DEDUCT_RE.match(p))):
             cur.append((i, p))
         elif cur:
@@ -161,13 +164,14 @@ def run_sums(run: list[Para]) -> tuple[float, float | None, float, list[Finding]
             tv = _value(m_t.group(1))
             if first_total is None:
                 first_lines, first_total = acc, tv
-            elif abs(acc - tv) > 0.006 * max(1, n):
+            elif abs(acc - tv) > max(0.011, 0.006 * n):  # the total before and the rest are each rounded
                 problems.append(Finding(i, "total", f'לאחר הניכוי השורות מגיעות ל-{acc:,.2f} ₪, וה"סה"כ" אומר {tv:,.2f} ₪', p))
             acc, n = tv, 0
         elif m_d:
             acc -= _value(m_d.group(1))
         else:
-            acc += calc_result(normalize(p)) or 0
+            year = YEAR_AMOUNT_RE.match(p)
+            acc += _value(year.group(1)) if year else calc_result(normalize(p)) or 0
             n += 1
     if first_total is None:
         first_lines = acc
