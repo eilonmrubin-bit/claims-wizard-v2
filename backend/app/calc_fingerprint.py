@@ -42,6 +42,8 @@ _NOT_CALC = {
     "matters.py",
     "preferences.py",
     "updates.py",
+    "update_crypto.py",
+    "_update_key.py",
     "backup_removal.py",
     "winpaths.py",
 }
