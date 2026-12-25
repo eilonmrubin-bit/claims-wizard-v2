@@ -35,7 +35,7 @@ For each calendar year Y covered by employment:
      Construction only: if worker turns 55 during year Y → split year at birthday
      Under 18: at least 16 / 14 work days, until the 18th birthday (§Under 18)
   4. weighted_base_days = Σ (weight × base_days_for_type)
-  5. threshold = 200 if employed Jan 1 – Dec 31 (a break inside = unpaid leave) else 240,
+  5. threshold = 200 if the employment relationship lasted Jan 1 – Dec 31 (a break of up to 6 months inside = unpaid leave) else 240,
      × (6 − five_day_share) / 6 (§Five-Day Week)
      partial_fraction = 1 if actual_work_days ≥ threshold else actual_work_days / threshold
      (None = full year)
@@ -141,6 +141,8 @@ partial_fraction = 1 if actual_work_days_in_year_Y ≥ threshold else actual_wor
 entitled_days = floor(weighted_base_days × partial_fraction)     // "חלק של יום חופשה לא יובא במנין"
 ```
 A full calendar year with fewer than 200 work days (e.g. 3 days a week) is now proportional too, and a calendar year wholly inside a break (0 work days) gives 0 days. `actual_work_days` = pattern work days in the year (a holiday that removed a pattern day counts). The results show "X ימי עבודה (מלוא החופשה מ-Y ימים)", Y = the year's threshold.
+
+**A break inside the year** (25.12.2026, decided from the full texts by the user's rule that the statute decides): the test is whether the employment relationship existed all year (§3(ב)-(ג)). A break of up to 6 months is unpaid leave: the relationship goes on, 200, also when the break covers January 1 or December 31. A break of more than 6 months ended the relationship (seniority/SKILL.md §Break Between Employment Periods): 240 in every calendar year it touches, also when the worker was employed on both January 1 and December 31. Code: one group of `split_continuous` must cover the whole year.
 
 **§Five-Day Week** (user decision 22.12.2026, after Nevo: עס"ק (ארצי) 68-09 אלביט; ע"ע (ארצי) 44382-04-13 מנצור, obiter): 200 and 240 were set for a six-day week. In a week of exactly five work days they are reduced by a sixth: 166⅔ and 200. A week of four days or fewer keeps 200 / 240 (the rulings differ; user: "רק ל-5 ימים"), and so does a six-day week.
 ```

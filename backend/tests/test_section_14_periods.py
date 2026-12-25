@@ -9,7 +9,7 @@ import pytest
 
 from app.export.claim_docx import build_claim_docx_checked
 from app.request_validation import validate_calculate_request
-from tests.qa_cases import _long_day_case
+from tests.qa_cases import _long_day_case, _period_case
 from tests.test_claim_consistency import _calc
 from tests.test_limitation_payment_date import _sheets
 
@@ -123,3 +123,43 @@ def test_a_broken_period_is_refused_in_hebrew(row, word):
     errors = validate_calculate_request(_case(1, [row]))
     assert any("הפקדה לפיצויים 1" in e["message"] and word in e["message"] for e in errors)
     assert validate_calculate_request(_case(1, [{"start": None, "end": None}])) == []
+
+
+# ---- 25.12.2026: deposits made before the order's age are on account of the severance of those months ----
+
+def _young(deposits, periods=None, **kw) -> dict:
+    """6,000 a month for two years, 21 (a woman 20) at the end of the first."""
+    c = _period_case("2023-01-01", "2024-12-31", **({"wage": 6000, "birth_year": 2003} | kw))
+    c["right_specific_inputs"] = {"pension": {"insured_at_start": True}, "severance": {"deposit_periods": periods or []}}
+    c["deductions_input"] = {"severance": str(deposits)}
+    return c
+
+
+@pytest.mark.parametrize("deposits, credited, due", [
+    (8640, 4320, 3360),   # the example of the decision: 6% all along
+    (4320, 0, 7680),      # only from 21
+    (20000, 6000, 1680),  # never more than the severance of the months before 21
+])
+def test_deposits_before_21_are_credited(deposits, credited, due):
+    sv, claimed, ssot = _sv(_young(deposits))
+    assert sv["path"] == "section_14_holds" and sv["on_account"] == pytest.approx(credited, rel=1e-3)
+    assert claimed == pytest.approx(due, rel=1e-3)
+    assert ("לפני שמלאו לתובע 21 שנה, על חשבון הפיצויים" in _claim(ssot)) == (credited > 0)
+
+
+def test_deposits_before_the_age_other_cases():
+    woman = _sv(_young(8640, birth_year=2004, gender="female"))[0]
+    assert woman["on_account_age"] == 20 and woman["on_account"] == pytest.approx(4320, rel=1e-3)
+    # only the entered periods hold: a half year before 21 and a half year after it
+    part = _sv(_young(4000, [{"start": "2023-07-01", "end": "2024-06-30"}]))[0]
+    assert part["section_14_partial"] and part["on_account"] == pytest.approx(1840, rel=1e-3)
+    # an order without an age, and a worker who was 21 all along
+    for kw in ({"industry": "construction"}, {"birth_year": 1990}):
+        assert _sv(_young(12000, **kw))[0]["on_account"] == 0
+
+
+def test_the_age_by_the_full_birth_date():
+    case = _young(0)
+    case["personal_details"]["birth_date"] = "2003-05-16"
+    rows = {tuple(m["month"]): m["amount"] for m in _sv(case)[0]["required_contributions"]["base_monthly_detail"]}
+    assert rows[(2024, 4)] == 0 and rows[(2024, 5)] == pytest.approx(360 * 16 / 31) and rows[(2024, 6)] == pytest.approx(360)

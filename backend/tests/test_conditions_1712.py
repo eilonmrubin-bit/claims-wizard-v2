@@ -130,3 +130,26 @@ def test_near_year_recreation_toggle_off():
 
 def test_resigned_after_eleven_months_no_recreation():
     assert not run(**NEAR, term="resigned").rights_results.recreation.entitled
+
+
+@pytest.mark.parametrize("spans, threshold", [
+    ([("2022-06-01", "2023-04-30"), ("2023-08-01", "2024-06-30")], 200),  # three months: unpaid leave
+    ([("2022-06-01", "2022-11-30"), ("2023-03-01", "2024-06-30")], 200),  # also over 1 January
+    ([("2022-06-01", "2023-03-31"), ("2023-11-01", "2024-06-30")], 240),  # seven months ended the relationship
+    ([("2022-06-01", "2022-11-30"), ("2023-07-01", "2024-06-30")], 240),
+])
+def test_vacation_threshold_of_a_year_with_a_break(spans, threshold):
+    """Annual Leave Law §3(ב)-(ג): did the relationship exist all year (25.12.2026)."""
+    case = _period_case(spans[0][0], spans[-1][1], birth_year=1985)
+    case["employment_periods"] = [{"id": f"ep{i}", "start": a, "end": b} for i, (a, b) in enumerate(spans)]
+    case["work_patterns"][0]["work_days"] = [0, 1, 2, 3, 4, 5]
+    year = next(y for y in _calc(case)["rights_results"]["vacation"]["years"] if y["year"] == 2023)
+    assert float(year["full_year_threshold"]) == threshold
+
+
+def test_two_percent_of_a_temporary_worker_carries_wage_delay():
+    """A payment for holidays is wage (Wage Protection Law §1), also as a share of the wage."""
+    case = _period_case("2025-03-01", "2025-07-31", industry="agriculture", birth_year=1985, filing_date="2026-01-15")
+    ssot = _calc(case)
+    assert not any(h["entitled"] for y in ssot["rights_results"]["holidays"]["per_year"] for h in y["holidays"])
+    assert ssot["limitation_results"]["wage_delay"]["per_right"].get("holidays") == "wage"

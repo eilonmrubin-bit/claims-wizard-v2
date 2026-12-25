@@ -48,6 +48,8 @@ right_specific_inputs.severance.deposit_periods: [{ start: date, end: date }]   
 
 The periods in which the employer deposited severance contributions, when it did so in part of the employment only (user decision 25.12.2026). Shown in the form under the severance deposit, for "fired" / "resigned_as_fired". Not entered = nothing is known about the periods.
 
+The form also keeps on each period `snap_ids` (the employment periods its dates follow) and `from_age` (the start is the worker's birthday at the order's age: 21, a woman 20, metal 18; in industries without an age condition 21 / 20), user 25.12.2026. Display only: the calculation reads the dates (`frontend/src/app/depositDates.ts`).
+
 **Note:** `deductions_input["severance"]` already exists — this is the actual amount the employer deposited to the severance fund. It is used both for Section 14 comparison AND as the deduction.
 
 ---
@@ -398,7 +400,8 @@ A deposit replaces severance only for the period, the wage and the rate that wer
 2. **Month deposited for** (`deposited_share` = the part of the month's employed days inside the periods):
    `section_14_covered = month_required_base × (salary_used ÷ the month's own salary) × deposited_share`,
    i.e. the required contribution carried to the determining wage: 6% ÷ 8.333% = 72% of the month's severance; all of it in construction and cleaning. A month in the waiting period requires nothing, so nothing is covered; under the wage ceiling the covered part is smaller.
-3. `claim = full_severance − Σ section_14_covered − the cleaning additions × deposited_share`. The money in the fund is the worker's and is not deducted (`deduction_override = 0`).
+3. `claim = full_severance − Σ section_14_covered − the cleaning additions × deposited_share`. The money in the fund is the worker's and is not deducted (`deduction_override = 0`), except rule 3a.
+3a. **Deposits before the order's minimum age** (user decision 25.12.2026, card "כן, להוריד את מה שהופקד"): before 21 (a woman 20, metal 18) nothing is required, so section 14 covers nothing of those months and their severance is claimed in full. What was deposited in them is credited on account of it: `on_account = min(actual_deposits − the required contributions, the severance of the part of the employment before the age)`, inside the deposit periods when only they hold. `deduction_override = on_account`. No ruling decides this for a voluntary deposit before the age: the principle (a deposit replaces only what the order covers, and otherwise is on account) is ע"ע (ארצי) 35757-07-19 אלייב, para 6, and its use on deposits outside section 14 is regional (סע"ש (ת"א) 4306-12-18 לוין, paras 28-30). Not in construction, cleaning, agriculture, gardening and garages, whose orders have no age. Example: 6,000 ₪, a year before 21 and a year after, 6% deposited all along (8,640 ₪): 12,000 − 4,320 − 4,320 = 3,360 ₪.
 4. **Replaces** `max(0, full − required)` with each month's contribution at its own wage (used until 0.23.0): a wage that rose after the deposits does not enlarge the top-up beyond 28% of the last wage, and one that fell does not cancel it.
 5. **Short employment after a long break** (`short_period_contributions`): only its months not deposited for.
 6. PATH C is not affected: contributions less deposits.

@@ -26,6 +26,7 @@ from ..ssot import (
     SeniorityTotals,
 )
 from ..utils.age import date_of_age
+from ..utils.employment_breaks import split_continuous
 from ..utils.whole_days import whole_days
 from .vacation_weeks import (
     _five_day_share, _is_override_pattern, _is_pattern_work_date, _override_work_day_density,
@@ -393,6 +394,7 @@ def compute_vacation(
     defendant_months_before_year = 0
     employer_months_before_year = 0
     resets = sorted(employer_resets or [])
+    employments = split_continuous(employment_periods)
     termination_daily = _termination_daily_salary(period_month_records)
     adult_from = date_of_age(birthday, 18)
 
@@ -511,11 +513,13 @@ def compute_vacation(
         )
 
         # Annual Leave Law §3(ב)-(ג) (user decision 17.12.2026, "לפי החוק"): the employment
-        # relationship lasted the whole year (a break inside it is unpaid leave) → 200 work days
+        # relationship lasted the whole year (a break of up to 6 months inside it is unpaid leave, a
+        # longer one ended it, 25.12.2026) → 200 work days
         # give the full days, fewer a share of days ÷ 200; only part of the year → 240.
         # In a five-day week a sixth less (user decision 22.12.2026), by the share of such weeks.
         five_day_share = _five_day_share(year_start, year_end, work_patterns)
-        threshold = _full_year_threshold(year_start == jan1 and year_end == dec31, five_day_share)
+        threshold = _full_year_threshold(
+            any(g[0].start <= jan1 and max(p.end for p in g) >= dec31 for g in employments), five_day_share)
         law_fraction = (Decimal("1") if actual_days >= threshold
                         else Decimal(actual_days) / threshold)
         partial_fraction = law_fraction if (is_partial or law_fraction < 1) else None

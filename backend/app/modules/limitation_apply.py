@@ -73,6 +73,7 @@ def _wage_delay_months(rr, te, inp) -> dict[str, list[tuple[int, int]]]:
             g = h.gregorian_date
             if g and h.entitled and not h.excluded and (h.claim_amount or 0) > 0:
                 hol.append((g.year, g.month))
+        hol += [tuple(t.month) for t in y.temp_pay_months if t.amount > 0]  # paid by a share of the wage
     out["holidays"] = hol
     last = te.last_day
     out["unpaid_wages"] = [(last.year, last.month)] if last else []

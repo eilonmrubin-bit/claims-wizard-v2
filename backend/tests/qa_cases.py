@@ -962,6 +962,20 @@ REGRESSION_CASES: list[dict] = [
                "visit_groups": [{"id": "w", "nights_per_visit": 2, "count": 1}]}] if then else [])]}}
       for ind in ("construction", "general")
       for a, b, then in (("2023-01-01", "2024-01-14", None), ("2023-03-08", "2024-01-16", "weekly"), ("2023-03-08", "2024-01-16", "monthly"))),
+    # 25.12.2026: the minimum on the holidays inside a monthly wage. Neighbours: the industries with a minimum of
+    # their own, a wage that does not cover the holiday, a worker under 18
+    *(_period_case("2023-01-01", "2024-12-31", industry=ind, wage=wage, wage_type=t, birth_year=1985, name=f"below the minimum, {ind}, {t}")
+      for ind in ("general", "construction", "cleaning") for wage, t in ((5000, "monthly"), (200, "daily"))),
+    _born(_period_case("2023-01-01", "2024-12-31", wage=3000, name="below the minimum, monthly, under 18"), "2006-06-15"),
+    # deposits for severance before the order's age, with and without a full birth date
+    *({**(_born(c, born) if born else c), "deductions_input": {"severance": deposits}}
+      for deposits in ("8640", "20000") for born in (None, "2003-05-16") for g in ("male", "female")
+      for c in [_period_case("2023-01-01", "2024-12-31", wage=6000, birth_year=2003, gender=g,
+                             name=f"severance deposits {deposits} before 21, {g}, born {born}")]),
+    # a break of more than six months inside a calendar year, and a shorter one
+    *({**_period_case("2022-06-01", "2024-06-30", birth_year=1985, name=f"vacation, a break until {back}"),
+       "employment_periods": [{"id": "ep0", "start": "2022-06-01", "end": "2023-03-31"}, {"id": "ep1", "start": back, "end": "2024-06-30"}]}
+      for back in ("2023-06-01", "2023-11-01")),
     # 25.12.2026: the 3% of a temporary worker follows the definition of a break. Neighbours: a short break in the
     # six months and after them, a break of exactly six months, a longer one, a first part of a few days
     *({**_period_case(spans[0][0], spans[-1][1], industry=ind, wage=9100, birth_year=1985, name=f"{ind}, 3% and a break: {spans}"),

@@ -1775,11 +1775,13 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
                                                           for_cause=True))
             elif lines:
                 lines[-2 if section_14 else -1].append(make_run(self.rpr_calc, f" ({ref})"))
+            if early := float(sv.get("on_account") or 0):
+                lines.append(self.calc_line(WC.early_deposits(sv["on_account_age"], money(early))))
             self.doc.insert_after(p, lines + short)
         ded = float(r.get("deduction_amount") or 0)
         p = self.para_in(body, "עיון בטבלת ריכוז הנתונים")
         if p is not None:
-            if self.mtsh_para(p, "severance", ded) is None:
+            if sv.get("on_account") or self.mtsh_para(p, "severance", ded) is None:
                 self.doc.remove(p)
         p = self.para_in(body, "משכך, זכאי התובע להשלמת פיצויי פיטורים")
         if p is not None:
@@ -2568,8 +2570,11 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
                      else "משכר המינימום לנער עובד" if sources == {"youth"}
                      else f"משכר המינימום (ו{WC.UNTIL_18}, משכר המינימום לנער עובד)"
                      if "youth" in sources else "משכר המינימום")
+            sc = L8.right(c.s, "salary_completion")
             new.append(self.item(WC.below_minimum(below)))
-            for ln in L8.lines(L8.right(c.s, "salary_completion"), "months"):
+            if (sc.get("facts") or {}).get("holiday_hours"):
+                new.append(self.item(WC.holiday_hours_included()))
+            for ln in L8.lines(sc, "months"):
                 new.append(self.calc_line(f"{ym(L8.months_of(ln)[0])}: {num(L8.value(ln, 'hours'))} שעות * "
                                           f"{L8.text(ln, 'value')} ₪ = {money(L8.amount(ln))} ₪"))
             new += self.totals("salary_completion", suffix=" בתוספת ריבית והצמדה כדין.")

@@ -9,6 +9,7 @@ from app.ssot import (
     EffectivePeriod, RequiredContributionsData, Section14Comparison, Section14Status, SeveranceData,
     SeveranceLimitationType, SeveranceMonthlyBreakdown, SeverancePath,
 )
+from app.utils.pension_eligibility import PensionEligibility
 
 ZERO, ONE = Decimal("0"), Decimal("1")
 Key = tuple[str, tuple[int, int]]  # (effective_period_id, month)
@@ -47,8 +48,15 @@ def _undeposited(short: RequiredContributionsData, periods: DepositPeriods) -> R
     return replace(short, base_total=total, grand_total=total, base_monthly_detail=details, period_summaries=summaries)
 
 
+def _before(day: date, periods: DepositPeriods) -> DepositPeriods:
+    """The part of the deposit periods before a day (nothing entered = the whole employment)."""
+    ranges = periods.ranges or [(date.min, date.max)]
+    return replace(periods, ranges=[(a, min(b, day - timedelta(days=1))) for a, b in ranges if a < day])
+
+
 def decide_path(result: SeveranceData, actual_deposits: Decimal, by_order: bool,
-                effective_periods: list[EffectivePeriod], deposit_periods: list[tuple[date, date]] | None) -> None:
+                effective_periods: list[EffectivePeriod], deposit_periods: list[tuple[date, date]] | None,
+                eligibility: PensionEligibility | None = None) -> None:
     """Fill the path, the section 14 comparison, the claim and the monthly breakdown."""
     full, required = result.full_severance, result.required_contributions
     short = result.short_period_contributions
@@ -108,7 +116,14 @@ def decide_path(result: SeveranceData, actual_deposits: Decimal, by_order: bool,
                 result.short_period_contributions = short = None  # deposited in full: nothing more is owed for them
             result.claim_before_deductions = (full.grand_total - result.section_14_covered
                                               + (short.grand_total if short else ZERO))
-            result.deduction_override = ZERO  # Fund belongs to worker
+            # The fund belongs to the worker, and is not deducted. Only what was deposited before the order's
+            # minimum age, when no deposit was due, is credited to the severance of those months
+            if eligibility is not None and eligibility.age_from:
+                early = _before(eligibility.age_from, DepositPeriods([], periods.effective_periods) if in_full else periods)
+                owed = sum((f.amount * early.share(_key(f)) for f in full.base_monthly_detail), ZERO)
+                result.on_account = max(ZERO, min(owed, actual_deposits - needed))
+                result.on_account_age = eligibility.age if result.on_account else None
+            result.deduction_override = result.on_account
         else:
             # PATH B - Section 14 falls: the deposits are deducted as on account
             result.path = SeverancePath.SECTION_14_FALLS

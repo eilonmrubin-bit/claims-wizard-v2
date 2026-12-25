@@ -606,7 +606,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
         rs.row += 1
         full_ref = f"({base_full}+{'+'.join(full_cells)})"
         claim_ref = f"({base_claim}+{'+'.join(claim_cells)})"
-    rs.result = rs.summary_block(full_ref, claim_ref, ctx.deduction("severance"))
+    rs.result = rs.summary_block(full_ref, claim_ref, ctx.deduction("severance"), **section_14.summary_label(sv))
     rs.check = ("severance", full, claim)
     rs.finish(landscape=True)
     return rs
@@ -713,6 +713,8 @@ def sheet_salary_completion(wb, ctx: Ctx) -> RightSheet | None:
         which = "השעות שהשכר הגלובלי שילם עליהן."
         if ctx.s["rights_results"].get("overtime"):
             which += ' שעות שהשכר לא שילם עליהן נתבעות במלואן בגיליון "שעות נוספות", ולכן אינן נכללות כאן.'
+    if any(mb.get("holiday_hours") for mb in sc["monthly_breakdown"]):
+        which += " נכללות גם שעות החגים, שהמשכורת החודשית שולמה גם בעדן."
     rs.header([f"לכל חודש: הפער בין שכר המינימום לשעה לבין השכר ששולם לשעה × {which}"],
               ctx.lim_line("general"))
     rs.table([Col("month", "חודש", 14, FMT_MONTH), Col("gap", "פער לשעה (₪)", 11, FMT_MONEY),
