@@ -50,6 +50,8 @@ is_monthly(M)    = the month's salary tier is monthly
 
 `4.00 ₪ × work_days(M)`.
 
+Construction has no דמי כלכלה: a renovation worker's אש"ל per work day is a separate right, `daily_meals` (meal-allowance/SKILL.md §14).
+
 ## 4. תוספת משפחה — `family_allowance` (agriculture, gardening; §29 + appendix B; reusable)
 
 Input (form, shown only for industries with a config entry):

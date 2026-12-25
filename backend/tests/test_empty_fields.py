@@ -48,6 +48,8 @@ DEFAULTS = {
     "holiday_eve_work": "ערב חג כמו ערב מנוחה (המשתמש, 12.12.2026)",
     "termination_reason": "אין פיצויים, רק הפרשות (severance); הטופס ממלא \"פוטר\"",
     "is_construction_foreman": "עובד, לא מנהל עבודה",
+    "is_renovation_worker": "עובד בניין, לא עובד שיפוצים",
+    "employer_meal_days": "לא סופקו ארוחות, עם משפט צהוב בכתב התביעה (meal-allowance §14)",
     "is_cleaning_supervisor": "עובד, לא אחראי ניקיון",
     "seniority_input": "בלי ותק קודם",
     "seniority_input.prior_months": "בלי ותק קודם",
@@ -57,6 +59,10 @@ DEFAULTS = {
     "travel_distance_km": "פחות מ-40 ק\"מ (travel)",
     "travel_daily_fare": "התקרה היומית, עם אזהרה בתוצאות (travel §Daily Cost)",
     "claim_document": "לא צוין", "claim_document.lodging_place": "לא צוין = לן באתר (meal-allowance)",
+    "claim_document.lodging_demand": "לא צוין מי דרש ללון: רק לפי שלושת התנאים (meal-allowance §3.2)",
+    "claim_document.lodging_demand_details": "מקום צהוב בכתב התביעה",
+    "claim_document.employer_transport": "לא צוין: התנאי לא התקיים (meal-allowance §3.2)",
+    "claim_document.lodging_claim_anyway": "לא נתבע כשחסר תנאי (meal-allowance §3.2)",
     "claim_document.home_travel_cost": "התקרה היומית, עם אזהרה בתוצאות (travel §Daily Cost)",
     "claim_document.payslips": "לא צוין = חלק העובד בפנסיה אינו בגילום (net-to-gross)",
     "claim_document.permit_deduction": "לא נוכה",
@@ -98,7 +104,7 @@ def _construction() -> dict:
         work_days=[0, 1, 2, 3, 4], default_shifts=[_shift("08:00", "18:00")],
         default_breaks=[_shift("12:00", "12:30")],
         per_day={"2": {"shifts": [_shift("08:00", "13:00")], "breaks": [_shift("10:00", "10:30")]}})
-    c.update(travel_distance_km=60, travel_daily_fare=20, travel_route="א", is_construction_foreman=True,
+    c.update(travel_distance_km=60, travel_daily_fare=20, travel_route="א", is_construction_foreman=True, is_renovation_worker=True, employer_meal_days=2,
              worked_on_holidays=True, holiday_eve_work="regular", district="haifa", rest_day="friday", rest_hours_notice=True,
              deductions_input={"pension": 500}, right_toggles={"holidays": {"include_monthly": True}},
              seniority_input={"method": "prior_plus_pattern", "prior_months": 50},
@@ -106,7 +112,8 @@ def _construction() -> dict:
                  "id": "l", "start": "2023-06-10", "end": "2024-02-29", "pattern_type": "weekly", "cycle_weeks": 2,
                  "visit_groups": [{"id": "v", "nights_per_visit": 3, "count": 2}]}]})
     c["claim_document"].update(
-        lodging_place="sites", home_travel_cost=50, payslips="fictitious", manual_items={"unpaid_wages": 900},
+        lodging_place="sites", lodging_demand="no_way_home", lodging_demand_details="לא היה אוטובוס",
+        employer_transport=False, lodging_claim_anyway=True, home_travel_cost=50, payslips="fictitious", manual_items={"unpaid_wages": 900},
         permit_deduction={"monthly_amount": 700, "start": "2023-08", "end": "2024-01"})
     return c
 

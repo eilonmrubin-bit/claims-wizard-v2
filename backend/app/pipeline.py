@@ -14,6 +14,7 @@ from decimal import Decimal
 
 from .ssot import (
     HolidayTempPayMonth,
+    MealAllowanceData,
     SSOT,
     SSOTInput,
     OvertimeResult,
@@ -75,6 +76,8 @@ from .modules.travel_cost import FARE_INDUSTRIES, capped, cost_below_cap, day_co
 from .modules.salary_completion import compute_salary_completion
 from .modules.seniority_bonus import compute_seniority_bonus
 from .modules.industry_allowances import compute_industry_allowance
+from .modules.daily_meals import compute_daily_meals
+from .modules.lodging_demand import lodging_demand
 from .modules.meal_allowance import compute_meal_allowance
 from .utils.static_data import get_static_data
 
@@ -304,6 +307,7 @@ def _construction_tariff_getter(ssot):
     first_2025 = next((s for m, s in sorted(start_of.items())
                        if m >= (ORDER_2025_START.year, ORDER_2025_START.month)), None)
     foreman = bool(ssot.input.is_construction_foreman)
+    renovation = bool(ssot.input.is_renovation_worker)
 
     def get(month):
         s = start_of.get(month)
@@ -312,7 +316,7 @@ def _construction_tariff_getter(ssot):
         since = (s.at_defendant_cumulative - first_2025.at_defendant_cumulative) if first_2025 else 0
         at_2025 = first_2025.total_industry_cumulative if first_2025 else None
         return construction_tariff(date(month[0], month[1], 1), s.total_industry_cumulative,
-                                   at_2025, max(0, since), foreman)
+                                   at_2025, max(0, since), foreman, renovation)
     return get
 
 
@@ -1325,7 +1329,30 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 get_rate=lambda d: static_data.get_meal_allowance_rate(d, ssot.input.industry),
                 right_enabled=meal_enabled,
             )
+            if meal_result.entitled:
+                # the employer's demand to sleep there, or the circumstances that stand for it (§3.2)
+                demand = lodging_demand(ssot.input.claim_document, ssot.input.travel_distance_km,
+                                        ssot.shifts or [], ssot.input.lodging_input)
+                if demand.basis is None:
+                    meal_result = MealAllowanceData(industry=ssot.input.industry, not_entitled_reason=demand.reason)
+                meal_result.demand_basis = demand.basis
+                meal_result.no_transport = demand.no_transport
+                meal_result.late_finish = demand.late_finish
+                meal_result.far_from_home = demand.far_from_home
             ssot.rights_results.meal_allowance = meal_result
+
+        # A renovation worker's meals for each work day (meal-allowance/SKILL.md §14), after the
+        # lodging nights: a day whose night is claimed is not counted again
+        if ssot.input.industry == "construction" and ssot.period_month_records:
+            lodged = ssot.rights_results.meal_allowance
+            ssot.rights_results.daily_meals = compute_daily_meals(
+                config=(get_static_data().settings.industry_allowances_config.get("daily_meals") or {}).get("construction"),
+                renovation_worker=ssot.input.is_renovation_worker,
+                employer_meal_days=ssot.input.employer_meal_days or 0,
+                shifts=ssot.shifts or [],
+                nights={mb.month: mb.nights for mb in lodged.monthly_breakdown} if lodged and lodged.entitled else {},
+                right_enabled=_right_enabled(ssot, "daily_meals"),
+            )
 
         # The alternative calculation: overtime re-priced by the chosen options, after every
         # other right read the legal pricing (cleaning severance, salary completion)

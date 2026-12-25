@@ -426,7 +426,8 @@ SSOT.input
 | ניכויים שלא כדין | unlawful-deductions | — |
 | דמי נסיעות | travel | לפני פנסיה. lodging_input מועבר בכל הענפים, רק כשלן באתרי הנתבעת (או לא צוין); תעריף יומי = הנמוך מהעלות שהוזנה ומהתקרה; בעץ עד 20 עובדים, חקלאות וגננות = הגבוה מהעלות ומהתעריף הכללי (`modules/travel_cost.py`, travel §Daily Cost) |
 | פנסיה | pension | אחרי הבראה, תמחור OT ונסיעות (ניקיון §9(ב)) |
-| אש"ל | meal-allowance | לא רץ כש-lodging_place = home / own_apartment (meal-allowance §3.1) |
+| אש"ל | meal-allowance | לא רץ כש-lodging_place = home / own_apartment (meal-allowance §3.1). לפניו `lodging_demand()`: האם הלילות נתבעים (§3.2) |
+| אש"ל ליום עבודה | meal-allowance §14 | אחרי אש"ל: הלילות שנתבעו יורדים מימי העבודה. רק עובד שיפוצים |
 
 ---
 
@@ -611,7 +612,7 @@ run_full_pipeline
   ├── ot_pipeline.run_stage_8()       → משלים שדות ב-shifts + כותב rights_results
   ├── holidays.compute()              → כותב rights_results
   ├── recreation → severance → vacation → training_fund → salary_completion
-  │   → seniority_bonus → industry_allowances → unlawful_deductions → travel → pension → meal_allowance
+  │   → seniority_bonus → industry_allowances → unlawful_deductions → travel → pension → meal_allowance → daily_meals
   ├── limitation.compute()            → כותב limitation_results
   ├── deductions.compute()            → כותב deduction_results
   ├── duration_formatter.fill_all()   → משלים display בכל Duration

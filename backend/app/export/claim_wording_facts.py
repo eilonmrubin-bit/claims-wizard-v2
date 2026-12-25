@@ -174,6 +174,19 @@ def hours_full_version(text: str) -> str:
                "על בסיס שעות העבודה המפורטות לעיל.")
 
 
+# construction order 2015 §6(ו)-(ז), marked on the form (construction-tariff SKILL §עובד שיפוצים)
+RENOVATION_WORKER = fixed(
+    'התובע ביצע עבודות שיפוצים בשירות הנתבעת, שעיקר עיסוקה בעבודות שיקום, שימור ושדרוג מבנים, ולפיכך הוא '
+    '"עובד שיפוצים" כהגדרתו בסעיף 6(ז) לצו ההרחבה בענף הבנייה.',
+    f'ביצעתי עבודות שיפוצים בשירות הנתבעת, שעיקר עיסוקה בעבודות שיקום, שימור ושדרוג מבנים. {ADVICE}, אני '
+    '"עובד שיפוצים" כהגדרתו בסעיף 6(ז) לצו ההרחבה בענף הבנייה.')
+
+
+def renovation_grade(inp: dict) -> str:
+    """Whose table the tariff grade is of; a certified foreman is on the foremen's table."""
+    return " לעובד שיפוצים" if inp.get("is_renovation_worker") and not inp.get("is_construction_foreman") else ""
+
+
 def construction_orders(start, end) -> str:
     """The construction orders whose wage tables applied in the claim period: 2015, and from 1.4.2025
     the order of 2025 (user, 24.12.2026; construction-tariff SKILL)."""

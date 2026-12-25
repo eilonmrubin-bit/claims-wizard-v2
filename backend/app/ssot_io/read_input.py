@@ -253,6 +253,15 @@ def read_lodging(data: dict[str, Any]) -> LodgingInput | None:
         return LodgingInput(periods=[LodgingPeriod() for _ in (periods if isinstance(periods, list) else [])])
 
 
+def _week_days(raw: Any) -> int | None:
+    """Days a week, 0-7. Anything else = not stated."""
+    try:
+        n = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return n if 0 <= n <= 7 else None
+
+
 def _section_notes(raw: Any) -> dict[str, str]:
     """The written notes of the form sections; anything else in their place is ignored."""
     if not isinstance(raw, dict):
@@ -341,6 +350,8 @@ def read_ssot_input(data: dict[str, Any]) -> SSOTInput:
         lodging_input=read_lodging(data),
         is_construction_foreman=bool(data.get("is_construction_foreman", False)),
         is_cleaning_supervisor=bool(data.get("is_cleaning_supervisor", False)),
+        is_renovation_worker=bool(data.get("is_renovation_worker", False)),
+        employer_meal_days=_week_days(data.get("employer_meal_days")),
         alternative=_parse_alternative(data.get("alternative")),
         training_fund_tiers=[
             TrainingFundTier(

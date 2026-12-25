@@ -73,7 +73,7 @@ export default function RightsTogglesSection({
     <div className="rights-toggle-grid">
       {[...SIMPLE_RIGHTS,
         ...(SENIORITY_BONUS_INDUSTRIES.includes(formData.industry) ? [{ right: 'seniority_bonus', label: 'תוספת ותק' }] : []),
-        ...industryAllowances(formData.industry),
+        ...industryAllowances(formData),
       ].map(({ right, label }) => (
         <label key={right} className="rights-toggle">
           <Switch
@@ -84,7 +84,7 @@ export default function RightsTogglesSection({
         </label>
       ))}
     </div>
-    {industryAllowances(formData.industry).some(a => a.right === 'family_allowance')
+    {industryAllowances(formData).some(a => a.right === 'family_allowance')
       && formData.right_toggles.family_allowance?.enabled !== false && (
       <Field
         label={<HelpLabel text="בן/בת זוג" help={fieldHelp.familySpouse} />}

@@ -13,6 +13,7 @@ import pytest
 
 from app.pipeline import run_full_pipeline
 from app.ssot import (
+    ClaimDocumentInput,
     HolidayEveWork,
     SSOTInput, PersonalDetails, EmploymentPeriod, WorkPattern, SalaryTier, TimeRange,
     DayShifts, SalaryType, NetOrGross, RestDay, District, SeniorityInput, SeniorityMethod,
@@ -70,6 +71,7 @@ def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly
         is_construction_foreman=foreman, is_cleaning_supervisor=cleaning_supervisor,
         training_fund_tiers=tf_tiers or [],
         travel_distance_km=D(str(km)) if km is not None else None, lodging_input=lodging,
+        claim_document=ClaimDocumentInput(lodging_demand="employer") if lodging else ClaimDocumentInput(),
         seniority_input=SeniorityInput(method=SeniorityMethod.PRIOR_PLUS_PATTERN, prior_months=prior),
         right_toggles=toggles or {}, deductions_input={k: D(str(v)) for k, v in (ded or {}).items()},
         right_specific_inputs=rsi or {},
@@ -1028,6 +1030,7 @@ def test_api_lodging_nights_are_per_cycle_block():
                            "type": "hourly", "net_or_gross": "gross"}],
             work_patterns=[wp], industry="construction", filing_date="2025-01-01", travel_distance_km=0,
             right_toggles={"meal_allowance": {"enabled": True}, "travel": {"enabled": True}},
+            claim_document={"lodging_demand": "employer"},
             lodging_input={"periods": [{"id": "lp1", "start": "2023-01-01", "end": "2023-12-31",
                                         "snap_to": None, "snap_ref_id": None, "pattern_type": "weekly",
                                         "cycle_weeks": cycle_weeks,

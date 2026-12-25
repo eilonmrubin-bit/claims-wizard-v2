@@ -155,6 +155,12 @@ class ClaimDocumentInput:
     # None = לא צוין | "home" (בביתו: תקופות הלינה לא נכנסות לחישוב) | "sites" | "employer_apartment"
     # | "own_apartment"
     lodging_place: str | None = None
+    # Why he slept away from home (construction, meal-allowance SKILL §3.2): "employer" (the employer
+    # demanded it) | "no_way_home" (no reasonable way home) | "own_choice" (no אש"ל) | None = not stated
+    lodging_demand: str | None = None
+    lodging_demand_details: str | None = None  # who demanded, when, how: for the claim and the affidavit
+    employer_transport: bool | None = None     # the employer drove the workers home each day. None = not stated
+    lodging_claim_anyway: bool = False         # the lawyer claims אש"ל though a circumstance is missing
     home_travel_cost: Decimal | None = None  # עלות נסיעה הביתה הלוך ושוב, ש"ח
     no_employment_notice: bool = False       # לא נחתם הסכם עבודה ולא נמסרה הודעה לעובד
     # הוחתם על הסכם בעברית בלבד, שאינו קורא; אינו הודעה לעובד (user, 11.12.2026)
@@ -324,6 +330,11 @@ class SSOTInput:
     is_construction_foreman: bool = False
     # Cleaning: אחראי ניקיון (cleaning-minimum-wage SKILL) — higher industry minimum
     is_cleaning_supervisor: bool = False
+    # Construction: עובד שיפוצים (construction-tariff SKILL §עובד שיפוצים): his tariff table and
+    # promotion, and the meals of each work day (daily_meals)
+    is_renovation_worker: bool = False
+    # ... work days a week on which the employer supplied a meal (0-7). None = none was supplied
+    employer_meal_days: int | None = None
     training_fund_tiers: list[TrainingFundTier] = field(default_factory=list)
 
     # Travel allowance (construction)
