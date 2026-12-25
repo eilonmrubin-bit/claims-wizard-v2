@@ -1193,14 +1193,17 @@ class TestClaimPeriodOnly:
         k = paras.index("דמי נסיעות:")
         line = next(p for p in paras[k:] if " ימים * " in p)
         assert abs(self._amount(line) - float(per["travel"]["after_limitation"])) < 0.01
-        assert any(p.startswith("שנת עבודה 2 (06.10.2016-") for p in paras)
+        # the claim period starts on 06.10.2016: the year whose summer was in 2016 is time-barred, the
+        # next one is whole (user, 25.12.2026)
+        years = [p for p in paras if p.startswith("שנת עבודה ")]
+        assert years[0].startswith("שנת עבודה 3 (01.03.2017-28.02.2018)")
 
 
-def test_cut_month_travel_days_rounded_down():
-    """User decision 10.12.2026: a month cut by limitation claims whole travel days only."""
+def test_boundary_month_travel_days_are_whole():
+    """User decision 25.12.2026: the month the claim period starts in is claimed whole (it was cut to
+    whole days since 10.12.2026)."""
     paras, ssot = TestClaimPeriodOnly()._paras()
-    pm = ssot["limitation_results"]["per_right"]["travel"]["partial_months"]
-    assert pm and all(float(x["claimable_units"]) == int(float(x["claimable_units"])) for x in pm)
+    assert not ssot["limitation_results"]["per_right"]["travel"].get("partial_months")
     line = next(p for p in paras if " ימים * " in p and "₪" in p and "22.60" in p)
     assert re.match(r"^[\d,]+ ימים", line)
 
@@ -1268,12 +1271,12 @@ class TestSeveranceGeneral:
         assert re.fullmatch(r"5,571\.75 ₪ \(שכר חודשי ברוטו\) \* 8\.333 שנים "
                             r"\* 100% = 46,429\.39 ₪ בתוספת ריבית והצמדה כדין ו/או הלנת פיצויי פיטורים\.", sec[3]), sec[3]
         assert sec[4].startswith("לחלופין יתבע התובע את זכויותיו בהתאם לצו הפנסיה הכללי") and "6%" in sec[4]
-        assert sec[6].startswith("13.8387 חוד' (לאחר ניכוי תקופת ההתיישנות) * 5,135.00 ₪ (שכר חודשי ברוטו) * 100% = ")
+        assert sec[6].startswith("14 חוד' (לאחר ניכוי תקופת ההתיישנות) * 5,135.00 ₪ (שכר חודשי ברוטו) * 100% = ")
         assert sec[7] == "64 חוד' * 5,300.00 ₪ (שכר חודשי ברוטו) * 100% = 339,200.00 ₪;"  # ";" after every calculation line (16.12.2026)
         # the template's "נוכח נסיבות הפיטורין ... הלנת פיצויי פיטורין" sentence gave way to the
         # per-line suffix (Nevo, 15.12.2026)
         # calc reference = its own line under the bottom line (user, 21.12.2026)
-        assert sec[-2].startswith("426,977.02 ₪ * 6% = 25,618.62 ₪ בתוספת ריבית והצמדה כדין")
+        assert sec[-2].startswith("427,805.25 ₪ * 6% = 25,668.31 ₪ בתוספת ריבית והצמדה כדין")
         assert sec[-1] == "מצ\"ב העתק תחשיב מתאים מסומן באות ב'."
 
     def test_fired(self):
@@ -1649,14 +1652,12 @@ class TestHolidaysAndAppendices1212:
         j = next(k for k in range(i + 1, len(paras)) if paras[k].startswith("משכך זכאי התובע לדמי חגים"))
         return paras[i:j + 1]
 
-    def test_partial_election_day_explained(self):
-        # user 12.12: an election day in a partly barred year counts by the year's share, so the
-        # count in ח differs from the days in ט: say why in ח, only then
+    def test_election_day_is_whole_in_the_boundary_year(self):
+        # user 25.12.2026: it was the year's share since 9.12, with a note that explained it
         whole = "\n".join(self._holidays(_paragraphs(_export(self._ssot(rng=("2014-01-01", "2022-12-31"), filing="2023-01-01", industry="construction")))))
         part = "\n".join(self._holidays(_paragraphs(_export(self._ssot(rng=("2014-01-01", "2022-12-31"), filing="2023-06-01", industry="construction")))))
-        note = "(מתוכם יום בחירה, שחושב לפי החלק היחסי של השנה שלא התיישן)"
-        assert note in part
-        assert note not in whole
+        assert "החלק היחסי" not in part and "החלק היחסי" not in whole
+        assert not re.search(r"\d+\.\d+ ימי חג", part)
 
     def test_rest_days_named_by_the_form_and_days_due(self):
         ssot = self._ssot()

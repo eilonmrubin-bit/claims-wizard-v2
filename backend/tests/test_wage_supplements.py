@@ -75,3 +75,10 @@ def test_general_industry_and_a_covering_garage_wage_have_none():
     for ssot in (_calc(_supplements_case("general", "monthly", 7000)), _calc(_supplements_case("garages", "hourly", 45))):
         claim, _ = _docs(ssot)
         assert "מהשכר שלפיו יש לחשב" not in claim and "₪, למשרה מלאה)" not in claim
+
+
+def test_the_rule_is_cited_only_where_it_applies():
+    """No order supplements in a general claim: פיסנקו is not in its sources (found 25.12.2026)."""
+    from tests.test_limitation_payment_date import _case, _sheets
+    assert "249/09" not in "\n".join(_sheets(_case("2023-12-20")).values())
+    assert "249/09" in "\n".join(_sheets(_case("2023-12-20", "agriculture")).values())

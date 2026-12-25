@@ -37,7 +37,8 @@ class MonthShare:
     def __post_init__(self) -> None:
         self._fr = {t: {tuple(x.month): x.fraction for x in rows}
                     for t, rows in (self.limitation.month_fractions or {}).items()}
-        self._ws = {w.type_id: w.effective_window_start for w in self.limitation.windows}
+        self._ws = {w.type_id: w.claim_start or w.effective_window_start for w in self.limitation.windows}
+        self._dated = next((w.effective_window_start for w in self.limitation.windows if w.type_id == "general"), None)
         self._employed = [(ep.start, ep.end) for ep in self.inp.employment_periods if ep.start and ep.end]
 
     def claimed(self, month, type_id: str = "general") -> Decimal:
@@ -63,6 +64,10 @@ class MonthShare:
             return self.claimed((start.year, start.month), type_id)
         return filter_period_by_window(start, end, ONE, self._ws.get(type_id), self.filing,
                                        self._employed).fraction
+
+    def dated(self, day: date) -> bool:
+        """A single day (a holiday) inside the general claim period, by its own date."""
+        return (self._dated is None or day >= self._dated) and (self.filing is None or day <= self.filing)
 
     def window_start(self, type_id: str = "general") -> date | None:
         return self._ws.get(type_id)

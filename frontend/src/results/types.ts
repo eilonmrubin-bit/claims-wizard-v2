@@ -553,6 +553,8 @@ export interface LimitationWindow {
   type_name: string;
   base_window_start: string;
   effective_window_start: string;
+  /** The first day claimed of what is paid by the month: the month at the window's start is whole */
+  claim_start: string;
   freeze_periods_applied: FreezePeriodApplied[];
   claimable_duration?: { display: string; days?: number };
 }

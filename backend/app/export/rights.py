@@ -185,7 +185,7 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
         rate = float(temp[0][1]["rate"])
         method.append(f"עובד זמני (ששת החודשים הראשונים): {rate * 100:g}% מהשכר החודשי הרגיל לכל חודש, "
                       "במקום דמי חגים. בעמודת השווי מופיע השכר החודשי.")
-    rs.header(method, ctx.lim_line("general"))
+    rs.header(method, ctx.lim_line("general", "holidays"))
     # The weekday column only when holidays are listed (a temporary worker's months have none)
     win0 = ctx.win_start("general")
     dow_col = [Col("dow", "יום", 9)] if any(
@@ -270,7 +270,7 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
         who, me = ("התובעת פוטרה", "פוטרה כדי למנוע ממנה") if ctx.female else ("התובע פוטר", "פוטר כדי למנוע ממנו")
         method.append(f"{who} לאחר 11 חודשי עבודה ומעלה: חזקה כי {me} את זכויות השנה, "
                       "ולכן לא הוחלה שנת ההמתנה.")
-    rs.header(method + ([rec_note] if rec_note else []), ctx.lim_line("general"))
+    rs.header(method + ([rec_note] if rec_note else []), ctx.lim_line("general", "recreation"))
     if not rc["years"]:
         return _recreation_temp_only(rs, ctx, rc, temp)
     # "שנת ותק" only when it differs from the work year (industry seniority, a reset)

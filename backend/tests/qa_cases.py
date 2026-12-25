@@ -912,4 +912,15 @@ REGRESSION_CASES: list[dict] = [
     _supplements_case("agriculture", "monthly", 7000, spouse="none"),
     {**_supplements_case("metal", "hourly", 50, name="wage supplements, the bonus not claimed"),
      "right_toggles": {"seniority_bonus": {"enabled": False}}},
+    # 25.12.2026: limitation by the payment date. The window starts inside a month, before and after the
+    # summer of the year, on the 1st, in a break; every industry's recreation, a monthly cleaning worker
+    *(_long_day_case("2017-03-01", "2023-11-15", industry=ind, wage=45, wage_type="hourly", birth_year=1985, filing_date=filed,
+                     termination_reason=reason, name=f"limitation by payment date, {ind}, filed {filed}, {reason}")
+      for ind in ("general", "construction", "cleaning", "agriculture", "halls", "metal")
+      for filed, reason in (("2026-05-20", "fired"), ("2027-01-12", "resigned"))),
+    *(_long_day_case("2017-01-01", "2023-11-15", industry=ind, wage=9000, birth_year=1985, filing_date=filed,
+                     name=f"limitation by payment date, monthly, {ind}, filed {filed}")
+      for ind, filed in (("cleaning", "2026-12-20"), ("general", "2026-12-01"), ("construction", "2027-04-18"))),
+    {**_long_day_case("2018-01-01", "2023-11-15", wage=9000, birth_year=1985, filing_date="2026-12-20", name="limitation, the window starts in a break"),
+     "employment_periods": [{"id": "ep0", "start": "2018-01-01", "end": "2019-06-10"}, {"id": "ep1", "start": "2019-06-25", "end": "2023-11-15"}]},
 ]

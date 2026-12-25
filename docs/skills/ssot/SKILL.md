@@ -708,6 +708,7 @@ SSOT.rights_results: {
   recreation: RecreationResult           // ראה recreation/SKILL.md §SSOT Output Schema
                                          // (כולל day_value_effective_date לכל מקטע ו-industry_fallback_used)
   // הערה: לכל שנת עבודה (years[]) נכתבים בשלב ההתיישנות, לתצוגה בלבד:
+  // payment_due לכל שנה: היום האחרון לתשלום ההבראה, שלפיו נקבעת ההתיישנות. ריק = משולם מדי חודש (recreation/SKILL.md §Payment Date)
   // claimable_fraction (1 = כל השנה בחלון, 0 = התיישנה, ביניהם = שנה חצויה, לפי ימי העסקה)
   // ו-claimable_value = entitled_value × claimable_fraction. סכום השנים = per_right.recreation.claimable_amount.
 
@@ -775,6 +776,7 @@ SSOT.limitation_results: {
     type_name: string                    // "התיישנות כללית", "התיישנות חופשה"
     base_window_start: date              // ללא הקפאות
     effective_window_start: date         // עם הקפאות
+    claim_start: date                    // היום הראשון שנתבע ממה שמשתלם מדי חודש: תחילת החודש שבו מתחיל החלון (limitation/SKILL.md). בחופשה: effective_window_start
     freeze_periods_applied: List<{       // הקפאות שהשפיעו
       name: string
       start_date: date
@@ -797,7 +799,7 @@ SSOT.limitation_results: {
       full_amount: decimal
       fraction: decimal                  // e.g., 18/30
       claimable_amount: decimal
-      claimable_units: decimal?          // נסיעות/אש"ל: ימים/לילות שלמים (עיגול כלפי מטה, 10.12.2026)
+      claimable_units: decimal?          // נסיעות/אש"ל בחודש שנחתך במועד ההגשה: ימים/לילות שלמים (עיגול כלפי מטה, 10.12.2026)
     }>?
   }>
 
@@ -827,6 +829,7 @@ SSOT.limitation_results: {
       type_name: string
       base_window_start: date
       effective_window_start: date
+      claim_start: date                  // כמו ב-limitation_results
       claimable_duration: Duration       // effective_window_start → filing_date
     }>
     freeze_periods: List<{

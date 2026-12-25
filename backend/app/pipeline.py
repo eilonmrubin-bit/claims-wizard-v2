@@ -426,6 +426,16 @@ def _calendar_duration_display(start: date | None, end: date | None) -> str:
     return _join_duration_parts(months // 12, months % 12, days)
 
 
+def _hourly_at_end(ssot: SSOT):
+    """Whether the worker was paid by the hour at the end of a work year (cleaning §11(ה): his recreation is
+    paid with every wage, so its limitation goes month by month)."""
+    def at_end(start: date, end: date) -> bool:
+        rows = [r for r in ssot.period_month_records if (start.year, start.month) <= r.month <= (end.year, end.month)]
+        return bool(rows) and max(rows, key=lambda r: r.month).salary_input_type == SalaryType.HOURLY
+
+    return at_end
+
+
 def _month_claim_share(ssot: SSOT, filing_date):
     """A month's share inside the general claim period, by employed days (as every right)."""
     window = next((w for w in ssot.limitation_results.windows if w.type_id == "general"), None)
@@ -437,7 +447,7 @@ def _month_claim_share(ssot: SSOT, filing_date):
         first = date(month[0], month[1], 1)
         last = date(month[0], month[1], monthrange(month[0], month[1])[1])
         return filter_period_by_window(
-            first, last, Decimal("1"), window.effective_window_start, filing_date, employed_ranges,
+            first, last, Decimal("1"), window.claim_start, filing_date, employed_ranges,
         ).fraction
 
     return share
@@ -1142,6 +1152,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 seniority_basis=rec_cfg.seniority_basis,
                 waive_last_waiting=_near_year_dismissal(ssot) and _near_year_toggle(ssot, "recreation"),
                 temp_months=rec_cfg.temp_months,
+                payment_months=rec_cfg.payment_months,
+                paid_monthly=_hourly_at_end(ssot) if rec_cfg.hourly_paid_monthly else None,
             )
             if rec_cfg.temp_months and rec_cfg.temp_pay_rate and recreation_result.temp_months_end:
                 # Agriculture/gardening §32(ד): a share of the wage for the temporary months

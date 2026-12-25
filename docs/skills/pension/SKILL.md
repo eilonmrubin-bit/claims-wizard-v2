@@ -240,7 +240,7 @@ class PensionResult:
 ## §Pipeline Integration
 
 - **Phase 2** — after `compute_travel()` (cleaning travel addition)
-- **Phase 3** — limitation: filter months by `effective_window_start ≤ month_start ≤ filing_date`
+- **Phase 3** — limitation: months from the general window's `claim_start` (the boundary month whole) to the filing date
 - **Phase 3** — deduction: `deductions_input.get("pension", 0)`
 - **settings.json** — `right_limitation_mapping["pension"] = "general"` (already present)
 

@@ -763,8 +763,8 @@ class Ctx:
 
     def win_start(self, type_id: str = "general") -> date | None:
         for w in (self.s.get("limitation_results") or {}).get("windows") or []:
-            if w.get("type_id") == type_id:
-                return d(w.get("effective_window_start"))
+            if w.get("type_id") == type_id:  # what is paid by the month: its first month, whole
+                return d(w.get("claim_start") or w.get("effective_window_start"))
         return None
 
     def deposited(self, rid: str) -> float:
@@ -2347,9 +2347,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentenc
                 rows.append([str(y["year"]) if k == 0 else "", x.get("name") or "",
                              fmt_date(g) if g else "", self.DAY_NAMES.get(x.get("day_of_week") or "", "")])
             if y.get("election_day_entitled"):
-                share = float(y.get("_ef") or 1)
-                rows.append(["" if hs else str(y["year"]),
-                             "יום בחירה" + ("" if share >= 1 - 1e-9 else f" (חלק יחסי: {share:.2f})"), "", ""])
+                rows.append(["" if hs else str(y["year"]), "יום בחירה", "", ""])
         if not rows:
             return None
         # inside the text's margins, every row on one line (user, 21.12.2026); centred under the
@@ -2416,7 +2414,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentenc
             dates = {str(ln.get("start"))[:10] for ln in L8.lines(rp, f"dates:{yy}")}
             ef = L8.fact(rp, f"election_share:{yy}")
             per_year.append({**y, "holidays": [x for x in y.get("holidays") or [] if str(x.get("gregorian_date"))[:10] in dates],
-                             "election_day_entitled": ef > 0, "_ef": ef, "_lines": g.get("lines") or [],
+                             "election_day_entitled": ef > 0, "_lines": g.get("lines") or [],
                              "_total": float(g.get("total") or 0)})
         considered, fell_count = int(L8.fact(rp, "considered")), int(L8.fact(rp, "fell"))
         elections = int(L8.fact(rp, "election_years"))

@@ -268,15 +268,16 @@ class TestEightYearsSixDayWeek:
         # §8 rows 5,6,6,7,7,7,7,7; 378 until 06.2023, 418 from 07.2023 (2023 split 181/184 days)
         y2023 = D(7) * (D(181) * 378 + D(184) * 418) / D(365)
         full = D(5 * 378 + 6 * 378 * 2 + 7 * 378 * 3) + y2023 + D(7 * 418)
-        claim = D(6 * 378) * D(54) / D(365) + D(6 * 378 + 7 * 378 * 3) + y2023 + D(7 * 418)
+        # 2018 was due by 30.09.2018, before the window (08.11.2018): time-barred as a whole
+        claim = D(6 * 378 + 7 * 378 * 3) + y2023 + D(7 * 418)
         f, c = amounts(ssot)["recreation"]
         assert near(f, full) and near(c, claim)
 
     def test_pension(self, ssot):
-        # §11: 9,100 × 6.5% = 591.50 × 96 months = 56,784; claim: Nov 2018 23/30 + 73 months
+        # §11: 9,100 × 6.5% = 591.50 × 96 months = 56,784; claim: from Nov 2018, whole (due at its end) = 74 months
         f, c = amounts(ssot)["pension"]
         assert near(f, 56784)
-        assert near(c, D("591.5") * (73 + D(23) / D(30)))
+        assert near(c, D("591.5") * 74)
 
     def test_severance_fired_no_limitation(self, ssot):
         # §10: 9,100 × 8.333% × 96 = 72,797.09, no limitation when fired
@@ -324,9 +325,9 @@ class TestSeverance:
         assert near(r["severance"].full_amount, 21600) and near(r["severance"].after_deductions, 16600)
 
     def test_resigned_limitation(self):
-        # filed 01.01.2030 → window from 02.07.2022: 600 × (29 + 30/31) = 17,980.65
+        # filed 01.01.2030 → window from 02.07.2022: July 2022, due at its end, is whole. 600 × 30
         s = run(term="resigned", **dict(SEV, filing=date(2030, 1, 1)))
-        assert near(amounts(s)["severance"][1], "17980.65")
+        assert near(amounts(s)["severance"][1], 18000)
 
     def test_wage_rose_in_the_last_year(self):
         sal = [(date(2023, 1, 1), date(2023, 12, 31), 8000, "monthly"),
@@ -759,14 +760,14 @@ def test_break_in_employment_is_unpaid_leave():
     assert len(rec) == 2 and near(rec[0], year1) and near(rec[1], D("1254"))
 
 
-def test_choice_day_in_year_cut_by_limitation_is_proportional():
+def test_choice_day_in_year_cut_by_limitation_is_whole():
     """Construction, 2017–2024, Sun–Thu 8.4 h × 50 (daily 420), filed 10.05.2026 → window from
     08.11.2018. 53 holidays + 8 choice days in full; claimable: 39 holidays + choice days of
-    2019–2024 + 2018's choice day × 54/365 (user decision 09.12.2026)."""
+    2018–2024: it could be taken until the end of 2018 (user decision 25.12.2026)."""
     s = run(date(2017, 1, 1), date(2024, 12, 31), filing=date(2026, 5, 10), industry="construction")
     f, c = amounts(s)["holidays"]
     assert near(f, (53 + 8) * 420)
-    assert near(c, (39 + 6 + D(54) / D(365)) * 420)
+    assert near(c, (39 + 7) * 420)
 
 
 # =============================================================================
@@ -1075,10 +1076,9 @@ def test_construction_far_rate_only_from_feb_2016():
     assert near(rates[(2016, 1)], "26.40") and near(rates[(2016, 2)], "33.90")
 
 
-def test_limitation_split_by_employed_days_only():
-    # User decision 10.12.2026: a month/year cut by the window is split by employed days only.
-    # January 2026: worked 1–10 and 25–31 (17 days); the window starts mid-January,
-    # so only the 7 days from the 25th are inside it → 7/17 of January (not a calendar share).
+def test_the_month_at_the_window_start_is_claimed_whole_also_with_a_break():
+    # User decision 25.12.2026 (by the payment date, ע"ע 49974-09-12): January 2026, worked 1–10 and
+    # 25–31, was due at its end, inside the window that starts mid-January → claimed whole.
     eps = [(date(2026, 1, 1), date(2026, 1, 10)), (date(2026, 1, 25), date(2026, 3, 31))]
     pats = [(s, e, SUN_THU, [FULL], []) for s, e in eps]
     sal = [(s, e, 10000, "monthly") for s, e in eps]
@@ -1087,7 +1087,7 @@ def test_limitation_split_by_employed_days_only():
     assert date(2026, 1, 11) <= ws <= date(2026, 1, 24)
     jan = sum(m.month_value for m in s.rights_results.pension.months if m.month == (2026, 1))
     rest = sum(m.month_value for m in s.rights_results.pension.months if m.month != (2026, 1))
-    assert near(amounts(s)["pension"][1], rest + jan * D(7) / D(17))
+    assert near(amounts(s)["pension"][1], rest + jan) and jan > 0
 
 
 def test_filter_period_by_window_employed_days():
