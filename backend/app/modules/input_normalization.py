@@ -1,6 +1,6 @@
 """Step 0a: the rules by which one answer on the form decides another (PIPELINE.md §שלב ⓪א).
 
-Three rules, each approved by the user; no other rule is added here without the skill. Nothing
+Four rules, each approved by the user; no other rule is added here without the skill. Nothing
 after this step checks these conditions again: the calculation, the claim, the Excel and the
 screen read the value in SSOT.input.
 """
@@ -21,6 +21,12 @@ def normalize(entered: SSOTInput) -> tuple[SSOTInput, list[InputNormalization]]:
     if entered.industry == "metal" and size == "large":
         result = replace(result, industry="metal_large")
         applied.append(InputNormalization("metal_large", "industry", "metal", "metal_large"))
+
+    # The alternative calculation without the agriculture order: a gardening worker is calculated,
+    # and shown, as one of the general law (user, 25.12.2026)
+    if entered.industry == "gardening" and entered.alternative and entered.alternative.gardening_general_law:
+        result = replace(result, industry="general")
+        applied.append(InputNormalization("gardening_general_law", "industry", "gardening", "general"))
 
     # Without a work permit there are by definition no payslips (user, 12.12.2026)
     claim = entered.claim_document

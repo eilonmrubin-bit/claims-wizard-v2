@@ -1,4 +1,5 @@
-"""The alternative calculation (תחשיב חלופי): overtime options and net as gross.
+"""The alternative calculation (תחשיב חלופי): overtime options, net as gross,
+and gardening by the general law.
 
 overtime-calculation/SKILL.md §Alternative Calculations, salary-conversion/SKILL.md
 §Net/gross alternative. The alternative is a separate calculation (SSOTInput.alternative);
@@ -106,3 +107,109 @@ def test_api_alternative_reaches_the_calculation():
     # Hourly pay (not global): premium only = the legal amount; a cap above 60 is 60
     assert alt["input"]["alternative"]["monthly_ot_cap"] == 60
     assert ot(alt)["full_amount"] <= ot(base)["full_amount"]
+
+
+# Daily threshold of 9 hours in a 5-day week, and gardening by the general law (user, 25.12.2026)
+
+NINE = AlternativeInput(daily_threshold="nine")
+GENERAL_LAW = AlternativeInput(gardening_general_law=True)
+
+
+def _week(alt=None, shift=("08:00", "18:00"), amount=50, stype="hourly", **kw):
+    """7–11.01.2024, Sun–Thu, 50 ₪ an hour."""
+    return run(date(2024, 1, 7), date(2024, 1, 13), shift=shift, amount=amount, stype=stype,
+               filing=date(2025, 1, 1), alt=alt, **kw)
+
+
+def test_nine_hours_daily_and_weekly_overtime():
+    """10 h a day: 1 h of daily overtime each day (5 × 25%). The 45 regular hours exceed 42 by 3,
+    all in Thursday's shift, after its own hour of overtime: 1 × 25% and 2 × 50%."""
+    s = _week(NINE)
+    assert [sh.threshold for sh in s.shifts] == [D(9)] * 5
+    assert near(_ot(s), 50 * (5 * D("0.25") + 1 * D("0.25") + 2 * D("0.5")))
+    # the claim: 8 h of 25% (1.6 a day)
+    assert near(_ot(_week()), 50 * 8 * D("0.25"))
+
+
+def test_nine_hour_days_have_weekly_overtime_only():
+    """9 h a day: no daily overtime; the 3 hours above 42 are weekly overtime (2 × 25%, 1 × 50%)."""
+    s = _week(NINE, shift=("08:00", "17:00"))
+    assert near(_ot(s), 50 * (2 * D("0.25") + D("0.5")))
+
+
+def test_nine_hours_in_a_short_week_is_lower():
+    """Four days of 9 h (36 h in the week): nothing above 9 a day or 42 a week."""
+    days = [0, 1, 2, 3]
+    assert _ot(_week(NINE, shift=("08:00", "17:00"), days=days)) == 0
+    assert near(_ot(_week(shift=("08:00", "17:00"), days=days)), 50 * 4 * D("0.6") * D("0.25"))
+
+
+@pytest.mark.parametrize("kw", [
+    {"birth": 2008},                                    # under 18: 8 hours a day
+    {"days": [0, 1, 2, 3, 4, 5], "shift": ("08:00", "16:30")},  # 6-day week: 8, Friday 7
+    {"shift": ("21:00", "06:00")},                      # night work: 7
+])
+def test_other_thresholds_do_not_move(kw):
+    assert [sh.threshold for sh in _week(NINE, **kw).shifts] == [sh.threshold for sh in _week(**kw).shifts]
+    assert amounts(_week(NINE, **kw)) == amounts(_week(**kw))
+
+
+def test_an_order_that_sets_the_day_keeps_it(monkeypatch):
+    from app.pipeline import _ot_config_from_settings
+    from app.utils.static_data import get_static_data
+    monkeypatch.setitem(get_static_data().settings.ot_industry_overrides, "wood", {"threshold_5day": D(8)})
+    assert _ot_config_from_settings("wood", None, D(9)).threshold_5day == 8
+    assert _ot_config_from_settings("general", None, D(9)).threshold_5day == 9
+    assert _ot_config_from_settings("general").threshold_5day == D("8.4")
+
+
+def test_nine_hours_keeps_the_value_of_a_day():
+    """A daily wage is still divided by 8.4, and only overtime changes."""
+    def year(alt):
+        return run(date(2023, 1, 1), date(2024, 12, 31), shift=("08:00", "18:00"), amount=420, stype="daily",
+                   glob=True, filing=date(2025, 6, 1), term="fired", alt=alt)
+    base, alt = year(None), year(NINE)
+    assert {r.salary_hourly for r in alt.period_month_records} == {D(50)}
+    a, b = amounts(base), amounts(alt)
+    assert a.pop("overtime") != b.pop("overtime")
+    assert a == b
+
+
+def test_nine_hours_of_a_global_daily_wage():
+    """A global daily wage pays for 8.4 hours. Sun–Wed of 9 h: the 0.6 h is unpaid and is not
+    overtime, so it is claimed at 100%."""
+    s = _week(NINE, shift=("08:00", "17:00"), days=[0, 1, 2, 3], amount=420, stype="daily", glob=True)
+    assert near(_ot(s), 50 * 4 * D("0.6"))
+
+
+def _gardener(industry, alt=None, **kw):
+    return run(date(2021, 1, 1), date(2024, 12, 31), shift=("08:00", "17:00"), industry=industry, insured=False,
+               filing=date(2025, 1, 1), term="fired", km=10, alt=alt, **kw)
+
+
+def test_gardening_by_the_general_law_equals_the_general_case():
+    alt, general, order = _gardener("gardening", GENERAL_LAW), _gardener("general"), _gardener("gardening")
+    assert alt.input.industry == "general"
+    assert amounts(alt) == amounts(general)
+    assert alt.claim_summary.total_after_deductions < order.claim_summary.total_after_deductions
+    # an amount paid for a right only the order grants changes nothing
+    paid = _gardener("gardening", GENERAL_LAW, ded={"seniority_bonus": 100, "annual_grant": 50})
+    assert paid.claim_summary.total_after_deductions == alt.claim_summary.total_after_deductions
+
+
+@pytest.mark.parametrize("industry", ["agriculture", "construction", "general"])
+def test_general_law_option_is_for_gardening_only(industry):
+    s = _gardener(industry, GENERAL_LAW)
+    assert s.input.industry == industry
+    assert amounts(s) == amounts(_gardener(industry))
+
+
+@pytest.mark.parametrize("raw, threshold, general", [
+    ({"daily_threshold": "nine", "gardening_general_law": True}, "nine", True),
+    ({"daily_threshold": "10", "gardening_general_law": "yes"}, "legal", False),
+    ({}, "legal", False),
+])
+def test_reading_the_new_options(raw, threshold, general):
+    from app.ssot_io.read_input import _parse_alternative
+    alt = _parse_alternative(raw)
+    assert (alt.daily_threshold, alt.gardening_general_law) == (threshold, general)

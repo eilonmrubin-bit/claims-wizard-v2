@@ -14,17 +14,19 @@ import { fieldHelp, sectionHelp } from '../helpTexts';
 // or reaches the claim.
 
 const AMENDMENT_24_CAP = 60;
-const DEFAULTS: AlternativeOptions = { net_as_gross: false, employee_pension: 'auto', hourly_basis: 'legal', claim_scope: 'legal', monthly_ot_cap: null };
+const DEFAULTS: AlternativeOptions = { net_as_gross: false, employee_pension: 'auto', hourly_basis: 'legal', claim_scope: 'legal', monthly_ot_cap: null,
+  daily_threshold: 'legal', gardening_general_law: false };
 
 type Props = React.ComponentProps<typeof ResultsView> & { input: SSOTInput };
 
 const isRegular = (o: AlternativeOptions) =>
-  !o.net_as_gross && o.employee_pension === 'auto' && o.hourly_basis === 'legal' && o.claim_scope === 'legal' && o.monthly_ot_cap == null;
+  !o.net_as_gross && o.employee_pension === 'auto' && o.hourly_basis === 'legal' && o.claim_scope === 'legal' && o.monthly_ot_cap == null
+  && o.daily_threshold === 'legal' && !o.gardening_general_law;
 
 export default function AlternativeResults(props: Props) {
   const { ssot, input } = props;
   const [open, setOpen] = useState(false);
-  const [options, setOptions] = useState<AlternativeOptions>(DEFAULTS);
+  const [chosen, setOptions] = useState<AlternativeOptions>(DEFAULTS);
   const [shown, setShown] = useState<{ ssot: Props['ssot']; options: AlternativeOptions } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +36,16 @@ export default function AlternativeResults(props: Props) {
 
   const hasNet = (input.salary_tiers ?? []).some((t) => t.net_or_gross === 'net');
   const hasOvertime = !!(ssot as { rights_results?: { overtime?: unknown } }).rights_results?.overtime;
+  // The threshold option matters only when some shift was measured by the 8.4-hour day
+  const hasFiveDayThreshold = ((ssot as { shifts?: { threshold?: number | string | null }[] }).shifts ?? [])
+    .some((sh) => Number(sh.threshold) === 8.4);
+  const isGardening = input.industry === 'gardening';
+  // A choice made before the form changed does not count where its option is no longer offered
+  const options: AlternativeOptions = {
+    ...chosen,
+    daily_threshold: hasFiveDayThreshold ? chosen.daily_threshold : 'legal',
+    gardening_general_law: isGardening && chosen.gardening_general_law,
+  };
   const set = (patch: Partial<AlternativeOptions>) => setOptions((o) => ({ ...o, ...patch }));
   const regularTotal = Number((ssot as { claim_summary?: { total_after_deductions?: number } }).claim_summary?.total_after_deductions ?? 0);
 
@@ -82,6 +94,19 @@ export default function AlternativeResults(props: Props) {
         className="alternative-panel"
       >
         <Form layout="vertical">
+          {isGardening && (
+            <>
+              <Typography.Title level={5} style={{ marginTop: 0 }}>ענף</Typography.Title>
+              <Field>
+                <Checkbox
+                  checked={options.gardening_general_law}
+                  onChange={(e) => set({ gardening_general_law: e.target.checked })}
+                >
+                  <HelpLabel text="גננות לפי הדין הכללי (בלי צו החקלאות)" help={fieldHelp.altGardening} />
+                </Checkbox>
+              </Field>
+            </>
+          )}
           <Typography.Title level={5} style={{ marginTop: 0 }}>שכר</Typography.Title>
           <Field>
             <Checkbox
@@ -108,6 +133,18 @@ export default function AlternativeResults(props: Props) {
           </Field>
           <Typography.Title level={5}>שעות נוספות</Typography.Title>
           {!hasOvertime && <Typography.Paragraph type="secondary">אין שעות נוספות בחישוב.</Typography.Paragraph>}
+          <Field label={<HelpLabel text="סף יומי בשבוע של חמישה ימים" help={fieldHelp.altDailyThreshold} />}>
+            <Radio.Group
+              disabled={!hasFiveDayThreshold}
+              value={options.daily_threshold}
+              onChange={(e) => set({ daily_threshold: e.target.value })}
+            >
+              <Space direction="vertical">
+                <Radio value="legal">8.4 שעות</Radio>
+                <Radio value="nine">9 שעות</Radio>
+              </Space>
+            </Radio.Group>
+          </Field>
           <Field label={<HelpLabel text="ערך שעתי" help={fieldHelp.altHourlyBasis} />}>
             <Radio.Group
               disabled={!hasOvertime}

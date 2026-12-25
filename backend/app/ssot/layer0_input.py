@@ -267,6 +267,10 @@ class AlternativeInput:
     # net-to-gross: the employee pension share in the gross-up (user, 20.12.2026):
     # "auto" = by the payslips fact (fictitious → included) | "with" | "without"
     employee_pension: str = "auto"
+    # overtime: the daily threshold in a 5-day week, "legal" (8.4) | "nine" (user, 25.12.2026)
+    daily_threshold: str = "legal"
+    # gardening: by the general law and orders, without the agriculture order (user, 25.12.2026)
+    gardening_general_law: bool = False
 
 
 @dataclass

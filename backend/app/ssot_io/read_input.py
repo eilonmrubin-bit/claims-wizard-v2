@@ -68,6 +68,8 @@ def _parse_alternative(raw: Any):
         hourly_basis="actual_hours" if raw.get("hourly_basis") == "actual_hours" else "legal",
         claim_scope="premium_only" if raw.get("claim_scope") == "premium_only" else "legal",
         monthly_ot_cap=min(cap, Decimal("60")) if cap is not None else None,
+        daily_threshold="nine" if raw.get("daily_threshold") == "nine" else "legal",
+        gardening_general_law=raw.get("gardening_general_law") is True,
     )
 
 

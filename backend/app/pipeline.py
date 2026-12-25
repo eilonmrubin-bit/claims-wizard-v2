@@ -62,7 +62,7 @@ from .modules.limitation_apply import apply_limitation
 from .modules.deductions import apply_all_deductions
 from .modules.summary import compute_summary
 from .modules.monthly_hours import compute_monthly_hours_average
-from .modules.overtime.alternatives import apply_alternative_pricing
+from .modules.overtime.alternatives import ALTERNATIVE_DAILY_THRESHOLD, apply_alternative_pricing
 from .modules.severance import compute_severance
 from .modules.recreation import compute_recreation
 from .modules.vacation import compute_vacation
@@ -135,17 +135,20 @@ def _pension_eligibility(ssot: SSOT) -> PensionEligibility:
     )
 
 
-def _ot_config_from_settings(industry: str | None = None, birthday: date | None = None) -> OTConfig:
+def _ot_config_from_settings(industry: str | None = None, birthday: date | None = None,
+                             threshold_5day: Decimal | None = None) -> OTConfig:
     """Build the OT config from settings.json (ot_config section).
 
     An industry order can change a threshold (ot_config.industry_overrides,
     overtime/SKILL.md §Industry Overrides): halls night shift = 6 hours (halls order §16, §22).
+    threshold_5day: the alternative calculation's daily threshold instead of the law's. An
+    order that sets its own day, and a worker under 18, keep theirs.
     """
     settings = get_static_data().settings
     cfg = settings.ot_config
     values = dict(
         weekly_cap=cfg.weekly_cap,
-        threshold_5day=cfg.threshold_5day,
+        threshold_5day=threshold_5day or cfg.threshold_5day,
         threshold_6day=cfg.threshold_6day,
         threshold_eve_rest=cfg.threshold_eve_rest,
         threshold_night=cfg.threshold_night,
@@ -654,6 +657,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             )
 
         # Step 2: OT stages 1-7
+        alt = ssot.input.alternative
         if ssot.daily_records:
             ot_result = run_overtime_stages_1_to_7(
                 daily_records=ssot.daily_records,
@@ -661,7 +665,9 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 district=ssot.input.district,
                 config=_ot_config_from_settings(ssot.input.industry, worker_birthday(
                     ssot.input.personal_details.birth_year, ssot.input.personal_details.birth_date)
-                    if ssot.input.personal_details else None),
+                    if ssot.input.personal_details else None,
+                    # detection only: the hours a daily wage pays for (steps 4, 8) stay the law's
+                    threshold_5day=ALTERNATIVE_DAILY_THRESHOLD if alt and alt.daily_threshold == "nine" else None),
                 holiday_windows=get_holiday_windows(
                     min(dr.date for dr in ssot.daily_records),
                     max(dr.date for dr in ssot.daily_records),
@@ -811,7 +817,6 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         pattern_scopes = compute_pattern_scopes(ssot.daily_records, ssot.effective_periods, full_week)
 
         # Step 4: Salary Conversion
-        alt = ssot.input.alternative
         net_as_gross = bool(alt and alt.net_as_gross)
         with_pension = include_employee_pension_for(ssot.input)
         if ssot.period_month_records and ssot.effective_periods:

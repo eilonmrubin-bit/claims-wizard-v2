@@ -107,7 +107,7 @@ SSOT.input
   SSOT.input — הערכים שלפיהם מחשבים
   SSOT.input_normalizations — רשימה: איזה כלל הופעל, על איזה שדה, מה הוזן ומה נקבע
 
-הכללים (שלושה, ורק הם):
+הכללים (ארבעה, ורק הם):
   1. metal_large — industry = "metal" ו-right_specific_inputs.industry.employer_size = "large"
        → industry = "metal_large". צו המתכת 2004 חל על מפעל של עד 20 עובדים; מעל זה חלים צו 1979
        וצו הפנסיה הענפי 2006 (המשתמש, 20.12.2026).
@@ -115,6 +115,8 @@ SSOT.input
        בלי אישור עבודה אין תלושים בהגדרה (המשתמש, 12.12.2026).
   3. sleeps_at_home — claim_document.lodging_place = "home" → lodging_input = null. תקופות הלינה נשארות
        בטופס ולא נכנסות לחישוב: נסיעות בכל יום עבודה, אין אש"ל (המשתמש, 12.12.2026; meal-allowance §3.1).
+  4. gardening_general_law — industry = "gardening" ו-alternative.gardening_general_law → industry = "general".
+       תחשיב חלופי בלבד: כל הזכויות, המסך והאקסל לפי הדין הכללי, בלי צו החקלאות (המשתמש, 25.12.2026).
 
 לוגיקה:
   פונקציה טהורה אחת, normalize(). הכללים אינם תלויים זה בזה, והפעלה חוזרת לא משנה דבר.
@@ -516,7 +518,9 @@ SSOT.input
 ```
 לא שלב נפרד: כשהקלט כולל alternative, אותו pipeline רץ עם השינויים:
   net_as_gross — בהמרת השכר (שלב 4) נטו נחשב כברוטו, בלי גילום (salary-conversion/SKILL.md)
-  אפשרויות שעות נוספות — אחרי כל הזכויות ולפני ההתיישנות, שורות התמחור של stage 8 מתומחרות מחדש
+  gardening_general_law — בנרמול הקלט (שלב ⓪א) ענף הגננות מחושב כענף הכללי
+  daily_threshold — בזיהוי השעות הנוספות (stages 1-7) הסף היומי בשבוע של 5 ימים הוא 9 במקום 8.4
+  אפשרויות התמחור של השעות הנוספות — אחרי כל הזכויות ולפני ההתיישנות, שורות התמחור של stage 8 מתומחרות מחדש
   ותוצאת השעות הנוספות נבנית מחדש (overtime-calculation/SKILL.md §Alternative Calculations)
 ההתיישנות, הניכויים והסיכום רצים כרגיל. ריצה נפרדת מהסרגל הצדדי בתוצאות, לא נשמרת כתביעה.
 ```

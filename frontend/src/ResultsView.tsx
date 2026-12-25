@@ -303,7 +303,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
   };
 
   return (
-    <LegalIndustryContext.Provider value={input?.industry ?? ssot.input?.industry}>
+    <LegalIndustryContext.Provider value={(alternative ? ssot.input?.industry : input?.industry) ?? ssot.input?.industry}>
     <PresentationContext.Provider value={ssot.presentation}>
     <ClaimAmountsContext.Provider value={claimAmounts}>
     <div className="results-view">

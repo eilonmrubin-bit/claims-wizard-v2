@@ -128,6 +128,20 @@ class TestAlternativeExport:
         # it may be shown to the court: nothing says what it is for (user, 13.12.2026)
         assert not any("משא ומתן" in t or "לא לכתב התביעה" in t for t in texts)
 
+    def test_nine_hours_and_gardening_by_the_general_law(self):
+        """The sheets follow the options (user, 25.12.2026), also when the results come from another version."""
+        ssot = _computed_ssot(termination_reason="fired", industry="gardening",
+                              alternative={"daily_threshold": "nine", "gardening_general_law": True})
+        for body in (ssot, {**ssot, "calc_stamp": "old"}):
+            response = client.post("/export/excel/alternatives", json={"ssot": body})
+            assert response.status_code == 200, response.text
+            wb = load_workbook(io.BytesIO(response.content))
+            texts = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row if isinstance(c.value, str)]
+            assert any("מעבר ל-9 שעות ביום" in t for t in texts)
+            assert any("בלי צו ההרחבה בחקלאות" in t for t in texts)
+            assert not any("8.4 שעות בשבוע של חמישה ימים, 8" in t for t in texts)
+            assert "כללי" in texts and "גננות ונוי" not in texts
+
     def test_court_documents_refuse_the_alternative(self):
         ssot = self._ssot()
         for url in ("/export/excel", "/export/excel/detailed", "/export/claim"):
