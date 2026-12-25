@@ -400,6 +400,11 @@ export const fieldHelp: Record<string, HelpContent> = {
     title: 'יום מנוחה',
     body: 'זה יום המנוחה השבועי של העובד: שבת, שישי או ראשון.',
   },
+  restHoursNotice: {
+    guide: 'rest-hours-notice',
+    title: 'המעסיק הודיע על שעות המנוחה',
+    body: 'מדליקים רק כשהמעסיק מסר לעובד הודעה ברורה על שעות המנוחה השבועית, והן לפחות 36 שעות. בלי הודעה כזו, עבודה במוצאי שבת עד חצות משולמת בתעריף מנוחה.',
+  },
   district: {
     guide: 'district',
     title: 'מחוז',

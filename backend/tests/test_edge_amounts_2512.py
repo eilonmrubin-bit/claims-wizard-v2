@@ -114,7 +114,7 @@ def test_the_amount(case, right, amount):
 
 def _notes(case):
     s = _calc(case)
-    return overtime_method_notes(s["input"], s["shifts"])
+    return overtime_method_notes(s["input"], s["shifts"], s["weeks"])
 
 
 def test_the_excel_explains_the_two_rare_situations():

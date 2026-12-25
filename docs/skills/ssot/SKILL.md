@@ -155,6 +155,7 @@ SSOT.input {
 
   // ═══ קלט פשוט (לא ציר) ═══
   rest_day: "saturday" | "friday" | "sunday"
+  rest_hours_notice: boolean             // המעסיק הודיע לעובד בבירור על שעות המנוחה השבועית. ברירת מחדל false; משפיע רק כשיום המנוחה שבת (overtime-calculation §7.2)
   district: "jerusalem" | "tel_aviv" | "haifa" | "south" | "galil"
   industry: string                       // ענף עבודה
   is_cleaning_supervisor: boolean        // ניקיון: אחראי ניקיון (שכר מינימום ענפי גבוה יותר, cleaning-minimum-wage). ברירת מחדל false
@@ -504,6 +505,7 @@ SSOT.weeks: List<{
   rest_window_start: datetime?           // תחילת חלון 36h
   rest_window_end: datetime?             // סוף חלון 36h
   rest_window_work_hours: decimal        // שעות עבודה בתוך החלון (מינימיזציה)
+  saturday_night_hours: decimal          // עבודה מצאת השבת עד חצות, כשהיא מנוחה כי לא נמסרה הודעה (0 בכל מקרה אחר); להסבר באקסל
 
   // ═══ שבוע חלקי ═══
   is_partial: boolean

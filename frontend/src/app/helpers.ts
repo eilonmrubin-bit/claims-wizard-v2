@@ -254,6 +254,7 @@ export const createEmptyInput = (defaults?: NewClientDefaults): SSOTInput => ({
   work_patterns: [],
   salary_tiers: [],
   rest_day: 'saturday',
+  rest_hours_notice: false,
   district: 'tel_aviv',
   industry: 'general',
   filing_date: getEndOfCurrentMonth(),

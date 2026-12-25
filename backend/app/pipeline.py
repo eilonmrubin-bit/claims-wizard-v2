@@ -676,6 +676,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 same_work={ep.id: None if ep.work_pattern_id in assumed else (
                     ep.salary_amount, ep.salary_type, ep.salary_net_or_gross, ep.salary_is_global,
                     ep.salary_day_hours_basis) for ep in ssot.effective_periods},
+                rest_hours_notice=ssot.input.rest_hours_notice,
             )
 
             if not ot_result.success:

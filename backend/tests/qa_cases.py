@@ -897,6 +897,17 @@ REGRESSION_CASES: list[dict] = [
                "visit_groups": [{"id": "w", "nights_per_visit": 2, "count": 1}]}] if then else [])]}}
       for ind in ("construction", "general")
       for a, b, then in (("2023-01-01", "2024-01-14", None), ("2023-03-08", "2024-01-16", "weekly"), ("2023-03-08", "2024-01-16", "monthly"))),
+    # 25.12.2026: without a clear notice of the rest hours, Saturday night until midnight is rest. Neighbours:
+    # a notice, the other rest days, Friday work until the evening, every kind of wage
+    *({**_period_case("2024-01-07", "2024-06-30", wage=wage, wage_type=t, birth_year=1985, rest_day=rest, rest_hours_notice=notice,
+                      name=f"Saturday night, rest {rest}, notice {notice}, Friday {friday}, {t}"),
+       "work_patterns": [{"id": "wp0", "start": "2024-01-07", "end": "2024-06-30", "pattern_type": "weekly_simple",
+                          "work_days": [1, 2, 3, 5, 6] if friday else [1, 2, 3, 6], "default_shifts": [tr("08:00", "17:00")],
+                          "default_breaks": [], "per_day": {"6": {"shifts": [tr("20:00", "02:00")]}}}]}
+      for wage, t, rest, notice, friday in (
+          (50, "hourly", "saturday", False, False), (50, "hourly", "saturday", True, False), (50, "hourly", "saturday", False, True),
+          (50, "hourly", "saturday", True, True), (50, "hourly", "friday", False, True), (50, "hourly", "sunday", False, True),
+          (400, "daily", "saturday", False, True), (9000, "monthly", "saturday", False, True))),
     # a six-day worker who starts or ends in a week with a holiday on the eve of rest
     *({**_period_case("2023-01-01", "2024-12-31", industry=ind, wage=50, wage_type="hourly", birth_year=1985,
                       name=f"{len(days)} days a week, back at work on {back}, {ind}"),

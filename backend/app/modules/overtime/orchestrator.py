@@ -36,6 +36,7 @@ def run_overtime_stages_1_to_7(
     config: OTConfig | None = None,
     holiday_windows: list | None = None,
     same_work: dict[str, Hashable] | None = None,
+    rest_hours_notice: bool = False,
 ) -> OvertimeResult:
     """Run overtime calculation stages 1-7.
 
@@ -57,6 +58,7 @@ def run_overtime_stages_1_to_7(
         district: Employee's district
         config: OT configuration (uses default if None)
         same_work: which effective periods' shifts join around midnight (stage 1)
+        rest_hours_notice: the employer gave a clear notice of the weekly rest hours (stage 7)
 
     Returns:
         OvertimeResult with shifts, weeks, and updated daily_records
@@ -92,7 +94,7 @@ def run_overtime_stages_1_to_7(
         shifts, weeks = detect_weekly_ot(shifts, weeks, config)
 
         # Stage 7: Rest Window Placement
-        shifts, weeks = place_rest_windows(shifts, weeks, rest_day, district, holiday_windows)
+        shifts, weeks = place_rest_windows(shifts, weeks, rest_day, district, holiday_windows, rest_hours_notice)
 
         return OvertimeResult(shifts=shifts, weeks=weeks, daily_records=daily_records, success=True)
 

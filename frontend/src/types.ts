@@ -300,6 +300,8 @@ export interface SSOTInput {
   work_patterns: WorkPattern[];
   salary_tiers: SalaryTier[];
   rest_day: RestDay;
+  /** The employer gave a clear notice of the weekly rest hours (user, 25.12.2026). Missing = no */
+  rest_hours_notice?: boolean;
   district: District;
   industry: string;
   /** Certified construction foreman (training fund, construction only) */

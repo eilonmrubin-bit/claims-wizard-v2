@@ -185,6 +185,7 @@ def parse_week(d: dict) -> Week:
         rest_window_start=parse_datetime(d.get("rest_window_start")),
         rest_window_end=parse_datetime(d.get("rest_window_end")),
         rest_window_work_hours=Decimal(str(d.get("rest_window_work_hours", 0))),
+        saturday_night_hours=Decimal(str(d.get("saturday_night_hours", 0))),
         is_partial=d.get("is_partial", False),
         partial_reason=d.get("partial_reason"),
         partial_detail=d.get("partial_detail"),

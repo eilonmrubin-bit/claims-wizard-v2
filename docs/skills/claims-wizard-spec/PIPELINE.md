@@ -215,6 +215,7 @@ SSOT.input
 קלט:
   SSOT.daily_records (מ-①)
   SSOT.input.rest_day
+  SSOT.input.rest_hours_notice
   SSOT.input.district
   static_data.shabbat_times (CSV למחוז)
   settings.ot_config

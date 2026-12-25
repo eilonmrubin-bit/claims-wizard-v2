@@ -302,6 +302,9 @@ class SSOTInput:
 
     # Simple inputs
     rest_day: RestDay = RestDay.SATURDAY
+    # The employer gave the worker a clear notice of the weekly rest hours (user, 25.12.2026). Without one
+    # a Saturday rest day lasts until midnight (overtime-calculation/SKILL.md §7.2). Only for Saturday.
+    rest_hours_notice: bool = False
     district: District = District.TEL_AVIV
     industry: str = "general"
     filing_date: date | None = None

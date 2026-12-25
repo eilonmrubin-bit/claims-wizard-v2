@@ -29,7 +29,7 @@ const FIELD_SECTION: Record<string, string | null> = {
   inputMode: 'patterns', nightPlacement: 'patterns',
   salaryType: 'salary', netOrGross: 'salary', globalSalary: 'salary', monthlyHolidays: 'salary',
   absenceDeduction: 'salary', absenceDivisorDays: 'salary', dayHoursBasis: 'salary',
-  restDay: 'settings', district: 'settings', industry: 'settings', woodEmployerSize: 'settings',
+  restDay: 'settings', restHoursNotice: 'settings', district: 'settings', industry: 'settings', woodEmployerSize: 'settings',
   filingDate: 'settings', terminationReason: 'settings', workedOnHolidays: 'settings',
   holidayEveWork: 'settings', cleaningSupervisor: 'settings', metalEmployerSize: 'settings',
   insuredAtStart: 'settings', nearYearRecreation: 'settings',
