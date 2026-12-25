@@ -175,3 +175,17 @@ def test_vacation_years_all_claimed_are_not_said_to_be_partly_barred():
     cut = any(y["claimable_fraction"] < 1 for y in years)
     line = next(p for p in _claim(ssot).split("\n") if "ימי חופשה" in p and "זכאי" in p and "שנת" in p)
     assert ("בשנים שלא התיישנו" in line) is cut
+
+
+def test_a_total_and_its_rest_that_round_apart_by_an_agora_are_not_a_mistake():
+    """521.235 less 500 is written 521.24 and 21.23: each is right by itself."""
+    from app.export.claim_check import run_sums
+    run = [(0, '20,849.40 ₪ * 2.5% = 521.24 ₪;'), (1, 'סה"כ: 521.24 ₪'), (2, 'בניכוי סכומים ששילמה הנתבעת: 500.00 ₪')]
+    assert run_sums([*run, (3, 'סה"כ לתביעה: 21.23 ₪')])[3] == []
+    assert run_sums([*run, (3, 'סה"כ לתביעה: 21.20 ₪')])[3]
+
+
+def test_the_youth_minimum_in_the_excel_fits_a_woman():
+    c = _period_case("2024-01-01", "2024-06-30", birth_year=2007, wage=3000, gender="female")
+    cells = _cells(_calc(c))
+    assert "לתובעת טרם מלאו 18 שנה, ולכן חל שכר המינימום לנער עובד" in cells and "נמוך ממנה" not in cells

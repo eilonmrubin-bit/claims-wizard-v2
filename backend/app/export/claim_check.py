@@ -164,7 +164,7 @@ def run_sums(run: list[Para]) -> tuple[float, float | None, float, list[Finding]
             tv = _value(m_t.group(1))
             if first_total is None:
                 first_lines, first_total = acc, tv
-            elif abs(acc - tv) > 0.006 * max(1, n):
+            elif abs(acc - tv) > max(0.011, 0.006 * n):  # the total before and the rest are each rounded
                 problems.append(Finding(i, "total", f'לאחר הניכוי השורות מגיעות ל-{acc:,.2f} ₪, וה"סה"כ" אומר {tv:,.2f} ₪', p))
             acc, n = tv, 0
         elif m_d:
