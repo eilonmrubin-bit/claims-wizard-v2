@@ -2,14 +2,15 @@
 
 from . import claim_wording_causes as WC
 from .layout import Ctx
+from .legal_text import name
+from .rule_sources import short_source
 
 
 def wage_ceiling_line(ctx: Ctx) -> str:
     """The ceiling of the insured wage: the average wage, or twice it by the metal order of 2006."""
     double = ctx.inp.get("industry") == "metal_large"
-    order, cap = ("צו הפנסיה הענפי במתכת", "פעמיים השכר הממוצע במשק") if double else ("צו ההרחבה הכללי", "השכר הממוצע במשק")
-    return (f"{order}: ההפרשה היא על השכר עד גובה {cap}. בחודשים שבהם השכר (לפי היקף המשרה) עלה על התקרה, "
-            "מוצגת התקרה בעמודת השכר, בהיקף משרה מלא.")
+    order, cap = (short_source(name("order.metal_pension2006")), "פעמיים השכר הממוצע במשק") if double else (short_source(name("order.pension")), "השכר הממוצע במשק")
+    return f"בחודשים שבהם השכר עלה על {cap}, ההפרשות חושבו לפי תקרה זו, בהיקף משרה מלא ({order})."
 
 
 def insured_wage(salary_key: str, it: dict) -> tuple[float, float]:

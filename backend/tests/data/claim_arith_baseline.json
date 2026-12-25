@@ -253,12 +253,12 @@
   "Ctx._pmr_weights": 2,
   "RightSheet._place_explanation": 9,
   "RightSheet.finish": 3,
+  "RightSheet.header": 1,
   "RightSheet.left_table": 11,
   "RightSheet.note": 5,
   "RightSheet.summary_block": 4,
   "RightSheet.table": 7,
   "_monthly_grouped_sheet": 8,
-  "legal_line": 1,
   "ot_column_label": 2,
   "ot_full_hour": 1
  },
@@ -310,11 +310,17 @@
   "sheet_vacation.base_expr": 3,
   "sheet_vacation.days": 2
  },
+ "rule_sources.py": {
+  "topic_rules": 1
+ },
+ "rules_used.py": {},
  "salary_sheet.py": {
-  "build_salary_sheet": 11,
+  "build_salary_sheet": 12,
   "calc_steps": 9,
   "is_full_day": 3
  },
+ "section_14.py": {},
+ "wage_supplements.py": {},
  "youth_sources.py": {
   "_fix_heights": 4,
   "write_youth_sources.line": 4
