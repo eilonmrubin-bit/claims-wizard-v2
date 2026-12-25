@@ -28,7 +28,7 @@ from app.ssot import (
 def weeks_with_work(start: date, end: date, daily_records: list[DailyRecord]) -> set[date]:
     """The Sundays of the weeks with at least one work day in start..end. A home week of a cyclic
     pattern has none and gets no nights."""
-    return {_sunday(r.date) for r in daily_records if start <= r.date <= end and r.is_work_day}
+    return {_sunday(r.date) for r in daily_records if start <= r.date <= end and r.is_work_day and r.shift_templates}
 
 
 def _sunday(d: date) -> date:

@@ -4,11 +4,12 @@ Test cases from skill §13.
 """
 
 import pytest
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from decimal import Decimal
 
 from app.modules.meal_allowance import compute_meal_allowance
 from app.ssot import (
+    TimeRange,
     LodgingInput,
     LodgingPeriod,
     VisitGroup,
@@ -106,6 +107,7 @@ def make_daily_records(
             day_of_week=dow,
             is_work_day=is_work,
             is_rest_day=(dow == 6),  # Saturday
+            shift_templates=[TimeRange(time(7), time(16))] if is_work else [],  # as the pipeline writes a work day
         ))
         current += timedelta(days=1)
     return records

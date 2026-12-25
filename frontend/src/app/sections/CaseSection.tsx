@@ -17,7 +17,7 @@ export default function CaseSection({ formData, updateNestedField }: CaseSection
           <DraftInput
             value={formData.case_metadata.case_name}
             onText={(v) => updateNestedField('case_metadata', 'case_name', v)}
-            placeholder="לדוגמה: אחמד נגד חברה בע״מ"
+            placeholder="לדוגמא: אחמד נגד חברה בע״מ"
             className="bidi-auto"
           />
         </Field>

@@ -22,7 +22,6 @@ interface WeekPanelProps {
   perDay: Record<number, PerDayShifts>;         // shift config per day
   defaultShifts?: TimeRange[];                  // used by work days without per_day
   defaultBreaks?: TimeRange[];                  // used by days without their own breaks
-  perDayUsesDefaultBreaks?: boolean;            // per_day days without breaks get the default breaks (weekly)
   restDay: RestDay;                             // from formData — for status tags
   inputMode: ShiftInputMode;                    // 'time_range' | 'duration'
   onInputModeChange: (mode: ShiftInputMode) => void;
@@ -45,7 +44,6 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
   perDay: rawPerDay,
   defaultShifts = NO_RANGES,
   defaultBreaks = NO_RANGES,
-  perDayUsesDefaultBreaks = true,
   restDay,
   inputMode,
   onInputModeChange,
@@ -59,7 +57,7 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
   showDayHeader = true,
   rowLabel,
 }) => {
-  const editor = useWeekEditor({ rawWorkDays, rawPerDay, defaultShifts, defaultBreaks, perDayUsesDefaultBreaks, onChange });
+  const editor = useWeekEditor({ rawWorkDays, rawPerDay, defaultShifts, defaultBreaks, onChange });
   const { workDays, selection, setSelection, selectedDay, weekRef, copiedDay, isWorkDay, pasteToDays, clearDays, clearAllDays, handleWeekKeyDown } = editor;
 
   // Week header focused (click on it or Tab): Ctrl+C / Ctrl+V copy and paste the whole week.

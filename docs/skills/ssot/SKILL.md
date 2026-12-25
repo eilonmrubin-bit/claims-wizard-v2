@@ -696,6 +696,7 @@ SSOT.rights_results: {
         excluded: boolean
         exclude_reason: string?
         removed_from_pattern: boolean    // חל ביום עבודה לפי הדפוס ולא נספר כיום עבודה
+        in_monthly_wage: boolean         // חל בתקופה של שכר חודשי שכולל את דמי החג
         entitled: boolean
         day_value: decimal?              // salary_daily מ-period_month_records ליום החג
         claim_amount: decimal?

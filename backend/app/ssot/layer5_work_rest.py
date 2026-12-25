@@ -39,6 +39,7 @@ class HolidayEntry:
     day_value: Decimal | None = None
     claim_amount: Decimal | None = None
     removed_from_pattern: bool = False  # Fell on a pattern work day: not counted as a work day
+    in_monthly_wage: bool = False  # On a day paid by a monthly wage that already holds the holiday
 
 
 @dataclass

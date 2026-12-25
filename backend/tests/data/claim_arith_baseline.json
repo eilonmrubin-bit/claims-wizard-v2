@@ -128,7 +128,7 @@
  "claim_grammar.py": {
   "<module>": 1,
   "_compile": 2,
-  "_general_rule_spans": 1,
+  "_general_rule_spans": 3,
   "_replace_span": 5,
   "defendant_rules": 2,
   "plaintiff_rules": 2
@@ -152,6 +152,9 @@
  "claim_ot_wage.py": {
   "_gross_paid": 1,
   "_values": 3
+ },
+ "claim_pages.py": {
+  "keep": 1
  },
  "claim_paid.py": {},
  "claim_periods.py": {
