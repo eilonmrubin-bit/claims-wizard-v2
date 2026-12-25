@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptyInput, normalizeInput } from './helpers';
+import { createEmptyInput, materializeWeek, normalizeInput } from './helpers';
 
 // User decision 12.12.2026: a client did not work on holidays and works the holiday eve as on
 // Friday, unless chosen otherwise. Saved clients that never chose get the new defaults too.
@@ -51,5 +51,14 @@ describe('the filing date', () => {
   });
   it('an old client without the field gets the default', () => {
     expect(normalizeInput({}).filing_date).toBe(createEmptyInput().filing_date);
+  });
+});
+
+describe('a day with its own shifts and no break', () => {
+  it('has no break, though the pattern has a default one (as weaver/daily_records.py)', () => {
+    const { perDay } = materializeWeek([0, 5], { 5: { shifts: [{ start_time: '07:00', end_time: '13:00', break_minutes: 0 }], breaks: [] } },
+      [{ start_time: '07:00', end_time: '17:00' }], [{ start_time: '12:00', end_time: '12:30' }]);
+    expect(perDay[5].shifts[0].break_minutes).toBe(0);
+    expect(perDay[0].shifts[0].break_minutes).toBe(30);
   });
 });
