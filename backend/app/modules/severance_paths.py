@@ -11,7 +11,7 @@ from app.ssot import (
 )
 from app.utils.pension_eligibility import PensionEligibility
 
-ZERO, ONE = Decimal("0"), Decimal("1")
+ZERO, ONE, CENT = Decimal("0"), Decimal("1"), Decimal("0.01")
 Key = tuple[str, tuple[int, int]]  # (effective_period_id, month)
 
 
@@ -82,9 +82,14 @@ def decide_path(result: SeveranceData, actual_deposits: Decimal, by_order: bool,
         required_total = required.grand_total + short_total
         in_full = actual_deposits >= required_total
         needed = required_total
-        if not in_full and periods.ranges:
-            needed = (sum(((d.amount + x) * periods.share(_key(d)) for d, x in zip(required.base_monthly_detail, extra)), ZERO)
-                      + sum((d.amount * periods.share(_key(d)) for d in short_details), ZERO))
+        if periods.ranges:
+            in_periods = (sum(((d.amount + x) * periods.share(_key(d)) for d, x in zip(required.base_monthly_detail, extra)), ZERO)
+                          + sum((d.amount * periods.share(_key(d)) for d in short_details), ZERO))
+            # every month with a duty is inside the periods (e.g. from the order's age on): they hold as
+            # entered, and the months outside them stay months without a deposit
+            in_full = in_full and in_periods < required_total - CENT
+            if not in_full:
+                needed = in_periods
         holds = in_full or (periods.ranges and needed > 0 and actual_deposits >= needed)
         result.section_14_status = Section14Status.HOLDS if holds else Section14Status.FALLS
         result.section_14_comparison = Section14Comparison(
@@ -106,6 +111,23 @@ def decide_path(result: SeveranceData, actual_deposits: Decimal, by_order: bool,
                     f.section_14_covered = r.amount * f.salary_used / r.salary_used * f.deposited_share
                 claims[i] -= f.section_14_covered
                 extra[i] *= ONE - f.deposited_share
+            # The surplus over the required contributions is counted once. First, what was deposited before the
+            # order's minimum age, when nothing was due: on account of the severance of those months
+            surplus = max(result.section_14_comparison.difference, ZERO)
+            owed = [ZERO] * len(claims)
+            if eligibility is not None and eligibility.age_from:
+                early = _before(eligibility.age_from, DepositPeriods([], periods.effective_periods) if in_full else periods)
+                owed = [f.amount * early.share(_key(f)) for f in full.base_monthly_detail]
+                result.on_account = min(surplus, sum(owed, ZERO))
+                result.on_account_age = eligibility.age if result.on_account else None
+            # The rest, deposits above the order's rate (up to 8.33%): on account of the top-up of the other months
+            top_ups = [f.amount * f.deposited_share - f.section_14_covered - o for f, o in zip(full.base_monthly_detail, owed)]
+            top_up = sum(top_ups, ZERO)
+            result.section_14_excess = min(surplus - result.on_account, max(top_up, ZERO))
+            if result.section_14_excess > 0:
+                for i, (f, t) in enumerate(zip(full.base_monthly_detail, top_ups)):
+                    f.section_14_covered += result.section_14_excess * t / top_up
+                    claims[i] -= result.section_14_excess * t / top_up
             covered_extra = full.ot_total + full.recreation_total - sum(extra, ZERO)
             result.section_14_covered = sum((f.section_14_covered for f in full.base_monthly_detail), ZERO) + covered_extra
             if result.section_14_partial:
@@ -116,13 +138,7 @@ def decide_path(result: SeveranceData, actual_deposits: Decimal, by_order: bool,
                 result.short_period_contributions = short = None  # deposited in full: nothing more is owed for them
             result.claim_before_deductions = (full.grand_total - result.section_14_covered
                                               + (short.grand_total if short else ZERO))
-            # The fund belongs to the worker, and is not deducted. Only what was deposited before the order's
-            # minimum age, when no deposit was due, is credited to the severance of those months
-            if eligibility is not None and eligibility.age_from:
-                early = _before(eligibility.age_from, DepositPeriods([], periods.effective_periods) if in_full else periods)
-                owed = sum((f.amount * early.share(_key(f)) for f in full.base_monthly_detail), ZERO)
-                result.on_account = max(ZERO, min(owed, actual_deposits - needed))
-                result.on_account_age = eligibility.age if result.on_account else None
+            # The fund belongs to the worker, and is not deducted, except what was deposited before the age
             result.deduction_override = result.on_account
         else:
             # PATH B - Section 14 falls: the deposits are deducted as on account

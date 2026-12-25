@@ -161,6 +161,10 @@ SSOT.input {
   is_cleaning_supervisor: boolean        // ניקיון: אחראי ניקיון (שכר מינימום ענפי גבוה יותר, cleaning-minimum-wage). ברירת מחדל false
   is_renovation_worker: boolean          // בנייה: עובד שיפוצים לפי צו 2015 §6(ו)-(ז) (construction-tariff). ברירת מחדל false
   employer_meal_days: int?               // עובד שיפוצים: ימים בשבוע עם ארוחה מהמעסיק (0-7). null = לא צוין (meal-allowance §14)
+  work_sites: WorkSite[]                 // עובד שיפוצים: אתרי העבודה לזמן הנסיעה (travel §Travel Time). ריק = לא צוינו
+    // WorkSite {place: string, start: date?, end: date? (ריק = כל תקופת העבודה), days: int? (ריק = כל יום שנותר),
+    //           days_unit: "week"|"month", origin: "home"|"employer_apartment"|"own_apartment"|"pickup", distance_km: decimal?, travel_minutes: decimal?,
+    //           estimated: boolean}     // המרחק והזמן הם אומדן שעוד לא נבדק
   filing_date: date?                     // תאריך הגשת תביעה. לא הוזן → תאריך ביצוע החישוב (limitation/SKILL.md)
   worked_on_holidays: boolean            // העובד עבד בחגים שחלו בימי עבודה לפי הדפוס (ברירת מחדל false מ-12.12.2026, holidays/SKILL.md)
   worked_holidays: List<holiday_id>?     // החגים שעבד בהם. null = הכול או כלום לפי worked_on_holidays (המשתמש, 24.12.2026, holidays/SKILL.md §Which Holidays)
@@ -751,6 +755,14 @@ SSOT.rights_results: {
   // ═══ אש"ל ליום עבודה, עובד שיפוצים ═══
   daily_meals: IndustryAllowanceResult?  // ראה meal-allowance/SKILL.md §14
 
+  // ═══ זמן נסיעה מעבר ל-50 ק"מ, עובד שיפוצים ═══
+  travel_time: TravelTimeResult {        // ראה travel/SKILL.md §Travel Time
+    entitled, source, grand_total,
+    sites: [{minutes_beyond: decimal?, days: int, status: "counted"|"near"|"missing"|"no_days"}]  // לפי הסדר ב-input.work_sites
+    monthly_breakdown: [{month, effective_period_id, site: int, days, trips, hours, rate, claim_amount}]
+    not_entitled_reason: "no_sites"|"missing"|"near"|"no_days"|null
+  }
+
   // ═══ תוספת ותק לפי צו ענפי ═══
   seniority_bonus: SeniorityBonusResult?  // ראה seniority-bonus/SKILL.md (כולל source, offset ל-tariff_gap)
 
@@ -1113,6 +1125,7 @@ pmr = SSOT.period_month_records[ep.id, (2024,4)]
       "travel": "general",
       "meal_allowance": "general",
       "daily_meals": "general",
+      "travel_time": "general",
       "seniority_bonus": "general",
       "annual_grant": "general",
       "meal_money": "general",

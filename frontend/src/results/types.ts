@@ -552,6 +552,26 @@ export interface IndustryAllowanceResult {
   grand_total: number;
 }
 
+export interface TravelTimeMonthDetail {
+  month: [number, number];
+  effective_period_id: string;
+  site: number;  // place in input.work_sites
+  days: number;
+  trips: number;
+  hours: number;
+  rate: number;
+  claim_amount: number;
+}
+
+export interface TravelTimeResult {
+  entitled: boolean;
+  source?: string;
+  sites: { minutes_beyond: number | null; days: number; status: string }[];  // "counted" | "near" | "missing" | "no_days"
+  monthly_breakdown: TravelTimeMonthDetail[];
+  grand_total: number;
+  not_entitled_reason?: string | null;  // "no_sites" | "missing" | "near" | "no_days"
+}
+
 export interface FreezePeriodApplied {
   name: string;
   start_date: string;

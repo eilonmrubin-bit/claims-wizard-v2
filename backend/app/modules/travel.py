@@ -284,6 +284,7 @@ def compute_travel(
     split_day_double: bool = False,
     get_trip_rate: Callable[[str, Decimal | None, date], Decimal] | None = None,
     is_employed: Callable[[date], bool] | None = None,
+    trips: dict[date, int] | None = None,
 ) -> TravelData:
     """Compute travel allowance.
 
@@ -301,6 +302,8 @@ def compute_travel(
             (§Daily Cost); default: as any travel day
         is_employed: Whether a calendar day is in the employment (a month employed in part has a
             part of the monthly lodging too); default: every day
+        trips: Filled with the one-way trips of each date (2 a day from home, 1 on a day of leaving
+            home or returning), for the travel time (§Travel Time)
 
     Returns:
         TravelData with all calculation results
@@ -462,6 +465,8 @@ def compute_travel(
                 n, commute = day_travel.get(d, 0), day_commute.get(d, 0)
             if n == 0:
                 continue
+            if trips is not None:
+                trips[d] = n + commute
             if d in split_dates and commute:
                 # only a day travelled from home: a day of leaving the site or returning
                 # to it is one way, also with two shifts
@@ -519,6 +524,12 @@ def compute_travel(
         monthly_aggregates[month_key]["commute_days"] = commute_days
         monthly_aggregates[month_key]["trip_value"] = trip_value
         monthly_aggregates[month_key]["value"] = trip_value + Decimal(commute_days) * rate_on(month_date, trip=False)
+
+        if trips is not None:
+            # the month's visits laid out from its first work date, as in a month lodged in part
+            month_dates = sorted(monthly_work_days_by_calendar.get(month_key, set()))
+            marks, cursor = place_visits(len(month_dates), period)
+            trips.update({d: 2 if i >= cursor else 1 for i, d in enumerate(month_dates) if i >= cursor or marks[i]})
 
         # Update weekly details for this month to reflect adjusted values
         for detail in weekly_details:

@@ -71,6 +71,20 @@ def test_without_the_periods_or_with_too_little_they_are_credited(deposits, peri
     assert claimed == pytest.approx(32000 - deposits, rel=1e-3)
 
 
+@pytest.mark.parametrize("deposits,periods,expected", [
+    (28000, None, 1120),  # 8.33% all along: only the rise of the wage is left of the 28%
+    (12000, FIRST, 16000 + 4480 - 3360),  # 8.33% in the first two years only
+    (20000, FIRST, 16000),  # never more than the top-up of the months deposited for
+])
+def test_deposits_above_the_orders_rate_are_on_account_of_the_top_up(deposits, periods, expected):
+    sv, claimed, ssot = _sv(_case(deposits, periods, "general"))
+    assert sv["path"] == "section_14_holds" and float(sv["section_14_excess"]) > 0
+    assert claimed == pytest.approx(expected, abs=12)
+    assert sum(float(m["claim_amount"]) for m in sv["monthly_breakdown"]) == pytest.approx(claimed)
+    assert "וההפקדות שמעבר לשיעור שבצו" in _claim(ssot)
+    _sheets(ssot)
+
+
 def test_industries_whose_deposit_replaces_the_whole_severance():
     for industry in ("construction", "cleaning"):
         sv, claimed, ssot = _sv(_case(16000, FIRST, industry))
@@ -92,7 +106,7 @@ def test_a_month_deposited_in_part_and_two_periods():
 
 def test_the_waiting_months_are_claimed_in_full():
     """Months in which the order did not oblige a deposit are not replaced by one."""
-    c = _case(8640, FIRST, "general")
+    c = _case(6480, FIRST, "general")  # 18 months of 360
     c["right_specific_inputs"]["pension"] = {}
     sv, _, _ = _sv(c)
     d = {tuple(x["month"]): x for x in sv["full_severance"]["base_monthly_detail"]}
@@ -138,7 +152,7 @@ def _young(deposits, periods=None, **kw) -> dict:
 @pytest.mark.parametrize("deposits, credited, due", [
     (8640, 4320, 3360),   # the example of the decision: 6% all along
     (4320, 0, 7680),      # only from 21
-    (20000, 6000, 1680),  # never more than the severance of the months before 21
+    (20000, 6000, 0),  # the severance before 21 in full, and the rest is above the rate
 ])
 def test_deposits_before_21_are_credited(deposits, credited, due):
     sv, claimed, ssot = _sv(_young(deposits))
@@ -163,3 +177,18 @@ def test_the_age_by_the_full_birth_date():
     case["personal_details"]["birth_date"] = "2003-05-16"
     rows = {tuple(m["month"]): m["amount"] for m in _sv(case)[0]["required_contributions"]["base_monthly_detail"]}
     assert rows[(2024, 4)] == 0 and rows[(2024, 5)] == pytest.approx(360 * 16 / 31) and rows[(2024, 6)] == pytest.approx(360)
+
+
+@pytest.mark.parametrize("deposits, periods, credited, excess, due", [
+    (12000, None, 6000, 1680, 0),  # 8.33% all along: nothing is left
+    (6000, [{"start": "2024-01-01", "end": "2024-12-31"}], 0, 1680, 6000),  # 8.33% from 21 only: the year before it in full
+    (4320, [{"start": "2024-01-01", "end": "2024-12-31"}], 0, 0, 7680),  # 6% from 21 only
+    (6000, None, 1680, 0, 6000),  # the periods were not entered
+    (30000, None, 6000, 1680, 0),
+])
+def test_the_surplus_before_21_and_above_the_rate_is_counted_once(deposits, periods, credited, excess, due):
+    sv, claimed, ssot = _sv(_young(deposits, periods))
+    assert (sv["on_account"], sv["section_14_excess"]) == (pytest.approx(credited, abs=1), pytest.approx(excess, abs=1))
+    assert claimed == pytest.approx(due, abs=1)
+    assert ("לפני שמלאו לתובע 21 שנה" in _claim(ssot)) == (credited > 0 and due > 0)
+    _sheets(ssot)

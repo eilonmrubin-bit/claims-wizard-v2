@@ -401,11 +401,14 @@ A deposit replaces severance only for the period, the wage and the rate that wer
    `section_14_covered = month_required_base × (salary_used ÷ the month's own salary) × deposited_share`,
    i.e. the required contribution carried to the determining wage: 6% ÷ 8.333% = 72% of the month's severance; all of it in construction and cleaning. A month in the waiting period requires nothing, so nothing is covered; under the wage ceiling the covered part is smaller.
 3. `claim = full_severance − Σ section_14_covered − the cleaning additions × deposited_share`. The money in the fund is the worker's and is not deducted (`deduction_override = 0`), except rule 3a.
+   **Deposits above the order's rate (25.12.2026):** the order's rate is 6%, and an employer that deposited up to 8.33% has paid the top-up too, or part of it. `section_14_excess = min(actual_deposits − the required contributions of the months deposited for, those months' top-up)` is added to `section_14_covered`, spread over the same months by their top-up. It never reduces months not deposited for. Source: pension order 2011 §9(א), 9(ד) (the top-up money is instead of the severance when the employer gave notice, otherwise on account of it); אלייב, para 6ד(2); אללוף קיסיל, para 5. The careful side for the worker: without proof of the notice, a wage that rose still leaves a difference. Employers whose notice is proven owe nothing for those months.
 3a. **Deposits before the order's minimum age** (user decision 25.12.2026, card "כן, להוריד את מה שהופקד"): before 21 (a woman 20, metal 18) nothing is required, so section 14 covers nothing of those months and their severance is claimed in full. What was deposited in them is credited on account of it: `on_account = min(actual_deposits − the required contributions, the severance of the part of the employment before the age)`, inside the deposit periods when only they hold. `deduction_override = on_account`. No ruling decides this for a voluntary deposit before the age: the principle (a deposit replaces only what the order covers, and otherwise is on account) is ע"ע (ארצי) 35757-07-19 אלייב, para 6, and its use on deposits outside section 14 is regional (סע"ש (ת"א) 4306-12-18 לוין, paras 28-30). Not in construction, cleaning, agriculture, gardening and garages, whose orders have no age. Example: 6,000 ₪, a year before 21 and a year after, 6% deposited all along (8,640 ₪): 12,000 − 4,320 − 4,320 = 3,360 ₪.
+3b. **The surplus is counted once** (25.12.2026): `surplus = actual_deposits − the required contributions`. First `on_account = min(surplus, the severance before the age)`, then `section_14_excess = min(surplus − on_account, the top-up of the other months)`. Deposits of 8.33% all along leave no difference in either part.
+3c. **Deposit periods that hold every month with a duty** (e.g. "from age 21"): they are used as entered also when the deposits reach all the required contributions, so the months outside them are claimed in full and nothing is described as deposited in them.
 4. **Replaces** `max(0, full − required)` with each month's contribution at its own wage (used until 0.23.0): a wage that rose after the deposits does not enlarge the top-up beyond 28% of the last wage, and one that fell does not cancel it.
 5. **Short employment after a long break** (`short_period_contributions`): only its months not deposited for.
 6. PATH C is not affected: contributions less deposits.
-7. Data: `section_14_covered`, `section_14_partial`, `deposit_periods` on SeveranceData; `deposited_share` and `section_14_covered` per month of `full_severance`; `required_in_deposit_periods` in the comparison.
+7. Data: `section_14_covered` (with `section_14_excess` in it), `section_14_partial`, `deposit_periods` on SeveranceData; `deposited_share` and `section_14_covered` per month of `full_severance`; `required_in_deposit_periods` in the comparison.
 8. Claim and Excel: the full severance, then one line that takes off what the deposits replace, with the periods and the share ("72%") when it is the same in all of them (`app/export/section_14.py`).
 
 Example: 6,000 ₪ for two years with deposits, then 8,000 ₪ for two years without → 28% × 8,000 × 2 + 8,000 × 2 = 20,480 ₪. Deposited all four years → 28% × 8,000 × 4 = 8,960 ₪.
@@ -559,6 +562,7 @@ SeveranceData {
     status: "holds" | "falls" | null
   }?
   section_14_covered: decimal           // path A: what the deposits replace
+  section_14_excess: decimal            // the part of it from deposits above the order's rate
   section_14_partial: boolean           // path A for part of the employment only
   deposit_periods: List<{ start, end }> // then: the periods entered
 

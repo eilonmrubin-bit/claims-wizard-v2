@@ -17,9 +17,9 @@ import {
   DownloadOutlined,
   ArrowUpOutlined,
 } from '@ant-design/icons';
-import type { AlternativeOptions, SSOTInput } from './types';
+import type { AlternativeOptions, SSOTInput, WorkSite } from './types';
 import { AlternativeHeader } from './results/AlternativeHeader';
-import type { ClaimSummary, OvertimeResult, ShiftData, WeekData, HolidaysResult, SeveranceResult, RecreationResult, VacationResult, PensionResult, TrainingFundResult, TravelResult, MealAllowanceResult, SeniorityBonusResult, IndustryAllowanceResult, LimitationResults, TotalEmployment, SeniorityTotals, DeductionResult, EffectivePeriodData, PeriodMonthRecord, MonthAggregate } from './results/types';
+import type { ClaimSummary, OvertimeResult, ShiftData, WeekData, HolidaysResult, SeveranceResult, RecreationResult, VacationResult, PensionResult, TrainingFundResult, TravelResult, TravelTimeResult, MealAllowanceResult, SeniorityBonusResult, IndustryAllowanceResult, LimitationResults, TotalEmployment, SeniorityTotals, DeductionResult, EffectivePeriodData, PeriodMonthRecord, MonthAggregate } from './results/types';
 import { SummaryCard } from './results/SummaryCard';
 import { RightsTable } from './results/RightsTable';
 import { SalaryBreakdown } from './results/SalaryBreakdown';
@@ -38,6 +38,7 @@ import { VacationBreakdown } from './results/rights/VacationBreakdown';
 import { TravelBreakdown } from './results/rights/TravelBreakdown';
 import { MealAllowanceBreakdown } from './results/rights/MealAllowanceBreakdown';
 import { SeniorityBonusBreakdown } from './results/rights/SeniorityBonusBreakdown';
+import { TravelTimeBreakdown } from './results/rights/TravelTimeBreakdown';
 import { IndustryAllowanceBreakdown } from './results/rights/IndustryAllowanceBreakdown';
 import { ALLOWANCE_TITLES } from './results/allowanceTitles';
 import { sortByRightsOrder } from './results/rightsOrder';
@@ -71,6 +72,7 @@ interface ResultsViewProps {
       seniority_bonus?: SeniorityBonusResult;
       annual_grant?: IndustryAllowanceResult;
       daily_meals?: IndustryAllowanceResult;
+      travel_time?: TravelTimeResult;
       meal_money?: IndustryAllowanceResult;
       family_allowance?: IndustryAllowanceResult;
     };
@@ -90,6 +92,7 @@ interface ResultsViewProps {
       case_metadata?: { case_name?: string };
       personal_details?: { marital_status?: string | null };
       industry?: string;
+      work_sites?: WorkSite[];
       termination_reason?: string | null;
       right_toggles?: Record<string, Record<string, boolean>>;
       right_specific_inputs?: Record<string, Record<string, unknown>>;
@@ -272,6 +275,12 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
       <div id="right-daily_meals" data-nav-label={ALLOWANCE_TITLES.daily_meals} className="right-section" style={{ marginBottom: 24 }}>
         <IndustryAllowanceBreakdown allowance={a} limitation={limitation_results?.per_right?.daily_meals} generalWindow={generalWindow} />
       </div>) : null; })(),
+    // Renovation worker: also shown when a detail is missing, to say what to complete
+    travel_time: ((rights_results?.travel_time?.entitled || rights_results?.travel_time?.not_entitled_reason) && (
+      <div id="right-travel_time" data-nav-label="זמן נסיעה" className="right-section" style={{ marginBottom: 24 }}>
+        <TravelTimeBreakdown travelTime={rights_results.travel_time} sites={ssot.input?.work_sites ?? []} limitation={limitation_results?.per_right?.travel_time} generalWindow={generalWindow} />
+      </div>
+    )),
     // ז6. Seniority bonus by the industry order
     seniority_bonus: (rights_results?.seniority_bonus?.entitled && (
         <div id="right-seniority_bonus" data-nav-label="תוספת ותק" className="right-section" style={{ marginBottom: 24 }}>

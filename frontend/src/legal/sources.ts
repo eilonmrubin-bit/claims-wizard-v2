@@ -15,7 +15,7 @@ export type { LegalSource, LegalTopic } from './legalText';
 const TOPIC_IDS = [
   'limitation', 'salary', 'net_gross', 'job_scope', 'overtime', 'holidays', 'severance', 'recreation', 'vacation',
   'pension', 'training_fund', 'travel', 'seniority_bonus', 'annual_grant', 'meal_money', 'family_allowance',
-  'meal_allowance', 'daily_meals',
+  'meal_allowance', 'daily_meals', 'travel_time',
 ] as const;
 
 export type LegalTopicId = (typeof TOPIC_IDS)[number];

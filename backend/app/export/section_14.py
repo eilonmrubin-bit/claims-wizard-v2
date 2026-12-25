@@ -22,13 +22,19 @@ def _periods(sv: dict) -> str:
     return f"{', '.join(spans[:-1])} ו-{spans[-1]}" if spans[1:] else spans[0]
 
 
+def _excess(sv: dict) -> bool:
+    """More was deposited than the order's rate, and it is credited to the top-up."""
+    return float(sv.get("section_14_excess") or 0) > 0.005
+
+
 def deduction_label(sv: dict, rate: float) -> str:
     """The line that takes off what the deposits replace. rate: its share of the severance, 0 = varies."""
     spans = _periods(sv)
     where = f" בתקופת ההפקדות {spans}" if spans else ""
     of_what = "אותה תקופה" if spans else "כל התקופה"
     share = f" ({rate:.0%} מהפיצויים בגין {of_what})" if rate > 0.005 else ""
-    return f"בניכוי חלק הפיצויים שההפקדות באות במקומו לפי {LAW}{where}{share}"
+    above = " וההפקדות שמעבר לשיעור שבצו" if _excess(sv) else ""
+    return f"בניכוי חלק הפיצויים שההפקדות באות במקומו לפי {LAW}{above}{where}{share}"
 
 
 def summary_label(sv: dict) -> dict:
@@ -45,8 +51,11 @@ def method_lines(sv: dict) -> list[str]:
         return []
     spans = _periods(sv)
     age = sv.get("on_account_age")
-    top_up = "נתבעת ההשלמה לפי השכר הקובע. הכספים שבקופה שייכים לעובד ואינם מנוכים" + (
-        f", פרט לסכומים שהופקדו לפני גיל {age}, לפני שחלה חובת הפקדה. אלה מנוכים על חשבון הפיצויים." if age else ".")
+    top_up = ("נתבעת ההשלמה לפי השכר הקובע, בניכוי ההפקדות שמעבר לשיעור שבצו, שהופקדו על חשבונה." if _excess(sv)
+              else "נתבעת ההשלמה לפי השכר הקובע. הכספים שבקופה שייכים לעובד ואינם מנוכים"
+                   + (", פרט לסכומים שהופקדו לפני גיל {age}." if age else ".").format(age=age))
+    if age:
+        top_up += f" סכומים שהופקדו לפני גיל {age}, לפני שחלה חובת הפקדה, מנוכים על חשבון הפיצויים."
     where = [f"סעיף 14 חל בתקופה שבה בוצעו ההפקדות ({spans}): {top_up}",
              "בתקופה שבה לא בוצעו הפקדות נתבעים הפיצויים במלואם, לפי השכר הקובע."
              ] if spans else [f"סעיף 14 חל על כל התקופה: {top_up}"]

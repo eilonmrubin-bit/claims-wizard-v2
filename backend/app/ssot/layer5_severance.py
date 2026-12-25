@@ -199,6 +199,8 @@ class SeveranceData:
     # Section 14 holds: what the deposits replace (deducted from full_severance), and, when they
     # were made in part of the employment only, the periods entered (user, 25.12.2026)
     section_14_covered: Decimal = Decimal("0")
+    # the part of it that comes from deposits above the order's rate, on account of the top-up
+    section_14_excess: Decimal = Decimal("0")
     section_14_partial: bool = False
     deposit_periods: list[dict[str, date]] = field(default_factory=list)
     # Section 14 holds: deposits made before the order's minimum age, credited on account of the severance
