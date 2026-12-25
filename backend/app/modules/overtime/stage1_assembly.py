@@ -5,6 +5,8 @@ Gap between segments <= 3 hours = one shift with break.
 Gap > 3 hours = two separate shifts.
 """
 
+from collections.abc import Hashable
+from dataclasses import replace
 from datetime import datetime, date, time, timedelta
 from decimal import Decimal
 
@@ -13,6 +15,9 @@ from ...ssot import DailyRecord, Shift, ShiftSegment, TimeRange
 
 # Maximum gap to consider same shift (in hours)
 MAX_GAP_HOURS = 3
+# Shifts of two dates join into one work day only inside a day's length: without it a worker with long
+# shifts every day would have one endless shift
+MAX_JOINED_SPAN = timedelta(hours=24)
 
 
 def time_to_datetime(d: date, t: time) -> datetime:
@@ -74,7 +79,7 @@ def place_breaks(d: date, breaks: list[TimeRange], segments: list[ShiftSegment])
     return placed
 
 
-def assemble_shifts(daily_records: list[DailyRecord]) -> list[Shift]:
+def assemble_shifts(daily_records: list[DailyRecord], same_work: dict[str, Hashable] | None = None) -> list[Shift]:
     """Assemble shifts from daily records.
 
     For each work day, convert shift templates into actual Shift objects.
@@ -153,7 +158,34 @@ def assemble_shifts(daily_records: list[DailyRecord]) -> list[Shift]:
             shifts.append(shift)
             shift_counter += 1
 
-    return shifts
+    return _join_across_dates(shifts, same_work)
+
+
+def _join_across_dates(shifts: list[Shift], same_work: dict[str, Hashable] | None) -> list[Shift]:
+    """The gap rule between the shifts of two dates too (user decision 25.12.2026; Hours of Work and Rest
+    Law §20(b), §21): a shift until 23:00 and the next one from 01:00 are one work day with a break.
+    same_work: effective period id → its wage. Shifts under two wages are not joined (each is priced by its
+    own), nor those of a period with None: a statistical pattern, whose hours and dates are assumed."""
+    def one_day(a: Shift, b: Shift) -> bool:
+        if same_work is None:
+            return a.effective_period_id == b.effective_period_id
+        work = same_work.get(a.effective_period_id)
+        return work is not None and work == same_work.get(b.effective_period_id)
+
+    joined: list[Shift] = []
+    for shift in sorted(shifts, key=lambda s: s.start):
+        prev = joined[-1] if joined else None
+        if (prev is not None and prev.date != shift.date and one_day(prev, shift)
+                and timedelta(0) <= shift.start - prev.end <= timedelta(hours=MAX_GAP_HOURS)
+                and shift.end - prev.start <= MAX_JOINED_SPAN):
+            gap = [ShiftSegment(start=prev.end, end=shift.start)] if shift.start > prev.end else []
+            joined[-1] = replace(prev, end=shift.end, segments=[*prev.segments, *shift.segments],
+                                 breaks=[*prev.breaks, *gap, *shift.breaks], net_hours=prev.net_hours + shift.net_hours)
+        else:
+            joined.append(shift)
+    if len(joined) == len(shifts):
+        return shifts
+    return [replace(s, id=f"SHIFT_{i:04d}", shift_index=i) for i, s in enumerate(joined)]
 
 
 def _create_shift(

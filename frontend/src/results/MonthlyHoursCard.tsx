@@ -60,10 +60,10 @@ export const MonthlyHoursCard: React.FC<{ monthlyHours?: MonthlyHoursAverage }> 
       </div>
       {line('שעות חודשיות', `${formatNumber(mh.total_hours)} שעות ÷ ${monthsNumber(mh.weight_total)} חודשים`, mh.avg_total_hours)}
       {line('מתוכן שעות רגילות', `${formatNumber(mh.regular_hours)} שעות ÷ ${monthsNumber(mh.weight_total)} חודשים`, mh.avg_regular_hours)}
-      {mh.ot_weight_total > 0 &&
+      {mh.ot_hours > 0 &&
         line(
           'שעות נוספות בחודש',
-          `${formatNumber(mh.ot_hours)} שעות ÷ ${monthsNumber(mh.ot_weight_total)} חודשים שבהם היו שעות נוספות`,
+          `${formatNumber(mh.ot_hours)} שעות ÷ ${monthsNumber(mh.weight_total)} חודשים`,
           mh.avg_ot_hours,
         )}
       <Collapse

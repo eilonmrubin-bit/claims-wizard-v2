@@ -29,6 +29,27 @@ export const SEVEN_YEARS_WARNING =
   '(סעיף 26 לחוק הגנת השכר, חוק הודעה לעובד, הודעה מוקדמת ופיטורים שלא כדין). כדאי לבדוק אם הם התיישנו לפני ההגשה.';
 
 /**
+ * Separate jobs at the same employer that ended more than 7 years before the filing, while a later one
+ * goes on: the last day of each (user, 25.12.2026: warning only). Separate = a break of more than 6
+ * months after it, which starts the seniority again; the severance of such a job is claimed with the rest.
+ */
+export function oldSeparateJobs(input: ClaimInput | undefined | null, filing: string | null | undefined): string[] {
+  const periods = (input?.employment_periods ?? [])
+    .filter((p): p is { start: string; end: string } => !!p.start && !!p.end)
+    .sort((a, b) => a.start.localeCompare(b.start));
+  if (!filing) return [];
+  return periods.slice(0, -1).filter((p, i) => {
+    const [y, m, d] = p.end.slice(0, 10).split('-').map(Number);
+    const off = new Date(Date.UTC(y, m - 1, d + 1)); // the first day of the break, and 6 months on from it
+    const lastDay = new Date(Date.UTC(off.getUTCFullYear(), off.getUTCMonth() + 7, 0)).getUTCDate();
+    const sixMonthsOn = new Date(Date.UTC(off.getUTCFullYear(), off.getUTCMonth() + 6, Math.min(off.getUTCDate(), lastDay)))
+      .toISOString().slice(0, 10);
+    const sevenYearsOn = `${y + SEVEN_YEARS}${p.end.slice(4, 10)}`;
+    return periods[i + 1].start.slice(0, 10) > sixMonthsOn && filing.slice(0, 10) > sevenYearsOn;
+  }).map(p => p.end.slice(0, 10));
+}
+
+/**
  * The compensation of the notice-to-worker law is claimed, and more than 7 years passed since the
  * notice was due: 30 days after the START of work, also when the work itself ended later
  * (user, 24.12.2026: warning only, the amount stays).

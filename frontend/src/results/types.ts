@@ -44,7 +44,6 @@ export interface MonthlyHoursAverage {
   avg_total_hours: number;
   avg_regular_hours: number;
   ot_months: number;
-  ot_weight_total: number;
   avg_ot_hours: number;
 }
 

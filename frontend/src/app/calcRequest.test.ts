@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { endingShiftsToTheWeekBefore } from './calcRequest';
+import { convertPerDayForBackend } from './helpers';
 import type { ShiftEntry, WeekPattern } from '../types';
 
 const shift = (start: string, end: string, anchor?: 'ends_here'): ShiftEntry =>
@@ -23,5 +24,12 @@ describe('a shift that ends on Sunday, in a cyclic pattern', () => {
     const cycle = [week({ 0: { shifts: [shift('22:00', '06:00', 'ends_here')] } }), { work_days: [6], per_day: {} }];
     const out = endingShiftsToTheWeekBefore(cycle, [{ start_time: '08:00', end_time: '12:00' }], []);
     expect(saturdays(out)[1]).toEqual(['08:00', '22:00']);
+  });
+});
+
+describe('a 24-hour shift marked as ending on the day', () => {
+  it('starts on the day before', () => {
+    const out = convertPerDayForBackend({ 3: { shifts: [shift('08:00', '08:00', 'ends_here')] } }, [3]);
+    expect(out.work_days).toEqual([2]);
   });
 });

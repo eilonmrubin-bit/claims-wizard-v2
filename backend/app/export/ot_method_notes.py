@@ -10,6 +10,9 @@ WAGE_CHANGE_LINE = ("משמרת שהחלה לפני מועד שינוי השכר
 NIGHTS_LINE = ("לילות העבודה חושבו לפי ממוצע שבועי, ושובצו ככל האפשר בלילה שלפני יום עבודה ומחוץ ליום המנוחה, "
                "באופן שאינו מגדיל את התביעה.")
 
+SATURDAY_NIGHT_LINE = ("המנוחה השבועית חושבה עד מוצאי שבת בחצות, בהיעדר הודעה לעובד שמגדירה בבירור אחרת. "
+                       "ראו: ע\"ע (ארצי) 9623-02-18 מיקוד, סעיפים 87 ו-89.")
+
 
 def _day(value) -> date:
     return datetime.fromisoformat(str(value)).date()
@@ -34,7 +37,15 @@ def _averaged_nights(shifts: list[dict], sources: list[dict]) -> bool:
     return False
 
 
-def overtime_method_notes(inp: dict, shifts: list[dict]) -> list[str]:
-    """inp = SSOT.input; shifts = those of the claim period."""
+def _saturday_night(shifts: list[dict], weeks: list[dict]) -> bool:
+    """A shift after Shabbat, before midnight, whose hours are rest hours (overtime SKILL §7.2 rule 2)."""
+    evenings = {_day(w["end_date"]) for w in weeks if float(w.get("saturday_night_hours") or 0) > 0}
+    return any(_day(sh["start"]) in evenings or (_day(sh["end"]) in evenings and _day(sh["start"]) != _day(sh["end"]))
+               for sh in shifts if sh.get("start") and sh.get("end"))
+
+
+def overtime_method_notes(inp: dict, shifts: list[dict], weeks: list[dict]) -> list[str]:
+    """inp, weeks = SSOT.input, SSOT.weeks; shifts = those of the claim period."""
     return [*([WAGE_CHANGE_LINE] if _crosses_a_wage_change(shifts, inp.get("salary_tiers") or []) else []),
-            *([NIGHTS_LINE] if _averaged_nights(shifts, inp.get("pattern_sources") or []) else [])]
+            *([NIGHTS_LINE] if _averaged_nights(shifts, inp.get("pattern_sources") or []) else []),
+            *([SATURDAY_NIGHT_LINE] if _saturday_night(shifts, weeks) else [])]

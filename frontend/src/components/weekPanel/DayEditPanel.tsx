@@ -9,7 +9,7 @@ import { Radio, Button, Segmented } from 'antd';
 import { PlusOutlined, CopyOutlined, CloseOutlined } from '@ant-design/icons';
 import type { ShiftInputMode } from '../../types';
 import type { WeekEditor } from './useWeekEditor';
-import { DAY_NAMES, dayWarnings } from './weekUtils';
+import { DAY_NAMES, dayWarnings, overlappingDays } from './weekUtils';
 import ShiftRow from './ShiftRow';
 
 interface DayEditPanelProps {
@@ -28,6 +28,8 @@ export const DayEditPanel: React.FC<DayEditPanelProps> = ({ day: selectedDay, we
   const { isWorkDay, dayData, copyDay, setSelection, toggleDay, addShiftToDay, weekRef } = editor;
   const editWarnings = isWorkDay(selectedDay) ? dayWarnings(dayData(selectedDay).shifts) : null;
   const shifts = dayData(selectedDay).shifts;
+  const overlapDays = isWorkDay(selectedDay)
+    ? overlappingDays(selectedDay, (d) => (isWorkDay(d) ? dayData(d).shifts : []), !weekLabel) : [];
   const rootRef = useRef<HTMLDivElement>(null);
 
   const close = (refocus: boolean) => {
@@ -126,7 +128,12 @@ export const DayEditPanel: React.FC<DayEditPanelProps> = ({ day: selectedDay, we
           </div>
           {editWarnings?.overlaps.map(([a, b]) => (
             <div key={`${a}-${b}`} className="wp-warn" role="alert">
-              משמרות {a + 1} ו-{b + 1} חופפות בזמן.
+              משמרות {a + 1} ו-{b + 1} חופפות בזמן, והשעות החופפות נספרות פעמיים.
+            </div>
+          ))}
+          {overlapDays.map((d) => (
+            <div key={`day-${d}`} className="wp-warn" role="alert">
+              יש חפיפה עם משמרת של יום {DAY_NAMES[d]}, והשעות החופפות נספרות פעמיים.
             </div>
           ))}
 

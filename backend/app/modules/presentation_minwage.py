@@ -24,17 +24,29 @@ def _age_minimum(month: date, unit: str, factor: Decimal | None) -> Decimal:
     return monthly if unit == "monthly" else monthly / YOUTH_MONTHLY_HOURS
 
 
+def _industry_minimum(r, unit: str, adult_hourly: Decimal) -> Decimal:
+    """The industry's full-time minimum. A minor's hour is 1/173 of the month (salary-conversion SKILL);
+    in the month of the 18th birthday each part of it counts by its days."""
+    monthly = r.tariff_monthly if r.minimum_source == "tariff" else r.industry_min_monthly
+    if unit == "monthly":
+        return monthly
+    parts = r.minimum_youth_parts or [{"days": 1, "factor": r.minimum_youth_factor}]
+    total = sum(((adult_hourly if p["factor"] is None else monthly / YOUTH_MONTHLY_HOURS) * p["days"]
+                 for p in parts), Decimal(0))
+    return total / sum(p["days"] for p in parts)
+
+
 def _legal_minimum(r) -> tuple[str, Decimal, str, int | None]:
     """(unit, value, source, construction grade) of the month's full-time minimum."""
     month = date(int(r.month[0]), int(r.month[1]), 1)
     unit = "monthly" if r.minimum_wage_type == "monthly" else "hourly"
     if r.minimum_source == "tariff" and r.tariff_monthly:
-        # construction tariff (the industry minimum, §18; an hour = 1/182, §19(b))
-        value = r.tariff_monthly if unit == "monthly" else r.tariff_monthly / DEFAULT_FULL_TIME_HOURS_BASE
+        # construction tariff (the industry minimum, §18; an hour = 1/182, §19(b); a minor's 1/173)
+        value = _industry_minimum(r, unit, r.tariff_monthly / DEFAULT_FULL_TIME_HOURS_BASE)
         return unit, value, "tariff", int(r.tariff_grade or 1)
     if r.minimum_source == "cleaning" and r.industry_min_monthly:
         # the cleaning industry's minimum, only where it is above the national one
-        value = r.industry_min_monthly if unit == "monthly" else (r.industry_min_hourly or Decimal(0))
+        value = _industry_minimum(r, unit, r.industry_min_hourly or Decimal(0))
         return unit, value, "cleaning", None
     if r.minimum_source == "youth" and r.minimum_youth_factor:
         parts = r.minimum_youth_parts or [{"days": 1, "factor": r.minimum_youth_factor}]

@@ -109,7 +109,8 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
           if young else []),
         *([OT_GLOBAL_LINE] if any_full else []),
         *overtime_method_notes(ctx.inp, [sh for sh in shifts if ctx.keep_expired
-                                         or ctx.frac(*month_bounds(shift_month(sh))) > 0]),
+                                         or ctx.frac(*month_bounds(shift_month(sh))) > 0],
+                                ctx.s.get("weeks") or []),
     ], ctx.lim_line("general"))
     cols = [Col("month", "חודש", 14, FMT_MONTH, param=OT_CLAIM_PARAM),
             Col("wage", "שכר שעתי (₪)", 11, FMT_MONEY)]
@@ -269,6 +270,8 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
         rate = float(temp[0]["rate"])
         method.append(f"בששת החודשים הראשונים, כעובד זמני, נתבעים {rate * 100:g}% מהשכר החודשי במקום דמי הבראה"
                       + (", ומהחודש השביעי נתבעים דמי הבראה." if rc["years"] else "."))
+        if len(rc["temp_periods"]) > 1:
+            method.append("לאחר הפסקה של יותר משישה חודשים, ששת החודשים הראשונים נספרים מחדש.")
     if rc.get("near_year_presumption") and rc["years"] and not rc["years"][-1].get("is_partial"):
         method.append(excel_note("recreation", "near_year"))
     rs.header(method + ([rec_note] if rec_note else []), ctx.lim_line("general", "recreation"))

@@ -101,13 +101,13 @@ SSOT.input
 
 ```
 קלט:
-  SSOT.input (כפי שהוזן בטופס)
+  SSOT.input (כפי שהוזן בטופס), יום החישוב
 
 פלט → SSOT:
   SSOT.input — הערכים שלפיהם מחשבים
   SSOT.input_normalizations — רשימה: איזה כלל הופעל, על איזה שדה, מה הוזן ומה נקבע
 
-הכללים (ארבעה, ורק הם):
+הכללים (חמישה, ורק הם):
   1. metal_large — industry = "metal" ו-right_specific_inputs.industry.employer_size = "large"
        → industry = "metal_large". צו המתכת 2004 חל על מפעל של עד 20 עובדים; מעל זה חלים צו 1979
        וצו הפנסיה הענפי 2006 (המשתמש, 20.12.2026).
@@ -117,6 +117,9 @@ SSOT.input
        בטופס ולא נכנסות לחישוב: נסיעות בכל יום עבודה, אין אש"ל (המשתמש, 12.12.2026; meal-allowance §3.1).
   4. gardening_general_law — industry = "gardening" ו-alternative.gardening_general_law → industry = "general".
        תחשיב חלופי בלבד: כל הזכויות, המסך והאקסל לפי הדין הכללי, בלי צו החקלאות (המשתמש, 25.12.2026).
+  5. future_end — העבודה מסתיימת אחרי היום ואחרי תאריך ההגשה → תקופות ההעסקה, הדפוסים, מדרגות השכר ותקופות
+       הלינה נחתכים במאוחר מבין השניים. לא תובעים עבודה שעוד לא נעשתה, וכל הזכויות מחושבות עד אותו יום
+       (המשתמש, 25.12.2026). התוצאות מציגות הודעה. עבודה שכולה בעתיד לא נחתכת.
 
 לוגיקה:
   פונקציה טהורה אחת, normalize(). הכללים אינם תלויים זה בזה, והפעלה חוזרת לא משנה דבר.
@@ -214,6 +217,7 @@ SSOT.input
 קלט:
   SSOT.daily_records (מ-①)
   SSOT.input.rest_day
+  SSOT.input.rest_hours_notice
   SSOT.input.district
   static_data.shabbat_times (CSV למחוז)
   settings.ot_config

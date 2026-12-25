@@ -766,7 +766,7 @@ def translate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> WorkPattern:
                     next_day = (night_dow + 1) % 7
                     has_day_shift = next_day in work_days
                     scored_emp.append((night_dow, 1 if has_day_shift else 0))
-                scored_emp.sort(key=lambda x: -x[1])
+                scored_emp.sort(key=lambda x: (-x[1], in_rest(x[0])))
 
                 selected = [n[0] for n in scored_emp[:employer_count]]
 

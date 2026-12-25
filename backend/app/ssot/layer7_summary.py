@@ -63,8 +63,7 @@ class MonthlyHoursAverage:
     avg_total_hours: Decimal = Decimal("0")
     avg_regular_hours: Decimal = Decimal("0")
     ot_months: int = 0  # months with overtime hours
-    ot_weight_total: Decimal = Decimal("0")
-    avg_ot_hours: Decimal = Decimal("0")  # over the months with overtime only
+    avg_ot_hours: Decimal = Decimal("0")  # over the same months as the other averages
 
 
 @dataclass
