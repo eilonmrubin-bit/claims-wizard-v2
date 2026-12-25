@@ -120,7 +120,9 @@ def test_the_distance_is_measured_from_the_apartment_he_travelled_from(gender, h
     data, unvoiced = build_affidavit_docx_checked(r, _options())
     sworn = " ".join(_lines(data))
     assert unvoiced == [] and "מהדירה שסיפקה לי הנתבעת" in sworn and "מהדירה ששכרתי" in sworn
-    assert build_appendix(r)[1] == []
+    content, problems = build_appendix(r)
+    sheet = " ".join(str(c) for row in load_workbook(io.BytesIO(content))["זמן נסיעה"].iter_rows(values_only=True) for c in row if c)
+    assert problems == [] and "מהדירה שסיפק המעסיק, יתר ימי העבודה" in sheet and "מהדירה ששכר העובד" in sheet
 
 
 def test_an_unknown_origin_is_the_home():

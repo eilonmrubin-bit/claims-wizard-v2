@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 from app.export import claim_layer8 as L8, claim_paid as CP
 from app.export import claim_wording_causes as WC
 from app.export.claim_periods import fmt_date, money, num
+from app.export.rights_travel_time import shares_days
 
 
 class TravelTimeSections:
@@ -47,11 +48,9 @@ class TravelTimeSections:
         n = int(site.get("days") or 0)
         unit = "בחודש" if site.get("days_unit") == "month" else "בשבוע"
         days = "" if not n else f"יום אחד {unit}" if n == 1 else f"{n} ימים {unit}"
-        shared = any(j != i and s.get("days") and (s.get("start") or "") <= (site.get("end") or "9999")
-                     and (site.get("start") or "") <= (s.get("end") or "9999") for j, s in enumerate(self.c.inp["work_sites"]))
         start, end = min(L8.day(ln["start"]) for ln in lines), max(L8.day(ln["end"]) for ln in lines)
         beyond = (self.c.rr["travel_time"]["sites"][i])["minutes_beyond"]
         return WC.worked_at_site(
-            f"מיום {fmt_date(start)} ועד יום {fmt_date(end)}", days, shared, self._place(i),
+            f"מיום {fmt_date(start)} ועד יום {fmt_date(end)}", days, shares_days(self.c.inp["work_sites"], i), self._place(i),
             shown(num(float(site["distance_km"]))), site.get("origin") or "home",
             shown(num(float(site["travel_minutes"]))), shown(num(float(beyond), 0)))

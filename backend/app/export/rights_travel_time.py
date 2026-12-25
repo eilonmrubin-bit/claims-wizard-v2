@@ -13,16 +13,28 @@ def site_name(site: dict, i: int) -> str:
     return site.get("place") or f"אתר {i + 1}"
 
 
-def _site_line(site: dict, i: int, lines: list[dict]) -> str:
-    """"תל אביב: 120 ק"מ לכל כיוון, 80 דקות לכל כיוון, 3 ימים בשבוע, מיום ... ועד
+TRAVELLED_FROM = {"home": "ממקום המגורים", "employer_apartment": "מהדירה שסיפק המעסיק", "own_apartment": "מהדירה ששכר העובד",
+                  "pickup": "ממקום האיסוף"}
+
+
+def shares_days(sites: list[dict], i: int) -> bool:
+    """Another row takes a number of days in the same dates, so a row with no number has only the rest."""
+    site = sites[i]
+    return any(j != i and s.get("days") and (s.get("start") or "") <= (site.get("end") or "9999")
+               and (site.get("start") or "") <= (s.get("end") or "9999") for j, s in enumerate(sites))
+
+
+def _site_line(sites: list[dict], i: int, lines: list[dict]) -> str:
+    """"תל אביב: 120 ק"מ ו-80 דקות לכל כיוון ממקום המגורים, 3 ימים בשבוע, מיום ... ועד
     יום ...": the claimed dates, as in the claim (layer 8)."""
+    site = sites[i]
     start, end = min(L8.day(ln["start"]) for ln in lines), max(L8.day(ln["end"]) for ln in lines)
     n = site.get("days")
     unit = "בחודש" if site.get("days_unit") == "month" else "בשבוע"
-    days = "כל ימי העבודה" if not n else f"יום אחד {unit}" if n == 1 else f"{n} ימים {unit}"
+    days = ("יתר ימי העבודה" if shares_days(sites, i) else "כל ימי העבודה") if not n else f"יום אחד {unit}" if n == 1 else f"{n} ימים {unit}"
     check = " (אומדן, לא נבדק)" if site.get("estimated") else ""
     return (f"{site_name(site, i)}: {float(site['distance_km']):g} ק\"מ ו-{float(site['travel_minutes']):g} דקות "
-            f"לכל כיוון{check}, {days}, מיום {fmt_d(start)} ועד יום {fmt_d(end)}.")
+            f"לכל כיוון {TRAVELLED_FROM[site.get('origin') or 'home']}{check}, {days}, מיום {fmt_d(start)} ועד יום {fmt_d(end)}.")
 
 
 def sheet_travel_time(wb, ctx: Ctx) -> RightSheet | None:
@@ -39,7 +51,7 @@ def sheet_travel_time(wb, ctx: Ctx) -> RightSheet | None:
                "לכל חודש ואתר: מספר הנסיעות × הזמן שמעבר, בשעות × השכר השעתי הרגיל.",
                f"הזכות לפי סעיף 66 לצו ההרחבה{source_note(ctx, 'construction_order')}.",
                "יום שבו נסע העובד לאתר וחזר הוא 2 נסיעות. יום יציאה ללינה או יום חזרה ממנה הוא נסיעה אחת.",
-               *[_site_line(sites[i], i, lines) for i, lines in by_site.items()]], ctx.lim_line("general"))
+               *[_site_line(sites, i, lines) for i, lines in by_site.items()]], ctx.lim_line("general"))
     rs.table([Col("month", "חודש", 14, FMT_MONTH), Col("site", "אתר", 18),
               Col("trips", "נסיעות", 9, FMT_INT, total=True), Col("km", "מרחק (ק\"מ)", 10, FMT_NUM2),
               Col("minutes", "דקות לכיוון", 10, FMT_NUM2), Col("hours", "שעות", 10, FMT_NUM2, total=True),
