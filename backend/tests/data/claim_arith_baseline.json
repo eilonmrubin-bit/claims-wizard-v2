@@ -33,7 +33,7 @@
   "Builder.cross_refs": 2,
   "Builder.days_per_week": 4,
   "Builder.delay_lines": 1,
-  "Builder.extra_rights": 10,
+  "Builder.extra_rights": 11,
   "Builder.extra_rights.rates_with": 1,
   "Builder.facts": 2,
   "Builder.header": 1,
@@ -199,6 +199,9 @@
   "commute_words": 1,
   "months_word": 1
  },
+ "claim_travel_time.py": {
+  "TravelTimeSections.travel_time_lines": 2
+ },
  "claim_voice.py": {},
  "claim_wording.py": {},
  "claim_wording_causes.py": {},
@@ -226,7 +229,7 @@
   "_formula_problems": 1,
   "_no_green_triangles": 2,
   "_party": 1,
-  "build_appendix": 3,
+  "build_appendix": 4,
   "build_summary": 4,
   "hebrew_letter": 2
  },
@@ -286,6 +289,7 @@
  "rights.py": {
   "_recreation_temp_only": 4,
   "_sheet_allowance": 7,
+  "meal_rate_note": 1,
   "month_factor": 1,
   "sheet_holidays": 16,
   "sheet_meal": 7,
@@ -305,6 +309,9 @@
   "SeniorityTable.ref": 1
  },
  "rights_severance.py": {},
+ "rights_travel_time.py": {
+  "sheet_travel_time": 4
+ },
  "rights_vacation.py": {
   "sheet_vacation": 17,
   "sheet_vacation.base_expr": 3,

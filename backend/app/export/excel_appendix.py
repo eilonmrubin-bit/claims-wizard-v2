@@ -344,9 +344,11 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
     letters_all = appendix_letters(ssot) if kind == "appendix" else {}
     # אש"ל: the תקשי"ר and the Treasury meal-rate circulars join the case's numbered sources
     # (user, 21.12.2026); numbered with the gross-up's when there is one, else on their own
-    from .normative_sources import case_meal_docs, number_docs
+    from .normative_sources import case_meal_docs, construction_docs, number_docs
     if "meal_allowance" in appendix_right_ids(ssot):
         ctx.extra_docs = case_meal_docs(ssot, ctx.frac)
+    # a renovation worker's rights: their sections of the construction order (user, 25.12.2026)
+    ctx.extra_docs += construction_docs(appendix_right_ids(ssot))
     ctx.appendix_letter = letters_all.get(NET_GROSS)
     grossed = build_net_gross_sheet(wb, ctx)  # net wage only (user, 13.12.2026)
     ctx.appendix_letter = None

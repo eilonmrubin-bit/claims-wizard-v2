@@ -1,0 +1,65 @@
+{
+ "_note": "Construction order 2015: the renovation worker's sections, verbatim (Y.P. 7134). Doc format of normative_sources.py; \"rights\" = the claimed rights that bring the section in (null = always).",
+ "docs": [
+  {
+   "key": "construction_2015",
+   "group": "construction_order",
+   "date": "2015-10-28",
+   "title": "צו הרחבה בענף הבנייה, התשתיות, צמ\"ה, עבודות ציבוריות ושיפוצים",
+   "source": "ילקוט הפרסומים 7134, ט\"ו בחשוון התשע\"ו (28.10.2015), עמ' 730 ו-742",
+   "url": "https://www.gov.il/BlobFolder/dynamiccollectorresultitem/extension-order-construction-2015/he/extension-order-construction-2015.pdf",
+   "sections": [
+    {
+     "rights": null,
+     "item": [
+      0,
+      "6(ו)",
+      "הגדרת מונחים",
+      "\"מעסיק בתחום השיפוצים\" – מעסיק שעיקר עיסוקו בעבודות שיקום, שימור ושדרוג מבנים בהתאם לסיווג 131 לרשימת הענפים המפורסמת מטעם רשם הקבלנים."
+     ]
+    },
+    {
+     "rights": null,
+     "item": [
+      0,
+      "6(ז)",
+      "",
+      "\"עובד שיפוצים\" – עובד כהגדרתו לעיל, המבצע עבודות שיפוצים בשירותו של מעסיק בתחום השיפוצים."
+     ]
+    },
+    {
+     "rights": "daily_meals",
+     "item": [
+      0,
+      "65",
+      "תשלום הוצאות אש\"ל לעובד שיפוצים",
+      "עובד שיפוצים יהיה זכאי לתשלום הוצאות אש\"ל בסך 20 שקלים חדשים, בעבור כל יום עבודה (בין אם מלא ובין אם חלקי) שעבד אצל המעסיק, והכול אלא אם כן סיפק המעסיק לעובד, בגין אותו יום ארוחה."
+     ]
+    },
+    {
+     "rights": "travel_time",
+     "item": [
+      0,
+      "66",
+      "הוצאות נסיעה וזמן נסיעה לעובד שיפוצים",
+      "נוסף על תשלום הוצאות נסיעה כאמור בסעיף 44 דלעיל, עובד שיפוצים יקבל תשלום בעבור זמן הנסיעה ממקום מגוריו למקום העבודה או ממקום איסופו על ידי המעסיק למקום העבודה, והכול אם מרחק הנסיעה בין שניהם יעלה על 50 ק\"מ לכל כיוון. זמן הנסיעה העולה על האמור לעיל, ייחשב כחלק ממניין שעות עבודתו של העובד, כאמור בצו זה."
+     ]
+    }
+   ],
+   "images": [
+    {
+     "file": "construction_2015_p730.jpg",
+     "caption": "צו ההרחבה בענף הבנייה 2015 – העמוד הראשון: הצו והגדרת עובד שיפוצים",
+     "url": "https://www.gov.il/BlobFolder/dynamiccollectorresultitem/extension-order-construction-2015/he/extension-order-construction-2015.pdf",
+     "page": 19
+    },
+    {
+     "file": "construction_2015_p742.jpg",
+     "caption": "צו ההרחבה בענף הבנייה 2015 – פרק השיפוצים, סעיפים 62–67",
+     "url": "https://www.gov.il/BlobFolder/dynamiccollectorresultitem/extension-order-construction-2015/he/extension-order-construction-2015.pdf",
+     "page": 31
+    }
+   ]
+  }
+ ]
+}

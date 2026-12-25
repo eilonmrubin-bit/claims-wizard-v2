@@ -616,7 +616,7 @@ run_full_pipeline
   ├── ot_pipeline.run_stage_8()       → משלים שדות ב-shifts + כותב rights_results
   ├── holidays.compute()              → כותב rights_results
   ├── recreation → severance → vacation → training_fund → salary_completion
-  │   → seniority_bonus → industry_allowances → unlawful_deductions → travel → pension → meal_allowance → daily_meals
+  │   → seniority_bonus → industry_allowances → unlawful_deductions → travel → travel_time → pension → meal_allowance → daily_meals
   ├── limitation.compute()            → כותב limitation_results
   ├── deductions.compute()            → כותב deduction_results
   ├── duration_formatter.fill_all()   → משלים display בכל Duration

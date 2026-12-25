@@ -72,6 +72,7 @@ from .modules.pension import compute_pension
 from .utils.pension_eligibility import PensionEligibility, compute_pension_eligibility
 from .modules.training_fund import compute_training_fund
 from .modules.travel import compute_travel
+from .modules.travel_time import compute_travel_time
 from .modules.travel_cost import FARE_INDUSTRIES, capped, cost_below_cap, day_costs, missing_details
 from .modules.salary_completion import compute_salary_completion
 from .modules.seniority_bonus import compute_seniority_bonus
@@ -1325,6 +1326,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             travel_lodging = None if lodging_place in NO_TRAVEL_REDUCTION_PLACES else ssot.input.lodging_input
             costs = day_costs(ssot.input.travel_daily_fare, ssot.input.claim_document.home_travel_cost,
                               on_site=bool(travel_lodging and travel_lodging.periods))
+            trips: dict[date, int] = {}  # the one-way trips of each date, for the travel time
             travel_result = compute_travel(
                 industry=ssot.input.industry,
                 travel_distance_km=ssot.input.travel_distance_km,
@@ -1336,6 +1338,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 right_enabled=True,
                 split_day_double=ssot.input.industry in SPLIT_DAY_TRAVEL_INDUSTRIES,
                 is_employed=lambda d: any(p.start <= d <= p.end for p in ssot.input.employment_periods if p.start and p.end),
+                trips=trips,
             )
             travel_due_by_month = {mb.month: mb.claim_amount for mb in travel_result.monthly_breakdown}
             if not travel_enabled:  # due and paid: only the cleaning pension base needs it
@@ -1348,6 +1351,18 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     lodging_missing=lodging_place == "sites" and not (travel_lodging and travel_lodging.periods))
                 travel_result.cost_below_cap = cost_below_cap(travel_result, static_data.get_travel_rate)
             ssot.rights_results.travel = travel_result
+
+            # A renovation worker's travel time beyond 50 km each way (travel/SKILL.md §Travel Time)
+            if ssot.input.industry == "construction":
+                ssot.rights_results.travel_time = compute_travel_time(
+                    config=get_static_data().settings.travel_time_config.get("construction"),
+                    renovation_worker=ssot.input.is_renovation_worker,
+                    sites=ssot.input.work_sites,
+                    trips=trips,
+                    shifts=ssot.shifts,
+                    hourly={(p.month, p.effective_period_id): p.salary_hourly for p in ssot.period_month_records or []},
+                    right_enabled=_right_enabled(ssot, "travel_time"),
+                )
 
         # Pension (after travel: cleaning §9(b) adds 5% on the travel allowance)
         if ssot.period_month_records and ssot.month_aggregates:
