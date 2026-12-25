@@ -14,7 +14,7 @@ RULINGS = set("""
     cleaning_youth cohen cohen547 construction_youth deeb diab duangkan dunaev dweikat dzbachuk
     efi_avtacha elbit eruv eshel feuerman garages_youth gav gebremskel girnon golan halaila hawagra
     ibrahim ilan ilan_interim issa_seder jumaa khalilia kirbab kogan kuchik landsberg maatan mahamid
-    mahari mansour minibaev mivtachim mubagar nahariya nirenberg nitzanim nitzanim_delay oder ohanon
+    mahari mansour minibaev mivtachim mubagar nabhan nahariya nirenberg nitzanim nitzanim_delay oder ohanon
     pension_delay pension_duty radwan raimonov ras recreation_delay ron saadia safia salah salman
     samer_halil sasson sauchenkov shabtai sharawna sharkia sheikh sheleg_lavan shimshilashvili
     shriki shuhadi sidom tabib_zada taha taha_garages tal tawil tesfo tiyulei toma tsagai waxman

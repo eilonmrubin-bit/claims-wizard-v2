@@ -75,7 +75,7 @@ def test_every_used_key_exists():
 
 
 @pytest.mark.parametrize("key", ["overtime.rest_ot", "overtime.youth", "recreation.near_year", "vacation.five_day",
-                                 "travel.lodging"])
+                                 "travel.lodging", "recreation.restart"])
 def test_a_ruling_note_is_less_than_a_line(key):
     x = legal_text().excel[key]
     assert is_ruling(x["source"]) and "; " not in x["source"]  # one ruling
@@ -84,7 +84,7 @@ def test_a_ruling_note_is_less_than_a_line(key):
 
 def test_every_excel_note_is_used():
     assert set(legal_text().excel) == {"overtime.rest_ot", "overtime.youth", "recreation.near_year",
-                                       "vacation.five_day", "travel.lodging"}
+                                       "vacation.five_day", "travel.lodging", "recreation.restart"}
 
 
 def test_adult_fired_no_foreign_sources():
@@ -137,8 +137,8 @@ def test_seniority_after_a_long_break():
     before = case(("2014-01-01", "2016-01-31"), ("2017-01-01", "2025-12-31"))
     short = case(("2015-01-01", "2021-12-31"), ("2022-03-01", "2025-12-31"))
     for sheet in ("הבראה", "חופשה"):
-        assert "הוותק אצל המעסיק נספר מחדש, מיום 01.09.2022" in inside[sheet]
-        assert "הוותק נספר מיום 01.01.2017, לאחר הפסקה של יותר משישה חודשים" in before[sheet]
+        assert "הוותק אצל המעסיק נספר מחדש, מיום 01.09.2022 (ראו סע\"ש (אזורי ת\"א) 28651-07-21 נבהאן" in inside[sheet]
+        assert "הוותק אצל המעסיק נספר מחדש, מיום 01.01.2017 (ראו סע\"ש" in before[sheet]
         assert "הוותק נספר מתחילת העבודה אצל המעסיק" in short[sheet] and "מחדש" not in short[sheet]
         assert "הוותק נספר מתחילת העבודה אצל המעסיק" not in inside[sheet] + before[sheet]
 
