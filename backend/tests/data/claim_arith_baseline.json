@@ -15,7 +15,8 @@
  "alternative_text.py": {},
  "claim_allowances.py": {
   "AllowanceSections.allowance_lines": 2,
-  "AllowanceSections.seniority_bonus_lines": 8
+  "AllowanceSections.seniority_bonus_lines": 8,
+  "AllowanceSections.shift_supplement_lines": 2
  },
  "claim_defendants.py": {
   "_owner_sections": 1,
@@ -33,7 +34,7 @@
   "Builder.cross_refs": 2,
   "Builder.days_per_week": 4,
   "Builder.delay_lines": 1,
-  "Builder.extra_rights": 10,
+  "Builder.extra_rights": 11,
   "Builder.extra_rights.rates_with": 1,
   "Builder.facts": 2,
   "Builder.header": 1,
@@ -305,6 +306,9 @@
   "SeniorityTable.ref": 1
  },
  "rights_severance.py": {},
+ "rights_shifts.py": {
+  "sheet_shift_supplement": 4
+ },
  "rights_vacation.py": {
   "sheet_vacation": 17,
   "sheet_vacation.base_expr": 3,
@@ -315,6 +319,8 @@
   "calc_steps": 9,
   "is_full_day": 3
  },
+ "section_14.py": {},
+ "wage_supplements.py": {},
  "youth_sources.py": {
   "_fix_heights": 4,
   "write_youth_sources.line": 4

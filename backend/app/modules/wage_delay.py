@@ -28,7 +28,7 @@ from datetime import date, timedelta
 from .limitation import FreezePeriod, compute_effective_window
 
 WAGE_DELAY_RIGHTS = ("unpaid_wages", "overtime", "salary_completion", "holidays",
-                     "seniority_bonus", "family_allowance", "unlawful_deductions")
+                     "shift_supplement", "seniority_bonus", "family_allowance", "unlawful_deductions")
 SEVERANCE_DELAY = "severance"
 
 

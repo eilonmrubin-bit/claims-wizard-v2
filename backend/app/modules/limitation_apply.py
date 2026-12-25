@@ -63,7 +63,8 @@ def _months_between(first: date, last: date) -> list[tuple[int, int]]:
 def _wage_delay_months(rr, te, inp) -> dict[str, list[tuple[int, int]]]:
     """Per component that may carry wage-delay compensation: the months with a claimed amount."""
     out: dict[str, list[tuple[int, int]]] = {}
-    for rid in ("overtime", "salary_completion", "seniority_bonus", "family_allowance", "unlawful_deductions"):
+    for rid in ("overtime", "salary_completion", "shift_supplement", "seniority_bonus", "family_allowance",
+                "unlawful_deductions"):
         res = getattr(rr, rid, None)
         out[rid] = [tuple(m.month) for m in (getattr(res, "monthly_breakdown", None) or [])
                     if m.month and (m.claim_amount or 0) > 0]
@@ -237,7 +238,7 @@ def apply_limitation(inp, te, eps, pmrs, rights_results, filing_date: date,
             scope, rr.training_fund.claim_before_deductions, rr.training_fund.monthly_breakdown)
 
     for right_id in ("salary_completion", "seniority_bonus", "annual_grant", "meal_money", "family_allowance",
-                     "daily_meals", "unlawful_deductions"):
+                     "daily_meals", "shift_supplement", "unlawful_deductions"):
         right = getattr(rr, right_id)
         if right and right.entitled:
             per_right_results[right_id] = filter_monthly_right(scope, right.grand_total, right.monthly_breakdown)

@@ -208,6 +208,7 @@ SSOT.input {
   //   "pension": { "insured_at_start": false },   // תקופת המתנה של 6 חודשים (pension/SKILL.md §Waiting Period); משמש גם את הפרשות הפיצויים
   //   "near_year_dismissal": { "recreation": true },  // פוטר אחרי 11 חודשים: הבראה לשנה הראשונה (recreation/SKILL.md)
   //   "severance": { "deposit_periods": [{ "start": "2019-01-01", "end": "2020-12-31" }] },  // הפקדות בחלק מהתקופה (severance/SKILL.md §Section 14 by Deposit Periods)
+  //   "industry": { "shift_work": true },         // מתכת מעל 20 עובדים: תוספת משמרות (industry-bonuses/SKILL.md §5)
   //   "industry": { "employer_size": "small" },   // מתכת: "large" = מעל 20 עובדים → industry = "metal_large" (נרמול קלט, PIPELINE.md שלב ⓪א)
   //   "other_right": { "custom_field": "value" }
   // }
@@ -745,6 +746,7 @@ SSOT.rights_results: {
 
   // ═══ אש"ל ליום עבודה, עובד שיפוצים ═══
   daily_meals: IndustryAllowanceResult?  // ראה meal-allowance/SKILL.md §14
+  shift_supplement: IndustryAllowanceResult?  // מתכת מעל 20 עובדים, ראה industry-bonuses/SKILL.md §5
 
   // ═══ תוספת ותק לפי צו ענפי ═══
   seniority_bonus: SeniorityBonusResult?  // ראה seniority-bonus/SKILL.md (כולל source, offset ל-tariff_gap)
@@ -754,8 +756,8 @@ SSOT.rights_results: {
   meal_money: IndustryAllowanceResult?
   family_allowance: IndustryAllowanceResult?
   // IndustryAllowanceResult: {entitled, right_id, industry, source, spouse_status,
-  //   monthly_breakdown: List<{month, effective_period_id, basis ("work_days"|"monthly_wage"|"job_scope"),
-  //   base, rate, claim_amount}>, grand_total}
+  //   monthly_breakdown: List<{month, effective_period_id, basis ("work_days"|"monthly_wage"|"job_scope"|"second_shift"|"night_shift"),
+  //   base, rate, claim_amount, shifts, shift_hours (שני האחרונים: תוספת משמרות בלבד)}>, grand_total}
 
   // ═══ ניכויים שלא כדין (עלות אישורי העבודה) ═══
   unlawful_deductions: UnlawfulDeductionsResult?  // ראה unlawful-deductions/SKILL.md
@@ -1109,6 +1111,7 @@ pmr = SSOT.period_month_records[ep.id, (2024,4)]
       "travel": "general",
       "meal_allowance": "general",
       "daily_meals": "general",
+      "shift_supplement": "general",
       "seniority_bonus": "general",
       "annual_grant": "general",
       "meal_money": "general",

@@ -30,6 +30,7 @@ class RightsResults:
     travel: 'TravelData | None' = None
     meal_allowance: 'MealAllowanceData | None' = None
     daily_meals: 'IndustryAllowanceResult | None' = None  # renovation workers
+    shift_supplement: 'IndustryAllowanceResult | None' = None  # metal, more than 20 workers
     annual_grant: 'IndustryAllowanceResult | None' = None
     meal_money: 'IndustryAllowanceResult | None' = None
     family_allowance: 'IndustryAllowanceResult | None' = None

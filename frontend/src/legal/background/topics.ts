@@ -41,7 +41,7 @@ export const BACKGROUND_SECTIONS: { title: string; topics: BackgroundTopicId[] }
   { title: 'פנסיה וקרן השתלמות', topics: ['pension', 'training_fund'] },
   { title: 'סיום העבודה', topics: ['severance'] },
   { title: 'נסיעות ואש"ל', topics: ['travel', 'meal_allowance', 'daily_meals'] },
-  { title: 'תוספות ענפיות', topics: ['seniority_bonus', 'annual_grant', 'meal_money', 'family_allowance'] },
+  { title: 'תוספות ענפיות', topics: ['shift_supplement', 'seniority_bonus', 'annual_grant', 'meal_money', 'family_allowance'] },
   { title: 'הלנה והתיישנות', topics: ['wage_delay', 'limitation'] },
   { title: 'הוכחה', topics: ['proof'] },
 ];

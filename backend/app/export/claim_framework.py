@@ -237,7 +237,7 @@ class FrameworkSections:
                                   six_years="" if under_six else claim_text("seniority_bonus.cleaning_six_years")))
         elif c.claimed("seniority_bonus") and _by_industry("seniority_bonus", ind):
             out.append(claim_text(_by_industry("seniority_bonus", ind)))
-        for right in ("daily_meals", "annual_grant", "meal_money", "family_allowance"):
+        for right in ("daily_meals", "shift_supplement", "annual_grant", "meal_money", "family_allowance"):
             if c.claimed(right) and _by_industry(right, ind):
                 out.append(claim_text(_by_industry(right, ind)))
         out.append(self._fw_supplements(ind))

@@ -58,6 +58,7 @@
       "travel": "general",
       "meal_allowance": "general",
       "daily_meals": "general",
+      "shift_supplement": "general",
       "seniority_bonus": "general",
       "annual_grant": "general",
       "meal_money": "general",
@@ -100,6 +101,16 @@
         "source": "צו ההרחבה בענף הבנייה 2015 (י\"פ 7134), סעיף 65 (עובד שיפוצים)",
         "claim_source": "סעיף 65 לצו ההרחבה",
         "per_work_day": 20.0
+      }
+    }
+  },
+  "shift_supplement_config": {
+    "industries": {
+      "metal_large": {
+        "source": "צו ההרחבה בענף המתכת, החשמל והאלקטרוניקה 1979 (י\"פ 2543), סעיף 5",
+        "claim_source": "סעיף 5 לצו ההרחבה משנת 1979",
+        "second_shift": {"rate": 0.225, "full_shift_hours": 8, "short_shift_hours": 7.5, "short_shift_minutes": 100},
+        "night_shift": {"rate": 0.425, "full_shift_hours": 8, "short_shift_hours": 6.5, "short_shift_minutes": 165}
       }
     }
   },

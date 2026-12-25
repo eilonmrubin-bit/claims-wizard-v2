@@ -538,11 +538,13 @@ export interface IndustryAllowanceMonthDetail {
   base: number;
   rate: number;
   claim_amount: number;
+  shifts?: number;  // shift supplement: shifts of the month and their working hours
+  shift_hours?: number;
 }
 
 export interface IndustryAllowanceResult {
   entitled: boolean;
-  right_id: string;  // "daily_meals" | "annual_grant" | "meal_money" | "family_allowance"
+  right_id: string;  // "daily_meals" | "shift_supplement" | "annual_grant" | "meal_money" | "family_allowance"
   industry: string;
   source?: string;
   spouse_status?: string;

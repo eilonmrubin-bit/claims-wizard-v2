@@ -104,6 +104,7 @@ RIGHT_LABELS = {
     "unlawful_deductions": ("השלמת שכר בגין ניכויים שלא כדין", "ניכויים שלא כדין"),
     "meal_allowance": ('אש"ל', 'אש"ל'),
     "daily_meals": ('אש"ל ליום עבודה', 'אש"ל ליום עבודה'),
+    "shift_supplement": ("תוספת משמרות", "תוספת משמרות"),
     "seniority_bonus": ("תוספת ותק", "תוספת ותק"),
     "annual_grant": ("מענק שנתי", "מענק שנתי"),
     "meal_money": ("דמי כלכלה", "דמי כלכלה"),
@@ -2598,6 +2599,8 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
             new += self.totals("meal_allowance", suffix=" בתוספת ריבית והצמדה כדין.")
         if c.claimed("daily_meals"):
             new += self.allowance_lines("daily_meals")
+        if c.claimed("shift_supplement"):
+            new += self.shift_supplement_lines()
         if c.claimed("seniority_bonus"):
             new += self.seniority_bonus_lines()
         for rid in ("annual_grant", "meal_money", "family_allowance"):
@@ -2613,7 +2616,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
                 ("training_fund", "קרן השתלמות", HEADINGS["training_fund"]),
                 ("travel", "דמי נסיעות", "דמי נסיעות:"), ("meal_allowance", 'אש"ל', 'אש"ל:'),
                 ("daily_meals", 'אש"ל ליום עבודה', 'אש"ל ליום עבודה:'),
-                ("seniority_bonus", "תוספת ותק", "תוספת ותק:"),
+                ("shift_supplement", "תוספת משמרות", "תוספת משמרות:"), ("seniority_bonus", "תוספת ותק", "תוספת ותק:"),
                 ("annual_grant", "מענק שנתי", "מענק שנתי:"), ("meal_money", "דמי כלכלה", "דמי כלכלה:"),
                 ("family_allowance", "תוספת משפחה", "תוספת משפחה:"),
                 ("overtime", "שעות נוספות", None)]
@@ -2962,7 +2965,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
                    "travel": "דמי נסיעות:", "salary_completion": "השלמה לשכר מינימום:",
                    "unlawful_deductions": "השלמת שכר - ניכויים שלא כדין:",
                    "daily_meals": 'אש"ל ליום עבודה:', "meal_allowance": 'אש"ל:', "seniority_bonus": "תוספת ותק:",
-                   "annual_grant": "מענק שנתי:", "meal_money": "דמי כלכלה:", "family_allowance": "תוספת משפחה:"}
+                   "shift_supplement": "תוספת משמרות:", "annual_grant": "מענק שנתי:", "meal_money": "דמי כלכלה:", "family_allowance": "תוספת משפחה:"}
 
     def appendix_ref(self, rid: str) -> str | None:
         letter = self.c.letters.get(rid)

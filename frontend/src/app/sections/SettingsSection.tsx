@@ -9,6 +9,7 @@ import type { RestDay, District, TerminationReason, HolidayEveWork } from '../..
 import { holidayWorkMode, setHolidayWorkMode } from '../holidayWork';
 import type { HolidayWork, HolidayWorkMode } from '../holidayWork';
 import HolidayWorkTable from './HolidayWorkTable';
+import { asksShiftWork } from '../seniorityBonus';
 import { nearYearDismissal, pensionWaitingApplies, rsiValue, withRsi } from './conditionFields';
 
 
@@ -140,6 +141,16 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
                 <Radio.Button value="large">מעל 20 עובדים</Radio.Button>
               </Radio.Group>
             </Field>
+          )}
+          {asksShiftWork(formData) && (
+            <label className="rights-toggle" style={{ marginBottom: 12 }}>
+              <Switch
+                checked={rsiValue(formData, 'industry', 'shift_work') === true}
+                onChange={(checked) => updateField('right_specific_inputs',
+                  withRsi(formData, 'industry', 'shift_work', checked))}
+              />
+              <HelpLabel text="עבד במשמרת שנייה או במשמרת לילה" help={fieldHelp.shiftWork} />
+            </label>
           )}
         </Col>
         <Col span={6}>

@@ -13,9 +13,10 @@ import { BackgroundLink } from '../../legal/background/BackgroundLink';
 import type { LegalTopicId } from '../../legal/sources';
 import { ALLOWANCE_TITLES } from '../allowanceTitles';
 
-// ====== Annual grant / meal money / family allowance by the industry order ======
+// ====== Annual grant / meal money / family allowance / shift supplement by the industry order ======
 
-const BASIS: Record<string, string> = { work_days: 'ימי עבודה', monthly_wage: 'שכר × היקף משרה', job_scope: 'היקף משרה' };
+const BASIS: Record<string, string> = { work_days: 'ימי עבודה', monthly_wage: 'שכר × היקף משרה', job_scope: 'היקף משרה',
+  second_shift: 'משמרת שנייה', night_shift: 'משמרת לילה' };
 const SPOUSE: Record<string, string> = { not_working: 'בן/בת הזוג לא עובד/ת', working: 'בן/בת הזוג עובד/ת' };
 
 interface Props {
@@ -30,6 +31,8 @@ export const IndustryAllowanceBreakdown: React.FC<Props> = ({ allowance, limitat
   const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
   const title = ALLOWANCE_TITLES[allowance.right_id] ?? allowance.right_id;
 
+  const byShifts = allowance.right_id === 'shift_supplement';
+
   const columns = [
     {
       title: '',
@@ -38,16 +41,20 @@ export const IndustryAllowanceBreakdown: React.FC<Props> = ({ allowance, limitat
       render: (_: unknown, r: IndustryAllowanceMonthDetail) => <ClaimStatusIcon status={monthStatus(r.month)} />,
     },
     { title: 'חודש', key: 'month', render: (_: unknown, r: IndustryAllowanceMonthDetail) => formatMonth(r.month) },
-    { title: 'בסיס', key: 'basis', render: (_: unknown, r: IndustryAllowanceMonthDetail) => BASIS[r.basis] ?? r.basis },
+    { title: byShifts ? 'משמרת' : 'בסיס', key: 'basis', render: (_: unknown, r: IndustryAllowanceMonthDetail) => BASIS[r.basis] ?? r.basis },
+    ...(byShifts ? [
+      { title: 'מספר משמרות', key: 'shifts', render: (_: unknown, r: IndustryAllowanceMonthDetail) => <span className="ltr-number">{formatNumber(r.shifts ?? 0, 0)}</span> },
+      { title: 'שעות עבודה', key: 'shift_hours', render: (_: unknown, r: IndustryAllowanceMonthDetail) => <span className="ltr-number">{formatNumber(r.shift_hours ?? 0, 2)}</span> },
+    ] : []),
     {
-      title: 'כמות',
+      title: byShifts ? 'שעות תוספת' : 'כמות',
       key: 'base',
       render: (_: unknown, r: IndustryAllowanceMonthDetail) => (
         <span className="ltr-number">{r.basis === 'monthly_wage' ? formatCurrency(r.base) : formatNumber(r.base, 2)}</span>
       ),
     },
     {
-      title: 'תעריף',
+      title: byShifts ? 'שכר לשעה' : 'תעריף',
       key: 'rate',
       render: (_: unknown, r: IndustryAllowanceMonthDetail) => (
         <span className="ltr-number">{r.basis === 'monthly_wage' ? `1/${formatNumber(1 / r.rate, 0)}` : formatCurrency(r.rate)}</span>
@@ -97,7 +104,9 @@ export const IndustryAllowanceBreakdown: React.FC<Props> = ({ allowance, limitat
         </Col>
       </Row>
       <div style={{ fontSize: 12, color: 'var(--c-text-2)', marginBottom: 8 }}>
-        לפי צו ההרחבה בענף, בסכומים שנקבעו בצו וללא הצמדה.
+        {byShifts
+          ? 'שעות התוספת הן 22.5% משעות המשמרת השנייה או 42.5% משעות משמרת הלילה, ושעה נוספת נספרת לפי 125% או 150%. גמול השעות הנוספות נתבע בנפרד, לפי השכר בלי התוספת.'
+          : 'לפי צו ההרחבה בענף, בסכומים שנקבעו בצו וללא הצמדה.'}
         {allowance.spouse_status && SPOUSE[allowance.spouse_status] ? ` ${SPOUSE[allowance.spouse_status]}.` : ''}
       </div>
       <Collapse

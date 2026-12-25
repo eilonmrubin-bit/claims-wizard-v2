@@ -6,6 +6,7 @@
 import { GuideLink, RefLink } from '../RefLink';
 import { TermLink } from '../terms';
 import { depositPeriodsTopic } from './depositPeriodsTopic';
+import { shiftWorkTopic } from './shiftWorkTopic';
 import { Topic } from '../Topic';
 import ShortcutTable from '../../components/ShortcutTable';
 import { SHORTCUT_GROUPS } from '../../components/shortcuts';
@@ -322,6 +323,7 @@ export const FORM_CHAPTERS: GuideChapter[] = [
             ו<b>תוספת משפחה</b> לעובד נשוי (לפי השדה <b>בן/בת זוג</b>). הסכומים כפי שנקבעו בצו, ללא הצמדה. באולמות וגני אירועים נתבעת תוספת משפחה של 30 ₪ לחודש, לפי היקף המשרה, רק כשבן/בת הזוג לא עובד/ת. כשמסמנים "עובד/ת", מופיעה הודעה שהתוספת לא תיתבע.
           </p>
         </Topic>
+        {shiftWorkTopic}
         <Topic id="cleaning-supervisor" title="אחראי ניקיון">
           <p>
             האפשרות מופיעה רק בענף הניקיון. מסמנים אותה כשהעובד אחראי גם על עובדי ניקיון אחרים.
