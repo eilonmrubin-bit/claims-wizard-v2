@@ -807,7 +807,7 @@ function compute_ot_addition(ssot, work_months, rate):
 7. **DO NOT** skip Section 14 comparison. It determines the path.
 8. **DO NOT** treat Section 14 as user input. It is computed automatically.
 9. **DO NOT** forget cleaning additions are identical in both full_severance and required_contributions.
-10. **DO NOT** compute severance without termination_reason. Required input. The form shows it filled in advance with "fired" (new client, questionnaire without an answer) and it can be changed but not emptied (user, 22.12.2026).
+10. **DO NOT** compute severance without termination_reason. Required input. The form shows it filled in advance with "fired" (new client, questionnaire without an answer) and it can be changed but not emptied (user, 22.12.2026). Exception: a questionnaire client who **still works** at the defendant opens with an empty reason, and the lawyer chooses it before the calculation (user, 25.12.2026).
 
 ---
 

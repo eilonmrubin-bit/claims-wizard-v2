@@ -1504,6 +1504,14 @@ class TestOfficeWording:
         other = _text(_export(self._ssot(rng=("2021-01-01", "2023-09-30"), termination_reason="fired")))
         assert "חרבות ברזל" not in other
 
+    @pytest.mark.parametrize("reason", ["fired", "other_stop"])
+    def test_work_that_ended_before_the_war_is_not_the_wars(self, reason):
+        # user, 25.12.2026: the war began on 7.10.2023
+        for last, by_war in (("2023-10-01", False), ("2023-10-06", False), ("2023-10-07", True), ("2023-10-31", True)):
+            text = _text(_export(self._ssot(rng=("2021-01-01", last), termination_reason=reason)))
+            assert ("חרבות ברזל" in text) == by_war, (reason, last)
+            assert "[נסיבות הפסקת העבודה]" in text or "[נסיבות נוספות]" in text
+
     def test_war_termination_bought_permit(self):
         # a bought permit is not the defendant's to stop (user, 15.12.2026)
         war = _text(_export(self._ssot(rng=("2021-01-01", "2023-10-07"), termination_reason="fired",

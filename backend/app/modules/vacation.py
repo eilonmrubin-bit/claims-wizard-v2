@@ -29,7 +29,7 @@ from ..utils.age import date_of_age
 from ..utils.whole_days import whole_days
 from .vacation_weeks import (
     _five_day_share, _is_override_pattern, _is_pattern_work_date, _override_work_day_density,
-    _week_work_days,
+    _week_work_days, week_types,
 )
 from .vacation_tables import VACATION_DAYS_TABLES, _lookup_base_days  # noqa: F401  (the table is quoted by the export)
 
@@ -81,14 +81,9 @@ def _compute_week_type_segments(
     week_counts: dict[str, int] = defaultdict(int)
     week_sundays: dict[str, list[date]] = defaultdict(list)
 
-    current = first_sunday
-    while current <= year_end:
-        if current >= year_start:  # only weeks whose Sunday is in the year
-            wt = "six_day" if _week_work_days(current, work_patterns) > 5 else "five_day"
-            week_counts[wt] += 1
-            week_sundays[wt].append(current)
-
-        current += timedelta(days=7)
+    for sunday, wt in week_types(year_start, year_end, work_patterns):
+        week_counts[wt] += 1
+        week_sundays[wt].append(sunday)
 
     if not week_counts:
         # The year part has no Sunday (less than a week, e.g. employment ended on a
@@ -112,18 +107,8 @@ def _compute_week_type_segments(
 
     total_dec = Decimal(str(total_weeks))
 
-    # Preserve order of first appearance
-    seen_order: list[str] = []
-    current = first_sunday
-    while current <= year_end:
-        if current >= year_start:
-            wt = "six_day" if _week_work_days(current, work_patterns) > 5 else "five_day"
-            if wt not in seen_order:
-                seen_order.append(wt)
-        current += timedelta(days=7)
-
     segments = []
-    for wt in seen_order:
+    for wt in week_counts:
         count = week_counts[wt]
         sundays = week_sundays[wt]
         seg_start = max(sundays[0], year_start)
