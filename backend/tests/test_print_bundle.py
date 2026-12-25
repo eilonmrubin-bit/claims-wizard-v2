@@ -248,3 +248,17 @@ def test_attached_files_reach_the_print(office, monkeypatch):
     assert _widths(r.content) == [500, 500, 500, 595, 595]
     bad = client.post("/export/print", json={**body, "file_name": "ת.docx", "files": {"כ'": [{"name": "m.pdf", "data": "@"}]}})
     assert bad.status_code == 400
+
+
+def test_only_the_chosen_exhibits_are_printed(office, monkeypatch):
+    """The window lists the exhibits, all of them marked; the user may remove some or all (user, 25.12.2026)."""
+    _, body, export = office
+    export("claim", "ת.docx")
+    items = [e for e in _plan(body).json()["exhibits"] if e["from_appendix"]]
+    assert len(items) > 2
+    seen = []
+    monkeypatch.setattr(office_pdf, "convert", lambda w, x, s: seen.append((sorted(w), len(s))) or _convert(w, x, s))
+    for letters in (None, [e["letter"] for e in items[1:]], []):
+        r = client.post("/export/print", json={**body, "file_name": "ת.docx", "letters": letters})
+        assert r.status_code == 200, r.text
+    assert seen == [(["claim"], len(items)), (["claim"], len(items) - 1), (["claim"], 0)]

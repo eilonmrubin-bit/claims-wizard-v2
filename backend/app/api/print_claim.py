@@ -72,12 +72,14 @@ def print_plan_endpoint(payload: dict[str, Any] = Body(...)) -> dict:
 
 @router.post("/export/print")
 def print_claim_endpoint(payload: dict[str, Any] = Body(...)):
-    """The claim and its exhibits in one PDF. Body: as the plan, with duplex and
-    files: {letter: [{name, data (base64)}]}."""
+    """The claim and its exhibits in one PDF. Body: as the plan, with duplex,
+    letters (the exhibits to print; without it, all of them) and files: {letter: [{name, data (base64)}]}."""
     from ..export import office_pdf
     from ..export.print_bundle import Attached, Bundle, BundleError, build_pdf
 
     path, claim, appendix, items, _ = _sources(payload)
+    if isinstance(chosen := payload.get("letters"), list):
+        items = [e for e in items if e.letter in chosen]
     try:
         files = {str(letter): [Attached(str(f["name"]), base64.b64decode(f["data"], validate=True)) for f in group]
                  for letter, group in (payload.get("files") or {}).items()}
