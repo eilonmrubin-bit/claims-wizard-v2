@@ -138,7 +138,7 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
     # ÷ 8 or 8.4, hourly wage × 8 or 8.4, whatever the pattern's day lengths
     # and of a monthly one (user, 24.12.2026)
     by_full_day = typ == "monthly" or basis in ("full_day", "full_day_youth", "hourly_full_day", "longest_day",
-                                                 "hourly_longest_day")
+                                                 "hourly_full_day_youth", "hourly_longest_day")
     varying = len({round(h, 4) for h in lengths}) > 1
     # one day length that is not the full day the wage was divided by (e.g. 9 h days ÷ 8.4)
     day_differs = by_full_day and not varying and abs(day_h - lengths[0]) > 0.005
@@ -223,7 +223,7 @@ def salary_section(tier: dict, records: list[dict], pattern: dict, sources: dict
         first = _monthly_first(tier, pattern, amt, n, scope)
     longest = not is_full_day(r0, day_h) if typ == "monthly" else basis.endswith("longest_day")
     if by_full_day and not longest:
-        clause = full_day_clause(day_h, basis in ("full_day_youth", "monthly_youth"))
+        clause = full_day_clause(day_h, basis in ("full_day_youth", "monthly_youth", "hourly_full_day_youth"))
     elif by_average:
         # a global daily wage pays for a full day at most, so the average is of the capped hours
         cap = float(covers) if basis == "average_paid" and covers is not None else None

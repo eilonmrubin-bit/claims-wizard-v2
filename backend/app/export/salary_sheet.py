@@ -107,6 +107,14 @@ def is_full_day(r: dict, hours: float) -> bool:
     return abs(hours - full) < 0.005 if full else min(abs(hours - 8), abs(hours - 8.4)) < 0.005
 
 
+def _youth_day_value(r: dict, day_hours: float) -> str:
+    """A day of a minor's hourly / monthly wage: 8 hours (user, 24.12.2026)."""
+    if is_full_day(r, day_hours):
+        return f"{YOUTH_DAY}, ולכן שכר יום הוא השכר השעתי כפול {_hrs(day_hours)} שעות."
+    return (f"{YOUTH_DAY}. בחודש זה מלאו לתובע 18 שנה, ולכן שכר יום הוא השכר השעתי כפול שעות היום "
+            f"לפי ימים: {_hrs(day_hours)} שעות.")
+
+
 def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
     """The salary calculation in full sentences (the steps of the app's salaryCalc.ts, worded for the court)."""
     typ = r.get("salary_input_type")
@@ -183,6 +191,8 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
             else:
                 how = f": {_hrs(unit_hours)} שעות {what}"
             steps.append(f"{why}{how}.")
+    elif str(r.get("salary_hours_basis")).startswith("hourly_full_day_youth"):
+        steps.append(_youth_day_value(r, day_hours))
     elif typ == "hourly" and r.get("salary_hours_basis") in ("hourly_full_day", "hourly_longest_day"):
         steps.append("שכר יום הוא השכר השעתי כפול יום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי "
                      f"קשר לאורך הימים בפועל: {_hrs(day_hours)} שעות." if r.get("salary_hours_basis") == "hourly_full_day"
@@ -200,8 +210,11 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
             f"ולכן השכר מחולק ב-{_hrs(unit_hours)} שעות." if scope < 0.9995 else
             f"שכר חודשי משלם על {MONTHLY_HOURS} שעות במשרה מלאה, ולכן השכר מחולק ב-{MONTHLY_HOURS} שעות.")
 
-    if typ == "monthly" and day_hours > 0:  # user, 24.12.2026
-        full = is_full_day(r, day_hours)
+    basis = str(r.get("salary_hours_basis"))
+    full = is_full_day(r, day_hours)
+    if basis.startswith("monthly_youth") and (full or day_hours > 8):
+        steps.append(_youth_day_value(r, day_hours))
+    elif typ == "monthly" and day_hours > 0:  # user, 24.12.2026
         steps.append("שכר יום הוא השכר השעתי כפול יום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי "
                      f"קשר לאורך הימים בפועל: {_hrs(day_hours)} שעות." if full else
                      "אף יום בשבוע אינו מגיע ליום עבודה מלא, ולכן שכר יום הוא השכר השעתי כפול היום הארוך "

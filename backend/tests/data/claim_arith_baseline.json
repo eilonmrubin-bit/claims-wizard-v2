@@ -10,6 +10,7 @@
   "_reword": 5,
   "build_affidavit_docx_checked": 3
  },
+ "affidavit_notes.py": {},
  "affidavit_wording.py": {},
  "alternative_text.py": {},
  "claim_allowances.py": {

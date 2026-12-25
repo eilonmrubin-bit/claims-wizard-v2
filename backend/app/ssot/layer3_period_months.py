@@ -73,8 +73,8 @@ class PeriodMonthRecord:
     # Display only (the results' calculation drawer): the hours the input was divided by,
     # the hours of a day's pay, how they were chosen ("full_day" | "longest_day" | "average" |
     # "average_paid" | "full_day_youth" (a minor's 8 h in a 5-day week) | "full_day_youth_18" (the
-    # month of the 18th birthday) for daily / per-shift, "hourly_full_day" | "hourly_longest_day" for
-    # hourly, "monthly_youth" | "monthly_youth_18" for a minor's monthly wage divided by 173, the
+    # month of the 18th birthday) for daily / per-shift, "hourly_full_day" | "hourly_longest_day" |
+    # "hourly_full_day_youth" | "hourly_full_day_youth_18" for hourly, "monthly_youth" | "monthly_youth_18" for a minor's monthly wage divided by 173, the
     # latter in the month of the 18th birthday; else the salary type) and the
     # pattern's day lengths [[net hours, number of days], ...] (daily / per-shift).
     salary_unit_hours: Decimal = Decimal("0")

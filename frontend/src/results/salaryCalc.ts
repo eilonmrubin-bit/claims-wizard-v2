@@ -106,7 +106,12 @@ export function salaryCalcSteps(r: PeriodMonthRecord, f?: SalaryRecordFactsData)
   // A day of a monthly wage: the same full day (user, 24.12.2026)
   const monthlyDay = type === 'monthly' && dayHours > 0;
   const fullDay = monthlyDay ? [8, 8.4].some((h) => Math.abs(dayHours - h) < 1e-6) : r.salary_hours_basis === 'hourly_full_day';
-  if (monthlyDay || (type === 'hourly' && (fullDay || r.salary_hours_basis === 'hourly_longest_day'))) {
+  const basis = r.salary_hours_basis ?? '';
+  if (basis.startsWith('hourly_full_day_youth') || (basis.startsWith('monthly_youth') && dayHours > 8 - 1e-6)) {
+    steps.push(dayHours > 8 + 1e-6 // the month of the 18th birthday, by days
+      ? `${YOUTH_DAY}. בחודש זה מלאו לתובע 18 שנה, ולכן שכר יום הוא השכר השעתי כפול שעות היום לפי ימים: ${hrs(dayHours)} שעות.`
+      : `${YOUTH_DAY}, ולכן שכר יום הוא השכר השעתי כפול ${hrs(dayHours)} שעות.`);
+  } else if (monthlyDay || (type === 'hourly' && (fullDay || r.salary_hours_basis === 'hourly_longest_day'))) {
     steps.push(fullDay
       ? `שכר יום הוא השכר השעתי כפול יום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי קשר לאורך הימים בדפוס: ${hrs(dayHours)} שעות.`
       : `אף יום בדפוס אינו מגיע ליום עבודה מלא, ולכן שכר יום הוא השכר השעתי כפול היום הארוך ביותר בדפוס: ${hrs(dayHours)} שעות.`);

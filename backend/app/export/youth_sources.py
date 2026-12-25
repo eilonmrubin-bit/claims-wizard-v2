@@ -29,7 +29,7 @@ def youth_rules(records: list[dict]) -> list[str]:
     basis = {str(r.get("salary_hours_basis") or "") for r in records}
     used = {
         "youth_month": any(b.startswith("monthly_youth") for b in basis),
-        "youth_day": any(b.startswith("full_day_youth") for b in basis),
+        "youth_day": any("full_day_youth" in b or b.startswith("monthly_youth") for b in basis),
         "youth_min": any(r.get("minimum_applied") and r.get("minimum_source") == "youth" for r in records),
     }
     return [k for k, on in used.items() if on]
