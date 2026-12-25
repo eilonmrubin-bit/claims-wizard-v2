@@ -66,7 +66,7 @@ export default function MatterDialog({
       value={name}
       onChange={(e) => setName(e.target.value)}
       onPressEnter={ok}
-      placeholder="לדוגמה: האחים חסן נגד א.ב. בנייה"
+      placeholder="לדוגמא: האחים חסן נגד א.ב. בנייה"
       className="bidi-auto"
       aria-label="שם התיק"
     />

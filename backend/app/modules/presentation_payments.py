@@ -40,8 +40,22 @@ def salary_completion_lines(sc: SalaryCompletionResult, share: MonthShare,
         lines.append(CalcLine(key="month", start=month_start(m.month), end=month_end(m.month),
                               factors=[Factor("hours", hours, 2), Factor("value", m.hourly_gap, places)],
                               amount=amount))
+    _one_look(lines)
     return RightPresentation(right_id="salary_completion", groups=[group("months", lines)],
                              facts={"holiday_hours": of_holidays} if of_holidays else {})
+
+
+def _one_look(lines: list[CalcLine]) -> None:
+    """The same gap reads the same in every month (not 14.37, 14.3699 and 14.36994 one under the other):
+    with the most digits any of its lines needs, wherever the line still checks out."""
+    most: dict[Decimal, int] = {}
+    for ln in lines:
+        gap = ln.factors[1]
+        most[gap.value] = max(most.get(gap.value, 0), gap.places)
+    for ln in lines:
+        hours, gap = ln.factors
+        if shown(shown(gap.value, most[gap.value]) * shown(hours.value, 2), 2) == shown(ln.amount, 2):
+            gap.places = most[gap.value]
 
 
 def meal_allowance_lines(ma: MealAllowanceData, share: MonthShare,

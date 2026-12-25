@@ -34,8 +34,10 @@ def compute_industry_allowance(
     month_aggregates: list[MonthAggregate],
     spouse_status: str | None = None,
     right_enabled: bool = True,
+    keep_idle_months: bool = False,
 ) -> IndustryAllowanceResult:
-    """Monthly allowance due (0 when the industry has no such allowance)."""
+    """Monthly allowance due (0 when the industry has no such allowance). keep_idle_months: also keep
+    a month without work (claim 0), whose full-month value is part of the regular wage."""
     result = IndustryAllowanceResult(right_id=right_id, industry=industry)
     if not right_enabled or not config:
         return result
@@ -67,7 +69,7 @@ def compute_industry_allowance(
             per_day = amounts.get("daily") if right_id == "family_allowance" else amounts.get("per_work_day")
             rate = Decimal(str(per_day or 0))
         claim = base * rate
-        if claim <= 0:
+        if claim <= 0 and not (keep_idle_months and rate > 0):
             continue
         result.monthly_breakdown.append(IndustryAllowanceMonthDetail(
             month=pmr.month,

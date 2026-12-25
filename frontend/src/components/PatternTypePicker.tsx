@@ -82,7 +82,7 @@ function PatternTypeGuide() {
           <div className="ptp-summary">{o.summary}</div>
           <WeekIllustration weeks={o.weeks} captions={o.captions} />
           <div className="ptp-example">
-            <b>לדוגמה: </b>
+            <b>לדוגמא: </b>
             {o.example}
           </div>
         </div>

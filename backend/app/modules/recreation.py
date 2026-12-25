@@ -184,7 +184,7 @@ def _years_by_continuous_employment(
                 ideal_end = _add_years(cur, 1) - timedelta(days=1)
                 actual_end = min(ideal_end, v_end)
                 is_partial = actual_end < ideal_end and (completed_year or not full_last or gi < len(groups) - 1)
-                whole = _count_whole_months(cur, actual_end, v_start.day) if is_partial else 12
+                whole = _count_whole_months(cur, actual_end, cur.day) if is_partial else 12  # from the year's own first day
                 if whole == 0:
                     break
                 number += 1

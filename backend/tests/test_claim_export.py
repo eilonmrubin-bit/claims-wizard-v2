@@ -573,6 +573,14 @@ class TestGender:
         assert "עובד שעבד שעות נוספות זכאי לגמול בשיעור 125% משכרו הרגיל" in text
         assert "זכאית התובעת" in text
 
+    def test_general_clause_about_employee_in_a_plaintiff_sentence_untouched(self):
+        """25.12.2026: "ועובד שמקום עבודתה מרוחק ... מגוריה", "ועובד בשכר חודשי, למחצית משכרה"."""
+        from app.export.claim_grammar import feminine_text
+        assert feminine_text('זכאי התובע להחזר לכל יום עבודתו, ועובד שמקום עבודתו מרוחק ממקום מגוריו – יותר.') == \
+            'זכאית התובעת להחזר לכל יום עבודתה, ועובד שמקום עבודתו מרוחק ממקום מגוריו – יותר.'
+        assert feminine_text('זכאי התובע למענק (ועובד בשכר חודשי, למחצית משכרו בשנה) לפי שכרו.') == \
+            'זכאית התובעת למענק (ועובד בשכר חודשי, למחצית משכרו בשנה) לפי שכרה.'
+
     def test_female_plaintiff_industry_seniority_agrees(self):
         """QA 12.12.2026: "החזיק התובעת" and "הייתה התובעת בעל ותק" (construction, prior seniority)."""
         ssot = _computed_ssot(termination_reason="fired", industry="construction",

@@ -136,8 +136,7 @@ def assign_block_travel_days(
 
 
 def layout_weekly_blocks(
-    weeks: list[tuple[date, date, list[date]]],
-    lodging_input: LodgingInput | None,
+    weeks: list[list[date]],
     skip: Container[date],
     is_employed: Callable[[date], bool] | None,
     lodged_on: Callable[[date], LodgingPeriod | None],
@@ -147,16 +146,16 @@ def layout_weekly_blocks(
     block, also in mid-week, and a new one starts after it (travel/SKILL.md §Block-based computation).
 
     Args:
-        weeks: (week start, week end, its work dates), in order
+        weeks: the work dates of each week, in order
         skip: dates counted elsewhere (monthly lodging of a part of a month)
         lodged_on: the weekly lodging of a work date; a block it covers in part is laid out by layout_cut_block
     """
     blocks: list[tuple[LodgingPeriod | None, list[list[date]]]] = []
-    for start, end, dates in weeks:
+    for dates in weeks:
         parts = split_at_breaks(dates, is_employed)
         for part in parts:
-            span = (start, end) if len(parts) == 1 else (part[0], part[-1])
-            period = find_active_lodging_period(*span, lodging_input)
+            # the lodging of its work dates: a week the lodging touches on a free day only is not of its block
+            period = next((p for d in part if (p := lodged_on(d))), None)
             last = blocks[-1] if blocks else None
             if (last and period is not None and last[0] is not None and last[0].id == period.id
                     and period.pattern_type == "weekly" and len(last[1]) < period.cycle_weeks
@@ -167,8 +166,9 @@ def layout_weekly_blocks(
     travel: dict[date, int] = {}
     commute: dict[date, int] = {}
     for _, parts in blocks:
-        dates = [d for part in parts for d in part if d not in skip]
-        lodged_by = {d: lodged_on(d) for d in dates}
+        # the dates counted elsewhere are of the block too: with them it is covered only in part
+        lodged_by = {d: lodged_on(d) for part in parts for d in part}
+        dates = [d for d in lodged_by if d not in skip]
         if len({p.id if p else None for p in lodged_by.values()}) > 1:
             days, from_home = layout_cut_block(dates, lodged_by.get)
         else:
@@ -191,6 +191,10 @@ def split_monthly_lodging(
          {work date in the lodging part of any other month: True on a day of leaving the site or
           returning to it, False on a day travelled from home, None on a day between them}).
     """
+    def own(d: date) -> date:
+        """A last night shift is counted on the day after the employment: the lodging of its own day."""
+        return d if is_employed is None or is_employed(d) else d - timedelta(days=1)
+
     whole: dict[tuple[int, int], LodgingPeriod] = {}
     partial: dict[date, bool | None] = {}
     for key, dates in month_dates.items():
@@ -203,7 +207,7 @@ def split_monthly_lodging(
                     is_employed is None or all(is_employed(date(*key, k)) for k in range(1, last.day + 1))):
                 whole[key] = p
                 break
-            inside = sorted(d for d in dates if p.start <= d <= p.end and d not in partial)
+            inside = sorted(d for d in dates if p.start <= own(d) <= p.end and d not in partial)
             for part in split_at_breaks(inside, is_employed):
                 marks, cursor = place_visits(len(part), p)
                 partial.update({d: False if i >= cursor else True if marks[i] else None for i, d in enumerate(part)})
@@ -425,8 +429,7 @@ def compute_travel(
     # Whole travel days on actual dates, in blocks of cycle_weeks work weeks (not for monthly
     # lodging, which is counted per calendar month below)
     day_travel, day_commute = layout_weekly_blocks(
-        [(w.start_date, w.end_date or w.start_date, week_dates[w.id]) for w, _ in work_weeks if w.start_date],
-        lodging_input if has_lodging else None, partial_lodging, is_employed, lodged_on)
+        [week_dates[w.id] for w, _ in work_weeks if w.start_date], partial_lodging, is_employed, lodged_on)
 
     for week, work_days in work_weeks:
         if week.start_date is None:

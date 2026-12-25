@@ -29,8 +29,8 @@ from ..utils.age import date_of_age
 from ..utils.employment_breaks import split_continuous
 from ..utils.whole_days import whole_days
 from .vacation_weeks import (
-    _five_day_share, _is_override_pattern, _is_pattern_work_date, _override_work_day_density,
-    _week_work_days, week_types,
+    _five_day_share, _get_pattern_for_date, _is_override_pattern, _is_pattern_work_date, _override_work_day_density,
+    _week_work_days, employed_patterns, week_types,
 )
 from .vacation_tables import VACATION_DAYS_TABLES, _lookup_base_days  # noqa: F401  (the table is quoted by the export)
 
@@ -313,6 +313,25 @@ def _count_work_days_in_year(
     return actual_days, full_year_days
 
 
+def _months_worked(
+    year: int,
+    period_month_records: list[PeriodMonthRecord],
+    work_patterns: list[WorkPattern],
+    employment_periods: list[EmploymentPeriod],
+) -> set[tuple[int, int]]:
+    """The year's months with a work day of the pattern (a holiday that removed it counts), as the
+    seniority module counts them."""
+    worked = set()
+    for month in {pmr.month for pmr in period_month_records if pmr.month[0] == year}:
+        day = date(*month, 1)
+        while (day.year, day.month) == month and month not in worked:
+            pattern = _get_pattern_for_date(day, work_patterns)
+            if pattern and _is_pattern_work_date(pattern, day) and _is_employed(day, employment_periods):
+                worked.add(month)
+            day = _add_days(day, 1)
+    return worked
+
+
 # Annual Leave Law §3(ב)-(ג): work days that give the full vacation of a year
 LAW_FULL_YEAR_DAYS = 200   # the relationship lasted the whole year
 LAW_PART_YEAR_DAYS = 240   # the relationship lasted part of the year
@@ -397,6 +416,8 @@ def compute_vacation(
     employments = split_continuous(employment_periods)
     termination_daily = _termination_daily_salary(period_month_records)
     adult_from = date_of_age(birthday, 18)
+    # The weeks are counted inside the employment only: a pattern may run on over a break in it
+    week_patterns = employed_patterns(work_patterns, employment_periods)
 
     for year in range(emp_start.year, emp_end.year + 1):
         jan1 = date(year, 1, 1)
@@ -465,7 +486,7 @@ def compute_vacation(
 
         # Compute week type segments
         week_type_segments = _compute_week_type_segments(
-            year, year_start, year_end, work_patterns,
+            year, year_start, year_end, week_patterns,
             industry, seniority_years, is_55_plus, employer_seniority_years, is_minor,
         )
         youth_days_apply = is_minor and any(
@@ -490,14 +511,14 @@ def compute_vacation(
                 # Recompute with split
                 # Under 55 portion
                 segments_under = _compute_week_type_segments(
-                    year, year_start, _add_days(age_55_date, -1), work_patterns,
+                    year, year_start, _add_days(age_55_date, -1), week_patterns,
                     industry, seniority_years, False, employer_seniority_years,
                 )
                 weighted_under = sum(seg.weighted_days for seg in segments_under)
 
                 # 55+ portion
                 segments_over = _compute_week_type_segments(
-                    year, age_55_date, year_end, work_patterns,
+                    year, age_55_date, year_end, week_patterns,
                     industry, seniority_years, True, employer_seniority_years,
                 )
                 weighted_over = sum(seg.weighted_days for seg in segments_over)
@@ -517,7 +538,7 @@ def compute_vacation(
         # longer one ended it, 25.12.2026) → 200 work days
         # give the full days, fewer a share of days ÷ 200; only part of the year → 240.
         # In a five-day week a sixth less (user decision 22.12.2026), by the share of such weeks.
-        five_day_share = _five_day_share(year_start, year_end, work_patterns)
+        five_day_share = _five_day_share(year_start, year_end, week_patterns)
         threshold = _full_year_threshold(
             any(g[0].start <= jan1 and max(p.end for p in g) >= dec31 for g in employments), five_day_share)
         law_fraction = (Decimal("1") if actual_days >= threshold
@@ -530,7 +551,9 @@ def compute_vacation(
         # Year): the year is split where the seniority rises (12 more months worked) or restarts
         # (break longer than 6 months, after work earlier in the year); each part takes the days
         # of its own seniority, the parts weighted by their actual work days.
-        year_months = sorted({pmr.month for pmr in period_month_records if pmr.month[0] == year})
+        # Distinct months: a month split into several PMRs counts once. A month of the employment
+        # without a single work day (it began on a day off, on the 31st) is not a month worked
+        year_months = sorted(_months_worked(year, period_month_records, work_patterns, employment_periods))
         starts = _seniority_starts(
             year_start, year_end, year_months, prior_months + defendant_months_before_year,
             employer_months_before_year, reset_in_year if split_at_reset else None, uses_industry_seniority,
@@ -552,7 +575,7 @@ def compute_vacation(
                 wd = _count_work_days_in_year(year, p_start, p_end, work_patterns, employment_periods)[0]
                 p55 = is_55_plus or bool(age_55_date and p_start >= age_55_date)
                 base = sum((g.weighted_days for g in _compute_week_type_segments(
-                    year, p_start, p_end, work_patterns, industry, sen, p55, emp_sen,
+                    year, p_start, p_end, week_patterns, industry, sen, p55, emp_sen,
                     adult_from is not None and p_start < adult_from)), Decimal("0"))
                 rows.append((p_start, p_end, sen, wd, base))
             total_wd = sum(r[3] for r in rows)
@@ -615,13 +638,11 @@ def compute_vacation(
 
         # Update employer months for next year
         # Count months worked in this year at defendant
-        # Distinct months: a month split into several PMRs counts once
-        year_months = {pmr.month for pmr in period_month_records if pmr.month[0] == year}
         defendant_months_before_year += len(year_months)
         if reset_in_year is not None:
             # Employer seniority restarts at the reset: only the months from it on count
             r = reset_in_year
-            employer_months_before_year = len({m for m in year_months if m >= (r.year, r.month)})
+            employer_months_before_year = sum(1 for m in year_months if m >= (r.year, r.month))
         else:
             employer_months_before_year += len(year_months)
 

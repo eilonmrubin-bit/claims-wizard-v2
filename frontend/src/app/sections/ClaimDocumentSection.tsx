@@ -207,7 +207,7 @@ export default function ClaimDocumentSection({ formData, updateNestedField }: Cl
         </Col>
         {damagesOn('section_26') && (
           <Col span={7}>
-            <Field label="פיצויים לדוגמה לפי סעיף 26 לחוק הגנת השכר" extra={rangeNote('section_26')}>
+            <Field label="פיצויים לדוגמא לפי סעיף 26 לחוק הגנת השכר" extra={rangeNote('section_26')}>
               {amountInput('section_26')}
             </Field>
           </Col>

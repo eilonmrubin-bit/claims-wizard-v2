@@ -3490,7 +3490,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   top: 64px;
   right: 8px;
   z-index: 20;
-  max-width: calc((100vw - 1320px) / 2 + 16px);
+  max-width: calc((100vw - 1320px) / 2 - 12px);
   padding: 6px 12px;
   border: 1px solid var(--c-accent);
   border-radius: 6px;
@@ -3504,7 +3504,7 @@ body:has(.guide-page) .ant-float-btn { display: none; }
   user-select: none;
 }
 /* Narrower windows: make room for the label in the right margin */
-@media (max-width: 1499px) {
+@media (max-width: 1599px) {
   .app-main:has(.results-view) { padding-right: 148px; }
   .results-section-label { max-width: 132px; }
 }

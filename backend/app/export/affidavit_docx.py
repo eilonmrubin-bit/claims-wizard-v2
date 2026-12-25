@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from . import affidavit_wording as A
-from . import affidavit_notes, claim_defendants, claim_paid, claim_voice
+from . import affidavit_notes, claim_defendants, claim_pages, claim_paid, claim_voice
 from .claim_docx import (MONTHS_HE, RIGHT_LABELS, Builder, _add_highlight, _load, _mark_like_text,
                          _numbering_id, _order_rpr, bold_rpr, clone_para, doc_paragraphs,
                          emphasize_appendix_refs, fix_style, highlight_placeholders, para_text, ptext, ptext_all, q,
@@ -348,9 +348,17 @@ class AffidavitBuilder(Builder):
             self.para(A.LAST_ITEM, 0), self.para(A.IN_WITNESS),
             self.sign_table([(slots["date"] if day else A.SIGNATURE_LINE, "תאריך"), None,
                              (A.SIGNATURE_LINE, self.name)]),
-            self.para(""), head, self.para(cert, None, {"name": self.name, "id": self.id_number}), self.para(""),
+            self.para(""), head, self.whole(self.para(cert, None, {"name": self.name, "id": self.id_number})),
+            self.whole(self.para("")),
             self.sign_table([None, None, (A.SIGNATURE_LINE, signer)]),
         ]
+
+    @staticmethod
+    def whole(p: ET.Element) -> ET.Element:
+        """The lawyer's certification stands on one page, with its signature."""
+        claim_pages.keep(p, "keepNext")
+        claim_pages.keep(p, "keepLines")
+        return p
 
     def sign_table(self, cells: list[tuple[str, str] | None]) -> ET.Element:
         """The office's signature table: three columns, a line above what it is for (bold)."""

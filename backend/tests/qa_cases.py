@@ -1097,4 +1097,23 @@ REGRESSION_CASES: list[dict] = [
      "employment_periods": [{"id": "ep0", "start": "2018-01-01", "end": "2021-06-30"}, {"id": "ep1", "start": "2023-02-01", "end": "2023-11-15"}],
      "deductions_input": {"severance": "26000"},
      "right_specific_inputs": {"severance": {"deposit_periods": [{"start": "2018-07-01", "end": "2020-12-31"}, {"start": "2023-08-01", "end": "2023-08-20"}]}}},
+    # 25.12.2026, the Shabbat check against an independent recalculation: a pattern that runs over a break
+    # (the break's weeks were counted in the vacation), weeks of 5 and 6 days in turn with an employment that
+    # starts mid-week, an employment that begins or ends on a day off (the month has no work: it is not a
+    # month of seniority, and the last wage of the severance keeps the seniority supplement)
+    *({**_long_day_case("2012-05-02", "2014-01-04", industry=ind, wage=65, wage_type="hourly", birth_year=1970, filing_date="2019-01-06",
+                        name=f"a break inside a pattern, 5 and 6 work days, {ind}"),
+       "employment_periods": [{"id": "ep0", "start": "2012-05-02", "end": "2013-03-01"}, {"id": "ep1", "start": "2013-05-30", "end": "2014-01-04"}],
+       "work_patterns": [
+           {"id": "wp0", "start": "2012-05-02", "end": "2013-04-10", "pattern_type": "weekly_simple", "work_days": [0, 1, 2, 3, 4, 5],
+            "default_shifts": [{"start_time": "08:00", "end_time": "16:00"}], "default_breaks": []},
+           {"id": "wp1", "start": "2013-04-11", "end": "2014-01-04", "pattern_type": "weekly_simple", "work_days": [0, 1, 2, 3, 4],
+            "default_shifts": [{"start_time": "08:00", "end_time": "16:24"}], "default_breaks": []}]}
+      for ind in ("general", "construction", "cleaning", "metal")),
+    *(_long_day_case("2013-07-31", "2020-08-01", industry=ind, wage=wage, wage_type=kind, birth_year=1980, filing_date="2024-01-01",
+                     termination_reason=reason, name=f"the employment ends on a Saturday, the 1st, {ind}, {kind}, {reason}")
+      for ind, wage, kind in (("cleaning", 200, "daily"), ("cleaning", 6000, "monthly"), ("garages", 300, "daily"), ("agriculture", 250, "daily"))
+      for reason in ("fired", "resigned")),
+    *(_long_day_case("2019-08-31", "2025-06-30", industry=ind, wage=45, wage_type="hourly", birth_year=1980, filing_date="2026-01-01",
+                     name=f"the employment begins on a Saturday, the 31st, {ind}") for ind in ("general", "construction", "wood_large", "gardening")),
 ]

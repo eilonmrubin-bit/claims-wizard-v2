@@ -59,6 +59,7 @@ The order's seniority bonus and family allowance are wage components, not only s
 | Pension | regular monthly wage | general pension order §6(ב), "השכר ורכיביו כמשמעם בחוק ובתקנות פיצויי פיטורים"; agriculture 2001 §§2, 43; metal 2004 ch. ה' ג(2); garages 1995 ch. 17; ע"ע 249/09 פיסנקו, para 35 |
 | Pension in cleaning | the salary, and the 7.5% on the claimed bonus (order §9(b)(1)); never both | cleaning order 2014 |
 
+- A month of the employment without work (it ended on a Saturday, the 1st) has no claim of its own, but its wage still holds the supplements: it may be the last wage of the severance (`keep_idle_months`).
 - Due means due by the order, whether the employer paid it or not, and also when the claim of the bonus itself is switched off.
 - `full_month_value` of the bonus: `hour` = rate × 182; `month_fixed` = amount × counted; `percent` = salary × amount × counted; `tariff_gap` = max(0, tariff × amount × counted − (salary − minimum wage)). A wage that already covers the garages bonus adds nothing.
 - Family allowance: the monthly amount; for a daily worker, the daily amount × 182 ÷ 8.4 days.

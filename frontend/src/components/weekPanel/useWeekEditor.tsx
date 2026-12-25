@@ -21,7 +21,6 @@ interface WeekEditorArgs {
   rawPerDay: Record<number, PerDayShifts>;
   defaultShifts: TimeRange[];
   defaultBreaks: TimeRange[];
-  perDayUsesDefaultBreaks: boolean;
   onChange: (workDays: number[], perDay: Record<number, PerDayShifts>) => void;
 }
 
@@ -30,14 +29,13 @@ export function useWeekEditor({
   rawPerDay,
   defaultShifts,
   defaultBreaks,
-  perDayUsesDefaultBreaks,
   onChange,
 }: WeekEditorArgs) {
   // Show and edit the week as the calculation reads it: work days without per_day get the
   // pattern's default shifts/breaks, so an edit never leaves other days with hidden hours
   const { workDays, perDay } = useMemo(
-    () => materializeWeek(rawWorkDays, rawPerDay, defaultShifts, defaultBreaks, perDayUsesDefaultBreaks),
-    [rawWorkDays, rawPerDay, defaultShifts, defaultBreaks, perDayUsesDefaultBreaks],
+    () => materializeWeek(rawWorkDays, rawPerDay, defaultShifts, defaultBreaks),
+    [rawWorkDays, rawPerDay, defaultShifts, defaultBreaks],
   );
 
   // Selected days. One selected day opens its edit panel; Ctrl/Shift+click selects more.
