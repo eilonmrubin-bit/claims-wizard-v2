@@ -92,7 +92,11 @@ export interface OtTierData {
 export interface OtHoursData {
   shifts: number;
   regular: number;
+  /** Regular hours of a Friday the industry order pays at 150% (agriculture, gardening) */
+  order_friday?: number;
   rest_regular: number;
+  /** 150, or the industry order's rate (agriculture and gardening: 175) */
+  rest_regular_pct?: number;
   ot1: number;
   rest_ot1: number;
   ot2: number;

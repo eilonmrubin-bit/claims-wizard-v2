@@ -139,7 +139,9 @@ def _ot_config_from_settings(industry: str | None = None, birthday: date | None 
     """Build the OT config from settings.json (ot_config section).
 
     An industry order can change a threshold (ot_config.industry_overrides,
-    overtime/SKILL.md §Industry Overrides): halls night shift = 6 hours (halls order §16, §22).
+    overtime/SKILL.md §Industry Overrides): halls night shift = 6 hours (halls order §16, §22),
+    wood day = 8 hours, agriculture and gardening rest day = 175% and Friday = 150%. No industry:
+    the law's own values, which is what the daily wage conversion uses in every industry.
     """
     settings = get_static_data().settings
     cfg = settings.ot_config
@@ -157,7 +159,7 @@ def _ot_config_from_settings(industry: str | None = None, birthday: date | None 
         return adult
     # A worker under 18 (overtime/SKILL.md §Under 18); an order that shortens the day still applies
     youth = {**values, **settings.ot_youth_overrides}
-    youth.update({k: min(v, youth[k]) for k, v in order.items()})
+    youth.update({k: min(v, youth[k]) if k in youth else v for k, v in order.items()})
     return dataclass_replace(adult, youth=OTConfig(**youth), adult_from=date_of_age(birthday, 18))
 
 # A split work day (two separate shifts on one date) gets travel twice (halls order §60)
@@ -818,7 +820,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             # Build lookup for effective_period by id
             ep_lookup = {ep.id: ep for ep in ssot.effective_periods}
             birthday = worker_birthday(ssot.input.personal_details.birth_year, ssot.input.personal_details.birth_date)
-            ot_cfg = _ot_config_from_settings(ssot.input.industry, birthday)
+            # the full day a daily wage pays for is the law's in every industry (overtime SKILL)
+            ot_cfg = _ot_config_from_settings(None, birthday)
             youth_full_day = ot_cfg.youth.threshold_5day if ot_cfg.youth else None
             tariff_of = _construction_tariff_getter(ssot)
             cleaning_of = _cleaning_minimum_getter(ssot)
@@ -881,6 +884,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                                       else ot_cfg.threshold_5day) for w in ssot.weeks},
                 youth_full_day=youth_full_day,
                 adult_from=ot_cfg.adult_from,
+                config=_ot_config_from_settings(ssot.input.industry),
             )
 
             # Claim switched off: the shifts stay priced (cleaning severance reads the

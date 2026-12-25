@@ -13,7 +13,6 @@ from .presentation_screen import _general_start, month_fractions, month_status
 
 ZERO = Decimal(0)
 ORDER = [(0, False), (1, False), (2, False), (0, True), (1, True), (2, True)]
-RATE = {(0, False): 100, (1, False): 125, (2, False): 150, (0, True): 150, (1, True): 175, (2, True): 200}
 
 
 def tiers_of(shifts: list, share=None, hourly: Decimal = ZERO) -> list[OtTier]:
@@ -23,24 +22,31 @@ def tiers_of(shifts: list, share=None, hourly: Decimal = ZERO) -> list[OtTier]:
     for sh in shifts:
         f = share(sh) if share else None
         for b in sh.pricing_breakdown or []:
-            key = (b.tier, bool(b.in_rest), bool(b.unpaid_base))
+            key = (b.tier, bool(b.in_rest), bool(b.unpaid_base), b.rate_multiplier)
             t = acc.get(key)
             if t is None:
-                rate = Decimal(RATE.get((b.tier, bool(b.in_rest)), 100))
-                mult = ZERO if (b.tier, bool(b.in_rest)) == (0, False) else (rate if b.unpaid_base else rate - 100) / 100
+                # the shift's own rate: an industry order may raise it (overtime SKILL §Industry Overrides)
+                rate = b.rate_multiplier * 100
                 t = acc[key] = OtTier(tier=b.tier, in_rest=bool(b.in_rest), full_hour=bool(b.unpaid_base),
-                                      rate_pct=rate, hour_claim=mult * hourly)
+                                      rate_pct=rate, hour_claim=ZERO if rate == 100 else b.claim_multiplier * hourly)
             t.hours += b.hours
             t.amount += b.claim_amount
             if f is not None:
                 t.hours_after += b.hours * f
                 t.amount_after += b.claim_amount * f
-    return [acc[(t, r, full)] for t, r in ORDER for full in (False, True) if (t, r, full) in acc]
+    return [acc[k] for k in sorted(acc, key=lambda k: (ORDER.index((k[0], k[1])), k[2], k[3]))]
 
 
 def _add(h: OtHours, sh) -> None:
     h.shifts += 1
-    h.regular += sh.regular_hours - (sh.rest_window_regular_hours or ZERO)
+    regular = sh.regular_hours - (sh.rest_window_regular_hours or ZERO)
+    if sh.order_friday:
+        h.order_friday += regular
+    else:
+        h.regular += regular
+    for b in sh.pricing_breakdown or []:
+        if b.in_rest and b.tier == 0:
+            h.rest_regular_pct = b.rate_multiplier * 100
     h.rest_regular += sh.rest_window_regular_hours or ZERO
     h.ot1 += sh.ot_tier1_hours - (sh.rest_window_ot_tier1_hours or ZERO)
     h.rest_ot1 += sh.rest_window_ot_tier1_hours or ZERO

@@ -1623,7 +1623,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentenc
         # The entitlement in the user's wording (21.12.2026): "תוספת התשלום" underlined; where the
         # base was not paid either, "שכר הבסיס" is claimed and underlined too.
         youth, adult = self._fw_youth_shifts()
-        extra = WC.extra_source(youth, adult)
+        extra = WC.extra_source(youth, adult, self._fw_order_adds(rest))
         U = lambda t: "\u0001" + t + "\u0002"  # underlined (only) in the paragraph
         in_rest = f" (בין היתר גם בגין עבודה {self.rest_when(right=True)})" if rest else ""
         if no_base and base_paid:
