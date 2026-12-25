@@ -15,6 +15,7 @@ from app.export.claim_net_gross import calc_ref, gross_short, is_fixed, wage_inp
 from app.export import claim_gross_ref, claim_wording as W
 from app.export import claim_layer8 as L8, claim_wording_causes as WC
 from app.export.claim_voice import say
+from app.export.claim_wording_facts import work_stopped
 from app.export.claim_salary import EMPH_CLOSE, EMPH_OPEN, SalarySection, salary_section
 from app.export.claim_periods import (
     ORDINALS, Run, Timeline, absence_divisor, approx, fmt_date, hours_inline, in_period, money, months_or_days, num, salary_change, salary_full, scope_txt,
@@ -89,7 +90,6 @@ class PeriodSections:
         (בעקבות [סיבת ההפסקה]) וזאת בתקופות שלהלן:' and the periods as items א., ב.
         The reason is a placeholder (user)."""
         from app.export.claim_docx import clone_para, first_rpr, q
-        from app.utils.employment_breaks import is_reset
         items = self.tl.gap_items()
         if not items:
             return
@@ -98,10 +98,7 @@ class PeriodSections:
         # numbered item like the user's sample ("5."), its periods א., ב. under it
         num = self.doc.starts("התובע, יליד")
         proto = num if num is not None and num.find(f"{q('pPr')}/{q('numPr')}") is not None else p
-        # A break after which the seniority starts again is not a leave of the same work (user, 25.12.2026)
-        apart = any(is_reset(a[1], b[0]) for a, b in zip(self.tl.periods, self.tl.periods[1:]))
-        what = (say(" חלה הפסקה בעבודתו של התובע.", " חלה הפסקה בעבודתי.") if apart
-                else say(' הוצא התובע לחל"ת.', ' הוצאתי לחל"ת.'))
+        what = work_stopped(((self.c.s.get("presentation") or {}).get("facts") or {}).get("long_break"))
         lead = clone_para(proto, [('עקב ', rpr), ("[סיבת ההפסקה]", rpr), (what, rpr)])
         # a separate paragraph, not a line break: a justified line before a break is stretched
         then = clone_para(p, [(f"בפועל, {W.WORKED} בשירות הנתבעת לסירוגין (בעקבות ", rpr), ("[סיבת ההפסקה]", rpr),

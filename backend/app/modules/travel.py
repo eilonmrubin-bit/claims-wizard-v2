@@ -18,6 +18,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Callable
 
+from app.modules.travel_layout import layout_cut_block, place_visits, weekly_period_on
 from app.ssot import (
     Week,
     Shift,
@@ -134,20 +135,6 @@ def assign_block_travel_days(
     return layout_block_travel_days(block_dates, active_period)[0]
 
 
-def _place_visits(count: int, period: LodgingPeriod) -> tuple[list[int], int]:
-    """(1 for each work date that is a departure or a return day, the index after the last visit):
-    the visits in order from the first of `count` work dates; the last date returns a cut visit."""
-    marks, cursor = [0] * count, 0
-    for vg in period.visit_groups:
-        for _ in range(vg.count):
-            if cursor >= count:
-                break
-            ret = min(cursor + vg.nights_per_visit, count - 1)
-            marks[cursor] = marks[ret] = 1
-            cursor = ret + 1
-    return marks, cursor
-
-
 def split_monthly_lodging(
     month_dates: dict[tuple[int, int], set[date]],
     lodging_input: LodgingInput,
@@ -174,7 +161,7 @@ def split_monthly_lodging(
                 whole[key] = p
                 break
             inside = sorted(d for d in dates if p.start <= d <= p.end and d not in partial)
-            marks, cursor = _place_visits(len(inside), p)
+            marks, cursor = place_visits(len(inside), p)
             partial.update({d: False if i >= cursor else True if marks[i] else None for i, d in enumerate(inside)})
     return whole, partial
 
@@ -200,7 +187,7 @@ def layout_block_travel_days(
 
     total = compute_block_travel_days(count, active_period)
 
-    marks, cursor = _place_visits(count, active_period)
+    marks, cursor = place_visits(count, active_period)
     for i in range(cursor, count):
         marks[i] = 1
     commute = {dates[i]: 1 for i in range(cursor, count)}
@@ -225,41 +212,6 @@ def layout_block_travel_days(
             commute[d] = commute.get(d, 0) + 1
 
     return {dates[i]: marks[i] for i in range(count) if marks[i] > 0}, commute
-
-
-def weekly_period_on(d: date, lodging_input: LodgingInput | None) -> LodgingPeriod | None:
-    """The weekly lodging period that covers a day."""
-    for p in lodging_input.periods if lodging_input else ():
-        if p.pattern_type == "weekly" and p.start and p.end and p.start <= d <= p.end:
-            return p
-    return None
-
-
-def layout_cut_block(
-    block_dates: list[date],
-    period_of: Callable[[date], LodgingPeriod | None],
-) -> tuple[dict[date, int], dict[date, int]]:
-    """A block whose week the weekly lodging covers in part (travel/SKILL.md Step 5b, user 25.12.2026):
-    lodging only on its own days. Inside each period only the departures and returns that fall in it;
-    the days after the last visit, and the days outside the lodging, are travelled from home.
-    Returns as layout_block_travel_days."""
-    by_period: dict[str, tuple[LodgingPeriod, list[date]]] = {}
-    travel: dict[date, int] = {}
-    commute: dict[date, int] = {}
-    for d in sorted(set(block_dates)):
-        p = period_of(d)
-        if p is None:
-            travel[d] = commute[d] = 1
-        else:
-            by_period.setdefault(p.id, (p, []))[1].append(d)
-    for p, dates in by_period.values():
-        marks, cursor = _place_visits(len(dates), p)
-        for i, d in enumerate(dates):
-            if i >= cursor:
-                travel[d] = commute[d] = 1
-            elif marks[i]:
-                travel[d] = 1
-    return travel, commute
 
 
 def get_work_days_in_week(week: Week, shifts: list[Shift]) -> int:

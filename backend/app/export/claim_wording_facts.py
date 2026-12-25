@@ -136,6 +136,14 @@ def seniority_at_start(years: str) -> str:
                f"במועד תחילת עבודתי בשירות הנתבעת החזקתי בוותק ענפי של {years}.")
 
 
+def work_stopped(long_break: bool) -> str:
+    """After the reason. A break of more than half a year, after which the seniority starts again, is not
+    a leave of the same work (user, 25.12.2026)."""
+    if long_break:
+        return say(" חלה הפסקה בעבודתו של התובע.", " חלה הפסקה בעבודתי.")
+    return say(' הוצא התובע לחל"ת.', ' הוצאתי לחל"ת.')
+
+
 def nothing_beyond_wage(items: str, but: str = "") -> str:
     """but: what the claim deducts (claim_paid.except_deducted)."""
     return say(f'מעבר לשכר הנ"ל לא קיבל התובע כל תוספת ו/או זכות סוציאלית כנדרש בצווי ההרחבה ובחוק{but}. '

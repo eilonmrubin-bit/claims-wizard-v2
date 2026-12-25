@@ -1014,7 +1014,7 @@ def test_api_lodging_nights_are_per_cycle_block():
     """User decision 09.12.2026: lodging nights are entered per cycle block, and home weeks are
     not counted. Construction 2023, cycle of 4 weeks: 2 work weeks (Sun–Thu) + 2 home weeks.
     10 nights per block of 2 work weeks must equal 5 nights per work week (example "בנייה — מחזור"),
-    i.e. half of what per-week counting gave (258.57 → 129.29 nights)."""
+    i.e. half of what per-week counting gave (260 → 130 nights)."""
     week = {"work_days": SUN_THU, "per_day": {}, "repeats": 1}
     home = {"work_days": [], "per_day": {}, "repeats": 1}
     wp = {"id": "wp1", "start": "2023-01-01", "end": "2023-12-31", "pattern_type": "cyclic",
@@ -1038,7 +1038,7 @@ def test_api_lodging_nights_are_per_cycle_block():
     per_block, work_days = nights(2, 10)
     per_week, _ = nights(1, 5)
     assert near(per_block, per_week)
-    assert work_days == 128 and per_block == D("129")  # whole nights, rounded down (user 09.12.2026)
+    assert work_days == 128 and per_block == D("130")  # 26 work weeks: a week cut between months is whole (user 25.12.2026)
 
 
 # =============================================================================

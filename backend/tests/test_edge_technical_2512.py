@@ -57,7 +57,11 @@ def test_joined_shifts_stay_inside_a_day_and_a_period():
     assert [s.start for s in assemble_shifts(_records(*days))] == [datetime(2025, 2, 9 + k, 6) for k in range(4)]
     two = [(first, [(15, 23)]), (first + timedelta(days=1), [(1, 7)])]
     assert len(assemble_shifts(_records(*two))) == 1
-    assert len(assemble_shifts(_records(*two, period=lambda d: f"EP{d.day}"))) == 2
+    by_day = _records(*two, period=lambda d: f"EP{d.day}")
+    assert len(assemble_shifts(by_day)) == 2
+    assert len(assemble_shifts(by_day, {"EP9": 50, "EP10": 50})) == 1  # the same wage: one work day
+    assert len(assemble_shifts(by_day, {"EP9": 50, "EP10": 60})) == 2
+    assert len(assemble_shifts(by_day, {"EP9": None, "EP10": None})) == 2  # assumed hours (averages)
 
 
 # ---------------------------------------------------------------- lodging and travel

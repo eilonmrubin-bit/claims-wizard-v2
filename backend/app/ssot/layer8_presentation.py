@@ -127,6 +127,7 @@ class Facts:
     hours: dict[str, Decimal] = field(default_factory=dict)
     job_scope_average: Decimal | None = None   # the mean of every month's job scope (results screen)
     salary_records: list[SalaryRecordFacts] = field(default_factory=list)
+    long_break: bool = False   # a break of more than 6 months between two employment periods
 
 
 @dataclass

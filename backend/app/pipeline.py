@@ -24,6 +24,7 @@ from .ssot import (
     SeniorityBonusResult,
     TravelData,
     NetOrGross,
+    PatternType,
 )
 from .errors import PipelineError, PipelineResult, ValidationError
 
@@ -658,6 +659,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
 
         # Step 2: OT stages 1-7
         if ssot.daily_records:
+            assumed = {s.id for s in ssot.input.pattern_sources or [] if s.type == PatternType.STATISTICAL}
             ot_result = run_overtime_stages_1_to_7(
                 daily_records=ssot.daily_records,
                 rest_day=ssot.input.rest_day,
@@ -671,6 +673,9 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     ssot.input.district,
                     ssot.input.rest_day,
                 ),
+                same_work={ep.id: None if ep.work_pattern_id in assumed else (
+                    ep.salary_amount, ep.salary_type, ep.salary_net_or_gross, ep.salary_is_global,
+                    ep.salary_day_hours_basis) for ep in ssot.effective_periods},
             )
 
             if not ot_result.success:

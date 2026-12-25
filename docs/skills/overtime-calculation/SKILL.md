@@ -144,8 +144,9 @@ Stage 8 needs `salary_hourly` which only exists after salary conversion runs. Th
 - **Around midnight too (user decision 25.12.2026):** the same rule holds between the last shift of one date and the first of
   the next: 15:00–23:00 and 01:00–05:00 are ONE shift with a two-hour break. Hours of Work and Rest Law §20(b) (a break inside a
   work day is up to three hours) and §21 (at least eight hours between two work days). The gap is a break and is not paid.
-  Two limits: the joined shift is at most 24 hours from start to end, and shifts of two effective periods are not joined
-  (each is priced by the wage of its own period). Overlapping shifts are not joined: the form warns about them.
+  Limits: the joined shift is at most 24 hours from start to end; shifts under two different wages are not joined (each is
+  priced by its own); shifts of a statistical pattern are not joined, because their clock times and dates are assumed by the
+  software (22:00, 07:00) and not stated by the client. Overlapping shifts are not joined: the form warns about them.
 - Shift net hours = total time minus break time (breaks are not worked hours)
 - A break is a clock time without a date. In a shift that crosses midnight, a break after midnight (00:00–00:30 in an 18:00–06:30 shift) is on the next calendar day and is subtracted like any other break. Each break is placed on the day (the shift's date or the next) where it overlaps the day's worked segments more; a tie goes to the shift's date
 
