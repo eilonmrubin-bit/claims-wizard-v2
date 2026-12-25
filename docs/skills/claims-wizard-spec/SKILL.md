@@ -659,6 +659,8 @@ POST /cases/save, /cases/load; GET /cases/list, /cases/search; DELETE /cases/{id
 POST /cases/{id}/share          — שמירת .ashaf על שולחן העבודה
 POST /cases/import, /cases/stage-import — קליטת תיק (כולל לחיצה כפולה וגרירה)
 POST /export/excel              — נספח חישובים (החישוב הרגיל בלבד)
+POST /export/print/plan         — מה יודפס: כתב התביעה השמור והנספחים שהוא מזכיר, לפי סדר האותיות
+POST /export/print              — כתב התביעה והנספחים בקובץ PDF אחד להדפסה (claim-export/SKILL.md)
 POST /export/excel/detailed     — פירוט חישובים לתצהיר (החישוב הרגיל בלבד)
 POST /export/excel/alternatives — תחשיב חלופי (רק SSOT שחושב עם alternative)
 POST /export/claim              — כתב תביעה (החישוב הרגיל בלבד)

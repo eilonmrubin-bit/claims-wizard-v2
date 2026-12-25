@@ -94,7 +94,7 @@ class FrameworkSections:
             for pb in sh.get("pricing_breakdown") or []:
                 if pb.get("in_rest") and float(pb.get("claim_amount") or 0) > 0:
                     rest = True
-                    if float(pb.get("rate_multiplier") or 0) > 1.5 + 1e-9:
+                    if int(pb.get("tier") or 0) > 0:
                         rest_ot = True
         return short, rest, rest_ot
 
@@ -103,6 +103,18 @@ class FrameworkSections:
         c = self.c
         young = [is_youth_shift(sh) for sh in c.s.get("shifts") or [] if c.mfrac(shift_month(sh)) > 0]
         return any(young), not all(young)
+
+    def _fw_order_adds(self, rest: bool) -> bool:
+        """The industry's order gives more than the law for hours in the claim: the wood day, the
+        rest-window rate and the Friday of agriculture and gardening (overtime SKILL §Industry Overrides)."""
+        c = self.c
+        ind = c.s["input"].get("industry")
+        return bool(_by_industry("overtime.day", ind) or (rest and _by_industry("overtime.rest", ind))
+                    or (_by_industry("overtime.friday", ind) and self._fw_order_friday()))
+
+    def _fw_order_friday(self) -> bool:
+        c = self.c
+        return any(sh.get("order_friday") and c.mfrac(shift_month(sh)) > 0 for sh in c.s.get("shifts") or [])
 
     def _fw_laws(self) -> list[str]:
         c = self.c
@@ -148,16 +160,20 @@ class FrameworkSections:
             youth, adult = self._fw_youth_shifts()
             if adult or not youth:
                 short_key = _by_industry("overtime.short_day", ind) or "overtime.short_day.general"
-                out.append(claim_text("overtime.day", short_day=claim_text(short_key) if short else ""))
+                out.append(claim_text(_by_industry("overtime.day", ind) or "overtime.day", short_day=claim_text(short_key) if short else ""))
             if youth:
                 out.append(claim_text("overtime.youth"))
                 if short and ind == "halls" and not adult:  # the order's shorter night holds for a minor too
                     out.append(claim_text("overtime.youth_night.halls"))
             if rest:
                 holiday = " או בחג" if "חג" in self.rest_when() else ""
-                out.append(claim_text("overtime.rest" if adult or not youth else "overtime.rest_youth",
+                by_law = "overtime.rest" if adult or not youth else "overtime.rest_youth"
+                out.append(claim_text(_by_industry("overtime.rest", ind) or by_law,
                                       holiday=holiday, rest_overtime=claim_text(
-                                          "overtime.rest_overtime", holiday=holiday) if rest_ot else ""))
+                                          _by_industry("overtime.rest_overtime", ind) or "overtime.rest_overtime", holiday=holiday) if rest_ot else ""))
+            friday = _by_industry("overtime.friday", ind)  # agriculture and gardening, §17(ג)
+            if friday and self._fw_order_friday():
+                out.append(claim_text(friday))
         # 3. severance
         if c.claimed("severance"):
             # resigned / work stopped otherwise: no severance under the law, the order's

@@ -23,20 +23,20 @@ export const formatDateTime = (datetime: string | undefined): string => {
   return `${formatDate(datetime)} ${formatTime(datetime)}`;
 };
 
-// Helper: get tier label
-const getTierLabel = (tier: number, inRest: boolean): string => {
-  const baseLabels: Record<number, string> = { 0: '100%', 1: '125%', 2: '150%' };
-  const restLabels: Record<number, string> = { 0: '150% (מנוחה)', 1: '175% (מנוחה)', 2: '200% (מנוחה)' };
-  return inRest ? restLabels[tier] : baseLabels[tier];
+// Helper: get tier label. The rate is the row's own: an industry order may raise it
+const getTierLabel = (t: Pick<OtTierData, 'tier' | 'in_rest' | 'rate_pct'>): string => {
+  const pct = `${Math.round(t.rate_pct)}%`;
+  if (t.in_rest) return t.tier === 0 && t.rate_pct > 150 ? `${pct} (מנוחה, שעות רגילות)` : `${pct} (מנוחה)`;
+  return t.tier === 0 && t.rate_pct > 100 ? `${pct} (יום שישי)` : pct;
 };
 
 // Helper: get claim percentage label (what we actually claim, not the full rate)
-export const getClaimLabel = (tier: number, inRest: boolean): string => {
-  const claimPct: Record<string, number> = {
-    '0-false': 0, '1-false': 25, '2-false': 50,
-    '0-true': 50, '1-true': 75, '2-true': 100,
-  };
-  return `${claimPct[`${tier}-${inRest}`]}%`;
+export const getClaimLabel = (claimMultiplier: number): string => `${Math.round(claimMultiplier * 100)}%`;
+
+/** The rate of a shift's regular hours in the rest window: 150%, or the industry order's */
+export const restRegularPct = (shift: ShiftData): number => {
+  const row = shift.pricing_breakdown?.find((b) => b.in_rest && b.tier === 0);
+  return row ? Math.round(row.rate_multiplier * 100) : 150;
 };
 
 // Helper: get tier tag colour (AntD preset names, adapted to light/dark by the theme algorithm)
@@ -112,7 +112,7 @@ export const claimText = (row: Pick<TierSummary, 'tier' | 'ratePct' | 'fullHour'
 /** Tier rows of SSOT layer 8 (presentation.overtime_screen), in its order, with the screen's labels. */
 export const tierRows = (tiers: OtTierData[]): TierSummary[] =>
   tiers.map((t) => {
-    const tier = getTierLabel(t.tier, t.in_rest);
+    const tier = getTierLabel(t);
     return {
       key: `${tier}|${t.full_hour ? 'full' : 'premium'}`, tier, ratePct: t.rate_pct, fullHour: t.full_hour,
       hours: t.hours, amount: t.amount, hourClaim: t.hour_claim, hoursAfter: t.hours_after,

@@ -46,6 +46,8 @@ def _threshold_note(sh: dict) -> str:
         parts.append("משמרת לילה")
     if is_youth_shift(sh):
         parts.append("עובד מתחת לגיל 18")
+    if sh.get("order_friday"):
+        parts.append("יום שישי בשבוע של חמישה ימים: 150% לפי הצו")
     rest = (sh.get("rest_name") or "").strip()
     if rest and (sh.get("rest_window_regular_hours") or sh.get("rest_window_ot_tier1_hours")
                  or sh.get("rest_window_ot_tier2_hours")):

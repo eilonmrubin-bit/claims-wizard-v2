@@ -17,6 +17,7 @@ from .stage4_threshold import resolve_thresholds
 from .stage5_daily_ot import detect_daily_ot
 from .stage6_weekly_ot import detect_weekly_ot
 from .stage7_rest_window import place_rest_windows
+from .stage7_5_order_friday import mark_order_fridays, raise_rest_overtime
 
 
 @dataclass
@@ -49,6 +50,7 @@ def run_overtime_stages_1_to_7(
         5. Daily OT Detection: Per-shift OT tiers
         6. Weekly OT Detection: Weekly cap at 42
         7. Rest Window Placement: 36h window optimization
+        7.5. Order Fridays: a Friday an industry order pays at a raised rate
 
     Stage 8 (Pricing) runs separately after salary conversion.
 
@@ -95,6 +97,10 @@ def run_overtime_stages_1_to_7(
 
         # Stage 7: Rest Window Placement
         shifts, weeks = place_rest_windows(shifts, weeks, rest_day, district, holiday_windows, rest_hours_notice)
+
+        # Stage 7.5: Fridays and rest-window overtime an industry order pays at a raised rate
+        shifts = mark_order_fridays(shifts, rest_day, config)
+        shifts = raise_rest_overtime(shifts, config)
 
         return OvertimeResult(shifts=shifts, weeks=weeks, daily_records=daily_records, success=True)
 

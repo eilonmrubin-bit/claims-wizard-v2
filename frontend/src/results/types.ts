@@ -103,6 +103,8 @@ export interface ShiftData {
   eve_name?: string;
   /** Display: which rest the rest-window hours fall in ("שבת", "שמחת תורה"); empty if none */
   rest_name?: string;
+  /** A Friday of a five-day workplace, paid by the industry order at 150% for every hour */
+  order_friday?: boolean;
   regular_hours: number;
   ot_tier1_hours: number;
   ot_tier2_hours: number;

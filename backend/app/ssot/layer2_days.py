@@ -112,6 +112,9 @@ class Shift:
     non_rest_regular_hours: Decimal = Decimal("0")
     non_rest_ot_tier1_hours: Decimal = Decimal("0")
     non_rest_ot_tier2_hours: Decimal = Decimal("0")
+    # A Friday worked in a five-day workplace, where the industry order pays every hour of it at
+    # a raised rate (agriculture and gardening order §17(ג), overtime SKILL §Industry Overrides)
+    order_friday: bool = False
     rest_name: str = ""  # display: which rest the rest-window hours fall in, e.g. "שבת" / "שמחת תורה"
 
     # Stage 8 - Pricing (filled in Phase 2)

@@ -253,6 +253,25 @@ def _long_day_case(start: str, end: str, **kw) -> dict:
     return c
 
 
+def _friday_case(industry: str, wage_type: str, wage: int, *, days=(0, 1, 2, 3, 4), friday=(0, 1, 2, 3, 4, 5),
+                 is_global: bool | None = None, label: str = "", **kw) -> dict:
+    """Three weeks of nine-hour days on `days` and a fourth on `friday`, in turn; the holidays worked."""
+    start, end = "2020-03-01", "2023-08-31"
+    c = _period_case(start, end, industry=industry, wage=wage, wage_type=wage_type,
+                     name=f"order overtime, {industry}, {wage_type}{label}", **({"birth_year": 1985} | kw))
+    day = {"shifts": [{"start_time": "07:00:00", "end_time": "16:00:00"}], "breaks": []}
+    cycle = [{"id": "wp0", "start": start, "end": end, "work_days": list(d), "default_shifts": [], "default_breaks": [],
+              "per_day": {str(x): day for x in d}} for d in (days, days, days, friday)]
+    c["work_patterns"] = [{"id": "wp0", "start": start, "end": end, "pattern_type": "cyclic", "work_days": list(days),
+                           "default_shifts": [], "default_breaks": []}]
+    c["pattern_sources"] = [{"id": "wp0", "type": "cyclic", "start": start, "end": end,
+                             "level_b_data": {"cycle_length": 4, "cycle": cycle}}]
+    c["worked_on_holidays"] = True
+    if is_global is not None:
+        c["salary_tiers"][0]["is_global"] = is_global
+    return c
+
+
 def _on_site_case(industry: str, pattern: str, nights: int, cost: str = "80", cycle: int = 1,
                   place: str | None = "sites", **kw) -> dict:
     """Slept away from home for the whole employment, one return home every week / month / cycle."""
@@ -764,6 +783,14 @@ REGRESSION_CASES: list[dict] = [
     *[_period_case("2022-01-01", end, wage=wage, wage_type=kind, name=f"prior notice, {kind} until {end}")
       for kind, wage in (("hourly", 45), ("daily", 400), ("per_shift", 400), ("monthly", 9000))
       for end in ("2022-08-31", "2023-05-31", "2024-06-30", "2025-03-31")],
+    # 25.12.2026: with no cause left between "פיצויי פיטורים שלא כדין" and the causes the program adds
+    # after the template's, dropping the first deleted the added ones: the claim summed the travel
+    # and had no cause for it. Neighbours: every added cause, by a short employment or by the toggles
+    *({**_long_day_case("2023-01-01", "2023-01-25", termination_reason="other_stop", name=f"only added causes, {name}", **kw),
+       "worked_on_holidays": True}
+      for name, kw in (("travel", {}), ("below the minimum wage", {"wage": 25, "wage_type": "hourly"}),
+                       ("construction", {"industry": "construction", "wage": 25, "wage_type": "hourly"}),
+                       ("metal", {"industry": "metal", "wage": 9000}))),
     # 25.12.2026: the severance's determining wage was the average of 12 months when the wage changed in the
     # last year. It is the last wage for the whole employment; before a reduction, the wage on its eve.
     # Neighbours: every wage type, net pay, a mid-month and a last-month rise, two reductions, a reduction
@@ -827,6 +854,12 @@ REGRESSION_CASES: list[dict] = [
        "salary_tiers": [{"id": "st0", "start": "2021-06-01", "end": "2024-08-31", "amount": "450", "type": "daily",
                          "net_or_gross": "gross", "is_global": True}],
        "deductions_input": {"overtime": 3000}} for gender in ("male", "female")),
+    # 25.12.2026: rates and thresholds of the industry orders (overtime SKILL §Industry Overrides). A Friday
+    # every fourth week, worked holidays; every wage type, a woman, a minor. Neighbours: the general industry
+    *(_friday_case(ind, kind, amount, **kw) for ind in ("agriculture", "gardening", "wood", "wood_large", "metal_large", "general")
+      for kind, amount, kw in (("hourly", 45, {}), ("monthly", 9000, {"gender": "female"}), ("daily", 420, {"is_global": True}))),
+    _friday_case("agriculture", "hourly", 45, birth_year=2004, label=", under 18"),
+    _friday_case("agriculture", "hourly", 45, days=(0, 1, 2, 3, 6), friday=(0, 1, 2, 3, 6), label=", Saturdays worked"),
     # construction from 12/2025: grade 1 is 6,300 and the order's table leaves grade 2 at 6,200 (user
     # decision 25.12.2026: never below). Neighbours: grade 1, part of the wage types, a minor, a foreman
     *(_period_case("2025-06-01", "2026-05-31", industry="construction", wage=wage, wage_type=t, birth_year=born,

@@ -465,6 +465,7 @@ SSOT.shifts: List<{
   non_rest_regular_hours: decimal        // שעות רגילות מחוץ לחלון
   non_rest_ot_tier1_hours: decimal       // שעות tier1 מחוץ לחלון
   non_rest_ot_tier2_hours: decimal       // שעות tier2 מחוץ לחלון
+  order_friday: boolean                  // stage 7.5: יום שישי במקום עבודה של 5 ימים, שהצו הענפי משלם עליו 150% (חקלאות וגננות)
   rest_name: string                      // תצוגה בלבד: באיזו מנוחה חלות שעות החלון ("שבת", "שמחת תורה"); ריק אם אין
 
   // ═══ Stage 8 — pricing (ממולא בשלב זכויות, לא בעיבוד) ═══
@@ -1064,7 +1065,12 @@ pmr = SSOT.period_month_records[ep.id, (2024,4)]
     "threshold_eve_rest": 7.0,
     "threshold_night": 7.0,
     "tier1_max_hours": 2,
-    "industry_overrides": { "halls": { "threshold_night": 6 } },
+    "industry_overrides": {
+      "halls": { "threshold_night": 6 },
+      "wood": { "threshold_5day": 8 }, "wood_large": { "threshold_5day": 8 },
+      "agriculture": { "rest_regular_rate": 1.75, "friday_5day_rate": 1.5 },
+      "gardening": { "rest_regular_rate": 1.75, "friday_5day_rate": 1.5 }
+    },
     "youth": { "weekly_cap": 40, "threshold_5day": 8, "threshold_6day": 8, "threshold_eve_rest": 7, "threshold_night": 8 }
   },
   "full_time_hours_base": 182,

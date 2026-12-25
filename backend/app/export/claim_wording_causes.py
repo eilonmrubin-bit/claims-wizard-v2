@@ -495,11 +495,22 @@ PARTIAL_REPORT = fixed(
 # The source of the extra pay for overtime. חוק שעות עבודה ומנוחה does not apply under 18 (§44 of the
 # youth law); there the rulings give a similar "שכר ראוי" (24.12.2026)
 EXTRA_BY_LAW = "המחויבת בחוק שעות עבודה ומנוחה"
+EXTRA_BY_ORDER = f"{EXTRA_BY_LAW} ובצו ההרחבה"
 EXTRA_UNDER_18 = "שנקבעה בפסיקה כשכר ראוי לעובד שטרם מלאו לו 18 שנה, בשיעור דומה לקבוע בחוק שעות עבודה ומנוחה"
-EXTRA_BOTH = fixed(
-    f"{EXTRA_BY_LAW}, ועד שמלאו לתובע 18 שנה – בתוספת בשיעור דומה, שנקבעה בפסיקה כשכר ראוי",
-    f"{EXTRA_BY_LAW}, ועד שמלאו לי 18 שנה – בתוספת בשיעור דומה, שנקבעה בפסיקה כשכר ראוי")
 
 
-def extra_source(youth: bool, adult: bool) -> str:
-    return EXTRA_BY_LAW if not youth else EXTRA_BOTH if adult else EXTRA_UNDER_18
+def _extra_both(by: str) -> str:
+    return fixed(f"{by}, ועד שמלאו לתובע 18 שנה – בתוספת בשיעור דומה, שנקבעה בפסיקה כשכר ראוי",
+                 f"{by}, ועד שמלאו לי 18 שנה – בתוספת בשיעור דומה, שנקבעה בפסיקה כשכר ראוי")
+
+
+EXTRA_BOTH, EXTRA_BOTH_BY_ORDER = _extra_both(EXTRA_BY_LAW), _extra_both(EXTRA_BY_ORDER)
+
+
+def extra_source(youth: bool, adult: bool, by_order: bool = False) -> str:
+    """`by_order`: the industry's order gives more than the law for hours in the claim."""
+    if youth and not adult:
+        return EXTRA_UNDER_18
+    if by_order:
+        return EXTRA_BOTH_BY_ORDER if youth else EXTRA_BY_ORDER
+    return EXTRA_BOTH if youth else EXTRA_BY_LAW
