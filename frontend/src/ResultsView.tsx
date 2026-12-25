@@ -49,6 +49,7 @@ import { DETAILED_EXCEL, ExcelExportButton } from './results/ExcelExportButton';
 import { AffidavitExportButton } from './results/AffidavitExportButton';
 import { ClaimExportButton } from './results/ClaimExportButton';
 import { ResultNotices } from './results/ResultNotices';
+import type { ClaimInput } from './results/claimWarnings';
 import { SectionLabel } from './results/SectionLabel';
 import { LegalIndustryContext } from './legal/legalHelp';
 
@@ -388,7 +389,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
       )}
 
       <ResultNotices
-        input={ssot.input}
+        input={ssot.input as ClaimInput | undefined}
         normalizations={ssot.input_normalizations}
         filingDate={filingDate}
         severanceClaimed={(claimFor('severance') ?? 0) > 0}
