@@ -18,6 +18,9 @@ class LastSalaryPMRUsed:
     """A month whose wage is a determining wage: the last, or the one on the eve of a reduction."""
     month: tuple[int, int] = (0, 0)
     salary_monthly: Decimal = Decimal("0")
+    salary_alone: Decimal = Decimal("0")  # salary_monthly without the two supplements below
+    seniority_supplement: Decimal = Decimal("0")  # inside salary_monthly: the order's seniority bonus
+    family_supplement: Decimal = Decimal("0")  # and family allowance
     effective_period_id: str = ""
     period_end: date | None = None  # the last day of that wage's effective period
     before_reduction: bool = False  # the wage on the eve of a reduction

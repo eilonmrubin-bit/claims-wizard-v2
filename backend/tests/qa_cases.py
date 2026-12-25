@@ -359,6 +359,13 @@ def _monthly_day_case(name: str, days: tuple, net: bool = False, absence: int | 
     return c
 
 
+def _supplements_case(industry: str, wage_type: str, wage: int, reason: str = "fired", spouse: str = "not_working", **kw) -> dict:
+    """Six and a half years with overtime, the family allowance claimed (where the order has one)."""
+    return _long_day_case("2018-01-01", "2024-06-30", industry=industry, wage=wage, wage_type=wage_type, birth_year=1985,
+                          termination_reason=reason, right_specific_inputs={"family_allowance": {"spouse_status": spouse}},
+                          name=kw.pop("name", f"wage supplements, {industry} {wage_type} {reason} {spouse}"), **kw)
+
+
 def _two_jobs_case(first: tuple, second: tuple, reason: str = "fired", **kw) -> dict:
     """Two employments at the same employer; with more than six months between them, not continuous."""
     c = _long_day_case(first[0], second[1], birth_year=1985, termination_reason=reason, **kw)
@@ -895,4 +902,14 @@ REGRESSION_CASES: list[dict] = [
          "salary_tiers": [{"id": "a", "start": "2023-01-01", "end": "2023-09-14", "amount": "10000", "type": "monthly", "net_or_gross": "gross"},
                           {"id": "b", "start": "2023-09-15", "end": "2024-06-30", "amount": "20000", "type": "monthly", "net_or_gross": "gross"}]}
       for reason in ("resigned", "fired")),
+    # 25.12.2026: the order's seniority bonus and family allowance in the wage of overtime, severance and
+    # pension. Every industry that has them, each wage type, contributions only, a woman; neighbours without
+    *(_supplements_case(ind, kind, wage, reason)
+      for ind in ("agriculture", "gardening", "cleaning", "metal", "metal_large", "garages", "halls")
+      for kind, wage in (("monthly", 7000), ("hourly", 45), ("daily", 420)) for reason in ("fired", "resigned")),
+    _supplements_case("garages", "monthly", 5900),
+    _supplements_case("agriculture", "daily", 420, spouse="working", gender="female"),
+    _supplements_case("agriculture", "monthly", 7000, spouse="none"),
+    {**_supplements_case("metal", "hourly", 50, name="wage supplements, the bonus not claimed"),
+     "right_toggles": {"seniority_bonus": {"enabled": False}}},
 ]

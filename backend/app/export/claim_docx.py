@@ -43,6 +43,7 @@ from app.export.excel_appendix import mtsh_reports
 from app.export import claim_gross_ref
 from app.export import claim_wording as W, claim_wording_causes as WC, claim_wording_facts as WF
 from app.export import claim_delay
+from app.export.wage_supplements import wage_parts
 from app.export import claim_facts_style, claim_ot_wage, claim_travel, claim_xrefs
 from app.export.claim_grammar import apply_gender
 from app.export.claim_highlight import _add_highlight, highlight_placeholders  # noqa: F401
@@ -1712,7 +1713,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentenc
         elif p is not None:
             for rr in runs(p)[1:]:
                 _parent_of(p, rr).remove(rr)
-            runs(p)[0].find(q("t")).text = WC.determining_wage(money(last_salary))
+            runs(p)[0].find(q("t")).text = WC.determining_wage(money(last_salary), wage_parts(sv.get("last_salary_info") or {}))
             self.doc.insert_after(p, self.wage_cut_items(p))
         p = self.para_in(body, "משכך, זכאי התובע לפיצויי פיטורין")
         if p is not None:

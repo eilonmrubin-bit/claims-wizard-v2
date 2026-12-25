@@ -11,6 +11,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from app.ssot import Shift, PricingBreakdown, PeriodMonthRecord
+from app.utils.regular_wage import regular_hourly
 
 from .config import DEFAULT_CONFIG, OTConfig
 
@@ -72,7 +73,8 @@ def _get_hourly_wage(
     if record is None:
         return Decimal("0")
 
-    return record.salary_hourly
+    # with the order's seniority bonus and family allowance (SKILL §Regular wage)
+    return regular_hourly(record)
 
 
 def price_shift(

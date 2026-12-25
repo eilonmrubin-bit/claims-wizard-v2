@@ -269,7 +269,7 @@ export interface SeveranceResult {
     method: string;
     wage_rose?: boolean;
     /** [0] = the last wage; then going back: the eve of each reduction, the wages of an earlier employment */
-    pmrs_used?: { month: [number, number]; salary_monthly: number; period_end?: string | null; before_reduction?: boolean }[];
+    pmrs_used?: { month: [number, number]; salary_monthly: number; salary_alone?: number; seniority_supplement?: number; family_supplement?: number; period_end?: string | null; before_reduction?: boolean }[];
   };
   full_severance: SeveranceSectionData;
   required_contributions: SeveranceSectionData;

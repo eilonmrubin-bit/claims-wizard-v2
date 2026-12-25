@@ -15,6 +15,7 @@ from pathlib import Path
 
 from app.utils.ot_pay import full_ot_and_rest_monthly_pay
 from app.utils.pmr_weights import compute_pmr_weights
+from app.utils.regular_wage import regular_monthly
 
 # Fired after this many months → the §3 presumption completes the first year
 SECTION_3_MONTHS = Decimal("11")
@@ -341,7 +342,7 @@ def compute_severance(
     month_wage: dict = {}
     for pmr in period_month_records:
         month_wage[pmr.month] = (month_wage.get(pmr.month, Decimal("0"))
-                                 + pmr.salary_monthly * pmr_weights[(pmr.effective_period_id, pmr.month)])
+                                 + regular_monthly(pmr) * pmr_weights[(pmr.effective_period_id, pmr.month)])
 
     for pmr in period_month_records:
         month = pmr.month
@@ -353,10 +354,10 @@ def compute_severance(
             month, effective_periods, pmr.effective_period_id
         )
 
-        # month_required_base = salary_monthly × contribution_rate × job_scope
-        # Note: uses actual salary_monthly, NOT last_salary
+        # month_required_base = the month's own regular wage × contribution_rate × job_scope
+        # Note: the actual wage of the month, NOT last_salary
         # (job_scope already reflects partial months naturally)
-        insured = pmr.salary_monthly * job_scope
+        insured = regular_monthly(pmr) * job_scope
         cap = eligibility.cap(month, month_wage[month] * job_scope) if eligibility is not None else None
         if cap:
             insured = cap.ceiling * cap.share  # general pension order: up to the average wage
@@ -372,7 +373,7 @@ def compute_severance(
             total_calendar_days=total_days,
             partial_fraction=partial_fraction,
             job_scope=job_scope,
-            salary_used=pmr.salary_monthly,  # Actual salary
+            salary_used=regular_monthly(pmr),  # Actual salary
             wage_ceiling=cap.ceiling if cap else None,
             wage_ceiling_share=cap.share if cap else Decimal("1"),
             wage_ceiling_days=cap.days if cap else 0,

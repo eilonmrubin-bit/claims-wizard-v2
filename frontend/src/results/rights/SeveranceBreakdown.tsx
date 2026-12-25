@@ -65,6 +65,13 @@ export const SeveranceBreakdown: React.FC<{
     before_reduction: 'השכר האחרון, ולפני הפחתת שכר השכר ערב ההפחתה',
   };
 
+  // The order's supplements inside the determining wage
+  const lastWage = severance.last_salary_info?.pmrs_used?.[0];
+  const supplements = [
+    lastWage?.seniority_supplement ? `תוספת ותק ${formatCurrency(lastWage.seniority_supplement)}` : '',
+    lastWage?.family_supplement ? `תוספת משפחה ${formatCurrency(lastWage.family_supplement)}` : '',
+  ].filter(Boolean);
+
   // Less than a year of work: no severance under the law, the order's contributions only
   const pathLabel = severance.contributions_only
     ? 'הפרשות לפי צו ההרחבה (פחות משנת עבודה)'
@@ -282,6 +289,7 @@ export const SeveranceBreakdown: React.FC<{
             </Descriptions.Item>
             <Descriptions.Item label="שכר קובע">
               <span className="ltr-number">{formatCurrency(severance.last_salary_info.last_salary)}</span>
+              {supplements.length > 0 && ` (כולל ${supplements.join(' ו')})`}
             </Descriptions.Item>
             <Descriptions.Item label="שיטת חישוב שכר">
               {salaryMethodLabels[severance.last_salary_info.method] || severance.last_salary_info.method}

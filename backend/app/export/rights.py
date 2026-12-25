@@ -9,11 +9,11 @@ from openpyxl.utils import get_column_letter
 from .claim_periods import REST_NAME as REST_DAY_NAME
 from .layout import (
     OT_CLAIM_PARAM, OT_GLOBAL_LINE, OT_YOUTH_LINE, is_youth_shift, ot_column_label, ot_full_hour,
-    INDUSTRY,
-    A_NUM, A_RIGHT, F_BODY, FMT_DATE, FMT_INT, FMT_MONEY, FMT_MONTH, FMT_NUM2, FMT_FRAC, FMT_PCT, FMT_PCT0,
+    INDUSTRY, A_NUM, A_RIGHT, F_BODY, FMT_DATE, FMT_INT, FMT_MONEY, FMT_MONTH, FMT_NUM2, FMT_FRAC, FMT_PCT, FMT_PCT0,
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
     month_bounds, order_name, shift_month,
 )
+from .wage_supplements import supplement_lines
 from .overtime_orders import regular_day, regular_day_source, rest_lines
 from .ot_method_notes import overtime_method_notes
 from .rights_ceiling import ceiling_method, insured_wage
@@ -91,7 +91,7 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
             "שעות בערב מנוחה או ערב חג) הן שעות נוספות: השעתיים "
             "הראשונות בשיעור 125% והשעות שאחריהן בשיעור 150%. שעות רגילות שמעבר ל-42 שעות בשבוע נוספות "
             "לשעות הנוספות לפי סדר ביצוען.", *regular_day_source(industry)]),
-        *rest_lines(industry, shown),
+        *rest_lines(industry, shown), *supplement_lines(ctx, "overtime"),
         'השיעור הנתבע (שורת "שיעור נתבע" שמעל הטבלה): כששכר הבסיס שולם, נתבע ההפרש בלבד (25%, 50%, 75%, '
         "100%); כששכר הבסיס לא שולם, נתבע השיעור המלא.",
         "סכום כל חודש = השכר השעתי × (השעות בכל עמודה × השיעור הנתבע שלה), וסך הטבלה הוא הסכום הנתבע "
@@ -423,6 +423,7 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
         value_cols.append(ELIGIBLE_COL)
     if any(eligible(it) < 1 for it in claimed):
         method += eligible_from_lines(p, show_elig)
+    method.extend(supplement_lines(ctx, "pension"))
     if has_adds:
         method.append("ניקיון (סעיף 9 לצו ההרחבה): בנוסף, לכל חודש 7.5% מדמי ההבראה, 7.5% מהתשלום בעד שעות "
                       "נוספות ועבודה ביום המנוחה ו-5% מדמי הנסיעה, ו-7.5% מתוספת הוותק (הסכומים החודשיים בעמודות).")
@@ -531,7 +532,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
     if any(it["_elig"] < 1 for it in claimed):
         method += eligible_from_lines(sv if sv.get("waiting_end") else ctx.s["rights_results"].get("pension") or {},
                                       show_elig)
-    method += ceiling_method(claimed, ctx)
+    method += [*supplement_lines(ctx, "severance"), *ceiling_method(claimed, ctx)]
     value_cols = [Col("salary", salary_label, 12, FMT_MONEY), Col("scope", "היקף משרה", 10, FMT_PCT)]
     if show_w:
         value_cols.append(Col("w", "חלק החודש בתקופה זו", 10, FMT_PCT))

@@ -194,6 +194,7 @@ The general pension order's waiting period (pension/SKILL.md §Waiting Period, o
 A break of more than 6 months between employment periods resets seniority at this employer (seniority/SKILL.md §Break Between Employment Periods). Each continuous employment is then a severance period of its own, and all of them are claimed together in the same claim:
 - **Minimum period** (`min_months`) is checked per continuous employment (its employed days ÷ 30). A period that does not reach it gets no statutory severance.
 - **A short period among longer ones (user decision 24.12.2026; replaces "left out entirely"):** where `min_months = 12`, the pension order's severance contributions are still claimed for it, by the rule of 20.12.2026 for a single short employment (§Eligibility). On resignation / other stop the short period simply joins the required contributions. When statutory severance is claimed (paths A, B) they are added to the claim as `short_period_contributions`: required contributions of the short periods only (own salaries; the waiting period is counted once, from the first day at the employer, pension/SKILL.md §Several employment periods), general limitation month by month, no הלנה (contributions are not פיצויי פיטורים), and no "§1 of the law" in their sentence. The pleading "in the alternative" (contributions for the whole employment) includes them too. Sources: Severance Pay Law §2(9); pension order 2011 §§6(ה), 7; ע"ע 3393-02-17 גב.
+- The salary of severance (last salary and the contributions' monthly salary) includes the order's seniority bonus and family allowance (reg. 1(a); user decision 25.12.2026, seniority-bonus/SKILL.md §In the base of other rights). The reduction test compares `salary_monthly` alone. `pmrs_used` keeps the two parts.
 - **Last salary** is determined per continuous employment, from its own months. Each month's `salary_used` is the last salary of its period; `last_salary_info` shows the latest period.
 - Required contributions, cleaning additions, Section 14 comparison and the path are computed over all the periods that are claimed, as before.
 - A break of up to 6 months does not split: one period, one last salary.
@@ -427,6 +428,7 @@ SeveranceData {
     wage_rose: boolean                            // some month was paid less than its determining wage
     pmrs_used: List<{                             // [0] = the last wage; then going back: the eve of each reduction, and the wages of each earlier employment (break > 6 months)
       month: (integer, integer)
+      salary_alone, seniority_supplement, family_supplement   // the parts of salary_monthly
       salary_monthly: decimal
       effective_period_id: string
       period_end: date                            // the last day of that wage's effective period
