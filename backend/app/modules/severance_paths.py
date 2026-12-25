@@ -98,6 +98,14 @@ def decide_path(result: SeveranceData, actual_deposits: Decimal, by_order: bool,
                     f.section_14_covered = r.amount * f.salary_used / r.salary_used * f.deposited_share
                 claims[i] -= f.section_14_covered
                 extra[i] *= ONE - f.deposited_share
+            # deposits above the order's rate (up to 8.33%) are on account of the top-up of the same months
+            top_ups = [f.amount * f.deposited_share - f.section_14_covered for f in full.base_monthly_detail]
+            top_up = sum(top_ups, ZERO)
+            result.section_14_excess = min(max(result.section_14_comparison.difference, ZERO), max(top_up, ZERO))
+            if result.section_14_excess > 0:
+                for i, (f, t) in enumerate(zip(full.base_monthly_detail, top_ups)):
+                    f.section_14_covered += result.section_14_excess * t / top_up
+                    claims[i] -= result.section_14_excess * t / top_up
             covered_extra = full.ot_total + full.recreation_total - sum(extra, ZERO)
             result.section_14_covered = sum((f.section_14_covered for f in full.base_monthly_detail), ZERO) + covered_extra
             if result.section_14_partial:

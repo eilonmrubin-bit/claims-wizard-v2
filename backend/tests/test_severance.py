@@ -124,7 +124,7 @@ class TestFixture1GeneralFiredSection14Holds:
             month_aggregates=mas,
             effective_periods=eps,
             total_employment_months=Decimal("24"),
-            actual_deposits=Decimal("15000"),
+            actual_deposits=Decimal("14400"),  # exactly the order's 6%
         )
 
         assert result.eligible is True
@@ -412,7 +412,7 @@ class TestFixture6SalaryChangedInLastYear:
             month_aggregates=mas,
             effective_periods=eps,
             total_employment_months=Decimal("30"),
-            actual_deposits=Decimal("20000"),
+            actual_deposits=Decimal("15120"),  # exactly the order's 6%
         )
 
         assert result.eligible is True
