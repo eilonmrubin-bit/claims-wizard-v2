@@ -487,11 +487,12 @@ REGRESSION_CASES: list[dict] = [
     _on_site_case("general", "monthly", 22, place=None, name="lodging periods, place not stated, general"),
     _on_site_case("general", "monthly", 22, filing_date="2029-01-17", name="sleeping on site, general, limitation"),
     # 22.12.2026: a whole vacation day lost in the digits (125 of 166.67 days × 12 = 8.99999...).
-    # Neighbours: a day more and a day less, a six-day week
+    # Neighbours: a day more and a day less, a six-day week. Two breaks of up to 6 months (a longer one gives 240)
     *({**_period_case("2023-01-01", "2025-12-31", wage=50, wage_type="hourly", filing_date="2026-01-15",
                       name=f"vacation, exactly 9 days: break from {end}, week of {len(days)}"),
        "employment_periods": [{"id": "ep0", "start": "2023-01-01", "end": end},
-                              {"id": "ep1", "start": "2024-08-14", "end": "2025-12-31"}],
+                              {"id": "ep1", "start": "2024-08-01", "end": "2024-11-02"},
+                              {"id": "ep2", "start": "2024-11-14", "end": "2025-12-31"}],
        "work_patterns": [{"id": "wp0", "start": "2023-01-01", "end": "2025-12-31", "pattern_type": "weekly_simple",
                           "work_days": days, "default_shifts": [{"start_time": "08:00:00", "end_time": "16:24:00"}],
                           "default_breaks": [], "per_day": {}}]}
