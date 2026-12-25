@@ -14,6 +14,7 @@ from .layout import (
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
     month_bounds, order_name, shift_month,
 )
+from .rule_sources import excel_note, rule_source
 from .rights_ceiling import ceiling_method, insured_wage
 from .rights_seniority import (
     SeniorityTable, _claimed_seniority, seniority_note, seniority_tiers, year_share,
@@ -176,9 +177,9 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
     temp = [(y, t) for y in h["per_year"] for t in y.get("temp_pay_months") or []]
     if temp:
         rate = float(temp[0][1]["rate"])
-        method.append(f"עובד זמני (ששת החודשים הראשונים): {rate * 100:g}% מהשכר החודשי הרגיל לכל חודש, "
-                      "במקום דמי חגים. בעמודת השווי מופיע השכר החודשי.")
-    rs.header(method, ctx.lim_line("general"))
+        method.append(f"בששת החודשים הראשונים, כעובד זמני, נתבעים {rate * 100:g}% מהשכר החודשי במקום דמי חגים "
+                      f"({rule_source('holidays', 'temp', ctx.inp.get('industry'))}).")
+    rs.header(method, ctx.lim_line("general"), stated=("temp",))
     # The weekday column only when holidays are listed (a temporary worker's months have none)
     win0 = ctx.win_start("general")
     dow_col = [Col("dow", "יום", 9)] if any(
@@ -257,12 +258,10 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
     ] if rc["years"] else []
     if temp:
         rate = float(temp[0]["rate"])
-        method.append(f"עובד זמני (ששת החודשים הראשונים): {rate * 100:g}% מהשכר החודשי הרגיל לכל חודש, במקום "
-                      "דמי הבראה; מהחודש השביעי עובד קבוע, ללא שנת המתנה (שנת העבודה הראשונה בחלק היחסי).")
+        method.append(f"בששת החודשים הראשונים, כעובד זמני, נתבעים {rate * 100:g}% מהשכר החודשי במקום דמי הבראה"
+                      + (", ומהחודש השביעי נתבעים דמי הבראה." if rc["years"] else "."))
     if rc.get("near_year_presumption"):
-        who, me = ("התובעת פוטרה", "פוטרה כדי למנוע ממנה") if ctx.female else ("התובע פוטר", "פוטר כדי למנוע ממנו")
-        method.append(f"{who} לאחר 11 חודשי עבודה ומעלה: חזקה כי {me} את זכויות השנה, "
-                      "ולכן לא הוחלה שנת ההמתנה.")
+        method.append(excel_note("recreation", "near_year"))
     rs.header(method + ([rec_note] if rec_note else []), ctx.lim_line("general"))
     if not rc["years"]:
         return _recreation_temp_only(rs, ctx, rc, temp)
@@ -343,7 +342,7 @@ def _recreation_temp_only(rs: RightSheet, ctx: Ctx, rc: dict, temp: list) -> Rig
     return rs
 
 
-ELIGIBLE_COL = Col("elig", "החלק המזכה בחודש", 9, FMT_PCT)
+ELIGIBLE_COL = Col("elig", "החלק המזכה בחודש", 10, FMT_PCT)
 
 
 def month_factor(amount, *factors) -> float:
@@ -477,11 +476,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
     industry = ctx.inp.get("industry") or "general"
     order = "צו ההרחבה הכללי" if industry == "general" else f"צו ההרחבה בענף {INDUSTRY.get(industry, industry)}"
     if path == "contributions" and sv.get("contributions_only"):
-        basis = (f"{who} {status} לפני שהשלים שנת עבודה, ולכן אינו זכאי לפיצויים על פי חוק, "
-                 f"אך נתבעות הפרשות לפיצויים לפי {order} (מתום תקופת ההמתנה של 6 חודשים, או מהיום הראשון "
-                 "למי שהיה מבוטח או בענף שמבטח מהיום הראשון). ההפרשות כפופות להתיישנות הכללית.")
-        if female:
-            basis = basis.replace("שהשלים", "שהשלימה").replace("אינו זכאי", "אינה זכאית")
+        basis = f"{who} {status} לפני תום שנת עבודה, ולכן נתבעות ההפרשות לפיצויים בלבד."
     elif path == "contributions":
         # the user's wording (21.12.2026): the circumstances, not the termination's label
         basis = (f"עבודת {who} הופסקה בנסיבות אשר אינן מזכות {'אותה' if female else 'אותו'} בקבלת פיצויי פיטורים "
@@ -615,6 +610,8 @@ def sheet_travel(wb, ctx: Ctx) -> RightSheet | None:
         days_rule = ("ימי הנסיעה: ביום עבודה בלי לינה, יום נסיעה אחד. בתקופת לינה רק ימי היציאה והחזרה הם ימי נסיעה: "
                      "ימי נסיעה = ימי עבודה + מספר היציאות − מספר הלילות, ולא פחות משני ימים לכל יציאה.")
     method.append(days_rule)
+    if lodging:
+        method.append(excel_note("travel", "lodging"))
     if t.get("split_days"):
         method.append("יום עבודה מפוצל, שתי משמרות נפרדות באותו יום, נספר כשני ימי נסיעה (סעיף 60 לצו ההרחבה).")
     if any(0 < ctx.frac(*month_bounds(mb["month"])) < 1 for mb in t["monthly_breakdown"]):

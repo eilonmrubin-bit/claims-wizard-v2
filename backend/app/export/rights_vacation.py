@@ -5,7 +5,7 @@ from .claim_framework import youth_days_words
 from .layout import (
     FMT_DATE, FMT_FRAC, FMT_INT, FMT_MONEY, FMT_NUM2, Col, Ctx, RightSheet, claim_formula, d, lim_col, order_name,
 )
-from .legal_text import legal_text
+from .rule_sources import excel_note
 from .rights_seniority import SeniorityTable, _claimed_seniority, seniority_note, seniority_tiers, year_share
 
 
@@ -65,9 +65,11 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
         method.append("בשנה שבה ימי העבודה אינם מזכים במלוא החופשה, חלק של יום אינו בא במניין, ולכן ימי הזכאות של "
                       "השנה הם ימים שלמים (סעיף 3(ב)-(ג) לחוק חופשה שנתית).")
         if any(cut(y) and float(y.get("five_day_share") or 0) > 0 for y in v["years"]):
-            method.append(legal_text().notes["vacation_five_day"])
+            method.append(excel_note("vacation", "five_day"))
     method += _other_quota(ctx, v)
-    rs.header(method, ctx.lim_line("vacation"))
+    # the general rule's section is already in the seniority line above
+    rs.header(method, ctx.lim_line("vacation"),
+              stated=("days",) if (ctx.inp.get("industry") or "general") == "general" else ())
     # No column stays empty (user, 12.12.2026): the used-days columns only when some used days
     # fall on the claim period
     used = used and any(abs(y["entitled_days"] * (y.get("claimable_fraction") or 0.0) - y["claimable_days"]) > 1e-12

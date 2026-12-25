@@ -2,7 +2,6 @@
 
 import calendar
 import math
-import re
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Callable
@@ -14,7 +13,8 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.hyperlink import Hyperlink
 from openpyxl.worksheet.properties import PageSetupProperties
 
-from app.export.legal_text import legal_text
+from .rule_sources import join_sources, legal_rule, ruling_notes, source_line, topic_rules  # noqa: F401
+from .rules_used import used_rules
 
 # ---------------------------------------------------------------------------
 # Style
@@ -59,43 +59,6 @@ TERMINATION = {"fired": "פוטר", "resigned_as_fired": "התפטר בדין מ
 INDUSTRY = {"general": "כללי", "construction": "בניין", "cleaning": "ניקיון", "agriculture": "חקלאות", "metal": "מתכת, חשמל ואלקטרוניקה", "wood": "עץ (עד 20 עובדים)", "wood_large": "עץ (מעל 20 עובדים)", "garages": "מוסכים", "gardening": "גננות ונוי", "halls": "אולמות וגני אירועים", "metal_large": "מתכת (מעל 20 עובדים)"}
 # right_id -> topic in docs/legal/LEGAL_TEXT.md
 RIGHT_TOPIC = {"salary_completion": "salary", "meal_allowance": "meal_allowance"}
-
-
-def legal_line(topic: str, industry: str | None) -> str | None:
-    """'הזכות מחושבת מכוח: <sources>.' for a topic and industry; None when the map has none."""
-    t = legal_text().topics.get(topic)
-    if not t:
-        return None
-    extra = t["byIndustry"].get(industry or "general") or []
-    keys = {x["key"] for x in extra}
-    items = [x for x in t["general"] if x["key"] not in keys] + extra
-    # Sections of the same statute or order are listed together: "סעיפים 2(א), 16(א) לחוק ..."
-    laws: dict[str, list[str]] = {}
-    for x in items:
-        for part in x["source"].split("; "):
-            m = re.match(r"^(?:סעיף|סעיפים) (.+?) ל((?:חוק|צו|תקנות|הסכם).+)$", part) or \
-                re.match(r"^(תקנה .+?) ל((?:תקנות).+)$", part)
-            law, sec = (m.group(2), m.group(1)) if m else (part, None)
-            secs = laws.setdefault(law, [])
-            if sec and sec not in secs:
-                secs.append(sec)
-    out = []
-    for law, secs in laws.items():
-        if not secs:
-            out.append(law)
-        else:
-            many = len(secs) > 1 or " ו-" in secs[0] or "–" in secs[0]
-            word = "" if secs[0].startswith("תקנה") else ("סעיפים " if many else "סעיף ")
-            out.append(f"{word}{', '.join(secs)} ל{law}")
-    return f"הזכות מחושבת מכוח: {'; '.join(out)}." if out else None
-
-
-def legal_rule(topic: str, key: str) -> str | None:
-    """'<rule> (<source>).' of one general rule in docs/legal/LEGAL_TEXT.md."""
-    for x in (legal_text().topics.get(topic) or {}).get("general") or []:
-        if x["key"] == key:
-            return f"{x['rule'].rstrip('.')} ({x['source']})."
-    return None
 
 
 # The extension order a table comes from (user, 12.12.2026: name the industry, or the general order)
@@ -208,21 +171,24 @@ class RightSheet:
         self.extra_cols = 0        # columns of a table to the left of the main one (left_table)
 
     # -- header block ---------------------------------------------------------
-    def header(self, method: list[str], limitation: str | None):
+    def header(self, method: list[str], limitation: str | None, stated: tuple[str, ...] = ()):
         """Title and parties on top; the explanation ("כללי חישוב זכות") is kept and placed beside
         the table, to its left, in finish() (user, 12.12.2026: above the table it pushed the table
-        out of view and the frozen header rows hid it)."""
+        out of view and the frozen header rows hid it). stated: rules the method already states with
+        their source, so the line of sources leaves them out."""
         ws = self.ws
         # The appendix sheet is titled by its letter, as the claim cites it (user, 12.12.2026)
         head = f"{self.label} – {self.title}"
         ws.cell(1, 1, head).font = F_TITLE
         parties_cell(ws.cell(2, 1), self.ctx.case_line)
         lines = list(method)
-        # The law or order the right is calculated under (user, 12.12.2026)
+        # The sections this sheet used, then the gist of a ruling it used (user, 25.12.2026)
         rid = self.ctx.current_right
-        law = legal_line(RIGHT_TOPIC.get(rid, rid), self.ctx.inp.get("industry")) if rid else None
-        if law:
-            lines.append(law)
+        if rid:
+            topic = RIGHT_TOPIC.get(rid, rid)
+            rules = [x for x in used_rules(self.ctx, rid, topic_rules(topic, self.ctx.inp.get("industry")))
+                     if x["key"] not in stated]
+            lines += [x for x in (source_line(rules), *ruling_notes(topic, rules)) if x]
         # Vacation: the limitation rule and its source too (user, 12.12.2026; verified in Nevo 11.12)
         if rid == "vacation":
             lim_src = legal_rule("limitation", "vacation")
@@ -734,8 +700,12 @@ class Ctx:
         if fr and eff != base:
             # the freeze that applied, without the period there would have been without it
             names = ", ".join(f"{f['name']} ({f['days']} ימים)" for f in fr)
-            return txt + f", כולל {names}."
-        return txt + "."
+            txt += f", כולל {names}"
+        if type_id == "vacation":
+            return txt + "."  # its rule and source are a line of their own (RightSheet.header)
+        rules = {x["key"]: x["source"] for x in topic_rules("limitation", None)}
+        war = eff != base and any(str(f.get("start_date"))[:10] == "2023-10-07" for f in fr)
+        return txt + f", לפי {join_sources([rules[k] for k in ('general', *(['freeze'] if war else []))])}."
 
     def deduction(self, right_id: str) -> float:
         return float(self.summary.get(right_id, {}).get("deduction_amount") or 0)

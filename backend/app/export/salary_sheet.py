@@ -16,6 +16,7 @@ from .layout import (
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, F_BODY, F_BOLD, F_HEAD, F_NOTE, F_TITLE, FILL_HEAD,
     FILL_TOTAL, FMT_MONEY, Ctx, d, month_bounds, parties_cell, setup_print,
 )
+from .rule_sources import rule_source
 from .youth_sources import SEE, write_youth_sources, youth_rules
 
 SHEET = "תחשיב שכר"
@@ -294,6 +295,14 @@ def _net_gross_note(rows: list[dict]) -> str:
     return text
 
 
+def _month_source(records: list[dict]) -> str:
+    """The section behind the 182 monthly hours of a full-time adult (user, 25.12.2026: the section only)."""
+    if not any(r.get("salary_input_type") == "monthly" and not str(r.get("salary_hours_basis")).startswith("monthly_youth")
+               for r in records):
+        return ""
+    return f" שעות המשרה המלאה: {rule_source('job_scope', 'full_time', None)}."
+
+
 def build_salary_sheet(wb, ctx: Ctx, index: int | None = None) -> bool:
     """Add the "תחשיב שכר" sheet (at the tab index given, else last).
     Fills ctx.salary_links {component: range}. False when no salary."""
@@ -333,7 +342,7 @@ def build_salary_sheet(wb, ctx: Ctx, index: int | None = None) -> bool:
     youth = youth_rules(records)
     intro = ("השכר שעליו מחושבות הזכויות, לכל תקופה בתקופת התביעה. חודשים רצופים עם אותו שכר מוצגים "
              "בשורה אחת, ואופן החישוב של כל תקופה מפורט מתחת לטבלה."
-             + (f" {SEE}" if youth else "") + ("" if as_gross else _net_gross_note(rows)))
+             + _month_source(records) + (f" {SEE}" if youth else "") + ("" if as_gross else _net_gross_note(rows)))
     ws["A3"] = intro
     ws["A3"].font = F_BODY
     ws["A3"].alignment = A_RIGHT

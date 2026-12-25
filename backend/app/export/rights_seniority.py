@@ -1,7 +1,7 @@
 """Seniority in the Excel appendix: the side table of days by seniority, its notes, and the share
 of a year that is in the claim (shared by the vacation, recreation and other sheets)."""
 
-from .layout import Ctx, RightSheet
+from .layout import Ctx, RightSheet, d, fmt_d
 
 # ---------------------------------------------------------------------------
 # Entitlement tables by seniority (user, 11.12.2026): only the rows the worker's seniority
@@ -47,6 +47,11 @@ class SeniorityTable:
         return None
 
 
+def seniority_resets(ctx: Ctx) -> list:
+    """The days on which the seniority at this employer started over."""
+    return [d(x) for x in (ctx.s.get("seniority_totals") or {}).get("employer_seniority_resets") or []]
+
+
 def seniority_note(ctx: Ctx, yrs: list[int], basis: str | None, lim_type: str) -> str | None:
     """Why only some seniority years appear (user, 12.12.2026): the seniority counts from the start
     of the work (or in the industry), also before the claim period, which shows only its own years."""
@@ -54,11 +59,18 @@ def seniority_note(ctx: Ctx, yrs: list[int], basis: str | None, lim_type: str) -
         return None
     win = ctx.win_start(lim_type)
     starts = [s for s, _ in ctx.employed if s]
-    if not (win and starts and min(starts) < win) and basis != "industry":
-        return None
+    who = "הוותק הענפי נספר בכל העבודה בענף"
+    if basis != "industry":
+        # a break of more than six months restarted the count (seniority SKILL), and the table with it
+        resets = [r for r in seniority_resets(ctx) if r <= ctx.filing]
+        if resets and (win is None or resets[-1] > win):
+            return f"לאחר הפסקה של יותר משישה חודשים הוותק אצל המעסיק נספר מחדש, מיום {fmt_d(resets[-1])}."
+        if not (win and starts and min(starts) < win):
+            return None
+        who = (f"הוותק נספר מיום {fmt_d(resets[-1])}, לאחר הפסקה של יותר משישה חודשים" if resets
+               else "הוותק נספר מתחילת העבודה אצל המעסיק")
     lo, hi = min(yrs), max(yrs)
     span = f"שנת הוותק ה-{lo}" if lo == hi else f"שנות הוותק {lo}–{hi}"
-    who = "הוותק הענפי נספר בכל העבודה בענף" if basis == "industry" else "הוותק נספר מתחילת העבודה אצל המעסיק"
     return (f"{who}, גם לפני תקופת התביעה, ולכן בתקופת התביעה חלות {span} בלבד, והטבלה משמאל מציגה "
             "רק אותן (ראו הסבר בגיליון \"סיכום\").")
 

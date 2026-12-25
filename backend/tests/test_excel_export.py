@@ -219,7 +219,7 @@ class TestSeveranceAndTables:
             assert ssot["rights_results"]["severance"]["contributions_only"] is True
             ws = self._sheet(ssot, "פיצויי פיטורין")
             text = " ".join(str(ws.cell(i, 1).value) for i in range(3, 8))
-            assert "לפני שהשלים שנת עבודה" in text and "הפרשות לפיצויים לפי צו ההרחבה" in text
+            assert "לפני תום שנת עבודה, ולכן נתבעות ההפרשות לפיצויים בלבד" in text and "לצו ההרחבה" in text
             assert "התיישנות כללית" in text
 
     def test_entitlement_tables_only_relevant_rows(self):
