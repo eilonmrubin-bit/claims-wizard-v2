@@ -57,7 +57,8 @@ class AllowanceSections:
         lines += self.totals("seniority_bonus", suffix=" בתוספת ריבית והצמדה כדין.")
         return lines
 
-    ALLOWANCE_NAMES = {"annual_grant": "מענק שנתי", "meal_money": "דמי כלכלה", "family_allowance": "תוספת משפחה"}
+    ALLOWANCE_NAMES = {"annual_grant": "מענק שנתי", "meal_money": "דמי כלכלה", "family_allowance": "תוספת משפחה",
+                       "daily_meals": 'אש"ל ליום עבודה'}
 
     def allowance_lines(self, rid: str) -> list[ET.Element]:
         """Annual grant / meal money / family allowance by the industry order
@@ -72,6 +73,12 @@ class AllowanceSections:
         bases = {m.get("basis") for m in rows}
         lines = [self.heading(f"{name}:")]
         rule = []
+        if rid == "daily_meals":
+            n = c.inp.get("employer_meal_days")
+            lines.append(self.item(WC.MEALS_NOT_STATED if n is None else WC.NO_MEALS if not n
+                                   else WC.some_meals("יום עבודה אחד" if n == 1 else f"{n} ימי עבודה")))
+            if c.claimed("meal_allowance"):
+                lines.append(self.item(WC.NIGHTS_NOT_COUNTED))
         if rid == "family_allowance":
             status = ar.get("spouse_status")
             amounts = cfg.get(status) or {}
@@ -85,7 +92,8 @@ class AllowanceSections:
                 rule.append(f"בסך {money(float(cfg.get('per_work_day') or 0))} ₪ לכל יום עבודה")
             if "monthly_wage" in bases:
                 rule.append(WC.HALF_MONTHLY_WAGE)
-        noun = {"annual_grant": "למענק שנתי", "meal_money": "לדמי כלכלה", "family_allowance": "לתוספת משפחה"}[rid]
+        noun = {"annual_grant": "למענק שנתי", "meal_money": "לדמי כלכלה", "family_allowance": "לתוספת משפחה",
+                "daily_meals": 'לתשלום הוצאות אש"ל'}[rid]
         lines.append(self.item(WC.by_order(src, f"{noun} {' ובתקופת השכר החודשי '.join(rule)}", CP.unpaid_name(c, rid, name))))
         for ln in L8.lines(L8.right(c.s, rid), "years"):
             yy = L8.day(ln["start"]).year

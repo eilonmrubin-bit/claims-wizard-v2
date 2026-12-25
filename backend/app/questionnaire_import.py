@@ -24,6 +24,7 @@ SOURCE = "questionnaire"
 INDUSTRIES = {"general", "construction", "cleaning", "agriculture", "gardening", "metal", "wood", "garages", "halls"}
 SALARY_TYPES = {"hourly", "daily", "monthly"}
 LODGING_PLACES = {"sites", "employer_apartment", "own_apartment"}
+LODGING_DEMANDS = {"employer", "no_way_home", "own_choice"}
 END_REASONS = {"fired": "fired", "resigned": "resigned", "other_stop": "other_stop"}
 RESIGN_REASONS = {"wage_withholding", "pay_cut", "no_payslips", "humiliation"}
 PAYSLIPS = {"received", "fictitious", "none"}
@@ -411,6 +412,14 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
     elif a.get("home_daily") is False:
         if a.get("lodging_place") in LODGING_PLACES:
             claim["lodging_place"] = a["lodging_place"]
+        if industry == "construction" and claim.get("lodging_place") != "own_apartment":
+            # No answer: nothing is assumed, the form asks (meal-allowance §3.2)
+            if a.get("lodging_demand") in LODGING_DEMANDS:
+                claim["lodging_demand"] = a["lodging_demand"]
+            if isinstance(a.get("employer_transport"), bool):
+                claim["employer_transport"] = a["employer_transport"]
+            if _text(a, "lodging_demand_details"):
+                claim["lodging_demand_details"] = a["lodging_demand_details"].strip()
         freq = FREQUENCY_HE.get(a.get("return_frequency"), "")
         lodging = lodging_input(a.get("return_frequency"), _number(a, "lodging_nights"), periods)
         if not lodging:
@@ -447,6 +456,17 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
     if a.get("payment_method") in PAYMENT_HE:
         note_lines.insert(0, f"אופן תשלום השכר: {PAYMENT_HE[a['payment_method']]}")
 
+    # עובד שיפוצים: both conditions of the order (construction-tariff SKILL §עובד שיפוצים)
+    renovation = (industry == "construction" and a.get("renovation_work") is True
+                  and a.get("renovation_employer") is True)
+    if industry == "construction" and a.get("renovation_work") is True and not isinstance(a.get("renovation_employer"), bool):
+        flag("עבד בשיפוצים, ולא ידוע אם שיפוצים הם עיקר העיסוק של המעסיק. לבדוק אם המעסיק רשום בסיווג 131 "
+             "ברשם הקבלנים, ואם כן לסמן \"עובד שיפוצים\" בהגדרות כלליות.")
+    meal_days = _number(a, "meals_days") if renovation else None
+    if meal_days is not None and not (0 <= meal_days <= 7 and meal_days == int(meal_days)):
+        flag("מספר ימי הארוחות בשבוע אינו סביר. לבדוק עם הלקוח.")
+        meal_days = None
+
     result: dict[str, Any] = {
         "case_metadata": {
             "case_name": name or "לקוח מהשאלון",
@@ -463,6 +483,8 @@ def build_input(data: dict[str, Any]) -> dict[str, Any]:
         "worked_on_holidays": a.get("holidays_worked") is True,
         "termination_reason": termination,
         "is_cleaning_supervisor": industry == "cleaning" and a.get("cleaning_supervisor") is True,
+        **({"is_renovation_worker": True} if renovation else {}),
+        **({"employer_meal_days": int(meal_days)} if meal_days is not None else {}),
         "seniority_input": {"method": "prior_plus_pattern", "prior_months": 0},
         "deductions_input": deductions,
         "right_specific_inputs": specific,

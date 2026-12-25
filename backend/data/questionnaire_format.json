@@ -73,6 +73,9 @@
   {"id": "travel", "he": "נסיעות ולינה", "questions": [
     {"id": "home_daily", "type": "yesno", "he": "חזרה הביתה כל יום", "required": true},
     {"id": "lodging_place", "type": "choice", "he": "מקום הלינה", "options": [{"v": "sites", "he": "באתר העבודה"}, {"v": "employer_apartment", "he": "בדירה של המעסיק"}, {"v": "own_apartment", "he": "בדירה שכורה"}]},
+    {"id": "lodging_demand", "type": "choice", "he": "מי דרש ללון", "options": [{"v": "employer", "he": "המעסיק דרש"}, {"v": "no_way_home", "he": "לא הייתה דרך סבירה לחזור הביתה"}, {"v": "own_choice", "he": "בחירה של העובד"}]},
+    {"id": "employer_transport", "type": "yesno", "he": "הסעה הביתה מטעם המעסיק"},
+    {"id": "lodging_demand_details", "type": "text", "he": "מי דרש ללון, ומה אמר"},
     {"id": "return_frequency", "type": "choice", "he": "תדירות החזרה הביתה", "options": [{"v": "weekly", "he": "כל שבוע"}, {"v": "biweekly", "he": "כל שבועיים"}, {"v": "monthly", "he": "כל חודש"}, {"v": "other", "he": "אחר"}]},
     {"id": "lodging_nights", "type": "number", "he": "לילות ברצף מחוץ לבית בכל פעם"},
     {"id": "home_days", "type": "text", "he": "ימי היציאה הביתה"},
@@ -100,6 +103,9 @@
     {"id": "permit_deduction_from", "type": "month", "he": "תחילת ניכוי עלות ההיתר"},
     {"id": "permit_deduction_to", "type": "month", "he": "סיום ניכוי עלות ההיתר"},
     {"id": "cleaning_supervisor", "type": "yesno", "he": "אחראי ניקיון"},
+    {"id": "renovation_work", "type": "yesno", "he": "עבודה בשיפוצים"},
+    {"id": "renovation_employer", "type": "yesno", "he": "עיקר העיסוק של המעסיק בשיפוצים"},
+    {"id": "meals_days", "type": "number", "he": "ימים בשבוע עם ארוחה מהמעסיק, על חשבונו"},
     {"id": "employer_over_20", "type": "yesno", "he": "יותר מ-20 עובדים אצל המעסיק"},
     {"id": "pension_before", "type": "yesno", "he": "ביטוח פנסיוני לפני תחילת העבודה"},
     {"id": "notes", "type": "text", "he": "הערות"}

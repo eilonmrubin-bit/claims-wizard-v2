@@ -236,7 +236,7 @@ class FrameworkSections:
                                   six_years="" if under_six else claim_text("seniority_bonus.cleaning_six_years")))
         elif c.claimed("seniority_bonus") and _by_industry("seniority_bonus", ind):
             out.append(claim_text(_by_industry("seniority_bonus", ind)))
-        for right in ("annual_grant", "meal_money", "family_allowance"):
+        for right in ("daily_meals", "annual_grant", "meal_money", "family_allowance"):
             if c.claimed(right) and _by_industry(right, ind):
                 out.append(claim_text(_by_industry(right, ind)))
         # 11. minimum wage
@@ -456,6 +456,8 @@ class FrameworkSections:
                             amount=claim_text("meal_allowance.amount", amount=num(rate)) if rate else "")]
         if meal_receipts(c.rr.get("meal_allowance") or {}, c.mfrac):
             parts.append(claim_text("meal_allowance.receipts"))
+        if (c.rr.get("meal_allowance") or {}).get("demand_basis") == "circumstances":
+            parts.append(claim_text("meal_allowance.way_home"))
         return " ".join(parts)
 
     def _fw_min_wage(self, ind: str, start: date | None, end: date | None) -> str:
@@ -469,9 +471,12 @@ class FrameworkSections:
         if ind == "construction":
             # the order of 2025 replaced the wage tables on 1.4.2025 (construction-tariff SKILL): a claim
             # period on both sides of that day states both rules, each with its dates
-            new = date(2025, 4, 1)
+            new, c_ = date(2025, 4, 1), self.c.inp
             key = "_from_2025" if start and start >= new else "_both" if end and end >= new else ""
-            parts.append(claim_text("min_wage.construction" + key))
+            # a renovation worker has his own grades (order 2015 §61-62, order 2025 §12-14)
+            renovation = c_.get("is_renovation_worker") and not c_.get("is_construction_foreman")
+            parts.append(claim_text("min_wage.renovation" + key) if renovation
+                         else claim_text("min_wage.construction" + key))
         elif ind == "cleaning":
             parts.append(claim_text("min_wage.cleaning"))
         return " ".join(parts)
