@@ -105,6 +105,9 @@ class RecreationYearData:
     entitled_days: Decimal = Decimal("0")  # base_days × partial_fraction × avg_scope
     segments: list[RecreationDayValueSegment] = field(default_factory=list)
     entitled_value: Decimal = Decimal("0")  # Σ segment_value
+    # The last day the year's recreation was to be paid on (recreation/SKILL.md §Payment Date), which
+    # decides its limitation. None = paid by the month (cleaning, hourly wage)
+    payment_due: date | None = None
     # Written by the limitation phase (display only): the part of the year inside the window
     claimable_fraction: Decimal | None = None  # 1 = whole year, 0 = time-barred, 0<x<1 = split
     claimable_value: Decimal | None = None     # entitled_value × claimable_fraction

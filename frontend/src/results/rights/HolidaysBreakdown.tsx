@@ -269,7 +269,7 @@ export const HolidaysBreakdown: React.FC<HolidaysBreakdownProps> = ({ holidays, 
           label: `שנת ${y.year}`,
           claimed: y.claimable_claim as number,
           full: y.total_claim,
-          claimedWhat: `נתבעים רק החגים שחלו מתאריך זה ואילך${y.election_day_entitled ? ', ויום הבחירה באופן יחסי' : ''}`,
+          claimedWhat: `נתבעים רק החגים שחלו מתאריך זה ואילך${y.election_day_entitled ? ', ויום הבחירה במלואו' : ''}`,
         }))}
       />
     </Card>

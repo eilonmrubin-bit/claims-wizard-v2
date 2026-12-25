@@ -247,6 +247,13 @@ def compute_effective_window(
     return effective_start, applied_freezes
 
 
+def wage_claim_start(effective_window_start: date) -> date:
+    """The first day claimed of rights paid by the month (limitation/SKILL.md §Filtering Results, user
+    decision 25.12.2026): a month's wage is due at its end, so the month that holds the window's
+    start is claimed whole."""
+    return effective_window_start.replace(day=1)
+
+
 def compute_limitation_window(
     limitation_type: LimitationType,
     config: LimitationConfig,

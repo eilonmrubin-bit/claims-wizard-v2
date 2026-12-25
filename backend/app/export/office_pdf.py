@@ -65,7 +65,7 @@ try {
 def convert(word: dict[str, tuple[str, bytes]], workbook: bytes | None, sheets: list[str]) -> dict[str, bytes]:
     """{key: PDF} for the Word files and {sheet name: PDF} for the workbook's sheets."""
     if sys.platform != "win32":
-        raise BundleError("ההדפסה עם הנספחים זמינה רק ב-Windows.")
+        raise BundleError("הדפסת כתב התביעה זמינה רק ב-Windows.")
     work = Path(tempfile.mkdtemp(prefix="claim-print-"))
     try:
         job: dict = {"word": [], "workbook": None, "sheets": []}

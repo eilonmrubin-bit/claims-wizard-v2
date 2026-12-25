@@ -33,7 +33,7 @@ const MONEY_BASE = new Set(['percent', 'tariff_gap']);
 
 export const SeniorityBonusBreakdown: React.FC<SeniorityBonusBreakdownProps> = ({ seniorityBonus, limitation, generalWindow }) => {
   const screen = useRightScreen('seniority_bonus');
-  const windowStart = generalWindow?.effective_window_start;
+  const windowStart = generalWindow?.claim_start;
   const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
   const unit = seniorityBonus.unit;
 

@@ -62,9 +62,9 @@ RECREATION_VALUE_2026 = date(2026, 7, 1)  # the day value that LEGAL_TEXT's recr
 RIGHT_TOPIC = {"salary_completion": "salary", "meal_allowance": "meal_allowance"}
 
 
-# Rules a sheet states next to the figure they explain, and only when they apply (severance: a wage
-# that rose or was reduced), so the general line of sources leaves them out
-_STATED_IN_THE_SHEET = {("severance", "last_wage"), ("severance", "wage_cut")}
+# Rules a sheet states next to the figure they explain, and only when they apply; not in the line of sources
+_STATED_IN_THE_SHEET = {("severance", "last_wage"), ("severance", "wage_cut"), ("recreation", "due"), ("recreation", "due_monthly"),
+                        ("severance", "s14"), *((t, "supplements") for t in ("overtime", "severance", "pension"))}
 
 
 def legal_line(topic: str, industry: str | None, skip: set[str] = frozenset()) -> str | None:
@@ -734,7 +734,17 @@ class Ctx:
             return 1.0  # no window of this type: nothing is time-barred
         return self.month_fractions[type_id].get((start.year, start.month), 0.0)
 
-    def lim_line(self, type_id: str) -> str | None:
+    def _due_note(self, w: dict, right: str) -> str:
+        """Why the first month (recreation: year) is whole: the date it was due (limitation/SKILL.md)."""
+        eff = d(w["effective_window_start"])
+        if right == "holidays" or not any(s and s < eff <= e for s, e in self.employed if e):
+            return ""
+        if right == "recreation":
+            keys = {"due" if y.get("payment_due") else "due_monthly" for y in self.s["rights_results"]["recreation"]["years"]}
+            return "".join(f" {legal_rule('recreation', k)}" for k in sorted(keys))
+        return f" {legal_rule('limitation', 'month_due')}" if eff.day > 1 else ""
+
+    def lim_line(self, type_id: str, right: str = "") -> str | None:
         if type_id == "none":
             return None  # what does not apply is not written (user, 11.12.2026)
         w = self.windows.get(type_id)
@@ -757,8 +767,8 @@ class Ctx:
         if fr and eff != base:
             # the freeze that applied, without the period there would have been without it
             names = ", ".join(f"{f['name']} ({f['days']} ימים)" for f in fr)
-            return txt + f", כולל {names}."
-        return txt + "."
+            txt += f", כולל {names}"
+        return f"{txt}.{self._due_note(w, right) if type_id == 'general' else ''}"
 
     def deduction(self, right_id: str) -> float:
         return float(self.summary.get(right_id, {}).get("deduction_amount") or 0)

@@ -22,6 +22,9 @@ class LimitationWindow:
     type_name: str = ""
     base_window_start: date | None = None
     effective_window_start: date | None = None
+    # The first day claimed of what is paid by the month: the general window's boundary month whole, since
+    # its wage is due at its end (limitation/SKILL.md §Filtering Results). Vacation: effective_window_start
+    claim_start: date | None = None
     freeze_periods_applied: list[FreezePeriodApplied] = field(default_factory=list)
     claimable_duration: Duration = field(default_factory=Duration)  # effective_window_start → filing_date
 

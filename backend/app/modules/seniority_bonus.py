@@ -24,6 +24,8 @@ from app.ssot import (
 )
 from app.utils.pmr_weights import compute_pmr_weights
 
+from .salary_conversion import DEFAULT_FULL_TIME_HOURS_BASE
+
 
 def _completed_years(entry: SeniorityMonthly | None, basis: str) -> int:
     if entry is None:
@@ -79,13 +81,16 @@ def compute_seniority_bonus(
         if unit == "hour":
             base = pmr.total_regular_hours + pmr.total_ot_hours
             claim = base * amount
+            full_month = amount * DEFAULT_FULL_TIME_HOURS_BASE
         elif unit == "month_fixed":
             base = job_scope if config.get("by_job_scope", True) else Decimal("1")
             base *= weights[(pmr.effective_period_id, pmr.month)]
             claim = amount * counted * base
+            full_month = amount * counted
         elif unit == "percent":
             base = (pmr.salary_monthly or Decimal("0")) * job_scope * weights[(pmr.effective_period_id, pmr.month)]
             claim = base * amount * counted
+            full_month = (pmr.salary_monthly or Decimal("0")) * amount * counted
         elif unit == "tariff_gap":
             # The personal wage is compared with (minimum wage + bonus on the tariff); the
             # minimum-wage gap itself is claimed by salary completion, so only the bonus
@@ -94,8 +99,10 @@ def compute_seniority_bonus(
             base = Decimal(str(config["tariff"])) * job_scope * weight
             bonus = base * amount * counted
             minimum = minimum_wage_monthly(pmr.month) if minimum_wage_monthly else Decimal("0")
-            offset = max(Decimal("0"), (pmr.salary_monthly or Decimal("0")) - minimum) * job_scope * weight
+            above = max(Decimal("0"), (pmr.salary_monthly or Decimal("0")) - minimum)
+            offset = above * job_scope * weight
             claim = max(Decimal("0"), bonus - offset)
+            full_month = max(Decimal("0"), Decimal(str(config["tariff"])) * amount * counted - above)
         else:
             raise ValueError(f"unknown seniority bonus unit: {unit}")
         if claim <= 0:
@@ -109,6 +116,7 @@ def compute_seniority_bonus(
             base=base,
             offset=offset,
             claim_amount=claim,
+            full_month_value=full_month,
         ))
         result.grand_total += claim
 

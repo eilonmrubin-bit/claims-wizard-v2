@@ -40,10 +40,12 @@ def recreation_lines(rc: RecreationResult, share: MonthShare, inp: SSOTInput) ->
         start = y.year_start or y.year_end
         if start is None or y.year_end is None:
             continue
-        f = share.period(start, y.year_end)
+        f = y.claimable_fraction if y.claimable_fraction is not None else ONE
         if f <= 0 or y.entitled_value <= Decimal("0.005"):
             continue
-        ys = max(y.year_start, ws) if (ws and y.year_start) else y.year_start
+        ys = y.year_start
+        if y.payment_due is None and ws and ys:  # paid by the month: from the first month claimed
+            ys = max(ys, ws)
         days = y.entitled_days * f
         val = y.entitled_value * f
         days_total += days
@@ -179,8 +181,8 @@ def holidays_lines(hd: HolidaysResult, share: MonthShare, inp: SSOTInput) -> Rig
     values: set = set()
     for y in hd.per_year:
         yy = int(y.year)
-        hs = [x for x in y.holidays if x.gregorian_date and share.period(x.gregorian_date, x.gregorian_date) > 0]
-        ef = share.period(date(yy, 1, 1), date(yy, 12, 31)) if y.election_day_entitled else ZERO
+        hs = [x for x in y.holidays if x.gregorian_date and share.dated(x.gregorian_date)]
+        ef = ONE if y.election_day_entitled and share.period(date(yy, 1, 1), date(yy, 12, 31)) > 0 else ZERO
         if not hs and ef <= 0:
             continue
         amt = y.claimable_claim if y.claimable_claim is not None else (
