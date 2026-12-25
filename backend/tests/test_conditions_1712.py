@@ -2,9 +2,14 @@
 the orders and Nevo): vacation by the Annual Leave Law, holidays on a non-work day,
 agriculture/gardening recreation, and dismissal after 11 months."""
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal as D
 
+import pytest
+
+from app.pipeline import run_full_pipeline
+from app.ssot import ClaimDocumentInput
 from tests.test_golden_rules import amounts, near, run
 
 THREE_DAYS = [0, 1, 2]  # Sun–Tue
@@ -98,7 +103,26 @@ def test_fired_after_eleven_months_recreation_by_default():
     s = run(**NEAR, term="fired")
     rc = s.rights_results.recreation
     assert rc.entitled and rc.near_year_presumption
-    assert rc.years[0].partial_fraction == D(11) / D(12)
+    # a whole first year, not 11/12 (user, 25.12.2026)
+    y = rc.years[0]
+    assert not y.is_partial and y.partial_fraction is None and rc.grand_total_days == 5 * y.avg_scope
+    assert y.year_end == date(2024, 11, 30) and near(rc.grand_total_value, 5 * 418)
+
+
+def test_fired_after_eleven_months_with_notice_in_kind_is_partial():
+    s = run_full_pipeline(replace(run(**NEAR, term="fired").input, claim_document=ClaimDocumentInput(no_prior_notice=False))).ssot
+    assert s.rights_results.recreation.years[0].partial_fraction == D(11) / D(12)
+
+
+@pytest.mark.parametrize("industry", ["cleaning", "agriculture"])
+def test_no_waiting_period_keeps_the_partial_year(industry):
+    assert run(**NEAR, term="fired", industry=industry).rights_results.recreation.years[0].is_partial
+
+
+def test_a_later_partial_year_is_not_completed():
+    s = run(**{**NEAR, "end": date(2025, 11, 30), "filing": date(2026, 6, 1)}, term="fired")
+    years = s.rights_results.recreation.years
+    assert [y.is_partial for y in years] == [False, True] and years[1].partial_fraction == D(11) / D(12)
 
 
 def test_near_year_recreation_toggle_off():

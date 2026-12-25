@@ -142,7 +142,7 @@ entitled_days = floor(weighted_base_days × partial_fraction)     // "חלק ש�
 ```
 A full calendar year with fewer than 200 work days (e.g. 3 days a week) is now proportional too, and a calendar year wholly inside a break (0 work days) gives 0 days. `actual_work_days` = pattern work days in the year (a holiday that removed a pattern day counts). The results show "X ימי עבודה (מלוא החופשה מ-Y ימים)", Y = the year's threshold.
 
-**§Five-Day Week** (user decision 22.12.2026, after Nevo: עס"ק (ארצי) 68-09 אלביט; ע"ע (ארצי) 44382-04-13 מנצור, obiter): 200 and 240 were set for a six-day week. In a week of exactly five work days they are reduced by a sixth: 166⅔ and 200. A week of four days or fewer keeps 200 / 240 (the rulings differ; user: "רק ל-5 ימים"), and so does a six-day week.
+**§Five-Day Week** (user decision 22.12.2026, after Nevo: ע"ע (ארצי) 44382-04-13 מנצור §21(ו), obiter): 200 and 240 were set for a six-day week. In a week of exactly five work days they are reduced by a sixth: 166⅔ and 200. A week of four days or fewer keeps 200 / 240 (the rulings differ; user: "רק ל-5 ימים"), and so does a six-day week.
 ```
 five_day_share(Y) = the share of Y's weeks inside employment with exactly 5 work days (0–1)
 full_year_threshold(Y) = (200 or 240) × (6 − five_day_share) / 6       // never rounded; display: 166.67

@@ -3,7 +3,6 @@
 from .layout import (
     FMT_INT, FMT_MONEY, FMT_MONTH, FMT_NUM2, Col, Ctx, RightSheet, claim_formula, lim_col, month_bounds,
 )
-from .legal_text import name
 
 KIND = {"second_shift": "שנייה", "night_shift": "לילה"}
 
@@ -13,18 +12,13 @@ def sheet_shift_supplement(wb, ctx: Ctx) -> RightSheet | None:
     if not ar or not ar.get("entitled") or not ar.get("grand_total"):
         return None
     rows = sorted(ar["monthly_breakdown"], key=lambda x: (tuple(x["month"]), x["basis"]))
-    night = any(m["basis"] == "night_shift" and ctx.frac(*month_bounds(m["month"])) > 0 for m in rows)
     rs = RightSheet(wb, "תוספת משמרות", "תוספת משמרות לפי צו ההרחבה", ctx)
     method = ["לכל חודש: שעות התוספת × השכר לשעה.",
               "שעות התוספת במשמרת של 8 שעות עבודה ומעלה: שעות המשמרת × 22.5% (משמרת שנייה) או 42.5% (משמרת לילה); "
               "שעה נוספת נספרת לפי 125% או 150%. "
               "במשמרת קצרה יותר, מ-7.5 שעות בשנייה ומ-6.5 שעות בלילה: תוספת קבועה של שעה ו-40 דקות או שעתיים ו-45 דקות."]
     if (ctx.s["rights_results"].get("overtime") or {}).get("total_claim"):
-        method.append("גמול השעות הנוספות מחושב בגיליון נפרד לפי השכר ללא תוספת המשמרות, ולכן אין כפל. "
-                      f"תוספת המשמרות היא חלק מהשכר הרגיל: {name('case.lempel')}, סעיפים 23–24.")
-    if night:
-        method.append("משמרת לילה: לפחות שעתיים בין 22:00 ל-06:00, והתוספת על כל שעות המשמרת: "
-                      f"{name('case.sadaka')}, סעיף 14.")
+        method.append("גמול השעות הנוספות מחושב בגיליון נפרד, לפי השכר ללא תוספת המשמרות, ואין כפל.")
     rs.header(method, ctx.lim_line("general"))
     rs.table([Col("month", "חודש", 14, FMT_MONTH), Col("kind", "משמרת", 10), Col("shifts", "מספר משמרות", 10, FMT_INT),
               Col("hours", "שעות עבודה", 11, FMT_NUM2), Col("base", "שעות תוספת", 11, FMT_NUM2),
