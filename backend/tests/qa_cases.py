@@ -505,6 +505,19 @@ REGRESSION_CASES: list[dict] = [
        "employment_periods": [{"id": "ep0", "start": a, "end": b}, {"id": "ep1", "start": c, "end": d}]}
       for a, b, c, d in (("2021-01-01", "2022-12-31", "2023-09-01", "2024-08-10"),
                          ("2022-01-01", "2022-05-31", "2023-02-01", "2023-08-15"))),
+    # 25.12.2026: fired near a year without notice in kind = a whole first year of recreation.
+    # Neighbours: notice in kind, the toggle off, part time, a change of the day value, an industry
+    # with no waiting period, a resignation, limitation
+    *({**_period_case("2023-03-01", "2024-02-20", wage=8000, wage_type="monthly", name=f"first year of recreation: {name}"), **more}
+      for name, more in (
+          ("whole", {}), ("notice in kind", {"claim_document": {"no_prior_notice": False}}),
+          ("off", {"right_specific_inputs": {"near_year_dismissal": {"recreation": False}}}),
+          ("cleaning", {"industry": "cleaning"}), ("agriculture", {"industry": "agriculture"}),
+          ("resigned", {"termination_reason": "resigned"}), ("limitation", {"filing_date": "2030-09-15"}))),
+    _period_case("2023-03-01", "2024-02-20", wage=50, wage_type="hourly", name="first year of recreation: part time",
+                 work_patterns=[{"id": "wp0", "start": "2023-03-01", "end": "2024-02-20", "pattern_type": "weekly_simple",
+                                 "work_days": [0, 1, 2], "default_breaks": [],
+                                 "default_shifts": [{"start_time": "08:00:00", "end_time": "16:24:00"}]}]),
     # 22.12.2026: monthly lodging that ends or starts in the middle of a week
     *({**_period_case("2024-01-01", "2024-04-30", industry="construction", wage=60, wage_type="hourly",
                       name=f"monthly lodging {start} to {end}"),
