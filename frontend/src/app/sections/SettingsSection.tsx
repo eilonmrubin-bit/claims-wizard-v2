@@ -1,4 +1,4 @@
-import { Select, Row, Col, Switch, Radio } from 'antd';
+import { InputNumber, Select, Row, Col, Switch, Radio } from 'antd';
 import Field from '../../components/Field';
 import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
@@ -97,6 +97,27 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
               <HelpLabel text="אחראי ניקיון" help={fieldHelp.cleaningSupervisor} />
             </label>
           )}
+          {formData.industry === 'construction' && (
+            <label className="rights-toggle" style={{ marginBottom: 12 }}>
+              <Switch
+                checked={!!formData.is_renovation_worker}
+                onChange={(checked) => updateField('is_renovation_worker', checked)}
+              />
+              <HelpLabel text="עובד שיפוצים" help={fieldHelp.renovationWorker} />
+            </label>
+          )}
+          {formData.industry === 'construction' && formData.is_renovation_worker && (
+            <Field label={<HelpLabel text="ימים בשבוע עם ארוחה מהנתבעת" help={fieldHelp.employerMealDays} />}>
+              <InputNumber
+                value={formData.employer_meal_days ?? null}
+                onChange={(v) => updateField('employer_meal_days', v)}
+                min={0}
+                max={7}
+                precision={0}
+                style={{ width: '100%' }}
+              />
+            </Field>
+          )}
           {(formData.industry === 'wood' || formData.industry === 'wood_large') && (
             <Field label={<HelpLabel text="גודל המעסיק" help={fieldHelp.woodEmployerSize} />}>
               <Radio.Group
@@ -129,7 +150,7 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
           >
             <DateInput
               value={formData.filing_date || ''}
-              onChange={(v) => updateField('filing_date', v || undefined)}
+              onChange={(v) => updateField('filing_date', v || null)}
               style={{ width: '100%' }}
             />
           </Field>
@@ -139,7 +160,8 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
         <Col span={6}>
           <Field label={<HelpLabel text="סיבת סיום העסקה" help={fieldHelp.terminationReason} />} required>
             <Select
-              value={formData.termination_reason}
+              value={formData.termination_reason ?? undefined}
+              placeholder="יש לבחור"
               onChange={(v: TerminationReason) => updateField('termination_reason', v)}
               style={{ width: '100%' }}
             >

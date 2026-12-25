@@ -18,7 +18,7 @@ new-industries/sources.
 All four are monthly claims: one value per calendar month, general limitation (7 years) per month,
 boundary month split by employed days (limitation/SKILL.md). No rounding in intermediate steps.
 Each is its own right with a toggle `right_toggles.<id>.enabled` (default true where the industry
-has it). None of them enters the base of another right (pension, severance, vacation, holidays).
+has it). The family allowance (and the seniority bonus) is part of the regular wage of overtime, severance and pension (user decision 25.12.2026, seniority-bonus/SKILL.md §In the base of other rights). The annual grant and the meal money enter no base, and nothing enters vacation or holidays.
 
 ## Shared inputs
 
@@ -49,6 +49,8 @@ is_monthly(M)    = the month's salary tier is monthly
 ## 3. דמי כלכלה — `meal_money` (agriculture, gardening; §37 + appendix B)
 
 `4.00 ₪ × work_days(M)`.
+
+Construction has no דמי כלכלה: a renovation worker's אש"ל per work day is a separate right, `daily_meals` (meal-allowance/SKILL.md §14).
 
 ## 4. תוספת משפחה — `family_allowance` (agriculture, gardening; §29 + appendix B; reusable)
 
@@ -95,5 +97,5 @@ the order's section, a calculation line per year (only the non-barred part), las
 
 1. Do not index the agriculture amounts (user: nominal).
 2. Do not count prior industry seniority — employer seniority only.
-3. Do not add these components to the base of pension, severance, vacation or holiday pay.
+3. Do not add the annual grant or the meal money to the base of another right, and do not add any of these components to vacation or holiday pay. The family allowance does enter overtime, severance and pension.
 4. Do not compute wood's seniority bonus.

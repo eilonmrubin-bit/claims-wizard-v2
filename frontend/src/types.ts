@@ -253,6 +253,13 @@ export interface ClaimDocumentInput {
   payslips?: 'received' | 'none' | 'fictitious';
   /** Where the plaintiff slept. home = lodging periods not used; only sites reduces travel; own_apartment = no meal allowance. Unset + lodging periods = as sites (saved clients) */
   lodging_place?: 'home' | 'sites' | 'employer_apartment' | 'own_apartment';
+  /** Construction, who demanded the lodging (meal-allowance SKILL §3.2). Unset = not stated */
+  lodging_demand?: 'employer' | 'no_way_home' | 'own_choice';
+  lodging_demand_details?: string;
+  /** The employer drove the worker home every day. Unset = not stated */
+  employer_transport?: boolean;
+  /** Claim אש"ל although one of the three circumstances is missing */
+  lodging_claim_anyway?: boolean;
   /** Round-trip cost of a trip home, ₪ */
   home_travel_cost?: number;
   /** No notice to the employee and no contract → notice-law damages in the claim */
@@ -305,7 +312,11 @@ export interface SSOTInput {
   /** Certified construction foreman (training fund, construction only) */
   is_construction_foreman?: boolean;
   is_cleaning_supervisor?: boolean;
-  filing_date?: string;
+  /** Construction: renovation work at an employer whose main business is renovation (order 2015 §6(ו)-(ז)) */
+  is_renovation_worker?: boolean;
+  /** Renovation worker: work days a week with a meal from the employer (0-7). Unset = not stated */
+  employer_meal_days?: number | null;
+  filing_date?: string | null;
   /** Worked on holidays that fell on pattern work days (default false since 12.12.2026) */
   worked_on_holidays?: boolean;
   /** The holidays he worked, one by one (user, 24.12.2026). Missing = all or none, by worked_on_holidays */
@@ -314,7 +325,7 @@ export interface SSOTInput {
   worked_holiday_exceptions?: HolidayWorkException[];
   /** Work on a holiday eve: as on the eve of the rest day (default), as the pattern, or not worked */
   holiday_eve_work?: HolidayEveWork;
-  termination_reason?: TerminationReason;
+  termination_reason?: TerminationReason | null;
   seniority_input: SeniorityInput;
   right_toggles: Record<string, Record<string, boolean>>;
   deductions_input: Record<string, string>;

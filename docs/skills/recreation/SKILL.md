@@ -55,7 +55,7 @@ Decided by the user (08.12.2026). Each industry has two switches, so a future in
 - Output: `recreation.seniority_basis`.
 
 ### Agriculture / gardening: temporary worker (order 2001 §32(ד), user decision 17.12.2026)
-Settings `temp_months: 6`, `temp_pay_rate: 0.03`. The first 6 months are temporary work: instead of recreation days the worker gets **3% of the regular monthly wage** (full-time monthly salary × job scope, like the holidays' 2% temporary pay) for every month that starts before `employment_start + 6 months`. From month 7 the worker is permanent with **no waiting year**: the first employment year loses its first 6 months (whole months − 6, partial year starting at month 7; nothing if ≤ 6 months). Output: `RecreationResult.temp_months_end`, `temp_pay_months` [{month, monthly_wage, rate, amount}], `temp_pay_total` (inside `grand_total_value`). Limitation: monthly, like the holidays' temporary pay.
+Settings `temp_months: 6`, `temp_pay_rate: 0.03`. The first 6 months are temporary work: instead of recreation days the worker gets **3% of the regular monthly wage** (full-time monthly salary × job scope, like the holidays' 2% temporary pay) for every month that starts before `employment_start + 6 months`, also in an employment of less than a month (user decision 25.12.2026). From month 7 the worker is permanent with **no waiting year**: the first employment year loses its first 6 months (whole months − 6, partial year starting at month 7; nothing if ≤ 6 months). Output: `RecreationResult.temp_months_end`, `temp_pay_months` [{month, monthly_wage, rate, amount}], `temp_pay_total` (inside `grand_total_value`). Limitation: monthly, like the holidays' temporary pay.
 
 ### Fired after 11 months (user decision 17.12.2026, per-case toggle)
 When `termination_reason = fired` and the employment lasted 11 months or more but less than a year, the waiting year of the last continuous employment is waived (Severance Pay Law §3 presumption; ע"ע 122/03 וקסמן allowed recreation where the dismissal prevented completing the year; regional rulings differ). Toggle `right_specific_inputs.near_year_dismissal.recreation` (default **true**; UI switch "הבראה לשנה הראשונה", shown only in that situation). The year is a partial year by whole months (no notice month is added: notice does not extend employment). Measured on the last continuous employment only (an earlier employment before a break of more than 6 months does not count, a shorter break counts for nothing): employed days ÷ 30 ≥ 11, and fewer days than the whole calendar year that starts on its first day, so there is no gap between this rule and a complete year (`utils/employment_breaks.is_near_year`, and the same rule in `conditionFields.ts`). Output: `RecreationResult.near_year_presumption`. Case law only in the Excel's collapsed explanation rows, never in the claim.
@@ -127,7 +127,7 @@ If `industry` not found in the table → fall back to `general`.
 For each employment year Y:
 - Compute `avg_scope_year_Y` = weighted average of `job_scope_pct` across all `period_month_records` that fall within year Y.
 - If year Y spans multiple employment periods (gap case) → compute scope only over days where actually employed.
-- **Only whole months count** (user decision 10.12.2026): a month in which the worker was not employed every day (first/last partial month, a month cut by a break) has a diluted month scope and is left out of the average. If the year has no whole month, all months with employment are used.
+- **Only whole months count** (user decision 10.12.2026): a month in which the worker was not employed every day (first/last partial month, a month cut by a break) has a diluted month scope and is left out of the average. If the year has no whole month, its months with employment are used, each month's scope ÷ the part of the month in which the worker was employed, up to 100% (user decision 25.12.2026: always by the actual scope of work; never a full scope by default, and never the diluted one).
 
 Source: `SSOT.aggregated_results.period_month_records[].job_scope_pct`
 
@@ -166,6 +166,19 @@ grand_total_value = Σ year_value     # sum of all employment years
 ```
 
 Round to 2 decimal places only in final display.
+
+---
+
+## Payment Date (limitation, user decision 25.12.2026)
+
+Each year's `payment_due` = the last day its recreation was to be paid on. Limitation (limitation/SKILL.md §Filtering Results) goes by it alone: due inside the window, the year is claimed whole; due before it, the year is time-barred. Source: ע"ע 36041-10-21 דינמיקה נ' מסודה, paras 14–18 (the year 9.2010–8.2011, due in the summer of 2011, claimed whole in a claim of May 2018).
+
+1. The end of the payment season that **began inside the work year**. Season: `recreation_config.payment_months`, June–September by default (construction §40: with the wages of July–September, the same end); halls §45: August. Every full year holds exactly one.
+2. The year that completes the waiting period: not before its last day.
+3. The last year of an employment: not after the employment's last day; a year with no season in it, its last day.
+4. Cleaning, a worker paid by the hour at the end of the year (`hourly_paid_monthly`, order §11(ה)): `payment_due = null`, paid with every wage, so the months go one by one. A monthly or daily cleaning worker: rules 1–3.
+
+Which summer belongs to a work year that starts in the middle of a calendar year is not decided in general by the ruling; rule 1 (the summer inside the year) is the reading of its facts.
 
 ---
 
@@ -277,6 +290,7 @@ recreation: {
                                          // day_value_effective_date = the date the value took effect in recreation_day_value.csv  // ערכי יום בשנה, משוקללים לפי ימים
     entitled_days: decimal               // base_days × partial_fraction × avg_scope
     entitled_value: decimal              // Σ entitled_days × segment weight × segment day_value
+    payment_due: date?                   // §Payment Date. null = paid by the month
   }>
 
   grand_total_days: decimal              // סה"כ ימים (לא מעוגל)

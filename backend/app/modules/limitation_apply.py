@@ -37,6 +37,7 @@ from .limitation import (
     compute_effective_window,
     compute_limitation_window,
     compute_month_fractions,
+    wage_claim_start,
 )
 from .limitation_scope import Scope, filter_monthly_right
 from .limitation_yearly import limit_holidays, limit_recreation, limit_vacation
@@ -117,6 +118,7 @@ def apply_limitation(inp, te, eps, pmrs, rights_results, filing_date: date,
         type_name=general_window.type_name,
         base_window_start=general_window.base_window_start,
         effective_window_start=general_window.effective_window_start,
+        claim_start=wage_claim_start(general_window.effective_window_start),
         freeze_periods_applied=[
             FreezePeriodApplied(
                 name=fp.name,
@@ -156,6 +158,7 @@ def apply_limitation(inp, te, eps, pmrs, rights_results, filing_date: date,
         type_name=vacation_window.type_name,
         base_window_start=vacation_window.base_window_start,
         effective_window_start=vacation_window.effective_window_start,
+        claim_start=vacation_window.effective_window_start,
         freeze_periods_applied=[
             FreezePeriodApplied(
                 name=fp.name,
@@ -234,7 +237,7 @@ def apply_limitation(inp, te, eps, pmrs, rights_results, filing_date: date,
             scope, rr.training_fund.claim_before_deductions, rr.training_fund.monthly_breakdown)
 
     for right_id in ("salary_completion", "seniority_bonus", "annual_grant", "meal_money", "family_allowance",
-                     "unlawful_deductions"):
+                     "daily_meals", "unlawful_deductions"):
         right = getattr(rr, right_id)
         if right and right.entitled:
             per_right_results[right_id] = filter_monthly_right(scope, right.grand_total, right.monthly_breakdown)
@@ -328,8 +331,8 @@ def apply_limitation(inp, te, eps, pmrs, rights_results, filing_date: date,
                         | {(int(m[0]), int(m[1])) for m in data_months or []})
         lr.month_fractions = {
             w.type_id: [MonthFraction(month=m, fraction=f) for m, f in compute_month_fractions(
-                months, w.effective_window_start, filing_date, employed_ranges)]
-            for w in lr.windows if w.effective_window_start
+                months, w.claim_start, filing_date, employed_ranges)]
+            for w in lr.windows if w.claim_start
         }
     delay = compute_wage_delay(
         filing_date,

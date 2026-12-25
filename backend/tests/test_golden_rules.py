@@ -13,6 +13,7 @@ import pytest
 
 from app.pipeline import run_full_pipeline
 from app.ssot import (
+    ClaimDocumentInput,
     HolidayEveWork,
     SSOTInput, PersonalDetails, EmploymentPeriod, WorkPattern, SalaryTier, TimeRange,
     DayShifts, SalaryType, NetOrGross, RestDay, District, SeniorityInput, SeniorityMethod,
@@ -70,6 +71,7 @@ def run(start=None, end=None, days=SUN_THU, shift=FULL, amount=50, stype="hourly
         is_construction_foreman=foreman, is_cleaning_supervisor=cleaning_supervisor,
         training_fund_tiers=tf_tiers or [],
         travel_distance_km=D(str(km)) if km is not None else None, lodging_input=lodging,
+        claim_document=ClaimDocumentInput(lodging_demand="employer") if lodging else ClaimDocumentInput(),
         seniority_input=SeniorityInput(method=SeniorityMethod.PRIOR_PLUS_PATTERN, prior_months=prior),
         right_toggles=toggles or {}, deductions_input={k: D(str(v)) for k, v in (ded or {}).items()},
         right_specific_inputs=rsi or {},
@@ -268,15 +270,16 @@ class TestEightYearsSixDayWeek:
         # §8 rows 5,6,6,7,7,7,7,7; 378 until 06.2023, 418 from 07.2023 (2023 split 181/184 days)
         y2023 = D(7) * (D(181) * 378 + D(184) * 418) / D(365)
         full = D(5 * 378 + 6 * 378 * 2 + 7 * 378 * 3) + y2023 + D(7 * 418)
-        claim = D(6 * 378) * D(54) / D(365) + D(6 * 378 + 7 * 378 * 3) + y2023 + D(7 * 418)
+        # 2018 was due by 30.09.2018, before the window (08.11.2018): time-barred as a whole
+        claim = D(6 * 378 + 7 * 378 * 3) + y2023 + D(7 * 418)
         f, c = amounts(ssot)["recreation"]
         assert near(f, full) and near(c, claim)
 
     def test_pension(self, ssot):
-        # §11: 9,100 × 6.5% = 591.50 × 96 months = 56,784; claim: Nov 2018 23/30 + 73 months
+        # §11: 9,100 × 6.5% = 591.50 × 96 months = 56,784; claim: from Nov 2018, whole (due at its end) = 74 months
         f, c = amounts(ssot)["pension"]
         assert near(f, 56784)
-        assert near(c, D("591.5") * (73 + D(23) / D(30)))
+        assert near(c, D("591.5") * 74)
 
     def test_severance_fired_no_limitation(self, ssot):
         # §10: 9,100 × 8.333% × 96 = 72,797.09, no limitation when fired
@@ -324,17 +327,24 @@ class TestSeverance:
         assert near(r["severance"].full_amount, 21600) and near(r["severance"].after_deductions, 16600)
 
     def test_resigned_limitation(self):
-        # filed 01.01.2030 → window from 02.07.2022: 600 × (29 + 30/31) = 17,980.65
+        # filed 01.01.2030 → window from 02.07.2022: July 2022, due at its end, is whole. 600 × 30
         s = run(term="resigned", **dict(SEV, filing=date(2030, 1, 1)))
-        assert near(amounts(s)["severance"][1], "17980.65")
+        assert near(amounts(s)["severance"][1], 18000)
 
-    def test_variable_salary_average_last_12_months(self):
+    def test_wage_rose_in_the_last_year(self):
         sal = [(date(2023, 1, 1), date(2023, 12, 31), 8000, "monthly"),
                (date(2024, 1, 1), date(2024, 6, 30), 9000, "monthly"),
                (date(2024, 7, 1), date(2024, 12, 31), 12000, "monthly")]
         s = run(date(2023, 1, 1), date(2024, 12, 31), salaries=sal, filing=date(2025, 1, 1), term="fired")
-        # last salary = (6 × 9,000 + 6 × 12,000) / 12 = 10,500 × 8.333% × 24 = 20,999.16
-        assert near(amounts(s)["severance"][0], "20999.16")
+        # the last wage for the whole employment (user, 25.12.2026): 12,000 × 8.333% × 24 = 23,999.04
+        assert near(amounts(s)["severance"][0], "23999.04")
+
+    def test_wage_reduced_in_the_last_year(self):
+        sal = [(date(2023, 1, 1), date(2024, 6, 30), 12000, "monthly"),
+               (date(2024, 7, 1), date(2024, 12, 31), 9000, "monthly")]
+        s = run(date(2023, 1, 1), date(2024, 12, 31), salaries=sal, filing=date(2025, 1, 1), term="fired")
+        # reg 8: the 18 months before the reduction by 12,000, the last 6 by 9,000
+        assert near(amounts(s)["severance"][0], (18 * D(12000) + 6 * D(9000)) * D("0.08333"))
 
     def test_end_mid_month(self):
         # ends 15.12.2024: 23 months + 15/31 × 833.30 = 19,569.11
@@ -752,14 +762,14 @@ def test_break_in_employment_is_unpaid_leave():
     assert len(rec) == 2 and near(rec[0], year1) and near(rec[1], D("1254"))
 
 
-def test_choice_day_in_year_cut_by_limitation_is_proportional():
+def test_choice_day_in_year_cut_by_limitation_is_whole():
     """Construction, 2017–2024, Sun–Thu 8.4 h × 50 (daily 420), filed 10.05.2026 → window from
     08.11.2018. 53 holidays + 8 choice days in full; claimable: 39 holidays + choice days of
-    2019–2024 + 2018's choice day × 54/365 (user decision 09.12.2026)."""
+    2018–2024: it could be taken until the end of 2018 (user decision 25.12.2026)."""
     s = run(date(2017, 1, 1), date(2024, 12, 31), filing=date(2026, 5, 10), industry="construction")
     f, c = amounts(s)["holidays"]
     assert near(f, (53 + 8) * 420)
-    assert near(c, (39 + 6 + D(54) / D(365)) * 420)
+    assert near(c, (39 + 7) * 420)
 
 
 # =============================================================================
@@ -1021,6 +1031,7 @@ def test_api_lodging_nights_are_per_cycle_block():
                            "type": "hourly", "net_or_gross": "gross"}],
             work_patterns=[wp], industry="construction", filing_date="2025-01-01", travel_distance_km=0,
             right_toggles={"meal_allowance": {"enabled": True}, "travel": {"enabled": True}},
+            claim_document={"lodging_demand": "employer"},
             lodging_input={"periods": [{"id": "lp1", "start": "2023-01-01", "end": "2023-12-31",
                                         "snap_to": None, "snap_ref_id": None, "pattern_type": "weekly",
                                         "cycle_weeks": cycle_weeks,
@@ -1038,15 +1049,16 @@ def test_api_lodging_nights_are_per_cycle_block():
 # Fixes approved by the user 10.12.2026 (1,000-case verification, findings S1, S3, T1)
 # =============================================================================
 
-def test_section_14_holds_never_negative():
-    # Last salary (6,000) lower than the salaries contributions were based on:
-    # full 6,000 × 8.333% × 24 = 11,999.52 < required (12,000 + 6,000) × 12 × 6% = 12,960 → claim 0
+def test_section_14_holds_after_a_reduction():
+    # The wage fell from 12,000 to 6,000 (reg 8, user 25.12.2026: 2023 by 12,000, 2024 by 6,000):
+    # full (12,000 + 6,000) × 12 × 8.333% = 17,999.28, less the required contributions, 2023 up to the
+    # average wage: (11,870 + 6,000) × 12 × 6% = 12,866.40 → 5,132.88
     sal = [(date(2023, 1, 1), date(2023, 12, 31), 12000, "monthly"),
            (date(2024, 1, 1), date(2024, 12, 31), 6000, "monthly")]
     s = run(date(2023, 1, 1), date(2024, 12, 31), salaries=sal, filing=date(2025, 1, 1), term="fired",
             ded={"severance": 20000})
     assert s.rights_results.severance.path.value == "section_14_holds"
-    assert amounts(s)["severance"] == (D(0), D(0))
+    assert near(amounts(s)["severance"][1], "5132.88")
 
 
 def test_cleaning_resigned_limitation_keeps_additions():
@@ -1067,10 +1079,9 @@ def test_construction_far_rate_only_from_feb_2016():
     assert near(rates[(2016, 1)], "26.40") and near(rates[(2016, 2)], "33.90")
 
 
-def test_limitation_split_by_employed_days_only():
-    # User decision 10.12.2026: a month/year cut by the window is split by employed days only.
-    # January 2026: worked 1–10 and 25–31 (17 days); the window starts mid-January,
-    # so only the 7 days from the 25th are inside it → 7/17 of January (not a calendar share).
+def test_the_month_at_the_window_start_is_claimed_whole_also_with_a_break():
+    # User decision 25.12.2026 (by the payment date, ע"ע 49974-09-12): January 2026, worked 1–10 and
+    # 25–31, was due at its end, inside the window that starts mid-January → claimed whole.
     eps = [(date(2026, 1, 1), date(2026, 1, 10)), (date(2026, 1, 25), date(2026, 3, 31))]
     pats = [(s, e, SUN_THU, [FULL], []) for s, e in eps]
     sal = [(s, e, 10000, "monthly") for s, e in eps]
@@ -1079,7 +1090,7 @@ def test_limitation_split_by_employed_days_only():
     assert date(2026, 1, 11) <= ws <= date(2026, 1, 24)
     jan = sum(m.month_value for m in s.rights_results.pension.months if m.month == (2026, 1))
     rest = sum(m.month_value for m in s.rights_results.pension.months if m.month != (2026, 1))
-    assert near(amounts(s)["pension"][1], rest + jan * D(7) / D(17))
+    assert near(amounts(s)["pension"][1], rest + jan) and jan > 0
 
 
 def test_filter_period_by_window_employed_days():

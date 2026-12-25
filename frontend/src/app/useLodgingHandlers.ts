@@ -1,5 +1,6 @@
 import { message } from 'antd';
 import { generateId } from './helpers';
+import { mostWorkDays } from './lodgingDays';
 import type { DefaultSpan, UpdateField } from './types';
 import type { SSOTInput, LodgingPeriod, LodgingPatternType, VisitGroup } from '../types';
 
@@ -151,7 +152,8 @@ export function useLodgingHandlers({ formData, updateField, getDefaultSpan }: {
   };
 
   // Helper to compute work_days_per_unit for lodging validation
-  // Returns the minimum work days from overlapping work patterns
+  // Returns the minimum work days from overlapping work patterns (a cyclic one: the fullest
+  // cycle_weeks weeks in a row of its cycle)
   // When cycle_weeks > 1, multiplies by cycle_weeks to get days per cycle
   const getWorkDaysPerUnit = (period: LodgingPeriod, patternType: LodgingPatternType): number => {
     if (patternType === 'none') return 0;
@@ -168,13 +170,12 @@ export function useLodgingHandlers({ formData, updateField, getDefaultSpan }: {
       return wpStart <= periodEnd && wpEnd >= periodStart;
     });
 
-    // Get minimum work days from overlapping patterns (none: 5 days a week)
-    const workDaysPerWeek = overlappingPatterns.length ? overlappingPatterns.map(wp => wp.work_days?.length || 5) : [5];
-    const minWorkDaysPerWeek = Math.min(...workDaysPerWeek);
-
     if (patternType === 'weekly') {
-      return minWorkDaysPerWeek * cw;
+      return overlappingPatterns.length ? Math.min(...overlappingPatterns.map((wp) => mostWorkDays(wp, cw))) : 5 * cw;
     } else {
+      // Get minimum work days from overlapping patterns (none: 5 days a week)
+      const workDaysPerWeek = overlappingPatterns.length ? overlappingPatterns.map((wp) => mostWorkDays(wp, 1)) : [5];
+      const minWorkDaysPerWeek = Math.min(...workDaysPerWeek);
       // Outside construction the nights only decide the travel days: up to the most work days a
       // month can have (5 a week = 23, 6 = 27), so that a worker who went home once a month gets
       // two travel days in the long months as well (travel/SKILL.md Step 2)

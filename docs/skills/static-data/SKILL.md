@@ -265,7 +265,7 @@ def get_minimum_wage(month: tuple[int, int]) -> MinimumWage:
 
 ## 3א. construction_tariff — שכר תעריפי בבנייה
 
-`backend/data/construction_tariff.csv`: `effective_date,scheme,role,grade,monthly`. סכמה, ערכים ומקורות: סקיל construction-tariff.
+`backend/data/construction_tariff.csv`: `effective_date,scheme,role,grade,monthly` (role: worker / foreman / renovation). `settings.json` → `daily_meals_config`: אש"ל ליום עבודה לעובד שיפוצים (meal-allowance §14). סכמה, ערכים ומקורות: סקיל construction-tariff.
 
 ## 3ב. cleaning_minimum_wage — שכר מינימום ענפי בניקיון
 
@@ -455,7 +455,14 @@ backend/settings.json
     "threshold_eve_rest": 7.0,
     "threshold_night": 7.0,
     "tier1_max_hours": 2,
-    "industry_overrides": { "halls": { "threshold_night": 6 } },
+    "industry_overrides": {
+      "halls": { "threshold_night": 6 },
+      "wood": { "threshold_5day": 8 },
+      "wood_large": { "threshold_5day": 8 },
+      "agriculture": { "rest_regular_rate": 1.75, "friday_5day_rate": 1.5 },
+      "gardening": { "rest_regular_rate": 1.75, "friday_5day_rate": 1.5 },
+      "metal_large": { "threshold_5day": 8, "rest_regular_rate": 2 }
+    },
     "youth": { "weekly_cap": 40, "threshold_5day": 8, "threshold_6day": 8, "threshold_eve_rest": 7, "threshold_night": 8 }
   },
   "full_time_hours_base": 182,
@@ -493,6 +500,7 @@ backend/settings.json
       "salary_completion": "general",
       "travel": "general",
       "meal_allowance": "general",
+      "daily_meals": "general",
       "seniority_bonus": "general",
       "annual_grant": "general",
       "meal_money": "general",
@@ -514,7 +522,7 @@ backend/settings.json
 | `threshold_eve_rest` | decimal | 7.0 | סף ערב מנוחה |
 | `threshold_night` | decimal | 7.0 | סף משמרת לילה |
 | `tier1_max_hours` | decimal | 2 | שעות מקסימום ב-Tier 1 |
-| `industry_overrides` | object | — | סף שצו ענפי משנה |
+| `industry_overrides` | object | — | סף או שיעור שצו ענפי משנה: כל שדה של ot_config, וגם `rest_regular_rate` (שעה רגילה במנוחה ובחג) ו-`friday_5day_rate` (יום שישי במקום עבודה של 5 ימים). overtime-calculation, §Industry Overrides |
 | `youth` | object | — | הספים עד גיל 18 (overtime-calculation, §Under 18) |
 
 #### full_time_hours_base
@@ -560,6 +568,8 @@ Map<right_id, limitation_type_id>
 |-----|------|-------|
 | `name` | string | שם הענף בעברית |
 | `waiting_period` | bool | האם יש שנת המתנה (ניקיון: false) |
+| `payment_months` | [int, int] | החודשים שבהם משתלמת ההבראה, לצורך ההתיישנות (ברירת מחדל: יוני עד ספטמבר; אולמות: אוגוסט) |
+| `hourly_paid_monthly` | bool | לעובד בשכר שעתי ההבראה משתלמת מדי חודש (ניקיון, סעיף 11(ה) לצו) |
 | `seniority_basis` | string | `industry` = ותק ענפי קודם נספר (בניין); `employer` = רק ותק אצל המעסיק |
 
 ### כללים

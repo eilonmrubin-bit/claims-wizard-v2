@@ -43,12 +43,18 @@ def _mean(values: list[Decimal]) -> Decimal:
 
 
 def years_of(items: list, month_of, value_of, window_start: date | None, partial: dict | None = None,
-             averages: dict | None = None, counts: dict | None = None) -> list[ScreenYear]:
+             averages: dict | None = None, counts: dict | None = None,
+             fractions: dict | None = None) -> list[ScreenYear]:
     """Year rows of `items` (each with a month): the sum of value_of, the part claimed, the means of
-    `averages` (name → getter) and the counts of `counts` (name → predicate)."""
+    `averages` (name → getter) and the counts of `counts` (name → predicate). `partial` = the claimed
+    amount of each cut month, all its rows together (a month with two wages has two rows); a month of
+    the window's start that is not there is wholly in or wholly out, as `fractions` says."""
     by_year: dict[int, list] = {}
+    month_totals: dict[tuple, Decimal] = {}
     for it in items:
         by_year.setdefault(month_of(it)[0], []).append(it)
+        m = tuple(month_of(it))
+        month_totals[m] = month_totals.get(m, ZERO) + value_of(it)
     out = []
     for year in sorted(by_year):
         rows = by_year[year]
@@ -57,8 +63,12 @@ def years_of(items: list, month_of, value_of, window_start: date | None, partial
         def claimed(r, st):
             if st == "excluded":
                 return ZERO
-            if st == "partial" and partial is not None and tuple(month_of(r)) in partial:
-                return partial[tuple(month_of(r))]
+            m = tuple(month_of(r))
+            if st == "partial" and partial is not None:
+                if m in partial:
+                    whole = month_totals[m]
+                    return partial[m] if value_of(r) == whole else partial[m] * value_of(r) / whole
+                return value_of(r) * (fractions or {}).get(m, Decimal(1))
             return value_of(r)
 
         out.append(ScreenYear(
@@ -75,7 +85,18 @@ def _partial(lim: LimitationResults, rid: str) -> dict:
     return {tuple(pm.month): pm.claimable_amount for pm in (pr.partial_months or [])} if pr else {}
 
 
+def month_fractions(lim: LimitationResults) -> dict[tuple[int, int], Decimal]:
+    """Each month's part in the general claim period, as the limitation phase computed it."""
+    return {tuple(f.month): f.fraction for f in (lim.month_fractions or {}).get("general") or []}
+
+
 def _general_start(lim: LimitationResults) -> date | None:
+    w = next((w for w in lim.windows if w.type_id == "general"), None)
+    return (w.claim_start or w.effective_window_start) if w else None
+
+
+def _dated_start(lim: LimitationResults) -> date | None:
+    """The claim period's first day for what has its own date (a holiday)."""
     w = next((w for w in lim.windows if w.type_id == "general"), None)
     return w.effective_window_start if w else None
 
@@ -101,7 +122,8 @@ def contribution_screens(rr: RightsResults, lim: LimitationResults) -> dict[str,
     if rr.pension is not None and rr.pension.months:
         months = rr.pension.months
         years = years_of(months, lambda m: m.month, lambda m: m.month_value, ws, _partial(lim, "pension"),
-                         {"salary": lambda m: m.salary_monthly, "rate": lambda m: m.pension_rate})
+                         {"salary": lambda m: m.salary_monthly, "rate": lambda m: m.pension_rate},
+                         fractions=month_fractions(lim))
         rates = sorted({m.pension_rate for m in months if month_status(tuple(m.month), ws) != "excluded"})
         out["pension"] = RightScreen(years=years, rates=rates,
                                      expired_total=sum((y.total for y in years if y.status == "excluded"), ZERO))
@@ -110,7 +132,8 @@ def contribution_screens(rr: RightsResults, lim: LimitationResults) -> dict[str,
         months = tf.monthly_detail
         years = years_of(months, lambda m: m.month, lambda m: m.month_required, ws, _partial(lim, "training_fund"),
                          {"salary": lambda m: m.salary_base, "rate": tf_month_rate},
-                         {"eligible": lambda m: m.eligible_this_month, "split": lambda m: m.is_split_month})
+                         {"eligible": lambda m: m.eligible_this_month, "split": lambda m: m.is_split_month},
+                         month_fractions(lim))
         out["training_fund"] = RightScreen(
             years=years, expired_total=sum((y.total for y in years if y.status == "excluded"), ZERO),
             month_values={_ym(m.month): tf_month_rate(m) for m in months})
@@ -170,7 +193,7 @@ def yearly_screens(rr: RightsResults, lim: LimitationResults) -> dict[str, Right
                                     claimed=y.claimable_value if y.claimable_value is not None else y.entitled_value))
         out["recreation"] = RightScreen(years=years, expired_total=sum((y.total for y in years
                                                                        if y.status == "excluded"), ZERO))
-    hol = rr.holidays
+    hol, ws = rr.holidays, _dated_start(lim)
     if hol is not None and hol.per_year:
         years = []
         for y in hol.per_year:
@@ -196,7 +219,8 @@ def monthly_screens(rr: RightsResults, lim: LimitationResults) -> dict[str, Righ
     year rows (days, sum, claimed part) and whether the rate per day changed."""
     ws = _general_start(lim)
     out: dict[str, RightScreen] = {}
-    for rid in ("travel", "meal_allowance", "seniority_bonus", "annual_grant", "meal_money", "family_allowance"):
+    for rid in ("travel", "meal_allowance", "daily_meals", "seniority_bonus", "annual_grant", "meal_money",
+                "family_allowance"):
         res = getattr(rr, rid, None)
         months = getattr(res, "monthly_breakdown", None) or [] if res is not None else []
         if not months:
@@ -204,7 +228,8 @@ def monthly_screens(rr: RightsResults, lim: LimitationResults) -> dict[str, Righ
         screen = RightScreen(expired_total=sum((m.claim_amount for m in months
                                                 if month_status(tuple(m.month), ws) == "excluded"), ZERO))
         if rid == "travel":
-            screen.years = years_of(months, lambda m: m.month, lambda m: m.claim_amount, ws, _partial(lim, "travel"))
+            screen.years = years_of(months, lambda m: m.month, lambda m: m.claim_amount, ws, _partial(lim, "travel"),
+                                    fractions=month_fractions(lim))
             for y in screen.years:
                 y.counts["days"] = int(sum((Decimal(str(m.travel_days)) for m in months if m.month[0] == y.year), ZERO))
             screen.expired_total = sum((y.total for y in screen.years if y.status == "excluded"), ZERO)

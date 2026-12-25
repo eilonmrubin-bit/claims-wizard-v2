@@ -37,7 +37,8 @@ class MonthShare:
     def __post_init__(self) -> None:
         self._fr = {t: {tuple(x.month): x.fraction for x in rows}
                     for t, rows in (self.limitation.month_fractions or {}).items()}
-        self._ws = {w.type_id: w.effective_window_start for w in self.limitation.windows}
+        self._ws = {w.type_id: w.claim_start or w.effective_window_start for w in self.limitation.windows}
+        self._dated = next((w.effective_window_start for w in self.limitation.windows if w.type_id == "general"), None)
         self._employed = [(ep.start, ep.end) for ep in self.inp.employment_periods if ep.start and ep.end]
 
     def claimed(self, month, type_id: str = "general") -> Decimal:
@@ -63,6 +64,10 @@ class MonthShare:
             return self.claimed((start.year, start.month), type_id)
         return filter_period_by_window(start, end, ONE, self._ws.get(type_id), self.filing,
                                        self._employed).fraction
+
+    def dated(self, day: date) -> bool:
+        """A single day (a holiday) inside the general claim period, by its own date."""
+        return (self._dated is None or day >= self._dated) and (self.filing is None or day <= self.filing)
 
     def window_start(self, type_id: str = "general") -> date | None:
         return self._ws.get(type_id)
@@ -229,6 +234,7 @@ def compute_presentation(
             ("unlawful_deductions", rights_results.unlawful_deductions,
              lambda r: unlawful_deductions_lines(r, share, lim)),
             ("meal_allowance", rights_results.meal_allowance, lambda r: meal_allowance_lines(r, share, lim)),
+            ("daily_meals", rights_results.daily_meals, lambda r: allowance_lines(r, share, lim, "daily_meals")),
             ("seniority_bonus", rights_results.seniority_bonus, lambda r: seniority_bonus_lines(r, share, lim)),
             ("annual_grant", rights_results.annual_grant, lambda r: allowance_lines(r, share, lim, "annual_grant")),
             ("meal_money", rights_results.meal_money, lambda r: allowance_lines(r, share, lim, "meal_money")),
@@ -255,7 +261,7 @@ def compute_presentation(
     out.summary_cuts = summary_cuts(claim_summary)
     from .presentation_claim_items import claim_items
     from .presentation_minwage import minimum_wage_rows
-    out.minimum_wages = minimum_wage_rows(period_month_records, share.window_start())
+    out.minimum_wages = minimum_wage_rows(period_month_records, share.window_start(), share.claimed)
     out.claim_items = claim_items(input, total_employment, rights_results, period_month_records)
     from .presentation_screen_ot import overtime_screen
     out.overtime_screen = overtime_screen(shifts or [], period_month_records, effective_periods or [], limitation_results)

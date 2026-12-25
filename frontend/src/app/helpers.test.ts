@@ -33,3 +33,23 @@ describe('new-client defaults', () => {
     expect(loaded.claim_document?.manual_items).toBeUndefined();
   });
 });
+
+describe('the termination reason', () => {
+  it('of a client who still works there is left for the lawyer to choose', () => {
+    expect(normalizeInput({ termination_reason: null }).termination_reason).toBeNull();
+  });
+
+  it('is "fired" in a new client and in a file that never had the field', () => {
+    expect(createEmptyInput().termination_reason).toBe('fired');
+    expect(normalizeInput({}).termination_reason).toBe('fired');
+  });
+});
+
+describe('the filing date', () => {
+  it('a cleared date stays empty when the client is opened again', () => {
+    expect(normalizeInput({ filing_date: null }).filing_date).toBeNull();
+  });
+  it('an old client without the field gets the default', () => {
+    expect(normalizeInput({}).filing_date).toBe(createEmptyInput().filing_date);
+  });
+});

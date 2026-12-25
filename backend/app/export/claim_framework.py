@@ -17,6 +17,7 @@ from datetime import date
 
 from app.export.layout import is_youth_shift, shift_month
 from app.export import claim_layer8 as L8
+from app.export.wage_supplements import present
 from app.export.legal_text import claim_text, has_claim_text, legal_text, name
 from app.utils.pension_eligibility import DAY_ONE_INDUSTRIES
 
@@ -94,7 +95,7 @@ class FrameworkSections:
             for pb in sh.get("pricing_breakdown") or []:
                 if pb.get("in_rest") and float(pb.get("claim_amount") or 0) > 0:
                     rest = True
-                    if float(pb.get("rate_multiplier") or 0) > 1.5 + 1e-9:
+                    if int(pb.get("tier") or 0) > 0:
                         rest_ot = True
         return short, rest, rest_ot
 
@@ -103,6 +104,18 @@ class FrameworkSections:
         c = self.c
         young = [is_youth_shift(sh) for sh in c.s.get("shifts") or [] if c.mfrac(shift_month(sh)) > 0]
         return any(young), not all(young)
+
+    def _fw_order_adds(self, rest: bool) -> bool:
+        """The industry's order gives more than the law for hours in the claim: the wood day, the
+        rest-window rate and the Friday of agriculture and gardening (overtime SKILL §Industry Overrides)."""
+        c = self.c
+        ind = c.s["input"].get("industry")
+        return bool(_by_industry("overtime.day", ind) or (rest and _by_industry("overtime.rest", ind))
+                    or (_by_industry("overtime.friday", ind) and self._fw_order_friday()))
+
+    def _fw_order_friday(self) -> bool:
+        c = self.c
+        return any(sh.get("order_friday") and c.mfrac(shift_month(sh)) > 0 for sh in c.s.get("shifts") or [])
 
     def _fw_laws(self) -> list[str]:
         c = self.c
@@ -148,16 +161,20 @@ class FrameworkSections:
             youth, adult = self._fw_youth_shifts()
             if adult or not youth:
                 short_key = _by_industry("overtime.short_day", ind) or "overtime.short_day.general"
-                out.append(claim_text("overtime.day", short_day=claim_text(short_key) if short else ""))
+                out.append(claim_text(_by_industry("overtime.day", ind) or "overtime.day", short_day=claim_text(short_key) if short else ""))
             if youth:
                 out.append(claim_text("overtime.youth"))
                 if short and ind == "halls" and not adult:  # the order's shorter night holds for a minor too
                     out.append(claim_text("overtime.youth_night.halls"))
             if rest:
                 holiday = " או בחג" if "חג" in self.rest_when() else ""
-                out.append(claim_text("overtime.rest" if adult or not youth else "overtime.rest_youth",
+                by_law = "overtime.rest" if adult or not youth else "overtime.rest_youth"
+                out.append(claim_text(_by_industry("overtime.rest", ind) or by_law,
                                       holiday=holiday, rest_overtime=claim_text(
-                                          "overtime.rest_overtime", holiday=holiday) if rest_ot else ""))
+                                          _by_industry("overtime.rest_overtime", ind) or "overtime.rest_overtime", holiday=holiday) if rest_ot else ""))
+            friday = _by_industry("overtime.friday", ind)  # agriculture and gardening, §17(ג)
+            if friday and self._fw_order_friday():
+                out.append(claim_text(friday))
         # 3. severance
         if c.claimed("severance"):
             # resigned / work stopped otherwise: no severance under the law, the order's
@@ -220,13 +237,37 @@ class FrameworkSections:
                                   six_years="" if under_six else claim_text("seniority_bonus.cleaning_six_years")))
         elif c.claimed("seniority_bonus") and _by_industry("seniority_bonus", ind):
             out.append(claim_text(_by_industry("seniority_bonus", ind)))
-        for right in ("annual_grant", "meal_money", "family_allowance"):
+        for right in ("daily_meals", "annual_grant", "meal_money", "family_allowance"):
             if c.claimed(right) and _by_industry(right, ind):
                 out.append(claim_text(_by_industry(right, ind)))
+        out.append(self._fw_supplements(ind))
         # 11. minimum wage
         if c.claimed("salary_completion"):
             out.append(self._fw_min_wage(ind, start, end))
         return [t for t in out if t]
+
+    def _fw_supplements(self, ind: str) -> str:
+        """The seniority bonus and the family allowance are part of the wage that other rights are
+        counted by (seniority-bonus/SKILL.md §In the base of other rights)."""
+        c = self.c
+        names = present([r for r in c.s.get("period_month_records") or [] if c.mfrac(r["month"]) > 0])
+        rights = []
+        if c.claimed("overtime"):
+            rights.append("overtime")
+        if c.claimed("severance"):
+            by_order = (c.rr.get("severance") or {}).get("path") == "contributions"
+            rights.append("contributions" if by_order else "severance")
+        if c.claimed("pension") and ind != "cleaning":  # the cleaning order's own sentence names it
+            rights.append("pension")
+        if not names or not rights:
+            return ""
+        texts = [claim_text(f"seniority_bonus.in_wage.{r}") for r in rights]
+        many = len(names) > 1
+        return claim_text(
+            "seniority_bonus.in_wage",
+            supplements=" ו".join({"תוספת ותק": "תוספת הוותק", "תוספת משפחה": "תוספת המשפחה"}[n] for n in names),
+            to_them="להן" if many else "לה", are_part="הן חלק" if many else "היא חלק",
+            rights=f"{', '.join(texts[:-1])} ו{texts[-1]}" if texts[1:] else texts[0])
 
     def _fw_severance_alternative(self) -> bool:
         sv = self.c.rr.get("severance") or {}
@@ -389,7 +430,11 @@ class FrameworkSections:
                                 basis=_basis(ind), minimum=claim_text("vacation.minimum"))]
         else:
             parts = [claim_text("vacation.general")]
-        parts.append(claim_text(f"vacation.days.{week}" if week else "vacation.days", when=self._fw_when(), days=per))
+        # vacation has its own limitation: said only when a year of the vacation itself is cut
+        cut = any(y.get("claimable_fraction") is not None and float(y["claimable_fraction"]) < 1
+                  for y in c.rr["vacation"]["years"])
+        parts.append(claim_text(f"vacation.days.{week}" if week else "vacation.days", days=per,
+                                when=claim_text("entitled_when.barred" if cut else "entitled_when.all")))
         # Youth Labour Law §27 (user, 24.12.2026): only when it gave more days in a claimed year
         young = [y for y in vac if y.get("youth_days")]
         if young:
@@ -436,6 +481,8 @@ class FrameworkSections:
                             amount=claim_text("meal_allowance.amount", amount=num(rate)) if rate else "")]
         if meal_receipts(c.rr.get("meal_allowance") or {}, c.mfrac):
             parts.append(claim_text("meal_allowance.receipts"))
+        if (c.rr.get("meal_allowance") or {}).get("demand_basis") == "circumstances":
+            parts.append(claim_text("meal_allowance.way_home"))
         return " ".join(parts)
 
     def _fw_min_wage(self, ind: str, start: date | None, end: date | None) -> str:
@@ -449,9 +496,12 @@ class FrameworkSections:
         if ind == "construction":
             # the order of 2025 replaced the wage tables on 1.4.2025 (construction-tariff SKILL): a claim
             # period on both sides of that day states both rules, each with its dates
-            new = date(2025, 4, 1)
+            new, c_ = date(2025, 4, 1), self.c.inp
             key = "_from_2025" if start and start >= new else "_both" if end and end >= new else ""
-            parts.append(claim_text("min_wage.construction" + key))
+            # a renovation worker has his own grades (order 2015 §61-62, order 2025 §12-14)
+            renovation = c_.get("is_renovation_worker") and not c_.get("is_construction_foreman")
+            parts.append(claim_text("min_wage.renovation" + key) if renovation
+                         else claim_text("min_wage.construction" + key))
         elif ind == "cleaning":
             parts.append(claim_text("min_wage.cleaning"))
         return " ".join(parts)

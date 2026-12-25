@@ -21,9 +21,20 @@ interface MealAllowanceBreakdownProps {
   generalWindow?: LimitationWindow;
 }
 
+/** Why the nights are not claimed: the circumstance that is missing, and where to change it */
+function demandMissing(m: MealAllowanceResult): string {
+  const state = (v: boolean | null | undefined, no: string, unknown: string) => (v ? null : v === false ? no : unknown);
+  const missing = [
+    state(m.no_transport, 'הנתבעת סיפקה הסעה', 'לא צוין אם הנתבעת סיפקה הסעה'),
+    state(m.late_finish, 'ברוב ימי העבודה הסיום לא היה אחרי 17:00', 'אין שעות סיום'),
+    state(m.far_from_home, 'המרחק מהבית נמוך מ-40 ק״מ', 'לא צוין מרחק מהבית'),
+  ].filter(Boolean).join('; ');
+  return `אש״ל לא נתבע, כי לא צוין שהנתבעת דרשה ללון ולא מתקיימים כל התנאים: ${missing}. אפשר לתבוע בכל זאת בטופס, בתיבה "לינה ונסיעות".`;
+}
+
 export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ mealAllowance, limitation, generalWindow }) => {
   const screen = useRightScreen('meal_allowance');
-  const windowStart = generalWindow?.effective_window_start;
+  const windowStart = generalWindow?.claim_start;
   const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
 
   const monthColumns = [
@@ -89,6 +100,8 @@ export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ 
               ? 'אש״ל מגיע רק לעובדי בנייה.'
               : mealAllowance.not_entitled_reason === 'no_lodging_input'
                 ? 'לא הוזנו תקופות לינה'
+                : mealAllowance.not_entitled_reason === 'demand_not_shown'
+                ? demandMissing(mealAllowance)
                 : 'הזכות מושבתת'
           }
         />

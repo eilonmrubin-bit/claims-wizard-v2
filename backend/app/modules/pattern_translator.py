@@ -302,16 +302,8 @@ def validate_level_a(pattern: WorkPattern) -> list[ValidationError]:
                 details={"day": day},
             ))
 
-    # Check shifts
-    for shift in pattern.default_shifts:
-        if shift.start_time >= shift.end_time:
-            # Allow overnight shifts
-            if shift.start_time < time(12, 0):
-                errors.append(ValidationError(
-                    type="invalid_shift",
-                    message="שעת התחלה חייבת להיות לפני שעת סיום",
-                    details={"start": str(shift.start_time), "end": str(shift.end_time)},
-                ))
+    # An end at or before the start is the next day's (11:00-03:00, 08:00-08:00 = 24 hours), in the
+    # default shift as in a day's own shifts: no order of the two clock times is an error
 
     # Check per_day keys are in work_days
     if pattern.per_day:
@@ -354,6 +346,16 @@ def validate_level_b(pattern: PatternLevelB) -> list[ValidationError]:
     return errors
 
 
+_DAY_TYPE_NAMES = {DayType.REGULAR: "ימים רגילים", DayType.EVE_OF_REST: "ערב מנוחה",
+                   DayType.REST_DAY: "יום מנוחה", DayType.NIGHT: "משמרות לילה"}
+
+
+def _range_minutes(r: TimeRange) -> int:
+    """Length by the clock; an end at or before the start is the next day's (as in the shifts)."""
+    minutes = (r.end_time.hour * 60 + r.end_time.minute) - (r.start_time.hour * 60 + r.start_time.minute)
+    return minutes if minutes > 0 else minutes + 24 * 60
+
+
 def validate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> list[ValidationError]:
     """Validate a Level C pattern."""
     errors = []
@@ -390,6 +392,16 @@ def validate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> list[Validati
             type="too_many_eve_of_rest",
             message="ערב מנוחה יכול להיות לכל היותר פעם אחת בשבוע",
             details={"count": float(eve_count)},
+        ))
+
+    # Regular days: at most six a week, the sixth on the eve of rest (user, 25.12.2026). To one decimal,
+    # as the cycle is built: 26 days a month are 6.0
+    regular = weekly_totals.get(DayType.REGULAR, Decimal(0))
+    if round(regular + eve_count, 1) > 6:
+        errors.append(ValidationError(
+            type="too_many_regular_days",
+            message="ימים רגילים וערב מנוחה יכולים להיות יחד לכל היותר שישה בשבוע. עבודה ביום המנוחה מוזנת בשורה של יום המנוחה",
+            details={"regular": float(regular), "eve_of_rest": float(eve_count)},
         ))
 
     # Rest day max 1
@@ -453,20 +465,14 @@ def validate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> list[Validati
             if not dt.shifts or len(dt.shifts) == 0:
                 errors.append(ValidationError(
                     type="no_shifts",
-                    message=f"חייב להיות לפחות משמרת אחת עבור {dt.type_id.value}",
+                    message=f"יש להזין שעת התחלה ושעת סיום עבור {_DAY_TYPE_NAMES[dt.type_id]}",
                     details={"type": dt.type_id.value},
                 ))
 
             # Calculate net hours
             if dt.shifts:
-                total_shift_minutes = sum(
-                    (s.end_time.hour * 60 + s.end_time.minute) - (s.start_time.hour * 60 + s.start_time.minute)
-                    for s in dt.shifts
-                )
-                total_break_minutes = sum(
-                    (b.end_time.hour * 60 + b.end_time.minute) - (b.start_time.hour * 60 + b.start_time.minute)
-                    for b in (dt.breaks or [])
-                )
+                total_shift_minutes = sum(_range_minutes(s) for s in dt.shifts)
+                total_break_minutes = sum(_range_minutes(b) for b in (dt.breaks or []))
                 net_hours = Decimal(total_shift_minutes - total_break_minutes) / Decimal(60)
 
                 if dt.type_id == DayType.NIGHT and net_hours > 24:
@@ -657,6 +663,14 @@ def translate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> WorkPattern:
         else:
             distributions[day_type] = [0] * cycle_length
 
+    # A sixth regular day is worked on the eve of rest, in the weeks that have no eve-of-rest day of
+    # their own (user, 25.12.2026)
+    regulars = distributions.get(DayType.REGULAR, [0] * cycle_length)
+    eves = distributions.get(DayType.EVE_OF_REST, [0] * cycle_length)
+    sixth = sum(max(0, n - 5) for n in regulars)
+    free_weeks = sorted((w for w in range(cycle_length) if eves[w] == 0), key=lambda w: regulars[w] <= 5)
+    sixth_weeks = set(free_weeks[:sixth])
+
     # Step 4 & 5: Build each week in the cycle
     cycle: list[WorkPattern] = []
 
@@ -679,6 +693,9 @@ def translate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> WorkPattern:
         if eve_count > 0:
             work_days.append(eve_day_int)
             per_day[eve_day_int] = get_day_shifts(DayType.EVE_OF_REST)
+        elif week_idx in sixth_weeks:
+            work_days.append(eve_day_int)
+            per_day[eve_day_int] = get_day_shifts(DayType.REGULAR)
 
         # Step 4c: Regular shifts — the five days that are neither the rest day nor its eve,
         # filled from the day after the rest day (Saturday rest: Sunday–Thursday). User decision
@@ -710,6 +727,11 @@ def translate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> WorkPattern:
                     continue
                 available_nights.append(dow)
 
+            def in_rest(night_dow: int) -> bool:
+                """The night starts on the rest day or ends on it: the last choice for the employer
+                (SKILL step 5, low_overlap)."""
+                return rest_day_int in (night_dow, (night_dow + 1) % 7)
+
             # Place nights based on placement mode
             if pattern.night_placement == NightPlacement.EMPLOYER_FAVOR:
                 # Prefer nights before days that already have work
@@ -719,7 +741,7 @@ def translate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> WorkPattern:
                     has_day_shift = next_day in work_days
                     score = 1 if has_day_shift else 0
                     scored.append((night_dow, score))
-                scored.sort(key=lambda x: -x[1])
+                scored.sort(key=lambda x: (-x[1], in_rest(x[0])))
                 selected = [n[0] for n in scored[:night_count]]
 
             elif pattern.night_placement == NightPlacement.EMPLOYEE_FAVOR:
@@ -769,9 +791,11 @@ def translate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> WorkPattern:
                     work_days.append(night_dow)
                 # Merge or replace shift
                 if night_dow in per_day:
-                    # Day already has a shift, add night shift
+                    # Day already has a shift, add night shift. A new object: in the clock-times
+                    # mode every regular day shares the same list
                     existing = per_day[night_dow]
-                    existing.shifts.extend(night_shifts.shifts)
+                    per_day[night_dow] = DayShifts(shifts=[*existing.shifts, *night_shifts.shifts],
+                                                   breaks=[*(existing.breaks or []), *(night_shifts.breaks or [])])
                 else:
                     per_day[night_dow] = night_shifts
 

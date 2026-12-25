@@ -3411,6 +3411,13 @@ body:has(.guide-page) .ant-float-btn { display: none; }
 .rights-not-due { margin: 12px 0 0; padding-inline-start: 18px; font-size: 14px; color: var(--c-text-2); }
 .rights-not-due b { font-weight: 600; color: var(--c-text); }
 .export-pair { display: inline-flex; gap: 6px; align-items: center; }
+/* "הדפס כתב תביעה": the exhibits, in the order of printing. One width for every "צרף קובץ", whatever
+   the attached file's name (user, 25.12.2026) */
+.print-list { list-style: none; margin: 8px 0 16px; padding: 0; border-top: 1px solid var(--c-border); }
+.print-list > li { display: grid; grid-template-columns: minmax(0, 1fr) 168px; gap: 12px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--c-border); }
+.print-list .ant-checkbox-wrapper > span:last-child { display: grid; grid-template-columns: 64px 1fr; gap: 12px; }
+.print-list .ant-upload-wrapper { min-width: 0; }
+.print-list .ant-upload.ant-upload-select, .print-list .ant-upload-select .ant-btn { width: 100%; }
 /* Word + Excel export buttons: the same pair, in the same order, on the results screen and in the saved-cases list */
 .export-buttons { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
 .case-list-exports { cursor: default; }

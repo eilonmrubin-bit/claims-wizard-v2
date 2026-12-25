@@ -15,17 +15,25 @@ from .enums import (
 
 @dataclass
 class LastSalaryPMRUsed:
-    """PMR entry used in last salary calculation."""
+    """A month whose wage is a determining wage: the last, or the one on the eve of a reduction."""
     month: tuple[int, int] = (0, 0)
     salary_monthly: Decimal = Decimal("0")
+    salary_alone: Decimal = Decimal("0")  # salary_monthly without the two supplements below
+    seniority_supplement: Decimal = Decimal("0")  # inside salary_monthly: the order's seniority bonus
+    family_supplement: Decimal = Decimal("0")  # and family allowance
+    effective_period_id: str = ""
+    period_end: date | None = None  # the last day of that wage's effective period
+    before_reduction: bool = False  # the wage on the eve of a reduction
 
 
 @dataclass
 class LastSalaryInfo:
     """Information about last salary determination."""
     last_salary: Decimal = Decimal("0")
-    method: LastSalaryMethod = LastSalaryMethod.LAST_FULL_PMR
-    salary_changed_in_last_year: bool = False
+    method: LastSalaryMethod = LastSalaryMethod.LAST_SALARY
+    wage_rose: bool = False  # some month was paid less than its determining wage
+    # [0] = the last wage; then going back: the eve of each reduction, and the last wage (and
+    # reductions) of each earlier employment, before a break of more than six months
     pmrs_used: list[LastSalaryPMRUsed] = field(default_factory=list)
 
 
@@ -46,6 +54,10 @@ class SeveranceMonthlyDetail:
     wage_ceiling_share: Decimal = Decimal("1")
     wage_ceiling_days: int = 0
     amount: Decimal = Decimal("0")
+    # full severance, section 14 holds: the part of the month deposited for, and the sum of the
+    # severance that the deposit replaces (user, 25.12.2026)
+    deposited_share: Decimal = Decimal("0")
+    section_14_covered: Decimal = Decimal("0")
 
 
 @dataclass
@@ -125,6 +137,7 @@ class Section14Comparison:
     """Section 14 comparison data."""
     actual_deposits: Decimal = Decimal("0")
     required_contributions_total: Decimal = Decimal("0")
+    required_in_deposit_periods: Decimal | None = None  # section 14 holds for part of the employment only
     difference: Decimal = Decimal("0")  # actual - required
     status: Section14Status | None = None
 
@@ -183,6 +196,11 @@ class SeveranceData:
 
     # Section 14 Comparison
     section_14_comparison: Section14Comparison | None = None
+    # Section 14 holds: what the deposits replace (deducted from full_severance), and, when they
+    # were made in part of the employment only, the periods entered (user, 25.12.2026)
+    section_14_covered: Decimal = Decimal("0")
+    section_14_partial: bool = False
+    deposit_periods: list[dict[str, date]] = field(default_factory=list)
 
     # Final Claim
     claim_before_deductions: Decimal = Decimal("0")

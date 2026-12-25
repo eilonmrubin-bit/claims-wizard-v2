@@ -393,9 +393,9 @@ class TestFullPipelineIntegration:
 
 
 class TestLimitationBoundaryConsistency:
-    """Every monthly right splits the boundary month proportionally (limitation/SKILL.md)."""
+    """Every monthly right claims the month at the window's start whole (limitation/SKILL.md)."""
 
-    def test_pension_boundary_month_is_proportional(self):
+    def test_pension_boundary_month_is_whole(self):
         ssot_input = SSOTInput(
             personal_details=PersonalDetails(
                 id_number="123456789", first_name="A", last_name="B", birth_year=1980,
@@ -445,16 +445,8 @@ class TestLimitationBoundaryConsistency:
             Decimal("0"),
         )
         assert boundary > 0
-        claimable = window_start.claimable_amount
-        assert full_months < claimable < full_months + boundary
-
-        # The cut month is recorded for display (SSOT per_right.partial_months)
-        pm = window_start.partial_months
-        assert pm is not None and len(pm) == 1
-        assert pm[0].month == (start.year, start.month)
-        assert Decimal("0") < pm[0].fraction < Decimal("1")
-        assert pm[0].claimable_amount == pm[0].full_amount * pm[0].fraction
-        assert claimable == full_months + pm[0].claimable_amount
-        ot = ssot.limitation_results.per_right.get("overtime")
-        if ot is not None and ot.full_amount > 0:
-            assert ot.partial_months is not None
+        assert window_start.claimable_amount == full_months + boundary
+        assert window_start.partial_months is None
+        assert general.claim_start == start.replace(day=1)
+        shares = {f.month: f.fraction for f in ssot.limitation_results.month_fractions["general"]}
+        assert shares[(start.year, start.month)] == 1

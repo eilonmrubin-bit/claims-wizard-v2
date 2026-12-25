@@ -104,6 +104,8 @@ export interface ShiftData {
   eve_name?: string;
   /** Display: which rest the rest-window hours fall in ("שבת", "שמחת תורה"); empty if none */
   rest_name?: string;
+  /** A Friday of a five-day workplace, paid by the industry order at 150% for every hour */
+  order_friday?: boolean;
   regular_hours: number;
   ot_tier1_hours: number;
   ot_tier2_hours: number;
@@ -218,6 +220,7 @@ interface SeveranceSectionData {
 interface Section14Comparison {
   actual_deposits: number;
   required_contributions_total: number;
+  required_in_deposit_periods?: number | null;
   difference: number;
   status: string; // "holds" | "falls"
 }
@@ -265,7 +268,9 @@ export interface SeveranceResult {
   last_salary_info: {
     last_salary: number;
     method: string;
-    salary_changed_in_last_year: boolean;
+    wage_rose?: boolean;
+    /** [0] = the last wage; then going back: the eve of each reduction, the wages of an earlier employment */
+    pmrs_used?: { month: [number, number]; salary_monthly: number; salary_alone?: number; seniority_supplement?: number; family_supplement?: number; period_end?: string | null; before_reduction?: boolean }[];
   };
   full_severance: SeveranceSectionData;
   required_contributions: SeveranceSectionData;
@@ -274,6 +279,10 @@ export interface SeveranceResult {
   ot_addition: OtAdditionData | null;
   recreation_addition: RecreationAdditionData | null;
   section_14_comparison: Section14Comparison | null;
+  /** Section 14 holds: what the deposits replace, and the periods when only a part was deposited for */
+  section_14_covered?: number;
+  section_14_partial?: boolean;
+  deposit_periods?: { start: string; end: string }[];
   claim_before_deductions: number;
   deduction_override: number | null;
   total_claim: number;
@@ -489,7 +498,11 @@ export interface MealAllowanceMonthlyBreakdown {
 
 export interface MealAllowanceResult {
   entitled: boolean;
-  not_entitled_reason: string | null;  // "not_construction" | "no_lodging_input" | "disabled"
+  not_entitled_reason: string | null;  // "not_construction" | "no_lodging_input" | "disabled" | "own_choice" | "demand_not_shown"
+  demand_basis?: string | null;  // "employer" | "circumstances" | "lawyer"
+  no_transport?: boolean | null;
+  late_finish?: boolean | null;
+  far_from_home?: boolean | null;
   industry: string;
   monthly_breakdown: MealAllowanceMonthlyBreakdown[];
   grand_total_nights: number;
@@ -529,7 +542,7 @@ export interface IndustryAllowanceMonthDetail {
 
 export interface IndustryAllowanceResult {
   entitled: boolean;
-  right_id: string;  // "annual_grant" | "meal_money" | "family_allowance"
+  right_id: string;  // "daily_meals" | "annual_grant" | "meal_money" | "family_allowance"
   industry: string;
   source?: string;
   spouse_status?: string;
@@ -549,6 +562,8 @@ export interface LimitationWindow {
   type_name: string;
   base_window_start: string;
   effective_window_start: string;
+  /** The first day claimed of what is paid by the month: the month at the window's start is whole */
+  claim_start: string;
   freeze_periods_applied: FreezePeriodApplied[];
   claimable_duration?: { display: string; days?: number };
 }

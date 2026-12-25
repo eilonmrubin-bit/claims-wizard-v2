@@ -20,6 +20,19 @@ export function closeEmptyFields(input: SSOTInput): { input: SSOTInput; closed: 
     };
     closed.push('ניכוי ימי חופשה שנוצלו');
   }
+  // a deposit period with no dates at all; one date alone is an error the server names
+  const rows = out.right_specific_inputs?.severance?.deposit_periods as { start?: string; end?: string }[] | undefined;
+  if (rows?.some((r) => !r.start && !r.end)) {
+    const kept = rows.filter((r) => r.start || r.end);
+    out = {
+      ...out,
+      right_specific_inputs: {
+        ...out.right_specific_inputs,
+        severance: { ...out.right_specific_inputs?.severance, deposit_periods: kept },
+      },
+    };
+    if (!kept.length) closed.push('הפקדות לפיצויים רק בחלק מתקופת העבודה');
+  }
   const permit = input.claim_document?.permit_deduction;
   if (permit && !(Number(permit.monthly_amount) > 0)) {
     out = { ...out, claim_document: { ...out.claim_document, permit_deduction: null } };

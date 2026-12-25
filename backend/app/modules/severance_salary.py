@@ -8,6 +8,9 @@ from datetime import date
 from decimal import Decimal
 
 from ..ssot import EffectivePeriod, LastSalaryInfo, LastSalaryMethod, LastSalaryPMRUsed, PeriodMonthRecord
+from ..utils.regular_wage import regular_monthly
+
+AGORA = Decimal("0.01")
 
 
 def _get_calendar_days_in_month(year: int, month: int) -> int:
@@ -53,80 +56,87 @@ def _compute_partial_fraction(
     return days_employed, total_days, fraction
 
 
-def _month_fully_employed(month: tuple[int, int], effective_periods: list[EffectivePeriod]) -> bool:
-    """True if employment covers every day of the calendar month.
-
-    A month is partial only when employment started or ended inside it (or a gap falls in
-    it). A mid-month change of salary or pattern splits the month into several effective
-    periods, but the month is still a full month of employment (severance/SKILL.md).
-    """
-    year, mon = month
-    total_days = _get_calendar_days_in_month(year, mon)
-    month_start = date(year, mon, 1)
-    month_end = date(year, mon, total_days)
-    covered: set[int] = set()
-    for ep in effective_periods:
-        a = max(month_start, ep.start)
-        b = min(month_end, ep.end)
-        if a <= b:
-            covered.update(range(a.day, b.day + 1))
-    return len(covered) == total_days
+def _is_reduction(before: PeriodMonthRecord, after: PeriodMonthRecord) -> bool:
+    """True if the wage was reduced between the two months (reg 8, severance/SKILL.md): the full-time
+    monthly value fell and so did the wage as entered. A lower gross of the same net wage, another
+    pattern with the same wage, or a monthly wage cut only with the job scope is not a reduction."""
+    if before.salary_monthly.quantize(AGORA) <= after.salary_monthly.quantize(AGORA):
+        return False
+    same_kind = (before.salary_input_type == after.salary_input_type
+                 and before.salary_input_net_or_gross == after.salary_input_net_or_gross)
+    return not same_kind or before.salary_input_amount > after.salary_input_amount
 
 
 def _determine_last_salary(
     period_month_records: list[PeriodMonthRecord],
     effective_periods: list[EffectivePeriod],
-    pmr_weights: dict[tuple[str, tuple[int, int]], Decimal] | None = None,
-) -> LastSalaryInfo:
-    """Determine the last salary.
+) -> tuple[LastSalaryInfo, dict[tuple[str, tuple[int, int]], Decimal]]:
+    """The determining wage of one continuous employment (severance/SKILL.md §Last Salary
+    Determination, user decision 25.12.2026): the last wage for the whole employment, never an
+    average; the months before a reduction use the wage on its eve.
 
-    Rule (severance/SKILL.md §Last Salary Determination):
-    1. One data point per calendar month of the last 12: a month split by a mid-month
-       change counts once, its salary = the PMRs' salary_monthly weighted by their share
-       of the month (user decision 10.12.2026: each part of the month counts proportionally).
-    2. Keep full months only (employment covers the whole month); none → all months.
-    3. Salary did NOT change across them → the last month's salary.
-    4. Salary DID change → simple average of the monthly salaries.
+    Returns the info and the wage of each (effective_period_id, month).
     """
-    if not period_month_records:
-        return LastSalaryInfo()
+    ends = {ep.id: ep for ep in effective_periods}
 
-    # Monthly salary: weighted PMR salaries (a single PMR has weight 1)
-    month_salary: dict[tuple[int, int], Decimal] = {}
-    for pmr in period_month_records:
-        w = (pmr_weights or {}).get((pmr.effective_period_id, pmr.month), Decimal("1"))
-        month_salary[pmr.month] = month_salary.get(pmr.month, Decimal("0")) + pmr.salary_monthly * w
+    def order(pmr: PeriodMonthRecord) -> tuple:
+        ep = ends.get(pmr.effective_period_id)
+        return pmr.month, ep.start if ep else date.min
 
-    months_desc = sorted(month_salary, reverse=True)
-    last_year, last_mon = months_desc[0]
+    paid = sorted((p for p in period_month_records if p.salary_monthly > 0), key=order)
+    if not paid:
+        return LastSalaryInfo(), {}
 
-    # Calculate 12 months ago (start of the 12-month window)
-    target_mon = last_mon - 11
-    if target_mon <= 0:
-        twelve_months_ago = (last_year - 1, target_mon + 12)
-    else:
-        twelve_months_ago = (last_year, target_mon)
+    ref = paid[-1]
+    used = [ref]
+    salary_used: dict[tuple[str, tuple[int, int]], Decimal] = {}
+    for pmr in reversed(paid):
+        if _is_reduction(pmr, ref):
+            ref = pmr
+            used.append(ref)
+        salary_used[(pmr.effective_period_id, pmr.month)] = regular_monthly(ref)
 
-    recent = [m for m in months_desc if m >= twelve_months_ago]
-    full = [m for m in recent if _month_fully_employed(m, effective_periods)]
-    working = full if full else recent
-
-    pmrs_used = [LastSalaryPMRUsed(month=m, salary_monthly=month_salary[m]) for m in working]
-
-    # Weighted sums can differ from the input by a rounding residue: compare to the agora
-    distinct = {month_salary[m].quantize(Decimal("0.01")) for m in working}
-
-    if len(distinct) == 1:
-        return LastSalaryInfo(
-            last_salary=month_salary[working[0]],
-            method=LastSalaryMethod.LAST_FULL_PMR,
-            salary_changed_in_last_year=False,
-            pmrs_used=pmrs_used,
-        )
-    avg_salary = sum((month_salary[m] for m in working), Decimal("0")) / len(working)
-    return LastSalaryInfo(
-        last_salary=avg_salary,
-        method=LastSalaryMethod.AVG_12_MONTHS,
-        salary_changed_in_last_year=True,
-        pmrs_used=pmrs_used,
+    info = LastSalaryInfo(
+        last_salary=regular_monthly(paid[-1]),
+        wage_rose=any(regular_monthly(p).quantize(AGORA) < salary_used[(p.effective_period_id, p.month)].quantize(AGORA)
+                      for p in paid),
+        method=LastSalaryMethod.LAST_SALARY if len(used) == 1 else LastSalaryMethod.BEFORE_REDUCTION,
+        pmrs_used=[LastSalaryPMRUsed(
+            month=p.month, salary_monthly=regular_monthly(p),
+            salary_alone=p.salary_monthly, seniority_supplement=p.seniority_supplement,
+            family_supplement=p.family_supplement, effective_period_id=p.effective_period_id,
+            period_end=ends[p.effective_period_id].end if p.effective_period_id in ends else None,
+            before_reduction=i > 0,
+        ) for i, p in enumerate(used)],
     )
+    return info, salary_used
+
+
+def determining_wages(
+    period_month_records: list[PeriodMonthRecord],
+    effective_periods: list[EffectivePeriod],
+    ep_group: dict[str, int],
+) -> tuple[LastSalaryInfo, dict[tuple[str, tuple[int, int]], Decimal]]:
+    """The determining wage of every (effective_period_id, month), each continuous employment (ep_group)
+    by its own wages. The info shows the last wage of the latest employment, and the wages that every
+    employment was set by."""
+    infos: list[LastSalaryInfo] = []
+    salary_used: dict[tuple[str, tuple[int, int]], Decimal] = {}
+    for g in sorted(set(ep_group.values()), reverse=True):
+        eps = [ep for ep in effective_periods if ep_group[ep.id] == g]
+        ids = {ep.id for ep in eps}
+        info, by_month = _determine_last_salary(
+            [p for p in period_month_records if p.effective_period_id in ids], eps)
+        if by_month:
+            infos.append(info)
+            salary_used.update(by_month)
+    if not infos:
+        return LastSalaryInfo(), {}
+    wages = [w for info in infos for w in info.pmrs_used]
+    return LastSalaryInfo(
+        last_salary=infos[0].last_salary,
+        wage_rose=any(info.wage_rose for info in infos),
+        method=(LastSalaryMethod.BEFORE_REDUCTION if any(w.before_reduction for w in wages)
+                else LastSalaryMethod.LAST_SALARY),
+        pmrs_used=wages,
+    ), salary_used

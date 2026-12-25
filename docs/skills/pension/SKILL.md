@@ -152,7 +152,7 @@ if general-order industry and insured > ceiling: insured = ceiling
 base_value = insured × rate (× eligibility shares)
 ```
 
-The same cap applies to the employer's severance contributions under the order (severance required contributions). `PensionMonthData.wage_ceiling` (and `SeveranceMonthlyDetail.wage_ceiling`) = the average wage when it capped the month (None otherwise); `wage_ceiling_share` / `wage_ceiling_days` = the employed part of the month and its days.
+The same cap applies to the employer's severance contributions under the order (severance required contributions), and there too to the month as a whole: in a month with two wages both are summed before the comparison (user decision 25.12.2026). `PensionMonthData.wage_ceiling` (and `SeveranceMonthlyDetail.wage_ceiling`) = the average wage when it capped the month (None otherwise); `wage_ceiling_share` / `wage_ceiling_days` = the employed part of the month and its days.
 
 **A month employed in part** (user decision 24.12.2026, card "כן, תקרה יחסית"): the ceiling is the same part of the average wage. Before, the pay of part of a month was compared with a whole month's ceiling and could stay uncapped. The part is by calendar days inside the employment periods (a break counts nowhere), never by limitation or by the entitled share, which multiply the result.
 
@@ -165,6 +165,8 @@ Use `salary_monthly` from `period_month_records`:
 ```
 salary_monthly = hourly × full_time_hours_base (182)
 ```
+
+Plus the order's seniority bonus and family allowance of the month, at their full-time value, in every industry except cleaning (user decision 25.12.2026, seniority-bonus/SKILL.md §In the base of other rights).
 
 This is **NOT** adjusted for actual hours worked — that is handled via `job_scope`.
 
@@ -238,7 +240,7 @@ class PensionResult:
 ## §Pipeline Integration
 
 - **Phase 2** — after `compute_travel()` (cleaning travel addition)
-- **Phase 3** — limitation: filter months by `effective_window_start ≤ month_start ≤ filing_date`
+- **Phase 3** — limitation: months from the general window's `claim_start` (the boundary month whole) to the filing date
 - **Phase 3** — deduction: `deductions_input.get("pension", 0)`
 - **settings.json** — `right_limitation_mapping["pension"] = "general"` (already present)
 

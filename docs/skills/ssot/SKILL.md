@@ -158,6 +158,8 @@ SSOT.input {
   district: "jerusalem" | "tel_aviv" | "haifa" | "south" | "galil"
   industry: string                       // ענף עבודה
   is_cleaning_supervisor: boolean        // ניקיון: אחראי ניקיון (שכר מינימום ענפי גבוה יותר, cleaning-minimum-wage). ברירת מחדל false
+  is_renovation_worker: boolean          // בנייה: עובד שיפוצים לפי צו 2015 §6(ו)-(ז) (construction-tariff). ברירת מחדל false
+  employer_meal_days: int?               // עובד שיפוצים: ימים בשבוע עם ארוחה מהמעסיק (0-7). null = לא צוין (meal-allowance §14)
   filing_date: date?                     // תאריך הגשת תביעה. לא הוזן → תאריך ביצוע החישוב (limitation/SKILL.md)
   worked_on_holidays: boolean            // העובד עבד בחגים שחלו בימי עבודה לפי הדפוס (ברירת מחדל false מ-12.12.2026, holidays/SKILL.md)
   worked_holidays: List<holiday_id>?     // החגים שעבד בהם. null = הכול או כלום לפי worked_on_holidays (המשתמש, 24.12.2026, holidays/SKILL.md §Which Holidays)
@@ -205,6 +207,7 @@ SSOT.input {
   //   "family_allowance": { "spouse_status": "not_working" },  // | "working" | null (industry-bonuses/SKILL.md)
   //   "pension": { "insured_at_start": false },   // תקופת המתנה של 6 חודשים (pension/SKILL.md §Waiting Period); משמש גם את הפרשות הפיצויים
   //   "near_year_dismissal": { "recreation": true },  // פוטר אחרי 11 חודשים: הבראה לשנה הראשונה (recreation/SKILL.md)
+  //   "severance": { "deposit_periods": [{ "start": "2019-01-01", "end": "2020-12-31" }] },  // הפקדות בחלק מהתקופה (severance/SKILL.md §Section 14 by Deposit Periods)
   //   "industry": { "employer_size": "small" },   // מתכת: "large" = מעל 20 עובדים → industry = "metal_large" (נרמול קלט, PIPELINE.md שלב ⓪א)
   //   "other_right": { "custom_field": "value" }
   // }
@@ -239,6 +242,11 @@ SSOT.input {
                                          // עם תקופות לינה, לקוחות שמורים) מקטין נסיעות, בכל הענפים; own_apartment = אין אש"ל.
                                          // ראו meal-allowance/SKILL.md §3.1. (סעיף
                                          // עובדות לפני דפוס העבודה; תדירות החזרה הביתה נגזרת מ-lodging_input)
+    lodging_demand: "employer" | "no_way_home" | "own_choice" | null  // בנייה: מי דרש ללון. קובע אם האש"ל נתבע
+                                         // (meal-allowance/SKILL.md §3.2, המשתמש 25.12.2026)
+    lodging_demand_details: string?      // מי דרש, מתי ומה אמר. לכתב התביעה ולתצהיר
+    employer_transport: bool?            // הסעה הביתה מטעם המעסיק. null = לא ידוע, ולא "לא"
+    lodging_claim_anyway: bool           // לתבוע אש"ל גם כשאחד משלושת התנאים חסר. ברירת מחדל false
     home_travel_cost: decimal?           // עלות נסיעה הביתה הלוך ושוב. סעיף הנסיעות מפנה לסעיף הזה
     resignation_reason: string?          // רק כשהתפטר כדין פיטורים: "wage_withholding" | "pay_cut" | "no_payslips" |
                                          // "humiliation". קובע את נימוק ההתפטרות בכתב התביעה
@@ -464,6 +472,7 @@ SSOT.shifts: List<{
   non_rest_regular_hours: decimal        // שעות רגילות מחוץ לחלון
   non_rest_ot_tier1_hours: decimal       // שעות tier1 מחוץ לחלון
   non_rest_ot_tier2_hours: decimal       // שעות tier2 מחוץ לחלון
+  order_friday: boolean                  // stage 7.5: יום שישי במקום עבודה של 5 ימים, שהצו הענפי משלם עליו 150% (חקלאות וגננות)
   rest_name: string                      // תצוגה בלבד: באיזו מנוחה חלות שעות החלון ("שבת", "שמחת תורה"); ריק אם אין
 
   // ═══ Stage 8 — pricing (ממולא בשלב זכויות, לא בעיבוד) ═══
@@ -564,6 +573,8 @@ SSOT.period_month_records: List<{
   salary_unit_hours: decimal             // לתצוגה: השעות שבהן חולק הקלט (שעות יום/משמרת, 182 × היקף ולקטין 173 לכל היותר, 1 לשעתי)
   salary_full_day_hours: decimal         // לתצוגה: יום עבודה מלא לפי דפוס השבוע (8.4, ו-8 בשבוע של שישה ימים ולעובד מתחת לגיל 18). לפיו נקבע אם יום הוא "יום עבודה מלא"
   salary_month_hours: decimal            // לתצוגה: שעתי × השעות האלה = salary_monthly. 182, ופחות בשכר חודשי, יומי ולמשמרת של קטין
+  seniority_supplement: decimal          // תוספת הוותק לפי הצו, ערך חודש מלא. חלק מהשכר הרגיל של שע"נ, פיצויים ופנסיה
+  family_supplement: decimal             // תוספת המשפחה לפי הצו, ערך חודש מלא (seniority-bonus/SKILL.md)
   salary_day_hours: decimal              // לתצוגה: שעות היום שמהן נבנה השכר היומי
   salary_hours_basis: string             // לתצוגה: full_day | full_day_youth | full_day_youth_18 (קטין: יום מלא של 8 שעות גם בשבוע של 5 ימים; השני בחודש שבו מלאו 18) | longest_day | average | average_paid (יומי/למשמרת), hourly_full_day | hourly_longest_day | hourly_full_day_youth | hourly_full_day_youth_18 (שעתי; השניים האחרונים לקטין), monthly_youth | monthly_youth_18 (שכר חודשי של קטין שחולק ב-173; השני בחודש שבו מלאו 18), אחרת סוג השכר
   pattern_day_lengths: List<[decimal, int]>  // לתצוגה: אורכי ימי הדפוס וכמה ימים מכל אורך (יומי/למשמרת)
@@ -705,6 +716,7 @@ SSOT.rights_results: {
   recreation: RecreationResult           // ראה recreation/SKILL.md §SSOT Output Schema
                                          // (כולל day_value_effective_date לכל מקטע ו-industry_fallback_used)
   // הערה: לכל שנת עבודה (years[]) נכתבים בשלב ההתיישנות, לתצוגה בלבד:
+  // payment_due לכל שנה: היום האחרון לתשלום ההבראה, שלפיו נקבעת ההתיישנות. ריק = משולם מדי חודש (recreation/SKILL.md §Payment Date)
   // claimable_fraction (1 = כל השנה בחלון, 0 = התיישנה, ביניהם = שנה חצויה, לפי ימי העסקה)
   // ו-claimable_value = entitled_value × claimable_fraction. סכום השנים = per_right.recreation.claimable_amount.
 
@@ -730,6 +742,9 @@ SSOT.rights_results: {
 
   // ═══ אש"ל ═══
   meal_allowance: MealAllowanceResult    // ראה meal-allowance/SKILL.md §8
+
+  // ═══ אש"ל ליום עבודה, עובד שיפוצים ═══
+  daily_meals: IndustryAllowanceResult?  // ראה meal-allowance/SKILL.md §14
 
   // ═══ תוספת ותק לפי צו ענפי ═══
   seniority_bonus: SeniorityBonusResult?  // ראה seniority-bonus/SKILL.md (כולל source, offset ל-tariff_gap)
@@ -772,6 +787,7 @@ SSOT.limitation_results: {
     type_name: string                    // "התיישנות כללית", "התיישנות חופשה"
     base_window_start: date              // ללא הקפאות
     effective_window_start: date         // עם הקפאות
+    claim_start: date                    // היום הראשון שנתבע ממה שמשתלם מדי חודש: תחילת החודש שבו מתחיל החלון (limitation/SKILL.md). בחופשה: effective_window_start
     freeze_periods_applied: List<{       // הקפאות שהשפיעו
       name: string
       start_date: date
@@ -794,7 +810,7 @@ SSOT.limitation_results: {
       full_amount: decimal
       fraction: decimal                  // e.g., 18/30
       claimable_amount: decimal
-      claimable_units: decimal?          // נסיעות/אש"ל: ימים/לילות שלמים (עיגול כלפי מטה, 10.12.2026)
+      claimable_units: decimal?          // נסיעות/אש"ל בחודש שנחתך במועד ההגשה: ימים/לילות שלמים (עיגול כלפי מטה, 10.12.2026)
     }>?
   }>
 
@@ -824,6 +840,7 @@ SSOT.limitation_results: {
       type_name: string
       base_window_start: date
       effective_window_start: date
+      claim_start: date                  // כמו ב-limitation_results
       claimable_duration: Duration       // effective_window_start → filing_date
     }>
     freeze_periods: List<{
@@ -1063,7 +1080,12 @@ pmr = SSOT.period_month_records[ep.id, (2024,4)]
     "threshold_eve_rest": 7.0,
     "threshold_night": 7.0,
     "tier1_max_hours": 2,
-    "industry_overrides": { "halls": { "threshold_night": 6 } },
+    "industry_overrides": {
+      "halls": { "threshold_night": 6 },
+      "wood": { "threshold_5day": 8 }, "wood_large": { "threshold_5day": 8 },
+      "agriculture": { "rest_regular_rate": 1.75, "friday_5day_rate": 1.5 },
+      "gardening": { "rest_regular_rate": 1.75, "friday_5day_rate": 1.5 }
+    },
     "youth": { "weekly_cap": 40, "threshold_5day": 8, "threshold_6day": 8, "threshold_eve_rest": 7, "threshold_night": 8 }
   },
   "full_time_hours_base": 182,
@@ -1086,6 +1108,7 @@ pmr = SSOT.period_month_records[ep.id, (2024,4)]
       "salary_completion": "general",
       "travel": "general",
       "meal_allowance": "general",
+      "daily_meals": "general",
       "seniority_bonus": "general",
       "annual_grant": "general",
       "meal_money": "general",

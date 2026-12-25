@@ -4,6 +4,7 @@ Calculates recreation pay entitlement per employment year.
 See docs/skills/recreation/SKILL.md for complete documentation.
 """
 
+from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -27,6 +28,20 @@ class EmploymentYear:
     end: date
     is_partial: bool
     whole_months: int  # Number of whole months (for partial year)
+    completes_waiting: bool = False  # the entitlement arises only when this year is completed
+
+
+def payment_due(year: EmploymentYear, payment_months: tuple[int, int], ends_employment: bool) -> date:
+    """The last day the year's recreation was to be paid on (SKILL §Payment Date): the end of the
+    order's payment season (June-September) that began inside the year. A waiting year: not before it is
+    completed. The end of the employment, when it came first or when no season began in the year."""
+    first, last = payment_months
+    seasons = [date(y, last, monthrange(y, last)[1]) for y in range(year.start.year, year.end.year + 1)
+               if year.start <= date(y, first, 1) <= year.end]
+    due = seasons[-1] if seasons else year.end
+    if year.completes_waiting:
+        due = max(due, year.end)
+    return min(due, year.end) if ends_employment else due
 
 
 def _add_years(d: date, years: int) -> date:
@@ -177,6 +192,7 @@ def _years_by_continuous_employment(
                     end=real(actual_end),
                     is_partial=is_partial,
                     whole_months=whole,
+                    completes_waiting=waiting_period and y == 1,
                 ))
                 rows.append(base_row + y)
                 y += 1
@@ -199,8 +215,9 @@ def _compute_avg_scope_for_year(
 
     Only months in which the worker was employed every day count (user decision
     10.12.2026, recreation/SKILL.md §Step 5): a first or last partial month, or a
-    month cut by a break, has a diluted job scope and is left out. If no month is
-    whole, all months with employment are used.
+    month cut by a break, has a diluted job scope and is left out. If no month of the
+    year is whole, its months with employment are used, each month's scope ÷ the part of it in
+    which the worker was employed (user decision 25.12.2026: always by the actual scope).
     """
     if not month_aggregates:
         return Decimal("1")  # Default to full scope if no data
@@ -210,13 +227,22 @@ def _compute_avg_scope_for_year(
         end = date(y + 1, 1, 1) if m == 12 else date(y, m + 1, 1)
         return date(y, m, 1), end - timedelta(days=1)
 
-    candidates = month_aggregates
+    def employed_part(ym: tuple[int, int]) -> Decimal:
+        first, last = month_bounds(ym)
+        days = {n for ep in employment_periods
+                for n in range(max(ep.start, first).toordinal(), min(ep.end, last).toordinal() + 1)}
+        return Decimal(len(days)) / Decimal(last.day)
+
+    candidates, scopes = month_aggregates, {}
     if employment_periods:
         employed = [ma for ma in month_aggregates
                     if any(ep.start <= month_bounds(ma.month)[1] and ep.end >= month_bounds(ma.month)[0]
                            for ep in employment_periods)]
         whole = [ma for ma in employed if _is_fully_employed(*month_bounds(ma.month), employment_periods)]
-        candidates = whole or employed or month_aggregates
+        in_year = [ma for ma in whole if month_bounds(ma.month)[0] <= year_end and month_bounds(ma.month)[1] >= year_start]
+        candidates = in_year or employed or month_aggregates
+        if not in_year:
+            scopes = {ma.month: min(ma.job_scope / employed_part(ma.month), Decimal("1")) for ma in employed}
 
     total_weight = Decimal("0")
     weighted_sum = Decimal("0")
@@ -242,7 +268,7 @@ def _compute_avg_scope_for_year(
             weight = Decimal(overlap_days) / Decimal(month_days)
 
             total_weight += weight
-            weighted_sum += weight * ma.job_scope
+            weighted_sum += weight * scopes.get(ma.month, ma.job_scope)
 
     if total_weight == 0:
         return Decimal("1")  # Default to full scope if no overlap
@@ -370,6 +396,8 @@ def compute_recreation(
     seniority_basis: str = "industry",
     waive_last_waiting: bool = False,
     temp_months: int = 0,
+    payment_months: tuple[int, int] = (6, 9),
+    paid_monthly: Callable[[date, date], bool] | None = None,
 ) -> RecreationResult:
     """Compute recreation pay entitlement.
 
@@ -388,6 +416,8 @@ def compute_recreation(
             after 11+ months, the §3 presumption; per-case toggle, SKILL §Dismissal Near a Year)
         temp_months: agriculture/gardening §32(ד): the first N months are temporary work (paid
             as a share of the wage by the pipeline), recreation days start after them
+        payment_months: the order's payment season, first and last month
+        paid_monthly: whether a year (start, end) was paid with every wage (cleaning, hourly)
 
     Returns:
         RecreationResult with all calculation details
@@ -412,6 +442,7 @@ def compute_recreation(
     if temp_months and employment_years:
         employment_years, seniority_rows = _drop_temp_months(
             employment_years, seniority_rows, temp_months, employment_periods)
+    if temp_months:  # also in an employment of less than a month: 3% for every month that starts in it
         result.temp_months_end = _add_months(min(p.start for p in employment_periods), temp_months)
     if not employment_years:
         result.entitled = False
@@ -422,6 +453,8 @@ def compute_recreation(
 
     # Get all effective dates for segments computation
     all_effective_dates = get_all_effective_dates(industry) if get_all_effective_dates else []
+
+    last_days = {max(p.end for p in group) for group in split_continuous(employment_periods)}
 
     # Step 3-8: Calculate for each employment year
     grand_total_days = Decimal("0")
@@ -486,6 +519,8 @@ def compute_recreation(
             entitled_days=entitled_days,
             segments=segments,
             entitled_value=entitled_value,
+            payment_due=None if paid_monthly and paid_monthly(emp_year.start, emp_year.end)
+            else payment_due(emp_year, payment_months, emp_year.end in last_days),
         )
         result.years.append(year_data)
 

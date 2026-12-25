@@ -335,5 +335,10 @@ export const normalizeInput = (raw: unknown): SSOTInput => {
   for (const k of Object.keys(empty)) {
     out[k] = fillDefaults(raw[k], empty[k], descriptive.includes(k));
   }
+  // null = the user emptied the date; only a client that never had one gets the default
+  if (raw.filing_date === null) out.filing_date = null;
+  // null = a questionnaire client who still works there: the lawyer chooses (user, 25.12.2026). An
+  // unanswered reason arrives from the server as "fired" (questionnaire_import.questionnaire_case)
+  if (raw.termination_reason === null) out.termination_reason = null;
   return out as unknown as SSOTInput;
 };

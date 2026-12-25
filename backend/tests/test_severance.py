@@ -377,10 +377,10 @@ class TestFixture5CleaningFiredWithOT:
 
 
 class TestFixture6SalaryChangedInLastYear:
-    """Fixture 6: Salary changed in last year."""
+    """Fixture 6: the wage rose in the last year."""
 
-    def test_salary_changed_uses_average(self):
-        """Test that salary change in last 12 months uses average."""
+    def test_rise_uses_last_wage_for_all_months(self):
+        """The last wage applies to the whole employment (user, 25.12.2026; it was an average)."""
         start = date(2022, 1, 1)
         end = date(2024, 6, 30)
 
@@ -416,12 +416,15 @@ class TestFixture6SalaryChangedInLastYear:
         )
 
         assert result.eligible is True
-        assert result.last_salary_info.salary_changed_in_last_year is True
-        assert result.last_salary_info.method == LastSalaryMethod.AVG_12_MONTHS
+        assert result.last_salary_info.method == LastSalaryMethod.LAST_SALARY
 
-        # last_salary should be avg of last 12 months (Jul 2023 - Jun 2024)
-        # 6 months at 8,000 + 6 months at 10,000 = avg 9,000
-        assert abs(result.last_salary_info.last_salary - Decimal("9000")) < Decimal("1")
+        assert result.last_salary_info.last_salary == Decimal("10000")
+        assert result.full_severance.base_total == Decimal("10000") * Decimal("0.08333") * 30
+        assert result.path == SeverancePath.SECTION_14_HOLDS
+        # section 14 holds: 6% of the last wage is replaced, 2.333% of it is claimed for every month,
+        # and not the severance less the deposits of the lower wages (user, 25.12.2026)
+        assert result.section_14_covered == Decimal("24999") * Decimal("0.06") / Decimal("0.08333")
+        assert result.total_claim == Decimal("24999") - result.section_14_covered
 
 
 class TestFixture7Ineligible:
@@ -809,7 +812,6 @@ class TestTwoEffectivePeriodsWithDifferentSalaries:
 
         # Last salary should be 10,000 (no change in last 12 months)
         assert result.last_salary_info.last_salary == Decimal("10000")
-        assert result.last_salary_info.salary_changed_in_last_year is False
 
         # Full severance uses last_salary for ALL months
         for detail in result.full_severance.base_monthly_detail:
@@ -929,8 +931,7 @@ class TestFixture10PartialMonthsExcludedFromLastSalary:
         assert result.eligible is True
         # Last salary should be 8,000 from last full month (2024-05)
         assert result.last_salary_info.last_salary == Decimal("8000")
-        assert result.last_salary_info.method == LastSalaryMethod.LAST_FULL_PMR
-        assert result.last_salary_info.salary_changed_in_last_year is False
+        assert result.last_salary_info.method == LastSalaryMethod.LAST_SALARY
 
 
 class TestFixture11AllMonthsPartialFallback:
@@ -968,8 +969,7 @@ class TestFixture11AllMonthsPartialFallback:
         assert result.eligible is True
         # Fallback to all months, salary 10,000 (no change)
         assert result.last_salary_info.last_salary == Decimal("10000")
-        assert result.last_salary_info.method == LastSalaryMethod.LAST_FULL_PMR
-        assert result.last_salary_info.salary_changed_in_last_year is False
+        assert result.last_salary_info.method == LastSalaryMethod.LAST_SALARY
 
 
 def test_pmr_weights_split_month_once():
@@ -1029,10 +1029,7 @@ def test_cleaning_additions_not_doubled_on_split_month():
 
 
 class TestSplitMonthCountsInLastSalary:
-    """S2 (user decision 10.12.2026): a month split by a mid-month raise is a full month.
-
-    Each part counts proportionally: the month's salary = the PMRs weighted by their hours.
-    """
+    """A raise in the middle of the last month: the last wage is the raised one."""
 
     def test_mid_month_raise_is_not_dropped(self):
         pmrs, mas = [], []
@@ -1065,10 +1062,54 @@ class TestSplitMonthCountsInLastSalary:
         )
 
         info = result.last_salary_info
-        # Last 12 months = 02.2023–01.2024; January counts once, at 9,000
-        months = [p.month for p in info.pmrs_used]
-        assert months.count((2024, 1)) == 1
-        jan = next(p for p in info.pmrs_used if p.month == (2024, 1))
-        assert jan.salary_monthly == Decimal("9000")
-        assert info.salary_changed_in_last_year is True
-        assert info.last_salary == (Decimal("8000") * 11 + Decimal("9000")) / 12
+        # the last wage, not the month's average of 9,000
+        assert info.last_salary == Decimal("10000")
+        assert [p.month for p in info.pmrs_used] == [(2024, 1)]
+        assert {m.salary_used for m in result.full_severance.base_monthly_detail} == {Decimal("10000")}
+
+
+class TestLastWage:
+    """severance/SKILL.md §Last Salary Determination (user decision 25.12.2026)."""
+
+    def _wages(self, *months):
+        """(amount, monthly value, net_or_gross, type) per month from 01.2022 → (info, wage of each month)."""
+        from app.modules.severance_salary import _determine_last_salary
+        from app.ssot import NetOrGross, SalaryType
+        pmrs = []
+        for i, (amount, value, net, kind) in enumerate(months):
+            p = make_pmr((2022 + i // 12, i % 12 + 1), "ep1", Decimal(str(value)))
+            p.salary_input_amount = Decimal(str(amount))
+            p.salary_input_net_or_gross, p.salary_input_type = NetOrGross(net), SalaryType(kind)
+            pmrs.append(p)
+        eps = [make_effective_period("ep1", date(2022, 1, 1), date(2024, 12, 31))]
+        info, used = _determine_last_salary(list(reversed(pmrs)), eps)
+        return info, [int(used[("ep1", p.month)]) for p in pmrs]
+
+    def _gross(self, *values):
+        return self._wages(*((v, v, "gross", "monthly") for v in values))
+
+    def test_reduction_uses_the_wage_on_its_eve(self):
+        info, used = self._gross(9000, 10000, 8000, 8000)
+        assert used == [10000, 10000, 8000, 8000]
+        assert info.last_salary == Decimal("8000") and info.method == LastSalaryMethod.BEFORE_REDUCTION
+        assert info.wage_rose  # 01.2022: paid 9,000, counted by 10,000
+        assert [int(p.salary_monthly) for p in info.pmrs_used] == [8000, 10000]
+
+    def test_rise_after_a_reduction(self):
+        assert self._gross(10000, 8000, 9000)[1] == [10000, 9000, 9000]
+        info, used = self._gross(10000, 8000, 10500)  # made up for: the last wage is not lower
+        assert used == [10500] * 3 and info.method == LastSalaryMethod.LAST_SALARY
+
+    def test_two_reductions(self):
+        assert self._gross(10000, 9000, 8000)[1] == [10000, 9000, 8000]
+
+    def test_not_a_reduction(self):
+        """The same wage as entered, with a lower monthly value: another tax year or another pattern;
+        and a monthly wage cut together with the job scope (the same full-time value)."""
+        same_net = self._wages((6000, 6850, "net", "monthly"), (6000, 6800, "net", "monthly"))
+        same_daily = self._wages((400, 9100, "gross", "daily"), (400, 8667, "gross", "daily"))
+        half_job = self._wages((8000, 8000, "gross", "monthly"), (4000, 8000, "gross", "monthly"))
+        assert same_net[1] == [6800, 6800] and same_daily[1] == [8667, 8667] and half_job[1] == [8000, 8000]
+
+    def test_another_type_of_wage_with_a_lower_value_is_a_reduction(self):
+        assert self._wages((10000, 10000, "gross", "monthly"), (45, 8190, "gross", "hourly"))[1] == [10000, 8190]

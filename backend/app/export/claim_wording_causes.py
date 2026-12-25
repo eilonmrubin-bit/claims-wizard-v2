@@ -11,6 +11,7 @@ import re
 from calendar import monthrange
 
 from .claim_voice import ADVICE, fixed, say
+from .legal_text import legal_text
 
 ENTITLED = fixed("משכך, זכאי התובע", f"משכך, ו{ADVICE}, אני זכאי")
 ENTITLED_ = fixed("משכך זכאי התובע", f"משכך, ו{ADVICE}, אני זכאי")
@@ -76,9 +77,13 @@ UNPAID_WAGES = fixed("כאמור לעיל, הלינה הנתבעת את שכר �
                      "כמפורט לעיל, הנתבעת לא שילמה לי את שכר עבודתי.")
 
 
+UNTIL_18 = "עד שמלאו לתובע 18 שנה"
+
+
 def below_minimum(below: str) -> str:
+    mine = below.replace(UNTIL_18, "עד שמלאו לי 18 שנה")
     return say(f"שכרו של התובע נפל {below} בחודשים המפורטים להלן, ולכן זכאי הוא להשלמת שכרו, כדלהלן:",
-               f"{ADVICE}, נפל שכרי {below} בחודשים המפורטים להלן, ולכן אני זכאי להשלמת שכרי, כדלהלן:")
+               f"{ADVICE}, נפל שכרי {mine} בחודשים המפורטים להלן, ולכן אני זכאי להשלמת שכרי, כדלהלן:")
 
 
 def permit_deduction(span: str, amount: str) -> str:
@@ -145,8 +150,9 @@ GROSS_HOURLY_LEAD = fixed(
 
 
 # ---------------------------------------------------------------- severance, pension, training fund
-def determining_wage(amount: str) -> str:
-    return say(f"שכרו הקובע של התובע עמד על {amount} ₪.", f"שכרי הקובע עמד על {amount} ₪.")
+def determining_wage(amount: str, parts: str = "") -> str:
+    """parts: what the wage holds, when the order's supplements are part of it (wage_supplements.py)."""
+    return say(f"שכרו הקובע של התובע עמד על {amount} ₪{parts}.", f"שכרי הקובע עמד על {amount} ₪{parts}.")
 
 
 def worked_uninsured(years: str, months: str, what: str, in_part: bool) -> str:
@@ -178,6 +184,19 @@ def severance_by_law(wage: str) -> str:
                "לקבלת פיצויים בשיעור ",
                f"שכרי החודשי האחרון עמד על {wage} ₪ ברוטו. משכך, ו{ADVICE}, אני זכאי בהתאם לחוק פיצויי פיטורים "
                "לקבלת פיצויי פיטורים מלאים בשיעור ")
+
+
+def wage_cut(cuts: list[tuple[str, str]]) -> str:
+    """Severance by the law after a reduction of the wage (severance SKILL §Last Salary, 25.12.2026).
+    cuts: (the last day of the wage before the reduction, that wage)."""
+    many = len(cuts) > 1
+    spans = " ו-".join(f"{wage} ₪ עד יום {day}" for day, wage in cuts)
+    regs = legal_text().names["law.severance_regs"]
+    what = "ההפחתות" if many else "ההפחתה"
+    return say(f"שכרו של התובע הופחת במהלך עבודתו. בהתאם לתקנה 8 ל{regs}, התקופה שלפני {what} מחושבת לפי שכרו "
+               f"ערב {'כל הפחתה' if many else 'ההפחתה'}: {spans}.",
+               f"שכרי הופחת במהלך עבודתי. {ADVICE}, התקופה שלפני {what} מחושבת לפי שכרי "
+               f"ערב {'כל הפחתה' if many else 'ההפחתה'}: {spans}.")
 
 
 IN_THE_ALTERNATIVE = "לחילופין"
@@ -267,7 +286,8 @@ def except_deducted(sums: bool, days: bool) -> str:
 
 # "הנתבעת לא שילמה לתובע ...": the right when part of it was paid
 WHOLE_RIGHT = {"תוספת ותק": "את מלוא תוספת הוותק", "מענק שנתי": "את מלוא המענק השנתי",
-               "דמי כלכלה": "את מלוא דמי הכלכלה", "תוספת משפחה": "את מלוא תוספת המשפחה"}
+               "דמי כלכלה": "את מלוא דמי הכלכלה", "תוספת משפחה": "את מלוא תוספת המשפחה",
+               'אש"ל ליום עבודה': 'את מלוא האש"ל ליום עבודה'}
 
 
 def paid_to_training_fund(amount: str) -> str:
@@ -393,6 +413,23 @@ MEAL_ALLOWANCE = fixed('בהתאם לצו ההרחבה זכאי התובע לת�
 EACH_NIGHT = fixed("לכל לילה שבו לן", "לכל לילה שבו לנתי")
 IN_EMPLOYER_APARTMENT = fixed("בדירה שסופקה לו על ידי הנתבעת", "בדירה שסופקה לי על ידי הנתבעת")
 IN_OWN_APARTMENT = fixed("בדירה ששכר על חשבונו", "בדירה ששכרתי על חשבוני")
+# on whose demand he slept there (meal-allowance SKILL §3.2), by the result's demand_basis
+LODGING_DEMAND = {
+    "employer": "על פי דרישת הנתבעת ו/או מי מטעמה",
+    "circumstances": fixed("לאחר שהנתבעת לא העמידה לו כל אפשרות סבירה לשוב לביתו בתום יום העבודה, ובכך נדרש ללון שם",
+                           "לאחר שהנתבעת לא העמידה לי כל אפשרות סבירה לשוב לביתי בתום יום העבודה, ובכך נדרשתי ללון שם"),
+}
+LODGING_DEMAND_UNKNOWN = "[על פי דרישת הנתבעת ו/או מי מטעמה]"
+NO_WAY_HOME = fixed(
+    "ברוב ימי העבודה הסתיימה עבודתו של התובע לאחר השעה 17:00, מקום מגוריו מרוחק 40 ק\"מ ומעלה מאתר העבודה, והנתבעת "
+    "לא סיפקה לו הסעה לביתו. בנסיבות אלה לא יכול היה התובע לשוב לביתו מדי יום ולהתייצב לעבודה למחרת.",
+    "ברוב ימי העבודה הסתיימה עבודתי לאחר השעה 17:00, מקום מגוריי מרוחק 40 ק\"מ ומעלה מאתר העבודה, והנתבעת לא "
+    "סיפקה לי הסעה לביתי. בנסיבות אלה לא יכולתי לשוב לביתי מדי יום ולהתייצב לעבודה למחרת.")
+DEMAND_DETAILS_MISSING = fixed("[מי דרש מהתובע ללון שם, מתי ובאילו נסיבות]", "[מי דרש ממני ללון שם, מתי ובאילו נסיבות]")
+# the meals of a renovation worker's work day (construction order 2015 §65)
+NO_MEALS = fixed("הנתבעת לא סיפקה לתובע ארוחות בימי עבודתו.", "הנתבעת לא סיפקה לי ארוחות בימי עבודתי.")
+MEALS_NOT_STATED = fixed("[הנתבעת לא סיפקה לתובע ארוחות בימי עבודתו.]", "[הנתבעת לא סיפקה לי ארוחות בימי עבודתי.]")
+NIGHTS_NOT_COUNTED = 'ימי העבודה שבגינם נתבע אש"ל עבור לינה אינם נכללים בחישוב זה.'
 STAYED = fixed("לן התובע", "לנתי")
 STAYED_ = fixed("התובע לן", "לנתי")
 TO_HIS_WORK = fixed("לעבודתו", "לעבודתי")
@@ -403,6 +440,13 @@ SPOUSE = {
     "not_working": fixed("התובע נשוי ובת זוגו אינה עובדת.", "אני נשוי ובת זוגי אינה עובדת."),
     "working": fixed("התובע נשוי ובת זוגו עובדת.", "אני נשוי ובת זוגי עובדת."),
 }
+
+
+def some_meals(days: str) -> str:
+    """days: "יום עבודה אחד" / "3 ימי עבודה"."""
+    days = f"-{days}" if days[0].isdigit() else days
+    return say(f"הנתבעת סיפקה לתובע ארוחה ב{days} בשבוע בלבד. ימים אלה אינם נכללים בחישוב.",
+               f"הנתבעת סיפקה לי ארוחה ב{days} בשבוע בלבד. ימים אלה אינם נכללים בחישוב.")
 
 
 def by_order(source: str, right: str, unpaid: str) -> str:
@@ -474,11 +518,22 @@ PARTIAL_REPORT = fixed(
 # The source of the extra pay for overtime. חוק שעות עבודה ומנוחה does not apply under 18 (§44 of the
 # youth law); there the rulings give a similar "שכר ראוי" (24.12.2026)
 EXTRA_BY_LAW = "המחויבת בחוק שעות עבודה ומנוחה"
+EXTRA_BY_ORDER = f"{EXTRA_BY_LAW} ובצו ההרחבה"
 EXTRA_UNDER_18 = "שנקבעה בפסיקה כשכר ראוי לעובד שטרם מלאו לו 18 שנה, בשיעור דומה לקבוע בחוק שעות עבודה ומנוחה"
-EXTRA_BOTH = fixed(
-    f"{EXTRA_BY_LAW}, ועד שמלאו לתובע 18 שנה – בתוספת בשיעור דומה, שנקבעה בפסיקה כשכר ראוי",
-    f"{EXTRA_BY_LAW}, ועד שמלאו לי 18 שנה – בתוספת בשיעור דומה, שנקבעה בפסיקה כשכר ראוי")
 
 
-def extra_source(youth: bool, adult: bool) -> str:
-    return EXTRA_BY_LAW if not youth else EXTRA_BOTH if adult else EXTRA_UNDER_18
+def _extra_both(by: str) -> str:
+    return fixed(f"{by}, ועד שמלאו לתובע 18 שנה – בתוספת בשיעור דומה, שנקבעה בפסיקה כשכר ראוי",
+                 f"{by}, ועד שמלאו לי 18 שנה – בתוספת בשיעור דומה, שנקבעה בפסיקה כשכר ראוי")
+
+
+EXTRA_BOTH, EXTRA_BOTH_BY_ORDER = _extra_both(EXTRA_BY_LAW), _extra_both(EXTRA_BY_ORDER)
+
+
+def extra_source(youth: bool, adult: bool, by_order: bool = False) -> str:
+    """`by_order`: the industry's order gives more than the law for hours in the claim."""
+    if youth and not adult:
+        return EXTRA_UNDER_18
+    if by_order:
+        return EXTRA_BOTH_BY_ORDER if youth else EXTRA_BY_ORDER
+    return EXTRA_BOTH if youth else EXTRA_BY_LAW

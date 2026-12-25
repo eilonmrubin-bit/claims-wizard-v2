@@ -155,7 +155,7 @@ def parse_pattern_source(d: dict):
     from app.modules.pattern_translator import (
         PatternSource, PatternType, PatternLevelC,
         DayTypeInput, DayType, CountPeriod,
-        NightPlacement
+        NightPlacement, LevelCMode
     )
 
     level_c_data = None
@@ -177,6 +177,8 @@ def parse_pattern_source(d: dict):
             start=parse_date(d.get("start")),
             end=parse_date(d.get("end")),
             day_types=day_types,
+            # the form's "טווח (שעה-שעה)": each day type carries its own clock times, not a length
+            mode=LevelCMode.DETAILED if lc.get("input_mode") == "time_range" else LevelCMode.STATISTICAL,
             night_placement=NightPlacement(lc.get("night_placement", "average")),
         )
 
@@ -249,6 +251,15 @@ def read_lodging(data: dict[str, Any]) -> LodgingInput | None:
             raise
         periods = raw.get("periods") if isinstance(raw, dict) else None
         return LodgingInput(periods=[LodgingPeriod() for _ in (periods if isinstance(periods, list) else [])])
+
+
+def _week_days(raw: Any) -> int | None:
+    """Days a week, 0-7. Anything else = not stated."""
+    try:
+        n = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return n if 0 <= n <= 7 else None
 
 
 def _section_notes(raw: Any) -> dict[str, str]:
@@ -338,6 +349,8 @@ def read_ssot_input(data: dict[str, Any]) -> SSOTInput:
         lodging_input=read_lodging(data),
         is_construction_foreman=bool(data.get("is_construction_foreman", False)),
         is_cleaning_supervisor=bool(data.get("is_cleaning_supervisor", False)),
+        is_renovation_worker=bool(data.get("is_renovation_worker", False)),
+        employer_meal_days=_week_days(data.get("employer_meal_days")),
         alternative=_parse_alternative(data.get("alternative")),
         training_fund_tiers=[
             TrainingFundTier(

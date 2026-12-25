@@ -7,7 +7,12 @@
     "threshold_night": 7.0,
     "tier1_max_hours": 2,
     "industry_overrides": {
-      "halls": { "threshold_night": 6 }
+      "halls": { "threshold_night": 6 },
+      "wood": { "threshold_5day": 8 },
+      "wood_large": { "threshold_5day": 8 },
+      "agriculture": { "rest_regular_rate": 1.75, "friday_5day_rate": 1.5 },
+      "gardening": { "rest_regular_rate": 1.75, "friday_5day_rate": 1.5 },
+      "metal_large": { "threshold_5day": 8, "rest_regular_rate": 2 }
     },
     "youth": {
       "weekly_cap": 40,
@@ -52,6 +57,7 @@
       "salary_completion": "general",
       "travel": "general",
       "meal_allowance": "general",
+      "daily_meals": "general",
       "seniority_bonus": "general",
       "annual_grant": "general",
       "meal_money": "general",
@@ -85,6 +91,15 @@
         "source": "צו ההרחבה בחקלאות 2001 (י\"פ 4965), סעיף 37 ונספח ב'",
         "claim_source": "סעיף 37 לצו ההרחבה ולנספח ב' לו",
         "per_work_day": 4.0
+      }
+    }
+  },
+  "daily_meals_config": {
+    "industries": {
+      "construction": {
+        "source": "צו ההרחבה בענף הבנייה 2015 (י\"פ 7134), סעיף 65 (עובד שיפוצים)",
+        "claim_source": "סעיף 65 לצו ההרחבה",
+        "per_work_day": 20.0
       }
     }
   },
@@ -373,14 +388,14 @@
       "general": { "name": "כללי", "waiting_period": true, "seniority_basis": "employer" },
       "construction": { "name": "בניין", "waiting_period": true, "seniority_basis": "industry" },
       "agriculture": { "name": "חקלאות", "waiting_period": false, "seniority_basis": "employer", "temp_months": 6, "temp_pay_rate": "0.03" },
-      "cleaning": { "name": "נקיון", "waiting_period": false, "seniority_basis": "employer" },
+      "cleaning": { "name": "נקיון", "waiting_period": false, "seniority_basis": "employer", "hourly_paid_monthly": true },
       "metal": { "name": "מתכת, חשמל ואלקטרוניקה", "waiting_period": true, "seniority_basis": "employer" },
       "wood": { "name": "עץ (עד 20 עובדים)", "waiting_period": true, "seniority_basis": "employer" },
       "wood_large": { "name": "עץ (מעל 20 עובדים)", "waiting_period": true, "seniority_basis": "employer" },
       "metal_large": { "name": "מתכת (מעל 20 עובדים)", "waiting_period": true, "seniority_basis": "employer" },
       "garages": { "name": "מוסכים", "waiting_period": true, "seniority_basis": "employer" },
       "gardening": { "name": "גננות ונוי", "waiting_period": false, "seniority_basis": "employer", "temp_months": 6, "temp_pay_rate": "0.03" },
-      "halls": { "name": "אולמות וגני אירועים", "waiting_period": true, "seniority_basis": "employer" }
+      "halls": { "name": "אולמות וגני אירועים", "waiting_period": true, "seniority_basis": "employer", "payment_months": [8, 8] }
     }
   }
 }

@@ -134,7 +134,7 @@ def severance_lines(sv: SeveranceData, share: MonthShare, inp: SSOTInput) -> Rig
     break), "contributions_base" / "contributions" (the order's contributions:
     months × wage × scope, base × rate), "alt_base" / "alt" (in the alternative, the general
     pension order's contributions over the claim period). Facts: "years" (the years the lines
-    multiply), "section_14" (the required contributions deducted), "alt_cut" (1 when part of the
+    multiply), "section_14" (what the deposits replace, deducted) and "section_14_rate" (its share), "alt_cut" (1 when part of the
     period is time-barred)."""
     rp = RightPresentation()
     if not sv.eligible:
@@ -187,8 +187,13 @@ def severance_lines(sv: SeveranceData, share: MonthShare, inp: SSOTInput) -> Rig
         rp.groups.append(g)
         rp.facts["main"] = sum((ln.amount for ln in g.lines), ZERO)
         if path == "section_14_holds":
-            req_sum = sum((e[3] for e in entries(req, cr, lim)), ZERO)
-            rp.facts["section_14"] = (cr * req_sum + add_total) if cr else req.grand_total
+            rp.facts["section_14"] = sv.section_14_covered
+            # the part of the severance that the deposits replace (6% = 72%), when it is one rate in
+            # all the months deposited for (no waiting period, no wage ceiling)
+            whole = sum((x.amount * x.deposited_share for x in full.base_monthly_detail), ZERO)
+            covered = sum((x.section_14_covered for x in full.base_monthly_detail), ZERO)
+            if whole > 0 and sr > 0 and add_total <= 0 and abs(covered - whole * cr / sr) < Decimal("0.01"):
+                rp.facts["section_14_rate"] = cr / sr
         # the general order's wording: over the whole employment, or one line when the rows do
         # not add up to the base
         if sr > 0:

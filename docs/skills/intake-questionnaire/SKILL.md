@@ -100,7 +100,7 @@ description: קליטת קובץ השאלון מהדרייב - תבנית הקו
 - בקליטה נשמר בלקוח `intake.questionnaire = {data, seen, file, imported_at, updated_at?}`: `seen` = התשובות שהמשתמש כבר ראה.
 - כשהתשובות בקובץ שונות מ-`seen`, השאלון מופיע ב"יש עדכון מנסרין". `GET /questionnaires/inbox/changes?file=` מחזיר רק
   שאלות שהשתנו, ו-`POST /questionnaires/inbox/update {file, accept}` מכניס את מה שסומן.
-- המיזוג: build_input לפני ואחרי, ורק העלים שהשתנו נכתבים על הלקוח. מה שהמשתמש תיקן בעצמו בשדות אחרים נשאר.
+- המיזוג: build_input לפני ואחרי, ורק העלים שהשתנו נכתבים על הלקוח, גם בתוך שורה של רשימה (תקופה, דפוס, מדרגת שכר) כל עוד בלקוח יש אותן שורות. כשהשורות שונות, הרשימה מוחלפת כולה. מה שהמשתמש תיקן בעצמו בשדות אחרים נשאר.
 
 ## סיכום בעברית (`app/questionnaire_summary.py`)
 
@@ -128,11 +128,15 @@ description: קליטת קובץ השאלון מהדרייב - תבנית הקו
 | salary_type, salary_amount | salary_tiers[0], net |
 | salary_periods | salary_tiers: מדרגה לכל שורה, net |
 | long_day_paid | same → דגל צהוב, והשכר לא מסומן כגלובלי: זו החלטה של המשתמש (24.12.2026, במקום סימון אוטומטי) |
-| end_reason | termination_reason (fired / resigned / other_stop) |
+| end_reason | termination_reason (fired / resigned / other_stop). מי שעדיין עובד: השדה נשאר ריק ודגל מבקש להשלים (המשתמש, 25.12.2026). אין תשובה: הלקוח נפתח עם "פוטר" (המשתמש, 22.12.2026) ודגל |
 | notice_given, hearing = כן | claim_document.no_prior_notice / no_hearing = false |
 | work_permit, payslips | claim_document; בלי היתר, או בלי תשובה על תלושים → payslips = none (ברירת המחדל: לא קיבל תלושים, המשתמש 21.12.2026) |
 | contract | none → no_employment_notice = true; hebrew_only → contract_hebrew_only (ו-no_employment_notice = false); signed → no_employment_notice = false; בלי תשובה → true, ברירת המחדל של לקוח חדש (המשתמש, 24.12.2026) |
 | home_daily, lodging_place, travel_cost | claim_document.lodging_place, home_travel_cost |
+| lodging_demand (employer / no_way_home / own_choice), lodging_demand_details | בבנייה: claim_document באותם שמות (meal-allowance §3.2). חסר = לא צוין, בלי הנחה |
+| employer_transport | בבנייה: claim_document.employer_transport. חסר או "לא זוכר" = לא ידוע, ולא "לא". לא מסיקים אותו מ-no_way_home |
+| renovation_work, renovation_employer | בבנייה: is_renovation_worker, רק כשהתשובה על שתיהן כן. renovation_work = כן בלי renovation_employer: דגל צהוב |
+| meals_days | employer_meal_days (0-7; 0 הוא תשובה). חסר = לא צוין |
 | return_frequency + lodging_nights | lodging_input: תקופת לינה לכל תקופת עבודה, שהייה אחת של lodging_nights לילות לשבוע / לשבועיים (cycle_weeks = 2) / לחודש. בלי מספר, תדירות "אחר" או מספר שלא נכנס ביחידה: דגל צהוב |
 | unpaid_amount | claim_document.manual_items.unpaid_wages |
 | end_payment_amount | deductions_input.severance |

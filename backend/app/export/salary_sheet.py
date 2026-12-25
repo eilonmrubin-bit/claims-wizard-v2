@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from openpyxl.utils import get_column_letter
 
+from .claim_wording_facts import renovation_grade
 from .layout import (
     A_CENTER, A_NUM, A_RIGHT, B_CELL, B_HEAD, F_BODY, F_BOLD, F_HEAD, F_NOTE, F_TITLE, FILL_HEAD,
     FILL_TOTAL, FMT_MONEY, Ctx, d, month_bounds, parties_cell, setup_print,
@@ -115,7 +116,7 @@ def _youth_day_value(r: dict, day_hours: float) -> str:
             f"לפי ימים: {_hrs(day_hours)} שעות.")
 
 
-def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
+def calc_steps(r: dict, net_as_gross: bool = False, renovation: bool = False) -> list[str]:
     """The salary calculation in full sentences (the steps of the app's salaryCalc.ts, worded for the court)."""
     typ = r.get("salary_input_type")
     net = r.get("salary_input_net_or_gross") == "net"
@@ -222,7 +223,7 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
 
     src = r.get("minimum_source")
     if r.get("minimum_applied") and src == "tariff":
-        steps.append(f"השכר נמוך מהשכר התעריפי בצו ההרחבה בענף הבנייה (דרגה {r.get('tariff_grade') or 1}: "
+        steps.append(f"השכר נמוך מהשכר התעריפי בצו ההרחבה בענף הבנייה{' לעובד שיפוצים' if renovation else ''} (דרגה {r.get('tariff_grade') or 1}: "
                      f"{_money(r.get('minimum_wage_value'))} {unit}), ולכן החישוב נעשה לפי השכר התעריפי.")
     elif r.get("minimum_applied") and src == "cleaning":
         steps.append(f"השכר נמוך משכר המינימום הענפי בענף הניקיון ({_money(r.get('minimum_wage_value'))} {unit}), "
@@ -231,8 +232,8 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
         steps.append(youth_parts_step(r, unit))
     elif r.get("minimum_applied") and src == "youth":
         pct = round(float(r.get("minimum_youth_factor") or 0) * 100)
-        steps.append(f"התובע טרם מלאו לו 18 שנה, ולכן חל עליו שכר המינימום לנער עובד ({pct}% משכר המינימום): "
-                     f"{_money(r.get('minimum_wage_value'))} {unit}. השכר נמוך ממנו, ולכן החישוב נעשה לפיו.")
+        steps.append(f"לתובע טרם מלאו 18 שנה, ולכן חל שכר המינימום לנער עובד ({pct}% משכר המינימום): "
+                     f"{_money(r.get('minimum_wage_value'))} {unit}. השכר נמוך משכר המינימום, ולכן החישוב נעשה לפיו.")
     elif r.get("minimum_applied"):
         steps.append(f"השכר נמוך משכר המינימום ({_money(r.get('minimum_wage_value'))} {unit}), "
                      "ולכן החישוב נעשה לפי שכר המינימום.")
@@ -391,7 +392,7 @@ def build_salary_sheet(wb, ctx: Ctx, index: int | None = None) -> bool:
         h.font = F_BOLD
         h.alignment = A_RIGHT
         r += 1
-        for step in calc_steps(row["rec"], as_gross):
+        for step in calc_steps(row["rec"], as_gross, bool(renovation_grade(ctx.inp))):
             ws.merge_cells(f"A{r}:{last}{r}")
             c = ws.cell(r, 1, step)
             c.font = F_BODY

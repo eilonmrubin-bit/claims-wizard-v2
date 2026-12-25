@@ -95,10 +95,6 @@ class CauseSentences:
                 and float(b.facts.get("claim_share") or 0) > 0]
         five_only = bool(days) and max(days) <= 5 + 1e-9
         s = f"{WC.HOLIDAYS_CHECKED}{num(due)} ימי חג"
-        # an election day in a partly barred year counts by the year's share, so the days in the
-        # sum below differ from this count (user, 12.12.2026: explain it here)
-        if any(0 < float(y.get("_ef") or 0) < 1 - 1e-9 for y in per_year):
-            s += " (מתוכם יום בחירה, שחושב לפי החלק היחסי של השנה שלא התיישן)"
         # a seven-day worker is paid for a holiday on his rest day too (user, 24.12.2026)
         on_rest = any(x.get("entitled") and x.get("is_rest_day") for y in per_year for x in y.get("holidays") or [])
         rest_out = any(r == "חג שחל ביום המנוחה" for r in reasons)

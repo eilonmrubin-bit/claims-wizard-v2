@@ -165,7 +165,7 @@ class TestClaimExport:
 
     def test_lodging_fact_before_the_pattern_and_travel_refers_to_it(self):
         data = {"termination_reason": "fired", "industry": "construction",
-                "claim_document": {"lodging_place": "sites", "home_travel_cost": 1700}}
+                "claim_document": {"lodging_place": "sites", "home_travel_cost": 1700, "lodging_demand": "employer"}}
         base = _computed_ssot(**data)
         ep = base["input"]["employment_periods"][0]
         data["lodging_input"] = {"periods": [{"id": "l1", "start": ep["start"], "end": ep["end"], "pattern_type": "weekly",
@@ -185,7 +185,7 @@ class TestClaimExport:
 
     def _lodging_case(self, place):
         data = {"termination_reason": "fired", "industry": "construction",
-                "claim_document": {"lodging_place": place, "home_travel_cost": 1700}}
+                "claim_document": {"lodging_place": place, "home_travel_cost": 1700, "lodging_demand": "employer"}}
         ep = _computed_ssot(**data)["input"]["employment_periods"][0]
         data["lodging_input"] = {"periods": [{"id": "l1", "start": ep["start"], "end": ep["end"],
                                               "pattern_type": "weekly", "cycle_weeks": 1,
@@ -206,7 +206,7 @@ class TestClaimExport:
         assert home["input"]["lodging_input"] is None
         text = {k: _text(_export(s)) for k, s in (("emp", emp), ("own", own), ("home", home))}
         assert "התובע לן בדירה שסופקה לו על ידי הנתבעת והיה שב לביתו מדי שבוע." in text["emp"]
-        assert "לן התובע בדירה שסופקה לו על ידי הנתבעת לבקשת [הנתבעת ו/או מי מטעמה], 4 לילות בשבוע." in text["emp"]
+        assert "לן התובע בדירה שסופקה לו על ידי הנתבעת על פי דרישת הנתבעת ו/או מי מטעמה, 4 לילות בשבוע." in text["emp"]
         assert "התובע לן בדירה ששכר על חשבונו והיה שב לביתו מדי שבוע." in text["own"]
         assert 'אש"ל:' not in text["own"]
         assert "שב לביתו" not in text["home"] and 'אש"ל' not in text["home"] and "לן התובע" not in text["home"]
@@ -609,26 +609,27 @@ class TestMealAllowance:
         ssot = _computed_ssot(
             termination_reason="fired", industry="construction",
             right_toggles={"meal_allowance": {"enabled": True}},
-            lodging_input={"periods": periods or [self._period("lp1", "2023-01-01", "2023-06-30", "weekly", 4)]},
+            claim_document={"lodging_demand": "employer"}, lodging_input={"periods": periods or [self._period("lp1", "2023-01-01", "2023-06-30", "weekly", 4)]},
         )
         assert float(ssot["rights_results"]["meal_allowance"]["grand_total_value"]) > 0
-        ssot["input"]["claim_document"] = cd
+        ssot["input"]["claim_document"] = {"lodging_demand": "employer", **cd}
         return _np([p for p in _paragraphs(_export(ssot)) if p.strip()]), ssot
 
     def test_lodging_sentence_and_nights(self):
         paras, ssot = self._paras()
         i = paras.index('אש"ל:')
         assert paras[i + 1] == ("במהלך תקופת עבודתו לן התובע [באתר העבודה / בסמוך לאתר העבודה] "
-                                "לבקשת [הנתבעת ו/או מי מטעמה], 4 לילות בשבוע.")
-        assert paras[i + 2] == 'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך 142.80 ₪ לכל לילה שבו לן, וסה"כ:'
+                                "על פי דרישת הנתבעת ו/או מי מטעמה, 4 לילות בשבוע.")
+        assert paras[i + 2] == "[מי דרש מהתובע ללון שם, מתי ובאילו נסיבות]"
+        assert paras[i + 3] == 'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך 142.80 ₪ לכל לילה שבו לן, וסה"כ:'
         nights = float(ssot["rights_results"]["meal_allowance"]["grand_total_nights"])
         assert nights == int(nights)  # whole nights (user 09.12.2026)
-        assert paras[i + 3].startswith(f"כ-{int(nights)} לילות * 142.80 ₪ = ")
+        assert paras[i + 4].startswith(f"כ-{int(nights)} לילות * 142.80 ₪ = ")
 
     def test_gender(self):
         paras, _ = self._paras(plaintiff_gender="female", defendant_gender="male")
         text = "\n".join(paras)
-        assert "במהלך תקופת עבודתה לנה התובעת [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבע ו/או מי מטעמו], 4 לילות" in text
+        assert "במהלך תקופת עבודתה לנה התובעת [באתר העבודה / בסמוך לאתר העבודה] על פי דרישת הנתבע ו/או מי מטעמו, 4 לילות" in text
         assert "לכל לילה שבו לנה" in text
 
     def test_receipts_note_only_from_2025(self):
@@ -643,7 +644,7 @@ class TestMealAllowance:
             work_patterns=[{**p, **data} for p in create_valid_input()["work_patterns"]],
             salary_tiers=[{**t, **data} for t in create_valid_input()["salary_tiers"]],
             right_toggles={"meal_allowance": {"enabled": True}},
-            lodging_input={"periods": [self._period("lp1", "2024-07-01", "2025-06-30", "weekly", 4)]},
+            claim_document={"lodging_demand": "employer"}, lodging_input={"periods": [self._period("lp1", "2024-07-01", "2025-06-30", "weekly", 4)]},
         )
         text = "\n".join(_paragraphs(_export(ssot)))
         assert "[לבדוק: צו ההרחבה בענף הבנייה משנת 2025 (סעיף 16) מתנה את תשלום האש\"ל, מיום 1.4.2025" in text
@@ -657,7 +658,7 @@ class TestMealAllowance:
             work_patterns=[{**p, **data} for p in create_valid_input()["work_patterns"]],
             salary_tiers=[{**t, **data} for t in create_valid_input()["salary_tiers"]],
             right_toggles={"meal_allowance": {"enabled": True}},
-            lodging_input={"periods": [self._period("lp1", "2024-07-01", "2024-12-31", "weekly", 4)]},
+            claim_document={"lodging_demand": "employer"}, lodging_input={"periods": [self._period("lp1", "2024-07-01", "2024-12-31", "weekly", 4)]},
         )
         paras = _np([p for p in _paragraphs(_export(ssot)) if p.strip()])
         text = "\n".join(paras)
@@ -669,7 +670,7 @@ class TestMealAllowance:
         paras, _ = self._paras([self._period("lp1", "2023-01-01", "2023-02-28", "weekly", 4),
                                 self._period("lp2", "2023-03-01", "2023-06-30", "monthly", 1)])
         i = paras.index('אש"ל:')
-        assert paras[i + 1] == "התובע לן [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבעת ו/או מי מטעמה], כדלהלן:"
+        assert paras[i + 1] == "התובע לן [באתר העבודה / בסמוך לאתר העבודה] על פי דרישת הנתבעת ו/או מי מטעמה, כדלהלן:"
         assert paras[i + 2] == "מיום 01.01.2023 ועד יום 28.02.2023 (סה\"כ: 2 חודשים): 4 לילות בשבוע."
         assert paras[i + 3] == "מיום 01.03.2023 ועד יום 30.06.2023 (סה\"כ: 4 חודשים): לילה אחד בחודש."
 
@@ -1193,14 +1194,17 @@ class TestClaimPeriodOnly:
         k = paras.index("דמי נסיעות:")
         line = next(p for p in paras[k:] if " ימים * " in p)
         assert abs(self._amount(line) - float(per["travel"]["after_limitation"])) < 0.01
-        assert any(p.startswith("שנת עבודה 2 (06.10.2016-") for p in paras)
+        # the claim period starts on 06.10.2016: the year whose summer was in 2016 is time-barred, the
+        # next one is whole (user, 25.12.2026)
+        years = [p for p in paras if p.startswith("שנת עבודה ")]
+        assert years[0].startswith("שנת עבודה 3 (01.03.2017-28.02.2018)")
 
 
-def test_cut_month_travel_days_rounded_down():
-    """User decision 10.12.2026: a month cut by limitation claims whole travel days only."""
+def test_boundary_month_travel_days_are_whole():
+    """User decision 25.12.2026: the month the claim period starts in is claimed whole (it was cut to
+    whole days since 10.12.2026)."""
     paras, ssot = TestClaimPeriodOnly()._paras()
-    pm = ssot["limitation_results"]["per_right"]["travel"]["partial_months"]
-    assert pm and all(float(x["claimable_units"]) == int(float(x["claimable_units"])) for x in pm)
+    assert not ssot["limitation_results"]["per_right"]["travel"].get("partial_months")
     line = next(p for p in paras if " ימים * " in p and "₪" in p and "22.60" in p)
     assert re.match(r"^[\d,]+ ימים", line)
 
@@ -1261,18 +1265,19 @@ class TestSeveranceGeneral:
         sec = self._section("resigned_as_fired")
         assert re.fullmatch(r"כמפורט בסעיף \d+ לעיל, התפטר התובע בדין מפוטר בנסיבות המזכות אותו על פי דין בפיצויי פיטורים מלאים\.", sec[1]), sec[1]
         # the determining wage, how it was set, and wage * years * job scope (user, 17.12.2026)
-        assert sec[2].startswith("שכרו החודשי האחרון של התובע עמד על 5,367.94 ₪ ברוטו ומשכך, זכאי הוא")
+        assert sec[2].startswith("שכרו החודשי האחרון של התובע עמד על 5,571.75 ₪ ברוטו ומשכך, זכאי הוא")
         assert re.search(r"לקבלת פיצויים בשיעור [\d,.]+ ₪ כדלהלן:$", sec[2])
         # how the determining wage was reached, in the line itself (user, 17.12.2026)
-        assert re.fullmatch(r"5,367\.94 ₪ \(ממוצע השכר החודשי ב-12 החודשים האחרונים: \(.+\) ÷ 12\) \* 8\.333 שנים "
-                            r"\* 100% = 44,731\.02 ₪ בתוספת ריבית והצמדה כדין ו/או הלנת פיצויי פיטורים\.", sec[3]), sec[3]
+        # the last wage, not an average of the last months (user, 25.12.2026)
+        assert re.fullmatch(r"5,571\.75 ₪ \(שכר חודשי ברוטו\) \* 8\.333 שנים "
+                            r"\* 100% = 46,429\.39 ₪ בתוספת ריבית והצמדה כדין ו/או הלנת פיצויי פיטורים\.", sec[3]), sec[3]
         assert sec[4].startswith("לחלופין יתבע התובע את זכויותיו בהתאם לצו הפנסיה הכללי") and "6%" in sec[4]
-        assert sec[6].startswith("13.8387 חוד' (לאחר ניכוי תקופת ההתיישנות) * 5,135.00 ₪ (שכר חודשי ברוטו) * 100% = ")
+        assert sec[6].startswith("14 חוד' (לאחר ניכוי תקופת ההתיישנות) * 5,135.00 ₪ (שכר חודשי ברוטו) * 100% = ")
         assert sec[7] == "64 חוד' * 5,300.00 ₪ (שכר חודשי ברוטו) * 100% = 339,200.00 ₪;"  # ";" after every calculation line (16.12.2026)
         # the template's "נוכח נסיבות הפיטורין ... הלנת פיצויי פיטורין" sentence gave way to the
         # per-line suffix (Nevo, 15.12.2026)
         # calc reference = its own line under the bottom line (user, 21.12.2026)
-        assert sec[-2].startswith("426,977.02 ₪ * 6% = 25,618.62 ₪ בתוספת ריבית והצמדה כדין")
+        assert sec[-2].startswith("427,805.25 ₪ * 6% = 25,668.31 ₪ בתוספת ריבית והצמדה כדין")
         assert sec[-1] == "מצ\"ב העתק תחשיב מתאים מסומן באות ב'."
 
     def test_fired(self):
@@ -1503,6 +1508,14 @@ class TestOfficeWording:
         other = _text(_export(self._ssot(rng=("2021-01-01", "2023-09-30"), termination_reason="fired")))
         assert "חרבות ברזל" not in other
 
+    @pytest.mark.parametrize("reason", ["fired", "other_stop"])
+    def test_work_that_ended_before_the_war_is_not_the_wars(self, reason):
+        # user, 25.12.2026: the war began on 7.10.2023
+        for last, by_war in (("2023-10-01", False), ("2023-10-06", False), ("2023-10-07", True), ("2023-10-31", True)):
+            text = _text(_export(self._ssot(rng=("2021-01-01", last), termination_reason=reason)))
+            assert ("חרבות ברזל" in text) == by_war, (reason, last)
+            assert "[נסיבות הפסקת העבודה]" in text or "[נסיבות נוספות]" in text
+
     def test_war_termination_bought_permit(self):
         # a bought permit is not the defendant's to stop (user, 15.12.2026)
         war = _text(_export(self._ssot(rng=("2021-01-01", "2023-10-07"), termination_reason="fired",
@@ -1640,14 +1653,12 @@ class TestHolidaysAndAppendices1212:
         j = next(k for k in range(i + 1, len(paras)) if paras[k].startswith("משכך זכאי התובע לדמי חגים"))
         return paras[i:j + 1]
 
-    def test_partial_election_day_explained(self):
-        # user 12.12: an election day in a partly barred year counts by the year's share, so the
-        # count in ח differs from the days in ט: say why in ח, only then
+    def test_election_day_is_whole_in_the_boundary_year(self):
+        # user 25.12.2026: it was the year's share since 9.12, with a note that explained it
         whole = "\n".join(self._holidays(_paragraphs(_export(self._ssot(rng=("2014-01-01", "2022-12-31"), filing="2023-01-01", industry="construction")))))
         part = "\n".join(self._holidays(_paragraphs(_export(self._ssot(rng=("2014-01-01", "2022-12-31"), filing="2023-06-01", industry="construction")))))
-        note = "(מתוכם יום בחירה, שחושב לפי החלק היחסי של השנה שלא התיישן)"
-        assert note in part
-        assert note not in whole
+        assert "החלק היחסי" not in part and "החלק היחסי" not in whole
+        assert not re.search(r"\d+\.\d+ ימי חג", part)
 
     def test_rest_days_named_by_the_form_and_days_due(self):
         ssot = self._ssot()
@@ -2194,7 +2205,7 @@ class TestTravelDaysExplained:
     def _paras(self, periods=None, place="sites"):
         data = create_valid_input()
         data.update(industry="construction", termination_reason="fired", filing_date="2025-12-01",
-                    claim_document={"lodging_place": place} if periods else {})
+                    claim_document={"lodging_place": place, "lodging_demand": "employer"} if periods else {})
         start, end = "2024-01-01", "2025-10-31"
         data["employment_periods"][0].update(start=start, end=end)
         data["work_patterns"][0].update(start=start, end=end, work_days=[0, 1, 2, 3, 4, 5])

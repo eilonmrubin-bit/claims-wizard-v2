@@ -31,7 +31,23 @@ OTConfig {
 ```
 All calculation logic reads from this config object, never from inline constants.
 
-**§Industry Overrides.** An industry order can change a threshold: `settings.json → ot_config.industry_overrides = {industry: {field: value}}`, applied on top of the config when the case's industry matches. Today: `halls` → `threshold_night: 6` (halls order §16: a night shift of 6 hours counts as a full work day; §22: the OT premiums are paid after 6 hours; user decision 11.12.2026). Everything else (weekly cap 42, tiers) stays by law.
+**§Industry Overrides.** An industry order can change a threshold: `settings.json → ot_config.industry_overrides = {industry: {field: value}}`, applied on top of the config when the case's industry matches. Today: `halls` → `threshold_night: 6` (halls order §16: a night shift of 6 hours counts as a full work day; §22: the OT premiums are paid after 6 hours; user decision 11.12.2026). Everything else (weekly cap 42, tiers) stays by law, except the orders below.
+
+**Orders whose wording is more favourable than the law (approved by the user, 25.12.2026; replaces the 11.12.2026 decision "overtime by law in every new industry").** The rule: the more favourable wording of the relevant order decides (case-law-reading SKILL, order of authority). Read in the official text of each order.
+
+| Industry | Setting | Rule | Source |
+|---|---|---|---|
+| `wood` | `threshold_5day: 8` | the regular day is 8 hours, in a five-day week too | order 1985 (up to 20 workers), §5 |
+| `wood_large` | `threshold_5day: 8` | the same | order 1985 (over 20 workers), §10 |
+| `agriculture`, `gardening` | `rest_regular_rate: 1.75` | every hour in the weekly rest or on a holiday: 175% instead of 150% | order 2001, §17(ב) |
+| `agriculture`, `gardening` | `friday_5day_rate: 1.5` | in a five-day workplace, every hour of a Friday worked: 150% | order 2001, §17(ג) |
+| `metal_large` | `threshold_5day: 8` | the regular day is 8 hours, in a five-day week too | order 1973, §7(א) (approved 25.12.2026) |
+| `metal_large` | `rest_regular_rate: 2` | every hour in the weekly rest or on a holiday: 200% instead of 150% | order 1973, §8(ד): an addition of 100% (approved 25.12.2026) |
+
+- **Wood and metal over 20 workers, the 8-hour day:** the threshold only. The full day a daily wage is divided by, and an hourly wage is multiplied by (salary-conversion), stays the law's 8.4 in a five-day week; so does the full day a global daily wage pays for (stage 8). The wood order writes the 8-hour day beside a week of 47 hours in six days; the shorter 6 and 7-hour eves it pays as 8 are not calculated.
+- **Rest rate:** only tier 0 changes (175%, claim 75%). Tier 1 stays 175% and tier 2 stays 200%: the order's 175% is of a regular day, and is not added to the overtime premium. Where the order's rate is above tier 1 (metal over 20 workers: 200%), the tier 1 hours inside the rest window move to tier 2 (200%) in stage 7.5, so an overtime hour is never below a regular one; nothing is added on top of 200%.
+- **Friday (stage 7.5, `stage7_5_order_friday.py`):** a five-day workplace is an effective period in which, in more than half of the weeks worked, the worker worked exactly five days, none of them a Friday. There every Friday shift is marked `order_friday`: its regular hours outside the rest window are priced at 150% (claim 50%), and its tier 1 hours outside the rest window move to tier 2 (150%). Hours inside the rest window keep the rest rates. The weekly 42-hour count does not change. Not when Friday is the rest day.
+- A minor: the order's rates apply as for an adult.
 
 **§Under 18 (approved by the user, 24.12.2026; checked in Nevo).** Before the 18th birthday the thresholds are those of חוק עבודת הנוער §20, not of חוק שעות עבודה ומנוחה (which does not apply to a minor, §44): `settings.json → ot_config.youth`.
 
@@ -211,7 +227,7 @@ Stage 8 needs `salary_hourly` which only exists after salary conversion runs. Th
 **Exception 2 — Night Shift (משמרת לילה):**
 - Threshold = **7.0 hours** (`threshold_night`; halls: 6.0, §Industry Overrides)
 - Definition: A shift where ≥ 2 hours fall within the 22:00–06:00 window
-- Count actual hours of the shift (including across midnight) that overlap with any 22:00–06:00 band
+- Count actual hours of the shift (including across midnight) that overlap with any 22:00–06:00 band. A break is not work: its minutes are not counted (user decision 25.12.2026)
 
 **Combined exceptions:** If a shift qualifies as BOTH eve-of-rest AND night shift → threshold = min(threshold_eve_rest, threshold_night) = 7.0 by default (no stacking); halls 6.0
 
@@ -301,7 +317,7 @@ Tier assignment happens **ONCE per shift** on the combined total:
 חוק שעות עבודה ומנוחה, תשי"א-1951, סעיף 7:
 המנוחה השבועית חייבת להיות לפחות 36 שעות רצופות, ולעובד יהודי חייבת לכלול את השבת.
 
-**חלון 36 השעות** מחושב לכל שבוע סביב יום המנוחה בלבד.
+**חלון 36 השעות** מחושב לכל שבוע סביב יום המנוחה בלבד. גם לשבוע בלי עבודה שלפני שבוע עבודה או אחריו יש חלון (החלטת המשתמש 25.12.2026): משמרת ליל שבת שנגמרת ביום ראשון, אצל מי שנח בראשון, היא עבודה במנוחה גם כשבשבוע שאחריה לא עבד.
 
 **חגים (החלטת המשתמש, 09.12.2026):** בנוסף לחלון השבועי, כל חג הוא חלון מנוחה משלו — מכניסת החג (הדלקת נרות בערב החג) ועד צאתו (הבדלה), לפי המחוז, מ-`data/holiday_times/{district}.csv` (static-data/SKILL.md). ביום מנוחה שישי/ראשון: היום הקלנדרי של החג. שעות שבתוך חלון של חג מתומחרות כעבודה במנוחה (150% / 175% / 200%); משמרת שנוגעת בחג מסווגת מול האיחוד של חלונות החגים והחלונות השבועיים סביבה (שלב 7, מעבר 3). דמי חגים משולמים בנוסף, בזכות "דמי חגים" (כפל). משמרות בחג קיימות רק כש-`worked_on_holidays = true`; אחרת (ברירת המחדל מ-12.12.2026) שלב 1b מוחק אותן (holidays/SKILL.md). משמרות ערב החג נקבעות לפני שעות נוספות לפי `holiday_eve_work` (ברירת מחדל: כמו בערב המנוחה של אותו שבוע, לפי יום המנוחה שבטופס; holidays/SKILL.md), ומה שנשאר בערב החג מתומחר כערב מנוחה.
 
@@ -472,7 +488,7 @@ shabbat_cache = loadShabbatTimes(district, start_date, end_date)
 
 | OT Tier | Regular Day | Rest Window |
 |---------|-------------|-------------|
-| Tier 0  | 100%        | 150%        |
+| Tier 0  | 100% (order Friday: 150%) | 150% (agriculture, gardening: 175%) |
 | Tier 1  | 125%        | 175%        |
 | Tier 2  | 150%        | 200%        |
 
@@ -486,14 +502,14 @@ shabbat_cache = loadShabbatTimes(district, start_date, end_date)
 
 | OT Tier | Regular Day Claim | Rest Window Claim |
 |---------|-------------------|-------------------|
-| Tier 0  | 0% (no claim)     | 50%               |
+| Tier 0  | 0% (order Friday: 50%) | 50% (agriculture, gardening: 75%) |
 | Tier 1  | 25%               | 75%               |
 | Tier 2  | 50%               | 100%              |
 
 **Global pay — unpaid hours (החלטת המשתמש, 09.12.2026):**
 Only for a salary tier marked global (`is_global`, salary-conversion/SKILL.md). Unmarked pay = a fixed hourly rate → premium only.
 - Monthly global (`overtime_base_unpaid`): every tier 1/2 hour is claimed at 100% + the premium.
-- Daily / per-shift global: a daily or per-shift wage pays for a legal full day only, on every pattern kind (user decisions 09.12 + 20.12.2026; `period_month_records.daily_pay_covers_hours` marks it, salary-conversion/SKILL.md). The full day is that of the shift's WEEK by stage 3: 8 h in a 6-day week, 8.4 h in a 5-day week (`run_pricing(week_full_day=...)`), and 8 h before the 18th birthday (`youth_full_day`, `adult_from`). In each day, every minute beyond it (day's net hours − full day) was never paid, so their claim is **100% + the premium** (e.g. 125% / 150% / 175% / 200%) instead of the premium only. They are the day's last hours: taken from the latest shift of the day, and within a shift from the highest tier first (rest tier 2, tier 2, rest tier 1, tier 1, rest tier 0, tier 0). The breakdown row is marked `unpaid_base = true`.
+- Daily / per-shift global: a daily or per-shift wage pays for a legal full day only, on every pattern kind (user decisions 09.12 + 20.12.2026; `period_month_records.daily_pay_covers_hours` marks it, salary-conversion/SKILL.md). The full day is that of the shift's WEEK by stage 3: 8 h in a 6-day week, 8.4 h in a 5-day week (`run_pricing(week_full_day=...)`), and 8 h before the 18th birthday (`youth_full_day`, `adult_from`). In each day, every minute beyond it (day's net hours − full day) was never paid, so their claim is **100% + the premium** (e.g. 125% / 150% / 175% / 200%) instead of the premium only. Only the day's shifts that are themselves paid by the day count (user decision 25.12.2026): a night that began before the wage changed and ends on the day of the change is priced wholly by the wage of the day it began, and neither fills nor empties the other wage's day; the Excel says so (`export/ot_method_notes.py`). They are the day's last hours: taken from the latest shift of the day, and within a shift from the highest tier first (rest tier 2, tier 2, rest tier 1, tier 1, rest tier 0, tier 0). The breakdown row is marked `unpaid_base = true`.
 
 **Global pay below the minimum wage (correction 24.12.2026):** the full claim of an `unpaid_base` hour is on the minimum-based hourly wage, so it already holds the minimum-wage gap. Salary completion therefore leaves these hours out (salary-completion/SKILL.md).
 
@@ -685,7 +701,9 @@ Each pipeline stage must be independently testable with known inputs → expecte
 ## Reference: Rate Calculation Formulas
 
 ```
-hourly_wage = SSOT.period_month_records[shift.effective_period_id, shift.month].salary_hourly
+hourly_wage = regular_hourly(SSOT.period_month_records[shift.effective_period_id, shift.month])
+              // salary_hourly + the order's seniority bonus and family allowance ÷ salary_month_hours
+              // (law §18; user decision 25.12.2026, seniority-bonus/SKILL.md §In the base of other rights)
 
 For each hour in a shift:
   tier = 0 | 1 | 2  (from stages 5-6)
