@@ -220,6 +220,7 @@ interface SeveranceSectionData {
 interface Section14Comparison {
   actual_deposits: number;
   required_contributions_total: number;
+  required_in_deposit_periods?: number | null;
   difference: number;
   status: string; // "holds" | "falls"
 }
@@ -278,6 +279,10 @@ export interface SeveranceResult {
   ot_addition: OtAdditionData | null;
   recreation_addition: RecreationAdditionData | null;
   section_14_comparison: Section14Comparison | null;
+  /** Section 14 holds: what the deposits replace, and the periods when only a part was deposited for */
+  section_14_covered?: number;
+  section_14_partial?: boolean;
+  deposit_periods?: { start: string; end: string }[];
   claim_before_deductions: number;
   deduction_override: number | null;
   total_claim: number;

@@ -43,6 +43,7 @@ from app.export.excel_appendix import mtsh_reports
 from app.export import claim_gross_ref
 from app.export import claim_wording as W, claim_wording_causes as WC, claim_wording_facts as WF
 from app.export import claim_delay
+from app.export.section_14 import deduction_label
 from app.export.wage_supplements import wage_parts
 from app.export import claim_facts_style, claim_ot_wage, claim_travel, claim_xrefs
 from app.export.claim_grammar import apply_gender
@@ -1756,8 +1757,9 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentenc
                 short = self.short_period_lines(rp, sv, False)
                 section_14 = path == "section_14_holds" and L8.fact(rp, "section_14") > 0.005
                 if section_14:
-                    # the required contributions as the module counts them: base + the additions
-                    lines.append(self.calc_line(f"בניכוי ההפרשות הנדרשות לפיצויים (סעיף 14): {money(L8.fact(rp, 'section_14'))} ₪"))
+                    # what the deposits replace, as the module counts it (user, 25.12.2026)
+                    label = deduction_label(sv, L8.fact(rp, "section_14_rate"))
+                    lines.append(self.calc_line(f"{label}: {money(L8.fact(rp, 'section_14'))} ₪"))
             ref = self.appendix_ref("severance") or "כמפורט בנספח החישובים"
             if path == "contributions":
                 self.doc.insert_before(p, self.base_block(L8.month_rows(rp, "contributions_base"),

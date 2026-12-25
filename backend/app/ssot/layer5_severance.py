@@ -54,6 +54,10 @@ class SeveranceMonthlyDetail:
     wage_ceiling_share: Decimal = Decimal("1")
     wage_ceiling_days: int = 0
     amount: Decimal = Decimal("0")
+    # full severance, section 14 holds: the part of the month deposited for, and the sum of the
+    # severance that the deposit replaces (user, 25.12.2026)
+    deposited_share: Decimal = Decimal("0")
+    section_14_covered: Decimal = Decimal("0")
 
 
 @dataclass
@@ -133,6 +137,7 @@ class Section14Comparison:
     """Section 14 comparison data."""
     actual_deposits: Decimal = Decimal("0")
     required_contributions_total: Decimal = Decimal("0")
+    required_in_deposit_periods: Decimal | None = None  # section 14 holds for part of the employment only
     difference: Decimal = Decimal("0")  # actual - required
     status: Section14Status | None = None
 
@@ -191,6 +196,11 @@ class SeveranceData:
 
     # Section 14 Comparison
     section_14_comparison: Section14Comparison | None = None
+    # Section 14 holds: what the deposits replace (deducted from full_severance), and, when they
+    # were made in part of the employment only, the periods entered (user, 25.12.2026)
+    section_14_covered: Decimal = Decimal("0")
+    section_14_partial: bool = False
+    deposit_periods: list[dict[str, date]] = field(default_factory=list)
 
     # Final Claim
     claim_before_deductions: Decimal = Decimal("0")

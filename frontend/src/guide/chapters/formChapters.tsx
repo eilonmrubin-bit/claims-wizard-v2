@@ -5,6 +5,7 @@
  */
 import { GuideLink, RefLink } from '../RefLink';
 import { TermLink } from '../terms';
+import { depositPeriodsTopic } from './depositPeriodsTopic';
 import { Topic } from '../Topic';
 import ShortcutTable from '../../components/ShortcutTable';
 import { SHORTCUT_GROUPS } from '../../components/shortcuts';
@@ -517,6 +518,7 @@ export const FORM_CHAPTERS: GuideChapter[] = [
           מתיישנים חודש בחודשו. כשהעובד התפטר נתבעות רק ההפרשות לפי הצו, ולכן גם כאן מזינים רק את ההפקדות בתקופה שלא
           התיישנה.
         </p>
+        {depositPeriodsTopic}
       </>
     ),
   },

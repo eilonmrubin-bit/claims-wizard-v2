@@ -923,4 +923,23 @@ REGRESSION_CASES: list[dict] = [
       for ind, filed in (("cleaning", "2026-12-20"), ("general", "2026-12-01"), ("construction", "2027-04-18"))),
     {**_long_day_case("2018-01-01", "2023-11-15", wage=9000, birth_year=1985, filing_date="2026-12-20", name="limitation, the window starts in a break"),
      "employment_periods": [{"id": "ep0", "start": "2018-01-01", "end": "2019-06-10"}, {"id": "ep1", "start": "2019-06-25", "end": "2023-11-15"}]},
+    # 25.12.2026: section 14 by the periods deposited for: part and whole, a wage that rose or fell, a
+    # month deposited in part, too little deposited, a short employment after a long break
+    *({**_long_day_case("2018-01-01", "2023-11-15", industry=ind, wage=9000, birth_year=1985, filing_date="2024-06-01",
+                        termination_reason=reason, name=f"section 14 by deposit periods, {ind}, {deposits}, {reason}"),
+       "deductions_input": {"severance": deposits},
+       "salary_tiers": [{"id": "a", "start": "2018-01-01", "end": "2020-12-31", "amount": first, "type": "monthly", "net_or_gross": "gross"},
+                        {"id": "b", "start": "2021-01-01", "end": "2023-11-15", "amount": "9000", "type": "monthly", "net_or_gross": "gross"}],
+       "right_specific_inputs": {"severance": {"deposit_periods": periods}}}
+      for ind in ("general", "construction", "cleaning", "agriculture", "metal")
+      for first, deposits, reason, periods in (
+          ("7000", "26000", "fired", [{"start": "2018-01-10", "end": "2020-12-31"}]),
+          ("10000", "9000", "resigned_as_fired", [{"start": "2022-01-01", "end": "2022-12-31"}, {"start": "2018-03-01", "end": "2018-05-15"}]),
+          ("7000", "1000", "fired", [{"start": "2018-01-01", "end": "2020-12-31"}]),
+          ("10000", "70000", "fired", [{"start": "2018-01-01", "end": "2020-12-31"}]))),
+    {**_long_day_case("2018-01-01", "2023-11-15", wage=9000, birth_year=1985, filing_date="2024-06-01",
+                      name="section 14 by deposit periods, a short employment after a long break"),
+     "employment_periods": [{"id": "ep0", "start": "2018-01-01", "end": "2021-06-30"}, {"id": "ep1", "start": "2023-02-01", "end": "2023-11-15"}],
+     "deductions_input": {"severance": "26000"},
+     "right_specific_inputs": {"severance": {"deposit_periods": [{"start": "2018-07-01", "end": "2020-12-31"}, {"start": "2023-08-01", "end": "2023-08-20"}]}}},
 ]

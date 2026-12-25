@@ -6,6 +6,7 @@ from functools import partial
 from openpyxl.styles import Alignment
 from openpyxl.utils import get_column_letter
 
+from . import claim_layer8 as L8, section_14
 from .claim_periods import REST_NAME as REST_DAY_NAME
 from .layout import (
     OT_CLAIM_PARAM, OT_GLOBAL_LINE, OT_YOUTH_LINE, is_youth_shift, ot_column_label, ot_full_hour,
@@ -511,10 +512,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
                   f"{ls.get('last_salary', 0):,.2f} ₪ (השכר האחרון).",
                   *determining_wage_lines(ls),
                   "חודשים רצופים זהים מוצגים בשורה אחת; בחודש חלקי היקף המשרה משקף את ימי ההעסקה."]
-        if path == "section_14_falls":
-            method.append("סעיף 14 אינו חל (ההפקדות בפועל נמוכות מהנדרש), ולכן הפיצויים נתבעים במלואם.")
-        elif path == "section_14_holds":
-            method.append("סעיף 14 חל: נתבע ההפרש בין הפיצויים המלאים לבין ההפרשות שהמעסיק היה חייב להפקיד.")
+        method.extend(section_14.method_lines(sv))
     if sv.get("short_period_contributions"):
         method.append(f"בין תקופות העבודה הייתה הפסקה של יותר משישה חודשים. בגין תקופה שלא הושלמה בה שנת עבודה "
                       f"אין זכאות לפיצויים על פי חוק, ונתבעות הפרשות לפיצויים לפי {order}: שכר החודש × היקף המשרה × "
@@ -572,8 +570,8 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
         else:
             full += short["grand_total"]  # wholly time-barred: part of the full sum, not written here
     if path == "section_14_holds":
-        extra.append(("בניכוי ההפרשות שהמעסיק היה חייב להפקיד (סעיף 14)", -req_b["grand_total"],
-                      -req_b["grand_total"]))
+        covered = -sv["section_14_covered"]
+        extra.append((section_14.deduction_label(sv, L8.fact(L8.right(ctx.s, "severance"), "section_14_rate")), covered, covered))
     base_full = rs.tcell("amount")
     base_claim = rs.tcell("claim") if lim_type != "none" else base_full
     full_ref, claim_ref = base_full, base_claim

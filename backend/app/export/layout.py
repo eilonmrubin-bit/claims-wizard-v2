@@ -64,7 +64,7 @@ RIGHT_TOPIC = {"salary_completion": "salary", "meal_allowance": "meal_allowance"
 
 # Rules a sheet states next to the figure they explain, and only when they apply; not in the line of sources
 _STATED_IN_THE_SHEET = {("severance", "last_wage"), ("severance", "wage_cut"), ("recreation", "due"), ("recreation", "due_monthly"),
-                        *((t, "supplements") for t in ("overtime", "severance", "pension"))}
+                        ("severance", "s14"), *((t, "supplements") for t in ("overtime", "severance", "pension"))}
 
 
 def legal_line(topic: str, industry: str | None, skip: set[str] = frozenset()) -> str | None:

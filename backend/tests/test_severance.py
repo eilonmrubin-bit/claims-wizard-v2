@@ -421,7 +421,10 @@ class TestFixture6SalaryChangedInLastYear:
         assert result.last_salary_info.last_salary == Decimal("10000")
         assert result.full_severance.base_total == Decimal("10000") * Decimal("0.08333") * 30
         assert result.path == SeverancePath.SECTION_14_HOLDS
-        assert result.total_claim == Decimal("24999") - Decimal("15120")
+        # section 14 holds: 6% of the last wage is replaced, 2.333% of it is claimed for every month,
+        # and not the severance less the deposits of the lower wages (user, 25.12.2026)
+        assert result.section_14_covered == Decimal("24999") * Decimal("0.06") / Decimal("0.08333")
+        assert result.total_claim == Decimal("24999") - result.section_14_covered
 
 
 class TestFixture7Ineligible:

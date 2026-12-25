@@ -516,6 +516,15 @@ def _fill_duration_displays(ssot: SSOT) -> None:
             window.claimable_duration.display = _format_duration_display(window.claimable_duration.days)
 
 
+def _parse_deposit_periods(right_specific_inputs: dict | None) -> list[tuple[date, date]]:
+    """right_specific_inputs["severance"]["deposit_periods"]: the periods in which the employer deposited
+    severance contributions (severance/SKILL.md §Section 14 by Deposit Periods). [] = not entered."""
+    rows = ((right_specific_inputs or {}).get("severance") or {}).get("deposit_periods") or []
+    dated = [(date.fromisoformat(str(r["start"])[:10]), date.fromisoformat(str(r["end"])[:10]))
+             for r in rows if r.get("start") and r.get("end")]
+    return [(start, end) for start, end in dated if start <= end]
+
+
 def _parse_vacation_used_days(right_specific_inputs: dict | None) -> tuple[Decimal | None, str]:
     """Read the optional used-vacation-days input (vacation/SKILL.md §Used Days).
 
@@ -1210,6 +1219,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 shifts=ssot.shifts,
                 recreation_annual_by_month=recreation_annual_by_month,
                 employer_resets=ssot.seniority_totals.employer_seniority_resets if ssot.seniority_totals else None,
+                deposit_periods=_parse_deposit_periods(ssot.input.right_specific_inputs),
             )
 
             ssot.rights_results.severance = severance_result
