@@ -15,6 +15,7 @@ from .layout import (
     month_bounds, order_name, shift_month,
 )
 from .overtime_orders import regular_day, rest_lines
+from .ot_method_notes import overtime_method_notes
 from .rights_ceiling import ceiling_method, insured_wage
 from .rights_severance import determining_wage_lines
 from .rights_seniority import (
@@ -104,6 +105,8 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
         *([OT_YOUTH_LINE + (" השעתיים הנוספות הראשונות בשיעור 125% והשעות שאחריהן בשיעור 150%." if youth_only else "")]
           if young else []),
         *([OT_GLOBAL_LINE] if any_full else []),
+        *overtime_method_notes(ctx.inp, [sh for sh in shifts if ctx.keep_expired
+                                         or ctx.frac(*month_bounds(shift_month(sh))) > 0]),
     ], ctx.lim_line("general"))
     cols = [Col("month", "חודש", 14, FMT_MONTH, param=OT_CLAIM_PARAM),
             Col("wage", "שכר שעתי (₪)", 11, FMT_MONEY)]

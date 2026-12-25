@@ -188,7 +188,12 @@ def run_pricing(
     unpaid_per_shift: dict[int, Decimal] = {}
     by_day: dict = {}
     for shift in shifts:
-        if shift.assigned_day is not None:
+        if shift.assigned_day is None:
+            continue
+        # only the shifts paid by the day themselves: a night that ends on the day the wage changed
+        # is counted on that day with a shift of another wage
+        record = period_month_records.get((shift.effective_period_id, shift.month))
+        if record is not None and getattr(record, "daily_pay_covers_hours", None) is not None:
             by_day.setdefault(shift.assigned_day, []).append(shift)
     for day_shifts in by_day.values():
         first = day_shifts[0]

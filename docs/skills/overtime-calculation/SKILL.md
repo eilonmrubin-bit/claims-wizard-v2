@@ -227,7 +227,7 @@ Stage 8 needs `salary_hourly` which only exists after salary conversion runs. Th
 **Exception 2 — Night Shift (משמרת לילה):**
 - Threshold = **7.0 hours** (`threshold_night`; halls: 6.0, §Industry Overrides)
 - Definition: A shift where ≥ 2 hours fall within the 22:00–06:00 window
-- Count actual hours of the shift (including across midnight) that overlap with any 22:00–06:00 band
+- Count actual hours of the shift (including across midnight) that overlap with any 22:00–06:00 band. A break is not work: its minutes are not counted (user decision 25.12.2026)
 
 **Combined exceptions:** If a shift qualifies as BOTH eve-of-rest AND night shift → threshold = min(threshold_eve_rest, threshold_night) = 7.0 by default (no stacking); halls 6.0
 
@@ -317,7 +317,7 @@ Tier assignment happens **ONCE per shift** on the combined total:
 חוק שעות עבודה ומנוחה, תשי"א-1951, סעיף 7:
 המנוחה השבועית חייבת להיות לפחות 36 שעות רצופות, ולעובד יהודי חייבת לכלול את השבת.
 
-**חלון 36 השעות** מחושב לכל שבוע סביב יום המנוחה בלבד.
+**חלון 36 השעות** מחושב לכל שבוע סביב יום המנוחה בלבד. גם לשבוע בלי עבודה שלפני שבוע עבודה או אחריו יש חלון (החלטת המשתמש 25.12.2026): משמרת ליל שבת שנגמרת ביום ראשון, אצל מי שנח בראשון, היא עבודה במנוחה גם כשבשבוע שאחריה לא עבד.
 
 **חגים (החלטת המשתמש, 09.12.2026):** בנוסף לחלון השבועי, כל חג הוא חלון מנוחה משלו — מכניסת החג (הדלקת נרות בערב החג) ועד צאתו (הבדלה), לפי המחוז, מ-`data/holiday_times/{district}.csv` (static-data/SKILL.md). ביום מנוחה שישי/ראשון: היום הקלנדרי של החג. שעות שבתוך חלון של חג מתומחרות כעבודה במנוחה (150% / 175% / 200%); משמרת שנוגעת בחג מסווגת מול האיחוד של חלונות החגים והחלונות השבועיים סביבה (שלב 7, מעבר 3). דמי חגים משולמים בנוסף, בזכות "דמי חגים" (כפל). משמרות בחג קיימות רק כש-`worked_on_holidays = true`; אחרת (ברירת המחדל מ-12.12.2026) שלב 1b מוחק אותן (holidays/SKILL.md). משמרות ערב החג נקבעות לפני שעות נוספות לפי `holiday_eve_work` (ברירת מחדל: כמו בערב המנוחה של אותו שבוע, לפי יום המנוחה שבטופס; holidays/SKILL.md), ומה שנשאר בערב החג מתומחר כערב מנוחה.
 
@@ -509,7 +509,7 @@ shabbat_cache = loadShabbatTimes(district, start_date, end_date)
 **Global pay — unpaid hours (החלטת המשתמש, 09.12.2026):**
 Only for a salary tier marked global (`is_global`, salary-conversion/SKILL.md). Unmarked pay = a fixed hourly rate → premium only.
 - Monthly global (`overtime_base_unpaid`): every tier 1/2 hour is claimed at 100% + the premium.
-- Daily / per-shift global: a daily or per-shift wage pays for a legal full day only, on every pattern kind (user decisions 09.12 + 20.12.2026; `period_month_records.daily_pay_covers_hours` marks it, salary-conversion/SKILL.md). The full day is that of the shift's WEEK by stage 3: 8 h in a 6-day week, 8.4 h in a 5-day week (`run_pricing(week_full_day=...)`), and 8 h before the 18th birthday (`youth_full_day`, `adult_from`). In each day, every minute beyond it (day's net hours − full day) was never paid, so their claim is **100% + the premium** (e.g. 125% / 150% / 175% / 200%) instead of the premium only. They are the day's last hours: taken from the latest shift of the day, and within a shift from the highest tier first (rest tier 2, tier 2, rest tier 1, tier 1, rest tier 0, tier 0). The breakdown row is marked `unpaid_base = true`.
+- Daily / per-shift global: a daily or per-shift wage pays for a legal full day only, on every pattern kind (user decisions 09.12 + 20.12.2026; `period_month_records.daily_pay_covers_hours` marks it, salary-conversion/SKILL.md). The full day is that of the shift's WEEK by stage 3: 8 h in a 6-day week, 8.4 h in a 5-day week (`run_pricing(week_full_day=...)`), and 8 h before the 18th birthday (`youth_full_day`, `adult_from`). In each day, every minute beyond it (day's net hours − full day) was never paid, so their claim is **100% + the premium** (e.g. 125% / 150% / 175% / 200%) instead of the premium only. Only the day's shifts that are themselves paid by the day count (user decision 25.12.2026): a night that began before the wage changed and ends on the day of the change is priced wholly by the wage of the day it began, and neither fills nor empties the other wage's day; the Excel says so (`export/ot_method_notes.py`). They are the day's last hours: taken from the latest shift of the day, and within a shift from the highest tier first (rest tier 2, tier 2, rest tier 1, tier 1, rest tier 0, tier 0). The breakdown row is marked `unpaid_base = true`.
 
 **Global pay below the minimum wage (correction 24.12.2026):** the full claim of an `unpaid_base` hour is on the minimum-based hourly wage, so it already holds the minimum-wage gap. Salary completion therefore leaves these hours out (salary-completion/SKILL.md).
 

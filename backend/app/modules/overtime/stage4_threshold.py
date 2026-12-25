@@ -10,13 +10,14 @@ from decimal import Decimal
 
 from ...ssot import Shift, Week, WeekType, RestDay, District
 from .config import OTConfig, DEFAULT_CONFIG
+from .net_hours import net_hours_between
 from .shabbat_times import get_shabbat_times_range, ShabbatTime
 
 
 def is_night_shift(shift: Shift, config: OTConfig) -> bool:
     """Check if shift qualifies as night shift.
 
-    A shift is a night shift if >= min_hours fall within 22:00-06:00 band.
+    A shift is a night shift if >= min_hours of work (breaks are not work) fall within 22:00-06:00 band.
     """
     if shift.start is None or shift.end is None:
         return False
@@ -36,8 +37,7 @@ def is_night_shift(shift: Shift, config: OTConfig) -> bool:
                 shift.end,
                 current.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
             )
-            diff = segment_end - current
-            night_hours += Decimal(str(diff.total_seconds())) / Decimal("3600")
+            night_hours += net_hours_between([shift], current, segment_end)
 
         current = current.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
 

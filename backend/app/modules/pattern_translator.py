@@ -394,6 +394,16 @@ def validate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> list[Validati
             details={"count": float(eve_count)},
         ))
 
+    # Regular days: at most six a week, the sixth on the eve of rest (user, 25.12.2026). To one decimal,
+    # as the cycle is built: 26 days a month are 6.0
+    regular = weekly_totals.get(DayType.REGULAR, Decimal(0))
+    if round(regular + eve_count, 1) > 6:
+        errors.append(ValidationError(
+            type="too_many_regular_days",
+            message="ימים רגילים וערב מנוחה יכולים להיות יחד לכל היותר שישה בשבוע. עבודה ביום המנוחה מוזנת בשורה של יום המנוחה",
+            details={"regular": float(regular), "eve_of_rest": float(eve_count)},
+        ))
+
     # Rest day max 1
     rest_count = weekly_totals.get(DayType.REST_DAY, Decimal(0))
     if rest_count > 1:
@@ -653,6 +663,14 @@ def translate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> WorkPattern:
         else:
             distributions[day_type] = [0] * cycle_length
 
+    # A sixth regular day is worked on the eve of rest, in the weeks that have no eve-of-rest day of
+    # their own (user, 25.12.2026)
+    regulars = distributions.get(DayType.REGULAR, [0] * cycle_length)
+    eves = distributions.get(DayType.EVE_OF_REST, [0] * cycle_length)
+    sixth = sum(max(0, n - 5) for n in regulars)
+    free_weeks = sorted((w for w in range(cycle_length) if eves[w] == 0), key=lambda w: regulars[w] <= 5)
+    sixth_weeks = set(free_weeks[:sixth])
+
     # Step 4 & 5: Build each week in the cycle
     cycle: list[WorkPattern] = []
 
@@ -675,6 +693,9 @@ def translate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> WorkPattern:
         if eve_count > 0:
             work_days.append(eve_day_int)
             per_day[eve_day_int] = get_day_shifts(DayType.EVE_OF_REST)
+        elif week_idx in sixth_weeks:
+            work_days.append(eve_day_int)
+            per_day[eve_day_int] = get_day_shifts(DayType.REGULAR)
 
         # Step 4c: Regular shifts — the five days that are neither the rest day nor its eve,
         # filled from the day after the rest day (Saturday rest: Sunday–Thursday). User decision
@@ -706,6 +727,11 @@ def translate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> WorkPattern:
                     continue
                 available_nights.append(dow)
 
+            def in_rest(night_dow: int) -> bool:
+                """The night starts on the rest day or ends on it: the last choice for the employer
+                (SKILL step 5, low_overlap)."""
+                return rest_day_int in (night_dow, (night_dow + 1) % 7)
+
             # Place nights based on placement mode
             if pattern.night_placement == NightPlacement.EMPLOYER_FAVOR:
                 # Prefer nights before days that already have work
@@ -715,7 +741,7 @@ def translate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> WorkPattern:
                     has_day_shift = next_day in work_days
                     score = 1 if has_day_shift else 0
                     scored.append((night_dow, score))
-                scored.sort(key=lambda x: -x[1])
+                scored.sort(key=lambda x: (-x[1], in_rest(x[0])))
                 selected = [n[0] for n in scored[:night_count]]
 
             elif pattern.night_placement == NightPlacement.EMPLOYEE_FAVOR:
@@ -769,8 +795,7 @@ def translate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> WorkPattern:
                     # mode every regular day shares the same list
                     existing = per_day[night_dow]
                     per_day[night_dow] = DayShifts(shifts=[*existing.shifts, *night_shifts.shifts],
-                                                   breaks=[*(existing.breaks or []), *(night_shifts.breaks or [])]
-                                                   if is_detailed else existing.breaks)
+                                                   breaks=[*(existing.breaks or []), *(night_shifts.breaks or [])])
                 else:
                     per_day[night_dow] = night_shifts
 

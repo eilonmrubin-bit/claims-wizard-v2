@@ -144,14 +144,7 @@ def _week_hours(week: dict) -> float:
 
 # Differences already found, whose fix changes amounts and waits for the user's approval
 # (docs/skills/claims-wizard-spec/SKILL.md, "מאגר מקרי הקצה"). A line here is removed with its fix.
-WAITING = (
-    # averages: a night placed on the date of a day shift loses its break (pattern_translator.translate_level_c)
-    lambda case, problem: "הוזנו" in problem and any(
-        t["type_id"] == "night" and t["break_minutes"] for s in case.get("pattern_sources") or []
-        for t in (s.get("level_c_data") or {}).get("day_types") or []),
-    # a global daily wage beside another wage on the day of the change (overtime/stage8_pricing)
-    lambda case, problem: "שאינו גלובלי" in problem and len({(t["type"], t.get("is_global")) for t in case["salary_tiers"]}) > 1,
-)
+WAITING: tuple = ()
 
 
 def waiting(case: dict, problem: str) -> bool:
