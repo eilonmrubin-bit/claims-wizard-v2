@@ -35,6 +35,7 @@ RIGHT_NAMES = {
     "travel": "דמי נסיעות",
     "training_fund": "קרן השתלמות",
     "meal_allowance": "אש\"ל",
+    "daily_meals": "אש\"ל ליום עבודה",
     "seniority_bonus": "תוספת ותק",
     "annual_grant": "מענק שנתי",
     "meal_money": "דמי כלכלה",

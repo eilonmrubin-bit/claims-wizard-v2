@@ -33,7 +33,7 @@
   "Builder.cross_refs": 2,
   "Builder.days_per_week": 4,
   "Builder.delay_lines": 1,
-  "Builder.extra_rights": 9,
+  "Builder.extra_rights": 10,
   "Builder.extra_rights.rates_with": 1,
   "Builder.facts": 2,
   "Builder.header": 1,
@@ -41,9 +41,7 @@
   "Builder.holidays_table": 4,
   "Builder.home_frequency": 4,
   "Builder.interest_lines": 1,
-  "Builder.last_salary_basis": 1,
   "Builder.lodging_fact": 2,
-  "Builder.lodging_lines": 3,
   "Builder.merge_single_totals": 1,
   "Builder.min_wage_table": 1,
   "Builder.months_txt": 1,
@@ -142,6 +140,10 @@
   "highlight_placeholders": 2
  },
  "claim_layer8.py": {},
+ "claim_lodging.py": {
+  "LodgingSections.demand_lines": 1,
+  "LodgingSections.lodging_lines": 6
+ },
  "claim_net_gross.py": {
   "gross_short": 1,
   "net_basis_text": 1,
@@ -273,6 +275,7 @@
   "meal_docs": 1,
   "note_refs": 3
  },
+ "ot_method_notes.py": {},
  "rights.py": {
   "_recreation_temp_only": 4,
   "_sheet_allowance": 7,
@@ -294,6 +297,7 @@
  "rights_seniority.py": {
   "SeniorityTable.ref": 1
  },
+ "rights_severance.py": {},
  "rights_vacation.py": {
   "sheet_vacation": 17,
   "sheet_vacation.base_expr": 3,

@@ -8,6 +8,7 @@ from typing import Any
 from ..ssot import ClaimDocumentInput, DefendantDetails
 
 LODGING_PLACES = ("home", "sites", "employer_apartment", "own_apartment")
+LODGING_DEMANDS = ("employer", "no_way_home", "own_choice")
 
 
 def _positive_decimal(v: Any) -> Decimal | None:
@@ -59,6 +60,10 @@ def parse_claim_document(raw: Any):
         no_prior_notice=raw.get("no_prior_notice") is not False,
         no_hearing=raw.get("no_hearing") is not False,
         lodging_place=raw.get("lodging_place") if raw.get("lodging_place") in LODGING_PLACES else None,
+        lodging_demand=raw.get("lodging_demand") if raw.get("lodging_demand") in LODGING_DEMANDS else None,
+        lodging_demand_details=text("lodging_demand_details"),
+        employer_transport=raw.get("employer_transport") if isinstance(raw.get("employer_transport"), bool) else None,
+        lodging_claim_anyway=raw.get("lodging_claim_anyway") is True,
         home_travel_cost=_positive_decimal(raw.get("home_travel_cost")),
         manual_items=items,
         defendant_periods=parse_defendant_periods(raw.get("defendant_periods")),

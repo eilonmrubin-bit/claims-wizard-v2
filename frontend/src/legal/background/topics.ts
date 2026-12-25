@@ -40,7 +40,7 @@ export const BACKGROUND_SECTIONS: { title: string; topics: BackgroundTopicId[] }
   { title: 'הבראה', topics: ['recreation'] },
   { title: 'פנסיה וקרן השתלמות', topics: ['pension', 'training_fund'] },
   { title: 'סיום העבודה', topics: ['severance'] },
-  { title: 'נסיעות ואש"ל', topics: ['travel', 'meal_allowance'] },
+  { title: 'נסיעות ואש"ל', topics: ['travel', 'meal_allowance', 'daily_meals'] },
   { title: 'תוספות ענפיות', topics: ['seniority_bonus', 'annual_grant', 'meal_money', 'family_allowance'] },
   { title: 'הלנה והתיישנות', topics: ['wage_delay', 'limitation'] },
   { title: 'הוכחה', topics: ['proof'] },

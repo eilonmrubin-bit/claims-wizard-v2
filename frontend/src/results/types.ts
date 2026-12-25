@@ -491,7 +491,11 @@ export interface MealAllowanceMonthlyBreakdown {
 
 export interface MealAllowanceResult {
   entitled: boolean;
-  not_entitled_reason: string | null;  // "not_construction" | "no_lodging_input" | "disabled"
+  not_entitled_reason: string | null;  // "not_construction" | "no_lodging_input" | "disabled" | "own_choice" | "demand_not_shown"
+  demand_basis?: string | null;  // "employer" | "circumstances" | "lawyer"
+  no_transport?: boolean | null;
+  late_finish?: boolean | null;
+  far_from_home?: boolean | null;
   industry: string;
   monthly_breakdown: MealAllowanceMonthlyBreakdown[];
   grand_total_nights: number;
@@ -531,7 +535,7 @@ export interface IndustryAllowanceMonthDetail {
 
 export interface IndustryAllowanceResult {
   entitled: boolean;
-  right_id: string;  // "annual_grant" | "meal_money" | "family_allowance"
+  right_id: string;  // "daily_meals" | "annual_grant" | "meal_money" | "family_allowance"
   industry: string;
   source?: string;
   spouse_status?: string;

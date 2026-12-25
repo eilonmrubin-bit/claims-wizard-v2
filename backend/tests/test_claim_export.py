@@ -165,7 +165,7 @@ class TestClaimExport:
 
     def test_lodging_fact_before_the_pattern_and_travel_refers_to_it(self):
         data = {"termination_reason": "fired", "industry": "construction",
-                "claim_document": {"lodging_place": "sites", "home_travel_cost": 1700}}
+                "claim_document": {"lodging_place": "sites", "home_travel_cost": 1700, "lodging_demand": "employer"}}
         base = _computed_ssot(**data)
         ep = base["input"]["employment_periods"][0]
         data["lodging_input"] = {"periods": [{"id": "l1", "start": ep["start"], "end": ep["end"], "pattern_type": "weekly",
@@ -185,7 +185,7 @@ class TestClaimExport:
 
     def _lodging_case(self, place):
         data = {"termination_reason": "fired", "industry": "construction",
-                "claim_document": {"lodging_place": place, "home_travel_cost": 1700}}
+                "claim_document": {"lodging_place": place, "home_travel_cost": 1700, "lodging_demand": "employer"}}
         ep = _computed_ssot(**data)["input"]["employment_periods"][0]
         data["lodging_input"] = {"periods": [{"id": "l1", "start": ep["start"], "end": ep["end"],
                                               "pattern_type": "weekly", "cycle_weeks": 1,
@@ -609,7 +609,7 @@ class TestMealAllowance:
         ssot = _computed_ssot(
             termination_reason="fired", industry="construction",
             right_toggles={"meal_allowance": {"enabled": True}},
-            lodging_input={"periods": periods or [self._period("lp1", "2023-01-01", "2023-06-30", "weekly", 4)]},
+            claim_document={"lodging_demand": "employer"}, lodging_input={"periods": periods or [self._period("lp1", "2023-01-01", "2023-06-30", "weekly", 4)]},
         )
         assert float(ssot["rights_results"]["meal_allowance"]["grand_total_value"]) > 0
         ssot["input"]["claim_document"] = cd
@@ -643,7 +643,7 @@ class TestMealAllowance:
             work_patterns=[{**p, **data} for p in create_valid_input()["work_patterns"]],
             salary_tiers=[{**t, **data} for t in create_valid_input()["salary_tiers"]],
             right_toggles={"meal_allowance": {"enabled": True}},
-            lodging_input={"periods": [self._period("lp1", "2024-07-01", "2025-06-30", "weekly", 4)]},
+            claim_document={"lodging_demand": "employer"}, lodging_input={"periods": [self._period("lp1", "2024-07-01", "2025-06-30", "weekly", 4)]},
         )
         text = "\n".join(_paragraphs(_export(ssot)))
         assert "[לבדוק: צו ההרחבה בענף הבנייה משנת 2025 (סעיף 16) מתנה את תשלום האש\"ל, מיום 1.4.2025" in text
@@ -657,7 +657,7 @@ class TestMealAllowance:
             work_patterns=[{**p, **data} for p in create_valid_input()["work_patterns"]],
             salary_tiers=[{**t, **data} for t in create_valid_input()["salary_tiers"]],
             right_toggles={"meal_allowance": {"enabled": True}},
-            lodging_input={"periods": [self._period("lp1", "2024-07-01", "2024-12-31", "weekly", 4)]},
+            claim_document={"lodging_demand": "employer"}, lodging_input={"periods": [self._period("lp1", "2024-07-01", "2024-12-31", "weekly", 4)]},
         )
         paras = _np([p for p in _paragraphs(_export(ssot)) if p.strip()])
         text = "\n".join(paras)
@@ -2203,7 +2203,7 @@ class TestTravelDaysExplained:
     def _paras(self, periods=None, place="sites"):
         data = create_valid_input()
         data.update(industry="construction", termination_reason="fired", filing_date="2025-12-01",
-                    claim_document={"lodging_place": place} if periods else {})
+                    claim_document={"lodging_place": place, "lodging_demand": "employer"} if periods else {})
         start, end = "2024-01-01", "2025-10-31"
         data["employment_periods"][0].update(start=start, end=end)
         data["work_patterns"][0].update(start=start, end=end, work_days=[0, 1, 2, 3, 4, 5])
