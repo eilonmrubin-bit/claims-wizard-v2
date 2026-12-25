@@ -1,15 +1,19 @@
 """Bugs found on 25.12.2026 by an independent recalculation of random cases (vacation/SKILL.md
 §Week Type, §Seniority Basis; seniority-bonus/SKILL.md §In the base of other rights)."""
 
+import io
+import zipfile
 from datetime import date
 from decimal import Decimal as D
 
 import pytest
 
+from app.export.claim_docx import build_claim_docx_checked
 from app.modules.vacation_weeks import _five_day_share, employed_patterns, week_types
 from app.ssot import EmploymentPeriod, WorkPattern
 from tests.qa_cases import REGRESSION_CASES
 from tests.test_claim_consistency import _calc
+from tests.test_claim_export import _text
 
 
 def _named(name: str) -> dict:
@@ -78,3 +82,29 @@ def test_the_family_allowance_too():
     case = {**case, "right_specific_inputs": {"family_allowance": {"spouse_status": "not_working"}}}
     used = _calc(case)["rights_results"]["severance"]["last_salary_info"]["pmrs_used"][0]
     assert float(used["family_supplement"]) == pytest.approx(1.16 * 182 / 8.4)
+
+
+def test_monthly_worker_claims_the_election_day_only():
+    """Metal, monthly wage: the holidays are inside the wage. The claim counted those that fell on the
+    rest day ("18 ימי חג") and then listed seven election days."""
+    s = _calc({
+        "personal_details": {"first_name": "אחמד", "last_name": "דוגמא", "birth_year": 1985},
+        "defendant_details": {"name": "חברת דוגמא בע\"מ", "id_number": "510000000"},
+        "employment_periods": [{"id": "a", "start": "2022-01-01", "end": "2024-12-31"}],
+        "work_patterns": [{"id": "p", "start": "2022-01-01", "end": "2024-12-31", "pattern_type": "weekly_simple",
+                           "work_days": [0, 1, 2, 3, 4], "default_shifts": [{"start_time": "07:00", "end_time": "16:00"}],
+                           "default_breaks": []}],
+        "salary_tiers": [{"id": "t", "start": "2022-01-01", "end": "2024-12-31", "amount": "9000", "type": "monthly",
+                          "net_or_gross": "gross"}],
+        "rest_day": "saturday", "district": "tel_aviv", "industry": "metal", "filing_date": "2025-06-01",
+        "claim_document": {"plaintiff_gender": "male"}})
+    hd = s["rights_results"]["holidays"]
+    dated = [h for y in hd["per_year"] for h in y["holidays"] if h["employed_on_date"]]
+    assert all(h["in_monthly_wage"] for h in dated)
+    data, problems = build_claim_docx_checked(s)
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        text = _text(z.read("word/document.xml").decode("utf-8"))
+    assert problems == []
+    assert "ותביעתו ברכיב זה היא בגין יום הבחירה בלבד" in text
+    assert "ל-3 ימי חג." in text and "זכאי הוא ל-3 ימי בחירה, ואלה הם" in text
+    assert "אשר לא חלו" not in text and "חגים בהם לא עבד לפני" not in text

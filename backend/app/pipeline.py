@@ -1156,6 +1156,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
             for yr in holidays_result.per_year:
                 for h in yr.holidays:
                     h.removed_from_pattern = h.gregorian_date in removed_dates
+                    h.in_monthly_wage = is_monthly_excluded(h.gregorian_date)
             ssot.rights_results.holidays = holidays_result
 
         # Recreation (must run before severance for cleaning industry recreation addition)

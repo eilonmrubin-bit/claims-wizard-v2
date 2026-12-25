@@ -172,7 +172,7 @@ def holidays_lines(hd: HolidaysResult, share: MonthShare, inp: SSOTInput) -> Rig
     "holiday" line per holiday dated inside the period, for the table). Lines: "days_value" per
     daily wage (holidays valued by their month's wage, the election day by the year's claimed
     share), or one "days" line when they do not add up to the year. Group "temp". Facts:
-    "considered" (holidays in the period, entitled or on a rest day), "fell" (on a rest day),
+    "considered" (holidays in the period, entitled or on a rest day; none whose pay the monthly wage holds), "fell" (on a rest day),
     "election_years", "due" (= considered + election years − fell), "days" (holiday days claimed,
     the election day by its share), "single_value" (the daily wage when there is only one)."""
     rp = RightPresentation()
@@ -192,7 +192,7 @@ def holidays_lines(hd: HolidaysResult, share: MonthShare, inp: SSOTInput) -> Rig
                 continue
             if x.entitled:
                 considered += 1
-            elif "מנוחה" in (x.exclude_reason or ""):
+            elif "מנוחה" in (x.exclude_reason or "") and not x.in_monthly_wage:
                 considered += 1
                 fell += 1
         if ef > 0:

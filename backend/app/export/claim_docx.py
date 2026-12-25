@@ -2445,8 +2445,16 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
             fill(p, "שנות עבודה", num(c.years))
             fill(p, "ימי חג בתקופה", num(considered + elections))
             fill(p, "ימי חג שנפלו", str(fell_count))
+        # a monthly wage holds the holidays, and only the election day is claimed (metal, construction)
+        only_election = elections > 0 and considered == 0 and any(
+            x.get("in_monthly_wage") for y in per_year for x in y["holidays"])
+        if only_election:
+            total = next((p for p in body if f"ל-{num(elections)} ימי חג" in ptext(p)
+                          and "בשנה" not in ptext(p)), None)
+            if total is not None:
+                self.doc.insert_after(total, [self.item(WC.ONLY_ELECTION_DAY)])
         self.fix_scope_paras(body)
-        self.holidays_basis(body)
+        self.holidays_basis(body, only_election)
         p = self.para_in(body, "התובע עבד [ימי עבודה בשבוע]")
         avg = self.holiday_days_sentence()
         if p is not None and avg:
@@ -2469,7 +2477,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
         if p104 is not None:
             # the days counted above less those on the rest days: 68 - 15 = 53 (Yasser)
             due = int(L8.fact(rp, "due"))
-            self._set_text(p104, self.holidays_check_sentence(per_year, due))
+            self._set_text(p104, self.holidays_check_sentence(per_year, due, only_election))
             tbl = self.holidays_table(per_year)
             if tbl is not None:
                 self._set_text(p104, ptext(p104)[:-1] + ", ואלה הם:")

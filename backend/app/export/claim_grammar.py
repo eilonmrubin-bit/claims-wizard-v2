@@ -114,6 +114,8 @@ _OWN_WAGE_FEMALE = _compile([("שכרו הרגיל בתקופה זו", "שכרה
 # A sentence that states a general rule: speaks of "עובד" / "נער" and not of the plaintiff.
 _FEMININE = _compile(plaintiff_rules(True))
 _EMPLOYEE_RE = re.compile(_B + r"(?:ו|ה|ל|ש|של|לה|מ|מה|שה)?(?:עובד|נער)" + _E)
+# A clause about employees at large at the end of a sentence about the plaintiff
+_RULE_CLAUSE = re.compile(r"(?<=[ (])ועובד (?:ש|ב)(?:(?!תובע)[^)])*(?=\)|$)")
 _SENTENCE_END = re.compile(r"(?<!\d)\.(?!\d)")
 
 
@@ -154,6 +156,9 @@ def _general_rule_spans(text: str) -> list[tuple[int, int]]:
         # "תקופת עובד זמני" names a period of the plaintiff, not a rule about employees
         if _EMPLOYEE_RE.search(s.replace("עובד זמני", "")) and "תובע" not in s:
             spans.append((start, end))
+        elif m2 := _RULE_CLAUSE.search(s):
+            # "..., ועובד שמקום עבודתו מרוחק ..." in a sentence that opens with the plaintiff
+            spans.append((start + m2.start(), start + m2.end()))
         start = end
     return spans
 
