@@ -129,7 +129,7 @@ export default function SettingsSection({ formData, updateField, updateRightTogg
           >
             <DateInput
               value={formData.filing_date || ''}
-              onChange={(v) => updateField('filing_date', v || undefined)}
+              onChange={(v) => updateField('filing_date', v || null)}
               style={{ width: '100%' }}
             />
           </Field>
