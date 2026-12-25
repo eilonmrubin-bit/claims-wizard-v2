@@ -208,7 +208,7 @@ These two values are always computed, regardless of path. The path determines ho
 
 **User decision 25.12.2026 (replaces the average of the last 12 months, used until 0.23.0 whenever the wage changed in the last year):** the determining wage is the worker's **last wage, for the whole employment**.
 
-**Sources:** תקנות פיצויי פיטורים (חישוב הפיצויים והתפטרות שרואים אותה כפיטורים), התשכ"ד-1964, regs 2, 4(1) (שכרו האחרון של העובד), 7 (part time), 8 (reduction) and 9 (piecework); read in full, 25.12.2026. ע"ע (ארצי) 42463-09-11 גולן נ' נגריית שירן (18.3.2013): the wage rose from 10,000 ₪ to 22,022 ₪ in the last months, and the last wage was applied to the whole employment. Checked by Nevo AI's question on that ruling; the ruling was not read in full, so nothing beyond this is attributed to it.
+**Sources:** תקנות פיצויי פיטורים (חישוב הפיצויים והתפטרות שרואים אותה כפיטורים), התשכ"ד-1964, regs 2, 4(1) (שכרו האחרון של העובד), 7 (part time), 8 (reduction) and 9 (piecework); read in full, 25.12.2026. ע"ע (ארצי) 42463-09-11 גולן נ' נגריית שירן (18.3.2013): the wage rose from 10,000 ₪ to 22,022 ₪ in the last months, and the last wage was applied to the whole employment.
 
 **Rule:**
 1. **Last wage** = `salary_monthly` of the last PMR of the continuous employment (by month, then by the start of its effective period). A raise in the last months, in the middle of a month or in a partial last month counts in full: `salary_monthly` is a full-time monthly value, so a partial month does not lower it.
