@@ -24,12 +24,15 @@ def _split(case: dict, back: str) -> dict:
             "lodging_input": {"periods": parts(case["lodging_input"]["periods"])}}
 
 
-@pytest.mark.parametrize("pattern,back,nights", [
-    ("monthly", "2022-06-01", 15), ("monthly", "2022-03-20", 15), ("monthly", "2022-12-01", 15), ("weekly", "2022-06-01", 3),
-    ("monthly", "2022-03-09", 15), ("monthly", "2022-03-20", 5), ("weekly", "2022-03-20", 4),
+@pytest.mark.parametrize("pattern,back,nights,cycle", [
+    ("monthly", "2022-06-01", 15, 1), ("monthly", "2022-03-20", 15, 1), ("monthly", "2022-12-01", 15, 1),
+    ("monthly", "2022-03-09", 15, 1), ("monthly", "2022-03-20", 5, 1),
+    ("weekly", "2022-06-01", 3, 1), ("weekly", "2022-03-20", 4, 1), ("weekly", "2022-03-09", 3, 1),
+    ("weekly", "2022-03-20", 8, 2), ("weekly", "2022-03-09", 13, 3), ("weekly", "2022-03-23", 13, 3),
+    ("weekly", "2022-06-01", 13, 3),
 ])
-def test_one_piece_across_the_break_is_the_same_as_two(pattern, back, nights):
-    case = _lodging_break_case(pattern, back, nights, 1)
+def test_one_piece_across_the_break_is_the_same_as_two(pattern, back, nights, cycle):
+    case = _lodging_break_case(pattern, back, nights, cycle)
     whole, split = _calc(case), _calc(_split(case, back))
     a, b = ({r["right_id"]: r for r in s["claim_summary"]["per_right"]} for s in (whole, split))
     assert a.keys() == b.keys()

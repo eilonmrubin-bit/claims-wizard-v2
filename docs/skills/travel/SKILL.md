@@ -211,6 +211,10 @@ for each lodging period:
         day_travel = assign_block_travel_days(block_dates, period)
 ```
 
+A break in the employment ends the block, also in the middle of a week (user decision 25.12.2026, "להתחיל מחזור
+חדש"): the worker went home for the break, so the work dates before it are a block of their own (Edge Case 7), and
+after it a new cycle starts from its first week. The same rule as in monthly lodging (Step 5b). Code: `layout_weekly_blocks`.
+
 ### Step 5b — Placing travel days on dates (no fractions)
 
 User decision 09.12.2026: a travel day is always a whole day on an actual
