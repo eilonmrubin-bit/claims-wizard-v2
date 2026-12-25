@@ -56,6 +56,8 @@ The user enters employer-paid amounts in the input stage. Three levels:
 2. **פיצויי פיטורין (severance):** הפרשות מעביד לפיצויים — flat ₪ amount
 3. **אחר (other rights):** expandable section where the user can enter a deduction amount for any other right — each as a flat ₪ amount with a right selector
 
+**Which payments are entered (user decision 25.12.2026):** a payment is set off only against the months it was paid for. A right that lapses month by month is claimed only for the non-time-barred period, so its field holds only what was paid for that period; money paid for time-barred months is not set off against the claim. Exception: severance of a worker who was dismissed or resigned as dismissed does not lapse month by month, so its field holds everything paid or deposited over the whole employment. When the worker resigned (or another stop) only the order's contributions are claimed, month by month, so the field again holds only the deposits of the non-time-barred period. The form says so in the headings above the fields, in the "?" and in the guide. The calculation does not split a total by itself: it cannot know which months it was paid for. Source: ע"ע (ארצי) 48123-12-16 זעזוע (read in full).
+
 All values are flat numbers (₪), not percentages, not formulas.
 
 ---

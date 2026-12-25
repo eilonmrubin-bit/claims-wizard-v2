@@ -18,7 +18,7 @@ RULINGS = set("""
     pension_delay pension_duty radwan raimonov ras recreation_delay ron saadia safia salah salman
     samer_halil sasson sauchenkov shabtai sharawna sharkia sheikh sheleg_lavan shimshilashvili
     shriki shuhadi sidom tabib_zada taha taha_garages tal tawil tesfo tiyulei toma tsagai waxman
-    woldegergis xue_bin yafe yasin yitzhaki zarzagi zerezgi
+    woldegergis xue_bin yafe yasin yitzhaki zalum zarzagi zerezgi
 """.split())
 
 

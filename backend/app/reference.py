@@ -67,6 +67,23 @@ def holiday_dates(from_year: int, to_year: int) -> list[dict[str, Any]]:
             for y in range(from_year, to_year + 1) for h in data.get_holiday_dates(y)]
 
 
+def _overtime_orders(orders: dict[str, dict[str, Any]]) -> list[dict[str, str]]:
+    """What the industry orders change in overtime (settings ot_config.industry_overrides)."""
+    rows = []
+    for names, ind in (("אולמות וגני אירועים", "halls"), ("עץ", "wood"), ("חקלאות וגננות", "agriculture"),
+                       ("מתכת (מעל 20 עובדים)", "metal_large")):
+        v = orders.get(ind, {})
+        if "threshold_night" in v:
+            rows.append(_row(f"{_num(v['threshold_night'])} שעות", f"{names}: הסף היומי במשמרת לילה.", "הגדרות"))
+        if "threshold_5day" in v:
+            rows.append(_row(f"{_num(v['threshold_5day'])} שעות", f"{names}: הסף היומי לשעות נוספות, גם בשבוע עבודה של 5 ימים.", "הגדרות"))
+        if "rest_regular_rate" in v:
+            rows.append(_row(_pct(v["rest_regular_rate"]), f"{names}: שעה רגילה ביום המנוחה או בחג.", "הגדרות"))
+        if "friday_5day_rate" in v:
+            rows.append(_row(_pct(v["friday_5day_rate"]), f"{names}: כל שעה ביום שישי, במקום עבודה של 5 ימים בשבוע.", "הגדרות"))
+    return rows
+
+
 def build_reference() -> dict[str, Any]:
     raw = _load_settings()
     static = get_static_data()
@@ -145,6 +162,7 @@ def build_reference() -> dict[str, Any]:
             "שעות ביום המנוחה: שעה רגילה / שעה נוספת ראשונה / שעה נוספת נוספת.",
             "קוד",
         ),
+        *_overtime_orders(settings.ot_industry_overrides),
         _row(
             f"{REST_WINDOW_HOURS} שעות",
             "חלון המנוחה השבועי הרצוף, שכולל את יום המנוחה: בשבת לפי זמני כניסת השבת ויציאתה במחוז, בשישי או ראשון לפי היום הקלנדרי. "
