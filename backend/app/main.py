@@ -6,7 +6,7 @@ Endpoints live in app/api (one file per area), app/hub/api.py and app/case_folde
 from fastapi import FastAPI
 
 from . import __version__, case_folder, case_folder_api
-from .api import calculate, cases, document_templates, exports, print_claim, questionnaires, settings
+from .api import calculate, cases, distance, document_templates, exports, print_claim, questionnaires, settings
 from .hub import api as hub_api
 
 app = FastAPI(
@@ -57,7 +57,7 @@ async def local_only(request, call_next):
 
 
 # Every router answers behind local_only above
-for _area in (calculate, cases, questionnaires, exports, print_claim, document_templates, settings, hub_api, case_folder_api):
+for _area in (calculate, cases, questionnaires, exports, print_claim, document_templates, settings, distance, hub_api, case_folder_api):
     app.include_router(_area.router)
 
 app.add_exception_handler(case_folder.FolderUnavailable, case_folder_api.folder_unavailable_handler)

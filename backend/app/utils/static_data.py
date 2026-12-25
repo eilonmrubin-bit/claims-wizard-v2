@@ -144,6 +144,7 @@ class Settings:
     ot_youth_overrides: dict[str, Decimal] = field(default_factory=dict)
     # Seniority bonus by industry order (seniority-bonus/SKILL.md): {industry: raw config}
     seniority_bonus_config: dict[str, dict] = field(default_factory=dict)
+    travel_time_config: dict[str, dict] = field(default_factory=dict)  # a renovation worker's travel time
     # Industry allowances (industry-bonuses/SKILL.md): {right_id: {industry: raw config}}
     industry_allowances_config: dict[str, dict[str, dict]] = field(default_factory=dict)
 
@@ -311,6 +312,7 @@ class StaticDataLoader:
                 right: data.get(f"{right}_config", {}).get("industries", {})
                 for right in ("annual_grant", "meal_money", "family_allowance", "daily_meals")
             },
+            travel_time_config=data.get("travel_time_config", {}).get("industries", {}),
             full_time_hours_base=Decimal(str(data.get("full_time_hours_base", 182))),
             full_time_weekly_hours=Decimal(str(data.get("full_time_weekly_hours", 42))),
             limitation_config=LimitationConfig(

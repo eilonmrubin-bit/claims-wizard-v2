@@ -31,6 +31,8 @@ from ..ssot import (
     VisitGroup,
     WeekPatternB,
     WorkPattern,
+    WORK_SITE_ORIGINS,
+    WorkSite,
 )
 from .read_claim import parse_claim_document, parse_defendant
 from .values import (
@@ -264,6 +266,33 @@ def _week_days(raw: Any) -> int | None:
     return n if 0 <= n <= 7 else None
 
 
+def _positive(raw: Any) -> Decimal | None:
+    """A number above zero, else not stated."""
+    try:
+        n = Decimal(str(raw))
+    except ArithmeticError:
+        return None
+    return n if n.is_finite() and n > 0 else None
+
+
+def parse_work_sites(raw: Any) -> list[WorkSite]:
+    """The sites of the travel time (travel/SKILL.md §Travel Time). A row with nothing in it is
+    dropped; a detail that is missing or unreadable stays "not stated"."""
+    out = []
+    for s in raw if isinstance(raw, list) else []:
+        if not isinstance(s, dict):
+            continue
+        days = _positive(s.get("days"))
+        site = WorkSite(place=str(s.get("place") or "").strip(), start=parse_date(s.get("start") or None), end=parse_date(s.get("end") or None),
+                        days=int(days) if days else None, days_unit="month" if s.get("days_unit") == "month" else "week",
+                        origin=s["origin"] if s.get("origin") in WORK_SITE_ORIGINS else "home",
+                        distance_km=_positive(s.get("distance_km")), travel_minutes=_positive(s.get("travel_minutes")),
+                        estimated=bool(s.get("estimated")))
+        if site.place or site.distance_km or site.travel_minutes or site.days or site.start or site.end:
+            out.append(site)
+    return out
+
+
 def _section_notes(raw: Any) -> dict[str, str]:
     """The written notes of the form sections; anything else in their place is ignored."""
     if not isinstance(raw, dict):
@@ -354,6 +383,7 @@ def read_ssot_input(data: dict[str, Any]) -> SSOTInput:
         is_cleaning_supervisor=bool(data.get("is_cleaning_supervisor", False)),
         is_renovation_worker=bool(data.get("is_renovation_worker", False)),
         employer_meal_days=_week_days(data.get("employer_meal_days")),
+        work_sites=parse_work_sites(data.get("work_sites")),
         alternative=_parse_alternative(data.get("alternative")),
         training_fund_tiers=[
             TrainingFundTier(

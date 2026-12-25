@@ -19,11 +19,13 @@ QUOTED_TABLES = {
     ("claim_framework.py", "app.utils.pension_eligibility.DAY_ONE_INDUSTRIES"),
     ("claim_framework.py", "app.utils.static_data.get_static_data"),
     ("claim_travel.py", "app.modules.travel_cost.FARE_INDUSTRIES"),
+    ("claim_travel_time.py", "app.utils.static_data.get_static_data"),
     ("excel_net_gross_sources.py", "app.modules.net_to_gross.ni_rates"),
     ("excel_net_gross_sources.py", "app.modules.net_to_gross.tax_year"),
     ("rights.py", "app.modules.overtime.day_names.WEEKLY_REST_NAMES"),
     ("rights.py", "app.modules.holidays.get_industry_rules"),
     ("rights.py", "app.utils.static_data.get_static_data"),
+    ("rights_travel_time.py", "app.utils.static_data.get_static_data"),
     # the days tables as they stand in the law and the orders (moved out of rights.py)
     ("rights_vacation.py", "app.modules.vacation_tables.VACATION_DAYS_TABLES"),
     ("rights_vacation.py", "app.modules.vacation_tables._lookup_table_days"),
