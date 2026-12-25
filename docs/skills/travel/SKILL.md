@@ -223,7 +223,12 @@ lodging are ordinary commute days, each on its own date.
 or the employment covers only a part of a calendar month, the month's formula is not used. The period's work dates of that month are laid out like a weekly block
 (visits in order from the first date): only the departures and returns that fall inside them are travel
 days, and dates after the last visit are commutes. Every other work date of the month is one ordinary
-commute day. No 2 × visits floor, and no visits that the period did not reach. A month that both cover wholly keeps the formula. Code: `split_monthly_lodging` in `modules/travel.py`.
+commute day. No 2 × visits floor, and no visits that the period did not reach.
+A break in the employment inside the month (user decision 25.12.2026, "לספור את שתי הנסיעות"): the worker went home
+for the break and came back after it, so the work dates before the break and after it are laid out separately, each
+from its own first date. A break = a day outside the employment before the later of two work dates; the day after a period, on which its last
+night shift is counted, belongs to the part before the break. The result is the same whether
+the lodging was entered in one piece across the break or in two parts. A month that both cover wholly keeps the formula. Code: `split_monthly_lodging` in `modules/travel.py`.
 
 ```python
 def assign_block_travel_days(block_dates, period) -> dict[date, int]:
@@ -441,6 +446,11 @@ def compute_travel(
    1 week remains), process that single week as its own block. Formula still applies normally.
 8. **Monthly lodging that starts or ends mid-month:** only the trips made (Step 5b). Example: construction, 5 nights × 4 a month, lodging
    6.3–19.3: two departures and two returns = 4 travel days, and the other work days of March are commutes.
+
+---
+
+9. **A break in the middle of a month of monthly lodging:** the trip home for the break and the trip back are both
+   counted (Step 5b). Example: 15 nights × 1 a month, off 8.3–19.3: 1.3–7.3 is one visit and 20.3–31.3 another = 4 travel days in March.
 
 ---
 

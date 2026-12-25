@@ -14,7 +14,7 @@ rate on that date. Never split fractionally between weeks or months.
 
 from calendar import monthrange
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Callable
 
@@ -148,6 +148,20 @@ def _place_visits(count: int, period: LodgingPeriod) -> tuple[list[int], int]:
     return marks, cursor
 
 
+def _split_at_breaks(dates: list[date], is_employed: Callable[[date], bool] | None) -> list[list[date]]:
+    """Work dates in order, cut wherever a break in the employment ends between two of them: the
+    worker went home for the break and came back after it (user, 25.12.2026). The day after a period,
+    on which its last night shift is counted, stays with the period."""
+    parts: list[list[date]] = []
+    for d in dates:
+        if parts and (is_employed is None or all(
+                is_employed(parts[-1][-1] + timedelta(days=k)) for k in range((d - parts[-1][-1]).days))):
+            parts[-1].append(d)
+        else:
+            parts.append([d])
+    return parts
+
+
 def split_monthly_lodging(
     month_dates: dict[tuple[int, int], set[date]],
     lodging_input: LodgingInput,
@@ -174,8 +188,9 @@ def split_monthly_lodging(
                 whole[key] = p
                 break
             inside = sorted(d for d in dates if p.start <= d <= p.end and d not in partial)
-            marks, cursor = _place_visits(len(inside), p)
-            partial.update({d: False if i >= cursor else True if marks[i] else None for i, d in enumerate(inside)})
+            for part in _split_at_breaks(inside, is_employed):
+                marks, cursor = _place_visits(len(part), p)
+                partial.update({d: False if i >= cursor else True if marks[i] else None for i, d in enumerate(part)})
     return whole, partial
 
 
