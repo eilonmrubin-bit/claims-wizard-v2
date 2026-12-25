@@ -556,6 +556,8 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
         if due > 0.005 or ctx.keep_expired:
             extra.append((f"הפרשות לפיצויים ({sv['contribution_rate']:.0%}) בגין תקופת עבודה קצרה משנה: {spans}",
                           short["grand_total"], due))
+        else:
+            full += short["grand_total"]  # wholly time-barred: part of the full sum, not written here
     if path == "section_14_holds":
         extra.append(("בניכוי ההפרשות שהמעסיק היה חייב להפקיד (סעיף 14)", -req_b["grand_total"],
                       -req_b["grand_total"]))
@@ -574,7 +576,8 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
             rs.ws.merge_cells(f"A{r}:{get_column_letter(first_money - 1)}{r}")
             rs.ws.cell(r, 1, label).font = F_BODY
             rs.ws.cell(r, 1).alignment = A_RIGHT
-            for col, v in ((amount_col, val), (claim_col, val_claim)):
+            # the court appendix shows the claimed part only, also when it is the "amount" column
+            for col, v in ((amount_col, val if claim_col or ctx.keep_expired else val_claim), (claim_col, val_claim)):
                 if col is None:
                     continue
                 c = rs.ws.cell(r, col, v)
@@ -582,7 +585,8 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
                 c.font = F_BODY
                 c.alignment = A_NUM
             full_cells.append(f"{get_column_letter(amount_col or claim_col)}{r}")
-            claim_cells.append(f"{get_column_letter(claim_col or amount_col)}{r}")
+            claim_cells.append(repr(float(val_claim)) if not claim_col and ctx.keep_expired and val != val_claim
+                               else f"{get_column_letter(claim_col or amount_col)}{r}")
             full += val
             claim += val_claim
             rs.row += 1
@@ -835,9 +839,7 @@ def sheet_training_fund(wb, ctx: Ctx) -> RightSheet | None:
         full += md["month_required"]
         claim += md["month_required"] * fr
     rs.totals("month")
-    dep = tf.get("actual_deposits") or 0
-    rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"),
-                                 ctx.deduction("training_fund") + dep)
+    rs.result = rs.summary_block(rs.tcell("amount"), rs.tcell("claim"), ctx.deduction("training_fund"))
     rs.check = ("training_fund", full, claim)
     rs.finish(landscape=True)
     return rs

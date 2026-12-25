@@ -2556,7 +2556,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentenc
                      else "משכר המינימום או משכר המינימום הענפי לפי צו ההרחבה בענף הניקיון"
                      if "cleaning" in sources
                      else "משכר המינימום לנער עובד" if sources == {"youth"}
-                     else "משכר המינימום (ובתקופה שבה טרם מלאו לו 18 שנה, משכר המינימום לנער עובד)"
+                     else f"משכר המינימום (ו{WC.UNTIL_18}, משכר המינימום לנער עובד)"
                      if "youth" in sources else "משכר המינימום")
             new.append(self.item(WC.below_minimum(below)))
             for ln in L8.lines(L8.right(c.s, "salary_completion"), "months"):

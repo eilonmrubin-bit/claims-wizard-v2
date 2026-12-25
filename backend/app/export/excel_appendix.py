@@ -23,7 +23,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Border
 from openpyxl.utils import get_column_letter
 
-from .excel_abbreviations import abbreviate
+from .excel_abbreviations import abbreviate, feminine
 from .excel_check import FormulaError, Sheets
 from .layout import (
     parties_cell,
@@ -395,6 +395,8 @@ def build_appendix(ssot: dict, today: date | None = None, kind: str = "appendix"
         from .daily_overtime import DAILY_SHEET
         sheet_overtime_daily(wb, ctx, DAILY_SHEET)
     build_summary(summary_ws, ctx, built, today)
+    if ctx.female:
+        feminine(wb, ctx.sources_sheet)
     abbreviate(wb)  # ב"ל and ₪ in the whole file (user, 21.12.2026)
     # The file opens with all its sheets selected (grouped), so one Ctrl+P prints the whole
     # appendix, every sheet on its own pages (user, 16.12.2026). Clicking any tab ungroups.

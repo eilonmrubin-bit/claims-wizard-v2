@@ -9,6 +9,8 @@ import re
 
 from openpyxl.cell.rich_text import CellRichText, TextBlock
 
+from .claim_grammar import feminine_text
+
 # arithmetic inside right-to-left text reads left to right, as usual (user, 21.12.2026): each expression
 # ("2,667.61 ₪ ÷ 79.13%", "35.00 ₪ × 71.5 שעות בשבוע × 52 שבועות ÷ 12 חודשים = 10,844.17 ₪") is
 # embedded left-to-right (LRE ... PDF). Cells that start with LRM are already left-to-right as a whole.
@@ -70,6 +72,23 @@ def _fix(text: str, state: _State, formula: bool) -> str:
     for mark, k in kept.items():
         text = text.replace(mark, k)
     return text
+
+
+def feminine(wb, sources_sheet: str | None) -> None:
+    """The file speaks of a female plaintiff in the feminine, as her claim does. The sources sheet is
+    left out: its rulings and laws are verbatim (it words its own sentences)."""
+    for ws in wb.worksheets:
+        if ws.title == sources_sheet:
+            continue
+        for row in ws.iter_rows():
+            for c in row:
+                v = c.value
+                if isinstance(v, CellRichText):
+                    hers = "תובע" in str(v)
+                    c.value = CellRichText([TextBlock(p.font, feminine_text(p.text, hers)) if isinstance(p, TextBlock)
+                                            else feminine_text(p, hers) for p in v])
+                elif isinstance(v, str) and not v.startswith("="):
+                    c.value = feminine_text(v)
 
 
 def abbreviate(wb) -> None:

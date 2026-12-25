@@ -88,6 +88,7 @@ jobs:
         working-directory: backend
         env:
           CLAIM_CHECK_CASES: "400"  # the claim's consistency gate over 400 generated cases
+          EDGE_CASES: "600"  # the edge-case bank with all the documents
         run: poetry run pytest -q
 
       - name: Package the program

@@ -43,7 +43,9 @@ def _legal_minimum(r) -> tuple[str, Decimal, str, int | None]:
     return unit, get_minimum_wage(month, unit), "national", None
 
 
-def minimum_wage_rows(pmrs: list, window_start: date | None) -> list[MinimumWageRow]:
+def minimum_wage_rows(pmrs: list, window_start: date | None, claimed=None) -> list[MinimumWageRow]:
+    """`claimed(month)`: the month's part in the claim period. The month in which the period starts
+    can still be wholly time-barred, when no day of it after the start was employed."""
     out: list[MinimumWageRow] = []
     seen: set[tuple[int, int]] = set()
     for r in sorted(pmrs or [], key=lambda x: tuple(x.month)):
@@ -51,6 +53,8 @@ def minimum_wage_rows(pmrs: list, window_start: date | None) -> list[MinimumWage
         if not r.minimum_applied or m in seen or (window_start and m < (window_start.year, window_start.month)):
             continue
         seen.add(m)
+        if claimed is not None and claimed(m) <= 0:
+            continue
         unit, value, source, grade = _legal_minimum(r)
         prev = out[-1] if out else None
         if (prev is not None and (prev.unit, prev.value, prev.source, prev.grade) == (unit, value, source, grade)

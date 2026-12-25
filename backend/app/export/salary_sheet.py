@@ -232,8 +232,8 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
         steps.append(youth_parts_step(r, unit))
     elif r.get("minimum_applied") and src == "youth":
         pct = round(float(r.get("minimum_youth_factor") or 0) * 100)
-        steps.append(f"התובע טרם מלאו לו 18 שנה, ולכן חל עליו שכר המינימום לנער עובד ({pct}% משכר המינימום): "
-                     f"{_money(r.get('minimum_wage_value'))} {unit}. השכר נמוך ממנו, ולכן החישוב נעשה לפיו.")
+        steps.append(f"לתובע טרם מלאו 18 שנה, ולכן חל שכר המינימום לנער עובד ({pct}% משכר המינימום): "
+                     f"{_money(r.get('minimum_wage_value'))} {unit}. השכר נמוך משכר המינימום, ולכן החישוב נעשה לפיו.")
     elif r.get("minimum_applied"):
         steps.append(f"השכר נמוך משכר המינימום ({_money(r.get('minimum_wage_value'))} {unit}), "
                      "ולכן החישוב נעשה לפי שכר המינימום.")

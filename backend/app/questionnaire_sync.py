@@ -73,15 +73,32 @@ def changes(case_id: str, file: str) -> list[dict[str, Any]]:
     return out
 
 
-def _leaves(old: Any, new: Any, path: tuple = ()) -> list[tuple[tuple, Any]]:
-    """Paths whose value differs between two built inputs (lists are compared whole)."""
-    if isinstance(old, dict) and isinstance(new, dict):
-        out = []
-        for k in set(old) | set(new):
-            if old.get(k) != new.get(k):
-                out += _leaves(old.get(k), new.get(k), path + (k,))
-        return out
+def _rows(*lists: Any) -> bool:
+    """The same rows in each list (salary tiers, patterns): as many, with the same ids."""
+    if not all(isinstance(x, list) and x and all(isinstance(r, dict) and r.get("id") for r in x) for x in lists):
+        return False
+    ids = [[r["id"] for r in x] for x in lists]
+    return all(i == ids[0] for i in ids)
+
+
+def _leaves(old: Any, new: Any, client: Any, path: tuple = ()) -> list[tuple[tuple, Any]]:
+    """Paths whose value differs between two built inputs. A row of a list is compared field by field
+    when the client still has the same rows, so that what the lawyer added to it stays (a global wage,
+    a break, another amount of the claim); otherwise the list is replaced whole."""
+    if (isinstance(old, dict) or isinstance(new, dict)) and all(x is None or isinstance(x, dict) for x in (old, new)):
+        old, new, client = old or {}, new or {}, client if isinstance(client, dict) else {}
+        return [leaf for k in sorted(set(old) | set(new)) if old.get(k) != new.get(k)
+                for leaf in _leaves(old.get(k), new.get(k), client.get(k), path + (k,))]
+    if _rows(old, new, client):
+        return [leaf for i, (o, n, c) in enumerate(zip(old, new, client)) if o != n
+                for leaf in _leaves(o, n, c, path + (i,))]
     return [(path, new)]
+
+
+def leaves(before: dict, after: dict, client: dict) -> list[tuple[tuple, Any]]:
+    """The form fields that a changed questionnaire changes (its own copy in the client aside)."""
+    return _leaves({k: v for k, v in before.items() if k != "intake"},
+                   {k: v for k, v in after.items() if k != "intake"}, client)
 
 
 def _put(target: dict, path: tuple, value: Any) -> None:
@@ -89,7 +106,10 @@ def _put(target: dict, path: tuple, value: Any) -> None:
         target.pop("worked_holidays", None)
         target.pop("worked_holiday_exceptions", None)
     for k in path[:-1]:
-        if not isinstance(target.get(k), dict):
+        if isinstance(k, int):                   # a row both sides have (_rows)
+            target = target[k]
+            continue
+        if not isinstance(target.get(k), (dict, list)):
             target[k] = {}
         target = target[k]
     if value is None:
@@ -117,8 +137,7 @@ def apply(case_id: str, file: str, accept: list[str]) -> dict[str, Any]:
              "handover": data.get("handover"), "sleep": data.get("sleep")}
     before_input, after_input = build_input(base), build_input(after)
     updated = copy.deepcopy(current)
-    for path, value in _leaves({k: v for k, v in before_input.items() if k != "intake"},
-                               {k: v for k, v in after_input.items() if k != "intake"}):
+    for path, value in leaves(before_input, after_input, current):
         _put(updated, path, value)
     intake = updated.setdefault("intake", {})
     known = {f.get("text") for f in intake.get("flags") or []}
