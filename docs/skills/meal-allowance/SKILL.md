@@ -16,6 +16,7 @@ description: |
 1. **Never invent legal rules.** All rates, thresholds, and rules come from this skill only.
 2. **אש"ל is per night, not per day.** The unit of entitlement is a lodging night.
 3. **Construction industry only.** Other industries have no אש"ל entitlement (for now).
+   Lodging nights are claimed only when §3.2 is met. A renovation worker also has אש"ל per work day: §14.
 4. **This skill also redefines LodgingInput.** The old cycle-based LodgingInput in the travel
    skill is replaced by the period-based structure defined here. The travel module must be
    updated to use the new structure.
@@ -30,7 +31,8 @@ description: |
 ## 1. Entitlement Rules
 
 - **Who:** Construction workers only (`industry = "construction"`).
-- **What:** A daily allowance for each night spent sleeping on site (away from home).
+- **What:** A daily allowance for each night spent sleeping on site (away from home), at the employer's
+  demand (2015 order §47(א), the same words for building and renovation workers): §3.2.
 - **Rate:** Per night (not per work day).
 - **Waiting period:** None. Entitlement from first night on site.
 - **Limitation:** General — 7 years. `right_limitation_mapping.meal_allowance = "general"`.
@@ -201,7 +203,39 @@ paragraph; instead, before the work pattern (user, 13.12.2026): "התובע לן
 section refers to it ("כמפורט בסעיף N לעיל"). Otherwise the lodging
 paragraph says "התובע {הולן באתרי הנתבעת | לן בדירה שסופקה לו על ידי הנתבעת | לן בדירה ששכר על
 חשבונו} והיה שב לביתו ..." and the אש"ל section says "לן התובע {באתרי הנתבעת | בדירה שסופקה לו על
-ידי הנתבעת} לבקשת [הנתבעת ו/או מי מטעמה], ..." (not stated → "[באתר העבודה / בסמוך לאתר העבודה]").
+ידי הנתבעת} ..." (not stated → "[באתר העבודה / בסמוך לאתר העבודה]"), with the basis of §3.2.
+
+### 3.2 The demand to sleep away from home (user decision, 25.12.2026; all construction workers)
+
+The order gives אש"ל to a worker who "יידרש ללון ... עקב דרישת המעסיק", and the worker has to show the demand.
+Input (`claim_document`, construction, shown when he slept on site or in the defendant's apartment):
+
+| Field | Values |
+|---|---|
+| `lodging_demand` | `"employer"` הנתבעת דרשה \| `"no_way_home"` לא הייתה דרך סבירה לחזור הביתה \| `"own_choice"` העובד בחר \| null = not stated |
+| `lodging_demand_details` | free text: who demanded, when and what was said. Goes into the claim and the affidavit |
+| `employer_transport` | bool or null: the employer drove him home. null = unknown, never read as "no" |
+| `lodging_claim_anyway` | bool, the lawyer's choice |
+
+Decision, in this order (`modules/lodging_demand.py`, result in `meal_allowance.demand_basis`):
+
+1. `own_choice` → not claimed (`not_entitled_reason = "own_choice"`).
+2. `employer` → claimed, basis `"employer"`. The circumstances below are not needed.
+3. Otherwise three circumstances **together** → claimed, basis `"circumstances"`:
+   - `no_transport`: `employer_transport` is false;
+   - `late_finish`: more than half of the work days inside the lodging periods ended after 17:00 (17:00 itself is
+     not after it; past midnight is). Computed from the shifts;
+   - `far_from_home`: `travel_distance_km` ≥ 40.
+4. One of them is missing or unknown → claimed only when `lodging_claim_anyway` (basis `"lawyer"`); else not claimed,
+   `not_entitled_reason = "demand_not_shown"`, and the results screen lists what is missing.
+
+The three circumstances and "an option for the manager when one is missing" are the user's words. "Most of the work days" and the 40 km
+line (the distance from which the order raises the travel allowance) are our reading of them, shown to the user on 25.12.2026.
+`no_way_home` does not imply `employer_transport = false`: they are separate facts.
+
+Claim wording: the claim argues only the basis relied on. `employer`: the demand and its details. `circumstances`: the three facts and
+the rule in `[case.swaiti]`. `lawyer`: the facts that hold, and a yellow placeholder for the rest. Missing details → yellow placeholder.
+Travel never depends on this answer.
 
 ---
 
@@ -428,6 +462,9 @@ Add to SSOT.rights_results:
 meal_allowance: {
   entitled: bool
   not_entitled_reason: str | null      # "not_construction" | "no_lodging_input" | "disabled"
+                                       # | "own_choice" | "demand_not_shown" (§3.2)
+  demand_basis: str | null             # "employer" | "circumstances" | "lawyer" (§3.2)
+  no_transport, late_finish, far_from_home: bool | null
   industry: str
 
   monthly_breakdown: List<{
@@ -455,14 +492,14 @@ settings.json (already updated — no changes needed).
 
 ## 10. Pipeline Integration
 
-No changes needed — module signature and pipeline wiring are unchanged from original implementation.
+The module itself is unchanged. The pipeline calls `lodging_demand()` first (§3.2) and `compute_daily_meals()` after it (§14).
 
 ---
 
 ## 11. Anti-Patterns
 
 1. **DO NOT compute אש"ל for non-construction workers.**
-2. **DO NOT give אש"ל per work day.** The unit is per night.
+2. **DO NOT give אש"ל per work day.** The unit is per night. (The right of §14 is a separate one.)
 3. **DO NOT reduce multiple VisitGroups to a single pair before computing.**
    Always sum: total_nights = sum(vg.nights_per_visit x vg.count), total_visits = sum(vg.count).
 4. **DO NOT hardcode rates.** Always look up from CSV.
@@ -553,3 +590,22 @@ weekly, visit_groups: [{nights_per_visit:2, count:2}]
 total_nights=4, total_visits=2
 work_days=5: travel = 5 + 2 - 4 = 3
 ```
+
+---
+
+## 14. אש"ל ליום עבודה — `daily_meals` (renovation worker; user decision, 25.12.2026)
+
+2015 order §65, "תשלום הוצאות אש"ל לעובד שיפוצים". Only when `is_renovation_worker` (construction-tariff §עובד שיפוצים).
+
+- 20 ₪ for every work day, full or partial, also with no lodging. `settings.daily_meals_config.per_work_day`.
+- Not for a day on which the employer supplied a meal at his expense: `employer_meal_days` = how many days a week (0-7).
+  They are taken off the first work days of each week, Sunday to Saturday. null = not stated: computed as none supplied, and
+  the claim has a yellow placeholder.
+- §47(ד): a renovation worker required to sleep away gets the higher of §47 and §65, not both. A night is always worth more, so
+  the nights claimed in a month are taken off that month's days (never below 0). Nights that are not claimed (§3.2) take nothing off.
+- A foreman in renovation gets it too.
+- Never call it "דמי כלכלה": the 2015 order abolished that component in construction. Label: אש"ל ליום עבודה.
+- Module `modules/daily_meals.py`, output `rights_results.daily_meals` (IndustryAllowanceResult, basis "work_days").
+  Limitation: general. Deductions: `deductions_input.daily_meals`.
+
+Tests: `backend/tests/test_renovation_and_lodging_demand.py`.

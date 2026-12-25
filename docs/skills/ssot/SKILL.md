@@ -158,6 +158,8 @@ SSOT.input {
   district: "jerusalem" | "tel_aviv" | "haifa" | "south" | "galil"
   industry: string                       // ענף עבודה
   is_cleaning_supervisor: boolean        // ניקיון: אחראי ניקיון (שכר מינימום ענפי גבוה יותר, cleaning-minimum-wage). ברירת מחדל false
+  is_renovation_worker: boolean          // בנייה: עובד שיפוצים לפי צו 2015 §6(ו)-(ז) (construction-tariff). ברירת מחדל false
+  employer_meal_days: int?               // עובד שיפוצים: ימים בשבוע עם ארוחה מהמעסיק (0-7). null = לא צוין (meal-allowance §14)
   filing_date: date?                     // תאריך הגשת תביעה. לא הוזן → תאריך ביצוע החישוב (limitation/SKILL.md)
   worked_on_holidays: boolean            // העובד עבד בחגים שחלו בימי עבודה לפי הדפוס (ברירת מחדל false מ-12.12.2026, holidays/SKILL.md)
   worked_holidays: List<holiday_id>?     // החגים שעבד בהם. null = הכול או כלום לפי worked_on_holidays (המשתמש, 24.12.2026, holidays/SKILL.md §Which Holidays)
@@ -239,6 +241,11 @@ SSOT.input {
                                          // עם תקופות לינה, לקוחות שמורים) מקטין נסיעות, בכל הענפים; own_apartment = אין אש"ל.
                                          // ראו meal-allowance/SKILL.md §3.1. (סעיף
                                          // עובדות לפני דפוס העבודה; תדירות החזרה הביתה נגזרת מ-lodging_input)
+    lodging_demand: "employer" | "no_way_home" | "own_choice" | null  // בנייה: מי דרש ללון. קובע אם האש"ל נתבע
+                                         // (meal-allowance/SKILL.md §3.2, המשתמש 25.12.2026)
+    lodging_demand_details: string?      // מי דרש, מתי ומה אמר. לכתב התביעה ולתצהיר
+    employer_transport: bool?            // הסעה הביתה מטעם המעסיק. null = לא ידוע, ולא "לא"
+    lodging_claim_anyway: bool           // לתבוע אש"ל גם כשאחד משלושת התנאים חסר. ברירת מחדל false
     home_travel_cost: decimal?           // עלות נסיעה הביתה הלוך ושוב. סעיף הנסיעות מפנה לסעיף הזה
     resignation_reason: string?          // רק כשהתפטר כדין פיטורים: "wage_withholding" | "pay_cut" | "no_payslips" |
                                          // "humiliation". קובע את נימוק ההתפטרות בכתב התביעה
@@ -734,6 +741,9 @@ SSOT.rights_results: {
   // ═══ אש"ל ═══
   meal_allowance: MealAllowanceResult    // ראה meal-allowance/SKILL.md §8
 
+  // ═══ אש"ל ליום עבודה, עובד שיפוצים ═══
+  daily_meals: IndustryAllowanceResult?  // ראה meal-allowance/SKILL.md §14
+
   // ═══ תוספת ותק לפי צו ענפי ═══
   seniority_bonus: SeniorityBonusResult?  // ראה seniority-bonus/SKILL.md (כולל source, offset ל-tariff_gap)
 
@@ -1094,6 +1104,7 @@ pmr = SSOT.period_month_records[ep.id, (2024,4)]
       "salary_completion": "general",
       "travel": "general",
       "meal_allowance": "general",
+      "daily_meals": "general",
       "seniority_bonus": "general",
       "annual_grant": "general",
       "meal_money": "general",

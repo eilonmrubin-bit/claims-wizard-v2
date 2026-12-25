@@ -5,7 +5,7 @@
  */
 export const RIGHTS_ORDER = [
   'unpaid_wages', 'overtime', 'severance', 'pension', 'training_fund', 'recreation', 'vacation',
-  'holidays', 'travel', 'salary_completion', 'unlawful_deductions', 'meal_allowance', 'seniority_bonus', 'annual_grant',
+  'holidays', 'travel', 'salary_completion', 'unlawful_deductions', 'meal_allowance', 'daily_meals', 'seniority_bonus', 'annual_grant',
   'meal_money', 'family_allowance', 'section_26', 'notice_law', 'prior_notice', 'unlawful_dismissal',
 ] as const;
 
