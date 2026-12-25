@@ -334,6 +334,7 @@ function placeNightShifts(week, night_count, placement_mode, rest_day, shabbat_t
       scored_nights.append((night, score))
 
     selected = selectBest(scored_nights, night_count)
+    // בין לילות שווים: לילה שמתחיל או מסתיים ביום המנוחה הוא האחרון שנבחר (החלטת משתמש 25.12.2026)
 
   if placement_mode == "employee_favor":
     // שיבוץ לפני ימים ריקים
@@ -356,6 +357,10 @@ function placeNightShifts(week, night_count, placement_mode, rest_day, shabbat_t
 
   return selected
 ```
+
+**הסבר למשתמש ולבית הדין (החלטת משתמש 25.12.2026):** שיבוץ לטובת המעביד מוסבר בגיליונות השעות הנוספות באקסל (`export/ot_method_notes.py`) ובלשונית המקור הנורמטיבי. בשיבוץ "ממוצע" החצי של המעביד עדיין נבחר בלי ההעדפה הזאת: שינוי הסכומים בו ממתין לאישור.
+
+**הפסקה בלילה (החלטת משתמש 25.12.2026):** הפסקת הלילה נשמרת גם כשהלילה משובץ בתאריך שיש בו משמרת יום.
 
 **כלל "לא לזלוג למנוחה":**
 - משמרת לילה 22:00-05:00: 3 שעות ביום הנוכחי, 5 שעות ביום הבא

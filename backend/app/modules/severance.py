@@ -347,6 +347,13 @@ def compute_severance(
     req_monthly_details = []
     req_period_subtotals: dict[str, list[SeveranceMonthlyDetail]] = {}
 
+    # the ceiling applies to the whole month, as in the pension (pension/SKILL.md §Wage Ceiling): in a
+    # month with two wages, both records together
+    month_wage: dict = {}
+    for pmr in period_month_records:
+        month_wage[pmr.month] = (month_wage.get(pmr.month, Decimal("0"))
+                                 + pmr.salary_monthly * pmr_weights[(pmr.effective_period_id, pmr.month)])
+
     for pmr in period_month_records:
         month = pmr.month
         ma = ma_lookup.get(month)
@@ -361,7 +368,7 @@ def compute_severance(
         # Note: uses actual salary_monthly, NOT last_salary
         # (job_scope already reflects partial months naturally)
         insured = pmr.salary_monthly * job_scope
-        cap = eligibility.cap(month, insured) if eligibility is not None else None
+        cap = eligibility.cap(month, month_wage[month] * job_scope) if eligibility is not None else None
         if cap:
             insured = cap.ceiling * cap.share  # general pension order: up to the average wage
         amount = insured * config.contribution_rate * pmr_weights[(pmr.effective_period_id, month)]

@@ -727,6 +727,11 @@ def translate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> WorkPattern:
                     continue
                 available_nights.append(dow)
 
+            def in_rest(night_dow: int) -> bool:
+                """The night starts on the rest day or ends on it: the last choice for the employer
+                (SKILL step 5, low_overlap)."""
+                return rest_day_int in (night_dow, (night_dow + 1) % 7)
+
             # Place nights based on placement mode
             if pattern.night_placement == NightPlacement.EMPLOYER_FAVOR:
                 # Prefer nights before days that already have work
@@ -736,7 +741,7 @@ def translate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> WorkPattern:
                     has_day_shift = next_day in work_days
                     score = 1 if has_day_shift else 0
                     scored.append((night_dow, score))
-                scored.sort(key=lambda x: -x[1])
+                scored.sort(key=lambda x: (-x[1], in_rest(x[0])))
                 selected = [n[0] for n in scored[:night_count]]
 
             elif pattern.night_placement == NightPlacement.EMPLOYEE_FAVOR:
@@ -790,8 +795,7 @@ def translate_level_c(pattern: PatternLevelC, rest_day: RestDay) -> WorkPattern:
                     # mode every regular day shares the same list
                     existing = per_day[night_dow]
                     per_day[night_dow] = DayShifts(shifts=[*existing.shifts, *night_shifts.shifts],
-                                                   breaks=[*(existing.breaks or []), *(night_shifts.breaks or [])]
-                                                   if is_detailed else existing.breaks)
+                                                   breaks=[*(existing.breaks or []), *(night_shifts.breaks or [])])
                 else:
                     per_day[night_dow] = night_shifts
 

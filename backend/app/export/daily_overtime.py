@@ -17,6 +17,8 @@ from .layout import (
     A_NUM, A_RIGHT, B_CELL, B_TOTAL, F_BODY, F_BOLD, FILL_OUT, FILL_TOTAL, FMT_DATE, FMT_MONEY,
     FMT_NUM2, FMT_PCT0, Col, Ctx, RightSheet, month_bounds, shift_month,
 )
+from .ot_method_notes import overtime_method_notes
+
 _DOW = ["שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת", "ראשון"]  # date.weekday()
 _MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר",
            "אוקטובר", "נובמבר", "דצמבר"]
@@ -92,6 +94,7 @@ def sheet_overtime_daily(wb, ctx: Ctx, name: str = "שעות נוספות") -> R
         *([OT_YOUTH_LINE] if any(map(is_youth_shift, shown)) else []),
         "אחרי כל חודש מופיע סיכום החודש והסכום לתביעה.",
         *([OT_GLOBAL_LINE] if any_full else []),
+        *overtime_method_notes(ctx.inp, shown),
     ], ctx.lim_line("general"))
 
     has_weekly = any(float(s.get("weekly_ot_hours") or 0) for s in shown)

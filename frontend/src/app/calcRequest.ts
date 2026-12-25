@@ -2,8 +2,37 @@
  * The body of POST /calculate for a form input: patterns converted to the backend's format.
  * Pure: used by the form's calculation and by exports from the saved-cases list.
  */
-import { breakToTimeRange, convertPerDayForBackend, weekUsesDefaults } from './helpers';
-import type { SSOTInput, PatternType } from '../types';
+import { breakToTimeRange, convertPerDayForBackend, isOvernightShift, weekUsesDefaults } from './helpers';
+import type { SSOTInput, PatternType, ShiftEntry, TimeRange, WeekPattern } from '../types';
+
+const SATURDAY = 6;
+
+/** The weeks of a cycle in order (a repeated week as many times). A shift marked "מסתיימת ביום הזה" on a
+ *  Sunday started on the Saturday of the week before: it moves there, not to its own week's Saturday. */
+export function endingShiftsToTheWeekBefore(
+  cycle: WeekPattern[], defaultShifts: TimeRange[], defaultBreaks: TimeRange[],
+): WeekPattern[] {
+  const weeks = cycle.flatMap((w) => Array.from({ length: w.repeats || 1 }, () => ({ ...w, per_day: { ...w.per_day } })));
+  const moved = weeks.map((w) => (w.per_day[0]?.shifts || []).filter((s) => s.anchor === 'ends_here' && isOvernightShift(s)));
+  weeks.forEach((w, i) => {
+    if (moved[i].length) w.per_day[0] = { ...w.per_day[0], shifts: w.per_day[0].shifts.filter((s) => !moved[i].includes(s)) };
+  });
+  weeks.forEach((w, i) => {
+    const added = moved[(i + 1) % weeks.length].map((s): ShiftEntry => ({ ...s, anchor: 'starts_here' }));
+    if (!added.length) return;
+    const own = w.per_day[SATURDAY];
+    if (own || !w.work_days.includes(SATURDAY)) {
+      w.per_day[SATURDAY] = { ...own, shifts: [...(own?.shifts || []), ...added] };
+    } else { // that Saturday works by the default shifts: they stay, beside the added one
+      const breaks = added.map((s) => breakToTimeRange(s.break_minutes, s.start_time, s.end_time)).filter((b) => b != null);
+      w.per_day[SATURDAY] = {
+        shifts: [...defaultShifts, ...added.map(({ start_time, end_time }) => ({ start_time, end_time }))] as ShiftEntry[],
+        breaks: [...defaultBreaks, ...breaks],
+      };
+    }
+  });
+  return weeks;
+}
 
 /** pattern_sources for patterns that need translation, in the backend's format (may differ from frontend types) */
 function buildPatternSources(data: SSOTInput) {
@@ -35,8 +64,7 @@ function buildPatternSources(data: SSOTInput) {
       // Convert cyclic pattern to backend format
       const level_b_data = p.pattern_type === 'cyclic' && p.level_b ? {
         cycle_length: p.level_b.cycle.reduce((sum, w) => sum + (w.repeats || 1), 0),
-        cycle: p.level_b.cycle.flatMap(week => {
-          const reps = week.repeats || 1;
+        cycle: endingShiftsToTheWeekBefore(p.level_b.cycle, p.default_shifts || [], p.default_breaks || []).map(week => {
           // Work days without per_day use the pattern's default shifts (as shown in the editor)
           const usesDefaults = weekUsesDefaults(week.work_days || [], week.per_day);
           const defaultShifts = usesDefaults ? (p.default_shifts || []) : [];
@@ -50,7 +78,7 @@ function buildPatternSources(data: SSOTInput) {
             default_breaks: usesDefaults ? (p.default_breaks || []) : [],
             per_day: convertedPerDay.per_day,
           };
-          return Array(reps).fill(item);
+          return item;
         }),
       } : undefined;
 
