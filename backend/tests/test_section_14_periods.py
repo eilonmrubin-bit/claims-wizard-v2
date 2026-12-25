@@ -201,3 +201,41 @@ def test_the_registry_report_stays_cited_with_the_early_deposits():
     text = _claim(_sv(case)[2])
     assert "ריכוז נתוני השתכרות שנתיים מסומן באות" in text and "9,000.00 ₪" in text
     assert "ניכה התובע את כל הסכומים" not in text and "על חשבון הפיצויים: 4,680.00 ₪" in text
+
+
+@pytest.mark.parametrize("born, start, insured, first_day", [
+    ("2003-05-08", "2023-01-01", True, "2024-05-08"),  # 21 inside a month
+    ("1990-01-01", "2023-01-15", False, "2023-07-15"),  # the end of the waiting period inside a month
+])
+def test_deposits_from_a_duty_that_starts_inside_a_month(born, start, insured, first_day):
+    """That month's contribution is only for the days from the duty on, and was cut by the deposit days once
+    more (25.12.2026): periods that hold every duty looked partial."""
+    def case(deposits, from_day):
+        c = _period_case(start, "2024-12-31", wage=6000, birth_year=int(born[:4]))
+        c["personal_details"]["birth_date"] = born
+        c["right_specific_inputs"] = {"pension": {"insured_at_start": insured},
+                                      "severance": {"deposit_periods": [{"start": from_day, "end": "2024-12-31"}]}}
+        c["deductions_input"] = {"severance": str(deposits)}
+        return c
+
+    sv, _, _ = _sv(case(1, first_day))
+    required = sv["section_14_comparison"]["required_contributions_total"]
+    for deposits in (required + 0.01, required + 500):
+        sv, claimed, _ = _sv(case(deposits, first_day))
+        cmp_ = sv["section_14_comparison"]
+        assert cmp_["required_in_deposit_periods"] == pytest.approx(required) and sv["section_14_partial"]
+        assert sv["on_account"] == 0 and sv["section_14_excess"] == pytest.approx(deposits - required, abs=0.02)
+        assert claimed == pytest.approx(sv["full_severance"]["grand_total"] - deposits, abs=0.05)
+    # from a week later, a week of the duty was not deposited for
+    later = first_day[:-2] + f"{int(first_day[-2:]) + 7:02d}"
+    part = _sv(case(required - 1, later))[0]["section_14_comparison"]["required_in_deposit_periods"]
+    assert part == pytest.approx(required - 360 * 7 / 31)
+
+
+def test_a_wage_change_inside_the_month_the_duty_starts():
+    c = _young(20000, [{"start": "2024-05-20", "end": "2024-12-31"}])
+    c["personal_details"]["birth_date"] = "2003-05-20"
+    tier = c["salary_tiers"][0]
+    c["salary_tiers"] = [{**tier, "end": "2024-05-10"}, {**tier, "id": "t1", "amount": "7000", "start": "2024-05-11"}]
+    cmp_ = _sv(c)[0]["section_14_comparison"]
+    assert cmp_["required_in_deposit_periods"] == pytest.approx(cmp_["required_contributions_total"])

@@ -20,13 +20,32 @@ class DepositPeriods:
     """The periods in which the employer deposited severance contributions. Empty = not entered."""
     ranges: list[tuple[date, date]] = field(default_factory=list)
     effective_periods: dict[str, EffectivePeriod] = field(default_factory=dict)
+    duty_from: date | None = None  # the order's duty starts on this day (waiting period, minimum age)
 
     def share(self, key: Key) -> Decimal:
         """The part of the month's employed days (in its effective period) that was deposited for."""
         ep_id, (year, month) = key
         ep = self.effective_periods[ep_id]
-        first = max(date(year, month, 1), ep.start)
-        last = min(date(year + month // 12, month % 12 + 1, 1) - timedelta(days=1), ep.end)
+        first, last = self._month(year, month)
+        return self._covered(max(first, ep.start), min(last, ep.end))
+
+    def duty_share(self, key: Key) -> Decimal:
+        """The part of a required contribution that was deposited for. In the month in which the duty starts
+        the contribution is already only for the days from that day on, so only they are counted."""
+        ep_id, (year, month) = key
+        ep = self.effective_periods[ep_id]
+        first, last = self._month(year, month)
+        if self.duty_from is None or not first < self.duty_from <= last:
+            return self.share(key)
+        if ep.end < self.duty_from:  # the wage changed before that day: the month's share is spread on both
+            return self._covered(self.duty_from, last)
+        return self._covered(max(self.duty_from, ep.start), min(last, ep.end))
+
+    @staticmethod
+    def _month(year: int, month: int) -> tuple[date, date]:
+        return date(year, month, 1), date(year + month // 12, month % 12 + 1, 1) - timedelta(days=1)
+
+    def _covered(self, first: date, last: date) -> Decimal:
         days = (last - first).days + 1
         covered = {first + timedelta(days=i) for i in range(max(days, 0))
                    if any(a <= first + timedelta(days=i) <= b for a, b in self.ranges)}
@@ -39,7 +58,7 @@ def _key(detail) -> Key:
 
 def _undeposited(short: RequiredContributionsData, periods: DepositPeriods) -> RequiredContributionsData | None:
     """The contributions of the short employments for the months that were not deposited for."""
-    details = [replace(d, amount=d.amount * (ONE - periods.share(_key(d)))) for d in short.base_monthly_detail]
+    details = [replace(d, amount=d.amount * (ONE - periods.duty_share(_key(d)))) for d in short.base_monthly_detail]
     total = sum((d.amount for d in details), ZERO)
     if total <= 0:
         return None
@@ -78,13 +97,14 @@ def decide_path(result: SeveranceData, actual_deposits: Decimal, by_order: bool,
         result.limitation_type = SeveranceLimitationType.NONE
         short_details = short.base_monthly_detail if short else []
         short_total = short.grand_total if short else ZERO
-        periods = DepositPeriods(deposit_periods or [], {ep.id: ep for ep in effective_periods})
+        periods = DepositPeriods(deposit_periods or [], {ep.id: ep for ep in effective_periods},
+                                 eligibility.eligible_from if eligibility else None)
         required_total = required.grand_total + short_total
         in_full = actual_deposits >= required_total
         needed = required_total
         if periods.ranges:
-            in_periods = (sum(((d.amount + x) * periods.share(_key(d)) for d, x in zip(required.base_monthly_detail, extra)), ZERO)
-                          + sum((d.amount * periods.share(_key(d)) for d in short_details), ZERO))
+            in_periods = (sum(((d.amount + x) * periods.duty_share(_key(d)) for d, x in zip(required.base_monthly_detail, extra)), ZERO)
+                          + sum((d.amount * periods.duty_share(_key(d)) for d in short_details), ZERO))
             # every month with a duty is inside the periods (e.g. from the order's age on): they hold as
             # entered, and the months outside them stay months without a deposit
             in_full = in_full and in_periods < required_total - CENT
@@ -108,7 +128,7 @@ def decide_path(result: SeveranceData, actual_deposits: Decimal, by_order: bool,
             for i, (f, r) in enumerate(zip(full.base_monthly_detail, required.base_monthly_detail)):
                 f.deposited_share = ONE if in_full else periods.share(_key(f))
                 if r.salary_used > 0:
-                    f.section_14_covered = r.amount * f.salary_used / r.salary_used * f.deposited_share
+                    f.section_14_covered = r.amount * f.salary_used / r.salary_used * (ONE if in_full else periods.duty_share(_key(f)))
                 claims[i] -= f.section_14_covered
                 extra[i] *= ONE - f.deposited_share
             # The surplus over the required contributions is counted once. First, what was deposited before the

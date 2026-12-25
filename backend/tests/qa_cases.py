@@ -1013,6 +1013,13 @@ REGRESSION_CASES: list[dict] = [
       for deposits in ("8640", "9000", "12000", "20000") for born in (None, "2003-05-16") for g in ("male", "female")
       for c in [_period_case("2023-01-01", "2024-12-31", wage=6000, birth_year=2003, gender=g,
                              name=f"severance deposits {deposits} before 21, {g}, born {born}")]),
+    # the duty to deposit starts inside a month (age, waiting period), and the deposits with it or a week later
+    *({**(_born(c, "2003-05-08") if young else c), "deductions_input": {"severance": deposits},
+       "right_specific_inputs": {"pension": {"insured_at_start": young}, "severance": {"deposit_periods": [{"start": day, "end": "2024-12-31"}]}}}
+      for young, days in ((True, ("2024-05-08", "2024-05-15")), (False, ("2023-07-15", "2023-07-22"))) for day in days
+      for deposits in ("3500", "9000")
+      for c in [_period_case("2023-01-15", "2024-12-31", wage=6000, birth_year=2003 if young else 1990,
+                             name=f"severance deposits {deposits} from {day}, young {young}")]),
     # a break of more than six months inside a calendar year, and a shorter one
     *({**_period_case("2022-06-01", "2024-06-30", birth_year=1985, name=f"vacation, a break until {back}"),
        "employment_periods": [{"id": "ep0", "start": "2022-06-01", "end": "2023-03-31"}, {"id": "ep1", "start": back, "end": "2024-06-30"}]}
