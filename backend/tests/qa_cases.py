@@ -717,6 +717,8 @@ REGRESSION_CASES: list[dict] = [
     *(_lodging_break_case(pat, back, nights, cycle, name=f"{pat} lodging over a break until {back}, cycle {cycle}")
       for pat, back, nights, cycle in (("monthly", "2022-06-01", 15, 1), ("monthly", "2022-03-20", 15, 1),
                                        ("monthly", "2022-12-01", 15, 1), ("weekly", "2022-06-01", 3, 1),
+                                       ("monthly", "2022-03-09", 15, 1), ("monthly", "2022-03-20", 5, 1),
+                                       ("weekly", "2022-03-09", 3, 1), ("weekly", "2022-03-20", 13, 3), ("weekly", "2022-06-01", 13, 3),
                                        ("weekly", "2022-03-20", 8, 2))),
     # a day of a monthly wage is a legal full day, not the pattern average (user, 24.12.2026).
     # Neighbours: net / gross, days of different lengths, one long length, part time, 5 and 6 days,
