@@ -108,3 +108,11 @@ def test_monthly_worker_claims_the_election_day_only():
     assert "ותביעתו ברכיב זה היא בגין יום הבחירה בלבד" in text
     assert "ל-3 ימי חג." in text and "זכאי הוא ל-3 ימי בחירה, ואלה הם" in text
     assert "אשר לא חלו" not in text and "חגים בהם לא עבד לפני" not in text
+
+
+def test_a_year_from_29_february_counts_its_months_from_its_own_first_day():
+    """Work from 29.2.2016 to 27.4.2018: the third year begins on 28.2.2018 and holds two whole months."""
+    from tests.qa_cases import _period_case
+    from tests.test_claim_consistency import _calc
+    years = _calc(_period_case("2016-02-29", "2018-04-27", name="from 29 February"))["rights_results"]["recreation"]["years"]
+    assert abs(years[2]["partial_fraction"] - 2 / 12) < 1e-9
