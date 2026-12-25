@@ -18,7 +18,8 @@ _POWERSHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
 
 # No macros (AutomationSecurity 3), no dialogs; the wrong password makes a protected file fail
 # instead of asking. Sheets are selected one by one: the appendix opens with all of them grouped,
-# and a grouped export would print every sheet.
+# and a grouped export would print every sheet. Word's Quit takes its argument by reference only: a
+# plain 0 fails, and leaves a hidden Word running (checked on Office 16, 25.12.2026).
 _SCRIPT = r"""
 param([string]$JobFile)
 $ErrorActionPreference = 'Stop'
@@ -37,7 +38,7 @@ try {
       $doc.ExportAsFixedFormat($f.dst, 17)
       $doc.Close(0)
     }
-  } finally { $word.Quit(0); [void][Runtime.InteropServices.Marshal]::ReleaseComObject($word) }
+  } finally { $word.Quit([ref]0); [void][Runtime.InteropServices.Marshal]::ReleaseComObject($word) }
   if ($job.workbook) {
     $stage = 'excel'
     $excel = New-Object -ComObject Excel.Application
