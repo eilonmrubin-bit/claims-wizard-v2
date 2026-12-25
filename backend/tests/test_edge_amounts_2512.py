@@ -95,6 +95,8 @@ def _net(ssot: dict, right: str) -> float:
              {**{d: day("08:00", "16:00") for d in (1, 2, 3, 4)}, 6: day("20:00", "04:00")}), "overtime", 112.5),
     # for the employer, a night is not placed inside the rest day while another night is free
     (averages(rest="sunday"), "overtime", 450),
+    # and so for the employer's half of an average
+    (averages(rest="sunday", nights=2, place="average"), "overtime", 1150),
     # the wage ceiling of a month with two wages: on the month, as in the pension
     (raise_mid(), "severance", 8561.76),
     # weeks of a break in the employment are not five-day weeks
@@ -104,7 +106,7 @@ def _net(ssot: dict, right: str) -> float:
     # a first short job without a whole month: by the half-time worked, neither full nor diluted
     (part_time_break(), "recreation", 1727.74),
 ], ids=["night break", "global then hourly", "hourly then global", "break in the night", "rest day of a week off",
-        "night outside the rest day", "ceiling of a month", "weeks of a break",
+        "night outside the rest day", "average, the same", "ceiling of a month", "weeks of a break",
         "under a month", "short first job"])
 def test_the_amount(case, right, amount):
     assert _net(_calc(case), right) == pytest.approx(amount, abs=0.01)
@@ -134,3 +136,10 @@ def test_a_cut_week_goes_by_most_of_the_year():
         x: DayShifts(shifts=[TimeRange(start_time=time(8), end_time=time(15))]) for x in days if x.weekday() != 5})
     kinds = [k for _, k in week_types(start, date(2023, 12, 31), [pattern])]
     assert kinds == ["six_day"] * 11
+
+
+def test_first_of_may_is_a_day_off_in_wood():
+    wood, other = (_calc(_period_case("2024-04-01", "2024-06-30", industry=i, wage=50, wage_type="hourly"))
+                   for i in ("wood", "general"))
+    assert "2024-05-01" in {h["date"] for h in wood["pattern_holidays"]}
+    assert "2024-05-01" not in {h["date"] for h in other["pattern_holidays"]}

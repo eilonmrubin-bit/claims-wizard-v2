@@ -177,7 +177,7 @@ def _actual_fare_used(travel: TravelData, static_data) -> bool:
         for m in travel.monthly_breakdown)
 
 
-def _remove_holidays_from_pattern(daily_records, is_worked=None) -> list:
+def _remove_holidays_from_pattern(daily_records, is_worked=None, may_day: bool = False) -> list:
     """Holidays that fall on a pattern work day are not worked, except those that
     is_worked(holiday_id, year) names: a worked holiday keeps its shifts.
 
@@ -187,7 +187,7 @@ def _remove_holidays_from_pattern(daily_records, is_worked=None) -> list:
     to the user.
     """
     from .ssot import PatternHoliday
-    from .modules.holidays import HOLIDAY_NAMES
+    from .modules.holidays import HOLIDAY_NAMES, MAY_DAY_NAME
     from .modules.salary_conversion import _time_diff_hours
 
     if not daily_records:
@@ -199,6 +199,8 @@ def _remove_holidays_from_pattern(daily_records, is_worked=None) -> list:
         for y in years for h in static_data.get_holiday_dates(y)
         if is_worked is None or not is_worked(h.holiday_id, h.gregorian_date.year)
     }
+    if may_day:  # wood up to 20 workers: a paid holiday like the others (holidays/SKILL.md)
+        holiday_by_date |= {date(y, 5, 1): MAY_DAY_NAME for y in years if is_worked is None or not is_worked("may_day", y)}
     removed = []
     for dr in daily_records:
         name = holiday_by_date.get(dr.date)
@@ -651,6 +653,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 ssot.daily_records,
                 lambda holiday_id, year: is_worked_holiday(
                     holiday_id, year, inp.worked_on_holidays, inp.worked_holidays, inp.worked_holiday_exceptions),
+                may_day=get_industry_rules(inp.industry).may_day,
             )
 
         # Step 2: OT stages 1-7
