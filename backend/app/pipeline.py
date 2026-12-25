@@ -74,6 +74,7 @@ from .modules.travel import compute_travel
 from .modules.travel_cost import FARE_INDUSTRIES, capped, cost_below_cap, day_costs, missing_details
 from .modules.salary_completion import compute_salary_completion
 from .modules.seniority_bonus import compute_seniority_bonus
+from .modules.wage_supplements import compute_wage_supplements
 from .modules.industry_allowances import compute_industry_allowance
 from .modules.daily_meals import compute_daily_meals
 from .modules.lodging_demand import lodging_demand
@@ -342,6 +343,10 @@ def _seniority_bonus_by_month(sb) -> dict | None:
     return out
 
 
+def _spouse_status(ssot) -> str | None:
+    return ((ssot.input.right_specific_inputs or {}).get("family_allowance") or {}).get("spouse_status")
+
+
 def _right_enabled(ssot, right_id: str) -> bool:
     """Whether the user claims this right (right_toggles.<right>.enabled, default on)."""
     return (ssot.input.right_toggles or {}).get(right_id, {}).get("enabled", True) is not False
@@ -425,6 +430,16 @@ def _calendar_duration_display(start: date | None, end: date | None) -> str:
     return _join_duration_parts(months // 12, months % 12, days)
 
 
+def _hourly_at_end(ssot: SSOT):
+    """Whether the worker was paid by the hour at the end of a work year (cleaning §11(ה): his recreation is
+    paid with every wage, so its limitation goes month by month)."""
+    def at_end(start: date, end: date) -> bool:
+        rows = [r for r in ssot.period_month_records if (start.year, start.month) <= r.month <= (end.year, end.month)]
+        return bool(rows) and max(rows, key=lambda r: r.month).salary_input_type == SalaryType.HOURLY
+
+    return at_end
+
+
 def _month_claim_share(ssot: SSOT, filing_date):
     """A month's share inside the general claim period, by employed days (as every right)."""
     window = next((w for w in ssot.limitation_results.windows if w.type_id == "general"), None)
@@ -436,7 +451,7 @@ def _month_claim_share(ssot: SSOT, filing_date):
         first = date(month[0], month[1], 1)
         last = date(month[0], month[1], monthrange(month[0], month[1])[1])
         return filter_period_by_window(
-            first, last, Decimal("1"), window.effective_window_start, filing_date, employed_ranges,
+            first, last, Decimal("1"), window.claim_start, filing_date, employed_ranges,
         ).fraction
 
     return share
@@ -503,6 +518,15 @@ def _fill_duration_displays(ssot: SSOT) -> None:
             )
         else:
             window.claimable_duration.display = _format_duration_display(window.claimable_duration.days)
+
+
+def _parse_deposit_periods(right_specific_inputs: dict | None) -> list[tuple[date, date]]:
+    """right_specific_inputs["severance"]["deposit_periods"]: the periods in which the employer deposited
+    severance contributions (severance/SKILL.md §Section 14 by Deposit Periods). [] = not entered."""
+    rows = ((right_specific_inputs or {}).get("severance") or {}).get("deposit_periods") or []
+    dated = [(date.fromisoformat(str(r["start"])[:10]), date.fromisoformat(str(r["end"])[:10]))
+             for r in rows if r.get("start") and r.get("end")]
+    return [(start, end) for start, end in dated if start <= end]
 
 
 def _parse_vacation_used_days(right_specific_inputs: dict | None) -> tuple[Decimal | None, str]:
@@ -873,6 +897,34 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         # Phase 2 - Rights Calculation
         # =====================================================================
 
+        # The order's seniority bonus and family allowance: part of the regular wage of overtime,
+        # severance and pension, so they come before the pricing (seniority-bonus/SKILL.md §In the base of other
+        # rights). Computed also when the claim is switched off: due and paid, it is still in the base
+        seniority_bonus_due = None
+        if ssot.period_month_records and ssot.month_aggregates:
+            seniority_bonus_due = compute_seniority_bonus(
+                industry=ssot.input.industry,
+                config=get_static_data().settings.seniority_bonus_config.get(ssot.input.industry),
+                period_month_records=ssot.period_month_records,
+                month_aggregates=ssot.month_aggregates,
+                seniority_at_month_start=_seniority_at_month_start(ssot.seniority_monthly or []),
+                minimum_wage_monthly=lambda m: get_static_data().get_minimum_wage(m).monthly,
+            )
+            family_config = (get_static_data().settings.industry_allowances_config.get("family_allowance") or {}).get(ssot.input.industry)
+            spouse = _spouse_status(ssot)
+            supplements = compute_wage_supplements(
+                seniority_bonus=seniority_bonus_due,
+                family_allowance=compute_industry_allowance(
+                    right_id="family_allowance", industry=ssot.input.industry, config=family_config,
+                    period_month_records=ssot.period_month_records, month_aggregates=ssot.month_aggregates,
+                    spouse_status=spouse),
+                family_amounts=(family_config or {}).get(spouse or "") or {},
+                period_month_records=ssot.period_month_records,
+            )
+            for pmr in ssot.period_month_records:
+                if found := supplements.get((pmr.effective_period_id, pmr.month)):
+                    pmr.seniority_supplement, pmr.family_supplement = found
+
         # OT Stage 8 - Pricing
         if ssot.shifts and ssot.period_month_records:
             # Build lookup for period_month_records
@@ -1113,6 +1165,8 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 seniority_basis=rec_cfg.seniority_basis,
                 waive_last_waiting=_near_year_dismissal(ssot) and _near_year_toggle(ssot, "recreation"),
                 temp_months=rec_cfg.temp_months,
+                payment_months=rec_cfg.payment_months,
+                paid_monthly=_hourly_at_end(ssot) if rec_cfg.hourly_paid_monthly else None,
             )
             if rec_cfg.temp_months and rec_cfg.temp_pay_rate and recreation_result.temp_months_end:
                 # Agriculture/gardening §32(ד): a share of the wage for the temporary months
@@ -1169,6 +1223,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 shifts=ssot.shifts,
                 recreation_annual_by_month=recreation_annual_by_month,
                 employer_resets=ssot.seniority_totals.employer_seniority_resets if ssot.seniority_totals else None,
+                deposit_periods=_parse_deposit_periods(ssot.input.right_specific_inputs),
             )
 
             ssot.rights_results.severance = severance_result
@@ -1215,22 +1270,12 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
 
         # Seniority bonus by the industry order (seniority-bonus/SKILL.md)
         if ssot.period_month_records and ssot.month_aggregates:
-            # Computed also when the claim is switched off: due and paid, it is still in the
-            # cleaning pension base (pension/SKILL.md §9(b))
-            seniority_bonus_due = compute_seniority_bonus(
-                industry=ssot.input.industry,
-                config=get_static_data().settings.seniority_bonus_config.get(ssot.input.industry),
-                period_month_records=ssot.period_month_records,
-                month_aggregates=ssot.month_aggregates,
-                seniority_at_month_start=_seniority_at_month_start(ssot.seniority_monthly or []),
-                minimum_wage_monthly=lambda m: get_static_data().get_minimum_wage(m).monthly,
-            )
             ssot.rights_results.seniority_bonus = (
                 seniority_bonus_due if _right_enabled(ssot, "seniority_bonus")
                 else SeniorityBonusResult(industry=ssot.input.industry))
             # Industry allowances: annual grant, meal money, family allowance (industry-bonuses/SKILL.md)
             allow_cfg = get_static_data().settings.industry_allowances_config
-            spouse = ((ssot.input.right_specific_inputs or {}).get("family_allowance") or {}).get("spouse_status")
+            spouse = _spouse_status(ssot)
             for right_id in ("annual_grant", "meal_money", "family_allowance"):
                 setattr(ssot.rights_results, right_id, compute_industry_allowance(
                     right_id=right_id,

@@ -352,7 +352,7 @@ export const RecreationBreakdown: React.FC<RecreationBreakdownProps> = ({ recrea
       )}
       {(activeYears.length > 0 || expiredYears.length === 0) && yearTable(activeYears)}
       <PartialNotes
-        windowStart={generalWindow?.effective_window_start}
+        windowStart={generalWindow?.claim_start}
         rows={activeYears.filter(y => yearStatus(y) === 'partial' && y.claimable_value != null).map(y => ({
           label: `שנת העבודה ה-${y.year_number} (${formatDate(y.year_start)} – ${formatDate(y.year_end)})`,
           claimed: y.claimable_value as number,

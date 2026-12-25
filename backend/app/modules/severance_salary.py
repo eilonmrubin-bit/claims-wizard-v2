@@ -8,6 +8,7 @@ from datetime import date
 from decimal import Decimal
 
 from ..ssot import EffectivePeriod, LastSalaryInfo, LastSalaryMethod, LastSalaryPMRUsed, PeriodMonthRecord
+from ..utils.regular_wage import regular_monthly
 
 AGORA = Decimal("0.01")
 
@@ -93,15 +94,17 @@ def _determine_last_salary(
         if _is_reduction(pmr, ref):
             ref = pmr
             used.append(ref)
-        salary_used[(pmr.effective_period_id, pmr.month)] = ref.salary_monthly
+        salary_used[(pmr.effective_period_id, pmr.month)] = regular_monthly(ref)
 
     info = LastSalaryInfo(
-        last_salary=paid[-1].salary_monthly,
-        wage_rose=any(p.salary_monthly.quantize(AGORA) < salary_used[(p.effective_period_id, p.month)].quantize(AGORA)
+        last_salary=regular_monthly(paid[-1]),
+        wage_rose=any(regular_monthly(p).quantize(AGORA) < salary_used[(p.effective_period_id, p.month)].quantize(AGORA)
                       for p in paid),
         method=LastSalaryMethod.LAST_SALARY if len(used) == 1 else LastSalaryMethod.BEFORE_REDUCTION,
         pmrs_used=[LastSalaryPMRUsed(
-            month=p.month, salary_monthly=p.salary_monthly, effective_period_id=p.effective_period_id,
+            month=p.month, salary_monthly=regular_monthly(p),
+            salary_alone=p.salary_monthly, seniority_supplement=p.seniority_supplement,
+            family_supplement=p.family_supplement, effective_period_id=p.effective_period_id,
             period_end=ends[p.effective_period_id].end if p.effective_period_id in ends else None,
             before_reduction=i > 0,
         ) for i, p in enumerate(used)],

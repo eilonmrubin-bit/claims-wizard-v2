@@ -220,6 +220,7 @@ interface SeveranceSectionData {
 interface Section14Comparison {
   actual_deposits: number;
   required_contributions_total: number;
+  required_in_deposit_periods?: number | null;
   difference: number;
   status: string; // "holds" | "falls"
 }
@@ -269,7 +270,7 @@ export interface SeveranceResult {
     method: string;
     wage_rose?: boolean;
     /** [0] = the last wage; then going back: the eve of each reduction, the wages of an earlier employment */
-    pmrs_used?: { month: [number, number]; salary_monthly: number; period_end?: string | null; before_reduction?: boolean }[];
+    pmrs_used?: { month: [number, number]; salary_monthly: number; salary_alone?: number; seniority_supplement?: number; family_supplement?: number; period_end?: string | null; before_reduction?: boolean }[];
   };
   full_severance: SeveranceSectionData;
   required_contributions: SeveranceSectionData;
@@ -278,6 +279,10 @@ export interface SeveranceResult {
   ot_addition: OtAdditionData | null;
   recreation_addition: RecreationAdditionData | null;
   section_14_comparison: Section14Comparison | null;
+  /** Section 14 holds: what the deposits replace, and the periods when only a part was deposited for */
+  section_14_covered?: number;
+  section_14_partial?: boolean;
+  deposit_periods?: { start: string; end: string }[];
   claim_before_deductions: number;
   deduction_override: number | null;
   total_claim: number;
@@ -557,6 +562,8 @@ export interface LimitationWindow {
   type_name: string;
   base_window_start: string;
   effective_window_start: string;
+  /** The first day claimed of what is paid by the month: the month at the window's start is whole */
+  claim_start: string;
   freeze_periods_applied: FreezePeriodApplied[];
   claimable_duration?: { display: string; days?: number };
 }

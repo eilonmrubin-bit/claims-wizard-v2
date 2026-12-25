@@ -18,6 +18,21 @@ import { BackgroundLink } from '../../legal/background/BackgroundLink';
 // ה. SeveranceBreakdown - פירוט פיצויי פיטורין
 // ============================================================================
 
+/** Whether section 14 holds, for which periods, and what was deposited against what the order required */
+const section14Text = (sv: SeveranceResult): string => {
+  const c = sv.section_14_comparison;
+  if (!c) return '';
+  const paid = `הפרשות בפועל ${formatCurrency(c.actual_deposits)}`;
+  const required = `הפרשות לפי צו ההרחבה ${formatCurrency(c.required_in_deposit_periods ?? c.required_contributions_total)}`;
+  if (c.status !== 'holds') {
+    return `סעיף 14 נופל: ${paid}, ${required}. חסר ${formatCurrency(Math.abs(c.difference))}`;
+  }
+  const spans = (sv.deposit_periods ?? []).map(p => `${formatDate(p.start)}–${formatDate(p.end)}`).join(', ');
+  return sv.section_14_partial
+    ? `סעיף 14 עומד בתקופת ההפקדות (${spans}): ${paid}, ${required} באותה תקופה`
+    : `סעיף 14 עומד: ${paid}, ${required}`;
+};
+
 export const SeveranceBreakdown: React.FC<{
   severance: SeveranceResult;
   recreation?: RecreationResult;
@@ -64,6 +79,13 @@ export const SeveranceBreakdown: React.FC<{
     last_salary: 'השכר האחרון, לכל תקופת העבודה',
     before_reduction: 'השכר האחרון, ולפני הפחתת שכר השכר ערב ההפחתה',
   };
+
+  // The order's supplements inside the determining wage
+  const lastWage = severance.last_salary_info?.pmrs_used?.[0];
+  const supplements = [
+    lastWage?.seniority_supplement ? `תוספת ותק ${formatCurrency(lastWage.seniority_supplement)}` : '',
+    lastWage?.family_supplement ? `תוספת משפחה ${formatCurrency(lastWage.family_supplement)}` : '',
+  ].filter(Boolean);
 
   // Less than a year of work: no severance under the law, the order's contributions only
   const pathLabel = severance.contributions_only
@@ -232,6 +254,13 @@ export const SeveranceBreakdown: React.FC<{
       required: severance.required_contributions.grand_total,
       claim: isContributionsPath ? (limitationCut ? severance.claim_before_deductions : severance.total_claim) : undefined,
     },
+    ...(severance.path === 'section_14_holds' && (severance.section_14_covered ?? 0) >= 0.005 ? [{
+      key: 'section14',
+      label: 'החלק שההפקדות באות במקומו (סעיף 14)',
+      full: -(severance.section_14_covered ?? 0),
+      required: '',
+      claim: undefined,
+    }] : []),
     ...(limitationCut ? [{
       key: 'after',
       label: 'אחרי התיישנות',
@@ -282,6 +311,7 @@ export const SeveranceBreakdown: React.FC<{
             </Descriptions.Item>
             <Descriptions.Item label="שכר קובע">
               <span className="ltr-number">{formatCurrency(severance.last_salary_info.last_salary)}</span>
+              {supplements.length > 0 && ` (כולל ${supplements.join(' ו')})`}
             </Descriptions.Item>
             <Descriptions.Item label="שיטת חישוב שכר">
               {salaryMethodLabels[severance.last_salary_info.method] || severance.last_salary_info.method}
@@ -296,11 +326,7 @@ export const SeveranceBreakdown: React.FC<{
           type={severance.section_14_comparison.status === 'holds' ? 'success' : 'warning'}
           showIcon
           style={{ marginBottom: 16 }}
-          message={
-            severance.section_14_comparison.status === 'holds'
-              ? `סעיף 14 עומד: הפרשות בפועל ${formatCurrency(severance.section_14_comparison.actual_deposits)}, הפרשות לפי צו ההרחבה ${formatCurrency(severance.section_14_comparison.required_contributions_total)}`
-              : `סעיף 14 נופל: הפרשות בפועל ${formatCurrency(severance.section_14_comparison.actual_deposits)}, הפרשות לפי צו ההרחבה ${formatCurrency(severance.section_14_comparison.required_contributions_total)}. חסר ${formatCurrency(Math.abs(severance.section_14_comparison.difference))}`
-          }
+          message={section14Text(severance)}
         />
       )}
 

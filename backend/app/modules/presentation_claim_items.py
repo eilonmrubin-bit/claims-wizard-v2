@@ -97,7 +97,9 @@ def last_monthly_salary(rights_results, pmrs: list) -> Decimal:
     left_out = bool(short and full and full.period_summaries and
                     max(x.end for x in short.period_summaries) > max(x.end for x in full.period_summaries))
     if v > 0 and not left_out:
-        return v
+        # the notice is paid by the wage itself, without the order's supplements
+        last = sv.last_salary_info.pmrs_used[0] if sv.last_salary_info.pmrs_used else None
+        return last.salary_alone if last else v
     pm = sorted(pmrs or [], key=lambda r: tuple(r.month))
     return Decimal(pm[-1].salary_monthly or 0) if pm else Decimal(0)
 
