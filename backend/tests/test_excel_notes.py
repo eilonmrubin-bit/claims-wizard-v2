@@ -12,7 +12,7 @@ from app.export.excel_appendix import build_appendix
 from app.export.legal_text import legal_text
 from app.export.rule_sources import is_ruling, join_sources, short_source, topic_rules
 from app.export.rules_used import _USED
-from tests.qa_cases import _on_site_case, _period_case
+from tests.qa_cases import _friday_case, _on_site_case, _period_case
 from tests.test_claim_consistency import _calc
 
 
@@ -146,3 +146,17 @@ def test_seniority_after_a_long_break():
 def test_limitation_sections():
     s = _sheets(_period_case("2022-01-02", "2024-06-30", wage=8000))["נסיעות"]
     assert "לפי סעיפים 5(1) ו-15א לחוק ההתיישנות, התשי\"ח-1958." in s
+
+
+def test_the_orders_friday_is_cited_only_when_paid():
+    """Agriculture, order §17(ג): a five-day worker who also works on some Fridays."""
+    paid = _friday_case("agriculture", "hourly", 50)
+    not_paid = _friday_case("agriculture", "hourly", 50, friday=(0, 1, 2, 3, 4))
+    assert "17(ג)" in _source(_sheets(paid)["שעות נוספות"])
+    assert "17(ג)" not in _source(_sheets(not_paid)["שעות נוספות"])
+
+
+def test_the_regular_day_ruling_appears_once():
+    c = _period_case("2023-03-01", "2024-08-20", wage=50, wage_type="hourly")
+    c["work_patterns"][0]["default_shifts"] = [{"start_time": "08:00:00", "end_time": "18:00:00"}]
+    assert _sheets(c)["שעות נוספות"].count("4771-02-23") == 1

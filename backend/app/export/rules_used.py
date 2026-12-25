@@ -26,8 +26,10 @@ def _overtime(ctx: "Ctx", right: dict) -> set[str]:
         plain = len(rest) < len(bands)
         if rest:
             used |= {"rest", "rest_window"}
-        if any(float(pb["rate_multiplier"]) > 1.5 + 1e-9 for pb in rest):
+        if any(pb.get("tier") for pb in rest):
             used.add("rest_ot")
+        if sh.get("order_friday"):
+            used.add("friday")
         if plain:
             used.add("rates")
         if bands and is_youth_shift(sh):

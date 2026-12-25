@@ -14,7 +14,7 @@ from .layout import (
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
     month_bounds, order_name, shift_month,
 )
-from .overtime_orders import regular_day, regular_day_source, rest_lines
+from .overtime_orders import regular_day, rest_lines
 from .ot_method_notes import overtime_method_notes
 from .rights_ceiling import ceiling_method, insured_wage
 from .rights_severance import determining_wage_lines
@@ -91,7 +91,7 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
             f"{regular_day(industry)}, {6 if industry == 'halls' else 7} שעות במשמרת לילה ו-7 "
             "שעות בערב מנוחה או ערב חג) הן שעות נוספות: השעתיים "
             "הראשונות בשיעור 125% והשעות שאחריהן בשיעור 150%. שעות רגילות שמעבר ל-42 שעות בשבוע נוספות "
-            "לשעות הנוספות לפי סדר ביצוען.", *regular_day_source(industry)]),
+            "לשעות הנוספות לפי סדר ביצוען."]),
         *rest_lines(industry, shown),
         'השיעור הנתבע (שורת "שיעור נתבע" שמעל הטבלה): כששכר הבסיס שולם, נתבע ההפרש בלבד (25%, 50%, 75%, '
         "100%); כששכר הבסיס לא שולם, נתבע השיעור המלא.",
