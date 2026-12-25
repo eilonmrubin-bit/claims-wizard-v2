@@ -1792,7 +1792,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
         ded = float(r.get("deduction_amount") or 0)
         p = self.para_in(body, "עיון בטבלת ריכוז הנתונים")
         if p is not None:
-            if sv.get("on_account") or self.mtsh_para(p, "severance", ded) is None:
+            if self.mtsh_para(p, "severance", 0 if sv.get("on_account") else ded) is None:
                 self.doc.remove(p)
         p = self.para_in(body, "משכך, זכאי התובע להשלמת פיצויי פיטורים")
         if p is not None:

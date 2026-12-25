@@ -158,7 +158,7 @@ def test_deposits_before_21_are_credited(deposits, credited, due):
     sv, claimed, ssot = _sv(_young(deposits))
     assert sv["path"] == "section_14_holds" and sv["on_account"] == pytest.approx(credited, rel=1e-3)
     assert claimed == pytest.approx(due, rel=1e-3)
-    assert ("לפני שמלאו לתובע 21 שנה, על חשבון הפיצויים" in _claim(ssot)) == (credited > 0)
+    assert ("לפני שמלאו לתובע 21 שנה, על חשבון הפיצויים" in _claim(ssot)) == (credited > 0 and due > 0)
 
 
 def test_deposits_before_the_age_other_cases():
@@ -192,3 +192,12 @@ def test_the_surplus_before_21_and_above_the_rate_is_counted_once(deposits, peri
     assert claimed == pytest.approx(due, abs=1)
     assert ("לפני שמלאו לתובע 21 שנה" in _claim(ssot)) == (credited > 0 and due > 0)
     _sheets(ssot)
+
+
+def test_the_registry_report_stays_cited_with_the_early_deposits():
+    """The exhibit had a letter that nothing in the claim referred to (25.12.2026)."""
+    case = _young(9000)
+    case["claim_document"] = {**(case.get("claim_document") or {}), "work_permit": "with"}
+    text = _claim(_sv(case)[2])
+    assert "ריכוז נתוני השתכרות שנתיים מסומן באות" in text and "9,000.00 ₪" in text
+    assert "ניכה התובע את כל הסכומים" not in text and "על חשבון הפיצויים: 4,680.00 ₪" in text
