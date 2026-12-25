@@ -58,8 +58,12 @@ def compute_seniority_bonus(
     seniority_at_month_start: list[SeniorityMonthly],
     right_enabled: bool = True,
     minimum_wage_monthly: Callable[[tuple[int, int]], Decimal] | None = None,
+    keep_idle_months: bool = False,
 ) -> SeniorityBonusResult:
-    """Monthly seniority bonus due by the industry's order (0 when the industry has none)."""
+    """Monthly seniority bonus due by the industry's order (0 when the industry has none).
+
+    keep_idle_months: also keep a month without work (claim 0), for its full-month value in the
+    regular wage: an employment that ended on a day off, on the 1st of a month."""
     result = SeniorityBonusResult(industry=industry)
     if not right_enabled or not config:
         return result
@@ -105,7 +109,7 @@ def compute_seniority_bonus(
             full_month = max(Decimal("0"), Decimal(str(config["tariff"])) * amount * counted - above)
         else:
             raise ValueError(f"unknown seniority bonus unit: {unit}")
-        if claim <= 0:
+        if claim <= 0 and not (keep_idle_months and full_month > 0):
             continue
         result.monthly_breakdown.append(SeniorityBonusMonthDetail(
             month=pmr.month,

@@ -1,6 +1,7 @@
 """Work weeks of the vacation year: which days are worked by the pattern active on each date, and how
 many of the weeks have five work days (docs/skills/vacation/SKILL.md)."""
 
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -42,6 +43,19 @@ def _get_pattern_for_date(
     return None
 
 
+def employed_patterns(work_patterns: list[WorkPattern], employment_periods: list) -> list[WorkPattern]:
+    """The patterns cut to the employment: one that runs over a break is split around it."""
+    out = []
+    for wp in work_patterns:
+        if not (wp.start and wp.end):
+            continue
+        for ep in employment_periods:
+            start, end = max(wp.start, ep.start), min(wp.end, ep.end)
+            if start <= end:
+                out.append(wp if (start, end) == (wp.start, wp.end) else replace(wp, start=start, end=end))
+    return out
+
+
 def in_patterns(sunday: date, work_patterns: list[WorkPattern]) -> bool:
     """A day of the week is inside a pattern. A week of a break in the employment is not, and it is
     neither a five-day nor a six-day week."""
@@ -79,6 +93,10 @@ def week_types(year_start: date, year_end: date, work_patterns: list[WorkPattern
     A week cut by the start, a break or the end of the employment goes by most of the year's whole
     weeks (user decision 25.12.2026, "רובו ככולו"); as many of each = a six-day week."""
     sunday = year_start + timedelta(days=(6 - year_start.weekday()) % 7)
+    before = sunday - timedelta(days=7)
+    if (sunday > year_start and before.year == year_start.year
+            and not _get_pattern_for_date(year_start - timedelta(days=1), work_patterns)):
+        sunday = before  # the week in which the employment began, cut by its start
     weeks: list[tuple[date, str, bool]] = []
     while sunday <= year_end:
         if in_patterns(sunday, work_patterns):
@@ -101,7 +119,7 @@ def _five_day_share(year_start: date, year_end: date, work_patterns: list[WorkPa
         n = _week_work_days(sunday, work_patterns)
         if in_patterns(sunday, work_patterns):
             touched.append(n)
-        if days[0] >= year_start and days[6] <= year_end and all(
+        if days[0] >= year_start and all(  # a week belongs to the year of its Sunday
                 _get_pattern_for_date(x, work_patterns) for x in days):
             whole.append(n)
         sunday += timedelta(days=7)

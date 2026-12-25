@@ -911,7 +911,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         # rights). Computed also when the claim is switched off: due and paid, it is still in the base
         seniority_bonus_due = None
         if ssot.period_month_records and ssot.month_aggregates:
-            seniority_bonus_due = compute_seniority_bonus(
+            bonus_args = dict(
                 industry=ssot.input.industry,
                 config=get_static_data().settings.seniority_bonus_config.get(ssot.input.industry),
                 period_month_records=ssot.period_month_records,
@@ -919,14 +919,15 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 seniority_at_month_start=_seniority_at_month_start(ssot.seniority_monthly or []),
                 minimum_wage_monthly=lambda m: get_static_data().get_minimum_wage(m).monthly,
             )
+            seniority_bonus_due = compute_seniority_bonus(**bonus_args)
             family_config = (get_static_data().settings.industry_allowances_config.get("family_allowance") or {}).get(ssot.input.industry)
             spouse = _spouse_status(ssot)
             supplements = compute_wage_supplements(
-                seniority_bonus=seniority_bonus_due,
+                seniority_bonus=compute_seniority_bonus(**bonus_args, keep_idle_months=True),
                 family_allowance=compute_industry_allowance(
                     right_id="family_allowance", industry=ssot.input.industry, config=family_config,
                     period_month_records=ssot.period_month_records, month_aggregates=ssot.month_aggregates,
-                    spouse_status=spouse),
+                    spouse_status=spouse, keep_idle_months=True),
                 family_amounts=(family_config or {}).get(spouse or "") or {},
                 period_month_records=ssot.period_month_records,
             )
