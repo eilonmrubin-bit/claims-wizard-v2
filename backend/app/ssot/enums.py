@@ -63,8 +63,8 @@ class Section14Status(str, Enum):
 
 
 class LastSalaryMethod(str, Enum):
-    LAST_FULL_PMR = "last_full_pmr"
-    AVG_12_MONTHS = "avg_12_months"
+    LAST_SALARY = "last_salary"  # the last wage, for the whole employment
+    BEFORE_REDUCTION = "before_reduction"  # and before a reduction, the wage on its eve
 
 
 class SeveranceLimitationType(str, Enum):

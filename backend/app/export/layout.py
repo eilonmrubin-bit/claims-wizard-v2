@@ -62,6 +62,11 @@ RECREATION_VALUE_2026 = date(2026, 7, 1)  # the day value that LEGAL_TEXT's recr
 RIGHT_TOPIC = {"salary_completion": "salary", "meal_allowance": "meal_allowance"}
 
 
+# Rules a sheet states next to the figure they explain, and only when they apply (severance: a wage
+# that rose or was reduced), so the general line of sources leaves them out
+_STATED_IN_THE_SHEET = {("severance", "last_wage"), ("severance", "wage_cut")}
+
+
 def legal_line(topic: str, industry: str | None, skip: set[str] = frozenset()) -> str | None:
     """'הזכות מחושבת מכוח: <sources>.' for a topic and industry; None when the map has none.
     skip: the general rules that nothing in the claim period used."""
@@ -70,7 +75,8 @@ def legal_line(topic: str, industry: str | None, skip: set[str] = frozenset()) -
         return None
     extra = t["byIndustry"].get(industry or "general") or []
     keys = {x["key"] for x in extra}
-    items = [x for x in t["general"] if x["key"] not in keys and x["key"] not in skip] + extra
+    items = [x for x in t["general"] if x["key"] not in keys and x["key"] not in skip
+             and (topic, x["key"]) not in _STATED_IN_THE_SHEET] + extra
     # Sections of the same statute or order are listed together: "סעיפים 2(א), 16(א) לחוק ..."
     laws: dict[str, list[str]] = {}
     for x in items:
