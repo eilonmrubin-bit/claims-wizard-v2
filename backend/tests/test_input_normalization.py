@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.modules.input_normalization import normalize
-from app.ssot import ClaimDocumentInput, LodgingInput, LodgingPeriod, SSOTInput
+from app.ssot import AlternativeInput, ClaimDocumentInput, LodgingInput, LodgingPeriod, SSOTInput
 from tests.test_api import create_valid_input
 
 LARGE = {"industry": {"employer_size": "large"}}
@@ -31,6 +31,14 @@ def test_metal_with_more_than_20_workers():
 def test_other_plants_keep_their_industry(industry, specific):
     inp = SSOTInput(industry=industry, right_specific_inputs=specific)
     assert normalize(inp) == (inp, [])
+
+
+def test_gardening_by_the_general_law_only_in_the_alternative():
+    inp = SSOTInput(industry="gardening", alternative=AlternativeInput(gardening_general_law=True))
+    assert normalize(inp)[0].industry == "general"
+    assert rules(inp) == [("gardening_general_law", "industry", "gardening", "general")]
+    for other in (SSOTInput(industry="gardening"), SSOTInput(industry="gardening", alternative=AlternativeInput())):
+        assert normalize(other) == (other, [])
 
 
 @pytest.mark.parametrize("payslips", [None, "received", "fictitious"])

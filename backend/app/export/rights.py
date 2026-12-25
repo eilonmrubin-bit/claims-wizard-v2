@@ -81,6 +81,7 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
     young = any(is_youth_shift(sh) for sh in shown)
     youth_only = young and all(is_youth_shift(sh) for sh in shown)  # the adult thresholds never applied
     industry = ctx.inp.get("industry")
+    nine = (ctx.inp.get("alternative") or {}).get("daily_threshold") == "nine"  # the alternative calculation
     rs.header([
         # a detailed explanation that cites the base table (user, 21.12.2026)
         "לכל חודש: מספר השעות בכל קטגוריית שעות נוספות × השכר השעתי × השיעור הנתבע.",
@@ -89,7 +90,7 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
         '(גיליון "תחשיב שכר").',
         *([] if youth_only else [
             "חלוקת השעות: כל משמרת נבדקת בנפרד. השעות שמעבר ליום העבודה הרגיל ("
-            f"{regular_day(industry)}, {6 if industry == 'halls' else 7} שעות במשמרת לילה ו-7 "
+            f"{regular_day(industry, nine)}, {6 if industry == 'halls' else 7} שעות במשמרת לילה ו-7 "
             "שעות בערב מנוחה או ערב חג) הן שעות נוספות: השעתיים "
             "הראשונות בשיעור 125% והשעות שאחריהן בשיעור 150%. שעות רגילות שמעבר ל-42 שעות בשבוע נוספות "
             "לשעות הנוספות לפי סדר ביצוען."]),

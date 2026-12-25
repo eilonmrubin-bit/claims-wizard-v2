@@ -286,6 +286,8 @@ SSOT.input {
     hourly_basis: "legal" | "actual_hours"
     claim_scope: "legal" | "premium_only"
     monthly_ot_cap: decimal?             // null = כל השעות; 0 < N <= 60
+    daily_threshold: "legal" | "nine"    // שבוע של 5 ימים: "nine" = שעות נוספות מעבר ל-9 שעות ביום (המשתמש, 25.12.2026)
+    gardening_general_law: bool          // גננות: לפי הדין הכללי, בלי צו החקלאות (נרמול קלט, PIPELINE.md שלב ⓪א)
   }?
 
   // ═══ קליטה מכלי חיצוני (בוט ווטסאפ, שאלון הקליטה). אופציונלי. נשמר ומוצג בלבד ═══
@@ -311,7 +313,7 @@ SSOT.input {
 ```
 // הכללים שבהם תשובה אחת בטופס קבעה ערך אחר (PIPELINE.md שלב ⓪א). ריק = הקלט חושב כפי שהוזן.
 SSOT.input_normalizations: List<{
-  rule: "metal_large" | "no_permit_no_payslips" | "sleeps_at_home" | "future_end"
+  rule: "metal_large" | "gardening_general_law" | "no_permit_no_payslips" | "sleeps_at_home" | "future_end"
   field: string                          // "industry" | "claim_document.payslips" | "lodging_input" | "employment_periods"
   entered: any                           // מה הוזן (בלינה: מספר התקופות שהוזנו; בסיום עתידי: התאריך שהוזן)
   used: any                              // לפי מה חושב

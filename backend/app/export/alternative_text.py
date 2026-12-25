@@ -15,12 +15,16 @@ def describe_alternative(alt: dict | None) -> list[str]:
     if not alt:
         return []
     lines = []
+    if alt.get("gardening_general_law"):
+        lines.append("גננות: לפי הדין הכללי, בלי צו ההרחבה בחקלאות.")
     if alt.get("net_as_gross"):
         lines.append("השכר ששולם בנטו נחשב כברוטו, בלי גילום לברוטו.")
     elif alt.get("employee_pension") == "with":
         lines.append("הגילום לברוטו כולל את חלק העובד בהפרשות לפנסיה.")
     elif alt.get("employee_pension") == "without":
         lines.append("הגילום לברוטו אינו כולל את חלק העובד בהפרשות לפנסיה.")
+    if alt.get("daily_threshold") == "nine":
+        lines.append("שעות נוספות: בשבוע של חמישה ימים, מעבר ל-9 שעות ביום.")
     if alt.get("hourly_basis") == "actual_hours":
         lines.append("שעות נוספות: הערך השעתי לפי כל השעות שעבד העובד בחודש.")
     if alt.get("claim_scope") == "premium_only":
