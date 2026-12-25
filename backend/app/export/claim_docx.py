@@ -1030,22 +1030,19 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentenc
                 f"({terms}) ÷ {num(days)} ימים)")
 
     def last_salary_basis(self, value: float) -> str:
-        """The severance's determining wage: its hours × hourly wage, or the average of the last
-        months spelled out: "(ממוצע 11 החודשים האחרונים: (10 חודשים * 7,995.22 ₪ + ...) ÷ 11)"."""
+        """The severance's determining wage: its hours × hourly wage, in the months it was set by."""
         ls = (self.c.rr.get("severance") or {}).get("last_salary_info") or {}
         used = ls.get("pmrs_used") or []
-        basis = self.wage_basis(value, "monthly", [u["month"] for u in used] or None)
-        if basis:
-            return basis
-        if ls.get("method") == "avg_12_months" and len(used) > 1 and abs(float(ls.get("last_salary") or 0) - value) < 0.005:
-            groups: dict[float, int] = OrderedDict()
-            for u in sorted(used, key=lambda u: tuple(u["month"])):
-                k = round(float(u.get("salary_monthly") or 0), 2)
-                groups[k] = groups.get(k, 0) + 1
-            n = len(used)
-            terms = " + ".join(("חודש אחד" if c == 1 else f"{c} חודשים") + f" * {money(v)} ₪" for v, c in groups.items())
-            return f" (ממוצע השכר החודשי ב-{n} החודשים האחרונים: ({terms}) ÷ {n})"
-        return ""
+        return self.wage_basis(value, "monthly", [u["month"] for u in used] or None)
+
+    def wage_cut_items(self, proto: ET.Element) -> list[ET.Element]:
+        """The wage was reduced (reg 8, severance SKILL): why the months before it have another wage."""
+        ls = (self.c.rr.get("severance") or {}).get("last_salary_info") or {}
+        if ls.get("method") != "before_reduction":
+            return []
+        cuts = [(fmt_date(d(u["period_end"])), money(u["salary_monthly"]))
+                for u in reversed(ls["pmrs_used"]) if u["before_reduction"]]
+        return [clone_para(proto, [(WC.wage_cut(cuts), first_rpr(proto))])]
 
     @staticmethod
     def factor(x: float, places: int = 5) -> str:
@@ -1716,6 +1713,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentenc
             for rr in runs(p)[1:]:
                 _parent_of(p, rr).remove(rr)
             runs(p)[0].find(q("t")).text = WC.determining_wage(money(last_salary))
+            self.doc.insert_after(p, self.wage_cut_items(p))
         p = self.para_in(body, "משכך, זכאי התובע לפיצויי פיטורין")
         if p is not None:
             for rr in runs(p)[1:]:
@@ -1824,6 +1822,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentenc
             ylines.append(self.calc_line(f'סה"כ: {money(full_total)} ₪'))
         ylines[-1].append(make_run(self.rpr_calc, "." if ded > 0.005 else " בתוספת ריבית והצמדה כדין."))
         new = [clone_para(p_years, [(WC.full_severance(c.termination != "resigned_as_fired"), rpr)]),
+               *self.wage_cut_items(p_years),
                # the amount, then the calculation below (user, 21.12.2026)
                clone_para(p_years, [(WC.severance_by_law(money(last)), rpr), (f"{money(full_total)} ₪", self.rpr_item_em),
                                     (" כדלהלן:", rpr)]),

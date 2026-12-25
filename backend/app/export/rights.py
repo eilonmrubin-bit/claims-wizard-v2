@@ -16,6 +16,7 @@ from .layout import (
 )
 from .ot_method_notes import overtime_method_notes
 from .rights_ceiling import ceiling_method, insured_wage
+from .rights_severance import determining_wage_lines
 from .rights_seniority import (
     SeniorityTable, _claimed_seniority, seniority_note, seniority_tiers, year_share,
 )
@@ -505,6 +506,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
         salary_label, salary_key = "שכר קובע (₪)", "salary_used"
         method = [basis, f"לכל חודש העסקה: שכר קובע × היקף המשרה × {rate:.3%} (1/12). השכר הקובע: "
                   f"{ls.get('last_salary', 0):,.2f} ₪ (השכר האחרון).",
+                  *determining_wage_lines(ls),
                   "חודשים רצופים זהים מוצגים בשורה אחת; בחודש חלקי היקף המשרה משקף את ימי ההעסקה."]
         if path == "section_14_falls":
             method.append("סעיף 14 אינו חל (ההפקדות בפועל נמוכות מהנדרש), ולכן הפיצויים נתבעים במלואם.")
