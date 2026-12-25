@@ -1056,7 +1056,7 @@ def test_section_14_holds_after_a_reduction():
     sal = [(date(2023, 1, 1), date(2023, 12, 31), 12000, "monthly"),
            (date(2024, 1, 1), date(2024, 12, 31), 6000, "monthly")]
     s = run(date(2023, 1, 1), date(2024, 12, 31), salaries=sal, filing=date(2025, 1, 1), term="fired",
-            ded={"severance": 20000})
+            ded={"severance": "12866.40"})
     assert s.rights_results.severance.path.value == "section_14_holds"
     assert near(amounts(s)["severance"][1], "5132.88")
 
