@@ -46,6 +46,7 @@ backend/
 │   ├── credit_points_by_status.csv # נקודות זיכוי לפי סוג עובד, שנה ומין — ידני (גילום נטו, מוסתר)
 │   ├── recreation_day_value.csv # ערך ₪ ליום הבראה — ידני
 │   ├── recreation_days.csv      # ימי הבראה לפי ענף + ותק — ידני
+│   ├── localities.csv           # יישובים ומיקומם — GeoNames (אומדן מרחק)
 │   └── travel_allowance/        # דמי נסיעות — קובץ לכל ענף, ידני
 │       └── general.csv
 ├── settings.json                # הגדרות מערכת
@@ -265,7 +266,17 @@ def get_minimum_wage(month: tuple[int, int]) -> MinimumWage:
 
 ## 3א. construction_tariff — שכר תעריפי בבנייה
 
-`backend/data/construction_tariff.csv`: `effective_date,scheme,role,grade,monthly` (role: worker / foreman / renovation). `settings.json` → `daily_meals_config`: אש"ל ליום עבודה לעובד שיפוצים (meal-allowance §14). סכמה, ערכים ומקורות: סקיל construction-tariff.
+`backend/data/construction_tariff.csv`: `effective_date,scheme,role,grade,monthly` (role: worker / foreman / renovation). `settings.json` → `daily_meals_config`: אש"ל ליום עבודה לעובד שיפוצים (meal-allowance §14), `travel_time_config`: 50 הק"מ הראשונים בזמן הנסיעה (travel §Travel Time). סכמה, ערכים ומקורות: סקיל construction-tariff.
+
+### localities — אומדן מרחק בין יישובים
+
+`backend/data/localities.csv`: `id,names_he,names_ar,name_latin,lat,lon,population` (שמות נוספים מופרדים ב-`|`). יישובים בישראל,
+ביהודה ושומרון ובעזה. מקור: GeoNames (geonames.org), רישיון CC BY 4.0, ולכן הקרדיט נשאר כאן ובמדריך.
+
+- `app/utils/locality_distance.py`: התאמה לפי השם כפי שנכתב, אחריו לפי הצליל (עברית וערבית), ואחריו לפי העיצורים.
+  כששם מתאים לכמה יישובים, המשתמש בוחר.
+- **אומדן בלבד**: קו אווירי × 1.3, ומהירות של 90 קמ"ש, מעוגל ל-5 דקות. בלי מחסומים ועומסי תנועה.
+- החישוב לא קורא לטבלה. האומדן ממלא שדות בטופס, והמשתמש בודק אותם. שום פרט לא נשלח מהמחשב (`POST /distance-estimate`, מקומי).
 
 ## 3ב. cleaning_minimum_wage — שכר מינימום ענפי בניקיון
 
@@ -501,6 +512,7 @@ backend/settings.json
       "travel": "general",
       "meal_allowance": "general",
       "daily_meals": "general",
+      "travel_time": "general",
       "seniority_bonus": "general",
       "annual_grant": "general",
       "meal_money": "general",

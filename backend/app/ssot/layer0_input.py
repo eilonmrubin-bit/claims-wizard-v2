@@ -180,6 +180,24 @@ class ClaimDocumentInput:
     defendant_periods: list[dict] = field(default_factory=list)
 
 
+# His home, the apartment the defendant supplied, the one he rented, or where the employer picked him up
+WORK_SITE_ORIGINS = ("home", "employer_apartment", "own_apartment", "pickup")
+
+
+@dataclass
+class WorkSite:
+    """A place the worker travelled to (renovation worker, travel/SKILL.md §Travel Time)."""
+    place: str = ""
+    start: date | None = None         # None = from the start of the employment
+    end: date | None = None           # None = to its end
+    days: int | None = None           # work days there in each week / month. None = every work day
+    days_unit: str = "week"           # "week" | "month"
+    origin: str = "home"              # where the trip began: one of WORK_SITE_ORIGINS
+    distance_km: Decimal | None = None  # one way, from the origin
+    travel_minutes: Decimal | None = None  # one way, the whole trip
+    estimated: bool = False           # the distance and the time came from the program's estimate, unchecked
+
+
 @dataclass
 class TimeRange:
     start_time: time
@@ -339,6 +357,8 @@ class SSOTInput:
     is_renovation_worker: bool = False
     # ... work days a week on which the employer supplied a meal (0-7). None = none was supplied
     employer_meal_days: int | None = None
+    # ... the sites he travelled to, for the travel time beyond 50 km each way (travel_time)
+    work_sites: list[WorkSite] = field(default_factory=list)
     training_fund_tiers: list[TrainingFundTier] = field(default_factory=list)
 
     # Travel allowance (construction)

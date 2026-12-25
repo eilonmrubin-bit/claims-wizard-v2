@@ -58,6 +58,7 @@
       "travel": "general",
       "meal_allowance": "general",
       "daily_meals": "general",
+      "travel_time": "general",
       "seniority_bonus": "general",
       "annual_grant": "general",
       "meal_money": "general",
@@ -100,6 +101,15 @@
         "source": "צו ההרחבה בענף הבנייה 2015 (י\"פ 7134), סעיף 65 (עובד שיפוצים)",
         "claim_source": "סעיף 65 לצו ההרחבה",
         "per_work_day": 20.0
+      }
+    }
+  },
+  "travel_time_config": {
+    "industries": {
+      "construction": {
+        "source": "צו ההרחבה בענף הבנייה 2015 (י\"פ 7134), סעיף 66 (עובד שיפוצים)",
+        "claim_source": "סעיף 66 לצו ההרחבה",
+        "free_km": 50
       }
     }
   },

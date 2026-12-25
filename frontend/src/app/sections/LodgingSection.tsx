@@ -14,6 +14,8 @@ import { countText } from '../../results/format';
 import type { LodgingPatternType, VisitGroup } from '../../types';
 import TravelCostFields from './TravelCostFields';
 import LodgingDemandFields from './LodgingDemandFields';
+import WorkSitesFields from './WorkSitesFields';
+import DistanceEstimateButton from './DistanceEstimate';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import { LODGING_PLACE_OPTIONS, effectiveLodgingPlace } from '../lodgingPlace';
@@ -70,6 +72,7 @@ export default function LodgingSection({
             label={<HelpLabel text="מרחק מהבית לאתר" help={fieldHelp.travelDistance} />}
             style={{ marginBottom: 12 }}
           >
+            <Space wrap>
             <Radio.Group
               value={formData.travel_distance_km != null && formData.travel_distance_km >= 40 ? 'above' : 'below'}
               onChange={(e) => updateField('travel_distance_km', e.target.value === 'above' ? 40 : 0)}
@@ -79,8 +82,18 @@ export default function LodgingSection({
                 { value: 'above', label: '40 ק״מ ומעלה' },
               ]}
             />
+            <DistanceEstimateButton
+              origin={formData.claim_document?.plaintiff_residence ?? ''}
+              destination={formData.work_sites?.[0]?.place ?? ''}
+              ariaLabel="אומדן מרחק מהבית לאתר"
+              onUse={({ km }) => updateField('travel_distance_km', km >= 40 ? 40 : 0)}
+            />
+            </Space>
           </Field>
           <TravelCostFields formData={formData} updateField={updateField} />
+          {formData.is_renovation_worker && formData.right_toggles.travel_time?.enabled !== false && (
+            <WorkSitesFields formData={formData} updateField={updateField} />
+          )}
           </>
           )}
           <Field

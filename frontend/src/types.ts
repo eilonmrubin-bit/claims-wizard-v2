@@ -220,6 +220,24 @@ export interface LodgingInput {
   periods: LodgingPeriod[];
 }
 
+/** A work site of a renovation worker, for the travel time beyond 50 km each way (travel SKILL §Travel Time) */
+export interface WorkSite {
+  id: string;
+  place?: string;
+  /** Empty = from the start / to the end of the employment */
+  start?: string | null;
+  end?: string | null;
+  /** Work days at the site each week or month. Empty = every work day not given to another site */
+  days?: number | null;
+  days_unit?: 'week' | 'month';
+  /** Where the trip began: his home, an apartment, or where the employer picked him up */
+  origin?: 'home' | 'employer_apartment' | 'own_apartment' | 'pickup';
+  distance_km?: number | null;
+  travel_minutes?: number | null;
+  /** The distance and the time are the app's estimate, not yet checked (yellow in the claim) */
+  estimated?: boolean;
+}
+
 /** Details used only by the statement-of-claim export (כתב תביעה) */
 export interface ClaimManager {
   role: string;
@@ -342,6 +360,8 @@ export interface SSOTInput {
   /** The legs of the way to work and the cost of each, as written in the claim */
   travel_route?: string;
   lodging_input?: LodgingInput | null;
+  /** Renovation worker only */
+  work_sites?: WorkSite[];
   /** Intake data from an external intake tool (e.g. WhatsApp bot): saved and shown, never calculated */
   intake?: IntakeData;
 }
