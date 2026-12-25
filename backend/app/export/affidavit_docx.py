@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from . import affidavit_wording as A
-from . import claim_defendants, claim_paid, claim_voice
+from . import affidavit_notes, claim_defendants, claim_paid, claim_voice
 from .claim_docx import (MONTHS_HE, RIGHT_LABELS, Builder, _add_highlight, _load, _mark_like_text,
                          _numbering_id, _order_rpr, bold_rpr, clone_para, doc_paragraphs,
                          emphasize_appendix_refs, fix_style, highlight_placeholders, para_text, ptext, ptext_all, q,
@@ -91,6 +91,7 @@ class AffidavitBuilder(Builder):
         self.gender = "female" if self.c.cd.get("plaintiff_gender") == "female" else "male"
         self.free: set[int] = set()  # the user's own text: in the third person, wholly yellow
         self.yellow: list[ET.Element] = []
+        self.note_places: dict[str, list[ET.Element]] = {}  # section of the form → where its note stands
 
     # ---------- the user's free text ----------
     def _mark_new(self, step, *args) -> None:
@@ -167,6 +168,8 @@ class AffidavitBuilder(Builder):
         self.renumber_annexes()
         self.leftovers(body)
         self.body_text = [para_text(p) for p in doc_paragraphs(dd.root)]  # before the affidavit's own parts
+        if self.o.document == "main":
+            affidavit_notes.insert(self, self.note_places)
         front, end = self.opening(), self.closing()
         for i, b in enumerate(front):
             dd.body.insert(i, b)
@@ -196,8 +199,10 @@ class AffidavitBuilder(Builder):
         wage = blocks[law:causes]  # the industry's minimum wage stands in the claim beside the law
         k = next((i for i, b in enumerate(wage) if ptext(b).strip().startswith("שכר מינימום")), len(wage))
         t = next((i for i, b in enumerate(wage) if i > k and b.tag == q("tbl")), k - 1)
-        out = facts + [self.topic(x) for x in A.TOPICS_EMPLOYMENT] + blocks[conditions:end] + wage[k:t + 1] \
-            + [self.topic(x) for x in A.TOPICS_CONDITIONS] + blocks[end:law] + blocks[causes + 1:remedies] + [self.topic(A.MORE_ANNEXES)]
+        topics, work = [self.topic(x) for x in A.TOPICS_EMPLOYMENT], blocks[conditions:end] + wage[k:t + 1]
+        claims = blocks[end:law] + blocks[causes + 1:remedies]
+        out = facts + topics + work + [self.topic(x) for x in A.TOPICS_CONDITIONS] + claims + [self.topic(A.MORE_ANNEXES)]
+        self.note_places = affidavit_notes.anchors(facts, topics, work, claims)
         keep, voiced = [], {a for a, b in claim_voice.pairs() if a and a != b}
         for b in out:
             text = ptext(b).strip() if b.tag == q("p") else "-"
