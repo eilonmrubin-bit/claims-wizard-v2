@@ -531,13 +531,13 @@ Only for a salary tier marked global (`is_global`, salary-conversion/SKILL.md). 
 
 ---
 
-## Alternative Calculations (תחשיב חלופי) — החלטות המשתמש, 09.12.2026 ו-13.12.2026
+## Alternative Calculations (תחשיב חלופי) — החלטות המשתמש, 09.12.2026, 13.12.2026 ו-25.12.2026
 
 **Purpose:** an extra calculation beside the claim. The legal calculation above stays the claim figure everywhere (results, summary, Word claim, Excel appendix, affidavit details). The alternative is never saved as the claim and never reaches the Word claim or the court appendix (the export endpoints refuse an SSOT computed with an alternative).
 
 **Wording rule (user, 13.12.2026):** no user-facing text (screen, Excel, guide, help), and no code comment or doc, says what the alternative is for or names a purpose for it, and no warning line, tag or sentence says it is not part of the claim: it may be shown to the judge or the parties.
 
-**Where (user, 13.12.2026):** not in the input form. On the results page a tab at the right edge ("תחשיב חלופי") opens a collapsible side panel (right) with every option: net as gross (salary-conversion/SKILL.md, only with a net tier) and the three overtime choices below. "הצג תחשיב חלופי" runs `/calculate` with `SSOTInput.alternative` and shows an alternative results page (title "תחשיב חלופי", the options, the regular total vs. this total and the difference, "חזרה לחישוב הרגיל"). Export: Excel only ("תחשיב חלופי לאקסל", POST /export/excel/alternatives = the appendix sheets with prefix "תחשיב חלופי" and the options in the summary sheet). One alternative at a time; nothing is saved.
+**Where (user, 13.12.2026):** not in the input form. On the results page a tab at the right edge ("תחשיב חלופי") opens a collapsible side panel (right) with every option: net as gross (salary-conversion/SKILL.md, only with a net tier), gardening by the general law (below, only in gardening) and the four overtime choices below. "הצג תחשיב חלופי" runs `/calculate` with `SSOTInput.alternative` and shows an alternative results page (title "תחשיב חלופי", the options, the regular total vs. this total and the difference, "חזרה לחישוב הרגיל"). Export: Excel only ("תחשיב חלופי לאקסל", POST /export/excel/alternatives = the appendix sheets with prefix "תחשיב חלופי" and the options in the summary sheet). One alternative at a time; nothing is saved.
 
 **Input:** `SSOT.input.alternative` (ssot/SKILL.md): `net_as_gross`, and:
 
@@ -574,7 +574,16 @@ row.claim_amount = row.hourly_wage × row.claim_multiplier × row.hours
 shift.claim_amount = Σ row.claim_amount
 ```
 
-Only overtime is re-priced. Salary completion is the same as in the claim, except with `premium_only`: the base is treated as paid, so the minimum-wage gap is due on every hour (salary-completion/SKILL.md).
+**`daily_threshold` (user, 25.12.2026)** — `"legal"`: the config's thresholds. `"nine"`: in a 5-day week, overtime starts after 9 hours a day instead of 8.4. It replaces `threshold_5day` in the config of stages 1–7 only, before the options above:
+
+- The 6-day threshold (8), night work, eve of rest or holiday (7), the weekly cap (42), the tiers and the rates do not change. Regular hours above 42 a week are still weekly overtime (stage 6), so the sum can be lower or higher than in the claim.
+- An industry order that sets its own `threshold_5day` (§Industry Overrides) and a worker under 18 (§Under 18) keep their day.
+- The hours a daily or per-shift wage pays for, and the value of a day (vacation, holidays), stay 8.4 / 8: only the overtime threshold changes. Of a global daily wage, an hour between 8.4 and 9 was not paid and is not overtime: claimed at 100% (`unpaid_base`, tier 0).
+- Enabled in the panel only when a shift of the regular calculation has the threshold 8.4.
+
+**`gardening_general_law` (user, 25.12.2026)** — gardening only: the whole case is calculated, shown and exported by the general law and orders, without the agriculture order (input normalization, PIPELINE.md §שלב ⓪א). The rights only that order grants drop out, and the rest follow the general rules (e.g. the pension waiting period of a worker not insured at the start).
+
+Only overtime is re-priced by the pricing options. Salary completion is the same as in the claim, except with `premium_only`: the base is treated as paid, so the minimum-wage gap is due on every hour (salary-completion/SKILL.md).
 
 The overtime result is rebuilt from the re-priced shifts; limitation, deductions (overtime already paid) and the summary follow as in the claim.
 
