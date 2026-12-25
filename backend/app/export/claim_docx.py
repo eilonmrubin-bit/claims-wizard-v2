@@ -46,7 +46,7 @@ from app.export import claim_wording as W, claim_wording_causes as WC, claim_wor
 from app.export import claim_delay
 from app.export.section_14 import deduction_label
 from app.export.wage_supplements import wage_parts
-from app.export import claim_facts_style, claim_ot_wage, claim_travel, claim_xrefs
+from app.export import claim_facts_style, claim_ot_wage, claim_pages, claim_travel, claim_xrefs
 from app.export.claim_grammar import apply_gender
 from app.export.claim_highlight import _add_highlight, highlight_placeholders  # noqa: F401
 from app.export.claim_style import STYLE_FIXES
@@ -1550,6 +1550,15 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
                  else "חוק שכר מינימום, התשמ\"ז-1987")
             table.insert(idx + k, tr)
         table.remove(proto)
+        # the template's second column cuts "החודשים" in two (Word, 25.12.2026)
+        widths = ("1740", "1800", "2148", "2148")
+        cells = [tr.findall(q("tc")) for tr in table.findall(q("tr"))]
+        if all(len(row) == len(widths) for row in cells):
+            for grid in table.findall(f"{q('tblGrid')}/{q('gridCol')}"):
+                grid.set(q("w"), widths[list(table.find(q("tblGrid"))).index(grid)])
+            for row in cells:
+                for tc, w in zip(row, widths):
+                    tc.find(f"{q('tcPr')}/{q('tcW')}").set(q("w"), w)
 
     def fact_text(self, label: str, value: str | None) -> None:
         """A whole-paragraph placeholder ([label]) filled with free text; each line = paragraph."""
@@ -3728,6 +3737,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
         claim_xrefs.apply(self)  # every back-reference by substance (user, 21.12.2026)
         emphasize_appendix_refs(self.doc.root)
         highlight_placeholders(self.doc.root)
+        claim_pages.paginate(self.doc.body)
         return self.package()
 
     def package(self, numbering: Callable[[bytes], bytes] | None = None) -> bytes:
