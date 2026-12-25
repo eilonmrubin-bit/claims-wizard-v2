@@ -1,6 +1,6 @@
 """Laying the visits of a lodging out on the work dates it covers (travel/SKILL.md Step 5b)."""
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Callable
 
 from app.ssot import LodgingInput, LodgingPeriod
@@ -18,6 +18,25 @@ def place_visits(count: int, period: LodgingPeriod) -> tuple[list[int], int]:
             marks[cursor] = marks[ret] = 1
             cursor = ret + 1
     return marks, cursor
+
+
+def break_ends_between(before: date, after: date, is_employed: Callable[[date], bool] | None) -> bool:
+    """A break in the employment ends between two work dates: the worker went home for the break and
+    came back after it (user, 25.12.2026). The day after a period, on which its last night shift is
+    counted, stays with the period."""
+    return is_employed is not None and not all(
+        is_employed(before + timedelta(days=k)) for k in range((after - before).days))
+
+
+def split_at_breaks(dates: list[date], is_employed: Callable[[date], bool] | None) -> list[list[date]]:
+    """Work dates in order, cut at every break in the employment."""
+    parts: list[list[date]] = []
+    for d in dates:
+        if parts and not break_ends_between(parts[-1][-1], d, is_employed):
+            parts[-1].append(d)
+        else:
+            parts.append([d])
+    return parts
 
 
 def weekly_period_on(d: date, lodging_input: LodgingInput | None) -> LodgingPeriod | None:

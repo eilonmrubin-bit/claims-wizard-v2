@@ -185,7 +185,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
             periodMonthRecords={period_month_records}
             claimAmount={claimFor('overtime')}
             afterLimitation={limitation_results?.per_right?.overtime?.claimable_amount}
-            windowStart={generalWindow?.effective_window_start}
+            windowStart={generalWindow?.claim_start}
             partialMonths={limitation_results?.per_right?.overtime?.partial_months}
           />
         </div>
@@ -209,7 +209,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
             severance={rights_results.severance}
             recreation={rights_results.recreation}
             claimAmount={claimFor('severance')}
-            windowStart={generalWindow?.effective_window_start}
+            windowStart={generalWindow?.claim_start}
             afterLimitation={limitation_results?.per_right?.severance?.claimable_amount}
           />
         </div>
@@ -427,7 +427,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
           <SalaryBreakdown
             effectivePeriods={effective_periods}
             periodMonthRecords={period_month_records}
-            windowStart={generalWindow?.effective_window_start}
+            windowStart={generalWindow?.claim_start}
           />
         </div>
       )}
@@ -445,7 +445,7 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
       {/* ג2. Job Scope Display */}
       {month_aggregates && month_aggregates.length > 0 && (
         <div data-nav-label="היקף משרה" style={{ marginBottom: 24 }}>
-          <JobScopeDisplay monthAggregates={month_aggregates} windowStart={generalWindow?.effective_window_start}
+          <JobScopeDisplay monthAggregates={month_aggregates} windowStart={generalWindow?.claim_start}
             average={ssot.presentation?.facts?.job_scope_average} />
         </div>
       )}

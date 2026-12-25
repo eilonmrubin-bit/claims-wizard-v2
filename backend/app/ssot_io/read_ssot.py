@@ -222,6 +222,8 @@ def parse_period_month_record(d: dict) -> PeriodMonthRecord:
         salary_hourly=Decimal(str(d.get("salary_hourly", 0))),
         salary_daily=Decimal(str(d.get("salary_daily", 0))),
         salary_monthly=Decimal(str(d.get("salary_monthly", 0))),
+        seniority_supplement=Decimal(str(d.get("seniority_supplement") or 0)),
+        family_supplement=Decimal(str(d.get("family_supplement") or 0)),
     )
 
 

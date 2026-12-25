@@ -166,6 +166,8 @@ Use `salary_monthly` from `period_month_records`:
 salary_monthly = hourly × full_time_hours_base (182)
 ```
 
+Plus the order's seniority bonus and family allowance of the month, at their full-time value, in every industry except cleaning (user decision 25.12.2026, seniority-bonus/SKILL.md §In the base of other rights).
+
 This is **NOT** adjusted for actual hours worked — that is handled via `job_scope`.
 
 When multiple effective periods overlap a single calendar month (salary change mid-month), weight each PMR's `salary_monthly` by its share of the month's regular hours and add. Each PMR's `salary_monthly` is a FULL-TIME monthly salary (hourly × 182), not a slice — plain summing counts the month twice (decided by the user, 08.12.2026). Shared helper: `app/utils/pmr_weights.py`.
@@ -238,7 +240,7 @@ class PensionResult:
 ## §Pipeline Integration
 
 - **Phase 2** — after `compute_travel()` (cleaning travel addition)
-- **Phase 3** — limitation: filter months by `effective_window_start ≤ month_start ≤ filing_date`
+- **Phase 3** — limitation: months from the general window's `claim_start` (the boundary month whole) to the filing date
 - **Phase 3** — deduction: `deductions_input.get("pension", 0)`
 - **settings.json** — `right_limitation_mapping["pension"] = "general"` (already present)
 

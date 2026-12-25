@@ -208,6 +208,7 @@ SSOT.input {
   //   "family_allowance": { "spouse_status": "not_working" },  // | "working" | null (industry-bonuses/SKILL.md)
   //   "pension": { "insured_at_start": false },   // תקופת המתנה של 6 חודשים (pension/SKILL.md §Waiting Period); משמש גם את הפרשות הפיצויים
   //   "near_year_dismissal": { "recreation": true },  // פוטר אחרי 11 חודשים: הבראה לשנה הראשונה (recreation/SKILL.md)
+  //   "severance": { "deposit_periods": [{ "start": "2019-01-01", "end": "2020-12-31" }] },  // הפקדות בחלק מהתקופה (severance/SKILL.md §Section 14 by Deposit Periods)
   //   "industry": { "employer_size": "small" },   // מתכת: "large" = מעל 20 עובדים → industry = "metal_large" (נרמול קלט, PIPELINE.md שלב ⓪א)
   //   "other_right": { "custom_field": "value" }
   // }
@@ -574,6 +575,8 @@ SSOT.period_month_records: List<{
   salary_unit_hours: decimal             // לתצוגה: השעות שבהן חולק הקלט (שעות יום/משמרת, 182 × היקף ולקטין 173 לכל היותר, 1 לשעתי)
   salary_full_day_hours: decimal         // לתצוגה: יום עבודה מלא לפי דפוס השבוע (8.4, ו-8 בשבוע של שישה ימים ולעובד מתחת לגיל 18). לפיו נקבע אם יום הוא "יום עבודה מלא"
   salary_month_hours: decimal            // לתצוגה: שעתי × השעות האלה = salary_monthly. 182, ופחות בשכר חודשי, יומי ולמשמרת של קטין
+  seniority_supplement: decimal          // תוספת הוותק לפי הצו, ערך חודש מלא. חלק מהשכר הרגיל של שע"נ, פיצויים ופנסיה
+  family_supplement: decimal             // תוספת המשפחה לפי הצו, ערך חודש מלא (seniority-bonus/SKILL.md)
   salary_day_hours: decimal              // לתצוגה: שעות היום שמהן נבנה השכר היומי
   salary_hours_basis: string             // לתצוגה: full_day | full_day_youth | full_day_youth_18 (קטין: יום מלא של 8 שעות גם בשבוע של 5 ימים; השני בחודש שבו מלאו 18) | longest_day | average | average_paid (יומי/למשמרת), hourly_full_day | hourly_longest_day | hourly_full_day_youth | hourly_full_day_youth_18 (שעתי; השניים האחרונים לקטין), monthly_youth | monthly_youth_18 (שכר חודשי של קטין שחולק ב-173; השני בחודש שבו מלאו 18), אחרת סוג השכר
   pattern_day_lengths: List<[decimal, int]>  // לתצוגה: אורכי ימי הדפוס וכמה ימים מכל אורך (יומי/למשמרת)
@@ -715,6 +718,7 @@ SSOT.rights_results: {
   recreation: RecreationResult           // ראה recreation/SKILL.md §SSOT Output Schema
                                          // (כולל day_value_effective_date לכל מקטע ו-industry_fallback_used)
   // הערה: לכל שנת עבודה (years[]) נכתבים בשלב ההתיישנות, לתצוגה בלבד:
+  // payment_due לכל שנה: היום האחרון לתשלום ההבראה, שלפיו נקבעת ההתיישנות. ריק = משולם מדי חודש (recreation/SKILL.md §Payment Date)
   // claimable_fraction (1 = כל השנה בחלון, 0 = התיישנה, ביניהם = שנה חצויה, לפי ימי העסקה)
   // ו-claimable_value = entitled_value × claimable_fraction. סכום השנים = per_right.recreation.claimable_amount.
 
@@ -785,6 +789,7 @@ SSOT.limitation_results: {
     type_name: string                    // "התיישנות כללית", "התיישנות חופשה"
     base_window_start: date              // ללא הקפאות
     effective_window_start: date         // עם הקפאות
+    claim_start: date                    // היום הראשון שנתבע ממה שמשתלם מדי חודש: תחילת החודש שבו מתחיל החלון (limitation/SKILL.md). בחופשה: effective_window_start
     freeze_periods_applied: List<{       // הקפאות שהשפיעו
       name: string
       start_date: date
@@ -807,7 +812,7 @@ SSOT.limitation_results: {
       full_amount: decimal
       fraction: decimal                  // e.g., 18/30
       claimable_amount: decimal
-      claimable_units: decimal?          // נסיעות/אש"ל: ימים/לילות שלמים (עיגול כלפי מטה, 10.12.2026)
+      claimable_units: decimal?          // נסיעות/אש"ל בחודש שנחתך במועד ההגשה: ימים/לילות שלמים (עיגול כלפי מטה, 10.12.2026)
     }>?
   }>
 
@@ -837,6 +842,7 @@ SSOT.limitation_results: {
       type_name: string
       base_window_start: date
       effective_window_start: date
+      claim_start: date                  // כמו ב-limitation_results
       claimable_duration: Duration       // effective_window_start → filing_date
     }>
     freeze_periods: List<{

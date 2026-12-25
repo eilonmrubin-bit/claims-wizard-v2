@@ -124,6 +124,9 @@ class RecreationIndustryConfig:
     # of the wage instead of recreation; permanent from month N+1 with no waiting year
     temp_months: int = 0
     temp_pay_rate: Decimal = Decimal("0")
+    # The order's payment season, first and last month (limitation goes by it)
+    payment_months: tuple[int, int] = (6, 9)
+    hourly_paid_monthly: bool = False  # cleaning §11(ה): an hourly worker's is paid with every wage
 
 
 @dataclass
@@ -321,6 +324,8 @@ class StaticDataLoader:
                     seniority_basis=cfg.get("seniority_basis", "employer"),
                     temp_months=int(cfg.get("temp_months", 0)),
                     temp_pay_rate=Decimal(str(cfg.get("temp_pay_rate", "0"))),
+                    payment_months=tuple(cfg.get("payment_months", (6, 9))),
+                    hourly_paid_monthly=bool(cfg.get("hourly_paid_monthly", False)),
                 )
                 for ind, cfg in data.get("recreation_config", {}).get("industries", {}).items()
             },

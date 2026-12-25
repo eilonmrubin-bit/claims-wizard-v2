@@ -217,16 +217,24 @@ Once the effective limitation window is computed, results are filtered:
 
 Each result item has an associated period (typically a month or a year).
 
-**Rule:** Include a result if its period **overlaps** with the limitation window.
+**Rule (user decision 25.12.2026; statute §6, "the day the cause of action was born"):** limitation runs from the day the payment was **due**, not from the day of work. A payment due inside the window is claimed whole, a payment due before it is time-barred whole. It replaces the proportional split of the boundary month and year (and the decisions of 09.12.2026 on the choice day's share and of 10.12.2026 on whole travel days / nights, at the window's start).
 
-For a result attributed to period P:
-- Include if `period_end >= effective_window_start AND period_start <= filing_date`
+| Right | Due | At the window's start |
+|---|---|---|
+| Overtime, wage completion, seniority bonus, allowances, unlawful deductions, travel, lodging, pension, training fund, the order's severance contributions, a temporary worker's share | the end of the month (Wage Protection Law §9; ע"ע 49974-09-12 פלקוביץ, paras 42–44) | the boundary month is claimed whole |
+| Recreation | the order's payment season (recreation/SKILL.md §Payment Date; ע"ע 36041-10-21 מסודה, paras 14–18) | the work year is claimed whole or not at all |
+| Recreation of an hourly cleaning worker | with every wage (cleaning order §11(ה); מסודה, para 17) | the year's months from the boundary month on |
+| Holidays | the holiday's date (no national ruling) | unchanged |
+| Choice day ("יום בחירה") | it could be taken until the end of the year | whole when the worker worked in that year inside the window |
+| Vacation | its own window | unchanged: a year split by the window is divided by employed days |
 
-**Partial periods at the boundary:** If a period straddles the `effective_window_start`, the claimable amount is calculated as a **decimal fraction** of the full period amount. For example, if 18 days out of a 30-day month fall within the window, the claimable amount = full month amount × (18/30). The same applies to annual calculations — if a year is split by the limitation boundary, the claimable amount is the annual amount × the decimal fraction of the year within the window.
+- In the code: `LimitationWindow.claim_start` = the first day of the month that holds `effective_window_start` (general window; vacation: the window's own start). Every monthly right, `month_fractions`, the claim's "months not time-barred" and the screens go by it. `effective_window_start` stays the legal date shown, and the date holidays go by.
+- An hourly or daily worker's wage may be due at the middle of the month (§10), unless it is paid once a month. Payment once a month is assumed.
+- A window that starts on the 1st: the previous month is not claimed, although its cause was born on that day (the careful side).
 
-**Counted days in a cut month — whole days only (החלטת המשתמש, 10.12.2026):** for rights counted in days or nights — travel (ימי נסיעה) and meal allowance (לילות אש"ל) — the cut month's count × fraction is rounded **down** to a whole number, and the claimable amount = whole days × the month's rate (month amount ÷ month count). Example: 22 travel days, fraction 0.8387 → 18.45 → 18 days. Stored in `per_right.partial_months[].claimable_units`. Not applied (open question to the user): vacation and recreation days (an entitlement that is fractional by law in partial years) and the election day's share in a cut year (user decision 09.12.2026: proportional). A product that is exactly whole keeps its last day (21 days × 10/30 = 7, not 6; `utils/whole_days`).
+**The filing date's end:** a month or a year cut by the filing date (still employed) is claimed by its days inside the period, `amount × fraction`. Travel days and lodging nights are then rounded **down** to whole ones (user decision 10.12.2026), stored in `per_right.partial_months[].claimable_units` (`utils/whole_days`).
 
-**Employed days only (user decision 10.12.2026):** the fraction counts only days inside an employment period. A break between employment periods (unpaid leave) counts nowhere: `fraction = employed days of the period inside the window ÷ employed days of the period`. Applies to every right and to months and years alike. If the period has no employed day, the calendar fraction is used.
+**Employed days only (user decision 10.12.2026):** the fraction counts only days inside an employment period. A break between employment periods (unpaid leave) counts nowhere: `fraction = employed days of the period inside the window ÷ employed days of the period`. Applies wherever a period is still split: the filing date's end and vacation years. If the period has no employed day, the calendar fraction is used.
 
 ---
 
@@ -388,7 +396,7 @@ TimelineData {
 
 9. **No limitation types configured** — should not happen (general is always present). If it does, treat all rights as using general.
 
-10. **Election day (יום בחירה) in a year split by limitation** — **החלטת המשתמש (09.12.2026): נתבע באופן יחסי** — `claimable = day_value × employed days of the year inside the window ÷ employed days of the year`. The holidays module computes `election_day_value` as `max(salary_daily)` across ALL period_month_records in a year. When limitation splits a year, the post-processing filter in pipeline.py uses as day_value only the salary_daily values from months that fall WITHIN the claimable window (including the month in which the window starts). This ensures the worker doesn't receive a day value based on a salary from the expired portion of the year. Note: years where the worker didn't work some months are already handled — period_month_records exist only for months with actual shifts.
+10. **Election day (יום בחירה) in a year split by limitation** — claimed whole when the worker worked in that year inside the window (user decision 25.12.2026, replaces the share of 09.12.2026): the day could be taken until the end of the year. Its value: the highest `salary_daily` among the year's months inside the window (including the month in which the window starts), never a wage of the time-barred part.
 
 ---
 

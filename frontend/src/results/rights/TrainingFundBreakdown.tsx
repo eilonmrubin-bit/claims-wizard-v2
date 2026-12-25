@@ -78,7 +78,7 @@ export const TrainingFundBreakdown: React.FC<TrainingFundBreakdownProps> = ({ tr
     monthsByYear[year].push(m);
   }
 
-  const windowStart = generalWindow?.effective_window_start;
+  const windowStart = generalWindow?.claim_start;
   const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
 
   const yearStatus = (year: number) => screen.years.find(y => y.year === year)?.status ?? 'claimable';

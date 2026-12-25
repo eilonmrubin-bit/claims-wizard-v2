@@ -17,6 +17,7 @@ from datetime import date
 
 from app.export.layout import is_youth_shift, shift_month
 from app.export import claim_layer8 as L8
+from app.export.wage_supplements import present
 from app.export.legal_text import claim_text, has_claim_text, legal_text, name
 from app.utils.pension_eligibility import DAY_ONE_INDUSTRIES
 
@@ -241,10 +242,34 @@ class FrameworkSections:
         for right in ("daily_meals", "annual_grant", "meal_money", "family_allowance"):
             if c.claimed(right) and _by_industry(right, ind):
                 out.append(claim_text(_by_industry(right, ind)))
+        out.append(self._fw_supplements(ind))
         # 11. minimum wage
         if c.claimed("salary_completion"):
             out.append(self._fw_min_wage(ind, start, end))
         return [t for t in out if t]
+
+    def _fw_supplements(self, ind: str) -> str:
+        """The seniority bonus and the family allowance are part of the wage that other rights are
+        counted by (seniority-bonus/SKILL.md §In the base of other rights)."""
+        c = self.c
+        names = present([r for r in c.s.get("period_month_records") or [] if c.mfrac(r["month"]) > 0])
+        rights = []
+        if c.claimed("overtime"):
+            rights.append("overtime")
+        if c.claimed("severance"):
+            by_order = (c.rr.get("severance") or {}).get("path") == "contributions"
+            rights.append("contributions" if by_order else "severance")
+        if c.claimed("pension") and ind != "cleaning":  # the cleaning order's own sentence names it
+            rights.append("pension")
+        if not names or not rights:
+            return ""
+        texts = [claim_text(f"seniority_bonus.in_wage.{r}") for r in rights]
+        many = len(names) > 1
+        return claim_text(
+            "seniority_bonus.in_wage",
+            supplements=" ו".join({"תוספת ותק": "תוספת הוותק", "תוספת משפחה": "תוספת המשפחה"}[n] for n in names),
+            to_them="להן" if many else "לה", are_part="הן חלק" if many else "היא חלק",
+            rights=f"{', '.join(texts[:-1])} ו{texts[-1]}" if texts[1:] else texts[0])
 
     def _fw_severance_alternative(self) -> bool:
         sv = self.c.rr.get("severance") or {}

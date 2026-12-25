@@ -4,6 +4,7 @@ Calculates recreation pay entitlement per employment year.
 See docs/skills/recreation/SKILL.md for complete documentation.
 """
 
+from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -27,6 +28,20 @@ class EmploymentYear:
     end: date
     is_partial: bool
     whole_months: int  # Number of whole months (for partial year)
+    completes_waiting: bool = False  # the entitlement arises only when this year is completed
+
+
+def payment_due(year: EmploymentYear, payment_months: tuple[int, int], ends_employment: bool) -> date:
+    """The last day the year's recreation was to be paid on (SKILL §Payment Date): the end of the
+    order's payment season (June-September) that began inside the year. A waiting year: not before it is
+    completed. The end of the employment, when it came first or when no season began in the year."""
+    first, last = payment_months
+    seasons = [date(y, last, monthrange(y, last)[1]) for y in range(year.start.year, year.end.year + 1)
+               if year.start <= date(y, first, 1) <= year.end]
+    due = seasons[-1] if seasons else year.end
+    if year.completes_waiting:
+        due = max(due, year.end)
+    return min(due, year.end) if ends_employment else due
 
 
 def _add_years(d: date, years: int) -> date:
@@ -177,6 +192,7 @@ def _years_by_continuous_employment(
                     end=real(actual_end),
                     is_partial=is_partial,
                     whole_months=whole,
+                    completes_waiting=waiting_period and y == 1,
                 ))
                 rows.append(base_row + y)
                 y += 1
@@ -396,6 +412,8 @@ def compute_recreation(
     seniority_basis: str = "industry",
     waive_last_waiting: bool = False,
     temp_months: int = 0,
+    payment_months: tuple[int, int] = (6, 9),
+    paid_monthly: Callable[[date, date], bool] | None = None,
 ) -> RecreationResult:
     """Compute recreation pay entitlement.
 
@@ -414,6 +432,8 @@ def compute_recreation(
             after 11+ months, the §3 presumption; per-case toggle, SKILL §Dismissal Near a Year)
         temp_months: agriculture/gardening §32(ד): the first N months are temporary work (paid
             as a share of the wage by the pipeline), recreation days start after them
+        payment_months: the order's payment season, first and last month
+        paid_monthly: whether a year (start, end) was paid with every wage (cleaning, hourly)
 
     Returns:
         RecreationResult with all calculation details
@@ -448,6 +468,8 @@ def compute_recreation(
 
     # Get all effective dates for segments computation
     all_effective_dates = get_all_effective_dates(industry) if get_all_effective_dates else []
+
+    last_days = {max(p.end for p in group) for group in split_continuous(employment_periods)}
 
     # Step 3-8: Calculate for each employment year
     grand_total_days = Decimal("0")
@@ -512,6 +534,8 @@ def compute_recreation(
             entitled_days=entitled_days,
             segments=segments,
             entitled_value=entitled_value,
+            payment_due=None if paid_monthly and paid_monthly(emp_year.start, emp_year.end)
+            else payment_due(emp_year, payment_months, emp_year.end in last_days),
         )
         result.years.append(year_data)
 

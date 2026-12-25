@@ -591,3 +591,22 @@ class TestBreakLongerThanSixMonths:
         r = self._run([(date(2019, 1, 1), date(2020, 12, 31)), (date(2021, 9, 1), date(2022, 8, 31))],
                       industry="construction", basis="industry")
         assert [y.seniority_years for y in r.years] == [1, 2, 3]
+
+
+# =============================================================================
+# Payment date (SKILL §Payment Date, user decision 25.12.2026): it decides the limitation
+# =============================================================================
+
+@pytest.mark.parametrize("start,end,waiting,ends,months,due", [
+    ("2019-01-01", "2019-12-31", False, False, (6, 9), "2019-09-30"),  # a calendar year: its summer
+    ("2010-09-01", "2011-08-31", False, False, (6, 9), "2011-09-30"),  # the year of the national ruling
+    ("2018-03-01", "2019-02-28", False, False, (6, 9), "2018-09-30"),  # the summer inside the year
+    ("2018-03-01", "2019-02-28", True, False, (6, 9), "2019-02-28"),   # the waiting year: once completed
+    ("2019-01-01", "2019-07-31", False, True, (6, 9), "2019-07-31"),   # the work ended before the season did
+    ("2019-10-01", "2020-03-31", False, True, (6, 9), "2020-03-31"),   # no summer in the last year
+    ("2019-01-01", "2019-12-31", False, False, (8, 8), "2019-08-31"),  # halls: August
+])
+def test_payment_due(start, end, waiting, ends, months, due):
+    from app.modules.recreation import EmploymentYear, payment_due
+    y = EmploymentYear(1, date.fromisoformat(start), date.fromisoformat(end), False, 12, completes_waiting=waiting)
+    assert payment_due(y, months, ends) == date.fromisoformat(due)

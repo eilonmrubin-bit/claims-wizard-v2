@@ -44,6 +44,8 @@ from app.export.excel_appendix import mtsh_reports
 from app.export import claim_gross_ref
 from app.export import claim_wording as W, claim_wording_causes as WC, claim_wording_facts as WF
 from app.export import claim_delay
+from app.export.section_14 import deduction_label
+from app.export.wage_supplements import wage_parts
 from app.export import claim_facts_style, claim_ot_wage, claim_travel, claim_xrefs
 from app.export.claim_grammar import apply_gender
 from app.export.claim_highlight import _add_highlight, highlight_placeholders  # noqa: F401
@@ -765,8 +767,8 @@ class Ctx:
 
     def win_start(self, type_id: str = "general") -> date | None:
         for w in (self.s.get("limitation_results") or {}).get("windows") or []:
-            if w.get("type_id") == type_id:
-                return d(w.get("effective_window_start"))
+            if w.get("type_id") == type_id:  # what is paid by the month: its first month, whole
+                return d(w.get("claim_start") or w.get("effective_window_start"))
         return None
 
     def deposited(self, rid: str) -> float:
@@ -1720,7 +1722,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
         elif p is not None:
             for rr in runs(p)[1:]:
                 _parent_of(p, rr).remove(rr)
-            runs(p)[0].find(q("t")).text = WC.determining_wage(money(last_salary))
+            runs(p)[0].find(q("t")).text = WC.determining_wage(money(last_salary), wage_parts(sv.get("last_salary_info") or {}))
             self.doc.insert_after(p, self.wage_cut_items(p))
         p = self.para_in(body, "משכך, זכאי התובע לפיצויי פיטורין")
         if p is not None:
@@ -1763,8 +1765,9 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
                 short = self.short_period_lines(rp, sv, False)
                 section_14 = path == "section_14_holds" and L8.fact(rp, "section_14") > 0.005
                 if section_14:
-                    # the required contributions as the module counts them: base + the additions
-                    lines.append(self.calc_line(f"בניכוי ההפרשות הנדרשות לפיצויים (סעיף 14): {money(L8.fact(rp, 'section_14'))} ₪"))
+                    # what the deposits replace, as the module counts it (user, 25.12.2026)
+                    label = deduction_label(sv, L8.fact(rp, "section_14_rate"))
+                    lines.append(self.calc_line(f"{label}: {money(L8.fact(rp, 'section_14'))} ₪"))
             ref = self.appendix_ref("severance") or "כמפורט בנספח החישובים"
             if path == "contributions":
                 self.doc.insert_before(p, self.base_block(L8.month_rows(rp, "contributions_base"),
@@ -2354,9 +2357,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
                 rows.append([str(y["year"]) if k == 0 else "", x.get("name") or "",
                              fmt_date(g) if g else "", self.DAY_NAMES.get(x.get("day_of_week") or "", "")])
             if y.get("election_day_entitled"):
-                share = float(y.get("_ef") or 1)
-                rows.append(["" if hs else str(y["year"]),
-                             "יום בחירה" + ("" if share >= 1 - 1e-9 else f" (חלק יחסי: {share:.2f})"), "", ""])
+                rows.append(["" if hs else str(y["year"]), "יום בחירה", "", ""])
         if not rows:
             return None
         # inside the text's margins, every row on one line (user, 21.12.2026); centred under the
@@ -2423,7 +2424,7 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
             dates = {str(ln.get("start"))[:10] for ln in L8.lines(rp, f"dates:{yy}")}
             ef = L8.fact(rp, f"election_share:{yy}")
             per_year.append({**y, "holidays": [x for x in y.get("holidays") or [] if str(x.get("gregorian_date"))[:10] in dates],
-                             "election_day_entitled": ef > 0, "_ef": ef, "_lines": g.get("lines") or [],
+                             "election_day_entitled": ef > 0, "_lines": g.get("lines") or [],
                              "_total": float(g.get("total") or 0)})
         considered, fell_count = int(L8.fact(rp, "considered")), int(L8.fact(rp, "fell"))
         elections = int(L8.fact(rp, "election_years"))

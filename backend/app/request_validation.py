@@ -282,6 +282,17 @@ def validate_calculate_request(data: dict[str, Any]) -> list[dict[str, Any]]:
                 errors.append(_error("negative_amount", "באחת מהפרשות המעסיק הסכום שלילי.", field=key))
 
     rsi = data.get("right_specific_inputs")
+    severance = rsi.get("severance") if isinstance(rsi, dict) else None
+    rows = severance.get("deposit_periods") if isinstance(severance, dict) else None
+    for index, row in enumerate(rows if isinstance(rows, list) else [], start=1):
+        raw = (row.get("start"), row.get("end")) if isinstance(row, dict) else (None, None)
+        if not any(raw):
+            continue  # an empty row
+        label = f"תקופת הפקדה לפיצויים {index}"
+        start = _parse_date_field(raw[0], label, "תאריך ההתחלה", errors)
+        end = _parse_date_field(raw[1], label, "תאריך הסיום", errors)
+        if start and end and start > end:
+            errors.append(_error("invalid_date", f"בתקופת הפקדה לפיצויים {index} תאריך הסיום קודם לתאריך ההתחלה."))
     vacation = rsi.get("vacation") if isinstance(rsi, dict) else None
     if isinstance(vacation, dict) and vacation.get("deduct_used_days"):
         raw = vacation.get("used_days_total")
