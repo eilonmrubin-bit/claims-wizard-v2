@@ -50,7 +50,7 @@ export default function LodgingDemandFields({ formData, updateNestedField }: Pic
             value={claim.lodging_demand_details ?? ''}
             onChange={(e) => set('lodging_demand_details', e.target.value || undefined)}
             autoSize={{ minRows: 2 }}
-            placeholder="מי דרש, מתי ומה אמר"
+            placeholder={demand === 'employer' ? 'מי דרש, מתי ומה אמר' : 'מדוע לא יכול היה לחזור הביתה'}
           />
         </Field>
       )}

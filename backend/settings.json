@@ -7,7 +7,12 @@
     "threshold_night": 7.0,
     "tier1_max_hours": 2,
     "industry_overrides": {
-      "halls": { "threshold_night": 6 }
+      "halls": { "threshold_night": 6 },
+      "wood": { "threshold_5day": 8 },
+      "wood_large": { "threshold_5day": 8 },
+      "agriculture": { "rest_regular_rate": 1.75, "friday_5day_rate": 1.5 },
+      "gardening": { "rest_regular_rate": 1.75, "friday_5day_rate": 1.5 },
+      "metal_large": { "threshold_5day": 8, "rest_regular_rate": 2 }
     },
     "youth": {
       "weekly_cap": 40,

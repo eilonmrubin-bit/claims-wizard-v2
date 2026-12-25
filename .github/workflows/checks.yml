@@ -1,9 +1,15 @@
 # Runs on every pull request and every push to main: backend tests, frontend type check,
 # lint, unit tests and build. Windows, like the release build, so Windows-only problems show up here
 # (for example file names that differ only in upper/lower case).
+#
+# Only while the repository is public. In a private one the minutes are paid for, so (user, 25.12.2026)
+# GitHub runs the checks only when a release is built (release.yml), and Claude runs all of them before
+# every merge. There the jobs show as "skipped", which does not mean that anything passed.
+# "Run workflow" still runs them by hand.
 name: Checks
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -14,6 +20,7 @@ concurrency:
 
 jobs:
   backend:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +37,7 @@ jobs:
         run: poetry run pytest -q
 
   frontend:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

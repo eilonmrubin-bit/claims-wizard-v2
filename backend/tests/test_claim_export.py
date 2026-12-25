@@ -206,7 +206,7 @@ class TestClaimExport:
         assert home["input"]["lodging_input"] is None
         text = {k: _text(_export(s)) for k, s in (("emp", emp), ("own", own), ("home", home))}
         assert "התובע לן בדירה שסופקה לו על ידי הנתבעת והיה שב לביתו מדי שבוע." in text["emp"]
-        assert "לן התובע בדירה שסופקה לו על ידי הנתבעת לבקשת [הנתבעת ו/או מי מטעמה], 4 לילות בשבוע." in text["emp"]
+        assert "לן התובע בדירה שסופקה לו על ידי הנתבעת על פי דרישת הנתבעת ו/או מי מטעמה, 4 לילות בשבוע." in text["emp"]
         assert "התובע לן בדירה ששכר על חשבונו והיה שב לביתו מדי שבוע." in text["own"]
         assert 'אש"ל:' not in text["own"]
         assert "שב לביתו" not in text["home"] and 'אש"ל' not in text["home"] and "לן התובע" not in text["home"]
@@ -612,23 +612,24 @@ class TestMealAllowance:
             claim_document={"lodging_demand": "employer"}, lodging_input={"periods": periods or [self._period("lp1", "2023-01-01", "2023-06-30", "weekly", 4)]},
         )
         assert float(ssot["rights_results"]["meal_allowance"]["grand_total_value"]) > 0
-        ssot["input"]["claim_document"] = cd
+        ssot["input"]["claim_document"] = {"lodging_demand": "employer", **cd}
         return _np([p for p in _paragraphs(_export(ssot)) if p.strip()]), ssot
 
     def test_lodging_sentence_and_nights(self):
         paras, ssot = self._paras()
         i = paras.index('אש"ל:')
         assert paras[i + 1] == ("במהלך תקופת עבודתו לן התובע [באתר העבודה / בסמוך לאתר העבודה] "
-                                "לבקשת [הנתבעת ו/או מי מטעמה], 4 לילות בשבוע.")
-        assert paras[i + 2] == 'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך 142.80 ₪ לכל לילה שבו לן, וסה"כ:'
+                                "על פי דרישת הנתבעת ו/או מי מטעמה, 4 לילות בשבוע.")
+        assert paras[i + 2] == "[מי דרש מהתובע ללון שם, מתי ובאילו נסיבות]"
+        assert paras[i + 3] == 'בהתאם לצו ההרחבה זכאי התובע לתשלום אש"ל בסך 142.80 ₪ לכל לילה שבו לן, וסה"כ:'
         nights = float(ssot["rights_results"]["meal_allowance"]["grand_total_nights"])
         assert nights == int(nights)  # whole nights (user 09.12.2026)
-        assert paras[i + 3].startswith(f"כ-{int(nights)} לילות * 142.80 ₪ = ")
+        assert paras[i + 4].startswith(f"כ-{int(nights)} לילות * 142.80 ₪ = ")
 
     def test_gender(self):
         paras, _ = self._paras(plaintiff_gender="female", defendant_gender="male")
         text = "\n".join(paras)
-        assert "במהלך תקופת עבודתה לנה התובעת [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבע ו/או מי מטעמו], 4 לילות" in text
+        assert "במהלך תקופת עבודתה לנה התובעת [באתר העבודה / בסמוך לאתר העבודה] על פי דרישת הנתבע ו/או מי מטעמו, 4 לילות" in text
         assert "לכל לילה שבו לנה" in text
 
     def test_receipts_note_only_from_2025(self):
@@ -669,7 +670,7 @@ class TestMealAllowance:
         paras, _ = self._paras([self._period("lp1", "2023-01-01", "2023-02-28", "weekly", 4),
                                 self._period("lp2", "2023-03-01", "2023-06-30", "monthly", 1)])
         i = paras.index('אש"ל:')
-        assert paras[i + 1] == "התובע לן [באתר העבודה / בסמוך לאתר העבודה] לבקשת [הנתבעת ו/או מי מטעמה], כדלהלן:"
+        assert paras[i + 1] == "התובע לן [באתר העבודה / בסמוך לאתר העבודה] על פי דרישת הנתבעת ו/או מי מטעמה, כדלהלן:"
         assert paras[i + 2] == "מיום 01.01.2023 ועד יום 28.02.2023 (סה\"כ: 2 חודשים): 4 לילות בשבוע."
         assert paras[i + 3] == "מיום 01.03.2023 ועד יום 30.06.2023 (סה\"כ: 4 חודשים): לילה אחד בחודש."
 

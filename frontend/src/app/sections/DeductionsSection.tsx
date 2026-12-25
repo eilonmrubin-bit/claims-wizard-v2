@@ -1,4 +1,5 @@
-import { InputNumber, Row, Col } from 'antd';
+import { Fragment } from 'react';
+import { InputNumber, Row, Col, Divider } from 'antd';
 import Field from '../../components/Field';
 import type { EditorSectionProps } from '../types';
 import VacationUsedDays from '../../components/VacationUsedDays';
@@ -31,29 +32,47 @@ const DEDUCTION_FIELDS: { right: string; label: string }[] = [
 ];
 const ALLOWANCE_RIGHTS = ['daily_meals', 'annual_grant', 'meal_money', 'family_allowance'];
 
+/** Resigned or another stop: only the order's contributions are claimed, and they lapse month by month */
+const ORDER_ONLY = ['resigned', 'other_stop'];
+/** The whole employment counts only here: a dismissed worker's severance does not lapse month by month */
+const WHOLE_PERIOD = 'severance';
+
 export default function DeductionsSection({ formData, updateDeduction, updateVacationUsedDays }: DeductionsSectionProps) {
+  const fields = DEDUCTION_FIELDS
+    .filter(f => formData.right_toggles[f.right]?.enabled !== false)
+    .filter(f => f.right !== 'meal_allowance' || formData.industry === 'construction')
+    .filter(f => f.right !== 'seniority_bonus' || SENIORITY_BONUS_INDUSTRIES.includes(formData.industry))
+    .filter(f => !ALLOWANCE_RIGHTS.includes(f.right)
+      || industryAllowances(formData).some(a => a.right === f.right));
+  const groups = [
+    { title: 'סכומים ששולמו בתקופה שלא התיישנה', fields: fields.filter(f => f.right !== WHOLE_PERIOD) },
+    {
+      title: ORDER_ONLY.includes(formData.termination_reason ?? '')
+        ? 'הפקדות לפיצויים בתקופה שלא התיישנה' : 'פיצויים בכל תקופת העבודה',
+      fields: fields.filter(f => f.right === WHOLE_PERIOD),
+    },
+  ].filter(g => g.fields.length > 0);
   return (
     <Row gutter={16} className="wrap-row">
-      {DEDUCTION_FIELDS
-        .filter(f => formData.right_toggles[f.right]?.enabled !== false)
-        .filter(f => f.right !== 'meal_allowance' || formData.industry === 'construction')
-        .filter(f => f.right !== 'seniority_bonus' || SENIORITY_BONUS_INDUSTRIES.includes(formData.industry))
-        .filter(f => !ALLOWANCE_RIGHTS.includes(f.right)
-          || industryAllowances(formData).some(a => a.right === f.right))
-        .map(f => (
-          <Col span={8} key={f.right}>
-            <Field label={f.label}>
-              <InputNumber
-                value={parseFloat(formData.deductions_input[f.right]) || null}
-                onChange={(v) => updateDeduction(f.right, String(v || 0))}
-                min={0}
-                style={{ width: '100%' }}
-                placeholder="סכום בש״ח"
-                addonAfter="₪"
-              />
-            </Field>
-          </Col>
-        ))}
+      {groups.map(g => (
+        <Fragment key={g.title}>
+          <Col span={24}><Divider titlePlacement="start">{g.title}</Divider></Col>
+          {g.fields.map(f => (
+            <Col span={8} key={f.right}>
+              <Field label={f.label}>
+                <InputNumber
+                  value={parseFloat(formData.deductions_input[f.right]) || null}
+                  onChange={(v) => updateDeduction(f.right, String(v || 0))}
+                  min={0}
+                  style={{ width: '100%' }}
+                  placeholder="סכום בש״ח"
+                  addonAfter="₪"
+                />
+              </Field>
+            </Col>
+          ))}
+        </Fragment>
+      ))}
       {formData.right_toggles.vacation?.enabled !== false && (
         <Col span={24}>
           <VacationUsedDays
