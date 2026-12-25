@@ -64,12 +64,13 @@ def test_sleeping_on_site_prices_each_kind_of_day(pattern, nights):
 
 @pytest.mark.parametrize("filing", ["2026-12-01", "2029-01-17"])
 def test_claim_with_two_travel_rates(filing):
-    """The claim check adds up every line, also with a month cut by the limitation."""
+    """The claim check adds up every line, also when the claim period starts inside a month."""
     paras = _paras(build_claim_docx_checked(_on_site("36", filing=filing))[0])
     assert any("בסך 18.00 ₪ ליום יציאה לביתו או חזרה לאתר, ו-22.60 ₪ ליום שבו נסע מביתו לעבודה וחזר." in p
                for p in paras)
     assert any(" ימי נסיעה * 18.00 ₪ + " in p for p in paras)
-    assert any("ימי נסיעה, ובסה\"כ" in p for p in paras) == (filing != "2026-12-01")
+    # the month the claim period starts in is whole: no line at the month's average (user, 25.12.2026)
+    assert not any("ימי נסיעה, ובסה\"כ" in p for p in paras)
 
 
 def test_pipeline_uses_the_cost_and_reports_what_is_missing():
