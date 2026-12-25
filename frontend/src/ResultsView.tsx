@@ -68,6 +68,7 @@ interface ResultsViewProps {
       meal_allowance?: MealAllowanceResult;
       seniority_bonus?: SeniorityBonusResult;
       annual_grant?: IndustryAllowanceResult;
+      daily_meals?: IndustryAllowanceResult;
       meal_money?: IndustryAllowanceResult;
       family_allowance?: IndustryAllowanceResult;
     };
@@ -254,7 +255,8 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
         </div>
       )),
     // ז5. Meal Allowance Breakdown
-    meal_allowance: (rights_results?.meal_allowance?.entitled && (
+    meal_allowance: (rights_results?.meal_allowance && (rights_results.meal_allowance.entitled
+      || rights_results.meal_allowance.not_entitled_reason === 'demand_not_shown') && (
         <div id="right-meal_allowance" data-nav-label="אש״ל" className="right-section" style={{ marginBottom: 24 }}>
           <MealAllowanceBreakdown
             mealAllowance={rights_results.meal_allowance}
@@ -263,6 +265,10 @@ const ResultsView: React.FC<ResultsViewProps> = ({ ssot, input, caseId, vacation
           />
         </div>
       )),
+    daily_meals: (() => { const a = rights_results?.daily_meals; return a?.entitled ? (
+      <div id="right-daily_meals" data-nav-label={ALLOWANCE_TITLES.daily_meals} className="right-section" style={{ marginBottom: 24 }}>
+        <IndustryAllowanceBreakdown allowance={a} limitation={limitation_results?.per_right?.daily_meals} generalWindow={generalWindow} />
+      </div>) : null; })(),
     // ז6. Seniority bonus by the industry order
     seniority_bonus: (rights_results?.seniority_bonus?.entitled && (
         <div id="right-seniority_bonus" data-nav-label="תוספת ותק" className="right-section" style={{ marginBottom: 24 }}>

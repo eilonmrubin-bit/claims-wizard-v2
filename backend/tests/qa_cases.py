@@ -184,6 +184,7 @@ def _base_case(i, seed=0):
             ls = date.fromisoformat(patterns[0]["start"]); le = date.fromisoformat(patterns[0]["end"])
             case["lodging_input"] = {"periods": [{"id": "lp1", "start": iso(ls), "end": iso(le), "pattern_type": "weekly", "cycle_weeks": r.choice([1, 1, 2]),
                                                    "visit_groups": [{"id": "vg1", "nights_per_visit": r.choice([2, 4]), "count": 1}]}]}
+            case.setdefault("claim_document", {})["lodging_demand"] = r.choice(["employer", "employer", "employer", "no_way_home", "own_choice"])
     if industry == "general" and r.random() < 0.15:
         case["training_fund_tiers"] = [{"seniority_type": "employer", "from_months": 0, "to_months": 36, "employer_rate": 0.025},
                                        {"seniority_type": "employer", "from_months": 36, "to_months": None, "employer_rate": 0.075}]
@@ -272,7 +273,7 @@ def _on_site_case(industry: str, pattern: str, nights: int, cost: str = "80", cy
     """Slept away from home for the whole employment, one return home every week / month / cycle."""
     start, end = "2021-02-01", "2024-05-31"
     c = _period_case(start, end, industry=industry, birth_year=1985, **kw)
-    c["claim_document"] |= {"home_travel_cost": cost} | ({"lodging_place": place} if place else {})
+    c["claim_document"] |= {"home_travel_cost": cost, "lodging_demand": "employer"} | ({"lodging_place": place} if place else {})
     c["lodging_input"] = {"periods": [{"id": "l", "start": start, "end": end, "pattern_type": pattern, "cycle_weeks": cycle,
                                        "visit_groups": [{"id": "g", "nights_per_visit": nights, "count": 1}]}]}
     return c
@@ -392,7 +393,7 @@ def _lodging_break_case(pattern: str, back: str, nights: int, cycle: int, name: 
     return {**_period_case("2021-01-01", "2023-12-31", industry="construction", name=name),
             "employment_periods": [{"id": "ep0", "start": "2021-01-01", "end": "2022-03-07"},
                                    {"id": "ep1", "start": back, "end": "2023-12-31"}],
-            "claim_document": {"lodging_place": "sites"},
+            "claim_document": {"lodging_place": "sites", "lodging_demand": "employer"},
             "lodging_input": {"periods": [{"id": "l", "start": "2021-01-01", "end": "2023-12-31",
                                            "pattern_type": pattern, "cycle_weeks": cycle,
                                            "visit_groups": [{"id": "v", "nights_per_visit": nights, "count": 1}]}]}}
@@ -458,7 +459,7 @@ REGRESSION_CASES: list[dict] = [
     {**_period_case("2021-02-10", "2024-05-20", birth_year=1985, industry="construction", name="far site, cost between the caps"),
      "travel_daily_fare": "30", "travel_distance_km": 45},
     {**_period_case("2015-02-10", "2024-05-20", birth_year=1985, industry="construction", name="sleeping on site, cheap trip home"),
-     "claim_document": {"lodging_place": "sites", "home_travel_cost": "36"},
+     "claim_document": {"lodging_place": "sites", "lodging_demand": "employer", "home_travel_cost": "36"},
      "lodging_input": {"periods": [{"id": "l", "start": "2022-03-10", "end": "2023-06-30", "pattern_type": "weekly",
                                     "cycle_weeks": 1, "visit_groups": [{"id": "g", "nights_per_visit": 3, "count": 1}]}]},
      "travel_daily_fare": "15"},
@@ -495,7 +496,7 @@ REGRESSION_CASES: list[dict] = [
     # 22.12.2026: monthly lodging that ends or starts in the middle of a week
     *({**_period_case("2024-01-01", "2024-04-30", industry="construction", wage=60, wage_type="hourly",
                       name=f"monthly lodging {start} to {end}"),
-       "claim_document": {"lodging_place": "sites"},
+       "claim_document": {"lodging_place": "sites", "lodging_demand": "employer"},
        "lodging_input": {"periods": [{"id": "l", "start": start, "end": end, "pattern_type": "monthly",
                                       "cycle_weeks": 1, "visit_groups": [{"id": "v", "nights_per_visit": 4, "count": 4}]}]}}
       for start, end in (("2024-01-01", "2024-01-30"), ("2024-02-01", "2024-02-29"), ("2024-01-01", "2024-03-31"))),
@@ -635,7 +636,7 @@ REGRESSION_CASES: list[dict] = [
      "work_patterns": [_night_case("2023-01-01", "2024-01-31")["work_patterns"][0],
                        {**_period_case("2024-02-01", "2024-06-30")["work_patterns"][0], "id": "wp1"}]},
     {**_night_case("2024-01-01", "2024-04-30", industry="construction", name="last night of a month, monthly lodging"),
-     "claim_document": {"lodging_place": "sites"},
+     "claim_document": {"lodging_place": "sites", "lodging_demand": "employer"},
      "lodging_input": {"periods": [{"id": "l", "start": "2024-01-01", "end": "2024-04-30", "pattern_type": "monthly",
                                     "cycle_weeks": 1, "visit_groups": [{"id": "v", "nights_per_visit": 4, "count": 4}]}]}},
     _night_case("2017-01-01", "2024-01-31", name="last night of a month, limitation"),
@@ -778,6 +779,14 @@ REGRESSION_CASES: list[dict] = [
     *[_period_case("2022-01-01", end, wage=wage, wage_type=kind, name=f"prior notice, {kind} until {end}")
       for kind, wage in (("hourly", 45), ("daily", 400), ("per_shift", 400), ("monthly", 9000))
       for end in ("2022-08-31", "2023-05-31", "2024-06-30", "2025-03-31")],
+    # 25.12.2026: with no cause left between "פיצויי פיטורים שלא כדין" and the causes the program adds
+    # after the template's, dropping the first deleted the added ones: the claim summed the travel
+    # and had no cause for it. Neighbours: every added cause, by a short employment or by the toggles
+    *({**_long_day_case("2023-01-01", "2023-01-25", termination_reason="other_stop", name=f"only added causes, {name}", **kw),
+       "worked_on_holidays": True}
+      for name, kw in (("travel", {}), ("below the minimum wage", {"wage": 25, "wage_type": "hourly"}),
+                       ("construction", {"industry": "construction", "wage": 25, "wage_type": "hourly"}),
+                       ("metal", {"industry": "metal", "wage": 9000}))),
     # 25.12.2026: the severance's determining wage was the average of 12 months when the wage changed in the
     # last year. It is the last wage for the whole employment; before a reduction, the wage on its eve.
     # Neighbours: every wage type, net pay, a mid-month and a last-month rise, two reductions, a reduction
@@ -841,6 +850,27 @@ REGRESSION_CASES: list[dict] = [
        "salary_tiers": [{"id": "st0", "start": "2021-06-01", "end": "2024-08-31", "amount": "450", "type": "daily",
                          "net_or_gross": "gross", "is_global": True}],
        "deductions_input": {"overtime": 3000}} for gender in ("male", "female")),
+    # 25.12.2026: renovation worker (his own grades, אש"ל per work day) and who demanded the lodging.
+    # Neighbours: every grade, both orders, meals not stated, a foreman, limitation, each lodging basis
+    *(_period_case(start, end, industry="construction", wage=wage, wage_type=t, birth_year=1985, gender=gender,
+                   is_renovation_worker=True, employer_meal_days=meals, is_construction_foreman=foreman,
+                   seniority_input={"method": "prior_plus_pattern", "prior_months": prior},
+                   name=f"renovation, {prior} months before, {wage} {t}, meals {meals}, foreman {foreman}, from {start}")
+      for start, end, wage, t, gender, meals, foreman, prior in (
+          ("2021-02-01", "2025-10-31", 25, "hourly", "male", 0, False, 0),
+          ("2021-02-10", "2025-10-20", 250, "daily", "female", None, False, 70),
+          ("2016-01-01", "2022-05-31", 5000, "monthly", "male", 3, False, 100),
+          ("2023-01-01", "2025-06-30", 300, "daily", "male", 5, True, 130))),
+    *({**(c := _on_site_case("construction", "weekly", 3, gender=gender, is_renovation_worker=reno, travel_distance_km=km,
+                             name=f"lodging demand {demand}, transport {ride}, {km} km, anyway {anyway}, renovation {reno}")),
+       "claim_document": {**c["claim_document"], "lodging_demand": demand, "employer_transport": ride, "lodging_claim_anyway": anyway,
+                          "lodging_demand_details": "מנהל העבודה אמר שאין הסעה הביתה" if gender == "male" else None},
+       "work_patterns": [{**c["work_patterns"][0], "default_shifts": [tr("07:00", "17:30")]}]}
+      for demand, ride, km, anyway, reno, gender in (
+          ("employer", None, None, False, False, "female"), ("employer", None, 60, False, True, "male"),
+          ("no_way_home", False, 60, False, False, "male"), (None, False, 60, False, True, "female"),
+          (None, True, 60, False, True, "male"), ("no_way_home", None, 60, True, False, "female"),
+          ("own_choice", False, 60, True, False, "male"))),
     # 25.12.2026: rates and thresholds of the industry orders (overtime SKILL §Industry Overrides). A Friday
     # every fourth week, worked holidays; every wage type, a woman, a minor. Neighbours: the general industry
     *(_friday_case(ind, kind, amount, **kw) for ind in ("agriculture", "gardening", "wood", "wood_large", "metal_large", "general")

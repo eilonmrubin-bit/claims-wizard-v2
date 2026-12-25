@@ -69,6 +69,9 @@ def _deliver_export(content: bytes, media_type: str, payload: Any, headers: dict
                 saved = None
             if saved is not None:
                 path, status = saved
+                inp = (payload.get("ssot") or {}).get("input")
+                if isinstance(inp, dict):
+                    winpaths.note_made_from(path, input_key(inp))
                 return JSONResponse(
                     {"opened": True, "path": str(path), "file_name": path.name, "status": status},
                     headers=headers,

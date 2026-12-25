@@ -93,6 +93,7 @@ FACETS: dict[str, dict] = {
         "metal, over 20": lambda c: (c.update(industry="metal"),
                                      c["right_specific_inputs"].update(industry={"employer_size": "large"})),
         "construction foreman": _set(industry="construction", is_construction_foreman=True),
+        "renovation worker": _set(industry="construction", is_renovation_worker=True, employer_meal_days=2),
         "cleaning supervisor": _set(industry="cleaning", is_cleaning_supervisor=True)},
     "dates": {name: _periods(*p) for name, p in {
         "one day": [("2024-03-05", "2024-03-05")],
@@ -258,7 +259,7 @@ FACETS: dict[str, dict] = {
 }
 
 PAID_RIGHTS = ("overtime", "holidays", "vacation", "severance", "pension", "recreation", "training_fund", "travel",
-               "salary_completion", "meal_allowance", "seniority_bonus")
+               "salary_completion", "meal_allowance", "daily_meals", "seniority_bonus")
 
 
 # ----------------------------------------------------------------------------- a whole case
@@ -340,6 +341,7 @@ def _finish(c: dict) -> dict:
             c["lodging_input"] = {"periods": [{"id": "l", "start": a, "end": b, "pattern_type": lodging["pattern_type"],
                                                "cycle_weeks": lodging["cycle_weeks"],
                                                "visit_groups": [{"id": "g", "nights_per_visit": nights, "count": lodging["count"]}]}]}
+            c["claim_document"].setdefault("lodging_demand", "employer")
         if lodging.get("cost"):
             c["claim_document"]["home_travel_cost"] = lodging["cost"]
     if c["personal_details"]["birth_year"] > D(start).year - 14:  # the form refuses a worker not born yet; under 14 is no edge

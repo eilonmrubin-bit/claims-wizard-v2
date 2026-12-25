@@ -305,6 +305,7 @@ export const EXAMPLE_CONSTRUCTION_LODGING_WEEKLY = {
   right_toggles: { meal_allowance: { enabled: true }, travel: { enabled: true } },
   deductions_input: { overtime: "0", holidays: "0", severance: "0", meal_allowance: "0" },
   travel_distance_km: 0,
+  claim_document: { lodging_place: "sites", lodging_demand: "employer" },
   lodging_input: {
     periods: [
       {
@@ -365,6 +366,7 @@ export const EXAMPLE_CONSTRUCTION_LODGING_CYCLIC = {
   right_toggles: { meal_allowance: { enabled: true }, travel: { enabled: true } },
   deductions_input: { overtime: "0", holidays: "0", severance: "0", meal_allowance: "0" },
   travel_distance_km: 0,
+  claim_document: { lodging_place: "sites", lodging_demand: "employer" },
   lodging_input: {
     periods: [
       {

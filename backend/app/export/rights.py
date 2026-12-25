@@ -775,7 +775,8 @@ def sheet_seniority_bonus(wb, ctx: Ctx) -> RightSheet | None:
     return rs
 
 
-ALLOWANCE_SHEETS = {"annual_grant": "מענק שנתי", "meal_money": "דמי כלכלה", "family_allowance": "תוספת משפחה"}
+ALLOWANCE_SHEETS = {"annual_grant": "מענק שנתי", "meal_money": "דמי כלכלה", "family_allowance": "תוספת משפחה",
+                    "daily_meals": 'אש"ל ליום עבודה'}
 
 
 def _sheet_allowance(wb, ctx: Ctx, rid: str) -> RightSheet | None:
@@ -788,6 +789,8 @@ def _sheet_allowance(wb, ctx: Ctx, rid: str) -> RightSheet | None:
     method = {"annual_grant": ["לכל חודש: ימי העבודה × הסכום ליום עבודה.",
                                "עובד בשכר חודשי: מחצית השכר החודשי לשנה = השכר × היקף המשרה ÷ 24 לכל חודש."],
               "meal_money": ["לכל חודש: ימי העבודה × הסכום ליום עבודה."],
+              "daily_meals": ["לכל חודש: ימי העבודה שבהם לא סופקה ארוחה × הסכום ליום עבודה.",
+                              "יום עבודה שנתבע עבורו אש\"ל לינה אינו נספר."],
               "family_allowance": ["לכל חודש: ימי העבודה × הסכום ליום, או בשכר חודשי: הסכום לחודש × היקף המשרה."]}[rid]
     rs.header(method + ["הסכומים לפי צו ההרחבה, ללא הצמדה."], ctx.lim_line("general"))
     basis_he = {"work_days": "ימי עבודה", "monthly_wage": "שכר × היקף (₪)", "job_scope": "היקף משרה"}
@@ -809,18 +812,6 @@ def _sheet_allowance(wb, ctx: Ctx, rid: str) -> RightSheet | None:
     rs.check = (rid, full, claim)
     rs.finish()
     return rs
-
-
-def sheet_annual_grant(wb, ctx: Ctx) -> RightSheet | None:
-    return _sheet_allowance(wb, ctx, "annual_grant")
-
-
-def sheet_meal_money(wb, ctx: Ctx) -> RightSheet | None:
-    return _sheet_allowance(wb, ctx, "meal_money")
-
-
-def sheet_family_allowance(wb, ctx: Ctx) -> RightSheet | None:
-    return _sheet_allowance(wb, ctx, "family_allowance")
 
 
 def sheet_training_fund(wb, ctx: Ctx) -> RightSheet | None:
@@ -858,9 +849,10 @@ BUILDERS = {
     "travel": sheet_travel, "training_fund": sheet_training_fund,
     "salary_completion": sheet_salary_completion, "meal_allowance": sheet_meal,
     "seniority_bonus": sheet_seniority_bonus,
-    "annual_grant": sheet_annual_grant,
-    "meal_money": sheet_meal_money,
-    "family_allowance": sheet_family_allowance,
+    "annual_grant": partial(_sheet_allowance, rid="annual_grant"),
+    "meal_money": partial(_sheet_allowance, rid="meal_money"),
+    "family_allowance": partial(_sheet_allowance, rid="family_allowance"),
+    "daily_meals": partial(_sheet_allowance, rid="daily_meals"),
 }
 
 

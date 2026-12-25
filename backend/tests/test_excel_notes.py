@@ -70,8 +70,10 @@ def test_every_used_key_exists():
         topic = "salary" if rid == "salary_completion" else rid
         known = {x["key"] for ind in industries for x in topic_rules(topic, ind)}
         # not cited in the sheet: a minor's hour and day are explained at the end of the salary sheet
+        # lodging: who demanded it is argued in the claim (demand, way_home)
         # severance: a wage that rose or was reduced is explained with its source next to the figure
-        assert known - named <= {"youth_month", "youth_day", "last_wage", "wage_cut"}, rid
+        assert known - named <= {"youth_month", "youth_day", "last_wage", "wage_cut",
+                                 "demand", "way_home"}, rid
 
 
 @pytest.mark.parametrize("key", ["overtime.rest_ot", "overtime.youth", "recreation.near_year", "vacation.five_day",
@@ -160,3 +162,21 @@ def test_the_regular_day_ruling_appears_once():
     c = _period_case("2023-03-01", "2024-08-20", wage=50, wage_type="hourly")
     c["work_patterns"][0]["default_shifts"] = [{"start_time": "08:00:00", "end_time": "18:00:00"}]
     assert _sheets(c)["שעות נוספות"].count("4771-02-23") == 1
+
+
+def test_a_renovation_worker_is_cited_by_his_own_chapter():
+    c = _period_case("2021-02-01", "2025-10-31", industry="construction", wage=25, wage_type="hourly", birth_year=1985,
+                     is_renovation_worker=True, employer_meal_days=0)
+    sheets = _sheets(c)
+    assert "60–62" in _source(sheets["השלמת שכר"])
+    meals = _source(sheets['אש"ל ליום עבודה'])
+    assert "65" in meals and "47(ד)" not in meals
+
+
+@pytest.mark.parametrize("demand", ["employer", "no_way_home"])
+def test_the_dispute_on_who_demanded_the_lodging_is_not_in_the_excel(demand):
+    c = _on_site_case("construction", "weekly", 3, travel_distance_km=60)
+    c["claim_document"] |= {"lodging_demand": demand, "employer_transport": False}
+    c["work_patterns"][0]["default_shifts"] = [{"start_time": "07:00:00", "end_time": "17:30:00"}]
+    text = _sheets(c)["אשל"]
+    assert "הערת אגב" not in text and "על העובד להראות" not in text

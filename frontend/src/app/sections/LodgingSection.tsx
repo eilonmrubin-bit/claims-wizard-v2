@@ -13,6 +13,7 @@ import { dateRangeError, endBeforeStartError } from '../formValidation';
 import { countText } from '../../results/format';
 import type { LodgingPatternType, VisitGroup } from '../../types';
 import TravelCostFields from './TravelCostFields';
+import LodgingDemandFields from './LodgingDemandFields';
 import { HelpLabel } from '../../components/Help';
 import { fieldHelp } from '../../helpTexts';
 import { LODGING_PLACE_OPTIONS, effectiveLodgingPlace } from '../lodgingPlace';
@@ -115,6 +116,9 @@ export default function LodgingSection({
             <div role="alert" style={{ fontSize: 14, color: 'var(--c-danger)', marginBottom: 12 }}>
               בלי תקופות לינה, דמי הנסיעות מחושבים לכל יום עבודה. יש להזין את תקופות הלינה.
             </div>
+          )}
+          {construction && place !== 'own_apartment' && (
+            <LodgingDemandFields formData={formData} updateNestedField={updateNestedField} />
           )}
           <Row justify="space-between" align="middle" style={{ marginBottom: 12 }}>
             <Col>

@@ -465,7 +465,7 @@ def _lodging_ssot(net: bool):
               "visit_groups": [{"id": "vg1", "nights_per_visit": 4, "count": 1}]}
     return _computed_ssot(termination_reason="fired", industry="construction", salary_tiers=tiers,
                           right_toggles={"meal_allowance": {"enabled": True}},
-                          lodging_input={"periods": [period]})
+                          claim_document={"lodging_demand": "employer"}, lodging_input={"periods": [period]})
 
 
 @pytest.mark.parametrize("net,sheet,group", [(False, "מקורות נורמטיביים", "1"), (True, "מקורות לגילום", "3")])

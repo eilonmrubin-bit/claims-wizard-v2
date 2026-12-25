@@ -50,7 +50,9 @@ def _salary_completion(ctx: "Ctx", right: dict) -> set[str]:
         if tuple(r["month"]) not in months or not r.get("minimum_applied"):
             continue
         src = r.get("minimum_source") or "national"
-        if src == "tariff":
+        if src == "tariff" and ctx.inp.get("is_renovation_worker"):
+            used.add("renovation")  # the renovation chapter's own table, not §16
+        elif src == "tariff":
             used.add("tariff_2025" if tuple(r["month"]) >= (2025, 4) else "tariff")
         else:
             used.add("min_wage")
@@ -108,7 +110,12 @@ def _travel(ctx: "Ctx", right: dict) -> set[str]:
         | ({"split"} if right.get("split_days") else set())
 
 
+def _daily_meals(ctx: "Ctx", right: dict) -> set[str]:
+    return {"rate"} | ({"higher"} if ctx.s["rights_results"].get("meal_allowance") else set())
+
+
 def _meal(ctx: "Ctx", right: dict) -> set[str]:
+    # who demanded the lodging is argued in the claim, not in the calculation: not cited here
     late = any(tuple(m["month"]) >= (2025, 4) and _shown(ctx, m["month"]) for m in right.get("monthly_breakdown") or [])
     return {"rate", "takshir"} | ({"receipts"} if late else set())
 
@@ -116,7 +123,7 @@ def _meal(ctx: "Ctx", right: dict) -> set[str]:
 _USED = {
     "overtime": _overtime, "salary_completion": _salary_completion, "holidays": _holidays,
     "severance": _severance, "recreation": _recreation, "pension": _pension, "travel": _travel,
-    "meal_allowance": _meal,
+    "meal_allowance": _meal, "daily_meals": _daily_meals,
 }
 
 
