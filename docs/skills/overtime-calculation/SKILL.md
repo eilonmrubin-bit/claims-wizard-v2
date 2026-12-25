@@ -41,9 +41,11 @@ All calculation logic reads from this config object, never from inline constants
 | `wood_large` | `threshold_5day: 8` | the same | order 1985 (over 20 workers), §10 |
 | `agriculture`, `gardening` | `rest_regular_rate: 1.75` | every hour in the weekly rest or on a holiday: 175% instead of 150% | order 2001, §17(ב) |
 | `agriculture`, `gardening` | `friday_5day_rate: 1.5` | in a five-day workplace, every hour of a Friday worked: 150% | order 2001, §17(ג) |
+| `metal_large` | `threshold_5day: 8` | the regular day is 8 hours, in a five-day week too | order 1973, §7(א) (approved 25.12.2026) |
+| `metal_large` | `rest_regular_rate: 2` | every hour in the weekly rest or on a holiday: 200% instead of 150% | order 1973, §8(ד): an addition of 100% (approved 25.12.2026) |
 
-- **Wood:** the threshold only. The full day a daily wage is divided by, and an hourly wage is multiplied by (salary-conversion), stays the law's 8.4 in a five-day week; so does the full day a global daily wage pays for (stage 8). The order writes the 8-hour day beside a week of 47 hours in six days; the shorter 6 and 7-hour eves it pays as 8 are not calculated.
-- **Rest rate:** only tier 0 changes (175%, claim 75%). Tier 1 stays 175% and tier 2 stays 200%: the order's 175% is of a regular day, and is not added to the overtime premium.
+- **Wood and metal over 20 workers, the 8-hour day:** the threshold only. The full day a daily wage is divided by, and an hourly wage is multiplied by (salary-conversion), stays the law's 8.4 in a five-day week; so does the full day a global daily wage pays for (stage 8). The wood order writes the 8-hour day beside a week of 47 hours in six days; the shorter 6 and 7-hour eves it pays as 8 are not calculated.
+- **Rest rate:** only tier 0 changes (175%, claim 75%). Tier 1 stays 175% and tier 2 stays 200%: the order's 175% is of a regular day, and is not added to the overtime premium. Where the order's rate is above tier 1 (metal over 20 workers: 200%), the tier 1 hours inside the rest window move to tier 2 (200%) in stage 7.5, so an overtime hour is never below a regular one; nothing is added on top of 200%.
 - **Friday (stage 7.5, `stage7_5_order_friday.py`):** a five-day workplace is an effective period in which, in more than half of the weeks worked, the worker worked exactly five days, none of them a Friday. There every Friday shift is marked `order_friday`: its regular hours outside the rest window are priced at 150% (claim 50%), and its tier 1 hours outside the rest window move to tier 2 (150%). Hours inside the rest window keep the rest rates. The weekly 42-hour count does not change. Not when Friday is the rest day.
 - A minor: the order's rates apply as for an adult.
 

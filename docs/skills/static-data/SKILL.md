@@ -460,7 +460,8 @@ backend/settings.json
       "wood": { "threshold_5day": 8 },
       "wood_large": { "threshold_5day": 8 },
       "agriculture": { "rest_regular_rate": 1.75, "friday_5day_rate": 1.5 },
-      "gardening": { "rest_regular_rate": 1.75, "friday_5day_rate": 1.5 }
+      "gardening": { "rest_regular_rate": 1.75, "friday_5day_rate": 1.5 },
+      "metal_large": { "threshold_5day": 8, "rest_regular_rate": 2 }
     },
     "youth": { "weekly_cap": 40, "threshold_5day": 8, "threshold_6day": 8, "threshold_eve_rest": 7, "threshold_night": 8 }
   },

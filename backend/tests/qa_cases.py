@@ -840,7 +840,7 @@ REGRESSION_CASES: list[dict] = [
        "deductions_input": {"overtime": 3000}} for gender in ("male", "female")),
     # 25.12.2026: rates and thresholds of the industry orders (overtime SKILL §Industry Overrides). A Friday
     # every fourth week, worked holidays; every wage type, a woman, a minor. Neighbours: the general industry
-    *(_friday_case(ind, kind, amount, **kw) for ind in ("agriculture", "gardening", "wood", "wood_large", "general")
+    *(_friday_case(ind, kind, amount, **kw) for ind in ("agriculture", "gardening", "wood", "wood_large", "metal_large", "general")
       for kind, amount, kw in (("hourly", 45, {}), ("monthly", 9000, {"gender": "female"}), ("daily", 420, {"is_global": True}))),
     _friday_case("agriculture", "hourly", 45, birth_year=2004, label=", under 18"),
     _friday_case("agriculture", "hourly", 45, days=(0, 1, 2, 3, 6), friday=(0, 1, 2, 3, 6), label=", Saturdays worked"),

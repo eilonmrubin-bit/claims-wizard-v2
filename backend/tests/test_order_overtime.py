@@ -1,5 +1,5 @@
 """Overtime rates and thresholds an industry order sets above the law (overtime SKILL §Industry
-Overrides): wood 1985 §5 / §10 (a day of 8 hours), agriculture and gardening 2001 §17(ב) (175% in the
+Overrides): wood 1985 §5 / §10 (a day of 8 hours), metal over 20 workers 1973 §7(א) and §8(ד) (8 hours, 200%), agriculture and gardening 2001 §17(ב) (175% in the
 weekly rest and on a holiday) and §17(ג) (150% on a Friday of a five-day workplace).
 Expected values derived by hand from those sections, for an hourly wage of 50.
 """
@@ -17,7 +17,7 @@ from tests.test_golden_rules import run
 
 PERIOD = dict(start=date(2024, 5, 19), end=date(2024, 6, 8), filing=date(2025, 6, 1))
 SUNDAY = date(2024, 5, 19)
-WOOD, AGRI = ("wood", "wood_large"), ("agriculture", "gardening")
+WOOD, AGRI = ("wood", "wood_large", "metal_large"), ("agriculture", "gardening")
 
 
 def _weeks(weeks: list[list[float]], industry: str, rest: RestDay = RestDay.SATURDAY, start: int = 7, birthday=None):
@@ -62,7 +62,7 @@ def test_wood_daily_wage_is_divided_as_before(industry):
         assert x.salary_hourly == y.salary_hourly == 50 and x.daily_pay_covers_hours == y.daily_pay_covers_hours == D("8.4")
 
 
-@pytest.mark.parametrize("industry, rate", [*((i, D("1.75")) for i in AGRI), ("general", D("1.5")), ("wood", D("1.5"))])
+@pytest.mark.parametrize("industry, rate", [*((i, D("1.75")) for i in AGRI), ("metal_large", D(2)), ("general", D("1.5")), ("wood", D("1.5"))])
 def test_rest_day_rate(industry, rate):
     # Saturday 7:00-15:00, a week of 32 hours: eight regular hours in the rest window
     shift, claim = _day(_weeks([[8, 8, 8, 0, 0, 0, 8]], industry), 0, 6)
@@ -82,6 +82,15 @@ def test_holiday_is_paid_like_the_rest_day(industry):
     kw = dict(start=date(2024, 6, 2), end=date(2024, 6, 22), filing=date(2025, 6, 1), holiday_work=True, shift=("08:00", "16:24"))
     by_day = {s.assigned_day: s.claim_amount for s in run(industry=industry, **kw).shifts}
     assert by_day[date(2024, 6, 12)] == D("8.4") * 50 * D("0.75")
+
+
+def test_every_hour_of_the_metal_rest_day_is_at_200():
+    # 11 hours on Saturday: no overtime hour is paid less than a regular one, and nothing is added to 200%
+    shift, claim = _day(_weeks([[8, 8, 8, 0, 0, 0, 11]], "metal_large"), 0, 6)
+    assert claim == 11 * 50
+    assert (shift.rest_window_regular_hours, shift.rest_window_ot_tier1_hours, shift.rest_window_ot_tier2_hours) == (8, 0, 3)
+    small, small_claim = _day(_weeks([[8, 8, 8, 0, 0, 0, 11]], "metal"), 0, 6)
+    assert small_claim == 50 * (D("8.4") * D("0.5") + 2 * D("0.75") + D("0.6")), "the 2004 order has no such section"
 
 
 FIVE = [8, 8, 8, 8, 8]
@@ -124,7 +133,7 @@ def test_friday_as_the_rest_day():
 def test_under_18_the_order_still_applies(industry):
     child = date(2008, 1, 1)
     shift, claim = _day(_weeks([[8, 8, 0, 0, 0, 0, 8]], industry, birthday=child), 0, 6)
-    assert shift.threshold <= 8 and claim == 8 * 50 * (D("0.75") if industry in AGRI else D("0.5"))
+    assert shift.threshold <= 8 and claim == 8 * 50 * {"metal_large": 1, "wood": D("0.5"), "wood_large": D("0.5")}.get(industry, D("0.75"))
 
 
 def test_the_claim_names_the_order_only_where_it_adds():
@@ -138,10 +147,11 @@ def test_the_claim_names_the_order_only_where_it_adds():
 
 
 def test_the_wording_of_the_excel_follows_the_settings():
-    from app.export.overtime_orders import EIGHT_HOUR_DAY, REST_AT_175
+    from app.export.overtime_orders import EIGHT_HOUR_DAY, REST_AT_175, REST_AT_200
     from app.utils.static_data import get_static_data
     orders = get_static_data().settings.ot_industry_overrides
     assert {i for i, o in orders.items() if o.get("threshold_5day") == 8} == EIGHT_HOUR_DAY
     assert {i for i, o in orders.items() if o.get("rest_regular_rate") == D("1.75")} == REST_AT_175
+    assert {i for i, o in orders.items() if o.get("rest_regular_rate") == 2} == REST_AT_200
     assert all("threshold_5day" not in o or i in EIGHT_HOUR_DAY for i, o in orders.items())
-    assert all("rest_regular_rate" not in o or i in REST_AT_175 for i, o in orders.items())
+    assert all("rest_regular_rate" not in o or i in REST_AT_175 | REST_AT_200 for i, o in orders.items())

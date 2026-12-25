@@ -37,7 +37,7 @@ class OTConfig:
     night_min_hours: Decimal = Decimal("2")  # Minimum hours in band to qualify
 
     # Rates an industry order raises above the law (SKILL §Industry Overrides)
-    rest_regular_rate: Decimal = Decimal("1.5")  # regular hours in the rest window (agriculture: 1.75)
+    rest_regular_rate: Decimal = Decimal("1.5")  # regular hours in the rest window (agriculture: 1.75, metal over 20 workers: 2)
     # A Friday worked in a five-day workplace: every hour outside the rest window (agriculture: 1.5)
     friday_5day_rate: Decimal | None = None
 

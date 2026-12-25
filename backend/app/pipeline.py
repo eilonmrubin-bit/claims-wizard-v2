@@ -140,7 +140,7 @@ def _ot_config_from_settings(industry: str | None = None, birthday: date | None 
 
     An industry order can change a threshold (ot_config.industry_overrides,
     overtime/SKILL.md §Industry Overrides): halls night shift = 6 hours (halls order §16, §22),
-    wood day = 8 hours, agriculture and gardening rest day = 175% and Friday = 150%. No industry:
+    wood and metal (over 20 workers) day = 8 hours, metal rest day = 200%, agriculture and gardening rest day = 175% and Friday = 150%. No industry:
     the law's own values, which is what the daily wage conversion uses in every industry.
     """
     settings = get_static_data().settings

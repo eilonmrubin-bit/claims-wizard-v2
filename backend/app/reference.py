@@ -70,7 +70,8 @@ def holiday_dates(from_year: int, to_year: int) -> list[dict[str, Any]]:
 def _overtime_orders(orders: dict[str, dict[str, Any]]) -> list[dict[str, str]]:
     """What the industry orders change in overtime (settings ot_config.industry_overrides)."""
     rows = []
-    for names, ind in (("אולמות וגני אירועים", "halls"), ("עץ", "wood"), ("חקלאות וגננות", "agriculture")):
+    for names, ind in (("אולמות וגני אירועים", "halls"), ("עץ", "wood"), ("חקלאות וגננות", "agriculture"),
+                       ("מתכת (מעל 20 עובדים)", "metal_large")):
         v = orders.get(ind, {})
         if "threshold_night" in v:
             rows.append(_row(f"{_num(v['threshold_night'])} שעות", f"{names}: הסף היומי במשמרת לילה.", "הגדרות"))

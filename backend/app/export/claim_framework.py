@@ -170,7 +170,7 @@ class FrameworkSections:
                 by_law = "overtime.rest" if adult or not youth else "overtime.rest_youth"
                 out.append(claim_text(_by_industry("overtime.rest", ind) or by_law,
                                       holiday=holiday, rest_overtime=claim_text(
-                                          "overtime.rest_overtime", holiday=holiday) if rest_ot else ""))
+                                          _by_industry("overtime.rest_overtime", ind) or "overtime.rest_overtime", holiday=holiday) if rest_ot else ""))
             friday = _by_industry("overtime.friday", ind)  # agriculture and gardening, §17(ג)
             if friday and self._fw_order_friday():
                 out.append(claim_text(friday))
