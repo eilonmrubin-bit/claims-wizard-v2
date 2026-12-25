@@ -140,7 +140,7 @@ threshold = 200 if the year is Jan 1 – Dec 31 inside the employment relationsh
 partial_fraction = 1 if actual_work_days_in_year_Y ≥ threshold else actual_work_days_in_year_Y / threshold
 entitled_days = floor(weighted_base_days × partial_fraction)     // "חלק של יום חופשה לא יובא במנין"
 ```
-A full calendar year with fewer than 200 work days (e.g. 3 days a week) is now proportional too. `actual_work_days` = pattern work days in the year (a holiday that removed a pattern day counts). The results show "X ימי עבודה (מלוא החופשה מ-Y ימים)", Y = the year's threshold.
+A full calendar year with fewer than 200 work days (e.g. 3 days a week) is now proportional too, and a calendar year wholly inside a break (0 work days) gives 0 days. `actual_work_days` = pattern work days in the year (a holiday that removed a pattern day counts). The results show "X ימי עבודה (מלוא החופשה מ-Y ימים)", Y = the year's threshold.
 
 **§Five-Day Week** (user decision 22.12.2026, after Nevo: ע"ע (ארצי) 44382-04-13 מנצור §21(ו), obiter): 200 and 240 were set for a six-day week. In a week of exactly five work days they are reduced by a sixth: 166⅔ and 200. A week of four days or fewer keeps 200 / 240 (the rulings differ; user: "רק ל-5 ימים"), and so does a six-day week.
 ```

@@ -6,14 +6,15 @@ from functools import partial
 from openpyxl.styles import Alignment
 from openpyxl.utils import get_column_letter
 
+from . import claim_layer8 as L8, section_14
 from .claim_periods import REST_NAME as REST_DAY_NAME
 from .layout import (
     OT_CLAIM_PARAM, OT_GLOBAL_LINE, OT_YOUTH_LINE, is_youth_shift, ot_column_label, ot_full_hour,
-    INDUSTRY,
-    A_NUM, A_RIGHT, F_BODY, FMT_DATE, FMT_INT, FMT_MONEY, FMT_MONTH, FMT_NUM2, FMT_FRAC, FMT_PCT, FMT_PCT0,
+    INDUSTRY, A_NUM, A_RIGHT, F_BODY, FMT_DATE, FMT_INT, FMT_MONEY, FMT_MONTH, FMT_NUM2, FMT_FRAC, FMT_PCT, FMT_PCT0,
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
     month_bounds, order_name, shift_month,
 )
+from .wage_supplements import supplement_lines
 from .overtime_orders import regular_day, rest_lines
 from .ot_method_notes import overtime_method_notes
 from .rights_ceiling import ceiling_method, insured_wage
@@ -92,7 +93,7 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
             "שעות בערב מנוחה או ערב חג) הן שעות נוספות: השעתיים "
             "הראשונות בשיעור 125% והשעות שאחריהן בשיעור 150%. שעות רגילות שמעבר ל-42 שעות בשבוע נוספות "
             "לשעות הנוספות לפי סדר ביצוען."]),
-        *rest_lines(industry, shown),
+        *rest_lines(industry, shown), *supplement_lines(ctx, "overtime"),
         'השיעור הנתבע (שורת "שיעור נתבע" שמעל הטבלה): כששכר הבסיס שולם, נתבע ההפרש בלבד (25%, 50%, 75%, '
         "100%); כששכר הבסיס לא שולם, נתבע השיעור המלא.",
         "סכום כל חודש = השכר השעתי × (השעות בכל עמודה × השיעור הנתבע שלה), וסך הטבלה הוא הסכום הנתבע "
@@ -186,7 +187,7 @@ def sheet_holidays(wb, ctx: Ctx) -> RightSheet | None:
         rate = float(temp[0][1]["rate"])
         method.append(f"בששת החודשים הראשונים, כעובד זמני, נתבעים {rate * 100:g}% מהשכר החודשי במקום דמי חגים "
                       f"({rule_source('holidays', 'temp', ctx.inp.get('industry'))}).")
-    rs.header(method, ctx.lim_line("general"), stated=("temp",))
+    rs.header(method, ctx.lim_line("general", "holidays"), stated=("temp",))
     # The weekday column only when holidays are listed (a temporary worker's months have none)
     win0 = ctx.win_start("general")
     dow_col = [Col("dow", "יום", 9)] if any(
@@ -269,7 +270,7 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
                       + (", ומהחודש השביעי נתבעים דמי הבראה." if rc["years"] else "."))
     if rc.get("near_year_presumption"):
         method.append(excel_note("recreation", "near_year"))
-    rs.header(method + ([rec_note] if rec_note else []), ctx.lim_line("general"))
+    rs.header(method + ([rec_note] if rec_note else []), ctx.lim_line("general", "recreation"))
     if not rc["years"]:
         return _recreation_temp_only(rs, ctx, rc, temp)
     # "שנת ותק" only when it differs from the work year (industry seniority, a reset)
@@ -422,6 +423,7 @@ def sheet_pension(wb, ctx: Ctx) -> RightSheet | None:
         value_cols.append(ELIGIBLE_COL)
     if any(eligible(it) < 1 for it in claimed):
         method += eligible_from_lines(p, show_elig)
+    method.extend(supplement_lines(ctx, "pension"))
     if has_adds:
         method.append("ניקיון (סעיף 9 לצו ההרחבה): בנוסף, לכל חודש 7.5% מדמי ההבראה, 7.5% מהתשלום בעד שעות "
                       "נוספות ועבודה ביום המנוחה ו-5% מדמי הנסיעה, ו-7.5% מתוספת הוותק (הסכומים החודשיים בעמודות).")
@@ -505,10 +507,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
                   f"{ls.get('last_salary', 0):,.2f} ₪ (השכר האחרון).",
                   *determining_wage_lines(ls),
                   "חודשים רצופים זהים מוצגים בשורה אחת; בחודש חלקי היקף המשרה משקף את ימי ההעסקה."]
-        if path == "section_14_falls":
-            method.append("סעיף 14 אינו חל (ההפקדות בפועל נמוכות מהנדרש), ולכן הפיצויים נתבעים במלואם.")
-        elif path == "section_14_holds":
-            method.append("סעיף 14 חל: נתבע ההפרש בין הפיצויים המלאים לבין ההפרשות שהמעסיק היה חייב להפקיד.")
+        method.extend(section_14.method_lines(sv))
     if sv.get("short_period_contributions"):
         method.append(f"בין תקופות העבודה הייתה הפסקה של יותר משישה חודשים. בגין תקופה שלא הושלמה בה שנת עבודה "
                       f"אין זכאות לפיצויים על פי חוק, ונתבעות הפרשות לפיצויים לפי {order}: שכר החודש × היקף המשרה × "
@@ -526,7 +525,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
     if any(it["_elig"] < 1 for it in claimed):
         method += eligible_from_lines(sv if sv.get("waiting_end") else ctx.s["rights_results"].get("pension") or {},
                                       show_elig)
-    method += ceiling_method(claimed, ctx)
+    method += [*supplement_lines(ctx, "severance"), *ceiling_method(claimed, ctx)]
     value_cols = [Col("salary", salary_label, 12, FMT_MONEY), Col("scope", "היקף משרה", 10, FMT_PCT)]
     if show_w:
         value_cols.append(Col("w", "חלק החודש בתקופה זו", 10, FMT_PCT))
@@ -566,8 +565,8 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
         else:
             full += short["grand_total"]  # wholly time-barred: part of the full sum, not written here
     if path == "section_14_holds":
-        extra.append(("בניכוי ההפרשות שהמעסיק היה חייב להפקיד (סעיף 14)", -req_b["grand_total"],
-                      -req_b["grand_total"]))
+        covered = -sv["section_14_covered"]
+        extra.append((section_14.deduction_label(sv, L8.fact(L8.right(ctx.s, "severance"), "section_14_rate")), covered, covered))
     base_full = rs.tcell("amount")
     base_claim = rs.tcell("claim") if lim_type != "none" else base_full
     full_ref, claim_ref = base_full, base_claim

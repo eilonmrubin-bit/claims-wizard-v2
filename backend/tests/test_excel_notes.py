@@ -64,6 +64,8 @@ class TestJoinSources:
 def test_every_used_key_exists():
     """A key renamed in LEGAL_TEXT.md would silently drop its source from the sheet."""
     text = Path(rules_used.__file__).read_text(encoding="utf-8")
+    # stated in the method with their source, next to what they explain (section_14.py, wage_supplements.py, _due_note)
+    stated = {"s14", "supplements", "due", "due_monthly"}
     named = set(re.findall(r'"(\w+)"', text))
     industries = {i for t in legal_text().topics.values() for i in t["byIndustry"]} | {"general"}
     for rid in _USED:
@@ -73,7 +75,7 @@ def test_every_used_key_exists():
         # lodging: who demanded it is argued in the claim (demand, way_home)
         # severance: a wage that rose or was reduced is explained with its source next to the figure
         assert known - named <= {"youth_month", "youth_day", "last_wage", "wage_cut",
-                                 "demand", "way_home"}, rid
+                                 "demand", "way_home", *stated}, rid
 
 
 @pytest.mark.parametrize("key", ["overtime.rest_ot", "overtime.youth", "recreation.near_year", "vacation.five_day",

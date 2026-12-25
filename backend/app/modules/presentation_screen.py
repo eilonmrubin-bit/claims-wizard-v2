@@ -92,6 +92,12 @@ def month_fractions(lim: LimitationResults) -> dict[tuple[int, int], Decimal]:
 
 def _general_start(lim: LimitationResults) -> date | None:
     w = next((w for w in lim.windows if w.type_id == "general"), None)
+    return (w.claim_start or w.effective_window_start) if w else None
+
+
+def _dated_start(lim: LimitationResults) -> date | None:
+    """The claim period's first day for what has its own date (a holiday)."""
+    w = next((w for w in lim.windows if w.type_id == "general"), None)
     return w.effective_window_start if w else None
 
 
@@ -187,7 +193,7 @@ def yearly_screens(rr: RightsResults, lim: LimitationResults) -> dict[str, Right
                                     claimed=y.claimable_value if y.claimable_value is not None else y.entitled_value))
         out["recreation"] = RightScreen(years=years, expired_total=sum((y.total for y in years
                                                                        if y.status == "excluded"), ZERO))
-    hol = rr.holidays
+    hol, ws = rr.holidays, _dated_start(lim)
     if hol is not None and hol.per_year:
         years = []
         for y in hol.per_year:

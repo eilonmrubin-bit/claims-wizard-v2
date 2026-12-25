@@ -45,7 +45,8 @@ def sheet_vacation(wb, ctx: Ctx) -> RightSheet | None:
 
     def cut(y: dict) -> bool:
         """A proportional share of the year's days: a part of a day is dropped (vacation SKILL, step 6)."""
-        return bool(y.get("is_partial")) and float(y.get("partial_fraction") or 1) < 1
+        part = y.get("partial_fraction")
+        return bool(y.get("is_partial")) and part is not None and float(part) < 1
     method = ["לכל שנה: ימי החופשה לשנה מלאה (בטבלה משמאל) × חלק השנה היחסי = ימי זכאות; "
               "ימי זכאות × השכר היומי במועד סיום העבודה.",
               "ימי החופשה לשנה מלאה נקבעים לפי הוותק וסוג שבוע העבודה (5/6 ימים). הוותק נספר לפי "

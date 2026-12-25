@@ -541,7 +541,7 @@ def compute_vacation(
             if age_55_date and all(st[0] != age_55_date for st in starts):
                 active = max((st for st in starts if st[0] <= age_55_date), key=lambda st: st[0])
                 starts = sorted(starts + [(age_55_date, active[1], active[2])], key=lambda st: st[0])
-            share = partial_fraction if partial_fraction else Decimal("1")
+            share = partial_fraction if partial_fraction is not None else Decimal("1")
             rows = []
             for i, (p_start, sen, emp_sen) in enumerate(starts):
                 p_end = _add_days(starts[i + 1][0], -1) if i + 1 < len(starts) else year_end
@@ -564,7 +564,7 @@ def compute_vacation(
 
         # Compute entitled days; a proportional share drops the part of a day (§3(ב)(2), (ג)(2):
         # "חלק של יום חופשה לא יובא במנין")
-        entitled_days = weighted_base_days * (partial_fraction if partial_fraction else Decimal("1"))
+        entitled_days = weighted_base_days * (partial_fraction if partial_fraction is not None else Decimal("1"))
         if partial_fraction is not None and partial_fraction < 1:
             entitled_days = whole_days(entitled_days)
 

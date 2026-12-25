@@ -1,4 +1,4 @@
-/** Helpers of the "הדפס עם הנספחים" window (PrintClaimButton). */
+/** Helpers of the "הדפס כתב תביעה" window (PrintClaimButton). */
 
 export interface Exhibit {
   letter: string;
@@ -6,6 +6,10 @@ export interface Exhibit {
   /** A sheet of the calculation appendix; otherwise a document attached in the window */
   from_appendix: boolean;
 }
+
+/** The exhibits whose mark was left on, in the order of printing. */
+export const includedExhibits = (exhibits: Exhibit[], excluded: string[]): Exhibit[] =>
+  exhibits.filter((e) => !excluded.includes(e.letter));
 
 /** The exhibits that will not be printed: a document, and no file attached. */
 export const missingExhibits = (exhibits: Exhibit[], files: Record<string, File[]>): string[] =>
@@ -19,10 +23,11 @@ async function base64(file: File): Promise<string> {
   return btoa(text);
 }
 
-/** The attached files as the server takes them: letter → [{ name, data (base64) }]. */
-export async function readFiles(files: Record<string, File[]>) {
+/** The attached files as the server takes them: letter → [{ name, data (base64) }]; only of the exhibits to print. */
+export async function readFiles(files: Record<string, File[]>, included: Exhibit[]) {
   const out: Record<string, { name: string; data: string }[]> = {};
-  for (const [letter, list] of Object.entries(files)) {
+  for (const { letter } of included) {
+    const list = files[letter] ?? [];
     if (list.length) out[letter] = await Promise.all(list.map(async (f) => ({ name: f.name, data: await base64(f) })));
   }
   return out;

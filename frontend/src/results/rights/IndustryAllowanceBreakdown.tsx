@@ -26,7 +26,7 @@ interface Props {
 
 export const IndustryAllowanceBreakdown: React.FC<Props> = ({ allowance, limitation, generalWindow }) => {
   const screen = useRightScreen(allowance.right_id);
-  const windowStart = generalWindow?.effective_window_start;
+  const windowStart = generalWindow?.claim_start;
   const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
   const title = ALLOWANCE_TITLES[allowance.right_id] ?? allowance.right_id;
 

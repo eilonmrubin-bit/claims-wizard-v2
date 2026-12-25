@@ -150,8 +150,9 @@ GROSS_HOURLY_LEAD = fixed(
 
 
 # ---------------------------------------------------------------- severance, pension, training fund
-def determining_wage(amount: str) -> str:
-    return say(f"שכרו הקובע של התובע עמד על {amount} ₪.", f"שכרי הקובע עמד על {amount} ₪.")
+def determining_wage(amount: str, parts: str = "") -> str:
+    """parts: what the wage holds, when the order's supplements are part of it (wage_supplements.py)."""
+    return say(f"שכרו הקובע של התובע עמד על {amount} ₪{parts}.", f"שכרי הקובע עמד על {amount} ₪{parts}.")
 
 
 def worked_uninsured(years: str, months: str, what: str, in_part: bool) -> str:

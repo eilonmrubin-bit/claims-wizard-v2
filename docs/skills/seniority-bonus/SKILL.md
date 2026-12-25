@@ -10,7 +10,7 @@ description: Seniority bonus (תוספת ותק) by an industry's extension orde
 - **Metal** (order 2004, Y.P. 5332, ch. ה' ג'; user decision 11.12.2026 by case law): 0.5% × completed years at the employer (cap 30) of the wage **actually paid** (`percent`). No national ruling; regional סע"ש (חי') 10590-10-18 דיאב (30.4.2022) applied it this way.
 - **Garages** (order 1995, Y.P. 4364; user decision 11.12.2026): per ע"ע 11521-02-22 עיסה סדר (national, 27.8.2023): the bonus is 1% per completed year (from the 2nd year, cap 30) of the order's **tariff** wage (ch. 8, 1.9.1993 table; grade 1 = 1,485 ₪, no indexation mechanism), and the worker is owed it only where the personal wage does not cover (minimum wage + bonus). Unit `tariff_gap`.
 - **Agriculture / gardening** (order 2001, Y.P. 4965, appendix B; user decision 11.12.2026): 17.50 ₪ per month for every completed year from the 2nd year, years 2–14 (cap 13 years), nominal, × job scope (סע"ש (נצ') 33820-09-18 סאמר חליל; סע"ש (ב"ש) 42974-09-20).
-- The bonus is a separate claimed right. Cleaning: 7.5% pension on it (§9(b)(1), user decision 11.12.2026, pension/SKILL.md). It is not added to the base of any other right.
+- The bonus is a separate claimed right. Cleaning: 7.5% pension on it (§9(b)(1), user decision 11.12.2026, pension/SKILL.md). It is part of the regular wage of overtime, severance and pension (§In the base of other rights), and of no other right.
 
 ## Configuration — settings.json `seniority_bonus_config.industries.<industry>`
 | key | meaning |
@@ -34,7 +34,7 @@ The frontend lists the industries with a bonus in `frontend/src/app/seniorityBon
 - No rounding until display.
 
 ## SSOT
-`rights_results.seniority_bonus: SeniorityBonusResult {entitled, industry, unit, monthly_breakdown[SeniorityBonusMonthDetail{month, effective_period_id, completed_years, counted_years, rate, base, offset (tariff_gap only), claim_amount}], grand_total}`.
+`rights_results.seniority_bonus: SeniorityBonusResult {entitled, industry, unit, monthly_breakdown[SeniorityBonusMonthDetail{month, effective_period_id, completed_years, counted_years, rate, base, offset (tariff_gap only), full_month_value, claim_amount}], grand_total}`.
 
 ## Limitation, deductions, toggle
 - General limitation, filtered by month (`right_limitation_mapping.seniority_bonus = "general"`).
@@ -47,3 +47,20 @@ The frontend lists the industries with a bonus in `frontend/src/app/seniorityBon
 
 ## Edge cases
 1. First year (completed 0) → nothing. 2. Break > 6 months → employer seniority restarts (basis employer). 3. Month with no hours (hour unit) → 0. 4. Industry without config → not entitled. 5. tariff_gap: personal wage ≥ minimum + bonus → nothing claimed; wage at or below the minimum → full bonus.
+
+## In the base of other rights (user decision 25.12.2026)
+
+The order's seniority bonus and family allowance are wage components, not only separate claims. The **regular wage** of a period-month = `salary_monthly` + `seniority_supplement` + `family_supplement`, the supplements at their full-time monthly value.
+
+| Right | Base | Source |
+|---|---|---|
+| Overtime | `salary_hourly + supplements ÷ salary_month_hours` | hours of work and rest law §18: the regular wage includes every supplement the employer pays |
+| Severance (last wage and the order's contributions) | regular monthly wage; the reduction test (regulation 8) compares the salary alone | severance regulations, reg. 1(a) |
+| Pension | regular monthly wage | general pension order §6(ב), "השכר ורכיביו כמשמעם בחוק ובתקנות פיצויי פיטורים"; agriculture 2001 §§2, 43; metal 2004 ch. ה' ג(2); garages 1995 ch. 17; ע"ע 249/09 פיסנקו, para 35 |
+| Pension in cleaning | the salary, and the 7.5% on the claimed bonus (order §9(b)(1)); never both | cleaning order 2014 |
+
+- Due means due by the order, whether the employer paid it or not, and also when the claim of the bonus itself is switched off.
+- `full_month_value` of the bonus: `hour` = rate × 182; `month_fixed` = amount × counted; `percent` = salary × amount × counted; `tariff_gap` = max(0, tariff × amount × counted − (salary − minimum wage)). A wage that already covers the garages bonus adds nothing.
+- Family allowance: the monthly amount; for a daily worker, the daily amount × 182 ÷ 8.4 days.
+- Vacation, holidays, training fund and prior notice: unchanged. No decision was made on them, do not add the supplements there.
+- The pipeline computes the bonus and the supplements before overtime is priced (stage 8). Code: `modules/wage_supplements.py`, `utils/regular_wage.py`. Wording: `export/wage_supplements.py` (one framework sentence; the parts of the determining wage in the severance section; the monthly values in the Excel explanations).

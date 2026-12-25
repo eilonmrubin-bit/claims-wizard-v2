@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from ..ssot import Duration, PartialMonth, RightLimitationResult
 from ..utils.whole_days import whole_days
-from .limitation import compute_duration, filter_monthly_results
+from .limitation import compute_duration, filter_monthly_results, wage_claim_start
 
 
 @dataclass(frozen=True)
@@ -17,6 +17,11 @@ class Scope:
     employment_start: date | None
     employment_end: date | None
     employed_ranges: list[tuple[date, date]]
+
+    @property
+    def wage_start(self) -> date:
+        """The first day claimed of the rights paid by the month."""
+        return wage_claim_start(self.window_start)
 
     def durations(self, window_start: date | None = None) -> tuple[Duration, Duration | None]:
         """A right's claimable and excluded durations (general window unless another is given)."""
@@ -82,16 +87,17 @@ def sum_by_month(rows, value: str) -> dict[tuple[int, int], Decimal]:
 
 def filter_monthly_right(scope: Scope, full_amount: Decimal, rows, value: str = "claim_amount",
                          units: str | None = None, excluded_by_month: bool = False) -> RightLimitationResult:
-    """General limitation, month by month; a boundary month is split proportionally
-    (limitation/SKILL.md §Filtering Results). units = the rows' field of whole days / nights.
+    """General limitation, month by month, by the date the month was due: the month at the window's
+    start is claimed whole; a month cut by the filing date, by its days (limitation/SKILL.md
+    §Filtering Results). units = the rows' field of whole days / nights.
     excluded_by_month: the excluded amount is the sum of the months', not full - claimable."""
     claimable, excluded, details = filter_monthly_results(
-        sum_by_month(rows, value), scope.window_start, scope.filing_date, employed_ranges=scope.employed_ranges,
+        sum_by_month(rows, value), scope.wage_start, scope.filing_date, employed_ranges=scope.employed_ranges,
     )
     claimed_units = None
     if units:
         claimable, claimed_units = _whole_units(details, sum_by_month(rows, units))
-    claimable_dur, excluded_dur = scope.durations()
+    claimable_dur, excluded_dur = scope.durations(scope.wage_start)
     return RightLimitationResult(
         limitation_type_id="general",
         full_amount=full_amount,

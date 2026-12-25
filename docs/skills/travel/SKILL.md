@@ -93,7 +93,7 @@ The order refunds the actual cost up to the daily cap; the plaintiff proves he n
 - Inputs, all industries: `travel_daily_fare` (₪ per work day, home to work and back) and `travel_route` (the legs and the cost of each, free text). For a worker who slept at the work sites: `claim_document.home_travel_cost` (home and back).
 - rate(d) = min(cost, cap(d)). No cost: cap(d). Wood ≤20 / agriculture / gardening: §Actual Fare instead (max, unchanged).
 - Slept on site (§3.1 of meal-allowance: "sites" or not stated, with lodging periods): a departure / return day is one way, cost = home_travel_cost ÷ 2; a day travelled from home is both ways, cost = travel_daily_fare, else home_travel_cost. With only travel_daily_fare: the one way is its half. `monthly_breakdown.trip_rate` / `commute_rate` = what each kind of day was worth in the month (null = no such days).
-- The claim when the two rates differ: "בסך A ₪ ליום יציאה לביתו או חזרה לאתר, ו-B ₪ ליום שבו נסע מביתו לעבודה וחזר", and each period's line "N ימי נסיעה * A ₪ + M ימים שנסע מביתו * B ₪ = ...". A month cut by the limitation is claimed at its average, on a line of its own without a product. Excel shows the month's rate as "משתנה".
+- The claim when the two rates differ: "בסך A ₪ ליום יציאה לביתו או חזרה לאתר, ו-B ₪ ליום שבו נסע מביתו לעבודה וחזר", and each period's line "N ימי נסיעה * A ₪ + M ימים שנסע מביתו * B ₪ = ...". A month cut by the filing date (the boundary month of the limitation is whole) is claimed at its average, on a line of its own without a product. Excel shows the month's rate as "משתנה".
 - `TravelData.missing_details`: list of "lodging_periods" | "route" | "daily_cost" | "home_cost", what the calculation needed and did not get → yellow warning in the results. "lodging_periods" = "היכן לן העובד" is "באתרי הנתבעת" and no lodging periods were entered, so every work day was counted (also a red line in the form). `TravelData.cost_below_cap`: some day was priced by the cost → the Excel method line says so.
 - Halls split day: the cost is of one trip home and back; the day is doubled (§Split Day).
 - Claim and affidavit (only when travel is claimed): the slept-at-home sentence carries ", בעלות יומית של X ₪" and then "מסלול הנסיעה: ...". A missing value is a yellow placeholder. In an apartment: "התובע נסע מדי יום ממקום לינתו לעבודה וחזרה, בעלות יומית של X ₪, על חשבונו." The route's own figures are the lawyer's words and are not checked.
@@ -211,6 +211,10 @@ for each lodging period:
         day_travel = assign_block_travel_days(block_dates, period)
 ```
 
+A break in the employment ends the block, also in the middle of a week (user decision 25.12.2026, "להתחיל מחזור
+חדש"): the worker went home for the break, so the work dates before it are a block of their own (Edge Case 7), and
+after it a new cycle starts from its first week. The same rule as in monthly lodging (Step 5b). Code: `layout_weekly_blocks`.
+
 ### Step 5b — Placing travel days on dates (no fractions)
 
 User decision 09.12.2026: a travel day is always a whole day on an actual
@@ -223,7 +227,12 @@ lodging are ordinary commute days, each on its own date.
 or the employment covers only a part of a calendar month, the month's formula is not used. The period's work dates of that month are laid out like a weekly block
 (visits in order from the first date): only the departures and returns that fall inside them are travel
 days, and dates after the last visit are commutes. Every other work date of the month is one ordinary
-commute day. No 2 × visits floor, and no visits that the period did not reach. A month that both cover wholly keeps the formula. Code: `split_monthly_lodging` in `modules/travel.py`.
+commute day. No 2 × visits floor, and no visits that the period did not reach.
+A break in the employment inside the month (user decision 25.12.2026, "לספור את שתי הנסיעות"): the worker went home
+for the break and came back after it, so the work dates before the break and after it are laid out separately, each
+from its own first date. A break = a day outside the employment before the later of two work dates; the day after a period, on which its last
+night shift is counted, belongs to the part before the break. The result is the same whether
+the lodging was entered in one piece across the break or in two parts. A month that both cover wholly keeps the formula. Code: `split_monthly_lodging` in `modules/travel.py`.
 
 ```python
 def assign_block_travel_days(block_dates, period) -> dict[date, int]:
@@ -441,6 +450,11 @@ def compute_travel(
    1 week remains), process that single week as its own block. Formula still applies normally.
 8. **Monthly lodging that starts or ends mid-month:** only the trips made (Step 5b). Example: construction, 5 nights × 4 a month, lodging
    6.3–19.3: two departures and two returns = 4 travel days, and the other work days of March are commutes.
+
+---
+
+9. **A break in the middle of a month of monthly lodging:** the trip home for the break and the trip back are both
+   counted (Step 5b). Example: 15 nights × 1 a month, off 8.3–19.3: 1.3–7.3 is one visit and 20.3–31.3 another = 4 travel days in March.
 
 ---
 

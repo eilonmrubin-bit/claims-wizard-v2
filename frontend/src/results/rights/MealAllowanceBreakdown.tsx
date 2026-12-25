@@ -34,7 +34,7 @@ function demandMissing(m: MealAllowanceResult): string {
 
 export const MealAllowanceBreakdown: React.FC<MealAllowanceBreakdownProps> = ({ mealAllowance, limitation, generalWindow }) => {
   const screen = useRightScreen('meal_allowance');
-  const windowStart = generalWindow?.effective_window_start;
+  const windowStart = generalWindow?.claim_start;
   const monthStatus = (month: [number, number]) => monthClaimStatus(month, windowStart);
 
   const monthColumns = [

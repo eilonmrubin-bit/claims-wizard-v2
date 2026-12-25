@@ -84,8 +84,8 @@ def _severance(ctx: "Ctx", right: dict) -> set[str]:
     used = {"law"}
     if (right.get("termination_reason") or ctx.inp.get("termination_reason")) == "resigned_as_fired":
         used.add("as_fired")
-    if path in ("section_14_holds", "section_14_falls"):
-        used |= {"s14", "required"} if path == "section_14_holds" else {"s14"}
+    if path == "section_14_holds":
+        used.add("required")  # the rule of section 14 itself is stated in the method (section_14.py)
     if right.get("short_period_contributions"):
         used |= {"required", "short"}
     return used
@@ -102,7 +102,7 @@ def _recreation(ctx: "Ctx", right: dict) -> set[str]:
 def _pension(ctx: "Ctx", right: dict) -> set[str]:
     adds = ("recreation_addition", "ot_addition", "travel_addition", "seniority_bonus_addition")
     paid = any(float(m.get(k) or 0) > 0 for m in right.get("months") or [] if _shown(ctx, m["month"]) for k in adds)
-    return {"rate"} | ({"additions"} if paid else set())
+    return {"rate"} | ({"supplements"} if paid and ctx.inp.get("industry") == "cleaning" else set())
 
 
 def _travel(ctx: "Ctx", right: dict) -> set[str]:

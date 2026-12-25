@@ -63,6 +63,11 @@ class PeriodMonthRecord:
     salary_hourly: Decimal = Decimal("0")
     salary_daily: Decimal = Decimal("0")
     salary_monthly: Decimal = Decimal("0")
+    # The order's seniority bonus and family allowance due in the month, as a full-time monthly
+    # value: part of the regular wage of overtime, severance and pension (seniority-bonus SKILL
+    # §In the base of other rights, user decision 25.12.2026). Not inside salary_monthly.
+    seniority_supplement: Decimal = Decimal("0")
+    family_supplement: Decimal = Decimal("0")
     # Daily / per-shift GLOBAL wage (any pattern kind): the legal full day it pays for
     # (8.4 / 8 by the pattern; stage 8 uses each week's own type). Hours beyond it in a
     # day were unpaid → claimed in full in overtime (user decisions 09.12 + 20.12.2026).

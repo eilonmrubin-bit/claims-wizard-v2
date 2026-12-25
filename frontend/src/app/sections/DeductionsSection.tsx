@@ -2,6 +2,8 @@ import { Fragment } from 'react';
 import { InputNumber, Row, Col, Divider } from 'antd';
 import Field from '../../components/Field';
 import type { EditorSectionProps } from '../types';
+import DepositPeriods, { type DepositPeriod } from './DepositPeriods';
+import { rsiValue, withRsi } from './conditionFields';
 import VacationUsedDays from '../../components/VacationUsedDays';
 import { readUsedDays } from '../../utils/vacationUsedDays';
 import { SENIORITY_BONUS_INDUSTRIES, industryAllowances } from '../seniorityBonus';
@@ -9,6 +11,7 @@ import { SENIORITY_BONUS_INDUSTRIES, industryAllowances } from '../seniorityBonu
 export type DeductionsSectionProps = Pick<
   EditorSectionProps,
   | 'formData'
+  | 'updateField'
   | 'updateDeduction'
   | 'updateVacationUsedDays'
 >;
@@ -37,7 +40,7 @@ const ORDER_ONLY = ['resigned', 'other_stop'];
 /** The whole employment counts only here: a dismissed worker's severance does not lapse month by month */
 const WHOLE_PERIOD = 'severance';
 
-export default function DeductionsSection({ formData, updateDeduction, updateVacationUsedDays }: DeductionsSectionProps) {
+export default function DeductionsSection({ formData, updateField, updateDeduction, updateVacationUsedDays }: DeductionsSectionProps) {
   const fields = DEDUCTION_FIELDS
     .filter(f => formData.right_toggles[f.right]?.enabled !== false)
     .filter(f => f.right !== 'meal_allowance' || formData.industry === 'construction')
@@ -71,6 +74,15 @@ export default function DeductionsSection({ formData, updateDeduction, updateVac
               </Field>
             </Col>
           ))}
+          {g.fields.some(f => f.right === WHOLE_PERIOD) && !ORDER_ONLY.includes(formData.termination_reason ?? '') && (
+            <Col span={24}>
+              <DepositPeriods
+                periods={(rsiValue(formData, 'severance', 'deposit_periods') as DepositPeriod[] | undefined) ?? []}
+                onChange={(next) => updateField('right_specific_inputs',
+                  withRsi(formData, 'severance', 'deposit_periods', next))}
+              />
+            </Col>
+          )}
         </Fragment>
       ))}
       {formData.right_toggles.vacation?.enabled !== false && (

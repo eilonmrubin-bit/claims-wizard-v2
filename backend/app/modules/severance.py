@@ -15,14 +15,12 @@ from pathlib import Path
 
 from app.utils.ot_pay import full_ot_and_rest_monthly_pay
 from app.utils.pmr_weights import compute_pmr_weights
+from app.utils.regular_wage import regular_monthly
 
 # Fired after this many months → the §3 presumption completes the first year
 SECTION_3_MONTHS = Decimal("11")
 from app.ssot import (
     TerminationReason,
-    SeverancePath,
-    Section14Status,
-    SeveranceLimitationType,
     SeveranceData,
     SeveranceMonthlyDetail,
     SeverancePeriodSummary,
@@ -32,8 +30,6 @@ from app.ssot import (
     OTAdditionMonthlyDetail,
     RecreationAdditionData,
     RecreationAdditionMonthlyDetail,
-    Section14Comparison,
-    SeveranceMonthlyBreakdown,
     PeriodMonthRecord,
     MonthAggregate,
     EffectivePeriod,
@@ -41,6 +37,7 @@ from app.ssot import (
 )
 
 
+from .severance_paths import decide_path
 from .severance_salary import (
     _compute_partial_fraction, determining_wages,
 )
@@ -123,6 +120,7 @@ def compute_severance(
     settings_path: Path | None = None,
     employer_resets: list[date] | None = None,
     eligibility=None,
+    deposit_periods: list[tuple[date, date]] | None = None,
 ) -> SeveranceData:
     """Compute severance pay.
 
@@ -140,10 +138,12 @@ def compute_severance(
         eligibility: PensionEligibility (utils/pension_eligibility.py): the required
             contributions are owed only for the entitled share of each month (SKILL
             §Waiting Period for Required Contributions)
+        deposit_periods: The periods deposited for (SKILL §Section 14 by Deposit Periods)
 
     Returns:
         SeveranceData with complete calculation
     """
+    all_periods = effective_periods
     # Load industry config
     industry_configs = load_industry_config(settings_path)
     config = industry_configs.get(industry, industry_configs["general"])
@@ -341,7 +341,7 @@ def compute_severance(
     month_wage: dict = {}
     for pmr in period_month_records:
         month_wage[pmr.month] = (month_wage.get(pmr.month, Decimal("0"))
-                                 + pmr.salary_monthly * pmr_weights[(pmr.effective_period_id, pmr.month)])
+                                 + regular_monthly(pmr) * pmr_weights[(pmr.effective_period_id, pmr.month)])
 
     for pmr in period_month_records:
         month = pmr.month
@@ -353,10 +353,10 @@ def compute_severance(
             month, effective_periods, pmr.effective_period_id
         )
 
-        # month_required_base = salary_monthly × contribution_rate × job_scope
-        # Note: uses actual salary_monthly, NOT last_salary
+        # month_required_base = the month's own regular wage × contribution_rate × job_scope
+        # Note: the actual wage of the month, NOT last_salary
         # (job_scope already reflects partial months naturally)
-        insured = pmr.salary_monthly * job_scope
+        insured = regular_monthly(pmr) * job_scope
         cap = eligibility.cap(month, month_wage[month] * job_scope) if eligibility is not None else None
         if cap:
             insured = cap.ceiling * cap.share  # general pension order: up to the average wage
@@ -372,7 +372,7 @@ def compute_severance(
             total_calendar_days=total_days,
             partial_fraction=partial_fraction,
             job_scope=job_scope,
-            salary_used=pmr.salary_monthly,  # Actual salary
+            salary_used=regular_monthly(pmr),  # Actual salary
             wage_ceiling=cap.ceiling if cap else None,
             wage_ceiling_share=cap.share if cap else Decimal("1"),
             wage_ceiling_days=cap.days if cap else 0,
@@ -535,104 +535,5 @@ def compute_severance(
         result.ineligible_reason = "לא השלים את תקופת העבודה המינימלית"
         return result
 
-    if result.contributions_only or by_order:
-        # PATH C - Required contributions shortfall
-        result.path = SeverancePath.CONTRIBUTIONS
-        result.section_14_status = None
-        result.limitation_type = SeveranceLimitationType.GENERAL
-        result.claim_before_deductions = required_contributions.grand_total
-        result.deduction_override = None  # Normal deduction
-    else:
-        # Fired or resigned_as_fired - check Section 14
-        short_total = (result.short_period_contributions.grand_total
-                       if result.short_period_contributions else Decimal("0"))
-        required_total = required_contributions.grand_total + short_total
-        s14_difference = actual_deposits - required_total
-
-        result.section_14_comparison = Section14Comparison(
-            actual_deposits=actual_deposits,
-            required_contributions_total=required_total,
-            difference=s14_difference,
-            status=Section14Status.HOLDS if s14_difference >= 0 else Section14Status.FALLS,
-        )
-
-        if s14_difference >= 0:
-            # PATH A - Section 14 holds
-            result.path = SeverancePath.SECTION_14_HOLDS
-            result.section_14_status = Section14Status.HOLDS
-            result.limitation_type = SeveranceLimitationType.NONE
-            # Never negative: when the last salary is lower than the salaries the
-            # contributions were based on, the top-up is 0 (user decision 10.12.2026)
-            result.claim_before_deductions = max(
-                Decimal("0"),
-                full_severance.grand_total - required_contributions.grand_total,
-            )
-            result.deduction_override = Decimal("0")  # Fund belongs to worker
-            result.short_period_contributions = None  # deposited in full: nothing more is owed for them
-        else:
-            # PATH B - Section 14 falls
-            result.path = SeverancePath.SECTION_14_FALLS
-            result.section_14_status = Section14Status.FALLS
-            result.limitation_type = SeveranceLimitationType.NONE
-            result.claim_before_deductions = full_severance.grand_total + short_total
-            result.deduction_override = None  # Normal deduction
-
-    result.total_claim = result.claim_before_deductions
-
-    # =========================================================================
-    # Monthly Breakdown (for limitation module)
-    # =========================================================================
-
-    # For PATH A, keep monthly breakdown even if claim is 0
-    # Cleaning additions belong to the month's claim (paths B and C), so that
-    # limitation keeps them for months inside the window. Both addition loops
-    # above iterate period_month_records in order, so index i matches.
-    ot_by_index = (
-        [d.amount for d in ot_addition_data.monthly_detail] if ot_addition_data else None
-    )
-    rec_by_index = (
-        [d.amount for d in recreation_addition_data.monthly_detail]
-        if recreation_addition_data else None
-    )
-
-    monthly_breakdown = []
-    for i, pmr in enumerate(period_month_records):
-        month = pmr.month
-
-        # Find the corresponding detail
-        full_detail = next(
-            (d for d in full_monthly_details if d.month == month and d.effective_period_id == pmr.effective_period_id),
-            None
-        )
-        req_detail = next(
-            (d for d in req_monthly_details if d.month == month and d.effective_period_id == pmr.effective_period_id),
-            None
-        )
-
-        if result.path == SeverancePath.SECTION_14_HOLDS:
-            # PATH A: claim = full - required per month
-            full_amt = full_detail.amount if full_detail else Decimal("0")
-            req_amt = req_detail.amount if req_detail else Decimal("0")
-            claim_amount = full_amt - req_amt
-        elif result.path == SeverancePath.SECTION_14_FALLS:
-            # PATH B: claim = full per month
-            claim_amount = full_detail.amount if full_detail else Decimal("0")
-        else:
-            # PATH C: claim = required per month
-            claim_amount = req_detail.amount if req_detail else Decimal("0")
-
-        if result.path != SeverancePath.SECTION_14_HOLDS:
-            # In path A the additions appear in both full and required and cancel out
-            if ot_by_index is not None:
-                claim_amount += ot_by_index[i]
-            if rec_by_index is not None:
-                claim_amount += rec_by_index[i]
-
-        monthly_breakdown.append(SeveranceMonthlyBreakdown(
-            month=month,
-            claim_amount=claim_amount,
-        ))
-
-    result.monthly_breakdown = monthly_breakdown
-
+    decide_path(result, actual_deposits, by_order, all_periods, deposit_periods)
     return result

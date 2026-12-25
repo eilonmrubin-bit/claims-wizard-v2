@@ -677,7 +677,17 @@ class Ctx:
             return 1.0  # no window of this type: nothing is time-barred
         return self.month_fractions[type_id].get((start.year, start.month), 0.0)
 
-    def lim_line(self, type_id: str) -> str | None:
+    def _due_note(self, w: dict, right: str) -> str:
+        """Why the first month (recreation: year) is whole: the date it was due (limitation/SKILL.md)."""
+        eff = d(w["effective_window_start"])
+        if right == "holidays" or not any(s and s < eff <= e for s, e in self.employed if e):
+            return ""
+        if right == "recreation":
+            keys = {"due" if y.get("payment_due") else "due_monthly" for y in self.s["rights_results"]["recreation"]["years"]}
+            return "".join(f" {legal_rule('recreation', k)}" for k in sorted(keys))
+        return f" {legal_rule('limitation', 'month_due')}" if eff.day > 1 else ""
+
+    def lim_line(self, type_id: str, right: str = "") -> str | None:
         if type_id == "none":
             return None  # what does not apply is not written (user, 11.12.2026)
         w = self.windows.get(type_id)
@@ -705,7 +715,7 @@ class Ctx:
             return txt + "."  # its rule and source are a line of their own (RightSheet.header)
         rules = {x["key"]: x["source"] for x in topic_rules("limitation", None)}
         war = eff != base and any(str(f.get("start_date"))[:10] == "2023-10-07" for f in fr)
-        return txt + f", לפי {join_sources([rules[k] for k in ('general', *(['freeze'] if war else []))])}."
+        return txt + f", לפי {join_sources([rules[k] for k in ('general', *(['freeze'] if war else []))])}.{self._due_note(w, right) if type_id == 'general' else ''}"
 
     def deduction(self, right_id: str) -> float:
         return float(self.summary.get(right_id, {}).get("deduction_amount") or 0)
