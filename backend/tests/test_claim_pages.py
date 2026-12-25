@@ -1,9 +1,8 @@
 """Page breaks of the claim and the affidavit (claim-export/SKILL.md, "עימוד"; found in Word, 25.12.2026)."""
 
 import io
-
-import docx
-from docx.oxml.ns import qn
+import zipfile
+import xml.etree.ElementTree as ET
 
 from app.export.affidavit_docx import Options, build_affidavit_docx_checked
 from app.export.claim_docx import build_claim_docx_checked
@@ -15,8 +14,13 @@ def _ssot(name: str) -> dict:
     return _calc(next(c for c in REGRESSION_CASES if c["case_metadata"]["case_name"].endswith(name)))
 
 
+def qn(tag: str) -> str:
+    return "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}" + tag.removeprefix("w:")
+
+
 def _blocks(data: bytes) -> list:
-    body = docx.Document(io.BytesIO(data)).element.body
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        body = ET.fromstring(z.read("word/document.xml")).find(qn("w:body"))
     return [el for el in body if el.tag in (qn("w:p"), qn("w:tbl"))]
 
 
