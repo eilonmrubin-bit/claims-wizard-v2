@@ -213,6 +213,8 @@ for each lodging period:
 
 ### Step 5b — Placing travel days on dates (no fractions)
 
+Code: `app/modules/travel_layout.py`.
+
 User decision 09.12.2026: a travel day is always a whole day on an actual
 date. It is never split between weeks or between calendar months.
 
