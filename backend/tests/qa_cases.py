@@ -748,4 +748,12 @@ REGRESSION_CASES: list[dict] = [
     *[_period_case("2022-01-01", end, wage=wage, wage_type=kind, name=f"prior notice, {kind} until {end}")
       for kind, wage in (("hourly", 45), ("daily", 400), ("per_shift", 400), ("monthly", 9000))
       for end in ("2022-08-31", "2023-05-31", "2024-06-30", "2025-03-31")],
+    # 25.12.2026: with no cause left between "פיצויי פיטורים שלא כדין" and the causes the program adds
+    # after the template's, dropping the first deleted the added ones: the claim summed the travel
+    # and had no cause for it. Neighbours: every added cause, by a short employment or by the toggles
+    *({**_long_day_case("2023-01-01", "2023-01-25", termination_reason="other_stop", name=f"only added causes, {name}", **kw),
+       "worked_on_holidays": True}
+      for name, kw in (("travel", {}), ("below the minimum wage", {"wage": 25, "wage_type": "hourly"}),
+                       ("construction", {"industry": "construction", "wage": 25, "wage_type": "hourly"}),
+                       ("metal", {"industry": "metal", "wage": 9000}))),
 ]

@@ -1076,7 +1076,6 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentenc
         h = dd.heading(HEADINGS[key])
         if h is None:
             return None, []
-        keys = list(HEADINGS)
         # The summary list at the end has lines that start like section headings
         # ("קרן השתלמות: [קרן השתלמות] ₪;"). A heading found there is not a section: when the
         # sections in between were already dropped, it would delete everything up to the summary.
@@ -1088,8 +1087,10 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentenc
         # the nearest heading below this one (sections may have been moved out of template order)
         nxt = None
         best = end_i
-        for k in keys:
-            cand = dd.heading(HEADINGS[k])
+        # and the causes the program adds (travel...): with everything after "פיצויי פיטורים שלא כדין"
+        # dropped, its section reached past them, and dropping it deleted them too (25.12.2026)
+        for prefix in dict.fromkeys([*HEADINGS.values(), *self.RIGHT_HEADS.values()]):
+            cand = dd.heading(prefix)
             if cand is not None and h_i < dd.blocks.index(cand) < best:
                 nxt, best = cand, dd.blocks.index(cand)
         if nxt is None:
