@@ -1074,7 +1074,9 @@ REGRESSION_CASES: list[dict] = [
           ("7000", "26000", "fired", [{"start": "2018-01-10", "end": "2020-12-31"}]),
           ("10000", "9000", "resigned_as_fired", [{"start": "2022-01-01", "end": "2022-12-31"}, {"start": "2018-03-01", "end": "2018-05-15"}]),
           ("7000", "1000", "fired", [{"start": "2018-01-01", "end": "2020-12-31"}]),
-          ("10000", "70000", "fired", [{"start": "2018-01-01", "end": "2020-12-31"}]))),
+          ("10000", "70000", "fired", [{"start": "2018-01-01", "end": "2020-12-31"}]),
+          ("7000", "21000", "fired", [{"start": "2018-01-01", "end": "2020-12-31"}]),  # 8.33%, above the order's 6%
+          ("9000", "52500", "fired", []))),
     {**_long_day_case("2018-01-01", "2023-11-15", wage=9000, birth_year=1985, filing_date="2024-06-01",
                       name="section 14 by deposit periods, a short employment after a long break"),
      "employment_periods": [{"id": "ep0", "start": "2018-01-01", "end": "2021-06-30"}, {"id": "ep1", "start": "2023-02-01", "end": "2023-11-15"}],

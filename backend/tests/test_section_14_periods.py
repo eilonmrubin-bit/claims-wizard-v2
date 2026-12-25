@@ -71,6 +71,20 @@ def test_without_the_periods_or_with_too_little_they_are_credited(deposits, peri
     assert claimed == pytest.approx(32000 - deposits, rel=1e-3)
 
 
+@pytest.mark.parametrize("deposits,periods,expected", [
+    (28000, None, 1120),  # 8.33% all along: only the rise of the wage is left of the 28%
+    (12000, FIRST, 16000 + 4480 - 3360),  # 8.33% in the first two years only
+    (20000, FIRST, 16000),  # never more than the top-up of the months deposited for
+])
+def test_deposits_above_the_orders_rate_are_on_account_of_the_top_up(deposits, periods, expected):
+    sv, claimed, ssot = _sv(_case(deposits, periods, "general"))
+    assert sv["path"] == "section_14_holds" and float(sv["section_14_excess"]) > 0
+    assert claimed == pytest.approx(expected, abs=12)
+    assert sum(float(m["claim_amount"]) for m in sv["monthly_breakdown"]) == pytest.approx(claimed)
+    assert "וההפקדות שמעבר לשיעור שבצו" in _claim(ssot)
+    _sheets(ssot)
+
+
 def test_industries_whose_deposit_replaces_the_whole_severance():
     for industry in ("construction", "cleaning"):
         sv, claimed, ssot = _sv(_case(16000, FIRST, industry))
@@ -92,7 +106,7 @@ def test_a_month_deposited_in_part_and_two_periods():
 
 def test_the_waiting_months_are_claimed_in_full():
     """Months in which the order did not oblige a deposit are not replaced by one."""
-    c = _case(8640, FIRST, "general")
+    c = _case(6480, FIRST, "general")  # 18 months of 360
     c["right_specific_inputs"]["pension"] = {}
     sv, _, _ = _sv(c)
     d = {tuple(x["month"]): x for x in sv["full_severance"]["base_monthly_detail"]}
