@@ -1406,7 +1406,7 @@ class TestDismissalComponents:
     def test_notice_days_by_law(self, months, monthly, days):
         from decimal import Decimal
         from app.modules.presentation_claim_items import notice_days
-        got = notice_days(Decimal(months) + Decimal("0.4"), monthly)
+        got = notice_days(Decimal(months), monthly)
         assert (got if got is None else float(got)) == days
 
     def test_long_employment_gets_a_month(self):

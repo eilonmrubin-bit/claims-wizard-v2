@@ -1123,11 +1123,11 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 waive_last_waiting=_near_year_dismissal(ssot) and _near_year_toggle(ssot, "recreation"),
                 temp_months=rec_cfg.temp_months,
             )
-            if rec_cfg.temp_months and rec_cfg.temp_pay_rate and recreation_result.temp_months_end:
+            if rec_cfg.temp_months and rec_cfg.temp_pay_rate:
                 # Agriculture/gardening §32(ד): a share of the wage for the temporary months
-                end = recreation_result.temp_months_end
                 for m, wage in sorted(_monthly_wages(ssot).items()):
-                    if date(*m, 1) >= end:
+                    if not any((start.year, start.month) <= m and date(*m, 1) < permanent
+                               for start, permanent in recreation_result.temp_periods):
                         continue
                     amount = wage * rec_cfg.temp_pay_rate
                     recreation_result.temp_pay_months.append(HolidayTempPayMonth(

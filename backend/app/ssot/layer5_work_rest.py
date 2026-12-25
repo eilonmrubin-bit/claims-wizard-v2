@@ -128,7 +128,8 @@ class RecreationResult:
     # Fired after 11+ months: the waiting year was waived (§3 presumption, toggle; 17.12.2026)
     near_year_presumption: bool = False
     # Agriculture/gardening §32(ד): temporary worker's share of the wage in the first months
-    temp_months_end: date | None = None
+    # [first day, first permanent day] of every continuous employment
+    temp_periods: list[list[date]] = field(default_factory=list)
     temp_pay_months: list[HolidayTempPayMonth] = field(default_factory=list)
     temp_pay_total: Decimal = Decimal("0")
 

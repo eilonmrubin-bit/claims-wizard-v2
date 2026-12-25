@@ -714,6 +714,7 @@ class Ctx:
         self.manual = {k: float(v) for k, v in (ci.get("amounts") or {}).items()}
         self.notice_typed = "prior_notice" in (ci.get("typed") or [])
         self.notice_days: float | None = None if ci.get("notice_days") is None else float(ci["notice_days"])
+        self.notice_days_places = int(ci.get("notice_days_places") or 2)
         self.notice_daily = float(ci.get("notice_daily") or 0)
         self.notice_law_full = bool(ci.get("notice_law_full"))
         # without a work permit there are by definition no payslips (user, 12.12.2026)
@@ -3476,9 +3477,10 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, CauseSentenc
         p = self.para_in(body, "משכך זכאי התובע לדמי הודעה מוקדמת")
         if p is not None:
             if c.notice_days is not None:
-                days = "יום אחד" if c.notice_days == 1 else f"{num(c.notice_days)} ימים"
+                shown = num(c.notice_days, c.notice_days_places)
+                days = "יום אחד" if c.notice_days == 1 else f"{shown} ימים"
                 self._set_text(p, f"{WC.NOTICE_BY_LAW} השווים לשכר עבודה של {days} וסה\"כ: "
-                                  f"{num(c.notice_days)} * {money(c.notice_daily)} ₪ = {money(c.manual['prior_notice'])} ₪ "
+                                  f"{shown} * {money(c.notice_daily)} ₪ = {money(c.manual['prior_notice'])} ₪ "
                                   "ברוטו, בתוספת ריבית והצמדה כדין.")
                 return
             what = "לדמי הודעה מוקדמת" if c.notice_typed else WC.MONTHLY_WAGE_AS_NOTICE

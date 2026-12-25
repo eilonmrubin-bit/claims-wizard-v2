@@ -5,6 +5,10 @@ agriculture/gardening recreation, and dismissal after 11 months."""
 from datetime import date
 from decimal import Decimal as D
 
+import pytest
+
+from tests.qa_cases import _period_case
+from tests.test_claim_consistency import _calc
 from tests.test_golden_rules import amounts, near, run
 
 THREE_DAYS = [0, 1, 2]  # Sun–Tue
@@ -88,6 +92,24 @@ def test_agriculture_recreation_four_months_only_temporary_pay():
             filing=date(2025, 6, 1), industry="agriculture")
     rc = s.rights_results.recreation
     assert rc.entitled and not rc.years and near(rc.grand_total_value, 1200)
+
+
+@pytest.mark.parametrize("spans, temp, years", [
+    # a break of three months is not counted: Jan, Feb and Jun-Sep are the six months, October on is permanent
+    ([("2023-01-01", "2023-02-28"), ("2023-06-01", "2023-12-31")], [1, 2, 6, 7, 8, 9], [(date(2023, 10, 1), 3)]),
+    # a break inside the permanent part changes nothing
+    ([("2023-01-01", "2023-08-31"), ("2023-11-01", "2023-12-31")], [1, 2, 3, 4, 5, 6], [(date(2023, 7, 1), 4)]),
+    # after more than six months the worker is temporary again, also when the first employment gave no days
+    ([("2022-01-01", "2022-04-30"), ("2023-01-01", "2023-08-31")], [1, 2, 3, 4, 1, 2, 3, 4, 5, 6], [(date(2023, 7, 1), 2)]),
+])
+def test_agriculture_temporary_months_follow_the_definition_of_a_break(spans, temp, years):
+    """User, 25.12.2026: seniority/SKILL.md, Break Between Employment Periods. No worked month is left out."""
+    case = _period_case(spans[0][0], spans[-1][1], industry="agriculture", wage=9100, wage_type="monthly", birth_year=1985, name="agri break")
+    case["employment_periods"] = [{"id": f"ep{i}", "start": a, "end": b} for i, (a, b) in enumerate(spans)]
+    rc = _calc(case)["rights_results"]["recreation"]
+    assert [m["month"][1] for m in rc["temp_pay_months"]] == temp
+    assert all(near(D(str(m["amount"])), 273) for m in rc["temp_pay_months"])
+    assert [(date.fromisoformat(y["year_start"]), round(float(y["partial_fraction"]) * 12)) for y in rc["years"]] == years
 
 
 NEAR = dict(start=date(2024, 1, 1), end=date(2024, 11, 30), amount=10000, stype="monthly",

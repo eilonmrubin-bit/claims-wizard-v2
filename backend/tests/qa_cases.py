@@ -930,6 +930,22 @@ REGRESSION_CASES: list[dict] = [
                "visit_groups": [{"id": "w", "nights_per_visit": 2, "count": 1}]}] if then else [])]}}
       for ind in ("construction", "general")
       for a, b, then in (("2023-01-01", "2024-01-14", None), ("2023-03-08", "2024-01-16", "weekly"), ("2023-03-08", "2024-01-16", "monthly"))),
+    # 25.12.2026: the 3% of a temporary worker follows the definition of a break. Neighbours: a short break in the
+    # six months and after them, a break of exactly six months, a longer one, a first part of a few days
+    *({**_period_case(spans[0][0], spans[-1][1], industry=ind, wage=9100, birth_year=1985, name=f"{ind}, 3% and a break: {spans}"),
+       "employment_periods": [{"id": f"ep{i}", "start": a, "end": b} for i, (a, b) in enumerate(spans)]}
+      for ind in ("agriculture", "gardening")
+      for spans in ([("2023-01-01", "2023-02-28"), ("2023-06-01", "2024-12-31")], [("2023-01-01", "2023-08-31"), ("2023-11-01", "2024-10-15")],
+                    [("2022-01-01", "2022-04-30"), ("2022-11-01", "2023-08-31")], [("2022-01-01", "2022-04-30"), ("2023-01-01", "2023-08-31")],
+                    [("2022-01-10", "2022-01-20"), ("2022-03-15", "2022-11-20")])),
+    # 25.12.2026: prior notice counts a part of a month. Neighbours: whole months, four days short of a year,
+    # a year, the second and third year, a short break, less than a month
+    *({**_period_case(start, "2024-05-31", wage=wage, wage_type=t, birth_year=1985, name=f"notice, work from {start}, {t}"),
+       **({"employment_periods": [{"id": "ep0", "start": start, "end": "2023-12-10"}, {"id": "ep1", "start": "2024-02-01", "end": "2024-05-31"}]}
+          if gap else {})}
+      for wage, t in ((50, "hourly"), (9000, "monthly"))
+      for start, gap in (("2023-08-11", False), ("2023-09-01", False), ("2023-06-05", False), ("2023-06-01", False), ("2022-10-20", False),
+                         ("2021-12-23", False), ("2023-08-11", True), ("2024-05-15", False))),
     # 25.12.2026: without a clear notice of the rest hours, Saturday night until midnight is rest. Neighbours:
     # a notice, the other rest days, Friday work until the evening, every kind of wage
     *({**_period_case("2024-01-07", "2024-06-30", wage=wage, wage_type=t, birth_year=1985, rest_day=rest, rest_hours_notice=notice,
