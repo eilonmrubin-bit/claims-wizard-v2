@@ -268,7 +268,7 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
         rate = float(temp[0]["rate"])
         method.append(f"בששת החודשים הראשונים, כעובד זמני, נתבעים {rate * 100:g}% מהשכר החודשי במקום דמי הבראה"
                       + (", ומהחודש השביעי נתבעים דמי הבראה." if rc["years"] else "."))
-    if rc.get("near_year_presumption"):
+    if rc.get("near_year_presumption") and rc["years"] and not rc["years"][-1].get("is_partial"):
         method.append(excel_note("recreation", "near_year"))
     rs.header(method + ([rec_note] if rec_note else []), ctx.lim_line("general", "recreation"))
     if not rc["years"]:
