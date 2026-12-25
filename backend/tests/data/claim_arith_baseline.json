@@ -273,6 +273,13 @@
   "meal_docs": 1,
   "note_refs": 3
  },
+ "office_pdf.py": {},
+ "print_bundle.py": {
+  "_attach": 9,
+  "_flatten_annotations": 13,
+  "_image_pdf": 3,
+  "cited_letters": 1
+ },
  "rights.py": {
   "_recreation_temp_only": 4,
   "_sheet_allowance": 7,

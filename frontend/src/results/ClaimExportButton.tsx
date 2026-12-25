@@ -11,6 +11,7 @@ import { Button, Modal } from 'antd';
 import { FileWordOutlined } from '@ant-design/icons';
 import type { SSOTInput } from '../types';
 import { exportAndOpen, partiesTitle, safeFileName, withCurrentDetails, formNames } from './exportDelivery';
+import { PrintClaimButton } from './PrintClaimButton';
 import { ShowInFolderButton } from './ShowInFolderButton';
 import { showError } from '../app/notify';
 import { confirmOpenQuestionnaire } from './openQuestionnaire';
@@ -81,12 +82,21 @@ export const ClaimExportButton: React.FC<Props> = ({ ssot: givenSsot, input: giv
     }
   };
 
+  const printSource = async () => {
+    const source = givenSsot ? { ssot: givenSsot, input: givenInput } : await load?.();
+    return source ? withCurrentDetails(source.ssot, source.input) : null;
+  };
+
   return (
     <span className="export-pair">
       <Button type="primary" icon={<FileWordOutlined />} loading={busy} onClick={exportClaim}>
         הפק כתב תביעה
       </Button>
-      <ShowInFolderButton fileName={fileName} caseId={caseId} />
+      <ShowInFolderButton
+        fileName={fileName}
+        caseId={caseId}
+        extra={(saved) => <PrintClaimButton fileName={saved} caseId={caseId} source={printSource} />}
+      />
     </span>
   );
 };
