@@ -21,10 +21,12 @@ def get_shabbat_bounds(
     rest_day: RestDay,
     district: District,
     shabbat_times: dict[date, ShabbatTime],
+    rest_hours_notice: bool = False,
 ) -> tuple[datetime, datetime]:
-    """Get Shabbat start and end for the week.
+    """The part of the week that the rest window must cover.
 
-    For Saturday rest: Friday candles to Saturday havdalah.
+    For Saturday rest: from Friday candles to midnight after Shabbat, or to havdalah when the employer
+    gave the worker a clear notice of the rest hours (SKILL §7.2 rule 2).
     For other rest days: use simple calendar day bounds.
     """
     if rest_day == RestDay.SATURDAY:
@@ -35,7 +37,8 @@ def get_shabbat_bounds(
         # Get actual times from CSV data
         shabbat = shabbat_times.get(friday)
         if shabbat:
-            return shabbat.candles, shabbat.havdalah
+            midnight = datetime.combine(friday + timedelta(days=2), time(0, 0))
+            return shabbat.candles, shabbat.havdalah if rest_hours_notice else max(shabbat.havdalah, midnight)
         else:
             raise ValueError(f"No Shabbat times found for {friday} in district data")
 
@@ -222,7 +225,7 @@ def optimize_rest_window(
 
     Window must:
     1. Be exactly 36 hours
-    2. Fully cover Shabbat (candles to havdalah)
+    2. Fully cover the rest day (get_shabbat_bounds)
     3. Be continuous
     4. Minimize work hours in padding (outside Shabbat)
     """
@@ -316,6 +319,7 @@ def place_rest_windows(
     rest_day: RestDay,
     district: District,
     holiday_windows: list[tuple[datetime, datetime]] | None = None,
+    rest_hours_notice: bool = False,
 ) -> tuple[list[Shift], list[Week]]:
     """Place rest windows for all weeks.
 
@@ -328,6 +332,7 @@ def place_rest_windows(
         weeks: List of classified weeks
         rest_day: Employee's rest day
         district: Employee's district (for Shabbat times)
+        rest_hours_notice: the employer gave a clear notice of the weekly rest hours
 
     Returns:
         (shifts, weeks) with rest window populated
@@ -360,6 +365,7 @@ def place_rest_windows(
             rest_day,
             district,
             shabbat_times,
+            rest_hours_notice,
         )
 
         # Collect shifts relevant to optimization:
@@ -392,6 +398,10 @@ def place_rest_windows(
 
         week.rest_window_start = window_start
         week.rest_window_end = window_end
+
+        if rest_day == RestDay.SATURDAY and not rest_hours_notice:
+            havdalah = shabbat_times[week.start_date + timedelta(days=(4 - week.start_date.weekday()) % 7)].havdalah
+            week.saturday_night_hours = calculate_work_in_window(optimization_shifts, havdalah, shabbat_end)
 
         # Work hours in window (from ALL relevant shifts, not just week_shifts)
         week.rest_window_work_hours = calculate_work_in_window(

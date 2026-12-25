@@ -101,7 +101,7 @@ Sources: official Yalkut HaPirsumim scans (project files new-industries/sources)
 | garages | 9 + the worker's choice day | 3 months | **paid** (also on Shabbat) | Y.P. 4364, ch. 10 |
 | wood_large (>20 workers) | 9 + a day of choice | **none** (from day one) | **paid** | Y.P. 3292, CA 7153/85 |
 | metal_large (>20 workers) | 9 + a day of the workers' choice | 3 months at the plant | **paid** | industry agreement 1973 §16, unchanged by order 1979 (CA 7052/78, Y.P. 1640); user 20.12.2026 |
-| wood (≤20 workers, default) | 9 + **1 May** (a dated holiday, 01.05) | **75 actual work days, then retroactive** to the start of the continuous employment | excluded ("not on Shabbat") | Y.P. 3292, CA 7137/85 §13 |
+| wood (≤20 workers, default) | 9 + **1 May** (a dated holiday, 01.05; like every holiday not worked, its shift is removed in step 1b, user decision 25.12.2026. The form's list has no 1 May, so it is worked only under "עבד בכל החגים") | **75 actual work days, then retroactive** to the start of the continuous employment | excluded ("not on Shabbat") | Y.P. 3292, CA 7137/85 §13 |
 | agriculture, gardening | 9 + a day of choice (= 10 a year, §28(a)) | **6 months**, no retroactivity | **paid** | Y.P. 4965, §28 |
 | halls | 9 | 3 months, no retroactivity | excluded (daily/hourly worker not paid for a holiday on Shabbat, §33) | halls order 2008 §30–§33 (= general) |
 
@@ -421,6 +421,10 @@ function getWeekTypeForHoliday(holiday_date):
                          OR daily_record(d).holiday_eve_name                    // pattern work day
   return 6 if days > 5 else 5
 ```
+
+**A week cut by the start or the end of the employment, or by a break (user decision 25.12.2026):** it goes by the nearest whole week,
+up to four weeks away (the later one first when two are as near). Otherwise a six-day worker's first or last week would
+count as a five-day one, and a holiday on the eve of rest would be lost. With no whole week near it, the days of the cut week itself.
 
 The pipeline builds this function from the daily records and passes it to the module.
 

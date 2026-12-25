@@ -13,6 +13,7 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from ..ssot import BlockFacts, Facts, SalaryRecordFacts, SSOTInput, WageInputFacts
+from ..utils.employment_breaks import reset_dates
 from .overtime.day_names import is_holiday_rest
 from .salary_conversion import DEFAULT_FULL_TIME_HOURS_BASE
 
@@ -169,7 +170,7 @@ def hours_facts(shifts: list, monthly_hours) -> dict[str, Decimal]:
             ot.add(sh.assigned_week)
     out = {"routine_ot": Decimal(int(bool(worked) and 2 * len(ot) >= len(worked))),
            "many_ot": Decimal(int(bool(worked) and total / len(worked) > MANY_OT_WEEKLY))}
-    weight = (monthly_hours.ot_weight_total if monthly_hours else None) or ZERO
+    weight = (monthly_hours.weight_total if monthly_hours and monthly_hours.ot_hours > 0 else None) or ZERO
     if weight > 0:
         tot = {k: ZERO for k in OT_RATE_FIELDS}
         for sh in shifts or []:
@@ -211,4 +212,4 @@ def compute_facts(inp: SSOTInput, effective_periods: list, pmrs: list, month_agg
     return Facts(wage_inputs=wage_inputs(pmrs), blocks=blocks(inp, effective_periods, pmrs, month_aggregates, share),
                  hours=hours_facts(shifts or [], monthly_hours),
                  job_scope_average=sum(scopes, ZERO) / len(scopes) if scopes else None,
-                 salary_records=salary_record_facts(pmrs))
+                 salary_records=salary_record_facts(pmrs), long_break=bool(reset_dates(inp.employment_periods or [])))

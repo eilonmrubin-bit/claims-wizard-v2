@@ -318,6 +318,7 @@ def read_ssot_input(data: dict[str, Any]) -> SSOTInput:
             for st in data.get("salary_tiers", [])
         ],
         rest_day=RestDay(data.get("rest_day", "saturday")),
+        rest_hours_notice=bool(data.get("rest_hours_notice", False)),
         district=District(data.get("district", "tel_aviv")),
         industry=data.get("industry", "general"),
         filing_date=parse_date(data.get("filing_date") or None),

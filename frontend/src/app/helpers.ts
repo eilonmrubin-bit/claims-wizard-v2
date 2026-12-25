@@ -44,7 +44,7 @@ export const isOvernightShift = (shift: { start_time: string; end_time: string }
   if (!shift.start_time || !shift.end_time) return false;
   const startMins = timeToMinutes(shift.start_time);
   const endMins = timeToMinutes(shift.end_time);
-  return endMins < startMins;
+  return endMins <= startMins; // equal times = 24 hours, as in the week editor (weekUtils.ts)
 };
 
 /** Minutes of the break ranges that fall inside a shift, and the start of the break when there is exactly one */
@@ -254,6 +254,7 @@ export const createEmptyInput = (defaults?: NewClientDefaults): SSOTInput => ({
   work_patterns: [],
   salary_tiers: [],
   rest_day: 'saturday',
+  rest_hours_notice: false,
   district: 'tel_aviv',
   industry: 'general',
   filing_date: getEndOfCurrentMonth(),

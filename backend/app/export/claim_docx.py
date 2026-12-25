@@ -718,6 +718,7 @@ class Ctx:
         self.manual = {k: float(v) for k, v in (ci.get("amounts") or {}).items()}
         self.notice_typed = "prior_notice" in (ci.get("typed") or [])
         self.notice_days: float | None = None if ci.get("notice_days") is None else float(ci["notice_days"])
+        self.notice_days_places = int(ci.get("notice_days_places") or 2)
         self.notice_daily = float(ci.get("notice_daily") or 0)
         self.notice_law_full = bool(ci.get("notice_law_full"))
         # without a work permit there are by definition no payslips (user, 12.12.2026)
@@ -1586,7 +1587,9 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
             fill(p, "ימי עבודה", f"{shifts:,}" if shifts else None)
         # The מת"ש reports exist only for a worker with a permit who got payslips (user, 10.12.2026)
         p = self.para_in(body, 'מעיון בדו"חות אגף המת"ש')
-        if p is not None and not (c.work_permit and c.payslips != "none"):
+        if p is not None and (not (c.work_permit and c.payslips != "none") or "section_26" in c.manual):
+            # nor beside the §26 cause, which says that the defendant's report is partial, the number
+            # of days included (WC.PARTIAL_REPORT; user, 25.12.2026)
             self.doc.remove(p)
         elif p is not None and c.barred():
             # the claim speaks of the part that is not time-barred only (user, 10.12.2026)
@@ -2688,12 +2691,14 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
             unpaid = [(rid, "הפרשות לפיצויים" if rid == "severance" else what, head) for rid, what, head in unpaid]
         if not unpaid:
             return
+        from .excel_appendix import mtsh_cited
         paren = f" {WC.FICTITIOUS_COMPONENT}" if self.payslip_component() else ""
         for rid, what, head in unpaid:
             h = dd.heading(head) if head else None
             if h is None:
                 continue
-            line = WC.nothing_paid(what, paren)
+            # the cause cites the fund's report with a sum still to be filled in: "כל" waits for it
+            line = WC.nothing_paid(what, paren, known=not (rid in ("severance", "pension") and mtsh_cited(c.s, rid)))
             nxt = dd.blocks[dd.blocks.index(h) + 1]
             t = ptext(nxt)
             if t.startswith("כאמור לעיל, לא שילמה הנתבעת") or t.startswith("הנתבעת לא שילמה לתובע"):
@@ -3435,9 +3440,10 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
         p = self.para_in(body, "משכך זכאי התובע לדמי הודעה מוקדמת")
         if p is not None:
             if c.notice_days is not None:
-                days = "יום אחד" if c.notice_days == 1 else f"{num(c.notice_days)} ימים"
+                shown = num(c.notice_days, c.notice_days_places)
+                days = "יום אחד" if c.notice_days == 1 else f"{shown} ימים"
                 self._set_text(p, f"{WC.NOTICE_BY_LAW} השווים לשכר עבודה של {days} וסה\"כ: "
-                                  f"{num(c.notice_days)} * {money(c.notice_daily)} ₪ = {money(c.manual['prior_notice'])} ₪ "
+                                  f"{shown} * {money(c.notice_daily)} ₪ = {money(c.manual['prior_notice'])} ₪ "
                                   "ברוטו, בתוספת ריבית והצמדה כדין.")
                 return
             what = "לדמי הודעה מוקדמת" if c.notice_typed else WC.MONTHLY_WAGE_AS_NOTICE

@@ -25,6 +25,7 @@ from .ssot import (
     SeniorityBonusResult,
     TravelData,
     NetOrGross,
+    PatternType,
 )
 from .errors import PipelineError, PipelineResult, ValidationError
 
@@ -183,7 +184,7 @@ def _actual_fare_used(travel: TravelData, static_data) -> bool:
         for m in travel.monthly_breakdown)
 
 
-def _remove_holidays_from_pattern(daily_records, is_worked=None) -> list:
+def _remove_holidays_from_pattern(daily_records, is_worked=None, may_day: bool = False) -> list:
     """Holidays that fall on a pattern work day are not worked, except those that
     is_worked(holiday_id, year) names: a worked holiday keeps its shifts.
 
@@ -193,7 +194,7 @@ def _remove_holidays_from_pattern(daily_records, is_worked=None) -> list:
     to the user.
     """
     from .ssot import PatternHoliday
-    from .modules.holidays import HOLIDAY_NAMES
+    from .modules.holidays import HOLIDAY_NAMES, MAY_DAY_NAME
     from .modules.salary_conversion import _time_diff_hours
 
     if not daily_records:
@@ -205,6 +206,8 @@ def _remove_holidays_from_pattern(daily_records, is_worked=None) -> list:
         for y in years for h in static_data.get_holiday_dates(y)
         if is_worked is None or not is_worked(h.holiday_id, h.gregorian_date.year)
     }
+    if may_day:  # wood up to 20 workers: a paid holiday like the others (holidays/SKILL.md)
+        holiday_by_date |= {date(y, 5, 1): MAY_DAY_NAME for y in years if is_worked is None or not is_worked("may_day", y)}
     removed = []
     for dr in daily_records:
         name = holiday_by_date.get(dr.date)
@@ -618,7 +621,7 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
         # =====================================================================
 
         # Step 0a: Input normalization
-        ssot.input, ssot.input_normalizations = normalize_input(ssot.input)
+        ssot.input, ssot.input_normalizations = normalize_input(ssot.input, calculation_date or date.today())
 
         # Step 0: Pattern Translator
         if ssot.input.work_patterns:
@@ -681,10 +684,12 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 ssot.daily_records,
                 lambda holiday_id, year: is_worked_holiday(
                     holiday_id, year, inp.worked_on_holidays, inp.worked_holidays, inp.worked_holiday_exceptions),
+                may_day=get_industry_rules(inp.industry).may_day,
             )
 
         # Step 2: OT stages 1-7
         if ssot.daily_records:
+            assumed = {s.id for s in ssot.input.pattern_sources or [] if s.type == PatternType.STATISTICAL}
             ot_result = run_overtime_stages_1_to_7(
                 daily_records=ssot.daily_records,
                 rest_day=ssot.input.rest_day,
@@ -698,6 +703,10 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                     ssot.input.district,
                     ssot.input.rest_day,
                 ),
+                same_work={ep.id: None if ep.work_pattern_id in assumed else (
+                    ep.salary_amount, ep.salary_type, ep.salary_net_or_gross, ep.salary_is_global,
+                    ep.salary_day_hours_basis) for ep in ssot.effective_periods},
+                rest_hours_notice=ssot.input.rest_hours_notice,
             )
 
             if not ot_result.success:
@@ -1026,11 +1035,15 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 return bool(dr.shift_templates) or bool(dr.holiday_name) or bool(dr.holiday_eve_name)
 
             def get_week_type(d: date) -> WeekType:
+                """A week cut by the start or the end of the employment (or by a break) goes by the
+                nearest whole week, up to four weeks away (user, 25.12.2026)."""
                 sunday = d - timedelta(days=(d.weekday() + 1) % 7)
-                days = sum(
-                    1 for i in range(7)
-                    if (dr := daily_lookup.get(sunday + timedelta(days=i))) and is_pattern_work_day(dr)
-                )
+                week = own = [daily_lookup.get(sunday + timedelta(days=i)) for i in range(7)]
+                if not all(own):
+                    near = ([daily_lookup.get(sunday + timedelta(days=7 * k * side + i)) for i in range(7)]
+                            for k in range(1, 5) for side in (1, -1))
+                    week = next((w for w in near if all(w)), own)
+                days = max(sum(1 for dr in w if dr and is_pattern_work_day(dr)) for w in (own, week))
                 return WeekType.SIX_DAY if days > 5 else WeekType.FIVE_DAY
 
             def is_seven_day_week(d: date) -> bool:
@@ -1169,11 +1182,11 @@ def run_full_pipeline(ssot_input: SSOTInput, calculation_date: date | None = Non
                 payment_months=rec_cfg.payment_months,
                 paid_monthly=_hourly_at_end(ssot) if rec_cfg.hourly_paid_monthly else None,
             )
-            if rec_cfg.temp_months and rec_cfg.temp_pay_rate and recreation_result.temp_months_end:
+            if rec_cfg.temp_months and rec_cfg.temp_pay_rate:
                 # Agriculture/gardening §32(ד): a share of the wage for the temporary months
-                end = recreation_result.temp_months_end
                 for m, wage in sorted(_monthly_wages(ssot).items()):
-                    if date(*m, 1) >= end:
+                    if not any((start.year, start.month) <= m and date(*m, 1) < permanent
+                               for start, permanent in recreation_result.temp_periods):
                         continue
                     amount = wage * rec_cfg.temp_pay_rate
                     recreation_result.temp_pay_months.append(HolidayTempPayMonth(

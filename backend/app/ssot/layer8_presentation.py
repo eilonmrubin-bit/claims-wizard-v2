@@ -127,6 +127,7 @@ class Facts:
     hours: dict[str, Decimal] = field(default_factory=dict)
     job_scope_average: Decimal | None = None   # the mean of every month's job scope (results screen)
     salary_records: list[SalaryRecordFacts] = field(default_factory=list)
+    long_break: bool = False   # a break of more than 6 months between two employment periods
 
 
 @dataclass
@@ -274,6 +275,7 @@ class ClaimItems:
     amounts: dict[str, Decimal] = field(default_factory=dict)  # included component → amount
     typed: list[str] = field(default_factory=list)             # the amounts typed in the form
     notice_days: Decimal | None = None   # prior notice by the law's days (None = a month's wage)
+    notice_days_places: int = 2          # the digits with which days × day's wage = amount checks out
     notice_daily: Decimal = Decimal(0)   # a day's wage for it: the last monthly salary ÷ 182 × 8.4
                                          # (monthly wage, §3) or ÷ 30 (hourly / daily wage, §4)
     notice_monthly_paid: bool = True     # the wage at the end was monthly: §3 of the law, else §4
