@@ -230,8 +230,8 @@ export interface WorkSite {
   /** Work days at the site each week or month. Empty = every work day not given to another site */
   days?: number | null;
   days_unit?: 'week' | 'month';
-  /** Where the trip began: his home, or where the employer picked him up */
-  origin?: 'home' | 'pickup';
+  /** Where the trip began: his home, an apartment, or where the employer picked him up */
+  origin?: 'home' | 'employer_apartment' | 'own_apartment' | 'pickup';
   distance_km?: number | null;
   travel_minutes?: number | null;
   /** The distance and the time are the app's estimate, not yet checked (yellow in the claim) */

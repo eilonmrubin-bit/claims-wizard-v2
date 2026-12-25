@@ -404,9 +404,12 @@ home, or from where the employer picked him up, to the work place, when the dist
 - Also when the employer drove the worker: §66 names the pick-up place, and does not depend on the travel expenses.
 - **Trips:** 2 on a day of travel from home and back, 1 on a day of leaving for the lodging or returning from it, 0 on a
   day he slept at the site. They are the travel module's dates (Step 5b), not a second formula.
-- **Sites** (`input.work_sites`): place, start, end, days a week or a month, origin (home / pickup), distance, minutes,
+- **Sites** (`input.work_sites`): place, start, end, days a week or a month, origin (home / employer_apartment / own_apartment / pickup), distance, minutes,
   `estimated`. Sites with a number of days take the first free work days of each week (Sunday to Saturday) or calendar
   month, in the form's order. A site with no number of days takes every work day left. A day belongs to one site.
+- **From an apartment** (supplied by the defendant, or rented by the worker; user decision, 25.12.2026): the 50 km are measured from where he really
+  travelled that day. The days he came from home at the start of the week, or returned to it, are a separate row of the
+  same place, from home. The origin changes only the measuring point and the wording of the claim, not the formula.
 - A site without distance or time is not claimed (`status` "missing") and the results say what to complete. Nothing is
   assumed: the worker must prove the sites, the distance and the number of days (rulings: LEGAL_TEXT, topic `travel_time`).
 - `estimated` = filled by "אומדן מרחק" (static-data §localities) and not yet checked: yellow placeholders in the claim, a

@@ -12,9 +12,27 @@ import { fieldHelp } from '../../helpTexts';
 import type { WorkSite } from '../../types';
 import { endBeforeStartError } from '../formValidation';
 import { generateId } from '../helpers';
+import { newSiteOrigin } from '../lodgingPlace';
 import type { EditorSectionProps } from '../types';
 import DistanceEstimateButton from './DistanceEstimate';
 import { DeleteItemButton } from './listItemControls';
+
+type Origin = NonNullable<WorkSite['origin']>;
+
+/** Where the trip to the site began. The apartments are named as in "היכן לן העובד" */
+const ORIGINS: { value: Origin; label: string }[] = [
+  { value: 'home', label: 'מביתו' },
+  { value: 'employer_apartment', label: 'מדירה שסיפקה הנתבעת' },
+  { value: 'own_apartment', label: 'מדירה ששכר' },
+  { value: 'pickup', label: 'ממקום איסוף של הנתבעת' },
+];
+
+/** The first field of the distance estimate; home = its own name, filled with the plaintiff's residence */
+const ESTIMATE_FROM: Partial<Record<Origin, string>> = {
+  employer_apartment: 'מקום הדירה',
+  own_apartment: 'מקום הדירה',
+  pickup: 'מקום האיסוף',
+};
 
 const hasData = (s: WorkSite) => !!(s.place || s.start || s.end || s.days || s.distance_km || s.travel_minutes);
 
@@ -22,7 +40,7 @@ export default function WorkSitesFields({ formData, updateField }: Pick<EditorSe
   const sites = formData.work_sites ?? [];
   const change = (idx: number, patch: Partial<WorkSite>) =>
     updateField('work_sites', sites.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
-  const add = () => updateField('work_sites', [...sites, { id: generateId(), place: '', days_unit: 'week', origin: 'home' }]);
+  const add = () => updateField('work_sites', [...sites, { id: generateId(), place: '', days_unit: 'week', origin: newSiteOrigin(formData.claim_document?.lodging_place) }]);
   return (
     <div style={{ marginBottom: 12 }}>
       <Row justify="space-between" align="middle" style={{ marginBottom: 12 }}>
@@ -84,7 +102,7 @@ export default function WorkSitesFields({ formData, updateField }: Pick<EditorSe
                 value={site.origin ?? 'home'}
                 onChange={(e) => change(idx, { origin: e.target.value })}
                 optionType="button"
-                options={[{ value: 'home', label: 'מביתו' }, { value: 'pickup', label: 'ממקום איסוף של הנתבעת' }]}
+                options={ORIGINS}
               />
             </Field>
             <Row gutter={12} align="bottom" style={{ rowGap: 8 }}>
@@ -100,8 +118,8 @@ export default function WorkSitesFields({ formData, updateField }: Pick<EditorSe
               </Col>
               <Col>
                 <DistanceEstimateButton
-                  origin={site.origin === 'pickup' ? '' : formData.claim_document?.plaintiff_residence ?? ''}
-                  originLabel={site.origin === 'pickup' ? 'מקום האיסוף' : undefined}
+                  origin={site.origin && site.origin !== 'home' ? '' : formData.claim_document?.plaintiff_residence ?? ''}
+                  originLabel={ESTIMATE_FROM[site.origin ?? 'home']}
                   destination={site.place ?? ''}
                   ariaLabel={`אומדן מרחק לאתר עבודה ${idx + 1}`}
                   onUse={({ km, minutes, destination }) => change(idx, { place: site.place || destination, distance_km: km, travel_minutes: minutes, estimated: true })}

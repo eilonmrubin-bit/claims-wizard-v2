@@ -180,6 +180,10 @@ class ClaimDocumentInput:
     defendant_periods: list[dict] = field(default_factory=list)
 
 
+# His home, the apartment the defendant supplied, the one he rented, or where the employer picked him up
+WORK_SITE_ORIGINS = ("home", "employer_apartment", "own_apartment", "pickup")
+
+
 @dataclass
 class WorkSite:
     """A place the worker travelled to (renovation worker, travel/SKILL.md §Travel Time)."""
@@ -188,7 +192,7 @@ class WorkSite:
     end: date | None = None           # None = to its end
     days: int | None = None           # work days there in each week / month. None = every work day
     days_unit: str = "week"           # "week" | "month"
-    origin: str = "home"              # "home" | "pickup" (where the employer picked him up)
+    origin: str = "home"              # where the trip began: one of WORK_SITE_ORIGINS
     distance_km: Decimal | None = None  # one way, from the origin
     travel_minutes: Decimal | None = None  # one way, the whole trip
     estimated: bool = False           # the distance and the time came from the program's estimate, unchecked

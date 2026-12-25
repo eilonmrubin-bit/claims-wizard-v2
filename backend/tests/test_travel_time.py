@@ -15,7 +15,7 @@ from app.main import app
 from app.modules.travel_time import assign_sites, minutes_beyond
 from app.ssot import WorkSite
 from app.utils.locality_distance import estimate, find_localities
-from tests.qa_cases import FAR_SITES, _on_site_case, _period_case
+from tests.qa_cases import APARTMENT_SITES, FAR_SITES, _on_site_case, _period_case
 from tests.test_affidavit import _lines, _options
 from tests.test_claim_export import _export, _paragraphs
 from tests.test_travel_cost import _calc
@@ -105,6 +105,26 @@ def test_claim_affidavit_and_excel(gender):
     assert problems == [] and "זמן נסיעה" in wb.sheetnames
     sources = " ".join(str(c) for row in wb["מקורות נורמטיביים"].iter_rows(values_only=True) for c in row if c)
     assert "66 הוצאות נסיעה וזמן נסיעה לעובד שיפוצים" in sources
+
+
+@pytest.mark.parametrize("gender, his", [("male", "מהדירה ששכר התובע"), ("female", "מהדירה ששכרה התובעת")])
+def test_the_distance_is_measured_from_the_apartment_he_travelled_from(gender, his):
+    case = {**_period_case("2023-01-01", "2024-12-30", industry="construction", wage=60, wage_type="hourly", birth_year=1985, gender=gender),
+            "is_renovation_worker": True, "work_sites": APARTMENT_SITES}
+    r = _calc(case)
+    claim = " ".join(_paragraphs(_export(r)))
+    supplied = "מהדירה שסיפקה הנתבעת " + ("לתובע" if gender == "male" else "לתובעת")
+    for km, origin in ((130, "ממקום מגורי"), (70, supplied), (65, his)):
+        assert f"המרוחק {km} ק\"מ {origin}" in claim
+    assert claim.count("ביתר ימי עבודת") == 2 and "בכל ימי עבודת" not in claim  # one day a week was from home
+    data, unvoiced = build_affidavit_docx_checked(r, _options())
+    sworn = " ".join(_lines(data))
+    assert unvoiced == [] and "מהדירה שסיפקה לי הנתבעת" in sworn and "מהדירה ששכרתי" in sworn
+    assert build_appendix(r)[1] == []
+
+
+def test_an_unknown_origin_is_the_home():
+    assert _worker([{**TEL_AVIV, "origin": "moon"}])["input"]["work_sites"][0]["origin"] == "home"
 
 
 def test_the_only_right_claimed():

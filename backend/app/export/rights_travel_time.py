@@ -38,7 +38,7 @@ def sheet_travel_time(wb, ctx: Ctx) -> RightSheet | None:
     rs.header([f"הזמן שמעבר ל-{free} ק\"מ בכל נסיעה = זמן הנסיעה × (המרחק - {free}) ÷ המרחק.",
                "לכל חודש ואתר: מספר הנסיעות × הזמן שמעבר, בשעות × השכר השעתי הרגיל.",
                f"הזכות לפי סעיף 66 לצו ההרחבה{source_note(ctx, 'construction_order')}.",
-               "יום שבו נסע העובד מביתו וחזר הוא 2 נסיעות. יום יציאה ללינה או יום חזרה ממנה הוא נסיעה אחת.",
+               "יום שבו נסע העובד לאתר וחזר הוא 2 נסיעות. יום יציאה ללינה או יום חזרה ממנה הוא נסיעה אחת.",
                *[_site_line(sites[i], i, lines) for i, lines in by_site.items()]], ctx.lim_line("general"))
     rs.table([Col("month", "חודש", 14, FMT_MONTH), Col("site", "אתר", 18),
               Col("trips", "נסיעות", 9, FMT_INT, total=True), Col("km", "מרחק (ק\"מ)", 10, FMT_NUM2),

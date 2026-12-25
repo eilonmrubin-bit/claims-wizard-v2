@@ -455,13 +455,25 @@ def some_meals(days: str) -> str:
                f"הנתבעת סיפקה לי ארוחה ב{days} בשבוע בלבד. ימים אלה אינם נכללים בחישוב.")
 
 
-def worked_at_site(span: str, days: str, place: str, km: str, pickup: bool, minutes: str, beyond: str) -> str:
-    """span: "מיום ... ועד יום ..."; days: "3 ימים בשבוע", "" = every work day."""
+# From where the 50 km of the travel time are measured (WorkSite.origin): claim, affidavit
+TRAVELLED_FROM = {
+    "home": ("ממקום מגוריו", "ממקום מגוריי"),
+    "employer_apartment": ("מהדירה שסיפקה הנתבעת לתובע", "מהדירה שסיפקה לי הנתבעת"),
+    "own_apartment": ("מהדירה ששכר התובע", "מהדירה ששכרתי"),
+    "pickup": ("מהמקום שממנו הסיעה הנתבעת את התובע", "מהמקום שממנו הסיעה אותי הנתבעת"),
+}
+
+
+def worked_at_site(span: str, days: str, shared: bool, place: str, km: str, origin: str, minutes: str, beyond: str) -> str:
+    """span: "מיום ... ועד יום ..."; days: "3 ימים בשבוע", "" = every work day, or (shared) every
+    day left by the rows that have a number of days."""
+    every = "ביתר" if shared else "בכל"
+    his, mine = TRAVELLED_FROM[origin]
     trip = (f"הנסיעה לכל כיוון ארכה כ-{minutes} דקות, ומתוכן כ-{beyond} דקות מעבר ל-50 הק\"מ הראשונים.")
-    return say(f"{span} עבד התובע {days or 'בכל ימי עבודתו'} באתר העבודה ב{place}, המרוחק {km} ק\"מ "
-               f"{'מהמקום שממנו הסיעה הנתבעת את התובע' if pickup else 'ממקום מגוריו'}. {trip}",
-               f"{span} עבדתי {days or 'בכל ימי עבודתי'} באתר העבודה ב{place}, המרוחק {km} ק\"מ "
-               f"{'מהמקום שממנו הסיעה אותי הנתבעת' if pickup else 'ממקום מגוריי'}. {trip}")
+    return say(f"{span} עבד התובע {days or f'{every} ימי עבודתו'} באתר העבודה ב{place}, המרוחק {km} ק\"מ "
+               f"{his}. {trip}",
+               f"{span} עבדתי {days or f'{every} ימי עבודתי'} באתר העבודה ב{place}, המרוחק {km} ק\"מ "
+               f"{mine}. {trip}")
 
 
 def by_order(source: str, right: str, unpaid: str) -> str:

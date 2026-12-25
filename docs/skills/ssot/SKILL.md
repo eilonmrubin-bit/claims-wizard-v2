@@ -162,7 +162,7 @@ SSOT.input {
   employer_meal_days: int?               // עובד שיפוצים: ימים בשבוע עם ארוחה מהמעסיק (0-7). null = לא צוין (meal-allowance §14)
   work_sites: WorkSite[]                 // עובד שיפוצים: אתרי העבודה לזמן הנסיעה (travel §Travel Time). ריק = לא צוינו
     // WorkSite {place: string, start: date?, end: date? (ריק = כל תקופת העבודה), days: int? (ריק = כל יום שנותר),
-    //           days_unit: "week"|"month", origin: "home"|"pickup", distance_km: decimal?, travel_minutes: decimal?,
+    //           days_unit: "week"|"month", origin: "home"|"employer_apartment"|"own_apartment"|"pickup", distance_km: decimal?, travel_minutes: decimal?,
     //           estimated: boolean}     // המרחק והזמן הם אומדן שעוד לא נבדק
   filing_date: date?                     // תאריך הגשת תביעה. לא הוזן → תאריך ביצוע החישוב (limitation/SKILL.md)
   worked_on_holidays: boolean            // העובד עבד בחגים שחלו בימי עבודה לפי הדפוס (ברירת מחדל false מ-12.12.2026, holidays/SKILL.md)

@@ -31,6 +31,7 @@ from ..ssot import (
     VisitGroup,
     WeekPatternB,
     WorkPattern,
+    WORK_SITE_ORIGINS,
     WorkSite,
 )
 from .read_claim import parse_claim_document, parse_defendant
@@ -282,7 +283,7 @@ def parse_work_sites(raw: Any) -> list[WorkSite]:
         days = _positive(s.get("days"))
         site = WorkSite(place=str(s.get("place") or "").strip(), start=parse_date(s.get("start") or None), end=parse_date(s.get("end") or None),
                         days=int(days) if days else None, days_unit="month" if s.get("days_unit") == "month" else "week",
-                        origin="pickup" if s.get("origin") == "pickup" else "home",
+                        origin=s["origin"] if s.get("origin") in WORK_SITE_ORIGINS else "home",
                         distance_km=_positive(s.get("distance_km")), travel_minutes=_positive(s.get("travel_minutes")),
                         estimated=bool(s.get("estimated")))
         if site.place or site.distance_km or site.travel_minutes or site.days or site.start or site.end:

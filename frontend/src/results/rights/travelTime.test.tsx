@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import WorkSitesFields from '../../app/sections/WorkSitesFields';
+import { newSiteOrigin } from '../../app/lodgingPlace';
 import { createEmptyInput } from '../../app/helpers';
 import type { WorkSite } from '../../types';
 import type { TravelTimeResult } from '../types';
@@ -29,6 +30,19 @@ describe('travel time of a renovation worker', () => {
     expect(html).toContain('תל אביב: המרחק וזמן הנסיעה הם אומדן');
     expect(html).toContain('עפולה: חסר מרחק או זמן נסיעה');
     expect(html).toContain('46.67');
+  });
+
+  it('offers the apartments as the place he travelled from', () => {
+    const html = renderToStaticMarkup(<WorkSitesFields formData={{ ...createEmptyInput(), work_sites: SITES }} updateField={() => {}} />);
+    for (const label of ['מביתו', 'מדירה שסיפקה הנתבעת', 'מדירה ששכר', 'ממקום איסוף של הנתבעת']) {
+      expect(html.split(`>${label}<`)).toHaveLength(SITES.length + 1);
+    }
+  });
+
+  it('a new site starts from the place the plaintiff slept in', () => {
+    expect(newSiteOrigin('own_apartment')).toBe('own_apartment');
+    expect(newSiteOrigin('sites')).toBe('home');
+    expect(newSiteOrigin(undefined)).toBe('home');
   });
 
   it('marks only an estimated site in the form', () => {
