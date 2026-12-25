@@ -69,7 +69,8 @@ def lodging(start, end, *periods, industry="construction"):
     return _period_case(start, end, industry=industry, lodging_input={"periods": [
         {"id": f"l{i}", "start": a, "end": b, "pattern_type": kind, "cycle_weeks": 1,
          "visit_groups": [{"id": f"v{i}", "nights_per_visit": n, "count": 1}]}
-        for i, (a, b, kind, n) in enumerate(periods)]})
+        for i, (a, b, kind, n) in enumerate(periods)]},
+        claim_document={"plaintiff_gender": "male", "defendant_gender": "female", "lodging_demand": "employer"})
 
 
 def test_nights_of_a_week_cut_between_months():
