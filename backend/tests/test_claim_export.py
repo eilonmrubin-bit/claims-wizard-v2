@@ -581,6 +581,18 @@ class TestGender:
         assert feminine_text('זכאי התובע למענק (ועובד בשכר חודשי, למחצית משכרו בשנה) לפי שכרו.') == \
             'זכאית התובעת למענק (ועובד בשכר חודשי, למחצית משכרו בשנה) לפי שכרה.'
 
+    def test_a_renovation_worker_who_is_a_woman(self):
+        """25.12.2026: the sentence after the rule about "עובד" belongs to it, and in the affidavit she is "עובדת שיפוצים"."""
+        from app.export.affidavit_docx import Options, build_affidavit_docx_checked
+        ssot = _computed_ssot(termination_reason="fired", industry="construction", is_renovation_worker=True,
+                              work_sites=[{"place": "אילת", "distance_km": 100, "travel_minutes": 90}])
+        ssot["input"]["claim_document"] = {"plaintiff_gender": "female"}
+        claim = _text(_export(ssot))
+        with zipfile.ZipFile(io.BytesIO(build_affidavit_docx_checked(ssot, Options())[0])) as z:
+            affidavit = _text(z.read("word/document.xml").decode("utf-8"))
+        assert "נחשב כחלק ממניין שעות עבודתו." in claim and '"עובדת שיפוצים" כהגדרתה' in claim
+        assert '"עובדת שיפוצים" כהגדרתה' in affidavit
+
     def test_female_plaintiff_industry_seniority_agrees(self):
         """QA 12.12.2026: "החזיק התובעת" and "הייתה התובעת בעל ותק" (construction, prior seniority)."""
         ssot = _computed_ssot(termination_reason="fired", industry="construction",
