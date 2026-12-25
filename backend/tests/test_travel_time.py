@@ -67,8 +67,9 @@ def test_not_claimed():
         assert "זמן נסיעה" not in " ".join(_paragraphs(_export(r)))
 
 
-def test_sleeping_at_the_site_leaves_one_trip_out_and_one_back():
-    case = _on_site_case("construction", "weekly", 3, is_renovation_worker=True)
+@pytest.mark.parametrize("pattern, nights", [("weekly", 3), ("monthly", 15)])
+def test_sleeping_at_the_site_leaves_one_trip_out_and_one_back(pattern, nights):
+    case = _on_site_case("construction", pattern, nights, is_renovation_worker=True)
     r = _calc({**case, "work_sites": [{**TEL_AVIV, "days": None}]})
     trips = sum(m["trips"] for m in _tt(r)["monthly_breakdown"])
     commuting = _calc({**case, "claim_document": {**case["claim_document"], "lodging_place": "home"},

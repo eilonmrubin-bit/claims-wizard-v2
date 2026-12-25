@@ -528,7 +528,7 @@ def compute_travel(
         if trips is not None:
             # the month's visits laid out from its first work date, as in a month lodged in part
             month_dates = sorted(monthly_work_days_by_calendar.get(month_key, set()))
-            marks, cursor = _place_visits(len(month_dates), period)
+            marks, cursor = place_visits(len(month_dates), period)
             trips.update({d: 2 if i >= cursor else 1 for i, d in enumerate(month_dates) if i >= cursor or marks[i]})
 
         # Update weekly details for this month to reflect adjusted values
