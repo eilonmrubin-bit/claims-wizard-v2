@@ -2,6 +2,7 @@
 
 import io
 
+import pytest
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 
@@ -191,6 +192,14 @@ class TestSummaryParties:
         assert det["התובע"].value == "[שם התובע]"
         assert det["הנתבע"].value == "[שם הנתבע]"
         assert det["התובע"].fill.fgColor.rgb.endswith("FFFF00")
+
+    @pytest.mark.parametrize("reason,word", [("fired", "פוטרה"), ("resigned", "התפטרה"),
+                                             ("resigned_as_fired", "התפטרה בדין מפוטרת")])
+    def test_the_end_of_the_employment_of_a_woman(self, reason, word):
+        ssot = _computed_ssot(termination_reason=reason)
+        ssot["input"]["claim_document"] = {"plaintiff_gender": "female"}
+        _, wb = _export(ssot)
+        assert self._details(wb["סיכום"])["סיום ההעסקה"].value == word
 
     def test_every_sheet_header_has_the_names(self):
         ssot = _computed_ssot(termination_reason="fired",

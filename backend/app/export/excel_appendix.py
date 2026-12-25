@@ -32,6 +32,7 @@ from .layout import (
     d, fmt_d, setup_print,
 )
 from .claim_defendants import defendants
+from .claim_grammar import feminine_text
 from .daily_overtime import sheet_overtime_daily
 from .rights import BUILDERS
 from .rights_seniority import seniority_resets
@@ -84,10 +85,11 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
     for p in parties:
         label = "הנתבע" if len(parties) == 1 else f"נתבע {p.n}"
         details.append((label, _party(p.name, "שם הנתבע", "ת\"ז" if p.role == "owner" else "ח\"פ", p.id_number)))
+    ended = TERMINATION.get(inp.get("termination_reason") or "", "")
     details += [
         ("תקופת העסקה", period),
         ("ענף", INDUSTRY.get(inp.get("industry"), inp.get("industry") or "")),
-        ("סיום ההעסקה", TERMINATION.get(inp.get("termination_reason") or "", "")),
+        ("סיום ההעסקה", feminine_text(ended, about_plaintiff=True) if ctx.female else ended),
         ("מועד הגשת התביעה", fmt_d(ctx.filing)),
     ]
     for tid in ("general", "vacation"):
