@@ -18,6 +18,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Callable, Container
 
+from app.modules.travel_layout import break_ends_between, layout_cut_block, place_visits, split_at_breaks, weekly_period_on
 from app.ssot import (
     Week,
     Shift,
@@ -134,73 +135,44 @@ def assign_block_travel_days(
     return layout_block_travel_days(block_dates, active_period)[0]
 
 
-def _place_visits(count: int, period: LodgingPeriod) -> tuple[list[int], int]:
-    """(1 for each work date that is a departure or a return day, the index after the last visit):
-    the visits in order from the first of `count` work dates; the last date returns a cut visit."""
-    marks, cursor = [0] * count, 0
-    for vg in period.visit_groups:
-        for _ in range(vg.count):
-            if cursor >= count:
-                break
-            ret = min(cursor + vg.nights_per_visit, count - 1)
-            marks[cursor] = marks[ret] = 1
-            cursor = ret + 1
-    return marks, cursor
-
-
-def _break_ends_between(before: date, after: date, is_employed: Callable[[date], bool] | None) -> bool:
-    """A break in the employment ends between two work dates: the worker went home for the break and
-    came back after it (user, 25.12.2026). The day after a period, on which its last night shift is
-    counted, stays with the period."""
-    return is_employed is not None and not all(
-        is_employed(before + timedelta(days=k)) for k in range((after - before).days))
-
-
-def _split_at_breaks(dates: list[date], is_employed: Callable[[date], bool] | None) -> list[list[date]]:
-    """Work dates in order, cut at every break in the employment."""
-    parts: list[list[date]] = []
-    for d in dates:
-        if parts and not _break_ends_between(parts[-1][-1], d, is_employed):
-            parts[-1].append(d)
-        else:
-            parts.append([d])
-    return parts
-
-
 def layout_weekly_blocks(
     weeks: list[tuple[date, date, list[date]]],
     lodging_input: LodgingInput | None,
     skip: Container[date],
     is_employed: Callable[[date], bool] | None,
+    lodged_on: Callable[[date], LodgingPeriod | None],
 ) -> tuple[dict[date, int], dict[date, int]]:
-    """layout_block_travel_days over the whole employment, except the weeks of monthly lodging. A block
+    """layout_block_travel_days over the whole employment. A block
     is cycle_weeks consecutive work weeks of one lodging period; a break in the employment ends the
     block, also in mid-week, and a new one starts after it (travel/SKILL.md §Block-based computation).
 
     Args:
         weeks: (week start, week end, its work dates), in order
         skip: dates counted elsewhere (monthly lodging of a part of a month)
+        lodged_on: the weekly lodging of a work date; a block it covers in part is laid out by layout_cut_block
     """
     blocks: list[tuple[LodgingPeriod | None, list[list[date]]]] = []
     for start, end, dates in weeks:
-        parts = _split_at_breaks(dates, is_employed)
+        parts = split_at_breaks(dates, is_employed)
         for part in parts:
             span = (start, end) if len(parts) == 1 else (part[0], part[-1])
             period = find_active_lodging_period(*span, lodging_input)
-            if period is not None and period.pattern_type == "monthly":
-                blocks.append((period, []))
-                continue
             last = blocks[-1] if blocks else None
-            if (last and last[1] and period is not None and last[0] is not None and last[0].id == period.id
+            if (last and period is not None and last[0] is not None and last[0].id == period.id
                     and period.pattern_type == "weekly" and len(last[1]) < period.cycle_weeks
-                    and not _break_ends_between(last[1][-1][-1], part[0], is_employed)):
+                    and not break_ends_between(last[1][-1][-1], part[0], is_employed)):
                 last[1].append(part)
             else:
                 blocks.append((period, [part]))
     travel: dict[date, int] = {}
     commute: dict[date, int] = {}
-    for period, parts in blocks:
-        days, from_home = layout_block_travel_days([d for part in parts for d in part if d not in skip], period)
+    for _, parts in blocks:
+        dates = [d for part in parts for d in part if d not in skip]
+        lodged_by = {d: lodged_on(d) for d in dates}
+        if len({p.id if p else None for p in lodged_by.values()}) > 1:
+            days, from_home = layout_cut_block(dates, lodged_by.get)
+        else:
+            days, from_home = layout_block_travel_days(dates, lodged_by[dates[0]] if dates else None)
         travel.update(days)
         commute.update(from_home)
     return travel, commute
@@ -232,8 +204,8 @@ def split_monthly_lodging(
                 whole[key] = p
                 break
             inside = sorted(d for d in dates if p.start <= d <= p.end and d not in partial)
-            for part in _split_at_breaks(inside, is_employed):
-                marks, cursor = _place_visits(len(part), p)
+            for part in split_at_breaks(inside, is_employed):
+                marks, cursor = place_visits(len(part), p)
                 partial.update({d: False if i >= cursor else True if marks[i] else None for i, d in enumerate(part)})
     return whole, partial
 
@@ -259,7 +231,7 @@ def layout_block_travel_days(
 
     total = compute_block_travel_days(count, active_period)
 
-    marks, cursor = _place_visits(count, active_period)
+    marks, cursor = place_visits(count, active_period)
     for i in range(cursor, count):
         marks[i] = 1
     commute = {dates[i]: 1 for i in range(cursor, count)}
@@ -442,24 +414,29 @@ def compute_travel(
             rate_cache[d, trip] = (get_trip_rate if trip else get_travel_rate)(industry, travel_distance_km, d)
         return rate_cache[d, trip]
 
+    def lodged_on(d: date) -> LodgingPeriod | None:
+        """A last night shift is counted on the day after the employment: the lodging of its own day."""
+        own = d if is_employed is None or is_employed(d) else d - timedelta(days=1)
+        return weekly_period_on(own, lodging_input if has_lodging else None)
+
     # Whole travel days on actual dates, in blocks of cycle_weeks work weeks (not for monthly
     # lodging, which is counted per calendar month below)
     day_travel, day_commute = layout_weekly_blocks(
         [(w.start_date, w.end_date or w.start_date, week_dates[w.id]) for w, _ in work_weeks if w.start_date],
-        lodging_input if has_lodging else None, partial_lodging, is_employed)
+        lodging_input if has_lodging else None, partial_lodging, is_employed, lodged_on)
 
     for week, work_days in work_weeks:
         if week.start_date is None:
             continue
         active_period = find_active_lodging_period(
             week.start_date, week.end_date or week.start_date, lodging_input if has_lodging else None)
-        is_monthly = active_period is not None and active_period.pattern_type == "monthly"
 
         # Determine week pattern string for display
         if active_period is None or active_period.pattern_type == "none":
             week_pattern = "no_lodging"
         elif active_period.pattern_type == "weekly":
-            week_pattern = "weekly_lodging"
+            # the lodging can touch a week outside its work days only
+            week_pattern = "weekly_lodging" if any(map(lodged_on, week_dates[week.id])) else "no_lodging"
         elif active_period.pattern_type == "monthly":
             week_pattern = "monthly_lodging"
         else:
@@ -481,8 +458,6 @@ def compute_travel(
             if d in partial_lodging:
                 n = 0 if partial_lodging[d] is None else 1
                 commute = 1 if partial_lodging[d] is False else 0
-            elif is_monthly:  # the lodging ended or starts in this week: a day from home
-                n = commute = 1
             else:
                 n, commute = day_travel.get(d, 0), day_commute.get(d, 0)
             if n == 0:

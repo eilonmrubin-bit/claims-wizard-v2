@@ -133,4 +133,9 @@ def used_rules(ctx: "Ctx", right_id: str, rules: list[dict]) -> list[dict]:
     if pick is None:
         return rules
     used = pick(ctx, ctx.s["rights_results"].get(right_id) or {})
-    return [x for x in rules if x["key"] in used]
+    out = [x for x in rules if x["key"] in used]
+    if right_id == "overtime" and (ctx.inp.get("alternative") or {}).get("daily_threshold") == "nine":
+        # The alternative calculation by a 9-hour day: the ruling on the 8.4-hour day is not its source
+        out = [{**x, "source": "; ".join(s for s in x["source"].split("; ") if s.startswith("סעיף"))}
+               if x["key"] == "week" else x for x in out]
+    return out

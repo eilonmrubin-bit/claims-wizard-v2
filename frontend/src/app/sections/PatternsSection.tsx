@@ -19,6 +19,7 @@ import { HelpLabel } from '../../components/Help';
 import PatternTypePicker from '../../components/PatternTypePicker';
 import WeekPanel from '../../components/WeekPanel';
 import { fieldHelp } from '../../helpTexts';
+import { nightMeetsDay } from '../../components/weekPanel/weekUtils';
 import type { CountPeriod, NightPlacement, ShiftInputMode } from '../../types';
 
 export type PatternsSectionProps = Pick<
@@ -263,6 +264,11 @@ export default function PatternsSection({
                     <Radio value="average">ממוצע</Radio>
                   </Radio.Group>
                 </Field>
+              )}
+              {nightMeetsDay(pattern.level_c) && (
+                <div className="wp-warn" role="alert">
+                  משמרת הלילה נמשכת אל תוך משמרת היום שאחריה, והשעות החופפות נספרות פעמיים.
+                </div>
               )}
             </>
           )}

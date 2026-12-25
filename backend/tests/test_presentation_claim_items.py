@@ -6,26 +6,24 @@ from decimal import Decimal as D
 
 import pytest
 
-from app.modules.presentation_claim_items import claim_items, payslip_months
+from app.modules.presentation_claim_items import claim_items, notice_months, payslip_months
 from app.modules.presentation_minwage import minimum_wage_rows
 from app.modules.salary_conversion import get_minimum_wage
-from app.ssot import SalaryTier, SalaryType, EmploymentPeriod, PeriodMonthRecord, RightsResults, SSOTInput, TotalEmployment
+from app.ssot import SalaryTier, SalaryType, EmploymentPeriod, PeriodMonthRecord, RightsResults, SSOTInput
 
 
-def _items(months="5.4", salary="6000", reason="fired", end=date(2024, 5, 31), wage=None, **cd):
+def _items(start=date(2024, 1, 1), salary="6000", reason="fired", end=date(2024, 5, 31), wage=None, **cd):
     inp = SSOTInput()
     inp.termination_reason = reason
     if wage:
         inp.salary_tiers = [SalaryTier(id="old", start=date(2023, 1, 1), end=date(2023, 12, 31), type=SalaryType.MONTHLY),
                             SalaryTier(id="last", start=date(2024, 1, 1), end=end, type=wage)]
-    inp.employment_periods = [EmploymentPeriod(id="p", start=date(2024, 1, 1), end=end)]
+    inp.employment_periods = [EmploymentPeriod(id="p", start=start, end=end)]
     for k, v in cd.items():
         setattr(inp.claim_document, k, v)
-    te = TotalEmployment()
-    te.worked_duration.months_decimal = D(months)
     pmr = PeriodMonthRecord(month=(2024, 5))
     pmr.salary_monthly = D(salary)
-    return claim_items(inp, te, RightsResults(), [pmr])
+    return claim_items(inp, RightsResults(), [pmr])
 
 
 def test_short_employment_notice_by_the_law_days():
@@ -37,7 +35,7 @@ def test_short_employment_notice_by_the_law_days():
 
 
 def test_a_year_or_more_is_a_month():
-    ci = _items(months="12")
+    ci = _items(start=date(2023, 6, 1))
     assert ci.notice_days is None and ci.amounts["prior_notice"] == 6000
 
 
@@ -45,19 +43,34 @@ def test_a_year_or_more_is_a_month():
 def test_hourly_or_daily_wage_follows_section_4(wage):
     """Prior Notice Law §4 ("עובד בשכר"), by the wage at the end of the work: 2 years and 5 months
     = 21 + 2 days (בר"ע (ארצי) 33485-07-11 אורזך), each 1/30 of the monthly wage."""
-    ci = _items(months="29.3", wage=wage)
+    ci = _items(start=date(2021, 12, 23), wage=wage)
     assert ci.notice_monthly_paid is False and ci.notice_days == 23
     assert ci.notice_daily == D(6000) / 30 and ci.amounts["prior_notice"] == D(6000) * 23 / 30
-    assert _items(months="11.9", wage=wage).notice_days == 11        # first year: a day per month
-    assert _items(months="16", wage=wage).notice_days == 16          # second year: 14 + 2
-    assert _items(months="36", wage=wage).amounts["prior_notice"] == 6000  # after three years: a month
+    assert _items(start=date(2023, 2, 1), wage=wage).notice_days == 16          # second year: 14 + 2
+    assert _items(start=date(2021, 6, 1), wage=wage).amounts["prior_notice"] == 6000  # after three years: a month
 
 
 def test_monthly_wage_follows_section_3():
-    ci = _items(months="11.9", wage=SalaryType.MONTHLY)
+    ci = _items(start=date(2023, 7, 1), wage=SalaryType.MONTHLY)
     assert ci.notice_monthly_paid is True and ci.notice_days == D("18.5")
-    assert _items(months="12", wage=SalaryType.MONTHLY).notice_days is None
+    assert _items(start=date(2023, 6, 1), wage=SalaryType.MONTHLY).notice_days is None
 
+
+def test_a_part_of_a_month_gives_its_part_of_the_days():
+    """User, 25.12.2026, ע"ע (ארצי) 420/06 קוגן §§15-17: nine months and three weeks, 9.75 days there."""
+    start, end = date(2023, 8, 11), date(2024, 5, 31)  # nine months to 10 May, and 21 of the 31 days to 10 June
+    assert _items(start=start, end=end, wage=SalaryType.HOURLY).notice_days == pytest.approx(9 + D(21) / 31)
+    assert _items(start=start, end=end).notice_days == pytest.approx(6 + D("2.5") * (3 + D(21) / 31))
+    # four days short of a year are not a year (360 days were counted as 12 months)
+    near = _items(start=date(2023, 6, 5), salary="9000")
+    assert near.notice_days == pytest.approx(6 + D("2.5") * (5 + D(27) / 31)) and 8500 < near.amounts["prior_notice"] < 8700
+    assert _items(start=date(2024, 5, 2)).notice_days == 0  # less than a month
+
+
+@pytest.mark.parametrize("first_end, months", [(date(2023, 3, 15), "4.5"), (date(2023, 3, 31), 5)])
+def test_a_break_does_not_count(first_end, months):
+    periods = [EmploymentPeriod(id="a", start=date(2023, 3, 1), end=first_end), EmploymentPeriod(id="b", start=date(2023, 5, 1), end=date(2023, 8, 31))]
+    assert abs(notice_months(periods) - D(months)) < D("0.02")
 
 def test_a_typed_notice_stays():
     ci = _items(manual_items={"prior_notice": D(1234)})

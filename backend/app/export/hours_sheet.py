@@ -129,23 +129,17 @@ def build_hours_sheet(wb, ctx: Ctx) -> bool:
     total = r
     r += 2
     G, E, F = (f"{col[k]}{total}" for k in ("total", "regular", "ot"))
-    ot_rng = f"{col['ot']}{first}:{col['ot']}{last_row}"
     if partial:
-        days_rng = f"{col['days']}{first}:{col['days']}{last_row}"
-        months = f"{col['weight']}{total}"
-        months_ot = (f'(SUMIF({ot_rng},">0",{col["weight"]}{first}:{col["weight"]}{last_row})'
-                     f'+COUNTIFS({ot_rng},">0",{days_rng},""))')
-        what, what_ot = "סה\"כ משקל החודשים", "משקל החודשים שבהם היו שעות נוספות"
+        months, what = f"{col['weight']}{total}", "סה\"כ משקל החודשים"
     else:
-        months, months_ot = f"ROWS({ot_rng})", f'COUNTIF({ot_rng},">0")'
-        what, what_ot = "מספר החודשים", "מספר החודשים שבהם היו שעות נוספות"
+        months, what = f"ROWS({col['ot']}{first}:{col['ot']}{last_row})", "מספר החודשים"
     lines = [
         (f'ממוצע שעות חודשי: סה"כ שעות ÷ {what} =', f"={G}/{months}"),
         (f'מתוכן שעות המזכות בשכר רגיל: סה"כ שעות רגילות ÷ {what} =', f"={E}/{months}"),
     ]
-    if float(mh.get("ot_weight_total") or 0) > 0:
-        lines.append((f'ממוצע שעות נוספות בחודש: סה"כ שעות נוספות ÷ {what_ot} =',
-                      f"={F}/{months_ot}"))
+    if float(mh.get("ot_hours") or 0) > 0:
+        lines.append((f'ממוצע שעות נוספות בחודש: סה"כ שעות נוספות ÷ {what} =',
+                      f"={F}/{months}"))
     for text, formula in lines:
         ws.merge_cells(f"A{r}:{get_column_letter(n - 1)}{r}")
         t = ws.cell(r, 1, text)

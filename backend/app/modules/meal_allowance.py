@@ -25,99 +25,22 @@ from app.ssot import (
 )
 
 
-def count_actual_work_weeks(
-    start: date,
-    end: date,
-    daily_records: list[DailyRecord],
-) -> Decimal:
-    """Count work weeks that have at least one work day in the date range.
+def weeks_with_work(start: date, end: date, daily_records: list[DailyRecord]) -> set[date]:
+    """The Sundays of the weeks with at least one work day in start..end. A home week of a cyclic
+    pattern has none and gets no nights."""
+    return {_sunday(r.date) for r in daily_records if start <= r.date <= end and r.is_work_day}
 
-    For cyclic patterns, weeks without work days should not count for lodging.
 
-    Args:
-        start: Start date (inclusive)
-        end: End date (inclusive)
-        daily_records: List of daily records with is_work_day flag
+def _sunday(d: date) -> date:
+    return d - timedelta(days=(d.weekday() + 1) % 7)
 
-    Returns:
-        Decimal number of work weeks (weeks with at least one work day)
-    """
-    if start > end:
-        return Decimal("0")
 
-    # Group daily_records by week (Sun-Sat, using ISO week adjusted for Sun start)
-    # Week key = (year, week_number) where week starts on Sunday
-    def get_week_key(d: date) -> tuple[int, int]:
-        # Sunday = 0, so we use (date - days_since_sunday) as week start
-        days_since_sunday = (d.weekday() + 1) % 7
-        week_start = d - timedelta(days=days_since_sunday)
-        return (week_start.year, week_start.month, week_start.day)
-
-    # Find all weeks in the range
-    weeks_with_work: set[tuple[int, int, int]] = set()
-    all_weeks_in_range: set[tuple[int, int, int]] = set()
-
-    current = start
-    while current <= end:
-        week_key = get_week_key(current)
-        all_weeks_in_range.add(week_key)
-        current += timedelta(days=1)
-
-    # Check which weeks have work days
-    for record in daily_records:
-        if record.date < start or record.date > end:
-            continue
-        if record.is_work_day:
-            week_key = get_week_key(record.date)
-            weeks_with_work.add(week_key)
-
-    # For weeks that span the boundaries, we need to pro-rate
-    # For simplicity, count full weeks with work
-    # A more accurate method would count partial weeks proportionally
-
-    # Count full work weeks
-    work_week_count = len(weeks_with_work)
-
-    # Handle partial weeks at boundaries
-    # For start boundary: count fraction of first week in range
-    # For end boundary: count fraction of last week in range
-    first_week_key = get_week_key(start)
-    last_week_key = get_week_key(end)
-
-    # If the range spans multiple weeks, handle boundary fractions
-    if first_week_key != last_week_key:
-        # First week: what fraction is in range?
-        days_since_sunday_start = (start.weekday() + 1) % 7
-        days_in_first_week = 7 - days_since_sunday_start
-        first_week_fraction = Decimal(days_in_first_week) / Decimal(7)
-
-        # Last week: what fraction is in range?
-        days_since_sunday_end = (end.weekday() + 1) % 7
-        days_in_last_week = days_since_sunday_end + 1
-        last_week_fraction = Decimal(days_in_last_week) / Decimal(7)
-
-        # Adjust count: subtract 2 full weeks, add back partial fractions
-        if first_week_key in weeks_with_work and last_week_key in weeks_with_work:
-            # Both boundary weeks have work
-            total_weeks = Decimal(work_week_count - 2) + first_week_fraction + last_week_fraction
-        elif first_week_key in weeks_with_work:
-            # Only first boundary week has work
-            total_weeks = Decimal(work_week_count - 1) + first_week_fraction
-        elif last_week_key in weeks_with_work:
-            # Only last boundary week has work
-            total_weeks = Decimal(work_week_count - 1) + last_week_fraction
-        else:
-            # Neither boundary week has work (both were subtracted from count already)
-            total_weeks = Decimal(work_week_count)
-    else:
-        # Single week range
-        days_in_range = (end - start).days + 1
-        if first_week_key in weeks_with_work:
-            total_weeks = Decimal(days_in_range) / Decimal(7)
-        else:
-            total_weeks = Decimal(0)
-
-    return total_weeks
+def work_weeks_in(start: date, end: date, working: set[date]) -> Decimal:
+    """The part of the weeks with work that falls in start..end: seven days = one week. A week cut
+    between two months is counted in both, by its days in each, so nothing of it is lost (user,
+    25.12.2026)."""
+    days = sum(1 for k in range((end - start).days + 1) if _sunday(start + timedelta(days=k)) in working)
+    return Decimal(days) / Decimal(7)
 
 
 def get_months_in_range(start: date, end: date) -> list[tuple[int, int]]:
@@ -259,8 +182,9 @@ def compute_meal_allowance(
         # Only days inside the employment, month by month (user decision 24.12.2026: no nights
         # in a break between employment periods)
         clips = [
-            (part_start, part_end, year, month)
+            (part_start, part_end, year, month, working)
             for part_start, part_end in employed_ranges(period.start, period.end, employment_periods)
+            for working in [weeks_with_work(part_start, part_end, daily_records)]
             for year, month in get_months_in_range(part_start, part_end)
         ]
         # Whole nights (user decision 09.12.2026): fractions are carried in chronological order
@@ -268,7 +192,7 @@ def compute_meal_allowance(
         cumulative = Decimal("0")
         counted = 0
 
-        for part_start, part_end, year, month in clips:
+        for part_start, part_end, year, month, working in clips:
             clipped_start, clipped_end, days_in_clip = clip_period_to_month(
                 part_start, part_end, year, month
             )
@@ -289,9 +213,7 @@ def compute_meal_allowance(
                     Decimal(days_in_clip) / Decimal(days_in_full_month)
                 )
             elif period.pattern_type == "weekly":
-                # Count actual work weeks (weeks with at least one work day)
-                # This handles cyclic patterns where some weeks have no work
-                weeks_in_clip = count_actual_work_weeks(clipped_start, clipped_end, daily_records)
+                weeks_in_clip = work_weeks_in(clipped_start, clipped_end, working)
                 # Nights are entered per cycle block of cycle_weeks work weeks (user decision 09.12.2026);
                 # home weeks are not work weeks, so they get no nights
                 cycle_weeks = max(1, int(getattr(period, "cycle_weeks", 1) or 1))

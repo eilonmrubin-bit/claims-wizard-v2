@@ -4,6 +4,7 @@ Entry point for overtime calculation pipeline.
 Stage 8 (Pricing) runs separately after salary conversion.
 """
 
+from collections.abc import Hashable
 from dataclasses import dataclass, field
 
 from ...ssot import DailyRecord, Shift, Week, RestDay, District
@@ -35,6 +36,8 @@ def run_overtime_stages_1_to_7(
     district: District,
     config: OTConfig | None = None,
     holiday_windows: list | None = None,
+    same_work: dict[str, Hashable] | None = None,
+    rest_hours_notice: bool = False,
 ) -> OvertimeResult:
     """Run overtime calculation stages 1-7.
 
@@ -56,6 +59,8 @@ def run_overtime_stages_1_to_7(
         rest_day: Employee's rest day
         district: Employee's district
         config: OT configuration (uses default if None)
+        same_work: which effective periods' shifts join around midnight (stage 1)
+        rest_hours_notice: the employer gave a clear notice of the weekly rest hours (stage 7)
 
     Returns:
         OvertimeResult with shifts, weeks, and updated daily_records
@@ -65,7 +70,7 @@ def run_overtime_stages_1_to_7(
 
     try:
         # Stage 1: Shift Assembly
-        shifts = assemble_shifts(daily_records)
+        shifts = assemble_shifts(daily_records, same_work)
 
         if not shifts:
             # Stage 3.5 still runs even without shifts (fills day_segments)
@@ -91,7 +96,7 @@ def run_overtime_stages_1_to_7(
         shifts, weeks = detect_weekly_ot(shifts, weeks, config)
 
         # Stage 7: Rest Window Placement
-        shifts, weeks = place_rest_windows(shifts, weeks, rest_day, district, holiday_windows)
+        shifts, weeks = place_rest_windows(shifts, weeks, rest_day, district, holiday_windows, rest_hours_notice)
 
         # Stage 7.5: Fridays and rest-window overtime an industry order pays at a raised rate
         shifts = mark_order_fridays(shifts, rest_day, config)

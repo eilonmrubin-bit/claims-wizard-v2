@@ -8,8 +8,8 @@ set. The rules (user's decisions, 10.12-12.12.2026, kept as they were in the cla
   15,000; §26 at most 5,000 per payslip (a month of work), the notice law at most 15,000.
 - Prior notice and unlawful dismissal only when fired: notice without notice (no_prior_notice),
   unlawful dismissal without a hearing (no_hearing, default 5,000).
-- Prior notice not typed: the days of the Prior Notice Law 2001 by completed months and by the
-  kind of wage at the end of the work (verified in Nevo, 24.12.2026): §3 for a worker paid by
+- Prior notice not typed: the days of the Prior Notice Law 2001 by the months of work, a part of
+  a month as its part (user, 25.12.2026, ע"ע (ארצי) 420/06 קוגן), and by the kind of wage at the end of the work: §3 for a worker paid by
   the month ("עובד במשכורת"), §4 for an hourly / daily / per-shift worker ("עובד בשכר"). The days
   × a day's wage (the last monthly salary ÷ 182 × 8.4), never more than the monthly salary; when
   the law gives a month, the last monthly salary.
@@ -19,11 +19,11 @@ set. The rules (user's decisions, 10.12-12.12.2026, kept as they were in the cla
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from ..ssot import ClaimItems
-from ..utils.employment_breaks import split_continuous
+from ..utils.employment_breaks import add_months, split_continuous
 
 MANUAL_IDS = ("unpaid_wages", "prior_notice", "unlawful_dismissal", "section_26", "notice_law")
 DEFAULTS = {"section_26": Decimal(5000), "notice_law": Decimal(15000), "unlawful_dismissal": Decimal(5000)}
@@ -49,24 +49,29 @@ def payslip_months(periods: list) -> int:
 
 
 def notice_days(months_decimal: Decimal, monthly_paid: bool = True) -> Decimal | None:
-    """The days of prior notice by completed months of work; None when the law gives a month.
+    """The days of prior notice by the months of work; None when the law gives a month.
 
     Prior Notice Law 2001. §3, a worker paid by the month ("עובד במשכורת"): a day per month in
     the first 6 months, then 6 days + 2.5 per month, a month after one year. §4, any other worker
     ("עובד בשכר", Severance Pay Law §12: the main pay is not on a monthly basis): a day per month
     in the first year; 14 days + a day per two months of the second year; 21 days + a day per two
     months of the third year; a month after three years (בר"ע (ארצי) 33485-07-11 אורזך: 2 years
-    and 5 months = 23 days)."""
-    m = int(months_decimal + Decimal("1e-9"))
+    and 5 months = 23 days).
+    A part of a month gives its part of the month's days (ע"ע (ארצי) 420/06 קוגן). The pairs of
+    months of §4 are completed ones (אורזך), and work of less than a month gives nothing."""
+    whole = int(months_decimal + Decimal("1e-9"))
+    m = Decimal(whole) if abs(months_decimal - whole) < Decimal("1e-9") else months_decimal
+    if m < 1:
+        return Decimal(0)
     if monthly_paid:
         if m >= 12:
             return None
-        return Decimal(m) if m <= 6 else Decimal(6) + Decimal("2.5") * (m - 6)
+        return m if m <= 6 else Decimal(6) + Decimal("2.5") * (m - 6)
     if m >= 36:
         return None
     if m < 12:
-        return Decimal(m)
-    return Decimal(14 + (m - 12) // 2) if m < 24 else Decimal(21 + (m - 24) // 2)
+        return m
+    return Decimal(14 + (whole - 12) // 2) if m < 24 else Decimal(21 + (whole - 24) // 2)
 
 
 def paid_by_month(salary_tiers: list) -> bool:
@@ -77,14 +82,26 @@ def paid_by_month(salary_tiers: list) -> bool:
     return _value(max(tiers, key=lambda t: t.end).type) == "monthly"
 
 
-def notice_months(periods: list, total_employment) -> Decimal:
+def _calendar_months(start: date, end: date) -> Decimal:
+    """Whole calendar months from start to end (both included), and the part of the last one."""
+    after, whole = end + timedelta(days=1), 0
+    while add_months(start, whole + 1) <= after:
+        whole += 1
+    last = add_months(start, whole)
+    return whole + Decimal((after - last).days) / (add_months(start, whole + 1) - last).days
+
+
+def notice_months(periods: list) -> Decimal:
     """The months of work the notice is counted by: the employment since the last break of more
-    than six months, else all of it (employed days ÷ 30, as total_employment counts them)."""
+    than six months, without the breaks."""
     groups = split_continuous([p for p in periods or [] if p.start and p.end])
-    if len(groups) > 1:
-        days = {date.fromordinal(n) for p in groups[-1] for n in range(p.start.toordinal(), p.end.toordinal() + 1)}
-        return Decimal(len(days)) / 30
-    return Decimal((total_employment.worked_duration.months_decimal if total_employment else 0) or 0)
+    runs: list[list[date]] = []
+    for p in groups[-1] if groups else []:
+        if runs and p.start <= runs[-1][1] + timedelta(days=1):
+            runs[-1][1] = max(runs[-1][1], p.end)
+        else:
+            runs.append([p.start, p.end])
+    return sum((_calendar_months(a, b) for a, b in runs), Decimal(0))
 
 
 def last_monthly_salary(rights_results, pmrs: list) -> Decimal:
@@ -108,7 +125,7 @@ def _value(t) -> str:
     return str(getattr(t, "value", t) or "")
 
 
-def claim_items(inp, total_employment, rights_results, pmrs: list) -> ClaimItems:
+def claim_items(inp, rights_results, pmrs: list) -> ClaimItems:
     cd = inp.claim_document
     out = ClaimItems()
     for k, v in (cd.manual_items or {}).items():
@@ -136,7 +153,7 @@ def claim_items(inp, total_employment, rights_results, pmrs: list) -> ClaimItems
     if fired and cd.no_prior_notice is not False:
         monthly = last_monthly_salary(rights_results, pmrs)
         if "prior_notice" not in out.typed and monthly > 0:
-            months = notice_months(inp.employment_periods, total_employment)
+            months = notice_months(inp.employment_periods)
             out.notice_monthly_paid = paid_by_month(inp.salary_tiers)
             out.notice_days = notice_days(months, out.notice_monthly_paid)
             out.notice_daily = (monthly / MONTH_HOURS * DAY_HOURS if out.notice_monthly_paid

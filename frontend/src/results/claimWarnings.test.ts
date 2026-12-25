@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claimWarnings, endedOverSevenYearsAgo, NOTICE_LAW_WARNING, noticeLawMayBeBarred, SEVEN_YEARS_WARNING } from './claimWarnings';
+import { claimWarnings, endedOverSevenYearsAgo, NOTICE_LAW_WARNING, noticeLawMayBeBarred, oldSeparateJobs, SEVEN_YEARS_WARNING } from './claimWarnings';
 
 describe('endedOverSevenYearsAgo', () => {
   it('is true only when the filing is more than 7 years after the last end', () => {
@@ -37,4 +37,23 @@ describe('noticeLawMayBeBarred', () => {
     expect(claimWarnings(input('2010-01-01', '2032-02-01')).map(w => w.text)).toEqual([SEVEN_YEARS_WARNING]);
     expect(claimWarnings(input('2024-01-01', '2025-02-01', true))).toEqual([]);
   });
+});
+
+describe('oldSeparateJobs', () => {
+  const jobs = (firstEnd: string, secondStart: string) => ({
+    employment_periods: [{ start: '2020-01-01', end: '2024-05-31' }, { start: '2008-01-01', end: '2012-12-31' }]
+      .map((p, i) => (i ? { ...p, end: firstEnd } : { ...p, start: secondStart })),
+  });
+
+  it('names a job that ended over 7 years before the filing, with more than half a year after it', () => {
+    expect(oldSeparateJobs(jobs('2012-12-31', '2020-01-01'), '2026-12-01')).toEqual(['2012-12-31']);
+    expect(oldSeparateJobs(jobs('2012-12-31', '2020-01-01'), '2019-12-31')).toEqual([]);
+  });
+
+  it('a break of half a year or less is the same employment', () => {
+    expect(oldSeparateJobs(jobs('2012-01-31', '2012-08-01'), '2026-12-01')).toEqual([]);
+    expect(oldSeparateJobs(jobs('2012-01-31', '2012-08-02'), '2026-12-01')).toEqual(['2012-01-31']);
+  });
+
+  it('nothing without a filing date', () => expect(oldSeparateJobs(jobs('2012-12-31', '2020-01-01'), null)).toEqual([]));
 });

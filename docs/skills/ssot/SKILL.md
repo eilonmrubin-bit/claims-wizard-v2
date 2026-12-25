@@ -155,6 +155,7 @@ SSOT.input {
 
   // ═══ קלט פשוט (לא ציר) ═══
   rest_day: "saturday" | "friday" | "sunday"
+  rest_hours_notice: boolean             // המעסיק הודיע לעובד בבירור על שעות המנוחה השבועית. ברירת מחדל false; משפיע רק כשיום המנוחה שבת (overtime-calculation §7.2)
   district: "jerusalem" | "tel_aviv" | "haifa" | "south" | "galil"
   industry: string                       // ענף עבודה
   is_cleaning_supervisor: boolean        // ניקיון: אחראי ניקיון (שכר מינימום ענפי גבוה יותר, cleaning-minimum-wage). ברירת מחדל false
@@ -284,6 +285,8 @@ SSOT.input {
     hourly_basis: "legal" | "actual_hours"
     claim_scope: "legal" | "premium_only"
     monthly_ot_cap: decimal?             // null = כל השעות; 0 < N <= 60
+    daily_threshold: "legal" | "nine"    // שבוע של 5 ימים: "nine" = שעות נוספות מעבר ל-9 שעות ביום (המשתמש, 25.12.2026)
+    gardening_general_law: bool          // גננות: לפי הדין הכללי, בלי צו החקלאות (נרמול קלט, PIPELINE.md שלב ⓪א)
   }?
 
   // ═══ קליטה מכלי חיצוני (בוט ווטסאפ, שאלון הקליטה). אופציונלי. נשמר ומוצג בלבד ═══
@@ -309,9 +312,9 @@ SSOT.input {
 ```
 // הכללים שבהם תשובה אחת בטופס קבעה ערך אחר (PIPELINE.md שלב ⓪א). ריק = הקלט חושב כפי שהוזן.
 SSOT.input_normalizations: List<{
-  rule: "metal_large" | "no_permit_no_payslips" | "sleeps_at_home"
-  field: string                          // "industry" | "claim_document.payslips" | "lodging_input"
-  entered: any                           // מה הוזן (בלינה: מספר התקופות שהוזנו)
+  rule: "metal_large" | "gardening_general_law" | "no_permit_no_payslips" | "sleeps_at_home" | "future_end"
+  field: string                          // "industry" | "claim_document.payslips" | "lodging_input" | "employment_periods"
+  entered: any                           // מה הוזן (בלינה: מספר התקופות שהוזנו; בסיום עתידי: התאריך שהוזן)
   used: any                              // לפי מה חושב
 }>
 ```
@@ -513,6 +516,7 @@ SSOT.weeks: List<{
   rest_window_start: datetime?           // תחילת חלון 36h
   rest_window_end: datetime?             // סוף חלון 36h
   rest_window_work_hours: decimal        // שעות עבודה בתוך החלון (מינימיזציה)
+  saturday_night_hours: decimal          // עבודה מצאת השבת עד חצות, כשהיא מנוחה כי לא נמסרה הודעה (0 בכל מקרה אחר); להסבר באקסל
 
   // ═══ שבוע חלקי ═══
   is_partial: boolean
@@ -925,7 +929,6 @@ SSOT.claim_summary: {
     avg_total_hours: decimal             // "כ-X שעות חודשיות"
     avg_regular_hours: decimal           // "מתוכם כ-Y שעות המזכות בשכר רגיל"
     ot_months: integer                   // חודשים עם שעות נוספות
-    ot_weight_total: decimal
     avg_ot_hours: decimal                // "בממוצע כ-Z שעות נוספות בחודש"
   }
 }

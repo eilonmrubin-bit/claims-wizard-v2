@@ -223,7 +223,7 @@ def convert_salary(
 
     # An industry minimum (construction tariff, cleaning industry minimum; full-time
     # monthly) replaces the national minimum only when higher. Its hour is given
-    # (industry_min_hourly) or is 1/182 of the monthly value (construction §19(b)).
+    # (industry_min_hourly) or is 1/182 of the monthly value (construction §19(b)); a minor's is 1/173.
     # industry_min_source names it: "tariff" (construction) | "cleaning".
     minimum_source = "national"
     if input_type == SalaryType.MONTHLY:
@@ -246,7 +246,11 @@ def convert_salary(
             hourly_minimum = (get_minimum_wage(target_date, "monthly", data_path)
                               * youth_factor / YOUTH_MONTHLY_HOURS)
             minimum_source = "youth"
-        if industry_min_hourly is not None:
+        if youth_factor is not None and industry_min_monthly is not None:
+            # A minor's hour is 1/173 of the monthly value in the industry's minimum too (regs §5א;
+            # user, 25.12.2026), as his monthly wage is compared
+            industry_hourly = industry_min_monthly / YOUTH_MONTHLY_HOURS
+        elif industry_min_hourly is not None:
             industry_hourly = industry_min_hourly
         elif industry_min_monthly is not None and full_time_hours_base > 0:
             industry_hourly = industry_min_monthly / full_time_hours_base

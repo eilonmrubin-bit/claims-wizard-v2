@@ -2,7 +2,8 @@
 
 The regular overtime (stage 8) stays the claim figure. The alternative calculation, run
 separately (SSOTInput.alternative), re-prices the stage-8 pricing rows with three
-independent choices (hourly basis, claim scope, monthly overtime cap).
+independent choices (hourly basis, claim scope, monthly overtime cap). The fourth, the daily
+threshold, is applied in stage 4 through the config (pipeline._ot_config_from_settings).
 
 See docs/skills/overtime-calculation/SKILL.md §Alternative Calculations.
 """
@@ -12,6 +13,7 @@ from decimal import Decimal
 from app.ssot import AlternativeInput, Shift
 
 MAX_MONTHLY_OT_CAP = Decimal("60")  # Wage Protection Law amendment 24, sec. 26ב
+ALTERNATIVE_DAILY_THRESHOLD = Decimal("9")  # hours a day in a 5-day week, before overtime
 
 Month = tuple[int, int]
 
