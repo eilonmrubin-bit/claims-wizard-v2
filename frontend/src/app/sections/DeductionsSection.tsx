@@ -25,12 +25,13 @@ const DEDUCTION_FIELDS: { right: string; label: string }[] = [
   { right: 'travel', label: 'נסיעות ששולמו' },
   { right: 'meal_allowance', label: 'אש״ל ששולם' },
   { right: 'daily_meals', label: 'אש״ל ליום עבודה ששולם' },
+  { right: 'travel_time', label: 'זמן נסיעה ששולם' },
   { right: 'seniority_bonus', label: 'תוספת ותק ששולמה' },
   { right: 'annual_grant', label: 'מענק שנתי ששולם' },
   { right: 'meal_money', label: 'דמי כלכלה ששולמו' },
   { right: 'family_allowance', label: 'תוספת משפחה ששולמה' },
 ];
-const ALLOWANCE_RIGHTS = ['daily_meals', 'annual_grant', 'meal_money', 'family_allowance'];
+const ALLOWANCE_RIGHTS = ['daily_meals', 'travel_time', 'annual_grant', 'meal_money', 'family_allowance'];
 
 /** Resigned or another stop: only the order's contributions are claimed, and they lapse month by month */
 const ORDER_ONLY = ['resigned', 'other_stop'];

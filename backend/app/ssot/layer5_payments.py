@@ -170,6 +170,38 @@ class IndustryAllowanceResult:
 
 
 @dataclass
+class TravelTimeMonthDetail:
+    """One site in one PMR: the time beyond 50 km (travel/SKILL.md §Travel Time)."""
+    month: tuple[int, int] = (0, 0)
+    effective_period_id: str = ""
+    site: int = 0        # place in input.work_sites
+    days: int = 0        # days on which he travelled to the site or back
+    trips: int = 0       # one-way trips: 2 a day from home, 1 on a day of leaving home or returning
+    hours: Decimal = Decimal("0")
+    rate: Decimal = Decimal("0")  # the regular hourly wage of the PMR
+    claim_amount: Decimal = Decimal("0")
+
+
+@dataclass
+class TravelTimeSite:
+    """What was found about one entry of input.work_sites."""
+    minutes_beyond: Decimal | None = None  # one way, beyond 50 km. None: distance or time not stated
+    days: int = 0
+    status: str = ""  # "counted" | "near" (up to 50 km) | "missing" (distance or time) | "no_days"
+
+
+@dataclass
+class TravelTimeResult:
+    """Travel time beyond 50 km each way (construction order 2015 §66, renovation worker)."""
+    entitled: bool = False
+    source: str = ""
+    sites: list[TravelTimeSite] = field(default_factory=list)
+    monthly_breakdown: list[TravelTimeMonthDetail] = field(default_factory=list)
+    grand_total: Decimal = Decimal("0")
+    not_entitled_reason: str | None = None  # "no_sites" | "missing" | "near" | "no_days"
+
+
+@dataclass
 class UnlawfulDeductionsMonthDetail:
     month: tuple[int, int] = (0, 0)
     claim_amount: Decimal = Decimal("0")  # the nominal amount deducted that month

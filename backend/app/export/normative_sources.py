@@ -26,6 +26,7 @@ GROUPS = (
     ("income_tax", "הוראות מס הכנסה"),
     ("social_security", "הוראות הביטוח הלאומי וביטוח הבריאות"),
     ("takshir", "הוראות התקשי\"ר – אש\"ל ולינה"),
+    ("construction_order", "צו ההרחבה בענף הבנייה"),
 )
 GROUP_TITLES = dict(GROUPS)
 
@@ -261,3 +262,29 @@ def case_meal_docs(ssot: dict, frac) -> list[Doc]:
     months = [mb["month"] for mb in ma.get("monthly_breakdown") or []
               if float(mb.get("nights") or 0) > 0 and frac(*month_bounds(mb["month"])) > 0]
     return meal_docs(months)
+
+
+# ---------------------------------------------------------------------------------------------
+# The construction order: the sections of a renovation worker's rights (user, 25.12.2026);
+# data/official_sources/construction_order.json.
+# ---------------------------------------------------------------------------------------------
+
+def construction_docs(claimed) -> list[Doc]:
+    """The order with the definition of a renovation worker and the sections of the claimed rights."""
+    with open(DATA / "construction_order.json", encoding="utf-8") as f:
+        data = json.load(f)["docs"]
+    out = []
+    for d in data:
+        if any(x["rights"] in claimed for x in d["sections"]):
+            items = [x["item"] for x in d["sections"] if x["rights"] is None or x["rights"] in claimed]
+            out.append(_to_doc({**d, "items": items}))
+    return out
+
+
+def source_note(ctx, group: str) -> str:
+    """"; ראו מקור 2א בגיליון ..." for a sheet's method line, when the case lists such sources."""
+    nos = [d.no for d in ctx.extra_docs if d.group == group and d.no]
+    if not nos or not ctx.sources_sheet:
+        return ""
+    span = f"מקור {nos[0]}" if len(nos) == 1 else f"מקורות {nos[0]}–{nos[-1]}"
+    return f"; ראו {span} בגיליון \"{ctx.sources_sheet}\""

@@ -32,7 +32,7 @@ def _keys_in_code(file: str) -> tuple[set[str], list[str]]:
 
 def test_every_claim_text_is_used():
     whole, built = _keys_in_code("claim_framework.py")
-    built += [rf"{r}\.\w+" for r in ("annual_grant", "meal_money", "family_allowance", "daily_meals")]
+    built += [rf"{r}\.\w+" for r in ("annual_grant", "meal_money", "family_allowance", "daily_meals", "travel_time")]
     unused = [k for k in legal_text().claim if k not in whole and not any(re.fullmatch(b, k) for b in built)]
     assert unused == []
 

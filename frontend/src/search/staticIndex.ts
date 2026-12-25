@@ -35,7 +35,7 @@ const FIELD_SECTION: Record<string, string | null> = {
   insuredAtStart: 'settings', nearYearRecreation: 'settings',
   seniorityMethod: 'seniority',
   constructionForeman: 'toggles', familySpouse: 'toggles', travelDailyFare: 'toggles', travelRoute: 'toggles',
-  lodgingPlace: 'toggles', lodgingDemand: 'toggles', lodgingDemandDetails: 'toggles', lodgingClaimAnyway: 'toggles', travelDistance: 'toggles',
+  lodgingPlace: 'toggles', lodgingDemand: 'toggles', lodgingDemandDetails: 'toggles', lodgingClaimAnyway: 'toggles', travelDistance: 'toggles', workSites: 'toggles',
   claimWorkPermit: 'claim_document', claimPayslips: 'claim_document', claimManagers: 'claim_document',
   claimLodging: 'claim_document', homeTravelCost: 'claim_document', claimPriorNotice: 'claim_document', claimHearing: 'claim_document', claimPermitDeduction: 'claim_document', claimHoursFullVersion: 'claim_document',
   claimDeponentLanguage: 'claim_document', affidavitExport: null, claimPrint: null,
@@ -48,13 +48,13 @@ const FIELD_SECTION: Record<string, string | null> = {
 export const RESULT_SECTIONS = [
   'סיכום תביעה', 'פירוט זכויות', 'התיישנות', 'פירוט שכר', 'גילום נטו לברוטו', 'היקף משרה',
   'פרטי העסקה וותק', 'שעות נוספות', 'דמי חגים', 'פיצויי פיטורין', 'דמי הבראה', 'פנסיה',
-  'קרן השתלמות', 'דמי נסיעות', 'אש״ל', 'תוספת ותק', 'חופשה',
+  'קרן השתלמות', 'דמי נסיעות', 'אש״ל', 'זמן נסיעה', 'תוספת ותק', 'חופשה',
 ];
 
 /** Guide topic that explains each results section (default: the per-right detail tables). */
 const RESULT_GUIDE: Record<string, string> = {
   'סיכום תביעה': 'summary', 'פירוט זכויות': 'rights-table', 'התיישנות': 'limitation-card',
-  'גילום נטו לברוטו': 'net-gross', 'חופשה': 'vacation', 'פירוט שכר': 'results',
+  'גילום נטו לברוטו': 'net-gross', 'חופשה': 'vacation', 'זמן נסיעה': 'work-sites', 'פירוט שכר': 'results',
   'היקף משרה': 'results', 'פרטי העסקה וותק': 'results',
 };
 

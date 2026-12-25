@@ -28,7 +28,7 @@ const rightNameTranslations: Record<string, string> = {
 
 /** The right's detailed section on the results screen (ResultsView: id="right-<right_id>"), if shown */
 const SECTION_RIGHTS = new Set(['overtime', 'holidays', 'severance', 'recreation', 'pension', 'training_fund', 'travel', 'meal_allowance', 'vacation',
-  'daily_meals', 'seniority_bonus', 'annual_grant', 'meal_money', 'family_allowance']);
+  'daily_meals', 'travel_time', 'seniority_bonus', 'annual_grant', 'meal_money', 'family_allowance']);
 const sectionOf = (rightId: string) => document.getElementById(`right-${rightId}`);
 
 const translateRightName = (name: string): string => {

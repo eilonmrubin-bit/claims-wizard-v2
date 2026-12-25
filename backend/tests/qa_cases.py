@@ -402,6 +402,14 @@ def _lodging_break_case(pattern: str, back: str, nights: int, cycle: int, name: 
 _WAGES = {"daily": {"amount": "400", "type": "daily", "is_global": True}, "hourly": {"amount": "50", "type": "hourly"},
           "monthly": {"amount": "9000", "type": "monthly"}}
 
+FAR_SITES = [
+    {"place": "תל אביב", "days": 3, "distance_km": 120, "travel_minutes": 80},
+    {"place": "חיפה", "start": "2023-06-01", "end": "2023-09-30", "days": 4, "days_unit": "month", "distance_km": 150,
+     "travel_minutes": 110, "estimated": True, "origin": "pickup"},
+    {"place": "לוד", "distance_km": 45},  # up to 50 km: nothing is due
+    {"place": "עפולה", "days": 1},  # the distance was not stated: not claimed
+]
+
 REGRESSION_CASES: list[dict] = [
     _period_case("2022-07-21", "2023-10-07", birth_year=2002, name="pension waiting, age 21 before its end"),
     _period_case("2022-07-21", "2023-10-07", birth_year=2002, industry="cleaning", name="day-one industry"),
@@ -861,6 +869,17 @@ REGRESSION_CASES: list[dict] = [
           ("2021-02-10", "2025-10-20", 250, "daily", "female", None, False, 70),
           ("2016-01-01", "2022-05-31", 5000, "monthly", "male", 3, False, 100),
           ("2023-01-01", "2025-06-30", 300, "daily", "male", 5, True, 130))),
+    # 25.12.2026: a renovation worker's travel time beyond 50 km. Neighbours: every wage kind, several sites, limitation,
+    # days a week / a month, near and unfinished sites, an estimate, a pick-up place, lodging, a sum paid
+    *(_period_case(start, "2024-12-30", industry="construction", wage=wage, wage_type=t, birth_year=1985, gender=gender,
+                   is_renovation_worker=True, employer_meal_days=0, work_sites=sites, deductions_input=paid,
+                   name=f"travel time, {wage} {t}, {len(sites)} sites, from {start}")
+      for start, wage, t, gender, paid, sites in (
+          ("2016-01-01", 35, "hourly", "male", {}, FAR_SITES),
+          ("2023-05-10", 350, "daily", "female", {"travel_time": 500}, FAR_SITES[:1]),
+          ("2023-01-01", 9000, "monthly", "female", {}, [FAR_SITES[1], FAR_SITES[3]]))),
+    {**_on_site_case("construction", "weekly", 3, is_renovation_worker=True, name="travel time, sleeping at the site"),
+     "work_sites": FAR_SITES[:1]},
     *({**(c := _on_site_case("construction", "weekly", 3, gender=gender, is_renovation_worker=reno, travel_distance_km=km,
                              name=f"lodging demand {demand}, transport {ride}, {km} km, anyway {anyway}, renovation {reno}")),
        "claim_document": {**c["claim_document"], "lodging_demand": demand, "employer_transport": ride, "lodging_claim_anyway": anyway,

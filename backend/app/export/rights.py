@@ -16,11 +16,13 @@ from .layout import (
 )
 from .overtime_orders import regular_day, regular_day_source, rest_lines
 from .ot_method_notes import overtime_method_notes
+from .normative_sources import source_note
 from .rights_ceiling import ceiling_method, insured_wage
 from .rights_severance import determining_wage_lines
 from .rights_seniority import (
     SeniorityTable, _claimed_seniority, seniority_note, seniority_tiers, year_share,
 )
+from .rights_travel_time import sheet_travel_time
 from .rights_vacation import sheet_vacation
 from ..modules.holidays import get_industry_rules
 from ..modules.overtime.day_names import WEEKLY_REST_NAMES
@@ -665,11 +667,7 @@ def meal_rate_note(ctx: Ctx) -> str:
     """Where the nightly rate comes from, with the numbers of the case's sources (user, 21.12.2026)."""
     t = ("התעריף ללילה הוא סכום ארבע הארוחות (בוקר, צהריים, ערב ולילה) לפי תעריפי קצובת הכלכלה "
          "שמפרסם הממונה על השכר והסכמי עבודה במשרד האוצר (פסקה 26.231 לתקשי\"ר)")
-    nos = [d.no for d in ctx.extra_docs if d.group == "takshir" and d.no]
-    if nos and ctx.sources_sheet:
-        span = nos[0] if len(nos) == 1 else f"{nos[0]}–{nos[-1]}"
-        t += f"; ראו מקורות {span} בגיליון \"{ctx.sources_sheet}\""
-    return t + "."
+    return t + source_note(ctx, "takshir") + "."
 
 
 def sheet_meal(wb, ctx: Ctx) -> RightSheet | None:
@@ -795,7 +793,7 @@ def _sheet_allowance(wb, ctx: Ctx, rid: str) -> RightSheet | None:
               "daily_meals": ["לכל חודש: ימי העבודה שבהם לא סופקה ארוחה × הסכום ליום עבודה.",
                               "יום עבודה שנתבע עבורו אש\"ל לינה אינו נספר."],
               "family_allowance": ["לכל חודש: ימי העבודה × הסכום ליום, או בשכר חודשי: הסכום לחודש × היקף המשרה."]}[rid]
-    rs.header(method + ["הסכומים לפי צו ההרחבה, ללא הצמדה."], ctx.lim_line("general"))
+    rs.header(method + [f"הסכומים לפי צו ההרחבה, ללא הצמדה{source_note(ctx, 'construction_order')}."], ctx.lim_line("general"))
     basis_he = {"work_days": "ימי עבודה", "monthly_wage": "שכר × היקף (₪)", "job_scope": "היקף משרה"}
     rs.table([Col("month", "חודש", 14, FMT_MONTH), Col("basis", "בסיס", 14), Col("base", "כמות", 12, FMT_NUM2),
               Col("rate", "תעריף", 10, FMT_NUM2),
@@ -856,6 +854,7 @@ BUILDERS = {
     "meal_money": partial(_sheet_allowance, rid="meal_money"),
     "family_allowance": partial(_sheet_allowance, rid="family_allowance"),
     "daily_meals": partial(_sheet_allowance, rid="daily_meals"),
+    "travel_time": sheet_travel_time,
 }
 
 

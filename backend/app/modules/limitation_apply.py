@@ -234,7 +234,7 @@ def apply_limitation(inp, te, eps, pmrs, rights_results, filing_date: date,
             scope, rr.training_fund.claim_before_deductions, rr.training_fund.monthly_breakdown)
 
     for right_id in ("salary_completion", "seniority_bonus", "annual_grant", "meal_money", "family_allowance",
-                     "daily_meals", "unlawful_deductions"):
+                     "daily_meals", "travel_time", "unlawful_deductions"):
         right = getattr(rr, right_id)
         if right and right.entitled:
             per_right_results[right_id] = filter_monthly_right(scope, right.grand_total, right.monthly_breakdown)

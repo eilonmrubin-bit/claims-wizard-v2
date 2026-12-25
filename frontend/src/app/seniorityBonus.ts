@@ -14,6 +14,7 @@ export const INDUSTRY_ALLOWANCES: Record<string, { right: string; label: string 
   gardening: AGRI_ALLOWANCES,
   halls: [{ right: 'family_allowance', label: 'תוספת משפחה' }],
 };
-const DAILY_MEALS = [{ right: 'daily_meals', label: 'אש״ל ליום עבודה' }];  // renovation workers only
+// Renovation workers only (construction order, the renovation chapter)
+const RENOVATION = [{ right: 'daily_meals', label: 'אש״ל ליום עבודה' }, { right: 'travel_time', label: 'זמן נסיעה' }];
 export const industryAllowances = (form: { industry: string; is_renovation_worker?: boolean }) =>
-  form.industry === 'construction' && form.is_renovation_worker ? DAILY_MEALS : INDUSTRY_ALLOWANCES[form.industry] ?? [];
+  form.industry === 'construction' && form.is_renovation_worker ? RENOVATION : INDUSTRY_ALLOWANCES[form.industry] ?? [];

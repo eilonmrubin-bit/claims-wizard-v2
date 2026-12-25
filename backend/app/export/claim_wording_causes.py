@@ -286,7 +286,8 @@ def except_deducted(sums: bool, days: bool) -> str:
 # "הנתבעת לא שילמה לתובע ...": the right when part of it was paid
 WHOLE_RIGHT = {"תוספת ותק": "את מלוא תוספת הוותק", "מענק שנתי": "את מלוא המענק השנתי",
                "דמי כלכלה": "את מלוא דמי הכלכלה", "תוספת משפחה": "את מלוא תוספת המשפחה",
-               'אש"ל ליום עבודה': 'את מלוא האש"ל ליום עבודה'}
+               'אש"ל ליום עבודה': 'את מלוא האש"ל ליום עבודה',
+               "עבור זמן הנסיעה": "את מלוא התשלום עבור זמן הנסיעה"}
 
 
 def paid_to_training_fund(amount: str) -> str:
@@ -429,6 +430,11 @@ DEMAND_DETAILS_MISSING = fixed("[מי דרש מהתובע ללון שם, מתי 
 NO_MEALS = fixed("הנתבעת לא סיפקה לתובע ארוחות בימי עבודתו.", "הנתבעת לא סיפקה לי ארוחות בימי עבודתי.")
 MEALS_NOT_STATED = fixed("[הנתבעת לא סיפקה לתובע ארוחות בימי עבודתו.]", "[הנתבעת לא סיפקה לי ארוחות בימי עבודתי.]")
 NIGHTS_NOT_COUNTED = 'ימי העבודה שבגינם נתבע אש"ל עבור לינה אינם נכללים בחישוב זה.'
+# a renovation worker's travel time beyond 50 km each way (construction order 2015 §66)
+TRAVEL_TIME_BEYOND = 'לתשלום עבור זמן הנסיעה שמעבר ל-50 ק"מ לכל כיוון, לפי ערך שעת עבודה רגילה'
+ONLY_TRIPS_HOME = fixed(
+    "בתקופות שבהן לן התובע מחוץ לביתו נכללות בחישוב זה רק הנסיעות ביום היציאה מביתו וביום החזרה אליו.",
+    "בתקופות שבהן לנתי מחוץ לביתי נכללות בחישוב זה רק הנסיעות ביום היציאה מביתי וביום החזרה אליו.")
 STAYED = fixed("לן התובע", "לנתי")
 STAYED_ = fixed("התובע לן", "לנתי")
 TO_HIS_WORK = fixed("לעבודתו", "לעבודתי")
@@ -446,6 +452,15 @@ def some_meals(days: str) -> str:
     days = f"-{days}" if days[0].isdigit() else days
     return say(f"הנתבעת סיפקה לתובע ארוחה ב{days} בשבוע בלבד. ימים אלה אינם נכללים בחישוב.",
                f"הנתבעת סיפקה לי ארוחה ב{days} בשבוע בלבד. ימים אלה אינם נכללים בחישוב.")
+
+
+def worked_at_site(span: str, days: str, place: str, km: str, pickup: bool, minutes: str, beyond: str) -> str:
+    """span: "מיום ... ועד יום ..."; days: "3 ימים בשבוע", "" = every work day."""
+    trip = (f"הנסיעה לכל כיוון ארכה כ-{minutes} דקות, ומתוכן כ-{beyond} דקות מעבר ל-50 הק\"מ הראשונים.")
+    return say(f"{span} עבד התובע {days or 'בכל ימי עבודתו'} באתר העבודה ב{place}, המרוחק {km} ק\"מ "
+               f"{'מהמקום שממנו הסיעה הנתבעת את התובע' if pickup else 'ממקום מגוריו'}. {trip}",
+               f"{span} עבדתי {days or 'בכל ימי עבודתי'} באתר העבודה ב{place}, המרוחק {km} ק\"מ "
+               f"{'מהמקום שממנו הסיעה אותי הנתבעת' if pickup else 'ממקום מגוריי'}. {trip}")
 
 
 def by_order(source: str, right: str, unpaid: str) -> str:
