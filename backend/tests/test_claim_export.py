@@ -1261,11 +1261,12 @@ class TestSeveranceGeneral:
         sec = self._section("resigned_as_fired")
         assert re.fullmatch(r"כמפורט בסעיף \d+ לעיל, התפטר התובע בדין מפוטר בנסיבות המזכות אותו על פי דין בפיצויי פיטורים מלאים\.", sec[1]), sec[1]
         # the determining wage, how it was set, and wage * years * job scope (user, 17.12.2026)
-        assert sec[2].startswith("שכרו החודשי האחרון של התובע עמד על 5,367.94 ₪ ברוטו ומשכך, זכאי הוא")
+        assert sec[2].startswith("שכרו החודשי האחרון של התובע עמד על 5,571.75 ₪ ברוטו ומשכך, זכאי הוא")
         assert re.search(r"לקבלת פיצויים בשיעור [\d,.]+ ₪ כדלהלן:$", sec[2])
         # how the determining wage was reached, in the line itself (user, 17.12.2026)
-        assert re.fullmatch(r"5,367\.94 ₪ \(ממוצע השכר החודשי ב-12 החודשים האחרונים: \(.+\) ÷ 12\) \* 8\.333 שנים "
-                            r"\* 100% = 44,731\.02 ₪ בתוספת ריבית והצמדה כדין ו/או הלנת פיצויי פיטורים\.", sec[3]), sec[3]
+        # the last wage, not an average of the last months (user, 25.12.2026)
+        assert re.fullmatch(r"5,571\.75 ₪ \(שכר חודשי ברוטו\) \* 8\.333 שנים "
+                            r"\* 100% = 46,429\.39 ₪ בתוספת ריבית והצמדה כדין ו/או הלנת פיצויי פיטורים\.", sec[3]), sec[3]
         assert sec[4].startswith("לחלופין יתבע התובע את זכויותיו בהתאם לצו הפנסיה הכללי") and "6%" in sec[4]
         assert sec[6].startswith("13.8387 חוד' (לאחר ניכוי תקופת ההתיישנות) * 5,135.00 ₪ (שכר חודשי ברוטו) * 100% = ")
         assert sec[7] == "64 חוד' * 5,300.00 ₪ (שכר חודשי ברוטו) * 100% = 339,200.00 ₪;"  # ";" after every calculation line (16.12.2026)
@@ -1502,6 +1503,14 @@ class TestOfficeWording:
         assert "[נסיבות הפסקת העבודה]" in war
         other = _text(_export(self._ssot(rng=("2021-01-01", "2023-09-30"), termination_reason="fired")))
         assert "חרבות ברזל" not in other
+
+    @pytest.mark.parametrize("reason", ["fired", "other_stop"])
+    def test_work_that_ended_before_the_war_is_not_the_wars(self, reason):
+        # user, 25.12.2026: the war began on 7.10.2023
+        for last, by_war in (("2023-10-01", False), ("2023-10-06", False), ("2023-10-07", True), ("2023-10-31", True)):
+            text = _text(_export(self._ssot(rng=("2021-01-01", last), termination_reason=reason)))
+            assert ("חרבות ברזל" in text) == by_war, (reason, last)
+            assert "[נסיבות הפסקת העבודה]" in text or "[נסיבות נוספות]" in text
 
     def test_war_termination_bought_permit(self):
         # a bought permit is not the defendant's to stop (user, 15.12.2026)

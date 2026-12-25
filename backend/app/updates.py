@@ -1,9 +1,13 @@
 """Program updates from GitHub Releases.
 
-Every release of the program is published as a GitHub Release (tag vX.Y.Z) of the
-source repository, with the packaged program attached as RELEASE_ASSET. On start the
-window asks check_for_update(); "עדכן עכשיו" calls download_update() and then the
-launcher swaps the files and restarts (see launcher.py).
+Every release (tag vX.Y.Z) is published in two places (.github/workflows/release.yml):
+- UPDATES_REPOSITORY, public and without code: the program encrypted, as ENCRYPTED_ASSET.
+  Only an installed program can open it (update_crypto.py). This is the lasting address.
+- REPOSITORY, the source: the plain program, as RELEASE_ASSET. Once the source is private
+  nobody can read it without signing in, and only the first address answers.
+
+On start the window asks check_for_update(); "עדכן עכשיו" calls download_update() and then
+the launcher swaps the files and restarts (see launcher.py).
 """
 
 import json
@@ -14,12 +18,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import __version__
+from . import __version__, update_crypto
 from .cases import parse_version
 
 REPOSITORY = "eilonmrubin-bit/claims-wizard-v2"
-LATEST_RELEASE_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
+UPDATES_REPOSITORY = "eilonmrubin-bit/claims-wizard-updates"
+# In this order: for the same version, the encrypted copy at the lasting address wins
+LATEST_RELEASE_URLS = tuple(
+    f"https://api.github.com/repos/{repo}/releases/latest" for repo in (UPDATES_REPOSITORY, REPOSITORY)
+)
 RELEASE_ASSET = "ClaimsWizard.exe"
+ENCRYPTED_ASSET = "ClaimsWizard.update"
 TIMEOUT_SECONDS = 8
 
 # Set by the launcher: swaps in the downloaded program and restarts. None when running
@@ -35,6 +44,7 @@ class UpdateInfo:
     notes: str | None = None
     download_url: str | None = None
     size: int | None = None
+    encrypted: bool = False
     can_install: bool = False
     reachable: bool = True   # False: GitHub could not be asked (offline), so "up to date" is unknown
 
@@ -50,9 +60,9 @@ def _fetch_json(url: str) -> dict:
 def evaluate_release(release: dict, current: str = __version__) -> UpdateInfo:
     """Decide from a GitHub 'latest release' answer whether it is newer than us."""
     tag = str(release.get("tag_name") or "")
-    asset = next(
-        (a for a in release.get("assets") or [] if a.get("name") == RELEASE_ASSET), None
-    )
+    assets = {a.get("name"): a for a in release.get("assets") or []}
+    encrypted = ENCRYPTED_ASSET in assets and update_crypto.embedded_key() is not None
+    asset = assets.get(ENCRYPTED_ASSET if encrypted else RELEASE_ASSET)
     newer = bool(tag) and parse_version(tag) > parse_version(current)
     if release.get("draft") or release.get("prerelease") or not asset or not newer:
         return UpdateInfo(available=False, current=current, latest=tag.lstrip("vV") or None)
@@ -63,16 +73,22 @@ def evaluate_release(release: dict, current: str = __version__) -> UpdateInfo:
         notes=(release.get("body") or "").strip() or None,
         download_url=asset.get("browser_download_url"),
         size=asset.get("size"),
+        encrypted=encrypted,
         can_install=restart_hook is not None,
     )
 
 
 def check_for_update() -> UpdateInfo:
-    """Ask GitHub for the latest release. Offline or any error: no update."""
-    try:
-        return evaluate_release(_fetch_json(LATEST_RELEASE_URL))
-    except Exception:
+    """The newest release of both addresses. Offline or any error: no update."""
+    answers = []
+    for url in LATEST_RELEASE_URLS:
+        try:
+            answers.append(evaluate_release(_fetch_json(url)))
+        except Exception:
+            continue  # offline, or this address does not exist (yet, or any more)
+    if not answers:
         return UpdateInfo(available=False, current=__version__, reachable=False)
+    return max(answers, key=lambda i: (i.available, parse_version(i.latest or "0")))
 
 
 def program_path() -> Path:
@@ -94,6 +110,13 @@ def download_update(info: UpdateInfo) -> Path:
     if info.size and target.stat().st_size != info.size:
         target.unlink(missing_ok=True)
         raise ValueError("ההורדה לא הושלמה")
+    if info.encrypted:
+        try:
+            program = update_crypto.decrypt(target.read_bytes(), update_crypto.embedded_key(), info.latest)
+        except ValueError:
+            target.unlink(missing_ok=True)
+            raise
+        target.write_bytes(program)
     return target
 
 

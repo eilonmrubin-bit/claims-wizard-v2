@@ -328,13 +328,20 @@ class TestSeverance:
         s = run(term="resigned", **dict(SEV, filing=date(2030, 1, 1)))
         assert near(amounts(s)["severance"][1], "17980.65")
 
-    def test_variable_salary_average_last_12_months(self):
+    def test_wage_rose_in_the_last_year(self):
         sal = [(date(2023, 1, 1), date(2023, 12, 31), 8000, "monthly"),
                (date(2024, 1, 1), date(2024, 6, 30), 9000, "monthly"),
                (date(2024, 7, 1), date(2024, 12, 31), 12000, "monthly")]
         s = run(date(2023, 1, 1), date(2024, 12, 31), salaries=sal, filing=date(2025, 1, 1), term="fired")
-        # last salary = (6 × 9,000 + 6 × 12,000) / 12 = 10,500 × 8.333% × 24 = 20,999.16
-        assert near(amounts(s)["severance"][0], "20999.16")
+        # the last wage for the whole employment (user, 25.12.2026): 12,000 × 8.333% × 24 = 23,999.04
+        assert near(amounts(s)["severance"][0], "23999.04")
+
+    def test_wage_reduced_in_the_last_year(self):
+        sal = [(date(2023, 1, 1), date(2024, 6, 30), 12000, "monthly"),
+               (date(2024, 7, 1), date(2024, 12, 31), 9000, "monthly")]
+        s = run(date(2023, 1, 1), date(2024, 12, 31), salaries=sal, filing=date(2025, 1, 1), term="fired")
+        # reg 8: the 18 months before the reduction by 12,000, the last 6 by 9,000
+        assert near(amounts(s)["severance"][0], (18 * D(12000) + 6 * D(9000)) * D("0.08333"))
 
     def test_end_mid_month(self):
         # ends 15.12.2024: 23 months + 15/31 × 833.30 = 19,569.11
@@ -1038,15 +1045,16 @@ def test_api_lodging_nights_are_per_cycle_block():
 # Fixes approved by the user 10.12.2026 (1,000-case verification, findings S1, S3, T1)
 # =============================================================================
 
-def test_section_14_holds_never_negative():
-    # Last salary (6,000) lower than the salaries contributions were based on:
-    # full 6,000 × 8.333% × 24 = 11,999.52 < required (12,000 + 6,000) × 12 × 6% = 12,960 → claim 0
+def test_section_14_holds_after_a_reduction():
+    # The wage fell from 12,000 to 6,000 (reg 8, user 25.12.2026: 2023 by 12,000, 2024 by 6,000):
+    # full (12,000 + 6,000) × 12 × 8.333% = 17,999.28, less the required contributions, 2023 up to the
+    # average wage: (11,870 + 6,000) × 12 × 6% = 12,866.40 → 5,132.88
     sal = [(date(2023, 1, 1), date(2023, 12, 31), 12000, "monthly"),
            (date(2024, 1, 1), date(2024, 12, 31), 6000, "monthly")]
     s = run(date(2023, 1, 1), date(2024, 12, 31), salaries=sal, filing=date(2025, 1, 1), term="fired",
             ded={"severance": 20000})
     assert s.rights_results.severance.path.value == "section_14_holds"
-    assert amounts(s)["severance"] == (D(0), D(0))
+    assert near(amounts(s)["severance"][1], "5132.88")
 
 
 def test_cleaning_resigned_limitation_keeps_additions():

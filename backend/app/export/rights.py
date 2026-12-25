@@ -14,11 +14,13 @@ from .layout import (
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
     month_bounds, order_name, shift_month,
 )
-from .rule_sources import excel_note, rule_source
+from .ot_method_notes import overtime_method_notes
 from .rights_ceiling import ceiling_method, insured_wage
+from .rights_severance import determining_wage_lines
 from .rights_seniority import (
     SeniorityTable, _claimed_seniority, seniority_note, seniority_tiers, year_share,
 )
+from .rule_sources import excel_note, rule_source
 from .rights_vacation import sheet_vacation
 from ..modules.holidays import get_industry_rules
 from ..modules.overtime.day_names import WEEKLY_REST_NAMES
@@ -101,6 +103,8 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
         *([OT_YOUTH_LINE + (" השעתיים הנוספות הראשונות בשיעור 125% והשעות שאחריהן בשיעור 150%." if youth_only else "")]
           if young else []),
         *([OT_GLOBAL_LINE] if any_full else []),
+        *overtime_method_notes(ctx.inp, [sh for sh in shifts if ctx.keep_expired
+                                         or ctx.frac(*month_bounds(shift_month(sh))) > 0]),
     ], ctx.lim_line("general"))
     cols = [Col("month", "חודש", 14, FMT_MONTH, param=OT_CLAIM_PARAM),
             Col("wage", "שכר שעתי (₪)", 11, FMT_MONEY)]
@@ -497,6 +501,7 @@ def sheet_severance(wb, ctx: Ctx) -> RightSheet | None:
         salary_label, salary_key = "שכר קובע (₪)", "salary_used"
         method = [basis, f"לכל חודש העסקה: שכר קובע × היקף המשרה × {rate:.3%} (1/12). השכר הקובע: "
                   f"{ls.get('last_salary', 0):,.2f} ₪ (השכר האחרון).",
+                  *determining_wage_lines(ls),
                   "חודשים רצופים זהים מוצגים בשורה אחת; בחודש חלקי היקף המשרה משקף את ימי ההעסקה."]
         if path == "section_14_falls":
             method.append("סעיף 14 אינו חל (ההפקדות בפועל נמוכות מהנדרש), ולכן הפיצויים נתבעים במלואם.")

@@ -15,17 +15,22 @@ from .enums import (
 
 @dataclass
 class LastSalaryPMRUsed:
-    """PMR entry used in last salary calculation."""
+    """A month whose wage is a determining wage: the last, or the one on the eve of a reduction."""
     month: tuple[int, int] = (0, 0)
     salary_monthly: Decimal = Decimal("0")
+    effective_period_id: str = ""
+    period_end: date | None = None  # the last day of that wage's effective period
+    before_reduction: bool = False  # the wage on the eve of a reduction
 
 
 @dataclass
 class LastSalaryInfo:
     """Information about last salary determination."""
     last_salary: Decimal = Decimal("0")
-    method: LastSalaryMethod = LastSalaryMethod.LAST_FULL_PMR
-    salary_changed_in_last_year: bool = False
+    method: LastSalaryMethod = LastSalaryMethod.LAST_SALARY
+    wage_rose: bool = False  # some month was paid less than its determining wage
+    # [0] = the last wage; then going back: the eve of each reduction, and the last wage (and
+    # reductions) of each earlier employment, before a break of more than six months
     pmrs_used: list[LastSalaryPMRUsed] = field(default_factory=list)
 
 

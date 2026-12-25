@@ -84,9 +84,9 @@ def source_line(rules: list[dict]) -> str | None:
 
 
 def excel_note(topic: str, key: str) -> str:
-    """'<gist> (<ruling>).': a one-line note of docs/legal/LEGAL_TEXT.md ("הערות לאקסל")."""
+    """'<gist> (ראו <ruling>, <paragraph>).': a one-line note of docs/legal/LEGAL_TEXT.md ("הערות לאקסל")."""
     x = legal_text().excel[f"{topic}.{key}"]
-    return f"{x['rule'].rstrip('.')} ({short_source(x['source'])})."
+    return f"{x['rule'].rstrip('.')} (ראו {short_source(x['source'])})."
 
 
 def ruling_notes(topic: str, rules: list[dict]) -> list[str]:

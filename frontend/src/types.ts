@@ -314,7 +314,7 @@ export interface SSOTInput {
   worked_holiday_exceptions?: HolidayWorkException[];
   /** Work on a holiday eve: as on the eve of the rest day (default), as the pattern, or not worked */
   holiday_eve_work?: HolidayEveWork;
-  termination_reason?: TerminationReason;
+  termination_reason?: TerminationReason | null;
   seniority_input: SeniorityInput;
   right_toggles: Record<string, Record<string, boolean>>;
   deductions_input: Record<string, string>;

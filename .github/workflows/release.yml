@@ -1,4 +1,9 @@
-# Builds the Windows program and publishes it as a GitHub Release.
+# Builds the Windows program and publishes it as a GitHub Release: the plain program in this
+# repository, and an encrypted copy in the public updates repository (UPDATES_REPOSITORY),
+# where the installed programs look for updates. That needs two secrets of this repository:
+#   UPDATE_KEY     32 random bytes in base64. Never change it: installed programs hold it
+#   UPDATES_TOKEN  a token that may write only to UPDATES_REPOSITORY
+# Without them a release is possible only while this repository is public.
 #
 # How to release (see docs/releases/README.md):
 #   1. Raise __version__ in backend/app/__init__.py (and pyproject.toml, frontend/package.json)
@@ -20,6 +25,9 @@ on:
 
 permissions:
   contents: write
+
+env:
+  UPDATES_REPOSITORY: eilonmrubin-bit/claims-wizard-updates  # as in backend/app/updates.py
 
 jobs:
   build:
@@ -61,6 +69,28 @@ jobs:
           if (-not (Test-Path "docs/releases/v$version.md")) { throw "Missing docs/releases/v$version.md" }
           "RELEASE_TAG=v$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      - name: Update address must be ready
+        env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+          UPDATES_TOKEN: ${{ secrets.UPDATES_TOKEN }}
+          GH_TOKEN: ${{ secrets.UPDATES_TOKEN }}
+        run: |
+          if ($env:UPDATE_KEY -and $env:UPDATES_TOKEN) {
+            # Before the long tests: the token must still be able to write to the updates repository
+            # (generate-notes asks for write permission and changes nothing)
+            gh api -X POST "repos/$env:UPDATES_REPOSITORY/releases/generate-notes" -f tag_name=v0.0.0 --silent
+            if ($LASTEXITCODE -ne 0) {
+              throw "UPDATES_TOKEN cannot write to $env:UPDATES_REPOSITORY (expired?)"
+            }
+            "ENCRYPTED_UPDATE=true" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          } elseif ($env:UPDATE_KEY -or $env:UPDATES_TOKEN) {
+            throw "Only one of UPDATE_KEY and UPDATES_TOKEN is set"
+          } elseif ("${{ github.event.repository.private }}" -eq "true") {
+            throw "This repository is private: without UPDATE_KEY and UPDATES_TOKEN nobody would get the update"
+          } else {
+            Write-Output "::warning::No update secrets: published only in this repository"
+          }
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -93,11 +123,19 @@ jobs:
 
       - name: Package the program
         working-directory: backend
+        env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
         run: |
           $root = "${{ github.workspace }}"
           # Fingerprint of the calculation: saved results stay valid across updates that don't change it
           poetry run python scripts/write_calc_fingerprint.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $keyImport = @()
+          if ($env:ENCRYPTED_UPDATE) {
+            poetry run python scripts/write_update_key.py
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $keyImport = @("--hidden-import", "app._update_key")
+          }
           poetry run pyinstaller --noconfirm --clean --onefile --noconsole `
             --name ClaimsWizard `
             --icon "$root\icon.ico" `
@@ -116,11 +154,31 @@ jobs:
             --add-data "$root\backend\data\questionnaire_format.json;data" `
             --add-data "$root\docs\legal\LEGAL_TEXT.md;docs\legal" `
             --hidden-import app._calc_fingerprint `
+            @keyImport `
             --hidden-import olefile `
             --hidden-import pypdf `
             --collect-submodules uvicorn `
             --collect-data astral `
             launcher.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($env:ENCRYPTED_UPDATE) {
+            poetry run python scripts/encrypt_update.py "$root\release\ClaimsWizard.exe" "$root\release\ClaimsWizard.update"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      # First, so that a failure here leaves nothing published and the run can be repeated
+      - name: Publish the encrypted update
+        if: env.ENCRYPTED_UPDATE == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.UPDATES_TOKEN }}
+        run: |
+          # The address is public: no release notes there, only the version
+          $version = $env:RELEASE_TAG.TrimStart("v")
+          gh release create $env:RELEASE_TAG "release/ClaimsWizard.update" `
+            --repo $env:UPDATES_REPOSITORY `
+            --title $version `
+            --notes ""
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Publish the release
         env:
@@ -132,3 +190,4 @@ jobs:
             --target "${{ github.sha }}" `
             --title "אשף התביעות $version" `
             --notes-file "docs/releases/$tag.md"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

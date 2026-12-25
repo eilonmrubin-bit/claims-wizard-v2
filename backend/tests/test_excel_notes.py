@@ -70,7 +70,8 @@ def test_every_used_key_exists():
         topic = "salary" if rid == "salary_completion" else rid
         known = {x["key"] for ind in industries for x in topic_rules(topic, ind)}
         # not cited in the sheet: a minor's hour and day are explained at the end of the salary sheet
-        assert known - named <= {"youth_month", "youth_day"}, rid
+        # severance: a wage that rose or was reduced is explained with its source next to the figure
+        assert known - named <= {"youth_month", "youth_day", "last_wage", "wage_cut"}, rid
 
 
 @pytest.mark.parametrize("key", ["overtime.rest_ot", "overtime.youth", "recreation.near_year", "vacation.five_day",
@@ -90,7 +91,7 @@ def test_adult_fired_no_foreign_sources():
     """An adult's overtime sheet cited the youth law, a fired worker's severance sheet the resignation section."""
     s = _sheets(_rest_case())
     ot = s["שעות נוספות"]
-    assert "עבודת הנוער" not in ot and "גמול המנוחה השבועית וגמול השעות הנוספות מצטברים (ע\"ע (ארצי) 300175/97" in ot
+    assert "עבודת הנוער" not in ot and "גמול המנוחה השבועית וגמול השעות הנוספות מצטברים (ראו ע\"ע (ארצי) 300175/97" in ot
     assert "11(א)" not in s["פיצויי פיטורין"]
     for name, text in s.items():
         if name != "סיכום":
@@ -121,7 +122,7 @@ def test_resigned_before_a_year():
 
 
 def test_near_year_and_lodging():
-    assert "הפיטורים מנעו את השלמת השנה" in _sheets(_period_case("2023-03-01", "2024-02-20", wage=8000))["הבראה"]
+    assert "פוטר סמוך לתום שנת העבודה הראשונה" in _sheets(_period_case("2023-03-01", "2024-02-20", wage=8000))["הבראה"]
     assert "צאלח" in _sheets(_on_site_case("general", "weekly", 5, cost="40"))["נסיעות"]
 
 

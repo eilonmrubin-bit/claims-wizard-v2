@@ -347,6 +347,14 @@ def _two_jobs_case(first: tuple, second: tuple, reason: str = "fired", **kw) -> 
     return c
 
 
+def _wages_case(wages: list[tuple], reason: str = "fired", **kw) -> dict:
+    """One employment whose wage changes: (first day, last day, amount, type[, net or gross])."""
+    c = _period_case(wages[0][0], wages[-1][1], termination_reason=reason, birth_year=1985, **kw)
+    c["salary_tiers"] = [{"id": f"st{i}", "start": w[0], "end": w[1], "amount": str(w[2]), "type": w[3],
+                          "net_or_gross": w[4] if len(w) > 4 else "gross"} for i, w in enumerate(wages)]
+    return c
+
+
 def _seven_day_case(rest_day: str, work_days: tuple = (0, 1, 2, 3, 4, 5, 6), **kw) -> dict:
     c = _period_case("2021-06-01", "2024-08-31", birth_year=1985, **{"wage": 45, "wage_type": "hourly", **kw})
     c["rest_day"] = rest_day
@@ -370,6 +378,9 @@ def _lodging_break_case(pattern: str, back: str, nights: int, cycle: int, name: 
                                            "pattern_type": pattern, "cycle_weeks": cycle,
                                            "visit_groups": [{"id": "v", "nights_per_visit": nights, "count": 1}]}]}}
 
+
+_WAGES = {"daily": {"amount": "400", "type": "daily", "is_global": True}, "hourly": {"amount": "50", "type": "hourly"},
+          "monthly": {"amount": "9000", "type": "monthly"}}
 
 REGRESSION_CASES: list[dict] = [
     _period_case("2022-07-21", "2023-10-07", birth_year=2002, name="pension waiting, age 21 before its end"),
@@ -748,6 +759,35 @@ REGRESSION_CASES: list[dict] = [
     *[_period_case("2022-01-01", end, wage=wage, wage_type=kind, name=f"prior notice, {kind} until {end}")
       for kind, wage in (("hourly", 45), ("daily", 400), ("per_shift", 400), ("monthly", 9000))
       for end in ("2022-08-31", "2023-05-31", "2024-06-30", "2025-03-31")],
+    # 25.12.2026: the severance's determining wage was the average of 12 months when the wage changed in the
+    # last year. It is the last wage for the whole employment; before a reduction, the wage on its eve.
+    # Neighbours: every wage type, net pay, a mid-month and a last-month rise, two reductions, a reduction
+    # made up for later, a rise of the minimum wage alone, the industries, a break, each termination reason
+    *[_wages_case([("2019-01-01", "2023-06-30", a, kind), ("2023-07-01", "2023-12-31", b, kind)],
+                  name=f"last wage, {kind} {a} to {b}")
+      for kind, a, b in (("monthly", 7000, 8000), ("monthly", 9000, 8000), ("hourly", 45, 55), ("hourly", 55, 45),
+                         ("daily", 400, 480), ("daily", 480, 400), ("per_shift", 400, 480), ("per_shift", 480, 400))],
+    *[_wages_case([("2019-01-01", "2023-06-30", a, "monthly"), ("2023-07-01", "2023-12-31", b, "monthly")],
+                  industry=ind, name=f"last wage, {ind} {a} to {b}")
+      for ind in ("construction", "cleaning", "agriculture", "metal") for a, b in ((8000, 9500), (9500, 8000))],
+    *[_wages_case([("2019-01-01", "2023-06-30", 9000, "monthly"), ("2023-07-01", "2023-12-31", 8000, "monthly")],
+                  reason, name=f"last wage, reduced, {reason}") for reason in ("resigned_as_fired", "resigned")],
+    _wages_case([("2020-01-01", "2024-06-30", 6000, "monthly", "net")], name="last wage, same net, gross by tax year"),
+    _wages_case([("2020-01-01", "2023-06-30", 7000, "monthly", "net"), ("2023-07-01", "2024-06-30", 6000, "monthly", "net")],
+                name="last wage, net reduced"),
+    _wages_case([("2020-01-01", "2023-08-14", 7000, "monthly"), ("2023-08-15", "2023-08-31", 8000, "monthly")],
+                name="last wage, rise in the middle of the last month"),
+    _wages_case([("2020-01-01", "2023-07-31", 7000, "monthly"), ("2023-08-01", "2023-08-10", 8000, "monthly")],
+                name="last wage, rise in a partial last month"),
+    _wages_case([("2018-01-01", "2020-06-30", 10000, "monthly"), ("2020-07-01", "2022-06-30", 9000, "monthly"),
+                 ("2022-07-01", "2023-08-31", 8000, "monthly")], name="last wage, two reductions"),
+    _wages_case([("2018-01-01", "2020-06-30", 8000, "monthly"), ("2020-07-01", "2022-06-30", 7000, "monthly"),
+                 ("2022-07-01", "2023-08-31", 8500, "monthly")], name="last wage, a reduction made up for"),
+    _wages_case([("2020-01-01", "2023-06-30", 25, "hourly")], name="last wage, only the minimum wage rose"),
+    {**_wages_case([("2018-01-01", "2020-06-30", 9000, "monthly"), ("2020-07-01", "2021-12-31", 8000, "monthly"),
+                    ("2022-01-01", "2024-06-30", 7500, "monthly")], name="last wage, a break of seven months"),
+     "employment_periods": [{"id": "ep0", "start": "2018-01-01", "end": "2021-05-31"},
+                            {"id": "ep1", "start": "2022-01-01", "end": "2024-06-30"}]},
     # 25.12.2026, the edge bank (edge_bank.py). A training fund deposit was taken off twice in the Excel,
     # so the file was refused. Neighbours: every industry with a fund
     *({**_period_case("2021-01-01", "2022-12-31", industry=ind, wage=10000, birth_year=1985, name=f"training fund deposit, {ind}"),
@@ -782,4 +822,52 @@ REGRESSION_CASES: list[dict] = [
        "salary_tiers": [{"id": "st0", "start": "2021-06-01", "end": "2024-08-31", "amount": "450", "type": "daily",
                          "net_or_gross": "gross", "is_global": True}],
        "deductions_input": {"overtime": 3000}} for gender in ("male", "female")),
+    # construction from 12/2025: grade 1 is 6,300 and the order's table leaves grade 2 at 6,200 (user
+    # decision 25.12.2026: never below). Neighbours: grade 1, part of the wage types, a minor, a foreman
+    *(_period_case("2025-06-01", "2026-05-31", industry="construction", wage=wage, wage_type=t, birth_year=born,
+                   seniority_input={"method": "prior_plus_pattern", "prior_months": prior}, is_construction_foreman=foreman,
+                   name=f"construction tariff 2025-26, {prior} months before, {wage} {t}, born {born}, foreman {foreman}")
+      for prior, wage, t, born, foreman in (
+          (96, 34, "hourly", 1985, False), (96, 6200, "monthly", 1985, False), (96, 270, "daily", 1985, False),
+          (0, 34, "hourly", 1985, False), (96, 28, "hourly", 2009, False), (96, 50, "hourly", 1985, True))),
+    # 25.12.2026, the edge bank: amounts corrected by the user's decisions (sums: test_edge_amounts_2512.py).
+    # A night with a break, for each kind of wage; the wage kind changes in the middle of a night
+    *({**_period_case("2024-01-07", "2024-06-30", wage=wage, wage_type=t, birth_year=1985, name=f"a break in the night, {t}"),
+       "work_patterns": [{"id": "wp0", "start": "2024-01-07", "end": "2024-06-30", "pattern_type": "weekly_simple",
+                          "work_days": [0, 1, 2, 3, 4], "default_shifts": [tr("15:00", "00:30")], "default_breaks": [tr("22:00", "23:00")]}]}
+      for wage, t in ((50, "hourly"), (400, "daily"), (9000, "monthly"))),
+    *({**_period_case("2024-01-07", "2024-06-30", birth_year=1985, name=f"wage kind changes during a night, {a} to {b}"),
+       "work_patterns": [{"id": "wp0", "start": "2024-01-07", "end": "2024-06-30", "pattern_type": "weekly_simple",
+                          "work_days": [0, 1, 2, 3], "default_shifts": [tr("20:00", "06:00")], "default_breaks": []}],
+       "salary_tiers": [{"id": f"st{i}", "start": s, "end": e, "net_or_gross": "gross", **_WAGES[k]}
+                        for i, (s, e, k) in enumerate((("2024-01-07", "2024-03-12", a), ("2024-03-13", "2024-06-30", b)))]}
+      for a, b in (("daily", "hourly"), ("hourly", "daily"), ("monthly", "daily"), ("daily", "monthly"))),
+    # averages with nights: every placement and rest day, with and without a break
+    *({**_period_case("2024-01-07", "2024-12-31", wage=50, wage_type="hourly", birth_year=1985, rest_day=rest,
+                      name=f"averages, a night a week, {place}, rest {rest}, break {brk}"),
+       "work_patterns": [{"id": "wp0", "start": "2024-01-07", "end": "2024-12-31", "pattern_type": "statistical",
+                          "work_days": [], "default_shifts": [], "default_breaks": []}],
+       "pattern_sources": [{"id": "wp0", "type": "statistical", "start": "2024-01-07", "end": "2024-12-31", "level_c_data": {
+           "night_placement": place, "day_types": [
+               {"type_id": "regular", "count": 5, "count_period": "weekly", "hours": 8, "break_minutes": 0},
+               {"type_id": "night", "count": 1, "count_period": "weekly", "hours": 9, "break_minutes": brk}]}}]}
+      for place in ("employer_favor", "employee_favor", "average") for rest in ("saturday", "sunday") for brk in (0, 60)),
+    # a break in the employment: a five- / six-day week, a short first part-time job, agriculture under a month
+    *({**_period_case("2022-01-01", "2023-12-31", industry=ind, birth_year=1985, name=f"a break of months, {len(days)} days a week, {ind}"),
+       "employment_periods": [{"id": "ep0", "start": "2022-01-01", "end": "2023-03-29"}, {"id": "ep1", "start": "2023-08-01", "end": "2023-12-31"}],
+       "work_patterns": [{"id": "wp0", "start": "2022-01-01", "end": "2023-12-31", "pattern_type": "weekly_simple",
+                          "work_days": days, "default_shifts": [tr("08:00", "15:00")], "default_breaks": []}]}
+      for ind in ("general", "construction", "cleaning") for days in ([0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5])),
+    *({**_period_case("2022-03-15", "2023-12-31", industry=ind, wage=50, wage_type="hourly", birth_year=1985, name=f"a short first job, half time, {ind}"),
+       "employment_periods": [{"id": "ep0", "start": "2022-03-15", "end": "2022-04-20"}, {"id": "ep1", "start": "2023-01-01", "end": "2023-12-31"}],
+       "work_patterns": [{"id": "wp0", "start": "2022-03-15", "end": "2023-12-31", "pattern_type": "weekly_simple",
+                          "work_days": [0, 1, 2, 3, 4], "default_shifts": [tr("08:00", "12:12")], "default_breaks": []}]}
+      for ind in ("general", "cleaning", "agriculture")),
+    *(_period_case("2023-05-01", "2023-05-25", industry=ind, wage=9100, birth_year=1985, name=f"under a month, {ind}")
+      for ind in ("agriculture", "gardening")),
+    # a wage above the ceiling that changes inside a month, with the severance contributions
+    *({**_period_case("2023-01-01", "2024-06-30", birth_year=1985, termination_reason=reason, name=f"a raise inside a month, {reason}"),
+         "salary_tiers": [{"id": "a", "start": "2023-01-01", "end": "2023-09-14", "amount": "10000", "type": "monthly", "net_or_gross": "gross"},
+                          {"id": "b", "start": "2023-09-15", "end": "2024-06-30", "amount": "20000", "type": "monthly", "net_or_gross": "gross"}]}
+      for reason in ("resigned", "fired")),
 ]

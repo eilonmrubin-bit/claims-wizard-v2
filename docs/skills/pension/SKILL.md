@@ -152,7 +152,7 @@ if general-order industry and insured > ceiling: insured = ceiling
 base_value = insured × rate (× eligibility shares)
 ```
 
-The same cap applies to the employer's severance contributions under the order (severance required contributions). `PensionMonthData.wage_ceiling` (and `SeveranceMonthlyDetail.wage_ceiling`) = the average wage when it capped the month (None otherwise); `wage_ceiling_share` / `wage_ceiling_days` = the employed part of the month and its days.
+The same cap applies to the employer's severance contributions under the order (severance required contributions), and there too to the month as a whole: in a month with two wages both are summed before the comparison (user decision 25.12.2026). `PensionMonthData.wage_ceiling` (and `SeveranceMonthlyDetail.wage_ceiling`) = the average wage when it capped the month (None otherwise); `wage_ceiling_share` / `wage_ceiling_days` = the employed part of the month and its days.
 
 **A month employed in part** (user decision 24.12.2026, card "כן, תקרה יחסית"): the ceiling is the same part of the average wage. Before, the pay of part of a month was compared with a whole month's ceiling and could stay uncapped. The part is by calendar days inside the employment periods (a break counts nowhere), never by limitation or by the entitled share, which multiply the result.
 

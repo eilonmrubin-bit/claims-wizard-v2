@@ -301,6 +301,15 @@ def optimize_rest_window(
     return final_start, final_end
 
 
+def _with_empty_neighbours(weeks: list[Week]) -> list[Week]:
+    """The weeks in order, with the empty week before and after each run of them. The rest day of a
+    week off is a rest day too: a Saturday night that ends on its Sunday is work on the rest day."""
+    known = {w.start_date for w in weeks}
+    around = {w.start_date + timedelta(days=k) for w in weeks for k in (-7, 7)} - known
+    empty = [Week(id=f"empty_{d.isoformat()}", start_date=d, end_date=d + timedelta(days=6)) for d in around]
+    return sorted([*weeks, *empty], key=lambda w: w.start_date)
+
+
 def place_rest_windows(
     shifts: list[Shift],
     weeks: list[Week],
@@ -333,12 +342,12 @@ def place_rest_windows(
         all_dates = [s.assigned_day for s in shifts if s.assigned_day]
         start_date = min(all_dates) if all_dates else date.today()
         end_date = max(all_dates) if all_dates else date.today()
-        shabbat_times = get_shabbat_times_range(start_date, end_date, district)
+        shabbat_times = get_shabbat_times_range(start_date - timedelta(days=7), end_date + timedelta(days=7), district)
     else:
         shabbat_times = {}
 
     # Sort weeks chronologically
-    sorted_weeks = sorted(weeks, key=lambda w: w.start_date)
+    sorted_weeks = _with_empty_neighbours(weeks)
     week_index = {w.id: i for i, w in enumerate(sorted_weeks)}
 
     # === PASS 1: Optimize window placement ===

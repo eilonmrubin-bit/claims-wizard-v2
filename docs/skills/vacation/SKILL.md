@@ -96,6 +96,8 @@ Work days per week determine week type (user decision 10.12.2026, same rule as h
 
 Not "includes Friday": the rest day can be Friday or Sunday (a Sat–Thu worker works 6 days without Friday; a Mon–Fri worker works 5 days with Friday). Weekly patterns: the pattern's work days; cyclic/statistical patterns: the days actually worked that week. A week belongs to year Y when its Sunday falls in Y.
 
+**Break weeks and cut weeks** (user decision 25.12.2026, "רובו ככולו"): a week wholly inside a break in the employment is not counted at all. A week cut by the start, a break or the end of the employment goes by most of the year's whole weeks (as many of each = 6-day); a year without a whole week: by the week's own work days. Whole weeks keep their own type, so a real change of pattern still splits the year.
+
 When patterns change mid-year, count weeks:
 ```
 weeks_6day = count of weeks in year Y where the active pattern is 6-day
@@ -140,7 +142,7 @@ entitled_days = floor(weighted_base_days × partial_fraction)     // "חלק ש�
 ```
 A full calendar year with fewer than 200 work days (e.g. 3 days a week) is now proportional too. `actual_work_days` = pattern work days in the year (a holiday that removed a pattern day counts). The results show "X ימי עבודה (מלוא החופשה מ-Y ימים)", Y = the year's threshold.
 
-**§Five-Day Week** (user decision 22.12.2026, after Nevo: עס"ק (ארצי) 68-09 אלביט; ע"ע (ארצי) 44382-04-13 מנצור, obiter): 200 and 240 were set for a six-day week. In a week of exactly five work days they are reduced by a sixth: 166⅔ and 200. A week of four days or fewer keeps 200 / 240 (the rulings differ; user: "רק ל-5 ימים"), and so does a six-day week.
+**§Five-Day Week** (user decision 22.12.2026, after Nevo: ע"ע (ארצי) 44382-04-13 מנצור §21(ו), obiter): 200 and 240 were set for a six-day week. In a week of exactly five work days they are reduced by a sixth: 166⅔ and 200. A week of four days or fewer keeps 200 / 240 (the rulings differ; user: "רק ל-5 ימים"), and so does a six-day week.
 ```
 five_day_share(Y) = the share of Y's weeks inside employment with exactly 5 work days (0–1)
 full_year_threshold(Y) = (200 or 240) × (6 − five_day_share) / 6       // never rounded; display: 166.67
