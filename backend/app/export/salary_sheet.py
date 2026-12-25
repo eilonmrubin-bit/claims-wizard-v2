@@ -100,12 +100,19 @@ def youth_parts_step(r: dict, unit: str) -> str:
             f"{_money(r.get('minimum_wage_value'))} {unit}.")
 
 
+def is_full_day(r: dict, hours: float) -> bool:
+    """These hours are the legal full day of the record's own week (8 hours are one only in a
+    six-day week). A case saved before the field existed: by the number."""
+    full = float(r.get("salary_full_day_hours") or 0)
+    return abs(hours - full) < 0.005 if full else min(abs(hours - 8), abs(hours - 8.4)) < 0.005
+
+
 def _youth_day_value(r: dict, day_hours: float) -> str:
     """A day of a minor's hourly / monthly wage: 8 hours (user, 24.12.2026)."""
-    if str(r.get("salary_hours_basis")).endswith("_18"):
-        return (f"{YOUTH_DAY}. בחודש זה מלאו לתובע 18 שנה, ולכן שכר יום הוא השכר השעתי כפול שעות היום "
-                f"לפי ימים: {_hrs(day_hours)} שעות.")
-    return f"{YOUTH_DAY}, ולכן שכר יום הוא השכר השעתי כפול {_hrs(day_hours)} שעות."
+    if is_full_day(r, day_hours):
+        return f"{YOUTH_DAY}, ולכן שכר יום הוא השכר השעתי כפול {_hrs(day_hours)} שעות."
+    return (f"{YOUTH_DAY}. בחודש זה מלאו לתובע 18 שנה, ולכן שכר יום הוא השכר השעתי כפול שעות היום "
+            f"לפי ימים: {_hrs(day_hours)} שעות.")
 
 
 def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
@@ -170,6 +177,14 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
             why = ("אין יום עבודה רגיל (אף אורך יום לא חל ברוב ימי העבודה), ולכן השכר מחולק בממוצע השעות של דפוס העבודה"
                    if basis == "no_regular_day"
                    else "השכר מחולק בממוצע השעות של דפוס העבודה")
+            if basis == "average_paid" and typ == "daily" and (cap := float(r.get("daily_pay_covers_hours") or 0)):
+                # a global daily wage pays for a full day at most: the average is of the capped hours
+                if any(h > cap for h, _ in lengths):
+                    why += f", עד {_hrs(cap)} שעות ביום (יום עבודה מלא)"
+                paid: dict[float, int] = {}
+                for h, n in lengths:
+                    paid[min(h, cap)] = paid.get(min(h, cap), 0) + n
+                lengths = sorted(paid.items(), key=lambda x: (-x[1], -x[0]))
             if len(lengths) > 1 and typ == "daily":
                 parts = " + ".join(f"{_days(c)} × {_hrs(h)} שעות" for h, c in lengths)
                 how = f": ({parts}) ÷ {_days(days_total)} = {_hrs(unit_hours)} שעות ביום"
@@ -196,10 +211,10 @@ def calc_steps(r: dict, net_as_gross: bool = False) -> list[str]:
             f"שכר חודשי משלם על {MONTHLY_HOURS} שעות במשרה מלאה, ולכן השכר מחולק ב-{MONTHLY_HOURS} שעות.")
 
     basis = str(r.get("salary_hours_basis"))
-    if basis.startswith("monthly_youth") and (day_hours > 8 - 1e-6 or basis.endswith("_18")):
+    full = is_full_day(r, day_hours)
+    if basis.startswith("monthly_youth") and (full or day_hours > 8):
         steps.append(_youth_day_value(r, day_hours))
     elif typ == "monthly" and day_hours > 0:  # user, 24.12.2026
-        full = min(abs(day_hours - 8), abs(day_hours - 8.4)) < 1e-6
         steps.append("שכר יום הוא השכר השעתי כפול יום עבודה מלא (8.4 שעות, ובשבוע של שישה ימים 8 שעות), בלי "
                      f"קשר לאורך הימים בפועל: {_hrs(day_hours)} שעות." if full else
                      "אף יום בשבוע אינו מגיע ליום עבודה מלא, ולכן שכר יום הוא השכר השעתי כפול היום הארוך "

@@ -80,6 +80,7 @@ class PeriodMonthRecord:
     salary_unit_hours: Decimal = Decimal("0")
     salary_day_hours: Decimal = Decimal("0")
     salary_month_hours: Decimal = Decimal("182")  # hourly × these = salary_monthly
+    salary_full_day_hours: Decimal = Decimal("0")  # the legal full day of the pattern's week: 8.4 / 8
     salary_hours_basis: str = ""
     pattern_day_lengths: list = field(default_factory=list)
     # Monthly (global) salary pays for 182 × scope regular hours only: every overtime

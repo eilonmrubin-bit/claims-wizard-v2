@@ -13,6 +13,8 @@ set. The rules (user's decisions, 10.12-12.12.2026, kept as they were in the cla
   the month ("עובד במשכורת"), §4 for an hourly / daily / per-shift worker ("עובד בשכר"). The days
   × a day's wage (the last monthly salary ÷ 182 × 8.4), never more than the monthly salary; when
   the law gives a month, the last monthly salary.
+  After a break of more than six months only the last continuous employment counts (user,
+  24.12.2026; severance continuity gives none for notice, ד"מ (ב"ש) 69240-09-25).
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from datetime import date
 from decimal import Decimal
 
 from ..ssot import ClaimItems
+from ..utils.employment_breaks import split_continuous
 
 MANUAL_IDS = ("unpaid_wages", "prior_notice", "unlawful_dismissal", "section_26", "notice_law")
 DEFAULTS = {"section_26": Decimal(5000), "notice_law": Decimal(15000), "unlawful_dismissal": Decimal(5000)}
@@ -74,11 +77,26 @@ def paid_by_month(salary_tiers: list) -> bool:
     return _value(max(tiers, key=lambda t: t.end).type) == "monthly"
 
 
+def notice_months(periods: list, total_employment) -> Decimal:
+    """The months of work the notice is counted by: the employment since the last break of more
+    than six months, else all of it (employed days ÷ 30, as total_employment counts them)."""
+    groups = split_continuous([p for p in periods or [] if p.start and p.end])
+    if len(groups) > 1:
+        days = {date.fromordinal(n) for p in groups[-1] for n in range(p.start.toordinal(), p.end.toordinal() + 1)}
+        return Decimal(len(days)) / 30
+    return Decimal((total_employment.worked_duration.months_decimal if total_employment else 0) or 0)
+
+
 def last_monthly_salary(rights_results, pmrs: list) -> Decimal:
-    """The last monthly salary (gross): the severance module's, else the last month's."""
+    """The last monthly salary (gross): the severance module's, else the last month's. Severance
+    leaves out a last employment short of a year (after a long break): then the last month's."""
     sv = getattr(rights_results, "severance", None)
     v = Decimal(getattr(getattr(sv, "last_salary_info", None), "last_salary", 0) or 0) if sv else Decimal(0)
-    if v > 0:
+    short = getattr(sv, "short_period_contributions", None)
+    full = getattr(sv, "full_severance", None)
+    left_out = bool(short and full and full.period_summaries and
+                    max(x.end for x in short.period_summaries) > max(x.end for x in full.period_summaries))
+    if v > 0 and not left_out:
         return v
     pm = sorted(pmrs or [], key=lambda r: tuple(r.month))
     return Decimal(pm[-1].salary_monthly or 0) if pm else Decimal(0)
@@ -116,12 +134,14 @@ def claim_items(inp, total_employment, rights_results, pmrs: list) -> ClaimItems
     if fired and cd.no_prior_notice is not False:
         monthly = last_monthly_salary(rights_results, pmrs)
         if "prior_notice" not in out.typed and monthly > 0:
-            months = Decimal((total_employment.worked_duration.months_decimal if total_employment else 0) or 0)
+            months = notice_months(inp.employment_periods, total_employment)
             out.notice_monthly_paid = paid_by_month(inp.salary_tiers)
             out.notice_days = notice_days(months, out.notice_monthly_paid)
             out.notice_daily = (monthly / MONTH_HOURS * DAY_HOURS if out.notice_monthly_paid
                                 else monthly / CALENDAR_MONTH_DAYS)
             out.amounts["prior_notice"] = monthly if out.notice_days is None else out.notice_days * out.notice_daily
+            if out.notice_days == 0:  # under a month of work the law gives no day of notice
+                out.amounts.pop("prior_notice")
     else:
         out.amounts.pop("prior_notice", None)
     if fired and cd.no_hearing is not False:

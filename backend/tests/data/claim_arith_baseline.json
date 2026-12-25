@@ -10,8 +10,13 @@
   "_reword": 5,
   "build_affidavit_docx_checked": 3
  },
+ "affidavit_notes.py": {},
  "affidavit_wording.py": {},
  "alternative_text.py": {},
+ "claim_allowances.py": {
+  "AllowanceSections.allowance_lines": 2,
+  "AllowanceSections.seniority_bonus_lines": 8
+ },
  "claim_defendants.py": {
   "_owner_sections": 1,
   "header": 1,
@@ -21,7 +26,7 @@
  },
  "claim_delay.py": {},
  "claim_docx.py": {
-  "Builder.allowance_lines": 2,
+  "Builder._home_frequency": 3,
   "Builder.appendix_refs": 1,
   "Builder.base_block": 1,
   "Builder.case_facts": 1,
@@ -32,11 +37,9 @@
   "Builder.extra_rights.rates_with": 1,
   "Builder.facts": 2,
   "Builder.header": 1,
-  "Builder.holiday_days_sentence": 1,
   "Builder.holidays": 4,
-  "Builder.holidays_check_sentence": 1,
   "Builder.holidays_table": 4,
-  "Builder.home_frequency": 5,
+  "Builder.home_frequency": 4,
   "Builder.interest_lines": 1,
   "Builder.last_salary_basis": 1,
   "Builder.lodging_fact": 2,
@@ -54,10 +57,11 @@
   "Builder.scope_section": 2,
   "Builder.scope_section.percent": 1,
   "Builder.scope_txt": 1,
-  "Builder.seniority_bonus_lines": 8,
-  "Builder.severance": 3,
+  "Builder.severance": 4,
   "Builder.severance.add_lines": 3,
+  "Builder.severance_general": 2,
   "Builder.summary": 3,
+  "Builder.temporary_worker_only": 1,
   "Builder.termination_daily_basis": 6,
   "Builder.termination_facts": 2,
   "Builder.text_width": 2,
@@ -85,8 +89,14 @@
   "replace_span": 5,
   "replace_text_in_para": 1
  },
+ "claim_docx_causes.py": {
+  "CauseSentences.holiday_days_sentence": 1,
+  "CauseSentences.holidays_check_sentence": 1,
+  "CauseSentences.holidays_cut": 1,
+  "CauseSentences.short_period_lines": 1
+ },
  "claim_docx_periods.py": {
-  "PeriodSections._conditions": 14,
+  "PeriodSections._conditions": 17,
   "PeriodSections._conditions.lines_apart": 2,
   "PeriodSections._conditions.wage_paras": 1,
   "PeriodSections._net_values": 2,
@@ -101,17 +111,17 @@
   "PeriodSections.overtime_paras": 1,
   "PeriodSections.rate_runs": 2,
   "PeriodSections.run_label": 1,
-  "PeriodSections.salary_list": 8,
+  "PeriodSections.salary_list": 6,
   "PeriodSections.wage_block": 4,
   "PeriodSections.wage_block.label": 4,
   "PeriodSections.wage_steps": 3,
   "PeriodSections.wage_text": 1,
-  "emph_rpr": 1,
-  "gross_short": 1
+  "emph_rpr": 1
  },
  "claim_facts_style.py": {},
  "claim_framework.py": {
-  "FrameworkSections._fw_pension": 1,
+  "FrameworkSections._fw_pension": 2,
+  "FrameworkSections._fw_pension_start": 1,
   "FrameworkSections._fw_per_year": 1,
   "FrameworkSections._fw_shift_flags": 1,
   "FrameworkSections.framework_texts": 3,
@@ -133,10 +143,12 @@
  },
  "claim_layer8.py": {},
  "claim_net_gross.py": {
+  "gross_short": 1,
   "net_basis_text": 1,
   "net_with_basis": 1
  },
  "claim_ot_wage.py": {
+  "_gross_paid": 1,
   "_values": 3
  },
  "claim_paid.py": {},
@@ -156,7 +168,6 @@
   "days_group": 1,
   "minutes": 2,
   "months_or_days": 2,
-  "salary_full": 2,
   "salary_short": 1,
   "scope_txt": 1,
   "span_minutes": 3,
@@ -167,13 +178,13 @@
   "_monthly_first": 1,
   "full_day_clause": 1,
   "hourly_txt": 1,
-  "salary_section": 18
+  "salary_section": 17
  },
  "claim_split.py": {
   "_month_range": 2,
   "groups": 1,
   "insert_lines": 7,
-  "segments": 1,
+  "segments": 3,
   "segments.monthly": 1,
   "shares": 7
  },
@@ -211,9 +222,10 @@
   "ltr_math": 2
  },
  "excel_appendix.py": {
+  "_formula_problems": 1,
   "_no_green_triangles": 2,
   "_party": 1,
-  "build_appendix": 2,
+  "build_appendix": 3,
   "build_summary": 4,
   "hebrew_letter": 2
  },
@@ -262,27 +274,35 @@
   "note_refs": 3
  },
  "rights.py": {
-  "SeniorityTable.ref": 1,
   "_recreation_temp_only": 4,
   "_sheet_allowance": 7,
+  "month_factor": 1,
   "sheet_holidays": 16,
   "sheet_meal": 7,
-  "sheet_overtime": 11,
-  "sheet_pension": 7,
+  "sheet_overtime": 12,
+  "sheet_pension": 8,
   "sheet_pension.amount_formula": 1,
   "sheet_recreation": 13,
   "sheet_salary_completion": 6,
   "sheet_seniority_bonus": 10,
-  "sheet_severance": 2,
+  "sheet_severance": 6,
   "sheet_severance.limited": 2,
   "sheet_training_fund": 5,
-  "sheet_travel": 10,
-  "sheet_vacation": 16,
-  "sheet_vacation.base_expr": 3
+  "sheet_travel": 10
+ },
+ "rights_ceiling.py": {},
+ "rights_seniority.py": {
+  "SeniorityTable.ref": 1
+ },
+ "rights_vacation.py": {
+  "sheet_vacation": 17,
+  "sheet_vacation.base_expr": 3,
+  "sheet_vacation.days": 2
  },
  "salary_sheet.py": {
   "build_salary_sheet": 11,
-  "calc_steps": 11
+  "calc_steps": 9,
+  "is_full_day": 3
  },
  "youth_sources.py": {
   "_fix_heights": 4,

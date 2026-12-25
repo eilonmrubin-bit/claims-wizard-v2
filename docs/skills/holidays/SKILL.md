@@ -214,7 +214,7 @@ A break of more than 6 months between employment periods resets seniority at thi
 
 ### Election Day
 
-**Construction industry only.** For any other industry `election_day_entitled = false` in every year.
+**Only in an industry whose order grants it** (§Industry Rules). In every other industry `election_day_entitled = false` in every year.
 
 The same seniority prerequisite applies to election day. Once the seniority gate is passed, the worker is entitled to 1 election day in **every calendar year** in which they were employed at least 1 day (i.e., at least one `daily_record` exists in that year). No further per-year threshold applies.
 
@@ -259,7 +259,9 @@ function calculateHolidayEntitlement(year, rest_day, seniority_eligibility_date)
     day_of_week = holiday.date.dayOfWeek
     holiday_week_type = getWeekTypeForHoliday(holiday.date)  // per holiday!
 
-    if day_of_week == rest_day:
+    // User decision 24.12.2026: a worker who works seven days a week is paid for a holiday on his
+    // own rest day too (whichever day it is, not Shabbat specifically): it is one of his work days
+    if day_of_week == rest_day AND NOT pay_on_rest_day AND NOT is_seven_day_week(holiday.date):
       holiday.excluded = true
       holiday.exclude_reason = "חג שחל ביום המנוחה"
 
@@ -287,7 +289,7 @@ function calculateHolidayEntitlement(year, rest_day, seniority_eligibility_date)
 
   // Also check: was the seniority gate passed before the end of this year?
   // (If eligibility_date is in 2025, election day for 2024 is NOT entitled)
-  election_day_entitled = industry == "construction" AND employed_in_year AND
+  election_day_entitled = industry_rules.extra_day AND employed_in_year AND
     seniority_eligibility_date <= last_day_of_year(year)
 
   // Step 5: Calculate per-holiday value
@@ -346,6 +348,8 @@ function eve_of_rest(rest_day):
 
 A holiday that falls in a period whose salary tier is **monthly** is excluded by default with reason "עובד בשכר חודשי: דמי החג כלולים בשכר החודשי" (the monthly salary is not reduced in a month with holidays).
 Input toggle: `right_toggles.holidays.include_monthly` (default `false`). When `true`, monthly periods are treated like the others. Election day is not affected.
+
+**What is claimed for a monthly worker (user, 24.12.2026):** the holiday pay is already inside the monthly wage, so only a holiday that was deducted from it can be claimed, and the cause is the **return of the deduction**, not holiday pay on top: framework order 2000 §7(ב), Wage Protection Law §25; ד"מ (ת"א) 5480-04-22 גליק. The claim writes "השבת הניכוי בגין ימי החג" when the claim is by `absence_deduction` in every monthly tier. `include_monthly` without `absence_deduction` keeps the calculation, and the form shows a warning that without a deduction nothing is due.
 
 ### Monthly wage cut for absences (החלטת המשתמש, 10.12.2026)
 
@@ -491,7 +495,7 @@ Years where seniority was never reached show: "לא השלים 3 חודשי ות
 Wording only; the calculation above is unchanged. Code: `backend/app/export/claim_docx.py` (`holidays`, `holidays_basis`, `holiday_days_sentence`, `holidays_check_sentence`).
 
 - **Claim period only** (the part not time-barred): holidays dated inside it; an election day by its year's share (as the limitation phase counts it).
-- **Basis, every industry incl. construction:** "לצרכי התביעה ובהיעדר כל הסכם עבודה יחשב התובע את רכיב תביעה זה על בסיס לוח השנה העברי על פיו פעלה הנתבעת." The construction "חופשה כפויה" sentence is removed. A 7-day worker adds "התובע הועסק על בסיס יומיומי שבעה ימים בשבוע ומשכך היה זכאי לתשלום בגין כל ימי החג שבתקופה הרלוונטית." The sentence on absence before/after a holiday always follows.
+- **Basis, every industry incl. construction:** "לצרכי התביעה ובהיעדר כל הסכם עבודה יחשב התובע את רכיב תביעה זה על בסיס לוח השנה העברי על פיו פעלה הנתבעת." The construction "חופשה כפויה" sentence is removed. A worker of seven days a week throughout the claim period (by the pattern) adds "התובע הועסק על בסיס יומיומי שבעה ימים בשבוע ומשכך היה זכאי לתשלום בגין כל ימי החג שבתקופה הרלוונטית." The sentence on absence before/after a holiday always follows.
 - **Work days a week:** "התובע עבד בממוצע כ-X ימים בשבוע במהלך התקופה שלא התיישנה" — the pattern's days a week averaged over the claim period. When the days are a whole number and the same in every period, the template's sentence stays.
 - **Days due:** "מבדיקה שערך התובע בלוח השנה העברי עולה כי במהלך התקופה הרלוונטית זכאי הוא ל-N ימי חג אשר לא חלו ב..." — the rest-day names follow the form's `rest_day` (not always "שישי ושבת"): only 5-day weeks → "בימי המנוחה (ימי {ערב} ו{מנוחה})"; some holidays excluded as eve of rest → "(ימי {מנוחה}, וימי {ערב} בשבועות של חמישה ימי עבודה)"; otherwise "ביום המנוחה (ימי {מנוחה})". Industries that pay on the rest day omit the clause. An election day counted by a partial year adds "(מתוכם יום בחירה, שחושב לפי החלק היחסי של השנה שלא התיישן)". Ends with the appendix reference ("וכמפורט בנספח X'").
 - The list of holidays that fell on the rest day is not written in the claim (the detail is in the Excel appendix).
@@ -508,6 +512,8 @@ Wording only; the calculation above is unchanged. Code: `backend/app/export/clai
 3. **Holiday falls on Friday, rest day is Saturday, week type 6** — entitled (in 6-day week, only rest day itself is excluded, not eve of rest).
 
 4. **Holiday falls on Friday, rest day is Friday** — excluded (it IS the rest day).
+
+   Cases 1 and 4: **not** excluded for a seven-day worker (user, 24.12.2026). `is_seven_day_week(d)` (pipeline): every day of the Sunday–Saturday week of the holiday is a pattern work day; a week cut by the start or the end of the work is judged by the nearest whole week. Sources: ע"ע 21920-02-13 דיאמנט, ע"ע 38313-03-18 איל"ן, ע"ע 33793-12-16 אביגל.
 
 5. **Seniority gate crossed mid-year** — worker started Jan 2024, eligibility date = April 1, 2024. Holidays in Jan–Mar 2024 are NOT entitled (no retroactivity). Holidays from April onward in 2024 ARE checked for entitlement normally.
 

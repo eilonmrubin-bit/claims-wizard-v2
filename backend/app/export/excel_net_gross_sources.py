@@ -31,8 +31,8 @@ STATUS = {"resident": "תושב ישראל", "area": "תושב שטחים המו
 # explain it here with the rulings found in Nevo the same day)
 BASE_TITLE = "בסיס הגילום – הבהרה"
 BASE_TEXT = (
-    "הגילום חושב על שכר הנטו ששולם לתובע בפועל בכל חודש, לרבות שכר הבסיס ששולם בעד שעות העבודה הנוספות. "
-    "הזכויות הנתבעות בתביעה זו, לרבות תוספת השכר בגין העבודה בשעות העבודה הנוספות, אינן נכללות בבסיס הגילום. הן נתבעות "
+    "הגילום חושב על שכר הנטו ששולם לתובע בפועל בכל חודש{paid}. "
+    "הזכויות הנתבעות בתביעה זו{claimed}, אינן נכללות בבסיס הגילום. הן נתבעות "
     "בערכי ברוטו, והמס בגינן ינוכה במקור במועד תשלומן. ראו:"
 )
 BASE_RULINGS = (
@@ -173,7 +173,18 @@ def _refs(nos: list[str]) -> str:
 SHEET_GENERAL = "מקורות נורמטיביים"  # a case with sources but no gross-up (אש"ל only)
 
 
-def build_sources_sheet(wb, ctx: Ctx, rows, docs: list[Doc]) -> None:
+def base_text(ot: tuple[bool, bool]) -> str:
+    """By what was paid for the overtime hours, as item ii of the gross-up sheet (base_item):
+    ot = (the base was paid in some of them, some were not paid at all)."""
+    premium, full = ot
+    paid = ("" if not premium else ", לרבות שכר הבסיס ששולם בעד " + ("חלק משעות" if full else "שעות") + " העבודה הנוספות")
+    claimed = {(True, False): ", לרבות תוספת השכר בגין העבודה בשעות העבודה הנוספות",
+               (False, True): ", לרבות הגמול המלא בעד השעות הנוספות שלא שולם בעדן כל שכר",
+               (True, True): ", לרבות תוספת השכר והגמול המלא בעד השעות הנוספות"}.get((premium, full), "")
+    return BASE_TEXT.format(paid=paid, claimed=claimed).replace(", אינן" if not claimed else "\0", " אינן")
+
+
+def build_sources_sheet(wb, ctx: Ctx, rows, docs: list[Doc], ot: tuple[bool, bool] = (False, False)) -> None:
     name = SHEET if rows else SHEET_GENERAL
     ws = wb.create_sheet(name)
     ctx.sources_sheet = name
@@ -235,7 +246,7 @@ def build_sources_sheet(wb, ctx: Ctx, rows, docs: list[Doc]) -> None:
             r += 1
     r += 1
     if rows:
-        for title, text, rulings in ((BASE_TITLE, BASE_TEXT, BASE_RULINGS), (PROOF_TITLE, PROOF_TEXT, PROOF_RULINGS)):
+        for title, text, rulings in ((BASE_TITLE, base_text(ot), BASE_RULINGS), (PROOF_TITLE, PROOF_TEXT, PROOF_RULINGS)):
             _text(ws, r, title, F_BOLD, 22)
             r += 1
             _text(ws, r, text, F_BODY, _lines_height(text))

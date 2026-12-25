@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button, Row, Col } from 'antd';
 import Field from '../../components/Field';
 import { PlusOutlined } from '@ant-design/icons';
@@ -5,6 +6,7 @@ import type { EditorSectionProps } from '../types';
 import DateInput from '../../components/DateInput';
 import { endBeforeStartError } from '../formValidation';
 import { DeleteItemButton } from './listItemControls';
+import { WorkBreakButton, WorkBreakDialog } from './WorkBreakDialog';
 import { useClickGuard } from '../useClickGuard';
 
 export type EmploymentSectionProps = Pick<
@@ -13,10 +15,12 @@ export type EmploymentSectionProps = Pick<
   | 'addEmploymentPeriod'
   | 'updateEmploymentPeriod'
   | 'removeEmploymentPeriod'
+  | 'applyWorkBreak'
 >;
 
-export default function EmploymentSection({ formData, addEmploymentPeriod, updateEmploymentPeriod, removeEmploymentPeriod }: EmploymentSectionProps) {
+export default function EmploymentSection({ formData, addEmploymentPeriod, updateEmploymentPeriod, removeEmploymentPeriod, applyWorkBreak }: EmploymentSectionProps) {
   const addGuarded = useClickGuard(addEmploymentPeriod);
+  const [breakOpen, setBreakOpen] = useState(false);
   return (
     <div>
       {formData.employment_periods.map((period, index) => {
@@ -57,6 +61,10 @@ export default function EmploymentSection({ formData, addEmploymentPeriod, updat
       <Button type="dashed" onClick={() => addGuarded()} icon={<PlusOutlined />} block>
         הוסף תקופת העסקה
       </Button>
+      <div className="list-extra-actions">
+        <WorkBreakButton onClick={() => setBreakOpen(true)} />
+      </div>
+      {breakOpen && <WorkBreakDialog formData={formData} onApply={applyWorkBreak} onClose={() => setBreakOpen(false)} />}
     </div>
   );
 }

@@ -557,10 +557,9 @@ The overtime result is rebuilt from the re-priced shifts; limitation, deductions
 
 Wording only, every salary type; the calculation is unchanged. Code: `backend/app/export/claim_docx.py` (`overtime` and the overtime-wording helpers). Claim period only (not time-barred).
 
-- The old "התוספת החוקית עבור כל שעה נוספת ... הינה X ₪" is replaced by "בממוצע, ביצע התובע כ-X שעות נוספות בשבוע." (a weekly average, not daily). "רבות" only when the average is above 5 overtime hours a week, and the sentence ends "עבורן לא קיבל תוספת שכר כדין".
+- The monthly number of overtime hours is "כ-X", never "בממוצע", and the calculation lines stand only in the Excel appendix: the layout is in claim-export SKILL (user, 24.12.2026, replaces the weekly average and the calculation lines of 12.12.2026).
 - An explanation paragraph built from the stage-8 pricing rows that actually occur: hours not paid at all → full rate (125% / 150%); hours paid at the regular wage only → the difference (25% / 50%); rest-day hours separately (150% / 175% / 200%, full or difference); unpaid regular hours (limited global pay, `unpaid_base`).
-- One calculation line per hour type, checkable with a calculator: "N {שעות נוספות | שעות עבודה ביום המנוחה | שעות נוספות ביום המנוחה | שעות עבודה רגילות} {שלא שולם בעדן כל שכר | ששולם בעדן השכר הרגיל בלבד} * P% * W ₪ = X ₪". When the hourly wage differs between periods: "..., בשיעור P% = X ₪". No per-year lines (their sums left out the rest hours).
-- "שכר כולל" / "השכר הגלובלי" only when the pay was global (a monthly tier or a tier marked `is_global`).
+- "שכר כולל" / "השכר הגלובלי" only when the pay was global (a monthly tier, unless marked `is_global: false`, or a daily / per-shift tier marked `is_global`), and only by the tiers of the claim period: a wholly time-barred tier does not choose the wording.
 - The hourly wage is written with 3 decimals, as in the salary section (65.934).
 - The מת"ש reports sentence only for a worker with a work permit who received payslips.
 

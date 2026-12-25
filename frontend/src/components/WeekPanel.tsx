@@ -6,11 +6,13 @@
  */
 
 import React from 'react';
-import { Button } from 'antd';
+import { Button, Dropdown } from 'antd';
+import type { MenuProps } from 'antd';
 import { DeleteOutlined, SnippetsOutlined } from '@ant-design/icons';
 import type { PerDayShifts, ShiftInputMode, RestDay, TimeRange } from '../types';
 import { useWeekEditor } from './weekPanel/useWeekEditor';
-import { DAY_NAMES, NO_RANGES } from './weekPanel/weekUtils';
+import { joinMenus, weekMenu } from './weekPanel/menus';
+import { DAY_NAMES, NO_RANGES, isTyping } from './weekPanel/weekUtils';
 import DayCell from './weekPanel/DayCell';
 import DayEditPanel from './weekPanel/DayEditPanel';
 import WeekActions from './weekPanel/WeekActions';
@@ -30,6 +32,9 @@ interface WeekPanelProps {
   onCopyWeek?: () => void;                      // callback to copy this week
   onPasteWeek?: () => void;                     // callback to paste clipboard week
   hasCopiedWeek?: boolean;                      // whether clipboard has a week
+  onDeleteWeek?: () => void;                    // missing = the week can't be deleted
+  /** Actions on the whole pattern, added under the day's own actions in its menu */
+  patternMenu?: MenuProps;
   // Calendar layout (for stacked cyclic weeks)
   showDayHeader?: boolean;                      // show the day-name header row (default true)
   rowLabel?: React.ReactNode;                   // label shown at the start of the week row
@@ -49,6 +54,8 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
   onCopyWeek,
   onPasteWeek,
   hasCopiedWeek,
+  onDeleteWeek,
+  patternMenu,
   showDayHeader = true,
   rowLabel,
 }) => {
@@ -71,6 +78,8 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
     }
   };
 
+  const weekLabel = weekIndex !== undefined ? `שבוע ${weekIndex + 1}` : undefined;
+
   const weekActions = (variant: 'bar' | 'row') => (
     <WeekActions
       variant={variant}
@@ -79,7 +88,23 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
       hasCopiedWeek={hasCopiedWeek}
       hasWorkDays={workDays.length > 0}
       onClearAll={clearAllDays}
+      onDeleteWeek={onDeleteWeek}
     />
+  );
+
+  const rowMenu = joinMenus(
+    onCopyWeek && onPasteWeek
+      ? weekMenu({
+        number: (weekIndex ?? 0) + 1,
+        canPaste: !!hasCopiedWeek,
+        hasWorkDays: workDays.length > 0,
+        onCopy: onCopyWeek,
+        onPaste: onPasteWeek,
+        onClear: clearAllDays,
+        onDelete: onDeleteWeek,
+      })
+      : {},
+    patternMenu,
   );
 
   return (
@@ -102,27 +127,36 @@ export const WeekPanel: React.FC<WeekPanelProps> = ({
         onKeyDown={handleWeekKeyDown}
       >
         {rowLabel && (
-          <div
-            className="wp-row-label"
-            tabIndex={onCopyWeek ? 0 : undefined}
-            role={onCopyWeek ? 'group' : undefined}
-            aria-label={weekIndex !== undefined ? `שבוע ${weekIndex + 1}` : undefined}
-            onKeyDown={onCopyWeek ? handleRowLabelKeyDown : undefined}
-          >
-            {rowLabel}
-            {weekActions('row')}
-          </div>
+          <Dropdown menu={rowMenu} trigger={['contextMenu']} rootClassName="wp-day-dropdown">
+            <div
+              className="wp-row-label"
+              tabIndex={onCopyWeek ? 0 : undefined}
+              role={onCopyWeek ? 'group' : undefined}
+              aria-label={weekLabel}
+              onKeyDown={onCopyWeek ? handleRowLabelKeyDown : undefined}
+              // The week opens its own menu: the pattern's menu around it must not open too
+              onContextMenu={(e) => e.stopPropagation()}
+            >
+              {/* The "repeats" box keeps the browser's text menu */}
+              <div className="wp-row-label-body" onContextMenu={(e) => { if (isTyping(e.target)) e.stopPropagation(); }}>
+                {rowLabel}
+                {weekActions('row')}
+              </div>
+            </div>
+          </Dropdown>
         )}
         {[0, 1, 2, 3, 4, 5, 6].map((day) => (
           <DayCell
             key={day}
             day={day}
             restDay={restDay}
+            weekLabel={weekLabel}
             editor={editor}
+            patternMenu={patternMenu}
             editPanel={selectedDay === day ? (
               <DayEditPanel
                 day={day}
-                weekLabel={weekIndex !== undefined ? `שבוע ${weekIndex + 1}` : undefined}
+                weekLabel={weekLabel}
                 inputMode={inputMode}
                 onInputModeChange={onInputModeChange}
                 editor={editor}

@@ -1,12 +1,12 @@
 /**
- * Week-level buttons: copy / paste week (cyclic patterns) and clear all days.
+ * Week-level buttons: copy / paste week (cyclic patterns) clear all days, and delete the week.
  * "bar" sits above the grid, "row" in the week's row label. In the row the copy and paste
  * buttons show their shortcuts, which work while the week header has the focus.
  */
 
 import React from 'react';
 import { Button, Popconfirm } from 'antd';
-import { CopyOutlined, SnippetsOutlined, ClearOutlined } from '@ant-design/icons';
+import { CopyOutlined, SnippetsOutlined, ClearOutlined, DeleteOutlined } from '@ant-design/icons';
 
 interface WeekActionsProps {
   variant: 'bar' | 'row';
@@ -15,6 +15,8 @@ interface WeekActionsProps {
   hasCopiedWeek?: boolean;
   hasWorkDays: boolean;
   onClearAll: () => void;
+  /** Missing: the week can't be deleted */
+  onDeleteWeek?: () => void;
 }
 
 export const WeekActions: React.FC<WeekActionsProps> = ({
@@ -24,8 +26,14 @@ export const WeekActions: React.FC<WeekActionsProps> = ({
   hasCopiedWeek,
   hasWorkDays,
   onClearAll,
+  onDeleteWeek,
 }) => {
   const row = variant === 'row';
+  const deleteButton = (
+    <Button size="small" type={row ? 'text' : undefined} icon={<DeleteOutlined />} danger onClick={hasWorkDays ? undefined : onDeleteWeek}>
+      מחק שבוע
+    </Button>
+  );
   return (
     <div className={row ? 'wp-row-actions' : 'wp-week-actions'}>
       {onCopyWeek && (
@@ -55,10 +63,21 @@ export const WeekActions: React.FC<WeekActionsProps> = ({
           onConfirm={onClearAll}
         >
           <Button size="small" type={row ? 'text' : undefined} icon={<ClearOutlined />} danger>
-            נקה הכל
+            נקה שבוע
           </Button>
         </Popconfirm>
       )}
+      {onDeleteWeek && (hasWorkDays ? (
+        <Popconfirm
+          title="למחוק את השבוע?"
+          okText="מחק"
+          cancelText="ביטול"
+          okButtonProps={{ danger: true }}
+          onConfirm={onDeleteWeek}
+        >
+          {deleteButton}
+        </Popconfirm>
+      ) : deleteButton)}
     </div>
   );
 };

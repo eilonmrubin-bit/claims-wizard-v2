@@ -61,9 +61,22 @@ OT_NOT_PAID = {
     "hourly": ("עבורן לא קיבל תוספת שכר כדין", "עבורן לא קיבלתי תוספת שכר"),
     "global": ("עבורן לא קיבל כל תשלום (לא את שכר הבסיס ולא את התוספת בגין העבודה בשעות הנוספות)",
                "עבורן לא קיבלתי כל תשלום (לא את שכר הבסיס ולא את התוספת בגין העבודה בשעות הנוספות)"),
+    # a global daily / shift wage covers a whole work day, so some overtime hours were paid at the base
+    # rate and some not at all (user, 24.12.2026)
+    "global_part": ("עבור חלקן לא קיבל כל תשלום (לא את שכר הבסיס ולא את התוספת), ועבור היתר לא קיבל תוספת שכר כדין",
+                    "עבור חלקן לא קיבלתי כל תשלום (לא את שכר הבסיס ולא את התוספת), ועבור היתר לא קיבלתי תוספת שכר"),
     "mixed": ("עבורן לא קיבל תוספת שכר כדין (ובתקופות שבהן שולם לו שכר גלובלי אף לא את שכר הבסיס)",
               "עבורן לא קיבלתי תוספת שכר (ובתקופות שבהן שולם לי שכר גלובלי אף לא את שכר הבסיס)"),
 }
+
+
+def global_wage(tier: dict) -> bool:
+    """A global wage, as the calculation reads the tier (salary-conversion SKILL, "Global pay"): a
+    monthly wage unless it was turned off, a daily or per-shift wage only when marked. The mark means
+    nothing on an hourly wage (it can stay there from a wage type chosen before)."""
+    if tier.get("type") == "monthly":
+        return tier.get("is_global") is not False
+    return tier.get("type") in ("daily", "per_shift") and bool(tier.get("is_global"))
 
 
 def routine_overtime(many: bool, average: str, kind: str, by_rate: bool) -> str:

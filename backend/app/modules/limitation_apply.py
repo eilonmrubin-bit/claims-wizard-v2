@@ -22,6 +22,7 @@ from ..ssot import (
     MonthFraction,
     RightLimitationResult,
     SeveranceLimitationType,
+    SeverancePath,
     TimelineSummary,
     TimelineWorkPeriod,
     WageDelay,
@@ -196,13 +197,17 @@ def apply_limitation(inp, te, eps, pmrs, rights_results, filing_date: date,
     severance = rr.severance
     if severance and severance.eligible:
         if severance.limitation_type == SeveranceLimitationType.NONE:
-            # PATH A/B: No limitation - everything is claimable
+            # PATH A/B: no monthly limitation of statutory severance; the order's contributions for
+            # an employment short of a year (after a long break) lapse month by month
             claimable_dur, excluded_dur = scope.durations()
+            short = severance.short_period_contributions
+            lapsed = filter_monthly_right(scope, short.grand_total, short.base_monthly_detail,
+                                          "amount").excluded_amount if short else Decimal("0")
             per_right_results["severance"] = RightLimitationResult(
                 limitation_type_id="none",
                 full_amount=severance.total_claim,
-                claimable_amount=severance.total_claim,
-                excluded_amount=Decimal("0"),
+                claimable_amount=severance.total_claim - lapsed,
+                excluded_amount=lapsed,
                 claimable_duration=claimable_dur,
                 excluded_duration=excluded_dur,
             )
@@ -333,6 +338,9 @@ def apply_limitation(inp, te, eps, pmrs, rights_results, filing_date: date,
          if fp.start_date and fp.end_date],
         te.last_day,
         _wage_delay_months(rr, te, inp),
+        # the order's contributions alone carry no severance delay (user, 24.12.2026)
+        severance_by_law=bool(severance and severance.eligible
+                              and severance.path not in (None, SeverancePath.CONTRIBUTIONS)),
     )
     lr.wage_delay = WageDelay(window_start=delay.window_start,
                                                    per_right=delay.per_right)

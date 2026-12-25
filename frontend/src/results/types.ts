@@ -269,6 +269,8 @@ export interface SeveranceResult {
   };
   full_severance: SeveranceSectionData;
   required_contributions: SeveranceSectionData;
+  /** After a break of more than 6 months: the order's contributions for an employment short of a year */
+  short_period_contributions?: SeveranceSectionData | null;
   ot_addition: OtAdditionData | null;
   recreation_addition: RecreationAdditionData | null;
   section_14_comparison: Section14Comparison | null;

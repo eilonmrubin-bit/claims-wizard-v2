@@ -306,7 +306,7 @@ See: `docs/skills/limitation/SKILL.md` §Vacation.
 3. **סדר ניכוי — ברירת מחדל "שנות התביעה בלבד":** מנכים רק מימים שבתוך חלון ההתיישנות, מהשנה הישנה לחדשה.
 4. **סדר ניכוי חלופי — "כל השנים, מהישנה":** מנכים קודם מהשנים הישנות, גם אם התיישנו, ורק היתרה יורדת משנות התביעה.
 5. **שנה שההתיישנות חוצה:** בחלופה "כל השנים, מהישנה" — קודם החלק שהתיישן, אחריו החלק שבתביעה. בברירת המחדל — רק החלק שבתביעה.
-6. **תמחור:** כל יום מנוכה מתומחר בשכר היומי הממוצע של השנה שממנה נוכה.
+6. **תמחור:** כל יום מנוכה מתומחר בשכר היומי במועד סיום העבודה, כמו כל ימי החופשה (§Daily Salary).
 7. **אין ערך שלילי:** אף שנה לא יורדת מתחת לאפס ימים.
 8. **עודף:** ימים שהוזנו מעבר למה שאפשר לנכות לא מנוכים, ומוצגת אזהרה עם מספרם.
 9. **נפרד מניכוי כספי:** הניכוי בימים נפרד מ"חופשה ששולמה" (סכום בש"ח) בהפרשות מעסיק; שניהם יכולים לחול.
@@ -571,21 +571,27 @@ Display in ResultsView after RecreationBreakdown:
 
 ---
 
+## §Week In Which The Pattern Changes (24.12.2026)
+
+Each day of the week follows the pattern active on that day. The week is not the union of the two
+patterns (a change from Sun-Thu to Mon-Fri in mid-week is not a six-day week). A day before or after
+the employment follows the week's own pattern. Code: `vacation_weeks.py`.
+
 ## §Test Cases
 
 ### Case 1 — General, 5-day, 3 full years, limitation cuts year 1
 - Employment: 2021-01-01 – 2023-12-31, prior=0, salary 10,000₪/month, filing 2025-01-01
-- Vacation window: from 2022-01-01
+- Vacation window: from 2020-01-01 (three years + the current one, counted back from the end of the employment; §Limitation)
 - Expected:
-  - Year 2021: seniority=1, base=12 days (5-day), full year → EXCLUDED (before 2022)
+  - Year 2021: seniority=1, base=12 days (5-day), full year → claimable
   - Year 2022: seniority=2, base=12 days → claimable
   - Year 2023: seniority=3, base=12 days → claimable
 
 ### Case 2 — Cleaning, partial first/last year, employer seniority (prior industry seniority ignored)
 - Employment: 2021-04-01 – 2023-09-30, prior=12m (1y, not counted), 5-day, salary 40₪/h
 - Year 2021 (9 months Apr–Dec): seniority 1 → max(cleaning 10, law 12) = 12 days × 9/12 = 9 days
-- Year 2022 (12 months): seniority floor(9/12)+1=1 → max(10, 12) = 12 days × 1.0 = 12 days
-- Year 2023 (9 months Jan–Sep): seniority floor(21/12)+1=2 → max(10, 12) = 12 days × 9/12 = 9 days
+- Year 2022 (12 months): seniority 2 (the second calendar year, §Seniority Basis) → max(10, 12) = 12 days × 1.0 = 12 days
+- Year 2023 (9 months Jan–Sep): seniority 3 (the third calendar year) → max(10, 12) = 12 days × 9/12 = 9 days
 
 ### Case 3 — Construction, mixed week, age 55 in year 10
 - Employment: 2015-01-01 – 2024-12-31, prior=24m (2y), birth_year=1969

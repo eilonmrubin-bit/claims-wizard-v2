@@ -1,10 +1,13 @@
 import { InputNumber, Button, Radio, Space, Row, Col, message, Tooltip, Dropdown } from 'antd';
+import type { MenuProps } from 'antd';
 import Field from '../../components/Field';
-import { PlusOutlined, DeleteOutlined, PushpinOutlined } from '@ant-design/icons';
+import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import { DeleteItemButton } from './listItemControls';
 import dayjs from 'dayjs';
 import { generateId } from '../helpers';
 import type { EditorSectionProps } from '../types';
+import { attachedDates } from '../snapDates';
+import { snapPin } from './snapPin';
 import DateInput from '../../components/DateInput';
 import { dateRangeError, endBeforeStartError } from '../formValidation';
 import { countText } from '../../results/format';
@@ -22,6 +25,7 @@ export type LodgingSectionProps = Pick<
   | 'updateLodgingPeriod'
   | 'removeLodgingPeriod'
   | 'snapLodgingPeriod'
+  | 'detachLodgingPeriod'
   | 'addVisitGroup'
   | 'updateVisitGroup'
   | 'removeVisitGroup'
@@ -37,6 +41,7 @@ export default function LodgingSection({
   updateLodgingPeriod,
   removeLodgingPeriod,
   snapLodgingPeriod,
+  detachLodgingPeriod,
   addVisitGroup,
   updateVisitGroup,
   removeVisitGroup,
@@ -129,17 +134,26 @@ export default function LodgingSection({
           {(formData.lodging_input?.periods || []).map((period, idx) => {
             const formatDate = (d: string | null) => d ? dayjs(d).format('DD.MM.YYYY') : '';
             const snapMenuItems = [
-              ...formData.employment_periods.filter(ep => ep.start && ep.end).map(ep => ({
+              ...formData.employment_periods.map((ep, n) => ({ ep, n })).filter(({ ep }) => ep.start && ep.end).map(({ ep, n }) => ({
                 key: `ep_${ep.id}`,
-                label: `תקופת העסקה (${formatDate(ep.start)}–${formatDate(ep.end)})`,
+                label: `תקופת העסקה ${n + 1} (${formatDate(ep.start)}–${formatDate(ep.end)})`,
                 onClick: () => snapLodgingPeriod(idx, 'employment_period', ep.id, ep.start, ep.end),
               })),
-              ...formData.work_patterns.filter(wp => wp.start && wp.end).map(wp => ({
+              ...formData.work_patterns.map((wp, n) => ({ wp, n })).filter(({ wp }) => wp.start && wp.end).map(({ wp, n }) => ({
                 key: `wp_${wp.id}`,
-                label: `דפוס עבודה (${formatDate(wp.start)}–${formatDate(wp.end)})`,
+                label: `דפוס עבודה ${n + 1} (${formatDate(wp.start)}–${formatDate(wp.end)})`,
                 onClick: () => snapLodgingPeriod(idx, 'work_pattern', wp.id, wp.start, wp.end),
               })),
             ];
+            const byPattern = period.snap_to === 'work_pattern';
+            const refIndex = (byPattern ? formData.work_patterns : formData.employment_periods).findIndex((x) => x.id === period.snap_ref_id);
+            const pin = snapPin(attachedDates(period, formData), `${byPattern ? 'דפוס עבודה' : 'תקופת העסקה'} ${refIndex + 1}`);
+            const snapMenu: MenuProps = {
+              items: pin.attached
+                ? [...snapMenuItems, { type: 'divider' }, { key: 'detach', label: 'בטל הצמדה', onClick: () => detachLodgingPeriod(idx) }]
+                : snapMenuItems,
+              selectedKeys: pin.attached ? [`${byPattern ? 'wp' : 'ep'}_${period.snap_ref_id}`] : [],
+            };
             const rangeError = endBeforeStartError(period.start ?? undefined, period.end ?? undefined);
             const { totalNights, totalVisits } = computeLodgingTotals(period.visit_groups);
             const cw = period.pattern_type === 'weekly' ? (period.cycle_weeks ?? 1) : 1;
@@ -201,13 +215,13 @@ export default function LodgingSection({
                   </Col>
                   <Col>
                     <Field label=" " style={{ marginBottom: 0 }}>
-                      <Tooltip title="התאם לתקופת העסקה או דפוס עבודה">
+                      <Tooltip title={pin.attached ? pin.tip : 'הצמדת התאריכים לתקופת העסקה או לדפוס עבודה.'}>
                         <Dropdown
-                          menu={{ items: snapMenuItems }}
+                          menu={snapMenu}
                           trigger={['click']}
                           disabled={snapMenuItems.length === 0}
                         >
-                          <Button size="small" icon={<PushpinOutlined />} aria-label="העתקת תאריכים מתקופת העסקה" />
+                          <Button {...pin.button} />
                         </Dropdown>
                       </Tooltip>
                     </Field>

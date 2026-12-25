@@ -7,7 +7,8 @@ Rules (Nevo AI research, 15.12.2026, thread "לבדוק בנבו את כללי �
   - Which components: wage and payments for work (Wage Protection Law §1, §17; ע"ע 731/07
     אבראהים): unpaid wages, minimum-wage completion, overtime + weekly rest, holiday pay,
     and wage supplements (seniority bonus, family allowance), and a wage withheld by unlawful
-    deductions (user, 21.12.2026). Severance has its own track, "הלנת פיצויי פיטורים" (§20).
+    deductions (user, 21.12.2026). Statutory severance has its own track, "הלנת פיצויי פיטורים" (§20);
+    the extension order's severance contributions carry none (ע"ע 48675-03-19 ביטון, user 24.12.2026).
     Not: vacation redemption (ע"ע 43694-12-11 אפי אבטחה), recreation (ע"ע 1182/02), travel
     and אש"ל (expense refunds), pension / training fund compensation (ע"ע 34111-07-15), notice
     in lieu, damages, annual grant, meal money.
@@ -52,15 +53,17 @@ def delayed_from(month: tuple[int, int]) -> date:
 
 
 def compute_wage_delay(filing_date: date | None, freezes: list[FreezePeriod], last_day: date | None,
-                       months_by_right: dict[str, list[tuple[int, int]]]) -> WageDelayResult:
+                       months_by_right: dict[str, list[tuple[int, int]]],
+                       severance_by_law: bool = True) -> WageDelayResult:
     """The one-year delay window (freezes included) and the components whose delay is not
     time-barred: a component carries it when at least one claimed month was delayed on or
-    after the window's start; severance when 15 days after the last day fall in the window."""
+    after the window's start; severance under the law (severance_by_law: not the order's
+    contributions alone) when 15 days after the last day fall in the window."""
     if filing_date is None:
         return WageDelayResult()
     start, _ = compute_effective_window(filing_date, _one_year_back(filing_date), freezes)
     out: dict[str, str] = {}
-    if last_day and last_day + timedelta(days=15) >= start:
+    if severance_by_law and last_day and last_day + timedelta(days=15) >= start:
         out[SEVERANCE_DELAY] = "severance"
     for rid in WAGE_DELAY_RIGHTS:
         if any(delayed_from(m) >= start for m in months_by_right.get(rid) or []):

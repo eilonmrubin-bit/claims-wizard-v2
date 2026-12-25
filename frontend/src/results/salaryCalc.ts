@@ -107,9 +107,8 @@ export function salaryCalcSteps(r: PeriodMonthRecord, f?: SalaryRecordFactsData)
   const monthlyDay = type === 'monthly' && dayHours > 0;
   const fullDay = monthlyDay ? [8, 8.4].some((h) => Math.abs(dayHours - h) < 1e-6) : r.salary_hours_basis === 'hourly_full_day';
   const basis = r.salary_hours_basis ?? '';
-  const turned18 = basis.endsWith('_18');
-  if (basis.startsWith('hourly_full_day_youth') || (basis.startsWith('monthly_youth') && (turned18 || dayHours > 8 - 1e-6))) {
-    steps.push(turned18
+  if (basis.startsWith('hourly_full_day_youth') || (basis.startsWith('monthly_youth') && dayHours > 8 - 1e-6)) {
+    steps.push(dayHours > 8 + 1e-6 // the month of the 18th birthday, by days
       ? `${YOUTH_DAY}. בחודש זה מלאו לתובע 18 שנה, ולכן שכר יום הוא השכר השעתי כפול שעות היום לפי ימים: ${hrs(dayHours)} שעות.`
       : `${YOUTH_DAY}, ולכן שכר יום הוא השכר השעתי כפול ${hrs(dayHours)} שעות.`);
   } else if (monthlyDay || (type === 'hourly' && (fullDay || r.salary_hours_basis === 'hourly_longest_day'))) {

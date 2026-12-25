@@ -22,20 +22,22 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from . import affidavit_wording as A
-from . import claim_defendants, claim_paid, claim_voice
+from . import affidavit_notes, claim_defendants, claim_paid, claim_voice
 from .claim_docx import (MONTHS_HE, RIGHT_LABELS, Builder, _add_highlight, _load, _mark_like_text,
                          _numbering_id, _order_rpr, bold_rpr, clone_para, doc_paragraphs,
                          emphasize_appendix_refs, fix_style, highlight_placeholders, para_text, ptext, ptext_all, q,
                          replace_span, runs, tidy_punctuation, underline_rpr)
 from .claim_grammar import _compile, _rewrite_para, apply_gender
 from .claim_wording_template import DROPPED
+from . import claim_gross_ref
 from .excel_appendix import MTSH_REPORT, NET_GROSS, PAYSLIPS, hebrew_letter
 
 _HE = "א-ת"
 # the claim's third person left in an affidavit's sentence: it has no affidavit version yet
 THIRD_PERSON = re.compile(rf"(?<![{_HE}])(?:[ושלמבכה]{{0,3}}תובעת?|(?:[ושמבלכ]|כש|לפי)?(?:שכרו|עבודתו|ותקו|תביעתו|זכויותיו|"
                           rf"עבורו|ביתו|משרתו|פיטוריו|התפטרותו|העסקתו|חשבונו|תחשיבו))(?![{_HE}])")
-ANNEX = re.compile(rf"(נספח |מסומן (?:באות )?)([{_HE}](?:['׳]|\"[{_HE}]))")
+# an exhibit's letter; "נספח ב' לצו" is the order's own appendix and keeps its letter
+ANNEX = re.compile(rf"(נספח |מסומן (?:באות )?|המסומנת באות )([{_HE}](?:['׳]|\"[{_HE}]))(?! ל(?:ו|צו)(?![{_HE}]))")
 STYLE = (  # after the first person: the claim's style rules, for the affidavit's words
     (r"(?<![\d.,])1 שנות עבודתי", "שנת עבודתי"),
     (r"(?<=ביצעתי )([\d,]+) יום(?= |\.|$)", r"\1 ימי עבודה"),
@@ -89,6 +91,7 @@ class AffidavitBuilder(Builder):
         self.gender = "female" if self.c.cd.get("plaintiff_gender") == "female" else "male"
         self.free: set[int] = set()  # the user's own text: in the third person, wholly yellow
         self.yellow: list[ET.Element] = []
+        self.note_places: dict[str, list[ET.Element]] = {}  # section of the form → where its note stands
 
     # ---------- the user's free text ----------
     def _mark_new(self, step, *args) -> None:
@@ -131,6 +134,7 @@ class AffidavitBuilder(Builder):
     def build(self) -> bytes:
         claim_voice.start()
         parties = self.compose()
+        claim_gross_ref.ref_lines(self)  # as in the claim: the gross-up appendix gets its letter here
         self.fit_wording()
         self.num_id = _numbering_id(self.doc.blocks) or "1"
         self.number_termination()
@@ -164,6 +168,8 @@ class AffidavitBuilder(Builder):
         self.renumber_annexes()
         self.leftovers(body)
         self.body_text = [para_text(p) for p in doc_paragraphs(dd.root)]  # before the affidavit's own parts
+        if self.o.document == "main":
+            affidavit_notes.insert(self, self.note_places)
         front, end = self.opening(), self.closing()
         for i, b in enumerate(front):
             dd.body.insert(i, b)
@@ -193,12 +199,15 @@ class AffidavitBuilder(Builder):
         wage = blocks[law:causes]  # the industry's minimum wage stands in the claim beside the law
         k = next((i for i, b in enumerate(wage) if ptext(b).strip().startswith("שכר מינימום")), len(wage))
         t = next((i for i, b in enumerate(wage) if i > k and b.tag == q("tbl")), k - 1)
-        out = facts + [self.topic(x) for x in A.TOPICS_EMPLOYMENT] + blocks[conditions:end] + wage[k:t + 1] \
-            + [self.topic(x) for x in A.TOPICS_CONDITIONS] + blocks[end:law] + blocks[causes + 1:remedies] + [self.topic(A.MORE_ANNEXES)]
-        keep = []
+        topics, work = [self.topic(x) for x in A.TOPICS_EMPLOYMENT], blocks[conditions:end] + wage[k:t + 1]
+        claims = blocks[end:law] + blocks[causes + 1:remedies]
+        out = facts + topics + work + [self.topic(x) for x in A.TOPICS_CONDITIONS] + claims + [self.topic(A.MORE_ANNEXES)]
+        self.note_places = affidavit_notes.anchors(facts, topics, work, claims)
+        keep, voiced = [], {a for a, b in claim_voice.pairs() if a and a != b}
         for b in out:
             text = ptext(b).strip() if b.tag == q("p") else "-"
-            if text and not text.startswith(DROPPED):
+            # a sentence of the law that has its own affidavit version stays (the training fund's rate)
+            if text and (not text.startswith(DROPPED) or text.rstrip(".") in voiced):
                 keep.append(b)
         for b in facts:  # the employment sentence continues the item before it in the claim
             if b.tag == q("p") and b.find(f"{q('pPr')}/{q('numPr')}") is None:
@@ -265,8 +274,7 @@ class AffidavitBuilder(Builder):
 
     def restyle(self, body: list[ET.Element]) -> None:
         fired = self.c.termination == "fired"
-        rules = STYLE if fired else (*STYLE, (r"עד לפיטוריי", "עד לסיום עבודתי"),
-                                     (r"פוטרתי מעבודתי", "התפטרתי מעבודתי"))
+        rules = STYLE if fired else (*STYLE, (r"עד לפיטוריי", "עד לסיום עבודתי"))
         for b in body:
             for p in b.iter(q("p")):
                 for pat, new in rules:
