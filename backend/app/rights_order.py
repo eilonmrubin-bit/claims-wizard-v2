@@ -8,7 +8,8 @@ rightsOrder.test.ts).
 RIGHTS_ORDER = ["unpaid_wages", "overtime", "severance",
                 "pension", "training_fund", "recreation", "vacation", "holidays", "travel",
                 "salary_completion", "unlawful_deductions", "meal_allowance", "daily_meals",
-                "shift_supplement", "seniority_bonus", "annual_grant", "meal_money",
+                "travel_time", "shift_supplement",
+                "seniority_bonus", "annual_grant", "meal_money",
                 "family_allowance", "section_26", "notice_law",
                 "prior_notice", "unlawful_dismissal"]  # last, as in the causes (user, 10.12.2026)
 

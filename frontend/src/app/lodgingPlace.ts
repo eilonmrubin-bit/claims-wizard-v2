@@ -1,4 +1,4 @@
-import type { SSOTInput } from '../types';
+import type { SSOTInput, WorkSite } from '../types';
 
 export type LodgingPlace = 'home' | 'sites' | 'employer_apartment' | 'own_apartment';
 
@@ -22,3 +22,7 @@ export function effectiveLodgingPlace(formData: SSOTInput): LodgingPlace | undef
 
 /** No אש"ל: at home (no lodging) or in an apartment the worker rented himself (user, 12.12.2026). */
 export const NO_MEAL_ALLOWANCE_PLACES: LodgingPlace[] = ['home', 'own_apartment'];
+
+/** "מאיפה נסע" of a new work site: the apartment he slept in, otherwise his home. */
+export const newSiteOrigin = (place: LodgingPlace | undefined): NonNullable<WorkSite['origin']> =>
+  place === 'employer_apartment' || place === 'own_apartment' ? place : 'home';

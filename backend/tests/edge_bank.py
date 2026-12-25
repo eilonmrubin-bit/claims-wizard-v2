@@ -97,6 +97,10 @@ FACETS: dict[str, dict] = {
                                                  industry={"employer_size": "large", "shift_work": True})),
         "construction foreman": _set(industry="construction", is_construction_foreman=True),
         "renovation worker": _set(industry="construction", is_renovation_worker=True, employer_meal_days=2),
+        "renovation worker, far sites": _set(industry="construction", is_renovation_worker=True, work_sites=[
+            {"place": "תל אביב", "days": 3, "distance_km": 120, "travel_minutes": 80},
+            {"place": "חיפה", "days": 2, "days_unit": "month", "distance_km": 150, "travel_minutes": 110, "estimated": True, "origin": "pickup"},
+            {"distance_km": 45}]),
         "cleaning supervisor": _set(industry="cleaning", is_cleaning_supervisor=True)},
     "dates": {name: _periods(*p) for name, p in {
         "one day": [("2024-03-05", "2024-03-05")],
@@ -262,7 +266,8 @@ FACETS: dict[str, dict] = {
 }
 
 PAID_RIGHTS = ("overtime", "holidays", "vacation", "severance", "pension", "recreation", "training_fund", "travel",
-               "salary_completion", "meal_allowance", "daily_meals", "seniority_bonus", "shift_supplement")
+               "salary_completion", "meal_allowance", "daily_meals", "travel_time", "seniority_bonus",
+               "shift_supplement")
 
 
 # ----------------------------------------------------------------------------- a whole case

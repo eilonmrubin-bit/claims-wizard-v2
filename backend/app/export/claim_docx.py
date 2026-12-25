@@ -34,6 +34,7 @@ from typing import Any, Callable, Iterable
 from app.export import claim_split
 from app.export.claim_allowances import AllowanceSections
 from app.export.claim_lodging import LodgingSections
+from app.export.claim_travel_time import TravelTimeSections
 from app.export.claim_docx_causes import CauseSentences
 from app.export.claim_docx_periods import PeriodSections
 from app.modules.holidays import get_industry_rules
@@ -104,6 +105,7 @@ RIGHT_LABELS = {
     "unlawful_deductions": ("השלמת שכר בגין ניכויים שלא כדין", "ניכויים שלא כדין"),
     "meal_allowance": ('אש"ל', 'אש"ל'),
     "daily_meals": ('אש"ל ליום עבודה', 'אש"ל ליום עבודה'),
+    "travel_time": ("תשלום עבור זמן נסיעה", "זמן נסיעה"),
     "shift_supplement": ("תוספת משמרות", "תוספת משמרות"),
     "seniority_bonus": ("תוספת ותק", "תוספת ותק"),
     "annual_grant": ("מענק שנתי", "מענק שנתי"),
@@ -858,7 +860,7 @@ class Ctx:
 # Builders
 # =============================================================================
 
-class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSections, CauseSentences):
+class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSections, TravelTimeSections, CauseSentences):
     def __init__(self, ssot: dict):
         data = TEMPLATE_PATH.read_bytes()
         self.zin = zipfile.ZipFile(io.BytesIO(data))
@@ -2602,6 +2604,8 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
             new += self.totals("meal_allowance", suffix=" בתוספת ריבית והצמדה כדין.")
         if c.claimed("daily_meals"):
             new += self.allowance_lines("daily_meals")
+        if c.claimed("travel_time"):
+            new += self.travel_time_lines()
         if c.claimed("shift_supplement"):
             new += self.shift_supplement_lines()
         if c.claimed("seniority_bonus"):
@@ -2619,7 +2623,8 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
                 ("training_fund", "קרן השתלמות", HEADINGS["training_fund"]),
                 ("travel", "דמי נסיעות", "דמי נסיעות:"), ("meal_allowance", 'אש"ל', 'אש"ל:'),
                 ("daily_meals", 'אש"ל ליום עבודה', 'אש"ל ליום עבודה:'),
-                ("shift_supplement", "תוספת משמרות", "תוספת משמרות:"), ("seniority_bonus", "תוספת ותק", "תוספת ותק:"),
+                ("travel_time", "זמן נסיעה", "זמן נסיעה:"), ("shift_supplement", "תוספת משמרות", "תוספת משמרות:"),
+                ("seniority_bonus", "תוספת ותק", "תוספת ותק:"),
                 ("annual_grant", "מענק שנתי", "מענק שנתי:"), ("meal_money", "דמי כלכלה", "דמי כלכלה:"),
                 ("family_allowance", "תוספת משפחה", "תוספת משפחה:"),
                 ("overtime", "שעות נוספות", None)]
@@ -2969,8 +2974,9 @@ class Builder(PeriodSections, FrameworkSections, AllowanceSections, LodgingSecti
                    "recreation": HEADINGS["recreation"], "vacation": HEADINGS["vacation"],
                    "travel": "דמי נסיעות:", "salary_completion": "השלמה לשכר מינימום:",
                    "unlawful_deductions": "השלמת שכר - ניכויים שלא כדין:",
-                   "daily_meals": 'אש"ל ליום עבודה:', "meal_allowance": 'אש"ל:', "seniority_bonus": "תוספת ותק:",
-                   "shift_supplement": "תוספת משמרות:", "annual_grant": "מענק שנתי:", "meal_money": "דמי כלכלה:", "family_allowance": "תוספת משפחה:"}
+                   "daily_meals": 'אש"ל ליום עבודה:', "meal_allowance": 'אש"ל:', "travel_time": "זמן נסיעה:",
+                   "shift_supplement": "תוספת משמרות:", "seniority_bonus": "תוספת ותק:",
+                   "annual_grant": "מענק שנתי:", "meal_money": "דמי כלכלה:", "family_allowance": "תוספת משפחה:"}
 
     def appendix_ref(self, rid: str) -> str | None:
         letter = self.c.letters.get(rid)

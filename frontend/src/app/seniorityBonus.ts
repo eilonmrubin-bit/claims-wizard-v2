@@ -17,7 +17,8 @@ export const INDUSTRY_ALLOWANCES: Record<string, { right: string; label: string 
   gardening: AGRI_ALLOWANCES,
   halls: [{ right: 'family_allowance', label: 'תוספת משפחה' }],
 };
-const DAILY_MEALS = [{ right: 'daily_meals', label: 'אש״ל ליום עבודה' }];  // renovation workers only
+// Renovation workers only (construction order, the renovation chapter)
+const RENOVATION = [{ right: 'daily_meals', label: 'אש״ל ליום עבודה' }, { right: 'travel_time', label: 'זמן נסיעה' }];
 const SHIFT_SUPPLEMENT = [{ right: 'shift_supplement', label: 'תוספת משמרות' }];  // metal, more than 20 workers
 type AllowanceForm = Pick<FormData, 'industry'> & Partial<Pick<FormData, 'is_renovation_worker' | 'right_specific_inputs'>>;
 
@@ -28,6 +29,6 @@ export const worksInShifts = (form: AllowanceForm) => asksShiftWork(form)
   && rsiValue(form as FormData, 'industry', 'shift_work') === true;
 
 export const industryAllowances = (form: AllowanceForm) => {
-  if (form.industry === 'construction' && form.is_renovation_worker) return DAILY_MEALS;
+  if (form.industry === 'construction' && form.is_renovation_worker) return RENOVATION;
   return worksInShifts(form) ? SHIFT_SUPPLEMENT : INDUSTRY_ALLOWANCES[form.industry] ?? [];
 };

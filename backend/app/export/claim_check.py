@@ -44,7 +44,8 @@ RIGHT_NAMES = {
     "overtime": "שעות נוספות", "severance": "פיצויי פיטורים", "pension": "פנסיה",
     "training_fund": "קרן השתלמות", "recreation": "הבראה", "vacation": "חופשה", "holidays": "דמי חגים",
     "travel": "דמי נסיעות", "salary_completion": "השלמה לשכר מינימום", "meal_allowance": 'אש"ל',
-    "daily_meals": 'אש"ל ליום עבודה', "shift_supplement": "תוספת משמרות",
+    "daily_meals": 'אש"ל ליום עבודה', "travel_time": "זמן נסיעה",
+    "shift_supplement": "תוספת משמרות",
     "seniority_bonus": "תוספת ותק", "annual_grant": "מענק שנתי", "meal_money": "דמי כלכלה",
     "family_allowance": "תוספת משפחה", "unlawful_deductions": "ניכויים שלא כדין",
 }
@@ -73,6 +74,7 @@ CAUSES_END = ("סעדים כספיים", "סך חובותי")
 APPENDIX_RE = re.compile(r'^מצ"ב העתק תחשיב מתאים מסומן באות (\S+?)\.?$')
 # the causes that may follow one with no calculation sheet ("השלמת שכר - ניכויים שלא כדין")
 HEADS_AFTER_UNLETTERED = {"תוספת ותק:", "מענק שנתי:", "דמי כלכלה:", "תוספת משפחה:", 'אש"ל:', 'אש"ל ליום עבודה:',
+                          "זמן נסיעה:",
                           "השלמה לשכר מינימום:", "דמי נסיעות:"}
 SUMMARY_START = "סך חובות"
 # a year's amount with no multiplication to show ("2023: 962.48 ₪": a yearly grant in the months of a

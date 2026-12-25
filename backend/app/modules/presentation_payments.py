@@ -12,7 +12,7 @@ from decimal import ROUND_HALF_EVEN, Decimal
 
 from ..ssot import (CalcLine, Factor, IndustryAllowanceResult, LimitationResults, MealAllowanceData,
                     RightPresentation, SalaryCompletionResult, SeniorityBonusResult, SSOTInput, TravelData,
-                    UnlawfulDeductionsResult)
+                    TravelTimeResult, UnlawfulDeductionsResult)
 from .presentation import ZERO, MonthShare, exact_places, group, month_end, month_start, shown
 
 CENT_HALF = Decimal("0.005")
@@ -262,3 +262,35 @@ def unlawful_deductions_lines(ud: UnlawfulDeductionsResult, share: MonthShare,
                               factors=[Factor("months", count, 4), Factor("value", ud.monthly_amount, 2)],
                               amount=sum((m.claim_amount * f for m, f in months), ZERO)))
     return RightPresentation(right_id="unlawful_deductions", groups=[group("months", lines)])
+
+
+def travel_time_lines(tt: TravelTimeResult, share: MonthShare, limitation: LimitationResults,
+                      inp: SSOTInput) -> RightPresentation:
+    """A line per site and hourly wage: hours × wage (key "site:N", N = place in input.work_sites).
+    start / end = the claimed days of the line's months, inside the site's own dates. The days are
+    those on which he travelled there."""
+    t = _type(limitation, "travel_time")
+    window = share.window_start(t)
+    first = min((p.start for p in inp.employment_periods if p.start), default=None)
+    last = max((p.end for p in inp.employment_periods if p.end), default=None)
+    acc: dict[tuple[int, Decimal], dict] = {}
+    for m in sorted(tt.monthly_breakdown, key=lambda m: (m.site, tuple(m.month))):
+        f = share.claimed(m.month, t)
+        if f <= 0:
+            continue
+        site = inp.work_sites[m.site]
+        ln = acc.setdefault((m.site, m.rate), {"hours": ZERO, "days": ZERO, "start": None, "end": None})
+        ln["hours"] += m.hours * f
+        ln["days"] += m.days * f
+        ln["start"] = ln["start"] or max(x for x in (month_start(m.month), site.start, first, window) if x)
+        ln["end"] = min(x for x in (month_end(m.month), site.end, last) if x)
+    lines = []
+    for (i, rate), ln in acc.items():
+        amount = ln["hours"] * rate
+        if amount < CENT_HALF:
+            continue
+        places = exact_places(rate, shown(ln["hours"], 2), amount, default=2)
+        lines.append(CalcLine(key=f"site:{i}", start=ln["start"], end=ln["end"], amount=amount,
+                              factors=[Factor("hours", ln["hours"], 2), Factor("value", rate, places),
+                                       Factor("days", ln["days"], 0)]))
+    return RightPresentation(right_id="travel_time", groups=[group("sites", lines)])
