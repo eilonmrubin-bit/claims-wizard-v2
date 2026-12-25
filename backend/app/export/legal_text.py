@@ -34,6 +34,8 @@ class LegalText:
     topics: dict[str, dict] = field(default_factory=dict)
     claim: dict[str, str] = field(default_factory=dict)
     notes: dict[str, str] = field(default_factory=dict)
+    # "topic.key" -> {"rule", "source"}: the one-line notes of the Excel sheets (user, 25.12.2026)
+    excel: dict[str, dict] = field(default_factory=dict)
     next_review: date | None = None  # the half-yearly full review against Nevo (1.1 / 1.7)
 
 
@@ -45,7 +47,7 @@ def _put(target: dict, key: str, value, line: int) -> None:
 
 def parse(text: str) -> LegalText:
     out = LegalText()
-    names, topic, kind, rules = False, None, None, None
+    names, topic, topic_id, kind, rules = False, None, "", None, None
 
     def resolve(t: str, line: int) -> str:
         def name(m: re.Match) -> str:
@@ -69,14 +71,17 @@ def parse(text: str) -> LegalText:
                 if word == "נושא":
                     topic = {"title": title, "general": [], "byIndustry": {}}
                     _put(out.topics, ident, topic, i)
+                    topic_id = ident
                 elif word == "הבדיקה המלאה הבאה":
                     out.next_review = datetime.strptime(rest or "", "%d.%m.%Y").date()
                 elif not names:
                     raise ValueError(f"LEGAL_TEXT.md:{i}: unknown heading {word}")
                 continue
-            if topic is None or word not in ("כללים", "פסיקה", "כתב התביעה", "הערות פנימיות"):
+            if topic is None or word not in ("כללים", "פסיקה", "כתב התביעה", "הערות לאקסל", "הערות פנימיות"):
                 raise ValueError(f"LEGAL_TEXT.md:{i}: unknown heading {word}")
             kind = word
+            if kind == "הערות לאקסל":
+                rules = []
             if kind == "כללים":
                 rules = topic["general"]
                 if ident != "כללי":
@@ -85,7 +90,7 @@ def parse(text: str) -> LegalText:
             continue
         if kind == "פסיקה":
             continue  # shown in the guide only (legalText.ts)
-        if kind == "כללים" and ln.startswith("  מקור: "):
+        if kind in ("כללים", "הערות לאקסל") and ln.startswith("  מקור: "):
             rules[-1]["source"] = resolve(ln.removeprefix("  מקור: "), i)
             continue
         m = _ITEM.match(ln)
@@ -98,12 +103,18 @@ def parse(text: str) -> LegalText:
             if any(r["key"] == key for r in rules):
                 raise ValueError(f"LEGAL_TEXT.md:{i}: {key} appears twice")
             rules.append({"key": key, "rule": value})
+        elif kind == "הערות לאקסל":
+            rules.append({"key": key, "rule": value})
+            _put(out.excel, f"{topic_id}.{key}", rules[-1], i)
         elif kind == "כתב התביעה":
             _put(out.claim, key, resolve(value, i), i)
         elif kind == "הערות פנימיות":
             _put(out.notes, key, resolve(value, i), i)
         else:
             raise ValueError(f"LEGAL_TEXT.md:{i}: unexpected line")
+    for key, x in out.excel.items():
+        if not x.get("source"):
+            raise ValueError(f"LEGAL_TEXT.md: {key} has no source")
     for tid, t in out.topics.items():
         for r in [*t["general"], *(r for rs in t["byIndustry"].values() for r in rs)]:
             if not r.get("source"):

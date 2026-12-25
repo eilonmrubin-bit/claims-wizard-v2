@@ -317,7 +317,7 @@ def _count_work_days_in_year(
 LAW_FULL_YEAR_DAYS = 200   # the relationship lasted the whole year
 LAW_PART_YEAR_DAYS = 240   # the relationship lasted part of the year
 # Both thresholds assume a six-day week: a five-day week takes off a sixth (user decision
-# 22.12.2026; עס"ק 68-09, ע"ע 44382-04-13). A shorter work week keeps them as they are.
+# 22.12.2026; ע"ע 44382-04-13). A shorter work week keeps them as they are.
 
 
 def _full_year_threshold(whole_year: bool, five_day_share: Decimal) -> Decimal:

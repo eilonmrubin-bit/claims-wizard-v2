@@ -1,8 +1,6 @@
 """The Excel's explanation of overtime where the industry's order departs from the law
 (overtime SKILL §Industry Overrides): the regular day, the rest-window rate and the order's Friday."""
 
-from .layout import legal_rule
-
 # What the orders say, for the wording only: the hours and the sums come from the SSOT. A test
 # (test_order_overtime) ties both sets to the calculation's settings.
 EIGHT_HOUR_DAY = {"wood", "wood_large", "metal_large"}
@@ -15,11 +13,6 @@ def regular_day(industry: str | None) -> str:
     if industry in EIGHT_HOUR_DAY:
         return "8 שעות"
     return "8.4 שעות בשבוע של חמישה ימים, 8 שעות בשבוע של שישה ימים"
-
-
-def regular_day_source(industry: str | None) -> list[str]:
-    """The source of the general regular day (docs/legal/LEGAL_TEXT.md); an order's own day has its order."""
-    return [] if industry in EIGHT_HOUR_DAY else [x for x in [legal_rule("overtime", "week")] if x]
 
 
 def rest_lines(industry: str | None, shifts: list[dict]) -> list[str]:

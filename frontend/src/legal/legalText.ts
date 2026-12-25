@@ -88,7 +88,7 @@ export function parseLegalText(text: string): LegalText {
       } else if (word === 'פסיקה') {
         ruling = { id, title, blocks: [] };
         (out.caseLaw[topicId] ??= []).push(ruling);
-      } else if (word !== 'כתב התביעה' && word !== 'הערות פנימיות') fail(n, `unknown heading ${word}`);
+      } else if (!['כתב התביעה', 'הערות לאקסל', 'הערות פנימיות'].includes(word)) fail(n, `unknown heading ${word}`);
       return;
     }
     if (kind === 'שמות' || kind === 'כללים') {
@@ -108,7 +108,7 @@ export function parseLegalText(text: string): LegalText {
         else ruling!.blocks.push({ list, items: [item] });
       }
     }
-    // "כתב התביעה" is read by the claim only (legal_text.py); "הערות פנימיות" are the office's, in no file
+    // "כתב התביעה" and "הערות לאקסל" are read by the claim and the Excel only (legal_text.py); "הערות פנימיות" are the office's, in no file
   });
   return out;
 }

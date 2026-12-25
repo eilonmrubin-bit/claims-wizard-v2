@@ -144,7 +144,7 @@ A full calendar year with fewer than 200 work days (e.g. 3 days a week) is now p
 
 **A break inside the year** (25.12.2026, decided from the full texts by the user's rule that the statute decides): the test is whether the employment relationship existed all year (§3(ב)-(ג)). A break of up to 6 months is unpaid leave: the relationship goes on, 200, also when the break covers January 1 or December 31. A break of more than 6 months ended the relationship (seniority/SKILL.md §Break Between Employment Periods): 240 in every calendar year it touches, also when the worker was employed on both January 1 and December 31. Code: one group of `split_continuous` must cover the whole year.
 
-**§Five-Day Week** (user decision 22.12.2026, after Nevo: עס"ק (ארצי) 68-09 אלביט; ע"ע (ארצי) 44382-04-13 מנצור, obiter): 200 and 240 were set for a six-day week. In a week of exactly five work days they are reduced by a sixth: 166⅔ and 200. A week of four days or fewer keeps 200 / 240 (the rulings differ; user: "רק ל-5 ימים"), and so does a six-day week.
+**§Five-Day Week** (user decision 22.12.2026, after Nevo: ע"ע (ארצי) 44382-04-13 מנצור §21(ו), obiter): 200 and 240 were set for a six-day week. In a week of exactly five work days they are reduced by a sixth: 166⅔ and 200. A week of four days or fewer keeps 200 / 240 (the rulings differ; user: "רק ל-5 ימים"), and so does a six-day week.
 ```
 five_day_share(Y) = the share of Y's weeks inside employment with exactly 5 work days (0–1)
 full_year_threshold(Y) = (200 or 240) × (6 − five_day_share) / 6       // never rounded; display: 166.67

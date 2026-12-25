@@ -144,13 +144,15 @@ def _years_by_continuous_employment(
     seniority_basis: str,
     prior_industry_years: Decimal,
     waive_last: bool = False,
+    full_last: bool = False,
 ) -> tuple[list[EmploymentYear], list[int], list[str]]:
     """Employment years of every continuous employment, with their table rows.
 
     Inside a continuous employment the break days are removed (a break counts for
     nothing): the years run on a "virtual" calendar that has only employed days, and
     each year is mapped back to its real first and last employed date. A partial last
-    year = whole months of the virtual calendar ÷ 12.
+    year = whole months of the virtual calendar ÷ 12. full_last: a last employment that did not
+    complete its waiting year counts as a whole year (waive_last only).
     """
     years: list[EmploymentYear] = []
     rows: list[int] = []
@@ -181,7 +183,7 @@ def _years_by_continuous_employment(
             while cur <= v_end:
                 ideal_end = _add_years(cur, 1) - timedelta(days=1)
                 actual_end = min(ideal_end, v_end)
-                is_partial = actual_end < ideal_end
+                is_partial = actual_end < ideal_end and (completed_year or not full_last or gi < len(groups) - 1)
                 whole = _count_whole_months(cur, actual_end, v_start.day) if is_partial else 12
                 if whole == 0:
                     break
@@ -411,6 +413,7 @@ def compute_recreation(
     waiting_period: bool = True,
     seniority_basis: str = "industry",
     waive_last_waiting: bool = False,
+    full_waived_year: bool = False,
     temp_months: int = 0,
     payment_months: tuple[int, int] = (6, 9),
     paid_monthly: Callable[[date, date], bool] | None = None,
@@ -430,6 +433,8 @@ def compute_recreation(
             "employer" → only seniority at this employer (prior seniority ignored)
         waive_last_waiting: the last continuous employment needs no waiting year (fired
             after 11+ months, the §3 presumption; per-case toggle, SKILL §Dismissal Near a Year)
+        full_waived_year: with waive_last_waiting, that first year is a whole year: fired without
+            notice in kind (compensation, user decision 25.12.2026); else its whole months ÷ 12
         temp_months: agriculture/gardening §32(ד): the first N months are temporary work (paid
             as a share of the wage by the pipeline), recreation days start after them
         payment_months: the order's payment season, first and last month
@@ -451,7 +456,7 @@ def compute_recreation(
     # table row from 1). Industry seniority is never reset.
     employment_years, seniority_rows, reasons = _years_by_continuous_employment(
         employment_periods, waiting_period, seniority_basis, total_seniority_years,
-        waive_last=waive_last_waiting,
+        waive_last=waive_last_waiting, full_last=waive_last_waiting and waiting_period and full_waived_year,
     )
     result.near_year_presumption = bool(waive_last_waiting and waiting_period
                                         and _last_group_short(employment_periods))
