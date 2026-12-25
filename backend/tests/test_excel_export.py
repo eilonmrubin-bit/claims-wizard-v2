@@ -139,7 +139,8 @@ class TestAlternativeExport:
             texts = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row if isinstance(c.value, str)]
             assert any("מעבר ל-9 שעות ביום" in t for t in texts)
             assert any("בלי צו ההרחבה בחקלאות" in t for t in texts)
-            assert not any("8.4 שעות בשבוע של חמישה ימים, 8" in t for t in texts)
+            assert any("9 שעות בשבוע של חמישה ימים, 8 שעות" in t for t in texts)
+            assert not any("8.4 שעות בשבוע" in t for t in texts)
             assert "כללי" in texts and "גננות ונוי" not in texts
 
     def test_court_documents_refuse_the_alternative(self):

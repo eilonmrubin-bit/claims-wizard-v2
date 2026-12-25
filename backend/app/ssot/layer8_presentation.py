@@ -211,7 +211,9 @@ class OtHours:
     """Hours of a group of shifts, by kind, as the detailed tab tags them."""
     shifts: int = 0
     regular: Decimal = Decimal(0)       # outside a rest window
-    rest_regular: Decimal = Decimal(0)  # 150%
+    order_friday: Decimal = Decimal(0)  # regular hours of a Friday the industry order pays at 150%
+    rest_regular: Decimal = Decimal(0)  # 150%, or the order's rate (rest_regular_pct)
+    rest_regular_pct: Decimal = Decimal(150)
     ot1: Decimal = Decimal(0)           # 125%
     rest_ot1: Decimal = Decimal(0)      # 175%
     ot2: Decimal = Decimal(0)           # 150%

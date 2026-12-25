@@ -154,10 +154,9 @@ def test_other_thresholds_do_not_move(kw):
     assert amounts(_week(NINE, **kw)) == amounts(_week(**kw))
 
 
-def test_an_order_that_sets_the_day_keeps_it(monkeypatch):
+def test_an_order_that_sets_the_day_keeps_it():
     from app.pipeline import _ot_config_from_settings
-    from app.utils.static_data import get_static_data
-    monkeypatch.setitem(get_static_data().settings.ot_industry_overrides, "wood", {"threshold_5day": D(8)})
+    assert amounts(_week(NINE, industry="wood")) == amounts(_week(industry="wood"))
     assert _ot_config_from_settings("wood", None, D(9)).threshold_5day == 8
     assert _ot_config_from_settings("general", None, D(9)).threshold_5day == 9
     assert _ot_config_from_settings("general").threshold_5day == D("8.4")

@@ -13,7 +13,7 @@ import {
 } from '@ant-design/icons';
 import type { ShiftData, WeekData } from '../types';
 import { countText, formatCurrency, formatDate, formatHours, formatMonth, formatNumber } from '../format';
-import { formatTime, formatDateTime, getClaimLabel, getTierColor, dayOfWeekFromDate, thresholdReasonText, isYouthShift, restText, shiftDay, shiftMonthKey } from './helpers';
+import { formatTime, formatDateTime, getClaimLabel, getTierColor, dayOfWeekFromDate, thresholdReasonText, isYouthShift, restText, restRegularPct, shiftDay, shiftMonthKey } from './helpers';
 import { usePresentation } from '../presentationContext';
 import type { OtHoursData } from '../presentationTypes';
 
@@ -32,7 +32,8 @@ const HoursSummaryTags: React.FC<{ hoursKey: string; compact?: boolean }> = ({ h
   return (
     <Space size={6} wrap>
       {h.regular > 0.005 && <Tag>{formatHours(h.regular)} שעות רגילות</Tag>}
-      {h.rest_regular > 0.005 && <Tag color="gold">{formatHours(h.rest_regular)} שעות מנוחה רגילות (150%)</Tag>}
+      {(h.order_friday ?? 0) > 0.005 && <Tag color="gold">{formatHours(h.order_friday ?? 0)} שעות ביום שישי (150%)</Tag>}
+      {h.rest_regular > 0.005 && <Tag color="gold">{formatHours(h.rest_regular)} שעות מנוחה רגילות ({Math.round(h.rest_regular_pct ?? 150)}%)</Tag>}
       {h.ot1 > 0.005 && <Tag color="gold">{formatHours(h.ot1)} ב-125%</Tag>}
       {h.rest_ot1 > 0.005 && <Tag color="gold">{formatHours(h.rest_ot1)} שעות מנוחה נוספות (175%)</Tag>}
       {h.ot2 > 0.005 && <Tag color="gold">{formatHours(h.ot2)} ב-150%</Tag>}
@@ -64,7 +65,7 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
           <div>
             {/* Regular hours - split if rest window */}
             {(shift.non_rest_regular_hours || 0) > 0 && (
-              <span style={{ color: 'var(--c-text-2)' }}>{formatHours(shift.non_rest_regular_hours)} רגיל</span>
+              <span style={{ color: shift.order_friday ? 'var(--c-accent)' : 'var(--c-text-2)' }}>{formatHours(shift.non_rest_regular_hours)} {shift.order_friday ? '(150%, יום שישי)' : 'רגיל'}</span>
             )}
             {(shift.rest_window_regular_hours || 0) > 0 && (
               <span style={{ color: 'var(--c-accent)' }}>{(shift.non_rest_regular_hours || 0) > 0 ? ' + ' : ''}{formatHours(shift.rest_window_regular_hours)} {restText(shift)}</span>
@@ -106,15 +107,16 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
       </Row>
 
       {/* Why: a named eve of rest lowers the threshold; a holiday is priced as the rest day */}
-      {(shift.eve_name || shift.rest_name || isYouthShift(shift)) && (
+      {(shift.eve_name || shift.rest_name || shift.order_friday || isYouthShift(shift)) && (
         <div style={{ marginTop: 6, color: 'var(--c-text-2)' }}>
           {isYouthShift(shift) && !shift.eve_name && (
             <div>טרם מלאו לעובד 18 שנה, ולכן הסף הוא {shift.threshold} שעות ביום ו-40 שעות בשבוע, לפי חוק עבודת הנוער.</div>
           )}
           {shift.eve_name && <div>{shift.eve_name}: ערב מנוחה, ולכן הסף הוא {shift.threshold} שעות.</div>}
+          {shift.order_friday && <div>יום שישי במקום עבודה של חמישה ימים בשבוע: לפי צו ההרחבה בחקלאות, כל שעה שלפני זמן המנוחה מתומחרת ב-150%.</div>}
           {shift.rest_name && (
             <div>
-              {shift.rest_name}: השעות בתוך זמן המנוחה מתומחרות כעבודה במנוחה (150% ומעלה)
+              {shift.rest_name}: השעות בתוך זמן המנוחה מתומחרות כעבודה במנוחה ({restRegularPct(shift)}% ומעלה)
               {shift.rest_name !== 'שבת' && shift.rest_name !== 'יום שישי' && shift.rest_name !== 'יום ראשון' ? ', כי עבודה בחג משולמת כעבודה ביום המנוחה.' : '.'}
             </div>
           )}
@@ -130,7 +132,7 @@ const ShiftDetail: React.FC<{ shift: ShiftData }> = ({ shift }) => {
               .filter((item) => item.claim_amount !== 0)
               .map((item, idx) => (
                 <Tag key={idx} color={getTierColor(item.tier, item.in_rest)} style={{ marginBottom: 4 }}>
-                  {formatNumber(item.hours, 2)}ש׳ × {formatCurrency(item.hourly_wage)} × {item.unpaid_base ? `${Math.round(item.claim_multiplier * 100)}%` : getClaimLabel(item.tier, item.in_rest)}
+                  {formatNumber(item.hours, 2)}ש׳ × {formatCurrency(item.hourly_wage)} × {getClaimLabel(item.claim_multiplier)}
                   {item.in_rest && ` (${restText(shift)})`}
                   {item.unpaid_base && ' (כולל השעה עצמה, שלא שולמה בשכר)'}
                   {' = '}

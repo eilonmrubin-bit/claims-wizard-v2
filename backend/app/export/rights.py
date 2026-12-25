@@ -14,6 +14,7 @@ from .layout import (
     WEEKDAY_HE, Col, Ctx, RightSheet, _monthly_grouped_sheet, claim_formula, d, fmt_d, lim_col,
     month_bounds, order_name, shift_month,
 )
+from .overtime_orders import regular_day, regular_day_source, rest_lines
 from .ot_method_notes import overtime_method_notes
 from .rights_ceiling import ceiling_method, insured_wage
 from .rights_severance import determining_wage_lines
@@ -23,6 +24,7 @@ from .rights_seniority import (
 from .rights_vacation import sheet_vacation
 from ..modules.holidays import get_industry_rules
 from ..modules.overtime.day_names import WEEKLY_REST_NAMES
+from ..utils.static_data import get_static_data
 
 _WEEKLY = set(WEEKLY_REST_NAMES.values())
 NOTES_WIDTH = 44  # the holidays column of the overtime sheet
@@ -76,6 +78,8 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
     shown = [sh for sh in shifts if ctx.keep_expired or ctx.frac(*month_bounds(shift_month(sh))) > 0]
     young = any(is_youth_shift(sh) for sh in shown)
     youth_only = young and all(is_youth_shift(sh) for sh in shown)  # the adult thresholds never applied
+    industry = ctx.inp.get("industry")
+    nine = (ctx.inp.get("alternative") or {}).get("daily_threshold") == "nine"  # the alternative calculation
     rs.header([
         # a detailed explanation that cites the base table (user, 21.12.2026)
         "לכל חודש: מספר השעות בכל קטגוריית שעות נוספות × השכר השעתי × השיעור הנתבע.",
@@ -83,12 +87,12 @@ def sheet_overtime(wb, ctx: Ctx) -> RightSheet | None:
         'הטבלה שלהלן מפרטת את אותן שעות נוספות לפי שיעור התוספת, ולצדן השכר השעתי שחל באותו חודש '
         '(גיליון "תחשיב שכר").',
         *([] if youth_only else [
-            "חלוקת השעות: כל משמרת נבדקת בנפרד. השעות שמעבר ליום העבודה הרגיל "
-            f"({9 if (ctx.inp.get('alternative') or {}).get('daily_threshold') == 'nine' else 8.4} שעות בשבוע של חמישה ימים, 8 שעות בשבוע של שישה ימים, {6 if ctx.inp.get('industry') == 'halls' else 7} שעות במשמרת לילה ו-7 "
+            "חלוקת השעות: כל משמרת נבדקת בנפרד. השעות שמעבר ליום העבודה הרגיל ("
+            f"{regular_day(industry, nine)}, {6 if industry == 'halls' else 7} שעות במשמרת לילה ו-7 "
             "שעות בערב מנוחה או ערב חג) הן שעות נוספות: השעתיים "
             "הראשונות בשיעור 125% והשעות שאחריהן בשיעור 150%. שעות רגילות שמעבר ל-42 שעות בשבוע נוספות "
-            "לשעות הנוספות לפי סדר ביצוען."]),
-        "שעות שבתוך חלון המנוחה השבועית מתומחרות בשיעור 150%, והשעות הנוספות שבתוכו בשיעור 175% ו-200%.",
+            "לשעות הנוספות לפי סדר ביצוען.", *regular_day_source(industry, nine)]),
+        *rest_lines(industry, shown),
         'השיעור הנתבע (שורת "שיעור נתבע" שמעל הטבלה): כששכר הבסיס שולם, נתבע ההפרש בלבד (25%, 50%, 75%, '
         "100%); כששכר הבסיס לא שולם, נתבע השיעור המלא.",
         "סכום כל חודש = השכר השעתי × (השעות בכל עמודה × השיעור הנתבע שלה), וסך הטבלה הוא הסכום הנתבע "
@@ -287,7 +291,6 @@ def sheet_recreation(wb, ctx: Ctx) -> RightSheet | None:
     yrs = _claimed_seniority(ctx, rc["years"], "general")
     st = None
     if yrs:
-        from ..utils.static_data import get_static_data
         table = get_static_data()._recreation_days
         industry = ctx.inp.get("industry") or "general"
         ind = industry if any(r.industry == industry for r in table) else "general"
