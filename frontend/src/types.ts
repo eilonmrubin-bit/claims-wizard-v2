@@ -357,6 +357,10 @@ export interface AlternativeOptions {
   hourly_basis: HourlyBasis;
   claim_scope: ClaimScope;
   monthly_ot_cap: number | null;
+  /** overtime in a 5-day week: above the law's 8.4 hours a day, or above 9 */
+  daily_threshold: 'legal' | 'nine';
+  /** gardening by the general law, without the agriculture order */
+  gardening_general_law: boolean;
 }
 
 export interface ApiError {

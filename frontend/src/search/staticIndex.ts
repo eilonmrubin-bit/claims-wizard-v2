@@ -42,6 +42,7 @@ const FIELD_SECTION: Record<string, string | null> = {
   claimNotice: 'claim_document', claimHebrewContract: 'claim_document', claimResignationReason: 'claim_document',
   vacationUsedDays: null, vacationUsedDaysOrder: null, depositPeriods: 'deductions',
   netAsGross: null, altEmployeePension: null, altHourlyBasis: null, altClaimScope: null, altCap: null,
+  altGardening: null, altDailyThreshold: null,
 };
 
 /** Results sections, by their name on the screen (data-nav-label). */
