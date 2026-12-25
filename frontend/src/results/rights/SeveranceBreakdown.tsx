@@ -61,10 +61,8 @@ export const SeveranceBreakdown: React.FC<{
 
   // Translate salary method
   const salaryMethodLabels: Record<string, string> = {
-    avg_12_months: 'ממוצע 12 חודשים אחרונים',
-    last_full_pmr: 'שכר החודש המלא האחרון',
-    last_month: 'שכר חודשי אחרון',
-    last_pmr: 'שכר חודשי אחרון',
+    last_salary: 'השכר האחרון, לכל תקופת העבודה',
+    before_reduction: 'השכר האחרון, ולפני הפחתת שכר השכר ערב ההפחתה',
   };
 
   // Less than a year of work: no severance under the law, the order's contributions only

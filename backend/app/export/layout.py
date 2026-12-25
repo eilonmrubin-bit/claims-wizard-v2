@@ -61,6 +61,11 @@ INDUSTRY = {"general": "כללי", "construction": "בניין", "cleaning": "נ
 RIGHT_TOPIC = {"salary_completion": "salary", "meal_allowance": "meal_allowance"}
 
 
+# Rules a sheet states next to the figure they explain, and only when they apply (severance: a wage
+# that rose or was reduced), so the general line of sources leaves them out
+_STATED_IN_THE_SHEET = {("severance", "last_wage"), ("severance", "wage_cut")}
+
+
 def legal_line(topic: str, industry: str | None) -> str | None:
     """'הזכות מחושבת מכוח: <sources>.' for a topic and industry; None when the map has none."""
     t = legal_text().topics.get(topic)
@@ -68,7 +73,7 @@ def legal_line(topic: str, industry: str | None) -> str | None:
         return None
     extra = t["byIndustry"].get(industry or "general") or []
     keys = {x["key"] for x in extra}
-    items = [x for x in t["general"] if x["key"] not in keys] + extra
+    items = [x for x in t["general"] if x["key"] not in keys and (topic, x["key"]) not in _STATED_IN_THE_SHEET] + extra
     # Sections of the same statute or order are listed together: "סעיפים 2(א), 16(א) לחוק ..."
     laws: dict[str, list[str]] = {}
     for x in items:

@@ -347,6 +347,14 @@ def _two_jobs_case(first: tuple, second: tuple, reason: str = "fired", **kw) -> 
     return c
 
 
+def _wages_case(wages: list[tuple], reason: str = "fired", **kw) -> dict:
+    """One employment whose wage changes: (first day, last day, amount, type[, net or gross])."""
+    c = _period_case(wages[0][0], wages[-1][1], termination_reason=reason, birth_year=1985, **kw)
+    c["salary_tiers"] = [{"id": f"st{i}", "start": w[0], "end": w[1], "amount": str(w[2]), "type": w[3],
+                          "net_or_gross": w[4] if len(w) > 4 else "gross"} for i, w in enumerate(wages)]
+    return c
+
+
 def _seven_day_case(rest_day: str, work_days: tuple = (0, 1, 2, 3, 4, 5, 6), **kw) -> dict:
     c = _period_case("2021-06-01", "2024-08-31", birth_year=1985, **{"wage": 45, "wage_type": "hourly", **kw})
     c["rest_day"] = rest_day
@@ -748,4 +756,33 @@ REGRESSION_CASES: list[dict] = [
     *[_period_case("2022-01-01", end, wage=wage, wage_type=kind, name=f"prior notice, {kind} until {end}")
       for kind, wage in (("hourly", 45), ("daily", 400), ("per_shift", 400), ("monthly", 9000))
       for end in ("2022-08-31", "2023-05-31", "2024-06-30", "2025-03-31")],
+    # 25.12.2026: the severance's determining wage was the average of 12 months when the wage changed in the
+    # last year. It is the last wage for the whole employment; before a reduction, the wage on its eve.
+    # Neighbours: every wage type, net pay, a mid-month and a last-month rise, two reductions, a reduction
+    # made up for later, a rise of the minimum wage alone, the industries, a break, each termination reason
+    *[_wages_case([("2019-01-01", "2023-06-30", a, kind), ("2023-07-01", "2023-12-31", b, kind)],
+                  name=f"last wage, {kind} {a} to {b}")
+      for kind, a, b in (("monthly", 7000, 8000), ("monthly", 9000, 8000), ("hourly", 45, 55), ("hourly", 55, 45),
+                         ("daily", 400, 480), ("daily", 480, 400), ("per_shift", 400, 480), ("per_shift", 480, 400))],
+    *[_wages_case([("2019-01-01", "2023-06-30", a, "monthly"), ("2023-07-01", "2023-12-31", b, "monthly")],
+                  industry=ind, name=f"last wage, {ind} {a} to {b}")
+      for ind in ("construction", "cleaning", "agriculture", "metal") for a, b in ((8000, 9500), (9500, 8000))],
+    *[_wages_case([("2019-01-01", "2023-06-30", 9000, "monthly"), ("2023-07-01", "2023-12-31", 8000, "monthly")],
+                  reason, name=f"last wage, reduced, {reason}") for reason in ("resigned_as_fired", "resigned")],
+    _wages_case([("2020-01-01", "2024-06-30", 6000, "monthly", "net")], name="last wage, same net, gross by tax year"),
+    _wages_case([("2020-01-01", "2023-06-30", 7000, "monthly", "net"), ("2023-07-01", "2024-06-30", 6000, "monthly", "net")],
+                name="last wage, net reduced"),
+    _wages_case([("2020-01-01", "2023-08-14", 7000, "monthly"), ("2023-08-15", "2023-08-31", 8000, "monthly")],
+                name="last wage, rise in the middle of the last month"),
+    _wages_case([("2020-01-01", "2023-07-31", 7000, "monthly"), ("2023-08-01", "2023-08-10", 8000, "monthly")],
+                name="last wage, rise in a partial last month"),
+    _wages_case([("2018-01-01", "2020-06-30", 10000, "monthly"), ("2020-07-01", "2022-06-30", 9000, "monthly"),
+                 ("2022-07-01", "2023-08-31", 8000, "monthly")], name="last wage, two reductions"),
+    _wages_case([("2018-01-01", "2020-06-30", 8000, "monthly"), ("2020-07-01", "2022-06-30", 7000, "monthly"),
+                 ("2022-07-01", "2023-08-31", 8500, "monthly")], name="last wage, a reduction made up for"),
+    _wages_case([("2020-01-01", "2023-06-30", 25, "hourly")], name="last wage, only the minimum wage rose"),
+    {**_wages_case([("2018-01-01", "2020-06-30", 9000, "monthly"), ("2020-07-01", "2021-12-31", 8000, "monthly"),
+                    ("2022-01-01", "2024-06-30", 7500, "monthly")], name="last wage, a break of seven months"),
+     "employment_periods": [{"id": "ep0", "start": "2018-01-01", "end": "2021-05-31"},
+                            {"id": "ep1", "start": "2022-01-01", "end": "2024-06-30"}]},
 ]
