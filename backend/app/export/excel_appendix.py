@@ -34,6 +34,7 @@ from .layout import (
 from .claim_defendants import defendants
 from .daily_overtime import sheet_overtime_daily
 from .rights import BUILDERS
+from .rights_seniority import seniority_resets
 from .salary_sheet import build_salary_sheet
 from .hours_sheet import build_hours_sheet
 from .excel_net_gross import build_net_gross_sheet
@@ -162,7 +163,8 @@ def build_summary(ws, ctx: Ctx, sheets: list[tuple[dict, RightSheet]], today: da
         "החישוב נעשה ללא עיגול ביניים; הסכומים מוצגים בעיגול לאגורה.",
         "מוצגת תקופת התביעה בלבד. בחודש או בשנה שרק חלקם בתקופת התביעה, מוצג רק החלק שבתוכה.",
         *(["\"ניכוי\" – סכומים ששולמו או הופקדו ע\"י המעסיק ונוכו מהרכיב."] if has_ded else []),
-        *([("ותק: זכויות שנקבעות לפי ותק (חופשה, הבראה ועוד) נספרות לפי הוותק מתחילת העבודה אצל המעסיק, "
+        *([("ותק: זכויות שנקבעות לפי ותק (חופשה, הבראה ועוד) נספרות לפי הוותק מתחילת העבודה אצל המעסיק"
+            f"{' (ומחדש לאחר הפסקה של יותר משישה חודשים)' if seniority_resets(ctx) else ''}, "
             "ובענף שבו הוותק ענפי לפי כל העבודה בענף, גם לפני תקופת התביעה. לכן בגיליונות הזכויות "
             "מופיעות רק שנות הוותק שחלות בתקופת התביעה, ובטבלה שמשמאל לטבלת החישוב רק הערכים שלהן.")]
           if _worked_before_window(ctx) else []),
